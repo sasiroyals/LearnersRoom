@@ -9,7 +9,7 @@ function setLang(lg, animate=true){
   document.querySelectorAll('.tab[data-lang]').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.lang===lg); t.tabIndex = t.dataset.lang===lg?0:-1; });
   renderOutline();
   if(mode==='home'){ renderHome(); return; }
-  if(mode==='auth') return;
+  if(mode==='auth' || mode==='design') return;
   if(typeof mode!=='undefined' && mode==='practice') renderPractice();
   else if(lessonOpened && lessonId!=='alias' && ALL_LESSONS[lg].includes(lessonId)) renderTL();
   else if(lessonOpened){ const pk = pickLesson(lg); if(pk==='alias' && lessonId==='alias') render(animate); else openLesson(pk); }

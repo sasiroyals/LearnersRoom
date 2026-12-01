@@ -5,6 +5,7 @@ https://sasiroyals.github.io/LearnersRoom/
 
 - **Lessons:** each lesson runs real code one line at a time and draws the names, objects, frames and classes as they change, with a prediction, a recap and a final check.
 - **Practice:** an in-browser Python editor with a step debugger (Back / Step / Step over / Step out).
+- **System Design:** interview problems, each with a live step-through simulation of requests moving through the architecture and a walkthrough of how to answer (requirements, entities and API, design, deep dives, interview plan).
 - **Curriculum:** beginner to professional with full OOP coverage, following Python Crash Course, Learning Python and Fluent Python (Python) and Head First Java, Core Java and Effective Java (Java).
 
 ## How the project is organised
@@ -39,6 +40,7 @@ The JavaScript files share one scope and are joined in number order:
 | `09-home.js` | home page and keyboard shortcuts |
 | `10-auth.js` | log in and sign up pages, account menu, progress sync |
 | `11-boot.js` | language switching and start-up |
+| `12-design.js` | System Design mode: problem list, simulation player, interview walkthrough |
 
 ### Design in one paragraph
 
@@ -90,3 +92,18 @@ GeeksforGeeks), `starter` and `solution`.
 `tests/test_problems.py` checks every solution in CPython, and
 `tests/e2e/check_problems.cjs` checks them in the browser runner. A solved
 problem is stored as `cs.solved.py.<id>`; drafts as `cs.draft.py.<id>`.
+
+## System Design problems
+
+`content/design/catalog.toml` lists every problem in order. A problem opens
+once `content/design/<id>.toml` exists; the rest show as "Soon". All text is
+written for Learners Room; other sites are used only for the list of topics.
+
+Each problem file has:
+
+- `[[node]]` boxes (`id`, `label`, `kind`, `x`, `y` on a 1000 x 520 canvas, and a `note` shown when the box is clicked) and an `edge` list of connected pairs.
+- `[[sim]]` scenarios, each a list of `[[sim.step]]` with `from`, `to` (a hop along an edge, or the same box for work done inside it), `msg` (the label on the arrow), `say` (the explanation) and an optional `code`.
+- `[walk]`: `req` (functional, non-functional, out of scope, numbers), `entities`, `api`, `hld` (design steps, each can link a `sim`), `deep` (questions with Weak / Good / Strong options) and `say` (an interview time plan, follow-up questions and common mistakes).
+
+`tests/test_design.py` checks every reference, and `tests/e2e/check_design.cjs`
+steps through every scenario in the browser.

@@ -23,6 +23,7 @@
     <div class="modes" role="tablist" aria-label="Mode">
       <button class="tab" role="tab" data-mode="lesson" aria-selected="true">Lessons</button>
       <button class="tab" role="tab" data-mode="practice" aria-selected="false">Practice</button>
+      <button class="tab" role="tab" data-mode="design" aria-selected="false">System Design</button>
     </div>
     <span class="spacer"></span>
     <button type="button" class="ghost" id="pr-blank" title="Open an empty editor to write your own code"><span class="long">Blank editor</span><span class="short">Blank</span></button>
@@ -41,6 +42,7 @@
           <div class="hero-cta">
             <button class="btn-primary big" id="home-py">Start Python</button>
             <button class="btn-quiet big" id="home-java">Start Java <span class="tag">preview</span></button>
+            <button class="btn-quiet big" id="home-sd">System design</button>
           </div>
           <button class="continue" id="home-continue" hidden></button>
         </div>
@@ -93,7 +95,7 @@
     <footer class="foot">
       <div class="home-in foot-in">
         <div class="foot-brand"><span class="brand-mark">{}</span><b>Learners Room</b><p>Interactive Python and Java lessons that show what your code is really doing.</p></div>
-        <div class="foot-col"><h4>Learn</h4><button data-foot="py">Python course</button><button data-foot="java">Java course</button><button data-foot="practice">Practice editor</button></div>
+        <div class="foot-col"><h4>Learn</h4><button data-foot="py">Python course</button><button data-foot="java">Java course</button><button data-foot="practice">Practice editor</button><button data-foot="design">System design</button></div>
         <div class="foot-col"><h4>Account</h4><button data-go="login">Log in</button><button data-go="signup">Sign up</button></div>
       </div>
     </footer>
@@ -239,6 +241,8 @@
       </section>
     </div>
   </div>
+
+  <div class="sd view-list" id="sd" hidden></div>
 </div>
 
 <div class="toast" id="toast" hidden></div>

@@ -1,6 +1,7 @@
 /* 09-home.js: Keyboard shortcuts and the home page. */
 document.addEventListener('keydown', e=>{
   if(mode==='home' || mode==='auth') return;
+  if(mode==='design') return sdKeys(e);
   if(mode==='practice'){
     if(e.target.closest && e.target.closest('textarea, input')) return;
     if(!pr.trace || e.altKey||e.ctrlKey||e.metaKey) return;
@@ -73,8 +74,9 @@ function goLesson(id){ setMode('lesson'); openLesson(id); }
 function goHome(){ setMode('home'); }
 $('#home-py').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
 $('#home-java').onclick = ()=>{ if(lang!=='java') setLang('java'); goLesson(firstLesson('java')); };
+$('#home-sd').onclick = ()=> setMode('design');
 $('#home-try').onclick = ()=> goLesson(firstLesson(lang));
-document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot; if(f==='practice'){ setMode('practice'); return; } if(lang!==f) setLang(f); goLesson(firstLesson(f)); });
+document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot; if(f==='practice'){ setMode('practice'); return; } if(f==='design'){ setMode('design'); return; } if(lang!==f) setLang(f); goLesson(firstLesson(f)); });
 
 /* The hero preview: three lines of aliasing.py, stepped once on load and then by hand. */
 (function demo(){

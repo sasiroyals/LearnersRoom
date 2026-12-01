@@ -1,0 +1,524 @@
+id = "ticket-booking"
+title = "Event ticket booking"
+like = "Ticketmaster"
+level = "Medium"
+focus = "Contention, seat holds, waiting rooms"
+summary = "Let people find events, pick seats and buy tickets, without ever selling the same seat twice, even when a million fans arrive in the same minute for a sold-out show."
+edge = [["client","gw"],["gw","event"],["gw","book"],["gw","wait"],["event","search"],["event","db"],["book","holds"],["book","db"],["book","pay"],["db","search"]]
+
+[[node]]
+id = "client"
+label = "Fan's app"
+kind = "client"
+x = 90
+y = 260
+note = "The website or app a fan uses to search, view the seat map, and buy."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 270
+y = 260
+note = "Routes requests, checks sign-in, and for hot events only lets in requests that carry a waiting-room token."
+
+[[node]]
+id = "event"
+label = "Event service"
+kind = "service"
+x = 490
+y = 80
+note = "Read-only: event details, venues, seat maps and search. By far the most traffic, and easy to cache because events change rarely."
+
+[[node]]
+id = "book"
+label = "Booking service"
+kind = "service"
+x = 490
+y = 270
+note = "The careful part: places holds on seats, takes payment and marks tickets sold. Every write that could double-sell a seat goes through here."
+
+[[node]]
+id = "wait"
+label = "Waiting room"
+kind = "queue"
+x = 490
+y = 450
+note = "For the biggest on-sales only. Fans join a queue and are let into the booking flow a few hundred at a time, so the booking service sees a steady stream instead of a flood."
+
+[[node]]
+id = "search"
+label = "Search index"
+kind = "search"
+x = 760
+y = 60
+note = "Elasticsearch, kept in sync from the database by change data capture. Handles free-text search like `taylor london` that a database index cannot do well."
+
+[[node]]
+id = "holds"
+label = "Seat holds"
+kind = "cache"
+x = 740
+y = 185
+note = "Redis keys like `hold:event9:A12` that expire after 10 minutes. `SET ... NX` succeeds for only one caller, so only one fan can hold a seat at a time, and an abandoned hold disappears by itself."
+
+[[node]]
+id = "db"
+label = "Tickets database"
+kind = "db"
+x = 900
+y = 340
+note = "Postgres: events, venues, tickets and bookings. A ticket row's `status` (available or sold) is the final truth, and changes to it run in transactions."
+
+[[node]]
+id = "pay"
+label = "Payment provider"
+kind = "ext"
+x = 760
+y = 460
+note = "An outside company such as Stripe. We send an idempotency key with each charge so a retried request can never charge a fan twice."
+
+[[sim]]
+id = "view"
+title = "View an event"
+intro = "A fan opens an event page to see the details and the seat map."
+outro = "This path is all reads. In production most of these answers come from a cache or CDN, because an event page looks the same for everyone."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "GET /events/9"
+say = "The app asks for event 9."
+[[sim.step]]
+from = "gw"
+to = "event"
+msg = "route"
+say = "Reads go to the event service, which can be scaled and cached separately from booking."
+[[sim.step]]
+from = "event"
+to = "db"
+msg = "SELECT event, seats"
+say = "It loads the event, the venue layout and which seats are still available."
+code = "SELECT seat, status FROM tickets WHERE event_id = 9;"
+[[sim.step]]
+from = "db"
+to = "event"
+msg = "event + seat map"
+say = "The database returns the event and the status of every seat."
+[[sim.step]]
+from = "event"
+to = "gw"
+msg = "200"
+say = "The service returns the page data."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "seat map"
+say = "The fan sees which seats are free. Seats held by someone else show as unavailable."
+
+[[sim]]
+id = "hold"
+title = "Hold a seat"
+intro = "The fan clicks seat A12. We hold it for them for 10 minutes while they pay."
+outro = "The seat is held, not sold. If the fan walks away, the Redis key expires after 10 minutes and the seat is free again, with no clean-up job."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "POST /bookings A12"
+say = "The app asks to reserve seat A12 for event 9."
+code = '{ "event_id": 9, "seats": ["A12"] }'
+[[sim.step]]
+from = "gw"
+to = "book"
+msg = "route"
+say = "Anything that changes a ticket goes to the booking service."
+[[sim.step]]
+from = "book"
+to = "holds"
+msg = "SET hold:9:A12 NX EX 600"
+say = "One Redis command: set the key only if it does not exist (`NX`), and expire it after 600 seconds (`EX`). This is the lock."
+code = "SET hold:9:A12  user77  NX  EX 600"
+[[sim.step]]
+from = "holds"
+to = "book"
+msg = "OK"
+say = "The key did not exist, so this fan now holds the seat."
+[[sim.step]]
+from = "book"
+to = "db"
+msg = "INSERT booking (pending)"
+say = "A booking row is written with status `pending`, so the fan can come back to it."
+[[sim.step]]
+from = "db"
+to = "book"
+msg = "booking b1"
+say = "The booking has an ID."
+[[sim.step]]
+from = "book"
+to = "gw"
+msg = "201 held 10 min"
+say = "The service returns the booking and when the hold ends."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "pay within 10:00"
+say = "The fan sees a countdown and the payment form."
+
+[[sim]]
+id = "clash"
+title = "Two fans, one seat"
+intro = "A second fan clicks A12 a moment after the first. The Redis `NX` makes sure only one of them gets it."
+outro = "The second fan learned straight away that the seat was gone, before entering any card details. That is a much better experience than failing at payment."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "POST /bookings A12"
+say = "The second fan asks for the same seat."
+[[sim.step]]
+from = "gw"
+to = "book"
+msg = "route"
+say = "Any copy of the booking service can take it. They all use the same Redis."
+[[sim.step]]
+from = "book"
+to = "holds"
+msg = "SET hold:9:A12 NX EX 600"
+say = "Exactly the same command as before."
+[[sim.step]]
+from = "holds"
+to = "book"
+msg = "nil (exists)"
+say = "The key already exists, so Redis refuses. Even if both requests had arrived in the same millisecond, Redis handles them one at a time and only one would succeed."
+[[sim.step]]
+from = "book"
+to = "gw"
+msg = "409 Conflict"
+say = "The booking service reports that the seat is taken."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "seat just taken"
+say = "The app greys out A12 and asks the fan to pick another seat."
+
+[[sim]]
+id = "pay"
+title = "Pay and confirm"
+intro = "The first fan enters their card details before the hold runs out."
+outro = "The ticket is sold in the database, which is the source of truth. The hold in Redis was only a short-lived lock; the database's conditional update is the final guard."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "POST /bookings/b1/confirm"
+say = "The app sends the booking ID and a payment token from the payment form."
+[[sim.step]]
+from = "gw"
+to = "book"
+msg = "route"
+say = "To the booking service."
+[[sim.step]]
+from = "book"
+to = "pay"
+msg = "charge, key=b1"
+say = "The service charges the card. It sends the booking ID as an idempotency key, so if this call is retried after a timeout the fan is still charged only once."
+[[sim.step]]
+from = "pay"
+to = "book"
+msg = "succeeded"
+say = "The payment went through."
+[[sim.step]]
+from = "book"
+to = "db"
+msg = "UPDATE ... sold"
+say = "In one transaction, mark the ticket sold only if it is still available, and mark the booking confirmed. The `WHERE status = 'available'` guards against every edge case the hold might miss."
+code = "BEGIN;\nUPDATE tickets SET status = 'sold', booking_id = 'b1'\n  WHERE event_id = 9 AND seat = 'A12' AND status = 'available';\nUPDATE bookings SET status = 'confirmed' WHERE id = 'b1';\nCOMMIT;"
+[[sim.step]]
+from = "db"
+to = "book"
+msg = "1 row updated"
+say = "One row changed, so the sale is ours. If zero rows had changed, we would refund the payment."
+[[sim.step]]
+from = "book"
+to = "holds"
+msg = "DEL hold:9:A12"
+say = "The hold is no longer needed; the ticket is sold in the database."
+[[sim.step]]
+from = "book"
+to = "gw"
+msg = "200 confirmed"
+say = "Confirmation goes back."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "your ticket"
+say = "The fan has their ticket."
+
+[[sim]]
+id = "queue"
+title = "Huge on-sale: waiting room"
+intro = "Tickets for a stadium tour go on sale at 10:00 and a million fans arrive at once. Letting them all at the booking service would melt it."
+outro = "The booking service only ever saw a steady, controllable flow of fans. Everyone else waited in a fair, first-come queue instead of hammering refresh."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "GET /events/77/book"
+say = "At 10:00 a fan tries to start booking."
+[[sim.step]]
+from = "gw"
+to = "wait"
+msg = "join queue"
+say = "Event 77 is marked as high demand, so the gateway sends the fan to the waiting room instead of the booking service. The queue is a Redis sorted set ordered by arrival time."
+[[sim.step]]
+from = "wait"
+to = "gw"
+msg = "position 48,210"
+say = "The fan's place in line comes back."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "you are in line"
+say = "The app shows the position and keeps a connection open (server-sent events or polling) for updates."
+[[sim.step]]
+from = "wait"
+to = "wait"
+msg = "admit 500 / min"
+say = "The waiting room lets fans in at the rate the booking service can comfortably handle, and adjusts as seats run out."
+[[sim.step]]
+from = "wait"
+to = "gw"
+msg = "token for user77"
+say = "When it is this fan's turn, the waiting room issues a short-lived signed token."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "your turn"
+say = "The app moves the fan to the seat map."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "POST /bookings + token"
+say = "Booking requests for this event must carry a valid token; requests without one are turned away at the gateway."
+[[sim.step]]
+from = "gw"
+to = "book"
+msg = "route"
+say = "Now the normal hold-and-pay flow runs, at a pace the system can handle."
+
+[[sim]]
+id = "search"
+title = "Search for events"
+intro = "A fan types `jazz london` into the search box."
+outro = "Search reads from an index built for text, not from the main database, so heavy search traffic never slows down bookings."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "GET /search?q=jazz london"
+say = "Free-text search with a location."
+[[sim.step]]
+from = "gw"
+to = "event"
+msg = "route"
+say = "Search is part of the read side."
+[[sim.step]]
+from = "event"
+to = "search"
+msg = "match: jazz, london"
+say = "Elasticsearch looks the words up in an inverted index (word to list of events), and filters by city and date."
+[[sim.step]]
+from = "search"
+to = "event"
+msg = "top 20 events"
+say = "Ranked results come back in a few milliseconds."
+[[sim.step]]
+from = "event"
+to = "gw"
+msg = "200"
+say = "Results are returned, and popular queries are cached for a minute."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "results"
+say = "The fan sees the list."
+[[sim.step]]
+from = "db"
+to = "search"
+msg = "change stream"
+say = "In the background, when an event is added or changed in the database, change data capture sends it to the search index within seconds."
+
+[walk.req]
+intro = "Ticketing is a contention problem dressed up as a CRUD app. Make sure the requirements surface the two hard parts: no double booking, and huge spikes."
+functional = [
+  "Users can view an event, including which seats are available.",
+  "Users can search for events by name, performer, location and date.",
+  "Users can book tickets: choose seats, hold them briefly, and pay.",
+]
+nonfunctional = [
+  "Strong consistency for booking: a seat is never sold twice.",
+  "High availability for viewing and search, where slightly stale data is fine.",
+  "Handle spikes of millions of users for popular on-sales, fairly.",
+  "Read-heavy: views and searches outnumber bookings by around 100 to 1.",
+]
+out = [
+  "Ticket resale and transfers.",
+  "Pricing changes during a sale, and venue management tools.",
+]
+numbers = [
+  "Say 10 million users a day, but the real driver is a single hot event: a million people in the first minute, for maybe 50,000 seats.",
+  "Seat data is small: 50,000 seats at 100 bytes each is 5 MB per event.",
+]
+
+[[walk.entities]]
+name = "Event"
+fields = "id, venue_id, performer_id, name, date"
+[[walk.entities]]
+name = "Venue"
+fields = "id, location, seat_map"
+[[walk.entities]]
+name = "Ticket"
+fields = "id, event_id, seat, price, status (available | sold), booking_id"
+why = "One row per seat per event. The `status` column is what the booking transaction protects."
+[[walk.entities]]
+name = "Booking"
+fields = "id, user_id, ticket_ids, status (pending | confirmed), total"
+
+[[walk.api]]
+method = "GET"
+path = "/events/{id}"
+returns = "Event, Venue, available seats"
+[[walk.api]]
+method = "GET"
+path = "/search?q=&city=&date="
+returns = "Event[] (paginated)"
+[[walk.api]]
+method = "POST"
+path = "/bookings"
+body = '{ "event_id": 9, "seats": ["A12"] }'
+returns = "201 { booking_id, hold_expires_at }"
+note = "Holds the seats. Returns **409** if any is already held or sold."
+[[walk.api]]
+method = "POST"
+path = "/bookings/{id}/confirm"
+body = '{ "payment_token": "..." }'
+returns = "200 { tickets }"
+note = "Takes payment and marks the tickets sold."
+
+[[walk.hld]]
+title = "View events"
+text = [
+  "An **event service** reads events, venues and seat status from the **tickets database**. Event pages are the same for everyone, so cache them aggressively.",
+]
+sim = "view"
+[[walk.hld]]
+title = "Search events"
+text = [
+  "Add a **search index** fed from the database by change data capture, so free-text search does not load the main database.",
+]
+sim = "search"
+[[walk.hld]]
+title = "Book tickets in two phases"
+text = [
+  "Phase one, **hold**: when a seat is chosen, lock it for a few minutes so the fan can pay without someone else grabbing it.",
+  "Phase two, **confirm**: take payment, then mark the ticket sold in a database transaction. Splitting the flow means fans never pay for a seat they cannot have.",
+]
+sim = "hold"
+[[walk.hld]]
+title = "Pay and confirm"
+text = [
+  "Charge the card with an idempotency key, then run a conditional update in the database. Release the hold afterwards.",
+]
+sim = "pay"
+
+[[walk.deep]]
+q = "How do you make sure a seat is never sold twice?"
+why = "The question every interviewer asks for this problem."
+[[walk.deep.option]]
+grade = "Weak"
+name = "Check status, then update"
+text = "Read the seat; if it is available, update it to sold. Two requests can both read `available` before either writes, and both succeed."
+[[walk.deep.option]]
+grade = "Good"
+name = "Database locks or conditional updates"
+text = "Use `SELECT ... FOR UPDATE` in a transaction, or better, a single `UPDATE ... WHERE status = 'available'` and check that one row changed. Correct, but holding a database lock for the whole time a fan types their card details does not work, so you still need a hold."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Short-lived hold in Redis, conditional update to finish"
+text = "Hold the seat with `SET key NX EX 600`: only one fan gets it, and it expires by itself if they leave. At payment time, the database's conditional update is the final guarantee. Two layers: the hold gives a good experience, the database gives correctness."
+sim = "clash"
+
+[[walk.deep]]
+q = "What happens to seats people hold but never pay for?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "A cron job that frees old holds"
+text = "A job runs every minute and releases holds older than 10 minutes. Seats can stay stuck for up to a minute longer, and if the job fails, they stay stuck."
+[[walk.deep.option]]
+grade = "Good"
+name = "Store an expiry and check it on read"
+text = "Keep `hold_expires_at` on the row and treat expired holds as free whenever you read them. No job needed, but every query has to remember the rule."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Let the lock expire itself"
+text = "A Redis key with a TTL simply disappears. There is nothing to clean up and nothing to forget."
+sim = "hold"
+
+[[walk.deep]]
+q = "How do you survive a million fans arriving in one minute?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Autoscale the booking service"
+text = "New servers take minutes to start, and the real bottleneck is a few thousand seats that everyone wants. More servers just means more failed attempts."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Virtual waiting room"
+text = "Put fans in a first-come queue and admit them at a controlled rate, issuing a signed token that the gateway checks on booking requests. The booking path sees steady load and fans get a fair, visible place in line. Cache the event page and seat map at the CDN so reads do not reach you either."
+sim = "queue"
+
+[[walk.deep]]
+q = "How do you keep the seat map up to date while people are looking at it?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Poll every few seconds"
+text = "Simple and works, but at scale that is a lot of requests that mostly return no change."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Push changes with server-sent events"
+text = "Keep an SSE connection open while the seat map is on screen and push seat changes as they happen. For very hot events, it is often better to skip the map entirely and let fans choose a section and quantity, with seats assigned for them."
+
+[walk.say]
+traps = [
+  "Locking a database row for the whole payment step. Payment can take minutes; database locks should take milliseconds.",
+  "Treating the whole system as one consistency level. Booking needs strong consistency; browsing and search do not.",
+  "Answering the traffic spike with more servers, when the limit is the number of seats.",
+  "Forgetting idempotency on payment, so a retry charges a fan twice.",
+]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Three functional requirements: view, search, book. Then call out the split in consistency and the traffic spike."
+line = "Viewing and search can be eventually consistent and should be highly available. Booking must be strongly consistent: we can never sell one seat twice."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Event, Venue, Ticket, Booking. Show the two-step booking API: hold, then confirm."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Event service with cache, search index, booking service with seat holds, database, payment provider. Trace a view, then a hold and a confirm."
+line = "Booking happens in two phases. First we hold the seat for ten minutes with a lock that expires by itself, then we take payment and mark the ticket sold in a transaction."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Double booking, expiring holds, and the waiting room. Mention SSE for the seat map if time remains."
+line = "For the huge on-sales I would put a virtual waiting room in front of booking. It admits users at the rate the booking service can handle and gives everyone a fair place in line."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Restate how each requirement is met, especially no double booking under the spike."
+
+[[walk.say.follow]]
+q = "What if Redis loses the hold keys?"
+a = "Fans lose their holds and might see a seat taken by someone else, which is annoying but not dangerous, because the database's conditional update still prevents a double sale. Redis is for experience; the database is for correctness."
+[[walk.say.follow]]
+q = "What if payment succeeds but the database update fails?"
+a = "Retry the update; it is safe because it is conditional. If the seat really was sold to someone else, refund the payment automatically using the same booking ID, and tell the fan."
+[[walk.say.follow]]
+q = "How would you stop bots buying all the tickets?"
+a = "Require sign-in and a verified account for hot events, rate limit per account and per card, and add bot checks before the waiting room admits someone."

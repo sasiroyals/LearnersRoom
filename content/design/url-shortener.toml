@@ -1,0 +1,433 @@
+id = "url-shortener"
+title = "URL shortener"
+like = "Bitly"
+level = "Easy"
+focus = "Read-heavy lookups, unique IDs, caching"
+summary = "Turn a long link into a short code, and send anyone who opens the short code to the original page. Almost all traffic is redirects, so the design is about making reads cheap and codes unique."
+
+edge = [["client","gw"],["gw","write"],["gw","read"],["write","counter"],["write","db"],["read","cache"],["read","db"],["client","site"]]
+
+# The boxes on the diagram. x and y are the box centre on a 1000 x 520 canvas.
+[[node]]
+id = "client"
+label = "Browser"
+kind = "client"
+x = 90
+y = 250
+note = "The person's browser or app. It sends a long URL to be shortened, or opens a short link."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 270
+y = 250
+note = "One front door for every request. It terminates HTTPS, checks rate limits and routes **POST** requests to the write service and **GET** requests to the redirect service."
+
+[[node]]
+id = "write"
+label = "Write service"
+kind = "service"
+x = 470
+y = 120
+note = "Creates short links. It gets a unique number, turns it into a short code, and stores the mapping. Stateless, so you can run as many copies as you need."
+
+[[node]]
+id = "read"
+label = "Redirect service"
+kind = "service"
+x = 470
+y = 380
+note = "Answers `GET /{code}` with a redirect. It checks the cache first and falls back to the database. This path carries about 99.9% of the traffic."
+
+[[node]]
+id = "counter"
+label = "ID counter"
+kind = "cache"
+x = 700
+y = 60
+note = "A Redis key whose `INCR` command hands out the next number atomically, so two write servers can never get the same one. Each server can also take a block of 1,000 numbers at once to call it less often."
+
+[[node]]
+id = "cache"
+label = "URL cache"
+kind = "cache"
+x = 700
+y = 400
+note = "An in-memory map from short code to long URL. Popular links are read thousands of times, so keeping them in memory saves the database almost all of that work."
+
+[[node]]
+id = "db"
+label = "URL database"
+kind = "db"
+x = 890
+y = 230
+note = "The source of truth: one row per short link, keyed by the short code. The primary key on the code makes a duplicate impossible, even for custom aliases."
+
+[[node]]
+id = "site"
+label = "Original page"
+kind = "ext"
+x = 270
+y = 450
+note = "The long URL's website. It is not part of our system; the browser goes there on its own after our redirect."
+
+
+# ---------- simulations ----------
+[[sim]]
+id = "create"
+title = "Shorten a link"
+intro = "A user pastes a long URL and asks for a short one. Watch how the write path makes a code that is guaranteed to be unique."
+outro = "The new link exists in the database. Nothing was put in the cache yet: we cache on first read, so links nobody opens never take up memory."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "POST /urls"
+say = "The browser sends the long URL in a POST request. It may also send a custom alias or an expiry date."
+code = '{ "long_url": "https://example.com/very/long/path?ref=campaign-42" }'
+[[sim.step]]
+from = "gw"
+to = "write"
+msg = "route POST"
+say = "The gateway checks the rate limit for this user, then routes the request to any copy of the write service. Every copy is the same, so any one can take it."
+[[sim.step]]
+from = "write"
+to = "counter"
+msg = "INCR url_id"
+say = "The write service asks the counter for the next number. `INCR` is atomic in Redis, so even with many write servers asking at once, each gets a different number."
+[[sim.step]]
+from = "counter"
+to = "write"
+msg = "1000042"
+say = "The counter replies with a number no one else has been given."
+[[sim.step]]
+from = "write"
+to = "write"
+msg = "base62(1000042) = \"4c92\""
+say = "The service writes the number in base 62 (digits, lowercase and uppercase letters). Six base-62 characters give about 56 billion codes, so codes stay short for a very long time."
+code = "1000042 = 4*62^3 + 12*62^2 + 9*62 + 2\n          4        c         9      2     ->  \"4c92\""
+[[sim.step]]
+from = "write"
+to = "db"
+msg = "INSERT 4c92"
+say = "It stores one row: the code, the long URL, who made it, and when it expires. The code is the primary key."
+code = "INSERT INTO urls (code, long_url, owner_id, expires_at)\nVALUES ('4c92', 'https://example.com/...', 77, NULL);"
+[[sim.step]]
+from = "db"
+to = "write"
+msg = "ok"
+say = "The database confirms the write. The link now exists."
+[[sim.step]]
+from = "write"
+to = "gw"
+msg = "201 Created"
+say = "The service returns the full short URL."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "short.ly/4c92"
+say = "The user gets `short.ly/4c92` and can share it anywhere."
+
+[[sim]]
+id = "miss"
+title = "Open a link (cache miss)"
+intro = "Someone opens `short.ly/4c92` for the first time. The cache does not have it yet."
+outro = "The first visit paid for one database read. Every visit after this is served from memory, which you can see in the next scenario."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "GET /4c92"
+say = "The browser asks for the short path. This is the request that happens millions of times a day."
+[[sim.step]]
+from = "gw"
+to = "read"
+msg = "route GET"
+say = "GET requests go to the redirect service, which is scaled separately from the write service because it has about a thousand times more traffic."
+[[sim.step]]
+from = "read"
+to = "cache"
+msg = "GET 4c92"
+say = "First, check memory. A cache lookup takes well under a millisecond."
+[[sim.step]]
+from = "cache"
+to = "read"
+msg = "miss"
+say = "Nobody has opened this link since it was created, so it is not in the cache."
+[[sim.step]]
+from = "read"
+to = "db"
+msg = "SELECT by code"
+say = "The service reads the row by its primary key. That is one index lookup, fast even with a billion rows."
+code = "SELECT long_url, expires_at FROM urls WHERE code = '4c92';"
+[[sim.step]]
+from = "db"
+to = "read"
+msg = "long_url"
+say = "The database returns the long URL. The service checks that the link has not expired."
+[[sim.step]]
+from = "read"
+to = "cache"
+msg = "SET 4c92 (TTL 24h)"
+say = "It stores the answer in the cache with a time to live, so the next visitor skips the database. Least-recently-used links are evicted when memory fills up."
+[[sim.step]]
+from = "read"
+to = "gw"
+msg = "302 Found"
+say = "The service answers with a redirect. We use **302** (temporary) rather than 301 (permanent) so browsers come back to us each time, which keeps click counts accurate and lets us change or expire the link."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "Location: https://example.com/..."
+say = "The redirect reaches the browser with the long URL in the `Location` header."
+[[sim.step]]
+from = "client"
+to = "site"
+msg = "GET long URL"
+say = "The browser follows the redirect on its own and loads the original page. Our job ended one step ago."
+
+[[sim]]
+id = "hit"
+title = "Open it again (cache hit)"
+intro = "A second person opens the same link a minute later. This is the common case for any popular link."
+outro = "Four hops, no database. This is why the cache is the most important box for a read-heavy system."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "GET /4c92"
+say = "Same request as before, from a different person."
+[[sim.step]]
+from = "gw"
+to = "read"
+msg = "route GET"
+say = "Routed to any copy of the redirect service."
+[[sim.step]]
+from = "read"
+to = "cache"
+msg = "GET 4c92"
+say = "Check memory first."
+[[sim.step]]
+from = "cache"
+to = "read"
+msg = "hit: long_url"
+say = "The cache has it. The database is never touched."
+[[sim.step]]
+from = "read"
+to = "gw"
+msg = "302 Found"
+say = "Redirect straight away. The whole round trip inside our system takes a few milliseconds."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "Location: https://example.com/..."
+say = "The browser receives the long URL."
+[[sim.step]]
+from = "client"
+to = "site"
+msg = "GET long URL"
+say = "And goes to the original page."
+
+[[sim]]
+id = "alias"
+title = "Custom alias already taken"
+intro = "A user asks for the custom alias `sale`, but someone else already owns it. The database's primary key is what keeps this safe."
+outro = "The unique key on `code` made the duplicate impossible, even if two people had asked for `sale` at the same moment. No extra lock was needed."
+[[sim.step]]
+from = "client"
+to = "gw"
+msg = "POST /urls alias=sale"
+say = "The request asks for a specific short code instead of a generated one."
+code = '{ "long_url": "https://shop.example.com/winter", "alias": "sale" }'
+[[sim.step]]
+from = "gw"
+to = "write"
+msg = "route POST"
+say = "Routed to the write service as usual."
+[[sim.step]]
+from = "write"
+to = "db"
+msg = "INSERT code='sale'"
+say = "With an alias there is no need for the counter. The service tries to insert the row directly."
+[[sim.step]]
+from = "db"
+to = "write"
+msg = "duplicate key"
+say = "The insert fails because `sale` is already a primary key. Checking first and then inserting would leave a gap where two users could both pass the check; letting the database reject the insert has no such gap."
+[[sim.step]]
+from = "write"
+to = "gw"
+msg = "409 Conflict"
+say = "The service reports a conflict."
+[[sim.step]]
+from = "gw"
+to = "client"
+msg = "alias taken"
+say = "The user is asked to choose another alias."
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Start by agreeing on what to build. Ask a few questions, then write the answers down where the interviewer can see them."
+functional = [
+  "Users can create a short URL from a long URL, optionally with a custom alias and an expiry date.",
+  "Anyone who opens a short URL is redirected to the original long URL.",
+]
+nonfunctional = [
+  "Each short code is unique: two long URLs never share a code.",
+  "Redirects are fast: under about 100 ms end to end, which leaves a few milliseconds for our servers.",
+  "Highly available for redirects. A broken short link breaks every page that shared it, so we prefer availability over strict consistency on reads.",
+  "Scale to around 1 billion stored links and 100 million daily users.",
+]
+out = [
+  "Click analytics dashboards.",
+  "User accounts and sign-in, beyond knowing who created a link.",
+  "Spam and malware scanning of long URLs.",
+]
+numbers = [
+  "Reads far outnumber writes, roughly 1000 to 1. If 1 million links are created a day, that is about 12 writes a second and around 10,000 redirects a second, with peaks several times higher.",
+  "One row is about 500 bytes (code, long URL, owner, timestamps). 1 billion rows is about 500 GB: one database with replicas can hold it.",
+  "Six base-62 characters give 62^6, about 56.8 billion codes: enough for decades.",
+  "Say the conclusion, not just the numbers: storage is small, so the hard parts are uniqueness and read latency.",
+]
+
+[[walk.entities]]
+name = "URL"
+fields = "code (key), long_url, owner_id, created_at, expires_at"
+why = "The mapping itself. `code` is the primary key, which is also what makes codes unique."
+[[walk.entities]]
+name = "User"
+fields = "id, ..."
+why = "Only needed to know who created a link, so they can list or delete their own."
+
+[[walk.api]]
+method = "POST"
+path = "/urls"
+body = '{ "long_url": "...", "alias": "optional", "expires_at": "optional" }'
+returns = '201 { "short_url": "https://short.ly/4c92" }'
+note = "Creates a link. Returns **409** if the custom alias is taken."
+[[walk.api]]
+method = "GET"
+path = "/{code}"
+returns = "302, with Location: the long URL"
+note = "The redirect. Returns **404** if the code does not exist or has expired."
+
+[[walk.hld]]
+title = "Create a short link"
+text = [
+  "Client sends the long URL to a **write service** behind an **API gateway**. The service generates a short code, stores the row in the **URL database**, and returns the short URL.",
+  "Keep the first version simple: a random code checked against the database is fine to start. We will make code generation stronger in the deep dives.",
+]
+sim = "create"
+[[walk.hld]]
+title = "Redirect to the long URL"
+text = [
+  "A **redirect service** looks the code up in the database and answers with a **302** and the long URL in the `Location` header.",
+  "Explain why 302 and not 301: a 301 is cached by browsers forever, so we would lose the ability to count clicks, change the destination, or expire the link.",
+]
+sim = "miss"
+[[walk.hld]]
+title = "Make redirects cheap with a cache"
+text = [
+  "Because reads dominate, put an in-memory **cache** in front of the database. Check the cache first; on a miss read the database and fill the cache.",
+  "Link popularity is very uneven, so a small cache serves most traffic. Use LRU eviction and a TTL.",
+]
+sim = "hit"
+[[walk.hld]]
+title = "Split reads from writes"
+text = [
+  "Run the redirect path and the create path as separate services, so each can be scaled on its own. The redirect service needs many more copies.",
+]
+
+[[walk.deep]]
+q = "How do you make every short code unique?"
+why = "This is the heart of the question. Interviewers want to hear you compare approaches and handle collisions."
+[[walk.deep.option]]
+grade = "Weak"
+name = "Hash the long URL and take the first few characters"
+text = "Simple, but different URLs can produce the same prefix, so you still need a collision check. It also gives two users the same code for the same URL, which breaks per-user expiry and ownership."
+[[walk.deep.option]]
+grade = "Good"
+name = "Random code, retry on collision"
+text = "Generate 6 random base-62 characters and insert with a unique key. If the insert fails, try again. Collisions are rare while the space is mostly empty, but they get more frequent as it fills, and every create needs a database round trip to find out."
+sim = "alias"
+[[walk.deep.option]]
+grade = "Strong"
+name = "Global counter, encoded in base 62"
+text = "A Redis `INCR` gives each create a number nobody else has; base 62 turns it into a short code. No collisions ever. To stop the counter being a bottleneck, each write server reserves a block of numbers (say 1,000) at a time and hands them out from memory. If a server crashes, a few unused numbers are lost, which costs nothing. If predictable codes are a concern, scramble the number with a reversible function before encoding."
+sim = "create"
+
+[[walk.deep]]
+q = "How do you keep redirects fast at 10,000+ requests a second?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Database only, with an index"
+text = "A primary-key lookup is fast, but every redirect still costs a database read. At peak the database becomes the limit."
+sim = "miss"
+[[walk.deep.option]]
+grade = "Good"
+name = "In-memory cache in front of the database"
+text = "Read-through cache keyed by code, with LRU eviction. Most traffic goes to a small set of hot links, so hit rates above 90% are realistic and the database only sees misses."
+sim = "hit"
+[[walk.deep.option]]
+grade = "Strong"
+name = "Cache plus edge caching"
+text = "Also let a CDN or edge workers answer the redirect for very hot links, close to the user, with a short TTL. Mention the trade-off: edge answers are not counted by our servers, so click counts have to come from edge logs."
+
+[[walk.deep]]
+q = "How do you scale the write path and keep the counter available?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Redis with a replica"
+text = "Run the counter on Redis with persistence and a replica that takes over on failure. After a failover, jump the counter forward (for example by a million) so no number is reused."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Ranges handed out per server"
+text = "Write servers take ranges of numbers, so the counter is only called once per thousand creates. Even a short counter outage does not stop creates while servers still have numbers left."
+
+[[walk.deep]]
+q = "How do you handle expired links?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Check on read, clean up later"
+text = "The redirect service checks `expires_at` and returns 404 for expired links. A background job deletes expired rows in batches during quiet hours. Set the cache TTL no longer than the remaining lifetime of the link."
+
+[walk.say]
+traps = [
+  "Spending ten minutes on hashing algorithms before drawing anything.",
+  "Using a 301 without mentioning that it hides clicks and prevents expiry.",
+  "Checking whether a code exists and then inserting it as two steps. Let the unique key reject duplicates instead.",
+  "Forgetting that reads dominate, so the cache never appears in the design.",
+]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Ask: custom aliases? expiry? how many links and redirects? Then write two functional and three or four non-functional requirements."
+line = "The core is two things: create a short link and redirect. Reads will be about a thousand times more common than writes, so I will optimise for fast, highly available redirects and guaranteed unique codes."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Name the URL entity and write the two endpoints. Mention 201, 302, 404 and 409."
+line = "I will use a 302 rather than a 301 so browsers keep coming back to us. That keeps click counts accurate and lets links expire."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Draw client, gateway, write service, redirect service and database. Walk one create and one redirect through the boxes, then add the cache."
+line = "Let me trace a redirect: the gateway routes the GET to the redirect service, which checks the cache, falls back to the database on a miss, and fills the cache."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Spend most of this on code generation (hash vs random vs counter) and on caching. If there is time, cover counter availability and expiry."
+line = "Random codes need a collision check that gets worse as the space fills. A counter encoded in base 62 can never collide, and with ranges per server it is not a bottleneck."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Restate how the design meets each non-functional requirement, and name one thing you would add next, such as analytics through a queue."
+
+[[walk.say.follow]]
+q = "How would you add click analytics without slowing redirects?"
+a = "The redirect service writes a small click event to a queue (or a log) and returns immediately. A separate consumer aggregates counts by link and time window into an analytics store. The redirect never waits on analytics."
+[[walk.say.follow]]
+q = "What if one link goes viral and gets a million hits a minute?"
+a = "That one key is hot. It is already in every cache node that serves it; add edge caching so most hits never reach us, and replicate hot keys across cache nodes so no single node takes all the load."
+[[walk.say.follow]]
+q = "How would you stop people guessing other people's links?"
+a = "Sequential codes are guessable. Scramble the counter value with a reversible mixing function before base-62 encoding, or use longer random codes for private links."
+
