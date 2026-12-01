@@ -231,7 +231,7 @@ function renderConsole(){
   if(!p || !R || !pr.editing){ box.hidden = true; box.innerHTML = ''; return; }
   const all = R.pass===R.total;
   let h = `<div class="con-head ${all?'ok':'bad'}"><b>${R.kind==='submit' ? (all ? 'Accepted' : 'Not accepted yet') : (all ? 'The examples pass' : 'Not right yet')}</b><span>${R.pass} of ${R.total} ${R.kind==='submit' ? 'tests' : 'examples'} passed</span><span class="spacer"></span><button type="button" class="link-btn" id="con-close">Hide</button></div>`;
-  if(all && R.kind==='submit') h += `<div class="win-box"><b>Solved!</b> Step through your code to watch it work, or move on to the next problem.</div><button type="button" class="btn primary" id="pr-next">Next problem →</button>`;
+  if(all && R.kind==='submit') h += `<div class="win-box"><b>Solved.</b> Step through your code to watch it work, or move on to the next problem.</div><button type="button" class="btn primary" id="pr-next">Next problem →</button>`;
   h += `<ul class="tests">` + R.items.map((r,j)=> testItem(p, p.tests[R.idx[j]], r, R.idx[j])).join('') + `</ul>`;
   if(all && R.kind==='run') h += `<p class="dbg-tip">Now press <b>Submit</b> to check the tests that are not shown too.</p>`;
   else if(!all) h += `<p class="dbg-tip">Press <b>Step through</b> to watch your code run on example 1 one line at a time, or open the <button type="button" class="link-btn inline" id="con-hints">Hints</button> tab.</p>`;

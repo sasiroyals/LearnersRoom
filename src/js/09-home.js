@@ -22,8 +22,8 @@ document.addEventListener('keydown', e=>{
 
 /* ---------------- home page ---------------- */
 const BOOKS = {
-  py: [['Python Crash Course','Eric Matthes, 3rd ed.','Sets the order of the beginner topics.','#E4572E'],['Learning Python','Mark Lutz','The deep reference used to check each lesson.','#2E86AB'],['Fluent Python','Luciano Ramalho, 2nd ed.','Names, mutability, copying and advanced topics.','#6C4AB6']],
-  java: [['Head First Java','Sierra, Bates and Gee, 3rd ed.','Sets the order of the beginner topics.','#F29E4C'],['Core Java, Volume I','Cay Horstmann','The deep reference used to check each lesson.','#1B998B'],['Effective Java','Joshua Bloch, 3rd ed.','The why behind equality, immutability and design.','#C2185B']]
+  py: [['Python Crash Course','Eric Matthes, 3rd ed.','Sets the order of the beginner topics.','#B5502F'],['Learning Python','Mark Lutz','The deep reference used to check each lesson.','#2F6E8F'],['Fluent Python','Luciano Ramalho, 2nd ed.','Names, mutability, copying and advanced topics.','#5B4A9A']],
+  java: [['Head First Java','Sierra, Bates and Gee, 3rd ed.','Sets the order of the beginner topics.','#B9752E'],['Core Java, Volume I','Cay Horstmann','The deep reference used to check each lesson.','#2C7C72'],['Effective Java','Joshua Bloch, 3rd ed.','The why behind equality, immutability and design.','#9C2F55']]
 };
 const LEVEL_SUB = {Beginner:'Values, strings, conditions, loops and your first functions.', Intermediate:'Functions in depth, data structures and files.', 'Intermediate, the OOP core':'Classes, encapsulation, inheritance, polymorphism and abstraction.', Professional:'Closures, generators, decorators, advanced OOP and design.', Senior:'Algorithms and Big-O, data structures, dynamic programming and Python gotchas.'};
 function countUp(el, to){
@@ -55,18 +55,18 @@ function renderHome(){
     const name = lv.replace(/^Level \d+: /,'');
     const ids = ts.flatMap(t=>B[t.n]||[]); const done = ids.filter(id=>hasTrophy(lang,id)).length;
     const pct = ids.length ? Math.round(100*done/ids.length) : 0;
-    return `<div class="level-card"><div class="lv-top"><div class="lv-ring" style="--p:${pct}"><span>${pct}%</span></div><div><div class="lv-step">Level ${i+1}</div><h3>${esc(name)}</h3><p class="lv-sub">${esc(LEVEL_SUB[name]||'')}</p></div></div><div class="lv-list">` + ts.map(t=>{
+    return `<div class="level-card"><div class="lv-top"><div><div class="lv-step">Level ${i+1}</div><h3>${esc(name)}</h3><p class="lv-sub">${esc(LEVEL_SUB[name]||'')}</p></div><div class="lv-prog" title="${done} of ${ids.length} lessons done"><span>${pct}%</span><span class="bar"><i style="width:${pct}%"></i></span></div></div><div class="lv-list">` + ts.map(t=>{
       const built = B[t.n] || []; const d = built.filter(id=>hasTrophy(lang,id)).length;
       const total = Math.max(built.length, t.subs.length);
       const np = lang==='py' ? problemCount(t.n) : 0, ns = np ? solvedCount(t.n) : 0;
-      return `<div class="ht-row"><button class="ht" data-topic="${t.n}" ${built.length?'':'disabled'}><span class="htn">${t.n}</span><span>${esc(t.t)}</span><span class="htc${built.length && d===built.length?' full':''}">${built.length ? d+'/'+total : 'soon'}</span></button>${np ? `<button class="ht-prac${ns===np?' full':''}" data-prac="${t.n}" title="Practice problems: ${ns} of ${np} solved" aria-label="Practice ${esc(t.t)}: ${ns} of ${np} solved">${ns===np?'✓':''}Practice</button>` : ''}</div>`;
+      return `<div class="ht-row"><button class="ht" data-topic="${t.n}" ${built.length?'':'disabled'}><span class="htn">${t.n}</span><span>${esc(t.t)}</span><span class="htc${built.length && d===built.length?' full':''}">${built.length ? d+'/'+total : 'soon'}</span></button>${np ? `<button class="ht-prac${ns===np?' full':''}" data-prac="${t.n}" title="Practice problems: ${ns} of ${np} solved" aria-label="Practice ${esc(t.t)}: ${ns} of ${np} solved">Practice${ns===np?' <span class="tick" aria-hidden="true">done</span>':''}</button>` : ''}</div>`;
     }).join('') + `</div></div>`;
   }).join('');
   $('#home-levels').querySelectorAll('[data-prac]').forEach(b=> b.onclick = ()=> openTopicProblems(b.dataset.prac));
   $('#home-levels').querySelectorAll('.ht[data-topic]:not([disabled])').forEach(b=> b.onclick = ()=>{ const B2 = BUILT[lang][b.dataset.topic]; const next = B2.find(id=>!hasTrophy(lang,id)) || B2[0]; goLesson(next); });
   $('#home-books').innerHTML = ['py','java'].map(lg=>`<div class="book-card"><h3><span class="lang-badge">${lg==='py'?'.py':'.java'}</span>${esc(L[lg].name)}</h3>` + BOOKS[lg].map(([t,a,w,c])=>`<div class="book-row"><div class="spine" style="background:${c}">${esc(t[0])}</div><div><b>${esc(t)}</b><span class="by">${esc(a)}</span><p>${esc(w)}</p></div></div>`).join('') + `</div>`).join('');
   const last = store.get('cs.last.'+lang), cont = $('#home-continue');
-  if(last && ALL_LESSONS[lang].includes(last)){ cont.hidden = false; cont.textContent = 'Continue where you left off: ' + lessonTitle(last) + ' →'; cont.onclick = ()=> goLesson(last); }
+  if(last && ALL_LESSONS[lang].includes(last)){ cont.hidden = false; cont.textContent = 'Continue: ' + lessonTitle(last); cont.onclick = ()=> goLesson(last); }
   else cont.hidden = true;
 }
 function goLesson(id){ setMode('lesson'); openLesson(id); }
@@ -75,3 +75,23 @@ $('#home-py').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesso
 $('#home-java').onclick = ()=>{ if(lang!=='java') setLang('java'); goLesson(firstLesson('java')); };
 $('#home-try').onclick = ()=> goLesson(firstLesson(lang));
 document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot; if(f==='practice'){ setMode('practice'); return; } if(lang!==f) setLang(f); goLesson(firstLesson(f)); });
+
+/* The hero preview: three lines of aliasing.py, stepped once on load and then by hand. */
+(function demo(){
+  const win = $('#demo'); if(!win) return;
+  const SAY = ['Python builds a list holding 1 and 2, and the name a points at it.',
+               'b now points at the same list as a. No copy is made.',
+               'Python follows b to the list and adds 3. a sees it too, because it is the same list.'];
+  let k = 1, auto = null;
+  const show = n=>{ k = Math.max(1, Math.min(3, n)); win.dataset.step = k; $('#demo-n').textContent = k; $('#demo-say').textContent = SAY[k-1];
+    $('#demo-back').disabled = k===1; $('#demo-next').textContent = k<3 ? 'Run line '+(k+1) : 'Start over'; };
+  const stop = ()=>{ if(auto){ clearInterval(auto); auto = null; } };
+  $('#demo-next').onclick = ()=>{ stop(); show(k<3 ? k+1 : 1); };
+  $('#demo-back').onclick = ()=>{ stop(); show(k-1); };
+  show(RM ? 3 : 1);
+  if(!RM && 'IntersectionObserver' in window){
+    const io = new IntersectionObserver(es=>{ if(!es.some(e=>e.isIntersecting)) return; io.disconnect();
+      auto = setInterval(()=>{ if(k>=3) return stop(); show(k+1); }, 1800); });
+    io.observe(win);
+  }
+})();
