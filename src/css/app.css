@@ -1,44 +1,38 @@
-/* Learners Room styles.
+/* Learners Room styles. Day mode is the default; the header toggle switches to dark (stored as lr.theme).
    Direction (from the unslop pass): patient, exact, a little warm. The world is a student's graph-paper notebook:
    warm paper neutrals, one blue-ink accent for references and the main action, highlighter yellow for values.
    Graph paper behind every diagram is the one signature detail.
    Layout: compact outline rail | simulation canvas (center) | explanation+controls (upper right) over code views (lower right). */
 :root{
-  /* neutral ramp, tinted warm */
-  --bg:#F5F3EE; --surface:#FFFFFF; --raised:#F1EEE8; --canvas:#FBFAF7; --grid:#ECE7DE; --depth:#DDD7CC;
-  --ink:#1F1B16; --ink-2:#4F473E; --muted:#6E665C; --line:#E4DFD6;
+  /* neutral ramp, tinted just warm of white */
+  --bg:#F7F6F2; --surface:#FFFFFF; --raised:#F0EEE9; --canvas:#FCFBF8; --grid:#EDEAE3; --depth:#DDD8CE;
+  --ink:#17150F; --ink-2:#4A453D; --muted:#6B655C; --line:#E6E2DA;
   /* one accent: blue ink. It marks references, the selection and the main action. */
-  --ref:#2747B5; --ref-hover:#1F3A99; --ref-soft:#E9EDF8; --on-ref:#FFFFFF;
+  --ref:#2D5BE3; --ref-hover:#2349C4; --ref-soft:#EAF0FF; --on-ref:#FFFFFF;
   /* values: highlighter yellow */
-  --val-bg:#FFF2CC; --val-stroke:#B58410;
-  --good:#1D7A4C; --good-soft:#E3F2E9; --bad:#B23F2C; --bad-soft:#FAE8E3;
-  --code-bg:#F5F2EC; --kw:#7A3FA8; --num:#A55A0B; --str:#1D7A4C;
+  --val-bg:#FFF1C2; --val-stroke:#B8860B; --hl:#FFE27A;
+  --good:#1B7F4E; --good-soft:#E2F4EA; --bad:#C2412D; --bad-soft:#FCE9E4;
+  --code-bg:#F6F4EF; --kw:#7C3AED; --num:#B45309; --str:#1B7F4E;
+  --desk:#E8EEFF; --desk-grid:rgba(45,91,227,.10);
   --f-body:"Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --f-display:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
-  --f-serif:"Newsreader", Georgia, "Times New Roman", serif;
+  --f-serif:"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
   --f-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --ease:cubic-bezier(.22,1,.36,1);
-  --shadow-sm:0 1px 2px rgba(31,27,22,.05);
-  --shadow-md:0 8px 24px rgba(31,27,22,.07);
-  --paper:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px;
+  --shadow-sm:0 1px 2px rgba(23,21,15,.05);
+  --shadow-md:0 12px 32px rgba(23,21,15,.08);
   --outline-w:240px;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#141311; --surface:#1B1A17; --raised:#24221E; --canvas:#171613; --grid:#24221E; --depth:#0E0D0B;
-  --ink:#EFE9DE; --ink-2:#C4BCAF; --muted:#9A9387; --line:#2F2C27;
-  --ref:#93A9F5; --ref-hover:#AFC0FA; --ref-soft:#1F2436; --on-ref:#141311;
-  --val-bg:#3A3016; --val-stroke:#D9AE4E;
-  --good:#5FC492; --good-soft:#16291F; --bad:#EE8A77; --bad-soft:#35201B;
-  --code-bg:#171613; --kw:#CFA2F2; --num:#E9A866; --str:#5FC492;
-  --shadow-sm:0 1px 2px rgba(0,0,0,.3); --shadow-md:0 8px 24px rgba(0,0,0,.35); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#141311; --surface:#1B1A17; --raised:#24221E; --canvas:#171613; --grid:#24221E; --depth:#0E0D0B;
-  --ink:#EFE9DE; --ink-2:#C4BCAF; --muted:#9A9387; --line:#2F2C27;
-  --ref:#93A9F5; --ref-hover:#AFC0FA; --ref-soft:#1F2436; --on-ref:#141311;
-  --val-bg:#3A3016; --val-stroke:#D9AE4E;
-  --good:#5FC492; --good-soft:#16291F; --bad:#EE8A77; --bad-soft:#35201B;
-  --code-bg:#171613; --kw:#CFA2F2; --num:#E9A866; --str:#5FC492;
-  --shadow-sm:0 1px 2px rgba(0,0,0,.3); --shadow-md:0 8px 24px rgba(0,0,0,.35); color-scheme:dark}
+  /* night: an ink ramp, cool and deep */
+  --bg:#0B0D14; --surface:#11141C; --raised:#1A1E28; --canvas:#0E1118; --grid:#181C26; --depth:#05060A;
+  --ink:#EEF0F5; --ink-2:#C3C8D4; --muted:#8A92A6; --line:#232836;
+  --ref:#8FA8FF; --ref-hover:#AEC0FF; --ref-soft:#1A2240; --on-ref:#0B0D14;
+  --val-bg:#2E2814; --val-stroke:#E3B550; --hl:rgba(255,206,84,.34);
+  --good:#5CC995; --good-soft:#12291E; --bad:#F08A76; --bad-soft:#331C18;
+  --code-bg:#0E1118; --kw:#C4A1FF; --num:#F0A95A; --str:#5CC995;
+  --desk:#131B36; --desk-grid:rgba(143,168,255,.08);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow-md:0 16px 40px rgba(0,0,0,.45); color-scheme:dark}
 
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -59,6 +53,12 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .tab:hover{color:var(--ink)}
 .tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
 .spacer{flex:1}
+.theme-btn{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:8px;padding:0;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.theme-btn:hover{background:var(--raised);color:var(--ink)}
+.theme-btn .ico{width:18px;height:18px}
+.theme-btn .sun{display:none}
+:root[data-theme="dark"] .theme-btn .sun{display:block}
+:root[data-theme="dark"] .theme-btn .moon{display:none}
 .ghost{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:background-color .15s var(--ease)}
 .ghost:hover{background:var(--raised)}
 .trophies{display:flex;align-items:center;gap:6px;font-weight:500;font-variant-numeric:tabular-nums;padding:6px 8px;border-radius:8px;color:var(--ink-2)}
@@ -86,8 +86,12 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .home-in{max-width:1160px;margin:0 auto;padding-inline:max(24px,env(safe-area-inset-left,0px))}
 .hero-band{padding:96px 0 80px;border-bottom:1px solid var(--line)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:64px;align-items:center}
-.hero h1{font:400 clamp(40px,5.2vw,64px)/1.04 var(--f-serif);letter-spacing:-.02em;margin:0 0 24px;text-wrap:balance;color:var(--ink)}
+.hero h1{font:500 clamp(40px,5.4vw,68px)/1.02 var(--f-serif);letter-spacing:-.025em;margin:0 0 24px;text-wrap:balance;color:var(--ink)}
 .lede{font-size:18px;line-height:1.6;color:var(--ink-2);max-width:34rem;margin:0 0 32px}
+.hl{background:linear-gradient(transparent 60%,var(--hl) 60%,var(--hl) 90%,transparent 90%);padding:0 2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.hero-visual{position:relative;padding:40px}
+.desk{position:absolute;inset:0;border-radius:24px;background-color:var(--desk);background-image:linear-gradient(var(--desk-grid) 1px,transparent 1px),linear-gradient(90deg,var(--desk-grid) 1px,transparent 1px);background-size:24px 24px}
+.hero-visual .win{position:relative}
 .hero-cta{display:flex;gap:12px;flex-wrap:wrap}
 .continue{display:inline-flex;margin-top:20px;border:0;background:transparent;color:var(--ref);font-weight:500;padding:4px 0;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ref) 35%,transparent);text-underline-offset:4px}
 .continue:hover{text-decoration-color:currentColor}
@@ -125,7 +129,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .stat span{color:var(--muted);font-size:14px}
 /* sections */
 .sec-head{max-width:640px;margin:96px 0 32px}
-.sec-head h2{font:400 clamp(28px,3.4vw,40px)/1.12 var(--f-serif);letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance}
+.sec-head h2{font:500 clamp(28px,3.4vw,40px)/1.12 var(--f-serif);letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance}
 .sec-sub{color:var(--ink-2);font-size:16px;margin:0;line-height:1.55}
 /* how a lesson goes */
 .habits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
@@ -168,7 +172,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .book-row p{margin:2px 0 0;color:var(--ink-2);font-size:13px}
 /* call to action */
 .cta-band{margin:96px 0 0;border:1px solid var(--line);border-radius:16px;padding:40px;display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface)}
-.cta-band h2{font:400 clamp(24px,2.8vw,32px)/1.15 var(--f-serif);letter-spacing:-.01em;margin:0 0 8px}
+.cta-band h2{font:500 clamp(24px,2.8vw,32px)/1.15 var(--f-serif);letter-spacing:-.01em;margin:0 0 8px}
 .cta-band p{margin:0;color:var(--ink-2);font-size:15px;max-width:46ch}
 .cta-actions{display:flex;gap:12px;flex-wrap:wrap}
 /* footer */
@@ -189,6 +193,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:640px){
+  .hero-visual{padding:16px}
   .home-in{padding-inline:max(16px,env(safe-area-inset-left,0px))}
   .hero-band{padding:48px 0}.hero h1{font-size:40px}.lede{font-size:16px}
   .hero-cta .big{flex:1 1 auto}
@@ -217,14 +222,14 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .auth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0;overflow:auto}
 .auth-side{background:var(--canvas);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;border-right:1px solid var(--line);display:flex;align-items:center;padding:48px}
 .auth-side-in{max-width:440px;margin:0 auto}
-.auth-side h2{font:400 clamp(32px,3.4vw,44px)/1.08 var(--f-serif);letter-spacing:-.02em;margin:0 0 32px;text-wrap:balance}
+.auth-side h2{font:500 clamp(32px,3.4vw,44px)/1.08 var(--f-serif);letter-spacing:-.02em;margin:0 0 32px;text-wrap:balance}
 .auth-perks{list-style:none;padding:0;margin:0 0 32px;display:grid;gap:12px;color:var(--ink-2);font-size:15px}
 .auth-perks b{color:var(--ink);font-weight:500}
 .auth-code{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;font:500 14px/1.8 var(--f-mono);color:var(--ink);box-shadow:var(--shadow-sm)}
 .auth-code .kw{color:var(--kw)}.auth-code .fn{color:var(--ref)}
 .auth-main{display:flex;align-items:center;justify-content:center;padding:40px 24px;background:var(--bg)}
 .auth-card{width:100%;max-width:400px;display:grid;gap:16px}
-.auth-card h1{font:400 32px/1.15 var(--f-serif);letter-spacing:-.01em;margin:0}
+.auth-card h1{font:500 32px/1.15 var(--f-serif);letter-spacing:-.01em;margin:0}
 .auth-sub{color:var(--ink-2);margin:-8px 0 4px;font-size:15px}
 .seg{display:grid;grid-template-columns:1fr 1fr;padding:2px;background:var(--raised);border-radius:10px}
 .seg button{border:0;background:transparent;padding:8px;border-radius:8px;font-weight:500;color:var(--muted)}
