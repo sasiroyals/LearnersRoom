@@ -11,6 +11,7 @@ edge = [["client", "gw"], ["client", "gw2"], ["gw", "redis"], ["gw2", "redis"], 
 id = "client"
 label = "Client"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 260
 note = "A browser, phone app or another company's server calling our API. Some clients misbehave, by accident (a retry loop) or on purpose (scraping)."
@@ -19,6 +20,7 @@ note = "A browser, phone app or another company's server calling our API. Some c
 id = "gw"
 label = "Gateway 1"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 320
 y = 150
 note = "The rate limiter runs here, as middleware in the API gateway, before any real work is done. A rejected request costs us almost nothing."
@@ -27,6 +29,7 @@ note = "The rate limiter runs here, as middleware in the API gateway, before any
 id = "gw2"
 label = "Gateway 2"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 320
 y = 380
 note = "A second copy of the gateway behind the load balancer. It must see the same counts as gateway 1, or a user could get twice their limit by being spread across both."
@@ -35,6 +38,7 @@ note = "A second copy of the gateway behind the load balancer. It must see the s
 id = "redis"
 label = "Counter store"
 kind = "cache"
+tools = "Redis"
 x = 600
 y = 260
 note = "Redis holds one small token bucket per user: tokens left and the last refill time. A Lua script reads and updates it in one atomic step, so two gateways can never both take the last token."
@@ -43,6 +47,7 @@ note = "Redis holds one small token bucket per user: tokens left and the last re
 id = "rules"
 label = "Rules config"
 kind = "db"
+tools = "etcd, Consul, a config file"
 x = 600
 y = 60
 note = "The limits themselves, such as `free tier: 100 requests a minute`. Gateways load them into memory at start-up and refresh them every so often, so rules can change without a deploy."
@@ -51,6 +56,7 @@ note = "The limits themselves, such as `free tier: 100 requests a minute`. Gatew
 id = "api"
 label = "API servers"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 600
 y = 460
 note = "The real application. It only sees requests the limiter allowed."
@@ -59,6 +65,7 @@ note = "The real application. It only sees requests the limiter allowed."
 id = "db"
 label = "App database"
 kind = "db"
+tools = "PostgreSQL, MySQL, Amazon DynamoDB"
 x = 860
 y = 460
 note = "The application's own data. Protecting this from overload is one of the main reasons to rate limit at all."
@@ -121,7 +128,7 @@ outro = "For most products, a short period without rate limiting is better than 
 step = [
   {from="client", to="gw", msg="GET /feed", talk="Feed please.", say="A normal request arrives."},
   {from="gw", to="redis", msg="EVAL bucket user:77", talk="Counter store, are you there?", say="The gateway asks Redis, with a short timeout of about 20 ms."},
-  {from="gw", to="gw", msg="timeout: fail open", talk="No answer in 20 ms. I will let this one through and raise an alarm.", say="No answer in time. The gateway lets the request through and records an alert, so on-call engineers know limits are not being enforced.", ask={q="Redis is not answering. What should the gateway do?", options=["Let the request through (fail open)", "Block everyone until Redis is back (fail closed)"], answer=0, why="For a normal feed, a short time without limits is far better than a full outage. Fail closed only for sensitive things like login."}},
+  {from="gw", to="gw", msg="timeout: fail open", talk="No answer in 20 ms. I will let this one through and raise an alarm.", say="No answer in time. The gateway lets the request through and records an alert, so on-call engineers know limits are not being enforced.", ask={q="Redis is not answering. What should the gateway do?", options=["Let the request through (fail open)", "Block everyone until Redis is back (fail closed)"], answer=0, why="For a normal feed, a short time without limits is far better than a full outage. Fail closed only for sensitive things like login."}, ms=20, took="gave up after a 20 ms timeout"},
   {from="gw", to="api", msg="GET /feed", talk="Request allowed. Please serve it.", say="The request is served. Users notice nothing."},
   {from="api", to="gw", msg="200 OK", talk="Here is the feed.", say="Normal response."},
   {from="gw", to="client", msg="200 OK", talk="All good from your side.", say="Done. A circuit breaker stops the gateway calling Redis for a few seconds, so it does not wait 20 ms on every request while Redis is down."},

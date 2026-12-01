@@ -32,6 +32,7 @@ def test_problem(path):
         assert n["kind"] in KINDS, n
         assert 70 <= n["x"] <= 930 and 30 <= n["y"] <= 490, f"{n['id']} is off the canvas"
         assert n.get("note"), f"{n['id']} needs a note"
+        assert n.get("tools"), f"{n['id']} needs real-world tool examples"
     edges = set()
     for a, b in d["edge"]:
         assert a in nodes and b in nodes, (a, b)
@@ -48,6 +49,10 @@ def test_problem(path):
             if "ask" in st:
                 a = st["ask"]
                 assert a["q"] and len(a["options"]) >= 2 and 0 <= a["answer"] < len(a["options"]) and a["why"], st
+            if "ms" in st:
+                assert isinstance(st["ms"], int) and st["ms"] >= 0 and st.get("took"), st
+            if "wait" in st:
+                assert isinstance(st["wait"], str) and st["wait"] and "ms" not in st, st
             if "who" in st:
                 assert st["who"] in nodes
             if st.get("to") and st["to"] != st["from"]:

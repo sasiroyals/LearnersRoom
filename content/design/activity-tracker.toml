@@ -11,6 +11,7 @@ edge = [["phone", "gw"], ["friend", "gw"], ["gw", "activity"], ["activity", "db"
 id = "phone"
 label = "Runner's phone"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 130
 note = "Records a GPS point every few seconds into local storage, works with no signal, and uploads when the activity ends."
@@ -19,6 +20,7 @@ note = "Records a GPS point every few seconds into local storage, works with no 
 id = "friend"
 label = "Friend's app"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 400
 note = "Views friends' activities and the weekly leaderboard."
@@ -27,6 +29,7 @@ note = "Views friends' activities and the weekly leaderboard."
 id = "gw"
 label = "API gateway"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 310
 y = 290
 note = "Routes requests and checks sign-in."
@@ -35,6 +38,7 @@ note = "Routes requests and checks sign-in."
 id = "activity"
 label = "Activity service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 550
 y = 130
 note = "Saves activity summaries, hands out upload links for GPS tracks, and updates leaderboards."
@@ -43,6 +47,7 @@ note = "Saves activity summaries, hands out upload links for GPS tracks, and upd
 id = "db"
 label = "Activities DB"
 kind = "db"
+tools = "PostgreSQL, MySQL, Amazon DynamoDB"
 x = 820
 y = 130
 note = "One row per activity: who, type, start time, distance, duration, and where its track is stored."
@@ -51,6 +56,7 @@ note = "One row per activity: who, type, start time, distance, duration, and whe
 id = "store"
 label = "GPS tracks"
 kind = "store"
+tools = "Amazon S3, Google Cloud Storage"
 x = 310
 y = 470
 note = "The full list of GPS points for each activity, compressed, in object storage. Only needed when someone opens the map."
@@ -59,6 +65,7 @@ note = "The full list of GPS points for each activity, compressed, in object sto
 id = "lb"
 label = "Leaderboards"
 kind = "cache"
+tools = "Redis, Memcached"
 x = 820
 y = 380
 note = "Redis sorted sets, one per week and region, scored by distance. Adding a run and reading the top 10 are both fast."
@@ -71,13 +78,13 @@ intro = "Ana goes for a 10 km run through a forest with no signal for most of it
 outro = "During the run the server was not involved at all. One summary, one compressed file and one leaderboard update, all after the run."
 data = { lb = "week 49: … bo 32 km, ana 18 km …" }
 step = [
-  {from="phone", to="phone", msg="GPS every 2 s → local", talk="No signal here. Saving each point on the phone.", say="The app writes each GPS point to local storage. Nothing is sent during the run, so no signal is no problem and the battery lasts.", data={phone="1,800 points saved"}, ask={q="Ana has no signal for 40 minutes. What happens to her points?", options=["They are lost", "They are saved on the phone and uploaded later"], answer=1, why="Offline-first: the phone is the first place data lives. The server only needs it once the run is over."}},
+  {from="phone", to="phone", msg="GPS every 2 s → local", talk="No signal here. Saving each point on the phone.", say="The app writes each GPS point to local storage. Nothing is sent during the run, so no signal is no problem and the battery lasts.", data={phone="1,800 points saved"}, ask={q="Ana has no signal for 40 minutes. What happens to her points?", options=["They are lost", "They are saved on the phone and uploaded later"], answer=1, why="Offline-first: the phone is the first place data lives. The server only needs it once the run is over."}, wait="during the 52-minute run"},
   {from="phone", to="gw", msg="POST /activities (summary)", talk="Run finished: 10 km in 52 minutes.", say="When Ana presses finish and has signal, the app sends a small summary.", code="{ \"type\": \"run\", \"start\": \"07:02\", \"distance_km\": 10.0, \"duration_s\": 3120 }"},
   {from="gw", to="activity", msg="route", talk="Activity service.", say="Routed on."},
   {from="activity", to="db", msg="INSERT activity a5", talk="Saving activity a5.", say="The summary is stored.", data={db="a5: ana, run, 10 km"}},
   {from="activity", to="gw", msg="upload URL for track", talk="Send the full track here.", say="A presigned URL for the GPS file."},
   {from="gw", to="phone", msg="upload link", talk="Here is the link.", say="The phone receives it."},
-  {from="phone", to="store", msg="PUT a5.gpx.gz", talk="Uploading all 1,800 points in one compressed file.", say="One upload instead of 1,800 tiny requests. If it fails, the phone simply retries later; it still has the data.", data={phone="track uploaded"}},
+  {from="phone", to="store", msg="PUT a5.gpx.gz", talk="Uploading all 1,800 points in one compressed file.", say="One upload instead of 1,800 tiny requests. If it fails, the phone simply retries later; it still has the data.", data={phone="track uploaded"}, ms=800, took="uploading a 50 KB file from a phone"},
   {from="store", to="activity", msg="track stored", talk="The track for a5 is here.", say="Storage confirms."},
   {from="activity", to="lb", msg="ZINCRBY week49 10 ana", talk="Adding 10 km to Ana's score this week.", say="A sorted set keeps everyone ordered by score, and adding to a score is one fast command.", data={lb="week 49: … ana 28 km, bo 32 km …"}},
 ]

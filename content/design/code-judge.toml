@@ -11,6 +11,7 @@ edge = [["user", "api"], ["api", "db"], ["api", "q"], ["q", "runner"], ["runner"
 id = "user"
 label = "Coder's browser"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 260
 note = "An editor for writing code, a Submit button, and a results panel that updates when judging finishes."
@@ -19,6 +20,7 @@ note = "An editor for writing code, a Submit button, and a results panel that up
 id = "api"
 label = "Submission API"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 320
 y = 260
 note = "Accepts submissions, saves them, queues them for judging, and answers status checks."
@@ -27,6 +29,7 @@ note = "Accepts submissions, saves them, queues them for judging, and answers st
 id = "db"
 label = "Submissions DB"
 kind = "db"
+tools = "PostgreSQL, MySQL, Amazon DynamoDB"
 x = 320
 y = 460
 note = "Problems, hidden test cases (by reference), and every submission with its verdict."
@@ -35,6 +38,7 @@ note = "Problems, hidden test cases (by reference), and every submission with it
 id = "q"
 label = "Judge queue"
 kind = "queue"
+tools = "Amazon SQS, RabbitMQ"
 x = 560
 y = 120
 note = "Submissions waiting to be run. Absorbs the rush at the start and end of contests."
@@ -43,6 +47,7 @@ note = "Submissions waiting to be run. Absorbs the rush at the start and end of 
 id = "runner"
 label = "Judge workers"
 kind = "worker"
+tools = "Kubernetes jobs, Celery, AWS Lambda"
 x = 800
 y = 120
 note = "Take a submission, start a sandbox, run each test with limits, compare outputs and record the verdict."
@@ -51,6 +56,7 @@ note = "Take a submission, start a sandbox, run each test with limits, compare o
 id = "sandbox"
 label = "Sandbox"
 kind = "worker"
+tools = "Docker with gVisor, Firecracker micro-VMs"
 x = 800
 y = 330
 note = "A throwaway container or micro-VM: no network, read-only files, limited CPU time and memory, destroyed after the run."
@@ -59,6 +65,7 @@ note = "A throwaway container or micro-VM: no network, read-only files, limited 
 id = "lb"
 label = "Leaderboard"
 kind = "cache"
+tools = "Redis, Memcached"
 x = 560
 y = 400
 note = "A Redis sorted set per contest, scored by problems solved and time penalty."
@@ -75,7 +82,7 @@ step = [
   {from="api", to="db", msg="INSERT s501 pending", talk="Saving submission s501, status pending.", say="Saved first, so nothing is lost if a worker dies.", data={db="s501: pending"}},
   {from="api", to="q", msg="s501", talk="s501 needs judging.", say="Queued. Kai gets the submission ID back straight away.", data={q="s501"}},
   {from="q", to="runner", msg="s501", talk="Judge worker, s501 is yours.", say="A free worker picks it up."},
-  {from="runner", to="sandbox", msg="run with limits", talk="Run this in a fresh box: 2 seconds, 256 MB, no network.", say="Each test case is run and its output compared with the expected answer.", data={sandbox="s501: test 1 ✓ 2 ✓ … 40 ✓"}, ask={q="Why run each submission in a fresh, locked-down sandbox?", options=["To make it faster", "The code could try to delete files, read hidden tests, or attack the network"], answer=1, why="Every submission is code from a stranger. Isolation with no network, tight limits and a throwaway environment keeps it harmless."}},
+  {from="runner", to="sandbox", msg="run with limits", talk="Run this in a fresh box: 2 seconds, 256 MB, no network.", say="Each test case is run and its output compared with the expected answer.", data={sandbox="s501: test 1 ✓ 2 ✓ … 40 ✓"}, ask={q="Why run each submission in a fresh, locked-down sandbox?", options=["To make it faster", "The code could try to delete files, read hidden tests, or attack the network"], answer=1, why="Every submission is code from a stranger. Isolation with no network, tight limits and a throwaway environment keeps it harmless."}, ms=800, took="running 40 tests in a fresh sandbox"},
   {from="runner", to="db", msg="s501: Accepted, 48 ms", talk="All 40 tests passed in 48 ms. Accepted!", say="The verdict is recorded.", data={db="s501: Accepted (48 ms)"}},
   {from="runner", to="lb", msg="ZADD contest12 kai 3 solved", talk="Kai now has 3 problems solved.", say="The sorted set re-orders him instantly.", data={lb="contest 12: … kai 3 solved (#17) …"}},
   {from="user", to="api", msg="GET /submissions/s501", talk="Is it done yet?", say="The browser checks every second or so (or listens over SSE)."},
@@ -91,7 +98,7 @@ step = [
   {from="user", to="api", msg="POST /submissions (suspicious)", talk="Here is my... totally normal solution.", say="It looks like any other submission.", code="import os\nprint(open('/judge/answers.txt').read())\nwhile True: pass"},
   {from="api", to="q", msg="s502", talk="s502 queued.", say="All code is treated the same: untrusted."},
   {from="q", to="runner", msg="s502", talk="Worker, s502.", say="Picked up."},
-  {from="runner", to="sandbox", msg="run with limits", talk="Fresh box, 2 seconds, no network.", say="The hidden answers are never inside the box; only the input of each test is passed in.", ask={q="The code tries to open the answers file. What happens?", options=["It reads the answers", "The file does not exist inside the sandbox"], answer=1, why="The worker keeps expected outputs outside the sandbox and compares results itself."}},
+  {from="runner", to="sandbox", msg="run with limits", talk="Fresh box, 2 seconds, no network.", say="The hidden answers are never inside the box; only the input of each test is passed in.", ask={q="The code tries to open the answers file. What happens?", options=["It reads the answers", "The file does not exist inside the sandbox"], answer=1, why="The worker keeps expected outputs outside the sandbox and compares results itself."}, ms=2000, took="stopped at the 2-second time limit"},
   {from="sandbox", to="runner", msg="killed: time limit exceeded", talk="File not found, then it looped. Stopped at 2 seconds.", say="The CPU time limit ends the infinite loop; the box is destroyed.", data={sandbox="destroyed"}},
   {from="runner", to="db", msg="s502: Time Limit Exceeded", talk="Verdict: Time Limit Exceeded.", say="Recorded like any other failure.", data={db="s502: TLE"}},
 ]

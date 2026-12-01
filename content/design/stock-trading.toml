@@ -11,6 +11,7 @@ edge = [["user", "gw"], ["gw", "order"], ["order", "db"], ["order", "exch"], ["e
 id = "user"
 label = "Trader's app"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 260
 note = "Shows live prices for the stocks you watch and lets you place orders."
@@ -19,6 +20,7 @@ note = "Shows live prices for the stocks you watch and lets you place orders."
 id = "gw"
 label = "API gateway"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 300
 y = 120
 note = "Checks sign-in and routes order requests."
@@ -27,6 +29,7 @@ note = "Checks sign-in and routes order requests."
 id = "order"
 label = "Order service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 560
 y = 120
 note = "Validates orders, records them before sending, talks to the exchange, and updates order status from the exchange's replies."
@@ -35,6 +38,7 @@ note = "Validates orders, records them before sending, talks to the exchange, an
 id = "db"
 label = "Orders DB"
 kind = "db"
+tools = "PostgreSQL, MySQL, Amazon DynamoDB"
 x = 560
 y = 290
 note = "Every order and its state: pending → sent → filled, or cancelled or rejected. Also cash and holdings."
@@ -43,6 +47,7 @@ note = "Every order and its state: pending → sent → filled, or cancelled or 
 id = "exch"
 label = "Exchange"
 kind = "ext"
+tools = "NASDAQ, NYSE (over the FIX protocol)"
 x = 860
 y = 200
 note = "Where trades actually happen. Accepts orders over a FIX connection, sends fills back, and broadcasts a price feed."
@@ -51,6 +56,7 @@ note = "Where trades actually happen. Accepts orders over a FIX connection, send
 id = "prices"
 label = "Price feed"
 kind = "stream"
+tools = "Kafka, a market data feed"
 x = 860
 y = 420
 note = "Receives the exchange's flood of price ticks and keeps the latest price per symbol."
@@ -59,6 +65,7 @@ note = "Receives the exchange's flood of price ticks and keeps the latest price 
 id = "push"
 label = "Price push service"
 kind = "service"
+tools = "WebSocket servers in Go or Node.js"
 x = 560
 y = 440
 note = "Holds open connections to apps and sends each one only the symbols it watches, a few times a second at most."
@@ -102,7 +109,7 @@ outro = "Because the order was saved with our client ID, we simply asked the exc
 data = { db = "o-78: sent" }
 step = [
   {from="order", to="exch", msg="NewOrder clientId=o-78", talk="Exchange: sell 5 TSLA, reference o-78.", say="The order goes out..."},
-  {from="exch", to="exch", msg="✂ connection lost", talk="(silence)", say="...and the connection drops. Did it arrive? Was it filled?"},
+  {from="exch", to="exch", msg="✂ connection lost", talk="(silence)", say="...and the connection drops. Did it arrive? Was it filled?", wait="a few seconds offline"},
   {from="order", to="exch", msg="status of o-78?", talk="Reconnected. What happened to o-78?", say="On reconnect, we ask about every order in `sent` state.", ask={q="Should the order service just send o-78 again?", options=["Yes, to be safe", "No, ask for its status first"], answer=1, why="If the first one arrived, resending could sell 10 shares instead of 5. Ask first, using the client ID."}},
   {from="exch", to="order", msg="o-78 filled 5 @ 242.00", talk="o-78 was filled: 5 at $242.", say="The exchange knew it by our ID."},
   {from="order", to="db", msg="o-78 filled", talk="Recording the fill.", say="Now the books are right.", data={db="o-78: filled 5 @ 242.00"}},

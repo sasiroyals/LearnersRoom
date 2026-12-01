@@ -11,6 +11,7 @@ edge = [["user", "cdn"], ["user", "gw"], ["gw", "room"], ["room", "order"], ["or
 id = "user"
 label = "Shoppers"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 260
 note = "200,000 people who opened the page early and press Buy at exactly 10:00."
@@ -19,6 +20,7 @@ note = "200,000 people who opened the page early and press Buy at exactly 10:00.
 id = "cdn"
 label = "CDN"
 kind = "cdn"
+tools = "Cloudflare, Akamai, Amazon CloudFront"
 x = 300
 y = 90
 note = "Serves the product page, images and the countdown, so the crowd's page loads never reach our servers."
@@ -27,6 +29,7 @@ note = "Serves the product page, images and the countdown, so the crowd's page l
 id = "gw"
 label = "API gateway"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 300
 y = 290
 note = "Rate limits per user and bot checks, before anything else."
@@ -35,6 +38,7 @@ note = "Rate limits per user and bot checks, before anything else."
 id = "room"
 label = "Waiting room"
 kind = "service"
+tools = "Queue-it, Cloudflare Waiting Room"
 x = 300
 y = 460
 note = "Gives each shopper a place in line and lets people through to checkout at a rate the system can handle."
@@ -43,6 +47,7 @@ note = "Gives each shopper a place in line and lets people through to checkout a
 id = "order"
 label = "Order service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 560
 y = 290
 note = "Reserves one unit from the stock counter, then hands the order to a queue for payment and saving."
@@ -51,6 +56,7 @@ note = "Reserves one unit from the stock counter, then hands the order to a queu
 id = "stock"
 label = "Stock counter"
 kind = "cache"
+tools = "Redis with a Lua script"
 x = 560
 y = 100
 note = "A single Redis counter of units left. Decrementing it is atomic, so it can never go below zero by mistake."
@@ -59,6 +65,7 @@ note = "A single Redis counter of units left. Decrementing it is atomic, so it c
 id = "q"
 label = "Order queue"
 kind = "queue"
+tools = "Amazon SQS, RabbitMQ"
 x = 820
 y = 290
 note = "Reserved orders waiting to be paid for and written to the database, at a pace the database can take."
@@ -67,6 +74,7 @@ note = "Reserved orders waiting to be paid for and written to the database, at a
 id = "worker"
 label = "Order workers"
 kind = "worker"
+tools = "Kubernetes jobs, Celery, AWS Lambda"
 x = 820
 y = 460
 note = "Take payment and save the order. If payment fails, they put the unit back in the counter."
@@ -75,6 +83,7 @@ note = "Take payment and save the order. If payment fails, they put the unit bac
 id = "db"
 label = "Orders DB"
 kind = "db"
+tools = "PostgreSQL, MySQL, Amazon DynamoDB"
 x = 560
 y = 460
 note = "The permanent record of orders."
@@ -90,7 +99,7 @@ step = [
   {from="user", to="cdn", msg="GET product page", talk="Is it 10:00 yet? Refresh! Refresh!", say="The page and countdown are static files served by the CDN. Refreshing costs us nothing.", ask={q="Where should 200,000 page refreshes go?", options=["Our servers", "The CDN"], answer=1, why="Static content from a CDN means the crowd's impatience never reaches the systems that matter."}},
   {from="user", to="gw", msg="POST /buy × 200,000", talk="BUY! (times 200,000)", say="A huge spike in one second."},
   {from="gw", to="room", msg="admit or queue", talk="One request per person; bots blocked. Everyone into the line.", say="Rate limits per user remove duplicate clicks and scripts."},
-  {from="room", to="room", msg="ticket #1 … #200,000", talk="You are number 5,312. About 2 minutes.", say="Each person gets a place in line, shown on their screen.", data={room="line: 200,000\nletting in 2,000 / s"}},
+  {from="room", to="room", msg="ticket #1 … #200,000", talk="You are number 5,312. About 2 minutes.", say="Each person gets a place in line, shown on their screen.", data={room="line: 200,000\nletting in 2,000 / s"}, wait="about 2 minutes in line"},
   {from="room", to="order", msg="admit 2,000 / s", talk="Next 2,000, go to checkout.", say="Admission is paced to what checkout can handle. Once stock hits zero, the line is told it is sold out.", ask={q="What is the waiting room really doing?", options=["Selling faster", "Turning a spike into a steady flow the back end can handle"], answer=1, why="The back end handles 2,000 a second comfortably. The waiting room makes sure it never sees 200,000."}},
 ]
 

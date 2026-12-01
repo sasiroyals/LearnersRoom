@@ -11,6 +11,7 @@ edge = [["agent", "ingest"], ["ingest", "kafka"], ["kafka", "tsdb"], ["kafka", "
 id = "agent"
 label = "Server agents"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 150
 note = "A small program on every server that gathers metrics and sends them in batches every 10 seconds."
@@ -19,6 +20,7 @@ note = "A small program on every server that gathers metrics and sends them in b
 id = "ingest"
 label = "Ingest service"
 kind = "service"
+tools = "OpenTelemetry Collector, Vector"
 x = 320
 y = 150
 note = "Accepts batches, checks them and writes them to the stream. Stateless, so it scales out easily."
@@ -27,6 +29,7 @@ note = "Accepts batches, checks them and writes them to the stream. Stateless, s
 id = "kafka"
 label = "Metrics stream"
 kind = "stream"
+tools = "Apache Kafka, Amazon Kinesis"
 x = 560
 y = 150
 note = "A buffer (for example Kafka) partitioned by metric and tags, so a burst never overwhelms storage."
@@ -35,6 +38,7 @@ note = "A buffer (for example Kafka) partitioned by metric and tags, so a burst 
 id = "tsdb"
 label = "Time-series DB"
 kind = "db"
+tools = "Prometheus, InfluxDB, M3, ClickHouse"
 x = 820
 y = 280
 note = "Stores (series, time, value), compressed. Recent data at full detail, older data rolled up to minute or hour averages."
@@ -43,6 +47,7 @@ note = "Stores (series, time, value), compressed. Recent data at full detail, ol
 id = "alert"
 label = "Alert evaluator"
 kind = "worker"
+tools = "Prometheus Alertmanager, Grafana alerting"
 x = 820
 y = 90
 note = "Checks alert rules against fresh data, such as `error rate above 5% for 5 minutes`."
@@ -51,6 +56,7 @@ note = "Checks alert rules against fresh data, such as `error rate above 5% for 
 id = "pager"
 label = "On-call pager"
 kind = "ext"
+tools = "PagerDuty, Opsgenie"
 x = 640
 y = 470
 note = "Wakes up the engineer on call (by push, SMS or phone)."
@@ -59,6 +65,7 @@ note = "Wakes up the engineer on call (by push, SMS or phone)."
 id = "user"
 label = "Engineer's dashboard"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 420
 note = "Shows graphs of chosen metrics over time."
@@ -67,6 +74,7 @@ note = "Shows graphs of chosen metrics over time."
 id = "query"
 label = "Query service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 380
 y = 420
 note = "Turns `p95 latency for checkout, last 7 days` into a read of the right series and resolution."
@@ -79,7 +87,7 @@ intro = "Server web-12 sends its latest numbers: CPU, memory and request count."
 outro = "One batched request carried many points. The stream absorbed it in a moment, and the database wrote it in compressed blocks."
 data = { tsdb = "cpu{host=web-12}: … 61, 63" }
 step = [
-  {from="agent", to="agent", msg="collect for 10 s", talk="Gathering numbers for 10 seconds before sending.", say="The agent batches points instead of sending each one.", code="cpu{host=web-12} 64 @ 10:00:10\nmem{host=web-12} 71 @ 10:00:10\nrequests{host=web-12,route=/cart} 380 @ 10:00:10"},
+  {from="agent", to="agent", msg="collect for 10 s", talk="Gathering numbers for 10 seconds before sending.", say="The agent batches points instead of sending each one.", code="cpu{host=web-12} 64 @ 10:00:10\nmem{host=web-12} 71 @ 10:00:10\nrequests{host=web-12,route=/cart} 380 @ 10:00:10", wait="10 s while collecting"},
   {from="agent", to="ingest", msg="POST batch (3 points)", talk="Here is my batch.", say="One request instead of hundreds.", ask={q="10,000 servers each send 300 metrics every 10 seconds. How many points a second is that?", options=["About 3,000", "About 300,000", "About 30 million"], answer=1, why="10,000 × 300 / 10 = 300,000 points a second. Batching keeps it to 1,000 requests a second."}},
   {from="ingest", to="kafka", msg="append", talk="Into the stream.", say="The stream is a shock absorber: storage can catch up after a spike.", data={kafka="… web-12 batch"}},
   {from="kafka", to="tsdb", msg="write series", talk="Adding 64 to web-12's CPU series.", say="Points from the same series sit together and compress very well, often to under 2 bytes each.", data={tsdb="cpu{host=web-12}: … 61, 63, 64"}},
@@ -93,7 +101,7 @@ outro = "The alert fired only after the problem lasted 5 minutes, so a single ba
 data = { alert = "checkout errors > 5% for 5 min" }
 step = [
   {from="kafka", to="alert", msg="errors{svc=checkout} 7%", talk="Checkout errors: 7%.", say="The evaluator reads fresh points from the stream, so it does not wait for the database.", data={alert="above 5% for 1 min"}},
-  {from="alert", to="alert", msg="still 7%… 5 minutes", talk="Still above 5%... for 5 minutes now.", say="It keeps state per rule: since when has the condition been true?", data={alert="above 5% for 5 min → FIRING"}, ask={q="Why wait 5 minutes instead of alerting on the first bad point?", options=["To avoid waking people for brief blips", "Because evaluation is slow"], answer=0, why="Short spikes are normal. A duration window keeps alerts meaningful."}},
+  {from="alert", to="alert", msg="still 7%… 5 minutes", talk="Still above 5%... for 5 minutes now.", say="It keeps state per rule: since when has the condition been true?", data={alert="above 5% for 5 min → FIRING"}, ask={q="Why wait 5 minutes instead of alerting on the first bad point?", options=["To avoid waking people for brief blips", "Because evaluation is slow"], answer=0, why="Short spikes are normal. A duration window keeps alerts meaningful."}, wait="5 minutes of bad readings"},
   {from="alert", to="pager", msg="page on-call: checkout errors 7%", talk="Waking up Nadia: checkout errors at 7%!", say="The pager service handles escalation if nobody responds.", data={pager="Nadia paged"}},
 ]
 

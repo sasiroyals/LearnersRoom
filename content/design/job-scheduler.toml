@@ -11,6 +11,7 @@ edge = [["user", "api"], ["api", "db"], ["sched", "db"], ["sched", "queue"], ["q
 id = "user"
 label = "Developer"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 260
 note = "Creates jobs: `send the report every Monday at 9:00` or `charge this card in 3 days`."
@@ -19,6 +20,7 @@ note = "Creates jobs: `send the report every Monday at 9:00` or `charge this car
 id = "api"
 label = "Job API"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 320
 y = 260
 note = "Validates a job, works out its next run time, and saves it."
@@ -27,6 +29,7 @@ note = "Validates a job, works out its next run time, and saves it."
 id = "db"
 label = "Jobs DB"
 kind = "db"
+tools = "PostgreSQL, Amazon DynamoDB"
 x = 560
 y = 90
 note = "Job definitions plus one row per execution, indexed by run time so `what is due now?` is a fast range query."
@@ -35,6 +38,7 @@ note = "Job definitions plus one row per execution, indexed by run time so `what
 id = "sched"
 label = "Scheduler"
 kind = "worker"
+tools = "Temporal, Airflow scheduler, Quartz"
 x = 820
 y = 90
 note = "Every few seconds, finds executions due soon and puts them on the queue at the right moment."
@@ -43,6 +47,7 @@ note = "Every few seconds, finds executions due soon and puts them on the queue 
 id = "queue"
 label = "Ready queue"
 kind = "queue"
+tools = "Amazon SQS (delay queues), Redis sorted sets"
 x = 820
 y = 290
 note = "Jobs that are due now. Workers take from it; a job taken but not finished becomes visible again after a timeout."
@@ -51,6 +56,7 @@ note = "Jobs that are due now. Workers take from it; a job taken but not finishe
 id = "w1"
 label = "Worker 1"
 kind = "worker"
+tools = "Kubernetes jobs, Celery, AWS Lambda"
 x = 560
 y = 440
 note = "Runs jobs, sends heartbeats while working, and records the result."
@@ -59,6 +65,7 @@ note = "Runs jobs, sends heartbeats while working, and records the result."
 id = "w2"
 label = "Worker 2"
 kind = "worker"
+tools = "Kubernetes jobs, Celery, AWS Lambda"
 x = 820
 y = 460
 note = "Another worker. Add more to run more jobs at once."
@@ -87,7 +94,7 @@ step = [
   {from="sched", to="db", msg="due in next 30 s?", talk="Anything due in the next 30 seconds?", say="A range query on run time, every few seconds.", code="SELECT id FROM executions\nWHERE status = 'pending' AND run_at <= now() + interval '30 s';"},
   {from="db", to="sched", msg="e1 @ 09:00", talk="Yes: e1 at 09:00.", say="Looking slightly ahead hides the polling delay."},
   {from="sched", to="queue", msg="enqueue e1 at 09:00", talk="Putting e1 on the ready queue, due exactly at 09:00.", say="A delayed message becomes visible at its run time.", data={queue="e1 (visible 09:00)", db="e1: queued"}, ask={q="Why not just look every minute for jobs due right now?", options=["A job could start up to a minute late", "It would use too much memory"], answer=0, why="Polling every minute means jobs drift up to a minute late. Looking ahead and using a delayed queue fixes that."}},
-  {from="queue", to="w1", msg="e1", talk="09:00! Worker 1, here is e1.", say="A free worker takes it. It is now invisible to others.", data={w1="running e1"}},
+  {from="queue", to="w1", msg="e1", talk="09:00! Worker 1, here is e1.", say="A free worker takes it. It is now invisible to others.", data={w1="running e1"}, wait="until 09:00 arrives"},
   {from="w1", to="db", msg="e1 done; book e2 @ next Mon", talk="Report sent. e1 is done, and here is next Monday's run.", say="The result is recorded and the next execution is created.", data={db="e1: done\ne2: j1 @ Mon 14th 09:00 pending", w1="idle"}},
 ]
 
@@ -100,7 +107,7 @@ data = { queue = "e5 (charge card)" }
 step = [
   {from="queue", to="w1", msg="e5", talk="Worker 1, charge this card.", say="Worker 1 takes e5. The queue hides it for 5 minutes.", data={w1="running e5", queue="e5 hidden until 09:05"}},
   {from="w1", to="w1", msg="crash", talk="Ugh...", say="The machine dies. No result is recorded and no heartbeat is sent.", data={w1="DEAD"}},
-  {from="queue", to="w2", msg="e5 (timeout passed)", talk="No one finished e5 in 5 minutes. Worker 2, please try.", say="When the visibility timeout ends, the job reappears and another worker takes it.", data={w2="running e5 (attempt 2)"}, ask={q="Worker 1 may have charged the card before dying. How do we avoid charging twice?", options=["Hope it did not", "Pass an idempotency key so the payment provider ignores the repeat", "Never retry jobs"], answer=1, why="Jobs run at least once, so they must be safe to repeat. An idempotency key turns the second charge into a no-op."}},
+  {from="queue", to="w2", msg="e5 (timeout passed)", talk="No one finished e5 in 5 minutes. Worker 2, please try.", say="When the visibility timeout ends, the job reappears and another worker takes it.", data={w2="running e5 (attempt 2)"}, ask={q="Worker 1 may have charged the card before dying. How do we avoid charging twice?", options=["Hope it did not", "Pass an idempotency key so the payment provider ignores the repeat", "Never retry jobs"], answer=1, why="Jobs run at least once, so they must be safe to repeat. An idempotency key turns the second charge into a no-op."}, wait="for the 5-minute visibility timeout"},
   {from="w2", to="db", msg="e5 done", talk="Card charged (key e5, so no double charge). Done.", say="The result is recorded.", data={db="e5: done (attempt 2)", w2="idle"}},
 ]
 
