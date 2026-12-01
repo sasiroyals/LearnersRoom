@@ -134,55 +134,123 @@ step = [
   {from="gw", to="client", msg="200 OK", talk="All good from your side.", say="Done. A circuit breaker stops the gateway calling Redis for a few seconds, so it does not wait 20 ms on every request while Redis is down."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run the API's rate limiter. Every request asks the counter store `may this client go?` before it reaches the API. Some clients are over their limit and get a 429 straight away. Push the traffic and see whether the counter store keeps up."
+rps = 10000
+flow = [
+  {name="Allowed request", share=0.85, path=["client", "gw", "redis", "api", "db"]},
+  {name="Over the limit (429)", share=0.15, path=["client", "gw", "redis"]},
+]
+node = [
+  {id="gw", n=2, cap=25000},
+  {id="redis", n=1, cap=100000, ms=1},
+  {id="api", n=4, cap=4000},
+  {id="db", n=2, cap=10000},
+]
+goal = [
+  {text="Handle **50,000** requests a second with p95 under **100 ms**.", rps=50000, p95=100, err=1},
+  {text="Push the **counter store** past 100%.", overload="redis", hold=2, win="One Redis node does about 100,000 operations a second. Shard counters by client key across several nodes."},
+  {text="Reach **150,000** requests a second with under **1%** errors.", rps=150000, err=1, win="Notice that rejected requests are cheap: they stop at the gateway and never reach the API."},
+  {text="At **100,000** a second, **kill a server** and keep errors under **1%**.", rps=100000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Clarify who is being limited and where the limiter lives. Rate limiter questions vary a lot, so these answers shape everything."
-functional = [
-    "Identify each client by user ID, API key or IP address.",
-    "Limit each client to a configured number of requests per time window, with rules that can differ by tier or endpoint.",
-    "Reject requests over the limit with status 429 and headers that say when to retry.",
+intro = "Clarify what is limited (user, API key or IP), where the limiter runs, and what happens when it breaks. Then show that it adds only a millisecond or two."
+questions = [
+  {q="Is this a library inside each service, or a shared service?", a="A shared limiter used by the API gateways in front of all services."},
+  {q="What do we limit by?", a="API key for partners, user ID for signed-in users, IP address otherwise."},
+  {q="Are limits the same for everyone?", a="No: rules differ by plan (free, pro) and by endpoint."},
+  {q="Is short bursting allowed?", a="Yes, a small burst above the average rate is fine."},
+  {q="If the limiter fails, should requests be blocked?", a="No, let them through (fail open) and alert."},
+  {q="How much traffic?", a="About 1 million requests a second across 100 million clients."},
 ]
-nonfunctional = [
-    "Low added latency: under about 10 ms per request, ideally 1 to 2 ms.",
-    "Correct across many servers: a client cannot get more than its limit by hitting different gateways.",
-    "Highly available: if the limiter fails, the API should keep working (fail open).",
-    "Scale to around 1 million requests a second and 100 million clients.",
+functional = [
+  "Identify each client by user ID, API key or IP address.",
+  "Limit each client to a configured number of requests per time window, with rules that can differ by tier or endpoint.",
+  "Reject requests over the limit with status 429 and headers that say when to retry.",
+]
+nfr = [
+  {need="Low overhead", target="Under 2 ms added per request at p99", drives="One Redis round trip per request, using an atomic Lua script; rules cached in gateway memory."},
+  {need="Correct across servers", target="A client cannot exceed its limit by using different gateways", drives="Shared counters in Redis, updated atomically, rather than counters in each gateway."},
+  {need="Availability", target="The API keeps working if the limiter fails", drives="Fail open with a short timeout (for example 5 ms), plus a rough local limit as a backstop."},
+  {need="Scale", target="1 million checks a second, 100 million clients", drives="Redis cluster sharded by client key; about 10 shards."},
+  {need="Fairness", target="Bursts allowed but the average enforced", drives="Token bucket algorithm."},
 ]
 out = [
-    "Full protection against large network attacks, which happens before traffic reaches us.",
-    "Billing and usage reports.",
+  "DDoS protection at the network level (handled by a CDN or cloud firewall).",
+  "Billing for usage.",
+]
+capacity = [
+  {q="How much memory?", calc="One bucket = key (~40 B) + tokens + last refill time (~16 B) + overhead ≈ 100 B.\n100,000,000 clients × 100 B = 10 GB.", result="About 10 GB: fits in memory on a small Redis cluster."},
+  {q="How many Redis nodes?", calc="1,000,000 checks a second, one operation each.\nOne Redis node does about 100,000 simple operations a second.\n1,000,000 ÷ 100,000 = 10 nodes; add replicas.", result="About 10 shards, each with a replica."},
+  {q="How much delay do we add?", calc="Gateway to Redis in the same zone: about 0.5 ms round trip.\nThe Lua script runs in microseconds.", result="About 1 ms per request, well inside the 2 ms budget."},
+  {q="What does a token bucket allow?", calc="Rule: 100 requests a minute, burst 20.\nRefill rate = 100 ÷ 60 ≈ 1.67 tokens a second, bucket holds at most 20.\nA quiet client can send 20 at once, then about 1.67 a second.", result="Bursts are capped at 20, and the long-run average at 100 a minute."},
 ]
 numbers = [
-    "One bucket is two numbers plus a key, about 100 bytes. 100 million clients is about 10 GB, which fits in memory on a small Redis cluster.",
-    "1 million requests a second means 1 million Redis operations a second. One Redis node handles roughly 100,000 simple operations a second, so plan for about 10 shards.",
+  "Memory is small (10 GB) but operations are many (1 million a second), so shard for throughput, not size.",
+  "Each check must be one atomic round trip, or two gateways can both take the last token.",
 ]
 
 [[walk.entities]]
 name = "Rule"
-fields = "scope (tier, endpoint), capacity, refill_rate"
-why = "What the limit is. Small, read often, changed rarely, so gateways keep it in memory."
+why = "Configured by people, changed rarely, cached in every gateway."
+field = [
+  {name="id", type="text", note="`free-default`, `pro-search`."},
+  {name="match", type="tier, endpoint pattern", note="Which requests this rule covers."},
+  {name="capacity", type="int", note="Bucket size: the largest burst."},
+  {name="refill_per_sec", type="float", note="The long-run allowed rate."},
+]
+
+[[walk.entities]]
+name = "Bucket (Redis hash)"
+why = "One per client per rule. Created on first use; expires when idle."
+field = [
+  {name="key", type="`rl:{rule}:{client}`", note="For example `rl:free-default:key_9a1`. The shard is chosen from this key."},
+  {name="tokens", type="float", note="Tokens left now."},
+  {name="last_refill", type="timestamp (ms)", note="Used to add tokens for the time that passed."},
+]
 
 [[walk.entities]]
 name = "Client identity"
-fields = "user_id | api_key | ip"
-why = "Who the limit applies to. Signed-in users get more generous limits than anonymous IPs."
+field = [
+  {name="api_key | user_id | ip", type="text", note="Picked in that order: the most specific identity the request has."},
+  {name="tier", type="enum: free, pro, partner", note="Looked up from the key or user, cached."},
+]
 
-[[walk.entities]]
-name = "Bucket"
-fields = "key, tokens, last_refill"
-why = "The live state per client, in Redis, with an expiry so idle clients disappear."
+[walk.store]
+pick = "Redis Cluster for buckets, a small config database (or files) for rules"
+why = "Buckets need atomic read-modify-write in about a millisecond, which a Lua script in Redis gives. Rules are tiny and cached in each gateway, reloaded every few seconds."
+code = """-- token bucket, atomic in Redis (Lua)
+local b = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
+local tokens = tonumber(b[1]) or capacity
+tokens = math.min(capacity, tokens + (now - (tonumber(b[2]) or now)) * rate)
+if tokens < 1 then return 0 end
+redis.call('HMSET', KEYS[1], 'tokens', tokens - 1, 'ts', now)
+redis.call('PEXPIRE', KEYS[1], 120000)
+return 1"""
 
 [[walk.api]]
 method = "CALL"
-path = "isAllowed(client_id, rule_id)"
-returns = "{ allowed, remaining, retry_after }"
-note = "This is an internal function called by the gateway, not a public endpoint. Saying so shows you understand where the limiter sits."
+path = "isAllowed(client_id, rule_id) → { allowed, remaining, reset_ms }"
+auth = "Internal: called by the gateway on every request."
+returns = "{ allowed: true, remaining: 41, reset_ms: 600 }"
+note = "One Redis round trip. On timeout (5 ms) the gateway allows the request and counts it as `limiter unavailable`."
 
 [[walk.api]]
 method = "ANY"
-path = "any API request, when rejected"
-returns = "429 Too Many Requests, Retry-After, X-RateLimit-Remaining"
-note = "What clients actually see."
+path = "any API request, when allowed"
+returns = "the normal response, plus headers"
+response = "X-RateLimit-Limit: 100\nX-RateLimit-Remaining: 41\nX-RateLimit-Reset: 1764612060"
+note = "Headers let well-behaved clients slow down before they hit the limit."
+
+[[walk.api]]
+method = "ANY"
+path = "any API request, when over the limit"
+returns = "429 Too Many Requests"
+response = "HTTP/1.1 429 Too Many Requests\nRetry-After: 2\nX-RateLimit-Remaining: 0\n\n{ \"error\": \"rate_limited\", \"retry_after_s\": 2 }"
+note = "Rejected at the gateway, so it costs the API nothing."
 
 [[walk.hld]]
 title = "Put the limiter in the gateway"
@@ -267,6 +335,24 @@ name = "Short timeout, fail open, circuit breaker"
 text = "Wait at most a few milliseconds, then allow the request and raise an alert. A circuit breaker skips Redis entirely for a few seconds after repeated failures. Keep a replica per shard so failover is quick. Fail closed only for sensitive endpoints such as login."
 sim = "down"
 
+[[walk.tradeoffs]]
+choice = "Algorithm"
+pick = "Token bucket"
+over = "Fixed window or sliding log"
+why = "Allows short bursts, uses two numbers per client, and has no edge spike at window boundaries. A sliding log is exact but stores every request time."
+
+[[walk.tradeoffs]]
+choice = "Where counters live"
+pick = "Shared Redis, atomic Lua script"
+over = "In each gateway's memory"
+why = "Local counters let a client multiply its limit by the number of gateways. Shared counters are correct, at the cost of a network hop (about 1 ms)."
+
+[[walk.tradeoffs]]
+choice = "When Redis fails"
+pick = "Fail open, with a rough local limit"
+over = "Fail closed"
+why = "Blocking all traffic because the limiter is down is worse than letting some extra through for a few minutes. Local limits per gateway stop the worst abuse."
+
 [walk.say]
 traps = [
     "Drawing a separate limiter service and forgetting the extra hop it adds to every request.",
@@ -314,3 +400,23 @@ a = "A single global Redis would add cross-region latency. Usually each region e
 [[walk.say.follow]]
 q = "Should the client library also rate limit itself?"
 a = "Yes, as a courtesy: clients that read `X-RateLimit-Remaining` and `Retry-After` and back off with jitter cause far fewer rejections. But never trust it; the server-side limit is the one that counts."
+
+[[walk.say.strong]]
+weak = "Each server counts requests per user."
+strong = "Counters live in Redis and each check is one Lua script that refills and takes a token atomically, so two gateways can never both take the last token."
+
+[[walk.say.strong]]
+weak = "Redis is fast so it will scale."
+strong = "A million checks a second at about 100,000 per node is 10 shards, keyed by client so each client's bucket is on one shard. Memory is only about 10 GB."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Picks an algorithm, stores counters centrally, returns 429."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Compares algorithms, makes the check atomic, sizes Redis, explains fail-open and the rate-limit headers."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers hot keys (one huge client), multi-region limits, rule rollout without restarts, and limiting by cost rather than request count."

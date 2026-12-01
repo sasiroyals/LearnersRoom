@@ -138,58 +138,128 @@ step = [
   {from="rt1", to="v1", msg="SSE batch", talk="Here is a readable stream.", say="Viewers get a lively but readable stream."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "A big live stream is on. Each request here is one comment delivered to one viewer's screen, plus a few people posting and late joiners loading history. Realtime server 1 and 2 stand for two pools of servers holding viewer connections. Push the traffic and watch the pools."
+rps = 10000
+flow = [
+  {name="Deliver to viewers on pool 1", share=0.48, path=["comment", "pubsub", "rt1", "v1"]},
+  {name="Deliver to viewers on pool 2", share=0.48, path=["comment", "pubsub", "rt2", "v2"]},
+  {name="Post a comment", share=0.02, path=["commenter", "gw", "comment", "db"]},
+  {name="Load earlier comments", share=0.02, path=["v1", "gw", "comment", "db"]},
+]
+node = [
+  {id="gw", n=1, cap=20000},
+  {id="comment", n=2, cap=40000, ms=1},
+  {id="db", n=1, cap=6000},
+  {id="pubsub", n=1, cap=100000},
+  {id="rt1", n=2, cap=10000},
+  {id="rt2", n=2, cap=10000},
+]
+goal = [
+  {text="Deliver **40,000** comment views a second with p95 under **90 ms**.", rps=40000, p95=90, err=1},
+  {text="Push **pub/sub** past 100%.", overload="pubsub", hold=2, win="Pub/sub sends each comment once per realtime server, not once per viewer. Shard topics by video and add nodes."},
+  {text="A final match: **150,000** deliveries a second with under **1%** errors.", rps=150000, err=1},
+  {text="At **60,000** a second, **kill a server** and keep errors under **1%**.", rps=60000, killed=true, err=1, win="Viewers on the dead server reconnect elsewhere and ask for comments after the last ID they saw."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree that this is about broadcasting comments on live videos, and confirm the scale of the biggest streams."
-functional = [
-    "Viewers can post comments on a live video.",
-    "Viewers see new comments in near real time while watching.",
-    "Viewers who join late can see earlier comments.",
+intro = "This is comments on Facebook Live or Twitch chat. Writes are few; the work is broadcasting each comment to millions of screens within a couple of seconds."
+questions = [
+  {q="How many viewers on one stream?", a="Usually thousands; the biggest have about 5 million."},
+  {q="Must every viewer see every comment?", a="No. When comments flood in, showing a sample is fine."},
+  {q="How quickly must comments appear?", a="Within about 2 seconds."},
+  {q="Can late joiners see history?", a="Yes, the most recent comments, and scroll back."},
+  {q="Is order important?", a="Roughly in order is fine."},
 ]
-nonfunctional = [
-    "Low latency: comments appear within about 2 seconds.",
-    "Scale to millions of viewers on one video and many concurrent live videos.",
-    "Availability over consistency: comments may arrive slightly out of order.",
+functional = [
+  "Viewers can post comments on a live video.",
+  "Viewers see new comments in near real time while watching.",
+  "Viewers who join late can see earlier comments.",
+]
+nfr = [
+  {need="Low latency", target="Comments appear within 2 seconds", drives="Server-Sent Events (or WebSockets) to push comments; no polling."},
+  {need="Huge fan-out", target="5 million viewers on one stream", drives="Pub/sub to realtime servers, each server forwarding to its own viewers; one message per server, not per viewer."},
+  {need="Readable", target="A screen shows at most about 10 new comments a second", drives="Sampling: when a stream has more comments than that, each server forwards a subset."},
+  {need="Availability", target="Order may slip; comments may drop under overload", drives="Availability over consistency; no global ordering."},
+  {need="Durability", target="Posted comments are saved", drives="Write to the comment store before publishing."},
 ]
 out = [
-    "Replying, reactions and moderation, beyond a mention.",
-    "The video stream itself.",
+  "Moderation and spam filtering, beyond a mention.",
+  "Reactions and emoji bursts.",
+  "The video stream itself.",
+]
+capacity = [
+  {q="How many comments per second on the biggest stream?", calc="5,000,000 viewers; 1 in 1,000 comments once a minute.\n5,000 comments a minute ÷ 60 ≈ 80 comments a second.", result="About 80 comments a second: a tiny write load."},
+  {q="How many deliveries per second?", calc="80 comments × 5,000,000 viewers = 400 million deliveries a second.", result="400 million a second if everyone gets everything. This is why we sample."},
+  {q="With sampling?", calc="Each viewer sees at most 10 comments a second.\n10 × 5,000,000 = 50 million deliveries a second.", result="50 million a second: still big, but spread over many servers."},
+  {q="How many realtime servers?", calc="One server holds about 100,000 SSE connections.\n5,000,000 ÷ 100,000 = 50 servers for the biggest stream.", result="About 50 servers for one huge stream, each pushing about 1 million messages a second."},
+  {q="How much does pub/sub carry?", calc="Each comment goes once to each of 50 servers: 80 × 50 = 4,000 messages a second.", result="Only 4,000 a second: pub/sub is light because servers fan out to viewers locally."},
 ]
 numbers = [
-    "5 million viewers on one stream with 1 comment from 1 in 1,000 viewers every minute is about 80 comments a second, broadcast to 5 million connections: 400 million deliveries a second.",
-    "If one realtime server holds 100,000 connections, 5 million viewers need 50 servers for that one stream.",
+  "Writes are tiny, reads are enormous: the design is all about fan-out.",
+  "Fan out in two levels: pub/sub to servers, then each server to its viewers.",
+]
+
+[[walk.entities]]
+name = "Comment"
+field = [
+  {name="id", type="bigint, time-sortable", note="Sorting by ID gives time order; used as the resume cursor."},
+  {name="video_id", type="text, partition key", note=""},
+  {name="author_id", type="bigint", note=""},
+  {name="text", type="text, up to 200 chars", note=""},
+  {name="created_at", type="timestamp", note=""},
 ]
 
 [[walk.entities]]
 name = "LiveVideo"
-fields = "id, owner_id, status"
+field = [
+  {name="id", type="text, primary key", note=""},
+  {name="owner_id", type="bigint", note=""},
+  {name="status", type="enum: live, ended", note="Comments close when the stream ends."},
+]
 
 [[walk.entities]]
-name = "Comment"
-fields = "id, video_id, author_id, text, created_at"
-why = "Partition key `video_id`, sort key `created_at`."
+name = "Subscription (in memory)"
+why = "Each realtime server remembers which of its connections watch which video, and subscribes to that video's topic."
+field = [
+  {name="video_id", type="text", note="Topic name: `live:{video_id}`."},
+  {name="connections", type="set", note="Lives only in the server's memory."},
+]
 
-[[walk.entities]]
-name = "Viewer connection"
-fields = "connection, video_id"
-why = "Kept in each realtime server's memory, not in a database."
+[walk.store]
+pick = "Cassandra or DynamoDB for comments, Redis pub/sub (or Kafka) to reach realtime servers"
+why = "Comments are append-only and read as `latest for this video`, so a store partitioned by video fits. Pub/sub only needs to be fast, not durable: missed comments can be fetched from the store."
+code = """CREATE TABLE comments (
+  video_id text, id bigint, author_id bigint, text text,
+  PRIMARY KEY (video_id, id)
+) WITH CLUSTERING ORDER BY (id DESC);"""
 
 [[walk.api]]
 method = "POST"
-path = "/videos/{id}/comments"
-body = "{ \"text\": \"...\" }"
-returns = "201 Comment"
+path = "/v1/videos/{id}/comments"
+auth = "Signed-in user. Rate limited (for example 1 comment every 2 seconds)."
+body = "{ \"text\": \"What a goal!\" }"
+returns = "201 Created"
+response = "{ \"id\": \"7268209931\", \"created_at\": \"2026-12-01T20:15:03Z\" }"
+errors = [{code="403", when="Comments are closed or you are blocked."}, {code="429", when="Commenting too fast."}]
 
 [[walk.api]]
 method = "GET"
-path = "/videos/{id}/comments?cursor="
-returns = "Comment[] (newest first)"
+path = "/v1/videos/{id}/comments?before=7268209931&limit=50"
+auth = "Anyone who can watch."
+returns = "200 OK"
+response = "{ \"comments\": [ { \"id\": \"7268209900\", \"author\": \"ava\", \"text\": \"…\" } ] }"
+note = "History for late joiners and for scrolling back."
 
 [[walk.api]]
 method = "GET"
-path = "/videos/{id}/live (SSE)"
-returns = "a stream of new comments"
-note = "Server-sent events: one-way, from server to browser, which is all this needs. Posting stays a normal request."
+path = "/v1/videos/{id}/live (Server-Sent Events)"
+auth = "Anyone who can watch."
+returns = "200 text/event-stream (stays open)"
+response = "id: 7268209931\nevent: comment\ndata: {\"author\":\"ava\",\"text\":\"What a goal!\"}\n"
+note = "One-way stream from server to viewer. After a drop, the browser reconnects with `Last-Event-ID` and receives anything newer."
 
 [[walk.hld]]
 title = "Post and store comments"
@@ -259,6 +329,24 @@ name = "Sample and rank on the way out"
 text = "Store everything, but show each viewer a sample at a readable rate, preferring friends' and popular comments. This also cuts outbound bandwidth enormously."
 sim = "huge"
 
+[[walk.tradeoffs]]
+choice = "Push transport"
+pick = "Server-Sent Events"
+over = "WebSockets or polling"
+why = "Viewers only receive; posting is a normal HTTP call. SSE is plain HTTP, reconnects by itself with `Last-Event-ID`, and passes through proxies. WebSockets would also work but add two-way complexity we do not need."
+
+[[walk.tradeoffs]]
+choice = "Fan-out"
+pick = "Pub/sub to servers, servers to viewers"
+over = "The comment service sends to every viewer"
+why = "The comment service sends one message per server (about 50), not one per viewer (5 million). The cost: servers must subscribe and unsubscribe as viewers come and go."
+
+[[walk.tradeoffs]]
+choice = "Too many comments"
+pick = "Sample on the realtime servers"
+over = "Deliver everything"
+why = "No one can read 80 comments a second; delivering them all costs 8 times more. The cost: different viewers see slightly different comments."
+
 [walk.say]
 traps = [
     "Polling for new comments.",
@@ -300,3 +388,23 @@ a = "Their SSE connections drop and the browser reconnects automatically, landin
 [[walk.say.follow]]
 q = "How would you moderate comments?"
 a = "Run a fast automated filter in the comment service before publishing, and let the stream owner hide comments, which publishes a `hide` event on the same channel."
+
+[[walk.say.strong]]
+weak = "We broadcast each comment to all viewers."
+strong = "80 comments a second to 5 million viewers would be 400 million deliveries a second. Instead the comment service publishes once per video topic, each of about 50 realtime servers forwards to its 100,000 viewers, and servers sample down to about 10 a second."
+
+[[walk.say.strong]]
+weak = "We use WebSockets for real time."
+strong = "Viewers only receive, so I use Server-Sent Events: plain HTTP, automatic reconnect, and `Last-Event-ID` to resume without gaps."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Push comments to viewers with a persistent connection, store comments, and load history."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Two-level fan-out through pub/sub, sizing servers by connections, sampling, and resume after reconnects."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers hot streams versus the long tail, subscription churn, moderation in the pipeline, and multi-region delivery."

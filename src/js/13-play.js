@@ -17,6 +17,7 @@ function plReset(){
   pl.n = {}; plInvolved().forEach(id=> pl.n[id] = plSet(id).n0);
   if(!pl.goals[sdProb().id]) pl.goals[sdProb().id] = {};
 }
+function plCacheLabel(){ const f = (plCfg().flow||[]).find(f=>f.cache); return f ? plNodes()[f.cache].label : 'Cache'; }
 function plInvolved(){ const s = new Set(); (plCfg().flow||[]).forEach(f=> f.path.forEach(id=>s.add(id))); return [...s]; }
 
 /* The model: one pass over every flow. */
@@ -80,7 +81,7 @@ function plRender(){
     <div class="pl-charts" id="pl-charts"></div>
     <div class="pl-log" id="pl-log" aria-live="polite"></div>`;
   $('#pl-rps').oninput = e=>{ pl.rps = plSlider(+e.target.value); plTick(true); };
-  const cb = $('#pl-cache'); if(cb) cb.onclick = ()=>{ pl.cache = !pl.cache; plSay(pl.cache ? 'Cache back on. Most reads stop at the cache again.' : 'Cache off. Every read now goes to the database.'); plTick(true); };
+  const cb = $('#pl-cache'); if(cb) cb.onclick = ()=>{ pl.cache = !pl.cache; const L = plCacheLabel(); plSay(pl.cache ? `${L} back on. Most requests stop there again.` : `${L} off. Every request now goes past it to the boxes behind.`); plTick(true); };
   $('#pl-chaos').onclick = plChaos;
   $('#pl-reset').onclick = ()=>{ plReset(); plRender(); };
   plDrawDiagram(); plTick(true);
@@ -139,7 +140,7 @@ function plTick(now){
   if(!now || !pl.hist.length) { pl.hist.push({p95:m.p95, served:m.served, err:m.err}); if(pl.hist.length > PL_KEEP) pl.hist.shift(); }
   else pl.hist[pl.hist.length-1] = {p95:m.p95, served:m.served, err:m.err};
   const v = $('#pl-rps-v'); if(v) v.textContent = plFmt(pl.rps) + ' requests a second';
-  const cb = $('#pl-cache'); if(cb){ cb.textContent = pl.cache ? 'Cache: on' : 'Cache: off'; cb.setAttribute('aria-pressed', pl.cache); cb.classList.toggle('off', !pl.cache); }
+  const cb = $('#pl-cache'); if(cb){ cb.textContent = `${plCacheLabel()}: ${pl.cache ? 'on' : 'off'}`; cb.setAttribute('aria-pressed', pl.cache); cb.classList.toggle('off', !pl.cache); }
   /* boxes: how many servers and how busy */
   plInvolved().forEach(id=>{
     const g = document.querySelector(`[data-pn="${id}"]`), u = m.util[id], b = $('#pl-b-'+id); if(!g) return;

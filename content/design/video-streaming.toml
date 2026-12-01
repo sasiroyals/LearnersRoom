@@ -152,54 +152,134 @@ step = [
   {from="viewer", to="cdn", msg="GET 1080p/seg2.ts", talk="Piece 2 at 1080p, please.", say="Higher quality from the next segment on. If the train enters a tunnel, it drops back down, segment by segment."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a video site. Nearly every request is a player fetching the next few seconds of video, which the CDN serves from near the viewer. A few are video pages and upload starts. Push the traffic, then switch the CDN off and see what reaches your storage."
+rps = 20000
+flow = [
+  {name="Play the next segment", share=0.97, path=["viewer", "cdn", "processed"], cache="cdn", hit=0.98},
+  {name="Open a video page", share=0.025, path=["viewer", "gw", "video", "db"]},
+  {name="Start an upload", share=0.005, path=["creator", "gw", "video", "db"]},
+]
+node = [
+  {id="cdn", n=1, cap=500000, ms=5, cost=4000},
+  {id="processed", n=1, cap=20000, ms=30, cost=500},
+  {id="gw", n=1, cap=20000},
+  {id="video", n=1, cap=1200},
+  {id="db", n=1, cap=6000},
+]
+goal = [
+  {text="Serve **100,000** requests a second with p95 under **150 ms**.", rps=100000, p95=150, err=1},
+  {text="Switch the **CDN off** and push **video segments storage** past 100%.", cache=false, overload="processed", hold=2, win="Without a CDN every viewer pulls from our storage in one region: slow for far-away viewers and very expensive. The CDN serves 98% from nearby."},
+  {text="A viral night: **180,000** a second with under **1%** errors.", rps=180000, err=1},
+  {text="At **100,000** a second, **kill a server** and keep errors under **1%**.", rps=100000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Scope it to uploading and watching. Search, comments and recommendations are each a separate interview."
-functional = [
-    "Creators can upload videos.",
-    "Viewers can watch (stream) videos.",
-    "Viewers can see video details such as title and description.",
+intro = "This is YouTube. There are two very different systems: a slow, heavy pipeline that turns uploads into streamable files, and a fast, read-heavy path that serves them. Say that early."
+questions = [
+  {q="How big are uploads?", a="Up to tens of GB; average about 1 GB raw."},
+  {q="How fast must a video be ready after upload?", a="Minutes are fine; show `processing` meanwhile."},
+  {q="Which devices and connections?", a="Everything from phones on 3G to 4K TVs, so quality must adapt."},
+  {q="Live streaming?", a="Out of scope; uploaded videos only."},
+  {q="How many uploads and views?", a="About 1 million uploads and 5 billion views a day."},
 ]
-nonfunctional = [
-    "Support very large files (tens of GB) with resumable uploads.",
-    "Playback starts quickly and does not stall, with quality adapting to the network.",
-    "Highly available for watching; processing can take minutes.",
-    "Scale to around 1 million uploads and billions of views a day.",
+functional = [
+  "Creators can upload videos.",
+  "Viewers can watch (stream) videos.",
+  "Viewers can see video details such as title and description.",
+]
+nfr = [
+  {need="Huge uploads", target="Tens of GB, resumable", drives="Multipart upload straight to object storage with presigned URLs."},
+  {need="Fast start", target="Playback starts in under 2 seconds", drives="Short segments (2 to 6 s) served from a CDN close to the viewer."},
+  {need="No stalling", target="Quality adapts to the connection", drives="Adaptive bitrate (HLS or DASH): each video in several qualities, and the player switches between them."},
+  {need="Availability", target="99.99% for watching; processing can lag", drives="Watching only needs the CDN and storage; the processing pipeline can fall behind without viewers noticing."},
+  {need="Cost", target="Serving bandwidth is the biggest bill", drives="CDN caching, efficient codecs, and fewer qualities for rarely watched videos."},
 ]
 out = [
-    "Search, comments, recommendations and monetisation.",
-    "Live streaming.",
+  "Live streaming.",
+  "Recommendations and comments.",
+  "Copyright detection, beyond a mention.",
+]
+capacity = [
+  {q="How much raw video arrives a day?", calc="1,000,000 uploads × 1 GB = 1 PB (petabyte) a day.", result="About 1 PB of raw uploads a day."},
+  {q="How much after transcoding?", calc="About 6 qualities (240p to 4K). Together they are roughly 1.5 times the raw size.\n1 PB × 1.5 = 1.5 PB a day.", result="About 1.5 PB a day of segments: object storage, with old raw files moved to cheaper storage."},
+  {q="How much bandwidth do viewers use?", calc="17 million people watching at once (worked out below) × 3 Mbit/s average quality.\n17,000,000 × 3 Mbit/s = 51 million Mbit/s = about 51 Tbit/s.", result="Around 50 terabits a second. Only a large CDN can serve that."},
+  {q="How many segment requests per second?", calc="5 billion views × 5 minutes = 25 billion minutes watched a day.\n25 B ÷ 1,440 minutes in a day ≈ 17 million people watching at any moment.\nEach fetches a 4-second segment every 4 seconds: 17 M ÷ 4 ≈ 4 million requests a second.", result="Millions of segment requests a second, almost all answered by the CDN."},
+  {q="How many transcoding machines?", calc="1 M uploads × 10 minutes average = 10 M minutes of video a day.\nTranscoding all qualities takes about 2 CPU-minutes per video minute: 20 M CPU-minutes ÷ 1,440 ≈ 14,000 CPUs busy all day.", result="About 14,000 CPU cores, run as a pool of workers fed by a queue, each video split into chunks so they work in parallel."},
 ]
 numbers = [
-    "1 million uploads a day at an average of 1 GB raw is 1 PB a day of raw video, and more again after transcoding into several qualities.",
-    "Reads dominate: one video is watched thousands of times. A CDN is not optional at this scale.",
+  "Storage grows by over a petabyte a day and bandwidth is tens of terabits a second: this is a storage and CDN problem more than a server problem.",
+  "Processing is heavy but can be slow; watching is light but must be fast. Keep them separate.",
 ]
 
 [[walk.entities]]
 name = "Video"
-fields = "id, owner_id, title, status (uploading | processing | ready), manifest_url"
+field = [
+  {name="id", type="text, primary key", note="Short random ID used in URLs."},
+  {name="owner_id", type="bigint", note=""},
+  {name="title, description", type="text", note=""},
+  {name="status", type="enum: uploading, processing, ready, failed", note="Shown to the creator."},
+  {name="duration_s", type="int", note=""},
+  {name="manifest_url", type="text", note="The HLS/DASH master playlist on the CDN."},
+]
 
 [[walk.entities]]
 name = "Segment"
-fields = "video_id, quality, index, storage_key"
-why = "Not usually a database table: segments are files listed in the manifest."
+why = "Not a database row in practice: files in object storage, listed in the manifest."
+field = [
+  {name="path", type="`/v/{id}/{quality}/{index}.m4s`", note="For example `/v/x7k/720p/0042.m4s`."},
+  {name="quality", type="enum: 240p … 2160p", note="Each with its own bitrate."},
+  {name="duration", type="2 to 6 s", note="Short segments let the player switch quality quickly."},
+]
 
 [[walk.entities]]
-name = "User"
-fields = "id, ..."
+name = "Upload"
+field = [
+  {name="video_id", type="text", note=""},
+  {name="upload_id", type="text", note="The object storage multipart upload ID."},
+  {name="parts_done", type="list of int", note="Lets the client resume after a drop."},
+]
+
+[walk.store]
+pick = "Object storage (S3) for raw files and segments, a CDN in front, PostgreSQL or DynamoDB for metadata"
+why = "Petabytes of immutable files belong in object storage; a CDN serves them from near the viewer. Metadata is small and read by video ID, cached heavily."
+code = """# master manifest (HLS), served from the CDN
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+360p/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+720p/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+1080p/index.m3u8"""
 
 [[walk.api]]
 method = "POST"
-path = "/videos"
-body = "{ \"title\": \"...\", \"size\": 4294967296 }"
-returns = "{ video_id, upload_urls }"
-note = "Starts an upload and returns presigned part URLs."
+path = "/v1/videos"
+auth = "Signed-in creator."
+body = "{ \"title\": \"Climbing in Wales\", \"size\": 4294967296 }"
+returns = "201 Created"
+response = "{\n  \"video_id\": \"x7k\",\n  \"upload\": { \"part_size\": 104857600, \"part_urls\": [\"https://s3…part=1&sig=…\", \"…\"] }\n}"
+errors = [{code="413", when="Larger than the size limit."}, {code="429", when="Too many uploads today."}]
+note = "Returns presigned URLs for each 100 MB part. The client uploads parts in parallel and can resume missing ones."
+
+[[walk.api]]
+method = "POST"
+path = "/v1/videos/{id}/complete"
+auth = "The creator."
+returns = "202 Accepted"
+response = "{ \"status\": \"processing\" }"
+note = "Finishes the multipart upload and queues the transcoding job."
 
 [[walk.api]]
 method = "GET"
-path = "/videos/{id}"
-returns = "{ title, description, manifest_url }"
-note = "The player then fetches the manifest and segments from the CDN, not from this API."
+path = "/v1/videos/{id}"
+auth = "Anyone (or members, for private videos)."
+returns = "200 OK"
+response = "{\n  \"id\": \"x7k\", \"title\": \"Climbing in Wales\", \"status\": \"ready\",\n  \"manifest_url\": \"https://cdn.example.com/v/x7k/master.m3u8\"\n}"
+errors = [{code="404", when="No such video, or it is private."}]
+note = "The player then fetches the manifest and segments from the CDN, not from our API."
 
 [[walk.hld]]
 title = "Upload straight to storage"
@@ -272,6 +352,24 @@ grade = "Strong"
 name = "Cache hot, store cold cheaply"
 text = "Popular videos live in CDN caches near viewers. Rarely watched videos can be served from fewer locations and even transcoded on demand for uncommon qualities, and old raw files move to cheaper archive storage."
 
+[[walk.tradeoffs]]
+choice = "Delivery format"
+pick = "Adaptive bitrate (HLS or DASH) in short segments"
+over = "One MP4 file per video"
+why = "The player picks the quality per segment, so playback adapts instead of stalling, and seeking is fast. The cost: many files per video and a transcoding step."
+
+[[walk.tradeoffs]]
+choice = "Transcoding a long video"
+pick = "Split into chunks, transcode in parallel, stitch the manifest"
+over = "One worker per video"
+why = "A 2-hour film is ready in minutes rather than hours. The cost: a coordinator to track the chunks."
+
+[[walk.tradeoffs]]
+choice = "Which qualities to make"
+pick = "All qualities for popular videos, fewer for the long tail"
+over = "Every quality for every upload"
+why = "Most uploads get few views; creating 4K for them wastes CPU and storage. Missing qualities can be made later if a video becomes popular."
+
 [walk.say]
 traps = [
     "Uploading or streaming video through the application servers.",
@@ -314,3 +412,23 @@ a = "Send view events to a stream and count them asynchronously, with an approxi
 [[walk.say.follow]]
 q = "What changes for live streaming?"
 a = "Segments are produced in real time from an incoming stream, with a manifest that keeps growing. Latency now matters, so segments get shorter (one or two seconds) and the CDN fetches them as soon as they exist."
+
+[[walk.say.strong]]
+weak = "Viewers download the video from our servers."
+strong = "Videos are cut into 4-second segments in about six qualities, listed in an HLS manifest. The player fetches segments from a CDN near the viewer and switches quality per segment based on its measured bandwidth."
+
+[[walk.say.strong]]
+weak = "We transcode the video after upload."
+strong = "The upload lands in S3, an event queues a job, and the video is split into chunks that hundreds of workers transcode in parallel. That is about 14,000 CPU cores a day at our upload volume."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Upload to object storage, transcoding with a queue, serving through a CDN."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Presigned multipart uploads, adaptive bitrate with segments and manifests, parallel chunked transcoding, and numbers for storage and bandwidth."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers CDN cost and cache tiers, codec choices, storage tiers for cold video, regional failures, and handling a sudden viral video."
