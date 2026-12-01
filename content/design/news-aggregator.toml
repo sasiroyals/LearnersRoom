@@ -1,0 +1,193 @@
+id = "news-aggregator"
+title = "News aggregator"
+like = "Google News"
+level = "Medium"
+focus = "Crawling feeds, ranking, pagination"
+analogy = "Think of a newsagent who visits every publisher's office on a timetable, picks up the newest headlines, and pins them on one big board in order. Readers come to the board, not to every office. To show the next page, the newsagent says `everything older than this pin`, so a new headline arriving at the top never makes you see the same story twice."
+summary = "Collect articles from thousands of publishers' RSS feeds, show one feed of the latest headlines with links back to the publishers, and let millions of readers scroll it quickly. The work is collecting on a schedule, and serving a busy, ever-changing list."
+edge = [["reader", "cdn"], ["cdn", "feed"], ["feed", "cache"], ["feed", "db"], ["poller", "pub"], ["poller", "db"], ["poller", "cache"]]
+
+[[node]]
+id = "reader"
+label = "Reader's app"
+kind = "client"
+x = 90
+y = 260
+note = "Shows the feed and loads more as you scroll."
+
+[[node]]
+id = "cdn"
+label = "CDN"
+kind = "cdn"
+x = 290
+y = 260
+note = "Caches the first page of the feed for a few seconds per region, so most readers never reach our servers."
+
+[[node]]
+id = "feed"
+label = "Feed service"
+kind = "service"
+x = 520
+y = 260
+note = "Returns pages of articles, newest first, using a cursor."
+
+[[node]]
+id = "cache"
+label = "Top articles cache"
+kind = "cache"
+x = 800
+y = 260
+note = "The newest few thousand article IDs per region in a sorted set, plus article summaries. Almost every read is served here."
+
+[[node]]
+id = "db"
+label = "Articles DB"
+kind = "db"
+x = 800
+y = 450
+note = "Every article ever collected: title, summary, image, link, publisher, published time. Unique on the article's link."
+
+[[node]]
+id = "poller"
+label = "Feed pollers"
+kind = "worker"
+x = 520
+y = 90
+note = "Fetch each publisher's RSS feed on a schedule, keep only articles not seen before, and store them."
+
+[[node]]
+id = "pub"
+label = "Publishers"
+kind = "ext"
+x = 800
+y = 90
+note = "Thousands of news sites, each with an RSS feed listing its latest articles."
+
+# ---------- simulations ----------
+[[sim]]
+id = "collect"
+title = "Collect new articles"
+intro = "It is time to check the Daily Planet's RSS feed again."
+outro = "Only one article was really new. Checking the link against the database kept duplicates out, and the cache got the new article straight away."
+data = { db = "dp: 2,310 articles", cache = "uk: [a91, a90, …]" }
+step = [
+  {from="poller", to="pub", msg="GET /rss (If-Modified-Since)", talk="Daily Planet, anything new since 10:00?", say="Pollers fetch each feed on a schedule. Busy publishers every minute, quiet ones every hour.", ask={q="How often should a quiet local blog be polled compared with a big news site?", options=["Exactly the same", "Less often"], answer=1, why="Adjusting the interval to how often a feed changes saves thousands of wasted requests."}},
+  {from="pub", to="poller", msg="20 items", talk="Here are my latest 20 headlines.", say="An RSS feed is a list of recent items, most of which we already have."},
+  {from="poller", to="db", msg="save new links only", talk="Save these, skipping any link we already know.", say="A unique key on the article link makes saving duplicates harmless.", code="INSERT INTO articles (url, title, publisher, published_at)\nVALUES (...)\nON CONFLICT (url) DO NOTHING RETURNING id;"},
+  {from="db", to="poller", msg="1 new: a92", talk="19 were known. One new: a92.", say="Only genuinely new articles come back.", data={db="dp: 2,311 articles"}},
+  {from="poller", to="cache", msg="ZADD uk a92", talk="Adding a92 to the top of the UK feed.", say="The newest-first sorted set gets the new article, scored by publish time.", data={cache="uk: [a92, a91, a90, …]"}},
+]
+
+[[sim]]
+id = "read"
+title = "Read and scroll"
+intro = "Ola opens the app and scrolls down past the first page."
+outro = "The first page came from the CDN, the second from the cache. The cursor meant that the new article that appeared in between did not push a duplicate onto Ola's second page."
+data = { cache = "uk: [a92, a91, … a73, a72, …]" }
+step = [
+  {from="reader", to="cdn", msg="GET /feed?region=uk", talk="Latest news for the UK, please.", say="The first page is the same for everyone in a region."},
+  {from="cdn", to="reader", msg="page 1 (cached 10 s ago)", talk="Here you go, I had it already.", say="The CDN keeps it for a few seconds. Thousands of readers share one copy.", ask={q="Is it OK that page 1 might be 10 seconds old?", options=["No, news must be exact", "Yes, a few seconds is fine for news"], answer=1, why="Nobody notices a 10-second delay, and it removes almost all load from our servers."}},
+  {from="reader", to="cdn", msg="GET /feed?cursor=a73", talk="More, after article a73.", say="The cursor points to the last article Ola saw."},
+  {from="cdn", to="feed", msg="cursor request", talk="Pages with cursors vary. Feed service?", say="Deeper pages go to the feed service."},
+  {from="feed", to="cache", msg="ZREVRANGEBYSCORE < a73", talk="20 articles older than a73.", say="A range read on the sorted set, starting below the cursor.", ask={q="A new article arrived while Ola read page 1. With `page=2` (offset 20), what would happen?", options=["Nothing changes", "The last article of page 1 shifts to page 2 and Ola sees it twice"], answer=1, why="Offsets slide when new items are added at the top. A cursor says `older than this one`, which never moves."}},
+  {from="cache", to="feed", msg="a72 … a53", talk="Here are the next 20.", say="Straight from memory."},
+  {from="feed", to="cdn", msg="page 2", talk="Page 2.", say="Returned."},
+  {from="cdn", to="reader", msg="page 2", talk="More stories!", say="Ola keeps scrolling without duplicates."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on collecting from publishers, a newest-first feed, and clicking through to the original article."
+functional = ["Users can view a feed of recent articles from many publishers.", "Users can scroll to load older articles.", "Clicking an article opens the publisher's page."]
+nonfunctional = ["New articles show within about 30 minutes of being published.", "The feed loads in under about 200 ms.", "Scale to 100 million daily users and thousands of publishers."]
+out = ["Personalised ranking, beyond a mention.", "Comments and sharing."]
+numbers = ["Maybe 1,000 publishers × 50 articles a day = 50,000 articles a day: tiny. Writes are easy.", "100 million readers opening the app several times a day is tens of thousands of reads a second, so caching is the whole game."]
+
+[[walk.entities]]
+name = "Article"
+fields = "id, url, title, summary, image, publisher_id, published_at, region"
+why = "Unique on url, so re-collecting an article is harmless."
+[[walk.entities]]
+name = "Publisher"
+fields = "id, name, feed_url, poll_interval, last_polled"
+
+[[walk.api]]
+method = "GET"
+path = "/feed?region=&cursor=&limit="
+returns = "{ articles, next_cursor }"
+
+[[walk.hld]]
+title = "Poll publisher feeds"
+text = ["**Feed pollers** fetch RSS feeds on a schedule and insert articles, skipping known links."]
+sim = "collect"
+[[walk.hld]]
+title = "Keep the newest articles in a cache"
+text = ["New articles go into a **sorted set** per region, so the newest few thousand are always in memory."]
+sim = "collect"
+[[walk.hld]]
+title = "Serve the feed with cursors and a CDN"
+text = ["The first page is cached at the **CDN** for a few seconds; deeper pages use a cursor against the cache."]
+sim = "read"
+
+[[walk.deep]]
+q = "How do you paginate a feed that keeps changing?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Offset pagination (page=2)"
+text = "New articles shift everything down, so readers see duplicates, and large offsets are slow to compute."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Cursor pagination"
+text = "Return a cursor (the last article's time and ID). The next page asks for articles older than it: stable and fast."
+sim = "read"
+
+[[walk.deep]]
+q = "How do you collect from thousands of feeds efficiently?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Poll every feed every minute"
+text = "Most requests return nothing new, and some publishers will block you."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Adaptive intervals and conditional requests"
+text = "Poll busy feeds often and quiet ones rarely. Send If-Modified-Since so unchanged feeds return almost nothing. Use push (WebSub) where publishers support it."
+sim = "collect"
+
+[[walk.deep]]
+q = "How do you handle a traffic spike during big news?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Lean on the CDN"
+text = "A short CDN cache on the first page absorbs most of the spike. Deeper pages hit the in-memory cache, which scales with read replicas."
+sim = "read"
+
+[walk.say]
+traps = ["Offset pagination on a live feed.", "Querying the database on every feed view.", "Polling every feed at the same rate."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Feed, scrolling, click-through; freshness and scale."
+line = "Writes are tiny, a few thousand articles an hour, so the design is about serving a huge number of reads quickly."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Article, Publisher, one paginated feed endpoint."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Pollers, articles DB, sorted-set cache, feed service, CDN."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Cursor pagination, polling efficiency, spikes."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap freshness and latency."
+
+[[walk.say.follow]]
+q = "How would you group the same story from many publishers?"
+a = "Compare new articles' titles and text with recent ones (for example with embeddings or shingles); if they are close, put them in the same story cluster and show one headline with `and 12 more sources`."
+[[walk.say.follow]]
+q = "How would you add categories like Sport and Tech?"
+a = "Tag each article when it is collected (from the feed or a simple classifier) and keep one sorted set per region and category."
