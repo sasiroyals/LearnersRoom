@@ -98,39 +98,124 @@ step = [
   {from="gw", to="user", msg="edit your review instead?", talk="You have already reviewed this place. Want to edit it?", say="The app offers to edit the existing review."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a reviews site like Yelp. Nearly everyone is searching nearby places; a few write reviews. There is only one database here. Push the traffic and see how far it goes before you need replicas."
+rps = 2000
+flow = [
+  {name="Search nearby", share=0.92, path=["user", "gw", "search", "db"]},
+  {name="Write a review", share=0.08, path=["user", "gw", "review", "db"]},
+]
+node = [
+  {id="gw", n=1, cap=20000},
+  {id="search", n=2, cap=3000, ms=5},
+  {id="review", n=1, cap=2000},
+  {id="db", n=1, cap=4000, ms=8},
+]
+goal = [
+  {text="Handle **8,000** requests a second with p95 under **150 ms**.", rps=8000, p95=150, err=1, win="Adding database servers here means read replicas: searches read from replicas, reviews write to the primary."},
+  {text="Saturday night: **30,000** a second with under **1%** errors.", rps=30000, err=1},
+  {text="At **15,000** a second, **kill a server** and keep errors under **1%**.", rps=15000, killed=true, err=1},
+  {text="Handle **20,000** a second with p95 under **150 ms** for under **$7,500** a month.", rps=20000, p95=150, err=1, cost=7500},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Pin down search by location and keyword, viewing a business, and the one-review rule."
-functional = ["Users can search for businesses by name or category near a location.", "Users can view a business and its reviews.", "Users can leave one review (1 to 5 stars and text) per business."]
-nonfunctional = ["Search results in under about 500 ms.", "Highly available for search; reviews can be slightly delayed.", "Scale to around 100 million users and 10 million businesses."]
-out = ["Booking, ordering and photos.", "Spam and fake review detection, beyond a mention."]
-numbers = ["10 million businesses at about 1 KB each is about 10 GB: small enough for one database with replicas.", "Reads (search, view) vastly outnumber writes (reviews)."]
+intro = "This is Yelp. The data is small, so do not over-build. The two real questions are location search and keeping average ratings right."
+questions = [
+  {q="Search by what?", a="Name or category, within a distance of a location."},
+  {q="Can a user review a place more than once?", a="No, one review per user per place (they can edit it)."},
+  {q="How fresh must ratings be?", a="A new review should show up in the average within a minute."},
+  {q="How many places and users?", a="10 million businesses, 100 million users."},
+  {q="Photos with reviews?", a="Out of scope."},
+]
+functional = [
+  "Users can search for businesses by name or category near a location.",
+  "Users can view a business and its reviews.",
+  "Users can leave one review (1 to 5 stars and text) per business.",
+]
+nfr = [
+  {need="Fast search", target="Under 500 ms p95", drives="A geo index (PostGIS or a search engine with geo filters) on location plus a text index on name and category."},
+  {need="One review each", target="Never two reviews by one user for one place", drives="A unique constraint on (user_id, business_id)."},
+  {need="Correct averages", target="Average rating always matches the reviews", drives="Store rating_sum and rating_count, updated in the same transaction as the review."},
+  {need="Availability", target="99.9% for search", drives="Read replicas; search can use slightly stale data."},
+  {need="Scale", target="10 million businesses, read-heavy", drives="10 GB of places fits one primary; add replicas for reads."},
+]
+out = [
+  "Photos and check-ins.",
+  "Fake review detection, beyond a mention.",
+  "Business owner tools.",
+]
+capacity = [
+  {q="How big is the places data?", calc="10,000,000 businesses × 1 KB = 10 GB.", result="10 GB: one database server with replicas. No sharding needed."},
+  {q="How many reviews?", calc="Say each business has 50 reviews on average: 500 million reviews × 500 B = 250 GB.", result="About 250 GB of reviews: still one database, perhaps with reviews in their own table space."},
+  {q="How many searches per second?", calc="100 M users, 10% search daily, 5 searches each = 50 M a day.\n50 M ÷ 86,400 ≈ 600 a second; peaks 5 times: 3,000.", result="About 3,000 searches a second at peak: a few replicas handle it."},
+  {q="How many reviews per second?", calc="Say 1 million new reviews a day ÷ 86,400 ≈ 12 a second.", result="About 12 writes a second: tiny."},
+]
+numbers = [
+  "Everything fits on one primary database; reads scale with replicas.",
+  "Do not add queues or microservices this problem does not need. Saying so is a strong signal.",
+]
 
 [[walk.entities]]
 name = "Business"
-fields = "id, name, category, location, rating_sum, rating_count"
-why = "Storing the sum and count makes the average free to read."
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="name", type="text, full-text indexed", note=""},
+  {name="category", type="text, indexed", note="`cafe`, `bike repair`."},
+  {name="location", type="geography(point), GiST index", note="For `within 2 km of here`."},
+  {name="rating_sum, rating_count", type="bigint", note="Average = sum ÷ count; updated with each review."},
+]
+
 [[walk.entities]]
 name = "Review"
-fields = "id, user_id, business_id, rating, text, created_at"
-why = "Unique on (user_id, business_id)."
-[[walk.entities]]
-name = "User"
-fields = "id, ..."
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="user_id, business_id", type="bigint, unique together", note="Enforces one review per user per place."},
+  {name="rating", type="smallint, 1 to 5", note=""},
+  {name="text", type="text", note=""},
+  {name="created_at", type="timestamp", note=""},
+]
+
+[walk.store]
+pick = "PostgreSQL with PostGIS, one primary and read replicas"
+why = "Small data, simple queries, and the need for a unique constraint and transactions. PostGIS answers `near me` with a spatial index. Elasticsearch is an option if text search needs grow."
+code = """SELECT id, name, rating_sum::float / NULLIF(rating_count,0) AS avg
+FROM businesses
+WHERE category = 'cafe'
+  AND ST_DWithin(location, ST_MakePoint(-0.08, 51.52)::geography, 2000)
+ORDER BY location <-> ST_MakePoint(-0.08, 51.52)::geography
+LIMIT 20;
+
+BEGIN;
+INSERT INTO reviews (user_id, business_id, rating, text) VALUES (7, 42, 5, 'Great');
+UPDATE businesses SET rating_sum = rating_sum + 5, rating_count = rating_count + 1 WHERE id = 42;
+COMMIT;"""
 
 [[walk.api]]
 method = "GET"
-path = "/businesses?q=&lat=&lng=&radius=&cursor="
-returns = "Business[]"
+path = "/v1/businesses?q=cafe&lat=51.52&lng=-0.08&radius=2000&cursor=…"
+auth = "Anyone."
+returns = "200 OK"
+response = "{\n  \"results\": [ { \"id\": 42, \"name\": \"Corner Cafe\", \"rating\": 4.6, \"distance_m\": 180 } ],\n  \"next_cursor\": \"…\"\n}"
+errors = [{code="400", when="Missing location or radius above 50 km."}]
+
 [[walk.api]]
 method = "GET"
-path = "/businesses/{id}"
-returns = "Business + first page of reviews"
+path = "/v1/businesses/{id}?reviews_cursor=…"
+auth = "Anyone."
+returns = "200 OK"
+response = "{ \"id\": 42, \"name\": \"Corner Cafe\", \"rating\": 4.6, \"reviews\": [ { \"user\": \"ava\", \"rating\": 5, \"text\": \"…\" } ] }"
+errors = [{code="404", when="No such business."}]
+
 [[walk.api]]
 method = "POST"
-path = "/businesses/{id}/reviews"
-body = "{ \"rating\": 5, \"text\": \"...\" }"
-returns = "201 Review"
+path = "/v1/businesses/{id}/reviews"
+auth = "Signed-in user."
+body = "{ \"rating\": 5, \"text\": \"Great coffee\" }"
+returns = "201 Created"
+response = "{ \"review_id\": 991 }"
+errors = [{code="409", when="You already reviewed this place; use PUT to edit it."}, {code="400", when="Rating not 1 to 5."}]
 
 [[walk.hld]]
 title = "Search by location"
@@ -180,6 +265,24 @@ grade = "Good"
 name = "Map names to shapes"
 text = "Keep a table of named areas with their boundary shapes, and search businesses within that shape. Pre-compute each business's area IDs at write time to make the filter a simple equality."
 
+[[walk.tradeoffs]]
+choice = "Average rating"
+pick = "Running sum and count, updated in the review's transaction"
+over = "Recompute the average on every read"
+why = "Reading is one division instead of scanning thousands of reviews. A transaction keeps sum and count consistent with the reviews."
+
+[[walk.tradeoffs]]
+choice = "Location search"
+pick = "PostGIS spatial index"
+over = "A separate geo service or search cluster"
+why = "10 GB fits one database with replicas; one system is simpler to run. Move to Elasticsearch only if text search needs grow."
+
+[[walk.tradeoffs]]
+choice = "One review per user"
+pick = "Unique constraint in the database"
+over = "Checking in application code"
+why = "Two quick taps can both pass a code check; a unique key cannot be fooled."
+
 [walk.say]
 traps = ["Recomputing averages on every read.", "Forgetting the one-review rule, or enforcing it only in the app.", "Reaching for a complex sharded design when the data fits in one database."]
 [[walk.say.plan]]
@@ -211,3 +314,23 @@ a = "Combine distance, rating, number of reviews (a 5.0 from 2 reviews should no
 [[walk.say.follow]]
 q = "What changes at 100 times the scale?"
 a = "Move search to Elasticsearch with geo queries and sharding, keep reviews in the database, and sync businesses to the search index with change data capture."
+
+[[walk.say.strong]]
+weak = "We need a big distributed system for this."
+strong = "It is 10 GB of places and 250 GB of reviews, with about 12 writes a second. One Postgres primary with PostGIS and a few read replicas is the right size; I would not add more until numbers demand it."
+
+[[walk.say.strong]]
+weak = "We calculate the average rating when needed."
+strong = "Each business stores rating_sum and rating_count, updated in the same transaction as the review insert, so the average is always exact and costs one division to read."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Search near a location, store reviews, show averages."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Spatial index, transactional rating sums, unique constraint for one review, and right-sizing the design to small data."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers ranking by rating and distance, fake review defences, caching popular areas, and when to move search to a dedicated engine."

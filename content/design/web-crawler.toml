@@ -138,40 +138,125 @@ step = [
   {from="crawler", to="seen", msg="mark failed after 5 attempts", talk="Five failures. Marking it failed.", say="After the last attempt, the URL goes to a dead-letter queue and is marked failed in the metadata so it is not re-discovered and re-queued.", data={seen="slow.example/page: failed"}},
 ]
 
-# ---------- interview walkthrough ----------
-[walk]
-entities = [
-    { name = "URL", fields = "url, domain, status, last_crawled, content_hash" },
-    { name = "Domain", fields = "domain, robots_rules, crawl_delay, last_fetch" },
-    { name = "Page", fields = "url, raw_key, text_key" },
+# ---------- playground ----------
+[play]
+intro = "You run a crawler. Each page means a fetch from a website, a DNS and robots check, saving and parsing the page, and checking whether its links were seen before. The slider counts all those operations together. Websites are slow, so fetchers spend most of their time waiting."
+rps = 3000
+flow = [
+  {name="Fetch a page", share=0.35, path=["frontier", "crawler", "web"]},
+  {name="Check DNS and robots.txt", share=0.1, path=["crawler", "dns"]},
+  {name="Parse and save the page", share=0.25, path=["crawler", "parseq", "parser", "pages"]},
+  {name="Have we seen this link?", share=0.3, path=["parser", "seen", "frontier"]},
+]
+node = [
+  {id="frontier", n=1, cap=50000},
+  {id="crawler", n=4, cap=1000, ms=5},
+  {id="web", ms=400},
+  {id="dns", n=1, cap=80000},
+  {id="parseq", n=1, cap=50000},
+  {id="parser", n=4, cap=1200, ms=10},
+  {id="pages", n=1, cap=20000, ms=20},
+  {id="seen", n=1, cap=8000, cost=900},
+]
+goal = [
+  {text="Run at **20,000** operations a second with under **1%** errors.", rps=20000, err=1, win="Fetchers and parsers are the workhorses; the frontier and queues are cheap."},
+  {text="Push the **URL metadata** store past 100%.", overload="seen", hold=2, win="Every link found is checked against billions of seen URLs. A Bloom filter in front answers most `seen?` questions from memory."},
+  {text="Reach **70,000** a second (about 23,000 pages, the 5-day target) with under **1%** errors.", rps=70000, err=1},
+  {text="At **40,000** a second, **kill a server** and keep errors under **1%**.", rps=40000, killed=true, err=1, win="A dead fetcher's URLs go back to the frontier after a timeout and another fetcher takes them."},
 ]
 
+# ---------- interview walkthrough ----------
 [walk.req]
-intro = "Ask what the crawl is for, how many pages, and how long it may take. These set the throughput target."
-functional = [
-    "Start from seed URLs and crawl the web by following links.",
-    "Extract and store the text of each page.",
+intro = "Agree on the goal (here: text for training a model), the size (10 billion pages) and the time (about 5 days). Then politeness and failure handling, which shape most of the design."
+questions = [
+  {q="What is the crawl for?", a="Collecting page text, for example to train a language model."},
+  {q="How many pages, and how fast?", a="About 10 billion pages in about 5 days."},
+  {q="Do we re-crawl pages?", a="Not in this version; one pass."},
+  {q="Only HTML?", a="Yes, HTML text. Images and video are out of scope."},
+  {q="What about sites that do not want to be crawled?", a="Always obey robots.txt and keep a polite request rate per site."},
 ]
-nonfunctional = [
-    "Polite: obey robots.txt and limit requests per domain.",
-    "Fault tolerant: resume after crashes without losing or repeating large amounts of work.",
-    "Scale to about 10 billion pages within about 5 days.",
-    "Efficient: avoid fetching the same page twice.",
+functional = [
+  "Start from seed URLs and crawl the web by following links.",
+  "Extract and store the text of each page.",
+]
+nfr = [
+  {need="Throughput", target="10 billion pages in 5 days, about 23,000 pages a second", drives="Many stateless fetcher and parser workers fed by queues."},
+  {need="Politeness", target="Obey robots.txt; about 1 request a second per domain", drives="The frontier keeps a queue per domain and a next-allowed time; robots rules cached."},
+  {need="Fault tolerance", target="Resume after crashes without losing much work", drives="Durable queues with visibility timeouts; URL status stored, so work is retried, not lost."},
+  {need="No duplicates", target="Fetch each URL once; skip identical content", drives="URL normalisation plus a seen-URL check (Bloom filter and database); content hash to drop mirrors."},
+  {need="Safety", target="Do not get stuck in traps", drives="Limits on depth, URL length and pages per domain."},
 ]
 out = [
-    "Ranking, indexing and search.",
-    "Running JavaScript on pages (mention it as a costly extension).",
+  "Re-crawling and freshness.",
+  "JavaScript-rendered pages, beyond a mention.",
+  "Ranking or search over the pages.",
+]
+capacity = [
+  {q="How many pages per second?", calc="10,000,000,000 pages ÷ (5 days × 86,400 s) = 10 B ÷ 432,000 ≈ 23,000 pages a second.", result="About 23,000 pages a second, around the clock."},
+  {q="How much raw HTML?", calc="Average page about 2 MB with markup.\n10 B × 2 MB = 20 PB.", result="About 20 PB raw: object storage. Extracted text is perhaps 10 times smaller."},
+  {q="How much bandwidth?", calc="23,000 pages × 2 MB = 46 GB a second = about 370 Gbit/s.", result="About 370 Gbit/s: many machines in several data centers."},
+  {q="How many fetcher machines?", calc="A fetch waits about 0.5 s on the website, so one machine runs many fetches at once.\nIf one machine manages about 1,000 pages a second (bandwidth bound): 23,000 ÷ 1,000 = 23; double for headroom.", result="About 50 fetcher machines."},
+  {q="How many links to check?", calc="Each page has about 50 links: 23,000 × 50 = 1.15 million `seen?` checks a second.", result="Over a million checks a second, so a Bloom filter in memory answers most of them."},
 ]
 numbers = [
-    "10 billion pages in 5 days is about 23,000 pages a second.",
-    "At about 2 MB a page that is 20 PB of raw HTML; text alone is much smaller. Object storage handles it.",
-    "If one machine fetches around 1,000 pages a second (bandwidth bound), you need a few dozen fetcher machines, plus headroom.",
+  "The web is slow and huge: the crawler is mostly waiting and storing.",
+  "Link checks outnumber fetches 50 to 1, so the seen-URL check must be in memory.",
 ]
+
+[[walk.entities]]
+name = "URL"
+field = [
+  {name="url_hash", type="bytes, primary key", note="Hash of the normalised URL (lowercase host, sorted query, no fragment)."},
+  {name="url", type="text", note=""},
+  {name="domain", type="text", note="Used for politeness queues."},
+  {name="status", type="enum: queued, fetching, done, failed", note=""},
+  {name="attempts", type="int", note="Give up after about 3."},
+  {name="content_hash", type="bytes, nullable", note="Detects identical pages under different URLs."},
+]
+
+[[walk.entities]]
+name = "Domain"
+field = [
+  {name="domain", type="text, primary key", note=""},
+  {name="robots_rules", type="text", note="Cached robots.txt, refreshed daily."},
+  {name="crawl_delay_ms", type="int", note="From robots.txt, or a default of 1,000."},
+  {name="next_fetch_at", type="timestamp", note="The frontier will not hand out this domain before then."},
+]
+
+[[walk.entities]]
+name = "Page"
+field = [
+  {name="url_hash", type="bytes", note=""},
+  {name="raw_key", type="text", note="Where the raw HTML is in object storage."},
+  {name="text_key", type="text", note="Where the extracted text is."},
+  {name="fetched_at", type="timestamp", note=""},
+]
+
+[walk.store]
+pick = "S3 for pages, a sharded key-value store (DynamoDB or Cassandra) for URL and domain metadata, SQS or Kafka for queues, a Bloom filter in memory for seen URLs"
+why = "Petabytes of pages go to object storage. Billions of URL rows are single-key lookups. A Bloom filter of 10 billion URLs at 1% error is about 12 GB, small enough to keep in memory and skip most database checks."
+code = """normalise("HTTP://Example.com/a/../b?y=2&x=1#top")
+  -> "http://example.com/b?x=1&y=2"
+key = sha256(normalised)[:16]"""
 
 [[walk.api]]
 method = "CALL"
-path = "crawl(seed_urls) -> text in storage"
-note = "A crawler has no public API. Describe the system as a pipeline with inputs and outputs instead."
+path = "crawl(seed_urls) → text in storage"
+auth = "Internal batch job."
+returns = "Progress metrics and files in object storage"
+note = "There is no public API: the system is a pipeline. Its interfaces are queue messages, shown below."
+
+[[walk.api]]
+method = "MSG"
+path = "frontier → fetcher"
+body = "{ \"url\": \"https://example.com/b\", \"depth\": 3, \"attempt\": 1 }"
+note = "A fetcher takes it with a visibility timeout of a few minutes; if the fetcher dies the message reappears for another."
+
+[[walk.api]]
+method = "MSG"
+path = "fetcher → parse queue"
+body = "{ \"url_hash\": \"9f2c…\", \"raw_key\": \"s3://pages/9f2c.html.gz\", \"status\": 200 }"
+note = "Parsers extract text and links; new links are normalised, checked against the seen filter, and pushed to the frontier."
 
 [[walk.hld]]
 title = "A pipeline of queues and workers"
@@ -244,6 +329,24 @@ grade = "Strong"
 name = "Async I/O and horizontal scaling"
 text = "Fetchers use asynchronous I/O to keep thousands of requests in flight each. Cache DNS aggressively, since lookups are surprisingly slow. Add machines until bandwidth, not CPU, is the limit."
 
+[[walk.tradeoffs]]
+choice = "Politeness"
+pick = "Per-domain queues with a next-allowed time"
+over = "One big queue"
+why = "A big queue full of one site's links would hammer it. Per-domain queues let thousands of domains be fetched in parallel, each slowly. The cost: a more complex frontier."
+
+[[walk.tradeoffs]]
+choice = "Seen-URL check"
+pick = "Bloom filter, then database for maybes"
+over = "Database lookup for every link"
+why = "Over a million checks a second mostly answered from 12 GB of memory. A small false-positive rate means we skip a few unseen pages, which is acceptable."
+
+[[walk.tradeoffs]]
+choice = "Fetching and parsing"
+pick = "Separate stages with a queue between"
+over = "Fetch and parse in one worker"
+why = "Fetching is network bound, parsing is CPU bound. Separate stages scale on their own, and a parsing bug does not force refetching."
+
 [walk.say]
 traps = [
     "Forgetting robots.txt and per-domain rate limits.",
@@ -285,3 +388,23 @@ a = "Give each URL a next-crawl time based on how often its content has changed,
 [[walk.say.follow]]
 q = "How would you handle pages that need JavaScript?"
 a = "Send them to a separate pool of headless browsers, which are far slower and more expensive, and only for domains that need it."
+
+[[walk.say.strong]]
+weak = "We fetch pages as fast as we can."
+strong = "23,000 pages a second overall, but at most about one a second per domain. The frontier keeps a queue per domain with a next-allowed time, so we fetch from thousands of domains in parallel without hurting any."
+
+[[walk.say.strong]]
+weak = "We check a database to avoid duplicate URLs."
+strong = "Each page brings about 50 links, so over a million checks a second. A 12 GB Bloom filter answers `definitely new` in memory; only `maybe seen` goes to the database."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Frontier queue, fetchers, parsers and storage; robots.txt and a duplicate check."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Per-domain politeness, retries with visibility timeouts, Bloom filters, URL normalisation, and numbers for throughput and storage."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers crawler traps, near-duplicate detection, DNS as a bottleneck, prioritising important pages, and running across regions."

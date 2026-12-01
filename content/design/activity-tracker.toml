@@ -104,38 +104,124 @@ step = [
   {from="gw", to="friend", msg="top 10", talk="Bo leads, Ana is second.", say="The friend sees the board."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a running and cycling app on a Sunday morning. Phones upload finished activities (the GPS track goes straight to storage), friends open activities, and everyone checks the weekly leaderboard. Push the traffic and see what breaks."
+rps = 3000
+flow = [
+  {name="Upload a finished run", share=0.1, path=["phone", "store", "activity", "db"]},
+  {name="View an activity", share=0.6, path=["friend", "gw", "activity", "db"]},
+  {name="Weekly leaderboard", share=0.3, path=["friend", "gw", "activity", "lb"]},
+]
+node = [
+  {id="store", n=1, cap=50000, ms=25, cost=300},
+  {id="gw", n=1, cap=20000},
+  {id="activity", n=2, cap=3000},
+  {id="db", n=1, cap=5000},
+  {id="lb", n=1, cap=80000},
+]
+goal = [
+  {text="Handle **10,000** requests a second with p95 under **150 ms**.", rps=10000, p95=150, err=1},
+  {text="Push the **activities database** past 100%.", overload="db", hold=2, win="Viewing activities reads the database. Read replicas and a cache for popular activities take the load."},
+  {text="Sunday peak: **40,000** a second with under **1%** errors.", rps=40000, err=1},
+  {text="At **20,000** a second, **kill a server** and keep errors under **1%**.", rps=20000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on recording, sharing and leaderboards. Ask whether live tracking by friends is needed (usually not)."
-functional = ["Users can start, pause and finish an activity (run or ride), with GPS recording.", "Users can view their own and friends' activities, including the route on a map.", "Users can see weekly leaderboards."]
-nonfunctional = ["Recording works offline; nothing is lost if signal drops.", "Accurate distances.", "Scale to 10 million concurrent activities at peak (weekend mornings)."]
-out = ["Live tracking, segments and challenges.", "Social features beyond viewing friends' activities."]
-numbers = ["10 million active recordings sending a point every 2 seconds would be 5 million requests a second. Recording on the phone and uploading at the end turns that into a few thousand uploads a second.", "One 1-hour track is about 1,800 points, around 50 KB compressed."]
+intro = "This is Strava. The big insight: record on the phone and upload at the end. That turns millions of live GPS points a second into a few thousand uploads."
+questions = [
+  {q="Do friends watch activities live?", a="No; they see them after they are finished."},
+  {q="What if there is no signal?", a="Recording must keep working; upload when signal returns."},
+  {q="Which leaderboards?", a="Weekly distance, among friends and per region."},
+  {q="How many users at once?", a="Up to 10 million recording at the same time on weekend mornings."},
+  {q="Do we draw maps?", a="Show the route on a map tile service we already have."},
+]
+functional = [
+  "Users can start, pause and finish an activity (run or ride), with GPS recording.",
+  "Users can view their own and friends' activities, including the route on a map.",
+  "Users can see weekly leaderboards.",
+]
+nfr = [
+  {need="Offline recording", target="Nothing lost when signal drops", drives="The phone records and stores points locally; uploads when the activity ends."},
+  {need="Accuracy", target="Distances accurate to about 1%", drives="Smoothing GPS noise on the phone and recomputing on the server."},
+  {need="Peak scale", target="10 million recording at once", drives="No server work while recording; only uploads at the end."},
+  {need="Fast views", target="Activity pages in under 300 ms", drives="Summary in the database; the full track in object storage, fetched only for the map."},
+  {need="Leaderboards", target="Updated within seconds of an upload", drives="Redis sorted sets per week and region."},
+]
+out = [
+  "Live tracking for friends (a possible extension).",
+  "Segments and personal records.",
+  "Social features beyond viewing.",
+]
+capacity = [
+  {q="What if phones streamed GPS live?", calc="10,000,000 recordings × one point every 2 s = 5,000,000 requests a second.", result="5 million a second: very expensive, and fragile without signal."},
+  {q="With upload at the end?", calc="10 M activities finishing over a 3-hour morning peak.\n10 M ÷ 10,800 s ≈ 930 uploads a second.", result="About 1,000 uploads a second: 5,000 times less than live streaming."},
+  {q="How big is one track?", calc="1 hour × 1 point every 2 s = 1,800 points.\nEach (lat, lng, time, elevation) ≈ 20 bytes compressed: 36 KB, about 50 KB with headers.", result="About 50 KB per activity: tracks go to object storage."},
+  {q="How much storage a year?", calc="Say 20 million activities a day × 50 KB = 1 TB a day.\n× 365 = 365 TB a year.", result="About 365 TB a year of tracks: object storage, cheaper tiers for old ones."},
+  {q="How big is a leaderboard?", calc="One sorted set per region per week; a big region has 1 million athletes × 30 bytes = 30 MB.", result="All leaderboards fit comfortably in Redis."},
+]
+numbers = [
+  "Recording on the phone removes the scariest number (5 million writes a second).",
+  "Summaries are small and go in a database; tracks are blobs and go to storage.",
+]
 
 [[walk.entities]]
 name = "Activity"
-fields = "id, user_id, type, start, distance, duration, track_key"
+field = [
+  {name="id", type="uuid, primary key", note="Created by the phone, so a retried upload is recognised."},
+  {name="user_id", type="bigint, indexed", note=""},
+  {name="type", type="enum: run, ride, walk", note=""},
+  {name="started_at", type="timestamp", note=""},
+  {name="distance_m, duration_s, elevation_m", type="int", note="Summary shown in lists."},
+  {name="track_key", type="text", note="Where the full GPS track is in object storage."},
+  {name="polyline", type="text", note="A simplified route (about 100 points) for thumbnails."},
+]
+
 [[walk.entities]]
 name = "Track"
-fields = "list of (lat, lng, time)"
-why = "Stored as a compressed file, not as rows."
+why = "A compressed file, not database rows."
+field = [
+  {name="points", type="list of (lat, lng, t, elevation)", note="About 1,800 points an hour."},
+]
+
 [[walk.entities]]
-name = "Leaderboard"
-fields = "week + region → sorted set of (user, distance)"
+name = "Leaderboard (Redis)"
+field = [
+  {name="lb:{week}:{region}", type="sorted set, member = user, score = metres", note="`ZINCRBY` on upload; `ZREVRANGE` for the top; friends boards are computed from the friend list."},
+]
+
+[walk.store]
+pick = "PostgreSQL for activity summaries, S3 for tracks, Redis for leaderboards"
+why = "Summaries are small rows queried by user and time. Tracks are immutable blobs. Leaderboards need fast rank queries."
+code = """ZINCRBY lb:2026-W48:uk 10240 user:ava
+ZREVRANGE lb:2026-W48:uk 0 49 WITHSCORES
+ZREVRANK  lb:2026-W48:uk user:ava"""
 
 [[walk.api]]
 method = "POST"
-path = "/activities"
-body = "{ \"type\": \"run\", \"distance_km\": 10, ... }"
-returns = "{ activity_id, track_upload_url }"
+path = "/v1/activities"
+auth = "Signed-in user. Idempotent by the activity `id` the phone created."
+body = "{\n  \"id\": \"a1f3…\", \"type\": \"run\", \"started_at\": \"2026-11-29T08:02:00Z\",\n  \"distance_m\": 10240, \"duration_s\": 3120\n}"
+returns = "201 Created"
+response = "{ \"id\": \"a1f3…\", \"track_upload_url\": \"https://s3…?sig=…\" }"
+errors = [{code="409", when="Already uploaded (a retry); returns the existing activity."}]
+note = "The phone then uploads the compressed track straight to storage; the server recomputes distance and updates leaderboards."
+
 [[walk.api]]
 method = "GET"
-path = "/activities/{id}"
-returns = "Activity + track download URL"
+path = "/v1/activities/{id}"
+auth = "The owner or their followers (by privacy setting)."
+returns = "200 OK"
+response = "{ \"id\": \"a1f3…\", \"user\": \"ava\", \"distance_m\": 10240, \"polyline\": \"_p~iF~ps|U…\", \"track_url\": \"https://cdn…\" }"
+errors = [{code="403", when="Private activity."}]
+
 [[walk.api]]
 method = "GET"
-path = "/leaderboards/{region}/{week}"
-returns = "[{ user, distance }]"
+path = "/v1/leaderboards/{region}/{week}?scope=friends"
+auth = "Signed-in user."
+returns = "200 OK"
+response = "{ \"week\": \"2026-W48\", \"top\": [ { \"user\": \"ben\", \"km\": 82.4 } ], \"me\": { \"rank\": 3, \"km\": 41.0 } }"
 
 [[walk.hld]]
 title = "Record on the phone"
@@ -181,6 +267,24 @@ grade = "Good"
 name = "Send a point every 10 to 30 seconds while live sharing"
 text = "Only when the user turns on live sharing, send a sparse point stream to a location service; friends receive updates over SSE. Everyone else stays offline-first."
 
+[[walk.tradeoffs]]
+choice = "When to send GPS points"
+pick = "Record on the phone, upload when finished"
+over = "Stream points live"
+why = "Works offline and cuts server load about 5,000 times. The cost: friends cannot watch live (which we agreed is out of scope)."
+
+[[walk.tradeoffs]]
+choice = "Where tracks live"
+pick = "Object storage, with a simplified polyline in the database"
+over = "Every point as a database row"
+why = "Billions of points a day would swamp a database. Lists and thumbnails only need the summary and a simplified route."
+
+[[walk.tradeoffs]]
+choice = "Leaderboards"
+pick = "Redis sorted sets updated on upload"
+over = "SQL queries summing the week"
+why = "Rank queries in milliseconds instead of summing millions of rows on every view."
+
 [walk.say]
 traps = ["Streaming every GPS point to the server.", "Storing tracks as millions of database rows.", "Computing leaderboards from scratch on every view."]
 [[walk.say.plan]]
@@ -211,3 +315,23 @@ a = "Sum the distances between consecutive points with the haversine formula, af
 [[walk.say.follow]]
 q = "What if two devices upload the same activity?"
 a = "The phone generates the activity ID at the start, so a second upload with the same ID is recognised as a duplicate."
+
+[[walk.say.strong]]
+weak = "The phone sends its location to the server every few seconds."
+strong = "Streaming would be 5 million requests a second at peak and fail without signal. Recording on the phone and uploading at the end is about 1,000 uploads a second and works offline."
+
+[[walk.say.strong]]
+weak = "We store the GPS points in the database."
+strong = "A one-hour track is about 50 KB compressed; it goes to S3, and the database keeps the summary and a 100-point polyline for lists."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Upload activities, store tracks, show a leaderboard."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Offline recording with upload at the end, blob storage for tracks, sorted-set leaderboards, idempotent uploads."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers GPS cleaning and fraud (cars posing as bikes), privacy zones around homes, segment matching at scale, and live tracking as an extension."
