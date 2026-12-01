@@ -1,0 +1,267 @@
+id = "ad-clicks"
+title = "Ad click aggregator"
+like = ""
+level = "Hard"
+focus = "Stream processing, deduplication, reconciliation"
+analogy = "Think of a coupon desk at a shopping centre. You hand over a coupon, the clerk drops a copy in a tray and points you to the shop straight away. Behind the desk, someone tallies the tray every minute for the shops' live dashboards, and at night an accountant recounts every coupon to make sure nobody was over-charged."
+summary = "When someone clicks an ad, send them to the advertiser's site instantly, and record the click so advertisers can see click counts per ad, per minute, within seconds. Advertisers pay per click, so the counts must be accurate and fraud-resistant."
+edge = [["browser", "click"], ["browser", "site"], ["click", "stream"], ["stream", "agg"], ["agg", "olap"], ["stream", "raw"], ["raw", "recon"], ["recon", "olap"], ["dash", "olap"]]
+
+[[node]]
+id = "browser"
+label = "User's browser"
+kind = "client"
+x = 90
+y = 200
+note = "Shows an ad. When clicked, the link goes to our click service first, which then redirects to the advertiser."
+
+[[node]]
+id = "click"
+label = "Click service"
+kind = "service"
+x = 300
+y = 200
+note = "Records the click event on the stream and redirects the user. It must be fast and must not lose clicks; it does no counting itself."
+
+[[node]]
+id = "site"
+label = "Advertiser site"
+kind = "ext"
+x = 300
+y = 420
+note = "Where the user wanted to go. The redirect should add only a few milliseconds."
+
+[[node]]
+id = "stream"
+label = "Click stream"
+kind = "stream"
+x = 530
+y = 90
+note = "Kafka or Kinesis, partitioned by ad ID. Keeps every click for days, so the aggregation can be replayed and checked."
+
+[[node]]
+id = "agg"
+label = "Stream aggregator"
+kind = "worker"
+x = 770
+y = 90
+note = "Flink jobs that count clicks per ad per minute, in memory, and write each finished minute to the analytics database."
+
+[[node]]
+id = "raw"
+label = "Click archive"
+kind = "store"
+x = 530
+y = 260
+note = "Every raw click, copied from the stream to object storage. The ground truth for reconciliation and audits."
+
+[[node]]
+id = "recon"
+label = "Reconcile job"
+kind = "worker"
+x = 530
+y = 430
+note = "A nightly batch job (such as Spark) that recounts yesterday's clicks from the archive and corrects any minute where the streaming count was off."
+
+[[node]]
+id = "olap"
+label = "Analytics DB"
+kind = "db"
+x = 770
+y = 290
+note = "A column store built for fast aggregate queries over time ranges, such as ClickHouse or Pinot. Stores one row per ad per minute, not one per click."
+
+[[node]]
+id = "dash"
+label = "Advertiser dashboard"
+kind = "client"
+x = 770
+y = 460
+note = "Advertisers query clicks over time ranges, grouped by ad, campaign or minute."
+
+# ---------- simulations ----------
+# step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
+# data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
+
+[[sim]]
+id = "click"
+title = "A user clicks an ad"
+intro = "A user clicks an ad for running shoes (ad a42)."
+outro = "The user was redirected after one fast write to the stream. Counting happened afterwards, off the user's path."
+step = [
+  {from="browser", to="click", msg="GET /click?impression=i91", talk="I clicked the running shoes ad.", say="The ad's link points at our click service, with a signed impression ID that says which ad was shown, to whom, and when."},
+  {from="click", to="click", msg="verify signature, check dedupe", talk="Real impression, not clicked before. Good.", say="Verify the impression ID was signed by us (so clicks cannot be faked by editing the URL), and check it has not already been clicked.", ask={q="Should the click service add one to the ad's total right now?", options=["Yes, update the count", "No, just record the click and redirect"], answer=1, why="Counting on the user's path slows every click. Record it on the stream; counting happens a moment later."}},
+  {from="click", to="stream", msg="append click a42", talk="Writing the click down.", say="Append the click to the stream, partitioned by ad ID. Wait for the stream to confirm, so the click is durable.", code="{ \"ad\": \"a42\", \"impression\": \"i91\", \"ts\": \"10:31:07\", \"ip\": \"...\", \"ua\": \"...\" }", data={stream="…, click a42 @ 10:31:07"}},
+  {from="click", to="browser", msg="302 to advertiser", talk="Off you go to the shoe store.", say="Redirect the browser to the advertiser's page."},
+  {from="browser", to="site", msg="GET shoe store", talk="Hello, shoe store.", say="The user lands on the shoe store. Total delay added by us: a few milliseconds."},
+]
+
+[[sim]]
+id = "aggregate"
+title = "Count and query clicks"
+intro = "Behind the scenes, thousands of clicks a second flow into the aggregator."
+outro = "Advertisers query small per-minute rows, not billions of raw clicks, so dashboards stay fast."
+data = {agg="a42 @ 10:31: 317"}
+step = [
+  {from="stream", to="agg", msg="clicks for a42", talk="Clicks for a42 coming your way.", say="The aggregator instance that owns a42's partition reads its clicks."},
+  {from="agg", to="agg", msg="count[a42][10:31] += 1", talk="a42 at 10:31: one more.", say="It counts per ad per one-minute window, in memory. Late clicks (a few seconds after the minute ends) are still accepted, up to a short limit.", data={agg="a42 @ 10:31: 318"}},
+  {from="agg", to="olap", msg="write minute 10:31", talk="10:31 is over. Writing a42 = 318 for that minute.", say="When the minute closes, one row per ad is written: `a42, 10:31, 318 clicks`.", data={olap="a42 | 10:31 | 318"}},
+  {from="dash", to="olap", msg="clicks for a42, last 24h by hour", talk="How many clicks did a42 get each hour today?", say="An advertiser opens their dashboard. The database adds up per-minute rows, which is fast in a column store."},
+  {from="olap", to="dash", msg="chart data", talk="Here is the chart.", say="The chart appears in under a second, with data up to the last minute."},
+]
+
+[[sim]]
+id = "reconcile"
+title = "Nightly reconciliation"
+intro = "Stream processing is fast but can drift slightly: a crash mid-minute, a late event, a bug fix. Because money depends on it, we double-check."
+outro = "The fast path gives near-real-time numbers; the slow path makes them exactly right. This combination is sometimes called a Lambda architecture."
+step = [
+  {from="stream", to="raw", msg="archive raw clicks", talk="Copying every raw click to the archive.", say="A connector continuously copies every raw click into object storage."},
+  {from="raw", to="recon", msg="yesterday's clicks", talk="Here is all of yesterday.", say="Each night, a batch job reads all of yesterday's clicks."},
+  {from="recon", to="recon", msg="dedupe + recount per ad-minute", talk="Removing duplicates and fraud, recounting everything.", say="It removes duplicates and fraud, and recounts every ad-minute from scratch.", ask={q="Why recount when the stream already counted?", options=["Money depends on it, and streams can drift slightly", "The stream does not count at all"], answer=0, why="Advertisers pay per click. A nightly recount from the raw archive makes the numbers exact."}},
+  {from="recon", to="olap", msg="fix 3 differing rows", talk="Three minutes were off. Fixing them.", say="Rows that differ from the streaming count are corrected, and the differences are logged so engineers can find the cause.", data={olap="3 rows corrected"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk]
+entities = [
+    { name = "Click", fields = "impression_id, ad_id, timestamp, user signals" },
+    { name = "Ad", fields = "id, campaign_id, advertiser_id, target_url" },
+    { name = "Minute count", fields = "ad_id, minute, clicks" },
+]
+
+[walk.req]
+intro = "Two users: the person clicking, who needs a fast redirect, and the advertiser, who needs correct, fresh counts."
+functional = [
+    "Users who click an ad are redirected to the advertiser's site.",
+    "Advertisers can query click counts per ad over time, at one-minute granularity.",
+]
+nonfunctional = [
+    "Fast redirects: a few milliseconds of added latency.",
+    "No lost clicks, and no double counting: advertisers are billed on these numbers.",
+    "Fresh data: queries reflect clicks within about a minute.",
+    "Scale to around 10,000 clicks a second at peak.",
+]
+out = [
+    "Ad targeting and serving ads.",
+    "Conversion tracking and attribution.",
+]
+numbers = [
+    "10,000 clicks a second is about 860 million a day. Raw, at 1 KB each, under 1 TB a day.",
+    "Aggregated per ad per minute, with 10 million active ads, it is at most 14 billion rows a day, and far fewer in practice because most ads get no clicks in most minutes.",
+]
+
+[[walk.api]]
+method = "GET"
+path = "/click?impression={signed_id}"
+returns = "302 Location: advertiser URL"
+note = "The redirect target is looked up from the ad, never taken from the URL, so the endpoint cannot be used to send people to arbitrary sites."
+
+[[walk.api]]
+method = "GET"
+path = "/ads/{id}/clicks?from=&to=&granularity=minute"
+returns = "[{ minute, clicks }]"
+
+[[walk.hld]]
+title = "Record the click and redirect"
+text = [
+    "The **click service** writes the click to a durable **stream** and redirects. It does no counting.",
+]
+sim = "click"
+
+[[walk.hld]]
+title = "Aggregate in a stream processor"
+text = [
+    "A **stream aggregator** counts clicks per ad per minute and writes finished minutes to an **analytics database** designed for time-range queries.",
+]
+sim = "aggregate"
+
+[[walk.hld]]
+title = "Reconcile with a batch job"
+text = [
+    "Raw clicks are archived and recounted nightly, correcting any streaming errors.",
+]
+sim = "reconcile"
+
+[[walk.deep]]
+q = "How do you count clicks at scale and keep queries fast?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Store each click, count with SQL on query"
+text = "Every dashboard query scans millions of rows. Slow and expensive."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Batch job every few minutes"
+text = "Pre-aggregate raw clicks periodically. Queries are fast, but data is minutes stale, and the job grows with traffic."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Stream aggregation into an OLAP store"
+text = "Count per ad per minute continuously in Flink, write small rows to a column store. Fresh within a minute and cheap to query."
+sim = "aggregate"
+
+[[walk.deep]]
+q = "How do you make sure no click is lost or counted twice?"
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Durable stream and checkpoints"
+text = "The click service waits for the stream to confirm. The aggregator checkpoints its state with stream offsets, so after a crash it resumes exactly where it was."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Signed impression IDs plus reconciliation"
+text = "Each impression ID can count only once, which stops double clicks and replayed URLs. A nightly batch recount from the raw archive catches anything the stream got wrong."
+sim = "reconcile"
+
+[[walk.deep]]
+q = "What about hot ads during a huge campaign?"
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Split hot keys"
+text = "One ad's clicks all land on one partition. For known hot ads, append a random suffix (`a42:0` to `a42:9`) to spread them over ten partitions, and sum the ten counts when writing the minute row."
+
+[walk.say]
+traps = [
+    "Counting clicks in the redirect path, slowing every user down.",
+    "Trusting the streaming count alone when money is involved.",
+    "Letting the redirect URL come from the request (an open redirect).",
+]
+
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Fast redirect, fresh and accurate counts."
+line = "The redirect must be fast and must not lose clicks; the counting can happen a moment later, but it has to be exactly right because advertisers pay for it."
+
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Click, Ad, minute counts. The redirect and the query endpoint."
+
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Click service, stream, aggregator, analytics DB, archive, reconcile job."
+line = "The click service only appends to a stream and redirects. A stream processor counts per ad per minute, and a nightly batch job recounts from the raw archive to make the numbers exact."
+
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Scaling the counts, exactly-once and fraud, hot ads."
+
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap latency, freshness and accuracy."
+
+[[walk.say.follow]]
+q = "How would you detect click fraud?"
+a = "Look for patterns on the stream: many clicks from one IP or device, clicks with no impression, impossible timing. Flag them in real time and exclude them in reconciliation."
+
+[[walk.say.follow]]
+q = "Why not query the stream directly for the dashboard?"
+a = "Streams are good for processing in order, not for random time-range queries. The OLAP store is built for exactly those queries."

@@ -1,0 +1,284 @@
+id = "top-k"
+title = "Top K most viewed videos"
+like = "YouTube Top K"
+level = "Hard"
+focus = "Stream counting, time windows, heaps"
+analogy = "Think of a busy cinema chain counting ticket sales. Each cinema keeps a tally sheet per film, per minute, and a short list of its own top 10. Head office never counts every ticket; it just merges each cinema's short list to get the national top 10."
+summary = "Count billions of video views as they happen and answer `what are the 100 most viewed videos in the last hour, day, month or all time?` in milliseconds. You cannot afford to sort every video on each request, so the answer is computed continuously as views stream in."
+edge = [["players", "gw"], ["reader", "gw"], ["gw", "stream"], ["stream", "counter"], ["counter", "counts"], ["counter", "topk"], ["gw", "query"], ["query", "topk"], ["query", "counts"]]
+
+[[node]]
+id = "players"
+label = "Video players"
+kind = "client"
+x = 90
+y = 150
+note = "Every player sends a small view event when someone has watched a video for a few seconds. Billions a day."
+
+[[node]]
+id = "reader"
+label = "Trending page"
+kind = "client"
+x = 90
+y = 420
+note = "Asks for the top videos for a time window. Read often, and the answer may be up to a minute old."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 290
+y = 285
+note = "Accepts view events and top-K queries. View events are acknowledged as soon as they are on the stream."
+
+[[node]]
+id = "stream"
+label = "View events"
+kind = "stream"
+x = 510
+y = 150
+note = "A Kafka topic partitioned by video ID. Durable, replayable, and it lets counting fall behind briefly without losing anything."
+
+[[node]]
+id = "counter"
+label = "Stream counter"
+kind = "worker"
+x = 750
+y = 150
+note = "A stream processor (such as Flink). Each instance owns some partitions, so it sees every view of its videos and can count them in memory, per minute."
+
+[[node]]
+id = "counts"
+label = "Window counts"
+kind = "db"
+x = 890
+y = 310
+note = "Per-video counts per minute and per hour, flushed from the counters every few seconds. Used to rebuild state and answer unusual windows."
+
+[[node]]
+id = "topk"
+label = "Top K cache"
+kind = "cache"
+x = 750
+y = 430
+note = "The current top 1,000 for each window (hour, day, month, all time), kept as sorted sets. A query reads the first K entries."
+
+[[node]]
+id = "query"
+label = "Top K service"
+kind = "service"
+x = 510
+y = 420
+note = "Answers top-K requests from the cache. Because each counter keeps a top list for its own videos, the service merges a few small lists rather than sorting millions of videos."
+
+# ---------- simulations ----------
+# step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
+# data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
+
+[[sim]]
+id = "count"
+title = "Count a view"
+intro = "Someone watches video v9 for long enough to count as a view."
+outro = "No database row was updated for this view. The count lived in memory and was flushed in bulk, which is what makes billions of views a day affordable."
+data = {counter="v9 this minute: 41"}
+step = [
+  {from="players", to="gw", msg="POST /views v9", talk="Someone watched v9.", say="The player sends a small event: which video, when, and a view ID for de-duplication.", code="{ \"video_id\": \"v9\", \"ts\": \"14:05:12\", \"view_id\": \"e7f...\" }"},
+  {from="gw", to="stream", msg="append to partition hash(v9)", talk="View recorded on the stream. Thanks.", say="The gateway appends it to the stream and returns. All views of v9 land in the same partition."},
+  {from="stream", to="counter", msg="v9 @ 14:05", talk="A view for v9. That is one of mine.", say="The counter instance that owns that partition reads the event."},
+  {from="counter", to="counter", msg="minute[14:05][v9] += 1", talk="v9 this minute: 42.", say="It adds one to v9's count for the current minute, in memory. Hour, day and month totals are sums of minute and hour buckets.", data={counter="v9 this minute: 42"}, ask={q="Where is the view counted?", options=["A database row is updated", "In memory, flushed in batches"], answer=1, why="800,000 row updates a second would melt a database. Counting in memory and flushing every few seconds is cheap."}},
+  {from="counter", to="counts", msg="flush every 10 s", talk="Saving my counts and my place in the stream.", say="Every few seconds it writes changed counts in one batch, along with its position in the stream, so a crash can resume exactly.", data={counts="v9 @ 14:05 = 42"}},
+  {from="counter", to="topk", msg="update top lists", talk="v9 just entered my top list.", say="If v9's new total beats the lowest entry in this instance's top list for a window, it is inserted. Each instance keeps a top list for its own videos.", data={topk="my top: …, v9 (12,880), …"}},
+]
+
+[[sim]]
+id = "query"
+title = "Ask for the top 10"
+intro = "The trending page wants the 10 most viewed videos of the last hour."
+outro = "The query merged a handful of short, already-sorted lists. Its cost does not depend on how many videos exist."
+step = [
+  {from="reader", to="gw", msg="GET /top?window=1h&k=10", talk="Top 10 for the last hour, please.", say="The page asks for the top 10 of the last hour."},
+  {from="gw", to="query", msg="route", talk="Top K service, here is a question.", say="To the top-K service."},
+  {from="query", to="topk", msg="read 1h lists", talk="I need each counter's hour list.", say="It reads each counter instance's top list for the hour window. Each list is already sorted."},
+  {from="topk", to="query", msg="N short sorted lists", talk="Here are a few dozen short sorted lists.", say="A few dozen lists of up to 1,000 entries."},
+  {from="query", to="query", msg="merge, take 10", talk="Merging them with a heap. Taking the top 10.", say="A k-way merge with a heap picks the overall top 10. The answer is cached for about 30 seconds, since everyone asks the same question.", ask={q="Does the service sort all videos to find the top 10?", options=["Yes, every video", "No, it merges short pre-sorted lists"], answer=1, why="Each counter already keeps its own top list. The overall top 10 must be in one of those, so merging them is enough."}},
+  {from="query", to="gw", msg="top 10", talk="The top 10.", say="Returned."},
+  {from="gw", to="reader", msg="trending list", talk="Trending now.", say="The page shows the list."},
+]
+
+[[sim]]
+id = "slide"
+title = "The hour moves on"
+intro = "At 15:05, the minute 14:05 falls out of the `last hour` window. Its views must stop counting."
+outro = "Keeping counts in minute buckets turns a sliding window into simple arithmetic: add the new minute, subtract the old one."
+data = {counter="hour total v9: 12,880"}
+step = [
+  {from="counter", to="counter", msg="hour[v9] -= minute[14:05][v9]", talk="14:05 left the hour. Subtracting it, adding 15:05.", say="The counter subtracts every count from the minute that just left the window, and adds the minute that just started.", data={counter="hour total v9: 12,838"}},
+  {from="counter", to="topk", msg="re-rank changed videos", talk="Re-ranking the videos that changed.", say="Videos whose hour totals changed are re-ranked in the top list. Some drop out; others climb in."},
+  {from="counter", to="counts", msg="drop old minute buckets", talk="Rolling old minutes into hours.", say="Minute buckets older than an hour are rolled up into hour buckets and deleted, so storage stays small."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Ask which windows are needed and how fresh the answer must be. Those two answers decide the design."
+functional = [
+    "Record a view for a video.",
+    "Return the top K most viewed videos (K up to 1,000) for the last hour, day, month and all time.",
+]
+nonfunctional = [
+    "Answers are no more than about a minute behind.",
+    "Queries return in tens of milliseconds.",
+    "Handle around 70,000 views a second on average, with peaks well above that.",
+    "Counts should be accurate, not approximate, unless we agree otherwise.",
+]
+out = [
+    "Arbitrary windows like `last 17 minutes`.",
+    "Per-country or per-category lists (mention they work the same way with a longer key).",
+]
+numbers = [
+    "70 billion views a day is about 800,000 a second at peak. No database can take 800,000 row updates a second on a few hot rows.",
+    "A few billion videos exist, but only the top 1,000 per window matter for answers, which is a tiny amount of state.",
+]
+
+[[walk.entities]]
+name = "View event"
+fields = "video_id, timestamp, view_id"
+
+[[walk.entities]]
+name = "Count"
+fields = "video_id, window_bucket, count"
+why = "Minute buckets for the last hour, hour buckets for the last month, and an all-time total."
+
+[[walk.entities]]
+name = "Top list"
+fields = "window -> [(video_id, count), ...]"
+
+[[walk.api]]
+method = "POST"
+path = "/views"
+body = "{ \"video_id\": \"v9\", \"view_id\": \"...\" }"
+returns = "202 Accepted"
+note = "Accepted means durably on the stream, not yet counted."
+
+[[walk.api]]
+method = "GET"
+path = "/top?window=1h|1d|30d|all&k=100"
+returns = "[{ video_id, views }]"
+
+[[walk.hld]]
+title = "Ingest views into a stream"
+text = [
+    "View events go onto a partitioned **stream**. That decouples recording views from counting them, and makes counting replayable.",
+]
+sim = "count"
+
+[[walk.hld]]
+title = "Count in memory, per partition"
+text = [
+    "**Stream counter** instances each own some partitions, count views per minute in memory, flush in batches, and keep a top list for their own videos.",
+]
+sim = "count"
+
+[[walk.hld]]
+title = "Answer queries by merging top lists"
+text = [
+    "The **top K service** merges the per-instance lists with a heap and caches the result briefly.",
+]
+sim = "query"
+
+[[walk.deep]]
+q = "How do you count 800,000 views a second?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Increment a counter row per view"
+text = "A popular video's row is updated hundreds of thousands of times a second. Locks on that row become the bottleneck."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Batch counts in Redis"
+text = "Redis `INCR` is fast, but one hot key still lands on one node, and you still need to rank."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Partitioned stream, in-memory counts, batched flushes"
+text = "Partitioning by video ID means one instance sees all of a video's views and can count without coordination. Flush aggregated counts every few seconds together with the stream offset, so recovery replays from the last flush with exact results."
+sim = "count"
+
+[[walk.deep]]
+q = "How do you handle sliding windows?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Store every view and count on query"
+text = "Counting a billion rows per request is far too slow."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Time buckets with add and subtract"
+text = "Keep counts in minute buckets for the hour window and hour buckets for longer windows. As time moves, add the newest bucket and subtract the one that expired."
+sim = "slide"
+
+[[walk.deep]]
+q = "How do you find the top K without sorting everything?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Sort all videos by count"
+text = "Billions of entries per query."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Per-partition heaps, merged at read time"
+text = "Each instance keeps a min-heap (or sorted set) of its top 1,000. The global top K must appear in at least one local list, so merging the local lists gives an exact answer."
+sim = "query"
+
+[[walk.deep]]
+q = "What if approximate counts are acceptable?"
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Count-min sketch"
+text = "A fixed-size probabilistic structure that estimates counts with small, bounded over-counting. It uses far less memory and merges easily across machines, at the cost of exactness. Mention it as an option if the interviewer relaxes accuracy."
+
+[walk.say]
+traps = [
+    "Writing each view to a database row.",
+    "Ignoring that a single viral video makes one key extremely hot.",
+    "Answering the query by scanning or sorting all videos.",
+    "Forgetting to explain how the window slides.",
+]
+
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Which windows, how fresh, exact or approximate."
+line = "I will support hour, day, month and all-time windows, up to one minute behind, with exact counts."
+
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "View events, counts by bucket, top lists. Two endpoints."
+
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Stream, stream counters, counts store, top-K cache, query service."
+line = "Views go to a stream partitioned by video. Each counter instance counts its videos in memory in minute buckets and keeps a local top list. Queries merge those lists."
+
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Throughput, sliding windows, merging heaps, recovery after a crash, approximate counting."
+
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap freshness, latency and accuracy."
+
+[[walk.say.follow]]
+q = "A counter instance crashes. Are views lost or counted twice?"
+a = "Neither. It stored its counts together with its stream offset. A replacement loads the last flush and replays the stream from that offset, so every view is counted exactly once."
+
+[[walk.say.follow]]
+q = "How do you stop one viewer inflating counts?"
+a = "De-duplicate by view ID, and filter by user or device within a time window before counting. Bot detection can run on the same stream."

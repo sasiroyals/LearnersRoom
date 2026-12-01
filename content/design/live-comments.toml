@@ -1,0 +1,293 @@
+id = "live-comments"
+title = "Live comments"
+like = "Facebook Live"
+level = "Hard"
+focus = "Real-time broadcast, pub/sub across servers"
+analogy = "Think of a stadium with a big screen showing fan messages. You hand your message to one usher; the usher radios it to every section's announcer at once (pub/sub); each announcer reads it to their own section. Nobody walks round the whole stadium."
+summary = "Thousands or millions of people watch the same live video and see each other's comments appear within a second or two. The hard part is broadcasting one comment to a huge audience spread over many servers."
+edge = [["commenter", "gw"], ["gw", "comment"], ["comment", "db"], ["comment", "pubsub"], ["pubsub", "rt1"], ["pubsub", "rt2"], ["rt1", "v1"], ["rt2", "v2"], ["v1", "gw"]]
+
+[[node]]
+id = "commenter"
+label = "Commenter"
+kind = "client"
+x = 90
+y = 90
+note = "A viewer who writes a comment. Posting is a normal HTTP request; it does not need the live connection."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 330
+y = 90
+note = "Takes ordinary requests: post a comment, load earlier comments."
+
+[[node]]
+id = "comment"
+label = "Comment service"
+kind = "service"
+x = 580
+y = 90
+note = "Validates and saves comments, then publishes each one to the live video's channel."
+
+[[node]]
+id = "db"
+label = "Comments DB"
+kind = "db"
+x = 840
+y = 90
+note = "All comments, partitioned by video ID and sorted by time, so `the latest 50 for this video` is one range read. Cassandra or DynamoDB suit this write-heavy pattern."
+
+[[node]]
+id = "pubsub"
+label = "Pub/sub"
+kind = "stream"
+x = 580
+y = 330
+note = "One channel per live video. Every realtime server that has viewers of that video subscribes to its channel."
+
+[[node]]
+id = "rt1"
+label = "Realtime server 1"
+kind = "service"
+x = 330
+y = 290
+note = "Holds open server-sent events (SSE) connections to tens of thousands of viewers, and remembers which video each one is watching."
+
+[[node]]
+id = "rt2"
+label = "Realtime server 2"
+kind = "service"
+x = 330
+y = 450
+note = "Another realtime server with other viewers of the same video. It must get the comment too."
+
+[[node]]
+id = "v1"
+label = "Viewers (server 1)"
+kind = "client"
+x = 90
+y = 290
+note = "Viewers whose live connection is on server 1."
+
+[[node]]
+id = "v2"
+label = "Viewers (server 2)"
+kind = "client"
+x = 90
+y = 450
+note = "Viewers connected to server 2."
+
+# ---------- simulations ----------
+# step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
+# data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
+
+[[sim]]
+id = "post"
+title = "Post a comment"
+intro = "Someone types `that goal!` during a live match. 200,000 people are watching, spread across many realtime servers."
+outro = "One publish reached every viewer on every server. The comment service never needed to know who was watching or where."
+step = [
+  {from="commenter", to="gw", msg="POST /videos/77/comments", talk="That goal! Posting a comment.", say="The comment is sent as a normal HTTP request.", code="{ \"text\": \"that goal!\" }"},
+  {from="gw", to="comment", msg="route", talk="Comment service, a new comment.", say="To the comment service."},
+  {from="comment", to="db", msg="INSERT comment", talk="Saving it so late arrivals can read it.", say="It is saved first, so it can be shown to people who join later.", data={db="video 77: 5,031 comments"}},
+  {from="comment", to="pubsub", msg="PUBLISH video:77", talk="Everyone watching video 77, here is a comment.", say="Then published on the video's channel.", ask={q="How many servers does the comment service send this comment to?", options=["Every realtime server, one by one", "None: it publishes once, and subscribed servers receive it"], answer=1, why="The comment service publishes to one channel. Only servers subscribed to video 77 receive it, and the sender never needs to know which."}},
+  {from="pubsub", to="rt1", msg="comment", talk="My viewers are watching video 77. Got it.", say="Server 1 subscribed to `video:77` because it has viewers of that video."},
+  {from="pubsub", to="rt2", msg="comment", talk="Mine too. Got it.", say="So did server 2. Each subscribed server gets one copy."},
+  {from="rt1", to="v1", msg="SSE: that goal!", talk="New comment: that goal!", say="Server 1 writes the comment down each of its open connections for video 77."},
+  {from="rt2", to="v2", msg="SSE: that goal!", talk="New comment: that goal!", say="Server 2 does the same. Everyone sees it within about a second."},
+]
+
+[[sim]]
+id = "join"
+title = "Join a live video"
+intro = "A new viewer opens the stream halfway through the match."
+outro = "The viewer saw recent history first, then live comments from that moment on. Comments posted in between are covered by asking for anything newer than the last one loaded."
+step = [
+  {from="v1", to="gw", msg="GET /videos/77/comments?limit=50", talk="Show me the last 50 comments.", say="The page loads the 50 most recent comments over normal HTTP."},
+  {from="gw", to="comment", msg="route", talk="Comment service, history for video 77.", say="To the comment service."},
+  {from="comment", to="db", msg="latest 50 for video 77", talk="The latest 50 for video 77?", say="One range read on the video's partition."},
+  {from="comment", to="gw", msg="50 comments", talk="Here they are, newest first.", say="Returned newest first, with a cursor for scrolling further back."},
+  {from="gw", to="v1", msg="history", talk="Here is what you missed.", say="The viewer sees what has been said so far."},
+  {from="v1", to="rt1", msg="open SSE: video 77", talk="Now keep me updated live, please.", say="The page opens a server-sent events connection, saying which video it is watching."},
+  {from="rt1", to="pubsub", msg="SUBSCRIBE video:77", talk="I will listen to video 77's channel.", say="If server 1 is not already subscribed to this video, it subscribes now. If it is, nothing changes: one subscription serves all its viewers of the video.", data={rt1="subscribed: video:77"}},
+]
+
+[[sim]]
+id = "huge"
+title = "A huge stream"
+intro = "A final with 5 million viewers. Every realtime server ends up with some of its viewers, so every comment goes to every server, and the number of comments per second also explodes."
+outro = "Pub/sub fan-out is per server, not per viewer, which keeps it manageable. The deep dives cover routing viewers of the same video to the same servers, and sampling comments when there are too many to read."
+step = [
+  {from="commenter", to="gw", msg="POST comment", talk="Thousands of fans comment every second.", say="Thousands of comments a second arrive."},
+  {from="gw", to="comment", msg="route", talk="Lots of comments. Spread across many comment servers.", say="Comment servers scale horizontally; they are stateless."},
+  {from="comment", to="pubsub", msg="PUBLISH video:final", talk="Publishing to the final's channel.", say="Each is published to one channel."},
+  {from="pubsub", to="pubsub", msg="1 channel -> 2,000 servers", talk="This one channel now feeds 2,000 servers.", say="This one channel now has thousands of subscribers. Partition the pub/sub layer so one hot channel does not overload one node."},
+  {from="pubsub", to="rt1", msg="batch of comments", talk="A batch of comments for you.", say="Servers receive comments in small batches."},
+  {from="rt1", to="rt1", msg="sample: 20/s per viewer", talk="Nobody can read 5,000 a second. Picking the best 20 a second.", say="No human can read 5,000 comments a second. Each server sends a sample, for example favouring friends and highly liked comments, at a readable rate.", ask={q="5,000 comments a second arrive. What should a viewer see?", options=["All 5,000", "A readable sample, favouring friends and popular ones"], answer=1, why="Nobody can read that fast, and sending everything wastes bandwidth. Store everything, show a good sample."}},
+  {from="rt1", to="v1", msg="SSE batch", talk="Here is a readable stream.", say="Viewers get a lively but readable stream."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree that this is about broadcasting comments on live videos, and confirm the scale of the biggest streams."
+functional = [
+    "Viewers can post comments on a live video.",
+    "Viewers see new comments in near real time while watching.",
+    "Viewers who join late can see earlier comments.",
+]
+nonfunctional = [
+    "Low latency: comments appear within about 2 seconds.",
+    "Scale to millions of viewers on one video and many concurrent live videos.",
+    "Availability over consistency: comments may arrive slightly out of order.",
+]
+out = [
+    "Replying, reactions and moderation, beyond a mention.",
+    "The video stream itself.",
+]
+numbers = [
+    "5 million viewers on one stream with 1 comment from 1 in 1,000 viewers every minute is about 80 comments a second, broadcast to 5 million connections: 400 million deliveries a second.",
+    "If one realtime server holds 100,000 connections, 5 million viewers need 50 servers for that one stream.",
+]
+
+[[walk.entities]]
+name = "LiveVideo"
+fields = "id, owner_id, status"
+
+[[walk.entities]]
+name = "Comment"
+fields = "id, video_id, author_id, text, created_at"
+why = "Partition key `video_id`, sort key `created_at`."
+
+[[walk.entities]]
+name = "Viewer connection"
+fields = "connection, video_id"
+why = "Kept in each realtime server's memory, not in a database."
+
+[[walk.api]]
+method = "POST"
+path = "/videos/{id}/comments"
+body = "{ \"text\": \"...\" }"
+returns = "201 Comment"
+
+[[walk.api]]
+method = "GET"
+path = "/videos/{id}/comments?cursor="
+returns = "Comment[] (newest first)"
+
+[[walk.api]]
+method = "GET"
+path = "/videos/{id}/live (SSE)"
+returns = "a stream of new comments"
+note = "Server-sent events: one-way, from server to browser, which is all this needs. Posting stays a normal request."
+
+[[walk.hld]]
+title = "Post and store comments"
+text = [
+    "A stateless **comment service** saves comments to a database partitioned by video.",
+]
+sim = "post"
+
+[[walk.hld]]
+title = "Load recent comments when joining"
+text = [
+    "A paginated read of the latest comments, using a cursor so new comments do not shift pages.",
+]
+sim = "join"
+
+[[walk.hld]]
+title = "Broadcast new comments"
+text = [
+    "Viewers keep an **SSE** connection to a **realtime server**. Each server subscribes to the **pub/sub** channel of every video its viewers are watching.",
+    "When a comment is saved, the service publishes it once; every subscribed server pushes it to its own viewers.",
+]
+sim = "post"
+
+[[walk.deep]]
+q = "How do viewers receive comments in real time?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Poll every second"
+text = "Millions of viewers polling is millions of requests a second that mostly return nothing."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "WebSockets"
+text = "Works, but two-way connections are more than we need: viewers only receive."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Server-sent events"
+text = "One-way streaming over plain HTTP, with automatic reconnects built into browsers. Posting a comment remains a normal request."
+
+[[walk.deep]]
+q = "How does a comment reach viewers on other servers?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Send it to every server"
+text = "Every server gets every comment for every video, even videos none of its viewers are watching."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Pub/sub channel per video"
+text = "Servers subscribe only to videos their viewers are watching. Simple and effective."
+sim = "post"
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Pub/sub plus video-aware routing"
+text = "Route viewers of the same video to the same small set of realtime servers (for example by hashing the video ID at the load balancer). Fewer servers per channel means far less fan-out inside the pub/sub layer."
+
+[[walk.deep]]
+q = "What happens when there are more comments than anyone can read?"
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Sample and rank on the way out"
+text = "Store everything, but show each viewer a sample at a readable rate, preferring friends' and popular comments. This also cuts outbound bandwidth enormously."
+sim = "huge"
+
+[walk.say]
+traps = [
+    "Polling for new comments.",
+    "Forgetting that viewers of one video are spread across many servers.",
+    "Using WebSockets without saying why one-way SSE might be enough.",
+]
+
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Post, see live, see history. Pin down the largest audience."
+line = "The interesting part is broadcast: one comment, millions of viewers, spread over many servers, within two seconds."
+
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "LiveVideo, Comment. Two HTTP endpoints and one SSE stream."
+
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Comment service and database, then realtime servers with pub/sub. Trace a comment from post to every screen."
+line = "Each realtime server subscribes to the channel for every video its viewers are watching. A comment is published once and every server forwards it to its own viewers."
+
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "SSE vs WebSockets, routing viewers to fewer servers, sampling."
+
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap the latency budget and how the biggest stream is handled."
+
+[[walk.say.follow]]
+q = "A realtime server crashes. What do its viewers see?"
+a = "Their SSE connections drop and the browser reconnects automatically, landing on another server, which subscribes to the video if needed. The client sends the ID of the last comment it saw so it can fill the gap from the database."
+
+[[walk.say.follow]]
+q = "How would you moderate comments?"
+a = "Run a fast automated filter in the comment service before publishing, and let the stream owner hide comments, which publishes a `hide` event on the same channel."

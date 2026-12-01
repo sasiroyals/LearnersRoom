@@ -3,8 +3,9 @@ title = "Rate limiter"
 like = ""
 level = "Medium"
 focus = "Token buckets, shared counters, atomic updates"
+analogy = "Think of a ticket machine at a fairground ride. Everyone gets 5 tickets, and one new ticket drops into their pocket every second. Each ride costs a ticket. Run out, and you wait. The bouncer at the gate (the gateway) checks tickets before you reach the ride, and every gate shares one record of who has how many tickets."
 summary = "Stop any one user, IP or API key from sending more requests than allowed, across many servers at once, while adding almost no delay to the requests that are allowed through."
-edge = [["client","gw"],["client","gw2"],["gw","redis"],["gw2","redis"],["gw","api"],["gw2","api"],["api","db"],["rules","gw"],["rules","gw2"]]
+edge = [["client", "gw"], ["client", "gw2"], ["gw", "redis"], ["gw2", "redis"], ["gw", "api"], ["gw2", "api"], ["api", "db"], ["rules", "gw"], ["rules", "gw2"]]
 
 [[node]]
 id = "client"
@@ -62,189 +63,103 @@ x = 860
 y = 460
 note = "The application's own data. Protecting this from overload is one of the main reasons to rate limit at all."
 
+# ---------- simulations ----------
+# step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
+# data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
+
 [[sim]]
 id = "allow"
 title = "Request allowed"
 intro = "User 77 is on the free tier: a bucket of 5 tokens that refills at 1 token a second. They have tokens left."
 outro = "The limiter added one Redis round trip, about a millisecond, and told the client how much room it has left."
-[[sim.step]]
-from = "client"
-to = "gw"
-msg = "GET /feed"
-say = "The client calls the API with its API key. The gateway works out who this is: the key, the signed-in user, or the IP address for anonymous traffic."
-code = "GET /feed\nAuthorization: Bearer key_77..."
-[[sim.step]]
-from = "gw"
-to = "gw"
-msg = "rule: 5 burst, 1/s"
-say = "The gateway looks up the rule for this user's tier in its in-memory copy of the rules. No network call is needed for that."
-[[sim.step]]
-from = "gw"
-to = "redis"
-msg = "EVAL bucket user:77"
-say = "It runs a small Lua script in Redis. Redis runs one script at a time, so the read, refill and take happen as a single atomic step."
-code = "-- token bucket, runs atomically inside Redis\nlocal tokens, last = HMGET(key, 'tokens', 'ts')\ntokens = min(capacity, tokens + (now - last) * rate)\nif tokens >= 1 then tokens = tokens - 1; allowed = 1 end\nHSET(key, 'tokens', tokens, 'ts', now); EXPIRE(key, 60)"
-[[sim.step]]
-from = "redis"
-to = "gw"
-msg = "allowed, 3 left"
-say = "Enough tokens were left, so one was taken. Redis answers with the decision and the tokens remaining."
-[[sim.step]]
-from = "gw"
-to = "api"
-msg = "GET /feed"
-say = "The request goes on to the application as if the limiter were not there."
-[[sim.step]]
-from = "api"
-to = "db"
-msg = "query"
-say = "The application does its normal work."
-[[sim.step]]
-from = "db"
-to = "api"
-msg = "rows"
-say = "Data comes back."
-[[sim.step]]
-from = "api"
-to = "gw"
-msg = "200 OK"
-say = "The response returns through the gateway."
-[[sim.step]]
-from = "gw"
-to = "client"
-msg = "200 · Remaining: 3"
-say = "The gateway adds headers that tell well-behaved clients how close they are to the limit, so they can slow down before being rejected."
-code = "X-RateLimit-Limit: 5\nX-RateLimit-Remaining: 3"
+data = {redis="user:77 → 4 tokens", rules="free: 5 burst, 1/s"}
+step = [
+  {from="client", to="gw", msg="GET /feed", talk="Hello. Can I have my feed, please? Here is my key.", say="The client calls the API with its API key. The gateway works out who this is: the key, the signed-in user, or the IP address for anonymous traffic.", code="GET /feed\nAuthorization: Bearer key_77..."},
+  {from="gw", to="gw", msg="rule: 5 burst, 1/s", talk="Key 77, free tier. Rule says 5 at once, 1 more each second.", say="The gateway looks up the rule for this user's tier in its in-memory copy of the rules. No network call is needed for that."},
+  {from="gw", to="redis", msg="EVAL bucket user:77", talk="Counter store, can user 77 have one more?", say="It runs a small Lua script in Redis. Redis runs one script at a time, so the read, refill and take happen as a single atomic step.", code="-- token bucket, runs atomically inside Redis\nlocal tokens, last = HMGET(key, 'tokens', 'ts')\ntokens = min(capacity, tokens + (now - last) * rate)\nif tokens >= 1 then tokens = tokens - 1; allowed = 1 end\nHSET(key, 'tokens', tokens, 'ts', now); EXPIRE(key, 60)"},
+  {from="redis", to="gw", msg="allowed, 3 left", talk="Yes: 4 tokens left, I take 1. 3 remain.", say="Enough tokens were left, so one was taken. Redis answers with the decision and the tokens remaining.", data={redis="user:77 → 3 tokens"}, ask={q="User 77 had 4 tokens. What does Redis answer?", options=["Allowed, 3 left", "Denied", "Allowed, 4 left"], answer=0, why="There was a token to spend, so the request is allowed and the bucket drops from 4 to 3."}},
+  {from="gw", to="api", msg="GET /feed", talk="You are under the limit. Go ahead.", say="The request goes on to the application as if the limiter were not there."},
+  {from="api", to="db", msg="query", talk="Give me the latest posts.", say="The application does its normal work."},
+  {from="db", to="api", msg="rows", talk="Here are the rows.", say="Data comes back."},
+  {from="api", to="gw", msg="200 OK", talk="Done. Here is the feed.", say="The response returns through the gateway."},
+  {from="gw", to="client", msg="200 · Remaining: 3", talk="Here you go. You have 3 requests left right now.", say="The gateway adds headers that tell well-behaved clients how close they are to the limit, so they can slow down before being rejected.", code="X-RateLimit-Limit: 5\nX-RateLimit-Remaining: 3"},
+]
 
 [[sim]]
 id = "deny"
 title = "Request rejected"
 intro = "User 77's retry loop has gone wild and the bucket is empty."
 outro = "The rejected request never reached the API servers or the database. That is the whole point: bad traffic is turned away at the door, cheaply."
-[[sim.step]]
-from = "client"
-to = "gw"
-msg = "GET /feed"
-say = "The sixth request in under a second arrives."
-[[sim.step]]
-from = "gw"
-to = "redis"
-msg = "EVAL bucket user:77"
-say = "Same atomic script as before."
-[[sim.step]]
-from = "redis"
-to = "redis"
-msg = "tokens = 0.4"
-say = "Only part of a token has refilled since the last request. Less than one token means no."
-[[sim.step]]
-from = "redis"
-to = "gw"
-msg = "denied, retry in 0.6s"
-say = "Redis returns the decision and how long until the next whole token."
-[[sim.step]]
-from = "gw"
-to = "client"
-msg = "429 Too Many Requests"
-say = "The gateway rejects immediately with status 429 and a `Retry-After` header. Good clients wait that long; the API servers never saw the request."
-code = "HTTP/1.1 429 Too Many Requests\nRetry-After: 1\nX-RateLimit-Remaining: 0"
+data = {redis="user:77 → 0.4 tokens"}
+step = [
+  {from="client", to="gw", msg="GET /feed", talk="Feed please. And again. And again.", say="The sixth request in under a second arrives."},
+  {from="gw", to="redis", msg="EVAL bucket user:77", talk="Counter store, can user 77 have one more?", say="Same atomic script as before."},
+  {from="redis", to="redis", msg="tokens = 0.4", talk="Let me refill: only 0.4 of a token so far. Not enough.", say="Only part of a token has refilled since the last request. Less than one token means no.", ask={q="The bucket holds 0.4 of a token. Is the request allowed?", options=["Yes, round up", "No, you need a whole token"], answer=1, why="Each request costs one whole token. 0.4 is not enough, so the answer is no."}},
+  {from="redis", to="gw", msg="denied, retry in 0.6s", talk="No. Try again in 0.6 seconds.", say="Redis returns the decision and how long until the next whole token."},
+  {from="gw", to="client", msg="429 Too Many Requests", talk="Slow down: 429 Too Many Requests. Come back in a second.", say="The gateway rejects immediately with status 429 and a `Retry-After` header. Good clients wait that long; the API servers never saw the request.", code="HTTP/1.1 429 Too Many Requests\nRetry-After: 1\nX-RateLimit-Remaining: 0"},
+]
 
 [[sim]]
 id = "shared"
 title = "Two gateways, one count"
 intro = "User 77's next request happens to land on gateway 2. If each gateway counted on its own, the user would get double the limit."
 outro = "Both gateways read and write the same bucket in Redis, so the limit holds however many gateways you run. The atomic script means two requests arriving at the same moment cannot both take the last token."
-[[sim.step]]
-from = "client"
-to = "gw2"
-msg = "GET /feed"
-say = "The load balancer sends this request to gateway 2."
-[[sim.step]]
-from = "gw2"
-to = "redis"
-msg = "EVAL bucket user:77"
-say = "Gateway 2 uses the same key, `user:77`, so it sees the same bucket that gateway 1 just emptied."
-[[sim.step]]
-from = "redis"
-to = "gw2"
-msg = "denied"
-say = "Still empty. The answer is the same no matter which gateway asks."
-[[sim.step]]
-from = "gw2"
-to = "client"
-msg = "429"
-say = "Rejected, consistently."
-[[sim.step]]
-from = "rules"
-to = "gw2"
-msg = "rules refresh"
-say = "Separately, every 30 seconds each gateway reloads the rules. If an operator raises user 77's limit, both gateways pick it up within half a minute, with no deploy."
+data = {redis="user:77 → 0 tokens"}
+step = [
+  {from="client", to="gw2", msg="GET /feed", talk="Feed please. Maybe this gateway will say yes.", say="The load balancer sends this request to gateway 2."},
+  {from="gw2", to="redis", msg="EVAL bucket user:77", talk="Counter store, can user 77 have one more?", say="Gateway 2 uses the same key, `user:77`, so it sees the same bucket that gateway 1 just emptied."},
+  {from="redis", to="gw2", msg="denied", talk="Same bucket, same answer: still empty.", say="Still empty. The answer is the same no matter which gateway asks.", ask={q="The request hit a different gateway. Does user 77 get through?", options=["Yes, gateway 2 has its own count", "No, both gateways share one count"], answer=1, why="Both gateways read the same key in Redis, so switching gateway does not reset the limit."}},
+  {from="gw2", to="client", msg="429", talk="Sorry, 429. Every gateway sees the same count.", say="Rejected, consistently."},
+  {from="rules", to="gw2", msg="rules refresh", talk="New rules downloaded. I keep them in memory.", say="Separately, every 30 seconds each gateway reloads the rules. If an operator raises user 77's limit, both gateways pick it up within half a minute, with no deploy."},
+]
 
 [[sim]]
 id = "down"
 title = "Counter store is down"
 intro = "Redis has stopped answering. The gateway must decide: block everyone, or let everyone through?"
 outro = "For most products, a short period without rate limiting is better than a full outage, so we fail open. For something like login attempts, where abuse is dangerous, you might fail closed instead."
-[[sim.step]]
-from = "client"
-to = "gw"
-msg = "GET /feed"
-say = "A normal request arrives."
-[[sim.step]]
-from = "gw"
-to = "redis"
-msg = "EVAL bucket user:77"
-say = "The gateway asks Redis, with a short timeout of about 20 ms."
-[[sim.step]]
-from = "gw"
-to = "gw"
-msg = "timeout: fail open"
-say = "No answer in time. The gateway lets the request through and records an alert, so on-call engineers know limits are not being enforced."
-[[sim.step]]
-from = "gw"
-to = "api"
-msg = "GET /feed"
-say = "The request is served. Users notice nothing."
-[[sim.step]]
-from = "api"
-to = "gw"
-msg = "200 OK"
-say = "Normal response."
-[[sim.step]]
-from = "gw"
-to = "client"
-msg = "200 OK"
-say = "Done. A circuit breaker stops the gateway calling Redis for a few seconds, so it does not wait 20 ms on every request while Redis is down."
+step = [
+  {from="client", to="gw", msg="GET /feed", talk="Feed please.", say="A normal request arrives."},
+  {from="gw", to="redis", msg="EVAL bucket user:77", talk="Counter store, are you there?", say="The gateway asks Redis, with a short timeout of about 20 ms."},
+  {from="gw", to="gw", msg="timeout: fail open", talk="No answer in 20 ms. I will let this one through and raise an alarm.", say="No answer in time. The gateway lets the request through and records an alert, so on-call engineers know limits are not being enforced.", ask={q="Redis is not answering. What should the gateway do?", options=["Let the request through (fail open)", "Block everyone until Redis is back (fail closed)"], answer=0, why="For a normal feed, a short time without limits is far better than a full outage. Fail closed only for sensitive things like login."}},
+  {from="gw", to="api", msg="GET /feed", talk="Request allowed. Please serve it.", say="The request is served. Users notice nothing."},
+  {from="api", to="gw", msg="200 OK", talk="Here is the feed.", say="Normal response."},
+  {from="gw", to="client", msg="200 OK", talk="All good from your side.", say="Done. A circuit breaker stops the gateway calling Redis for a few seconds, so it does not wait 20 ms on every request while Redis is down."},
+]
 
+# ---------- interview walkthrough ----------
 [walk.req]
 intro = "Clarify who is being limited and where the limiter lives. Rate limiter questions vary a lot, so these answers shape everything."
 functional = [
-  "Identify each client by user ID, API key or IP address.",
-  "Limit each client to a configured number of requests per time window, with rules that can differ by tier or endpoint.",
-  "Reject requests over the limit with status 429 and headers that say when to retry.",
+    "Identify each client by user ID, API key or IP address.",
+    "Limit each client to a configured number of requests per time window, with rules that can differ by tier or endpoint.",
+    "Reject requests over the limit with status 429 and headers that say when to retry.",
 ]
 nonfunctional = [
-  "Low added latency: under about 10 ms per request, ideally 1 to 2 ms.",
-  "Correct across many servers: a client cannot get more than its limit by hitting different gateways.",
-  "Highly available: if the limiter fails, the API should keep working (fail open).",
-  "Scale to around 1 million requests a second and 100 million clients.",
+    "Low added latency: under about 10 ms per request, ideally 1 to 2 ms.",
+    "Correct across many servers: a client cannot get more than its limit by hitting different gateways.",
+    "Highly available: if the limiter fails, the API should keep working (fail open).",
+    "Scale to around 1 million requests a second and 100 million clients.",
 ]
 out = [
-  "Full protection against large network attacks, which happens before traffic reaches us.",
-  "Billing and usage reports.",
+    "Full protection against large network attacks, which happens before traffic reaches us.",
+    "Billing and usage reports.",
 ]
 numbers = [
-  "One bucket is two numbers plus a key, about 100 bytes. 100 million clients is about 10 GB, which fits in memory on a small Redis cluster.",
-  "1 million requests a second means 1 million Redis operations a second. One Redis node handles roughly 100,000 simple operations a second, so plan for about 10 shards.",
+    "One bucket is two numbers plus a key, about 100 bytes. 100 million clients is about 10 GB, which fits in memory on a small Redis cluster.",
+    "1 million requests a second means 1 million Redis operations a second. One Redis node handles roughly 100,000 simple operations a second, so plan for about 10 shards.",
 ]
 
 [[walk.entities]]
 name = "Rule"
 fields = "scope (tier, endpoint), capacity, refill_rate"
 why = "What the limit is. Small, read often, changed rarely, so gateways keep it in memory."
+
 [[walk.entities]]
 name = "Client identity"
 fields = "user_id | api_key | ip"
 why = "Who the limit applies to. Signed-in users get more generous limits than anonymous IPs."
+
 [[walk.entities]]
 name = "Bucket"
 fields = "key, tokens, last_refill"
@@ -255,6 +170,7 @@ method = "CALL"
 path = "isAllowed(client_id, rule_id)"
 returns = "{ allowed, remaining, retry_after }"
 note = "This is an internal function called by the gateway, not a public endpoint. Saying so shows you understand where the limiter sits."
+
 [[walk.api]]
 method = "ANY"
 path = "any API request, when rejected"
@@ -264,34 +180,39 @@ note = "What clients actually see."
 [[walk.hld]]
 title = "Put the limiter in the gateway"
 text = [
-  "Every request already passes through the **API gateway**, so checking the limit there stops bad traffic before it costs anything. The alternative, a separate limiter service, adds a network hop to every request.",
-  "The gateway identifies the client, finds the rule in memory, and checks the bucket.",
+    "Every request already passes through the **API gateway**, so checking the limit there stops bad traffic before it costs anything. The alternative, a separate limiter service, adds a network hop to every request.",
+    "The gateway identifies the client, finds the rule in memory, and checks the bucket.",
 ]
 sim = "allow"
+
 [[walk.hld]]
 title = "Keep the counts in a shared store"
 text = [
-  "Gateways are many and stateless, so the counts live in **Redis**, which every gateway reads and writes. Without a shared store, each gateway would allow the full limit on its own.",
+    "Gateways are many and stateless, so the counts live in **Redis**, which every gateway reads and writes. Without a shared store, each gateway would allow the full limit on its own.",
 ]
 sim = "shared"
+
 [[walk.hld]]
 title = "Reject cheaply and clearly"
 text = [
-  "Over the limit, the gateway answers **429** straight away with `Retry-After`. Good clients back off; bad ones are blocked without touching the application.",
+    "Over the limit, the gateway answers **429** straight away with `Retry-After`. Good clients back off; bad ones are blocked without touching the application.",
 ]
 sim = "deny"
 
 [[walk.deep]]
 q = "Which algorithm do you use to count?"
 why = "Interviewers expect you to know three or four and pick one with a reason."
+
 [[walk.deep.option]]
 grade = "Weak"
 name = "Fixed window counter"
 text = "Count requests per calendar minute and reset at :00. Easy, but a client can send the full limit at 0:59 and again at 1:00, doubling the rate across the boundary."
+
 [[walk.deep.option]]
 grade = "Good"
 name = "Sliding window log"
 text = "Keep a timestamp for every request in the last minute and count them. Exact, but storing every timestamp uses a lot of memory for busy clients."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Token bucket (or sliding window counter)"
@@ -300,10 +221,12 @@ sim = "allow"
 
 [[walk.deep]]
 q = "Two requests arrive at the same moment on two gateways. Can both take the last token?"
+
 [[walk.deep.option]]
 grade = "Weak"
 name = "Read the count, then write it back"
 text = "Both gateways read `1 token`, both decide yes, both write `0`. The client got two requests for one token. This is a classic race."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Do the whole check inside Redis"
@@ -312,10 +235,12 @@ sim = "shared"
 
 [[walk.deep]]
 q = "How do you scale to a million requests a second?"
+
 [[walk.deep.option]]
 grade = "Good"
 name = "Shard Redis by client key"
 text = "Use Redis Cluster, which spreads keys across shards by a hash of the key. All of one client's state lives on one shard, so the atomic script still works, and adding shards adds capacity."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Shards plus local pre-checks"
@@ -323,10 +248,12 @@ text = "Also keep a tiny in-memory deny list in each gateway for clients that we
 
 [[walk.deep]]
 q = "What happens when Redis is slow or down?"
+
 [[walk.deep.option]]
 grade = "Weak"
 name = "Wait for Redis"
 text = "Every request now hangs. Your rate limiter has turned a Redis problem into a full outage."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Short timeout, fail open, circuit breaker"
@@ -335,30 +262,35 @@ sim = "down"
 
 [walk.say]
 traps = [
-  "Drawing a separate limiter service and forgetting the extra hop it adds to every request.",
-  "Counting in each server's memory, so the limit multiplies by the number of servers.",
-  "Reading and writing the counter in two steps, which lets concurrent requests slip through.",
-  "Not saying what happens when the counter store is down.",
+    "Drawing a separate limiter service and forgetting the extra hop it adds to every request.",
+    "Counting in each server's memory, so the limit multiplies by the number of servers.",
+    "Reading and writing the counter in two steps, which lets concurrent requests slip through.",
+    "Not saying what happens when the counter store is down.",
 ]
+
 [[walk.say.plan]]
 title = "Requirements"
 time = "about 5 min"
 text = "Ask what is being limited (users, IPs, API keys), whether limits differ by tier, and whether this is for our own API or a product we sell."
 line = "I will build a limiter that runs in our API gateway, keyed by user or IP, with per-tier rules. It must add only a millisecond or two and must hold across many gateway servers."
+
 [[walk.say.plan]]
 title = "Entities and interface"
 time = "about 5 min"
 text = "Rules, client identity and buckets. The interface is one internal call, `isAllowed`, plus the 429 response clients see."
+
 [[walk.say.plan]]
 title = "High-level design"
 time = "about 10 min"
 text = "Client, gateway with the limiter, Redis, API servers. Trace an allowed request and a rejected one."
 line = "The gateway checks the bucket in Redis. If a token is available it takes one and forwards the request; if not, it returns 429 with Retry-After."
+
 [[walk.say.plan]]
 title = "Deep dives"
 time = "about 20 min"
 text = "Algorithm choice, atomicity across gateways, sharding Redis, and failure behaviour. These are where the interview is won."
 line = "I would choose a token bucket: it allows short bursts, enforces the average rate, and needs only two numbers per client. The check runs as a Lua script so it is atomic."
+
 [[walk.say.plan]]
 title = "Wrap up"
 time = "about 5 min"
@@ -367,9 +299,11 @@ text = "Restate latency, correctness and availability, and mention the fail-open
 [[walk.say.follow]]
 q = "How would you give different endpoints different limits?"
 a = "Make the rule key include the endpoint, for example `user:77:POST /upload`, and load per-endpoint rules into the gateway's rule table. Expensive endpoints get much smaller buckets."
+
 [[walk.say.follow]]
 q = "How would you limit across data centres?"
 a = "A single global Redis would add cross-region latency. Usually each region enforces its share of the limit locally, accepting a little over-allowance, or regions sync counts asynchronously every second."
+
 [[walk.say.follow]]
 q = "Should the client library also rate limit itself?"
 a = "Yes, as a courtesy: clients that read `X-RateLimit-Remaining` and `Retry-After` and back off with jitter cause far fewer rejections. But never trust it; the server-side limit is the one that counts."

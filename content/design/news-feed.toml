@@ -3,8 +3,9 @@ title = "Social news feed"
 like = "Facebook News Feed"
 level = "Medium"
 focus = "Fan-out on write vs read, celebrities"
+analogy = "Think of a mail room in a big office. When someone sends a memo, a clerk copies it into the pigeonhole of everyone who follows them, so in the morning you just empty your own pigeonhole. That works for most people. But copying the CEO's memo into 50,000 pigeonholes takes all day, so the CEO's memos are pinned on one notice board that you glance at on your way in."
 summary = "Users post, follow each other, and open a feed of recent posts from everyone they follow. The challenge is building that feed fast when some people follow thousands of accounts and some accounts have millions of followers."
-edge = [["client","gw"],["gw","post"],["gw","feed"],["post","posts"],["post","queue"],["queue","workers"],["workers","follows"],["workers","fcache"],["feed","fcache"],["feed","posts"],["feed","follows"]]
+edge = [["client", "gw"], ["gw", "post"], ["gw", "feed"], ["post", "posts"], ["post", "queue"], ["queue", "workers"], ["workers", "follows"], ["workers", "fcache"], ["feed", "fcache"], ["feed", "posts"], ["feed", "follows"]]
 
 [[node]]
 id = "client"
@@ -78,223 +79,105 @@ x = 710
 y = 470
 note = "One list per user in Redis: the IDs of the latest few hundred posts for their feed, newest first. Reading a feed starts here."
 
+# ---------- simulations ----------
+# step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
+# data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
+
 [[sim]]
 id = "write"
 title = "Publish a post"
 intro = "User 7 posts a photo. They have 300 followers. We precompute each follower's feed when the post is written (fan-out on write)."
 outro = "The author waited only for the save. The 300 feed updates happened in the background, and now each follower's feed is ready to read with no extra work."
-[[sim.step]]
-from = "client"
-to = "gw"
-msg = "POST /posts"
-say = "User 7 publishes a post."
-code = '{ "text": "Sunset from the pier", "media_id": "m_88" }'
-[[sim.step]]
-from = "gw"
-to = "post"
-msg = "route"
-say = "Routed to the post service."
-[[sim.step]]
-from = "post"
-to = "posts"
-msg = "INSERT post 555"
-say = "The post is saved with its author and timestamp."
-[[sim.step]]
-from = "posts"
-to = "post"
-msg = "ok"
-say = "Saved."
-[[sim.step]]
-from = "post"
-to = "queue"
-msg = "new post 555 by 7"
-say = "The service puts a small event on the queue. It does not wait for the fan-out to happen."
-[[sim.step]]
-from = "post"
-to = "gw"
-msg = "201 Created"
-say = "The author gets a fast response."
-[[sim.step]]
-from = "gw"
-to = "client"
-msg = "posted"
-say = "The post shows on their profile right away."
-[[sim.step]]
-from = "queue"
-to = "workers"
-msg = "post 555 by 7"
-say = "A fan-out worker picks up the event."
-[[sim.step]]
-from = "workers"
-to = "follows"
-msg = "followers of 7"
-say = "It looks up everyone who follows user 7."
-[[sim.step]]
-from = "follows"
-to = "workers"
-msg = "300 user IDs"
-say = "300 followers."
-[[sim.step]]
-from = "workers"
-to = "fcache"
-msg = "LPUSH feed:{id} 555 x300"
-say = "For each follower, push post 555 onto the front of their feed list and trim the list to the newest 500. These are pipelined, so 300 writes take a few milliseconds."
-code = "for each follower f:\n    LPUSH feed:f 555\n    LTRIM feed:f 0 499"
+data = {fcache="feed:12 → [549, 540, …]"}
+step = [
+  {from="client", to="gw", msg="POST /posts", talk="Posting my sunset photo.", say="User 7 publishes a post.", code="{ \"text\": \"Sunset from the pier\", \"media_id\": \"m_88\" }"},
+  {from="gw", to="post", msg="route", talk="New post. Post service.", say="Routed to the post service."},
+  {from="post", to="posts", msg="INSERT post 555", talk="Save post 555 by user 7.", say="The post is saved with its author and timestamp.", data={posts="post 555 by user 7"}},
+  {from="posts", to="post", msg="ok", talk="Saved.", say="Saved."},
+  {from="post", to="queue", msg="new post 555 by 7", talk="Queue, someone needs to tell user 7's followers.", say="The service puts a small event on the queue. It does not wait for the fan-out to happen."},
+  {from="post", to="gw", msg="201 Created", talk="Posted. You can go.", say="The author gets a fast response.", ask={q="Does the author wait for all 300 followers' feeds to be updated?", options=["Yes, so the post is visible everywhere", "No, that happens in the background"], answer=1, why="The post is saved and the author gets an answer straight away. A queue and workers update followers' feeds afterwards."}},
+  {from="gw", to="client", msg="posted", talk="Your post is live.", say="The post shows on their profile right away."},
+  {from="queue", to="workers", msg="post 555 by 7", talk="I will spread post 555.", say="A fan-out worker picks up the event."},
+  {from="workers", to="follows", msg="followers of 7", talk="Who follows user 7?", say="It looks up everyone who follows user 7."},
+  {from="follows", to="workers", msg="300 user IDs", talk="300 people: 12, 40, 81, …", say="300 followers."},
+  {from="workers", to="fcache", msg="LPUSH feed:{id} 555 x300", talk="Adding 555 to the top of all 300 feeds.", say="For each follower, push post 555 onto the front of their feed list and trim the list to the newest 500. These are pipelined, so 300 writes take a few milliseconds.", code="for each follower f:\n    LPUSH feed:f 555\n    LTRIM feed:f 0 499", data={fcache="feed:12 → [555, 549, 540, …]"}},
+]
 
 [[sim]]
 id = "read"
 title = "Read your feed"
 intro = "User 12, one of those followers, opens the app."
 outro = "Two fast lookups: a list of IDs from Redis and a batch of posts by ID. No query had to search through everyone user 12 follows."
-[[sim.step]]
-from = "client"
-to = "gw"
-msg = "GET /feed"
-say = "The app asks for the first page of the feed."
-[[sim.step]]
-from = "gw"
-to = "feed"
-msg = "route"
-say = "Feed reads go to the feed service."
-[[sim.step]]
-from = "feed"
-to = "fcache"
-msg = "LRANGE feed:12 0 19"
-say = "Read the first 20 post IDs from user 12's precomputed list."
-[[sim.step]]
-from = "fcache"
-to = "feed"
-msg = "[555, 549, 540, ...]"
-say = "The IDs come back, newest first. Post 555 is at the top."
-[[sim.step]]
-from = "feed"
-to = "posts"
-msg = "get 20 posts by ID"
-say = "Fetch the post contents in one batch, mostly from the post cache."
-[[sim.step]]
-from = "posts"
-to = "feed"
-msg = "20 posts"
-say = "Text, media links, authors and counts."
-[[sim.step]]
-from = "feed"
-to = "gw"
-msg = "200 + cursor"
-say = "The page goes back with a cursor (the last post ID) so the next page continues from there."
-[[sim.step]]
-from = "gw"
-to = "client"
-msg = "feed page"
-say = "User 12 sees the sunset photo at the top of their feed."
+data = {fcache="feed:12 → [555, 549, 540, …]"}
+step = [
+  {from="client", to="gw", msg="GET /feed", talk="Show me my feed.", say="The app asks for the first page of the feed."},
+  {from="gw", to="feed", msg="route", talk="Feed service, user 12 is scrolling.", say="Feed reads go to the feed service."},
+  {from="feed", to="fcache", msg="LRANGE feed:12 0 19", talk="What are the first 20 posts in user 12's feed?", say="Read the first 20 post IDs from user 12's precomputed list.", ask={q="How much work does reading a feed take now?", options=["Look at everyone user 12 follows", "Read one ready-made list"], answer=1, why="The list was built when posts were written, so reading is just one list read plus one batch fetch."}},
+  {from="fcache", to="feed", msg="[555, 549, 540, ...]", talk="555, 549, 540 and 17 more.", say="The IDs come back, newest first. Post 555 is at the top."},
+  {from="feed", to="posts", msg="get 20 posts by ID", talk="Give me those 20 posts.", say="Fetch the post contents in one batch, mostly from the post cache."},
+  {from="posts", to="feed", msg="20 posts", talk="Here they are, with text and photos.", say="Text, media links, authors and counts."},
+  {from="feed", to="gw", msg="200 + cursor", talk="Here is page one, and a bookmark for page two.", say="The page goes back with a cursor (the last post ID) so the next page continues from there."},
+  {from="gw", to="client", msg="feed page", talk="Sunset photo at the top. Nice.", say="User 12 sees the sunset photo at the top of their feed."},
+]
 
 [[sim]]
 id = "celeb"
 title = "A celebrity posts"
 intro = "A singer with 50 million followers posts. Writing to 50 million feed lists would take minutes and hammer Redis. So we do not fan out for accounts this big."
 outro = "This is the hybrid model: normal accounts fan out on write, celebrity accounts are pulled in on read. Each reader pays a small extra cost, instead of one post costing 50 million writes."
-[[sim.step]]
-from = "client"
-to = "gw"
-msg = "POST /posts (celebrity)"
-say = "The celebrity publishes a post."
-[[sim.step]]
-from = "gw"
-to = "post"
-msg = "route"
-say = "Same path as any post."
-[[sim.step]]
-from = "post"
-to = "posts"
-msg = "INSERT post 777"
-say = "Saved like any other post."
-[[sim.step]]
-from = "post"
-to = "queue"
-msg = "new post 777"
-say = "The event is queued as usual."
-[[sim.step]]
-from = "queue"
-to = "workers"
-msg = "post 777"
-say = "A worker picks it up."
-[[sim.step]]
-from = "workers"
-to = "workers"
-msg = "50M followers: skip fan-out"
-say = "The author is flagged as a celebrity (say, more than 100,000 followers), so the worker does nothing. The post is simply stored."
-[[sim.step]]
-from = "client"
-to = "gw"
-msg = "GET /feed"
-say = "Later, a fan opens their feed."
-[[sim.step]]
-from = "gw"
-to = "feed"
-msg = "route"
-say = "To the feed service."
-[[sim.step]]
-from = "feed"
-to = "fcache"
-msg = "LRANGE feed:12"
-say = "Read the precomputed part of the feed: posts from normal accounts."
-[[sim.step]]
-from = "feed"
-to = "follows"
-msg = "celebs that 12 follows"
-say = "Look up the few celebrity accounts this user follows. This list is small and cached."
-[[sim.step]]
-from = "feed"
-to = "posts"
-msg = "recent posts by those celebs"
-say = "Fetch their latest posts. Celebrity posts are read by millions of people, so they are almost always in the post cache."
-[[sim.step]]
-from = "feed"
-to = "feed"
-msg = "merge by time"
-say = "Merge the two lists, newest first, and take the top 20."
-[[sim.step]]
-from = "feed"
-to = "gw"
-msg = "200"
-say = "The page goes back."
-[[sim.step]]
-from = "gw"
-to = "client"
-msg = "feed with post 777"
-say = "The fan sees the celebrity's post alongside everyone else's."
+step = [
+  {from="client", to="gw", msg="POST /posts (celebrity)", talk="New single out now.", say="The celebrity publishes a post."},
+  {from="gw", to="post", msg="route", talk="New post. Post service.", say="Same path as any post."},
+  {from="post", to="posts", msg="INSERT post 777", talk="Save post 777.", say="Saved like any other post."},
+  {from="post", to="queue", msg="new post 777", talk="Queue, a new post to spread.", say="The event is queued as usual."},
+  {from="queue", to="workers", msg="post 777", talk="Post 777 from a celebrity.", say="A worker picks it up."},
+  {from="workers", to="workers", msg="50M followers: skip fan-out", talk="50 million followers. I am not copying this. Readers will fetch it.", say="The author is flagged as a celebrity (say, more than 100,000 followers), so the worker does nothing. The post is simply stored.", ask={q="The author has 50 million followers. Should the worker copy the post into every feed?", options=["Yes, same as everyone", "No, readers pull it in instead"], answer=1, why="50 million writes for one post is too slow and expensive. Celebrity posts are pulled in when a feed is read, and they are cached because everyone reads them."}},
+  {from="client", to="gw", msg="GET /feed", talk="Show me my feed.", say="Later, a fan opens their feed."},
+  {from="gw", to="feed", msg="route", talk="Feed service, user 12 again.", say="To the feed service."},
+  {from="feed", to="fcache", msg="LRANGE feed:12", talk="Normal posts for user 12, please.", say="Read the precomputed part of the feed: posts from normal accounts."},
+  {from="feed", to="follows", msg="celebs that 12 follows", talk="Which celebrities does user 12 follow?", say="Look up the few celebrity accounts this user follows. This list is small and cached."},
+  {from="feed", to="posts", msg="recent posts by those celebs", talk="Latest posts from those celebrities, please.", say="Fetch their latest posts. Celebrity posts are read by millions of people, so they are almost always in the post cache."},
+  {from="feed", to="feed", msg="merge by time", talk="Mixing both lists by time.", say="Merge the two lists, newest first, and take the top 20."},
+  {from="feed", to="gw", msg="200", talk="Feed ready.", say="The page goes back."},
+  {from="gw", to="client", msg="feed with post 777", talk="There is the new single, right in my feed.", say="The fan sees the celebrity's post alongside everyone else's."},
+]
 
+# ---------- interview walkthrough ----------
 [walk.req]
 intro = "Keep the scope to posting, following and reading the feed. Ranking with machine learning is a different interview."
 functional = [
-  "Users can create posts.",
-  "Users can follow and unfollow other users.",
-  "Users can view a feed of posts from people they follow, newest first, and scroll through it page by page.",
+    "Users can create posts.",
+    "Users can follow and unfollow other users.",
+    "Users can view a feed of posts from people they follow, newest first, and scroll through it page by page.",
 ]
 nonfunctional = [
-  "Fast feed loads: under about 500 ms.",
-  "Eventual consistency is fine: a new post can take up to a minute to appear in followers' feeds.",
-  "Highly available for reading.",
-  "Scale to around 2 billion users, with some accounts followed by tens of millions.",
+    "Fast feed loads: under about 500 ms.",
+    "Eventual consistency is fine: a new post can take up to a minute to appear in followers' feeds.",
+    "Highly available for reading.",
+    "Scale to around 2 billion users, with some accounts followed by tens of millions.",
 ]
 out = [
-  "Ranking by relevance, likes and comments, and ads.",
-  "Privacy settings beyond public posts.",
+    "Ranking by relevance, likes and comments, and ads.",
+    "Privacy settings beyond public posts.",
 ]
 numbers = [
-  "If the average user has 200 followers and 500 million posts are made a day, fan-out on write is 100 billion feed inserts a day, about 1 million a second. Heavy but spreadable across many Redis shards.",
-  "One celebrity post to 50 million followers would be 50 million writes on its own, which is why celebrities need different treatment.",
+    "If the average user has 200 followers and 500 million posts are made a day, fan-out on write is 100 billion feed inserts a day, about 1 million a second. Heavy but spreadable across many Redis shards.",
+    "One celebrity post to 50 million followers would be 50 million writes on its own, which is why celebrities need different treatment.",
 ]
 
 [[walk.entities]]
 name = "User"
 fields = "id, name, follower_count"
+
 [[walk.entities]]
 name = "Post"
 fields = "id, author_id, text, media, created_at"
+
 [[walk.entities]]
 name = "Follow"
 fields = "follower_id, followee_id, created_at"
 why = "A table of pairs, indexed in both directions."
+
 [[walk.entities]]
 name = "Feed"
 fields = "user_id -> [post_id, ...]"
@@ -303,13 +186,15 @@ why = "Not stored in the database: a precomputed list in the cache."
 [[walk.api]]
 method = "POST"
 path = "/posts"
-body = '{ "text": "...", "media_id": "optional" }'
+body = "{ \"text\": \"...\", \"media_id\": \"optional\" }"
 returns = "201 { post_id }"
+
 [[walk.api]]
 method = "PUT"
 path = "/users/{id}/followers"
 returns = "200"
 note = "Follow. `DELETE` on the same path unfollows. Using PUT makes repeating it harmless."
+
 [[walk.api]]
 method = "GET"
 path = "/feed?cursor=&limit=20"
@@ -319,38 +204,44 @@ note = "Cursor-based paging, not page numbers, so new posts arriving at the top 
 [[walk.hld]]
 title = "Create posts and follow people"
 text = [
-  "A **post service** writes posts to a **posts store**. Follows go to a **follows store**, indexed both ways.",
+    "A **post service** writes posts to a **posts store**. Follows go to a **follows store**, indexed both ways.",
 ]
+
 [[walk.hld]]
 title = "Read the feed, simply"
 text = [
-  "The simplest feed: find everyone I follow, fetch their recent posts, merge by time. Say this first, then point out the problem: someone who follows 2,000 accounts needs 2,000 lookups on every refresh.",
+    "The simplest feed: find everyone I follow, fetch their recent posts, merge by time. Say this first, then point out the problem: someone who follows 2,000 accounts needs 2,000 lookups on every refresh.",
 ]
+
 [[walk.hld]]
 title = "Precompute feeds on write"
 text = [
-  "Instead, when someone posts, put an event on a **queue**. **Fan-out workers** look up the author's followers and push the post ID onto each follower's list in the **feed cache**.",
-  "Now reading a feed is one list read plus one batch fetch of posts.",
+    "Instead, when someone posts, put an event on a **queue**. **Fan-out workers** look up the author's followers and push the post ID onto each follower's list in the **feed cache**.",
+    "Now reading a feed is one list read plus one batch fetch of posts.",
 ]
 sim = "write"
+
 [[walk.hld]]
 title = "Serve the feed"
 text = [
-  "The **feed service** reads 20 IDs from the cache, fetches the posts, and returns them with a cursor for the next page.",
+    "The **feed service** reads 20 IDs from the cache, fetches the posts, and returns them with a cursor for the next page.",
 ]
 sim = "read"
 
 [[walk.deep]]
 q = "How do you handle users with millions of followers?"
 why = "This is the deep dive the interviewer is waiting for."
+
 [[walk.deep.option]]
 grade = "Weak"
 name = "Fan out to everyone anyway"
 text = "One post triggers tens of millions of writes. Followers see the post minutes late and the feed cache is flooded."
+
 [[walk.deep.option]]
 grade = "Good"
 name = "Fan-out on read for everyone"
 text = "Never precompute; build the feed when it is read. Celebrity posts are no problem, but every feed read is slow and expensive, and reads are the common case."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Hybrid: push for most, pull for celebrities"
@@ -359,10 +250,12 @@ sim = "celeb"
 
 [[walk.deep]]
 q = "How do you handle a viral post that everyone is reading?"
+
 [[walk.deep.option]]
 grade = "Good"
 name = "Cache posts by ID"
 text = "Put a cache in front of the posts store. A hot post is read from memory."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Replicate hot keys"
@@ -370,6 +263,7 @@ text = "One cache node holding a key read a million times a second becomes the b
 
 [[walk.deep]]
 q = "How do you store follows so both lookups are fast?"
+
 [[walk.deep.option]]
 grade = "Good"
 name = "A table with two indexes"
@@ -377,6 +271,7 @@ text = "In a key-value store such as DynamoDB, use `follower_id` as the main key
 
 [[walk.deep]]
 q = "What about users who have not logged in for months?"
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Only precompute for active users"
@@ -384,30 +279,35 @@ text = "Fan-out workers skip users who have not been active recently, and their 
 
 [walk.say]
 traps = [
-  "Jumping to fan-out on write without first stating the simple read-time approach and why it is too slow.",
-  "Forgetting celebrities until the interviewer brings them up.",
-  "Storing whole posts in each follower's feed list, instead of just IDs.",
-  "Using page numbers for paging, which shows duplicates as new posts arrive.",
+    "Jumping to fan-out on write without first stating the simple read-time approach and why it is too slow.",
+    "Forgetting celebrities until the interviewer brings them up.",
+    "Storing whole posts in each follower's feed list, instead of just IDs.",
+    "Using page numbers for paging, which shows duplicates as new posts arrive.",
 ]
+
 [[walk.say.plan]]
 title = "Requirements"
 time = "about 5 min"
 text = "Post, follow, read the feed. Agree that eventual consistency is acceptable for feeds."
 line = "It is fine if a new post takes a few seconds to reach followers. Feed reads must be fast, and reads far outnumber writes, so I will push work to write time."
+
 [[walk.say.plan]]
 title = "Entities and API"
 time = "about 5 min"
 text = "User, Post, Follow, and the Feed as a precomputed list. Cursor-based paging for the feed."
+
 [[walk.say.plan]]
 title = "High-level design"
 time = "about 15 min"
 text = "Start with fan-out on read, show its cost, then add the queue, workers and feed cache."
 line = "When someone posts, a worker adds the post ID to each follower's feed list in Redis. Reading a feed is then one list read and one batch fetch."
+
 [[walk.say.plan]]
 title = "Deep dives"
 time = "about 15 min"
 text = "Celebrities and the hybrid model first, then hot posts and inactive users."
 line = "For accounts with millions of followers I skip fan-out and pull their posts at read time, merging them in. That turns one huge write into a small extra read."
+
 [[walk.say.plan]]
 title = "Wrap up"
 time = "about 5 min"
@@ -416,9 +316,11 @@ text = "Recap latency and scale, and mention ranking as the natural next step."
 [[walk.say.follow]]
 q = "What happens when someone unfollows?"
 a = "Remove the follow, and either filter that author's posts out at read time or remove their IDs from the user's feed list in the background. Filtering at read time is simpler and immediately correct."
+
 [[walk.say.follow]]
 q = "What if a fan-out worker crashes halfway through?"
 a = "The queue only removes the message after the worker finishes, so another worker picks it up. Pushing the same post ID twice is harmless if the list is deduplicated on read, or use a sorted set keyed by post ID."
+
 [[walk.say.follow]]
 q = "How would you add ranking?"
 a = "Keep fetching a few hundred candidate posts the same way, then score them with a ranking service (likes, closeness to the author, freshness) before returning the top 20."

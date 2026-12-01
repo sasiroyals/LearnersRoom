@@ -787,7 +787,7 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-scen{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px 0}
 .sd-scen .chip{font-size:13px;padding:4px 12px}
 .sd-canvas{position:relative;margin:12px 16px 0;border:1px solid var(--line);border-radius:12px;background:var(--canvas);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;flex:none}
-.sd-svg{display:block;width:100%;height:auto;max-height:56vh}
+.sd-svg{display:block;width:100%;height:auto;max-height:50vh}
 .sd-hint{margin:0;padding:0 12px 8px;font-size:12px;color:var(--muted)}
 .sd-edge{stroke:var(--depth);stroke-width:1.5;transition:stroke .3s var(--ease)}
 .sd-edge.used{stroke:color-mix(in srgb,var(--ref) 40%,var(--depth))}
@@ -908,3 +908,56 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
   .sd-note{position:static;width:auto;margin:8px;box-shadow:none}
 }
 @media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}}
+/* System Design, the lively layer: everyday comparison, talking boxes, data under boxes, guesses, words to know */
+.sd-analogy{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--val-bg);border:1px solid color-mix(in srgb,var(--val-stroke) 35%,transparent);max-width:76ch}
+.sd-analogy b{font-size:13px;font-weight:500;color:var(--ink-2)}
+.sd-analogy p{margin:2px 0 0;font-size:15px;line-height:1.6;color:var(--ink)}
+.sd-stage{position:relative}
+.sd-data rect{fill:var(--surface);stroke:var(--val-stroke);stroke-width:1;stroke-dasharray:3 3}
+.sd-data text{font:500 12.5px var(--f-mono);fill:var(--ink-2);text-anchor:middle}
+.sd-data.fresh rect{fill:var(--val-bg);stroke-dasharray:none;stroke-width:1.5}
+.sd-data.fresh text{fill:var(--ink)}
+.sd-data.fresh{animation:sd-pulse 1s var(--ease)}
+@keyframes sd-pulse{0%{opacity:0;transform:translateY(-6px)}100%{opacity:1;transform:none}}
+.sd-data{transform-box:fill-box;transform-origin:center}
+.sd-work.pop{animation:sd-pulse .5s var(--ease)}
+.sd-bubble{position:absolute;z-index:3;background:var(--surface);border:1.5px solid var(--ref);border-radius:12px;padding:8px 12px 10px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:var(--shadow-md);pointer-events:none}
+.sd-bubble b{display:block;font:500 12px var(--f-body);color:var(--ref);margin-bottom:2px}
+.sd-bubble::after{content:"";position:absolute;left:calc(var(--tail,50%) - 7px);bottom:-8px;width:12px;height:12px;background:var(--surface);border-right:1.5px solid var(--ref);border-bottom:1.5px solid var(--ref);transform:rotate(45deg)}
+.sd-bubble[data-side="below"]::after{bottom:auto;top:-8px;transform:rotate(225deg)}
+.sd-bubble[data-side="right"]::after{bottom:auto;left:-8px;top:calc(var(--tail-y,50%) - 7px);transform:rotate(135deg)}
+.sd-bubble[data-side="left"]::after{bottom:auto;left:auto;right:-8px;top:calc(var(--tail-y,50%) - 7px);transform:rotate(-45deg)}
+.sd-bubble.pop{animation:sd-pulse .45s var(--ease)}
+.sd-bubble code{font:500 12.5px var(--f-mono);background:var(--code-bg);border-radius:4px;padding:0 3px}
+.sd-ask{border:1.5px solid var(--ref);background:var(--ref-soft);border-radius:12px;padding:12px 14px;margin-top:2px}
+.sd-ask-h{font:500 12px var(--f-body);color:var(--ref)}
+.sd-ask-q{margin:4px 0 10px!important;font-size:16px!important;font-weight:500;line-height:1.5}
+.sd-ask-opts{display:flex;flex-wrap:wrap;gap:8px}
+.sd-opt-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 14px;font-weight:500;font-size:14px;text-align:left;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.sd-opt-btn:hover{border-color:var(--ref);background:var(--surface)}
+.sd-opt-btn code{font:500 12.5px var(--f-mono)}
+.sd-ask-res{margin-top:8px;padding:8px 12px;border-radius:10px;font-size:14px;line-height:1.55}
+.sd-ask-res.ok{background:var(--good-soft);color:var(--ink)}
+.sd-ask-res.ok b{color:var(--good)}
+.sd-ask-res.no{background:var(--bad-soft);color:var(--ink)}
+.sd-ask-res.no b{color:var(--bad)}
+.sd-words{margin:10px 0 0;padding:8px 12px;border-left:3px solid var(--val-stroke);background:var(--bg);border-radius:0 8px 8px 0;display:grid;gap:4px}
+.sd-words-h{font:500 12px var(--f-body);color:var(--muted)}
+.sd-words div{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:10px;font-size:13.5px;line-height:1.5}
+.sd-words dt{font-weight:500;color:var(--ink)}
+.sd-words dd{margin:0;color:var(--ink-2)}
+.sd-words code{font:500 12px var(--f-mono)}
+.sd-cap .sd-done{background:var(--good-soft);border-radius:10px;padding:10px 12px;margin-top:10px}
+.sd-cap .sd-done p{margin:0;color:var(--ink);font-size:14px}
+.sd-score{margin-top:6px!important;color:var(--good)!important;font-weight:500}
+.sd-q{margin-left:auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--val-bg);color:var(--ink);font:500 11px var(--f-mono);flex:none}
+.sd-talk{display:none}
+@media (max-width:640px){.sd-words div{grid-template-columns:1fr;gap:0}.sd-bubble{display:none!important}
+  .sd-talk{display:block;margin-top:8px!important;padding:8px 12px;border:1.5px solid var(--ref);border-radius:12px;font-size:15px!important}
+  .sd-talk b{display:block;font:500 12px var(--f-body);color:var(--ref)}}
+@media (prefers-reduced-motion: reduce){.sd-data.fresh,.sd-work.pop,.sd-bubble.pop{animation:none}}
+.sd-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--ref-soft)}
+.sd-pick-h{flex-basis:100%;font:500 12px var(--f-body);color:var(--ref)}
+.sd-pick-skip{color:var(--muted);font-size:13px}
+.sd-opt.picked{box-shadow:0 0 0 2px var(--ref)}
+.sd-yours{margin-left:auto;font:500 11px var(--f-body);color:var(--ref)}

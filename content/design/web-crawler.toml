@@ -1,0 +1,278 @@
+id = "web-crawler"
+title = "Web crawler"
+like = ""
+level = "Hard"
+focus = "Queues, politeness, fault tolerance"
+analogy = "Think of a team of librarians copying the internet. One person keeps the to-do list of addresses, runners fetch pages, readers pull out the text and any new addresses, and a checker crosses off addresses already done. Everyone is polite: no runner visits the same shop more than once every couple of seconds."
+summary = "Start from a few seed URLs, download pages, pull out their links and keep going until billions of pages are fetched, for example to collect text for training a model. It has to be fast, polite to every website, and able to survive machines failing for days on end."
+edge = [["seeds", "frontier"], ["frontier", "crawler"], ["crawler", "web"], ["crawler", "dns"], ["crawler", "pages"], ["crawler", "parseq"], ["parseq", "parser"], ["parser", "pages"], ["parser", "seen"], ["seen", "frontier"], ["crawler", "seen"]]
+
+[[node]]
+id = "seeds"
+label = "Seed URLs"
+kind = "ext"
+x = 90
+y = 120
+note = "A starting list of well-known sites. Everything else is discovered by following links."
+
+[[node]]
+id = "frontier"
+label = "URL frontier"
+kind = "queue"
+x = 300
+y = 120
+note = "The queue of URLs waiting to be fetched (for example Kafka or SQS). Messages are only removed once a page has been fetched and stored, so a crash means a retry, not a lost URL."
+
+[[node]]
+id = "crawler"
+label = "Fetchers"
+kind = "worker"
+x = 560
+y = 120
+note = "Download pages. They do only that, so their slowness (network waits) never holds up parsing. Thousands of concurrent requests per machine."
+
+[[node]]
+id = "web"
+label = "Websites"
+kind = "ext"
+x = 830
+y = 120
+note = "The open web: slow servers, broken pages, redirect loops, and sites that will block you if you request too fast."
+
+[[node]]
+id = "dns"
+label = "DNS + robots cache"
+kind = "cache"
+x = 830
+y = 300
+note = "Caches each domain's IP address, its robots.txt rules, and when it was last fetched. Looking these up every time would be slow and impolite."
+
+[[node]]
+id = "parseq"
+label = "Parse queue"
+kind = "queue"
+x = 560
+y = 300
+note = "Holds `page stored at X` messages for the parsers. Separating fetching from parsing lets each scale on its own."
+
+[[node]]
+id = "pages"
+label = "Page store"
+kind = "store"
+x = 830
+y = 460
+note = "Object storage for raw HTML and extracted text. Cheap, effectively unlimited, and safe to re-read if parsing needs to be redone."
+
+[[node]]
+id = "parser"
+label = "Parsers"
+kind = "worker"
+x = 300
+y = 460
+note = "Extract text and links from stored pages. CPU-heavy work, separate from network-heavy fetching."
+
+[[node]]
+id = "seen"
+label = "URL metadata"
+kind = "db"
+x = 300
+y = 300
+note = "Every URL ever seen, with its status and a hash of its content. Used to skip duplicates before queueing, which stops the crawler going round in circles."
+
+# ---------- simulations ----------
+# step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
+# data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
+
+[[sim]]
+id = "crawl"
+title = "Crawl one page"
+intro = "A fetcher takes the next URL from the frontier: `https://example.org/news`."
+outro = "One page fetched, stored, parsed, and its new links queued. Each stage is a separate pool connected by queues, so a slow stage only slows itself."
+data = {frontier="to do: 0 URLs"}
+step = [
+  {from="seeds", to="frontier", msg="seed URLs", talk="Here are a few famous sites to start from.", say="At the very start, seed URLs are put on the frontier. After that, the crawl feeds itself.", data={frontier="to do: 5 seed URLs"}},
+  {from="frontier", to="crawler", msg="example.org/news", talk="Next on the list: example.org/news.", say="A fetcher takes a URL. The message stays reserved in the queue until the fetcher confirms."},
+  {from="crawler", to="dns", msg="example.org: ip, robots, last fetch", talk="Is example.org allowed, and when did we last visit?", say="Check the cache: the domain's IP address, whether robots.txt allows this path, and when we last fetched from this domain."},
+  {from="dns", to="crawler", msg="allowed, last fetch 3 s ago", talk="Allowed, last visit 3 seconds ago. Go ahead.", say="Allowed, and the last request was long enough ago to respect the site's crawl delay."},
+  {from="crawler", to="web", msg="GET /news", talk="Hello example.org, may I have /news?", say="Fetch the page, with a timeout of a few seconds."},
+  {from="web", to="crawler", msg="200 HTML", talk="Here is the page.", say="The page arrives."},
+  {from="crawler", to="pages", msg="PUT raw/example.org/news", talk="Saving the raw page before anything else.", say="Store the raw HTML. Storing before parsing means a parser bug never forces a re-download.", data={pages="example.org/news (raw)"}, ask={q="Why store the raw page before parsing it?", options=["So a parsing bug never means downloading again", "Because parsers cannot read the network"], answer=0, why="Fetching is the slow, impolite part. Once stored, a page can be parsed again as often as needed."}},
+  {from="crawler", to="parseq", msg="parse page", talk="Readers, a page is ready for you.", say="Queue a parse job, then acknowledge the frontier message so the URL is not fetched again."},
+  {from="parseq", to="parser", msg="page", talk="A page for me to read.", say="A parser picks up the job."},
+  {from="parser", to="pages", msg="read HTML, write text", talk="Pulling out the text and 84 links.", say="It extracts the visible text and stores it, and collects all the links."},
+  {from="parser", to="seen", msg="which of 84 links are new?", talk="Which of these 84 links are new?", say="It normalises the 84 links (lowercase host, remove tracking parameters) and checks which have never been seen."},
+  {from="seen", to="frontier", msg="enqueue 12 new URLs", talk="12 are new. Adding them to the list.", say="Only the 12 genuinely new URLs go on the frontier.", data={frontier="to do: +12 new URLs"}},
+]
+
+[[sim]]
+id = "polite"
+title = "Too soon for this site"
+intro = "Another URL from the same site comes up only half a second after the last fetch. The site asks crawlers to wait at least 2 seconds."
+outro = "The fetcher did not hammer the site, and did not sit idle either: the URL went back to wait and the fetcher moved on to other domains."
+step = [
+  {from="frontier", to="crawler", msg="example.org/sports", talk="Next: example.org/sports.", say="A fetcher takes a URL on the same domain."},
+  {from="crawler", to="dns", msg="last fetch for example.org?", talk="When did we last visit example.org?", say="Check when this domain was last fetched."},
+  {from="dns", to="crawler", msg="0.5 s ago (delay 2 s)", talk="Half a second ago. They ask for 2 seconds.", say="Too recent."},
+  {from="crawler", to="frontier", msg="re-queue, delay 1.5 s", talk="Too soon. Back on the list for 1.5 seconds; I will do another site.", say="Put the URL back with a visibility delay of 1.5 seconds, and take a URL from another domain instead.", ask={q="The site was visited 0.5 s ago and asks for 2 s between visits. What now?", options=["Fetch anyway", "Wait and do nothing", "Put it back with a delay and fetch another site"], answer=2, why="Waiting idle wastes the fetcher; fetching anyway is rude and gets us blocked. Re-queue with a delay and move on."}},
+]
+
+[[sim]]
+id = "fail"
+title = "A site times out"
+intro = "A server is down and the request times out."
+outro = "Retries with growing delays, then giving up, keep one broken site from wasting the crawl's time or being retried forever."
+step = [
+  {from="frontier", to="crawler", msg="slow.example/page", talk="Next: slow.example/page.", say="A fetcher takes the URL."},
+  {from="crawler", to="web", msg="GET /page", talk="Hello slow.example?", say="The request is sent."},
+  {from="crawler", to="crawler", msg="timeout after 5 s", talk="No answer after 5 seconds.", say="No response."},
+  {from="crawler", to="frontier", msg="retry later (attempt 2)", talk="Back on the list. Try again in 30 seconds.", say="The message is returned with an exponential back-off delay: 30 s, then 2 min, then 10 min."},
+  {from="crawler", to="seen", msg="mark failed after 5 attempts", talk="Five failures. Marking it failed.", say="After the last attempt, the URL goes to a dead-letter queue and is marked failed in the metadata so it is not re-discovered and re-queued.", data={seen="slow.example/page: failed"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk]
+entities = [
+    { name = "URL", fields = "url, domain, status, last_crawled, content_hash" },
+    { name = "Domain", fields = "domain, robots_rules, crawl_delay, last_fetch" },
+    { name = "Page", fields = "url, raw_key, text_key" },
+]
+
+[walk.req]
+intro = "Ask what the crawl is for, how many pages, and how long it may take. These set the throughput target."
+functional = [
+    "Start from seed URLs and crawl the web by following links.",
+    "Extract and store the text of each page.",
+]
+nonfunctional = [
+    "Polite: obey robots.txt and limit requests per domain.",
+    "Fault tolerant: resume after crashes without losing or repeating large amounts of work.",
+    "Scale to about 10 billion pages within about 5 days.",
+    "Efficient: avoid fetching the same page twice.",
+]
+out = [
+    "Ranking, indexing and search.",
+    "Running JavaScript on pages (mention it as a costly extension).",
+]
+numbers = [
+    "10 billion pages in 5 days is about 23,000 pages a second.",
+    "At about 2 MB a page that is 20 PB of raw HTML; text alone is much smaller. Object storage handles it.",
+    "If one machine fetches around 1,000 pages a second (bandwidth bound), you need a few dozen fetcher machines, plus headroom.",
+]
+
+[[walk.api]]
+method = "CALL"
+path = "crawl(seed_urls) -> text in storage"
+note = "A crawler has no public API. Describe the system as a pipeline with inputs and outputs instead."
+
+[[walk.hld]]
+title = "A pipeline of queues and workers"
+text = [
+    "The **frontier** queue feeds **fetchers**, which store pages and queue them for **parsers**, which find new links and add them back to the frontier.",
+    "Splitting fetching (network bound) from parsing (CPU bound) lets each be scaled and retried on its own.",
+]
+sim = "crawl"
+
+[[walk.hld]]
+title = "Be polite to every site"
+text = [
+    "Fetchers check a cache of robots rules and last-fetch times per domain, and delay URLs that would come too soon.",
+]
+sim = "polite"
+
+[[walk.hld]]
+title = "Handle failures"
+text = [
+    "Messages leave the queue only when work is done. Failures retry with back-off, and repeated failures go to a dead-letter queue.",
+]
+sim = "fail"
+
+[[walk.deep]]
+q = "How do you stay fault tolerant over a 5-day crawl?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Keep the frontier in memory"
+text = "A crash loses every queued URL."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Durable queues, store before acknowledging"
+text = "Use a durable queue with visibility timeouts. A fetcher acknowledges only after the page is stored, so a crash returns the URL to the queue. Each stage is idempotent, so a repeat does no harm."
+sim = "crawl"
+
+[[walk.deep]]
+q = "How do you enforce politeness across thousands of fetchers?"
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Shared per-domain rate limit"
+text = "Keep each domain's last fetch time in Redis and check it before every request; re-queue with a delay if too soon. Add jitter so many fetchers do not retry at the same instant."
+sim = "polite"
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Partition the frontier by domain"
+text = "Route each domain to one queue partition consumed by one fetcher, which then rate-limits locally without coordination. This also keeps the DNS and robots caches warm."
+
+[[walk.deep]]
+q = "How do you avoid fetching duplicates and getting trapped?"
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Normalise URLs and check a seen set"
+text = "Normalise and check the URL metadata store, or a Bloom filter for speed, before queueing."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Also de-duplicate by content and cap depth"
+text = "Different URLs often serve the same page, so store a hash of the content and skip known content. Limit crawl depth per site to escape infinite link traps like calendars."
+
+[[walk.deep]]
+q = "How do you scale to 23,000 pages a second?"
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Async I/O and horizontal scaling"
+text = "Fetchers use asynchronous I/O to keep thousands of requests in flight each. Cache DNS aggressively, since lookups are surprisingly slow. Add machines until bandwidth, not CPU, is the limit."
+
+[walk.say]
+traps = [
+    "Forgetting robots.txt and per-domain rate limits.",
+    "Fetching and parsing in the same step, so a parse failure means downloading again.",
+    "Keeping the URL queue in memory.",
+]
+
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Purpose, number of pages, time budget, politeness."
+line = "Ten billion pages in five days is about 23,000 pages a second, and we have to be polite to every site while doing it."
+
+[[walk.say.plan]]
+title = "Entities and interface"
+time = "about 5 min"
+text = "URL, Domain, Page. Explain that the system is a pipeline, not an API."
+
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Frontier, fetchers, page store, parse queue, parsers, URL metadata."
+line = "I will split fetching and parsing into separate worker pools joined by queues, and store raw pages before parsing so nothing is downloaded twice."
+
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Fault tolerance, politeness, duplicates, throughput."
+
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Check the numbers against the 5-day target."
+
+[[walk.say.follow]]
+q = "How would you re-crawl pages to keep them fresh?"
+a = "Give each URL a next-crawl time based on how often its content has changed, and have a scheduler feed due URLs back into the frontier. News pages come back often, rarely changing pages seldom."
+
+[[walk.say.follow]]
+q = "How would you handle pages that need JavaScript?"
+a = "Send them to a separate pool of headless browsers, which are far slower and more expensive, and only for domains that need it."

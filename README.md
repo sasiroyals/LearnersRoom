@@ -102,7 +102,9 @@ written for Learners Room; other sites are used only for the list of topics.
 Each problem file has:
 
 - `[[node]]` boxes (`id`, `label`, `kind`, `x`, `y` on a 1000 x 520 canvas, and a `note` shown when the box is clicked) and an `edge` list of connected pairs.
-- `[[sim]]` scenarios, each a list of `[[sim.step]]` with `from`, `to` (a hop along an edge, or the same box for work done inside it), `msg` (the label on the arrow), `say` (the explanation) and an optional `code`.
+- `analogy`: an everyday comparison shown before the first scenario.
+- `[[sim]]` scenarios with an optional starting `data`, and a `step` list. Each step has `from`, `to` (a hop along an edge, or the same box for work done inside it), `msg` (the label that travels along the arrow), `talk` (what the acting box says, in a speech bubble), `say` (the explanation) and optionally `code`, `data = { box = "what it now holds" }` (shown under the box) and `ask = { q, options, answer, why }` (a guess asked before the step runs).
+- `content/design/glossary.toml` holds plain meanings for jargon; a step shows the ones it uses the first time they appear.
 - `[walk]`: `req` (functional, non-functional, out of scope, numbers), `entities`, `api`, `hld` (design steps, each can link a `sim`), `deep` (questions with Weak / Good / Strong options) and `say` (an interview time plan, follow-up questions and common mistakes).
 
 `tests/test_design.py` checks every reference, and `tests/e2e/check_design.cjs`

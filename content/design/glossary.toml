@@ -1,0 +1,284 @@
+# Plain-English meanings shown under a simulation step the first time a word appears in it.
+# `match` lists the spellings to look for (case does not matter); without it, `term` is used.
+
+[[word]]
+term = "API gateway"
+means = "The front door of the system. Every request comes in here first and is sent on to the right service, like a receptionist directing visitors."
+match = ["API gateway", "gateway"]
+
+[[word]]
+term = "Load balancer"
+means = "Spreads incoming requests across many copies of a server, so no single copy gets overwhelmed."
+match = ["load balancer"]
+
+[[word]]
+term = "Service"
+means = "A program running on servers that does one job, such as creating links or sending messages."
+match = ["write service", "redirect service", "service"]
+
+[[word]]
+term = "Stateless"
+means = "Keeps no memory between requests. Any copy can handle any request, so you can add copies freely."
+
+[[word]]
+term = "Database"
+means = "Where data is kept safely on disk, so it survives restarts. Slower than memory, but it does not forget."
+match = ["database", "databases"]
+
+[[word]]
+term = "Primary key"
+means = "The column that uniquely names each row. The database refuses to store two rows with the same key."
+match = ["primary key", "unique key"]
+
+[[word]]
+term = "Index"
+means = "Like the index at the back of a book: it lets the database jump straight to a row instead of reading every row."
+match = ["index", "indexed"]
+
+[[word]]
+term = "Cache"
+means = "A small, very fast memory that keeps copies of popular answers, so you do not have to fetch them from the slow database every time. Like keeping your most-used books on your desk instead of in the library."
+match = ["cache", "cached", "caching"]
+
+[[word]]
+term = "Cache hit / miss"
+means = "A hit means the answer was already in the cache (fast). A miss means it was not, so we had to go to the database (slower)."
+match = ["cache hit", "cache miss", "hit", "miss"]
+
+[[word]]
+term = "TTL"
+means = "Time to live: how long a saved item is kept before it is thrown away automatically."
+match = ["TTL", "time to live", "expire", "expires", "expiry"]
+
+[[word]]
+term = "LRU"
+means = "Least recently used. When memory is full, throw away whatever nobody has asked for in the longest time."
+match = ["LRU", "least-recently-used"]
+
+[[word]]
+term = "Redis"
+match = ["Redis", "INCR"]
+means = "A popular in-memory data store. Extremely fast because everything lives in RAM. Often used as a cache, counter or lock."
+
+[[word]]
+term = "Atomic"
+means = "Happens all at once or not at all. Nothing else can sneak in halfway through, so two people can never get the same result by accident."
+match = ["atomic", "atomically"]
+
+[[word]]
+term = "Race condition"
+means = "A bug where two things happen at almost the same moment and the result depends on which one wins, like two people grabbing the last cookie."
+match = ["race", "race condition"]
+
+[[word]]
+term = "Base 62"
+means = "Writing numbers with 62 symbols (0-9, a-z, A-Z) instead of 10. Big numbers become short strings: 1,000,042 becomes `4c92`."
+match = ["base 62", "base-62", "base62"]
+
+[[word]]
+term = "Hash"
+means = "A fingerprint of some data: a short code calculated from it. The same input always gives the same hash."
+match = ["hash", "hashes", "fingerprint", "SHA-256"]
+
+[[word]]
+term = "HTTP status codes"
+means = "Three-digit answers a server gives: 200 OK, 201 Created, 302 Go here instead, 404 Not found, 409 Conflict, 429 Too many requests."
+match = ["201", "302", "301", "404", "409", "429", "201 Created", "302 Found"]
+
+[[word]]
+term = "POST and GET"
+means = "The two most common kinds of web request. GET asks for something; POST sends something new to be created."
+match = ["POST", "GET"]
+
+[[word]]
+term = "Redirect"
+means = "A reply that says `what you want is over there`, with a new address. The browser goes there automatically."
+match = ["redirect", "redirects"]
+
+[[word]]
+term = "Replica"
+means = "An extra copy of a database or cache that can take over if the main one fails."
+match = ["replica", "replicas", "replicate", "failover"]
+
+[[word]]
+term = "Shard"
+means = "One slice of the data when it is too big for one machine. Each shard holds part of it, chosen by its key."
+match = ["shard", "shards", "sharding"]
+
+[[word]]
+term = "Partition"
+means = "One section of a stream or table. Everything with the same key goes to the same partition, so it stays in order."
+match = ["partition", "partitions", "partitioned"]
+
+[[word]]
+term = "Queue"
+means = "A waiting line for work. Producers add jobs at the back, workers take them from the front at their own pace."
+match = ["queue", "queued", "enqueue"]
+
+[[word]]
+term = "Stream"
+means = "A log of events kept in order (for example Kafka). Many readers can process it, and it can be replayed from any point."
+match = ["stream", "Kafka"]
+
+[[word]]
+term = "Pub/sub"
+means = "Publish and subscribe. Senders publish to a named channel; everyone subscribed to that channel gets a copy, without the sender knowing who they are."
+match = ["pub/sub", "publish", "subscribe", "subscribed", "PUBLISH", "SUBSCRIBE"]
+
+[[word]]
+term = "WebSocket"
+means = "A connection that stays open so the server and the app can send messages to each other at any time, instead of asking again and again."
+match = ["WebSocket", "WebSockets"]
+
+[[word]]
+term = "Server-sent events"
+means = "A connection that stays open so the server can keep pushing updates to the browser. One way only: server to browser."
+match = ["server-sent events", "SSE"]
+
+[[word]]
+term = "Long poll"
+means = "The app asks `anything new?` and the server waits to answer until there is something, instead of replying `no` straight away."
+match = ["long poll", "long-poll", "long-polls", "long polling"]
+
+[[word]]
+term = "CDN"
+means = "Content delivery network: servers in many cities that keep copies of files close to users, so downloads are fast."
+
+[[word]]
+term = "Object storage"
+means = "Cheap, huge storage for files of any size (for example Amazon S3). You store and fetch whole files by name."
+match = ["object storage", "S3", "blob storage"]
+
+[[word]]
+term = "Presigned URL"
+means = "A temporary link that lets one device upload or download one specific file directly, without giving it a password."
+match = ["presigned URL", "presigned URLs", "presigned"]
+
+[[word]]
+term = "Idempotency key"
+means = "A unique ID sent with a request so that, if it is retried, the server knows it is the same request and does not do it twice."
+match = ["idempotency key", "idempotency", "idempotent"]
+
+[[word]]
+term = "Transaction"
+means = "A group of database changes that either all happen or none do."
+match = ["transaction", "transactions"]
+
+[[word]]
+term = "Lock"
+means = "A marker that says `this is mine for now`. Others must wait or pick something else until it is released or expires."
+match = ["lock", "locks", "hold", "holds"]
+
+[[word]]
+term = "Fan-out"
+means = "Sending one thing to many places, for example copying a new post into every follower's feed."
+match = ["fan-out", "fan out", "fans out"]
+
+[[word]]
+term = "Latency"
+means = "How long one request takes, from asking to getting the answer."
+
+[[word]]
+term = "Eventual consistency"
+means = "Different parts of the system may disagree for a moment, but they catch up within seconds."
+match = ["eventual consistency", "eventually consistent"]
+
+[[word]]
+term = "Lua script"
+means = "A small program that Redis runs in one go, so all its steps happen atomically."
+match = ["Lua script", "Lua", "EVAL"]
+
+[[word]]
+term = "Token bucket"
+means = "A rate limit idea: each user has a bucket of tokens that refills slowly. Each request uses a token; an empty bucket means wait."
+match = ["token bucket", "bucket", "tokens"]
+
+[[word]]
+term = "Circuit breaker"
+means = "If something keeps failing, stop calling it for a short while instead of waiting on it every time."
+match = ["circuit breaker"]
+
+[[word]]
+term = "Back-off"
+means = "Waiting longer before each retry (30 seconds, then 2 minutes, then 10), so a struggling server gets room to recover."
+match = ["back-off", "backoff", "exponential"]
+
+[[word]]
+term = "Dead-letter queue"
+means = "Where jobs go after failing too many times, so they stop blocking the main queue and someone can look at them."
+match = ["dead-letter queue", "dead-letter"]
+
+[[word]]
+term = "Inverted index"
+means = "A list from each word to the documents containing it, like a book's index. It is how search engines find matches fast."
+match = ["inverted index", "Elasticsearch"]
+
+[[word]]
+term = "Change data capture"
+means = "Watching a database for changes and sending each change somewhere else, such as a search index."
+match = ["change data capture", "change stream"]
+
+[[word]]
+term = "Multipart upload"
+means = "Uploading a big file as many smaller parts, so a failure only costs one part, not the whole file."
+match = ["multipart", "multipart upload", "chunks", "chunked"]
+
+[[word]]
+term = "Manifest"
+means = "A small file that lists all the pieces of a video, so the player knows what to download."
+match = ["manifest", "manifests", "m3u8"]
+
+[[word]]
+term = "Transcode"
+means = "Convert a video into another size or format, such as turning 4K into 720p for phones."
+match = ["transcode", "transcoded", "transcoding", "transcodes"]
+
+[[word]]
+term = "Stream processor"
+means = "A program (such as Flink) that reads events from a stream continuously and computes results, like counts per minute, as they arrive."
+match = ["stream processor", "Flink", "aggregator"]
+
+[[word]]
+term = "OLAP database"
+means = "A database built for big summary questions, like `total clicks per hour for a month`, rather than one-row lookups."
+match = ["OLAP", "column store", "ClickHouse", "Pinot"]
+
+[[word]]
+term = "Heap"
+means = "A structure that always keeps the smallest (or largest) item on top, which makes keeping a top-K list cheap."
+match = ["heap", "min-heap", "sorted set", "sorted sets"]
+
+[[word]]
+term = "Cursor"
+means = "A bookmark that says where the last page ended, so the next request continues from there."
+match = ["cursor"]
+
+[[word]]
+term = "Geohash"
+means = "A short string that stands for an area on the map. Nearby places have similar strings, which makes `find things near me` fast."
+match = ["geohash", "geohashes", "GEOADD", "GEOSEARCH", "geo index"]
+
+[[word]]
+term = "Push notification"
+means = "A message Apple or Google delivers to a phone even when the app is closed."
+match = ["push notification", "push notifications", "push service"]
+
+[[word]]
+term = "Ack"
+means = "Short for acknowledgement: a reply that says `got it`. Without it, the sender assumes the message was lost and tries again."
+match = ["ack", "acks", "acknowledge", "acknowledgement", "acknowledged"]
+
+[[word]]
+term = "Timeout"
+means = "The longest you will wait for an answer before giving up."
+match = ["timeout", "timeouts", "times out"]
+
+[[word]]
+term = "Robots.txt"
+means = "A file every website can publish that says which pages crawlers may visit and how often."
+match = ["robots.txt", "robots"]
+
+[[word]]
+term = "Rate limit"
+means = "A cap on how many requests someone may make in a period of time."
+match = ["rate limit", "rate limits", "rate-limits", "rate limiter"]
