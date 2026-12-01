@@ -151,53 +151,166 @@ step = [
   {from="gw", to="client", msg="alias taken", talk="Sorry, short.ly/sale is taken. Try another.", say="The shop picks `winter-sale` instead."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run short.ly now. Drag the traffic up, watch which box turns red first, and add servers where they help. Try turning the cache off, or killing a server, and see what your users feel."
+rps = 2000
+flow = [
+  {name="Redirect", share=0.99, path=["client", "gw", "read", "cache", "db"], cache="cache", hit=0.9},
+  {name="Shorten", share=0.01, path=["client", "gw", "write", "counter", "db"]},
+]
+node = [
+  {id="gw", n=2, cap=20000},
+  {id="read", n=2, cap=5000},
+  {id="write", n=1, cap=2000},
+  {id="cache", n=1, cap=100000},
+  {id="counter", n=1, cap=100000},
+  {id="db", n=1, cap=5000},
+]
+goal = [
+  {text="Serve **10,000** redirects a second with p95 under **80 ms**.", rps=10000, p95=80, err=1, win="Two redirect servers were not enough; you scaled the busy box."},
+  {text="Turn the **cache off** and push the **database** past 100%.", cache=false, overload="db", hold=2, win="Without the cache every redirect hits the database. That is why we add one."},
+  {text="Cache back on: handle **100,000** a second with under **1%** errors and p95 under **150 ms**.", rps=100000, err=1, p95=150, cache=true},
+  {text="At **20,000** a second, **kill a server** and keep errors under **1%**.", rps=20000, killed=true, err=1, win="Spare capacity (N+1) means one dead server does not hurt users."},
+  {text="Serve **50,000** a second with p95 under **100 ms** for under **$5,000** a month.", rps=50000, p95=100, err=1, cost=5000, win="Good engineers size each box to its load. Extra servers you do not need are wasted money."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Start by agreeing on what to build. Ask a few questions, then write the answers down where the interviewer can see them."
+intro = "Do not start drawing. Spend the first five minutes asking questions, then write the answers on the board as requirements with numbers. Everything you design later should point back to one of these lines."
+questions = [
+  {q="Can users pick their own short code, like `short.ly/sale`?", a="Yes, an optional custom alias of up to 30 characters. It must be unique too."},
+  {q="Do links expire?", a="Optionally. The creator can set an expiry date; by default links live forever."},
+  {q="How much traffic: how many new links and how many clicks?", a="About 100 million daily users, about 1 million new links a day and about 1 billion redirects a day."},
+  {q="If two people shorten the same long URL, do they get the same code?", a="No. Each create is its own link with its own owner and expiry."},
+  {q="Do we need click analytics?", a="A simple click count is nice to have. Dashboards are out of scope."},
+  {q="Must codes be hard to guess?", a="Not secret, but they should not be plainly sequential like 1, 2, 3."},
+]
 functional = [
-    "Users can create a short URL from a long URL, optionally with a custom alias and an expiry date.",
-    "Anyone who opens a short URL is redirected to the original long URL.",
+  "Users can create a short URL from a long URL, optionally with a custom alias and an expiry date.",
+  "Anyone who opens a short URL is redirected to the original long URL.",
+  "Users can list and delete the links they created.",
 ]
 nonfunctional = [
-    "Each short code is unique: two long URLs never share a code.",
-    "Redirects are fast: under about 100 ms end to end, which leaves a few milliseconds for our servers.",
-    "Highly available for redirects. A broken short link breaks every page that shared it, so we prefer availability over strict consistency on reads.",
-    "Scale to around 1 billion stored links and 100 million daily users.",
+  "Each short code is unique: two links never share a code.",
+  "Redirects are fast: p95 under 100 ms end to end.",
+  "Redirects are highly available: 99.99%.",
+  "Scale to 1 billion links and about 35,000 redirects a second at peak.",
+]
+nfr = [
+  {need="Unique codes", target="Zero duplicates, ever", drives="A counter that never repeats, plus the code as the primary key, so the database itself rejects a duplicate."},
+  {need="Fast redirects", target="p95 under 100 ms end to end, under 10 ms inside our servers", drives="An in-memory cache in front of the database, and a redirect service that does nothing else."},
+  {need="Availability", target="99.99% for redirects, about 52 minutes of downtime a year", drives="Stateless servers with a spare (N+1), database replicas, and choosing availability over strict consistency when reading."},
+  {need="Consistency", target="A new link works everywhere within about a second", drives="Replica lag of a few milliseconds is fine. The creator is answered from the primary, so their own link works at once."},
+  {need="Durability", target="A created link is never lost", drives="The database is the source of truth, with replicas and daily backups. The cache can always be rebuilt."},
+  {need="Scale", target="1 billion links, about 35,000 redirects a second at peak", drives="Separate read and write services, because their traffic differs about 1,000 times."},
 ]
 out = [
-    "Click analytics dashboards.",
-    "User accounts and sign-in, beyond knowing who created a link.",
-    "Spam and malware scanning of long URLs.",
+  "Click analytics dashboards (we only count clicks).",
+  "Spam and malware scanning of long URLs, beyond a mention.",
+  "Billing and paid plans.",
+]
+capacity = [
+  {q="How many links are created per second?", calc="1,000,000 links a day ÷ 86,400 seconds in a day ≈ 12 a second.\nPeaks are about 5 times the average: 12 × 5 = 60 a second.", result="About 12 writes a second, 60 at peak. Writes are easy."},
+  {q="How many redirects per second?", calc="1,000,000,000 redirects a day ÷ 86,400 ≈ 11,600 a second.\nPeak at 3 times the average: 11,600 × 3 ≈ 35,000 a second.", result="About 11,600 reads a second, 35,000 at peak. Reads are about 1,000 times writes."},
+  {q="How much storage after 3 years?", calc="1,000,000 a day × 365 × 3 ≈ 1.1 billion links.\nOne row: code 7 B + long URL ~400 B + user, dates ~50 B ≈ 500 B.\n1.1 billion × 500 B ≈ 550 GB.", result="About 550 GB. One database server with replicas holds it, so we do not need sharding yet."},
+  {q="How long must a code be?", calc="Base 62 means a-z, A-Z and 0-9: 62 characters.\n62^6 ≈ 56.8 billion codes. 62^7 ≈ 3.5 trillion.\nWe need about 1.1 billion, plus growth.", result="6 characters last for decades. Allow 7 so we never run out."},
+  {q="How big a cache do we need?", calc="Clicks follow the 80/20 rule: about 20% of links get 80% of clicks.\nSay 100 million different links are clicked a day; 20% is 20 million.\n20 million × 500 B = 10 GB.", result="About 10 GB of hot links: one Redis server (with a replica) fits it, for a hit rate around 90%."},
+  {q="How many redirect servers?", calc="One server handles about 5,000 simple redirects a second.\n35,000 at peak ÷ 5,000 = 7 servers.\nAdd one spare so a crash does not hurt: N + 1 = 8.", result="About 8 redirect servers at peak. You can try exactly this in the playground."},
+  {q="How much load reaches the database?", calc="With a 90% cache hit rate, only 10% of reads miss.\n35,000 × 10% = 3,500 reads a second, plus 60 writes.", result="About 3,600 queries a second: one primary and two read replicas is plenty. Without the cache it would be 35,000, which is a very different design."},
 ]
 numbers = [
-    "Reads far outnumber writes, roughly 1000 to 1. If 1 million links are created a day, that is about 12 writes a second and around 10,000 redirects a second, with peaks several times higher.",
-    "One row is about 500 bytes (code, long URL, owner, timestamps). 1 billion rows is about 500 GB: one database with replicas can hold it.",
-    "Six base-62 characters give 62^6, about 56.8 billion codes: enough for decades.",
-    "Say the conclusion, not just the numbers: storage is small, so the hard parts are uniqueness and read latency.",
+  "Storage is small (550 GB), so this is not a big-data problem.",
+  "Reads are 1,000 times writes, so the read path gets a cache and its own service.",
+  "The two hard parts are making codes unique and keeping redirects fast and available. Say this out loud before you draw.",
 ]
 
 [[walk.entities]]
-name = "URL"
-fields = "code (key), long_url, owner_id, created_at, expires_at"
-why = "The mapping itself. `code` is the primary key, which is also what makes codes unique."
+name = "Link"
+why = "The heart of the system: one row per short link. `code` is the primary key, which is also what guarantees uniqueness."
+field = [
+  {name="code", type="varchar(7), primary key", note="Base-62 code or custom alias. The lookup key for every redirect."},
+  {name="long_url", type="text, up to 2,048 chars", note="Where the redirect goes. Validated on create."},
+  {name="user_id", type="bigint, indexed, nullable", note="Who created it, so they can list or delete their links. Indexed for `my links`."},
+  {name="created_at", type="timestamp", note="For listing newest first and for clean-up jobs."},
+  {name="expires_at", type="timestamp, nullable", note="Checked on every redirect. Null means never."},
+  {name="clicks", type="bigint", note="Updated in batches from click events, never on the redirect path itself."},
+]
 
 [[walk.entities]]
 name = "User"
-fields = "id, ..."
-why = "Only needed to know who created a link, so they can list or delete their own."
+why = "Only needed to know who owns a link. Sign-in itself is out of scope."
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="email", type="varchar, unique", note=""},
+  {name="plan", type="varchar", note="Free or paid; sets limits such as links per day."},
+]
+
+[[walk.entities]]
+name = "ID counter"
+why = "Not a table: one number in Redis that only goes up. Each write server reserves 1,000 numbers at a time."
+field = [
+  {name="next_id", type="int64 in Redis", note="`INCRBY next_id 1000` hands a server the next block of 1,000 numbers."},
+]
+
+[walk.store]
+pick = "PostgreSQL with two read replicas (DynamoDB also works)"
+why = "Every query is a lookup by one key, the data is 550 GB, and we need a hard unique guarantee. A relational database with a primary key does all of that. DynamoDB with `code` as the partition key is an equally good answer and removes sharding work later; say why you chose either."
+code = """CREATE TABLE links (
+  code        VARCHAR(7)  PRIMARY KEY,
+  long_url    TEXT        NOT NULL,
+  user_id     BIGINT      REFERENCES users(id),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at  TIMESTAMPTZ,
+  clicks      BIGINT      NOT NULL DEFAULT 0
+);
+CREATE INDEX links_by_user ON links (user_id, created_at DESC);"""
 
 [[walk.api]]
 method = "POST"
-path = "/urls"
-body = "{ \"long_url\": \"...\", \"alias\": \"optional\", \"expires_at\": \"optional\" }"
-returns = "201 { \"short_url\": \"https://short.ly/4c92\" }"
-note = "Creates a link. Returns **409** if the custom alias is taken."
+path = "/v1/urls"
+auth = "Signed-in user (Bearer token). Rate limited per user, for example 100 creates a minute."
+body = "{\n  \"long_url\": \"https://shop.example.com/winter/sale?ref=mail\",\n  \"alias\": \"sale\",            // optional\n  \"expires_at\": \"2027-01-31\"  // optional\n}"
+returns = "201 Created"
+response = "{\n  \"code\": \"sale\",\n  \"short_url\": \"https://short.ly/sale\",\n  \"long_url\": \"https://shop.example.com/winter/sale?ref=mail\",\n  \"expires_at\": \"2027-01-31T00:00:00Z\"\n}"
+errors = [
+  {code="400", when="The long URL is not a valid http or https URL, or the alias has bad characters."},
+  {code="401", when="No valid sign-in token."},
+  {code="409", when="The custom alias is already taken."},
+  {code="429", when="Too many creates; the response says when to retry."},
+]
+note = "Creates a link. The version prefix `/v1` lets us change the API later without breaking old clients."
 
 [[walk.api]]
 method = "GET"
 path = "/{code}"
-returns = "302, with Location: the long URL"
-note = "The redirect. Returns **404** if the code does not exist or has expired."
+auth = "None. Anyone with the link can use it."
+returns = "302 Found"
+response = "HTTP/1.1 302 Found\nLocation: https://shop.example.com/winter/sale?ref=mail\nCache-Control: private, max-age=0"
+errors = [
+  {code="404", when="No link has this code."},
+  {code="410", when="The link existed but has expired. More honest than 404."},
+]
+note = "The redirect, and 99.9% of all traffic. **302** (not 301) so browsers come back every time, which keeps click counts right and lets links expire."
+
+[[walk.api]]
+method = "GET"
+path = "/v1/users/me/urls?cursor=…&limit=50"
+auth = "Signed-in user."
+returns = "200 OK"
+response = "{\n  \"items\": [ { \"code\": \"sale\", \"long_url\": \"…\", \"clicks\": 1840 } ],\n  \"next_cursor\": \"eyJjIjoiMjAyNi0xMS0zMCJ9\"\n}"
+note = "Lists my links, newest first. Cursor paging (not page numbers) stays fast and correct while new links are added."
+
+[[walk.api]]
+method = "DELETE"
+path = "/v1/urls/{code}"
+auth = "Signed-in owner of the link."
+returns = "204 No Content"
+errors = [
+  {code="403", when="You do not own this link."},
+  {code="404", when="No such link."},
+]
+note = "Deletes the row and removes the code from the cache, so the next redirect gets a 404 at once."
 
 [[walk.hld]]
 title = "Create a short link"
@@ -289,7 +402,37 @@ q = "How do you handle expired links?"
 [[walk.deep.option]]
 grade = "Good"
 name = "Check on read, clean up later"
-text = "The redirect service checks `expires_at` and returns 404 for expired links. A background job deletes expired rows in batches during quiet hours. Set the cache TTL no longer than the remaining lifetime of the link."
+text = "The redirect service checks `expires_at` and returns 410 Gone for expired links. A background job deletes expired rows in batches during quiet hours. Set the cache TTL no longer than the remaining lifetime of the link."
+
+[[walk.tradeoffs]]
+choice = "Redirect status code"
+pick = "302 Found"
+over = "301 Moved Permanently"
+why = "A 301 is cached by the browser forever, so we would never see repeat clicks and could not expire or change the link. A 302 costs one extra request to us per click, which the cache makes cheap."
+
+[[walk.tradeoffs]]
+choice = "Making codes"
+pick = "Counter in base 62, ranges per server"
+over = "Hash of the URL, or random codes"
+why = "A counter can never collide, so no retry loop and no extra database check. Ranges of 1,000 mean the counter is called once per thousand creates. The cost: codes are guessable unless we scramble the number first."
+
+[[walk.tradeoffs]]
+choice = "Database"
+pick = "PostgreSQL with read replicas"
+over = "Sharded NoSQL from day one"
+why = "550 GB of key lookups fits one primary. Sharding adds work we do not need until several terabytes. DynamoDB is a fine alternative if the team already runs it."
+
+[[walk.tradeoffs]]
+choice = "Cache updates"
+pick = "Cache-aside with a TTL"
+over = "Write-through on every create"
+why = "Most new links are clicked a few times, then rarely. Filling the cache on the first read keeps only hot links in memory. Deletes remove the key straight away."
+
+[[walk.tradeoffs]]
+choice = "Reading after a write"
+pick = "Availability: read from replicas"
+over = "Strong consistency: read only the primary"
+why = "A replica may be a few milliseconds behind, so a brand-new link can miss for a moment. That is acceptable, and it lets reads scale and survive a primary failure."
 
 [walk.say]
 traps = [
@@ -308,7 +451,7 @@ line = "The core is two things: create a short link and redirect. Reads will be 
 [[walk.say.plan]]
 title = "Entities and API"
 time = "about 5 min"
-text = "Name the URL entity and write the two endpoints. Mention 201, 302, 404 and 409."
+text = "Name Link, User and the ID counter, then write the four endpoints. Mention 201, 302, 404, 409 and 410, and say where the data lives."
 line = "I will use a 302 rather than a 301 so browsers keep coming back to us. That keeps click counts accurate and lets links expire."
 
 [[walk.say.plan]]
@@ -339,3 +482,31 @@ a = "That one key is hot. It is already in every cache node that serves it; add 
 [[walk.say.follow]]
 q = "How would you stop people guessing other people's links?"
 a = "Sequential codes are guessable. Scramble the counter value with a reversible mixing function before base-62 encoding, or use longer random codes for private links."
+
+[[walk.say.strong]]
+weak = "I will add a cache to make it fast."
+strong = "Peak is about 35,000 redirects a second. With a 90% hit rate the database sees 3,500, which one primary and two replicas handle comfortably."
+
+[[walk.say.strong]]
+weak = "I will hash the URL to get a code."
+strong = "Hashing still needs a collision check and gives two users the same code. A counter in base 62 cannot collide, and handing out ranges keeps it off the hot path."
+
+[[walk.say.strong]]
+weak = "I will use microservices."
+strong = "I split redirect from create because their traffic differs 1,000 times, so each scales on its own and a bug in create cannot take redirects down."
+
+[[walk.say.strong]]
+weak = "NoSQL, because it scales."
+strong = "It is 550 GB of single-key lookups. Postgres with replicas fits. I would only shard, by code, past a few terabytes."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "A working create and redirect with a database and a cache, the 302 versus 301 point, and a sensible way to make codes, possibly with hints."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Leads with numbers, picks the counter with ranges without being asked, sizes the cache and the servers, and explains what happens when the counter, the cache or a server fails."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers viral links and hot keys, edge caching and its effect on click counts, abuse and guessable codes, multiple regions, and the monthly cost of the design."
