@@ -244,6 +244,7 @@ method = "CALL"
 path = "crawl(seed_urls) → text in storage"
 auth = "Internal batch job."
 returns = "Progress metrics and files in object storage"
+response = "s3://crawl/text/9f/9f2c….txt.gz   (one file per page)\nmetrics: pages_fetched=1.2B, pages_per_sec=23104, errors=0.8%"
 note = "There is no public API: the system is a pipeline. Its interfaces are queue messages, shown below."
 
 [[walk.api]]

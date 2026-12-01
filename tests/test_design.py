@@ -85,8 +85,15 @@ def test_problem(path):
         assert x["weak"] and x["strong"], x
     for x in w["say"].get("levels", []):
         assert x["level"] and x["expect"], x
-    if "play" in d:
-        check_play(d["play"], nodes)
+    # every problem is taught at full depth: a playground and an expert walkthrough
+    assert "play" in d, "needs a [play] playground"
+    check_play(d["play"], nodes)
+    r = w["req"]
+    assert len(r.get("questions", [])) >= 3 and r.get("nfr") and len(r.get("capacity", [])) >= 3, "requirements need questions, an nfr table and capacity maths"
+    assert all(e.get("field") for e in w["entities"]), "entities need typed fields"
+    assert w.get("store") and len(w.get("tradeoffs", [])) >= 2, "needs a data store and trade-offs"
+    assert any(a.get("response") for a in w["api"]), "at least one API needs a response example"
+    assert w["say"].get("strong") and len(w["say"].get("levels", [])) == 3, "needs strong phrasing and three levels"
     assert w["entities"] and w["api"] and w["hld"] and w["deep"] and w["say"]["plan"]
     for h in w["hld"]:
         assert h.get("sim", s["id"]) in sims, h

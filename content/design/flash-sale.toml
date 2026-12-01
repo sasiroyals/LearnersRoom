@@ -119,33 +119,135 @@ step = [
   {from="worker", to="stock", msg="payment failed → INCR", talk="Li's card was declined. Putting the pair back.", say="The reservation is released so someone in line can buy it.", data={stock="left: 1"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "A flash sale starts at noon: 1,000 trainers, a million shoppers. Most requests load the sale page from the CDN; then shoppers join the waiting room, a few are let through to buy, and orders are written by workers from a queue. Push the traffic to noon levels."
+rps = 5000
+flow = [
+  {name="Load the sale page", share=0.83, path=["user", "cdn"]},
+  {name="Join the waiting room", share=0.1, path=["user", "gw", "room"]},
+  {name="Try to buy (take one from stock)", share=0.05, path=["user", "gw", "room", "order", "stock"]},
+  {name="Write the order", share=0.02, path=["order", "q", "worker", "db"]},
+]
+node = [
+  {id="cdn", n=1, cap=1000000, ms=5, cost=3000},
+  {id="gw", n=2, cap=20000},
+  {id="room", n=2, cap=10000},
+  {id="order", n=2, cap=3000},
+  {id="stock", n=1, cap=80000},
+  {id="q", n=1, cap=20000},
+  {id="worker", n=1, cap=500, ms=10},
+  {id="db", n=1, cap=3000},
+]
+goal = [
+  {text="Handle **30,000** requests a second with p95 under **150 ms**.", rps=30000, p95=150, err=1},
+  {text="Push the **order service** past 100%.", overload="order", hold=2, win="This is why the waiting room exists: it lets shoppers through to the order service only as fast as it can take them."},
+  {text="Noon: **180,000** a second with under **1%** errors.", rps=180000, err=1, win="The CDN took the page loads and the waiting room took the crowd; only a trickle reached stock and orders."},
+  {text="At **80,000** a second, **kill a server** and keep errors under **1%**.", rps=80000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on the limited stock, the start time, the size of the crowd, and what fair means (first come, first served, one per person)."
-functional = ["Users can view the sale item and buy it once the sale starts.", "Each user can buy at most one unit.", "Users are told quickly if they got one or it sold out."]
-nonfunctional = ["Never oversell: strong consistency on stock.", "Survive a 100× traffic spike at the start without falling over.", "Fair: roughly first come, first served; bots blocked.", "The rest of the shop stays up."]
-out = ["Shipping and returns.", "Building the payment system itself."]
-numbers = ["200,000 people in the first second, for 1,000 units. 99.5% of requests will end in `sold out`, so making that answer cheap matters.", "A Redis counter handles over 100,000 operations a second; the database for orders only needs to handle about 1,000 writes in total."]
+intro = "This is a sneaker drop or a concert presale on a shop. Tiny stock, a huge crowd in the same second. Three goals: never oversell, never fall over, and be fair."
+questions = [
+  {q="How much stock and how many shoppers?", a="About 1,000 items; about 1 million shoppers at noon."},
+  {q="One per customer?", a="Yes, one per account."},
+  {q="Must it be first come, first served?", a="Roughly; and bots should not win."},
+  {q="What about the rest of the shop?", a="It must stay up while the sale runs."},
+  {q="How long until payment?", a="A reserved item is held for 5 minutes for payment."},
+]
+functional = [
+  "Shoppers can see the sale page and a countdown.",
+  "At the start, shoppers can try to buy one item.",
+  "A successful shopper pays within a time limit; otherwise the item returns to stock.",
+]
+nfr = [
+  {need="Never oversell", target="Orders ≤ stock, always", drives="An atomic decrement on a stock counter in Redis (`DECR` and check), confirmed in the database."},
+  {need="Survive the spike", target="100 times normal traffic for minutes", drives="Static page on the CDN; a waiting room admitting shoppers at a fixed rate; orders written from a queue."},
+  {need="Fairness", target="Roughly first come, first served; bots blocked", drives="Waiting room positions by arrival time; CAPTCHA and per-account limits."},
+  {need="Isolation", target="The rest of the shop stays up", drives="Separate services and capacity for the sale."},
+  {need="Honesty", target="Tell people quickly when it is sold out", drives="The sold-out state is published to the CDN page and the waiting room."},
+]
+out = [
+  "Payments, beyond holding the item.",
+  "Shipping.",
+  "Dynamic pricing.",
+]
+capacity = [
+  {q="How many requests at noon?", calc="1,000,000 shoppers refreshing about 5 times in the first 10 seconds.\n5,000,000 ÷ 10 = 500,000 requests a second.", result="About 500,000 requests a second for a short burst."},
+  {q="How many purchases can succeed?", calc="1,000 items, one each: 1,000 successful orders.\nIf they all happen within 10 seconds: 100 orders a second.", result="Only about 100 orders a second ever succeed."},
+  {q="How fast should the waiting room admit?", calc="The order path handles about 2,000 attempts a second safely.\nAdmit 2,000 a second; with 1,000 items, stock is gone within a second or two of admitting.", result="Admit about 2,000 a second; after stock runs out, tell everyone still waiting."},
+  {q="What does the CDN absorb?", calc="The sale page is the same for everyone: cache it for 5 to 10 seconds.\n500,000 page loads a second become a few requests a second at our servers.", result="The CDN takes over 99% of the noon traffic."},
+]
+numbers = [
+  "500,000 requests a second for 1,000 items: almost everyone will fail, so make failing cheap and fast.",
+  "Correctness lives in one atomic counter; scale lives in the CDN and the waiting room.",
+]
 
 [[walk.entities]]
 name = "Sale"
-fields = "id, item_id, starts_at, stock"
+field = [
+  {name="id", type="text, primary key", note=""},
+  {name="product_id", type="text", note=""},
+  {name="starts_at", type="timestamp", note=""},
+  {name="total_stock", type="int", note="1,000."},
+  {name="status", type="enum: upcoming, live, sold_out, ended", note="Published to the CDN page."},
+]
+
 [[walk.entities]]
-name = "Reservation"
-fields = "user_id, sale_id, expires_at"
-why = "Unique per (user, sale) to enforce one per person."
+name = "Stock counter (Redis)"
+field = [
+  {name="stock:{sale}", type="integer", note="Starts at 1,000. `DECR`; if the result is below 0, `INCR` back and answer sold out."},
+  {name="bought:{sale}", type="set of user IDs", note="`SADD` returns 0 if the user already bought: one per account."},
+]
+
 [[walk.entities]]
 name = "Order"
-fields = "id, user_id, sale_id, status"
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="sale_id, user_id", type="text, bigint, unique together", note="The database also enforces one per account."},
+  {name="status", type="enum: reserved, paid, expired", note="`expired` after 5 minutes without payment returns the item."},
+  {name="reserved_until", type="timestamp", note=""},
+]
+
+[walk.store]
+pick = "Redis for the stock counter and buyers set, a queue (SQS or Kafka) for order writes, PostgreSQL for orders, a CDN for the page"
+why = "Redis does atomic decrements at hundreds of thousands a second. The database is protected by the queue, and its unique constraint is a second guard."
+code = """-- Lua script in Redis: one atomic check
+if redis.call('SADD', 'bought:'..sale, user) == 0 then return 'already' end
+if redis.call('DECR', 'stock:'..sale) < 0 then
+  redis.call('INCR', 'stock:'..sale); redis.call('SREM', 'bought:'..sale, user)
+  return 'sold_out'
+end
+return 'reserved'"""
+
+[[walk.api]]
+method = "GET"
+path = "/sales/{id}"
+auth = "Anyone."
+returns = "200 OK (from the CDN)"
+response = "HTTP/1.1 200 OK\nCache-Control: public, max-age=5\n\n<sale page: countdown, status: live>"
 
 [[walk.api]]
 method = "POST"
-path = "/sales/{id}/buy"
-returns = "202 { place_in_line } or 409 sold out"
+path = "/v1/sales/{id}/queue"
+auth = "Signed-in shopper; CAPTCHA token."
+returns = "200 OK"
+response = "{ \"position\": 48211, \"pass\": null, \"poll_after_s\": 5 }"
+errors = [{code="410", when="Sold out; no point waiting."}]
+note = "When admitted, the response carries a short-lived signed `pass`."
+
 [[walk.api]]
-method = "GET"
-path = "/sales/{id}/status"
-returns = "{ place, state (waiting/reserved/sold out/paid) }"
+method = "POST"
+path = "/v1/sales/{id}/orders"
+auth = "Signed-in shopper with a valid waiting-room pass. `Idempotency-Key` header."
+returns = "201 Created"
+response = "{ \"order_id\": \"o_77\", \"status\": \"reserved\", \"pay_by\": \"2026-12-01T12:05:12Z\" }"
+errors = [
+  {code="409", when="You already bought one."},
+  {code="410", when="Sold out."},
+  {code="403", when="No valid waiting-room pass."},
+]
 
 [[walk.hld]]
 title = "Absorb the crowd"
@@ -195,6 +297,24 @@ grade = "Good"
 name = "Reservations expire"
 text = "Hold the unit for a few minutes; if payment does not complete, increment the counter and admit the next person in line."
 
+[[walk.tradeoffs]]
+choice = "Stock check"
+pick = "Atomic decrement in Redis, database as the final record"
+over = "Row lock on the product in the database"
+why = "Redis handles the burst; a database row lock would queue 100,000 transactions on one row. The database's unique constraint still guards against bugs."
+
+[[walk.tradeoffs]]
+choice = "The crowd"
+pick = "Waiting room admitting a fixed rate"
+over = "Let everyone hit the order service"
+why = "The order service never sees more than it can handle, and positions by arrival are fair. The cost: people wait, so tell them their position."
+
+[[walk.tradeoffs]]
+choice = "Writing orders"
+pick = "Through a queue to workers"
+over = "Directly from the request"
+why = "The database sees a steady stream instead of a spike; the shopper already has their reservation from Redis."
+
 [walk.say]
 traps = ["Read-then-write stock checks.", "Letting the spike hit the database.", "Ignoring bots and duplicate clicks."]
 [[walk.say.plan]]
@@ -225,3 +345,23 @@ a = "Run it with a replica and persistence; on failover, rebuild the count as st
 [[walk.say.follow]]
 q = "How do you stop bots?"
 a = "Require sign-in and an account that existed before the sale, rate limit per account and device, and add a challenge when admitting from the waiting room."
+
+[[walk.say.strong]]
+weak = "We check stock in the database before selling."
+strong = "One Lua script in Redis adds the user to the buyers set and decrements the stock counter atomically; if the counter goes below zero it undoes both. That can never oversell, even at 100,000 attempts a second."
+
+[[walk.say.strong]]
+weak = "We scale up for the sale."
+strong = "The page is static on the CDN, the waiting room admits about 2,000 shoppers a second, and order writes go through a queue. Only a trickle of the 500,000 requests a second reaches anything stateful."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Some stock check, a queue, and caching the page."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Atomic Redis counter with one-per-account, waiting room, queue-backed order writes, holds that expire, and numbers for the spike."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers bot defence, Redis failure mid-sale, isolating the sale from the rest of the shop, and announcing sold-out quickly everywhere."

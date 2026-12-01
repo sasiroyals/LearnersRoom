@@ -115,38 +115,139 @@ step = [
   {from="order", to="db", msg="o-78 filled", talk="Recording the fill.", say="Now the books are right.", data={db="o-78: filled 5 @ 242.00"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a trading app like Robinhood. Most traffic is price ticks pushed to traders' screens; a small part is orders, which are saved and passed to the exchange. Push the traffic as the market opens."
+rps = 10000
+flow = [
+  {name="Push a price tick to a screen", share=0.9, path=["prices", "push", "user"]},
+  {name="Place an order", share=0.06, path=["user", "gw", "order", "db"]},
+  {name="Send the order to the exchange", share=0.04, path=["order", "exch"]},
+]
+node = [
+  {id="prices", n=1, cap=100000},
+  {id="push", n=2, cap=12000},
+  {id="gw", n=1, cap=20000},
+  {id="order", n=2, cap=2000},
+  {id="db", n=1, cap=4000},
+  {id="exch", ms=20},
+]
+goal = [
+  {text="Handle **40,000** requests a second with p95 under **100 ms**.", rps=40000, p95=100, err=1},
+  {text="Push the **price push service** past 100%.", overload="push", hold=2, win="Each server pushes only the symbols its users watch, and coalesces ticks to a few per second per symbol."},
+  {text="Market open: **150,000** a second with under **1%** errors.", rps=150000, err=1},
+  {text="At **60,000** a second, **kill a server** and keep errors under **1%**.", rps=60000, killed=true, err=1, win="Clients reconnect to another push server and resubscribe to their symbols."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Clarify that we are a broker: we route orders to an exchange; we do not build the matching engine."
-functional = ["Users can see live prices for stocks they watch.", "Users can place market and limit orders.", "Users can cancel an open order and see their order status and holdings."]
-nonfunctional = ["Prices update on screen within a fraction of a second.", "Strong consistency for orders, cash and holdings: no lost or duplicated orders.", "Scale to 20 million users and millions of price ticks a second from the exchange."]
-out = ["Building the exchange or matching engine.", "Options, crypto and margin."]
-numbers = ["The market feed can be millions of updates a second, but users watch only a few symbols each. Fan-out is per symbol, then throttled per user.", "Orders are far fewer, maybe thousands a second at the open, but each must be exactly right."]
+intro = "This is Robinhood: a broker app, not an exchange. We stream prices and pass orders to the exchange, tracking each one until it fills. Money is involved, so orders must never be lost or duplicated."
+questions = [
+  {q="Do we match trades ourselves?", a="No; the exchange matches. We send orders and receive fills."},
+  {q="Which order types?", a="Market and limit orders; cancel is supported."},
+  {q="How live must prices be?", a="Under a second on screen."},
+  {q="How many users and symbols?", a="20 million users; about 10,000 symbols."},
+  {q="Do we need charts and history?", a="Basic charts; analytics are out of scope."},
+]
+functional = [
+  "Users can see live prices for stocks they watch.",
+  "Users can place market and limit orders, and cancel them.",
+  "Users can see the status of their orders and their holdings.",
+]
+nfr = [
+  {need="Live prices", target="On screen within 500 ms of the exchange", drives="One price feed consumer fans ticks out to push servers over WebSockets."},
+  {need="No lost or duplicate orders", target="Every order exactly once at the exchange", drives="Save the order before sending, with a client order ID the exchange uses to drop duplicates."},
+  {need="Correct balances", target="Cash and holdings always match fills", drives="Transactions in a relational database; reserve cash when an order is placed."},
+  {need="Recovery", target="No order stuck in an unknown state", drives="Reconcile with the exchange after a disconnect by client order ID."},
+  {need="Scale", target="20 million users; market-open spikes", drives="Push servers sized by connections; order path kept small and transactional."},
+]
+out = [
+  "Matching engine (the exchange does this).",
+  "Margin, options and crypto.",
+  "Tax reporting.",
+]
+capacity = [
+  {q="How many price ticks arrive?", calc="10,000 symbols; busy symbols tick up to 100 times a second.\nTotal feed: about 500,000 ticks a second at market open.", result="About half a million ticks a second into our feed consumer."},
+  {q="How many do we push?", calc="Coalesce to at most 2 updates a second per symbol per user.\n2 M users online × 10 watched symbols × 2 a second = 40 million pushes a second.", result="About 40 million small pushes a second across all push servers."},
+  {q="How many push servers?", calc="One server holds 100,000 connections and pushes about 2 million messages a second.\n2 M users ÷ 100,000 = 20 servers (40 M ÷ 2 M = 20 too).", result="About 20 push servers at market open, plus spares."},
+  {q="How many orders?", calc="20 M users, 5% trade on a day, 3 orders each = 3 M orders a day.\nHalf in the first hour: 1.5 M ÷ 3,600 ≈ 420 a second.", result="About 400 orders a second at open: modest, but each must be exactly right."},
+]
+numbers = [
+  "Prices are a fan-out problem; orders are a correctness problem.",
+  "Coalescing ticks per symbol cuts pushes by 50 times with no visible loss.",
+]
 
 [[walk.entities]]
 name = "Order"
-fields = "id (client order ID), user_id, symbol, side, qty, type, limit_price, state, filled_qty, avg_price"
-why = "The state machine: pending → sent → partially filled → filled / cancelled / rejected."
+field = [
+  {name="id", type="uuid, primary key", note="Also sent to the exchange as the client order ID."},
+  {name="user_id", type="bigint", note=""},
+  {name="symbol", type="text", note=""},
+  {name="side", type="enum: buy, sell", note=""},
+  {name="type", type="enum: market, limit", note=""},
+  {name="qty, limit_price", type="decimal", note=""},
+  {name="status", type="enum: new, sent, partially_filled, filled, cancelled, rejected", note=""},
+  {name="exchange_order_id", type="text, nullable", note="Set when the exchange acknowledges."},
+]
+
 [[walk.entities]]
 name = "Account"
-fields = "user_id, cash, held_cash, holdings"
+field = [
+  {name="user_id", type="bigint, primary key", note=""},
+  {name="cash", type="decimal", note=""},
+  {name="reserved_cash", type="decimal", note="Held for open buy orders."},
+]
+
 [[walk.entities]]
-name = "Quote"
-fields = "symbol, price, at"
+name = "Holding"
+field = [
+  {name="user_id, symbol", type="primary key", note=""},
+  {name="qty", type="decimal", note="Updated by fills, in a transaction with cash."},
+]
+
+[walk.store]
+pick = "PostgreSQL for orders, accounts and holdings; Kafka for the price feed; Redis for the latest price per symbol"
+why = "Orders and money need transactions and strong consistency. Prices are a high-volume stream where only the latest value matters."
+code = """BEGIN;
+UPDATE accounts SET cash = cash - 1000, reserved_cash = reserved_cash + 1000
+WHERE user_id = 7 AND cash >= 1000;      -- reserve, or fail
+INSERT INTO orders (id, user_id, symbol, side, type, qty, limit_price, status)
+VALUES ('o_1', 7, 'ACME', 'buy', 'limit', 10, 100, 'new');
+COMMIT;   -- then send to the exchange with client order id o_1"""
+
+[[walk.api]]
+method = "WS"
+path = "subscribe { symbols: [\"ACME\", \"GLBX\"] }"
+auth = "Signed-in user."
+response = "{ \"type\": \"tick\", \"symbol\": \"ACME\", \"price\": 101.25, \"ts\": 1764620103123 }"
+note = "At most about 2 ticks a second per symbol per user."
 
 [[walk.api]]
 method = "POST"
-path = "/orders"
-body = "{ \"symbol\": \"AAPL\", \"side\": \"buy\", \"qty\": 10, \"type\": \"market\" }"
-returns = "{ order_id, state }"
+path = "/v1/orders"
+auth = "Signed-in user. The order `id` from the app doubles as the idempotency key."
+body = "{ \"id\": \"o_1\", \"symbol\": \"ACME\", \"side\": \"buy\", \"type\": \"limit\", \"qty\": 10, \"limit_price\": 100 }"
+returns = "202 Accepted"
+response = "{ \"id\": \"o_1\", \"status\": \"new\" }"
+errors = [
+  {code="402", when="Not enough cash."},
+  {code="409", when="Same order ID already received; returns the existing order."},
+  {code="422", when="Market closed or symbol halted."},
+]
+
 [[walk.api]]
 method = "DELETE"
-path = "/orders/{id}"
-returns = "202 (cancel requested)"
+path = "/v1/orders/{id}"
+auth = "The order's owner."
+returns = "202 Accepted"
+note = "A cancel request; the order is cancelled only when the exchange confirms (it may already be filled)."
+
 [[walk.api]]
-method = "WS"
-path = "/prices?symbols=AAPL,TSLA"
-returns = "stream of { symbol, price }"
+method = "GET"
+path = "/v1/orders/{id}"
+auth = "The order's owner."
+returns = "200 OK"
+response = "{ \"id\": \"o_1\", \"status\": \"partially_filled\", \"filled_qty\": 4, \"avg_price\": 99.8 }"
 
 [[walk.hld]]
 title = "Stream prices per symbol"
@@ -193,6 +294,24 @@ name = "Hold funds when the order is placed"
 text = "Move the estimated cost from free cash to held cash in the same transaction as the order; release the difference on fill or cancel."
 sim = "order"
 
+[[walk.tradeoffs]]
+choice = "Sending orders"
+pick = "Save first, then send with a client order ID"
+over = "Send first, save after"
+why = "If we crash after sending, the saved order lets us ask the exchange about it by ID; nothing is lost and a resend is recognised as a duplicate."
+
+[[walk.tradeoffs]]
+choice = "Price updates"
+pick = "Coalesce to a few per second per symbol"
+over = "Forward every tick"
+why = "Humans cannot read 100 updates a second; coalescing cuts load about 50 times."
+
+[[walk.tradeoffs]]
+choice = "Consistency"
+pick = "Strong for orders and money, eventual for prices"
+over = "One rule for everything"
+why = "A price a few hundred milliseconds old is fine; a wrong balance is not."
+
 [walk.say]
 traps = ["Trying to build a matching engine.", "Pushing every tick to every user.", "Sending orders before recording them."]
 [[walk.say.plan]]
@@ -223,3 +342,23 @@ a = "The exchange keeps them open. We show them as `open` until filled or cancel
 [[walk.say.follow]]
 q = "What about a partial fill?"
 a = "The exchange sends several fill messages; each adds to filled_qty and adjusts the average price until the order is complete."
+
+[[walk.say.strong]]
+weak = "We send the order to the exchange."
+strong = "The order is saved with its client order ID and cash reserved in one transaction, then sent. If the connection drops, we ask the exchange for that ID on reconnect, so an order is never lost or doubled."
+
+[[walk.say.strong]]
+weak = "We push every price change to users."
+strong = "Ticks arrive at about 500,000 a second; each push server subscribes only to symbols its users watch and sends at most 2 updates a second per symbol."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Price streaming over WebSockets, an order service talking to the exchange, and an orders database."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Client order IDs and reconciliation, reserved cash in transactions, coalesced price fan-out, and an order state machine."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers market-open load, exchange outages, audit and regulatory records, and multi-region failover for orders."
