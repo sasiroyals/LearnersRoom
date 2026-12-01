@@ -1,0 +1,221 @@
+id = "metrics"
+title = "Metrics monitoring"
+like = "Datadog"
+level = "Hard"
+focus = "Time-series storage, ingestion, alerting"
+analogy = "Think of a hospital ward where every bed has a monitor. Each monitor writes a number every few seconds onto a long paper roll, one roll per patient and measurement. Nurses do not watch every roll; a small alarm on each roll beeps if the number stays too high for a few minutes. Old rolls are folded into hourly summaries so the archive does not fill the building."
+summary = "Collect numbers like CPU use, request counts and error rates from thousands of servers every few seconds, draw them on dashboards, and alert someone when something goes wrong. It is a firehose of small writes, a storage problem over time, and a watching problem."
+edge = [["agent", "ingest"], ["ingest", "kafka"], ["kafka", "tsdb"], ["kafka", "alert"], ["alert", "pager"], ["user", "query"], ["query", "tsdb"]]
+
+[[node]]
+id = "agent"
+label = "Server agents"
+kind = "client"
+x = 90
+y = 150
+note = "A small program on every server that gathers metrics and sends them in batches every 10 seconds."
+
+[[node]]
+id = "ingest"
+label = "Ingest service"
+kind = "service"
+x = 320
+y = 150
+note = "Accepts batches, checks them and writes them to the stream. Stateless, so it scales out easily."
+
+[[node]]
+id = "kafka"
+label = "Metrics stream"
+kind = "stream"
+x = 560
+y = 150
+note = "A buffer (for example Kafka) partitioned by metric and tags, so a burst never overwhelms storage."
+
+[[node]]
+id = "tsdb"
+label = "Time-series DB"
+kind = "db"
+x = 820
+y = 280
+note = "Stores (series, time, value), compressed. Recent data at full detail, older data rolled up to minute or hour averages."
+
+[[node]]
+id = "alert"
+label = "Alert evaluator"
+kind = "worker"
+x = 820
+y = 90
+note = "Checks alert rules against fresh data, such as `error rate above 5% for 5 minutes`."
+
+[[node]]
+id = "pager"
+label = "On-call pager"
+kind = "ext"
+x = 640
+y = 470
+note = "Wakes up the engineer on call (by push, SMS or phone)."
+
+[[node]]
+id = "user"
+label = "Engineer's dashboard"
+kind = "client"
+x = 90
+y = 420
+note = "Shows graphs of chosen metrics over time."
+
+[[node]]
+id = "query"
+label = "Query service"
+kind = "service"
+x = 380
+y = 420
+note = "Turns `p95 latency for checkout, last 7 days` into a read of the right series and resolution."
+
+# ---------- simulations ----------
+[[sim]]
+id = "ingest"
+title = "Send metrics"
+intro = "Server web-12 sends its latest numbers: CPU, memory and request count."
+outro = "One batched request carried many points. The stream absorbed it in a moment, and the database wrote it in compressed blocks."
+data = { tsdb = "cpu{host=web-12}: … 61, 63" }
+step = [
+  {from="agent", to="agent", msg="collect for 10 s", talk="Gathering numbers for 10 seconds before sending.", say="The agent batches points instead of sending each one.", code="cpu{host=web-12} 64 @ 10:00:10\nmem{host=web-12} 71 @ 10:00:10\nrequests{host=web-12,route=/cart} 380 @ 10:00:10"},
+  {from="agent", to="ingest", msg="POST batch (3 points)", talk="Here is my batch.", say="One request instead of hundreds.", ask={q="10,000 servers each send 300 metrics every 10 seconds. How many points a second is that?", options=["About 3,000", "About 300,000", "About 30 million"], answer=1, why="10,000 × 300 / 10 = 300,000 points a second. Batching keeps it to 1,000 requests a second."}},
+  {from="ingest", to="kafka", msg="append", talk="Into the stream.", say="The stream is a shock absorber: storage can catch up after a spike.", data={kafka="… web-12 batch"}},
+  {from="kafka", to="tsdb", msg="write series", talk="Adding 64 to web-12's CPU series.", say="Points from the same series sit together and compress very well, often to under 2 bytes each.", data={tsdb="cpu{host=web-12}: … 61, 63, 64"}},
+]
+
+[[sim]]
+id = "alert"
+title = "Raise an alert"
+intro = "The rule is: if the checkout error rate stays above 5% for 5 minutes, page the on-call engineer."
+outro = "The alert fired only after the problem lasted 5 minutes, so a single bad spike did not wake anyone up."
+data = { alert = "checkout errors > 5% for 5 min" }
+step = [
+  {from="kafka", to="alert", msg="errors{svc=checkout} 7%", talk="Checkout errors: 7%.", say="The evaluator reads fresh points from the stream, so it does not wait for the database.", data={alert="above 5% for 1 min"}},
+  {from="alert", to="alert", msg="still 7%… 5 minutes", talk="Still above 5%... for 5 minutes now.", say="It keeps state per rule: since when has the condition been true?", data={alert="above 5% for 5 min → FIRING"}, ask={q="Why wait 5 minutes instead of alerting on the first bad point?", options=["To avoid waking people for brief blips", "Because evaluation is slow"], answer=0, why="Short spikes are normal. A duration window keeps alerts meaningful."}},
+  {from="alert", to="pager", msg="page on-call: checkout errors 7%", talk="Waking up Nadia: checkout errors at 7%!", say="The pager service handles escalation if nobody responds.", data={pager="Nadia paged"}},
+]
+
+[[sim]]
+id = "dash"
+title = "Look at last month"
+intro = "Nadia opens a graph of checkout latency for the last 30 days."
+outro = "For 30 days, the query read hourly rollups, about 720 points instead of 260,000 raw ones, so the graph appeared instantly."
+data = { tsdb = "raw 10 s: last 2 days\n1 min: last 30 days\n1 h: forever" }
+step = [
+  {from="user", to="query", msg="latency{svc=checkout} 30d", talk="Checkout latency, last 30 days.", say="A dashboard query."},
+  {from="query", to="tsdb", msg="read 1 h rollups", talk="30 days? Hourly averages are plenty.", say="The query service picks the resolution that fits the time range.", ask={q="A graph is about 1,000 pixels wide. How detailed should 30 days of data be?", options=["Every 10-second point (260,000 points)", "About one point per hour (720 points)"], answer=1, why="You cannot draw more points than pixels. Rollups make long-range graphs fast and old data cheap to keep."}},
+  {from="tsdb", to="query", msg="720 points", talk="Here are 720 hourly points.", say="A small, fast read."},
+  {from="query", to="user", msg="graph", talk="Here is your graph.", say="Drawn instantly."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on collecting, graphing and alerting, and how long data is kept at what detail."
+functional = ["Servers send metrics (name, tags, value, time).", "Users can graph metrics over a time range, filtered and grouped by tags.", "Users can set alert rules and get paged when they fire."]
+nonfunctional = ["Ingest hundreds of thousands to millions of points a second.", "Alerts fire within about a minute.", "Dashboards load in about a second.", "Keep raw data for days and summaries for a year or more."]
+out = ["Logs and traces, beyond a mention.", "Anomaly detection with machine learning."]
+numbers = ["10,000 servers × 300 metrics ÷ 10 s = 300,000 points a second, about 26 billion a day.", "At around 2 bytes a point after compression, that is roughly 50 GB a day raw. Rollups shrink older data by 100 times or more."]
+
+[[walk.entities]]
+name = "Series"
+fields = "metric name + tags (host, service, route)"
+why = "Each unique combination is one series. Too many tag values (like user IDs) explode the number of series."
+[[walk.entities]]
+name = "Point"
+fields = "series_id, timestamp, value"
+[[walk.entities]]
+name = "AlertRule"
+fields = "query, threshold, duration, who to page"
+
+[[walk.api]]
+method = "POST"
+path = "/ingest"
+body = "[{ \"metric\": \"cpu\", \"tags\": {...}, \"value\": 64, \"ts\": ... }]"
+returns = "202"
+[[walk.api]]
+method = "GET"
+path = "/query?q=&from=&to="
+returns = "[{ series, points }]"
+[[walk.api]]
+method = "POST"
+path = "/alerts"
+body = "{ \"query\": \"...\", \"above\": 5, \"for\": \"5m\" }"
+returns = "AlertRule"
+
+[[walk.hld]]
+title = "Batch, buffer, store"
+text = ["**Agents** batch points; the **ingest service** writes them to a **stream**; the **time-series DB** stores them compressed."]
+sim = "ingest"
+[[walk.hld]]
+title = "Alert from the stream"
+text = ["The **alert evaluator** reads fresh points from the stream, tracks how long each rule has been breached, and pages."]
+sim = "alert"
+[[walk.hld]]
+title = "Query at the right resolution"
+text = ["The **query service** reads raw data for short ranges and rollups for long ones."]
+sim = "dash"
+
+[[walk.deep]]
+q = "Where do you store hundreds of thousands of points a second?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "A row per point in a normal SQL table"
+text = "Huge indexes, slow writes and expensive storage."
+[[walk.deep.option]]
+grade = "Strong"
+name = "A time-series database"
+text = "Groups points by series into time blocks, compresses timestamps and values (delta encoding), and writes append-only. Examples: Prometheus, InfluxDB, M3, or ClickHouse."
+sim = "ingest"
+
+[[walk.deep]]
+q = "How do you keep a year of data without a huge bill?"
+[[walk.deep.option]]
+grade = "Strong"
+name = "Rollups and tiered retention"
+text = "Keep raw points for a few days, 1-minute summaries for a month, 1-hour summaries for years. Store min, max, sum and count so averages stay correct."
+sim = "dash"
+
+[[walk.deep]]
+q = "How do you alert quickly and reliably?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Query the database for every rule every minute"
+text = "Thousands of rules become a heavy query load, and storage delays alerts."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Evaluate on the stream, with duration windows"
+text = "Evaluators consume the stream, partitioned by series, keep small state per rule, and fire only after the condition lasts. Alert on missing data too, so a dead server is noticed."
+sim = "alert"
+
+[walk.say]
+traps = ["One row per point in a normal database.", "Keeping full detail forever.", "Tags with unbounded values like user IDs.", "Alerting on single spikes."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Collect, graph, alert; volume, freshness, retention."
+line = "It is a write-heavy system: hundreds of thousands of small points a second, so batching and a time-series store are central."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Series, Point, AlertRule; ingest, query, alert APIs."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Agents, ingest, stream, time-series DB, alert evaluator, query service."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Storage and compression, rollups, alerting."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap volume and cost."
+
+[[walk.say.follow]]
+q = "What if the monitoring system itself goes down?"
+a = "Run a small, separate watcher that checks the monitoring pipeline and pages through a different path, so silence is never mistaken for health."
+[[walk.say.follow]]
+q = "How do you handle a server sending old data late?"
+a = "Accept points within a time window and write them into the right block; rollups for that period are recomputed or corrected."

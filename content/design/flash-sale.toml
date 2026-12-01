@@ -1,0 +1,218 @@
+id = "flash-sale"
+title = "Flash sale"
+like = ""
+level = "Hard"
+focus = "Traffic spikes, inventory counters, queues"
+analogy = "Think of a shop with 1,000 limited trainers and 200,000 people outside at 10:00. A bouncer lets people in at a steady pace and gives everyone else a numbered ticket. Inside, a single counter on the wall shows how many pairs are left, and the cashier takes one off with each sale, so nobody is ever sold a pair that does not exist."
+summary = "Sell a small stock of a popular item at a set time to a huge crowd who all arrive in the same second. Never sell more than you have, keep the site standing, and be fair to the crowd."
+edge = [["user", "cdn"], ["user", "gw"], ["gw", "room"], ["room", "order"], ["order", "stock"], ["order", "q"], ["q", "worker"], ["worker", "db"], ["worker", "stock"]]
+
+[[node]]
+id = "user"
+label = "Shoppers"
+kind = "client"
+x = 90
+y = 260
+note = "200,000 people who opened the page early and press Buy at exactly 10:00."
+
+[[node]]
+id = "cdn"
+label = "CDN"
+kind = "cdn"
+x = 300
+y = 90
+note = "Serves the product page, images and the countdown, so the crowd's page loads never reach our servers."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 300
+y = 290
+note = "Rate limits per user and bot checks, before anything else."
+
+[[node]]
+id = "room"
+label = "Waiting room"
+kind = "service"
+x = 300
+y = 460
+note = "Gives each shopper a place in line and lets people through to checkout at a rate the system can handle."
+
+[[node]]
+id = "order"
+label = "Order service"
+kind = "service"
+x = 560
+y = 290
+note = "Reserves one unit from the stock counter, then hands the order to a queue for payment and saving."
+
+[[node]]
+id = "stock"
+label = "Stock counter"
+kind = "cache"
+x = 560
+y = 100
+note = "A single Redis counter of units left. Decrementing it is atomic, so it can never go below zero by mistake."
+
+[[node]]
+id = "q"
+label = "Order queue"
+kind = "queue"
+x = 820
+y = 290
+note = "Reserved orders waiting to be paid for and written to the database, at a pace the database can take."
+
+[[node]]
+id = "worker"
+label = "Order workers"
+kind = "worker"
+x = 820
+y = 460
+note = "Take payment and save the order. If payment fails, they put the unit back in the counter."
+
+[[node]]
+id = "db"
+label = "Orders DB"
+kind = "db"
+x = 560
+y = 460
+note = "The permanent record of orders."
+
+# ---------- simulations ----------
+[[sim]]
+id = "rush"
+title = "10:00 — the rush"
+intro = "200,000 people press Buy at the same second. We have 1,000 pairs."
+outro = "The CDN took the page loads and the waiting room turned a wall of traffic into a steady line. Only a few thousand people a second reached checkout."
+data = { room = "line: empty", stock = "left: 1,000" }
+step = [
+  {from="user", to="cdn", msg="GET product page", talk="Is it 10:00 yet? Refresh! Refresh!", say="The page and countdown are static files served by the CDN. Refreshing costs us nothing.", ask={q="Where should 200,000 page refreshes go?", options=["Our servers", "The CDN"], answer=1, why="Static content from a CDN means the crowd's impatience never reaches the systems that matter."}},
+  {from="user", to="gw", msg="POST /buy × 200,000", talk="BUY! (times 200,000)", say="A huge spike in one second."},
+  {from="gw", to="room", msg="admit or queue", talk="One request per person; bots blocked. Everyone into the line.", say="Rate limits per user remove duplicate clicks and scripts."},
+  {from="room", to="room", msg="ticket #1 … #200,000", talk="You are number 5,312. About 2 minutes.", say="Each person gets a place in line, shown on their screen.", data={room="line: 200,000\nletting in 2,000 / s"}},
+  {from="room", to="order", msg="admit 2,000 / s", talk="Next 2,000, go to checkout.", say="Admission is paced to what checkout can handle. Once stock hits zero, the line is told it is sold out.", ask={q="What is the waiting room really doing?", options=["Selling faster", "Turning a spike into a steady flow the back end can handle"], answer=1, why="The back end handles 2,000 a second comfortably. The waiting room makes sure it never sees 200,000."}},
+]
+
+[[sim]]
+id = "buy"
+title = "Reserve, then pay"
+intro = "Jo reaches checkout. There are 3 pairs left. Two other shoppers arrive at the same instant."
+outro = "The atomic counter decided instantly who got the last pairs. Payment and saving happened afterwards through a queue, and a failed payment put its pair back."
+data = { stock = "left: 3" }
+step = [
+  {from="order", to="stock", msg="DECR stock → 2", talk="One pair for Jo, please.", say="An atomic decrement in Redis. Thousands of these a second are fine.", code="-- runs atomically in Redis\nif redis.call('GET', 'stock') > 0 then\n  return redis.call('DECR', 'stock')\nelse return -1 end", data={stock="left: 2 (jo)"}, ask={q="Two buyers read `1 left` at the same time and both subtract one. What prevents selling -1?", options=["Luck", "The check and decrement run as one atomic step"], answer=1, why="Redis runs the script as one operation, so the second buyer sees 0 and is refused."}},
+  {from="order", to="stock", msg="DECR → 1, DECR → 0", talk="Two more buyers: one pair each.", say="The other two get the last pairs.", data={stock="left: 0 (sold out)"}},
+  {from="order", to="q", msg="reserved: jo, …", talk="Jo has a reserved pair. Please take payment.", say="The slow part (payment and the database) goes to a queue.", data={q="jo, ana, li"}},
+  {from="q", to="worker", msg="jo", talk="Worker, process Jo's order.", say="Workers go at the database's pace."},
+  {from="worker", to="db", msg="INSERT order (jo)", talk="Payment OK. Saving Jo's order.", say="Saved permanently.", data={db="jo: 1 pair, paid"}},
+  {from="q", to="worker", msg="li", talk="Next: Li.", say="Another order."},
+  {from="worker", to="stock", msg="payment failed → INCR", talk="Li's card was declined. Putting the pair back.", say="The reservation is released so someone in line can buy it.", data={stock="left: 1"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on the limited stock, the start time, the size of the crowd, and what fair means (first come, first served, one per person)."
+functional = ["Users can view the sale item and buy it once the sale starts.", "Each user can buy at most one unit.", "Users are told quickly if they got one or it sold out."]
+nonfunctional = ["Never oversell: strong consistency on stock.", "Survive a 100× traffic spike at the start without falling over.", "Fair: roughly first come, first served; bots blocked.", "The rest of the shop stays up."]
+out = ["Shipping and returns.", "Building the payment system itself."]
+numbers = ["200,000 people in the first second, for 1,000 units. 99.5% of requests will end in `sold out`, so making that answer cheap matters.", "A Redis counter handles over 100,000 operations a second; the database for orders only needs to handle about 1,000 writes in total."]
+
+[[walk.entities]]
+name = "Sale"
+fields = "id, item_id, starts_at, stock"
+[[walk.entities]]
+name = "Reservation"
+fields = "user_id, sale_id, expires_at"
+why = "Unique per (user, sale) to enforce one per person."
+[[walk.entities]]
+name = "Order"
+fields = "id, user_id, sale_id, status"
+
+[[walk.api]]
+method = "POST"
+path = "/sales/{id}/buy"
+returns = "202 { place_in_line } or 409 sold out"
+[[walk.api]]
+method = "GET"
+path = "/sales/{id}/status"
+returns = "{ place, state (waiting/reserved/sold out/paid) }"
+
+[[walk.hld]]
+title = "Absorb the crowd"
+text = ["The **CDN** serves the page; the **gateway** rate-limits; the **waiting room** admits people at a steady rate."]
+sim = "rush"
+[[walk.hld]]
+title = "Reserve with an atomic counter"
+text = ["The **order service** decrements the **stock counter** atomically; zero means sold out."]
+sim = "buy"
+[[walk.hld]]
+title = "Pay and save through a queue"
+text = ["Reserved orders go through an **order queue** to **workers**, which take payment and release stock on failure."]
+sim = "buy"
+
+[[walk.deep]]
+q = "How do you never sell more than you have?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Read stock, then write stock - 1"
+text = "Two buyers read 1 at the same time and both buy: oversold."
+[[walk.deep.option]]
+grade = "Good"
+name = "Conditional update in the database"
+text = "`UPDATE … SET stock = stock - 1 WHERE stock > 0` is correct, but every buyer fights over one row lock."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Atomic counter in Redis, then the database"
+text = "An atomic script decrements only when above zero, at memory speed. Orders are then written durably; a reconciliation step makes sure the counter and orders agree."
+sim = "buy"
+
+[[walk.deep]]
+q = "How do you keep the site up during the spike?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Just add more servers"
+text = "Autoscaling is too slow for a one-second spike, and the database cannot scale that fast anyway."
+[[walk.deep.option]]
+grade = "Strong"
+name = "CDN, rate limits, waiting room, queue"
+text = "Static content at the edge, one request per user, a virtual queue that admits a steady rate, and asynchronous order processing. Pre-scale before the start time."
+sim = "rush"
+
+[[walk.deep]]
+q = "What if someone reserves and never pays?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Reservations expire"
+text = "Hold the unit for a few minutes; if payment does not complete, increment the counter and admit the next person in line."
+
+[walk.say]
+traps = ["Read-then-write stock checks.", "Letting the spike hit the database.", "Ignoring bots and duplicate clicks."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Limited stock, start time, crowd size, fairness."
+line = "Almost everyone will be told `sold out`, so I want that answer to be cheap and the few real orders to be exactly right."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Sale, Reservation, Order; buy and status."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "CDN, gateway limits, waiting room, atomic counter, order queue, workers."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Overselling, the spike, abandoned reservations."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap correctness and resilience."
+
+[[walk.say.follow]]
+q = "What if the Redis counter crashes?"
+a = "Run it with a replica and persistence; on failover, rebuild the count as stock minus confirmed and pending orders before admitting anyone else."
+[[walk.say.follow]]
+q = "How do you stop bots?"
+a = "Require sign-in and an account that existed before the sale, rate limit per account and device, and add a challenge when admitting from the waiting room."

@@ -1,0 +1,218 @@
+id = "online-chess"
+title = "Online chess"
+like = "Chess.com"
+level = "Medium"
+focus = "Matchmaking, game state, real-time moves"
+analogy = "Think of a chess club with a host at the door and a referee at every table. The host pairs up players of similar strength as they arrive. At the table, you never move the pieces yourself: you tell the referee your move, they check it is legal and that it is your turn, write it in the score sheet, then announce it to your opponent and press the clock."
+summary = "Players find an opponent of similar skill, play a live game with a clock, and see each other's moves instantly. The server is the referee: it checks every move, keeps the official board and clock, and lets players reconnect if their connection drops."
+edge = [["p1", "gw"], ["p2", "gw"], ["gw", "match"], ["match", "pool"], ["match", "game"], ["gw", "game"], ["game", "db"]]
+
+[[node]]
+id = "p1"
+label = "White's app"
+kind = "client"
+x = 90
+y = 120
+note = "Shows the board and clock, sends moves, and receives the opponent's moves over a WebSocket."
+
+[[node]]
+id = "p2"
+label = "Black's app"
+kind = "client"
+x = 90
+y = 420
+note = "The opponent, connected the same way."
+
+[[node]]
+id = "gw"
+label = "Connection gateway"
+kind = "gateway"
+x = 320
+y = 270
+note = "Holds players' WebSocket connections and routes each game's messages to the server running that game."
+
+[[node]]
+id = "match"
+label = "Matchmaker"
+kind = "service"
+x = 560
+y = 100
+note = "Pairs waiting players by rating and time control, widening the range the longer someone waits."
+
+[[node]]
+id = "pool"
+label = "Waiting pool"
+kind = "cache"
+x = 830
+y = 100
+note = "Players looking for a game, in a sorted set per time control, scored by rating."
+
+[[node]]
+id = "game"
+label = "Game server"
+kind = "service"
+x = 560
+y = 380
+note = "Holds each live game in memory: board, whose turn, both clocks. Checks every move and sends it on."
+
+[[node]]
+id = "db"
+label = "Games DB"
+kind = "db"
+x = 830
+y = 380
+note = "Every move as it is made, and finished games with the result. Used to rebuild a game if a server fails."
+
+# ---------- simulations ----------
+[[sim]]
+id = "match"
+title = "Find an opponent"
+intro = "Ali (rated 1500) wants a 5-minute game. Bea (1540) is already waiting."
+outro = "The matchmaker looked only at nearby ratings in a sorted set, found Bea at once, and created the game on a game server."
+data = { pool = "5 min: bea 1540, cy 1880, …" }
+step = [
+  {from="p1", to="gw", msg="find game 5+0", talk="I want a 5-minute game.", say="The request goes over Ali's open connection."},
+  {from="gw", to="match", msg="ali 1500, 5+0", talk="Ali, rated 1500, wants 5 minutes.", say="Passed to the matchmaker."},
+  {from="match", to="pool", msg="ratings 1400–1600?", talk="Anyone between 1400 and 1600 waiting for 5 minutes?", say="A range query on a sorted set by rating: fast even with thousands waiting.", ask={q="No one is in range for 20 seconds. What should happen?", options=["Ali waits forever", "Widen the range over time, say to 1300–1700"], answer=1, why="A fair game is good, but a game now is better than a perfect one never. Ranges widen with waiting time."}},
+  {from="pool", to="match", msg="bea 1540", talk="Bea, 1540.", say="A close match. Bea is removed from the pool atomically so nobody else grabs her.", data={pool="5 min: cy 1880, …"}},
+  {from="match", to="game", msg="create g7: ali (white) vs bea", talk="New game g7: Ali white, Bea black, 5 minutes each.", say="A game server takes ownership of g7.", data={game="g7: start position\nali 5:00, bea 5:00"}},
+  {from="game", to="gw", msg="g7 ready", talk="g7 is ready. Send both players here.", say="The gateway now routes both players' g7 messages to this server."},
+  {from="gw", to="p1", msg="game g7 vs bea", talk="Game on! You are white against Bea.", say="Both apps show the board (Bea is told too)."},
+]
+
+[[sim]]
+id = "move"
+title = "Make a move"
+intro = "It is Ali's turn in g7. He plays e4. Then he tries to sneak in a second move."
+outro = "The server checked turn and legality, saved the move, switched the clock and told Bea. The cheeky second move was refused, because the server's board is the only one that counts."
+data = { game = "g7: start position\nturn: white\nali 5:00, bea 5:00" }
+step = [
+  {from="p1", to="gw", msg="move e2e4", talk="Pawn to e4.", say="The app sends the move, not the whole board.", code="{ \"game\": \"g7\", \"move\": \"e2e4\", \"ply\": 1 }"},
+  {from="gw", to="game", msg="g7: e2e4", talk="A move for g7.", say="Routed to g7's server."},
+  {from="game", to="game", msg="legal? white's turn? ✓", talk="White's turn, and e4 is legal. Allowed.", say="The server runs the chess rules and updates its board and clocks.", data={game="g7: 1. e4\nturn: black\nali 4:58, bea 5:00 (running)"}, ask={q="Why does the server check the move instead of trusting the app?", options=["Apps can be modified to send illegal moves", "The app is too slow"], answer=0, why="Anything on a player's device can be tampered with. The server is the referee."}},
+  {from="game", to="db", msg="append g7 ply 1: e4", talk="Writing move 1 to the score sheet.", say="Each move is saved so the game survives a server crash.", data={db="g7: e4"}},
+  {from="game", to="gw", msg="to bea: e4, clocks", talk="Tell Bea: e4. Her clock is running.", say="Sent with both clock times so the apps stay in sync."},
+  {from="gw", to="p2", msg="e4", talk="Ali played e4. Your move!", say="Bea sees it in a few tens of milliseconds.", data={p2="1. e4 … your move"}},
+  {from="p1", to="gw", msg="move d2d4", talk="And d4, quickly!", say="Ali tries to move again."},
+  {from="gw", to="game", msg="g7: d2d4", talk="Another move for g7.", say="Routed."},
+  {from="game", to="gw", msg="rejected: not your turn", talk="No. It is Black's turn.", say="Refused; the board is unchanged."},
+]
+
+[[sim]]
+id = "reconnect"
+title = "A player's Wi-Fi drops"
+intro = "Bea's phone loses Wi-Fi for 10 seconds in the middle of g7. Her clock keeps running."
+outro = "The server's state was untouched; Bea's app fetched the board and clocks and carried on. If she had not come back before her clock ran out, she would have lost on time."
+data = { game = "g7: 1. e4 e5 2. Nf3\nturn: black\nbea 3:40 (running)" }
+step = [
+  {from="p2", to="p2", msg="connection lost", talk="Hello? Anyone?", say="Her app shows `reconnecting`. On the server, nothing is lost and her clock keeps ticking.", data={p2="reconnecting…"}},
+  {from="p2", to="gw", msg="reconnect: g7, last ply 2", talk="I am back. The last move I saw was move 2.", say="The app tells the server where it was.", ask={q="Who knows the true board and clocks while Bea is away?", options=["Bea's app", "The game server"], answer=1, why="The server holds the official state, so a player can drop and return, or even switch devices."}},
+  {from="gw", to="game", msg="sync g7 from ply 2", talk="Bea needs moves after 2.", say="Routed to g7's server."},
+  {from="game", to="gw", msg="moves: Nf3; bea 3:30", talk="She missed Nf3. Her clock shows 3:30.", say="Just the missed moves and the current clocks."},
+  {from="gw", to="p2", msg="sync", talk="Here is what you missed.", say="Bea is back in the game.", data={p2="2. Nf3 … your move (3:30)"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on matchmaking, live games with clocks, and reconnection. Ask about spectators and time controls."
+functional = ["Players can find an opponent of similar rating for a chosen time control.", "Players make moves that the opponent sees in real time, with a chess clock.", "Players can reconnect to a game in progress.", "Finished games are saved with their result, and ratings update."]
+nonfunctional = ["Moves arrive in under about 200 ms.", "The server enforces the rules and the clock; no cheating by modified apps.", "Scale to millions of games a day and about 100,000 at once."]
+out = ["Cheat detection by engine analysis, beyond a mention.", "Tournaments and puzzles."]
+numbers = ["100,000 live games with a move every few seconds is tens of thousands of messages a second: easy for in-memory game servers.", "A game is tiny: maybe 80 moves of a few bytes each."]
+
+[[walk.entities]]
+name = "Game"
+fields = "id, white, black, time_control, moves, clocks, status, result"
+[[walk.entities]]
+name = "Player"
+fields = "id, rating"
+[[walk.entities]]
+name = "QueueEntry"
+fields = "player_id, rating, time_control, joined_at"
+
+[[walk.api]]
+method = "POST"
+path = "/matchmaking"
+body = "{ \"time_control\": \"5+0\" }"
+returns = "202 (game arrives over the socket)"
+[[walk.api]]
+method = "WS"
+path = "/games/{id}"
+body = "send: { move, ply }"
+returns = "receive: { move, clocks } or { error }"
+
+[[walk.hld]]
+title = "Match by rating"
+text = ["The **matchmaker** finds a nearby rating in a sorted set and hands the game to a **game server**."]
+sim = "match"
+[[walk.hld]]
+title = "The server is the referee"
+text = ["Moves go to the **game server**, which checks turn and legality, saves the move, runs the clocks and forwards it."]
+sim = "move"
+[[walk.hld]]
+title = "Reconnect from server state"
+text = ["A returning player asks for moves after the last one they saw."]
+sim = "reconnect"
+
+[[walk.deep]]
+q = "Where should the rules and clock be enforced?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "In the apps, server just relays"
+text = "A modified app can make illegal moves or stop its own clock."
+[[walk.deep.option]]
+grade = "Strong"
+name = "On the game server"
+text = "The server is the single source of truth for board and clocks. Apps show a local clock for smoothness but the server's times are final."
+sim = "move"
+
+[[walk.deep]]
+q = "How do you route both players to the same game server?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Game ID to server mapping"
+text = "When a game is created, record which server owns it (or derive it by consistent hashing); gateways look it up and forward."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Plus recovery from the move log"
+text = "If a game server dies, another server rebuilds the game from the saved moves and clock times and takes ownership."
+sim = "reconnect"
+
+[[walk.deep]]
+q = "How do you match quickly and fairly?"
+[[walk.deep.option]]
+grade = "Strong"
+name = "Sorted set by rating, widening window"
+text = "Query a rating range around the player; widen it the longer they wait. Remove both players atomically when paired."
+sim = "match"
+
+[walk.say]
+traps = ["Trusting moves or clocks from the app.", "Polling for the opponent's move.", "Forgetting reconnection."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Matchmaking, live moves with clocks, reconnection."
+line = "The server is the referee: it owns the board and the clock, and players only send move requests."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Game, Player, QueueEntry; matchmaking call and a game socket."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Gateway with WebSockets, matchmaker and pool, game servers, games DB."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Authority, routing and failover, matchmaking."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap latency and fairness."
+
+[[walk.say.follow]]
+q = "How would you add spectators to a famous game?"
+a = "Publish each move to a channel for the game; spectators subscribe through the gateways, so thousands can watch without touching the game server."
+[[walk.say.follow]]
+q = "How do you account for network delay on the clock?"
+a = "Measure each player's round-trip time and do not charge them for the network part, within limits (often called lag compensation)."
