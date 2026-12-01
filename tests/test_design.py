@@ -6,7 +6,7 @@ import pytest
 
 DESIGN = Path(__file__).resolve().parent.parent / "content" / "design"
 CATALOG = tomllib.loads((DESIGN / "catalog.toml").read_text())["problem"]
-FILES = sorted(p for p in DESIGN.glob("*.toml") if p.name != "catalog.toml")
+FILES = sorted(p for p in DESIGN.glob("*.toml") if p.name not in ("catalog.toml", "glossary.toml"))
 KINDS = {"client", "lb", "gateway", "service", "cache", "db", "queue", "store", "cdn", "worker", "search", "ext", "stream"}
 GRADES = {"Weak", "Good", "Strong"}
 
@@ -43,8 +43,20 @@ def test_problem(path):
         for st in s["step"]:
             assert st["from"] in nodes, st
             assert st.get("say"), st
+            for box in st.get("data", {}):
+                assert box in nodes, f"{s['id']}: data for unknown box {box}"
+            if "ask" in st:
+                a = st["ask"]
+                assert a["q"] and len(a["options"]) >= 2 and 0 <= a["answer"] < len(a["options"]) and a["why"], st
+            if "who" in st:
+                assert st["who"] in nodes
             if st.get("to") and st["to"] != st["from"]:
                 assert frozenset((st["from"], st["to"])) in edges, f"{s['id']}: no edge {st['from']} - {st['to']}"
+        for box in s.get("data", {}):
+            assert box in nodes, f"{s['id']}: data for unknown box {box}"
+    assert d.get("analogy"), "every problem needs an everyday comparison"
+    assert all(st.get("talk") for s in d["sim"] for st in s["step"]), "every step needs a talk line"
+    assert sum(1 for s in d["sim"] for st in s["step"] if "ask" in st) >= 2, "at least two guess questions"
     w = d["walk"]
     assert w["req"]["functional"] and w["req"]["nonfunctional"]
     assert w["entities"] and w["api"] and w["hld"] and w["deep"] and w["say"]["plan"]

@@ -1,10 +1,18 @@
 /* 12-design.js: System Design mode. A list of interview problems, and for each one a live step-through
    simulation of requests moving through the architecture, next to an interview walkthrough.
    Problems are data (content/design/*.toml, injected by build.py as SD_CATALOG and SD_PROBLEMS). */
-const sd = { view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null };
+const sd = { view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false };
+const SD_GRADE = {Weak:0, Good:1, Strong:2};
 const SD_SECTIONS = [['req','Requirements'],['api','Entities and API'],['hld','Design'],['deep','Deep dives'],['say','Interview plan']];
 const SD_KIND = {client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
 const SD_W = 1000, SD_H = 520, NW = 150, NH = 62;
+/* glossary terms become word-boundary patterns, longest first so `API gateway` wins over `API` */
+const sdRx = (ms, fl)=> ms.length ? new RegExp('(^|[^A-Za-z0-9])(' + ms.map(m=>m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')(?![A-Za-z0-9])', fl) : null;
+/* glossary spellings: ALL-CAPS ones (GET, TTL, CDN) must match exactly, so the verb `get` is not mistaken for GET */
+SD_GLOSSARY.forEach(g=>{ const ms = g.match||[g.term], up = ms.filter(m=>m===m.toUpperCase() && /[A-Z]/.test(m)), lo = ms.filter(m=>!up.includes(m));
+  const a = sdRx(up, ''), b = sdRx(lo, 'i'); g.re = { test: t => !!((a && a.test(t)) || (b && b.test(t))) }; });
+let sdResizeT = 0;
+window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = setTimeout(()=>{ if(mode==='design' && sd.view==='prob' && !sd.pending) sdGo(sd.k, false); }, 150); });
 
 /* `code` and **bold** inside content strings */
 function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
@@ -34,7 +42,7 @@ function renderDesign(){
 }
 
 function sdOpen(id, sim=0){
-  sd.view = 'prob'; sd.id = id; sd.sim = sim; sd.k = 0; sd.sec = 0; sd.sel = null;
+  sd.view = 'prob'; sd.id = id; sd.sim = sim; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
   store.set('lr.sd.last', id);
   renderDesign();
   const s = $('#sd'); if(s) s.scrollTop = 0;
@@ -72,15 +80,15 @@ function sdRenderProb(){
   root.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=> sdScenario(+b.dataset.scen));
   root.querySelectorAll('[data-sec]').forEach(b=> b.onclick = ()=>{ sd.sec = +b.dataset.sec; sdRenderWalk(); });
   $('#sd-fw').onclick = ()=>{ sdPause(); sdGo(sd.k+1, true); };
-  $('#sd-bk').onclick = ()=>{ sdPause(); sdGo(sd.k-1, false); };
-  $('#sd-restart').onclick = ()=>{ sdPause(); sdGo(0, false); };
+  $('#sd-bk').onclick = ()=>{ sdPause(); if(sd.pending){ sd.pending = 0; return sdGo(sd.k, false); } sdGo(sd.k-1, false); };
+  $('#sd-restart').onclick = sdRestart;
   $('#sd-play').onclick = ()=> sd.play ? sdPause() : sdPlay();
   sdGo(sd.k, false);
   sdRenderWalk();
 }
 
 function sdScenario(j, play){
-  sdStop(); sd.sim = j; sd.k = 0;
+  sdStop(); sd.sim = j; sd.k = 0; sd.pending = 0;
   document.querySelectorAll('#sd [data-scen]').forEach(b=>{ const on = +b.dataset.scen===j; b.setAttribute('aria-pressed', on); b.setAttribute('aria-selected', on); });
   sdGo(0, false); sdSyncPlay();
   if(play) sdPlay();
@@ -89,7 +97,7 @@ function sdPlay(){
   const S = sdProb().sim[sd.sim];
   if(sd.k >= S.step.length) sdGo(0, false);
   sdGo(sd.k+1, true);
-  sd.play = setInterval(()=>{ if(sd.k >= S.step.length) return sdPause(); sdGo(sd.k+1, true); }, RM ? 2600 : 2900);
+  sd.play = setInterval(()=>{ if(sd.k >= S.step.length || sd.pending) return sdPause(); sdGo(sd.k+1, true); }, RM ? 3200 : 3600);
   sdSyncPlay();
 }
 function sdPause(){ if(sd.play){ clearInterval(sd.play); sd.play = null; } sdSyncPlay(); }
@@ -99,29 +107,79 @@ function sdSyncPlay(){ const b = $('#sd-play'); if(b) b.textContent = sd.play ? 
 function sdState(S, k){
   const P = sdProb();
   const shown = new Set(S.start || P.node.map(n=>n.id));
-  const used = new Map();
-  for(let i=0;i<k;i++){ const st = S.step[i]; (st.add||[]).forEach(a=>shown.add(a)); if(st.to && st.from!==st.to) used.set(sdKey(st.from,st.to), st); }
-  return {shown, used};
+  const used = new Map(), data = Object.assign({}, S.data || {});
+  for(let i=0;i<k;i++){ const st = S.step[i]; (st.add||[]).forEach(a=>shown.add(a)); if(st.to && st.from!==st.to) used.set(sdKey(st.from,st.to), st);
+    Object.entries(st.data||{}).forEach(([id,v])=>{ if(v==='') delete data[id]; else data[id] = v; }); }
+  return {shown, used, data};
 }
 const sdKey = (a,b)=> a<b ? a+'|'+b : b+'|'+a;
 
+const sdAkey = (k)=> sd.id+'|'+sd.sim+'|'+k;
 function sdGo(k, animate){
   const P = sdProb(), S = P.sim[sd.sim], n = S.step.length;
-  sd.k = Math.max(0, Math.min(n, k));
+  k = Math.max(0, Math.min(n, k));
   if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; }
+  /* a question before this step: ask it first, and only move on once it is answered */
+  const nx = S.step[k-1];
+  if(k === sd.k+1 && nx && nx.ask && !(sdAkey(k) in sd.answers)){ sd.pending = k; sdPause(); return sdAsk(S, nx); }
+  sd.pending = 0; sd.k = k;
   const st = sd.k ? S.step[sd.k-1] : null;
   sdDraw(S, st, animate && !RM);
   const cap = $('#sd-cap');
-  cap.innerHTML = st
-    ? `<div class="sd-count">Step <b>${sd.k}</b> of ${n}${st.to && st.from!==st.to ? ` · <span class="sd-hop">${esc(sdLabel(st.from))} → ${esc(sdLabel(st.to))}</span>` : ` · <span class="sd-hop">${esc(sdLabel(st.from))}</span>`}</div><p>${sdFmt(st.say)}</p>${st.code?`<pre class="sd-code">${esc(st.code)}</pre>`:''}`
-    : `<div class="sd-count">${esc(S.title)} · ${n} steps</div><p>${sdFmt(S.intro || 'Press Next to send the first request.')}</p>`;
-  if(sd.k===n && n){ cap.innerHTML += `<p class="sd-done">${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>`; }
-  $('#sd-bk').disabled = sd.k===0; $('#sd-restart').disabled = sd.k===0;
-  $('#sd-fw').disabled = sd.k===n;
-  $('#sd-fw').textContent = sd.k===0 ? 'Start' : 'Next';
-  $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span></button></li>`).join('');
+  if(st){
+    const words = sdWords(S, sd.k);
+    cap.innerHTML = `<div class="sd-count">Step <b>${sd.k}</b> of ${n}${st.to && st.from!==st.to ? ` · <span class="sd-hop">${esc(sdLabel(st.from))} → ${esc(sdLabel(st.to))}</span>` : ` · <span class="sd-hop">${esc(sdLabel(st.from))}</span>`}</div>`
+      + (st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
+      + (st.talk ? `<p class="sd-talk"><b>${esc(sdLabel(st.who||st.from))}:</b> ${sdFmt(st.talk)}</p>` : '')
+      + `<p>${sdFmt(st.say)}</p>${st.code?`<pre class="sd-code">${esc(st.code)}</pre>`:''}`
+      + (words.length ? `<dl class="sd-words"><span class="sd-words-h">Words to know</span>${words.map(([t,d])=>`<div><dt>${esc(t)}</dt><dd>${sdFmt(d)}</dd></div>`).join('')}</dl>` : '');
+  } else {
+    cap.innerHTML = `<div class="sd-count">${esc(S.title)} · ${n} steps${sdAsks(S) ? ` · ${sdAsks(S)} guesses along the way` : ''}</div><p>${sdFmt(S.intro || 'Press Start to send the first request.')}</p>`
+      + (P.analogy && sd.sim===0 ? `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>` : '');
+  }
+  if(sd.k===n && n){
+    const asks = S.step.map((s,i)=>s.ask ? sd.answers[sdAkey(i+1)] : undefined).filter(v=>v!==undefined);
+    const right = S.step.filter((s,i)=>s.ask && sd.answers[sdAkey(i+1)]===s.ask.answer).length;
+    cap.innerHTML += `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>`;
+  }
+  sdButtons(n);
+  $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask?'<span class="sd-q" title="A question to guess">?</span>':''}</button></li>`).join('');
   $('#sd-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ sdPause(); sdGo(+b.dataset.k, +b.dataset.k===sd.k+1); });
-  const on = $('#sd-steps li.on'); if(on && on.scrollIntoView && !animate) on.scrollIntoView({block:'nearest'});
+  sdReveal();
+}
+/* keep the diagram and the words about it on screen together */
+function sdReveal(){
+  const cap = $('#sd-cap'), cv = $('#sd-canvas'), pane = $('.sd-sim'); if(!cap || !cv || !pane || innerWidth<=980) return;
+  const pr = pane.getBoundingClientRect(), ctl = $('.sd-ctl').getBoundingClientRect().height;
+  const top = cv.getBoundingClientRect().top - pr.top, bottom = cap.getBoundingClientRect().bottom - pr.top;
+  if(bottom > pane.clientHeight - ctl) pane.scrollTop += Math.min(top - 8, bottom - (pane.clientHeight - ctl) + 8);
+}
+function sdButtons(n){
+  $('#sd-bk').disabled = sd.k===0 && !sd.pending; $('#sd-restart').disabled = sd.k===0 && !sd.pending;
+  $('#sd-fw').disabled = sd.k===n || !!sd.pending;
+  $('#sd-fw').textContent = sd.k===0 ? 'Start' : 'Next';
+}
+function sdAsks(S){ return S.step.filter(s=>s.ask).length; }
+/* Guess first: the question replaces the caption, with the diagram frozen just before the step. */
+function sdAsk(S, st){
+  const A = st.ask, cap = $('#sd-cap');
+  cap.innerHTML = `<div class="sd-ask"><div class="sd-ask-h">Guess before you look</div><p class="sd-ask-q">${sdFmt(A.q)}</p><div class="sd-ask-opts">${A.options.map((o,i)=>`<button type="button" class="sd-opt-btn" data-a="${i}">${sdFmt(o)}</button>`).join('')}</div></div>`;
+  cap.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=>{ sd.answers[sdAkey(sd.pending)] = +b.dataset.a; const k = sd.pending; sd.pending = 0; sdGo(k, true); });
+  sdButtons(S.step.length);
+  const f = cap.querySelector('[data-a]'); if(f) f.focus({preventScroll:true});
+  sdReveal();
+}
+function sdAskResult(st, pick){
+  const A = st.ask, ok = pick===A.answer;
+  return `<div class="sd-ask-res ${ok?'ok':'no'}"><b>${ok?'Right.':'Not quite.'}</b> ${ok?'':`You picked “${sdFmt(A.options[pick])}”. The answer is “${sdFmt(A.options[A.answer])}”. `}${sdFmt(A.why||'')}</div>`;
+}
+/* Glossary terms that appear in this step's text and were not already explained earlier in the scenario. */
+function sdWords(S, k){
+  if(typeof SD_GLOSSARY==='undefined') return [];
+  const seen = new Set(), text = st => (st.say||'')+' '+(st.talk||'')+' '+(st.msg||'');
+  const find = t => SD_GLOSSARY.filter(g=> g.re.test(t));
+  for(let i=0;i<k-1;i++) find(text(S.step[i])).forEach(g=>seen.add(g.term));
+  return find(text(S.step[k-1])).filter(g=>!seen.has(g.term)).slice(0,3).map(g=>[g.term, g.means]);
 }
 function sdLabel(id){ const n = sdProb().node.find(n=>n.id===id); return n ? n.label : id; }
 
@@ -143,7 +201,8 @@ function sdShape(n){
 }
 
 function sdDraw(S, st, animate){
-  const P = sdProb(), {shown, used} = sdState(S, sd.k);
+  const P = sdProb(), {shown, used, data} = sdState(S, sd.k);
+  const changed = new Set(st ? Object.keys(st.data||{}) : []);
   const N = Object.fromEntries(P.node.map(n=>[n.id,n]));
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
@@ -161,6 +220,13 @@ function sdDraw(S, st, animate){
     const cls = [hot.has(n.id)?'hot':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
     h += `<g class="sd-node ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}">${sdShape(n)}<text class="sd-lbl" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?7:4)}">${esc(n.label)}</text><text class="sd-kind" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?24:21)}">${esc(SD_KIND[n.kind]||n.kind)}</text></g>`;
   });
+  /* what each box is holding right now: a counter value, a row, a cache entry */
+  P.node.forEach(n=>{
+    if(!shown.has(n.id) || !data[n.id]) return;
+    const lines = String(data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8;
+    const y = n.y+NH/2+(n.kind==='db'?2:6);
+    h += `<g class="sd-data${changed.has(n.id)?' fresh':''}"><rect x="${n.x-w/2}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${n.x}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
+  });
   /* the message of the current step: a packet on the edge, or a note under a box that is working */
   if(st){
     const A = N[st.from], B = st.to ? N[st.to] : null;
@@ -168,17 +234,21 @@ function sdDraw(S, st, animate){
       const p = sdClip(A,B), q = sdClip(B,A);
       h += `<line class="sd-flow" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" marker-end="url(#sd-ah)"/>`;
       const mx = (p.x+q.x)/2, my = (p.y+q.y)/2, vert = Math.abs(q.x-p.x) < Math.abs(q.y-p.y);
-      h += `<g class="sd-work" transform="translate(${mx},${my})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
+      h += `<g class="sd-work" id="sd-chip" transform="translate(${animate?p.x:mx},${animate?p.y:my})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
       if(animate) h += `<circle class="sd-dot" id="sd-pkt" r="7" cx="${p.x}" cy="${p.y}"/>`;
       fly = [p, q];
     } else if(st.msg){
-      h += `<g class="sd-work" transform="translate(${A.x},${A.y+NH/2+18})">${sdTag(st.msg, 0)}</g>`;
+      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-NH/2-22})">${sdTag(st.msg, 0)}</g>`;
     }
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = h + `<div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><p class="sd-hint">Click any box to see what it does.</p>`;
+  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><p class="sd-hint">Click any box to see what it does.</p>`;
   if(fly) sdFly(fly[0], fly[1]);
+  sdBubble(st, N, animate);
+  /* on narrow screens the diagram scrolls sideways: keep the action in view */
+  if(st && c.scrollWidth > c.clientWidth + 4){ const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x)/2 / SD_W * c.scrollWidth;
+    c.scrollTo({left: Math.max(0, mid - c.clientWidth/2), behavior: animate ? 'smooth' : 'auto'}); }
   c.querySelectorAll('[data-node]').forEach(g=>{ const f = ()=>{ sd.sel = sd.sel===g.dataset.node ? null : g.dataset.node; sdDraw(S, st, false); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
   if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
@@ -189,12 +259,39 @@ function sdTag(msg, dir, side){
   const w = Math.min(380, t.length*8.4+20), y = dir>0 ? 14 : dir<0 ? -36 : -13, x = side ? 12 : -w/2;
   return `<rect x="${x}" y="${y}" width="${w}" height="26" rx="6"/><text x="${x+w/2}" y="${y+18}">${esc(t)}</text>`;
 }
+/* The box doing the work says what it is doing, in a speech bubble placed above or below it. */
+function sdBubble(st, N, animate){
+  const b = $('#sd-bubble'); if(!b || !st || !st.talk) return;
+  const who = st.who || st.from, n = N[who], stage = b.parentElement, svg = stage.querySelector('svg'), g = stage.querySelector(`[data-node="${who}"]`);
+  if(!n || !svg || !g) return;
+  b.innerHTML = `<b>${esc(n.label)}</b>${sdFmt(st.talk)}`; b.hidden = false;
+  const sr = stage.getBoundingClientRect(), r = g.getBoundingClientRect();
+  const bw = Math.min(250, sr.width - 16); b.style.width = bw + 'px';
+  const bh = b.offsetHeight, cx = r.left - sr.left + r.width/2;
+  const clampX = x=> Math.max(8, Math.min(sr.width - bw - 8, x)), cy = r.top - sr.top + r.height/2;
+  /* try above, below, right and left of the box; pick the spot that covers the least of the other boxes, labels and (above all) fresh data */
+  const others = [...stage.querySelectorAll('.sd-node, .sd-data, .sd-work')].filter(e=>e!==g).map(e=>({r:e.getBoundingClientRect(), w:e.classList.contains('fresh')||e.classList.contains('sd-work') ? 6 : e.classList.contains('hot') ? 4 : 1}));
+  const cover = (x,y)=> others.reduce((a,o)=>{ const ox = Math.max(0, Math.min(x+bw, o.r.right-sr.left) - Math.max(x, o.r.left-sr.left)), oy = Math.max(0, Math.min(y+bh, o.r.bottom-sr.top) - Math.max(y, o.r.top-sr.top)); return a + ox*oy*o.w; }, 0);
+  const cands = [
+    ['above', clampX(cx - bw/2), r.top - sr.top - bh - 10],
+    ['below', clampX(cx - bw/2), r.bottom - sr.top + 10],
+    ['right', r.right - sr.left + 12, cy - bh/2],
+    ['left', r.left - sr.left - bw - 12, cy - bh/2],
+  ].filter(([,x,y])=> x >= 0 && x + bw <= sr.width && y >= 0 && y + bh <= sr.height);
+  const [side, left, top] = (cands.length ? cands : [['below', clampX(cx - bw/2), r.bottom - sr.top + 10]]).map(c=>[...c, cover(c[1],c[2])]).sort((a,c)=> a[3]-c[3])[0];
+  b.style.left = left + 'px'; b.style.top = top + 'px';
+  b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, cx - left)) + 'px');
+  b.style.setProperty('--tail-y', Math.max(14, Math.min(bh-14, cy - top)) + 'px');
+  b.dataset.side = side;
+  if(animate) b.classList.add('pop');
+}
 /* A dot travels the edge from sender to receiver, then fades out at the arrowhead. */
 function sdFly(p, q){
-  const g = $('#sd-pkt'); if(!g) return;
-  const t0 = performance.now(), D = 800;
+  const g = $('#sd-pkt'), chip = $('#sd-chip'); if(!g) return;
+  const t0 = performance.now(), D = 1100;
   const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
     g.setAttribute('cx', p.x+(q.x-p.x)*e); g.setAttribute('cy', p.y+(q.y-p.y)*e);
+    if(chip){ const c = Math.min(e*2, 1)*.5; chip.setAttribute('transform', `translate(${p.x+(q.x-p.x)*c},${p.y+(q.y-p.y)*c})`); }
     if(k<1) sd.anim = requestAnimationFrame(tick); else { sd.anim = null; g.classList.add('gone'); } };
   sd.anim = requestAnimationFrame(tick);
 }
@@ -224,24 +321,36 @@ function sdRenderWalk(){
     h += `<p class="sd-lead">Build the design one requirement at a time. Each step below adds only what that requirement needs, and you can watch the request path in the simulation.</p>`;
     h += W.hld.map((s,i)=>`<div class="sd-hld"><div class="sd-hld-h"><span class="sd-n">${i+1}</span><h3>${esc(s.title)}</h3></div>${(s.text||[]).map(p=>`<p>${sdFmt(p)}</p>`).join('')}${s.sim?sdWatch(s.sim):''}</div>`).join('');
   } else if(key==='deep'){
-    h += `<p class="sd-lead">The interviewer will push on the hardest parts. For each one, show that you know the weaker options and why the stronger one wins.</p>`;
-    h += W.deep.map((d,i)=>`<div class="sd-deep"><h3>${i+1}. ${esc(d.q)}</h3>${d.why?`<p class="sd-mini">${sdFmt(d.why)}</p>`:''}<div class="sd-opts">` +
-      d.option.map(o=>`<div class="sd-opt g-${o.grade.toLowerCase()}"><div class="sd-opt-h"><span class="sd-grade">${esc(o.grade)}</span><b>${esc(o.name)}</b></div><p>${sdFmt(o.text)}</p>${o.sim?sdWatch(o.sim):''}</div>`).join('') + `</div></div>`).join('');
+    h += `<p class="sd-lead">The interviewer will push on the hardest parts. For each question, pick the approach you would choose before you read the answers.</p>`;
+    h += W.deep.map((d,i)=>{
+      const pk = sd.id+'|'+i, pick = sd.deepPick[pk], multi = d.option.length > 1;
+      const head = `<div class="sd-deep"><h3>${i+1}. ${esc(d.q)}</h3>${d.why?`<p class="sd-mini">${sdFmt(d.why)}</p>`:''}`;
+      if(multi && pick===undefined){
+        const order = d.option.map((o,j)=>j).sort((a,b)=> ((a*7+i*3)%5) - ((b*7+i*3)%5));
+        return head + `<div class="sd-pick"><span class="sd-pick-h">Which would you choose?</span>${order.map(j=>`<button type="button" class="sd-opt-btn" data-deep="${i}" data-o="${j}">${esc(d.option[j].name)}</button>`).join('')}<button type="button" class="link-btn sd-pick-skip" data-deep="${i}" data-o="-1">Just show me</button></div></div>`;
+      }
+      const best = d.option.reduce((b,o,j)=> SD_GRADE[o.grade] > SD_GRADE[d.option[b].grade] ? j : b, 0);
+      const verdict = !multi || pick<0 ? '' : pick===best ? `<p class="sd-ask-res ok"><b>Good call.</b> That is the strongest answer here.</p>` : `<p class="sd-ask-res no"><b>Close, but there is a stronger option.</b> Read why below.</p>`;
+      return head + verdict + `<div class="sd-opts">` + d.option.map((o,j)=>`<div class="sd-opt g-${o.grade.toLowerCase()}${multi && j===pick?' picked':''}"><div class="sd-opt-h"><span class="sd-grade">${esc(o.grade)}</span><b>${esc(o.name)}</b>${multi && j===pick?'<span class="sd-yours">your pick</span>':''}</div><p>${sdFmt(o.text)}</p>${o.sim?sdWatch(o.sim):''}</div>`).join('') + `</div></div>`;
+    }).join('');
   } else if(key==='say'){
     h += `<p class="sd-lead">A typical round is 45 minutes. Here is how to spend it on this problem, and what to say at each step.</p><ol class="sd-plan">` +
       W.say.plan.map(s=>`<li><div class="sd-plan-h"><b>${esc(s.title)}</b><span>${esc(s.time)}</span></div><p>${sdFmt(s.text)}</p>${s.line?`<blockquote>${sdFmt(s.line)}</blockquote>`:''}</li>`).join('') + `</ol>`;
     if(W.say.follow) h += `<h3 class="desc-h">Follow-up questions to expect</h3><div class="sd-qa">` + W.say.follow.map(f=>`<details><summary>${sdFmt(f.q)}</summary><p>${sdFmt(f.a)}</p></details>`).join('') + `</div>`;
     if(W.say.traps) h += `<h3 class="desc-h">Common mistakes</h3>${sdList(W.say.traps,'traps')}`;
   }
-  const body = $('#sd-body'); body.innerHTML = h; body.scrollTop = 0;
+  const body = $('#sd-body'), keep = sd.keepScroll; body.innerHTML = h; if(!keep) body.scrollTop = 0;
+  body.querySelectorAll('[data-deep]').forEach(b=> b.onclick = ()=>{ const y = body.scrollTop; sd.deepPick[sd.id+'|'+b.dataset.deep] = +b.dataset.o; sd.keepScroll = true; sdRenderWalk(); sd.keepScroll = false; body.scrollTop = y; });
   body.querySelectorAll('[data-watch]').forEach(b=> b.onclick = ()=>{ sdScenario(+b.dataset.watch, true); const c = $('#sd-canvas'); if(c && innerWidth<=980) c.scrollIntoView({behavior:RM?'auto':'smooth', block:'center'}); });
 }
 
+/* Restart also clears this scenario's guesses, so the questions come back. */
+function sdRestart(){ sdPause(); Object.keys(sd.answers).forEach(k=>{ if(k.startsWith(sd.id+'|'+sd.sim+'|')) delete sd.answers[k]; }); sd.pending = 0; sdGo(0, false); }
 /* keyboard: arrows step, R restarts */
 function sdKeys(e){
   if(sd.view!=='prob' || e.altKey||e.ctrlKey||e.metaKey) return;
   if(e.target.closest && e.target.closest('input, textarea, summary')) return;
   if(e.key==='ArrowRight'){ e.preventDefault(); sdPause(); sdGo(sd.k+1, true); }
-  else if(e.key==='ArrowLeft'){ e.preventDefault(); sdPause(); sdGo(sd.k-1, false); }
-  else if(e.key==='r'||e.key==='R'){ sdPause(); sdGo(0, false); }
+  else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#sd-bk').click(); }
+  else if(e.key==='r'||e.key==='R'){ sdRestart(); }
 }

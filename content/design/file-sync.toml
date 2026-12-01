@@ -3,8 +3,9 @@ title = "File storage and sync"
 like = "Dropbox"
 level = "Medium"
 focus = "Large uploads, presigned URLs, change sync"
+analogy = "Think of a library that stores books in numbered chapters. When you hand in a new edition where only chapter 37 changed, the librarian only takes chapter 37 from you, because the other 99 chapters are already on the shelf. Every reader's copy is then updated by checking a list of `what changed since you last visited`."
 summary = "Upload files of any size, download them anywhere, and keep every device in sync automatically. The key ideas: file bytes never pass through our servers, big files move in chunks, and devices ask only for what changed."
-edge = [["laptop","gw"],["phone","gw"],["gw","meta"],["meta","db"],["laptop","store"],["phone","store"],["store","meta"]]
+edge = [["laptop", "gw"], ["phone", "gw"], ["gw", "meta"], ["meta", "db"], ["laptop", "store"], ["phone", "store"], ["store", "meta"]]
 
 [[node]]
 id = "laptop"
@@ -54,215 +55,104 @@ x = 550
 y = 440
 note = "Object storage such as Amazon S3. Holds the chunks, named by their hash. It is built for huge amounts of data and lets clients upload and download directly with presigned URLs."
 
+# ---------- simulations ----------
+# step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
+# data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
+
 [[sim]]
 id = "upload"
 title = "Upload a file"
 intro = "You save `report.pdf` (12 MB) into your synced folder on the laptop."
 outro = "12 MB went straight from the laptop to storage. Our servers handled a few small JSON requests, which is why this design scales to petabytes."
-[[sim.step]]
-from = "laptop"
-to = "laptop"
-msg = "split into 3 chunks, hash each"
-say = "The app splits the file into 4 MB chunks and computes a fingerprint (SHA-256) of each. The fingerprints identify the chunks."
-code = "report.pdf  12 MB\n  chunk 1  a1f3...\n  chunk 2  9be0...\n  chunk 3  44c7..."
-[[sim.step]]
-from = "laptop"
-to = "gw"
-msg = "POST /files"
-say = "It sends only metadata: the name, size, and the list of chunk fingerprints."
-code = '{ "path": "/work/report.pdf", "size": 12582912,\n  "chunks": ["a1f3...", "9be0...", "44c7..."] }'
-[[sim.step]]
-from = "gw"
-to = "meta"
-msg = "route"
-say = "The gateway checks sign-in and passes it to the file service."
-[[sim.step]]
-from = "meta"
-to = "db"
-msg = "INSERT file (uploading)"
-say = "The service records the file and its chunks with status `uploading`, and checks which chunks storage already has. None, for a new file."
-[[sim.step]]
-from = "meta"
-to = "meta"
-msg = "sign 3 upload URLs"
-say = "It creates a presigned URL for each chunk: a link that allows exactly one upload to one place, valid for a few minutes. No storage password ever reaches the device."
-[[sim.step]]
-from = "meta"
-to = "gw"
-msg = "3 presigned URLs"
-say = "The URLs go back."
-[[sim.step]]
-from = "gw"
-to = "laptop"
-msg = "upload here"
-say = "The laptop now knows where to send each chunk."
-[[sim.step]]
-from = "laptop"
-to = "store"
-msg = "PUT chunks 1-3"
-say = "The laptop uploads the chunks straight to storage, several at once. If the connection drops, only the unfinished chunk is retried."
-[[sim.step]]
-from = "store"
-to = "meta"
-msg = "chunks stored"
-say = "Storage sends an event for each finished upload. The file service does not have to trust the client's word that the upload worked."
-[[sim.step]]
-from = "meta"
-to = "db"
-msg = "status = uploaded, change #42"
-say = "When all chunks are in, the file is marked complete and a change record (#42) is added to the user's change log."
+step = [
+  {from="laptop", to="laptop", msg="split into 3 chunks, hash each", talk="Cutting report.pdf into 3 pieces and fingerprinting each one.", say="The app splits the file into 4 MB chunks and computes a fingerprint (SHA-256) of each. The fingerprints identify the chunks.", code="report.pdf  12 MB\n  chunk 1  a1f3...\n  chunk 2  9be0...\n  chunk 3  44c7..."},
+  {from="laptop", to="gw", msg="POST /files", talk="Here is the file's name and its 3 fingerprints. No bytes yet.", say="It sends only metadata: the name, size, and the list of chunk fingerprints.", code="{ \"path\": \"/work/report.pdf\", \"size\": 12582912,\\n  \"chunks\": [\"a1f3...\", \"9be0...\", \"44c7...\"] }"},
+  {from="gw", to="meta", msg="route", talk="File service, a new upload.", say="The gateway checks sign-in and passes it to the file service."},
+  {from="meta", to="db", msg="INSERT file (uploading)", talk="Recording report.pdf as uploading. Storage has none of these chunks yet.", say="The service records the file and its chunks with status `uploading`, and checks which chunks storage already has. None, for a new file.", data={db="report.pdf: uploading"}},
+  {from="meta", to="meta", msg="sign 3 upload URLs", talk="Signing 3 one-time upload links.", say="It creates a presigned URL for each chunk: a link that allows exactly one upload to one place, valid for a few minutes. No storage password ever reaches the device."},
+  {from="meta", to="gw", msg="3 presigned URLs", talk="Here are your upload links.", say="The URLs go back."},
+  {from="gw", to="laptop", msg="upload here", talk="Send each chunk to its link.", say="The laptop now knows where to send each chunk."},
+  {from="laptop", to="store", msg="PUT chunks 1-3", talk="Uploading the chunks straight to storage.", say="The laptop uploads the chunks straight to storage, several at once. If the connection drops, only the unfinished chunk is retried.", data={store="a1f3…, 9be0…, 44c7…"}, ask={q="Which way do the 12 MB travel?", options=["Laptop → gateway → file service → storage", "Laptop → storage directly"], answer=1, why="The presigned URLs let the laptop upload straight to storage. Our servers only handle tiny JSON requests."}},
+  {from="store", to="meta", msg="chunks stored", talk="All 3 chunks have arrived.", say="Storage sends an event for each finished upload. The file service does not have to trust the client's word that the upload worked."},
+  {from="meta", to="db", msg="status = uploaded, change #42", talk="report.pdf is complete. Change #42 recorded.", say="When all chunks are in, the file is marked complete and a change record (#42) is added to the user's change log.", data={db="report.pdf: ready\nchanges: …, #42"}},
+]
 
 [[sim]]
 id = "sync"
 title = "Sync to another device"
 intro = "The phone has been waiting for changes. It last synced at change #41."
 outro = "The phone asked one question, `anything after #41?`, and got exactly the new file. Then it downloaded the bytes directly from storage, just as the laptop uploaded them."
-[[sim.step]]
-from = "phone"
-to = "gw"
-msg = "GET /changes?cursor=41"
-say = "The phone asks for changes after #41. This is a long poll: if there is nothing new, the server holds the request open for up to a minute instead of answering `nothing`."
-[[sim.step]]
-from = "gw"
-to = "meta"
-msg = "route"
-say = "To the file service."
-[[sim.step]]
-from = "meta"
-to = "db"
-msg = "changes > 41"
-say = "One indexed read of the user's change log."
-code = "SELECT * FROM changes WHERE user_id = 7 AND seq > 41 ORDER BY seq;"
-[[sim.step]]
-from = "db"
-to = "meta"
-msg = "#42 report.pdf added"
-say = "One change: the new file."
-[[sim.step]]
-from = "meta"
-to = "gw"
-msg = "changes + cursor 42"
-say = "The answer includes the new cursor, 42, for next time."
-[[sim.step]]
-from = "gw"
-to = "phone"
-msg = "#42 report.pdf"
-say = "The phone learns about the file."
-[[sim.step]]
-from = "phone"
-to = "gw"
-msg = "GET /files/report.pdf"
-say = "It asks how to download it."
-[[sim.step]]
-from = "gw"
-to = "meta"
-msg = "route"
-say = "To the file service."
-[[sim.step]]
-from = "meta"
-to = "gw"
-msg = "3 presigned GET URLs"
-say = "The service signs short-lived download links for the three chunks. For popular shared files these can point at a CDN instead."
-[[sim.step]]
-from = "gw"
-to = "phone"
-msg = "download here"
-say = "The links reach the phone."
-[[sim.step]]
-from = "phone"
-to = "store"
-msg = "GET chunks 1-3"
-say = "The phone downloads the chunks directly and joins them into `report.pdf`. It stores cursor 42 and starts the next long poll."
+data = {phone="synced up to #41", db="changes: …, #41, #42"}
+step = [
+  {from="phone", to="gw", msg="GET /changes?cursor=41", talk="Anything new since change 41?", say="The phone asks for changes after #41. This is a long poll: if there is nothing new, the server holds the request open for up to a minute instead of answering `nothing`."},
+  {from="gw", to="meta", msg="route", talk="File service, phone wants changes after 41.", say="To the file service."},
+  {from="meta", to="db", msg="changes > 41", talk="Changes after 41 for this user?", say="One indexed read of the user's change log.", code="SELECT * FROM changes WHERE user_id = 7 AND seq > 41 ORDER BY seq;", ask={q="The phone last synced at #41. What does it ask for?", options=["The whole folder listing", "Only changes after #41"], answer=1, why="A change log with a cursor means each device asks only for what is new, no matter how big the folder is."}},
+  {from="db", to="meta", msg="#42 report.pdf added", talk="Just one: #42, report.pdf added.", say="One change: the new file."},
+  {from="meta", to="gw", msg="changes + cursor 42", talk="Here is #42. Your new bookmark is 42.", say="The answer includes the new cursor, 42, for next time."},
+  {from="gw", to="phone", msg="#42 report.pdf", talk="report.pdf is new.", say="The phone learns about the file."},
+  {from="phone", to="gw", msg="GET /files/report.pdf", talk="How do I download report.pdf?", say="It asks how to download it."},
+  {from="gw", to="meta", msg="route", talk="File service, a download.", say="To the file service."},
+  {from="meta", to="gw", msg="3 presigned GET URLs", talk="Here are 3 one-time download links.", say="The service signs short-lived download links for the three chunks. For popular shared files these can point at a CDN instead."},
+  {from="gw", to="phone", msg="download here", talk="Download from these.", say="The links reach the phone."},
+  {from="phone", to="store", msg="GET chunks 1-3", talk="Fetching the chunks and putting the file back together.", say="The phone downloads the chunks directly and joins them into `report.pdf`. It stores cursor 42 and starts the next long poll.", data={phone="synced up to #42\nhas report.pdf"}},
+]
 
 [[sim]]
 id = "edit"
 title = "Edit a big file"
 intro = "You change one page of a 400 MB video project file. Most of the file is the same as before."
 outro = "Only 4 MB of a 400 MB file was uploaded. Because chunks are named by their content, anything unchanged is already in storage, even across different files and users."
-[[sim.step]]
-from = "laptop"
-to = "laptop"
-msg = "re-hash: chunk 37 changed"
-say = "The app recomputes the chunk fingerprints. 99 of 100 are identical; only chunk 37 is different."
-[[sim.step]]
-from = "laptop"
-to = "gw"
-msg = "PATCH /files/project"
-say = "It sends the new list of 100 fingerprints."
-[[sim.step]]
-from = "gw"
-to = "meta"
-msg = "route"
-say = "To the file service."
-[[sim.step]]
-from = "meta"
-to = "db"
-msg = "which chunks exist?"
-say = "The service checks which fingerprints are already stored."
-[[sim.step]]
-from = "db"
-to = "meta"
-msg = "99 of 100"
-say = "Only the new chunk 37 is missing."
-[[sim.step]]
-from = "meta"
-to = "gw"
-msg = "1 presigned URL"
-say = "So only one upload URL is needed."
-[[sim.step]]
-from = "gw"
-to = "laptop"
-msg = "upload chunk 37"
-say = "The laptop gets one URL."
-[[sim.step]]
-from = "laptop"
-to = "store"
-msg = "PUT chunk 37 (4 MB)"
-say = "4 MB goes up instead of 400 MB."
-[[sim.step]]
-from = "store"
-to = "meta"
-msg = "chunk stored"
-say = "Storage confirms."
-[[sim.step]]
-from = "meta"
-to = "db"
-msg = "version 2, change #43"
-say = "A new version of the file is recorded with its updated chunk list. The old version still points at its old chunks, which makes version history almost free."
+data = {store="100 chunks of project v1"}
+step = [
+  {from="laptop", to="laptop", msg="re-hash: chunk 37 changed", talk="Re-fingerprinting: only chunk 37 is different.", say="The app recomputes the chunk fingerprints. 99 of 100 are identical; only chunk 37 is different."},
+  {from="laptop", to="gw", msg="PATCH /files/project", talk="Here is the new list of 100 fingerprints.", say="It sends the new list of 100 fingerprints."},
+  {from="gw", to="meta", msg="route", talk="File service, an edit.", say="To the file service."},
+  {from="meta", to="db", msg="which chunks exist?", talk="Which of these 100 do we already have?", say="The service checks which fingerprints are already stored."},
+  {from="db", to="meta", msg="99 of 100", talk="99 of them. Only chunk 37 is new.", say="Only the new chunk 37 is missing.", ask={q="You changed one page of a 400 MB file. How much is uploaded?", options=["400 MB", "About 4 MB"], answer=1, why="Chunks are named by their content. Only the chunk that changed has a new name, so only it is uploaded."}},
+  {from="meta", to="gw", msg="1 presigned URL", talk="You only need to send one chunk.", say="So only one upload URL is needed."},
+  {from="gw", to="laptop", msg="upload chunk 37", talk="Send chunk 37 here.", say="The laptop gets one URL."},
+  {from="laptop", to="store", msg="PUT chunk 37 (4 MB)", talk="Uploading 4 MB instead of 400 MB.", say="4 MB goes up instead of 400 MB."},
+  {from="store", to="meta", msg="chunk stored", talk="Chunk 37 arrived.", say="Storage confirms.", data={store="101 chunks (v1 + new chunk 37)"}},
+  {from="meta", to="db", msg="version 2, change #43", talk="Version 2 saved. Version 1 still exists.", say="A new version of the file is recorded with its updated chunk list. The old version still points at its old chunks, which makes version history almost free.", data={db="project: version 2\nchanges: …, #43"}},
+]
 
+# ---------- interview walkthrough ----------
 [walk.req]
 intro = "Agree on upload, download, sharing and sync. Ask about maximum file size, because it changes the upload design completely."
 functional = [
-  "Users can upload a file from any device.",
-  "Users can download a file on any device.",
-  "Users can share a file with other users.",
-  "Files sync automatically across a user's devices.",
+    "Users can upload a file from any device.",
+    "Users can download a file on any device.",
+    "Users can share a file with other users.",
+    "Files sync automatically across a user's devices.",
 ]
 nonfunctional = [
-  "Support files up to 50 GB, with uploads that resume after a dropped connection.",
-  "Durable: a stored file is never lost.",
-  "Fast sync: changes appear on other devices within seconds.",
-  "Availability over consistency: a device seeing a slightly older version for a few seconds is fine.",
+    "Support files up to 50 GB, with uploads that resume after a dropped connection.",
+    "Durable: a stored file is never lost.",
+    "Fast sync: changes appear on other devices within seconds.",
+    "Availability over consistency: a device seeing a slightly older version for a few seconds is fine.",
 ]
 out = [
-  "Real-time collaborative editing inside a file.",
-  "Virus scanning and storage quotas.",
+    "Real-time collaborative editing inside a file.",
+    "Virus scanning and storage quotas.",
 ]
 numbers = [
-  "500 million users storing an average of 10 GB is 5 exabytes. Storage cost, not compute, dominates, which is why de-duplicating chunks matters.",
-  "A 50 GB file over a home connection takes hours. Without chunking and resuming, one network blip means starting again.",
+    "500 million users storing an average of 10 GB is 5 exabytes. Storage cost, not compute, dominates, which is why de-duplicating chunks matters.",
+    "A 50 GB file over a home connection takes hours. Without chunking and resuming, one network blip means starting again.",
 ]
 
 [[walk.entities]]
 name = "File"
 fields = "id, owner_id, path, size, version, status, chunk_hashes"
+
 [[walk.entities]]
 name = "Chunk"
 fields = "hash (key), size, storage_key"
 why = "Named by content, so identical chunks are stored once."
+
 [[walk.entities]]
 name = "Share"
 fields = "file_id, user_id, permission"
+
 [[walk.entities]]
 name = "Change"
 fields = "user_id, seq, file_id, action"
@@ -271,18 +161,21 @@ why = "An append-only log per user. Devices sync by reading it from their last `
 [[walk.api]]
 method = "POST"
 path = "/files"
-body = '{ "path": "...", "size": 12582912, "chunks": ["a1f3...", ...] }'
+body = "{ \"path\": \"...\", \"size\": 12582912, \"chunks\": [\"a1f3...\", ...] }"
 returns = "{ file_id, upload_urls: { hash: url } }"
 note = "Returns presigned URLs only for chunks storage does not already have."
+
 [[walk.api]]
 method = "GET"
 path = "/files/{id}"
 returns = "{ metadata, download_urls }"
+
 [[walk.api]]
 method = "POST"
 path = "/files/{id}/shares"
-body = '{ "user_id": 88, "permission": "view" }'
+body = "{ \"user_id\": 88, \"permission\": \"view\" }"
 returns = "201"
+
 [[walk.api]]
 method = "GET"
 path = "/changes?cursor=41"
@@ -292,36 +185,42 @@ note = "Long-polled by every device."
 [[walk.hld]]
 title = "Keep bytes and metadata apart"
 text = [
-  "Store file contents in **blob storage** and everything about the file in a **metadata database**. They have completely different shapes: bytes are huge and simple, metadata is small and queried constantly.",
+    "Store file contents in **blob storage** and everything about the file in a **metadata database**. They have completely different shapes: bytes are huge and simple, metadata is small and queried constantly.",
 ]
+
 [[walk.hld]]
 title = "Upload directly to storage"
 text = [
-  "The **file service** never handles bytes. It signs **presigned URLs** and the client uploads straight to storage, then storage notifies the service when each chunk lands.",
+    "The **file service** never handles bytes. It signs **presigned URLs** and the client uploads straight to storage, then storage notifies the service when each chunk lands.",
 ]
 sim = "upload"
+
 [[walk.hld]]
 title = "Download the same way"
 text = [
-  "Downloads also use presigned URLs, served through a CDN for popular files. Sharing is a row in the Share table that the service checks before signing a URL.",
+    "Downloads also use presigned URLs, served through a CDN for popular files. Sharing is a row in the Share table that the service checks before signing a URL.",
 ]
+
 [[walk.hld]]
 title = "Sync with a change log"
 text = [
-  "Every change is appended to the user's **change log** with an increasing number. Each device long-polls `changes since N` and applies them in order.",
+    "Every change is appended to the user's **change log** with an increasing number. Each device long-polls `changes since N` and applies them in order.",
 ]
 sim = "sync"
 
 [[walk.deep]]
 q = "How do you upload a 50 GB file reliably?"
+
 [[walk.deep.option]]
 grade = "Weak"
 name = "Upload through our servers"
 text = "Every byte passes through our API servers, which are now doing heavy network work and limit the upload to what a single request can survive."
+
 [[walk.deep.option]]
 grade = "Good"
 name = "Presigned URL, single upload"
 text = "Bytes go straight to storage, but a 50 GB single request that fails at 49 GB has to start again."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Chunked, resumable, parallel"
@@ -330,14 +229,17 @@ sim = "upload"
 
 [[walk.deep]]
 q = "How do other devices find out about changes quickly?"
+
 [[walk.deep.option]]
 grade = "Weak"
 name = "List the whole folder every minute"
 text = "Expensive for big folders and slow to notice changes."
+
 [[walk.deep.option]]
 grade = "Good"
 name = "Poll the change log with a cursor"
 text = "Each poll returns only what changed. Cheap, but still up to one polling interval late."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Long poll (or WebSocket) on the change log"
@@ -346,6 +248,7 @@ sim = "sync"
 
 [[walk.deep]]
 q = "How do you avoid uploading the same data again?"
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Content-addressed chunks"
@@ -354,10 +257,12 @@ sim = "edit"
 
 [[walk.deep]]
 q = "Two devices edit the same file offline. What happens?"
+
 [[walk.deep.option]]
 grade = "Weak"
 name = "Last write wins silently"
 text = "One person's work disappears with no warning."
+
 [[walk.deep.option]]
 grade = "Strong"
 name = "Detect the conflict, keep both"
@@ -365,29 +270,34 @@ text = "Each upload says which version it was based on. If the server's version 
 
 [walk.say]
 traps = [
-  "Sending file bytes through the API servers.",
-  "Ignoring resumable uploads when the interviewer said files can be gigabytes.",
-  "Polling the whole folder to sync instead of keeping a change log.",
-  "Forgetting that presigned URLs must expire and be scoped to one object.",
+    "Sending file bytes through the API servers.",
+    "Ignoring resumable uploads when the interviewer said files can be gigabytes.",
+    "Polling the whole folder to sync instead of keeping a change log.",
+    "Forgetting that presigned URLs must expire and be scoped to one object.",
 ]
+
 [[walk.say.plan]]
 title = "Requirements"
 time = "about 5 min"
 text = "Upload, download, share, sync. Ask the maximum file size and say why it matters."
 line = "Files can be up to 50 GB, so uploads must be chunked and resumable, and the bytes should never touch our application servers."
+
 [[walk.say.plan]]
 title = "Entities and API"
 time = "about 5 min"
 text = "File, Chunk, Share, Change. Show that the upload API returns URLs, not a place to send bytes."
+
 [[walk.say.plan]]
 title = "High-level design"
 time = "about 15 min"
 text = "Clients, gateway, file service, metadata database, blob storage. Trace an upload with presigned URLs, then a sync to a second device."
 line = "The client asks the file service for presigned URLs, uploads the chunks straight to S3, and S3 tells us when they land. Then the change is added to the user's change log."
+
 [[walk.say.plan]]
 title = "Deep dives"
 time = "about 15 min"
 text = "Large and resumable uploads, fast sync, de-duplication, and conflicts."
+
 [[walk.say.plan]]
 title = "Wrap up"
 time = "about 5 min"
@@ -396,9 +306,11 @@ text = "Recap durability (object storage keeps several copies), speed, and the c
 [[walk.say.follow]]
 q = "How do you make downloads fast worldwide?"
 a = "Serve chunks through a CDN using signed CDN URLs. Popular shared files are cached near users; private files still go straight to the nearest storage region."
+
 [[walk.say.follow]]
 q = "How do you know a client really finished uploading?"
 a = "Do not trust the client. Storage sends an event when each object is written, and the file service marks the file complete only when every chunk's event has arrived."
+
 [[walk.say.follow]]
 q = "How would you add version history?"
 a = "Keep old File rows instead of overwriting them. Each version is a list of chunk hashes, and unchanged chunks are shared, so old versions cost only the chunks that changed."

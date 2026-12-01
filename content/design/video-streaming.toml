@@ -1,0 +1,306 @@
+id = "video-streaming"
+title = "Video upload and streaming"
+like = "YouTube"
+level = "Hard"
+focus = "Chunked uploads, transcoding, adaptive streaming"
+analogy = "Think of a bakery that bakes one giant cake and then slices it into small portions in several sizes. Customers never carry the whole cake home; they take slice after slice, in whatever size fits their plate right now. Copies of the slices sit in corner shops all over town (the CDN), so nobody has to come back to the bakery."
+summary = "Creators upload huge video files; viewers anywhere in the world press play and the video starts in a second, at a quality that suits their connection. The work splits into a heavy upload-and-process pipeline and a read path served almost entirely by a CDN."
+edge = [["creator", "raw"], ["raw", "queue"], ["queue", "workers"], ["workers", "processed"], ["workers", "video"], ["creator", "gw"], ["viewer", "gw"], ["gw", "video"], ["video", "db"], ["viewer", "cdn"], ["cdn", "processed"]]
+
+[[node]]
+id = "creator"
+label = "Creator"
+kind = "client"
+x = 90
+y = 80
+note = "Uploads a video file, which can be many gigabytes. The app splits it into parts and uploads them directly to storage."
+
+[[node]]
+id = "raw"
+label = "Raw uploads"
+kind = "store"
+x = 330
+y = 80
+note = "Object storage for the original files exactly as uploaded. When an upload finishes, storage emits an event that starts processing."
+
+[[node]]
+id = "queue"
+label = "Job queue"
+kind = "queue"
+x = 570
+y = 80
+note = "Holds processing jobs: one per video segment per output quality. Workers take jobs at their own pace, and a job that fails is retried."
+
+[[node]]
+id = "workers"
+label = "Transcoders"
+kind = "worker"
+x = 820
+y = 80
+note = "A large pool of machines that convert video into several resolutions (240p to 4K) and cut it into segments of a few seconds. Many segments are processed in parallel, so a two-hour film is ready in minutes."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 330
+y = 270
+note = "Handles small API calls: start an upload, get video details, search. Video bytes never pass through it."
+
+[[node]]
+id = "video"
+label = "Video service"
+kind = "service"
+x = 570
+y = 270
+note = "Owns video metadata: title, owner, status, and where the playlist (manifest) for each quality lives. Signs upload URLs."
+
+[[node]]
+id = "db"
+label = "Video metadata"
+kind = "db"
+x = 820
+y = 270
+note = "One row per video, partitioned by video ID. Read far more than written, so it is heavily cached."
+
+[[node]]
+id = "viewer"
+label = "Viewer"
+kind = "client"
+x = 90
+y = 450
+note = "The video player. It downloads a manifest that lists segments at each quality, then fetches segments one by one, switching quality as its bandwidth changes."
+
+[[node]]
+id = "cdn"
+label = "CDN"
+kind = "cdn"
+x = 330
+y = 450
+note = "Servers in hundreds of cities that cache segments close to viewers. Almost every segment request is answered here without reaching our storage."
+
+[[node]]
+id = "processed"
+label = "Video segments"
+kind = "store"
+x = 570
+y = 450
+note = "Object storage for the transcoded segments and manifests. The CDN fetches from here only when its own copy is missing."
+
+# ---------- simulations ----------
+# step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
+# data = { box = "what it now holds" }, ask = { q, options, answer, why } asked before the step runs.
+
+[[sim]]
+id = "upload"
+title = "Upload a video"
+intro = "A creator uploads a 4 GB video. Watch how it goes straight to storage in parts."
+outro = "The creator's upload never touched our API servers. Our service only handed out URLs and recorded the video's status."
+step = [
+  {from="creator", to="gw", msg="POST /videos", talk="I want to upload `Kayak trip`, 4 GB.", say="The app sends the title, file size and a description. No video bytes yet.", code="{ \"title\": \"Kayak trip\", \"size\": 4294967296 }"},
+  {from="gw", to="video", msg="route", talk="New video. Video service.", say="The gateway passes the request to the video service."},
+  {from="video", to="db", msg="INSERT video (uploading)", talk="Recording video v9 as uploading.", say="A row is created with status `uploading`.", data={db="v9: uploading"}},
+  {from="video", to="gw", msg="multipart upload URLs", talk="Here are 40 upload links, one per 100 MB part.", say="The service starts a multipart upload in object storage and signs a URL for each 100 MB part."},
+  {from="gw", to="creator", msg="40 part URLs", talk="Send each part to its link.", say="The app now has somewhere to send each part."},
+  {from="creator", to="raw", msg="PUT parts 1-40", talk="Uploading 40 parts straight to storage.", say="Parts go directly to storage, a few at a time. If the connection drops, only unfinished parts are re-sent.", data={raw="v9.mp4 (4 GB)"}, ask={q="Where do the 4 GB go?", options=["Through our API servers", "Straight to object storage"], answer=1, why="Presigned part URLs let the app upload directly to storage, so our servers never carry video bytes."}},
+  {from="raw", to="queue", msg="upload complete: v9", talk="All 40 parts are here. Starting the processing jobs.", say="When the last part lands, storage emits an event, which creates processing jobs on the queue.", data={queue="job: split v9"}},
+]
+
+[[sim]]
+id = "transcode"
+title = "Process the video"
+intro = "The raw file is one big file in one format. Viewers need many small pieces at many qualities."
+outro = "The video is now a set of short segments at five qualities, plus a manifest that lists them. That is what makes adaptive streaming possible."
+data = {raw="v9.mp4 (4 GB)", db="v9: uploading"}
+step = [
+  {from="queue", to="workers", msg="job: split v9", talk="Splitting v9 into 4-second pieces.", say="The first job splits the raw video into 4-second segments at keyframes. Each segment can now be processed independently."},
+  {from="workers", to="queue", msg="900 segments x 5 qualities", talk="900 pieces times 5 qualities: 4,500 small jobs.", say="One job is queued for each segment at each output quality: 4,500 small jobs that thousands of machines can run in parallel.", data={queue="4,500 jobs waiting"}, ask={q="Why split the video into pieces before transcoding?", options=["So thousands of machines can work at once", "To save storage space"], answer=0, why="Each piece is an independent job, so a two-hour film is processed in parallel in minutes instead of hours on one machine."}},
+  {from="queue", to="workers", msg="job: segment 17 @ 720p", talk="Here is a job: piece 17 at 720p.", say="Workers pull jobs. This one turns segment 17 into 720p H.264."},
+  {from="workers", to="processed", msg="PUT v9/720p/seg17.ts", talk="Piece 17 at 720p is done.", say="The finished segment is stored. Others land alongside it at 240p, 480p, 1080p and 4K.", data={processed="v9/720p/seg17.ts …"}},
+  {from="workers", to="workers", msg="all segments done", talk="Every piece is done. Writing the playlists.", say="A coordinator tracks which jobs are complete, like a small workflow (a DAG). When all are done, it writes the manifests."},
+  {from="workers", to="processed", msg="PUT manifest.m3u8", talk="Playlist saved: it lists every piece at every quality.", say="A manifest file lists every segment for every quality, so a player knows what to fetch.", code="#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\n360p/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720\n720p/index.m3u8", data={processed="v9: 4,500 segments\n+ manifest.m3u8"}},
+  {from="workers", to="video", msg="v9 ready", talk="Video service, v9 is ready.", say="The workflow tells the video service the video is ready."},
+  {from="video", to="db", msg="status = ready", talk="v9 is ready to watch.", say="The video now shows up for viewers.", data={db="v9: ready"}},
+]
+
+[[sim]]
+id = "watch"
+title = "Watch a video"
+intro = "A viewer on a phone presses play."
+outro = "After the first two small requests, everything came from the CDN. The player kept choosing the best quality its connection could handle, so the video never stalled."
+data = {viewer="quality: —"}
+step = [
+  {from="viewer", to="gw", msg="GET /videos/v9", talk="Play v9, please.", say="The player asks for the video's details."},
+  {from="gw", to="video", msg="route", talk="Video service, someone wants v9.", say="To the video service."},
+  {from="video", to="db", msg="SELECT v9", talk="Details for v9?", say="Read the metadata (cached for popular videos)."},
+  {from="video", to="gw", msg="title + manifest URL", talk="Here is the title and the playlist link.", say="The response includes the CDN address of the manifest."},
+  {from="gw", to="viewer", msg="manifest URL", talk="Here is where to stream from.", say="The player has what it needs."},
+  {from="viewer", to="cdn", msg="GET manifest.m3u8", talk="Nearest CDN, give me the playlist.", say="It downloads the manifest from the nearest CDN server."},
+  {from="viewer", to="cdn", msg="GET 480p/seg1.ts", talk="Starting with piece 1 at 480p.", say="It starts with a medium quality so playback begins quickly.", data={viewer="quality: 480p"}},
+  {from="cdn", to="processed", msg="miss: fetch seg1", talk="I do not have piece 1 yet. Fetching it once and keeping it.", say="If this CDN server has never served this segment, it fetches it once from storage and keeps it. For a popular video this almost never happens.", data={cdn="v9/480p/seg1 cached"}},
+  {from="viewer", to="viewer", msg="fast network: switch to 1080p", talk="That arrived quickly. I can afford 1080p.", say="The player measures how fast segments arrive. Bandwidth is good, so the next segments are requested at 1080p.", data={viewer="quality: 1080p"}, ask={q="The network is fast. What does the player do?", options=["Keep 480p to be safe", "Switch up to 1080p for the next piece"], answer=1, why="Adaptive streaming picks a quality for every piece. Fast network, higher quality; tunnel, lower quality."}},
+  {from="viewer", to="cdn", msg="GET 1080p/seg2.ts", talk="Piece 2 at 1080p, please.", say="Higher quality from the next segment on. If the train enters a tunnel, it drops back down, segment by segment."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Scope it to uploading and watching. Search, comments and recommendations are each a separate interview."
+functional = [
+    "Creators can upload videos.",
+    "Viewers can watch (stream) videos.",
+    "Viewers can see video details such as title and description.",
+]
+nonfunctional = [
+    "Support very large files (tens of GB) with resumable uploads.",
+    "Playback starts quickly and does not stall, with quality adapting to the network.",
+    "Highly available for watching; processing can take minutes.",
+    "Scale to around 1 million uploads and billions of views a day.",
+]
+out = [
+    "Search, comments, recommendations and monetisation.",
+    "Live streaming.",
+]
+numbers = [
+    "1 million uploads a day at an average of 1 GB raw is 1 PB a day of raw video, and more again after transcoding into several qualities.",
+    "Reads dominate: one video is watched thousands of times. A CDN is not optional at this scale.",
+]
+
+[[walk.entities]]
+name = "Video"
+fields = "id, owner_id, title, status (uploading | processing | ready), manifest_url"
+
+[[walk.entities]]
+name = "Segment"
+fields = "video_id, quality, index, storage_key"
+why = "Not usually a database table: segments are files listed in the manifest."
+
+[[walk.entities]]
+name = "User"
+fields = "id, ..."
+
+[[walk.api]]
+method = "POST"
+path = "/videos"
+body = "{ \"title\": \"...\", \"size\": 4294967296 }"
+returns = "{ video_id, upload_urls }"
+note = "Starts an upload and returns presigned part URLs."
+
+[[walk.api]]
+method = "GET"
+path = "/videos/{id}"
+returns = "{ title, description, manifest_url }"
+note = "The player then fetches the manifest and segments from the CDN, not from this API."
+
+[[walk.hld]]
+title = "Upload straight to storage"
+text = [
+    "The **video service** creates a record and returns presigned URLs. The client uploads parts directly to **raw storage**, which emits an event on completion.",
+]
+sim = "upload"
+
+[[walk.hld]]
+title = "Process into segments and qualities"
+text = [
+    "A pipeline splits the video into short segments and transcodes each one at several qualities in parallel, then writes a **manifest**. Once done, the status becomes `ready`.",
+]
+sim = "transcode"
+
+[[walk.hld]]
+title = "Stream through a CDN"
+text = [
+    "The player reads the manifest and fetches segments from a **CDN**, switching quality segment by segment. This is adaptive bitrate streaming (HLS or DASH).",
+]
+sim = "watch"
+
+[[walk.deep]]
+q = "How do you play smoothly on a bad connection?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Download one MP4 file"
+text = "The viewer must download at one fixed quality. On a slow network it stalls; seeking ahead means waiting for bytes in between."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Adaptive bitrate streaming"
+text = "Short segments at several qualities plus a manifest. The player measures throughput and picks the quality for each next segment, so it degrades gracefully instead of stalling. Seeking jumps straight to the right segment."
+sim = "watch"
+
+[[walk.deep]]
+q = "How do you process a long video quickly?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "One machine transcodes the whole file"
+text = "A two-hour film at five qualities takes hours, and if the machine dies the work starts again."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Split, then transcode segments in parallel"
+text = "Split at keyframes into segments, queue one job per segment per quality, and run them across many workers. A workflow engine (a DAG) tracks progress and retries failed jobs. A two-hour film is ready in minutes."
+sim = "transcode"
+
+[[walk.deep]]
+q = "How do you handle uploads of tens of gigabytes?"
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Presigned URL for the whole file"
+text = "Bytes skip our servers, but one failure means restarting a 50 GB upload."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Multipart, resumable upload"
+text = "Split the file into parts, upload them in parallel with presigned URLs, and track which parts are done. Resume after failures by sending only missing parts. Start transcoding the first parts before the last ones arrive to cut time to publish."
+sim = "upload"
+
+[[walk.deep]]
+q = "How do you keep serving costs down?"
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Cache hot, store cold cheaply"
+text = "Popular videos live in CDN caches near viewers. Rarely watched videos can be served from fewer locations and even transcoded on demand for uncommon qualities, and old raw files move to cheaper archive storage."
+
+[walk.say]
+traps = [
+    "Uploading or streaming video through the application servers.",
+    "Treating a video as one file instead of segments at multiple qualities.",
+    "Leaving out the CDN, which carries almost all of the traffic.",
+    "Spending the time on recommendations, which were out of scope.",
+]
+
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Upload and watch. Call out large files and smooth playback as the hard parts."
+line = "Uploads can be tens of gigabytes and must be resumable. Playback must start fast and adapt to the viewer's network, which points to segmented, adaptive streaming."
+
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Video, Segment, User. Two endpoints; the rest is files on storage and the CDN."
+
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Upload path, processing pipeline, playback path. Draw them as three separate flows."
+line = "After upload, a pipeline splits the video into segments and transcodes each at several qualities in parallel. The player streams segments from a CDN, choosing quality as it goes."
+
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Adaptive streaming, parallel transcoding, resumable uploads, cost."
+
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap how upload, processing and playback each scale on their own."
+
+[[walk.say.follow]]
+q = "How would you show view counts?"
+a = "Send view events to a stream and count them asynchronously, with an approximate count shown in the meantime. Never update a database row on every view."
+
+[[walk.say.follow]]
+q = "What changes for live streaming?"
+a = "Segments are produced in real time from an incoming stream, with a manifest that keeps growing. Latency now matters, so segments get shorter (one or two seconds) and the CDN fetches them as soon as they exist."
