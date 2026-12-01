@@ -1,0 +1,228 @@
+id = "notifications"
+title = "Notification system"
+like = ""
+level = "Medium"
+focus = "Fan-out, retries, user preferences"
+analogy = "Think of a post room in a big office. Any department can drop a letter in the inbox tray. A clerk checks each person's note on the wall (`email only, never after 22:00`) and puts the letter in the right outgoing bag: email, SMS or phone push. If a courier comes back saying `no one home`, the letter goes back in the bag to try again later."
+summary = "One shared service that every other team uses to notify users by push, SMS and email. It respects each user's preferences, sends through outside providers, retries failures, and never spams people with duplicates."
+edge = [["svc", "api"], ["api", "prefs"], ["api", "q_push"], ["api", "q_email"], ["q_push", "w_push"], ["q_email", "w_email"], ["w_push", "apns"], ["w_email", "mail"], ["w_push", "log"], ["w_email", "log"]]
+
+[[node]]
+id = "svc"
+label = "Other services"
+kind = "client"
+x = 90
+y = 260
+note = "Orders, chat, marketing and so on. They say `notify user 7 about X`, not how."
+
+[[node]]
+id = "api"
+label = "Notification service"
+kind = "service"
+x = 300
+y = 260
+note = "Accepts requests, removes duplicates, checks preferences, renders the message, and puts it on the right channel's queue."
+
+[[node]]
+id = "prefs"
+label = "Preferences"
+kind = "db"
+x = 300
+y = 450
+note = "Per user: which channels they allow for which kinds of message, quiet hours, device tokens and email address."
+
+[[node]]
+id = "q_push"
+label = "Push queue"
+kind = "queue"
+x = 530
+y = 120
+note = "Push notifications waiting to be sent."
+
+[[node]]
+id = "q_email"
+label = "Email queue"
+kind = "queue"
+x = 530
+y = 400
+note = "Emails waiting to be sent. A separate queue so a slow email provider never delays pushes."
+
+[[node]]
+id = "w_push"
+label = "Push senders"
+kind = "worker"
+x = 760
+y = 120
+note = "Send pushes through Apple and Google, retrying with backoff."
+
+[[node]]
+id = "w_email"
+label = "Email senders"
+kind = "worker"
+x = 760
+y = 400
+note = "Send emails through an email provider."
+
+[[node]]
+id = "apns"
+label = "Push platforms"
+kind = "ext"
+x = 900
+y = 260
+note = "The phone platforms' push services. They deliver to the device."
+
+[[node]]
+id = "mail"
+label = "Email provider"
+kind = "ext"
+x = 900
+y = 490
+note = "Sends the email (for example SES or SendGrid)."
+
+[[node]]
+id = "log"
+label = "Delivery log"
+kind = "db"
+x = 640
+y = 260
+note = "Every notification and its status: sent, failed, opened. Also used to block duplicates."
+
+# ---------- simulations ----------
+[[sim]]
+id = "send"
+title = "Your order shipped"
+intro = "The order service wants to tell Pia that her order has shipped."
+outro = "The order service made one call. Preferences decided the channels, separate queues kept them independent, and the log recorded the result."
+data = { prefs = "pia: push ✓, email ✓, sms ✗" }
+step = [
+  {from="svc", to="api", msg="notify pia: order_shipped", talk="Please tell Pia her order 881 has shipped.", say="Callers send the event type and data, with an idempotency key.", code="{ \"user\": \"pia\", \"type\": \"order_shipped\", \"data\": {\"order\": 881}, \"key\": \"ship-881\" }"},
+  {from="api", to="prefs", msg="pia's settings", talk="How does Pia like to be told about orders?", say="Preferences are read (and cached) per user."},
+  {from="prefs", to="api", msg="push + email", talk="Push and email. No SMS.", say="Pia turned SMS off.", ask={q="Who should decide that Pia gets no SMS?", options=["The order service", "The notification service, using Pia's preferences"], answer=1, why="Keeping preferences in one place means every team respects them, and Pia changes them once."}},
+  {from="api", to="q_push", msg="push: Your order shipped", talk="One push for Pia's phone.", say="The message is rendered from a template and queued per channel.", data={q_push="pia: Your order shipped"}},
+  {from="api", to="q_email", msg="email: Order 881 shipped", talk="And one email.", say="Another queue, another channel.", data={q_email="pia: Order 881 shipped"}},
+  {from="q_push", to="w_push", msg="take", talk="Push sender, here is one.", say="Workers pull from their channel's queue."},
+  {from="w_push", to="apns", msg="send to device token", talk="Apple, please deliver this to Pia's iPhone.", say="The platform delivers it to the phone."},
+  {from="w_push", to="log", msg="ship-881 push: sent", talk="Push sent.", say="The status is logged.", data={log="ship-881: push sent"}},
+]
+
+[[sim]]
+id = "retry"
+title = "Provider fails, then a duplicate"
+intro = "The email provider is having a bad minute. Then the order service, unsure if its call worked, sends the same request again."
+outro = "The failed email was retried with backoff until it went through. The duplicate request was stopped by its key, so Pia got one email, not two."
+data = { q_email = "pia: Order 881 shipped", log = "ship-881: push sent" }
+step = [
+  {from="q_email", to="w_email", msg="take", talk="Email sender, here is Pia's email.", say="A worker takes the email."},
+  {from="w_email", to="mail", msg="send", talk="Email provider, please send this.", say="The call to the provider..."},
+  {from="mail", to="w_email", msg="503 busy", talk="Sorry, overloaded right now.", say="...fails with a temporary error."},
+  {from="w_email", to="q_email", msg="retry in 30 s", talk="I will try again in 30 seconds.", say="The message goes back with a delay that grows each time: 30 s, 1 min, 2 min...", data={q_email="pia: retry 1 at +30 s"}, ask={q="Why wait longer after each failure?", options=["To give the provider time to recover instead of hammering it", "To save money"], answer=0, why="Exponential backoff with some randomness stops thousands of workers retrying at the same instant."}},
+  {from="q_email", to="w_email", msg="retry 1", talk="Trying again.", say="30 seconds later."},
+  {from="w_email", to="mail", msg="send", talk="Second try.", say="The provider has recovered."},
+  {from="w_email", to="log", msg="ship-881 email: sent", talk="Email sent on the second try.", say="Logged.", data={log="ship-881: push sent, email sent", q_email="(empty)"}},
+  {from="svc", to="api", msg="notify pia (key ship-881) again", talk="Did that work? Sending it again to be safe.", say="The caller retries the same request."},
+  {from="api", to="api", msg="key ship-881 seen → skip", talk="I have already handled ship-881. Ignoring.", say="The idempotency key is checked first.", ask={q="What stops Pia getting the notification twice?", options=["The caller remembers", "The notification service skips a key it has already seen"], answer=1, why="Callers retry when unsure. Deduplicating by key on our side makes that safe."}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Clarify channels (push, SMS, email), who sends (other services), and that this is a platform for many teams."
+functional = ["Services can send a notification to a user by type, with data.", "Users can choose which channels they get for each type, and set quiet hours.", "Notifications can be scheduled and sent in bulk (for example a marketing campaign)."]
+nonfunctional = ["Transactional notifications (codes, orders) arrive within seconds.", "At-least-once delivery to the provider, with no duplicates to the user.", "One slow channel or provider must not delay the others.", "Scale to 100 million notifications a day, with bursts."]
+out = ["Building our own SMS or push delivery; we use providers.", "In-app notification inbox, beyond a mention."]
+numbers = ["100 million a day is about 1,200 a second on average; a campaign can burst to 50 times that, so queues absorb the spike.", "Providers have their own rate limits, which workers must respect."]
+
+[[walk.entities]]
+name = "Notification"
+fields = "id, user_id, type, data, idempotency_key, status per channel"
+[[walk.entities]]
+name = "Preference"
+fields = "user_id, type, channels, quiet_hours"
+[[walk.entities]]
+name = "Template"
+fields = "type, channel, text with placeholders"
+
+[[walk.api]]
+method = "POST"
+path = "/notifications"
+body = "{ \"user\": \"pia\", \"type\": \"order_shipped\", \"data\": {...}, \"key\": \"ship-881\" }"
+returns = "202 Accepted"
+[[walk.api]]
+method = "PUT"
+path = "/users/{id}/preferences"
+body = "{ \"order_shipped\": [\"push\", \"email\"] }"
+returns = "200"
+
+[[walk.hld]]
+title = "One service decides channels"
+text = ["The **notification service** deduplicates, checks **preferences**, renders templates and puts one message per channel on its **queue**."]
+sim = "send"
+[[walk.hld]]
+title = "A queue and workers per channel"
+text = ["Push and email have separate queues and **senders**, so a problem with one never blocks the other."]
+sim = "send"
+[[walk.hld]]
+title = "Retry and deduplicate"
+text = ["Failed sends are retried with backoff; repeated requests are dropped by their idempotency key."]
+sim = "retry"
+
+[[walk.deep]]
+q = "How do you keep one slow provider from blocking everything?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Send all channels in one request handler"
+text = "If email takes 10 seconds, the push waits too, and the caller times out."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Separate queues per channel (and priority)"
+text = "Each channel scales and fails on its own. Put one-time codes on a high-priority queue so a marketing blast never delays them."
+sim = "send"
+
+[[walk.deep]]
+q = "How do you avoid duplicates while still retrying?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Never retry"
+text = "Messages are lost whenever a provider hiccups."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Idempotency keys plus retries with backoff"
+text = "Every request carries a key we store; repeats are dropped. Sends are retried with exponential backoff and then moved to a dead-letter queue."
+sim = "retry"
+
+[[walk.deep]]
+q = "How do you send a campaign to 50 million users?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Batch expansion on a low-priority queue"
+text = "A job expands the audience in batches of thousands, respects preferences and quiet hours, and feeds a low-priority queue at a rate the providers allow."
+
+[walk.say]
+traps = ["Every team calling providers directly.", "One queue for all channels and priorities.", "Retrying without deduplication."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Channels, preferences, bulk; latency and no duplicates."
+line = "This is a platform: other services say what happened, and we decide how and whether to tell the user."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Notification, Preference, Template; one send endpoint."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Notification service, preferences, queue and workers per channel, delivery log."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Isolation and priority, retries and dedup, campaigns."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap reliability."
+
+[[walk.say.follow]]
+q = "How do you respect quiet hours?"
+a = "If a non-urgent notification would land in the user's quiet hours, schedule it for when they end instead of queueing it now."
+[[walk.say.follow]]
+q = "What happens when a device token is no longer valid?"
+a = "The push provider says so; the worker removes that token from the user's devices so we stop trying."

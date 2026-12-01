@@ -1,0 +1,208 @@
+id = "local-reviews"
+title = "Nearby places and reviews"
+like = "Yelp"
+level = "Medium"
+focus = "Geo search, rating aggregates"
+analogy = "Think of a city guidebook that is cut into map squares. To find coffee near you, you open only the squares around where you stand, not the whole book. Each café's page shows a running average of its star ratings, updated every time a visitor writes one, so the guide never has to re-add every review."
+summary = "Search for businesses near you by name or category, see their average rating, and leave one review per business. The interesting parts are fast location search and keeping average ratings correct as reviews pour in."
+edge = [["user", "gw"], ["gw", "search"], ["gw", "review"], ["search", "db"], ["review", "db"]]
+
+[[node]]
+id = "user"
+label = "User's app"
+kind = "client"
+x = 90
+y = 260
+note = "Sends the user's location with each search, and posts reviews."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 300
+y = 260
+note = "Routes searches and reviews, and checks the user is signed in before they can review."
+
+[[node]]
+id = "search"
+label = "Search service"
+kind = "service"
+x = 540
+y = 110
+note = "Turns `coffee within 1 km of here` into an indexed query, and ranks the results. Read-heavy, so it runs many copies and caches popular areas."
+
+[[node]]
+id = "review"
+label = "Review service"
+kind = "service"
+x = 540
+y = 410
+note = "Saves reviews and keeps each business's average rating up to date in the same transaction."
+
+[[node]]
+id = "db"
+label = "Places DB"
+kind = "db"
+x = 810
+y = 260
+note = "Postgres with a geospatial index (PostGIS) on business locations, a text index on names and categories, and the reviews. At around 10 million businesses, one well-indexed database with read replicas is enough."
+
+# ---------- simulations ----------
+[[sim]]
+id = "find"
+title = "Find coffee nearby"
+intro = "Lena is standing in a city centre and searches for coffee within 1 km."
+outro = "The geo index meant the database looked only at a few map squares around Lena, never the millions of businesses elsewhere."
+step = [
+  {from="user", to="gw", msg="GET /businesses?q=coffee&near=…&r=1km", talk="Coffee within 1 km of me, please.", say="The app sends the search words, the location and the radius."},
+  {from="gw", to="search", msg="route", talk="A search. Search service.", say="Routed to the search service."},
+  {from="search", to="db", msg="coffee AND within 1 km", talk="Cafés tagged coffee, within 1 km of this point, best rated first.", say="One query combines a text match on category with a distance filter on location.", code="SELECT id, name, avg_rating FROM businesses\nWHERE category @@ 'coffee'\n  AND ST_DWithin(location, :here, 1000)\nORDER BY avg_rating DESC LIMIT 20;"},
+  {from="db", to="db", msg="geo index: 9 map cells near you", talk="Only checking the map squares around this point.", say="The geospatial index groups locations into cells (like geohashes or a quadtree), so the database only looks at the few cells near Lena.", ask={q="How many businesses does the database look at?", options=["All 10 million", "Only those in the map cells near Lena"], answer=1, why="The geo index is like opening only the guidebook pages for your neighbourhood. Everything else is skipped."}},
+  {from="db", to="search", msg="20 cafés", talk="Here are 20 cafés, best rated first.", say="The results include each café's stored average rating, so nothing has to be calculated now."},
+  {from="search", to="gw", msg="200", talk="Results ready.", say="Returned to the gateway."},
+  {from="gw", to="user", msg="list + map pins", talk="Here are the best cafés near you.", say="Lena sees a list and pins on a map."},
+]
+
+[[sim]]
+id = "review"
+title = "Leave a review"
+intro = "Lena tries Bean There (business b8) and gives it 5 stars."
+outro = "The average rating changed in the same transaction as the review, so it is always exactly right, and reading it later costs nothing."
+data = { db = "b8: 4.20★ from 120 reviews" }
+step = [
+  {from="user", to="gw", msg="POST /businesses/b8/reviews", talk="5 stars. Great flat white.", say="The review is sent with a star rating and some text.", code="{ \"rating\": 5, \"text\": \"Great flat white.\" }"},
+  {from="gw", to="review", msg="route", talk="A review from a signed-in user. Review service.", say="Only signed-in users may review."},
+  {from="review", to="db", msg="INSERT review; update totals", talk="Save the review, and add 5 stars to b8's totals, all at once.", say="One transaction inserts the review and updates the running totals. We store the sum and count of ratings, so the new average is just sum divided by count.", code="BEGIN;\nINSERT INTO reviews (user_id, business_id, rating, text) VALUES (7, 'b8', 5, '...');\nUPDATE businesses SET rating_sum = rating_sum + 5, rating_count = rating_count + 1\n WHERE id = 'b8';\nCOMMIT;", ask={q="How is the new average worked out?", options=["Re-read all 121 reviews and average them", "Keep a running sum and count, divide once"], answer=1, why="Re-reading every review on every new one gets slower as reviews pile up. A running sum and count is constant work."}},
+  {from="db", to="review", msg="saved", talk="Saved. b8 now has 121 reviews averaging 4.21.", say="(120 × 4.2 + 5) / 121 ≈ 4.21.", data={db="b8: 4.21★ from 121 reviews"}},
+  {from="review", to="gw", msg="201 Created", talk="Review posted.", say="Created."},
+  {from="gw", to="user", msg="thanks", talk="Thanks for your review.", say="Lena sees her review on the page."},
+]
+
+[[sim]]
+id = "twice"
+title = "Trying to review twice"
+intro = "Lena taps submit again by accident. The rule is one review per user per business."
+outro = "A unique key on (user, business) enforces the rule in the database itself, so no code path can get around it."
+data = { db = "b8: 4.21★ from 121 reviews\nreview (7, b8) exists" }
+step = [
+  {from="user", to="gw", msg="POST /businesses/b8/reviews", talk="5 stars. (Oops, sent it twice.)", say="A second review for the same business."},
+  {from="gw", to="review", msg="route", talk="Review service.", say="Routed as before."},
+  {from="review", to="db", msg="INSERT review", talk="Save this review.", say="The insert is attempted.", ask={q="What stops a second review from the same user?", options=["The app hides the button", "A unique key on (user_id, business_id)"], answer=1, why="Apps can be bypassed. The database's unique key refuses the second row no matter how it was sent."}},
+  {from="db", to="review", msg="duplicate key", talk="No. User 7 already reviewed b8.", say="The insert fails, and the transaction is rolled back, so the totals are untouched."},
+  {from="review", to="gw", msg="409 Conflict", talk="Already reviewed.", say="Conflict."},
+  {from="gw", to="user", msg="edit your review instead?", talk="You have already reviewed this place. Want to edit it?", say="The app offers to edit the existing review."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Pin down search by location and keyword, viewing a business, and the one-review rule."
+functional = ["Users can search for businesses by name or category near a location.", "Users can view a business and its reviews.", "Users can leave one review (1 to 5 stars and text) per business."]
+nonfunctional = ["Search results in under about 500 ms.", "Highly available for search; reviews can be slightly delayed.", "Scale to around 100 million users and 10 million businesses."]
+out = ["Booking, ordering and photos.", "Spam and fake review detection, beyond a mention."]
+numbers = ["10 million businesses at about 1 KB each is about 10 GB: small enough for one database with replicas.", "Reads (search, view) vastly outnumber writes (reviews)."]
+
+[[walk.entities]]
+name = "Business"
+fields = "id, name, category, location, rating_sum, rating_count"
+why = "Storing the sum and count makes the average free to read."
+[[walk.entities]]
+name = "Review"
+fields = "id, user_id, business_id, rating, text, created_at"
+why = "Unique on (user_id, business_id)."
+[[walk.entities]]
+name = "User"
+fields = "id, ..."
+
+[[walk.api]]
+method = "GET"
+path = "/businesses?q=&lat=&lng=&radius=&cursor="
+returns = "Business[]"
+[[walk.api]]
+method = "GET"
+path = "/businesses/{id}"
+returns = "Business + first page of reviews"
+[[walk.api]]
+method = "POST"
+path = "/businesses/{id}/reviews"
+body = "{ \"rating\": 5, \"text\": \"...\" }"
+returns = "201 Review"
+
+[[walk.hld]]
+title = "Search by location"
+text = ["A **search service** queries the database using a geospatial index and a text index together."]
+sim = "find"
+[[walk.hld]]
+title = "Write reviews and update the average"
+text = ["The **review service** inserts the review and updates the business's running totals in one transaction."]
+sim = "review"
+[[walk.hld]]
+title = "Enforce one review per user"
+text = ["A unique key on (user, business) in the database."]
+sim = "twice"
+
+[[walk.deep]]
+q = "How do you search by location efficiently?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Filter on latitude and longitude ranges"
+text = "Two separate range conditions; a normal index can only use one, so the database still scans a large strip of the map."
+[[walk.deep.option]]
+grade = "Good"
+name = "Geohash column with a normal index"
+text = "Store each location's geohash and look up the neighbouring cells by prefix. Simple, fast, and works in any database."
+[[walk.deep.option]]
+grade = "Strong"
+name = "A real geospatial index (PostGIS or Elasticsearch)"
+text = "R-trees or quadtrees answer `within 1 km` directly and handle cell edges for you. Combine with a text index, or use Elasticsearch to do both in one query."
+sim = "find"
+
+[[walk.deep]]
+q = "How do you keep average ratings correct and cheap?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Calculate the average on every page view"
+text = "Averaging thousands of reviews on each view is slow."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Running sum and count, updated in the review transaction"
+text = "Constant work per review, exact at all times. If two reviews arrive at once, the database's row lock on the business serialises the two updates."
+sim = "review"
+
+[[walk.deep]]
+q = "How would you search by city or neighbourhood name?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Map names to shapes"
+text = "Keep a table of named areas with their boundary shapes, and search businesses within that shape. Pre-compute each business's area IDs at write time to make the filter a simple equality."
+
+[walk.say]
+traps = ["Recomputing averages on every read.", "Forgetting the one-review rule, or enforcing it only in the app.", "Reaching for a complex sharded design when the data fits in one database."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Search nearby, view, review once."
+line = "The dataset is small, about ten gigabytes, so the challenge is query speed for location search, not storage."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Business with sum and count, Review with a unique key."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Search service, review service, one database with geo and text indexes, plus read replicas."
+line = "I will store each business's rating sum and count, update them in the same transaction as each review, and use a geospatial index for nearby search."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Geo indexing options, rating aggregation under concurrency, search by named area."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap latency and correctness."
+
+[[walk.say.follow]]
+q = "How would you rank results better than by rating alone?"
+a = "Combine distance, rating, number of reviews (a 5.0 from 2 reviews should not beat a 4.7 from 2,000) and how open the place is now. Compute a score in the search service for the top few hundred matches."
+[[walk.say.follow]]
+q = "What changes at 100 times the scale?"
+a = "Move search to Elasticsearch with geo queries and sharding, keep reviews in the database, and sync businesses to the search index with change data capture."

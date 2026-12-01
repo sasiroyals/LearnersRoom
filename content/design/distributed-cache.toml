@@ -1,0 +1,226 @@
+id = "distributed-cache"
+title = "Distributed cache"
+like = ""
+level = "Hard"
+focus = "Eviction, consistent hashing, replication"
+analogy = "Think of a row of lockers in a school corridor. Your name decides which locker you use, so you always know where to look without asking anyone. When a locker is full, the thing nobody has touched for longest is thrown out. If one locker breaks, only the people who used that locker move, and a spare key copy (a replica) means their stuff is not lost."
+summary = "Build a fast in-memory key-value store, like Redis, spread across many machines: get and set in about a millisecond, expire old keys, evict when memory is full, and keep working when a machine dies."
+edge = [["app", "n1"], ["app", "n2"], ["app", "n3"], ["n2", "r2"], ["app", "db"], ["config", "app"], ["app", "r2"]]
+
+[[node]]
+id = "app"
+label = "App server"
+kind = "client"
+x = 90
+y = 260
+note = "Uses a cache client library that knows the hash ring, so it can work out which node holds a key without asking anyone."
+
+[[node]]
+id = "n1"
+label = "Cache node A"
+kind = "cache"
+x = 420
+y = 90
+note = "Holds the keys whose hash lands in its part of the ring. A hash map for lookups plus a linked list in least-recently-used order."
+
+[[node]]
+id = "n2"
+label = "Cache node B"
+kind = "cache"
+x = 420
+y = 260
+note = "Another slice of the keys. Copies every write to its replica."
+
+[[node]]
+id = "n3"
+label = "Cache node C"
+kind = "cache"
+x = 420
+y = 430
+note = "A third slice. Adding more nodes adds more memory and more throughput."
+
+[[node]]
+id = "r2"
+label = "Replica of B"
+kind = "cache"
+x = 700
+y = 350
+note = "Receives node B's writes asynchronously. If B dies, it is promoted and takes over B's keys."
+
+[[node]]
+id = "config"
+label = "Cluster config"
+kind = "db"
+x = 700
+y = 80
+note = "Knows which nodes are alive and where they sit on the ring (for example ZooKeeper or etcd). Clients watch it and update their ring when it changes."
+
+[[node]]
+id = "db"
+label = "Database"
+kind = "db"
+x = 700
+y = 450
+note = "The real source of truth. The cache only holds copies, so anything evicted or lost can be fetched again from here."
+
+# ---------- simulations ----------
+[[sim]]
+id = "get"
+title = "Read a key"
+intro = "The app needs `user:42`. It must find the right node without a central lookup."
+outro = "No directory was asked. The key's hash told the app exactly which node to call, so one network trip was enough."
+data = { n2 = "user:42 → {name: Ada}\nLRU: … user:42 …" }
+step = [
+  {from="app", to="app", msg="hash(user:42) → node B", talk="hash(user:42) lands in node B's part of the ring.", say="The client hashes the key onto a ring of positions. Each node owns a range of the ring, so every client works out the same owner on its own.", ask={q="How does the app know which node has user:42?", options=["It asks every node", "It asks a central directory", "It hashes the key and looks at the ring"], answer=2, why="Consistent hashing: the hash of the key picks the node. No extra network call is needed."}},
+  {from="app", to="n2", msg="GET user:42", talk="Node B, do you have user:42?", say="One request to the owner."},
+  {from="n2", to="n2", msg="hash map lookup; move to front", talk="Found it. Marking it as recently used.", say="A hash map finds the value in constant time. The key moves to the front of the least-recently-used list.", data={n2="user:42 → {name: Ada}\nLRU: user:42 (most recent) …"}},
+  {from="n2", to="app", msg="{name: Ada}", talk="Here you are.", say="A cache hit in well under a millisecond."},
+]
+
+[[sim]]
+id = "miss"
+title = "Miss, then fill"
+intro = "The app asks for `product:7`, which is not cached yet."
+outro = "This is cache-aside: the app checks the cache, falls back to the database, and fills the cache. The next reader gets a hit."
+step = [
+  {from="app", to="app", msg="hash(product:7) → node A", talk="product:7 belongs to node A.", say="Same ring calculation."},
+  {from="app", to="n1", msg="GET product:7", talk="Node A, do you have product:7?", say="Ask the owner."},
+  {from="n1", to="app", msg="miss", talk="No, never seen it.", say="A miss."},
+  {from="app", to="db", msg="SELECT product 7", talk="Database, product 7 please.", say="Fall back to the source of truth."},
+  {from="db", to="app", msg="row", talk="Here is product 7.", say="The slow path, once."},
+  {from="app", to="n1", msg="SET product:7 TTL 10 min", talk="Node A, keep this for 10 minutes.", say="Fill the cache with a time to live, so stale data cannot live forever.", data={n1="product:7 → {…} (10 min)"}},
+]
+
+[[sim]]
+id = "evict"
+title = "Memory is full"
+intro = "Node C's memory is full and the app wants to store something new."
+outro = "The least recently used key made room. Popular keys stay because they keep being touched."
+data = { n3 = "full: 64 GB\nLRU tail: cart:9 (3 h idle)" }
+step = [
+  {from="app", to="n3", msg="SET session:77", talk="Node C, store session:77 please.", say="A new key for node C."},
+  {from="n3", to="n3", msg="evict least recently used", talk="I am full. Throwing out cart:9, nobody has touched it for 3 hours.", say="The key at the tail of the LRU list goes. Both the hash map and the linked list update in constant time.", data={n3="session:77 stored\nevicted: cart:9"}, ask={q="Memory is full. Which key should go?", options=["The oldest key ever written", "The key nobody has used for longest", "A random key"], answer=1, why="LRU keeps whatever is being used. A key written long ago but read every second should stay."}},
+  {from="n3", to="app", msg="OK", talk="Stored.", say="The write succeeds."},
+]
+
+[[sim]]
+id = "fail"
+title = "A node dies"
+intro = "Node B's machine fails. Its keys must not all become misses at once, and the rest of the ring should not be reshuffled."
+outro = "Only node B's slice moved, and it moved to a replica that already had the data. With plain `hash mod N`, almost every key in the whole cluster would have moved."
+data = { r2 = "copy of B: user:42 …" }
+step = [
+  {from="config", to="app", msg="B is down; replica promoted", talk="Node B stopped answering. Its replica takes over B's range.", say="The cluster config notices missed heartbeats, promotes the replica, and tells every client."},
+  {from="app", to="app", msg="ring: B's range → replica", talk="Updating my ring. Only B's keys move.", say="With consistent hashing, only the failed node's range changes owner. Keys on A and C stay where they are.", ask={q="With 3 nodes, about how many keys change node when B fails?", options=["About one third (B's keys)", "Almost all of them"], answer=0, why="That is the point of consistent hashing. With `hash mod N`, changing N from 3 to 2 would move most keys and empty the cache."}},
+  {from="app", to="r2", msg="GET user:42", talk="Replica, do you have user:42?", say="The app now asks the promoted replica."},
+  {from="r2", to="app", msg="{name: Ada}", talk="Yes, I copied it from B.", say="Still a hit, because the replica had the data."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree that this is a key-value cache, not a database: losing some data is acceptable, slow answers are not."
+functional = ["set(key, value, ttl), get(key) and delete(key).", "Keys expire after their TTL.", "When memory is full, the least recently used keys are evicted."]
+nonfunctional = ["About 1 ms per operation.", "Scale to around 1 TB of data and 100,000+ operations a second.", "Highly available: a node failure loses little and the cache keeps working.", "Eventual consistency between a node and its replica is acceptable."]
+out = ["Persistence to disk.", "Complex data types (lists, sets), beyond a mention."]
+numbers = ["1 TB across nodes with 64 GB usable memory each: about 16 nodes, plus replicas.", "One node can handle on the order of 100,000 simple operations a second, so throughput scales with node count."]
+
+[[walk.entities]]
+name = "Entry"
+fields = "key, value, expires_at"
+[[walk.entities]]
+name = "Node"
+fields = "id, address, ring positions"
+[[walk.entities]]
+name = "Ring"
+fields = "sorted positions → node"
+why = "Each node appears at many positions (virtual nodes) so load evens out."
+
+[[walk.api]]
+method = "PUT"
+path = "/{key}"
+body = "{ \"value\": \"...\", \"ttl\": 600 }"
+returns = "200"
+[[walk.api]]
+method = "GET"
+path = "/{key}"
+returns = "value, or 404 on a miss"
+[[walk.api]]
+method = "DELETE"
+path = "/{key}"
+returns = "200"
+
+[[walk.hld]]
+title = "One node first: hash map plus LRU list"
+text = ["A hash map gives constant-time lookup. A doubly linked list in recency order gives constant-time eviction. TTLs are checked on read and cleaned up by a background sweep."]
+sim = "evict"
+[[walk.hld]]
+title = "Spread keys with consistent hashing"
+text = ["Clients hash each key onto a ring and send it to the owning node, so there is no central lookup."]
+sim = "get"
+[[walk.hld]]
+title = "Replicate for failures"
+text = ["Each node copies writes to a replica asynchronously. When a node dies, its replica takes over its range."]
+sim = "fail"
+
+[[walk.deep]]
+q = "How do you decide which node holds a key?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "hash(key) mod N"
+text = "Simple, but adding or removing a node changes N and remaps nearly every key, so the cache is suddenly almost empty."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Consistent hashing with virtual nodes"
+text = "Nodes own ranges of a ring; a change only moves the keys of the affected range. Placing each node at many points on the ring evens out the load."
+sim = "fail"
+
+[[walk.deep]]
+q = "How do you evict and expire efficiently?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Scan for the oldest key when full"
+text = "Scanning millions of keys on every write is far too slow."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Hash map + doubly linked list, lazy and periodic expiry"
+text = "Move a key to the front on every access, evict from the tail, all constant time. Check TTLs on read and sweep a sample of keys in the background."
+sim = "evict"
+
+[[walk.deep]]
+q = "What about one extremely hot key?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Copies on several nodes"
+text = "Store the hot key under a few suffixed names on different nodes and read one at random, or keep a tiny local cache in each app server for the very hottest keys."
+
+[walk.say]
+traps = ["Using `hash mod N`.", "Evicting by scanning.", "Treating the cache as the source of truth."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "get, set, delete, TTL, LRU, and the scale."
+line = "It is a cache, so speed and availability matter more than never losing a value; the database can always refill it."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Entry, Node, Ring. Three operations."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Single-node structure first, then consistent hashing, then replicas."
+line = "Each node is a hash map plus a linked list for LRU. Keys are placed with consistent hashing so a node change moves only its own keys."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Placement, eviction, hot keys, failure handling."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap latency and failure behaviour."
+
+[[walk.say.follow]]
+q = "How do clients find out the ring changed?"
+a = "They watch the cluster config service, which pushes membership changes. Until they hear, a node that no longer owns a key can redirect the client."
+[[walk.say.follow]]
+q = "How do you avoid a thundering herd when a popular key expires?"
+a = "Let one request refill it while others wait briefly or get the slightly stale value, or refresh popular keys just before they expire."

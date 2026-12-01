@@ -1,0 +1,224 @@
+id = "collab-editor"
+title = "Collaborative editor"
+like = "Google Docs"
+level = "Hard"
+focus = "Operational transforms, CRDTs, presence"
+analogy = "Think of two people editing one printed page with a referee in the middle. Each says what they changed (`insert 'Hi' at position 0`), not the whole page. If two changes cross, the referee adjusts the later one so it still lands in the right place, and reads the final order out to both. Little name tags on the page show where everyone's pen is."
+summary = "Several people edit the same document at once and see each other's typing and cursors live. Every edit must end with everyone seeing exactly the same text, even when two people type at the same spot at the same moment."
+edge = [["ana", "lb"], ["ben", "lb"], ["lb", "doc"], ["doc", "log"], ["doc", "snap"], ["doc", "presence"]]
+
+[[node]]
+id = "ana"
+label = "Ana's browser"
+kind = "client"
+x = 90
+y = 120
+note = "Applies her own keystrokes instantly, sends them as small operations, and applies others' operations as they arrive."
+
+[[node]]
+id = "ben"
+label = "Ben's browser"
+kind = "client"
+x = 90
+y = 400
+note = "Same document, open at the same time."
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+x = 320
+y = 260
+note = "Sends every connection for one document to the same document server (sticky by document ID)."
+
+[[node]]
+id = "doc"
+label = "Document server"
+kind = "service"
+x = 570
+y = 260
+note = "Holds the live document in memory, puts operations in one order, transforms ones that crossed, and broadcasts them over WebSockets."
+
+[[node]]
+id = "log"
+label = "Operation log"
+kind = "db"
+x = 840
+y = 120
+note = "Every operation in order, with its version number. Written before it is broadcast."
+
+[[node]]
+id = "snap"
+label = "Snapshots"
+kind = "store"
+x = 840
+y = 400
+note = "The full document every few hundred operations, so loading it does not replay its whole history."
+
+[[node]]
+id = "presence"
+label = "Presence"
+kind = "cache"
+x = 570
+y = 450
+note = "Who is in the document and where their cursor is. Kept in memory only; it does not matter if it is lost."
+
+# ---------- simulations ----------
+[[sim]]
+id = "type"
+title = "Ana types a word"
+intro = "Ana and Ben both have a document that says `cat` (version 5). Ana types `The ` at the start."
+outro = "Ana saw her own typing instantly. The server gave her edit a version number, saved it, and Ben's copy changed in well under a second."
+data = { doc = "v5: \"cat\"", log = "… op 5" }
+step = [
+  {from="ana", to="ana", msg="apply locally: \"The cat\"", talk="Typing... it shows on my screen straight away.", say="The browser applies the edit at once, so typing never waits for the network.", data={ana="\"The cat\" (pending)"}},
+  {from="ana", to="lb", msg="op: insert \"The \" @0 (base v5)", talk="I inserted `The ` at position 0, based on version 5.", say="Only the change travels, not the whole document.", code="{ \"type\": \"insert\", \"pos\": 0, \"text\": \"The \", \"base\": 5 }", ask={q="Why send `insert at 0` instead of the whole document?", options=["Smaller, and lets the server combine edits from several people", "Documents cannot be sent"], answer=0, why="Sending whole documents means the last person to save wins and others' edits vanish. Operations can be merged."}},
+  {from="lb", to="doc", msg="to doc server for d1", talk="This document lives on this server.", say="All editors of one document meet on one server, so it can put their operations in one order."},
+  {from="doc", to="log", msg="append op 6", talk="Saving operation 6.", say="Logged before broadcasting, so a crash loses nothing that others have seen.", data={log="… op 5, op 6", doc="v6: \"The cat\""}},
+  {from="doc", to="lb", msg="broadcast op 6", talk="Everyone: version 6 inserts `The ` at 0.", say="Sent to all open connections on the document."},
+  {from="lb", to="ben", msg="op 6", talk="Ben, apply this.", say="Ben's browser applies it.", data={ben="v6: \"The cat\""}},
+]
+
+[[sim]]
+id = "clash"
+title = "Two edits cross"
+intro = "The text is `cat` (v5). At the same moment Ana inserts `The ` at position 0 and Ben adds `s` at the end, position 3. Both are based on v5."
+outro = "Ben's edit was shifted from position 3 to 7 because Ana's text arrived first. Both screens now say `The cats`. That shifting is operational transformation."
+data = { doc = "v5: \"cat\"" }
+step = [
+  {from="ana", to="lb", msg="insert \"The \" @0 (base v5)", talk="Insert `The ` at 0.", say="Ana's operation."},
+  {from="ben", to="lb", msg="insert \"s\" @3 (base v5)", talk="Insert `s` at 3.", say="Ben's operation, based on the same version, sent at the same time."},
+  {from="lb", to="doc", msg="both ops", talk="Two edits for document d1.", say="Both reach the same server; Ana's happens to arrive first."},
+  {from="doc", to="doc", msg="ana's → v6: \"The cat\"", talk="Ana's first. Version 6 is `The cat`.", say="The first operation applies as it is.", data={doc="v6: \"The cat\""}},
+  {from="doc", to="doc", msg="transform ben's: @3 → @7", talk="Ben's edit was based on v5, but 4 characters were inserted before his spot. Moving it from 3 to 7.", say="Ben meant `after cat`. After Ana's insert, that place is position 7.", data={doc="v7: \"The cats\""}, ask={q="If the server applied Ben's `insert s at 3` unchanged to `The cat`, what would you get?", options=["The cats", "Thes cat"], answer=1, why="Position 3 in `The cat` is right after `The`. The position must be shifted by the length of Ana's earlier insert."}},
+  {from="doc", to="log", msg="append op 6, op 7", talk="Saving both in this order.", say="One agreed order for everyone."},
+  {from="doc", to="lb", msg="broadcast op 6, op 7", talk="Everyone: here are versions 6 and 7.", say="Each browser transforms its own unconfirmed edits the same way.", data={ana="\"The cats\"", ben="\"The cats\""}},
+]
+
+[[sim]]
+id = "cursor"
+title = "See each other's cursors"
+intro = "Ben clicks into the middle of the second paragraph."
+outro = "Cursor positions are small, frequent and throwaway, so they skip the operation log and go straight through an in-memory presence store."
+data = { presence = "d1: ana @12" }
+step = [
+  {from="ben", to="lb", msg="cursor @48", talk="My cursor is at position 48.", say="Cursor moves are sent at most a few times a second."},
+  {from="lb", to="doc", msg="presence update", talk="Ben's cursor moved.", say="Same document server."},
+  {from="doc", to="presence", msg="ben @48", talk="Ben is at 48.", say="Stored in memory only.", data={presence="d1: ana @12, ben @48"}, ask={q="Should cursor positions be saved in the operation log?", options=["Yes, every one", "No, they are temporary and can be lost"], answer=1, why="Nobody needs last Tuesday's cursor. Keeping presence separate keeps the log small and fast."}},
+  {from="doc", to="lb", msg="broadcast: ben @48", talk="Everyone: Ben is at 48.", say="Broadcast like an operation, but not stored."},
+  {from="lb", to="ana", msg="ben @48", talk="Ana, Ben's cursor is here.", say="Ana sees a little `Ben` tag at that spot.", data={ana="Ben's cursor @48"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on simultaneous editing, seeing others' changes and cursors live, and the size of a document's audience."
+functional = ["Users can create and open documents.", "Several users can edit the same document at once and see each other's changes live.", "Users can see who else is in the document and where their cursors are."]
+nonfunctional = ["Edits appear for others within about 100 ms.", "Eventual consistency that always converges: everyone ends with the same text.", "Durable: an acknowledged edit is never lost.", "Up to about 100 simultaneous editors per document; millions of documents."]
+out = ["Comments and suggestions, beyond a mention.", "Rich formatting details and offline editing."]
+numbers = ["Each keystroke is a tiny operation, a few dozen bytes. A busy document might see 50 operations a second.", "Many documents, few editors each, so we scale by spreading documents across servers."]
+
+[[walk.entities]]
+name = "Document"
+fields = "id, title, latest_version, latest_snapshot"
+[[walk.entities]]
+name = "Operation"
+fields = "doc_id, version, user_id, type (insert/delete), position, text"
+why = "The source of truth is the ordered list of operations."
+[[walk.entities]]
+name = "Presence"
+fields = "doc_id, user_id, cursor"
+why = "In memory only."
+
+[[walk.api]]
+method = "GET"
+path = "/docs/{id}"
+returns = "snapshot + operations since it + version"
+[[walk.api]]
+method = "WS"
+path = "/docs/{id}/live"
+body = "send: { op, base_version } or { cursor }"
+returns = "receive: { op, version } and presence"
+
+[[walk.hld]]
+title = "Send operations, not documents"
+text = ["Browsers apply edits locally and send small **operations** with the version they were based on."]
+sim = "type"
+[[walk.hld]]
+title = "One server orders and transforms"
+text = ["All editors of a document connect to the same **document server**, which orders operations, transforms crossing ones, logs and broadcasts them."]
+sim = "clash"
+[[walk.hld]]
+title = "Presence on the side"
+text = ["Cursors go through an in-memory **presence** store and are never logged."]
+sim = "cursor"
+
+[[walk.deep]]
+q = "How do you merge simultaneous edits?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Last write wins on the whole document"
+text = "One person's edits silently disappear."
+[[walk.deep.option]]
+grade = "Weak"
+name = "Lock paragraphs while someone edits"
+text = "Safe, but not live collaboration; people wait for each other."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Operational transformation with a central server"
+text = "The server gives operations one order and shifts positions of operations that crossed. Proven at scale; needs one server per document."
+sim = "clash"
+[[walk.deep.option]]
+grade = "Strong"
+name = "CRDTs"
+text = "Each character gets a unique, ordered ID, so edits merge the same way in any order, even peer to peer and offline. More metadata to store."
+
+[[walk.deep]]
+q = "How do you get everyone on one document to the same server?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Any server, sync through the database"
+text = "Every operation round-trips through storage and servers fight over order."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Route by document ID"
+text = "Consistent hashing on document ID (or a lookup service) picks one server; if it dies, another loads the latest snapshot plus log and takes over."
+sim = "type"
+
+[[walk.deep]]
+q = "How do you open a document with a million operations quickly?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Snapshots plus the tail of the log"
+text = "Save the full text every few hundred operations; load the newest snapshot and replay only the operations after it."
+
+[walk.say]
+traps = ["Saving whole documents and letting the last save win.", "Spreading one document's editors across servers without a single order.", "Storing cursor moves with edits."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Concurrent edits, live updates, presence; convergence."
+line = "The core requirement is convergence: whatever order edits arrive in, everyone must end up with the same text."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Document, Operation, Presence; a WebSocket per document."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Local apply, document server, operation log, snapshots, presence."
+line = "Each document has one server that orders operations and transforms ones that crossed, then logs and broadcasts them."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "OT versus CRDTs, routing, snapshots."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap latency and convergence."
+
+[[walk.say.follow]]
+q = "How would you support editing offline?"
+a = "Keep unsent operations on the device and send them on reconnect; the server transforms them against everything that happened meanwhile. CRDTs make long offline periods easier."
+[[walk.say.follow]]
+q = "How would you add version history?"
+a = "The operation log already is the history; show snapshots at chosen points and let users restore one by applying it as a new operation."

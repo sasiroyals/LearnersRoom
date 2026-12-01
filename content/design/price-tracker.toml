@@ -1,0 +1,218 @@
+id = "price-tracker"
+title = "Price tracking service"
+like = "CamelCamelCamel"
+level = "Medium"
+focus = "Scheduled scraping, alerts on change"
+analogy = "Think of a friend who walks through the shop every morning with a notebook, writing down the price of everything. You tell them `ping me if those headphones drop below 50`. They do not phone everyone every morning; they only look up who is waiting on the items whose prices actually changed."
+summary = "Track the prices of millions of products on an online shop, show a price history chart, and email people when a product drops below the price they want. The work is checking prices on a schedule and turning a price change into the right few alerts."
+edge = [["user", "api"], ["api", "db"], ["sched", "queue"], ["queue", "scraper"], ["scraper", "shop"], ["scraper", "db"], ["scraper", "alerts"], ["alerts", "db"], ["alerts", "email"], ["sched", "db"]]
+
+[[node]]
+id = "user"
+label = "Shopper"
+kind = "client"
+x = 90
+y = 260
+note = "Views price history charts and sets price alerts."
+
+[[node]]
+id = "api"
+label = "Web API"
+kind = "service"
+x = 300
+y = 260
+note = "Serves product pages with price history, and saves alerts."
+
+[[node]]
+id = "db"
+label = "Prices DB"
+kind = "db"
+x = 560
+y = 260
+note = "Products, their price history (one row per change), and alerts indexed by product."
+
+[[node]]
+id = "sched"
+label = "Scheduler"
+kind = "worker"
+x = 300
+y = 90
+note = "Decides which products to check now: popular and recently changing products more often."
+
+[[node]]
+id = "queue"
+label = "Check queue"
+kind = "queue"
+x = 560
+y = 90
+note = "Product IDs waiting to be checked."
+
+[[node]]
+id = "scraper"
+label = "Price checkers"
+kind = "worker"
+x = 820
+y = 90
+note = "Fetch the product page (or the shop's API), read the price, and save it if it changed."
+
+[[node]]
+id = "shop"
+label = "Online shop"
+kind = "ext"
+x = 820
+y = 260
+note = "The shop whose prices we follow. We must be polite: limited requests per second."
+
+[[node]]
+id = "alerts"
+label = "Alert service"
+kind = "service"
+x = 560
+y = 440
+note = "When a price drops, finds alerts on that product whose target is now met, and sends emails."
+
+[[node]]
+id = "email"
+label = "Email provider"
+kind = "ext"
+x = 820
+y = 440
+note = "Sends the actual emails."
+
+# ---------- simulations ----------
+[[sim]]
+id = "alert"
+title = "Set a price alert"
+intro = "Kim wants the X200 headphones, now $79, but only below $50."
+outro = "The alert is just a row keyed by product. Nothing runs for it until that product's price changes."
+data = { db = "X200: $79" }
+step = [
+  {from="user", to="api", msg="POST /alerts", talk="Tell me when X200 drops below $50.", say="An alert is a product, a target price and an email.", code="{ \"product\": \"X200\", \"below\": 50 }"},
+  {from="api", to="db", msg="INSERT alert (X200, < 50, kim)", talk="Saving Kim's alert on X200.", say="Indexed by product and target price, so `who is waiting on X200 below $45?` is fast.", data={db="X200: $79\nalerts: kim < $50"}, ask={q="Which index makes alert checking fast?", options=["By user", "By (product, target price)", "By creation time"], answer=1, why="When a price changes we ask `who on this product has a target at or above the new price?`, which is exactly that index."}},
+  {from="db", to="api", msg="saved", talk="Saved.", say="Stored."},
+  {from="api", to="user", msg="201", talk="Got it. We will email you.", say="Done. Kim can close the app."},
+]
+
+[[sim]]
+id = "check"
+title = "A price drops"
+intro = "This morning the shop cut X200 to $45."
+outro = "One page fetch found the change, one indexed query found the 3 matching alerts out of millions, and each got one email."
+data = { db = "X200: $79\nalerts: kim < $50, ben < $40, ivy < $60, …", queue = "…" }
+step = [
+  {from="sched", to="db", msg="due checks", talk="Which products should we check now?", say="Popular products are checked every hour or so, rarely viewed ones once a day."},
+  {from="sched", to="queue", msg="X200, …", talk="Check X200 and these others.", say="Product IDs go onto the queue.", data={queue="X200, Y7, Z3 …"}},
+  {from="queue", to="scraper", msg="X200", talk="Next up: X200.", say="A checker takes it."},
+  {from="scraper", to="shop", msg="GET product X200", talk="What does X200 cost today?", say="One request, within our polite rate limit for this shop.", ask={q="Why not check all 10 million products every minute?", options=["The shop would block us and it would cost a fortune", "It would be fine"], answer=0, why="That is over 160,000 requests a second at someone else's website. We check smartly instead."}},
+  {from="shop", to="scraper", msg="$45", talk="$45 today.", say="A new price."},
+  {from="scraper", to="db", msg="price changed: 79 → 45", talk="X200 changed from $79 to $45. Saving.", say="Only changes are stored, so history stays small.", data={db="X200: $45 (was $79)"}},
+  {from="scraper", to="alerts", msg="PriceDropped X200 $45", talk="X200 just dropped to $45!", say="A price-change event."},
+  {from="alerts", to="db", msg="alerts on X200 with target > 45", talk="Who on X200 wanted below a price above $45?", say="One indexed range query.", code="SELECT user_id FROM alerts\nWHERE product_id = 'X200' AND target > 45 AND NOT sent;"},
+  {from="db", to="alerts", msg="kim, ivy", talk="Kim (< $50) and Ivy (< $60). Ben wants < $40, so not yet.", say="Only alerts whose target is met."},
+  {from="alerts", to="email", msg="2 emails", talk="Kim and Ivy: X200 is now $45!", say="Emails go out, and each alert is marked as sent so it fires once.", data={email="sent: kim, ivy"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on price history, alerts, and which shop (one big shop is the usual version)."
+functional = ["Users can see a product's price history as a chart.", "Users can set an alert for a product below a target price.", "Users get an email when the price drops below their target."]
+nonfunctional = ["Alerts go out within about an hour of a price drop for popular products.", "Respect the shop: a limited number of requests per second.", "Scale to 500 million products and 100 million alerts."]
+out = ["Many shops, beyond a mention.", "Browser extensions and price predictions."]
+numbers = ["500 million products checked once a day is about 6,000 requests a second. Checking popular ones more often and rare ones weekly keeps that manageable.", "Prices change rarely, so storing only changes keeps history small."]
+
+[[walk.entities]]
+name = "Product"
+fields = "id, url, title, current_price, last_checked, check_interval"
+[[walk.entities]]
+name = "PricePoint"
+fields = "product_id, price, at"
+why = "Stored only when the price changes."
+[[walk.entities]]
+name = "Alert"
+fields = "id, user_id, product_id, target, sent"
+why = "Indexed by (product_id, target)."
+
+[[walk.api]]
+method = "GET"
+path = "/products/{id}/history"
+returns = "PricePoint[]"
+[[walk.api]]
+method = "POST"
+path = "/alerts"
+body = "{ \"product\": \"X200\", \"below\": 50 }"
+returns = "201 Alert"
+
+[[walk.hld]]
+title = "Save alerts by product"
+text = ["The **web API** stores alerts indexed by product and target price."]
+sim = "alert"
+[[walk.hld]]
+title = "Check prices on a schedule"
+text = ["The **scheduler** queues products by priority; **price checkers** fetch the price politely and save changes."]
+sim = "check"
+[[walk.hld]]
+title = "Turn a change into alerts"
+text = ["A price drop triggers the **alert service**, which finds matching alerts with one indexed query and emails them."]
+sim = "check"
+
+[[walk.deep]]
+q = "How do you decide what to check, and when?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Check every product at a fixed interval"
+text = "Wastes requests on products that never change and misses drops on popular ones."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Priority by popularity and change rate"
+text = "Products with many alerts or views, and those that changed recently, are checked often; the long tail weekly. Prices users see on our site can also trigger a check."
+sim = "check"
+
+[[walk.deep]]
+q = "How do you find who to alert when a price drops?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Scan all alerts after every check"
+text = "100 million rows on every price change."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Event on change, indexed lookup"
+text = "Only a price change creates an event; the alert service queries alerts by (product, target > new price) and marks them sent."
+sim = "check"
+
+[[walk.deep]]
+q = "What if the shop changes its page layout and the scraper breaks?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Detect and fall back"
+text = "Watch the failure rate per shop and alert engineers. Prefer an official API or a product data feed where one exists; scraping is the fallback."
+
+[walk.say]
+traps = ["Checking every product constantly.", "Scanning every alert on every check.", "Sending the same alert again on each check."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "History, alerts, emails; politeness and scale."
+line = "The two hard parts are choosing what to check, because we cannot check everything often, and matching a change to alerts cheaply."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Product, PricePoint, Alert."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Scheduler, queue, price checkers, alert service, email."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Check priority, alert matching, scraper breakage."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap freshness and cost."
+
+[[walk.say.follow]]
+q = "How do you draw the history chart fast for a product with years of data?"
+a = "Store only changes, and keep a pre-built daily summary (min, max, last) for long ranges."
+[[walk.say.follow]]
+q = "What if the price dips for five minutes and comes back?"
+a = "We may miss it between checks, which is acceptable; users who care a lot can be offered more frequent checks for their tracked items."

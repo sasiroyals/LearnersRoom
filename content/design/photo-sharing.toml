@@ -1,0 +1,230 @@
+id = "photo-sharing"
+title = "Photo sharing"
+like = "Instagram"
+level = "Hard"
+focus = "Media storage, CDN, hybrid feed"
+analogy = "Think of a photo club's notice board. Members do not hand their photos to the club secretary; they pin them in a big shared archive and give the secretary a card saying `new photo, here`. The secretary slips that card into each follower's pigeonhole. Prints of popular photos are kept at every branch, so nobody waits for the archive."
+summary = "Users post photos with captions, follow each other, and scroll a feed of photos from people they follow. It is a news feed plus heavy media: photo bytes must go straight to storage and be served from a CDN, while the feed stays fast."
+edge = [["poster", "gw"], ["viewer", "gw"], ["poster", "store"], ["gw", "post"], ["gw", "feed"], ["post", "db"], ["store", "post"], ["post", "fcache"], ["feed", "fcache"], ["feed", "db"], ["viewer", "cdn"], ["cdn", "store"]]
+
+[[node]]
+id = "poster"
+label = "Poster's phone"
+kind = "client"
+x = 90
+y = 90
+note = "Takes a photo, uploads it straight to storage with a presigned URL, and sends the caption to the API."
+
+[[node]]
+id = "viewer"
+label = "Viewer's phone"
+kind = "client"
+x = 90
+y = 450
+note = "Loads the feed (small JSON), then downloads each photo from the CDN at a size that fits the screen."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 330
+y = 270
+note = "Routes post and feed requests. Photo bytes never pass through it."
+
+[[node]]
+id = "store"
+label = "Photo storage"
+kind = "store"
+x = 330
+y = 90
+note = "Object storage holding the original photo and resized copies (thumbnail, 640 px, 1080 px)."
+
+[[node]]
+id = "post"
+label = "Post service"
+kind = "service"
+x = 570
+y = 90
+note = "Creates posts, hands out upload URLs, makes resized copies when an upload lands, and starts the fan-out to followers."
+
+[[node]]
+id = "db"
+label = "Posts DB"
+kind = "db"
+x = 830
+y = 90
+note = "Posts, follows and photo locations. Partitioned by user so a profile page is one range read."
+
+[[node]]
+id = "feed"
+label = "Feed service"
+kind = "service"
+x = 570
+y = 270
+note = "Reads the precomputed feed list and turns post IDs into posts with photo links. Pulls in posts from very popular accounts at read time."
+
+[[node]]
+id = "fcache"
+label = "Feed cache"
+kind = "cache"
+x = 830
+y = 270
+note = "One list of post IDs per user, newest first, built by fan-out when people they follow post."
+
+[[node]]
+id = "cdn"
+label = "CDN"
+kind = "cdn"
+x = 570
+y = 450
+note = "Caches photos in cities around the world. Almost every photo view is served here, close to the viewer."
+
+# ---------- simulations ----------
+[[sim]]
+id = "upload"
+title = "Post a photo"
+intro = "Zoe posts a photo of her dog with the caption `first snow`."
+outro = "The photo went straight to storage; our servers only handled the caption and a few small messages. Followers' feeds were updated in the background."
+step = [
+  {from="poster", to="gw", msg="POST /posts", talk="New post: first snow. Here is the caption.", say="The app sends the caption and photo details, not the photo itself.", code="{ \"caption\": \"first snow\", \"content_type\": \"image/jpeg\", \"size\": 4200000 }"},
+  {from="gw", to="post", msg="route", talk="New post. Post service.", say="Routed to the post service."},
+  {from="post", to="db", msg="INSERT post 900 (pending)", talk="Saving post 900, waiting for its photo.", say="The post exists but is hidden until its photo arrives.", data={db="post 900: pending"}},
+  {from="post", to="gw", msg="presigned upload URL", talk="Upload the photo here. This link works once, for 10 minutes.", say="A presigned URL lets the phone upload directly to storage."},
+  {from="gw", to="poster", msg="upload link", talk="Here is where to send the photo.", say="The phone gets the link."},
+  {from="poster", to="store", msg="PUT photo (4 MB)", talk="Uploading the photo straight to storage.", say="4 MB goes directly to object storage.", data={store="900/original.jpg"}, ask={q="Which path does the 4 MB photo take?", options=["Phone → gateway → post service → storage", "Phone → storage directly"], answer=1, why="The presigned URL means bytes skip our servers entirely, which is what lets this scale to billions of photos."}},
+  {from="store", to="post", msg="upload complete", talk="Photo 900 has arrived.", say="Storage notifies the post service."},
+  {from="post", to="post", msg="resize: thumb, 640, 1080", talk="Making small, medium and large copies.", say="Phones download a size that fits their screen, saving bandwidth. (In a big system this runs as a separate job.)", data={store="900/original, thumb, 640, 1080"}},
+  {from="post", to="fcache", msg="add 900 to 350 feeds", talk="Adding post 900 to the feeds of Zoe's 350 followers.", say="Fan-out on write, as in the news feed: each follower's list gets the new post ID. For accounts with millions of followers we skip this and pull at read time.", data={fcache="feed:jon → [900, 871, …]"}},
+]
+
+[[sim]]
+id = "view"
+title = "Scroll the feed"
+intro = "Jon, one of Zoe's followers, opens the app."
+outro = "The feed itself was a tiny JSON response. The heavy part, the photos, came from a CDN server near Jon, at a size suited to his phone."
+data = { fcache = "feed:jon → [900, 871, …]", store = "900/original, thumb, 640, 1080" }
+step = [
+  {from="viewer", to="gw", msg="GET /feed", talk="Show me my feed.", say="The app asks for the first page."},
+  {from="gw", to="feed", msg="route", talk="Feed service.", say="Routed to the feed service."},
+  {from="feed", to="fcache", msg="first 12 IDs for jon", talk="What are Jon's newest 12 posts?", say="One list read."},
+  {from="fcache", to="feed", msg="[900, 871, …]", talk="900, 871 and 10 more.", say="Zoe's post is first."},
+  {from="feed", to="db", msg="get 12 posts", talk="Captions and photo links for these 12, please.", say="One batch read, mostly served from a cache in front of the database."},
+  {from="feed", to="gw", msg="12 posts + photo URLs", talk="Here is the page. Photos are on the CDN.", say="The response contains CDN links, not photos."},
+  {from="gw", to="viewer", msg="feed JSON", talk="Feed ready.", say="A few kilobytes."},
+  {from="viewer", to="cdn", msg="GET 900/640.jpg", talk="The 640-pixel version fits my screen.", say="The phone picks the size that fits.", ask={q="Where should the photo come from?", options=["Our API servers", "A CDN server near Jon"], answer=1, why="Photos are big and the same for everyone, which is exactly what CDNs are for."}},
+  {from="cdn", to="store", msg="first time: fetch 900/640", talk="I do not have this one yet. Fetching it once.", say="On the first request in this city, the CDN fetches from storage and keeps a copy. Everyone else nearby gets the copy.", data={cdn="900/640 cached"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "It is a feed problem with media on top. Agree on posting, following and the feed; treat likes and comments as extras."
+functional = ["Users can post photos with captions.", "Users can follow other users.", "Users can view a feed of posts from people they follow."]
+nonfunctional = ["Feed loads in under about 500 ms; photos load quickly anywhere in the world.", "Eventual consistency: a post may take a minute to reach all followers.", "Durable storage: photos are never lost.", "500 million daily users, 100 million photos a day."]
+out = ["Stories, reels, direct messages and search.", "Likes and comments, beyond a mention."]
+numbers = ["100 million photos a day at about 2 MB each, plus resized copies: around 300 TB a day. Object storage, not a database.", "Feed reads are far more frequent than posts, so precomputing feeds pays off."]
+
+[[walk.entities]]
+name = "Post"
+fields = "id, author_id, caption, photo_keys, created_at, status"
+[[walk.entities]]
+name = "Follow"
+fields = "follower_id, followee_id"
+[[walk.entities]]
+name = "Photo"
+fields = "key, sizes (thumb, 640, 1080)"
+why = "Files in object storage, referenced by the post."
+[[walk.entities]]
+name = "Feed"
+fields = "user_id → [post_id, ...]"
+
+[[walk.api]]
+method = "POST"
+path = "/posts"
+body = "{ \"caption\": \"...\", \"content_type\": \"image/jpeg\" }"
+returns = "{ post_id, upload_url }"
+[[walk.api]]
+method = "PUT"
+path = "/users/{id}/followers"
+returns = "200"
+[[walk.api]]
+method = "GET"
+path = "/feed?cursor="
+returns = "{ posts (with CDN photo URLs), next_cursor }"
+
+[[walk.hld]]
+title = "Upload photos straight to storage"
+text = ["The post service returns a **presigned URL**; the phone uploads to **object storage**, which notifies us when it lands. Then resized copies are made."]
+sim = "upload"
+[[walk.hld]]
+title = "Fan out post IDs to followers"
+text = ["As in the news feed problem, push new post IDs into each follower's list in the **feed cache**, except for very popular accounts."]
+sim = "upload"
+[[walk.hld]]
+title = "Serve the feed and photos"
+text = ["The **feed service** returns post data with CDN links. Phones download photos from the **CDN** at the right size."]
+sim = "view"
+
+[[walk.deep]]
+q = "How do you upload and serve billions of photos?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Store photos in the database"
+text = "Databases are a poor and expensive place for large binary files, and every view would load the database."
+[[walk.deep.option]]
+grade = "Good"
+name = "Object storage, served by our servers"
+text = "Cheap and durable, but every photo view passes through our servers."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Presigned uploads, resized copies, CDN delivery"
+text = "Bytes go straight to storage, several sizes are generated once, and a CDN serves them close to users."
+sim = "view"
+
+[[walk.deep]]
+q = "How do you build feeds when some accounts have 100 million followers?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Fan out every post to every follower"
+text = "One celebrity post becomes 100 million writes."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Hybrid fan-out"
+text = "Push for normal accounts, pull for celebrities at read time and merge. Celebrity posts are cached because everyone reads them."
+
+[[walk.deep]]
+q = "How do you make the feed fast for users who have been away?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Only precompute for active users"
+text = "Skip fan-out to users inactive for weeks; build their feed on read when they return, then resume."
+
+[walk.say]
+traps = ["Uploading photos through the API.", "Forgetting resized copies and the CDN.", "Fanning out celebrity posts to everyone."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Post, follow, feed. Call out media size and feed latency."
+line = "Photos are big and read far more than written, so bytes must go straight to object storage and be served from a CDN."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Post, Follow, Photo, Feed."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Upload path with presigned URLs and resizing, fan-out to feed cache, feed service and CDN."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Media pipeline, celebrities, inactive users."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap latency and storage cost."
+
+[[walk.say.follow]]
+q = "How would you add likes without slowing anything down?"
+a = "Write likes to their own table and keep a count per post, updated in batches; show approximate counts for very popular posts."
+[[walk.say.follow]]
+q = "What if a photo upload never finishes?"
+a = "The post stays hidden with status `pending`. A cleanup job deletes pending posts and partial uploads after a day."

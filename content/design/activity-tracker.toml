@@ -1,0 +1,206 @@
+id = "activity-tracker"
+title = "Activity tracking"
+like = "Strava"
+level = "Medium"
+focus = "Offline-first clients, GPS batches, leaderboards"
+analogy = "Think of a runner with a notebook. During the run they jot down where they are every few seconds, even in a forest with no phone signal. Back home, they hand the whole notebook in at once. The club adds their distance to the weekly scoreboard on the wall, which is always kept in order."
+summary = "Record runs and rides with GPS, even without signal, upload them when done, share them with friends, and show weekly leaderboards. The phone does most of the work; the server stores tracks and keeps rankings."
+edge = [["phone", "gw"], ["friend", "gw"], ["gw", "activity"], ["activity", "db"], ["phone", "store"], ["store", "activity"], ["activity", "lb"]]
+
+[[node]]
+id = "phone"
+label = "Runner's phone"
+kind = "client"
+x = 90
+y = 130
+note = "Records a GPS point every few seconds into local storage, works with no signal, and uploads when the activity ends."
+
+[[node]]
+id = "friend"
+label = "Friend's app"
+kind = "client"
+x = 90
+y = 400
+note = "Views friends' activities and the weekly leaderboard."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 310
+y = 290
+note = "Routes requests and checks sign-in."
+
+[[node]]
+id = "activity"
+label = "Activity service"
+kind = "service"
+x = 550
+y = 130
+note = "Saves activity summaries, hands out upload links for GPS tracks, and updates leaderboards."
+
+[[node]]
+id = "db"
+label = "Activities DB"
+kind = "db"
+x = 820
+y = 130
+note = "One row per activity: who, type, start time, distance, duration, and where its track is stored."
+
+[[node]]
+id = "store"
+label = "GPS tracks"
+kind = "store"
+x = 310
+y = 470
+note = "The full list of GPS points for each activity, compressed, in object storage. Only needed when someone opens the map."
+
+[[node]]
+id = "lb"
+label = "Leaderboards"
+kind = "cache"
+x = 820
+y = 380
+note = "Redis sorted sets, one per week and region, scored by distance. Adding a run and reading the top 10 are both fast."
+
+# ---------- simulations ----------
+[[sim]]
+id = "record"
+title = "Record and upload a run"
+intro = "Ana goes for a 10 km run through a forest with no signal for most of it."
+outro = "During the run the server was not involved at all. One summary, one compressed file and one leaderboard update, all after the run."
+data = { lb = "week 49: … bo 32 km, ana 18 km …" }
+step = [
+  {from="phone", to="phone", msg="GPS every 2 s → local", talk="No signal here. Saving each point on the phone.", say="The app writes each GPS point to local storage. Nothing is sent during the run, so no signal is no problem and the battery lasts.", data={phone="1,800 points saved"}, ask={q="Ana has no signal for 40 minutes. What happens to her points?", options=["They are lost", "They are saved on the phone and uploaded later"], answer=1, why="Offline-first: the phone is the first place data lives. The server only needs it once the run is over."}},
+  {from="phone", to="gw", msg="POST /activities (summary)", talk="Run finished: 10 km in 52 minutes.", say="When Ana presses finish and has signal, the app sends a small summary.", code="{ \"type\": \"run\", \"start\": \"07:02\", \"distance_km\": 10.0, \"duration_s\": 3120 }"},
+  {from="gw", to="activity", msg="route", talk="Activity service.", say="Routed on."},
+  {from="activity", to="db", msg="INSERT activity a5", talk="Saving activity a5.", say="The summary is stored.", data={db="a5: ana, run, 10 km"}},
+  {from="activity", to="gw", msg="upload URL for track", talk="Send the full track here.", say="A presigned URL for the GPS file."},
+  {from="gw", to="phone", msg="upload link", talk="Here is the link.", say="The phone receives it."},
+  {from="phone", to="store", msg="PUT a5.gpx.gz", talk="Uploading all 1,800 points in one compressed file.", say="One upload instead of 1,800 tiny requests. If it fails, the phone simply retries later; it still has the data.", data={phone="track uploaded"}},
+  {from="store", to="activity", msg="track stored", talk="The track for a5 is here.", say="Storage confirms."},
+  {from="activity", to="lb", msg="ZINCRBY week49 10 ana", talk="Adding 10 km to Ana's score this week.", say="A sorted set keeps everyone ordered by score, and adding to a score is one fast command.", data={lb="week 49: … ana 28 km, bo 32 km …"}},
+]
+
+[[sim]]
+id = "board"
+title = "Check the leaderboard"
+intro = "Ana's friend opens the weekly leaderboard for London."
+outro = "The leaderboard was already sorted, so reading the top 10 cost almost nothing."
+data = { lb = "week 49: bo 32, ana 28, cy 25 …" }
+step = [
+  {from="friend", to="gw", msg="GET /leaderboards/london/week49", talk="Who has run the furthest this week?", say="Ask for the top 10."},
+  {from="gw", to="activity", msg="route", talk="Activity service.", say="Routed."},
+  {from="activity", to="lb", msg="ZREVRANGE week49 0 9", talk="Top 10, highest first.", say="Read the first 10 entries of the sorted set.", ask={q="Does the service sort all runners to answer this?", options=["Yes, every time", "No, the sorted set is always in order"], answer=1, why="A sorted set keeps itself ordered on every update, so reading the top 10 is instant."}},
+  {from="lb", to="activity", msg="bo 32, ana 28, cy 25 …", talk="Here is the top 10.", say="Already in order."},
+  {from="activity", to="gw", msg="200", talk="Leaderboard ready.", say="Returned with names and avatars."},
+  {from="gw", to="friend", msg="top 10", talk="Bo leads, Ana is second.", say="The friend sees the board."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on recording, sharing and leaderboards. Ask whether live tracking by friends is needed (usually not)."
+functional = ["Users can start, pause and finish an activity (run or ride), with GPS recording.", "Users can view their own and friends' activities, including the route on a map.", "Users can see weekly leaderboards."]
+nonfunctional = ["Recording works offline; nothing is lost if signal drops.", "Accurate distances.", "Scale to 10 million concurrent activities at peak (weekend mornings)."]
+out = ["Live tracking, segments and challenges.", "Social features beyond viewing friends' activities."]
+numbers = ["10 million active recordings sending a point every 2 seconds would be 5 million requests a second. Recording on the phone and uploading at the end turns that into a few thousand uploads a second.", "One 1-hour track is about 1,800 points, around 50 KB compressed."]
+
+[[walk.entities]]
+name = "Activity"
+fields = "id, user_id, type, start, distance, duration, track_key"
+[[walk.entities]]
+name = "Track"
+fields = "list of (lat, lng, time)"
+why = "Stored as a compressed file, not as rows."
+[[walk.entities]]
+name = "Leaderboard"
+fields = "week + region → sorted set of (user, distance)"
+
+[[walk.api]]
+method = "POST"
+path = "/activities"
+body = "{ \"type\": \"run\", \"distance_km\": 10, ... }"
+returns = "{ activity_id, track_upload_url }"
+[[walk.api]]
+method = "GET"
+path = "/activities/{id}"
+returns = "Activity + track download URL"
+[[walk.api]]
+method = "GET"
+path = "/leaderboards/{region}/{week}"
+returns = "[{ user, distance }]"
+
+[[walk.hld]]
+title = "Record on the phone"
+text = ["GPS points are written to local storage while recording, so the server is not involved and no signal is needed."]
+sim = "record"
+[[walk.hld]]
+title = "Upload once, at the end"
+text = ["A summary goes to the **activity service**; the full track goes straight to **object storage** with a presigned URL."]
+sim = "record"
+[[walk.hld]]
+title = "Leaderboards in sorted sets"
+text = ["Each finished activity adds its distance to the week's **sorted set**. Reading the top 10 is instant."]
+sim = "board"
+
+[[walk.deep]]
+q = "How do you avoid losing data when signal drops?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Stream every point to the server"
+text = "Points recorded with no signal are lost, the battery drains, and the server gets millions of tiny requests."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Offline-first recording"
+text = "Store everything on the phone, upload when finished, retry until it succeeds. The server becomes simple and cheap."
+sim = "record"
+
+[[walk.deep]]
+q = "How do you keep leaderboards fast?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Sum distances with SQL on every view"
+text = "A GROUP BY over a week of activities for a whole region, on every page load."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Redis sorted set per week and region"
+text = "Update on each finished activity; read the top N directly. Keep old weeks in the database for history."
+sim = "board"
+
+[[walk.deep]]
+q = "How would you let friends follow a run live?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Send a point every 10 to 30 seconds while live sharing"
+text = "Only when the user turns on live sharing, send a sparse point stream to a location service; friends receive updates over SSE. Everyone else stays offline-first."
+
+[walk.say]
+traps = ["Streaming every GPS point to the server.", "Storing tracks as millions of database rows.", "Computing leaderboards from scratch on every view."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Record, share, leaderboards. Ask about live tracking."
+line = "The phone should do the recording offline and upload once at the end, which makes the server side much simpler."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Activity, Track as a file, Leaderboard."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Offline recording, summary plus file upload, sorted-set leaderboards."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Offline-first, leaderboards, optional live sharing."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap reliability and cost."
+
+[[walk.say.follow]]
+q = "How do you calculate distance accurately?"
+a = "Sum the distances between consecutive points with the haversine formula, after filtering out points with poor GPS accuracy and smoothing jumps."
+[[walk.say.follow]]
+q = "What if two devices upload the same activity?"
+a = "The phone generates the activity ID at the start, so a second upload with the same ID is recognised as a duplicate."

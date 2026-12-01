@@ -1,0 +1,210 @@
+id = "job-scheduler"
+title = "Job scheduler"
+like = ""
+level = "Hard"
+focus = "Time-based queues, at-least-once execution"
+analogy = "Think of a kitchen with a wall of order tickets sorted by the time each dish is due. A runner walks past every few seconds, pulls the tickets that are due, and hands them to free cooks. A cook who takes a ticket writes their name on it; if they faint, the ticket goes back on the wall after a while so another cook can make the dish."
+summary = "Let people schedule jobs to run once at a set time or on a repeating schedule (like cron), run millions of them on time across many workers, retry failures, and never silently drop a job."
+edge = [["user", "api"], ["api", "db"], ["sched", "db"], ["sched", "queue"], ["queue", "w1"], ["queue", "w2"], ["w1", "db"], ["w2", "db"]]
+
+[[node]]
+id = "user"
+label = "Developer"
+kind = "client"
+x = 90
+y = 260
+note = "Creates jobs: `send the report every Monday at 9:00` or `charge this card in 3 days`."
+
+[[node]]
+id = "api"
+label = "Job API"
+kind = "service"
+x = 320
+y = 260
+note = "Validates a job, works out its next run time, and saves it."
+
+[[node]]
+id = "db"
+label = "Jobs DB"
+kind = "db"
+x = 560
+y = 90
+note = "Job definitions plus one row per execution, indexed by run time so `what is due now?` is a fast range query."
+
+[[node]]
+id = "sched"
+label = "Scheduler"
+kind = "worker"
+x = 820
+y = 90
+note = "Every few seconds, finds executions due soon and puts them on the queue at the right moment."
+
+[[node]]
+id = "queue"
+label = "Ready queue"
+kind = "queue"
+x = 820
+y = 290
+note = "Jobs that are due now. Workers take from it; a job taken but not finished becomes visible again after a timeout."
+
+[[node]]
+id = "w1"
+label = "Worker 1"
+kind = "worker"
+x = 560
+y = 440
+note = "Runs jobs, sends heartbeats while working, and records the result."
+
+[[node]]
+id = "w2"
+label = "Worker 2"
+kind = "worker"
+x = 820
+y = 460
+note = "Another worker. Add more to run more jobs at once."
+
+# ---------- simulations ----------
+[[sim]]
+id = "create"
+title = "Schedule a job"
+intro = "Raj wants a sales report emailed every Monday at 9:00."
+outro = "The job was saved with its next run time already calculated, so the scheduler never has to parse cron expressions on the hot path."
+step = [
+  {from="user", to="api", msg="POST /jobs", talk="Email the sales report every Monday at 9:00, please.", say="The job is a task name, its arguments and a schedule.", code="{ \"task\": \"send_report\", \"args\": {\"team\": \"sales\"}, \"cron\": \"0 9 * * MON\" }"},
+  {from="api", to="api", msg="next run: Mon 09:00", talk="The next Monday 9:00 is the 7th. Writing that down.", say="The API turns the cron rule into the next concrete time.", ask={q="What does the database need to answer quickly?", options=["Which jobs belong to Raj", "Which executions are due right now", "How many jobs exist"], answer=1, why="The scheduler asks `what is due?` every few seconds, so executions are indexed by run time."}},
+  {from="api", to="db", msg="INSERT job j1; execution e1 @ Mon 09:00", talk="Saving the job, and its first execution for Monday 9:00.", say="The job definition and one pending execution row.", data={db="e1: j1 @ Mon 09:00 pending"}},
+  {from="db", to="api", msg="saved", talk="Saved.", say="Stored durably."},
+  {from="api", to="user", msg="201 job j1", talk="All set. First run Monday at 9:00.", say="Raj gets the job ID."},
+]
+
+[[sim]]
+id = "run"
+title = "Run on time"
+intro = "It is Monday, 08:59:55. Job j1 is due at 09:00."
+outro = "The scheduler looked a little ahead, so the job was waiting in the queue the moment it was due. The next run was booked as soon as this one finished."
+data = { db = "e1: j1 @ Mon 09:00 pending" }
+step = [
+  {from="sched", to="db", msg="due in next 30 s?", talk="Anything due in the next 30 seconds?", say="A range query on run time, every few seconds.", code="SELECT id FROM executions\nWHERE status = 'pending' AND run_at <= now() + interval '30 s';"},
+  {from="db", to="sched", msg="e1 @ 09:00", talk="Yes: e1 at 09:00.", say="Looking slightly ahead hides the polling delay."},
+  {from="sched", to="queue", msg="enqueue e1 at 09:00", talk="Putting e1 on the ready queue, due exactly at 09:00.", say="A delayed message becomes visible at its run time.", data={queue="e1 (visible 09:00)", db="e1: queued"}, ask={q="Why not just look every minute for jobs due right now?", options=["A job could start up to a minute late", "It would use too much memory"], answer=0, why="Polling every minute means jobs drift up to a minute late. Looking ahead and using a delayed queue fixes that."}},
+  {from="queue", to="w1", msg="e1", talk="09:00! Worker 1, here is e1.", say="A free worker takes it. It is now invisible to others.", data={w1="running e1"}},
+  {from="w1", to="db", msg="e1 done; book e2 @ next Mon", talk="Report sent. e1 is done, and here is next Monday's run.", say="The result is recorded and the next execution is created.", data={db="e1: done\ne2: j1 @ Mon 14th 09:00 pending", w1="idle"}},
+]
+
+[[sim]]
+id = "crash"
+title = "A worker crashes"
+intro = "Worker 1 takes job e5 (charge a card) and its machine dies halfway through."
+outro = "No job was silently lost. The queue's visibility timeout handed it to another worker, and because a job can run twice, the job itself carries an idempotency key."
+data = { queue = "e5 (charge card)" }
+step = [
+  {from="queue", to="w1", msg="e5", talk="Worker 1, charge this card.", say="Worker 1 takes e5. The queue hides it for 5 minutes.", data={w1="running e5", queue="e5 hidden until 09:05"}},
+  {from="w1", to="w1", msg="crash", talk="Ugh...", say="The machine dies. No result is recorded and no heartbeat is sent.", data={w1="DEAD"}},
+  {from="queue", to="w2", msg="e5 (timeout passed)", talk="No one finished e5 in 5 minutes. Worker 2, please try.", say="When the visibility timeout ends, the job reappears and another worker takes it.", data={w2="running e5 (attempt 2)"}, ask={q="Worker 1 may have charged the card before dying. How do we avoid charging twice?", options=["Hope it did not", "Pass an idempotency key so the payment provider ignores the repeat", "Never retry jobs"], answer=1, why="Jobs run at least once, so they must be safe to repeat. An idempotency key turns the second charge into a no-op."}},
+  {from="w2", to="db", msg="e5 done", talk="Card charged (key e5, so no double charge). Done.", say="The result is recorded.", data={db="e5: done (attempt 2)", w2="idle"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on one-off and recurring jobs, how late a job may start, and what `run once` really means."
+functional = ["Users can schedule a job to run once at a time, or on a recurring schedule.", "Users can see a job's status and history, and cancel it.", "Failed jobs are retried with backoff."]
+nonfunctional = ["Jobs start within a few seconds of their scheduled time.", "At-least-once execution: no job is ever silently dropped.", "Scale to 10,000 jobs starting per second at peak.", "Highly available: one machine failing does not stop scheduling."]
+out = ["Job dependencies (DAGs), beyond a mention.", "Writing the job code itself."]
+numbers = ["10,000 jobs a second is 864 million executions a day. Execution rows are kept for a while for history, then archived.", "The hot query is a range scan on run time, so the index on (status, run_at) is the heart of the design."]
+
+[[walk.entities]]
+name = "Job"
+fields = "id, owner, task, args, schedule (cron or one-off time)"
+[[walk.entities]]
+name = "Execution"
+fields = "id, job_id, run_at, status, attempt, worker_id, result"
+why = "One row per run, so history and retries are easy to see."
+
+[[walk.api]]
+method = "POST"
+path = "/jobs"
+body = "{ \"task\": \"...\", \"args\": {...}, \"cron\": \"0 9 * * MON\" }"
+returns = "{ job_id }"
+[[walk.api]]
+method = "GET"
+path = "/jobs/{id}/executions"
+returns = "Execution[]"
+[[walk.api]]
+method = "DELETE"
+path = "/jobs/{id}"
+returns = "200"
+
+[[walk.hld]]
+title = "Store jobs with their next run time"
+text = ["The **job API** saves the job and its next **execution**, indexed by run time."]
+sim = "create"
+[[walk.hld]]
+title = "Move due jobs onto a queue"
+text = ["The **scheduler** looks a little ahead and enqueues each execution as a delayed message. **Workers** take jobs from the **ready queue**."]
+sim = "run"
+[[walk.hld]]
+title = "Survive worker crashes"
+text = ["A job taken but not finished reappears after a visibility timeout, so another worker runs it."]
+sim = "crash"
+
+[[walk.deep]]
+q = "How do you start jobs on time at high volume?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "One cron process scanning everything every minute"
+text = "Up to a minute late, and one machine is a single point of failure."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Indexed run times, look-ahead polling, delayed queue"
+text = "Poll a short window ahead, push into a queue that releases messages at their exact time (for example SQS delay or Redis sorted sets). Partition jobs so several schedulers share the work."
+sim = "run"
+
+[[walk.deep]]
+q = "How do you guarantee a job is not lost?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Mark done when handed to a worker"
+text = "If the worker dies, the job is marked done but never ran."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Visibility timeout, heartbeats and idempotent jobs"
+text = "Only mark done when the worker reports success. Unfinished jobs come back after a timeout; long jobs send heartbeats to extend it. Since this is at least once, jobs must be safe to run twice."
+sim = "crash"
+
+[[walk.deep]]
+q = "How do you handle a job that keeps failing?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Exponential backoff and a dead-letter queue"
+text = "Retry after 1, 2, 4, 8 minutes with some randomness. After a set number of attempts, move it to a dead-letter queue and alert the owner."
+
+[walk.say]
+traps = ["Polling a huge table without an index on run time.", "Promising exactly-once execution.", "Marking jobs done before they finish."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "One-off and recurring jobs, start delay, retries, scale."
+line = "I will aim for at-least-once execution within a few seconds of the scheduled time, and make jobs idempotent."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Job and Execution; create, list, cancel."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "API and DB, scheduler with look-ahead, ready queue, workers."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Timing at scale, crash recovery, retries."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap guarantees and failure handling."
+
+[[walk.say.follow]]
+q = "How do you run two schedulers without both enqueuing the same job?"
+a = "Partition jobs by ID so each scheduler owns some partitions, or claim each execution with a conditional update (`status pending → queued`) so only one scheduler wins."
+[[walk.say.follow]]
+q = "How do you cancel a job that is already queued?"
+a = "Mark it cancelled in the database; the worker checks the status before running and skips cancelled executions."

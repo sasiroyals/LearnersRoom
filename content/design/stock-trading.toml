@@ -1,0 +1,218 @@
+id = "stock-trading"
+title = "Stock trading app"
+like = "Robinhood"
+level = "Hard"
+focus = "Live prices, order state, exchange integration"
+analogy = "Think of a broker on the phone to the stock exchange. The exchange shouts prices all day, and the broker repeats only the ones each client cares about. When you place an order, the broker writes it in the order book first, then phones the exchange, and ticks it off when the exchange calls back to say it was filled. If the line drops, the written order tells them exactly what to ask about."
+summary = "Users watch live stock prices and place buy and sell orders. We do not match trades ourselves; we pass orders to an exchange and track each one until it is filled. The hard parts are streaming prices to millions of phones and never losing track of an order."
+edge = [["user", "gw"], ["gw", "order"], ["order", "db"], ["order", "exch"], ["exch", "order"], ["exch", "prices"], ["prices", "push"], ["push", "user"]]
+
+[[node]]
+id = "user"
+label = "Trader's app"
+kind = "client"
+x = 90
+y = 260
+note = "Shows live prices for the stocks you watch and lets you place orders."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 300
+y = 120
+note = "Checks sign-in and routes order requests."
+
+[[node]]
+id = "order"
+label = "Order service"
+kind = "service"
+x = 560
+y = 120
+note = "Validates orders, records them before sending, talks to the exchange, and updates order status from the exchange's replies."
+
+[[node]]
+id = "db"
+label = "Orders DB"
+kind = "db"
+x = 560
+y = 290
+note = "Every order and its state: pending → sent → filled, or cancelled or rejected. Also cash and holdings."
+
+[[node]]
+id = "exch"
+label = "Exchange"
+kind = "ext"
+x = 860
+y = 200
+note = "Where trades actually happen. Accepts orders over a FIX connection, sends fills back, and broadcasts a price feed."
+
+[[node]]
+id = "prices"
+label = "Price feed"
+kind = "stream"
+x = 860
+y = 420
+note = "Receives the exchange's flood of price ticks and keeps the latest price per symbol."
+
+[[node]]
+id = "push"
+label = "Price push service"
+kind = "service"
+x = 560
+y = 440
+note = "Holds open connections to apps and sends each one only the symbols it watches, a few times a second at most."
+
+# ---------- simulations ----------
+[[sim]]
+id = "watch"
+title = "Watch live prices"
+intro = "Max has Apple and Tesla on his watchlist. The exchange sends thousands of price changes a second for all stocks."
+outro = "The exchange sent thousands of ticks; Max's phone got only the two symbols he watches, at most a few times a second."
+data = { prices = "8,000 symbols, latest price each" }
+step = [
+  {from="user", to="push", msg="subscribe AAPL, TSLA", talk="I am watching Apple and Tesla.", say="The app opens a WebSocket (or SSE) and says which symbols it wants.", data={push="max: AAPL, TSLA"}},
+  {from="exch", to="prices", msg="AAPL 191.25 (×1000s/s)", talk="AAPL 191.25! MSFT 410.02! TSLA 242.15! ...", say="The market data feed is huge: every change to every stock."},
+  {from="prices", to="push", msg="AAPL 191.25, TSLA 242.15", talk="Latest Apple and Tesla prices.", say="The push service subscribes per symbol, and only to symbols someone is watching.", ask={q="Apple's price changes 50 times in one second. How many updates should Max's phone get?", options=["All 50", "A few: the latest price every 200 ms or so"], answer=1, why="A phone cannot show 50 changes a second anyway. Sending the latest value on a short timer saves battery and bandwidth."}},
+  {from="push", to="user", msg="AAPL 191.25, TSLA 242.15", talk="Apple 191.25, Tesla 242.15.", say="Max's screen ticks.", data={user="AAPL 191.25 ▲\nTSLA 242.15 ▲"}},
+]
+
+[[sim]]
+id = "order"
+title = "Buy 10 shares"
+intro = "Max buys 10 Apple shares at the market price. He has $5,000 in cash."
+outro = "The order was written down before it was sent, given a client ID the exchange echoes back, and updated only when the exchange confirmed the fill."
+data = { db = "max: $5,000 cash" }
+step = [
+  {from="user", to="gw", msg="POST /orders", talk="Buy 10 AAPL at market.", say="The app sends the order with an idempotency key.", code="{ \"symbol\": \"AAPL\", \"side\": \"buy\", \"qty\": 10, \"type\": \"market\", \"key\": \"o-77\" }"},
+  {from="gw", to="order", msg="route", talk="An order. Order service.", say="Routed."},
+  {from="order", to="db", msg="INSERT o-77 pending; hold $1,920", talk="Recording order o-77 and holding $1,920 of Max's cash.", say="The order is saved before talking to the exchange, and enough cash is reserved.", data={db="o-77: pending\nmax: $3,080 free, $1,920 held"}, ask={q="Why save the order before sending it to the exchange?", options=["It is faster", "If we crash after sending, we still know the order exists and can ask the exchange about it"], answer=1, why="Write first, then act. A crash in between leaves a record to reconcile, not a trade nobody knows about."}},
+  {from="order", to="exch", msg="NewOrder clientId=o-77", talk="Exchange: buy 10 AAPL, my reference o-77.", say="Sent over the exchange connection with our own order ID.", data={db="o-77: sent"}},
+  {from="exch", to="order", msg="Filled 10 @ 191.30 (o-77)", talk="Order o-77 filled: 10 at $191.30.", say="The exchange replies asynchronously, quoting our ID."},
+  {from="order", to="db", msg="o-77 filled; settle cash", talk="o-77 filled. Max now owns 10 AAPL, spent $1,913.", say="Status, holdings and cash update in one transaction; the unused hold is released.", data={db="o-77: filled 10 @ 191.30\nmax: $3,087 cash, 10 AAPL"}},
+  {from="order", to="gw", msg="order filled", talk="Done.", say="Max's app is told (also via push)."},
+  {from="gw", to="user", msg="Bought 10 AAPL", talk="You bought 10 Apple shares at $191.30!", say="Max sees the fill."},
+]
+
+[[sim]]
+id = "lost"
+title = "Connection drops mid-order"
+intro = "We send order o-78, then the connection to the exchange drops before any reply."
+outro = "Because the order was saved with our client ID, we simply asked the exchange about it after reconnecting. No guessing, no duplicate order."
+data = { db = "o-78: sent" }
+step = [
+  {from="order", to="exch", msg="NewOrder clientId=o-78", talk="Exchange: sell 5 TSLA, reference o-78.", say="The order goes out..."},
+  {from="exch", to="exch", msg="✂ connection lost", talk="(silence)", say="...and the connection drops. Did it arrive? Was it filled?"},
+  {from="order", to="exch", msg="status of o-78?", talk="Reconnected. What happened to o-78?", say="On reconnect, we ask about every order in `sent` state.", ask={q="Should the order service just send o-78 again?", options=["Yes, to be safe", "No, ask for its status first"], answer=1, why="If the first one arrived, resending could sell 10 shares instead of 5. Ask first, using the client ID."}},
+  {from="exch", to="order", msg="o-78 filled 5 @ 242.00", talk="o-78 was filled: 5 at $242.", say="The exchange knew it by our ID."},
+  {from="order", to="db", msg="o-78 filled", talk="Recording the fill.", say="Now the books are right.", data={db="o-78: filled 5 @ 242.00"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Clarify that we are a broker: we route orders to an exchange; we do not build the matching engine."
+functional = ["Users can see live prices for stocks they watch.", "Users can place market and limit orders.", "Users can cancel an open order and see their order status and holdings."]
+nonfunctional = ["Prices update on screen within a fraction of a second.", "Strong consistency for orders, cash and holdings: no lost or duplicated orders.", "Scale to 20 million users and millions of price ticks a second from the exchange."]
+out = ["Building the exchange or matching engine.", "Options, crypto and margin."]
+numbers = ["The market feed can be millions of updates a second, but users watch only a few symbols each. Fan-out is per symbol, then throttled per user.", "Orders are far fewer, maybe thousands a second at the open, but each must be exactly right."]
+
+[[walk.entities]]
+name = "Order"
+fields = "id (client order ID), user_id, symbol, side, qty, type, limit_price, state, filled_qty, avg_price"
+why = "The state machine: pending → sent → partially filled → filled / cancelled / rejected."
+[[walk.entities]]
+name = "Account"
+fields = "user_id, cash, held_cash, holdings"
+[[walk.entities]]
+name = "Quote"
+fields = "symbol, price, at"
+
+[[walk.api]]
+method = "POST"
+path = "/orders"
+body = "{ \"symbol\": \"AAPL\", \"side\": \"buy\", \"qty\": 10, \"type\": \"market\" }"
+returns = "{ order_id, state }"
+[[walk.api]]
+method = "DELETE"
+path = "/orders/{id}"
+returns = "202 (cancel requested)"
+[[walk.api]]
+method = "WS"
+path = "/prices?symbols=AAPL,TSLA"
+returns = "stream of { symbol, price }"
+
+[[walk.hld]]
+title = "Stream prices per symbol"
+text = ["A **price feed** keeps the latest price; the **price push service** sends each app only its symbols, throttled."]
+sim = "watch"
+[[walk.hld]]
+title = "Record, then send orders"
+text = ["The **order service** saves each order and holds cash before sending it to the **exchange**, then updates on fills."]
+sim = "order"
+[[walk.hld]]
+title = "Reconcile after failures"
+text = ["Orders carry our client ID, so after a disconnect we ask the exchange instead of guessing."]
+sim = "lost"
+
+[[walk.deep]]
+q = "How do you get live prices to millions of phones?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Apps poll for prices every second"
+text = "Millions of requests a second, still a second late."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Per-symbol pub/sub with throttled pushes"
+text = "Push servers subscribe only to symbols their clients watch, coalesce ticks, and send the latest value every 100 to 500 ms over WebSockets."
+sim = "watch"
+
+[[walk.deep]]
+q = "How do you never lose or double an order?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Send to the exchange, then save if it worked"
+text = "A crash between the two leaves a real trade we have no record of."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Save first, client order IDs, reconcile"
+text = "Persist the order and hold funds, send with our ID, update on the exchange's replies, and on reconnect query every order still `sent`. End-of-day reconciliation catches anything left."
+sim = "lost"
+
+[[walk.deep]]
+q = "How do you stop users spending money they do not have?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Hold funds when the order is placed"
+text = "Move the estimated cost from free cash to held cash in the same transaction as the order; release the difference on fill or cancel."
+sim = "order"
+
+[walk.say]
+traps = ["Trying to build a matching engine.", "Pushing every tick to every user.", "Sending orders before recording them."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Watch prices, place and cancel orders; consistency and live updates."
+line = "We are a broker, so the exchange matches trades. Our job is to stream prices well and track every order exactly."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Order state machine, Account, Quote; a price stream."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Price feed and push; order service, orders DB, exchange connection."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Price fan-out, order reliability, funds holds."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap correctness and latency."
+
+[[walk.say.follow]]
+q = "How do limit orders work if the price is not reached?"
+a = "The exchange keeps them open. We show them as `open` until filled or cancelled, and release the held cash on cancel."
+[[walk.say.follow]]
+q = "What about a partial fill?"
+a = "The exchange sends several fill messages; each adds to filled_qty and adjusts the average price until the order is complete."

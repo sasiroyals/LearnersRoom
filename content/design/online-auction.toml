@@ -1,0 +1,257 @@
+id = "online-auction"
+title = "Online auction"
+like = "eBay"
+level = "Hard"
+focus = "Concurrent bids, real-time price updates"
+analogy = "Think of an auction house with one auctioneer holding a single paddle board. Bidders shout, but the auctioneer only writes a new price if it beats the one already on the board, one shout at a time. A loudspeaker then tells everyone in the room the new price, so nobody bids against an old number."
+summary = "Sellers list items with an end time, buyers place bids, the highest bid wins when time runs out, and everyone watching sees the price change live. The hard part is many people bidding on the same item in the same second."
+edge = [["bidder", "gw"], ["watcher", "gw"], ["gw", "bid"], ["bid", "db"], ["bid", "bus"], ["bus", "push"], ["push", "watcher"], ["closer", "db"], ["closer", "bus"]]
+
+[[node]]
+id = "bidder"
+label = "Bidder's app"
+kind = "client"
+x = 90
+y = 120
+note = "Sends bids. Shows the current price and whether you are winning."
+
+[[node]]
+id = "watcher"
+label = "Watcher's app"
+kind = "client"
+x = 90
+y = 420
+note = "Keeps an open connection (SSE or WebSocket) and updates the price the moment someone bids."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 310
+y = 270
+note = "Checks sign-in and routes bid and auction requests."
+
+[[node]]
+id = "bid"
+label = "Bid service"
+kind = "service"
+x = 540
+y = 120
+note = "Accepts a bid only if it beats the current highest bid, using one conditional update so two bids can never both win."
+
+[[node]]
+id = "db"
+label = "Auctions DB"
+kind = "db"
+x = 860
+y = 120
+note = "One row per auction with the current price and leader, plus an append-only table of every bid."
+
+[[node]]
+id = "bus"
+label = "Bid events"
+kind = "stream"
+x = 760
+y = 290
+note = "Every accepted bid is published here (for example Kafka or Redis pub/sub), keyed by auction."
+
+[[node]]
+id = "push"
+label = "Live update service"
+kind = "service"
+x = 540
+y = 420
+note = "Holds watchers' open connections, grouped by auction, and forwards each new price to them."
+
+[[node]]
+id = "closer"
+label = "Auction closer"
+kind = "worker"
+x = 900
+y = 445
+note = "Wakes up when an auction's end time arrives, freezes it, and announces the winner."
+
+# ---------- simulations ----------
+[[sim]]
+id = "bid"
+title = "Place a bid"
+intro = "Mia bids $120 on a vintage camera. The current price is $110."
+outro = "One conditional update decided the bid, and one event told every watcher. The database row was the single source of truth for the price."
+data = { db = "camera: $110, leader: sam" }
+step = [
+  {from="bidder", to="gw", msg="POST /auctions/cam/bids", talk="I bid $120 on the camera!", say="The app sends the auction ID and the amount.", code="{ \"amount\": 120 }"},
+  {from="gw", to="bid", msg="route", talk="A bid. Bid service.", say="Routed to the bid service."},
+  {from="bid", to="db", msg="UPDATE … WHERE price < 120", talk="Set the price to $120, but only if it is still below $120.", say="A single conditional update checks and writes in one step, so nothing can sneak in between.", code="UPDATE auctions SET price = 120, leader = 'mia'\nWHERE id = 'cam' AND price < 120 AND ends_at > now();", ask={q="Why put `price < 120` inside the UPDATE?", options=["It makes the query faster", "So checking and writing happen as one atomic step", "It is just for readability"], answer=1, why="If you read the price first and write later, another bid can land in between. The condition makes the database do both at once."}},
+  {from="db", to="bid", msg="1 row updated", talk="Done. Mia leads at $120.", say="One row changed, so the bid won.", data={db="camera: $120, leader: mia"}},
+  {from="bid", to="bus", msg="BidPlaced cam $120", talk="Telling everyone: camera is now $120.", say="The accepted bid is published as an event.", data={bus="cam: $120 (mia)"}},
+  {from="bid", to="gw", msg="200 you lead", talk="You are the highest bidder.", say="Mia gets a quick answer."},
+  {from="gw", to="bidder", msg="winning at $120", talk="You are winning!", say="Her app turns green."},
+]
+
+[[sim]]
+id = "race"
+title = "Two bids at once"
+intro = "Mia bids $130 and Leo bids $125 in the same millisecond. The price is $120."
+outro = "Both bids reached the database together, but the condition let only one change the row. Leo was told straight away that he was outbid; no one was charged twice or shown a false lead."
+data = { db = "camera: $120, leader: mia" }
+step = [
+  {from="bidder", to="gw", msg="2 bids: $130 and $125", talk="Mia: $130! Leo: $125! (same moment)", say="Two bids for one item arrive together."},
+  {from="gw", to="bid", msg="route both", talk="Two bids. Bid service, handle both.", say="They may even land on different servers."},
+  {from="bid", to="db", msg="$130 WHERE price < 130", talk="Mia's bid: set $130 if still below $130.", say="The database locks the row while it applies the first update.", data={db="camera: $130, leader: mia"}},
+  {from="bid", to="db", msg="$125 WHERE price < 125", talk="Leo's bid: set $125 if still below $125.", say="The second update waits for the lock, then checks its condition against the new price.", ask={q="The price is now $130. What happens to Leo's $125 bid?", options=["It overwrites the price to $125", "It updates 0 rows and is rejected", "Both bids are kept as leaders"], answer=1, why="$130 is not below $125, so the condition fails. Zero rows change, and the service knows Leo was outbid."}},
+  {from="db", to="bid", msg="0 rows updated", talk="No. The price is already $130.", say="Zero rows means the bid lost the race."},
+  {from="bid", to="gw", msg="409 outbid", talk="Sorry Leo, someone bid more.", say="A clear answer with the new price."},
+  {from="gw", to="bidder", msg="outbid: now $130", talk="You have been outbid. Current price $130.", say="Leo can bid again if he wants."},
+]
+
+[[sim]]
+id = "live"
+title = "Watchers see it live"
+intro = "500 people are watching the camera page. Mia's $130 bid was just accepted."
+outro = "Watchers never asked for anything. The event flowed out to every open connection, so everyone saw the new price within a second."
+data = { push = "cam: 500 watchers", bus = "cam: $130 (mia)" }
+step = [
+  {from="bus", to="push", msg="BidPlaced cam $130", talk="New price for the camera: $130.", say="The live update service is subscribed to bid events."},
+  {from="push", to="push", msg="find watchers of cam", talk="Who is watching the camera? 500 people on my connections.", say="Connections are grouped by auction, so finding watchers is one lookup.", ask={q="How do watchers learn the new price?", options=["Each app asks the server every second", "The server pushes it over an open connection"], answer=1, why="Polling 500 apps every second is 500 requests a second for nothing. Pushing sends one message only when the price changes."}},
+  {from="push", to="watcher", msg="price: $130", talk="Camera is now $130!", say="Sent over SSE to every watcher.", data={watcher="cam: $130 (just now)"}},
+]
+
+[[sim]]
+id = "close"
+title = "The auction ends"
+intro = "The camera auction ends at 20:00. A bid arrives at 20:00:01."
+outro = "The closer froze the auction at its end time, and the `ends_at` check in every bid update meant a late bid could never win, however it was sent."
+data = { db = "camera: $130, leader: mia, ends 20:00" }
+step = [
+  {from="closer", to="db", msg="close auctions ending now", talk="It is 20:00. Closing the camera auction.", say="The closer polls for auctions whose end time has passed (or uses a delayed queue), and marks them closed.", data={db="camera: SOLD $130 to mia"}},
+  {from="closer", to="bus", msg="AuctionEnded cam", talk="Camera sold to Mia for $130!", say="An event tells watchers, the winner and the payment flow.", data={bus="cam: ended, mia wins"}},
+  {from="bidder", to="gw", msg="POST bid $140 (20:00:01)", talk="Wait, $140!", say="One second too late."},
+  {from="gw", to="bid", msg="route", talk="Bid service.", say="Routed as usual."},
+  {from="bid", to="db", msg="UPDATE … AND ends_at > now()", talk="Set $140 if the auction is still open.", say="The same conditional update also checks the end time.", ask={q="What stops this late bid?", options=["The closer deletes the auction", "The `ends_at > now()` condition in the update", "The app greys out the button"], answer=1, why="The app can be bypassed and the closer may run a moment late. The condition in the database rejects the bid no matter what."}},
+  {from="db", to="bid", msg="0 rows updated", talk="No. That auction is over.", say="Zero rows, so the bid is refused."},
+  {from="bid", to="gw", msg="410 auction ended", talk="Too late, the auction has ended.", say="A clear error."},
+  {from="gw", to="bidder", msg="ended", talk="This auction is over.", say="The app shows the final result."},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on listing, bidding, seeing the price live and closing. Ask whether `buy it now` or proxy bidding is needed."
+functional = ["Sellers can list an item with a starting price and an end time.", "Buyers can place bids; a bid must beat the current highest.", "Everyone viewing an auction sees the current price update in real time.", "When time runs out, the highest bidder wins."]
+nonfunctional = ["Strong consistency on bids: two bids can never both be the winner.", "Live price updates reach watchers within about a second.", "Fault tolerant: an accepted bid is never lost.", "Scale to 10 million active auctions and popular auctions with thousands of bids in the final minute."]
+out = ["Payments and shipping.", "Search and recommendations, beyond a mention."]
+numbers = ["Most auctions see a few bids a day, but a hot one can get hundreds a second near the end. Load is per auction, so the design must handle one very busy row.", "Watchers far outnumber bidders, so pushing updates matters more than write throughput."]
+
+[[walk.entities]]
+name = "Auction"
+fields = "id, seller_id, item, start_price, price, leader_id, ends_at, status"
+why = "The current price and leader live on the auction row so one conditional update can decide each bid."
+[[walk.entities]]
+name = "Bid"
+fields = "id, auction_id, user_id, amount, created_at, accepted"
+why = "Every bid is recorded, accepted or not, for history and disputes."
+[[walk.entities]]
+name = "User"
+fields = "id, ..."
+
+[[walk.api]]
+method = "POST"
+path = "/auctions"
+body = "{ \"item\": {...}, \"start_price\": 50, \"ends_at\": \"...\" }"
+returns = "Auction"
+[[walk.api]]
+method = "POST"
+path = "/auctions/{id}/bids"
+body = "{ \"amount\": 120 }"
+returns = "200 leading, 409 outbid, 410 ended"
+[[walk.api]]
+method = "GET"
+path = "/auctions/{id}/live"
+returns = "SSE stream of price updates"
+
+[[walk.hld]]
+title = "Accept bids with one conditional update"
+text = ["The **bid service** writes the new price only if it beats the current one and the auction is still open, in a single statement on the **auction row**."]
+sim = "bid"
+[[walk.hld]]
+title = "Handle simultaneous bids"
+text = ["The row lock serialises bids on the same auction; the condition makes the loser's update change zero rows."]
+sim = "race"
+[[walk.hld]]
+title = "Push prices to watchers"
+text = ["Accepted bids go onto a **bid events** stream. The **live update service** forwards them over SSE to everyone watching that auction."]
+sim = "live"
+[[walk.hld]]
+title = "Close on time"
+text = ["An **auction closer** marks auctions ended at their end time; the `ends_at` check stops late bids."]
+sim = "close"
+
+[[walk.deep]]
+q = "How do you make sure two bids cannot both win?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Read the price, compare in code, then write"
+text = "Two servers both read $120, both decide their bid wins, and both write. The last write wins and the true highest bid can be lost."
+[[walk.deep.option]]
+grade = "Good"
+name = "Lock the row with SELECT … FOR UPDATE"
+text = "Correct, but holds a lock across a round trip; busy auctions queue up behind it."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Single conditional UPDATE (compare and set)"
+text = "`UPDATE … WHERE price < :amount AND ends_at > now()`. The check and the write are one atomic step, and the row count tells you who won."
+sim = "race"
+
+[[walk.deep]]
+q = "How do thousands of watchers see the price live?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Clients poll every second"
+text = "Huge read load that mostly returns `no change`, and still up to a second late."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Event stream plus SSE"
+text = "Publish each accepted bid; live update servers subscribe and push to the watchers of that auction. Servers can subscribe only to auctions their clients watch."
+sim = "live"
+
+[[walk.deep]]
+q = "What if one auction gets hundreds of bids a second at the end?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Queue bids per auction"
+text = "Put bids into a partitioned queue keyed by auction; one consumer per partition applies them in order, so the row is never fought over. Reply to bidders once their bid is applied."
+[[walk.deep.option]]
+grade = "Good"
+name = "Keep the hot price in Redis"
+text = "An atomic Lua script compares and sets the price in memory, and accepted bids are written to the database asynchronously. Faster, but you must make the Redis copy durable."
+
+[walk.say]
+traps = ["Reading the price and writing it in two separate steps.", "Polling for price updates.", "Relying on the app or the closer alone to stop late bids."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "List, bid, live price, close. Stress consistency on bids."
+line = "The core problem is many people bidding on one item at the same moment, so every bid must be decided atomically."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Auction with price and leader, Bid history, a live stream endpoint."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Conditional update for bids, event stream to SSE watchers, a closer worker."
+line = "Each bid is one conditional update on the auction row; if it changes a row, the bid won and I publish an event that pushes the new price to watchers."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Concurrency, live updates, hot auctions."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap correctness and fan-out."
+
+[[walk.say.follow]]
+q = "How would you add proxy (automatic) bidding?"
+a = "Store each user's maximum. When a new bid arrives, the bid service raises the leader's bid automatically up to their maximum, inside the same atomic step."
+[[walk.say.follow]]
+q = "How do you stop sniping in the last second?"
+a = "Extend the end time by a few minutes whenever a bid arrives near the end, by updating `ends_at` in the same conditional update."

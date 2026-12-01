@@ -1,0 +1,253 @@
+id = "post-search"
+title = "Post search"
+like = "Facebook search"
+level = "Hard"
+focus = "Inverted indexes, ranking, write-heavy indexing"
+analogy = "Think of the index at the back of a giant book. Next to each word is a list of the pages it appears on. To find pages about `taylor swift`, you take the list for `taylor`, the list for `swift`, and keep the pages on both. Every new page has to be added to the index, which is the hard part when millions of pages arrive every hour."
+summary = "Let people search billions of posts by keyword and sort the results by time or by likes. Posts and likes pour in constantly, so keeping the search index fresh is as hard as answering searches quickly."
+edge = [["author", "gw"], ["searcher", "gw"], ["gw", "post"], ["post", "db"], ["db", "stream"], ["stream", "indexer"], ["indexer", "index"], ["gw", "search"], ["search", "index"], ["search", "cache"]]
+
+[[node]]
+id = "author"
+label = "Author"
+kind = "client"
+x = 90
+y = 90
+note = "Someone writing a post or liking one. Each action changes what search should return."
+
+[[node]]
+id = "searcher"
+label = "Searcher"
+kind = "client"
+x = 90
+y = 430
+note = "Someone typing words into the search box and choosing to sort by newest or most liked."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 290
+y = 260
+note = "Routes posts and likes to the post service and searches to the search service."
+
+[[node]]
+id = "post"
+label = "Post service"
+kind = "service"
+x = 500
+y = 90
+note = "Creates posts and records likes. It knows nothing about search; it just writes to the database."
+
+[[node]]
+id = "db"
+label = "Posts DB"
+kind = "db"
+x = 760
+y = 90
+note = "The source of truth for posts and like counts."
+
+[[node]]
+id = "stream"
+label = "Change stream"
+kind = "stream"
+x = 900
+y = 230
+note = "Every change to the posts database flows onto this stream (change data capture), so indexing never slows down posting."
+
+[[node]]
+id = "indexer"
+label = "Indexers"
+kind = "worker"
+x = 900
+y = 410
+note = "Read changes, split post text into words, and add the post ID to each word's list in the index."
+
+[[node]]
+id = "index"
+label = "Search index"
+kind = "search"
+x = 680
+y = 430
+note = "An inverted index: for each word, the list of post IDs that contain it, kept twice (sorted by time and by likes). Split into shards across many machines."
+
+[[node]]
+id = "search"
+label = "Search service"
+kind = "service"
+x = 470
+y = 330
+note = "Asks every index shard for its best matches, merges them and returns the top results."
+
+[[node]]
+id = "cache"
+label = "Query cache"
+kind = "cache"
+x = 300
+y = 470
+note = "Keeps recent answers for popular searches for a few seconds. When a big event happens, millions of people type the same words."
+
+# ---------- simulations ----------
+[[sim]]
+id = "index"
+title = "A new post gets indexed"
+intro = "Maya posts `Taylor Swift tickets just dropped`. Within seconds, it should show up when people search those words."
+outro = "Posting and indexing are separate. The post was saved instantly; the index caught up a moment later from the stream."
+data = { index = "taylor → [81, 40, …]\nswift → [81, 12, …]" }
+step = [
+  {from="author", to="gw", msg="POST /posts", talk="Posting: Taylor Swift tickets just dropped.", say="A normal post request."},
+  {from="gw", to="post", msg="route", talk="New post. Post service.", say="The gateway passes it on."},
+  {from="post", to="db", msg="INSERT post 555", talk="Saving post 555.", say="The post is saved. The author is done waiting at this point.", data={db="post 555: Taylor Swift tickets…"}},
+  {from="db", to="stream", msg="change: post 555 added", talk="Something changed: a new post.", say="Change data capture sends every database change onto the stream. The post service did not have to do anything extra."},
+  {from="stream", to="indexer", msg="post 555", talk="A post for you to index.", say="An indexer picks up the change."},
+  {from="indexer", to="indexer", msg="words: taylor, swift, tickets, just, dropped", talk="Splitting the text into lowercase words.", say="The text is broken into words and normalised (lowercase, simple word endings removed), so `Tickets` and `ticket` match."},
+  {from="indexer", to="index", msg="add 555 to 5 word lists", talk="Adding post 555 to each word's list.", say="For each word, the post ID is added to the front of that word's list. That is the whole trick of an inverted index.", data={index="taylor → [555, 81, 40, …]\nswift → [555, 81, 12, …]"}, ask={q="What does the search index store for the word `taylor`?", options=["The full text of every post", "A list of post IDs that contain it"], answer=1, why="An inverted index maps each word to the posts containing it. The full text lives in the database."}},
+]
+
+[[sim]]
+id = "search"
+title = "Search for posts"
+intro = "Sam searches for `taylor swift`, newest first."
+outro = "The search never scanned posts. It intersected two ready-made lists on each shard and merged the small results."
+data = { index = "taylor → [555, 81, 40, …]\nswift → [555, 81, 12, …]" }
+step = [
+  {from="searcher", to="gw", msg="GET /search?q=taylor swift", talk="Find posts about taylor swift, newest first.", say="The search request includes the words and the sort order."},
+  {from="gw", to="search", msg="route", talk="A search. Search service.", say="Routed to the search service."},
+  {from="search", to="cache", msg="GET q:taylor swift:new", talk="Has anyone asked this in the last few seconds?", say="Popular searches are cached briefly.", ask={q="It is a normal day. Is this search likely to be in the cache?", options=["Probably not", "Definitely"], answer=0, why="On a normal day most searches are different. During a big event, though, millions type the same words, and the cache saves the index a huge amount of work."}},
+  {from="cache", to="search", msg="miss", talk="Not recently.", say="A miss. We ask the index."},
+  {from="search", to="index", msg="taylor AND swift (every shard)", talk="Every shard: your best matches for taylor AND swift.", say="The index is split into shards. The search service asks all of them at once and waits for the replies (scatter and gather)."},
+  {from="index", to="index", msg="[555, 81, 40] ∩ [555, 81, 12]", talk="Keeping posts that are on both lists: 555 and 81.", say="Each shard intersects the word lists. Because the lists are already sorted by time, the newest matches come out first."},
+  {from="index", to="search", msg="top 25 per shard", talk="Here are my top matches.", say="Each shard returns only its best few, so the merge is small."},
+  {from="search", to="cache", msg="SET (30 s)", talk="Remembering this answer for 30 seconds.", say="Cache the merged result briefly.", data={cache="taylor swift:new → [555, 81, …]"}},
+  {from="search", to="gw", msg="25 results", talk="Done.", say="The top 25, newest first."},
+  {from="gw", to="searcher", msg="results", talk="There is Maya's post at the top.", say="Results appear in a fraction of a second."},
+]
+
+[[sim]]
+id = "likes"
+title = "A post goes viral"
+intro = "Post 555 is getting 10,000 likes a second. Sorting by likes needs the count, but updating the index 10,000 times a second for one post would be wasteful."
+outro = "The index is a little behind on exact like counts, which nobody notices, and it does a tiny fraction of the work."
+data = { db = "post 555: 12,000 likes" }
+step = [
+  {from="author", to="gw", msg="POST /posts/555/like", talk="Like.", say="One of thousands of likes per second."},
+  {from="gw", to="post", msg="route", talk="A like. Post service.", say="Routed to the post service."},
+  {from="post", to="db", msg="likes += 1", talk="Adding one to 555's likes.", say="The exact count is kept in the database.", data={db="post 555: 12,001 likes"}},
+  {from="db", to="stream", msg="likes changed", talk="Post 555 changed again.", say="Each change is sent to the stream."},
+  {from="stream", to="indexer", msg="many likes for 555", talk="So many changes for 555.", say="The indexer sees a flood of changes for one post."},
+  {from="indexer", to="indexer", msg="batch: update once a minute, or at 1k, 10k, 100k", talk="I will only update the index when the count crosses a big milestone.", say="Ranking only cares about rough size. Updating the index at milestones (powers of 10, or once a minute) cuts the writes from thousands per second to a handful.", ask={q="How often should the index update 555's like count?", options=["On every like", "At milestones or in batches"], answer=1, why="The order of results hardly changes between 12,000 and 12,001 likes. Batching saves the index from a write storm."}},
+  {from="indexer", to="index", msg="555 likes ≈ 10k", talk="Moving 555 up the most-liked list.", say="One index write instead of thousands.", data={index="likes-sorted: [555 (10k+), …]"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on keyword search over posts, two sort orders, and how fresh results must be."
+functional = ["Users can create posts and like posts.", "Users can search posts by keyword.", "Results can be sorted by most recent or most liked."]
+nonfunctional = ["Fast searches: under about 500 ms.", "New posts searchable within about a minute.", "Handle a very high write rate of posts and likes.", "Return every matching post (no silent misses)."]
+out = ["Fuzzy matching, typo correction and personalised ranking.", "Searching photos or video content."]
+numbers = ["1 billion users, 1 billion posts a day: about 10,000 posts a second.", "Likes are 10 times more frequent: about 100,000 a second. The like rate drives the design more than the post rate.", "Searches perhaps 10,000 a second, with spikes when something big happens."]
+
+[[walk.entities]]
+name = "Post"
+fields = "id, author_id, text, created_at, like_count"
+[[walk.entities]]
+name = "Like"
+fields = "user_id, post_id, created_at"
+[[walk.entities]]
+name = "Index entry"
+fields = "word → [post_id, ...] (by time and by likes)"
+why = "The inverted index itself."
+
+[[walk.api]]
+method = "POST"
+path = "/posts"
+body = "{ \"text\": \"...\" }"
+returns = "201 Post"
+[[walk.api]]
+method = "POST"
+path = "/posts/{id}/like"
+returns = "200"
+[[walk.api]]
+method = "GET"
+path = "/search?q=&sort=recent|likes&cursor="
+returns = "{ posts, next_cursor }"
+
+[[walk.hld]]
+title = "Write posts, then index them from a stream"
+text = ["The post service writes to the database. **Change data capture** puts every change on a stream, and **indexers** update the inverted index from it, so posting is never slowed by indexing."]
+sim = "index"
+[[walk.hld]]
+title = "Answer searches from the index"
+text = ["The **search service** queries all index shards in parallel, each intersects word lists, and the results are merged. Popular queries are cached for a few seconds."]
+sim = "search"
+[[walk.hld]]
+title = "Keep likes from flooding the index"
+text = ["Store exact counts in the database, and update the index only in batches or at milestones."]
+sim = "likes"
+
+[[walk.deep]]
+q = "How do you search billions of posts quickly?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "SQL LIKE '%taylor%'"
+text = "Scans every row on every search. Hopeless at this size."
+[[walk.deep.option]]
+grade = "Good"
+name = "An off-the-shelf search engine"
+text = "Elasticsearch builds an inverted index for you. A fine answer, especially if you can explain what it does inside."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Sharded inverted index with two sort orders"
+text = "Keep, for each word, lists of post IDs sorted by time and by likes. Shard by post ID so writes spread evenly, query every shard in parallel, and merge the small top lists."
+sim = "search"
+
+[[walk.deep]]
+q = "How do you handle 100,000 likes a second?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Update the index on every like"
+text = "Viral posts cause a write storm on the index for no visible benefit."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Batch, and update at milestones"
+text = "Exact counts live in the database. The index only needs rough order, so update it once a minute or when a count crosses 10, 100, 1,000 and so on. At query time, fetch exact counts for the top few results and re-sort them."
+sim = "likes"
+
+[[walk.deep]]
+q = "How do you keep searches fast during a big news event?"
+[[walk.deep.option]]
+grade = "Strong"
+name = "Cache popular queries briefly, close to users"
+text = "Cache results for a few seconds in the search service and at the CDN edge. Millions of identical searches then cost the index almost nothing, and results are still only seconds old."
+
+[walk.say]
+traps = ["Proposing a database LIKE query.", "Updating the index synchronously when a post is created.", "Ignoring that likes, not posts, are the heaviest writes."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Search by keyword, two sort orders, freshness within a minute."
+line = "Writes are the hard part: ten thousand posts and a hundred thousand likes a second all affect the index."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Post, Like, and the index entries. Three endpoints."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Post service and database, change stream, indexers, sharded inverted index, search service, cache."
+line = "Posts are written to the database and streamed to indexers, which add the post ID to each word's list. Searches intersect those lists on every shard and merge the results."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Inverted index internals, like storms, hot queries."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap freshness and latency."
+
+[[walk.say.follow]]
+q = "How would you support searching for a phrase, like \"tickets just dropped\"?"
+a = "Store each word's positions in the post as well as the post ID. After intersecting the lists, keep only posts where the words appear next to each other in order."
+[[walk.say.follow]]
+q = "How would you remove deleted posts from results?"
+a = "The deletion flows through the same change stream and removes the post from the index. Until it does, the search service filters results against a small recently-deleted set."
