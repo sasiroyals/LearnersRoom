@@ -11,6 +11,7 @@ edge = [["poster", "gw"], ["viewer", "gw"], ["poster", "store"], ["gw", "post"],
 id = "poster"
 label = "Poster's phone"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 90
 note = "Takes a photo, uploads it straight to storage with a presigned URL, and sends the caption to the API."
@@ -19,6 +20,7 @@ note = "Takes a photo, uploads it straight to storage with a presigned URL, and 
 id = "viewer"
 label = "Viewer's phone"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 450
 note = "Loads the feed (small JSON), then downloads each photo from the CDN at a size that fits the screen."
@@ -27,6 +29,7 @@ note = "Loads the feed (small JSON), then downloads each photo from the CDN at a
 id = "gw"
 label = "API gateway"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 330
 y = 270
 note = "Routes post and feed requests. Photo bytes never pass through it."
@@ -35,6 +38,7 @@ note = "Routes post and feed requests. Photo bytes never pass through it."
 id = "store"
 label = "Photo storage"
 kind = "store"
+tools = "Amazon S3, Google Cloud Storage"
 x = 330
 y = 90
 note = "Object storage holding the original photo and resized copies (thumbnail, 640 px, 1080 px)."
@@ -43,6 +47,7 @@ note = "Object storage holding the original photo and resized copies (thumbnail,
 id = "post"
 label = "Post service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 570
 y = 90
 note = "Creates posts, hands out upload URLs, makes resized copies when an upload lands, and starts the fan-out to followers."
@@ -51,6 +56,7 @@ note = "Creates posts, hands out upload URLs, makes resized copies when an uploa
 id = "db"
 label = "Posts DB"
 kind = "db"
+tools = "PostgreSQL, Cassandra"
 x = 830
 y = 90
 note = "Posts, follows and photo locations. Partitioned by user so a profile page is one range read."
@@ -59,6 +65,7 @@ note = "Posts, follows and photo locations. Partitioned by user so a profile pag
 id = "feed"
 label = "Feed service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 570
 y = 270
 note = "Reads the precomputed feed list and turns post IDs into posts with photo links. Pulls in posts from very popular accounts at read time."
@@ -67,6 +74,7 @@ note = "Reads the precomputed feed list and turns post IDs into posts with photo
 id = "fcache"
 label = "Feed cache"
 kind = "cache"
+tools = "Redis lists"
 x = 830
 y = 270
 note = "One list of post IDs per user, newest first, built by fan-out when people they follow post."
@@ -75,6 +83,7 @@ note = "One list of post IDs per user, newest first, built by fan-out when peopl
 id = "cdn"
 label = "CDN"
 kind = "cdn"
+tools = "Cloudflare, Akamai, Amazon CloudFront"
 x = 570
 y = 450
 note = "Caches photos in cities around the world. Almost every photo view is served here, close to the viewer."
@@ -91,7 +100,7 @@ step = [
   {from="post", to="db", msg="INSERT post 900 (pending)", talk="Saving post 900, waiting for its photo.", say="The post exists but is hidden until its photo arrives.", data={db="post 900: pending"}},
   {from="post", to="gw", msg="presigned upload URL", talk="Upload the photo here. This link works once, for 10 minutes.", say="A presigned URL lets the phone upload directly to storage."},
   {from="gw", to="poster", msg="upload link", talk="Here is where to send the photo.", say="The phone gets the link."},
-  {from="poster", to="store", msg="PUT photo (4 MB)", talk="Uploading the photo straight to storage.", say="4 MB goes directly to object storage.", data={store="900/original.jpg"}, ask={q="Which path does the 4 MB photo take?", options=["Phone → gateway → post service → storage", "Phone → storage directly"], answer=1, why="The presigned URL means bytes skip our servers entirely, which is what lets this scale to billions of photos."}},
+  {from="poster", to="store", msg="PUT photo (4 MB)", talk="Uploading the photo straight to storage.", say="4 MB goes directly to object storage.", data={store="900/original.jpg"}, ask={q="Which path does the 4 MB photo take?", options=["Phone → gateway → post service → storage", "Phone → storage directly"], answer=1, why="The presigned URL means bytes skip our servers entirely, which is what lets this scale to billions of photos."}, ms=2000, took="uploading 4 MB from a phone"},
   {from="store", to="post", msg="upload complete", talk="Photo 900 has arrived.", say="Storage notifies the post service."},
   {from="post", to="post", msg="resize: thumb, 640, 1080", talk="Making small, medium and large copies.", say="Phones download a size that fits their screen, saving bandwidth. (In a big system this runs as a separate job.)", data={store="900/original, thumb, 640, 1080"}},
   {from="post", to="fcache", msg="add 900 to 350 feeds", talk="Adding post 900 to the feeds of Zoe's 350 followers.", say="Fan-out on write, as in the news feed: each follower's list gets the new post ID. For accounts with millions of followers we skip this and pull at read time.", data={fcache="feed:jon → [900, 871, …]"}},

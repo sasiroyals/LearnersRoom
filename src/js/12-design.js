@@ -1,7 +1,7 @@
 /* 12-design.js: System Design mode. A list of interview problems, and for each one a live step-through
    simulation of requests moving through the architecture, next to an interview walkthrough.
    Problems are data (content/design/*.toml, injected by build.py as SD_CATALOG and SD_PROBLEMS). */
-const sd = { view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false };
+const sd = { view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false, full:false };
 const SD_GRADE = {Weak:0, Good:1, Strong:2};
 const SD_SECTIONS = [['req','Requirements'],['api','Entities and API'],['hld','Design'],['deep','Deep dives'],['say','Interview plan']];
 const SD_KIND = {client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
@@ -106,13 +106,33 @@ function sdSyncPlay(){ const b = $('#sd-play'); if(b) b.textContent = sd.play ? 
 /* The state of the diagram after k steps: which boxes exist, which edges have carried traffic, what each box holds. */
 function sdState(S, k){
   const P = sdProb();
-  const shown = new Set(S.start || P.node.map(n=>n.id));
+  /* the diagram builds up: it starts with the first sender, and each step adds the boxes it touches */
+  const shown = new Set(sd.full ? P.node.map(n=>n.id) : S.start || (S.step.length ? [S.step[0].from] : []));
   const used = new Map(), data = Object.assign({}, S.data || {});
-  for(let i=0;i<k;i++){ const st = S.step[i]; (st.add||[]).forEach(a=>shown.add(a)); if(st.to && st.from!==st.to) used.set(sdKey(st.from,st.to), st);
+  for(let i=0;i<k;i++){ const st = S.step[i]; [st.from, st.to, st.who, ...(st.add||[]), ...Object.keys(st.data||{})].filter(Boolean).forEach(a=>shown.add(a)); if(st.to && st.from!==st.to) used.set(sdKey(st.from,st.to), st);
     Object.entries(st.data||{}).forEach(([id,v])=>{ if(v==='') delete data[id]; else data[id] = v; }); }
   return {shown, used, data};
 }
 const sdKey = (a,b)=> a<b ? a+'|'+b : b+'|'+a;
+
+/* Rough time for one step, from the kinds of box at each end. A step can set its own `ms` and `took`, or `wait` for time spent waiting. */
+function sdTime(st){
+  if(st.wait) return {wait: st.wait};
+  if(st.ms !== undefined) return {ms: st.ms, why: st.took || ''};
+  const N = Object.fromEntries(sdProb().node.map(n=>[n.id,n])), a = (N[st.from]||{}).kind, b = st.to ? (N[st.to]||{}).kind : a;
+  if(!st.to || st.from===st.to) return a==='client' ? {ms:1, why:'work on the device'} : {ms:1, why:'a little work on the same machine'};
+  if((a==='client' && b==='cdn') || (a==='cdn' && b==='client')) return {ms:15, why:'a short trip to a nearby CDN server'};
+  if(a==='client' || b==='client') return {ms:40, why:'one trip over the internet'};
+  if(b==='ext') return {ms:120, why:'a call to an outside service over the internet'};
+  if(a==='ext') return {ms:40, why:'a message arriving from outside, over the internet'};
+  const T = {cache:[1,'an in-memory lookup or write (like Redis)'], db:[5,'an indexed database read or write'], queue:[3,'adding a message to a queue'], stream:[3,'appending an event to a stream'],
+    store:[30,'reading or writing object storage'], search:[20,'a search index query'], cdn:[30,'the CDN fetching a copy from our servers']};
+  if(T[b]) return {ms:T[b][0], why:T[b][1]};
+  return {ms:1, why:'a hop between servers in the same data centre'};
+}
+function sdMsFmt(ms){ return ms >= 1000 ? (Math.round(ms/100)/10)+' s' : ms+' ms'; }
+function sdTotal(S, k){ let t = 0; for(let i=0;i<k;i++){ const x = sdTime(S.step[i]); if(!x.wait) t += x.ms; } return t; }
+function sdToolsFor(id){ const n = sdProb().node.find(n=>n.id===id); return n && n.tools ? n.tools : ''; }
 
 const sdAkey = (k)=> sd.id+'|'+sd.sim+'|'+k;
 function sdGo(k, animate){
@@ -132,6 +152,7 @@ function sdGo(k, animate){
       + (st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
       + (st.talk ? `<p class="sd-talk"><b>${esc(sdLabel(st.who||st.from))}:</b> ${sdFmt(st.talk)}</p>` : '')
       + `<p>${sdFmt(st.say)}</p>${st.code?`<pre class="sd-code">${esc(st.code)}</pre>`:''}`
+      + sdFacts(S, st)
       + (words.length ? `<dl class="sd-words"><span class="sd-words-h">Words to know</span>${words.map(([t,d])=>`<div><dt>${esc(t)}</dt><dd>${sdFmt(d)}</dd></div>`).join('')}</dl>` : '');
   } else {
     cap.innerHTML = `<div class="sd-count">${esc(S.title)} · ${n} steps${sdAsks(S) ? ` · ${sdAsks(S)} guesses along the way` : ''}</div><p>${sdFmt(S.intro || 'Press Start to send the first request.')}</p>`
@@ -140,12 +161,25 @@ function sdGo(k, animate){
   if(sd.k===n && n){
     const asks = S.step.map((s,i)=>s.ask ? sd.answers[sdAkey(i+1)] : undefined).filter(v=>v!==undefined);
     const right = S.step.filter((s,i)=>s.ask && sd.answers[sdAkey(i+1)]===s.ask.answer).length;
-    cap.innerHTML += `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>`;
+    cap.innerHTML += `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>` + sdBudget(S);
   }
   sdButtons(n);
   $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask?'<span class="sd-q" title="A question to guess">?</span>':''}</button></li>`).join('');
   $('#sd-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ sdPause(); sdGo(+b.dataset.k, +b.dataset.k===sd.k+1); });
   sdReveal();
+}
+/* Two facts under every step: how long it takes, and which real products do this job. */
+function sdFacts(S, st){
+  const t = sdTime(st), tot = sdTotal(S, sd.k), box = st.to && st.from!==st.to ? st.to : st.from, tools = sdToolsFor(box);
+  const time = t.wait ? `<div class="sd-fact"><span class="sd-fact-h">Time</span><span><b>waits ${esc(t.wait)}</b>, not counted in the total</span><span class="sd-tot">Total so far <b>${sdMsFmt(tot)}</b></span></div>`
+    : `<div class="sd-fact"><span class="sd-fact-h">Time</span><span><b>about ${sdMsFmt(t.ms)}</b>${t.why?`: ${esc(t.why)}`:''}</span><span class="sd-tot">Total so far <b>${sdMsFmt(tot)}</b></span></div>`;
+  const real = tools ? `<div class="sd-fact"><span class="sd-fact-h">Real tools</span><span><b>${esc(sdLabel(box))}</b>: ${esc(tools)}</span></div>` : '';
+  return `<div class="sd-facts">${time}${real}</div>`;
+}
+/* At the end: every step's time in one list, and the total. */
+function sdBudget(S){
+  const rows = S.step.map((st,i)=>{ const t = sdTime(st); return `<tr><td>${i+1}</td><td>${esc(sdLabel(st.from))}${st.to && st.to!==st.from ? ' → '+esc(sdLabel(st.to)) : ''}</td><td>${t.wait ? 'waits '+esc(t.wait) : sdMsFmt(t.ms)}</td></tr>`; }).join('');
+  return `<details class="sd-budget"><summary>Time budget: about <b>${sdMsFmt(sdTotal(S, S.step.length))}</b> in total. Show every step</summary><table><thead><tr><th>#</th><th>Step</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table><p class="sd-mini">Rough numbers for a quick estimate: about 40 ms for a trip over the internet, 1 ms between servers in one data centre, 1 ms for an in-memory cache, about 5 ms for an indexed database query. Waiting time is not counted.</p></details>`;
 }
 /* keep the diagram and the words about it on screen together */
 function sdReveal(){
@@ -206,7 +240,7 @@ function sdBlock(n){
   return `<g class="sd-sh" transform="translate(4,${SD_DEPTH+8})">${solid('sd-shp')}</g><g transform="translate(0,${SD_DEPTH})">${solid('sd-side')}</g>`;
 }
 function sdDraw(S, st, animate){
-  const P = sdProb(), {shown, used, data} = sdState(S, sd.k);
+  const P = sdProb(), {shown, used, data} = sdState(S, sd.k), prev = sd.k ? sdState(S, sd.k-1).shown : shown;
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
   const N = Object.fromEntries(P.node.map(n=>[n.id,n]));
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
@@ -215,13 +249,14 @@ function sdDraw(S, st, animate){
   let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
     if(!shown.has(a) || !shown.has(b)) return;
+    if(!sd.full && !used.has(sdKey(a,b)) && sdKey(a,b)!==activeEdge) return;
     const A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A), key = sdKey(a,b);
     const cls = key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
     h += `<line class="sd-pipe ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
   });
   P.node.forEach(n=>{
     if(!shown.has(n.id)) return;
-    const isNew = st && (st.add||[]).includes(n.id);
+    const isNew = !sd.full && st && !prev.has(n.id);
     const cls = [hot.has(n.id)?'hot':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
     h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}">${sdBlock(n)}<g class="sd-top">${sdShape(n)}<text class="sd-lbl" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?7:4)}">${esc(n.label)}</text><text class="sd-kind" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?24:21)}">${esc(SD_KIND[n.kind]||n.kind)}</text></g></g>`;
   });
@@ -248,7 +283,8 @@ function sdDraw(S, st, animate){
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><p class="sd-hint">Click any box to see what it does.</p>`;
+  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> so far` : 'Press Start'}</div><p class="sd-hint">Boxes appear as the request reaches them. Click any box to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
+  $('#sd-full').onclick = ()=>{ sd.full = !sd.full; sdDraw(S, st, false); };
   if(fly) sdFly(fly[0], fly[1]);
   sdBubble(st, N, animate);
   /* on narrow screens the diagram scrolls sideways: keep the action in view */
@@ -256,7 +292,7 @@ function sdDraw(S, st, animate){
     c.scrollTo({left: Math.max(0, mid - c.clientWidth/2), behavior: animate ? 'smooth' : 'auto'}); }
   c.querySelectorAll('[data-node]').forEach(g=>{ const f = ()=>{ sd.sel = sd.sel===g.dataset.node ? null : g.dataset.node; sdDraw(S, st, false); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
-  if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
+  if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>${n.tools?`<p class="sd-note-tools"><b>Real tools:</b> ${esc(n.tools)}</p>`:''}`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
 }
 /* A text label in a rounded box, sized by its length (mono font). */
 function sdTag(msg, dir, side){

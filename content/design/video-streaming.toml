@@ -11,6 +11,7 @@ edge = [["creator", "raw"], ["raw", "queue"], ["queue", "workers"], ["workers", 
 id = "creator"
 label = "Creator"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 80
 note = "Uploads a video file, which can be many gigabytes. The app splits it into parts and uploads them directly to storage."
@@ -19,6 +20,7 @@ note = "Uploads a video file, which can be many gigabytes. The app splits it int
 id = "raw"
 label = "Raw uploads"
 kind = "store"
+tools = "Amazon S3, Google Cloud Storage"
 x = 330
 y = 80
 note = "Object storage for the original files exactly as uploaded. When an upload finishes, storage emits an event that starts processing."
@@ -27,6 +29,7 @@ note = "Object storage for the original files exactly as uploaded. When an uploa
 id = "queue"
 label = "Job queue"
 kind = "queue"
+tools = "Amazon SQS, RabbitMQ"
 x = 570
 y = 80
 note = "Holds processing jobs: one per video segment per output quality. Workers take jobs at their own pace, and a job that fails is retried."
@@ -35,6 +38,7 @@ note = "Holds processing jobs: one per video segment per output quality. Workers
 id = "workers"
 label = "Transcoders"
 kind = "worker"
+tools = "FFmpeg on GPU or CPU workers, AWS Elemental MediaConvert"
 x = 820
 y = 80
 note = "A large pool of machines that convert video into several resolutions (240p to 4K) and cut it into segments of a few seconds. Many segments are processed in parallel, so a two-hour film is ready in minutes."
@@ -43,6 +47,7 @@ note = "A large pool of machines that convert video into several resolutions (24
 id = "gw"
 label = "API gateway"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 330
 y = 270
 note = "Handles small API calls: start an upload, get video details, search. Video bytes never pass through it."
@@ -51,6 +56,7 @@ note = "Handles small API calls: start an upload, get video details, search. Vid
 id = "video"
 label = "Video service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 570
 y = 270
 note = "Owns video metadata: title, owner, status, and where the playlist (manifest) for each quality lives. Signs upload URLs."
@@ -59,6 +65,7 @@ note = "Owns video metadata: title, owner, status, and where the playlist (manif
 id = "db"
 label = "Video metadata"
 kind = "db"
+tools = "PostgreSQL, MySQL, Amazon DynamoDB"
 x = 820
 y = 270
 note = "One row per video, partitioned by video ID. Read far more than written, so it is heavily cached."
@@ -67,6 +74,7 @@ note = "One row per video, partitioned by video ID. Read far more than written, 
 id = "viewer"
 label = "Viewer"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 450
 note = "The video player. It downloads a manifest that lists segments at each quality, then fetches segments one by one, switching quality as its bandwidth changes."
@@ -75,6 +83,7 @@ note = "The video player. It downloads a manifest that lists segments at each qu
 id = "cdn"
 label = "CDN"
 kind = "cdn"
+tools = "Cloudflare, Akamai, Amazon CloudFront"
 x = 330
 y = 450
 note = "Servers in hundreds of cities that cache segments close to viewers. Almost every segment request is answered here without reaching our storage."
@@ -83,6 +92,7 @@ note = "Servers in hundreds of cities that cache segments close to viewers. Almo
 id = "processed"
 label = "Video segments"
 kind = "store"
+tools = "Amazon S3 (HLS / DASH segments)"
 x = 570
 y = 450
 note = "Object storage for the transcoded segments and manifests. The CDN fetches from here only when its own copy is missing."
@@ -102,7 +112,7 @@ step = [
   {from="video", to="db", msg="INSERT video (uploading)", talk="Recording video v9 as uploading.", say="A row is created with status `uploading`.", data={db="v9: uploading"}},
   {from="video", to="gw", msg="multipart upload URLs", talk="Here are 40 upload links, one per 100 MB part.", say="The service starts a multipart upload in object storage and signs a URL for each 100 MB part."},
   {from="gw", to="creator", msg="40 part URLs", talk="Send each part to its link.", say="The app now has somewhere to send each part."},
-  {from="creator", to="raw", msg="PUT parts 1-40", talk="Uploading 40 parts straight to storage.", say="Parts go directly to storage, a few at a time. If the connection drops, only unfinished parts are re-sent.", data={raw="v9.mp4 (4 GB)"}, ask={q="Where do the 4 GB go?", options=["Through our API servers", "Straight to object storage"], answer=1, why="Presigned part URLs let the app upload directly to storage, so our servers never carry video bytes."}},
+  {from="creator", to="raw", msg="PUT parts 1-40", talk="Uploading 40 parts straight to storage.", say="Parts go directly to storage, a few at a time. If the connection drops, only unfinished parts are re-sent.", data={raw="v9.mp4 (4 GB)"}, ask={q="Where do the 4 GB go?", options=["Through our API servers", "Straight to object storage"], answer=1, why="Presigned part URLs let the app upload directly to storage, so our servers never carry video bytes."}, wait="a few minutes while 40 parts upload"},
   {from="raw", to="queue", msg="upload complete: v9", talk="All 40 parts are here. Starting the processing jobs.", say="When the last part lands, storage emits an event, which creates processing jobs on the queue.", data={queue="job: split v9"}},
 ]
 
@@ -117,7 +127,7 @@ step = [
   {from="workers", to="queue", msg="900 segments x 5 qualities", talk="900 pieces times 5 qualities: 4,500 small jobs.", say="One job is queued for each segment at each output quality: 4,500 small jobs that thousands of machines can run in parallel.", data={queue="4,500 jobs waiting"}, ask={q="Why split the video into pieces before transcoding?", options=["So thousands of machines can work at once", "To save storage space"], answer=0, why="Each piece is an independent job, so a two-hour film is processed in parallel in minutes instead of hours on one machine."}},
   {from="queue", to="workers", msg="job: segment 17 @ 720p", talk="Here is a job: piece 17 at 720p.", say="Workers pull jobs. This one turns segment 17 into 720p H.264."},
   {from="workers", to="processed", msg="PUT v9/720p/seg17.ts", talk="Piece 17 at 720p is done.", say="The finished segment is stored. Others land alongside it at 240p, 480p, 1080p and 4K.", data={processed="v9/720p/seg17.ts …"}},
-  {from="workers", to="workers", msg="all segments done", talk="Every piece is done. Writing the playlists.", say="A coordinator tracks which jobs are complete, like a small workflow (a DAG). When all are done, it writes the manifests."},
+  {from="workers", to="workers", msg="all segments done", talk="Every piece is done. Writing the playlists.", say="A coordinator tracks which jobs are complete, like a small workflow (a DAG). When all are done, it writes the manifests.", wait="a few minutes of transcoding in parallel"},
   {from="workers", to="processed", msg="PUT manifest.m3u8", talk="Playlist saved: it lists every piece at every quality.", say="A manifest file lists every segment for every quality, so a player knows what to fetch.", code="#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\n360p/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720\n720p/index.m3u8", data={processed="v9: 4,500 segments\n+ manifest.m3u8"}},
   {from="workers", to="video", msg="v9 ready", talk="Video service, v9 is ready.", say="The workflow tells the video service the video is ready."},
   {from="video", to="db", msg="status = ready", talk="v9 is ready to watch.", say="The video now shows up for viewers.", data={db="v9: ready"}},

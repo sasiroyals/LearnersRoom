@@ -11,6 +11,7 @@ edge = [["user", "gw"], ["gw", "chat"], ["chat", "hist"], ["chat", "queue"], ["q
 id = "user"
 label = "User's browser"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 260
 note = "Sends a message and shows the answer as it streams in, word by word."
@@ -19,6 +20,7 @@ note = "Sends a message and shows the answer as it streams in, word by word."
 id = "gw"
 label = "API gateway"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 300
 y = 260
 note = "Checks sign-in and per-user limits, and keeps the streaming connection open."
@@ -27,6 +29,7 @@ note = "Checks sign-in and per-user limits, and keeps the streaming connection o
 id = "limit"
 label = "Rate limits"
 kind = "cache"
+tools = "Redis, Memcached"
 x = 300
 y = 450
 note = "Per-user counters of messages and tokens, so one user cannot use all the GPUs."
@@ -35,6 +38,7 @@ note = "Per-user counters of messages and tokens, so one user cannot use all the
 id = "chat"
 label = "Chat service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 540
 y = 260
 note = "Loads the conversation, builds the prompt, sends it for inference, streams tokens back, and saves the reply."
@@ -43,6 +47,7 @@ note = "Loads the conversation, builds the prompt, sends it for inference, strea
 id = "hist"
 label = "Conversations DB"
 kind = "db"
+tools = "PostgreSQL, Amazon DynamoDB, Cassandra"
 x = 540
 y = 450
 note = "Every conversation and its messages, partitioned by user."
@@ -51,6 +56,7 @@ note = "Every conversation and its messages, partitioned by user."
 id = "queue"
 label = "Inference queue"
 kind = "queue"
+tools = "Redis queue, Amazon SQS"
 x = 780
 y = 100
 note = "Requests waiting for GPU capacity, with priority by plan."
@@ -59,6 +65,7 @@ note = "Requests waiting for GPU capacity, with priority by plan."
 id = "gpu"
 label = "GPU servers"
 kind = "worker"
+tools = "NVIDIA H100 GPUs running vLLM or TensorRT-LLM"
 x = 820
 y = 330
 note = "Run the model. Each one processes many requests together in a batch, producing one token at a time for each."
@@ -77,7 +84,7 @@ step = [
   {from="chat", to="hist", msg="load c3", talk="What have Tom and the assistant said so far in c3?", say="The model has no memory of its own, so the previous messages are sent with every request.", ask={q="Why load the old messages every time?", options=["The model remembers nothing between requests", "To show them on screen"], answer=0, why="Language models are stateless. The conversation so far is part of every prompt, which is why long chats cost more."}},
   {from="chat", to="queue", msg="prompt (c3 + new message)", talk="Please run this prompt.", say="The request waits for a free slot on a GPU.", data={queue="tom's prompt (position 1)"}},
   {from="queue", to="gpu", msg="take", talk="GPU 4 has room in its batch.", say="GPU servers pull work when they have capacity.", data={queue="(empty)", gpu="batch: 31 requests incl. tom"}},
-  {from="gpu", to="chat", msg="tokens: \"Imagine\" \"a\" \"set\" …", talk="Imagine... a... set... of... nesting dolls...", say="The model produces one token (roughly a word piece) at a time, and each is sent on immediately.", ask={q="Why stream the answer instead of sending it when complete?", options=["The first words appear in under a second instead of after 20 seconds", "It uses fewer GPUs"], answer=0, why="Total time is the same, but streaming makes it feel fast and lets the user stop early."}},
+  {from="gpu", to="chat", msg="tokens: \"Imagine\" \"a\" \"set\" …", talk="Imagine... a... set... of... nesting dolls...", say="The model produces one token (roughly a word piece) at a time, and each is sent on immediately.", ask={q="Why stream the answer instead of sending it when complete?", options=["The first words appear in under a second instead of after 20 seconds", "It uses fewer GPUs"], answer=0, why="Total time is the same, but streaming makes it feel fast and lets the user stop early."}, ms=400, took="time to the first word; the rest streams in over about 10 s"},
   {from="chat", to="gw", msg="stream tokens", talk="Imagine a set of nesting dolls...", say="Passed through as they arrive."},
   {from="gw", to="user", msg="stream tokens", talk="Imagine a set of nesting dolls...", say="Tom watches the answer appear.", data={user="Imagine nesting dolls…"}},
   {from="chat", to="hist", msg="save both messages", talk="Saving Tom's question and the full answer to c3.", say="Saved once the answer is complete.", data={hist="c3: 6 messages"}},
@@ -95,7 +102,7 @@ step = [
   {from="gw", to="chat", msg="route", talk="Within limits. Chat service.", say="Allowed through."},
   {from="chat", to="queue", msg="enqueue (free plan, normal priority)", talk="Into the queue, normal priority.", say="Paid plans may get a higher priority lane.", data={queue="1,201 waiting"}},
   {from="queue", to="gpu", msg="fill batches", talk="As soon as any request finishes, its slot is filled.", say="Continuous batching: new requests join a running batch, so GPUs never sit idle.", data={gpu="batches full, slots refill each step"}},
-  {from="gpu", to="chat", msg="tokens", talk="Hello! How can I help?", say="A short wait, then streaming as usual. Autoscaling adds GPUs if the queue stays long."},
+  {from="gpu", to="chat", msg="tokens", talk="Hello! How can I help?", say="A short wait, then streaming as usual. Autoscaling adds GPUs if the queue stays long.", ms=1500, took="a short wait in the queue, then the first word"},
 ]
 
 # ---------- interview walkthrough ----------

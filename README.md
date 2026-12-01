@@ -101,9 +101,9 @@ written for Learners Room; other sites are used only for the list of topics.
 
 Each problem file has:
 
-- `[[node]]` boxes (`id`, `label`, `kind`, `x`, `y` on a 1000 x 520 canvas, and a `note` shown when the box is clicked) and an `edge` list of connected pairs.
+- `[[node]]` boxes (`id`, `label`, `kind`, `x`, `y` on a 1000 x 520 canvas, a `note` shown when the box is clicked, and `tools`: real products that do this job, such as `Redis, Memcached`) and an `edge` list of connected pairs. The diagram builds up as the steps play: a box appears when a step first reaches it.
 - `analogy`: an everyday comparison shown before the first scenario.
-- `[[sim]]` scenarios with an optional starting `data`, and a `step` list. Each step has `from`, `to` (a hop along an edge, or the same box for work done inside it), `msg` (the label that travels along the arrow), `talk` (what the acting box says, in a speech bubble), `say` (the explanation) and optionally `code`, `data = { box = "what it now holds" }` (shown under the box) and `ask = { q, options, answer, why }` (a guess asked before the step runs).
+- `[[sim]]` scenarios with an optional starting `data`, and a `step` list. Each step has `from`, `to` (a hop along an edge, or the same box for work done inside it), `msg` (the label that travels along the arrow), `talk` (what the acting box says, in a speech bubble), `say` (the explanation) and optionally `code`, `data = { box = "what it now holds" }` (shown under the box) `ask = { q, options, answer, why }` (a guess asked before the step runs). Each step's time is estimated from the kinds of box at each end (about 40 ms over the internet, 1 ms between servers, 1 ms for a cache, 5 ms for a database); set `ms` and `took` to give a step its own time, or `wait` for time spent waiting, which is not added to the total.
 - `content/design/glossary.toml` holds plain meanings for jargon; a step shows the ones it uses the first time they appear.
 - `[walk]`: `req` (functional, non-functional, out of scope, numbers), `entities`, `api`, `hld` (design steps, each can link a `sim`), `deep` (questions with Weak / Good / Strong options) and `say` (an interview time plan, follow-up questions and common mistakes).
 

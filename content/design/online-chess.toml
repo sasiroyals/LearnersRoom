@@ -11,6 +11,7 @@ edge = [["p1", "gw"], ["p2", "gw"], ["gw", "match"], ["match", "pool"], ["match"
 id = "p1"
 label = "White's app"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 120
 note = "Shows the board and clock, sends moves, and receives the opponent's moves over a WebSocket."
@@ -19,6 +20,7 @@ note = "Shows the board and clock, sends moves, and receives the opponent's move
 id = "p2"
 label = "Black's app"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 420
 note = "The opponent, connected the same way."
@@ -27,6 +29,7 @@ note = "The opponent, connected the same way."
 id = "gw"
 label = "Connection gateway"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 320
 y = 270
 note = "Holds players' WebSocket connections and routes each game's messages to the server running that game."
@@ -35,6 +38,7 @@ note = "Holds players' WebSocket connections and routes each game's messages to 
 id = "match"
 label = "Matchmaker"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 560
 y = 100
 note = "Pairs waiting players by rating and time control, widening the range the longer someone waits."
@@ -43,6 +47,7 @@ note = "Pairs waiting players by rating and time control, widening the range the
 id = "pool"
 label = "Waiting pool"
 kind = "cache"
+tools = "Redis sorted sets"
 x = 830
 y = 100
 note = "Players looking for a game, in a sorted set per time control, scored by rating."
@@ -51,6 +56,7 @@ note = "Players looking for a game, in a sorted set per time control, scored by 
 id = "game"
 label = "Game server"
 kind = "service"
+tools = "Go or Elixir servers holding games in memory"
 x = 560
 y = 380
 note = "Holds each live game in memory: board, whose turn, both clocks. Checks every move and sends it on."
@@ -59,6 +65,7 @@ note = "Holds each live game in memory: board, whose turn, both clocks. Checks e
 id = "db"
 label = "Games DB"
 kind = "db"
+tools = "PostgreSQL, MySQL, Amazon DynamoDB"
 x = 830
 y = 380
 note = "Every move as it is made, and finished games with the result. Used to rebuild a game if a server fails."
@@ -105,7 +112,7 @@ intro = "Bea's phone loses Wi-Fi for 10 seconds in the middle of g7. Her clock k
 outro = "The server's state was untouched; Bea's app fetched the board and clocks and carried on. If she had not come back before her clock ran out, she would have lost on time."
 data = { game = "g7: 1. e4 e5 2. Nf3\nturn: black\nbea 3:40 (running)" }
 step = [
-  {from="p2", to="p2", msg="connection lost", talk="Hello? Anyone?", say="Her app shows `reconnecting`. On the server, nothing is lost and her clock keeps ticking.", data={p2="reconnecting…"}},
+  {from="p2", to="p2", msg="connection lost", talk="Hello? Anyone?", say="Her app shows `reconnecting`. On the server, nothing is lost and her clock keeps ticking.", data={p2="reconnecting…"}, wait="10 s without Wi-Fi"},
   {from="p2", to="gw", msg="reconnect: g7, last ply 2", talk="I am back. The last move I saw was move 2.", say="The app tells the server where it was.", ask={q="Who knows the true board and clocks while Bea is away?", options=["Bea's app", "The game server"], answer=1, why="The server holds the official state, so a player can drop and return, or even switch devices."}},
   {from="gw", to="game", msg="sync g7 from ply 2", talk="Bea needs moves after 2.", say="Routed to g7's server."},
   {from="game", to="gw", msg="moves: Nf3; bea 3:30", talk="She missed Nf3. Her clock shows 3:30.", say="Just the missed moves and the current clocks."},

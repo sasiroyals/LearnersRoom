@@ -11,6 +11,7 @@ edge = [["shop", "api"], ["api", "db"], ["api", "bank"], ["bank", "api"], ["api"
 id = "shop"
 label = "Shop's server"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 260
 note = "The online shop's backend. It creates payments with our API and receives webhooks about their results."
@@ -19,6 +20,7 @@ note = "The online shop's backend. It creates payments with our API and receives
 id = "api"
 label = "Payment service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 340
 y = 260
 note = "Creates payments, checks idempotency keys, talks to the card network, and moves each payment through its states."
@@ -27,6 +29,7 @@ note = "Creates payments, checks idempotency keys, talks to the card network, an
 id = "db"
 label = "Payments DB"
 kind = "db"
+tools = "PostgreSQL, MySQL"
 x = 340
 y = 450
 note = "One row per payment with its state, and a table of idempotency keys with the saved response."
@@ -35,6 +38,7 @@ note = "One row per payment with its state, and a table of idempotency keys with
 id = "bank"
 label = "Card network"
 kind = "ext"
+tools = "Visa, Mastercard via Adyen or a card processor"
 x = 640
 y = 90
 note = "Visa, Mastercard and the customer's bank, reached through a processor. Approves or declines the charge."
@@ -43,6 +47,7 @@ note = "Visa, Mastercard and the customer's bank, reached through a processor. A
 id = "ledger"
 label = "Ledger"
 kind = "db"
+tools = "PostgreSQL (double-entry), TigerBeetle"
 x = 640
 y = 290
 note = "Append-only double-entry records: every movement of money is a debit and an equal credit. Balances are sums of entries."
@@ -51,6 +56,7 @@ note = "Append-only double-entry records: every movement of money is a debit and
 id = "hooks"
 label = "Webhook sender"
 kind = "worker"
+tools = "Kubernetes jobs, Celery, AWS Lambda"
 x = 640
 y = 460
 note = "Tells shops about results by calling their webhook URL, retrying with backoff until they reply 200."
@@ -59,6 +65,7 @@ note = "Tells shops about results by calling their webhook URL, retrying with ba
 id = "recon"
 label = "Reconciliation"
 kind = "worker"
+tools = "Kubernetes jobs, Celery, AWS Lambda"
 x = 880
 y = 200
 note = "Every day, compares our ledger with the processor's settlement files and flags any difference."
@@ -104,7 +111,7 @@ data = { hooks = "p9 succeeded: pending" }
 step = [
   {from="hooks", to="shop", msg="POST /webhook (evt_51)", talk="Bookshop, p9 succeeded!", say="The first attempt..."},
   {from="shop", to="hooks", msg="503", talk="(down for maintenance)", say="...fails."},
-  {from="hooks", to="hooks", msg="retry in 1 min, 5 min, 30 min…", talk="I will try again in a minute, then less often, for up to 3 days.", say="Exponential backoff.", data={hooks="evt_51: attempt 2 in 1 min"}, ask={q="The shop might get evt_51 twice if its reply is lost. How should it cope?", options=["It cannot", "Remember processed event IDs and skip repeats"], answer=1, why="Webhooks are at-least-once. Receivers deduplicate by event ID, just as we deduplicate by idempotency key."}},
+  {from="hooks", to="hooks", msg="retry in 1 min, 5 min, 30 min…", talk="I will try again in a minute, then less often, for up to 3 days.", say="Exponential backoff.", data={hooks="evt_51: attempt 2 in 1 min"}, ask={q="The shop might get evt_51 twice if its reply is lost. How should it cope?", options=["It cannot", "Remember processed event IDs and skip repeats"], answer=1, why="Webhooks are at-least-once. Receivers deduplicate by event ID, just as we deduplicate by idempotency key."}, wait="1 minute, then longer"},
   {from="hooks", to="shop", msg="POST /webhook (evt_51)", talk="Trying again: p9 succeeded.", say="A later attempt."},
   {from="shop", to="hooks", msg="200", talk="Got it, thanks.", say="Delivered.", data={hooks="evt_51: delivered"}},
 ]

@@ -11,6 +11,7 @@ edge = [["client", "gw"], ["gw", "event"], ["gw", "book"], ["gw", "wait"], ["eve
 id = "client"
 label = "Fan's app"
 kind = "client"
+tools = "Web browser, iOS or Android app"
 x = 90
 y = 260
 note = "The website or app a fan uses to search, view the seat map, and buy."
@@ -19,6 +20,7 @@ note = "The website or app a fan uses to search, view the seat map, and buy."
 id = "gw"
 label = "API gateway"
 kind = "gateway"
+tools = "AWS API Gateway, Kong, NGINX"
 x = 270
 y = 260
 note = "Routes requests, checks sign-in, and for hot events only lets in requests that carry a waiting-room token."
@@ -27,6 +29,7 @@ note = "Routes requests, checks sign-in, and for hot events only lets in request
 id = "event"
 label = "Event service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 490
 y = 80
 note = "Read-only: event details, venues, seat maps and search. By far the most traffic, and easy to cache because events change rarely."
@@ -35,6 +38,7 @@ note = "Read-only: event details, venues, seat maps and search. By far the most 
 id = "book"
 label = "Booking service"
 kind = "service"
+tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 490
 y = 270
 note = "The careful part: places holds on seats, takes payment and marks tickets sold. Every write that could double-sell a seat goes through here."
@@ -43,6 +47,7 @@ note = "The careful part: places holds on seats, takes payment and marks tickets
 id = "wait"
 label = "Waiting room"
 kind = "queue"
+tools = "Queue-it, Redis sorted set"
 x = 490
 y = 450
 note = "For the biggest on-sales only. Fans join a queue and are let into the booking flow a few hundred at a time, so the booking service sees a steady stream instead of a flood."
@@ -51,6 +56,7 @@ note = "For the biggest on-sales only. Fans join a queue and are let into the bo
 id = "search"
 label = "Search index"
 kind = "search"
+tools = "Elasticsearch, OpenSearch"
 x = 760
 y = 60
 note = "Elasticsearch, kept in sync from the database by change data capture. Handles free-text search like `taylor london` that a database index cannot do well."
@@ -59,6 +65,7 @@ note = "Elasticsearch, kept in sync from the database by change data capture. Ha
 id = "holds"
 label = "Seat holds"
 kind = "cache"
+tools = "Redis with expiring keys"
 x = 740
 y = 185
 note = "Redis keys like `hold:event9:A12` that expire after 10 minutes. `SET ... NX` succeeds for only one caller, so only one fan can hold a seat at a time, and an abandoned hold disappears by itself."
@@ -67,6 +74,7 @@ note = "Redis keys like `hold:event9:A12` that expire after 10 minutes. `SET ...
 id = "db"
 label = "Tickets database"
 kind = "db"
+tools = "PostgreSQL, MySQL, Amazon DynamoDB"
 x = 900
 y = 340
 note = "Postgres: events, venues, tickets and bookings. A ticket row's `status` (available or sold) is the final truth, and changes to it run in transactions."
@@ -75,6 +83,7 @@ note = "Postgres: events, venues, tickets and bookings. A ticket row's `status` 
 id = "pay"
 label = "Payment provider"
 kind = "ext"
+tools = "Stripe, Adyen, PayPal"
 x = 760
 y = 460
 note = "An outside company such as Stripe. We send an idempotency key with each charge so a retried request can never charge a fan twice."
@@ -158,7 +167,7 @@ step = [
   {from="gw", to="wait", msg="join queue", talk="Event 77 is a huge on-sale. To the waiting room you go.", say="Event 77 is marked as high demand, so the gateway sends the fan to the waiting room instead of the booking service. The queue is a Redis sorted set ordered by arrival time."},
   {from="wait", to="gw", msg="position 48,210", talk="You are number 48,210 in line.", say="The fan's place in line comes back.", data={wait="queue: 1,000,000 fans\nyou: #48,210"}},
   {from="gw", to="client", msg="you are in line", talk="You are in line. Keep this page open.", say="The app shows the position and keeps a connection open (server-sent events or polling) for updates."},
-  {from="wait", to="wait", msg="admit 500 / min", talk="Letting 500 fans through each minute.", say="The waiting room lets fans in at the rate the booking service can comfortably handle, and adjusts as seats run out.", ask={q="A million fans arrive at once. What is the best way to protect the booking service?", options=["Add more servers", "Let fans in at a steady rate", "Turn people away with an error"], answer=1, why="Seats are the real limit, not servers. A fair queue that admits fans at a steady rate keeps booking healthy and is fair."}},
+  {from="wait", to="wait", msg="admit 500 / min", talk="Letting 500 fans through each minute.", say="The waiting room lets fans in at the rate the booking service can comfortably handle, and adjusts as seats run out.", ask={q="A million fans arrive at once. What is the best way to protect the booking service?", options=["Add more servers", "Let fans in at a steady rate", "Turn people away with an error"], answer=1, why="Seats are the real limit, not servers. A fair queue that admits fans at a steady rate keeps booking healthy and is fair."}, wait="a few minutes in the waiting room"},
   {from="wait", to="gw", msg="token for user77", talk="User 77, it is your turn. Here is your pass.", say="When it is this fan's turn, the waiting room issues a short-lived signed token.", data={wait="user77: admitted"}},
   {from="gw", to="client", msg="your turn", talk="Your turn. Pick your seats.", say="The app moves the fan to the seat map."},
   {from="client", to="gw", msg="POST /bookings + token", talk="Booking request, with my pass.", say="Booking requests for this event must carry a valid token; requests without one are turned away at the gateway."},
