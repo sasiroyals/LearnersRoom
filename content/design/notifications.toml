@@ -133,34 +133,137 @@ step = [
   {from="api", to="api", msg="key ship-881 seen → skip", talk="I have already handled ship-881. Ignoring.", say="The idempotency key is checked first.", ask={q="What stops Pia getting the notification twice?", options=["The caller remembers", "The notification service skips a key it has already seen"], answer=1, why="Callers retry when unsure. Deduplicating by key on our side makes that safe."}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run the notification platform every team uses. Each request reads the user's preferences and goes onto the push or email queue, where senders hand it to Apple, Google or the email provider. Push the traffic, as if marketing just launched a campaign."
+rps = 2000
+flow = [
+  {name="Send a push", share=0.55, path=["svc", "api", "q_push", "w_push", "apns"]},
+  {name="Send an email", share=0.3, path=["svc", "api", "q_email", "w_email", "mail"]},
+  {name="Read preferences", share=0.15, path=["svc", "api", "prefs"]},
+]
+node = [
+  {id="api", n=2, cap=5000},
+  {id="prefs", n=1, cap=8000},
+  {id="q_push", n=1, cap=30000},
+  {id="q_email", n=1, cap=30000},
+  {id="w_push", n=2, cap=2000, ms=5},
+  {id="w_email", n=2, cap=800, ms=10},
+  {id="apns", ms=80},
+  {id="mail", ms=150},
+]
+goal = [
+  {text="Send **8,000** notifications a second with p95 under **400 ms**.", rps=8000, p95=400, err=1},
+  {text="Push the **email senders** past 100%.", overload="w_email", hold=2, win="Email providers are slower, so email senders fill up first. Because push has its own queue and senders, push keeps flowing."},
+  {text="A campaign: **40,000** a second with under **1%** errors.", rps=40000, err=1},
+  {text="At **20,000** a second, **kill a server** and keep errors under **1%**.", rps=20000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Clarify channels (push, SMS, email), who sends (other services), and that this is a platform for many teams."
-functional = ["Services can send a notification to a user by type, with data.", "Users can choose which channels they get for each type, and set quiet hours.", "Notifications can be scheduled and sent in bulk (for example a marketing campaign)."]
-nonfunctional = ["Transactional notifications (codes, orders) arrive within seconds.", "At-least-once delivery to the provider, with no duplicates to the user.", "One slow channel or provider must not delay the others.", "Scale to 100 million notifications a day, with bursts."]
-out = ["Building our own SMS or push delivery; we use providers.", "In-app notification inbox, beyond a mention."]
-numbers = ["100 million a day is about 1,200 a second on average; a campaign can burst to 50 times that, so queues absorb the spike.", "Providers have their own rate limits, which workers must respect."]
+intro = "This is a platform for every team: they say what happened, we decide how and whether to tell the user. Clarify channels, priorities and duplicates."
+questions = [
+  {q="Which channels?", a="Push, email and SMS."},
+  {q="Who calls us?", a="Other internal services: orders, chat, marketing."},
+  {q="Do some messages matter more?", a="Yes: login codes and order updates must never wait behind marketing."},
+  {q="Can users opt out?", a="Yes, per type and channel, plus quiet hours."},
+  {q="How many?", a="About 100 million a day, with campaigns bursting far higher."},
+]
+functional = [
+  "Services can send a notification to a user by type, with data.",
+  "Users can choose which channels they get for each type, and set quiet hours.",
+  "Notifications can be scheduled and sent in bulk (for example a marketing campaign).",
+]
+nfr = [
+  {need="Speed for important messages", target="Login codes and order updates within seconds", drives="Separate high-priority queues per channel, never shared with campaigns."},
+  {need="Isolation", target="One slow channel never delays another", drives="A queue and sender pool per channel."},
+  {need="No duplicates", target="A user gets each notification once", drives="Idempotency keys from callers, stored in the delivery log."},
+  {need="Reliability", target="At-least-once to providers", drives="Retries with exponential backoff and jitter; dead-letter queue after N attempts."},
+  {need="Respect users", target="Preferences and quiet hours always applied", drives="One place checks preferences before queueing."},
+]
+out = [
+  "Building our own SMS or push delivery; we use providers.",
+  "An in-app inbox, beyond a mention.",
+]
+capacity = [
+  {q="Average rate?", calc="100,000,000 a day ÷ 86,400 ≈ 1,160 a second.", result="About 1,200 a second on average."},
+  {q="Campaign burst?", calc="A campaign to 50 million users, sent over 30 minutes:\n50 M ÷ 1,800 s ≈ 28,000 a second.", result="About 28,000 a second during campaigns: queues absorb it and senders drain at the providers' rates."},
+  {q="How many email senders?", calc="An email send takes about 150 ms of waiting; one sender process runs about 100 in parallel = 670 a second.\n28,000 × 30% email = 8,400 a second ÷ 670 ≈ 13 senders.", result="About 13 email sender processes at campaign peak."},
+  {q="How big is the delivery log?", calc="100 M a day × 300 B = 30 GB a day; keep 90 days = 2.7 TB.", result="About 3 TB: a write-heavy store with a TTL."},
+]
+numbers = [
+  "Average load is small; campaigns are bursts 25 times bigger, so queues, not servers, absorb them.",
+  "Providers' own rate limits cap how fast we can drain.",
+]
 
 [[walk.entities]]
 name = "Notification"
-fields = "id, user_id, type, data, idempotency_key, status per channel"
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="user_id", type="bigint", note=""},
+  {name="type", type="text", note="`order_shipped`, `login_code`, `promo`."},
+  {name="data", type="json", note="Filled into the template."},
+  {name="idempotency_key", type="text, unique per caller", note="A repeated request with the same key is ignored."},
+  {name="priority", type="enum: high, normal, bulk", note="Chooses the queue."},
+  {name="status", type="per channel: queued, sent, failed", note=""},
+]
+
 [[walk.entities]]
 name = "Preference"
-fields = "user_id, type, channels, quiet_hours"
+field = [
+  {name="user_id, type", type="bigint, text", note="Primary key."},
+  {name="channels", type="set: push, email, sms", note=""},
+  {name="quiet_hours", type="time range + time zone", note="Non-urgent messages wait until it ends."},
+]
+
 [[walk.entities]]
 name = "Template"
-fields = "type, channel, text with placeholders"
+field = [
+  {name="type, channel, locale", type="text", note=""},
+  {name="body", type="text with placeholders", note="`Your order {{order}} has shipped`."},
+]
+
+[[walk.entities]]
+name = "Device"
+field = [
+  {name="user_id", type="bigint", note=""},
+  {name="token", type="text", note="Apple or Google push token; removed when the provider says it is invalid."},
+  {name="platform", type="enum: ios, android, web", note=""},
+]
+
+[walk.store]
+pick = "PostgreSQL for preferences and templates (cached), SQS or Kafka for channel queues, Cassandra or DynamoDB for the delivery log"
+why = "Preferences are small and read on every send, so cache them. The delivery log is a huge write-heavy stream with a TTL, and doubles as the dedup check."
+code = """queues:
+  push.high   push.normal   push.bulk
+  email.high  email.normal  email.bulk
+  sms.high    sms.normal
+senders read high first, then normal, then bulk"""
 
 [[walk.api]]
 method = "POST"
-path = "/notifications"
-body = "{ \"user\": \"pia\", \"type\": \"order_shipped\", \"data\": {...}, \"key\": \"ship-881\" }"
+path = "/v1/notifications"
+auth = "Internal service token."
+body = "{\n  \"user\": 7, \"type\": \"order_shipped\",\n  \"data\": { \"order\": 881 },\n  \"key\": \"ship-881\", \"priority\": \"normal\"\n}"
 returns = "202 Accepted"
+response = "{ \"id\": \"n_51\", \"channels\": [\"push\", \"email\"] }"
+errors = [{code="409", when="Same idempotency key already processed; returns the original result."}, {code="422", when="Unknown type or missing template."}]
+
+[[walk.api]]
+method = "POST"
+path = "/v1/campaigns"
+auth = "Marketing tool."
+body = "{ \"type\": \"promo\", \"audience\": \"segment:winter-buyers\", \"send_at\": \"2026-12-02T10:00:00+01:00\" }"
+returns = "202 Accepted"
+response = "{ \"campaign_id\": \"c_9\", \"estimated_recipients\": 48200000 }"
+note = "Expanded in batches onto the bulk queues, respecting preferences and quiet hours."
+
 [[walk.api]]
 method = "PUT"
-path = "/users/{id}/preferences"
-body = "{ \"order_shipped\": [\"push\", \"email\"] }"
-returns = "200"
+path = "/v1/users/{id}/preferences"
+auth = "The user (through the app)."
+body = "{ \"order_shipped\": [\"push\", \"email\"], \"promo\": [], \"quiet_hours\": \"22:00-07:00\" }"
+returns = "200 OK"
 
 [[walk.hld]]
 title = "One service decides channels"
@@ -206,6 +309,24 @@ grade = "Good"
 name = "Batch expansion on a low-priority queue"
 text = "A job expands the audience in batches of thousands, respects preferences and quiet hours, and feeds a low-priority queue at a rate the providers allow."
 
+[[walk.tradeoffs]]
+choice = "Queues"
+pick = "One per channel and priority"
+over = "One shared queue"
+why = "A campaign or a slow email provider cannot delay a login code. The cost: more queues to run and monitor."
+
+[[walk.tradeoffs]]
+choice = "Duplicates"
+pick = "Idempotency keys from callers"
+over = "Trusting callers not to retry"
+why = "Callers retry when unsure, and they should. Storing the key makes retries safe."
+
+[[walk.tradeoffs]]
+choice = "Where preferences are applied"
+pick = "Centrally in the notification service"
+over = "In each calling team's code"
+why = "One place means every team respects opt-outs and quiet hours, and users change settings once."
+
 [walk.say]
 traps = ["Every team calling providers directly.", "One queue for all channels and priorities.", "Retrying without deduplication."]
 [[walk.say.plan]]
@@ -236,3 +357,23 @@ a = "If a non-urgent notification would land in the user's quiet hours, schedule
 [[walk.say.follow]]
 q = "What happens when a device token is no longer valid?"
 a = "The push provider says so; the worker removes that token from the user's devices so we stop trying."
+
+[[walk.say.strong]]
+weak = "We put notifications in a queue and send them."
+strong = "Each channel has its own high, normal and bulk queues with separate senders, so a 50-million-user campaign drains slowly from bulk while login codes on `high` still arrive in seconds."
+
+[[walk.say.strong]]
+weak = "We retry failures."
+strong = "Retries use exponential backoff with jitter and go to a dead-letter queue after five attempts; callers' idempotency keys mean a retried request never produces a second notification."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "A notification service with queues, preferences and providers."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Per-channel and per-priority isolation, idempotency, backoff with dead-letter, and campaign handling."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers provider rate limits and failover between providers, quiet hours across time zones, analytics on opens, and multi-tenant fairness."

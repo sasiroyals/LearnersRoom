@@ -111,35 +111,125 @@ step = [
   {from="w2", to="db", msg="e5 done", talk="Card charged (key e5, so no double charge). Done.", say="The result is recorded.", data={db="e5: done (attempt 2)", w2="idle"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a job scheduler. Developers create jobs; the scheduler finds jobs that are due, puts them on the ready queue, and workers run them and record the result. Each job runs for a while, so workers are the busy part. Push the jobs up."
+rps = 1000
+flow = [
+  {name="Create or cancel a job", share=0.1, path=["user", "api", "db"]},
+  {name="Run a job on worker pool 1", share=0.45, path=["sched", "queue", "w1", "db"]},
+  {name="Run a job on worker pool 2", share=0.45, path=["sched", "queue", "w2", "db"]},
+]
+node = [
+  {id="api", n=1, cap=3000},
+  {id="db", n=1, cap=6000},
+  {id="sched", n=1, cap=10000, ms=2},
+  {id="queue", n=1, cap=30000},
+  {id="w1", n=2, cap=300, ms=50},
+  {id="w2", n=2, cap=300, ms=50},
+]
+goal = [
+  {text="Start **3,000** jobs a second with p95 under **400 ms**.", rps=3000, p95=400, err=1},
+  {text="Push the **jobs database** past 100%.", overload="db", hold=2, win="Every run writes its status. Partition executions by time and keep the `due jobs` index small."},
+  {text="Peak: **10,000** jobs a second with under **1%** errors.", rps=10000, err=1},
+  {text="At **6,000** a second, **kill a server** and keep errors under **1%**.", rps=6000, killed=true, err=1, win="Jobs held by a dead worker reappear on the queue after their visibility timeout and run again: at-least-once."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on one-off and recurring jobs, how late a job may start, and what `run once` really means."
-functional = ["Users can schedule a job to run once at a time, or on a recurring schedule.", "Users can see a job's status and history, and cancel it.", "Failed jobs are retried with backoff."]
-nonfunctional = ["Jobs start within a few seconds of their scheduled time.", "At-least-once execution: no job is ever silently dropped.", "Scale to 10,000 jobs starting per second at peak.", "Highly available: one machine failing does not stop scheduling."]
-out = ["Job dependencies (DAGs), beyond a mention.", "Writing the job code itself."]
-numbers = ["10,000 jobs a second is 864 million executions a day. Execution rows are kept for a while for history, then archived.", "The hot query is a range scan on run time, so the index on (status, run_at) is the heart of the design."]
+intro = "Think cron for a whole company. Clarify one-off versus recurring jobs and what `on time` means, then the hard parts are finding due jobs fast and never losing one."
+questions = [
+  {q="What is a job?", a="A call to a task (for example an HTTP endpoint or a container) with arguments."},
+  {q="One-off, recurring, or both?", a="Both: a time, or a cron expression."},
+  {q="How on time?", a="Started within a few seconds of the scheduled time."},
+  {q="Can a job run twice?", a="Rarely is OK (at-least-once); tasks should be idempotent. It must never be silently skipped."},
+  {q="How many?", a="Up to 10,000 jobs starting a second at peak."},
+]
+functional = [
+  "Users can schedule a job to run once at a time, or on a recurring schedule.",
+  "Users can see a job's status and history, and cancel it.",
+  "Failed jobs are retried with backoff.",
+]
+nfr = [
+  {need="On time", target="Start within about 2 seconds of the scheduled time", drives="The scheduler loads jobs due in the next minute and queues them at the right moment."},
+  {need="Never dropped", target="Every due job runs at least once", drives="Execution rows in the database; queue messages with visibility timeouts; a sweeper for stuck runs."},
+  {need="Throughput", target="10,000 starts a second at peak", drives="Partition jobs by ID across scheduler instances; workers scale behind a queue."},
+  {need="Availability", target="One machine failing does not stop scheduling", drives="Several schedulers each owning partitions, with leases that move on failure."},
+  {need="Retries", target="Failed jobs retry with backoff, then stop", drives="Attempt count and next run time stored per execution; dead-letter after N tries."},
+]
+out = [
+  "Workflows with dependencies between jobs (DAGs), beyond a mention.",
+  "Writing the tasks themselves.",
+]
+capacity = [
+  {q="How many executions a day?", calc="10,000 a second at peak; say 3,000 on average.\n3,000 × 86,400 ≈ 260 million executions a day.", result="About 260 million executions a day."},
+  {q="How much execution history?", calc="260 M × 200 bytes ≈ 52 GB a day. Keep 30 days: about 1.5 TB.", result="About 1.5 TB of history: partition by day and drop old partitions."},
+  {q="How many workers?", calc="If an average job runs 2 seconds: 10,000 starts a second × 2 s = 20,000 jobs running at once.\nOne worker machine runs 50 at a time: 400 machines.", result="About 400 worker machines at peak, autoscaled."},
+  {q="How does the scheduler find due jobs?", calc="Index on (run_at) where status = scheduled.\nEvery second: SELECT … WHERE run_at <= now() + 60 s LIMIT 10,000, claiming them in the same transaction.", result="One index range scan a second per partition, instead of scanning all jobs."},
+]
+numbers = [
+  "The `due jobs` query is the heart of the design: keep its index small and partitioned.",
+  "Worker count depends on job duration, not just starts per second.",
+]
 
 [[walk.entities]]
 name = "Job"
-fields = "id, owner, task, args, schedule (cron or one-off time)"
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="owner_id", type="bigint", note=""},
+  {name="task", type="text", note="What to run, for example `https://billing/internal/invoice` or a container image."},
+  {name="args", type="json", note=""},
+  {name="schedule", type="text", note="A cron expression (`0 9 * * MON`) or one time."},
+  {name="next_run_at", type="timestamp, indexed", note="Recomputed after each run for recurring jobs."},
+  {name="max_attempts", type="int", note=""},
+]
+
 [[walk.entities]]
 name = "Execution"
-fields = "id, job_id, run_at, status, attempt, worker_id, result"
-why = "One row per run, so history and retries are easy to see."
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="job_id", type="uuid", note=""},
+  {name="run_at", type="timestamp", note="Partitioned by day."},
+  {name="status", type="enum: scheduled, queued, running, succeeded, failed, dead", note=""},
+  {name="attempt", type="int", note=""},
+  {name="worker_id", type="text", note=""},
+  {name="heartbeat_at", type="timestamp", note="A sweeper re-queues runs whose worker stopped sending heartbeats."},
+]
+
+[walk.store]
+pick = "PostgreSQL (or DynamoDB) for jobs and executions, SQS or Kafka for the ready queue"
+why = "Finding due jobs is a range query on time, and claiming them must be atomic; a database with `FOR UPDATE SKIP LOCKED` does both. The queue spreads work over workers and redelivers on failure."
+code = """-- each scheduler instance claims a batch without blocking others
+UPDATE executions SET status = 'queued'
+WHERE id IN (
+  SELECT id FROM executions
+  WHERE status = 'scheduled' AND run_at <= now() + interval '5 seconds'
+  ORDER BY run_at LIMIT 1000
+  FOR UPDATE SKIP LOCKED)
+RETURNING id, job_id, run_at;"""
 
 [[walk.api]]
 method = "POST"
-path = "/jobs"
-body = "{ \"task\": \"...\", \"args\": {...}, \"cron\": \"0 9 * * MON\" }"
-returns = "{ job_id }"
+path = "/v1/jobs"
+auth = "Signed-in developer or service token."
+body = "{\n  \"task\": \"https://billing/internal/invoice\",\n  \"args\": { \"customer\": 42 },\n  \"schedule\": \"0 9 * * MON\",\n  \"max_attempts\": 5\n}"
+returns = "201 Created"
+response = "{ \"id\": \"j_77\", \"next_run_at\": \"2026-12-07T09:00:00Z\" }"
+errors = [{code="400", when="Invalid cron expression or time in the past."}]
+
 [[walk.api]]
 method = "GET"
-path = "/jobs/{id}/executions"
-returns = "Execution[]"
+path = "/v1/jobs/{id}/executions?cursor=…"
+auth = "The job owner."
+returns = "200 OK"
+response = "{ \"executions\": [ { \"run_at\": \"2026-11-30T09:00:00Z\", \"status\": \"failed\", \"attempt\": 2, \"error\": \"timeout\" } ] }"
+
 [[walk.api]]
 method = "DELETE"
-path = "/jobs/{id}"
-returns = "200"
+path = "/v1/jobs/{id}"
+auth = "The job owner."
+returns = "204 No Content"
+note = "Stops future runs; a run already in progress finishes."
 
 [[walk.hld]]
 title = "Store jobs with their next run time"
@@ -185,6 +275,24 @@ grade = "Good"
 name = "Exponential backoff and a dead-letter queue"
 text = "Retry after 1, 2, 4, 8 minutes with some randomness. After a set number of attempts, move it to a dead-letter queue and alert the owner."
 
+[[walk.tradeoffs]]
+choice = "Delivery guarantee"
+pick = "At-least-once, with idempotent tasks"
+over = "Exactly-once"
+why = "A worker can finish a job and crash before saying so; the job then runs again. Exactly-once would need distributed transactions with every task. Asking tasks to be idempotent is simpler and safer."
+
+[[walk.tradeoffs]]
+choice = "Finding due jobs"
+pick = "Poll a time index every second, claim with SKIP LOCKED"
+over = "An in-memory timer per job"
+why = "Survives restarts and lets several schedulers share the work. The cost: about a second of delay and steady database load."
+
+[[walk.tradeoffs]]
+choice = "Retries"
+pick = "Exponential backoff with jitter, then dead-letter"
+over = "Retry immediately"
+why = "Spreads retries out so a struggling downstream can recover; jitter stops thousands of jobs retrying at the same instant."
+
 [walk.say]
 traps = ["Polling a huge table without an index on run time.", "Promising exactly-once execution.", "Marking jobs done before they finish."]
 [[walk.say.plan]]
@@ -215,3 +323,23 @@ a = "Partition jobs by ID so each scheduler owns some partitions, or claim each 
 [[walk.say.follow]]
 q = "How do you cancel a job that is already queued?"
 a = "Mark it cancelled in the database; the worker checks the status before running and skips cancelled executions."
+
+[[walk.say.strong]]
+weak = "A cron server runs the jobs."
+strong = "Several scheduler instances each claim due executions with `FOR UPDATE SKIP LOCKED`, put them on a queue, and workers run them with heartbeats. If a worker dies, a sweeper re-queues its runs, so nothing is silently dropped."
+
+[[walk.say.strong]]
+weak = "We make sure jobs run exactly once."
+strong = "Exactly-once is not achievable across a crash, so we promise at-least-once and pass an execution ID that tasks use to ignore repeats."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Store jobs, find due ones, queue them for workers, retry failures."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Indexed due-job query with safe claiming, at-least-once with idempotency, heartbeats and sweepers, backoff, and worker sizing."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers partitioning schedulers with leases, very large cron bursts at the top of the hour, priorities and fairness between tenants, and job dependencies."

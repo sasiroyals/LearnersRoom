@@ -141,40 +141,132 @@ step = [
   {from="gw", to="bidder", msg="ended", talk="This auction is over.", say="The app shows the final result."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "It is the last minute of a hot auction. A few people are bidding, but thousands are watching the price, and every accepted bid is pushed to all of them. Push the traffic and see whether the bid path or the live updates break first."
+rps = 3000
+flow = [
+  {name="Push the new price to a watcher", share=0.85, path=["bid", "bus", "push", "watcher"]},
+  {name="Place a bid", share=0.12, path=["bidder", "gw", "bid", "db"]},
+  {name="Close finished auctions", share=0.03, path=["closer", "db"]},
+]
+node = [
+  {id="gw", n=1, cap=20000},
+  {id="bid", n=2, cap=3000},
+  {id="db", n=1, cap=3000, ms=6},
+  {id="bus", n=1, cap=50000},
+  {id="push", n=2, cap=10000},
+  {id="closer", n=1, cap=2000},
+]
+goal = [
+  {text="Handle **15,000** requests a second with p95 under **150 ms**.", rps=15000, p95=150, err=1},
+  {text="Push the **auctions database** past 100%.", overload="db", hold=2, win="Every bid is a conditional update on one auction row. Shard auctions across databases; one hot auction still lives on one row, so keep each bid's transaction tiny."},
+  {text="The final seconds of a famous auction: **60,000** a second with under **1%** errors.", rps=60000, err=1},
+  {text="At **30,000** a second, **kill a server** and keep errors under **1%**.", rps=30000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on listing, bidding, seeing the price live and closing. Ask whether `buy it now` or proxy bidding is needed."
-functional = ["Sellers can list an item with a starting price and an end time.", "Buyers can place bids; a bid must beat the current highest.", "Everyone viewing an auction sees the current price update in real time.", "When time runs out, the highest bidder wins."]
-nonfunctional = ["Strong consistency on bids: two bids can never both be the winner.", "Live price updates reach watchers within about a second.", "Fault tolerant: an accepted bid is never lost.", "Scale to 10 million active auctions and popular auctions with thousands of bids in the final minute."]
-out = ["Payments and shipping.", "Search and recommendations, beyond a mention."]
-numbers = ["Most auctions see a few bids a day, but a hot one can get hundreds a second near the end. Load is per auction, so the design must handle one very busy row.", "Watchers far outnumber bidders, so pushing updates matters more than write throughput."]
+intro = "This is eBay auctions. The core is a race: many bids on the same item at once, and exactly one may lead. Live updates to watchers are the volume problem."
+questions = [
+  {q="How does an auction end?", a="At a fixed end time; the highest bid wins."},
+  {q="Is there a minimum raise?", a="Yes, each bid must beat the current price by at least a small step."},
+  {q="Do watchers see updates live?", a="Yes, within about a second."},
+  {q="Proxy bidding (bid up to a maximum automatically)?", a="Nice to have; mention it."},
+  {q="How many auctions?", a="About 10 million active; a few very hot."},
+]
+functional = [
+  "Sellers can list an item with a starting price and an end time.",
+  "Buyers can place bids; a bid must beat the current highest.",
+  "Everyone viewing an auction sees the current price update in real time.",
+  "When time runs out, the highest bidder wins.",
+]
+nfr = [
+  {need="Correct bids", target="Never two leaders; never accept a lower bid", drives="A conditional update on the auction row: `SET price = new WHERE price < new` (optimistic concurrency)."},
+  {need="Durability", target="An accepted bid is never lost", drives="Bid stored in the database before it is acknowledged; event published afterwards."},
+  {need="Live updates", target="Watchers see a new price within 1 second", drives="Bid events on a stream, pushed to watchers over SSE or WebSockets."},
+  {need="Fair end time", target="Bids after the end are rejected, exactly", drives="The database checks `ends_at > now()` in the same update."},
+  {need="Hot auctions", target="Hundreds of bids a second on one item", drives="Tiny transactions on one row; failed bidders get a quick `outbid` answer."},
+]
+out = [
+  "Payments and shipping.",
+  "Fraud and shill-bidding detection, beyond a mention.",
+  "Search and listings pages.",
+]
+capacity = [
+  {q="How many bids per second overall?", calc="10 million auctions × about 10 bids each over a 7-day auction = 100 M bids a week.\n100 M ÷ 604,800 s ≈ 165 bids a second on average.", result="About 165 bids a second overall: easy in total."},
+  {q="How hot can one auction get?", calc="A famous item: 1,000 bidders trying in the last 10 seconds = 100 bids a second on one row.", result="About 100 attempts a second on one row: fine for one row if each transaction is short."},
+  {q="How many live updates?", calc="That hot auction has 50,000 watchers; about 20 accepted bids a second.\n20 × 50,000 = 1 million pushes a second.", result="Pushing to watchers is 10,000 times the bid load: fan-out is the volume problem."},
+  {q="How many push servers?", calc="One server holds about 100,000 connections.\n50,000 watchers fit on 1 server; across all auctions maybe 5 M watchers = 50 servers.", result="About 50 push servers."},
+]
+numbers = [
+  "Bids are few but contested; updates are many but simple.",
+  "Correctness comes from the database's conditional update; scale comes from fan-out.",
+]
 
 [[walk.entities]]
 name = "Auction"
-fields = "id, seller_id, item, start_price, price, leader_id, ends_at, status"
-why = "The current price and leader live on the auction row so one conditional update can decide each bid."
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="seller_id", type="bigint", note=""},
+  {name="start_price", type="decimal", note=""},
+  {name="price", type="decimal", note="Current highest bid."},
+  {name="leader_id", type="bigint, nullable", note="Current highest bidder."},
+  {name="version", type="int", note="Optional: for optimistic locking."},
+  {name="ends_at", type="timestamp, indexed", note="The closer scans for auctions that just ended."},
+  {name="status", type="enum: open, closed", note=""},
+]
+
 [[walk.entities]]
 name = "Bid"
-fields = "id, auction_id, user_id, amount, created_at, accepted"
-why = "Every bid is recorded, accepted or not, for history and disputes."
-[[walk.entities]]
-name = "User"
-fields = "id, ..."
+why = "Every attempt, accepted or not: the history and the audit trail."
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="auction_id", type="bigint, indexed", note=""},
+  {name="user_id", type="bigint", note=""},
+  {name="amount", type="decimal", note=""},
+  {name="accepted", type="bool", note=""},
+  {name="created_at", type="timestamp", note=""},
+]
+
+[walk.store]
+pick = "PostgreSQL (sharded by auction ID) for auctions and bids; Kafka for bid events; Redis pub/sub to reach push servers"
+why = "The bid check must be an atomic conditional update, which a relational database does well. Events are published after commit to fan out to watchers."
+code = """BEGIN;
+UPDATE auctions SET price = 120, leader_id = 7
+WHERE id = 42 AND price + 1 <= 120 AND ends_at > now() AND status = 'open';
+-- 1 row: accepted.  0 rows: outbid or ended.
+INSERT INTO bids (auction_id, user_id, amount, accepted) VALUES (42, 7, 120, true);
+COMMIT;"""
 
 [[walk.api]]
 method = "POST"
-path = "/auctions"
-body = "{ \"item\": {...}, \"start_price\": 50, \"ends_at\": \"...\" }"
-returns = "Auction"
+path = "/v1/auctions"
+auth = "Signed-in seller."
+body = "{ \"item\": \"Vintage camera\", \"start_price\": 50, \"ends_at\": \"2026-12-08T20:00:00Z\" }"
+returns = "201 Created"
+response = "{ \"id\": 42, \"status\": \"open\" }"
+
 [[walk.api]]
 method = "POST"
-path = "/auctions/{id}/bids"
+path = "/v1/auctions/{id}/bids"
+auth = "Signed-in buyer. `Idempotency-Key` header so a retried tap is not a second bid."
 body = "{ \"amount\": 120 }"
-returns = "200 leading, 409 outbid, 410 ended"
+returns = "201 Created"
+response = "{ \"accepted\": true, \"price\": 120, \"leader\": \"you\" }"
+errors = [
+  {code="409", when="Outbid: someone already bid this much or more. The response has the current price."},
+  {code="410", when="The auction has ended."},
+  {code="400", when="Below the minimum raise."},
+]
+
 [[walk.api]]
 method = "GET"
-path = "/auctions/{id}/live"
-returns = "SSE stream of price updates"
+path = "/v1/auctions/{id}/live (Server-Sent Events)"
+auth = "Anyone."
+returns = "200 text/event-stream"
+response = "event: price\ndata: {\"price\": 120, \"leader\": \"b***7\", \"bids\": 31, \"ends_at\": \"…\"}\n"
+note = "Sends the current state on connect, then every change."
 
 [[walk.hld]]
 title = "Accept bids with one conditional update"
@@ -232,6 +324,24 @@ grade = "Good"
 name = "Keep the hot price in Redis"
 text = "An atomic Lua script compares and sets the price in memory, and accepted bids are written to the database asynchronously. Faster, but you must make the Redis copy durable."
 
+[[walk.tradeoffs]]
+choice = "Concurrent bids"
+pick = "Conditional update (optimistic concurrency)"
+over = "Lock the row, read, then write"
+why = "One short statement; losers fail fast with `outbid`. Pessimistic locks make bidders queue and hold connections."
+
+[[walk.tradeoffs]]
+choice = "Live updates"
+pick = "Publish after commit, push over SSE"
+over = "Watchers poll every second"
+why = "Polling 50,000 watchers every second is 50,000 requests a second per hot auction. Push sends only changes."
+
+[[walk.tradeoffs]]
+choice = "Closing auctions"
+pick = "Closer job scanning `ends_at`, plus the database rejecting late bids"
+over = "A timer per auction in memory"
+why = "Timers are lost if a server dies. The database check makes the end exact even if the closer runs a few seconds late."
+
 [walk.say]
 traps = ["Reading the price and writing it in two separate steps.", "Polling for price updates.", "Relying on the app or the closer alone to stop late bids."]
 [[walk.say.plan]]
@@ -263,3 +373,23 @@ a = "Store each user's maximum. When a new bid arrives, the bid service raises t
 [[walk.say.follow]]
 q = "How do you stop sniping in the last second?"
 a = "Extend the end time by a few minutes whenever a bid arrives near the end, by updating `ends_at` in the same conditional update."
+
+[[walk.say.strong]]
+weak = "We check if the bid is higher, then save it."
+strong = "Check and save are one statement: `UPDATE … SET price = 120 WHERE id = 42 AND price < 120 AND ends_at > now()`. If two bids race, exactly one updates the row."
+
+[[walk.say.strong]]
+weak = "Watchers refresh to see new bids."
+strong = "After commit the bid service publishes an event; push servers subscribed to that auction stream it over SSE. A hot auction can mean a million pushes a second, which is why fan-out, not bidding, needs the servers."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Bid API with a check against the current price, and some live update mechanism."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Atomic conditional update, publish-after-commit events, SSE fan-out, idempotent bids, and an exact end time."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers proxy bidding, anti-sniping (extending the end), sharding hot auctions, the outbox pattern for events, and fairness under load."
