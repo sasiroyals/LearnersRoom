@@ -797,30 +797,50 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-sum{margin:4px 0 0;color:var(--ink-2);line-height:1.55;max-width:72ch}
 .sd-scen{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px 0}
 .sd-scen .chip{font-size:13px;padding:4px 12px}
-.sd-canvas{position:relative;margin:12px 16px 0;border:1px solid var(--line);border-radius:12px;background:var(--canvas);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;flex:none}
+.sd-canvas{position:relative;margin:12px 16px 0;border:1px solid var(--line);border-radius:12px;background:var(--canvas);flex:none}
 .sd-svg{display:block;width:100%;height:auto;max-height:50vh}
 .sd-hint{margin:0;padding:0 12px 8px;font-size:12px;color:var(--muted)}
 .sd-edge{stroke:var(--depth);stroke-width:1.5;transition:stroke .3s var(--ease)}
 .sd-edge.used{stroke:color-mix(in srgb,var(--ref) 40%,var(--depth))}
 .sd-edge.on{stroke:transparent}
+.sd-pipe{stroke:color-mix(in srgb,var(--depth) 55%,transparent);stroke-width:7;stroke-linecap:round;transition:stroke .3s var(--ease)}
+.sd-pipe.used{stroke:color-mix(in srgb,var(--ref) 14%,transparent)}
+.sd-pipe.on{stroke:color-mix(in srgb,var(--ref) 22%,transparent);stroke-width:10}
 .sd-flow{stroke:var(--ref);stroke-width:2.5;stroke-dasharray:6 6;animation:sd-dash .8s linear infinite}
 .sd-ahd{fill:var(--ref)}
 @keyframes sd-dash{to{stroke-dashoffset:-12}}
-.sd-node{cursor:pointer;outline:none}
-.sd-box{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.5;transition:fill .25s var(--ease),stroke .25s var(--ease)}
+/* Boxes are raised blocks: a floor shadow, a coloured side face and a lit top face. Each kind of box has its own colour. */
+.sd-node{cursor:pointer;outline:none;--k:#6366F1;--edge:color-mix(in srgb,var(--k) 72%,var(--ink))}
+.k-client{--k:#3B82F6}.k-lb,.k-gateway{--k:#8B5CF6}.k-service{--k:#6366F1}.k-cache{--k:#F59E0B}.k-db{--k:#10B981}
+.k-queue,.k-stream{--k:#F97316}.k-store{--k:#B45309}.k-cdn{--k:#06B6D4}.k-worker{--k:#EC4899}.k-search{--k:#84CC16}.k-ext{--k:#94A3B8}
+.sd-box{fill:color-mix(in srgb,var(--k) 10%,var(--surface));stroke:var(--edge);stroke-width:1.5;transition:fill .25s var(--ease),stroke .25s var(--ease)}
 .sd-box.ext{stroke-dasharray:5 4}
-.sd-rim{fill:none;stroke:var(--ink-2);stroke-width:1.5;transition:stroke .25s var(--ease)}
+.sd-rim{fill:none;stroke:var(--edge);stroke-width:1.5;transition:stroke .25s var(--ease)}
+.sd-side{fill:color-mix(in srgb,var(--k) 62%,var(--surface));stroke:var(--edge);stroke-width:1.5}
+.sd-shp{fill:#1B2030;opacity:.14;filter:blur(5px);transition:opacity .3s var(--ease)}
+:root[data-theme="dark"] .sd-shp{fill:#000;opacity:.6}
+.sd-top{transition:transform .3s var(--ease)}
 .sd-lbl{font:500 16px var(--f-body);fill:var(--ink);text-anchor:middle}
-.sd-kind{font:400 12px var(--f-mono);fill:var(--muted);text-anchor:middle}
-.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:var(--ref)}
-.sd-node.hot .sd-box{fill:var(--ref-soft);stroke:var(--ref);stroke-width:2}
-.sd-node.hot .sd-rim{stroke:var(--ref)}
-.sd-node.sel .sd-box{stroke:var(--ref);stroke-width:2.5}
+.sd-kind{font:500 12px var(--f-mono);fill:color-mix(in srgb,var(--k) 65%,var(--ink-2));text-anchor:middle}
+.sd-node:hover .sd-top,.sd-node:focus-visible .sd-top{transform:translateY(-3px)}
+.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:var(--k)}
+.sd-node.hot .sd-top{transform:translateY(-6px)}
+.sd-node.hot .sd-box{fill:color-mix(in srgb,var(--k) 24%,var(--surface));stroke:var(--k);stroke-width:2.5}
+.sd-node.hot .sd-rim{stroke:var(--k)}
+.sd-node.hot .sd-side{fill:var(--k)}
+.sd-node.hot .sd-shp{opacity:.26}
+:root[data-theme="dark"] .sd-node.hot .sd-shp{opacity:.85}
+.sd-node.sel .sd-box{stroke:var(--k);stroke-width:2.5}
+/* the floor: a grid tilted away from you, fading towards the horizon */
+.sd-floor{position:absolute;inset:0;overflow:hidden;border-radius:12px;pointer-events:none}
+.sd-floor::before{content:"";position:absolute;left:-40%;right:-40%;top:-20%;bottom:-30%;--fl:color-mix(in srgb,var(--depth) 75%,var(--grid));background-image:linear-gradient(var(--fl) 1.5px,transparent 1.5px),linear-gradient(90deg,var(--fl) 1.5px,transparent 1.5px);background-size:48px 48px;transform:perspective(760px) rotateX(42deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 35%);mask-image:linear-gradient(to bottom,transparent 0,#000 35%)}
+.sd-svg{position:relative}
 .sd-node.new{animation:sd-in .5s var(--ease)}
 @keyframes sd-in{from{opacity:0}to{opacity:1}}
-.sd-dot{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:2;transition:opacity .3s var(--ease)}
+.sd-dot{stroke:color-mix(in srgb,var(--ref) 60%,#000);stroke-width:1;transition:opacity .3s var(--ease)}
+.sd-o0{stop-color:#fff}.sd-o1{stop-color:var(--ref)}.sd-o2{stop-color:color-mix(in srgb,var(--ref) 55%,#000)}
 .sd-dot.gone{opacity:0}
-.sd-work rect{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:1}
+.sd-work rect{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:1;filter:drop-shadow(0 3px 0 color-mix(in srgb,var(--val-stroke) 55%,transparent))}
 .sd-work text{font:500 14px var(--f-mono);fill:var(--ink);text-anchor:middle}
 .sd-note{position:absolute;right:10px;top:10px;width:min(300px,calc(100% - 20px));background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-md);padding:10px 12px}
 .sd-note-h{display:flex;align-items:baseline;gap:8px}
@@ -912,13 +932,14 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
   .sd-head,.sd-scen,.sd-cap{padding-left:12px;padding-right:12px}
   .sd-canvas{margin:10px 8px 0;overflow-x:auto}
   .sd-svg{min-width:640px;max-height:none}
+  .sd-stage{min-width:640px}
   .sd-hint{display:none}
   .sd-ctl{padding:12px;justify-content:stretch}
   .sd-ctl .btn{flex:1;min-width:0;padding:10px 6px}
   .sd-steps{padding:0 12px 12px}
   .sd-note{position:static;width:auto;margin:8px;box-shadow:none}
 }
-@media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}}
+@media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}.sd-top{transition:none}}
 /* System Design, the lively layer: everyday comparison, talking boxes, data under boxes, guesses, words to know */
 .sd-analogy{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--val-bg);border:1px solid color-mix(in srgb,var(--val-stroke) 35%,transparent);max-width:76ch}
 .sd-analogy b{font-size:13px;font-weight:500;color:var(--ink-2)}
@@ -926,13 +947,13 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 .sd-stage{position:relative}
 .sd-data rect{fill:var(--surface);stroke:var(--val-stroke);stroke-width:1;stroke-dasharray:3 3}
 .sd-data text{font:500 12.5px var(--f-mono);fill:var(--ink-2);text-anchor:middle}
-.sd-data.fresh rect{fill:var(--val-bg);stroke-dasharray:none;stroke-width:1.5}
+.sd-data.fresh rect{fill:var(--val-bg);stroke-dasharray:none;stroke-width:1.5;filter:drop-shadow(0 3px 0 color-mix(in srgb,var(--val-stroke) 55%,transparent))}
 .sd-data.fresh text{fill:var(--ink)}
 .sd-data.fresh{animation:sd-pulse 1s var(--ease)}
 @keyframes sd-pulse{0%{opacity:0;transform:translateY(-6px)}100%{opacity:1;transform:none}}
 .sd-data{transform-box:fill-box;transform-origin:center}
 .sd-work.pop{animation:sd-pulse .5s var(--ease)}
-.sd-bubble{position:absolute;z-index:3;background:var(--surface);border:1.5px solid var(--ref);border-radius:12px;padding:8px 12px 10px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:var(--shadow-md);pointer-events:none}
+.sd-bubble{position:absolute;z-index:3;background:var(--surface);border:1.5px solid var(--ref);border-radius:12px;padding:8px 12px 10px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:0 4px 0 color-mix(in srgb,var(--ref) 30%,transparent),var(--shadow-md);pointer-events:none}
 .sd-bubble b{display:block;font:500 12px var(--f-body);color:var(--ref);margin-bottom:2px}
 .sd-bubble::after{content:"";position:absolute;left:calc(var(--tail,50%) - 7px);bottom:-8px;width:12px;height:12px;background:var(--surface);border-right:1.5px solid var(--ref);border-bottom:1.5px solid var(--ref);transform:rotate(45deg)}
 .sd-bubble[data-side="below"]::after{bottom:auto;top:-8px;transform:rotate(225deg)}
@@ -3354,7 +3375,7 @@ const sd = { view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:
 const SD_GRADE = {Weak:0, Good:1, Strong:2};
 const SD_SECTIONS = [['req','Requirements'],['api','Entities and API'],['hld','Design'],['deep','Deep dives'],['say','Interview plan']];
 const SD_KIND = {client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
-const SD_W = 1000, SD_H = 520, NW = 150, NH = 62;
+const SD_W = 1000, SD_H = 520, NW = 150, NH = 62, SD_DEPTH = 9;
 /* glossary terms become word-boundary patterns, longest first so `API gateway` wins over `API` */
 const sdRx = (ms, fl)=> ms.length ? new RegExp('(^|[^A-Za-z0-9])(' + ms.map(m=>m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')(?![A-Za-z0-9])', fl) : null;
 /* glossary spellings: ALL-CAPS ones (GET, TTL, CDN) must match exactly, so the verb `get` is not mistaken for GET */
@@ -3535,7 +3556,7 @@ function sdLabel(id){ const n = sdProb().node.find(n=>n.id===id); return n ? n.l
 /* Where the line between two box centres leaves box a. */
 function sdClip(a, b){
   const dx = b.x-a.x, dy = b.y-a.y; if(!dx && !dy) return {x:a.x, y:a.y};
-  const sx = dx ? (NW/2+4)/Math.abs(dx) : Infinity, sy = dy ? (NH/2+4)/Math.abs(dy) : Infinity, s = Math.min(sx, sy);
+  const sx = dx ? (NW/2+4)/Math.abs(dx) : Infinity, sy = dy ? (NH/2+(dy>0?SD_DEPTH+4:4))/Math.abs(dy) : Infinity, s = Math.min(sx, sy);
   return {x:a.x+dx*s, y:a.y+dy*s};
 }
 
@@ -3549,6 +3570,11 @@ function sdShape(n){
   return `<rect class="sd-box" x="${x}" y="${y}" width="${NW}" height="${NH}" rx="${n.kind==='lb'||n.kind==='gateway'?28:10}"/>`;
 }
 
+/* A box drawn as a raised block: a soft shadow on the floor, a coloured side face, then the top face. */
+function sdBlock(n){
+  const face = sdShape(n), solid = cls => face.replace(/<(line|path)[^>]*class="sd-rim"[^>]*\/>/g,'').replace(/class="sd-box( ext)?"/g, `class="${cls}"`);
+  return `<g class="sd-sh" transform="translate(4,${SD_DEPTH+8})">${solid('sd-shp')}</g><g transform="translate(0,${SD_DEPTH})">${solid('sd-side')}</g>`;
+}
 function sdDraw(S, st, animate){
   const P = sdProb(), {shown, used, data} = sdState(S, sd.k);
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
@@ -3556,24 +3582,24 @@ function sdDraw(S, st, animate){
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker></defs>`;
+  let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
     if(!shown.has(a) || !shown.has(b)) return;
     const A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A), key = sdKey(a,b);
     const cls = key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
-    h += `<line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
+    h += `<line class="sd-pipe ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
   });
   P.node.forEach(n=>{
     if(!shown.has(n.id)) return;
     const isNew = st && (st.add||[]).includes(n.id);
     const cls = [hot.has(n.id)?'hot':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
-    h += `<g class="sd-node ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}">${sdShape(n)}<text class="sd-lbl" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?7:4)}">${esc(n.label)}</text><text class="sd-kind" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?24:21)}">${esc(SD_KIND[n.kind]||n.kind)}</text></g>`;
+    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}">${sdBlock(n)}<g class="sd-top">${sdShape(n)}<text class="sd-lbl" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?7:4)}">${esc(n.label)}</text><text class="sd-kind" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?24:21)}">${esc(SD_KIND[n.kind]||n.kind)}</text></g></g>`;
   });
   /* what each box is holding right now: a counter value, a row, a cache entry */
   P.node.forEach(n=>{
     if(!shown.has(n.id) || !data[n.id]) return;
     const lines = String(data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8;
-    const y = n.y+NH/2+(n.kind==='db'?2:6);
+    const y = n.y+NH/2+SD_DEPTH+(n.kind==='db'?2:5);
     h += `<g class="sd-data${changed.has(n.id)?' fresh':''}"><rect x="${n.x-w/2}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${n.x}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
   });
   /* the message of the current step: a packet on the edge, or a note under a box that is working */
@@ -3584,7 +3610,7 @@ function sdDraw(S, st, animate){
       h += `<line class="sd-flow" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" marker-end="url(#sd-ah)"/>`;
       const mx = (p.x+q.x)/2, my = (p.y+q.y)/2, vert = Math.abs(q.x-p.x) < Math.abs(q.y-p.y);
       h += `<g class="sd-work" id="sd-chip" transform="translate(${animate?p.x:mx},${animate?p.y:my})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
-      if(animate) h += `<circle class="sd-dot" id="sd-pkt" r="7" cx="${p.x}" cy="${p.y}"/>`;
+      if(animate) h += `<circle class="sd-dot" id="sd-pkt" r="9" cx="${p.x}" cy="${p.y}" fill="url(#sd-orb)"/>`;
       fly = [p, q];
     } else if(st.msg){
       h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-NH/2-22})">${sdTag(st.msg, 0)}</g>`;
@@ -3592,7 +3618,7 @@ function sdDraw(S, st, animate){
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><p class="sd-hint">Click any box to see what it does.</p>`;
+  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><p class="sd-hint">Click any box to see what it does.</p>`;
   if(fly) sdFly(fly[0], fly[1]);
   sdBubble(st, N, animate);
   /* on narrow screens the diagram scrolls sideways: keep the action in view */

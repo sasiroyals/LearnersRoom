@@ -786,30 +786,50 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-sum{margin:4px 0 0;color:var(--ink-2);line-height:1.55;max-width:72ch}
 .sd-scen{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px 0}
 .sd-scen .chip{font-size:13px;padding:4px 12px}
-.sd-canvas{position:relative;margin:12px 16px 0;border:1px solid var(--line);border-radius:12px;background:var(--canvas);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;flex:none}
+.sd-canvas{position:relative;margin:12px 16px 0;border:1px solid var(--line);border-radius:12px;background:var(--canvas);flex:none}
 .sd-svg{display:block;width:100%;height:auto;max-height:50vh}
 .sd-hint{margin:0;padding:0 12px 8px;font-size:12px;color:var(--muted)}
 .sd-edge{stroke:var(--depth);stroke-width:1.5;transition:stroke .3s var(--ease)}
 .sd-edge.used{stroke:color-mix(in srgb,var(--ref) 40%,var(--depth))}
 .sd-edge.on{stroke:transparent}
+.sd-pipe{stroke:color-mix(in srgb,var(--depth) 55%,transparent);stroke-width:7;stroke-linecap:round;transition:stroke .3s var(--ease)}
+.sd-pipe.used{stroke:color-mix(in srgb,var(--ref) 14%,transparent)}
+.sd-pipe.on{stroke:color-mix(in srgb,var(--ref) 22%,transparent);stroke-width:10}
 .sd-flow{stroke:var(--ref);stroke-width:2.5;stroke-dasharray:6 6;animation:sd-dash .8s linear infinite}
 .sd-ahd{fill:var(--ref)}
 @keyframes sd-dash{to{stroke-dashoffset:-12}}
-.sd-node{cursor:pointer;outline:none}
-.sd-box{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.5;transition:fill .25s var(--ease),stroke .25s var(--ease)}
+/* Boxes are raised blocks: a floor shadow, a coloured side face and a lit top face. Each kind of box has its own colour. */
+.sd-node{cursor:pointer;outline:none;--k:#6366F1;--edge:color-mix(in srgb,var(--k) 72%,var(--ink))}
+.k-client{--k:#3B82F6}.k-lb,.k-gateway{--k:#8B5CF6}.k-service{--k:#6366F1}.k-cache{--k:#F59E0B}.k-db{--k:#10B981}
+.k-queue,.k-stream{--k:#F97316}.k-store{--k:#B45309}.k-cdn{--k:#06B6D4}.k-worker{--k:#EC4899}.k-search{--k:#84CC16}.k-ext{--k:#94A3B8}
+.sd-box{fill:color-mix(in srgb,var(--k) 10%,var(--surface));stroke:var(--edge);stroke-width:1.5;transition:fill .25s var(--ease),stroke .25s var(--ease)}
 .sd-box.ext{stroke-dasharray:5 4}
-.sd-rim{fill:none;stroke:var(--ink-2);stroke-width:1.5;transition:stroke .25s var(--ease)}
+.sd-rim{fill:none;stroke:var(--edge);stroke-width:1.5;transition:stroke .25s var(--ease)}
+.sd-side{fill:color-mix(in srgb,var(--k) 62%,var(--surface));stroke:var(--edge);stroke-width:1.5}
+.sd-shp{fill:#1B2030;opacity:.14;filter:blur(5px);transition:opacity .3s var(--ease)}
+:root[data-theme="dark"] .sd-shp{fill:#000;opacity:.6}
+.sd-top{transition:transform .3s var(--ease)}
 .sd-lbl{font:500 16px var(--f-body);fill:var(--ink);text-anchor:middle}
-.sd-kind{font:400 12px var(--f-mono);fill:var(--muted);text-anchor:middle}
-.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:var(--ref)}
-.sd-node.hot .sd-box{fill:var(--ref-soft);stroke:var(--ref);stroke-width:2}
-.sd-node.hot .sd-rim{stroke:var(--ref)}
-.sd-node.sel .sd-box{stroke:var(--ref);stroke-width:2.5}
+.sd-kind{font:500 12px var(--f-mono);fill:color-mix(in srgb,var(--k) 65%,var(--ink-2));text-anchor:middle}
+.sd-node:hover .sd-top,.sd-node:focus-visible .sd-top{transform:translateY(-3px)}
+.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:var(--k)}
+.sd-node.hot .sd-top{transform:translateY(-6px)}
+.sd-node.hot .sd-box{fill:color-mix(in srgb,var(--k) 24%,var(--surface));stroke:var(--k);stroke-width:2.5}
+.sd-node.hot .sd-rim{stroke:var(--k)}
+.sd-node.hot .sd-side{fill:var(--k)}
+.sd-node.hot .sd-shp{opacity:.26}
+:root[data-theme="dark"] .sd-node.hot .sd-shp{opacity:.85}
+.sd-node.sel .sd-box{stroke:var(--k);stroke-width:2.5}
+/* the floor: a grid tilted away from you, fading towards the horizon */
+.sd-floor{position:absolute;inset:0;overflow:hidden;border-radius:12px;pointer-events:none}
+.sd-floor::before{content:"";position:absolute;left:-40%;right:-40%;top:-20%;bottom:-30%;--fl:color-mix(in srgb,var(--depth) 75%,var(--grid));background-image:linear-gradient(var(--fl) 1.5px,transparent 1.5px),linear-gradient(90deg,var(--fl) 1.5px,transparent 1.5px);background-size:48px 48px;transform:perspective(760px) rotateX(42deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 35%);mask-image:linear-gradient(to bottom,transparent 0,#000 35%)}
+.sd-svg{position:relative}
 .sd-node.new{animation:sd-in .5s var(--ease)}
 @keyframes sd-in{from{opacity:0}to{opacity:1}}
-.sd-dot{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:2;transition:opacity .3s var(--ease)}
+.sd-dot{stroke:color-mix(in srgb,var(--ref) 60%,#000);stroke-width:1;transition:opacity .3s var(--ease)}
+.sd-o0{stop-color:#fff}.sd-o1{stop-color:var(--ref)}.sd-o2{stop-color:color-mix(in srgb,var(--ref) 55%,#000)}
 .sd-dot.gone{opacity:0}
-.sd-work rect{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:1}
+.sd-work rect{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:1;filter:drop-shadow(0 3px 0 color-mix(in srgb,var(--val-stroke) 55%,transparent))}
 .sd-work text{font:500 14px var(--f-mono);fill:var(--ink);text-anchor:middle}
 .sd-note{position:absolute;right:10px;top:10px;width:min(300px,calc(100% - 20px));background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-md);padding:10px 12px}
 .sd-note-h{display:flex;align-items:baseline;gap:8px}
@@ -901,13 +921,14 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
   .sd-head,.sd-scen,.sd-cap{padding-left:12px;padding-right:12px}
   .sd-canvas{margin:10px 8px 0;overflow-x:auto}
   .sd-svg{min-width:640px;max-height:none}
+  .sd-stage{min-width:640px}
   .sd-hint{display:none}
   .sd-ctl{padding:12px;justify-content:stretch}
   .sd-ctl .btn{flex:1;min-width:0;padding:10px 6px}
   .sd-steps{padding:0 12px 12px}
   .sd-note{position:static;width:auto;margin:8px;box-shadow:none}
 }
-@media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}}
+@media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}.sd-top{transition:none}}
 /* System Design, the lively layer: everyday comparison, talking boxes, data under boxes, guesses, words to know */
 .sd-analogy{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--val-bg);border:1px solid color-mix(in srgb,var(--val-stroke) 35%,transparent);max-width:76ch}
 .sd-analogy b{font-size:13px;font-weight:500;color:var(--ink-2)}
@@ -915,13 +936,13 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 .sd-stage{position:relative}
 .sd-data rect{fill:var(--surface);stroke:var(--val-stroke);stroke-width:1;stroke-dasharray:3 3}
 .sd-data text{font:500 12.5px var(--f-mono);fill:var(--ink-2);text-anchor:middle}
-.sd-data.fresh rect{fill:var(--val-bg);stroke-dasharray:none;stroke-width:1.5}
+.sd-data.fresh rect{fill:var(--val-bg);stroke-dasharray:none;stroke-width:1.5;filter:drop-shadow(0 3px 0 color-mix(in srgb,var(--val-stroke) 55%,transparent))}
 .sd-data.fresh text{fill:var(--ink)}
 .sd-data.fresh{animation:sd-pulse 1s var(--ease)}
 @keyframes sd-pulse{0%{opacity:0;transform:translateY(-6px)}100%{opacity:1;transform:none}}
 .sd-data{transform-box:fill-box;transform-origin:center}
 .sd-work.pop{animation:sd-pulse .5s var(--ease)}
-.sd-bubble{position:absolute;z-index:3;background:var(--surface);border:1.5px solid var(--ref);border-radius:12px;padding:8px 12px 10px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:var(--shadow-md);pointer-events:none}
+.sd-bubble{position:absolute;z-index:3;background:var(--surface);border:1.5px solid var(--ref);border-radius:12px;padding:8px 12px 10px;font-size:14px;line-height:1.5;color:var(--ink);box-shadow:0 4px 0 color-mix(in srgb,var(--ref) 30%,transparent),var(--shadow-md);pointer-events:none}
 .sd-bubble b{display:block;font:500 12px var(--f-body);color:var(--ref);margin-bottom:2px}
 .sd-bubble::after{content:"";position:absolute;left:calc(var(--tail,50%) - 7px);bottom:-8px;width:12px;height:12px;background:var(--surface);border-right:1.5px solid var(--ref);border-bottom:1.5px solid var(--ref);transform:rotate(45deg)}
 .sd-bubble[data-side="below"]::after{bottom:auto;top:-8px;transform:rotate(225deg)}

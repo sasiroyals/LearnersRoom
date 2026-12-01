@@ -5,7 +5,7 @@ const sd = { view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:
 const SD_GRADE = {Weak:0, Good:1, Strong:2};
 const SD_SECTIONS = [['req','Requirements'],['api','Entities and API'],['hld','Design'],['deep','Deep dives'],['say','Interview plan']];
 const SD_KIND = {client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
-const SD_W = 1000, SD_H = 520, NW = 150, NH = 62;
+const SD_W = 1000, SD_H = 520, NW = 150, NH = 62, SD_DEPTH = 9;
 /* glossary terms become word-boundary patterns, longest first so `API gateway` wins over `API` */
 const sdRx = (ms, fl)=> ms.length ? new RegExp('(^|[^A-Za-z0-9])(' + ms.map(m=>m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')(?![A-Za-z0-9])', fl) : null;
 /* glossary spellings: ALL-CAPS ones (GET, TTL, CDN) must match exactly, so the verb `get` is not mistaken for GET */
@@ -186,7 +186,7 @@ function sdLabel(id){ const n = sdProb().node.find(n=>n.id===id); return n ? n.l
 /* Where the line between two box centres leaves box a. */
 function sdClip(a, b){
   const dx = b.x-a.x, dy = b.y-a.y; if(!dx && !dy) return {x:a.x, y:a.y};
-  const sx = dx ? (NW/2+4)/Math.abs(dx) : Infinity, sy = dy ? (NH/2+4)/Math.abs(dy) : Infinity, s = Math.min(sx, sy);
+  const sx = dx ? (NW/2+4)/Math.abs(dx) : Infinity, sy = dy ? (NH/2+(dy>0?SD_DEPTH+4:4))/Math.abs(dy) : Infinity, s = Math.min(sx, sy);
   return {x:a.x+dx*s, y:a.y+dy*s};
 }
 
@@ -200,6 +200,11 @@ function sdShape(n){
   return `<rect class="sd-box" x="${x}" y="${y}" width="${NW}" height="${NH}" rx="${n.kind==='lb'||n.kind==='gateway'?28:10}"/>`;
 }
 
+/* A box drawn as a raised block: a soft shadow on the floor, a coloured side face, then the top face. */
+function sdBlock(n){
+  const face = sdShape(n), solid = cls => face.replace(/<(line|path)[^>]*class="sd-rim"[^>]*\/>/g,'').replace(/class="sd-box( ext)?"/g, `class="${cls}"`);
+  return `<g class="sd-sh" transform="translate(4,${SD_DEPTH+8})">${solid('sd-shp')}</g><g transform="translate(0,${SD_DEPTH})">${solid('sd-side')}</g>`;
+}
 function sdDraw(S, st, animate){
   const P = sdProb(), {shown, used, data} = sdState(S, sd.k);
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
@@ -207,24 +212,24 @@ function sdDraw(S, st, animate){
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker></defs>`;
+  let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
     if(!shown.has(a) || !shown.has(b)) return;
     const A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A), key = sdKey(a,b);
     const cls = key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
-    h += `<line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
+    h += `<line class="sd-pipe ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
   });
   P.node.forEach(n=>{
     if(!shown.has(n.id)) return;
     const isNew = st && (st.add||[]).includes(n.id);
     const cls = [hot.has(n.id)?'hot':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
-    h += `<g class="sd-node ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}">${sdShape(n)}<text class="sd-lbl" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?7:4)}">${esc(n.label)}</text><text class="sd-kind" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?24:21)}">${esc(SD_KIND[n.kind]||n.kind)}</text></g>`;
+    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}">${sdBlock(n)}<g class="sd-top">${sdShape(n)}<text class="sd-lbl" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?7:4)}">${esc(n.label)}</text><text class="sd-kind" x="${n.x-(n.kind==='queue'||n.kind==='stream'?12:0)}" y="${n.y+(n.kind==='db'?24:21)}">${esc(SD_KIND[n.kind]||n.kind)}</text></g></g>`;
   });
   /* what each box is holding right now: a counter value, a row, a cache entry */
   P.node.forEach(n=>{
     if(!shown.has(n.id) || !data[n.id]) return;
     const lines = String(data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8;
-    const y = n.y+NH/2+(n.kind==='db'?2:6);
+    const y = n.y+NH/2+SD_DEPTH+(n.kind==='db'?2:5);
     h += `<g class="sd-data${changed.has(n.id)?' fresh':''}"><rect x="${n.x-w/2}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${n.x}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
   });
   /* the message of the current step: a packet on the edge, or a note under a box that is working */
@@ -235,7 +240,7 @@ function sdDraw(S, st, animate){
       h += `<line class="sd-flow" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" marker-end="url(#sd-ah)"/>`;
       const mx = (p.x+q.x)/2, my = (p.y+q.y)/2, vert = Math.abs(q.x-p.x) < Math.abs(q.y-p.y);
       h += `<g class="sd-work" id="sd-chip" transform="translate(${animate?p.x:mx},${animate?p.y:my})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
-      if(animate) h += `<circle class="sd-dot" id="sd-pkt" r="7" cx="${p.x}" cy="${p.y}"/>`;
+      if(animate) h += `<circle class="sd-dot" id="sd-pkt" r="9" cx="${p.x}" cy="${p.y}" fill="url(#sd-orb)"/>`;
       fly = [p, q];
     } else if(st.msg){
       h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-NH/2-22})">${sdTag(st.msg, 0)}</g>`;
@@ -243,7 +248,7 @@ function sdDraw(S, st, animate){
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><p class="sd-hint">Click any box to see what it does.</p>`;
+  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><p class="sd-hint">Click any box to see what it does.</p>`;
   if(fly) sdFly(fly[0], fly[1]);
   sdBubble(st, N, animate);
   /* on narrow screens the diagram scrolls sideways: keep the action in view */
