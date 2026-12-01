@@ -1,7 +1,7 @@
 /* 12-design.js: System Design mode. A list of interview problems, and for each one a live step-through
    simulation of requests moving through the architecture, next to an interview walkthrough.
    Problems are data (content/design/*.toml, injected by build.py as SD_CATALOG and SD_PROBLEMS). */
-const sd = { view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false, full:false };
+const sd = { view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false, full:false, mode:'watch' };
 const SD_GRADE = {Weak:0, Good:1, Strong:2};
 const SD_SECTIONS = [['req','Requirements'],['api','Entities and API'],['hld','Design'],['deep','Deep dives'],['say','Interview plan']];
 const SD_KIND = {client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
@@ -17,7 +17,7 @@ window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = set
 /* `code` and **bold** inside content strings */
 function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 function sdProb(){ return SD_PROBLEMS[sd.id]; }
-function sdStop(){ if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } }
+function sdStop(){ if(typeof plStop==='function') plStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } }
 
 function renderDesign(){
   sdStop();
@@ -59,6 +59,9 @@ function sdRenderProb(){
     <div class="desc-nav"><button type="button" class="link-btn" id="sd-back">← All problems</button><span class="spacer"></span>
       <button type="button" class="ghost sm" id="sd-prev" ${ri>0?'':'disabled'} aria-label="Previous problem">‹</button><button type="button" class="ghost sm" id="sd-next" ${ri<ready.length-1?'':'disabled'} aria-label="Next problem">›</button></div>
     <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><span class="sd-meta">${P.like?'like '+esc(P.like)+' · ':''}${esc(P.level)} · ${esc(P.focus)}</span><p class="sd-sum">${sdFmt(P.summary)}</p></div>
+    ${P.play ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode!=='play'}">Watch a request, step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}">Run it yourself</button></div>` : ''}
+    <div id="sd-playground" class="sd-playground" ${sd.mode==='play' && P.play ? '' : 'hidden'}></div>
+    <div class="sd-watch-wrap" ${sd.mode==='play' && P.play ? 'hidden' : ''}>
     <div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s,j)=>`<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}">${esc(s.title)}</button>`).join('')}</div>
     <div class="sd-canvas" id="sd-canvas"></div>
     <div class="sd-cap" id="sd-cap" aria-live="polite"></div>
@@ -69,6 +72,7 @@ function sdRenderProb(){
       <button type="button" class="btn primary" id="sd-fw" title="Next step (Right arrow)">Next</button>
     </div>
     <ol class="sd-steps" id="sd-steps"></ol>
+    </div>
   </section>
   <section class="panel sd-walk" aria-label="Interview walkthrough">
     <div class="desc-tabs" role="tablist" aria-label="Walkthrough">${SD_SECTIONS.map(([k,t],j)=>`<button role="tab" data-sec="${j}" aria-selected="${j===sd.sec}">${esc(t)}</button>`).join('')}</div>
@@ -83,7 +87,9 @@ function sdRenderProb(){
   $('#sd-bk').onclick = ()=>{ sdPause(); if(sd.pending){ sd.pending = 0; return sdGo(sd.k, false); } sdGo(sd.k-1, false); };
   $('#sd-restart').onclick = sdRestart;
   $('#sd-play').onclick = ()=> sd.play ? sdPause() : sdPlay();
+  root.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=>{ sd.mode = b.dataset.mode; sdStop(); sdRenderProb(); });
   sdGo(sd.k, false);
+  if(sd.mode==='play' && P.play) plStart();
   sdRenderWalk();
 }
 
@@ -351,15 +357,24 @@ function sdRenderWalk(){
   let h = '';
   if(key==='req'){
     h += `<p class="sd-lead">${sdFmt(W.req.intro)}</p>`;
+    if(W.req.questions) h += `<h3 class="desc-h">Questions to ask first</h3><p class="sd-mini">Guess what the interviewer will say, then open each one.</p><div class="sd-qs">` +
+      W.req.questions.map(x=>`<details><summary><span class="sd-who">You</span>${sdFmt(x.q)}</summary><p><span class="sd-who them">Interviewer</span>${sdFmt(x.a)}</p></details>`).join('') + `</div>`;
     h += `<h3 class="desc-h">Functional requirements</h3><p class="sd-mini">What users can do. Keep it to the core three or four.</p>${sdList(W.req.functional)}`;
-    h += `<h3 class="desc-h">Non-functional requirements</h3><p class="sd-mini">The qualities that shape the design. Put a number on each one you can.</p>${sdList(W.req.nonfunctional)}`;
+    h += `<h3 class="desc-h">Non-functional requirements</h3><p class="sd-mini">The qualities that shape the design. Put a number on each one, and say what it forces in the design.</p>` + (W.req.nfr
+      ? `<div class="sd-tbl-wrap"><table class="sd-tbl sd-nfr"><thead><tr><th>Quality</th><th>Target</th><th>What it forces in the design</th></tr></thead><tbody>${W.req.nfr.map(r=>`<tr><th scope="row">${esc(r.need)}</th><td class="sd-num">${sdFmt(r.target)}</td><td>${sdFmt(r.drives)}</td></tr>`).join('')}</tbody></table></div>`
+      : sdList(W.req.nonfunctional));
     if(W.req.out) h += `<h3 class="desc-h">Out of scope</h3><p class="sd-mini">Say these out loud so the interviewer knows you thought of them.</p>${sdList(W.req.out,'muted')}`;
-    if(W.req.numbers) h += `<h3 class="desc-h">Back of the envelope</h3>${sdList(W.req.numbers,'nums')}`;
+    if(W.req.capacity) h += `<h3 class="desc-h">Work out the numbers</h3><p class="sd-mini">Try each one on paper first, then open it to check your maths.</p><div class="sd-calcs">` +
+      W.req.capacity.map((c,i)=>`<details class="sd-calc"><summary><span class="sd-n">${i+1}</span>${sdFmt(c.q)}</summary><pre class="sd-code">${esc(c.calc)}</pre><p class="sd-calc-r"><b>So:</b> ${sdFmt(c.result)}</p></details>`).join('') + `</div>`;
+    if(W.req.numbers) h += `<h3 class="desc-h">${W.req.capacity ? 'What the numbers tell us' : 'Back of the envelope'}</h3>${sdList(W.req.numbers,'nums')}`;
   } else if(key==='api'){
     h += `<h3 class="desc-h">Core entities</h3><p class="sd-mini">The nouns of the system. Name them first; add fields as the design needs them.</p><div class="sd-ents">` +
-      W.entities.map(e=>`<div class="sd-ent"><b>${esc(e.name)}</b><code>${esc(e.fields)}</code>${e.why?`<p>${sdFmt(e.why)}</p>`:''}</div>`).join('') + `</div>`;
+      W.entities.map(e=>`<div class="sd-ent"><b>${esc(e.name)}</b>${e.field && e.why?`<p>${sdFmt(e.why)}</p>`:''}${e.field
+        ? `<div class="sd-tbl-wrap"><table class="sd-tbl sd-fields"><tbody>${e.field.map(f=>`<tr><td><code>${esc(f.name)}</code></td><td class="sd-type">${esc(f.type)}</td><td>${sdFmt(f.note||'')}</td></tr>`).join('')}</tbody></table></div>`
+        : `<code>${esc(e.fields)}</code>`}${e.why && !e.field?`<p>${sdFmt(e.why)}</p>`:''}</div>`).join('') + `</div>`;
+    if(W.store) h += `<h3 class="desc-h">Where the data lives</h3><div class="sd-store"><p><b>${sdFmt(W.store.pick)}</b></p><p>${sdFmt(W.store.why)}</p>${W.store.code?`<pre class="sd-code">${esc(W.store.code)}</pre>`:''}</div>`;
     h += `<h3 class="desc-h">API</h3><p class="sd-mini">One endpoint per functional requirement is a good default.</p>` +
-      W.api.map(a=>`<div class="sd-api"><div class="sd-ep"><span class="sd-verb v-${a.method.toLowerCase()}">${esc(a.method)}</span><code>${esc(a.path)}</code></div>${a.body?`<pre class="sd-code">${esc(a.body)}</pre>`:''}${a.returns?`<div class="sd-ret">Returns <code>${esc(a.returns)}</code></div>`:''}${a.note?`<p>${sdFmt(a.note)}</p>`:''}</div>`).join('');
+      W.api.map(a=>`<div class="sd-api"><div class="sd-ep"><span class="sd-verb v-${a.method.toLowerCase()}">${esc(a.method)}</span><code>${esc(a.path)}</code></div>${a.note?`<p>${sdFmt(a.note)}</p>`:''}${a.auth?`<div class="sd-ret"><b>Who can call it:</b> ${sdFmt(a.auth)}</div>`:''}${a.body?`${a.response?'<div class="sd-io">Request</div>':''}<pre class="sd-code">${esc(a.body)}</pre>`:''}${a.returns?`<div class="sd-ret">Returns <code>${esc(a.returns)}</code></div>`:''}${a.response?`<pre class="sd-code sd-resp">${esc(a.response)}</pre>`:''}${a.errors?`<div class="sd-io">Errors</div><table class="sd-tbl sd-errs"><tbody>${a.errors.map(x=>`<tr><td><code>${esc(x.code)}</code></td><td>${sdFmt(x.when)}</td></tr>`).join('')}</tbody></table>`:''}</div>`).join('');
   } else if(key==='hld'){
     h += `<p class="sd-lead">Build the design one requirement at a time. Each step below adds only what that requirement needs, and you can watch the request path in the simulation.</p>`;
     h += W.hld.map((s,i)=>`<div class="sd-hld"><div class="sd-hld-h"><span class="sd-n">${i+1}</span><h3>${esc(s.title)}</h3></div>${(s.text||[]).map(p=>`<p>${sdFmt(p)}</p>`).join('')}${s.sim?sdWatch(s.sim):''}</div>`).join('');
@@ -376,10 +391,15 @@ function sdRenderWalk(){
       const verdict = !multi || pick<0 ? '' : pick===best ? `<p class="sd-ask-res ok"><b>Good call.</b> That is the strongest answer here.</p>` : `<p class="sd-ask-res no"><b>Close, but there is a stronger option.</b> Read why below.</p>`;
       return head + verdict + `<div class="sd-opts">` + d.option.map((o,j)=>`<div class="sd-opt g-${o.grade.toLowerCase()}${multi && j===pick?' picked':''}"><div class="sd-opt-h"><span class="sd-grade">${esc(o.grade)}</span><b>${esc(o.name)}</b>${multi && j===pick?'<span class="sd-yours">your pick</span>':''}</div><p>${sdFmt(o.text)}</p>${o.sim?sdWatch(o.sim):''}</div>`).join('') + `</div></div>`;
     }).join('');
+    if(W.tradeoffs) h += `<h3 class="desc-h">Trade-offs to say out loud</h3><p class="sd-mini">Every choice gives something up. Naming what you gave up is what makes an answer sound senior.</p><div class="sd-trades">` +
+      W.tradeoffs.map(t=>`<div class="sd-trade"><div class="sd-trade-h">${esc(t.choice)}</div><div class="sd-trade-pick"><span class="sd-grade ok">We pick</span><b>${sdFmt(t.pick)}</b><span class="sd-over">over ${sdFmt(t.over)}</span></div><p>${sdFmt(t.why)}</p></div>`).join('') + `</div>`;
   } else if(key==='say'){
     h += `<p class="sd-lead">A typical round is 45 minutes. Here is how to spend it on this problem, and what to say at each step.</p><ol class="sd-plan">` +
       W.say.plan.map(s=>`<li><div class="sd-plan-h"><b>${esc(s.title)}</b><span>${esc(s.time)}</span></div><p>${sdFmt(s.text)}</p>${s.line?`<blockquote>${sdFmt(s.line)}</blockquote>`:''}</li>`).join('') + `</ol>`;
     if(W.say.follow) h += `<h3 class="desc-h">Follow-up questions to expect</h3><div class="sd-qa">` + W.say.follow.map(f=>`<details><summary>${sdFmt(f.q)}</summary><p>${sdFmt(f.a)}</p></details>`).join('') + `</div>`;
+    if(W.say.strong) h += `<h3 class="desc-h">Say it like a strong candidate</h3><p class="sd-mini">Same idea, two ways to say it. The strong one has a number or a reason.</p><div class="sd-strong">` +
+      W.say.strong.map(x=>`<div class="sd-pair"><p class="weak"><span>Weak</span>${sdFmt(x.weak)}</p><p class="strong"><span>Strong</span>${sdFmt(x.strong)}</p></div>`).join('') + `</div>`;
+    if(W.say.levels) h += `<h3 class="desc-h">What each level is expected to show</h3><div class="sd-levels">` + W.say.levels.map(l=>`<div class="sd-level"><b>${esc(l.level)}</b><p>${sdFmt(l.expect)}</p></div>`).join('') + `</div>`;
     if(W.say.traps) h += `<h3 class="desc-h">Common mistakes</h3>${sdList(W.say.traps,'traps')}`;
   }
   const body = $('#sd-body'), keep = sd.keepScroll; body.innerHTML = h; if(!keep) body.scrollTop = 0;
@@ -392,6 +412,7 @@ function sdRestart(){ sdPause(); Object.keys(sd.answers).forEach(k=>{ if(k.start
 /* keyboard: arrows step, R restarts */
 function sdKeys(e){
   if(sd.view!=='prob' || e.altKey||e.ctrlKey||e.metaKey) return;
+  if(sd.mode==='play' && sdProb().play) return;
   if(e.target.closest && e.target.closest('input, textarea, summary')) return;
   if(e.key==='ArrowRight'){ e.preventDefault(); sdPause(); sdGo(sd.k+1, true); }
   else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#sd-bk').click(); }

@@ -63,7 +63,30 @@ def test_problem(path):
     assert all(st.get("talk") for s in d["sim"] for st in s["step"]), "every step needs a talk line"
     assert sum(1 for s in d["sim"] for st in s["step"] if "ask" in st) >= 2, "at least two guess questions"
     w = d["walk"]
-    assert w["req"]["functional"] and w["req"]["nonfunctional"]
+    assert w["req"]["functional"] and (w["req"].get("nonfunctional") or w["req"].get("nfr"))
+    for r in w["req"].get("nfr", []):
+        assert r["need"] and r["target"] and r["drives"], r
+    for q in w["req"].get("questions", []):
+        assert q["q"] and q["a"], q
+    for c in w["req"].get("capacity", []):
+        assert c["q"] and c["calc"] and c["result"], c
+    for e in w["entities"]:
+        assert e.get("fields") or e.get("field"), e["name"]
+        for f in e.get("field", []):
+            assert f["name"] and f["type"] and "note" in f, f
+    for a in w["api"]:
+        for x in a.get("errors", []):
+            assert x["code"].isdigit() and x["when"], x
+    if "store" in w:
+        assert w["store"]["pick"] and w["store"]["why"]
+    for t in w.get("tradeoffs", []):
+        assert t["choice"] and t["pick"] and t["over"] and t["why"], t
+    for x in w["say"].get("strong", []):
+        assert x["weak"] and x["strong"], x
+    for x in w["say"].get("levels", []):
+        assert x["level"] and x["expect"], x
+    if "play" in d:
+        check_play(d["play"], nodes)
     assert w["entities"] and w["api"] and w["hld"] and w["deep"] and w["say"]["plan"]
     for h in w["hld"]:
         assert h.get("sim", s["id"]) in sims, h
@@ -71,3 +94,24 @@ def test_problem(path):
         for o in q["option"]:
             assert o["grade"] in GRADES, o
             assert o.get("sim", s["id"]) in sims, o
+
+
+def check_play(play, nodes):
+    """The "Run it yourself" playground: flows follow real boxes, overrides and goals are sane."""
+    assert play.get("intro") and play.get("flow") and play.get("goal")
+    assert abs(sum(f["share"] for f in play["flow"]) - 1) < 1e-6, "flow shares must add up to 1"
+    for f in play["flow"]:
+        assert f["name"] and len(f["path"]) >= 2, f
+        assert all(p in nodes for p in f["path"]), f
+        if "cache" in f:
+            assert f["cache"] in f["path"] and nodes[f["cache"]]["kind"] == "cache", f
+            assert 0 < f.get("hit", 0.9) < 1, f
+    for o in play.get("node", []):
+        assert o["id"] in nodes, o
+        assert o.get("n", 1) >= 1 and o.get("cap", 1) > 0, o
+    for g in play["goal"]:
+        assert g["text"], g
+        assert set(g) <= {"text", "rps", "p95", "err", "cost", "cache", "killed", "overload", "hold", "win"}, g
+        assert any(k in g for k in ("rps", "p95", "err", "cost", "cache", "killed", "overload")), g
+        if "overload" in g:
+            assert g["overload"] in nodes, g
