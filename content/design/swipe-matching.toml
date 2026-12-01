@@ -112,34 +112,130 @@ step = [
   {from="notify", to="b", msg="It's a match!", talk="You and Ava liked each other!", say="Ben gets a push notification.", data={b="match: Ava"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a dating app. Most requests are swipes, each a tiny write that also checks `did they like me back?`. The rest load a fresh stack of profiles from the search index. Push the traffic and see what struggles first."
+rps = 5000
+flow = [
+  {name="Swipe", share=0.9, path=["a", "gw", "swipe", "store"]},
+  {name="Load a new stack", share=0.1, path=["a", "gw", "deck", "geo"]},
+]
+node = [
+  {id="gw", n=2, cap=20000},
+  {id="swipe", n=2, cap=5000},
+  {id="store", n=1, cap=60000},
+  {id="deck", n=1, cap=2000},
+  {id="geo", n=1, cap=1500, ms=30},
+]
+goal = [
+  {text="Handle **25,000** swipes and stacks a second with p95 under **120 ms**.", rps=25000, p95=120, err=1},
+  {text="Push the **profile search** past 100%.", overload="geo", hold=2, win="Searching nearby profiles is the most expensive query. Precompute each user's next stack and prefetch it, so search runs less often."},
+  {text="Sunday evening peak: **80,000** a second with under **1%** errors.", rps=80000, err=1},
+  {text="At **40,000** a second, **kill a server** and keep errors under **1%**.", rps=40000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on the stack of nearby profiles, swipes, and instant mutual-match notification."
-functional = ["Users can set preferences (age range, distance, who they are interested in).", "Users get a stack of profiles nearby that fit those preferences.", "Users swipe right or left; a mutual right swipe is a match and both are notified."]
-nonfunctional = ["The next profile appears instantly; the stack loads in under about 300 ms.", "Matches are detected consistently: never missed, never doubled.", "Users never see the same profile twice after swiping.", "Scale to 20 million daily users and billions of swipes a day."]
-out = ["Chat after matching, beyond a mention.", "Photo moderation and recommendations by machine learning."]
-numbers = ["20 million users × 100 swipes = 2 billion swipes a day, about 25,000 a second. Swipes must be a cheap write.", "Swipe data is huge but each check touches only one pair."]
+intro = "This is Tinder. Two things matter: the next profile must appear instantly, and a mutual like must become exactly one match, even if both people swipe at the same moment."
+questions = [
+  {q="What decides who appears in my stack?", a="Distance, age range and who you are interested in. Fancy ranking is out of scope."},
+  {q="Can I see someone again after swiping?", a="No, never the same profile twice."},
+  {q="How are matches shown?", a="Both people get a notification straight away."},
+  {q="How many users and swipes?", a="20 million daily users, about 100 swipes each a day."},
+  {q="Is there chat after a match?", a="Yes, but it is a separate chat system, out of scope."},
+]
+functional = [
+  "Users can set preferences (age range, distance, who they are interested in).",
+  "Users get a stack of profiles nearby that fit those preferences.",
+  "Users swipe right or left; a mutual right swipe is a match and both are notified.",
+]
+nfr = [
+  {need="Instant next card", target="Stack loads in under 300 ms; next card in 0 ms", drives="The app prefetches a stack of about 100 profiles; the server precomputes the next one."},
+  {need="Exactly-once matches", target="A mutual like is never missed and never doubled", drives="One record per pair, updated atomically, so the second like sees the first."},
+  {need="No repeats", target="A swiped profile never appears again", drives="A per-user Bloom filter of swiped IDs, checked when building the stack."},
+  {need="Write throughput", target="About 25,000 swipes a second, 80,000 at peak", drives="Swipes go to a fast key-value store, not a relational database."},
+  {need="Availability", target="99.9%", drives="Stateless services; swipe store replicated across zones."},
+]
+out = [
+  "Chat after a match.",
+  "Machine-learned ranking.",
+  "Photo moderation.",
+]
+capacity = [
+  {q="How many swipes per second?", calc="20,000,000 users × 100 swipes = 2 billion a day.\n2 B ÷ 86,400 ≈ 23,000 a second; Sunday evening peak about 3 times: 70,000.", result="About 25,000 swipes a second on average. Each must be a single cheap write and read."},
+  {q="How much swipe data?", calc="2 billion swipes a day × 30 bytes = 60 GB a day.\nKeep 1 year: 60 GB × 365 ≈ 22 TB.", result="About 22 TB a year, so a sharded key-value store (Cassandra or DynamoDB), keyed by pair."},
+  {q="How many stack loads?", calc="Each stack holds 100 profiles; a user swipes 100 a day.\nSo about 1 to 2 stack loads per user a day: 40 M ÷ 86,400 ≈ 500 a second.", result="Only about 500 stack loads a second, but each is an expensive geo and filter search."},
+  {q="How big is a Bloom filter of swiped profiles?", calc="A heavy user swipes 10,000 profiles a year.\nAt 1% false positives, a Bloom filter needs about 10 bits per item: 100,000 bits ≈ 12 KB.", result="About 12 KB per user, so the whole thing fits in memory. A 1% chance of skipping someone unseen is fine."},
+]
+numbers = [
+  "Swipes dominate: tens of thousands of tiny writes a second, so the swipe path must be as simple as possible.",
+  "Stacks are rare but expensive, so precompute and prefetch them.",
+]
 
 [[walk.entities]]
 name = "Profile"
-fields = "user_id, location, age, gender, preferences, photos"
+field = [
+  {name="user_id", type="bigint, primary key", note=""},
+  {name="location", type="geo point (and geohash)", note="Updated when the app opens, not continuously."},
+  {name="age, gender", type="int, text", note=""},
+  {name="preferences", type="json", note="Age range, max distance, interested in."},
+  {name="photos", type="list of URLs", note="Served from a CDN."},
+]
+
 [[walk.entities]]
-name = "Swipe"
-fields = "pair (lower_id, higher_id), who liked whom, decision, at"
-why = "Keyed by the pair so both directions sit together."
+name = "Swipe (pair record)"
+why = "One row per pair of users, so both people's likes land in the same place and the match check is one atomic operation."
+field = [
+  {name="pair", type="(lower_id, higher_id), primary key", note="Same key whoever swipes first."},
+  {name="lower_likes", type="bool, nullable", note="Did the lower ID swipe right?"},
+  {name="higher_likes", type="bool, nullable", note=""},
+  {name="updated_at", type="timestamp", note=""},
+]
+
 [[walk.entities]]
 name = "Match"
-fields = "user_a, user_b, created_at"
+field = [
+  {name="user_a, user_b", type="bigint", note="Stored for both users so each can list their matches."},
+  {name="created_at", type="timestamp", note=""},
+]
+
+[walk.store]
+pick = "Elasticsearch (or PostGIS) for profile search; Cassandra or DynamoDB for swipes; Redis for prefetched stacks and Bloom filters"
+why = "Search needs geo plus filters. Swipes are a huge, write-heavy, single-key workload. Stacks and filters are small and read constantly."
+code = """-- DynamoDB-style atomic update: set my side, read both back
+UpdateItem  key = { pair: "ava#ben" }
+  SET ben_likes = true
+  RETURN ALL_NEW
+-- if ava_likes is also true in the result -> it's a match"""
 
 [[walk.api]]
 method = "GET"
-path = "/deck"
-returns = "Profile[]"
+path = "/v1/deck?limit=100"
+auth = "Signed-in user."
+returns = "200 OK"
+response = "{\n  \"profiles\": [ { \"id\": \"ben\", \"name\": \"Ben\", \"age\": 29, \"km\": 3, \"photos\": [\"https://cdn…\"] } ]\n}"
+note = "Returns the precomputed stack; the app asks again when about 20 are left."
+
 [[walk.api]]
 method = "POST"
-path = "/swipes"
+path = "/v1/swipes"
+auth = "Signed-in user."
 body = "{ \"target\": \"ben\", \"decision\": \"like\" }"
-returns = "{ match: true/false }"
+returns = "200 OK"
+response = "{ \"match\": true, \"match_id\": \"m_551\" }"
+errors = [
+  {code="404", when="That profile no longer exists."},
+  {code="429", when="Out of likes for today (free plan)."},
+]
+note = "Idempotent: swiping the same person twice changes nothing."
+
+[[walk.api]]
+method = "PUT"
+path = "/v1/me/preferences"
+auth = "Signed-in user."
+body = "{ \"age\": [25, 35], \"km\": 20, \"interested_in\": [\"women\"] }"
+returns = "204 No Content"
+note = "Clears the precomputed stack so the next one uses the new settings."
 
 [[walk.hld]]
 title = "Build the stack with geo search"
@@ -185,6 +281,24 @@ grade = "Good"
 name = "Precompute and prefetch"
 text = "Keep the next stack ready in a cache and fetch more when the user is near the end, so swiping never waits on a search."
 
+[[walk.tradeoffs]]
+choice = "Detecting a match"
+pick = "One record per pair, updated atomically"
+over = "Write my swipe, then look up theirs"
+why = "With two separate writes, two people swiping at the same instant can both miss the other's like. One atomic update on a shared key always sees both sides."
+
+[[walk.tradeoffs]]
+choice = "Avoiding repeat profiles"
+pick = "Bloom filter per user"
+over = "Querying all past swipes"
+why = "12 KB in memory instead of a query over thousands of rows. The cost: about a 1% chance we skip someone the user has not seen, which nobody notices."
+
+[[walk.tradeoffs]]
+choice = "Stack freshness"
+pick = "Precompute and prefetch 100 profiles"
+over = "Search on every swipe"
+why = "The next card is instant and search runs 100 times less. Someone who joined a minute ago may not appear until the next stack."
+
 [walk.say]
 traps = ["Checking for a match in a separate step from saving the like.", "Showing already-swiped profiles.", "Ignoring the other person's preferences."]
 [[walk.say.plan]]
@@ -215,3 +329,23 @@ a = "The match is saved; the push notification may arrive later, and the app loa
 [[walk.say.follow]]
 q = "How do you handle a busy city with millions of profiles?"
 a = "Shard the search index by region, and rank by distance and recent activity so the first results are the most useful."
+
+[[walk.say.strong]]
+weak = "When Ben swipes right we check whether Ava liked him."
+strong = "Both swipes update one record keyed by the pair, atomically, and return both sides. So even if they swipe in the same millisecond, exactly one of the updates sees two likes and creates the match."
+
+[[walk.say.strong]]
+weak = "We filter out people the user has seen."
+strong = "Each user has a Bloom filter of swiped IDs, about 12 KB, checked when building the stack. A 1% false positive just hides a profile, which is harmless."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Profile search by location, swipe storage, and a way to detect matches."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Atomic pair records for matches, Bloom filters for repeats, prefetched stacks, and numbers for swipe throughput."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers dense cities and hot profiles, ranking fairness, notifying offline users, and data retention and privacy for swipes."

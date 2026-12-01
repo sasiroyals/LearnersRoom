@@ -115,34 +115,141 @@ step = [
   {from="gw", to="user", msg="ETA 22 min", talk="Ice cream in 22 minutes!", say="Rae is happy."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a one-hour delivery app. Almost everyone is browsing `what can I get here?`; a few are ordering. Push the traffic up. Then turn the availability cache off and watch the inventory database."
+rps = 2000
+flow = [
+  {name="Browse what is available", share=0.95, path=["user", "gw", "avail", "cache", "inv"], cache="cache", hit=0.85},
+  {name="Place an order", share=0.05, path=["user", "gw", "order", "inv", "rider"]},
+]
+node = [
+  {id="gw", n=2, cap=20000},
+  {id="avail", n=2, cap=4000},
+  {id="order", n=1, cap=1500},
+  {id="cache", n=1, cap=100000},
+  {id="inv", n=1, cap=5000},
+  {id="rider", ms=40},
+]
+goal = [
+  {text="Handle **10,000** requests a second with p95 under **150 ms**.", rps=10000, p95=150, err=1},
+  {text="Turn the **cache off** and push the **inventory database** past 100%.", cache=false, overload="inv", hold=2, win="Browsing reads stock constantly. A cache with a short TTL (a few seconds) absorbs it; orders still check the database."},
+  {text="Survive a dinner rush: **40,000** a second with under **1%** errors.", rps=40000, err=1},
+  {text="At **20,000** a second, **kill a server** and keep errors under **1%**.", rps=20000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on showing only what can really be delivered to the customer, and on never selling stock we do not have."
-functional = ["Customers can see items available for delivery to their location.", "Customers can order several items and get a delivery time.", "Orders reserve stock immediately."]
-nonfunctional = ["Availability lists in under about 100 ms.", "Strong consistency on stock: no overselling.", "Scale to 10 million customers and a few thousand warehouses."]
-out = ["Rider routing and tracking, beyond a mention.", "Payments."]
-numbers = ["A few thousand warehouses × tens of thousands of items is about 100 million stock rows: fits in one well-indexed database, sharded by region if needed.", "Browsing far outnumbers ordering, so availability reads are cached briefly."]
+intro = "This is like Gopuff or Getir: small warehouses in each city, delivery in under an hour. Ask what `available` means, then put numbers on browsing versus ordering."
+questions = [
+  {q="Who delivers?", a="Our riders, through an existing dispatch system we call."},
+  {q="How fast is delivery?", a="Under one hour, so only warehouses within about 30 minutes' drive count."},
+  {q="Can one order come from two warehouses?", a="Prefer one; split only if no single warehouse has everything."},
+  {q="How many customers and warehouses?", a="10 million customers, about 3,000 warehouses, 20,000 items each."},
+  {q="Is overselling ever OK?", a="No. If we confirm an order, the stock must be there."},
+]
+functional = [
+  "Customers can see items available for delivery to their location.",
+  "Customers can order several items and get a delivery time.",
+  "Orders reserve stock immediately.",
+]
+nfr = [
+  {need="Fast browsing", target="Availability lists in under 100 ms", drives="Pre-computed warehouse delivery areas (map cells) and a short-lived availability cache."},
+  {need="No overselling", target="Zero orders confirmed without stock", drives="Stock is reserved in the database with a conditional update inside a transaction."},
+  {need="Freshness", target="Browsing may be a few seconds stale", drives="Cache TTL of about 5 seconds; the order step re-checks the real stock."},
+  {need="Availability", target="99.9% for browsing and ordering", drives="Stateless services with spares, database replicas for reads."},
+  {need="Scale", target="10 million customers, peaks at dinner time", drives="Read path cached and scaled separately from orders; stock sharded by region."},
+]
+out = [
+  "Rider routing and dispatch (an existing system).",
+  "Payments, beyond a mention.",
+  "Recommendations.",
+]
+capacity = [
+  {q="How many stock rows?", calc="3,000 warehouses × 20,000 items = 60 million rows.\nAbout 50 bytes each = 3 GB.", result="3 GB of stock: one database holds it easily; shard by region later if needed."},
+  {q="How many browse requests?", calc="10 M customers, 30% open the app daily = 3 M.\nEach does about 20 searches or category views: 60 M a day.\n60 M ÷ 86,400 ≈ 700 a second; dinner peak about 10 times: 7,000 a second.", result="About 7,000 browse requests a second at peak."},
+  {q="How many orders?", calc="Say 1 million orders a day.\n1 M ÷ 86,400 ≈ 12 a second; dinner peak 10 times: 120 a second.", result="About 120 orders a second at peak. Few, but each must be strongly consistent."},
+  {q="Which warehouses can reach an address?", calc="Divide the map into cells about 1 km across.\nFor each warehouse, pre-compute the cells within a 30-minute drive.\nLookup: address → cell → list of warehouses (usually 1 to 3).", result="One key lookup instead of computing drive times per request."},
+  {q="How much load reaches the stock database?", calc="7,000 browse a second × (1 - 85% cache hits) = 1,050.\nPlus 120 orders × a few items each ≈ 400 writes.", result="About 1,500 queries a second: one primary with replicas."},
+]
+numbers = [
+  "Data is small (3 GB of stock); the challenge is speed for browsing and correctness for orders.",
+  "Browsing is about 60 times orders, so browsing gets a cache and orders get transactions.",
+]
 
 [[walk.entities]]
 name = "Warehouse"
-fields = "id, location, delivery_area (cells reachable in time)"
+why = "A small store with a delivery area worked out in advance."
+field = [
+  {name="id", type="int, primary key", note=""},
+  {name="location", type="lat, lng", note=""},
+  {name="cells", type="list of map cell IDs", note="Cells reachable within 30 minutes; recomputed when traffic patterns change."},
+  {name="open_hours", type="json", note="A closed warehouse is not available."},
+]
+
 [[walk.entities]]
 name = "Inventory"
-fields = "warehouse_id, item_id, qty"
-why = "Updated only through conditional decrements."
+why = "How many of each item a warehouse has. The one place where correctness matters most."
+field = [
+  {name="warehouse_id", type="int", note="Part of the primary key."},
+  {name="item_id", type="int", note="Part of the primary key."},
+  {name="qty", type="int, never below 0", note="Decremented by orders with a conditional update."},
+]
+
+[[walk.entities]]
+name = "CellIndex"
+why = "The reverse lookup used on every browse: which warehouses serve this cell."
+field = [
+  {name="cell_id", type="text, primary key", note="A geohash or H3 cell."},
+  {name="warehouse_ids", type="list of int", note="Usually 1 to 3."},
+]
+
 [[walk.entities]]
 name = "Order"
-fields = "id, user_id, warehouse_id, items, status"
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="user_id", type="bigint", note=""},
+  {name="warehouse_id", type="int", note=""},
+  {name="items", type="list of (item_id, qty)", note=""},
+  {name="status", type="enum: placed, picking, out_for_delivery, delivered, cancelled", note=""},
+  {name="eta", type="timestamp", note="From dispatch."},
+]
+
+[walk.store]
+pick = "PostgreSQL for inventory and orders, a key-value table for the warehouse map, Redis for the availability cache"
+why = "Reserving stock needs transactions and conditional updates, which a relational database does well. The warehouse map (cell to warehouses) is small and read on every browse, so it is a simple key-value lookup, easily kept in memory."
+code = """-- reserve stock: succeeds only if enough is left
+UPDATE inventory SET qty = qty - 2
+WHERE warehouse_id = 17 AND item_id = 'ice' AND qty >= 2;
+-- 1 row updated = reserved, 0 rows = out of stock"""
 
 [[walk.api]]
 method = "GET"
-path = "/items?q=&lat=&lng="
-returns = "Item[] with availability"
+path = "/v1/items?lat=51.52&lng=-0.08&q=ice"
+auth = "Anyone; signed-in users get their saved address."
+returns = "200 OK"
+response = "{\n  \"warehouse\": 17,\n  \"eta_minutes\": 25,\n  \"items\": [ { \"id\": \"ice\", \"name\": \"Ice cream\", \"price\": 4.5, \"in_stock\": true } ]\n}"
+errors = [{code="404", when="No warehouse delivers to this location."}]
+note = "Cached per (cell, query) for about 5 seconds."
+
 [[walk.api]]
 method = "POST"
-path = "/orders"
-body = "{ \"items\": [{\"id\": \"ice\", \"qty\": 2}], \"address\": ... }"
-returns = "201 Order with ETA, or 409 out of stock"
+path = "/v1/orders"
+auth = "Signed-in user. Needs an `Idempotency-Key` header so a retried tap does not order twice."
+body = "{\n  \"items\": [ { \"id\": \"ice\", \"qty\": 2 } ],\n  \"address\": { \"lat\": 51.52, \"lng\": -0.08 }\n}"
+returns = "201 Created"
+response = "{ \"order_id\": \"o_93\", \"warehouse\": 17, \"eta\": \"18:42\", \"status\": \"placed\" }"
+errors = [
+  {code="409", when="An item ran out; the response lists which."},
+  {code="422", when="No warehouse can deliver everything to this address."},
+]
+
+[[walk.api]]
+method = "GET"
+path = "/v1/orders/{id}"
+auth = "The customer who placed it."
+returns = "200 OK"
+response = "{ \"status\": \"out_for_delivery\", \"eta\": \"18:40\" }"
 
 [[walk.hld]]
 title = "Find warehouses that can reach you"
@@ -188,6 +295,24 @@ grade = "Good"
 name = "Prefer one warehouse, split only if needed"
 text = "Choose the closest warehouse that has everything; otherwise split into two deliveries and tell the customer before they pay."
 
+[[walk.tradeoffs]]
+choice = "Which warehouses can deliver"
+pick = "Pre-computed map cells per warehouse"
+over = "Computing drive times on each request"
+why = "One key lookup in under a millisecond. The cost: cells are recomputed in a batch job and can be slightly out of date when traffic changes."
+
+[[walk.tradeoffs]]
+choice = "Browse freshness"
+pick = "Cache availability for about 5 seconds"
+over = "Always read live stock"
+why = "Cuts database reads by 85% or more. A customer may see an item that just sold out; the order step re-checks and says so."
+
+[[walk.tradeoffs]]
+choice = "Reserving stock"
+pick = "Conditional update in one transaction"
+over = "Read stock, then write"
+why = "`qty = qty - 2 WHERE qty >= 2` cannot oversell even with many orders at once. Reading then writing lets two orders both see 1 left."
+
 [walk.say]
 traps = ["Using distance instead of travel time.", "Checking stock separately from placing the order.", "Hitting the inventory database on every browse."]
 [[walk.say.plan]]
@@ -218,3 +343,23 @@ a = "Mark it inactive in the warehouse map; the availability lookup skips it, an
 [[walk.say.follow]]
 q = "How do you show stock that is being packed but not yet sold?"
 a = "It is already decremented at order time; if the order is cancelled before packing, the quantity is added back."
+
+[[walk.say.strong]]
+weak = "We find the nearest warehouse to the user."
+strong = "Nearest is not what matters; reachable in time is. I pre-compute map cells each warehouse can reach in 30 minutes, so browsing is a single lookup."
+
+[[walk.say.strong]]
+weak = "We check stock before placing the order."
+strong = "The order runs a conditional decrement, `qty = qty - n WHERE qty >= n`, in one transaction across its items. Zero rows updated means out of stock, and nothing can oversell."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Works out which warehouses serve an address, shows stock, and reserves stock on order."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Pre-computed delivery cells, a short cache for browsing, conditional updates for stock, and idempotent orders."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers split orders, holding stock while the customer pays, regional sharding, and how the cell areas are recomputed safely."

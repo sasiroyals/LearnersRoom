@@ -151,64 +151,140 @@ step = [
   {from="gw", to="client", msg="feed with post 777", talk="There is the new single, right in my feed.", say="The fan sees the celebrity's post alongside everyone else's."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run the feed. Nine in ten requests are people opening their feed; one in ten is a new post that must be copied into followers' feeds by the fan-out workers. Push the traffic and see which side breaks. Then turn the feed cache off."
+rps = 5000
+flow = [
+  {name="Open my feed", share=0.9, path=["client", "gw", "feed", "fcache", "posts"], cache="fcache", hit=0.95},
+  {name="Post something", share=0.1, path=["client", "gw", "post", "queue", "workers", "fcache"]},
+]
+node = [
+  {id="gw", n=2, cap=20000},
+  {id="feed", n=2, cap=5000},
+  {id="post", n=1, cap=3000},
+  {id="fcache", n=2, cap=100000},
+  {id="posts", n=2, cap=5000},
+  {id="queue", n=1, cap=50000},
+  {id="workers", n=2, cap=400, ms=30},
+]
+goal = [
+  {text="Serve **20,000** requests a second with p95 under **200 ms**.", rps=20000, p95=200, err=1, win="Notice the fan-out workers needed more servers than the feed service: copying one post into 200 feeds is the heavy part."},
+  {text="Turn the **feed cache off** and push the **posts store** past 100%.", cache=false, overload="posts", hold=2, win="Without precomputed feeds, every feed load gathers posts from hundreds of accounts. That is why we fan out on write."},
+  {text="Handle **100,000** a second with under **1%** errors.", rps=100000, err=1},
+  {text="At **50,000** a second, **kill a server** and keep errors under **1%**.", rps=50000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Keep the scope to posting, following and reading the feed. Ranking with machine learning is a different interview."
-functional = [
-    "Users can create posts.",
-    "Users can follow and unfollow other users.",
-    "Users can view a feed of posts from people they follow, newest first, and scroll through it page by page.",
+intro = "This is the Facebook or Twitter home feed. The core trick is deciding when to build each person's feed: when someone posts, or when someone reads. Ask about follower counts early, because celebrities break the simple answer."
+questions = [
+  {q="Is the feed in time order, or ranked?", a="Newest first. Ranking is out of scope."},
+  {q="How many people can someone follow, and how many followers can an account have?", a="Follow up to 5,000; some accounts have 50 million followers."},
+  {q="How quickly must a new post appear?", a="Within about a minute in followers' feeds."},
+  {q="How many users?", a="About 2 billion users, 500 million active a day."},
+  {q="Do posts have images or video?", a="Yes, but media upload is a separate service; a post just holds a media ID."},
 ]
-nonfunctional = [
-    "Fast feed loads: under about 500 ms.",
-    "Eventual consistency is fine: a new post can take up to a minute to appear in followers' feeds.",
-    "Highly available for reading.",
-    "Scale to around 2 billion users, with some accounts followed by tens of millions.",
+functional = [
+  "Users can create posts.",
+  "Users can follow and unfollow other users.",
+  "Users can view a feed of posts from people they follow, newest first, and scroll through it page by page.",
+]
+nfr = [
+  {need="Fast feeds", target="Feed loads in under 500 ms p95", drives="Feeds are precomputed lists of post IDs in a cache, so loading is one read plus a batch fetch of posts."},
+  {need="Freshness", target="New posts appear within about a minute", drives="Eventual consistency: a queue and fan-out workers copy the post into feeds in the background."},
+  {need="Celebrities", target="An account with 50 million followers can post without delay or overload", drives="Hybrid fan-out: celebrities' posts are pulled at read time instead of pushed."},
+  {need="Availability", target="99.99% for reading the feed", drives="Replicated caches and stores; a slow fan-out never blocks reading."},
+  {need="Scale", target="2 billion users, about 100,000 feed loads a second", drives="Feed cache and stores sharded by user ID."},
 ]
 out = [
-    "Ranking by relevance, likes and comments, and ads.",
-    "Privacy settings beyond public posts.",
+  "Ranking and ads.",
+  "Comments, likes and notifications.",
+  "Media upload and processing.",
+]
+capacity = [
+  {q="How many feed loads per second?", calc="500 million active users × 10 feed opens a day = 5 billion a day.\n5 B ÷ 86,400 ≈ 58,000 a second; peak about 2 times: 115,000.", result="About 60,000 feed loads a second, over 100,000 at peak."},
+  {q="How many posts per second?", calc="Say 500 million posts a day.\n500 M ÷ 86,400 ≈ 5,800 a second.", result="About 6,000 posts a second, 10 times fewer than reads."},
+  {q="How many feed writes does fan-out make?", calc="Average 200 followers per poster.\n5,800 posts × 200 = 1.16 million feed inserts a second.", result="About 1 million cache writes a second: heavy, but spread over many Redis shards and done in the background."},
+  {q="What about a celebrity post?", calc="One post × 50,000,000 followers = 50 million writes.\nAt 1 million a second, that one post takes 50 seconds of all our fan-out capacity.", result="Celebrities cannot be fanned out. Their posts are merged in at read time instead."},
+  {q="How big is the feed cache?", calc="Keep the newest 500 post IDs per active user.\n500 IDs × 8 bytes = 4 KB per user.\n500 M active users × 4 KB = 2 TB.", result="About 2 TB of feed lists: a Redis cluster of a few dozen nodes. Inactive users get no cached feed."},
 ]
 numbers = [
-    "If the average user has 200 followers and 500 million posts are made a day, fan-out on write is 100 billion feed inserts a day, about 1 million a second. Heavy but spreadable across many Redis shards.",
-    "One celebrity post to 50 million followers would be 50 million writes on its own, which is why celebrities need different treatment.",
+  "Reads are 10 times posts, but each post creates 200 writes: fan-out, not reading, is the heavy part.",
+  "Celebrities make fan-out on write impossible for them alone, which leads to the hybrid design.",
+]
+
+[[walk.entities]]
+name = "Post"
+field = [
+  {name="id", type="bigint, time-sortable (Snowflake ID)", note="Sorting by ID sorts by time, which makes cursors simple."},
+  {name="author_id", type="bigint", note="Partition key for `posts by this author`."},
+  {name="text", type="text, up to 5,000 chars", note=""},
+  {name="media_ids", type="list", note="Pointers to the media service."},
+  {name="created_at", type="timestamp", note=""},
+]
+
+[[walk.entities]]
+name = "Follow"
+why = "Stored twice, so both questions are one partition read: `who do I follow?` and `who follows me?`."
+field = [
+  {name="follower_id", type="bigint", note="Partition key of the `following` table."},
+  {name="followee_id", type="bigint", note="Partition key of the `followers` table."},
+  {name="created_at", type="timestamp", note=""},
 ]
 
 [[walk.entities]]
 name = "User"
-fields = "id, name, follower_count"
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="name", type="text", note=""},
+  {name="follower_count", type="bigint", note="Above about 100,000 the user counts as a celebrity: no fan-out."},
+  {name="last_active_at", type="timestamp", note="Inactive users get no precomputed feed."},
+]
 
 [[walk.entities]]
-name = "Post"
-fields = "id, author_id, text, media, created_at"
+name = "Feed (cache)"
+why = "Not a table: a capped list per user in Redis."
+field = [
+  {name="feed:{user_id}", type="sorted set of post IDs, newest 500", note="Written by fan-out workers, read by the feed service."},
+]
 
-[[walk.entities]]
-name = "Follow"
-fields = "follower_id, followee_id, created_at"
-why = "A table of pairs, indexed in both directions."
-
-[[walk.entities]]
-name = "Feed"
-fields = "user_id -> [post_id, ...]"
-why = "Not stored in the database: a precomputed list in the cache."
+[walk.store]
+pick = "Cassandra (or DynamoDB) for posts and follows, Redis for feeds"
+why = "Posts and follows are huge, write-heavy and always read by one key (author or user), which is exactly what wide-column stores do well. Feeds are short lists read constantly, so they live in memory."
+code = """-- posts by author, newest first
+CREATE TABLE posts (
+  author_id bigint, post_id bigint, text text, media list<text>,
+  PRIMARY KEY (author_id, post_id)
+) WITH CLUSTERING ORDER BY (post_id DESC);
+CREATE TABLE followers (followee_id bigint, follower_id bigint, PRIMARY KEY (followee_id, follower_id));
+CREATE TABLE following (follower_id bigint, followee_id bigint, PRIMARY KEY (follower_id, followee_id));"""
 
 [[walk.api]]
 method = "POST"
-path = "/posts"
-body = "{ \"text\": \"...\", \"media_id\": \"optional\" }"
-returns = "201 { post_id }"
+path = "/v1/posts"
+auth = "Signed-in user. `Idempotency-Key` header so a retry does not post twice."
+body = "{ \"text\": \"Hello!\", \"media_ids\": [\"m_7\"] }"
+returns = "201 Created"
+response = "{ \"post_id\": \"7268131957512\", \"created_at\": \"2026-12-01T18:00:00Z\" }"
+errors = [{code="400", when="Empty or too long."}, {code="429", when="Posting too fast."}]
+note = "Saves the post and queues the fan-out; returns before followers' feeds are updated."
 
 [[walk.api]]
 method = "PUT"
-path = "/users/{id}/followers"
-returns = "200"
-note = "Follow. `DELETE` on the same path unfollows. Using PUT makes repeating it harmless."
+path = "/v1/users/{id}/followers/me"
+auth = "Signed-in user."
+returns = "204 No Content"
+errors = [{code="404", when="No such user."}]
+note = "Follow. `DELETE` on the same path unfollows. PUT and DELETE are idempotent, so repeating them is harmless."
 
 [[walk.api]]
 method = "GET"
-path = "/feed?cursor=&limit=20"
-returns = "{ posts: Post[], next_cursor }"
-note = "Cursor-based paging, not page numbers, so new posts arriving at the top do not shift what you see."
+path = "/v1/feed?cursor=7268131957512&limit=20"
+auth = "Signed-in user."
+returns = "200 OK"
+response = "{\n  \"posts\": [ { \"id\": \"7268…\", \"author\": \"ava\", \"text\": \"…\" } ],\n  \"next_cursor\": \"7268100000000\"\n}"
+note = "The cursor is the last post ID seen. New posts arriving at the top do not shift the page, unlike page numbers."
 
 [[walk.hld]]
 title = "Create posts and follow people"
@@ -286,6 +362,24 @@ grade = "Strong"
 name = "Only precompute for active users"
 text = "Fan-out workers skip users who have not been active recently, and their feed lists expire. When such a user returns, build their feed on read once, then resume normal fan-out. This saves a large share of the cache."
 
+[[walk.tradeoffs]]
+choice = "When to build feeds"
+pick = "Hybrid: push for most, pull for celebrities"
+over = "Pure push or pure pull"
+why = "Push makes reading one cache lookup but cannot handle 50 million followers; pull handles anyone but makes every read gather hundreds of posts. Hybrid gets fast reads with bounded fan-out, at the cost of a merge step on read."
+
+[[walk.tradeoffs]]
+choice = "Feed freshness"
+pick = "Eventual: up to a minute"
+over = "Immediate"
+why = "Fan-out in the background keeps posting fast and lets workers smooth out spikes. Nobody notices a post arriving 10 seconds late."
+
+[[walk.tradeoffs]]
+choice = "Which users get a cached feed"
+pick = "Only users active in the last 30 days"
+over = "Everyone"
+why = "Saves most of the fan-out writes and cache memory. A returning user waits once while their feed is rebuilt by pulling."
+
 [walk.say]
 traps = [
     "Jumping to fan-out on write without first stating the simple read-time approach and why it is too slow.",
@@ -333,3 +427,23 @@ a = "The queue only removes the message after the worker finishes, so another wo
 [[walk.say.follow]]
 q = "How would you add ranking?"
 a = "Keep fetching a few hundred candidate posts the same way, then score them with a ranking service (likes, closeness to the author, freshness) before returning the top 20."
+
+[[walk.say.strong]]
+weak = "When someone posts, we add it to all their followers' feeds."
+strong = "Fan-out on write is about 1 million cache inserts a second at 200 followers average, which is fine, but one celebrity post would be 50 million. So accounts above about 100,000 followers are pulled at read time and merged in."
+
+[[walk.say.strong]]
+weak = "We use pagination for the feed."
+strong = "Cursor paging on time-sortable post IDs, so new posts at the top never shift or repeat what the user is scrolling."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Post, follow and feed APIs, a feed built by fan-out on write or read, and a cache."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Compares push and pull with numbers, lands on hybrid for celebrities, uses a queue for fan-out and cursors for paging."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers hot posts and hot keys, inactive users, follow and unfollow edge cases (removing posts from feeds), sharding by user, and the cost of the cache."
