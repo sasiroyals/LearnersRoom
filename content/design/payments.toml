@@ -1,0 +1,222 @@
+id = "payments"
+title = "Payment system"
+like = "Stripe"
+level = "Hard"
+focus = "Idempotency, ledgers, webhooks"
+analogy = "Think of a careful shop cashier with a receipt book. Every sale gets a numbered slip before the card machine is even touched, so if the machine freezes they can check slip 41 instead of charging twice. Money is never just changed in one place: every sale is written as `+40 to the shop, -40 from the customer` in a ledger that only ever grows. At the end, a runner tells the shop owner `sale 41 is done`, and keeps knocking until the owner answers."
+summary = "Let online shops charge customers' cards through one API. A payment must never be charged twice, money must always be accounted for, and the shop must reliably hear the result, even when networks fail halfway."
+edge = [["shop", "api"], ["api", "db"], ["api", "bank"], ["bank", "api"], ["api", "ledger"], ["api", "hooks"], ["hooks", "shop"], ["recon", "bank"], ["recon", "ledger"]]
+
+[[node]]
+id = "shop"
+label = "Shop's server"
+kind = "client"
+x = 90
+y = 260
+note = "The online shop's backend. It creates payments with our API and receives webhooks about their results."
+
+[[node]]
+id = "api"
+label = "Payment service"
+kind = "service"
+x = 340
+y = 260
+note = "Creates payments, checks idempotency keys, talks to the card network, and moves each payment through its states."
+
+[[node]]
+id = "db"
+label = "Payments DB"
+kind = "db"
+x = 340
+y = 450
+note = "One row per payment with its state, and a table of idempotency keys with the saved response."
+
+[[node]]
+id = "bank"
+label = "Card network"
+kind = "ext"
+x = 640
+y = 90
+note = "Visa, Mastercard and the customer's bank, reached through a processor. Approves or declines the charge."
+
+[[node]]
+id = "ledger"
+label = "Ledger"
+kind = "db"
+x = 640
+y = 290
+note = "Append-only double-entry records: every movement of money is a debit and an equal credit. Balances are sums of entries."
+
+[[node]]
+id = "hooks"
+label = "Webhook sender"
+kind = "worker"
+x = 640
+y = 460
+note = "Tells shops about results by calling their webhook URL, retrying with backoff until they reply 200."
+
+[[node]]
+id = "recon"
+label = "Reconciliation"
+kind = "worker"
+x = 880
+y = 200
+note = "Every day, compares our ledger with the processor's settlement files and flags any difference."
+
+# ---------- simulations ----------
+[[sim]]
+id = "charge"
+title = "Charge a card"
+intro = "A bookshop charges Eva $40 for an order."
+outro = "The payment moved through clear states, the ledger got a balanced pair of entries, and the shop learned the result by webhook as well as in the reply."
+data = { ledger = "eva: … | bookshop: $1,200" }
+step = [
+  {from="shop", to="api", msg="POST /payments (key ord-41)", talk="Charge Eva's card $40 for order 41. My key is ord-41.", say="The shop sends an idempotency key it made up, unique to this order.", code="POST /payments\nIdempotency-Key: ord-41\n{ \"amount\": 4000, \"currency\": \"usd\", \"card\": \"tok_eva\" }"},
+  {from="api", to="db", msg="save key ord-41; payment p9 created", talk="Noting ord-41, and payment p9 in state `created`.", say="Before touching the card, we store the key and the payment.", data={db="ord-41 → p9\np9: created"}, ask={q="Why save the payment before asking the bank?", options=["So if we crash mid-call we know p9 exists and can check on it", "Because the bank requires it"], answer=0, why="Write first, then act. Otherwise a crash could leave a real charge we have no record of."}},
+  {from="api", to="bank", msg="authorise $40", talk="Card network, can Eva pay $40?", say="Sent to the processor with our payment ID p9 as its reference."},
+  {from="bank", to="api", msg="approved", talk="Approved.", say="The bank reserves the money."},
+  {from="api", to="ledger", msg="debit eva $40 / credit bookshop $40", talk="Writing two entries: Eva -$40, bookshop +$40.", say="Double entry: every movement has two sides that add to zero, so money can never appear or vanish.", data={ledger="eva: -$40 | bookshop: $1,240"}},
+  {from="api", to="db", msg="p9: succeeded", talk="p9 succeeded.", say="State and saved response updated.", data={db="ord-41 → p9\np9: succeeded"}},
+  {from="api", to="shop", msg="200 p9 succeeded", talk="Done. Payment p9 succeeded.", say="The direct reply."},
+  {from="api", to="hooks", msg="event payment.succeeded p9", talk="Tell the bookshop about p9.", say="A webhook event is queued too."},
+  {from="hooks", to="shop", msg="POST /webhook", talk="Bookshop: payment p9 succeeded.", say="The shop ships the book when it hears this."},
+]
+
+[[sim]]
+id = "retry"
+title = "The shop's request times out"
+intro = "The bookshop sends the charge, but its network drops before our reply arrives. It does not know if Eva was charged, so it retries."
+outro = "The second request carried the same key, so we replied with the saved result. Eva was charged exactly once."
+data = { db = "ord-41 → p9\np9: succeeded" }
+step = [
+  {from="shop", to="api", msg="POST /payments (key ord-41) again", talk="Did that work? Sending it again: order 41, key ord-41.", say="Retrying is the right thing for the shop to do, because it cannot tell what happened."},
+  {from="api", to="db", msg="key ord-41?", talk="Have I seen ord-41?", say="The first thing we do is look up the key."},
+  {from="db", to="api", msg="yes → p9 succeeded", talk="Yes: payment p9, already succeeded.", say="The stored response is found.", ask={q="What should the payment service do now?", options=["Charge the card again", "Return the saved result for p9 without charging", "Return an error"], answer=1, why="That is idempotency: the same request with the same key always gives the same result, and only one charge."}},
+  {from="api", to="shop", msg="200 p9 succeeded (replayed)", talk="That already went through: p9 succeeded.", say="Same answer as the first time, no second charge."},
+]
+
+[[sim]]
+id = "webhook"
+title = "Webhook delivery fails"
+intro = "The bookshop's server is down for maintenance when our webhook for p9 is sent."
+outro = "The webhook was retried until the shop answered. Because shops may receive an event twice, each event has an ID they can ignore if seen."
+data = { hooks = "p9 succeeded: pending" }
+step = [
+  {from="hooks", to="shop", msg="POST /webhook (evt_51)", talk="Bookshop, p9 succeeded!", say="The first attempt..."},
+  {from="shop", to="hooks", msg="503", talk="(down for maintenance)", say="...fails."},
+  {from="hooks", to="hooks", msg="retry in 1 min, 5 min, 30 min…", talk="I will try again in a minute, then less often, for up to 3 days.", say="Exponential backoff.", data={hooks="evt_51: attempt 2 in 1 min"}, ask={q="The shop might get evt_51 twice if its reply is lost. How should it cope?", options=["It cannot", "Remember processed event IDs and skip repeats"], answer=1, why="Webhooks are at-least-once. Receivers deduplicate by event ID, just as we deduplicate by idempotency key."}},
+  {from="hooks", to="shop", msg="POST /webhook (evt_51)", talk="Trying again: p9 succeeded.", say="A later attempt."},
+  {from="shop", to="hooks", msg="200", talk="Got it, thanks.", say="Delivered.", data={hooks="evt_51: delivered"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree that we are the payment provider: shops call us, we call card networks. Correctness beats speed."
+functional = ["Shops can create a payment to charge a card.", "Shops can refund a payment and check its status.", "Shops are notified of results by webhook."]
+nonfunctional = ["Never charge twice; never lose a payment (strong consistency, durability).", "Every cent accounted for and auditable.", "Highly available, with payments completing in a couple of seconds.", "Scale to around 10,000 payments a second at peak."]
+out = ["Fraud detection, beyond a mention.", "Payouts to shops' bank accounts and currency conversion."]
+numbers = ["10,000 payments a second is modest for a database, but each must be exactly right, so we favour careful transactions over raw speed.", "The ledger only grows: billions of entries a year, partitioned by account and time."]
+
+[[walk.entities]]
+name = "Payment"
+fields = "id, shop_id, amount, currency, state (created → processing → succeeded / failed), processor_ref"
+[[walk.entities]]
+name = "IdempotencyKey"
+fields = "shop_id, key, payment_id, saved_response"
+[[walk.entities]]
+name = "LedgerEntry"
+fields = "id, payment_id, account, amount (+/-), at"
+why = "Append-only. Entries for one movement sum to zero."
+[[walk.entities]]
+name = "WebhookEvent"
+fields = "id, shop_id, type, payload, attempts, delivered"
+
+[[walk.api]]
+method = "POST"
+path = "/payments"
+body = "Idempotency-Key header + { amount, currency, card }"
+returns = "Payment"
+[[walk.api]]
+method = "POST"
+path = "/payments/{id}/refunds"
+returns = "Refund"
+[[walk.api]]
+method = "GET"
+path = "/payments/{id}"
+returns = "Payment"
+
+[[walk.hld]]
+title = "Record, then charge"
+text = ["The **payment service** saves the payment and idempotency key, calls the **card network**, then records the result in the **ledger**."]
+sim = "charge"
+[[walk.hld]]
+title = "Idempotent retries"
+text = ["Repeated requests with the same key return the saved result instead of charging again."]
+sim = "retry"
+[[walk.hld]]
+title = "Reliable webhooks and reconciliation"
+text = ["The **webhook sender** retries until the shop acknowledges. A daily **reconciliation** job checks our ledger against the processor's records."]
+sim = "webhook"
+
+[[walk.deep]]
+q = "How do you avoid charging twice?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Ask shops not to retry"
+text = "Networks fail; shops must retry, or they lose sales."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Idempotency keys with saved responses"
+text = "Store each key with its result in the same transaction as the payment. A repeat returns the saved result; a repeat while the first is still running waits or gets `in progress`."
+sim = "retry"
+
+[[walk.deep]]
+q = "How do you keep money correct?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Update a balance column"
+text = "If a bug or crash skips one update, money silently appears or vanishes, with no trail."
+[[walk.deep.option]]
+grade = "Strong"
+name = "Double-entry, append-only ledger"
+text = "Every movement is a set of entries summing to zero. Balances are derived; nothing is edited, only corrected with new entries. Daily reconciliation with the processor catches gaps."
+sim = "charge"
+
+[[walk.deep]]
+q = "What if we crash after the bank approves but before we save the result?"
+[[walk.deep.option]]
+grade = "Strong"
+name = "Recover from the payment state"
+text = "The payment is stuck in `processing`. A recovery job asks the processor about it using our reference, and finishes or reverses it."
+
+[walk.say]
+traps = ["Not having idempotency keys.", "Editing balances instead of keeping a ledger.", "Calling the bank before recording the payment.", "Treating webhooks as exactly-once."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Charge, refund, notify; never double charge, never lose money."
+line = "Correctness is the main goal: I will design for networks failing at every step."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Payment state machine, idempotency keys, ledger, webhook events."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Payment service, card network, ledger, webhooks, reconciliation."
+line = "Each payment is saved first, charged with our reference, recorded in a double-entry ledger, and reported by retried webhooks."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Idempotency, ledger, crash recovery."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap failure handling."
+
+[[walk.say.follow]]
+q = "How do refunds work in the ledger?"
+a = "A refund is new entries in the other direction (bookshop -$40, Eva +$40), linked to the original payment. Nothing is deleted."
+[[walk.say.follow]]
+q = "How do you keep card numbers safe?"
+a = "Card numbers go into a separate, locked-down vault that returns a token; everything else only ever sees the token."

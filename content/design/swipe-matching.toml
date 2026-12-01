@@ -1,0 +1,209 @@
+id = "swipe-matching"
+title = "Swipe-based matching"
+like = "Tinder"
+level = "Medium"
+focus = "Geo search, consistent match detection"
+analogy = "Think of a party where everyone writes secret notes saying `I like you` and posts them in a box. The host keeps the box sorted by pairs. The moment two notes in the box point at each other, the host rings a bell and tells both people at once. Nobody ever sees a note pointing at them unless it is mutual."
+summary = "Show people a stack of nearby profiles that match their preferences; they swipe right (like) or left (pass). When two people like each other, both are told it is a match, instantly and exactly once."
+edge = [["a", "gw"], ["b", "gw"], ["gw", "deck"], ["gw", "swipe"], ["deck", "geo"], ["swipe", "store"], ["swipe", "notify"], ["notify", "a"], ["notify", "b"]]
+
+[[node]]
+id = "a"
+label = "Ava's phone"
+kind = "client"
+x = 90
+y = 120
+note = "Shows a stack of profiles and sends swipes."
+
+[[node]]
+id = "b"
+label = "Ben's phone"
+kind = "client"
+x = 90
+y = 420
+note = "Another user nearby."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+x = 300
+y = 210
+note = "Routes deck and swipe requests and checks sign-in."
+
+[[node]]
+id = "deck"
+label = "Deck service"
+kind = "service"
+x = 550
+y = 110
+note = "Builds a stack of profiles: nearby, matching preferences, not already swiped. Precomputes the next stack in the background."
+
+[[node]]
+id = "geo"
+label = "Profile search"
+kind = "search"
+x = 830
+y = 110
+note = "Profiles indexed by location, age and gender (for example Elasticsearch with geo queries)."
+
+[[node]]
+id = "swipe"
+label = "Swipe service"
+kind = "service"
+x = 550
+y = 300
+note = "Records each swipe and, on a like, checks atomically whether the other person already liked back."
+
+[[node]]
+id = "store"
+label = "Swipe store"
+kind = "cache"
+x = 830
+y = 300
+note = "Likes keyed by the pair (lower ID, higher ID), so both directions of one pair live together. Redis or a sharded key-value database."
+
+[[node]]
+id = "notify"
+label = "Match notifier"
+kind = "service"
+x = 550
+y = 460
+note = "Tells both people about a match by push notification or over an open connection."
+
+# ---------- simulations ----------
+[[sim]]
+id = "deck"
+title = "Get a stack of profiles"
+intro = "Ava opens the app in Leeds. She wants people aged 25 to 35 within 10 km."
+outro = "One geo query found nearby people who fit, already-swiped profiles were filtered out, and the stack was cached so the next swipe shows the next face with no waiting."
+data = { geo = "120,000 profiles in Leeds area" }
+step = [
+  {from="a", to="gw", msg="GET /deck", talk="Show me people nearby!", say="The app sends Ava's location."},
+  {from="gw", to="deck", msg="route", talk="Deck service.", say="Routed."},
+  {from="deck", to="geo", msg="within 10 km, age 25–35, …", talk="People within 10 km, aged 25 to 35, who would also be interested in Ava.", say="One query combines location, age and both sides' preferences.", ask={q="Should Ava see someone who only wants matches aged 40 and over?", options=["Yes", "No, both people's preferences must fit"], answer=1, why="Showing people who could never match wastes both sides' time. Filters apply in both directions."}},
+  {from="geo", to="deck", msg="300 candidates", talk="Here are 300 people.", say="Candidates ranked by distance and activity."},
+  {from="deck", to="deck", msg="remove already swiped; cache 100", talk="Removing people Ava already swiped on, keeping the next 100 ready.", say="A Bloom filter or set of swiped IDs filters them out quickly.", data={deck="ava: stack of 100"}},
+  {from="deck", to="gw", msg="stack", talk="Here is Ava's stack.", say="Returned."},
+  {from="gw", to="a", msg="profiles", talk="Swipe away!", say="Ava sees the first profile instantly."},
+]
+
+[[sim]]
+id = "match"
+title = "It's a match!"
+intro = "Ben liked Ava yesterday. Now Ava sees Ben's profile and swipes right."
+outro = "Both likes for the pair live under one key, so checking `did they like me too?` and saving the new like happened in one atomic step. Both phones heard about the match exactly once."
+data = { store = "pair(ava,ben): ben→ava ✓" }
+step = [
+  {from="a", to="gw", msg="POST /swipes {ben, like}", talk="Ben? Yes please!", say="A right swipe.", code="{ \"target\": \"ben\", \"decision\": \"like\" }"},
+  {from="gw", to="swipe", msg="route", talk="Swipe service.", say="Routed."},
+  {from="swipe", to="store", msg="add ava→ben; did ben→ava?", talk="Save Ava likes Ben, and tell me if Ben already liked Ava, in one go.", say="A small atomic script on the pair's key: add one direction, read the other.", code="-- key: likes:ava:ben (lower id first)\nHSET likes:ava:ben ava 1\nreturn HGET likes:ava:ben ben", data={store="pair(ava,ben): ben→ava ✓, ava→ben ✓"}, ask={q="Ava and Ben swipe right on each other in the same millisecond. With separate `save` and `check` steps, what could happen?", options=["Both saves happen, both checks run before the other save, and nobody gets a match", "It always works"], answer=0, why="Each side checks before the other's like is saved, so both see `no`. Doing save-and-check atomically on one key closes that gap."}},
+  {from="store", to="swipe", msg="ben liked ava ✓", talk="Yes! Ben liked Ava yesterday.", say="Mutual like."},
+  {from="swipe", to="notify", msg="Match(ava, ben)", talk="It is a match: Ava and Ben!", say="A match is created once and sent to the notifier."},
+  {from="notify", to="a", msg="It's a match!", talk="You and Ben liked each other!", say="Ava's screen celebrates.", data={a="match: Ben"}},
+  {from="notify", to="b", msg="It's a match!", talk="You and Ava liked each other!", say="Ben gets a push notification.", data={b="match: Ava"}},
+]
+
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "Agree on the stack of nearby profiles, swipes, and instant mutual-match notification."
+functional = ["Users can set preferences (age range, distance, who they are interested in).", "Users get a stack of profiles nearby that fit those preferences.", "Users swipe right or left; a mutual right swipe is a match and both are notified."]
+nonfunctional = ["The next profile appears instantly; the stack loads in under about 300 ms.", "Matches are detected consistently: never missed, never doubled.", "Users never see the same profile twice after swiping.", "Scale to 20 million daily users and billions of swipes a day."]
+out = ["Chat after matching, beyond a mention.", "Photo moderation and recommendations by machine learning."]
+numbers = ["20 million users × 100 swipes = 2 billion swipes a day, about 25,000 a second. Swipes must be a cheap write.", "Swipe data is huge but each check touches only one pair."]
+
+[[walk.entities]]
+name = "Profile"
+fields = "user_id, location, age, gender, preferences, photos"
+[[walk.entities]]
+name = "Swipe"
+fields = "pair (lower_id, higher_id), who liked whom, decision, at"
+why = "Keyed by the pair so both directions sit together."
+[[walk.entities]]
+name = "Match"
+fields = "user_a, user_b, created_at"
+
+[[walk.api]]
+method = "GET"
+path = "/deck"
+returns = "Profile[]"
+[[walk.api]]
+method = "POST"
+path = "/swipes"
+body = "{ \"target\": \"ben\", \"decision\": \"like\" }"
+returns = "{ match: true/false }"
+
+[[walk.hld]]
+title = "Build the stack with geo search"
+text = ["The **deck service** asks **profile search** for nearby people who fit both sides' preferences, removes already-swiped ones, and caches a stack."]
+sim = "deck"
+[[walk.hld]]
+title = "Detect matches atomically"
+text = ["The **swipe service** writes the like and reads the reverse direction in one atomic step on the pair's key."]
+sim = "match"
+[[walk.hld]]
+title = "Notify both people"
+text = ["The **match notifier** tells both phones by push or open connection."]
+sim = "match"
+
+[[walk.deep]]
+q = "How do you avoid missing a match when both swipe at once?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Save the swipe, then query for the reverse"
+text = "Two simultaneous likes can each miss the other."
+[[walk.deep.option]]
+grade = "Strong"
+name = "One key per pair, atomic write-and-read"
+text = "Store both directions under a key for the sorted pair. A single atomic operation (Redis script, or a conditional write in the database) adds one side and returns the other, so exactly one of the two swipes sees the match."
+sim = "match"
+
+[[walk.deep]]
+q = "How do you avoid showing profiles a user already swiped?"
+[[walk.deep.option]]
+grade = "Weak"
+name = "Query all past swipes every time"
+text = "A heavy user has swiped tens of thousands of times."
+[[walk.deep.option]]
+grade = "Good"
+name = "A Bloom filter per user"
+text = "A compact set that answers `probably swiped` or `definitely not`. A rare false positive just skips one profile, which nobody notices."
+sim = "deck"
+
+[[walk.deep]]
+q = "How do you make the stack feel instant?"
+[[walk.deep.option]]
+grade = "Good"
+name = "Precompute and prefetch"
+text = "Keep the next stack ready in a cache and fetch more when the user is near the end, so swiping never waits on a search."
+
+[walk.say]
+traps = ["Checking for a match in a separate step from saving the like.", "Showing already-swiped profiles.", "Ignoring the other person's preferences."]
+[[walk.say.plan]]
+title = "Requirements"
+time = "about 5 min"
+text = "Stack, swipe, match; consistency and volume."
+line = "The tricky bit is consistency: when two people like each other at the same moment, exactly one match must be created."
+[[walk.say.plan]]
+title = "Entities and API"
+time = "about 5 min"
+text = "Profile, Swipe keyed by pair, Match."
+[[walk.say.plan]]
+title = "High-level design"
+time = "about 15 min"
+text = "Deck service with geo search, swipe service with pair-keyed store, notifier."
+[[walk.say.plan]]
+title = "Deep dives"
+time = "about 15 min"
+text = "Atomic matching, already-swiped filtering, fast stacks."
+[[walk.say.plan]]
+title = "Wrap up"
+time = "about 5 min"
+text = "Recap consistency and latency."
+
+[[walk.say.follow]]
+q = "What if one of the two phones is offline when the match happens?"
+a = "The match is saved; the push notification may arrive later, and the app loads all new matches the next time it opens."
+[[walk.say.follow]]
+q = "How do you handle a busy city with millions of profiles?"
+a = "Shard the search index by region, and rank by distance and recent activity so the first results are the most useful."
