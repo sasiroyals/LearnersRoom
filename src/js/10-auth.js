@@ -116,9 +116,9 @@ const Auth = (()=>{
 /* ---------------- account pages ---------------- */
 let authView = 'login', prevMode = 'home';
 const AUTH_TEXT = {
-  login: {title:'Welcome back', sub:'Log in to keep learning where you left off.', btn:'Log in', side:'Pick up right where you stopped.',
+  login: {title:'Log in', sub:'Pick up the lesson you left and keep your trophies.', btn:'Log in', side:'Pick up right where you stopped',
           sw:'New to Learners Room? <button type="button" data-auth="signup">Create a free account</button>'},
-  signup:{title:'Create your account', sub:'Free forever. Save your trophies and progress.', btn:'Create account', side:'Learn to see what your code does.',
+  signup:{title:'Create your account', sub:'Save your trophies and progress as you learn.', btn:'Create account', side:'Learn to see what your code does',
           sw:'Already have an account? <button type="button" data-auth="login">Log in</button>'}
 };
 function pwScore(p){ let s = 0; if(p.length>=8) s++; if(p.length>=12) s++; if(/[A-Z]/.test(p) && /[a-z]/.test(p)) s++; if(/\d/.test(p) && /[^A-Za-z0-9]/.test(p)) s++; return p ? Math.max(1,s) : 0; }
