@@ -102,7 +102,7 @@ function plDrawDiagram(){
       + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : '') + `</g>`;
   });
   h += `</svg>`;
-  $('#pl-canvas').innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}</div><p class="sd-hint">Click a box to add or remove servers.</p>`;
+  $('#pl-canvas').innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}</div><p class="sd-hint">Click a part to add or remove servers.</p>`;
   sdFit($('#pl-canvas'));
   $('#pl-canvas').querySelectorAll('[data-pn]').forEach(g=>{ const f = ()=>{ if(!inv.has(g.dataset.pn) || plSet(g.dataset.pn).fixed) return; pl.sel = pl.sel===g.dataset.pn ? null : g.dataset.pn; plTick(true); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });

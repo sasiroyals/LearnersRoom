@@ -1053,42 +1053,40 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-flow{stroke:var(--ref);stroke-width:2.5;stroke-dasharray:6 6;animation:sd-dash .8s linear infinite}
 .sd-ahd{fill:var(--ref)}
 @keyframes sd-dash{to{stroke-dashoffset:-12}}
-/* Boxes are raised blocks: a floor shadow, a coloured side face and a lit top face. Each kind of box has its own colour. */
-.sd-node{cursor:pointer;outline:none;--k:#6366F1;--edge:color-mix(in srgb,var(--k) 72%,var(--ink))}
+/* Each part is a small 3D object (cylinder, rack, phone...) standing on the floor, its name beside it. Each kind has its own colour --k. */
+.sd-node{cursor:pointer;outline:none;--k:#6366F1;--edge:color-mix(in srgb,var(--k) 55%,#0B0D14);--wt:#fff}
+:root[data-theme="dark"] .sd-node{--wt:#EEF0F5;--edge:color-mix(in srgb,var(--k) 40%,#05060A)}
 .k-client{--k:#3B82F6}.k-lb,.k-gateway{--k:#8B5CF6}.k-service{--k:#6366F1}.k-cache{--k:#F59E0B}.k-db{--k:#10B981}
-.k-queue,.k-stream{--k:#F97316}.k-store{--k:#B45309}.k-cdn{--k:#06B6D4}.k-worker{--k:#EC4899}.k-search{--k:#84CC16}.k-ext{--k:#94A3B8}
-.sd-box{fill:color-mix(in srgb,var(--k) 10%,var(--surface));stroke:var(--edge);stroke-width:1.5;transition:fill .25s var(--ease),stroke .25s var(--ease)}
-.sd-box.ext{stroke-dasharray:5 4}
-.sd-rim{fill:none;stroke:var(--edge);stroke-width:1.5;transition:stroke .25s var(--ease)}
-.sd-side{fill:color-mix(in srgb,var(--k) 62%,var(--surface));stroke:var(--edge);stroke-width:1.5}
-.sd-shp{fill:#1B2030;opacity:.14;filter:blur(5px);transition:opacity .3s var(--ease)}
-:root[data-theme="dark"] .sd-shp{fill:#000;opacity:.6}
+.k-queue,.k-stream{--k:#F97316}.k-store{--k:#C2410C}.k-cdn{--k:#06B6D4}.k-worker{--k:#EC4899}.k-search{--k:#65A30D}.k-ext{--k:#94A3B8}
+.sd-hit{fill:transparent}
+.sd-box{fill:transparent;stroke:transparent;stroke-width:2;transition:fill .25s var(--ease),stroke .25s var(--ease)}
+.sd-shp{fill:#1B2030;opacity:.16;filter:blur(3px);transition:opacity .3s var(--ease),fill .3s var(--ease)}
+:root[data-theme="dark"] .sd-shp{fill:#000;opacity:.7}
 .sd-top{transition:transform .3s var(--ease)}
+.sd-lbl,.sd-kind{paint-order:stroke;stroke:var(--canvas);stroke-width:5px;stroke-linejoin:round}
 .sd-lbl{font:500 14px var(--f-body);fill:var(--ink)}
-.sd-kind{font:500 11px var(--f-mono);fill:color-mix(in srgb,var(--k) 65%,var(--ink-2))}
-/* the picture on each box: a small tile, drawn in the box's own colour */
-.sd-ict{fill:var(--surface);stroke:color-mix(in srgb,var(--k) 45%,var(--surface));stroke-width:1.5}
-.sd-ic g *{stroke:color-mix(in srgb,var(--k) 45%,var(--ink));stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
-:root[data-theme="dark"] .sd-ic g *{stroke:color-mix(in srgb,var(--k) 35%,#05060A)}
-.sd-ic .n{stroke:none!important}.sd-ic .o{fill:none}
-.sd-ic .f0{fill:var(--surface)}.sd-ic .f1{fill:color-mix(in srgb,var(--k) 24%,var(--surface))}.sd-ic .f2{fill:color-mix(in srgb,var(--k) 55%,var(--surface))}.sd-ic .f3{fill:var(--k)}
-.sd-ic .fy{fill:#FCD34D}.sd-ic .fg{fill:#34D399}
-.sd-node .sd-ic .o.w{stroke:#fff}.sd-node .sd-ic .o.s3{stroke:var(--k);stroke-width:3.2}.sd-node .sd-ic .o.s2{stroke:color-mix(in srgb,var(--k) 55%,var(--surface));stroke-width:3.2}.sd-node .sd-ic .o.h{stroke:var(--k);stroke-width:5}
-:root[data-theme="dark"] .sd-ic .f0{fill:#E8EBF2}:root[data-theme="dark"] .sd-ic .f1{fill:color-mix(in srgb,var(--k) 45%,#E8EBF2)}:root[data-theme="dark"] .sd-ic .f2{fill:color-mix(in srgb,var(--k) 75%,#E8EBF2)}
-:root[data-theme="dark"] .sd-node .sd-ic .o.t{stroke:color-mix(in srgb,var(--k) 45%,#E8EBF2)}
-:root[data-theme="dark"] .sd-ict{fill:color-mix(in srgb,var(--k) 22%,var(--surface))}
+.sd-kind{font:500 11px var(--f-mono);fill:color-mix(in srgb,var(--k) 70%,var(--ink-2))}
+.sd-art *{stroke:var(--edge);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.sd-art .n{stroke:none}.sd-art .o{fill:none}
+.sd-art .t{fill:color-mix(in srgb,var(--k) 38%,var(--wt))}.sd-art .f{fill:var(--k)}.sd-art .s{fill:color-mix(in srgb,var(--k) 68%,#0B0D14)}
+.sd-art .w{fill:var(--wt)}.sd-art .y{fill:#FCD34D}.sd-art .g{fill:#34D399}.sd-art .k.n{fill:var(--k)}
+.sd-art .o.k{stroke:var(--k);stroke-width:3.2}.sd-art .o.dash{stroke-width:1.6;stroke-dasharray:3 4;opacity:.8}
+.sd-art .o.hl{stroke:color-mix(in srgb,var(--wt) 55%,transparent)}.sd-art .o.hl2{stroke:color-mix(in srgb,var(--wt) 70%,transparent)}.sd-art .o.w2{stroke:var(--wt);stroke-width:1.8}
+.sd-art .o.pin{stroke:var(--edge);stroke-width:2}
+.sd-art .o.rs{stroke:color-mix(in srgb,var(--k) 68%,#0B0D14);stroke-width:7}.sd-art .o.rf{stroke:var(--k);stroke-width:7}
+.sd-art .o.hdl{stroke:color-mix(in srgb,var(--k) 68%,#0B0D14);stroke-width:7}.sd-art .lens{fill:color-mix(in srgb,var(--k) 25%,var(--wt));fill-opacity:.85;stroke:var(--k);stroke-width:4.5}
+.sd-node.ext .sd-art{opacity:.95}
 .sd-spin{transform-box:fill-box;transform-origin:center}
 .sd-node.hot .sd-spin{animation:sd-spin 3s linear infinite}.sd-node.hot .sd-spin.rev{animation-direction:reverse;animation-duration:2s}
 @keyframes sd-spin{to{transform:rotate(360deg)}}
 .sd-node:hover .sd-top,.sd-node:focus-visible .sd-top{transform:translateY(-3px)}
-.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:var(--k)}
-.sd-node.hot .sd-top{transform:translateY(-6px)}
-.sd-node.hot .sd-box{fill:color-mix(in srgb,var(--k) 24%,var(--surface));stroke:var(--k);stroke-width:2.5}
-.sd-node.hot .sd-rim{stroke:var(--k)}
-.sd-node.hot .sd-side{fill:var(--k)}
-.sd-node.hot .sd-shp{opacity:.26}
-:root[data-theme="dark"] .sd-node.hot .sd-shp{opacity:.85}
+.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:color-mix(in srgb,var(--k) 45%,transparent)}
+.sd-node.hot .sd-top{transform:translateY(-7px)}
+.sd-node.hot .sd-box{fill:color-mix(in srgb,var(--k) 22%,transparent);stroke:var(--k)}
+.sd-node.hot .sd-shp{opacity:.32;fill:var(--k)}
+:root[data-theme="dark"] .sd-node.hot .sd-shp{opacity:.6}
 .sd-node.sel .sd-box{stroke:var(--k);stroke-width:2.5}
+.sd-node.sel .sd-lbl{text-decoration:underline;text-decoration-color:var(--k)}
 /* the floor: a grid tilted away from you, fading towards the horizon */
 .sd-floor{position:absolute;inset:0;overflow:hidden;border-radius:12px;pointer-events:none}
 .sd-floor::before{content:"";position:absolute;left:-40%;right:-40%;top:-20%;bottom:-30%;--fl:color-mix(in srgb,var(--depth) 75%,var(--grid));background-image:linear-gradient(var(--fl) 1.5px,transparent 1.5px),linear-gradient(90deg,var(--fl) 1.5px,transparent 1.5px);background-size:48px 48px;transform:perspective(760px) rotateX(42deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 35%);mask-image:linear-gradient(to bottom,transparent 0,#000 35%)}
@@ -1321,7 +1319,8 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 .sd-node.pl-warm .sd-box{stroke:#D98A00;stroke-width:2.5}
 .sd-node.pl-warm .pl-badge rect{fill:color-mix(in srgb,#F59E0B 22%,var(--surface));stroke:#D98A00}
 .sd-node.pl-over .sd-box,.sd-node.pl-dead .sd-box{stroke:var(--bad);stroke-width:3}
-.sd-node.pl-over .sd-side,.sd-node.pl-dead .sd-side{fill:var(--bad)}
+.sd-node.pl-over .sd-box,.sd-node.pl-dead .sd-box{fill:color-mix(in srgb,var(--bad) 25%,transparent)}
+.sd-node.pl-warm .sd-box{fill:color-mix(in srgb,#F59E0B 25%,transparent)}
 .sd-node.pl-over .pl-badge rect,.sd-node.pl-dead .pl-badge rect{fill:var(--bad-soft);stroke:var(--bad)}
 .sd-node.pl-over .pl-badge text,.sd-node.pl-dead .pl-badge text{fill:var(--bad)}
 .sd-node.pl-over .sd-top{animation:pl-shake .35s linear infinite}

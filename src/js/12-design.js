@@ -6,48 +6,52 @@ const SD_GRADE = {Weak:0, Good:1, Strong:2};
 const SD_SECTIONS = [['req','Requirements'],['api','Entities and API'],['hld','Design'],['deep','Deep dives'],['say','Interview plan']];
 const SD_KIND = {client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
 const SD_W = 1000, SD_H = 536, NW = 160, NH = 70, SD_DEPTH = 9;
-/* A small picture for every kind of box, drawn on a 48 by 48 tile. Colours come from the box's --k
-   through the f0..f3 classes in app.css, so the same drawing works in day and dark mode. */
+/* Every part is drawn as a small 3D object of its own kind (a cylinder for a database, a rack for a service,
+   a phone for a client...) on a 64 by 64 frame, with its name beside it. Faces are shaded from the kind colour --k:
+   .t lit top, .f front, .s shaded side, .w white, so the same drawing works in day and dark mode. */
 const sdGear = (cx, cy, r1, r2, n)=>{ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; };
-const SD_ICON = {
-  client:`<rect class="f0" x="4" y="10" width="28" height="20" rx="2.5"/><rect class="f2 n" x="7.5" y="13.5" width="9" height="7" rx="1"/><path class="o" d="M20 15h8M20 19h6M8 25h20"/><path class="f1" d="M1.5 30h33l-2.5 4.5h-28z"/><rect class="f3" x="29" y="15" width="16" height="27" rx="3.5"/><rect class="f0 n" x="31.5" y="19" width="11" height="17" rx="1.2"/><path class="fy" d="M33 22h8v4.5h-5l-3 2.5z"/><circle class="f0 n" cx="37" cy="39" r="1.2"/>`,
-  gateway:`<path class="f1" d="M5 43V19L24 7l19 12v24z"/><path class="o" d="M5 27h7M36 27h7M5 35h7M36 35h7"/><path class="f3" d="M14 43V30a10 10 0 0 1 20 0v13z"/><path class="o w" d="M24 23v20"/><circle class="fy" cx="20.5" cy="35" r="1.3"/><circle class="fy" cx="27.5" cy="35" r="1.3"/><circle class="fg" cx="38" cy="11" r="6.5"/><path class="o w" d="M35 11l2.2 2.2 4-4.2"/><path class="o t" d="M2 43h44"/>`,
-  lb:`<rect class="f3" x="15" y="3" width="18" height="12" rx="3.5"/><path class="o w" d="M19 9h10M26 6l3 3-3 3"/><path class="o t" d="M24 15v5M24 20Q24 24 10 28M24 20v8M24 20Q24 24 38 28"/><rect class="f1" x="2" y="28" width="15" height="14" rx="2.5"/><rect class="f1" x="16.5" y="28" width="15" height="14" rx="2.5"/><rect class="f1" x="31" y="28" width="15" height="14" rx="2.5"/><circle class="fg" cx="9.5" cy="35" r="2"/><circle class="fg" cx="24" cy="35" r="2"/><circle class="fg" cx="38.5" cy="35" r="2"/>`,
-  service:`<rect class="f2" x="8" y="4" width="32" height="40" rx="4"/><rect class="f0" x="11.5" y="8" width="25" height="9" rx="1.5"/><rect class="f0" x="11.5" y="19.5" width="25" height="9" rx="1.5"/><rect class="f0" x="11.5" y="31" width="25" height="9" rx="1.5"/><circle class="fg" cx="16" cy="12.5" r="1.8"/><circle class="fg" cx="16" cy="24" r="1.8"/><circle class="fy" cx="16" cy="35.5" r="1.8"/><path class="o" d="M22 12.5h11M22 24h11M22 35.5h11"/>`,
-  cache:`<path class="o t" d="M17 4v6M24 4v6M31 4v6M17 38v6M24 38v6M31 38v6M4 17h6M4 24h6M4 31h6M38 17h6M38 24h6M38 31h6"/><rect class="f1" x="10" y="10" width="28" height="28" rx="4"/><path class="fy" d="M27 12.5l-10 14h7l-3 9.5 10.5-14h-7z"/>`,
-  db:`<path class="f2" d="M9 11v26c0 3.6 6.7 6.5 15 6.5s15-2.9 15-6.5V11"/><path class="o" d="M9 19.7c0 3.6 6.7 6.5 15 6.5s15-2.9 15-6.5M9 28.4c0 3.6 6.7 6.5 15 6.5s15-2.9 15-6.5"/><ellipse class="f1" cx="24" cy="11" rx="15" ry="6.5"/><circle class="fg n" cx="33" cy="31.5" r="1.7"/><circle class="fg n" cx="33" cy="22.8" r="1.7"/><circle class="fy n" cx="33" cy="40.2" r="1.7"/>`,
-  queue:`<path class="o s3" d="M8 9h28M31 5l5 4-5 4"/><rect class="f3" x="3" y="18" width="13" height="10" rx="1.5"/><path class="o w" d="M3.5 18.5l6 5 6-5"/><rect class="f0" x="17.5" y="18" width="13" height="10" rx="1.5"/><path class="o" d="M18 18.5l6 5 6-5"/><rect class="f0" x="32" y="18" width="13" height="10" rx="1.5"/><path class="o" d="M32.5 18.5l6 5 6-5"/><rect class="f1" x="2" y="32" width="44" height="9" rx="4.5"/><circle class="f3 n" cx="8" cy="36.5" r="2"/><circle class="f3 n" cx="18.5" cy="36.5" r="2"/><circle class="f3 n" cx="29.5" cy="36.5" r="2"/><circle class="f3 n" cx="40" cy="36.5" r="2"/>`,
-  stream:`<path class="o s3" d="M3 14c7-6 11 6 18 0s11-6 18 0 5 3 6 2"/><path class="o s2" d="M3 26c7-6 11 6 18 0s11-6 18 0 5 3 6 2"/><path class="o s3" d="M3 38c7-6 11 6 18 0s11-6 18 0 5 3 6 2"/><circle class="f0" cx="12" cy="11" r="3"/><circle class="fy" cx="30" cy="17" r="3"/><circle class="f0" cx="21" cy="26" r="3"/><circle class="fy" cx="12" cy="35" r="3"/><circle class="f0" cx="39" cy="38" r="3"/>`,
-  store:`<g transform="rotate(-10 18 17)"><rect class="f0" x="10" y="5" width="16" height="22" rx="1.5"/><path class="o" d="M13.5 10h9M13.5 14h9M13.5 18h6"/></g><g transform="rotate(9 30 17)"><rect class="f0" x="21" y="5" width="18" height="22" rx="1.5"/><path class="f3 n" d="M23.5 23l5-6.5 3.5 4 2.5-2.5 3 5z"/><circle class="fy n" cx="34" cy="10.5" r="2.2"/></g><path class="f2" d="M7 25h34l-3 18H10z"/><rect class="f3" x="4" y="22" width="40" height="6" rx="2"/><path class="o w" d="M19 34h10"/>`,
-  cdn:`<circle class="f1" cx="21" cy="26" r="16"/><ellipse class="o" cx="21" cy="26" rx="6.5" ry="16"/><path class="o" d="M5 26h32M7.5 17.5h27M7.5 34.5h27"/><path class="f3" d="M37 3a7 7 0 0 0-7 7c0 5 7 11 7 11s7-6 7-11a7 7 0 0 0-7-7z"/><circle class="f0" cx="37" cy="10" r="2.4"/><path class="fy" d="M11 30.5a4 4 0 0 0-4 4c0 3 4 6.5 4 6.5s4-3.5 4-6.5a4 4 0 0 0-4-4z"/>`,
-  worker:`<g class="sd-spin"><path class="f2" d="${sdGear(19,28,12.5,16.5,8)}"/><circle class="f0" cx="19" cy="28" r="5"/></g><g class="sd-spin rev"><path class="f3" d="${sdGear(37,11,6,8.5,6)}"/><circle class="f0" cx="37" cy="11" r="2.4"/></g>`,
-  search:`<rect class="f0" x="5" y="4" width="24" height="31" rx="2"/><path class="o" d="M9.5 10h15M9.5 15h15M9.5 20h9M9.5 25h7"/><path class="o h" d="M34.5 34.5l8.5 8.5"/><circle class="f1" cx="28" cy="28" r="10"/><path class="o w" d="M23 25.5a6 6 0 0 1 4-4"/>`,
-  ext:`<path class="f1" d="M13 37a9 9 0 0 1-1.4-17.9A12.5 12.5 0 0 1 35.5 16a10.5 10.5 0 0 1 .5 21z"/><path class="o s3" d="M19 31l10-10M22 21h7v7"/>`,
+const SD_ART = {
+  client:`<path class="s" d="M7 8h32v27H7z"/><path class="w" d="M10 11h26v21H10z"/><path class="t n" d="M13 14h9v6h-9z"/><path class="o" d="M25 15h8M25 19h6M13 24h20M13 28h14"/><path class="t" d="M3 36h40l6 8H9z"/><path class="s" d="M9 44h40v3H9z"/><path class="o" d="M12 39h26M14 41.5h26"/>
+    <rect class="s" x="42" y="20" width="17" height="32" rx="3.5"/><rect class="f" x="40" y="19" width="17" height="32" rx="3.5"/><rect class="w" x="42.5" y="23" width="12" height="22" rx="1"/><path class="y" d="M44 26.5h9v5h-5.5l-3.5 3z"/><path class="o" d="M44.5 38h7M44.5 41h5"/><circle class="w n" cx="48.5" cy="48" r="1.3"/>`,
+  gateway:`<path class="s" d="M50 26l7-4v30l-7 4z"/><path class="f" d="M7 26L28.5 11 50 26v30H7z"/><path class="t" d="M5 27L28.5 10 52 27 59 22 35.5 5z"/><path class="o hl" d="M10 34h7M40 34h7M10 41h7M40 41h7M10 48h7M40 48h7"/><path class="s" d="M19 56V42a9.5 9.5 0 0 1 19 0v14z"/><path class="o w2" d="M28.5 33v23"/><circle class="y n" cx="25" cy="46" r="1.5"/><circle class="y n" cx="32" cy="46" r="1.5"/><circle class="g" cx="51" cy="11" r="7.5"/><path class="o w2" d="M47.5 11l2.5 2.5 4.5-5"/>`,
+  lb:`<path class="o k" d="M32 27V18M32 18L13 9M32 18L51 9M32 18V5"/><path class="k n" d="M9 7l6-1-2 5zM55 7l-6-1 2 5zM29 6l3-4 3 4z"/><path class="t" d="M6 38l26-13 26 13-26 13z"/><path class="f" d="M6 38l26 13v8L6 46z"/><path class="s" d="M32 51l26-13v8L32 59z"/><circle class="g" cx="12" cy="44" r="1.8"/><circle class="g" cx="18" cy="47" r="1.8"/><circle class="y" cx="24" cy="50" r="1.8"/><path class="o hl" d="M38 51l14-7"/>`,
+  service:`<path class="t" d="M13 13l10-7h28l-10 7z"/><path class="s" d="M41 13l10-7v44l-10 7z"/><path class="f" d="M13 13h28v44H13z"/>
+    <rect class="w" x="16" y="17" width="22" height="10" rx="1.5"/><rect class="w" x="16" y="30" width="22" height="10" rx="1.5"/><rect class="w" x="16" y="43" width="22" height="10" rx="1.5"/><circle class="g" cx="20" cy="22" r="2"/><circle class="g" cx="20" cy="35" r="2"/><circle class="y" cx="20" cy="48" r="2"/><path class="o" d="M25 22h10M25 35h10M25 48h10"/><path class="o hl" d="M44 16v34M47.5 13.5v34"/>`,
+  cache:`<path class="o pin" d="M14 41l-5 2.5M20 44l-5 2.5M26 47l-5 2.5M38 47l5 2.5M44 44l5 2.5M50 41l5 2.5"/><path class="s" d="M8 38l24 12 24-12v5L32 55 8 43z"/><path class="f" d="M8 38l24-12 24 12-24 12z"/><path class="t" d="M17 38l15-7.5 15 7.5-15 7.5z"/><path class="y" d="M37 3L20 26h10l-5 17 19-25H33.5z"/>`,
+  db:`<path class="f" d="M11 13v38c0 4 9.4 7 21 7s21-3 21-7V13"/><path class="s n" d="M42 18.6c6.700-1.300 11-3.400 11-5.600v38c0 2.200-4.300 4.300-11 5.600z"/><path class="o" d="M11 26c0 4 9.4 7 21 7s21-3 21-7M11 39c0 4 9.4 7 21 7s21-3 21-7"/><path class="o" d="M11 13v38c0 4 9.4 7 21 7s21-3 21-7V13"/><ellipse class="t" cx="32" cy="13" rx="21" ry="7"/><ellipse class="o hl2" cx="32" cy="13" rx="12" ry="3.5"/><path class="o hl" d="M16 18v29"/><circle class="g" cx="46" cy="37" r="1.8"/><circle class="g" cx="46" cy="50" r="1.8"/><circle class="y" cx="46" cy="24" r="1.8"/>`,
+  queue:`<path class="o k" d="M14 9h34"/><path class="k n" d="M47 4l8 5-8 5z"/><rect class="f" x="5" y="25" width="16" height="12" rx="1.5"/><path class="o w2" d="M5.5 25.5l7.5 6 7.5-6"/><rect class="w" x="23.5" y="25" width="16" height="12" rx="1.5"/><path class="o" d="M24 25.5l7.5 6 7.5-6"/><rect class="w" x="42" y="25" width="16" height="12" rx="1.5"/><path class="o" d="M42.5 25.5l7.5 6 7.5-6"/>
+    <path class="t" d="M2 44l6-6h56l-6 6z"/><path class="f" d="M2 44h56v8H2z"/><path class="s" d="M58 44l6-6v8l-6 6z"/><circle class="w n" cx="8" cy="48" r="2"/><circle class="w n" cx="20" cy="48" r="2"/><circle class="w n" cx="32" cy="48" r="2"/><circle class="w n" cx="44" cy="48" r="2"/><circle class="w n" cx="54" cy="48" r="2"/>`,
+  stream:`<path class="o rs" d="M3 22c9-9 15 9 24 0s15-9 24 0 8 4 10 3"/><path class="o rf" d="M3 36c9-9 15 9 24 0s15-9 24 0 8 4 10 3"/><path class="o rs" d="M3 50c9-9 15 9 24 0s15-9 24 0 8 4 10 3"/><circle class="w" cx="15" cy="19" r="3.5"/><circle class="y" cx="39" cy="25" r="3.5"/><circle class="y" cx="15" cy="33" r="3.5"/><circle class="w" cx="39" cy="39" r="3.5"/><circle class="w" cx="27" cy="50" r="3.5"/><path class="k n" d="M57 30l6 6-6 6z"/>`,
+  store:`<path class="s" d="M9 31l12-7h36l-12 7z"/><g transform="rotate(-12 22 20)"><rect class="w" x="13" y="5" width="18" height="26" rx="1.5"/><path class="o" d="M17 11h10M17 15.5h10M17 20h7"/></g><g transform="rotate(10 38 18)"><rect class="w" x="27" y="4" width="21" height="26" rx="1.5"/><path class="f n" d="M29.5 26l6-8 4.500 5 3-3 4 6z"/><circle class="y n" cx="42.5" cy="10" r="2.6"/></g>
+    <path class="f" d="M9 31h36v26H9z"/><path class="s" d="M45 31l12-7v26l-12 7z"/><path class="t" d="M7 29h40v5H7z"/><path class="o w2" d="M21 43h12"/>`,
+  cdn:`<ellipse class="o k dash" cx="30" cy="36" rx="28" ry="9" transform="rotate(-14 30 36)"/><circle class="f" cx="28" cy="34" r="20"/><path class="t n" d="M18 22c4-3 9-2 10 2s-3 5-7 6-6 6-9 4 0-9 6-12zM34 36c4-1 9 2 8 6s-6 7-9 4-3-9 1-10z"/><ellipse class="o hl" cx="28" cy="34" rx="8" ry="20"/><path class="o hl" d="M8 34h40"/><path class="o w2" d="M15 24a15 15 0 0 1 7-6"/>
+    <path class="y" d="M51 3a7.5 7.5 0 0 0-7.5 7.5c0 5.500 7.500 13 7.500 13s7.5-7.5 7.5-13A7.5 7.5 0 0 0 51 3z"/><circle class="w" cx="51" cy="10.5" r="2.6"/>`,
+  worker:`<circle class="s" cx="26" cy="40" r="18"/><g class="sd-spin"><path class="f" d="${sdGear(26,36,13.5,18,8)}"/><circle class="t" cx="26" cy="36" r="8"/><circle class="w" cx="26" cy="36" r="3.5"/></g><circle class="s" cx="48" cy="19" r="10"/><g class="sd-spin rev"><path class="y" d="${sdGear(48,16,7,10,6)}"/><circle class="w" cx="48" cy="16" r="3"/></g>`,
+  search:`<rect class="s" x="9" y="9" width="28" height="38" rx="2" transform="rotate(-8 23 28)"/><rect class="w" x="12" y="6" width="28" height="38" rx="2"/><path class="o" d="M17 13h18M17 19h18M17 25h11M17 31h9"/><path class="o hdl" d="M47 47l11 11"/><circle class="lens" cx="38" cy="38" r="12"/><path class="o w2" d="M31 35a8 8 0 0 1 5-5"/>`,
+  ext:`<path class="s" d="M18 52a11 11 0 0 1-1.7-21.9A15 15 0 0 1 45.4 26a12.5 12.5 0 0 1 .6 26z"/><path class="t" d="M16 47a11 11 0 0 1-1.7-21.9A15 15 0 0 1 43.4 21a12.5 12.5 0 0 1 .6 26z"/><path class="o k" d="M24 40l12-12M27 28h9v9"/>`,
 };
-/* Split a label over at most two lines of about 13 characters, so it fits beside the picture. */
-function sdWrap(t, max=13){
+/* Split a label over at most two lines of about 12 characters, so it fits beside the picture. */
+function sdWrap(t, max=12){
   if(t.length<=max) return [t];
   const w = t.split(' '); let best = null;
   for(let i=1;i<w.length;i++){ const a = w.slice(0,i).join(' '), b = w.slice(i).join(' '), m = Math.max(a.length, b.length); if(!best || m<best[2]) best = [a,b,m]; }
   return best ? [best[0], best[1]] : [t];
 }
-/* Size of the picture: as tall as the face allows (clients lose 12px to the window bar). */
-const sdIcS = n => n.kind==='client' ? 52 : n.kind==='db' ? 52 : 58;
-/* The top face of a box: its shape, its picture, its name and its kind. */
+const SD_ART_S = 66;   /* drawn size of the object, in canvas units */
+/* What sits on top of a node's floor spot: its object and its name. */
 function sdFace(n){
-  const x = n.x-NW/2, y = n.y-NH/2, t = n.kind==='client' ? 12 : n.kind==='db' ? 9 : 0, b = n.kind==='db' ? 6 : 0;
-  const cy = y + t + (NH-t-b)/2, S = sdIcS(n), k = S/48, tx = x + 13 + S;
-  const ls = sdWrap(n.label, 12), kind = esc(SD_KIND[n.kind]||n.kind), lh = 16, h = ls.length*lh + 14, y0 = cy - h/2 + 12;
+  const x = n.x-NW/2, S = SD_ART_S, tx = x + S + 6;
+  const ls = sdWrap(n.label), kind = esc(SD_KIND[n.kind]||n.kind), lh = 16, h = ls.length*lh + 14, y0 = n.y - h/2 + 12;
   return sdShape(n)
-    + `<g class="sd-ic" transform="translate(${x+6},${cy-S/2}) scale(${k})"><rect class="sd-ict" x="0" y="0" width="48" height="48" rx="11"/><g transform="translate(1.9 1.9) scale(.92)">${SD_ICON[n.kind]||SD_ICON.service}</g></g>`
+    + `<g class="sd-art" transform="translate(${x},${n.y-S/2}) scale(${S/64})">${SD_ART[n.kind]||SD_ART.service}</g>`
     + `<text class="sd-lbl" x="${tx}" y="${y0}">${ls.map((l,i)=>`<tspan x="${tx}" dy="${i?lh:0}">${esc(l)}</tspan>`).join('')}</text>`
     + `<text class="sd-kind" x="${tx}" y="${y0 + (ls.length-1)*lh + 16}">${kind}</text>`;
 }
-/* Squeeze any line that is still wider than the space beside the picture. */
+/* Squeeze any line that is still wider than the space beside the object. */
 function sdFit(root){
   if(!root) return;
+  const room = NW - SD_ART_S - 8;
   root.querySelectorAll('.sd-node .sd-lbl tspan, .sd-node .sd-kind').forEach(el=>{
-    const n = el.closest('.sd-node'), room = NW - 19 - sdIcS({kind:[...n.classList].find(c=>c.startsWith('k-')).slice(2)});
     try{ if(el.getComputedTextLength() > room){ el.setAttribute('textLength', room); el.setAttribute('lengthAdjust','spacingAndGlyphs'); } }catch(e){}
   });
 }
@@ -75,7 +79,7 @@ function renderDesign(){
   root.innerHTML = `<div class="pset-in"><div class="pset-top"><div><h1>System design</h1>
     <p class="pset-sub">Interview problems, each with a live simulation of requests moving through the system, and a walkthrough of how to answer: requirements, entities and API, the high-level design, deep dives, and what to say at each step.</p></div>
     <div class="pset-prog"><span><b>${built}</b> of ${SD_CATALOG.length} problems ready</span><span class="bar"><i style="width:${Math.round(100*built/SD_CATALOG.length)}%"></i></span></div></div>
-    <div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any box to read what it does. Then read the walkthrough tabs in order: they follow the same order you should use in a real interview.</div>`
+    <div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any part to read what it does. Then read the walkthrough tabs in order: they follow the same order you should use in a real interview.</div>`
     + levels.map(lv=>{
       const cs = SD_CATALOG.filter(c=>c.level===lv); if(!cs.length) return '';
       return `<h2 class="pset-level">${lv}</h2><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
@@ -277,19 +281,18 @@ function sdClip(a, b){
   return {x:a.x+dx*s, y:a.y+dy*s};
 }
 
+/* The node's spot on the floor, under the object: invisible until the node is busy, selected or in trouble,
+   then it lights up in the node's colour. */
 function sdShape(n){
   const x = n.x-NW/2, y = n.y-NH/2;
-  if(n.kind==='db') return `<path class="sd-box" d="M${x},${y+8} a${NW/2},8 0 0 1 ${NW},0 v${NH-16} a${NW/2},8 0 0 1 ${-NW},0 z"/><path class="sd-rim" d="M${x},${y+8} a${NW/2},8 0 0 0 ${NW},0"/>`;
-  if(n.kind==='store') return `<path class="sd-box" d="M${x+10},${y} h${NW-30} l20,20 v${NH-30} a10,10 0 0 1 -10,10 h${-NW+20} a10,10 0 0 1 -10,-10 v${-NH+20} a10,10 0 0 1 10,-10 z"/><path class="sd-rim" d="M${x+NW-20},${y} v20 h20"/>`;
-  if(n.kind==='client') return `<rect class="sd-box" x="${x}" y="${y}" width="${NW}" height="${NH}" rx="10"/><line class="sd-rim" x1="${x}" y1="${y+12}" x2="${x+NW}" y2="${y+12}"/>`;
-  if(n.kind==='ext') return `<rect class="sd-box ext" x="${x}" y="${y}" width="${NW}" height="${NH}" rx="10"/>`;
-  return `<rect class="sd-box" x="${x}" y="${y}" width="${NW}" height="${NH}" rx="${n.kind==='lb'||n.kind==='gateway'?22:10}"/>`;
+  return `<ellipse class="sd-box" cx="${x+SD_ART_S/2+2}" cy="${n.y+SD_ART_S/2-2}" rx="${SD_ART_S/2+8}" ry="10"/>`;
 }
 
-/* A box drawn as a raised block: a soft shadow on the floor, a coloured side face, then the top face. */
+/* A soft shadow on the floor under the object, and a clear rectangle over the whole node that keeps it easy to click
+   (it stays still while the object lifts or shakes). */
 function sdBlock(n){
-  const face = sdShape(n), solid = cls => face.replace(/<(line|path)[^>]*class="sd-rim"[^>]*\/>/g,'').replace(/class="sd-box( ext)?"/g, `class="${cls}"`);
-  return `<g class="sd-sh" transform="translate(4,${SD_DEPTH+8})">${solid('sd-shp')}</g><g transform="translate(0,${SD_DEPTH})">${solid('sd-side')}</g>`;
+  const x = n.x-NW/2;
+  return `<rect class="sd-hit" x="${x-12}" y="${n.y-NH/2-10}" width="${NW+24}" height="${NH+20}"/><ellipse class="sd-shp" cx="${x+SD_ART_S/2+2}" cy="${n.y+SD_ART_S/2-2}" rx="${SD_ART_S/2-2}" ry="6"/>`;
 }
 function sdDraw(S, st, animate){
   const P = sdProb(), {shown, used, data, end} = sdState(S, sd.k), prev = sd.k ? sdState(S, sd.k-1).shown : shown;
@@ -335,7 +338,7 @@ function sdDraw(S, st, animate){
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full ? '<div class="sd-whole">The whole architecture</div>' : ''}<p class="sd-hint">Boxes appear as the request reaches them. Click any box to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
+  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full ? '<div class="sd-whole">The whole architecture</div>' : ''}<p class="sd-hint">Parts appear as the request reaches them. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
   sdFit(c);
   $('#sd-full').onclick = ()=>{ sd.full = !sd.full; sdDraw(S, st, false); };
   if(fly) sdFly(fly[0], fly[1]);
