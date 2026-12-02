@@ -149,3 +149,15 @@ means = "Cannot be changed after it is made. Strings and tuples are immutable."
 [[word]]
 term = "input"
 means = "Text the user types while the program runs."
+
+[[word]]
+term = "block"
+means = "A group of lines that belong together, such as the body of an if or a loop. Python marks a block by indenting it; Java uses { }."
+
+[[word]]
+term = "mutable"
+means = "Can be changed after it is made. Lists, dicts and sets are mutable."
+
+[[word]]
+term = "comprehension"
+means = "A short way to build a list (or dict, or set) from a loop, written inside brackets."

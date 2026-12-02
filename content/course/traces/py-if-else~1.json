@@ -1,0 +1,1 @@
+{"hash":"bc91c8621b0291f6","steps":[{"frames":[{"name":"global","vars":[["age",{"p":"20"}]]}],"heap":{},"out":"","line":1,"next":2,"ev":"line"},{"frames":[{"name":"global","vars":[["age",{"p":"20"}]]}],"heap":{},"out":"","line":2,"next":3,"ev":"line"},{"frames":[{"name":"global","vars":[["age",{"p":"20"}]]}],"heap":{},"out":"You can vote\n","line":3,"next":null,"ev":"end"}]}

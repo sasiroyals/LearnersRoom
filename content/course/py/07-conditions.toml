@@ -7,3 +7,277 @@ level = "beginner"
 book = "Python Crash Course, ch. 5"
 about = "if lets the program choose which lines to run."
 planned = ["if", "if-else", "if-elif-else", "Nested if", "Conditions with and/or", "match-case"]
+
+[[lesson]]
+id = "py-if"
+name = "if"
+title = "When does the indented line run?"
+idea = "`if` asks a question. If the answer is True, the indented block under it runs. If it is False, Python skips the block."
+analogy = "'If it is raining, take an umbrella.' On a dry day you simply skip that step."
+code = '''
+temp = 30
+if temp > 25:
+    print('It is hot')
+    print('Drink water')
+print('Have a nice day')
+'''
+pseudo = ["The temperature is 30.", "Is it hotter than 25?", "Then say it is hot.", "And remind to drink water.", "Always say have a nice day."]
+words = ["condition", "block"]
+recap = "`30 > 25` was True, so both indented lines ran. The last line is not indented, so it runs whatever the answer. The indentation (4 spaces) is how Python knows which lines belong to the if."
+ask = [
+  {line = 2, q = "Is temp > 25?", options = ["True", "False"], answer = 0, why = "30 is greater than 25."},
+  {line = 5, q = "Would 'Have a nice day' print if temp were 10?", options = ["Yes", "No"], answer = 0, why = "It is not indented under the if, so it always runs."},
+]
+
+[lesson.step.3]
+talk = "Printed: It is hot"
+who = "out"
+say = "This line is indented under the if, so it ran because the condition was True."
+
+[lesson.step.5]
+talk = "Printed: Have a nice day"
+who = "out"
+say = "Back at the left edge: this line is outside the if block."
+
+[[lesson.try]]
+label = "A cold day"
+from = "temp = 30"
+to = "temp = 10"
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+x = 3
+if x > 5:
+    print('big')
+print('end')'''
+options = ["big end", "end", "big"]
+answer = 1
+why = ["Not quite. 3 > 5 is False, so 'big' is skipped.", "Right. Only the unindented line runs.", "Not quite. 'end' always runs, and 'big' is skipped."]
+
+[[lesson]]
+id = "py-if-else"
+name = "if-else"
+title = "How do I choose between two paths?"
+idea = "`else` gives the other path: exactly one of the two blocks runs, never both."
+analogy = "A fork in the road: you go left or right, not both."
+code = '''
+age = 15
+if age >= 18:
+    print('You can vote')
+else:
+    print('Not yet')
+    print(f'{18 - age} years to go')
+'''
+pseudo = ["age is 15.", "Is age 18 or more?", "Then say they can vote.", "Otherwise:", "Say not yet.", "Show how many years to go."]
+words = ["condition", "block"]
+recap = "`15 >= 18` was False, so Python skipped the if block and ran the else block. Exactly one path runs every time."
+ask = [
+  {line = 2, q = "Which block will run?", options = ["The if block", "The else block", "Both"], answer = 1, why = "15 >= 18 is False, so the else block runs."},
+  {line = 6, q = "What will this line print?", options = ["3 years to go", "18 - age years to go"], answer = 0, why = "Inside the f-string braces, 18 - age is worked out: 3."},
+]
+
+[lesson.step.5]
+talk = "Printed: Not yet"
+who = "out"
+say = "The condition was False, so the else block runs."
+
+[[lesson.try]]
+label = "Age 20"
+from = "age = 15"
+to = "age = 20"
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+n = 4
+if n % 2 == 0:
+    print('even')
+else:
+    print('odd')'''
+options = ["even", "odd", "even odd"]
+answer = 0
+why = ["Right. 4 % 2 is 0.", "Not quite. 4 divides by 2 with nothing left.", "Not quite. Only one branch runs."]
+
+[[lesson]]
+id = "py-elif"
+name = "if-elif-else"
+title = "How do I check several options in order?"
+idea = "`elif` adds more questions. Python checks them top to bottom and runs the first block whose answer is True, then skips the rest."
+analogy = "Marking a test: 90 or more is an A, else 70 or more is a B, else a C. You stop at the first grade that fits."
+code = '''
+score = 75
+if score >= 90:
+    grade = 'A'
+elif score >= 70:
+    grade = 'B'
+else:
+    grade = 'C'
+print(grade)
+'''
+pseudo = ["The score is 75.", "Is it 90 or more?", "Then the grade is A.", "Otherwise, is it 70 or more?", "Then the grade is B.", "Otherwise:", "The grade is C.", "Show the grade."]
+words = ["condition"]
+recap = "75 >= 90 was False, so Python moved to the elif. 75 >= 70 was True, so grade became 'B' and the else was skipped. Order matters: the first True wins."
+ask = [
+  {line = 4, q = "score >= 90 was False. Is score >= 70?", options = ["True", "False"], answer = 0, why = "75 is at least 70."},
+  {line = 8, q = "Did the else block run?", options = ["Yes", "No"], answer = 1, why = "The elif was True, so the chain stopped there."},
+]
+
+[lesson.step.5]
+talk = "I hold 'B'."
+who = "grade"
+say = "The first True question wins. The rest of the chain is skipped."
+
+[[lesson.try]]
+label = "Score 95"
+from = "score = 75"
+to = "score = 95"
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+t = 15
+if t > 25:
+    print('hot')
+elif t > 10:
+    print('mild')
+elif t > 0:
+    print('cold')'''
+options = ["mild", "mild cold", "cold"]
+answer = 0
+why = ["Right. 15 > 10 is the first True one.", "Not quite. After the first True, the rest are skipped.", "Not quite. t > 10 is checked first and is True."]
+
+[[lesson]]
+id = "py-nested-if"
+name = "Nested if"
+title = "What is an if inside an if?"
+idea = "An if block can contain another if. The inner question is only asked when the outer one was True."
+analogy = "At the cinema door: do you have a ticket? If yes, then: is the film rated 15 and are you over 15?"
+code = '''
+has_ticket = True
+age = 12
+if has_ticket:
+    if age >= 15:
+        print('Enjoy the film')
+    else:
+        print('Too young for this one')
+else:
+    print('Buy a ticket first')
+'''
+pseudo = ["Has a ticket.", "Age is 12.", "Do they have a ticket?", "If so, are they 15 or older?", "Then let them in.", "Otherwise:", "Say they are too young.", "If no ticket:", "Ask them to buy one."]
+words = ["condition", "block"]
+recap = "The outer if was True, so Python went inside and asked the inner question. 12 >= 15 was False, so the inner else ran. The outer else was skipped. The extra indentation shows the nesting."
+ask = [
+  {line = 4, q = "Is age >= 15?", options = ["True", "False"], answer = 1, why = "12 is less than 15."},
+  {line = 7, q = "Will 'Buy a ticket first' print too?", options = ["Yes", "No"], answer = 1, why = "The outer if was True, so the outer else is skipped."},
+]
+
+[lesson.step.7]
+talk = "Printed: Too young for this one"
+who = "out"
+say = "Inside the outer if, the inner else ran."
+
+[[lesson.try]]
+label = "No ticket"
+from = "has_ticket = True"
+to = "has_ticket = False"
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+a = 5
+if a > 0:
+    if a > 10:
+        print('big')
+    print('positive')'''
+options = ["big positive", "positive", "Nothing"]
+answer = 1
+why = ["Not quite. 5 > 10 is False.", "Right. The inner if fails, but 'positive' is in the outer block.", "Not quite. a > 0 is True."]
+
+[[lesson]]
+id = "py-if-andor"
+name = "Conditions with and/or"
+title = "How do I check two things in one if?"
+idea = "Join questions with `and` (both must be True) or `or` (at least one must be True) to make one if do the work of two."
+analogy = "'Go out if it is sunny and you have finished your homework.'"
+code = '''
+sunny = True
+homework_done = False
+if sunny and homework_done:
+    print('Go outside')
+elif sunny or homework_done:
+    print('Almost there')
+else:
+    print('Stay in')
+'''
+pseudo = ["It is sunny.", "Homework is not done.", "If sunny and homework done:", "Go outside.", "Else, if at least one of them is true:", "Almost there.", "Otherwise:", "Stay in."]
+words = ["condition", "boolean"]
+recap = "`True and False` is False, so the first block was skipped. `True or False` is True, so 'Almost there' printed."
+ask = [
+  {line = 3, q = "Is sunny and homework_done True?", options = ["True", "False"], answer = 1, why = "and needs both sides True; homework_done is False."},
+  {line = 5, q = "Is sunny or homework_done True?", options = ["True", "False"], answer = 0, why = "or needs just one True side: sunny."},
+]
+
+[lesson.step.6]
+talk = "Printed: Almost there"
+who = "out"
+say = "The or question was True."
+
+[[lesson.try]]
+label = "Finish homework"
+from = "homework_done = False"
+to = "homework_done = True"
+
+[lesson.check]
+q = "Which line prints?"
+code = '''
+a, b = False, False
+if a or b:
+    print('one')
+else:
+    print('two')'''
+options = ["one", "two"]
+answer = 1
+why = ["Not quite. Both are False, so or is False.", "Right. False or False is False."]
+
+[[lesson]]
+id = "py-match"
+name = "match-case"
+title = "How does match pick a case?"
+idea = "`match` compares one value against several `case` patterns and runs the first one that fits. `case _` catches everything else."
+analogy = "A vending machine: press B2 and it finds the B2 slot; any unknown code gets 'Invalid choice'."
+code = '''
+command = 'stop'
+match command:
+    case 'go':
+        action = 'Moving'
+    case 'stop':
+        action = 'Braking'
+    case _:
+        action = 'Unknown'
+print(action)
+'''
+pseudo = ["The command is stop.", "Compare the command with each case:", "Is it go?", "Then move.", "Is it stop?", "Then brake.", "Anything else:", "Unknown command.", "Show the action."]
+words = ["condition"]
+recap = "Python compared 'stop' with 'go' (no), then 'stop' (yes) and ran that case. The `_` case was skipped. match is a tidy alternative to a long if-elif chain (Python 3.10 and newer)."
+ask = [
+  {line = 5, q = "The first case did not match. Does case 'stop' match?", options = ["Yes", "No"], answer = 0, why = "command is exactly 'stop'."},
+  {line = 9, q = "What is printed?", options = ["Moving", "Braking", "Unknown"], answer = 1, why = "The 'stop' case set action to 'Braking'."},
+]
+
+[lesson.step.6]
+talk = "I hold 'Braking'."
+who = "action"
+say = "Only the first matching case runs."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+match 7:
+    case 1:
+        print('one')
+    case _:
+        print('other')'''
+options = ["one", "other", "Nothing"]
+answer = 1
+why = ["Not quite. 7 is not 1.", "Right. _ matches anything left over.", "Not quite. case _ always matches."]
