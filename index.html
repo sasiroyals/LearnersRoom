@@ -154,6 +154,7 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 .lr-ctl .lr-icon{min-width:38px;width:38px;padding:0}
 .lr-prog{flex:1;min-width:0;display:grid;gap:6px;margin-right:8px}
 @media (max-width:640px){
+  .co-map,.pset-in{padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
   .lr-subbar{gap:8px;padding-inline:max(12px,env(safe-area-inset-left,0px))}
   .lr-crumb{display:none}
   .lr-pn-b span{display:none}.lr-pn-b{width:32px;padding:0;justify-content:center}
@@ -1048,7 +1049,9 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 .practice:not(.view-solve) .desc{display:none}
 .practice:not(.view-play) .lib,.practice:not(.view-play) .lib-scrim,.practice:not(.view-play) .lib-toggle{display:none!important}
 .practice.view-solve .pv,.practice.view-solve .side,.practice.view-solve .ed-head{display:none}
-.practice.view-solve{grid-template-columns:minmax(340px,1fr) minmax(0,1.2fr)}
+.practice.view-solve{grid-template-columns:minmax(360px,1fr) minmax(0,1.25fr);gap:0;padding:0}
+.practice.view-solve>.panel{border-radius:0;border-width:0}
+.practice.view-solve .ed{border-left:1px solid var(--line)}
 .practice.view-solve .desc{grid-column:1;grid-row:1}
 .practice.view-solve .ed{grid-column:2;grid-row:1}
 .practice.view-debug{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(300px,350px)}
@@ -1062,9 +1065,10 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 }
 
 /* problem set */
-.pset-in{max-width:1000px;margin:0 auto;padding:28px 20px 64px}
-.pset h1{font:500 28px var(--f-body);margin:0 0 6px}
-.pset-sub{color:var(--muted);margin:0;max-width:62ch;line-height:1.55}
+/* list pages (course map, problems, system design) share one header: big title, one lede, actions on the right */
+.pset-in{max-width:1120px;margin:0 auto;padding:40px max(24px,env(safe-area-inset-right,0px)) 80px max(24px,env(safe-area-inset-left,0px))}
+.pset-in h1,.co-h1{font:500 clamp(30px,3.6vw,44px)/1.08 var(--f-serif);letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}
+.pset-sub{color:var(--ink-2);margin:0;max-width:62ch;font-size:16px;line-height:1.6}
 .pset-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap}
 .pset-prog{display:grid;gap:6px;font-size:13px;color:var(--muted);min-width:190px}
 .pset-prog b{color:var(--ink);font-size:18px}
@@ -1073,7 +1077,7 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 .pset-filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:20px 0 4px}
 .pset-filters .chip{padding:4px 12px;font-size:13px}
 .pset-filters .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
-.pset-level{font:500 15px var(--f-body);color:var(--muted);margin:28px 0 10px}
+.pset-level{font:500 22px var(--f-serif);letter-spacing:-.01em;color:var(--ink);margin:40px 0 12px}
 .pset-topic{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
 .pset-th{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pset-th h3{margin:0;font:500 15px var(--f-body);flex:1;min-width:140px}
@@ -1090,7 +1094,6 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 .st.ok{background:var(--good);border-color:var(--good);color:#fff}
 .pset-empty{color:var(--muted);padding:20px 0}
 @media (max-width:640px){
-  .pset-in{padding:20px 12px 48px}
   .pset-row{grid-template-columns:22px minmax(0,1fr) auto;row-gap:2px}
   .pset-row .ps{grid-column:2;grid-row:2}
   .pset-row .lvl{grid-column:3;grid-row:1}
@@ -1099,8 +1102,8 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 
 /* one problem */
 .desc{display:flex;flex-direction:column;overflow:hidden}
-.desc-nav{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
-.desc-nav .link-btn{color:var(--ref);padding:4px 6px}
+.desc-nav{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 12px 0 14px;border-bottom:1px solid var(--line)}
+.desc-nav .link-btn{color:var(--ink);padding:6px 8px;margin-left:-6px}
 .ghost.sm{padding:1px 12px;font-size:17px;line-height:1.4}
 .ghost.sm:disabled{opacity:.4}
 .desc-tabs{display:flex;gap:2px;padding:4px 10px 0;border-bottom:1px solid var(--line)}
@@ -1108,7 +1111,7 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 .desc-tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ref)}
 .desc-body{flex:1;min-height:0;overflow:auto;padding:16px 20px 24px;display:flex;flex-direction:column;gap:12px}
 .desc-body>.btn{align-self:flex-start}
-.desc-title{font:500 20px var(--f-body);margin:0}
+.desc-title{font:500 clamp(22px,2vw,26px)/1.2 var(--f-serif);letter-spacing:-.015em;margin:0}
 .desc-story p{margin:0 0 8px;line-height:1.6;white-space:pre-line;font-size:15px}
 .ex{border-left:3px solid var(--line);padding:2px 0 2px 12px;display:grid;gap:4px}
 .ex-h{font-weight:500;font-size:14px}
@@ -1180,6 +1183,7 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 .sd-prog-t b{color:var(--ink);font-weight:500}
 .sd-scen{display:flex;flex-wrap:wrap;gap:6px;padding:14px 0 0}
 .sd-watch-wrap .sd-chapters{margin:14px 0 0}
+.sd-watch-wrap .sd-wf-card{margin-left:0;margin-right:0}
 @media (max-width:640px){.sd-watch-wrap .sd-chapters{margin:12px 0 0}}
 .sd-scen .chip{font-size:13px;padding:4px 12px}
 .sd-canvas{position:relative;margin:12px 16px 0;border:1px solid var(--line);border-radius:12px;background:var(--canvas);flex:none}
@@ -1519,9 +1523,9 @@ body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
 /* ---------- Courses: chapter map and the lesson stage (10a-course.js) ---------- */
 .course{min-height:0;overflow:auto;background:var(--bg)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.co-map{max-width:1120px;margin:0 auto;padding:32px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px))}
+.co-map{max-width:1120px;margin:0 auto;padding:40px max(24px,env(safe-area-inset-right,0px)) 80px max(24px,env(safe-area-inset-left,0px))}
 .co-kicker{margin:0;font:500 13px var(--f-body);color:var(--ref)}
-.co-h1{font:500 clamp(28px,4vw,44px)/1.1 var(--f-serif);letter-spacing:-.02em;margin:6px 0 10px;max-width:20ch}
+.co-h1{margin-top:6px;max-width:20ch}
 .co-lede{margin:0;max-width:64ch;font-size:16px;line-height:1.6;color:var(--ink-2)}
 .co-map-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:20px}
 .co-progress{font-size:13px;color:var(--muted)}
@@ -6572,6 +6576,59 @@ function homeInit(){
 homeReady = true;
 homeInit();
 if(mode==='home') homeRefresh();
+
+/* 16-router.js: every page has its own address, so the browser's Back button works and a link can be shared.
+     #/                          home
+     #/learn/py                  the Python course map      #/learn/py/<lesson id>    one lesson
+     #/practice/py               the problem list           #/practice/py/<id>        one problem
+     #/practice/py/editor        the free editor
+     #/system-design/concepts    the concepts list          #/system-design/problems  the interview problems
+     #/system-design/<id>        one concept or problem
+   #/login and #/signup stay with 10-auth.js. The router wraps the render functions, so nothing else needs to know about it. */
+let routing = false;
+function routeNow(){
+  if(mode==='home') return '#/';
+  if(mode==='lesson') return '#/learn/' + lang + (co.view==='lesson' && co.id ? '/' + co.id : '');
+  if(mode==='practice'){
+    if(pr.view==='list') return '#/practice/' + lang;
+    if(pr.view==='play') return '#/practice/' + lang + '/editor';
+    const s = curSel(); return '#/practice/' + lang + (s && s.kind==='problem' ? '/' + s.id : '');
+  }
+  if(mode==='design') return sd.view==='prob' && sd.id ? '#/system-design/' + sd.id : '#/system-design/' + (sd.cat==='problems' ? 'problems' : 'concepts');
+  return null;
+}
+function routeSync(){
+  if(routing || mode==='auth') return;
+  const h = routeNow(); if(!h || h===location.hash || (h==='#/' && !location.hash)) return;
+  history.pushState(null, '', h);
+}
+function routeApply(h){
+  routing = true;
+  try{
+    let m;
+    if((m = h.match(/^#\/learn\/(py|java)(?:\/(.+))?$/))){
+      if(lang!==m[1]) setLang(m[1]);
+      if(m[2] && coFind(m[2])) coOpen(m[2]); else { co.view = 'map'; setMode('lesson'); }
+    } else if((m = h.match(/^#\/practice\/(py|java)(?:\/(.+))?$/))){
+      if(lang!==m[1]) setLang(m[1]);
+      if(m[2] && PROB_BY_ID[m[2]]) openProblem(m[2]);
+      else { pr.view = m[2]==='editor' ? 'play' : 'list'; setMode('practice'); }
+    } else if((m = h.match(/^#\/system-design(?:\/(.+))?$/))){
+      const x = m[1] || '';
+      if(mode!=='design') setMode('design');
+      if(SD_CONCEPTS[x] || SD_PROBLEMS[x]){ if(!(sd.view==='prob' && sd.id===x)) sdOpen(x); }
+      else { sd.cat = x==='problems' ? 'problems' : 'concepts'; sd.view = 'list'; renderDesign(); }
+    } else if(!/^#\/(login|signup)$/.test(h) && mode!=='home') setMode('home');
+  } finally { routing = false; }
+}
+[['setMode', setMode], ['renderCourse', renderCourse], ['renderPractice', renderPractice], ['renderDesign', renderDesign]].forEach(([name, fn])=>{
+  const wrapped = function(){ const r = fn.apply(this, arguments); routeSync(); return r; };
+  if(name==='setMode') setMode = wrapped; else if(name==='renderCourse') renderCourse = wrapped; else if(name==='renderPractice') renderPractice = wrapped; else renderDesign = wrapped;
+});
+window.addEventListener('popstate', ()=> routeApply(location.hash));
+/* open the page the address names, then keep the address tidy */
+if(location.hash && !/^#\/(login|signup)?$/.test(location.hash)) routeApply(location.hash);
+{ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); }
 })();
 </script>
 </body>
