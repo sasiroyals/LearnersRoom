@@ -11,6 +11,7 @@ CAT = tomllib.loads((FOLDER / "catalog.toml").read_text())
 STAGES = {s["id"] for s in CAT["stage"]}
 FILES = sorted(p for p in FOLDER.glob("*.toml") if p.name != "catalog.toml")
 CONCEPT_KINDS = KINDS | {"dns"}
+LABS = {"lifecycle", "dns", "lb"}  # the labs in src/js/15-labs.js
 
 
 def test_catalog():
@@ -74,6 +75,7 @@ def test_concept(path):
                 if nodes[box]["x"] <= 90 or nodes[box]["x"] >= 820:
                     assert len(v) <= 22, f"{s['id']}: data chip on {box} is too long to fit: {v!r}"
     assert asks >= 4, "at least four guess questions across the chapters"
+    assert "play" in d or d.get("lab") in LABS, "every concept needs a Run it yourself: a [play] playground or a lab"
     if "play" in d:
         check_play(d["play"], nodes)
 

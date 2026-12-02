@@ -16,6 +16,19 @@ const path = require('path');
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.setContent(html);
+  // Drives each concept lab through every goal, the way a student would, and reports any goal left unreached.
+  await page.evaluate(() => {
+    const S = () => LR_LAB.state(), set = (k, v) => LR_LAB.set(k, v), act = a => LR_LAB.act(a);
+    const scripts = {
+      'request-lifecycle': () => { set('where', 'continent'); set('dns', 'miss'); set('conn', 'new'); set('cache', 'miss'); set('tls', '1.3');
+        set('where', 'world'); set('region', 'near'); set('dns', 'hit'); set('conn', 'reused'); set('cache', 'hit'); set('files', 'cdn'); },
+      'dns': () => { set('ttl', 3600); set('ttl', 60); act('move'); LR_LAB.tick(70); act('off'); LR_LAB.tick(2); set('ttl', 600); },
+      'load-balancing': () => { set('sess', 'shared'); while (S().n < 5) act('plus'); set('rps', 3000); LR_LAB.tick(40); act('plus'); act('crash'); LR_LAB.tick(40);
+        act('heal'); act('minus'); set('rule', 'lc'); set('slow', 0.05); set('rps', 2000); LR_LAB.tick(60); },
+    };
+    window.LR_LAB_SCRIPT = id => { scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
+      return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };
+  });
   await page.click('#home-sd');
   const bad = [];
   let steps = 0, asked = 0, played = 0, quizzed = 0;
@@ -44,7 +57,18 @@ const path = require('path');
       }
       if (!(await page.isDisabled('#sd-fw'))) bad.push(`${id} scenario ${j}: Next still enabled at the end`);
     }
-    if (await page.$('[data-mode="play"]')) {
+    let isLab = false;
+    if (await page.$('[data-mode="play"]') && cat === 'concepts') {
+      await page.click('[data-mode="play"]');
+      isLab = !!(await page.$('#lab-main'));
+      if (isLab) {
+        played++;
+        const res = await page.evaluate(id => LR_LAB_SCRIPT(id), id).catch(e => 'threw ' + e.message);
+        if (res !== true) bad.push(`${id} lab: ${res}`);
+      }
+      await page.click('[data-mode="watch"]');
+    }
+    if (!isLab && await page.$('[data-mode="play"]')) {
       played++;
       await page.click('[data-mode="play"]');
       const model = () => page.evaluate(() => { const m = LR_PLAY.model(); return { err: m.err, p95: m.p95, busy: m.busiest }; });

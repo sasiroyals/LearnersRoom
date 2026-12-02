@@ -50,13 +50,14 @@ title = "Miss, then fill"
 intro = "Ben opens the page for a red kettle. Nobody has looked at it for a while, so it is not in the cache. Watch the slow path, and the step that makes the next visit fast."
 outro = "This is the cache-aside pattern: the app checks the cache, falls back to the database, and fills the cache on the way out. The first visit paid about 8 ms; the cache is now ready for everyone else."
 data = {db = "kettle: $25, 12 in stock"}
+stats = {"Hits / misses" = "0 / 0", "Database reads" = "0"}
 step = [
   {from = "client", to = "app", msg = "GET /products/kettle", talk = "Show me the red kettle, please.", say = "A shopper asks for a product page."},
   {from = "app", to = "cache", msg = "GET product:kettle", talk = "Cache, do you have the kettle?", say = "Always try the **cache** first: it answers in well under a millisecond.", ask = {q = "Nobody has opened the kettle today. What will the cache say?", options = ["Here it is", "I don't have it (a miss)"], answer = 1, why = "A cache only holds what someone has put there. The first read after a quiet spell is always a miss."}},
-  {from = "cache", to = "app", msg = "miss", talk = "Never heard of it.", say = "A **cache miss**. Now we must do the slow work."},
-  {from = "app", to = "db", msg = "SELECT kettle", talk = "Database, tell me about the kettle.", say = "Read the **source of truth**.", code = "SELECT name, price, stock FROM products WHERE slug = 'kettle';"},
+  {from = "cache", to = "app", msg = "miss", talk = "Never heard of it.", say = "A **cache miss**. Now we must do the slow work.", stats = {"Hits / misses" = "0 / 1"}},
+  {from = "app", to = "db", msg = "SELECT kettle", talk = "Database, tell me about the kettle.", say = "Read the **source of truth**.", code = "SELECT name, price, stock FROM products WHERE slug = 'kettle';", stats = {"Database reads" = "1"}},
   {from = "db", to = "app", msg = "$25, 12 in stock", talk = "Red kettle, 25 dollars, 12 left.", say = "The database answers in a few milliseconds."},
-  {from = "app", to = "cache", msg = "SET product:kettle EX 600", talk = "Cache, keep this for 10 minutes for whoever asks next.", say = "Save the answer with a **TTL** of 600 seconds. After that it expires on its own.", data = {cache = "kettle: $25 (10 min)"}, ask = {q = "Why give the entry a TTL instead of keeping it for ever?", options = ["Memory is free, so there is no reason", "So an out-of-date copy cannot live for ever, and unused entries leave", "Redis requires one"], answer = 1, why = "A TTL is a safety net: even if we forget to clear a changed item, it fixes itself after 10 minutes."}},
+  {from = "app", to = "cache", msg = "SET product:kettle EX 600", talk = "Cache, keep this for 10 minutes for whoever asks next.", say = "Save the answer with a **TTL** of 600 seconds. After that it expires on its own.", data = {cache = "kettle: $25 (10 min)"}, ask = {q = "Why give the entry a TTL instead of keeping it for ever?", options = ["Memory is free, so there is no reason", "So an out-of-date copy cannot live for ever, and unused entries leave", "Redis requires one"], answer = 1, why = "A TTL is a safety net: even if we forget to clear a changed item, it fixes itself after 10 minutes."}, stats = {"In cache" = "kettle, 10 min"}},
   {from = "app", to = "client", msg = "kettle page", talk = "Here is the kettle.", say = "Ben sees the page."},
 ]
 
@@ -66,10 +67,11 @@ title = "Hit"
 intro = "A minute later, 300 more people open the same kettle page. This is what happens for every one of them."
 outro = "No database at all. If 95 out of 100 reads are hits, the database does a twentieth of the work, and pages come back faster too."
 data = {cache = "kettle: $25 (9 min)", db = "kettle: $25, 12 in stock"}
+stats = {"Hits / misses" = "0 / 1", "Database reads" = "1"}
 step = [
   {from = "client", to = "app", msg = "GET /products/kettle", talk = "Show me the red kettle.", say = "Another shopper, same page."},
   {from = "app", to = "cache", msg = "GET product:kettle", talk = "Cache, do you have the kettle?", say = "Cache first, as always.", ask = {q = "Hit or miss this time?", options = ["Hit", "Miss"], answer = 0, why = "Ben's visit put it there a minute ago, and it is good for 9 more minutes."}},
-  {from = "cache", to = "app", msg = "hit: $25, 12 in stock", talk = "Yes. Red kettle, 25 dollars.", say = "A **cache hit**. The database is never asked."},
+  {from = "cache", to = "app", msg = "hit: $25, 12 in stock", talk = "Yes. Red kettle, 25 dollars.", say = "A **cache hit**. The database is never asked.", stats = {"Hits / misses" = "1 / 1", "Hit rate" = "50%, rising"}},
   {from = "app", to = "client", msg = "kettle page", talk = "Here you go.", say = "The page went out about 5 ms faster, and the database did nothing."},
 ]
 
@@ -79,16 +81,17 @@ title = "When the copy goes stale"
 intro = "The shop puts the kettle on sale: 19 dollars. The database is updated. But the cache still holds a copy that says 25. Watch what goes wrong, and the usual fix."
 outro = "Update the database, then delete the cached copy. The next read misses and fetches the new price. Deleting is safer than writing the new value into the cache, because two writers racing to update the cache can leave the older value behind."
 data = {cache = "kettle: $25 (8 min)", db = "kettle: $25, 12 in stock"}
+stats = {"Cache says" = "$25", "Database says" = "$25"}
 step = [
   {from = "client", to = "app", msg = "PUT price = 19", talk = "Put the kettle on sale at 19 dollars.", say = "A shop manager changes the price."},
-  {from = "app", to = "db", msg = "UPDATE price = 19", talk = "Database, the kettle is now 19 dollars.", say = "Write to the **source of truth** first.", data = {db = "kettle: $19, 12 in stock"}, ask = {q = "The database says 19. What does the cache say right now?", options = ["19, it updates itself", "Still 25, it does not know about the change"], answer = 1, why = "The cache is a separate copy. Nothing tells it about changes unless our code does."}},
-  {from = "app", to = "cache", msg = "DEL product:kettle", talk = "Cache, forget the kettle. Your copy is out of date.", say = "**Invalidate**: delete the cached copy, so nobody can read the old price.", data = {cache = "(kettle deleted)"}},
+  {from = "app", to = "db", msg = "UPDATE price = 19", talk = "Database, the kettle is now 19 dollars.", say = "Write to the **source of truth** first.", data = {db = "kettle: $19, 12 in stock"}, ask = {q = "The database says 19. What does the cache say right now?", options = ["19, it updates itself", "Still 25, it does not know about the change"], answer = 1, why = "The cache is a separate copy. Nothing tells it about changes unless our code does."}, stats = {"Database says" = "$19", "Stale" = "yes"}},
+  {from = "app", to = "cache", msg = "DEL product:kettle", talk = "Cache, forget the kettle. Your copy is out of date.", say = "**Invalidate**: delete the cached copy, so nobody can read the old price.", data = {cache = "(kettle deleted)"}, stats = {"Cache says" = "(deleted)", "Stale" = "no"}},
   {from = "client", to = "app", msg = "GET /products/kettle", talk = "How much is the kettle?", say = "A shopper opens the page a moment later."},
   {from = "app", to = "cache", msg = "GET product:kettle", talk = "Cache, the kettle?", say = "Cache first."},
   {from = "cache", to = "app", msg = "miss", talk = "I was told to forget it.", say = "A miss, on purpose."},
   {from = "app", to = "db", msg = "SELECT kettle", talk = "Database, the kettle?", say = "Read the fresh price."},
   {from = "db", to = "app", msg = "$19", talk = "19 dollars now.", say = "The new price."},
-  {from = "app", to = "cache", msg = "SET product:kettle EX 600", talk = "Cache, here is the new copy.", say = "The cache is filled again, this time with the right price.", data = {cache = "kettle: $19 (10 min)"}},
+  {from = "app", to = "cache", msg = "SET product:kettle EX 600", talk = "Cache, here is the new copy.", say = "The cache is filled again, this time with the right price.", data = {cache = "kettle: $19 (10 min)"}, stats = {"Cache says" = "$19"}},
   {from = "app", to = "client", msg = "kettle: $19", talk = "The kettle is 19 dollars.", say = "The shopper sees the sale price."},
 ]
 
@@ -98,6 +101,7 @@ title = "The cache is full"
 intro = "Memory is expensive, so the cache is much smaller than the database. When it is full and something new arrives, something old must go. Which one?"
 outro = "LRU kept the popular items and dropped the one nobody had looked at for a while. Popular data stays fast, and memory is spent where it helps most."
 data = {cache = "mug · lamp · rug (full)", db = "100,000 products"}
+stats = {"Slots used" = "3 of 3", "Evicted" = "none"}
 step = [
   {from = "client", to = "app", msg = "GET /products/sofa", talk = "Show me the green sofa.", say = "A product that is not in the cache."},
   {from = "app", to = "cache", msg = "GET product:sofa", talk = "Cache, the sofa?", say = "Cache first."},
@@ -105,7 +109,7 @@ step = [
   {from = "app", to = "db", msg = "SELECT sofa", talk = "Database, the sofa?", say = "Read it from the database."},
   {from = "db", to = "app", msg = "sofa: $450", talk = "Green sofa, 450 dollars.", say = "Here it is."},
   {from = "app", to = "cache", msg = "SET product:sofa", talk = "Cache, please keep the sofa too.", say = "The cache must make room. The mug was read a second ago, the lamp a minute ago, and the rug an hour ago.", ask = {q = "With LRU (least recently used), which item is thrown out?", options = ["The mug, read a second ago", "The rug, last read an hour ago", "The sofa, it is the newest"], answer = 1, why = "LRU throws out whatever has gone longest without being read. That is the item least likely to be needed soon."}},
-  {from = "cache", to = "cache", msg = "evict rug, keep sofa", talk = "Nobody has asked for the rug in an hour. Out it goes.", say = "**Eviction**. The rug is still safe in the database; only the fast copy is gone.", data = {cache = "sofa · mug · lamp (full)"}},
+  {from = "cache", to = "cache", msg = "evict rug, keep sofa", talk = "Nobody has asked for the rug in an hour. Out it goes.", say = "**Eviction**. The rug is still safe in the database; only the fast copy is gone.", data = {cache = "sofa · mug · lamp (full)"}, stats = {"Evicted" = "rug (idle 1 h)"}},
   {from = "app", to = "client", msg = "sofa page", talk = "Here is the green sofa.", say = "The shopper never knew any of this happened."},
 ]
 
