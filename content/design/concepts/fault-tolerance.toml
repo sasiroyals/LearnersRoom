@@ -1,0 +1,194 @@
+id = "fault-tolerance"
+title = "Failover and circuit breakers"
+stage = "reliable"
+focus = "Timeouts, fallbacks and failing gracefully"
+lab = "breaker"
+icon = "service"
+summary = "Every dependency will be slow or down at some point. The danger is not the failure itself but how it spreads: a slow service holds your threads, your callers wait on you, and soon everything is down. Timeouts cap the wait, fallbacks keep the page useful, circuit breakers stop calling something that is broken, and redundancy with failover replaces the broken part."
+analogy = "A restaurant whose dessert supplier has not delivered. A bad manager makes every table wait for dessert before bringing the bill, and the whole room grinds to a halt. A good one sets a limit (if it is not here in five minutes, carry on), offers ice cream from the freezer instead, and stops phoning the supplier every minute until they call back."
+edge = [["client", "web"], ["web", "recs"], ["web", "db"], ["recs", "recs2"]]
+
+[[node]]
+id = "client"
+label = "Shoppers"
+kind = "client"
+tools = "Browsers"
+x = 90
+y = 260
+note = "100 product page views a second."
+
+[[node]]
+id = "web"
+label = "Product pages"
+kind = "service"
+tools = "Web servers with 200 worker threads each pool; Resilience4j, Polly, Envoy for timeouts and breakers"
+x = 340
+y = 260
+note = "Builds each product page: product details from the database, plus `you may also like` from the recommendations service."
+
+[[node]]
+id = "db"
+label = "Product DB"
+kind = "db"
+tools = "PostgreSQL"
+x = 640
+y = 440
+note = "Essential: without it there is no page."
+
+[[node]]
+id = "recs"
+label = "Recommendations"
+kind = "service"
+tools = "An internal ML service"
+x = 640
+y = 120
+note = "Nice to have. Normally 50 ms. Today it is having a bad day."
+
+[[node]]
+id = "recs2"
+label = "Recs (other zone)"
+kind = "service"
+tools = "A copy of the service in another availability zone"
+x = 880
+y = 260
+note = "A standby copy. Health checks move traffic here if the main one fails."
+
+# ---------- chapters ----------
+[[sim]]
+id = "cascade"
+title = "One slow service takes down the site"
+intro = "The recommendations service starts taking 30 seconds to answer. The product pages call it with no timeout."
+outro = "Each page held a thread for 30 seconds waiting for something non-essential. 100 views a second need 3,000 threads; there are 200. Within seconds every thread was stuck and the whole site stopped, including pages that never needed recommendations. This is a **cascading failure**."
+data = {web = "12 of 200 threads busy"}
+stats = {"Page load" = "80 ms", "Threads busy" = "12"}
+step = [
+  {from = "client", to = "web", msg = "GET /product/42", talk = "Show me the lamp.", say = "A normal page view.", ms = 20, took = "half a round trip"},
+  {from = "web", to = "db", msg = "product 42", talk = "Lamp details?", say = "The essential part. Fast as usual.", ms = 5, took = "an indexed read"},
+  {from = "web", to = "recs", msg = "also-like for 42", talk = "What else might they like?", say = "The service is overloaded and does not answer.", wait = "30 seconds, the default timeout", ask = {q = "100 views a second each wait 30 s. How many threads are stuck?", options = ["About 100", "About 3,000, but there are only 200"], answer = 1, why = "Threads busy ≈ arrivals × time each one waits (Little's law)."}},
+  {from = "web", to = "web", msg = "200 of 200 threads stuck", talk = "Every thread is waiting. I can't take new requests.", say = "**Thread exhaustion**: the site is down for everyone.", ms = 0, took = "instant", data = {web = "200 of 200 stuck"}, stats = {"Threads busy" = "200 (all)", "Page load" = "timeout"}},
+  {from = "web", to = "client", msg = "503", talk = "Sorry, try later.", say = "A non-essential feature took down the essential ones.", ms = 20, took = "half a round trip"},
+]
+
+[[sim]]
+id = "timeout"
+title = "Timeout and fallback"
+intro = "Same slow service. Now the call has a **200 ms timeout**, and if it fails the page shows `popular products` from a cache instead."
+outro = "Each page waited at most 200 ms more, threads stayed free, and shoppers got a slightly less personal page instead of an error. That is **graceful degradation**: decide in advance what to show when each dependency fails."
+data = {web = "12 of 200 threads busy"}
+stats = {"Page load" = "-", "Threads busy" = "12"}
+step = [
+  {from = "client", to = "web", msg = "GET /product/42", talk = "Show me the lamp.", say = "A page view.", ms = 20, took = "half a round trip"},
+  {from = "web", to = "db", msg = "product 42", talk = "Lamp details?", say = "The essential part.", ms = 5, took = "an indexed read"},
+  {from = "web", to = "recs", msg = "also-like (timeout 200 ms)", talk = "You have 200 ms.", say = "A **timeout** caps how long this call can hold the thread.", ms = 200, took = "the timeout running out", ask = {q = "Why 200 ms and not the default 30 s?", options = ["Healthy calls take 50 ms, so 200 ms is plenty; anything longer is a failure", "Shorter is always better"], answer = 0, why = "Set timeouts from real latency (say, a bit above p99), not from library defaults."}},
+  {from = "web", to = "web", msg = "fallback: popular items", talk = "No answer. Use the popular list instead.", say = "A **fallback**: cached popular products.", ms = 1, took = "an in-memory read", cat = "mem", stats = {"Threads busy" = "about 23"}},
+  {from = "web", to = "client", msg = "200 page (popular items)", talk = "Here's the lamp, and some popular picks.", say = "The page works, about 300 ms.", ms = 20, took = "half a round trip", stats = {"Page load" = "about 300 ms"}},
+]
+
+[[sim]]
+id = "breaker"
+title = "Circuit breaker and failover"
+intro = "The service is still failing. Every page still spends 200 ms on a call that will fail, and our calls add load to a service trying to recover."
+outro = "After several failures the breaker **opened**: calls were skipped instantly and pages used the fallback with no wait. Every few seconds it let one trial call through. Meanwhile health checks moved traffic to the healthy copy in another zone, and the breaker closed again."
+data = {recs = "failing", recs2 = "healthy, standby"}
+stats = {"Breaker" = "closed", "Calls to recs" = "100 / s"}
+step = [
+  {from = "web", to = "recs", msg = "call fails (5th in a row)", talk = "Another timeout.", say = "The breaker counts failures.", ms = 200, took = "the timeout running out"},
+  {from = "web", to = "web", msg = "breaker OPEN", talk = "Too many failures. Stop calling it for 10 seconds.", say = "**Open**: calls fail fast without touching the network.", ms = 0, took = "instant", stats = {"Breaker" = "open", "Calls to recs" = "0"}, ask = {q = "What does an open breaker give the failing service?", options = ["More traffic", "Time to recover without being hammered"], answer = 1, why = "Fewer calls means the struggling service can drain its queue."}},
+  {from = "client", to = "web", msg = "GET /product/42", talk = "Show me the lamp.", say = "Pages skip recommendations entirely and use the fallback.", ms = 20, took = "half a round trip", stats = {"Calls to recs" = "0"}},
+  {from = "recs", to = "recs2", msg = "failover to zone B", talk = "Health checks failed. Zone B, you're up.", say = "**Failover**: traffic for the service moves to the healthy copy.", wait = "about 20 seconds", down = ["recs"], data = {recs2 = "serving"}},
+  {from = "web", to = "recs", msg = "half-open: one trial call", talk = "Let's try one call.", say = "**Half-open**: after the wait, one call goes through. It now reaches the healthy copy and succeeds.", ms = 50, took = "a normal call", ask = {q = "The trial call succeeds. What happens?", options = ["The breaker closes and calls flow again", "It stays open forever"], answer = 0, why = "Closed, open, half-open, then closed again once the dependency is healthy."}},
+  {from = "web", to = "web", msg = "breaker CLOSED", talk = "Back to normal.", say = "Personal recommendations return.", ms = 0, took = "instant", stats = {"Breaker" = "closed", "Calls to recs" = "100 / s"}},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Failures spread. A slow dependency holds your threads and connections; you slow down; your callers time out and retry; soon a non-essential feature has taken down the whole site. This is a **cascading failure**, and the cure is to contain each failure where it starts.",
+  "Four tools. **Timeouts** on every network call, set from real latency, so no call can hold resources for long. **Fallbacks** (cached data, defaults, hiding a section) so a page works when a nice-to-have part fails: **graceful degradation**. **Circuit breakers** that stop calling a dependency after repeated failures, fail fast while open, and probe for recovery. And careful **retries** with backoff and a budget, never an unlimited loop.",
+  "To survive machine and zone failures, run **redundant** copies (N + 1, or across availability zones) behind health checks, and **fail over** automatically. Then test it: kill things on purpose (chaos testing) to make sure the fallbacks really work.",
+]
+flow_title = "A circuit breaker's states"
+flow = [
+  {t = "Closed", d = "calls flow; failures are counted"},
+  {t = "Open", d = "after N failures: fail fast, no calls"},
+  {t = "Half-open", d = "after a wait: one trial call"},
+  {t = "Closed again", d = "if the trial works; else back to open"},
+]
+key = [
+  {term = "Cascading failure", means = "One part's failure overloading the parts that depend on it, and so on."},
+  {term = "Timeout", means = "The longest you will wait for a call before treating it as failed."},
+  {term = "Fallback", means = "What to return when a dependency fails: cached, default or reduced data."},
+  {term = "Graceful degradation", means = "Losing features instead of the whole service."},
+  {term = "Circuit breaker", means = "A switch that stops calls to a failing dependency for a while."},
+  {term = "Bulkhead", means = "Separate pools of threads or connections per dependency, so one cannot use them all."},
+  {term = "Failover", means = "Moving traffic to a standby copy when the primary fails."},
+]
+numbers = [
+  "Threads busy ≈ **requests a second × seconds each waits**: 100 a second × 30 s = 3,000.",
+  "Set timeouts a little above the dependency's **p99**: for a 50 ms service, about **200 ms**, not 30 s.",
+  "Breakers commonly open after about **5** failures or **50%** errors, and probe after **5 to 30 s**.",
+]
+how_intro = "The three chapters, plus bulkheads."
+how = [
+  {title = "How one slow service sinks everything", text = ["A call with no timeout holds a thread for as long as the dependency takes. When it is slow, threads run out and the whole service stops, even for requests that do not need that dependency."], sim = "cascade"},
+  {title = "Timeouts and fallbacks", text = ["Every network call gets a timeout based on real latency. For each dependency, decide what the page does without it: cached data, a default, or hiding the section."], sim = "timeout"},
+  {title = "Circuit breakers and failover", text = ["After repeated failures, stop calling for a while and fail fast; probe with one call to see if it has recovered. Health checks and standby copies replace broken instances."], sim = "breaker"},
+  {title = "Bulkheads", text = ["Give each dependency its own small pool of threads or connections. If recommendations jam its pool, the pool for the product database is untouched."]},
+]
+choose = [
+  {q = "Your checkout calls a fraud-scoring service that sometimes takes 20 seconds. Checkout pages time out at peak. What do you do?", option = [
+    {name = "Raise the web servers' thread count to 10,000", grade = "Weak", text = "Delays the crash and uses far more memory; the threads are still stuck waiting."},
+    {name = "Timeout of about 300 ms, a breaker, and a fallback rule (allow small orders, hold large ones for review)", grade = "Strong", text = "Checkout stays fast and up; risk is managed by a clear business rule while fraud scoring is down.", sim = "timeout"},
+    {name = "Retry the fraud call 5 times", grade = "Weak", text = "Five times the load on a struggling service, and five times the wait."},
+  ]},
+  {q = "A dependency is failing 100% of calls. What does a circuit breaker add on top of a timeout?", option = [
+    {name = "Nothing", grade = "Weak", text = "Each call still waits for the full timeout and adds load to the failing service."},
+    {name = "Calls fail instantly while it is open, and the dependency gets room to recover", grade = "Strong", text = "No waiting, no extra load, and automatic recovery when trial calls succeed.", sim = "breaker"},
+  ]},
+]
+tradeoffs = [
+  {choice = "When a non-essential dependency fails", pick = "degrade (fallback)", over = "fail the whole request", why = "Users get most of the value; the error stays contained."},
+  {choice = "Timeout length", pick = "short, from measured p99", over = "library defaults", why = "Long timeouts tie up resources exactly when things go wrong."},
+]
+related = ["payments", "news-feed", "ride-hailing", "notifications"]
+
+[learn.interview]
+intro = "After the happy path, walk through what happens when each dependency is slow or down, and how you contain it."
+when = [
+  "Any call to another service or an outside API.",
+  "When asked `what happens if X goes down?`",
+  "Designs with strict availability targets (99.9% and up).",
+]
+say = [
+  {weak = "We'll make it highly available.", strong = "Every inter-service call has a timeout near its p99 and a circuit breaker; the feed degrades to cached trending posts if ranking is down, and services run in three zones behind health-checked load balancers."},
+  {weak = "We retry on failure.", strong = "We retry idempotent calls at most twice with jittered backoff, inside a retry budget of 10% of traffic, so a failing dependency never gets a retry storm."},
+]
+traps = [
+  "No timeouts, or default 30-second timeouts.",
+  "Unlimited immediate retries.",
+  "No plan for what the user sees when a dependency is down.",
+]
+
+[[learn.check]]
+q = "100 requests a second each wait 10 s on a slow call. About how many threads are busy?"
+options = ["10", "100", "1,000"]
+answer = 2
+why = "100 × 10 = 1,000."
+
+[[learn.check]]
+q = "What does an open circuit breaker do?"
+options = ["Sends extra traffic", "Fails calls immediately without calling the dependency", "Restarts the dependency"]
+answer = 1
+why = "It fails fast until a trial call succeeds."
+
+[[learn.check]]
+q = "What is graceful degradation?"
+options = ["Slowly shutting down", "Losing a feature instead of the whole service", "Lowering image quality"]
+answer = 1
+why = "Show a simpler page rather than an error."
+
+[[learn.check]]
+q = "How should a timeout be chosen?"
+options = ["Use the library default", "A little above the dependency's normal p99", "As long as possible"]
+answer = 1
+why = "Long enough for healthy calls, short enough to contain failures."

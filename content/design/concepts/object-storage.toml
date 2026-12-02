@@ -1,0 +1,209 @@
+id = "object-storage"
+title = "Object storage"
+stage = "blocks"
+focus = "Big files, presigned URLs, upload straight to storage"
+lab = "upload"
+icon = "store"
+summary = "Object storage keeps files (photos, videos, backups, logs) as objects in buckets, addressed by a key, with practically unlimited space and very high durability. It is cheap and massively parallel but not a database: you put and get whole objects. The key design move is to keep big bytes away from your own servers: clients upload and download straight to storage with short-lived presigned URLs, and only small metadata goes through your API and database."
+analogy = "A self-storage warehouse. You do not carry every box through the company office; the office gives you a gate code valid for an hour, you drive straight to the unit, and the office just writes down which unit holds what. The warehouse is huge, cheap per box, and safe, but you cannot ask it `which boxes contain winter clothes?` — that is what the office's records are for."
+edge = [["client", "api"], ["api", "db"], ["client", "s3"], ["s3", "cdn"], ["cdn", "viewer"], ["s3", "worker"]]
+
+[[node]]
+id = "client"
+label = "Phone"
+kind = "client"
+tools = "Mobile app"
+x = 90
+y = 200
+note = "Uploads a 200 MB video over a mobile connection at about 10 MB/s."
+
+[[node]]
+id = "api"
+label = "Upload API"
+kind = "service"
+tools = "Any backend with the cloud SDK"
+x = 330
+y = 80
+note = "Checks the user, decides the object key, and signs a presigned URL. Never touches the video bytes."
+
+[[node]]
+id = "db"
+label = "Metadata DB"
+kind = "db"
+tools = "PostgreSQL, DynamoDB"
+x = 600
+y = 60
+note = "Small rows: video ID, owner, object key, size, status (`uploading`, `ready`)."
+
+[[node]]
+id = "s3"
+label = "Object storage"
+kind = "store"
+tools = "Amazon S3, Google Cloud Storage, Azure Blob Storage, Cloudflare R2"
+x = 470
+y = 300
+note = "Buckets of objects by key, such as `videos/u77/v9.mp4`. Stores every object on several devices across zones: 99.999999999% durability."
+
+[[node]]
+id = "worker"
+label = "Transcoder"
+kind = "worker"
+tools = "Lambda, a worker pool reading S3 event notifications"
+x = 770
+y = 200
+note = "Woken by an `object created` event. Makes smaller versions and thumbnails, writes them back to storage."
+
+[[node]]
+id = "cdn"
+label = "CDN"
+kind = "cdn"
+tools = "CloudFront, Cloudflare"
+x = 650
+y = 450
+note = "Serves popular objects from edges near viewers."
+
+[[node]]
+id = "viewer"
+label = "Viewers"
+kind = "client"
+tools = "Browsers and apps"
+x = 900
+y = 440
+note = "Watch the video through the CDN."
+
+# ---------- chapters ----------
+[[sim]]
+id = "presigned"
+title = "Upload straight to storage"
+intro = "A user uploads a 200 MB video. Instead of streaming it through our API, the app asks for permission and then uploads directly to object storage."
+outro = "Our API handled two tiny requests; the 200 MB went straight from the phone to storage, which is built for exactly that. 1,000 people uploading at once costs our servers almost nothing."
+data = {db = "no row yet"}
+stats = {"Bytes through our servers" = "0", "Upload time" = "-"}
+step = [
+  {from = "client", to = "api", msg = "POST /uploads {size: 200 MB}", talk = "I'd like to upload a 200 MB video.", say = "A small JSON request.", ms = 30, took = "half a round trip on mobile"},
+  {from = "api", to = "db", msg = "INSERT video v9 (uploading)", talk = "New video v9, waiting for bytes.", say = "Metadata goes in the database; the file will not.", ms = 3, took = "an insert", ask = {q = "Where should the 200 MB of video bytes be kept?", options = ["In a column in the database", "In object storage, with only its key in the database"], answer = 1, why = "Databases are built for small rows. Object storage holds big files cheaply and nearly without limit."}, data = {db = "v9: uploading"}},
+  {from = "api", to = "client", msg = "presigned PUT URL (15 min)", talk = "Upload it here. This link works for 15 minutes.", say = "A **presigned URL**: our cloud credentials sign `PUT videos/u77/v9.mp4`, valid briefly and only for that key.", ms = 30, took = "half a round trip on mobile", ask = {q = "Can the user upload anything they like with this URL?", options = ["Only to that one key, within 15 minutes, up to the size we signed", "Yes, anywhere in the bucket"], answer = 0, why = "The signature covers the key, the method and an expiry. Our servers decide what is allowed; storage enforces it."}},
+  {from = "client", to = "s3", msg = "PUT 200 MB", talk = "Here are the bytes.", say = "Straight to storage at the phone's upload speed.", wait = "about 20 seconds at 10 MB/s", stats = {"Upload time" = "about 20 s", "Bytes through our servers" = "0"}},
+  {from = "s3", to = "worker", msg = "event: object created", talk = "New object: videos/u77/v9.mp4.", say = "Storage emits an event; the transcoder starts. The API marks the video `processing`.", ms = 100, took = "event delivery"},
+]
+
+[[sim]]
+id = "multipart"
+title = "Big files: multipart upload"
+intro = "A creator uploads a 5 GB file over flaky Wi-Fi. In one request, any drop means starting again from zero."
+outro = "Split into 100 MB parts, uploaded several at a time, only the part that failed was sent again. Storage stitched the parts into one object at the end. Single requests are limited to 5 GB anyway; multipart allows objects up to 5 TB."
+data = {s3 = "0 of 50 parts"}
+stats = {"Parts done" = "0 of 50", "Resent" = "0 MB"}
+step = [
+  {from = "client", to = "api", msg = "start multipart (5 GB)", talk = "Big one. Let's do it in parts.", say = "The API starts a multipart upload and signs a URL per part.", ms = 30, took = "half a round trip on mobile"},
+  {from = "client", to = "s3", msg = "PUT parts 1–4 in parallel", talk = "Parts 1 to 4, at once.", say = "Several parts upload in parallel, using the full connection.", wait = "about 40 seconds", data = {s3 = "4 of 50 parts"}, stats = {"Parts done" = "4 of 50"}},
+  {from = "client", to = "s3", msg = "part 17 fails (Wi-Fi drop)", talk = "Part 17 broke off half way.", say = "The connection drops.", ms = 0, took = "instant", ask = {q = "What must be sent again?", options = ["The whole 5 GB", "Only part 17, 100 MB"], answer = 1, why = "Each part is stored separately until the upload completes."}},
+  {from = "client", to = "s3", msg = "retry part 17", talk = "Part 17 again.", say = "Only 100 MB is resent.", wait = "about 10 seconds", stats = {"Resent" = "100 MB"}},
+  {from = "client", to = "s3", msg = "complete (50 parts)", talk = "That's all 50. Put them together.", say = "Storage joins the parts into one object.", ms = 300, took = "assembling the object", data = {s3 = "v10.mp4 · 5 GB"}, stats = {"Parts done" = "50 of 50"}},
+]
+
+[[sim]]
+id = "serve"
+title = "Serving files: private by default"
+intro = "The bucket is private. Viewers need to watch public videos fast, and a user's private files must stay private."
+outro = "Public, popular objects are served through a CDN in front of the bucket. Private ones get short-lived presigned GET URLs after our API checks permission. Either way, the bytes never pass through our app servers."
+data = {cdn = "cache: empty"}
+stats = {"Served from" = "-"}
+step = [
+  {from = "viewer", to = "cdn", msg = "GET /v/v9_720p.mp4", talk = "Play video 9.", say = "Public videos go through the CDN.", ms = 5, took = "half a round trip to a nearby edge"},
+  {from = "cdn", to = "s3", msg = "miss: fetch from bucket", talk = "First request here: fetch it.", say = "The CDN reads from the bucket using its own access; the bucket stays private to everyone else.", ms = 60, took = "a read from object storage", data = {cdn = "v9_720p cached"}},
+  {from = "cdn", to = "viewer", msg = "video stream", talk = "Here you go.", say = "Later viewers get it straight from the edge.", ms = 5, took = "half a round trip", stats = {"Served from" = "CDN edge"}, ask = {q = "A user opens their private tax document. How should the app fetch it?", options = ["Make the bucket public", "Ask our API, which checks the user and returns a presigned GET URL valid for a few minutes"], answer = 1, why = "Permission is checked by our code; the download still goes straight to storage."}},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "**Object storage** (S3, GCS, Azure Blob) stores **objects**: a blob of bytes plus a little metadata, under a **key** in a **bucket**. You put, get, list and delete whole objects over HTTP. It scales to any size, costs a few cents per GB a month, and keeps each object on many devices, so it practically never loses data.",
+  "It is not a database and not a file system: no queries over contents, no editing the middle of a file, and each request takes tens of milliseconds. The standard pattern is **bytes in object storage, metadata in a database**: the database row holds the key, owner, size and status.",
+  "Keep big bytes off your servers. Clients upload and download with **presigned URLs**: short-lived, signed links for one key and one action, issued by your API after it checks permissions. Big uploads use **multipart** (parts in parallel, retry only failed parts). Storage **events** trigger processing, and a **CDN** serves popular objects.",
+]
+flow_title = "Uploading a file the right way"
+flow = [
+  {t = "Ask the API", d = "check the user, create a metadata row"},
+  {t = "Presigned URL", d = "one key, one action, minutes long"},
+  {t = "Upload direct", d = "multipart for big files"},
+  {t = "Event", d = "object created → process it"},
+  {t = "Mark ready", d = "serve through a CDN or signed GET"},
+]
+key = [
+  {term = "Bucket", means = "A container of objects with its own access rules."},
+  {term = "Object key", means = "The object's name, such as videos/u77/v9.mp4."},
+  {term = "Presigned URL", means = "A link signed with our credentials that allows one action on one key until it expires."},
+  {term = "Multipart upload", means = "Uploading a large object in parts that are joined at the end."},
+  {term = "Durability", means = "How unlikely data loss is. S3 is designed for 11 nines (99.999999999%)."},
+  {term = "Storage class", means = "Cheaper tiers for rarely read data, such as infrequent access or archive."},
+]
+numbers = [
+  "First byte from object storage: about **20 to 100 ms**.",
+  "Standard storage costs about **$0.02 per GB a month**; archive tiers about **$0.001**.",
+  "Single PUT up to **5 GB**; multipart objects up to **5 TB**, up to **10,000** parts.",
+]
+how_intro = "The three chapters, plus organising keys."
+how = [
+  {title = "Presigned uploads", text = ["The API checks the user and signs a URL for one key; the client uploads straight to storage. The API and database only see small metadata."], sim = "presigned"},
+  {title = "Multipart for big files", text = ["Split into parts (5 MB to 5 GB each), upload in parallel, retry failed parts, then complete. Resumable and faster."], sim = "multipart"},
+  {title = "Serving and privacy", text = ["Keep buckets private. Public, popular objects go through a CDN; private ones get short-lived presigned GET URLs after a permission check."], sim = "serve"},
+  {title = "Keys and lifecycle", text = ["Use keys that do not reveal private data and spread well, such as user ID plus a random ID. Lifecycle rules move old objects to cheaper classes or delete them, and versioning protects against accidental deletes."]},
+]
+choose = [
+  {q = "Users upload profile photos and videos. Where do the files go?", option = [
+    {name = "In the database as BLOB columns", grade = "Weak", text = "Huge rows slow every backup, replica and query; databases are the most expensive place to keep bytes."},
+    {name = "In object storage, with the key and metadata in the database", grade = "Strong", text = "Cheap, durable, unlimited bytes; small, queryable rows.", sim = "presigned"},
+    {name = "On the app servers' local disks", grade = "Weak", text = "Lost when a server dies, and other servers cannot see the files."},
+  ]},
+  {q = "Uploads of large videos are tying up your API servers. Fix?", option = [
+    {name = "Add more API servers", grade = "Weak", text = "You pay for servers whose only job is copying bytes."},
+    {name = "Issue presigned multipart URLs and let clients upload directly", grade = "Strong", text = "The API does only checks and signing; storage takes the bytes.", sim = "multipart"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Where to keep files", pick = "object storage + metadata DB", over = "database BLOBs", why = "Far cheaper and simpler to scale; the database stays small and fast."},
+  {choice = "How bytes flow", pick = "client direct with presigned URLs", over = "through the API", why = "No bandwidth or threads spent on copying; permissions still enforced by our API."},
+]
+related = ["photo-sharing", "video-streaming", "file-sync"]
+
+[learn.interview]
+intro = "Any design with files should separate bytes (object storage) from metadata (database), and keep bytes off the API servers."
+when = [
+  "Photos, videos, documents, attachments, backups.",
+  "Large uploads from mobile clients.",
+  "Serving media to many viewers.",
+]
+say = [
+  {weak = "We store videos on our servers.", strong = "The client asks the upload API for a presigned multipart URL; parts go straight to S3; an S3 event triggers transcoding workers, which write renditions back to S3; CloudFront serves them; Postgres holds the video row with keys and status."},
+  {weak = "We put images in the database.", strong = "Images live in S3 under keys like u/{userId}/{uuid}.jpg; the posts table stores only the key, size and dimensions."},
+]
+traps = [
+  "Streaming uploads through API servers.",
+  "Public buckets for private data.",
+  "Storing file bytes in the database.",
+]
+
+[[learn.check]]
+q = "What is a presigned URL?"
+options = ["A public link to the whole bucket", "A short-lived signed link allowing one action on one object", "A CDN address"]
+answer = 1
+why = "Signed by our credentials, limited in key, action and time."
+
+[[learn.check]]
+q = "Why use multipart upload for a 5 GB file?"
+options = ["It compresses the file", "Parts upload in parallel and only failed parts are retried", "It is required for photos"]
+answer = 1
+why = "Faster and resumable."
+
+[[learn.check]]
+q = "Where should a video's title, owner and status live?"
+options = ["In the object's bytes", "In a database row, next to the object key", "In the CDN"]
+answer = 1
+why = "Metadata is small and needs queries."
+
+[[learn.check]]
+q = "Object storage is a bad fit for..."
+options = ["Backups", "Frequent small updates to the middle of a record", "Images"]
+answer = 1
+why = "Objects are replaced whole; use a database for small, changing data."

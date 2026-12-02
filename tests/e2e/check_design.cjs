@@ -42,6 +42,15 @@ const path = require('path');
         ['email', 'stock', 'fraud'].forEach(k => set('c_' + k, 8)); LR_LAB.tick(300); act('replay'); LR_LAB.tick(400); },
       'realtime': () => { set('how', 'poll'); set('every', 1); set('users', 1e6); set('how', 'sse'); set('app', 'chat'); set('how', 'ws');
         set('how', 'poll'); set('every', 30); set('users', 1e3); set('msgs', 0.1); },
+      'rate-limiting': () => { set('who', 'bot'); set('algo', 'none'); LR_LAB.tick(3); set('algo', 'fixed'); LR_LAB.tick(3);
+        set('who', 'burst'); set('algo', 'bucket'); set('size', 100); set('refill', 10); LR_LAB.tick(12); set('who', 'steady'); set('size', 1); set('refill', 2); LR_LAB.tick(3); },
+      'idempotency': () => { set('lose', 'reply'); set('retry', 'on'); set('key', 'off'); act('pay'); set('retry', 'off'); act('pay');
+        set('retry', 'on'); set('key', 'on'); act('pay'); set('lose', 'none'); act('double'); },
+      'fault-tolerance': () => { set('health', 'hang'); LR_LAB.tick(2); set('timeout', 200); set('fallback', 'on'); LR_LAB.tick(2); set('breaker', 'on'); LR_LAB.tick(5);
+        set('breaker', 'off'); set('retries', 3); set('health', 'slow'); set('timeout', 2000); LR_LAB.tick(1); },
+      'object-storage': () => { set('how', 'api'); set('users', 1000); set('size', 200e6); set('how', 'direct'); set('size', 5e9); set('net', 'flaky'); set('multi', 'on'); set('size', 50e9); },
+      'search': () => { set('how', 'scan'); set('n', 1e9); set('how', 'index'); set('q', 'red shoes'); set('q', 'running'); set('stem', 'on'); set('q', 'red shoes'); set('rank', 'on'); },
+      'unique-ids': () => { set('how', 'local'); set('servers', 4); set('how', 'auto'); set('rate', 1e6); set('how', 'uuid'); set('servers', 64); set('how', 'snow'); set('rate', 1e6); },
       'indexing': () => { set('rows', 1e9); set('q', 'email'); set('email', true); set('q', 'suffix'); set('name', true); set('name', false);
         set('q', 'city'); set('city', true); set('limit', true); },
     };
