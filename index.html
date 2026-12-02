@@ -57,16 +57,31 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
 
-/* header */
-.top{display:flex;align-items:center;gap:12px;min-height:56px;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.brand{border:0;background:transparent;color:var(--ink);padding:4px 8px 4px 0;border-radius:8px;font-family:var(--f-body);font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px;margin-right:4px}
-.brand-mark{width:24px;height:24px;border-radius:6px;background:var(--ink);display:grid;place-items:center;color:var(--surface);font:500 12px var(--f-mono);flex:none}
-.tabs,.modes{display:flex;gap:2px;padding:2px;background:var(--raised);border-radius:10px}
-.tab{border:0;background:transparent;padding:6px 12px;border-radius:8px;font-weight:500;color:var(--muted);transition:color .15s var(--ease),background-color .15s var(--ease)}
-.tab:hover{color:var(--ink)}
-.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
+/* header: one bar on every page. Left: the brand and the three sections. Right: language, account, theme.
+   On phones the sections move to a bottom tab bar, so the top bar stays one row. */
+header.top{position:relative;z-index:30;display:flex;align-items:center;gap:8px;height:56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{border:0;background:transparent;color:var(--ink);padding:4px 8px 4px 0;border-radius:8px;font-family:var(--f-body);font-weight:600;font-size:16px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;margin-right:12px;white-space:nowrap}
+.brand-mark{width:26px;height:26px;border-radius:7px;background:var(--ink);display:grid;place-items:center;color:var(--surface);font:500 12px var(--f-mono);flex:none}
+.modes{display:flex;align-self:stretch;gap:4px}
+.modes .tab{position:relative;display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;padding:0 12px;font-weight:500;font-size:14px;color:var(--muted);border-radius:0;transition:color .15s var(--ease)}
+.modes .tab .ico{width:18px;height:18px;opacity:.85}
+.modes .tab:hover{color:var(--ink)}
+.modes .tab[aria-selected="true"]{color:var(--ink)}
+.modes .tab[aria-selected="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px 2px 0 0;background:var(--ref)}
+.modes .tab[aria-selected="true"] .ico{color:var(--ref);opacity:1}
+.tabs{display:flex;gap:2px;padding:2px;background:var(--raised);border-radius:9px}
+.tabs .tab{border:0;background:transparent;height:30px;padding:0 12px;border-radius:7px;font-weight:500;font-size:13.5px;color:var(--muted);transition:color .15s var(--ease),background-color .15s var(--ease)}
+.tabs .tab:hover{color:var(--ink)}
+.tabs .tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
+.tab{border:0;background:transparent;padding:6px 12px;border-radius:8px;font-weight:500;color:var(--muted)}
 .spacer{flex:1}
-.theme-btn{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:8px;padding:0;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.top .tabs{margin-right:4px}
+.top #pr-blank{height:34px;padding:0 12px;font-size:13.5px}
+.top #pr-blank .ico{width:15px;height:15px}
+.acct{display:flex;align-items:center;gap:4px}
+.top #acct .link-btn{height:34px;padding:0 10px;font-weight:500;color:var(--ink)}
+.top #acct .btn-primary.sm{height:34px;padding:0 14px}
+.theme-btn{width:34px;height:34px;display:grid;place-items:center;border:1px solid transparent;background:transparent;color:var(--ink-2);border-radius:8px;padding:0;transition:background-color .15s var(--ease),color .15s var(--ease)}
 .theme-btn:hover{background:var(--raised);color:var(--ink)}
 .theme-btn .ico{width:18px;height:18px}
 .theme-btn .sun{display:none}
@@ -74,9 +89,31 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 :root[data-theme="dark"] .theme-btn .moon{display:none}
 .ghost{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:background-color .15s var(--ease)}
 .ghost:hover{background:var(--raised)}
-.trophies{display:flex;align-items:center;gap:6px;font-weight:500;font-variant-numeric:tabular-nums;padding:6px 8px;border-radius:8px;color:var(--ink-2)}
+.trophies{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13.5px;font-variant-numeric:tabular-nums;height:34px;padding:0 8px;border-radius:8px;color:var(--ink-2)}
 .trophies svg{width:16px;height:16px;stroke-width:1.5;color:var(--val-stroke)}
-
+/* the language switch only matters where code is shown */
+body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,
+body[data-mode="home"] #pr-blank,body[data-mode="auth"] #pr-blank,body[data-mode="design"] #pr-blank,body[data-mode="lesson"] #pr-blank,
+body[data-mode="home"] .trophies,body[data-mode="auth"] .modes{display:none}
+.hnav,.hnav-menu{display:none!important}
+@media (max-width:1080px){.top #pr-blank .long{display:none}.top #pr-blank{width:34px;padding:0;justify-content:center}}
+@media (max-width:900px){.modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}}
+/* phones: sections become a bottom tab bar */
+@media (max-width:760px){
+  .app{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+  body[data-mode="auth"] .app{padding-bottom:0}
+  header.top{position:sticky;top:0;height:52px;gap:6px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+  .brand{margin-right:4px;padding:4px}
+  .brand-name{display:none}
+  body[data-mode="home"] .brand-name{display:inline;font-size:15px}
+  .modes{position:fixed;z-index:40;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom,0px));padding:0 0 env(safe-area-inset-bottom,0px);gap:0;display:grid;grid-template-columns:repeat(3,1fr);background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+  .modes .tab{flex-direction:column;justify-content:center;gap:3px;padding:0 4px;font-size:11.5px}
+  .modes .tab .ico{display:block;width:22px;height:22px}
+  .modes .tab[aria-selected="true"]::after{top:-1px;bottom:auto;left:28%;right:28%;border-radius:0 0 2px 2px}
+  .tabs .tab{height:32px;padding:0 10px}
+  .top #acct .link-btn{display:none}
+  .trophies{padding:0 4px}
+}
 /* main grid */
 .main{display:grid;grid-template-columns:var(--outline-w) minmax(0,1fr) minmax(332px,392px);grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));min-height:0}
 .main.no-outline{grid-template-columns:0 minmax(0,1fr) minmax(332px,392px);column-gap:0}
@@ -94,6 +131,40 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .big{font-size:15px;height:44px;padding:0 20px}
 .wide{width:100%}
 
+/* ---------- shared page parts ----------
+   Every inner page uses the same pieces, so Lessons, Practice and System Design feel like one product:
+   a sub bar (back, where you are, previous/next), an optional strip of tabs, a stage card that holds a
+   diagram with its controls directly underneath, and a reading column. */
+.lr-subbar{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--surface)}
+.lr-back{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;height:32px;padding:0 10px 0 6px;margin-left:-6px;border-radius:8px;font-weight:500;font-size:14px;color:var(--ink);white-space:nowrap;flex:none}
+.lr-back:hover{background:var(--raised)}
+.lr-back .ico{width:16px;height:16px}
+.lr-crumb{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;padding-left:12px;border-left:1px solid var(--line);line-height:20px}
+.lr-pn{display:flex;gap:6px;flex:none}
+.lr-pn-b{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 10px;border:1px solid var(--line);background:var(--surface);border-radius:8px;font-size:13px;font-weight:500;color:var(--ink-2);white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.lr-pn-b:hover:not([disabled]){background:var(--raised);color:var(--ink)}
+.lr-pn-b[disabled]{opacity:.4;cursor:default}
+.lr-pn-b .ico{width:15px;height:15px}
+.lr-strip{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--surface)}
+.lr-strip::-webkit-scrollbar{display:none}
+.lr-stagecard{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden;box-shadow:var(--shadow-sm)}
+.lr-ctl{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--surface);border-top:1px solid var(--line)}
+.lr-ctl .btn{height:38px;min-width:76px}
+.lr-ctl .btn.primary{min-width:120px}
+.lr-ctl .lr-icon{min-width:38px;width:38px;padding:0}
+.lr-prog{flex:1;min-width:0;display:grid;gap:6px;margin-right:8px}
+@media (max-width:640px){
+  .co-map,.pset-in{padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+  .lr-subbar{gap:8px;padding-inline:max(12px,env(safe-area-inset-left,0px))}
+  .lr-crumb{display:none}
+  .lr-pn-b span{display:none}.lr-pn-b{width:32px;padding:0;justify-content:center}
+  .lr-ctl{flex-wrap:wrap;padding:10px}
+  .lr-prog{flex:1 1 100%;margin:0 0 2px}
+  .lr-ctl .btn{flex:1;min-width:0;padding-inline:8px}
+  .lr-ctl .lr-icon{flex:none}
+  .lr-ctl .btn.primary{flex:1.6;min-width:0}
+}
+
 /* ---------- home page ----------
    Direction: ink wires on dot-grid paper. The one signature is the ink wire, the curved reference arrow from the memory view:
    it joins code to memory in the hero, boxes in the workflow canvas, and the steps of a lesson. Everything else stays quiet. */
@@ -104,21 +175,8 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .btn-primary.big .ico,.link-arrow .ico,#use-go .ico{transition:transform .15s var(--ease)}
 .btn-primary.big:hover .ico,.link-arrow:hover .ico,#use-go:hover .ico{transform:translateX(2px)}
 
-/* floating navigation (home only) */
-.hnav,.hnav-menu{display:none}
-body[data-mode="home"] .app{position:relative;grid-template-rows:minmax(0,1fr)}
-body[data-mode="home"] .top{position:fixed;z-index:30;top:12px;left:50%;transform:translateX(-50%);width:min(1176px,calc(100% - 24px));min-height:60px;padding:8px 8px 8px 16px;flex-wrap:nowrap;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:box-shadow .2s var(--ease),background-color .2s var(--ease)}
-body.home-scrolled[data-mode="home"] .top{background:var(--surface);box-shadow:var(--shadow-md)}
-body[data-mode="home"] .hnav{display:flex;gap:4px;margin-left:16px}
-.hnav button{border:0;background:transparent;color:var(--ink-2);font-weight:500;font-size:14px;height:36px;padding:0 12px;border-radius:8px;transition:background-color .15s var(--ease),color .15s var(--ease)}
-.hnav button:hover{background:var(--raised);color:var(--ink)}
-.hnav .hnav-m{display:none}
-body[data-mode="home"] .trophies{display:none}
-body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
-.hnav-menu{width:40px;height:40px;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:0}
-
 /* hero */
-.hm-hero{padding:152px 0 96px;border-bottom:1px solid var(--line)}
+.hm-hero{padding:72px 0 80px;border-bottom:1px solid var(--line)}
 .hm-hero-top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:56px;align-items:center;margin-bottom:56px}
 .hm-kicker{display:flex;align-items:center;gap:10px;margin:0 0 20px;font-size:15px;color:var(--ink-2)}
 .hm-pulse{width:8px;height:8px;border-radius:50%;background:var(--ref);flex:none;animation:hm-pulse 1.8s var(--ease) infinite}
@@ -464,7 +522,6 @@ body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
   .hm-feat{gap:48px}
 }
 @media (max-width:960px){
-  body[data-mode="home"] .hnav button{padding:0 8px}
   .levels{grid-template-columns:1fr}
   .levels,.books{grid-template-columns:1fr}
   .hm-feat,.hm-feat.flip{grid-template-columns:minmax(0,1fr);gap:32px}
@@ -477,12 +534,6 @@ body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
   .foot-in{grid-template-columns:1fr 1fr 1fr}.foot-brand{grid-column:1 / -1}
 }
 @media (max-width:860px){
-  body[data-mode="home"] .hnav-menu{display:grid}
-  body[data-mode="home"] .hnav{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;margin:0;flex-direction:column;gap:2px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-md)}
-  body[data-mode="home"].menu-open .hnav{display:flex;animation:hm-menu .18s var(--ease) both}
-  body[data-mode="home"] .hnav button{height:44px;text-align:left;padding:0 12px;font-size:15px}
-  body[data-mode="home"] .hnav .hnav-m{display:block}
-  body[data-mode="home"] #acct .link-btn{display:none}
   .hm-flow-info{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
   .hm-node{width:min(260px,calc(100% - 48px))}
   .hm-uses{grid-template-columns:1fr}
@@ -492,8 +543,7 @@ body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
 @keyframes hm-menu{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (max-width:720px){
   .home-in{padding-inline:max(16px,env(safe-area-inset-left,0px))}
-  body[data-mode="home"] .top{top:8px;width:calc(100% - 16px);padding:8px 8px 8px 12px;gap:8px}
-  .hm-hero{padding:104px 0 64px}
+  .hm-hero{padding:40px 0 56px}
   .hm-h1{font-size:clamp(38px,11vw,52px);letter-spacing:-.03em}
   .hm-lede{font-size:16px}
   .hm-hero-top{margin-bottom:40px}
@@ -541,8 +591,6 @@ body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
   .hm-sdlist li button{grid-template-columns:minmax(0,1fr) 56px}.hm-sdlist .like{display:none}
 }
 @media (max-width:400px){
-  body[data-mode="home"] .brand-name{display:none}
-  body[data-mode="home"] #acct .btn-primary.sm{white-space:nowrap}
 }
 @media (max-width:360px){
   .hm-h1{font-size:34px}
@@ -550,7 +598,7 @@ body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
   .hm-judge-ctl{flex-wrap:wrap}
 }
 @media (prefers-reduced-motion: reduce){
-  .rise,.hm-ink,.hm-pulse,.hm-link path.draw,body[data-mode="home"].menu-open .hnav{animation:none}
+  .rise,.hm-ink,.hm-pulse,.hm-link path.draw{animation:none}
   .reveal,.reveal:not(.in){opacity:1;transform:none;transition:none}
   .hm-steps li::before,.fa-wire,.p-wire path,#demo-svg [data-at]{transition:none}
   .hm-steps.reveal:not(.in) li::before{transform:none}
@@ -774,8 +822,10 @@ body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
 .ed-view .ln .here{color:var(--ref);font-weight:500}
 .ed-view .ln.err{background:var(--bad-soft);box-shadow:inset 3px 0 0 var(--bad)}
 .ed-foot{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line);flex-wrap:wrap;align-items:center}
-.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;font-weight:500}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.btn:hover:not([disabled]){background:var(--raised)}
 .btn.primary{background:var(--ref);color:var(--on-ref);border-color:var(--ref)}
+.btn.primary:hover:not([disabled]){background:var(--ref-hover);border-color:var(--ref-hover)}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .ed-note{font-size:12px;color:var(--muted)}
 
@@ -983,19 +1033,6 @@ body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
 .ed-body,.ed-view{min-height:200px}
 @media (max-width:1100px) and (min-width:761px){.ed{min-height:600px}}
 
-/* header: tidy at tablet and phone widths */
-@media (max-width:900px){.brand-name{display:none}.top{gap:10px}}
-@media (max-width:600px){
-  .top{row-gap:8px;padding-block:8px}
-  .brand{padding:6px;margin:-6px 0 -6px -6px}
-  .brand-mark{width:28px;height:28px;font-size:13px}
-  .tabs,.modes{order:5;flex:1 1 45%}
-  .tabs .tab,.modes .tab{flex:1;min-height:40px;padding:6px 8px}
-  #acct .link-btn{display:none}
-  #acct .btn-primary.sm,.trophies,#pr-blank{min-height:40px}
-  #auth-switch button{padding:10px 4px;margin:-10px 0}
-}
-
 /* output-checked beginner problems */
 .prob-want{font-size:13px;color:var(--muted)}
 .prob-want pre{margin:4px 0 0;font:500 13px var(--f-mono);background:var(--code-bg);color:var(--ink);padding:8px 10px;border-radius:8px;white-space:pre-wrap}
@@ -1005,12 +1042,6 @@ body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
 .java-soon{margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--ink);background:var(--val-bg);border:1px solid var(--val-stroke);border-radius:8px;padding:8px 10px}
 .demo-head{margin:10px 0 2px;padding:4px 10px;font:500 12px var(--f-body);color:var(--muted);border-top:1px dashed var(--line)}
 .ln.demo:not(.active):not(.err){opacity:.6}
-/* The home and login pages are a landing page: the language and mode tabs appear once you are in the course. */
-body[data-mode="home"] .top .tabs,body[data-mode="home"] .top .modes,
-body[data-mode="auth"] .top .tabs,body[data-mode="auth"] .top .modes,
-body[data-mode="home"] #pr-blank,body[data-mode="auth"] #pr-blank{display:none}
-body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:inline}
-
 /* ---------- practice views: list (problem set), solve (one problem), debug (stepping), play (free editor) ---------- */
 .practice.view-list{display:block;overflow:auto;padding:0}
 .practice.view-list>:not(.pset){display:none!important}
@@ -1018,7 +1049,9 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .practice:not(.view-solve) .desc{display:none}
 .practice:not(.view-play) .lib,.practice:not(.view-play) .lib-scrim,.practice:not(.view-play) .lib-toggle{display:none!important}
 .practice.view-solve .pv,.practice.view-solve .side,.practice.view-solve .ed-head{display:none}
-.practice.view-solve{grid-template-columns:minmax(340px,1fr) minmax(0,1.2fr)}
+.practice.view-solve{grid-template-columns:minmax(360px,1fr) minmax(0,1.25fr);gap:0;padding:0}
+.practice.view-solve>.panel{border-radius:0;border-width:0}
+.practice.view-solve .ed{border-left:1px solid var(--line)}
 .practice.view-solve .desc{grid-column:1;grid-row:1}
 .practice.view-solve .ed{grid-column:2;grid-row:1}
 .practice.view-debug{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(300px,350px)}
@@ -1032,9 +1065,10 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 }
 
 /* problem set */
-.pset-in{max-width:1000px;margin:0 auto;padding:28px 20px 64px}
-.pset h1{font:500 28px var(--f-body);margin:0 0 6px}
-.pset-sub{color:var(--muted);margin:0;max-width:62ch;line-height:1.55}
+/* list pages (course map, problems, system design) share one header: big title, one lede, actions on the right */
+.pset-in{max-width:1120px;margin:0 auto;padding:40px max(24px,env(safe-area-inset-right,0px)) 80px max(24px,env(safe-area-inset-left,0px))}
+.pset-in h1,.co-h1{font:500 clamp(30px,3.6vw,44px)/1.08 var(--f-serif);letter-spacing:-.025em;margin:0 0 10px;text-wrap:balance}
+.pset-sub{color:var(--ink-2);margin:0;max-width:62ch;font-size:16px;line-height:1.6}
 .pset-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap}
 .pset-prog{display:grid;gap:6px;font-size:13px;color:var(--muted);min-width:190px}
 .pset-prog b{color:var(--ink);font-size:18px}
@@ -1043,7 +1077,7 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .pset-filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:20px 0 4px}
 .pset-filters .chip{padding:4px 12px;font-size:13px}
 .pset-filters .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
-.pset-level{font:500 15px var(--f-body);color:var(--muted);margin:28px 0 10px}
+.pset-level{font:500 22px var(--f-serif);letter-spacing:-.01em;color:var(--ink);margin:40px 0 12px}
 .pset-topic{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
 .pset-th{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pset-th h3{margin:0;font:500 15px var(--f-body);flex:1;min-width:140px}
@@ -1060,7 +1094,6 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .st.ok{background:var(--good);border-color:var(--good);color:#fff}
 .pset-empty{color:var(--muted);padding:20px 0}
 @media (max-width:640px){
-  .pset-in{padding:20px 12px 48px}
   .pset-row{grid-template-columns:22px minmax(0,1fr) auto;row-gap:2px}
   .pset-row .ps{grid-column:2;grid-row:2}
   .pset-row .lvl{grid-column:3;grid-row:1}
@@ -1069,8 +1102,8 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 
 /* one problem */
 .desc{display:flex;flex-direction:column;overflow:hidden}
-.desc-nav{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
-.desc-nav .link-btn{color:var(--ref);padding:4px 6px}
+.desc-nav{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 12px 0 14px;border-bottom:1px solid var(--line)}
+.desc-nav .link-btn{color:var(--ink);padding:6px 8px;margin-left:-6px}
 .ghost.sm{padding:1px 12px;font-size:17px;line-height:1.4}
 .ghost.sm:disabled{opacity:.4}
 .desc-tabs{display:flex;gap:2px;padding:4px 10px 0;border-bottom:1px solid var(--line)}
@@ -1078,7 +1111,7 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .desc-tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ref)}
 .desc-body{flex:1;min-height:0;overflow:auto;padding:16px 20px 24px;display:flex;flex-direction:column;gap:12px}
 .desc-body>.btn{align-self:flex-start}
-.desc-title{font:500 20px var(--f-body);margin:0}
+.desc-title{font:500 clamp(22px,2vw,26px)/1.2 var(--f-serif);letter-spacing:-.015em;margin:0}
 .desc-story p{margin:0 0 8px;line-height:1.6;white-space:pre-line;font-size:15px}
 .ex{border-left:3px solid var(--line);padding:2px 0 2px 12px;display:grid;gap:4px}
 .ex-h{font-weight:500;font-size:14px}
@@ -1128,17 +1161,35 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-like{font-weight:400;color:var(--muted);font-size:13px}
 .sd-row .lvl{justify-self:end;font-size:13px;font-weight:500;color:var(--ref)}
 .sd-row .lvl.soon{color:var(--muted);font-weight:400}
-.sd.view-prob{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr);gap:12px;padding:12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));min-height:0}
+/* one System Design page: a sub bar across the top, the simulation on the left (title, mode, chapters,
+   the diagram with its controls attached, then what is happening), and the lesson to read on the right */
+.sd.view-prob{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(380px,1fr);grid-template-rows:auto minmax(0,1fr);min-height:0;background:var(--bg)}
+.sd-sub{grid-column:1 / -1}
 .sd-sim,.sd-walk{display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.sd-sim{overflow:auto}
-.sd-sim>*{flex:none}
-.sd-head{padding:12px 16px 0;display:grid;gap:4px}
-.sd-meta{font-size:13px;color:var(--muted)}
-.sd-sum{margin:4px 0 0;color:var(--ink-2);line-height:1.55;max-width:72ch}
-.sd-scen{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px 0}
+.sd-sim{overflow:auto;padding:20px 20px 32px max(20px,env(safe-area-inset-left,0px));scroll-padding-top:12px}
+.sd-sim>*,.sd-watch-wrap>*{flex:none}
+.sd-watch-wrap{display:flex;flex-direction:column}
+.sd-walk{margin:0;border-radius:0;border-width:0 0 0 1px;background:var(--surface)}
+.sd-head{display:grid;gap:6px;max-width:80ch}
+.sd-head .desc-title{font:500 clamp(22px,2.2vw,28px)/1.2 var(--f-serif);letter-spacing:-.015em}
+.sd-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:13px;color:var(--muted)}
+.sd-lv{font-weight:500}.sd-lv-easy{color:var(--good)}.sd-lv-medium{color:var(--val-stroke)}.sd-lv-hard{color:var(--bad)}
+.sd-sum{margin:2px 0 0;color:var(--ink-2);font-size:15px;line-height:1.6}
+.sd-stagecard{margin-top:12px}
+.sd-stagecard .sd-canvas{margin:0;border:0;border-radius:0}
+.sd-prog{display:block;height:6px;border-radius:3px;background:var(--depth);overflow:hidden}
+.sd-prog i{display:block;height:100%;width:0;background:var(--ref);border-radius:3px;transition:width .35s var(--ease)}
+.sd-prog-t{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sd-prog-t b{color:var(--ink);font-weight:500}
+.sd-scen{display:flex;flex-wrap:wrap;gap:6px;padding:14px 0 0}
+.sd-watch-wrap .sd-chapters{margin:14px 0 0}
+.sd-watch-wrap .sd-wf-card{margin-left:0;margin-right:0}
+/* the playground and labs keep their own 16px side margins; line them up with the title */
+@media (min-width:981px){.sd-sim>.sd-playground{margin-inline:-16px}}
+@media (max-width:640px){.sd-watch-wrap .sd-chapters{margin:12px 0 0}}
 .sd-scen .chip{font-size:13px;padding:4px 12px}
 .sd-canvas{position:relative;margin:12px 16px 0;border:1px solid var(--line);border-radius:12px;background:var(--canvas);flex:none}
-.sd-svg{display:block;width:100%;height:auto;max-height:50vh}
+.sd-svg{display:block;width:100%;height:auto;max-height:max(300px,calc(100vh - 470px))}
 .sd-hint{margin:0;padding:0 12px 8px;font-size:12px;color:var(--muted)}
 .sd-edge{stroke:var(--depth);stroke-width:1.5;transition:stroke .3s var(--ease)}
 .sd-edge.used{stroke:color-mix(in srgb,var(--ref) 40%,var(--depth))}
@@ -1217,16 +1268,14 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-note-h span{font:400 11px var(--f-mono);color:var(--muted)}
 .sd-note-h .link-btn{margin-left:auto;padding:2px 6px;font-size:13px;color:var(--ref)}
 .sd-note p{margin:6px 0 0;font-size:13px;line-height:1.55;color:var(--ink-2)}
-.sd-cap{padding:12px 16px 0;min-height:112px}
+.sd-cap{padding:16px 2px 0;min-height:112px}
 .sd-count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .sd-count b{color:var(--ink);font-weight:500}
 .sd-hop{color:var(--ref);font-weight:500}
 .sd-cap p{margin:6px 0 0;font-size:15px;line-height:1.6;max-width:76ch}
 .sd-cap .sd-done{font-size:14px;color:var(--good);background:var(--good-soft);border-radius:8px;padding:8px 10px}
 .sd-code{margin:8px 0 0;font:500 12.5px/1.6 var(--f-mono);background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
-.sd-ctl{display:flex;gap:8px;padding:12px 16px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);margin-top:12px}
-.sd-ctl .btn{min-width:84px}
-.sd-steps{list-style:none;margin:0;padding:12px 16px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px}
+.sd-steps{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px}
 .sd-steps button{width:100%;display:flex;gap:8px;align-items:center;text-align:left;border:1px solid transparent;background:transparent;border-radius:8px;padding:5px 8px;font:500 12px var(--f-mono);color:var(--muted)}
 .sd-steps button:hover{background:var(--raised);color:var(--ink)}
 .sd-steps li.done button{color:var(--ink-2)}
@@ -1235,8 +1284,9 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-steps li.done .sd-n{border-color:var(--ref);color:var(--ref)}
 .sd-steps li.on .sd-n{background:var(--ref);border-color:var(--ref);color:var(--on-ref)}
 .sd-steps code,.sd-steps b{font:inherit}
-.sd-walk .desc-tabs{overflow-x:auto;flex:none}
-.sd-walk .desc-tabs button{white-space:nowrap;padding:8px 10px}
+.sd-walk .desc-tabs{overflow-x:auto;flex:none;scrollbar-width:none;padding:0 12px;min-height:48px;align-items:stretch}
+.sd-walk .desc-tabs button{white-space:nowrap;padding:0 10px}
+.sd-walk .desc-body{padding:20px 24px 40px;font-size:15px}
 .sd-body{gap:10px}
 .sd-body p{margin:0;line-height:1.65}
 .sd-body code{font:500 12.5px var(--f-mono);background:var(--code-bg);border-radius:4px;padding:1px 4px}
@@ -1288,26 +1338,25 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-qa details{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .sd-qa summary{cursor:pointer;font-weight:500;line-height:1.5}
 .sd-qa details p{margin-top:6px;color:var(--ink-2);font-size:14px}
-body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:none}
-@media (max-width:1100px){.sd.view-prob{grid-template-columns:minmax(0,1fr) minmax(320px,.9fr)}}
+@media (max-width:1100px){.sd.view-prob{grid-template-columns:minmax(0,1fr) minmax(320px,.9fr)}.sd-sim{padding-inline:16px}}
 @media (max-width:980px){
-  .sd.view-prob{display:flex;flex-direction:column;overflow:auto;padding:10px;gap:10px}
+  .sd.view-prob{display:flex;flex-direction:column;overflow:auto;gap:0}
   .sd-sim,.sd-walk{flex:none;overflow:visible}
+  .sd-sim{padding:16px max(12px,env(safe-area-inset-right,0px)) 20px max(12px,env(safe-area-inset-left,0px))}
+  .sd-walk{border-width:1px 0 0}
+  .sd-walk .desc-body{padding:16px}
   .sd-walk .desc-body{overflow:visible}
 }
 @media (max-width:640px){
   .sd-row{grid-template-columns:22px minmax(0,1fr) auto;row-gap:2px}
   .sd-row .ps{grid-column:2;grid-row:2}
   .sd-row .lvl{grid-column:3;grid-row:1}
-  .sd-head,.sd-scen,.sd-cap{padding-left:12px;padding-right:12px}
-  .sd-canvas{margin:10px 8px 0;overflow-x:auto}
+  .sd-cap{padding-inline:2px}
+  .sd-canvas{overflow-x:auto}
   .sd-svg{min-width:640px;max-height:none}
   .sd-stage{min-width:640px}
   .sd-hint{padding:6px 8px;position:sticky;left:0;max-width:calc(100vw - 40px)}
   .sd-clock{display:none}
-  .sd-ctl{padding:12px;justify-content:stretch}
-  .sd-ctl .btn{flex:1;min-width:0;padding:10px 6px}
-  .sd-steps{padding:0 12px 12px}
   .sd-note{position:static;width:auto;margin:8px;box-shadow:none}
 }
 @media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}.sd-top{transition:none}.sd-node.hot .sd-spin{animation:none}}
@@ -1365,9 +1414,12 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 .sd-opt.picked{box-shadow:0 0 0 2px var(--ref)}
 .sd-yours{margin-left:auto;font:500 11px var(--f-body);color:var(--ref)}
 /* System Design playground: the student drives the traffic */
-.sd-mode{display:flex;gap:4px;margin:12px 16px 0;padding:4px;border-radius:12px;background:var(--raised);width:max-content;max-width:calc(100% - 32px);flex-wrap:wrap}
-.sd-mode button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font:500 14px var(--f-body);color:var(--ink-2)}
-.sd-mode button[aria-selected="true"]{background:var(--surface);color:var(--ref);box-shadow:0 2px 0 var(--depth)}
+.sd-mode{display:flex;gap:2px;margin:16px 0 0;padding:3px;border-radius:11px;background:var(--raised);width:max-content;max-width:100%;flex-wrap:wrap}
+.sd-mode button{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;border-radius:8px;height:34px;padding:0 14px;font:500 14px var(--f-body);color:var(--muted)}
+.sd-mode button:hover{color:var(--ink)}
+.sd-mode button .ico{width:15px;height:15px}
+.sd-mode button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
+.sd-mode button[aria-selected="true"] .ico{color:var(--ref)}
 .sd-playground{padding:0 0 16px}
 .pl-intro{margin:12px 16px 0;font-size:15px;line-height:1.6;color:var(--ink-2);max-width:76ch}
 .pl-goals{margin:10px 16px 0;padding:10px 12px;border:1.5px solid var(--val-stroke);border-radius:12px;background:var(--val-bg)}
@@ -1424,7 +1476,7 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 .sd-node.pl-sel .sd-box{stroke:var(--ref);stroke-width:3}
 @keyframes pl-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
 @media (prefers-reduced-motion: reduce){.sd-node.pl-over .sd-top{animation:none}}
-@media (max-width:640px){.sd-mode{margin:10px 8px 0;max-width:calc(100% - 16px)}.sd-mode button{padding:7px 10px;font-size:13px}
+@media (max-width:640px){.sd-mode{width:100%}.sd-mode button{flex:1;justify-content:center}.sd-mode button{padding:7px 10px;font-size:13px}
   .pl-intro,.pl-goals,.pl-ctl,.pl-box,.pl-charts,.pl-log{margin-left:12px;margin-right:12px}.pl-rps b{min-width:0}}
 
 /* ---------- System Design walkthrough: expert depth ---------- */
@@ -1473,9 +1525,9 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 /* ---------- Courses: chapter map and the lesson stage (10a-course.js) ---------- */
 .course{min-height:0;overflow:auto;background:var(--bg)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.co-map{max-width:1120px;margin:0 auto;padding:32px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px))}
+.co-map{max-width:1120px;margin:0 auto;padding:40px max(24px,env(safe-area-inset-right,0px)) 80px max(24px,env(safe-area-inset-left,0px))}
 .co-kicker{margin:0;font:500 13px var(--f-body);color:var(--ref)}
-.co-h1{font:500 clamp(28px,4vw,44px)/1.1 var(--f-serif);letter-spacing:-.02em;margin:6px 0 10px;max-width:20ch}
+.co-h1{margin-top:6px;max-width:20ch}
 .co-lede{margin:0;max-width:64ch;font-size:16px;line-height:1.6;color:var(--ink-2)}
 .co-map-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:20px}
 .co-progress{font-size:13px;color:var(--muted)}
@@ -1513,17 +1565,31 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 .co-soon{color:var(--muted);font-weight:400}
 
 .co-lesson{display:flex;flex-direction:column;min-height:100%}
-.co-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px max(16px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
-.co-crumb{font-size:13px;color:var(--muted)}
 .co-crumb-book{color:var(--muted)}
-.btn.sm{padding:5px 10px;font-size:13px}
-.co-lhead{padding:8px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));max-width:1180px}
-.co-title{margin:4px 0 8px;font:500 clamp(24px,3vw,34px)/1.15 var(--f-serif);letter-spacing:-.015em}
-.co-idea{margin:0;font-size:16px;line-height:1.6;color:var(--ink);max-width:90ch}
-.co-idea-h{display:inline-block;margin-right:8px;font:500 12px var(--f-body);color:var(--ref);background:var(--ref-soft);border-radius:6px;padding:2px 8px;vertical-align:2px}
-.co-grid{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(0,1.4fr);gap:16px;padding:16px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));align-items:start;flex:1}
-.co-left,.co-right{min-width:0;display:grid;gap:12px}
-.co-right{position:sticky;top:8px}
+.co-lhead{display:grid;gap:6px}
+.co-title{margin:0;font:500 clamp(22px,2.3vw,30px)/1.2 var(--f-serif);letter-spacing:-.015em;text-wrap:balance}
+.co-idea{margin:2px 0 0;font-size:15px;line-height:1.6;color:var(--ink-2);max-width:70ch}
+.co-idea-h{display:inline-block;margin-right:8px;font:500 12px var(--f-body);color:var(--ref);background:var(--ref-soft);border-radius:6px;padding:2px 8px;vertical-align:1px}
+.co-grid{display:grid;grid-template-columns:minmax(360px,1fr) minmax(0,1.45fr);gap:20px;padding:20px max(20px,env(safe-area-inset-right,0px)) 32px max(20px,env(safe-area-inset-left,0px));align-items:start;flex:1;width:100%;max-width:1640px;margin:0 auto}
+.co-left,.co-right{min-width:0;display:grid;gap:16px}
+.co-right{position:sticky;top:20px}
+.co-codecard{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.co-codecard .co-views{display:flex;width:100%;gap:0;padding:0 8px;background:transparent;border-radius:0;border-bottom:1px solid var(--line)}
+.co-codecard .co-views button{position:relative;border-radius:0;padding:10px 10px;background:transparent!important;box-shadow:none!important}
+.co-codecard .co-views button[aria-selected="true"]{color:var(--ink)}
+.co-codecard .co-views button[aria-selected="true"]::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--ref)}
+.co-codecard .co-code{border:0;border-radius:0}
+.co-codecard .co-tries{border-radius:0;justify-self:stretch;padding:8px 10px;background:var(--bg);border-top:1px solid var(--line);align-items:center}
+.lr-stagecard .co-stage{border:0;border-radius:0}
+.lr-stagecard .co-out{display:flex;gap:12px;align-items:baseline;border:0;border-top:1px solid var(--line);border-radius:0;padding:8px 14px}
+.lr-stagecard .co-out pre{margin:0;flex:1;min-width:0}
+.lr-stagecard .co-svg{max-height:calc(100vh - 340px);min-height:220px}
+.lr-strip .co-topic{position:relative;flex:none;border:0;border-radius:0;background:transparent;padding:12px 10px;font-size:13.5px;color:var(--muted);white-space:nowrap}
+.lr-strip button.co-topic:hover{background:transparent;color:var(--ink)}
+.lr-strip .co-topic.done{background:transparent;color:var(--ink-2)}
+.lr-strip .co-topic.on{background:transparent;color:var(--ink)}
+.lr-strip .co-topic.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--ref)}
+.lr-strip .co-topic.soon{border:0;color:color-mix(in srgb,var(--muted) 70%,transparent)}
 .co-tries{display:flex;flex-wrap:wrap;gap:4px;padding:2px;background:var(--raised);border-radius:10px;justify-self:start}
 .co-tries button{border:0;background:transparent;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:500;color:var(--muted)}
 .co-tries button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
@@ -1541,7 +1607,7 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 .co-ln.is-err .co-tag{color:var(--bad)}
 .co-tag.nx{color:var(--ref)}
 .tok-type{color:var(--ref)}
-.co-cap{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px 16px;font-size:15px;line-height:1.6;min-height:120px}
+.co-cap{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;font-size:15px;line-height:1.6;min-height:120px}
 .co-cap p{margin:6px 0 0}
 .co-cap code,.co-idea code,.co-analogy code{font:500 .88em var(--f-mono);background:var(--code-bg);border-radius:4px;padding:0 4px}
 .co-step-h{font:500 13px var(--f-body);color:var(--muted)}
@@ -1615,16 +1681,19 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 .co-out pre{margin:2px 0 0;font:400 13.5px/1.6 var(--f-mono);white-space:pre-wrap;min-height:22px}
 .co-out mark{background:var(--hl);color:inherit;border-radius:3px}
 .co-out-empty{color:var(--muted);font-family:var(--f-body);font-size:13px}
-.co-steps{list-style:none;margin:0;padding:0 2px;display:flex;flex-wrap:wrap;gap:4px}
-.co-steps button{width:22px;height:8px;border:0;border-radius:4px;background:var(--depth);padding:0}
+.co-steps{list-style:none;margin:0;padding:0;display:flex;gap:3px}
+.co-steps li{flex:1;min-width:3px;display:flex}
+.co-steps button{flex:1;height:6px;border:0;border-radius:3px;background:var(--depth);padding:0}
 .co-steps li.done button{background:color-mix(in srgb,var(--ref) 45%,var(--depth))}
 .co-steps li.on button{background:var(--ref)}
 .co-ctl{align-items:center}
-.co-count{margin-right:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.co-count{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .co-count b{color:var(--ink);font-weight:500}
 @media (max-width:980px){
-  .co-grid{grid-template-columns:1fr}
-  .co-right{position:static;order:-1}
+  .co-grid{grid-template-columns:1fr;padding:16px max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px));gap:14px}
+  .co-left{display:contents}
+  .co-lhead{order:1}.co-right{order:2;position:static}.co-cap{order:3}.co-codecard{order:4}
+  .lr-stagecard .co-svg{max-height:none}
   .co-books{grid-template-columns:1fr}
   .co-code{max-height:none}
 }
@@ -1633,7 +1702,6 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
   .co-crumb-book{display:none}
   .co-stage{overflow-x:auto}
   .co-svg{min-width:560px;max-height:none}
-  .co-count{width:100%}
 }
 @media (prefers-reduced-motion: reduce){.co-svg .born,.co-slot.flash,.co-wire.draw{animation:none}.co-wire.draw{stroke-dashoffset:0}}
 /* course map: topic chips and search */
@@ -1655,8 +1723,6 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .co-books-h{grid-column:1/-1;margin:0;font:500 20px var(--f-serif)}
 .co-books{margin-top:48px}
 /* lesson view */
-.co-strip{padding:10px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
-.co-strip .co-topic{font-size:12.5px;padding:3px 10px}
 .co-topicname{margin:6px 0 0;font:500 13px var(--f-body);color:var(--ref)}
 .co-views{display:flex;gap:2px;padding:2px;background:var(--raised);border-radius:10px;justify-self:start;flex-wrap:wrap}
 .co-views button{border:0;background:transparent;border-radius:8px;padding:6px 12px;font-size:13.5px;font-weight:500;color:var(--muted)}
@@ -1883,21 +1949,21 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
       <button type="button" data-nav="map">Course map</button>
       <button type="button" class="hnav-m" data-go="login">Log in</button>
     </nav>
+    <nav class="modes" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" data-mode="lesson" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Lessons</span></button>
+      <button class="tab" role="tab" data-mode="practice" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Practice</span></button>
+      <button class="tab" role="tab" data-mode="design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg><span>System Design</span></button>
+    </nav>
+    <span class="spacer"></span>
     <div class="tabs" role="tablist" aria-label="Language">
       <button class="tab" role="tab" id="tab-py" data-lang="py">Python</button>
       <button class="tab" role="tab" id="tab-java" data-lang="java">Java</button>
     </div>
-    <div class="modes" role="tablist" aria-label="Mode">
-      <button class="tab" role="tab" data-mode="lesson" aria-selected="true">Lessons</button>
-      <button class="tab" role="tab" data-mode="practice" aria-selected="false">Practice</button>
-      <button class="tab" role="tab" data-mode="design" aria-selected="false">System Design</button>
-    </div>
-    <span class="spacer"></span>
-    <button type="button" class="ghost" id="pr-blank" title="Open an empty editor to write your own code"><span class="long">Blank editor</span><span class="short">Blank</span></button>
+    <button type="button" class="ghost" id="pr-blank" title="Open an empty editor to write your own code"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="long">Blank editor</span></button>
+    <div class="trophies" title="Trophies earned" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span id="trophy-count">0</span></div>
     <div class="acct" id="acct"></div>
     <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
     <button type="button" class="hnav-menu" id="hnav-menu" aria-label="Menu" aria-expanded="false" aria-controls="hnav"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <div class="trophies" title="Trophies earned" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span id="trophy-count">0</span></div>
   </header>
 
 
@@ -4448,46 +4514,51 @@ function coRenderLesson(){
   const prev = all[i-1], next = all[i+1];
   const root = $('#course');
   root.innerHTML = `<div class="co-lesson">
-    <div class="co-bar">
-      <button type="button" class="link-btn" id="co-back">← All chapters</button>
-      <span class="co-crumb">Chapter ${esc(c.chapter)} · ${esc(c.title)} <span class="co-crumb-book">· ${esc(c.book)}</span></span>
+    <div class="lr-subbar">
+      <button type="button" class="lr-back" id="co-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>All chapters</button>
+      <span class="lr-crumb">Chapter ${esc(c.chapter)} · ${esc(c.title)} <span class="co-crumb-book">· ${esc(c.book)}</span></span>
       <span class="spacer"></span>
-      ${prev ? `<button type="button" class="btn sm" id="co-prev" title="${esc(prev.l.title)}">Previous lesson</button>` : ''}
-      ${next ? `<button type="button" class="btn sm" id="co-next-lesson" title="${esc(next.l.title)}">Next lesson</button>` : ''}
+      <div class="lr-pn">
+        ${prev ? `<button type="button" class="lr-pn-b" id="co-prev" title="${esc(prev.l.title)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Previous</span></button>` : ''}
+        ${next ? `<button type="button" class="lr-pn-b" id="co-next-lesson" title="${esc(next.l.title)}"><span>Next lesson</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}
+      </div>
     </div>
-    <nav class="co-strip" aria-label="Topics in this chapter">${c.lessons.map(x=>`<button type="button" class="co-topic${x.id===l.id?' on':''}${coDone(x.id)?' done':''}" data-lesson="${esc(x.id)}">${esc(x.name || x.title)}</button>`).join('')}${c.planned.filter(nm=>!c.lessons.some(x=>(x.name||x.title)===nm)).map(nm=>`<span class="co-topic soon">${esc(nm)}</span>`).join('')}</nav>
-    <header class="co-lhead">
-      ${l.name ? `<p class="co-topicname">${esc(l.name)}</p>` : ''}
-      <h1 class="co-title">${esc(l.title)}</h1>
-      <p class="co-idea"><span class="co-idea-h">The big idea</span>${coFmt(l.idea)}</p>
-    </header>
+    <nav class="co-strip lr-strip" aria-label="Topics in this chapter">${c.lessons.map(x=>`<button type="button" class="co-topic${x.id===l.id?' on':''}${coDone(x.id)?' done':''}" data-lesson="${esc(x.id)}"${x.id===l.id?' aria-current="page"':''}>${coDone(x.id)?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>':''}${esc(x.name || x.title)}</button>`).join('')}${c.planned.filter(nm=>!c.lessons.some(x=>(x.name||x.title)===nm)).map(nm=>`<span class="co-topic soon">${esc(nm)}</span>`).join('')}</nav>
     <div class="co-grid">
       <div class="co-left">
-        <div class="co-views" role="tablist" aria-label="How to read the program">
-          <button type="button" role="tab" data-view="code">Code</button>
-          <button type="button" role="tab" data-view="both">Code + plain English</button>
-          <button type="button" role="tab" data-view="flow">Flowchart</button>
+        <header class="co-lhead">
+          ${l.name ? `<p class="co-topicname">${esc(l.name)}</p>` : ''}
+          <h1 class="co-title">${esc(l.title)}</h1>
+          <p class="co-idea"><span class="co-idea-h">The big idea</span>${coFmt(l.idea)}</p>
+        </header>
+        <div class="co-codecard">
+          <div class="co-views" role="tablist" aria-label="How to read the program">
+            <button type="button" role="tab" data-view="code">Code</button>
+            <button type="button" role="tab" data-view="both">Code + plain English</button>
+            <button type="button" role="tab" data-view="flow">Flowchart</button>
+          </div>
+          <div class="co-code" id="co-code"></div>
+          ${l.try && l.try.length ? `<div class="co-tries" role="tablist" aria-label="Versions of the program"><span class="co-tries-h">Change the program</span><button type="button" role="tab" data-try="-1">Original</button>${l.try.map((t,j)=>`<button type="button" role="tab" data-try="${j}">${esc(t.label)}</button>`).join('')}</div>` : ''}
         </div>
-        <div class="co-code" id="co-code"></div>
-        ${l.try && l.try.length ? `<div class="co-tries" role="tablist" aria-label="Versions of the program"><span class="co-tries-h">Change the program:</span><button type="button" role="tab" data-try="-1">Original</button>${l.try.map((t,j)=>`<button type="button" role="tab" data-try="${j}">${esc(t.label)}</button>`).join('')}</div>` : ''}
         <div class="co-cap" id="co-cap" aria-live="polite"></div>
       </div>
       <div class="co-right">
-        <div class="co-stage" id="co-stage">
-          <div class="sd-floor" aria-hidden="true"></div>
-          <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
-          <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
+        <div class="lr-stagecard">
+          <div class="co-stage" id="co-stage">
+            <div class="sd-floor" aria-hidden="true"></div>
+            <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
+            <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
+          </div>
+          <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
+          <div class="lr-ctl co-ctl">
+            <div class="lr-prog"><span class="co-count" id="co-count"></span><ol class="co-steps" id="co-steps" aria-label="Steps"></ol></div>
+            <button type="button" class="btn lr-icon" id="co-restart" title="Restart" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+            <button type="button" class="btn" id="co-bk">Back</button>
+            <button type="button" class="btn" id="co-play">Play</button>
+            <button type="button" class="btn primary" id="co-fw">Start</button>
+          </div>
         </div>
-        <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
-        <ol class="co-steps" id="co-steps" aria-label="Steps"></ol>
       </div>
-    </div>
-    <div class="sd-ctl co-ctl">
-      <span class="co-count" id="co-count"></span>
-      <button type="button" class="btn" id="co-restart">Restart</button>
-      <button type="button" class="btn" id="co-bk">Back</button>
-      <button type="button" class="btn" id="co-play">Play</button>
-      <button type="button" class="btn primary" id="co-fw">Start</button>
     </div>
   </div>`;
   $('#co-back').onclick = ()=>{ co.view = 'map'; renderCourse(); };
@@ -5198,27 +5269,38 @@ function sdRenderProb(){
   const isC = sdIsC(), ready = sdCatalog().filter(c=>sdStore()[c.id]);
   const ri = ready.findIndex(c=>c.id===sd.id), num = sdCatalog().findIndex(c=>c.id===sd.id)+1;
   const stage = isC ? SD_STAGES.find(s=>s.id===P.stage) : null;
-  const meta = isC ? `Concept ${num} of ${SD_CONCEPT_CATALOG.length} · ${esc(stage ? stage.title : '')} · ${P.sim.length} chapters` : `${P.like?'like '+esc(P.like)+' · ':''}${esc(P.level)} · ${esc(P.focus)}`;
   const chips = isC
     ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s,j)=>`<li><button role="tab" class="${sd.seen[sd.id+'|'+j]?'done':''}" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}"><span class="sd-ch-n">${j+1}</span><span class="sd-ch-t">${esc(s.title)}</span></button></li>`).join('')}</ol>`
     : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s,j)=>`<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}">${esc(s.title)}</button>`).join('')}</div>`;
+  const crumb = isC ? `Concept ${num} of ${SD_CONCEPT_CATALOG.length} · ${esc(stage ? stage.title : '')}` : `Interview problem ${num} of ${SD_CATALOG.length}`;
+  const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc((P.level||'').toLowerCase())}">${esc(P.level)}</span>${P.like?`<span>like ${esc(P.like)}</span>`:''}<span>${esc(P.focus)}</span>`;
   root.innerHTML = `
-  <section class="panel sd-sim" aria-label="Simulation">
-    <div class="desc-nav"><button type="button" class="link-btn" id="sd-back">← All ${isC?'concepts':'problems'}</button><span class="spacer"></span>
-      <button type="button" class="ghost sm" id="sd-prev" ${ri>0?'':'disabled'} aria-label="Previous ${isC?'concept':'problem'}">‹</button><button type="button" class="ghost sm" id="sd-next" ${ri<ready.length-1?'':'disabled'} aria-label="Next ${isC?'concept':'problem'}">›</button></div>
-    <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><span class="sd-meta">${meta}</span><p class="sd-sum">${sdFmt(P.summary)}</p></div>
-    ${P.play || P.lab ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode!=='play'}">Watch a request, step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}">Run it yourself</button></div>` : ''}
+  <div class="lr-subbar sd-sub">
+    <button type="button" class="lr-back" id="sd-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>All ${isC?'concepts':'problems'}</button>
+    <span class="lr-crumb">${crumb}</span>
+    <span class="spacer"></span>
+    <div class="lr-pn">
+      <button type="button" class="lr-pn-b" id="sd-prev" ${ri>0?'':'disabled'} aria-label="Previous ${isC?'concept':'problem'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Previous</span></button>
+      <button type="button" class="lr-pn-b" id="sd-next" ${ri<ready.length-1?'':'disabled'} aria-label="Next ${isC?'concept':'problem'}"><span>Next ${isC?'concept':'problem'}</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+  <section class="sd-sim" aria-label="Simulation">
+    <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><p class="sd-meta">${facts}</p><p class="sd-sum">${sdFmt(P.summary)}</p></div>
+    ${P.play || P.lab ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode!=='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
     <div id="sd-playground" class="sd-playground" ${sd.mode==='play' && (P.play || P.lab) ? '' : 'hidden'}></div>
     <div class="sd-watch-wrap" ${sd.mode==='play' && (P.play || P.lab) ? 'hidden' : ''}>
     ${chips}
-    <div class="sd-canvas" id="sd-canvas"></div>
-    <div class="sd-cap" id="sd-cap" aria-live="polite"></div>
-    <div class="sd-ctl">
-      <button type="button" class="btn" id="sd-restart" title="Back to the start (R)">Restart</button>
-      <button type="button" class="btn" id="sd-bk" title="Back one step (Left arrow)">Back</button>
-      <button type="button" class="btn" id="sd-play" title="Play every step">Play</button>
-      <button type="button" class="btn primary" id="sd-fw" title="Next step (Right arrow)">Next</button>
+    <div class="lr-stagecard sd-stagecard">
+      <div class="sd-canvas" id="sd-canvas"></div>
+      <div class="lr-ctl sd-ctl">
+        <div class="lr-prog"><span class="sd-prog-t" id="sd-prog-t"></span><span class="sd-prog" aria-hidden="true"><i id="sd-prog-i"></i></span></div>
+        <button type="button" class="btn lr-icon" id="sd-restart" title="Back to the start (R)" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <button type="button" class="btn" id="sd-bk" title="Back one step (Left arrow)">Back</button>
+        <button type="button" class="btn" id="sd-play" title="Play every step">Play</button>
+        <button type="button" class="btn primary" id="sd-fw" title="Next step (Right arrow)">Next</button>
+      </div>
     </div>
+    <div class="sd-cap" id="sd-cap" aria-live="polite"></div>
     <ol class="sd-steps" id="sd-steps"></ol>
     </div>
   </section>
@@ -5326,7 +5408,7 @@ function sdGo(k, animate){
     const nc = $('#sd-nextc'); if(nc) nc.onclick = ()=> sdOpen(nc.dataset.go);
     const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
   }
-  sdButtons(n);
+  sdButtons(n); sdProgress(n);
   $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask?'<span class="sd-q" title="A question to guess">?</span>':''}</button></li>`).join('');
   $('#sd-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ sdPause(); sdGo(+b.dataset.k, +b.dataset.k===sd.k+1); });
   sdReveal();
@@ -5354,11 +5436,13 @@ function sdBudget(S){
 }
 /* keep the diagram and the words about it on screen together */
 function sdReveal(){
-  const cap = $('#sd-cap'), cv = $('#sd-canvas'), pane = $('.sd-sim'); if(!cap || !cv || !pane || innerWidth<=980) return;
-  const pr = pane.getBoundingClientRect(), ctl = $('.sd-ctl').getBoundingClientRect().height;
+  const cap = $('#sd-cap'), cv = $('#sd-canvas'), pane = $('.sd-sim'); if(!cap || !cv || !pane || innerWidth<=980 || !sd.k) return;
+  const pr = pane.getBoundingClientRect(), ctl = 0;
   const top = cv.getBoundingClientRect().top - pr.top, bottom = cap.getBoundingClientRect().bottom - pr.top;
   if(bottom > pane.clientHeight - ctl) pane.scrollTop += Math.min(top - 8, bottom - (pane.clientHeight - ctl) + 8);
 }
+/* the bar under the diagram: how far through this chapter you are */
+function sdProgress(n){ const t = $('#sd-prog-t'), i = $('#sd-prog-i'); if(!t || !i) return; t.innerHTML = sd.k ? `Step <b>${sd.k}</b> of ${n}` : `${n} steps`; i.style.width = (n ? 100*sd.k/n : 0) + '%'; }
 function sdButtons(n){
   $('#sd-bk').disabled = sd.k===0 && !sd.pending; $('#sd-restart').disabled = sd.k===0 && !sd.pending;
   $('#sd-fw').disabled = sd.k===n || !!sd.pending;
@@ -6854,6 +6938,59 @@ function labPick(S, pool){
 function sdClockFmt(sec){ sec = Math.round(sec); if(sec < 60) return sec+' s'; if(sec < 3600) return Math.floor(sec/60)+' min'+(sec%60 ? ' '+(sec%60)+' s' : ''); if(sec < 86400) return (Math.round(sec/360)/10)+' hours'; return (Math.round(sec/8640)/10)+' days'; }
 /* test hook */
 window.LR_LAB = { state: ()=> lab.st[lab.kind], model: ()=> LABS[lab.kind].model(lab.st[lab.kind]), goals: ()=> ({...lab.goals[lab.kind]}), act: a=>{ LABS[lab.kind].act[a](lab.st[lab.kind]); labControls(); labRender(); }, set: (k,v)=>{ lab.st[lab.kind][k] = v; const L = LABS[lab.kind]; if(L.changed) L.changed(lab.st[lab.kind], k); labControls(); labRender(); }, tick: n=>{ for(let i=0;i<n;i++) LABS[lab.kind].tick(lab.st[lab.kind]); labRender(); } };
+
+/* 16-router.js: every page has its own address, so the browser's Back button works and a link can be shared.
+     #/                          home
+     #/learn/py                  the Python course map      #/learn/py/<lesson id>    one lesson
+     #/practice/py               the problem list           #/practice/py/<id>        one problem
+     #/practice/py/editor        the free editor
+     #/system-design/concepts    the concepts list          #/system-design/problems  the interview problems
+     #/system-design/<id>        one concept or problem
+   #/login and #/signup stay with 10-auth.js. The router wraps the render functions, so nothing else needs to know about it. */
+let routing = false;
+function routeNow(){
+  if(mode==='home') return '#/';
+  if(mode==='lesson') return '#/learn/' + lang + (co.view==='lesson' && co.id ? '/' + co.id : '');
+  if(mode==='practice'){
+    if(pr.view==='list') return '#/practice/' + lang;
+    if(pr.view==='play') return '#/practice/' + lang + '/editor';
+    const s = curSel(); return '#/practice/' + lang + (s && s.kind==='problem' ? '/' + s.id : '');
+  }
+  if(mode==='design') return sd.view==='prob' && sd.id ? '#/system-design/' + sd.id : '#/system-design/' + (sd.cat==='problems' ? 'problems' : 'concepts');
+  return null;
+}
+function routeSync(){
+  if(routing || mode==='auth') return;
+  const h = routeNow(); if(!h || h===location.hash || (h==='#/' && !location.hash)) return;
+  history.pushState(null, '', h);
+}
+function routeApply(h){
+  routing = true;
+  try{
+    let m;
+    if((m = h.match(/^#\/learn\/(py|java)(?:\/(.+))?$/))){
+      if(lang!==m[1]) setLang(m[1]);
+      if(m[2] && coFind(m[2])) coOpen(m[2]); else { co.view = 'map'; setMode('lesson'); }
+    } else if((m = h.match(/^#\/practice\/(py|java)(?:\/(.+))?$/))){
+      if(lang!==m[1]) setLang(m[1]);
+      if(m[2] && PROB_BY_ID[m[2]]) openProblem(m[2]);
+      else { pr.view = m[2]==='editor' ? 'play' : 'list'; setMode('practice'); }
+    } else if((m = h.match(/^#\/system-design(?:\/(.+))?$/))){
+      const x = m[1] || '';
+      if(mode!=='design') setMode('design');
+      if(SD_CONCEPTS[x] || SD_PROBLEMS[x]){ if(!(sd.view==='prob' && sd.id===x)) sdOpen(x); }
+      else { sd.cat = x==='problems' ? 'problems' : 'concepts'; sd.view = 'list'; renderDesign(); }
+    } else if(!/^#\/(login|signup)$/.test(h) && mode!=='home') setMode('home');
+  } finally { routing = false; }
+}
+[['setMode', setMode], ['renderCourse', renderCourse], ['renderPractice', renderPractice], ['renderDesign', renderDesign]].forEach(([name, fn])=>{
+  const wrapped = function(){ const r = fn.apply(this, arguments); routeSync(); return r; };
+  if(name==='setMode') setMode = wrapped; else if(name==='renderCourse') renderCourse = wrapped; else if(name==='renderPractice') renderPractice = wrapped; else renderDesign = wrapped;
+});
+window.addEventListener('popstate', ()=> routeApply(location.hash));
+/* open the page the address names, then keep the address tidy */
+if(location.hash && !/^#\/(login|signup)?$/.test(location.hash)) routeApply(location.hash);
+{ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); }
 })();
 </script>
 </body>
