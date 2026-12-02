@@ -7,3 +7,228 @@ level = "pro"
 book = "Fluent Python, ch. 6"
 about = "Variables are labels, not boxes. Two labels can sit on one object."
 planned = ["Two names, one list", "copy vs deepcopy", "is vs ==", "The mutable default trap", "Changing a list inside a function"]
+
+[[lesson]]
+id = "py-alias"
+name = "Two names, one list"
+title = "Does b = a copy the list?"
+idea = "No. `b = a` makes b point at the same list as a. Changing the list through either name changes it for both, because there is only one list."
+analogy = "Two people holding the same balloon string. If one lets air out, both balloons shrink, because there is one balloon."
+code = '''
+a = [1, 2, 3]
+b = a
+b.append(4)
+print(a)
+c = list(a)
+c.append(5)
+print(a, c)
+'''
+pseudo = ["Make a list; a points at it.", "b points at the same list.", "Add 4 through b.", "Show a.", "Make a new copy of the list; c points at it.", "Add 5 to the copy.", "Show a and c."]
+words = ["reference", "mutable", "copy"]
+recap = "On the stage, a and b had arrows to one list, so a showed the 4 added through b. `list(a)` built a second list, so appending to c left a alone."
+ask = [
+  {line = 4, q = "What will print(a) show?", options = ["[1, 2, 3]", "[1, 2, 3, 4]"], answer = 1, why = "a and b are the same list."},
+  {line = 7, q = "Did c.append(5) change a?", options = ["Yes", "No, c is a copy"], answer = 1, why = "list(a) made a new list."},
+]
+
+[lesson.step.2]
+talk = "I point at the same list as a."
+who = "b"
+say = "Look: two arrows, one list. Assignment never copies."
+
+[lesson.step.5]
+talk = "I point at a new list, a copy."
+who = "c"
+say = "`list(a)` (or `a.copy()` or `a[:]`) makes a separate list."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+x = [0]
+y = x
+y[0] = 9
+print(x)'''
+options = ["[0]", "[9]"]
+answer = 1
+why = ["Not quite. x and y are one list.", "Right. The change through y is seen through x."]
+
+[[lesson]]
+id = "py-deepcopy"
+name = "copy vs deepcopy"
+title = "Why does a copy still share the inner lists?"
+idea = "`copy.copy` (a shallow copy) makes a new outer list but its slots point at the same inner objects. `copy.deepcopy` copies the inner objects too."
+analogy = "Photocopying a folder's index page gives you a new page pointing to the same documents. A deep copy photocopies every document too."
+code = '''
+import copy
+grid = [[1, 2], [3, 4]]
+shallow = copy.copy(grid)
+deep = copy.deepcopy(grid)
+grid[0].append(99)
+print(shallow[0], deep[0])
+'''
+pseudo = ["Load the copy module.", "Make a grid: a list of two lists.", "Shallow copy: new outer list, same inner lists.", "Deep copy: everything is new.", "Add 99 to the grid's first row.", "Show the first row of each copy."]
+words = ["copy", "reference"]
+recap = "The stage showed shallow's slots pointing at the very same row lists as grid, while deep had its own rows. So the 99 appeared in shallow[0] but not in deep[0]."
+ask = [
+  {line = 3, q = "Does shallow get its own inner lists?", options = ["Yes", "No, it shares grid's"], answer = 1, why = "A shallow copy only copies the outer list."},
+  {line = 6, q = "What will be printed?", options = ["[1, 2, 99] [1, 2]", "[1, 2] [1, 2]"], answer = 0, why = "shallow shares the row that changed; deep does not."},
+]
+
+[lesson.step.3]
+talk = "A new outer list, but my arrows go to grid's rows."
+who = "shallow"
+say = "Follow the arrows: the row lists are shared."
+
+[lesson.step.4]
+talk = "New outer list and new rows."
+who = "deep"
+say = "`deepcopy` copies all the way down."
+
+[lesson.check]
+q = "After b = a[:] and a.append(1), does b change?"
+code = '''
+a = [[0]]
+b = a[:]
+a.append(1)'''
+options = ["Yes", "No"]
+answer = 1
+why = ["Not quite. append changed a's outer list, which b does not share.", "Right. a[:] copies the outer list."]
+
+[[lesson]]
+id = "py-is-eq"
+name = "is vs =="
+title = "Same value or same object?"
+idea = "`==` asks: do they hold equal values? `is` asks: are they the very same object? Two separate lists can be == but not is. Use `is` mainly for `x is None`."
+analogy = "Identical twins are equal in looks (==), but they are not the same person (is)."
+code = '''
+a = [1, 2]
+b = [1, 2]
+c = a
+print(a == b, a is b)
+print(a == c, a is c)
+x = None
+print(x is None)
+'''
+pseudo = ["Make a list; a points at it.", "Make another list with the same values.", "c points at a's list.", "Equal values? Same object?", "Equal values? Same object?", "x holds None.", "Is x None?"]
+words = ["identity", "reference"]
+recap = "a and b were two objects with equal contents: == True, is False. a and c were one object: both True. `x is None` is the standard way to check for None."
+ask = [
+  {line = 4, q = "What will a is b be?", options = ["True", "False"], answer = 1, why = "Two separate lists, even if they look the same."},
+  {line = 5, q = "What will a is c be?", options = ["True", "False"], answer = 0, why = "c = a made c point at the same list."},
+]
+
+[lesson.step.4]
+talk = "Printed: True False"
+who = "out"
+say = "Equal contents, but two arrows to two different lists."
+
+[lesson.step.5]
+talk = "Printed: True True"
+who = "out"
+say = "One list: equal to itself, and the same object."
+
+[lesson.check]
+q = "What is [] is []?"
+code = '''
+print([] is [])'''
+options = ["True", "False"]
+answer = 1
+why = ["Not quite. Each [] makes a new list.", "Right. Two new empty lists."]
+
+[[lesson]]
+id = "py-mutable-default"
+name = "The mutable default trap"
+title = "Why does my function remember old calls?"
+idea = "A default value is made once, when the def runs, not on every call. A list default is therefore shared by every call. Use `None` as the default and make a new list inside."
+analogy = "A shared lunchbox left by the door: everyone who forgets theirs takes the same one, and finds what the last person left in it."
+code = '''
+def add_bad(item, box=[]):
+    box.append(item)
+    return box
+
+def add_good(item, box=None):
+    if box is None:
+        box = []
+    box.append(item)
+    return box
+
+print(add_bad('a'), add_bad('b'))
+print(add_good('a'), add_good('b'))
+'''
+pseudo = ["Define add_bad, with an item and a box that defaults to a list:", "    Put the item in the box.", "    Give back the box.", "", "Define add_good, with an item and a box that defaults to None:", "    If no box was given:", "        Make a new empty box.", "    Put the item in the box.", "    Give back the box.", "", "Call add_bad twice and show both.", "Call add_good twice and show both."]
+words = ["mutable", "reference", "parameter"]
+recap = "Both add_bad calls got an arrow to the one default list made at line 1, so the second call found 'a' already inside, and both printed ['a', 'b']. add_good made a fresh list on each call. Rule: never use a list or dict as a default."
+ask = [
+  {line = 2, visit = 2, q = "Is box empty on the second call?", options = ["Yes", "No, it still has 'a'"], answer = 1, why = "The default list was made once and is shared."},
+  {line = 12, q = "What will add_good print?", options = ["['a'] ['b']", "['a', 'b'] ['a', 'b']"], answer = 0, why = "Each call makes a new list."},
+]
+
+[lesson.step."call.add_bad.2"]
+talk = "box points at the same list as last time."
+who = "box"
+say = "The default `[]` ran once, at def time. Every call shares it."
+
+[lesson.step."7"]
+talk = "I point at a brand new list."
+who = "box"
+say = "Making the list inside the function gives each call its own."
+
+[lesson.check]
+q = "What does the second call return?"
+code = '''
+def f(x, seen=[]):
+    seen.append(x)
+    return len(seen)
+f(1)
+f(2)'''
+options = ["1", "2"]
+answer = 1
+why = ["Not quite. The default list kept the 1.", "Right. Shared default list."]
+
+[[lesson]]
+id = "py-func-change-list"
+name = "Changing a list inside a function"
+title = "When does a function change my list, and when not?"
+idea = "Changing the list (append, item assignment) is seen by the caller. Assigning a new list to the parameter only moves the parameter's arrow; the caller's list stays the same."
+analogy = "Painting the house at the address you were given changes it for everyone. Writing a different address on your own note changes nothing at the old house."
+code = '''
+def change(items):
+    items.append('x')
+
+def replace(items):
+    items = ['new']
+
+data = ['a']
+change(data)
+replace(data)
+print(data)
+'''
+pseudo = ["Define change, which takes a list:", "    Add x to that list.", "", "Define replace, which takes a list:", "    Point the local name at a new list.", "", "Make a list.", "Run change on it.", "Run replace on it.", "Show the list."]
+words = ["reference", "mutable", "scope"]
+recap = "change followed the arrow and appended to the one list, so data gained 'x'. replace only moved its own items arrow to a new list inside its frame; that list vanished when the call ended. data is ['a', 'x']."
+ask = [
+  {line = 2, q = "Will data see the 'x'?", options = ["Yes", "No"], answer = 0, why = "items and data point at the same list."},
+  {line = 10, q = "What will be printed?", options = ["['a', 'x']", "['new']"], answer = 0, why = "replace only changed its local arrow."},
+]
+
+[lesson.step.5]
+talk = "My local items points at a new list now."
+who = "items"
+say = "Assigning moves only this frame's arrow. data still points at the old list."
+
+[lesson.step.10]
+talk = "Printed: ['a', 'x']"
+who = "out"
+say = "Mutating changes the shared list; reassigning does not."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+def f(n):
+    n = n + 1
+x = 5
+f(x)
+print(x)'''
+options = ["5", "6"]
+answer = 0
+why = ["Right. n = n + 1 only changes f's local n.", "Not quite. Assignment inside f does not reach x."]

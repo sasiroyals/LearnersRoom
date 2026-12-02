@@ -7,3 +7,212 @@ level = "oop"
 book = "Python Crash Course, ch. 10"
 about = "Programs save data to files and reuse code from modules."
 planned = ["Writing a file", "Reading a file", "with closes the file", "import a module", "dataclasses"]
+
+[[lesson]]
+id = "py-file-write"
+name = "Writing a file"
+title = "How do you save text so it outlives the program?"
+idea = "`open(name, 'w')` opens a file for writing (creating it, or emptying it if it exists). `f.write(text)` adds text; you add the newlines yourself. Close it when you are done."
+analogy = "Opening a notebook to a blank page, writing, then shutting it so the ink is saved."
+code = '''
+f = open('notes.txt', 'w')
+f.write('buy milk\n')
+f.write('call Sam\n')
+f.close()
+print(open('notes.txt').read())
+'''
+pseudo = ["Open notes.txt for writing.", "Write the first line.", "Write the second line.", "Close the file, which saves it.", "Open it again, read it all and show it."]
+words = ["file"]
+recap = "The stage showed f as a file object, open to write, and then closed. The text was saved on disk, so reading the file back gave both lines. 'w' always starts from empty; use 'a' to add to the end instead."
+ask = [
+  {line = 2, q = "Does write add a new line by itself?", options = ["Yes", "No, you write \\n yourself"], answer = 1, why = "write puts exactly the text you give it."},
+  {line = 4, q = "What happens if you open the same file with 'w' again later?", options = ["It adds to the end", "It starts empty"], answer = 1, why = "'w' empties the file. 'a' appends."},
+]
+
+[lesson.step.1]
+talk = "I am a file, open to write."
+who = "f"
+say = "`open` gives back a **file** object connected to notes.txt on disk."
+
+[lesson.step.4]
+talk = "I am closed now. The text is saved."
+who = "f"
+say = "Closing makes sure everything is written to the disk."
+
+[lesson.check]
+q = "Which mode adds to the end of an existing file?"
+code = '''
+open('log.txt', ?)'''
+options = ["'w'", "'a'", "'r'"]
+answer = 1
+why = ["Not quite. 'w' empties the file first.", "Right. 'a' is append.", "Not quite. 'r' only reads."]
+
+[[lesson]]
+id = "py-file-read"
+name = "Reading a file"
+title = "How do you read a file line by line?"
+idea = "`open(name)` opens a file for reading. Loop over it with `for line in f` to get one line at a time, each still ending in a newline, which `.strip()` removes."
+analogy = "Reading a shopping list from the top, one item per line."
+code = '''
+with open('list.txt', 'w') as f:
+    f.write('eggs\nmilk\nbread\n')
+
+items = []
+for line in open('list.txt'):
+    items.append(line.strip())
+print(items)
+'''
+pseudo = ["Open list.txt for writing, as f:", "    Write three lines.", "", "Start an empty list.", "For each line in the file:", "    Remove the newline and add it to the list.", "Show the list."]
+words = ["file", "loop", "string"]
+recap = "Lines 1-2 just set up a file to read. The loop then gave one line per round: 'eggs\\n', 'milk\\n', 'bread\\n'. strip() cut off the newline, so the list holds clean words."
+ask = [
+  {line = 6, visit = 1, q = "What is line on the first round?", options = ["'eggs'", "'eggs\\n'"], answer = 1, why = "Each line keeps its newline until you strip it."},
+  {line = 7, q = "How many items will the list have?", options = ["1", "3"], answer = 1, why = "One per line in the file."},
+]
+
+[lesson.step."6.1"]
+talk = "I hold 'eggs', with a newline at the end."
+who = "line"
+say = "Looping over a file gives one line at a time."
+
+[lesson.step.7]
+talk = "Printed: ['eggs', 'milk', 'bread']"
+who = "out"
+say = "strip() removed the newlines."
+
+[lesson.check]
+q = "What does f.read() give?"
+code = '''
+text = open('list.txt').read()'''
+options = ["The whole file as one string", "A list of lines"]
+answer = 0
+why = ["Right. read() returns everything at once.", "Not quite. That is readlines()."]
+
+[[lesson]]
+id = "py-with"
+name = "with closes the file"
+title = "How do you make sure a file is always closed?"
+idea = "`with open(...) as f:` opens the file, runs the indented block, and closes the file when the block ends, even if an error happens inside it. Always use with for files."
+analogy = "A self-closing door: you walk through and it shuts behind you, every time."
+code = '''
+with open('score.txt', 'w') as f:
+    f.write('42')
+    print('inside:', f.closed)
+print('after:', f.closed)
+'''
+pseudo = ["Open score.txt for writing, as f, for this block:", "    Write 42.", "    Show whether it is closed.", "Show whether it is closed now."]
+words = ["file", "block"]
+recap = "Inside the with block the file was open (closed is False). As soon as the block ended, Python closed it for you, without a close() call."
+ask = [
+  {line = 3, q = "Is the file closed inside the block?", options = ["True", "False"], answer = 1, why = "It is open while the block runs."},
+  {line = 4, q = "And after the block?", options = ["True", "False"], answer = 0, why = "with closes it when the block ends."},
+]
+
+[lesson.step.1]
+talk = "I am a file, open to write."
+who = "f"
+say = "`with` will close me when the indented block is done."
+
+[lesson.step.4]
+talk = "Printed: after: True"
+who = "out"
+say = "Closed automatically. No forgotten close() calls."
+
+[lesson.check]
+q = "If an error happens inside a with block, is the file closed?"
+code = '''
+with open('a.txt', 'w') as f:
+    1 / 0'''
+options = ["Yes", "No"]
+answer = 0
+why = ["Right. with closes it even on an error.", "Not quite. That is the whole point of with."]
+
+[[lesson]]
+id = "py-import"
+name = "import a module"
+title = "How do you use code someone else wrote?"
+idea = "`import math` loads the math module, and you use its parts with a dot: `math.sqrt(16)`. `from random import choice` brings in one name directly."
+analogy = "Borrowing a tool from a toolbox: `import` brings the whole box, `from ... import` takes out just the spanner."
+code = '''
+import math
+from statistics import mean
+
+side = math.sqrt(49)
+avg = mean([2, 4, 9])
+print(side, avg, math.pi)
+'''
+pseudo = ["Load the math module.", "From statistics, take just mean.", "", "Use math's square root on 49.", "Find the mean of three numbers.", "Show the results and pi."]
+words = ["module", "function"]
+recap = "`math` became a name pointing at the module, so we reached its parts as math.sqrt and math.pi. `mean` was imported on its own, so it is used without a prefix. Python comes with hundreds of modules: random, datetime, json, os."
+ask = [
+  {line = 4, q = "What will math.sqrt(49) give?", options = ["7.0", "49", "2401"], answer = 0, why = "The square root of 49 is 7."},
+  {line = 5, q = "Why no 'statistics.' in front of mean?", options = ["from ... import brings the name in directly", "It is a mistake"], answer = 0, why = "from statistics import mean makes mean a plain name."},
+]
+
+[lesson.step.1]
+talk = "I point at the math module."
+who = "math"
+say = "A **module** is a file of ready-made code. Its contents are reached with a dot."
+
+[lesson.step.4]
+talk = "I hold 7.0."
+who = "side"
+say = "math.sqrt always gives back a float."
+
+[lesson.check]
+q = "After import random, how do you call randint?"
+code = '''
+import random'''
+options = ["randint(1, 6)", "random.randint(1, 6)"]
+answer = 1
+why = ["Not quite. With plain import, you need the module name.", "Right. module.name."]
+
+[[lesson]]
+id = "py-dataclass"
+name = "dataclasses"
+title = "How do you skip writing __init__ by hand?"
+idea = "Put `@dataclass` above a class and list its fields with types. Python writes `__init__`, `__repr__` and `__eq__` for you."
+analogy = "A form with labelled boxes: you say which boxes exist, and the printing press makes the form."
+code = '''
+from dataclasses import dataclass
+
+@dataclass
+class Item:
+    name: str
+    price: float
+    qty: int = 1
+
+a = Item('pen', 1.5)
+b = Item('pen', 1.5)
+print(a)
+print(a == b)
+'''
+pseudo = ["Bring in the dataclass helper.", "", "Make the next class a dataclass:", "Define a blueprint called Item.", "    It has a name (text).", "    It has a price (decimal number).", "    It has a quantity, 1 unless given.", "", "Make a pen item.", "Make another, equal pen item.", "Show it.", "Are they equal?"]
+words = ["dataclass", "class", "special method"]
+recap = "We never wrote __init__, yet Item('pen', 1.5) stored name, price and the default qty. print showed a readable repr, and == compared the fields, so the two separate pens are equal. Dataclasses are the modern way to write classes that mainly hold data."
+ask = [
+  {line = 9, q = "What is a.qty?", options = ["1", "An error, it was not given"], answer = 0, why = "qty has a default of 1."},
+  {line = 12, q = "What is a == b?", options = ["True", "False"], answer = 0, why = "The generated __eq__ compares fields, and they match."},
+]
+
+[lesson.step.3]
+talk = "I am Item. Python wrote my __init__ for me."
+who = "Item"
+say = "`@dataclass` read the field list and added the special methods."
+
+[lesson.step.11]
+talk = "Printed: Item(name='pen', price=1.5, qty=1)"
+who = "out"
+say = "The generated __repr__ shows every field."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+@dataclass
+class P:
+    x: int
+    y: int
+print(P(1, 2))'''
+options = ["P(x=1, y=2)", "<P object at 0x...>"]
+answer = 0
+why = ["Right. Dataclasses get a readable repr.", "Not quite. That is a plain class without __repr__."]

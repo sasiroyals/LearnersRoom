@@ -210,3 +210,77 @@ means = "A function that calls itself to solve a smaller piece of the same probl
 [[word]]
 term = "base case"
 means = "The simple case where a recursive function stops calling itself and answers directly."
+
+[[word]]
+term = "encapsulation"
+means = "Keeping an object's data behind its methods, so outside code cannot put it in a bad state."
+
+[[word]]
+term = "property"
+means = "A method that is read like an attribute (no brackets). Python: @property. It can compute or check a value."
+lang = "py"
+
+[[word]]
+term = "inheritance"
+means = "Building a new class on top of an existing one. The child class gets all the parent's attributes and methods."
+
+[[word]]
+term = "override"
+means = "When a child class defines a method with the same name as its parent's, replacing it for child objects."
+
+[[word]]
+term = "polymorphism"
+means = "One call, different behaviour: the same method name does the right thing for each kind of object."
+
+[[word]]
+term = "abstract class"
+means = "A class that only describes what its children must do. You cannot build an object from it directly."
+
+[[word]]
+term = "composition"
+means = "Building an object out of other objects it holds as attributes: a car has an engine."
+
+[[word]]
+term = "special method"
+means = "A method with double underscores, like __len__ or __add__, that Python calls for you when you use len(), +, == and so on."
+lang = "py"
+
+[[word]]
+term = "exception"
+means = "An error object that stops normal running. It travels back up the call stack until some code catches it."
+
+[[word]]
+term = "try/except"
+means = "Run the try block; if a matching exception happens, jump to the except block instead of crashing."
+lang = "py"
+
+[[word]]
+term = "raise"
+means = "Start an exception on purpose, to say 'this cannot go on'. Java uses throw."
+lang = "py"
+
+[[word]]
+term = "file"
+means = "Data saved on disk with a name, so it is still there after the program ends."
+
+[[word]]
+term = "module"
+means = "A file of Python code you can import to use its functions and classes."
+lang = "py"
+
+[[word]]
+term = "dataclass"
+means = "A class where Python writes __init__, __repr__ and __eq__ for you from a list of fields."
+lang = "py"
+
+[[word]]
+term = "lambda"
+means = "A tiny function written in one expression, with no name: lambda x: x * 2."
+
+[[word]]
+term = "identity"
+means = "Which object a name points at. Two names have the same identity only if they point at the very same object."
+
+[[word]]
+term = "copy"
+means = "A new object with the same contents. A shallow copy shares the inner objects; a deep copy copies them too."

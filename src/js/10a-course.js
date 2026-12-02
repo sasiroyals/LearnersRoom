@@ -256,6 +256,8 @@ function coAuto(k){
   if(st.ev==='call') return {label: top.name, talk: `A new frame for ${top.name}${top.vars.length ? ', with ' + top.vars.map(([n,v])=>n+' = '+coText(v, st)).join(', ') : ''}.`, say: `The call jumps into <code>${esc(top.name)}</code>. It gets a fresh frame for its own variables, on top of the caller's.`};
   if(st.ev==='return') return {label: top.name, talk: top.ret ? `Done. I hand back ${coText(top.ret, st)}.` : 'Done. Back to the caller.', say: `The method is finished. Its frame is removed and the program continues where the call was made.`};
   const ch = coChanges(pv, st);
+  if(st.raised) return {label:'Exception', talk:`${st.raised}. Leaving ${esc(top.name)}.`, say:`<b>${esc(st.raised.split(':')[0])}</b> was raised and nothing in <code>${esc(top.name)}</code> catches it, so this frame is abandoned and the error travels back to the caller.`};
+  if(st.caught) return {label:'Exception', talk:`Caught: ${st.caught}.`, say:`This line raised <b>${esc(st.caught.split(':')[0])}</b>. Instead of crashing, Python jumped to the <code>except</code> block that matches it, on line ${st.next}.`};
   const q = coQuestion(st);
   if(q) return q(ch);
   if(st.out.length > (pv.out||'').length && !ch.length){ const printed = st.out.slice((pv.out||'').length).replace(/\n$/,''); return {label:'Output', talk:`Printed: ${printed}`, say:'The line printed its result in the output box.'}; }

@@ -7,3 +7,226 @@ level = "oop"
 book = "Fluent Python, ch. 1 and 16"
 about = "Dunder methods let your objects work with Python's own syntax."
 planned = ["__repr__", "__eq__", "__len__ and __getitem__", "__add__", "__lt__ and sorting"]
+
+[[lesson]]
+id = "py-repr"
+name = "__repr__"
+title = "How does an object describe itself to a programmer?"
+idea = "`__repr__` returns the 'developer' text for an object, ideally looking like the code that builds it. It is used when the object is inside a list, in the shell, and by print if there is no __str__."
+analogy = "A label on a jar that tells you exactly what went in, so you could make it again."
+code = '''
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+    def __repr__(self):
+        return f'Point({self.x}, {self.y})'
+
+pts = [Point(1, 2), Point(3, 4)]
+print(pts)
+'''
+pseudo = ["Define a blueprint called Point.", "    When built with x and y:", "        Store x.", "        Store y.", "    Define how a point describes itself:", "        Give back text like Point(1, 2).", "", "Make a list of two points.", "Show the list."]
+words = ["special method", "string"]
+recap = "Printing the list asked each point for its `__repr__`, once per point, so we saw `[Point(1, 2), Point(3, 4)]` instead of two unreadable memory addresses. Rule of thumb: always give your classes a __repr__."
+ask = [
+  {line = 9, q = "How many times will __repr__ be called?", options = ["0", "1", "2"], answer = 2, why = "Once for each point inside the list."},
+  {line = 6, visit = 1, q = "What text is returned now?", options = ["'Point(1, 2)'", "'<Point object>'"], answer = 0, why = "The f-string fills in x and y."},
+]
+
+[lesson.step."call.__repr__"]
+talk = "print needs my text, I am inside a list."
+who = "self"
+say = "Lists show their items with `__repr__`. You never call it yourself."
+
+[lesson.step.9]
+talk = "Printed: [Point(1, 2), Point(3, 4)]"
+who = "out"
+say = "Readable, and it looks like the code that would build the same points."
+
+[lesson.check]
+q = "If a class has __repr__ but no __str__, what does print(obj) use?"
+code = '''
+print(obj)'''
+options = ["__repr__", "The default <object at 0x...>"]
+answer = 0
+why = ["Right. print falls back to __repr__.", "Not quite. __repr__ is the fallback for __str__."]
+
+[[lesson]]
+id = "py-eq"
+name = "__eq__"
+title = "When are two objects equal?"
+idea = "By default `a == b` is True only if a and b are the very same object. Define `__eq__` to say when two different objects count as equal, usually by comparing their attributes."
+analogy = "Two £10 notes are different pieces of paper, but they are worth the same."
+code = '''
+class Money:
+    def __init__(self, amount):
+        self.amount = amount
+    def __eq__(self, other):
+        return self.amount == other.amount
+
+a = Money(10)
+b = Money(10)
+print(a == b)
+print(a is b)
+'''
+pseudo = ["Define a blueprint called Money.", "    When built with an amount:", "        Store the amount.", "    Define when two Money objects are equal:", "        When their amounts are equal.", "", "Make 10.", "Make another, separate 10.", "Are they equal?", "Are they the same object?"]
+words = ["special method", "boolean"]
+recap = "`a == b` called a.__eq__(b), which compared amounts: True. `a is b` asks if they are one object; the stage showed two separate objects, so False. == is about value, is is about identity."
+ask = [
+  {line = 9, q = "What will a == b be?", options = ["True", "False"], answer = 0, why = "__eq__ compares the amounts, 10 and 10."},
+  {line = 10, q = "What will a is b be?", options = ["True", "False"], answer = 1, why = "They are two different objects."},
+]
+
+[lesson.step."call.__eq__"]
+talk = "self is a, other is b."
+who = "self"
+say = "`a == b` turned into `a.__eq__(b)`."
+
+[lesson.step.10]
+talk = "Printed: False"
+who = "out"
+say = "`is` checks for the same object, and there are two."
+
+[lesson.check]
+q = "Without __eq__, what is A() == A()?"
+code = '''
+class A:
+    pass
+print(A() == A())'''
+options = ["True", "False"]
+answer = 1
+why = ["Not quite. Without __eq__, == checks identity.", "Right. Two different objects."]
+
+[[lesson]]
+id = "py-len-getitem"
+name = "__len__ and __getitem__"
+title = "How do you make your object work with len() and [ ]?"
+idea = "Define `__len__` and `len(obj)` works. Define `__getitem__` and `obj[i]` works, and even `for x in obj`. Your class now behaves like a built-in sequence."
+analogy = "A custom bookshelf with numbered slots: anyone who knows how shelves work can use it."
+code = '''
+class Playlist:
+    def __init__(self, songs):
+        self.songs = songs
+    def __len__(self):
+        return len(self.songs)
+    def __getitem__(self, i):
+        return self.songs[i]
+
+p = Playlist(['Intro', 'Hit', 'Outro'])
+print(len(p))
+print(p[1])
+'''
+pseudo = ["Define a blueprint called Playlist.", "    When built with a list of songs:", "        Store the songs.", "    Define what len() means:", "        The number of songs.", "    Define what p[i] means:", "        Song number i.", "", "Make a playlist.", "Show its length.", "Show song 1."]
+words = ["special method", "index"]
+recap = "`len(p)` called p.__len__(), and `p[1]` called p.__getitem__(1). Both passed the work on to the list inside. This is how Python's own types work: len and [ ] are just calls to special methods."
+ask = [
+  {line = 10, q = "What will len(p) call?", options = ["__len__", "__getitem__"], answer = 0, why = "len() asks the object's __len__."},
+  {line = 11, q = "What will p[1] show?", options = ["Intro", "Hit"], answer = 1, why = "Index 1 is the second song."},
+]
+
+[lesson.step."call.__len__"]
+talk = "len() asked me."
+who = "self"
+say = "Python turned `len(p)` into `p.__len__()`."
+
+[lesson.step."call.__getitem__"]
+talk = "i is 1."
+who = "i"
+say = "Square brackets call `__getitem__` with the index."
+
+[lesson.check]
+q = "Without __len__, what does len(p) do?"
+code = '''
+len(p)'''
+options = ["Returns 0", "TypeError: object has no len()"]
+answer = 1
+why = ["Not quite. Python cannot guess a length.", "Right. len needs __len__."]
+
+[[lesson]]
+id = "py-add"
+name = "__add__"
+title = "How do you make + work for your objects?"
+idea = "`a + b` calls `a.__add__(b)`. Return a new object with the combined values, and your class supports +."
+analogy = "Adding two shopping baskets into one new basket."
+code = '''
+class Vec:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+    def __add__(self, other):
+        return Vec(self.x + other.x, self.y + other.y)
+
+a = Vec(1, 2)
+b = Vec(10, 20)
+c = a + b
+print(c.x, c.y)
+'''
+pseudo = ["Define a blueprint called Vec.", "    When built with x and y:", "        Store x.", "        Store y.", "    Define what a + b means:", "        Make a new Vec with the sums.", "", "Make a vector (1, 2).", "Make a vector (10, 20).", "Add them.", "Show the new vector's parts."]
+words = ["special method", "object"]
+recap = "`a + b` became `a.__add__(b)`, which built a third Vec. a and b did not change. The stage showed three Vec objects at the end. Python does the same for -, * and more (__sub__, __mul__)."
+ask = [
+  {line = 10, q = "Will a + b change a?", options = ["Yes", "No, it makes a new Vec"], answer = 1, why = "__add__ returns a new object."},
+  {line = 11, q = "What will be printed?", options = ["11 22", "1 2"], answer = 0, why = "1 + 10 and 2 + 20."},
+]
+
+[lesson.step."call.__add__"]
+talk = "self is a, other is b."
+who = "self"
+say = "The `+` sign called `__add__`."
+
+[lesson.step.10]
+talk = "I point at a brand new Vec (11, 22)."
+who = "c"
+say = "A third object. a and b are untouched."
+
+[lesson.check]
+q = "What does a + b call?"
+code = '''
+a + b'''
+options = ["b.__add__(a)", "a.__add__(b)"]
+answer = 1
+why = ["Not quite. The left object goes first.", "Right. The left object's __add__, with b as other."]
+
+[[lesson]]
+id = "py-lt-sort"
+name = "__lt__ and sorting"
+title = "How does sorted() know how to order your objects?"
+idea = "`sorted()` compares items with `<`, which calls `__lt__` (less than). Define it, and your objects can be sorted."
+analogy = "Lining up runners: you only need to know, for any two, who is faster."
+code = '''
+class Runner:
+    def __init__(self, name, time):
+        self.name = name
+        self.time = time
+    def __lt__(self, other):
+        return self.time < other.time
+
+rs = [Runner('Ann', 12), Runner('Bo', 9)]
+first = sorted(rs)[0]
+print(first.name)
+'''
+pseudo = ["Define a blueprint called Runner.", "    When built with a name and a time:", "        Store the name.", "        Store the time.", "    Define what a < b means:", "        A faster time comes first.", "", "Make a list of two runners.", "Sort them and take the first.", "Show the winner's name."]
+words = ["special method", "list"]
+recap = "sorted compared the runners with <, which called __lt__ and compared times. Bo's 9 is less than Ann's 12, so Bo came first. sorted made a new list; rs kept its order."
+ask = [
+  {line = 6, q = "Which runner's time is self.time here?", options = ["Ann's or Bo's, sorted decides", "Always Ann's"], answer = 0, why = "sorted picks the pairs it needs to compare."},
+  {line = 10, q = "Who is printed?", options = ["Ann", "Bo"], answer = 1, why = "9 is less than 12."},
+]
+
+[lesson.step."call.__lt__"]
+talk = "sorted asked: is self < other?"
+who = "self"
+say = "Sorting is just many < comparisons, each one a call to `__lt__`."
+
+[lesson.step.10]
+talk = "Printed: Bo"
+who = "out"
+say = "The fastest time sorted to the front."
+
+[lesson.check]
+q = "Without __lt__, what does sorted(rs) do?"
+code = '''
+sorted(rs)'''
+options = ["Sorts by name", "TypeError: '<' not supported"]
+answer = 1
+why = ["Not quite. Python does not guess.", "Right. It cannot compare the objects."]

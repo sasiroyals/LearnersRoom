@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import shutil
+import tempfile
 import sys
 import types
 
@@ -63,10 +66,14 @@ class Tracer:
             return {"t": "func", "name": v.__name__}
         if isinstance(v, type):
             fields = [[k, self.val(x, heap, depth)] for k, x in vars(v).items()
-                      if not k.startswith("__") and not isinstance(x, (types.FunctionType, staticmethod, classmethod, property))]
-            methods = [k for k, x in vars(v).items() if isinstance(x, types.FunctionType)]
+                      if not k.startswith("__") and not k.startswith("_abc") and not isinstance(x, (types.FunctionType, staticmethod, classmethod, property))]
+            methods = [k for k, x in vars(v).items() if isinstance(x, types.FunctionType) and k != "__replace__"]
             base = v.__bases__[0].__name__ if v.__bases__ and v.__bases__[0] is not object else None
             return {"t": "class", "name": v.__name__, "fields": fields, "methods": methods, "base": base}
+        if isinstance(v, types.ModuleType):
+            return {"t": "other", "text": f"module {v.__name__}"}
+        if isinstance(v, io.IOBase) and hasattr(v, "mode"):
+            return {"t": "other", "text": f"file {v.name!r}, " + ("closed" if v.closed else f"open to {'write' if 'w' in v.mode or 'a' in v.mode else 'read'}")}
         if isinstance(v, (types.GeneratorType,)):
             return {"t": "gen", "name": v.__name__}
         if hasattr(v, "__dict__") or hasattr(type(v), "__slots__"):
@@ -76,6 +83,11 @@ class Tracer:
                     d[s] = getattr(v, s)
             return {"t": "obj", "cls": type(v).__name__, "fields": [[k, self.val(x, heap, depth)] for k, x in d.items()]}
         return {"t": "other", "text": repr(v)[:40]}
+
+    @staticmethod
+    def imported(v) -> bool:
+        """Classes and functions brought in with import are tools, not the lesson's data: keep them off the stage."""
+        return isinstance(v, (type, types.FunctionType, types.BuiltinFunctionType)) and getattr(v, "__module__", "__main__") != "__main__"
 
     # ---- state ----
     def snapshot(self, frame, ret=None):
@@ -92,7 +104,7 @@ class Tracer:
             name = "global" if f.f_code.co_name == "<module>" else f.f_code.co_name
             names = [(k, v) for k, v in f.f_locals.items() if not (k.startswith("__") and k.endswith("__"))]
             if name == "global":
-                names = [(k, v) for k, v in names if k not in ("print", "input")]
+                names = [(k, v) for k, v in names if k not in ("print", "input") and not self.imported(v)]
             frames.append({"name": name, "vars": [[k, self.val(v, heap)] for k, v in names]})
         if ret is not None:
             frames[-1]["ret"] = self.val(ret[0], heap)
@@ -124,15 +136,24 @@ class Tracer:
             self.pending = None
             return self.trace
         if event == "line":
+            caught = frame in self.raising
             self.raising.discard(frame)
             last = self.last_line.get(frame)
+            if last == frame.f_lineno and not caught:
+                return self.trace  # an inlined comprehension going round: the whole line is one step
             if last is not None:
                 self.emit(last, frame.f_lineno, frame)
+                if caught:  # an exception happened on that line and an except block took it
+                    self.steps[-1]["caught"] = self.error
             self.last_line[frame] = frame.f_lineno
             return self.trace
         if event == "return":
             last = self.last_line.pop(frame, None)
             if frame in self.raising:  # an error is leaving this frame: the error step says so
+                if frame.f_code.co_name != "<module>":  # show the error passing through, then the frame dropping
+                    back = frame.f_back
+                    self.emit(last or frame.f_lineno, back.f_lineno if back else None, frame)
+                    self.steps[-1]["raised"] = self.error
                 self.raising.discard(frame)
                 self.user_frames.discard(frame)
                 return self.trace
@@ -168,7 +189,9 @@ class Tracer:
                 return value
             g["input"] = fake_input
         compiled = compile(self.code, "<lesson>", "exec")
-        old = sys.stdout
+        old, cwd = sys.stdout, os.getcwd()
+        work = tempfile.mkdtemp()  # file lessons write here, never into the repository
+        os.chdir(work)
         sys.stdout = self.out
         sys.settrace(self.trace)
         try:
@@ -176,12 +199,16 @@ class Tracer:
             self.error = None
         except Exception as e:  # the lesson may end with an error on purpose
             self.error = f"{type(e).__name__}: {e}"
-            self.steps.append({**(self.steps[-1] if self.steps else {"frames": [], "heap": {}}),
+            last = {k: v for k, v in (self.steps[-1] if self.steps else {"frames": [], "heap": {}}).items() if k not in ("raised", "caught")}
+            last["frames"] = last["frames"][:1]  # every function frame has been left; only the program's is shown
+            self.steps.append({**last,
                                "line": self.error_line, "next": None, "ev": "error", "error": self.error,
                                "out": self.out.getvalue()})
         finally:
             sys.settrace(None)
             sys.stdout = old
+            os.chdir(cwd)
+            shutil.rmtree(work, ignore_errors=True)
         return self.steps
 
 
