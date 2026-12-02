@@ -24,7 +24,8 @@ public class JTrace {
     static InputStream progOut;
     static final Map<Integer, Integer> lastLine = new HashMap<>();
     static int lastDepth = 0;
-    static String caught = null;  // an exception that the lesson's own code is about to catch
+    static String caught = null;
+    static String raised = null;  // set while emitting the step where an exception leaves a frame  // an exception that the lesson's own code is about to catch
 
     public static void main(String[] args) throws Exception {
         String cp = args[0], main = args[1];
@@ -68,10 +69,20 @@ public class JTrace {
                     onLine(be.thread(), be.location());
                 } else if (ev instanceof ExceptionEvent xe) {
                     Location c = xe.catchLocation();
-                    if (c != null && !userFrames(xe.thread()).isEmpty() && !isLib(c.declaringType().name())) {
+                    List<StackFrame> fs = userFrames(xe.thread());
+                    if (!fs.isEmpty() && (c == null || !isLib(c.declaringType().name()))) {
                         ObjectReference x = xe.exception();
                         Value msg = field(x, "detailMessage");
-                        caught = simple(x.referenceType().name()) + (msg instanceof StringReference sm ? ": " + sm.value() : "");
+                        String name = simple(x.referenceType().name()) + (msg instanceof StringReference sm ? ": " + sm.value() : "");
+                        StackFrame top = fs.get(fs.size() - 1);
+                        boolean here = c != null && c.method().equals(top.location().method());
+                        if (!here && fs.size() > 1) {  // the error leaves this frame: show the line it came from
+                            raised = name;
+                            Integer callerLine = lastLine.get(fs.size() - 1);
+                            emit(xe.thread(), "line", top.location().lineNumber(), callerLine == null ? -1 : callerLine, null, fs);
+                            raised = null;
+                        }
+                        if (c != null) caught = name;
                     }
                 } else if (ev instanceof StepEvent se) {
                     onLine(se.thread(), se.location());
@@ -202,8 +213,8 @@ public class JTrace {
         h.append("}");
         steps.add("{\"ev\":" + str(evName) + ",\"line\":" + line + ",\"next\":" + (next < 0 ? "null" : String.valueOf(next))
             + ",\"frames\":" + frames + ",\"heap\":" + h + ",\"out\":" + str(out.toString())
-            + (caught != null && evName.equals("line") ? ",\"caught\":" + str(caught) : "") + "}");
-        if (evName.equals("line")) caught = null;
+            + (raised != null ? ",\"raised\":" + str(raised) : caught != null && evName.equals("line") ? ",\"caught\":" + str(caught) : "") + "}");
+        if (evName.equals("line") && raised == null) caught = null;
     }
 
     static boolean isLib(String cn) { return cn.startsWith("java.") || cn.startsWith("jdk.") || cn.startsWith("sun.") || cn.startsWith("javax.") || cn.startsWith("com.sun."); }

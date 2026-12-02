@@ -7,3 +7,201 @@ level = "oop"
 book = "Head First Java, ch. 8"
 about = "Abstract classes and interfaces describe what must exist without saying how."
 planned = ["Abstract classes", "Interfaces", "Many interfaces", "Default methods"]
+
+[[lesson]]
+id = "java-abstract"
+name = "Abstract classes"
+title = "How do you make a class that only children can build?"
+idea = "An `abstract` class cannot be built with new. It can have normal methods and `abstract` methods with no body, which every concrete child must override."
+analogy = "The idea of 'a vehicle': you cannot buy one, only a car or a bike, but every vehicle must be able to move."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Vehicle v = new Bike();
+        v.trip();
+    }
+}
+
+abstract class Vehicle {
+    abstract String move();
+
+    void trip() {
+        System.out.println("Off we go: " + move());
+    }
+}
+
+class Bike extends Vehicle {
+    String move() { return "pedal"; }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Bike, seen as a Vehicle.", "Go on a trip.", "", "", "", "An abstract blueprint: Vehicle.", "Every vehicle must say how it moves (no body here).", "", "trip, shared by all vehicles:", "    Show how this vehicle moves.", "", "", "", "Bike, a kind of Vehicle:", "move: give back pedal.", ""]
+words = ["abstract class", "inheritance", "override"]
+recap = "trip is written once in Vehicle, but it calls move(), which only children define. For a Bike, move() ran Bike's version. `new Vehicle()` would not compile: it is abstract."
+ask = [
+  {line = 12, q = "Which move() will trip call?", options = ["Vehicle's (it has none)", "Bike's"], answer = 1, why = "The object is a Bike."},
+  {line = 3, q = "Could we write new Vehicle()?", options = ["Yes", "No, it is abstract"], answer = 1, why = "Abstract classes cannot be built."},
+]
+
+[lesson.step."call.move"]
+talk = "Bike's move: pedal."
+who = "this"
+say = "The parent's method relies on the child to fill in the **abstract** part."
+
+[lesson.check]
+q = "What must a concrete child of an abstract class do?"
+code = '''
+abstract class A { abstract void f(); }
+class B extends A { }'''
+options = ["Nothing", "Override f, or B will not compile"]
+answer = 1
+why = ["Not quite. B must give f a body.", "Right."]
+
+[[lesson]]
+id = "java-interface"
+name = "Interfaces"
+title = "How do you promise a class can do something?"
+idea = "An interface lists methods without saying how they work. A class that `implements` it must provide them all. Code can then work with the interface type and accept any class that keeps the promise."
+analogy = "A USB port: any device that fits the standard can plug in, whoever made it."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Payable[] bills = {new Invoice(120), new Salary(900)};
+        int total = 0;
+        for (Payable p : bills) {
+            total += p.amount();
+        }
+        System.out.println("pay " + total);
+    }
+}
+
+interface Payable {
+    int amount();
+}
+
+class Invoice implements Payable {
+    int sum;
+    Invoice(int sum) { this.sum = sum; }
+    public int amount() { return sum; }
+}
+
+class Salary implements Payable {
+    int monthly;
+    Salary(int monthly) { this.monthly = monthly; }
+    public int amount() { return monthly; }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "An array of things that can be paid.", "Start the total at 0.", "For each payable p:", "    Add its amount.", "", "Show the total.", "", "", "", "The Payable promise:", "    Anything payable has an amount.", "", "", "Invoice keeps the Payable promise:", "Its sum.", "When built, store the sum.", "amount: give back the sum.", "", "", "Salary keeps the Payable promise:", "Its monthly pay.", "When built, store it.", "amount: give back the monthly pay.", ""]
+words = ["interface", "polymorphism"]
+recap = "Invoice and Salary share no parent class, yet both fit in a Payable array, because both implement Payable. The loop only needs amount(). This is how Java code is kept flexible."
+ask = [
+  {line = 6, visit = 2, q = "Which amount() runs now?", options = ["Invoice's", "Salary's"], answer = 1, why = "The second item is a Salary."},
+  {line = 8, q = "What will be printed?", options = ["pay 1020", "pay 120"], answer = 0, why = "120 + 900."},
+]
+
+[lesson.step."call.amount"]
+talk = "An Invoice's amount: 120."
+who = "this"
+say = "The interface only promised amount(); Invoice decides how."
+
+[lesson.check]
+q = "Can you write new Payable()?"
+code = '''
+Payable p = new Payable();'''
+options = ["Yes", "No, an interface cannot be built"]
+answer = 1
+why = ["Not quite.", "Right. Build a class that implements it."]
+
+[[lesson]]
+id = "java-many-interfaces"
+name = "Many interfaces"
+title = "Can a class keep several promises?"
+idea = "A class can extend only one parent but implement many interfaces: `class Duck implements Swimmer, Flyer`. It can then be used wherever any of them is expected."
+analogy = "A person can hold a driving licence and a swimming certificate at the same time."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Duck d = new Duck();
+        Swimmer s = d;
+        Flyer f = d;
+        s.swim();
+        f.fly();
+    }
+}
+
+interface Swimmer { void swim(); }
+interface Flyer { void fly(); }
+
+class Duck implements Swimmer, Flyer {
+    public void swim() { System.out.println("paddle"); }
+    public void fly() { System.out.println("flap"); }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Duck.", "See it as a Swimmer.", "See it as a Flyer.", "Swim.", "Fly.", "", "", "", "The Swimmer promise: swim.", "The Flyer promise: fly.", "", "Duck keeps both promises:", "swim: paddle.", "fly: flap.", ""]
+words = ["interface", "reference"]
+recap = "d, s and f are three arrows to the same Duck object, each seeing it through a different type. Through s you can only swim; through f only fly; through d both."
+ask = [
+  {line = 5, q = "How many Duck objects are there?", options = ["1", "3"], answer = 0, why = "One new, three references."},
+  {line = 6, q = "Could we call s.fly()?", options = ["Yes", "No, Swimmer has no fly"], answer = 1, why = "Only what the variable's type promises."},
+]
+
+[lesson.step.5]
+talk = "I see the same Duck, as a Flyer."
+who = "f"
+say = "Three references of three types, one object."
+
+[lesson.check]
+q = "Which is allowed?"
+code = '''
+// choose one'''
+options = ["class A extends B, C", "class A implements B, C"]
+answer = 1
+why = ["Not quite. Only one parent class.", "Right. Many interfaces are fine."]
+
+[[lesson]]
+id = "java-default-method"
+name = "Default methods"
+title = "Can an interface include a ready-made method?"
+idea = "An interface method marked `default` has a body. Classes get it for free and may override it. This lets an interface grow without breaking every class that implements it."
+analogy = "A rental flat that comes with a basic kettle; you can bring your own if you prefer."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Greeter a = new English();
+        Greeter b = new Pirate();
+        System.out.println(a.greet("Ada"));
+        System.out.println(b.greet("Ada"));
+    }
+}
+
+interface Greeter {
+    default String greet(String name) {
+        return "Hello, " + name;
+    }
+}
+
+class English implements Greeter { }
+
+class Pirate implements Greeter {
+    public String greet(String name) { return "Ahoy, " + name; }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "An English greeter.", "A Pirate greeter.", "English greets Ada.", "Pirate greets Ada.", "", "", "", "The Greeter promise:", "    A ready-made greet:", "        Say Hello and the name.", "", "", "", "English: uses the default.", "", "Pirate: brings its own greet.", "    Say Ahoy and the name.", ""]
+words = ["interface", "override"]
+recap = "English wrote no greet, so the interface's default ran. Pirate overrode it. Default methods were added to Java 8 so interfaces like List could gain new methods."
+ask = [
+  {line = 5, q = "Which greet runs for English?", options = ["The interface's default", "None, it is an error"], answer = 0, why = "English did not override it."},
+  {line = 6, q = "What will Pirate print?", options = ["Hello, Ada", "Ahoy, Ada"], answer = 1, why = "Pirate overrides greet."},
+]
+
+[lesson.step."call.greet"]
+talk = "The default greet, from the interface."
+who = "this"
+say = "A **default** method gives classes a ready-made version."
+
+[lesson.check]
+q = "Must a class override a default method?"
+code = '''
+default void log() { ... }'''
+options = ["Yes", "No, it may"]
+answer = 1
+why = ["Not quite. That is for abstract methods.", "Right."]

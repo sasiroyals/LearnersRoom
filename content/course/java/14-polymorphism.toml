@@ -7,3 +7,195 @@ level = "oop"
 book = "Head First Java, ch. 7 and 8"
 about = "A parent-type reference can point at a child object; the object decides which method runs."
 planned = ["Parent reference, child object", "Dynamic dispatch", "instanceof and casting", "Polymorphic arrays"]
+
+[[lesson]]
+id = "java-parent-ref"
+name = "Parent reference, child object"
+title = "Can an Animal variable hold a Dog?"
+idea = "Yes. A variable of the parent type can refer to any child object: `Animal a = new Dog();`. Through `a` you can only call methods Animal knows about, but the object is still a Dog."
+analogy = "A 'vehicle' parking space can take a car or a van; the sign only says vehicle."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Animal a = new Dog();
+        System.out.println(a.sound());
+    }
+}
+
+class Animal {
+    String sound() { return "..."; }
+}
+
+class Dog extends Animal {
+    String sound() { return "Woof"; }
+    void fetch() { System.out.println("fetching"); }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "An Animal variable that refers to a Dog object.", "Ask it for its sound.", "", "", "", "Blueprint for an Animal:", "sound: give back '...'.", "", "", "Dog, a kind of Animal:", "sound: give back Woof.", "fetch: show fetching.", ""]
+words = ["polymorphism", "reference", "inheritance"]
+recap = "The heap shows a Dog object, even though the variable's type is Animal. a.sound() ran Dog's version: Woof. But a.fetch() would not compile, because the Animal type does not promise fetch."
+ask = [
+  {line = 4, q = "Which sound will run?", options = ["Animal's", "Dog's"], answer = 1, why = "The object is a Dog."},
+  {line = 3, q = "Could we call a.fetch()?", options = ["Yes", "No, Animal has no fetch"], answer = 1, why = "The compiler only allows what the variable's type knows."},
+]
+
+[lesson.step.3]
+talk = "My type is Animal, but I point at a Dog."
+who = "a"
+say = "A parent-type reference can point at a child object."
+
+[lesson.check]
+q = "Which compiles?"
+code = '''
+// choose one'''
+options = ["Animal a = new Dog();", "Dog d = new Animal();"]
+answer = 0
+why = ["Right. Every Dog is an Animal.", "Not quite. Not every Animal is a Dog."]
+
+[[lesson]]
+id = "java-dispatch"
+name = "Dynamic dispatch"
+title = "How does Java know which version to run?"
+idea = "When you call an overridden method, Java looks at the real object while the program runs and runs that class's version. The variable's type does not decide; the object does."
+analogy = "Calling 'Doctor!' in a hospital: whichever doctor arrives does their own specialty."
+code = '''
+public class Main {
+    static void speak(Animal a) {
+        System.out.println(a.sound());
+    }
+
+    public static void main(String[] args) {
+        speak(new Cat());
+        speak(new Cow());
+    }
+}
+
+class Animal { String sound() { return "..."; } }
+class Cat extends Animal { String sound() { return "Meow"; } }
+class Cow extends Animal { String sound() { return "Moo"; } }
+'''
+pseudo = ["The program's class, Main.", "speak, which takes any Animal:", "    Show its sound.", "", "", "The program starts here.", "Speak with a Cat.", "Speak with a Cow.", "", "", "", "Animal: sound gives '...'.", "Cat: sound gives Meow.", "Cow: sound gives Moo."]
+words = ["dynamic dispatch", "polymorphism", "override"]
+recap = "speak only knows it has an Animal. Both times line 3 was identical, yet the Cat's sound ran first and the Cow's second, chosen at run time by the object's class. This is **dynamic dispatch**."
+ask = [
+  {line = 3, visit = 1, q = "Which sound will a.sound() run?", options = ["Animal's", "Cat's"], answer = 1, why = "a points at a Cat."},
+  {line = 3, visit = 2, q = "And now?", options = ["Cat's", "Cow's"], answer = 1, why = "Same line, a Cow this time."},
+]
+
+[lesson.step."call.sound"]
+talk = "I am a Cat. Meow."
+who = "this"
+say = "Java picked Cat's sound by looking at the object."
+
+[lesson.step."call.sound.2"]
+talk = "I am a Cow. Moo."
+who = "this"
+say = "Same call, different object: **dynamic dispatch**."
+
+[lesson.check]
+q = "What decides which overridden method runs?"
+code = '''
+Animal a = new Cow();
+a.sound();'''
+options = ["The variable type (Animal)", "The object's class (Cow)"]
+answer = 1
+why = ["Not quite. That only decides what compiles.", "Right."]
+
+[[lesson]]
+id = "java-instanceof"
+name = "instanceof and casting"
+title = "How do you get the Dog back from an Animal variable?"
+idea = "`a instanceof Dog d` checks whether the object is really a Dog and, if so, gives you a Dog variable d to use. Casting without checking can throw ClassCastException."
+analogy = "Checking a parcel's label before you open it as 'books'."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Animal[] pets = {new Dog(), new Cat()};
+        for (Animal a : pets) {
+            if (a instanceof Dog d) {
+                d.fetch();
+            } else {
+                System.out.println("not a dog");
+            }
+        }
+    }
+}
+
+class Animal { }
+class Dog extends Animal { void fetch() { System.out.println("fetching!"); } }
+class Cat extends Animal { }
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an array holding a Dog and a Cat.", "For each animal a:", "    If it is really a Dog (call it d):", "        Ask d to fetch.", "    Otherwise:", "        Say it is not a dog.", "", "", "", "", "", "Animal.", "Dog, which can fetch.", "Cat."]
+words = ["polymorphism", "cast"]
+recap = "The first round, a was a Dog, so the pattern matched and d gave access to fetch. The second round, a was a Cat, so the else ran. The check made the cast safe."
+ask = [
+  {line = 5, visit = 2, q = "Is the Cat an instanceof Dog?", options = ["true", "false"], answer = 1, why = "A Cat is not a Dog."},
+  {line = 6, q = "Why can d call fetch but a cannot?", options = ["d's type is Dog", "fetch is static"], answer = 0, why = "The compiler only lets a call Animal's methods."},
+]
+
+[lesson.step."5.1"]
+talk = "I am d, the same object, now seen as a Dog."
+who = "d"
+say = "**instanceof** checked and cast in one step."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+Animal a = new Cat();
+Dog d = (Dog) a;'''
+options = ["d is a Dog", "ClassCastException"]
+answer = 1
+why = ["Not quite. The object is a Cat.", "Right. Check with instanceof first."]
+
+[[lesson]]
+id = "java-poly-array"
+name = "Polymorphic arrays"
+title = "How does one loop handle many kinds of shape?"
+idea = "An array of the parent type can hold any mix of children. Looping over it and calling an overridden method lets each object do its own thing."
+analogy = "A toolbox of different tools: 'use' means hammering for a hammer and cutting for a saw."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Shape[] shapes = {new Square(2), new Circle(1)};
+        double total = 0;
+        for (Shape s : shapes) {
+            total += s.area();
+        }
+        System.out.println("total area " + total);
+    }
+}
+
+class Shape { double area() { return 0; } }
+
+class Square extends Shape {
+    double side;
+    Square(double side) { this.side = side; }
+    double area() { return side * side; }
+}
+
+class Circle extends Shape {
+    double r;
+    Circle(double r) { this.r = r; }
+    double area() { return 3.14 * r * r; }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "An array of Shapes: a square and a circle.", "Start the total at 0.", "For each shape:", "    Add its area.", "", "Show the total.", "", "", "", "Shape: area is 0.", "", "Square, a kind of Shape:", "Its side.", "When built, store the side.", "area: side times side.", "", "", "Circle, a kind of Shape:", "Its radius.", "When built, store the radius.", "area: 3.14 times r times r.", ""]
+words = ["polymorphism", "dynamic dispatch", "array"]
+recap = "The array slots point at two different kinds of object. The loop line s.area() ran Square's area (4.0), then Circle's (3.14). Adding a Triangle later needs no change to the loop."
+ask = [
+  {line = 6, visit = 2, q = "Which area runs now?", options = ["Square's", "Circle's"], answer = 1, why = "The second slot holds a Circle."},
+  {line = 8, q = "What is the total?", options = ["7.14", "4.0"], answer = 0, why = "4.0 + 3.14."},
+]
+
+[lesson.step."call.area"]
+talk = "Square's area: 2 × 2."
+who = "this"
+say = "Each object runs its own area."
+
+[lesson.check]
+q = "To add a Triangle, what must change in the loop?"
+code = '''
+for (Shape s : shapes) total += s.area();'''
+options = ["Nothing", "Add an if for Triangle"]
+answer = 0
+why = ["Right. That is the point of polymorphism.", "Not quite. Triangle just overrides area."]

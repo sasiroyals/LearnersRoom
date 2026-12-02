@@ -379,3 +379,23 @@ lang = "java"
 [[word]]
 term = "getter and setter"
 means = "Methods that read (getX) and change (setX) a private field, so the class controls access to it."
+
+[[word]]
+term = "interface"
+means = "A list of methods a class promises to have. A class implements an interface; a class can implement many."
+lang = "java"
+
+[[word]]
+term = "dynamic dispatch"
+means = "Java picks which overridden method to run by looking at the object's real class while the program runs, not at the variable's type."
+lang = "java"
+
+[[word]]
+term = "try/catch"
+means = "Run the try block; if a matching exception is thrown, jump to the catch block instead of crashing."
+lang = "java"
+
+[[word]]
+term = "throw"
+means = "Start an exception on purpose: throw new IllegalArgumentException(\"...\"). Python uses raise."
+lang = "java"
