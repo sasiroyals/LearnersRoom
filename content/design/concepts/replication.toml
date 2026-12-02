@@ -1,0 +1,226 @@
+id = "replication"
+title = "Replication"
+stage = "data"
+focus = "Leader and followers, read replicas, lag, failover"
+icon = "db"
+summary = "Replication keeps copies of the same database on several machines. One machine, the leader, takes every write and streams the changes to followers. Followers serve reads, so read capacity grows with each copy, and if the leader dies a follower takes over. The catch is lag: a follower can be a little behind, so a read right after a write may not see it."
+analogy = "A teacher writing on the main whiteboard while assistants copy it onto boards at the back of a big hall. Students at the back read the nearest board, so the teacher is not crowded. But the copies are a few seconds behind, and if the teacher goes home sick, one assistant becomes the new teacher."
+edge = [["client", "app"], ["app", "leader"], ["app", "r1"], ["app", "r2"], ["leader", "r1"], ["leader", "r2"]]
+
+[[node]]
+id = "client"
+label = "Users"
+kind = "client"
+tools = "Browsers and apps"
+x = 90
+y = 260
+note = "About 9 reads for every write: browsing far outnumbers posting."
+
+[[node]]
+id = "app"
+label = "App servers"
+kind = "service"
+tools = "Any backend, with a database driver that knows the leader and the replicas"
+x = 320
+y = 260
+note = "Sends writes to the leader and spreads reads across the replicas."
+
+[[node]]
+id = "leader"
+label = "Leader"
+kind = "db"
+tools = "PostgreSQL primary, MySQL source, Amazon RDS primary"
+x = 600
+y = 260
+note = "The only copy that accepts writes. Every change goes into its log, which it streams to the followers."
+
+[[node]]
+id = "r1"
+label = "Replica 1"
+kind = "db"
+tools = "PostgreSQL streaming replica, RDS read replica"
+x = 860
+y = 110
+note = "A follower: applies the leader's log, usually **milliseconds** behind, and serves reads."
+
+[[node]]
+id = "r2"
+label = "Replica 2"
+kind = "db"
+tools = "PostgreSQL streaming replica, RDS read replica"
+x = 860
+y = 410
+note = "Another follower, often in a different zone, so a whole data centre can fail."
+
+# ---------- chapters ----------
+[[sim]]
+id = "writes"
+title = "Writes go to the leader, reads to replicas"
+intro = "A user posts a comment, then thousands of people read the page. One database used to do all of it. Now there is a leader and two replicas."
+outro = "Every write went through the leader and reached both replicas within milliseconds. Reads were spread over the replicas, so adding a third replica would add a third more read capacity."
+data = {leader = "log at #1,000", r1 = "at #1,000", r2 = "at #1,000"}
+stats = {"Writes on leader" = "1,000 / s", "Reads per replica" = "4,500 / s"}
+step = [
+  {from = "client", to = "app", msg = "POST comment", talk = "Here's my comment.", say = "A write.", ms = 20, took = "half a round trip"},
+  {from = "app", to = "leader", msg = "INSERT comment", talk = "Store this comment.", say = "Writes always go to the **leader**.", ms = 3, took = "a write and a log flush", cat = "disk", data = {leader = "log at #1,001"}},
+  {from = "leader", to = "r1", msg = "log #1,001", talk = "Change #1,001: new comment.", say = "The leader streams each change from its log to every follower.", ms = 2, took = "a hop to another zone", data = {r1 = "at #1,001"}},
+  {from = "leader", to = "r2", msg = "log #1,001", talk = "Same for you.", say = "Both followers apply the same changes in the same order.", ms = 2, took = "a hop to another zone", data = {r2 = "at #1,001"}, ask = {q = "Does the leader wait for the replicas before saying `done`?", options = ["Usually no: asynchronous replication answers first and copies right after", "Always yes"], answer = 0, why = "Asynchronous replication is faster for writes, but a crash can lose the last few changes. Synchronous waits for at least one follower: safer, slower."}},
+  {from = "client", to = "app", msg = "GET page (×9,000/s)", talk = "Show me the page!", say = "Lots of readers.", ms = 20, took = "half a round trip"},
+  {from = "app", to = "r1", msg = "SELECT comments", talk = "Comments, please.", say = "Reads go to the **replicas**, half each.", ms = 3, took = "an indexed read", ask = {q = "Reads double next month. What do you add?", options = ["Another replica or two", "A bigger leader"], answer = 0, why = "Each replica adds read capacity. The leader only handles writes here."}},
+  {from = "app", to = "r2", msg = "SELECT comments", talk = "And you take the other half.", say = "The leader is left free for writes.", ms = 3, took = "an indexed read"},
+]
+
+[[sim]]
+id = "lag"
+title = "Replication lag: where did my comment go?"
+intro = "Replica 1 is busy and running 2 seconds behind. A user posts a comment and the page reloads straight away."
+outro = "The comment was safe on the leader, but the reload read from a lagging replica, so the user thought it was lost. The usual fix is **read your own writes**: for a short time after a user writes, send that user's reads to the leader."
+data = {leader = "log at #5,000", r1 = "at #4,600 (2 s)", r2 = "at #5,000"}
+stats = {"Replica 1 lag" = "2 s"}
+step = [
+  {from = "client", to = "app", msg = "POST comment", talk = "Posting my comment.", say = "A write.", ms = 20, took = "half a round trip"},
+  {from = "app", to = "leader", msg = "INSERT comment", talk = "Store it.", say = "Saved on the leader as change #5,001.", ms = 3, took = "a write and a log flush", cat = "disk", data = {leader = "log at #5,001"}},
+  {from = "client", to = "app", msg = "GET page (reload)", talk = "Let me see it.", say = "The page reloads right away.", ms = 20, took = "half a round trip"},
+  {from = "app", to = "r1", msg = "SELECT comments", talk = "Comments, please.", say = "This read happens to go to Replica 1, which has not applied #5,001 yet.", ms = 3, took = "an indexed read", ask = {q = "What does the user see?", options = ["Their new comment", "The page without their comment"], answer = 1, why = "The replica is 2 seconds behind. Data is not lost, just not there yet."}},
+  {from = "r1", to = "app", msg = "(no new comment)", talk = "Here's what I have.", say = "A **stale read**.", ms = 3, took = "the reply"},
+  {from = "app", to = "client", msg = "page without it", talk = "Here you go.", say = "The user posts again, and now there are two comments.", ms = 20, took = "half a round trip"},
+  {from = "app", to = "leader", msg = "read own writes", talk = "For 10 seconds after a user writes, read their data from the leader.", say = "**Read-your-writes**: the writer sees their change at once, and everyone else may see it a moment later.", ms = 3, took = "an indexed read on the leader", stats = {"Replica 1 lag" = "2 s, hidden from the writer"}},
+]
+
+[[sim]]
+id = "failover"
+title = "The leader dies: failover"
+intro = "At 3 a.m. the leader's machine fails. Writes have nowhere to go."
+outro = "A replica was promoted and the app pointed at it within about 30 seconds. Reads never stopped. Writes failed for those seconds, and with asynchronous replication, changes the old leader had not yet sent are lost, which is why some systems wait for one replica before confirming a write."
+data = {leader = "log at #9,000", r1 = "at #9,000", r2 = "at #8,990"}
+stats = {"Writes" = "working", "Reads" = "working"}
+step = [
+  {from = "leader", to = "leader", msg = "machine fails", talk = "…", say = "The leader goes silent.", ms = 0, took = "instant", down = ["leader"], cut = [["app", "leader"], ["leader", "r1"], ["leader", "r2"]], stats = {"Writes" = "failing"}},
+  {from = "app", to = "r1", msg = "reads still work", talk = "I can still answer reads.", say = "Replicas keep serving reads, a little out of date.", ms = 3, took = "an indexed read", stats = {"Reads" = "working"}},
+  {from = "r1", to = "r1", msg = "no heartbeat 10 s", talk = "The leader has missed its heartbeats.", say = "A failure detector notices after a few missed heartbeats.", wait = "about 10 seconds", ask = {q = "Which replica should become the new leader?", options = ["The one most up to date", "Either, it does not matter", "Neither: wait for the old one"], answer = 0, why = "Replica 1 is at #9,000, Replica 2 at #8,990. Promoting the most up-to-date one loses the least."}},
+  {from = "r1", to = "r1", msg = "promote → leader", talk = "I'm the leader now.", say = "**Failover**: Replica 1 is promoted and starts accepting writes.", wait = "a few seconds", data = {r1 = "LEADER at #9,000"}},
+  {from = "app", to = "r1", msg = "INSERT …", talk = "Writes go to you now.", say = "The app (or a proxy, or DNS) is pointed at the new leader. Replica 2 follows it.", ms = 3, took = "a write and a log flush", cat = "disk", stats = {"Writes" = "working again after about 30 s"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "A comment site with a leader and two read replicas. 90% of requests are reads, split across the replicas; 10% are writes, which all go to the leader. Add replica servers, push the traffic, and find what still cannot scale this way."
+rps = 6000
+flow = [
+  {name = "Reads (replica 1)", share = 0.45, path = ["client", "app", "r1"]},
+  {name = "Reads (replica 2)", share = 0.45, path = ["client", "app", "r2"]},
+  {name = "Writes", share = 0.1, path = ["client", "app", "leader"]},
+]
+node = [
+  {id = "app", n = 3, cap = 3000},
+  {id = "leader", n = 1, cap = 6000, max = 1},
+  {id = "r1", n = 1, cap = 4000},
+  {id = "r2", n = 1, cap = 4000},
+]
+goal = [
+  {text = "Push traffic until **Replica 1** goes past 100%.", overload = "r1", hold = 2, win = "Reads are most of the work, so the replicas fill up first."},
+  {text = "Serve **20,000** a second with p95 under **100 ms** and under **1%** errors.", rps = 20000, p95 = 100, err = 1, win = "More replicas, more read capacity."},
+  {text = "At **10,000** a second, **kill a server** and keep errors under **1%**.", rps = 10000, killed = true, err = 1, win = "With a spare copy, losing one server does not hurt."},
+  {text = "Add all the replicas you like, then push traffic until the **leader** goes past 100%.", overload = "leader", hold = 2, win = "Every write lands on the one leader. Replicas scale reads, not writes. For that, you shard."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "**Replication** keeps the same data on several machines. In the usual **leader-follower** setup, one leader accepts all writes and records them in a log; followers (**replicas**) replay that log in the same order, so they end up with the same data.",
+  "That gives you two things. **Read scaling**: most apps read far more than they write, and every replica adds read capacity. **Availability**: if the leader dies, a replica is promoted (**failover**) and the data survives.",
+  "The cost is **replication lag**. With **asynchronous** replication the leader confirms a write before replicas have it, so a read from a replica can be a little stale, and a crash can lose the last few writes. **Synchronous** replication waits for a replica: safer, but every write is slower. Replication does nothing for write capacity: every write still lands on the one leader.",
+]
+flow_title = "The life of one write"
+flow = [
+  {t = "Leader", d = "accepts the write, appends it to its log"},
+  {t = "Confirm", d = "async: right away; sync: after a replica has it"},
+  {t = "Stream", d = "log entries flow to each follower"},
+  {t = "Apply", d = "followers replay them in order"},
+  {t = "Read", d = "replicas serve the new data"},
+]
+key = [
+  {term = "Leader (primary)", means = "The copy that accepts writes."},
+  {term = "Follower (replica)", means = "A copy that applies the leader's changes and serves reads."},
+  {term = "Replication lag", means = "How far a replica is behind the leader, from milliseconds to seconds."},
+  {term = "Asynchronous replication", means = "The leader confirms before replicas have the change. Fast, can lose the last writes."},
+  {term = "Synchronous replication", means = "The leader waits for at least one replica before confirming. Safer, slower."},
+  {term = "Failover", means = "Promoting a replica to leader when the leader fails."},
+  {term = "Read-your-writes", means = "A guarantee that a user always sees their own recent changes."},
+]
+numbers = [
+  "Replication lag is usually **under 100 ms**, but can grow to **seconds** when a replica is busy.",
+  "Automatic failover typically takes **10 to 60 seconds**.",
+  "Many setups run **1 leader + 2 replicas** across three availability zones.",
+]
+how_intro = "The three chapters, plus the other ways to replicate."
+how = [
+  {title = "Leader for writes, replicas for reads", text = ["All writes go through one leader, so there is one order of events. Replicas copy that order and serve reads. Read capacity grows with each replica."], sim = "writes"},
+  {title = "Lag and stale reads", text = ["Replicas trail the leader. For most reads a second of delay is fine. For a user's own fresh changes it is not, so route their reads to the leader for a short while, or wait until the replica has caught up."], sim = "lag"},
+  {title = "Failover", text = ["When the leader dies, promote the most up-to-date replica and point writes at it. Expect seconds of failed writes, and plan for the last unreplicated writes if replication is asynchronous."], sim = "failover"},
+  {title = "Other setups", text = ["**Multi-leader**: a leader in each region takes local writes, and conflicts must be merged. **Leaderless** (Cassandra, DynamoDB): writes and reads go to several copies and the client needs a majority (quorum) to agree."]},
+]
+choose = [
+  {q = "A news site's database is at 90% CPU, almost all from reads of articles. Writes are rare. What do you add?", option = [
+    {name = "Read replicas, with reads spread across them", grade = "Strong", text = "Reads are the load; each replica takes a share. A cache in front helps too.", sim = "writes"},
+    {name = "Shard the database", grade = "Weak", text = "Sharding is for when writes or data size outgrow one machine. Here a few replicas fix it far more simply."},
+    {name = "A second leader", grade = "Weak", text = "Two leaders bring write conflicts and do not help a read problem more than replicas would."},
+  ]},
+  {q = "Users complain that after editing their profile, the page still shows the old name for a second. Reads go to replicas. Fix?", option = [
+    {name = "Make every read go to the leader", grade = "Weak", text = "Fixes it, but throws away the read scaling you added replicas for."},
+    {name = "Read the user's own profile from the leader for a short time after they change it", grade = "Strong", text = "Read-your-writes: the writer sees the change instantly; everyone else can read a replica.", sim = "lag"},
+    {name = "Switch to synchronous replication to every replica", grade = "Good", text = "Removes the lag, but every write now waits for the slowest replica, and one slow replica stalls all writes."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Asynchronous vs synchronous", pick = "async, or sync to one replica", over = "sync to all", why = "Fast writes; sync to one replica (semi-sync) gives no data loss on failover without waiting for every copy."},
+  {choice = "Reading from replicas", pick = "replicas for most reads", over = "leader for everything", why = "Spreads the load; accept a little staleness, except for a user's own fresh writes."},
+]
+related = ["news-feed", "url-shortener", "payments"]
+
+[learn.interview]
+intro = "Say how the database survives a machine failure and how reads scale. Mention lag and how you handle it."
+when = [
+  "When the design is read-heavy.",
+  "When asked `what happens if the database dies?`",
+  "When a user must see their own update immediately.",
+]
+say = [
+  {weak = "We'll replicate the database.", strong = "One Postgres leader and two replicas in other zones; reads go to replicas, writes and a user's own recent reads go to the leader; failover promotes a replica in about 30 seconds."},
+  {weak = "Replicas will handle the extra writes.", strong = "Replicas only scale reads. At 8,000 writes a second the leader is the limit, so I'd shard by user ID."},
+]
+traps = [
+  "Thinking replicas add write capacity.",
+  "Ignoring replication lag and stale reads.",
+  "Forgetting that async replication can lose the last writes on failover.",
+]
+
+[[learn.check]]
+q = "In leader-follower replication, where do writes go?"
+options = ["Any replica", "Only the leader", "All copies at once from the client"]
+answer = 1
+why = "One leader gives one order of changes."
+
+[[learn.check]]
+q = "What does adding a read replica increase?"
+options = ["Write capacity", "Read capacity and availability", "Disk speed"]
+answer = 1
+why = "Replicas serve reads and can take over if the leader dies."
+
+[[learn.check]]
+q = "A user saves a change and doesn't see it on reload. Most likely cause?"
+options = ["Replication lag: the read went to a replica that is behind", "The write failed", "The CDN"]
+answer = 0
+why = "Stale reads from a lagging replica are the classic symptom."
+
+[[learn.check]]
+q = "What is failover?"
+options = ["Adding a replica", "Promoting a replica when the leader fails", "Deleting old data"]
+answer = 1
+why = "A follower becomes the new leader."
+
+[[learn.check]]
+q = "What does asynchronous replication risk?"
+options = ["Slower writes", "Losing the last few writes if the leader dies", "Replicas refusing reads"]
+answer = 1
+why = "The leader confirmed them before any replica had them."

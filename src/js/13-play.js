@@ -11,7 +11,7 @@ const pl = { on:false, timer:null, anim:null, rps:0, cache:true, n:{}, killed:fa
 function plCfg(){ return sdProb().play; }
 function plNodes(){ return Object.fromEntries(sdProb().node.map(n=>[n.id,n])); }
 function plSet(id){ const c = plCfg(), o = (c.node||[]).find(x=>x.id===id) || {}, k = plNodes()[id].kind;
-  return {cap: o.cap ?? PL_CAP[k], ms: o.ms ?? PL_MS[k], cost: o.cost ?? PL_COST[k], n0: o.n ?? 1, fixed: k==='client' || k==='ext'}; }
+  return {cap: o.cap ?? PL_CAP[k], ms: o.ms ?? PL_MS[k], cost: o.cost ?? PL_COST[k], n0: o.n ?? 1, max: o.max ?? 40, fixed: k==='client' || k==='ext'}; }
 function plReset(){
   const c = plCfg(); pl.rps = c.rps || 1000; pl.cache = true; pl.killed = false; pl.hist = []; pl.hold = {}; pl.log = []; pl.warned = {}; pl.sel = null;
   pl.n = {}; plInvolved().forEach(id=> pl.n[id] = plSet(id).n0);
@@ -121,7 +121,7 @@ function plDots(){
     m.flows.forEach(({f, hops}, fi)=>{
       const per = Math.max(1, Math.min(6, Math.round(Math.log10(Math.max(10, pl.rps*f.share))) - 1));
       for(let i=0;i<hops.length-1;i++){
-        const src = hops[i][0]===f.cache && i ? hops[i-1][0] : hops[i][0];   /* a cache miss goes on from the service, not the cache */
+        const src = hops[i][0]===f.cache && i && !f.through ? hops[i-1][0] : hops[i][0];   /* a cache-aside miss goes on from the service; a CDN (through = true) passes it on itself */
         const a = N[src], b = N[hops[i+1][0]], load = pl.rps*f.share*hops[i+1][1]; if(load < 1) continue;
         const p = sdClip(a,b), q = sdClip(b,a), bad = (m.drop[hops[i+1][0]]||0) > .02, speed = 900 + 200*i;
         const nd = Math.max(1, Math.round(per*Math.min(1, hops[i+1][1]*1.5)));
@@ -157,7 +157,7 @@ function plBox(m){
   if(!pl.sel){ box.innerHTML = `<p class="sd-mini">Tip: click a box on the diagram to add or remove its servers.</p>`; return; }
   const n = plNodes()[pl.sel], S = plSet(pl.sel), u = m.util[pl.sel];
   box.innerHTML = `<div class="pl-sel"><div><b>${esc(n.label)}</b> <span class="sd-mini">${esc(n.tools||'')}</span></div>
-    <div class="pl-sel-row"><button type="button" class="btn" id="pl-minus" ${pl.n[pl.sel]? '':'disabled'}>Remove a server</button><span class="pl-count"><b>${pl.n[pl.sel]}</b> server${pl.n[pl.sel]===1?'':'s'}</span><button type="button" class="btn" id="pl-plus" ${pl.n[pl.sel]>=40?'disabled':''}>Add a server</button></div>
+    <div class="pl-sel-row"><button type="button" class="btn" id="pl-minus" ${pl.n[pl.sel]? '':'disabled'}>Remove a server</button><span class="pl-count"><b>${pl.n[pl.sel]}</b> server${pl.n[pl.sel]===1?'':'s'}</span><button type="button" class="btn" id="pl-plus" ${pl.n[pl.sel]>=S.max?'disabled':''}>Add a server</button></div>${S.max<40 && pl.n[pl.sel]>=S.max ? `<p class="sd-mini">There can only be ${S.max===1 ? 'one' : S.max} of these. Adding servers cannot fix it.</p>` : ''}
     <p class="sd-mini">Each server handles about <b>${plFmt(S.cap)}</b> requests a second and adds about <b>${S.ms} ms</b> when not busy. It costs about $${S.cost} a month. Right now it gets <b>${plFmt(m.load[pl.sel]||0)}</b> a second${isFinite(u) && u>0 ? `, so it is <b>${Math.round(u*100)}%</b> busy` : ''}.</p></div>`;
   $('#pl-minus').onclick = ()=>{ pl.n[pl.sel]--; if(!pl.n[pl.sel]) plSay(`${n.label}: every server is gone.`); plTick(true); };
   $('#pl-plus').onclick = ()=>{ pl.n[pl.sel]++; plTick(true); };
@@ -217,7 +217,7 @@ function plNarrate(m){
   plInvolved().forEach(id=>{
     const u = m.util[id], n = plNodes()[id], st = !isFinite(u) ? 'dead' : u > 1 ? 'over' : u > .8 ? 'warm' : 'ok', was = pl.warned[id] || 'ok';
     if(st===was || plSet(id).fixed) return; pl.warned[id] = st;
-    if(st==='over') plSay(`${n.label} is overloaded (${Math.round(u*100)}% of what it can take). Requests are queuing and timing out. Add servers${n.kind==='db' ? ', add read replicas, or put a cache in front' : ''}.`, 'bad');
+    if(st==='over') plSay(`${n.label} is overloaded (${Math.round(u*100)}% of what it can take). Requests are queuing and timing out. ${pl.n[id] >= plSet(id).max ? 'It cannot be scaled by adding servers: send it less work, or split its data.' : `Add servers${n.kind==='db' ? ', add read replicas, or put a cache in front' : ''}.`}`, 'bad');
     else if(st==='warm') plSay(`${n.label} is getting busy (${Math.round(u*100)}%). Latency climbs fast near 100%.`, 'warn');
     else if(st==='ok' && was!=='ok') plSay(`${n.label} is comfortable again.`, 'good');
   });

@@ -1,0 +1,191 @@
+id = "indexing"
+title = "Database indexes"
+stage = "data"
+focus = "Why one lookup in a billion rows is still fast"
+lab = "index"
+icon = "db"
+summary = "Without help, a database finds a row by reading every row: fine for a thousand, hopeless for a billion. An index is a sorted copy of one or more columns with pointers back to the rows, kept as a shallow tree. Finding a row then takes three or four steps instead of a billion. The price is extra disk space and slower writes, because every index must be updated too."
+analogy = "The index at the back of a textbook. To find `photosynthesis` you could read all 600 pages, or turn to the index, find the word in its alphabetical list and jump to page 212. The index costs a few extra pages, and the author has to update it whenever a page changes."
+edge = [["client", "svc"], ["svc", "db"], ["db", "idx"]]
+
+[[node]]
+id = "client"
+label = "Login page"
+kind = "client"
+tools = "A browser"
+x = 90
+y = 260
+note = "A user types their email and password. The server must find their row among a billion."
+
+[[node]]
+id = "svc"
+label = "Auth service"
+kind = "service"
+tools = "Any backend"
+x = 330
+y = 260
+note = "Runs `SELECT * FROM users WHERE email = ?`. Whether that takes 2 ms or 2 minutes depends on one index."
+
+[[node]]
+id = "db"
+label = "users table"
+kind = "db"
+tools = "PostgreSQL, MySQL"
+x = 600
+y = 260
+note = "**1 billion rows**, about 200 GB on disk. Rows are stored in the order they were inserted, not by email."
+
+[[node]]
+id = "idx"
+label = "Index on email"
+kind = "search"
+tools = "A B-tree index: CREATE INDEX ON users (email)"
+x = 860
+y = 260
+note = "Every email in sorted order, each pointing at its row, as a tree about **4 levels deep**. Around 40 GB."
+
+# ---------- chapters ----------
+[[sim]]
+id = "scan"
+title = "No index: read every row"
+intro = "The users table has no index on email. A user logs in with sam@example.com."
+outro = "The database had to read all 200 GB to be sure it found every match. With many logins a second, the database would melt. This is a **full table scan**."
+data = {db = "1 billion rows, no index"}
+stats = {"Rows read" = "0", "Time" = "-"}
+step = [
+  {from = "client", to = "svc", msg = "log in sam@example.com", talk = "Log me in.", say = "A login request.", ms = 20, took = "half a round trip"},
+  {from = "svc", to = "db", msg = "WHERE email = 'sam@…'", talk = "Find the user with this email.", say = "The database plans the query and sees no index on email.", ms = 1, took = "one round trip in the data centre", code = "SELECT id, password_hash FROM users WHERE email = 'sam@example.com';", ask = {q = "With no index, how many rows must the database look at?", options = ["One", "About 30, like a binary search", "All 1 billion"], answer = 2, why = "Rows are not sorted by email, so any row could match. It must read them all."}},
+  {from = "db", to = "db", msg = "Seq Scan: 1,000,000,000 rows", talk = "Reading row 1… row 2… row 3…", say = "A **sequential scan** reads the whole table from disk at maybe 1 GB a second.", wait = "about 3 minutes", cat = "disk", data = {db = "scanned 1 billion"}, stats = {"Rows read" = "1,000,000,000", "Time" = "about 3 minutes"}},
+  {from = "db", to = "svc", msg = "1 row", talk = "Found her. Eventually.", say = "One matching row, after reading a billion.", ms = 1, took = "one round trip in the data centre"},
+  {from = "svc", to = "client", msg = "timeout", talk = "Sorry, that took too long.", say = "The login timed out long before.", ms = 20, took = "half a round trip"},
+]
+
+[[sim]]
+id = "btree"
+title = "With an index: walk down a tree"
+intro = "We add an index: `CREATE INDEX ON users (email)`. It builds a **B-tree**: a sorted tree where each page holds hundreds of keys, so a billion keys need only about 4 levels."
+outro = "Four page reads instead of a billion row reads: about 2 ms instead of 3 minutes. Because each level divides the search by a few hundred, even ten times more rows would add only one level."
+data = {idx = "B-tree · 4 levels"}
+stats = {"Rows read" = "0", "Index pages read" = "0", "Time" = "-"}
+step = [
+  {from = "svc", to = "db", msg = "WHERE email = 'sam@…'", talk = "Find sam@example.com.", say = "The same query. This time the planner picks the index.", ms = 1, took = "one round trip in the data centre", code = "EXPLAIN: Index Scan using users_email_idx"},
+  {from = "db", to = "idx", msg = "root: 'm…' → left", talk = "Is it before or after `m`?", say = "**Root page**: a few hundred keys splitting the alphabet. `sam` goes to one child.", ms = 0, took = "a page already in memory", cat = "mem", stats = {"Index pages read" = "1"}},
+  {from = "idx", to = "idx", msg = "level 2: 'sa…' → 'sam…'", talk = "Narrowing down.", say = "Each level narrows the range by a few hundred times.", ms = 0, took = "pages already in memory", cat = "mem", stats = {"Index pages read" = "3"}, ask = {q = "The table grows from 1 billion to 100 billion rows. How many more levels does the tree need?", options = ["100 times more", "About one more", "Ten more"], answer = 1, why = "Each level multiplies capacity by the fan-out, about 200 to 500. That is why indexes stay fast at any size."}},
+  {from = "idx", to = "db", msg = "leaf: sam@… → row 81,224,007", talk = "Here: row 81,224,007.", say = "The **leaf page** holds the exact key and a pointer to the row.", ms = 1, took = "one leaf page from disk", cat = "disk", stats = {"Index pages read" = "4"}},
+  {from = "db", to = "svc", msg = "1 row", talk = "Here's Sam.", say = "Fetch that one row and return it.", ms = 1, took = "reading one row", ask = {q = "Why are the top levels of the tree usually already in memory?", options = ["Every lookup passes through them, so they stay cached", "Databases keep all indexes in memory"], answer = 0, why = "The root and branch pages are tiny and used by every query. Usually only the leaf and the row come from disk."}, stats = {"Rows read" = "1", "Time" = "about 2 ms"}},
+]
+
+[[sim]]
+id = "cost"
+title = "The cost: every write updates every index"
+intro = "The team liked indexes so much they added six to the users table. Sign-ups have become slow, and the database disk is filling up."
+outro = "Each index is a copy of some columns that must be kept in order. Index the columns you search by, and no more. Check with EXPLAIN that queries actually use them."
+data = {idx = "6 indexes"}
+stats = {"Work per sign-up" = "-", "Disk used" = "200 GB table"}
+step = [
+  {from = "client", to = "svc", msg = "sign up", talk = "New account, please.", say = "A new user.", ms = 20, took = "half a round trip"},
+  {from = "svc", to = "db", msg = "INSERT INTO users", talk = "Add this row.", say = "Writing the row itself is quick: append it to the table.", ms = 1, took = "appending one row", code = "INSERT INTO users (email, name, city, ...) VALUES (...);"},
+  {from = "db", to = "idx", msg = "update 6 indexes", talk = "And put the new keys into all six trees.", say = "Each index needs its own tree walk and page write, sometimes a page split.", ms = 4, took = "six index updates", cat = "disk", stats = {"Work per sign-up" = "1 row + 6 index entries", "Disk used" = "200 GB table + 180 GB indexes"}, ask = {q = "Which indexes should you keep?", options = ["All six, just in case", "Only the ones real queries use, such as email for login", "None, indexes are slow"], answer = 1, why = "Unused indexes cost space and slow every write for no benefit."}},
+  {from = "db", to = "svc", msg = "OK", talk = "Done, after updating six trees.", say = "Writes get slower with every index you add.", ms = 1, took = "one round trip in the data centre"},
+  {from = "svc", to = "client", msg = "201 welcome", talk = "Welcome!", say = "Still fine here, but at thousands of writes a second the extra work adds up.", ms = 20, took = "half a round trip"},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A table's rows are stored in no useful order. To find rows that match a condition, a database without an index must read every row: a **full table scan**. That is fine for a few thousand rows and hopeless for millions.",
+  "An **index** keeps the values of one or more columns in sorted order, as a **B-tree** with hundreds of keys per page, plus a pointer to each row. A lookup walks from the root to a leaf: about **3 to 4 page reads** for a billion rows. Sorted order also makes ranges (`created_at > yesterday`) and `ORDER BY` cheap.",
+  "Indexes are not free. Every insert, update and delete must also change every index on the table, and each index uses disk and memory. So index the columns your important queries filter, join or sort on, and use **EXPLAIN** to check the database actually uses them.",
+]
+flow_title = "How an indexed lookup works"
+flow = [
+  {t = "Plan", d = "the query planner sees an index on the column"},
+  {t = "Root", d = "pick the child whose range holds the key"},
+  {t = "Branches", d = "each level narrows by about 200×"},
+  {t = "Leaf", d = "the key and a pointer to the row"},
+  {t = "Row", d = "read just that row"},
+]
+key = [
+  {term = "Full table scan", means = "Reading every row to find matches. Cost grows with the table size."},
+  {term = "Index", means = "A sorted copy of some columns, pointing back to the rows."},
+  {term = "B-tree", means = "The usual index shape: a shallow, wide, sorted tree."},
+  {term = "Composite index", means = "An index on several columns in order, such as (user_id, created_at)."},
+  {term = "Selectivity", means = "How few rows a value matches. Email is very selective; country is not."},
+  {term = "EXPLAIN", means = "A command that shows how the database will run a query, including which indexes it uses."},
+]
+numbers = [
+  "A B-tree over **1 billion** rows is about **4 levels** deep; the top levels stay in memory.",
+  "Indexed lookup: about **1 to 5 ms**. Full scan of 200 GB: **minutes**.",
+  "Each extra index adds roughly **10 to 30%** to the cost of a write.",
+]
+how_intro = "The three chapters, plus the rules for indexes that actually help."
+how = [
+  {title = "A scan reads everything", text = ["With no index on the column, the database cannot know where matches are, so it reads every row. Time grows in step with the table."], sim = "scan"},
+  {title = "A B-tree finds a row in a few steps", text = ["The tree is sorted and very wide, so each level divides the search by hundreds. A billion rows needs about four levels, and the top levels sit in memory."], sim = "btree"},
+  {title = "Indexes slow writes", text = ["Every write must update every index. Too many indexes make inserts slow and eat disk. Keep the ones your queries use."], sim = "cost"},
+  {title = "Indexes that help", text = ["Index columns used in WHERE, JOIN and ORDER BY. For a query like `WHERE user_id = ? ORDER BY created_at`, one composite index on (user_id, created_at) serves both.", "A B-tree can use a prefix (`LIKE 'sam%'`) but not a suffix (`LIKE '%son'`): the start of the value decides where it is sorted. Full-text search needs a different kind of index."]},
+]
+choose = [
+  {q = "The orders page runs `SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20` and takes 4 seconds. What do you add?", option = [
+    {name = "An index on created_at", grade = "Weak", text = "The database would walk all orders by date and filter for the user. Still slow for most users."},
+    {name = "A composite index on (user_id, created_at)", grade = "Strong", text = "It jumps to the user's orders, which are already sorted by date, and reads the first 20. A few milliseconds.", sim = "btree"},
+    {name = "Separate indexes on user_id and on created_at", grade = "Good", text = "The user_id index helps a lot, but the database must still sort that user's orders."},
+  ]},
+  {q = "A table gets 20,000 inserts a second and has 9 indexes. Inserts are slow. What do you do?", option = [
+    {name = "Add a bigger disk", grade = "Weak", text = "More space does not reduce the work of updating nine trees per insert."},
+    {name = "Find which indexes queries actually use, and drop the rest", grade = "Strong", text = "Each dropped index removes work from every insert and frees disk and memory.", sim = "cost"},
+    {name = "Remove all indexes", grade = "Weak", text = "Inserts get fast and every read becomes a full scan."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Adding an index", pick = "faster reads on that column", over = "faster writes and less disk", why = "Worth it for columns that real, frequent queries filter or sort by."},
+  {choice = "Low-selectivity column (such as status with 3 values)", pick = "no index, or a composite one", over = "an index on that column alone", why = "When a value matches a third of the table, reading the index then the rows is often slower than a scan."},
+]
+related = ["url-shortener", "post-search", "local-reviews"]
+
+[learn.interview]
+intro = "Whenever you write a query in a design, name the index that makes it fast. It shows you know where time goes."
+when = [
+  "When you sketch the tables: say which columns are indexed and why.",
+  "When a query filters by a user and sorts by time: composite index.",
+  "When writes are heavy: say you keep indexes few.",
+]
+say = [
+  {weak = "We'll add indexes to make it fast.", strong = "Lookups by short code use the primary key; the user's links page uses a composite index on (user_id, created_at), so it is one range read of 20 rows."},
+  {weak = "Index every column.", strong = "The events table takes 50,000 inserts a second, so it gets only the (device_id, time) index the dashboard needs."},
+]
+traps = [
+  "Forgetting that every index slows writes.",
+  "Expecting a B-tree to help with `LIKE '%word%'`; that needs full-text search.",
+  "Indexing columns separately when the query needs a composite index.",
+]
+
+[[learn.check]]
+q = "What does a database do without an index on the filtered column?"
+options = ["Returns an error", "Reads every row: a full table scan", "Guesses"]
+answer = 1
+why = "It cannot know where matches are, so it reads everything."
+
+[[learn.check]]
+q = "About how many levels deep is a B-tree over a billion rows?"
+options = ["About 4", "About 30", "About 1,000"]
+answer = 0
+why = "Each page holds hundreds of keys, so each level divides by hundreds."
+
+[[learn.check]]
+q = "What is the main cost of an index?"
+options = ["Slower reads", "Slower writes and extra disk", "It hides rows"]
+answer = 1
+why = "Every write must update every index too."
+
+[[learn.check]]
+q = "Can a B-tree index on name speed up `WHERE name LIKE '%son'`?"
+options = ["Yes", "No: the match is at the end, not the start, of the sorted value"]
+answer = 1
+why = "Sorted order only helps when the start of the value is known."
+
+[[learn.check]]
+q = "Which index serves `WHERE user_id = ? ORDER BY created_at`?"
+options = ["(created_at)", "(user_id, created_at)", "(created_at, user_id)"]
+answer = 1
+why = "Equality column first, then the sort column."
