@@ -1,0 +1,176 @@
+# Python chapter 23: Iterators and generators
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "23"
+title = "Iterators and generators"
+level = "pro"
+book = "Fluent Python, ch. 17"
+about = "for asks an object for one item at a time; yield hands them out lazily."
+planned = ["iter() and next()", "yield", "Generator expressions", "enumerate and zip"]
+
+[[lesson]]
+id = "py-iter-next"
+name = "iter() and next()"
+title = "What does a for loop really do?"
+idea = "`iter(things)` gives an iterator: an object that hands out one item each time you call `next()` on it. When it runs out, next raises StopIteration. A for loop does exactly this for you."
+analogy = "A ticket dispenser at a deli counter: each pull gives the next number, and it remembers where it is."
+code = '''
+colors = ['red', 'green', 'blue']
+it = iter(colors)
+a = next(it)
+b = next(it)
+c = next(it)
+print(a, b, c)
+'''
+pseudo = ["Make a list of colours.", "Get an iterator over the list.", "Take the next item.", "Take the next item.", "Take the next item.", "Show all three."]
+words = ["iterator", "loop"]
+recap = "Each next(it) gave the following item, because the iterator remembers its place. A fourth next(it) would raise StopIteration, which is how a for loop knows to stop."
+ask = [
+  {line = 4, q = "What will b hold?", options = ["'red'", "'green'"], answer = 1, why = "The iterator already handed out red."},
+  {line = 6, q = "What would a fourth next(it) do?", options = ["Start again at red", "Raise StopIteration"], answer = 1, why = "An iterator only goes forward, once."},
+]
+
+[lesson.step.2]
+talk = "I am an iterator, at the start of the list."
+who = "it"
+say = "An **iterator** remembers how far it has got."
+
+[lesson.step.3]
+talk = "I hold 'red', the first item."
+who = "a"
+say = "`next` asks the iterator for one more item."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+it = iter('hi')
+next(it)
+print(next(it))'''
+options = ["h", "i"]
+answer = 1
+why = ["Not quite. h was already taken.", "Right. The second next gives i."]
+
+[[lesson]]
+id = "py-yield"
+name = "yield"
+title = "How can a function pause and carry on later?"
+idea = "A function with `yield` is a generator. Calling it gives a generator object; nothing runs yet. Each next() runs the body until the next yield, hands out that value, and pauses with its frame kept."
+analogy = "A storyteller who stops at each chapter end, bookmark in place, until you ask for more."
+code = '''
+def count_up(limit):
+    n = 1
+    while n <= limit:
+        yield n
+        n += 1
+
+for x in count_up(3):
+    print('got', x)
+'''
+pseudo = ["Define count_up, which takes a limit:", "    Start n at 1.", "    While n is at most the limit:", "        Hand out n and pause.", "        Add 1 to n.", "", "For each value the generator hands out:", "    Show it."]
+words = ["generator", "iterator"]
+recap = "Each round of the for loop resumed count_up's frame right after the yield, with n still remembered. The frame appeared, paused, and came back three times. When the while loop ended, the generator finished and the for loop stopped. Values were made one at a time, never stored in a list."
+ask = [
+  {line = 4, visit = 1, q = "After yield, is count_up's n lost?", options = ["Yes", "No, the frame is paused, not removed"], answer = 1, why = "A generator keeps its frame between values."},
+  {line = 8, visit = 2, q = "What will x be this round?", options = ["1", "2"], answer = 1, why = "The generator resumed and yielded the next value."},
+]
+
+[lesson.step."call.count_up"]
+talk = "Starting up: limit is 3."
+who = "limit"
+say = "The for loop asked for the first value, so the body starts running."
+
+[lesson.step."call.count_up.2"]
+talk = "Resumed! n is still 1."
+who = "n"
+say = "The frame comes back exactly where it paused, right after the **yield**."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def g():
+    yield 'a'
+    yield 'b'
+print(list(g()))'''
+options = ["['a', 'b']", "['a']", "A generator object"]
+answer = 0
+why = ["Right. list() keeps asking until the generator ends.", "Not quite. It runs to the second yield too.", "Not quite. list() collects the values."]
+
+[[lesson]]
+id = "py-genexpr"
+name = "Generator expressions"
+title = "How do you make values without storing them all?"
+idea = "Round brackets instead of square ones, `(n * n for n in nums)`, make a generator, not a list. Items are made one at a time as they are needed, which saves memory for big data."
+analogy = "A tap instead of a bucket: you get water as you need it, without storing a whole tankful."
+code = '''
+nums = range(1, 6)
+squares_list = [n * n for n in nums]
+squares_gen = (n * n for n in nums)
+print(squares_list)
+print(sum(squares_gen))
+print(sum(squares_gen))
+'''
+pseudo = ["Make the numbers 1 to 5.", "Build a list of squares (all stored now).", "Make a generator of squares (made on demand).", "Show the list.", "Add up the generator's values.", "Add them up again (the generator is used up)."]
+words = ["generator", "comprehension"]
+recap = "The list held all five squares at once. The generator held none: sum pulled them one at a time and added them, 55. A generator can only be used once, so the second sum got nothing and printed 0."
+ask = [
+  {line = 5, q = "What is the sum of the squares 1 to 5?", options = ["15", "55"], answer = 1, why = "1 + 4 + 9 + 16 + 25."},
+  {line = 6, q = "What will the second sum give?", options = ["55", "0"], answer = 1, why = "The generator was used up by the first sum."},
+]
+
+[lesson.step.3]
+talk = "I am a generator. No squares made yet."
+who = "squares_gen"
+say = "Round brackets: values will be made only when asked for."
+
+[lesson.step.6]
+talk = "Printed: 0"
+who = "out"
+say = "A generator runs once. It is used up after the first sum."
+
+[lesson.check]
+q = "Which uses less memory for a billion numbers?"
+code = '''
+# choose one'''
+options = ["[n for n in range(10**9)]", "(n for n in range(10**9))"]
+answer = 1
+why = ["Not quite. That stores every number.", "Right. A generator makes one at a time."]
+
+[[lesson]]
+id = "py-enum-zip"
+name = "enumerate and zip"
+title = "How do you loop with a counter, or over two lists at once?"
+idea = "`enumerate(items)` gives (index, item) pairs. `zip(a, b)` pairs up items from two lists side by side, stopping at the shorter one."
+analogy = "enumerate numbers the runners as they cross the line; zip pairs each sock with its partner."
+code = '''
+names = ['Ann', 'Bo']
+scores = [90, 75]
+for i, name in enumerate(names, start=1):
+    print(i, name)
+for name, score in zip(names, scores):
+    print(name, score)
+'''
+pseudo = ["Make a list of names.", "Make a list of scores.", "For each position (from 1) and name:", "    Show the number and the name.", "For each name paired with its score:", "    Show them together."]
+words = ["iterator", "unpacking", "loop"]
+recap = "enumerate handed out (1, 'Ann') and (2, 'Bo'), unpacked into i and name. zip handed out ('Ann', 90) and ('Bo', 75). No index juggling needed."
+ask = [
+  {line = 4, visit = 1, q = "What is i on the first round?", options = ["0", "1"], answer = 1, why = "start=1 makes counting begin at 1."},
+  {line = 6, visit = 2, q = "What will this round print?", options = ["Bo 75", "Bo 90"], answer = 0, why = "zip pairs items in the same position."},
+]
+
+[lesson.step."4.1"]
+talk = "i is 1, name is 'Ann'."
+who = "i"
+say = "`enumerate` adds a counter to each item."
+
+[lesson.step."6.1"]
+talk = "name is 'Ann', score is 90."
+who = "score"
+say = "`zip` takes one item from each list at a time."
+
+[lesson.check]
+q = "How many pairs does zip([1, 2, 3], ['a']) give?"
+code = '''
+x = list(zip([1, 2, 3], ['a']))'''
+options = ["1", "3"]
+answer = 0
+why = ["Right. zip stops at the shorter list.", "Not quite. There is only one letter to pair with."]

@@ -1,0 +1,365 @@
+# Python chapter 12: Functions
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "12"
+title = "Functions"
+level = "beginner"
+book = "Python Crash Course, ch. 8"
+about = "A function is a named recipe. Each call gets its own fresh frame."
+planned = ["Defining and calling", "Parameters and arguments", "return", "Default arguments", "Keyword arguments", "*args and **kwargs", "Local and global scope", "Passing a list"]
+
+[[lesson]]
+id = "py-def"
+name = "Defining and calling"
+title = "What happens when you call a function?"
+idea = "`def` stores a recipe under a name; nothing inside it runs yet. Calling it with `name()` jumps into the body, runs it, then comes back to the line after the call."
+analogy = "Writing a recipe card is `def`. Cooking from it is the call. You can cook it as many times as you like."
+code = '''
+def greet():
+    print('Hello!')
+    print('Welcome.')
+
+print('Start')
+greet()
+greet()
+print('End')
+'''
+pseudo = ["Define a recipe called greet:", "    Show Hello!", "    Show Welcome.", "", "Show Start.", "Run greet.", "Run greet again.", "Show End."]
+words = ["function", "frame"]
+recap = "Line 1 only stored the function; its body did not run. Each call opened a new frame on the stack, ran lines 2 and 3, then closed and went back. So Hello! and Welcome. were printed twice, between Start and End."
+ask = [
+  {line = 5, q = "Has Hello! been printed yet?", options = ["Yes, at line 1", "No, def only stores the function"], answer = 1, why = "def defines the function. The body runs only when it is called."},
+  {line = 6, q = "Where does Python go next?", options = ["Line 7", "Into greet, line 2"], answer = 1, why = "A call jumps into the function's body."},
+]
+
+[lesson.step.1]
+talk = "I am a function. Call me to run my body."
+who = "greet"
+say = "`def` makes a **function** object and gives it a name. Nothing inside runs yet."
+
+[lesson.step."call.greet"]
+talk = "A new frame for greet."
+who = "out"
+say = "The call opens a fresh **frame** on top of the stack. When greet ends, it is removed and Python goes back to the caller."
+
+[lesson.check]
+q = "How many times is Hi printed?"
+code = '''
+def f():
+    print('Hi')
+f()
+f()
+f()'''
+options = ["1", "3", "4"]
+answer = 1
+why = ["Not quite. Each call runs the body.", "Right. Three calls, three Hi's.", "Not quite. def itself prints nothing."]
+
+[[lesson]]
+id = "py-params"
+name = "Parameters and arguments"
+title = "How do you hand a value to a function?"
+idea = "The names in the brackets of `def` are **parameters**. The values you put in the call are **arguments**. On each call, each parameter becomes a local variable holding its argument."
+analogy = "A coffee machine with two slots: size and milk. Each order puts different things in the same slots."
+code = '''
+def describe(animal, legs):
+    print(animal, 'has', legs, 'legs')
+
+describe('cat', 4)
+describe('bird', 2)
+'''
+pseudo = ["Define describe, which takes an animal and a number of legs:", "    Show the sentence.", "", "Run describe with cat and 4.", "Run describe with bird and 2."]
+words = ["parameter", "argument", "function"]
+recap = "In the first call, the frame for describe held animal = 'cat' and legs = 4. That frame was thrown away, and the second call got a fresh one with 'bird' and 2. Arguments are matched to parameters by position."
+ask = [
+  {line = 2, visit = 1, q = "In the first call, what is legs?", options = ["4", "2", "legs"], answer = 0, why = "The second argument 4 goes into the second parameter, legs."},
+  {line = 2, visit = 2, q = "In the second call, is the old animal 'cat' still around?", options = ["Yes", "No, each call has a fresh frame"], answer = 1, why = "The first call's frame was removed when it returned."},
+]
+
+[lesson.step."call.describe"]
+talk = "animal is 'cat', legs is 4."
+who = "animal"
+say = "Each **parameter** became a local variable holding its **argument**, matched by position."
+
+[lesson.step."call.describe.2"]
+talk = "Fresh frame: animal is 'bird'."
+who = "animal"
+say = "The old frame is gone. This call has its own values."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def f(a, b):
+    print(b, a)
+f(1, 2)'''
+options = ["1 2", "2 1"]
+answer = 1
+why = ["Not quite. Look at the order inside print.", "Right. a is 1, b is 2, and print shows b first."]
+
+[[lesson]]
+id = "py-return"
+name = "return"
+title = "How does a function hand back an answer?"
+idea = "`return value` ends the function and sends the value back to the call, which is replaced by it. A function without return gives back None."
+analogy = "Sending a friend to the shop: return is them coming back and handing you the milk."
+code = '''
+def square(n):
+    return n * n
+
+a = square(3)
+b = square(a) + 1
+print(a, b)
+'''
+pseudo = ["Define square, which takes n:", "    Give back n times n.", "", "Call square with 3 and keep the answer in a.", "Square a, add 1, keep it in b.", "Show a and b."]
+words = ["return value", "function"]
+recap = "Each call came back with a value, and the call was replaced by it: `square(3)` became 9. On line 5, `square(9)` became 81 and then 1 was added. Printing inside a function only shows a value; return hands it back so the caller can use it."
+ask = [
+  {line = 4, q = "What will a hold?", options = ["3", "9", "None"], answer = 1, why = "square(3) returns 3 * 3."},
+  {line = 5, q = "What will b hold?", options = ["10", "82", "81"], answer = 1, why = "square(9) is 81, then + 1."},
+]
+
+[lesson.step."call.square"]
+talk = "n is 3."
+who = "n"
+say = "A new frame. The argument 3 is in the parameter n."
+
+[lesson.step.4]
+talk = "I hold 9, the return value."
+who = "a"
+say = "The call `square(3)` was replaced by its **return value**, 9."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def f():
+    print('hi')
+x = f()
+print(x)'''
+options = ["hi, then hi", "hi, then None"]
+answer = 1
+why = ["Not quite. print is not return.", "Right. f has no return, so it gives back None."]
+
+[[lesson]]
+id = "py-default-args"
+name = "Default arguments"
+title = "How can a parameter be optional?"
+idea = "Write `name=value` in the def to give a parameter a default. If the call leaves it out, the default is used."
+analogy = "A pizza order where the size is 'medium' unless you say otherwise."
+code = '''
+def order(item, size='medium'):
+    return size + ' ' + item
+
+a = order('pizza')
+b = order('pizza', 'large')
+print(a)
+print(b)
+'''
+pseudo = ["Define order with item, and size that is medium unless given:", "    Give back the size and the item.", "", "Order pizza with no size.", "Order pizza in large.", "Show a.", "Show b."]
+words = ["parameter", "argument"]
+recap = "The first call gave only item, so size used its default 'medium'. The second call passed 'large', which replaced the default. Parameters with defaults must come after those without."
+ask = [
+  {line = 4, q = "What is size in the first call?", options = ["None", "'medium'", "An error"], answer = 1, why = "It was left out, so its default is used."},
+  {line = 5, q = "What will b hold?", options = ["'medium pizza'", "'large pizza'"], answer = 1, why = "The argument 'large' replaces the default."},
+]
+
+[lesson.step."call.order"]
+talk = "size was left out, so I am 'medium'."
+who = "size"
+say = "A missing argument takes the **default** written in the def."
+
+[lesson.step."call.order.2"]
+talk = "This time I am 'large'."
+who = "size"
+say = "A given argument always wins over the default."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def f(x, y=10):
+    return x + y
+print(f(5))'''
+options = ["5", "15", "An error"]
+answer = 1
+why = ["Not quite. y is 10 by default.", "Right. 5 + 10.", "Not quite. y has a default, so it can be left out."]
+
+[[lesson]]
+id = "py-kwargs"
+name = "Keyword arguments"
+title = "How do you pass arguments by name?"
+idea = "In a call you can write `name=value` so the argument goes to that parameter, whatever the order. It also makes calls easier to read."
+analogy = "Labelling the boxes when you move house, so it does not matter which one comes off the van first."
+code = '''
+def book(title, year, author):
+    return title + ' (' + str(year) + ') by ' + author
+
+a = book('Dune', 1965, 'Herbert')
+b = book(author='Austen', title='Emma', year=1815)
+print(a)
+print(b)
+'''
+pseudo = ["Define book with a title, a year and an author:", "    Give back one line describing the book.", "", "Call it with arguments in order.", "Call it with named arguments, in any order.", "Show a.", "Show b."]
+words = ["argument", "parameter"]
+recap = "The first call matched by position. The second named every argument, so the order in the call did not matter: Python put each value in the parameter with that name."
+ask = [
+  {line = 5, q = "In the second call, what is title?", options = ["'Austen'", "'Emma'"], answer = 1, why = "title='Emma' sends Emma to the title parameter, even though it is written second."},
+  {line = 6, q = "Does the order of named arguments matter?", options = ["Yes", "No"], answer = 1, why = "Named arguments are matched by name, not position."},
+]
+
+[lesson.step."call.book.2"]
+talk = "title is 'Emma', even though it came second."
+who = "title"
+say = "**Keyword arguments** are matched by name."
+
+[lesson.step.5]
+talk = "I hold 'Emma (1815) by Austen'."
+who = "b"
+say = "Same result as if we had passed them in order."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def f(a, b):
+    return a - b
+print(f(b=1, a=5))'''
+options = ["-4", "4"]
+answer = 1
+why = ["Not quite. a is 5 and b is 1 by name.", "Right. 5 - 1."]
+
+[[lesson]]
+id = "py-star-args"
+name = "*args and **kwargs"
+title = "How can a function take any number of arguments?"
+idea = "`*args` collects any extra positional arguments into a tuple. `**kwargs` collects any extra named arguments into a dictionary."
+analogy = "A shopping bag (args) for loose items, and a labelled tray (kwargs) for things that come with a name tag."
+code = '''
+def total(*nums):
+    s = 0
+    for n in nums:
+        s += n
+    return s
+
+def show(**info):
+    for k, v in info.items():
+        print(k, '=', v)
+
+print(total(1, 2, 3))
+show(name='Ada', lang='py')
+'''
+pseudo = ["Define total, which collects any number of values into nums:", "    Start a sum at 0.", "    For each value n in nums:", "        Add it to the sum.", "    Give back the sum.", "", "Define show, which collects named values into info:", "    For each name and value:", "        Show name = value.", "", "Add up 1, 2 and 3 and show it.", "Call show with two named values."]
+words = ["tuple", "dictionary", "parameter"]
+recap = "Inside total, nums was a tuple (1, 2, 3), so we could loop over it. Inside show, info was a dictionary {'name': 'Ada', 'lang': 'py'}. The star is what matters; the names args and kwargs are just a habit."
+ask = [
+  {line = 2, q = "What is nums inside total?", options = ["1", "The tuple (1, 2, 3)", "A list"], answer = 1, why = "*nums packs all the positional arguments into one tuple."},
+  {line = 8, q = "What is info inside show?", options = ["A tuple", "A dictionary"], answer = 1, why = "**info packs named arguments into a dictionary."},
+]
+
+[lesson.step."call.total"]
+talk = "I point at the tuple (1, 2, 3)."
+who = "nums"
+say = "One star packed every positional argument into a **tuple**."
+
+[lesson.step."call.show"]
+talk = "I point at a dictionary of the named values."
+who = "info"
+say = "Two stars packed the named arguments into a **dictionary**."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def f(*a):
+    return len(a)
+print(f(4, 5, 6, 7))'''
+options = ["1", "4", "An error"]
+answer = 1
+why = ["Not quite. All four go into the tuple.", "Right. a is (4, 5, 6, 7).", "Not quite. *a accepts any number."]
+
+[[lesson]]
+id = "py-scope"
+name = "Local and global scope"
+title = "Can a function see names outside it?"
+idea = "Names made inside a function are **local**: they live in that call's frame and vanish when it returns. A function can read a global name, but assigning to a name inside a function makes a new local one."
+analogy = "Notes you write in a meeting room stay in that room. You can read the posters in the hallway, but writing on your own paper does not change them."
+code = '''
+level = 1
+
+def play():
+    score = 10
+    level = 5
+    print('inside', score, level)
+
+play()
+print('outside', level)
+'''
+pseudo = ["Make a global level set to 1.", "", "Define play:", "    Make a local score.", "    Make a local level (the global one is not touched).", "    Show score and the local level.", "", "Run play.", "Show the global level."]
+words = ["scope", "frame"]
+recap = "The stage showed two levels: one in the global frame (1) and one in play's frame (5). When play returned, its frame and its score and level vanished. The global level was 1 all along."
+ask = [
+  {line = 6, q = "Inside play, which level is printed?", options = ["1", "5"], answer = 1, why = "The local level, in play's own frame, wins inside the function."},
+  {line = 9, q = "After play returns, what is the global level?", options = ["1", "5"], answer = 0, why = "The assignment inside play made a separate local name."},
+]
+
+[lesson.step.5]
+talk = "I am a new local level, 5."
+who = "level"
+say = "Assigning inside a function makes a **local** name. Look: there are two levels on the stage now."
+
+[lesson.step.9]
+talk = "Printed: outside 1"
+who = "out"
+say = "play's frame is gone, and so are its local names. The global level never changed."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+def f():
+    x = 3
+f()
+print(x)'''
+options = ["Prints 3", "NameError: x is not defined"]
+answer = 1
+why = ["Not quite. x lived only in f's frame.", "Right. Local names vanish when the call ends."]
+
+[[lesson]]
+id = "py-pass-list"
+name = "Passing a list"
+title = "Does a function get a copy of my list?"
+idea = "No. The parameter gets an arrow to the same list. If the function changes the list (append, item assignment), the caller sees the change."
+analogy = "Giving a friend the address of your house, not a photo of it. If they paint the door, your door is painted."
+code = '''
+def add_bonus(scores):
+    scores.append(100)
+    scores[0] = 0
+
+mine = [50, 60]
+add_bonus(mine)
+print(mine)
+'''
+pseudo = ["Define add_bonus, which takes a list:", "    Add 100 to the end.", "    Set the first item to 0.", "", "Make a list.", "Run add_bonus on it.", "Show the list."]
+words = ["reference", "mutable", "parameter"]
+recap = "During the call, two arrows pointed at the same list: mine in the global frame and scores in add_bonus's frame. Changes through scores changed that one list, so mine shows [0, 60, 100]."
+ask = [
+  {line = 2, q = "Does scores point at a copy?", options = ["Yes, a copy", "No, the same list as mine"], answer = 1, why = "Passing a list passes a reference, not a copy."},
+  {line = 7, q = "What will print(mine) show?", options = ["[50, 60]", "[0, 60, 100]"], answer = 1, why = "The function changed the one shared list."},
+]
+
+[lesson.step."call.add_bonus"]
+talk = "I point at the same list as mine."
+who = "scores"
+say = "Two arrows, one list. The parameter got a **reference**, not a copy."
+
+[lesson.step.2]
+talk = "100 added. mine sees it too."
+who = "scores"
+say = "Lists are **mutable**, so the change is visible from both names."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def f(a):
+    a.append(1)
+x = []
+f(x)
+f(x)
+print(len(x))'''
+options = ["0", "1", "2"]
+answer = 2
+why = ["Not quite. f changes the list x points at.", "Not quite. f was called twice.", "Right. Two calls, two appends to the same list."]

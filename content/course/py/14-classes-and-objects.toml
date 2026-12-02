@@ -1,0 +1,371 @@
+# Python chapter 14: Classes and objects
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "14"
+title = "Classes and objects"
+level = "oop"
+book = "Python Crash Course, ch. 9"
+about = "A class is a blueprint; each object built from it keeps its own data."
+planned = ["A class is a blueprint", "__init__ and self", "Methods", "Changing attributes", "Class attributes", "__str__"]
+
+[[lesson]]
+id = "py-class-blueprint"
+name = "A class is a blueprint"
+title = "A class is a blueprint"
+idea = "A class describes what every object of that kind has and can do. Calling the class builds a new object, and each object keeps its own data."
+analogy = "A cookie cutter is the class. Every cookie you stamp out is an object: same shape, but you can put different sprinkles on each one."
+code = '''
+class Dog:
+    def __init__(self, name):
+        self.name = name
+        self.tricks = []
+
+    def learn(self, trick):
+        self.tricks.append(trick)
+
+rex = Dog('Rex')
+fido = Dog('Fido')
+rex.learn('sit')
+print(rex.tricks, fido.tricks)
+'''
+pseudo = ["Define a blueprint called Dog.", "When a Dog is built, run this with the new dog and a name:", "Store the name on the dog.", "Give the dog its own empty tricks list.", "", "Define learn: a dog learns a trick:", "Add the trick to this dog's list.", "", "Build a Dog named Rex; call it rex.", "Build a Dog named Fido; call it fido.", "Teach rex the trick 'sit'.", "Show both dogs' tricks lists."]
+words = ["class", "object", "method", "self", "attribute", "frame"]
+recap = "Dog is one blueprint, but `Dog('Rex')` and `Dog('Fido')` built two separate objects, each with its own name and its own tricks list. `rex.learn('sit')` ran learn with self tied to Rex, so only Rex's list changed."
+
+[lesson.step.1]
+talk = "I am the blueprint. I know how to __init__ and learn."
+who = "Dog"
+say = "The whole `class` block runs as one step. It makes a **class object** called Dog that holds the methods `__init__` and `learn`. No dog exists yet: this is only the plan."
+
+[lesson.step."call.__init__"]
+talk = "A new, empty Dog just arrived. self points at it, name is 'Rex'."
+say = "Calling `Dog('Rex')` builds a blank Dog object, then runs `__init__` in a fresh **frame**. Python passes the new object in as **self**, and 'Rex' as name."
+
+[lesson.step."call.__init__.2"]
+talk = "Another blank Dog. This self is a different object."
+say = "The same blueprint builds a second, separate object. This frame's self points at the new one, not at Rex."
+
+[lesson.step.3]
+talk = "I now have a name."
+who = "self"
+say = "`self.name = name` puts an attribute called name on the object that self points at."
+
+[lesson.step."3.2"]
+talk = "Fido gets his own name."
+who = "self"
+say = "Same line, different object: this time self is the Fido object."
+
+[lesson.step.4]
+talk = "And a brand new, empty tricks list of my own."
+who = "self"
+say = "`[]` builds a new empty list each time this line runs, and the object's tricks attribute points at it."
+
+[lesson.step."4.2"]
+talk = "A second empty list, for Fido only."
+who = "self"
+say = "Running `[]` again made a **second** list. Rex and Fido do not share one."
+
+[lesson.step.9]
+talk = "I point at the Rex object."
+say = "`__init__` finished and its frame is gone. `Dog('Rex')` hands back the finished object, and rex is tied to it."
+
+[lesson.step.10]
+talk = "I point at a different Dog: Fido."
+say = "Two names, two objects, built from one blueprint."
+
+[lesson.step."call.learn"]
+talk = "self is Rex here, and trick is 'sit'."
+say = "`rex.learn('sit')` looks up learn on the Dog class and calls it with **self = rex**. That is the whole trick behind self: the object before the dot becomes self."
+
+[lesson.step.7]
+talk = "'sit' went into Rex's list."
+who = "self"
+say = "`self.tricks.append(trick)` follows self to Rex, then to Rex's tricks list, and adds 'sit' to the end."
+
+[lesson.step.11]
+talk = "Back in the main program. Only Rex learned a trick."
+say = "learn's frame is gone. Look at the two lists: one has 'sit', one is still empty."
+
+[lesson.step.12]
+talk = "Printed ['sit'] []"
+who = "out"
+say = "Each Dog kept its own data, even though both came from the same class."
+
+[[lesson.ask]]
+line = 11
+q = "rex.learn('sit') is about to run. What will fido.tricks hold afterwards?"
+options = ["['sit']", "[]", "An error"]
+answer = 1
+why = "Each Dog got its own list from `self.tricks = []`. learn changes the list of the object before the dot, and that is rex."
+
+[[lesson.ask]]
+line = 10
+q = "Dog('Fido') is about to run. How many Dog objects will exist after it?"
+options = ["1, both names share it", "2", "3, counting the class"]
+answer = 1
+why = "Every call to Dog(...) builds a new object. The class itself is a blueprint, not a dog."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class Box:
+    def __init__(self):
+        self.items = []
+
+a = Box()
+b = Box()
+a.items.append(1)
+print(len(b.items))'''
+options = ["0", "1", "An error"]
+answer = 0
+why = ["Right. a and b are separate objects, each with its own list.", "Not quite. Only a's list got the 1. b has its own empty list.", "Not quite. b.items exists, it is just empty."]
+
+[[lesson]]
+id = "py-init-self"
+name = "__init__ and self"
+title = "Who is self?"
+idea = "`__init__` runs automatically each time you build an object. Its first parameter, `self`, is the new object itself, so `self.x = ...` stores data on that object."
+analogy = "Filling in a new passport: self is the blank passport in front of you, and __init__ is the clerk writing your details into it."
+code = '''
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+p = Point(2, 3)
+q = Point(7, 1)
+print(p.x, q.x)
+'''
+pseudo = ["Define a blueprint called Point.", "    When a Point is built, take the new point (self), x and y:", "        Store x on this point.", "        Store y on this point.", "", "Build a Point at (2, 3); call it p.", "Build a Point at (7, 1); call it q.", "Show p's x and q's x."]
+words = ["class", "object", "self", "attribute"]
+recap = "Each `Point(...)` made a blank object and ran __init__ with self pointing at it. The two calls had different selfs, so p and q got their own x and y. Outside the class, we use the object's name instead of self: p.x, q.x."
+ask = [
+  {line = 3, visit = 1, q = "In this call, which object is self?", options = ["The class Point", "The new object that will become p"], answer = 1, why = "self is the object being built, not the blueprint."},
+  {line = 8, q = "What will be printed?", options = ["2 7", "2 2", "7 7"], answer = 0, why = "p and q each keep their own x."},
+]
+
+[lesson.step."call.__init__"]
+talk = "self is a brand new, empty Point. x is 2, y is 3."
+who = "self"
+say = "Python built the object first, then handed it to __init__ as **self**."
+
+[lesson.step.4]
+talk = "I now have x and y."
+who = "self"
+say = "Each `self.something = ...` adds an **attribute** to the object."
+
+[lesson.step.6]
+talk = "I point at the finished Point (2, 3)."
+who = "p"
+say = "__init__'s frame is gone. The object it filled in is now tied to p."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class A:
+    def __init__(self, n):
+        self.n = n * 2
+a = A(5)
+print(a.n)'''
+options = ["5", "10", "An error"]
+answer = 1
+why = ["Not quite. __init__ stores n * 2.", "Right. self.n = 5 * 2.", "Not quite. This is fine Python."]
+
+[[lesson]]
+id = "py-methods"
+name = "Methods"
+title = "How does an object do something?"
+idea = "A method is a function defined inside a class. Calling `obj.method(arg)` runs it with self tied to obj, so the method can read and change that object's data."
+analogy = "A TV remote's buttons are methods. Pressing 'volume up' on your remote changes your TV, not your neighbour's."
+code = '''
+class Counter:
+    def __init__(self):
+        self.count = 0
+
+    def tick(self):
+        self.count += 1
+        return self.count
+
+c = Counter()
+c.tick()
+n = c.tick()
+print(n)
+'''
+pseudo = ["Define a blueprint called Counter.", "    When built:", "        Start this counter at 0.", "", "    Define tick, for a counter:", "        Add 1 to this counter.", "        Give back the new count.", "", "Build a Counter; call it c.", "Tick c once.", "Tick c again and keep the answer in n.", "Show n."]
+words = ["method", "self"]
+recap = "Both calls to tick had self pointing at the same Counter, so count went 0, 1, 2. A method is just a function that gets the object as its first argument: `c.tick()` means `Counter.tick(c)`."
+ask = [
+  {line = 6, visit = 1, q = "Inside tick, what is self?", options = ["The class Counter", "The object c"], answer = 1, why = "The object before the dot becomes self."},
+  {line = 12, q = "What will n hold?", options = ["1", "2"], answer = 1, why = "tick ran twice on the same object."},
+]
+
+[lesson.step."call.tick"]
+talk = "self is c."
+who = "self"
+say = "`c.tick()` calls the **method** tick with self tied to c."
+
+[lesson.step."6.2"]
+talk = "count goes from 1 to 2."
+who = "self"
+say = "The same object, so its count carries on from last time."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class C:
+    def hi(self):
+        return 'hi'
+print(C().hi())'''
+options = ["hi", "An error: hi needs an argument"]
+answer = 0
+why = ["Right. self is passed automatically.", "Not quite. Python passes the object as self for you."]
+
+[[lesson]]
+id = "py-change-attr"
+name = "Changing attributes"
+title = "Can you change an object's data later?"
+idea = "Attributes are like variables that live on the object. You can change them from outside (`acct.balance = 5`) or, better, through a method that keeps the rules in one place."
+analogy = "A bank card's balance can change, but you ask the bank (a method) to do it instead of writing a new number on the card."
+code = '''
+class Account:
+    def __init__(self, owner):
+        self.owner = owner
+        self.balance = 0
+
+    def deposit(self, amount):
+        self.balance += amount
+
+a = Account('Ada')
+a.deposit(50)
+a.deposit(20)
+a.owner = 'Ada L.'
+print(a.owner, a.balance)
+'''
+pseudo = ["Define a blueprint called Account.", "    When built with an owner:", "        Store the owner.", "        Start the balance at 0.", "", "    Define deposit, with an amount:", "        Add the amount to this balance.", "", "Open an account for Ada.", "Deposit 50.", "Deposit 20.", "Change the owner's name directly.", "Show the owner and the balance."]
+words = ["attribute", "method", "object"]
+recap = "The object's balance went 0, 50, 70 through the deposit method, and the owner was changed directly on line 12. Both are fine Python; using a method is safer because it can check the amount."
+ask = [
+  {line = 11, q = "What is the balance before this line?", options = ["0", "50", "70"], answer = 1, why = "One deposit of 50 has happened."},
+  {line = 13, q = "What will be printed?", options = ["Ada 70", "Ada L. 70"], answer = 1, why = "Line 12 changed the owner attribute."},
+]
+
+[lesson.step.7]
+talk = "balance goes up by amount."
+who = "self"
+say = "The method changes the object's **attribute** in place."
+
+[lesson.step.12]
+talk = "My owner is now 'Ada L.'."
+who = "a"
+say = "You can also assign to an attribute directly from outside."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class P:
+    def __init__(self):
+        self.x = 1
+p = P()
+p.x = p.x + 5
+print(p.x)'''
+options = ["1", "6"]
+answer = 1
+why = ["Not quite. Line 5 changed x.", "Right. 1 + 5."]
+
+[[lesson]]
+id = "py-class-attr"
+name = "Class attributes"
+title = "What do all objects of a class share?"
+idea = "A name set directly inside the class (not on self) is a class attribute: one value shared by every object. Attributes set on self belong to one object only."
+analogy = "Every student has their own name (instance attribute), but they all share the school's name (class attribute)."
+code = '''
+class Student:
+    school = 'Hill High'
+    count = 0
+
+    def __init__(self, name):
+        self.name = name
+        Student.count += 1
+
+a = Student('Ann')
+b = Student('Ben')
+print(a.school, b.school)
+print(Student.count)
+'''
+pseudo = ["Define a blueprint called Student.", "    Every student shares the school name.", "    Every student shares one counter.", "", "    When built with a name:", "        Store this student's own name.", "        Add 1 to the shared counter.", "", "Build Ann.", "Build Ben.", "Show both students' school.", "Show the shared counter."]
+words = ["class", "attribute"]
+recap = "school and count live on the class object, so there is only one of each. Each __init__ added 1 to the shared count, which ended at 2. a.school found no school on the Ann object, so Python looked on the class and found 'Hill High'."
+ask = [
+  {line = 7, visit = 2, q = "What is Student.count before this line?", options = ["0", "1"], answer = 1, why = "Building Ann already added 1."},
+  {line = 12, q = "What will be printed?", options = ["1", "2"], answer = 1, why = "Both objects added 1 to the one shared counter."},
+]
+
+[lesson.step.1]
+talk = "I hold school and count for everyone."
+who = "Student"
+say = "Names set in the class body are **class attributes**: stored once, on the class."
+
+[lesson.step.11]
+talk = "Printed: Hill High Hill High"
+who = "out"
+say = "Ann has no school of her own, so Python looks it up on her class."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class A:
+    n = 1
+x = A()
+y = A()
+A.n = 5
+print(y.n)'''
+options = ["1", "5"]
+answer = 1
+why = ["Not quite. y has no n of its own; it reads the class's n.", "Right. Changing A.n changes it for every object."]
+
+[[lesson]]
+id = "py-str-method"
+name = "__str__"
+title = "How do you make print show an object nicely?"
+idea = "`print(obj)` calls the object's `__str__` method to get text. Without it you see something like `<Book object at 0x...>`. Define `__str__` to return a friendly string."
+analogy = "A name badge: without one, people just see 'a person'. With one, they see 'Hi, I am Ada, engineer'."
+code = '''
+class Book:
+    def __init__(self, title, pages):
+        self.title = title
+        self.pages = pages
+
+    def __str__(self):
+        return self.title + ' (' + str(self.pages) + ' pages)'
+
+b = Book('Dune', 412)
+print(b)
+text = str(b)
+'''
+pseudo = ["Define a blueprint called Book.", "    When built with a title and pages:", "        Store the title.", "        Store the pages.", "", "    Define how a book turns into text:", "        Give back the title and the page count.", "", "Build a book.", "Show it (this asks __str__ for the text).", "Turn it into text and keep it."]
+words = ["method", "string"]
+recap = "print(b) did not show the attributes by itself: it called `__str__` behind the scenes, and printed the string it returned. `str(b)` calls the same method. Methods with double underscores are called by Python for you."
+ask = [
+  {line = 10, q = "What will print(b) call?", options = ["__init__", "__str__"], answer = 1, why = "print needs text, so it asks the object's __str__."},
+  {line = 11, q = "What will text hold?", options = ["'Dune (412 pages)'", "'<Book object>'"], answer = 0, why = "str(b) calls __str__ too."},
+]
+
+[lesson.step."call.__str__"]
+talk = "print asked me for my text."
+who = "self"
+say = "You never call `__str__` yourself: `print` and `str()` call it for you."
+
+[lesson.step.10]
+talk = "Printed: Dune (412 pages)"
+who = "out"
+say = "print showed exactly the string `__str__` returned."
+
+[lesson.check]
+q = "Without __str__, what does print(obj) show?"
+code = '''
+class A:
+    pass
+print(A())'''
+options = ["Nothing", "Something like <__main__.A object at 0x...>", "An error"]
+answer = 1
+why = ["Not quite. print always shows something.", "Right. A default description with the memory address.", "Not quite. It works, just not nicely."]

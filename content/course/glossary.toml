@@ -1,0 +1,436 @@
+# Plain meanings for the words lessons use. A lesson lists the ones it needs in
+# `words`; each is shown the first time a step's text mentions it.
+# `lang` limits a meaning to one language when the two differ.
+
+[[word]]
+term = "variable"
+means = "A name that refers to a value, so the program can use the value later."
+
+[[word]]
+term = "value"
+means = "A piece of data, such as 5, 'hello' or True."
+
+[[word]]
+term = "assignment"
+means = "A line with = in it. The right side is worked out first, then the name on the left is tied to the result."
+
+[[word]]
+term = "class"
+means = "A blueprint that describes what objects of one kind hold and can do."
+
+[[word]]
+term = "object"
+means = "One thing built from a class, with its own data."
+
+[[word]]
+term = "method"
+means = "A function that belongs to a class. It is called on an object, like rex.learn('sit')."
+
+[[word]]
+term = "self"
+means = "The object a method was called on. In rex.learn('sit'), self is rex."
+lang = "py"
+
+[[word]]
+term = "attribute"
+means = "A value stored on an object, reached with a dot, like rex.name."
+
+[[word]]
+term = "frame"
+means = "The workspace a function call gets: its own names, made when the call starts and thrown away when it returns."
+
+[[word]]
+term = "field"
+means = "A variable that belongs to an object. Every object of the class gets its own copy."
+lang = "java"
+
+[[word]]
+term = "constructor"
+means = "The special method that runs when new builds an object. It has the class's name and sets up the fields."
+lang = "java"
+
+[[word]]
+term = "this"
+means = "Inside a method or constructor, the object it is working on."
+lang = "java"
+
+[[word]]
+term = "heap"
+means = "The area of memory where objects live. They stay there while something still refers to them."
+
+[[word]]
+term = "stack"
+means = "The pile of frames for the method calls that are running. A new call goes on top; when it returns, it comes off."
+
+[[word]]
+term = "reference"
+means = "An arrow to an object. A reference variable holds the arrow, not the object."
+
+[[word]]
+term = "primitive"
+means = "One of Java's eight simple types (int, double, boolean, char and others). The variable holds the value itself."
+lang = "java"
+
+[[word]]
+term = "array"
+means = "A fixed-length row of slots, numbered from 0. In Java an array is an object on the heap."
+lang = "java"
+
+[[word]]
+term = "loop"
+means = "Code that repeats. Each repeat is called a round (or an iteration)."
+
+[[word]]
+term = "condition"
+means = "A question whose answer is True or False, like count <= 3."
+
+[[word]]
+term = "nested loop"
+means = "A loop inside another loop. The inner loop runs fully on every round of the outer one."
+
+[[word]]
+term = "list"
+means = "An ordered collection of values in numbered slots, starting at 0."
+
+[[word]]
+term = "accumulator"
+means = "A variable that collects a result across a loop, like a running total or a counter."
+
+[[word]]
+term = "print"
+means = "Shows a value in the output. print('hi') shows hi."
+lang = "py"
+
+[[word]]
+term = "string"
+means = "Text: a row of characters in quotes, like 'hello'."
+
+[[word]]
+term = "comment"
+means = "A note for people. Python ignores everything after #; Java ignores everything after //."
+
+[[word]]
+term = "error"
+means = "What happens when a line cannot run. The program stops and the message says what went wrong and where."
+
+[[word]]
+term = "integer"
+means = "A whole number with no decimal point, like 3 or -12."
+
+[[word]]
+term = "float"
+means = "A number with a decimal point, like 0.5 or 3.0."
+
+[[word]]
+term = "type"
+means = "The kind of a value: whole number, decimal, text, True/False and so on."
+
+[[word]]
+term = "boolean"
+means = "A value that is either True or False (true or false in Java)."
+
+[[word]]
+term = "None"
+means = "Python's value for 'nothing here yet'."
+lang = "py"
+
+[[word]]
+term = "operator"
+means = "A symbol that works out a new value from others, such as +, *, == or and."
+
+[[word]]
+term = "index"
+means = "A position number in a string, list or array. The first position is 0."
+
+[[word]]
+term = "immutable"
+means = "Cannot be changed after it is made. Strings and tuples are immutable."
+
+[[word]]
+term = "input"
+means = "Text the user types while the program runs."
+
+[[word]]
+term = "block"
+means = "A group of lines that belong together, such as the body of an if or a loop. Python marks a block by indenting it; Java uses { }."
+
+[[word]]
+term = "mutable"
+means = "Can be changed after it is made. Lists, dicts and sets are mutable."
+
+[[word]]
+term = "comprehension"
+means = "A short way to build a list (or dict, or set) from a loop, written inside brackets."
+
+[[word]]
+term = "tuple"
+means = "An ordered group of values in round brackets that cannot be changed after it is made."
+lang = "py"
+
+[[word]]
+term = "unpacking"
+means = "Giving each item of a tuple or list its own name in one line: a, b = pair."
+
+[[word]]
+term = "set"
+means = "A collection of unique values with no order. Adding a value twice keeps only one copy."
+
+[[word]]
+term = "dictionary"
+means = "A collection of key: value pairs. You look a value up by its key, not by a number."
+
+[[word]]
+term = "key"
+means = "The label you use to find a value in a dictionary (or map). Keys are unique."
+
+[[word]]
+term = "function"
+means = "A named block of code you can run (call) many times. Each call gets its own frame."
+
+[[word]]
+term = "parameter"
+means = "A name in a function's definition that receives a value when the function is called."
+
+[[word]]
+term = "argument"
+means = "The actual value you pass to a function when you call it."
+
+[[word]]
+term = "return value"
+means = "The value a function hands back to the line that called it."
+
+[[word]]
+term = "scope"
+means = "Where a name can be seen. Names made inside a function are local to that call."
+
+[[word]]
+term = "recursion"
+means = "A function that calls itself to solve a smaller piece of the same problem."
+
+[[word]]
+term = "base case"
+means = "The simple case where a recursive function stops calling itself and answers directly."
+
+[[word]]
+term = "encapsulation"
+means = "Keeping an object's data behind its methods, so outside code cannot put it in a bad state."
+
+[[word]]
+term = "property"
+means = "A method that is read like an attribute (no brackets). Python: @property. It can compute or check a value."
+lang = "py"
+
+[[word]]
+term = "inheritance"
+means = "Building a new class on top of an existing one. The child class gets all the parent's attributes and methods."
+
+[[word]]
+term = "override"
+means = "When a child class defines a method with the same name as its parent's, replacing it for child objects."
+
+[[word]]
+term = "polymorphism"
+means = "One call, different behaviour: the same method name does the right thing for each kind of object."
+
+[[word]]
+term = "abstract class"
+means = "A class that only describes what its children must do. You cannot build an object from it directly."
+
+[[word]]
+term = "composition"
+means = "Building an object out of other objects it holds as attributes: a car has an engine."
+
+[[word]]
+term = "special method"
+means = "A method with double underscores, like __len__ or __add__, that Python calls for you when you use len(), +, == and so on."
+lang = "py"
+
+[[word]]
+term = "exception"
+means = "An error object that stops normal running. It travels back up the call stack until some code catches it."
+
+[[word]]
+term = "try/except"
+means = "Run the try block; if a matching exception happens, jump to the except block instead of crashing."
+lang = "py"
+
+[[word]]
+term = "raise"
+means = "Start an exception on purpose, to say 'this cannot go on'. Java uses throw."
+lang = "py"
+
+[[word]]
+term = "file"
+means = "Data saved on disk with a name, so it is still there after the program ends."
+
+[[word]]
+term = "module"
+means = "A file of Python code you can import to use its functions and classes."
+lang = "py"
+
+[[word]]
+term = "dataclass"
+means = "A class where Python writes __init__, __repr__ and __eq__ for you from a list of fields."
+lang = "py"
+
+[[word]]
+term = "lambda"
+means = "A tiny function written in one expression, with no name: lambda x: x * 2."
+
+[[word]]
+term = "identity"
+means = "Which object a name points at. Two names have the same identity only if they point at the very same object."
+
+[[word]]
+term = "copy"
+means = "A new object with the same contents. A shallow copy shares the inner objects; a deep copy copies them too."
+
+[[word]]
+term = "iterator"
+means = "An object that hands out items one at a time with next(), and remembers where it is."
+lang = "py"
+
+[[word]]
+term = "generator"
+means = "A function with yield. Each next() runs it up to the next yield, then it pauses with its frame kept alive."
+lang = "py"
+
+[[word]]
+term = "closure"
+means = "A function that remembers variables from the function it was made in, even after that function has returned."
+lang = "py"
+
+[[word]]
+term = "decorator"
+means = "A function that takes a function and returns a new one that wraps it. Written @name above a def."
+lang = "py"
+
+[[word]]
+term = "stack (data structure)"
+means = "A pile where the last item put on is the first taken off (LIFO), like a stack of plates."
+
+[[word]]
+term = "queue"
+means = "A line where the first item in is the first out (FIFO), like people at a ticket desk."
+
+[[word]]
+term = "algorithm"
+means = "A clear, step-by-step method for solving a problem, such as searching or sorting."
+
+[[word]]
+term = "memoization"
+means = "Saving the answers of a function so a repeated call can reuse them instead of working them out again."
+
+[[word]]
+term = "main method"
+means = "public static void main(String[] args): the method where every Java program starts."
+lang = "java"
+
+[[word]]
+term = "cast"
+means = "Converting a value to another type on purpose, written (int) 3.7. Narrowing casts can lose information."
+lang = "java"
+
+[[word]]
+term = "final"
+means = "A variable marked final can be given a value only once. Java's way of making a constant."
+lang = "java"
+
+[[word]]
+term = "char"
+means = "A primitive holding one character, written in single quotes: 'A'."
+lang = "java"
+
+[[word]]
+term = "Scanner"
+means = "A Java class that reads what the user types: nextLine() for text, nextInt() for whole numbers."
+lang = "java"
+
+[[word]]
+term = "StringBuilder"
+means = "A Java object holding text that can be changed in place, so building a long String is fast."
+lang = "java"
+
+[[word]]
+term = "overloading"
+means = "Several methods with the same name but different parameter lists. Java picks one by the arguments you pass."
+lang = "java"
+
+[[word]]
+term = "pass by value"
+means = "Java always copies the argument into the parameter. For an object, the copied thing is the reference."
+lang = "java"
+
+[[word]]
+term = "null"
+means = "A reference that points at no object. Using it with a dot throws NullPointerException."
+lang = "java"
+
+[[word]]
+term = "static"
+means = "Belongs to the class itself, not to each object. One copy shared by all objects."
+lang = "java"
+
+[[word]]
+term = "garbage collection"
+means = "Java automatically frees objects that no reference points at any more."
+lang = "java"
+
+[[word]]
+term = "getter and setter"
+means = "Methods that read (getX) and change (setX) a private field, so the class controls access to it."
+
+[[word]]
+term = "interface"
+means = "A list of methods a class promises to have. A class implements an interface; a class can implement many."
+lang = "java"
+
+[[word]]
+term = "dynamic dispatch"
+means = "Java picks which overridden method to run by looking at the object's real class while the program runs, not at the variable's type."
+lang = "java"
+
+[[word]]
+term = "try/catch"
+means = "Run the try block; if a matching exception is thrown, jump to the catch block instead of crashing."
+lang = "java"
+
+[[word]]
+term = "throw"
+means = "Start an exception on purpose: throw new IllegalArgumentException(\"...\"). Python uses raise."
+lang = "java"
+
+[[word]]
+term = "ArrayList"
+means = "A Java list that grows and shrinks as you add and remove items. It holds objects, so int becomes Integer."
+lang = "java"
+
+[[word]]
+term = "HashMap"
+means = "A Java map from keys to values, like a Python dictionary: put(key, value) and get(key)."
+lang = "java"
+
+[[word]]
+term = "generic"
+means = "A class or method with a type parameter, like ArrayList<String>, so the compiler knows what type it holds."
+lang = "java"
+
+[[word]]
+term = "stream"
+means = "A Java pipeline over a collection's items: filter, map and collect them in one chain."
+lang = "java"
+
+[[word]]
+term = "hashCode"
+means = "A number an object gives to say which bucket of a HashMap or HashSet it belongs in. Equal objects must have equal hash codes."
+lang = "java"
+
+[[word]]
+term = "record"
+means = "A short Java class for plain data: record Point(int x, int y). Java writes the constructor, getters, equals, hashCode and toString."
+lang = "java"
+
+[[word]]
+term = "enum"
+means = "A type with a fixed set of named values, like enum Size { SMALL, MEDIUM, LARGE }."
+lang = "java"

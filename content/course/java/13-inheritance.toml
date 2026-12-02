@@ -1,0 +1,264 @@
+# Java chapter 13: Inheritance
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "13"
+title = "Inheritance"
+level = "oop"
+book = "Head First Java, ch. 7"
+about = "A subclass gets everything its superclass has, and can change how it behaves."
+planned = ["extends", "Overriding", "super", "Constructor chaining", "protected"]
+
+[[lesson]]
+id = "java-extends"
+name = "extends"
+title = "How do you build a class on top of another?"
+idea = "`class Dog extends Animal` makes Dog a child of Animal. A Dog object has all of Animal's fields and methods, plus anything Dog adds."
+analogy = "An electric car is a car: it still has wheels and brakes, and it adds a battery."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Dog d = new Dog();
+        d.name = "Rex";
+        d.eat();
+        d.fetch();
+    }
+}
+
+class Animal {
+    String name;
+
+    void eat() {
+        System.out.println(name + " eats");
+    }
+}
+
+class Dog extends Animal {
+    void fetch() {
+        System.out.println(name + " fetches");
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Dog.", "Give it a name (a field from Animal).", "It eats (a method from Animal).", "It fetches (Dog's own method).", "", "", "", "Blueprint for an Animal:", "Every animal has a name.", "", "eat:", "    Show the name eats.", "", "", "", "Dog, a kind of Animal:", "fetch:", "    Show the name fetches.", "", ""]
+words = ["inheritance", "class", "method"]
+recap = "The Dog object on the heap has a name field even though Dog never declared one: it came from Animal. eat was found on Animal, fetch on Dog. Java allows only one parent class (single inheritance)."
+ask = [
+  {line = 5, q = "Dog has no eat method. Will d.eat() work?", options = ["Yes, it is inherited", "No, compile error"], answer = 0, why = "Dog extends Animal, so it has eat."},
+  {line = 6, q = "Could an Animal call fetch()?", options = ["Yes", "No"], answer = 1, why = "Only Dogs have fetch."},
+]
+
+[lesson.step."call.eat"]
+talk = "eat came from Animal. this is the Dog."
+who = "this"
+say = "The method lives on the parent, but this is still our Dog object."
+
+[lesson.check]
+q = "How many parent classes can a Java class extend?"
+code = '''
+class C extends A, B { }'''
+options = ["One", "Many"]
+answer = 0
+why = ["Right. Use interfaces for more.", "Not quite. That will not compile."]
+
+[[lesson]]
+id = "java-override"
+name = "Overriding"
+title = "How does a child change a parent's method?"
+idea = "A child can define a method with the same signature as its parent's. For child objects, the child's version runs. `@Override` asks the compiler to check you really are overriding."
+analogy = "A family recipe that you tweak: when you cook, your version is used."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Animal a = new Animal();
+        Cat c = new Cat();
+        System.out.println(a.sound() + " " + c.sound());
+    }
+}
+
+class Animal {
+    String sound() {
+        return "...";
+    }
+}
+
+class Cat extends Animal {
+    @Override
+    String sound() {
+        return "Meow";
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build an Animal.", "Build a Cat.", "Show what each one says.", "", "", "", "Blueprint for an Animal:", "sound:", "    Give back '...'.", "", "", "", "Cat, a kind of Animal:", "Check that this overrides a parent method.", "sound:", "    Give back Meow.", "", ""]
+words = ["override", "inheritance"]
+recap = "a.sound() ran Animal's version and c.sound() ran Cat's. If you misspelled it as sounds(), @Override would make the compiler complain instead of quietly adding a new method."
+ask = [
+  {line = 5, q = "Which sound runs for c?", options = ["Animal's", "Cat's"], answer = 1, why = "Cat overrides sound."},
+  {line = 18, q = "What does @Override do?", options = ["Makes the method run faster", "Asks the compiler to check it really overrides"], answer = 1, why = "It catches typos."},
+]
+
+[lesson.step."call.sound.2"]
+talk = "Cat's own sound."
+who = "this"
+say = "Cat **overrides** sound, so its version runs."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class A { int f() { return 1; } }
+class B extends A { int f() { return 2; } }
+// in main:
+System.out.println(new B().f());'''
+options = ["1", "2"]
+answer = 1
+why = ["Not quite. B overrides f.", "Right."]
+
+[[lesson]]
+id = "java-super"
+name = "super"
+title = "How does a child call the parent's version?"
+idea = "`super.method()` runs the parent's version of a method, even when the child overrides it. It lets the child add to the parent's work instead of replacing it."
+analogy = "Doing the standard check-in at a hotel, then adding a welcome drink for VIPs."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Manager m = new Manager();
+        System.out.println(m.describe());
+    }
+}
+
+class Employee {
+    String describe() {
+        return "Employee";
+    }
+}
+
+class Manager extends Employee {
+    @Override
+    String describe() {
+        return super.describe() + " (manager)";
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Manager.", "Show its description.", "", "", "", "Blueprint for an Employee:", "describe:", "    Give back Employee.", "", "", "", "Manager, a kind of Employee:", "Overrides a parent method:", "describe:", "    Use the parent's describe, then add (manager).", "", ""]
+words = ["override", "inheritance", "frame"]
+recap = "Manager's describe called super.describe(), so for a moment there were two describe frames on the stack, one for each class, with the same this. The parent's \"Employee\" came back and the child added \" (manager)\"."
+ask = [
+  {line = 10, q = "Which describe is running now?", options = ["Manager's", "Employee's, called by super"], answer = 1, why = "super.describe() reached the parent's version."},
+  {line = 4, q = "What will be printed?", options = ["Employee (manager)", "(manager)"], answer = 0, why = "The child added to the parent's result."},
+]
+
+[lesson.step."call.describe.2"]
+talk = "Employee's describe, reached through super."
+who = "this"
+say = "Two frames, same object. **super** picked the parent's version."
+
+[lesson.check]
+q = "Without super., what would describe() inside Manager call?"
+code = '''
+return describe() + "!";'''
+options = ["Employee's describe", "Manager's own describe, forever (StackOverflowError)"]
+answer = 1
+why = ["Not quite. Without super it calls itself.", "Right."]
+
+[[lesson]]
+id = "java-ctor-chain"
+name = "Constructor chaining"
+title = "Who builds the parent part of a child object?"
+idea = "A child constructor must start by calling a parent constructor with `super(...)`. The parent part is set up first, then the child adds its own fields."
+analogy = "Building a house: the foundation (parent) goes in before the walls (child)."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Student s = new Student("Ada", 12);
+        System.out.println(s.name + " in year " + s.year);
+    }
+}
+
+class Person {
+    String name;
+
+    Person(String name) {
+        this.name = name;
+    }
+}
+
+class Student extends Person {
+    int year;
+
+    Student(String name, int year) {
+        super(name);
+        this.year = year;
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Student.", "Show the name and year.", "", "", "", "Blueprint for a Person:", "Every person has a name.", "", "When built with a name:", "    Store the name.", "", "", "", "Student, a kind of Person:", "Every student has a year.", "", "When built with a name and year:", "    Let Person set up the name first.", "    Then store the year.", "", ""]
+words = ["constructor", "inheritance"]
+recap = "new Student ran Student's constructor, whose first line, super(name), ran Person's constructor on the same object. Then control came back and year was set. One object, built in two layers."
+ask = [
+  {line = 12, q = "Which object is this here?", options = ["A separate Person", "The Student being built"], answer = 1, why = "super(...) works on the same object."},
+  {line = 21, q = "Has name been set yet?", options = ["Yes, by Person's constructor", "No"], answer = 0, why = "super(name) ran first."},
+]
+
+[lesson.step."call.new Person"]
+talk = "Person's constructor, called by super(name)."
+who = "this"
+say = "The parent part is built first."
+
+[lesson.step.21]
+talk = "Now the year: 12."
+who = "this"
+say = "Back in Student's constructor, adding its own field."
+
+[lesson.check]
+q = "Where must super(...) go in a constructor?"
+code = '''
+Child() { ...; super(); }'''
+options = ["Anywhere", "First line"]
+answer = 1
+why = ["Not quite. The parent must be built first.", "Right."]
+
+[[lesson]]
+id = "java-protected"
+name = "protected"
+title = "Can a child reach its parent's hidden fields?"
+idea = "`private` hides a field even from children. `protected` hides it from unrelated classes but lets child classes (and the same package) use it directly."
+analogy = "A family recipe kept in the house: family members can read it, visitors cannot."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Savings s = new Savings();
+        s.addInterest();
+        System.out.println(s.report());
+    }
+}
+
+class Account {
+    protected double balance = 100;
+    String report() { return "Balance " + balance; }
+}
+
+class Savings extends Account {
+    void addInterest() {
+        balance = balance * 1.05;
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Open a savings account.", "Add interest.", "Show the report.", "", "", "", "Blueprint for an Account:", "A balance visible to child classes, 100.", "report: describe the balance.", "", "", "Savings, a kind of Account:", "addInterest:", "    Grow the parent's balance by 5%.", "", ""]
+words = ["inheritance", "encapsulation", "field"]
+recap = "Savings changed balance directly because it is protected. Had it been private, Savings would need a parent method to change it. Use protected sparingly: it lets children depend on the parent's insides."
+ask = [
+  {line = 16, q = "Could Savings do this if balance were private?", options = ["Yes", "No"], answer = 1, why = "private hides it even from children."},
+  {line = 5, q = "What will be printed?", options = ["Balance 105.0", "Balance 100.0"], answer = 0, why = "100 × 1.05."},
+]
+
+[lesson.step.16]
+talk = "balance grew to 105.0."
+who = "this"
+say = "**protected** lets the child use the parent's field."
+
+[lesson.check]
+q = "Which keyword lets only the class itself see a field?"
+code = '''
+___ int x;'''
+options = ["private", "protected", "public"]
+answer = 0
+why = ["Right.", "Not quite. Children can see protected.", "Not quite. Everyone can see public."]

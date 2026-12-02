@@ -376,7 +376,7 @@ $('#pr-blank').onclick = ()=>{ if(mode!=='practice') setMode('practice'); prOpen
 function setMode(m){
   mode = m;
   document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===m); t.tabIndex = t.dataset.mode===m?0:-1; });
-  $('#main').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
+  $('#main').hidden = true; $('#course').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
   document.body.dataset.mode = m;
   if(m!=='auth' && /^#\/(login|signup)$/.test(location.hash)) history.replaceState(null,'',location.pathname + location.search);
   if(m==='home'){ stopAnims(); renderHome(); return; }
@@ -384,11 +384,10 @@ function setMode(m){
   if(m!=='design' && typeof sdStop==='function') sdStop();
   if(m==='design'){ stopAnims(); renderDesign(); return; }
   if(m==='practice'){ stopAnims(); renderPractice(); loadSkulpt().catch(()=>{}); }
-  else if(!lessonOpened || !ALL_LESSONS[lang].includes(lessonId)) openLesson(pickLesson(lang));
-  else if(lessonId==='alias') render(false); else renderTL();
+  else { stopAnims(); renderCourse(); }
 }
 document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
-  if(t.dataset.mode==='lesson' && mode==='lesson' && innerWidth<=980) return setOutline($('#main').classList.contains('no-outline'));
+  if(t.dataset.mode==='lesson' && mode==='lesson'){ co.view = 'map'; return renderCourse(); }
   if(t.dataset.mode==='practice' && mode==='practice'){ pr.view = 'list'; return renderPractice(); }
   if(t.dataset.mode==='design' && mode==='design'){ sd.view = 'list'; return renderDesign(); }
   setMode(t.dataset.mode);

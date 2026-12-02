@@ -1,0 +1,297 @@
+# Python chapter 19: Exceptions
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "19"
+title = "Exceptions"
+level = "oop"
+book = "Python Crash Course, ch. 10"
+about = "An exception stops the program, unless you catch it."
+planned = ["An error stops the program", "try and except", "Several except blocks", "else and finally", "raise", "Custom exceptions"]
+
+[[lesson]]
+id = "py-exc-stops"
+name = "An error stops the program"
+title = "What happens to the stack when an error happens deep inside?"
+idea = "An exception starts on the line that failed and travels back out through every waiting call. If nothing catches it, the program stops and Python prints the traceback: the chain of calls that led there."
+analogy = "A fire alarm in one room: everybody in the building stops what they are doing, not just that room."
+code = '''
+def divide(a, b):
+    return a / b
+
+def average(total, count):
+    return divide(total, count)
+
+print(average(10, 2))
+print(average(10, 0))
+print('never printed')
+'''
+pseudo = ["Define divide, which takes a and b:", "    Give back a divided by b.", "", "Define average, which takes a total and a count:", "    Give back total divided by count.", "", "Show the average of 10 over 2.", "Show the average of 10 over 0.", "Show a message."]
+words = ["exception", "stack"]
+recap = "The first call worked. In the second, line 2 tried 10 / 0 and raised ZeroDivisionError. Nothing caught it, so it left divide, then average, then the main program, and the program stopped. Line 9 never ran. The traceback lists those same three places, innermost last."
+ask = [
+  {line = 8, q = "What will 10 / 0 do?", options = ["Give 0", "Give infinity", "Raise ZeroDivisionError"], answer = 2, why = "Dividing by zero is an error in Python."},
+  {line = 2, visit = 2, q = "If divide fails, does average carry on?", options = ["Yes", "No, the error leaves average too"], answer = 1, why = "An uncaught exception passes through every waiting frame."},
+]
+
+[lesson.step.7]
+talk = "Printed: 5.0"
+who = "out"
+say = "The first call worked: two frames opened and closed normally."
+
+[lesson.step."call.divide.2"]
+talk = "a is 10, b is 0. Trouble ahead."
+who = "b"
+say = "Three frames are waiting: the program, average and divide. Watch what happens to them."
+
+[lesson.check]
+q = "Which error does this give?"
+code = '''
+nums = [1, 2]
+print(nums[5])'''
+options = ["ZeroDivisionError", "IndexError", "KeyError"]
+answer = 1
+why = ["Not quite. Nothing is divided.", "Right. There is no slot 5.", "Not quite. KeyError is for dictionaries."]
+
+[[lesson]]
+id = "py-try"
+name = "try and except"
+title = "How do you catch an error instead of crashing?"
+idea = "Put risky code in a `try:` block. If it raises an exception that matches the `except`, Python skips the rest of the try block and runs the except block instead. Then the program carries on."
+analogy = "A safety net under a tightrope: if you slip, you land in the net and climb back down, instead of the show ending."
+code = '''
+texts = ['12', 'abc', '7']
+total = 0
+for t in texts:
+    try:
+        n = int(t)
+        total += n
+    except ValueError:
+        print('skipped', t)
+print('total', total)
+'''
+pseudo = ["Make a list of texts, one is not a number.", "Start the total at 0.", "For each text t:", "    Try:", "        Turn t into a number.", "        Add it to the total.", "    If it was not a number:", "        Say it was skipped.", "Show the total."]
+words = ["exception", "try/except"]
+recap = "int('abc') raised ValueError. Python skipped line 6 for that round and jumped to the except block, then the loop carried on with '7'. The total is 19, and the program finished normally."
+ask = [
+  {line = 5, visit = 2, q = "Will int('abc') work?", options = ["Yes, it gives 0", "No, it raises ValueError"], answer = 1, why = "'abc' is not a whole number."},
+  {line = 9, q = "What will the total be?", options = ["19", "12", "An error stopped the program"], answer = 0, why = "12 + 7; the bad one was skipped."},
+]
+
+[lesson.step."8"]
+talk = "Printed: skipped abc"
+who = "out"
+say = "The except block handled the error. The loop goes on."
+
+[lesson.step.9]
+talk = "Printed: total 19"
+who = "out"
+say = "No crash: the error was caught, so the program reached the end."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+try:
+    x = 1 / 0
+    print('a')
+except ZeroDivisionError:
+    print('b')'''
+options = ["a", "b", "a and b"]
+answer = 1
+why = ["Not quite. Line 2 fails, so line 3 is skipped.", "Right. The rest of the try block is skipped.", "Not quite. print('a') never runs."]
+
+[[lesson]]
+id = "py-multi-except"
+name = "Several except blocks"
+title = "How do you handle different errors differently?"
+idea = "A try can have several `except` blocks. Python checks them top to bottom and runs the first one that matches the kind of exception."
+analogy = "A hospital triage desk: a broken arm goes to one room, a fever to another."
+code = '''
+def safe_get(items, i):
+    try:
+        return 100 // items[i]
+    except IndexError:
+        return 'no such slot'
+    except ZeroDivisionError:
+        return 'cannot divide by 0'
+
+nums = [5, 0]
+print(safe_get(nums, 0))
+print(safe_get(nums, 1))
+print(safe_get(nums, 9))
+'''
+pseudo = ["Define safe_get, which takes a list and an index:", "    Try:", "        Give back 100 divided by the item.", "    If the slot does not exist:", "        Give back a message.", "    If the item is 0:", "        Give back another message.", "", "Make a list with 5 and 0.", "Use slot 0.", "Use slot 1 (holds 0).", "Use slot 9 (does not exist)."]
+words = ["exception", "try/except"]
+recap = "Slot 0 worked: 100 // 5 = 20. Slot 1 raised ZeroDivisionError, which skipped the first except and matched the second. Slot 9 raised IndexError and matched the first. Each error went to its own handler."
+ask = [
+  {line = 3, visit = 2, q = "items[1] is 0. Which except will run?", options = ["IndexError", "ZeroDivisionError"], answer = 1, why = "The slot exists, but dividing by 0 fails."},
+  {line = 12, q = "What will slot 9 give?", options = ["no such slot", "cannot divide by 0"], answer = 0, why = "There is no slot 9, so IndexError."},
+]
+
+[lesson.step."7"]
+talk = "Handled: cannot divide by 0."
+who = "out"
+say = "Python skipped the IndexError block (wrong kind) and ran this one."
+
+[lesson.step."5"]
+talk = "Handled: no such slot."
+who = "out"
+say = "This time it was an IndexError, so the first except matched."
+
+[lesson.check]
+q = "If no except matches the error, what happens?"
+code = '''
+try:
+    int('x')
+except KeyError:
+    print('key')'''
+options = ["key is printed", "The ValueError is not caught and the program stops"]
+answer = 1
+why = ["Not quite. int('x') raises ValueError, not KeyError.", "Right. Only matching excepts catch an error."]
+
+[[lesson]]
+id = "py-else-finally"
+name = "else and finally"
+title = "What always runs, error or not?"
+idea = "`else:` runs only if the try block raised nothing. `finally:` runs every time, error or not, and is used for clean-up like closing a file."
+analogy = "After cooking, whether the meal worked or burned, you always turn off the oven (finally). You only serve it if it worked (else)."
+code = '''
+def check(text):
+    try:
+        n = int(text)
+    except ValueError:
+        print(text, 'is not a number')
+    else:
+        print(text, 'doubled is', n * 2)
+    finally:
+        print('checked', text)
+
+check('4')
+check('hi')
+'''
+pseudo = ["Define check, which takes some text:", "    Try:", "        Turn it into a number.", "    If that failed:", "        Say it is not a number.", "    If it worked:", "        Show it doubled.", "    Either way, at the end:", "        Say it was checked.", "", "Check '4'.", "Check 'hi'."]
+words = ["exception", "try/except"]
+recap = "For '4' the try worked, so else ran, then finally. For 'hi' the try failed, so except ran, then finally. finally ran both times."
+ask = [
+  {line = 7, q = "Why is the else block running?", options = ["The try raised nothing", "Else always runs"], answer = 0, why = "else only runs when the try block succeeded."},
+  {line = 9, visit = 2, q = "The try failed this time. Does finally still run?", options = ["Yes", "No"], answer = 0, why = "finally runs every time."},
+]
+
+[lesson.step."9"]
+talk = "Printed: checked 4"
+who = "out"
+say = "**finally** runs after everything else, error or not."
+
+[lesson.step."5"]
+talk = "Printed: hi is not a number"
+who = "out"
+say = "The except block ran, so else is skipped this time."
+
+[lesson.check]
+q = "How many lines does this print?"
+code = '''
+try:
+    x = 1
+except:
+    print('a')
+else:
+    print('b')
+finally:
+    print('c')'''
+options = ["1", "2", "3"]
+answer = 1
+why = ["Not quite. else and finally both run.", "Right. b and c.", "Not quite. except does not run: there was no error."]
+
+[[lesson]]
+id = "py-raise"
+name = "raise"
+title = "How do you report an error yourself?"
+idea = "`raise ValueError('message')` stops the function and sends an exception to the caller, just like Python's own errors. Use it when you get a value you cannot work with."
+analogy = "A referee blowing the whistle: play stops, and someone has to deal with it."
+code = '''
+def set_age(age):
+    if age < 0:
+        raise ValueError('age must be 0 or more')
+    return age
+
+try:
+    a = set_age(30)
+    b = set_age(-2)
+except ValueError as e:
+    print('Problem:', e)
+'''
+pseudo = ["Define set_age, which takes an age:", "    If the age is negative:", "        Stop with a ValueError and a message.", "    Give back the age.", "", "Try:", "    Set the age to 30.", "    Set the age to -2.", "If a ValueError happened, call it e:", "    Show the problem."]
+words = ["raise", "exception", "try/except"]
+recap = "set_age(30) returned normally. set_age(-2) reached the raise line, which ended the function at once. The exception travelled to the caller, where `except ValueError as e` caught it and e held the message. b was never set."
+ask = [
+  {line = 3, q = "After raise, does line 4 run?", options = ["Yes", "No, raise leaves the function"], answer = 1, why = "raise stops the function like return, but with an error."},
+  {line = 10, q = "Was b ever set?", options = ["Yes, to -2", "No"], answer = 1, why = "The call raised before it could return a value."},
+]
+
+[lesson.step."call.set_age.2"]
+talk = "age is -2."
+who = "age"
+say = "This value breaks the rule. The function will **raise**."
+
+[lesson.step."10"]
+talk = "Printed: Problem: age must be 0 or more"
+who = "out"
+say = "`as e` gives the caught exception a name; printing it shows its message."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+def f():
+    raise KeyError('k')
+try:
+    f()
+except KeyError:
+    print('caught')'''
+options = ["caught", "Nothing, the program crashes"]
+answer = 0
+why = ["Right. The exception travelled out of f and was caught.", "Not quite. The except matches KeyError."]
+
+[[lesson]]
+id = "py-custom-exc"
+name = "Custom exceptions"
+title = "How do you make your own kind of error?"
+idea = "Make a class that inherits from `Exception`. Now you can raise and catch your own error type, with a clear name that says what went wrong."
+analogy = "Instead of a generic 'something broke' light, a car shows 'low tyre pressure'."
+code = '''
+class NotEnoughMoney(Exception):
+    pass
+
+def withdraw(balance, amount):
+    if amount > balance:
+        raise NotEnoughMoney(f'need {amount - balance} more')
+    return balance - amount
+
+try:
+    left = withdraw(50, 80)
+except NotEnoughMoney as e:
+    print('Sorry:', e)
+'''
+pseudo = ["Define NotEnoughMoney, a kind of Exception:", "    (Nothing extra.)", "", "Define withdraw, with a balance and an amount:", "    If the amount is more than the balance:", "        Stop with NotEnoughMoney and how much is missing.", "    Give back the new balance.", "", "Try:", "    Withdraw 80 from 50.", "If NotEnoughMoney happened, call it e:", "    Say sorry and show the message."]
+words = ["exception", "inheritance", "raise"]
+recap = "NotEnoughMoney is a child of Exception, so it can be raised and caught like any built-in error. The except caught exactly this kind, and the name tells a reader what went wrong without reading the code."
+ask = [
+  {line = 5, q = "Is 80 > 50?", options = ["True", "False"], answer = 0, why = "So the function raises."},
+  {line = 12, q = "Would except ValueError catch NotEnoughMoney?", options = ["Yes", "No, it is a different kind"], answer = 1, why = "except only matches the class (or its parents)."},
+]
+
+[lesson.step.1]
+talk = "I am a new kind of error."
+who = "NotEnoughMoney"
+say = "Inheriting from Exception is all it takes."
+
+[lesson.step.12]
+talk = "Printed: Sorry: need 30 more"
+who = "out"
+say = "Caught by name. `except Exception` would also catch it, because it is a child of Exception."
+
+[lesson.check]
+q = "Which line makes a custom exception?"
+code = '''
+# choose one'''
+options = ["class Oops(Exception): pass", "def Oops(): raise"]
+answer = 0
+why = ["Right. A class that inherits from Exception.", "Not quite. An exception is a class, not a function."]

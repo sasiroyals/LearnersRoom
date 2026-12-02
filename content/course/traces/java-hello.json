@@ -1,0 +1,1 @@
+{"hash":"ef9b85e9ae262d75","steps":[{"ev":"line","line":3,"next":4,"frames":[{"name":"main","vars":[]}],"heap":{},"out":"Hello!\n"},{"ev":"line","line":4,"next":5,"frames":[{"name":"main","vars":[]}],"heap":{},"out":"Hello!\nI am learning Java.\n"},{"ev":"end","line":5,"next":null,"frames":[{"name":"main","vars":[]}],"heap":{},"out":"Hello!\nI am learning Java.\n7\n"}]}

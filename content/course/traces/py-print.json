@@ -1,0 +1,1 @@
+{"hash":"3647e0b3b443abb9","steps":[{"frames":[{"name":"global","vars":[]}],"heap":{},"out":"Hello!\n","line":1,"next":2,"ev":"line"},{"frames":[{"name":"global","vars":[]}],"heap":{},"out":"Hello!\nI am learning Python.\n","line":2,"next":3,"ev":"line"},{"frames":[{"name":"global","vars":[]}],"heap":{},"out":"Hello!\nI am learning Python.\n7\n","line":3,"next":null,"ev":"end"}]}

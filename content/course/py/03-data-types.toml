@@ -1,0 +1,211 @@
+# Python chapter 03: Data types
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "03"
+title = "Data types"
+level = "beginner"
+book = "Python Crash Course, ch. 2"
+about = "Every value has a type: whole numbers, decimals, text, True/False or None."
+planned = ["int and float", "str", "bool", "None", "Converting types"]
+
+[[lesson]]
+id = "py-int-float"
+name = "int and float"
+title = "What is the difference between 3 and 0.5?"
+idea = "Whole numbers are `int`. Numbers with a decimal point are `float`. Mixing them in a sum gives a float."
+analogy = "Counting apples (whole things: int) versus measuring juice in litres (can be part of one: float)."
+code = '''
+apples = 3
+price = 0.5
+cost = apples * price
+print(type(apples), type(cost))
+print(cost)
+'''
+pseudo = ["apples is a whole number: 3.", "price is a decimal number: 0.5.", "Multiply them; call the answer cost.", "Show the type of apples and of cost.", "Show cost."]
+words = ["integer", "float", "type"]
+recap = "3 is an **int** and 0.5 is a **float**. Multiplying an int by a float gave a float, 1.5. `type()` tells you the type of any value."
+ask = [
+  {line = 3, q = "What will cost be?", options = ["1", "1.5", "15"], answer = 1, why = "3 * 0.5 = 1.5. One float in the sum makes the answer a float."},
+  {line = 4, q = "What is type(apples)?", options = ["int", "float", "str"], answer = 0, why = "3 has no decimal point, so it is an int (integer)."},
+]
+
+[lesson.step.2]
+talk = "I hold 0.5: a float."
+who = "price"
+say = "The decimal point makes this a **float**."
+
+[lesson.step.4]
+talk = "Printed the two types."
+who = "out"
+say = "`<class 'int'>` and `<class 'float'>` are how Python names the types."
+
+[lesson.check]
+q = "What is the type of 4 + 2.0?"
+code = '''
+x = 4 + 2.0'''
+options = ["int", "float"]
+answer = 1
+why = ["Not quite. 2.0 is a float, so the answer 6.0 is a float.", "Right. One float makes the result a float: 6.0."]
+
+[[lesson]]
+id = "py-str"
+name = "str"
+title = "What can you do with text?"
+idea = "Text is a `str` (string). Put it in quotes, join strings with +, and count characters with len()."
+analogy = "A string is a bead necklace of characters: you can join two necklaces into one long one."
+code = '''
+greeting = 'Hello'
+name = "Sam"
+message = greeting + ', ' + name
+print(message)
+print(len(message))
+'''
+pseudo = ["greeting holds the text Hello.", "name holds Sam (double quotes work too).", "Join greeting, a comma and space, and name.", "Show the message.", "Show how many characters it has."]
+words = ["string"]
+recap = "Single and double quotes both make strings. `+` glued three strings into 'Hello, Sam'. len counted every character, including the comma and the space: 10."
+ask = [
+  {line = 3, q = "What will message be?", options = ["'HelloSam'", "'Hello, Sam'", "'greeting, name'"], answer = 1, why = "+ joins the strings exactly as they are, including ', ' in the middle."},
+  {line = 5, q = "What is len(message)?", options = ["8", "10", "2"], answer = 1, why = "H-e-l-l-o (5) + comma + space (2) + S-a-m (3) = 10."},
+]
+
+[lesson.step.3]
+talk = "I am the three strings joined together."
+who = "message"
+say = "With strings, `+` means join (concatenate), not add."
+
+[lesson.step.5]
+talk = "Printed: 10"
+who = "out"
+say = "`len` counts characters. Spaces and punctuation count too."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+a = '5'
+b = '5'
+print(a + b)'''
+options = ["10", "55", "An error"]
+answer = 1
+why = ["Not quite. These are strings in quotes, so + joins them.", "Right. '5' + '5' joins the text: '55'.", "Not quite. Joining two strings is fine."]
+
+[[lesson]]
+id = "py-bool"
+name = "bool"
+title = "What are True and False?"
+idea = "A `bool` has only two values: True and False. Questions like `5 > 3` give a bool, and `and`, `or`, `not` combine them."
+analogy = "A light switch: on or off, nothing in between."
+code = '''
+is_raining = True
+has_umbrella = False
+gets_wet = is_raining and not has_umbrella
+print(gets_wet)
+'''
+pseudo = ["It is raining: True.", "We have an umbrella: False.", "We get wet if it is raining and we do not have an umbrella.", "Show the answer."]
+words = ["boolean"]
+recap = "`not has_umbrella` flipped False to True. Then `True and True` is True, so gets_wet is True. True and False are written with a capital letter and no quotes."
+ask = [
+  {line = 3, q = "What will gets_wet be?", options = ["True", "False"], answer = 0, why = "not False is True, and True and True is True."},
+  {line = 1, q = "Is True the same as the string 'True'?", options = ["Yes", "No"], answer = 1, why = "True without quotes is a bool. 'True' in quotes is just text."},
+]
+
+[lesson.step.3]
+talk = "True and not False... that is True."
+who = "gets_wet"
+say = "`not` flips a bool. `and` is True only when both sides are True."
+
+[lesson.step.4]
+talk = "Printed: True"
+who = "out"
+say = "Bools are what if statements and loops use to decide what to do."
+
+[[lesson.try]]
+label = "Bring an umbrella"
+from = "has_umbrella = False"
+to = "has_umbrella = True"
+
+[lesson.check]
+q = "What is the value of x?"
+code = '''
+x = 10 > 3 and 2 > 5'''
+options = ["True", "False"]
+answer = 1
+why = ["Not quite. 2 > 5 is False, and and needs both sides True.", "Right. True and False is False."]
+
+[[lesson]]
+id = "py-none"
+name = "None"
+title = "How do I say 'nothing yet'?"
+idea = "`None` is Python's value for 'nothing here yet'. Check for it with `is None`."
+analogy = "An empty name card on a reserved seat: the seat exists, but nobody's name is on it yet."
+code = '''
+winner = None
+print(winner)
+winner = 'Kim'
+print(winner is None)
+'''
+pseudo = ["No winner yet: tie winner to None.", "Show winner.", "Now Kim has won.", "Is winner still None? Show the answer."]
+words = ["None"]
+recap = "winner started as None, meaning no value yet. After Kim won, `winner is None` was False. None is different from 0 and from an empty string: it means no value at all."
+ask = [
+  {line = 2, q = "What will print(winner) show?", options = ["Nothing at all", "None", "An error"], answer = 1, why = "print shows the word None. The variable exists; its value is None."},
+  {line = 4, q = "What is winner is None now?", options = ["True", "False"], answer = 1, why = "winner holds 'Kim', so it is not None."},
+]
+
+[lesson.step.1]
+talk = "I exist, but I hold None."
+who = "winner"
+say = "**None** is a real value. It means 'nothing yet'."
+
+[lesson.step.4]
+talk = "Printed: False"
+who = "out"
+say = "Use `is None` (not `== None`) to check for None. That is the Python style."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+x = None
+print(x is None)'''
+options = ["True", "False", "None"]
+answer = 0
+why = ["Right. x holds None.", "Not quite. x does hold None.", "Not quite. is gives True or False."]
+
+[[lesson]]
+id = "py-convert"
+name = "Converting types"
+title = "Why is '42' * 2 not 84?"
+idea = "'42' in quotes is text, not a number. `int()` turns text into a whole number, `float()` into a decimal, and `str()` turns a number into text."
+analogy = "A price written on paper versus money in your hand: you must read the paper (convert it) before you can add it up."
+code = '''
+text = '42'
+number = int(text)
+print(text * 2)
+print(number * 2)
+print(str(number) + '!')
+'''
+pseudo = ["text holds the characters 4 and 2.", "Turn the text into a whole number.", "Show the text repeated twice.", "Show the number doubled.", "Turn the number back into text and add !."]
+words = ["type", "string", "integer"]
+recap = "`text * 2` repeated the string: '4242'. `int(text)` made the number 42, and 42 * 2 is 84. To glue a number onto a string, turn it into a string first with `str()`."
+ask = [
+  {line = 3, q = "What will text * 2 print?", options = ["84", "4242", "An error"], answer = 1, why = "text is a string, and string * 2 repeats it."},
+  {line = 4, q = "What will number * 2 print?", options = ["84", "4242"], answer = 0, why = "number is the int 42, so * means multiply."},
+]
+
+[lesson.step.2]
+talk = "I am the number 42, not text."
+who = "number"
+say = "`int()` reads the characters and makes a real number you can do maths with."
+
+[lesson.step.5]
+talk = "Printed: 42!"
+who = "out"
+say = "`str(number)` gives '42', and + joins it to '!'. Writing `number + '!'` would stop with a TypeError."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+a = '3'
+print(int(a) + 1)'''
+options = ["31", "4", "An error"]
+answer = 1
+why = ["Not quite. int(a) is the number 3, so + adds.", "Right. 3 + 1 = 4.", "Not quite. int('3') works fine."]

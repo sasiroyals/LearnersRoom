@@ -1,0 +1,204 @@
+# Python chapter 24: Closures and decorators
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "24"
+title = "Closures and decorators"
+level = "pro"
+book = "Fluent Python, ch. 9"
+about = "A function can remember variables from where it was made, and wrap other functions."
+planned = ["Functions are values", "Closures", "Decorators", "nonlocal"]
+
+[[lesson]]
+id = "py-func-values"
+name = "Functions are values"
+title = "Can you store a function in a variable?"
+idea = "A function is an object like any other. You can give it another name, put it in a list, or pass it to another function, which then calls it."
+analogy = "A recipe card can be photocopied, filed in a folder, or handed to a friend to cook."
+code = '''
+def shout(text):
+    return text.upper() + '!'
+
+def whisper(text):
+    return text.lower() + '...'
+
+def speak(style, text):
+    return style(text)
+
+yell = shout
+print(yell('hi'))
+print(speak(whisper, 'HELLO'))
+'''
+pseudo = ["Define shout, which takes text:", "    Give back the text in capitals with !.", "", "Define whisper, which takes text:", "    Give back the text in lower case with ....", "", "Define speak, which takes a function and some text:", "    Call that function on the text.", "", "Give shout a second name, yell.", "Call yell.", "Pass whisper to speak."]
+words = ["function", "reference"]
+recap = "yell pointed at the same function object as shout. speak received whisper as its style parameter and called it. Passing functions around like this is how sorted(key=...), map and decorators work."
+ask = [
+  {line = 10, q = "Does yell = shout call shout?", options = ["Yes", "No, there are no brackets"], answer = 1, why = "Without brackets you refer to the function, you do not call it."},
+  {line = 8, q = "Which function is style here?", options = ["shout", "whisper"], answer = 1, why = "speak was given whisper."},
+]
+
+[lesson.step.10]
+talk = "I point at the same function as shout."
+who = "yell"
+say = "Two names, one function object."
+
+[lesson.step."call.speak"]
+talk = "style is the whisper function."
+who = "style"
+say = "A function passed in as an argument, ready to be called."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def f():
+    return 5
+g = f
+print(g())'''
+options = ["5", "<function f>"]
+answer = 0
+why = ["Right. g() calls the same function.", "Not quite. The brackets call it."]
+
+[[lesson]]
+id = "py-closure"
+name = "Closures"
+title = "How can a function remember a value after its maker is gone?"
+idea = "A function made inside another function can use the outer function's variables. It keeps them even after the outer function has returned. That remembered package is a closure."
+analogy = "A letter sealed with a note inside: whoever opens it later still has the note, even though the writer has left."
+code = '''
+def make_multiplier(n):
+    def times(x):
+        return x * n
+    return times
+
+double = make_multiplier(2)
+triple = make_multiplier(3)
+print(double(5), triple(5))
+'''
+pseudo = ["Define make_multiplier, which takes n:", "    Define times, which takes x:", "        Give back x times n.", "    Give back the times function.", "", "Make a doubler.", "Make a tripler.", "Use both on 5."]
+words = ["closure", "function"]
+recap = "Each call to make_multiplier made a new times function and then returned, so its frame was removed. But double still remembers n = 2 and triple remembers n = 3. Each closure carries its own n."
+ask = [
+  {line = 3, visit = 1, q = "make_multiplier already returned. Where does n come from?", options = ["The closure remembers it", "It is an error"], answer = 0, why = "times captured n when it was made."},
+  {line = 8, q = "What will be printed?", options = ["10 15", "10 10"], answer = 0, why = "Each closure has its own n."},
+]
+
+[lesson.step."call.times"]
+talk = "x is 5. n = 2 comes from my closure."
+who = "x"
+say = "The maker's frame is gone, yet n is still remembered: a **closure**."
+
+[lesson.step.6]
+talk = "I point at a times function that remembers n = 2."
+who = "double"
+say = "make_multiplier returned a new function."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+def maker(msg):
+    def f():
+        return msg
+    return f
+g = maker('hi')
+print(g())'''
+options = ["hi", "An error: msg is gone"]
+answer = 0
+why = ["Right. f remembers msg.", "Not quite. That is what closures are for."]
+
+[[lesson]]
+id = "py-decorator"
+name = "Decorators"
+title = "How do you add behaviour to a function without changing it?"
+idea = "A decorator is a function that takes a function and returns a new one wrapping it. `@deco` above `def f` means `f = deco(f)`."
+analogy = "Gift wrapping: the present inside is unchanged, but now there is something around it."
+code = '''
+def announce(func):
+    def wrapper(name):
+        print('-- calling', func.__name__)
+        result = func(name)
+        print('-- done')
+        return result
+    return wrapper
+
+@announce
+def greet(name):
+    return 'Hi ' + name
+
+print(greet('Ada'))
+'''
+pseudo = ["Define announce, which takes a function:", "    Define wrapper, which takes a name:", "        Say which function is being called.", "        Call the real function.", "        Say it is done.", "        Give back the real function's answer.", "    Give back the wrapper.", "", "Wrap the next function with announce:", "Define greet, which takes a name:", "    Give back a greeting.", "", "Call greet and show the result."]
+words = ["decorator", "closure", "function"]
+recap = "`@announce` replaced greet with the wrapper. Calling greet('Ada') ran wrapper, which printed a line, called the original greet (a third frame on the stack), printed another line and passed the answer back."
+ask = [
+  {line = 3, q = "greet('Ada') was called. Which function is running?", options = ["greet", "wrapper"], answer = 1, why = "The decorator replaced greet with wrapper."},
+  {line = 11, q = "How many of our frames are on the stack now?", options = ["2", "3"], answer = 1, why = "The program, wrapper, and the original greet."},
+]
+
+[lesson.step."call.wrapper"]
+talk = "I wrap greet. name is 'Ada'."
+who = "name"
+say = "The name greet now points at wrapper, which remembers the real function as func."
+
+[lesson.step."call.greet"]
+talk = "The original greet, called by the wrapper."
+who = "name"
+say = "Three frames: the program, the wrapper and the real greet."
+
+[lesson.check]
+q = "@deco above def f is the same as..."
+code = '''
+@deco
+def f(): ...'''
+options = ["f = deco(f)", "deco = f(deco)"]
+answer = 0
+why = ["Right.", "Not quite. The decorator receives the function."]
+
+[[lesson]]
+id = "py-nonlocal"
+name = "nonlocal"
+title = "How does an inner function change an outer variable?"
+idea = "An inner function can read the outer function's variables, but assigning to one would make a new local. `nonlocal name` says: use the outer one."
+analogy = "A tally counter on a lanyard: the inner function clicks the same counter, instead of getting a new one."
+code = '''
+def make_counter():
+    count = 0
+    def click():
+        nonlocal count
+        count += 1
+        return count
+    return click
+
+c = make_counter()
+c()
+c()
+print(c())
+'''
+pseudo = ["Define make_counter:", "    Start count at 0.", "    Define click:", "        Use the outer count, not a new one.", "        Add 1 to it.", "        Give it back.", "    Give back click.", "", "Make a counter.", "Click.", "Click.", "Click and show the count."]
+words = ["closure", "scope"]
+recap = "Every click changed the same remembered count: 1, 2, 3. Without nonlocal, `count += 1` would fail with UnboundLocalError, because Python would think count is a new local that has no value yet."
+ask = [
+  {line = 5, visit = 2, q = "What is count before this click?", options = ["0", "1"], answer = 1, why = "The first click already made it 1."},
+  {line = 12, q = "What will be printed?", options = ["1", "3"], answer = 1, why = "Three clicks on one counter."},
+]
+
+[lesson.step."call.click"]
+talk = "count lives in my closure."
+who = "c"
+say = "`nonlocal count` points at make_counter's count, kept alive by the closure."
+
+[lesson.step.12]
+talk = "Printed: 3"
+who = "out"
+say = "State kept between calls, without a class or a global."
+
+[lesson.check]
+q = "What happens without nonlocal?"
+code = '''
+def outer():
+    n = 0
+    def inner():
+        n += 1
+    inner()
+outer()'''
+options = ["n becomes 1", "UnboundLocalError"]
+answer = 1
+why = ["Not quite. n += 1 makes n local to inner.", "Right. inner's n has no value yet."]

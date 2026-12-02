@@ -1,0 +1,1 @@
+{"hash":"619745fff31179b4","steps":[{"ev":"line","line":3,"next":4,"frames":[{"name":"main","vars":[["n",{"p":"10"}]]}],"heap":{},"out":""},{"ev":"line","line":4,"next":5,"frames":[{"name":"main","vars":[["n",{"p":"10"}]]}],"heap":{},"out":""},{"ev":"end","line":5,"next":null,"frames":[{"name":"main","vars":[["n",{"p":"10"}]]}],"heap":{},"out":"10 is even\n"}]}

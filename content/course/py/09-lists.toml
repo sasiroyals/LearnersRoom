@@ -1,0 +1,385 @@
+# Python chapter 09: Lists
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "09"
+title = "Lists"
+level = "beginner"
+book = "Python Crash Course, ch. 3 and 4"
+about = "A list keeps many values in order, each in a numbered slot."
+planned = ["Creating a list", "Indexing a list", "Changing an item", "append and insert", "remove, pop and del", "Slicing a list", "Sorting", "len, min, max, sum", "Nested lists (2D)", "List comprehension"]
+
+[[lesson]]
+id = "py-list-create"
+name = "Creating a list"
+title = "What does a list look like in memory?"
+idea = "A list holds many values in order, written in square brackets. The variable does not hold the items itself: it points at one list object."
+analogy = "A row of numbered lockers. The variable is a key tag telling you which row of lockers is yours."
+code = '''
+fruits = ['apple', 'banana', 'cherry']
+empty = []
+print(fruits)
+print(len(fruits), len(empty))
+'''
+pseudo = ["Make a list of three fruits.", "Make an empty list.", "Show the list.", "Show how many items each list has."]
+words = ["list", "reference"]
+recap = "Each list appeared on the right as its own object, with numbered slots. The names on the left point at them with arrows. `len()` counts the items: 3 and 0."
+ask = [
+  {line = 1, q = "How many slots will the fruits list have?", options = ["1", "3"], answer = 1, why = "One slot per item, numbered 0, 1, 2."},
+  {line = 4, q = "What is len(empty)?", options = ["0", "1", "None"], answer = 0, why = "An empty list has no items."},
+]
+
+[lesson.step.1]
+talk = "I point at a list with three items."
+who = "fruits"
+say = "The list is an **object**. The name holds an arrow (a **reference**) to it."
+
+[lesson.step.4]
+talk = "Printed: 3 0"
+who = "out"
+say = "`len` counts the items in a list."
+
+[lesson.check]
+q = "What is len([1, [2, 3], 4])?"
+code = '''
+x = len([1, [2, 3], 4])'''
+options = ["3", "4"]
+answer = 0
+why = ["Right. The inner list counts as one item.", "Not quite. [2, 3] is a single item of the outer list."]
+
+[[lesson]]
+id = "py-list-index"
+name = "Indexing a list"
+title = "Which item does nums[-1] pick?"
+idea = "`nums[i]` reads the item in slot i. Slots start at 0. Negative indexes count from the end. Asking for a slot that does not exist is an IndexError."
+analogy = "Seats in a cinema row numbered 0, 1, 2... and seat -1 means 'the last seat in the row'."
+code = '''
+nums = [10, 20, 30, 40]
+first = nums[0]
+last = nums[-1]
+second_last = nums[-2]
+print(first, last, second_last)
+'''
+pseudo = ["Make a list of four numbers.", "Read slot 0.", "Read the last slot.", "Read the slot before the last.", "Show the three values."]
+words = ["list", "index"]
+recap = "nums[0] is the first item, 10. nums[-1] is the last, 40, and nums[-2] is 30. For a list of 4, the slots are 0 to 3, so nums[4] would be an IndexError."
+ask = [
+  {line = 3, q = "What is nums[-1]?", options = ["10", "40", "An error"], answer = 1, why = "-1 means the last item."},
+  {line = 4, q = "What is nums[-2]?", options = ["20", "30"], answer = 1, why = "-2 is one before the last."},
+]
+
+[lesson.step.2]
+talk = "I hold 10, from slot 0."
+who = "first"
+say = "Indexes start at 0, so slot 0 is the first item."
+
+[lesson.step.3]
+talk = "I hold 40, the last item."
+who = "last"
+say = "Negative indexes count backwards from the end."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+a = [5, 6, 7]
+print(a[3])'''
+options = ["Prints 7", "IndexError"]
+answer = 1
+why = ["Not quite. 7 is at slot 2.", "Right. Slots are 0, 1, 2; there is no slot 3."]
+
+[[lesson]]
+id = "py-list-change"
+name = "Changing an item"
+title = "Can I change one item of a list?"
+idea = "Lists are mutable: `colors[1] = 'green'` puts a new value into slot 1 of the same list. No new list is made."
+analogy = "Swapping the contents of one locker; the row of lockers stays the same."
+code = '''
+colors = ['red', 'blue', 'yellow']
+colors[1] = 'green'
+colors[-1] = 'pink'
+print(colors)
+'''
+pseudo = ["Make a list of three colours.", "Put green into slot 1.", "Put pink into the last slot.", "Show the list."]
+words = ["list", "mutable"]
+recap = "Slot 1 changed from 'blue' to 'green', and the last slot from 'yellow' to 'pink'. It was the same list object the whole time: lists can change, strings cannot."
+ask = [
+  {line = 2, q = "Which item will 'green' replace?", options = ["'red'", "'blue'", "'yellow'"], answer = 1, why = "Slot 1 is the second item, 'blue'."},
+  {line = 4, q = "What will be printed?", options = ["['red', 'green', 'pink']", "['red', 'blue', 'yellow']"], answer = 0, why = "Both changes were made to the list."},
+]
+
+[lesson.step.2]
+talk = "Slot 1 now holds 'green'."
+who = "colors"
+say = "The list object changed in place. Watch the arrow: it still points at the same list."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+n = [1, 2, 3]
+n[0] = n[2]
+print(n)'''
+options = ["[3, 2, 3]", "[3, 2, 1]", "[1, 2, 3]"]
+answer = 0
+why = ["Right. Slot 0 gets the value from slot 2.", "Not quite. Only slot 0 changed; it is not a swap.", "Not quite. Slot 0 was changed."]
+
+[[lesson]]
+id = "py-list-add"
+name = "append and insert"
+title = "Where do append and insert put a new item?"
+idea = "`append(x)` adds x at the end. `insert(i, x)` puts x at slot i and moves everything from there one slot right."
+analogy = "append is joining the back of a queue. insert is pushing in at a chosen place, so everyone behind shuffles back."
+code = '''
+queue = ['Ana', 'Ben']
+queue.append('Cy')
+queue.insert(0, 'Dee')
+print(queue)
+'''
+pseudo = ["Make a queue of two names.", "Add Cy at the end.", "Put Dee at slot 0; everyone else moves right.", "Show the queue."]
+words = ["list", "method"]
+recap = "append added Cy at the end without moving anyone. insert(0, 'Dee') put Dee in slot 0, and Ana, Ben and Cy each moved one slot right. One list was changed in place."
+ask = [
+  {line = 2, q = "Where will append put Cy?", options = ["At the front", "At the end"], answer = 1, why = "append always adds after the last item."},
+  {line = 3, q = "After insert(0, 'Dee'), what is at slot 1?", options = ["'Dee'", "'Ana'", "'Ben'"], answer = 1, why = "Dee is at 0 and Ana moved from 0 to 1."},
+]
+
+[lesson.step.2]
+talk = "A new slot at my end holds 'Cy'."
+who = "queue"
+say = "append adds one item after the last slot. Nothing else moves."
+
+[lesson.step.3]
+talk = "Dee is at the front; everyone moved right."
+who = "queue"
+say = "Compare each name's slot number before and after."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+x = [1, 3]
+x.insert(1, 2)
+print(x)'''
+options = ["[1, 2, 3]", "[2, 1, 3]", "[1, 3, 2]"]
+answer = 0
+why = ["Right. 2 goes into slot 1, and 3 moves to slot 2.", "Not quite. Slot 0 keeps its 1.", "Not quite. That would be append(2)."]
+
+[[lesson]]
+id = "py-list-remove"
+name = "remove, pop and del"
+title = "What are the ways to take items out of a list?"
+idea = "`remove(x)` deletes the first item equal to x. `pop()` takes off the last item and gives it back. `del lst[i]` deletes the item at slot i."
+analogy = "remove: 'take out the banana'. pop: 'take the top plate off the pile and hand it to me'. del: 'empty locker 0'."
+code = '''
+items = ['pen', 'cup', 'book', 'key']
+items.remove('cup')
+last = items.pop()
+del items[0]
+print(items, last)
+'''
+pseudo = ["Make a list of four things.", "Remove the cup.", "Take the last item off and keep it.", "Delete the item in slot 0.", "Show what is left and the item we kept."]
+words = ["list", "method"]
+recap = "remove found 'cup' by value. pop took 'key' from the end and handed it to last. del removed slot 0, 'pen'. Only 'book' is left."
+ask = [
+  {line = 3, q = "What will pop() give back?", options = ["'pen'", "'key'", "'book'"], answer = 1, why = "pop with no index takes the last item."},
+  {line = 5, q = "What is left in the list?", options = ["['book']", "['pen', 'book']", "[]"], answer = 0, why = "cup, key and pen were all removed."},
+]
+
+[lesson.step.3]
+talk = "I hold the popped item: 'key'."
+who = "last"
+say = "pop removes the item from the list and hands it back, so you can keep it."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+a = [1, 2, 1]
+a.remove(1)
+print(a)'''
+options = ["[2, 1]", "[2]", "[1, 2]"]
+answer = 0
+why = ["Right. Only the first 1 is removed.", "Not quite. remove takes out one item only.", "Not quite. The first 1 is the one removed."]
+
+[[lesson]]
+id = "py-list-slice"
+name = "Slicing a list"
+title = "Does a slice change the list?"
+idea = "`nums[1:3]` makes a new list with the items from slot 1 up to, but not including, slot 3. The original list is not changed."
+analogy = "Photocopying pages 1 and 2 of a book. The book is untouched; you hold a new copy."
+code = '''
+nums = [10, 20, 30, 40]
+part = nums[1:3]
+part[0] = 99
+print(nums, part)
+'''
+pseudo = ["Make a list of four numbers.", "Copy slots 1 and 2 into a new list.", "Change slot 0 of the copy.", "Show both lists."]
+words = ["list", "index"]
+recap = "The slice built a second list object: you can see two lists on the stage. Changing part did not touch nums."
+ask = [
+  {line = 2, q = "What will part hold?", options = ["[20, 30]", "[20, 30, 40]", "[10, 20, 30]"], answer = 0, why = "Slots 1 and 2. Slot 3 is the stop, left out."},
+  {line = 3, q = "part[0] = 99 is next. Will nums change?", options = ["Yes", "No"], answer = 1, why = "A slice is a new list. nums is a separate object."},
+]
+
+[lesson.step.2]
+talk = "I point at a brand new list."
+who = "part"
+say = "Two list objects now. The slice copied the items."
+
+[lesson.step.3]
+talk = "Only my list changed."
+who = "part"
+say = "nums still holds 20 in slot 1."
+
+[lesson.check]
+q = "What does nums[:2] give for [5, 6, 7]?"
+code = '''
+nums = [5, 6, 7]
+x = nums[:2]'''
+options = ["[5, 6]", "[6, 7]", "[5, 6, 7]"]
+answer = 0
+why = ["Right. From the start up to slot 2.", "Not quite. No start means from the beginning.", "Not quite. Slot 2 is left out."]
+
+[[lesson]]
+id = "py-list-sort"
+name = "Sorting"
+title = "What is the difference between sort() and sorted()?"
+idea = "`lst.sort()` sorts the list itself and gives back None. `sorted(lst)` leaves the list alone and gives back a new sorted list."
+analogy = "sort() is tidying your own bookshelf. sorted() is writing a tidy list of the books on paper, leaving the shelf as it is."
+code = '''
+scores = [70, 95, 82]
+ranked = sorted(scores)
+scores.sort(reverse=True)
+print(ranked, scores)
+'''
+pseudo = ["Make a list of scores.", "Make a new sorted copy.", "Sort the list itself, biggest first.", "Show both."]
+words = ["list", "method"]
+recap = "`sorted` made a second list in ascending order. `sort(reverse=True)` rearranged the original list, biggest first. Two different lists, two different orders."
+ask = [
+  {line = 2, q = "Will sorted(scores) change scores?", options = ["Yes", "No, it makes a new list"], answer = 1, why = "sorted always returns a new list."},
+  {line = 3, q = "What will scores be after sort(reverse=True)?", options = ["[70, 82, 95]", "[95, 82, 70]"], answer = 1, why = "reverse=True sorts from biggest to smallest."},
+]
+
+[lesson.step.2]
+talk = "I point at a new, sorted list."
+who = "ranked"
+say = "A second list object appeared on the stage."
+
+[lesson.step.3]
+talk = "My own list is now biggest first."
+who = "scores"
+say = "sort changes the list in place."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+a = [3, 1, 2]
+b = a.sort()
+print(b)'''
+options = ["[1, 2, 3]", "None"]
+answer = 1
+why = ["Not quite. sort() returns None; it changes a itself.", "Right. A classic trap: use sorted(a) to get a new list."]
+
+[[lesson]]
+id = "py-list-builtins"
+name = "len, min, max, sum"
+title = "How do I get facts about a list quickly?"
+idea = "Built-in functions do common jobs in one step: `len` counts, `min` and `max` find the smallest and largest, `sum` adds everything up."
+analogy = "A calculator's quick keys: no need to write the loop yourself."
+code = '''
+temps = [18, 24, 21, 15]
+count = len(temps)
+low = min(temps)
+high = max(temps)
+average = sum(temps) / count
+print(count, low, high, average)
+'''
+pseudo = ["Four temperatures.", "Count them.", "Find the lowest.", "Find the highest.", "Average: add them all up, divide by the count.", "Show the results."]
+words = ["list"]
+recap = "len gave 4, min 15, max 24, and sum 78. 78 / 4 is 19.5. Each of these runs a loop for you, inside Python."
+ask = [
+  {line = 3, q = "What is min(temps)?", options = ["18", "15", "24"], answer = 1, why = "15 is the smallest value."},
+  {line = 5, q = "What is the average?", options = ["19.5", "78", "19"], answer = 0, why = "sum is 78, and 78 / 4 = 19.5."},
+]
+
+[lesson.step.5]
+talk = "78 / 4 = 19.5."
+who = "average"
+say = "sum adds every item; dividing by the count gives the mean."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+print(max([3, 9, 2]) - min([3, 9, 2]))'''
+options = ["7", "6", "11"]
+answer = 0
+why = ["Right. 9 - 2 = 7.", "Not quite. min is 2, not 3.", "Not quite. That is a sum."]
+
+[[lesson]]
+id = "py-list-2d"
+name = "Nested lists (2D)"
+title = "How does a grid work in Python?"
+idea = "A list can hold other lists. `grid[row][col]` first picks the row list, then the item in it."
+analogy = "A cinema seating plan: first find the row, then the seat number in that row."
+code = '''
+grid = [[1, 2, 3],
+        [4, 5, 6]]
+row = grid[1]
+value = grid[1][2]
+grid[0][0] = 9
+print(row, value, grid)
+'''
+pseudo = ["Make a grid: a list of two row lists.", "(the second row)", "Take row 1.", "Take row 1, column 2.", "Change row 0, column 0 to 9.", "Show the results."]
+words = ["list", "index"]
+recap = "grid points at an outer list whose two slots point at two inner lists. `grid[1]` followed the arrow in slot 1 to the second row. `grid[1][2]` then took slot 2 of that row: 6."
+ask = [
+  {line = 4, q = "What is grid[1][2]?", options = ["2", "6", "3"], answer = 1, why = "Row 1 is [4, 5, 6], and slot 2 of it is 6."},
+  {line = 3, q = "What is grid[1]?", options = ["2", "[4, 5, 6]", "[1, 2, 3]"], answer = 1, why = "grid[1] is the whole second row."},
+]
+
+[lesson.step.1]
+talk = "I am a list of lists."
+who = "grid"
+say = "Follow the arrows: grid's list holds two arrows, one to each row list."
+
+[lesson.step.3]
+talk = "I point at the same row list as grid[1]."
+who = "row"
+say = "No copy was made: row and grid[1] point at one list."
+
+[lesson.check]
+q = "What is m[0][1]?"
+code = '''
+m = [['a', 'b'], ['c', 'd']]'''
+options = ["'b'", "'c'", "'a'"]
+answer = 0
+why = ["Right. Row 0, slot 1.", "Not quite. That is m[1][0].", "Not quite. That is m[0][0]."]
+
+[[lesson]]
+id = "py-list-comp"
+name = "List comprehension"
+title = "Can I build a list in one line?"
+idea = "`[n * n for n in nums]` builds a new list by running an expression for each item. It is a short way to write a loop that appends."
+analogy = "A factory line: every item that passes gets the same treatment and drops into a new box."
+code = '''
+nums = [1, 2, 3, 4]
+squares = [n * n for n in nums]
+evens = [n for n in nums if n % 2 == 0]
+print(squares, evens)
+'''
+pseudo = ["Make a list of numbers.", "Make a new list of each number squared.", "Make a new list of only the even numbers.", "Show both."]
+words = ["list", "comprehension"]
+recap = "Each comprehension ran a loop inside one line and built a new list. The if at the end filtered: only even numbers made it into evens. nums was not changed."
+ask = [
+  {line = 2, q = "What will squares be?", options = ["[1, 4, 9, 16]", "[2, 4, 6, 8]", "[1, 2, 3, 4]"], answer = 0, why = "Each n is multiplied by itself."},
+  {line = 3, q = "What will evens be?", options = ["[2, 4]", "[1, 3]", "[True, False, True, False]"], answer = 0, why = "Only items passing the if are kept."},
+]
+
+[lesson.step.2]
+talk = "A whole new list, built in one step."
+who = "squares"
+say = "Same as: start with [], then for each n, append n * n."
+
+[lesson.check]
+q = "What is the result?"
+code = '''
+x = [c.upper() for c in 'hi']'''
+options = ["['H', 'I']", "'HI'", "['hi']"]
+answer = 0
+why = ["Right. One upper-case letter per character.", "Not quite. A comprehension in [] makes a list.", "Not quite. The loop goes through each character."]

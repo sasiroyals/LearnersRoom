@@ -1,0 +1,292 @@
+# Python chapter 11: Dictionaries
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "11"
+title = "Dictionaries"
+level = "beginner"
+book = "Python Crash Course, ch. 6"
+about = "A dictionary finds a value by its key."
+planned = ["Creating a dictionary", "Adding and changing", "Removing a key", "get() for missing keys", "Looping over a dictionary", "Counting with a dictionary", "Nested dictionaries"]
+
+[[lesson]]
+id = "py-dict-create"
+name = "Creating a dictionary"
+title = "How do you look something up by name?"
+idea = "A dictionary holds `key: value` pairs in curly brackets. You read a value with its key in square brackets, not with a number."
+analogy = "A phone's contact list: you look up 'Mum' and get the number. You never ask for contact number 3."
+code = '''
+ages = {'Ada': 36, 'Alan': 41}
+print(ages['Ada'])
+print(len(ages))
+print('Alan' in ages)
+'''
+pseudo = ["Make a dictionary: Ada maps to 36, Alan maps to 41.", "Look up Ada and show the value.", "Show how many pairs there are.", "Ask: is Alan a key?"]
+words = ["dictionary", "key"]
+recap = "The dictionary appeared as one object with two rows, each a key and its value. `ages['Ada']` found 36 by its key. `len` counts pairs, and `in` checks the keys."
+ask = [
+  {line = 2, q = "What will ages['Ada'] show?", options = ["Ada", "36", "0"], answer = 1, why = "The key 'Ada' leads to the value 36."},
+  {line = 4, q = "What does 'Alan' in ages check?", options = ["The keys", "The values"], answer = 0, why = "in looks at the keys of a dictionary."},
+]
+
+[lesson.step.1]
+talk = "I point at a dictionary with 2 pairs."
+who = "ages"
+say = "Each row is a **key** and its value. Keys are unique."
+
+[lesson.step.2]
+talk = "Printed: 36"
+who = "out"
+say = "Square brackets with a key look up its value."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+d = {'a': 1}
+print(d['b'])'''
+options = ["Prints None", "KeyError: 'b'", "Prints 0"]
+answer = 1
+why = ["Not quite. A missing key is an error with [ ].", "Right. There is no key 'b'.", "Not quite. Python does not invent a value."]
+
+[[lesson]]
+id = "py-dict-set"
+name = "Adding and changing"
+title = "How do you add or update a pair?"
+idea = "`d[key] = value` adds the pair if the key is new, or replaces the value if the key is already there. The same line does both."
+analogy = "Writing in a labelled drawer: a new label gets a new drawer; an old label means you swap what is inside."
+code = '''
+stock = {'apples': 5}
+stock['pears'] = 3
+stock['apples'] = 8
+stock['apples'] += 2
+print(stock)
+'''
+pseudo = ["Make a dictionary with 5 apples.", "pears is new: add it with 3.", "apples exists: replace 5 with 8.", "Add 2 to apples.", "Show the dictionary."]
+words = ["dictionary", "key", "mutable"]
+recap = "Line 2 added a new row. Lines 3 and 4 changed the value of an existing key; they did not add a second 'apples'. A dictionary is **mutable**: it changed in place, and the arrow from stock never moved."
+ask = [
+  {line = 3, q = "After line 3, how many pairs are there?", options = ["2", "3"], answer = 0, why = "apples already exists, so its value is replaced."},
+  {line = 4, q = "What is stock['apples'] after line 4?", options = ["2", "8", "10"], answer = 2, why = "+= 2 adds to the current value 8."},
+]
+
+[lesson.step.2]
+talk = "New row: pears is 3."
+who = "stock"
+say = "pears was not a key yet, so a new pair is added."
+
+[lesson.step.3]
+talk = "apples changed from 5 to 8."
+who = "stock"
+say = "apples was already a key, so only its value changes."
+
+[lesson.check]
+q = "What is len(d) at the end?"
+code = '''
+d = {}
+d['x'] = 1
+d['x'] = 2'''
+options = ["1", "2"]
+answer = 0
+why = ["Right. The second line replaced the value of 'x'.", "Not quite. Keys are unique."]
+
+[[lesson]]
+id = "py-dict-remove"
+name = "Removing a key"
+title = "How do you take a pair out?"
+idea = "`del d[key]` removes a pair. `d.pop(key)` removes it and hands back the value, so you can keep it."
+analogy = "Taking a file out of a drawer: del throws it away, pop hands it to you."
+code = '''
+cart = {'milk': 2, 'bread': 1, 'eggs': 12}
+del cart['bread']
+n = cart.pop('eggs')
+print(cart)
+print(n)
+'''
+pseudo = ["Make a cart with three items.", "Remove bread.", "Remove eggs and keep its value in n.", "Show the cart.", "Show n."]
+words = ["dictionary", "key"]
+recap = "`del` removed bread. `pop` removed eggs and gave back 12, which n now holds. Only milk is left in the cart."
+ask = [
+  {line = 3, q = "What will n hold?", options = ["'eggs'", "12", "None"], answer = 1, why = "pop hands back the value of the removed key."},
+  {line = 4, q = "How many pairs are left?", options = ["1", "2"], answer = 0, why = "bread and eggs were removed, only milk is left."},
+]
+
+[lesson.step.2]
+talk = "bread is gone."
+who = "cart"
+say = "`del` deletes a pair and gives nothing back."
+
+[lesson.step.3]
+talk = "I hold 12, popped from the cart."
+who = "n"
+say = "`pop` removes the pair and returns the value."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+d = {'a': 1}
+del d['z']'''
+options = ["Nothing", "KeyError: 'z'"]
+answer = 1
+why = ["Not quite. You cannot delete a key that is not there.", "Right. 'z' is not a key."]
+
+[[lesson]]
+id = "py-dict-get"
+name = "get() for missing keys"
+title = "How do you look up a key that might not be there?"
+idea = "`d.get(key)` returns None instead of stopping with a KeyError. `d.get(key, default)` returns your default when the key is missing."
+analogy = "Asking a shop 'do you have size 9? If not, I'll take size 8' instead of storming off."
+code = '''
+prices = {'tea': 2, 'cake': 3}
+a = prices.get('tea')
+b = prices.get('coffee')
+c = prices.get('coffee', 0)
+print(a, b, c)
+'''
+pseudo = ["Make a price list.", "Look up tea safely.", "Look up coffee, which is missing.", "Look up coffee, with 0 if missing.", "Show all three."]
+words = ["dictionary", "None"]
+recap = "tea exists, so get gave 2. coffee is missing: get gave None, or the default 0 when we passed one. No KeyError, and the dictionary did not change."
+ask = [
+  {line = 3, q = "What will b hold?", options = ["KeyError", "None", "0"], answer = 1, why = "get returns None when the key is missing and no default is given."},
+  {line = 4, q = "What will c hold?", options = ["None", "0"], answer = 1, why = "The second argument is the default."},
+]
+
+[lesson.step.3]
+talk = "I hold None."
+who = "b"
+say = "No coffee key, and no error: `get` gives **None**."
+
+[lesson.step.4]
+talk = "I hold 0, the default."
+who = "c"
+say = "The second argument to `get` is what to use when the key is missing."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+d = {'x': 5}
+print(d.get('y', 'none'))'''
+options = ["none", "KeyError", "5"]
+answer = 0
+why = ["Right. 'y' is missing, so the default is used.", "Not quite. get never raises KeyError.", "Not quite. 5 belongs to 'x'."]
+
+[[lesson]]
+id = "py-dict-loop"
+name = "Looping over a dictionary"
+title = "How do you visit every pair?"
+idea = "`for k in d` visits each key. `for k, v in d.items()` gives you the key and the value together, in the order they were added."
+analogy = "Reading a menu line by line: each line has a dish and a price."
+code = '''
+scores = {'Ann': 9, 'Bo': 7, 'Cy': 8}
+for name, score in scores.items():
+    print(name, score)
+total = sum(scores.values())
+print('total', total)
+'''
+pseudo = ["Make a dictionary of scores.", "For each name and score pair:", "    Show the name and the score.", "Add up all the values.", "Show the total."]
+words = ["dictionary", "loop", "unpacking"]
+recap = "`.items()` gave one (key, value) pair per turn, unpacked into name and score. The loop ran 3 times, in insertion order. `.values()` gave just the scores, which sum added up to 24."
+ask = [
+  {line = 3, visit = 1, q = "Which pair comes first?", options = ["Ann 9", "Bo 7", "In random order"], answer = 0, why = "Dictionaries keep the order the pairs were added."},
+  {line = 4, q = "What will total be?", options = ["3", "24"], answer = 1, why = "9 + 7 + 8 = 24. values() gives the numbers, not the names."},
+]
+
+[lesson.step."2.1"]
+talk = "name is Ann, score is 9."
+who = "name"
+say = "`.items()` hands over a key and its value together; the loop **unpacks** them into two names."
+
+[lesson.step.4]
+talk = "I hold 24."
+who = "total"
+say = "`.values()` gives only the values. `.keys()` would give only the keys."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+for k in {'a': 1, 'b': 2}:
+    print(k)'''
+options = ["a and b", "1 and 2", "('a', 1) and ('b', 2)"]
+answer = 0
+why = ["Right. Looping over a dict gives its keys.", "Not quite. Use .values() for those.", "Not quite. Use .items() for pairs."]
+
+[[lesson]]
+id = "py-dict-count"
+name = "Counting with a dictionary"
+title = "How do you count how often each thing appears?"
+idea = "Start with an empty dictionary. For each item, add 1 to its count, using `get(item, 0)` so a new item starts from 0."
+analogy = "A tally sheet: each time you see a colour, you add a stroke next to its name, writing the name first if it is new."
+code = '''
+words = ['cat', 'dog', 'cat', 'cat']
+counts = {}
+for w in words:
+    counts[w] = counts.get(w, 0) + 1
+print(counts)
+'''
+pseudo = ["Make a list of words.", "Start an empty tally.", "For each word w:", "    Add 1 to w's count (starting at 0 if new).", "Show the tally."]
+words = ["dictionary", "accumulator"]
+recap = "The first 'cat' made a new pair with 1. 'dog' made another. Each later 'cat' found its old count and added 1, ending at 3. This pattern counts anything: letters, votes, page visits."
+ask = [
+  {line = 4, visit = 1, q = "On the first cat, what does counts.get(w, 0) give?", options = ["0", "1", "KeyError"], answer = 0, why = "cat is not a key yet, so the default 0 is used."},
+  {line = 5, q = "What is the final count for cat?", options = ["1", "3", "4"], answer = 1, why = "cat appears three times."},
+]
+
+[lesson.step."4.1"]
+talk = "New row: cat is 1."
+who = "counts"
+say = "cat was missing, so `get` gave 0 and we stored 0 + 1."
+
+[lesson.step."4.3"]
+talk = "cat goes from 1 to 2."
+who = "counts"
+say = "This time cat exists, so `get` gives its current count."
+
+[lesson.check]
+q = "What is counts['b'] at the end?"
+code = '''
+counts = {}
+for ch in 'abba':
+    counts[ch] = counts.get(ch, 0) + 1'''
+options = ["1", "2", "4"]
+answer = 1
+why = ["Not quite. b appears twice.", "Right. 'abba' has two b's.", "Not quite. That is the length of the whole word."]
+
+[[lesson]]
+id = "py-dict-nested"
+name = "Nested dictionaries"
+title = "How do you store records inside records?"
+idea = "A value in a dictionary can be another dictionary (or a list). Chain the lookups: `users['ada']['age']`."
+analogy = "A filing cabinet: open the drawer for Ada, then find the card marked age."
+code = '''
+users = {
+    'ada': {'age': 36, 'langs': ['py']},
+    'alan': {'age': 41, 'langs': []},
+}
+print(users['ada']['age'])
+users['alan']['langs'].append('java')
+print(users['alan'])
+'''
+pseudo = ["Make a dictionary of users:", "    ada maps to her own small dictionary.", "    alan maps to his own small dictionary.", "End of the dictionary.", "Look up ada, then her age.", "Find alan's language list and add java.", "Show alan's record."]
+words = ["dictionary", "reference"]
+recap = "The stage showed the outer dictionary pointing at two inner ones, each pointing at a list. `users['ada']['age']` followed two arrows to 36. Line 6 followed arrows to alan's list and changed it in place."
+ask = [
+  {line = 5, q = "What is users['ada']['age']?", options = ["'ada'", "36", "An error"], answer = 1, why = "First find ada's record, then its age."},
+  {line = 6, q = "Which object does line 6 change?", options = ["users", "alan's list of languages"], answer = 1, why = "The lookups only follow arrows; append changes the list at the end of them."},
+]
+
+[lesson.step.1]
+talk = "I point at a dictionary of dictionaries."
+who = "users"
+say = "Each value is its own object, drawn with an arrow."
+
+[lesson.step.6]
+talk = "alan's list now has java."
+who = "users"
+say = "Follow the arrows: users, then alan, then langs. `append` changes that list."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+d = {'a': {'b': 5}}
+print(d['a']['b'])'''
+options = ["5", "{'b': 5}", "KeyError"]
+answer = 0
+why = ["Right. Two lookups, one after the other.", "Not quite. That is d['a'] alone.", "Not quite. Both keys exist."]

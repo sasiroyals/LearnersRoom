@@ -1,0 +1,301 @@
+# Java chapter 08: Arrays
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "08"
+title = "Arrays"
+level = "beginner"
+book = "Head First Java, ch. 3 and 5"
+about = "An array is a fixed row of slots, and it lives on the heap."
+planned = ["Creating an array", "Looping over an array", "Default values", "Two variables, one array", "2D arrays", "Arrays.sort and toString"]
+
+[[lesson]]
+id = "java-prim-vs-ref"
+name = "Two variables, one array"
+title = "Why did x change when I changed y?"
+idea = "A primitive variable (int, double, boolean, char) holds the value itself. A reference variable holds an arrow to an object. Copying a variable copies what is inside it: a value, or an arrow."
+analogy = "A primitive is a cup with the number inside. Copying it pours the same number into a second cup. A reference is a remote control: copying it gives you a second remote for the same TV."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int a = 5;
+        int b = a;
+        b = 10;
+        int[] x = {1, 2, 3};
+        int[] y = x;
+        y[0] = 99;
+        System.out.println(a + " " + x[0]);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an int a holding 5.", "Copy a's value into a new int b.", "Change b to 10.", "Build an array {1, 2, 3}; x refers to it.", "Copy x's arrow into y.", "Change slot 0 of the array y points at to 99.", "Show a and x[0].", "End of main.", "End of Main."]
+words = ["primitive", "reference", "array", "heap", "stack"]
+recap = "`int b = a` copied the value 5 into b's own cup, so changing b left a alone. `int[] y = x` copied an arrow, so x and y were two remotes for **one** array on the heap. Changing it through y changed what x sees: a stayed 5, x[0] became 99."
+
+[lesson.step.3]
+talk = "I am an int. 5 lives right inside me."
+say = "a is a **primitive** variable. Its value sits directly in the variable, in main's frame on the **stack**."
+
+[lesson.step.4]
+talk = "I got a copy of 5, in my own cup."
+say = "`int b = a` copies the value. Now there are two separate 5s."
+
+[lesson.step.5]
+talk = "I hold 10 now. a still holds 5."
+say = "Changing b changes only b's cup. Watch a: it does not move."
+
+[lesson.step.6]
+talk = "I do not hold the numbers. I hold an arrow to an array on the heap."
+say = "`{1, 2, 3}` builds an **array object** on the **heap**. x is a **reference** variable: what sits in it is an arrow to that object, not the numbers."
+
+[lesson.step.7]
+talk = "I got a copy of the arrow. Same array as x."
+say = "`int[] y = x` copies what is in x, and that is the arrow. No new array is made. Count the arrays on the heap: still one."
+
+[lesson.step.8]
+talk = "Slot 0 changed to 99, through y."
+who = "y"
+say = "`y[0] = 99` follows y's arrow to the array and changes slot 0. x points at the same array, so x sees 99 too."
+
+[lesson.step.9]
+talk = "Printed: 5 99"
+who = "out"
+say = "a kept its own 5. x[0] is 99, because x and y share one array."
+
+[[lesson.ask]]
+line = 5
+q = "b = 10 is about to run. What will a hold afterwards?"
+options = ["5", "10"]
+answer = 0
+why = "a and b are primitives: each has its own copy of the value. Changing b leaves a alone."
+
+[[lesson.ask]]
+line = 8
+q = "y[0] = 99 is about to run. What will x[0] be afterwards?"
+options = ["1", "99", "An error"]
+answer = 1
+why = "x and y hold arrows to the same array. Changing the array through y changes what x sees."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+int[] p = {4, 5};
+int[] q = p;
+q[1] = 0;
+System.out.println(p[1]);'''
+options = ["5", "0", "4"]
+answer = 1
+why = ["Not quite. q = p copied the arrow, not the array. They share it.", "Right. p and q point at one array, and slot 1 was set to 0 through q.", "Not quite. p[1] is the second slot, and it was changed to 0."]
+
+[[lesson]]
+id = "java-array-create"
+name = "Creating an array"
+title = "What does an array look like in memory?"
+idea = "An array is a fixed number of slots of one type, numbered from 0. `int[] a = {5, 8, 2};` builds it on the heap; a holds a reference to it. `a.length` is the number of slots, and it never changes."
+analogy = "An egg box: a fixed number of cups in a row, each holding one egg."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int[] scores = {5, 8, 2};
+        String[] names = new String[2];
+        names[0] = "Ann";
+        scores[1] = 10;
+        System.out.println(scores.length + " " + scores[1] + " " + names[0]);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build an int array with 5, 8, 2.", "Build a String array with 2 empty slots.", "Put Ann in slot 0.", "Change slot 1 of scores to 10.", "Show the length, slot 1 and the first name.", "", ""]
+words = ["array", "index", "reference", "heap"]
+recap = "Two array objects appeared on the heap, with scores and names pointing at them. Slots were read and changed by index. Asking for scores[3] would throw ArrayIndexOutOfBoundsException: the slots are 0, 1, 2."
+ask = [
+  {line = 6, q = "Which slot does scores[1] change?", options = ["The first", "The second"], answer = 1, why = "Indexes start at 0."},
+  {line = 7, q = "What is scores.length?", options = ["2", "3"], answer = 1, why = "Three slots."},
+]
+
+[lesson.step.3]
+talk = "I point at an int array: 5, 8, 2."
+who = "scores"
+say = "The **array** lives on the heap. scores holds an arrow to it."
+
+[lesson.step.4]
+talk = "I point at 2 empty slots (null)."
+who = "names"
+say = "`new String[2]` makes slots that point at nothing yet."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+int[] a = {1, 2, 3};
+System.out.println(a[3]);'''
+options = ["Prints 3", "ArrayIndexOutOfBoundsException"]
+answer = 1
+why = ["Not quite. The last index is 2.", "Right."]
+
+[[lesson]]
+id = "java-array-loop"
+name = "Looping over an array"
+title = "How do you visit every slot?"
+idea = "Use `for (int i = 0; i < a.length; i++)` and read `a[i]`. Using `a.length` instead of a fixed number means the loop always fits the array."
+analogy = "Checking every egg cup from left to right."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int[] temps = {18, 23, 21, 25};
+        int max = temps[0];
+        for (int i = 1; i < temps.length; i++) {
+            if (temps[i] > max) {
+                max = temps[i];
+            }
+        }
+        System.out.println("max " + max);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an array of temperatures.", "Assume the first is the biggest.", "For each later index i:", "    If that temperature is bigger:", "        Remember it as the biggest.", "", "", "Show the biggest.", "", ""]
+words = ["array", "loop", "index"]
+recap = "max started at 18, became 23 at index 1, stayed at index 2 (21 is smaller), and became 25 at index 3. `i < temps.length` stopped the loop at the last slot."
+ask = [
+  {line = 6, visit = 2, q = "Is temps[2] (21) > max (23)?", options = ["true", "false"], answer = 1, why = "So max stays 23."},
+  {line = 10, q = "What will be printed?", options = ["max 25", "max 23"], answer = 0, why = "25 is the largest."},
+]
+
+[lesson.step."7.1"]
+talk = "I hold 23 now."
+who = "max"
+say = "A bigger value was found, so max is replaced."
+
+[lesson.check]
+q = "Why use temps.length instead of 4?"
+code = '''
+for (int i = 0; i < temps.length; i++)'''
+options = ["It still works if the array size changes", "It is faster"]
+answer = 0
+why = ["Right.", "Not quite. It is about correctness."]
+
+[[lesson]]
+id = "java-array-defaults"
+name = "Default values"
+title = "What is in a new array before you fill it?"
+idea = "`new int[3]` fills every slot with a default: 0 for numbers, false for boolean, and null for objects like String. Nothing is left random."
+analogy = "A new egg box from the shop: every cup is empty, never filled with something odd."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int[] counts = new int[3];
+        boolean[] seen = new boolean[2];
+        String[] words = new String[2];
+        counts[2]++;
+        System.out.println(counts[0] + " " + counts[2] + " " + seen[1] + " " + words[0]);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Three int slots: all 0.", "Two boolean slots: all false.", "Two String slots: all null.", "Add 1 to slot 2.", "Show some slots.", "", ""]
+words = ["array", "null", "primitive"]
+recap = "The stage showed 0s, falses and nulls straight away. counts[2]++ worked because the slot already held 0. words[0] printed as null; calling words[0].length() would throw NullPointerException."
+ask = [
+  {line = 6, q = "What is in counts[2] before ++?", options = ["0", "Nothing (an error)"], answer = 0, why = "int slots start at 0."},
+  {line = 7, q = "What is words[0]?", options = ["\"\"", "null"], answer = 1, why = "Object slots start as null."},
+]
+
+[lesson.step.3]
+talk = "I point at three 0s."
+who = "counts"
+say = "Number slots default to 0."
+
+[lesson.step.5]
+talk = "I point at two nulls."
+who = "words"
+say = "Object slots default to **null**: no object yet."
+
+[lesson.check]
+q = "What is new double[2][0]?"
+code = '''
+double d = new double[2][0];'''
+options = ["0.0", "null"]
+answer = 0
+why = ["Right. double is a number type.", "Not quite. Only object slots are null."]
+
+[[lesson]]
+id = "java-2d-array"
+name = "2D arrays"
+title = "How do you store a grid?"
+idea = "A 2D array is an array of arrays: `int[][] g = {{1, 2}, {3, 4}};`. `g[row][col]` reads one cell. `g.length` is the number of rows, `g[0].length` the number of columns."
+analogy = "A cinema: first find the row, then the seat."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int[][] grid = {{1, 2, 3}, {4, 5, 6}};
+        grid[1][0] = 40;
+        int sum = 0;
+        for (int r = 0; r < grid.length; r++) {
+            for (int c = 0; c < grid[r].length; c++) {
+                sum += grid[r][c];
+            }
+        }
+        System.out.println(sum);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a grid of 2 rows and 3 columns.", "Change row 1, column 0 to 40.", "Start sum at 0.", "For each row r:", "    For each column c:", "        Add that cell.", "", "", "Show the sum.", "", ""]
+words = ["array", "nested loop", "index"]
+recap = "The stage showed grid pointing at an outer array whose two slots point at the row arrays. grid[1][0] followed two arrows to the 4 and changed it to 40. The nested loops visited all 6 cells: 1+2+3+40+5+6 = 57."
+ask = [
+  {line = 4, q = "Which cell does grid[1][0] change?", options = ["The 2", "The 4"], answer = 1, why = "Row 1 (second row), column 0."},
+  {line = 11, q = "What will be printed?", options = ["21", "57"], answer = 1, why = "4 was changed to 40."},
+]
+
+[lesson.step.3]
+talk = "I point at an array of 2 rows."
+who = "grid"
+say = "Each row is its own array: an array of arrays."
+
+[lesson.step.4]
+talk = "Row 1, column 0 is now 40."
+who = "grid"
+say = "First the row, then the column."
+
+[lesson.check]
+q = "What is grid[0].length here?"
+code = '''
+int[][] grid = {{1, 2, 3}, {4, 5, 6}};'''
+options = ["2", "3"]
+answer = 1
+why = ["Not quite. That is grid.length (rows).", "Right. Row 0 has 3 columns."]
+
+[[lesson]]
+id = "java-arrays-util"
+name = "Arrays.sort and toString"
+title = "How do you sort and print an array easily?"
+idea = "The `Arrays` class has helpers: `Arrays.sort(a)` sorts the array in place, and `Arrays.toString(a)` gives text like [1, 2, 3]. Printing an array directly shows a useless code like [I@1b6d3586."
+analogy = "A label printer and a sorting machine, both in the same toolbox."
+code = '''
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] nums = {42, 7, 19, 3};
+        Arrays.sort(nums);
+        String text = Arrays.toString(nums);
+        System.out.println(text);
+    }
+}
+'''
+pseudo = ["Bring in the Arrays helpers.", "", "The program's class, Main.", "The program starts here.", "Make an unsorted array.", "Sort it in place.", "Turn it into readable text.", "Show it.", "", ""]
+words = ["array", "string"]
+recap = "Arrays.sort rearranged the very same array object (watch its slots flash), smallest first. Arrays.toString built a String for printing. Without it, println(nums) would show something like [I@1b6d3586."
+ask = [
+  {line = 6, q = "Does Arrays.sort make a new array?", options = ["Yes", "No, it sorts this one in place"], answer = 1, why = "nums still points at the same array."},
+  {line = 8, q = "What will be printed?", options = ["[3, 7, 19, 42]", "[42, 19, 7, 3]"], answer = 0, why = "Smallest first."},
+]
+
+[lesson.step.6]
+talk = "My slots are now in order."
+who = "nums"
+say = "Same array object, rearranged."
+
+[lesson.check]
+q = "What does println(nums) show without Arrays.toString?"
+code = '''
+System.out.println(nums);'''
+options = ["The numbers", "Something like [I@1b6d3586"]
+answer = 1
+why = ["Not quite. Arrays do not have a readable toString.", "Right."]

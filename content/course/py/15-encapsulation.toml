@@ -1,0 +1,161 @@
+# Python chapter 15: Encapsulation
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "15"
+title = "Encapsulation"
+level = "oop"
+book = "Fluent Python, ch. 22"
+about = "Keep an object's data safe: change it only through methods."
+planned = ["Private by convention", "@property", "Setters that check"]
+
+[[lesson]]
+id = "py-private"
+name = "Private by convention"
+title = "How do you mark data as 'hands off'?"
+idea = "Python has no locked attributes. By convention, a name starting with `_` means 'internal: use the methods instead'. Other code can still reach it, but it should not."
+analogy = "A door marked 'Staff only'. It is not locked, but customers know not to go in."
+code = '''
+class Wallet:
+    def __init__(self):
+        self._cash = 0
+
+    def add(self, amount):
+        if amount > 0:
+            self._cash += amount
+
+    def cash(self):
+        return self._cash
+
+w = Wallet()
+w.add(30)
+w.add(-500)
+print(w.cash())
+'''
+pseudo = ["Define a blueprint called Wallet.", "    When built:", "        Start the internal cash at 0.", "", "    Define add, with an amount:", "        Only if the amount is positive:", "            Add it to the cash.", "", "    Define cash:", "        Give back the cash.", "", "Make a wallet.", "Add 30.", "Try to add -500 (refused by the check).", "Show the cash."]
+words = ["encapsulation", "attribute", "method"]
+recap = "Because all changes went through add, the bad amount -500 was refused and the cash stayed 30. The underscore told other programmers: do not write `w._cash = -500` yourself. That idea, data guarded by methods, is **encapsulation**."
+ask = [
+  {line = 6, visit = 2, q = "Is -500 > 0?", options = ["True", "False"], answer = 1, why = "So the cash is not changed."},
+  {line = 15, q = "What will be printed?", options = ["30", "-470"], answer = 0, why = "The negative amount was refused."},
+]
+
+[lesson.step.3]
+talk = "My _cash starts at 0."
+who = "self"
+say = "The leading underscore means: internal, please use the methods."
+
+[lesson.step."call.add.2"]
+talk = "amount is -500."
+who = "amount"
+say = "This is why data sits behind a method: the method can check it first."
+
+[lesson.check]
+q = "Can outside code still read w._cash?"
+code = '''
+print(w._cash)'''
+options = ["Yes, the underscore is only a convention", "No, it is an error"]
+answer = 0
+why = ["Right. Python trusts programmers; _ is a polite sign, not a lock.", "Not quite. Python does not block it."]
+
+[[lesson]]
+id = "py-property"
+name = "@property"
+title = "How can a method look like an attribute?"
+idea = "Put `@property` above a method and you read it without brackets: `c.area` instead of `c.area()`. Good for values worked out from other attributes."
+analogy = "A car's speedometer: you just read it, but behind the glass it is working the speed out every moment."
+code = '''
+class Circle:
+    def __init__(self, r):
+        self.r = r
+
+    @property
+    def area(self):
+        return 3.14 * self.r * self.r
+
+c = Circle(2)
+print(c.area)
+c.r = 10
+print(c.area)
+'''
+pseudo = ["Define a blueprint called Circle.", "    When built with a radius:", "        Store the radius.", "", "    Make the next method readable like an attribute:", "    Define area:", "        Give back pi times r times r.", "", "Make a circle of radius 2.", "Read its area.", "Change the radius to 10.", "Read the area again."]
+words = ["property", "method"]
+recap = "Reading c.area ran the area method each time, so it was always up to date: 12.56 and then 314.0 after the radius changed. Nothing stored area; it was worked out on demand."
+ask = [
+  {line = 10, q = "Does c.area need brackets?", options = ["Yes, c.area()", "No, @property makes it read like an attribute"], answer = 1, why = "A property is called for you when you read it."},
+  {line = 12, q = "Will the area update after r changed?", options = ["Yes", "No, it was saved earlier"], answer = 0, why = "area is computed fresh on every read."},
+]
+
+[lesson.step."call.area"]
+talk = "Someone read c.area, so I run."
+who = "self"
+say = "`@property` turns reading `c.area` into a call of this method."
+
+[lesson.step."call.area.2"]
+talk = "Running again with r = 10."
+who = "self"
+say = "Worked out fresh, so it is never out of date."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class S:
+    def __init__(self):
+        self.side = 3
+    @property
+    def area(self):
+        return self.side ** 2
+print(S().area)'''
+options = ["9", "<bound method>", "An error"]
+answer = 0
+why = ["Right. Reading the property runs it.", "Not quite. @property calls it for you.", "Not quite. No brackets needed."]
+
+[[lesson]]
+id = "py-setter"
+name = "Setters that check"
+title = "How do you check a value before it is stored?"
+idea = "Pair `@property` with `@name.setter`. Then `obj.name = value` runs your setter, which can refuse bad values with `raise ValueError`."
+analogy = "A thermostat that will not let you set the room to 200 degrees."
+code = '''
+class Person:
+    def __init__(self, age):
+        self.age = age
+
+    @property
+    def age(self):
+        return self._age
+
+    @age.setter
+    def age(self, value):
+        if value < 0:
+            raise ValueError('age cannot be negative')
+        self._age = value
+
+p = Person(30)
+p.age = 31
+print(p.age)
+'''
+pseudo = ["Define a blueprint called Person.", "    When built with an age:", "        Set the age (this goes through the setter).", "", "    Make age readable like an attribute:", "    Define age:", "        Give back the stored _age.", "", "    When someone sets age:", "    Define the setter, with a value:", "        If the value is negative:", "            Stop with a ValueError.", "        Store the value in _age.", "", "Make a person aged 30.", "Set the age to 31.", "Show the age."]
+words = ["property", "encapsulation"]
+recap = "Every `self.age = ...` and `p.age = ...` went through the setter, which checked the value and stored it in `_age`. Even __init__ used the setter, so a Person can never be built with a negative age."
+ask = [
+  {line = 11, visit = 1, q = "Which line called this setter?", options = ["self.age = age in __init__", "p.age = 31"], answer = 0, why = "Assigning self.age inside __init__ also goes through the setter."},
+  {line = 17, q = "What will be printed?", options = ["30", "31"], answer = 1, why = "The setter accepted 31."},
+]
+
+[lesson.step."call.age"]
+talk = "value is 30. I check it before storing."
+who = "value"
+say = "Assigning to `age` runs the **setter**, even inside __init__."
+
+[lesson.step.13]
+talk = "Stored in _age."
+who = "self"
+say = "The real data lives in `_age`. `age` is the guarded door in front of it."
+
+[lesson.check]
+q = "What happens on p.age = -5?"
+code = '''
+p.age = -5'''
+options = ["age becomes -5", "ValueError: age cannot be negative"]
+answer = 1
+why = ["Not quite. The setter checks first.", "Right. The setter raised an error, and _age kept its old value."]

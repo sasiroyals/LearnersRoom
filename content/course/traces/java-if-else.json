@@ -1,0 +1,1 @@
+{"hash":"98070f1f1b28ed2a","steps":[{"ev":"line","line":3,"next":4,"frames":[{"name":"main","vars":[["n",{"p":"7"}]]}],"heap":{},"out":""},{"ev":"line","line":4,"next":7,"frames":[{"name":"main","vars":[["n",{"p":"7"}]]}],"heap":{},"out":""},{"ev":"end","line":7,"next":null,"frames":[{"name":"main","vars":[["n",{"p":"7"}]]}],"heap":{},"out":"7 is odd\n"}]}

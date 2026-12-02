@@ -62,7 +62,8 @@ function renderHome(){
   else cont.hidden = true;
   homeRefresh();
 }
-function goLesson(id){ setMode('lesson'); openLesson(id); }
+/* Old lesson ids (from Practice and the home page) open the course map; course lesson ids open the lesson. */
+function goLesson(id){ if(typeof coFind==='function' && coFind(id)) return coOpen(id); co.view = 'map'; setMode('lesson'); }
 function goHome(){ setMode('home'); }
 $('#home-py').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
 $('#home-java').onclick = ()=>{ if(lang!=='java') setLang('java'); goLesson(firstLesson('java')); };

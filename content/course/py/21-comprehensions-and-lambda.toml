@@ -1,0 +1,208 @@
+# Python chapter 21: Comprehensions and lambda
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "21"
+title = "Comprehensions and lambda"
+level = "pro"
+book = "Fluent Python, ch. 2 and 7"
+about = "Short, readable ways to build collections and pass small functions."
+planned = ["List comprehension with if", "Dictionary comprehension", "lambda", "sorted with key=", "map and filter"]
+
+[[lesson]]
+id = "py-comp-if"
+name = "List comprehension with if"
+title = "How do you keep only some items while building a list?"
+idea = "`[x * 2 for x in nums if x > 0]` loops over nums, keeps only the items where the if is True, and puts the result of `x * 2` for each one in a new list."
+analogy = "A sieve with a stamp: only the right-sized pieces fall through, and each one gets stamped on the way."
+code = '''
+nums = [4, -1, 7, 0, -3, 2]
+pos = [n for n in nums if n > 0]
+doubled = [n * 2 for n in nums if n > 0]
+words = ['hi', 'hello', 'hey', 'yo']
+long = [w.upper() for w in words if len(w) > 2]
+print(pos, doubled, long)
+'''
+pseudo = ["Make a list of numbers.", "Keep the numbers above 0.", "Keep the numbers above 0, doubled.", "Make a list of words.", "Keep words longer than 2 letters, in capitals.", "Show the three new lists."]
+words = ["comprehension", "condition"]
+recap = "Each comprehension made a brand new list; nums and words never changed. The `if` at the end filters, the expression at the front transforms. Read it as: 'n, for each n in nums, if n > 0'."
+ask = [
+  {line = 2, q = "What will pos hold?", options = ["[4, 7, 2]", "[4, 7, 0, 2]"], answer = 0, why = "0 > 0 is False, so 0 is left out."},
+  {line = 5, q = "What will long hold?", options = ["['HELLO', 'HEY']", "['HI', 'HELLO', 'HEY', 'YO']"], answer = 0, why = "Only words longer than 2 letters pass the if."},
+]
+
+[lesson.step.2]
+talk = "I point at a new list [4, 7, 2]."
+who = "pos"
+say = "The `if` at the end of a **comprehension** decides which items get in."
+
+[lesson.step.3]
+talk = "I point at [8, 14, 4]."
+who = "doubled"
+say = "The expression at the front decides what goes in for each item that passes."
+
+[lesson.check]
+q = "What is [c for c in 'banana' if c == 'a']?"
+code = '''
+x = [c for c in 'banana' if c == 'a']'''
+options = ["['a', 'a', 'a']", "['a']", "3"]
+answer = 0
+why = ["Right. Each 'a' passes the filter.", "Not quite. A list keeps repeats.", "Not quite. It builds a list, not a count."]
+
+[[lesson]]
+id = "py-dict-comp"
+name = "Dictionary comprehension"
+title = "How do you build a dictionary in one line?"
+idea = "`{key: value for item in things}` builds a dictionary the same way a list comprehension builds a list. You can add an `if` too."
+analogy = "Making name labels for a whole class at once: for each student, write name and seat number."
+code = '''
+names = ['Ann', 'Bob', 'Cy']
+lengths = {n: len(n) for n in names}
+prices = {'tea': 2, 'cake': 4, 'pie': 5}
+cheap = {k: v for k, v in prices.items() if v < 5}
+print(lengths)
+print(cheap)
+'''
+pseudo = ["Make a list of names.", "Build a dictionary: each name maps to its length.", "Make a price list.", "Build a dictionary of only the items under 5.", "Show the lengths.", "Show the cheap items."]
+words = ["comprehension", "dictionary"]
+recap = "The first comprehension made one pair per name. The second looped over (key, value) pairs and kept only prices under 5. Both are new dictionaries."
+ask = [
+  {line = 2, q = "What will lengths['Cy'] be?", options = ["2", "3"], answer = 0, why = "'Cy' has 2 letters."},
+  {line = 4, q = "Will pie be in cheap?", options = ["Yes", "No"], answer = 1, why = "5 < 5 is False."},
+]
+
+[lesson.step.2]
+talk = "I point at {'Ann': 3, 'Bob': 3, 'Cy': 2}."
+who = "lengths"
+say = "Curly brackets with `key: value` at the front make a dictionary comprehension."
+
+[lesson.step.4]
+talk = "I point at {'tea': 2, 'cake': 4}."
+who = "cheap"
+say = "The `if` filtered out pie."
+
+[lesson.check]
+q = "What is {x: x * x for x in range(3)}?"
+code = '''
+d = {x: x * x for x in range(3)}'''
+options = ["{0: 0, 1: 1, 2: 4}", "{1: 1, 2: 4, 3: 9}"]
+answer = 0
+why = ["Right. range(3) is 0, 1, 2.", "Not quite. range(3) starts at 0."]
+
+[[lesson]]
+id = "py-lambda"
+name = "lambda"
+title = "How do you write a tiny function in one line?"
+idea = "`lambda x: x * 2` is a function with no name, one parameter x, that returns x * 2. It can be stored in a variable or passed to another function."
+analogy = "A sticky note with a quick instruction, instead of a full recipe card."
+code = '''
+double = lambda x: x * 2
+add = lambda a, b: a + b
+print(double(5))
+print(add(2, 3))
+'''
+pseudo = ["Make a tiny function: give back x times 2.", "Make a tiny function: give back a plus b.", "Call double with 5 and show it.", "Call add with 2 and 3 and show it."]
+words = ["lambda", "function"]
+recap = "double and add are ordinary function objects, just written as single expressions. A lambda has no return keyword: the expression after the colon is returned. They are most useful as small arguments, as the next lesson shows."
+ask = [
+  {line = 3, q = "What will double(5) give?", options = ["10", "25", "52"], answer = 0, why = "5 * 2."},
+  {line = 1, q = "Does a lambda need a return keyword?", options = ["Yes", "No, the expression is returned"], answer = 1, why = "The single expression after the colon is the return value."},
+]
+
+[lesson.step.1]
+talk = "I point at a function made by lambda."
+who = "double"
+say = "A **lambda** is a function object, just like one made with def."
+
+[lesson.step.3]
+talk = "Printed: 10"
+who = "out"
+say = "Called like any other function."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+f = lambda s: s.upper()
+print(f('hi'))'''
+options = ["hi", "HI", "An error"]
+answer = 1
+why = ["Not quite. upper() makes capitals.", "Right.", "Not quite. This is a valid lambda."]
+
+[[lesson]]
+id = "py-sorted-key"
+name = "sorted with key="
+title = "How do you sort by something other than the value itself?"
+idea = "`sorted(items, key=f)` calls f on each item and sorts by those results. A lambda is perfect for f. Add `reverse=True` for largest first."
+analogy = "Lining people up by height: you do not compare the people, you compare one measurement of each."
+code = '''
+words = ['banana', 'fig', 'apple']
+by_len = sorted(words, key=len)
+people = [('Ann', 31), ('Bo', 25), ('Cy', 40)]
+by_age = sorted(people, key=lambda p: p[1])
+oldest = sorted(people, key=lambda p: p[1], reverse=True)[0]
+print(by_len)
+print(by_age[0], oldest)
+'''
+pseudo = ["Make a list of words.", "Sort them by length.", "Make a list of (name, age) pairs.", "Sort the people by age.", "Sort by age, largest first, and take the first.", "Show the words by length.", "Show the youngest and the oldest."]
+words = ["lambda", "list"]
+recap = "key=len sorted the words by their length, not alphabetically. key=lambda p: p[1] sorted the pairs by their age. The originals did not change; sorted always makes a new list."
+ask = [
+  {line = 2, q = "Which word comes first?", options = ["apple", "fig"], answer = 1, why = "fig is the shortest."},
+  {line = 7, q = "Who is youngest?", options = ["('Ann', 31)", "('Bo', 25)"], answer = 1, why = "25 is the smallest age."},
+]
+
+[lesson.step.2]
+talk = "I point at ['fig', 'apple', 'banana']."
+who = "by_len"
+say = "`key=len` sorts by each word's length."
+
+[lesson.step.4]
+talk = "Sorted by the second item of each pair."
+who = "by_age"
+say = "The lambda picks what to compare: the age."
+
+[lesson.check]
+q = "What is sorted([-3, 1, -2], key=abs)?"
+code = '''
+x = sorted([-3, 1, -2], key=abs)'''
+options = ["[-3, -2, 1]", "[1, -2, -3]"]
+answer = 1
+why = ["Not quite. That sorts by value.", "Right. By size: 1, 2, 3."]
+
+[[lesson]]
+id = "py-map-filter"
+name = "map and filter"
+title = "How do you apply a function to every item?"
+idea = "`map(f, items)` calls f on each item. `filter(f, items)` keeps items where f gives True. Both give back a lazy object, so wrap them in `list()` to see the results."
+analogy = "map is a conveyor belt painting every box; filter is a gate that only lets some boxes through."
+code = '''
+nums = [1, 2, 3, 4, 5]
+squares = list(map(lambda n: n * n, nums))
+evens = list(filter(lambda n: n % 2 == 0, nums))
+print(squares)
+print(evens)
+'''
+pseudo = ["Make a list of numbers.", "Square every number, into a new list.", "Keep only the even numbers, in a new list.", "Show the squares.", "Show the evens."]
+words = ["lambda", "function"]
+recap = "map applied the lambda to all 5 numbers. filter kept the 2 numbers where the lambda said True. The same can be written as comprehensions, which most Python programmers prefer: [n * n for n in nums]."
+ask = [
+  {line = 2, q = "How many items will squares have?", options = ["5", "2"], answer = 0, why = "map keeps every item, changed."},
+  {line = 3, q = "What will evens hold?", options = ["[2, 4]", "[1, 3, 5]"], answer = 0, why = "filter keeps items where n % 2 == 0."},
+]
+
+[lesson.step.2]
+talk = "I point at [1, 4, 9, 16, 25]."
+who = "squares"
+say = "`map` ran the function on every item."
+
+[lesson.step.3]
+talk = "I point at [2, 4]."
+who = "evens"
+say = "`filter` kept only the items the function said True to."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+print(list(map(str.upper, ['a', 'b'])))'''
+options = ["['A', 'B']", "['a', 'b']"]
+answer = 0
+why = ["Right. upper was applied to each.", "Not quite. map changes each item."]

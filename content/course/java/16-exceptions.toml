@@ -1,0 +1,256 @@
+# Java chapter 16: Exceptions
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "16"
+title = "Exceptions"
+level = "oop"
+book = "Head First Java, ch. 13"
+about = "An exception jumps out of methods until a catch block handles it."
+planned = ["try-catch", "finally", "throw", "Custom exceptions", "Exceptions travel up the stack"]
+
+[[lesson]]
+id = "java-try-catch"
+name = "try-catch"
+title = "How do you catch an error instead of crashing?"
+idea = "Put risky code in `try { }`. If it throws an exception that matches a `catch`, Java skips the rest of the try block and runs the catch block. Then the program continues."
+analogy = "A safety net under a trapeze."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        String[] inputs = {"12", "abc", "7"};
+        int total = 0;
+        for (String s : inputs) {
+            try {
+                total += Integer.parseInt(s);
+            } catch (NumberFormatException e) {
+                System.out.println("skipped " + s);
+            }
+        }
+        System.out.println("total " + total);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Some texts; one is not a number.", "Start the total at 0.", "For each text s:", "    Try:", "        Turn it into an int and add it.", "    If it was not a number:", "        Say it was skipped.", "", "", "Show the total.", "", ""]
+words = ["exception", "try/catch"]
+recap = "parseInt(\"abc\") threw NumberFormatException. The catch block handled it and the loop went on to \"7\". The total is 19, and the program ended normally."
+ask = [
+  {line = 7, visit = 2, q = "Can \"abc\" become an int?", options = ["Yes, 0", "No, NumberFormatException"], answer = 1, why = "It is not a number."},
+  {line = 12, q = "What will be printed?", options = ["total 19", "Nothing, it crashed"], answer = 0, why = "The error was caught."},
+]
+
+[lesson.step.9]
+talk = "Printed: skipped abc"
+who = "out"
+say = "The catch block handled it; the loop continues."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+try {
+    int x = 5 / 0;
+    System.out.println("a");
+} catch (ArithmeticException e) {
+    System.out.println("b");
+}'''
+options = ["a", "b", "a b"]
+answer = 1
+why = ["Not quite. The division fails first.", "Right.", "Not quite. The rest of the try is skipped."]
+
+[[lesson]]
+id = "java-finally"
+name = "finally"
+title = "What always runs, error or not?"
+idea = "A `finally` block runs after the try (and any catch), whether an exception happened or not. Use it for clean-up, like closing a file."
+analogy = "Turning the oven off after cooking, whether the cake worked or burned."
+code = '''
+public class Main {
+    static void divide(int a, int b) {
+        try {
+            System.out.println(a / b);
+        } catch (ArithmeticException e) {
+            System.out.println("cannot divide by 0");
+        } finally {
+            System.out.println("done with " + a + "/" + b);
+        }
+    }
+
+    public static void main(String[] args) {
+        divide(10, 2);
+        divide(1, 0);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "divide, which takes a and b:", "    Try:", "        Show a divided by b.", "    If it was a division by zero:", "        Say so.", "    Always, at the end:", "        Say it is done.", "", "", "", "The program starts here.", "Divide 10 by 2.", "Divide 1 by 0.", "", ""]
+words = ["exception", "try/catch"]
+recap = "The first call worked: try, then finally. The second threw: catch, then finally. The finally block ran both times."
+ask = [
+  {line = 8, visit = 1, q = "No error happened. Does finally still run?", options = ["Yes", "No"], answer = 0, why = "finally always runs."},
+  {line = 6, q = "Why is this line running?", options = ["1 / 0 threw ArithmeticException", "The try finished normally"], answer = 0, why = "The catch only runs on an exception."},
+]
+
+[lesson.step."8.2"]
+talk = "Printed: done with 1/0"
+who = "out"
+say = "**finally** ran after the catch block too."
+
+[lesson.check]
+q = "How many times does finally run in this lesson?"
+code = '''
+divide(10, 2);
+divide(1, 0);'''
+options = ["1", "2"]
+answer = 1
+why = ["Not quite. It runs on success too.", "Right."]
+
+[[lesson]]
+id = "java-throw"
+name = "throw"
+title = "How do you signal an error yourself?"
+idea = "`throw new IllegalArgumentException(\"message\")` stops the method at once and sends the exception to the caller, which can catch it."
+analogy = "A referee's whistle: play stops immediately."
+code = '''
+public class Main {
+    static int checkAge(int age) {
+        if (age < 0) {
+            throw new IllegalArgumentException("age cannot be negative");
+        }
+        return age;
+    }
+
+    public static void main(String[] args) {
+        try {
+            int a = checkAge(30);
+            int b = checkAge(-2);
+            System.out.println("never");
+        } catch (IllegalArgumentException e) {
+            System.out.println("Problem: " + e.getMessage());
+        }
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "checkAge, which takes an age:", "    If it is negative:", "        Throw an exception with a message.", "", "    Give back the age.", "", "", "The program starts here.", "Try:", "    Check 30.", "    Check -2.", "    Show never.", "If an IllegalArgumentException happened:", "    Show its message.", "", "", ""]
+words = ["exception", "throw"]
+recap = "checkAge(30) returned normally. checkAge(-2) reached throw, which ended the method without returning. The exception went back to main, skipped the println, and landed in catch."
+ask = [
+  {line = 4, q = "After throw, does return age run?", options = ["Yes", "No"], answer = 1, why = "throw ends the method immediately."},
+  {line = 15, q = "Was \"never\" printed?", options = ["Yes", "No"], answer = 1, why = "The exception skipped the rest of the try."},
+]
+
+[lesson.step."call.checkAge.2"]
+talk = "age is -2."
+who = "age"
+say = "This value breaks the rule; the method will **throw**."
+
+[lesson.step.15]
+talk = "Printed: Problem: age cannot be negative"
+who = "out"
+say = "getMessage() gives the text passed to the exception."
+
+[lesson.check]
+q = "Which keyword throws an exception in Java?"
+code = '''
+___ new RuntimeException("x");'''
+options = ["throw", "raise"]
+answer = 0
+why = ["Right.", "Not quite. raise is Python."]
+
+[[lesson]]
+id = "java-custom-exception"
+name = "Custom exceptions"
+title = "How do you make your own kind of error?"
+idea = "Make a class that extends `Exception` (checked: callers must handle it) or `RuntimeException` (unchecked). Pass the message to `super(message)`."
+analogy = "A car dashboard showing 'low tyre pressure' instead of a generic warning light."
+code = '''
+public class Main {
+    static int withdraw(int balance, int amount) throws InsufficientFunds {
+        if (amount > balance) {
+            throw new InsufficientFunds(amount - balance);
+        }
+        return balance - amount;
+    }
+
+    public static void main(String[] args) {
+        try {
+            withdraw(50, 80);
+        } catch (InsufficientFunds e) {
+            System.out.println(e.getMessage());
+        }
+    }
+}
+
+class InsufficientFunds extends Exception {
+    InsufficientFunds(int missing) {
+        super("need " + missing + " more");
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "withdraw, which may throw InsufficientFunds:", "    If the amount is more than the balance:", "        Throw our own exception with what is missing.", "", "    Give back the new balance.", "", "", "The program starts here.", "Try:", "    Withdraw 80 from 50.", "If InsufficientFunds happened:", "    Show its message.", "", "", "", "", "InsufficientFunds, a kind of Exception:", "When made with the missing amount:", "    Build the message.", "", ""]
+words = ["exception", "inheritance"]
+recap = "InsufficientFunds extends Exception, so withdraw had to declare `throws InsufficientFunds` and main had to catch it: the compiler checks that. The custom name says exactly what went wrong."
+ask = [
+  {line = 3, q = "Is 80 > 50?", options = ["true", "false"], answer = 0, why = "So withdraw throws."},
+  {line = 13, q = "Why does withdraw say throws InsufficientFunds?", options = ["It is a checked exception, so the compiler requires it", "Decoration only"], answer = 0, why = "Classes extending Exception (not RuntimeException) are checked."},
+]
+
+[lesson.step."call.new InsufficientFunds"]
+talk = "Building the exception object, missing is 30."
+who = "missing"
+say = "An exception is an object like any other, built with new."
+
+[lesson.check]
+q = "Which do callers NOT have to catch or declare?"
+code = '''
+class A extends ___ { }'''
+options = ["Exception", "RuntimeException"]
+answer = 1
+why = ["Not quite. Exception subclasses are checked.", "Right. RuntimeException is unchecked."]
+
+[[lesson]]
+id = "java-exc-stack"
+name = "Exceptions travel up the stack"
+title = "Where does an exception go if nobody catches it nearby?"
+idea = "An exception leaves the method that threw it, then its caller, then that caller's caller, until some method catches it. Every frame it passes through is abandoned."
+analogy = "A hot potato passed up a line of people until someone with oven gloves grabs it."
+code = '''
+public class Main {
+    static int parse(String s) {
+        return Integer.parseInt(s);
+    }
+
+    static int total(String[] items) {
+        int sum = 0;
+        for (String s : items) {
+            sum += parse(s);
+        }
+        return sum;
+    }
+
+    public static void main(String[] args) {
+        try {
+            System.out.println(total(new String[]{"4", "x"}));
+        } catch (NumberFormatException e) {
+            System.out.println("caught in main: " + e.getMessage());
+        }
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "parse, which takes text:", "    Turn it into an int.", "", "", "total, which takes an array of texts:", "    Start the sum at 0.", "    For each text s:", "        Parse it and add it.", "", "    Give back the sum.", "", "", "The program starts here.", "Try:", "    Show the total of 4 and x.", "If a NumberFormatException happened:", "    Say it was caught in main.", "", "", ""]
+words = ["exception", "stack", "frame"]
+recap = "parse(\"x\") threw. parse had no catch, so its frame was dropped; total had no catch either, so its frame was dropped too. main's catch finally handled it. total never returned a sum."
+ask = [
+  {line = 3, visit = 2, q = "parse(\"x\") will throw. Who catches it?", options = ["parse", "total", "main"], answer = 2, why = "Only main has a catch."},
+  {line = 18, q = "How many frames are left now?", options = ["1 (main)", "3"], answer = 0, why = "parse and total were abandoned."},
+]
+
+[lesson.step."call.parse.2"]
+talk = "s is \"x\". Trouble ahead."
+who = "s"
+say = "Three frames are waiting: main, total and parse."
+
+[lesson.check]
+q = "If no method catches an exception, what happens?"
+code = '''
+// nobody catches it'''
+options = ["It is ignored", "The program stops and prints the stack trace"]
+answer = 1
+why = ["Not quite. Java never ignores it.", "Right."]

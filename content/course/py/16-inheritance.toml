@@ -1,0 +1,254 @@
+# Python chapter 16: Inheritance
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "16"
+title = "Inheritance"
+level = "oop"
+book = "Python Crash Course, ch. 9; Fluent Python, ch. 14"
+about = "A child class gets everything its parent has, and can add or change things."
+planned = ["A child class", "Overriding a method", "super()", "Multi-level inheritance", "isinstance"]
+
+[[lesson]]
+id = "py-child-class"
+name = "A child class"
+title = "How do you build a class on top of another?"
+idea = "`class Dog(Animal):` makes Dog a child of Animal. A Dog gets every method Animal has, and can add its own."
+analogy = "A smartphone is a phone: it can still make calls, and it adds apps on top."
+code = '''
+class Animal:
+    def __init__(self, name):
+        self.name = name
+
+    def eat(self):
+        print(self.name, 'eats')
+
+class Dog(Animal):
+    def fetch(self):
+        print(self.name, 'fetches')
+
+d = Dog('Rex')
+d.eat()
+d.fetch()
+'''
+pseudo = ["Define a blueprint called Animal.", "    When built with a name:", "        Store the name.", "", "    Define eat:", "        Show the name eats.", "", "Define Dog, which is a kind of Animal:", "    Define fetch:", "        Show the name fetches.", "", "Build a Dog named Rex.", "Rex eats (found on Animal).", "Rex fetches (found on Dog)."]
+words = ["inheritance", "class"]
+recap = "Dog has no __init__ or eat of its own. When Python could not find them on Dog, it looked at the parent, Animal, and used those. fetch was found on Dog itself. This lookup, child first then parent, is **inheritance**."
+ask = [
+  {line = 3, q = "Dog has no __init__. Whose __init__ is running?", options = ["Animal's", "None, it is an error"], answer = 0, why = "Python looks up the parent class when the child does not have the method."},
+  {line = 14, q = "Can an Animal (not a Dog) call fetch?", options = ["Yes", "No, only Dogs have fetch"], answer = 1, why = "Inheritance goes from parent to child, not the other way."},
+]
+
+[lesson.step.8]
+talk = "I am Dog, a child of Animal."
+who = "Dog"
+say = "The parent's name in brackets sets up **inheritance**."
+
+[lesson.step."call.eat"]
+talk = "eat came from Animal."
+who = "self"
+say = "Dog has no eat, so Python found it on Animal. self is still the Dog."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class A:
+    def hi(self): return 'A'
+class B(A):
+    pass
+print(B().hi())'''
+options = ["A", "An error: B has no hi"]
+answer = 0
+why = ["Right. B inherits hi from A.", "Not quite. B gets everything A has."]
+
+[[lesson]]
+id = "py-override"
+name = "Overriding a method"
+title = "How does a child change what a parent does?"
+idea = "If the child class defines a method with the same name, it **overrides** the parent's for child objects. Python always checks the object's own class first."
+analogy = "A family recipe for soup, and your own version with extra chilli. When you cook, you use yours."
+code = '''
+class Animal:
+    def speak(self):
+        return '...'
+
+class Cat(Animal):
+    def speak(self):
+        return 'Meow'
+
+a = Animal()
+c = Cat()
+print(a.speak(), c.speak())
+'''
+pseudo = ["Define a blueprint called Animal.", "    Define speak:", "        Give back '...'.", "", "Define Cat, a kind of Animal:", "    Define its own speak:", "        Give back 'Meow'.", "", "Build an Animal.", "Build a Cat.", "Show what each one says."]
+words = ["override", "inheritance"]
+recap = "a.speak() used Animal's speak. c.speak() found a speak on Cat first, so Animal's version was never reached. Same method name, different result: the child **overrode** it."
+ask = [
+  {line = 11, q = "Which speak runs for c?", options = ["Animal's", "Cat's"], answer = 1, why = "Python looks at the object's own class first."},
+  {line = 10, q = "Does Cat still have Animal's speak hidden underneath?", options = ["Yes, it can reach it with super()", "No, it is deleted"], answer = 0, why = "Overriding hides it, but super().speak() can still call it."},
+]
+
+[lesson.step."call.speak.2"]
+talk = "I am Cat's speak."
+who = "self"
+say = "Cat **overrides** speak, so this version runs for Cat objects."
+
+[lesson.step.11]
+talk = "Printed: ... Meow"
+who = "out"
+say = "Same call, different class, different answer."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class A:
+    def f(self): return 1
+class B(A):
+    def f(self): return 2
+print(A().f() + B().f())'''
+options = ["2", "3", "4"]
+answer = 1
+why = ["Not quite. A's f still returns 1 for A objects.", "Right. 1 + 2.", "Not quite. Only B objects use B's f."]
+
+[[lesson]]
+id = "py-super"
+name = "super()"
+title = "How does a child use the parent's version too?"
+idea = "`super().method()` calls the parent's version of a method. It is most often used in `__init__`, so the parent sets up its part and the child adds the rest."
+analogy = "A builder lays the foundation the standard way, then you add your own extension on top."
+code = '''
+class Animal:
+    def __init__(self, name):
+        self.name = name
+
+class Dog(Animal):
+    def __init__(self, name, breed):
+        super().__init__(name)
+        self.breed = breed
+
+d = Dog('Rex', 'collie')
+print(d.name, d.breed)
+'''
+pseudo = ["Define a blueprint called Animal.", "    When built with a name:", "        Store the name.", "", "Define Dog, a kind of Animal:", "    When built with a name and a breed:", "        Let Animal set up the name.", "        Store the breed.", "", "Build a Dog.", "Show its name and breed."]
+words = ["inheritance", "override", "frame"]
+recap = "Building the Dog ran Dog's __init__, which called Animal's __init__ through super(). For a moment the stack had both frames, with the same self. Animal stored name, then Dog stored breed: one object with both attributes."
+ask = [
+  {line = 3, q = "Which object is self in Animal's __init__?", options = ["A new Animal", "The same Dog being built"], answer = 1, why = "super() passes the same self up to the parent's method."},
+  {line = 11, q = "Does d have a name?", options = ["Yes", "No, Dog never set it"], answer = 0, why = "Animal's __init__ set it, through super()."},
+]
+
+[lesson.step."call.__init__.2"]
+talk = "Animal's __init__, called by super()."
+who = "self"
+say = "Two frames on the stack, one object. **super()** reached the parent's version."
+
+[lesson.step.8]
+talk = "Now I add my breed."
+who = "self"
+say = "Back in Dog's __init__ after the parent did its part."
+
+[lesson.check]
+q = "If Dog's __init__ forgot super().__init__(name), what would d.name be?"
+code = '''
+print(d.name)'''
+options = ["'Rex'", "AttributeError: no name"]
+answer = 1
+why = ["Not quite. Only Animal's __init__ stores name.", "Right. Dog's own __init__ replaced Animal's and never set name."]
+
+[[lesson]]
+id = "py-multilevel"
+name = "Multi-level inheritance"
+title = "How far up does Python look?"
+idea = "A child can have a parent that has its own parent. Python looks for a method on the object's class, then its parent, then the grandparent, and so on up the chain."
+analogy = "Asking about a family rule: first your parent, then your grandparent, until someone knows."
+code = '''
+class Vehicle:
+    def wheels(self):
+        return 4
+    def kind(self):
+        return 'vehicle'
+
+class Car(Vehicle):
+    def kind(self):
+        return 'car'
+
+class SportsCar(Car):
+    def top_speed(self):
+        return 300
+
+s = SportsCar()
+print(s.top_speed(), s.kind(), s.wheels())
+'''
+pseudo = ["Define a blueprint called Vehicle.", "    Define wheels:", "        Give back 4.", "    Define kind:", "        Give back 'vehicle'.", "", "Define Car, a kind of Vehicle:", "    Define its own kind:", "        Give back 'car'.", "", "Define SportsCar, a kind of Car:", "    Define top_speed:", "        Give back 300.", "", "Build a SportsCar.", "Show its top speed, kind and wheels."]
+words = ["inheritance", "override"]
+recap = "top_speed was found on SportsCar. kind was not on SportsCar, so Python went up to Car and found 'car' there, stopping before Vehicle. wheels was only on Vehicle, two levels up. The order Python searches is called the MRO."
+ask = [
+  {line = 9, q = "s.kind() is running. Which class did Python find it on?", options = ["SportsCar", "Car", "Vehicle"], answer = 1, why = "SportsCar has no kind; Car is next up, and it has one."},
+  {line = 16, q = "What will be printed?", options = ["300 car 4", "300 vehicle 4"], answer = 0, why = "Car's kind is found before Vehicle's."},
+]
+
+[lesson.step."call.kind"]
+talk = "Found on Car."
+who = "self"
+say = "SportsCar had no kind, so Python went one step up."
+
+[lesson.step."call.wheels"]
+talk = "Found on Vehicle, two steps up."
+who = "self"
+say = "Python keeps going up the chain until it finds the method."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+class A:
+    def f(self): return 'A'
+class B(A): pass
+class C(B): pass
+print(C().f())'''
+options = ["A", "An error"]
+answer = 0
+why = ["Right. C, then B, then A.", "Not quite. Python searches all the way up."]
+
+[[lesson]]
+id = "py-isinstance"
+name = "isinstance"
+title = "How do you ask what kind of object something is?"
+idea = "`isinstance(obj, Class)` is True if obj was built from Class or from any child of it. A Dog is an Animal, but an Animal is not a Dog."
+analogy = "Every square is a rectangle, but not every rectangle is a square."
+code = '''
+class Animal:
+    pass
+
+class Dog(Animal):
+    pass
+
+d = Dog()
+a = Animal()
+print(isinstance(d, Dog), isinstance(d, Animal))
+print(isinstance(a, Dog))
+print(type(d) == Animal)
+'''
+pseudo = ["Define a blueprint called Animal.", "    (Nothing inside.)", "", "Define Dog, a kind of Animal:", "    (Nothing inside.)", "", "Build a Dog.", "Build an Animal.", "Is d a Dog? Is d an Animal?", "Is a a Dog?", "Is d's exact type Animal?"]
+words = ["inheritance", "boolean"]
+recap = "d is a Dog and also an Animal, because Dog inherits from Animal. a is only an Animal. `type(d) == Animal` is False because type gives the exact class, Dog. isinstance is usually what you want."
+ask = [
+  {line = 9, q = "Is isinstance(d, Animal) True?", options = ["True", "False"], answer = 0, why = "A Dog is a kind of Animal."},
+  {line = 10, q = "Is isinstance(a, Dog) True?", options = ["True", "False"], answer = 1, why = "A plain Animal is not a Dog."},
+]
+
+[lesson.step.9]
+talk = "Printed: True True"
+who = "out"
+say = "isinstance counts the parent classes too."
+
+[lesson.step.11]
+talk = "Printed: False"
+who = "out"
+say = "`type()` gives the exact class only, so it ignores inheritance."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+print(isinstance(True, int))'''
+options = ["True", "False"]
+answer = 0
+why = ["Right. In Python, bool is a child class of int.", "Not quite. bool inherits from int."]

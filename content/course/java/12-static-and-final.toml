@@ -1,0 +1,144 @@
+# Java chapter 12: static and final
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "12"
+title = "static and final"
+level = "oop"
+book = "Head First Java, ch. 10"
+about = "static belongs to the class, not to any one object; final never changes."
+planned = ["static fields", "static methods", "final fields"]
+
+[[lesson]]
+id = "java-static-field"
+name = "static fields"
+title = "What do all objects of a class share?"
+idea = "A `static` field belongs to the class, not to any object. There is only one copy, shared by every object. Use `ClassName.field` to reach it."
+analogy = "Every student has their own desk (instance field), but the whole class shares one clock on the wall (static field)."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Ticket a = new Ticket();
+        Ticket b = new Ticket();
+        Ticket c = new Ticket();
+        System.out.println(a.number + " " + c.number + " " + Ticket.sold);
+    }
+}
+
+class Ticket {
+    static int sold = 0;
+    int number;
+
+    Ticket() {
+        sold++;
+        number = sold;
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Sell ticket a.", "Sell ticket b.", "Sell ticket c.", "Show a's number, c's number and the total sold.", "", "", "", "Blueprint for a Ticket:", "One shared counter for the whole class.", "Each ticket's own number.", "", "When a ticket is made:", "    Add 1 to the shared counter.", "    This ticket's number is the counter.", "", ""]
+words = ["static", "field"]
+recap = "sold lived on the class and went 1, 2, 3 across all three constructors. Each ticket's own number field kept the value from when it was made: 1, 2 and 3."
+ask = [
+  {line = 16, visit = 2, q = "What is sold before this line?", options = ["0", "1"], answer = 1, why = "Ticket a already added 1 to the shared counter."},
+  {line = 6, q = "What will be printed?", options = ["1 3 3", "1 1 1"], answer = 0, why = "One shared counter, separate numbers."},
+]
+
+[lesson.step."call.new Ticket.3"]
+talk = "Third ticket. sold is already 2."
+who = "this"
+say = "**static** fields are shared: they remember across objects."
+
+[lesson.check]
+q = "How many copies of a static field exist with 100 objects?"
+code = '''
+static int count;'''
+options = ["1", "100"]
+answer = 0
+why = ["Right. One per class.", "Not quite. That would be an instance field."]
+
+[[lesson]]
+id = "java-static-method"
+name = "static methods"
+title = "When does a method not need an object?"
+idea = "A `static` method belongs to the class, so you call it as `ClassName.method()` without new. It has no `this`, so it cannot use instance fields. Math.max and main are static."
+analogy = "A calculator on the wall: anyone can use it; it does not belong to one person."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        double f = Convert.toFahrenheit(25);
+        int big = Math.max(7, 12);
+        System.out.println(f + " " + big);
+    }
+}
+
+class Convert {
+    static double toFahrenheit(double c) {
+        return c * 9 / 5 + 32;
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Convert 25°C, without making a Convert object.", "Use Java's static Math.max.", "Show both.", "", "", "", "A helper class, Convert:", "toFahrenheit, a static method taking Celsius:", "    Give back the Fahrenheit value.", "", ""]
+words = ["static", "method"]
+recap = "No Convert object was ever built: the call went to the class. The frame for toFahrenheit had no this. Math.max works the same way."
+ask = [
+  {line = 3, q = "Do we need new Convert() first?", options = ["Yes", "No, the method is static"], answer = 1, why = "Static methods belong to the class."},
+  {line = 5, q = "What will be printed?", options = ["77.0 12", "25.0 7"], answer = 0, why = "25 × 9 / 5 + 32 = 77."},
+]
+
+[lesson.step."call.toFahrenheit"]
+talk = "c is 25. No this here."
+who = "c"
+say = "A **static** method has no object to work on."
+
+[lesson.check]
+q = "Can a static method read an instance field directly?"
+code = '''
+int size;
+static void f() { System.out.println(size); }'''
+options = ["Yes", "No: there is no object, so whose size?"]
+answer = 1
+why = ["Not quite. It will not compile.", "Right."]
+
+[[lesson]]
+id = "java-final-field"
+name = "final fields"
+title = "How do you make a field that is set once?"
+idea = "A `final` field must be set exactly once, in the constructor (or where it is declared), and can never change after that. `static final` makes a class-wide constant."
+analogy = "A serial number engraved on a phone at the factory."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Phone p = new Phone("SN-42");
+        System.out.println(p.serial + " " + Phone.MAX_APPS);
+    }
+}
+
+class Phone {
+    static final int MAX_APPS = 100;
+    final String serial;
+
+    Phone(String serial) {
+        this.serial = serial;
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make a phone with serial SN-42.", "Show its serial and the class constant.", "", "", "", "Blueprint for a Phone:", "A constant shared by all phones.", "Each phone's serial, set once.", "", "When built with a serial:", "    Engrave it.", "", ""]
+words = ["final", "static", "field"]
+recap = "serial was set once in the constructor and could never be changed: `p.serial = \"X\"` would not compile. MAX_APPS is static final: one fixed value for the whole class."
+ask = [
+  {line = 13, q = "Could a later method set serial again?", options = ["Yes", "No, it is final"], answer = 1, why = "A final field is set once."},
+  {line = 4, q = "How many MAX_APPS values exist?", options = ["One per phone", "One for the class"], answer = 1, why = "static means shared."},
+]
+
+[lesson.step."call.new Phone"]
+talk = "A blank phone. serial must be set right now."
+who = "this"
+say = "A **final** field must get its value in the constructor."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+final int[] a = {1, 2};
+a[0] = 9;'''
+options = ["Compile error", "Works: a cannot point elsewhere, but the array can change"]
+answer = 1
+why = ["Not quite. final fixes the reference, not the object.", "Right."]

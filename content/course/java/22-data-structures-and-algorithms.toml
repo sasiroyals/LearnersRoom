@@ -1,0 +1,232 @@
+# Java chapter 22: Data structures and algorithms
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "22"
+title = "Data structures and algorithms"
+level = "pro"
+book = "Grokking Algorithms; Core Java, ch. 9"
+about = "Classic ways to store and search data, step by step."
+planned = ["Stack", "Queue", "Linear search", "Binary search", "Bubble sort"]
+
+[[lesson]]
+id = "java-stack-ds"
+name = "Stack"
+title = "How does undo remember what to take back?"
+idea = "A stack adds and removes at the same end: last in, first out. In Java use `ArrayDeque` with `push`, `pop` and `peek`."
+analogy = "A stack of plates."
+code = '''
+import java.util.ArrayDeque;
+
+public class Main {
+    public static void main(String[] args) {
+        ArrayDeque<String> undo = new ArrayDeque<>();
+        undo.push("type A");
+        undo.push("type B");
+        undo.push("bold");
+        String last = undo.pop();
+        System.out.println("undo " + last + ", next " + undo.peek());
+    }
+}
+'''
+pseudo = ["Bring in ArrayDeque.", "", "The program's class, Main.", "The program starts here.", "Start an empty stack.", "Push typed A.", "Push typed B.", "Push bold.", "Pop the top action.", "Show it, and what is now on top.", "", ""]
+words = ["stack (data structure)"]
+recap = "push put each action on top (the front of the deque). pop took the most recent, bold, and peek showed type B without removing it."
+ask = [
+  {line = 9, q = "What will pop() return?", options = ["type A", "bold"], answer = 1, why = "Last in, first out."},
+  {line = 10, q = "What does peek() do?", options = ["Removes the top", "Shows the top without removing it"], answer = 1, why = "peek only looks."},
+]
+
+[lesson.step.8]
+talk = "bold is on top."
+who = "undo"
+say = "push adds to the top."
+
+[lesson.check]
+q = "Push 1, push 2, pop. What is on top?"
+code = '''
+s.push(1); s.push(2); s.pop();'''
+options = ["1", "2"]
+answer = 0
+why = ["Right.", "Not quite. 2 was popped."]
+
+[[lesson]]
+id = "java-queue-ds"
+name = "Queue"
+title = "How do you serve things in arrival order?"
+idea = "A queue adds at the back and removes from the front: first in, first out. In Java use `ArrayDeque` with `offer` (join) and `poll` (serve)."
+analogy = "A queue at a ticket desk."
+code = '''
+import java.util.ArrayDeque;
+
+public class Main {
+    public static void main(String[] args) {
+        ArrayDeque<String> line = new ArrayDeque<>();
+        line.offer("Ann");
+        line.offer("Bo");
+        line.offer("Cy");
+        String first = line.poll();
+        System.out.println("serving " + first + ", waiting " + line);
+    }
+}
+'''
+pseudo = ["Bring in ArrayDeque.", "", "The program's class, Main.", "The program starts here.", "Start an empty queue.", "Ann joins.", "Bo joins.", "Cy joins.", "Serve the front.", "Show who is served and who waits.", "", ""]
+words = ["queue"]
+recap = "People joined at the back and poll served Ann, who came first. Bo and Cy are still waiting, in order."
+ask = [
+  {line = 9, q = "Who is served first?", options = ["Ann", "Cy"], answer = 0, why = "First in, first out."},
+  {line = 10, q = "Who is still waiting?", options = ["[Bo, Cy]", "[Ann, Bo]"], answer = 0, why = "Ann left from the front."},
+]
+
+[lesson.step.9]
+talk = "I hold Ann."
+who = "first"
+say = "poll takes from the front of the **queue**."
+
+[lesson.check]
+q = "Which is a queue?"
+code = '''
+// choose one'''
+options = ["Print jobs in the order sent", "The browser back button"]
+answer = 0
+why = ["Right.", "Not quite. That is a stack."]
+
+[[lesson]]
+id = "java-linear-search"
+name = "Linear search"
+title = "How do you find something by checking every item?"
+idea = "Check each slot from the start until you find the target, or reach the end. It works on any array but may need to look at every item: O(n)."
+analogy = "Checking every pocket for your keys."
+code = '''
+public class Main {
+    static int find(int[] a, int target) {
+        for (int i = 0; i < a.length; i++) {
+            if (a[i] == target) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public static void main(String[] args) {
+        int[] nums = {7, 3, 9, 4};
+        System.out.println(find(nums, 9) + " " + find(nums, 5));
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "find, with an array and a target:", "    For each index i:", "        If the item there is the target:", "            Give back i.", "", "", "    Not found: give back -1.", "", "", "The program starts here.", "Make an array.", "Find 9 and 5.", "", ""]
+words = ["algorithm", "loop"]
+recap = "9 was found at index 2 after 3 checks. 5 needed all 4 checks and came back -1."
+ask = [
+  {line = 5, q = "Which index is 9 at?", options = ["2", "3"], answer = 0, why = "Counting from 0."},
+  {line = 8, q = "Why are we here?", options = ["5 was found", "Every item was checked"], answer = 1, why = "The loop ended without returning."},
+]
+
+[lesson.step."4.3"]
+talk = "a[2] is 9. Found!"
+who = "i"
+say = "Return right away; the rest is not checked."
+
+[lesson.check]
+q = "Worst case for 1000 items?"
+code = '''
+find(big, x)'''
+options = ["10 checks", "1000 checks"]
+answer = 1
+why = ["Not quite. That is binary search.", "Right."]
+
+[[lesson]]
+id = "java-binary-search"
+name = "Binary search"
+title = "How do you find something fast in a sorted array?"
+idea = "Look at the middle. If the target is bigger, drop the left half; if smaller, the right half. Each check halves what is left: O(log n)."
+analogy = "Guessing a number from 1 to 100 with 'higher' and 'lower'."
+code = '''
+public class Main {
+    static int search(int[] a, int target) {
+        int lo = 0, hi = a.length - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) / 2;
+            if (a[mid] == target) {
+                return mid;
+            } else if (a[mid] < target) {
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        return -1;
+    }
+
+    public static void main(String[] args) {
+        int[] nums = {2, 5, 8, 12, 16, 23, 38};
+        System.out.println(search(nums, 23));
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "search, with a sorted array and a target:", "    Start with the whole array.", "    While something is left to check:", "        Look at the middle.", "        If it is the target:", "            Give back its index.", "        If it is too small:", "            Drop the left half.", "        Otherwise:", "            Drop the right half.", "", "", "    Not found: give back -1.", "", "", "The program starts here.", "Make a sorted array.", "Search for 23.", "", ""]
+words = ["algorithm", "index"]
+recap = "mid was 3 (12, too small), so lo jumped to 4. Then mid was 5: 23, found in 2 checks. A million sorted items need about 20."
+ask = [
+  {line = 8, visit = 1, q = "a[3] is 12. Is 12 < 23?", options = ["true: search right", "false: search left"], answer = 0, why = "23 is to the right."},
+  {line = 19, q = "What will be printed?", options = ["5", "23"], answer = 0, why = "The index, not the value."},
+]
+
+[lesson.step."9"]
+talk = "lo jumps to 4."
+who = "lo"
+say = "The left half is gone."
+
+[lesson.check]
+q = "What must be true for binary search?"
+code = '''
+search(a, x)'''
+options = ["The array is sorted", "The array is small"]
+answer = 0
+why = ["Right.", "Not quite."]
+
+[[lesson]]
+id = "java-bubble-sort"
+name = "Bubble sort"
+title = "How does swapping neighbours sort an array?"
+idea = "Compare each pair of neighbours and swap them if they are in the wrong order. After each pass, the biggest remaining item has bubbled to the end."
+analogy = "Bubbles rising: the biggest gets to the top first."
+code = '''
+import java.util.Arrays;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] a = {5, 1, 4, 2};
+        for (int end = a.length - 1; end > 0; end--) {
+            for (int i = 0; i < end; i++) {
+                if (a[i] > a[i + 1]) {
+                    int tmp = a[i];
+                    a[i] = a[i + 1];
+                    a[i + 1] = tmp;
+                }
+            }
+        }
+        System.out.println(Arrays.toString(a));
+    }
+}
+'''
+pseudo = ["Bring in Arrays.", "", "The program's class, Main.", "The program starts here.", "Make an unsorted array.", "For each pass, the unsorted part getting shorter:", "    For each pair of neighbours:", "        If the left one is bigger:", "            Keep the left one in tmp.", "            Move the right one left.", "            Put tmp on the right.", "", "", "", "Show the sorted array.", "", ""]
+words = ["algorithm", "nested loop"]
+recap = "Java needs a temporary variable to swap. Pass 1 carried 5 to the end, pass 2 put 4 in place, pass 3 fixed the rest: [1, 2, 4, 5]."
+ask = [
+  {line = 8, visit = 1, q = "Is 5 > 1?", options = ["true, swap", "false"], answer = 0, why = "The bigger one moves right."},
+  {line = 15, q = "What will be printed?", options = ["[1, 2, 4, 5]", "[5, 4, 2, 1]"], answer = 0, why = "Smallest first."},
+]
+
+[lesson.step."11.1"]
+talk = "5 and 1 swapped."
+who = "a"
+say = "Three lines and a tmp variable make one swap."
+
+[lesson.check]
+q = "Why is tmp needed?"
+code = '''
+a[i] = a[i + 1];
+a[i + 1] = a[i];'''
+options = ["Without it, the first value is lost", "It is not needed"]
+answer = 0
+why = ["Right. Both slots would end up equal.", "Not quite."]

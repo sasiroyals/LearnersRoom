@@ -1,0 +1,97 @@
+# Java chapter 18: Generics
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "18"
+title = "Generics"
+level = "pro"
+book = "Head First Java, ch. 11; Effective Java, ch. 5"
+about = "Generics let one class work safely with many types."
+planned = ["A generic class", "A generic method"]
+
+[[lesson]]
+id = "java-generic-class"
+name = "A generic class"
+title = "How do you write a class that works with any type?"
+idea = "Put a type parameter in angle brackets: `class Box<T>`. Inside, T stands for whatever type the user chooses: `Box<String>`, `Box<Integer>`. The compiler checks every use."
+analogy = "A labelled storage box: the same design, but this one is marked 'shoes' and that one 'books'."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Box<String> a = new Box<>("hat");
+        Box<Integer> b = new Box<>(42);
+        String s = a.get();
+        int n = b.get() + 1;
+        System.out.println(s + " " + n);
+    }
+}
+
+class Box<T> {
+    private T item;
+
+    Box(T item) { this.item = item; }
+
+    T get() { return item; }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "A box for a String.", "A box for an Integer.", "Get the String back.", "Get the number back and add 1.", "Show both.", "", "", "", "A Box that holds any type T:", "Its item, of type T.", "", "When built, store the item.", "", "get: give back the item.", ""]
+words = ["generic", "class"]
+recap = "One Box class served two types. Because a is a Box<String>, a.get() is known to return a String, with no casting. Putting a number in a Box<String> would not compile."
+ask = [
+  {line = 5, q = "What type does a.get() return?", options = ["Object", "String"], answer = 1, why = "a is a Box<String>, so T is String."},
+  {line = 7, q = "What will be printed?", options = ["hat 43", "hat 42"], answer = 0, why = "42 + 1."},
+]
+
+[lesson.step."call.new Box.2"]
+talk = "This time T is Integer, item is 42."
+who = "this"
+say = "Same class, different type parameter: a **generic** class."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+Box<String> x = new Box<>(5);'''
+options = ["It works", "Compile error: 5 is not a String"]
+answer = 1
+why = ["Not quite. The type is checked.", "Right."]
+
+[[lesson]]
+id = "java-generic-method"
+name = "A generic method"
+title = "How do you write one method for many types?"
+idea = "Declare the type parameter before the return type: `static <T> T first(List<T> list)`. Java works out T from the arguments at each call."
+analogy = "A universal remote: one set of buttons for any brand of TV."
+code = '''
+import java.util.List;
+
+public class Main {
+    static <T> T last(List<T> items) {
+        return items.get(items.size() - 1);
+    }
+
+    public static void main(String[] args) {
+        String w = last(List.of("a", "b", "c"));
+        Integer n = last(List.of(1, 2, 3));
+        System.out.println(w + " " + n);
+    }
+}
+'''
+pseudo = ["Bring in List.", "", "The program's class, Main.", "last: for any type T, take a list of T and give back a T:", "    Give back the last item.", "", "", "The program starts here.", "Get the last String.", "Get the last Integer.", "Show both.", "", ""]
+words = ["generic", "method"]
+recap = "The same last method returned a String the first time and an Integer the second. Java figured out T from the list passed in each time."
+ask = [
+  {line = 9, q = "What is T in this call?", options = ["String", "Integer"], answer = 0, why = "The list holds Strings."},
+  {line = 11, q = "What will be printed?", options = ["c 3", "a 1"], answer = 0, why = "The last items."},
+]
+
+[lesson.step."call.last"]
+talk = "items is a list of Strings, so T is String."
+who = "items"
+say = "Java worked out T from the argument."
+
+[lesson.check]
+q = "Where does <T> go in a generic method?"
+code = '''
+static ___ T pick(T a, T b)'''
+options = ["Before the return type: static <T> T pick", "After the name: pick<T>"]
+answer = 0
+why = ["Right.", "Not quite."]

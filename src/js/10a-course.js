@@ -1,0 +1,573 @@
+/* 10a-course.js: the Python and Java courses.
+   A lesson is data (content/course/<lang>/NN-chapter.toml): a program, what to say on each line, and
+   questions to guess. tools/trace.py ran the program for real (CPython, or Java under the debugger)
+   and recorded every step, so what the stage draws is exactly what the language did.
+   The stage: frames with their names on the left (the stack), objects on the right (the heap),
+   arrows for references, a speech bubble from whatever just changed, and the output below. */
+
+const co = { view:'map', id:null, k:0, pending:0, answers:{}, play:null, tryIdx:-1, check:null, born:new Set() };
+const CO_LEVELS = [['beginner','Beginner','Start from zero: values, lists, decisions, loops and functions.'],
+  ['oop','Objects and classes','Build your own types: classes, objects, inheritance and errors.'],
+  ['pro','Professional','How the language really works, and how experts write it.']];
+const CO_BOOKS = {
+  py: [
+    {t:'Python Crash Course', ed:'3rd edition, 2023', by:'Eric Matthes', role:'Beginner and Objects levels follow its order',
+     why:'The best-selling Python book for beginners. It teaches one idea at a time, in a sensible order, with short programs instead of theory.'},
+    {t:'Fluent Python', ed:'2nd edition, 2022', by:'Luciano Ramalho', role:'Professional level follows it',
+     why:'The book working Python developers read to go from "it works" to "I know why". It explains references, the data model and generators.'}],
+  java: [
+    {t:'Head First Java', ed:'3rd edition, 2022', by:'Kathy Sierra, Bert Bates and Trisha Gee', role:'Beginner and Objects levels follow its order',
+     why:'The friendliest Java book, built around pictures of objects on the heap and variables on the stack: exactly what these lessons animate.'},
+    {t:'Effective Java', ed:'3rd edition, 2018', by:'Joshua Bloch', role:'Professional level follows it',
+     why:'The standard reference for writing Java well, by one of the designers of the Java libraries.'}]
+};
+const coLangName = lg => lg==='java' ? 'Java' : 'Python';
+function coFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
+function coAll(lg){ return [].concat(...COURSE[lg].map(c=>c.lessons.map(l=>({l, c})))); }
+function coFind(id){ for(const lg of ['py','java']) for(const c of COURSE[lg]){ const l = c.lessons.find(l=>l.id===id); if(l) return {l, c, lg}; } return null; }
+function coDone(id){ return store.get('lr.course.done.'+id)==='1'; }
+function coStop(){ if(co.play){ clearInterval(co.play); co.play = null; } }
+
+/* ---------------- the course map ---------------- */
+function renderCourse(){
+  coStop();
+  const root = $('#course'); if(!root) return;
+  if(co.view==='lesson' && co.id && coFind(co.id) && coFind(co.id).lg===lang) return coRenderLesson();
+  co.view = 'map';
+  const lg = lang, books = CO_BOOKS[lg], all = coAll(lg), done = all.filter(x=>coDone(x.l.id)).length;
+  const last = store.get('lr.course.last.'+lg), lastL = all.find(x=>x.l.id===last);
+  const next = lastL && !coDone(lastL.l.id) ? lastL : (all.find(x=>!coDone(x.l.id)) || all[0]);
+  root.innerHTML = `<div class="co-map">
+    <header class="co-map-head">
+      <p class="co-kicker">${coLangName(lg)} course</p>
+      <h1 class="co-h1">${lg==='py' ? 'Python, from your first line to professional code' : 'Java, from your first class to professional code'}</h1>
+      <p class="co-lede">Pick any topic below. Every lesson runs a real program one line at a time: you watch each variable and object appear on a live stage, follow the same steps in plain English and on a flowchart, and guess what happens next.</p>
+      <div class="co-map-cta">${next ? `<button class="btn-primary big" id="co-continue">${done ? 'Continue' : 'Start here'}: ${esc(next.l.name || next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}
+        <span class="co-progress"><b>${done}</b> of ${all.length} lessons done · ${COURSE[lg].length} chapters</span></div>
+      <label class="co-find"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="co-find" type="search" placeholder="Find a topic, like while loop or inheritance" autocomplete="off"></label>
+    </header>
+    <div class="co-levels">${CO_LEVELS.map(([lv, name, blurb])=>{
+      const chs = COURSE[lg].filter(c=>c.level===lv); if(!chs.length) return '';
+      return `<section class="co-level" data-level="${lv}"><div class="co-level-head"><h2>${esc(name)}</h2><p>${esc(blurb)}</p></div><div class="co-chapters">${chs.map(c=>coChapterCard(c)).join('')}</div></section>`;
+    }).join('')}</div>
+    <p class="co-none" id="co-none" hidden>No topic matches that. Try a shorter word.</p>
+    <section class="co-books" aria-label="The books this course follows">
+      <h2 class="co-books-h">The books behind this course</h2>
+      ${books.map(b=>`<article class="co-book"><div class="co-spine" aria-hidden="true"><span>${esc(b.t)}</span></div><div><h3>${esc(b.t)}</h3><p class="co-book-by">${esc(b.by)} · ${esc(b.ed)}</p><p class="co-book-role">${esc(b.role)}</p><p>${esc(b.why)}</p></div></article>`).join('')}
+      <p class="co-books-note">Chapters follow these books' order and ideas. All text, programs and pictures here are written for Learners Room; the books are great to read alongside.</p>
+    </section>
+  </div>`;
+  const cb = $('#co-continue'); if(cb && next) cb.onclick = ()=> coOpen(next.l.id);
+  root.querySelectorAll('[data-lesson]').forEach(b=> b.onclick = ()=> coOpen(b.dataset.lesson));
+  const f = $('#co-find');
+  f.oninput = ()=>{
+    const q = f.value.trim().toLowerCase(); let any = false;
+    root.querySelectorAll('.co-ch').forEach(card=>{
+      const chips = [...card.querySelectorAll('.co-topic')], cardHit = !q || card.dataset.search.includes(q);
+      const chipHits = chips.filter(ch=>q && ch.dataset.search.includes(q));
+      chips.forEach(ch=> ch.classList.toggle('dim', !!q && !cardHit && !chipHits.includes(ch)));
+      card.hidden = !(cardHit || chipHits.length); any = any || !card.hidden;
+    });
+    root.querySelectorAll('.co-level').forEach(sec=> sec.hidden = ![...sec.querySelectorAll('.co-ch')].some(c=>!c.hidden));
+    $('#co-none').hidden = any;
+  };
+}
+function coChapterCard(c){
+  const byName = Object.create(null); c.lessons.forEach(l=>{ byName[l.name || l.title] = l; });
+  const names = c.planned.slice(); c.lessons.forEach(l=>{ if(!names.includes(l.name || l.title)) names.push(l.name || l.title); });
+  const built = c.lessons.length, doneN = c.lessons.filter(l=>coDone(l.id)).length;
+  return `<article class="co-ch" data-search="${esc((c.title+' '+c.about).toLowerCase())}"><div class="co-ch-head"><span class="co-ch-n">${esc(c.chapter)}</span><div><h3>${esc(c.title)}</h3><p class="co-ch-book">${esc(c.book)}</p></div>${built ? `<span class="co-ch-prog" title="Lessons done">${doneN}/${built}</span>` : ''}</div>
+    <p class="co-ch-about">${esc(c.about)}</p>
+    <div class="co-topics">${names.map(nm=>{ const l = byName[nm];
+      return l ? `<button type="button" class="co-topic${coDone(l.id)?' done':''}" data-lesson="${esc(l.id)}" data-search="${esc((nm+' '+l.title).toLowerCase())}" title="${esc(l.title)}">${coDone(l.id)?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>':''}${esc(nm)}</button>`
+        : `<span class="co-topic soon" data-search="${esc(nm.toLowerCase())}" title="Coming soon">${esc(nm)}</span>`; }).join('')}</div></article>`;
+}
+function coOpen(id){
+  const f = coFind(id); if(!f) return;
+  if(f.lg!==lang && typeof setLang==='function') setLang(f.lg);
+  co.view = 'lesson'; co.id = id; co.k = 0; co.pending = 0; co.tryIdx = -1; co.check = null; co.born = new Set();
+  Object.keys(co.answers).forEach(k=>{ if(k.startsWith(id+'|')) delete co.answers[k]; });
+  store.set('lr.course.last.'+f.lg, id);
+  if(typeof mode!=='undefined' && mode!=='lesson') setMode('lesson'); else renderCourse();
+  const r = $('#course'); if(r) r.scrollTop = 0; window.scrollTo(0,0);
+}
+
+/* ---------------- one lesson ---------------- */
+function coLesson(){ return coFind(co.id); }
+function coTrace(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryIdx].trace : l.trace; }
+function coCode(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryIdx].code : l.code; }
+
+function coRenderLesson(){
+  const {l, c, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id);
+  const prev = all[i-1], next = all[i+1];
+  const root = $('#course');
+  root.innerHTML = `<div class="co-lesson">
+    <div class="co-bar">
+      <button type="button" class="link-btn" id="co-back">← All chapters</button>
+      <span class="co-crumb">Chapter ${esc(c.chapter)} · ${esc(c.title)} <span class="co-crumb-book">· ${esc(c.book)}</span></span>
+      <span class="spacer"></span>
+      ${prev ? `<button type="button" class="btn sm" id="co-prev" title="${esc(prev.l.title)}">Previous lesson</button>` : ''}
+      ${next ? `<button type="button" class="btn sm" id="co-next-lesson" title="${esc(next.l.title)}">Next lesson</button>` : ''}
+    </div>
+    <nav class="co-strip" aria-label="Topics in this chapter">${c.lessons.map(x=>`<button type="button" class="co-topic${x.id===l.id?' on':''}${coDone(x.id)?' done':''}" data-lesson="${esc(x.id)}">${esc(x.name || x.title)}</button>`).join('')}${c.planned.filter(nm=>!c.lessons.some(x=>(x.name||x.title)===nm)).map(nm=>`<span class="co-topic soon">${esc(nm)}</span>`).join('')}</nav>
+    <header class="co-lhead">
+      ${l.name ? `<p class="co-topicname">${esc(l.name)}</p>` : ''}
+      <h1 class="co-title">${esc(l.title)}</h1>
+      <p class="co-idea"><span class="co-idea-h">The big idea</span>${coFmt(l.idea)}</p>
+    </header>
+    <div class="co-grid">
+      <div class="co-left">
+        <div class="co-views" role="tablist" aria-label="How to read the program">
+          <button type="button" role="tab" data-view="code">Code</button>
+          <button type="button" role="tab" data-view="both">Code + plain English</button>
+          <button type="button" role="tab" data-view="flow">Flowchart</button>
+        </div>
+        <div class="co-code" id="co-code"></div>
+        ${l.try && l.try.length ? `<div class="co-tries" role="tablist" aria-label="Versions of the program"><span class="co-tries-h">Change the program:</span><button type="button" role="tab" data-try="-1">Original</button>${l.try.map((t,j)=>`<button type="button" role="tab" data-try="${j}">${esc(t.label)}</button>`).join('')}</div>` : ''}
+        <div class="co-cap" id="co-cap" aria-live="polite"></div>
+      </div>
+      <div class="co-right">
+        <div class="co-stage" id="co-stage">
+          <div class="sd-floor" aria-hidden="true"></div>
+          <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
+          <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
+        </div>
+        <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
+        <ol class="co-steps" id="co-steps" aria-label="Steps"></ol>
+      </div>
+    </div>
+    <div class="sd-ctl co-ctl">
+      <span class="co-count" id="co-count"></span>
+      <button type="button" class="btn" id="co-restart">Restart</button>
+      <button type="button" class="btn" id="co-bk">Back</button>
+      <button type="button" class="btn" id="co-play">Play</button>
+      <button type="button" class="btn primary" id="co-fw">Start</button>
+    </div>
+  </div>`;
+  $('#co-back').onclick = ()=>{ co.view = 'map'; renderCourse(); };
+  root.querySelectorAll('.co-strip [data-lesson]').forEach(b=> b.onclick = ()=> coOpen(b.dataset.lesson));
+  root.querySelectorAll('[data-view]').forEach(b=> b.onclick = ()=>{ co.codeView = b.dataset.view; store.set('lr.course.view', co.codeView); coRenderCode(co.k); });
+  if(prev) $('#co-prev').onclick = ()=> coOpen(prev.l.id);
+  if(next) $('#co-next-lesson').onclick = ()=> coOpen(next.l.id);
+  $('#co-restart').onclick = ()=>{ coStop(); Object.keys(co.answers).forEach(k=>{ if(k.startsWith(co.id+'|'+co.tryIdx+'|')) delete co.answers[k]; }); co.check = null; co.born = new Set(); coGo(0, false); };
+  $('#co-bk').onclick = ()=>{ coStop(); if(co.pending){ co.pending = 0; coGo(co.k, false); } else coGo(co.k-1, false); };
+  $('#co-fw').onclick = ()=>{ coStop(); coGo(co.k+1, true); };
+  $('#co-play').onclick = ()=>{ if(co.play) return coStop(), coSyncPlay(); co.play = setInterval(()=>{ const n = coTrace().length; if(co.pending || co.k>=n){ coStop(); coSyncPlay(); return; } coGo(co.k+1, true); }, 1800); coGo(co.k+1, true); coSyncPlay(); };
+  root.querySelectorAll('[data-try]').forEach(b=> b.onclick = ()=>{ coStop(); co.tryIdx = +b.dataset.try; co.check = null; co.born = new Set(); coLayout = null; coGo(0, false); });
+  coLayout = null;
+  coGo(0, false);
+}
+function coSyncPlay(){ const b = $('#co-play'); if(b) b.textContent = co.play ? 'Pause' : 'Play'; }
+
+/* Where each ask sits: before the first step that runs its line (the visit-th time). */
+function coAskAt(){
+  const {l} = coLesson(), T = coTrace(), at = {};
+  (l.ask||[]).forEach(a=>{
+    let seen = 0;
+    for(let i=0;i<T.length;i++){
+      if(T[i].line===a.line && (i===0 || T[i-1].line!==a.line)){ seen++; if(seen===(a.visit||1)){ at[i+1] = a; break; } }
+    }
+  });
+  return at;
+}
+/* What to say for step k: keyed by line ("3", "3.2" for the second time) or by call ("call.learn"). */
+function coNote(k){
+  const {l} = coLesson(), T = coTrace(), st = T[k-1], S = l.step || {};
+  const key = st.ev==='call' ? 'call.' + st.frames[st.frames.length-1].name : String(st.line);
+  let visit = 0;
+  for(let i=0;i<k;i++){ const s = T[i]; const kk = s.ev==='call' ? 'call.' + s.frames[s.frames.length-1].name : String(s.line); if(kk===key) visit++; }
+  if(co.tryIdx>=0) return S[key+'.'+visit] && S[key+'.'+visit].keep ? S[key+'.'+visit] : (S[key] && S[key].keep ? S[key] : null);
+  return S[key+'.'+visit] || (visit===1 ? S[key] : null) || null;
+}
+
+function coGo(k, animate){
+  const T = coTrace(), n = T.length;
+  k = Math.max(0, Math.min(n, k));
+  const asks = coAskAt(), akey = co.id+'|'+co.tryIdx+'|'+k;
+  if(k===co.k+1 && asks[k] && !(akey in co.answers) && co.tryIdx<0){ co.pending = k; coStop(); coSyncPlay(); coDraw(co.k, false); return coAsk(asks[k]); }
+  co.pending = 0; co.k = k;
+  coDraw(k, animate && !RM);
+  coCaption(k, asks);
+  coButtons(n);
+  if(k===n && co.tryIdx<0){ store.set('lr.course.done.'+co.id, '1'); }
+}
+function coButtons(n){
+  $('#co-bk').disabled = co.k===0 && !co.pending; $('#co-restart').disabled = co.k===0 && !co.pending;
+  $('#co-fw').disabled = co.k===n || !!co.pending;
+  $('#co-fw').textContent = co.k===0 ? 'Run line 1' : co.k===n ? 'Finished' : 'Next line';
+  const nx = coTrace()[co.k] ;
+  if(co.k>0 && co.k<n && nx) $('#co-fw').textContent = nx.ev==='call' ? 'Step into the call' : 'Run line ' + nx.line;
+  if(co.k===0 && coTrace()[0]) $('#co-fw').textContent = 'Run line ' + coTrace()[0].line;
+  $('#co-count').innerHTML = co.k ? `Step <b>${co.k}</b> of ${n}` : `${n} steps`;
+  $('#co-steps').innerHTML = coTrace().map((s,i)=>`<li class="${i<co.k-1?'done':i===co.k-1?'on':''}"><button type="button" data-k="${i+1}" title="Step ${i+1}: ${s.ev==='call'?'enter '+esc(s.frames[s.frames.length-1].name):s.ev==='return'?'return':'line '+s.line}"><span class="sr-only">Step ${i+1}</span></button></li>`).join('');
+  $('#co-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ coStop(); coSyncPlay(); const t = +b.dataset.k; if(t>co.k+1){ const A = coAskAt(); for(let j=co.k+1;j<=t;j++) if(A[j] && !((co.id+'|'+co.tryIdx+'|'+j) in co.answers) && co.tryIdx<0){ coGo(j-1,false); return coGo(j,true); } } coGo(t, t===co.k+1); });
+}
+
+/* ---------------- caption: what happened, in words ---------------- */
+function coStepTitle(st){
+  const f = st.frames[st.frames.length-1];
+  if(st.ev==='call') return `Calling <code>${esc(f.name)}</code>`;
+  if(st.ev==='return') return `<code>${esc(f.name)}</code> returns${f.ret ? ' <code>'+esc(coText(f.ret, st))+'</code>' : ''}`;
+  if(st.ev==='error') return `Line ${st.line} stops with an error`;
+  if(st.ev==='end') return `Line ${st.line} ran. The program is finished`;
+  return `Line ${st.line} ran`;
+}
+function coCaption(k, asks){
+  const {l, lg} = coLesson(), T = coTrace(), cap = $('#co-cap'), n = T.length;
+  if(k===0){
+    cap.innerHTML = `<div class="co-analogy"><b>In everyday terms</b><p>${coFmt(l.analogy)}</p></div>`
+      + `<p class="co-say">Press <b>Run line ${T[0] ? T[0].line : 1}</b> to start. Each press runs one line; the stage on the right draws what ${coLangName(lg)} now has in memory.${Object.keys(asks).length && co.tryIdx<0 ? ` You will be asked ${Object.keys(asks).length} questions along the way: guess before you look.` : ''}</p>`
+      + coLegend(lg);
+    return;
+  }
+  const st = T[k-1], note = coNote(k) || {}, akey = co.id+'|'+co.tryIdx+'|'+k;
+  const auto = coAuto(k);
+  let h = `<div class="co-step-h">${coStepTitle(st)}</div>`;
+  if(asks[k] && akey in co.answers) h += coAskResult(asks[k], co.answers[akey]);
+  const talk = note.talk || auto.talk;
+  h += `<p class="co-talk"><b>${esc(note.who ? coWhoLabel(note.who) : auto.label)}:</b> ${coFmt(talk)}</p>`;
+  h += `<p class="co-say">${note.say ? coFmt(note.say) : auto.say}</p>`;  /* automatic text is already HTML */
+  if(st.ev==='error') h += `<div class="co-err"><b>${esc(st.error||'Error')}</b><p>${lg==='py' ? 'Python' : 'Java'} stops at the first error. Read the last line of the message first: it names the kind of error and why.</p></div>`;
+  const words = coWords(k);
+  if(words.length) h += `<dl class="sd-words"><span class="sd-words-h">Words to know</span>${words.map(w=>`<div><dt>${esc(w.term)}</dt><dd>${coFmt(w.means)}</dd></div>`).join('')}</dl>`;
+  if(k===n) h += coEnd();
+  cap.innerHTML = h;
+  coBindEnd();
+}
+function coLegend(lg){
+  return `<div class="co-legend"><span><i class="lg-frame"></i>${lg==='java' ? 'Stack: one frame per method call, with its variables' : 'Names: one frame per function call'}</span><span><i class="lg-obj"></i>${lg==='java' ? 'Heap: objects made with new' : 'Objects: lists, dicts and your own objects'}</span><span><i class="lg-ref"></i>Arrow: a reference to an object</span><span><i class="lg-val"></i>Yellow: just changed</span></div>`;
+}
+function coWhoLabel(w){ return w==='out' ? 'Output' : w; }
+function coWords(k){
+  const {l, lg} = coLesson(), T = coTrace(), want = new Set(l.words||[]);
+  const list = COURSE_WORDS.filter(w=>want.has(w.term) && (!w.lang || w.lang===lg));
+  const text = i => { const nt = coNoteAt(i); return ((nt && (nt.say||'')+' '+(nt.talk||'')) || '').toLowerCase(); };
+  const has = (t, w) => new RegExp('(^|[^a-z_])' + w.term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + 's?(?![a-z_])').test(t);
+  const seen = new Set();
+  for(let i=1;i<k;i++){ const t = text(i); list.forEach(w=>{ if(has(t, w)) seen.add(w.term); }); }
+  return list.filter(w=>!seen.has(w.term) && has(text(k), w)).slice(0,3);
+}
+function coNoteAt(k){ return coNote(k); }
+
+/* When a lesson does not say what to say, describe what changed. */
+function coAuto(k){
+  const T = coTrace(), st = T[k-1], pv = k>1 ? T[k-2] : {frames:[], heap:{}, out:''};
+  const top = st.frames[st.frames.length-1];
+  if(st.ev==='call') return {label: top.name, talk: `A new frame for ${top.name}${top.vars.length ? ', with ' + top.vars.map(([n,v])=>n+' = '+coText(v, st)).join(', ') : ''}.`, say: `The call jumps into <code>${esc(top.name)}</code>. It gets a fresh frame for its own variables, on top of the caller's.`};
+  if(st.ev==='return') return {label: top.name, talk: top.ret ? `Done. I hand back ${coText(top.ret, st)}.` : 'Done. Back to the caller.', say: `The method is finished. Its frame is removed and the program continues where the call was made.`};
+  const ch = coChanges(pv, st);
+  if(st.raised) return {label:'Exception', talk:`${st.raised}. Leaving ${esc(top.name)}.`, say:`<b>${esc(st.raised.split(':')[0])}</b> was raised and nothing in <code>${esc(top.name)}</code> catches it, so this frame is abandoned and the error travels back to the caller.`};
+  if(st.caught) return {label:'Exception', talk:`Caught: ${st.caught}.`, say:`This line raised <b>${esc(st.caught.split(':')[0])}</b>. Instead of crashing, ${coLesson().lg==='java' ? 'Java jumped to the <code>catch</code>' : 'Python jumped to the <code>except</code>'} block that matches it, on line ${st.next}.`};
+  const q = coQuestion(st);
+  if(q) return q(ch);
+  if(st.out.length > (pv.out||'').length && !ch.length){ const printed = st.out.slice((pv.out||'').length).replace(/\n$/,''); return {label:'Output', talk:`Printed: ${printed}`, say:'The line printed its result in the output box.'}; }
+  if(ch.length){ const c = ch[0]; return {label: c.label, talk: c.talk, say: c.say}; }
+  if(st.ev==='end') return {label: top ? top.name : 'Program', talk: 'That was the last line. The program is finished.', say: 'Nothing is left to run. Look over the stage: it shows everything the program made.'};
+  return {label: top ? top.name : 'Program', talk: 'Nothing in memory changed on this line.', say: 'This line ran, but it did not make or change any variable or object.'};
+}
+/* Lines that ask a question (if, elif, while, for): say which way the program went, from where it went next. */
+function coQuestion(st){
+  if(st.ev!=='line' || !st.next) return null;
+  const {lg} = coLesson(), src = coCode().split('\n'), raw = src[st.line-1] || '', s = raw.trim().replace(/^\}\s*/,'');
+  const ind = t => (t||'').length - (t||'').trimStart().length;
+  const inside = st.next > st.line && ind(src[st.next-1]) > ind(raw);
+  const T = lg==='java' ? 'true' : 'True', F = lg==='java' ? 'false' : 'False';
+  let m;
+  const cond = t => t.replace(/^(else\s+)?(if|elif|while)\s*/,'').replace(/\s*[:{]\s*$/,'').replace(/^\((.*)\)$/,'$1');
+  if(/^(if|elif|else if)\b/.test(s)){ const c = cond(s);
+    return ch=>({label: lg==='java' ? 'Condition' : 'Question', talk: `Is ${c}? ${inside ? T : F}.`, say: inside ? `<code>${esc(c)}</code> is <b>${T}</b>, so the indented block under it runs next.` : `<code>${esc(c)}</code> is <b>${F}</b>, so the block under it is skipped and line ${st.next} runs next.`}); }
+  if(/^while\b/.test(s)){ const c = cond(s);
+    return ch=>({label:'Loop', talk: `Is ${c}? ${inside ? T + '. Go round again.' : F + '. The loop ends.'}`, say: inside ? `The loop checks <code>${esc(c)}</code> before every round. It is <b>${T}</b>, so the loop body runs.` : `<code>${esc(c)}</code> is now <b>${F}</b>, so the loop stops and the program moves on to line ${st.next}.`}); }
+  if((m = s.match(/^for\s+(.+?)\s+in\s+(.+?):$/))){ const v = m[1], src2 = m[2];
+    return ch=>{ const c = ch.find(x=>x.who && v.split(/\s*,\s*/).includes(x.who));
+      const val = c ? c.talk.replace(/^I (am new, and I point at|am new\. I hold|hold|point at) /,'').replace(/ now\.$|\.$/,'') : '';
+      return inside ? {label:'Loop', talk: c ? `Next item: ${v} = ${val}.` : `Next round.`, say: `<code>for</code> takes the next item from <code>${esc(src2)}</code> and ties <code>${esc(v)}</code> to it, then runs the loop body.`}
+        : {label:'Loop', talk:'No items left. The loop ends.', say:`Every item of <code>${esc(src2)}</code> has had its turn, so the loop is finished and line ${st.next} runs next.`}; }; }
+  if((m = s.match(/^for\s*\((.*)\)\s*\{?$/))){ const parts = m[1].split(';'), c = (parts[1]||'').trim(), each = m[1].includes(':') && parts.length===1;
+    if(each){ const v = m[1].split(':')[0].trim().split(/\s+/).pop(), coll = m[1].split(':')[1].trim();
+      return ch=> inside ? {label:'Loop', talk:`Next item from ${coll}.`, say:`The enhanced for loop gives <code>${esc(v)}</code> the next item of <code>${esc(coll)}</code>, then runs the body.`} : {label:'Loop', talk:'No items left. The loop ends.', say:`Every item has had its turn, so the loop is finished.`}; }
+    return ch=>{ const nv = ch.map(x=>x.who+' = '+x.talk.replace(/^I (am new\. I hold|hold) /,'').replace(/ now\.$|\.$/,'')).join(', ');
+      return {label:'Loop', talk: `${nv ? nv + '. ' : ''}Is ${c}? ${inside ? T + '.' : F + '. The loop ends.'}`, say: inside ? `${nv ? 'The update part ran (' + esc(nv) + '). ' : ''}Then the loop checks <code>${esc(c)}</code>. It is <b>${T}</b>, so the body runs.` : `<code>${esc(c)}</code> is <b>${F}</b> now, so the loop stops and line ${st.next} runs next.`}; }; }
+  return null;
+}
+function coText(v, st){ if(!v) return ''; if('p' in v) return v.p; const o = st.heap[v.r]; return o ? coObjName(o) : 'an object'; }
+function coObjName(o){
+  if(!o) return 'an object';
+  if(o.t==='obj') return o.cls==='iterator' ? 'an iterator' : `a ${o.cls} object`; if(o.t==='class') return `the class ${o.name}`; if(o.t==='func') return `the function ${o.name}`;
+  if(o.t==='array') return `an ${o.cls} array`; if(o.t==='list') return o.cls ? `an ${o.cls}` : 'a list';
+  if(o.t==='dict') return o.cls ? `a ${o.cls}` : 'a dict'; if(o.t==='tuple') return 'a tuple'; if(o.t==='set') return o.cls ? `a ${o.cls}` : 'a set';
+  return o.text || 'an object';
+}
+function coChanges(pv, st){
+  const out = [], fi = st.frames.length-1, f = st.frames[fi], pf = pv.frames[fi];
+  if(f){
+    const old = new Map((pf && pf.name===f.name ? pf.vars : []).map(([n,v])=>[n, v]));
+    f.vars.forEach(([n,v])=>{
+      const o = old.get(n);
+      if(!o) out.push({who:n, label:n, talk: 'r' in v ? `I am new, and I point at ${coText(v, st)}.` : `I am new. I hold ${v.p}.`, say:`The name <code>${esc(n)}</code> is made and tied to ${'r' in v ? esc(coText(v, st)) : '<code>'+esc(v.p)+'</code>'}.`});
+      else if(JSON.stringify(o)!==JSON.stringify(v)) out.push({who:n, label:n, talk: 'r' in v ? `I point at ${coText(v, st)} now.` : `I hold ${v.p} now.`, say:`<code>${esc(n)}</code> changed: it was ${'p' in o ? '<code>'+esc(o.p)+'</code>' : esc(coText(o, pv))}.`});
+    });
+  }
+  Object.keys(st.heap).forEach(r=>{ const a = st.heap[r], b = pv.heap[r]; if(b && JSON.stringify(a)!==JSON.stringify(b)) out.push({obj:r, label: coObjName(a).replace(/^(a|an|the) /,''), talk:'My contents changed.', say:`${esc(coObjName(a))} was changed in place.`}); });
+  return out;
+}
+
+/* ---------------- guess first ---------------- */
+function coAsk(A){
+  const cap = $('#co-cap');
+  cap.innerHTML = `<div class="sd-ask"><div class="sd-ask-h">Guess before you look</div><p class="sd-ask-q">${coFmt(A.q)}</p><div class="sd-ask-opts">${A.options.map((o,i)=>`<button type="button" class="sd-opt-btn" data-a="${i}">${coFmt(o)}</button>`).join('')}</div></div>`;
+  cap.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=>{ const k = co.pending; co.answers[co.id+'|'+co.tryIdx+'|'+k] = +b.dataset.a; co.pending = 0; coGo(k, true); });
+  coButtons(coTrace().length);
+  const f = cap.querySelector('[data-a]'); if(f) f.focus({preventScroll:true});
+  $('#co-bubble').hidden = true;
+}
+function coAskResult(A, pick){
+  const ok = pick===A.answer;
+  return `<div class="sd-ask-res ${ok?'ok':'no'}"><b>${ok?'Right.':'Not quite.'}</b> ${ok?'':`You picked “${coFmt(A.options[pick])}”. The answer is “${coFmt(A.options[A.answer])}”. `}${coFmt(A.why||'')}</div>`;
+}
+
+/* ---------------- the end: recap and a final check ---------------- */
+function coEnd(){
+  const {l, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id), next = all[i+1];
+  if(co.tryIdx>=0) return `<div class="co-done"><p>That was the changed program. Compare its last step with the original's, or pick another version above the code.</p></div>`;
+  const asks = l.ask||[], A = coAskAt(), keys = Object.keys(A);
+  const right = keys.filter(k=>co.answers[co.id+'|-1|'+k]===A[k].answer).length;
+  const C = l.check;
+  let h = `<div class="co-done"><h3>What just happened</h3><p>${coFmt(l.recap)}</p>${keys.length ? `<p class="co-score">You guessed <b>${right} of ${keys.length}</b> right${right===keys.length ? '. Nicely done.' : '. Press Restart to try them again.'}</p>` : ''}</div>`;
+  if(C){
+    h += `<div class="co-check"><div class="sd-ask-h">Check yourself: new code, same idea</div><pre class="co-check-code">${coHl(C.code.replace(/^\n/,''), lg)}</pre><p class="sd-ask-q">${coFmt(C.q)}</p><div class="sd-ask-opts">${C.options.map((o,j)=>`<button type="button" class="sd-opt-btn${co.check===j ? (j===C.answer?' ok':' no') : ''}" data-check="${j}">${coFmt(o)}</button>`).join('')}</div>${co.check!==null ? `<div class="sd-ask-res ${co.check===C.answer?'ok':'no'}">${coFmt(C.why[co.check])}</div>` : ''}</div>`;
+  }
+  if(l.try && l.try.length) h += `<p class="co-trynote">Now change the program: pick a <b>Try</b> version above the code and run it again.</p>`;
+  if(next) h += `<button type="button" class="btn-primary co-next-btn" id="co-next-end">Next lesson: ${esc(next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
+  return h;
+}
+function coBindEnd(){
+  document.querySelectorAll('#co-cap [data-check]').forEach(b=> b.onclick = ()=>{ co.check = +b.dataset.check; coCaption(co.k, coAskAt()); });
+  const nb = $('#co-next-end'); if(nb){ const {l, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id); nb.onclick = ()=> coOpen(all[i+1].l.id); }
+}
+
+/* ---------------- code ---------------- */
+const CO_KW = {
+  py: 'False|None|True|and|as|assert|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield|self|print',
+  java: 'abstract|boolean|break|byte|case|catch|char|class|continue|default|do|double|else|enum|extends|final|finally|float|for|if|implements|import|instanceof|int|interface|long|new|null|package|private|protected|public|record|return|short|static|super|switch|this|throw|throws|try|void|while|var|true|false'
+};
+function coHl(src, lg){
+  const re = new RegExp(`(${lg==='java' ? '\\/\\/.*$' : '#.*$'})|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')|\\b(${CO_KW[lg]})\\b|\\b(\\d+(?:\\.\\d+)?)\\b|\\b([A-Z][A-Za-z0-9_]*)\\b`, 'gm');
+  let out = '', last = 0, m;
+  while((m = re.exec(src))){
+    out += esc(src.slice(last, m.index));
+    const cls = m[1] ? 'tok-com' : m[2] ? 'tok-str' : m[3] ? 'tok-kw' : m[4] ? 'tok-num' : 'tok-type';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(src.slice(last));
+}
+function coFlow(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryIdx].flow : l.flow; }
+function coRenderCode(k){
+  const {l, lg} = coLesson(), T = coTrace(), st = k ? T[k-1] : null;
+  const lines = coCode().replace(/\n$/,'').split('\n'), pseudo = l.pseudo || [];
+  const ran = st ? st.line : 0, nxt = st ? st.next : (T[0] ? T[0].line : 1), live = co.k < T.length;
+  const calling = st && st.ev==='call';
+  const view = co.codeView || store.get('lr.course.view') || 'code';
+  document.querySelectorAll('.co-views [data-view]').forEach(b=> b.setAttribute('aria-selected', b.dataset.view===view));
+  const box = $('#co-code');
+  box.dataset.view = view;
+  if(view==='flow'){
+    box.innerHTML = `<div class="fl-wrap">${flChart(coFlow(), lg, {ran, next: live ? nxt : -1})}</div><p class="fl-key"><span class="k-ran"></span>just ran <span class="k-next"></span>runs next. Diamonds are questions: follow <b>${lg==='java'?'true':'True'}</b> or <b>${lg==='java'?'false':'False'}</b>.</p>`;
+    const r = box.querySelector('.fl-box.ran, .fl-q.ran'); if(r && innerWidth>760){ const bb = box.getBoundingClientRect(), rb = r.getBoundingClientRect(); if(rb.top < bb.top || rb.bottom > bb.bottom) box.scrollTop += rb.top - bb.top - bb.height/3; }
+  } else {
+    box.innerHTML = `<pre class="co-pre${view==='both'?' both':''}" style="--cw:${Math.max(...lines.map(t=>t.length))}" aria-label="${coLangName(lg)} program">${lines.map((t,i)=>{
+      const n = i+1, cls = (n===ran ? (calling ? ' is-call' : st.ev==='error' ? ' is-err' : ' is-ran') : '') + (n===nxt && live ? ' is-next' : '');
+      const tag = n===ran ? `<span class="co-tag">${calling ? 'calling' : st.ev==='error' ? 'error' : 'just ran'}</span>` : n===nxt && live ? '<span class="co-tag nx">next</span>' : '<span></span>';
+      const en = view==='both' ? `<span class="co-en">${t.trim() && pseudo[i] ? coFmt(pseudo[i]) : ''}</span>` : '';
+      return `<div class="co-ln${cls}"><span class="n">${n}</span><span class="t">${coHl(t, lg) || ' '}</span>${en}${tag}</div>`;
+    }).join('')}</pre>`;
+    const r = box.querySelector('.is-ran, .is-call, .is-err'); if(r && innerWidth>760){ const bb = box.getBoundingClientRect(), rb = r.getBoundingClientRect(); if(rb.top < bb.top || rb.bottom > bb.bottom) box.scrollTop += rb.top - bb.top - bb.height/3; }
+  }
+  document.querySelectorAll('.co-tries [data-try]').forEach(b=> b.setAttribute('aria-selected', +b.dataset.try===co.tryIdx));
+}
+
+/* ---------------- the stage ---------------- */
+let coLayout = null;
+const CO_CW = 46, CO_ROW = 32, CO_FW = 232, GAP = 44;
+function coObjSize(o){
+  if(!o) return {w:120, h:40};
+  if(o.t==='list'||o.t==='tuple'||o.t==='array'||o.t==='set') return {w: Math.max(1,o.items.length)*CO_CW + 16, h: 84};
+  if(o.t==='dict') return {w: 196, h: 34 + Math.max(1,o.entries.length)*CO_ROW};
+  if(o.t==='obj' || (o.t==='func' && o.fields)) return {w: 210, h: 34 + Math.max(1,o.fields.length)*CO_ROW};
+  if(o.t==='class') return {w: 200, h: Math.max(66, 34 + o.methods.length*26 + o.fields.length*CO_ROW + 6)};
+  return {w: 140, h: 40};
+}
+/* One layout for the whole run, so nothing jumps around between steps. */
+function coBuildLayout(){
+  const T = coTrace(), size = {}, level = {}, parent = {}, order = [];
+  T.forEach((st, si)=>{
+    const seen = new Set();
+    const visit = (v, lv, par)=>{ if(!v || !('r' in v)) return; const r = String(v.r), o = st.heap[r]; if(!o) return;
+      if(seen.has(r)) return; seen.add(r);  /* objects can point back at themselves */
+      if(!(r in level)){ level[r] = lv; parent[r] = par; order.push(r); } else if(lv < level[r]){ level[r] = lv; parent[r] = par; }
+      const s = coObjSize(o); size[r] = {w: Math.max(size[r]?size[r].w:0, s.w), h: Math.max(size[r]?size[r].h:0, s.h)};
+      coKids(o).forEach(c=>visit(c, lv+1, r)); };
+    if(coLesson().lg==='java') Object.keys(st.heap).forEach(r=>{ if(st.heap[r].t==='class') visit({r}, 0, null); });  /* classes with static fields, placed first */
+    st.frames.forEach(f=>{ f.vars.forEach(([,v])=>visit(v, 0, null)); if(f.ret) visit(f.ret, 0, null); });
+  });
+  const cols = {}; order.forEach(r=>{ (cols[level[r]] = cols[level[r]] || []).push(r); });
+  const pos = {}; let x = CO_FW + 72, maxY = 0;
+  Object.keys(cols).sort((a,b)=>a-b).forEach(lv=>{
+    let y = 40, w = 0;
+    cols[lv].forEach(r=>{
+      const p = parent[r]; if(p && pos[p]) y = Math.max(y, pos[p].y);
+      pos[r] = {x, y}; y += size[r].h + 34; w = Math.max(w, size[r].w);
+    });
+    maxY = Math.max(maxY, y); x += w + 70;
+  });
+  let fh = 40; T.forEach(st=>{ let y = 40; st.frames.forEach(f=>{ y += 40 + Math.max(1,f.vars.length)*CO_ROW + 16 + 18; }); fh = Math.max(fh, y); });
+  return {pos, size, W: Math.max(760, x - 40), H: Math.max(320, maxY + 10, fh + 10)};
+}
+function coKids(o){
+  if(!o) return [];
+  if(o.items) return o.items; if(o.entries) return [].concat(...o.entries); if(o.fields) return o.fields.map(f=>f[1]);
+  return [];
+}
+function coDraw(k, animate){
+  const T = coTrace(), st = k ? T[k-1] : {frames:[], heap:{}, out:''}, pv = k>1 ? T[k-2] : {frames:[], heap:{}, out:''};
+  const {lg} = coLesson();
+  if(!coLayout) coLayout = coBuildLayout();
+  const L = coLayout, svg = $('#co-svg');
+  svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+  coRenderCode(k);
+  const anchors = {}, wires = [];
+  let h = `<defs><marker id="co-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="co-ah"/></marker></defs>`;
+  h += `<text class="co-area" x="16" y="22">${lg==='java' ? 'Stack' : 'Names'}</text><text class="co-area" x="${CO_FW+72}" y="22">${lg==='java' ? 'Heap' : 'Objects'}</text>`;
+  h += `<line class="co-divider" x1="${CO_FW+40}" y1="10" x2="${CO_FW+40}" y2="${L.H-10}"/>`;
+  /* frames */
+  let y = 40;
+  const pvTop = pv.frames.length;
+  st.frames.forEach((f, i)=>{
+    const rows = Math.max(1, f.vars.length), fhh = 40 + rows*CO_ROW + 10, x = 16 + i*6;
+    const active = i===st.frames.length-1, fresh = animate && i>=pvTop;
+    const pf = pv.frames[i] && pv.frames[i].name===f.name ? pv.frames[i] : null;
+    const prevVars = new Map((pf ? pf.vars : []).map(([n,v])=>[n, JSON.stringify(v)]));
+    h += `<g class="co-frame${active?' on':''}${fresh?' born':''}" data-key="f${i}">`;
+    h += `<rect class="co-side" x="${x+5}" y="${y+6}" width="${CO_FW-6*i}" height="${fhh}" rx="10"/><rect class="co-face" x="${x}" y="${y}" width="${CO_FW-6*i}" height="${fhh}" rx="10"/>`;
+    h += `<text class="co-fname" x="${x+14}" y="${y+24}">${esc(coFrameTitle(f, lg))}</text>`;
+    if(!f.vars.length) h += `<text class="co-empty" x="${x+14}" y="${y+56}">no variables yet</text>`;
+    f.vars.forEach(([n,v], j)=>{
+      const ry = y + 36 + j*CO_ROW, sx = x + CO_FW - 6*i - 96, changed = animate && prevVars.has(n) && prevVars.get(n)!==JSON.stringify(v), isNew = animate && !prevVars.has(n) && !fresh;
+      h += `<g class="co-var${changed?' chg':''}${isNew?' born':''}"><text class="co-vname" x="${x+14}" y="${ry+20}">${esc(n)}</text>`;
+      h += coSlot(sx, ry+3, 84, 26, v, st, changed || isNew);
+      h += `</g>`;
+      anchors['v:'+i+':'+n] = {x: sx+42, y: ry+3, h: 26, right: sx+84};
+      if('r' in v) wires.push({x1: sx+42, y1: ry+16, r: String(v.r), key:'v'+i+n, fresh: changed || isNew || fresh});
+    });
+    if(f.ret){ h += `<g class="co-ret born"><rect x="${x+CO_FW-6*i-112}" y="${y+fhh-4}" width="104" height="24" rx="12"/><text x="${x+CO_FW-6*i-60}" y="${y+fhh+12}" text-anchor="middle">returns ${esc(f.ret.p || coText(f.ret, st))}</text></g>`; }
+    anchors['f:'+i] = {x: x+60, y, h: fhh};
+    h += `</g>`;
+    y += fhh + 18;
+  });
+  if(!st.frames.length) h += `<text class="co-empty" x="20" y="70">Nothing has run yet.</text>`;
+  /* objects */
+  Object.keys(st.heap).forEach(r=>{
+    const o = st.heap[r], p = L.pos[r]; if(!o || !p) return;
+    const s = L.size[r], before = pv.heap[r], isNew = animate && !before;
+    h += coObj(r, o, before, p.x, p.y, s, st, isNew, animate, wires);
+    anchors['o:'+r] = {x: p.x + 50, y: p.y, h: s.h};
+  });
+  /* arrows */
+  const wireSvg = wires.map(w=>{ const p = L.pos[w.r]; if(!p) return ''; const x2 = p.x - 2, y2 = p.y + 17; const dx = Math.max(40, (x2 - w.x1)/2);
+    const d = x2 > w.x1 ? `M${w.x1} ${w.y1}C${w.x1+dx} ${w.y1} ${x2-dx} ${y2} ${x2} ${y2}` : `M${w.x1} ${w.y1}C${w.x1+60} ${w.y1+50} ${x2-60} ${y2-40} ${x2} ${y2}`;
+    return `<path class="co-wire${w.fresh && animate ? ' draw' : ''}" d="${d}" pathLength="1" marker-end="url(#co-ah)"/><circle class="co-wdot" cx="${w.x1}" cy="${w.y1}" r="4"/>`; }).join('');
+  svg.innerHTML = h + `<g class="co-wires">${wireSvg}</g>`;
+  /* output */
+  const out = $('#co-out'), old = pv.out || '', now = st.out || '';
+  out.innerHTML = now.startsWith(old) && animate ? esc(old) + (now.length>old.length ? `<mark>${esc(now.slice(old.length))}</mark>` : '') : esc(now);
+  if(!now) out.innerHTML = '<span class="co-out-empty">Nothing printed yet</span>';
+  coBubble(k, anchors, st);
+}
+function coFrameTitle(f, lg){
+  if(f.name==='global') return 'Global names';
+  if(lg==='java' && f.name==='main') return 'main';
+  return f.name + '(' + ')';
+}
+function coSlot(x, y, w, h, v, st, flash){
+  if('r' in v) return `<rect class="co-slot ref${flash?' flash':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>`;
+  const t = v.p.length > 11 ? v.p.slice(0,10)+'…' : v.p;
+  return `<rect class="co-slot${flash?' flash':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text class="co-val${/^['"]/.test(v.p)?' s':''}" x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle">${esc(t)}</text>`;
+}
+function coObj(r, o, before, x, y, s, st, isNew, animate, wires){
+  const kind = o.t==='obj' || (o.t==='func' && o.fields) ? 'obj' : o.t==='class' ? 'cls' : (o.t==='dict' ? 'dict' : o.t==='func' || o.t==='other' || o.t==='gen' || o.t==='enum' ? 'misc' : 'seq');
+  let h = `<g class="co-o k-${kind}${isNew?' born':''}" data-key="o${r}">`;
+  const w = s.w, hh = s.h;
+  const title = o.cls==='iterator' ? 'iterator' : o.t==='obj' ? `${o.cls} object` : o.t==='class' ? `class ${o.name}${o.base ? '('+o.base+')' : ''}` : o.t==='func' ? `function ${o.name}` : o.t==='gen' ? `generator ${o.name}` : o.t==='array' ? o.cls : o.cls ? o.cls : o.t;
+  h += `<rect class="co-oside" x="${x+6}" y="${y+7}" width="${w}" height="${hh}" rx="10"/><rect class="co-oface" x="${x}" y="${y}" width="${w}" height="${hh}" rx="10"/>`;
+  h += `<text class="co-otitle" x="${x+12}" y="${y+21}">${esc(title)}</text>`;
+  const changedAt = (i, v)=> animate && before && JSON.stringify(coKids(before)[i])!==JSON.stringify(v);
+  if(kind==='seq'){
+    const items = o.items;
+    if(!items.length) h += `<text class="co-empty" x="${x+12}" y="${y+56}">empty</text>`;
+    items.forEach((v,i)=>{ const cx = x + 8 + i*CO_CW;
+      const fl = animate && (!before || !before.items || i>=before.items.length || JSON.stringify(before.items[i])!==JSON.stringify(v));
+      h += coSlot(cx, y+32, CO_CW-6, 30, v, st, fl && !isNew);
+      if(o.t!=='set') h += `<text class="co-idx" x="${cx+(CO_CW-6)/2}" y="${y+77}" text-anchor="middle">${i}</text>`;
+      if('r' in v) wires.push({x1: cx+(CO_CW-6)/2, y1: y+47, r: String(v.r), key:'o'+r+'i'+i, fresh: fl}); });
+  } else if(kind==='dict'){
+    o.entries.forEach(([kk,v],i)=>{ const ry = y + 30 + i*CO_ROW;
+      const bi = before && before.entries ? before.entries.findIndex(e=>JSON.stringify(e[0])===JSON.stringify(kk)) : -1;
+      const fl = animate && !isNew && (bi<0 || JSON.stringify(before.entries[bi][1])!==JSON.stringify(v));
+      h += coSlot(x+8, ry, 86, 26, kk, st, false) + coSlot(x+100, ry, 86, 26, v, st, fl);
+      if('r' in v) wires.push({x1: x+143, y1: ry+13, r: String(v.r), key:'o'+r+'e'+i, fresh: fl}); });
+    if(!o.entries.length) h += `<text class="co-empty" x="${x+12}" y="${y+52}">empty</text>`;
+  } else if(kind==='obj'){
+    o.fields.forEach(([n,v],i)=>{ const ry = y + 30 + i*CO_ROW;
+      const bi = before && before.fields ? before.fields.findIndex(e=>e[0]===n) : -1;
+      const fl = animate && !isNew && (bi<0 || JSON.stringify(before.fields[bi][1])!==JSON.stringify(v));
+      h += `<text class="co-fld" x="${x+12}" y="${ry+18}">${esc(n)}</text>` + coSlot(x+w-100, ry, 90, 26, v, st, fl);
+      if('r' in v) wires.push({x1: x+w-55, y1: ry+13, r: String(v.r), key:'o'+r+'f'+n, fresh: fl}); });
+    if(!o.fields.length) h += `<text class="co-empty" x="${x+12}" y="${y+54}">no fields yet</text>`;
+  } else if(kind==='cls'){
+    let ry = y + 30;
+    o.fields.forEach(([n,v])=>{ const bf = before && before.fields ? before.fields.find(e=>e[0]===n) : null;
+      const fl = animate && !isNew && (!bf || JSON.stringify(bf[1])!==JSON.stringify(v));
+      h += `<text class="co-fld" x="${x+12}" y="${ry+18}">${esc(n)}</text>` + coSlot(x+w-100, ry, 90, 26, v, st, fl); ry += CO_ROW; });
+    o.methods.forEach(m=>{ h += `<g class="co-meth"><rect x="${x+10}" y="${ry+2}" width="${w-20}" height="22" rx="11"/><text x="${x+22}" y="${ry+17}">${esc(m)}()</text></g>`; ry += 26; });
+  }
+  return h + '</g>';
+}
+/* The speech bubble: from the name or object that the step is about. */
+function coBubble(k, anchors, st){
+  const b = $('#co-bubble'); if(!b) return;
+  if(!k || co.pending){ b.hidden = true; return; }
+  const note = coNote(k) || {}, auto = coAuto(k), talk = note.talk || auto.talk;
+  const fi = st.frames.length-1, top = st.frames[fi];
+  let a = null, label = note.who ? coWhoLabel(note.who) : auto.label;
+  const who = note.who || (st.ev==='call' || st.ev==='return' ? null : (coChanges(k>1 ? coTrace()[k-2] : {frames:[],heap:{}}, st)[0]||{}).who);
+  const autoObj = !note.who && (coChanges(k>1 ? coTrace()[k-2] : {frames:[],heap:{}}, st)[0]||{}).obj;
+  if(who==='out' || (!who && !autoObj && st.ev==='line' && st.out !== (k>1 ? coTrace()[k-2].out : ''))){ a = 'out'; label = 'Output'; }
+  else if(who){
+    for(let i=fi;i>=0 && !a;i--){ const v = st.frames[i].vars.find(([n])=>n===who); if(v){ a = note.who && 'r' in v[1] && anchors['o:'+v[1].r] ? anchors['o:'+v[1].r] : anchors['v:'+i+':'+who]; } }
+  } else if(autoObj){ a = anchors['o:'+autoObj]; }
+  if(!a && top) a = anchors['f:'+fi];
+  if(!a){ b.hidden = true; return; }
+  b.innerHTML = `<b>${esc(label)}</b>${coFmt(talk)}`;
+  b.hidden = false; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  const stage = $('#co-stage'), svg = $('#co-svg');
+  if(a==='out'){ b.dataset.side = 'above'; b.style.left = '16px'; b.style.top = ''; b.style.bottom = '12px'; b.style.setProperty('--tail', '40px'); b.style.maxWidth = '340px'; return; }
+  const box = svg.getBoundingClientRect(), sb = stage.getBoundingClientRect(), vb = svg.viewBox.baseVal, sc = box.width / vb.width;
+  const px = box.left - sb.left + a.x*sc, py = box.top - sb.top + a.y*sc;
+  b.style.bottom = ''; b.style.maxWidth = Math.min(300, sb.width - 24) + 'px';
+  const bw = b.offsetWidth, bh = b.offsetHeight;
+  if(a.right){ const rx = box.left - sb.left + a.right*sc + 16, cy = py + (a.h*sc)/2;
+    if(rx + bw < sb.width - 6){ const tt = Math.max(6, cy - bh/2); b.dataset.side = 'right'; b.style.left = rx + 'px'; b.style.top = tt + 'px'; b.style.setProperty('--tail-y', (cy - tt) + 'px'); return; } }
+  let left = Math.max(8, Math.min(sb.width - bw - 8, px - 30));
+  let ty = py - bh - 14, side = 'above';
+  if(ty < 6){ ty = py + (a.h||30)*sc + 14; side = 'below'; }
+  b.dataset.side = side; b.style.left = left + 'px'; b.style.top = ty + 'px'; b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, px - left)) + 'px');
+}
+document.addEventListener('keydown', e=>{
+  if(typeof mode==='undefined' || mode!=='lesson' || co.view!=='lesson' || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName||''))) return;
+  if(e.key==='ArrowRight'){ e.preventDefault(); coStop(); coSyncPlay(); if(!co.pending) coGo(co.k+1, true); }
+  else if(e.key==='ArrowLeft'){ e.preventDefault(); coStop(); coSyncPlay(); if(co.pending){ co.pending = 0; coGo(co.k,false); } else coGo(co.k-1, false); }
+});
+let coResizeT = 0;
+window.addEventListener('resize', ()=>{ clearTimeout(coResizeT); coResizeT = setTimeout(()=>{ if(typeof mode!=='undefined' && mode==='lesson' && co.view==='lesson' && co.id && !co.pending) coDraw(co.k, false); }, 120); });
+window.LR_COURSE = { map: lg=>{ if(mode!=='lesson') setMode('lesson'); if(lang!==lg) setLang(lg); co.view = 'map'; renderCourse(); }, open: coOpen, go: k=>coGo(k, false), state: ()=>({...co}), trace: ()=>coTrace() };

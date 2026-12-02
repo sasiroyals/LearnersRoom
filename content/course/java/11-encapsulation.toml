@@ -1,0 +1,172 @@
+# Java chapter 11: Encapsulation
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "11"
+title = "Encapsulation"
+level = "oop"
+book = "Head First Java, ch. 4"
+about = "Keep fields private and change them only through methods."
+planned = ["private fields", "Getters and setters", "Setters that check"]
+
+[[lesson]]
+id = "java-private"
+name = "private fields"
+title = "How do you stop other code from touching a field?"
+idea = "Mark a field `private` and only code inside its own class can use it. Other classes must go through the methods you choose to offer. This is encapsulation."
+analogy = "A bank vault: customers cannot walk in; they ask the teller."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Account acc = new Account();
+        acc.deposit(50);
+        acc.deposit(-999);
+        System.out.println(acc.balance());
+    }
+}
+
+class Account {
+    private int balance;
+
+    void deposit(int amount) {
+        if (amount > 0) {
+            balance += amount;
+        }
+    }
+
+    int balance() {
+        return balance;
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Open an account.", "Deposit 50.", "Try to deposit -999.", "Show the balance.", "", "", "", "Blueprint for an Account:", "The balance, hidden from other classes.", "", "deposit, with an amount:", "    Only if the amount is positive:", "        Add it.", "", "", "", "balance: give back the balance.", "    Give it back.", "", ""]
+words = ["encapsulation", "field", "method"]
+recap = "Main could not write `acc.balance = -999;`; it would not compile. Every change went through deposit, which refused the negative amount. The balance stayed a sensible 50."
+ask = [
+  {line = 14, visit = 2, q = "Is -999 > 0?", options = ["true", "false"], answer = 1, why = "So the balance is not changed."},
+  {line = 6, q = "Could main write acc.balance = 100?", options = ["Yes", "No, balance is private"], answer = 1, why = "Only Account's own code can touch it."},
+]
+
+[lesson.step."call.deposit.2"]
+talk = "amount is -999."
+who = "amount"
+say = "The class checks the value before changing its private data."
+
+[lesson.check]
+q = "Where can a private field be used?"
+code = '''
+private int x;'''
+options = ["Anywhere", "Only inside its own class"]
+answer = 1
+why = ["Not quite. That is public.", "Right."]
+
+[[lesson]]
+id = "java-getset"
+name = "Getters and setters"
+title = "How do other classes read and change a private field?"
+idea = "By convention, `getName()` returns a private field and `setName(value)` changes it. The class decides which ones exist: a field with only a getter is read-only from outside."
+analogy = "A museum display case: you can look (get), and only staff can change what is inside (set)."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Player p = new Player("Ada");
+        p.setScore(10);
+        p.setScore(p.getScore() + 5);
+        System.out.println(p.getName() + " " + p.getScore());
+    }
+}
+
+class Player {
+    private String name;
+    private int score;
+
+    Player(String name) { this.name = name; }
+
+    String getName() { return name; }
+    int getScore() { return score; }
+    void setScore(int score) { this.score = score; }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make a player called Ada.", "Set the score to 10.", "Read the score, add 5, set it.", "Show name and score.", "", "", "", "Blueprint for a Player:", "A hidden name.", "A hidden score.", "", "When built with a name, store it.", "", "Getter: give back the name.", "Getter: give back the score.", "Setter: change the score.", ""]
+words = ["getter and setter", "encapsulation"]
+recap = "Main never touched the fields directly: it asked through methods. There is no setName, so the name cannot be changed from outside after the Player is made."
+ask = [
+  {line = 5, q = "What will the score be after this line?", options = ["5", "15"], answer = 1, why = "getScore() gives 10, plus 5."},
+  {line = 6, q = "Can main change the name?", options = ["Yes", "No, there is no setName"], answer = 1, why = "No setter, so it is read-only from outside."},
+]
+
+[lesson.step."call.setScore"]
+talk = "Setting score to 10."
+who = "this"
+say = "A **setter** changes a private field on the caller's behalf."
+
+[lesson.step."call.getScore"]
+talk = "Handing back 10."
+who = "this"
+say = "A **getter** gives back the field's value."
+
+[lesson.check]
+q = "What should a getter for a field 'age' be called?"
+code = '''
+private int age;'''
+options = ["getAge()", "age()"]
+answer = 0
+why = ["Right. The usual naming.", "Not quite. Records use that style, classes usually use getAge."]
+
+[[lesson]]
+id = "java-setter-check"
+name = "Setters that check"
+title = "How does a setter refuse a bad value?"
+idea = "A setter can check the new value and `throw new IllegalArgumentException(...)` if it breaks a rule. The field never holds an invalid value."
+analogy = "A form that will not let you type a birthday in the year 3000."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Temperature t = new Temperature();
+        t.setCelsius(21);
+        try {
+            t.setCelsius(-500);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Refused: " + e.getMessage());
+        }
+        System.out.println(t.getCelsius());
+    }
+}
+
+class Temperature {
+    private double celsius;
+
+    void setCelsius(double c) {
+        if (c < -273.15) {
+            throw new IllegalArgumentException("below absolute zero");
+        }
+        celsius = c;
+    }
+
+    double getCelsius() { return celsius; }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make a temperature.", "Set it to 21.", "Try:", "    Set it to -500.", "If the value was refused:", "    Show why.", "", "Show the temperature.", "", "", "", "Blueprint for a Temperature:", "A hidden value in Celsius.", "", "setCelsius, with a value c:", "    If it is colder than absolute zero:", "        Refuse it with an exception.", "", "    Store it.", "", "", "getCelsius: give back the value.", ""]
+words = ["encapsulation", "exception", "getter and setter"]
+recap = "21 passed the check and was stored. -500 failed, so the setter threw before reaching `celsius = c`, and main caught the exception. The temperature stayed 21.0, never an impossible value."
+ask = [
+  {line = 18, visit = 2, q = "Is -500 < -273.15?", options = ["true", "false"], answer = 0, why = "So the setter throws."},
+  {line = 10, q = "What will be printed?", options = ["21.0", "-500.0"], answer = 0, why = "The bad value was never stored."},
+]
+
+[lesson.step."call.setCelsius.2"]
+talk = "c is -500. That breaks the rule."
+who = "c"
+say = "The setter checks before storing."
+
+[lesson.step.8]
+talk = "Printed: Refused: below absolute zero"
+who = "out"
+say = "The exception travelled back to main's catch block."
+
+[lesson.check]
+q = "Why check in the setter instead of in main?"
+code = '''
+t.setCelsius(x);'''
+options = ["Every caller gets the check, so no one can forget it", "It runs faster"]
+answer = 0
+why = ["Right. The rule lives in one place.", "Not quite. It is about safety."]
