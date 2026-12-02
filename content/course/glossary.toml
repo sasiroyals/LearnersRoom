@@ -95,3 +95,41 @@ means = "An ordered collection of values in numbered slots, starting at 0."
 [[word]]
 term = "accumulator"
 means = "A variable that collects a result across a loop, like a running total or a counter."
+
+[[word]]
+term = "print"
+means = "Shows a value in the output. print('hi') shows hi."
+lang = "py"
+
+[[word]]
+term = "string"
+means = "Text: a row of characters in quotes, like 'hello'."
+
+[[word]]
+term = "comment"
+means = "A note for people. Python ignores everything after #; Java ignores everything after //."
+
+[[word]]
+term = "error"
+means = "What happens when a line cannot run. The program stops and the message says what went wrong and where."
+
+[[word]]
+term = "integer"
+means = "A whole number with no decimal point, like 3 or -12."
+
+[[word]]
+term = "float"
+means = "A number with a decimal point, like 0.5 or 3.0."
+
+[[word]]
+term = "type"
+means = "The kind of a value: whole number, decimal, text, True/False and so on."
+
+[[word]]
+term = "boolean"
+means = "A value that is either True or False (true or false in Java)."
+
+[[word]]
+term = "None"
+means = "Python's value for 'nothing here yet'."
+lang = "py"

@@ -123,6 +123,7 @@ class Tracer:
             self.pending = None
             return self.trace
         if event == "line":
+            self.raising.discard(frame)
             last = self.last_line.get(frame)
             if last is not None:
                 self.emit(last, frame.f_lineno, frame)
@@ -130,6 +131,10 @@ class Tracer:
             return self.trace
         if event == "return":
             last = self.last_line.pop(frame, None)
+            if frame in self.raising:  # an error is leaving this frame: the error step says so
+                self.raising.discard(frame)
+                self.user_frames.discard(frame)
+                return self.trace
             if frame.f_code.co_name == "<module>":
                 if last is not None:
                     self.emit(last, None, frame, ev="end")
@@ -141,12 +146,15 @@ class Tracer:
         if event == "exception":
             exc, value, _ = arg
             self.error = f"{exc.__name__}: {value}"
-            self.error_line = frame.f_lineno
+            if not self.raising:  # where the error started (the innermost frame)
+                self.error_line = frame.f_lineno
+            self.raising.add(frame)
             return self.trace
         return self.trace
 
     def run(self):
         self.last_line = {}
+        self.raising = set()
         self.src = self.code.split("\n")
         self.error = None
         g = {"__name__": "__main__"}

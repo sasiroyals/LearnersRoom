@@ -7,3 +7,163 @@ level = "beginner"
 book = "Python Crash Course, ch. 1"
 about = "Python runs your program from top to bottom, one line at a time."
 planned = ["print()", "Comments", "Line by line", "Reading an error"]
+
+[[lesson]]
+id = "py-print"
+name = "print()"
+title = "How does a program show something on screen?"
+idea = "`print()` shows whatever is inside its brackets in the output. Text goes in quotes; sums are worked out first, then shown."
+analogy = "print is the program's mouth: whatever you hand it, it says out loud."
+code = '''
+print('Hello!')
+print('I am learning Python.')
+print(3 + 4)
+'''
+pseudo = ["Show the text Hello!", "Show the text I am learning Python.", "Work out 3 + 4 and show the answer."]
+words = ["print", "string"]
+recap = "Each print showed one line in the output. Text in quotes was shown exactly as written. `3 + 4` has no quotes, so Python worked it out and showed 7."
+ask = [
+  {line = 3, q = "What will print(3 + 4) show?", options = ["3 + 4", "7", "34"], answer = 1, why = "Without quotes, 3 + 4 is a sum. Python works it out first, then prints 7."},
+  {line = 2, q = "Where will the second message appear?", options = ["On the same line as Hello!", "On a new line"], answer = 1, why = "Every print ends with a new line, so each print starts on its own line."},
+]
+
+[lesson.step.1]
+talk = "Printed: Hello!"
+who = "out"
+say = "The quotes tell Python this is text (a **string**). The quotes are not printed, only what is inside them."
+
+[lesson.step.3]
+talk = "Printed: 7"
+who = "out"
+say = "No quotes this time, so `3 + 4` is a sum. Python works it out, then hands the answer to print."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+print('2 + 2')'''
+options = ["4", "2 + 2", "An error"]
+answer = 1
+why = ["Not quite. The quotes make it text, so it is shown as written.", "Right. In quotes it is text, not a sum.", "Not quite. This is fine Python: print shows the text."]
+
+[[lesson]]
+id = "py-comments"
+name = "Comments"
+title = "Which lines does Python skip?"
+idea = "Anything after a `#` is a comment: a note for people. Python skips it completely."
+analogy = "Pencil notes in the margin of a recipe. The cook reads them; the oven never does."
+code = '''
+# This whole line is a comment
+print('Comments are notes')  # this part is skipped too
+# print('This never runs')
+print('Done')
+'''
+pseudo = ["A note for people. Python skips it.", "Show Comments are notes. The note after # is skipped.", "A note. This print is switched off.", "Show Done."]
+words = ["comment"]
+recap = "Only lines 2 and 4 ran. Lines 1 and 3 start with #, so Python skipped them. Putting # in front of a line is a quick way to switch it off without deleting it."
+ask = [
+  {line = 4, q = "Did line 3's print run?", options = ["Yes", "No, it is a comment"], answer = 1, why = "Line 3 starts with #, so the whole line is a comment, even though it looks like code."},
+  {line = 2, q = "Which line runs first?", options = ["Line 1", "Line 2"], answer = 1, why = "Line 1 is a comment, so the first line Python actually runs is line 2."},
+]
+
+[lesson.step.2]
+talk = "Printed: Comments are notes"
+who = "out"
+say = "Python ran the code part of the line and ignored everything after the #."
+
+[lesson.step.4]
+talk = "Printed: Done"
+who = "out"
+say = "Python jumped straight from line 2 to line 4. Line 3 is a comment."
+
+[lesson.check]
+q = "How many lines are printed?"
+code = '''
+print('a')
+# print('b')
+print('c')'''
+options = ["1", "2", "3"]
+answer = 1
+why = ["Not quite. Two prints are real code.", "Right. a and c. The b line is a comment.", "Not quite. The # switches off the middle print."]
+
+[[lesson]]
+id = "py-line-by-line"
+name = "Line by line"
+title = "In what order does Python run the lines?"
+idea = "Python starts at line 1 and runs one line at a time, top to bottom. A line can use anything made on the lines above it."
+analogy = "Reading a recipe: step 1, then step 2, then step 3. You cannot ice the cake before it is baked."
+code = '''
+print('First')
+print('Second')
+name = 'Ada'
+print('Third, for', name)
+'''
+pseudo = ["Show First.", "Show Second.", "Make the name name and tie it to 'Ada'.", "Show Third, for and the name."]
+words = ["variable"]
+recap = "The output came out in the same order as the code. Line 4 could use name because line 3 had already made it. If you swapped lines 3 and 4, Python would stop with an error: name would not exist yet."
+ask = [
+  {line = 4, q = "What will line 4 print?", options = ["Third, for name", "Third, for Ada", "An error"], answer = 1, why = "name has no quotes, so Python looks up the variable name, which holds 'Ada'."},
+  {line = 3, q = "Does line 3 print anything?", options = ["Yes", "No, it only makes a variable"], answer = 1, why = "An assignment stores a value. It does not show anything."},
+]
+
+[lesson.step.3]
+talk = "I am new. I hold 'Ada'."
+who = "name"
+say = "This line prints nothing. It makes a **variable** that later lines can use."
+
+[lesson.step.4]
+talk = "Printed: Third, for Ada"
+who = "out"
+say = "print can show several things at once, separated by commas. It puts a space between them."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+print(city)
+city = 'Rome' '''
+options = ["Prints Rome", "An error: city does not exist yet", "Prints nothing"]
+answer = 1
+why = ["Not quite. Line 1 runs before line 2 has made city.", "Right. Python runs top to bottom, so city is used before it exists.", "Not quite. Python stops with a NameError."]
+
+[[lesson]]
+id = "py-error"
+name = "Reading an error"
+title = "What does Python do when it finds a mistake?"
+idea = "When a line cannot run, Python stops and shows an error. The last line of the message names the kind of error and the reason."
+analogy = "A sat nav that says 'Road closed on Elm Street': it tells you where, and why, so you can fix the route."
+code = '''
+print('Start')
+total = 10
+print(totl)
+print('Never reached')
+'''
+pseudo = ["Show Start.", "Make total and tie it to 10.", "Show the value of totl (a typo for total).", "Show Never reached."]
+words = ["error"]
+recap = "Line 3 asked for `totl`, a name that was never made: a typo. Python stopped right there with `NameError: name 'totl' is not defined`. Line 4 never ran. The fix is to spell it `total`."
+ask = [
+  {line = 3, q = "Line 3 asks for totl, but only total exists. What will happen?", options = ["It prints 10", "Python stops with an error", "It prints totl"], answer = 1, why = "Python cannot guess you meant total. It stops with a NameError."},
+  {line = 2, q = "Will line 4 run if line 3 fails?", options = ["Yes", "No"], answer = 1, why = "An error stops the whole program at that line, unless the error is caught (you will learn try/except later)."},
+]
+
+[lesson.step.2]
+talk = "I hold 10. My name is total, with an a."
+who = "total"
+say = "Look carefully at the spelling of the name on the stage."
+
+[lesson.step.3]
+talk = "Stopped: NameError."
+who = "out"
+say = "Read the last line of the error first: **NameError** is the kind, `name 'totl' is not defined` is why. Python also says which line."
+
+[[lesson.try]]
+label = "Fix the typo"
+from = "print(totl)"
+to = "print(total)"
+
+[lesson.check]
+q = "Which error does this give?"
+code = '''
+score = 5
+print(Score)'''
+options = ["None, it prints 5", "NameError", "It prints Score"]
+answer = 1
+why = ["Not quite. Python is case sensitive: Score and score are different names.", "Right. Score with a capital S was never made.", "Not quite. Without quotes, Score is a variable name, not text."]
