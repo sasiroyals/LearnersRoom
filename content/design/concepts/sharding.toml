@@ -1,0 +1,195 @@
+id = "sharding"
+title = "Sharding"
+stage = "data"
+focus = "Splitting data across machines, and hot keys"
+lab = "shard"
+icon = "db"
+summary = "When one database can no longer hold all the data or take all the writes, you split the data into pieces called shards and put each on its own machine. A shard key, such as the user ID, decides which shard each row lives on. A good key spreads data and traffic evenly and keeps each request on one shard; a bad one creates hot shards and queries that must ask every shard."
+analogy = "A library that outgrew its building. It opens four branches and splits the books by the first letter of the author's surname. Readers who know the author go straight to one branch. But if the split is by year of publication, every reader wants this year's books and one branch is packed while the others are empty."
+edge = [["client", "router"], ["router", "s1"], ["router", "s2"], ["router", "s3"]]
+
+[[node]]
+id = "client"
+label = "App servers"
+kind = "client"
+tools = "Any backend"
+x = 90
+y = 260
+note = "40,000 writes a second and 4 TB of user data: more than one database server can take."
+
+[[node]]
+id = "router"
+label = "Shard router"
+kind = "gateway"
+tools = "Vitess, Citus, MongoDB mongos, or a library in the app"
+x = 340
+y = 260
+note = "Knows the rule: `shard = hash(user_id) mod 3`. Sends each query to the shard that holds the key, or to all shards if the query has no key."
+
+[[node]]
+id = "s1"
+label = "Shard 1"
+kind = "db"
+tools = "A PostgreSQL or MySQL server (with its own replicas)"
+x = 640
+y = 80
+note = "Holds about a third of the users. Each shard is a full database with its own replicas."
+
+[[node]]
+id = "s2"
+label = "Shard 2"
+kind = "db"
+tools = "A PostgreSQL or MySQL server (with its own replicas)"
+x = 640
+y = 260
+note = "Another third."
+
+[[node]]
+id = "s3"
+label = "Shard 3"
+kind = "db"
+tools = "A PostgreSQL or MySQL server (with its own replicas)"
+x = 640
+y = 440
+note = "The last third."
+
+# ---------- chapters ----------
+[[sim]]
+id = "route"
+title = "Every request goes to one shard"
+intro = "Users are split across three shards by a hash of their user ID. User 4711 opens their profile, then posts."
+outro = "The router turned the user ID into a shard number and both requests touched only that shard. Each shard has a third of the data and a third of the load, and a fourth shard would add capacity."
+data = {s1 = "1.3 TB", s2 = "1.3 TB", s3 = "1.3 TB"}
+stats = {"Shards touched" = "-", "Writes per shard" = "13,000 / s"}
+step = [
+  {from = "client", to = "router", msg = "GET profile user 4711", talk = "Profile for user 4711.", say = "The query includes the **shard key**: user_id.", ms = 1, took = "one hop in the data centre"},
+  {from = "router", to = "router", msg = "hash(4711) mod 3 = 2", talk = "4711 hashes to shard 2.", say = "A hash scatters IDs evenly, so neighbours like 4710 and 4711 land on different shards.", ms = 0, took = "a quick calculation", ask = {q = "Why hash the ID instead of using ranges like 1 to 1 million on shard 1?", options = ["Hashing spreads new users across all shards", "Hashing is required by SQL"], answer = 0, why = "With ranges, all new users (the most active ones) would land on the last shard."}},
+  {from = "router", to = "s2", msg = "SELECT … user 4711", talk = "Shard 2, user 4711 please.", say = "Only shard 2 is asked.", ms = 3, took = "an indexed read", stats = {"Shards touched" = "1"}},
+  {from = "s2", to = "router", msg = "profile", talk = "Here.", say = "The others never saw it.", ms = 1, took = "one hop back"},
+  {from = "client", to = "router", msg = "INSERT post by 4711", talk = "New post from 4711.", say = "The post is stored with the user, on the same shard.", ms = 1, took = "one hop in the data centre", ask = {q = "Why store a user's posts on the same shard as the user?", options = ["So one shard can answer every question about that user", "To save disk space"], answer = 0, why = "Related data under the same key avoids cross-shard queries and lets one transaction cover both."}},
+  {from = "router", to = "s2", msg = "INSERT post", talk = "Shard 2 again.", say = "Keeping a user's data together means one shard can answer every question about that user, even inside a transaction.", ms = 3, took = "an insert", cat = "disk"},
+]
+
+[[sim]]
+id = "scatter"
+title = "A query without the key asks every shard"
+intro = "A product manager wants `all users in Leeds`. The shard key is user_id, not city."
+outro = "The router had to ask every shard and wait for the slowest. That is fine for a rare report, but a page that does it on every view multiplies load by the number of shards. Choose the shard key from the questions you ask most."
+data = {s1 = "1.3 TB", s2 = "1.3 TB", s3 = "1.3 TB"}
+stats = {"Shards touched" = "-", "Time" = "-"}
+step = [
+  {from = "client", to = "router", msg = "WHERE city = 'Leeds'", talk = "All users in Leeds.", say = "No user_id in the query.", ms = 1, took = "one hop in the data centre", ask = {q = "Which shards hold users from Leeds?", options = ["Shard 1 only", "Any of them: users were spread by ID, not city"], answer = 1, why = "The router cannot know, so it must ask all of them."}},
+  {from = "router", to = "s1", msg = "query", talk = "Shard 1, any Leeds users?", say = "**Scatter**: the same query goes to every shard.", ms = 8, took = "an index read on city"},
+  {from = "router", to = "s2", msg = "query", talk = "Shard 2?", say = "At the same time.", ms = 0, took = "sent in parallel"},
+  {from = "router", to = "s3", msg = "query", talk = "Shard 3?", say = "And the last one. Shard 3 is busy, so it is slow.", ms = 30, took = "the slowest shard decides the time", stats = {"Shards touched" = "3 of 3"}},
+  {from = "router", to = "client", msg = "merged result", talk = "Here, merged and sorted.", say = "**Gather**: the router merges the results. The query is as slow as the slowest shard.", ms = 1, took = "merging", stats = {"Time" = "about 40 ms"}},
+]
+
+[[sim]]
+id = "hot"
+title = "A hot key melts one shard"
+intro = "A pop star with 80 million followers posts. Every like and comment on that post is written to the shard that holds her."
+outro = "Hashing spreads users evenly, but one very hot user still lives on one shard. Fixes: split hot keys across shards (add a suffix like post_id#1 to #8), cache their reads, or buffer their counters in memory and write totals."
+data = {s1 = "13k writes/s", s2 = "13k writes/s", s3 = "13k writes/s"}
+stats = {"Busiest shard" = "33%"}
+step = [
+  {from = "client", to = "router", msg = "like post 9 (star) ×50,000/s", talk = "Everyone is liking her post!", say = "50,000 extra writes a second, all for one key.", ms = 1, took = "one hop in the data centre"},
+  {from = "router", to = "s1", msg = "UPDATE likes …", talk = "Shard 1 holds her, so all of these go there.", say = "One shard gets them all.", ms = 400, took = "waiting in a queue on an overloaded shard", data = {s1 = "63k writes/s!"}, stats = {"Busiest shard" = "480%"}, ask = {q = "Would adding a fourth shard help?", options = ["Yes, more shards mean more capacity", "No: the hot key would still be on one shard"], answer = 1, why = "Adding shards spreads many keys; it cannot split one key."}},
+  {from = "router", to = "s1", msg = "likes#1 … likes#8", talk = "Split her counter into 8 pieces on different shards.", say = "**Key splitting**: writes go to a random piece; reads add the 8 pieces up.", ms = 3, took = "an insert", stats = {"Busiest shard" = "about 60%"}},
+  {from = "router", to = "s2", msg = "likes#2, #5, #8", talk = "Some of the pieces live here.", say = "The load is shared again.", ms = 3, took = "an insert", data = {s1 = "30k writes/s", s2 = "30k writes/s"}},
+  {from = "router", to = "s3", msg = "likes#3, #6", talk = "And here.", say = "Reading the total now means 8 small reads, usually cached.", ms = 3, took = "an insert", data = {s3 = "30k writes/s"}},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Replication copies the same data to more machines, which helps reads. **Sharding** (also called partitioning) splits the data so each machine holds only part of it, which helps **writes and data size**: four shards can take about four times the writes and hold four times the data.",
+  "A **shard key** decides where each row lives. **Hash sharding** (hash the key, pick a shard) spreads data evenly. **Range sharding** (A to F on shard 1, G to M on shard 2) keeps neighbours together for range scans, but new or popular ranges get hot. Pick a key that appears in most queries and keeps related data together, such as user_id for a user's posts.",
+  "The costs are real. Queries without the key must **scatter** to all shards. Joins and transactions across shards are hard. **Hot keys** still overload one shard. And adding shards means moving data, which is what consistent hashing makes cheaper. Shard only when one machine (scaled up, with replicas and a cache) is truly not enough.",
+]
+flow_title = "Before you shard"
+flow = [
+  {t = "Scale up", d = "a bigger database server"},
+  {t = "Cache", d = "take reads off the database"},
+  {t = "Replicas", d = "spread the remaining reads"},
+  {t = "Shard", d = "split data when writes or size outgrow one machine"},
+]
+key = [
+  {term = "Shard (partition)", means = "One piece of the data, on its own machine."},
+  {term = "Shard key", means = "The field used to decide which shard a row goes to."},
+  {term = "Hash sharding", means = "hash(key) picks the shard. Even spread, no range scans."},
+  {term = "Range sharding", means = "Key ranges per shard. Good for scans, prone to hot ranges."},
+  {term = "Scatter-gather", means = "Sending a query to every shard and merging the results."},
+  {term = "Hot key / hot shard", means = "One key or shard getting far more traffic than the rest."},
+  {term = "Resharding", means = "Moving data when shards are added or split."},
+]
+numbers = [
+  "A single relational database is usually fine up to about **10,000 writes a second** and a few **TB**.",
+  "A scatter query costs **N** times the work and is as slow as the **slowest** shard.",
+  "Large systems run **hundreds to thousands** of shards, often many small ones per machine so they can be moved.",
+]
+how_intro = "The three chapters, then how to pick a shard key."
+how = [
+  {title = "Route by the shard key", text = ["The router computes the shard from the key and talks only to that shard. Keep everything a request needs (a user and their posts) under the same key, so it stays on one shard."], sim = "route"},
+  {title = "Queries without the key scatter", text = ["If the query does not include the shard key, every shard must be asked. Fine for rare reports; for frequent queries, add a second copy of the data keyed the other way, or a search index."], sim = "scatter"},
+  {title = "Hot keys", text = ["A celebrity, a viral post or a flash sale item can overload one shard no matter how many there are. Split the hot key into pieces, cache it, or batch its writes."], sim = "hot"},
+  {title = "Choosing a shard key", text = ["Good keys have many distinct values, spread traffic evenly, and appear in most queries: user_id, tenant_id, chat_id.", "Bad keys: country (few values, very uneven), created date (all new writes hit one shard), status (three values)."]},
+]
+choose = [
+  {q = "A chat app shards messages. The main query is `latest 50 messages in a chat`. Which shard key?", option = [
+    {name = "message_id", grade = "Weak", text = "One chat's messages would be spread over every shard, so every chat page becomes a scatter query."},
+    {name = "chat_id", grade = "Strong", text = "All of a chat's messages live together, so the main query hits one shard; chats are many and spread evenly.", sim = "route"},
+    {name = "sent date", grade = "Weak", text = "All new messages land on the newest shard, which melts, while old shards sit idle."},
+  ]},
+  {q = "One tenant in your multi-tenant SaaS is 40% of all traffic and is overloading its shard. What do you do?", option = [
+    {name = "Add more shards", grade = "Weak", text = "The tenant's data is still under one key, on one shard."},
+    {name = "Give the big tenant its own shards, split by a second key such as user_id within the tenant", grade = "Strong", text = "Treat the hot key specially: split it further so its load spreads.", sim = "hot"},
+    {name = "Rate-limit the tenant", grade = "Good", text = "Protects the others, but the paying customer now has a worse product."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Hash vs range sharding", pick = "hash for even spread", over = "range", why = "Ranges keep scans cheap but new or popular ranges get hot; hashing avoids hot spots at the cost of range queries."},
+  {choice = "When to shard", pick = "as late as you can", over = "from day one", why = "Sharding makes joins, transactions and operations much harder. Scale up, cache and replicate first."},
+]
+related = ["url-shortener", "chat", "news-feed", "metrics"]
+
+[learn.interview]
+intro = "When writes or data outgrow one machine, name the shard key and justify it with the main query. Then mention hot keys."
+when = [
+  "Estimates show more than about 10,000 writes a second, or many TB of data.",
+  "The interviewer asks `what if this grows 100 times?`",
+  "A design has a celebrity, viral item or big tenant.",
+]
+say = [
+  {weak = "We'll shard the database.", strong = "Messages are sharded by chat_id with hash sharding over 64 logical shards, so `latest 50 in a chat` is one shard; queries by user go through a small user-to-chats table sharded by user_id."},
+  {weak = "Sharding solves hot spots.", strong = "Celebrity posts are a hot key, so their like counters are split into 16 sub-keys and summed from cache."},
+]
+traps = [
+  "Sharding by a field the main queries do not use.",
+  "Sharding by time or by a field with few values.",
+  "Forgetting that cross-shard joins and transactions become hard.",
+]
+
+[[learn.check]]
+q = "What does sharding help with that replication does not?"
+options = ["Read capacity", "Write capacity and total data size", "Backups"]
+answer = 1
+why = "Each shard takes only its part of the writes and data."
+
+[[learn.check]]
+q = "Why is `created_at` a poor shard key?"
+options = ["Dates are too big", "All new writes land on the newest shard", "Dates cannot be hashed"]
+answer = 1
+why = "Range by time sends all current traffic to one shard."
+
+[[learn.check]]
+q = "A query does not include the shard key. What happens?"
+options = ["It fails", "It goes to every shard and the results are merged", "It goes to a random shard"]
+answer = 1
+why = "Scatter-gather: N times the work, as slow as the slowest shard."
+
+[[learn.check]]
+q = "One user gets far more traffic than the rest. Adding shards..."
+options = ["Fixes it", "Does not help: one key still lives on one shard"]
+answer = 1
+why = "Split the hot key or cache it."

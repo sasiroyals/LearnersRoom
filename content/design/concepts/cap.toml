@@ -1,0 +1,194 @@
+id = "cap"
+title = "Consistency and CAP"
+stage = "data"
+focus = "What to do when the network splits"
+lab = "cap"
+icon = "db"
+summary = "When data is copied across machines, the network between them will sometimes fail. At that moment each copy must choose: keep answering and risk giving an out-of-date answer (available), or refuse until it can be sure (consistent). That forced choice is the CAP theorem. Even when the network is fine, staying perfectly in step costs time on every write."
+analogy = "Two branches of a bank sharing one account by phone. If the phone line goes dead, a branch can keep paying out cash (available, but the account may be overdrawn twice) or stop all withdrawals until the line is back (consistent, but customers are turned away). There is no third option while the line is down."
+edge = [["client", "lon"], ["nyc_user", "nyc"], ["lon", "nyc"], ["lon", "vote"]]
+
+[[node]]
+id = "client"
+label = "Buyers in Europe"
+kind = "client"
+tools = "Browsers and apps"
+x = 90
+y = 120
+note = "Served by the London data centre."
+
+[[node]]
+id = "nyc_user"
+label = "Buyers in America"
+kind = "client"
+tools = "Browsers and apps"
+x = 90
+y = 400
+note = "Served by the New York data centre."
+
+[[node]]
+id = "lon"
+label = "London copy"
+kind = "db"
+tools = "A replica of a distributed database: Spanner, CockroachDB, Cassandra, DynamoDB global tables"
+x = 450
+y = 120
+note = "Holds a full copy of the ticket counts. About **75 ms** round trip from New York."
+
+[[node]]
+id = "nyc"
+label = "New York copy"
+kind = "db"
+tools = "A replica of the same database"
+x = 450
+y = 400
+note = "Holds the other full copy. Copies changes to and from London over the Atlantic."
+
+[[node]]
+id = "vote"
+label = "Tie-breaker"
+kind = "service"
+tools = "A third voting replica or a consensus service: etcd, ZooKeeper, Raft"
+x = 820
+y = 120
+note = "A third vote, placed with London. A side needs 2 of 3 votes (a **majority**) to accept writes, so only one side can ever win."
+
+# ---------- chapters ----------
+[[sim]]
+id = "normal"
+title = "Normal day: copies stay in step"
+intro = "100 tickets left. A buyer in London buys one. The system is set up to be consistent: a write counts only once a majority has it."
+outro = "Both copies agree, and anyone anywhere reads 99. The price was one transatlantic round trip (about 75 ms) on the write. Even without failures, strong consistency across regions costs latency."
+data = {lon = "100 left", nyc = "100 left"}
+stats = {"Copies agree" = "yes", "Write time" = "-"}
+step = [
+  {from = "client", to = "lon", msg = "buy 1 ticket", talk = "One ticket, please.", say = "A buyer in Europe.", ms = 10, took = "half a round trip"},
+  {from = "lon", to = "vote", msg = "vote: 99?", talk = "I propose 99. Agree?", say = "The write needs a **majority**: London plus one more.", ms = 1, took = "a hop in the same city"},
+  {from = "lon", to = "nyc", msg = "replicate 99", talk = "New York, it's 99 now.", say = "The change crosses the Atlantic.", ms = 75, took = "a round trip London to New York", data = {lon = "99 left", nyc = "99 left"}, ask = {q = "Why not answer the buyer before New York has it?", options = ["Then a read in New York right now could say 100", "It would be slower"], answer = 0, why = "Waiting is what makes every read, everywhere, see the latest value."}},
+  {from = "lon", to = "client", msg = "bought", talk = "It's yours.", say = "About 85 ms in total.", ms = 10, took = "half a round trip", stats = {"Write time" = "about 85 ms"}},
+  {from = "nyc_user", to = "nyc", msg = "how many left?", talk = "How many are left?", say = "A reader in America.", ms = 10, took = "half a round trip"},
+  {from = "nyc", to = "nyc_user", msg = "99", talk = "99.", say = "Up to date.", ms = 10, took = "half a round trip"},
+]
+
+[[sim]]
+id = "cp"
+title = "The link breaks: choose consistency"
+intro = "A cable fault cuts London off from New York. This system is **CP**: it would rather refuse than be wrong."
+outro = "London has the majority vote, so it keeps working. New York cannot prove it has the latest value, so it refuses reads and writes. Nobody ever sees a wrong count, but American buyers get errors until the link is back."
+data = {lon = "99 left", nyc = "99 left"}
+stats = {"Copies agree" = "yes", "New York" = "serving"}
+step = [
+  {from = "lon", to = "nyc", msg = "link cut", talk = "New York? Hello?", say = "A **network partition**: both sides are up, but cannot talk.", ms = 0, took = "instant", cut = [["lon", "nyc"]], stats = {"New York" = "cut off"}},
+  {from = "client", to = "lon", msg = "buy 1 ticket", talk = "One, please.", say = "London has 2 of 3 votes (itself and the tie-breaker).", ms = 10, took = "half a round trip"},
+  {from = "lon", to = "vote", msg = "vote: 98?", talk = "98, agreed?", say = "A majority, so the write succeeds.", ms = 1, took = "a hop in the same city", data = {lon = "98 left"}},
+  {from = "nyc_user", to = "nyc", msg = "buy 1 ticket", talk = "One, please.", say = "New York has 1 vote of 3.", ms = 10, took = "half a round trip", ask = {q = "What should New York do in a CP system?", options = ["Sell from its copy", "Refuse: it cannot reach a majority"], answer = 1, why = "Selling would risk selling a ticket London already sold."}},
+  {from = "nyc", to = "nyc_user", msg = "503 try later", talk = "Sorry, I can't confirm right now.", say = "**Consistent, not available** on the cut-off side.", ms = 10, took = "half a round trip", stats = {"New York" = "refusing"}},
+]
+
+[[sim]]
+id = "ap"
+title = "The link breaks: choose availability"
+intro = "Same cable fault, but this system is **AP**: every copy keeps answering from what it has. It is a shopping cart, not a ticket counter."
+outro = "Both sides kept working and nobody saw an error. Meanwhile their data drifted apart, and when the link returned the changes had to be merged. For carts, likes or view counts that is fine; for the last ticket it means selling it twice."
+data = {lon = "cart: lamp", nyc = "cart: lamp"}
+stats = {"Copies agree" = "yes", "Errors" = "0"}
+step = [
+  {from = "lon", to = "nyc", msg = "link cut", talk = "New York? Hello?", say = "The same partition.", ms = 0, took = "instant", cut = [["lon", "nyc"]]},
+  {from = "client", to = "lon", msg = "add shoes to cart", talk = "Add shoes.", say = "London accepts it.", ms = 10, took = "half a round trip", ask = {q = "London cannot reach New York. Should it refuse the change?", options = ["Not in AP: every side keeps accepting writes", "Yes, it must always refuse"], answer = 0, why = "AP gives up the majority rule so that every side stays available, and sorts out differences later."}, data = {lon = "cart: lamp, shoes"}},
+  {from = "nyc_user", to = "nyc", msg = "add a hat (same user, other device)", talk = "Add a hat.", say = "New York accepts it too.", ms = 10, took = "half a round trip", data = {nyc = "cart: lamp, hat"}, stats = {"Copies agree" = "no"}},
+  {from = "nyc", to = "nyc_user", msg = "cart: lamp, hat", talk = "Here's your cart.", say = "**Available, not consistent**: this view misses the shoes.", ms = 10, took = "half a round trip", ask = {q = "When the link comes back, what is the right cart?", options = ["Whichever was written last", "Merge both: lamp, shoes, hat"], answer = 1, why = "For a cart, merging keeps everything the user added. Last write wins would silently drop the shoes."}},
+  {from = "lon", to = "nyc", msg = "link back: merge", talk = "Let's compare notes.", say = "The copies exchange changes and merge them. This is **eventual consistency**.", ms = 75, took = "a round trip London to New York", heal = [["lon", "nyc"]], data = {lon = "lamp, shoes, hat", nyc = "lamp, shoes, hat"}, stats = {"Copies agree" = "yes, eventually"}},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Copies on different machines talk over a network, and networks fail: cables are cut, switches die, a data centre is cut off. This is a **partition**. It is not a question of if, but how often.",
+  "**CAP** says: during a partition, a system must give up either **consistency** (every read sees the latest write) or **availability** (every request gets an answer). **CP** systems refuse on the side that cannot reach a majority. **AP** systems keep answering and merge the differences later (**eventual consistency**).",
+  "Most of the time there is no partition, and the real trade-off is **latency vs consistency** (the PACELC idea): waiting for other copies, especially in other regions, makes every write slower. Choose per kind of data: money, stock and bookings want consistency; carts, likes, feeds and view counts can be a little stale.",
+]
+flow_title = "Choosing per kind of data"
+flow = [
+  {t = "Could a stale answer cost money or trust?", d = "choose consistency (CP)"},
+  {t = "Is an error worse than a slightly old answer?", d = "choose availability (AP)"},
+  {t = "No partition?", d = "still pay latency for strong consistency"},
+  {t = "AP data", d = "decide how conflicts merge"},
+]
+key = [
+  {term = "Partition", means = "Part of the system cannot talk to another part, though both are running."},
+  {term = "Consistency (in CAP)", means = "Every read returns the most recent write."},
+  {term = "Availability (in CAP)", means = "Every request to a working node gets a non-error answer."},
+  {term = "Quorum / majority", means = "More than half the copies must agree, so two sides can never both win."},
+  {term = "Eventual consistency", means = "Copies may differ for a while but converge once updates stop flowing."},
+  {term = "Last write wins", means = "A simple merge that keeps the newest change and silently drops the other."},
+  {term = "PACELC", means = "If Partition: Availability or Consistency; Else: Latency or Consistency."},
+]
+numbers = [
+  "London to New York round trip: about **75 ms**; to Sydney: about **250 ms**. A strongly consistent cross-region write pays at least one.",
+  "Within one data centre, replicas are about **1 ms** apart, so strong consistency is cheap there.",
+  "A majority of **3** copies is 2; of **5** is 3. Five copies survive two failures.",
+]
+how_intro = "The three chapters, plus how real databases choose."
+how = [
+  {title = "Normal operation", text = ["With the network fine, a consistent system confirms a write only after a majority of copies have it. Reads anywhere see it. The cost is the round trip to the other copies."], sim = "normal"},
+  {title = "CP: refuse rather than be wrong", text = ["During a partition, only the side with a majority keeps accepting writes. The other side returns errors. Use for money, inventory, bookings and anything with a uniqueness rule."], sim = "cp"},
+  {title = "AP: answer, then merge", text = ["Every side keeps working and records its changes. When the link returns, changes are merged: union for carts, sum for counters, last write wins when losing one is acceptable."], sim = "ap"},
+  {title = "Real systems", text = ["Spanner, CockroachDB, etcd and ZooKeeper lean CP. Cassandra and DynamoDB lean AP by default but let you ask for quorum reads and writes per request. Many apps mix: a CP database for orders, an AP store for sessions and feeds."]},
+]
+choose = [
+  {q = "A concert ticket site runs in two regions. A partition cuts them apart during a big sale. Which behaviour do you want?", option = [
+    {name = "Both regions keep selling from their own copy", grade = "Weak", text = "The same seat can be sold in both regions. Refunds and angry fans follow."},
+    {name = "Only the region with the majority sells; the other shows `try again`", grade = "Strong", text = "A seat can never be sold twice. Some buyers wait a few minutes, which beats a double sale.", sim = "cp"},
+    {name = "Stop selling everywhere", grade = "Weak", text = "Safe but needlessly unavailable: the majority side could keep selling correctly."},
+  ]},
+  {q = "A social app's like counter is replicated in three regions. What do you choose?", option = [
+    {name = "Strong consistency: every like waits for a majority across regions", grade = "Weak", text = "Every tap pays 100+ ms and fails during partitions, for a number nobody needs to be exact."},
+    {name = "AP with counters that merge by adding up", grade = "Strong", text = "Likes are accepted locally and summed later. A count that is briefly off by a few is fine.", sim = "ap"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Bookings, payments, stock", pick = "consistency (CP)", over = "availability", why = "A wrong answer costs money and trust; a short error is acceptable."},
+  {choice = "Likes, views, carts, feeds", pick = "availability (AP)", over = "consistency", why = "Users prefer an answer; small, temporary differences are harmless and can be merged."},
+]
+related = ["ticket-booking", "payments", "news-feed", "chat"]
+
+[learn.interview]
+intro = "Do not just recite CAP. Say which data needs which guarantee, what happens during a partition, and what consistency costs in latency."
+when = [
+  "Data replicated across regions or data centres.",
+  "Anything with scarce stock: seats, rooms, items in a flash sale.",
+  "When the interviewer asks `what if a region goes down?`",
+]
+say = [
+  {weak = "We choose AP because availability matters.", strong = "Seat holds go to a CP store (a single-leader Postgres per region shard, or Spanner) so a seat is never sold twice; the event page and like counts are served from an AP cache that can be a few seconds stale."},
+  {weak = "CAP means we can only have two of three.", strong = "Partitions will happen, so the real choice is what each piece of data does during one, and whether we pay cross-region latency on every write the rest of the time."},
+]
+traps = [
+  "Treating CAP as `pick any two` as if partitions were optional.",
+  "Choosing one model for all data in the system.",
+  "Forgetting how AP conflicts are merged.",
+]
+
+[[learn.check]]
+q = "In CAP, what is a partition?"
+options = ["A database table", "Two parts of a system that are up but cannot talk to each other", "A crashed server"]
+answer = 1
+why = "Both sides run; the link between them is broken."
+
+[[learn.check]]
+q = "During a partition, a CP system on the minority side..."
+options = ["Keeps answering from its copy", "Refuses requests", "Deletes its data"]
+answer = 1
+why = "It cannot be sure its data is current."
+
+[[learn.check]]
+q = "Which data suits an AP choice?"
+options = ["Seat bookings", "Bank balance", "View counts on videos"]
+answer = 2
+why = "Briefly stale counts are harmless."
+
+[[learn.check]]
+q = "Without any partition, what does strong consistency across regions cost?"
+options = ["Nothing", "Latency: writes wait for other regions", "Storage"]
+answer = 1
+why = "That is the `else latency` part of PACELC."

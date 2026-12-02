@@ -31,6 +31,17 @@ const path = require('path');
       'latency': () => { set('dau', 1e6); set('acts', 10); set('dau', 500e6); set('acts', 50); set('size', 5e6);
         set('dau', 100e6); set('acts', 1); set('ratio', 1); set('peak', 2); },
       'databases': () => { [['bank', 'sql'], ['sessions', 'kv'], ['catalog', 'doc'], ['social', 'graph'], ['metrics', 'ts'], ['chat', 'wide']].forEach(([c, d]) => { set('sc', c); set('db', d); }); },
+      'sharding': () => { set('n', 8); set('key', 'date'); set('key', 'user'); set('hot', 'split'); set('q', 'city'); },
+      'consistent-hashing': () => { act('add'); set('method', 'ring'); set('vn', 100); act('add'); act('remove'); },
+      'cap': () => { set('mode', 'cp'); act('sellA'); set('mode', 'ap'); act('sellA'); act('cut'); act('sellA'); act('readB'); act('sellB'); act('heal');
+        set('mode', 'cp'); act('cut'); act('readB'); act('heal'); },
+      'transactions': () => { act('run'); set('how', 'lock'); act('run'); set('how', 'cond'); act('run'); set('buyers', 50); act('run'); },
+      'queues': () => { set('mode', 'sync'); act('spike'); LR_LAB.tick(3); LR_LAB.tick(10); set('mode', 'queue'); act('spike'); LR_LAB.tick(12);
+        for (let i = 0; i < 10; i++) act('plus5'); LR_LAB.tick(60); set('rate', 200); while (S().workers > 25) act('minus'); LR_LAB.tick(5); },
+      'pubsub': () => { act('fraud'); LR_LAB.tick(40); set('c_analytics', 16); LR_LAB.tick(2); set('parts', 12); set('c_analytics', 12);
+        ['email', 'stock', 'fraud'].forEach(k => set('c_' + k, 8)); LR_LAB.tick(300); act('replay'); LR_LAB.tick(400); },
+      'realtime': () => { set('how', 'poll'); set('every', 1); set('users', 1e6); set('how', 'sse'); set('app', 'chat'); set('how', 'ws');
+        set('how', 'poll'); set('every', 30); set('users', 1e3); set('msgs', 0.1); },
       'indexing': () => { set('rows', 1e9); set('q', 'email'); set('email', true); set('q', 'suffix'); set('name', true); set('name', false);
         set('q', 'city'); set('city', true); set('limit', true); },
     };

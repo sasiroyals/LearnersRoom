@@ -1,0 +1,198 @@
+id = "consistent-hashing"
+title = "Consistent hashing"
+stage = "data"
+focus = "Adding a server without moving every key"
+lab = "ring"
+icon = "cache"
+summary = "The simple way to spread keys over N servers is `hash(key) mod N`. It works until N changes: add one server and almost every key moves to a different one, which empties every cache at once. Consistent hashing places servers and keys on a ring and gives each key to the next server clockwise. Adding or removing a server then moves only the keys next to it, about 1 in N."
+analogy = "Seats around a round table with name cards. Each guest sits at the next card clockwise from where they enter. If a new card is added, only the guests between it and the card before it move; everyone else keeps their seat. With the `mod N` rule, adding one card would reshuffle the whole room."
+edge = [["client", "ring"], ["ring", "a"], ["ring", "b"], ["ring", "c"], ["ring", "d"]]
+
+[[node]]
+id = "client"
+label = "App servers"
+kind = "client"
+tools = "Any backend with a cache client library"
+x = 90
+y = 260
+note = "Read 200,000 keys a second from a cache cluster. Every miss goes to the database."
+
+[[node]]
+id = "ring"
+label = "Hash ring"
+kind = "gateway"
+tools = "Built into Memcached and Redis clients, Cassandra, DynamoDB, Envoy's ring hash"
+x = 340
+y = 260
+note = "Hashes keys and servers onto the same circle (0 to 2³² − 1). A key belongs to the first server clockwise from it."
+
+[[node]]
+id = "a"
+label = "Cache A"
+kind = "cache"
+tools = "Memcached or Redis node"
+x = 650
+y = 50
+note = "Owns the arc of the ring just before its position."
+
+[[node]]
+id = "b"
+label = "Cache B"
+kind = "cache"
+tools = "Memcached or Redis node"
+x = 860
+y = 200
+note = "Owns its own arc."
+
+[[node]]
+id = "c"
+label = "Cache C"
+kind = "cache"
+tools = "Memcached or Redis node"
+x = 860
+y = 380
+note = "Owns its own arc."
+
+[[node]]
+id = "d"
+label = "Cache D (new)"
+kind = "cache"
+tools = "Memcached or Redis node"
+x = 650
+y = 480
+note = "Added on a busy evening. With consistent hashing it only takes over part of one neighbour's arc."
+
+# ---------- chapters ----------
+[[sim]]
+id = "modulo"
+title = "mod N: one new server moves almost everything"
+intro = "Three cache servers, keys placed with `hash(key) mod 3`. Traffic is up, so we add a fourth."
+outro = "Changing N from 3 to 4 changed the answer for about 3 in 4 keys. All those keys are now looked up on a server that does not have them: a storm of misses hits the database at the worst moment."
+data = {a = "hit rate 95%", b = "hit rate 95%", c = "hit rate 95%"}
+stats = {"Keys that moved" = "0%", "Database reads" = "10,000 / s"}
+step = [
+  {from = "client", to = "ring", msg = "GET user:77", talk = "Where is user:77?", say = "hash(user:77) = 1,234,567. 1,234,567 mod 3 = 1.", ms = 0, took = "a quick calculation"},
+  {from = "ring", to = "b", msg = "→ server 1 (B)", talk = "B has it.", say = "A hit on B.", ms = 1, took = "an in-memory read"},
+  {from = "d", to = "d", msg = "add server D", talk = "Hello, I'm new.", say = "Now there are 4 servers, so the rule becomes `mod 4`.", ms = 0, took = "instant", up = ["d"], data = {d = "empty"}, ask = {q = "1,234,567 mod 4 = 3. Where does user:77 go now?", options = ["Still B", "Server 3 (D), which does not have it"], answer = 1, why = "Changing N changes the remainder for most keys."}},
+  {from = "ring", to = "d", msg = "→ server 3 (D)", talk = "D, user:77?", say = "A miss: D is empty.", ms = 1, took = "an in-memory miss", data = {d = "miss, miss, miss"}},
+  {from = "ring", to = "a", msg = "most keys remapped", talk = "Most keys now point at a different server.", say = "About **75%** of all keys moved. Their cached values are on the wrong server.", ms = 1, took = "an in-memory miss", data = {a = "hit rate 25%", b = "hit rate 25%", c = "hit rate 25%"}, stats = {"Keys that moved" = "75%", "Database reads" = "150,000 / s"}},
+]
+
+[[sim]]
+id = "ring"
+title = "The ring: only the neighbour's keys move"
+intro = "Same three servers, now placed on a ring by hashing their names. Each key goes to the first server clockwise from its own position."
+outro = "D took over only the part of the ring between C and itself, about a quarter of the keys, all from one neighbour. A, B and most of C were untouched. Removing a server works the same way: its keys move to the next one along."
+data = {a = "hit rate 95%", b = "hit rate 95%", c = "hit rate 95%"}
+stats = {"Keys that moved" = "0%", "Database reads" = "10,000 / s"}
+step = [
+  {from = "client", to = "ring", msg = "GET user:77", talk = "Where is user:77?", say = "The key hashes to a point on the ring. Walk clockwise to the first server.", ms = 0, took = "a binary search over the ring"},
+  {from = "ring", to = "b", msg = "next clockwise: B", talk = "B is next.", say = "A hit on B.", ms = 1, took = "an in-memory read"},
+  {from = "d", to = "d", msg = "add D on the ring", talk = "I land between C and A.", say = "D hashes to a point on the ring. It takes the keys between the server before it and itself.", ms = 0, took = "instant", up = ["d"], data = {d = "warming up"}, ask = {q = "Which keys move to D?", options = ["All keys", "Only those between the previous server and D", "None"], answer = 1, why = "Everything else still finds the same next server clockwise."}},
+  {from = "ring", to = "b", msg = "user:77 → still B", talk = "Still B.", say = "Most keys do not move at all.", ms = 1, took = "an in-memory read"},
+  {from = "ring", to = "d", msg = "some keys → D", talk = "These few are yours now, D.", say = "About a quarter of keys moved, all from one server. The database sees a small, short bump.", ms = 1, took = "an in-memory miss", data = {d = "filling up"}, stats = {"Keys that moved" = "about 25%", "Database reads" = "25,000 / s, briefly"}},
+]
+
+[[sim]]
+id = "vnodes"
+title = "Virtual nodes even out the load"
+intro = "With one point per server, the arcs are random lengths. One server can own 45% of the ring and another 12%."
+outro = "Giving each server 100 or more points (virtual nodes) cuts the ring into many small arcs, so each server's share is close to 1/N, and a removed server's keys spread over all the others instead of landing on one."
+data = {a = "owns 45%", b = "owns 12%", c = "owns 43%"}
+stats = {"Busiest server" = "1.35 × average"}
+step = [
+  {from = "ring", to = "a", msg = "uneven arcs", talk = "I own a huge arc of the ring.", say = "With few points, randomness makes arcs uneven.", ms = 1, took = "an in-memory read", ask = {q = "How can we make the arcs more even?", options = ["Give each server many points on the ring", "Use a bigger ring"], answer = 0, why = "Many small random arcs average out. That is the idea of virtual nodes."}},
+  {from = "ring", to = "ring", msg = "150 points per server", talk = "Each server gets 150 points: A#1, A#2, …", say = "**Virtual nodes**: each physical server appears many times around the ring.", ms = 0, took = "instant", data = {a = "owns 34%", b = "owns 33%", c = "owns 33%"}, stats = {"Busiest server" = "1.03 × average"}},
+  {from = "ring", to = "c", msg = "C fails", talk = "C is gone. Its little arcs go to many neighbours.", say = "C's keys spread over A and B evenly, instead of all landing on one server.", ms = 1, took = "an in-memory miss", ask = {q = "Without virtual nodes, who would take all of C's keys?", options = ["The next server clockwise from C", "Every server equally"], answer = 0, why = "With one point each, a removed server's whole arc goes to its single neighbour, which can double that neighbour's load."}, down = ["c"], data = {a = "owns 50%", b = "owns 50%"}},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Spreading keys over servers with `hash(key) mod N` is perfectly even, but when N changes nearly every key gets a new server. For a cache, that means almost every lookup misses at once; for a database it means moving almost all the data.",
+  "**Consistent hashing** puts both servers and keys on a **ring** of hash values. Each key belongs to the first server clockwise. Adding a server takes over just one arc; removing one hands its arc to the next. On average only **1/N** of keys move.",
+  "With one point per server, arcs are uneven. **Virtual nodes** give each server many points (100 to 200), which evens out the load, lets bigger machines take more points, and spreads a failed server's keys over all the others. Cassandra, DynamoDB, Memcached clients and many load balancers use this.",
+]
+flow_title = "Finding a key's server"
+flow = [
+  {t = "Hash the key", d = "a number on the ring"},
+  {t = "Walk clockwise", d = "to the first server point"},
+  {t = "Virtual node", d = "maps back to a real server"},
+  {t = "Change", d = "only the neighbouring arc moves"},
+]
+key = [
+  {term = "mod N hashing", means = "server = hash(key) mod N. Even, but most keys move when N changes."},
+  {term = "Hash ring", means = "The range of hash values bent into a circle."},
+  {term = "Consistent hashing", means = "Assigning each key to the next server clockwise on the ring."},
+  {term = "Virtual nodes", means = "Many ring points per server, for even load and smooth rebalancing."},
+  {term = "Rebalancing", means = "Moving keys when servers join or leave."},
+]
+numbers = [
+  "mod N: going from **N to N + 1** servers moves about **N/(N+1)** of keys (75% for 3 → 4).",
+  "Ring: about **1/(N+1)** of keys move (25% for 3 → 4).",
+  "With **100+** virtual nodes per server, load is usually within about **10%** of even.",
+]
+how_intro = "The three chapters, plus where you meet this."
+how = [
+  {title = "Why mod N breaks", text = ["The remainder depends on N, so changing N changes most remainders. For a cache cluster that means a sudden flood of misses onto the database."], sim = "modulo"},
+  {title = "The ring", text = ["Keys and servers share one circle; each key belongs to the next server clockwise. A new server only takes the arc just before it."], sim = "ring"},
+  {title = "Virtual nodes", text = ["Each server gets many points around the ring. Load evens out, and a failed server's keys spread over everyone instead of doubling one neighbour's load."], sim = "vnodes"},
+  {title = "Where it is used", text = ["Distributed caches (Memcached, Redis clients), wide-column and key-value databases (Cassandra, DynamoDB), sticky load balancing, and sharded systems that must grow without moving everything."]},
+]
+choose = [
+  {q = "Your Memcached cluster has 10 nodes and uses `hash mod 10`. You need to add 2 nodes during peak traffic. What happens, and what should you use?", option = [
+    {name = "It is fine: only 20% of keys move", grade = "Weak", text = "With mod N, going from 10 to 12 nodes moves most keys. The database takes a flood of misses."},
+    {name = "Switch to consistent hashing with virtual nodes", grade = "Strong", text = "Adding 2 nodes moves only about 2/12 of keys, spread evenly. The database barely notices.", sim = "ring"},
+    {name = "Add nodes only at night", grade = "Good", text = "Lowers the pain, but every change still empties most of the cache."},
+  ]},
+  {q = "Your servers have different sizes: some have twice the memory. How do you give them twice the keys?", option = [
+    {name = "Give bigger servers twice as many virtual nodes", grade = "Strong", text = "Load is proportional to the number of points, so weights are easy.", sim = "vnodes"},
+    {name = "Nothing: consistent hashing cannot do weights", grade = "Weak", text = "Virtual nodes make weighting simple."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Spreading keys", pick = "consistent hashing with virtual nodes", over = "hash mod N", why = "Only about 1/N of keys move on a change, at the cost of a slightly more complex lookup."},
+  {choice = "Number of virtual nodes", pick = "around 100 to 200 per server", over = "1 per server", why = "Even load and smooth failure handling; more points use a little more memory for the ring."},
+]
+related = ["distributed-cache", "url-shortener", "chat"]
+
+[learn.interview]
+intro = "Mention consistent hashing whenever keys are spread over a changing set of servers, especially caches. Say how many keys move."
+when = [
+  "Designing a distributed cache or key-value store.",
+  "Sharding that must grow by adding nodes.",
+  "Sticky routing of users or chats to servers.",
+]
+say = [
+  {weak = "We hash keys to servers.", strong = "Keys go to cache nodes by consistent hashing with 150 virtual nodes each, so adding a node moves about 1/N of keys and the database sees only a short bump of misses."},
+  {weak = "We'll use mod N on the shard count.", strong = "We use 1,024 logical shards mapped to machines; moving a logical shard is a copy, and the key-to-shard mapping never changes."},
+]
+traps = [
+  "Using `mod N` for something that will scale up or down.",
+  "Forgetting virtual nodes, so the load is uneven.",
+  "Forgetting that a node's keys must be copied or re-warmed when it joins.",
+]
+
+[[learn.check]]
+q = "With `hash mod N`, roughly how many keys move when going from 4 to 5 servers?"
+options = ["About 20%", "About 80%", "None"]
+answer = 1
+why = "Most remainders change when N changes."
+
+[[learn.check]]
+q = "On a consistent hash ring, which server owns a key?"
+options = ["The closest server in either direction", "The first server clockwise from the key", "A random server"]
+answer = 1
+why = "Walk clockwise to the first server point."
+
+[[learn.check]]
+q = "What do virtual nodes improve?"
+options = ["Hash speed", "Evenness of load and how a failed server's keys are spread", "Security"]
+answer = 1
+why = "Many small arcs average out."
+
+[[learn.check]]
+q = "On a ring with 4 servers, about how many keys move when you add a fifth?"
+options = ["About 20%", "About 80%", "All"]
+answer = 0
+why = "About 1/(N+1)."
