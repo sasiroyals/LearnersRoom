@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Learners Room</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2317150F%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-family=%27monospace%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27%23fff%27%3E%7B%7D%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Learn Python by watching real code run one line at a time: every name, list and object drawn as it changes, practice problems with tests, and System Design interview simulations.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lr.theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +26,7 @@
   --val-bg:#FFF1C2; --val-stroke:#B8860B; --hl:#FFE27A;
   --good:#1B7F4E; --good-soft:#E2F4EA; --bad:#C2412D; --bad-soft:#FCE9E4;
   --code-bg:#F6F4EF; --kw:#7C3AED; --num:#B45309; --str:#1B7F4E;
-  --desk:#E8EEFF; --desk-grid:rgba(45,91,227,.10);
+  --desk:#E8EEFF; --desk-grid:rgba(45,91,227,.10); --dot:rgba(23,21,15,.14);
   --f-body:"Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --f-display:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
   --f-serif:"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
@@ -42,7 +44,7 @@
   --val-bg:#2E2814; --val-stroke:#E3B550; --hl:rgba(255,206,84,.34);
   --good:#5CC995; --good-soft:#12291E; --bad:#F08A76; --bad-soft:#331C18;
   --code-bg:#0E1118; --kw:#C4A1FF; --num:#F0A95A; --str:#5CC995;
-  --desk:#131B36; --desk-grid:rgba(143,168,255,.08);
+  --desk:#131B36; --desk-grid:rgba(143,168,255,.08); --dot:rgba(238,240,245,.12);
   --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow-md:0 16px 40px rgba(0,0,0,.45); color-scheme:dark}
 
 [hidden]{display:none!important}
@@ -92,62 +94,221 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .big{font-size:15px;height:44px;padding:0 20px}
 .wide{width:100%}
 
-/* home */
-.home{overflow:auto;overflow-x:hidden;scroll-behavior:smooth}
-.home-in{max-width:1160px;margin:0 auto;padding-inline:max(24px,env(safe-area-inset-left,0px))}
-.hero-band{padding:96px 0 80px;border-bottom:1px solid var(--line)}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:64px;align-items:center}
-.hero h1{font:500 clamp(40px,5.4vw,68px)/1.02 var(--f-serif);letter-spacing:-.025em;margin:0 0 24px;text-wrap:balance;color:var(--ink)}
-.lede{font-size:18px;line-height:1.6;color:var(--ink-2);max-width:34rem;margin:0 0 32px}
-.hl{background:linear-gradient(transparent 60%,var(--hl) 60%,var(--hl) 90%,transparent 90%);padding:0 2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.hero-visual{position:relative;padding:40px}
-.desk{position:absolute;inset:0;border-radius:24px;background-color:var(--desk);background-image:linear-gradient(var(--desk-grid) 1px,transparent 1px),linear-gradient(90deg,var(--desk-grid) 1px,transparent 1px);background-size:24px 24px}
-.hero-visual .win{position:relative}
-.hero-cta{display:flex;gap:12px;flex-wrap:wrap}
-.continue{display:inline-flex;margin-top:20px;border:0;background:transparent;color:var(--ref);font-weight:500;padding:4px 0;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ref) 35%,transparent);text-underline-offset:4px}
+/* ---------- home page ----------
+   Direction: ink wires on dot-grid paper. The one signature is the ink wire, the curved reference arrow from the memory view:
+   it joins code to memory in the hero, boxes in the workflow canvas, and the steps of a lesson. Everything else stays quiet. */
+.dotgrid{background-image:radial-gradient(circle at 1px 1px,var(--dot) 1px,transparent 0);background-size:20px 20px}
+.home{overflow:auto;overflow-x:hidden;scroll-behavior:smooth;background:var(--bg)}
+.home-in{max-width:1176px;margin:0 auto;padding-inline:max(32px,env(safe-area-inset-left,0px))}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.btn-primary.big .ico,.link-arrow .ico,#use-go .ico{transition:transform .15s var(--ease)}
+.btn-primary.big:hover .ico,.link-arrow:hover .ico,#use-go:hover .ico{transform:translateX(2px)}
+
+/* floating navigation (home only) */
+.hnav,.hnav-menu{display:none}
+body[data-mode="home"] .app{position:relative;grid-template-rows:minmax(0,1fr)}
+body[data-mode="home"] .top{position:fixed;z-index:30;top:12px;left:50%;transform:translateX(-50%);width:min(1176px,calc(100% - 24px));min-height:60px;padding:8px 8px 8px 16px;flex-wrap:nowrap;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:box-shadow .2s var(--ease),background-color .2s var(--ease)}
+body.home-scrolled[data-mode="home"] .top{background:var(--surface);box-shadow:var(--shadow-md)}
+body[data-mode="home"] .hnav{display:flex;gap:4px;margin-left:16px}
+.hnav button{border:0;background:transparent;color:var(--ink-2);font-weight:500;font-size:14px;height:36px;padding:0 12px;border-radius:8px;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.hnav button:hover{background:var(--raised);color:var(--ink)}
+.hnav .hnav-m{display:none}
+body[data-mode="home"] .trophies{display:none}
+body[data-mode="home"] #acct .btn-primary.sm{height:36px;padding:0 16px}
+.hnav-menu{width:40px;height:40px;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:0}
+
+/* hero */
+.hm-hero{padding:152px 0 96px;border-bottom:1px solid var(--line)}
+.hm-hero-top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:56px;align-items:end;margin-bottom:56px}
+.hm-h1{font:500 clamp(44px,6.4vw,88px)/1 var(--f-serif);letter-spacing:-.035em;margin:0;text-wrap:balance;color:var(--ink)}
+.hm-ink{background-image:linear-gradient(var(--ref),var(--ref));background-repeat:no-repeat;background-position:0 92%;background-size:100% .07em;-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:hm-ink .9s .35s var(--ease) both}
+@keyframes hm-ink{from{background-size:0 .07em}to{background-size:100% .07em}}
+.hm-lede{font-size:18px;line-height:1.6;color:var(--ink-2);margin:0 0 28px;max-width:34rem}
+.hm-cta{display:flex;gap:12px;flex-wrap:wrap}
+.continue{display:inline-flex;margin-top:16px;border:0;background:transparent;color:var(--ref);font-weight:500;padding:4px 0;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ref) 35%,transparent);text-underline-offset:4px}
 .continue:hover{text-decoration-color:currentColor}
-/* hero preview: a real step-through of aliasing.py */
-.win{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-md);overflow:hidden}
-.win-bar{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-bottom:1px solid var(--line)}
-.win-file{font:500 13px var(--f-mono);color:var(--ink-2)}
-.win-step{margin-left:auto;font:400 13px var(--f-body);color:var(--muted);font-variant-numeric:tabular-nums}
-.win-step b{font-weight:500;color:var(--ink)}
-.demo-code{padding:12px 8px;font:500 15px/2 var(--f-mono);color:var(--ink);border-bottom:1px solid var(--line)}
-.dl{padding:0 8px;border-radius:6px;transition:background-color .3s var(--ease),box-shadow .3s var(--ease)}
-.dl .n{color:var(--muted);display:inline-block;width:28px;opacity:.8}
-.dl .kv{color:var(--ref)}.dl .nu{color:var(--num)}
-.win[data-step="1"] .dl[data-l="1"],.win[data-step="2"] .dl[data-l="2"],.win[data-step="3"] .dl[data-l="3"]{background:var(--ref-soft);box-shadow:inset 2px 0 0 var(--ref)}
-.demo-stage{background:var(--canvas) ;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;padding:16px 20px}
-.demo-svg{width:100%;height:auto;display:block}
-.dm-zone{font:500 11px var(--f-body);fill:var(--muted)}
-.dm-idx{font:400 11px var(--f-mono);fill:var(--muted);text-anchor:middle}
-.dtag rect{fill:var(--surface);stroke:var(--ref);stroke-width:1.5}
-.dtag text{fill:var(--ref);font:500 15px var(--f-mono);text-anchor:middle}
-.cells rect{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:1.5}
-.cells text{fill:var(--ink);font:500 16px var(--f-mono);text-anchor:middle}
-.dm-edge{fill:none;stroke:var(--ref);stroke-width:1.5}
-.dm-head{fill:var(--ref)}
-.tb,.newcell{opacity:0;transition:opacity .4s var(--ease),transform .4s var(--ease)}
-.newcell{transform:translateY(-8px)}
-.win[data-step="2"] .tb,.win[data-step="3"] .tb,.win[data-step="3"] .newcell{opacity:1;transform:none}
-.demo-say{margin:0;padding:12px 20px 0;min-height:60px;font-size:14px;line-height:1.55;color:var(--ink-2)}
-.demo-ctl{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px 16px}
-.demo-ctl .btn{min-width:88px}
-/* stats */
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;padding-block:40px}
-.stat{display:flex;flex-direction:column;gap:4px}
-.stat b{font:500 32px/1.1 var(--f-body);color:var(--ink);font-variant-numeric:tabular-nums}
-.stat span{color:var(--muted);font-size:14px}
+.rise{animation:hm-rise .5s var(--ease) both}
+.hm-hero-side.rise{animation-delay:.06s}.hm-stage.rise{animation-delay:.12s}
+@keyframes hm-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* hero stage: code on the left, memory on the right, joined by the ink wire */
+.hm-stage{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-md);overflow:hidden}
+.hm-stage-bar{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px 8px 8px;border-bottom:1px solid var(--line)}
+.hm-files{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.hm-files button{border:0;background:transparent;color:var(--muted);font:500 13px var(--f-mono);height:36px;padding:0 12px;border-radius:8px;white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.hm-files button:hover{color:var(--ink)}
+.hm-files button[aria-selected="true"]{background:var(--raised);color:var(--ink)}
+.hm-demo-tag{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+.hm-stage-body{position:relative;display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr)}
+.hm-code{padding:20px 12px;border-right:1px solid var(--line);background:var(--code-bg)}
+.hm-line{display:flex;align-items:center;height:40px;padding:0 12px;border-radius:8px;font:500 15px var(--f-mono);color:var(--ink);white-space:pre;transition:background-color .25s var(--ease),box-shadow .25s var(--ease)}
+.hm-line .n{width:28px;flex:none;color:var(--muted);font-weight:400}
+.hm-line code{font:inherit}
+.hm-line .k,.hm-pre .k{color:var(--kw)}.hm-line .v,.hm-pre .v{color:var(--num)}.hm-line .f,.hm-pre .f{color:var(--ref)}
+.hm-line.cur{background:var(--ref-soft);box-shadow:inset 2px 0 0 var(--ref)}
+.hm-mem{background-color:var(--canvas);padding:20px 24px;display:flex;align-items:center;justify-content:center}
+.hm-mem-svg{display:block;width:100%;max-width:500px;height:auto}
+.hm-link{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.hm-link path{fill:none;stroke:var(--ref);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:0;opacity:.55}
+.hm-link path.draw{animation:hm-draw .5s var(--ease) both}
+@keyframes hm-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.hm-stage-foot{display:flex;align-items:center;gap:24px;padding:16px 16px 16px 24px;border-top:1px solid var(--line)}
+.hm-say{flex:1;margin:0;min-height:48px;display:flex;align-items:center;font-size:15px;line-height:1.55;color:var(--ink-2)}
+.hm-ctl{display:flex;align-items:center;gap:8px;flex:none}
+.hm-count{font:400 13px var(--f-mono);color:var(--muted);margin-right:8px;font-variant-numeric:tabular-nums}
+.hm-ctl .btn{min-width:96px;height:40px}
+/* memory drawing */
+.hm-zone{font:500 14px var(--f-body);fill:var(--muted)}
+.hm-ah{fill:var(--ref)}
+#demo-svg [data-at]{opacity:0;transition:opacity .35s var(--ease)}
+#demo-svg [data-at].on{opacity:1}
+.p-name rect{fill:var(--surface);stroke:var(--ref);stroke-width:1.5;transition:fill .3s var(--ease)}
+.p-name text{fill:var(--ref);font:500 15px var(--f-mono);text-anchor:middle}
+.p-name.hot rect{fill:var(--ref-soft)}
+.p-cell rect{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:1.5;transition:fill .3s var(--ease)}
+.p-cell text{fill:var(--ink);font:500 16px var(--f-mono);text-anchor:middle}
+.p-cell .p-idx{fill:var(--muted);font:400 13px var(--f-mono)}
+.p-cell.hot rect,.p-row.hot .p-val{fill:var(--hl)}
+.p-box>rect{fill:var(--surface);stroke:color-mix(in srgb,var(--ink) 22%,transparent);stroke-width:1.5}
+.p-title{fill:var(--ink-2);font:500 13px var(--f-mono)}
+.p-rule{stroke:var(--line);stroke-width:1}
+.p-key{fill:var(--ink);font:500 14px var(--f-mono)}
+.p-val{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:1.2;transition:fill .3s var(--ease)}
+.p-row text:not(.p-key){fill:var(--ink);font:500 14px var(--f-mono);text-anchor:middle}
+.p-wire path{fill:none;stroke:var(--ref);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .6s var(--ease)}
+.p-wire.on path{stroke-dashoffset:0}
+.p-wire.dash path{stroke:var(--muted);stroke-dasharray:4 4;stroke-dashoffset:0}
+.p-tag{fill:var(--muted);font:400 13px var(--f-body)}
+
 /* sections */
-.sec-head{max-width:640px;margin:96px 0 32px}
-.sec-head h2{font:500 clamp(28px,3.4vw,40px)/1.12 var(--f-serif);letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance}
-.sec-sub{color:var(--ink-2);font-size:16px;margin:0;line-height:1.55}
-/* how a lesson goes */
-.habits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
-.habit{padding:20px 24px 0 0}
-.habit+.habit{padding-left:24px;border-left:1px solid var(--line)}
-.habit h3{font:500 16px var(--f-body);margin:0 0 8px}
-.habit p{margin:0;color:var(--ink-2);font-size:14px;line-height:1.6}
+.hm-sec{padding-top:128px}
+.hm-head{max-width:680px;margin:0 0 40px}
+.hm-head h2{font:500 clamp(32px,3.8vw,48px)/1.08 var(--f-serif);letter-spacing:-.025em;margin:0 0 12px;text-wrap:balance}
+.hm-head p{color:var(--ink-2);font-size:17px;margin:0;line-height:1.55}
+.hm-head-row{max-width:none;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.hm-head-row>div:first-child{max-width:680px}
+.seg-tabs{display:flex;gap:2px;padding:2px;background:var(--raised);border-radius:10px;flex:none}
+.seg-tabs button{border:0;background:transparent;color:var(--muted);font-weight:500;font-size:14px;height:36px;padding:0 14px;border-radius:8px;white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.seg-tabs button:hover{color:var(--ink)}
+.seg-tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
+
+/* workflow canvas */
+.hm-flow{background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.hm-flow-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.hm-flow-clock{margin-left:auto;font:500 14px var(--f-mono);color:var(--ink);font-variant-numeric:tabular-nums}
+#flow-play{display:inline-flex;align-items:center;gap:8px;height:40px}
+.hm-flow-body{display:grid;grid-template-columns:1fr}
+.hm-flow-canvas{position:relative;background-color:var(--canvas);height:380px;overflow:hidden}
+.hm-stages span{position:absolute;top:12px;transform:translateX(-50%);font-size:12px;color:var(--muted)}
+.hm-wires{position:absolute;inset:0;width:100%;height:100%}
+.fw{fill:none;stroke:var(--muted);stroke-opacity:.4;stroke-width:1.5;transition:stroke .3s var(--ease),stroke-opacity .3s var(--ease)}
+.fw.lit{stroke:var(--ref);stroke-opacity:1}
+.ftok{fill:var(--ref);opacity:0;transition:opacity .15s var(--ease)}
+.ftok.on{opacity:1}
+.hm-node{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:10px;width:184px;min-height:60px;padding:8px 12px 8px 8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);text-align:left;color:var(--ink);transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.hm-node::before,.hm-node::after{content:"";position:absolute;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--surface);border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.hm-node::before{left:-5px}.hm-node::after{right:-5px}
+.hm-node.st-in::before,.hm-node.st-out::after{display:none}
+.hm-node:hover{border-color:color-mix(in srgb,var(--ref) 45%,var(--line))}
+.hm-node-ico{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--raised);color:var(--muted);transition:background-color .2s var(--ease),color .2s var(--ease)}
+.hm-node-t{display:grid;min-width:0}
+.hm-node-t b{font-weight:500;font-size:14px;line-height:1.3}
+.hm-node-t small{font:400 12px var(--f-mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-node.done .hm-node-ico{background:var(--ref-soft);color:var(--ref)}
+.hm-node.act,.hm-node.sel{border-color:var(--ref)}
+.hm-node.act{box-shadow:0 0 0 3px var(--ref-soft),var(--shadow-sm)}
+.hm-node.st-out.done .hm-node-ico{background:var(--good-soft);color:var(--good)}
+.hm-flow-info{padding:20px 24px;border-top:1px solid var(--line);display:grid;grid-template-columns:220px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:32px;row-gap:4px;align-items:start;min-height:104px}
+.hm-flow-info .hm-info-k{grid-column:1;grid-row:1}.hm-flow-info h3{grid-column:1;grid-row:2}.hm-flow-info>p{grid-column:2;grid-row:1 / span 2}.hm-flow-info .link-arrow{grid-column:3;grid-row:1 / span 2;align-self:center}
+.hm-flow-info .hm-info-tools{grid-column:2;grid-row:3}
+.hm-info-k{font:400 12px var(--f-mono);color:var(--muted)}
+.hm-flow-info h3{font:500 22px/1.2 var(--f-serif);letter-spacing:-.01em;margin:0}
+.hm-flow-info p{margin:0;color:var(--ink-2);font-size:14px;line-height:1.6}
+.hm-info-tools{display:grid;gap:2px}
+.hm-info-tools span{font-size:12px;color:var(--muted)}
+.hm-flow-cap{margin:0;padding:12px 16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2);min-height:48px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-flow-cap .mono{color:var(--muted);font-size:13px}
+.hm-msg{font:500 13px var(--f-mono);color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.link-arrow{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--ref);font-weight:500;font-size:15px;padding:8px 0}
+.link-arrow:hover{color:var(--ref-hover)}
+
+/* feature rows */
+.hm-feat{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:72px;align-items:center;padding:64px 0;border-top:1px solid var(--line)}
+.hm-feat:first-of-type{border-top:0;padding-top:16px}
+.hm-feat.flip .hm-feat-text{order:2}
+.hm-num{display:block;font:400 13px var(--f-mono);color:var(--muted);margin-bottom:16px}
+.hm-feat h3{font:500 clamp(26px,2.6vw,34px)/1.12 var(--f-serif);letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+.hm-feat-text>p{font-size:16px;line-height:1.65;color:var(--ink-2);margin:0 0 24px}
+.hm-facts{margin:0 0 20px;display:grid}
+.hm-facts div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.hm-facts dt{font-size:13px;color:var(--muted)}
+.hm-facts dd{margin:0;font-size:14px;line-height:1.55;color:var(--ink)}
+.hm-feat-vis{padding:40px;border-radius:24px;background-color:var(--raised);background-image:radial-gradient(circle at 1px 1px,var(--dot) 1px,transparent 0);background-size:20px 20px}
+.hm-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-md);overflow:hidden}
+.hm-card-bar{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-bottom:1px solid var(--line);font-weight:500;font-size:14px}
+.hm-card-bar .mono{font-weight:500;font-size:13px;color:var(--ink-2)}
+.hm-lvl{font-size:12px;font-weight:400;color:var(--val-stroke)}
+.hm-pre{margin:0;padding:16px;background:var(--code-bg);font:500 14px/1.9 var(--f-mono);color:var(--ink);white-space:pre;overflow-x:auto;border-bottom:1px solid var(--line)}
+.hm-pre .ln{display:inline-block;width:28px;color:var(--muted);font-weight:400}
+.hm-pre .ln.is-next{color:var(--ref)}
+.hm-pre .s{color:var(--str)}
+.hm-q{margin:0;padding:16px 16px 12px;font-size:15px;font-weight:500}
+.hm-opts{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
+.hm-opts button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 14px var(--f-mono);height:40px;padding:0 14px;border-radius:8px;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.hm-opts button:hover{background:var(--raised)}
+.hm-opts button.right{border-color:var(--good);background:var(--good-soft);color:var(--good)}
+.hm-opts button.wrong{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
+.hm-why{margin:0;padding:12px 16px 16px;min-height:64px;font-size:14px;line-height:1.55;color:var(--ink-2)}
+.hm-judge-res{padding:0 16px}
+.hm-judge-res:empty{display:none}
+.hm-verdict{margin:16px 0 8px;font-weight:500;font-size:16px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.hm-verdict span{font-weight:400;font-size:13px;color:var(--muted)}
+.hm-verdict.good{color:var(--good)}.hm-verdict.bad{color:var(--bad)}
+.hm-judge-res ul{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px}
+.hm-judge-res li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:2px 8px;padding:8px 12px;border-radius:8px;font-size:13px}
+.hm-judge-res li.pass{background:var(--good-soft)}.hm-judge-res li.fail{background:var(--bad-soft)}
+.hm-res{font-weight:500;grid-row:span 2}
+.pass .hm-res{color:var(--good)}.fail .hm-res{color:var(--bad)}
+.hm-judge-res code{font:500 13px var(--f-mono);color:var(--ink);overflow-wrap:anywhere}
+.hm-exp{font:400 12px var(--f-mono);color:var(--ink-2)}
+.hm-judge-ctl{display:flex;gap:8px;padding:12px 16px 16px;align-items:center}
+.hm-judge-ctl .btn{height:40px}
+.hm-sdlist ul{list-style:none;margin:0;padding:4px 0}
+.hm-sdlist li button{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:12px;align-items:center;width:100%;min-height:48px;border:0;background:transparent;text-align:left;padding:0 16px;transition:background-color .15s var(--ease)}
+.hm-sdlist li+li button{border-top:1px solid var(--line)}
+.hm-sdlist li button:hover{background:var(--raised)}
+.hm-sdlist .t{font-weight:500;font-size:14px}
+.hm-sdlist .like{font-size:13px;color:var(--muted)}
+.hm-sdlist .lvl{font:400 12px var(--f-mono);text-align:right}
+.lv-easy{color:var(--good)}.lv-medium{color:var(--val-stroke)}.lv-hard{color:var(--bad)}
+.hm-sdlist .more button{display:flex;gap:8px;color:var(--ref);font-weight:500;font-size:14px}
+
+/* how a lesson goes: four beats on one ink wire */
+.hm-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.hm-steps li{position:relative;padding-top:56px}
+.hm-steps li:not(:last-child)::before{content:"";position:absolute;top:19px;left:48px;right:-16px;height:1.5px;background:var(--ref);transform-origin:left;transform:scaleX(1);transition:transform .7s var(--ease)}
+.hm-steps.reveal:not(.in) li::before{transform:scaleX(0)}
+.hm-steps li:nth-child(2)::before{transition-delay:.15s}.hm-steps li:nth-child(3)::before{transition-delay:.3s}
+.hm-dot{position:absolute;top:0;left:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--ref);background:var(--surface);color:var(--ref);font:500 14px var(--f-mono)}
+.hm-steps h3{font:500 18px var(--f-body);margin:0 0 8px}
+.hm-steps p{margin:0;color:var(--ink-2);font-size:14px;line-height:1.6}
+
+/* use cases */
+.hm-uses{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:start}
+.hm-use-list{display:grid;gap:4px}
+.hm-use-list button{text-align:left;border:1px solid transparent;background:transparent;color:var(--ink-2);font:500 17px/1.35 var(--f-body);padding:16px 20px;border-radius:12px;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
+.hm-use-list button:hover{color:var(--ink);background:var(--raised)}
+.hm-use-list button[aria-selected="true"]{color:var(--ink);background:var(--surface);border-color:var(--line);box-shadow:inset 3px 0 0 var(--ref),var(--shadow-sm)}
+.hm-use-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:32px;display:flex;flex-direction:column;align-items:flex-start;gap:20px;min-height:100%}
+.hm-use-how{margin:0;font-size:17px;line-height:1.6;color:var(--ink)}
+.hm-route{list-style:none;margin:0;padding:0;display:grid;gap:0;position:relative;width:100%}
+.hm-route::before{content:"";position:absolute;left:15px;top:20px;bottom:20px;width:1.5px;background:var(--ref)}
+.hm-route li{position:relative;display:flex;align-items:center;gap:16px;min-height:40px;font-size:15px}
+.hm-route .mono{position:relative;width:32px;height:28px;flex:none;display:grid;place-items:center;font-size:12px;color:var(--ref);background:var(--surface);border:1.5px solid var(--ref);border-radius:6px}
+.hm-route li:has(.mono:not(:empty)) .mono{width:auto;min-width:32px;padding:0 6px}
+.hm-use-out{margin:0;font-size:14px;color:var(--muted)}
+
+/* course map, trust */
 /* levels */
 .levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .level-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 0 8px;overflow:hidden}
@@ -181,41 +342,129 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 .book-row b{display:block;font-weight:500;font-size:14px}
 .book-row .by{color:var(--muted);font-size:13px}
 .book-row p{margin:2px 0 0;color:var(--ink-2);font-size:13px}
-/* call to action */
-.cta-band{margin:96px 0 0;border:1px solid var(--line);border-radius:16px;padding:40px;display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface)}
-.cta-band h2{font:500 clamp(24px,2.8vw,32px)/1.15 var(--f-serif);letter-spacing:-.01em;margin:0 0 8px}
-.cta-band p{margin:0;color:var(--ink-2);font-size:15px;max-width:46ch}
-.cta-actions{display:flex;gap:12px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-block:1px solid var(--line);margin-bottom:24px}
+.stat{display:flex;flex-direction:column;gap:4px;padding:28px 24px}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat b{font:500 48px/1 var(--f-serif);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:14px}
+
+/* final call to action */
+.hm-final{margin-top:128px;border-top:1px solid var(--line);padding:96px 0}
+.hm-final-in{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:48px;align-items:center}
+.hm-final h2{font:500 clamp(36px,4.6vw,60px)/1.04 var(--f-serif);letter-spacing:-.03em;margin:0 0 16px;text-wrap:balance}
+.hm-final p{margin:0 0 28px;font-size:17px;color:var(--ink-2);max-width:40ch;line-height:1.6}
+.hm-final .cta-band{margin:24px 0 0;font-size:14px;color:var(--muted)}
+.link-inline{border:0;background:transparent;padding:0;color:var(--ref);font-weight:500;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ref) 35%,transparent);text-underline-offset:3px}
+.link-inline:hover{text-decoration-color:currentColor}
+.hm-final-art{width:100%;height:auto}
+.fa-name rect{fill:var(--surface);stroke:var(--ref);stroke-width:1.5}
+.fa-name text{fill:var(--ref);font:500 16px var(--f-mono);text-anchor:middle}
+.fa-obj rect{fill:var(--val-bg);stroke:var(--val-stroke);stroke-width:1.5}
+.fa-obj text{fill:var(--ink);font:500 15px var(--f-mono);text-anchor:middle}
+.fa-wire{fill:none;stroke:var(--ref);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset .8s var(--ease)}
+.fa-wire.w2{stroke-dasharray:.02 .02;stroke:var(--muted)}
+.hm-final-in.reveal:not(.in) .fa-wire:not(.w2){stroke-dashoffset:1}
+.fa-obj.o2 rect{fill:var(--surface);stroke:var(--muted);stroke-dasharray:4 4}
+
 /* footer */
-.foot{margin-top:80px;border-top:1px solid var(--line);padding:40px 0 calc(40px + env(safe-area-inset-bottom,0px))}
-.foot-in{display:grid;grid-template-columns:2fr 1fr 1fr;gap:32px}
-.foot-brand{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center}
+.foot{border-top:1px solid var(--line);padding:48px 0 calc(48px + env(safe-area-inset-bottom,0px));background:var(--surface)}
+.foot-in{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:32px}
+.foot-brand{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;align-self:start}
 .foot-brand b{font:600 16px var(--f-body)}
 .foot-brand p{grid-column:1 / -1;color:var(--muted);margin:8px 0 0;max-width:40ch}
-.foot-col h4{font:400 13px var(--f-body);color:var(--muted);margin:0 0 8px}
-.foot-col button{display:block;border:0;background:transparent;padding:4px 0;color:var(--ink);font-size:14px}
+.foot-col h3{font:400 13px var(--f-body);color:var(--muted);margin:0 0 8px}
+.foot-col button{display:block;border:0;background:transparent;padding:6px 0;color:var(--ink);font-size:14px;transition:color .15s var(--ease)}
 .foot-col button:hover{color:var(--ref)}
+
+/* scroll reveal: one short rise, once */
+.reveal{transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.reveal:not(.in){opacity:0;transform:translateY(12px)}
+
+/* responsive */
+@media (max-width:1100px){
+  .hm-hero-top{grid-template-columns:1fr;gap:28px;align-items:start}
+  .hm-feat{gap:48px}
+}
 @media (max-width:960px){
-  .hero-band{padding:64px 0}
-  .hero{grid-template-columns:1fr;gap:48px}.hero-visual{max-width:560px}
+  body[data-mode="home"] .hnav button{padding:0 8px}
   .levels,.books{grid-template-columns:1fr}
-  .habits{grid-template-columns:1fr 1fr;row-gap:24px}
-  .habit:nth-child(3){padding-left:0;border-left:0}
+  .hm-feat,.hm-feat.flip{grid-template-columns:1fr;gap:32px}
+  .hm-feat.flip .hm-feat-text{order:0}
+  .hm-steps{grid-template-columns:1fr 1fr;row-gap:40px}
+  .hm-steps li:nth-child(2)::before{display:none}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat:nth-child(3){border-left:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .hm-final-in{grid-template-columns:1fr}.hm-final-art{max-width:320px}
+  .foot-in{grid-template-columns:1fr 1fr 1fr}.foot-brand{grid-column:1 / -1}
 }
-@media (max-width:640px){
-  .hero-visual{padding:16px}
+@media (max-width:860px){
+  body[data-mode="home"] .hnav-menu{display:grid}
+  body[data-mode="home"] .hnav{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;margin:0;flex-direction:column;gap:2px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-md)}
+  body[data-mode="home"].menu-open .hnav{display:flex;animation:hm-menu .18s var(--ease) both}
+  body[data-mode="home"] .hnav button{height:44px;text-align:left;padding:0 12px;font-size:15px}
+  body[data-mode="home"] .hnav .hnav-m{display:block}
+  body[data-mode="home"] #acct .link-btn{display:none}
+  .hm-flow-info{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  .hm-node{width:min(260px,calc(100% - 48px))}
+  .hm-uses{grid-template-columns:1fr}
+  .hm-use-list{display:flex;overflow-x:auto;gap:8px;scrollbar-width:none;margin:0 -4px;padding:4px}
+  .hm-use-list button{flex:none;max-width:260px;font-size:15px;padding:12px 16px;border-color:var(--line)}
+}
+@keyframes hm-menu{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (max-width:720px){
   .home-in{padding-inline:max(16px,env(safe-area-inset-left,0px))}
-  .hero-band{padding:48px 0}.hero h1{font-size:40px}.lede{font-size:16px}
-  .hero-cta .big{flex:1 1 auto}
-  .demo-code{font-size:14px}
-  .habits{grid-template-columns:1fr;border-top:0}
-  .habit,.habit+.habit{padding:16px 0 0;border-left:0;border-top:1px solid var(--line)}
-  .sec-head{margin-top:64px}
-  .cta-band{padding:24px}
-  .foot-in{grid-template-columns:1fr 1fr}.foot-brand{grid-column:1 / -1}
+  body[data-mode="home"] .top{top:8px;width:calc(100% - 16px);padding:8px 8px 8px 12px;gap:8px}
+  .hm-hero{padding:104px 0 64px}
+  .hm-h1{font-size:clamp(38px,11vw,52px);letter-spacing:-.03em}
+  .hm-lede{font-size:16px}
+  .hm-hero-top{margin-bottom:40px}
+  .hm-cta .big{flex:1 1 auto}
+  .hm-stage{border-radius:16px}
+  .hm-stage-body{grid-template-columns:1fr}
+  .hm-code{border-right:0;border-bottom:1px solid var(--line);padding:12px 8px}
+  .hm-line{height:34px;font-size:14px}
+  .hm-mem{padding:12px 8px}
+  .hm-stage-foot{flex-direction:column;align-items:stretch;gap:12px;padding:16px}
+  .hm-ctl .btn{flex:1}
+  .hm-demo-tag{display:none}
+  .hm-sec{padding-top:88px}
+  .hm-head{margin-bottom:28px}
+  .hm-head p{font-size:16px}
+  .hm-flow-bar{flex-wrap:wrap}
+  .hm-flow-bar .seg-tabs{order:0;width:100%}
+  .hm-flow-bar .seg-tabs button{flex:1;padding:0 6px;font-size:13px}
+  .hm-flow-clock{margin-left:0}
+  #flow-play{margin-left:auto}
+  .hm-feat{padding:48px 0}
+  .hm-feat-vis{padding:16px;border-radius:20px}
+  .hm-facts div{grid-template-columns:1fr;gap:2px}
+  .hm-steps{grid-template-columns:1fr;row-gap:28px}
+  .hm-steps li{padding:0 0 0 60px;min-height:40px}
+  .hm-steps li::before{display:none}
+  .hm-steps li:not(:last-child)::after{content:"";position:absolute;left:19px;top:44px;bottom:-24px;width:1.5px;background:var(--ref)}
+  .hm-use-panel{padding:20px}
+  .stat{padding:20px 16px}.stat b{font-size:36px}
+  .hm-final{margin-top:88px;padding:64px 0}
+  .hm-final .hm-cta .big{flex:1 1 auto}
+  .foot-in{grid-template-columns:1fr 1fr}
+  .hm-sdlist li button{grid-template-columns:minmax(0,1fr) 56px}.hm-sdlist .like{display:none}
 }
-@media (prefers-reduced-motion: reduce){.tb,.newcell,.dl{transition:none}}
+@media (max-width:400px){
+  body[data-mode="home"] .brand-name{display:none}
+  body[data-mode="home"] #acct .btn-primary.sm{white-space:nowrap}
+}
+@media (max-width:360px){
+  .hm-h1{font-size:34px}
+  .hm-count{display:none}
+  .hm-judge-ctl{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion: reduce){
+  .rise,.hm-ink,.hm-link path.draw,body[data-mode="home"].menu-open .hnav{animation:none}
+  .reveal,.reveal:not(.in){opacity:1;transform:none;transition:none}
+  .hm-steps li::before,.fa-wire,.p-wire path,#demo-svg [data-at]{transition:none}
+  .hm-steps.reveal:not(.in) li::before{transform:none}
+  .home{scroll-behavior:auto}
+}
 
 /* header account */
 .acct{display:flex;align-items:center;gap:8px;position:relative}
@@ -1122,6 +1371,13 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
 <div class="app" id="app">
   <header class="top">
     <button type="button" class="brand" id="brand-home" title="Home" aria-label="Learners Room home"><span class="brand-mark">{}</span><span class="brand-name">Learners Room</span></button>
+    <nav class="hnav" id="hnav" aria-label="Site">
+      <button type="button" data-nav="lesson">Lessons</button>
+      <button type="button" data-nav="practice">Practice</button>
+      <button type="button" data-nav="design">System Design</button>
+      <button type="button" data-nav="map">Course map</button>
+      <button type="button" class="hnav-m" data-go="login">Log in</button>
+    </nav>
     <div class="tabs" role="tablist" aria-label="Language">
       <button class="tab" role="tab" id="tab-py" data-lang="py">Python</button>
       <button class="tab" role="tab" id="tab-java" data-lang="java">Java</button>
@@ -1135,74 +1391,205 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
     <button type="button" class="ghost" id="pr-blank" title="Open an empty editor to write your own code"><span class="long">Blank editor</span><span class="short">Blank</span></button>
     <div class="acct" id="acct"></div>
     <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+    <button type="button" class="hnav-menu" id="hnav-menu" aria-label="Menu" aria-expanded="false" aria-controls="hnav"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="trophies" title="Trophies earned" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span id="trophy-count">0</span></div>
   </header>
 
 
   <section class="home" id="home" hidden aria-label="Home">
-    <div class="hero-band">
-      <div class="home-in hero">
-        <div class="hero-text">
-          <h1>Watch Python and Java run, <span class="hl">one line at a time</span></h1>
-          <p class="lede">Learners Room runs real code step by step in your browser. You see every name, list and object change, predict what happens next, and read a plain-English explanation of each line.</p>
-          <div class="hero-cta">
-            <button class="btn-primary big" id="home-py">Start Python</button>
-            <button class="btn-quiet big" id="home-java">Start Java <span class="tag">preview</span></button>
-            <button class="btn-quiet big" id="home-sd">System design</button>
-          </div>
-          <button class="continue" id="home-continue" hidden></button>
-        </div>
-        <div class="hero-visual"><div class="desk" aria-hidden="true"></div>
-          <div class="win" id="demo" data-step="1">
-            <div class="win-bar"><span class="win-file">aliasing.py</span><span class="win-step" aria-live="polite">Line <b id="demo-n">1</b> of 3</span></div>
-            <div class="demo-code" aria-label="Example program"><div class="dl" data-l="1"><span class="n">1</span><span class="kv">a</span> = [<span class="nu">1</span>, <span class="nu">2</span>]</div><div class="dl" data-l="2"><span class="n">2</span><span class="kv">b</span> = a</div><div class="dl" data-l="3"><span class="n">3</span><span class="kv">b</span>.append(<span class="nu">3</span>)</div></div>
-            <div class="demo-stage">
-              <svg class="demo-svg" viewBox="0 0 340 150" role="img" aria-label="Memory diagram: names on the left point at a list on the right">
-                <defs><marker id="dm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="dm-head"/></marker></defs>
-                <text class="dm-zone" x="12" y="14">Names</text><text class="dm-zone" x="152" y="14">Objects</text>
-                <g class="dtag"><rect x="12" y="30" width="52" height="32" rx="8"/><text x="38" y="51">a</text></g>
-                <path class="dm-edge" d="M64,46 C104,46 116,72 150,76" marker-end="url(#dm)"/>
-                <g class="dtag tb"><rect x="12" y="102" width="52" height="32" rx="8"/><text x="38" y="123">b</text></g>
-                <path class="dm-edge tb" d="M64,118 C104,118 116,94 150,88" marker-end="url(#dm)"/>
-                <g class="cells"><rect x="152" y="62" width="44" height="40" rx="8"/><text x="174" y="87">1</text><rect x="200" y="62" width="44" height="40" rx="8"/><text x="222" y="87">2</text></g>
-                <g class="cells newcell"><rect x="248" y="62" width="44" height="40" rx="8"/><text x="270" y="87">3</text></g>
-                <text class="dm-idx" x="174" y="118">0</text><text class="dm-idx" x="222" y="118">1</text><text class="dm-idx newcell" x="270" y="118">2</text>
-              </svg>
+    <div class="hm-hero dotgrid">
+      <div class="home-in">
+        <div class="hm-hero-top">
+          <h1 class="hm-h1">See what every line of your code <span class="hm-ink">actually does</span></h1>
+          <div class="hm-hero-side rise">
+            <p class="hm-lede">Learners Room runs real Python in your browser and draws every name, list and object the moment it changes. Guess the next line, read why it happened, then prove it on checked problems and system design interviews.</p>
+            <div class="hm-cta">
+              <button class="btn-primary big" id="home-py">Start the Python course<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+              <button class="btn-quiet big" id="home-sd">Try System Design</button>
             </div>
-            <p class="demo-say" id="demo-say">Python builds a list holding 1 and 2, and the name a points at it.</p>
-            <div class="demo-ctl"><button type="button" class="btn" id="demo-back" aria-label="Back one line">Back</button><button type="button" class="btn primary" id="demo-next">Run line 2</button></div>
+            <button class="continue" id="home-continue" hidden></button>
+          </div>
+        </div>
+
+        <div class="hm-stage rise" id="demo" data-step="1">
+          <div class="hm-stage-bar">
+            <div class="hm-files" role="tablist" aria-label="Example programs" id="demo-files"></div>
+            <span class="hm-demo-tag">Demo of the lesson player</span>
+          </div>
+          <div class="hm-stage-body">
+            <div class="hm-code" id="demo-code" aria-label="Example program"></div>
+            <div class="hm-mem dotgrid">
+              <svg class="hm-mem-svg" id="demo-svg" viewBox="0 0 420 250" role="img" aria-label="Memory diagram"></svg>
+            </div>
+            <svg class="hm-link" id="demo-link" aria-hidden="true"><path pathLength="1"/></svg>
+          </div>
+          <div class="hm-stage-foot">
+            <p class="hm-say" id="demo-say" aria-live="polite"></p>
+            <div class="hm-ctl">
+              <span class="hm-count" id="demo-count"></span>
+              <button type="button" class="btn" id="demo-back" aria-label="Back one line">Back</button>
+              <button type="button" class="btn primary" id="demo-next">Run line 2</button>
+            </div>
           </div>
         </div>
       </div>
     </div>
-
-    <div class="stats home-in" id="home-stats"></div>
 
     <div class="home-in">
-      <div class="sec-head"><h2>How a lesson goes</h2><p class="sec-sub">Every lesson follows the same rhythm, so you always know what to do next.</p></div>
-      <div class="habits">
-        <article class="habit"><h3>Watch it run</h3><p>The program runs one line at a time. Names, lists, objects and call frames are drawn the moment they change.</p></article>
-        <article class="habit"><h3>Predict first</h3><p>Before the key line runs, you make a guess. Then you see whether you were right, and exactly why.</p></article>
-        <article class="habit"><h3>Read every step</h3><p>A plain-English explanation of each line, next to code, pseudocode, a flowchart and a decision tree.</p></article>
-        <article class="habit"><h3>Practice right here</h3><p>Problems for every topic, checked by tests as you go. Step through your answer, or the solution, and watch it run.</p></article>
-      </div>
+      <section class="hm-sec" aria-labelledby="flow-h">
+        <div class="hm-head">
+          <h2 id="flow-h">One idea, followed all the way through</h2>
+          <p>Pick a room and press play. Each box is a real part of Learners Room. Click any box to see what it does and open it.</p>
+        </div>
+        <div class="hm-flow" id="flow">
+          <div class="hm-flow-bar">
+            <div class="seg-tabs" role="tablist" aria-label="Rooms" id="flow-tabs">
+              <button role="tab" data-flow="lesson">Lessons</button>
+              <button role="tab" data-flow="practice">Practice</button>
+              <button role="tab" data-flow="design">System Design</button>
+            </div>
+            <span class="hm-flow-clock" id="flow-clock" aria-live="polite"></span>
+            <button type="button" class="btn" id="flow-play"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Replay</span></button>
+          </div>
+          <div class="hm-flow-body">
+            <div class="hm-flow-canvas dotgrid" id="flow-canvas">
+              <div class="hm-stages" id="flow-stages" aria-hidden="true"><span>Input</span><span>Processing</span><span>Output</span></div>
+              <svg class="hm-wires" id="flow-wires" aria-hidden="true"></svg>
+              <div class="hm-nodes" id="flow-nodes"></div>
+            </div>
+            <aside class="hm-flow-info" id="flow-info" aria-live="polite"></aside>
+          </div>
+          <p class="hm-flow-cap" id="flow-cap"></p>
+        </div>
+      </section>
 
-      <div class="sec-head"><h2>From your first variable to design patterns</h2><p class="sec-sub" id="home-lang"></p></div>
-      <div class="levels" id="home-levels"></div>
+      <section class="hm-sec" aria-labelledby="feat-h">
+        <div class="hm-head"><h2 id="feat-h">Three rooms, one way of learning</h2><p>Lessons explain the idea, Practice checks you can use it, and System Design scales it up to a whole architecture.</p></div>
 
-      <div class="sec-head"><h2>The books behind each course</h2><p class="sec-sub">Each topic follows a classic text, so what you learn here lines up with what you read there.</p></div>
-      <div class="books" id="home-books"></div>
+        <article class="hm-feat">
+          <div class="hm-feat-text">
+            <span class="hm-num">01</span>
+            <h3>Lessons that run the code in front of you</h3>
+            <p>Most beginners get stuck because they can't see what the computer is holding. Every lesson runs a short real program one line at a time and draws its names, objects and call frames as they change.</p>
+            <dl class="hm-facts">
+              <div><dt>How</dt><dd>Step forward and back, then switch between code, pseudocode, a flowchart and a decision tree</dd></div>
+              <div><dt>Why it sticks</dt><dd>Before the key line runs you commit to a guess, and the lesson shows exactly why you were right or wrong</dd></div>
+            </dl>
+            <button class="link-arrow" id="feat-lessons">Open the first lesson<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="hm-feat-vis">
+            <div class="hm-card hm-predict" id="predict">
+              <div class="hm-card-bar"><span class="mono">shopping.py</span><span class="hm-demo-tag">Demo</span></div>
+              <pre class="hm-pre"><span class="ln">1</span>basket = [<span class="s">"tea"</span>]
+<span class="ln">2</span>trip = basket
+<span class="ln">3</span>trip.append(<span class="s">"milk"</span>)
+<span class="ln is-next">4</span>print(basket)</pre>
+              <p class="hm-q">Before line 4 runs, what will it print?</p>
+              <div class="hm-opts" role="group" aria-label="Your guess">
+                <button type="button" data-a="0">['tea']</button>
+                <button type="button" data-a="1">['tea', 'milk']</button>
+                <button type="button" data-a="2">An error</button>
+              </div>
+              <p class="hm-why" id="predict-why" aria-live="polite"></p>
+            </div>
+          </div>
+        </article>
 
-      <div class="cta-band">
-        <div><h2>Save your progress as you learn</h2><p>Create a free account to keep your trophies and pick up where you left off.</p></div>
-        <div class="cta-actions"><button class="btn-primary big" data-go="signup">Create free account</button><button class="btn-quiet big" id="home-try">Try a lesson first</button></div>
-      </div>
+        <article class="hm-feat flip">
+          <div class="hm-feat-text">
+            <span class="hm-num">02</span>
+            <h3>Practice problems that are checked as you go</h3>
+            <p>Reading code is not the same as writing it. Every topic has its own problems with tests. Run checks the examples, Submit checks every test including hidden ones, and Step through replays your answer, or the solution, in the debugger.</p>
+            <dl class="hm-facts">
+              <div><dt>How</dt><dd>Description, hints that open one at a time, and a full solution with the idea behind it</dd></div>
+              <div><dt>Why it sticks</dt><dd>When a test fails you see the expected value next to yours, then you can step through to find out why</dd></div>
+            </dl>
+            <button class="link-arrow" id="feat-practice">Browse the problems<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="hm-feat-vis">
+            <div class="hm-card hm-judge" id="judge" data-state="idle">
+              <div class="hm-card-bar"><span>Two sum</span><span class="hm-lvl">Medium</span><span class="hm-demo-tag">Demo</span></div>
+              <pre class="hm-pre" id="judge-code"></pre>
+              <div class="hm-judge-res" id="judge-res" aria-live="polite"></div>
+              <div class="hm-judge-ctl"><button type="button" class="btn" id="judge-swap">Use the solution</button><span class="spacer"></span><button type="button" class="btn" id="judge-run">Run</button><button type="button" class="btn primary" id="judge-submit">Submit</button></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="hm-feat">
+          <div class="hm-feat-text">
+            <span class="hm-num">03</span>
+            <h3>System Design you can watch, break and explain</h3>
+            <p>Interview questions like "design a URL shortener" are hard to practise from text alone. Each problem replays requests hop by hop through the architecture, timing every trip, and then hands you the controls.</p>
+            <dl class="hm-facts">
+              <div><dt>How</dt><dd>Run it yourself: raise traffic, add servers, turn the cache off or kill a server and watch latency, errors and cost</dd></div>
+              <div><dt>Why it sticks</dt><dd>An interview walkthrough covers requirements, API, design, deep dives and a time plan for the real conversation</dd></div>
+            </dl>
+            <button class="link-arrow" id="feat-design">See every problem<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="hm-feat-vis">
+            <div class="hm-card hm-sdlist">
+              <div class="hm-card-bar"><span>System Design problems</span><span class="mono" id="sd-count"></span></div>
+              <ul id="sd-list"></ul>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="hm-sec" aria-labelledby="how-h">
+        <div class="hm-head"><h2 id="how-h">How a lesson goes</h2><p>Every lesson follows the same four beats, so you always know what to do next.</p></div>
+        <ol class="hm-steps" id="how">
+          <li><span class="hm-dot">1</span><h3>Watch it run</h3><p>The program runs one line at a time. Names, lists, objects and call frames are drawn the moment they change.</p></li>
+          <li><span class="hm-dot">2</span><h3>Predict first</h3><p>Before the key line runs, you make a guess. Then you see whether you were right, and exactly why.</p></li>
+          <li><span class="hm-dot">3</span><h3>Read every step</h3><p>A plain-English explanation of each line, next to code, pseudocode, a flowchart and a decision tree.</p></li>
+          <li><span class="hm-dot">4</span><h3>Practice right here</h3><p>Problems for every topic, checked by tests. Step through your answer, or the solution, and earn the trophy.</p></li>
+        </ol>
+      </section>
+
+      <section class="hm-sec" aria-labelledby="use-h">
+        <div class="hm-head"><h2 id="use-h">Start from where you are stuck</h2><p>Pick the sentence that sounds like you. Each one opens a real place in the course.</p></div>
+        <div class="hm-uses">
+          <div class="hm-use-list" role="tablist" aria-label="Situations" id="use-tabs"></div>
+          <div class="hm-use-panel" role="tabpanel" id="use-panel" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="hm-sec" id="map" aria-labelledby="map-h">
+        <div class="hm-head hm-head-row"><div><h2 id="map-h">From your first variable to design patterns</h2><p id="home-lang"></p></div><div class="seg-tabs" role="tablist" aria-label="Course language" id="map-lang"><button role="tab" data-lang="py">Python</button><button role="tab" data-lang="java">Java preview</button></div></div>
+        <div class="levels" id="home-levels"></div>
+      </section>
+
+      <section class="hm-sec" aria-labelledby="trust-h">
+        <div class="hm-head"><h2 id="trust-h">What's inside, counted from the course itself</h2><p>Each topic follows a classic text, so what you learn here lines up with what you read there.</p></div>
+        <div class="stats" id="home-stats"></div>
+        <div class="books" id="home-books"></div>
+      </section>
     </div>
+
+    <section class="hm-final dotgrid" aria-labelledby="final-h">
+      <div class="home-in hm-final-in">
+        <div>
+          <h2 id="final-h">Watch your first line of Python run</h2>
+          <p>Nothing to install. Open a lesson, press Run line, and watch Python build the picture.</p>
+          <div class="hm-cta"><button class="btn-primary big" id="home-try">Start lesson 1<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="btn-quiet big" id="home-java">Try the Java preview</button></div>
+          <p class="cta-band">Want to keep your trophies? <button class="link-inline" data-go="signup">Create a free account</button></p>
+        </div>
+        <svg class="hm-final-art" viewBox="0 0 320 180" aria-hidden="true">
+          <g class="fa-name"><rect x="8" y="64" width="72" height="44" rx="10"/><text x="44" y="92">you</text></g>
+          <path class="fa-wire" d="M80,86 C150,86 150,40 214,40" pathLength="1"/>
+          <path class="fa-wire w2" d="M80,86 C150,86 150,132 214,132" pathLength="1"/>
+          <g class="fa-obj"><rect x="216" y="20" width="96" height="40" rx="8"/><text x="264" y="45">python</text></g>
+          <g class="fa-obj o2"><rect x="216" y="112" width="96" height="40" rx="8"/><text x="264" y="137">java</text></g>
+        </svg>
+      </div>
+    </section>
+
     <footer class="foot">
       <div class="home-in foot-in">
         <div class="foot-brand"><span class="brand-mark">{}</span><b>Learners Room</b><p>Interactive Python and Java lessons that show what your code is really doing.</p></div>
-        <div class="foot-col"><h4>Learn</h4><button data-foot="py">Python course</button><button data-foot="java">Java course</button><button data-foot="practice">Practice editor</button><button data-foot="design">System design</button></div>
-        <div class="foot-col"><h4>Account</h4><button data-go="login">Log in</button><button data-go="signup">Sign up</button></div>
+        <div class="foot-col"><h3>Learn</h3><button data-foot="py">Python course</button><button data-foot="java">Java preview</button><button data-foot="map">Course map</button></div>
+        <div class="foot-col"><h3>Practise</h3><button data-foot="practice">Practice problems</button><button data-foot="blank">Blank editor</button><button data-foot="design">System Design</button></div>
+        <div class="foot-col"><h3>Account</h3><button data-go="login">Log in</button><button data-go="signup">Sign up</button></div>
       </div>
     </footer>
   </section>
@@ -3188,17 +3575,8 @@ function countUp(el, to){
 function renderHome(){
   const C = CURRICULUM[lang], B = BUILT[lang];
   const nLessons = ALL_LESSONS[lang].length;
-  const nTopics = C.filter(t=>(B[t.n]||[]).length).length;
-  const nPred = 3 + (lang==='py' ? Object.values(TL_LESSONS).reduce((n,l)=>n + (l.predict ? 1 : 0) + (l.variants||[]).length + (l.check ? 1 : 0), 0) : 0);
-  const nProb = lang==='py' ? Object.values(PROBLEMS).reduce((c,ps)=>c+ps.length,0) : 0;
-  const nSolved = lang==='py' ? Object.values(PROBLEMS).flat().filter(p=>isSolved(p.id)).length : 0;
-  const won = ALL_LESSONS[lang].filter(id=>hasTrophy(lang,id)).length;
-  const hc = $('#hero-count'); if(hc) hc.textContent = ALL_LESSONS.py.length;
-  const stats = Auth.user ? [[won,'trophies earned'],[nSolved,'problems solved'],[nLessons,L[lang].name+' lessons'],[nProb,'practice problems']]
-                          : [[nLessons,L[lang].name+' lessons'],[nTopics,'topics'],[nProb,'practice problems'],[nPred,'predictions to make']];
-  $('#home-stats').innerHTML = stats.map(([n,t])=>`<div class="stat"><b data-n="${n}">${n}</b><span>${esc(t)}</span></div>`).join('');
-  $('#home-stats').querySelectorAll('b[data-n]').forEach(b=> countUp(b, +b.dataset.n));
-  $('#home-lang').textContent = `${nLessons} ${L[lang].name} lessons across ${C.length} topics. Pick any topic to start, or switch language with the tabs at the top.`;
+  $('#home-lang').textContent = `${nLessons} ${L[lang].name} lessons across ${C.length} topics. Pick any topic to start.`;
+  document.querySelectorAll('#map-lang [data-lang]').forEach(b=> b.setAttribute('aria-selected', b.dataset.lang===lang));
   const levels = [...new Set(C.map(t=>t.level))];
   $('#home-levels').innerHTML = levels.map((lv,i)=>{
     const ts = C.filter(t=>t.level===lv);
@@ -3218,34 +3596,18 @@ function renderHome(){
   const last = store.get('cs.last.'+lang), cont = $('#home-continue');
   if(last && ALL_LESSONS[lang].includes(last)){ cont.hidden = false; cont.textContent = 'Continue: ' + lessonTitle(last); cont.onclick = ()=> goLesson(last); }
   else cont.hidden = true;
+  homeRefresh();
 }
 function goLesson(id){ setMode('lesson'); openLesson(id); }
 function goHome(){ setMode('home'); }
 $('#home-py').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
 $('#home-java').onclick = ()=>{ if(lang!=='java') setLang('java'); goLesson(firstLesson('java')); };
 $('#home-sd').onclick = ()=> setMode('design');
-$('#home-try').onclick = ()=> goLesson(firstLesson(lang));
-document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot; if(f==='practice'){ setMode('practice'); return; } if(f==='design'){ setMode('design'); return; } if(lang!==f) setLang(f); goLesson(firstLesson(f)); });
-
-/* The hero preview: three lines of aliasing.py, stepped once on load and then by hand. */
-(function demo(){
-  const win = $('#demo'); if(!win) return;
-  const SAY = ['Python builds a list holding 1 and 2, and the name a points at it.',
-               'b now points at the same list as a. No copy is made.',
-               'Python follows b to the list and adds 3. a sees it too, because it is the same list.'];
-  let k = 1, auto = null;
-  const show = n=>{ k = Math.max(1, Math.min(3, n)); win.dataset.step = k; $('#demo-n').textContent = k; $('#demo-say').textContent = SAY[k-1];
-    $('#demo-back').disabled = k===1; $('#demo-next').textContent = k<3 ? 'Run line '+(k+1) : 'Start over'; };
-  const stop = ()=>{ if(auto){ clearInterval(auto); auto = null; } };
-  $('#demo-next').onclick = ()=>{ stop(); show(k<3 ? k+1 : 1); };
-  $('#demo-back').onclick = ()=>{ stop(); show(k-1); };
-  show(RM ? 3 : 1);
-  if(!RM && 'IntersectionObserver' in window){
-    const io = new IntersectionObserver(es=>{ if(!es.some(e=>e.isIntersecting)) return; io.disconnect();
-      auto = setInterval(()=>{ if(k>=3) return stop(); show(k+1); }, 1800); });
-    io.observe(win);
-  }
-})();
+$('#home-try').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
+document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot;
+  if(f==='practice'){ setMode('practice'); return; } if(f==='design'){ setMode('design'); return; }
+  if(f==='blank'){ $('#pr-blank').click(); return; } if(f==='map'){ homeScrollTo('#map'); return; }
+  if(lang!==f) setLang(f); goLesson(firstLesson(f)); });
 
 /* 10-auth.js: Log in and sign up pages, the account menu, and progress sync.
    Accounts use Firebase when FIREBASE_CONFIG is set (src/config/firebase.json).
@@ -4142,6 +4504,418 @@ function plStop(){ pl.on = false; if(pl.timer){ clearInterval(pl.timer); pl.time
 
 /* Hook for the end-to-end tests. */
 window.LR_PLAY = { state: ()=>pl, model: ()=>plModel(), cfg: ()=>plCfg(), fixed: id=>plSet(id).fixed, set: r=>{ pl.rps = r; plTick(true); } };
+
+/* 14-home.js: the interactive parts of the home page.
+   Loaded last, so every data constant (lessons, problems, System Design) is ready.
+   - the floating navigation and its phone menu
+   - the hero stage: three small programs that wire names to objects line by line
+   - the workflow canvas: Lessons, Practice and System Design as connected boxes a token travels through
+   - the predict card, the practice judge replay, the System Design list and the use cases
+   Everything here is a demo of the real player: it never runs code, saves progress or calls a server. */
+var homeReady = false;
+const SVGNS = 'http://www.w3.org/2000/svg';
+const HI = {
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  play:'<path d="M7 4v16l13-8z"/>',
+  mem:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/>',
+  ask:'<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  say:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  tests:'<path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/>',
+  ok:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  step:'<path d="M6 4v16M10 4l10 8-10 8z"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  gate:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  server:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  cache:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'
+};
+const hIco = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${HI[k]||HI.server}</svg>`;
+const homeEl = ()=> $('#home');
+function homeScrollTo(sel){
+  if(mode!=='home') setMode('home');
+  const t = $(sel), h = homeEl(); if(!t || !h) return;
+  const beh = RM ? 'auto' : 'smooth';
+  /* on wide screens the home page scrolls inside #home; on phones the window scrolls */
+  if(h.scrollHeight > h.clientHeight + 1) h.scrollTo({top: t.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - 88, behavior: beh});
+  else window.scrollTo({top: t.getBoundingClientRect().top + scrollY - 80, behavior: beh});
+}
+
+/* ---------------- navigation ---------------- */
+function navGo(where){
+  closeMenu();
+  if(where==='map') return homeScrollTo('#map');
+  if(where==='lesson') return goLesson(pickLesson(lang));
+  setMode(where);
+}
+function closeMenu(){ const b = $('#hnav-menu'); if(b) b.setAttribute('aria-expanded','false'); document.body.classList.remove('menu-open'); }
+$('#hnav').addEventListener('click', e=>{ if(e.target.closest('[data-go]')) closeMenu(); });
+document.querySelectorAll('#hnav [data-nav]').forEach(b=> b.onclick = ()=> navGo(b.dataset.nav));
+$('#hnav-menu').onclick = ()=>{ const open = $('#hnav-menu').getAttribute('aria-expanded')!=='true';
+  $('#hnav-menu').setAttribute('aria-expanded', open); document.body.classList.toggle('menu-open', open);
+  if(open){ const f = $('#hnav button'); if(f) f.focus(); } };
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.body.classList.contains('menu-open')){ closeMenu(); $('#hnav-menu').focus(); } });
+document.addEventListener('click', e=>{ if(document.body.classList.contains('menu-open') && !e.target.closest('#hnav, #hnav-menu')) closeMenu(); });
+const navShade = ()=> document.body.classList.toggle('home-scrolled', Math.max(homeEl().scrollTop, scrollY) > 8);
+homeEl().addEventListener('scroll', navShade, {passive:true}); window.addEventListener('scroll', navShade, {passive:true});
+$('#feat-lessons').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
+$('#feat-practice').onclick = ()=>{ if(lang!=='py') setLang('py'); setMode('practice'); };
+$('#feat-design').onclick = ()=> setMode('design');
+document.querySelectorAll('#map-lang [data-lang]').forEach(b=> b.onclick = ()=> setLang(b.dataset.lang));
+
+/* ---------------- hero stage: names wired to objects ---------------- */
+/* Each program lists its lines, the drawing (each part appears at step `at`, and is marked as just changed at step `hot`)
+   and one step per line with the sentence the lesson player would say and the part the running line points at. */
+const DEMOS = [
+  { file:'aliasing.py', lines:['a = [1, 2]','b = a','b.append(3)'],
+    parts:[
+      {k:'name', id:'a', x:16, y:56, t:'a', at:1},
+      {k:'cells', id:'L', x:196, y:104, vals:[['1',1],['2',1],['3',3]], at:1},
+      {k:'wire', d:'M88,76 C140,76 150,118 192,122', at:1},
+      {k:'name', id:'b', x:16, y:168, t:'b', at:2, hot:2},
+      {k:'wire', d:'M88,188 C140,188 150,142 192,138', at:2, hot:2}],
+    steps:[{line:[1], to:'a', say:'Python builds a list holding 1 and 2, and the name a points at it.'},
+           {line:[2], to:'b', say:'b now points at the same list as a. No copy is made.'},
+           {line:[3], to:'b', say:'Python follows b to the list and adds 3. a sees it too, because it is the same list.'}] },
+  { file:'copying.py', lines:['a = [1, 2]','b = a.copy()','b.append(3)'],
+    parts:[
+      {k:'name', id:'a', x:16, y:44, t:'a', at:1},
+      {k:'cells', id:'A', x:196, y:42, vals:[['1',1],['2',1]], at:1},
+      {k:'wire', d:'M88,64 C130,64 150,64 192,64', at:1},
+      {k:'name', id:'b', x:16, y:172, t:'b', at:2, hot:2},
+      {k:'cells', id:'B', x:196, y:170, vals:[['1',2],['2',2],['3',3]], at:2},
+      {k:'wire', d:'M88,192 C130,192 150,192 192,192', at:2, hot:2}],
+    steps:[{line:[1], to:'a', say:'Python builds a list holding 1 and 2, and a points at it.'},
+           {line:[2], to:'b', say:'copy() builds a second list with the same values. b points at the new one.'},
+           {line:[3], to:'b', say:'Only b\'s list grows. a still shows [1, 2], because they are separate lists now.'}] },
+  { file:'counter.py', lines:['class Counter:','    count = 0','c = Counter()','c.count += 1'],
+    parts:[
+      {k:'name', id:'N', x:16, y:40, t:'Counter', w:104, at:1},
+      {k:'box', id:'K', x:196, y:24, w:200, title:'class Counter', rows:[['count','0',1]], at:1},
+      {k:'wire', d:'M120,60 C150,60 160,56 192,56', at:1},
+      {k:'name', id:'c', x:16, y:176, t:'c', at:2, hot:2},
+      {k:'box', id:'O', x:196, y:160, w:200, title:'Counter object', rows:[['count','1',3]], at:2},
+      {k:'wire', d:'M88,196 C130,196 150,192 192,192', at:2, hot:2},
+      {k:'wire', d:'M296,160 C296,140 296,124 296,104', at:2, dash:true, tag:'its class', tx:304, ty:136}],
+    steps:[{line:[1,2], to:'N', say:'Python creates the class Counter with one class attribute, count = 0.'},
+           {line:[3], to:'c', say:'Counter() makes a new object with nothing of its own yet. The dashed line shows its class.'},
+           {line:[4], to:'c', say:'c.count += 1 reads 0 from the class, then stores 1 on the object itself. Counter.count is still 0.'}] }
+];
+const demo = { d:0, k:1, auto:null, seen:false };
+function demoSvg(D){
+  let s = `<defs><marker id="hm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hm-ah"/></marker></defs>`;
+  s += `<text class="hm-zone" x="16" y="18">Names</text><text class="hm-zone" x="196" y="18">Objects</text>`;
+  D.parts.forEach((p,i)=>{
+    const a = `data-at="${p.at}" data-hot="${p.hot||0}" id="dp-${p.id||i}"`;
+    if(p.k==='name'){ const w = p.w||72; s += `<g class="p-name" ${a}><rect x="${p.x}" y="${p.y}" width="${w}" height="40" rx="8"/><text x="${p.x+w/2}" y="${p.y+25}">${esc(p.t)}</text></g>`; }
+    else if(p.k==='cells'){ s += `<g class="p-obj" ${a}>` + p.vals.map(([v,at],j)=>`<g class="p-cell" data-at="${at}" data-hot="${at>p.at?at:0}"><rect x="${p.x+j*52}" y="${p.y+0}" width="48" height="44" rx="8"/><text x="${p.x+j*52+24}" y="${p.y+28}">${esc(v)}</text><text class="p-idx" x="${p.x+j*52+24}" y="${p.y+62}">${j}</text></g>`).join('') + `</g>`; }
+    else if(p.k==='box'){ const h = 32 + p.rows.length*32; s += `<g class="p-box" ${a}><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${h}" rx="10"/><text class="p-title" x="${p.x+12}" y="${p.y+21}">${esc(p.title)}</text><path class="p-rule" d="M${p.x},${p.y+32}h${p.w}"/>` +
+      p.rows.map(([n,v,at],j)=>`<g class="p-row" data-at="${at}" data-hot="${at>p.at?at:0}"><text class="p-key" x="${p.x+12}" y="${p.y+53+j*32}">${esc(n)}</text><rect class="p-val" x="${p.x+p.w-60}" y="${p.y+38+j*32}" width="48" height="22" rx="5"/><text x="${p.x+p.w-36}" y="${p.y+53+j*32}">${esc(v)}</text></g>`).join('') + `</g>`; }
+    else if(p.k==='wire'){ s += `<g class="p-wire${p.dash?' dash':''}" ${a}><path d="${p.d}" pathLength="1" marker-end="url(#hm-arrow)"/>${p.tag?`<text class="p-tag" x="${p.tx}" y="${p.ty}">${esc(p.tag)}</text>`:''}</g>`; }
+  });
+  return s;
+}
+function demoRender(){
+  const D = DEMOS[demo.d];
+  $('#demo-files').innerHTML = DEMOS.map((x,i)=>`<button role="tab" type="button" aria-selected="${i===demo.d}" tabindex="${i===demo.d?0:-1}" data-d="${i}">${esc(x.file)}</button>`).join('');
+  $('#demo-files').querySelectorAll('[data-d]').forEach(b=> b.onclick = ()=>{ demoStop(); demo.d = +b.dataset.d; demoRender(); demoShow(1); });
+  $('#demo-files').onkeydown = e=>{ if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return; e.preventDefault(); demoStop();
+    demo.d = (demo.d + (e.key==='ArrowRight'?1:-1) + DEMOS.length) % DEMOS.length; demoRender(); demoShow(1); $('#demo-files [aria-selected="true"]').focus(); };
+  $('#demo-code').innerHTML = D.lines.map((l,i)=>`<div class="hm-line" data-l="${i+1}"><span class="n">${i+1}</span><code>${pyHi(l)}</code></div>`).join('');
+  const svg = $('#demo-svg'); svg.innerHTML = demoSvg(D);
+  svg.setAttribute('aria-label', 'Memory diagram for '+D.file);
+}
+function pyHi(l){ return esc(l).replace(/\b(class|def|return|for|in|if)\b/g,'<span class="k">$1</span>').replace(/\b(\d+)\b/g,'<span class="v">$1</span>').replace(/(\.\w+)(\()/g,'<span class="f">$1</span>$2'); }
+function demoShow(k){
+  const D = DEMOS[demo.d], n = D.steps.length; demo.k = Math.max(1, Math.min(n, k));
+  const st = D.steps[demo.k-1];
+  $('#demo').dataset.step = demo.k;
+  document.querySelectorAll('#demo-svg [data-at]').forEach(g=>{ g.classList.toggle('on', +g.dataset.at <= demo.k); g.classList.toggle('hot', +g.dataset.hot === demo.k); });
+  document.querySelectorAll('#demo-code .hm-line').forEach(l=> l.classList.toggle('cur', st.line.includes(+l.dataset.l)));
+  $('#demo-say').textContent = st.say;
+  $('#demo-count').textContent = `Step ${demo.k} of ${n}`;
+  $('#demo-back').disabled = demo.k===1;
+  const nextLine = demo.k<n ? D.steps[demo.k].line[0] : 0;
+  $('#demo-next').textContent = demo.k<n ? 'Run line '+nextLine : 'Start over';
+  demoLink();
+}
+/* the signature ink wire: from the running line to the part of memory it touched (wide screens only) */
+function demoLink(){
+  const link = $('#demo-link'), path = link && link.querySelector('path'); if(!path) return;
+  const body = $('#demo .hm-stage-body'), D = DEMOS[demo.d], st = D.steps[demo.k-1];
+  const line = $('#demo-code .hm-line.cur'), target = $('#dp-'+st.to);
+  if(!line || !target || innerWidth < 900){ path.setAttribute('d',''); return; }
+  const B = body.getBoundingClientRect(), C = $('#demo-code').getBoundingClientRect(), Lr = line.getBoundingClientRect(), T = target.getBoundingClientRect();
+  link.setAttribute('viewBox', `0 0 ${B.width} ${B.height}`);
+  const x1 = C.right - B.left - 12, y1 = Lr.top - B.top + Lr.height/2, x2 = T.left - B.left - 4, y2 = T.top - B.top + Math.min(T.height/2, 22);
+  const mx = (x1 + x2)/2;
+  path.setAttribute('d', `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+  path.classList.remove('draw'); void path.getBBox(); path.classList.add('draw');
+}
+function demoStop(){ if(demo.auto){ clearInterval(demo.auto); demo.auto = null; } }
+$('#demo-next').onclick = ()=>{ demoStop(); const n = DEMOS[demo.d].steps.length; demoShow(demo.k<n ? demo.k+1 : 1); };
+$('#demo-back').onclick = ()=>{ demoStop(); demoShow(demo.k-1); };
+
+/* ---------------- workflow canvas ---------------- */
+/* Boxes sit on a grid (c = column, r = row) on wide screens and in one column (by order) on phones.
+   `hops` is the story: the token travels from box to box with a caption, and each box can be clicked for details. */
+function sdTimeFor(id, st){ const keep = sd.id; sd.id = id; try{ return sdTime(st); } finally { sd.id = keep; } }
+function flowDefs(){
+  const P = SD_PROBLEMS['url-shortener'], S = P && P.sim.find(s=>s.id==='miss');
+  const kindIcon = {client:'globe', ext:'globe', gateway:'gate', lb:'gate', service:'server', cache:'cache', db:'db'};
+  const nProb = Object.values(PROBLEMS).reduce((c,ps)=>c+ps.length,0);
+  const F = {
+    lesson: { cols:5, rows:3, nodes:[
+        {id:'prog', c:0, r:1, label:'Your program', sub:'aliasing.py', icon:'file', stage:'in', text:'Every lesson starts from a short, real Python program. You never type it first: you watch it.', go:['Open the lesson', ()=> goLesson('alias')]},
+        {id:'run', c:1, r:1, label:'Run one line', sub:'in your browser', icon:'play', text:'The tracer runs the program in your browser and keeps a snapshot after every line, so you can step back as well as forward.'},
+        {id:'mem', c:2, r:0, label:'Draw memory', sub:'names → objects', icon:'mem', text:'The memory view draws each name on the left and each object on the right, with an arrow for every reference. Changed parts are highlighted.'},
+        {id:'say', c:2, r:2, label:'Explain it', sub:'plain English', icon:'say', text:'Two snapshots side by side become a sentence: which names changed, which objects were made or changed, and which way each condition went.'},
+        {id:'ask', c:3, r:1, label:'You predict', sub:'guess first', icon:'ask', text:'Before the line that matters, the lesson stops and asks you what will happen. You see at once whether you were right, and why.'},
+        {id:'win', c:4, r:1, label:'Trophy', sub:'lesson done', icon:'trophy', stage:'out', text:'Finish the recap and the final check to earn the lesson\'s trophy. The course map shows your progress by topic.', go:['See the course map', ()=> homeScrollTo('#map')]}],
+      hops:[['prog','run','a = [1, 2]'],['run','mem','snapshot of line 1'],['run','say','what changed'],['mem','ask','b = a'],['say','ask','b = a'],['ask','win','You guessed right']] },
+    practice: { cols:4, rows:3, nodes:[
+        {id:'prob', c:0, r:1, label:'Problem', sub:'Two sum · Medium', icon:'file', stage:'in', text:`One of ${nProb} original problems, one for every lesson sub-topic, each with a story, hints and a full solution.`, go:['Open Two sum', ()=>{ if(lang!=='py') setLang('py'); openProblem('two_sum'); }]},
+        {id:'code', c:1, r:1, label:'Your code', sub:'in the editor', icon:'code', text:'Write your answer in the editor next to the description. Hints open one at a time when you want them.'},
+        {id:'run', c:2, r:0, label:'Run', sub:'2 examples', icon:'tests', text:'Run checks the two examples shown in the description and puts the expected value next to yours.'},
+        {id:'dbg', c:3, r:0, label:'Step through', sub:'find the bug', icon:'step', text:'Step through replays example 1 in the debugger, line by line, with every name and object drawn. You can do the same with the solution.'},
+        {id:'sub', c:2, r:2, label:'Submit', sub:'hidden tests too', icon:'tests', text:'Submit checks every test, including ones you cannot see, so an answer that only fits the examples does not pass.'},
+        {id:'ok', c:3, r:2, label:'Accepted', sub:'3 of 3 passed', icon:'ok', stage:'out', text:'A solved problem is ticked on the problem list and on the course map, next to its topic.', go:['Browse the problems', ()=>{ if(lang!=='py') setLang('py'); setMode('practice'); }]}],
+      arcs:['code|dbg'], hops:[['prob','code','def two_sum(nums, target)'],['code','run','Run'],['run','dbg','Example 1 failed'],['dbg','code','fix the loop'],['code','sub','Submit'],['sub','ok','3 of 3 tests passed']] }
+  };
+  if(S){
+    const used = []; S.step.forEach(st=>{ [st.from, st.to].forEach(id=>{ if(id && !used.includes(id)) used.push(id); }); });
+    const N = Object.fromEntries(P.node.map(n=>[n.id,n]));
+    const at = {client:[0,1], gw:[1,1], read:[2,1], cache:[3,0], db:[3,2], site:[0,2]};
+    F.design = { cols:4, rows:3, nodes: used.map((id,i)=>{ const n = N[id], g = at[id] || [Math.min(3,i),1];
+        return {id, c:g[0], r:g[1], label:n.label, sub:SD_KIND[n.kind]||n.kind, icon:kindIcon[n.kind]||'server', stage: n.kind==='client' ? 'in' : (n.kind==='ext' ? 'out' : ''),
+          text:n.note || '', tools:n.tools || '', go:['Open the URL shortener', ()=>{ setMode('design'); sdOpen('url-shortener', P.sim.indexOf(S)); }]}; }),
+      hops: S.step.map(st=>[st.from, st.to || st.from, st.msg, sdTimeFor('url-shortener', st).ms || 0, st.say]),
+      title: S.title };
+  }
+  return F;
+}
+const flow = { key:'lesson', defs:null, i:0, run:0, played:false };
+function flowNarrow(){ return innerWidth < 820; }
+function flowLayout(){
+  const D = flow.defs[flow.key], cv = $('#flow-canvas'), narrow = flowNarrow();
+  const nodes = [...cv.querySelectorAll('.hm-node')];
+  const W = cv.clientWidth;
+  if(narrow){
+    cv.style.height = (D.nodes.length*84 + 24) + 'px';
+    nodes.forEach((el,i)=>{ el.style.left = '50%'; el.style.top = (40 + i*84) + 'px'; });
+  } else {
+    const H = 380; cv.style.height = H + 'px';
+    nodes.forEach((el,i)=>{ const n = D.nodes[i];
+      const fx = 0.04 + (n.c + 0.5)/D.cols*0.92, fy = 0.2 + (n.r/(D.rows-1))*0.68;
+      el.style.left = Math.round(fx*W) + 'px'; el.style.top = Math.round(fy*H) + 'px'; });
+  }
+  /* stage labels over the first and last columns */
+  const st = $('#flow-stages'); st.hidden = narrow || flow.key==='design';
+  if(!st.hidden){ const sp = st.children; sp[0].style.left = (4 + 0.5/D.cols*92)+'%'; sp[2].style.left = (4 + (D.cols-0.5)/D.cols*92)+'%'; sp[1].style.left = '50%'; }
+  flowWires();
+}
+function nodeBox(id){ const el = $('#flow-nodes [data-id="'+id+'"]'); if(!el) return null; return {x:el.offsetLeft, y:el.offsetTop, w:el.offsetWidth, h:el.offsetHeight}; }
+function curve(a, b, arc){
+  if(!a || !b) return '';
+  if(arc && !flowNarrow()){ const top = Math.min(a.y-a.h/2, b.y-b.h/2) - 32; return `M${a.x},${a.y-a.h/2} C${a.x},${top} ${b.x},${top} ${b.x},${b.y-b.h/2}`; }
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if(Math.abs(dx) > Math.abs(dy)*0.6){ const s = Math.sign(dx)||1, x1 = a.x + s*a.w/2, x2 = b.x - s*b.w/2, m = (x2-x1)/2;
+    return `M${x1},${a.y} C${x1+m},${a.y} ${x2-m},${b.y} ${x2},${b.y}`; }
+  const s = Math.sign(dy)||1, y1 = a.y + s*a.h/2, y2 = b.y - s*b.h/2;
+  if(Math.abs(dx) < 4 && flowNarrow() && Math.abs(dy) > 100){ const bx = a.x + a.w/2 + 24; return `M${a.x+a.w/2},${a.y} C${bx},${a.y} ${bx},${b.y} ${b.x+b.w/2},${b.y}`; }
+  const m = (y2-y1)/2; return `M${a.x},${y1} C${a.x},${y1+m} ${b.x},${y2-m} ${b.x},${y2}`;
+}
+/* one path per pair of boxes, always drawn from the box further left (or higher), so a token going back reuses the same wire */
+function edgePath(a, b){
+  const D = flow.defs[flow.key], A = nodeBox(a), B = nodeBox(b); if(!A || !B) return {d:'', rev:false};
+  const rev = flowNarrow() ? A.y > B.y : (A.x > B.x + 1 || (Math.abs(A.x-B.x) <= 1 && A.y > B.y));
+  const arc = (D.arcs||[]).includes(a<b ? a+'|'+b : b+'|'+a);
+  return rev ? {d:curve(B, A, arc), rev:true} : {d:curve(A, B, arc), rev:false};
+}
+function flowWires(){
+  const svg = $('#flow-wires'), cv = $('#flow-canvas'), D = flow.defs[flow.key];
+  svg.setAttribute('viewBox', `0 0 ${cv.clientWidth} ${cv.clientHeight}`);
+  const seen = new Set(), pairs = [];
+  D.hops.forEach(([a,b])=>{ if(a===b) return; const k = a<b ? a+'|'+b : b+'|'+a; if(seen.has(k)) return; seen.add(k); pairs.push([a,b,k]); });
+  svg.innerHTML = pairs.map(([a,b,k])=>`<path class="fw" data-k="${k}" d="${edgePath(a,b).d}"/>`).join('') + `<circle class="ftok" r="5" cx="-20" cy="-20"/>`;
+  for(let j=0;j<flow.i;j++){ const [a,b] = D.hops[j]; const p = svg.querySelector(`[data-k="${a<b?a+'|'+b:b+'|'+a}"]`); if(p) p.classList.add('lit'); }
+}
+function flowRender(){
+  flow.defs = flow.defs || flowDefs();
+  if(!flow.defs[flow.key]) flow.key = 'lesson';
+  const D = flow.defs[flow.key];
+  document.querySelectorAll('#flow-tabs [data-flow]').forEach(b=>{ const on = b.dataset.flow===flow.key; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+  $('#flow-nodes').innerHTML = D.nodes.map(n=>`<button type="button" class="hm-node${n.stage?' st-'+n.stage:''}" data-id="${n.id}" aria-label="${esc(n.label)}: ${esc(n.sub)}"><span class="hm-node-ico">${hIco(n.icon)}</span><span class="hm-node-t"><b>${esc(n.label)}</b><small>${esc(n.sub)}</small></span></button>`).join('');
+  $('#flow-nodes').querySelectorAll('.hm-node').forEach(b=> b.onclick = ()=> flowInfo(b.dataset.id, true));
+  flow.i = 0; flowLayout(); flowInfo(D.nodes[0].id); flowCaption();
+}
+function flowInfo(id, user){
+  const D = flow.defs[flow.key], n = D.nodes.find(x=>x.id===id); if(!n) return;
+  document.querySelectorAll('#flow-nodes .hm-node').forEach(b=> b.classList.toggle('sel', b.dataset.id===id));
+  const stage = n.stage==='in' ? 'Input' : n.stage==='out' ? 'Output' : 'Step';
+  $('#flow-info').innerHTML = `<span class="hm-info-k">${stage}</span><h3>${esc(n.label)}</h3><p>${esc(n.text)}</p>` + (n.tools ? `<p class="hm-info-tools"><span>Real tools</span>${esc(n.tools)}</p>` : '') +
+    (n.go ? `<button type="button" class="link-arrow" id="flow-go">${esc(n.go[0])}${hIco('arrow')}</button>` : '');
+  if(n.go) $('#flow-go').onclick = n.go[1];
+  if(user) flowStop();
+}
+function flowCaption(){
+  const D = flow.defs[flow.key], n = D.hops.length, clock = $('#flow-clock');
+  if(flow.key==='design'){ const t = D.hops.slice(0, flow.i).reduce((s,h)=>s+(h[3]||0),0); clock.textContent = flow.i ? `${t} ms so far` : ''; }
+  else clock.textContent = '';
+  const h = D.hops[flow.i-1];
+  const lab = id=> (D.nodes.find(x=>x.id===id)||{}).label || id;
+  $('#flow-cap').innerHTML = flow.i===0 ? (flow.key==='design' ? `Demo: replays "${esc(D.title)}" from the URL shortener problem. Press Replay or click a box.` : 'Demo of how the parts connect. Press Replay or click a box.')
+    : `<span class="mono">${flow.i} of ${n}</span> ${esc(lab(h[0]))}${h[0]!==h[1] ? ' → '+esc(lab(h[1])) : ''} <span class="hm-msg">${esc(h[2])}</span>`;
+}
+function flowStop(){ flow.run++; const t = $('#flow-wires .ftok'); if(t) t.classList.remove('on'); }
+function flowPlay(){
+  const D = flow.defs[flow.key], my = ++flow.run;
+  flow.i = 0; flowWires(); document.querySelectorAll('#flow-nodes .hm-node').forEach(b=> b.classList.remove('done','act'));
+  if(RM){ flow.i = D.hops.length; flowWires(); document.querySelectorAll('#flow-nodes .hm-node').forEach(b=> b.classList.add('done')); flowCaption(); flowInfo(D.hops[D.hops.length-1][1]); return; }
+  const tok = $('#flow-wires .ftok');
+  const markNode = id=>{ document.querySelectorAll('#flow-nodes .hm-node').forEach(b=> b.classList.toggle('act', b.dataset.id===id)); const b = $(`#flow-nodes [data-id="${id}"]`); if(b) b.classList.add('done'); };
+  markNode(D.hops[0][0]);
+  const hop = ()=>{
+    if(my!==flow.run) return;
+    if(flow.i >= D.hops.length){ tok.classList.remove('on'); markNode(D.hops[D.hops.length-1][1]); flowInfo(D.hops[D.hops.length-1][1]); return; }
+    const [a,b] = D.hops[flow.i];
+    const ep = a===b ? {d:'', rev:false} : edgePath(a,b);
+    const path = document.createElementNS(SVGNS,'path'); path.setAttribute('d', ep.d);
+    const len = a===b ? 0 : path.getTotalLength(), t0 = performance.now(), dur = a===b ? 500 : Math.max(520, Math.min(900, len*2.2));
+    tok.classList.add('on');
+    const tick = t=>{
+      if(my!==flow.run) return;
+      const k = Math.min(1, (t-t0)/dur), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+      if(len){ const p = path.getPointAtLength(len*(ep.rev ? 1-e : e)); tok.setAttribute('cx', p.x); tok.setAttribute('cy', p.y); }
+      else { const B = nodeBox(a); tok.setAttribute('cx', B.x); tok.setAttribute('cy', B.y - B.h/2 - 6); }
+      if(k<1) return requestAnimationFrame(tick);
+      flow.i++; const w = $(`#flow-wires [data-k="${a<b?a+'|'+b:b+'|'+a}"]`); if(w) w.classList.add('lit');
+      markNode(b); flowCaption(); setTimeout(hop, 260);
+    };
+    requestAnimationFrame(tick);
+  };
+  hop();
+}
+document.querySelectorAll('#flow-tabs [data-flow]').forEach(b=> b.onclick = ()=>{ flowStop(); flow.key = b.dataset.flow; flowRender(); flowPlay(); });
+$('#flow-tabs').onkeydown = e=>{ if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return; e.preventDefault();
+  const ks = [...document.querySelectorAll('#flow-tabs [data-flow]')].map(b=>b.dataset.flow), i = ks.indexOf(flow.key);
+  flowStop(); flow.key = ks[(i + (e.key==='ArrowRight'?1:-1) + ks.length) % ks.length]; flowRender(); flowPlay(); $('#flow-tabs [aria-selected="true"]').focus(); };
+$('#flow-play').onclick = ()=> flowPlay();
+
+/* ---------------- predict card ---------------- */
+document.querySelectorAll('#predict [data-a]').forEach(b=> b.onclick = ()=>{
+  const right = b.dataset.a==='1';
+  document.querySelectorAll('#predict [data-a]').forEach(x=>{ x.classList.remove('right','wrong'); x.setAttribute('aria-pressed', x===b); });
+  b.classList.add(right ? 'right' : 'wrong'); if(!right) $('#predict [data-a="1"]').classList.add('right');
+  $('#predict-why').textContent = right ? 'Right. trip = basket copies the arrow, not the list, so both names see "milk".'
+    : 'Not quite. It prints [\'tea\', \'milk\']: trip = basket copies the arrow, not the list, so both names see "milk".';
+});
+
+/* ---------------- practice judge replay ---------------- */
+const JUDGE = { mine:false };
+function judgeCode(){
+  const p = (PROBLEMS['25']||[]).find(x=>x.id==='two_sum');
+  const src = p ? (JUDGE.mine ? p.solution : p.starter) : '';
+  $('#judge-code').innerHTML = src.trimEnd().split('\n').map((l,i)=>`<span class="ln">${i+1}</span>${pyHi(l)}`).join('\n');
+  $('#judge-swap').textContent = JUDGE.mine ? 'Back to the starter' : 'Use the solution';
+}
+function judgeRun(all){
+  const p = (PROBLEMS['25']||[]).find(x=>x.id==='two_sum'); if(!p) return;
+  const tests = all ? p.tests : p.tests.slice(0,2), ok = JUDGE.mine;
+  const shown = tests.map((t,i)=> i<2 ? `<li class="${ok?'pass':'fail'}"><span class="hm-res">${ok?'Passed':'Failed'}</span><code>${esc(t.call)}</code><span class="hm-exp">expected ${esc(t.expect)}${ok?'':', yours None'}</span></li>` : '').join('');
+  const hidden = tests.length - Math.min(2, tests.length);
+  const n = ok ? tests.length : (all ? tests.filter(t=>t.expect==='None').length : 0);
+  const head = ok && all ? `<p class="hm-verdict good">Accepted <span>${n} of ${tests.length} tests passed, including ${hidden} hidden</span></p>`
+    : ok ? `<p class="hm-verdict good">Examples pass <span>${n} of ${tests.length}. Submit to run the hidden test too</span></p>`
+    : `<p class="hm-verdict bad">Not right yet <span>${n} of ${tests.length} ${all?'tests':'examples'} passed. The body is still pass, so it gives back None</span></p>`;
+  $('#judge-res').innerHTML = head + `<ul>${shown}</ul>`;
+  $('#judge').dataset.state = ok ? 'pass' : 'fail';
+}
+$('#judge-swap').onclick = ()=>{ JUDGE.mine = !JUDGE.mine; judgeCode(); $('#judge-res').innerHTML = ''; $('#judge').dataset.state = 'idle'; };
+$('#judge-run').onclick = ()=> judgeRun(false);
+$('#judge-submit').onclick = ()=> judgeRun(true);
+
+/* ---------------- System Design list and use cases ---------------- */
+function sdListRender(){
+  const ready = SD_CATALOG.filter(p=>SD_PROBLEMS[p.id]);
+  $('#sd-count').textContent = ready.length + ' problems';
+  $('#sd-list').innerHTML = ready.slice(0,7).map(p=>`<li><button type="button" data-sdh="${esc(p.id)}"><span class="t">${esc(p.title)}</span><span class="like">like ${esc(p.like||'')}</span><span class="lvl lv-${esc((p.level||'').toLowerCase())}">${esc(p.level||'')}</span></button></li>`).join('')
+    + `<li class="more"><button type="button" data-sdh="">${ready.length-7} more, from chat to ride hailing${hIco('arrow')}</button></li>`;
+  $('#sd-list').querySelectorAll('[data-sdh]').forEach(b=> b.onclick = ()=>{ setMode('design'); if(b.dataset.sdh) sdOpen(b.dataset.sdh); });
+}
+const USES = [
+  {q:'I have never written a line of code', topics:['00','01','02','03','04'], how:'Start at the very first topic. Each lesson is a few lines you watch run, then one question.', go:['Start at topic 00', ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); }]},
+  {q:'My list changed and I don\'t know why', topics:['05','10'], how:'This is the lesson the hero shows. You see b = a draw a second arrow to the same list, then learn when and how to copy.', go:['Open "Why did both lists change?"', ()=>{ if(lang!=='py') setLang('py'); goLesson('alias'); }]},
+  {q:'Classes and objects haven\'t clicked yet', topics:['12','13','14','15','16'], how:'The OOP core draws every object, its class and the methods it inherits, so self and inheritance become boxes and arrows you can step through.', go:['Open Classes and objects', ()=>{ if(lang!=='py') setLang('py'); goLesson(BUILT.py['12'][0]); }]},
+  {q:'I have a coding interview coming up', topics:['25','26','27','28'], how:'The Senior level covers searching, sorting, data structures and dynamic programming, and each one has problems checked against hidden tests.', go:['Try Two sum', ()=>{ if(lang!=='py') setLang('py'); openProblem('two_sum'); }]},
+  {q:'I have a system design interview', sd:true, how:'Watch requests move through each architecture, run it yourself under load, then rehearse the interview with requirements, API, deep dives and a time plan.', go:['Start with the URL shortener', ()=>{ setMode('design'); sdOpen('url-shortener'); }]}
+];
+const use = { i:0 };
+function useRender(){
+  const C = Object.fromEntries(CURRICULUM.py.map(t=>[t.n,t]));
+  $('#use-tabs').innerHTML = USES.map((u,i)=>`<button role="tab" type="button" aria-selected="${i===use.i}" tabindex="${i===use.i?0:-1}" data-u="${i}" id="use-${i}" aria-controls="use-panel">${esc(u.q)}</button>`).join('');
+  $('#use-tabs').querySelectorAll('[data-u]').forEach(b=> b.onclick = ()=>{ use.i = +b.dataset.u; useRender(); });
+  $('#use-tabs').onkeydown = e=>{ const d = {ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1}[e.key]; if(!d) return; e.preventDefault(); use.i = (use.i + d + USES.length) % USES.length; useRender(); $('#use-'+use.i).focus(); };
+  const u = USES[use.i]; $('#use-panel').setAttribute('aria-labelledby', 'use-'+use.i);
+  let route, outcome;
+  if(u.sd){
+    const ready = SD_CATALOG.filter(p=>SD_PROBLEMS[p.id]);
+    route = ready.slice(0,4).map(p=>`<li><span class="mono">${esc(p.level)}</span>${esc(p.title)}</li>`).join('');
+    outcome = `${ready.length} problems, each with a step-through simulation, a playground and an interview walkthrough.`;
+  } else {
+    const ids = u.topics.flatMap(n=>BUILT.py[n]||[]), np = u.topics.reduce((c,n)=>c+problemCount(n),0);
+    route = u.topics.map(n=>`<li><span class="mono">${n}</span>${esc(C[n] ? C[n].t : '')}</li>`).join('');
+    outcome = `${ids.length} lessons and ${np} checked problems on this route.`;
+  }
+  $('#use-panel').innerHTML = `<p class="hm-use-how">${esc(u.how)}</p><ol class="hm-route">${route}</ol><p class="hm-use-out">${esc(outcome)}</p><button type="button" class="btn-primary" id="use-go">${esc(u.go[0])}${hIco('arrow')}</button>`;
+  $('#use-go').onclick = u.go[1];
+}
+
+/* ---------------- stats (counted from the content) ---------------- */
+function statsRender(){
+  const nLessons = ALL_LESSONS[lang].length, nTopics = CURRICULUM[lang].filter(t=>(BUILT[lang][t.n]||[]).length).length;
+  const nProb = Object.values(PROBLEMS).reduce((c,ps)=>c+ps.length,0);
+  const nSd = SD_CATALOG.filter(p=>SD_PROBLEMS[p.id]).length;
+  const nPred = 3 + Object.values(TL_LESSONS).reduce((n,l)=>n + (l.predict ? 1 : 0) + (l.variants||[]).length + (l.check ? 1 : 0), 0);
+  const nSolved = Object.values(PROBLEMS).flat().filter(p=>isSolved(p.id)).length, won = ALL_LESSONS[lang].filter(id=>hasTrophy(lang,id)).length;
+  const stats = Auth.user ? [[won,'trophies earned'],[nSolved,'problems solved'],[nLessons, L[lang].name+' lessons'],[nSd,'System Design problems']]
+    : [[ALL_LESSONS.py.length,'Python lessons in '+CURRICULUM.py.filter(t=>(BUILT.py[t.n]||[]).length).length+' topics'],[nProb,'practice problems with tests'],[nPred,'predictions to make'],[nSd,'System Design problems']];
+  void nTopics;
+  $('#home-stats').innerHTML = stats.map(([n,t])=>`<div class="stat"><b data-n="${n}">${n}</b><span>${esc(t)}</span></div>`).join('');
+  $('#home-stats').querySelectorAll('b[data-n]').forEach(b=> countUp(b, +b.dataset.n));
+}
+
+/* ---------------- reveal on scroll: one short rise per block, once ---------------- */
+function homeReveal(){
+  const els = document.querySelectorAll('#home .reveal:not(.in)');
+  if(RM || !('IntersectionObserver' in window)){ els.forEach(e=>e.classList.add('in')); return; }
+  const io = new IntersectionObserver(es=> es.forEach(e=>{ if(!e.isIntersecting) return; e.target.classList.add('in'); io.unobserve(e.target);
+    if(e.target.id==='flow' && !flow.played){ flow.played = true; flowPlay(); } }), {rootMargin:'0px 0px -12% 0px'});
+  els.forEach(e=> io.observe(e));
+}
+
+function homeRefresh(){
+  if(!homeReady) return;
+  statsRender(); useRender();
+  requestAnimationFrame(()=>{ flowLayout(); demoLink(); });
+}
+function homeInit(){
+  document.querySelectorAll('#home .hm-head, #home .hm-feat, #home .hm-steps, #home .hm-uses, #home .levels, #home .stats, #home .books, #flow, #home .hm-final-in').forEach(e=> e.classList.add('reveal'));
+  demoRender(); demoShow(RM ? DEMOS[0].steps.length : 1);
+  if(!RM && 'IntersectionObserver' in window){
+    const io = new IntersectionObserver(es=>{ if(!es.some(e=>e.isIntersecting) || demo.seen) return; demo.seen = true; io.disconnect();
+      setTimeout(()=>{ if(demo.k!==1 || demo.d!==0) return; demo.auto = setInterval(()=>{ if(demo.k >= DEMOS[demo.d].steps.length) return demoStop(); demoShow(demo.k+1); }, 2200); }, 900); });
+    io.observe($('#demo'));
+  }
+  flowRender(); judgeCode(); judgeRun(false); sdListRender(); homeReveal();
+  let rt = 0; window.addEventListener('resize', ()=>{ clearTimeout(rt); rt = setTimeout(()=>{ if(mode!=='home') return; flowLayout(); demoLink(); if(innerWidth >= 820) closeMenu(); }, 120); });
+  if('fonts' in document) document.fonts.ready.then(()=>{ if(mode==='home'){ flowLayout(); demoLink(); } });
+}
+homeReady = true;
+homeInit();
+if(mode==='home') homeRefresh();
 })();
 </script>
 </body>
