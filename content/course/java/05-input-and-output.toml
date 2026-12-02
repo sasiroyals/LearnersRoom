@@ -1,0 +1,9 @@
+# Java chapter 05: Input and output
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "05"
+title = "Input and output"
+level = "beginner"
+book = "Head First Java, ch. 1"
+about = "System.out prints; a Scanner reads what the user types."
+planned = ["println and print", "Scanner input", "printf formatting"]

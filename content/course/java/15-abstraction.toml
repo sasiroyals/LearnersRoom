@@ -1,0 +1,9 @@
+# Java chapter 15: Abstraction
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "15"
+title = "Abstraction"
+level = "oop"
+book = "Head First Java, ch. 8"
+about = "Abstract classes and interfaces describe what must exist without saying how."
+planned = ["Abstract classes", "Interfaces", "Many interfaces", "Default methods"]

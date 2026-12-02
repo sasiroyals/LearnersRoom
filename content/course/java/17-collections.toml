@@ -1,0 +1,9 @@
+# Java chapter 17: Collections
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "17"
+title = "Collections"
+level = "oop"
+book = "Head First Java, ch. 6 and 11"
+about = "Ready-made data structures: lists keep order, sets drop duplicates, maps find by key."
+planned = ["ArrayList", "ArrayList vs array", "HashMap", "HashSet", "Iterating a map", "Sorting a list"]

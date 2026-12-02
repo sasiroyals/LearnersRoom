@@ -1,0 +1,109 @@
+# Java chapter 10: Classes and objects
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "10"
+title = "Classes and objects"
+level = "oop"
+book = "Head First Java, ch. 2"
+about = "A class is a blueprint; new builds an object on the heap."
+planned = ["A class is a blueprint", "Constructors", "this", "Two references, one object", "null and lost objects"]
+
+[[lesson]]
+id = "java-class-blueprint"
+name = "A class is a blueprint"
+title = "A class is a blueprint"
+idea = "A class says what every object of that kind knows (fields) and does (methods). new builds an object on the heap, and each object keeps its own field values."
+analogy = "A class is the blueprint for a house. You can build many houses from one blueprint, and painting one house red does not paint the others."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Dog rex = new Dog("Rex");
+        Dog fido = new Dog("Fido");
+        rex.bark();
+        fido.bark();
+    }
+}
+
+class Dog {
+    String name;
+
+    Dog(String name) {
+        this.name = name;
+    }
+
+    void bark() {
+        System.out.println(name + " says woof");
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Dog named Rex; rex refers to it.", "Build a Dog named Fido; fido refers to it.", "Ask rex to bark.", "Ask fido to bark.", "End of main.", "End of Main.", "", "Blueprint for a Dog:", "Every dog has a name.", "", "When a dog is built, with a name:", "Copy the name into this dog's field.", "End of the constructor.", "", "bark: what a dog does:", "Show this dog's name and \"says woof\".", "End of bark.", "End of Dog."]
+words = ["class", "object", "field", "method", "constructor", "this", "heap", "stack", "reference"]
+recap = "One Dog class, two `new Dog(...)` calls, two separate objects on the heap. Each kept its own name, so `bark()` printed a different line for each, because inside bark, `name` means the name of the object the method was called on."
+
+[lesson.step."call.new Dog"]
+talk = "new made a blank Dog on the heap. this points at it."
+say = "`new Dog(\"Rex\")` does two things: it makes a blank Dog object on the **heap**, with every field set to its default (`null` for a String), then runs the **constructor** in a new **stack** frame. Inside it, **this** refers to the new object."
+
+[lesson.step."call.new Dog.2"]
+talk = "A second blank Dog. Different object, same blueprint."
+say = "Every `new` builds another object. This constructor's this points at the new one."
+
+[lesson.step.14]
+talk = "My name field is now \"Rex\"."
+who = "this"
+say = "`this.name = name` copies the parameter's value into the object's field. The parameter dies with the frame; the field lives on in the object."
+
+[lesson.step."14.2"]
+talk = "And mine is \"Fido\"."
+who = "this"
+say = "Same line, different object: this time this is the second Dog."
+
+[lesson.step.3]
+talk = "I hold a reference to the Rex object."
+say = "The constructor finished and its frame left the stack. The variable **rex** in main now holds a **reference**: an arrow to the object on the heap."
+
+[lesson.step.4]
+talk = "And I point at Fido."
+say = "Two reference variables, two objects."
+
+[lesson.step."call.bark"]
+talk = "this is Rex for this call."
+say = "`rex.bark()` follows the arrow in rex to the object, then runs bark with **this** pointing at that object."
+
+[lesson.step."call.bark.2"]
+talk = "Now this is Fido."
+say = "Same method, different object. The code is shared; the data is not."
+
+[lesson.step.18]
+talk = "Printed: Rex says woof"
+who = "out"
+say = "Inside bark, a plain `name` means `this.name`: the field of the object the method was called on."
+
+[lesson.step."18.2"]
+talk = "Printed: Fido says woof"
+who = "out"
+say = "The same line printed something different, because this is a different object now."
+
+[[lesson.ask]]
+line = 4
+q = "new Dog(\"Fido\") is about to run. How many Dog objects will be on the heap after it?"
+options = ["1, rex and fido share it", "2", "0, objects live in the variables"]
+answer = 1
+why = "Every new builds a fresh object on the heap. The variables only hold references (arrows) to them."
+
+[[lesson.ask]]
+line = 6
+q = "fido.bark() is about to run. What will it print?"
+options = ["Rex says woof", "Fido says woof", "null says woof"]
+answer = 1
+why = "Inside bark, name means this.name, and this is the object fido points at. Its name field holds \"Fido\"."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+Dog a = new Dog("Ace");
+Dog b = new Dog("Bo");
+b.bark();'''
+options = ["Ace says woof", "Bo says woof", "It prints both"]
+answer = 1
+why = ["Not quite. bark runs on the object before the dot: b, whose name is Bo.", "Right. this is b's object, so name is \"Bo\".", "Not quite. Only one method call runs: b.bark()."]

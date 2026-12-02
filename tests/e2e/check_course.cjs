@@ -24,6 +24,7 @@ const path = require('path');
     for (const id of ids) {
       await page.evaluate(lg => LR_COURSE.map(lg), lang);
       await page.click(`#course [data-lesson="${id}"]`);
+      if (!(await page.$('#co-fw'))) { bad.push(id + ': did not open'); continue; }
       const nTry = (await page.$$('[data-try]')).length;
       const tries = [-1];
       for (let t = 0; t < nTry - 1; t++) tries.push(t);
@@ -31,7 +32,7 @@ const path = require('path');
         if (t >= 0) await page.click(`[data-try="${t}"]`);
         const n = await page.evaluate(() => LR_COURSE.trace().length);
         for (let i = 1; i <= n; i++) {
-          await page.click('#co-fw');
+          await page.click('#co-fw', { timeout: 3000 }).catch(e => bad.push(id + ' step ' + i + ': ' + e.message.split('\n')[0]));
           if (await page.$('#co-cap .sd-ask')) { asked++; await page.click('#co-cap [data-a="0"]'); }
           const k = await page.evaluate(() => LR_COURSE.state().k);
           if (k !== i) { bad.push(`${id}: expected step ${i}, at ${k}`); break; }

@@ -1,0 +1,9 @@
+# Python chapter 06: Input and output
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "06"
+title = "Input and output"
+level = "beginner"
+book = "Python Crash Course, ch. 7"
+about = "input() reads what the user types; print() shows results."
+planned = ["input()", "Numbers from input", "print() options"]

@@ -1,0 +1,9 @@
+# Python chapter 03: Data types
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "03"
+title = "Data types"
+level = "beginner"
+book = "Python Crash Course, ch. 2"
+about = "Every value has a type: whole numbers, decimals, text, True/False or None."
+planned = ["int and float", "str", "bool", "None", "Converting types"]

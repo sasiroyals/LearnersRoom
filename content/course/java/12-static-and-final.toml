@@ -1,0 +1,9 @@
+# Java chapter 12: static and final
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "12"
+title = "static and final"
+level = "oop"
+book = "Head First Java, ch. 10"
+about = "static belongs to the class, not to any one object; final never changes."
+planned = ["static fields", "static methods", "final fields"]

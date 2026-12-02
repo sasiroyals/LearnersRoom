@@ -75,3 +75,23 @@ lang = "java"
 term = "array"
 means = "A fixed-length row of slots, numbered from 0. In Java an array is an object on the heap."
 lang = "java"
+
+[[word]]
+term = "loop"
+means = "Code that repeats. Each repeat is called a round (or an iteration)."
+
+[[word]]
+term = "condition"
+means = "A question whose answer is True or False, like count <= 3."
+
+[[word]]
+term = "nested loop"
+means = "A loop inside another loop. The inner loop runs fully on every round of the outer one."
+
+[[word]]
+term = "list"
+means = "An ordered collection of values in numbered slots, starting at 0."
+
+[[word]]
+term = "accumulator"
+means = "A variable that collects a result across a loop, like a running total or a counter."

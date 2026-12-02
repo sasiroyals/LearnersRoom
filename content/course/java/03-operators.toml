@@ -1,0 +1,9 @@
+# Java chapter 03: Operators
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "03"
+title = "Operators"
+level = "beginner"
+book = "Head First Java, ch. 1 and 5; Core Java, ch. 3"
+about = "Operators work out new values: maths, comparisons and logic."
+planned = ["Arithmetic", "Integer division and %", "++ and --", "Comparison operators", "&&, || and !", "+= and friends"]

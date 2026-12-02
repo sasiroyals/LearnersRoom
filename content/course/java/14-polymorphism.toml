@@ -1,0 +1,9 @@
+# Java chapter 14: Polymorphism
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "14"
+title = "Polymorphism"
+level = "oop"
+book = "Head First Java, ch. 7 and 8"
+about = "A parent-type reference can point at a child object; the object decides which method runs."
+planned = ["Parent reference, child object", "Dynamic dispatch", "instanceof and casting", "Polymorphic arrays"]

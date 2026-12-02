@@ -1,0 +1,87 @@
+# Java chapter 08: Arrays
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "08"
+title = "Arrays"
+level = "beginner"
+book = "Head First Java, ch. 3 and 5"
+about = "An array is a fixed row of slots, and it lives on the heap."
+planned = ["Creating an array", "Looping over an array", "Default values", "Two variables, one array", "2D arrays", "Arrays.sort and toString"]
+
+[[lesson]]
+id = "java-prim-vs-ref"
+name = "Two variables, one array"
+title = "Why did x change when I changed y?"
+idea = "A primitive variable (int, double, boolean, char) holds the value itself. A reference variable holds an arrow to an object. Copying a variable copies what is inside it: a value, or an arrow."
+analogy = "A primitive is a cup with the number inside. Copying it pours the same number into a second cup. A reference is a remote control: copying it gives you a second remote for the same TV."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int a = 5;
+        int b = a;
+        b = 10;
+        int[] x = {1, 2, 3};
+        int[] y = x;
+        y[0] = 99;
+        System.out.println(a + " " + x[0]);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an int a holding 5.", "Copy a's value into a new int b.", "Change b to 10.", "Build an array {1, 2, 3}; x refers to it.", "Copy x's arrow into y.", "Change slot 0 of the array y points at to 99.", "Show a and x[0].", "End of main.", "End of Main."]
+words = ["primitive", "reference", "array", "heap", "stack"]
+recap = "`int b = a` copied the value 5 into b's own cup, so changing b left a alone. `int[] y = x` copied an arrow, so x and y were two remotes for **one** array on the heap. Changing it through y changed what x sees: a stayed 5, x[0] became 99."
+
+[lesson.step.3]
+talk = "I am an int. 5 lives right inside me."
+say = "a is a **primitive** variable. Its value sits directly in the variable, in main's frame on the **stack**."
+
+[lesson.step.4]
+talk = "I got a copy of 5, in my own cup."
+say = "`int b = a` copies the value. Now there are two separate 5s."
+
+[lesson.step.5]
+talk = "I hold 10 now. a still holds 5."
+say = "Changing b changes only b's cup. Watch a: it does not move."
+
+[lesson.step.6]
+talk = "I do not hold the numbers. I hold an arrow to an array on the heap."
+say = "`{1, 2, 3}` builds an **array object** on the **heap**. x is a **reference** variable: what sits in it is an arrow to that object, not the numbers."
+
+[lesson.step.7]
+talk = "I got a copy of the arrow. Same array as x."
+say = "`int[] y = x` copies what is in x, and that is the arrow. No new array is made. Count the arrays on the heap: still one."
+
+[lesson.step.8]
+talk = "Slot 0 changed to 99, through y."
+who = "y"
+say = "`y[0] = 99` follows y's arrow to the array and changes slot 0. x points at the same array, so x sees 99 too."
+
+[lesson.step.9]
+talk = "Printed: 5 99"
+who = "out"
+say = "a kept its own 5. x[0] is 99, because x and y share one array."
+
+[[lesson.ask]]
+line = 5
+q = "b = 10 is about to run. What will a hold afterwards?"
+options = ["5", "10"]
+answer = 0
+why = "a and b are primitives: each has its own copy of the value. Changing b leaves a alone."
+
+[[lesson.ask]]
+line = 8
+q = "y[0] = 99 is about to run. What will x[0] be afterwards?"
+options = ["1", "99", "An error"]
+answer = 1
+why = "x and y hold arrows to the same array. Changing the array through y changes what x sees."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+int[] p = {4, 5};
+int[] q = p;
+q[1] = 0;
+System.out.println(p[1]);'''
+options = ["5", "0", "4"]
+answer = 1
+why = ["Not quite. q = p copied the arrow, not the array. They share it.", "Right. p and q point at one array, and slot 1 was set to 0 through q.", "Not quite. p[1] is the second slot, and it was changed to 0."]

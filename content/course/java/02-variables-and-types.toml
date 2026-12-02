@@ -1,0 +1,9 @@
+# Java chapter 02: Variables and types
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "02"
+title = "Variables and types"
+level = "beginner"
+book = "Head First Java, ch. 3"
+about = "Every Java variable has a type, chosen when you declare it."
+planned = ["Declaring a variable", "Primitive types", "Changing a variable", "final constants", "Casting"]

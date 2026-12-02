@@ -1,0 +1,9 @@
+# Java chapter 07: Loops
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "07"
+title = "Loops"
+level = "beginner"
+book = "Head First Java, ch. 5"
+about = "Loops repeat statements: while checks first, do-while checks after, for counts."
+planned = ["while loop", "do-while loop", "for loop", "Enhanced for loop", "Nested for loop", "break", "continue"]

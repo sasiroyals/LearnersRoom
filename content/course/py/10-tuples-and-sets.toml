@@ -1,0 +1,9 @@
+# Python chapter 10: Tuples and sets
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "10"
+title = "Tuples and sets"
+level = "beginner"
+book = "Python Crash Course, ch. 4; Fluent Python, ch. 2"
+about = "A tuple is a list that cannot change; a set keeps unique values."
+planned = ["Tuples", "Unpacking", "Sets", "Set operations"]

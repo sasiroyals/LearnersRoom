@@ -63,9 +63,19 @@ def step_keys(steps):
 @pytest.mark.parametrize("lesson_id", IDS)
 def test_lesson_fields(lesson_id):
     _, _, l = BY_ID[lesson_id]
-    for field in ("title", "idea", "analogy", "code", "recap", "check", "step", "ask", "words"):
+    for field in ("name", "title", "idea", "analogy", "code", "pseudo", "recap", "check", "step", "ask"):
         assert l.get(field), f"missing {field}"
     assert len(l["ask"]) >= 2, "ask at least two guess questions"
+    lines = l["code"].rstrip("\n").split("\n")
+    assert len(l["pseudo"]) == len(lines), f"pseudo needs one entry per code line ({len(lines)}), '' for blank lines"
+
+
+@pytest.mark.parametrize("lesson_id", IDS)
+def test_lesson_is_a_planned_topic(lesson_id):
+    _, ch, l = BY_ID[lesson_id]
+    assert l["name"] in ch["planned"], f"name {l['name']!r} is not in chapter {ch['chapter']}'s planned topics"
+    same = [x["id"] for x in ch["lessons"] if x["name"] == l["name"]]
+    assert same == [lesson_id], f"two lessons teach {l['name']!r}: {same}"
 
 
 @pytest.mark.parametrize("lesson_id", IDS)
@@ -91,6 +101,6 @@ def test_questions_are_well_formed(lesson_id):
 @pytest.mark.parametrize("lesson_id", IDS)
 def test_words_are_in_the_glossary(lesson_id):
     lang, _, l = BY_ID[lesson_id]
-    for w in l["words"]:
+    for w in l.get("words", []):
         assert w in WORDS, f"{w!r} is not in content/course/glossary.toml"
         assert WORDS[w].get("lang", lang) == lang, f"{w!r} is a {WORDS[w]['lang']} word"

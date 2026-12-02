@@ -1,0 +1,9 @@
+# Java chapter 13: Inheritance
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "13"
+title = "Inheritance"
+level = "oop"
+book = "Head First Java, ch. 7"
+about = "A subclass gets everything its superclass has, and can change how it behaves."
+planned = ["extends", "Overriding", "super", "Constructor chaining", "protected"]

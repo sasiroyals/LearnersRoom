@@ -1,0 +1,9 @@
+# Java chapter 22: Data structures and algorithms
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "22"
+title = "Data structures and algorithms"
+level = "pro"
+book = "Grokking Algorithms; Core Java, ch. 9"
+about = "Classic ways to store and search data, step by step."
+planned = ["Stack", "Queue", "Linear search", "Binary search", "Bubble sort"]

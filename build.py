@@ -22,6 +22,9 @@ import sys
 import tomllib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
+import flow  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 CONTENT = ROOT / "content"
@@ -127,10 +130,12 @@ def load_course() -> dict:
             for lesson in ch.pop("lesson", []):
                 lesson = dict(lesson)
                 lesson["code"] = lesson["code"].strip("\n") + "\n"
+                lesson["flow"] = flow.build(lesson["code"], lang, lesson.get("pseudo"))
                 lesson["trace"] = json.loads((traces / f"{lesson['id']}.json").read_text())["steps"]
                 for i, t in enumerate(lesson.get("try", [])):
                     t["trace"] = json.loads((traces / f"{lesson['id']}~{i + 1}.json").read_text())["steps"]
                     t["code"] = lesson["code"].replace(t["from"], t["to"], 1)
+                    t["flow"] = flow.build(t["code"], lang, lesson.get("pseudo"))
                 lessons.append(lesson)
             ch["lessons"] = lessons
             ch["levelName"] = LEVELS[ch["level"]]

@@ -1,0 +1,9 @@
+# Python chapter 23: Iterators and generators
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "23"
+title = "Iterators and generators"
+level = "pro"
+book = "Fluent Python, ch. 17"
+about = "for asks an object for one item at a time; yield hands them out lazily."
+planned = ["iter() and next()", "yield", "Generator expressions", "enumerate and zip"]

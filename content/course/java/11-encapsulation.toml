@@ -1,0 +1,9 @@
+# Java chapter 11: Encapsulation
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "11"
+title = "Encapsulation"
+level = "oop"
+book = "Head First Java, ch. 4"
+about = "Keep fields private and change them only through methods."
+planned = ["private fields", "Getters and setters", "Setters that check"]

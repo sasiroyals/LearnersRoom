@@ -1,0 +1,391 @@
+# Python chapter 08: Loops
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "08"
+title = "Loops"
+level = "beginner"
+book = "Python Crash Course, ch. 4 and 7"
+about = "Loops repeat lines: while repeats until a question is False, for takes each item in turn."
+planned = ["while loop", "for with range()", "for over a list", "Nested for loop", "break", "continue", "Loop else", "Running total", "Counting"]
+
+[[lesson]]
+id = "py-while"
+name = "while loop"
+title = "How does a while loop know when to stop?"
+idea = "A while loop asks its question before every round. While the answer is True, the indented block runs again. The moment it is False, the loop ends."
+analogy = "Like eating crisps: before each one you ask 'is the bag still not empty?'. Yes: eat one more. No: stop."
+code = '''
+count = 1
+while count <= 3:
+    print(count)
+    count += 1
+print('Done')
+'''
+pseudo = ["Start count at 1.", "Repeat while count is 3 or less:", "Show count.", "Add 1 to count.", "After the loop, show Done."]
+words = ["loop", "condition"]
+recap = "The loop asked `count <= 3` four times. Three times it was True, so the body printed 1, 2 and 3 and added 1 to count. The fourth time count was 4, the answer was False, and the loop ended. Something inside the loop must change the answer, or it would never stop."
+ask = [
+  {line = 2, visit = 4, q = "count is now 4. Is count <= 3?", options = ["True, so the loop runs again", "False, so the loop ends"], answer = 1, why = "4 is not less than or equal to 3, so the question is False and Python jumps past the loop body."},
+  {line = 4, q = "What does count += 1 do?", options = ["Makes count 1", "Adds 1 to count", "Prints count + 1"], answer = 1, why = "count += 1 is short for count = count + 1: take the old value, add 1, tie count to the result."},
+]
+
+[lesson.step.1]
+talk = "I start at 1."
+say = "The loop needs a variable whose value changes each round. Here it is **count**."
+
+[lesson.step.4]
+talk = "I went up by one."
+who = "count"
+say = "`count += 1` means `count = count + 1`. Without this line count would stay 1 and the loop would never end."
+
+[lesson.step.5]
+talk = "Printed: Done"
+who = "out"
+say = "This line is not indented, so it is not part of the loop. It runs once, after the loop has finished."
+
+[lesson.check]
+q = "How many times does this print hi?"
+code = '''
+n = 0
+while n < 2:
+    print('hi')
+    n += 1'''
+options = ["1", "2", "3"]
+answer = 1
+why = ["Not quite. n starts at 0, so the question is asked with n = 0, 1 and 2. It is True for 0 and 1.", "Right. True for n = 0 and n = 1, then False when n is 2.", "Not quite. When n becomes 2, 2 < 2 is False and the loop stops."]
+
+[[lesson]]
+id = "py-for-range"
+name = "for with range()"
+title = "What numbers does range(3) give?"
+idea = "range(n) hands a for loop the numbers 0, 1, 2, and so on up to n - 1. The loop runs once per number."
+analogy = "Like counting laps on a track starting from lap 0: range(3) means laps 0, 1 and 2, three laps in all."
+code = '''
+for i in range(3):
+    print('Round', i)
+print('Finished')
+'''
+pseudo = ["For each number i from 0 up to (not including) 3:", "Show Round and i.", "After the loop, show Finished."]
+words = ["loop"]
+recap = "`range(3)` gave the loop three numbers: 0, 1 and 2. It starts at 0 and stops **before** 3. The loop ran three times, once for each number, and i held a new number each round."
+ask = [
+  {line = 1, q = "What is the first value i gets?", options = ["0", "1", "3"], answer = 0, why = "range starts counting at 0 unless you give it a start: range(1, 4) would start at 1."},
+  {line = 1, visit = 4, q = "i has been 0, 1 and 2. Does the loop run with i = 3?", options = ["Yes", "No, range(3) stops before 3"], answer = 1, why = "range(3) stops before 3, so there are no numbers left and the loop ends."},
+]
+
+[lesson.step.2]
+talk = "Printed: Round 0"
+who = "out"
+say = "The body runs with i = 0. Indented lines belong to the loop."
+
+[lesson.step.3]
+talk = "Printed: Finished"
+who = "out"
+say = "The loop is over, so Python runs the first line after it."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+for i in range(2, 5):
+    print(i)'''
+options = ["2 3 4", "2 3 4 5", "0 1 2 3 4"]
+answer = 0
+why = ["Right. range(2, 5) starts at 2 and stops before 5.", "Not quite. The stop number 5 is never included.", "Not quite. With two numbers, range starts at the first one: 2."]
+
+[[lesson]]
+id = "py-for-list"
+name = "for over a list"
+title = "How does for take each item from a list?"
+idea = "A for loop can walk through a list directly. Each round, the loop variable is tied to the next item, from first to last."
+analogy = "Like a teacher reading names off the register: one name at a time, top to bottom, until the list runs out."
+code = '''
+pets = ['cat', 'dog', 'fish']
+for pet in pets:
+    print('I love my', pet)
+'''
+pseudo = ["Make a list of three pets.", "For each pet in the list:", "Show I love my and the pet."]
+words = ["loop", "list"]
+recap = "The loop gave **pet** each item of the list in order: 'cat', then 'dog', then 'fish'. The list itself never changed. When there were no items left, the loop ended."
+ask = [
+  {line = 2, visit = 2, q = "pet was 'cat'. What will pet be next?", options = ["'cat' again", "'dog'", "'fish'"], answer = 1, why = "for moves forward one item each round: the second item is 'dog'."},
+  {line = 2, visit = 4, q = "All three pets were printed. What happens now?", options = ["The loop starts again with 'cat'", "The loop ends"], answer = 1, why = "A for loop goes through the list once. With no items left, it stops."},
+]
+
+[lesson.step.1]
+talk = "I hold three pets, in order."
+who = "pets"
+say = "A list keeps items in order, in numbered slots."
+
+[lesson.step.3]
+talk = "Printed: I love my cat"
+who = "out"
+say = "The body uses pet, which is 'cat' on this first round."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+for c in ['a', 'b']:
+    print(c * 2)'''
+options = ["aa bb", "ab ab", "a b"]
+answer = 0
+why = ["Right. c is 'a', then 'b', and c * 2 repeats it.", "Not quite. c holds one item at a time.", "Not quite. c * 2 repeats the letter."]
+
+[[lesson]]
+id = "py-nested-for"
+name = "Nested for loop"
+title = "How many times does the inner loop run?"
+idea = "A loop inside a loop: for every single round of the outer loop, the inner loop runs all the way through."
+analogy = "A clock: the minute hand goes all the way round once for every single step of the hour hand."
+code = '''
+for row in range(1, 3):
+    for col in range(1, 4):
+        print(row * col, end=' ')
+    print()
+'''
+pseudo = ["For each row from 1 to 2:", "For each col from 1 to 3:", "Show row times col on the same line.", "End the line."]
+words = ["loop", "nested loop"]
+recap = "The outer loop ran 2 times (row = 1, 2). Each time, the inner loop ran 3 times (col = 1, 2, 3). That is 2 x 3 = 6 prints, a little times table. `print()` with nothing in it just ended each line."
+ask = [
+  {line = 2, visit = 4, q = "col has been 1, 2 and 3. What happens next?", options = ["col becomes 4", "The inner loop ends and print() runs", "row becomes 2 straight away, skipping print()"], answer = 1, why = "range(1, 4) stops before 4, so the inner loop ends. The next line in the outer loop's body is print()."},
+  {line = 2, visit = 5, q = "row is now 2. What will col start at?", options = ["4", "1", "3"], answer = 1, why = "The inner loop starts again from scratch on every outer round: col goes 1, 2, 3 again."},
+]
+
+[lesson.step.3]
+talk = "Printed 1, and stayed on the same line."
+who = "out"
+say = "`end=' '` tells print to end with a space instead of a new line, so the numbers sit side by side."
+
+[lesson.step.4]
+talk = "New line."
+who = "out"
+say = "This print is in the outer loop only, so it runs once per row, after the inner loop is done."
+
+[lesson.check]
+q = "How many times does print run?"
+code = '''
+for a in range(3):
+    for b in range(4):
+        print(a, b)'''
+options = ["7", "12", "4"]
+answer = 1
+why = ["Not quite. The counts multiply, they do not add.", "Right. 3 outer rounds x 4 inner rounds = 12.", "Not quite. The inner 4 rounds happen once for each of the 3 outer rounds."]
+
+[[lesson]]
+id = "py-break"
+name = "break"
+title = "How do I leave a loop early?"
+idea = "break stops the loop at once, even if items are left. The program carries on after the loop."
+analogy = "Searching a pile of keys for the red one: once you find it, you stop looking. You do not check the rest."
+code = '''
+nums = [4, 7, 12, 3]
+for n in nums:
+    if n > 10:
+        print('Found', n)
+        break
+    print(n, 'is small')
+print('After the loop')
+'''
+pseudo = ["Make a list of numbers.", "For each n in the list:", "If n is bigger than 10:", "Show Found and n.", "Stop the loop now.", "Otherwise show that n is small.", "After the loop, show After the loop."]
+words = ["loop", "condition"]
+recap = "The loop checked 4 and 7 (small), then found 12. break ended the loop right there, so 3 was never looked at. The program went straight to the line after the loop."
+ask = [
+  {line = 5, q = "break is about to run. Will the loop look at 3?", options = ["Yes, it is still in the list", "No, break ends the loop"], answer = 1, why = "break leaves the loop immediately. The remaining items are skipped."},
+  {line = 3, visit = 2, q = "n is 7. Is n > 10?", options = ["True", "False"], answer = 1, why = "7 is not greater than 10, so the if block is skipped and 'is small' is printed."},
+]
+
+[lesson.step.5]
+talk = "break: we are done with this loop."
+who = "out"
+say = "Python jumps out of the loop. The next line to run is the first one after the loop."
+
+[lesson.step.7]
+talk = "Printed: After the loop"
+who = "out"
+say = "3 was never checked. break skipped it."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+for x in [1, 2, 3, 4]:
+    if x == 3:
+        break
+    print(x)'''
+options = ["1 2", "1 2 3", "1 2 4"]
+answer = 0
+why = ["Right. When x is 3, break runs before print, and 4 is never reached.", "Not quite. break runs before print(3).", "Not quite. break ends the whole loop, it does not just skip 3."]
+
+[[lesson]]
+id = "py-continue"
+name = "continue"
+title = "How do I skip one round of a loop?"
+idea = "continue skips the rest of this round and jumps straight to the next one. The loop keeps going."
+analogy = "Handing out sweets to a queue and skipping anyone who already has one: you move to the next person, you do not stop."
+code = '''
+for n in range(1, 6):
+    if n % 2 == 0:
+        continue
+    print(n)
+'''
+pseudo = ["For each n from 1 to 5:", "If n is even:", "Skip to the next n.", "Show n."]
+words = ["loop"]
+recap = "For even numbers (2 and 4), continue jumped back to the top of the loop, so print never ran for them. Odd numbers 1, 3 and 5 reached print. Unlike break, continue never ends the loop."
+ask = [
+  {line = 3, q = "continue is about to run with n = 2. What runs next?", options = ["print(n)", "The for line, with the next n", "The loop ends"], answer = 1, why = "continue skips the rest of the body and goes back to the for line for the next number."},
+  {line = 2, visit = 3, q = "n is 3. Is n % 2 == 0?", options = ["True", "False"], answer = 1, why = "3 % 2 is 1 (3 divided by 2 leaves 1), so 3 is odd and the question is False."},
+]
+
+[lesson.step.3]
+talk = "Skip the rest of this round."
+who = "out"
+say = "continue jumps back to the `for` line. print(n) is skipped for this n."
+
+[lesson.step.4]
+talk = "Printed 1."
+who = "out"
+say = "1 is odd, so the if was False and the loop reached print."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+for w in ['a', 'skip', 'b']:
+    if w == 'skip':
+        continue
+    print(w)'''
+options = ["a b", "a", "a skip b"]
+answer = 0
+why = ["Right. 'skip' is skipped, the loop carries on to 'b'.", "Not quite. continue does not end the loop; that would be break.", "Not quite. continue jumps past print for 'skip'."]
+
+[[lesson]]
+id = "py-loop-else"
+name = "Loop else"
+title = "When does a loop's else run?"
+idea = "A for or while loop can have an else block. It runs only if the loop finished normally, without hitting break."
+analogy = "Checking every room for your phone: 'else' is what you do when you have checked them all and never found it."
+code = '''
+for n in [3, 5, 7]:
+    if n % 2 == 0:
+        print('Found an even number')
+        break
+else:
+    print('No even numbers')
+'''
+pseudo = ["For each n in 3, 5, 7:", "If n is even:", "Say we found one.", "Stop searching.", "If the loop finished without a break:", "Say there were no even numbers."]
+words = ["loop"]
+recap = "No number was even, so break never ran. The loop ended by running out of items, and that is when else runs. If 4 had been in the list, break would have run and the else would have been skipped."
+ask = [
+  {line = 6, q = "The loop ran out of items without a break. Will the else block run?", options = ["Yes", "No"], answer = 0, why = "A loop's else runs exactly when the loop ends normally, not by break."},
+  {line = 2, visit = 2, q = "n is 5. Will the if block run?", options = ["Yes", "No"], answer = 1, why = "5 % 2 is 1, so 5 is odd and the question is False."},
+]
+
+[lesson.step.6]
+talk = "Printed: No even numbers"
+who = "out"
+say = "Because the loop was never broken, its else block ran."
+
+[lesson.step."2"]
+talk = "Is 3 even? No."
+who = "n"
+say = "`n % 2 == 0` is True only for even numbers. 3 % 2 is 1, so this is False."
+
+[[lesson.try]]
+label = "Put 4 in the list"
+from = "[3, 5, 7]"
+to = "[3, 4, 7]"
+
+[lesson.check]
+q = "Does this print 'done'?"
+code = '''
+for x in [1, 2]:
+    if x == 2:
+        break
+else:
+    print('done')'''
+options = ["Yes", "No"]
+answer = 1
+why = ["Not quite. break ran when x was 2, and break skips the else.", "Right. The loop ended with break, so else is skipped."]
+
+[[lesson]]
+id = "py-running-total"
+name = "Running total"
+title = "How do I add up a list with a loop?"
+idea = "Start a total at 0, then add each item to it inside the loop. After the loop, the total holds the sum."
+analogy = "A shop till: it starts at 0, and each item scanned is added on top of what is already there."
+code = '''
+prices = [3, 5, 2]
+total = 0
+for p in prices:
+    total = total + p
+print('Total:', total)
+'''
+pseudo = ["Make a list of prices.", "Start the total at 0.", "For each price p:", "Add p to the total.", "Show the total."]
+words = ["loop", "accumulator"]
+recap = "total went 0, 3, 8, 10. Each round took the old total, added one price, and tied total to the new answer. Starting at 0 matters: it is the number that changes nothing when you add it."
+ask = [
+  {line = 4, visit = 2, q = "total is 3 and p is 5. What will total be?", options = ["5", "8", "35"], answer = 1, why = "total + p is 3 + 5 = 8, and total is tied to that."},
+  {line = 2, q = "Why start total at 0?", options = ["Python needs every variable to be 0", "Adding to 0 does not change the sum", "It could start anywhere"], answer = 1, why = "0 is the neutral starting point for adding. Starting at 1 would make every total one too big."},
+]
+
+[lesson.step.2]
+talk = "I start at 0. Nothing added yet."
+who = "total"
+say = "A variable that collects a result across a loop is called an **accumulator**. It must exist before the loop starts."
+
+[lesson.step.4]
+talk = "0 + 3 = 3."
+who = "total"
+say = "The right side runs first: old total (0) plus p (3). Then total is tied to 3."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+t = 0
+for n in [1, 2, 3, 4]:
+    t = t + n
+print(t)'''
+options = ["4", "10", "1234"]
+answer = 1
+why = ["Not quite. That is the last item, not the sum.", "Right. 1 + 2 + 3 + 4 = 10.", "Not quite. These are numbers, so + adds them."]
+
+[[lesson]]
+id = "py-counting"
+name = "Counting"
+title = "How do I count items that match?"
+idea = "Start a counter at 0 and add 1 only when an item passes your test."
+analogy = "Clicking a tally counter only when a red car drives past."
+code = '''
+words = ['hi', 'yo', 'hey', 'ok']
+count = 0
+for w in words:
+    if w.startswith('h'):
+        count += 1
+print(count)
+'''
+pseudo = ["Make a list of words.", "Start the counter at 0.", "For each word w:", "If w starts with h:", "Add 1 to the counter.", "Show the count."]
+words = ["loop", "accumulator"]
+recap = "The loop looked at all four words but count only went up for 'hi' and 'hey'. The if decides when to count; the loop makes sure every item is checked."
+ask = [
+  {line = 4, visit = 2, q = "w is 'yo'. Will count go up?", options = ["Yes", "No"], answer = 1, why = "'yo' does not start with 'h', so the if is False and count += 1 is skipped."},
+  {line = 6, q = "What will be printed?", options = ["2", "4", "1"], answer = 0, why = "Only 'hi' and 'hey' start with h."},
+]
+
+[lesson.step.5]
+talk = "Counted one."
+who = "count"
+say = "This line only runs when the if above it was True."
+
+[lesson.step.6]
+talk = "Printed 2."
+who = "out"
+say = "The counter holds how many words passed the test."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+c = 0
+for n in [5, 12, 8, 20]:
+    if n > 10:
+        c += 1
+print(c)'''
+options = ["2", "4", "32"]
+answer = 0
+why = ["Right. 12 and 20 are bigger than 10.", "Not quite. Only items that pass the test are counted.", "Not quite. c counts items, it does not add them."]

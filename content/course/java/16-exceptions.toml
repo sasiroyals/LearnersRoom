@@ -1,0 +1,9 @@
+# Java chapter 16: Exceptions
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "16"
+title = "Exceptions"
+level = "oop"
+book = "Head First Java, ch. 13"
+about = "An exception jumps out of methods until a catch block handles it."
+planned = ["try-catch", "finally", "throw", "Custom exceptions", "Exceptions travel up the stack"]

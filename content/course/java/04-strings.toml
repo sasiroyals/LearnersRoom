@@ -1,0 +1,9 @@
+# Java chapter 04: Strings
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "04"
+title = "Strings"
+level = "beginner"
+book = "Head First Java, ch. 10"
+about = "A String is an object holding text, with many handy methods."
+planned = ["Strings are objects", "String methods", "Joining strings", "equals vs ==", "StringBuilder"]

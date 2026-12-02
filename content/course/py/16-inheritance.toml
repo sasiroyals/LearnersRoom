@@ -1,0 +1,9 @@
+# Python chapter 16: Inheritance
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "16"
+title = "Inheritance"
+level = "oop"
+book = "Python Crash Course, ch. 9; Fluent Python, ch. 14"
+about = "A child class gets everything its parent has, and can add or change things."
+planned = ["A child class", "Overriding a method", "super()", "Multi-level inheritance", "isinstance"]

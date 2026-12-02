@@ -1,0 +1,9 @@
+# Java chapter 21: Professional Java
+# Each [[lesson]] teaches one topic from `planned` (its `name`). Run  python tools/trace.py  after editing code.
+
+chapter = "21"
+title = "Professional Java"
+level = "pro"
+book = "Effective Java, items 2, 17, 18 and 34"
+about = "Small, safe, well-shaped classes."
+planned = ["Immutable classes", "Records", "Enums", "The builder pattern", "Composition over inheritance"]
