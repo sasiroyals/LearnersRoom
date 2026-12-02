@@ -1,0 +1,14 @@
+# Java chapter 14: The Object contract
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "14"
+title = "The Object contract"
+level = "pro"
+book = "Effective Java, items 10 to 12"
+about = "equals, hashCode and toString decide how your objects compare and print."
+planned = [
+  "equals versus ==",
+  "hashCode and HashMap",
+  "toString",
+]

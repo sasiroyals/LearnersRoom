@@ -1,0 +1,14 @@
+# Java chapter 15: Immutability and records
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "15"
+title = "Immutability and records"
+level = "pro"
+book = "Effective Java, items 17 and 50"
+about = "An object that cannot change is simple, safe and easy to share."
+planned = [
+  "An immutable class",
+  "Records",
+  "Defensive copies",
+]

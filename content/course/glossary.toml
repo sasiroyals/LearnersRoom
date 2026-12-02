@@ -1,0 +1,77 @@
+# Plain meanings for the words lessons use. A lesson lists the ones it needs in
+# `words`; each is shown the first time a step's text mentions it.
+# `lang` limits a meaning to one language when the two differ.
+
+[[word]]
+term = "variable"
+means = "A name that refers to a value, so the program can use the value later."
+
+[[word]]
+term = "value"
+means = "A piece of data, such as 5, 'hello' or True."
+
+[[word]]
+term = "assignment"
+means = "A line with = in it. The right side is worked out first, then the name on the left is tied to the result."
+
+[[word]]
+term = "class"
+means = "A blueprint that describes what objects of one kind hold and can do."
+
+[[word]]
+term = "object"
+means = "One thing built from a class, with its own data."
+
+[[word]]
+term = "method"
+means = "A function that belongs to a class. It is called on an object, like rex.learn('sit')."
+
+[[word]]
+term = "self"
+means = "The object a method was called on. In rex.learn('sit'), self is rex."
+lang = "py"
+
+[[word]]
+term = "attribute"
+means = "A value stored on an object, reached with a dot, like rex.name."
+
+[[word]]
+term = "frame"
+means = "The workspace a function call gets: its own names, made when the call starts and thrown away when it returns."
+
+[[word]]
+term = "field"
+means = "A variable that belongs to an object. Every object of the class gets its own copy."
+lang = "java"
+
+[[word]]
+term = "constructor"
+means = "The special method that runs when new builds an object. It has the class's name and sets up the fields."
+lang = "java"
+
+[[word]]
+term = "this"
+means = "Inside a method or constructor, the object it is working on."
+lang = "java"
+
+[[word]]
+term = "heap"
+means = "The area of memory where objects live. They stay there while something still refers to them."
+
+[[word]]
+term = "stack"
+means = "The pile of frames for the method calls that are running. A new call goes on top; when it returns, it comes off."
+
+[[word]]
+term = "reference"
+means = "An arrow to an object. A reference variable holds the arrow, not the object."
+
+[[word]]
+term = "primitive"
+means = "One of Java's eight simple types (int, double, boolean, char and others). The variable holds the value itself."
+lang = "java"
+
+[[word]]
+term = "array"
+means = "A fixed-length row of slots, numbered from 0. In Java an array is an object on the heap."
+lang = "java"

@@ -10,6 +10,7 @@ function setLang(lg, animate=true){
   renderOutline();
   if(mode==='home'){ renderHome(); return; }
   if(mode==='auth' || mode==='design') return;
+  if(mode==='lesson'){ renderCourse(); return; }
   if(typeof mode!=='undefined' && mode==='practice') renderPractice();
   else if(lessonOpened && lessonId!=='alias' && ALL_LESSONS[lg].includes(lessonId)) renderTL();
   else if(lessonOpened){ const pk = pickLesson(lg); if(pk==='alias' && lessonId==='alias') render(animate); else openLesson(pk); }

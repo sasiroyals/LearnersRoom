@@ -1,0 +1,14 @@
+# Java chapter 05: Extra-strength methods
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "05"
+title = "Extra-strength methods"
+level = "beginner"
+book = "Head First Java, ch. 5"
+about = "Loops and arrays work together to process many values."
+planned = [
+  "The for loop",
+  "The enhanced for loop",
+  "Off by one",
+]

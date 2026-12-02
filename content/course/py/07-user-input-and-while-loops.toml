@@ -1,0 +1,14 @@
+# Python chapter 07: User input and while loops
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "07"
+title = "User input and while loops"
+level = "beginner"
+book = "Python Crash Course, ch. 7"
+about = "A while loop repeats until its question becomes False."
+planned = [
+  "while repeats until",
+  "break and continue",
+  "Moving items between lists",
+]

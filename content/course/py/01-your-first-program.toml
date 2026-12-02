@@ -1,0 +1,13 @@
+# Python chapter 01: Your first program
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "01"
+title = "Your first program"
+level = "beginner"
+book = "Python Crash Course, ch. 1"
+about = "A program is a list of instructions. Python reads them top to bottom, one line at a time."
+planned = [
+  "What happens when you run a program?",
+  "Reading an error message",
+]

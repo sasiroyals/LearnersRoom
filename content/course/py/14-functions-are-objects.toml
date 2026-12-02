@@ -1,0 +1,15 @@
+# Python chapter 14: Functions are objects
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "14"
+title = "Functions are objects"
+level = "pro"
+book = "Fluent Python, ch. 7 and 9"
+about = "A function is a value you can store, pass and return."
+planned = [
+  "Passing a function as a value",
+  "sorted with key=",
+  "Closures remember",
+  "Decorators wrap a function",
+]

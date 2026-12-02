@@ -1,0 +1,15 @@
+# Java chapter 09: Life and death of an object
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "09"
+title = "Life and death of an object"
+level = "oop"
+book = "Head First Java, ch. 9"
+about = "Methods live on the stack. Objects live on the heap until nothing points at them."
+planned = [
+  "The stack and the heap",
+  "Constructors",
+  "this() and super()",
+  "When does an object die?",
+]

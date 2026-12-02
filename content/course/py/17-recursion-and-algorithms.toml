@@ -1,0 +1,14 @@
+# Python chapter 17: Recursion and algorithms
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "17"
+title = "Recursion and algorithms"
+level = "pro"
+book = "Fluent Python, ch. 9; Grokking Algorithms"
+about = "A function can call itself. Each call waits on the stack for the one above it."
+planned = [
+  "Recursion and the call stack",
+  "Binary search",
+  "Remembering answers (memoization)",
+]

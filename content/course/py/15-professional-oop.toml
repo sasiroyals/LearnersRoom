@@ -1,0 +1,16 @@
+# Python chapter 15: Professional OOP
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "15"
+title = "Professional OOP"
+level = "pro"
+book = "Fluent Python, ch. 11, 13 and 14"
+about = "Properties, class attributes, super() and dataclasses keep classes small and safe."
+planned = [
+  "@property guards a value",
+  "Class attributes are shared",
+  "super() and the method order",
+  "dataclasses write __init__ for you",
+  "Abstract base classes",
+]

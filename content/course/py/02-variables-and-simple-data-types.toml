@@ -1,0 +1,81 @@
+# Python chapter 02: Variables and simple data types
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "02"
+title = "Variables and simple data types"
+level = "beginner"
+book = "Python Crash Course, ch. 2"
+about = "A variable is a name you tie to a value, so you can use it later."
+planned = [
+  "What does = really do?",
+  "Changing a variable",
+  "Text with f-strings",
+  "Numbers: / and // and %",
+]
+
+[[lesson]]
+id = "py-assign"
+title = "What does = really do?"
+idea = "= does not mean equals. It means: work out the right side, then tie the name on the left to the answer."
+analogy = "Think of a name tag on a string. `price = 5` ties the tag price to the value 5. Tying it to something new later does not go back and redo older sums."
+code = '''
+price = 5
+count = 3
+total = price * count
+price = 7
+print(total)
+'''
+words = ["variable", "value", "assignment"]
+recap = "Python worked out `price * count` once, on line 3, and tied total to the answer 15. Moving the price tag to 7 on line 4 did not touch total. A variable remembers a value, not the sum that made it."
+
+[lesson.step.1]
+talk = "I am a new name. Python tied me to 5."
+say = "Python reads the right side first: the value `5`. Then it makes the name **price** and ties it to that value. A name appears in the Names area the moment it is first assigned."
+
+[lesson.step.2]
+talk = "Me too. I hold 3."
+say = "Same pattern: the value `3` is made, then the name **count** is tied to it. Names are kept in the order they were made."
+
+[lesson.step.3]
+talk = "Python worked out 5 * 3 and gave me 15."
+say = "The right side is worked out **first**: Python looks up price (5) and count (3), multiplies them, and gets `15`. Only then is **total** tied to `15`. total stores the answer, not the recipe."
+
+[lesson.step.4]
+talk = "My tag moved. I hold 7 now. The old 5 is gone from me."
+say = "Assigning to a name that already exists moves its tag to the new value. Watch total: it does not change, because line 3 already ran and finished."
+
+[lesson.step.5]
+talk = "Printed 15."
+who = "out"
+say = "`print` shows the value that total holds right now. It is still `15`, because nothing re-ran the multiplication."
+
+[[lesson.ask]]
+line = 4
+q = "Line 4 changes price to 7. What will total hold after it runs?"
+options = ["15", "21", "An error"]
+answer = 0
+why = "total was worked out on line 3 and holds the answer 15. Line 4 only moves the price tag. Python never goes back to redo line 3."
+
+[[lesson.ask]]
+line = 3
+q = "What happens first on line 3?"
+options = ["total is made, then filled in later", "price * count is worked out, then total is tied to it", "Python stores the text price * count"]
+answer = 1
+why = "The right side of = always runs first. When it has an answer (15), the name on the left is tied to it."
+
+[[lesson.try]]
+label = "Start with price = 7"
+from = "price = 5"
+to = "price = 7"
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+a = 2
+b = a + 1
+a = 10
+print(b)'''
+options = ["3", "11", "10"]
+answer = 0
+why = ["Right. b was worked out once as 2 + 1 = 3. Changing a later does not touch b.", "Not quite. b is not a formula. It was given the answer 3 on line 2, and keeps it.", "Not quite. print(b) shows b, and b holds 3."]

@@ -1386,6 +1386,173 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
   .sd-nfr thead{display:none} .sd-nfr tr,.sd-fields tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line)}
   .sd-nfr th,.sd-nfr td,.sd-fields td{border:0;padding:0} .sd-nfr td:last-child,.sd-fields td:last-child{grid-column:1/-1}
   .sd-nfr .sd-num{min-width:0} .sd-fields .sd-type{white-space:normal;align-self:center} }
+
+/* ---------- Courses: chapter map and the lesson stage (10a-course.js) ---------- */
+.course{min-height:0;overflow:auto;background:var(--bg)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.co-map{max-width:1120px;margin:0 auto;padding:32px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px))}
+.co-kicker{margin:0;font:500 13px var(--f-body);color:var(--ref)}
+.co-h1{font:500 clamp(28px,4vw,44px)/1.1 var(--f-serif);letter-spacing:-.02em;margin:6px 0 10px;max-width:20ch}
+.co-lede{margin:0;max-width:64ch;font-size:16px;line-height:1.6;color:var(--ink-2)}
+.co-map-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:20px}
+.co-progress{font-size:13px;color:var(--muted)}
+.co-progress b{color:var(--ink);font-weight:500}
+.co-books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:32px 0 8px}
+.co-book{display:grid;grid-template-columns:44px 1fr;gap:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.co-book h3{margin:0;font-size:16px;font-weight:600}
+.co-book p{margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--ink-2)}
+.co-book .co-book-by{font-size:13px;color:var(--muted);margin-top:2px}
+.co-book .co-book-role{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:500;color:var(--ref);background:var(--ref-soft);border-radius:6px;padding:2px 8px}
+.co-spine{border-radius:4px 8px 8px 4px;background:var(--ink);color:var(--surface);display:flex;align-items:center;justify-content:center;box-shadow:inset 5px 0 0 color-mix(in srgb,var(--ref) 70%,var(--ink)),3px 4px 0 var(--depth);min-height:120px}
+.co-book:nth-child(2) .co-spine{background:var(--ref);box-shadow:inset 5px 0 0 color-mix(in srgb,var(--ink) 30%,var(--ref)),3px 4px 0 var(--depth)}
+.co-spine span{writing-mode:vertical-rl;transform:rotate(180deg);font:500 12px var(--f-body);white-space:nowrap;overflow:hidden;max-height:200px}
+.co-books-note{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted)}
+.co-level{margin-top:40px}
+.co-level-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}
+.co-level-head h2{margin:0;font:500 24px var(--f-serif);letter-spacing:-.01em}
+.co-level-head p{margin:0;color:var(--muted)}
+.co-chapters{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.co-ch{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:16px;box-shadow:0 4px 0 var(--grid)}
+.co-ch-head{display:flex;gap:12px;align-items:flex-start}
+.co-ch-n{font:500 13px var(--f-mono);color:var(--ref);background:var(--ref-soft);border-radius:8px;padding:4px 8px;flex:none}
+.co-ch h3{margin:0;font-size:16px;font-weight:600;line-height:1.3}
+.co-ch-book{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.co-ch-about{margin:10px 0 8px;font-size:14px;line-height:1.55;color:var(--ink-2)}
+.co-ch-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.co-ch-list li{display:flex}
+.co-ch-list button,.co-ch-list li.soon{flex:1;display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;border-radius:8px;padding:6px 8px;font-size:14px;font-weight:500;color:var(--ink)}
+.co-ch-list button:hover{background:var(--ref-soft)}
+.co-ch-list li.soon{color:var(--muted);font-weight:400}
+.co-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--ref);flex:none}
+.co-ch-list li.soon .co-dot{border-color:var(--depth)}
+.co-ch-list button.done .co-dot{background:var(--ref)}
+.co-tick,.co-soon{margin-left:auto;font-size:12px;font-weight:500;color:var(--good)}
+.co-soon{color:var(--muted);font-weight:400}
+
+.co-lesson{display:flex;flex-direction:column;min-height:100%}
+.co-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px max(16px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+.co-crumb{font-size:13px;color:var(--muted)}
+.co-crumb-book{color:var(--muted)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.co-lhead{padding:8px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));max-width:1180px}
+.co-title{margin:4px 0 8px;font:500 clamp(24px,3vw,34px)/1.15 var(--f-serif);letter-spacing:-.015em}
+.co-idea{margin:0;font-size:16px;line-height:1.6;color:var(--ink);max-width:90ch}
+.co-idea-h{display:inline-block;margin-right:8px;font:500 12px var(--f-body);color:var(--ref);background:var(--ref-soft);border-radius:6px;padding:2px 8px;vertical-align:2px}
+.co-grid{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(0,1.4fr);gap:16px;padding:16px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));align-items:start;flex:1}
+.co-left,.co-right{min-width:0;display:grid;gap:12px}
+.co-right{position:sticky;top:8px}
+.co-tries{display:flex;flex-wrap:wrap;gap:4px;padding:2px;background:var(--raised);border-radius:10px;justify-self:start}
+.co-tries button{border:0;background:transparent;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:500;color:var(--muted)}
+.co-tries button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
+.co-code{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:auto;max-height:52vh}
+.co-pre{margin:0;padding:10px 0;font:400 14px/1.7 var(--f-mono)}
+.co-ln{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;padding-right:10px;border-left:3px solid transparent;transition:background-color .25s var(--ease)}
+.co-ln .n{color:var(--muted);text-align:right;padding-right:14px;opacity:.7;user-select:none;font-size:12.5px}
+.co-ln .t{white-space:pre}
+.co-ln.is-ran{background:var(--val-bg);border-left-color:var(--val-stroke)}
+.co-ln.is-call{background:var(--ref-soft);border-left-color:var(--ref)}
+.co-ln.is-err{background:var(--bad-soft);border-left-color:var(--bad)}
+.co-ln.is-next{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ref) 55%,transparent);border-left-color:var(--ref)}
+.co-tag{font:500 11px var(--f-body);color:var(--val-stroke);margin-left:8px;white-space:nowrap}
+.co-ln.is-call .co-tag{color:var(--ref)}
+.co-ln.is-err .co-tag{color:var(--bad)}
+.co-tag.nx{color:var(--ref)}
+.tok-type{color:var(--ref)}
+.co-cap{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px 16px;font-size:15px;line-height:1.6;min-height:120px}
+.co-cap p{margin:6px 0 0}
+.co-cap code,.co-idea code,.co-analogy code{font:500 .88em var(--f-mono);background:var(--code-bg);border-radius:4px;padding:0 4px}
+.co-step-h{font:500 13px var(--f-body);color:var(--muted)}
+.co-step-h code{color:var(--ink)}
+.co-talk{font-weight:500}
+.co-talk b{color:var(--ref);font-weight:600}
+.co-say{color:var(--ink-2)}
+.co-analogy{padding:10px 12px;border-radius:10px;background:var(--val-bg);border:1px solid color-mix(in srgb,var(--val-stroke) 35%,transparent)}
+.co-analogy b{font-size:13px;font-weight:500;color:var(--ink-2)}
+.co-analogy p{margin:2px 0 0!important;color:var(--ink)}
+.co-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--muted)}
+.co-legend span{display:inline-flex;align-items:center;gap:6px}
+.co-legend i{width:16px;height:12px;border-radius:4px;display:inline-block}
+.co-legend .lg-frame{background:var(--surface);border:1.5px solid var(--ink-2)}
+.co-legend .lg-obj{background:var(--ref-soft);border:1.5px solid var(--ref)}
+.co-legend .lg-ref{height:2px;border-radius:2px;background:var(--ref)}
+.co-legend .lg-val{background:var(--hl)}
+.co-err{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bad-soft)}
+.co-err b{color:var(--bad);font-family:var(--f-mono);font-size:13.5px}
+.co-done{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--good-soft)}
+.co-done h3{margin:0;font-size:15px;font-weight:600}
+.co-score b{color:var(--good)}
+.co-check{margin-top:12px;border:1.5px solid var(--ref);border-radius:12px;padding:12px 14px;background:var(--surface)}
+.co-check-code{margin:8px 0;padding:8px 12px;border-radius:8px;background:var(--code-bg);font:400 13.5px/1.6 var(--f-mono);overflow:auto}
+.sd-opt-btn.ok{border-color:var(--good);background:var(--good-soft)}
+.sd-opt-btn.no{border-color:var(--bad);background:var(--bad-soft)}
+.co-trynote{font-size:14px;color:var(--ink-2)}
+.co-next-btn{margin-top:14px}
+.co-stage{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--canvas);overflow:hidden}
+.co-svg{position:relative;display:block;width:100%;height:auto;max-height:62vh}
+.co-area{font:500 13px var(--f-body);fill:var(--muted)}
+.co-divider{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 6}
+.co-empty{font:400 13px var(--f-body);fill:var(--muted)}
+.co-side{fill:var(--depth)}
+.co-face{fill:var(--surface);stroke:var(--line);stroke-width:1.5;transition:stroke .3s var(--ease)}
+.co-frame.on .co-face{stroke:var(--ink-2)}
+.co-frame.on .co-side{fill:color-mix(in srgb,var(--ink-2) 45%,var(--depth))}
+.co-fname{font:600 13px var(--f-mono);fill:var(--ink)}
+.co-frame:not(.on) .co-fname{fill:var(--muted)}
+.co-vname{font:500 14px var(--f-mono);fill:var(--ink)}
+.co-slot{fill:var(--canvas);stroke:var(--depth);stroke-width:1.5}
+.co-slot.ref{fill:var(--ref-soft);stroke:color-mix(in srgb,var(--ref) 45%,transparent)}
+.co-slot.flash{animation:co-flash 1.6s var(--ease)}
+@keyframes co-flash{0%,45%{fill:var(--hl);stroke:var(--val-stroke)}}
+.co-val{font:500 13px var(--f-mono);fill:var(--num)}
+.co-val.s{fill:var(--str)}
+.co-oside{fill:color-mix(in srgb,var(--ref) 35%,var(--depth))}
+.co-oface{fill:color-mix(in srgb,var(--ref) 7%,var(--surface));stroke:color-mix(in srgb,var(--ref) 55%,transparent);stroke-width:1.5}
+.co-o.k-cls .co-oface{fill:var(--surface);stroke:var(--kw);stroke-dasharray:5 4}
+.co-o.k-cls .co-oside{fill:color-mix(in srgb,var(--kw) 30%,var(--depth))}
+.co-o.k-seq .co-oface,.co-o.k-dict .co-oface{fill:color-mix(in srgb,var(--val-stroke) 8%,var(--surface));stroke:color-mix(in srgb,var(--val-stroke) 55%,transparent)}
+.co-o.k-seq .co-oside,.co-o.k-dict .co-oside{fill:color-mix(in srgb,var(--val-stroke) 35%,var(--depth))}
+.co-otitle{font:600 12.5px var(--f-mono);fill:var(--ink-2)}
+.co-o.k-cls .co-otitle{fill:var(--kw)}
+.co-fld{font:500 13px var(--f-mono);fill:var(--ink)}
+.co-idx{font:400 11px var(--f-mono);fill:var(--muted)}
+.co-meth rect{fill:color-mix(in srgb,var(--kw) 12%,var(--surface));stroke:color-mix(in srgb,var(--kw) 40%,transparent)}
+.co-meth text{font:500 12.5px var(--f-mono);fill:var(--kw)}
+.co-ret rect{fill:var(--good-soft);stroke:var(--good)}
+.co-ret text{font:500 12px var(--f-mono);fill:var(--good)}
+.co-wire{fill:none;stroke:var(--ref);stroke-width:2.2;stroke-linecap:round}
+.co-wire.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:hm-draw .7s .15s var(--ease) forwards}
+.co-ah{fill:var(--ref)}
+.co-wdot{fill:var(--ref)}
+.co-svg .born{animation:co-rise .5s var(--ease) both}
+@keyframes co-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.co-svg .born,.co-svg .co-o,.co-svg .co-frame{transform-box:fill-box;transform-origin:50% 100%}
+.co-bubble{max-width:300px}
+.co-out{border:1px solid var(--line);border-radius:12px;background:var(--code-bg);padding:8px 12px}
+.co-out-h{font:500 12px var(--f-body);color:var(--muted)}
+.co-out pre{margin:2px 0 0;font:400 13.5px/1.6 var(--f-mono);white-space:pre-wrap;min-height:22px}
+.co-out mark{background:var(--hl);color:inherit;border-radius:3px}
+.co-out-empty{color:var(--muted);font-family:var(--f-body);font-size:13px}
+.co-steps{list-style:none;margin:0;padding:0 2px;display:flex;flex-wrap:wrap;gap:4px}
+.co-steps button{width:22px;height:8px;border:0;border-radius:4px;background:var(--depth);padding:0}
+.co-steps li.done button{background:color-mix(in srgb,var(--ref) 45%,var(--depth))}
+.co-steps li.on button{background:var(--ref)}
+.co-ctl{align-items:center}
+.co-count{margin-right:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.co-count b{color:var(--ink);font-weight:500}
+@media (max-width:980px){
+  .co-grid{grid-template-columns:1fr}
+  .co-right{position:static;order:-1}
+  .co-books{grid-template-columns:1fr}
+  .co-code{max-height:none}
+}
+@media (max-width:640px){
+  .co-bubble{display:none!important}
+  .co-crumb-book{display:none}
+  .co-stage{overflow-x:auto}
+  .co-svg{min-width:560px;max-height:none}
+  .co-count{width:100%}
+}
+@media (prefers-reduced-motion: reduce){.co-svg .born,.co-slot.flash,.co-wire.draw{animation:none}.co-wire.draw{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
@@ -1695,6 +1862,7 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
     </section>
   </div>
 
+  <div class="course" id="course" hidden></div>
   <div class="practice view-list" id="practice" hidden>
     <section class="pset" id="pr-list" aria-label="Problems"></section>
     <section class="panel desc" id="pr-desc" aria-label="Problem"></section>
@@ -3327,7 +3495,7 @@ $('#pr-blank').onclick = ()=>{ if(mode!=='practice') setMode('practice'); prOpen
 function setMode(m){
   mode = m;
   document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===m); t.tabIndex = t.dataset.mode===m?0:-1; });
-  $('#main').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
+  $('#main').hidden = true; $('#course').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
   document.body.dataset.mode = m;
   if(m!=='auth' && /^#\/(login|signup)$/.test(location.hash)) history.replaceState(null,'',location.pathname + location.search);
   if(m==='home'){ stopAnims(); renderHome(); return; }
@@ -3335,11 +3503,10 @@ function setMode(m){
   if(m!=='design' && typeof sdStop==='function') sdStop();
   if(m==='design'){ stopAnims(); renderDesign(); return; }
   if(m==='practice'){ stopAnims(); renderPractice(); loadSkulpt().catch(()=>{}); }
-  else if(!lessonOpened || !ALL_LESSONS[lang].includes(lessonId)) openLesson(pickLesson(lang));
-  else if(lessonId==='alias') render(false); else renderTL();
+  else { stopAnims(); renderCourse(); }
 }
 document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
-  if(t.dataset.mode==='lesson' && mode==='lesson' && innerWidth<=980) return setOutline($('#main').classList.contains('no-outline'));
+  if(t.dataset.mode==='lesson' && mode==='lesson'){ co.view = 'map'; return renderCourse(); }
   if(t.dataset.mode==='practice' && mode==='practice'){ pr.view = 'list'; return renderPractice(); }
   if(t.dataset.mode==='design' && mode==='design'){ sd.view = 'list'; return renderDesign(); }
   setMode(t.dataset.mode);
@@ -3620,7 +3787,8 @@ function renderHome(){
   else cont.hidden = true;
   homeRefresh();
 }
-function goLesson(id){ setMode('lesson'); openLesson(id); }
+/* Old lesson ids (from Practice and the home page) open the course map; course lesson ids open the lesson. */
+function goLesson(id){ if(typeof coFind==='function' && coFind(id)) return coOpen(id); co.view = 'map'; setMode('lesson'); }
 function goHome(){ setMode('home'); }
 $('#home-py').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
 $('#home-java').onclick = ()=>{ if(lang!=='java') setLang('java'); goLesson(firstLesson('java')); };
@@ -3835,6 +4003,512 @@ window.addEventListener('popstate', ()=>{
   if(m) openAuth(m[1]); else if(mode==='auth') setMode(prevMode==='auth' ? 'home' : prevMode);
 });
 
+/* generated by build.py from content/course/: do not edit here */
+const COURSE = {"py":[{"chapter":"01","title":"Your first program","level":"beginner","book":"Python Crash Course, ch. 1","about":"A program is a list of instructions. Python reads them top to bottom, one line at a time.","planned":["What happens when you run a program?","Reading an error message"],"lessons":[],"levelName":"Beginner"},{"chapter":"02","title":"Variables and simple data types","level":"beginner","book":"Python Crash Course, ch. 2","about":"A variable is a name you tie to a value, so you can use it later.","planned":["What does = really do?","Changing a variable","Text with f-strings","Numbers: / and // and %"],"lessons":[{"id":"py-assign","title":"What does = really do?","idea":"= does not mean equals. It means: work out the right side, then tie the name on the left to the answer.","analogy":"Think of a name tag on a string. `price = 5` ties the tag price to the value 5. Tying it to something new later does not go back and redo older sums.","code":"price = 5\ncount = 3\ntotal = price * count\nprice = 7\nprint(total)\n","words":["variable","value","assignment"],"recap":"Python worked out `price * count` once, on line 3, and tied total to the answer 15. Moving the price tag to 7 on line 4 did not touch total. A variable remembers a value, not the sum that made it.","step":{"1":{"talk":"I am a new name. Python tied me to 5.","say":"Python reads the right side first: the value `5`. Then it makes the name **price** and ties it to that value. A name appears in the Names area the moment it is first assigned."},"2":{"talk":"Me too. I hold 3.","say":"Same pattern: the value `3` is made, then the name **count** is tied to it. Names are kept in the order they were made."},"3":{"talk":"Python worked out 5 * 3 and gave me 15.","say":"The right side is worked out **first**: Python looks up price (5) and count (3), multiplies them, and gets `15`. Only then is **total** tied to `15`. total stores the answer, not the recipe."},"4":{"talk":"My tag moved. I hold 7 now. The old 5 is gone from me.","say":"Assigning to a name that already exists moves its tag to the new value. Watch total: it does not change, because line 3 already ran and finished."},"5":{"talk":"Printed 15.","who":"out","say":"`print` shows the value that total holds right now. It is still `15`, because nothing re-ran the multiplication."}},"ask":[{"line":4,"q":"Line 4 changes price to 7. What will total hold after it runs?","options":["15","21","An error"],"answer":0,"why":"total was worked out on line 3 and holds the answer 15. Line 4 only moves the price tag. Python never goes back to redo line 3."},{"line":3,"q":"What happens first on line 3?","options":["total is made, then filled in later","price * count is worked out, then total is tied to it","Python stores the text price * count"],"answer":1,"why":"The right side of = always runs first. When it has an answer (15), the name on the left is tied to it."}],"try":[{"label":"Start with price = 7","from":"price = 5","to":"price = 7","trace":[{"frames":[{"name":"global","vars":[["price",{"p":"7"}]]}],"heap":{},"out":"","line":1,"next":2,"ev":"line"},{"frames":[{"name":"global","vars":[["price",{"p":"7"}],["count",{"p":"3"}]]}],"heap":{},"out":"","line":2,"next":3,"ev":"line"},{"frames":[{"name":"global","vars":[["price",{"p":"7"}],["count",{"p":"3"}],["total",{"p":"21"}]]}],"heap":{},"out":"","line":3,"next":4,"ev":"line"},{"frames":[{"name":"global","vars":[["price",{"p":"7"}],["count",{"p":"3"}],["total",{"p":"21"}]]}],"heap":{},"out":"","line":4,"next":5,"ev":"line"},{"frames":[{"name":"global","vars":[["price",{"p":"7"}],["count",{"p":"3"}],["total",{"p":"21"}]]}],"heap":{},"out":"21\n","line":5,"next":null,"ev":"end"}],"code":"price = 7\ncount = 3\ntotal = price * count\nprice = 7\nprint(total)\n"}],"check":{"q":"What does this print?","code":"a = 2\nb = a + 1\na = 10\nprint(b)","options":["3","11","10"],"answer":0,"why":["Right. b was worked out once as 2 + 1 = 3. Changing a later does not touch b.","Not quite. b is not a formula. It was given the answer 3 on line 2, and keeps it.","Not quite. print(b) shows b, and b holds 3."]},"trace":[{"frames":[{"name":"global","vars":[["price",{"p":"5"}]]}],"heap":{},"out":"","line":1,"next":2,"ev":"line"},{"frames":[{"name":"global","vars":[["price",{"p":"5"}],["count",{"p":"3"}]]}],"heap":{},"out":"","line":2,"next":3,"ev":"line"},{"frames":[{"name":"global","vars":[["price",{"p":"5"}],["count",{"p":"3"}],["total",{"p":"15"}]]}],"heap":{},"out":"","line":3,"next":4,"ev":"line"},{"frames":[{"name":"global","vars":[["price",{"p":"7"}],["count",{"p":"3"}],["total",{"p":"15"}]]}],"heap":{},"out":"","line":4,"next":5,"ev":"line"},{"frames":[{"name":"global","vars":[["price",{"p":"7"}],["count",{"p":"3"}],["total",{"p":"15"}]]}],"heap":{},"out":"15\n","line":5,"next":null,"ev":"end"}]}],"levelName":"Beginner"},{"chapter":"03","title":"Introducing lists","level":"beginner","book":"Python Crash Course, ch. 3","about":"A list keeps many values in order, each in a numbered slot.","planned":["A list is a row of numbered boxes","Adding and removing items","Sorting a list"],"lessons":[],"levelName":"Beginner"},{"chapter":"04","title":"Working with lists","level":"beginner","book":"Python Crash Course, ch. 4","about":"Loops let one line of code work on every item in a list.","planned":["Looping through a list","Counting with range()","Slices","Tuples cannot change"],"lessons":[],"levelName":"Beginner"},{"chapter":"05","title":"if statements","level":"beginner","book":"Python Crash Course, ch. 5","about":"A program can choose: run this block or that one.","planned":["Which branch runs?","and, or, not","if-elif-else chains","Is it in the list?"],"lessons":[],"levelName":"Beginner"},{"chapter":"06","title":"Dictionaries","level":"beginner","book":"Python Crash Course, ch. 6","about":"A dictionary finds a value by its key, like a word in a real dictionary.","planned":["Keys and values","Looping over a dictionary","Lists inside dictionaries"],"lessons":[],"levelName":"Beginner"},{"chapter":"07","title":"User input and while loops","level":"beginner","book":"Python Crash Course, ch. 7","about":"A while loop repeats until its question becomes False.","planned":["while repeats until","break and continue","Moving items between lists"],"lessons":[],"levelName":"Beginner"},{"chapter":"08","title":"Functions","level":"beginner","book":"Python Crash Course, ch. 8","about":"A function is a named recipe. Each call gets its own fresh workspace.","planned":["A call gets its own frame","return sends a value back","Default and keyword arguments","Passing a list into a function","Any number of arguments"],"lessons":[],"levelName":"Beginner"},{"chapter":"09","title":"Classes and objects","level":"oop","book":"Python Crash Course, ch. 9","about":"A class is a blueprint. Each object built from it keeps its own data.","planned":["A class is a blueprint","self is the object itself","Methods that change an object","Inheritance: a child class","Overriding a method","Objects inside objects"],"lessons":[{"id":"py-class-blueprint","title":"A class is a blueprint","idea":"A class describes what every object of that kind has and can do. Calling the class builds a new object, and each object keeps its own data.","analogy":"A cookie cutter is the class. Every cookie you stamp out is an object: same shape, but you can put different sprinkles on each one.","code":"class Dog:\n    def __init__(self, name):\n        self.name = name\n        self.tricks = []\n\n    def learn(self, trick):\n        self.tricks.append(trick)\n\nrex = Dog('Rex')\nfido = Dog('Fido')\nrex.learn('sit')\nprint(rex.tricks, fido.tricks)\n","words":["class","object","method","self","attribute","frame"],"recap":"Dog is one blueprint, but `Dog('Rex')` and `Dog('Fido')` built two separate objects, each with its own name and its own tricks list. `rex.learn('sit')` ran learn with self tied to Rex, so only Rex's list changed.","step":{"1":{"talk":"I am the blueprint. I know how to __init__ and learn.","who":"Dog","say":"The whole `class` block runs as one step. It makes a **class object** called Dog that holds the methods `__init__` and `learn`. No dog exists yet: this is only the plan."},"call.__init__":{"talk":"A new, empty Dog just arrived. self points at it, name is 'Rex'.","say":"Calling `Dog('Rex')` builds a blank Dog object, then runs `__init__` in a fresh **frame**. Python passes the new object in as **self**, and 'Rex' as name."},"call.__init__.2":{"talk":"Another blank Dog. This self is a different object.","say":"The same blueprint builds a second, separate object. This frame's self points at the new one, not at Rex."},"3":{"talk":"I now have a name.","who":"self","say":"`self.name = name` puts an attribute called name on the object that self points at."},"3.2":{"talk":"Fido gets his own name.","who":"self","say":"Same line, different object: this time self is the Fido object."},"4":{"talk":"And a brand new, empty tricks list of my own.","who":"self","say":"`[]` builds a new empty list each time this line runs, and the object's tricks attribute points at it."},"4.2":{"talk":"A second empty list, for Fido only.","who":"self","say":"Running `[]` again made a **second** list. Rex and Fido do not share one."},"9":{"talk":"I point at the Rex object.","say":"`__init__` finished and its frame is gone. `Dog('Rex')` hands back the finished object, and rex is tied to it."},"10":{"talk":"I point at a different Dog: Fido.","say":"Two names, two objects, built from one blueprint."},"call.learn":{"talk":"self is Rex here, and trick is 'sit'.","say":"`rex.learn('sit')` looks up learn on the Dog class and calls it with **self = rex**. That is the whole trick behind self: the object before the dot becomes self."},"7":{"talk":"'sit' went into Rex's list.","who":"self","say":"`self.tricks.append(trick)` follows self to Rex, then to Rex's tricks list, and adds 'sit' to the end."},"11":{"talk":"Back in the main program. Only Rex learned a trick.","say":"learn's frame is gone. Look at the two lists: one has 'sit', one is still empty."},"12":{"talk":"Printed ['sit'] []","who":"out","say":"Each Dog kept its own data, even though both came from the same class."}},"ask":[{"line":11,"q":"rex.learn('sit') is about to run. What will fido.tricks hold afterwards?","options":["['sit']","[]","An error"],"answer":1,"why":"Each Dog got its own list from `self.tricks = []`. learn changes the list of the object before the dot, and that is rex."},{"line":10,"q":"Dog('Fido') is about to run. How many Dog objects will exist after it?","options":["1, both names share it","2","3, counting the class"],"answer":1,"why":"Every call to Dog(...) builds a new object. The class itself is a blueprint, not a dog."}],"check":{"q":"What does this print?","code":"class Box:\n    def __init__(self):\n        self.items = []\n\na = Box()\nb = Box()\na.items.append(1)\nprint(len(b.items))","options":["0","1","An error"],"answer":0,"why":["Right. a and b are separate objects, each with its own list.","Not quite. Only a's list got the 1. b has its own empty list.","Not quite. b.items exists, it is just empty."]},"trace":[{"frames":[{"name":"global","vars":[["Dog",{"r":1}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null}},"out":"","line":1,"next":9,"ev":"line"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}]]},{"name":"__init__","vars":[["self",{"r":2}],["name",{"p":"'Rex'"}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[]}},"out":"","line":9,"next":2,"ev":"call"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}]]},{"name":"__init__","vars":[["self",{"r":2}],["name",{"p":"'Rex'"}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}]]}},"out":"","line":3,"next":4,"ev":"line"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}]]},{"name":"__init__","vars":[["self",{"r":2}],["name",{"p":"'Rex'"}]],"ret":{"p":"None"}}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[]}},"out":"","line":4,"next":9,"ev":"return"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[]}},"out":"","line":9,"next":10,"ev":"line"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}]]},{"name":"__init__","vars":[["self",{"r":4}],["name",{"p":"'Fido'"}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[]},"4":{"t":"obj","cls":"Dog","fields":[]}},"out":"","line":10,"next":2,"ev":"call"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}]]},{"name":"__init__","vars":[["self",{"r":4}],["name",{"p":"'Fido'"}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[]},"4":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Fido'"}]]}},"out":"","line":3,"next":4,"ev":"line"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}]]},{"name":"__init__","vars":[["self",{"r":4}],["name",{"p":"'Fido'"}]],"ret":{"p":"None"}}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[]},"4":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Fido'"}],["tricks",{"r":5}]]},"5":{"t":"list","items":[]}},"out":"","line":4,"next":10,"ev":"return"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}],["fido",{"r":4}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[]},"4":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Fido'"}],["tricks",{"r":5}]]},"5":{"t":"list","items":[]}},"out":"","line":10,"next":11,"ev":"line"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}],["fido",{"r":4}]]},{"name":"learn","vars":[["self",{"r":2}],["trick",{"p":"'sit'"}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[]},"4":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Fido'"}],["tricks",{"r":5}]]},"5":{"t":"list","items":[]}},"out":"","line":11,"next":6,"ev":"call"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}],["fido",{"r":4}]]},{"name":"learn","vars":[["self",{"r":2}],["trick",{"p":"'sit'"}]],"ret":{"p":"None"}}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[{"p":"'sit'"}]},"4":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Fido'"}],["tricks",{"r":5}]]},"5":{"t":"list","items":[]}},"out":"","line":7,"next":11,"ev":"return"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}],["fido",{"r":4}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[{"p":"'sit'"}]},"4":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Fido'"}],["tricks",{"r":5}]]},"5":{"t":"list","items":[]}},"out":"","line":11,"next":12,"ev":"line"},{"frames":[{"name":"global","vars":[["Dog",{"r":1}],["rex",{"r":2}],["fido",{"r":4}]]}],"heap":{"1":{"t":"class","name":"Dog","fields":[],"methods":["__init__","learn"],"base":null},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Rex'"}],["tricks",{"r":3}]]},"3":{"t":"list","items":[{"p":"'sit'"}]},"4":{"t":"obj","cls":"Dog","fields":[["name",{"p":"'Fido'"}],["tricks",{"r":5}]]},"5":{"t":"list","items":[]}},"out":"['sit'] []\n","line":12,"next":null,"ev":"end"}]}],"levelName":"Objects and classes"},{"chapter":"10","title":"Exceptions","level":"oop","book":"Python Crash Course, ch. 10","about":"An exception stops the program, unless you catch it and decide what happens next.","planned":["try and except","else and finally","Raising your own error"],"lessons":[],"levelName":"Objects and classes"},{"chapter":"11","title":"Testing your code","level":"oop","book":"Python Crash Course, ch. 11","about":"A test runs your code and checks the answer for you.","planned":["assert checks a fact","Testing a function","Testing a class"],"lessons":[],"levelName":"Objects and classes"},{"chapter":"12","title":"Names, references and mutability","level":"pro","book":"Fluent Python, ch. 6","about":"Variables are labels, not boxes. Two labels can sit on the same object.","planned":["Two names, one list","Copy or the same?","is versus ==","The shared default list trap"],"lessons":[],"levelName":"Professional"},{"chapter":"13","title":"The Python data model","level":"pro","book":"Fluent Python, ch. 1 and 11","about":"Special methods like __len__ let your objects work with Python's own syntax.","planned":["__repr__ and __str__","__len__ and __getitem__","__eq__: when are two objects equal?","Operators with __add__"],"lessons":[],"levelName":"Professional"},{"chapter":"14","title":"Functions are objects","level":"pro","book":"Fluent Python, ch. 7 and 9","about":"A function is a value you can store, pass and return.","planned":["Passing a function as a value","sorted with key=","Closures remember","Decorators wrap a function"],"lessons":[],"levelName":"Professional"},{"chapter":"15","title":"Professional OOP","level":"pro","book":"Fluent Python, ch. 11, 13 and 14","about":"Properties, class attributes, super() and dataclasses keep classes small and safe.","planned":["@property guards a value","Class attributes are shared","super() and the method order","dataclasses write __init__ for you","Abstract base classes"],"lessons":[],"levelName":"Professional"},{"chapter":"16","title":"Iterators and generators","level":"pro","book":"Fluent Python, ch. 17","about":"for asks an object for one item at a time. yield lets a function hand them out.","planned":["How for really works","yield pauses a function","Generator pipelines"],"lessons":[],"levelName":"Professional"},{"chapter":"17","title":"Recursion and algorithms","level":"pro","book":"Fluent Python, ch. 9; Grokking Algorithms","about":"A function can call itself. Each call waits on the stack for the one above it.","planned":["Recursion and the call stack","Binary search","Remembering answers (memoization)"],"lessons":[],"levelName":"Professional"}],"java":[{"chapter":"01","title":"Dive in","level":"beginner","book":"Head First Java, ch. 1","about":"Every Java program starts at main and runs its statements in order.","planned":["What main does","Variables and a while loop","if and else"],"lessons":[],"levelName":"Beginner"},{"chapter":"02","title":"A trip to Objectville","level":"beginner","book":"Head First Java, ch. 2","about":"A class is a blueprint. new builds an object from it.","planned":["A class is a blueprint","Two objects, one class","The dot operator"],"lessons":[{"id":"java-class-blueprint","title":"A class is a blueprint","idea":"A class says what every object of that kind knows (fields) and does (methods). new builds an object on the heap, and each object keeps its own field values.","analogy":"A class is the blueprint for a house. You can build many houses from one blueprint, and painting one house red does not paint the others.","code":"public class Main {\n    public static void main(String[] args) {\n        Dog rex = new Dog(\"Rex\");\n        Dog fido = new Dog(\"Fido\");\n        rex.bark();\n        fido.bark();\n    }\n}\n\nclass Dog {\n    String name;\n\n    Dog(String name) {\n        this.name = name;\n    }\n\n    void bark() {\n        System.out.println(name + \" says woof\");\n    }\n}\n","words":["class","object","field","method","constructor","this","heap","stack","reference"],"recap":"One Dog class, two `new Dog(...)` calls, two separate objects on the heap. Each kept its own name, so `bark()` printed a different line for each, because inside bark, `name` means the name of the object the method was called on.","step":{"call.new Dog":{"talk":"new made a blank Dog on the heap. this points at it.","say":"`new Dog(\"Rex\")` does two things: it makes a blank Dog object on the **heap**, with every field set to its default (`null` for a String), then runs the **constructor** in a new **stack** frame. Inside it, **this** refers to the new object."},"call.new Dog.2":{"talk":"A second blank Dog. Different object, same blueprint.","say":"Every `new` builds another object. This constructor's this points at the new one."},"14":{"talk":"My name field is now \"Rex\".","who":"this","say":"`this.name = name` copies the parameter's value into the object's field. The parameter dies with the frame; the field lives on in the object."},"14.2":{"talk":"And mine is \"Fido\".","who":"this","say":"Same line, different object: this time this is the second Dog."},"3":{"talk":"I hold a reference to the Rex object.","say":"The constructor finished and its frame left the stack. The variable **rex** in main now holds a **reference**: an arrow to the object on the heap."},"4":{"talk":"And I point at Fido.","say":"Two reference variables, two objects."},"call.bark":{"talk":"this is Rex for this call.","say":"`rex.bark()` follows the arrow in rex to the object, then runs bark with **this** pointing at that object."},"call.bark.2":{"talk":"Now this is Fido.","say":"Same method, different object. The code is shared; the data is not."},"18":{"talk":"Printed: Rex says woof","who":"out","say":"Inside bark, a plain `name` means `this.name`: the field of the object the method was called on."},"18.2":{"talk":"Printed: Fido says woof","who":"out","say":"The same line printed something different, because this is a different object now."}},"ask":[{"line":4,"q":"new Dog(\"Fido\") is about to run. How many Dog objects will be on the heap after it?","options":["1, rex and fido share it","2","0, objects live in the variables"],"answer":1,"why":"Every new builds a fresh object on the heap. The variables only hold references (arrows) to them."},{"line":6,"q":"fido.bark() is about to run. What will it print?","options":["Rex says woof","Fido says woof","null says woof"],"answer":1,"why":"Inside bark, name means this.name, and this is the object fido points at. Its name field holds \"Fido\"."}],"check":{"q":"What does this print?","code":"Dog a = new Dog(\"Ace\");\nDog b = new Dog(\"Bo\");\nb.bark();","options":["Ace says woof","Bo says woof","It prints both"],"answer":1,"why":["Not quite. bark runs on the object before the dot: b, whose name is Bo.","Right. this is b's object, so name is \"Bo\".","Not quite. Only one method call runs: b.bark()."]},"trace":[{"ev":"call","line":3,"next":14,"frames":[{"name":"main","vars":[]},{"name":"new Dog","vars":[["this",{"r":1}],["name",{"p":"\"Rex\""}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"null"}]]}},"out":""},{"ev":"return","line":14,"next":3,"frames":[{"name":"main","vars":[]},{"name":"new Dog","vars":[["this",{"r":1}],["name",{"p":"\"Rex\""}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]}},"out":""},{"ev":"line","line":3,"next":4,"frames":[{"name":"main","vars":[["rex",{"r":1}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]}},"out":""},{"ev":"call","line":4,"next":14,"frames":[{"name":"main","vars":[["rex",{"r":1}]]},{"name":"new Dog","vars":[["this",{"r":2}],["name",{"p":"\"Fido\""}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"null"}]]}},"out":""},{"ev":"return","line":14,"next":4,"frames":[{"name":"main","vars":[["rex",{"r":1}]]},{"name":"new Dog","vars":[["this",{"r":2}],["name",{"p":"\"Fido\""}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Fido\""}]]}},"out":""},{"ev":"line","line":4,"next":5,"frames":[{"name":"main","vars":[["rex",{"r":1}],["fido",{"r":2}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Fido\""}]]}},"out":""},{"ev":"call","line":5,"next":18,"frames":[{"name":"main","vars":[["rex",{"r":1}],["fido",{"r":2}]]},{"name":"bark","vars":[["this",{"r":1}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Fido\""}]]}},"out":""},{"ev":"return","line":18,"next":5,"frames":[{"name":"main","vars":[["rex",{"r":1}],["fido",{"r":2}]]},{"name":"bark","vars":[["this",{"r":1}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Fido\""}]]}},"out":"Rex says woof\n"},{"ev":"line","line":5,"next":6,"frames":[{"name":"main","vars":[["rex",{"r":1}],["fido",{"r":2}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Fido\""}]]}},"out":"Rex says woof\n"},{"ev":"call","line":6,"next":18,"frames":[{"name":"main","vars":[["rex",{"r":1}],["fido",{"r":2}]]},{"name":"bark","vars":[["this",{"r":2}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Fido\""}]]}},"out":"Rex says woof\n"},{"ev":"return","line":18,"next":6,"frames":[{"name":"main","vars":[["rex",{"r":1}],["fido",{"r":2}]]},{"name":"bark","vars":[["this",{"r":2}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Fido\""}]]}},"out":"Rex says woof\nFido says woof\n"},{"ev":"end","line":6,"next":null,"frames":[{"name":"main","vars":[["rex",{"r":1}],["fido",{"r":2}]]}],"heap":{"1":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Rex\""}]]},"2":{"t":"obj","cls":"Dog","fields":[["name",{"p":"\"Fido\""}]]}},"out":"Rex says woof\nFido says woof\n"}]}],"levelName":"Beginner"},{"chapter":"03","title":"Know your variables","level":"beginner","book":"Head First Java, ch. 3","about":"A primitive variable holds its value. A reference variable holds a way to reach an object.","planned":["Primitives hold the value","References point at objects","Two references, one object","Arrays are objects too","null and lost objects"],"lessons":[{"id":"java-prim-vs-ref","title":"Why did x change when I changed y?","idea":"A primitive variable (int, double, boolean, char) holds the value itself. A reference variable holds an arrow to an object. Copying a variable copies what is inside it: a value, or an arrow.","analogy":"A primitive is a cup with the number inside. Copying it pours the same number into a second cup. A reference is a remote control: copying it gives you a second remote for the same TV.","code":"public class Main {\n    public static void main(String[] args) {\n        int a = 5;\n        int b = a;\n        b = 10;\n        int[] x = {1, 2, 3};\n        int[] y = x;\n        y[0] = 99;\n        System.out.println(a + \" \" + x[0]);\n    }\n}\n","words":["primitive","reference","array","heap","stack"],"recap":"`int b = a` copied the value 5 into b's own cup, so changing b left a alone. `int[] y = x` copied an arrow, so x and y were two remotes for **one** array on the heap. Changing it through y changed what x sees: a stayed 5, x[0] became 99.","step":{"3":{"talk":"I am an int. 5 lives right inside me.","say":"a is a **primitive** variable. Its value sits directly in the variable, in main's frame on the **stack**."},"4":{"talk":"I got a copy of 5, in my own cup.","say":"`int b = a` copies the value. Now there are two separate 5s."},"5":{"talk":"I hold 10 now. a still holds 5.","say":"Changing b changes only b's cup. Watch a: it does not move."},"6":{"talk":"I do not hold the numbers. I hold an arrow to an array on the heap.","say":"`{1, 2, 3}` builds an **array object** on the **heap**. x is a **reference** variable: what sits in it is an arrow to that object, not the numbers."},"7":{"talk":"I got a copy of the arrow. Same array as x.","say":"`int[] y = x` copies what is in x, and that is the arrow. No new array is made. Count the arrays on the heap: still one."},"8":{"talk":"Slot 0 changed to 99, through y.","who":"y","say":"`y[0] = 99` follows y's arrow to the array and changes slot 0. x points at the same array, so x sees 99 too."},"9":{"talk":"Printed: 5 99","who":"out","say":"a kept its own 5. x[0] is 99, because x and y share one array."}},"ask":[{"line":5,"q":"b = 10 is about to run. What will a hold afterwards?","options":["5","10"],"answer":0,"why":"a and b are primitives: each has its own copy of the value. Changing b leaves a alone."},{"line":8,"q":"y[0] = 99 is about to run. What will x[0] be afterwards?","options":["1","99","An error"],"answer":1,"why":"x and y hold arrows to the same array. Changing the array through y changes what x sees."}],"check":{"q":"What does this print?","code":"int[] p = {4, 5};\nint[] q = p;\nq[1] = 0;\nSystem.out.println(p[1]);","options":["5","0","4"],"answer":1,"why":["Not quite. q = p copied the arrow, not the array. They share it.","Right. p and q point at one array, and slot 1 was set to 0 through q.","Not quite. p[1] is the second slot, and it was changed to 0."]},"trace":[{"ev":"line","line":3,"next":4,"frames":[{"name":"main","vars":[["a",{"p":"5"}]]}],"heap":{},"out":""},{"ev":"line","line":4,"next":5,"frames":[{"name":"main","vars":[["a",{"p":"5"}],["b",{"p":"5"}]]}],"heap":{},"out":""},{"ev":"line","line":5,"next":6,"frames":[{"name":"main","vars":[["a",{"p":"5"}],["b",{"p":"10"}]]}],"heap":{},"out":""},{"ev":"line","line":6,"next":7,"frames":[{"name":"main","vars":[["a",{"p":"5"}],["b",{"p":"10"}],["x",{"r":1}]]}],"heap":{"1":{"t":"array","cls":"int[]","items":[{"p":"1"},{"p":"2"},{"p":"3"}]}},"out":""},{"ev":"line","line":7,"next":8,"frames":[{"name":"main","vars":[["a",{"p":"5"}],["b",{"p":"10"}],["x",{"r":1}],["y",{"r":1}]]}],"heap":{"1":{"t":"array","cls":"int[]","items":[{"p":"1"},{"p":"2"},{"p":"3"}]}},"out":""},{"ev":"line","line":8,"next":9,"frames":[{"name":"main","vars":[["a",{"p":"5"}],["b",{"p":"10"}],["x",{"r":1}],["y",{"r":1}]]}],"heap":{"1":{"t":"array","cls":"int[]","items":[{"p":"99"},{"p":"2"},{"p":"3"}]}},"out":""},{"ev":"end","line":9,"next":null,"frames":[{"name":"main","vars":[["a",{"p":"5"}],["b",{"p":"10"}],["x",{"r":1}],["y",{"r":1}]]}],"heap":{"1":{"t":"array","cls":"int[]","items":[{"p":"99"},{"p":"2"},{"p":"3"}]}},"out":"5 99\n"}]}],"levelName":"Beginner"},{"chapter":"04","title":"How objects behave","level":"beginner","book":"Head First Java, ch. 4","about":"Methods use an object's fields. Arguments arrive as copies.","planned":["Arguments are copies","Return values","Getters and setters","Fields get default values"],"lessons":[],"levelName":"Beginner"},{"chapter":"05","title":"Extra-strength methods","level":"beginner","book":"Head First Java, ch. 5","about":"Loops and arrays work together to process many values.","planned":["The for loop","The enhanced for loop","Off by one"],"lessons":[],"levelName":"Beginner"},{"chapter":"06","title":"Using the Java library","level":"beginner","book":"Head First Java, ch. 6","about":"ArrayList is a ready-made class that grows as you add items.","planned":["ArrayList grows","ArrayList or array?","Strings are objects"],"lessons":[],"levelName":"Beginner"},{"chapter":"07","title":"Inheritance and polymorphism","level":"oop","book":"Head First Java, ch. 7","about":"A subclass gets everything its superclass has, and can change how it behaves.","planned":["extends shares code","Overriding a method","A parent reference, a child object","Calling super"],"lessons":[],"levelName":"Objects and classes"},{"chapter":"08","title":"Interfaces and abstract classes","level":"oop","book":"Head First Java, ch. 8","about":"An interface is a promise: any class that signs it must have these methods.","planned":["Abstract classes","Interfaces","One class, many interfaces"],"lessons":[],"levelName":"Objects and classes"},{"chapter":"09","title":"Life and death of an object","level":"oop","book":"Head First Java, ch. 9","about":"Methods live on the stack. Objects live on the heap until nothing points at them.","planned":["The stack and the heap","Constructors","this() and super()","When does an object die?"],"lessons":[],"levelName":"Objects and classes"},{"chapter":"10","title":"Numbers and statics","level":"oop","book":"Head First Java, ch. 10","about":"static belongs to the class, not to any one object.","planned":["static fields are shared","static methods","final means no change","Autoboxing"],"lessons":[],"levelName":"Objects and classes"},{"chapter":"11","title":"Collections and generics","level":"oop","book":"Head First Java, ch. 11","about":"Lists keep order, sets drop duplicates, maps find by key.","planned":["HashMap: find by key","HashSet drops duplicates","Sorting with a Comparator","Generics keep types safe"],"lessons":[],"levelName":"Objects and classes"},{"chapter":"12","title":"Exceptions","level":"oop","book":"Head First Java, ch. 13","about":"An exception jumps out of the method until a catch block handles it.","planned":["try and catch","finally always runs","Throwing your own exception"],"lessons":[],"levelName":"Objects and classes"},{"chapter":"13","title":"Lambdas and streams","level":"pro","book":"Head First Java, ch. 12; Effective Java, ch. 7","about":"A lambda is a small function you can pass around. A stream runs a pipeline over a collection.","planned":["A lambda is an object","A stream pipeline","Method references"],"lessons":[],"levelName":"Professional"},{"chapter":"14","title":"The Object contract","level":"pro","book":"Effective Java, items 10 to 12","about":"equals, hashCode and toString decide how your objects compare and print.","planned":["equals versus ==","hashCode and HashMap","toString"],"lessons":[],"levelName":"Professional"},{"chapter":"15","title":"Immutability and records","level":"pro","book":"Effective Java, items 17 and 50","about":"An object that cannot change is simple, safe and easy to share.","planned":["An immutable class","Records","Defensive copies"],"lessons":[],"levelName":"Professional"},{"chapter":"16","title":"Design like a professional","level":"pro","book":"Effective Java, items 2, 18 and 34","about":"Good classes are small, composed from other objects, and hard to misuse.","planned":["Composition over inheritance","The builder pattern","Enums with behaviour","The strategy pattern"],"lessons":[],"levelName":"Professional"}]};
+const COURSE_WORDS = [{"term":"variable","means":"A name that refers to a value, so the program can use the value later."},{"term":"value","means":"A piece of data, such as 5, 'hello' or True."},{"term":"assignment","means":"A line with = in it. The right side is worked out first, then the name on the left is tied to the result."},{"term":"class","means":"A blueprint that describes what objects of one kind hold and can do."},{"term":"object","means":"One thing built from a class, with its own data."},{"term":"method","means":"A function that belongs to a class. It is called on an object, like rex.learn('sit')."},{"term":"self","means":"The object a method was called on. In rex.learn('sit'), self is rex.","lang":"py"},{"term":"attribute","means":"A value stored on an object, reached with a dot, like rex.name."},{"term":"frame","means":"The workspace a function call gets: its own names, made when the call starts and thrown away when it returns."},{"term":"field","means":"A variable that belongs to an object. Every object of the class gets its own copy.","lang":"java"},{"term":"constructor","means":"The special method that runs when new builds an object. It has the class's name and sets up the fields.","lang":"java"},{"term":"this","means":"Inside a method or constructor, the object it is working on.","lang":"java"},{"term":"heap","means":"The area of memory where objects live. They stay there while something still refers to them."},{"term":"stack","means":"The pile of frames for the method calls that are running. A new call goes on top; when it returns, it comes off."},{"term":"reference","means":"An arrow to an object. A reference variable holds the arrow, not the object."},{"term":"primitive","means":"One of Java's eight simple types (int, double, boolean, char and others). The variable holds the value itself.","lang":"java"},{"term":"array","means":"A fixed-length row of slots, numbered from 0. In Java an array is an object on the heap.","lang":"java"}];
+
+/* 10a-course.js: the Python and Java courses.
+   A lesson is data (content/course/<lang>/NN-chapter.toml): a program, what to say on each line, and
+   questions to guess. tools/trace.py ran the program for real (CPython, or Java under the debugger)
+   and recorded every step, so what the stage draws is exactly what the language did.
+   The stage: frames with their names on the left (the stack), objects on the right (the heap),
+   arrows for references, a speech bubble from whatever just changed, and the output below. */
+
+const co = { view:'map', id:null, k:0, pending:0, answers:{}, play:null, tryIdx:-1, check:null, born:new Set() };
+const CO_LEVELS = [['beginner','Beginner','Start from zero: values, lists, decisions, loops and functions.'],
+  ['oop','Objects and classes','Build your own types: classes, objects, inheritance and errors.'],
+  ['pro','Professional','How the language really works, and how experts write it.']];
+const CO_BOOKS = {
+  py: [
+    {t:'Python Crash Course', ed:'3rd edition, 2023', by:'Eric Matthes', role:'Beginner and Objects levels follow its order',
+     why:'The best-selling Python book for beginners. It teaches one idea at a time, in a sensible order, with short programs instead of theory.'},
+    {t:'Fluent Python', ed:'2nd edition, 2022', by:'Luciano Ramalho', role:'Professional level follows it',
+     why:'The book working Python developers read to go from "it works" to "I know why". It explains references, the data model and generators.'}],
+  java: [
+    {t:'Head First Java', ed:'3rd edition, 2022', by:'Kathy Sierra, Bert Bates and Trisha Gee', role:'Beginner and Objects levels follow its order',
+     why:'The friendliest Java book, built around pictures of objects on the heap and variables on the stack: exactly what these lessons animate.'},
+    {t:'Effective Java', ed:'3rd edition, 2018', by:'Joshua Bloch', role:'Professional level follows it',
+     why:'The standard reference for writing Java well, by one of the designers of the Java libraries.'}]
+};
+const coLangName = lg => lg==='java' ? 'Java' : 'Python';
+function coFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
+function coAll(lg){ return [].concat(...COURSE[lg].map(c=>c.lessons.map(l=>({l, c})))); }
+function coFind(id){ for(const lg of ['py','java']) for(const c of COURSE[lg]){ const l = c.lessons.find(l=>l.id===id); if(l) return {l, c, lg}; } return null; }
+function coDone(id){ return store.get('lr.course.done.'+id)==='1'; }
+function coStop(){ if(co.play){ clearInterval(co.play); co.play = null; } }
+
+/* ---------------- the course map ---------------- */
+function renderCourse(){
+  coStop();
+  const root = $('#course'); if(!root) return;
+  if(co.view==='lesson' && co.id && coFind(co.id) && coFind(co.id).lg===lang) return coRenderLesson();
+  co.view = 'map';
+  const lg = lang, books = CO_BOOKS[lg], all = coAll(lg), done = all.filter(x=>coDone(x.l.id)).length;
+  const planned = COURSE[lg].reduce((n,c)=>n + Math.max(c.planned.length, c.lessons.length), 0);
+  const next = all.find(x=>!coDone(x.l.id)) || all[0];
+  root.innerHTML = `<div class="co-map">
+    <header class="co-map-head">
+      <p class="co-kicker">${coLangName(lg)} course</p>
+      <h1 class="co-h1">${lg==='py' ? 'Python, from your first line to professional code' : 'Java, from your first class to professional code'}</h1>
+      <p class="co-lede">Every lesson runs a real program one line at a time. You watch each name, object and call appear on the stage, guess what happens next, then check yourself.</p>
+      <div class="co-map-cta">${next ? `<button class="btn-primary big" id="co-continue">${done ? 'Continue' : 'Start lesson 1'}: ${esc(next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}
+        <span class="co-progress"><b>${done}</b> of ${all.length} ready lessons done · ${planned} lessons planned in ${COURSE[lg].length} chapters</span></div>
+    </header>
+    <section class="co-books" aria-label="The books this course follows">
+      ${books.map(b=>`<article class="co-book"><div class="co-spine" aria-hidden="true"><span>${esc(b.t)}</span></div><div><h3>${esc(b.t)}</h3><p class="co-book-by">${esc(b.by)} · ${esc(b.ed)}</p><p class="co-book-role">${esc(b.role)}</p><p>${esc(b.why)}</p></div></article>`).join('')}
+      <p class="co-books-note">Lessons follow these books' order and ideas. All text, programs and pictures here are written for Learners Room; we recommend reading the books alongside.</p>
+    </section>
+    ${CO_LEVELS.map(([lv, name, blurb])=>{
+      const chs = COURSE[lg].filter(c=>c.level===lv); if(!chs.length) return '';
+      return `<section class="co-level"><div class="co-level-head"><h2>${esc(name)}</h2><p>${esc(blurb)}</p></div><div class="co-chapters">${chs.map(c=>coChapterCard(c)).join('')}</div></section>`;
+    }).join('')}
+  </div>`;
+  const cb = $('#co-continue'); if(cb && next) cb.onclick = ()=> coOpen(next.l.id);
+  root.querySelectorAll('[data-lesson]').forEach(b=> b.onclick = ()=> coOpen(b.dataset.lesson));
+}
+function coChapterCard(c){
+  const built = c.lessons.map(l=>l.title), soon = c.planned.filter(t=>!built.includes(t));
+  return `<article class="co-ch"><div class="co-ch-head"><span class="co-ch-n">${esc(c.chapter)}</span><div><h3>${esc(c.title)}</h3><p class="co-ch-book">${esc(c.book)}</p></div></div>
+    <p class="co-ch-about">${esc(c.about)}</p>
+    <ol class="co-ch-list">${c.lessons.map(l=>`<li><button type="button" data-lesson="${esc(l.id)}" class="${coDone(l.id)?'done':''}"><span class="co-dot" aria-hidden="true"></span><span>${esc(l.title)}</span>${coDone(l.id)?'<span class="co-tick">Done</span>':''}</button></li>`).join('')}
+    ${soon.map(t=>`<li class="soon"><span class="co-dot" aria-hidden="true"></span><span>${esc(t)}</span><span class="co-soon">Soon</span></li>`).join('')}</ol></article>`;
+}
+function coOpen(id){
+  const f = coFind(id); if(!f) return;
+  if(f.lg!==lang && typeof setLang==='function') setLang(f.lg);
+  co.view = 'lesson'; co.id = id; co.k = 0; co.pending = 0; co.tryIdx = -1; co.check = null; co.born = new Set();
+  Object.keys(co.answers).forEach(k=>{ if(k.startsWith(id+'|')) delete co.answers[k]; });
+  store.set('lr.course.last.'+f.lg, id);
+  if(typeof mode!=='undefined' && mode!=='lesson') setMode('lesson'); else renderCourse();
+  const r = $('#course'); if(r) r.scrollTop = 0; window.scrollTo(0,0);
+}
+
+/* ---------------- one lesson ---------------- */
+function coLesson(){ return coFind(co.id); }
+function coTrace(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryIdx].trace : l.trace; }
+function coCode(){ const {l} = coLesson(); return co.tryIdx>=0 ? l.try[co.tryIdx].code : l.code; }
+
+function coRenderLesson(){
+  const {l, c, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id);
+  const prev = all[i-1], next = all[i+1];
+  const root = $('#course');
+  root.innerHTML = `<div class="co-lesson">
+    <div class="co-bar">
+      <button type="button" class="link-btn" id="co-back">← All chapters</button>
+      <span class="co-crumb">Chapter ${esc(c.chapter)} · ${esc(c.title)} <span class="co-crumb-book">· ${esc(c.book)}</span></span>
+      <span class="spacer"></span>
+      ${prev ? `<button type="button" class="btn sm" id="co-prev" title="${esc(prev.l.title)}">Previous lesson</button>` : ''}
+      ${next ? `<button type="button" class="btn sm" id="co-next-lesson" title="${esc(next.l.title)}">Next lesson</button>` : ''}
+    </div>
+    <header class="co-lhead">
+      <h1 class="co-title">${esc(l.title)}</h1>
+      <p class="co-idea"><span class="co-idea-h">The big idea</span>${coFmt(l.idea)}</p>
+    </header>
+    <div class="co-grid">
+      <div class="co-left">
+        ${l.try && l.try.length ? `<div class="co-tries" role="tablist" aria-label="Versions of the program"><button type="button" role="tab" data-try="-1">The program</button>${l.try.map((t,j)=>`<button type="button" role="tab" data-try="${j}">Try: ${esc(t.label)}</button>`).join('')}</div>` : ''}
+        <div class="co-code" id="co-code"></div>
+        <div class="co-cap" id="co-cap" aria-live="polite"></div>
+      </div>
+      <div class="co-right">
+        <div class="co-stage" id="co-stage">
+          <div class="sd-floor" aria-hidden="true"></div>
+          <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
+          <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
+        </div>
+        <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
+        <ol class="co-steps" id="co-steps" aria-label="Steps"></ol>
+      </div>
+    </div>
+    <div class="sd-ctl co-ctl">
+      <span class="co-count" id="co-count"></span>
+      <button type="button" class="btn" id="co-restart">Restart</button>
+      <button type="button" class="btn" id="co-bk">Back</button>
+      <button type="button" class="btn" id="co-play">Play</button>
+      <button type="button" class="btn primary" id="co-fw">Start</button>
+    </div>
+  </div>`;
+  $('#co-back').onclick = ()=>{ co.view = 'map'; renderCourse(); };
+  if(prev) $('#co-prev').onclick = ()=> coOpen(prev.l.id);
+  if(next) $('#co-next-lesson').onclick = ()=> coOpen(next.l.id);
+  $('#co-restart').onclick = ()=>{ coStop(); Object.keys(co.answers).forEach(k=>{ if(k.startsWith(co.id+'|'+co.tryIdx+'|')) delete co.answers[k]; }); co.check = null; co.born = new Set(); coGo(0, false); };
+  $('#co-bk').onclick = ()=>{ coStop(); if(co.pending){ co.pending = 0; coGo(co.k, false); } else coGo(co.k-1, false); };
+  $('#co-fw').onclick = ()=>{ coStop(); coGo(co.k+1, true); };
+  $('#co-play').onclick = ()=>{ if(co.play) return coStop(), coSyncPlay(); co.play = setInterval(()=>{ const n = coTrace().length; if(co.pending || co.k>=n){ coStop(); coSyncPlay(); return; } coGo(co.k+1, true); }, 1800); coGo(co.k+1, true); coSyncPlay(); };
+  root.querySelectorAll('[data-try]').forEach(b=> b.onclick = ()=>{ coStop(); co.tryIdx = +b.dataset.try; co.check = null; co.born = new Set(); coLayout = null; coGo(0, false); });
+  coLayout = null;
+  coGo(0, false);
+}
+function coSyncPlay(){ const b = $('#co-play'); if(b) b.textContent = co.play ? 'Pause' : 'Play'; }
+
+/* Where each ask sits: before the first step that runs its line (the visit-th time). */
+function coAskAt(){
+  const {l} = coLesson(), T = coTrace(), at = {};
+  (l.ask||[]).forEach(a=>{
+    let seen = 0;
+    for(let i=0;i<T.length;i++){
+      if(T[i].line===a.line && (i===0 || T[i-1].line!==a.line)){ seen++; if(seen===(a.visit||1)){ at[i+1] = a; break; } }
+    }
+  });
+  return at;
+}
+/* What to say for step k: keyed by line ("3", "3.2" for the second time) or by call ("call.learn"). */
+function coNote(k){
+  const {l} = coLesson(), T = coTrace(), st = T[k-1], S = l.step || {};
+  const key = st.ev==='call' ? 'call.' + st.frames[st.frames.length-1].name : String(st.line);
+  let visit = 0;
+  for(let i=0;i<k;i++){ const s = T[i]; const kk = s.ev==='call' ? 'call.' + s.frames[s.frames.length-1].name : String(s.line); if(kk===key) visit++; }
+  if(co.tryIdx>=0) return S[key+'.'+visit] && S[key+'.'+visit].keep ? S[key+'.'+visit] : (S[key] && S[key].keep ? S[key] : null);
+  return S[key+'.'+visit] || (visit===1 ? S[key] : null) || null;
+}
+
+function coGo(k, animate){
+  const T = coTrace(), n = T.length;
+  k = Math.max(0, Math.min(n, k));
+  const asks = coAskAt(), akey = co.id+'|'+co.tryIdx+'|'+k;
+  if(k===co.k+1 && asks[k] && !(akey in co.answers) && co.tryIdx<0){ co.pending = k; coStop(); coSyncPlay(); coDraw(co.k, false); return coAsk(asks[k]); }
+  co.pending = 0; co.k = k;
+  coDraw(k, animate && !RM);
+  coCaption(k, asks);
+  coButtons(n);
+  if(k===n && co.tryIdx<0){ store.set('lr.course.done.'+co.id, '1'); }
+}
+function coButtons(n){
+  $('#co-bk').disabled = co.k===0 && !co.pending; $('#co-restart').disabled = co.k===0 && !co.pending;
+  $('#co-fw').disabled = co.k===n || !!co.pending;
+  $('#co-fw').textContent = co.k===0 ? 'Run line 1' : co.k===n ? 'Finished' : 'Next line';
+  const nx = coTrace()[co.k] ;
+  if(co.k>0 && co.k<n && nx) $('#co-fw').textContent = nx.ev==='call' ? 'Step into the call' : 'Run line ' + nx.line;
+  if(co.k===0 && coTrace()[0]) $('#co-fw').textContent = 'Run line ' + coTrace()[0].line;
+  $('#co-count').innerHTML = co.k ? `Step <b>${co.k}</b> of ${n}` : `${n} steps`;
+  $('#co-steps').innerHTML = coTrace().map((s,i)=>`<li class="${i<co.k-1?'done':i===co.k-1?'on':''}"><button type="button" data-k="${i+1}" title="Step ${i+1}: ${s.ev==='call'?'enter '+esc(s.frames[s.frames.length-1].name):s.ev==='return'?'return':'line '+s.line}"><span class="sr-only">Step ${i+1}</span></button></li>`).join('');
+  $('#co-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ coStop(); coSyncPlay(); const t = +b.dataset.k; if(t>co.k+1){ const A = coAskAt(); for(let j=co.k+1;j<=t;j++) if(A[j] && !((co.id+'|'+co.tryIdx+'|'+j) in co.answers) && co.tryIdx<0){ coGo(j-1,false); return coGo(j,true); } } coGo(t, t===co.k+1); });
+}
+
+/* ---------------- caption: what happened, in words ---------------- */
+function coStepTitle(st){
+  const f = st.frames[st.frames.length-1];
+  if(st.ev==='call') return `Calling <code>${esc(f.name)}</code>`;
+  if(st.ev==='return') return `<code>${esc(f.name)}</code> returns${f.ret ? ' <code>'+esc(coText(f.ret, st))+'</code>' : ''}`;
+  if(st.ev==='error') return `Line ${st.line} stops with an error`;
+  if(st.ev==='end') return `Line ${st.line} ran. The program is finished`;
+  return `Line ${st.line} ran`;
+}
+function coCaption(k, asks){
+  const {l, lg} = coLesson(), T = coTrace(), cap = $('#co-cap'), n = T.length;
+  if(k===0){
+    cap.innerHTML = `<div class="co-analogy"><b>In everyday terms</b><p>${coFmt(l.analogy)}</p></div>`
+      + `<p class="co-say">Press <b>Run line ${T[0] ? T[0].line : 1}</b> to start. Each press runs one line; the stage on the right draws what ${coLangName(lg)} now has in memory.${Object.keys(asks).length && co.tryIdx<0 ? ` You will be asked ${Object.keys(asks).length} questions along the way: guess before you look.` : ''}</p>`
+      + coLegend(lg);
+    return;
+  }
+  const st = T[k-1], note = coNote(k) || {}, akey = co.id+'|'+co.tryIdx+'|'+k;
+  const auto = coAuto(k);
+  let h = `<div class="co-step-h">${coStepTitle(st)}</div>`;
+  if(asks[k] && akey in co.answers) h += coAskResult(asks[k], co.answers[akey]);
+  const talk = note.talk || auto.talk;
+  h += `<p class="co-talk"><b>${esc(note.who ? coWhoLabel(note.who) : auto.label)}:</b> ${coFmt(talk)}</p>`;
+  h += `<p class="co-say">${coFmt(note.say || auto.say)}</p>`;
+  if(st.ev==='error') h += `<div class="co-err"><b>${esc(st.error||'Error')}</b><p>${lg==='py' ? 'Python' : 'Java'} stops at the first error. Read the last line of the message first: it names the kind of error and why.</p></div>`;
+  const words = coWords(k);
+  if(words.length) h += `<dl class="sd-words"><span class="sd-words-h">Words to know</span>${words.map(w=>`<div><dt>${esc(w.term)}</dt><dd>${coFmt(w.means)}</dd></div>`).join('')}</dl>`;
+  if(k===n) h += coEnd();
+  cap.innerHTML = h;
+  coBindEnd();
+}
+function coLegend(lg){
+  return `<div class="co-legend"><span><i class="lg-frame"></i>${lg==='java' ? 'Stack: one frame per method call, with its variables' : 'Names: one frame per function call'}</span><span><i class="lg-obj"></i>${lg==='java' ? 'Heap: objects made with new' : 'Objects: lists, dicts and your own objects'}</span><span><i class="lg-ref"></i>Arrow: a reference to an object</span><span><i class="lg-val"></i>Yellow: just changed</span></div>`;
+}
+function coWhoLabel(w){ return w==='out' ? 'Output' : w; }
+function coWords(k){
+  const {l, lg} = coLesson(), T = coTrace(), want = new Set(l.words||[]);
+  const list = COURSE_WORDS.filter(w=>want.has(w.term) && (!w.lang || w.lang===lg));
+  const text = i => { const nt = coNoteAt(i); return ((nt && (nt.say||'')+' '+(nt.talk||'')) || '').toLowerCase(); };
+  const has = (t, w) => new RegExp('(^|[^a-z_])' + w.term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + 's?(?![a-z_])').test(t);
+  const seen = new Set();
+  for(let i=1;i<k;i++){ const t = text(i); list.forEach(w=>{ if(has(t, w)) seen.add(w.term); }); }
+  return list.filter(w=>!seen.has(w.term) && has(text(k), w)).slice(0,3);
+}
+function coNoteAt(k){ return coNote(k); }
+
+/* When a lesson does not say what to say, describe what changed. */
+function coAuto(k){
+  const T = coTrace(), st = T[k-1], pv = k>1 ? T[k-2] : {frames:[], heap:{}, out:''};
+  const top = st.frames[st.frames.length-1];
+  if(st.ev==='call') return {label: top.name, talk: `A new frame for ${top.name}${top.vars.length ? ', with ' + top.vars.map(([n,v])=>n+' = '+coText(v, st)).join(', ') : ''}.`, say: `The call jumps into <code>${esc(top.name)}</code>. It gets a fresh frame for its own variables, on top of the caller's.`};
+  if(st.ev==='return') return {label: top.name, talk: top.ret ? `Done. I hand back ${coText(top.ret, st)}.` : 'Done. Back to the caller.', say: `The method is finished. Its frame is removed and the program continues where the call was made.`};
+  const ch = coChanges(pv, st);
+  if(st.out.length > (pv.out||'').length && !ch.length){ const printed = st.out.slice((pv.out||'').length).replace(/\n$/,''); return {label:'Output', talk:`Printed: ${printed}`, say:'The line printed its result in the output box.'}; }
+  if(ch.length){ const c = ch[0]; return {label: c.label, talk: c.talk, say: c.say}; }
+  if(st.ev==='end') return {label: top ? top.name : 'Program', talk: 'That was the last line. The program is finished.', say: 'Nothing is left to run. Look over the stage: it shows everything the program made.'};
+  return {label: top ? top.name : 'Program', talk: 'Nothing in memory changed on this line.', say: 'This line ran, but it did not make or change any variable or object.'};
+}
+function coText(v, st){ if(!v) return ''; if('p' in v) return v.p; const o = st.heap[v.r]; return o ? coObjName(o) : 'an object'; }
+function coObjName(o){
+  if(!o) return 'an object';
+  if(o.t==='obj') return `a ${o.cls} object`; if(o.t==='class') return `the class ${o.name}`; if(o.t==='func') return `the function ${o.name}`;
+  if(o.t==='array') return `an ${o.cls} array`; if(o.t==='list') return o.cls ? `an ${o.cls}` : 'a list';
+  if(o.t==='dict') return o.cls ? `a ${o.cls}` : 'a dict'; if(o.t==='tuple') return 'a tuple'; if(o.t==='set') return o.cls ? `a ${o.cls}` : 'a set';
+  return o.text || 'an object';
+}
+function coChanges(pv, st){
+  const out = [], fi = st.frames.length-1, f = st.frames[fi], pf = pv.frames[fi];
+  if(f){
+    const old = new Map((pf && pf.name===f.name ? pf.vars : []).map(([n,v])=>[n, v]));
+    f.vars.forEach(([n,v])=>{
+      const o = old.get(n);
+      if(!o) out.push({who:n, label:n, talk: 'r' in v ? `I am new, and I point at ${coText(v, st)}.` : `I am new. I hold ${v.p}.`, say:`The name <code>${esc(n)}</code> is made and tied to ${'r' in v ? esc(coText(v, st)) : '<code>'+esc(v.p)+'</code>'}.`});
+      else if(JSON.stringify(o)!==JSON.stringify(v)) out.push({who:n, label:n, talk: 'r' in v ? `I point at ${coText(v, st)} now.` : `I hold ${v.p} now.`, say:`<code>${esc(n)}</code> changed: it was ${'p' in o ? '<code>'+esc(o.p)+'</code>' : esc(coText(o, pv))}.`});
+    });
+  }
+  Object.keys(st.heap).forEach(r=>{ const a = st.heap[r], b = pv.heap[r]; if(b && JSON.stringify(a)!==JSON.stringify(b)) out.push({obj:r, label: coObjName(a).replace(/^(a|an|the) /,''), talk:'My contents changed.', say:`${esc(coObjName(a))} was changed in place.`}); });
+  return out;
+}
+
+/* ---------------- guess first ---------------- */
+function coAsk(A){
+  const cap = $('#co-cap');
+  cap.innerHTML = `<div class="sd-ask"><div class="sd-ask-h">Guess before you look</div><p class="sd-ask-q">${coFmt(A.q)}</p><div class="sd-ask-opts">${A.options.map((o,i)=>`<button type="button" class="sd-opt-btn" data-a="${i}">${coFmt(o)}</button>`).join('')}</div></div>`;
+  cap.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=>{ const k = co.pending; co.answers[co.id+'|'+co.tryIdx+'|'+k] = +b.dataset.a; co.pending = 0; coGo(k, true); });
+  coButtons(coTrace().length);
+  const f = cap.querySelector('[data-a]'); if(f) f.focus({preventScroll:true});
+  $('#co-bubble').hidden = true;
+}
+function coAskResult(A, pick){
+  const ok = pick===A.answer;
+  return `<div class="sd-ask-res ${ok?'ok':'no'}"><b>${ok?'Right.':'Not quite.'}</b> ${ok?'':`You picked “${coFmt(A.options[pick])}”. The answer is “${coFmt(A.options[A.answer])}”. `}${coFmt(A.why||'')}</div>`;
+}
+
+/* ---------------- the end: recap and a final check ---------------- */
+function coEnd(){
+  const {l, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id), next = all[i+1];
+  if(co.tryIdx>=0) return `<div class="co-done"><p>That was the changed program. Compare its last step with the original's, or pick another version above the code.</p></div>`;
+  const asks = l.ask||[], A = coAskAt(), keys = Object.keys(A);
+  const right = keys.filter(k=>co.answers[co.id+'|-1|'+k]===A[k].answer).length;
+  const C = l.check;
+  let h = `<div class="co-done"><h3>What just happened</h3><p>${coFmt(l.recap)}</p>${keys.length ? `<p class="co-score">You guessed <b>${right} of ${keys.length}</b> right${right===keys.length ? '. Nicely done.' : '. Press Restart to try them again.'}</p>` : ''}</div>`;
+  if(C){
+    h += `<div class="co-check"><div class="sd-ask-h">Check yourself: new code, same idea</div><pre class="co-check-code">${coHl(C.code.replace(/^\n/,''), lg)}</pre><p class="sd-ask-q">${coFmt(C.q)}</p><div class="sd-ask-opts">${C.options.map((o,j)=>`<button type="button" class="sd-opt-btn${co.check===j ? (j===C.answer?' ok':' no') : ''}" data-check="${j}">${coFmt(o)}</button>`).join('')}</div>${co.check!==null ? `<div class="sd-ask-res ${co.check===C.answer?'ok':'no'}">${coFmt(C.why[co.check])}</div>` : ''}</div>`;
+  }
+  if(l.try && l.try.length) h += `<p class="co-trynote">Now change the program: pick a <b>Try</b> version above the code and run it again.</p>`;
+  if(next) h += `<button type="button" class="btn-primary co-next-btn" id="co-next-end">Next lesson: ${esc(next.l.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
+  return h;
+}
+function coBindEnd(){
+  document.querySelectorAll('#co-cap [data-check]').forEach(b=> b.onclick = ()=>{ co.check = +b.dataset.check; coCaption(co.k, coAskAt()); });
+  const nb = $('#co-next-end'); if(nb){ const {l, lg} = coLesson(), all = coAll(lg), i = all.findIndex(x=>x.l.id===l.id); nb.onclick = ()=> coOpen(all[i+1].l.id); }
+}
+
+/* ---------------- code ---------------- */
+const CO_KW = {
+  py: 'False|None|True|and|as|assert|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield|self|print',
+  java: 'abstract|boolean|break|byte|case|catch|char|class|continue|default|do|double|else|enum|extends|final|finally|float|for|if|implements|import|instanceof|int|interface|long|new|null|package|private|protected|public|record|return|short|static|super|switch|this|throw|throws|try|void|while|var|true|false'
+};
+function coHl(src, lg){
+  const re = new RegExp(`(${lg==='java' ? '\\/\\/.*$' : '#.*$'})|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')|\\b(${CO_KW[lg]})\\b|\\b(\\d+(?:\\.\\d+)?)\\b|\\b([A-Z][A-Za-z0-9_]*)\\b`, 'gm');
+  let out = '', last = 0, m;
+  while((m = re.exec(src))){
+    out += esc(src.slice(last, m.index));
+    const cls = m[1] ? 'tok-com' : m[2] ? 'tok-str' : m[3] ? 'tok-kw' : m[4] ? 'tok-num' : 'tok-type';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(src.slice(last));
+}
+function coRenderCode(k){
+  const {lg} = coLesson(), T = coTrace(), st = k ? T[k-1] : null;
+  const lines = coCode().replace(/\n$/,'').split('\n');
+  const ran = st ? st.line : 0, nxt = st ? st.next : (T[0] ? T[0].line : 1);
+  const calling = st && st.ev==='call';
+  $('#co-code').innerHTML = `<pre class="co-pre" aria-label="${coLangName(lg)} program">${lines.map((t,i)=>{
+    const n = i+1, cls = (n===ran ? (calling ? ' is-call' : st.ev==='error' ? ' is-err' : ' is-ran') : '') + (n===nxt && co.k<T.length ? ' is-next' : '');
+    const tag = n===ran ? `<span class="co-tag">${calling ? 'calling' : st.ev==='error' ? 'error' : 'just ran'}</span>` : n===nxt && co.k<T.length ? '<span class="co-tag nx">next</span>' : '';
+    return `<div class="co-ln${cls}"><span class="n">${n}</span><span class="t">${coHl(t, lg) || ' '}</span>${tag}</div>`;
+  }).join('')}</pre>`;
+  const r = $('#co-code .is-ran, #co-code .is-call, #co-code .is-err'); if(r && innerWidth>760) r.scrollIntoView({block:'nearest'});
+  document.querySelectorAll('.co-tries [data-try]').forEach(b=> b.setAttribute('aria-selected', +b.dataset.try===co.tryIdx));
+}
+
+/* ---------------- the stage ---------------- */
+let coLayout = null;
+const CO_CW = 46, CO_ROW = 32, CO_FW = 232, GAP = 44;
+function coObjSize(o){
+  if(!o) return {w:120, h:40};
+  if(o.t==='list'||o.t==='tuple'||o.t==='array'||o.t==='set') return {w: Math.max(1,o.items.length)*CO_CW + 16, h: 84};
+  if(o.t==='dict') return {w: 196, h: 34 + Math.max(1,o.entries.length)*CO_ROW};
+  if(o.t==='obj') return {w: 210, h: 34 + Math.max(1,o.fields.length)*CO_ROW};
+  if(o.t==='class') return {w: 200, h: 34 + Math.max(1,o.methods.length)*26 + o.fields.length*CO_ROW + 6};
+  return {w: 140, h: 40};
+}
+/* One layout for the whole run, so nothing jumps around between steps. */
+function coBuildLayout(){
+  const T = coTrace(), size = {}, level = {}, parent = {}, order = [];
+  T.forEach(st=>{
+    const visit = (v, lv, par)=>{ if(!v || !('r' in v)) return; const r = String(v.r), o = st.heap[r]; if(!o) return;
+      if(!(r in level)){ level[r] = lv; parent[r] = par; order.push(r); } else if(lv < level[r]){ level[r] = lv; parent[r] = par; }
+      const s = coObjSize(o); size[r] = {w: Math.max(size[r]?size[r].w:0, s.w), h: Math.max(size[r]?size[r].h:0, s.h)};
+      coKids(o).forEach(c=>visit(c, lv+1, r)); };
+    st.frames.forEach(f=>{ f.vars.forEach(([,v])=>visit(v, 0, null)); if(f.ret) visit(f.ret, 0, null); });
+  });
+  const cols = {}; order.forEach(r=>{ (cols[level[r]] = cols[level[r]] || []).push(r); });
+  const pos = {}; let x = CO_FW + 72, maxY = 0;
+  Object.keys(cols).sort((a,b)=>a-b).forEach(lv=>{
+    let y = 40, w = 0;
+    cols[lv].forEach(r=>{
+      const p = parent[r]; if(p && pos[p]) y = Math.max(y, pos[p].y);
+      pos[r] = {x, y}; y += size[r].h + 34; w = Math.max(w, size[r].w);
+    });
+    maxY = Math.max(maxY, y); x += w + 70;
+  });
+  let fh = 40; T.forEach(st=>{ let y = 40; st.frames.forEach(f=>{ y += 40 + Math.max(1,f.vars.length)*CO_ROW + 16 + 18; }); fh = Math.max(fh, y); });
+  return {pos, size, W: Math.max(760, x - 40), H: Math.max(320, maxY + 10, fh + 10)};
+}
+function coKids(o){
+  if(!o) return [];
+  if(o.items) return o.items; if(o.entries) return [].concat(...o.entries); if(o.fields) return o.fields.map(f=>f[1]);
+  return [];
+}
+function coDraw(k, animate){
+  const T = coTrace(), st = k ? T[k-1] : {frames:[], heap:{}, out:''}, pv = k>1 ? T[k-2] : {frames:[], heap:{}, out:''};
+  const {lg} = coLesson();
+  if(!coLayout) coLayout = coBuildLayout();
+  const L = coLayout, svg = $('#co-svg');
+  svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+  coRenderCode(k);
+  const anchors = {}, wires = [];
+  let h = `<defs><marker id="co-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="co-ah"/></marker></defs>`;
+  h += `<text class="co-area" x="16" y="22">${lg==='java' ? 'Stack' : 'Names'}</text><text class="co-area" x="${CO_FW+72}" y="22">${lg==='java' ? 'Heap' : 'Objects'}</text>`;
+  h += `<line class="co-divider" x1="${CO_FW+40}" y1="10" x2="${CO_FW+40}" y2="${L.H-10}"/>`;
+  /* frames */
+  let y = 40;
+  const pvTop = pv.frames.length;
+  st.frames.forEach((f, i)=>{
+    const rows = Math.max(1, f.vars.length), fhh = 40 + rows*CO_ROW + 10, x = 16 + i*6;
+    const active = i===st.frames.length-1, fresh = animate && i>=pvTop;
+    const pf = pv.frames[i] && pv.frames[i].name===f.name ? pv.frames[i] : null;
+    const prevVars = new Map((pf ? pf.vars : []).map(([n,v])=>[n, JSON.stringify(v)]));
+    h += `<g class="co-frame${active?' on':''}${fresh?' born':''}" data-key="f${i}">`;
+    h += `<rect class="co-side" x="${x+5}" y="${y+6}" width="${CO_FW-6*i}" height="${fhh}" rx="10"/><rect class="co-face" x="${x}" y="${y}" width="${CO_FW-6*i}" height="${fhh}" rx="10"/>`;
+    h += `<text class="co-fname" x="${x+14}" y="${y+24}">${esc(coFrameTitle(f, lg))}</text>`;
+    if(!f.vars.length) h += `<text class="co-empty" x="${x+14}" y="${y+56}">no variables yet</text>`;
+    f.vars.forEach(([n,v], j)=>{
+      const ry = y + 36 + j*CO_ROW, sx = x + CO_FW - 6*i - 96, changed = animate && prevVars.has(n) && prevVars.get(n)!==JSON.stringify(v), isNew = animate && !prevVars.has(n) && !fresh;
+      h += `<g class="co-var${changed?' chg':''}${isNew?' born':''}"><text class="co-vname" x="${x+14}" y="${ry+20}">${esc(n)}</text>`;
+      h += coSlot(sx, ry+3, 84, 26, v, st, changed || isNew);
+      h += `</g>`;
+      anchors['v:'+i+':'+n] = {x: sx+42, y: ry+3, h: 26, right: sx+84};
+      if('r' in v) wires.push({x1: sx+42, y1: ry+16, r: String(v.r), key:'v'+i+n, fresh: changed || isNew || fresh});
+    });
+    if(f.ret){ h += `<g class="co-ret born"><rect x="${x+CO_FW-6*i-112}" y="${y+fhh-4}" width="104" height="24" rx="12"/><text x="${x+CO_FW-6*i-60}" y="${y+fhh+12}" text-anchor="middle">returns ${esc(f.ret.p || coText(f.ret, st))}</text></g>`; }
+    anchors['f:'+i] = {x: x+60, y, h: fhh};
+    h += `</g>`;
+    y += fhh + 18;
+  });
+  if(!st.frames.length) h += `<text class="co-empty" x="20" y="70">Nothing has run yet.</text>`;
+  /* objects */
+  Object.keys(st.heap).forEach(r=>{
+    const o = st.heap[r], p = L.pos[r]; if(!o || !p) return;
+    const s = L.size[r], before = pv.heap[r], isNew = animate && !before;
+    h += coObj(r, o, before, p.x, p.y, s, st, isNew, animate, wires);
+    anchors['o:'+r] = {x: p.x + 50, y: p.y, h: s.h};
+  });
+  /* arrows */
+  const wireSvg = wires.map(w=>{ const p = L.pos[w.r]; if(!p) return ''; const x2 = p.x - 2, y2 = p.y + 17; const dx = Math.max(40, (x2 - w.x1)/2);
+    const d = x2 > w.x1 ? `M${w.x1} ${w.y1}C${w.x1+dx} ${w.y1} ${x2-dx} ${y2} ${x2} ${y2}` : `M${w.x1} ${w.y1}C${w.x1+60} ${w.y1+50} ${x2-60} ${y2-40} ${x2} ${y2}`;
+    return `<path class="co-wire${w.fresh && animate ? ' draw' : ''}" d="${d}" pathLength="1" marker-end="url(#co-ah)"/><circle class="co-wdot" cx="${w.x1}" cy="${w.y1}" r="4"/>`; }).join('');
+  svg.innerHTML = h + `<g class="co-wires">${wireSvg}</g>`;
+  /* output */
+  const out = $('#co-out'), old = pv.out || '', now = st.out || '';
+  out.innerHTML = now.startsWith(old) && animate ? esc(old) + (now.length>old.length ? `<mark>${esc(now.slice(old.length))}</mark>` : '') : esc(now);
+  if(!now) out.innerHTML = '<span class="co-out-empty">Nothing printed yet</span>';
+  coBubble(k, anchors, st);
+}
+function coFrameTitle(f, lg){
+  if(f.name==='global') return 'Global names';
+  if(lg==='java' && f.name==='main') return 'main';
+  return f.name + '(' + ')';
+}
+function coSlot(x, y, w, h, v, st, flash){
+  if('r' in v) return `<rect class="co-slot ref${flash?' flash':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>`;
+  const t = v.p.length > 11 ? v.p.slice(0,10)+'…' : v.p;
+  return `<rect class="co-slot${flash?' flash':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text class="co-val${/^['"]/.test(v.p)?' s':''}" x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle">${esc(t)}</text>`;
+}
+function coObj(r, o, before, x, y, s, st, isNew, animate, wires){
+  const kind = o.t==='obj' ? 'obj' : o.t==='class' ? 'cls' : (o.t==='dict' ? 'dict' : o.t==='func' || o.t==='other' || o.t==='gen' || o.t==='enum' ? 'misc' : 'seq');
+  let h = `<g class="co-o k-${kind}${isNew?' born':''}" data-key="o${r}">`;
+  const w = s.w, hh = s.h;
+  const title = o.t==='obj' ? `${o.cls} object` : o.t==='class' ? `class ${o.name}${o.base ? '('+o.base+')' : ''}` : o.t==='func' ? `function ${o.name}` : o.t==='array' ? o.cls : o.cls ? o.cls : o.t;
+  h += `<rect class="co-oside" x="${x+6}" y="${y+7}" width="${w}" height="${hh}" rx="10"/><rect class="co-oface" x="${x}" y="${y}" width="${w}" height="${hh}" rx="10"/>`;
+  h += `<text class="co-otitle" x="${x+12}" y="${y+21}">${esc(title)}</text>`;
+  const changedAt = (i, v)=> animate && before && JSON.stringify(coKids(before)[i])!==JSON.stringify(v);
+  if(kind==='seq'){
+    const items = o.items;
+    if(!items.length) h += `<text class="co-empty" x="${x+12}" y="${y+56}">empty</text>`;
+    items.forEach((v,i)=>{ const cx = x + 8 + i*CO_CW;
+      const fl = animate && (!before || !before.items || i>=before.items.length || JSON.stringify(before.items[i])!==JSON.stringify(v));
+      h += coSlot(cx, y+32, CO_CW-6, 30, v, st, fl && !isNew);
+      if(o.t!=='set') h += `<text class="co-idx" x="${cx+(CO_CW-6)/2}" y="${y+77}" text-anchor="middle">${i}</text>`;
+      if('r' in v) wires.push({x1: cx+(CO_CW-6)/2, y1: y+47, r: String(v.r), key:'o'+r+'i'+i, fresh: fl}); });
+  } else if(kind==='dict'){
+    o.entries.forEach(([kk,v],i)=>{ const ry = y + 30 + i*CO_ROW;
+      const bi = before && before.entries ? before.entries.findIndex(e=>JSON.stringify(e[0])===JSON.stringify(kk)) : -1;
+      const fl = animate && !isNew && (bi<0 || JSON.stringify(before.entries[bi][1])!==JSON.stringify(v));
+      h += coSlot(x+8, ry, 86, 26, kk, st, false) + coSlot(x+100, ry, 86, 26, v, st, fl);
+      if('r' in v) wires.push({x1: x+143, y1: ry+13, r: String(v.r), key:'o'+r+'e'+i, fresh: fl}); });
+    if(!o.entries.length) h += `<text class="co-empty" x="${x+12}" y="${y+52}">empty</text>`;
+  } else if(kind==='obj'){
+    o.fields.forEach(([n,v],i)=>{ const ry = y + 30 + i*CO_ROW;
+      const bi = before && before.fields ? before.fields.findIndex(e=>e[0]===n) : -1;
+      const fl = animate && !isNew && (bi<0 || JSON.stringify(before.fields[bi][1])!==JSON.stringify(v));
+      h += `<text class="co-fld" x="${x+12}" y="${ry+18}">${esc(n)}</text>` + coSlot(x+w-100, ry, 90, 26, v, st, fl);
+      if('r' in v) wires.push({x1: x+w-55, y1: ry+13, r: String(v.r), key:'o'+r+'f'+n, fresh: fl}); });
+    if(!o.fields.length) h += `<text class="co-empty" x="${x+12}" y="${y+54}">no fields yet</text>`;
+  } else if(kind==='cls'){
+    let ry = y + 30;
+    o.fields.forEach(([n,v])=>{ h += `<text class="co-fld" x="${x+12}" y="${ry+18}">${esc(n)}</text>` + coSlot(x+w-100, ry, 90, 26, v, st, false); ry += CO_ROW; });
+    o.methods.forEach(m=>{ h += `<g class="co-meth"><rect x="${x+10}" y="${ry+2}" width="${w-20}" height="22" rx="11"/><text x="${x+22}" y="${ry+17}">${esc(m)}()</text></g>`; ry += 26; });
+  }
+  return h + '</g>';
+}
+/* The speech bubble: from the name or object that the step is about. */
+function coBubble(k, anchors, st){
+  const b = $('#co-bubble'); if(!b) return;
+  if(!k || co.pending){ b.hidden = true; return; }
+  const note = coNote(k) || {}, auto = coAuto(k), talk = note.talk || auto.talk;
+  const fi = st.frames.length-1, top = st.frames[fi];
+  let a = null, label = note.who ? coWhoLabel(note.who) : auto.label;
+  const who = note.who || (st.ev==='call' || st.ev==='return' ? null : (coChanges(k>1 ? coTrace()[k-2] : {frames:[],heap:{}}, st)[0]||{}).who);
+  const autoObj = !note.who && (coChanges(k>1 ? coTrace()[k-2] : {frames:[],heap:{}}, st)[0]||{}).obj;
+  if(who==='out' || (!who && !autoObj && st.ev==='line' && st.out !== (k>1 ? coTrace()[k-2].out : ''))){ a = 'out'; label = 'Output'; }
+  else if(who){
+    for(let i=fi;i>=0 && !a;i--){ const v = st.frames[i].vars.find(([n])=>n===who); if(v){ a = note.who && 'r' in v[1] && anchors['o:'+v[1].r] ? anchors['o:'+v[1].r] : anchors['v:'+i+':'+who]; } }
+  } else if(autoObj){ a = anchors['o:'+autoObj]; }
+  if(!a && top) a = anchors['f:'+fi];
+  if(!a){ b.hidden = true; return; }
+  b.innerHTML = `<b>${esc(label)}</b>${coFmt(talk)}`;
+  b.hidden = false; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  const stage = $('#co-stage'), svg = $('#co-svg');
+  if(a==='out'){ b.dataset.side = 'above'; b.style.left = '16px'; b.style.top = ''; b.style.bottom = '12px'; b.style.setProperty('--tail', '40px'); b.style.maxWidth = '340px'; return; }
+  const box = svg.getBoundingClientRect(), sb = stage.getBoundingClientRect(), vb = svg.viewBox.baseVal, sc = box.width / vb.width;
+  const px = box.left - sb.left + a.x*sc, py = box.top - sb.top + a.y*sc;
+  b.style.bottom = ''; b.style.maxWidth = Math.min(300, sb.width - 24) + 'px';
+  const bw = b.offsetWidth, bh = b.offsetHeight;
+  if(a.right){ const rx = box.left - sb.left + a.right*sc + 16, cy = py + (a.h*sc)/2;
+    if(rx + bw < sb.width - 6){ const tt = Math.max(6, cy - bh/2); b.dataset.side = 'right'; b.style.left = rx + 'px'; b.style.top = tt + 'px'; b.style.setProperty('--tail-y', (cy - tt) + 'px'); return; } }
+  let left = Math.max(8, Math.min(sb.width - bw - 8, px - 30));
+  let ty = py - bh - 14, side = 'above';
+  if(ty < 6){ ty = py + (a.h||30)*sc + 14; side = 'below'; }
+  b.dataset.side = side; b.style.left = left + 'px'; b.style.top = ty + 'px'; b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, px - left)) + 'px');
+}
+document.addEventListener('keydown', e=>{
+  if(typeof mode==='undefined' || mode!=='lesson' || co.view!=='lesson' || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName||''))) return;
+  if(e.key==='ArrowRight'){ e.preventDefault(); coStop(); coSyncPlay(); if(!co.pending) coGo(co.k+1, true); }
+  else if(e.key==='ArrowLeft'){ e.preventDefault(); coStop(); coSyncPlay(); if(co.pending){ co.pending = 0; coGo(co.k,false); } else coGo(co.k-1, false); }
+});
+let coResizeT = 0;
+window.addEventListener('resize', ()=>{ clearTimeout(coResizeT); coResizeT = setTimeout(()=>{ if(typeof mode!=='undefined' && mode==='lesson' && co.view==='lesson' && co.id && !co.pending) coDraw(co.k, false); }, 120); });
+window.LR_COURSE = { map: lg=>{ if(mode!=='lesson') setMode('lesson'); if(lang!==lg) setLang(lg); co.view = 'map'; renderCourse(); }, open: coOpen, go: k=>coGo(k, false), state: ()=>({...co}), trace: ()=>coTrace() };
+
 /* 11-boot.js: Language switching and start-up. */
 /* ---------------- language ---------------- */
 /* The lesson to open when none is chosen: the last one used, else the first. */
@@ -3847,6 +4521,7 @@ function setLang(lg, animate=true){
   renderOutline();
   if(mode==='home'){ renderHome(); return; }
   if(mode==='auth' || mode==='design') return;
+  if(mode==='lesson'){ renderCourse(); return; }
   if(typeof mode!=='undefined' && mode==='practice') renderPractice();
   else if(lessonOpened && lessonId!=='alias' && ALL_LESSONS[lg].includes(lessonId)) renderTL();
   else if(lessonOpened){ const pk = pickLesson(lg); if(pk==='alias' && lessonId==='alias') render(animate); else openLesson(pk); }

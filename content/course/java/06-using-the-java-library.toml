@@ -1,0 +1,14 @@
+# Java chapter 06: Using the Java library
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "06"
+title = "Using the Java library"
+level = "beginner"
+book = "Head First Java, ch. 6"
+about = "ArrayList is a ready-made class that grows as you add items."
+planned = [
+  "ArrayList grows",
+  "ArrayList or array?",
+  "Strings are objects",
+]

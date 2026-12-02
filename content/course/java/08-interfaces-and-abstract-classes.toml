@@ -1,0 +1,14 @@
+# Java chapter 08: Interfaces and abstract classes
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "08"
+title = "Interfaces and abstract classes"
+level = "oop"
+book = "Head First Java, ch. 8"
+about = "An interface is a promise: any class that signs it must have these methods."
+planned = [
+  "Abstract classes",
+  "Interfaces",
+  "One class, many interfaces",
+]

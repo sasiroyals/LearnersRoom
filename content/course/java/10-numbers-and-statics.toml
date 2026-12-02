@@ -1,0 +1,15 @@
+# Java chapter 10: Numbers and statics
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "10"
+title = "Numbers and statics"
+level = "oop"
+book = "Head First Java, ch. 10"
+about = "static belongs to the class, not to any one object."
+planned = [
+  "static fields are shared",
+  "static methods",
+  "final means no change",
+  "Autoboxing",
+]

@@ -1,0 +1,15 @@
+# Java chapter 07: Inheritance and polymorphism
+# Lessons appear in the order of their [[lesson]] blocks; titles in `planned`
+# that have no lesson yet show as "Soon".
+
+chapter = "07"
+title = "Inheritance and polymorphism"
+level = "oop"
+book = "Head First Java, ch. 7"
+about = "A subclass gets everything its superclass has, and can change how it behaves."
+planned = [
+  "extends shares code",
+  "Overriding a method",
+  "A parent reference, a child object",
+  "Calling super",
+]
