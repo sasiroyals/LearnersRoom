@@ -11,7 +11,7 @@ function renderOutline(){
   const C = CURRICULUM[lang], B = BUILT[lang], curT = topicOf(lang, lessonId);
   if(curT) openTopics[lang].add(curT);
   let h = `<h3>${esc(L[lang].name)} course</h3>`, lvl = null;
-  if(lang==='java') h += `<p class="java-soon"><b>Java is coming soon.</b> One preview lesson is ready now. The full Java course, and running Java code, are being built. Python is complete.</p>`;
+
   C.forEach(t=>{
     if(t.level!==lvl){ lvl = t.level; const nT = C.filter(x=>x.level===lvl); const nb = nT.reduce((c,x)=>c+(B[x.n]||[]).length,0);
       h += `<div class="level"><span>${esc(lvl.replace(/^Level \d+: /,''))}</span><span class="lvl-n">${nb ? nb+(nb===1?' lesson':' lessons') : 'coming soon'}</span></div>`; }

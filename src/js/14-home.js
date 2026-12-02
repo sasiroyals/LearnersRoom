@@ -53,100 +53,163 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.body.c
 document.addEventListener('click', e=>{ if(document.body.classList.contains('menu-open') && !e.target.closest('#hnav, #hnav-menu')) closeMenu(); });
 const navShade = ()=> document.body.classList.toggle('home-scrolled', Math.max(homeEl().scrollTop, scrollY) > 8);
 homeEl().addEventListener('scroll', navShade, {passive:true}); window.addEventListener('scroll', navShade, {passive:true});
-$('#feat-lessons').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
+$('#feat-lessons').onclick = ()=> courseStart(lang);
 $('#feat-practice').onclick = ()=>{ if(lang!=='py') setLang('py'); setMode('practice'); };
 $('#feat-design').onclick = ()=> setMode('design');
 document.querySelectorAll('#map-lang [data-lang]').forEach(b=> b.onclick = ()=> setLang(b.dataset.lang));
 
-/* ---------------- hero stage: names wired to objects ---------------- */
-/* Each program lists its lines, the drawing (each part appears at step `at`, and is marked as just changed at step `hot`)
-   and one step per line with the sentence the lesson player would say and the part the running line points at. */
+/* ---------------- hero doors: one tiny live counter per language ---------------- */
+const DOORS = { py:'count += 1', java:'count++;' };
+const doors = { n:{py:0, java:0}, timer:0 };
+function doorArt(){
+  document.querySelectorAll('[data-door-art]').forEach(svg=>{
+    const lg = svg.dataset.doorArt;
+    svg.innerHTML = `<defs><marker id="da-ah-${lg}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hm-ah"/></marker></defs>
+      <text class="da-code" x="2" y="33">${hlCode(DOORS[lg], lg).replace(/<span /g,'<tspan ').replace(/<\/span>/g,'</tspan>')}</text>
+      <g class="p-name"><rect x="150" y="8" width="72" height="40" rx="8"/><text x="186" y="33">count</text></g>
+      <path class="da-wire" d="M222,28 C232,28 236,28 244,28" marker-end="url(#da-ah-${lg})"/>
+      <g class="p-cell da-cell"><rect x="248" y="6" width="48" height="44" rx="8"/><text x="272" y="34" class="da-n">${doors.n[lg]}</text></g>`;
+  });
+}
+function doorTick(lg){
+  const svg = $(`[data-door-art="${lg}"]`); if(!svg || mode!=='home' || document.hidden) return;
+  doors.n[lg] = (doors.n[lg] + 1) % 100;
+  const code = svg.querySelector('.da-code'), cell = svg.querySelector('.da-cell');
+  code.classList.add('run'); cell.classList.add('hot'); svg.querySelector('.da-n').textContent = doors.n[lg];
+  setTimeout(()=>{ code.classList.remove('run'); cell.classList.remove('hot'); }, 650);
+}
+function doorsStart(){
+  doorArt(); if(RM || doors.timer) return;
+  let flip = false;
+  doors.timer = setInterval(()=>{ flip = !flip; doorTick(flip ? 'py' : 'java'); }, 900);
+}
+
+/* ---------------- final section: both languages light up in turn ---------------- */
+function finalArt(){
+  const svg = $('#final-art'); if(!svg || RM) return;
+  ['fa-w1','fa-w2'].forEach((w,i)=>{ const d = $('#'+w).getAttribute('d');
+    const c = document.createElementNS(SVGNS,'circle'); c.setAttribute('r', 4); c.setAttribute('class','fa-dot');
+    c.innerHTML = `<animateMotion dur="2.4s" begin="${i*1.2}s" repeatCount="indefinite" path="${d}" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".4 0 .2 1"/>`;
+    svg.appendChild(c); });
+}
+
+/* ---------------- hero stage ---------------- */
+/* Each program comes in Python and Java. `parts` is the drawing: each part appears at step `at` and is marked as just changed at step `hot`.
+   A box row's value can be a list of [value, step] states, for a value that changes. Steps give the lines that run, the part the
+   running line points at, and the sentence the lesson player would say. */
 const DEMOS = [
-  { file:'aliasing.py', lines:['a = [1, 2]','b = a','b.append(3)'],
-    parts:[
+  { parts:[
       {k:'name', id:'a', x:16, y:56, t:'a', at:1},
       {k:'cells', id:'L', x:196, y:104, vals:[['1',1],['2',1],['3',3]], at:1},
       {k:'wire', d:'M88,76 C140,76 150,118 192,122', at:1},
       {k:'name', id:'b', x:16, y:168, t:'b', at:2, hot:2},
       {k:'wire', d:'M88,188 C140,188 150,142 192,138', at:2, hot:2}],
-    steps:[{line:[1], to:'a', say:'Python builds a list holding 1 and 2, and the name a points at it.'},
-           {line:[2], to:'b', say:'b now points at the same list as a. No copy is made.'},
-           {line:[3], to:'b', say:'Python follows b to the list and adds 3. a sees it too, because it is the same list.'}] },
-  { file:'copying.py', lines:['a = [1, 2]','b = a.copy()','b.append(3)'],
-    parts:[
+    py:{ file:'aliasing.py', lines:['a = [1, 2]','b = a','b.append(3)'],
+      steps:[{line:[1], to:'a', say:'Python builds a list holding 1 and 2, and the name a points at it.'},
+             {line:[2], to:'b', say:'b now points at the same list as a. No copy is made.'},
+             {line:[3], to:'b', say:'Python follows b to the list and adds 3. a sees it too, because it is the same list.'}] },
+    java:{ file:'Aliasing.java', lines:['var a = new ArrayList<>(List.of(1, 2));','var b = a;','b.add(3);'],
+      steps:[{line:[1], to:'a', say:'Java builds a list holding 1 and 2 on the heap, and the variable a holds a reference to it.'},
+             {line:[2], to:'b', say:'b = a copies the reference, not the list. Both variables now point at the same object.'},
+             {line:[3], to:'b', say:'Java follows b to the list and adds 3. a sees it too, because it is the same object.'}] } },
+  { parts:[
       {k:'name', id:'a', x:16, y:44, t:'a', at:1},
       {k:'cells', id:'A', x:196, y:42, vals:[['1',1],['2',1]], at:1},
       {k:'wire', d:'M88,64 C130,64 150,64 192,64', at:1},
       {k:'name', id:'b', x:16, y:172, t:'b', at:2, hot:2},
       {k:'cells', id:'B', x:196, y:170, vals:[['1',2],['2',2],['3',3]], at:2},
       {k:'wire', d:'M88,192 C130,192 150,192 192,192', at:2, hot:2}],
-    steps:[{line:[1], to:'a', say:'Python builds a list holding 1 and 2, and a points at it.'},
-           {line:[2], to:'b', say:'copy() builds a second list with the same values. b points at the new one.'},
-           {line:[3], to:'b', say:'Only b\'s list grows. a still shows [1, 2], because they are separate lists now.'}] },
-  { file:'counter.py', lines:['class Counter:','    count = 0','c = Counter()','c.count += 1'],
-    parts:[
-      {k:'name', id:'N', x:16, y:40, t:'Counter', w:104, at:1},
-      {k:'box', id:'K', x:196, y:24, w:200, title:'class Counter', rows:[['count','0',1]], at:1},
-      {k:'wire', d:'M120,60 C150,60 160,56 192,56', at:1},
-      {k:'name', id:'c', x:16, y:176, t:'c', at:2, hot:2},
-      {k:'box', id:'O', x:196, y:160, w:200, title:'Counter object', rows:[['count','1',3]], at:2},
-      {k:'wire', d:'M88,196 C130,196 150,192 192,192', at:2, hot:2},
-      {k:'wire', d:'M296,160 C296,140 296,124 296,104', at:2, dash:true, tag:'its class', tx:304, ty:136}],
-    steps:[{line:[1,2], to:'N', say:'Python creates the class Counter with one class attribute, count = 0.'},
-           {line:[3], to:'c', say:'Counter() makes a new object with nothing of its own yet. The dashed line shows its class.'},
-           {line:[4], to:'c', say:'c.count += 1 reads 0 from the class, then stores 1 on the object itself. Counter.count is still 0.'}] }
+    py:{ file:'copying.py', lines:['a = [1, 2]','b = a.copy()','b.append(3)'],
+      steps:[{line:[1], to:'a', say:'Python builds a list holding 1 and 2, and a points at it.'},
+             {line:[2], to:'b', say:'copy() builds a second list with the same values. b points at the new one.'},
+             {line:[3], to:'b', say:'Only b\'s list grows. a still shows [1, 2], because they are separate lists now.'}] },
+    java:{ file:'Copying.java', lines:['var a = new ArrayList<>(List.of(1, 2));','var b = new ArrayList<>(a);','b.add(3);'],
+      steps:[{line:[1], to:'a', say:'Java builds a list holding 1 and 2, and a holds a reference to it.'},
+             {line:[2], to:'b', say:'new ArrayList<>(a) builds a second list with the same values. b points at the new one.'},
+             {line:[3], to:'b', say:'Only b\'s list grows. a still holds [1, 2], because they are separate objects now.'}] } },
+  { py:{ file:'counter.py', lines:['class Counter:','    count = 0','c = Counter()','c.count += 1'],
+      parts:[
+        {k:'name', id:'N', x:16, y:40, t:'Counter', w:104, at:1},
+        {k:'box', id:'K', x:196, y:24, w:200, title:'class Counter', rows:[['count','0',1]], at:1},
+        {k:'wire', d:'M120,60 C150,60 160,56 192,56', at:1},
+        {k:'name', id:'c', x:16, y:176, t:'c', at:2, hot:2},
+        {k:'box', id:'O', x:196, y:160, w:200, title:'Counter object', rows:[['count','1',3]], at:2},
+        {k:'wire', d:'M88,196 C130,196 150,192 192,192', at:2, hot:2},
+        {k:'wire', d:'M296,160 C296,140 296,124 296,104', at:2, dash:true, tag:'its class', tx:304, ty:136}],
+      steps:[{line:[1,2], to:'N', say:'Python creates the class Counter with one class attribute, count = 0.'},
+             {line:[3], to:'c', say:'Counter() makes a new object with nothing of its own yet. The dashed line shows its class.'},
+             {line:[4], to:'c', say:'c.count += 1 reads 0 from the class, then stores 1 on the object itself. Counter.count is still 0.'}] },
+    java:{ file:'Counter.java', lines:['class Counter {','    int count;','}','var c = new Counter();','c.count += 1;'],
+      parts:[
+        {k:'box', id:'K', x:196, y:24, w:200, title:'class Counter', rows:[['count','int',1]], at:1},
+        {k:'name', id:'c', x:16, y:176, t:'c', at:2, hot:2},
+        {k:'box', id:'O', x:196, y:160, w:200, title:'Counter object', rows:[['count',[['0',2],['1',3]]]], at:2},
+        {k:'wire', d:'M88,196 C130,196 150,192 192,192', at:2, hot:2},
+        {k:'wire', d:'M296,160 C296,140 296,124 296,104', at:2, dash:true, tag:'its class', tx:304, ty:136}],
+      steps:[{line:[1,2,3], to:'K', say:'Java reads the class Counter: every Counter object will get its own int field called count.'},
+             {line:[4], to:'c', say:'new Counter() makes an object on the heap. Its count starts at 0, and c holds a reference to it.'},
+             {line:[5], to:'c', say:'c.count += 1 follows c to the object and changes its own count from 0 to 1.'}] } }
 ];
-/* The first tab shows real screenshots of the System Design simulation (assets/home, day and dark versions, taken from the live player). */
-const SHOTS = [
-  {img:'sim', alt:'URL shortener simulation: the URL database answers the redirect service with the long URL', say:'Watch a request: Sam opens short.ly/4c92, the cache misses, and the URL database answers the redirect service. 49 ms so far.'},
-  {img:'play', alt:'Run it yourself playground: servers per box, how busy each one is, and requests moving between them', say:'Run it yourself: drag the traffic up, add servers, turn the cache off or kill a server, and watch which box gets busy first.'},
-  {img:'deep', alt:'Interview walkthrough: deep dive questions where you pick an approach before the answers open', say:'Rehearse the interview: for each deep dive you pick an approach first, then see whether it is weak, good or strong.'}];
-const SHOT_LABEL = ['Watch a request','Run it yourself','Interview walkthrough'];
-const demo = { d:-1, k:1, auto:null, seen:false };
-function shotHtml(i){ const s = SHOTS[i];
-  return ['light','dark'].map(t=>`<img class="hm-shot-img t-${t}" src="assets/home/sd-${s.img}-${t}.webp" width="1570" height="872" alt="${esc(s.alt)}" loading="lazy" decoding="async">`).join(''); }
+const demo = { d:-1, l:'py', k:1, tour:true, held:false, rest:0, visible:false };
+const demoSrc = ()=>{ const D = DEMOS[demo.d]; return Object.assign({parts:D.parts}, D[demo.l]); };
 function demoSvg(D){
   let s = `<defs><marker id="hm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hm-ah"/></marker></defs>`;
-  s += `<text class="hm-zone" x="16" y="18">Names</text><text class="hm-zone" x="196" y="18">Objects</text>`;
+  s += `<text class="hm-zone" x="16" y="18">${demo.l==='java' ? 'Variables' : 'Names'}</text><text class="hm-zone" x="196" y="18">Objects</text>`;
   D.parts.forEach((p,i)=>{
     const a = `data-at="${p.at}" data-hot="${p.hot||0}" id="dp-${p.id||i}"`;
     if(p.k==='name'){ const w = p.w||72; s += `<g class="p-name" ${a}><rect x="${p.x}" y="${p.y}" width="${w}" height="40" rx="8"/><text x="${p.x+w/2}" y="${p.y+25}">${esc(p.t)}</text></g>`; }
     else if(p.k==='cells'){ s += `<g class="p-obj" ${a}>` + p.vals.map(([v,at],j)=>`<g class="p-cell" data-at="${at}" data-hot="${at>p.at?at:0}"><rect x="${p.x+j*52}" y="${p.y+0}" width="48" height="44" rx="8"/><text x="${p.x+j*52+24}" y="${p.y+28}">${esc(v)}</text><text class="p-idx" x="${p.x+j*52+24}" y="${p.y+62}">${j}</text></g>`).join('') + `</g>`; }
     else if(p.k==='box'){ const h = 32 + p.rows.length*32; s += `<g class="p-box" ${a}><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${h}" rx="10"/><text class="p-title" x="${p.x+12}" y="${p.y+21}">${esc(p.title)}</text><path class="p-rule" d="M${p.x},${p.y+32}h${p.w}"/>` +
-      p.rows.map(([n,v,at],j)=>`<g class="p-row" data-at="${at}" data-hot="${at>p.at?at:0}"><text class="p-key" x="${p.x+12}" y="${p.y+53+j*32}">${esc(n)}</text><rect class="p-val" x="${p.x+p.w-60}" y="${p.y+38+j*32}" width="48" height="22" rx="5"/><text x="${p.x+p.w-36}" y="${p.y+53+j*32}">${esc(v)}</text></g>`).join('') + `</g>`; }
+      p.rows.map(([n,v,at],j)=>{
+        const states = Array.isArray(v) ? v : [[v, at]], first = states[0][1], last = states[states.length-1][1], y = p.y+53+j*32;
+        const vals = states.map(([val,from],q)=>`<text data-at="${from}" data-until="${q+1<states.length ? states[q+1][1] : 0}" x="${p.x+p.w-36}" y="${y}">${esc(val)}</text>`).join('');
+        return `<g class="p-row" data-at="${first}" data-hot="${last>p.at?last:0}"><text class="p-key" x="${p.x+12}" y="${y}">${esc(n)}</text><rect class="p-val" x="${p.x+p.w-60}" y="${p.y+38+j*32}" width="48" height="22" rx="5"/>${vals}</g>`; }).join('') + `</g>`; }
     else if(p.k==='wire'){ s += `<g class="p-wire${p.dash?' dash':''}" ${a}><path d="${p.d}" pathLength="1" marker-end="url(#hm-arrow)"/>${p.tag?`<text class="p-tag" x="${p.tx}" y="${p.ty}">${esc(p.tag)}</text>`:''}</g>`; }
   });
   return s;
 }
 function demoRender(){
-  const tabs = [['System Design',-1], ...DEMOS.map((x,i)=>[x.file,i])];
+  const tabs = [['System Design',-1], ...DEMOS.map((x,i)=>[x[demo.l].file,i])];
   $('#demo-files').innerHTML = tabs.map(([t,i])=>`<button role="tab" type="button" aria-selected="${i===demo.d}" tabindex="${i===demo.d?0:-1}" data-d="${i}"${i<0?' class="is-sd"':''}>${esc(t)}</button>`).join('');
-  $('#demo').classList.toggle('is-shot', demo.d < 0);
-  $('#demo-tag').textContent = demo.d < 0 ? 'Screenshots from the URL shortener problem' : 'Demo of the lesson player';
-  $('#demo-files').querySelectorAll('[data-d]').forEach(b=> b.onclick = ()=>{ demoStop(); demo.d = +b.dataset.d; demoRender(); demoShow(1); });
-  $('#demo-files').onkeydown = e=>{ if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return; e.preventDefault(); demoStop();
-    demo.d = ((demo.d + 1 + (e.key==='ArrowRight'?1:-1) + DEMOS.length + 1) % (DEMOS.length + 1)) - 1; demoRender(); demoShow(1); $('#demo-files [aria-selected="true"]').focus(); };
+  $('#demo').classList.toggle('is-sd', demo.d < 0);
+  $('#demo').dataset.l = demo.l;
+  document.querySelectorAll('#demo-lang [data-l]').forEach(b=>{ const on = b.dataset.l===demo.l; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+  $('#demo-tag').textContent = demo.d < 0 ? 'Live demo of the URL shortener problem' : `Demo of the ${coLangName(demo.l)} lesson player`;
+  $('#demo-files').querySelectorAll('[data-d]').forEach(b=> b.onclick = ()=> demoPick(+b.dataset.d, demo.l, true));
+  $('#demo-files').onkeydown = e=>{ if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return; e.preventDefault();
+    demoPick(((demo.d + 1 + (e.key==='ArrowRight'?1:-1) + DEMOS.length + 1) % (DEMOS.length + 1)) - 1, demo.l, true); $('#demo-files [aria-selected="true"]').focus(); };
   if(demo.d < 0){ $('#demo-link path').setAttribute('d',''); return; }
-  const D = DEMOS[demo.d];
-  $('#demo-code').innerHTML = D.lines.map((l,i)=>`<div class="hm-line" data-l="${i+1}"><span class="n">${i+1}</span><code>${pyHi(l)}</code></div>`).join('');
+  hsdStop();
+  const D = demoSrc();
+  $('#demo-code').innerHTML = D.lines.map((l,i)=>`<div class="hm-line" data-l="${i+1}"><span class="n">${i+1}</span><code>${hlCode(l, demo.l)}</code></div>`).join('');
   const svg = $('#demo-svg'); svg.innerHTML = demoSvg(D);
   svg.setAttribute('aria-label', 'Memory diagram for '+D.file);
 }
-function pyHi(l){ return esc(l).replace(/\b(class|def|return|for|in|if)\b/g,'<span class="k">$1</span>').replace(/\b(\d+)\b/g,'<span class="v">$1</span>').replace(/(\.\w+)(\()/g,'<span class="f">$1</span>$2'); }
+/* user: a person chose this (the guided tour stops); otherwise the tour moved on by itself */
+function demoPick(d, l, user){
+  if(user) demo.tour = false;
+  demo.d = d; demo.l = l; demo.held = false; demo.rest = 0;
+  demoRender(); demoShow(1);
+}
+document.querySelectorAll('#demo-lang [data-l]').forEach(b=> b.onclick = ()=> demoPick(demo.d < 0 ? 0 : demo.d, b.dataset.l, true));
+$('#demo-lang').onkeydown = e=>{ if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return; e.preventDefault(); demoPick(demo.d < 0 ? 0 : demo.d, demo.l==='py' ? 'java' : 'py', true); $('#demo-lang [aria-selected="true"]').focus(); };
+const CODE_KW = { py:/\b(class|def|return|for|in|if)\b/g, java:/\b(class|int|var|new|static|public|void|return)\b/g };
+function hlCode(l, lg){ return esc(l).replace(CODE_KW[lg==='java'?'java':'py'],'<span class="k">$1</span>').replace(/\b(\d+)\b/g,'<span class="v">$1</span>').replace(/(\.\w+)(\()/g,'<span class="f">$1</span>$2'); }
+function pyHi(l){ return hlCode(l, 'py'); }
 function demoShow(k){
   if(demo.d < 0){
-    const n = SHOTS.length; demo.k = Math.max(1, Math.min(n, k));
-    $('#demo-shot').innerHTML = shotHtml(demo.k-1);
-    $('#demo-say').textContent = SHOTS[demo.k-1].say;
-    $('#demo-count').textContent = `${demo.k} of ${n}`;
+    demo.k = Math.max(1, Math.min(2, k));
+    $('#demo-count').textContent = `${demo.k} of 2`;
     $('#demo-back').disabled = demo.k===1;
-    $('#demo-next').textContent = demo.k<n ? 'Next: '+SHOT_LABEL[demo.k] : 'Open the URL shortener';
+    $('#demo-next').textContent = demo.k===1 ? 'Next: Run it yourself' : 'Open the URL shortener';
+    hsdScene(demo.k);
     return;
   }
-  const D = DEMOS[demo.d], n = D.steps.length; demo.k = Math.max(1, Math.min(n, k));
+  const D = demoSrc(), n = D.steps.length; demo.k = Math.max(1, Math.min(n, k));
   const st = D.steps[demo.k-1];
   $('#demo').dataset.step = demo.k;
-  document.querySelectorAll('#demo-svg [data-at]').forEach(g=>{ g.classList.toggle('on', +g.dataset.at <= demo.k); g.classList.toggle('hot', +g.dataset.hot === demo.k); });
+  document.querySelectorAll('#demo-svg [data-at]').forEach(g=>{ const u = +(g.dataset.until||0);
+    g.classList.toggle('on', +g.dataset.at <= demo.k && !(u && demo.k >= u)); g.classList.toggle('hot', +g.dataset.hot === demo.k); });
   document.querySelectorAll('#demo-code .hm-line').forEach(l=> l.classList.toggle('cur', st.line.includes(+l.dataset.l)));
   $('#demo-say').textContent = st.say;
   $('#demo-count').textContent = `Step ${demo.k} of ${n}`;
@@ -159,7 +222,7 @@ function demoShow(k){
 function demoLink(){
   const link = $('#demo-link'), path = link && link.querySelector('path'); if(!path) return;
   if(demo.d < 0){ path.setAttribute('d',''); return; }
-  const body = $('#demo .hm-stage-body'), D = DEMOS[demo.d], st = D.steps[demo.k-1];
+  const body = $('#demo .hm-stage-body'), st = demoSrc().steps[demo.k-1];
   const line = $('#demo-code .hm-line.cur'), target = $('#dp-'+st.to);
   if(!line || !target || innerWidth < 900){ path.setAttribute('d',''); return; }
   const B = body.getBoundingClientRect(), C = $('#demo-code').getBoundingClientRect(), Lr = line.getBoundingClientRect(), T = target.getBoundingClientRect();
@@ -169,11 +232,240 @@ function demoLink(){
   path.setAttribute('d', `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
   path.classList.remove('draw'); void path.getBBox(); path.classList.add('draw');
 }
-function demoStop(){ if(demo.auto){ clearInterval(demo.auto); demo.auto = null; } }
-$('#demo-next').onclick = ()=>{ demoStop();
-  if(demo.d < 0){ if(demo.k < SHOTS.length) return demoShow(demo.k+1); setMode('design'); sdOpen('url-shortener', 1); return; }
-  const n = DEMOS[demo.d].steps.length; demoShow(demo.k<n ? demo.k+1 : 1); };
-$('#demo-back').onclick = ()=>{ demoStop(); demoShow(demo.k-1); };
+/* the guided tour: System Design, then each program in Python and then in Java, round and round until someone takes over */
+function demoTourNext(){
+  if(demo.d < 0) return demoPick(0, 'py');
+  if(demo.l==='py') return demoPick(demo.d, 'java');
+  demoPick(demo.d + 1 < DEMOS.length ? demo.d + 1 : -1, 'py');
+}
+const demoLive = ()=> demo.visible && mode==='home' && !document.hidden && !RM;
+function demoTick(){
+  if(!demoLive() || demo.d < 0 || demo.held) return;
+  const n = demoSrc().steps.length;
+  if(demo.k < n) return demoShow(demo.k+1);
+  if(demo.rest++ < 1) return;
+  demo.rest = 0;
+  if(demo.tour) return demoTourNext();
+  demoShow(1);
+}
+$('#demo-next').onclick = ()=>{ demo.tour = false; demo.held = true;
+  if(demo.d < 0){ if(demo.k < 2) return demoShow(demo.k+1); setMode('design'); sdOpen('url-shortener', 1); return; }
+  const n = demoSrc().steps.length; demoShow(demo.k<n ? demo.k+1 : 1); };
+$('#demo-back').onclick = ()=>{ demo.tour = false; demo.held = true; demoShow(demo.k-1); };
+
+/* ---------------- the live System Design demo ----------------
+   Scene 1 replays two real scenarios from the URL shortener problem (a cache miss, then a cache hit), hop by hop, with the
+   time each hop takes. Scene 2 is a small, simulated playground: requests stream in, and you change the traffic, switch the
+   cache off or turn a server off and watch the busy bars, the response time and the failures change. */
+const HSD_N = {
+  client:{x:20, y:132, w:150, h:64, label:'Browser', sub:'client', icon:'globe'},
+  gw:{x:232, y:132, w:150, h:64, label:'API gateway', sub:'gateway', icon:'gate'},
+  read:{x:444, y:116, w:184, h:96, label:'Redirect service', sub:'3 servers', icon:'server'},
+  cache:{x:752, y:24, w:180, h:64, label:'URL cache', sub:'cache', icon:'cache'},
+  db:{x:752, y:240, w:180, h:64, label:'URL database', sub:'database', icon:'db'}};
+/* phones stack the same parts top to bottom */
+const HSD_NN = {
+  client:{x:100, y:0, w:160, h:64}, gw:{x:100, y:116, w:160, h:64}, read:{x:88, y:232, w:184, h:96},
+  cache:{x:0, y:420, w:172, h:64}, db:{x:188, y:420, w:172, h:64}};
+const HSD_E = ['client|gw','gw|read','read|cache','read|db'];
+const hsdNarrow = ()=> innerWidth < 720;
+const hsdN = id=> hsd.narrow ? Object.assign({}, HSD_N[id], HSD_NN[id]) : HSD_N[id];
+const HSD_RATE = [2.5, 6, 14], HSD_DOTS = [1.4, 3, 6], HSD_CAP_SERVER = 6, HSD_CAP_DB = 5, HSD_HIT = .9;
+const hsd = { narrow:false, scene:0, raf:0, last:0, drawn:false, story:null, pk:[], spawn:0, rr:0, traffic:1, cache:true, off:false, statT:0, sayKey:'' };
+function hsdEdge(k){
+  const [a,b] = k.split('|'), A = hsdN(a), B = hsdN(b);
+  if(hsd.narrow){ const x1 = b==='cache' ? A.x+48 : b==='db' ? A.x+A.w-48 : A.x+A.w/2, y1 = A.y+A.h, x2 = B.x+B.w/2, y2 = B.y, m = (y2-y1)/2;
+    return `M${x1},${y1} C${x1},${y1+m} ${x2},${y2-m} ${x2},${y2}`; }
+  const y1 = b==='cache' ? A.y + 28 : b==='db' ? A.y + A.h - 28 : A.y + A.h/2, x1 = A.x + A.w, x2 = B.x, y2 = B.y + B.h/2, m = (x2 - x1)/2;
+  return `M${x1},${y1} C${x1+m},${y1} ${x2-m},${y2} ${x2},${y2}`;
+}
+function hsdDraw(){
+  if(hsd.drawn) return; hsd.drawn = true;
+  hsd.narrow = hsdNarrow(); $('#hsd-svg').setAttribute('viewBox', hsd.narrow ? '0 0 360 490' : '0 0 960 330');
+  let s = HSD_E.map(k=>`<path class="hw" data-e="${k}" d="${hsdEdge(k)}"/>`).join('');
+  s += Object.keys(HSD_N).map(id=>{ const n = hsdN(id);
+    let g = `<g class="hn" data-n="${id}"><rect class="hn-box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12"/>` +
+      `<svg class="hn-ico" x="${n.x+14}" y="${n.y+16}" width="22" height="22" viewBox="0 0 24 24">${HI[n.icon]}</svg>` +
+      `<text class="hn-t" x="${n.x+46}" y="${n.y+30}">${esc(n.label)}</text><text class="hn-s" x="${n.x+46}" y="${n.y+48}" data-sub="${id}">${esc(n.sub)}</text>`;
+    if(id==='read') g += [0,1,2].map(i=>`<g class="hslot" data-s="${i}"><rect class="hb-bg" x="${n.x+14+i*54}" y="${n.y+66}" width="48" height="14" rx="4"/><rect class="hb" x="${n.x+14+i*54}" y="${n.y+66}" width="0" height="14" rx="4"/><path class="hx" d="M${n.x+30+i*54},${n.y+68}l16,10M${n.x+46+i*54},${n.y+68}l-16,10"/></g>`).join('');
+    if(id==='db' || id==='cache') g += `<rect class="hb-bg" x="${n.x+n.w-58}" y="${n.y+42}" width="44" height="8" rx="4"/><rect class="hb" data-bar="${id}" x="${n.x+n.w-58}" y="${n.y+42}" width="0" height="8" rx="4"/>`;
+    return g + `</g>`; }).join('');
+  s += `<g id="hsd-pk"></g><g class="hchip" id="hsd-chip" opacity="0"><rect rx="6" height="24"/><text y="16"></text></g>`;
+  $('#hsd-svg').innerHTML = s;
+}
+const hsdPath = k=> $(`#hsd-svg [data-e="${k}"]`);
+const hsdLen = (a, b)=>{ const p = hsdPath(HSD_E.includes(a+'|'+b) ? a+'|'+b : b+'|'+a); return p ? p.getTotalLength() : 100; };
+/* where a packet is on the hop a → b, e from 0 to 1 */
+function hsdAt(a, b, e){
+  const fw = HSD_E.includes(a+'|'+b), p = hsdPath(fw ? a+'|'+b : b+'|'+a); if(!p) return {x:0, y:0};
+  const L = p.getTotalLength(); return p.getPointAtLength(L * (fw ? e : 1-e));
+}
+function hsdModel(){
+  const r = HSD_RATE[hsd.traffic], servers = hsd.off ? 2 : 3;
+  const uS = r / (servers*HSD_CAP_SERVER), miss = hsd.cache ? 1-HSD_HIT : 1, uD = r*miss / HSD_CAP_DB;
+  const wait = (u, base)=> base * Math.min(u,.95)/(1-Math.min(u,.95));
+  const failS = uS > 1 ? 1 - 1/uS : 0, failD = uD > 1 ? 1 - 1/uD : 0;
+  const ms = Math.round(84 + wait(uS, 3) + miss*(10 + wait(uD, 5)));
+  const fail = 1 - (1-failS)*(1-failD*miss);
+  return {r, servers, uS, uD, miss, ms, fail, failS, failD};
+}
+function hsdBars(M){
+  const col = u=> u >= 1 ? 'bad' : u >= .75 ? 'warn' : '';
+  document.querySelectorAll('#hsd-svg .hslot').forEach(g=>{ const i = +g.dataset.s, dead = hsd.off && i===2;
+    const u = dead || hsd.scene!==2 ? 0 : M.uS, b = g.querySelector('.hb');
+    g.classList.toggle('off', dead); b.setAttribute('width', 48*Math.min(1,u)); b.setAttribute('class', 'hb '+col(u)); });
+  const dbU = hsd.scene===2 ? M.uD : 0, caU = hsd.scene===2 && hsd.cache ? Math.min(1, M.r/30) : 0;
+  const db = $('#hsd-svg [data-bar="db"]'), ca = $('#hsd-svg [data-bar="cache"]');
+  db.setAttribute('width', 44*Math.min(1,dbU)); db.setAttribute('class','hb '+col(dbU)); ca.setAttribute('width', 44*caU);
+  $('#hsd-svg [data-n="db"]').classList.toggle('over', dbU >= 1);
+  $('#hsd-svg [data-n="read"]').classList.toggle('over', hsd.scene===2 && M.uS >= 1);
+  $('#hsd-svg [data-n="cache"]').classList.toggle('off', hsd.scene===2 && !hsd.cache);
+  $('#hsd-svg [data-sub="read"]').textContent = hsd.scene===2 && hsd.off ? '2 of 3 servers on' : '3 servers';
+  $('#hsd-svg [data-sub="cache"]').textContent = hsd.scene===2 && !hsd.cache ? 'switched off' : 'cache';
+}
+function hsdLit(keys){ document.querySelectorAll('#hsd-svg .hw').forEach(p=> p.classList.toggle('lit', keys.includes(p.dataset.e))); }
+function hsdAct(ids){ document.querySelectorAll('#hsd-svg .hn').forEach(g=> g.classList.toggle('act', ids.includes(g.dataset.n))); }
+function hsdClear(){ $('#hsd-pk').innerHTML = ''; hsd.pk = []; $('#hsd-chip').setAttribute('opacity', 0); }
+const fmtN = n=> n.toLocaleString('en-US');
+function hsdStats(items){ $('#hsd-stats').innerHTML = items.map(([t,v,c])=>`<div${c?` class="${c}"`:''}><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join(''); }
+
+/* scene 1: the story, built from the problem's own "miss" and "hit" scenarios */
+function hsdStory(){
+  const P = SD_PROBLEMS['url-shortener']; if(!P) return [];
+  return ['miss','hit'].map(id=>{ const S = P.sim.find(s=>s.id===id);
+    const steps = S.step.filter(st=> HSD_N[st.from] && HSD_N[st.to]).map(st=>({from:st.from, to:st.to, msg:st.msg, talk:st.talk, ms: sdTimeFor('url-shortener', st).ms || 0}));
+    return {id, title:S.title, steps}; });
+}
+function hsdStoryStart(){
+  const runs = hsdStory(); hsd.story = {runs, r:0, i:0, phase:'gap', t:0, ms:0, lit:[]};
+  hsdClear(); hsdLit([]); hsdAct([]); hsdStoryHead();
+  if(RM){ const R = runs[0]; hsd.story.i = R.steps.length; hsd.story.ms = R.steps.reduce((s,x)=>s+x.ms,0);
+    hsdLit(HSD_E); $('#demo-say').textContent = 'Press Next: Run it yourself to change the traffic, switch the cache off or turn a server off.'; hsdStoryHead(); }
+}
+function hsdStoryHead(){
+  const S = hsd.story, R = S.runs[S.r]; if(!R) return;
+  $('#hsd-title').textContent = R.id==='miss' ? 'Sam opens short.ly/4c92 for the first time, so it is not in the cache yet' : 'A minute later, Alex opens the same link';
+  const dbReads = R.steps.slice(0, S.i).filter(x=>x.to==='db').length;
+  hsdStats([['Scenario', R.title], ['Time so far', S.ms+' ms'], ['Hop', `${Math.min(S.i+ (S.phase==='move'?1:0), R.steps.length)} of ${R.steps.length}`], ['Database reads', String(dbReads)]]);
+}
+function hsdStoryFrame(dt){
+  const S = hsd.story; if(!S || !S.runs.length) return;
+  const R = S.runs[S.r]; S.t += dt;
+  if(S.phase==='gap'){
+    if(S.t < 700) return;
+    if(S.i >= R.steps.length){ /* this run is over */
+      if(S.r === 0){ S.r = 1; S.i = 0; S.ms = 0; S.t = 0; S.lit = []; hsdLit([]); hsdAct([]); hsdStoryHead(); $('#demo-say').textContent = 'The link is in the cache now. Watch the next click.'; S.phase = 'pause'; return; }
+      S.phase = 'done'; S.t = 0;
+      const a = S.runs[0].steps.reduce((s,x)=>s+x.ms,0), b = S.runs[1].steps.reduce((s,x)=>s+x.ms,0);
+      $('#demo-say').textContent = `No database this time: the second click took ${b} ms instead of ${a} ms. That is why a read-heavy system puts a cache in front.`;
+      return;
+    }
+    const st = R.steps[S.i]; S.phase = 'move'; S.t = 0; hsdAct([st.from]);
+    $('#demo-say').innerHTML = `<span><b>${esc(HSD_N[st.from].label)}:</b> ${esc(st.talk)}</span>`;
+    const chip = $('#hsd-chip'), w = Math.round(st.msg.length*7.6 + 20);
+    chip.querySelector('rect').setAttribute('width', w); chip.querySelector('rect').setAttribute('x', -w/2);
+    chip.querySelector('text').textContent = st.msg; chip.setAttribute('opacity', 1);
+    if(!S.dot){ S.dot = document.createElementNS(SVGNS,'circle'); S.dot.setAttribute('r', 7); S.dot.setAttribute('class','pk'); }
+    $('#hsd-pk').appendChild(S.dot); hsdStoryHead();
+    return;
+  }
+  if(S.phase==='move'){
+    const st = R.steps[S.i], D = 1100, k = Math.min(1, S.t/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+    const p = hsdAt(st.from, st.to, e);
+    S.dot.setAttribute('cx', p.x); S.dot.setAttribute('cy', p.y);
+    S.dot.setAttribute('class', 'pk' + (st.to==='read' && (st.from==='cache' || st.from==='db') ? ' val' : ''));
+    $('#hsd-chip').setAttribute('transform', `translate(${p.x},${p.y-34})`);
+    if(k < 1) return;
+    S.ms += st.ms; S.i++; S.phase = 'hold'; S.t = 0;
+    const key = HSD_E.includes(st.from+'|'+st.to) ? st.from+'|'+st.to : st.to+'|'+st.from;
+    if(!S.lit.includes(key)) S.lit.push(key); hsdLit(S.lit); hsdAct([st.to]); hsdStoryHead();
+    return;
+  }
+  if(S.phase==='hold'){ if(S.t > 1000){ S.phase = 'gap'; S.t = 0; $('#hsd-chip').setAttribute('opacity', 0); } return; }
+  if(S.phase==='pause'){ if(S.t > 1600){ S.phase = 'gap'; S.t = 0; } return; }
+  if(S.phase==='done' && S.t > 3200){
+    if(demo.tour) return demoTourNext();
+    hsdStoryStart();
+  }
+}
+
+/* scene 2: the playground */
+function hsdRoute(M){
+  const hit = hsd.cache && Math.random() < HSD_HIT;
+  const r = [['client','gw'],['gw','read']];
+  if(hsd.cache) r.push(['read','cache'],['cache','read']);
+  if(!hit) r.push(['read','db'],['db','read']);
+  r.push(['read','gw'],['gw','client']);
+  /* overloaded parts drop some requests: they turn red and stop there */
+  let failAt = -1;
+  if(Math.random() < M.failS) failAt = 1;
+  else if(!hit && Math.random() < M.failD) failAt = r.findIndex(h=>h[1]==='db');
+  return {hops: failAt >= 0 ? r.slice(0, failAt+1) : r, fail: failAt >= 0, hit};
+}
+function hsdLiveFrame(dt){
+  const M = hsdModel();
+  hsd.spawn += dt/1000 * HSD_DOTS[hsd.traffic];
+  while(hsd.spawn >= 1){ hsd.spawn--;
+    if(hsd.pk.length > 60) continue;
+    const R = hsdRoute(M), c = document.createElementNS(SVGNS,'circle'); c.setAttribute('r', 5); c.setAttribute('class','pk');
+    $('#hsd-pk').appendChild(c); hsd.pk.push(Object.assign(R, {el:c, i:0, t:0, dead:0})); }
+  const slow = id=> id==='read' ? 1 + Math.min(M.uS,.95)*1.4 : id==='db' ? 1 + Math.min(M.uD,.95)*1.8 : 1;
+  hsd.pk = hsd.pk.filter(p=>{
+    if(p.dead){ p.dead += dt; p.el.setAttribute('opacity', Math.max(0, 1 - p.dead/600)); if(p.dead > 600){ p.el.remove(); return false; } return true; }
+    const [a,b] = p.hops[p.i], D = (120 + hsdLen(a, b)*2.2) * slow(b);
+    p.t += dt; const k = Math.min(1, p.t/D), pt = hsdAt(a, b, k);
+    p.el.setAttribute('cx', pt.x); p.el.setAttribute('cy', pt.y);
+    if(a==='cache' && p.hit) p.el.setAttribute('class','pk val');
+    if(a==='db') p.el.setAttribute('class','pk val');
+    if(k < 1) return true;
+    p.i++; p.t = 0;
+    if(p.i < p.hops.length) return true;
+    if(p.fail){ p.el.setAttribute('class','pk bad'); p.dead = 1; return true; }
+    p.el.remove(); return false;
+  });
+  hsd.statT += dt; if(hsd.statT > 500){ hsd.statT = 0; hsdLiveStats(M); }
+}
+function hsdLiveStats(M){
+  M = M || hsdModel(); hsdBars(M);
+  const pct = x=> Math.round(x*100)+'%';
+  hsdStats([['Requests a second', fmtN(M.r*100)], ['Answered from the cache', hsd.cache ? pct(HSD_HIT) : '0%'], ['Average response', M.ms+' ms', M.ms > 200 ? 'warn' : ''], ['Failing', pct(M.fail), M.fail > 0 ? 'bad' : '']]);
+  let say;
+  if(M.failD > 0) say = `With the cache off, every click reads the database, and it can't keep up: ${pct(M.fail)} of requests fail. Switch the cache back on.`;
+  else if(M.failS > 0) say = `Only ${M.servers} servers are left for this much traffic, so requests queue up and ${pct(M.fail)} fail. Turn the server back on or lower the traffic.`;
+  else if(M.uD >= .75) say = `The database is ${pct(M.uD)} busy, so each redirect waits longer: ${M.ms} ms on average.`;
+  else if(M.uS >= .75) say = `The redirect servers are ${pct(M.uS)} busy. Still fine, but turning one off now would hurt.`;
+  else if(!hsd.cache) say = `The cache is off, so every click goes to the database (${pct(M.uD)} busy). Try Rush hour.`;
+  else say = `About 9 in 10 clicks are answered from the cache in memory, so a redirect takes ${M.ms} ms. Try Rush hour, then turn a server off.`;
+  if(say !== hsd.sayKey){ hsd.sayKey = say; $('#demo-say').textContent = say; }
+}
+function hsdControls(){
+  document.querySelectorAll('#hsd-traffic [data-t]').forEach(b=> b.setAttribute('aria-pressed', +b.dataset.t===hsd.traffic));
+  const c = $('#hsd-cache'), k = $('#hsd-kill');
+  c.setAttribute('aria-pressed', hsd.cache); c.textContent = hsd.cache ? 'Cache on' : 'Cache off';
+  k.setAttribute('aria-pressed', hsd.off); k.textContent = hsd.off ? 'Turn the server back on' : 'Turn off a server';
+  hsdLiveStats();
+}
+document.querySelectorAll('#hsd-traffic [data-t]').forEach(b=> b.onclick = ()=>{ demo.tour = false; hsd.traffic = +b.dataset.t; hsdControls(); });
+$('#hsd-cache').onclick = ()=>{ demo.tour = false; hsd.cache = !hsd.cache; hsdControls(); };
+$('#hsd-kill').onclick = ()=>{ demo.tour = false; hsd.off = !hsd.off; hsdControls(); };
+
+function hsdScene(k){
+  hsdDraw(); hsd.scene = k; hsdClear(); hsd.sayKey = '';
+  $('#hsd').dataset.scene = k; $('#hsd-ctl').hidden = k!==2; $('#hsd-title').hidden = k===2;
+  if(k===1){ hsdBars(hsdModel()); hsdStoryStart(); }
+  else { hsd.story = null; hsdLit(HSD_E); hsdAct([]); hsdControls(); }
+  hsdKick();
+}
+function hsdFrame(t){
+  hsd.raf = 0;
+  if(!demoLive() || demo.d >= 0) return;
+  const dt = hsd.last ? Math.min(50, t - hsd.last) : 16; hsd.last = t;
+  if(hsd.scene===1) hsdStoryFrame(dt); else if(hsd.scene===2) hsdLiveFrame(dt);
+  hsd.raf = requestAnimationFrame(hsdFrame);
+}
+function hsdKick(){ if(!hsd.raf && demoLive() && demo.d < 0){ hsd.last = 0; hsd.raf = requestAnimationFrame(hsdFrame); } }
+function hsdStop(){ if(hsd.raf){ cancelAnimationFrame(hsd.raf); hsd.raf = 0; } hsdClear(); }
+document.addEventListener('visibilitychange', ()=> hsdKick());
 
 /* ---------------- workflow canvas ---------------- */
 /* Boxes sit on a grid (c = column, r = row) on wide screens and in one column (by order) on phones.
@@ -363,7 +655,7 @@ function sdListRender(){
   $('#sd-list').querySelectorAll('[data-sdh]').forEach(b=> b.onclick = ()=>{ setMode('design'); if(b.dataset.sdh) sdOpen(b.dataset.sdh); });
 }
 const USES = [
-  {q:'I have never written a line of code', topics:['00','01','02','03','04'], how:'Start at the very first topic. Each lesson is a few lines you watch run, then one question.', go:['Start at topic 00', ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); }]},
+  {q:'I have never written a line of code', topics:['00','01','02','03','04'], how:'Start at the very first topic. Each lesson is a few lines you watch run, then one question.', go:['Start Python lesson 1', ()=> courseStart('py')]},
   {q:'My list changed and I don\'t know why', topics:['05','10'], how:'This is the lesson the hero shows. You see b = a draw a second arrow to the same list, then learn when and how to copy.', go:['Open "Why did both lists change?"', ()=>{ if(lang!=='py') setLang('py'); goLesson('alias'); }]},
   {q:'Classes and objects haven\'t clicked yet', topics:['12','13','14','15','16'], how:'The OOP core draws every object, its class and the methods it inherits, so self and inheritance become boxes and arrows you can step through.', go:['Open Classes and objects', ()=>{ if(lang!=='py') setLang('py'); goLesson(BUILT.py['12'][0]); }]},
   {q:'I have a coding interview coming up', topics:['25','26','27','28'], how:'The Senior level covers searching, sorting, data structures and dynamic programming, and each one has problems checked against hidden tests.', go:['Try Two sum', ()=>{ if(lang!=='py') setLang('py'); openProblem('two_sum'); }]},
@@ -417,17 +709,19 @@ function homeRefresh(){
   if(!homeReady) return;
   statsRender(); useRender();
   requestAnimationFrame(()=>{ flowLayout(); demoLink(); });
+  hsdKick();
 }
 function homeInit(){
   document.querySelectorAll('#home .hm-head, #home .hm-feat, #home .hm-steps, #home .hm-uses, #home .levels, #home .stats, #home .books, #flow, #home .hm-final-in').forEach(e=> e.classList.add('reveal'));
+  doorsStart(); finalArt();
   demoRender(); demoShow(1);
-  if(!RM && 'IntersectionObserver' in window){
-    const io = new IntersectionObserver(es=>{ if(!es.some(e=>e.isIntersecting) || demo.seen) return; demo.seen = true; io.disconnect();
-      setTimeout(()=>{ if(demo.k!==1 || demo.d!==0) return; demo.auto = setInterval(()=>{ if(demo.k >= DEMOS[demo.d].steps.length) return demoStop(); demoShow(demo.k+1); }, 2200); }, 900); });
+  if('IntersectionObserver' in window){
+    const io = new IntersectionObserver(es=>{ demo.visible = es.some(e=>e.isIntersecting); hsdKick(); }, {threshold:.25});
     io.observe($('#demo'));
-  }
+  } else demo.visible = true;
+  setInterval(demoTick, 2400);
   flowRender(); judgeCode(); judgeRun(false); sdListRender(); homeReveal();
-  let rt = 0; window.addEventListener('resize', ()=>{ clearTimeout(rt); rt = setTimeout(()=>{ if(mode!=='home') return; flowLayout(); demoLink(); if(innerWidth >= 820) closeMenu(); }, 120); });
+  let rt = 0; window.addEventListener('resize', ()=>{ clearTimeout(rt); rt = setTimeout(()=>{ if(mode!=='home') return; flowLayout(); demoLink(); if(innerWidth >= 820) closeMenu(); if(hsd.drawn && hsd.narrow !== hsdNarrow()){ hsd.drawn = false; if(demo.d < 0) hsdScene(hsd.scene || 1); } }, 120); });
   if('fonts' in document) document.fonts.ready.then(()=>{ if(mode==='home'){ flowLayout(); demoLink(); } });
 }
 homeReady = true;
