@@ -1064,8 +1064,22 @@ body[data-mode="home"] .brand-name,body[data-mode="auth"] .brand-name{display:in
 .sd-shp{fill:#1B2030;opacity:.14;filter:blur(5px);transition:opacity .3s var(--ease)}
 :root[data-theme="dark"] .sd-shp{fill:#000;opacity:.6}
 .sd-top{transition:transform .3s var(--ease)}
-.sd-lbl{font:500 16px var(--f-body);fill:var(--ink);text-anchor:middle}
-.sd-kind{font:500 12px var(--f-mono);fill:color-mix(in srgb,var(--k) 65%,var(--ink-2));text-anchor:middle}
+.sd-lbl{font:500 14px var(--f-body);fill:var(--ink)}
+.sd-kind{font:500 11px var(--f-mono);fill:color-mix(in srgb,var(--k) 65%,var(--ink-2))}
+/* the picture on each box: a small tile, drawn in the box's own colour */
+.sd-ict{fill:var(--surface);stroke:color-mix(in srgb,var(--k) 45%,var(--surface));stroke-width:1.5}
+.sd-ic g *{stroke:color-mix(in srgb,var(--k) 45%,var(--ink));stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+:root[data-theme="dark"] .sd-ic g *{stroke:color-mix(in srgb,var(--k) 35%,#05060A)}
+.sd-ic .n{stroke:none!important}.sd-ic .o{fill:none}
+.sd-ic .f0{fill:var(--surface)}.sd-ic .f1{fill:color-mix(in srgb,var(--k) 24%,var(--surface))}.sd-ic .f2{fill:color-mix(in srgb,var(--k) 55%,var(--surface))}.sd-ic .f3{fill:var(--k)}
+.sd-ic .fy{fill:#FCD34D}.sd-ic .fg{fill:#34D399}
+.sd-node .sd-ic .o.w{stroke:#fff}.sd-node .sd-ic .o.s3{stroke:var(--k);stroke-width:3.2}.sd-node .sd-ic .o.s2{stroke:color-mix(in srgb,var(--k) 55%,var(--surface));stroke-width:3.2}.sd-node .sd-ic .o.h{stroke:var(--k);stroke-width:5}
+:root[data-theme="dark"] .sd-ic .f0{fill:#E8EBF2}:root[data-theme="dark"] .sd-ic .f1{fill:color-mix(in srgb,var(--k) 45%,#E8EBF2)}:root[data-theme="dark"] .sd-ic .f2{fill:color-mix(in srgb,var(--k) 75%,#E8EBF2)}
+:root[data-theme="dark"] .sd-node .sd-ic .o.t{stroke:color-mix(in srgb,var(--k) 45%,#E8EBF2)}
+:root[data-theme="dark"] .sd-ict{fill:color-mix(in srgb,var(--k) 22%,var(--surface))}
+.sd-spin{transform-box:fill-box;transform-origin:center}
+.sd-node.hot .sd-spin{animation:sd-spin 3s linear infinite}.sd-node.hot .sd-spin.rev{animation-direction:reverse;animation-duration:2s}
+@keyframes sd-spin{to{transform:rotate(360deg)}}
 .sd-node:hover .sd-top,.sd-node:focus-visible .sd-top{transform:translateY(-3px)}
 .sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:var(--k)}
 .sd-node.hot .sd-top{transform:translateY(-6px)}
@@ -1202,7 +1216,7 @@ body[data-mode="design"] .top .tabs,body[data-mode="design"] #pr-blank{display:n
   .sd-steps{padding:0 12px 12px}
   .sd-note{position:static;width:auto;margin:8px;box-shadow:none}
 }
-@media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}.sd-top{transition:none}}
+@media (prefers-reduced-motion: reduce){.sd-flow{animation:none}.sd-node.new{animation:none}.sd-top{transition:none}.sd-node.hot .sd-spin{animation:none}}
 /* System Design, the lively layer: everyday comparison, talking boxes, data under boxes, guesses, words to know */
 .sd-analogy{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--val-bg);border:1px solid color-mix(in srgb,var(--val-stroke) 35%,transparent);max-width:76ch}
 .sd-analogy b{font-size:13px;font-weight:500;color:var(--ink-2)}

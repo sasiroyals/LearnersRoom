@@ -22,7 +22,7 @@ label = "Bob's phone"
 kind = "client"
 tools = "Web browser, iOS or Android app"
 x = 90
-y = 410
+y = 390
 note = "Bob's connection landed on a different chat server. Each server holds connections for hundreds of thousands of users."
 
 [[node]]
@@ -40,7 +40,7 @@ label = "Chat server 2"
 kind = "service"
 tools = "Go, Java Spring Boot or Node.js, run on Kubernetes"
 x = 400
-y = 410
+y = 390
 note = "Holds Bob's connection. When Bob connected, this server subscribed to Bob's channel, so anything published for Bob reaches it."
 
 [[node]]

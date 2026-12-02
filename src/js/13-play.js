@@ -98,12 +98,12 @@ function plDrawDiagram(){
     h += `<line class="sd-pipe ${on?'used':''}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${on?'used':''}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`; });
   h += `<g id="pl-dots"></g>`;
   P.node.forEach(n=>{
-    const tx = n.x-(n.kind==='queue'||n.kind==='stream'?12:0);
-    h += `<g class="sd-node k-${n.kind} ${inv.has(n.id)?'':'pl-idle'}" data-pn="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}">${sdBlock(n)}<g class="sd-top">${sdShape(n)}<text class="sd-lbl" x="${tx}" y="${n.y+(n.kind==='db'?7:4)}">${esc(n.label)}</text><text class="sd-kind" x="${tx}" y="${n.y+(n.kind==='db'?24:21)}">${esc(SD_KIND[n.kind]||n.kind)}</text></g>`
+    h += `<g class="sd-node k-${n.kind} ${inv.has(n.id)?'':'pl-idle'}" data-pn="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>`
       + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : '') + `</g>`;
   });
   h += `</svg>`;
   $('#pl-canvas').innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}</div><p class="sd-hint">Click a box to add or remove servers.</p>`;
+  sdFit($('#pl-canvas'));
   $('#pl-canvas').querySelectorAll('[data-pn]').forEach(g=>{ const f = ()=>{ if(!inv.has(g.dataset.pn) || plSet(g.dataset.pn).fixed) return; pl.sel = pl.sel===g.dataset.pn ? null : g.dataset.pn; plTick(true); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
   plDots();
