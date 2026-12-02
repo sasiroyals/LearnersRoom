@@ -1,0 +1,238 @@
+id = "request-lifecycle"
+title = "The life of a request"
+stage = "foundations"
+focus = "DNS, connection, server, database and back, timed"
+icon = "client"
+summary = "You type an address and press Enter. About a quarter of a second later a page appears. In between, your request finds an address, opens a safe line, crosses a load balancer, wakes a server, reads a cache and a database, and comes back. Every interview design is this trip, made bigger."
+analogy = "Ordering from a restaurant you have never been to. First you look up its address (DNS). You phone and check it is really them (the connection and TLS). The host sends your order to a free cook (load balancer). The cook checks the warming shelf before cooking from scratch (cache, then database). The meal comes back, and the side dishes arrive from a kitchen around the corner (CDN)."
+edge = [["client", "dns"], ["client", "lb"], ["lb", "web"], ["web", "cache"], ["web", "db"], ["client", "cdn"]]
+
+[[node]]
+id = "client"
+label = "Your browser"
+kind = "client"
+tools = "Chrome, Safari, Firefox, a mobile app"
+x = 90
+y = 260
+note = "Starts every trip and finishes it: it looks up the address, opens the connection, sends the request and finally draws the page. It also keeps small caches of its own (DNS answers, files it has seen)."
+
+[[node]]
+id = "dns"
+label = "DNS resolver"
+kind = "dns"
+tools = "Your internet provider's resolver, Cloudflare 1.1.1.1, Google 8.8.8.8"
+x = 300
+y = 80
+note = "Turns a name like `shop.example.com` into an IP address like `203.0.113.10`. It remembers recent answers for as long as their **TTL** allows, so most lookups are answered straight from its memory."
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+tools = "AWS Application Load Balancer, NGINX, HAProxy, Cloudflare"
+x = 330
+y = 280
+note = "The public address the DNS answer points to. It ends the secure TLS connection and passes each request to one of several identical web servers, skipping any that are unhealthy."
+
+[[node]]
+id = "web"
+label = "Web server"
+kind = "service"
+tools = "Node.js, Java Spring Boot, Python Django, Go, run on Kubernetes or VMs"
+x = 570
+y = 280
+note = "Runs our code. It reads the request, gathers the data it needs from the cache and the database, fills in an HTML template (or a JSON reply) and sends it back. There are several identical copies behind the load balancer."
+
+[[node]]
+id = "cache"
+label = "Cache"
+kind = "cache"
+tools = "Redis, Memcached"
+x = 800
+y = 130
+note = "Keeps recent answers in memory. Reading it takes well under a millisecond, so the server asks it before the database."
+
+[[node]]
+id = "db"
+label = "Database"
+kind = "db"
+tools = "PostgreSQL, MySQL"
+x = 800
+y = 410
+note = "Where the products are stored safely on disk. Slower than the cache, but it never forgets."
+
+[[node]]
+id = "cdn"
+label = "CDN"
+kind = "cdn"
+tools = "Cloudflare, Amazon CloudFront, Akamai, Fastly"
+x = 330
+y = 460
+note = "Servers spread around the world that keep copies of files that rarely change: pictures, CSS and JavaScript. The browser gets them from the copy nearest to it."
+
+# ---------- chapters ----------
+[[sim]]
+id = "lookup"
+title = "Find the address"
+intro = "Asha types `shop.example.com` and presses Enter. Computers on the internet do not find each other by name, so the very first job is to turn that name into a number."
+outro = "The browser now knows the address and will remember it for five minutes. That took about 70 ms here, and almost nothing next time, because the answer is cached."
+data = {client = "DNS cache: empty"}
+step = [
+  {from = "client", to = "client", msg = "shop.example.com", talk = "I know the name shop.example.com. But where does it live?", say = "The browser needs an **IP address**, the number that names one machine on the internet, before it can send anything.", ask = {q = "How do computers on the internet find each other?", options = ["By name, like shop.example.com", "By IP address, a number like 203.0.113.10", "By email address"], answer = 1, why = "Routers only understand numbers. Names exist for people; DNS turns them into numbers."}},
+  {from = "client", to = "client", msg = "check my own cache", talk = "Have I looked this up lately? No, my notes are empty.", say = "The browser and the operating system both keep recent answers. Asha has not visited today, so there is nothing saved.", ms = 1, took = "a lookup in the browser's own memory"},
+  {from = "client", to = "dns", msg = "where is shop.example.com?", talk = "Resolver, where does shop.example.com live?", say = "The question goes to a **DNS resolver**, usually run by the internet provider, a few milliseconds away.", ms = 20, took = "a short trip to a resolver near you"},
+  {from = "dns", to = "dns", msg = "look it up", talk = "Not in my memory. I'll ask the root, then .com, then example.com's own servers.", say = "If the resolver has no saved answer, it asks a short chain of other DNS servers. The DNS concept walks through that chain.", ms = 30, took = "asking the chain of DNS servers (only on a miss)", ask = {q = "Someone else on the same network looked up this name a minute ago. What does the resolver do?", options = ["Ask the whole chain again", "Answer straight from its memory"], answer = 1, why = "Answers are cached for their TTL. Busy names are almost always answered from memory in a millisecond or two."}},
+  {from = "dns", to = "client", msg = "203.0.113.10, TTL 300 s", talk = "It lives at 203.0.113.10. You can trust that for 300 seconds.", say = "The answer comes with a **TTL**: how long anyone may reuse it without asking again.", ms = 20, took = "the answer travelling back", data = {client = "shop → 203.0.113.10"}},
+]
+
+[[sim]]
+id = "connect"
+title = "Open a safe line"
+intro = "Asha's browser knows the address. Before it can ask for a page, it opens a connection and makes it private, so nobody in between can read or change what is sent."
+outro = "Two round trips before a single byte of the page was asked for. That is why reusing an open connection, and putting servers close to users, matters so much."
+data = {client = "shop → 203.0.113.10"}
+step = [
+  {from = "client", to = "lb", msg = "SYN", talk = "Hello 203.0.113.10, can we talk?", say = "**TCP** opens a connection with a three-part greeting called the **handshake**. This first message travels across the internet to the load balancer.", ms = 20, took = "half of one round trip across the internet"},
+  {from = "lb", to = "client", msg = "SYN-ACK", talk = "Yes, I hear you. Do you hear me?", say = "The load balancer answers. One full **round trip** has now passed: there and back.", ms = 20, took = "the other half of the round trip"},
+  {from = "client", to = "lb", msg = "ACK + hello (TLS)", talk = "I hear you. Now let's speak in code. Here are the kinds of encryption I know.", say = "The browser finishes the TCP greeting and, in the same message, starts **TLS**, the layer that puts the S in HTTPS.", ms = 20, took = "half a round trip", ask = {q = "Why does the browser bother with TLS?", options = ["It makes pages load faster", "Privacy, and proof the server really is shop.example.com", "It compresses the page"], answer = 1, why = "TLS encrypts everything and checks the server's certificate, so nobody can read or fake the conversation."}},
+  {from = "lb", to = "client", msg = "certificate + key share", talk = "Here is my certificate, signed by an authority you trust. It proves I am shop.example.com.", say = "The **certificate** is like an ID card. The load balancer also sends its half of a shared secret.", ms = 20, took = "half a round trip"},
+  {from = "client", to = "client", msg = "check the certificate", talk = "The signature checks out. We now share a secret key nobody else has.", say = "The browser checks the certificate and both sides work out the same secret key. From now on everything is encrypted.", ms = 2, took = "checking the certificate on the device", data = {client = "secure line open"}, ask = {q = "How many round trips happened before the browser could ask for the page?", options = ["One", "Two: one for TCP, one for TLS", "Five"], answer = 1, why = "TCP needs one round trip, and modern TLS (version 1.3) needs one more. At 40 ms each, that is 80 ms of just saying hello."}},
+]
+
+[[sim]]
+id = "request"
+title = "Ask and get an answer"
+intro = "The line is open and private. Now the browser asks for what Asha actually wants: the page for product 42, a blue mug. Watch the request go deep into the system and come back."
+outro = "The server checked the cache, fell back to the database, and saved the answer for the next visitor. The next person to open this page skips the database entirely."
+data = {client = "secure line open", db = "product 42: Blue mug"}
+step = [
+  {from = "client", to = "lb", msg = "GET /products/42", talk = "Please send me the page for product 42.", say = "An **HTTP** request: a method (**GET** means `read`), a path, and some headers such as cookies.", ms = 20, took = "half a round trip across the internet", code = "GET /products/42 HTTP/2\nHost: shop.example.com\nAccept: text/html"},
+  {from = "lb", to = "web", msg = "to server 2 of 3", talk = "Server 2 is the least busy right now. This one is yours.", say = "The **load balancer** picks one of three identical web servers. If one is down, it simply stops sending to it.", ask = {q = "There are three identical web servers. Which one gets the request?", options = ["Always the first one", "One the load balancer picks, for example the least busy", "All three, to be safe"], answer = 1, why = "Spreading requests is the whole job of a load balancer. Any server can answer because none of them keeps private state."}},
+  {from = "web", to = "cache", msg = "GET product:42", talk = "Cache, do you have product 42?", say = "Memory first: the **cache** answers in well under a millisecond."},
+  {from = "cache", to = "web", msg = "miss", talk = "Not right now.", say = "A **cache miss**. Nobody has asked for this mug recently."},
+  {from = "web", to = "db", msg = "SELECT product 42", talk = "Database, what do we know about product 42?", say = "One lookup by **primary key**, which the database finds quickly thanks to its **index**.", code = "SELECT name, price, stock FROM products WHERE id = 42;"},
+  {from = "db", to = "web", msg = "Blue mug, $12, 30 left", talk = "Blue mug, 12 dollars, 30 in stock.", say = "The row comes back from disk (or from the database's own memory, if it was read recently)."},
+  {from = "web", to = "cache", msg = "SET product:42 (10 min)", talk = "Cache, keep this for 10 minutes for whoever asks next.", say = "Save the answer with a **TTL**, so the next visitor gets it from memory.", data = {cache = "product:42 (10 min)"}},
+  {from = "web", to = "web", msg = "fill the HTML template", talk = "Now I write the page: the name, the price, the buy button.", say = "The server turns data into HTML. In an app, it would send JSON instead and let the app draw it.", ms = 8, took = "building the page from a template"},
+  {from = "web", to = "lb", msg = "200 OK + HTML", talk = "Here is the page. All went well.", say = "**200** is the status code for success. It travels back the way it came."},
+  {from = "lb", to = "client", msg = "200 OK, 48 KB", talk = "Here is your page, encrypted for you.", say = "The load balancer encrypts the reply and sends it over the internet to Asha.", ms = 20, took = "half a round trip back to the browser"},
+]
+
+[[sim]]
+id = "render"
+title = "Draw the page"
+intro = "The browser has the HTML, but HTML only describes the page. It points to more files: styles, scripts and the photo of the mug. Those come from somewhere much closer."
+outro = "The page is on screen. Add up the chapters and the first visit took roughly 290 ms. A second visit skips the DNS lookup, reuses the open connection and finds the mug in the cache, so it is far faster."
+data = {client = "HTML received"}
+step = [
+  {from = "client", to = "client", msg = "read the HTML", talk = "The HTML says I also need style.css, app.js and mug.jpg.", say = "The browser reads the HTML from top to bottom and finds the other files it needs.", ms = 5, took = "reading the HTML on the device"},
+  {from = "client", to = "cdn", msg = "GET style.css, app.js, mug.jpg", talk = "CDN, may I have these three files?", say = "These files are the same for everyone and rarely change, so they live on a **CDN**: copies on servers all over the world.", ask = {q = "Why do these files come from a CDN and not from our web server?", options = ["The CDN is near Asha, so it is faster, and our servers do less work", "Our web server cannot send pictures", "Browsers only accept files from a CDN"], answer = 0, why = "A server in Asha's city answers in about 15 ms instead of 40 ms or more, and our own servers never see these requests."}},
+  {from = "cdn", to = "client", msg = "3 files from a copy nearby", talk = "Here they are. I keep copies close to you.", say = "The CDN already had copies, so it answers straight away."},
+  {from = "client", to = "client", msg = "lay out and paint", talk = "Everything is here. Measure, lay out, paint. Done.", say = "The browser works out where everything goes and draws it. Asha sees the blue mug.", ms = 30, took = "laying out and painting the page", data = {client = "page on screen"}},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Every system design question is about one thing: a request leaving someone's device, travelling through a few machines, and coming back with an answer. If you can describe that trip, and say how long each part takes, you already have the skeleton of every design.",
+  "The trip has the same stages almost every time. Find the server's address. Open a connection and make it private. Send the request to one of many servers. Let that server read from fast memory, or from a slower database. Send the answer back. Fetch the extra files from somewhere close by.",
+  "Each stage costs time. Trips across the internet are the expensive part (tens of milliseconds each), while work inside one data centre is cheap (about a millisecond). Most of the tricks you will learn later, such as caches, CDNs and keeping connections open, exist to remove internet trips.",
+]
+flow_title = "The trip in seven stages"
+flow = [
+  {t = "Name", d = "you type shop.example.com"},
+  {t = "Address", d = "DNS answers 203.0.113.10"},
+  {t = "Connect", d = "TCP handshake, one round trip"},
+  {t = "Secure", d = "TLS, one more round trip"},
+  {t = "Ask", d = "GET /products/42"},
+  {t = "Work", d = "load balancer, server, cache, database"},
+  {t = "Answer and draw", d = "HTML back, files from the CDN"},
+]
+key = [
+  {term = "IP address", means = "The number that names one machine on the internet, such as `203.0.113.10`."},
+  {term = "DNS", means = "The internet's address book: it turns names into IP addresses."},
+  {term = "Round trip", means = "A message there and the reply back. Across a continent, about 40 ms."},
+  {term = "TCP", means = "The rules that make a reliable connection: nothing is lost or arrives out of order."},
+  {term = "TLS", means = "Encryption on top of TCP, plus a certificate that proves who the server is. HTTPS is HTTP over TLS."},
+  {term = "HTTP", means = "The language of requests and replies on the web: a method, a path, headers and a body."},
+  {term = "Load balancer", means = "Spreads requests across many identical servers and skips the broken ones."},
+  {term = "Latency", means = "How long one request takes from start to finish."},
+]
+numbers = [
+  "A round trip across one continent: about **40 ms**. Across the world: **150 ms** or more.",
+  "Between two servers in the same data centre: about **0.5 to 1 ms**.",
+  "Reading from an in-memory cache like Redis: under **1 ms**.",
+  "An indexed database read: about **1 to 10 ms**.",
+  "People notice a delay above about **100 ms**, and leave slow pages after a few seconds.",
+]
+how_intro = "The four chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "The name becomes an address", text = ["The browser asks a DNS resolver for the IP address behind the name. Answers are cached at every level (browser, operating system, resolver) for as long as their TTL says.", "That is why the first visit pays a lookup, and later visits usually do not."], sim = "lookup"},
+  {title = "Two round trips just to say hello", text = ["TCP's handshake costs one round trip and TLS 1.3 costs another. On a 40 ms connection that is 80 ms before the request is even sent.", "Browsers keep connections open and reuse them for many requests (keep-alive, HTTP/2), so this cost is paid once, not on every click."], sim = "connect"},
+  {title = "The work inside the data centre", text = ["The load balancer picks a healthy web server. The server checks the cache, and only on a miss asks the database. It saves what it read back into the cache.", "Each hop here costs about a millisecond. The database is the slowest and the hardest part to scale, so the cache protects it."], sim = "request"},
+  {title = "The rest of the page comes from nearby", text = ["The HTML points to images, styles and scripts. They are the same for everyone, so a CDN keeps copies close to users.", "The browser then lays out and paints the page. The total on a first visit is a few hundred milliseconds."], sim = "render"},
+]
+choose = [
+  {q = "Shoppers in Australia say the site is slow. The servers are in Europe. What helps most?", why = "Look at which part of the trip is long.", option = [
+    {name = "Buy a bigger web server", grade = "Weak", text = "The server is not the slow part. Each round trip to Europe is about 300 ms, and a first visit needs several of them. A faster machine does nothing for distance."},
+    {name = "Serve files from a CDN and reuse connections", grade = "Strong", text = "A CDN puts the heavy files, and often the TLS handshake, in Australia. Keep-alive and HTTP/2 stop paying the handshake again. This removes most long trips.", sim = "render"},
+    {name = "Add a database index", grade = "Weak", text = "A good habit, but the database adds a few milliseconds. The problem here is hundreds of milliseconds of distance."},
+  ]},
+  {q = "Every visit to a popular product page reads the same row from the database. The database is getting busy. What do you add first?", option = [
+    {name = "A cache in front of the database", grade = "Strong", text = "The same answer is read thousands of times. Keep it in memory with a TTL and the database only sees the first read of each product.", sim = "request"},
+    {name = "More web servers", grade = "Weak", text = "More servers send the database even more queries. It makes the busy part busier."},
+    {name = "A bigger database machine", grade = "Good", text = "It works for a while and needs no code changes, but it is expensive and has a ceiling. A cache is cheaper and much faster."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Opening connections", pick = "keep connections open and reuse them", over = "a new connection for every request", why = "Each new connection costs two round trips. Keeping one open costs a little memory on the server."},
+  {choice = "Where static files live", pick = "a CDN near the users", over = "our own web servers", why = "Faster for users and less load for us. The cost is that a changed file can stay old in the CDN until its TTL runs out, so file names usually include a version."},
+]
+related = ["url-shortener", "news-feed", "photo-sharing"]
+
+[learn.interview]
+intro = "Interviewers rarely ask about the request trip directly, but they expect you to know it. It is what lets you put numbers on your design."
+when = [
+  "At the start of the high-level design: draw client, load balancer, servers, cache and database, and walk one request through them.",
+  "When asked about latency: add up the hops using rough numbers, and point at the biggest one.",
+  "When asked how to make it faster: remove internet round trips first (CDN, keep-alive, caching), then speed up the slowest box.",
+]
+say = [
+  {weak = "The request goes to the server and gets the data.", strong = "The client resolves DNS, opens a TLS connection to the load balancer, and the request reaches one of N stateless servers, which reads Redis first and Postgres on a miss. About 100 ms end to end, mostly network."},
+  {weak = "We can make it faster with caching.", strong = "Two round trips of handshake dominate the first request, so I would serve static files and TLS from a CDN edge and keep connections alive. Then the cache takes the database off the hot path."},
+]
+traps = [
+  "Forgetting that the network, not the server, is usually the slowest part.",
+  "Drawing a single server with no load balancer, which leaves no way to add capacity or survive a crash.",
+  "Putting the database on every request when the same data is read again and again.",
+]
+
+[[learn.check]]
+q = "What does DNS do?"
+options = ["Encrypts the connection", "Turns a name into an IP address", "Spreads requests across servers"]
+answer = 1
+why = "DNS is the address book. TLS encrypts, and the load balancer spreads requests."
+
+[[learn.check]]
+q = "Before the browser can send the first HTTPS request to a new server, how many round trips does it usually need?"
+options = ["None", "About two: TCP, then TLS", "Ten"]
+answer = 1
+why = "One for the TCP handshake and one for TLS 1.3. That is why connections are reused."
+
+[[learn.check]]
+q = "Which is the slowest of these?"
+options = ["Reading Redis in the same data centre", "An indexed database read", "One round trip from Sydney to London"]
+answer = 2
+why = "Redis is under 1 ms and the database a few ms, but the trip around the world is about 300 ms."
+
+[[learn.check]]
+q = "The web server finds the product in the cache. What does it skip?"
+options = ["The load balancer", "The database", "The DNS lookup"]
+answer = 1
+why = "A cache hit means the database is never asked. That is the cache's whole purpose."
+
+[[learn.check]]
+q = "Why are images and scripts often served by a CDN?"
+options = ["They are the same for everyone, so copies can sit close to users", "Only CDNs can store images", "It makes the HTML smaller"]
+answer = 0
+why = "Files that do not change per user can be copied worldwide, which is faster for users and cheaper for us."

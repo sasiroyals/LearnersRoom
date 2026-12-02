@@ -1,0 +1,218 @@
+id = "dns"
+title = "DNS"
+stage = "foundations"
+focus = "Turning a name into an address, and caching it"
+icon = "dns"
+summary = "People remember names; networks route by numbers. DNS is the worldwide, many-layered address book that turns `shop.example.com` into `203.0.113.10`, and it is fast because nearly every answer is remembered for a while."
+analogy = "Finding a friend's flat in a city you do not know. You ask the help desk at the station (the resolver). They do not know every street, so they ask the country office, which points to the city office, which points to the building manager, who finally gives the flat number. The help desk writes it on a sticky note, so the next person who asks gets the answer at once."
+edge = [["client", "resolver"], ["resolver", "root"], ["resolver", "tld"], ["resolver", "auth"], ["client", "old"], ["client", "new"]]
+
+[[node]]
+id = "client"
+label = "Your laptop"
+kind = "client"
+tools = "Browser and operating system DNS cache"
+x = 90
+y = 250
+note = "Wants to visit `shop.example.com`. It keeps its own short-lived cache of answers, then asks the resolver it was given by the network."
+
+[[node]]
+id = "resolver"
+label = "Resolver"
+kind = "dns"
+tools = "Your internet provider's resolver, Cloudflare 1.1.1.1, Google 8.8.8.8, Quad9"
+x = 330
+y = 250
+note = "A **recursive resolver** does the legwork: it asks the root, then the top-level domain, then the domain's own servers, and caches every answer for its **TTL**. Thousands of users share one resolver, so popular names are almost always already cached."
+
+[[node]]
+id = "root"
+label = "Root server"
+kind = "dns"
+tools = "13 named root servers (a.root-servers.net to m.root-servers.net), copied to over 1,500 places by anycast"
+x = 580
+y = 70
+note = "The top of the tree. It does not know any website, only who is in charge of each ending such as `.com`, `.org` or `.uk`."
+
+[[node]]
+id = "tld"
+label = ".com server"
+kind = "dns"
+tools = "Run by the registry for each ending (Verisign runs .com)"
+x = 830
+y = 190
+note = "The top-level domain server. It does not know `shop.example.com` either, but it knows which name servers are in charge of `example.com`."
+
+[[node]]
+id = "auth"
+label = "example.com DNS"
+kind = "dns"
+tools = "Amazon Route 53, Cloudflare DNS, Google Cloud DNS, NS1"
+x = 830
+y = 400
+note = "The **authoritative** name server for our domain. We edit its records ourselves; it gives the final answer, with the TTL we chose."
+
+[[node]]
+id = "old"
+label = "Old server"
+kind = "service"
+tools = "The server the name used to point to"
+x = 330
+y = 460
+note = "Where `shop.example.com` pointed before we moved. Anyone with the old answer still cached keeps coming here until their TTL runs out."
+
+[[node]]
+id = "new"
+label = "New server"
+kind = "service"
+tools = "The server the name points to now"
+x = 580
+y = 460
+note = "Where `shop.example.com` points after the change. Traffic moves here gradually, as cached answers expire around the world."
+
+# ---------- chapters ----------
+[[sim]]
+id = "cold"
+title = "Ask the chain"
+intro = "Nobody on this network has visited `shop.example.com` today, so the resolver has no saved answer. Watch it walk down the tree, one level at a time."
+outro = "Four questions and about 100 ms for a name nobody had asked for. But the resolver saved every answer on the way, so the next lookup is almost free."
+step = [
+  {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is the address of shop.example.com?", say = "The laptop asks its **resolver** for the **A record** (the IPv4 address) of the name.", ms = 10, took = "a short trip to a nearby resolver"},
+  {from = "resolver", to = "root", msg = "who runs .com?", talk = "Root, I need shop.example.com. Where do I start?", say = "The resolver starts at the top of the tree. It reads names from right to left: `.com`, then `example`, then `shop`.", ms = 15, took = "a trip to the nearest copy of a root server", ask = {q = "Does the root server know the address of shop.example.com?", options = ["Yes, it knows every website", "No, it only knows who runs .com, .org and the other endings"], answer = 1, why = "The root only points down one level. Nobody holds the whole internet's address book."}},
+  {from = "root", to = "resolver", msg = "ask a.gtld-servers.net", talk = "I don't know that name, but these servers run .com.", say = "A **referral**: not the answer, but where to ask next.", ms = 15, took = "the reply coming back"},
+  {from = "resolver", to = "tld", msg = "who runs example.com?", talk = ".com server, who is in charge of example.com?", say = "One level down.", ms = 15, took = "a trip to the .com servers"},
+  {from = "tld", to = "resolver", msg = "ask ns1.example-dns.net", talk = "example.com uses these name servers.", say = "Another referral, this time to our own **authoritative** servers.", ms = 15, took = "the reply coming back"},
+  {from = "resolver", to = "auth", msg = "A shop.example.com?", talk = "You run example.com. What is shop.example.com?", say = "Finally, the server that holds our records.", ms = 15, took = "a trip to our DNS provider"},
+  {from = "auth", to = "resolver", msg = "203.0.113.10, TTL 300", talk = "shop.example.com is 203.0.113.10. Keep it for 300 seconds.", say = "The real answer, with the **TTL** we chose when we set up the record.", ms = 15, took = "the answer coming back", data = {resolver = "shop → 203.0.113.10 (300 s)"}},
+  {from = "resolver", to = "client", msg = "203.0.113.10", talk = "Here you go: 203.0.113.10.", say = "The resolver passes the answer on, and the laptop saves its own copy too.", ms = 10, took = "back to the laptop", data = {client = "shop → .10 (300 s)"}, ask = {q = "Which of these saved the answer?", options = ["Only the laptop", "Only the resolver", "Both the resolver and the laptop"], answer = 2, why = "Every level caches. The resolver's copy helps everyone else on the network; the laptop's copy helps only itself."}},
+]
+
+[[sim]]
+id = "warm"
+title = "Answer from memory"
+intro = "Two minutes later, Ben, on the same office network, opens the same shop. The resolver has the answer saved from Asha's lookup."
+outro = "One short trip instead of four. This is the normal case: busy names are answered from the resolver's cache almost every time."
+data = {resolver = "shop → 203.0.113.10 (180 s left)"}
+step = [
+  {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is shop.example.com?", say = "Ben's laptop has no saved answer of its own, so it asks the resolver.", ms = 10, took = "a short trip to a nearby resolver", ask = {q = "What will the resolver do?", options = ["Walk the whole chain again", "Answer from its cache, which still has 180 seconds left"], answer = 1, why = "The saved answer is still within its TTL, so the resolver can reuse it without asking anyone."}},
+  {from = "resolver", to = "resolver", msg = "found in cache", talk = "I looked this up two minutes ago. Still fresh.", say = "A cache hit in the resolver. No root, no .com, no authoritative server.", ms = 1, took = "reading the resolver's memory"},
+  {from = "resolver", to = "client", msg = "203.0.113.10 (TTL 180)", talk = "203.0.113.10. It is good for another 180 seconds.", say = "The resolver passes on the **remaining** TTL, so every cache expires at the same moment.", ms = 10, took = "back to the laptop", data = {client = "shop → .10 (180 s)"}},
+]
+
+[[sim]]
+id = "move"
+title = "Move to a new server"
+intro = "We are moving the shop to a new server with a new address. We change one record. Watch who sees the change, and when."
+outro = "Nothing was broken, but for up to five minutes some users still went to the old server. That is why you keep the old server running for a while, and why you lower the TTL before a planned move."
+data = {client = "shop → .10 (300 s)", auth = "shop → 203.0.113.10"}
+step = [
+  {from = "auth", to = "auth", msg = "change the A record", talk = "From now on, shop.example.com is 198.51.100.7.", say = "We edit the record at our DNS provider. The authoritative server knows at once, but nobody else does yet.", ms = 0, took = "an edit at the DNS provider", data = {auth = "shop → 198.51.100.7"}},
+  {from = "client", to = "old", msg = "GET / (to .10)", talk = "Off to 203.0.113.10, as I remember.", say = "The laptop still has the old answer saved, so it goes to the old server.", ask = {q = "The record has changed. Where does the laptop go?", options = ["To the new server, straight away", "To the old server, until its saved answer expires"], answer = 1, why = "The laptop does not ask DNS while its saved answer is fresh. Changes spread only as caches expire."}},
+  {from = "old", to = "client", msg = "200 OK (old server)", talk = "Still here, still serving. Please do not switch me off yet.", say = "The old server keeps working, which is why you run both during a move."},
+  {from = "client", to = "client", msg = "TTL runs out", wait = "up to 5 minutes", talk = "My note about shop.example.com has expired. Time to ask again.", say = "After the TTL, the saved answers in the laptop and the resolver are thrown away.", data = {client = "DNS cache: empty"}},
+  {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is shop.example.com now?", say = "A fresh question.", ms = 10, took = "a short trip to the resolver"},
+  {from = "resolver", to = "auth", msg = "A shop.example.com?", talk = "My copy expired. What is it now?", say = "The resolver's copy expired too, so it asks the authoritative server again (it remembers where .com and example.com live, so it skips the root).", ms = 15, took = "a trip to our DNS provider"},
+  {from = "auth", to = "resolver", msg = "198.51.100.7, TTL 300", talk = "It is 198.51.100.7 now.", say = "The new answer.", ms = 15, took = "the answer coming back"},
+  {from = "resolver", to = "client", msg = "198.51.100.7", talk = "Here is the new address.", say = "The laptop saves the new answer.", ms = 10, took = "back to the laptop", data = {client = "shop → 198.51.100.7"}},
+  {from = "client", to = "new", msg = "GET / (to .7)", talk = "Hello, new server.", say = "Traffic has moved. Across the world, it moves gradually, cache by cache."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Every machine on the internet is reached by an **IP address**, a number. DNS (the Domain Name System) lets people use names instead. When you type a name, something has to look up the number first.",
+  "No single computer knows every name. The work is split into a tree: the **root** knows who runs each ending like `.com`; the `.com` servers know who runs each domain; each domain's **authoritative** server knows its own names. A **resolver** walks that tree on your behalf.",
+  "Walking the tree every time would be slow, so every answer carries a **TTL** (time to live) and is cached by the resolver, the operating system and the browser. Most lookups never leave the resolver. The price is that changes take up to one TTL to reach everyone.",
+]
+flow_title = "One lookup, step by step"
+flow = [
+  {t = "Ask", d = "the laptop asks its resolver"},
+  {t = "Root", d = "points to the .com servers"},
+  {t = ".com", d = "points to example.com's servers"},
+  {t = "Authoritative", d = "gives the address and a TTL"},
+  {t = "Cache", d = "resolver and laptop keep it for the TTL"},
+]
+key = [
+  {term = "Resolver", means = "The server that does the lookup for you and caches the results. Usually run by your internet provider or a public service like 1.1.1.1."},
+  {term = "Authoritative server", means = "The server that holds the real records for a domain. You edit records there."},
+  {term = "A and AAAA records", means = "Name to IPv4 address, and name to IPv6 address."},
+  {term = "CNAME record", means = "An alias: `www.example.com` is another name for `example.com`. Often used to point at a CDN or load balancer."},
+  {term = "NS and MX records", means = "Which name servers run a domain, and which servers receive its email."},
+  {term = "TTL", means = "How many seconds an answer may be reused before asking again."},
+]
+numbers = [
+  "A lookup answered from the resolver's cache: about **1 to 20 ms**.",
+  "A full walk down the tree: about **50 to 150 ms**.",
+  "Common TTLs: **60 to 300 seconds** for things that may move, **1 hour to 1 day** for things that rarely change.",
+]
+how_intro = "The three chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "The tree is walked from the top", text = ["A resolver with nothing cached asks the root, then the top-level domain, then the authoritative server. Each step is a referral, until the last one gives the answer.", "In practice resolvers cache the root and `.com` referrals for days, so even a cold lookup usually starts lower down."], sim = "cold"},
+  {title = "Caching makes DNS fast", text = ["Every answer has a TTL, and every level keeps a copy for that long. A resolver shared by thousands of people answers popular names from memory almost every time.", "The remaining TTL is passed along, so all the copies expire together."], sim = "warm"},
+  {title = "Changes spread as caches expire", text = ["When you change a record, people who already have the old answer keep using it until their TTL runs out. So a change takes up to one TTL to reach everyone.", "Before a planned move, lower the TTL (for example to 60 seconds) a day ahead, keep the old server running during the move, and raise the TTL again afterwards."], sim = "move"},
+  {title = "DNS can also steer traffic", text = ["A name can return several addresses, and the client picks one: a simple way to spread load. Managed DNS can answer differently by location (send Europeans to the European servers) or drop an address whose health check fails.", "It is coarse, because cached answers keep sending people to the old place for up to one TTL. That is why a load balancer sits behind the address for fast decisions."]},
+]
+choose = [
+  {q = "Tomorrow you move the whole site to new servers. The A record has a TTL of one day. What do you do?", option = [
+    {name = "Change the record tomorrow and switch the old servers off", grade = "Weak", text = "People with the old answer cached will keep going to the old servers for up to a day, and find them switched off."},
+    {name = "Lower the TTL to 60 seconds a day ahead, then move and keep the old servers running for a while", grade = "Strong", text = "After a day every cache has picked up the short TTL, so the move spreads within a minute. Keeping the old servers up covers anyone still late.", sim = "move"},
+    {name = "Set the TTL to 0 for ever", grade = "Weak", text = "Every visit would need a fresh lookup. That adds latency for every user and a lot of load on the DNS servers, for a move that happens once."},
+  ]},
+  {q = "Users in Asia and Europe should each reach the nearest data centre. How do you route them?", option = [
+    {name = "Geo DNS: answer with the nearest region's address", grade = "Strong", text = "Managed DNS (for example Route 53 latency routing) looks at where the resolver is and answers with the closest region. Each region then has its own load balancer."},
+    {name = "One global address, and let the servers forward requests", grade = "Weak", text = "Every Asian user would first travel to wherever that one address lives, which is exactly the long trip you wanted to avoid. (Anycast addresses fix this, but that is a different tool.)"},
+    {name = "Ask users to pick a region on the website", grade = "Weak", text = "Users should never need to know where the servers are."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Length of the TTL", pick = "a short TTL (60 to 300 s) for records that might change", over = "a long TTL of hours or days", why = "Changes and failovers spread in minutes. The cost is a few more lookups, which the resolvers handle easily."},
+  {choice = "Spreading load", pick = "DNS to pick a region, a load balancer to pick a server", over = "DNS alone", why = "DNS answers are cached, so it reacts slowly. A load balancer can stop sending to a dead server within seconds."},
+]
+related = ["url-shortener", "video-streaming", "web-crawler"]
+
+[learn.interview]
+intro = "DNS is usually one box at the far left of the diagram. Mention it in a sentence, and go deeper only when the problem is global or needs failover."
+when = [
+  "When the design has users on several continents: geo DNS sends each user to the nearest region.",
+  "When asked about failover between regions: DNS health checks can remove a dead region, within about one TTL.",
+  "When designing a web crawler: crawlers make millions of lookups, so they cache DNS answers themselves.",
+]
+say = [
+  {weak = "DNS points to our server.", strong = "The domain resolves through Route 53 with latency-based routing to the nearest regional load balancer, with a 60-second TTL so a region can be failed over in about a minute."},
+  {weak = "We change DNS to move servers.", strong = "We lower the TTL a day ahead, switch the record, and keep the old servers up for at least one old TTL, because resolvers will keep serving the old answer until it expires."},
+]
+traps = [
+  "Expecting a DNS change to take effect instantly everywhere.",
+  "Using DNS as the only load balancer: cached answers keep sending traffic to a dead server.",
+  "Forgetting that DNS is a dependency: if your DNS provider goes down, nobody can find you, so large sites use two providers.",
+]
+
+[[learn.check]]
+q = "Which server gives the final answer for shop.example.com?"
+options = ["The root server", "The .com server", "example.com's authoritative server"]
+answer = 2
+why = "The root and the .com servers only refer you onwards. The authoritative server holds the domain's own records."
+
+[[learn.check]]
+q = "Why is most DNS traffic so fast?"
+options = ["Answers are cached for their TTL at every level", "DNS servers are very powerful machines", "Browsers guess the address"]
+answer = 0
+why = "A resolver shared by many users answers popular names from memory."
+
+[[learn.check]]
+q = "You change a record that had a TTL of one hour. When will everyone see the new address?"
+options = ["Immediately", "Within about one hour", "Never, unless they restart"]
+answer = 1
+why = "Each cache keeps the old answer until its TTL runs out, at most one hour."
+
+[[learn.check]]
+q = "Which record makes www.example.com another name for example.com?"
+options = ["A", "CNAME", "MX"]
+answer = 1
+why = "A CNAME is an alias. A maps to an IPv4 address and MX names the mail servers."
+
+[[learn.check]]
+q = "Why do big sites still put a load balancer behind the DNS name?"
+options = ["DNS cannot return an IP address", "DNS answers are cached, so DNS reacts slowly when a server dies", "Load balancers are cheaper than DNS"]
+answer = 1
+why = "A load balancer can stop sending to a dead server in seconds; DNS needs up to one TTL."

@@ -1,4 +1,4 @@
-// Opens every System Design problem in a real browser and checks that:
+// Opens every System Design concept and problem in a real browser and checks that:
 //   1. every scenario can be stepped from start to finish, with a caption at each step,
 //   2. guess questions hold the step until answered, deep-dive picks reveal the answers,
 //   3. every walkthrough tab renders, and every "Watch it" button switches the simulation,
@@ -17,12 +17,20 @@ const path = require('path');
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.setContent(html);
   await page.click('#home-sd');
-  const ids = await page.$$eval('[data-sd]:not([disabled])', bs => bs.map(b => b.dataset.sd));
   const bad = [];
-  let steps = 0, asked = 0, played = 0;
-  for (const id of ids) {
+  let steps = 0, asked = 0, played = 0, quizzed = 0;
+  const all = [];
+  for (const cat of ['concepts', 'problems']) {
+    await page.click(`[data-cat="${cat}"]`);
+    const ids = await page.$$eval('.pset-row[data-sd]:not([disabled])', bs => bs.map(b => b.dataset.sd));
+    if (!ids.length) bad.push(`no ${cat} listed`);
+    ids.forEach(id => all.push([cat, id]));
+  }
+  const ids = all.map(x => x[1]);
+  for (const [cat, id] of all) {
     if (await page.$('#sd-back')) await page.click('#sd-back');
-    await page.click(`[data-sd="${id}"]`);
+    await page.click(`[data-cat="${cat}"]`);
+    await page.click(`.pset-row[data-sd="${id}"]`);
     const nScen = (await page.$$('[data-scen]')).length;
     for (let j = 0; j < nScen; j++) {
       await page.click(`[data-scen="${j}"]`);
@@ -60,6 +68,7 @@ const path = require('path');
     for (let k = 0; k < 5; k++) {
       await page.click(`[data-sec="${k}"]`);
       while (await page.$('#sd-body [data-o]')) await page.click('#sd-body [data-o]');
+      while (await page.$('#sd-body [data-qz]')) { await page.click('#sd-body [data-qz]'); quizzed++; }
       const len = (await page.textContent('#sd-body')).trim().length;
       if (len < 200) bad.push(`${id} tab ${k} is nearly empty`);
       for (const w of await page.$$('[data-watch]')) {
@@ -71,7 +80,8 @@ const path = require('path');
     }
   }
   await browser.close();
-  console.log(`System design: ${ids.length} problems, ${steps} steps, ${asked} guess questions and ${played} playgrounds checked`);
+  const nC = all.filter(x => x[0] === 'concepts').length;
+  console.log(`System design: ${nC} concepts and ${ids.length - nC} problems, ${steps} steps, ${asked} guess questions, ${quizzed} quiz answers and ${played} playgrounds checked`);
   if (bad.length || errors.length) {
     console.error([...bad, ...errors].join('\n'));
     process.exit(1);

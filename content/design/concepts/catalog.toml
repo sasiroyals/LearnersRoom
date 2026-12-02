@@ -1,0 +1,189 @@
+# System Design concepts: the basics every interview problem is built from, in teaching order.
+# A concept opens once content/design/concepts/<id>.toml exists; the rest show as "Soon".
+# Each concept belongs to one stage. `focus` is the one-line promise shown in the list.
+
+[[stage]]
+id = "foundations"
+title = "How the web works"
+blurb = "What really happens between pressing Enter and seeing a page."
+
+[[stage]]
+id = "scale"
+title = "Handling more users"
+blurb = "The moves you make when one server is no longer enough."
+
+[[stage]]
+id = "data"
+title = "Storing data"
+blurb = "Where data lives, how to find it fast, and how to keep copies in step."
+
+[[stage]]
+id = "async"
+title = "Moving work around"
+blurb = "Doing slow work later, and telling many parts at once."
+
+[[stage]]
+id = "reliable"
+title = "Staying up"
+blurb = "Protecting the system from overload, retries and broken parts."
+
+[[stage]]
+id = "blocks"
+title = "Building blocks"
+blurb = "Ready-made parts that show up in almost every interview design."
+
+# ---------- How the web works ----------
+[[concept]]
+id = "request-lifecycle"
+title = "The life of a request"
+stage = "foundations"
+focus = "DNS, connection, server, database and back, timed"
+
+[[concept]]
+id = "dns"
+title = "DNS"
+stage = "foundations"
+focus = "Turning a name into an address, and caching it"
+
+[[concept]]
+id = "http-apis"
+title = "HTTP and APIs"
+stage = "foundations"
+focus = "Methods, status codes, REST and what a good API looks like"
+
+[[concept]]
+id = "latency"
+title = "Latency and estimates"
+stage = "foundations"
+focus = "Numbers every engineer should know, and quick maths"
+
+# ---------- Handling more users ----------
+[[concept]]
+id = "scaling"
+title = "Vertical and horizontal scaling"
+stage = "scale"
+focus = "Bigger machine or more machines, and why stateless wins"
+
+[[concept]]
+id = "load-balancing"
+title = "Load balancing"
+stage = "scale"
+focus = "Spreading requests, health checks, sticky sessions"
+
+[[concept]]
+id = "caching"
+title = "Caching"
+stage = "scale"
+focus = "Cache-aside, TTL, eviction and stale data"
+
+[[concept]]
+id = "cdn"
+title = "CDN"
+stage = "scale"
+focus = "Serving files from a server near the user"
+
+# ---------- Storing data ----------
+[[concept]]
+id = "databases"
+title = "SQL and NoSQL"
+stage = "data"
+focus = "Tables, documents and key-value: how to choose"
+
+[[concept]]
+id = "indexing"
+title = "Database indexes"
+stage = "data"
+focus = "Why one lookup in a billion rows is still fast"
+
+[[concept]]
+id = "replication"
+title = "Replication"
+stage = "data"
+focus = "Leader and followers, read replicas, lag, failover"
+
+[[concept]]
+id = "sharding"
+title = "Sharding"
+stage = "data"
+focus = "Splitting data across machines, and hot keys"
+
+[[concept]]
+id = "consistent-hashing"
+title = "Consistent hashing"
+stage = "data"
+focus = "Adding a server without moving every key"
+
+[[concept]]
+id = "cap"
+title = "Consistency and CAP"
+stage = "data"
+focus = "What to do when the network splits"
+
+[[concept]]
+id = "transactions"
+title = "Transactions and locks"
+stage = "data"
+focus = "ACID, double booking and how to prevent it"
+
+# ---------- Moving work around ----------
+[[concept]]
+id = "queues"
+title = "Message queues"
+stage = "async"
+focus = "Do slow work later, absorb spikes, retry safely"
+
+[[concept]]
+id = "pubsub"
+title = "Pub/sub and event streams"
+stage = "async"
+focus = "One event, many listeners, replayable logs"
+
+[[concept]]
+id = "realtime"
+title = "Real-time updates"
+stage = "async"
+focus = "Polling, long polling, server-sent events, WebSockets"
+
+# ---------- Staying up ----------
+[[concept]]
+id = "rate-limiting"
+title = "Rate limiting"
+stage = "reliable"
+focus = "Token buckets and protecting the system from floods"
+
+[[concept]]
+id = "idempotency"
+title = "Retries and idempotency"
+stage = "reliable"
+focus = "Making a retried request safe to run twice"
+
+[[concept]]
+id = "fault-tolerance"
+title = "Failover and circuit breakers"
+stage = "reliable"
+focus = "Timeouts, fallbacks and failing gracefully"
+
+# ---------- Building blocks ----------
+[[concept]]
+id = "object-storage"
+title = "Object storage"
+stage = "blocks"
+focus = "Big files, presigned URLs, upload straight to storage"
+
+[[concept]]
+id = "search"
+title = "Search and inverted indexes"
+stage = "blocks"
+focus = "How full-text search finds words fast"
+
+[[concept]]
+id = "unique-ids"
+title = "Unique ID generation"
+stage = "blocks"
+focus = "Auto-increment, UUIDs and time-ordered IDs"
+
+[[concept]]
+id = "microservices"
+title = "Microservices and API gateways"
+stage = "blocks"
+focus = "Splitting a system into services, and the front door"

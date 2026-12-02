@@ -470,7 +470,7 @@ document.addEventListener('visibilitychange', ()=> hsdKick());
 /* ---------------- workflow canvas ---------------- */
 /* Boxes sit on a grid (c = column, r = row) on wide screens and in one column (by order) on phones.
    `hops` is the story: the token travels from box to box with a caption, and each box can be clicked for details. */
-function sdTimeFor(id, st){ const keep = sd.id; sd.id = id; try{ return sdTime(st); } finally { sd.id = keep; } }
+function sdTimeFor(id, st){ const keep = sd.id, cat = sd.cat; sd.id = id; sd.cat = SD_PROBLEMS[id] ? 'problems' : 'concepts'; try{ return sdTime(st); } finally { sd.id = keep; sd.cat = cat; } }
 function flowDefs(){
   const P = SD_PROBLEMS['url-shortener'], S = P && P.sim.find(s=>s.id==='miss');
   const kindIcon = {client:'globe', ext:'globe', gateway:'gate', lb:'gate', service:'server', cache:'cache', db:'db'};
