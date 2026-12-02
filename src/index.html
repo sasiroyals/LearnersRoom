@@ -25,21 +25,21 @@
       <button type="button" data-nav="map">Course map</button>
       <button type="button" class="hnav-m" data-go="login">Log in</button>
     </nav>
+    <nav class="modes" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" data-mode="lesson" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Lessons</span></button>
+      <button class="tab" role="tab" data-mode="practice" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Practice</span></button>
+      <button class="tab" role="tab" data-mode="design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg><span>System Design</span></button>
+    </nav>
+    <span class="spacer"></span>
     <div class="tabs" role="tablist" aria-label="Language">
       <button class="tab" role="tab" id="tab-py" data-lang="py">Python</button>
       <button class="tab" role="tab" id="tab-java" data-lang="java">Java</button>
     </div>
-    <div class="modes" role="tablist" aria-label="Mode">
-      <button class="tab" role="tab" data-mode="lesson" aria-selected="true">Lessons</button>
-      <button class="tab" role="tab" data-mode="practice" aria-selected="false">Practice</button>
-      <button class="tab" role="tab" data-mode="design" aria-selected="false">System Design</button>
-    </div>
-    <span class="spacer"></span>
-    <button type="button" class="ghost" id="pr-blank" title="Open an empty editor to write your own code"><span class="long">Blank editor</span><span class="short">Blank</span></button>
+    <button type="button" class="ghost" id="pr-blank" title="Open an empty editor to write your own code"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="long">Blank editor</span></button>
+    <div class="trophies" title="Trophies earned" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span id="trophy-count">0</span></div>
     <div class="acct" id="acct"></div>
     <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
     <button type="button" class="hnav-menu" id="hnav-menu" aria-label="Menu" aria-expanded="false" aria-controls="hnav"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <div class="trophies" title="Trophies earned" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span id="trophy-count">0</span></div>
   </header>
 
 

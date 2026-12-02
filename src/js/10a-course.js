@@ -102,46 +102,51 @@ function coRenderLesson(){
   const prev = all[i-1], next = all[i+1];
   const root = $('#course');
   root.innerHTML = `<div class="co-lesson">
-    <div class="co-bar">
-      <button type="button" class="link-btn" id="co-back">← All chapters</button>
-      <span class="co-crumb">Chapter ${esc(c.chapter)} · ${esc(c.title)} <span class="co-crumb-book">· ${esc(c.book)}</span></span>
+    <div class="lr-subbar">
+      <button type="button" class="lr-back" id="co-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>All chapters</button>
+      <span class="lr-crumb">Chapter ${esc(c.chapter)} · ${esc(c.title)} <span class="co-crumb-book">· ${esc(c.book)}</span></span>
       <span class="spacer"></span>
-      ${prev ? `<button type="button" class="btn sm" id="co-prev" title="${esc(prev.l.title)}">Previous lesson</button>` : ''}
-      ${next ? `<button type="button" class="btn sm" id="co-next-lesson" title="${esc(next.l.title)}">Next lesson</button>` : ''}
+      <div class="lr-pn">
+        ${prev ? `<button type="button" class="lr-pn-b" id="co-prev" title="${esc(prev.l.title)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Previous</span></button>` : ''}
+        ${next ? `<button type="button" class="lr-pn-b" id="co-next-lesson" title="${esc(next.l.title)}"><span>Next lesson</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}
+      </div>
     </div>
-    <nav class="co-strip" aria-label="Topics in this chapter">${c.lessons.map(x=>`<button type="button" class="co-topic${x.id===l.id?' on':''}${coDone(x.id)?' done':''}" data-lesson="${esc(x.id)}">${esc(x.name || x.title)}</button>`).join('')}${c.planned.filter(nm=>!c.lessons.some(x=>(x.name||x.title)===nm)).map(nm=>`<span class="co-topic soon">${esc(nm)}</span>`).join('')}</nav>
-    <header class="co-lhead">
-      ${l.name ? `<p class="co-topicname">${esc(l.name)}</p>` : ''}
-      <h1 class="co-title">${esc(l.title)}</h1>
-      <p class="co-idea"><span class="co-idea-h">The big idea</span>${coFmt(l.idea)}</p>
-    </header>
+    <nav class="co-strip lr-strip" aria-label="Topics in this chapter">${c.lessons.map(x=>`<button type="button" class="co-topic${x.id===l.id?' on':''}${coDone(x.id)?' done':''}" data-lesson="${esc(x.id)}"${x.id===l.id?' aria-current="page"':''}>${coDone(x.id)?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>':''}${esc(x.name || x.title)}</button>`).join('')}${c.planned.filter(nm=>!c.lessons.some(x=>(x.name||x.title)===nm)).map(nm=>`<span class="co-topic soon">${esc(nm)}</span>`).join('')}</nav>
     <div class="co-grid">
       <div class="co-left">
-        <div class="co-views" role="tablist" aria-label="How to read the program">
-          <button type="button" role="tab" data-view="code">Code</button>
-          <button type="button" role="tab" data-view="both">Code + plain English</button>
-          <button type="button" role="tab" data-view="flow">Flowchart</button>
+        <header class="co-lhead">
+          ${l.name ? `<p class="co-topicname">${esc(l.name)}</p>` : ''}
+          <h1 class="co-title">${esc(l.title)}</h1>
+          <p class="co-idea"><span class="co-idea-h">The big idea</span>${coFmt(l.idea)}</p>
+        </header>
+        <div class="co-codecard">
+          <div class="co-views" role="tablist" aria-label="How to read the program">
+            <button type="button" role="tab" data-view="code">Code</button>
+            <button type="button" role="tab" data-view="both">Code + plain English</button>
+            <button type="button" role="tab" data-view="flow">Flowchart</button>
+          </div>
+          <div class="co-code" id="co-code"></div>
+          ${l.try && l.try.length ? `<div class="co-tries" role="tablist" aria-label="Versions of the program"><span class="co-tries-h">Change the program</span><button type="button" role="tab" data-try="-1">Original</button>${l.try.map((t,j)=>`<button type="button" role="tab" data-try="${j}">${esc(t.label)}</button>`).join('')}</div>` : ''}
         </div>
-        <div class="co-code" id="co-code"></div>
-        ${l.try && l.try.length ? `<div class="co-tries" role="tablist" aria-label="Versions of the program"><span class="co-tries-h">Change the program:</span><button type="button" role="tab" data-try="-1">Original</button>${l.try.map((t,j)=>`<button type="button" role="tab" data-try="${j}">${esc(t.label)}</button>`).join('')}</div>` : ''}
         <div class="co-cap" id="co-cap" aria-live="polite"></div>
       </div>
       <div class="co-right">
-        <div class="co-stage" id="co-stage">
-          <div class="sd-floor" aria-hidden="true"></div>
-          <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
-          <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
+        <div class="lr-stagecard">
+          <div class="co-stage" id="co-stage">
+            <div class="sd-floor" aria-hidden="true"></div>
+            <svg class="co-svg" id="co-svg" role="img" aria-label="What the program has in memory"></svg>
+            <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
+          </div>
+          <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
+          <div class="lr-ctl co-ctl">
+            <div class="lr-prog"><span class="co-count" id="co-count"></span><ol class="co-steps" id="co-steps" aria-label="Steps"></ol></div>
+            <button type="button" class="btn lr-icon" id="co-restart" title="Restart" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+            <button type="button" class="btn" id="co-bk">Back</button>
+            <button type="button" class="btn" id="co-play">Play</button>
+            <button type="button" class="btn primary" id="co-fw">Start</button>
+          </div>
         </div>
-        <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
-        <ol class="co-steps" id="co-steps" aria-label="Steps"></ol>
       </div>
-    </div>
-    <div class="sd-ctl co-ctl">
-      <span class="co-count" id="co-count"></span>
-      <button type="button" class="btn" id="co-restart">Restart</button>
-      <button type="button" class="btn" id="co-bk">Back</button>
-      <button type="button" class="btn" id="co-play">Play</button>
-      <button type="button" class="btn primary" id="co-fw">Start</button>
     </div>
   </div>`;
   $('#co-back').onclick = ()=>{ co.view = 'map'; renderCourse(); };
