@@ -340,8 +340,10 @@ public class JTrace {
         List<String> chain = new ArrayList<>();
         for (Field f : rt.allFields()) {
             if (f.isStatic() || f.isSynthetic()) continue;
+            boolean lib = isLib(f.declaringType().name());
+            if (lib && !f.name().equals("detailMessage")) continue;  // a library parent's insides (e.g. Throwable's stack trace) are noise
             if (!first) b.append(",");
-            b.append("[").append(str(f.name())).append(",").append(val(o.getValue(f), heap, depth)).append("]");
+            b.append("[").append(str(lib ? "message" : f.name())).append(",").append(val(o.getValue(f), heap, depth)).append("]");
             first = false;
         }
         b.append("]");

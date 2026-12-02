@@ -226,7 +226,7 @@ function coCaption(k, asks){
   if(asks[k] && akey in co.answers) h += coAskResult(asks[k], co.answers[akey]);
   const talk = note.talk || auto.talk;
   h += `<p class="co-talk"><b>${esc(note.who ? coWhoLabel(note.who) : auto.label)}:</b> ${coFmt(talk)}</p>`;
-  h += `<p class="co-say">${coFmt(note.say || auto.say)}</p>`;
+  h += `<p class="co-say">${note.say ? coFmt(note.say) : auto.say}</p>`;  /* automatic text is already HTML */
   if(st.ev==='error') h += `<div class="co-err"><b>${esc(st.error||'Error')}</b><p>${lg==='py' ? 'Python' : 'Java'} stops at the first error. Read the last line of the message first: it names the kind of error and why.</p></div>`;
   const words = coWords(k);
   if(words.length) h += `<dl class="sd-words"><span class="sd-words-h">Words to know</span>${words.map(w=>`<div><dt>${esc(w.term)}</dt><dd>${coFmt(w.means)}</dd></div>`).join('')}</dl>`;
@@ -395,17 +395,20 @@ function coObjSize(o){
   if(o.t==='list'||o.t==='tuple'||o.t==='array'||o.t==='set') return {w: Math.max(1,o.items.length)*CO_CW + 16, h: 84};
   if(o.t==='dict') return {w: 196, h: 34 + Math.max(1,o.entries.length)*CO_ROW};
   if(o.t==='obj' || (o.t==='func' && o.fields)) return {w: 210, h: 34 + Math.max(1,o.fields.length)*CO_ROW};
-  if(o.t==='class') return {w: 200, h: 34 + Math.max(1,o.methods.length)*26 + o.fields.length*CO_ROW + 6};
+  if(o.t==='class') return {w: 200, h: Math.max(66, 34 + o.methods.length*26 + o.fields.length*CO_ROW + 6)};
   return {w: 140, h: 40};
 }
 /* One layout for the whole run, so nothing jumps around between steps. */
 function coBuildLayout(){
   const T = coTrace(), size = {}, level = {}, parent = {}, order = [];
-  T.forEach(st=>{
+  T.forEach((st, si)=>{
+    const seen = new Set();
     const visit = (v, lv, par)=>{ if(!v || !('r' in v)) return; const r = String(v.r), o = st.heap[r]; if(!o) return;
+      if(seen.has(r)) return; seen.add(r);  /* objects can point back at themselves */
       if(!(r in level)){ level[r] = lv; parent[r] = par; order.push(r); } else if(lv < level[r]){ level[r] = lv; parent[r] = par; }
       const s = coObjSize(o); size[r] = {w: Math.max(size[r]?size[r].w:0, s.w), h: Math.max(size[r]?size[r].h:0, s.h)};
       coKids(o).forEach(c=>visit(c, lv+1, r)); };
+    if(coLesson().lg==='java') Object.keys(st.heap).forEach(r=>{ if(st.heap[r].t==='class') visit({r}, 0, null); });  /* classes with static fields, placed first */
     st.frames.forEach(f=>{ f.vars.forEach(([,v])=>visit(v, 0, null)); if(f.ret) visit(f.ret, 0, null); });
   });
   const cols = {}; order.forEach(r=>{ (cols[level[r]] = cols[level[r]] || []).push(r); });
@@ -523,7 +526,9 @@ function coObj(r, o, before, x, y, s, st, isNew, animate, wires){
     if(!o.fields.length) h += `<text class="co-empty" x="${x+12}" y="${y+54}">no fields yet</text>`;
   } else if(kind==='cls'){
     let ry = y + 30;
-    o.fields.forEach(([n,v])=>{ h += `<text class="co-fld" x="${x+12}" y="${ry+18}">${esc(n)}</text>` + coSlot(x+w-100, ry, 90, 26, v, st, false); ry += CO_ROW; });
+    o.fields.forEach(([n,v])=>{ const bf = before && before.fields ? before.fields.find(e=>e[0]===n) : null;
+      const fl = animate && !isNew && (!bf || JSON.stringify(bf[1])!==JSON.stringify(v));
+      h += `<text class="co-fld" x="${x+12}" y="${ry+18}">${esc(n)}</text>` + coSlot(x+w-100, ry, 90, 26, v, st, fl); ry += CO_ROW; });
     o.methods.forEach(m=>{ h += `<g class="co-meth"><rect x="${x+10}" y="${ry+2}" width="${w-20}" height="22" rx="11"/><text x="${x+22}" y="${ry+17}">${esc(m)}()</text></g>`; ry += 26; });
   }
   return h + '</g>';
