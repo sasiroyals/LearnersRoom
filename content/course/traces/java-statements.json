@@ -1,0 +1,1 @@
+{"hash":"8e1190f5e148b572","steps":[{"ev":"line","line":4,"next":6,"frames":[{"name":"main","vars":[["apples",{"p":"3"}]]}],"heap":{},"out":""},{"ev":"end","line":6,"next":null,"frames":[{"name":"main","vars":[["apples",{"p":"3"}]]}],"heap":{},"out":"3\n"}]}

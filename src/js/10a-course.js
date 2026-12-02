@@ -257,7 +257,7 @@ function coAuto(k){
   if(st.ev==='return') return {label: top.name, talk: top.ret ? `Done. I hand back ${coText(top.ret, st)}.` : 'Done. Back to the caller.', say: `The method is finished. Its frame is removed and the program continues where the call was made.`};
   const ch = coChanges(pv, st);
   if(st.raised) return {label:'Exception', talk:`${st.raised}. Leaving ${esc(top.name)}.`, say:`<b>${esc(st.raised.split(':')[0])}</b> was raised and nothing in <code>${esc(top.name)}</code> catches it, so this frame is abandoned and the error travels back to the caller.`};
-  if(st.caught) return {label:'Exception', talk:`Caught: ${st.caught}.`, say:`This line raised <b>${esc(st.caught.split(':')[0])}</b>. Instead of crashing, Python jumped to the <code>except</code> block that matches it, on line ${st.next}.`};
+  if(st.caught) return {label:'Exception', talk:`Caught: ${st.caught}.`, say:`This line raised <b>${esc(st.caught.split(':')[0])}</b>. Instead of crashing, ${coLesson().lg==='java' ? 'Java jumped to the <code>catch</code>' : 'Python jumped to the <code>except</code>'} block that matches it, on line ${st.next}.`};
   const q = coQuestion(st);
   if(q) return q(ch);
   if(st.out.length > (pv.out||'').length && !ch.length){ const printed = st.out.slice((pv.out||'').length).replace(/\n$/,''); return {label:'Output', talk:`Printed: ${printed}`, say:'The line printed its result in the output box.'}; }
@@ -293,7 +293,7 @@ function coQuestion(st){
 function coText(v, st){ if(!v) return ''; if('p' in v) return v.p; const o = st.heap[v.r]; return o ? coObjName(o) : 'an object'; }
 function coObjName(o){
   if(!o) return 'an object';
-  if(o.t==='obj') return `a ${o.cls} object`; if(o.t==='class') return `the class ${o.name}`; if(o.t==='func') return `the function ${o.name}`;
+  if(o.t==='obj') return o.cls==='iterator' ? 'an iterator' : `a ${o.cls} object`; if(o.t==='class') return `the class ${o.name}`; if(o.t==='func') return `the function ${o.name}`;
   if(o.t==='array') return `an ${o.cls} array`; if(o.t==='list') return o.cls ? `an ${o.cls}` : 'a list';
   if(o.t==='dict') return o.cls ? `a ${o.cls}` : 'a dict'; if(o.t==='tuple') return 'a tuple'; if(o.t==='set') return o.cls ? `a ${o.cls}` : 'a set';
   return o.text || 'an object';
@@ -394,7 +394,7 @@ function coObjSize(o){
   if(!o) return {w:120, h:40};
   if(o.t==='list'||o.t==='tuple'||o.t==='array'||o.t==='set') return {w: Math.max(1,o.items.length)*CO_CW + 16, h: 84};
   if(o.t==='dict') return {w: 196, h: 34 + Math.max(1,o.entries.length)*CO_ROW};
-  if(o.t==='obj') return {w: 210, h: 34 + Math.max(1,o.fields.length)*CO_ROW};
+  if(o.t==='obj' || (o.t==='func' && o.fields)) return {w: 210, h: 34 + Math.max(1,o.fields.length)*CO_ROW};
   if(o.t==='class') return {w: 200, h: 34 + Math.max(1,o.methods.length)*26 + o.fields.length*CO_ROW + 6};
   return {w: 140, h: 40};
 }
@@ -492,10 +492,10 @@ function coSlot(x, y, w, h, v, st, flash){
   return `<rect class="co-slot${flash?' flash':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text class="co-val${/^['"]/.test(v.p)?' s':''}" x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle">${esc(t)}</text>`;
 }
 function coObj(r, o, before, x, y, s, st, isNew, animate, wires){
-  const kind = o.t==='obj' ? 'obj' : o.t==='class' ? 'cls' : (o.t==='dict' ? 'dict' : o.t==='func' || o.t==='other' || o.t==='gen' || o.t==='enum' ? 'misc' : 'seq');
+  const kind = o.t==='obj' || (o.t==='func' && o.fields) ? 'obj' : o.t==='class' ? 'cls' : (o.t==='dict' ? 'dict' : o.t==='func' || o.t==='other' || o.t==='gen' || o.t==='enum' ? 'misc' : 'seq');
   let h = `<g class="co-o k-${kind}${isNew?' born':''}" data-key="o${r}">`;
   const w = s.w, hh = s.h;
-  const title = o.t==='obj' ? `${o.cls} object` : o.t==='class' ? `class ${o.name}${o.base ? '('+o.base+')' : ''}` : o.t==='func' ? `function ${o.name}` : o.t==='array' ? o.cls : o.cls ? o.cls : o.t;
+  const title = o.cls==='iterator' ? 'iterator' : o.t==='obj' ? `${o.cls} object` : o.t==='class' ? `class ${o.name}${o.base ? '('+o.base+')' : ''}` : o.t==='func' ? `function ${o.name}` : o.t==='gen' ? `generator ${o.name}` : o.t==='array' ? o.cls : o.cls ? o.cls : o.t;
   h += `<rect class="co-oside" x="${x+6}" y="${y+7}" width="${w}" height="${hh}" rx="10"/><rect class="co-oface" x="${x}" y="${y}" width="${w}" height="${hh}" rx="10"/>`;
   h += `<text class="co-otitle" x="${x+12}" y="${y+21}">${esc(title)}</text>`;
   const changedAt = (i, v)=> animate && before && JSON.stringify(coKids(before)[i])!==JSON.stringify(v);

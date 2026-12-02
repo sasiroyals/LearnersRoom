@@ -7,3 +7,270 @@ level = "beginner"
 book = "Head First Java, ch. 1 and 5; Core Java, ch. 3"
 about = "Operators work out new values: maths, comparisons and logic."
 planned = ["Arithmetic", "Integer division and %", "++ and --", "Comparison operators", "&&, || and !", "+= and friends"]
+
+[[lesson]]
+id = "java-arith"
+name = "Arithmetic"
+title = "How does Java do maths?"
+idea = "`+ - * /` work as in maths, and `*` and `/` happen before `+` and `-`. Brackets go first. If either side is a double, the answer is a double."
+analogy = "A calculator that follows the order of operations."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int a = 2 + 3 * 4;
+        int b = (2 + 3) * 4;
+        double c = 10 / 4.0;
+        System.out.println(a + " " + b + " " + c);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "3 times 4 first, then add 2.", "Brackets first: 5, then times 4.", "Divide by a decimal: decimal answer.", "Show them.", "", ""]
+words = ["operator", "integer", "float"]
+recap = "a was 14 because * comes before +. b was 20 because brackets come first. c was 2.5 because 4.0 is a double, so the division kept the decimals."
+ask = [
+  {line = 3, q = "What is 2 + 3 * 4?", options = ["20", "14"], answer = 1, why = "Multiply first: 12, then + 2."},
+  {line = 5, q = "What is 10 / 4.0?", options = ["2", "2.5"], answer = 1, why = "4.0 is a double, so decimals are kept."},
+]
+
+[lesson.step.3]
+talk = "I hold 14."
+who = "a"
+say = "Multiplication happens before addition."
+
+[lesson.step.5]
+talk = "I hold 2.5."
+who = "c"
+say = "One double in the sum makes the result a double."
+
+[lesson.check]
+q = "What is 1 + 2 * 3 - 4?"
+code = '''
+int x = 1 + 2 * 3 - 4;'''
+options = ["3", "5"]
+answer = 0
+why = ["Right. 2 * 3 = 6, then 1 + 6 - 4.", "Not quite. Multiply first."]
+
+[[lesson]]
+id = "java-intdiv-mod"
+name = "Integer division and %"
+title = "Why is 7 / 2 equal to 3?"
+idea = "When both sides are ints, `/` gives a whole number and throws the remainder away. `%` gives that remainder. `n % 2 == 0` is the classic even test."
+analogy = "Sharing 7 sweets between 2 children: each gets 3 (that is 7 / 2) and 1 is left over (that is 7 % 2)."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int sweets = 7;
+        int each = sweets / 2;
+        int left = sweets % 2;
+        int minutes = 135;
+        System.out.println(minutes / 60 + "h " + minutes % 60 + "m");
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make sweets, 7.", "Share between 2: whole sweets each.", "What is left over.", "Make minutes, 135.", "Show hours and minutes.", "", ""]
+words = ["operator", "integer"]
+recap = "7 / 2 gave 3 because both are ints. 7 % 2 gave the remainder, 1. The same pair turned 135 minutes into 2h 15m. This catches many beginners: int / int is always a whole number in Java."
+ask = [
+  {line = 4, q = "What is 7 / 2 with ints?", options = ["3.5", "3"], answer = 1, why = "int / int drops the remainder."},
+  {line = 7, q = "What is 135 % 60?", options = ["15", "2"], answer = 0, why = "135 = 2 × 60 + 15."},
+]
+
+[lesson.step.4]
+talk = "I hold 3, not 3.5."
+who = "each"
+say = "Both sides are int, so the decimals are thrown away."
+
+[lesson.step.5]
+talk = "I hold 1, the remainder."
+who = "left"
+say = "`%` gives what is left over."
+
+[lesson.check]
+q = "What is 17 % 5?"
+code = '''
+int r = 17 % 5;'''
+options = ["3", "2", "3.4"]
+answer = 1
+why = ["Not quite. That is 17 / 5.", "Right. 17 = 3 × 5 + 2.", "Not quite. % gives a remainder."]
+
+[[lesson]]
+id = "java-incdec"
+name = "++ and --"
+title = "What do ++ and -- do?"
+idea = "`i++` adds 1 to i, `i--` takes 1 away. Used on their own line, `i++` and `++i` do the same thing. Inside a bigger expression, `i++` gives the old value and `++i` the new one."
+analogy = "A clicker counter: one press, one more."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int i = 5;
+        i++;
+        i--;
+        i--;
+        int a = i++;
+        int b = ++i;
+        System.out.println(a + " " + b + " " + i);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make i, 5.", "Add 1.", "Take away 1.", "Take away 1.", "a gets i's old value, then i goes up.", "i goes up first, then b gets the new value.", "Show a, b and i.", "", ""]
+words = ["operator", "variable"]
+recap = "i went 5, 6, 5, 4. On line 7, a got the old value 4 and then i became 5. On line 8, i became 6 first and b got 6. Most code just uses i++ on its own line, where there is no difference."
+ask = [
+  {line = 7, q = "What will a get?", options = ["4", "5"], answer = 0, why = "i++ hands out the old value, then adds 1."},
+  {line = 8, q = "What will b get?", options = ["5", "6"], answer = 1, why = "++i adds 1 first."},
+]
+
+[lesson.step.4]
+talk = "I went from 5 to 6."
+who = "i"
+say = "`i++` is short for `i = i + 1`."
+
+[lesson.step.7]
+talk = "a got 4; then I became 5."
+who = "i"
+say = "Postfix ++ (after the name): use the old value, then add."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+int n = 1;
+n++;
+n++;
+System.out.println(n);'''
+options = ["1", "3"]
+answer = 1
+why = ["Not quite. Each ++ adds 1.", "Right."]
+
+[[lesson]]
+id = "java-compare"
+name = "Comparison operators"
+title = "How does Java compare two values?"
+idea = "`== != < > <= >=` compare two values and give a boolean. Note `==` (compare) is not `=` (assign)."
+analogy = "A pair of scales: it can only answer yes or no."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int age = 15;
+        boolean teen = age >= 13;
+        boolean adult = age >= 18;
+        boolean fifteen = age == 15;
+        System.out.println(teen + " " + adult + " " + fifteen);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make age, 15.", "Is age at least 13?", "Is age at least 18?", "Is age exactly 15?", "Show the answers.", "", ""]
+words = ["operator", "boolean"]
+recap = "Each comparison became true or false and was stored in a boolean. Use == for numbers and chars. For Strings, use equals(); you will see why in the Strings chapter."
+ask = [
+  {line = 5, q = "Is 15 >= 18?", options = ["true", "false"], answer = 1, why = "15 is less than 18."},
+  {line = 6, q = "What does == do?", options = ["Stores 15 in age", "Asks if age equals 15"], answer = 1, why = "== compares; = assigns."},
+]
+
+[lesson.step.4]
+talk = "I hold true."
+who = "teen"
+say = "A comparison gives a **boolean**."
+
+[lesson.step.5]
+talk = "I hold false."
+who = "adult"
+say = "15 is not at least 18."
+
+[lesson.check]
+q = "What is 7 != 7?"
+code = '''
+boolean b = 7 != 7;'''
+options = ["true", "false"]
+answer = 1
+why = ["Not quite. != means 'not equal', and they are equal.", "Right."]
+
+[[lesson]]
+id = "java-logic"
+name = "&&, || and !"
+title = "How do you combine conditions?"
+idea = "`&&` (and) is true only if both sides are. `||` (or) is true if at least one is. `!` flips true and false. Java stops early: if the left of && is false, it never looks at the right."
+analogy = "A ride: you need a ticket && to be tall enough. A discount: you are a student || over 65."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int age = 16;
+        boolean hasTicket = true;
+        boolean canRide = hasTicket && age >= 12;
+        boolean discount = age < 18 || age > 65;
+        boolean noTicket = !hasTicket;
+        System.out.println(canRide + " " + discount + " " + noTicket);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make age, 16.", "Make hasTicket, true.", "Has a ticket and is at least 12?", "Under 18 or over 65?", "Flip hasTicket.", "Show the answers.", "", ""]
+words = ["operator", "boolean", "condition"]
+recap = "canRide needed both parts: true and true gave true. discount needed one part: age < 18 was enough. !true gave false."
+ask = [
+  {line = 5, q = "Is true && (16 >= 12)?", options = ["true", "false"], answer = 0, why = "Both sides are true."},
+  {line = 7, q = "What is !true?", options = ["true", "false"], answer = 1, why = "! flips it."},
+]
+
+[lesson.step.5]
+talk = "I hold true: both parts held."
+who = "canRide"
+say = "`&&` needs both sides."
+
+[lesson.step.6]
+talk = "I hold true: one part was enough."
+who = "discount"
+say = "`||` needs at least one side."
+
+[lesson.check]
+q = "What is false || false?"
+code = '''
+boolean b = false || false;'''
+options = ["true", "false"]
+answer = 1
+why = ["Not quite. Neither side is true.", "Right."]
+
+[[lesson]]
+id = "java-augassign"
+name = "+= and friends"
+title = "What is the short way to update a variable?"
+idea = "`x += 5` means `x = x + 5`. There is also `-=`, `*=`, `/=` and `%=`. They also work on Strings: `s += \"!\"` joins text."
+analogy = "Saying 'add 5 to my balance' instead of 'set my balance to my balance plus 5'."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int coins = 10;
+        coins += 5;
+        coins -= 3;
+        coins *= 2;
+        String msg = "Hi";
+        msg += "!";
+        System.out.println(coins + " " + msg);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Start with 10 coins.", "Add 5.", "Take away 3.", "Double it.", "Make a message.", "Add ! to the end.", "Show both.", "", ""]
+words = ["operator", "assignment"]
+recap = "coins went 10, 15, 12, 24. msg became \"Hi!\": for Strings, += joins text on the end, and makes a new String object, since Strings never change."
+ask = [
+  {line = 5, q = "What is coins after -= 3?", options = ["12", "7"], answer = 0, why = "15 - 3."},
+  {line = 6, q = "And after *= 2?", options = ["14", "24"], answer = 1, why = "12 × 2."},
+]
+
+[lesson.step.4]
+talk = "I went from 10 to 15."
+who = "coins"
+say = "`+=` adds to the current value."
+
+[lesson.step.8]
+talk = "I am \"Hi!\" now."
+who = "msg"
+say = "For Strings, `+=` joins text."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+int x = 20;
+x /= 4;
+System.out.println(x);'''
+options = ["5", "80", "16"]
+answer = 0
+why = ["Right. 20 / 4.", "Not quite. That is *=.", "Not quite. That is -=."]

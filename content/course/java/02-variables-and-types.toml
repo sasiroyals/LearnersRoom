@@ -7,3 +7,220 @@ level = "beginner"
 book = "Head First Java, ch. 3"
 about = "Every Java variable has a type, chosen when you declare it."
 planned = ["Declaring a variable", "Primitive types", "Changing a variable", "final constants", "Casting"]
+
+[[lesson]]
+id = "java-declare"
+name = "Declaring a variable"
+title = "Why does Java ask for a type first?"
+idea = "In Java every variable has a type that never changes: `int age = 12;` says age can only ever hold whole numbers. The compiler checks every use against that type."
+analogy = "Labelled boxes in a kitchen: the box marked SUGAR only ever holds sugar, so nobody pours salt in by mistake."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int age = 12;
+        String name = "Ada";
+        double height = 1.62;
+        System.out.println(name + " is " + age);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an int age holding 12.", "Make a String name holding Ada.", "Make a double height holding 1.62.", "Show the name and the age.", "", ""]
+words = ["variable", "type", "primitive"]
+recap = "Each line made a variable in main's frame, with its type fixed for good. `age = \"twelve\";` would not even compile, because a String cannot go in an int box. That check before running catches many bugs early."
+ask = [
+  {line = 4, q = "Could we later write age = \"twelve\";?", options = ["Yes", "No, age is an int"], answer = 1, why = "A variable's type never changes in Java."},
+  {line = 6, q = "What will be printed?", options = ["Ada is 12", "name is age"], answer = 0, why = "+ joins the values, not the names."},
+]
+
+[lesson.step.3]
+talk = "I am an int. I hold 12."
+who = "age"
+say = "Type first, then the name, then the value."
+
+[lesson.step.4]
+talk = "I am a String: \"Ada\"."
+who = "name"
+say = "String starts with a capital: it is a class, not a primitive."
+
+[lesson.check]
+q = "Which line compiles?"
+code = '''
+int n = ?;'''
+options = ["int n = 5;", "int n = 5.5;", "int n = \"5\";"]
+answer = 0
+why = ["Right. 5 is a whole number.", "Not quite. 5.5 is a double.", "Not quite. \"5\" is a String."]
+
+[[lesson]]
+id = "java-primitives"
+name = "Primitive types"
+title = "Which kinds of simple values does Java have?"
+idea = "Java has 8 primitive types. The ones you will use most: `int` (whole numbers), `double` (decimals), `boolean` (true/false) and `char` (one character, in single quotes). `long` holds very big whole numbers."
+analogy = "Different cup sizes: an espresso cup for a char, a mug for an int, a jug for a long."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int count = 42;
+        long big = 9000000000L;
+        double price = 4.99;
+        boolean open = true;
+        char grade = 'A';
+        System.out.println(count + " " + price + " " + open + " " + grade);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "A whole number.", "A very big whole number (L means long).", "A decimal number.", "True or false.", "One character.", "Show four of them.", "", ""]
+words = ["primitive", "char", "integer", "float", "boolean"]
+recap = "Each primitive sat directly in main's frame, value and all, with no arrows. 9000000000 is too big for an int (max about 2.1 billion), so it needed long and an L at the end. char uses single quotes, String uses double quotes."
+ask = [
+  {line = 4, q = "Why the L at the end?", options = ["It means long, the number is too big for an int", "It is a typo"], answer = 0, why = "An int only goes up to about 2.1 billion."},
+  {line = 7, q = "Single or double quotes for a char?", options = ["Single: 'A'", "Double: \"A\""], answer = 0, why = "Double quotes make a String."},
+]
+
+[lesson.step.6]
+talk = "I hold true."
+who = "open"
+say = "A **boolean** holds only true or false (lower case in Java)."
+
+[lesson.step.7]
+talk = "I hold one character: A."
+who = "grade"
+say = "A **char** holds exactly one character."
+
+[lesson.check]
+q = "Which type for a price like 19.95?"
+code = '''
+___ price = 19.95;'''
+options = ["int", "double", "char"]
+answer = 1
+why = ["Not quite. An int cannot hold .95.", "Right. double holds decimals.", "Not quite. char holds one character."]
+
+[[lesson]]
+id = "java-change-var"
+name = "Changing a variable"
+title = "What happens to the old value?"
+idea = "Assigning a new value with `=` replaces the old one. The type stays the same. The right side is worked out first, so `score = score + 5` uses the old score."
+analogy = "A whiteboard: you wipe the old number and write the new one."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int score = 10;
+        score = 25;
+        score = score + 5;
+        System.out.println(score);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make score, 10.", "Replace it with 25.", "Take the old score, add 5, store it back.", "Show score.", "", ""]
+words = ["variable", "assignment"]
+recap = "score went 10, 25, 30. Each assignment replaced the value in the same box. On line 5, Java read the old 25 first, added 5, and then stored 30."
+ask = [
+  {line = 5, q = "What will score be after this line?", options = ["5", "30", "35"], answer = 1, why = "25 + 5."},
+  {line = 4, q = "Do we write int again to change score?", options = ["Yes", "No, only when declaring"], answer = 1, why = "int score again would be a second declaration, which is an error."},
+]
+
+[lesson.step.4]
+talk = "10 is gone. I hold 25."
+who = "score"
+say = "Assignment replaces the old value."
+
+[lesson.step.5]
+talk = "I hold 30."
+who = "score"
+say = "The right side used the old value, 25, before storing."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+int x = 3;
+x = x * x;
+System.out.println(x);'''
+options = ["3", "9", "6"]
+answer = 1
+why = ["Not quite. x was replaced.", "Right. 3 * 3.", "Not quite. It multiplies."]
+
+[[lesson]]
+id = "java-final"
+name = "final constants"
+title = "How do you make a value that can never change?"
+idea = "Mark a variable `final` and it can be given a value only once. Constants are written in CAPITALS by convention. Trying to change one is a compile error."
+analogy = "Writing in pen instead of pencil."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        final double VAT = 0.2;
+        double price = 50;
+        double total = price + price * VAT;
+        System.out.println(total);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make a constant VAT, 0.2.", "Make price, 50.", "Add the tax.", "Show the total.", "", ""]
+words = ["final", "variable"]
+recap = "VAT was set once and only read after that. If line 5 said `VAT = 0.3;`, the program would not compile. Constants make code clearer and protect values that should never change."
+ask = [
+  {line = 4, q = "Could the next line say VAT = 0.25;?", options = ["Yes", "No, VAT is final"], answer = 1, why = "A final variable is assigned once."},
+  {line = 6, q = "What will be printed?", options = ["60.0", "50.2"], answer = 0, why = "50 + 50 × 0.2 = 60."},
+]
+
+[lesson.step.3]
+talk = "I am VAT. I will always be 0.2."
+who = "VAT"
+say = "**final** means: assigned once, never changed."
+
+[lesson.step.5]
+talk = "I hold 60.0."
+who = "total"
+say = "Multiplication happens before addition."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+final int MAX = 10;
+MAX = 20;'''
+options = ["MAX becomes 20", "Compile error: cannot assign a value to final variable"]
+answer = 1
+why = ["Not quite. final blocks changes.", "Right."]
+
+[[lesson]]
+id = "java-cast"
+name = "Casting"
+title = "How do you turn a double into an int?"
+idea = "Java widens automatically (int to double is safe). Going the other way could lose data, so you must ask with a cast: `(int) 3.9` is 3, the decimal part is cut off, not rounded."
+analogy = "Pouring a jug into a cup: Java makes you say 'yes, I know some will spill'."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int whole = 7;
+        double wide = whole;
+        double price = 3.99;
+        int cut = (int) price;
+        double avg = (double) 7 / 2;
+        System.out.println(wide + " " + cut + " " + avg);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an int, 7.", "Copy it into a double (automatic).", "Make a decimal price.", "Cast it to int: cut off the decimals.", "Make 7 a double first, then divide by 2.", "Show the three results.", "", ""]
+words = ["cast", "integer", "float"]
+recap = "int to double happened by itself: 7 became 7.0. double to int needed `(int)`, and it chopped 3.99 down to 3. Casting 7 to double before dividing gave 3.5 instead of 3."
+ask = [
+  {line = 6, q = "What is (int) 3.99?", options = ["3", "4"], answer = 0, why = "A cast cuts off the decimals; it does not round."},
+  {line = 7, q = "What is (double) 7 / 2?", options = ["3", "3.5"], answer = 1, why = "One side is a double, so it is decimal division."},
+]
+
+[lesson.step.4]
+talk = "I hold 7.0."
+who = "wide"
+say = "Widening (int to double) is automatic and safe."
+
+[lesson.step.6]
+talk = "I hold 3. The .99 is gone."
+who = "cut"
+say = "A narrowing **cast** must be written out, because it loses information."
+
+[lesson.check]
+q = "What is (int) -2.7?"
+code = '''
+int x = (int) -2.7;'''
+options = ["-2", "-3"]
+answer = 0
+why = ["Right. It cuts toward zero.", "Not quite. Casting does not round down; it drops the decimals."]

@@ -113,10 +113,12 @@ def run_java(code: str, stdin: str | None = None) -> list[dict]:
         err = data["err"].strip()
         if err and steps:
             first = err.split("\n")[0]
-            msg = first.split(": ", 1)[-1] if first.startswith("Exception in thread") else first
-            last = dict(steps[-1])
-            last.update(ev="error", error=msg.replace("java.lang.", ""), next=None)
-            steps[-1] = last
+            msg = re.sub(r'^Exception in thread "\w+" ', "", first)
+            msg = re.sub(r"^(\w+\.)+(?=\w+(:|$))", "", msg)  # java.lang.ArithmeticException -> ArithmeticException
+            last = {k: v for k, v in steps[-1].items() if k not in ("caught", "ret")}
+            where = steps[-1]["next"] if steps[-1]["ev"] == "line" and steps[-1].get("next") else steps[-1]["line"]
+            last.update(ev="error", error=msg, line=where, next=None, frames=steps[-1]["frames"][:1])
+            steps.append(last)
         return steps
 
 

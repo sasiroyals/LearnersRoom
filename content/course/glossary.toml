@@ -284,3 +284,59 @@ means = "Which object a name points at. Two names have the same identity only if
 [[word]]
 term = "copy"
 means = "A new object with the same contents. A shallow copy shares the inner objects; a deep copy copies them too."
+
+[[word]]
+term = "iterator"
+means = "An object that hands out items one at a time with next(), and remembers where it is."
+lang = "py"
+
+[[word]]
+term = "generator"
+means = "A function with yield. Each next() runs it up to the next yield, then it pauses with its frame kept alive."
+lang = "py"
+
+[[word]]
+term = "closure"
+means = "A function that remembers variables from the function it was made in, even after that function has returned."
+lang = "py"
+
+[[word]]
+term = "decorator"
+means = "A function that takes a function and returns a new one that wraps it. Written @name above a def."
+lang = "py"
+
+[[word]]
+term = "stack (data structure)"
+means = "A pile where the last item put on is the first taken off (LIFO), like a stack of plates."
+
+[[word]]
+term = "queue"
+means = "A line where the first item in is the first out (FIFO), like people at a ticket desk."
+
+[[word]]
+term = "algorithm"
+means = "A clear, step-by-step method for solving a problem, such as searching or sorting."
+
+[[word]]
+term = "memoization"
+means = "Saving the answers of a function so a repeated call can reuse them instead of working them out again."
+
+[[word]]
+term = "main method"
+means = "public static void main(String[] args): the method where every Java program starts."
+lang = "java"
+
+[[word]]
+term = "cast"
+means = "Converting a value to another type on purpose, written (int) 3.7. Narrowing casts can lose information."
+lang = "java"
+
+[[word]]
+term = "final"
+means = "A variable marked final can be given a value only once. Java's way of making a constant."
+lang = "java"
+
+[[word]]
+term = "char"
+means = "A primitive holding one character, written in single quotes: 'A'."
+lang = "java"

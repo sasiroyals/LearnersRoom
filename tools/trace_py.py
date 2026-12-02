@@ -12,6 +12,7 @@ point at an object (`{"r": 3}`) kept in `heap`, keyed by a small stable number.
 from __future__ import annotations
 
 import io
+import re
 import json
 import os
 import shutil
@@ -54,6 +55,8 @@ class Tracer:
         return {"r": r}
 
     def obj(self, v, heap, depth):
+        if type(v).__name__ == "deque":
+            return {"t": "list", "cls": "deque", "items": [self.val(x, heap, depth) for x in v]}
         if isinstance(v, list):
             return {"t": "list", "items": [self.val(x, heap, depth) for x in v]}
         if isinstance(v, tuple):
@@ -63,7 +66,11 @@ class Tracer:
         if isinstance(v, dict):
             return {"t": "dict", "entries": [[self.val(k, heap, depth), self.val(x, heap, depth)] for k, x in v.items()]}
         if isinstance(v, types.FunctionType):
-            return {"t": "func", "name": v.__name__}
+            out = {"t": "func", "name": v.__name__}
+            if v.__closure__:  # a closure: show the outer values it remembers
+                out["fields"] = [[n, self.val(c.cell_contents, heap, depth)] for n, c in zip(v.__code__.co_freevars, v.__closure__)
+                                 if n != v.__name__ and not isinstance(c.cell_contents, type)]
+            return out
         if isinstance(v, type):
             fields = [[k, self.val(x, heap, depth)] for k, x in vars(v).items()
                       if not k.startswith("__") and not k.startswith("_abc") and not isinstance(x, (types.FunctionType, staticmethod, classmethod, property))]
@@ -82,7 +89,13 @@ class Tracer:
                 if hasattr(v, s):
                     d[s] = getattr(v, s)
             return {"t": "obj", "cls": type(v).__name__, "fields": [[k, self.val(x, heap, depth)] for k, x in d.items()]}
-        return {"t": "other", "text": repr(v)[:40]}
+        if type(v).__name__.endswith("_iterator"):  # iter(list), iter(str)...: what it walks over and where it is
+            try:
+                _, (seq,), at = v.__reduce__()
+                return {"t": "obj", "cls": "iterator", "fields": [["over", self.val(seq, heap, depth)], ["next index", self.val(at, heap, depth)]]}
+            except Exception:
+                pass
+        return {"t": "other", "text": re.sub(r" (object )?at 0x[0-9a-f]+", "", repr(v))[:40]}
 
     @staticmethod
     def imported(v) -> bool:

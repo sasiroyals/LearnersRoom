@@ -24,6 +24,7 @@ public class JTrace {
     static InputStream progOut;
     static final Map<Integer, Integer> lastLine = new HashMap<>();
     static int lastDepth = 0;
+    static String caught = null;  // an exception that the lesson's own code is about to catch
 
     public static void main(String[] args) throws Exception {
         String cp = args[0], main = args[1];
@@ -62,7 +63,16 @@ public class JTrace {
                     StepRequest sr = erm.createStepRequest(be.thread(), StepRequest.STEP_LINE, StepRequest.STEP_INTO);
                     for (String ex : new String[]{"java.*", "javax.*", "sun.*", "jdk.*", "com.sun.*"}) sr.addClassExclusionFilter(ex);
                     sr.enable();
+                    ExceptionRequest xr = erm.createExceptionRequest(null, true, true);
+                    xr.enable();
                     onLine(be.thread(), be.location());
+                } else if (ev instanceof ExceptionEvent xe) {
+                    Location c = xe.catchLocation();
+                    if (c != null && !userFrames(xe.thread()).isEmpty() && !isLib(c.declaringType().name())) {
+                        ObjectReference x = xe.exception();
+                        Value msg = field(x, "detailMessage");
+                        caught = simple(x.referenceType().name()) + (msg instanceof StringReference sm ? ": " + sm.value() : "");
+                    }
                 } else if (ev instanceof StepEvent se) {
                     onLine(se.thread(), se.location());
                 } else if (ev instanceof MethodExitEvent me) {
@@ -176,8 +186,12 @@ public class JTrace {
         }
         h.append("}");
         steps.add("{\"ev\":" + str(evName) + ",\"line\":" + line + ",\"next\":" + (next < 0 ? "null" : String.valueOf(next))
-            + ",\"frames\":" + frames + ",\"heap\":" + h + ",\"out\":" + str(out.toString()) + "}");
+            + ",\"frames\":" + frames + ",\"heap\":" + h + ",\"out\":" + str(out.toString())
+            + (caught != null && evName.equals("line") ? ",\"caught\":" + str(caught) : "") + "}");
+        if (evName.equals("line")) caught = null;
     }
+
+    static boolean isLib(String cn) { return cn.startsWith("java.") || cn.startsWith("jdk.") || cn.startsWith("sun.") || cn.startsWith("javax.") || cn.startsWith("com.sun."); }
 
     static String simple(String n) { int i = n.lastIndexOf('.'); n = i >= 0 ? n.substring(i + 1) : n; return n.replace('$', '.'); }
 
