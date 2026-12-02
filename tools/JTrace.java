@@ -286,6 +286,24 @@ public class JTrace {
             b.append("]");
             return "{\"t\":\"dict\",\"cls\":" + str(simple(tn)) + ",\"entries\":" + b + "}";
         }
+        if (tn.equals("java.lang.StringBuilder") || tn.equals("java.lang.StringBuffer")) {  // show the text it holds so far
+            int count = ((IntegerValue) field(o, "count")).value();
+            ArrayReference data = (ArrayReference) field(o, "value");
+            boolean latin = ((ByteValue) field(o, "coder")).value() == 0;
+            StringBuilder t = new StringBuilder();
+            for (int i = 0; i < count; i++) {
+                if (latin) t.append((char) (((ByteValue) data.getValue(i)).value() & 0xff));
+                else t.append((char) ((((ByteValue) data.getValue(2 * i)).value() & 0xff) | ((((ByteValue) data.getValue(2 * i + 1)).value() & 0xff) << 8)));
+            }
+            return "{\"t\":\"obj\",\"cls\":" + str(simple(tn)) + ",\"fields\":[[\"text\",{\"p\":" + str("\"" + t + "\"") + "}]]}";
+        }
+        if (tn.equals("java.util.ArrayDeque")) {  // front of the queue first
+            ArrayReference data = (ArrayReference) field(o, "elements");
+            int head = ((IntegerValue) field(o, "head")).value(), tail = ((IntegerValue) field(o, "tail")).value(), n = data.length();
+            List<Value> items = new ArrayList<>();
+            for (int i = head; i != tail; i = (i + 1) % n) items.add(data.getValue(i));
+            return "{\"t\":\"list\",\"cls\":\"ArrayDeque\",\"items\":" + list(items, heap, depth) + "}";
+        }
         if (tn.startsWith("java.") || tn.startsWith("jdk.")) {
             return "{\"t\":\"other\",\"text\":" + str(simple(tn)) + "}";
         }

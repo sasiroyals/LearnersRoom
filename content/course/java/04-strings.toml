@@ -7,3 +7,222 @@ level = "beginner"
 book = "Head First Java, ch. 10"
 about = "A String is an object holding text, with many handy methods."
 planned = ["Strings are objects", "String methods", "Joining strings", "equals vs ==", "StringBuilder"]
+
+[[lesson]]
+id = "java-string-obj"
+name = "Strings are objects"
+title = "Why is String written with a capital S?"
+idea = "String is a class, not a primitive. A String variable holds a reference to a String object, and that object has methods you call with a dot: `name.length()`. Strings can never be changed once made."
+analogy = "A printed label: you can read it, measure it, or print a new label, but you cannot rub out a letter."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        String name = "Grace";
+        int n = name.length();
+        char first = name.charAt(0);
+        String shout = name.toUpperCase();
+        System.out.println(n + " " + first + " " + shout + " " + name);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make a String, Grace.", "Ask it for its length.", "Ask it for the char at index 0.", "Ask it for a capitals version.", "Show them all.", "", ""]
+words = ["string", "object", "method", "immutable", "char"]
+recap = "Every question went through a method call on the String object. toUpperCase() did not change name: it built a new String \"GRACE\". The stage draws Strings inline for clarity, but each one is an object on the heap."
+ask = [
+  {line = 5, q = "What is name.charAt(0)?", options = ["'G'", "'r'"], answer = 0, why = "Index 0 is the first character."},
+  {line = 7, q = "Did toUpperCase() change name?", options = ["Yes", "No, Strings never change"], answer = 1, why = "It returned a new String."},
+]
+
+[lesson.step.4]
+talk = "I hold 5."
+who = "n"
+say = "`length()` is a **method** of the String object: note the brackets."
+
+[lesson.step.6]
+talk = "I am a new String: GRACE."
+who = "shout"
+say = "Strings are **immutable**: methods give back new Strings."
+
+[lesson.check]
+q = "What is \"hello\".length()?"
+code = '''
+int x = "hello".length();'''
+options = ["4", "5"]
+answer = 1
+why = ["Not quite. Count all the letters.", "Right."]
+
+[[lesson]]
+id = "java-string-methods"
+name = "String methods"
+title = "What can you ask a String to do?"
+idea = "Useful methods: `substring(a, b)` (from a up to, not including, b), `indexOf(text)`, `contains(text)`, `replace(old, new)`, `trim()`, `split(sep)`."
+analogy = "A Swiss army knife for text."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        String s = "  Hello, World  ";
+        String t = s.trim();
+        String part = t.substring(0, 5);
+        int comma = t.indexOf(",");
+        boolean hasW = t.contains("World");
+        String swapped = t.replace("World", "Java");
+        System.out.println(part + " " + comma + " " + hasW + " " + swapped);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Text with spaces around it.", "Cut off the spaces at both ends.", "Take characters 0 up to 5.", "Find where the comma is.", "Does it contain World?", "Swap World for Java.", "Show the results.", "", ""]
+words = ["string", "method", "index"]
+recap = "trim removed the spaces, substring(0, 5) took 'Hello', indexOf found the comma at 5, contains said true, and replace built a new String. Each call made a new value; s itself never changed."
+ask = [
+  {line = 5, q = "What is t.substring(0, 5)?", options = ["Hello", "Hello,"], answer = 0, why = "The end index 5 is not included."},
+  {line = 6, q = "Where is the comma?", options = ["5", "6"], answer = 0, why = "H=0, e=1, l=2, l=3, o=4, comma=5."},
+]
+
+[lesson.step.4]
+talk = "I am \"Hello, World\", no spaces."
+who = "t"
+say = "`trim()` removes spaces from both ends."
+
+[lesson.step.5]
+talk = "I am \"Hello\"."
+who = "part"
+say = "`substring(a, b)` goes from a up to, but not including, b."
+
+[lesson.check]
+q = "What is \"banana\".indexOf(\"n\")?"
+code = '''
+int i = "banana".indexOf("n");'''
+options = ["2", "3"]
+answer = 0
+why = ["Right. The first n is at index 2.", "Not quite. Count from 0."]
+
+[[lesson]]
+id = "java-concat"
+name = "Joining strings"
+title = "What does + do with text and numbers?"
+idea = "`+` joins Strings. If either side is a String, the other side is turned into text. Java works left to right, so `1 + 2 + \"x\"` is \"3x\" but `\"x\" + 1 + 2` is \"x12\"."
+analogy = "Snapping train carriages together, from left to right."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        String first = "Ada";
+        String full = first + " " + "Lovelace";
+        String a = 1 + 2 + "x";
+        String b = "x" + 1 + 2;
+        String c = "x" + (1 + 2);
+        System.out.println(full + " | " + a + " " + b + " " + c);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make first, Ada.", "Join three pieces of text.", "Add 1 + 2 first, then join x.", "Join x and 1, then join 2.", "Brackets: add first, then join.", "Show them.", "", ""]
+words = ["string", "operator"]
+recap = "Java read each + from left to right. In a, 1 + 2 was still number maths, giving 3, then \"x\" was joined. In b, \"x\" came first, so every + after it joined text. Brackets in c forced the sum first."
+ask = [
+  {line = 5, q = "What is 1 + 2 + \"x\"?", options = ["\"3x\"", "\"12x\""], answer = 0, why = "1 + 2 is a sum before any text appears."},
+  {line = 6, q = "What is \"x\" + 1 + 2?", options = ["\"x3\"", "\"x12\""], answer = 1, why = "Once there is a String, + joins."},
+]
+
+[lesson.step.5]
+talk = "I am \"3x\"."
+who = "a"
+say = "Left to right: 1 + 2 = 3, then 3 + \"x\"."
+
+[lesson.step.6]
+talk = "I am \"x12\"."
+who = "b"
+say = "\"x\" + 1 is \"x1\", then + 2 joins again."
+
+[lesson.check]
+q = "What is \"Total: \" + 5 * 2?"
+code = '''
+String s = "Total: " + 5 * 2;'''
+options = ["Total: 10", "Total: 52"]
+answer = 0
+why = ["Right. * happens before +.", "Not quite. Multiplication comes first."]
+
+[[lesson]]
+id = "java-string-equals"
+name = "equals vs =="
+title = "Why does == give the wrong answer for Strings?"
+idea = "For objects, `==` asks: is it the same object? `equals()` asks: do they have the same contents? Two Strings with the same text can be different objects, so always compare Strings with equals()."
+analogy = "Two copies of the same book: same words (equals), but not the same physical book (==)."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        String a = "cat";
+        String b = new String("cat");
+        boolean same = a == b;
+        boolean equal = a.equals(b);
+        System.out.println(same + " " + equal);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make a String, cat.", "Build a separate String object, also cat.", "Are they the very same object?", "Do they hold the same text?", "Show both answers.", "", ""]
+words = ["string", "reference", "identity"]
+recap = "a and b hold equal text but refer to two different objects, so == said false and equals said true. Sometimes == happens to work for String literals, which makes the bug sneaky. Use equals for contents, always."
+ask = [
+  {line = 5, q = "What is a == b?", options = ["true", "false"], answer = 1, why = "new String made a second object."},
+  {line = 6, q = "What is a.equals(b)?", options = ["true", "false"], answer = 0, why = "Same characters."},
+]
+
+[lesson.step.5]
+talk = "I hold false."
+who = "same"
+say = "`==` on objects compares references, not contents. (The stage writes short text inline, but a and b are two separate String objects.)"
+
+[lesson.step.6]
+talk = "I hold true."
+who = "equal"
+say = "`equals` compares the text."
+
+[lesson.check]
+q = "How should you check if input is \"yes\"?"
+code = '''
+if (input ___ "yes")'''
+options = ["input == \"yes\"", "input.equals(\"yes\")"]
+answer = 1
+why = ["Not quite. That compares references.", "Right."]
+
+[[lesson]]
+id = "java-stringbuilder"
+name = "StringBuilder"
+title = "How do you build a long String efficiently?"
+idea = "Because Strings never change, `s += x` in a loop makes a new String every time. A StringBuilder is one object whose text grows in place with `append`. Call `toString()` at the end."
+analogy = "Writing on one long roll of paper instead of copying the whole page out again for every new word."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i <= 3; i++) {
+            sb.append(i).append(",");
+        }
+        String result = sb.toString();
+        System.out.println(result);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an empty StringBuilder.", "For i from 1 to 3:", "    Add i and a comma to the end.", "", "Turn it into a String.", "Show it.", "", ""]
+words = ["StringBuilder", "string", "mutable", "loop"]
+recap = "sb stayed one object while its text grew: \"1,\", \"1,2,\", \"1,2,3,\". Only at the end did toString() make a String. With +=, each round would have built a new String object."
+ask = [
+  {line = 5, visit = 2, q = "Is a new StringBuilder made each round?", options = ["Yes", "No, the same one grows"], answer = 1, why = "append changes it in place."},
+  {line = 8, q = "What will be printed?", options = ["1,2,3,", "123"], answer = 0, why = "Each number was followed by a comma."},
+]
+
+[lesson.step.3]
+talk = "I am an empty StringBuilder."
+who = "sb"
+say = "A **StringBuilder** is mutable text."
+
+[lesson.step.7]
+talk = "I am \"1,2,3,\"."
+who = "result"
+say = "toString() makes the final String."
+
+[lesson.check]
+q = "Which is faster for joining 10,000 pieces?"
+code = '''
+// choose one'''
+options = ["s += piece in a loop", "sb.append(piece) in a loop"]
+answer = 1
+why = ["Not quite. That copies the whole String each time.", "Right."]

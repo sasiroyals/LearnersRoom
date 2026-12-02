@@ -7,3 +7,300 @@ level = "beginner"
 book = "Head First Java, ch. 5"
 about = "Loops repeat statements: while checks first, do-while checks after, for counts."
 planned = ["while loop", "do-while loop", "for loop", "Enhanced for loop", "Nested for loop", "break", "continue"]
+
+[[lesson]]
+id = "java-while"
+name = "while loop"
+title = "How do you repeat while something is true?"
+idea = "`while (condition) { ... }` checks the condition, runs the block, and goes back to check again. It stops the first time the condition is false. Something in the block must change, or it loops forever."
+analogy = "Stirring soup while it is still lumpy: check, stir, check again."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int count = 3;
+        while (count > 0) {
+            System.out.println(count);
+            count--;
+        }
+        System.out.println("Go!");
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make count, 3.", "While count is above 0:", "    Show count.", "    Take 1 away.", "", "Say Go!", "", ""]
+words = ["loop", "condition"]
+recap = "The condition was checked 4 times: true for 3, 2 and 1, then false for 0, which ended the loop. count-- is what made it stop; without it, count would stay 3 forever."
+ask = [
+  {line = 4, visit = 4, q = "count is 0. Is count > 0?", options = ["true", "false"], answer = 1, why = "So the loop ends."},
+  {line = 6, visit = 1, q = "What is count after this line?", options = ["3", "2"], answer = 1, why = "count-- takes 1 away."},
+]
+
+[lesson.step."6.3"]
+talk = "I am 0 now."
+who = "count"
+say = "The next check will be false."
+
+[lesson.step.8]
+talk = "Printed: Go!"
+who = "out"
+say = "The loop is over; the program carries on after the brace."
+
+[lesson.check]
+q = "How many times does the body run?"
+code = '''
+int i = 0;
+while (i < 4) { i += 2; }'''
+options = ["2", "4"]
+answer = 0
+why = ["Right. i goes 0, 2, 4.", "Not quite. i goes up by 2."]
+
+[[lesson]]
+id = "java-do-while"
+name = "do-while loop"
+title = "How do you run a block at least once?"
+idea = "`do { ... } while (condition);` runs the block first and checks afterwards, so the block always runs at least once. Useful for menus and 'try again' input."
+analogy = "Tasting the soup first, then deciding if it needs more salt."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int n = 10;
+        do {
+            System.out.println("n is " + n);
+            n++;
+        } while (n < 5);
+        System.out.println("after: " + n);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make n, 10.", "Do this:", "    Show n.", "    Add 1.", "Then go again while n is below 5.", "Show n.", "", ""]
+words = ["loop", "condition"]
+recap = "n < 5 was false from the start, yet the block ran once, because a do-while checks at the end. A plain while loop with the same condition would not have run at all."
+ask = [
+  {line = 5, q = "Will this line run even though 10 < 5 is false?", options = ["Yes, do runs first", "No"], answer = 0, why = "The check comes after the block."},
+  {line = 7, q = "Is 11 < 5?", options = ["true", "false"], answer = 1, why = "So the loop stops after one round."},
+]
+
+[lesson.step.5]
+talk = "Printed: n is 10"
+who = "out"
+say = "The block ran before any check."
+
+[lesson.check]
+q = "How many times does this print?"
+code = '''
+int i = 0;
+do { System.out.println(i); i++; } while (i < 3);'''
+options = ["2", "3"]
+answer = 1
+why = ["Not quite. 0, 1 and 2 are printed.", "Right."]
+
+[[lesson]]
+id = "java-for"
+name = "for loop"
+title = "How do you count with a loop?"
+idea = "`for (int i = 0; i < 3; i++)` has three parts: start (once), condition (before each round), update (after each round). It is the usual way to repeat a known number of times."
+analogy = "Laps on a running track: start at the line, run while laps < 3, add one after each lap."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int sum = 0;
+        for (int i = 1; i <= 4; i++) {
+            sum += i;
+        }
+        System.out.println("sum " + sum);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Start sum at 0.", "For i from 1 up to 4:", "    Add i to sum.", "", "Show the sum.", "", ""]
+words = ["loop", "accumulator"]
+recap = "i took the values 1, 2, 3, 4 and sum grew 1, 3, 6, 10. When i became 5, i <= 4 was false and the loop ended. i only exists inside the loop: it vanishes from main's frame afterwards."
+ask = [
+  {line = 5, visit = 3, q = "What is i this round?", options = ["2", "3"], answer = 1, why = "Third round: 1, 2, 3."},
+  {line = 7, q = "What will be printed?", options = ["sum 10", "sum 4"], answer = 0, why = "1 + 2 + 3 + 4."},
+]
+
+[lesson.step."4.1"]
+talk = "I am i, starting at 1."
+who = "i"
+say = "The start part runs once, then the condition is checked."
+
+[lesson.step."5.4"]
+talk = "sum is 10."
+who = "sum"
+say = "After this, i++ makes i 5, and i <= 4 is false."
+
+[lesson.check]
+q = "How many times does the body run?"
+code = '''
+for (int i = 0; i < 5; i++) { }'''
+options = ["4", "5", "6"]
+answer = 1
+why = ["Not quite. 0 to 4 is five values.", "Right. 0, 1, 2, 3, 4.", "Not quite. 5 < 5 is false."]
+
+[[lesson]]
+id = "java-foreach"
+name = "Enhanced for loop"
+title = "How do you visit every item without an index?"
+idea = "`for (String n : names)` gives each item in turn. No index to manage, so no off-by-one mistakes. Use it whenever you only need the items, not their positions."
+analogy = "Reading a guest list name by name, without numbering the lines."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        String[] names = {"Ann", "Bo", "Cy"};
+        int letters = 0;
+        for (String n : names) {
+            letters += n.length();
+        }
+        System.out.println(letters + " letters");
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an array of three names.", "Start a letter count at 0.", "For each name n in the array:", "    Add its length.", "", "Show the count.", "", ""]
+words = ["loop", "array"]
+recap = "n was Ann, then Bo, then Cy, and the lengths 3 + 2 + 2 were added up to 7. Read the colon as 'in': for each String n in names."
+ask = [
+  {line = 6, visit = 2, q = "What is n this round?", options = ["Ann", "Bo"], answer = 1, why = "Second item."},
+  {line = 8, q = "What will be printed?", options = ["7 letters", "3 letters"], answer = 0, why = "3 + 2 + 2."},
+]
+
+[lesson.step."5.1"]
+talk = "I am n. I hold \"Ann\"."
+who = "n"
+say = "Each round, n gets the next item."
+
+[lesson.check]
+q = "Can you change array slots through n?"
+code = '''
+for (String n : names) { n = "X"; }'''
+options = ["Yes", "No, n is a copy of each item"]
+answer = 1
+why = ["Not quite. n = \"X\" only changes the loop variable.", "Right. Use a normal for with an index to change slots."]
+
+[[lesson]]
+id = "java-nested-for"
+name = "Nested for loop"
+title = "What happens with a loop inside a loop?"
+idea = "The inner loop runs completely for every single round of the outer loop. With 3 outer rounds and 2 inner, the inner body runs 3 × 2 = 6 times."
+analogy = "A clock: the minute hand goes all the way round for each step of the hour hand."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        for (int row = 1; row <= 3; row++) {
+            String line = "";
+            for (int col = 1; col <= 2; col++) {
+                line += row * col + " ";
+            }
+            System.out.println(line);
+        }
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "For each row from 1 to 3:", "    Start an empty line.", "    For each column from 1 to 2:", "        Add row × column to the line.", "", "    Show the line.", "", "", ""]
+words = ["nested loop", "loop"]
+recap = "For row 1, col went 1, 2; for row 2, col went 1, 2 again; and so on. That printed a small times table: 1 2 / 2 4 / 3 6."
+ask = [
+  {line = 6, visit = 3, q = "What are row and col now?", options = ["row 2, col 1", "row 1, col 3"], answer = 0, why = "The inner loop restarted at 1 for row 2."},
+  {line = 8, visit = 3, q = "What will this line print?", options = ["3 6", "1 2"], answer = 0, why = "Row 3: 3×1 and 3×2."},
+]
+
+[lesson.step."5.2"]
+talk = "col restarts at 1."
+who = "col"
+say = "A new outer round starts the inner loop from scratch."
+
+[lesson.check]
+q = "How many times does the inner body run?"
+code = '''
+for (int i = 0; i < 4; i++)
+    for (int j = 0; j < 5; j++) { }'''
+options = ["9", "20"]
+answer = 1
+why = ["Not quite. Multiply, do not add.", "Right. 4 × 5."]
+
+[[lesson]]
+id = "java-break"
+name = "break"
+title = "How do you leave a loop early?"
+idea = "`break` jumps straight out of the loop it is in. The program carries on after the loop's closing brace. Use it when you have found what you were looking for."
+analogy = "Searching drawers for your keys: once you find them, you stop opening drawers."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int[] nums = {4, 9, 15, 2};
+        int found = -1;
+        for (int i = 0; i < nums.length; i++) {
+            if (nums[i] > 10) {
+                found = nums[i];
+                break;
+            }
+        }
+        System.out.println("first over 10: " + found);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make an array of numbers.", "Nothing found yet.", "For each index i:", "    If the number there is over 10:", "        Remember it.", "        Stop the loop now.", "", "", "Show what was found.", "", ""]
+words = ["loop", "condition"]
+recap = "At index 2 the number was 15. found became 15 and break ended the loop at once, so index 3 was never looked at."
+ask = [
+  {line = 6, visit = 3, q = "Is 15 > 10?", options = ["true", "false"], answer = 0, why = "So we remember it and break."},
+  {line = 11, q = "Was the 2 at index 3 checked?", options = ["Yes", "No"], answer = 1, why = "break left the loop first."},
+]
+
+[lesson.step.8]
+talk = "Leaving the loop now."
+who = "found"
+say = "**break** jumps past the loop's closing brace."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+for (int i = 0; i < 10; i++) {
+    if (i == 3) break;
+    System.out.print(i);
+}'''
+options = ["012", "0123", "0123456789"]
+answer = 0
+why = ["Right. It stops when i is 3, before printing.", "Not quite. The break comes before the print.", "Not quite. break stops it early."]
+
+[[lesson]]
+id = "java-continue"
+name = "continue"
+title = "How do you skip one round of a loop?"
+idea = "`continue` skips the rest of this round and goes straight to the next one (in a for loop, the update runs first). The loop itself keeps going."
+analogy = "Sorting post: junk mail goes straight in the bin, then you pick up the next letter."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        int total = 0;
+        for (int i = 1; i <= 5; i++) {
+            if (i % 2 == 0) {
+                continue;
+            }
+            total += i;
+        }
+        System.out.println("odd total " + total);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Start total at 0.", "For i from 1 to 5:", "    If i is even:", "        Skip to the next round.", "", "    Add i to total.", "", "Show the total.", "", ""]
+words = ["loop", "condition"]
+recap = "For 2 and 4, continue skipped line 8, so only 1, 3 and 5 were added: 9. Unlike break, the loop kept going to the end."
+ask = [
+  {line = 5, visit = 2, q = "i is 2. Is it even?", options = ["true", "false"], answer = 0, why = "So continue skips the adding."},
+  {line = 10, q = "What will be printed?", options = ["odd total 9", "odd total 15"], answer = 0, why = "1 + 3 + 5."},
+]
+
+[lesson.step.6]
+talk = "Skipping the rest of this round."
+who = "total"
+say = "**continue** goes straight to the next round."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+for (int i = 0; i < 4; i++) {
+    if (i == 1) continue;
+    System.out.print(i);
+}'''
+options = ["023", "0"]
+answer = 0
+why = ["Right. Only 1 is skipped.", "Not quite. continue does not end the loop."]

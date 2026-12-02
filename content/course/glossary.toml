@@ -340,3 +340,13 @@ lang = "java"
 term = "char"
 means = "A primitive holding one character, written in single quotes: 'A'."
 lang = "java"
+
+[[word]]
+term = "Scanner"
+means = "A Java class that reads what the user types: nextLine() for text, nextInt() for whole numbers."
+lang = "java"
+
+[[word]]
+term = "StringBuilder"
+means = "A Java object holding text that can be changed in place, so building a long String is fast."
+lang = "java"

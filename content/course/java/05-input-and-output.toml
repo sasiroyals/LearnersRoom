@@ -7,3 +7,139 @@ level = "beginner"
 book = "Head First Java, ch. 1"
 about = "System.out prints; a Scanner reads what the user types."
 planned = ["println and print", "Scanner input", "printf formatting"]
+
+[[lesson]]
+id = "java-print"
+name = "println and print"
+title = "What is the difference between print and println?"
+idea = "`System.out.println(x)` shows x and then moves to a new line. `System.out.print(x)` shows x and stays on the same line. `println()` with nothing prints an empty line."
+analogy = "println is pressing Enter after typing; print is just typing."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        System.out.print("A");
+        System.out.print("B");
+        System.out.println("C");
+        System.out.println();
+        System.out.println("D");
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Show A, stay on the line.", "Show B, stay on the line.", "Show C, then a new line.", "Print an empty line.", "Show D.", "", ""]
+words = ["string"]
+recap = "A, B and C ended up on one line, because only the last of them was println. Then an empty println() made a blank line, and D went on the line after."
+ask = [
+  {line = 5, q = "What is on the first line?", options = ["A", "ABC"], answer = 1, why = "print does not move to a new line."},
+  {line = 6, q = "What does println() with nothing do?", options = ["Nothing", "Prints an empty line"], answer = 1, why = "It just ends the line."},
+]
+
+[lesson.step.4]
+talk = "Printed: AB, still on the same line."
+who = "out"
+say = "`print` does not end the line."
+
+[lesson.step.5]
+talk = "Printed: ABC, then a new line."
+who = "out"
+say = "`println` ends the line."
+
+[lesson.check]
+q = "How many lines does this print?"
+code = '''
+System.out.print("x");
+System.out.println("y");
+System.out.println("z");'''
+options = ["2", "3"]
+answer = 0
+why = ["Right. xy, then z.", "Not quite. x and y share a line."]
+
+[[lesson]]
+id = "java-scanner"
+name = "Scanner input"
+title = "How does a Java program read what you type?"
+idea = "Make a `Scanner` on `System.in`. `nextLine()` reads a whole line as a String; `nextInt()` reads a whole number. The program waits until the user types."
+analogy = "A waiter taking your order: they stand and wait until you say what you want."
+input = "Sam\n12"
+code = '''
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner in = new Scanner(System.in);
+        System.out.print("Name: ");
+        String name = in.nextLine();
+        System.out.print("Age: ");
+        int age = in.nextInt();
+        System.out.println(name + " will be " + (age + 1));
+    }
+}
+'''
+pseudo = ["Bring in the Scanner class.", "", "The program's class, Main.", "The program starts here.", "Make a Scanner that reads the keyboard.", "Ask for a name.", "Wait for a line and keep it in name.", "Ask for an age.", "Wait for a whole number and keep it in age.", "Show the name and next year's age.", "", ""]
+words = ["Scanner", "input", "string", "integer"]
+recap = "The program waited at nextLine() until Sam was typed, then at nextInt() until 12 was typed. nextInt gave a real int, so age + 1 was 13. The typed values appear in the output box, like in a terminal."
+ask = [
+  {line = 9, q = "What type does nextInt() give?", options = ["String", "int"], answer = 1, why = "It reads digits and turns them into an int."},
+  {line = 10, q = "What will be printed?", options = ["Sam will be 13", "Sam will be 121"], answer = 0, why = "age is an int, and the brackets add first."},
+]
+
+[lesson.step.7]
+talk = "I hold \"Sam\", typed by the user."
+who = "name"
+say = "nextLine() waited for the user and read the whole line."
+
+[lesson.step.9]
+talk = "I hold 12, a real int."
+who = "age"
+say = "nextInt() turns the typed digits into a number."
+
+[lesson.check]
+q = "If the user types abc at nextInt(), what happens?"
+code = '''
+int n = in.nextInt();'''
+options = ["n is 0", "InputMismatchException"]
+answer = 1
+why = ["Not quite. Java does not guess.", "Right. abc is not a whole number."]
+
+[[lesson]]
+id = "java-printf"
+name = "printf formatting"
+title = "How do you print numbers neatly?"
+idea = "`System.out.printf` takes a pattern with placeholders: `%s` for text, `%d` for whole numbers, `%.2f` for a decimal with 2 places, and `%n` for a new line."
+analogy = "A form letter with blanks: Dear ___, your total is ___."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        String item = "Tea";
+        int qty = 3;
+        double price = 1.5;
+        System.out.printf("%s x%d = %.2f%n", item, qty, qty * price);
+        String line = String.format("%5d|", qty);
+        System.out.println(line);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make item, Tea.", "Make qty, 3.", "Make price, 1.5.", "Fill the pattern: text, number, money with 2 decimals.", "Make a String with qty padded to 5 wide.", "Show it.", "", ""]
+words = ["string"]
+recap = "Each placeholder was filled in order: %s with Tea, %d with 3, %.2f with 4.5 shown as 4.50. String.format builds the same kind of text without printing it, here padding 3 to five characters wide."
+ask = [
+  {line = 6, q = "How will 4.5 appear with %.2f?", options = ["4.5", "4.50"], answer = 1, why = "Always two decimal places."},
+  {line = 7, q = "Which placeholder is for whole numbers?", options = ["%d", "%f"], answer = 0, why = "d is for decimal integers; f is for floating point."},
+]
+
+[lesson.step.6]
+talk = "Printed: Tea x3 = 4.50"
+who = "out"
+say = "Placeholders are filled from the values after the pattern, in order."
+
+[lesson.step.7]
+talk = "I am \"    3|\"."
+who = "line"
+say = "`%5d` pads the number to 5 characters wide."
+
+[lesson.check]
+q = "What does printf(\"%.1f\", 2.25) show?"
+code = '''
+System.out.printf("%.1f", 2.25);'''
+options = ["2.25", "2.3 (rounded to 1 place)"]
+answer = 1
+why = ["Not quite. .1 means one decimal place.", "Right."]
