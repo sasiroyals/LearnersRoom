@@ -7,3 +7,165 @@ level = "beginner"
 book = "Python Crash Course, ch. 4; Fluent Python, ch. 2"
 about = "A tuple is a list that cannot change; a set keeps unique values."
 planned = ["Tuples", "Unpacking", "Sets", "Set operations"]
+
+[[lesson]]
+id = "py-tuple"
+name = "Tuples"
+title = "What is a list that cannot change?"
+idea = "A tuple is written in round brackets. You can read its items by index, like a list, but you cannot change, add or remove them."
+analogy = "A printed ticket: you can read the seat and the row, but you cannot rewrite them."
+code = '''
+point = (3, 5)
+x = point[0]
+y = point[1]
+print(x, y, len(point))
+colors = ('red', 'green')
+print(colors[-1])
+'''
+pseudo = ["Make a tuple holding 3 and 5.", "Read slot 0 into x.", "Read slot 1 into y.", "Show x, y and the tuple's length.", "Make a tuple of two colours.", "Show the last colour."]
+words = ["tuple", "immutable"]
+recap = "Tuples are read just like lists: point[0] is 3, colors[-1] is 'green'. The difference is that they are **immutable**: `point[0] = 9` would stop with a TypeError. Use a tuple for a fixed group, like an (x, y) point."
+ask = [
+  {line = 2, q = "What will x hold?", options = ["3", "5", "(3, 5)"], answer = 0, why = "Slot 0 is the first item, 3."},
+  {line = 6, q = "What is colors[-1]?", options = ["red", "green"], answer = 1, why = "-1 is the last item."},
+]
+
+[lesson.step.1]
+talk = "I point at a tuple: (3, 5)."
+who = "point"
+say = "Round brackets make a **tuple**. On the stage it looks like a list, but it is locked."
+
+[lesson.step.4]
+talk = "Printed: 3 5 2"
+who = "out"
+say = "Indexing and `len` work on tuples exactly as on lists."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+t = (1, 2, 3)
+t[0] = 9'''
+options = ["t becomes (9, 2, 3)", "TypeError: tuples cannot be changed"]
+answer = 1
+why = ["Not quite. A tuple cannot be changed after it is made.", "Right. Tuples are immutable."]
+
+[[lesson]]
+id = "py-unpack"
+name = "Unpacking"
+title = "How do you give each item its own name?"
+idea = "`a, b = pair` takes the items of a tuple (or list) in order and gives each one a name. The number of names must match the number of items."
+analogy = "Opening a two-pack of batteries: one goes in the left slot, one in the right."
+code = '''
+pair = ('Ada', 36)
+name, age = pair
+print(name, 'is', age)
+a, b = 1, 2
+a, b = b, a
+print(a, b)
+'''
+pseudo = ["Make a tuple with a name and an age.", "Unpack it: the first item into name, the second into age.", "Show the sentence.", "Make a = 1 and b = 2 in one line.", "Swap them in one line.", "Show a and b."]
+words = ["unpacking", "tuple"]
+recap = "Line 2 split the tuple into two names. Line 4 did the same with `1, 2`, which is a tuple without brackets. Line 5 built the tuple (2, 1) on the right first, then unpacked it, which swaps a and b with no extra variable."
+ask = [
+  {line = 2, q = "What will age hold?", options = ["'Ada'", "36", "('Ada', 36)"], answer = 1, why = "Items are handed out in order: the second item goes to the second name."},
+  {line = 5, q = "After a, b = b, a, what is a?", options = ["1", "2"], answer = 1, why = "The right side is worked out first as (2, 1), then unpacked."},
+]
+
+[lesson.step.2]
+talk = "I got the first item, 'Ada'."
+who = "name"
+say = "One line, two new names. This is **unpacking**."
+
+[lesson.step.5]
+talk = "I hold 2 now."
+who = "a"
+say = "Python builds (b, a) = (2, 1) first, then unpacks it into a and b. A swap in one line."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+a, b = (1, 2, 3)'''
+options = ["a is 1, b is 2", "ValueError: too many values to unpack"]
+answer = 1
+why = ["Not quite. Python does not drop the extra item.", "Right. Three items cannot go into two names."]
+
+[[lesson]]
+id = "py-set"
+name = "Sets"
+title = "How do you keep only unique values?"
+idea = "A set, written with curly brackets, keeps each value once. Adding a value it already has changes nothing. Sets have no order, so there are no indexes."
+analogy = "A guest list: writing the same name twice does not invite the person twice."
+code = '''
+tags = {'red', 'blue', 'red'}
+print(len(tags))
+tags.add('green')
+tags.add('blue')
+print('red' in tags)
+nums = set([1, 2, 2, 3, 3, 3])
+print(nums)
+'''
+pseudo = ["Make a set; the second 'red' is dropped.", "Show how many values it holds.", "Add green.", "Add blue again (already there).", "Ask: is red in the set?", "Turn a list into a set to remove repeats.", "Show the set."]
+words = ["set"]
+recap = "The set threw away repeats: three tags written, two kept, and adding 'blue' again changed nothing. `in` checks membership very fast. `set(list)` is the quick way to remove duplicates."
+ask = [
+  {line = 2, q = "What is len(tags)?", options = ["2", "3"], answer = 0, why = "The repeated 'red' is kept only once."},
+  {line = 7, q = "What will print(nums) show?", options = ["{1, 2, 2, 3, 3, 3}", "{1, 2, 3}"], answer = 1, why = "A set keeps one copy of each value."},
+]
+
+[lesson.step.1]
+talk = "I point at a set with 2 values."
+who = "tags"
+say = "Curly brackets with single values make a **set**. The extra 'red' was dropped."
+
+[lesson.step.4]
+talk = "blue was already in, nothing changed."
+who = "tags"
+say = "Adding a value the set already has does nothing."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+print(len({5, 5, 5}))'''
+options = ["3", "1"]
+answer = 1
+why = ["Not quite. A set keeps each value once.", "Right. Only one 5 is kept."]
+
+[[lesson]]
+id = "py-set-ops"
+name = "Set operations"
+title = "What do two sets have in common?"
+idea = "Sets can be combined like circles in a Venn diagram: `|` is everything in either, `&` is what both share, `-` is what the first has and the second does not."
+analogy = "Two friends' music playlists: songs either of them likes, songs both like, and songs only you like."
+code = '''
+mine = {'rock', 'jazz', 'pop'}
+yours = {'pop', 'rap', 'jazz'}
+both = mine & yours
+either = mine | yours
+only_mine = mine - yours
+print(len(both), len(either), only_mine)
+'''
+pseudo = ["My genres.", "Your genres.", "Genres in both sets.", "Genres in either set.", "Genres only I have.", "Show the sizes and my only genre."]
+words = ["set"]
+recap = "`&` (intersection) found jazz and pop. `|` (union) found all 5 genres, each once. `-` (difference) left only rock. Each operation built a new set; mine and yours did not change."
+ask = [
+  {line = 3, q = "What will both hold?", options = ["{'jazz', 'pop'}", "{'rock'}", "all five"], answer = 0, why = "& keeps only values in both sets."},
+  {line = 5, q = "What is mine - yours?", options = ["{'rock'}", "{'rap'}"], answer = 0, why = "Rock is in mine and not in yours."},
+]
+
+[lesson.step.3]
+talk = "I hold what both sets share."
+who = "both"
+say = "`&` is the **intersection**: the overlap of the two circles."
+
+[lesson.step.4]
+talk = "I hold everything, each once."
+who = "either"
+say = "`|` is the **union**: both circles together."
+
+[lesson.check]
+q = "What is {1, 2, 3} - {2}?"
+code = '''
+s = {1, 2, 3} - {2}'''
+options = ["{1, 3}", "{2}", "{1, 2, 3}"]
+answer = 0
+why = ["Right. 2 was taken out.", "Not quite. - removes what is in the second set.", "Not quite. 2 is in the second set, so it is removed."]

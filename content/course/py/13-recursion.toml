@@ -7,3 +7,172 @@ level = "beginner"
 book = "Python Crash Course, ch. 8; Grokking Algorithms, ch. 3"
 about = "A function can call itself; each call waits on the stack."
 planned = ["Recursion and the call stack", "Factorial", "Fibonacci", "Sum of a list"]
+
+[[lesson]]
+id = "py-recursion"
+name = "Recursion and the call stack"
+title = "What happens when a function calls itself?"
+idea = "A recursive function calls itself on a smaller problem. Each call gets its own frame, stacked on top. A **base case** stops the calls, and then the frames finish one by one, top first."
+analogy = "Russian dolls: you keep opening smaller dolls until the tiny solid one, then you close them back up in reverse."
+code = '''
+def countdown(n):
+    if n == 0:
+        print('Liftoff!')
+        return
+    print(n)
+    countdown(n - 1)
+
+countdown(3)
+'''
+pseudo = ["Define countdown, which takes n:", "    If n is 0:", "        Show Liftoff!", "        Stop here (base case).", "    Show n.", "    Count down from n - 1.", "", "Count down from 3."]
+words = ["recursion", "base case", "stack"]
+recap = "The stack grew to four countdown frames (n = 3, 2, 1, 0), each waiting on the one above it. When n was 0, the base case printed Liftoff! and returned, and the frames were removed from the top down. Without the base case, the stack would grow until Python stopped with RecursionError."
+ask = [
+  {line = 2, visit = 4, q = "How many countdown frames are on the stack now?", options = ["1", "4"], answer = 1, why = "Each call is still waiting, so n = 3, 2, 1 and 0 are all stacked."},
+  {line = 5, visit = 1, q = "Is n == 0 true right now?", options = ["Yes", "No, n is 3"], answer = 1, why = "The first call has n = 3, so it prints and recurses."},
+]
+
+[lesson.step."call.countdown"]
+talk = "n is 3."
+who = "n"
+say = "The first call. It will call itself with a smaller n."
+
+[lesson.step."call.countdown.2"]
+talk = "A second frame: n is 2."
+who = "n"
+say = "The function called itself: **recursion**. The first frame waits underneath on the **stack**."
+
+[lesson.step."3"]
+talk = "Printed: Liftoff!"
+who = "out"
+say = "n is 0: the **base case**. No more calls; now the frames finish, top first."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+def f(n):
+    f(n - 1)
+f(3)'''
+options = ["It stops at 0", "RecursionError: no base case, so it never stops"]
+answer = 1
+why = ["Not quite. Nothing tells it to stop.", "Right. Every recursive function needs a base case."]
+
+[[lesson]]
+id = "py-factorial"
+name = "Factorial"
+title = "How does recursion build an answer on the way back?"
+idea = "5! = 5 × 4!. So factorial(n) returns n * factorial(n - 1), with factorial(1) = 1 as the base case. The multiplications happen as the frames return."
+analogy = "Asking down a queue 'how many people are behind you?': the last person says 0, and each person adds 1 to the answer as it travels back."
+code = '''
+def fact(n):
+    if n == 1:
+        return 1
+    return n * fact(n - 1)
+
+print(fact(4))
+'''
+pseudo = ["Define fact, which takes n:", "    If n is 1:", "        Give back 1 (base case).", "    Give back n times fact(n - 1).", "", "Show fact(4)."]
+words = ["recursion", "base case", "return value"]
+recap = "Going down, the stack grew to fact(4), fact(3), fact(2), fact(1). fact(1) returned 1. Then on the way back up: 2 × 1 = 2, 3 × 2 = 6, 4 × 6 = 24. Each frame waited for the answer from the frame above it."
+ask = [
+  {line = 2, visit = 4, q = "Which call is the base case?", options = ["fact(4)", "fact(1)"], answer = 1, why = "n == 1 returns 1 without calling again."},
+  {line = 6, q = "What will fact(4) print?", options = ["10", "24", "4"], answer = 1, why = "4 × 3 × 2 × 1 = 24."},
+]
+
+[lesson.step."call.fact.4"]
+talk = "n is 1: I can answer right away."
+who = "n"
+say = "The **base case**. This frame returns 1, and the others can now finish."
+
+[lesson.step.6]
+talk = "Printed: 24"
+who = "out"
+say = "On the way back up: 2 × 1, then 3 × 2, then 4 × 6. The last frame to finish was the first one called."
+
+[lesson.check]
+q = "What does fact(3) return?"
+code = '''
+x = fact(3)'''
+options = ["3", "6", "9"]
+answer = 1
+why = ["Not quite. It multiplies 3 × 2 × 1.", "Right. 3 × 2 × 1.", "Not quite. It multiplies, it does not square."]
+
+[[lesson]]
+id = "py-fib"
+name = "Fibonacci"
+title = "What happens when a function calls itself twice?"
+idea = "Each Fibonacci number is the sum of the two before it: fib(n) = fib(n - 1) + fib(n - 2). Each call makes two more calls, so the calls form a tree."
+analogy = "A family tree that branches at every person: two parents, four grandparents, and so on."
+code = '''
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+print(fib(4))
+'''
+pseudo = ["Define fib, which takes n:", "    If n is 0 or 1:", "        Give back n (base case).", "    Give back fib(n - 1) plus fib(n - 2).", "", "Show fib(4)."]
+words = ["recursion", "base case"]
+recap = "fib(4) called fib(3) and fib(2); fib(3) called fib(2) and fib(1); and so on. fib(2) was worked out twice. The stack never got more than 4 frames deep, but the total number of calls was 9. For big n this repeated work explodes, which is why later you will learn to remember (cache) answers."
+ask = [
+  {line = 4, visit = 1, q = "Which call runs first: fib(3) or fib(2)?", options = ["fib(3)", "fib(2)", "Both at once"], answer = 0, why = "Python works left to right and finishes fib(n - 1) before starting fib(n - 2)."},
+  {line = 6, q = "What will fib(4) print?", options = ["3", "4", "5"], answer = 0, why = "The sequence is 0, 1, 1, 2, 3, so fib(4) is 3."},
+]
+
+[lesson.step."call.fib.2"]
+talk = "n is 3: the left branch."
+who = "n"
+say = "fib(4) must wait for fib(3) to finish before it can start fib(2)."
+
+[lesson.step."3.1"]
+talk = "n is 1: I return 1."
+who = "n"
+say = "The first **base case** reached. The stack is as deep as it will get."
+
+[lesson.check]
+q = "What is fib(5)?"
+code = '''
+x = fib(5)'''
+options = ["5", "8"]
+answer = 0
+why = ["Right. 0, 1, 1, 2, 3, 5.", "Not quite. That is fib(6)."]
+
+[[lesson]]
+id = "py-rec-sum"
+name = "Sum of a list"
+title = "How do you add up a list with recursion?"
+idea = "The sum of a list is its first item plus the sum of the rest. The base case is the empty list, whose sum is 0."
+analogy = "Passing a bag of coins down a line: each person takes one coin out, waits for the total of the rest, then adds their coin."
+code = '''
+def total(nums):
+    if not nums:
+        return 0
+    return nums[0] + total(nums[1:])
+
+print(total([3, 4, 5]))
+'''
+pseudo = ["Define total, which takes a list:", "    If the list is empty:", "        Give back 0 (base case).", "    Give back the first item plus the total of the rest.", "", "Show the total of [3, 4, 5]."]
+words = ["recursion", "base case", "list"]
+recap = "Each call made a shorter list with `nums[1:]`, so the stack showed four frames with lists [3, 4, 5], [4, 5], [5] and []. The empty list returned 0, and then 5, 9 and 12 came back up."
+ask = [
+  {line = 2, visit = 4, q = "What is nums in this frame?", options = ["[5]", "[]"], answer = 1, why = "Each call removes the first item; the fourth call gets an empty list."},
+  {line = 6, q = "What will be printed?", options = ["12", "345", "3"], answer = 0, why = "3 + 4 + 5."},
+]
+
+[lesson.step."call.total.2"]
+talk = "I point at a new, shorter list [4, 5]."
+who = "nums"
+say = "`nums[1:]` makes a new list without the first item. The problem got smaller."
+
+[lesson.step."3"]
+talk = "The list is empty: I return 0."
+who = "nums"
+say = "The **base case**. Now each frame adds its first item to what comes back."
+
+[lesson.check]
+q = "What does total([]) return?"
+code = '''
+x = total([])'''
+options = ["0", "None", "An error"]
+answer = 0
+why = ["Right. The base case handles the empty list.", "Not quite. The base case returns 0.", "Not quite. not [] is True, so it returns 0."]

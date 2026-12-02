@@ -161,3 +161,52 @@ means = "Can be changed after it is made. Lists, dicts and sets are mutable."
 [[word]]
 term = "comprehension"
 means = "A short way to build a list (or dict, or set) from a loop, written inside brackets."
+
+[[word]]
+term = "tuple"
+means = "An ordered group of values in round brackets that cannot be changed after it is made."
+lang = "py"
+
+[[word]]
+term = "unpacking"
+means = "Giving each item of a tuple or list its own name in one line: a, b = pair."
+
+[[word]]
+term = "set"
+means = "A collection of unique values with no order. Adding a value twice keeps only one copy."
+
+[[word]]
+term = "dictionary"
+means = "A collection of key: value pairs. You look a value up by its key, not by a number."
+
+[[word]]
+term = "key"
+means = "The label you use to find a value in a dictionary (or map). Keys are unique."
+
+[[word]]
+term = "function"
+means = "A named block of code you can run (call) many times. Each call gets its own frame."
+
+[[word]]
+term = "parameter"
+means = "A name in a function's definition that receives a value when the function is called."
+
+[[word]]
+term = "argument"
+means = "The actual value you pass to a function when you call it."
+
+[[word]]
+term = "return value"
+means = "The value a function hands back to the line that called it."
+
+[[word]]
+term = "scope"
+means = "Where a name can be seen. Names made inside a function are local to that call."
+
+[[word]]
+term = "recursion"
+means = "A function that calls itself to solve a smaller piece of the same problem."
+
+[[word]]
+term = "base case"
+means = "The simple case where a recursive function stops calling itself and answers directly."
