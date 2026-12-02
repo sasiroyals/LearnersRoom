@@ -7,3 +7,284 @@ level = "beginner"
 book = "Python Crash Course, ch. 2"
 about = "Operators work out new values: maths, comparisons and logic."
 planned = ["Arithmetic", "/, // and %", "Powers with **", "Comparison operators", "and, or, not", "+= and friends", "Operator order"]
+
+[[lesson]]
+id = "py-arith"
+name = "Arithmetic"
+title = "How does Python do maths?"
+idea = "`+` adds, `-` subtracts, `*` multiplies and `/` divides. Python works out the sum on the right, then stores the answer."
+analogy = "A calculator that remembers each answer under a name you choose."
+code = '''
+a = 12
+b = 4
+print(a + b)
+print(a - b)
+print(a * b)
+print(a / b)
+'''
+pseudo = ["a holds 12.", "b holds 4.", "Show a plus b.", "Show a minus b.", "Show a times b.", "Show a divided by b."]
+words = ["operator"]
+recap = "16, 8 and 48 came out as whole numbers, but `12 / 4` gave 3.0. In Python, `/` always gives a float, even when the division is exact."
+ask = [
+  {line = 5, q = "What is a * b?", options = ["16", "48", "124"], answer = 1, why = "* is multiply: 12 * 4 = 48."},
+  {line = 6, q = "What will a / b show?", options = ["3", "3.0"], answer = 1, why = "/ always gives a float in Python, so 12 / 4 is 3.0."},
+]
+
+[lesson.step.3]
+talk = "Printed: 16"
+who = "out"
+say = "Python looks up a (12) and b (4), adds them, and print shows 16."
+
+[lesson.step.6]
+talk = "Printed: 3.0"
+who = "out"
+say = "`/` is true division: the answer is always a float. Use `//` (next lesson) for a whole-number answer."
+
+[lesson.check]
+q = "What does print(7 - 2 * 3) show?"
+code = '''
+print(7 - 2 * 3)'''
+options = ["15", "1", "An error"]
+answer = 1
+why = ["Not quite. * runs before -, so it is 7 - 6.", "Right. 2 * 3 = 6 first, then 7 - 6 = 1.", "Not quite. This is a normal sum."]
+
+[[lesson]]
+id = "py-floordiv-mod"
+name = "/, // and %"
+title = "What do // and % give?"
+idea = "`//` divides and drops the remainder (floor division). `%` gives just the remainder. Together they split a number into 'how many whole groups' and 'what is left over'."
+analogy = "17 sweets shared among 5 children: each child gets 17 // 5 = 3, and 17 % 5 = 2 sweets are left over."
+code = '''
+sweets = 17
+kids = 5
+each = sweets // kids
+left = sweets % kids
+print(sweets / kids, each, left)
+'''
+pseudo = ["17 sweets.", "5 kids.", "How many whole sweets does each kid get?", "How many sweets are left over?", "Show the exact share, the whole share and the leftover."]
+words = ["operator"]
+recap = "`17 / 5` is 3.4. `17 // 5` drops the .4 and gives 3. `17 % 5` gives the remainder 2, because 5 x 3 = 15 and 17 - 15 = 2. `% 2` is the classic test for even numbers: even numbers leave 0."
+ask = [
+  {line = 3, q = "What is 17 // 5?", options = ["3.4", "3", "2"], answer = 1, why = "// keeps only the whole part of the division."},
+  {line = 4, q = "What is 17 % 5?", options = ["2", "3", "0.4"], answer = 0, why = "5 goes into 17 three times (15), leaving 2."},
+]
+
+[lesson.step.3]
+talk = "I hold 3: whole sweets per kid."
+who = "each"
+say = "`//` is floor division: divide, then round down to a whole number."
+
+[lesson.step.4]
+talk = "I hold 2: the leftovers."
+who = "left"
+say = "`%` (modulo) gives the remainder after dividing."
+
+[lesson.check]
+q = "What is 10 % 3?"
+code = '''
+x = 10 % 3'''
+options = ["3", "1", "3.33"]
+answer = 1
+why = ["Not quite. That is 10 // 3.", "Right. 3 x 3 = 9, and 10 - 9 = 1.", "Not quite. That is 10 / 3, rounded."]
+
+[[lesson]]
+id = "py-power"
+name = "Powers with **"
+title = "How do I square a number?"
+idea = "`**` raises a number to a power: `3 ** 2` is 3 x 3, and `2 ** 10` is 2 multiplied by itself 10 times."
+analogy = "A folding paper trick: each fold doubles the layers, so 10 folds give 2 ** 10 = 1024 layers."
+code = '''
+side = 3
+area = side ** 2
+volume = side ** 3
+print(area, volume, 2 ** 10)
+'''
+pseudo = ["The side of a square is 3.", "Area is side squared.", "Volume of a cube is side cubed.", "Show area, volume and 2 to the power 10."]
+words = ["operator"]
+recap = "`side ** 2` is 3 x 3 = 9 and `side ** 3` is 3 x 3 x 3 = 27. Note `**` is not `^`: in Python `^` means something else entirely."
+ask = [
+  {line = 3, q = "What is 3 ** 3?", options = ["9", "27", "6"], answer = 1, why = "3 x 3 x 3 = 27."},
+  {line = 2, q = "What is 3 ** 2?", options = ["6", "9", "32"], answer = 1, why = "3 to the power 2 is 3 x 3 = 9."},
+]
+
+[lesson.step.2]
+talk = "I hold 9."
+who = "area"
+say = "`** 2` means squared: the number times itself."
+
+[lesson.step.4]
+talk = "Printed: 9 27 1024"
+who = "out"
+say = "2 ** 10 = 1024: ten 2s multiplied together."
+
+[lesson.check]
+q = "What is 10 ** 2?"
+code = '''
+x = 10 ** 2'''
+options = ["20", "100", "102"]
+answer = 1
+why = ["Not quite. That would be 10 * 2.", "Right. 10 x 10.", "Not quite. ** is a power, not joining digits."]
+
+[[lesson]]
+id = "py-compare"
+name = "Comparison operators"
+title = "How does Python compare two values?"
+idea = "`==` asks 'equal?', `!=` asks 'not equal?', and `<`, `>`, `<=`, `>=` compare sizes. Every comparison gives True or False."
+analogy = "A pair of scales: put two values on it and read off yes or no."
+code = '''
+age = 15
+print(age == 15)
+print(age != 15)
+print(age >= 18)
+print(age < 18)
+'''
+pseudo = ["age holds 15.", "Is age equal to 15?", "Is age not equal to 15?", "Is age 18 or more?", "Is age less than 18?"]
+words = ["boolean", "operator"]
+recap = "Each comparison gave a bool. Careful: `=` stores a value, `==` asks a question. Mixing them up is the most common beginner bug."
+ask = [
+  {line = 4, q = "What is age >= 18?", options = ["True", "False"], answer = 1, why = "15 is not 18 or more."},
+  {line = 3, q = "What is age != 15?", options = ["True", "False"], answer = 1, why = "!= means 'not equal'. age is 15, so this is False."},
+]
+
+[lesson.step.2]
+talk = "Printed: True"
+who = "out"
+say = "`==` compares; it does not change age. One = assigns, two == compare."
+
+[lesson.step.5]
+talk = "Printed: True"
+who = "out"
+say = "15 < 18, so True. These answers are what if statements use."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+x = 5
+print(x == 5.0)'''
+options = ["True", "False", "An error"]
+answer = 0
+why = ["Right. 5 and 5.0 have the same value.", "Not quite. == compares values, and both are five.", "Not quite. Comparing an int to a float is fine."]
+
+[[lesson]]
+id = "py-logic"
+name = "and, or, not"
+title = "How do I combine two questions?"
+idea = "`and` is True only if both sides are True. `or` is True if at least one side is True. `not` flips True and False."
+analogy = "A theme park ride: you must be tall enough AND have a ticket. A cinema discount: you are a student OR a pensioner."
+code = '''
+height = 140
+has_ticket = True
+can_ride = height >= 130 and has_ticket
+is_child = height < 120
+pays_full = not is_child
+print(can_ride, is_child, pays_full)
+'''
+pseudo = ["Height is 140 cm.", "Has a ticket.", "Can ride if tall enough and has a ticket.", "Is a child if under 120 cm.", "Pays full price if not a child.", "Show all three answers."]
+words = ["boolean"]
+recap = "`140 >= 130 and True` is True and True, so True. `140 < 120` is False, and `not False` is True. Python checks the left side of and/or first, and stops early if it already knows the answer."
+ask = [
+  {line = 3, q = "What will can_ride be?", options = ["True", "False"], answer = 0, why = "Both parts are True: 140 >= 130 and has_ticket."},
+  {line = 5, q = "is_child is False. What is not is_child?", options = ["True", "False"], answer = 0, why = "not flips False to True."},
+]
+
+[lesson.step.3]
+talk = "Both checks passed: True."
+who = "can_ride"
+say = "`and` needs both sides True."
+
+[lesson.step.5]
+talk = "not False is True."
+who = "pays_full"
+say = "`not` turns True into False and False into True."
+
+[[lesson.try]]
+label = "Lose the ticket"
+from = "has_ticket = True"
+to = "has_ticket = False"
+
+[lesson.check]
+q = "What is the value?"
+code = '''
+x = False or 3 > 2'''
+options = ["True", "False"]
+answer = 0
+why = ["Right. or needs only one True side, and 3 > 2 is True.", "Not quite. One True side is enough for or."]
+
+[[lesson]]
+id = "py-augassign"
+name = "+= and friends"
+title = "What does += mean?"
+idea = "`x += 5` is short for `x = x + 5`. The same works for `-=`, `*=`, `/=` and `//=`."
+analogy = "Topping up a travel card: you add to whatever is already on it."
+code = '''
+coins = 10
+coins += 5
+coins -= 3
+coins *= 2
+print(coins)
+'''
+pseudo = ["Start with 10 coins.", "Add 5.", "Take away 3.", "Double it.", "Show coins."]
+words = ["assignment", "operator"]
+recap = "coins went 10, 15, 12, 24. Each short form read the current value, did the maths, and stored the result back in the same name."
+ask = [
+  {line = 3, q = "coins is 15. What will it be after coins -= 3?", options = ["3", "12", "18"], answer = 1, why = "coins -= 3 means coins = coins - 3: 15 - 3 = 12."},
+  {line = 4, q = "What will coins *= 2 make it?", options = ["14", "24", "122"], answer = 1, why = "12 * 2 = 24."},
+]
+
+[lesson.step.2]
+talk = "10 + 5: I hold 15 now."
+who = "coins"
+say = "`coins += 5` means `coins = coins + 5`."
+
+[lesson.step.5]
+talk = "Printed: 24"
+who = "out"
+say = "Each line changed the same variable."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+n = 7
+n //= 2
+print(n)'''
+options = ["3", "3.5", "5"]
+answer = 0
+why = ["Right. n = n // 2 = 3.", "Not quite. // drops the remainder.", "Not quite. //= divides, it does not subtract."]
+
+[[lesson]]
+id = "py-precedence"
+name = "Operator order"
+title = "Which part of a sum does Python do first?"
+idea = "Python follows maths order: brackets first, then `**`, then `*` `/` `//` `%`, then `+` `-`. Use brackets to make your meaning clear."
+analogy = "Getting dressed: socks before shoes. The order changes the result."
+code = '''
+a = 2 + 3 * 4
+b = (2 + 3) * 4
+c = 2 * 3 ** 2
+print(a, b, c)
+'''
+pseudo = ["Work out 2 + 3 * 4.", "Work out (2 + 3) * 4.", "Work out 2 * 3 squared.", "Show all three."]
+words = ["operator"]
+recap = "a is 14 because `3 * 4` runs before `+`. Brackets in b forced the addition first: 5 * 4 = 20. In c, `**` runs before `*`: 2 * 9 = 18."
+ask = [
+  {line = 1, q = "What will 2 + 3 * 4 be?", options = ["20", "14"], answer = 1, why = "Multiplication comes before addition: 3 * 4 = 12, then 2 + 12 = 14."},
+  {line = 3, q = "What will 2 * 3 ** 2 be?", options = ["36", "18"], answer = 1, why = "** goes first: 3 ** 2 = 9, then 2 * 9 = 18."},
+]
+
+[lesson.step.1]
+talk = "I hold 14, not 20."
+who = "a"
+say = "`*` is done before `+`."
+
+[lesson.step.2]
+talk = "Brackets first: 5 * 4 = 20."
+who = "b"
+say = "Brackets always win. When in doubt, add them."
+
+[lesson.check]
+q = "What is the value?"
+code = '''
+x = 10 - 4 / 2'''
+options = ["3.0", "8.0"]
+answer = 1
+why = ["Not quite. / runs before -: 4 / 2 = 2.0, then 10 - 2.0.", "Right. 10 - 2.0 = 8.0."]

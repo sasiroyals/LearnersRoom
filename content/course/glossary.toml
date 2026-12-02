@@ -133,3 +133,19 @@ means = "A value that is either True or False (true or false in Java)."
 term = "None"
 means = "Python's value for 'nothing here yet'."
 lang = "py"
+
+[[word]]
+term = "operator"
+means = "A symbol that works out a new value from others, such as +, *, == or and."
+
+[[word]]
+term = "index"
+means = "A position number in a string, list or array. The first position is 0."
+
+[[word]]
+term = "immutable"
+means = "Cannot be changed after it is made. Strings and tuples are immutable."
+
+[[word]]
+term = "input"
+means = "Text the user types while the program runs."

@@ -7,3 +7,241 @@ level = "beginner"
 book = "Python Crash Course, ch. 2"
 about = "A string is text: a row of characters you can index, slice and format."
 planned = ["Indexing", "Slicing", "String methods", "f-strings", "Strings cannot change", "Looping over a string"]
+
+[[lesson]]
+id = "py-str-index"
+name = "Indexing"
+title = "Which letter is word[0]?"
+idea = "Each character in a string has a numbered position, starting at 0. `word[0]` is the first character and `word[-1]` the last."
+analogy = "Houses on a street numbered from 0: the first house is number 0, not number 1."
+code = '''
+word = 'python'
+first = word[0]
+third = word[2]
+last = word[-1]
+print(first, third, last)
+'''
+pseudo = ["word holds the text python.", "Take the character at position 0.", "Take the character at position 2.", "Take the last character.", "Show all three."]
+words = ["string", "index"]
+recap = "Positions start at 0, so word[0] is 'p' and word[2] is 't' (the third letter). Negative positions count from the end: word[-1] is 'n'."
+ask = [
+  {line = 3, q = "What is word[2]?", options = ["'y'", "'t'", "'h'"], answer = 1, why = "p is 0, y is 1, t is 2."},
+  {line = 4, q = "What is word[-1]?", options = ["'p'", "'n'", "An error"], answer = 1, why = "-1 means the last character."},
+]
+
+[lesson.step.2]
+talk = "I hold 'p', from position 0."
+who = "first"
+say = "Counting starts at 0. word[0] is the first character."
+
+[lesson.step.4]
+talk = "I hold 'n', the last one."
+who = "last"
+say = "A negative index counts back from the end: -1 is the last, -2 the one before."
+
+[lesson.check]
+q = "What is 'hello'[1]?"
+code = '''
+c = 'hello'[1]'''
+options = ["'h'", "'e'", "'l'"]
+answer = 1
+why = ["Not quite. 'h' is at 0.", "Right. Position 1 is the second character.", "Not quite. 'l' is at 2 and 3."]
+
+[[lesson]]
+id = "py-str-slice"
+name = "Slicing"
+title = "How do I take part of a string?"
+idea = "`text[start:stop]` copies the characters from start up to, but not including, stop. Leave out start or stop to go from the beginning or to the end."
+analogy = "Cutting a slice of bread: you choose where the knife goes in and where it comes out."
+code = '''
+text = 'sunflower'
+sun = text[0:3]
+flower = text[3:]
+middle = text[2:5]
+print(sun, flower, middle)
+'''
+pseudo = ["text holds sunflower.", "Take positions 0, 1 and 2.", "Take everything from position 3 to the end.", "Take positions 2, 3 and 4.", "Show the three pieces."]
+words = ["string", "index"]
+recap = "`[0:3]` took 3 characters, 's', 'u', 'n', and stopped before position 3. `[3:]` ran to the end. The length of a slice is stop minus start. The original string was not changed."
+ask = [
+  {line = 2, q = "What will text[0:3] be?", options = ["'sun'", "'sunf'", "'su'"], answer = 0, why = "Positions 0, 1, 2. The stop (3) is not included."},
+  {line = 4, q = "What is text[2:5]?", options = ["'nfl'", "'unf'", "'nflo'"], answer = 0, why = "Positions 2, 3, 4: n, f, l."},
+]
+
+[lesson.step.2]
+talk = "I am a copy of the first three letters."
+who = "sun"
+say = "The stop position is left out: [0:3] means 0, 1, 2."
+
+[lesson.step.3]
+talk = "No stop given, so I go to the end."
+who = "flower"
+say = "Leaving out the stop means 'all the way to the end'."
+
+[lesson.check]
+q = "What is 'abcdef'[1:4]?"
+code = '''
+s = 'abcdef'[1:4]'''
+options = ["'abc'", "'bcd'", "'bcde'"]
+answer = 1
+why = ["Not quite. The slice starts at 1, which is b.", "Right. Positions 1, 2, 3.", "Not quite. Position 4 is the stop and is left out."]
+
+[[lesson]]
+id = "py-str-methods"
+name = "String methods"
+title = "What can a string do for me?"
+idea = "Strings have built-in methods, called with a dot: `.upper()`, `.lower()`, `.strip()`, `.replace()`, `.split()`. Each returns a new value."
+analogy = "A Swiss army knife for text: each blade does one job."
+code = '''
+raw = '  Hello World  '
+clean = raw.strip()
+loud = clean.upper()
+swapped = clean.replace('World', 'Python')
+parts = clean.split(' ')
+print(loud, swapped, parts)
+'''
+pseudo = ["raw has spaces at both ends.", "Remove the spaces at the ends.", "Make every letter a capital.", "Swap the word World for Python.", "Cut the text at each space into a list.", "Show the results."]
+words = ["string", "method"]
+recap = "Every method made a new string (or, for split, a new list). raw itself never changed, because strings cannot be changed. That is why you store the result in a variable."
+ask = [
+  {line = 3, q = "What will loud be?", options = ["'Hello World'", "'HELLO WORLD'", "'  HELLO WORLD  '"], answer = 1, why = "upper() works on clean, which already lost its spaces."},
+  {line = 5, q = "What will clean.split(' ') give?", options = ["'Hello World'", "['Hello', 'World']", "['H', 'e', 'l', ...]"], answer = 1, why = "split cuts the string at each space and puts the pieces in a list."},
+]
+
+[lesson.step.2]
+talk = "No more spaces at my ends."
+who = "clean"
+say = "`.strip()` removes spaces (and new lines) from both ends, not from the middle."
+
+[lesson.step.5]
+talk = "I am a list of two words."
+who = "parts"
+say = "`.split(' ')` cuts at every space and returns a **list** of pieces."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+s = 'cat'
+s.upper()
+print(s)'''
+options = ["CAT", "cat"]
+answer = 1
+why = ["Not quite. upper() returns a new string, but nothing stored it.", "Right. s itself never changed; the result was thrown away."]
+
+[[lesson]]
+id = "py-fstring"
+name = "f-strings"
+title = "How do I put values inside text?"
+idea = "Put `f` before the quotes and write variables inside `{ }`. Python swaps each `{...}` for its value."
+analogy = "A form letter with blanks: 'Dear {name}, you owe {amount}'. The f-string fills in the blanks."
+code = '''
+name = 'Mia'
+apples = 3
+price = 0.4
+msg = f'{name} bought {apples} apples for {apples * price:.2f}'
+print(msg)
+'''
+pseudo = ["name is Mia.", "She bought 3 apples.", "Each costs 0.4.", "Fill in the blanks: name, apples, and the total with 2 decimals.", "Show the message."]
+words = ["string"]
+recap = "Each `{...}` was replaced by its value. `{apples * price:.2f}` worked out 1.2 and showed it with exactly 2 decimals: 1.20. f-strings turn numbers into text for you, so no str() is needed."
+ask = [
+  {line = 4, q = "What will {apples * price:.2f} become?", options = ["1.2", "1.20", "apples * price"], answer = 1, why = ":.2f means 'show with 2 decimal places'."},
+  {line = 5, q = "What if the f were missing?", options = ["Same result", "The braces would be printed as they are"], answer = 1, why = "Without f, {name} is just text."},
+]
+
+[lesson.step.4]
+talk = "My blanks are filled in."
+who = "msg"
+say = "Anything inside `{ }` is real Python: a name, or even a sum."
+
+[lesson.step.5]
+talk = "Printed: Mia bought 3 apples for 1.20"
+who = "out"
+say = "f-strings are the easiest way to build messages from values."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+x = 4
+print(f'{x} squared is {x * x}')'''
+options = ["x squared is x * x", "4 squared is 16", "4 squared is x * x"]
+answer = 1
+why = ["Not quite. The f makes Python fill in the braces.", "Right. Both braces are worked out.", "Not quite. Everything in braces is worked out, sums too."]
+
+[[lesson]]
+id = "py-str-immutable"
+name = "Strings cannot change"
+title = "Why can't I change one letter of a string?"
+idea = "Strings are immutable: once made, they never change. To 'change' one, you build a new string and tie the name to it."
+analogy = "A printed sign: to fix a typo you print a new sign, you cannot rub out one letter."
+code = '''
+pet = 'cat'
+new_pet = 'b' + pet[1:]
+pet = pet.upper()
+print(new_pet, pet)
+'''
+pseudo = ["pet holds cat.", "Build a new string: b plus at.", "Build an upper-case copy and tie pet to it.", "Show both."]
+words = ["string", "immutable"]
+recap = "`pet[0] = 'b'` would stop with a TypeError. Instead, line 2 built a brand new string 'bat' from pieces. Line 3 made 'CAT' and moved the pet tag to it; the old 'cat' was not edited."
+ask = [
+  {line = 2, q = "What will new_pet be?", options = ["'bat'", "'bcat'", "An error"], answer = 0, why = "pet[1:] is 'at', and 'b' + 'at' is 'bat'."},
+  {line = 3, q = "Does pet.upper() change the old string?", options = ["Yes", "No, it makes a new one"], answer = 1, why = "Strings never change. upper() returns a new string, and pet = ... ties the name to it."},
+]
+
+[lesson.step.2]
+talk = "A brand new string: 'bat'."
+who = "new_pet"
+say = "Slicing and + build new strings. The original 'cat' is untouched."
+
+[lesson.step.3]
+talk = "I point at a new string now: 'CAT'."
+who = "pet"
+say = "The name moved to the new value. This is how all string 'changes' work."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+s = 'dog'
+s[0] = 'f' '''
+options = ["s becomes 'fog'", "TypeError: strings cannot be changed"]
+answer = 1
+why = ["Not quite. You cannot assign into a string.", "Right. Build a new one instead: s = 'f' + s[1:]."]
+
+[[lesson]]
+id = "py-str-loop"
+name = "Looping over a string"
+title = "How do I go through a string letter by letter?"
+idea = "A for loop over a string gives you one character each round, from first to last."
+analogy = "Reading a word aloud one letter at a time: B... O... O... K."
+code = '''
+word = 'book'
+vowels = 0
+for ch in word:
+    if ch in 'aeiou':
+        vowels += 1
+print(vowels)
+'''
+pseudo = ["word holds book.", "Start a vowel counter at 0.", "For each character ch in the word:", "If ch is a vowel:", "Add 1 to the counter.", "Show the count."]
+words = ["string", "loop"]
+recap = "ch took each letter in turn: b, o, o, k. `ch in 'aeiou'` asked whether the letter is a vowel. Two o's passed, so the answer is 2."
+ask = [
+  {line = 3, visit = 2, q = "ch was 'b'. What is ch now?", options = ["'o'", "'k'", "'book'"], answer = 0, why = "The loop gives one character per round, in order."},
+  {line = 6, q = "How many vowels will be printed?", options = ["1", "2", "4"], answer = 1, why = "The two o's are vowels."},
+]
+
+[lesson.step.5]
+talk = "Counted a vowel."
+who = "vowels"
+say = "This line only runs when the if above it was True."
+
+[lesson.check]
+q = "What does this print?"
+code = '''
+n = 0
+for c in 'aXbX':
+    if c == 'X':
+        n += 1
+print(n)'''
+options = ["2", "4", "1"]
+answer = 0
+why = ["Right. Two X's.", "Not quite. Only X characters are counted.", "Not quite. There are two X's."]

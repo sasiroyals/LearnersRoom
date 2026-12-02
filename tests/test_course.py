@@ -43,8 +43,8 @@ def test_trace_matches_code(lesson_id):
     lang, _, l = BY_ID[lesson_id]
     path = ROOT / "content" / "course" / "traces" / f"{lesson_id}.json"
     saved = json.loads(path.read_text())
-    src = next(x for x in tracer.lessons() if x[1]["id"] == lesson_id)[1]["code"]
-    assert saved["hash"] == tracer.code_hash(lang, src), "the code changed: run  python tools/trace.py"
+    src = next(x for x in tracer.lessons() if x[1]["id"] == lesson_id)[1]
+    assert saved["hash"] == tracer.code_hash(lang, src["code"], src.get("input")), "the code changed: run  python tools/trace.py"
     assert saved["steps"], "the program did nothing"
     assert len(saved["steps"]) <= 60, "keep a lesson under 60 steps"
 

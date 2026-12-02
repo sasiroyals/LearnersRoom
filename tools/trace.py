@@ -16,6 +16,7 @@ a lesson's code changed but its trace was not refreshed.
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import shutil
 import subprocess
@@ -31,8 +32,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import trace_py  # noqa: E402
 
 
-def code_hash(lang: str, code: str) -> str:
-    return hashlib.sha256((lang + "\n" + code).encode()).hexdigest()[:16]
+def code_hash(lang: str, code: str, stdin: str | None = None) -> str:
+    return hashlib.sha256((lang + "\n" + code + ("\n#in:" + stdin if stdin is not None else "")).encode()).hexdigest()[:16]
 
 
 def lessons():
@@ -44,7 +45,7 @@ def lessons():
             for lesson in data.get("lesson", []):
                 yield lang, lesson
                 for i, v in enumerate(lesson.get("try", [])):
-                    yield lang, {"id": f"{lesson['id']}~{i + 1}", "code": try_code(lesson, v)}
+                    yield lang, {"id": f"{lesson['id']}~{i + 1}", "code": try_code(lesson, v), "input": v.get("input", lesson.get("input"))}
 
 
 def try_code(lesson: dict, variant: dict) -> str:
@@ -75,17 +76,40 @@ def tidy(steps: list[dict], code: str) -> list[dict]:
     return out
 
 
-def run_java(code: str) -> list[dict]:
+def echo_input(steps: list[dict], code: str, stdin: str) -> None:
+    """Show what was typed in the output, after the prompt, as a terminal would (the JVM does not echo it)."""
+    src = code.split("\n")
+    typed = iter(stdin.split("\n"))
+    inserts: list[tuple[int, str]] = []
+    for st in steps:
+        raw = st["out"]
+        if st["ev"] in ("line", "end", "error") and re.search(r"\.next(Line|Int|Double|Long|Boolean)?\(", src[st["line"] - 1]):
+            inserts.append((len(raw), next(typed, "") + "\n"))
+        out, last = "", 0
+        for pos, text in inserts:
+            if pos <= len(raw):
+                out += raw[last:pos] + text
+                last = pos
+        st["out"] = out + raw[last:]
+
+
+def run_java(code: str, stdin: str | None = None) -> list[dict]:
     if not shutil.which("javac"):
         raise SystemExit("javac was not found: install a JDK 17 or newer to trace Java lessons")
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "Main.java"
         src.write_text(code)
         subprocess.run(["javac", "-g", "-d", str(Path(tmp) / "out"), str(src)], check=True, capture_output=True, text=True)
-        res = subprocess.run(["java", str(ROOT / "tools" / "JTrace.java"), str(Path(tmp) / "out"), "Main"],
+        args = ["java", str(ROOT / "tools" / "JTrace.java"), str(Path(tmp) / "out"), "Main"]
+        if stdin is not None:
+            (Path(tmp) / "stdin.txt").write_text(stdin + "\n")
+            args.append(str(Path(tmp) / "stdin.txt"))
+        res = subprocess.run(args,
                              capture_output=True, text=True, check=True)
         data = json.loads(res.stdout)
         steps = data["steps"]
+        if stdin is not None:
+            echo_input(steps, code, stdin)
         err = data["err"].strip()
         if err and steps:
             first = err.split("\n")[0]
@@ -96,9 +120,9 @@ def run_java(code: str) -> list[dict]:
         return steps
 
 
-def trace(lang: str, code: str) -> list[dict]:
+def trace(lang: str, code: str, stdin: str | None = None) -> list[dict]:
     code = code.strip("\n") + "\n"
-    steps = trace_py.trace(code) if lang == "py" else run_java(code)
+    steps = trace_py.trace(code, stdin) if lang == "py" else run_java(code, stdin)
     return tidy(steps, code)
 
 
@@ -113,12 +137,12 @@ def main(argv: list[str]) -> None:
         if only and lid.split("~")[0] not in only:
             continue
         path = TRACES / f"{lid}.json"
-        h = code_hash(lang, lesson["code"])
+        h = code_hash(lang, lesson["code"], lesson.get("input"))
         if path.exists() and not every and not only:
             old = json.loads(path.read_text())
             if old.get("hash") == h:
                 continue
-        steps = trace(lang, lesson["code"])
+        steps = trace(lang, lesson["code"], lesson.get("input"))
         path.write_text(json.dumps({"hash": h, "steps": steps}, ensure_ascii=False, separators=(",", ":")) + "\n")
         print(f"traced {lid}: {len(steps)} steps")
     for path in TRACES.glob("*.json"):

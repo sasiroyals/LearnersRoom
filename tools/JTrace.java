@@ -34,6 +34,12 @@ public class JTrace {
         VirtualMachine vm = lc.launch(a);
         Process p = vm.process();
         progOut = p.getInputStream();
+        if (args.length > 2) {  // what the student "types" is fed to System.in
+            OutputStream in = p.getOutputStream();
+            in.write(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(args[2])));
+            in.flush();
+            in.close();
+        }
         EventRequestManager erm = vm.eventRequestManager();
         ClassPrepareRequest cpr = erm.createClassPrepareRequest();
         cpr.addClassFilter(main);

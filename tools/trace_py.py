@@ -21,8 +21,9 @@ MAX_STEPS = 400
 
 
 class Tracer:
-    def __init__(self, code: str):
+    def __init__(self, code: str, stdin: str | None = None):
         self.code = code
+        self.stdin = stdin
         self.steps: list[dict] = []
         self.ids: dict[int, int] = {}
         self.keep: list[object] = []  # holds traced objects so ids are never reused
@@ -91,7 +92,7 @@ class Tracer:
             name = "global" if f.f_code.co_name == "<module>" else f.f_code.co_name
             names = [(k, v) for k, v in f.f_locals.items() if not (k.startswith("__") and k.endswith("__"))]
             if name == "global":
-                names = [(k, v) for k, v in names if k not in ("print",)]
+                names = [(k, v) for k, v in names if k not in ("print", "input")]
             frames.append({"name": name, "vars": [[k, self.val(v, heap)] for k, v in names]})
         if ret is not None:
             frames[-1]["ret"] = self.val(ret[0], heap)
@@ -158,6 +159,14 @@ class Tracer:
         self.src = self.code.split("\n")
         self.error = None
         g = {"__name__": "__main__"}
+        if self.stdin is not None:
+            typed = iter(self.stdin.split("\n"))
+
+            def fake_input(prompt=""):  # what the student "types" is shown after the prompt, like a terminal
+                value = next(typed)
+                self.out.write(str(prompt) + value + "\n")
+                return value
+            g["input"] = fake_input
         compiled = compile(self.code, "<lesson>", "exec")
         old = sys.stdout
         sys.stdout = self.out
@@ -176,8 +185,8 @@ class Tracer:
         return self.steps
 
 
-def trace(code: str) -> list[dict]:
-    return Tracer(code).run()
+def trace(code: str, stdin: str | None = None) -> list[dict]:
+    return Tracer(code, stdin).run()
 
 
 if __name__ == "__main__":

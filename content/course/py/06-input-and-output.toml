@@ -7,3 +7,118 @@ level = "beginner"
 book = "Python Crash Course, ch. 7"
 about = "input() reads what the user types; print() shows results."
 planned = ["input()", "Numbers from input", "print() options"]
+
+[[lesson]]
+id = "py-input"
+name = "input()"
+title = "How does a program ask the user something?"
+idea = "`input()` shows a prompt, waits for the user to type, and gives back what they typed as a string."
+analogy = "A shop assistant asking 'What is your name?' and writing down your answer."
+code = '''
+name = input('What is your name? ')
+print('Hello, ' + name + '!')
+'''
+input = "Sam"
+pseudo = ["Ask for the user's name and store the answer.", "Greet them by name."]
+words = ["input", "string"]
+recap = "input showed the prompt, the user typed Sam, and name was tied to 'Sam'. In this lesson the typing is done for you (Sam), so you can watch every step."
+ask = [
+  {line = 1, q = "The user types Sam. What will name hold?", options = ["'Sam'", "'What is your name? Sam'", "Nothing"], answer = 0, why = "input gives back only what the user typed, as a string."},
+  {line = 2, q = "What will be printed?", options = ["Hello, name!", "Hello, Sam!"], answer = 1, why = "name has no quotes, so its value 'Sam' is used."},
+]
+
+[lesson.step.1]
+talk = "I hold what was typed: 'Sam'."
+who = "name"
+say = "The output shows the prompt and, after it, what the user typed. In a real terminal you would type it yourself."
+
+[lesson.step.2]
+talk = "Printed: Hello, Sam!"
+who = "out"
+say = "The answer is a string, so + joins it into the message."
+
+[lesson.check]
+q = "What type does input() always give back?"
+code = '''
+age = input('Age? ')'''
+options = ["int", "str", "It depends on what is typed"]
+answer = 1
+why = ["Not quite. Even if 12 is typed, input gives '12' as text.", "Right. Always a string.", "Not quite. It is always a string."]
+
+[[lesson]]
+id = "py-input-number"
+name = "Numbers from input"
+title = "Why does input need int()?"
+idea = "input() always returns text. To do maths with what the user typed, convert it with `int()` or `float()`."
+analogy = "A number written on a sticky note: you must read it before you can add it."
+code = '''
+text = input('How old are you? ')
+age = int(text)
+next_year = age + 1
+print(f'Next year you will be {next_year}')
+'''
+input = "12"
+pseudo = ["Ask for the age; store the typed text.", "Turn the text into a whole number.", "Add 1.", "Show next year's age."]
+words = ["input", "type"]
+recap = "text held '12', a string. `int(text)` made the number 12, so `age + 1` gave 13. Writing `text + 1` instead would stop with a TypeError, because you cannot add a number to text."
+ask = [
+  {line = 2, q = "text holds '12'. What does int(text) give?", options = ["'12'", "12", "13"], answer = 1, why = "int turns the text '12' into the number 12."},
+  {line = 3, q = "What will next_year be?", options = ["13", "'121'", "An error"], answer = 0, why = "age is a number now, so + adds: 12 + 1 = 13."},
+]
+
+[lesson.step.1]
+talk = "I hold '12', in quotes: text."
+who = "text"
+say = "Look at the quotes on the stage: input gave a string."
+
+[lesson.step.2]
+talk = "I am the number 12."
+who = "age"
+say = "No quotes now. This is a real number."
+
+[lesson.check]
+q = "The user types 5. What happens?"
+code = '''
+n = input('n? ')
+print(n * 2)'''
+options = ["10", "55", "An error"]
+answer = 1
+why = ["Not quite. n is the string '5', not a number.", "Right. A string times 2 repeats it.", "Not quite. string * int is allowed: it repeats."]
+
+[[lesson]]
+id = "py-print-options"
+name = "print() options"
+title = "How do I control what print shows?"
+idea = "print puts a space between items and a new line at the end. `sep=` changes the space, and `end=` changes the new line."
+analogy = "Choosing what goes between beads on a string (sep) and what goes on the end (end)."
+code = '''
+print('a', 'b', 'c')
+print('a', 'b', 'c', sep='-')
+print('no new line', end=' ')
+print('...same line')
+'''
+pseudo = ["Show a, b and c with spaces.", "Show them joined by dashes.", "Show text and end with a space, not a new line.", "This continues on the same line."]
+words = ["print"]
+recap = "By default print uses sep=' ' and end='\\n' (a new line). Changing sep gave a-b-c. Changing end kept the next print on the same line."
+ask = [
+  {line = 2, q = "What will sep='-' print?", options = ["a b c", "a-b-c", "-a-b-c-"], answer = 1, why = "sep goes between the items only."},
+  {line = 4, q = "Where will '...same line' appear?", options = ["On a new line", "On the same line as 'no new line'"], answer = 1, why = "The previous print ended with a space, not a new line."},
+]
+
+[lesson.step.2]
+talk = "Printed: a-b-c"
+who = "out"
+say = "`sep` is what print puts between items."
+
+[lesson.step.4]
+talk = "Same line."
+who = "out"
+say = "`end` is what print adds after the last item. The default is a new line."
+
+[lesson.check]
+q = "What does this show?"
+code = '''
+print(1, 2, sep='')'''
+options = ["1 2", "12", "1,2"]
+answer = 1
+why = ["Not quite. sep='' means nothing between the items.", "Right. An empty separator glues them.", "Not quite. There is no comma in the output."]
