@@ -151,9 +151,9 @@ function sdRenderProb(){
   </div>
   <section class="sd-sim" aria-label="Simulation">
     <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><p class="sd-meta">${facts}</p><p class="sd-sum">${sdFmt(P.summary)}</p></div>
-    ${P.play ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode!=='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
-    <div id="sd-playground" class="sd-playground" ${sd.mode==='play' && P.play ? '' : 'hidden'}></div>
-    <div class="sd-watch-wrap" ${sd.mode==='play' && P.play ? 'hidden' : ''}>
+    ${P.play || P.lab ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode!=='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
+    <div id="sd-playground" class="sd-playground" ${sd.mode==='play' && (P.play || P.lab) ? '' : 'hidden'}></div>
+    <div class="sd-watch-wrap" ${sd.mode==='play' && (P.play || P.lab) ? 'hidden' : ''}>
     ${chips}
     <div class="lr-stagecard sd-stagecard">
       <div class="sd-canvas" id="sd-canvas"></div>
