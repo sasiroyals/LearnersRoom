@@ -112,13 +112,13 @@ public class JTrace {
         List<StackFrame> keep = new ArrayList<>();
         for (StackFrame f : fs) {
             String cn = f.location().declaringType().name();
-            if (!(cn.startsWith("java.") || cn.startsWith("jdk.") || cn.startsWith("sun."))) keep.add(f);
+            if (!(cn.startsWith("java.") || cn.startsWith("jdk.") || cn.startsWith("sun.")) && !f.location().method().name().startsWith("lambda$") && !cn.contains("$$Lambda")) keep.add(f);
         }
         return keep;
     }
 
     static void onLine(ThreadReference t, Location loc) throws Exception {
-        if (loc.method().isStaticInitializer()) return;
+        if (loc.method().isStaticInitializer() || loc.method().name().startsWith("lambda$") || loc.declaringType().name().contains("$$Lambda")) return;  // a lambda runs as part of its line
         List<StackFrame> fs = userFrames(t);
         int depth = fs.size();
         int line = loc.lineNumber();
@@ -141,7 +141,7 @@ public class JTrace {
     }
 
     static void onExit(ThreadReference t, Method m, Value rv) throws Exception {
-        if (m.isStaticInitializer()) return;
+        if (m.isStaticInitializer() || m.name().startsWith("lambda$") || m.declaringType().name().contains("$$Lambda")) return;
         List<StackFrame> fs = userFrames(t);
         int depth = fs.size();
         Integer prev = lastLine.get(depth);
@@ -330,6 +330,7 @@ public class JTrace {
             for (int i = head; i != tail; i = (i + 1) % n) items.add(data.getValue(i));
             return "{\"t\":\"list\",\"cls\":\"ArrayDeque\",\"items\":" + list(items, heap, depth) + "}";
         }
+        if (tn.contains("$$Lambda")) return "{\"t\":\"func\",\"name\":\"lambda\"}";
         if (tn.startsWith("java.") || tn.startsWith("jdk.")) {
             return "{\"t\":\"other\",\"text\":" + str(simple(tn)) + "}";
         }

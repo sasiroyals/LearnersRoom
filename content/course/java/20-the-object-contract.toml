@@ -7,3 +7,153 @@ level = "pro"
 book = "Effective Java, items 10 to 12"
 about = "equals, hashCode and toString decide how objects compare and print."
 planned = ["toString", "equals", "hashCode"]
+
+[[lesson]]
+id = "java-tostring"
+name = "toString"
+title = "How does an object describe itself as text?"
+idea = "Every class inherits `toString()` from Object, which gives something like `Point@1b6d3586`. Override it to return readable text; println and string joining call it for you."
+analogy = "A name badge instead of a staff number."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Point p = new Point(3, 4);
+        System.out.println(p);
+        String s = "at " + p;
+    }
+}
+
+class Point {
+    int x, y;
+    Point(int x, int y) { this.x = x; this.y = y; }
+
+    @Override
+    public String toString() {
+        return "(" + x + ", " + y + ")";
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a point.", "Print it (println calls toString).", "Join it to text (also calls toString).", "", "", "", "Blueprint for a Point:", "Its x and y.", "When built, store x and y.", "", "Replace Object's version:", "toString:", "    Give back (x, y).", "", ""]
+words = ["method", "override", "string"]
+recap = "println(p) and \"at \" + p both called p.toString() behind the scenes. Without the override, Java would print Point@ followed by a hex code."
+ask = [
+  {line = 4, q = "What will println(p) call?", options = ["toString", "Nothing, it prints the fields"], answer = 0, why = "println needs text, so it calls toString."},
+  {line = 5, q = "What will s be?", options = ["\"at (3, 4)\"", "\"at Point@...\""], answer = 0, why = "Joining also calls toString."},
+]
+
+[lesson.step."call.toString"]
+talk = "println asked me for text."
+who = "this"
+say = "You rarely call toString yourself; Java does."
+
+[lesson.check]
+q = "Where does the default toString come from?"
+code = '''
+new Object().toString()'''
+options = ["Object, the parent of every class", "Nowhere, it must be written"]
+answer = 0
+why = ["Right.", "Not quite. Every class inherits one."]
+
+[[lesson]]
+id = "java-equals"
+name = "equals"
+title = "When are two objects equal?"
+idea = "The inherited `equals` works like ==: same object only. Override `equals(Object o)` to compare contents. Collections like ArrayList.contains use it."
+analogy = "Two £10 notes: different paper, same value."
+code = '''
+import java.util.List;
+
+public class Main {
+    public static void main(String[] args) {
+        Money a = new Money(10);
+        Money b = new Money(10);
+        System.out.println((a == b) + " " + a.equals(b));
+        System.out.println(List.of(a).contains(b));
+    }
+}
+
+class Money {
+    int amount;
+    Money(int amount) { this.amount = amount; }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Money m && m.amount == amount;
+    }
+}
+'''
+pseudo = ["Bring in List.", "", "The program's class, Main.", "The program starts here.", "Make 10.", "Make another, separate 10.", "Same object? Equal value?", "Does a list holding a contain b?", "", "", "", "Blueprint for Money:", "Its amount.", "When built, store the amount.", "", "Replace Object's version:", "equals, with any other object o:", "    Equal if o is Money with the same amount.", "", ""]
+words = ["identity", "override", "method"]
+recap = "a and b are two objects, so == was false. Our equals compared amounts: true. List.contains used equals too, so it found b even though only a is in the list."
+ask = [
+  {line = 7, q = "What is a == b?", options = ["true", "false"], answer = 1, why = "Two different objects."},
+  {line = 8, q = "Will contains(b) be true?", options = ["true", "false"], answer = 0, why = "contains uses equals."},
+]
+
+[lesson.step."call.equals"]
+talk = "this is a, o is b."
+who = "o"
+say = "Our equals compares the contents."
+
+[lesson.check]
+q = "Without overriding equals, what is a.equals(b) for two separate objects?"
+code = '''
+a.equals(b)'''
+options = ["true", "false"]
+answer = 1
+why = ["Not quite. The default compares identity.", "Right."]
+
+[[lesson]]
+id = "java-hashcode"
+name = "hashCode"
+title = "Why must equals and hashCode agree?"
+idea = "HashSet and HashMap first use `hashCode()` to find a bucket, then `equals` inside it. If you override equals, override hashCode so equal objects give equal codes, or the set will treat them as different."
+analogy = "A library: the shelf number (hashCode) gets you to the right shelf, then you check titles (equals)."
+code = '''
+import java.util.HashSet;
+import java.util.Objects;
+
+public class Main {
+    public static void main(String[] args) {
+        HashSet<Card> hand = new HashSet<>();
+        hand.add(new Card("A", "hearts"));
+        hand.add(new Card("A", "hearts"));
+        System.out.println(hand.size());
+    }
+}
+
+class Card {
+    String rank, suit;
+    Card(String rank, String suit) { this.rank = rank; this.suit = suit; }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Card c && c.rank.equals(rank) && c.suit.equals(suit);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(rank, suit);
+    }
+}
+'''
+pseudo = ["Bring in HashSet.", "Bring in Objects.", "", "The program's class, Main.", "The program starts here.", "Make an empty set of cards.", "Add the ace of hearts.", "Add another, equal ace of hearts.", "Show how many cards are in the set.", "", "", "", "Blueprint for a Card:", "Its rank and suit.", "When built, store them.", "", "Replace Object's version:", "equals: same rank and same suit.", "    Compare both.", "", "", "Replace Object's version:", "hashCode: a code made from rank and suit.", "    Equal cards give equal codes.", "", ""]
+words = ["hashCode", "set", "override"]
+recap = "The second ace got the same hashCode, so the set looked in the same bucket, then equals said it was a duplicate. The size stayed 1. Delete hashCode and the size becomes 2, a classic bug."
+ask = [
+  {line = 8, q = "Will the second ace be added?", options = ["Yes", "No, it equals the first"], answer = 1, why = "Same hashCode and equals is true."},
+  {line = 9, q = "What will be printed?", options = ["1", "2"], answer = 0, why = "The duplicate was refused."},
+]
+
+[lesson.step."call.hashCode"]
+talk = "Working out my bucket number."
+who = "this"
+say = "The set calls **hashCode** first."
+
+[lesson.check]
+q = "If a.equals(b) is true, what must be true?"
+code = '''
+a.equals(b) == true'''
+options = ["a.hashCode() == b.hashCode()", "a == b"]
+answer = 0
+why = ["Right. That is the contract.", "Not quite. They can be different objects."]

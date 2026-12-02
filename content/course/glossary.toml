@@ -399,3 +399,38 @@ lang = "java"
 term = "throw"
 means = "Start an exception on purpose: throw new IllegalArgumentException(\"...\"). Python uses raise."
 lang = "java"
+
+[[word]]
+term = "ArrayList"
+means = "A Java list that grows and shrinks as you add and remove items. It holds objects, so int becomes Integer."
+lang = "java"
+
+[[word]]
+term = "HashMap"
+means = "A Java map from keys to values, like a Python dictionary: put(key, value) and get(key)."
+lang = "java"
+
+[[word]]
+term = "generic"
+means = "A class or method with a type parameter, like ArrayList<String>, so the compiler knows what type it holds."
+lang = "java"
+
+[[word]]
+term = "stream"
+means = "A Java pipeline over a collection's items: filter, map and collect them in one chain."
+lang = "java"
+
+[[word]]
+term = "hashCode"
+means = "A number an object gives to say which bucket of a HashMap or HashSet it belongs in. Equal objects must have equal hash codes."
+lang = "java"
+
+[[word]]
+term = "record"
+means = "A short Java class for plain data: record Point(int x, int y). Java writes the constructor, getters, equals, hashCode and toString."
+lang = "java"
+
+[[word]]
+term = "enum"
+means = "A type with a fixed set of named values, like enum Size { SMALL, MEDIUM, LARGE }."
+lang = "java"

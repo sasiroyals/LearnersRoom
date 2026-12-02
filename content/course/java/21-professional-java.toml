@@ -7,3 +7,231 @@ level = "pro"
 book = "Effective Java, items 2, 17, 18 and 34"
 about = "Small, safe, well-shaped classes."
 planned = ["Immutable classes", "Records", "Enums", "The builder pattern", "Composition over inheritance"]
+
+[[lesson]]
+id = "java-immutable"
+name = "Immutable classes"
+title = "How do you make an object that can never change?"
+idea = "Make the class `final`, every field `private final`, set them in the constructor, and give no setters. To 'change' it, return a new object. Immutable objects are simple and safe to share."
+analogy = "A printed photo: to change it, you print a new one."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Money price = new Money(10);
+        Money more = price.plus(5);
+        System.out.println(price.amount() + " " + more.amount());
+    }
+}
+
+final class Money {
+    private final int amount;
+    Money(int amount) { this.amount = amount; }
+    int amount() { return amount; }
+
+    Money plus(int extra) {
+        return new Money(amount + extra);
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make 10.", "Make a new Money that is 5 more.", "Show both amounts.", "", "", "", "Money, which nobody can extend:", "Its amount, set once.", "When built, store the amount.", "Getter for the amount.", "", "plus: never change this one...", "    ...build a new Money instead.", "", ""]
+words = ["immutable", "final", "object"]
+recap = "plus did not touch price: it built a second Money object. Both stayed exactly as made, so no other code can ever surprise you by changing them. String works the same way."
+ask = [
+  {line = 4, q = "Will price change?", options = ["Yes, to 15", "No, plus makes a new Money"], answer = 1, why = "Immutable objects never change."},
+  {line = 5, q = "What will be printed?", options = ["10 15", "15 15"], answer = 0, why = "Two separate objects."},
+]
+
+[lesson.step."call.new Money.2"]
+talk = "A brand new Money for 15."
+who = "this"
+say = "To change an **immutable** value, make a new object."
+
+[lesson.check]
+q = "Which Java class is immutable?"
+code = '''
+// choose one'''
+options = ["String", "ArrayList"]
+answer = 0
+why = ["Right.", "Not quite. ArrayList changes in place."]
+
+[[lesson]]
+id = "java-record"
+name = "Records"
+title = "How do you write a data class in one line?"
+idea = "`record Point(int x, int y) { }` declares an immutable class. Java writes the constructor, the accessors `x()` and `y()`, equals, hashCode and toString for you."
+analogy = "A pre-printed form: you just list the boxes."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Point a = new Point(1, 2);
+        Point b = new Point(1, 2);
+        System.out.println(a + " " + a.x() + " " + a.equals(b));
+    }
+}
+
+record Point(int x, int y) { }
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Make a point.", "Make an equal point.", "Show it, its x, and whether they are equal.", "", "", "", "A record: a Point holds x and y."]
+words = ["record", "immutable"]
+recap = "One line gave us a full class: toString printed Point[x=1, y=2], x() read the field, and equals compared contents. Records are the modern choice for plain data."
+ask = [
+  {line = 5, q = "Will a.equals(b) be true?", options = ["true", "false"], answer = 0, why = "Records compare their fields."},
+  {line = 3, q = "Can you change a.x later?", options = ["Yes", "No, records are immutable"], answer = 1, why = "Record fields are final."},
+]
+
+[lesson.step.3]
+talk = "I point at a Point record."
+who = "a"
+say = "A **record**: fields, constructor and methods written for you."
+
+[lesson.check]
+q = "How do you read x from a record?"
+code = '''
+record P(int x) { }'''
+options = ["p.x()", "p.getX()"]
+answer = 0
+why = ["Right.", "Not quite. Records name accessors after the field."]
+
+[[lesson]]
+id = "java-enum"
+name = "Enums"
+title = "How do you limit a value to a fixed set of choices?"
+idea = "An `enum` lists every allowed value. A variable of that type can hold only one of them, so typos and impossible values cannot happen. Enums work well with switch."
+analogy = "Traffic lights: red, amber or green, and nothing else."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Size s = Size.MEDIUM;
+        int price = switch (s) {
+            case SMALL -> 2;
+            case MEDIUM -> 3;
+            case LARGE -> 4;
+        };
+        System.out.println(s + " costs " + price + ", " + Size.values().length + " sizes");
+    }
+}
+
+enum Size { SMALL, MEDIUM, LARGE }
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Choose MEDIUM.", "Pick a price by size:", "    Small: 2.", "    Medium: 3.", "    Large: 4.", "", "Show the size, price and how many sizes exist.", "", "", "", "The only sizes there are: SMALL, MEDIUM, LARGE."]
+words = ["enum", "condition"]
+recap = "s could only ever be one of the three sizes, so the switch covered every case without a default. values() lists all of them."
+ask = [
+  {line = 4, q = "What will price be?", options = ["2", "3", "4"], answer = 1, why = "s is MEDIUM."},
+  {line = 3, q = "Could s be Size.HUGE?", options = ["Yes", "No, it does not exist"], answer = 1, why = "Only the listed values exist."},
+]
+
+[lesson.step.3]
+talk = "I hold MEDIUM."
+who = "s"
+say = "An **enum** value: one of a fixed set."
+
+[lesson.check]
+q = "What is Size.values().length?"
+code = '''
+Size.values().length'''
+options = ["3", "1"]
+answer = 0
+why = ["Right.", "Not quite. values() lists all of them."]
+
+[[lesson]]
+id = "java-builder"
+name = "The builder pattern"
+title = "How do you build an object with many optional parts?"
+idea = "A builder collects settings one call at a time, each returning the builder so calls can be chained, and `build()` makes the final object. It is clearer than a constructor with many arguments."
+analogy = "Ordering a sandwich: bread, then filling, then sauce, then 'that's it'."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Pizza p = new Pizza.Builder()
+            .size("large")
+            .cheese(true)
+            .build();
+        System.out.println(p);
+    }
+}
+
+class Pizza {
+    private final String size;
+    private final boolean cheese;
+
+    private Pizza(Builder b) { size = b.size; cheese = b.cheese; }
+
+    public String toString() { return size + (cheese ? " with cheese" : ""); }
+
+    static class Builder {
+        private String size = "medium";
+        private boolean cheese = false;
+        Builder size(String s) { size = s; return this; }
+        Builder cheese(boolean c) { cheese = c; return this; }
+        Pizza build() { return new Pizza(this); }
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Start a pizza builder.", "    Set the size to large.", "    Add cheese.", "    Build the pizza.", "Show it.", "", "", "", "Blueprint for a Pizza:", "Its size, set once.", "Cheese or not, set once.", "", "Only the builder can make a Pizza: copy its settings.", "", "toString: describe the pizza.", "", "The Builder, inside Pizza:", "    Size, medium unless set.", "    No cheese unless set.", "    size: store it and hand back the builder.", "    cheese: store it and hand back the builder.", "    build: make the Pizza.", "", ""]
+words = ["object", "method", "immutable"]
+recap = "Each call changed the one Builder object and returned it, so the next call could follow with a dot. build() copied the settings into a new, immutable Pizza. The builder made the creation readable."
+ask = [
+  {line = 4, q = "What does size(\"large\") return?", options = ["The Pizza", "The same Builder"], answer = 1, why = "return this allows chaining."},
+  {line = 7, q = "What will be printed?", options = ["large with cheese", "medium"], answer = 0, why = "Both settings were changed."},
+]
+
+[lesson.step."call.build"]
+talk = "Time to make the real Pizza."
+who = "this"
+say = "build() turns the collected settings into the final object."
+
+[lesson.check]
+q = "Why does each builder method return this?"
+code = '''
+Builder size(String s) { size = s; return this; }'''
+options = ["So calls can be chained with dots", "Java requires it"]
+answer = 0
+why = ["Right.", "Not quite. It is a design choice."]
+
+[[lesson]]
+id = "java-composition"
+name = "Composition over inheritance"
+title = "Should a Car extend Engine, or have one?"
+idea = "Prefer 'has a' over 'is a' when the relationship is about parts. A Car holds an Engine field and passes work to it. You can swap the engine without changing what a Car is."
+analogy = "A laptop has a battery; it is not a kind of battery."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Car c = new Car(new Engine(150));
+        System.out.println(c.drive());
+    }
+}
+
+class Engine {
+    int hp;
+    Engine(int hp) { this.hp = hp; }
+    String start() { return "vroom " + hp; }
+}
+
+class Car {
+    private final Engine engine;
+    Car(Engine engine) { this.engine = engine; }
+    String drive() { return "Driving: " + engine.start(); }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build an engine and a car that holds it.", "Drive.", "", "", "", "Blueprint for an Engine:", "Its horsepower.", "When built, store it.", "start: vroom and the horsepower.", "", "", "Blueprint for a Car:", "It has an engine.", "When built, store the engine.", "drive: ask the engine to start.", ""]
+words = ["composition", "reference", "object"]
+recap = "The Car object has an arrow to the Engine object. drive() passed the work on to engine.start(): two frames, two objects. Car could take an ElectricEngine tomorrow without changing its own class."
+ask = [
+  {line = 17, q = "Is Car a kind of Engine?", options = ["Yes", "No, it has an Engine"], answer = 1, why = "It holds one in a field."},
+  {line = 11, q = "Which object is this in start()?", options = ["The Car", "The Engine"], answer = 1, why = "engine.start() is called on the engine."},
+]
+
+[lesson.step."call.start"]
+talk = "The car asked me to start."
+who = "this"
+say = "Car passes the job to its part: **composition**."
+
+[lesson.check]
+q = "Which fits composition?"
+code = '''
+// choose one'''
+options = ["class Library extends Book", "class Library { List<Book> books; }"]
+answer = 1
+why = ["Not quite. A library is not a book.", "Right. A library has books."]

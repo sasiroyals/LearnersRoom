@@ -7,3 +7,270 @@ level = "oop"
 book = "Head First Java, ch. 6 and 11"
 about = "Ready-made data structures: lists keep order, sets drop duplicates, maps find by key."
 planned = ["ArrayList", "ArrayList vs array", "HashMap", "HashSet", "Iterating a map", "Sorting a list"]
+
+[[lesson]]
+id = "java-arraylist"
+name = "ArrayList"
+title = "How do you keep a list that can grow?"
+idea = "`ArrayList<String> list = new ArrayList<>();` makes an empty list. `add` puts items at the end, `get(i)` reads one, `set(i, x)` replaces one, `remove(i)` takes one out, and `size()` counts them."
+analogy = "A train you can add carriages to and remove them from."
+code = '''
+import java.util.ArrayList;
+
+public class Main {
+    public static void main(String[] args) {
+        ArrayList<String> todo = new ArrayList<>();
+        todo.add("shop");
+        todo.add("cook");
+        todo.add("clean");
+        todo.set(1, "bake");
+        todo.remove(0);
+        System.out.println(todo + " " + todo.size() + " " + todo.get(0));
+    }
+}
+'''
+pseudo = ["Bring in ArrayList.", "", "The program's class, Main.", "The program starts here.", "Make an empty list of Strings.", "Add shop.", "Add cook.", "Add clean.", "Replace item 1 with bake.", "Remove item 0.", "Show the list, its size and item 0.", "", ""]
+words = ["ArrayList", "list", "index"]
+recap = "The list grew to 3 items, item 1 was replaced, and item 0 was removed, so everything shifted left: bake is now item 0. Unlike an array, an ArrayList changes size."
+ask = [
+  {line = 9, q = "Which item does set(1, \"bake\") replace?", options = ["shop", "cook"], answer = 1, why = "Index 1 is the second item."},
+  {line = 11, q = "What is todo.get(0) now?", options = ["shop", "bake"], answer = 1, why = "shop was removed and the rest moved left."},
+]
+
+[lesson.step.6]
+talk = "I hold one item: shop."
+who = "todo"
+say = "`add` puts the item at the end, and the list grows."
+
+[lesson.step.10]
+talk = "shop is gone; the others moved left."
+who = "todo"
+say = "`remove(0)` takes out the first item."
+
+[lesson.check]
+q = "What is list.size() after adding 3 and removing 1?"
+code = '''
+list.size()'''
+options = ["2", "3"]
+answer = 0
+why = ["Right.", "Not quite. remove shrinks the list."]
+
+[[lesson]]
+id = "java-list-vs-array"
+name = "ArrayList vs array"
+title = "When should you use an array, and when an ArrayList?"
+idea = "An array has a fixed size and can hold primitives directly (`int[]`). An ArrayList grows, but holds objects only, so ints are boxed into `Integer`. Use arrays for fixed sizes, ArrayLists when the count changes."
+analogy = "An egg box (fixed 6 cups) versus a shopping bag (fits as much as you put in)."
+code = '''
+import java.util.ArrayList;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] fixed = new int[3];
+        fixed[0] = 7;
+        ArrayList<Integer> grows = new ArrayList<>();
+        grows.add(7);
+        grows.add(8);
+        grows.add(9);
+        grows.add(10);
+        System.out.println(fixed.length + " " + grows.size());
+    }
+}
+'''
+pseudo = ["Bring in ArrayList.", "", "The program's class, Main.", "The program starts here.", "An array with exactly 3 int slots.", "Put 7 in slot 0.", "An empty list of Integers.", "Add 7.", "Add 8.", "Add 9.", "Add a 4th item; the list grows.", "Show the array's length and the list's size.", "", ""]
+words = ["ArrayList", "array", "primitive"]
+recap = "The array kept its 3 slots, with 0s where nothing was put. The list grew to 4. ArrayList<int> is not allowed; Java boxes each int into an Integer object for you."
+ask = [
+  {line = 11, q = "Can the list take a 4th item?", options = ["Yes, it grows", "No, it is full"], answer = 0, why = "ArrayLists grow as needed."},
+  {line = 12, q = "What will be printed?", options = ["3 4", "1 4"], answer = 0, why = "length counts all slots, filled or not."},
+]
+
+[lesson.step.5]
+talk = "I point at exactly 3 slots, forever."
+who = "fixed"
+say = "An array's size is fixed when it is made."
+
+[lesson.step.11]
+talk = "Now 4 items."
+who = "grows"
+say = "An ArrayList grows by itself."
+
+[lesson.check]
+q = "Which compiles?"
+code = '''
+// choose one'''
+options = ["ArrayList<int> a", "ArrayList<Integer> a"]
+answer = 1
+why = ["Not quite. Generics need object types.", "Right."]
+
+[[lesson]]
+id = "java-hashmap"
+name = "HashMap"
+title = "How do you look things up by name in Java?"
+idea = "`HashMap<String, Integer>` maps keys to values. `put(k, v)` adds or replaces, `get(k)` reads (null if missing), `getOrDefault(k, d)` gives d if missing, `containsKey(k)` checks."
+analogy = "A coat check: hand over a ticket (key), get your coat (value)."
+code = '''
+import java.util.HashMap;
+
+public class Main {
+    public static void main(String[] args) {
+        HashMap<String, Integer> stock = new HashMap<>();
+        stock.put("apples", 5);
+        stock.put("pears", 2);
+        stock.put("apples", 8);
+        int a = stock.get("apples");
+        int k = stock.getOrDefault("kiwis", 0);
+        System.out.println(a + " " + k + " " + stock.containsKey("pears"));
+    }
+}
+'''
+pseudo = ["Bring in HashMap.", "", "The program's class, Main.", "The program starts here.", "Make an empty map from names to counts.", "apples maps to 5.", "pears maps to 2.", "apples already exists: replace with 8.", "Look up apples.", "Look up kiwis, 0 if missing.", "Show the values and whether pears exists.", "", ""]
+words = ["HashMap", "key", "dictionary"]
+recap = "put with a new key added a pair; put with an existing key replaced the value. get found 8. kiwis was missing, so getOrDefault gave 0 instead of null."
+ask = [
+  {line = 8, q = "After this, how many pairs?", options = ["2", "3"], answer = 0, why = "Keys are unique; apples was replaced."},
+  {line = 10, q = "What would plain get(\"kiwis\") give?", options = ["0", "null"], answer = 1, why = "A missing key gives null."},
+]
+
+[lesson.step.8]
+talk = "apples changed from 5 to 8."
+who = "stock"
+say = "A key appears only once in a map."
+
+[lesson.check]
+q = "What does map.get(\"zzz\") return for a missing key?"
+code = '''
+map.get("zzz")'''
+options = ["null", "an exception"]
+answer = 0
+why = ["Right.", "Not quite. Java maps return null."]
+
+[[lesson]]
+id = "java-hashset"
+name = "HashSet"
+title = "How do you keep only unique values in Java?"
+idea = "A `HashSet` stores each value once. `add` returns false if the value was already there. `contains` checks membership fast."
+analogy = "A stamp collection: you do not keep two of the same stamp."
+code = '''
+import java.util.HashSet;
+
+public class Main {
+    public static void main(String[] args) {
+        HashSet<String> seen = new HashSet<>();
+        boolean a = seen.add("red");
+        boolean b = seen.add("blue");
+        boolean c = seen.add("red");
+        System.out.println(a + " " + c + " " + seen.size() + " " + seen.contains("blue"));
+    }
+}
+'''
+pseudo = ["Bring in HashSet.", "", "The program's class, Main.", "The program starts here.", "Make an empty set.", "Add red (new: true).", "Add blue (new: true).", "Add red again (already there: false).", "Show the results.", "", ""]
+words = ["set"]
+recap = "The second add of red returned false and changed nothing, so the set holds just 2 values. HashSets have no indexes and no guaranteed order."
+ask = [
+  {line = 8, q = "What will add(\"red\") return the second time?", options = ["true", "false"], answer = 1, why = "red is already in the set."},
+  {line = 9, q = "What is seen.size()?", options = ["2", "3"], answer = 0, why = "Duplicates are not stored."},
+]
+
+[lesson.step.8]
+talk = "I hold false: red was already there."
+who = "c"
+say = "A set keeps each value once."
+
+[lesson.check]
+q = "What is the size?"
+code = '''
+HashSet<Integer> s = new HashSet<>();
+s.add(1); s.add(1); s.add(2);'''
+options = ["2", "3"]
+answer = 0
+why = ["Right.", "Not quite. 1 is stored once."]
+
+[[lesson]]
+id = "java-map-loop"
+name = "Iterating a map"
+title = "How do you visit every key and value?"
+idea = "`for (var e : map.entrySet())` gives each pair; `e.getKey()` and `e.getValue()` read them. A `TreeMap` keeps keys sorted, so the order is predictable."
+analogy = "Reading a sorted index at the back of a book: each word with its page numbers."
+code = '''
+import java.util.Map;
+import java.util.TreeMap;
+
+public class Main {
+    public static void main(String[] args) {
+        Map<String, Integer> scores = new TreeMap<>();
+        scores.put("Cy", 8);
+        scores.put("Ann", 9);
+        scores.put("Bo", 7);
+        int total = 0;
+        for (Map.Entry<String, Integer> e : scores.entrySet()) {
+            System.out.println(e.getKey() + ": " + e.getValue());
+            total += e.getValue();
+        }
+        System.out.println("total " + total);
+    }
+}
+'''
+pseudo = ["Bring in Map.", "Bring in TreeMap.", "", "The program's class, Main.", "The program starts here.", "Make a sorted map.", "Cy scored 8.", "Ann scored 9.", "Bo scored 7.", "Start the total at 0.", "For each key-value pair e:", "    Show the name and score.", "    Add the score.", "", "Show the total.", "", ""]
+words = ["HashMap", "loop", "key"]
+recap = "The pairs were added Cy, Ann, Bo but visited Ann, Bo, Cy, because a TreeMap keeps its keys sorted. Each round, e held one pair. A HashMap would have no promised order."
+ask = [
+  {line = 12, visit = 1, q = "Which name comes first?", options = ["Cy", "Ann"], answer = 1, why = "TreeMap sorts the keys."},
+  {line = 15, q = "What will the total be?", options = ["24", "17"], answer = 0, why = "9 + 7 + 8."},
+]
+
+[lesson.step."12.1"]
+talk = "Printed: Ann: 9"
+who = "out"
+say = "The entries come out in key order."
+
+[lesson.check]
+q = "Which map keeps keys sorted?"
+code = '''
+Map<String, Integer> m = new ___<>();'''
+options = ["HashMap", "TreeMap"]
+answer = 1
+why = ["Not quite. HashMap has no order.", "Right."]
+
+[[lesson]]
+id = "java-sort-list"
+name = "Sorting a list"
+title = "How do you sort an ArrayList?"
+idea = "`Collections.sort(list)` sorts in place, smallest first. `list.sort(Comparator.reverseOrder())` sorts largest first. Strings sort alphabetically."
+analogy = "Lining up books on a shelf by height."
+code = '''
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+public class Main {
+    public static void main(String[] args) {
+        List<Integer> nums = new ArrayList<>(List.of(42, 7, 19, 3));
+        Collections.sort(nums);
+        System.out.println(nums);
+        nums.sort(Comparator.reverseOrder());
+        System.out.println(nums);
+    }
+}
+'''
+pseudo = ["Bring in ArrayList.", "Bring in Collections.", "Bring in Comparator.", "Bring in List.", "", "The program's class, Main.", "The program starts here.", "Make a list of four numbers.", "Sort it, smallest first.", "Show it.", "Sort it, largest first.", "Show it.", "", ""]
+words = ["ArrayList", "list"]
+recap = "Both sorts changed the same list object in place. First 3, 7, 19, 42; then reversed to 42, 19, 7, 3."
+ask = [
+  {line = 10, q = "What will be printed?", options = ["[3, 7, 19, 42]", "[42, 7, 19, 3]"], answer = 0, why = "Sorted smallest first."},
+  {line = 11, q = "Does sort make a new list?", options = ["Yes", "No, it sorts in place"], answer = 1, why = "The same list is rearranged."},
+]
+
+[lesson.step.9]
+talk = "My items are in order now."
+who = "nums"
+say = "`Collections.sort` rearranges the list in place."
+
+[lesson.check]
+q = "How are the Strings \"pear\", \"apple\", \"fig\" sorted?"
+code = '''
+Collections.sort(words);'''
+options = ["apple, fig, pear", "fig, pear, apple"]
+answer = 0
+why = ["Right. Alphabetical.", "Not quite. Not by length."]
