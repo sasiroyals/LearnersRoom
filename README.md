@@ -41,6 +41,8 @@ The JavaScript files share one scope and are joined in number order:
 | `10-auth.js` | log in and sign up pages, account menu, progress sync |
 | `11-boot.js` | language switching and start-up |
 | `12-design.js` | System Design mode: problem list, simulation player, interview walkthrough |
+| `13-play.js` | the System Design "Run it yourself" playground |
+| `14-home.js` | home page interactions: floating navigation, hero stage, workflow canvas, demos and use cases |
 
 ### Design in one paragraph
 

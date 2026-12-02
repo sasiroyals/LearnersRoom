@@ -39,17 +39,8 @@ function countUp(el, to){
 function renderHome(){
   const C = CURRICULUM[lang], B = BUILT[lang];
   const nLessons = ALL_LESSONS[lang].length;
-  const nTopics = C.filter(t=>(B[t.n]||[]).length).length;
-  const nPred = 3 + (lang==='py' ? Object.values(TL_LESSONS).reduce((n,l)=>n + (l.predict ? 1 : 0) + (l.variants||[]).length + (l.check ? 1 : 0), 0) : 0);
-  const nProb = lang==='py' ? Object.values(PROBLEMS).reduce((c,ps)=>c+ps.length,0) : 0;
-  const nSolved = lang==='py' ? Object.values(PROBLEMS).flat().filter(p=>isSolved(p.id)).length : 0;
-  const won = ALL_LESSONS[lang].filter(id=>hasTrophy(lang,id)).length;
-  const hc = $('#hero-count'); if(hc) hc.textContent = ALL_LESSONS.py.length;
-  const stats = Auth.user ? [[won,'trophies earned'],[nSolved,'problems solved'],[nLessons,L[lang].name+' lessons'],[nProb,'practice problems']]
-                          : [[nLessons,L[lang].name+' lessons'],[nTopics,'topics'],[nProb,'practice problems'],[nPred,'predictions to make']];
-  $('#home-stats').innerHTML = stats.map(([n,t])=>`<div class="stat"><b data-n="${n}">${n}</b><span>${esc(t)}</span></div>`).join('');
-  $('#home-stats').querySelectorAll('b[data-n]').forEach(b=> countUp(b, +b.dataset.n));
-  $('#home-lang').textContent = `${nLessons} ${L[lang].name} lessons across ${C.length} topics. Pick any topic to start, or switch language with the tabs at the top.`;
+  $('#home-lang').textContent = `${nLessons} ${L[lang].name} lessons across ${C.length} topics. Pick any topic to start.`;
+  document.querySelectorAll('#map-lang [data-lang]').forEach(b=> b.setAttribute('aria-selected', b.dataset.lang===lang));
   const levels = [...new Set(C.map(t=>t.level))];
   $('#home-levels').innerHTML = levels.map((lv,i)=>{
     const ts = C.filter(t=>t.level===lv);
@@ -69,31 +60,15 @@ function renderHome(){
   const last = store.get('cs.last.'+lang), cont = $('#home-continue');
   if(last && ALL_LESSONS[lang].includes(last)){ cont.hidden = false; cont.textContent = 'Continue: ' + lessonTitle(last); cont.onclick = ()=> goLesson(last); }
   else cont.hidden = true;
+  homeRefresh();
 }
 function goLesson(id){ setMode('lesson'); openLesson(id); }
 function goHome(){ setMode('home'); }
 $('#home-py').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
 $('#home-java').onclick = ()=>{ if(lang!=='java') setLang('java'); goLesson(firstLesson('java')); };
 $('#home-sd').onclick = ()=> setMode('design');
-$('#home-try').onclick = ()=> goLesson(firstLesson(lang));
-document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot; if(f==='practice'){ setMode('practice'); return; } if(f==='design'){ setMode('design'); return; } if(lang!==f) setLang(f); goLesson(firstLesson(f)); });
-
-/* The hero preview: three lines of aliasing.py, stepped once on load and then by hand. */
-(function demo(){
-  const win = $('#demo'); if(!win) return;
-  const SAY = ['Python builds a list holding 1 and 2, and the name a points at it.',
-               'b now points at the same list as a. No copy is made.',
-               'Python follows b to the list and adds 3. a sees it too, because it is the same list.'];
-  let k = 1, auto = null;
-  const show = n=>{ k = Math.max(1, Math.min(3, n)); win.dataset.step = k; $('#demo-n').textContent = k; $('#demo-say').textContent = SAY[k-1];
-    $('#demo-back').disabled = k===1; $('#demo-next').textContent = k<3 ? 'Run line '+(k+1) : 'Start over'; };
-  const stop = ()=>{ if(auto){ clearInterval(auto); auto = null; } };
-  $('#demo-next').onclick = ()=>{ stop(); show(k<3 ? k+1 : 1); };
-  $('#demo-back').onclick = ()=>{ stop(); show(k-1); };
-  show(RM ? 3 : 1);
-  if(!RM && 'IntersectionObserver' in window){
-    const io = new IntersectionObserver(es=>{ if(!es.some(e=>e.isIntersecting)) return; io.disconnect();
-      auto = setInterval(()=>{ if(k>=3) return stop(); show(k+1); }, 1800); });
-    io.observe(win);
-  }
-})();
+$('#home-try').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
+document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot;
+  if(f==='practice'){ setMode('practice'); return; } if(f==='design'){ setMode('design'); return; }
+  if(f==='blank'){ $('#pr-blank').click(); return; } if(f==='map'){ homeScrollTo('#map'); return; }
+  if(lang!==f) setLang(f); goLesson(firstLesson(f)); });
