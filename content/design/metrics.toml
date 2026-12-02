@@ -118,39 +118,125 @@ step = [
   {from="query", to="user", msg="graph", talk="Here is your graph.", say="Drawn instantly."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run monitoring like Datadog. Agents on every server send batches of metric points; they go through the stream into the time-series database, alert rules read the stream, and engineers query dashboards. Push the firehose up."
+rps = 10000
+flow = [
+  {name="Ingest a batch of points", share=0.9, path=["agent", "ingest", "kafka", "tsdb"]},
+  {name="Evaluate alert rules", share=0.05, path=["kafka", "alert", "pager"]},
+  {name="Dashboard query", share=0.05, path=["user", "query", "tsdb"]},
+]
+node = [
+  {id="ingest", n=2, cap=10000, ms=2},
+  {id="kafka", n=1, cap=60000},
+  {id="tsdb", n=2, cap=12000, ms=8},
+  {id="alert", n=1, cap=3000, ms=5},
+  {id="query", n=1, cap=1000, ms=30},
+  {id="pager", ms=100},
+]
+goal = [
+  {text="Ingest **40,000** batches a second with p95 under **200 ms**.", rps=40000, p95=200, err=1},
+  {text="Push the **time-series database** past 100%.", overload="tsdb", hold=2, win="Writes are the firehose. Shard the TSDB by metric series, compress points, and downsample old data."},
+  {text="An incident, everyone opens dashboards: **120,000** a second with under **1%** errors.", rps=120000, err=1, win="During incidents both ingest and queries spike, which is exactly when monitoring must not fall over."},
+  {text="At **60,000** a second, **kill a server** and keep errors under **1%**.", rps=60000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on collecting, graphing and alerting, and how long data is kept at what detail."
-functional = ["Servers send metrics (name, tags, value, time).", "Users can graph metrics over a time range, filtered and grouped by tags.", "Users can set alert rules and get paged when they fire."]
-nonfunctional = ["Ingest hundreds of thousands to millions of points a second.", "Alerts fire within about a minute.", "Dashboards load in about a second.", "Keep raw data for days and summaries for a year or more."]
-out = ["Logs and traces, beyond a mention.", "Anomaly detection with machine learning."]
-numbers = ["10,000 servers × 300 metrics ÷ 10 s = 300,000 points a second, about 26 billion a day.", "At around 2 bytes a point after compression, that is roughly 50 GB a day raw. Rollups shrink older data by 100 times or more."]
+intro = "This is Datadog or Prometheus at scale. Writes are a firehose of tiny points; reads are dashboards over time ranges; alerts must fire quickly. Retention is where the money goes."
+questions = [
+  {q="How many servers and metrics?", a="About 100,000 servers, each sending about 100 metrics every 10 seconds."},
+  {q="How fast must alerts fire?", a="Within about a minute."},
+  {q="How long do we keep data?", a="Raw for 15 days, then 1-minute and 1-hour summaries for a year."},
+  {q="Push or pull?", a="Agents push to us."},
+  {q="Logs and traces too?", a="No, numeric metrics only."},
+]
+functional = [
+  "Servers send metrics (name, tags, value, time).",
+  "Engineers query and graph metrics over time ranges.",
+  "Alerts fire when a rule is broken (for example error rate above 5% for 5 minutes).",
+]
+nfr = [
+  {need="Ingest", target="About 1 million points a second", drives="Batched writes through Kafka into a time-series database built for appends."},
+  {need="Alert speed", target="Within about 1 minute", drives="Alert evaluators read the stream (or query recent data) every 30 seconds."},
+  {need="Query speed", target="Dashboards in about 1 second", drives="Downsampled rollups for long ranges; queries never scan raw data for a month."},
+  {need="Cost", target="A year of data at sensible cost", drives="Compression (about 1.5 bytes a point) and downsampling; old data on cheap storage."},
+  {need="Reliability", target="Monitoring stays up during incidents", drives="Kafka buffers spikes; ingest and query paths scale separately."},
+]
+out = [
+  "Logs and tracing.",
+  "Anomaly detection with machine learning.",
+]
+capacity = [
+  {q="How many points per second?", calc="100,000 servers × 100 metrics ÷ 10 s = 1,000,000 points a second.", result="1 million points a second."},
+  {q="How many requests is that?", calc="Each agent batches its 100 points into one request every 10 s.\n100,000 ÷ 10 = 10,000 requests a second.", result="Only 10,000 requests a second thanks to batching."},
+  {q="How much raw storage?", calc="1 M points a second × 86,400 = 86 billion points a day.\nCompressed to about 1.5 bytes a point ≈ 130 GB a day. 15 days ≈ 2 TB.", result="About 2 TB of raw data at any time."},
+  {q="And rollups for a year?", calc="1-minute rollups are 6 times fewer points than 10-second raw: about 22 GB a day × 365 ≈ 8 TB.\n1-hour rollups are tiny.", result="About 8 TB for a year of 1-minute data."},
+  {q="How many series?", calc="100,000 servers × 100 metrics = 10 million series (more with extra tags).", result="About 10 million series: tag explosion (for example a user ID tag) is the classic danger."},
+]
+numbers = [
+  "Batching turns 1 million points into 10,000 requests.",
+  "Compression and downsampling decide the cost of a year of data.",
+]
 
 [[walk.entities]]
 name = "Series"
-fields = "metric name + tags (host, service, route)"
-why = "Each unique combination is one series. Too many tag values (like user IDs) explode the number of series."
+why = "A metric name plus a set of tags. Each series is stored as its own stream of points."
+field = [
+  {name="series_id", type="hash of name + sorted tags", note=""},
+  {name="name", type="text", note="`http.requests`."},
+  {name="tags", type="map", note="`{host: web-12, status: 500}`. Too many distinct tag values = too many series."},
+]
+
 [[walk.entities]]
 name = "Point"
-fields = "series_id, timestamp, value"
+field = [
+  {name="series_id", type="hash", note=""},
+  {name="ts", type="timestamp (seconds)", note="Delta-encoded inside a block."},
+  {name="value", type="float64", note="XOR-compressed (Gorilla encoding)."},
+]
+
 [[walk.entities]]
-name = "AlertRule"
-fields = "query, threshold, duration, who to page"
+name = "Alert rule"
+field = [
+  {name="id", type="bigint", note=""},
+  {name="query", type="text", note="`avg(error_rate{service=checkout}) > 0.05`."},
+  {name="for", type="duration", note="Must be true for 5 minutes before firing."},
+  {name="notify", type="text", note="On-call rotation."},
+]
+
+[walk.store]
+pick = "Kafka for ingest, a time-series database (VictoriaMetrics, M3 or Prometheus-style blocks) sharded by series, object storage for old blocks"
+why = "Time-series databases store points per series in compressed blocks, so appends are cheap and range reads are fast. Kafka absorbs spikes and lets alerting and storage read the same stream."
+code = """# query: error rate for checkout over the last hour, 1-minute steps
+sum(rate(http_requests_total{service="checkout", status=~"5.."}[1m]))
+  /
+sum(rate(http_requests_total{service="checkout"}[1m]))"""
 
 [[walk.api]]
 method = "POST"
-path = "/ingest"
-body = "[{ \"metric\": \"cpu\", \"tags\": {...}, \"value\": 64, \"ts\": ... }]"
-returns = "202"
+path = "/v1/series"
+auth = "Agent API key."
+body = "{ \"series\": [ { \"metric\": \"cpu.user\", \"tags\": { \"host\": \"web-12\" }, \"points\": [[1764620100, 0.42]] }, … ] }"
+returns = "202 Accepted"
+errors = [{code="413", when="Batch too large."}, {code="429", when="Over the account's series limit."}]
+note = "Agents batch about 100 points per request and retry with backoff."
+
 [[walk.api]]
 method = "GET"
-path = "/query?q=&from=&to="
-returns = "[{ series, points }]"
+path = "/v1/query?q=avg:cpu.user{service:web}&from=now-1h&to=now&step=60"
+auth = "Signed-in engineer."
+returns = "200 OK"
+response = "{ \"series\": [ { \"tags\": { \"service\": \"web\" }, \"points\": [[1764616500, 0.38], …] } ] }"
+note = "The step picks raw, 1-minute or 1-hour data automatically."
+
 [[walk.api]]
 method = "POST"
-path = "/alerts"
-body = "{ \"query\": \"...\", \"above\": 5, \"for\": \"5m\" }"
-returns = "AlertRule"
+path = "/v1/alerts"
+auth = "Signed-in engineer."
+body = "{ \"query\": \"avg(error_rate{service=checkout}) > 0.05\", \"for\": \"5m\", \"notify\": \"checkout-oncall\" }"
+returns = "201 Created"
 
 [[walk.hld]]
 title = "Batch, buffer, store"
@@ -197,6 +283,24 @@ name = "Evaluate on the stream, with duration windows"
 text = "Evaluators consume the stream, partitioned by series, keep small state per rule, and fire only after the condition lasts. Alert on missing data too, so a dead server is noticed."
 sim = "alert"
 
+[[walk.tradeoffs]]
+choice = "Storage"
+pick = "A time-series database with compressed blocks"
+over = "A general SQL database"
+why = "About 1.5 bytes a point instead of 50 or more, and fast range scans per series."
+
+[[walk.tradeoffs]]
+choice = "Old data"
+pick = "Downsample to 1-minute and 1-hour rollups"
+over = "Keep raw data for a year"
+why = "A year of raw data would be about 50 TB; rollups are about 8 TB and make long dashboards fast. The cost: no 10-second detail for old incidents."
+
+[[walk.tradeoffs]]
+choice = "Ingest"
+pick = "Agents push in batches through Kafka"
+over = "Pulling from every server"
+why = "Batching and a buffer survive spikes and restarts of the database. Pulling (Prometheus style) is simpler at small scale."
+
 [walk.say]
 traps = ["One row per point in a normal database.", "Keeping full detail forever.", "Tags with unbounded values like user IDs.", "Alerting on single spikes."]
 [[walk.say.plan]]
@@ -227,3 +331,23 @@ a = "Run a small, separate watcher that checks the monitoring pipeline and pages
 [[walk.say.follow]]
 q = "How do you handle a server sending old data late?"
 a = "Accept points within a time window and write them into the right block; rollups for that period are recomputed or corrected."
+
+[[walk.say.strong]]
+weak = "We store each metric value in a database."
+strong = "A million points a second are batched into 10,000 requests, buffered in Kafka, and written to a TSDB that compresses points to about 1.5 bytes each. Raw data lives 15 days, then 1-minute and 1-hour rollups take over."
+
+[[walk.say.strong]]
+weak = "We check alert rules periodically."
+strong = "Evaluators run each rule every 30 seconds over recent data and only fire after the condition holds for its `for` duration, which avoids paging people for a single spike."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Agents, ingest, a time-series store, dashboards and alert rules."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Batching and buffering, compression and rollups with numbers, alert evaluation timing, and series cardinality."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers high-cardinality defences, multi-tenant isolation, monitoring the monitoring, and long-term storage on object storage."

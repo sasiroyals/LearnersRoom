@@ -119,34 +119,128 @@ step = [
   {from="gw", to="p2", msg="sync", talk="Here is what you missed.", say="Bea is back in the game.", data={p2="2. Nf3 … your move (3:30)"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run online chess. Most traffic is moves: the game server checks each one, updates the clock, saves it and sends it to the opponent. The rest is players looking for an opponent. Push the traffic on a weekend evening."
+rps = 3000
+flow = [
+  {name="Make a move", share=0.85, path=["p1", "gw", "game", "db"]},
+  {name="Find an opponent", share=0.15, path=["p1", "gw", "match", "pool"]},
+]
+node = [
+  {id="gw", n=2, cap=20000},
+  {id="game", n=2, cap=4000, ms=2},
+  {id="db", n=1, cap=6000},
+  {id="match", n=1, cap=2000},
+  {id="pool", n=1, cap=80000},
+]
+goal = [
+  {text="Handle **15,000** requests a second with p95 under **120 ms**.", rps=15000, p95=120, err=1},
+  {text="Push the **games database** past 100%.", overload="db", hold=2, win="Every move is saved. Keep live games in the game server's memory, append moves to a log, and write the full game at the end."},
+  {text="A world championship final: **60,000** a second with under **1%** errors.", rps=60000, err=1},
+  {text="At **30,000** a second, **kill a server** and keep errors under **1%**.", rps=30000, killed=true, err=1, win="Games on a dead server are rebuilt from their saved moves on another server, and both players reconnect."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on matchmaking, live games with clocks, and reconnection. Ask about spectators and time controls."
-functional = ["Players can find an opponent of similar rating for a chosen time control.", "Players make moves that the opponent sees in real time, with a chess clock.", "Players can reconnect to a game in progress.", "Finished games are saved with their result, and ratings update."]
-nonfunctional = ["Moves arrive in under about 200 ms.", "The server enforces the rules and the clock; no cheating by modified apps.", "Scale to millions of games a day and about 100,000 at once."]
-out = ["Cheat detection by engine analysis, beyond a mention.", "Tournaments and puzzles."]
-numbers = ["100,000 live games with a move every few seconds is tens of thousands of messages a second: easy for in-memory game servers.", "A game is tiny: maybe 80 moves of a few bytes each."]
+intro = "This is Chess.com or Lichess. The server is the referee: it checks moves and runs the clock, because a modified app cannot be trusted. Ask about matchmaking and time controls."
+questions = [
+  {q="How are opponents found?", a="By rating: similar skill, within a range that widens the longer you wait."},
+  {q="Which time controls?", a="Bullet (1 minute) to classical (30 minutes)."},
+  {q="Who decides if a move is legal and how much time is left?", a="The server. Clients can display, never decide."},
+  {q="What if someone disconnects?", a="They can reconnect and continue; their clock keeps running."},
+  {q="How many games?", a="Millions a day; about 100,000 at once at peak."},
+]
+functional = [
+  "Players can ask for a game and be matched with an opponent of similar rating.",
+  "Players make moves and see the opponent's moves live, with clocks.",
+  "Finished games are saved, and ratings are updated.",
+]
+nfr = [
+  {need="Low latency", target="Moves delivered in under 200 ms", drives="WebSockets to the game server that owns the game."},
+  {need="Fair play", target="Rules and clocks enforced by the server", drives="The game server validates every move and timestamps it; clients only display."},
+  {need="Fair clocks", target="Network lag does not cost players time", drives="Clock charged from when the server received the move, with lag compensation."},
+  {need="Recovery", target="A crashed server does not lose games", drives="Each move appended to a durable log; another server rebuilds the game."},
+  {need="Fast matching", target="Most players matched within 10 seconds", drives="A waiting pool per time control sorted by rating; range widens over time."},
+]
+out = [
+  "Cheat detection by engine analysis, beyond a mention.",
+  "Tournaments and spectating at scale.",
+  "Chat.",
+]
+capacity = [
+  {q="How many moves per second?", calc="100,000 games at once; one move every 5 seconds per game on average.\n100,000 ÷ 5 = 20,000 moves a second.", result="About 20,000 moves a second at peak."},
+  {q="How many game servers?", calc="One server handles about 5,000 games (10,000 connections).\n100,000 ÷ 5,000 = 20 servers.", result="About 20 game servers, plus spares."},
+  {q="How much storage?", calc="5 million games a day × 40 moves × 10 bytes = 2 GB a day of moves.\nPlus metadata: about 3 GB a day, 1 TB a year.", result="About 1 TB a year: easy."},
+  {q="How many matchmaking requests?", calc="5 million games a day = 10 million players looking ÷ 86,400 ≈ 120 a second, peaks 5 times: 600.", result="About 600 matchmaking requests a second at peak."},
+]
+numbers = [
+  "Per move the work is tiny; the challenge is latency and keeping one authoritative state per game.",
+  "Storage is small; durability of live games is what matters.",
+]
 
 [[walk.entities]]
 name = "Game"
-fields = "id, white, black, time_control, moves, clocks, status, result"
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="white_id, black_id", type="bigint", note=""},
+  {name="time_control", type="text", note="`3+2` (3 minutes, 2 seconds added per move)."},
+  {name="fen", type="text", note="Current position in standard notation."},
+  {name="white_ms, black_ms", type="int", note="Time left."},
+  {name="status", type="enum: playing, white_won, black_won, draw, aborted", note=""},
+  {name="server_id", type="text", note="Which game server owns it now."},
+]
+
+[[walk.entities]]
+name = "Move"
+field = [
+  {name="game_id", type="uuid", note=""},
+  {name="ply", type="int", note="Move number (half-moves)."},
+  {name="uci", type="text", note="`e2e4`."},
+  {name="server_ts", type="timestamp (ms)", note="When the server accepted it: the clock uses this."},
+]
+
 [[walk.entities]]
 name = "Player"
-fields = "id, rating"
-[[walk.entities]]
-name = "QueueEntry"
-fields = "player_id, rating, time_control, joined_at"
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="rating", type="int per time control", note="Elo or Glicko; updated after each game."},
+]
+
+[walk.store]
+pick = "Game state in the game server's memory, moves appended to Redis Streams or Kafka, finished games in PostgreSQL"
+why = "Live games need microsecond access and one owner. Appending each move durably lets another server rebuild a game. Finished games are small rows for history and ratings."
+code = """// game server on a move
+if game.turn != player: reject
+if !rules.isLegal(game.fen, move): reject
+elapsed = now - game.last_move_ts
+game.clock[player] -= elapsed; if game.clock[player] <= 0: flag(player)
+append(moves_log, {game, ply, move, now}); broadcast(game, move)"""
 
 [[walk.api]]
 method = "POST"
-path = "/matchmaking"
-body = "{ \"time_control\": \"5+0\" }"
-returns = "202 (game arrives over the socket)"
+path = "/v1/seek"
+auth = "Signed-in player."
+body = "{ \"time_control\": \"3+2\", \"rated\": true }"
+returns = "202 Accepted"
+response = "{ \"seek_id\": \"s_5\" }"
+note = "When matched, the player's socket receives `{ \"type\": \"start\", \"game_id\": \"g_9\", \"color\": \"white\" }`."
+
 [[walk.api]]
 method = "WS"
-path = "/games/{id}"
-body = "send: { move, ply }"
-returns = "receive: { move, clocks } or { error }"
+path = "move"
+auth = "The player whose turn it is."
+body = "{ \"type\": \"move\", \"game_id\": \"g_9\", \"ply\": 23, \"uci\": \"e7e5\" }"
+response = "{ \"type\": \"move\", \"ply\": 23, \"uci\": \"e7e5\", \"white_ms\": 152340, \"black_ms\": 148020 }"
+errors = [{code="400", when="Illegal move or not your turn (sent as an error frame)."}]
+note = "`ply` makes a resent move harmless: the server ignores a ply it already has."
+
+[[walk.api]]
+method = "GET"
+path = "/v1/games/{id}"
+auth = "Anyone."
+returns = "200 OK"
+response = "{ \"id\": \"g_9\", \"moves\": [\"e2e4\", \"e7e5\", …], \"result\": \"1-0\" }"
 
 [[walk.hld]]
 title = "Match by rating"
@@ -193,6 +287,24 @@ name = "Sorted set by rating, widening window"
 text = "Query a rating range around the player; widen it the longer they wait. Remove both players atomically when paired."
 sim = "match"
 
+[[walk.tradeoffs]]
+choice = "Who decides"
+pick = "Authoritative server"
+over = "Trusting the clients"
+why = "A modified app could make illegal moves or stop its clock. The server checks every move; the cost is one network round trip per move."
+
+[[walk.tradeoffs]]
+choice = "Live game state"
+pick = "In memory on one game server, with a durable move log"
+over = "Reading and writing the database on every move"
+why = "Moves are handled in microseconds; the log makes a crash recoverable. The cost: routing each game to its server."
+
+[[walk.tradeoffs]]
+choice = "Matching"
+pick = "Rating range that widens while waiting"
+over = "Exact rating match"
+why = "Fast matches for everyone, closer matches for those in busy rating bands."
+
 [walk.say]
 traps = ["Trusting moves or clocks from the app.", "Polling for the opponent's move.", "Forgetting reconnection."]
 [[walk.say.plan]]
@@ -223,3 +335,23 @@ a = "Publish each move to a channel for the game; spectators subscribe through t
 [[walk.say.follow]]
 q = "How do you account for network delay on the clock?"
 a = "Measure each player's round-trip time and do not charge them for the network part, within limits (often called lag compensation)."
+
+[[walk.say.strong]]
+weak = "Players send moves to each other."
+strong = "Moves go to the game server that owns the game. It checks legality, charges the clock from its own timestamps, appends the move to a durable log, then sends it to both players."
+
+[[walk.say.strong]]
+weak = "We match players with similar ratings."
+strong = "Seeks wait in a pool per time control sorted by rating; every second the allowed gap widens, say ±50 then ±100, so most players match within 10 seconds."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Matchmaking, WebSockets for moves, server-side validation."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Authoritative clocks with lag handling, one owner per game with a move log for recovery, and widening-range matchmaking."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers cheat detection pipelines, spectators at scale, region placement for latency, and rating system choices."

@@ -103,37 +103,141 @@ step = [
   {from="runner", to="db", msg="s502: Time Limit Exceeded", talk="Verdict: Time Limit Exceeded.", say="Recorded like any other failure.", data={db="s502: TLE"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "A contest has just started. Coders submit solutions, which wait in a queue for a sandbox, and everyone keeps checking their result and the leaderboard. Each sandbox run takes a second or two. Push the traffic and see how many sandboxes you need."
+rps = 500
+flow = [
+  {name="Submit a solution", share=0.2, path=["user", "api", "q", "runner", "sandbox"]},
+  {name="Check my result", share=0.5, path=["user", "api", "db"]},
+  {name="View the leaderboard", share=0.3, path=["user", "api", "lb"]},
+]
+node = [
+  {id="api", n=2, cap=3000},
+  {id="db", n=1, cap=5000},
+  {id="q", n=1, cap=20000},
+  {id="runner", n=2, cap=300, ms=10},
+  {id="sandbox", n=4, cap=40, ms=1500, cost=300},
+  {id="lb", n=1, cap=80000},
+]
+goal = [
+  {text="Handle **1,000** requests a second (200 submissions) with every verdict in under **4 s**.", rps=1000, p95=4000, err=1, win="Each sandbox machine runs about 40 short jobs a second. Submissions decide the size of the fleet."},
+  {text="Contest peak: **2,500** requests a second with under **1%** errors.", rps=2500, err=1},
+  {text="At **2,000** a second, **kill a server** and keep errors under **1%**.", rps=2000, killed=true, err=1},
+  {text="Handle **2,000** a second, verdicts under **4 s**, for under **$9,000** a month.", rps=2000, p95=4000, err=1, cost=9000, win="Between contests you can scale the sandboxes back down: they are most of the cost."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on viewing problems, submitting code in several languages, getting a verdict, and contest leaderboards."
-functional = ["Users can view problems and submit solutions in several languages.", "Users get a verdict (Accepted, Wrong Answer, Time Limit Exceeded, error) within a few seconds.", "During a contest, users see a live leaderboard."]
-nonfunctional = ["Security: submitted code can never affect the system or other users.", "Verdicts in a few seconds even at contest peaks.", "Scale to 100,000 contestants, with bursts of thousands of submissions a minute."]
-out = ["Plagiarism detection, beyond a mention.", "Writing the problems."]
-numbers = ["100,000 contestants submitting on average once every 5 minutes is about 330 submissions a second at peak.", "Each run takes a few seconds of CPU, so we need on the order of a thousand sandboxes at once during a big contest."]
+intro = "This is LeetCode with contests. The two things interviewers care about: running strangers' code safely, and absorbing the burst when a contest starts."
+questions = [
+  {q="Which languages?", a="About ten: Python, Java, C++, JavaScript and so on."},
+  {q="How fast must a verdict come back?", a="Within a few seconds, even at contest peaks."},
+  {q="How big are contests?", a="Up to 100,000 contestants in one contest."},
+  {q="How live is the leaderboard?", a="Updated within a few seconds of an accepted solution."},
+  {q="Can users see the test cases?", a="No, tests are hidden; we show the first failing case only for practice problems."},
+]
+functional = [
+  "Users can view problems and submit solutions in several languages.",
+  "Users get a verdict (Accepted, Wrong Answer, Time Limit Exceeded, error) within a few seconds.",
+  "During a contest, users see a live leaderboard.",
+]
+nfr = [
+  {need="Security", target="Submitted code can never reach our systems, the network or other users", drives="Each run in a throwaway sandbox (micro-VM or locked-down container) with no network, CPU and memory limits, and a time limit."},
+  {need="Fast verdicts", target="Under 5 seconds at p95, even at contest peaks", drives="A queue in front of an autoscaled pool of judge workers, pre-warmed before big contests."},
+  {need="Fair limits", target="Same time limit regardless of machine load", drives="Measure CPU time, not wall time, and keep one run per CPU core."},
+  {need="Live leaderboard", target="Updates within a few seconds", drives="A Redis sorted set per contest, updated by the judge."},
+  {need="Durability", target="Never lose a submission", drives="Saved to the database before it is queued; the queue retries if a worker dies."},
+]
+out = [
+  "Plagiarism detection.",
+  "Writing problems and test cases (an admin tool).",
+  "Discussion forums.",
+]
+capacity = [
+  {q="How many submissions per second at a contest peak?", calc="100,000 contestants, each submits about once every 5 minutes.\n100,000 ÷ 300 s ≈ 330 submissions a second.\nThe first minutes are busier: say 2 times, about 660.", result="About 330 submissions a second, up to about 600 in the first minutes."},
+  {q="How many sandboxes at once?", calc="Each run takes about 2 seconds of CPU (all tests).\nRuns in progress at once = arrival rate × time = 330 × 2 = 660.\nOne CPU core per run, so about 660 cores; with headroom, 1,000.", result="About 1,000 cores of sandboxes during a big contest, almost none between contests: perfect for autoscaling."},
+  {q="How many result checks?", calc="Each coder checks their result about once a second while waiting (polling), say 2,000 waiting at once.\nPlus leaderboard views: 100,000 users refreshing every 30 s ≈ 3,300 a second.", result="A few thousand cheap reads a second; caches handle them."},
+  {q="How much storage?", calc="1 million submissions a day × 5 KB of code = 5 GB a day.\n5 GB × 365 ≈ 1.8 TB a year.", result="About 2 TB a year: one database with archiving is enough."},
+]
+numbers = [
+  "Load is spiky: near zero, then about 1,000 cores during a contest. Pre-warm the pool before a contest starts.",
+  "The sandbox is both the security boundary and the main cost.",
+]
 
 [[walk.entities]]
 name = "Problem"
-fields = "id, statement, limits, test_cases (stored privately)"
+field = [
+  {name="id", type="text, primary key", note="`two-sum`."},
+  {name="statement", type="markdown", note=""},
+  {name="time_limit_ms, memory_mb", type="int", note="Per test."},
+  {name="tests_key", type="text", note="Where the hidden tests live in private storage; never sent to users."},
+]
+
 [[walk.entities]]
 name = "Submission"
-fields = "id, user_id, problem_id, lang, code, status, verdict, runtime"
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="user_id, problem_id, contest_id", type="bigint, text, bigint (nullable)", note=""},
+  {name="lang", type="text", note="Picks the sandbox image."},
+  {name="code", type="text, up to 64 KB", note=""},
+  {name="status", type="enum: queued, running, done", note=""},
+  {name="verdict", type="enum: AC, WA, TLE, MLE, RE, CE", note="Accepted, wrong answer, time limit, memory limit, runtime error, compile error."},
+  {name="runtime_ms", type="int", note=""},
+]
+
 [[walk.entities]]
 name = "Contest"
-fields = "id, problems, start, end"
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="problems", type="list of text", note=""},
+  {name="starts_at, ends_at", type="timestamp", note="Used to pre-warm sandboxes."},
+]
+
+[[walk.entities]]
+name = "Leaderboard (Redis)"
+why = "A sorted set per contest: score encodes problems solved and penalty time."
+field = [
+  {name="lb:{contest_id}", type="sorted set, member = user_id", note="`ZADD` on accept, `ZREVRANGE 0 49` for the top 50, `ZREVRANK` for my rank."},
+]
+
+[walk.store]
+pick = "PostgreSQL for problems and submissions, SQS or Kafka for the judge queue, Redis for leaderboards, S3 for hidden tests"
+why = "Submissions are modest in volume and need simple queries (`my submissions`), so a relational database fits. A queue absorbs the contest burst. Sorted sets give rank queries in milliseconds."
+code = """-- score: more solved first, then less penalty
+score = solved * 1_000_000 - penalty_seconds
+ZADD lb:42 3999100 ava
+ZREVRANGE lb:42 0 49 WITHSCORES"""
 
 [[walk.api]]
 method = "POST"
-path = "/submissions"
-body = "{ \"problem\": \"...\", \"lang\": \"python\", \"code\": \"...\" }"
-returns = "{ submission_id }"
+path = "/v1/submissions"
+auth = "Signed-in user. Rate limited, for example 1 submission every 10 seconds per problem."
+body = "{ \"problem\": \"two-sum\", \"lang\": \"python\", \"code\": \"def solve(nums, t): …\" }"
+returns = "202 Accepted"
+response = "{ \"submission_id\": 9013, \"status\": \"queued\" }"
+errors = [
+  {code="400", when="Unknown language or empty code."},
+  {code="413", when="Code bigger than 64 KB."},
+  {code="429", when="Submitting too often."},
+]
+note = "202 means `accepted for judging, not judged yet`. The code is saved, then queued."
+
 [[walk.api]]
 method = "GET"
-path = "/submissions/{id}"
-returns = "{ status, verdict }"
+path = "/v1/submissions/{id}"
+auth = "The submitter."
+returns = "200 OK"
+response = "{ \"status\": \"done\", \"verdict\": \"WA\", \"failed_test\": 7, \"runtime_ms\": 84 }"
+note = "Polled every second or so; a WebSocket push is an upgrade."
+
 [[walk.api]]
 method = "GET"
-path = "/contests/{id}/leaderboard?top=50"
-returns = "[{ user, solved, penalty }]"
+path = "/v1/contests/{id}/leaderboard?top=50"
+auth = "Anyone in the contest."
+returns = "200 OK"
+response = "{\n  \"top\": [ { \"rank\": 1, \"user\": \"ava\", \"solved\": 4, \"penalty\": \"0:52:10\" } ],\n  \"me\": { \"rank\": 1840 }\n}"
+note = "Cached for a couple of seconds."
 
 [[walk.hld]]
 title = "Save, queue, judge"
@@ -187,6 +291,24 @@ grade = "Good"
 name = "SSE or WebSocket"
 text = "Push the verdict the moment it is ready; nicer, but more connections to manage."
 
+[[walk.tradeoffs]]
+choice = "Sandbox"
+pick = "Micro-VMs (Firecracker) or gVisor"
+over = "Plain Docker containers"
+why = "A container shares the host kernel, so one kernel bug can escape. Micro-VMs give a real boundary and still start in about 125 ms. The cost is a little more memory per run."
+
+[[walk.tradeoffs]]
+choice = "Handling the burst"
+pick = "Queue plus autoscaled, pre-warmed workers"
+over = "Judge inside the request"
+why = "The queue keeps submissions safe while workers catch up, and a contest start is known in advance, so we scale up before it. The cost: a verdict may wait a few seconds in the queue."
+
+[[walk.tradeoffs]]
+choice = "Getting the verdict to the user"
+pick = "Polling every second, upgrade to WebSocket later"
+over = "WebSocket from day one"
+why = "Polling is simple and the reads are cheap. A socket gives instant results with fewer requests, at the cost of connection management."
+
 [walk.say]
 traps = ["Running user code without a sandbox.", "Putting expected outputs where the code can read them.", "Judging inside the HTTP request."]
 [[walk.say.plan]]
@@ -217,3 +339,23 @@ a = "Run on identical worker machines, measure CPU time rather than wall time, a
 [[walk.say.follow]]
 q = "How do you freeze the leaderboard in the last hour?"
 a = "Keep updating the real sorted set but serve a snapshot taken at freeze time, then reveal the real one at the end."
+
+[[walk.say.strong]]
+weak = "We run the code in Docker."
+strong = "Each run gets a fresh Firecracker micro-VM with no network, a read-only filesystem, and CPU, memory and time limits; it is thrown away after. Containers alone share the kernel, which is too thin a wall for hostile code."
+
+[[walk.say.strong]]
+weak = "We will scale up the workers when needed."
+strong = "At 330 submissions a second and 2 seconds each, about 660 runs are in progress at once. Contests are scheduled, so we pre-warm about 1,000 cores five minutes before the start and scale down afterwards."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Queue and workers for judging, isolating code in containers, polling for results."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Strong sandboxing with clear limits, sizing the worker pool with numbers, pre-warming for contests, and a sorted-set leaderboard."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers fairness of time limits across machines, retries for crashed workers without double results, test data security, and the cost of idle capacity."

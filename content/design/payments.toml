@@ -116,41 +116,138 @@ step = [
   {from="shop", to="hooks", msg="200", talk="Got it, thanks.", say="Delivered.", data={hooks="evt_51: delivered"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a payment service like Stripe. Shops send charges; we save each payment, ask the card network (slow), write the ledger, and tell the shop by webhook. Push the traffic as Black Friday starts."
+rps = 1000
+flow = [
+  {name="Charge the card", share=0.35, path=["shop", "api", "bank"]},
+  {name="Save the payment", share=0.3, path=["shop", "api", "db"]},
+  {name="Write the ledger", share=0.25, path=["shop", "api", "ledger"]},
+  {name="Send the webhook", share=0.1, path=["api", "hooks", "shop"]},
+]
+node = [
+  {id="api", n=2, cap=2000, ms=3},
+  {id="db", n=1, cap=3000, ms=6},
+  {id="ledger", n=1, cap=3000, ms=6},
+  {id="hooks", n=1, cap=1000, ms=10},
+  {id="bank", ms=300},
+]
+goal = [
+  {text="Handle **5,000** requests a second with p95 under **600 ms**.", rps=5000, p95=600, err=1},
+  {text="Push the **ledger** past 100%.", overload="ledger", hold=2, win="Every payment writes at least two ledger lines. Shard the ledger by merchant, and keep each write a small append."},
+  {text="Black Friday: **25,000** a second with under **1%** errors.", rps=25000, err=1, win="A failed payment is a lost sale and an angry shop: payments get generous headroom."},
+  {text="At **10,000** a second, **kill a server** and keep errors under **1%**.", rps=10000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree that we are the payment provider: shops call us, we call card networks. Correctness beats speed."
-functional = ["Shops can create a payment to charge a card.", "Shops can refund a payment and check its status.", "Shops are notified of results by webhook."]
-nonfunctional = ["Never charge twice; never lose a payment (strong consistency, durability).", "Every cent accounted for and auditable.", "Highly available, with payments completing in a couple of seconds.", "Scale to around 10,000 payments a second at peak."]
-out = ["Fraud detection, beyond a mention.", "Payouts to shops' bank accounts and currency conversion."]
-numbers = ["10,000 payments a second is modest for a database, but each must be exactly right, so we favour careful transactions over raw speed.", "The ledger only grows: billions of entries a year, partitioned by account and time."]
+intro = "This is Stripe's charge API. Everything revolves around money being right: never charge twice, never lose a payment, account for every cent. Ask how the shop learns the result."
+questions = [
+  {q="Do we talk to banks directly?", a="Through card networks and processors; treat them as one slow, sometimes failing service."},
+  {q="How does the shop learn the result?", a="From the API response, and from a webhook for anything later (refunds, disputes)."},
+  {q="What if the shop retries?", a="It must be safe: the same request must not charge twice."},
+  {q="Refunds?", a="Yes, full and partial."},
+  {q="Scale?", a="About 10,000 payments a second at peak."},
+]
+functional = [
+  "Shops can create a payment to charge a customer's card.",
+  "Shops can refund a payment.",
+  "Shops are notified of the result by webhook.",
+]
+nfr = [
+  {need="Never charge twice", target="Zero duplicate charges", drives="Idempotency keys stored with the payment; retries return the first result."},
+  {need="Never lose a payment", target="Every attempt recorded before calling the bank", drives="Payment row written as `pending` first; a recovery job resolves anything stuck."},
+  {need="Every cent accounted for", target="Ledger always balances", drives="Double-entry ledger: every movement is two lines that sum to zero; append-only."},
+  {need="Reliable webhooks", target="The shop eventually hears every result", drives="Webhook queue with retries and backoff for days; signed payloads."},
+  {need="Truth with the bank", target="Our records match the network's", drives="Daily reconciliation against settlement files."},
+]
+out = [
+  "Fraud scoring, beyond a mention.",
+  "Payouts to shops' bank accounts.",
+  "Storing raw card numbers (we use a vault and tokens).",
+]
+capacity = [
+  {q="How many payments a day?", calc="10,000 a second at peak; average perhaps 2,000.\n2,000 × 86,400 ≈ 170 million payments a day.", result="About 170 million payments a day."},
+  {q="How many ledger lines?", calc="Each payment: at least 2 lines (customer to merchant, fee to us) = 4 entries with double-entry.\n170 M × 4 ≈ 700 million lines a day.", result="About 700 million ledger lines a day: append-only, sharded by account."},
+  {q="How long does a charge take?", calc="Network round trip to the card network ≈ 300 ms, sometimes seconds.\nOur own work ≈ 20 ms.", result="Our servers mostly wait; use asynchronous I/O and many concurrent calls."},
+  {q="How many webhooks?", calc="About 2 per payment (created, succeeded) = 340 M a day ≈ 4,000 a second.\nShops' servers fail often, so retries add maybe 20%.", result="About 5,000 webhook sends a second, retried for up to 3 days."},
+]
+numbers = [
+  "The volume is moderate; the bar for correctness is extreme.",
+  "Calls to the bank are slow and can time out with an unknown result, which drives the whole design.",
+]
 
 [[walk.entities]]
 name = "Payment"
-fields = "id, shop_id, amount, currency, state (created → processing → succeeded / failed), processor_ref"
+field = [
+  {name="id", type="text, primary key", note="`pay_…`."},
+  {name="merchant_id", type="bigint", note=""},
+  {name="idempotency_key", type="text, unique with merchant_id", note="The shop's key; repeats return this payment."},
+  {name="amount, currency", type="bigint (minor units), text", note="Store cents as integers: never floating point."},
+  {name="status", type="enum: pending, succeeded, failed, unknown, refunded", note="`unknown` when the bank timed out; resolved by a recovery job."},
+  {name="card_token", type="text", note="A token from the card vault, never the card number."},
+  {name="network_ref", type="text, nullable", note="The card network's ID, used for reconciliation."},
+]
+
 [[walk.entities]]
-name = "IdempotencyKey"
-fields = "shop_id, key, payment_id, saved_response"
+name = "Ledger entry"
+why = "Append-only. Every money movement is two or more entries that sum to zero."
+field = [
+  {name="id", type="bigint", note=""},
+  {name="payment_id", type="text", note=""},
+  {name="account", type="text", note="`customer_funds`, `merchant:42`, `fees`."},
+  {name="amount", type="bigint, signed", note="Debits negative, credits positive."},
+  {name="created_at", type="timestamp", note=""},
+]
+
 [[walk.entities]]
-name = "LedgerEntry"
-fields = "id, payment_id, account, amount (+/-), at"
-why = "Append-only. Entries for one movement sum to zero."
-[[walk.entities]]
-name = "WebhookEvent"
-fields = "id, shop_id, type, payload, attempts, delivered"
+name = "Webhook delivery"
+field = [
+  {name="id", type="bigint", note=""},
+  {name="merchant_id, event", type="bigint, text", note="`payment.succeeded`."},
+  {name="attempts, next_try_at", type="int, timestamp", note="Backoff up to 3 days."},
+  {name="status", type="enum: pending, delivered, failed", note=""},
+]
+
+[walk.store]
+pick = "PostgreSQL (sharded by merchant) for payments and the ledger, with synchronous replicas; a durable queue for webhooks"
+why = "Money needs ACID transactions, unique constraints for idempotency, and no data loss on failover, so synchronous replication."
+code = """-- one payment = balanced entries
+INSERT INTO ledger (payment_id, account, amount) VALUES
+  ('pay_9', 'customer_funds', -10000),
+  ('pay_9', 'merchant:42',     9710),
+  ('pay_9', 'fees',             290);
+-- SUM(amount) WHERE payment_id = 'pay_9'  must be 0"""
 
 [[walk.api]]
 method = "POST"
-path = "/payments"
-body = "Idempotency-Key header + { amount, currency, card }"
-returns = "Payment"
+path = "/v1/payments"
+auth = "The shop's secret API key. `Idempotency-Key` header required."
+body = "{ \"amount\": 10000, \"currency\": \"usd\", \"card_token\": \"tok_visa_4242\", \"description\": \"Order 881\" }"
+returns = "201 Created"
+response = "{ \"id\": \"pay_9\", \"status\": \"succeeded\", \"amount\": 10000, \"currency\": \"usd\" }"
+errors = [
+  {code="402", when="Card declined; the response says why."},
+  {code="409", when="Same idempotency key with a different body."},
+]
+note = "If the bank does not answer in time we return **202** with status `unknown`; a webhook tells the final result once we have checked with the network."
+
 [[walk.api]]
 method = "POST"
-path = "/payments/{id}/refunds"
-returns = "Refund"
+path = "/v1/payments/{id}/refunds"
+auth = "The shop's secret API key. `Idempotency-Key` header."
+body = "{ \"amount\": 2500 }"
+returns = "201 Created"
+response = "{ \"id\": \"re_3\", \"status\": \"pending\" }"
+errors = [{code="400", when="More than the remaining refundable amount."}]
+
 [[walk.api]]
-method = "GET"
-path = "/payments/{id}"
-returns = "Payment"
+method = "POST"
+path = "(our call to the shop) https://shop.example.com/webhooks"
+body = "{ \"type\": \"payment.succeeded\", \"data\": { \"id\": \"pay_9\" } }\nStripe-Signature: t=1764620103,v1=5257a8…"
+returns = "Any 2xx from the shop"
+note = "Retried with backoff until a 2xx, for up to 3 days. The signature lets the shop check it came from us."
 
 [[walk.hld]]
 title = "Record, then charge"
@@ -196,6 +293,24 @@ grade = "Strong"
 name = "Recover from the payment state"
 text = "The payment is stuck in `processing`. A recovery job asks the processor about it using our reference, and finishes or reverses it."
 
+[[walk.tradeoffs]]
+choice = "Retries"
+pick = "Idempotency keys on every write"
+over = "Asking shops not to retry"
+why = "Networks fail between shop and us, and between us and the bank. Keys make every retry safe, which is the only way to guarantee no double charges."
+
+[[walk.tradeoffs]]
+choice = "Accounting"
+pick = "Double-entry, append-only ledger"
+over = "Updating balance columns"
+why = "Every cent has a source and a destination, history is never rewritten, and errors show up as imbalances. Balances are computed or cached from the ledger."
+
+[[walk.tradeoffs]]
+choice = "Bank timeouts"
+pick = "Mark `unknown`, resolve later by asking the network"
+over = "Retry the charge"
+why = "A timeout may mean the charge went through. Retrying could charge twice; checking status by our reference is safe."
+
 [walk.say]
 traps = ["Not having idempotency keys.", "Editing balances instead of keeping a ledger.", "Calling the bank before recording the payment.", "Treating webhooks as exactly-once."]
 [[walk.say.plan]]
@@ -227,3 +342,23 @@ a = "A refund is new entries in the other direction (bookshop -$40, Eva +$40), l
 [[walk.say.follow]]
 q = "How do you keep card numbers safe?"
 a = "Card numbers go into a separate, locked-down vault that returns a token; everything else only ever sees the token."
+
+[[walk.say.strong]]
+weak = "We make sure payments are not duplicated."
+strong = "Every POST requires an idempotency key, stored with a unique constraint alongside the payment. A retry with the same key returns the original result, so a shop can safely retry after a timeout."
+
+[[walk.say.strong]]
+weak = "We store each merchant's balance."
+strong = "Money moves as balanced double-entry lines in an append-only ledger; a payment of $100 is three lines summing to zero. Nightly reconciliation compares our ledger with the network's settlement file."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Payment API, a payments table, calling the processor, webhooks."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Idempotency keys, pending-before-call, unknown states after timeouts, a double-entry ledger, and webhook retries."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers reconciliation, sharding money safely, PCI scope and tokenisation, multi-region failover without double charges, and disputes."

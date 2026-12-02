@@ -17,6 +17,7 @@ function plReset(){
   pl.n = {}; plInvolved().forEach(id=> pl.n[id] = plSet(id).n0);
   if(!pl.goals[sdProb().id]) pl.goals[sdProb().id] = {};
 }
+function plCacheLabel(){ const f = (plCfg().flow||[]).find(f=>f.cache); return f ? plNodes()[f.cache].label : 'Cache'; }
 function plInvolved(){ const s = new Set(); (plCfg().flow||[]).forEach(f=> f.path.forEach(id=>s.add(id))); return [...s]; }
 
 /* The model: one pass over every flow. */
@@ -80,11 +81,14 @@ function plRender(){
     <div class="pl-charts" id="pl-charts"></div>
     <div class="pl-log" id="pl-log" aria-live="polite"></div>`;
   $('#pl-rps').oninput = e=>{ pl.rps = plSlider(+e.target.value); plTick(true); };
-  const cb = $('#pl-cache'); if(cb) cb.onclick = ()=>{ pl.cache = !pl.cache; plSay(pl.cache ? 'Cache back on. Most reads stop at the cache again.' : 'Cache off. Every read now goes to the database.'); plTick(true); };
+  const cb = $('#pl-cache'); if(cb) cb.onclick = ()=>{ pl.cache = !pl.cache; const L = plCacheLabel(); plSay(pl.cache ? `${L} back on. Most requests stop there again.` : `${L} off. Every request now goes past it to the boxes behind.`); plTick(true); };
   $('#pl-chaos').onclick = plChaos;
   $('#pl-reset').onclick = ()=>{ plReset(); plRender(); };
   plDrawDiagram(); plTick(true);
 }
+
+/* Badge under the box, or above it when the box sits at the bottom edge of the canvas. */
+function plBadgeY(n){ const below = n.y+NH/2+SD_DEPTH+(n.kind==='db'?22:14); return below > SD_H-14 ? n.y-NH/2-(n.kind==='db'?20:14) : below; }
 
 /* The diagram: the whole architecture, boxes coloured by how busy they are. */
 function plDrawDiagram(){
@@ -96,7 +100,7 @@ function plDrawDiagram(){
   P.node.forEach(n=>{
     const tx = n.x-(n.kind==='queue'||n.kind==='stream'?12:0);
     h += `<g class="sd-node k-${n.kind} ${inv.has(n.id)?'':'pl-idle'}" data-pn="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}">${sdBlock(n)}<g class="sd-top">${sdShape(n)}<text class="sd-lbl" x="${tx}" y="${n.y+(n.kind==='db'?7:4)}">${esc(n.label)}</text><text class="sd-kind" x="${tx}" y="${n.y+(n.kind==='db'?24:21)}">${esc(SD_KIND[n.kind]||n.kind)}</text></g>`
-      + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${n.y+NH/2+SD_DEPTH+(n.kind==='db'?22:14)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : '') + `</g>`;
+      + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : '') + `</g>`;
   });
   h += `</svg>`;
   $('#pl-canvas').innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}</div><p class="sd-hint">Click a box to add or remove servers.</p>`;
@@ -136,7 +140,7 @@ function plTick(now){
   if(!now || !pl.hist.length) { pl.hist.push({p95:m.p95, served:m.served, err:m.err}); if(pl.hist.length > PL_KEEP) pl.hist.shift(); }
   else pl.hist[pl.hist.length-1] = {p95:m.p95, served:m.served, err:m.err};
   const v = $('#pl-rps-v'); if(v) v.textContent = plFmt(pl.rps) + ' requests a second';
-  const cb = $('#pl-cache'); if(cb){ cb.textContent = pl.cache ? 'Cache: on' : 'Cache: off'; cb.setAttribute('aria-pressed', pl.cache); cb.classList.toggle('off', !pl.cache); }
+  const cb = $('#pl-cache'); if(cb){ cb.textContent = `${plCacheLabel()}: ${pl.cache ? 'on' : 'off'}`; cb.setAttribute('aria-pressed', pl.cache); cb.classList.toggle('off', !pl.cache); }
   /* boxes: how many servers and how busy */
   plInvolved().forEach(id=>{
     const g = document.querySelector(`[data-pn="${id}"]`), u = m.util[id], b = $('#pl-b-'+id); if(!g) return;
@@ -180,7 +184,7 @@ function plCharts(m){
   const H = pl.hist, p = H.map(x=>x.p95), s = H.map(x=>x.served), e = H.map(x=>x.err*100);
   const pc = m.p95 > 300 ? 'bad' : m.p95 > 120 ? 'warn' : 'good', ec = m.err > .05 ? 'bad' : m.err > .005 ? 'warn' : 'good';
   el.innerHTML = `
-    <div class="pl-chart"><span>Slowest 5% of requests (p95)</span><b class="${pc}">${plFmt(m.p95)} ms</b>${plSpark(p, pc)}</div>
+    <div class="pl-chart"><span>Slowest 5% of requests (p95)</span><b class="${pc}">${m.p95 >= 10000 ? plFmt(m.p95/1000)+' s' : plFmt(m.p95)+' ms'}</b>${plSpark(p, pc)}</div>
     <div class="pl-chart"><span>Answered per second</span><b>${plFmt(m.served)}</b>${plSpark(s, 'good')}</div>
     <div class="pl-chart"><span>Failed requests</span><b class="${ec}">${(m.err*100).toFixed(m.err<.01?1:0)}%</b>${plSpark(e, ec, 100)}</div>
     <div class="pl-chart"><span>Servers cost</span><b>$${plFmt(m.cost)}/mo</b><p class="sd-mini">${m.busiest ? `Busiest: ${esc(plNodes()[m.busiest].label)} at ${isFinite(m.util[m.busiest]) ? Math.round(m.util[m.busiest]*100)+'%' : 'down'}` : ''}</p></div>`;
@@ -222,5 +226,5 @@ function plNarrate(m){
 function plStart(){ plStop(); pl.on = true; if(!pl.n || !Object.keys(pl.n).length || pl.pid !== sdProb().id){ pl.pid = sdProb().id; plReset(); } plRender(); pl.timer = setInterval(()=>plTick(false), PL_TICK); }
 function plStop(){ pl.on = false; if(pl.timer){ clearInterval(pl.timer); pl.timer = null; } if(pl.anim){ cancelAnimationFrame(pl.anim); pl.anim = null; } }
 
-/* Read-only hook for the end-to-end tests. */
-window.LR_PLAY = { state: ()=>pl, model: ()=>plModel(), set: r=>{ pl.rps = r; plTick(true); } };
+/* Hook for the end-to-end tests. */
+window.LR_PLAY = { state: ()=>pl, model: ()=>plModel(), cfg: ()=>plCfg(), fixed: id=>plSet(id).fixed, set: r=>{ pl.rps = r; plTick(true); } };

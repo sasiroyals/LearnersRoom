@@ -121,35 +121,129 @@ step = [
   {from="alerts", to="email", msg="2 emails", talk="Kim and Ivy: X200 is now $45!", say="Emails go out, and each alert is marked as sent so it fires once.", data={email="sent: kim, ivy"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a price tracker. Shoppers view price histories; behind the scenes the scheduler queues products and price checkers fetch them from the shop, which is slow and limits how fast we may ask. A few changes trigger alerts. Push the traffic and see what struggles."
+rps = 1000
+flow = [
+  {name="View a price history", share=0.6, path=["user", "api", "db"]},
+  {name="Check a product's price", share=0.35, path=["sched", "queue", "scraper", "shop"]},
+  {name="Price dropped: find alerts", share=0.05, path=["scraper", "alerts", "db"]},
+]
+node = [
+  {id="api", n=2, cap=3000},
+  {id="db", n=1, cap=5000},
+  {id="sched", n=1, cap=5000},
+  {id="queue", n=1, cap=20000},
+  {id="scraper", n=2, cap=400, ms=10},
+  {id="shop", ms=250},
+  {id="alerts", n=1, cap=2000},
+]
+goal = [
+  {text="Handle **3,000** requests a second with p95 under **400 ms**.", rps=3000, p95=400, err=1},
+  {text="Push the **price checkers** past 100%.", overload="scraper", hold=2, win="Each check waits about a quarter of a second for the shop. Checkers need many concurrent requests, and the scheduler must pick wisely what to check."},
+  {text="Black Friday: **15,000** a second with under **1%** errors.", rps=15000, err=1},
+  {text="At **8,000** a second, **kill a server** and keep errors under **1%**.", rps=8000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on price history, alerts, and which shop (one big shop is the usual version)."
-functional = ["Users can see a product's price history as a chart.", "Users can set an alert for a product below a target price.", "Users get an email when the price drops below their target."]
-nonfunctional = ["Alerts go out within about an hour of a price drop for popular products.", "Respect the shop: a limited number of requests per second.", "Scale to 500 million products and 100 million alerts."]
-out = ["Many shops, beyond a mention.", "Browser extensions and price predictions."]
-numbers = ["500 million products checked once a day is about 6,000 requests a second. Checking popular ones more often and rare ones weekly keeps that manageable.", "Prices change rarely, so storing only changes keeps history small."]
+intro = "This is CamelCamelCamel. The two hard parts: we cannot check every product often, so choosing what to check matters, and a price change must find the right few alerts among millions cheaply."
+questions = [
+  {q="One shop or many?", a="One big online shop for now."},
+  {q="How fresh must prices be?", a="Popular products within about an hour; rare ones daily."},
+  {q="Is there an official API?", a="Partly; we scrape where there is none, within polite limits."},
+  {q="How many products and alerts?", a="About 500 million products, 100 million alerts."},
+  {q="What alerts?", a="Email when a product drops below the user's target price."},
+]
+functional = [
+  "Users can see a product's price history as a chart.",
+  "Users can set an alert for a product below a target price.",
+  "Users get an email when the price drops below their target.",
+]
+nfr = [
+  {need="Freshness", target="Popular products within 1 hour, all within a day or so", drives="A scheduler that orders checks by popularity, alerts and recent change."},
+  {need="Politeness", target="Stay under the shop's limit (say 2,000 requests a second)", drives="A global rate limiter in front of the checkers."},
+  {need="Cheap alert matching", target="Find matching alerts in milliseconds", drives="Alerts indexed by (product, target price); a change triggers one range query."},
+  {need="No duplicate emails", target="Each alert fires once per drop", drives="Mark alerts as sent in the same update that selects them."},
+  {need="Scale", target="500 million products, 100 million alerts", drives="Price history stores only changes; tables partitioned by product."},
+]
+out = [
+  "Many shops, beyond a mention.",
+  "Browser extension and price prediction.",
+]
+capacity = [
+  {q="How many checks if every product is checked daily?", calc="500,000,000 ÷ 86,400 ≈ 5,800 checks a second.", result="About 5,800 a second: more than the shop allows. We must prioritise."},
+  {q="With priorities?", calc="Top 5 million products (with alerts or views) hourly: 5 M ÷ 3,600 ≈ 1,400 a second.\nThe other 495 M weekly: 495 M ÷ 604,800 ≈ 820 a second.", result="About 2,200 a second: close to the polite limit, so tune it."},
+  {q="How much price history?", calc="Prices change rarely: say 1 change a week per product.\n500 M × 52 = 26 billion rows a year × 20 B ≈ 520 GB.", result="About 500 GB a year because we store only changes."},
+  {q="How many alert lookups?", calc="Changes: 500 M ÷ 7 days ≈ 830 a second; about half are drops.\nEach drop = 1 indexed query.", result="About 400 alert queries a second: easy with the right index."},
+]
+numbers = [
+  "The shop's rate limit, not our servers, is the real limit: spend checks where they matter.",
+  "Storing only changes shrinks history by about 100 times.",
+]
 
 [[walk.entities]]
 name = "Product"
-fields = "id, url, title, current_price, last_checked, check_interval"
+field = [
+  {name="id", type="text, primary key", note="The shop's product ID."},
+  {name="title, url", type="text", note=""},
+  {name="current_price", type="decimal", note=""},
+  {name="last_checked", type="timestamp", note=""},
+  {name="priority", type="float", note="From views, alerts and how often it changes."},
+  {name="next_check_at", type="timestamp, indexed", note="The scheduler picks the earliest."},
+]
+
 [[walk.entities]]
 name = "PricePoint"
-fields = "product_id, price, at"
-why = "Stored only when the price changes."
+why = "Written only when the price changes."
+field = [
+  {name="product_id", type="text", note="Partition key."},
+  {name="at", type="timestamp", note="Clustering key."},
+  {name="price", type="decimal", note=""},
+]
+
 [[walk.entities]]
 name = "Alert"
-fields = "id, user_id, product_id, target, sent"
-why = "Indexed by (product_id, target)."
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="user_id", type="bigint", note=""},
+  {name="product_id", type="text", note="Indexed with target."},
+  {name="target", type="decimal", note=""},
+  {name="sent", type="bool", note="Set when the email goes out; reset if the price rises again."},
+]
+
+[walk.store]
+pick = "PostgreSQL for products and alerts, Cassandra or TimescaleDB for price history, SQS for the check queue"
+why = "Alerts need an index on (product, target) and an atomic `mark as sent`. Price history is a long, append-only time series per product."
+code = """UPDATE alerts SET sent = true
+WHERE product_id = 'X200' AND target > 45 AND NOT sent
+RETURNING user_id;   -- one query finds and claims the matching alerts"""
 
 [[walk.api]]
 method = "GET"
-path = "/products/{id}/history"
-returns = "PricePoint[]"
+path = "/v1/products/{id}/history?from=2026-01-01"
+auth = "Anyone."
+returns = "200 OK"
+response = "{ \"product\": \"X200\", \"points\": [ { \"at\": \"2026-11-20\", \"price\": 79 }, { \"at\": \"2026-12-01\", \"price\": 45 } ] }"
+errors = [{code="404", when="We do not track this product yet; tracking starts now."}]
+note = "Long ranges use a daily summary (min, max, last) so charts stay fast."
+
 [[walk.api]]
 method = "POST"
-path = "/alerts"
+path = "/v1/alerts"
+auth = "Signed-in user."
 body = "{ \"product\": \"X200\", \"below\": 50 }"
-returns = "201 Alert"
+returns = "201 Created"
+response = "{ \"alert_id\": 9912, \"current_price\": 79 }"
+errors = [{code="400", when="Target is above the current price (it would fire at once)."}, {code="429", when="Too many alerts on a free plan."}]
+note = "Also raises the product's check priority."
+
+[[walk.api]]
+method = "DELETE"
+path = "/v1/alerts/{id}"
+auth = "The alert's owner."
+returns = "204 No Content"
 
 [[walk.hld]]
 title = "Save alerts by product"
@@ -195,6 +289,24 @@ grade = "Good"
 name = "Detect and fall back"
 text = "Watch the failure rate per shop and alert engineers. Prefer an official API or a product data feed where one exists; scraping is the fallback."
 
+[[walk.tradeoffs]]
+choice = "What to check"
+pick = "Priority by alerts, views and change rate"
+over = "Every product on a fixed timer"
+why = "Fits within the shop's rate limit and keeps the products people care about fresh. The cost: rarely viewed products can be days out of date."
+
+[[walk.tradeoffs]]
+choice = "Finding alerts"
+pick = "Event on change, indexed range query"
+over = "Scanning all alerts after every check"
+why = "One indexed query touches only matching alerts instead of 100 million rows."
+
+[[walk.tradeoffs]]
+choice = "Data source"
+pick = "Official API first, scraping as fallback"
+over = "Scraping only"
+why = "APIs are reliable and polite; scrapers break when the page changes. Monitor scrape failures per page type."
+
 [walk.say]
 traps = ["Checking every product constantly.", "Scanning every alert on every check.", "Sending the same alert again on each check."]
 [[walk.say.plan]]
@@ -225,3 +337,23 @@ a = "Store only changes, and keep a pre-built daily summary (min, max, last) for
 [[walk.say.follow]]
 q = "What if the price dips for five minutes and comes back?"
 a = "We may miss it between checks, which is acceptable; users who care a lot can be offered more frequent checks for their tracked items."
+
+[[walk.say.strong]]
+weak = "We check all products every hour."
+strong = "That is about 140,000 requests a second at the shop, which would get us blocked. I check the top 5 million hourly and the rest weekly: about 2,200 a second, under the polite limit."
+
+[[walk.say.strong]]
+weak = "When a price drops we check the alerts."
+strong = "A drop emits an event; the alert service runs one indexed `UPDATE … SET sent = true WHERE product = X AND target > price AND NOT sent RETURNING user_id`, which finds and claims the alerts in one step, so each emails once."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Scheduled checks, price history, alert matching and emails."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Prioritised checking within a rate limit, storing only changes, indexed alert matching, and sending each alert once."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers adaptive check intervals, scraper breakage detection, many shops, and the cost per check."

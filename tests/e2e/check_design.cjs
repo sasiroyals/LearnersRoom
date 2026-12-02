@@ -53,7 +53,7 @@ const path = require('path');
       if (await page.$('#pl-cache')) await page.click('#pl-cache');
       await page.click('#pl-chaos');
       await page.waitForTimeout(600);
-      if (!(await page.textContent('#pl-charts')).includes('ms')) bad.push(`${id} playground: charts are empty`);
+      if (!/ms\b|\d s\b/.test(await page.textContent('#pl-charts'))) bad.push(`${id} playground: charts are empty`);
       if (!(await page.$$('#pl-goals li')).length) bad.push(`${id} playground: no goals`);
       await page.click('[data-mode="watch"]');
     }

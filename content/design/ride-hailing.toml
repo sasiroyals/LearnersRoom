@@ -139,69 +139,145 @@ step = [
   {from="match", to="driver", msg="push: ride offer", talk="d2, would you like this ride?", say="d2 is offered the ride, and so on until someone accepts or the search widens."},
 ]
 
-# ---------- interview walkthrough ----------
-[walk.req]
-intro = "Keep to the core loop: estimate, request, match, accept. Payments and ratings can be mentioned and parked."
-functional = [
-    "Riders can get a fare estimate for a trip.",
-    "Riders can request a ride and be matched with a nearby available driver.",
-    "Drivers can accept or decline ride offers and update their location.",
+# ---------- playground ----------
+[play]
+intro = "You run a ride app. Most traffic is drivers reporting where they are every few seconds; a little is riders asking for rides, which the matching service answers by searching nearby drivers and locking one. Push the traffic and see what breaks."
+rps = 20000
+flow = [
+  {name="Driver location update", share=0.95, path=["driver", "gw", "loc", "geo"]},
+  {name="Request a ride", share=0.04, path=["rider", "gw", "ride", "match", "geo"]},
+  {name="Lock and offer a driver", share=0.01, path=["rider", "gw", "ride", "match", "locks"]},
 ]
-nonfunctional = [
-    "Match within about 1 minute, offer to driver within seconds.",
-    "Consistency for matching: a driver is never assigned two rides, and a ride never gets two drivers.",
-    "Handle millions of location updates a minute and big spikes (concerts, rain).",
+node = [
+  {id="gw", n=2, cap=30000},
+  {id="loc", n=2, cap=10000, ms=1},
+  {id="geo", n=1, cap=80000},
+  {id="ride", n=1, cap=3000},
+  {id="match", n=1, cap=2000, ms=10},
+  {id="locks", n=1, cap=80000},
 ]
-out = [
-    "Payments, ratings, ride sharing and scheduled rides.",
-    "Route planning, which uses a mapping provider.",
-]
-numbers = [
-    "10 million drivers online at peak, updating every 5 seconds: 2 million location writes a second. That rules out writing locations to a disk-based database.",
-    "Ride requests are far fewer, perhaps a few thousand a second.",
+goal = [
+  {text="Handle **60,000** requests a second with p95 under **120 ms**.", rps=60000, p95=120, err=1},
+  {text="Push the **driver locations** store past 100%.", overload="geo", hold=2, win="Location writes dominate. Shard the geo index by city or map cell, and keep it in memory."},
+  {text="Rain on a Friday night: **180,000** a second with under **1%** errors.", rps=180000, err=1},
+  {text="At **80,000** a second, **kill a server** and keep errors under **1%**.", rps=80000, killed=true, err=1},
 ]
 
-[[walk.entities]]
-name = "Rider"
-fields = "id, ..."
+# ---------- interview walkthrough ----------
+[walk.req]
+intro = "This is Uber or Lyft. Two hard parts: storing millions of moving drivers so `who is near me?` is instant, and making sure one driver is never offered two rides at once."
+questions = [
+  {q="Do we include fare estimates and payment?", a="Fare estimate yes; payment out of scope."},
+  {q="How often do drivers send location?", a="Every 5 seconds while online."},
+  {q="How fast must matching be?", a="An offer to a driver within a few seconds; matched within about a minute."},
+  {q="How many drivers and riders?", a="About 10 million drivers online at peak, 100 million riders."},
+  {q="What if a driver declines?", a="Offer the ride to the next best driver, quickly."},
+]
+functional = [
+  "Riders can get a fare estimate for a trip.",
+  "Riders can request a ride and be matched with a nearby available driver.",
+  "Drivers can accept or decline ride offers and update their location.",
+]
+nfr = [
+  {need="Location writes", target="About 2 million updates a second", drives="An in-memory geo index (Redis GEO or a cell-based index), sharded by region; no disk database on this path."},
+  {need="Fast nearby search", target="Nearby drivers in under 50 ms", drives="Geohash or H3 cells: look up the rider's cell and its neighbours."},
+  {need="No double offers", target="A driver is offered one ride at a time; a ride gets one driver", drives="A short lock per driver (SET NX with a 10-second TTL) while the offer is pending."},
+  {need="Spikes", target="Concerts and rain multiply requests", drives="Ride requests go through a queue so none are lost; matching scales out by region."},
+  {need="Durability", target="Rides are never lost", drives="Ride records in a replicated database; locations can be lost because they refresh in 5 seconds."},
+]
+out = [
+  "Payments and receipts.",
+  "Surge pricing details, beyond a mention.",
+  "Turn-by-turn navigation.",
+]
+capacity = [
+  {q="How many location updates per second?", calc="10,000,000 drivers online ÷ one update every 5 s = 2,000,000 a second.", result="2 million writes a second: in memory only, sharded by region."},
+  {q="How much memory for locations?", calc="Driver ID + lat + lng + time ≈ 40 bytes.\n10,000,000 × 40 B = 400 MB.", result="Only about 400 MB: the problem is write rate, not size."},
+  {q="How many ride requests?", calc="Say 20 million rides a day, each needing about 3 offers on average: 60 M offers.\n20 M ÷ 86,400 ≈ 230 requests a second; peak about 5 times: 1,200.", result="About 1,000 ride requests a second at peak: small compared with locations."},
+  {q="How big is a search?", calc="Use cells about 1 km across. A rider's cell plus 8 neighbours covers about 9 km².\nIn a busy city: about 50 available drivers in that area.", result="A search touches about 50 drivers: fast, then rank by distance and rating."},
+  {q="Can we send fewer updates?", calc="A parked driver does not need to send every 5 s.\nSend when moved more than 50 m, or every 30 s: cuts updates by about half.", result="Adaptive updates could save about 1 million writes a second."},
+]
+numbers = [
+  "Location writes are 1,000 times ride requests: the location path must be the cheapest thing in the system.",
+  "Matching is rare but must be strictly correct: locks, not just fast reads.",
+]
 
 [[walk.entities]]
 name = "Driver"
-fields = "id, status (available | busy | offline), vehicle"
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="status", type="enum: offline, available, offered, on_trip", note=""},
+  {name="vehicle", type="json", note="Type, plate, seats."},
+  {name="rating", type="float", note="Used to rank nearby drivers."},
+]
 
 [[walk.entities]]
-name = "Location"
-fields = "driver_id, lat, lng, updated_at"
-why = "Only the latest point per driver, in memory."
+name = "Location (in memory)"
+why = "Overwritten every few seconds; losing one is harmless."
+field = [
+  {name="driver_id", type="bigint", note=""},
+  {name="lat, lng", type="float", note=""},
+  {name="cell", type="text (geohash or H3)", note="The index key: search a cell and its neighbours."},
+  {name="updated_at", type="timestamp", note="Drivers silent for 30 s are treated as offline."},
+]
 
 [[walk.entities]]
 name = "Ride"
-fields = "id, rider_id, driver_id, from, to, fare, status"
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="rider_id, driver_id", type="bigint", note="driver_id is set when a driver accepts."},
+  {name="pickup, dropoff", type="lat, lng", note=""},
+  {name="fare_estimate", type="decimal", note=""},
+  {name="status", type="enum: requested, offered, accepted, on_trip, completed, cancelled", note=""},
+]
+
+[[walk.entities]]
+name = "Driver lock (Redis)"
+field = [
+  {name="lock:driver:{id}", type="string, 10 s TTL", note="`SET lock:driver:51 ride_9 NX EX 10`: held while an offer is pending; expires if the driver does not answer."},
+]
+
+[walk.store]
+pick = "Redis (GEO commands, sharded by city) for locations and locks; PostgreSQL for drivers and rides"
+why = "Two million writes a second of tiny, short-lived data belongs in memory. Rides need durable, transactional storage but are only about a thousand writes a second."
+code = """GEOADD drivers:london -0.0761 51.5154 driver:51
+GEOSEARCH drivers:london FROMLONLAT -0.08 51.52 BYRADIUS 2 km ASC COUNT 20
+SET lock:driver:51 ride_9 NX EX 10   -- only one ride can lock driver 51"""
 
 [[walk.api]]
 method = "POST"
-path = "/fare-estimates"
-body = "{ \"from\": [lat, lng], \"to\": [lat, lng] }"
-returns = "{ estimate_id, price, eta }"
+path = "/v1/fare-estimates"
+auth = "Signed-in rider."
+body = "{ \"pickup\": [51.52, -0.08], \"dropoff\": [51.50, -0.12] }"
+returns = "200 OK"
+response = "{ \"estimate_id\": \"fe_7\", \"price\": 18.40, \"eta_min\": 4, \"expires_at\": \"…\" }"
 
 [[walk.api]]
 method = "POST"
-path = "/rides"
-body = "{ \"estimate_id\": \"e31\" }"
-returns = "201 Ride"
+path = "/v1/rides"
+auth = "Signed-in rider. `Idempotency-Key` header."
+body = "{ \"estimate_id\": \"fe_7\" }"
+returns = "202 Accepted"
+response = "{ \"ride_id\": \"r_9\", \"status\": \"requested\" }"
+errors = [{code="410", when="The fare estimate expired; get a new one."}, {code="409", when="You already have a ride in progress."}]
+note = "Matching happens in the background; the app gets updates over a push channel."
 
 [[walk.api]]
 method = "POST"
-path = "/drivers/location"
-body = "{ \"lat\": ..., \"lng\": ... }"
-returns = "204"
-note = "The driver ID comes from the auth token, never from the body, or drivers could move each other."
+path = "/v1/drivers/location"
+auth = "Signed-in driver. The driver ID comes from the token, never the body, so nobody can move another driver."
+body = "{ \"lat\": 51.5154, \"lng\": -0.0761, \"ts\": 1764620103 }"
+returns = "204 No Content"
+note = "The most frequent call in the system: no database write, just the in-memory geo index."
 
 [[walk.api]]
 method = "PATCH"
-path = "/rides/{id}"
-body = "{ \"action\": \"accept\" | \"decline\" }"
-returns = "200 Ride"
+path = "/v1/rides/{id}"
+auth = "The driver the ride was offered to."
+body = "{ \"action\": \"accept\" }"
+returns = "200 OK"
+response = "{ \"status\": \"accepted\", \"rider\": { \"name\": \"Ava\", \"pickup\": [51.52, -0.08] } }"
+errors = [{code="409", when="The offer expired or went to someone else."}]
 
 [[walk.hld]]
 title = "Track driver locations"
@@ -273,6 +349,24 @@ grade = "Strong"
 name = "Queue ride requests, partition by area"
 text = "Put requests on a durable queue partitioned by region, so a spike in one city does not affect others and no request is dropped if a matcher fails. Surge pricing also balances demand."
 
+[[walk.tradeoffs]]
+choice = "Storing locations"
+pick = "In-memory geo index, sharded by region"
+over = "A database with a geo index"
+why = "Two million writes a second is beyond a disk database at sensible cost. The cost: a lost shard loses positions, which refill within 5 seconds."
+
+[[walk.tradeoffs]]
+choice = "Preventing double offers"
+pick = "Per-driver lock with a short TTL"
+over = "Checking driver status in the database"
+why = "`SET NX EX 10` is atomic and expires by itself if the driver ignores the offer. Reading then writing a status lets two matchers grab the same driver."
+
+[[walk.tradeoffs]]
+choice = "Handling ride requests"
+pick = "Queue requests, match asynchronously"
+over = "Match inside the request"
+why = "Spikes do not lose requests, and matching can retry the next driver after a decline. The cost: the app needs push updates instead of a single response."
+
 [walk.say]
 traps = [
     "Storing driver locations in the main database.",
@@ -314,3 +408,23 @@ a = "Once matched, the rider's app subscribes to that driver's location over a W
 [[walk.say.follow]]
 q = "How would you add ride sharing?"
 a = "Matching would consider drivers already on a trip whose route passes near the new pickup, which turns it into a routing problem. Mention it and keep it out of scope."
+
+[[walk.say.strong]]
+weak = "We store driver locations in the database and query nearby ones."
+strong = "10 million drivers every 5 seconds is 2 million writes a second, but only 400 MB of data. So locations live in Redis GEO sharded by city, and a search reads the rider's cell and its neighbours."
+
+[[walk.say.strong]]
+weak = "We mark the driver as busy when we offer a ride."
+strong = "Matching takes `SET lock:driver:51 NX EX 10` before offering. Only one matcher can get it, and if the driver does not answer in 10 seconds the lock frees itself and we try the next driver."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Location updates, a nearby search, and a matching flow with accept and decline."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "In-memory geo index with numbers, driver locks with TTLs, asynchronous matching with a queue, and adaptive location updates."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers region sharding and city borders, surge and supply balancing, failure of a geo shard, and batch matching for better overall pickup times."

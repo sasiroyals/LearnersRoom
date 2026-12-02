@@ -124,41 +124,124 @@ step = [
   {from="cdn", to="store", msg="first time: fetch 900/640", talk="I do not have this one yet. Fetching it once.", say="On the first request in this city, the CDN fetches from storage and keeps a copy. Everyone else nearby gets the copy.", data={cdn="900/640 cached"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a photo app. Most requests are phones loading photos, which the CDN serves from nearby. Some open the feed, and a few post new photos. Push the traffic, then switch the CDN off and watch photo storage."
+rps = 20000
+flow = [
+  {name="Load a photo", share=0.75, path=["viewer", "cdn", "store"], cache="cdn", hit=0.97},
+  {name="Open my feed", share=0.22, path=["viewer", "gw", "feed", "fcache"]},
+  {name="Post a photo", share=0.03, path=["poster", "store", "post", "db"]},
+]
+node = [
+  {id="cdn", n=1, cap=500000, ms=5, cost=4000},
+  {id="store", n=1, cap=20000, ms=30, cost=500},
+  {id="gw", n=1, cap=25000},
+  {id="feed", n=2, cap=4000},
+  {id="fcache", n=1, cap=80000},
+  {id="post", n=1, cap=2000},
+  {id="db", n=1, cap=5000},
+]
+goal = [
+  {text="Handle **60,000** requests a second with p95 under **150 ms**.", rps=60000, p95=150, err=1},
+  {text="Switch the **CDN off** and push **photo storage** past 100%.", cache=false, overload="store", hold=2, win="Photos are read again and again from all over the world. The CDN serves 97% of them from nearby, cheaply."},
+  {text="Holiday season: **150,000** a second with under **1%** errors.", rps=150000, err=1},
+  {text="At **80,000** a second, **kill a server** and keep errors under **1%**.", rps=80000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "It is a feed problem with media on top. Agree on posting, following and the feed; treat likes and comments as extras."
-functional = ["Users can post photos with captions.", "Users can follow other users.", "Users can view a feed of posts from people they follow."]
-nonfunctional = ["Feed loads in under about 500 ms; photos load quickly anywhere in the world.", "Eventual consistency: a post may take a minute to reach all followers.", "Durable storage: photos are never lost.", "500 million daily users, 100 million photos a day."]
-out = ["Stories, reels, direct messages and search.", "Likes and comments, beyond a mention."]
-numbers = ["100 million photos a day at about 2 MB each, plus resized copies: around 300 TB a day. Object storage, not a database.", "Feed reads are far more frequent than posts, so precomputing feeds pays off."]
+intro = "This is Instagram: a news feed plus heavy media. Say early that photo bytes never pass through our app servers: they go straight to storage and are served by a CDN."
+questions = [
+  {q="Photos only, or video too?", a="Photos only for this version."},
+  {q="How big are photos?", a="Up to about 10 MB from the phone; we make smaller copies."},
+  {q="Is the feed in time order?", a="Yes, newest first; ranking is out of scope."},
+  {q="How many users and posts?", a="500 million daily users, 100 million photos a day."},
+  {q="Do posts appear instantly for followers?", a="Within about a minute is fine."},
+]
+functional = [
+  "Users can post photos with captions.",
+  "Users can follow other users.",
+  "Users can view a feed of posts from people they follow.",
+]
+nfr = [
+  {need="Fast photos anywhere", target="Photos load in under 200 ms worldwide", drives="Resized copies served from a CDN close to the viewer."},
+  {need="Fast feed", target="Feed loads in under 500 ms", drives="Precomputed feeds (lists of post IDs) in a cache, built by fan-out on write."},
+  {need="Durability", target="Photos are never lost", drives="Object storage with copies in several data centers."},
+  {need="Upload efficiency", target="Our servers never carry photo bytes", drives="Presigned URLs: the phone uploads straight to storage."},
+  {need="Freshness", target="New posts reach followers within a minute", drives="Eventual consistency; fan-out runs in the background."},
+]
+out = [
+  "Video and stories.",
+  "Comments, likes and DMs.",
+  "Filters and editing (done on the phone).",
+]
+capacity = [
+  {q="How much new photo storage a day?", calc="100 million photos × 2 MB original = 200 TB.\nPlus resized copies (thumbnail, 640 px, 1080 px) ≈ 0.5 times more: 300 TB a day.", result="About 300 TB a day, over 100 PB a year: object storage with cheaper tiers for old photos."},
+  {q="How many photo loads per second?", calc="500 M users × 100 photos viewed a day = 50 billion a day.\n50 B ÷ 86,400 ≈ 580,000 a second.", result="About 580,000 photo loads a second: the CDN serves almost all of them."},
+  {q="How many feed loads?", calc="500 M users × 10 feed opens a day = 5 B a day ÷ 86,400 ≈ 58,000 a second.", result="About 58,000 feed loads a second, each a cache read plus a batch of post lookups."},
+  {q="How many posts per second?", calc="100 M ÷ 86,400 ≈ 1,160 a second; each fans out to about 200 followers = 230,000 feed writes a second.", result="About 1,200 posts a second, 230,000 feed inserts a second in the background."},
+]
+numbers = [
+  "Bytes dominate: 300 TB a day of new photos and hundreds of thousands of loads a second, so CDN and object storage are the core.",
+  "The feed is the same problem as a news feed: precompute it.",
+]
 
 [[walk.entities]]
 name = "Post"
-fields = "id, author_id, caption, photo_keys, created_at, status"
+field = [
+  {name="id", type="bigint, time-sortable", note=""},
+  {name="author_id", type="bigint", note=""},
+  {name="caption", type="text", note=""},
+  {name="photo_key", type="text", note="Base key; sizes are `{key}/thumb.jpg`, `/640.jpg`, `/1080.jpg`."},
+  {name="status", type="enum: uploading, ready", note="Hidden from feeds until the photo is processed."},
+  {name="created_at", type="timestamp", note=""},
+]
+
 [[walk.entities]]
 name = "Follow"
-fields = "follower_id, followee_id"
+field = [
+  {name="follower_id, followee_id", type="bigint", note="Stored both ways for fast lookups."},
+]
+
 [[walk.entities]]
-name = "Photo"
-fields = "key, sizes (thumb, 640, 1080)"
-why = "Files in object storage, referenced by the post."
-[[walk.entities]]
-name = "Feed"
-fields = "user_id → [post_id, ...]"
+name = "Feed (cache)"
+field = [
+  {name="feed:{user_id}", type="list of post IDs, newest 500", note="Written by fan-out workers."},
+]
+
+[walk.store]
+pick = "S3 plus a CDN for photos, Cassandra or a sharded SQL database for posts and follows, Redis for feeds"
+why = "Photos are immutable files read worldwide. Posts and follows are big and read by key. Feeds are short lists read constantly."
+code = """# upload flow
+1. POST /v1/posts            -> { post_id, upload_url }  (presigned S3 PUT)
+2. PUT  upload_url  <bytes>  -> phone to S3 directly
+3. S3 event -> resizer makes thumb/640/1080 -> post becomes ready -> fan-out"""
 
 [[walk.api]]
 method = "POST"
-path = "/posts"
-body = "{ \"caption\": \"...\", \"content_type\": \"image/jpeg\" }"
-returns = "{ post_id, upload_url }"
+path = "/v1/posts"
+auth = "Signed-in user."
+body = "{ \"caption\": \"Snowdon at sunrise\", \"content_type\": \"image/jpeg\", \"size\": 4200000 }"
+returns = "201 Created"
+response = "{ \"post_id\": \"7268…\", \"upload_url\": \"https://s3…?X-Amz-Signature=…\", \"expires_in\": 600 }"
+errors = [{code="413", when="Photo larger than 10 MB."}, {code="415", when="Not a supported image type."}]
+note = "The phone then PUTs the bytes to `upload_url`. The post becomes visible once resizing finishes."
+
 [[walk.api]]
 method = "PUT"
-path = "/users/{id}/followers"
-returns = "200"
+path = "/v1/users/{id}/followers/me"
+auth = "Signed-in user."
+returns = "204 No Content"
+note = "Follow; `DELETE` unfollows."
+
 [[walk.api]]
 method = "GET"
-path = "/feed?cursor="
-returns = "{ posts (with CDN photo URLs), next_cursor }"
+path = "/v1/feed?cursor=…&limit=20"
+auth = "Signed-in user."
+returns = "200 OK"
+response = "{\n  \"posts\": [ { \"id\": \"7268…\", \"author\": \"ava\", \"caption\": \"…\",\n    \"photo\": { \"640\": \"https://cdn…/640.jpg\", \"1080\": \"https://cdn…/1080.jpg\" } } ],\n  \"next_cursor\": \"…\"\n}"
+note = "Photo URLs point at the CDN; the app picks the size for the screen."
 
 [[walk.hld]]
 title = "Upload photos straight to storage"
@@ -207,6 +290,24 @@ grade = "Good"
 name = "Only precompute for active users"
 text = "Skip fan-out to users inactive for weeks; build their feed on read when they return, then resume."
 
+[[walk.tradeoffs]]
+choice = "Uploading photos"
+pick = "Presigned URL, straight to object storage"
+over = "Through our API servers"
+why = "Our servers stay small and fast; storage handles the bytes. The cost: a two-step flow (create post, then upload) and a `ready` status."
+
+[[walk.tradeoffs]]
+choice = "Photo sizes"
+pick = "Make 3 sizes after upload"
+over = "Serve the original everywhere"
+why = "A phone feed needs a 640 px image, not a 10 MB original: faster for users and far cheaper bandwidth."
+
+[[walk.tradeoffs]]
+choice = "Feed building"
+pick = "Fan-out on write, pull for celebrities"
+over = "Build the feed when it is read"
+why = "Reads are much more common than posts, so precomputing pays. Celebrity posts are merged in at read time to avoid millions of writes."
+
 [walk.say]
 traps = ["Uploading photos through the API.", "Forgetting resized copies and the CDN.", "Fanning out celebrity posts to everyone."]
 [[walk.say.plan]]
@@ -237,3 +338,23 @@ a = "Write likes to their own table and keep a count per post, updated in batche
 [[walk.say.follow]]
 q = "What if a photo upload never finishes?"
 a = "The post stays hidden with status `pending`. A cleanup job deletes pending posts and partial uploads after a day."
+
+[[walk.say.strong]]
+weak = "The user uploads the photo to our server."
+strong = "The app gets a presigned S3 URL and uploads directly. An S3 event triggers resizing to three sizes, then the post goes live and fans out. Our servers never touch the bytes."
+
+[[walk.say.strong]]
+weak = "We serve photos from storage."
+strong = "About 580,000 photo loads a second come from a CDN at roughly a 97% hit rate, so storage sees under 20,000 a second and viewers get photos from a nearby edge."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Object storage for photos, a feed, and a CDN."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Presigned uploads, resizing pipeline, CDN numbers, precomputed feeds with a celebrity exception."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers storage tiers and cost, CDN cache keys and invalidation for deleted photos, hot posts, and multi-region uploads."

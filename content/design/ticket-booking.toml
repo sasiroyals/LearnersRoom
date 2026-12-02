@@ -189,69 +189,159 @@ step = [
   {from="db", to="search", msg="change stream", talk="A new event was added. Search index, please update.", say="In the background, when an event is added or changed in the database, change data capture sends it to the search index within seconds."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "A huge concert goes on sale. Fans view the event, search, and try to book. Drag the traffic up to on-sale levels and find what breaks first. Then try with fewer servers and see why a waiting room helps."
+rps = 2000
+flow = [
+  {name="View an event", share=0.7, path=["client", "gw", "event", "db"]},
+  {name="Search", share=0.2, path=["client", "gw", "event", "search"]},
+  {name="Hold seats and pay", share=0.1, path=["client", "gw", "book", "holds", "db", "pay"]},
+]
+node = [
+  {id="gw", n=2, cap=20000},
+  {id="event", n=2, cap=4000},
+  {id="book", n=1, cap=2000},
+  {id="holds", n=1, cap=100000},
+  {id="db", n=1, cap=5000},
+  {id="search", n=1, cap=4000},
+  {id="pay", ms=150},
+]
+goal = [
+  {text="Handle a normal day: **5,000** requests a second with p95 under **250 ms**.", rps=5000, p95=250, err=1},
+  {text="Find the limit: push the **tickets database** past 100%.", overload="db", hold=2, win="Every view reads seat status from the database. Cache the seat map for a second or two, and let a waiting room admit fans at a rate the database can take."},
+  {text="On-sale minute: **50,000** a second with under **1%** errors.", rps=50000, err=1, win="Scaling worked here, but a real on-sale can be 20 times bigger. That is when the waiting room matters."},
+  {text="At **20,000** a second, **kill a server** and keep errors under **1%**.", rps=20000, killed=true, err=1},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Ticketing is a contention problem dressed up as a CRUD app. Make sure the requirements surface the two hard parts: no double booking, and huge spikes."
-functional = [
-    "Users can view an event, including which seats are available.",
-    "Users can search for events by name, performer, location and date.",
-    "Users can book tickets: choose seats, hold them briefly, and pay.",
+intro = "This is Ticketmaster. The trap is to design for average traffic. The real driver is one hot event where a million fans arrive in the same minute for 50,000 seats. Ask about that early."
+questions = [
+  {q="Do users pick exact seats, or just a section?", a="Exact seats from a seat map."},
+  {q="How long can a user hold seats before paying?", a="10 minutes, then the seats go back."},
+  {q="How big is the biggest on-sale?", a="About a million fans in the first minute, for about 50,000 seats."},
+  {q="Must it be fair?", a="Yes, roughly first come, first served. Bots should not win."},
+  {q="Do we handle payments ourselves?", a="No, through a payment provider like Stripe."},
+  {q="How many events and users?", a="About 100,000 events a year and 10 million users a day."},
 ]
-nonfunctional = [
-    "Strong consistency for booking: a seat is never sold twice.",
-    "High availability for viewing and search, where slightly stale data is fine.",
-    "Handle spikes of millions of users for popular on-sales, fairly.",
-    "Read-heavy: views and searches outnumber bookings by around 100 to 1.",
+functional = [
+  "Users can view an event, including which seats are available.",
+  "Users can search for events by name, performer, location and date.",
+  "Users can book tickets: choose seats, hold them briefly, and pay.",
+]
+nfr = [
+  {need="No double booking", target="A seat is never sold twice", drives="A short hold with a lock (Redis SET NX with a TTL) and a final conditional update in the database."},
+  {need="Fast browsing", target="Event pages and search under 300 ms p95", drives="Search index for search; event pages served from replicas and caches; seat maps cached for a second or two."},
+  {need="Spikes", target="1 million users in a minute without falling over", drives="A virtual waiting room that admits users at a rate the booking path can handle."},
+  {need="Fairness", target="Roughly first come, first served", drives="The waiting room gives each user a position; bots are slowed by limits per account and device."},
+  {need="Availability", target="99.99% for viewing and search", drives="Read paths separated from booking, so a booking rush cannot take browsing down."},
 ]
 out = [
-    "Ticket resale and transfers.",
-    "Pricing changes during a sale, and venue management tools.",
+  "Selling on to other fans (resale).",
+  "Dynamic pricing.",
+  "Building the seat-map designer for venues.",
+]
+capacity = [
+  {q="How many requests in an on-sale minute?", calc="1,000,000 fans, each refreshes or clicks about 10 times in the first minute.\n10,000,000 ÷ 60 s ≈ 170,000 requests a second.", result="About 170,000 a second, for a few minutes. Normal days are about 5,000."},
+  {q="How many bookings can succeed?", calc="50,000 seats, average 3 per booking ≈ 17,000 bookings.\nIf they all finish in 10 minutes: 17,000 ÷ 600 ≈ 30 bookings a second.", result="Only about 30 successful bookings a second. Almost everyone else will be told `sold out`."},
+  {q="How big is one event's seat data?", calc="50,000 seats × 100 bytes = 5 MB.", result="Tiny: a whole seat map fits in memory and can be cached."},
+  {q="How many holds at once?", calc="Admit 5,000 users at a time from the waiting room.\nEach holds up to 8 seats for 10 minutes: at most 40,000 hold keys.", result="40,000 small keys in Redis, each expiring on its own."},
+  {q="How fast should the waiting room admit users?", calc="The booking path handles about 2,000 requests a second safely.\nEach admitted user makes about 10 requests over 2 minutes ≈ 0.1 a second.\n2,000 ÷ 0.1 = 20,000 active users at most.", result="Admit up to about 20,000 users at a time, more as others finish."},
 ]
 numbers = [
-    "Say 10 million users a day, but the real driver is a single hot event: a million people in the first minute, for maybe 50,000 seats.",
-    "Seat data is small: 50,000 seats at 100 bytes each is 5 MB per event.",
+  "Traffic is 34 times normal for a few minutes, so autoscaling is too slow: we need a waiting room.",
+  "Only about 30 bookings a second can succeed, so correctness, not throughput, is the hard part of booking.",
 ]
 
 [[walk.entities]]
 name = "Event"
-fields = "id, venue_id, performer_id, name, date"
-
-[[walk.entities]]
-name = "Venue"
-fields = "id, location, seat_map"
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="venue_id", type="bigint", note=""},
+  {name="performer_id", type="bigint", note=""},
+  {name="name", type="text", note="Also copied into the search index."},
+  {name="starts_at", type="timestamp", note=""},
+  {name="on_sale_at", type="timestamp", note="Turns the waiting room on just before."},
+]
 
 [[walk.entities]]
 name = "Ticket"
-fields = "id, event_id, seat, price, status (available | sold), booking_id"
-why = "One row per seat per event. The `status` column is what the booking transaction protects."
+why = "One row per seat per event. Its status is what must never be wrong."
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="event_id", type="bigint, indexed", note=""},
+  {name="seat", type="text", note="`A12`. Unique per event."},
+  {name="price", type="decimal", note=""},
+  {name="status", type="enum: available, sold", note="Held seats stay `available` here; the hold lives in Redis."},
+  {name="booking_id", type="bigint, nullable", note="Set when sold."},
+]
 
 [[walk.entities]]
 name = "Booking"
-fields = "id, user_id, ticket_ids, status (pending | confirmed), total"
+field = [
+  {name="id", type="bigint, primary key", note=""},
+  {name="user_id", type="bigint", note=""},
+  {name="ticket_ids", type="list of bigint", note=""},
+  {name="status", type="enum: pending, confirmed, expired", note=""},
+  {name="hold_expires_at", type="timestamp", note="10 minutes after creation."},
+]
+
+[[walk.entities]]
+name = "Seat hold (Redis)"
+why = "Not a table: a key that disappears by itself."
+field = [
+  {name="hold:{event}:{seat}", type="string with 10-minute TTL", note="`SET hold:9:A12 booking_77 NX EX 600`: only one booking can set it."},
+]
+
+[walk.store]
+pick = "PostgreSQL for events, tickets and bookings; Redis for holds; Elasticsearch for search"
+why = "Selling a seat needs a transaction and a conditional update, so tickets live in a relational database. Holds expire on their own, which Redis does natively. Search needs full text and filters, so events are copied into a search index."
+code = """-- confirm: only succeeds if nobody else sold the seat
+UPDATE tickets SET status = 'sold', booking_id = 77
+WHERE event_id = 9 AND seat IN ('A12','A13') AND status = 'available';
+-- must update exactly 2 rows, else roll back"""
 
 [[walk.api]]
 method = "GET"
-path = "/events/{id}"
-returns = "Event, Venue, available seats"
+path = "/v1/events/{id}"
+auth = "Anyone."
+returns = "200 OK"
+response = "{\n  \"id\": 9, \"name\": \"Arena tour\", \"starts_at\": \"2027-03-14T20:00Z\",\n  \"seats\": { \"available\": [\"A12\", \"A13\"], \"held\": [\"B2\"], \"sold\": [\"A1\"] }\n}"
+note = "Seat map cached for 1 to 2 seconds during on-sales."
 
 [[walk.api]]
 method = "GET"
-path = "/search?q=&city=&date="
-returns = "Event[] (paginated)"
+path = "/v1/search?q=arena&city=london&from=2027-03-01&cursor=…"
+auth = "Anyone."
+returns = "200 OK"
+response = "{ \"items\": [ { \"id\": 9, \"name\": \"Arena tour\", \"date\": \"2027-03-14\" } ], \"next_cursor\": \"…\" }"
 
 [[walk.api]]
 method = "POST"
-path = "/bookings"
-body = "{ \"event_id\": 9, \"seats\": [\"A12\"] }"
-returns = "201 { booking_id, hold_expires_at }"
-note = "Holds the seats. Returns **409** if any is already held or sold."
+path = "/v1/bookings"
+auth = "Signed-in user with a waiting-room pass during on-sales."
+body = "{ \"event_id\": 9, \"seats\": [\"A12\", \"A13\"] }"
+returns = "201 Created"
+response = "{ \"booking_id\": 77, \"hold_expires_at\": \"2026-12-01T18:10:00Z\" }"
+errors = [
+  {code="409", when="A seat is already held or sold; the response says which."},
+  {code="403", when="No valid waiting-room pass."},
+  {code="429", when="Too many attempts from this account."},
+]
+note = "Holds the seats for 10 minutes."
 
 [[walk.api]]
 method = "POST"
-path = "/bookings/{id}/confirm"
-body = "{ \"payment_token\": \"...\" }"
-returns = "200 { tickets }"
-note = "Takes payment and marks the tickets sold."
+path = "/v1/bookings/{id}/confirm"
+auth = "The user who made the booking. Needs an `Idempotency-Key`."
+body = "{ \"payment_token\": \"tok_…\" }"
+returns = "200 OK"
+response = "{ \"status\": \"confirmed\", \"tickets\": [ { \"seat\": \"A12\", \"qr\": \"…\" } ] }"
+errors = [
+  {code="402", when="The payment was declined."},
+  {code="410", when="The hold expired; the seats were released."},
+]
 
 [[walk.hld]]
 title = "View events"
@@ -348,6 +438,24 @@ grade = "Strong"
 name = "Push changes with server-sent events"
 text = "Keep an SSE connection open while the seat map is on screen and push seat changes as they happen. For very hot events, it is often better to skip the map entirely and let fans choose a section and quantity, with seats assigned for them."
 
+[[walk.tradeoffs]]
+choice = "Holding seats"
+pick = "Redis keys with a 10-minute TTL"
+over = "A `held` status plus a clean-up job in the database"
+why = "Expiry happens by itself and the database stays out of the hot path. The cost: two systems to keep consistent, so the final confirm still checks the database."
+
+[[walk.tradeoffs]]
+choice = "Surviving the on-sale spike"
+pick = "Virtual waiting room"
+over = "Autoscaling everything"
+why = "Autoscaling takes minutes; the spike lasts minutes. A queue admits users at a safe rate and is fair. The cost: users wait, and we must explain where they are in line."
+
+[[walk.tradeoffs]]
+choice = "Consistency"
+pick = "Strong for booking, eventual for viewing"
+over = "Strong everywhere"
+why = "A seat map a second old is fine because the hold step re-checks; selling a seat twice is not. This lets browsing scale on caches and replicas."
+
 [walk.say]
 traps = [
     "Locking a database row for the whole payment step. Payment can take minutes; database locks should take milliseconds.",
@@ -395,3 +503,23 @@ a = "Retry the update; it is safe because it is conditional. If the seat really 
 [[walk.say.follow]]
 q = "How would you stop bots buying all the tickets?"
 a = "Require sign-in and a verified account for hot events, rate limit per account and per card, and add bot checks before the waiting room admits someone."
+
+[[walk.say.strong]]
+weak = "We lock the seat in the database."
+strong = "A hold is `SET hold:9:A12 booking NX EX 600` in Redis: only one booking can take it and it frees itself after 10 minutes. The final confirm is a conditional update in Postgres, so even a bug in holds cannot double-sell."
+
+[[walk.say.strong]]
+weak = "We will autoscale for big on-sales."
+strong = "A big on-sale is about 170,000 requests a second for a few minutes, but only about 30 bookings a second can succeed. A waiting room admits users at the rate the booking path can take, which is fairer and safer than scaling."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Holds and confirms seats with some locking, uses a search index, and notices that viewing is read-heavy."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "TTL holds plus a conditional final write, a waiting room for on-sales, caching the seat map briefly, and idempotent payment confirm."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers bot defence and fairness, real-time seat map updates, isolating hot events from the rest of the site, and what happens if Redis fails mid on-sale."

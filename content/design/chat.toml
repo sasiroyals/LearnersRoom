@@ -135,72 +135,150 @@ step = [
   {from="bob", to="chat2", msg="ack m3", talk="Got it.", say="And his entry is removed from his inbox, as before."},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run a chat app. Chat server 1 and chat server 2 stand for two pools of servers holding open connections. Most traffic is messages crossing between them through pub/sub; some is phones catching up on history, and a little goes to the push service for offline phones. Push the traffic up."
+rps = 5000
+flow = [
+  {name="Message to a friend who is online", share=0.6, path=["alice", "chat1", "pubsub", "chat2", "bob"]},
+  {name="Catch up on history", share=0.3, path=["alice", "chat1", "db"]},
+  {name="Wake an offline phone", share=0.1, path=["alice", "chat1", "push"]},
+]
+node = [
+  {id="chat1", n=2, cap=8000},
+  {id="chat2", n=2, cap=8000},
+  {id="pubsub", n=1, cap=60000},
+  {id="db", n=1, cap=8000, cost=900},
+  {id="push", ms=80},
+]
+goal = [
+  {text="Handle **30,000** messages a second with p95 under **200 ms**.", rps=30000, p95=200, err=1},
+  {text="Push the **pub/sub** past 100%.", overload="pubsub", hold=2, win="Every message between servers goes through pub/sub. Partition it by chat ID across many nodes."},
+  {text="Peak evening: **150,000** a second with under **1%** errors.", rps=150000, err=1},
+  {text="At **50,000** a second, **kill a server** and keep errors under **1%**.", rps=50000, killed=true, err=1, win="When a chat server dies, its phones reconnect to another one and fetch what they missed from the message store."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Pin down one-to-one and group messaging, offline delivery, and what 'delivered' means. Ask about group size and whether media is in scope."
-functional = [
-    "Users can send and receive messages one to one, in real time.",
-    "Users can create group chats (up to about 100 members) and message them.",
-    "Users receive messages sent while they were offline, when they come back.",
-    "Senders see when a message has been sent and delivered.",
+intro = "This is WhatsApp or Messenger. Settle group sizes, offline delivery and receipts, then get to the real questions: how a message reaches someone connected to a different server, and how nothing gets lost."
+questions = [
+  {q="One to one only, or groups too?", a="Both. Groups up to about 100 members."},
+  {q="What happens if the receiver is offline?", a="They get the message when they come back, and a push notification now."},
+  {q="Do we show sent and delivered ticks?", a="Yes: sent (server has it) and delivered (their phone has it)."},
+  {q="Several devices per user?", a="Yes, a phone and a laptop should both get every message."},
+  {q="How long do we keep messages?", a="Until delivered to every device, plus 30 days."},
+  {q="How many users?", a="About 2 billion users, 200 million connected at once."},
 ]
-nonfunctional = [
-    "Low latency: under about 500 ms between online users.",
-    "Guaranteed delivery: a message that was acknowledged is never lost.",
-    "Billions of users, with hundreds of millions connected at once.",
-    "Messages are kept only as long as needed, for example until delivered plus 30 days.",
+functional = [
+  "Users can send and receive messages one to one, in real time.",
+  "Users can create group chats (up to about 100 members) and message them.",
+  "Users receive messages sent while they were offline, when they come back.",
+  "Senders see when a message has been sent and delivered.",
+]
+nfr = [
+  {need="Low latency", target="Under 500 ms between two online users", drives="Persistent WebSocket connections, and pub/sub between chat servers."},
+  {need="No lost messages", target="An acknowledged message is never lost", drives="Write to the message store before acking the sender; receivers ack each message, and unacked ones are resent."},
+  {need="Ordering", target="Messages in one chat appear in the order sent", drives="A sequence number per chat, assigned by the server."},
+  {need="Connections", target="200 million open at once", drives="Chat servers built for many idle connections (about 500,000 each) and a registry of who is connected where."},
+  {need="Throughput", target="About 1 million messages a second at peak", drives="A write-optimised store (Cassandra), partitioned by chat ID."},
 ]
 out = [
-    "Voice and video calls.",
-    "End-to-end encryption details (mention that it exists, and that the server then only stores encrypted blobs).",
-    "Media upload, beyond saying images would go to object storage and be sent as links.",
+  "End-to-end encryption details, beyond a mention.",
+  "Voice and video calls.",
+  "Media upload (a separate service; messages hold links).",
+]
+capacity = [
+  {q="How many chat servers?", calc="200 million connected users.\nOne server holds about 500,000 mostly idle WebSockets.\n200,000,000 ÷ 500,000 = 400 servers.", result="About 400 chat servers, plus spares for a zone failure."},
+  {q="How many messages per second?", calc="2 billion users, about 50 messages a day each = 100 billion a day.\n100 B ÷ 86,400 ≈ 1.2 million a second on average.", result="About 1 million messages a second, more at evening peaks."},
+  {q="How much storage?", calc="100 billion a day × 100 bytes = 10 TB a day.\nKept 30 days: 300 TB.", result="About 300 TB: a sharded, write-optimised store partitioned by chat ID."},
+  {q="How much does a group message multiply?", calc="A 100-member group: one message becomes 100 deliveries.\nIf 10% of messages are in groups averaging 30 members, deliveries ≈ 0.9 + 0.1 × 30 = 3.9 per message.", result="About 4 deliveries per message: plan the delivery path for 4 million a second."},
 ]
 numbers = [
-    "200 million connected users at once. If one server holds 500,000 WebSockets, that is about 400 chat servers.",
-    "100 billion messages a day is about 1 million a second at peak. The store must be built for writes.",
+  "Connections, not messages, decide the number of chat servers.",
+  "The store must take about a million writes a second, so choose it for writes.",
 ]
-
-[[walk.entities]]
-name = "User"
-fields = "id, name, devices"
-
-[[walk.entities]]
-name = "Chat"
-fields = "id, type (direct | group), member_ids"
 
 [[walk.entities]]
 name = "Message"
-fields = "id, chat_id, sender_id, body, created_at"
-why = "Partition by `chat_id`, sort by `created_at`, so loading a conversation is one range read."
+field = [
+  {name="chat_id", type="uuid, partition key", note="All messages of a chat live together."},
+  {name="seq", type="bigint, clustering key", note="Per-chat order, assigned by the server."},
+  {name="id", type="uuid", note="Created by the sender's phone, so a resend is recognised and not stored twice."},
+  {name="sender_id", type="bigint", note=""},
+  {name="body", type="bytes (encrypted)", note=""},
+  {name="created_at", type="timestamp", note=""},
+]
 
 [[walk.entities]]
-name = "Inbox"
-fields = "user_id -> [message_id, ...]"
-why = "Messages not yet acknowledged by this user's device. The heart of guaranteed delivery."
+name = "Chat"
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="type", type="enum: direct, group", note=""},
+  {name="member_ids", type="list of bigint, up to 100", note=""},
+]
+
+[[walk.entities]]
+name = "Delivery state"
+why = "Per device: how far it has read in each chat. Anything after this point is sent when it reconnects."
+field = [
+  {name="device_id", type="uuid", note=""},
+  {name="chat_id", type="uuid", note=""},
+  {name="last_acked_seq", type="bigint", note="Updated when the device confirms receipt."},
+]
+
+[[walk.entities]]
+name = "Connection registry"
+why = "Who is connected to which chat server right now. Lives in memory (Redis) with a short TTL."
+field = [
+  {name="conn:{user_id}", type="set of server IDs", note="Refreshed by heartbeats; gone within a minute if a server dies."},
+]
+
+[walk.store]
+pick = "Cassandra (or ScyllaDB) for messages, Redis for the connection registry, Kafka or Redis pub/sub between chat servers"
+why = "A million writes a second, always read as `messages of this chat after seq N`, is exactly what a wide-column store partitioned by chat ID does best."
+code = """CREATE TABLE messages (
+  chat_id uuid, seq bigint, id uuid, sender_id bigint, body blob, created_at timestamp,
+  PRIMARY KEY (chat_id, seq)
+) WITH default_time_to_live = 2592000;  -- 30 days"""
 
 [[walk.api]]
 method = "WS"
-path = "send { id, chat_id, body }"
-returns = "ack { id }"
-note = "Chat runs over a WebSocket, so the API is a set of message types, not URLs. Sent by the client."
+path = "connect wss://chat.example.com/v1?token=…"
+auth = "Signed-in device. One long-lived WebSocket per device."
+returns = "101 Switching Protocols"
+note = "Everything below travels over this one connection, as small JSON frames."
 
 [[walk.api]]
 method = "WS"
-path = "new_message { message }"
-returns = "ack { id } from the client"
-note = "Sent by the server. The client must acknowledge, or the message stays in its inbox."
+path = "send"
+body = "{ \"type\": \"send\", \"id\": \"c1f9…\", \"chat_id\": \"g_12\", \"body\": \"On my way!\" }"
+returns = "ack frame"
+response = "{ \"type\": \"ack\", \"id\": \"c1f9…\", \"seq\": 8812, \"status\": \"sent\" }"
+errors = [{code="403", when="Not a member of this chat."}, {code="429", when="Sending too fast (spam protection)."}]
+note = "The server acks only after the message is safely stored. If no ack arrives, the phone resends with the same `id`, which the server recognises."
 
 [[walk.api]]
 method = "WS"
-path = "receipt { message_id, status }"
-note = "Delivered and read receipts, sent by the server to the original sender."
+path = "new_message (server to device)"
+response = "{ \"type\": \"new_message\", \"chat_id\": \"g_12\", \"seq\": 8812, \"from\": \"alice\", \"body\": \"On my way!\" }"
+note = "The device replies `{ \"type\": \"delivered\", \"chat_id\": \"g_12\", \"seq\": 8812 }`, which updates its delivery state and the sender's ticks."
+
+[[walk.api]]
+method = "GET"
+path = "/v1/chats/{id}/messages?after_seq=8790&limit=100"
+auth = "A chat member."
+returns = "200 OK"
+response = "{ \"messages\": [ … ], \"has_more\": false }"
+note = "Used on reconnect to fetch what was missed."
 
 [[walk.api]]
 method = "POST"
-path = "/chats"
-body = "{ \"member_ids\": [...], \"name\": \"...\" }"
-returns = "201 { chat_id }"
-note = "Creating a chat is rare, so plain HTTP is fine."
+path = "/v1/chats"
+auth = "Signed-in user."
+body = "{ \"type\": \"group\", \"name\": \"Climbing\", \"members\": [\"bob\", \"cara\"] }"
+returns = "201 Created"
+response = "{ \"chat_id\": \"g_12\" }"
+errors = [{code="422", when="More than 100 members."}]
 
 [[walk.hld]]
 title = "Real-time connection"
@@ -296,6 +374,24 @@ grade = "Good"
 name = "An inbox per device"
 text = "Each device (phone, laptop) has its own inbox and subscribes on its own channel, such as `user:bob:phone`. A message is delivered to each device separately, and removed from each inbox when that device acks. Limit devices per user to keep fan-out small."
 
+[[walk.tradeoffs]]
+choice = "Real-time transport"
+pick = "WebSockets"
+over = "Long polling or short polling"
+why = "One open connection carries messages both ways with no extra requests. The cost: servers hold state (who is connected), so we need a registry and reconnect logic."
+
+[[walk.tradeoffs]]
+choice = "Crossing between servers"
+pick = "Pub/sub channel per user (or chat)"
+over = "Chat servers calling each other directly"
+why = "A server only subscribes to the users connected to it, and does not need to know the others. The cost: one more hop and one more system to run."
+
+[[walk.tradeoffs]]
+choice = "Delivery guarantee"
+pick = "At-least-once delivery, deduplicated by message ID"
+over = "Exactly-once on the network"
+why = "Networks drop acks, so true exactly-once is not possible. Resending until acked and ignoring duplicates by ID gives the same result for the user."
+
 [walk.say]
 traps = [
     "Delivering a message before it is stored. If the server crashes mid-delivery, the message is gone.",
@@ -342,3 +438,23 @@ a = "Within a chat, the store assigns a timestamp or sequence number on write, a
 [[walk.say.follow]]
 q = "Where would read receipts and typing indicators go?"
 a = "Read receipts are small messages through the same path and are stored. Typing indicators are sent through pub/sub only and never stored: if one is lost, nobody cares."
+
+[[walk.say.strong]]
+weak = "Alice's server sends the message to Bob."
+strong = "Alice's server stores the message, acks her, then publishes on Bob's channel. Bob's server is subscribed because Bob is connected there, so it pushes the frame down his socket. If Bob is offline, we send a push and he fetches from his last acked seq when he returns."
+
+[[walk.say.strong]]
+weak = "We make sure messages are not lost."
+strong = "A message is acked to the sender only after it is in Cassandra. Each device acks what it receives and stores its last seq, so after any disconnect it asks for `after_seq` and nothing falls through."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "WebSockets, a message store, and a way to deliver to offline users."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Pub/sub between chat servers, acks and per-device sequence numbers, a connection registry, and sizing servers by connections."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers multi-device sync, group fan-out, ordering across reconnects, server failure and reconnect storms, and end-to-end encryption trade-offs."

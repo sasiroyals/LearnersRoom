@@ -105,37 +105,131 @@ step = [
   {from="gpu", to="chat", msg="tokens", talk="Hello! How can I help?", say="A short wait, then streaming as usual. Autoscaling adds GPUs if the queue stays long.", ms=1500, took="a short wait in the queue, then the first word"},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run an AI chat app. Most requests ask the model for an answer, which waits in the inference queue for a GPU. GPUs are slow and very expensive. Push the traffic and find the balance between waiting time and cost."
+rps = 200
+flow = [
+  {name="Generate an answer", share=0.5, path=["user", "gw", "chat", "queue", "gpu"]},
+  {name="Load a conversation", share=0.4, path=["user", "gw", "chat", "hist"]},
+  {name="Check my rate limit", share=0.1, path=["user", "gw", "limit"]},
+]
+node = [
+  {id="gw", n=1, cap=20000},
+  {id="chat", n=2, cap=3000},
+  {id="hist", n=1, cap=5000},
+  {id="queue", n=1, cap=20000},
+  {id="gpu", n=6, cap=25, ms=400, cost=8000},
+  {id="limit", n=1, cap=80000},
+]
+goal = [
+  {text="Answer **400** requests a second with first words in under **1.5 s** (p95).", rps=400, p95=1500, err=1, win="Each GPU server serves about 25 batched requests a second. GPUs, not web servers, decide how many users we can serve."},
+  {text="Push the **GPU servers** past 100%.", overload="gpu", hold=2, win="When GPUs are full, requests wait in the queue. Rate limits per user and a smaller model for free users keep it fair."},
+  {text="Serve **1,000** a second with under **1%** errors.", rps=1000, err=1},
+  {text="Serve **500** a second with p95 under **1.5 s** for under **$140,000** a month.", rps=500, p95=1500, err=1, cost=140000, win="Look at the cost chart: GPUs are almost the whole bill. Batching more requests per GPU is the biggest saving."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree that we serve an existing model: the design is about serving, streaming, capacity and history, not training."
-functional = ["Users can send a message and get a streamed answer.", "Users can see and continue past conversations.", "Users can stop an answer while it streams."]
-nonfunctional = ["First words appear within about a second.", "GPUs are expensive: use them efficiently and fairly.", "Conversations are durable.", "Scale to tens of millions of daily users."]
-out = ["Training the model.", "Images, voice and plugins, beyond a mention."]
-numbers = ["An answer of 500 tokens at about 50 tokens a second takes 10 seconds to generate, so streaming matters.", "One GPU server can serve dozens of conversations at once with batching; capacity is counted in tokens per second, not requests."]
+intro = "This is ChatGPT. The interesting constraint is not web traffic but GPUs: scarce, expensive and slow per request. Everything else (streaming, history, limits) is built around them."
+questions = [
+  {q="Do answers stream word by word?", a="Yes; the first words should appear within about a second."},
+  {q="Do we keep conversations?", a="Yes, users can come back and continue."},
+  {q="Free and paid users?", a="Yes; paid users get priority and higher limits."},
+  {q="Do we build the model?", a="No; we serve an existing model on our GPUs."},
+  {q="How many users?", a="Tens of millions a day."},
+]
+functional = [
+  "Users can send a message and get a streamed answer.",
+  "Users can see and continue past conversations.",
+  "Usage is limited per user and plan.",
+]
+nfr = [
+  {need="Fast first words", target="First token in about 1 second", drives="Streaming over Server-Sent Events; continuous batching on GPUs; short queues."},
+  {need="GPU efficiency", target="GPUs busy, not idle", drives="Batch many requests on each GPU; a queue in front feeds them evenly."},
+  {need="Fairness", target="One user cannot starve others", drives="Token-based rate limits per user; priority queues for paid plans."},
+  {need="Durability", target="Conversations are never lost", drives="Each message saved before and after generation."},
+  {need="Scale", target="Tens of millions of daily users", drives="Stateless chat service; GPU pool autoscaled by queue length."},
+]
+out = [
+  "Training the model.",
+  "Tools, file uploads and images.",
+  "Safety filtering details, beyond a mention.",
+]
+capacity = [
+  {q="How many requests per second?", calc="20 million daily users × 10 messages = 200 M messages a day.\n200 M ÷ 86,400 ≈ 2,300 a second; peak 2 times: 4,600.", result="About 2,300 messages a second, 4,600 at peak."},
+  {q="How many tokens per second?", calc="An answer is about 500 tokens.\n2,300 × 500 = 1.15 million tokens a second.", result="About 1 million generated tokens a second."},
+  {q="How many GPU servers?", calc="One 8-GPU server with batching generates about 10,000 tokens a second for a mid-size model.\n1,150,000 ÷ 10,000 = 115 servers; for peak 230.", result="About 115 to 230 GPU servers."},
+  {q="What does that cost?", calc="One 8-GPU server ≈ $25 an hour ≈ $18,000 a month.\n150 servers on average × $18,000 ≈ $2.7 million a month.", result="Millions a month: every percent of GPU efficiency is worth a lot."},
+  {q="How much conversation storage?", calc="200 M messages a day × 2 KB (question + answer) = 400 GB a day ≈ 150 TB a year.", result="About 150 TB a year: a sharded database keyed by conversation."},
+]
+numbers = [
+  "GPUs are the bottleneck and the bill; web servers are almost free in comparison.",
+  "Batching, queueing and limits are how you serve more users per GPU.",
+]
 
 [[walk.entities]]
 name = "Conversation"
-fields = "id, user_id, title, created_at"
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="user_id", type="bigint, indexed", note=""},
+  {name="title", type="text", note="Generated from the first message."},
+  {name="updated_at", type="timestamp", note="For the sidebar list."},
+]
+
 [[walk.entities]]
 name = "Message"
-fields = "id, conversation_id, role (user/assistant), text, tokens, created_at"
+field = [
+  {name="conversation_id", type="uuid", note="Partition key."},
+  {name="seq", type="int", note=""},
+  {name="role", type="enum: user, assistant", note=""},
+  {name="content", type="text", note=""},
+  {name="status", type="enum: complete, streaming, failed", note="A cut-off answer is saved as `failed` so the user can retry."},
+  {name="tokens", type="int", note="For usage limits and billing."},
+]
+
 [[walk.entities]]
-name = "Usage"
-fields = "user_id, window, messages, tokens"
+name = "Usage (Redis)"
+field = [
+  {name="usage:{user}:{window}", type="counter with TTL", note="Tokens used in the current window; checked before queueing."},
+]
+
+[walk.store]
+pick = "Cassandra or DynamoDB (or sharded PostgreSQL) for conversations, Redis for limits, a queue per priority in front of GPU servers"
+why = "Conversations are read and appended by conversation ID. Limits need fast counters. Priority queues let paid traffic go first while keeping GPUs busy."
+code = """# continuous batching on a GPU server
+loop:
+  add waiting requests to the batch until memory is full
+  run one decoding step for every request in the batch
+  stream each new token to its request
+  remove finished requests (their slot is reused next step)"""
 
 [[walk.api]]
 method = "POST"
-path = "/conversations/{id}/messages"
-body = "{ \"text\": \"...\" }"
-returns = "SSE stream of tokens, then done"
+path = "/v1/conversations/{id}/messages"
+auth = "Signed-in user."
+body = "{ \"content\": \"Explain consistent hashing simply.\" }"
+returns = "200 text/event-stream"
+response = "event: token\ndata: {\"t\": \"Imagine\"}\n\nevent: token\ndata: {\"t\": \" a\"}\n\n…\nevent: done\ndata: {\"message_id\": \"m_88\", \"tokens\": 412}"
+errors = [
+  {code="429", when="Over the plan's limit; the response says when it resets."},
+  {code="503", when="All GPUs busy and the queue is full; retry shortly."},
+]
+note = "Server-Sent Events stream tokens as they are generated."
+
 [[walk.api]]
 method = "GET"
-path = "/conversations?cursor="
-returns = "Conversation[]"
+path = "/v1/conversations?cursor=…"
+auth = "Signed-in user."
+returns = "200 OK"
+response = "{ \"items\": [ { \"id\": \"c_3\", \"title\": \"Consistent hashing\", \"updated_at\": \"…\" } ] }"
+
 [[walk.api]]
-method = "POST"
-path = "/conversations/{id}/stop"
-returns = "200"
+method = "GET"
+path = "/v1/conversations/{id}"
+auth = "The owner."
+returns = "200 OK"
+response = "{ \"id\": \"c_3\", \"messages\": [ { \"role\": \"user\", \"content\": \"…\" }, { \"role\": \"assistant\", \"content\": \"…\" } ] }"
 
 [[walk.hld]]
 title = "Stream tokens to the user"
@@ -181,6 +275,24 @@ grade = "Good"
 name = "Trim or summarise old messages"
 text = "The model has a maximum prompt length. Keep the latest messages in full and replace older ones with a short summary. Caching the shared start of the prompt also saves work."
 
+[[walk.tradeoffs]]
+choice = "Using GPUs"
+pick = "Continuous batching behind a queue"
+over = "One request per GPU at a time"
+why = "Batching serves many requests per GPU step, multiplying throughput. The cost: each request is a little slower than alone."
+
+[[walk.tradeoffs]]
+choice = "Delivering answers"
+pick = "Stream tokens over SSE"
+over = "Wait for the full answer"
+why = "First words in about a second instead of 20; users read while it generates. The cost: handling cut-off streams."
+
+[[walk.tradeoffs]]
+choice = "When GPUs are full"
+pick = "Queue with priorities and per-user token limits"
+over = "Accept everything"
+why = "Protects latency for those admitted and keeps it fair; free users wait or get a smaller model."
+
 [walk.say]
 traps = ["Forgetting the model is stateless and needs history every time.", "Not streaming.", "One request per GPU, no batching."]
 [[walk.say.plan]]
@@ -211,3 +323,23 @@ a = "Generation can continue and the full answer is saved, so when the user relo
 [[walk.say.follow]]
 q = "How would you add web search?"
 a = "The chat service asks the model whether it needs a search, runs it, and adds the results to the prompt before generating the answer."
+
+[[walk.say.strong]]
+weak = "We call the model and return the answer."
+strong = "The chat service saves the message, checks the user's token budget, and queues the request. GPU servers use continuous batching; tokens stream back over SSE, so the first words appear in about a second."
+
+[[walk.say.strong]]
+weak = "We add more servers when busy."
+strong = "At about 1 million tokens a second we need roughly 115 to 230 eight-GPU servers, about $2.7 million a month, so batching efficiency and fair limits matter more than web server scaling."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Chat service, streaming responses, storing conversations, calling the model."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Queues and batching for GPUs, token-based rate limits, SSE streaming with failure handling, and GPU sizing with numbers."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers KV-cache reuse for long conversations, routing to models by plan and load, autoscaling slow-to-start GPU servers, and cost per answer."

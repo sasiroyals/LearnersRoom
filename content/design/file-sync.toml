@@ -122,71 +122,179 @@ step = [
   {from="meta", to="db", msg="version 2, change #43", talk="Version 2 saved. Version 1 still exists.", say="A new version of the file is recorded with its updated chunk list. The old version still points at its old chunks, which makes version history almost free.", data={db="project: version 2\nchanges: …, #43"}},
 ]
 
+# ---------- playground ----------
+[play]
+intro = "You run the sync service. Most traffic is devices asking `anything new?`, plus downloads and uploads. Drag the traffic up and see which box struggles. Notice that file bytes go straight to blob storage, so the file service only handles small metadata calls."
+rps = 3000
+flow = [
+  {name="Check for changes", share=0.7, path=["laptop", "gw", "meta", "db"]},
+  {name="Download a file", share=0.2, path=["laptop", "store"]},
+  {name="Upload a file", share=0.1, path=["laptop", "store", "meta", "db"]},
+]
+node = [
+  {id="gw", n=2, cap=20000},
+  {id="meta", n=2, cap=4000},
+  {id="db", n=1, cap=6000, cost=900},
+  {id="store", n=1, cap=1000000, cost=2000},
+]
+goal = [
+  {text="Handle **20,000** requests a second with p95 under **150 ms**.", rps=20000, p95=150, err=1, win="The file service and the metadata database scale; blob storage barely notices."},
+  {text="Push the **metadata database** past 100%.", overload="db", hold=2, win="Every change check reads the database. Long polling and a change log keep those reads cheap."},
+  {text="At **50,000** a second, **kill a server** and keep errors under **1%**.", rps=50000, killed=true, err=1, win="Stateless file service servers can die; the others take the load."},
+  {text="Serve **50,000** a second with p95 under **150 ms** for under **$12,000** a month.", rps=50000, p95=150, err=1, cost=12000, win="Because bytes skip our servers, the expensive part stays small."},
+]
+
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "Agree on upload, download, sharing and sync. Ask about maximum file size, because it changes the upload design completely."
-functional = [
-    "Users can upload a file from any device.",
-    "Users can download a file on any device.",
-    "Users can share a file with other users.",
-    "Files sync automatically across a user's devices.",
+intro = "This is Dropbox or Google Drive. Pin down file sizes, how sync should feel, and sharing, then put numbers on it. The numbers will show that storage, not servers, is the big cost."
+questions = [
+  {q="How big can a file be?", a="Up to 50 GB. Most are small documents and photos."},
+  {q="Does sync have to be instant?", a="Within a few seconds on other devices is fine."},
+  {q="Do we need sharing?", a="Yes, share a file or folder with other users, read-only or edit."},
+  {q="Do we keep old versions?", a="Nice to have: keep the last 30 days of versions."},
+  {q="What about offline edits on two devices?", a="Must not lose either person's work."},
+  {q="How many users?", a="About 500 million users, 100 million active a day."},
 ]
-nonfunctional = [
-    "Support files up to 50 GB, with uploads that resume after a dropped connection.",
-    "Durable: a stored file is never lost.",
-    "Fast sync: changes appear on other devices within seconds.",
-    "Availability over consistency: a device seeing a slightly older version for a few seconds is fine.",
+functional = [
+  "Users can upload a file from any device.",
+  "Users can download a file on any device.",
+  "Users can share a file with other users.",
+  "Files sync automatically across a user's devices.",
+]
+nfr = [
+  {need="Big files", target="Up to 50 GB, resumable after a dropped connection", drives="Chunked uploads straight to blob storage with presigned URLs; the server tracks which chunks arrived."},
+  {need="Durability", target="99.999999999% (eleven nines): a file is never lost", drives="Blob storage that copies data across several data centers; metadata in a replicated database with backups."},
+  {need="Sync speed", target="Changes on other devices within about 5 seconds", drives="A per-user change log and long polling (or a push socket), so devices learn of changes without scanning."},
+  {need="Consistency", target="Availability first; a device may be a few seconds behind", drives="Eventual consistency between devices, with version numbers to catch conflicting edits."},
+  {need="Cost", target="Storage cost dominates; avoid storing the same bytes twice", drives="Content-addressed chunks (named by their hash) so identical data is stored once."},
+  {need="Scale", target="500 million users, about 5 exabytes", drives="Metadata sharded by user; bytes in object storage which scales without our work."},
 ]
 out = [
-    "Real-time collaborative editing inside a file.",
-    "Virus scanning and storage quotas.",
+  "Real-time co-editing inside documents (that is a different problem).",
+  "Full-text search of file contents.",
+  "Virus scanning, beyond a mention.",
+]
+capacity = [
+  {q="How much storage?", calc="500 million users × 10 GB average = 5,000,000,000 GB.\n= 5 exabytes (5 billion GB).", result="About 5 EB. Storage is the main cost, so saving duplicate bytes matters a lot."},
+  {q="How many change checks per second?", calc="About 10 million devices are online at any moment.\nEach long poll is held for up to 3 minutes, then the device asks again.\n10,000,000 ÷ 180 s ≈ 55,000 a second.", result="About 55,000 change checks a second. Each must be cheap: read a small change log, not a folder tree."},
+  {q="How many uploads per second?", calc="Say each active user saves 10 files a day: 100 M × 10 = 1 billion a day.\n1 B ÷ 86,400 ≈ 11,600 a second, peaks around 35,000.", result="About 12,000 uploads a second, 35,000 at peak. Our servers only handle the metadata; the bytes go to storage."},
+  {q="How long does a 50 GB upload take?", calc="Home upload speed about 20 Mbit/s = 2.5 MB/s.\n50,000 MB ÷ 2.5 MB/s = 20,000 s ≈ 5.5 hours.", result="Hours. A dropped connection must not restart it, which is why we upload in resumable chunks."},
+  {q="How big is a chunk, and how many per file?", calc="Use 4 MB chunks.\n50 GB ÷ 4 MB = 12,500 chunks for the biggest file.\nA 2 MB photo is one chunk.", result="Small files are one chunk; big files are thousands, uploaded several at a time."},
+  {q="How big is the metadata?", calc="Say 200 files per user × 500 M users = 100 billion file rows.\nAbout 500 bytes each = 50 TB.", result="About 50 TB of metadata: too big for one database, so shard it by user ID."},
 ]
 numbers = [
-    "500 million users storing an average of 10 GB is 5 exabytes. Storage cost, not compute, dominates, which is why de-duplicating chunks matters.",
-    "A 50 GB file over a home connection takes hours. Without chunking and resuming, one network blip means starting again.",
+  "Bytes are exabytes, metadata is terabytes: keep them in different systems.",
+  "Change checks are the most frequent call, so they must be a cheap read of a change log.",
+  "Uploads take hours for big files, so resumable chunked uploads are a requirement, not a nice-to-have.",
 ]
 
 [[walk.entities]]
 name = "File"
-fields = "id, owner_id, path, size, version, status, chunk_hashes"
+why = "One row per file version a user sees. Points to its chunks by hash, not to bytes."
+field = [
+  {name="id", type="uuid, primary key", note=""},
+  {name="owner_id", type="bigint, shard key", note="All of a user's files live on the same shard."},
+  {name="path", type="text", note="`/work/report.pdf`. Unique per owner."},
+  {name="size", type="bigint", note="In bytes."},
+  {name="version", type="int", note="Goes up on every change. Used to detect conflicting edits."},
+  {name="status", type="enum: uploading, ready, deleted", note="A file is only visible once every chunk has arrived."},
+  {name="chunk_hashes", type="list of sha256", note="The file is these chunks in order."},
+]
 
 [[walk.entities]]
 name = "Chunk"
-fields = "hash (key), size, storage_key"
-why = "Named by content, so identical chunks are stored once."
-
-[[walk.entities]]
-name = "Share"
-fields = "file_id, user_id, permission"
+why = "A piece of file content, named by its hash, so identical pieces are stored once."
+field = [
+  {name="hash", type="sha256, primary key", note="The content decides the name."},
+  {name="size", type="int", note="Up to 4 MB."},
+  {name="storage_key", type="text", note="Where it lives in blob storage."},
+  {name="ref_count", type="bigint", note="How many files use it; deleted when it reaches 0."},
+]
 
 [[walk.entities]]
 name = "Change"
-fields = "user_id, seq, file_id, action"
-why = "An append-only log per user. Devices sync by reading it from their last `seq`."
+why = "An append-only log per user. Devices read it from their last cursor to learn what changed."
+field = [
+  {name="user_id", type="bigint", note="Partition key."},
+  {name="seq", type="bigint", note="Goes up by one per change. Devices remember the last one they saw."},
+  {name="file_id", type="uuid", note=""},
+  {name="action", type="enum: added, changed, deleted, moved", note=""},
+]
+
+[[walk.entities]]
+name = "Share"
+why = "Who else can see a file or folder."
+field = [
+  {name="file_id", type="uuid", note=""},
+  {name="user_id", type="bigint", note="Also written to that user's change log so the file appears for them."},
+  {name="permission", type="enum: view, edit", note=""},
+]
+
+[walk.store]
+pick = "Blob storage (Amazon S3) for chunks, a sharded SQL database (or DynamoDB) for metadata"
+why = "Exabytes of bytes need object storage, which is cheap, durable and scales by itself. Metadata needs transactions (a file is ready only when all its chunks are) and indexes, so it goes in a database sharded by `owner_id`."
+code = """CREATE TABLE files (
+  id           UUID PRIMARY KEY,
+  owner_id     BIGINT NOT NULL,
+  path         TEXT   NOT NULL,
+  size         BIGINT NOT NULL,
+  version      INT    NOT NULL DEFAULT 1,
+  status       TEXT   NOT NULL,
+  chunk_hashes TEXT[] NOT NULL,
+  UNIQUE (owner_id, path)
+);
+CREATE TABLE changes (
+  user_id BIGINT, seq BIGINT, file_id UUID, action TEXT,
+  PRIMARY KEY (user_id, seq)
+);"""
 
 [[walk.api]]
 method = "POST"
-path = "/files"
-body = "{ \"path\": \"...\", \"size\": 12582912, \"chunks\": [\"a1f3...\", ...] }"
-returns = "{ file_id, upload_urls: { hash: url } }"
-note = "Returns presigned URLs only for chunks storage does not already have."
-
-[[walk.api]]
-method = "GET"
-path = "/files/{id}"
-returns = "{ metadata, download_urls }"
+path = "/v1/files"
+auth = "Signed-in user."
+body = "{\n  \"path\": \"/work/report.pdf\",\n  \"size\": 7340032,\n  \"chunks\": [\"9f2c…\", \"a71b…\"],\n  \"base_version\": 3\n}"
+returns = "200 OK"
+response = "{\n  \"file_id\": \"f_81c\",\n  \"missing\": [\n    { \"hash\": \"a71b…\", \"upload_url\": \"https://blob…?signature=…\" }\n  ]\n}"
+errors = [
+  {code="409", when="`base_version` is older than the server's: someone else changed the file. The client saves a conflicted copy."},
+  {code="413", when="Bigger than 50 GB."},
+  {code="507", when="The user is out of storage quota."},
+]
+note = "Starts an upload. The server answers with presigned URLs only for the chunks it does not already have, so the bytes never pass through our servers."
 
 [[walk.api]]
 method = "POST"
-path = "/files/{id}/shares"
-body = "{ \"user_id\": 88, \"permission\": \"view\" }"
-returns = "201"
+path = "/v1/files/{id}/commit"
+auth = "Signed-in user."
+returns = "200 OK"
+response = "{ \"file_id\": \"f_81c\", \"version\": 4, \"status\": \"ready\" }"
+errors = [{code="400", when="Some chunks are still missing; the response lists them."}]
+note = "Called after all chunks are uploaded. Marks the file ready and appends a change to the log for every device and share."
 
 [[walk.api]]
 method = "GET"
-path = "/changes?cursor=41"
-returns = "{ changes: [...], cursor: 42 }"
-note = "Long-polled by every device."
+path = "/v1/files/{id}"
+auth = "The owner, or a user it is shared with."
+returns = "200 OK"
+response = "{\n  \"path\": \"/work/report.pdf\", \"version\": 4,\n  \"chunks\": [ { \"hash\": \"9f2c…\", \"url\": \"https://cdn…\" } ]\n}"
+errors = [{code="403", when="Not shared with you."}, {code="404", when="No such file."}]
+note = "Download: returns short-lived URLs for each chunk; the device fetches them directly."
+
+[[walk.api]]
+method = "GET"
+path = "/v1/changes?cursor=41"
+auth = "Signed-in user."
+returns = "200 OK (may wait up to 3 minutes)"
+response = "{\n  \"changes\": [ { \"seq\": 42, \"file_id\": \"f_81c\", \"action\": \"changed\" } ],\n  \"cursor\": 42\n}"
+note = "Long poll: if nothing has changed the server holds the request open until something does, or for up to 3 minutes. The cursor means a reconnecting device misses nothing."
+
+[[walk.api]]
+method = "POST"
+path = "/v1/files/{id}/shares"
+auth = "The owner."
+body = "{ \"user\": \"ben@example.com\", \"permission\": \"view\" }"
+returns = "201 Created"
+errors = [{code="404", when="No such user."}]
 
 [[walk.hld]]
 title = "Keep bytes and metadata apart"
@@ -274,6 +382,30 @@ grade = "Strong"
 name = "Detect the conflict, keep both"
 text = "Each upload says which version it was based on. If the server's version has moved on, save the second one as `report (conflicted copy).pdf` and let the user decide. Simple, honest, and what real sync tools do."
 
+[[walk.tradeoffs]]
+choice = "Where file bytes go"
+pick = "Straight to blob storage with presigned URLs"
+over = "Through our API servers"
+why = "Our servers would spend all their time moving bytes. Presigned URLs let the client talk to storage directly, and our servers only see small metadata calls."
+
+[[walk.tradeoffs]]
+choice = "Upload unit"
+pick = "4 MB chunks named by their hash"
+over = "One request per file"
+why = "Chunks resume after a drop, upload in parallel and de-duplicate. The cost is more metadata (a list of hashes per file) and a commit step."
+
+[[walk.tradeoffs]]
+choice = "How devices learn of changes"
+pick = "Long polling on a change log, with a cursor"
+over = "Scanning folders, or plain polling"
+why = "Changes show within a second and a reconnecting device catches up exactly. The cost is many open connections, which modern servers handle well."
+
+[[walk.tradeoffs]]
+choice = "Conflicting edits"
+pick = "Keep both: save a conflicted copy"
+over = "Last write wins, or merging"
+why = "Nobody loses work and the logic is simple. Merging is impossible for most file types; last write wins silently throws work away."
+
 [walk.say]
 traps = [
     "Sending file bytes through the API servers.",
@@ -320,3 +452,27 @@ a = "Do not trust the client. Storage sends an event when each object is written
 [[walk.say.follow]]
 q = "How would you add version history?"
 a = "Keep old File rows instead of overwriting them. Each version is a list of chunk hashes, and unchanged chunks are shared, so old versions cost only the chunks that changed."
+
+[[walk.say.strong]]
+weak = "Users upload files to our server, which saves them."
+strong = "The client asks for presigned URLs and uploads 4 MB chunks straight to S3, so our servers only see metadata and a dropped connection resumes from the last chunk."
+
+[[walk.say.strong]]
+weak = "Devices check for changes every few seconds."
+strong = "Each device long-polls a per-user change log with a cursor. That is about 55,000 cheap reads a second, changes arrive in under a second, and nothing is missed after a disconnect."
+
+[[walk.say.strong]]
+weak = "We store everything in a database."
+strong = "Bytes are about 5 EB, so they go to object storage; metadata is about 50 TB, sharded by user in a database. Different sizes, different systems."
+
+[[walk.say.levels]]
+level = "Mid-level"
+expect = "Separates metadata from file bytes, uses blob storage, and has some way for devices to find changes."
+
+[[walk.say.levels]]
+level = "Senior"
+expect = "Presigned chunked uploads that resume, a change log with cursors and long polling, de-duplication by hash, and a clear conflict rule."
+
+[[walk.say.levels]]
+level = "Staff"
+expect = "Also covers chunk garbage collection with reference counts, metadata sharding and hot shared folders, storage tiers for old versions, and the cost of 5 EB."
