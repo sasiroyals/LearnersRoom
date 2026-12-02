@@ -22,11 +22,8 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ---------------- home page ---------------- */
-const BOOKS = {
-  py: [['Python Crash Course','Eric Matthes, 3rd ed.','Sets the order of the beginner topics.','#B5502F'],['Learning Python','Mark Lutz','The deep reference used to check each lesson.','#2F6E8F'],['Fluent Python','Luciano Ramalho, 2nd ed.','Names, mutability, copying and advanced topics.','#5B4A9A']],
-  java: [['Head First Java','Sierra, Bates and Gee, 3rd ed.','Sets the order of the beginner topics.','#B9752E'],['Core Java, Volume I','Cay Horstmann','The deep reference used to check each lesson.','#2C7C72'],['Effective Java','Joshua Bloch, 3rd ed.','The why behind equality, immutability and design.','#9C2F55']]
-};
-const LEVEL_SUB = {Beginner:'Values, strings, conditions, loops and your first functions.', Intermediate:'Functions in depth, data structures and files.', 'Intermediate, the OOP core':'Classes, encapsulation, inheritance, polymorphism and abstraction.', Professional:'Closures, generators, decorators, advanced OOP and design.', Senior:'Algorithms and Big-O, data structures, dynamic programming and Python gotchas.'};
+/* The course map, books, numbers and the Continue link all come from COURSE (content/course), so Python and Java are shown the same way. */
+const BOOK_SPINE = {'Python Crash Course':'#B5502F', 'Fluent Python':'#5B4A9A', 'Head First Java':'#B9752E', 'Effective Java':'#9C2F55'};
 function countUp(el, to){
   if(RM || !('IntersectionObserver' in window)){ el.textContent = to; return; }
   el.textContent = '0';
@@ -36,40 +33,41 @@ function countUp(el, to){
     requestAnimationFrame(tick); });
   io.observe(el);
 }
+function coCount(lg){ return {lessons: coAll(lg).length, chapters: COURSE[lg].length}; }
+/* the first lesson of a chapter you have not finished, else its first lesson */
+function coChapterNext(c){ return (c.lessons.find(l=>!coDone(l.id)) || c.lessons[0]).id; }
 function renderHome(){
-  const C = CURRICULUM[lang], B = BUILT[lang];
-  const nLessons = ALL_LESSONS[lang].length;
-  $('#home-lang').textContent = `${nLessons} ${L[lang].name} lessons across ${C.length} topics. Pick any topic to start.`;
-  document.querySelectorAll('#map-lang [data-lang]').forEach(b=> b.setAttribute('aria-selected', b.dataset.lang===lang));
-  const levels = [...new Set(C.map(t=>t.level))];
-  $('#home-levels').innerHTML = levels.map((lv,i)=>{
-    const ts = C.filter(t=>t.level===lv);
-    const name = lv.replace(/^Level \d+: /,'');
-    const ids = ts.flatMap(t=>B[t.n]||[]); const done = ids.filter(id=>hasTrophy(lang,id)).length;
-    const pct = ids.length ? Math.round(100*done/ids.length) : 0;
-    return `<div class="level-card"><div class="lv-top"><div><div class="lv-step">Level ${i+1}</div><h3>${esc(name)}</h3><p class="lv-sub">${esc(LEVEL_SUB[name]||'')}</p></div><div class="lv-prog" title="${done} of ${ids.length} lessons done"><span>${pct}%</span><span class="bar"><i style="width:${pct}%"></i></span></div></div><div class="lv-list">` + ts.map(t=>{
-      const built = B[t.n] || []; const d = built.filter(id=>hasTrophy(lang,id)).length;
-      const total = Math.max(built.length, t.subs.length);
-      const np = lang==='py' ? problemCount(t.n) : 0, ns = np ? solvedCount(t.n) : 0;
-      return `<div class="ht-row"><button class="ht" data-topic="${t.n}" ${built.length?'':'disabled'}><span class="htn">${t.n}</span><span>${esc(t.t)}</span><span class="htc${built.length && d===built.length?' full':''}">${built.length ? d+'/'+total : 'soon'}</span></button>${np ? `<button class="ht-prac${ns===np?' full':''}" data-prac="${t.n}" title="Practice problems: ${ns} of ${np} solved" aria-label="Practice ${esc(t.t)}: ${ns} of ${np} solved">Practice${ns===np?' <span class="tick" aria-hidden="true">done</span>':''}</button>` : ''}</div>`;
+  const lg = lang, n = coCount(lg), books = CO_BOOKS[lg];
+  $('#home-lang').textContent = `${n.lessons} ${coLangName(lg)} lessons in ${n.chapters} chapters, following ${books.map(b=>b.t).join(' and ')}. Pick any chapter to start.`;
+  document.querySelectorAll('#map-lang [data-lang]').forEach(b=>{ b.setAttribute('aria-selected', b.dataset.lang===lg); b.textContent = coLangName(b.dataset.lang) + ' · ' + coCount(b.dataset.lang).lessons; });
+  document.querySelectorAll('[data-door-n]').forEach(e=>{ const c = coCount(e.dataset.doorN); e.textContent = `${c.lessons} lessons · ${c.chapters} chapters`; });
+  $('#home-levels').innerHTML = CO_LEVELS.map(([lv, name, blurb], i)=>{
+    const chs = COURSE[lg].filter(c=>c.level===lv); if(!chs.length) return '';
+    const ids = chs.flatMap(c=>c.lessons.map(l=>l.id)), done = ids.filter(coDone).length, pct = Math.round(100*done/ids.length);
+    return `<div class="level-card"><div class="lv-top"><div><div class="lv-step">Level ${i+1}</div><h3>${esc(name)}</h3><p class="lv-sub">${esc(blurb)}</p></div><div class="lv-prog" title="${done} of ${ids.length} lessons done"><span>${pct}%</span><span class="bar"><i style="width:${pct}%"></i></span></div></div><div class="lv-list">` + chs.map(c=>{
+      const d = c.lessons.filter(l=>coDone(l.id)).length;
+      return `<div class="ht-row"><button class="ht" data-chapter="${esc(c.chapter)}"><span class="htn">${esc(c.chapter)}</span><span class="ht-t">${esc(c.title)}<span class="ht-subs">${esc(c.lessons.map(l=>l.name||l.title).join(' · '))}</span></span><span class="htc${d===c.lessons.length?' full':''}">${d}/${c.lessons.length}</span></button></div>`;
     }).join('') + `</div></div>`;
   }).join('');
-  $('#home-levels').querySelectorAll('[data-prac]').forEach(b=> b.onclick = ()=> openTopicProblems(b.dataset.prac));
-  $('#home-levels').querySelectorAll('.ht[data-topic]:not([disabled])').forEach(b=> b.onclick = ()=>{ const B2 = BUILT[lang][b.dataset.topic]; const next = B2.find(id=>!hasTrophy(lang,id)) || B2[0]; goLesson(next); });
-  $('#home-books').innerHTML = ['py','java'].map(lg=>`<div class="book-card"><h3><span class="lang-badge">${lg==='py'?'.py':'.java'}</span>${esc(L[lg].name)}</h3>` + BOOKS[lg].map(([t,a,w,c])=>`<div class="book-row"><div class="spine" style="background:${c}">${esc(t[0])}</div><div><b>${esc(t)}</b><span class="by">${esc(a)}</span><p>${esc(w)}</p></div></div>`).join('') + `</div>`).join('');
-  const last = store.get('cs.last.'+lang), cont = $('#home-continue');
-  if(last && ALL_LESSONS[lang].includes(last)){ cont.hidden = false; cont.textContent = 'Continue: ' + lessonTitle(last); cont.onclick = ()=> goLesson(last); }
+  $('#home-levels').querySelectorAll('[data-chapter]').forEach(b=> b.onclick = ()=>{ const c = COURSE[lang].find(c=>c.chapter===b.dataset.chapter); if(c) coOpen(coChapterNext(c)); });
+  $('#home-books').innerHTML = ['py','java'].map(g=>`<div class="book-card"><h3><span class="lang-badge">${g==='py'?'.py':'.java'}</span>${esc(coLangName(g))}</h3>` + CO_BOOKS[g].map(b=>`<div class="book-row"><div class="spine" style="background:${BOOK_SPINE[b.t]||'#666'}">${esc(b.t[0])}</div><div><b>${esc(b.t)}</b><span class="by">${esc(b.by)}, ${esc(b.ed)}</span><p>${esc(b.role)}.</p></div></div>`).join('') + `</div>`).join('');
+  const last = store.get('lr.course.last.'+lg), f = last && coFind(last), cont = $('#home-continue');
+  if(f){ cont.hidden = false; cont.textContent = `Continue ${coLangName(f.lg)}: ${f.l.name || f.l.title}`; cont.onclick = ()=> coOpen(last); }
   else cont.hidden = true;
   homeRefresh();
 }
-/* Old lesson ids (from Practice and the home page) open the course map; course lesson ids open the lesson. */
-function goLesson(id){ if(typeof coFind==='function' && coFind(id)) return coOpen(id); co.view = 'map'; setMode('lesson'); }
+/* Old lesson ids (from Practice and the home page) open the matching course lesson, or the course map. */
+const OLD_LESSON = {alias:'py-alias'};
+function goLesson(id){ id = OLD_LESSON[id] || id; if(typeof coFind==='function' && coFind(id)) return coOpen(id); co.view = 'map'; setMode('lesson'); }
 function goHome(){ setMode('home'); }
-$('#home-py').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
-$('#home-java').onclick = ()=>{ if(lang!=='java') setLang('java'); goLesson(firstLesson('java')); };
+function courseMap(lg){ window.LR_COURSE.map(lg); }
+function courseStart(lg){ coOpen(COURSE[lg][0].lessons[0].id); }
+$('#home-py').onclick = ()=> courseMap('py');
+$('#home-java').onclick = ()=> courseMap('java');
 $('#home-sd').onclick = ()=> setMode('design');
-$('#home-try').onclick = ()=>{ if(lang!=='py') setLang('py'); goLesson(firstLesson('py')); };
+$('#home-try').onclick = ()=> courseStart('py');
+$('#home-try-java').onclick = ()=> courseStart('java');
 document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot;
   if(f==='practice'){ setMode('practice'); return; } if(f==='design'){ setMode('design'); return; }
   if(f==='blank'){ $('#pr-blank').click(); return; } if(f==='map'){ homeScrollTo('#map'); return; }
-  if(lang!==f) setLang(f); goLesson(firstLesson(f)); });
+  courseMap(f); });

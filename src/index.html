@@ -47,24 +47,46 @@
     <div class="hm-hero dotgrid">
       <div class="home-in">
         <div class="hm-hero-top">
-          <h1 class="hm-h1">See what every line of your code <span class="hm-ink">actually does</span></h1>
-          <div class="hm-hero-side rise">
-            <p class="hm-lede">Learners Room runs real Python in your browser and draws every name, list and object the moment it changes. Guess the next line, read why it happened, then prove it on checked problems and system design interviews.</p>
-            <div class="hm-cta">
-              <button class="btn-primary big" id="home-py">Start the Python course<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-              <button class="btn-quiet big" id="home-sd">Try System Design</button>
-            </div>
+          <div class="hm-hero-copy">
+            <p class="hm-kicker"><span class="hm-pulse" aria-hidden="true"></span>Python and Java, from your first line to professional code</p>
+            <h1 class="hm-h1">Watch your code run, <span class="hm-ink">one line at a time</span></h1>
+            <p class="hm-lede">Every lesson runs a real program and draws each name, list and object the moment it changes. Guess the next line, see why it happened, then prove it on checked problems and system design interviews.</p>
             <button class="continue" id="home-continue" hidden></button>
+          </div>
+          <div class="hm-doors rise" role="group" aria-label="Pick a course">
+            <button type="button" class="hm-door" id="home-py" data-door="py">
+              <span class="hm-door-head"><span class="lang-badge">.py</span><b>Python</b><span class="hm-door-n" data-door-n="py"></span></span>
+              <svg class="hm-door-art" viewBox="0 0 300 56" preserveAspectRatio="xMinYMid meet" aria-hidden="true" data-door-art="py"></svg>
+              <span class="hm-door-go">Start the Python course<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </button>
+            <button type="button" class="hm-door" id="home-java" data-door="java">
+              <span class="hm-door-head"><span class="lang-badge">.java</span><b>Java</b><span class="hm-door-n" data-door-n="java"></span></span>
+              <svg class="hm-door-art" viewBox="0 0 300 56" preserveAspectRatio="xMinYMid meet" aria-hidden="true" data-door-art="java"></svg>
+              <span class="hm-door-go">Start the Java course<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </button>
+            <button type="button" class="link-arrow hm-door-sd" id="home-sd">Or watch a System Design interview problem run<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           </div>
         </div>
 
         <div class="hm-stage rise" id="demo" data-step="1">
           <div class="hm-stage-bar">
             <div class="hm-files" role="tablist" aria-label="Example programs" id="demo-files"></div>
+            <div class="seg-tabs hm-langs" role="tablist" aria-label="Demo language" id="demo-lang"><button role="tab" type="button" data-l="py">Python</button><button role="tab" type="button" data-l="java">Java</button></div>
             <span class="hm-demo-tag" id="demo-tag"></span>
           </div>
           <div class="hm-stage-body">
-            <div class="hm-shot dotgrid" id="demo-shot"></div>
+            <div class="hm-sd dotgrid" id="hsd">
+              <div class="hm-sd-top">
+                <p class="hm-sd-title" id="hsd-title"></p>
+                <div class="hm-sd-ctl" id="hsd-ctl" hidden>
+                  <div class="hm-sd-traffic" role="group" aria-label="Traffic" id="hsd-traffic"><span>Traffic</span><button type="button" data-t="0">Quiet</button><button type="button" data-t="1">Busy</button><button type="button" data-t="2">Rush hour</button></div>
+                  <button type="button" class="btn" id="hsd-cache" aria-pressed="true">Cache on</button>
+                  <button type="button" class="btn" id="hsd-kill" aria-pressed="false">Turn off a server</button>
+                </div>
+              </div>
+              <svg class="hm-sd-svg" id="hsd-svg" viewBox="0 0 960 330" role="img" aria-label="URL shortener: requests travel from the browser through the API gateway to the redirect service, the cache and the database"></svg>
+              <dl class="hm-sd-stats" id="hsd-stats"></dl>
+            </div>
             <div class="hm-code" id="demo-code" aria-label="Example program"></div>
             <div class="hm-mem dotgrid">
               <svg class="hm-mem-svg" id="demo-svg" viewBox="0 0 420 250" role="img" aria-label="Memory diagram"></svg>
@@ -203,7 +225,7 @@
       </section>
 
       <section class="hm-sec" id="map" aria-labelledby="map-h">
-        <div class="hm-head hm-head-row"><div><h2 id="map-h">From your first variable to design patterns</h2><p id="home-lang"></p></div><div class="seg-tabs" role="tablist" aria-label="Course language" id="map-lang"><button role="tab" data-lang="py">Python</button><button role="tab" data-lang="java">Java preview</button></div></div>
+        <div class="hm-head hm-head-row"><div><h2 id="map-h">From your first variable to design patterns</h2><p id="home-lang"></p></div><div class="seg-tabs" role="tablist" aria-label="Course language" id="map-lang"><button role="tab" data-lang="py">Python</button><button role="tab" data-lang="java">Java</button></div></div>
         <div class="levels" id="home-levels"></div>
       </section>
 
@@ -217,17 +239,17 @@
     <section class="hm-final dotgrid" aria-labelledby="final-h">
       <div class="home-in hm-final-in">
         <div>
-          <h2 id="final-h">Watch your first line of Python run</h2>
-          <p>Nothing to install. Open a lesson, press Run line, and watch Python build the picture.</p>
-          <div class="hm-cta"><button class="btn-primary big" id="home-try">Start lesson 1<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="btn-quiet big" id="home-java">Try the Java preview</button></div>
+          <h2 id="final-h">Watch your first line of Python or Java run</h2>
+          <p>Nothing to install. Pick a language, press Next, and watch the program build the picture one line at a time.</p>
+          <div class="hm-cta hm-final-cta"><button class="btn-primary big" id="home-try"><span class="lang-badge">.py</span>Start Python lesson 1<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="btn-primary big" id="home-try-java"><span class="lang-badge">.java</span>Start Java lesson 1<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
           <p class="cta-band">Want to keep your trophies? <button class="link-inline" data-go="signup">Create a free account</button></p>
         </div>
-        <svg class="hm-final-art" viewBox="0 0 320 180" aria-hidden="true">
+        <svg class="hm-final-art" id="final-art" viewBox="0 0 320 180" aria-hidden="true">
           <g class="fa-name"><rect x="8" y="64" width="72" height="44" rx="10"/><text x="44" y="92">you</text></g>
-          <path class="fa-wire" d="M80,86 C150,86 150,40 214,40" pathLength="1"/>
-          <path class="fa-wire w2" d="M80,86 C150,86 150,132 214,132" pathLength="1"/>
-          <g class="fa-obj"><rect x="216" y="20" width="96" height="40" rx="8"/><text x="264" y="45">python</text></g>
-          <g class="fa-obj o2"><rect x="216" y="112" width="96" height="40" rx="8"/><text x="264" y="137">java</text></g>
+          <path class="fa-wire" id="fa-w1" d="M80,86 C150,86 150,40 214,40" pathLength="1"/>
+          <path class="fa-wire" id="fa-w2" d="M80,86 C150,86 150,132 214,132" pathLength="1"/>
+          <g class="fa-obj" id="fa-py"><rect x="216" y="20" width="96" height="40" rx="8"/><text x="264" y="45">python</text></g>
+          <g class="fa-obj" id="fa-java"><rect x="216" y="112" width="96" height="40" rx="8"/><text x="264" y="137">java</text></g>
         </svg>
       </div>
     </section>
@@ -235,7 +257,7 @@
     <footer class="foot">
       <div class="home-in foot-in">
         <div class="foot-brand"><span class="brand-mark">{}</span><b>Learners Room</b><p>Interactive Python and Java lessons that show what your code is really doing.</p></div>
-        <div class="foot-col"><h3>Learn</h3><button data-foot="py">Python course</button><button data-foot="java">Java preview</button><button data-foot="map">Course map</button></div>
+        <div class="foot-col"><h3>Learn</h3><button data-foot="py">Python course</button><button data-foot="java">Java course</button><button data-foot="map">Course map</button></div>
         <div class="foot-col"><h3>Practise</h3><button data-foot="practice">Practice problems</button><button data-foot="blank">Blank editor</button><button data-foot="design">System Design</button></div>
         <div class="foot-col"><h3>Account</h3><button data-go="login">Log in</button><button data-go="signup">Sign up</button></div>
       </div>
