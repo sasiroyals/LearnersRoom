@@ -69,7 +69,7 @@ def tidy(steps: list[dict], code: str) -> list[dict]:
                 continue
         prev = out[-1] if out else None
         if (st["ev"] == "line" and prev is not None and prev["ev"] == "call" and prev.get("next") == st["line"]
-                and text(st["line"]).endswith("{")):
+                and text(st["line"]).endswith("{") and prev["frames"][-1]["name"].startswith("new ")):
             out[-1] = {**prev, "next": st["next"]}  # a constructor's own line: it only calls super()
             continue
         out.append(st)

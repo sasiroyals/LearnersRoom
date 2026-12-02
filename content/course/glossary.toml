@@ -350,3 +350,32 @@ lang = "java"
 term = "StringBuilder"
 means = "A Java object holding text that can be changed in place, so building a long String is fast."
 lang = "java"
+
+[[word]]
+term = "overloading"
+means = "Several methods with the same name but different parameter lists. Java picks one by the arguments you pass."
+lang = "java"
+
+[[word]]
+term = "pass by value"
+means = "Java always copies the argument into the parameter. For an object, the copied thing is the reference."
+lang = "java"
+
+[[word]]
+term = "null"
+means = "A reference that points at no object. Using it with a dot throws NullPointerException."
+lang = "java"
+
+[[word]]
+term = "static"
+means = "Belongs to the class itself, not to each object. One copy shared by all objects."
+lang = "java"
+
+[[word]]
+term = "garbage collection"
+means = "Java automatically frees objects that no reference points at any more."
+lang = "java"
+
+[[word]]
+term = "getter and setter"
+means = "Methods that read (getX) and change (setX) a private field, so the class controls access to it."

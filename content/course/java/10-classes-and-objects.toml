@@ -107,3 +107,209 @@ b.bark();'''
 options = ["Ace says woof", "Bo says woof", "It prints both"]
 answer = 1
 why = ["Not quite. bark runs on the object before the dot: b, whose name is Bo.", "Right. this is b's object, so name is \"Bo\".", "Not quite. Only one method call runs: b.bark()."]
+
+[[lesson]]
+id = "java-constructor"
+name = "Constructors"
+title = "What runs when you write new?"
+idea = "A constructor has the class's name and no return type. `new Book(\"Dune\", 412)` builds an empty object on the heap, then runs the matching constructor to fill in its fields."
+analogy = "A factory line: the empty box arrives first, then workers put the parts in."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Book a = new Book("Dune", 412);
+        Book b = new Book("Emma");
+        System.out.println(a.title + " " + a.pages + ", " + b.title + " " + b.pages);
+    }
+}
+
+class Book {
+    String title;
+    int pages;
+
+    Book(String title, int pages) {
+        this.title = title;
+        this.pages = pages;
+    }
+
+    Book(String title) {
+        this.title = title;
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Book with a title and pages.", "Build a Book with only a title.", "Show both books' fields.", "", "", "", "Blueprint for a Book:", "Every book has a title.", "Every book has a page count.", "", "When built with a title and pages:", "    Store the title.", "    Store the pages.", "", "", "When built with only a title:", "    Store the title.", "", ""]
+words = ["constructor", "object", "field", "overloading"]
+recap = "Each new made an object and ran the constructor that matched the arguments. The second Book never set pages, so it kept the default 0. A class can have several constructors, just like overloaded methods."
+ask = [
+  {line = 4, q = "Which constructor will new Book(\"Emma\") run?", options = ["The two-parameter one", "The one-parameter one"], answer = 1, why = "It matches by the arguments."},
+  {line = 5, q = "What is b.pages?", options = ["0", "null", "An error"], answer = 0, why = "int fields start at 0."},
+]
+
+[lesson.step."call.new Book"]
+talk = "A blank Book has arrived. title is null, pages is 0."
+who = "this"
+say = "new built the object first, then called the **constructor** to fill it."
+
+[lesson.step."call.new Book.2"]
+talk = "The one-title constructor this time."
+who = "this"
+say = "Picked by the arguments: one String."
+
+[lesson.check]
+q = "Does a constructor have a return type?"
+code = '''
+Book(String title) { ... }'''
+options = ["Yes, void", "No, none at all"]
+answer = 1
+why = ["Not quite. Writing void would make it a normal method.", "Right."]
+
+[[lesson]]
+id = "java-this"
+name = "this"
+title = "Who is this?"
+idea = "Inside a constructor or method, `this` is the object it is working on. `this.name = name` means: the field name of this object gets the parameter name."
+analogy = "Saying 'my name' at a party: the same words, but a different name for each speaker."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Counter a = new Counter();
+        Counter b = new Counter();
+        a.click();
+        a.click();
+        b.click();
+        System.out.println(a.count + " " + b.count);
+    }
+}
+
+class Counter {
+    int count;
+
+    void click() {
+        this.count++;
+    }
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build counter a.", "Build counter b.", "Click a.", "Click a again.", "Click b.", "Show both counts.", "", "", "", "Blueprint for a Counter:", "Every counter has a count.", "", "click:", "    Add 1 to this counter's count.", "", ""]
+words = ["this", "method", "object"]
+recap = "In a.click(), this was a; in b.click(), this was b. So the same line added to different objects: a ended on 2, b on 1."
+ask = [
+  {line = 16, visit = 3, q = "Which object is this now?", options = ["a", "b"], answer = 1, why = "b.click() was called."},
+  {line = 8, q = "What will be printed?", options = ["3 3", "2 1"], answer = 1, why = "Each counter has its own count."},
+]
+
+[lesson.step."call.click"]
+talk = "this points at a."
+who = "this"
+say = "**this** is the object before the dot in the call."
+
+[lesson.step."call.click.3"]
+talk = "this points at b now."
+who = "this"
+say = "Same method, different object."
+
+[lesson.check]
+q = "Why is this needed in this.name = name?"
+code = '''
+Person(String name) { this.name = name; }'''
+options = ["To tell the field apart from the parameter", "It is never needed"]
+answer = 0
+why = ["Right. Without this, name = name assigns the parameter to itself.", "Not quite. Here it is."]
+
+[[lesson]]
+id = "java-two-refs"
+name = "Two references, one object"
+title = "Why did my other variable change too?"
+idea = "`Dog b = a;` copies the reference, not the object. Both variables now point at one Dog, so a change made through b is seen through a."
+analogy = "Two remotes for the same TV: change the channel with one, and the other shows the same channel."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Dog a = new Dog();
+        a.name = "Rex";
+        Dog b = a;
+        b.name = "Max";
+        Dog c = new Dog();
+        c.name = "Rex";
+        System.out.println(a.name + " " + (a == b) + " " + (a == c));
+    }
+}
+
+class Dog {
+    String name;
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a Dog; a refers to it.", "Name it Rex.", "b refers to the same Dog.", "Rename it Max through b.", "Build a second Dog.", "Name it Rex.", "Show a's name, a == b and a == c.", "", "", "", "Blueprint for a Dog:", "Every dog has a name.", ""]
+words = ["reference", "object", "identity"]
+recap = "Only two Dog objects were ever built. a and b were two arrows to the first, so renaming through b renamed 'a's dog too. a == b compares arrows: true. a == c: false, two different objects."
+ask = [
+  {line = 6, q = "After b.name = \"Max\", what is a.name?", options = ["Rex", "Max"], answer = 1, why = "a and b are the same object."},
+  {line = 9, q = "How many Dog objects exist?", options = ["2", "3"], answer = 0, why = "Only new makes objects; b = a did not."},
+]
+
+[lesson.step.5]
+talk = "I point at the same Dog as a."
+who = "b"
+say = "Two arrows, one object. No new Dog was made."
+
+[lesson.step.9]
+talk = "Printed: Max true false"
+who = "out"
+say = "== on objects asks: same object?"
+
+[lesson.check]
+q = "How many objects?"
+code = '''
+Dog x = new Dog();
+Dog y = x;
+Dog z = y;'''
+options = ["1", "3"]
+answer = 0
+why = ["Right. Only one new.", "Not quite. Copying a reference makes no object."]
+
+[[lesson]]
+id = "java-null"
+name = "null and lost objects"
+title = "What happens to an object nobody points at?"
+idea = "`null` means a reference points at nothing. If no reference leads to an object any more, the program can never reach it again, and the garbage collector frees it."
+analogy = "A balloon whose string you let go of: nobody can get it back, and eventually it is gone."
+code = '''
+public class Main {
+    public static void main(String[] args) {
+        Ball red = new Ball();
+        Ball blue = new Ball();
+        red = blue;
+        blue = null;
+        System.out.println(red != null);
+    }
+}
+
+class Ball {
+    int size = 5;
+}
+'''
+pseudo = ["The program's class, Main.", "The program starts here.", "Build a ball; red refers to it.", "Build another; blue refers to it.", "Point red at blue's ball.", "blue now points at nothing.", "Does red still point at something?", "", "", "", "Blueprint for a Ball:", "Every ball has a size, 5.", ""]
+words = ["null", "reference", "garbage collection"]
+recap = "After line 5 nothing pointed at the first ball: it became garbage and disappears from the stage. blue = null removed blue's arrow, but red still points at the second ball, so it stays alive. Calling blue.size now would throw NullPointerException."
+ask = [
+  {line = 5, q = "After red = blue, can we still reach the first ball?", options = ["Yes", "No, nothing points at it"], answer = 1, why = "Its only reference was moved."},
+  {line = 6, q = "Is the second ball destroyed by blue = null?", options = ["Yes", "No, red still points at it"], answer = 1, why = "An object lives while any reference reaches it."},
+]
+
+[lesson.step.5]
+talk = "I point at the second ball now."
+who = "red"
+say = "The first ball has no arrows left: the **garbage collector** will free it."
+
+[lesson.step.6]
+talk = "I point at nothing."
+who = "blue"
+say = "**null** is an empty reference."
+
+[lesson.check]
+q = "What happens?"
+code = '''
+String s = null;
+System.out.println(s.length());'''
+options = ["Prints 0", "NullPointerException"]
+answer = 1
+why = ["Not quite. There is no String to ask.", "Right."]

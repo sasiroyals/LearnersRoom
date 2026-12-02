@@ -177,6 +177,21 @@ public class JTrace {
             frames.append("}");
         }
         frames.append("]");
+        // static fields live on the class: draw each loaded lesson class that has some, as a class box
+        for (ReferenceType rt : t.virtualMachine().allClasses()) {
+            if (isLib(rt.name()) || rt.name().contains("$$") || !rt.isPrepared()) continue;
+            StringBuilder sf = new StringBuilder("[");
+            boolean any = false;
+            for (Field f : rt.fields()) {
+                if (!f.isStatic() || f.isSynthetic() || f.isEnumConstant()) continue;
+                if (any) sf.append(",");
+                sf.append("[").append(str(f.name())).append(",").append(val(rt.getValue(f), heap, 0)).append("]");
+                any = true;
+            }
+            if (!any) continue;
+            int r = ref(rt.classObject());
+            heap.put(r, "{\"t\":\"class\",\"name\":" + str(simple(rt.name())) + ",\"fields\":" + sf + "],\"methods\":[],\"base\":null}");
+        }
         StringBuilder h = new StringBuilder("{");
         boolean first = true;
         for (var e : heap.entrySet()) {
