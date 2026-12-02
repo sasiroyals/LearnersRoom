@@ -2,6 +2,7 @@ id = "dns"
 title = "DNS"
 stage = "foundations"
 focus = "Turning a name into an address, and caching it"
+lab = "dns"
 icon = "dns"
 summary = "People remember names; networks route by numbers. DNS is the worldwide, many-layered address book that turns `shop.example.com` into `203.0.113.10`, and it is fast because nearly every answer is remembered for a while."
 analogy = "Finding a friend's flat in a city you do not know. You ask the help desk at the station (the resolver). They do not know every street, so they ask the country office, which points to the city office, which points to the building manager, who finally gives the flat number. The help desk writes it on a sticky note, so the next person who asks gets the answer at once."
@@ -76,14 +77,15 @@ id = "cold"
 title = "Ask the chain"
 intro = "Nobody on this network has visited `shop.example.com` today, so the resolver has no saved answer. Watch it walk down the tree, one level at a time."
 outro = "Four questions and about 100 ms for a name nobody had asked for. But the resolver saved every answer on the way, so the next lookup is almost free."
+stats = {"Servers asked" = "0", "Answer" = "unknown"}
 step = [
   {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is the address of shop.example.com?", say = "The laptop asks its **resolver** for the **A record** (the IPv4 address) of the name.", ms = 10, took = "a short trip to a nearby resolver"},
-  {from = "resolver", to = "root", msg = "who runs .com?", talk = "Root, I need shop.example.com. Where do I start?", say = "The resolver starts at the top of the tree. It reads names from right to left: `.com`, then `example`, then `shop`.", ms = 15, took = "a trip to the nearest copy of a root server", ask = {q = "Does the root server know the address of shop.example.com?", options = ["Yes, it knows every website", "No, it only knows who runs .com, .org and the other endings"], answer = 1, why = "The root only points down one level. Nobody holds the whole internet's address book."}},
+  {from = "resolver", to = "root", msg = "who runs .com?", talk = "Root, I need shop.example.com. Where do I start?", say = "The resolver starts at the top of the tree. It reads names from right to left: `.com`, then `example`, then `shop`.", ms = 15, took = "a trip to the nearest copy of a root server", ask = {q = "Does the root server know the address of shop.example.com?", options = ["Yes, it knows every website", "No, it only knows who runs .com, .org and the other endings"], answer = 1, why = "The root only points down one level. Nobody holds the whole internet's address book."}, stats = {"Servers asked" = "1 (root)"}},
   {from = "root", to = "resolver", msg = "ask a.gtld-servers.net", talk = "I don't know that name, but these servers run .com.", say = "A **referral**: not the answer, but where to ask next.", ms = 15, took = "the reply coming back"},
-  {from = "resolver", to = "tld", msg = "who runs example.com?", talk = ".com server, who is in charge of example.com?", say = "One level down.", ms = 15, took = "a trip to the .com servers"},
+  {from = "resolver", to = "tld", msg = "who runs example.com?", talk = ".com server, who is in charge of example.com?", say = "One level down.", ms = 15, took = "a trip to the .com servers", stats = {"Servers asked" = "2 (+ .com)"}},
   {from = "tld", to = "resolver", msg = "ask ns1.example-dns.net", talk = "example.com uses these name servers.", say = "Another referral, this time to our own **authoritative** servers.", ms = 15, took = "the reply coming back"},
-  {from = "resolver", to = "auth", msg = "A shop.example.com?", talk = "You run example.com. What is shop.example.com?", say = "Finally, the server that holds our records.", ms = 15, took = "a trip to our DNS provider"},
-  {from = "auth", to = "resolver", msg = "203.0.113.10, TTL 300", talk = "shop.example.com is 203.0.113.10. Keep it for 300 seconds.", say = "The real answer, with the **TTL** we chose when we set up the record.", ms = 15, took = "the answer coming back", data = {resolver = "shop → 203.0.113.10 (300 s)"}},
+  {from = "resolver", to = "auth", msg = "A shop.example.com?", talk = "You run example.com. What is shop.example.com?", say = "Finally, the server that holds our records.", ms = 15, took = "a trip to our DNS provider", stats = {"Servers asked" = "3 (+ ours)"}},
+  {from = "auth", to = "resolver", msg = "203.0.113.10, TTL 300", talk = "shop.example.com is 203.0.113.10. Keep it for 300 seconds.", say = "The real answer, with the **TTL** we chose when we set up the record.", ms = 15, took = "the answer coming back", data = {resolver = "shop → 203.0.113.10 (300 s)"}, stats = {"Answer" = "203.0.113.10", "Cached for" = "300 s"}},
   {from = "resolver", to = "client", msg = "203.0.113.10", talk = "Here you go: 203.0.113.10.", say = "The resolver passes the answer on, and the laptop saves its own copy too.", ms = 10, took = "back to the laptop", data = {client = "shop → .10 (300 s)"}, ask = {q = "Which of these saved the answer?", options = ["Only the laptop", "Only the resolver", "Both the resolver and the laptop"], answer = 2, why = "Every level caches. The resolver's copy helps everyone else on the network; the laptop's copy helps only itself."}},
 ]
 
@@ -93,10 +95,11 @@ title = "Answer from memory"
 intro = "Two minutes later, Ben, on the same office network, opens the same shop. The resolver has the answer saved from Asha's lookup."
 outro = "One short trip instead of four. This is the normal case: busy names are answered from the resolver's cache almost every time."
 data = {resolver = "shop → 203.0.113.10 (180 s left)"}
+stats = {"Servers asked" = "0", "Cache left" = "180 s"}
 step = [
   {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is shop.example.com?", say = "Ben's laptop has no saved answer of its own, so it asks the resolver.", ms = 10, took = "a short trip to a nearby resolver", ask = {q = "What will the resolver do?", options = ["Walk the whole chain again", "Answer from its cache, which still has 180 seconds left"], answer = 1, why = "The saved answer is still within its TTL, so the resolver can reuse it without asking anyone."}},
-  {from = "resolver", to = "resolver", msg = "found in cache", talk = "I looked this up two minutes ago. Still fresh.", say = "A cache hit in the resolver. No root, no .com, no authoritative server.", ms = 1, took = "reading the resolver's memory"},
-  {from = "resolver", to = "client", msg = "203.0.113.10 (TTL 180)", talk = "203.0.113.10. It is good for another 180 seconds.", say = "The resolver passes on the **remaining** TTL, so every cache expires at the same moment.", ms = 10, took = "back to the laptop", data = {client = "shop → .10 (180 s)"}},
+  {from = "resolver", to = "resolver", msg = "found in cache", talk = "I looked this up two minutes ago. Still fresh.", say = "A cache hit in the resolver. No root, no .com, no authoritative server.", ms = 1, took = "reading the resolver's memory", stats = {"Resolver cache" = "hit"}},
+  {from = "resolver", to = "client", msg = "203.0.113.10 (TTL 180)", talk = "203.0.113.10. It is good for another 180 seconds.", say = "The resolver passes on the **remaining** TTL, so every cache expires at the same moment.", ms = 10, took = "back to the laptop", data = {client = "shop → .10 (180 s)"}, stats = {"Time saved" = "about 90 ms"}},
 ]
 
 [[sim]]
@@ -105,15 +108,16 @@ title = "Move to a new server"
 intro = "We are moving the shop to a new server with a new address. We change one record. Watch who sees the change, and when."
 outro = "Nothing was broken, but for up to five minutes some users still went to the old server. That is why you keep the old server running for a while, and why you lower the TTL before a planned move."
 data = {client = "shop → .10 (300 s)", auth = "shop → 203.0.113.10"}
+stats = {"Record says" = ".10 (old)", "Laptop uses" = ".10 (old)"}
 step = [
-  {from = "auth", to = "auth", msg = "change the A record", talk = "From now on, shop.example.com is 198.51.100.7.", say = "We edit the record at our DNS provider. The authoritative server knows at once, but nobody else does yet.", ms = 0, took = "an edit at the DNS provider", data = {auth = "shop → 198.51.100.7"}},
+  {from = "auth", to = "auth", msg = "change the A record", talk = "From now on, shop.example.com is 198.51.100.7.", say = "We edit the record at our DNS provider. The authoritative server knows at once, but nobody else does yet.", ms = 0, took = "an edit at the DNS provider", data = {auth = "shop → 198.51.100.7"}, stats = {"Record says" = ".7 (new)"}},
   {from = "client", to = "old", msg = "GET / (to .10)", talk = "Off to 203.0.113.10, as I remember.", say = "The laptop still has the old answer saved, so it goes to the old server.", ask = {q = "The record has changed. Where does the laptop go?", options = ["To the new server, straight away", "To the old server, until its saved answer expires"], answer = 1, why = "The laptop does not ask DNS while its saved answer is fresh. Changes spread only as caches expire."}},
   {from = "old", to = "client", msg = "200 OK (old server)", talk = "Still here, still serving. Please do not switch me off yet.", say = "The old server keeps working, which is why you run both during a move."},
-  {from = "client", to = "client", msg = "TTL runs out", wait = "up to 5 minutes", talk = "My note about shop.example.com has expired. Time to ask again.", say = "After the TTL, the saved answers in the laptop and the resolver are thrown away.", data = {client = "DNS cache: empty"}},
+  {from = "client", to = "client", msg = "TTL runs out", wait = "up to 5 minutes", talk = "My note about shop.example.com has expired. Time to ask again.", say = "After the TTL, the saved answers in the laptop and the resolver are thrown away.", data = {client = "DNS cache: empty"}, stats = {"Laptop uses" = "nothing cached"}},
   {from = "client", to = "resolver", msg = "A shop.example.com?", talk = "What is shop.example.com now?", say = "A fresh question.", ms = 10, took = "a short trip to the resolver"},
   {from = "resolver", to = "auth", msg = "A shop.example.com?", talk = "My copy expired. What is it now?", say = "The resolver's copy expired too, so it asks the authoritative server again (it remembers where .com and example.com live, so it skips the root).", ms = 15, took = "a trip to our DNS provider"},
   {from = "auth", to = "resolver", msg = "198.51.100.7, TTL 300", talk = "It is 198.51.100.7 now.", say = "The new answer.", ms = 15, took = "the answer coming back"},
-  {from = "resolver", to = "client", msg = "198.51.100.7", talk = "Here is the new address.", say = "The laptop saves the new answer.", ms = 10, took = "back to the laptop", data = {client = "shop → 198.51.100.7"}},
+  {from = "resolver", to = "client", msg = "198.51.100.7", talk = "Here is the new address.", say = "The laptop saves the new answer.", ms = 10, took = "back to the laptop", data = {client = "shop → 198.51.100.7"}, stats = {"Laptop uses" = ".7 (new)"}},
   {from = "client", to = "new", msg = "GET / (to .7)", talk = "Hello, new server.", say = "Traffic has moved. Across the world, it moves gradually, cache by cache."},
 ]
 

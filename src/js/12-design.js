@@ -74,7 +74,7 @@ window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = set
 /* `code` and **bold** inside content strings */
 function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 function sdProb(){ return sdStore()[sd.id]; }
-function sdStop(){ if(typeof plStop==='function') plStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } }
+function sdStop(){ if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } }
 
 function renderDesign(){
   sdStop();
@@ -143,9 +143,9 @@ function sdRenderProb(){
     <div class="desc-nav"><button type="button" class="link-btn" id="sd-back">← All ${isC?'concepts':'problems'}</button><span class="spacer"></span>
       <button type="button" class="ghost sm" id="sd-prev" ${ri>0?'':'disabled'} aria-label="Previous ${isC?'concept':'problem'}">‹</button><button type="button" class="ghost sm" id="sd-next" ${ri<ready.length-1?'':'disabled'} aria-label="Next ${isC?'concept':'problem'}">›</button></div>
     <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><span class="sd-meta">${meta}</span><p class="sd-sum">${sdFmt(P.summary)}</p></div>
-    ${P.play ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode!=='play'}">Watch a request, step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}">Run it yourself</button></div>` : ''}
-    <div id="sd-playground" class="sd-playground" ${sd.mode==='play' && P.play ? '' : 'hidden'}></div>
-    <div class="sd-watch-wrap" ${sd.mode==='play' && P.play ? 'hidden' : ''}>
+    ${P.play || P.lab ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode!=='play'}">Watch a request, step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}">Run it yourself</button></div>` : ''}
+    <div id="sd-playground" class="sd-playground" ${sd.mode==='play' && (P.play || P.lab) ? '' : 'hidden'}></div>
+    <div class="sd-watch-wrap" ${sd.mode==='play' && (P.play || P.lab) ? 'hidden' : ''}>
     ${chips}
     <div class="sd-canvas" id="sd-canvas"></div>
     <div class="sd-cap" id="sd-cap" aria-live="polite"></div>
@@ -173,7 +173,7 @@ function sdRenderProb(){
   $('#sd-play').onclick = ()=> sd.play ? sdPause() : sdPlay();
   root.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=>{ sd.mode = b.dataset.mode; sdStop(); sdRenderProb(); });
   sdGo(sd.k, false);
-  if(sd.mode==='play' && P.play) plStart();
+  if(sd.mode==='play'){ if(P.lab) labStart(P.lab); else if(P.play) plStart(); }
   sdRenderWalk();
 }
 
@@ -198,15 +198,16 @@ function sdState(S, k){
   const P = sdProb();
   /* the diagram builds up: it starts with the first sender, and each step adds the boxes it touches */
   const shown = new Set(sd.full ? P.node.map(n=>n.id) : S.start || (S.step.length ? [S.step[0].from] : []));
-  const used = new Map(), data = Object.assign({}, S.data || {}), down = new Set(S.down || []), cut = new Set((S.cut||[]).map(([a,b])=>sdKey(a,b)));
+  const stats = Object.assign({}, S.stats || {}), used = new Map(), data = Object.assign({}, S.data || {}), down = new Set(S.down || []), cut = new Set((S.cut||[]).map(([a,b])=>sdKey(a,b)));
   for(let i=0;i<k;i++){ const st = S.step[i];
     /* a step can break things (down: a box stops, cut: a link is lost) and mend them (up, heal) */
     (st.down||[]).forEach(id=>{ down.add(id); shown.add(id); }); (st.up||[]).forEach(id=>down.delete(id));
     (st.cut||[]).forEach(([a,b])=>{ cut.add(sdKey(a,b)); shown.add(a); shown.add(b); }); (st.heal||[]).forEach(([a,b])=>cut.delete(sdKey(a,b))); [st.from, st.to, st.who, ...(st.add||[]), ...Object.keys(st.data||{})].filter(Boolean).forEach(a=>shown.add(a)); if(st.to && st.from!==st.to) used.set(sdKey(st.from,st.to), st);
-    Object.entries(st.data||{}).forEach(([id,v])=>{ if(v==='') delete data[id]; else data[id] = v; }); }
+    Object.entries(st.data||{}).forEach(([id,v])=>{ if(v==='') delete data[id]; else data[id] = v; });
+    Object.assign(stats, st.stats||{}); }
   const end = k > 0 && k === S.step.length;
   if(end) P.node.forEach(n=>shown.add(n.id));
-  return {shown, used, data, end, down, cut};
+  return {shown, used, data, end, down, cut, stats};
 }
 const sdKey = (a,b)=> a<b ? a+'|'+b : b+'|'+a;
 
@@ -344,7 +345,7 @@ function sdBlock(n){
   return `<rect class="sd-hit" x="${x-12}" y="${n.y-NH/2-10}" width="${NW+24}" height="${NH+20}"/><ellipse class="sd-shp" cx="${x+SD_ART_S/2+2}" cy="${n.y+SD_ART_S/2-2}" rx="${SD_ART_S/2-2}" ry="6"/>`;
 }
 function sdDraw(S, st, animate){
-  const P = sdProb(), {shown, used, data, end, down, cut} = sdState(S, sd.k), prev = sd.k ? sdState(S, sd.k-1).shown : shown;
+  const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), ghost = sdIsC() && !sd.full && !end, prev = sd.k ? sdState(S, sd.k-1).shown : shown;
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
   const N = Object.fromEntries(P.node.map(n=>[n.id,n]));
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
@@ -352,18 +353,20 @@ function sdDraw(S, st, animate){
   let fly = null;
   let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
-    if(!shown.has(a) || !shown.has(b)) return;
+    const both = shown.has(a) && shown.has(b);
+    if(!both && !ghost) return;
     const key = sdKey(a,b), isCut = cut.has(key);
-    if(!sd.full && !end && !isCut && !used.has(key) && key!==activeEdge) return;
+    const idle = !both || !sd.full && !end && !isCut && !used.has(key) && key!==activeEdge;
+    if(idle && !ghost) return;
     const A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A);
-    const cls = isCut ? 'cut' : key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
+    const cls = idle || !both ? 'faint' : isCut ? 'cut' : key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
     h += `<line class="sd-pipe ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
     if(isCut){ const mx = (p.x+q.x)/2, my = (p.y+q.y)/2; h += `<g class="sd-break" transform="translate(${mx},${my})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
   });
   P.node.forEach(n=>{
-    if(!shown.has(n.id)) return;
+    if(!shown.has(n.id) && !ghost) return;
     const isNew = !sd.full && st && !prev.has(n.id);
-    const cls = [hot.has(n.id)?'hot':'', down.has(n.id)?'down':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
+    const cls = [shown.has(n.id)?'':'faint', hot.has(n.id)?'hot':'', down.has(n.id)?'down':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
     h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}${down.has(n.id)?', down':''}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id)?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
   });
   /* what each box is holding right now: a counter value, a row, a cache entry */
@@ -389,8 +392,8 @@ function sdDraw(S, st, animate){
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full ? '<div class="sd-whole">The whole architecture</div>' : ''}<p class="sd-hint">Parts appear as the request reaches them. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
-  sdFit(c);
+  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ''}${sdStatsHtml(stats, st)}<p class="sd-hint">${sdIsC() ? 'Faint parts light up as the request reaches them.' : 'Parts appear as the request reaches them.'} Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
+  sdFit(c); sdWfMount(S);
   $('#sd-full').onclick = ()=>{ sd.full = !sd.full; sdDraw(S, st, false); };
   if(fly) sdFly(fly[0], fly[1]);
   sdBubble(st, N, animate);
@@ -400,6 +403,40 @@ function sdDraw(S, st, animate){
   c.querySelectorAll('[data-node]').forEach(g=>{ const f = ()=>{ sd.sel = sd.sel===g.dataset.node ? null : g.dataset.node; sdDraw(S, st, false); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
   if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>${n.tools?`<p class="sd-note-tools"><b>Real tools:</b> ${esc(n.tools)}</p>`:''}`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
+}
+/* Concepts carry their own live numbers (round trips, hit rate, load...): a step sets them with `stats`, and they stay until changed. */
+function sdStatsHtml(stats, st){
+  const keys = Object.keys(stats||{}); if(!keys.length) return '';
+  const fresh = new Set(Object.keys((st && st.stats) || {}));
+  return `<dl class="sd-stats">${keys.map(k=>`<div class="${fresh.has(k)?'fresh':''}"><dt>${esc(k)}</dt><dd>${esc(stats[k])}</dd></div>`).join('')}</dl>`;
+}
+/* Where the time went, like a browser's network timeline: one bar per step, as wide as the time it took, coloured by
+   what kind of work it was. Steps still to come are drawn faint, so students see the whole shape before they start. */
+const SD_WF = [['net','Network','over the internet'],['dc','Inside the data centre','between our servers'],['mem','Memory','cache reads and writes'],['disk','Database and storage','disk and indexes'],['dev','On the device','browser work']];
+function sdWfKind(st){
+  const N = Object.fromEntries(sdProb().node.map(n=>[n.id,n])), a = (N[st.from]||{}).kind, b = st.to ? (N[st.to]||{}).kind : a;
+  if(st.cat) return st.cat;
+  if(!st.to || st.from===st.to) return a==='client' ? 'dev' : 'dc';
+  if(a==='client' || b==='client' || a==='ext' || b==='ext' || a==='dns' || b==='dns') return 'net';
+  if(b==='cache' || a==='cache') return 'mem';
+  if(['db','store','search'].includes(b) || ['db','store','search'].includes(a)) return 'disk';
+  return 'dc';
+}
+/* The waterfall is its own card just before the step caption, so it works with any layout of the stage around it. */
+function sdWfMount(S){
+  let el = $('#sd-wf'); const cap = $('#sd-cap');
+  if(!sdIsC()){ if(el) el.remove(); return; }
+  if(!el && cap){ el = document.createElement('div'); el.id = 'sd-wf'; el.className = 'sd-wf-card'; cap.parentNode.insertBefore(el, cap); }
+  if(el) el.innerHTML = sdWaterfall(S);
+}
+function sdWaterfall(S){
+  const rows = S.step.map((st,i)=>({i, t:sdTime(st), k:sdWfKind(st), st})).filter(r=>!r.t.wait);
+  const total = rows.reduce((a,r)=>a+r.t.ms,0); if(!total) return '';
+  const sums = {}; rows.forEach(r=>{ if(r.i < sd.k) sums[r.k] = (sums[r.k]||0) + r.t.ms; });
+  const done = sdTotal(S, sd.k);
+  const bars = rows.map(r=>`<span class="wf-${r.k}${r.i<sd.k-1?' done':r.i===sd.k-1?' on':''}" style="flex:${Math.max(r.t.ms, total/120)} 0 0" title="${r.i+1}. ${esc(sdLabel(r.st.from))}${r.st.to && r.st.to!==r.st.from ? ' → '+esc(sdLabel(r.st.to)) : ''}: ${sdMsFmt(r.t.ms)}"></span>`).join('');
+  const legend = SD_WF.filter(([k])=>rows.some(r=>r.k===k)).map(([k,t,d])=>`<span class="wf-key"><i class="wf-${k}"></i>${esc(t)} <b>${sdMsFmt(sums[k]||0)}</b></span>`).join('');
+  return `<div class="sd-wf" aria-label="Where the time goes"><div class="sd-wf-h"><span>Where the time goes</span><span class="sd-wf-t"><b>${sdMsFmt(done)}</b> of about ${sdMsFmt(total)} for this chapter</span></div><div class="sd-wf-bar">${bars}</div><div class="sd-wf-keys">${legend}</div></div>`;
 }
 /* A text label in a rounded box, sized by its length (mono font). */
 function sdTag(msg, dir, side){
@@ -558,7 +595,7 @@ function sdRestart(){ sdPause(); Object.keys(sd.answers).forEach(k=>{ if(k.start
 /* keyboard: arrows step, R restarts */
 function sdKeys(e){
   if(sd.view!=='prob' || e.altKey||e.ctrlKey||e.metaKey) return;
-  if(sd.mode==='play' && sdProb().play) return;
+  if(sd.mode==='play' && (sdProb().play || sdProb().lab)) return;
   if(e.target.closest && e.target.closest('input, textarea, summary')) return;
   if(e.key==='ArrowRight'){ e.preventDefault(); sdPause(); sdGo(sd.k+1, true); }
   else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#sd-bk').click(); }
