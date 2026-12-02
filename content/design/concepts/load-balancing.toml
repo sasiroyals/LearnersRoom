@@ -1,0 +1,230 @@
+id = "load-balancing"
+title = "Load balancing"
+stage = "scale"
+focus = "Spreading requests, health checks, sticky sessions"
+icon = "lb"
+summary = "One server can only answer so many requests. Put several identical servers behind one address, and let a load balancer hand each request to one of them, skipping any that are broken. It is the first move in almost every design that has to grow."
+analogy = "The host at a busy restaurant. Guests do not choose a waiter; the host seats each party at whichever section is free, and if a waiter goes home sick, the host simply stops seating people there. Guests never notice."
+edge = [["client", "lb"], ["lb", "a"], ["lb", "b"], ["lb", "c"], ["a", "sess"], ["b", "sess"], ["c", "sess"]]
+
+[[node]]
+id = "client"
+label = "Users"
+kind = "client"
+tools = "Browsers and mobile apps"
+x = 90
+y = 260
+note = "Thousands of people sending requests. They all use one address: the load balancer's. They never know how many servers sit behind it."
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+tools = "AWS Application Load Balancer, Google Cloud Load Balancing, NGINX, HAProxy, Envoy"
+x = 330
+y = 260
+note = "Receives every request and forwards it to one healthy server, using a rule such as **round robin** or **least connections**. It checks each server's health every few seconds."
+
+[[node]]
+id = "a"
+label = "Server A"
+kind = "service"
+tools = "Any web server: Node.js, Spring Boot, Django, Go"
+x = 590
+y = 80
+note = "One of three identical copies of our app. It keeps no user data in its own memory, so any request can go to any copy."
+
+[[node]]
+id = "b"
+label = "Server B"
+kind = "service"
+tools = "Any web server: Node.js, Spring Boot, Django, Go"
+x = 590
+y = 260
+note = "An identical copy. If it crashes, the load balancer notices within seconds and stops sending it work."
+
+[[node]]
+id = "c"
+label = "Server C"
+kind = "service"
+tools = "Any web server: Node.js, Spring Boot, Django, Go"
+x = 590
+y = 440
+note = "An identical copy. Add more copies like this one when traffic grows."
+
+[[node]]
+id = "sess"
+label = "Session store"
+kind = "cache"
+tools = "Redis, Memcached, Amazon DynamoDB"
+x = 850
+y = 260
+note = "Keeps who is logged in, shared by every server. Because the servers keep nothing of their own, they are **stateless**: any one of them can serve any user."
+
+# ---------- chapters ----------
+[[sim]]
+id = "rr"
+title = "Take turns"
+intro = "Requests arrive one after another. The simplest rule is to deal them out like cards: A, B, C, then A again. It is called round robin."
+outro = "Each server got its fair share without anyone counting. Round robin works well when requests are all about the same size."
+data = {a = "0 requests", b = "0 requests", c = "0 requests"}
+step = [
+  {from = "client", to = "lb", msg = "request 1", talk = "Please show me my feed.", say = "Every request goes to the one public address: the **load balancer**."},
+  {from = "lb", to = "a", msg = "1 → A", talk = "Server A, this one is yours.", say = "Round robin starts with the first server.", data = {a = "1 request"}},
+  {from = "client", to = "lb", msg = "request 2", talk = "And my messages, please.", say = "A second request, maybe from a different person."},
+  {from = "lb", to = "b", msg = "2 → B", talk = "Server B, your turn.", say = "The next server in the list.", data = {b = "1 request"}},
+  {from = "client", to = "lb", msg = "request 3", talk = "Show me this photo.", say = "A third request.", ask = {q = "Where does request 3 go?", options = ["Server A again", "Server C", "All three servers"], answer = 1, why = "Round robin goes down the list in order: A, B, then C."}},
+  {from = "lb", to = "c", msg = "3 → C", talk = "Server C, here you go.", say = "Every server has one request now.", data = {c = "1 request"}},
+  {from = "client", to = "lb", msg = "request 4", talk = "Like this post.", say = "A fourth request.", ask = {q = "And request 4?", options = ["Server A, starting the list again", "Server C, it was the last one used", "It waits until one is free"], answer = 0, why = "After the last server, round robin wraps around to the first."}},
+  {from = "lb", to = "a", msg = "4 → A", talk = "Back to the top of the list. Server A.", say = "The cycle repeats for ever.", data = {a = "2 requests"}},
+]
+
+[[sim]]
+id = "least"
+title = "Pick the least busy"
+intro = "Some requests are quick, some are slow, like a big upload. Taking turns can pile slow work on one server. A smarter rule asks: who has the fewest requests open right now?"
+outro = "Least connections reacts to what is happening right now, so it handles a mix of quick and slow requests better than taking turns."
+data = {a = "5 open (uploads)", b = "1 open", c = "3 open"}
+step = [
+  {from = "client", to = "lb", msg = "new request", talk = "Please load my profile.", say = "A new request arrives. Server A is busy with several slow uploads."},
+  {from = "lb", to = "lb", msg = "count open requests", talk = "A has 5 open, B has 1, C has 3.", say = "The load balancer already tracks how many requests each server is working on.", ms = 0, took = "a counter the load balancer already keeps", ask = {q = "With least connections, which server gets it?", options = ["Server A", "Server B", "Server C"], answer = 1, why = "Server B has the fewest open requests, so it can start right away."}},
+  {from = "lb", to = "b", msg = "→ B (1 open)", talk = "Server B, you are the least busy. Here is one.", say = "Server B takes it.", data = {b = "2 open"}},
+  {from = "b", to = "lb", msg = "200 OK", talk = "Done already.", say = "Quick requests finish quickly, and B's count drops again.", data = {b = "1 open"}},
+  {from = "lb", to = "client", msg = "your profile", talk = "Here is your profile.", say = "The user got a fast answer, because the request did not queue behind slow uploads."},
+]
+
+[[sim]]
+id = "health"
+title = "A server breaks"
+intro = "Servers crash, run out of memory, or get restarted for an update. The load balancer must notice and stop sending them work, without anyone being told."
+outro = "Server B crashed and no user saw an error. When B came back and passed its check again, it started getting work. This is why you always run at least two copies."
+data = {lb = "healthy: A, B, C"}
+step = [
+  {from = "lb", to = "a", msg = "GET /health", talk = "Server A, are you alive?", say = "Every few seconds the load balancer sends each server a tiny **health check**."},
+  {from = "a", to = "lb", msg = "200 OK", talk = "Alive and well.", say = "Server A passes."},
+  {from = "lb", to = "b", msg = "GET /health", talk = "Server B, are you alive?", say = "Server B has just crashed.", down = ["b"]},
+  {from = "lb", to = "lb", msg = "no answer in 2 s", talk = "Nothing from B. That is three missed checks in a row.", say = "After a few failures in a row, the load balancer marks B as **unhealthy**.", ms = 0, took = "a decision inside the load balancer", data = {lb = "healthy: A, C"}},
+  {from = "client", to = "lb", msg = "new request", talk = "Show me my orders.", say = "Users keep sending requests as normal.", ask = {q = "Will this request go to Server B?", options = ["Yes, it is B's turn", "No, B is marked unhealthy and skipped"], answer = 1, why = "Unhealthy servers are taken out of the list until they pass their checks again."}},
+  {from = "lb", to = "c", msg = "→ C", talk = "B is out. Server C, take this.", say = "Traffic is shared between A and C. The user never sees the crash."},
+  {from = "lb", to = "b", msg = "GET /health", talk = "Server B, are you back?", say = "B restarts, and the load balancer keeps checking.", up = ["b"]},
+  {from = "b", to = "lb", msg = "200 OK", talk = "I'm back.", say = "After a couple of good checks in a row, B goes back into the list.", data = {lb = "healthy: A, B, C"}},
+]
+
+[[sim]]
+id = "state"
+title = "Who remembers the login?"
+intro = "Asha logs in, and her request lands on Server A. Her next click lands on Server C. How does C know who she is?"
+outro = "Server C knew Asha without ever seeing her log in, because the login lives in a shared store and not in any one server's memory. Stateless servers are what make load balancing simple."
+step = [
+  {from = "client", to = "lb", msg = "POST /login", talk = "I'm Asha, here is my password.", say = "Asha logs in."},
+  {from = "lb", to = "a", msg = "→ A", talk = "Server A, a login.", say = "The load balancer picks Server A."},
+  {from = "a", to = "sess", msg = "SET session 7f3e → Asha", talk = "Session store, remember: ticket 7f3e belongs to Asha.", say = "Server A creates a **session** and saves it in the shared **session store**, not in its own memory.", data = {sess = "7f3e → Asha"}},
+  {from = "a", to = "lb", msg = "cookie: session=7f3e", talk = "Logged in. Give her ticket 7f3e.", say = "The browser keeps the session ID in a cookie and sends it with every request."},
+  {from = "lb", to = "client", msg = "logged in", talk = "Welcome, Asha.", say = "Asha sees her home page."},
+  {from = "client", to = "lb", msg = "GET /orders (7f3e)", talk = "Show me my orders. Here is my ticket.", say = "Her next click."},
+  {from = "lb", to = "c", msg = "→ C", talk = "Server C, this one is yours.", say = "This time the load balancer picks Server C, which has never seen Asha.", ask = {q = "Server C did not handle the login. Will Asha still be logged in?", options = ["No, she must log in again", "Yes, C can look up her ticket in the shared session store"], answer = 1, why = "The login lives in a store that every server can read, so it does not matter which server she lands on."}},
+  {from = "c", to = "sess", msg = "GET session 7f3e", talk = "Session store, who owns ticket 7f3e?", say = "Server C looks up the ticket."},
+  {from = "sess", to = "c", msg = "Asha", talk = "That's Asha.", say = "One quick lookup in memory, about a millisecond."},
+  {from = "c", to = "lb", msg = "Asha's orders", talk = "Here are Asha's orders.", say = "C answers as if it had been talking to Asha all along."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A single server has a limit: so much CPU, so much memory, so many requests a second. It is also a single point of failure: if it crashes, the site is gone.",
+  "The answer is to run several identical copies and put a **load balancer** in front of them. Users talk only to the load balancer's address. It hands each request to one copy, and stops using any copy that fails its **health checks**. To handle more traffic, you add copies.",
+  "This only works if the copies are interchangeable, which means **stateless**: no user's data lives only in one server's memory. Logins, carts and uploads go to shared stores such as Redis, a database or object storage.",
+]
+flow_title = "What a load balancer does"
+flow = [
+  {t = "One address", d = "users only ever see the load balancer"},
+  {t = "Pick a server", d = "round robin, least connections or a hash"},
+  {t = "Check health", d = "drop servers that stop answering"},
+  {t = "Scale out", d = "add copies when traffic grows"},
+]
+key = [
+  {term = "Round robin", means = "Give requests to the servers in turn: A, B, C, A, B, C."},
+  {term = "Least connections", means = "Give the request to the server with the fewest requests open right now."},
+  {term = "Hashing", means = "Pick the server from a hash of something in the request, such as the user ID, so the same user always lands on the same server."},
+  {term = "Health check", means = "A tiny request the load balancer sends every few seconds to see if a server is alive."},
+  {term = "Stateless server", means = "Keeps nothing about users between requests, so any copy can serve anyone."},
+  {term = "Sticky session", means = "Sending one user to the same server every time. A workaround for servers that are not stateless."},
+  {term = "Layer 4 and layer 7", means = "A layer 4 balancer only sees connections (fast, simple); a layer 7 balancer reads HTTP, so it can route by path, such as `/api` to one group of servers."},
+]
+numbers = [
+  "A typical app server handles about **1,000 to 10,000** simple requests a second.",
+  "A managed load balancer handles **hundreds of thousands** of requests a second and adds about **1 ms**.",
+  "Health checks usually run every **5 to 30 seconds**; a server is dropped after **2 or 3** misses in a row.",
+  "Plan for **N + 1**: enough servers that losing one still leaves enough capacity.",
+]
+how_intro = "The four chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Taking turns", text = ["Round robin deals requests out in order. It needs no information about the servers and works well when every request costs about the same.", "Weighted round robin gives a bigger server a bigger share."], sim = "rr"},
+  {title = "Picking the least busy", text = ["Least connections sends each request to the server with the fewest open requests. It handles a mix of quick and slow requests, such as uploads, much better.", "A cheap trick that works almost as well: pick two servers at random and use the less busy one."], sim = "least"},
+  {title = "Health checks hide failures", text = ["The load balancer asks each server `are you alive?` every few seconds. After a few misses it stops sending traffic there; after a few passes it adds the server back.", "This is also how you update servers without downtime: take one out, update it, put it back, then the next."], sim = "health"},
+  {title = "Stateless servers make it work", text = ["If a login lived only in Server A's memory, Asha would be logged out every time she landed on B or C. Keeping sessions in a shared store fixes this.", "Sticky sessions (always sending Asha to A) also work, but if A dies she loses her session, and load gets uneven."], sim = "state"},
+]
+choose = [
+  {q = "Your servers keep users' shopping carts in their own memory. Users complain that carts randomly empty. What is the best fix?", option = [
+    {name = "Sticky sessions: always send each user to the same server", grade = "Good", text = "It stops the random emptying, and needs no code change. But when that server restarts, every cart on it is lost, and busy users can overload one server."},
+    {name = "Move carts to a shared store such as Redis, and keep servers stateless", grade = "Strong", text = "Any server can now serve any user, servers can restart freely, and adding servers is trivial.", sim = "state"},
+    {name = "Use one bigger server instead", grade = "Weak", text = "The carts stop moving, but you are back to one machine that limits growth and takes the whole site down when it fails."},
+  ]},
+  {q = "Most requests take 5 ms, but some are video uploads that take 30 seconds. Which balancing rule?", option = [
+    {name = "Round robin", grade = "Weak", text = "Round robin ignores how busy a server is, so a server can be handed new requests while it is stuck with several uploads."},
+    {name = "Least connections", grade = "Strong", text = "It sees which servers are tied up with long uploads and sends new requests elsewhere.", sim = "least"},
+    {name = "Random", grade = "Good", text = "Fine on average, and simple, but it can still pile work on a busy server by chance. Picking the better of two random servers fixes most of that."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Where user state lives", pick = "a shared store, with stateless servers", over = "each server's own memory with sticky sessions", why = "Servers become disposable and easy to add. The cost is one fast network call per request to read the session."},
+  {choice = "How many servers", pick = "N + 1, with one spare", over = "exactly enough for today's peak", why = "Losing a server, or updating one, should never overload the rest. The cost is one idle server's worth of money."},
+]
+related = ["url-shortener", "chat", "ticket-booking"]
+
+[learn.interview]
+intro = "A load balancer in front of stateless servers is part of almost every diagram. Draw it early, say one sentence about it, and spend your time on the harder parts."
+when = [
+  "As soon as you draw the app servers: put a load balancer in front and say they are stateless.",
+  "When asked how the design survives a server crash: health checks plus N + 1 servers.",
+  "When the service keeps long connections (chat, WebSockets): the balancer must spread connections, not requests, and users must reconnect when a server goes.",
+]
+say = [
+  {weak = "We add a load balancer to handle traffic.", strong = "The API servers are stateless behind an L7 load balancer using least connections, with health checks every 10 seconds and one spare server, so a crash or a deploy never drops capacity below peak."},
+  {weak = "We use sticky sessions.", strong = "I would keep sessions in Redis rather than use sticky sessions, so any server can take any request and losing a server does not log anyone out."},
+]
+traps = [
+  "Keeping user state in a server's memory and then adding more servers.",
+  "Forgetting the load balancer itself can fail: managed ones run as several machines, and you can run two of your own.",
+  "Sizing for exactly the peak, so that one server failing overloads the rest.",
+]
+
+[[learn.check]]
+q = "What does a load balancer do when a server fails its health checks?"
+options = ["Restarts the server", "Stops sending it requests until it passes again", "Sends users an error"]
+answer = 1
+why = "It quietly takes the server out of the list, so users never notice."
+
+[[learn.check]]
+q = "Why should servers behind a load balancer be stateless?"
+options = ["So any server can handle any user's request", "Because stateless servers are faster", "Load balancers cannot talk to stateful servers"]
+answer = 0
+why = "If a user's data lives in one server's memory, landing on another server breaks things."
+
+[[learn.check]]
+q = "Requests vary a lot in how long they take. Which rule spreads the load best?"
+options = ["Round robin", "Least connections", "Always the first server"]
+answer = 1
+why = "Least connections looks at how busy each server is right now."
+
+[[learn.check]]
+q = "You need 4 servers to handle the peak. How many should you run?"
+options = ["4", "At least 5", "2"]
+answer = 1
+why = "N + 1: if one fails or is being updated, the other four still cover the peak."
+
+[[learn.check]]
+q = "What is a sticky session?"
+options = ["A session that never expires", "Sending the same user to the same server every time", "A session stored in a database"]
+answer = 1
+why = "It is a workaround for servers that keep state. A shared session store is usually better."

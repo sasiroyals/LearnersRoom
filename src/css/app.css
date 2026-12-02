@@ -1681,3 +1681,82 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .fl-key .k-ran{background:var(--hl);border:1.5px solid var(--val-stroke)}
 .fl-key .k-next{border:2px solid var(--ref);margin-left:8px}
 @media (max-width:640px){.co-pre.both .co-ln{grid-template-columns:32px minmax(0,1fr) auto}.co-pre.both .co-en{grid-column:2/4;border-left:0;padding:0 0 4px}}
+
+/* ---------- System Design: two categories (Concepts, Interview problems) and the concept lessons ---------- */
+.k-dns{--k:#0EA5E9}
+.sd-cats button{display:inline-flex;align-items:center;gap:8px}
+.sd-cat-n{font:500 12px var(--f-mono);color:var(--muted);background:var(--raised);border-radius:6px;padding:1px 6px}
+.sd-cats button[aria-selected="true"] .sd-cat-n{color:var(--ref);background:var(--ref-soft)}
+.sd-ready{margin:16px 0 0;font-size:13px;color:var(--muted)}
+.sd-stage-h{display:flex;gap:12px;align-items:flex-start;margin:28px 0 10px}
+.sd-stage-h h2{font:500 17px var(--f-body);margin:0;color:var(--ink)}
+.sd-stage-h p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.sd-stage-n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:500 13px var(--f-mono);color:var(--ref);background:var(--ref-soft);margin-top:-2px}
+.sd-crow{grid-template-columns:24px 40px minmax(0,1fr) minmax(0,1.25fr) 92px}
+.sd-cico{width:40px;height:40px;display:block}
+.sd-cico svg{width:40px;height:40px;display:block;overflow:visible}
+.sd-crow[disabled] .sd-cico{border:1px dashed var(--line);border-radius:10px;width:34px;height:34px;margin:3px}
+.sd-crow .lvl{white-space:nowrap}
+@media (max-width:640px){
+  .sd-crow{grid-template-columns:22px 34px minmax(0,1fr) auto}
+  .sd-crow .sd-cico,.sd-crow .sd-cico svg{width:34px;height:34px}
+  .sd-crow .sd-cico{grid-row:1 / span 2;grid-column:2}
+  .sd-crow .pt{grid-column:3;grid-row:1}.sd-crow .ps{grid-column:3;grid-row:2}.sd-crow .lvl{grid-column:4;grid-row:1}
+  .sd-cats{width:100%}.sd-cats button{flex:1;justify-content:center;padding:0 8px}
+}
+
+/* chapters of a concept: a numbered path instead of scenario chips */
+.sd-chapters{list-style:none;display:flex;gap:0;margin:12px 16px 0;padding:0;counter-reset:none;overflow-x:auto;scrollbar-width:none}
+.sd-chapters li{flex:1 1 0;min-width:120px;position:relative}
+.sd-chapters li+li::before{content:"";position:absolute;left:-8px;top:17px;width:16px;height:2px;background:var(--line)}
+.sd-chapters button{width:100%;display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 10px 6px 6px;margin-right:16px;font:500 13px var(--f-body);color:var(--ink-2);min-height:36px;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.sd-chapters li{padding-right:16px}.sd-chapters li:last-child{padding-right:0}
+.sd-chapters li+li::before{left:-16px;width:16px}
+.sd-chapters button:hover{border-color:color-mix(in srgb,var(--ref) 40%,var(--line))}
+.sd-ch-n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:500 12px var(--f-mono);background:var(--raised);color:var(--muted)}
+.sd-ch-t{line-height:1.25}
+.sd-chapters button[aria-selected="true"]{border-color:var(--ref);background:var(--ref-soft);color:var(--ink)}
+.sd-chapters button[aria-selected="true"] .sd-ch-n{background:var(--ref);color:var(--on-ref)}
+.sd-chapters button.done .sd-ch-n{background:var(--good);color:#fff}
+.sd-chapters button.done .sd-ch-n{font-size:0}.sd-chapters button.done .sd-ch-n::after{content:"✓";font-size:12px}
+@media (max-width:640px){.sd-chapters{margin:10px 12px 0}.sd-chapters li{min-width:132px}}
+.sd-nextup{margin-top:10px}
+.sd-nextrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* broken parts: a box that is down, a link that is cut */
+.sd-node.down .sd-art{filter:grayscale(1);opacity:.45}
+.sd-node.down .sd-lbl{text-decoration:line-through;fill:var(--muted)}
+.sd-downmark circle,.sd-break circle{fill:var(--bad)}
+.sd-downmark path,.sd-break path{stroke:#fff;stroke-width:2.4;stroke-linecap:round}
+.sd-edge.cut{stroke:var(--bad);stroke-dasharray:6 6}
+.sd-pipe.cut{stroke:color-mix(in srgb,var(--bad) 12%,transparent)}
+
+/* the lesson panel */
+.sd-learn .sd-para{margin:10px 0 0;line-height:1.65;color:var(--ink);max-width:70ch}
+.sd-strip{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sd-strip li{display:grid;align-content:start;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.sd-strip .sd-n{grid-row:1 / span 2}
+.sd-strip b{font-weight:500;font-size:14px}
+.sd-strip span:not(.sd-n){font-size:13px;color:var(--muted);line-height:1.45;grid-column:2}
+.sd-keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:0}
+.sd-keys div{padding:10px 12px;border-radius:10px;background:var(--raised)}
+.sd-keys dt{font-weight:500;font-size:14px;color:var(--ink)}
+.sd-keys dd{margin:2px 0 0;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.sd-rel{display:flex;flex-wrap:wrap;gap:8px}
+.sd-rel .sd-watch span{color:var(--muted);font-weight:400}
+.sd-quiz-score{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted);padding:10px 12px;border-radius:10px;background:var(--raised);margin:4px 0 12px}
+.sd-quiz-score b{color:var(--ink)}
+.sd-quiz-score .link-btn{margin-left:auto;color:var(--ref)}
+.sd-quiz{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:qz}
+.sd-quiz li{counter-increment:qz;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface)}
+.sd-quiz li.ok{border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
+.sd-quiz li.no{border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.sd-quiz-q{margin:0 0 10px;font-weight:500;line-height:1.5}
+.sd-quiz-q::before{content:counter(qz) ". ";color:var(--muted);font-family:var(--f-mono);font-size:13px}
+.sd-quiz-opts{display:flex;flex-direction:column;gap:6px}
+.sd-quiz-opts .sd-opt-btn{text-align:left}
+.sd-quiz-o{padding:7px 12px;border-radius:8px;border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.sd-quiz-o.right{border-color:var(--good);background:var(--good-soft);color:var(--ink)}
+.sd-quiz-o.wrong{border-color:var(--bad);background:var(--bad-soft);color:var(--ink);text-decoration:line-through}
+.sd-quiz li .sd-ask-res{margin:10px 0 0}
+.sd-quiz-end{margin-top:12px}
