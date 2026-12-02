@@ -96,7 +96,15 @@ const DEMOS = [
            {line:[3], to:'c', say:'Counter() makes a new object with nothing of its own yet. The dashed line shows its class.'},
            {line:[4], to:'c', say:'c.count += 1 reads 0 from the class, then stores 1 on the object itself. Counter.count is still 0.'}] }
 ];
-const demo = { d:0, k:1, auto:null, seen:false };
+/* The first tab shows real screenshots of the System Design simulation (assets/home, day and dark versions, taken from the live player). */
+const SHOTS = [
+  {img:'sim', alt:'URL shortener simulation: the URL database answers the redirect service with the long URL', say:'Watch a request: Sam opens short.ly/4c92, the cache misses, and the URL database answers the redirect service. 49 ms so far.'},
+  {img:'play', alt:'Run it yourself playground: servers per box, how busy each one is, and requests moving between them', say:'Run it yourself: drag the traffic up, add servers, turn the cache off or kill a server, and watch which box gets busy first.'},
+  {img:'deep', alt:'Interview walkthrough: deep dive questions where you pick an approach before the answers open', say:'Rehearse the interview: for each deep dive you pick an approach first, then see whether it is weak, good or strong.'}];
+const SHOT_LABEL = ['Watch a request','Run it yourself','Interview walkthrough'];
+const demo = { d:-1, k:1, auto:null, seen:false };
+function shotHtml(i){ const s = SHOTS[i];
+  return ['light','dark'].map(t=>`<img class="hm-shot-img t-${t}" src="assets/home/sd-${s.img}-${t}.webp" width="1570" height="872" alt="${esc(s.alt)}" loading="lazy" decoding="async">`).join(''); }
 function demoSvg(D){
   let s = `<defs><marker id="hm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hm-ah"/></marker></defs>`;
   s += `<text class="hm-zone" x="16" y="18">Names</text><text class="hm-zone" x="196" y="18">Objects</text>`;
@@ -111,17 +119,30 @@ function demoSvg(D){
   return s;
 }
 function demoRender(){
-  const D = DEMOS[demo.d];
-  $('#demo-files').innerHTML = DEMOS.map((x,i)=>`<button role="tab" type="button" aria-selected="${i===demo.d}" tabindex="${i===demo.d?0:-1}" data-d="${i}">${esc(x.file)}</button>`).join('');
+  const tabs = [['System Design',-1], ...DEMOS.map((x,i)=>[x.file,i])];
+  $('#demo-files').innerHTML = tabs.map(([t,i])=>`<button role="tab" type="button" aria-selected="${i===demo.d}" tabindex="${i===demo.d?0:-1}" data-d="${i}"${i<0?' class="is-sd"':''}>${esc(t)}</button>`).join('');
+  $('#demo').classList.toggle('is-shot', demo.d < 0);
+  $('#demo-tag').textContent = demo.d < 0 ? 'Screenshots from the URL shortener problem' : 'Demo of the lesson player';
   $('#demo-files').querySelectorAll('[data-d]').forEach(b=> b.onclick = ()=>{ demoStop(); demo.d = +b.dataset.d; demoRender(); demoShow(1); });
   $('#demo-files').onkeydown = e=>{ if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return; e.preventDefault(); demoStop();
-    demo.d = (demo.d + (e.key==='ArrowRight'?1:-1) + DEMOS.length) % DEMOS.length; demoRender(); demoShow(1); $('#demo-files [aria-selected="true"]').focus(); };
+    demo.d = ((demo.d + 1 + (e.key==='ArrowRight'?1:-1) + DEMOS.length + 1) % (DEMOS.length + 1)) - 1; demoRender(); demoShow(1); $('#demo-files [aria-selected="true"]').focus(); };
+  if(demo.d < 0){ $('#demo-link path').setAttribute('d',''); return; }
+  const D = DEMOS[demo.d];
   $('#demo-code').innerHTML = D.lines.map((l,i)=>`<div class="hm-line" data-l="${i+1}"><span class="n">${i+1}</span><code>${pyHi(l)}</code></div>`).join('');
   const svg = $('#demo-svg'); svg.innerHTML = demoSvg(D);
   svg.setAttribute('aria-label', 'Memory diagram for '+D.file);
 }
 function pyHi(l){ return esc(l).replace(/\b(class|def|return|for|in|if)\b/g,'<span class="k">$1</span>').replace(/\b(\d+)\b/g,'<span class="v">$1</span>').replace(/(\.\w+)(\()/g,'<span class="f">$1</span>$2'); }
 function demoShow(k){
+  if(demo.d < 0){
+    const n = SHOTS.length; demo.k = Math.max(1, Math.min(n, k));
+    $('#demo-shot').innerHTML = shotHtml(demo.k-1);
+    $('#demo-say').textContent = SHOTS[demo.k-1].say;
+    $('#demo-count').textContent = `${demo.k} of ${n}`;
+    $('#demo-back').disabled = demo.k===1;
+    $('#demo-next').textContent = demo.k<n ? 'Next: '+SHOT_LABEL[demo.k] : 'Open the URL shortener';
+    return;
+  }
   const D = DEMOS[demo.d], n = D.steps.length; demo.k = Math.max(1, Math.min(n, k));
   const st = D.steps[demo.k-1];
   $('#demo').dataset.step = demo.k;
@@ -137,6 +158,7 @@ function demoShow(k){
 /* the signature ink wire: from the running line to the part of memory it touched (wide screens only) */
 function demoLink(){
   const link = $('#demo-link'), path = link && link.querySelector('path'); if(!path) return;
+  if(demo.d < 0){ path.setAttribute('d',''); return; }
   const body = $('#demo .hm-stage-body'), D = DEMOS[demo.d], st = D.steps[demo.k-1];
   const line = $('#demo-code .hm-line.cur'), target = $('#dp-'+st.to);
   if(!line || !target || innerWidth < 900){ path.setAttribute('d',''); return; }
@@ -148,7 +170,9 @@ function demoLink(){
   path.classList.remove('draw'); void path.getBBox(); path.classList.add('draw');
 }
 function demoStop(){ if(demo.auto){ clearInterval(demo.auto); demo.auto = null; } }
-$('#demo-next').onclick = ()=>{ demoStop(); const n = DEMOS[demo.d].steps.length; demoShow(demo.k<n ? demo.k+1 : 1); };
+$('#demo-next').onclick = ()=>{ demoStop();
+  if(demo.d < 0){ if(demo.k < SHOTS.length) return demoShow(demo.k+1); setMode('design'); sdOpen('url-shortener', 1); return; }
+  const n = DEMOS[demo.d].steps.length; demoShow(demo.k<n ? demo.k+1 : 1); };
 $('#demo-back').onclick = ()=>{ demoStop(); demoShow(demo.k-1); };
 
 /* ---------------- workflow canvas ---------------- */
@@ -396,7 +420,7 @@ function homeRefresh(){
 }
 function homeInit(){
   document.querySelectorAll('#home .hm-head, #home .hm-feat, #home .hm-steps, #home .hm-uses, #home .levels, #home .stats, #home .books, #flow, #home .hm-final-in').forEach(e=> e.classList.add('reveal'));
-  demoRender(); demoShow(RM ? DEMOS[0].steps.length : 1);
+  demoRender(); demoShow(1);
   if(!RM && 'IntersectionObserver' in window){
     const io = new IntersectionObserver(es=>{ if(!es.some(e=>e.isIntersecting) || demo.seen) return; demo.seen = true; io.disconnect();
       setTimeout(()=>{ if(demo.k!==1 || demo.d!==0) return; demo.auto = setInterval(()=>{ if(demo.k >= DEMOS[demo.d].steps.length) return demoStop(); demoShow(demo.k+1); }, 2200); }, 900); });

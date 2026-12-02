@@ -47,7 +47,7 @@ Motion: one curve (`--ease`). Wires draw once, the token travels once per play, 
 ## 4. Sections
 
 1. Floating navigation: Lessons, Practice, System Design, Course map, then Log in, Sign up and the theme toggle. It gets a shadow once you scroll. On narrow screens the links collapse into a menu button (Escape closes it, and Log in moves into the menu).
-2. Hero: the headline "See what every line of your code actually does", one primary action (Start the Python course) and one secondary (Try System Design), then the stage. The stage has three real programs (aliasing, copying, a class attribute). Each step draws a wire from the running line to the name it touches.
+2. Hero: the headline "See what every line of your code actually does", one primary action (Start the Python course) and one secondary (Try System Design), then the stage. Its first tab shows real screenshots of the URL shortener problem in three steps (watch a request, run it yourself, interview walkthrough), with day and dark versions in `assets/home/`. The last step opens that problem. The other tabs are three real programs (aliasing, copying, a class attribute), and each step draws a wire from the running line to the name it touches.
 3. Workflow canvas: three tabs, with clickable boxes that show what each part does and open it. A token travels along the wires, and the Input, Processing and Output stages are labelled. The System Design tab is built from `content/design/url-shortener.toml` (scenario "Open a link (cache miss)"), with times from `sdTime`. Everything is labelled as a demo.
 4. Features: three editorial rows (Lessons, Practice, System Design) that alternate sides. Each one says what the feature does, the problem it solves, how it works, why it helps and how to open it, next to a small working demo.
 5. How a lesson goes: four beats on one ink wire.
@@ -63,6 +63,7 @@ Motion: one curve (`--ease`). Wires draw once, the token travels once per play, 
 - `src/js/09-home.js`: course map and buttons. The old hero demo and stats moved out.
 - `src/js/14-home.js` (new): navigation, hero stage, workflow canvas, demos, use cases, stats and reveal
 - `index.html`: rebuilt
+- `assets/home/*.webp` (new): six System Design screenshots (simulation, playground, deep dives; day and dark), 34 to 47 KB each, lazy-loaded so only the current theme's image downloads
 - `README.md`: file table
 
 No dependencies were added.
