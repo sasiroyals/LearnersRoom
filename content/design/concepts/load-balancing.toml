@@ -2,6 +2,7 @@ id = "load-balancing"
 title = "Load balancing"
 stage = "scale"
 focus = "Spreading requests, health checks, sticky sessions"
+lab = "lb"
 icon = "lb"
 summary = "One server can only answer so many requests. Put several identical servers behind one address, and let a load balancer hand each request to one of them, skipping any that are broken. It is the first move in almost every design that has to grow."
 analogy = "The host at a busy restaurant. Guests do not choose a waiter; the host seats each party at whichever section is free, and if a waiter goes home sick, the host simply stops seating people there. Guests never notice."
@@ -68,15 +69,16 @@ title = "Take turns"
 intro = "Requests arrive one after another. The simplest rule is to deal them out like cards: A, B, C, then A again. It is called round robin."
 outro = "Each server got its fair share without anyone counting. Round robin works well when requests are all about the same size."
 data = {a = "0 requests", b = "0 requests", c = "0 requests"}
+stats = {"Rule" = "round robin", "Next in line" = "A"}
 step = [
   {from = "client", to = "lb", msg = "request 1", talk = "Please show me my feed.", say = "Every request goes to the one public address: the **load balancer**."},
-  {from = "lb", to = "a", msg = "1 → A", talk = "Server A, this one is yours.", say = "Round robin starts with the first server.", data = {a = "1 request"}},
+  {from = "lb", to = "a", msg = "1 → A", talk = "Server A, this one is yours.", say = "Round robin starts with the first server.", data = {a = "1 request"}, stats = {"Next in line" = "B"}},
   {from = "client", to = "lb", msg = "request 2", talk = "And my messages, please.", say = "A second request, maybe from a different person."},
-  {from = "lb", to = "b", msg = "2 → B", talk = "Server B, your turn.", say = "The next server in the list.", data = {b = "1 request"}},
+  {from = "lb", to = "b", msg = "2 → B", talk = "Server B, your turn.", say = "The next server in the list.", data = {b = "1 request"}, stats = {"Next in line" = "C"}},
   {from = "client", to = "lb", msg = "request 3", talk = "Show me this photo.", say = "A third request.", ask = {q = "Where does request 3 go?", options = ["Server A again", "Server C", "All three servers"], answer = 1, why = "Round robin goes down the list in order: A, B, then C."}},
-  {from = "lb", to = "c", msg = "3 → C", talk = "Server C, here you go.", say = "Every server has one request now.", data = {c = "1 request"}},
+  {from = "lb", to = "c", msg = "3 → C", talk = "Server C, here you go.", say = "Every server has one request now.", data = {c = "1 request"}, stats = {"Next in line" = "A"}},
   {from = "client", to = "lb", msg = "request 4", talk = "Like this post.", say = "A fourth request.", ask = {q = "And request 4?", options = ["Server A, starting the list again", "Server C, it was the last one used", "It waits until one is free"], answer = 0, why = "After the last server, round robin wraps around to the first."}},
-  {from = "lb", to = "a", msg = "4 → A", talk = "Back to the top of the list. Server A.", say = "The cycle repeats for ever.", data = {a = "2 requests"}},
+  {from = "lb", to = "a", msg = "4 → A", talk = "Back to the top of the list. Server A.", say = "The cycle repeats for ever.", data = {a = "2 requests"}, stats = {"Next in line" = "B"}},
 ]
 
 [[sim]]
@@ -85,11 +87,12 @@ title = "Pick the least busy"
 intro = "Some requests are quick, some are slow, like a big upload. Taking turns can pile slow work on one server. A smarter rule asks: who has the fewest requests open right now?"
 outro = "Least connections reacts to what is happening right now, so it handles a mix of quick and slow requests better than taking turns."
 data = {a = "5 open (uploads)", b = "1 open", c = "3 open"}
+stats = {"Rule" = "least connections", "Open on A / B / C" = "5 / 1 / 3"}
 step = [
   {from = "client", to = "lb", msg = "new request", talk = "Please load my profile.", say = "A new request arrives. Server A is busy with several slow uploads."},
   {from = "lb", to = "lb", msg = "count open requests", talk = "A has 5 open, B has 1, C has 3.", say = "The load balancer already tracks how many requests each server is working on.", ms = 0, took = "a counter the load balancer already keeps", ask = {q = "With least connections, which server gets it?", options = ["Server A", "Server B", "Server C"], answer = 1, why = "Server B has the fewest open requests, so it can start right away."}},
-  {from = "lb", to = "b", msg = "→ B (1 open)", talk = "Server B, you are the least busy. Here is one.", say = "Server B takes it.", data = {b = "2 open"}},
-  {from = "b", to = "lb", msg = "200 OK", talk = "Done already.", say = "Quick requests finish quickly, and B's count drops again.", data = {b = "1 open"}},
+  {from = "lb", to = "b", msg = "→ B (1 open)", talk = "Server B, you are the least busy. Here is one.", say = "Server B takes it.", data = {b = "2 open"}, stats = {"Open on A / B / C" = "5 / 2 / 3"}},
+  {from = "b", to = "lb", msg = "200 OK", talk = "Done already.", say = "Quick requests finish quickly, and B's count drops again.", data = {b = "1 open"}, stats = {"Open on A / B / C" = "5 / 1 / 3"}},
   {from = "lb", to = "client", msg = "your profile", talk = "Here is your profile.", say = "The user got a fast answer, because the request did not queue behind slow uploads."},
 ]
 
@@ -99,15 +102,16 @@ title = "A server breaks"
 intro = "Servers crash, run out of memory, or get restarted for an update. The load balancer must notice and stop sending them work, without anyone being told."
 outro = "Server B crashed and no user saw an error. When B came back and passed its check again, it started getting work. This is why you always run at least two copies."
 data = {lb = "healthy: A, B, C"}
+stats = {"Healthy servers" = "3 of 3", "Errors users saw" = "0"}
 step = [
   {from = "lb", to = "a", msg = "GET /health", talk = "Server A, are you alive?", say = "Every few seconds the load balancer sends each server a tiny **health check**."},
   {from = "a", to = "lb", msg = "200 OK", talk = "Alive and well.", say = "Server A passes."},
   {from = "lb", to = "b", msg = "GET /health", talk = "Server B, are you alive?", say = "Server B has just crashed.", down = ["b"]},
-  {from = "lb", to = "lb", msg = "no answer in 2 s", talk = "Nothing from B. That is three missed checks in a row.", say = "After a few failures in a row, the load balancer marks B as **unhealthy**.", ms = 0, took = "a decision inside the load balancer", data = {lb = "healthy: A, C"}},
+  {from = "lb", to = "lb", msg = "no answer in 2 s", talk = "Nothing from B. That is three missed checks in a row.", say = "After a few failures in a row, the load balancer marks B as **unhealthy**.", ms = 0, took = "a decision inside the load balancer", data = {lb = "healthy: A, C"}, stats = {"Healthy servers" = "2 of 3", "Capacity left" = "67%"}},
   {from = "client", to = "lb", msg = "new request", talk = "Show me my orders.", say = "Users keep sending requests as normal.", ask = {q = "Will this request go to Server B?", options = ["Yes, it is B's turn", "No, B is marked unhealthy and skipped"], answer = 1, why = "Unhealthy servers are taken out of the list until they pass their checks again."}},
-  {from = "lb", to = "c", msg = "→ C", talk = "B is out. Server C, take this.", say = "Traffic is shared between A and C. The user never sees the crash."},
+  {from = "lb", to = "c", msg = "→ C", talk = "B is out. Server C, take this.", say = "Traffic is shared between A and C. The user never sees the crash.", stats = {"Errors users saw" = "0"}},
   {from = "lb", to = "b", msg = "GET /health", talk = "Server B, are you back?", say = "B restarts, and the load balancer keeps checking.", up = ["b"]},
-  {from = "b", to = "lb", msg = "200 OK", talk = "I'm back.", say = "After a couple of good checks in a row, B goes back into the list.", data = {lb = "healthy: A, B, C"}},
+  {from = "b", to = "lb", msg = "200 OK", talk = "I'm back.", say = "After a couple of good checks in a row, B goes back into the list.", data = {lb = "healthy: A, B, C"}, stats = {"Healthy servers" = "3 of 3", "Capacity left" = "100%"}},
 ]
 
 [[sim]]
@@ -115,16 +119,17 @@ id = "state"
 title = "Who remembers the login?"
 intro = "Asha logs in, and her request lands on Server A. Her next click lands on Server C. How does C know who she is?"
 outro = "Server C knew Asha without ever seeing her log in, because the login lives in a shared store and not in any one server's memory. Stateless servers are what make load balancing simple."
+stats = {"Sessions stored" = "0", "Logins needed" = "1"}
 step = [
   {from = "client", to = "lb", msg = "POST /login", talk = "I'm Asha, here is my password.", say = "Asha logs in."},
   {from = "lb", to = "a", msg = "→ A", talk = "Server A, a login.", say = "The load balancer picks Server A."},
-  {from = "a", to = "sess", msg = "SET session 7f3e → Asha", talk = "Session store, remember: ticket 7f3e belongs to Asha.", say = "Server A creates a **session** and saves it in the shared **session store**, not in its own memory.", data = {sess = "7f3e → Asha"}},
+  {from = "a", to = "sess", msg = "SET session 7f3e → Asha", talk = "Session store, remember: ticket 7f3e belongs to Asha.", say = "Server A creates a **session** and saves it in the shared **session store**, not in its own memory.", data = {sess = "7f3e → Asha"}, stats = {"Sessions stored" = "1"}},
   {from = "a", to = "lb", msg = "cookie: session=7f3e", talk = "Logged in. Give her ticket 7f3e.", say = "The browser keeps the session ID in a cookie and sends it with every request."},
   {from = "lb", to = "client", msg = "logged in", talk = "Welcome, Asha.", say = "Asha sees her home page."},
   {from = "client", to = "lb", msg = "GET /orders (7f3e)", talk = "Show me my orders. Here is my ticket.", say = "Her next click."},
   {from = "lb", to = "c", msg = "→ C", talk = "Server C, this one is yours.", say = "This time the load balancer picks Server C, which has never seen Asha.", ask = {q = "Server C did not handle the login. Will Asha still be logged in?", options = ["No, she must log in again", "Yes, C can look up her ticket in the shared session store"], answer = 1, why = "The login lives in a store that every server can read, so it does not matter which server she lands on."}},
   {from = "c", to = "sess", msg = "GET session 7f3e", talk = "Session store, who owns ticket 7f3e?", say = "Server C looks up the ticket."},
-  {from = "sess", to = "c", msg = "Asha", talk = "That's Asha.", say = "One quick lookup in memory, about a millisecond."},
+  {from = "sess", to = "c", msg = "Asha", talk = "That's Asha.", say = "One quick lookup in memory, about a millisecond.", stats = {"Logins needed" = "still 1"}},
   {from = "c", to = "lb", msg = "Asha's orders", talk = "Here are Asha's orders.", say = "C answers as if it had been talking to Asha all along."},
 ]
 

@@ -2,6 +2,7 @@ id = "request-lifecycle"
 title = "The life of a request"
 stage = "foundations"
 focus = "DNS, connection, server, database and back, timed"
+lab = "lifecycle"
 icon = "client"
 summary = "You type an address and press Enter. About a quarter of a second later a page appears. In between, your request finds an address, opens a safe line, crosses a load balancer, wakes a server, reads a cache and a database, and comes back. Every interview design is this trip, made bigger."
 analogy = "Ordering from a restaurant you have never been to. First you look up its address (DNS). You phone and check it is really them (the connection and TLS). The host sends your order to a free cook (load balancer). The cook checks the warming shelf before cooking from scratch (cache, then database). The meal comes back, and the side dishes arrive from a kitchen around the corner (CDN)."
@@ -77,12 +78,13 @@ title = "Find the address"
 intro = "Asha types `shop.example.com` and presses Enter. Computers on the internet do not find each other by name, so the very first job is to turn that name into a number."
 outro = "The browser now knows the address and will remember it for five minutes. That took about 70 ms here, and almost nothing next time, because the answer is cached."
 data = {client = "DNS cache: empty"}
+stats = {"Address" = "unknown", "DNS servers asked" = "0"}
 step = [
   {from = "client", to = "client", msg = "shop.example.com", talk = "I know the name shop.example.com. But where does it live?", say = "The browser needs an **IP address**, the number that names one machine on the internet, before it can send anything.", ask = {q = "How do computers on the internet find each other?", options = ["By name, like shop.example.com", "By IP address, a number like 203.0.113.10", "By email address"], answer = 1, why = "Routers only understand numbers. Names exist for people; DNS turns them into numbers."}},
-  {from = "client", to = "client", msg = "check my own cache", talk = "Have I looked this up lately? No, my notes are empty.", say = "The browser and the operating system both keep recent answers. Asha has not visited today, so there is nothing saved.", ms = 1, took = "a lookup in the browser's own memory"},
+  {from = "client", to = "client", msg = "check my own cache", talk = "Have I looked this up lately? No, my notes are empty.", say = "The browser and the operating system both keep recent answers. Asha has not visited today, so there is nothing saved.", ms = 1, took = "a lookup in the browser's own memory", stats = {"Browser cache" = "miss"}},
   {from = "client", to = "dns", msg = "where is shop.example.com?", talk = "Resolver, where does shop.example.com live?", say = "The question goes to a **DNS resolver**, usually run by the internet provider, a few milliseconds away.", ms = 20, took = "a short trip to a resolver near you"},
-  {from = "dns", to = "dns", msg = "look it up", talk = "Not in my memory. I'll ask the root, then .com, then example.com's own servers.", say = "If the resolver has no saved answer, it asks a short chain of other DNS servers. The DNS concept walks through that chain.", ms = 30, took = "asking the chain of DNS servers (only on a miss)", ask = {q = "Someone else on the same network looked up this name a minute ago. What does the resolver do?", options = ["Ask the whole chain again", "Answer straight from its memory"], answer = 1, why = "Answers are cached for their TTL. Busy names are almost always answered from memory in a millisecond or two."}},
-  {from = "dns", to = "client", msg = "203.0.113.10, TTL 300 s", talk = "It lives at 203.0.113.10. You can trust that for 300 seconds.", say = "The answer comes with a **TTL**: how long anyone may reuse it without asking again.", ms = 20, took = "the answer travelling back", data = {client = "shop → 203.0.113.10"}},
+  {from = "dns", to = "dns", msg = "look it up", talk = "Not in my memory. I'll ask the root, then .com, then example.com's own servers.", say = "If the resolver has no saved answer, it asks a short chain of other DNS servers. The DNS concept walks through that chain.", ms = 30, took = "asking the chain of DNS servers (only on a miss)", ask = {q = "Someone else on the same network looked up this name a minute ago. What does the resolver do?", options = ["Ask the whole chain again", "Answer straight from its memory"], answer = 1, why = "Answers are cached for their TTL. Busy names are almost always answered from memory in a millisecond or two."}, stats = {"DNS servers asked" = "3 (root, .com, ours)"}},
+  {from = "dns", to = "client", msg = "203.0.113.10, TTL 300 s", talk = "It lives at 203.0.113.10. You can trust that for 300 seconds.", say = "The answer comes with a **TTL**: how long anyone may reuse it without asking again.", ms = 20, took = "the answer travelling back", data = {client = "shop → 203.0.113.10"}, stats = {"Address" = "203.0.113.10", "Saved for" = "300 s"}},
 ]
 
 [[sim]]
@@ -91,12 +93,13 @@ title = "Open a safe line"
 intro = "Asha's browser knows the address. Before it can ask for a page, it opens a connection and makes it private, so nobody in between can read or change what is sent."
 outro = "Two round trips before a single byte of the page was asked for. That is why reusing an open connection, and putting servers close to users, matters so much."
 data = {client = "shop → 203.0.113.10"}
+stats = {"Round trips" = "0", "Encrypted" = "no"}
 step = [
   {from = "client", to = "lb", msg = "SYN", talk = "Hello 203.0.113.10, can we talk?", say = "**TCP** opens a connection with a three-part greeting called the **handshake**. This first message travels across the internet to the load balancer.", ms = 20, took = "half of one round trip across the internet"},
-  {from = "lb", to = "client", msg = "SYN-ACK", talk = "Yes, I hear you. Do you hear me?", say = "The load balancer answers. One full **round trip** has now passed: there and back.", ms = 20, took = "the other half of the round trip"},
+  {from = "lb", to = "client", msg = "SYN-ACK", talk = "Yes, I hear you. Do you hear me?", say = "The load balancer answers. One full **round trip** has now passed: there and back.", ms = 20, took = "the other half of the round trip", stats = {"Round trips" = "1 (TCP)"}},
   {from = "client", to = "lb", msg = "ACK + hello (TLS)", talk = "I hear you. Now let's speak in code. Here are the kinds of encryption I know.", say = "The browser finishes the TCP greeting and, in the same message, starts **TLS**, the layer that puts the S in HTTPS.", ms = 20, took = "half a round trip", ask = {q = "Why does the browser bother with TLS?", options = ["It makes pages load faster", "Privacy, and proof the server really is shop.example.com", "It compresses the page"], answer = 1, why = "TLS encrypts everything and checks the server's certificate, so nobody can read or fake the conversation."}},
-  {from = "lb", to = "client", msg = "certificate + key share", talk = "Here is my certificate, signed by an authority you trust. It proves I am shop.example.com.", say = "The **certificate** is like an ID card. The load balancer also sends its half of a shared secret.", ms = 20, took = "half a round trip"},
-  {from = "client", to = "client", msg = "check the certificate", talk = "The signature checks out. We now share a secret key nobody else has.", say = "The browser checks the certificate and both sides work out the same secret key. From now on everything is encrypted.", ms = 2, took = "checking the certificate on the device", data = {client = "secure line open"}, ask = {q = "How many round trips happened before the browser could ask for the page?", options = ["One", "Two: one for TCP, one for TLS", "Five"], answer = 1, why = "TCP needs one round trip, and modern TLS (version 1.3) needs one more. At 40 ms each, that is 80 ms of just saying hello."}},
+  {from = "lb", to = "client", msg = "certificate + key share", talk = "Here is my certificate, signed by an authority you trust. It proves I am shop.example.com.", say = "The **certificate** is like an ID card. The load balancer also sends its half of a shared secret.", ms = 20, took = "half a round trip", stats = {"Round trips" = "2 (TCP + TLS)"}},
+  {from = "client", to = "client", msg = "check the certificate", talk = "The signature checks out. We now share a secret key nobody else has.", say = "The browser checks the certificate and both sides work out the same secret key. From now on everything is encrypted.", ms = 2, took = "checking the certificate on the device", data = {client = "secure line open"}, ask = {q = "How many round trips happened before the browser could ask for the page?", options = ["One", "Two: one for TCP, one for TLS", "Five"], answer = 1, why = "TCP needs one round trip, and modern TLS (version 1.3) needs one more. At 40 ms each, that is 80 ms of just saying hello."}, stats = {"Encrypted" = "yes, TLS 1.3"}},
 ]
 
 [[sim]]
@@ -105,17 +108,18 @@ title = "Ask and get an answer"
 intro = "The line is open and private. Now the browser asks for what Asha actually wants: the page for product 42, a blue mug. Watch the request go deep into the system and come back."
 outro = "The server checked the cache, fell back to the database, and saved the answer for the next visitor. The next person to open this page skips the database entirely."
 data = {client = "secure line open", db = "product 42: Blue mug"}
+stats = {"Cache" = "not asked", "Database reads" = "0", "Servers ready" = "3 of 3"}
 step = [
   {from = "client", to = "lb", msg = "GET /products/42", talk = "Please send me the page for product 42.", say = "An **HTTP** request: a method (**GET** means `read`), a path, and some headers such as cookies.", ms = 20, took = "half a round trip across the internet", code = "GET /products/42 HTTP/2\nHost: shop.example.com\nAccept: text/html"},
   {from = "lb", to = "web", msg = "to server 2 of 3", talk = "Server 2 is the least busy right now. This one is yours.", say = "The **load balancer** picks one of three identical web servers. If one is down, it simply stops sending to it.", ask = {q = "There are three identical web servers. Which one gets the request?", options = ["Always the first one", "One the load balancer picks, for example the least busy", "All three, to be safe"], answer = 1, why = "Spreading requests is the whole job of a load balancer. Any server can answer because none of them keeps private state."}},
   {from = "web", to = "cache", msg = "GET product:42", talk = "Cache, do you have product 42?", say = "Memory first: the **cache** answers in well under a millisecond."},
-  {from = "cache", to = "web", msg = "miss", talk = "Not right now.", say = "A **cache miss**. Nobody has asked for this mug recently."},
-  {from = "web", to = "db", msg = "SELECT product 42", talk = "Database, what do we know about product 42?", say = "One lookup by **primary key**, which the database finds quickly thanks to its **index**.", code = "SELECT name, price, stock FROM products WHERE id = 42;"},
+  {from = "cache", to = "web", msg = "miss", talk = "Not right now.", say = "A **cache miss**. Nobody has asked for this mug recently.", stats = {"Cache" = "miss"}},
+  {from = "web", to = "db", msg = "SELECT product 42", talk = "Database, what do we know about product 42?", say = "One lookup by **primary key**, which the database finds quickly thanks to its **index**.", code = "SELECT name, price, stock FROM products WHERE id = 42;", stats = {"Database reads" = "1"}},
   {from = "db", to = "web", msg = "Blue mug, $12, 30 left", talk = "Blue mug, 12 dollars, 30 in stock.", say = "The row comes back from disk (or from the database's own memory, if it was read recently)."},
-  {from = "web", to = "cache", msg = "SET product:42 (10 min)", talk = "Cache, keep this for 10 minutes for whoever asks next.", say = "Save the answer with a **TTL**, so the next visitor gets it from memory.", data = {cache = "product:42 (10 min)"}},
+  {from = "web", to = "cache", msg = "SET product:42 (10 min)", talk = "Cache, keep this for 10 minutes for whoever asks next.", say = "Save the answer with a **TTL**, so the next visitor gets it from memory.", data = {cache = "product:42 (10 min)"}, stats = {"Cache" = "filled, 10 min"}},
   {from = "web", to = "web", msg = "fill the HTML template", talk = "Now I write the page: the name, the price, the buy button.", say = "The server turns data into HTML. In an app, it would send JSON instead and let the app draw it.", ms = 8, took = "building the page from a template"},
   {from = "web", to = "lb", msg = "200 OK + HTML", talk = "Here is the page. All went well.", say = "**200** is the status code for success. It travels back the way it came."},
-  {from = "lb", to = "client", msg = "200 OK, 48 KB", talk = "Here is your page, encrypted for you.", say = "The load balancer encrypts the reply and sends it over the internet to Asha.", ms = 20, took = "half a round trip back to the browser"},
+  {from = "lb", to = "client", msg = "200 OK, 48 KB", talk = "Here is your page, encrypted for you.", say = "The load balancer encrypts the reply and sends it over the internet to Asha.", ms = 20, took = "half a round trip back to the browser", stats = {"Reply size" = "48 KB HTML"}},
 ]
 
 [[sim]]
@@ -124,11 +128,12 @@ title = "Draw the page"
 intro = "The browser has the HTML, but HTML only describes the page. It points to more files: styles, scripts and the photo of the mug. Those come from somewhere much closer."
 outro = "The page is on screen. Add up the chapters and the first visit took roughly 290 ms. A second visit skips the DNS lookup, reuses the open connection and finds the mug in the cache, so it is far faster."
 data = {client = "HTML received"}
+stats = {"Files from CDN" = "0 of 3", "Page" = "blank"}
 step = [
   {from = "client", to = "client", msg = "read the HTML", talk = "The HTML says I also need style.css, app.js and mug.jpg.", say = "The browser reads the HTML from top to bottom and finds the other files it needs.", ms = 5, took = "reading the HTML on the device"},
   {from = "client", to = "cdn", msg = "GET style.css, app.js, mug.jpg", talk = "CDN, may I have these three files?", say = "These files are the same for everyone and rarely change, so they live on a **CDN**: copies on servers all over the world.", ask = {q = "Why do these files come from a CDN and not from our web server?", options = ["The CDN is near Asha, so it is faster, and our servers do less work", "Our web server cannot send pictures", "Browsers only accept files from a CDN"], answer = 0, why = "A server in Asha's city answers in about 15 ms instead of 40 ms or more, and our own servers never see these requests."}},
-  {from = "cdn", to = "client", msg = "3 files from a copy nearby", talk = "Here they are. I keep copies close to you.", say = "The CDN already had copies, so it answers straight away."},
-  {from = "client", to = "client", msg = "lay out and paint", talk = "Everything is here. Measure, lay out, paint. Done.", say = "The browser works out where everything goes and draws it. Asha sees the blue mug.", ms = 30, took = "laying out and painting the page", data = {client = "page on screen"}},
+  {from = "cdn", to = "client", msg = "3 files from a copy nearby", talk = "Here they are. I keep copies close to you.", say = "The CDN already had copies, so it answers straight away.", stats = {"Files from CDN" = "3 of 3 (190 KB)"}},
+  {from = "client", to = "client", msg = "lay out and paint", talk = "Everything is here. Measure, lay out, paint. Done.", say = "The browser works out where everything goes and draws it. Asha sees the blue mug.", ms = 30, took = "laying out and painting the page", data = {client = "page on screen"}, stats = {"Page" = "on screen"}},
 ]
 
 # ---------- the lesson ----------
