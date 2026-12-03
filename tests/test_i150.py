@@ -18,6 +18,7 @@ PROBLEMS = i150.load_all()
 FIELDS = ["id", "title", "level", "pattern", "story", "why", "rules", "tests", "hints", "natural", "idea", "steps", "time", "space", "mistakes", "py", "java"]
 JS = "\n".join(p.read_text() for p in sorted((ROOT / "src" / "js").glob("*.js")))
 LESSONS = {L["id"] for f in sorted((ROOT / "content" / "dsa" / "lessons").glob("*.toml")) for L in tomllib.loads(f.read_text())["lesson"]}
+LESSON_SIMS = {s for f in sorted((ROOT / "content" / "dsa" / "lessons").glob("*.toml")) for L in tomllib.loads(f.read_text())["lesson"] for s in L.get("sims", []) + ([L["naive"]] if L.get("naive") else [])}
 
 
 def test_topics_match_the_planned_distribution():
@@ -57,7 +58,9 @@ def test_every_problem_is_complete():
         if p.get("lesson"):
             assert p["lesson"] in LESSONS, f"{p['id']}: no lesson {p['lesson']}"
         if p.get("sim"):
-            assert re.search(r"\bid:\s*'" + re.escape(p["sim"]) + "'", JS), f"{p['id']}: no simulation {p['sim']}"
+            # a simulation is defined in the JS, or named by a lesson (check_dsa.cjs proves every lesson's simulations exist)
+            known = re.search(r"\bid:\s*'" + re.escape(p["sim"]) + "'", JS) or p["sim"] in LESSON_SIMS
+            assert known, f"{p['id']}: no simulation {p['sim']}"
 
 
 def test_every_expected_answer_is_filled_in():

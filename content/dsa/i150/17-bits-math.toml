@@ -1,0 +1,167 @@
+# Important 150: Bit Manipulation and Mathematics.
+topic = "bits-math"
+
+[[problem]]
+id = "the-loner"
+title = "The loner"
+level = "Easy"
+pattern = "XOR cancels pairs"
+lesson = "has-dup"
+story = "Every value in the list appears exactly twice, except one that appears once. Return that one, using O(1) extra space."
+why = "The 2s cancel out and 1 is left."
+rules = ["1 ≤ len(nums) ≤ 3 × 10⁴", "len(nums) is odd"]
+sig = "int theLoner(int[] nums)"
+tests = [
+  '[[2, 2, 1]] -> 1',
+  '[[4, 1, 2, 1, 2]] -> 4',
+  '[[1]] -> 1',
+  '[[-3, 7, 7]] -> -3',
+  '[[0, 5, 5]] -> 0',
+]
+hints = ["A set finds it but uses O(n) space.", "x ^ x = 0 and x ^ 0 = x, in any order.", "XOR all the values together."]
+natural = "Count each value in a dictionary: O(n) space."
+idea = "XOR is its own inverse and order does not matter, so every pair cancels and only the loner survives."
+steps = ["acc = 0.", "For x: acc ^= x.", "Return acc."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Sorting first (O(n log n))", "Using + and − instead of XOR"]
+py = '''
+def the_loner(nums):
+    acc = 0
+    for x in nums:
+        acc ^= x
+    return acc
+'''
+java = '''
+    public int theLoner(int[] nums) {
+        int acc = 0;
+        for (int x : nums) acc ^= x;
+        return acc;
+    }
+'''
+
+[[problem]]
+id = "count-the-ones"
+title = "Count the ones"
+level = "Easy"
+pattern = "DP on bits: i >> 1"
+story = "For every number i from 0 to n, count the 1 bits in its binary form. Return the counts as a list of length n + 1."
+why = "0 → 0, 1 → 1, 10 → 1, 11 → 2, 100 → 1, 101 → 2."
+rules = ["0 ≤ n ≤ 10⁵"]
+sig = "int[] countTheOnes(int n)"
+tests = [
+  '[5] -> [0, 1, 1, 2, 1, 2]',
+  '[0] -> [0]',
+  '[2] -> [0, 1, 1]',
+  '[8] -> [0, 1, 1, 2, 1, 2, 2, 3, 1]',
+  '[16] -> [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1]',
+]
+hints = ["Counting bits one number at a time costs O(log n) each.", "i >> 1 is i without its last bit, and it is smaller than i.", "ones[i] = ones[i >> 1] + (i & 1)."]
+natural = "Count the bits of each number separately: O(n log n)."
+idea = "Every number's count is a smaller number's count plus its last bit, so the table fills in one pass."
+steps = ["ones = [0] * (n + 1).", "For i in 1..n: ones[i] = ones[i >> 1] + (i & 1).", "Return ones."]
+time = "O(n)"
+space = "O(n) for the answer"
+mistakes = ["Returning n counts instead of n + 1", "Using bin(i).count in a loop (fine, but O(n log n))"]
+py = '''
+def count_the_ones(n):
+    ones = [0] * (n + 1)
+    for i in range(1, n + 1):
+        ones[i] = ones[i >> 1] + (i & 1)
+    return ones
+'''
+java = '''
+    public int[] countTheOnes(int n) {
+        int[] ones = new int[n + 1];
+        for (int i = 1; i <= n; i++) ones[i] = ones[i >> 1] + (i & 1);
+        return ones;
+    }
+'''
+
+[[problem]]
+id = "missing-ticket"
+title = "The missing ticket"
+level = "Easy"
+pattern = "Expected sum (or XOR)"
+story = "Tickets 0 to n were printed, all different, and one is missing. Given the n tickets that are left, in any order, return the missing number."
+why = "0, 1 and 3 are here; 2 is missing."
+rules = ["1 ≤ n ≤ 10⁴"]
+sig = "int missingTicket(int[] tickets)"
+tests = [
+  '[[3, 0, 1]] -> 2',
+  '[[0, 1]] -> 2',
+  '[[1]] -> 0',
+  '[[9, 6, 4, 2, 3, 5, 7, 0, 1]] -> 8',
+  '[[0]] -> 1',
+]
+hints = ["Sorting works in O(n log n).", "You know what 0 + 1 + … + n should add up to.", "The missing number is that total minus the sum you have."]
+natural = "Sort and look for the first gap: O(n log n)."
+idea = "The full set has sum n(n + 1)/2; the gap between that and the actual sum is the missing ticket."
+steps = ["n = len(tickets).", "Return n * (n + 1) // 2 − sum(tickets)."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Forgetting that n itself can be missing", "Using n − 1 for the top ticket"]
+py = '''
+def missing_ticket(tickets):
+    n = len(tickets)
+    return n * (n + 1) // 2 - sum(tickets)
+'''
+java = '''
+    public int missingTicket(int[] tickets) {
+        int n = tickets.length, sum = 0;
+        for (int t : tickets) sum += t;
+        return n * (n + 1) / 2 - sum;
+    }
+'''
+
+[[problem]]
+id = "quick-power"
+title = "Quick power"
+level = "Medium"
+pattern = "Fast exponentiation by squaring"
+lesson = "binary-search"
+story = "Compute x raised to the power n, where n may be negative or very large, in O(log |n|) multiplications."
+why = "2¹⁰ = 1024."
+rules = ["−100 < x < 100", "−2³¹ ≤ n ≤ 2³¹ − 1", "The answer is between −10⁴ and 10⁴"]
+sig = "double quickPower(double x, int n)"
+cmp = "float"
+tests = [
+  '[2.0, 10] -> 1024.0',
+  '[2.1, 3] -> 9.261',
+  '[2.0, -2] -> 0.25',
+  '[5.0, 0] -> 1.0',
+  '[1.0, -2147483648] -> 1.0',
+  '[-2.0, 3] -> -8.0',
+]
+hints = ["Multiplying x by itself n times is too slow for n near 2³¹.", "x^n = (x²)^(n/2), with one extra x when n is odd.", "For negative n, use 1/x and −n (careful: −n can overflow a 32-bit int in Java)."]
+natural = "Multiply x by itself |n| times: O(n)."
+idea = "Each bit of n decides whether the current square of x is in the product, so there are only about 31 squarings."
+steps = ["If n < 0: x, n = 1/x, −n.", "result = 1. While n: if n & 1: result *= x; x *= x; n >>= 1.", "Return result."]
+time = "O(log |n|)"
+space = "O(1)"
+mistakes = ["−n overflowing in Java when n = −2³¹ (use a long)", "Recursion without halving"]
+py = '''
+def quick_power(x, n):
+    if n < 0:
+        x, n = 1 / x, -n
+    result = 1.0
+    while n:
+        if n & 1:
+            result *= x
+        x *= x
+        n >>= 1
+    return result
+'''
+java = '''
+    public double quickPower(double x, int n) {
+        long e = n;
+        if (e < 0) { x = 1 / x; e = -e; }
+        double result = 1.0;
+        while (e > 0) {
+            if ((e & 1) == 1) result *= x;
+            x *= x;
+            e >>= 1;
+        }
+        return result;
+    }
+'''

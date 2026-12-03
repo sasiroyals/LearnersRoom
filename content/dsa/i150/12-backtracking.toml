@@ -6,7 +6,7 @@ id = "all-selections"
 title = "Every possible selection"
 level = "Medium"
 pattern = "Include or skip each item"
-lesson = "recursion"
+lesson = "factorial"
 story = "Return every subset of the distinct numbers, including the empty one. The order of the subsets and of the numbers inside each subset does not matter."
 why = "Three numbers give 2³ = 8 subsets."
 rules = ["1 ≤ len(nums) ≤ 10", "Numbers are distinct"]
@@ -17,6 +17,7 @@ tests = [
   '[[0]] -> [[], [0]]',
   '[[5, 9]] -> [[5, 9], [5], [9], []]',
   '[[-1, 4, 7, 2]] -> [[-1, 4, 7, 2], [-1, 4, 7], [-1, 4, 2], [-1, 4], [-1, 7, 2], [-1, 7], [-1, 2], [-1], [4, 7, 2], [4, 7], [4, 2], [4], [7, 2], [7], [2], []]',
+  '[[10, 20]] -> [[10, 20], [10], [20], []]',
 ]
 hints = ["Each number is either in a subset or not: 2 choices per number.", "Recurse through the numbers, once including the current one and once skipping it.", "Or build up: start with [[]] and, for each number, add it to a copy of every subset so far."]
 natural = "Count from 0 to 2ⁿ − 1 and use the bits to pick numbers: also fine, and also O(n · 2ⁿ)."
@@ -62,7 +63,7 @@ id = "all-orderings"
 title = "Every ordering"
 level = "Medium"
 pattern = "Choose an unused item at each position"
-lesson = "recursion"
+lesson = "factorial"
 story = "Return every ordering (permutation) of the distinct numbers. The orderings can come in any order."
 why = "Three numbers have 3! = 6 orderings."
 rules = ["1 ≤ len(nums) ≤ 7", "Numbers are distinct"]
@@ -73,6 +74,7 @@ tests = [
   '[[0, 1]] -> [[0, 1], [1, 0]]',
   '[[1]] -> [[1]]',
   '[[4, 5, 6, 7]] -> [[4, 5, 6, 7], [4, 5, 7, 6], [4, 6, 5, 7], [4, 6, 7, 5], [4, 7, 5, 6], [4, 7, 6, 5], [5, 4, 6, 7], [5, 4, 7, 6], [5, 6, 4, 7], [5, 6, 7, 4], [5, 7, 4, 6], [5, 7, 6, 4], [6, 4, 5, 7], [6, 4, 7, 5], [6, 5, 4, 7], [6, 5, 7, 4], [6, 7, 4, 5], [6, 7, 5, 4], [7, 4, 5, 6], [7, 4, 6, 5], [7, 5, 4, 6], [7, 5, 6, 4], [7, 6, 4, 5], [7, 6, 5, 4]]',
+  '[[-2, 3]] -> [[-2, 3], [3, -2]]',
 ]
 hints = ["Fill the positions one at a time.", "At each position, try every number not used yet.", "Undo the choice (mark it unused again) after exploring it."]
 natural = "Generate all nⁿ sequences and keep those without repeats: far more work."
@@ -259,6 +261,7 @@ tests = [
   '[1] -> ["()"]',
   '[2] -> ["(())", "()()"]',
   '[4] -> ["(((())))", "((()()))", "((())())", "((()))()", "(()(()))", "(()()())", "(()())()", "(())(())", "(())()()", "()((()))", "()(()())", "()(())()", "()()(())", "()()()()"]',
+  '[5] -> ["((((()))))", "(((()())))", "(((())()))", "(((()))())", "(((())))()", "((()(())))", "((()()()))", "((()())())", "((()()))()", "((())(()))", "((())()())", "((())())()", "((()))(())", "((()))()()", "(()((())))", "(()(()()))", "(()(())())", "(()(()))()", "(()()(()))", "(()()()())", "(()()())()", "(()())(())", "(()())()()", "(())((()))", "(())(()())", "(())(())()", "(())()(())", "(())()()()", "()(((())))", "()((()()))", "()((())())", "()((()))()", "()(()(()))", "()(()()())", "()(()())()", "()(())(())", "()(())()()", "()()((()))", "()()(()())", "()()(())()", "()()()(())", "()()()()()"]',
 ]
 hints = ["Generating all 2^(2n) texts and filtering wastes most of the work.", "You may add ( while fewer than n are used.", "You may add ) only while there are more ( than ) so far."]
 natural = "Build every text of length 2n and keep the balanced ones: O(2^(2n) · n)."
@@ -302,7 +305,7 @@ id = "peaceful-queens"
 title = "Peaceful queens"
 level = "Hard"
 pattern = "Row by row with column and diagonal sets"
-lesson = "recursion"
+lesson = "factorial"
 story = "Place n chess queens on an n × n board so that no two attack each other (same row, column or diagonal). Return how many different placements exist."
 why = "On a 4 × 4 board there are exactly 2 placements."
 rules = ["1 ≤ n ≤ 9"]

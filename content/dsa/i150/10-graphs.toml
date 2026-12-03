@@ -750,6 +750,7 @@ tests = [
   '[[["a", "b"], ["b", "c"], ["bc", "cd"]], [1.5, 2.5, 5.0], [["a", "c"], ["c", "b"], ["bc", "cd"], ["cd", "bc"]]] -> [3.75, 0.4, 5.0, 0.2]',
   '[[["x", "y"]], [4.0], [["y", "x"], ["x", "z"]]] -> [0.25, -1.0]',
   '[[["usd", "eur"], ["eur", "gbp"], ["gbp", "inr"]], [0.9, 0.85, 105.0], [["usd", "inr"], ["inr", "usd"]]] -> [80.325, 0.0124494242141301]',
+  '[[["m", "km"]], [0.001], [["km", "m"], ["m", "m"], ["cm", "cm"]]] -> [1000.0, 1.0, -1.0]',
 ]
 hints = ["Names are nodes; a / b = v is an edge a → b with weight v and b → a with weight 1 / v.", "c / d is the product of the weights along any path from c to d.", "Search (DFS or BFS) from c, multiplying as you go."]
 natural = "Repeatedly derive new equations from pairs of known ones until nothing changes: slow and messy."
