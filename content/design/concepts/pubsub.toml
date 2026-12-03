@@ -97,6 +97,26 @@ step = [
   {from = "analytics", to = "analytics", msg = "recompute revenue", talk = "Fixed numbers.", say = "The report is correct again.", wait = "a few minutes", stats = {"Revenue report" = "fixed"}},
 ]
 
+[play]
+intro = "The order service publishes events to a topic; email, stock and analytics each read them at their own pace. Push the traffic and find the slow reader."
+rps = 2000
+flow = [
+  {name = "To email", share = 0.34, path = ["orders", "topic", "email"]},
+  {name = "To stock", share = 0.33, path = ["orders", "topic", "stock"]},
+  {name = "To analytics", share = 0.33, path = ["orders", "topic", "analytics"]},
+]
+node = [
+  {id = "orders", n = 2, cap = 5000},
+  {id = "email", n = 2, cap = 1000},
+  {id = "stock", n = 2, cap = 1000},
+  {id = "analytics", n = 1, cap = 1000},
+]
+goal = [
+  {text = "Push traffic until **Analytics** goes past 100%.", overload = "analytics", hold = 2, win = "The slowest reader falls behind alone; the others keep up because the topic keeps every event."},
+  {text = "Serve **20,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 20000, p95 = 150, err = 1},
+  {text = "At **6,000** a second, **kill a server** and keep errors under **1%**.", rps = 6000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

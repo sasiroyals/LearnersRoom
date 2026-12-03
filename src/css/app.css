@@ -1271,6 +1271,12 @@ body.rig-locked{overflow:hidden}
 @media (max-width:480px){.lr-ctl .sd-wide{display:none}}
 @media (max-width:980px){.sd.sd-nopanel .sd-sim{padding-inline:max(12px,env(safe-area-inset-left,0px))}}
 @media (prefers-reduced-motion: reduce){.sd-drawer{animation:none}}
+/* Run it yourself on a concept: live traffic first, the concept's own experiment beside it */
+.sd-run{margin-top:14px;width:max-content;max-width:100%}
+.sd-run button{display:inline-flex;align-items:center;gap:8px;height:32px;font-size:13px;padding:0 12px}
+.sd-live-dot{width:7px;height:7px;border-radius:50%;background:var(--sig);box-shadow:0 0 0 3px color-mix(in srgb,var(--sig) 22%,transparent);animation:sd-live 1.6s var(--ease) infinite}
+@keyframes sd-live{50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.sd-live-dot{animation:none}}
 /* System Design, the final step of every interview problem: Overall architecture and flow */
 .sd-arch-chip{display:inline-flex;align-items:center;gap:6px;border-style:dashed;color:var(--ink-2)}
 .sd-arch-chip .ico{width:14px;height:14px;color:var(--ref)}

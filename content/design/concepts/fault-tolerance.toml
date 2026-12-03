@@ -100,6 +100,24 @@ step = [
   {from = "web", to = "web", msg = "breaker CLOSED", talk = "Back to normal.", say = "Personal recommendations return.", ms = 0, took = "instant", stats = {"Breaker" = "closed", "Calls to recs" = "100 / s"}},
 ]
 
+[play]
+intro = "Product pages call the database and a recommendations service. Push the traffic, find the weak part, and see what losing a server does."
+rps = 3000
+flow = [
+  {name = "Product page", share = 0.6, path = ["client", "web", "db"]},
+  {name = "With recommendations", share = 0.4, path = ["client", "web", "recs"]},
+]
+node = [
+  {id = "web", n = 2, cap = 3000},
+  {id = "recs", n = 1, cap = 1500},
+  {id = "db", cap = 4000},
+]
+goal = [
+  {text = "Push traffic until **Recommendations** goes past 100%.", overload = "recs", hold = 2, win = "The smallest dependency breaks first. Without a timeout, its slowness would spread to every page."},
+  {text = "Serve **20,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 20000, p95 = 150, err = 1},
+  {text = "At **8,000** a second, **kill a server** and keep errors under **1%**.", rps = 8000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

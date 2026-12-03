@@ -100,6 +100,26 @@ step = [
   {from = "router", to = "s3", msg = "likes#3, #6", talk = "And here.", say = "Reading the total now means 8 small reads, usually cached.", ms = 3, took = "an insert", data = {s3 = "30k writes/s"}},
 ]
 
+[play]
+intro = "A router sends each request to the shard that holds its key. Push the traffic, add servers to the busy shard, and lose one."
+rps = 4000
+flow = [
+  {name = "Keys on shard 1", share = 0.34, path = ["client", "router", "s1"]},
+  {name = "Keys on shard 2", share = 0.33, path = ["client", "router", "s2"]},
+  {name = "Keys on shard 3", share = 0.33, path = ["client", "router", "s3"]},
+]
+node = [
+  {id = "router", cap = 50000},
+  {id = "s1", cap = 4000},
+  {id = "s2", cap = 4000},
+  {id = "s3", cap = 4000},
+]
+goal = [
+  {text = "Push traffic until **Shard 1** goes past 100%.", overload = "s1", hold = 2, win = "A good key spreads load evenly, so the shards fill together."},
+  {text = "Serve **30,000** requests a second with p95 under **120 ms** and under **1%** errors.", rps = 30000, p95 = 120, err = 1},
+  {text = "At **10,000** a second, **kill a server** and keep errors under **1%**.", rps = 10000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

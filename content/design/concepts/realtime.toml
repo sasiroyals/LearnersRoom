@@ -111,6 +111,24 @@ step = [
   {from = "lb", to = "client", msg = "83, 84", talk = "Here's what you missed.", say = "Caught up, then live pushes continue.", ms = 20, took = "half a round trip", stats = {"Missed messages" = "0"}},
 ]
 
+[play]
+intro = "Browsers keep a connection open to connection servers; new messages travel over a pub/sub bus. Push the traffic and see what fills."
+rps = 3000
+flow = [
+  {name = "Push to browsers", share = 0.6, path = ["client", "lb", "ws", "bus"]},
+  {name = "Send and save", share = 0.4, path = ["client", "lb", "ws", "bus", "chat", "db"]},
+]
+node = [
+  {id = "ws", n = 2, cap = 10000},
+  {id = "chat", n = 2, cap = 3000},
+  {id = "db", cap = 4000},
+]
+goal = [
+  {text = "Push traffic until the **Messages DB** goes past 100%.", overload = "db", hold = 2, win = "Every sent message is saved once, however many people receive it."},
+  {text = "Serve **30,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 30000, p95 = 150, err = 1},
+  {text = "At **10,000** a second, **kill a server** and keep errors under **1%**.", rps = 10000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

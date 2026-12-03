@@ -121,6 +121,27 @@ step = [
   {from = "client", to = "new", msg = "GET / (to .7)", talk = "Hello, new server.", say = "Traffic has moved. Across the world, it moves gradually, cache by cache."},
 ]
 
+[play]
+intro = "Every visitor first asks the resolver for the address, then loads the site. Most answers come from the resolver's memory; a few go all the way to the root, .com and example.com servers."
+rps = 5000
+flow = [
+  {name = "Answer from memory", share = 0.45, path = ["client", "resolver"]},
+  {name = "Full lookup", share = 0.05, path = ["client", "resolver", "root", "tld", "auth"]},
+  {name = "Load the site", share = 0.5, path = ["client", "new"]},
+]
+node = [
+  {id = "resolver", cap = 50000, ms = 1},
+  {id = "root", cap = 500000, ms = 20, max = 1},
+  {id = "tld", cap = 200000, ms = 20, max = 1},
+  {id = "auth", cap = 4000, ms = 15},
+  {id = "new", n = 2, cap = 3000},
+]
+goal = [
+  {text = "Push traffic until the **example.com DNS** servers go past 100%.", overload = "auth", hold = 2, win = "Only lookups the resolver has not remembered reach our own DNS servers. Short TTLs send more of them."},
+  {text = "Serve **40,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 40000, p95 = 150, err = 1},
+  {text = "At **15,000** a second, **kill a server** and keep errors under **1%**.", rps = 15000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

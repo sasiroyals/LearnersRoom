@@ -115,6 +115,25 @@ step = [
   {from = "cdn", to = "viewer", msg = "video stream", talk = "Here you go.", say = "Later viewers get it straight from the edge.", ms = 5, took = "half a round trip", stats = {"Served from" = "CDN edge"}, ask = {q = "A user opens their private tax document. How should the app fetch it?", options = ["Make the bucket public", "Ask our API, which checks the user and returns a presigned GET URL valid for a few minutes"], answer = 1, why = "Permission is checked by our code; the download still goes straight to storage."}},
 ]
 
+[play]
+intro = "Phones upload straight to object storage, and viewers download through a CDN. Push the traffic, then switch the CDN off and see storage take the whole crowd."
+rps = 5000
+flow = [
+  {name = "Ask for an upload URL", share = 0.05, path = ["client", "api", "db"]},
+  {name = "Upload the bytes", share = 0.05, path = ["client", "s3"]},
+  {name = "Watch through the CDN", share = 0.9, path = ["viewer", "cdn", "s3"], cache = "cdn", hit = 0.97, through = true},
+]
+node = [
+  {id = "api", n = 2, cap = 3000},
+  {id = "s3", cap = 5000},
+  {id = "cdn", cap = 1000000},
+]
+goal = [
+  {text = "Switch the **CDN off** and push **Object storage** past 100%.", cache = false, overload = "s3", hold = 2, win = "Without the CDN, every view is a download from storage."},
+  {text = "Serve **50,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 50000, p95 = 150, err = 1, cache = true},
+  {text = "At **20,000** a second, **kill a server** and keep errors under **1%**.", rps = 20000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

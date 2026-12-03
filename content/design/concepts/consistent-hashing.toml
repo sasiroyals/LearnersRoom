@@ -106,6 +106,28 @@ step = [
   {from = "ring", to = "c", msg = "C fails", talk = "C is gone. Its little arcs go to many neighbours.", say = "C's keys spread over A and B evenly, instead of all landing on one server.", ms = 1, took = "an in-memory miss", ask = {q = "Without virtual nodes, who would take all of C's keys?", options = ["The next server clockwise from C", "Every server equally"], answer = 0, why = "With one point each, a removed server's whole arc goes to its single neighbour, which can double that neighbour's load."}, down = ["c"], data = {a = "owns 50%", b = "owns 50%"}},
 ]
 
+[play]
+intro = "Four cache servers behind a hash ring. The ring sends each key to one server, so the load is shared. Push the traffic, add servers to the busy one, and try losing one."
+rps = 8000
+flow = [
+  {name = "Keys on A", share = 0.25, path = ["client", "ring", "a"]},
+  {name = "Keys on B", share = 0.25, path = ["client", "ring", "b"]},
+  {name = "Keys on C", share = 0.25, path = ["client", "ring", "c"]},
+  {name = "Keys on D", share = 0.25, path = ["client", "ring", "d"]},
+]
+node = [
+  {id = "ring", n = 1, cap = 200000, ms = 0},
+  {id = "a", cap = 20000},
+  {id = "b", cap = 20000},
+  {id = "c", cap = 20000},
+  {id = "d", cap = 20000},
+]
+goal = [
+  {text = "Push traffic until **Cache A** goes past 100%.", overload = "a", hold = 2, win = "Each server only takes its quarter of the keys, so all four fill up together."},
+  {text = "Serve **100,000** requests a second with p95 under **100 ms** and under **1%** errors.", rps = 100000, p95 = 100, err = 1},
+  {text = "At **40,000** a second, **kill a server** and keep errors under **1%**.", rps = 40000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

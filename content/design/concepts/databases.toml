@@ -109,6 +109,27 @@ step = [
   {from = "app", to = "client", msg = "200 page", talk = "Here's the lamp, and your chat.", say = "Each piece of data came from the store that suits its shape.", ms = 20, took = "half a round trip", stats = {"Time" = "about 50 ms"}},
 ]
 
+[play]
+intro = "One shop, four kinds of database, each doing the job it is best at. Push the traffic and see which store fills up first."
+rps = 3000
+flow = [
+  {name = "Pay (relational)", share = 0.1, path = ["client", "app", "sql"]},
+  {name = "Log in (key-value)", share = 0.4, path = ["client", "app", "kv"]},
+  {name = "Product page (documents)", share = 0.3, path = ["client", "app", "doc"]},
+  {name = "Activity (wide rows)", share = 0.2, path = ["client", "app", "wide"]},
+]
+node = [
+  {id = "app", n = 3, cap = 4000},
+  {id = "sql", cap = 2000, max = 6},
+  {id = "doc", cap = 4000},
+  {id = "wide", cap = 20000},
+]
+goal = [
+  {text = "Push traffic until **PostgreSQL** goes past 100%.", overload = "sql", hold = 2, win = "Transactions are the most expensive work, so the relational store fills first even with only 10% of requests."},
+  {text = "Serve **30,000** requests a second with p95 under **120 ms** and under **1%** errors.", rps = 30000, p95 = 120, err = 1},
+  {text = "At **12,000** a second, **kill a server** and keep errors under **1%**.", rps = 12000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

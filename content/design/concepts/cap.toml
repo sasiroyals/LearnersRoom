@@ -100,6 +100,25 @@ step = [
   {from = "lon", to = "nyc", msg = "link back: merge", talk = "Let's compare notes.", say = "The copies exchange changes and merge them. This is **eventual consistency**.", ms = 75, took = "a round trip London to New York", heal = [["lon", "nyc"]], data = {lon = "lamp, shoes, hat", nyc = "lamp, shoes, hat"}, stats = {"Copies agree" = "yes, eventually"}},
 ]
 
+[play]
+intro = "Two copies of the stock, one in London and one in New York. Every sale is written to the local copy and copied across the Atlantic. Push the traffic and watch both copies fill up."
+rps = 3000
+flow = [
+  {name = "Europe buys", share = 0.3, path = ["client", "lon", "nyc"]},
+  {name = "Europe looks", share = 0.2, path = ["client", "lon"]},
+  {name = "America buys", share = 0.3, path = ["nyc_user", "nyc", "lon"]},
+  {name = "America looks", share = 0.2, path = ["nyc_user", "nyc"]},
+]
+node = [
+  {id = "lon", n = 2, cap = 4000},
+  {id = "nyc", n = 2, cap = 4000},
+]
+goal = [
+  {text = "Push traffic until the **London copy** goes past 100%.", overload = "lon", hold = 2, win = "Every sale is written twice: once where it happens and once in the other copy. Copies multiply write work."},
+  {text = "Serve **20,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 20000, p95 = 150, err = 1},
+  {text = "At **8,000** a second, **kill a server** and keep errors under **1%**.", rps = 8000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

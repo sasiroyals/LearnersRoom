@@ -105,6 +105,24 @@ step = [
   {from = "gw", to = "client", msg = "401 Unauthorized", talk = "Please log in first.", say = "**401** means `we do not know who you are`. A logged-in user who is not allowed would get **403 Forbidden**. The request never reached the products service.", ask = {q = "Asha is logged in but tries to delete someone else's order. Which code?", options = ["401 Unauthorized", "403 Forbidden", "500 Internal Server Error"], answer = 1, why = "401 is `who are you?`, 403 is `I know who you are, and you may not do this`."}, stats = {"Status" = "401 Unauthorized", "Whose fault" = "caller (4xx)"}},
 ]
 
+[play]
+intro = "Every request comes through the API gateway: most read products, some sign in. Push the traffic and see what fills up."
+rps = 3000
+flow = [
+  {name = "GET /products", share = 0.8, path = ["client", "gw", "svc", "db"]},
+  {name = "POST /login", share = 0.2, path = ["client", "gw", "auth"]},
+]
+node = [
+  {id = "svc", n = 2, cap = 3000},
+  {id = "auth", cap = 2000},
+  {id = "db", cap = 4000},
+]
+goal = [
+  {text = "Push traffic until the **Database** goes past 100%.", overload = "db", hold = 2, win = "Reads were most of the traffic, and every one reached the database. A cache in front would help."},
+  {text = "Serve **30,000** requests a second with p95 under **120 ms** and under **1%** errors.", rps = 30000, p95 = 120, err = 1},
+  {text = "At **10,000** a second, **kill a server** and keep errors under **1%**.", rps = 10000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

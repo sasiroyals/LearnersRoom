@@ -93,6 +93,24 @@ step = [
   {from = "api", to = "keys", msg = "INSERT points (order 881) UNIQUE", talk = "Points for order 881, once.", say = "A second insert for order 881 fails on the unique constraint, so the points are added only once.", ms = 2, took = "an indexed insert", stats = {"Safe to retry" = "yes, with a unique key"}},
 ]
 
+[play]
+intro = "Payments go to the provider; retries carrying a key we have already seen are answered from the idempotency store without charging again."
+rps = 1000
+flow = [
+  {name = "New payments", share = 0.7, path = ["client", "api", "psp"]},
+  {name = "Retries (answered from the store)", share = 0.3, path = ["client", "api", "keys"]},
+]
+node = [
+  {id = "api", n = 2, cap = 2000},
+  {id = "keys", cap = 4000},
+  {id = "psp", ms = 80},
+]
+goal = [
+  {text = "Push traffic until the **Payments API** goes past 100%.", overload = "api", hold = 2, win = "Retries still cost work, but only a cheap lookup, never a second charge."},
+  {text = "Serve **15,000** requests a second with p95 under **250 ms** and under **1%** errors.", rps = 15000, p95 = 250, err = 1},
+  {text = "At **5,000** a second, **kill a server** and keep errors under **1%**.", rps = 5000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [
