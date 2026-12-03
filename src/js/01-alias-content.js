@@ -7,8 +7,7 @@ const L = {
     listLabel:n=>'list #'+n, objects:'objects',
     code:{ alias:['a = [1, 2]','b = a','b.append(3)','print(a)'], copy:['a = [1, 2]','b = a.copy()','b.append(3)','print(a)'] },
     wrapBefore:[], wrapAfter:[],
-    printCall:'print(a)', copyCall:'a.copy()', run2:'b = a.copy()',
-    runUrl:'https://onecompiler.com/python', errorOpt:'An error',
+    printCall:'print(a)', copyCall:'a.copy()', run2:'b = a.copy()', errorOpt:'An error',
     pseudo:{
       alias:['Make a list holding 1 and 2. Call it a.','Give that same list a second name, b.','Go to the list b names. Add 3 at the end.','Go to the list a names. Show what it holds.'],
       copy:['Make a list holding 1 and 2. Call it a.','Make a new list. Copy each value from a’s list into the same index. Call it b.','Go to the list b names. Add 3 at the end.','Go to the list a names. Show what it holds.']
@@ -21,8 +20,7 @@ const L = {
     code:{ alias:['List<Integer> a = new ArrayList<>(List.of(1, 2));','List<Integer> b = a;','b.add(3);','System.out.println(a);'],
            copy:['List<Integer> a = new ArrayList<>(List.of(1, 2));','List<Integer> b = new ArrayList<>(a);','b.add(3);','System.out.println(a);'] },
     wrapBefore:['import java.util.*;','','public class Main {','  public static void main(String[] args) {'], wrapAfter:['  }','}'],
-    printCall:'System.out.println(a)', copyCall:'new ArrayList<>(a)', run2:'new ArrayList<>(a)',
-    runUrl:'https://onecompiler.com/java', errorOpt:'A compile error',
+    printCall:'System.out.println(a)', copyCall:'new ArrayList<>(a)', run2:'new ArrayList<>(a)', errorOpt:'A compile error',
     pseudo:{
       alias:['Make an ArrayList holding 1 and 2. Store a reference to it in a.','Copy the reference from a into b. Both point to one list.','Follow b to its list. Add 3 at the end.','Follow a to its list. Print what it holds.'],
       copy:['Make an ArrayList holding 1 and 2. Store a reference to it in a.','Make a new ArrayList. Copy each element from a’s list into the same index. Store its reference in b.','Follow b to its list. Add 3 at the end.','Follow a to its list. Print what it holds.']

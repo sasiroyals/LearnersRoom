@@ -68,21 +68,11 @@ function prGo(i, fromScrub){
      solve  a problem: Description / Hints / Solution on the left, the editor and test results on the right
      debug  stepping through code (the student's or the solution) with the memory view
      play   the free editor: blank, examples and lesson code */
-const GFG = {
-  basics:'https://www.geeksforgeeks.org/python-basics-coding-practice-problems/',
-  strings:'https://www.geeksforgeeks.org/python/python-string-exercise/',
-  lists:'https://www.geeksforgeeks.org/python/python-list-exercise/',
-  dicts:'https://www.geeksforgeeks.org/python/python-dictionary-exercise/',
-  functions:'https://www.geeksforgeeks.org/python/python-functions-coding-practice-problems/',
-  data:'https://www.geeksforgeeks.org/python/python-data-structures-practice-problems-1/',
-  oop:'https://www.geeksforgeeks.org/python/python-oops-exercise-questions/',
-  all:'https://www.geeksforgeeks.org/python-exercises-practice-questions-and-solutions/'
-};
-const GFG_TOPIC = {'00':'basics','01':'basics','02':'basics','03':'strings','04':'basics','05':'lists','06':'basics','07':'dicts','08':'functions','09':'functions','10':'data','11':'data',
-  '12':'oop','13':'oop','14':'oop','15':'oop','16':'oop','21':'oop','25':'data','26':'data','27':'data','28':'data'};
-const gfgFor = n => GFG[GFG_TOPIC[n] || 'all'];
-/* More problems on the same idea: a site search, so the link keeps working when GeeksforGeeks moves pages. */
-const gfgSearch = q => 'https://www.google.com/search?q=' + encodeURIComponent('site:geeksforgeeks.org ' + q);
+/* a problem's matching algorithm visualizer, from words in its title and topic tag */
+const PROB_ALGO = [[/\bbst\b|binary tree|traversal/, 'tree'], [/binary search|bisect/, 'binary-search'], [/two sum/, 'two-sum'], [/merge two sorted|two pointers?/, 'two-pointers'], [/sliding window|window/, 'sliding-window'],
+  [/bubble sort|insertion sort|insert into a sorted/, 'insertion-sort'], [/fibonacci|recurs/, 'recursion'], [/linked/, 'linked-list'], [/graph|bfs|breadth/, 'graph-bfs'], [/coin|dynamic programming/, 'dp-coins'],
+  [/bracket|parenthes|balanced|stack/, 'stack']];
+function probAlgo(p){ const t = (p.title + ' ' + (p.gfg || '')).toLowerCase(); const m = PROB_ALGO.find(([re])=> re.test(t)); return m && typeof alFind==='function' ? alFind(m[1]) : null; }
 const ALL_PROBLEMS = [], PROB_BY_ID = {}, PROB_BY_LESSON = {};
 inTopicOrder(PROBLEMS).forEach((ps, k)=> ps.forEach(p=>{ const q = Object.assign({topic:Object.keys(PROBLEMS).sort()[k]}, p); ALL_PROBLEMS.push(q); PROB_BY_ID[p.id] = q; PROB_BY_LESSON[p.lesson] = q; }));
 const probLessonTitle = id => id==='alias' ? 'Why did both lists change?' : TL_LESSONS[id] ? TL_LESSONS[id].title : id;
@@ -108,7 +98,7 @@ function renderList(){
     return;
   }
   const F = pr.filter, total = ALL_PROBLEMS.length, done = ALL_PROBLEMS.filter(p=>isSolved(p.id)).length;
-  let h = `<div class="pset-in"><div class="pset-top"><div><h1>Problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p></div>
+  let h = `<div class="pset-in"><div class="pset-top"><div><h1>Problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p><button type="button" class="pset-algo" id="pset-algo"><span class="pa-k">New</span><span><b>Watch algorithms run</b><span>12 visualizers, from hash maps to dynamic programming</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
     <div class="pset-prog"><span><b>${done}</b> of ${total} solved</span><span class="bar"><i style="width:${total ? done/total*100 : 0}%"></i></span></div></div>
     <div class="pset-filters" role="group" aria-label="Filter problems">` +
     ['all','Easy','Medium','Hard'].map(l=>`<button type="button" class="chip" data-flevel="${l}" aria-pressed="${F.level===l}">${l==='all' ? 'All levels' : l}</button>`).join('') + `<span class="sep" aria-hidden="true"></span>` +
@@ -120,7 +110,7 @@ function renderList(){
     shown += ps.length;
     if(t.level!==lastLevel){ lastLevel = t.level; h += `<h2 class="pset-level">${esc(t.level)}</h2>`; }
     const sc = solvedCount(t.n), all = problemCount(t.n);
-    h += `<section class="pset-topic"><div class="pset-th"><span class="tnum">${t.n}</span><h3>${esc(t.t)}</h3><span class="lib-cnt${sc===all?' full':''}">${sc}/${all}</span><a class="gfg" href="${gfgFor(t.n)}" target="_blank" rel="noopener">GeeksforGeeks exercises ↗</a></div><ol class="pset-rows">` +
+    h += `<section class="pset-topic"><div class="pset-th"><span class="tnum">${t.n}</span><h3>${esc(t.t)}</h3><span class="lib-cnt${sc===all?' full':''}">${sc}/${all}</span></div><ol class="pset-rows">` +
       ps.map(p=>{ const ok = isSolved(p.id); return `<li><button type="button" class="pset-row" data-prob="${p.id}"><span class="st${ok?' ok':''}" aria-label="${ok?'Solved':'Not solved'}">${ok?'✓':''}</span><span class="pt">${esc(p.title)}</span><span class="ps">${esc(probLessonTitle(p.lesson))}</span><span class="lvl lvl-${p.level.toLowerCase()}">${p.level}</span></button></li>`; }).join('') + `</ol></section>`;
   });
   if(!shown) h += `<p class="pset-empty">No problems match these filters.</p>`;
@@ -128,6 +118,7 @@ function renderList(){
   box.querySelectorAll('[data-flevel]').forEach(b=> b.onclick = ()=>{ pr.filter.level = b.dataset.flevel; renderList(); });
   box.querySelectorAll('[data-fstatus]').forEach(b=> b.onclick = ()=>{ pr.filter.status = b.dataset.fstatus; renderList(); });
   box.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.prob));
+  $('#pset-algo').onclick = ()=>{ al.id = null; setMode('algorithms'); };
 }
 
 /* ----- one problem: Description / Hints / Solution ----- */
@@ -150,7 +141,7 @@ function renderDesc(){
       (p.tests.length>2 ? `<p class="desc-note">Submit also checks ${p.tests.length===3 ? '1 more test that is' : (p.tests.length-2)+' more tests that are'} not shown here.</p>` : '') +
       (isOutProb(p) && p.tests[0].before ? `<p class="desc-note">The site sets the input names before your code runs, so do not set them yourself.</p>` : '') +
       `<div class="desc-links"><button type="button" class="link-btn inline" id="pd-lesson">Review the lesson: ${esc(probLessonTitle(p.lesson))}</button>
-      <a class="gfg" href="${gfgSearch(p.gfg)}" target="_blank" rel="noopener">More problems like this on GeeksforGeeks ↗</a></div>`;
+      ${probAlgo(p) ? `<button type="button" class="link-btn inline" id="pd-algo">Watch the pattern run: ${esc(probAlgo(p).title)}</button>` : ''}</div>`;
   } else if(pr.tab==='hints'){
     h += `<h2 class="desc-h">Hints</h2><p class="desc-note">Open one hint at a time, and try again after each one.</p><ol class="hints">` +
       p.hints.slice(0, nHints).map((x,k)=>`<li><b>Hint ${k+1}</b><p>${esc(x)}</p></li>`).join('') + `</ol>` +
@@ -169,6 +160,7 @@ function renderDesc(){
   box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ pr.tab = b.dataset.dtab; renderDesc(); });
   const on = (id, f)=>{ const b = box.querySelector(id); if(b) b.onclick = f; };
   on('#pd-lesson', ()=> goLesson(p.lesson));
+  on('#pd-algo', ()=> alOpen(probAlgo(p).id));
   on('#pd-hint', ()=>{ pr.hints[p.id] = nHints + 1; renderDesc(); });
   on('#pd-showsol', ()=>{ pr.solShown.add(p.id); renderDesc(); });
   on('#pd-debugsol', ()=> prStart(false, true));
@@ -378,7 +370,8 @@ const PAGES = {};
 function setMode(m){
   const was = mode;
   mode = m;
-  document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===m); t.tabIndex = t.dataset.mode===m?0:-1; });
+  const tabOf = PAGES[m] && PAGES[m].tab || m;
+  document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tabOf); t.tabIndex = t.dataset.mode===tabOf?0:-1; });
   $('#main').hidden = true; $('#course').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
   Object.entries(PAGES).forEach(([k, P])=>{ const el = $(P.el); if(el) el.hidden = k!==m; if(k!==m && was===k && P.stop) P.stop(); });
   document.body.dataset.mode = m;

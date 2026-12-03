@@ -3,7 +3,7 @@
   "private": true,
   "description": "Build and browser checks for the Learners Room site",
   "scripts": {
-    "test:e2e": "node tests/e2e/check_answers.cjs && node tests/e2e/check_problems.cjs && node tests/e2e/check_design.cjs && node tests/e2e/check_course.cjs"
+    "test:e2e": "node tests/e2e/check_answers.cjs && node tests/e2e/check_problems.cjs && node tests/e2e/check_design.cjs && node tests/e2e/check_course.cjs && node tests/e2e/check_algos.cjs"
   },
   "devDependencies": {
     "playwright": "1.47.2"
