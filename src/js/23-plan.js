@@ -37,6 +37,7 @@ function plOpenTask(t){
   else if(t.kind==='problem') openProblem(t.ref);
   else if(t.kind==='algo') alOpen(t.ref);
   else if(t.kind==='dsa') dsOpen(t.ref, 'problem');
+  else if(t.kind==='i150') ivOpen(t.ref);
   else if(t.kind==='sd'){ setMode('design'); sdOpen(t.ref); }
   else if(t.kind==='drills') drStart(t.ref || 'sprint');
   else if(t.kind==='interview') interviewStart();
@@ -47,6 +48,7 @@ function plReallyDone(t){
   if(t.kind==='problem') return isSolved(t.ref);
   if(t.kind==='algo') return DS_SIM_LESSON[t.ref] ? dsDone(DS_SIM_LESSON[t.ref]) : false;
   if(t.kind==='dsa') return dsDone(t.ref);
+  if(t.kind==='i150') return ivSolved(t.ref);
   if(t.kind==='sd') return !!(OPS[t.ref] && opSaved(t.ref).done);
   if(t.kind==='drills'){ let log = []; try{ log = JSON.parse(store.get('lr.drill.log') || '[]'); }catch(e){} return log.filter(x=> x[0]===t.date).length >= 3; }
   if(t.kind==='interview'){ let log = []; try{ log = JSON.parse(store.get('lr.drill.interviews') || '[]'); }catch(e){} return log.some(x=> pd.key(new Date(x.at))===t.date); }
@@ -79,9 +81,13 @@ function plQueues(P){
   if(P.topics.includes('dsa')){
     const ps = ALL_PROBLEMS.filter(p=> !used.has(p.id) && !isSolved(p.id) && (p.level!=='Easy' || probAlgo(p)));
     const q = []; let k = 0;
-    /* DSA lessons in curriculum order, each followed by two practice problems */
+    /* DSA lessons in curriculum order, each followed by the Important 150 problems that use it and one practice problem;
+       the other Important 150 problems follow, in order */
+    const ivTask = p=> ({kind:'i150', ref:p.id, title:p.title, sub:'Important 150 · ' + p.level, mins:probMins(p)}), ivUsed = new Set();
     DS_ORDER.forEach(id=>{ if(!dsDone(id)) q.push({kind:'dsa', ref:id, title:DS_LES[id].title, sub:'DSA lesson · ' + dsModOf(id).title, mins:m(20)});
-      for(let j = 0; j < 2 && k < ps.length; j++){ const p = ps[k++]; q.push({kind:'problem', ref:p.id, title:p.title, sub:'Problem · ' + p.level, mins:probMins(p)}); } });
+      I150.filter(p=> p.lesson===id && !ivSolved(p.id)).slice(0, 2).forEach(p=>{ ivUsed.add(p.id); q.push(ivTask(p)); });
+      if(k < ps.length){ const p = ps[k++]; q.push({kind:'problem', ref:p.id, title:p.title, sub:'Problem · ' + p.level, mins:probMins(p)}); } });
+    I150.filter(p=> !ivUsed.has(p.id) && !ivSolved(p.id)).forEach(p=> q.push(ivTask(p)));
     while(k < ps.length){ const p = ps[k++]; q.push({kind:'problem', ref:p.id, title:p.title, sub:'Problem · ' + p.level, mins:probMins(p)}); }
     Q.dsa = q;
   }
@@ -348,7 +354,7 @@ function plMonth(m){
 }
 function plRoad(m){
   const P = PL, groups = {};
-  P.tasks.forEach(t=>{ const g = t.kind==='lesson' ? (t.sub || '').split(' · ')[0] + ' course' : t.kind==='sd' ? 'System design' : t.kind==='algo' || t.kind==='dsa' || t.kind==='problem' ? 'Problems and algorithms' : 'Practice and review'; (groups[g] = groups[g] || []).push(t); });
+  P.tasks.forEach(t=>{ const g = t.kind==='lesson' ? (t.sub || '').split(' · ')[0] + ' course' : t.kind==='sd' ? 'System design' : t.kind==='algo' || t.kind==='dsa' || t.kind==='i150' || t.kind==='problem' ? 'Problems and algorithms' : 'Practice and review'; (groups[g] = groups[g] || []).push(t); });
   const N = plNumbers(P);
   m.innerHTML = `<div class="pl-roadh"><h2>Your roadmap</h2><p>${P.tasks.length} tasks, ${plMin(N.total)} in all, from ${esc(pd.fmt(P.start, {day:'numeric', month:'short'}))} to ${esc(pd.fmt(N.end, {day:'numeric', month:'short', year:'numeric'}))}. Built from ${P.topics.map(k=> PL_TOPICS.find(x=> x[0]===k)[1]).join(', ')}, at ${plMin(P.mins)} on ${P.days.length} day${P.days.length > 1 ? 's' : ''} a week.</p></div>
     <ol class="pl-road">${Object.entries(groups).map(([g, ts])=>{ const done = ts.filter(t=> t.done).length, from = ts.reduce((a, t)=> t.date < a ? t.date : a, '9999'), to = ts.reduce((a, t)=> t.date > a ? t.date : a, '0');

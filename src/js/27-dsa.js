@@ -236,6 +236,7 @@ function renderDsa(){
   const box = $('#dsa'); if(!box) return;
   dsStop();
   if(ds.tab==='learn' && ds.id && DS_LES[ds.id]) return dsRenderLesson();
+  if(ds.tab==='150' && typeof iv!=='undefined' && iv.id && I150_BY[iv.id]) return ivRenderProblem();
   let body = '';
   if(ds.tab==='learn') body = dsIndex();
   else if(ds.tab==='150') body = typeof ivRender==='function' ? ivRender() : dsSoon150();

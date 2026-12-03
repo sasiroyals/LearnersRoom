@@ -4,6 +4,7 @@ The same harness (src/judge/harness.py) runs students' code in the browser, so a
 browser judge accepts a correct answer."""
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -91,3 +92,28 @@ def test_a_wrong_answer_fails():
     boom = "def running_total(sales):\n    return sales[len(sales)]\n"
     res = i150.harness.run(boom, i150.spec(p), p["tests"])
     assert res["results"][0]["err"].startswith("IndexError") and res["results"][0]["line"] == 2
+
+
+@pytest.mark.skipif(not shutil.which("javac"), reason="needs a JDK")
+def test_java_starters_compile(tmp_path):
+    """The Java code a student starts from (written by build.py) compiles, for every problem."""
+    sys.path.insert(0, str(ROOT))
+    import build  # noqa: E402
+    shutil.copytree(ROOT / "tests" / "java" / "judge", tmp_path / "judge")
+    srcs = list((tmp_path / "judge").glob("*.java"))
+    for p in PROBLEMS:
+        pkg = "p_" + p["id"].replace("-", "_")
+        (tmp_path / pkg).mkdir()
+        f = tmp_path / pkg / "Solution.java"
+        f.write_text(f"package {pkg};\n{i150.JAVA_HEAD}{build.java_starter(p)}")
+        srcs.append(f)
+    r = subprocess.run(["javac", "-nowarn", "-encoding", "UTF-8", "-d", str(tmp_path / "out")] + [str(s) for s in srcs], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[:3000]
+
+
+def test_python_starters_load_and_fail():
+    """Every Python starter loads in the judge and fails its tests instead of crashing it."""
+    for p in PROBLEMS:
+        res = i150.harness.run(i150.harness.py_starter(i150.spec(p)), i150.spec(p), p["tests"][:1])
+        assert "load" not in res, f"{p['id']}: the starter does not load: {res.get('load')}"
+        assert not res["results"][0]["ok"], f"{p['id']}: the empty starter passes"
