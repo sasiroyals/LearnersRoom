@@ -60,7 +60,10 @@ public class Runner {
             Method m = find(k, (String) c.get("name")); m.setAccessible(true);
             Object[] vals = convertAll(m.getGenericParameterTypes(), args);
             Object r = m.invoke(sol, vals);
-            return "{\"got\":" + json(m.getReturnType() == void.class ? vals[0] : r) + "}";
+            Class<?> rt = m.getReturnType() == void.class ? m.getParameterTypes()[0] : m.getReturnType();
+            Object v = m.getReturnType() == void.class ? vals[0] : r;
+            if (v == null && (rt == ListNode.class || rt == TreeNode.class)) return "{\"got\":[]}";  // an empty list or tree
+            return "{\"got\":" + json(v) + "}";
         } catch (InvocationTargetException e) {
             Throwable t = e.getCause();
             return "{\"err\":" + json(t.getClass().getSimpleName() + ": " + t.getMessage()) + "}";
