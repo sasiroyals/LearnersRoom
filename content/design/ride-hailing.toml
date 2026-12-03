@@ -428,3 +428,36 @@ expect = "In-memory geo index with numbers, driver locks with TTLs, asynchronous
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers region sharding and city borders, surge and supply balancing, failure of a geo shard, and batch matching for better overall pickup times."
+
+[arch]
+solves = "Drivers send locations every few seconds into a fast **geo index**; when a rider requests a ride, matching finds nearby drivers and **locks** one before offering the ride, so no driver gets two offers. If the driver does not answer, the lock expires and the next driver is offered."
+takeaways = [
+  "Locations are **ephemeral**: keep the latest position in memory, not every point in a database.",
+  "Use a geospatial index to find nearby drivers quickly.",
+  "Lock a driver with a TTL before offering, so no driver gets two rides.",
+  "Requests are queued during spikes so they are matched later, not dropped.",
+]
+
+[[arch.risk]]
+node = "geo"
+kind = "bottleneck"
+what = "Millions of drivers update their position every few seconds."
+then = "Keep only the latest position per driver in an in-memory geo index (geohash cells), and send updates less often when a driver is idle."
+
+[[arch.risk]]
+node = "match"
+kind = "bottleneck"
+what = "Demand spikes (after a concert) bring many requests to one area at once."
+then = "Queue ride requests so none are lost, and match them as drivers become free."
+
+[[arch.risk]]
+node = "locks"
+kind = "failure"
+what = "Two riders could be matched to the same driver at the same time."
+then = "The driver lock is one atomic **SET if not exists with a TTL**; only one ride can hold it."
+
+[[arch.risk]]
+node = "driver"
+kind = "failure"
+what = "The driver ignores the offer or loses signal."
+then = "The lock expires after a few seconds and matching moves on to the next nearest driver."

@@ -383,3 +383,36 @@ expect = "Exactly-once counting with impression IDs, stream plus batch reconcile
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers hot ads, late events and watermarks, fraud filtering, and how corrections reach advertisers and billing."
+
+[arch]
+solves = "The click service redirects the user immediately and writes the click to a **stream**; a stream aggregator counts clicks per ad per minute into the analytics DB, and a nightly job **reconciles** those counts against the raw archive. Fast redirects, fast dashboards, and exact numbers for billing."
+takeaways = [
+  "Redirect first, record asynchronously: the user should never wait for analytics.",
+  "A stream plus a stream processor gives counts within seconds; a batch job gives exact counts for money.",
+  "Make clicks idempotent with a click ID so retries are not counted twice.",
+  "Pre-aggregate per ad per minute so dashboard queries read a small table, not raw clicks.",
+]
+
+[[arch.risk]]
+node = "stream"
+kind = "bottleneck"
+what = "Millions of clicks a minute all go through the click stream."
+then = "Partition the stream by ad ID so many aggregators can count in parallel."
+
+[[arch.risk]]
+node = "agg"
+kind = "bottleneck"
+what = "One very popular ad can send most clicks to a single partition."
+then = "Add a small random suffix to hot ad keys to spread them, then add the partial counts back together."
+
+[[arch.risk]]
+node = "agg"
+kind = "failure"
+what = "The aggregator crashes and loses the counts it held in memory."
+then = "It restarts from its last checkpoint in the stream and recounts; the stream still holds every click."
+
+[[arch.risk]]
+node = "olap"
+kind = "failure"
+what = "Real-time counts drift from the truth after an outage."
+then = "The **nightly reconciliation job** recounts from the raw click archive and corrects the analytics DB, which is what billing uses."

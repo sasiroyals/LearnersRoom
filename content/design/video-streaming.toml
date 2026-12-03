@@ -432,3 +432,36 @@ expect = "Presigned multipart uploads, adaptive bitrate with segments and manife
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers CDN cost and cache tiers, codec choices, storage tiers for cold video, regional failures, and handling a sudden viral video."
+
+[arch]
+solves = "Creators upload straight to raw storage, a queue feeds **transcoders** that cut the video into short segments at several qualities, and viewers stream those segments from a **CDN**. Heavy processing happens once, offline, and playback never touches our servers."
+takeaways = [
+  "Two very different paths: a **heavy upload-and-process pipeline** and a **light, cached playback path**.",
+  "Adaptive bitrate streaming: short segments at several qualities, chosen by the player as the network changes.",
+  "Upload directly to object storage with multipart uploads; never through app servers.",
+  "The CDN carries almost all the traffic; storage and servers only handle misses and metadata.",
+]
+
+[[arch.risk]]
+node = "workers"
+kind = "bottleneck"
+what = "Transcoding a long video into many qualities takes far longer than uploading it."
+then = "Split the video into chunks and transcode them **in parallel** across many workers, then stitch the playlists."
+
+[[arch.risk]]
+node = "cdn"
+kind = "bottleneck"
+what = "Viewers worldwide pull terabytes of video segments every second."
+then = "Serve segments from CDN edges close to viewers; only cache misses reach our storage."
+
+[[arch.risk]]
+node = "workers"
+kind = "failure"
+what = "A transcoder crashes halfway through a video."
+then = "Each chunk is a separate job on the queue; the unfinished one is retried, and the video goes live only when every quality is ready."
+
+[[arch.risk]]
+node = "cdn"
+kind = "failure"
+what = "A CDN edge has a problem in one region."
+then = "Players fall back to another edge or CDN provider; adaptive bitrate drops to a lower quality instead of stopping."

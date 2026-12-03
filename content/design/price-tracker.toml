@@ -357,3 +357,36 @@ expect = "Prioritised checking within a rate limit, storing only changes, indexe
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers adaptive check intervals, scraper breakage detection, many shops, and the cost per check."
+
+[arch]
+solves = "A scheduler puts products due for a check on a **queue**; price checkers fetch the shop page and save the price, and when a price drops the alert service finds everyone watching that product and emails them. Alerts are stored by product so finding who to tell is one lookup."
+takeaways = [
+  "A **scheduler plus a queue of checks** spreads the work and lets you control the rate.",
+  "Store alerts by product so a price change finds its subscribers in one lookup.",
+  "Scraped data can be wrong: validate before alerting.",
+  "Emails are sent asynchronously and deduplicated.",
+]
+
+[[arch.risk]]
+node = "scraper"
+kind = "bottleneck"
+what = "Checking millions of products often would hit the shop too hard."
+then = "Check popular or volatile products more often and quiet ones rarely, and respect a request rate per shop."
+
+[[arch.risk]]
+node = "alerts"
+kind = "bottleneck"
+what = "A big price drop can match many alerts at once."
+then = "Index alerts by product and target price so one query finds every match, then send emails from a queue."
+
+[[arch.risk]]
+node = "shop"
+kind = "failure"
+what = "The shop changes its page layout and the checker breaks."
+then = "Detect it (prices missing or wildly different), stop alerting on bad data, and flag the parser for a fix."
+
+[[arch.risk]]
+node = "email"
+kind = "failure"
+what = "The email provider fails to send."
+then = "Retry with backoff from the queue, and record which alerts were sent so a retry never emails twice."

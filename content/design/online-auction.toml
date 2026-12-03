@@ -393,3 +393,36 @@ expect = "Atomic conditional update, publish-after-commit events, SSE fan-out, i
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers proxy bidding, anti-sniping (extending the end), sharding hot auctions, the outbox pattern for events, and fairness under load."
+
+[arch]
+solves = "Bids are accepted with **one conditional update** (only if higher than the current bid), so two bids cannot both win; accepted bids go onto a bid event stream that pushes the new price to every watcher, and a closer ends each auction on time."
+takeaways = [
+  "Accept bids with a **conditional update** (where amount > current), not read-then-write.",
+  "Push price changes through an event stream to watchers.",
+  "The end time is enforced by the data, not only by a timer.",
+  "Say how you handle the last-second rush on a single auction.",
+]
+
+[[arch.risk]]
+node = "db"
+kind = "bottleneck"
+what = "In the last seconds, one auction can get hundreds of bids a second on the same row."
+then = "Keep the conditional update tiny, or move hot auctions to an in-memory bid processor that serialises bids per auction."
+
+[[arch.risk]]
+node = "push"
+kind = "bottleneck"
+what = "Thousands of watchers want every price change instantly."
+then = "Watchers subscribe through a live update service; one bid event is fanned out to all connections watching that auction."
+
+[[arch.risk]]
+node = "bid"
+kind = "failure"
+what = "Two bids arrive at the same moment."
+then = "The conditional update accepts the first and rejects the second as too low; the loser is told immediately."
+
+[[arch.risk]]
+node = "closer"
+kind = "failure"
+what = "The auction closer is late or crashes at the end time."
+then = "Bids after the end time are rejected by the database check itself, and a standby closer finishes the job."

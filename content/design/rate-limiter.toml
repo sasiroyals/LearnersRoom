@@ -420,3 +420,36 @@ expect = "Compares algorithms, makes the check atomic, sizes Redis, explains fai
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers hot keys (one huge client), multi-region limits, rule rollout without restarts, and limiting by cost rather than request count."
+
+[arch]
+solves = "Every gateway checks a **shared counter store** before passing a request on, so the limit holds across all servers. Rules come from config, the check is one fast atomic operation, and rejected requests get a clear 429 without touching the API servers."
+takeaways = [
+  "Put the limiter in the **gateway**, before any real work is done.",
+  "Use a shared store so limits hold across servers, and make the check atomic so two gateways cannot both take the last token.",
+  "Choose and name the algorithm: token bucket for bursts, sliding window for smooth limits.",
+  "Decide what happens when the limiter fails, and say it: usually fail open.",
+]
+
+[[arch.risk]]
+node = "redis"
+kind = "bottleneck"
+what = "Every single request makes a call to the counter store, so it sees the whole site's traffic."
+then = "Shard counters by key across a Redis cluster, and use one atomic script per request so each check is a single round trip."
+
+[[arch.risk]]
+node = "gw"
+kind = "bottleneck"
+what = "Gateways add the limiter's work to every request."
+then = "Keep the check under a millisecond; cache the rules locally and only reload them when the config changes."
+
+[[arch.risk]]
+node = "redis"
+kind = "failure"
+what = "If the counter store is slow or down, every request could fail or hang."
+then = "**Fail open** with a short timeout: let traffic through (optionally with a rough local limit) rather than taking the whole API down."
+
+[[arch.risk]]
+node = "rules"
+kind = "failure"
+what = "A bad rule change could block everyone."
+then = "Validate rules before publishing, roll them out gradually, and keep the last good set cached in each gateway."

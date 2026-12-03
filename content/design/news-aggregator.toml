@@ -317,3 +317,36 @@ expect = "Edge caching with numbers, conditional polling, deduplication, and cur
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers grouping into stories, personalisation without losing cacheability, image proxying and cost, and handling a publisher that floods the feed."
+
+[arch]
+solves = "Pollers fetch publishers' feeds on a schedule and store new articles; the newest go into a **top articles cache**, and readers scroll the feed through a CDN using cursors. Collecting is background work that never slows reading."
+takeaways = [
+  "Separate **collecting** (pollers, background) from **reading** (cached and CDN-served).",
+  "Use **cursor-based pagination** so new articles do not shift pages under a reader.",
+  "Poll smart: frequent for busy publishers, rare for quiet ones.",
+  "The same first page is shown to everyone, so cache it aggressively.",
+]
+
+[[arch.risk]]
+node = "poller"
+kind = "bottleneck"
+what = "Thousands of publisher feeds need checking regularly."
+then = "Schedule each feed by how often it changes, and use conditional requests (ETag) so unchanged feeds cost almost nothing."
+
+[[arch.risk]]
+node = "feed"
+kind = "bottleneck"
+what = "Big news brings a sudden surge of readers."
+then = "Serve the first pages from the CDN and cache; they are the same for everyone."
+
+[[arch.risk]]
+node = "pub"
+kind = "failure"
+what = "A publisher's feed is down or returns rubbish."
+then = "Skip it, retry later with backoff, and keep showing the articles already collected."
+
+[[arch.risk]]
+node = "cache"
+kind = "failure"
+what = "The top articles cache is empty after a restart."
+then = "Refill it from the articles DB, newest first; readers see slightly slower pages for a moment."

@@ -349,3 +349,36 @@ expect = "Atomic pair records for matches, Bloom filters for repeats, prefetched
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers dense cities and hot profiles, ranking fairness, notifying offline users, and data retention and privacy for swipes."
+
+[arch]
+solves = "The deck service builds a stack of nearby profiles with a geo search, and the swipe service records each swipe and **checks for the reverse like atomically**, so a match is detected exactly once. The notifier then tells both people."
+takeaways = [
+  "A match must be detected **exactly once even when both people swipe at the same moment**: do the write and the reverse check atomically.",
+  "Precompute decks; do not run a geo search on every app open.",
+  "Filter out profiles already swiped (a set per user, or a Bloom filter for large histories).",
+  "Notify both people asynchronously after the match is saved.",
+]
+
+[[arch.risk]]
+node = "geo"
+kind = "bottleneck"
+what = "Finding nearby profiles that also match preferences is the most expensive query."
+then = "Precompute and cache a stack of candidates per user, refilled in the background, so opening the app is a cache read."
+
+[[arch.risk]]
+node = "store"
+kind = "bottleneck"
+what = "Swipes arrive at a huge rate and every right swipe needs a check for the reverse swipe."
+then = "Keep swipes in a fast key-value store keyed by the pair, and do the write plus the reverse check in **one atomic operation** (a Lua script or transaction)."
+
+[[arch.risk]]
+node = "notify"
+kind = "failure"
+what = "If the match notifier is down, both people miss the moment."
+then = "The match is already saved; notifications are retried, and the app also shows matches from the store when it next opens."
+
+[[arch.risk]]
+node = "store"
+kind = "failure"
+what = "If the swipe store loses recent swipes, a match could be missed or a profile shown again."
+then = "Replicate the store and persist swipes to durable storage; the reverse check runs on the replicated primary so both writes are seen."

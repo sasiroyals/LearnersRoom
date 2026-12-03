@@ -355,3 +355,36 @@ expect = "Authoritative clocks with lag handling, one owner per game with a move
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers cheat detection pipelines, spectators at scale, region placement for latency, and rating system choices."
+
+[arch]
+solves = "The matchmaker pairs players by rating from a waiting pool and routes both to the same **game server**, which is the referee: it checks every move, keeps the clock and saves the game. If a player's Wi-Fi drops, they reconnect and get the board back from the server."
+takeaways = [
+  "The **server is the referee**: never trust the client for move legality or the clock.",
+  "Both players must be routed to the same game server for the whole game.",
+  "Save moves as they happen so games survive crashes and can be replayed.",
+  "Matchmaking trades speed for fairness; say how you widen the rating range over time.",
+]
+
+[[arch.risk]]
+node = "match"
+kind = "bottleneck"
+what = "At busy times many players wait, and matching must be quick and fair."
+then = "Keep the waiting pool sorted by rating and widen the accepted range the longer someone waits."
+
+[[arch.risk]]
+node = "game"
+kind = "bottleneck"
+what = "Each game server holds many live games in memory."
+then = "Spread games across servers by game ID and keep each game on one server for its whole life."
+
+[[arch.risk]]
+node = "game"
+kind = "failure"
+what = "A game server crashes mid-game."
+then = "Moves are saved to the games DB as they happen; the game is restored on another server from the last saved move."
+
+[[arch.risk]]
+node = "p1"
+kind = "failure"
+what = "A player's connection drops."
+then = "Their clock keeps running on the server; when they reconnect they receive the current board and clocks, and lose on time only if they do not return."

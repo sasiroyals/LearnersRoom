@@ -343,3 +343,36 @@ expect = "Queues and batching for GPUs, token-based rate limits, SSE streaming w
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers KV-cache reuse for long conversations, routing to models by plan and load, autoscaling slow-to-start GPU servers, and cost per answer."
+
+[arch]
+solves = "The chat service checks rate limits, saves the conversation, and puts the request on an **inference queue**; GPU servers take requests in batches and **stream tokens back** as they are generated. Scarce GPUs stay fully used and users see words appear immediately."
+takeaways = [
+  "**Stream tokens** to the user (server-sent events) so the first word appears in well under a second.",
+  "GPUs are the bottleneck: queue requests and batch them to keep utilisation high.",
+  "Rate limit per user, because one heavy user can starve everyone else.",
+  "Save every message so a conversation can be resumed on any device.",
+]
+
+[[arch.risk]]
+node = "gpu"
+kind = "bottleneck"
+what = "GPUs are the most expensive and scarce part, and each request uses one for seconds."
+then = "Batch several requests together on each GPU and keep the queue full, so GPUs never sit idle."
+
+[[arch.risk]]
+node = "hist"
+kind = "bottleneck"
+what = "Long conversations make every request send more history to the model."
+then = "Store full history but send the model a trimmed or summarised window that fits its context."
+
+[[arch.risk]]
+node = "gpu"
+kind = "failure"
+what = "A GPU server fails in the middle of generating an answer."
+then = "The request is retried on another server; the user sees the answer restart rather than hang, and the partial text is not saved."
+
+[[arch.risk]]
+node = "queue"
+kind = "failure"
+what = "At rush hour the queue grows faster than GPUs can drain it."
+then = "Rate limits per user keep any one person from filling it, and new requests get an honest wait estimate or a smaller model."

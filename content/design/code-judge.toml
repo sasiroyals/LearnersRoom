@@ -359,3 +359,36 @@ expect = "Strong sandboxing with clear limits, sizing the worker pool with numbe
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers fairness of time limits across machines, retries for crashed workers without double results, test data security, and the cost of idle capacity."
+
+[arch]
+solves = "Submissions are saved and put on a **judge queue**; workers run each one inside a locked-down sandbox and record the verdict. The queue absorbs contest rushes and the sandbox keeps untrusted code away from everything else."
+takeaways = [
+  "Never run user code on the API servers: **queue it and run it in an isolated sandbox**.",
+  "Name the sandbox limits: no network, CPU and memory caps, a timeout, a fresh container per run.",
+  "Queues turn a contest spike into a wait instead of an outage.",
+  "Users get verdicts by polling or a push channel; the judge itself stays asynchronous.",
+]
+
+[[arch.risk]]
+node = "runner"
+kind = "bottleneck"
+what = "At the start and end of a contest, submissions arrive far faster than workers can judge them."
+then = "The **judge queue** holds the backlog; add workers automatically as queue depth grows, and show users their place in the queue."
+
+[[arch.risk]]
+node = "lb"
+kind = "bottleneck"
+what = "Every accepted submission updates the contest leaderboard, and everyone refreshes it."
+then = "Keep scores in a **sorted set** in memory, so an update and a top-100 read are both fast."
+
+[[arch.risk]]
+node = "sandbox"
+kind = "failure"
+what = "A malicious submission tries to read files, use the network or run forever."
+then = "The sandbox has no network, a read-only filesystem, CPU, memory and time limits, and is thrown away after each run."
+
+[[arch.risk]]
+node = "runner"
+kind = "failure"
+what = "A worker can crash in the middle of judging."
+then = "The message is not acknowledged until the verdict is saved, so it returns to the queue and another worker judges it."

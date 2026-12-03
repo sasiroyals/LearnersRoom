@@ -91,6 +91,23 @@ step = [
   {from = "app", to = "alice", msg = "you got 12A!", talk = "It's yours!", say = "Alice is the only owner.", ms = 20, took = "half a round trip"},
 ]
 
+[play]
+intro = "Two buyers book seats through one booking service and one seats table. Push the traffic and watch the table."
+rps = 2000
+flow = [
+  {name = "Alice books", share = 0.5, path = ["alice", "app", "db"]},
+  {name = "Bob books", share = 0.5, path = ["bob", "app", "db"]},
+]
+node = [
+  {id = "app", n = 2, cap = 3000},
+  {id = "db", cap = 3000},
+]
+goal = [
+  {text = "Push traffic until the **seats table** goes past 100%.", overload = "db", hold = 2, win = "Every booking is a write that must be checked, so the database is where it queues."},
+  {text = "Serve **15,000** requests a second with p95 under **120 ms** and under **1%** errors.", rps = 15000, p95 = 120, err = 1},
+  {text = "At **5,000** a second, **kill a server** and keep errors under **1%**.", rps = 5000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

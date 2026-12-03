@@ -100,6 +100,25 @@ step = [
   {from = "gw", to = "api", msg = "pass", talk = "Within all limits.", say = "The request goes on.", ms = 1, took = "one hop in the data centre", stats = {"Effective limit" = "one global limit per key"}},
 ]
 
+[play]
+intro = "Normal users and a scraper bot share one API. The gateway checks a counter for each caller. Push the traffic and see how the bot eats capacity."
+rps = 3000
+flow = [
+  {name = "Normal users", share = 0.5, path = ["client", "gw", "api"]},
+  {name = "Scraper bot", share = 0.4, path = ["bot", "gw", "api"]},
+  {name = "Limit checks", share = 0.1, path = ["client", "gw", "redis"]},
+]
+node = [
+  {id = "gw", cap = 20000},
+  {id = "api", n = 2, cap = 3000},
+  {id = "redis", cap = 80000},
+]
+goal = [
+  {text = "Push traffic until the **API servers** go past 100%.", overload = "api", hold = 2, win = "Almost half that load was the bot. A limit would have turned it away at the gateway."},
+  {text = "Serve **20,000** requests a second with p95 under **120 ms** and under **1%** errors.", rps = 20000, p95 = 120, err = 1},
+  {text = "At **8,000** a second, **kill a server** and keep errors under **1%**.", rps = 8000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [
