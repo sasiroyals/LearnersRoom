@@ -98,7 +98,7 @@ function renderList(){
     return;
   }
   const F = pr.filter, total = ALL_PROBLEMS.length, done = ALL_PROBLEMS.filter(p=>isSolved(p.id)).length;
-  let h = `<div class="pset-in"><div class="pset-top"><div><h1>Problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p><button type="button" class="pset-algo" id="pset-algo"><span class="pa-k">New</span><span><b>Watch algorithms run</b><span>12 visualizers, from hash maps to dynamic programming</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+  let h = `<div class="pset-in"><div class="pset-top"><div><h1>Problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p><div class="pset-ways"><button type="button" class="pset-algo" id="pset-drills"><span><b>Drills</b><span>Predict, debug, arrange, estimate. A minute each.</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-algo"><span><b>Watch algorithms run</b><span>12 visualizers, hash maps to dynamic programming</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-iv"><span><b>Interview mode</b><span>One problem, 30 minutes, hints locked until halfway</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
     <div class="pset-prog"><span><b>${done}</b> of ${total} solved</span><span class="bar"><i style="width:${total ? done/total*100 : 0}%"></i></span></div></div>
     <div class="pset-filters" role="group" aria-label="Filter problems">` +
     ['all','Easy','Medium','Hard'].map(l=>`<button type="button" class="chip" data-flevel="${l}" aria-pressed="${F.level===l}">${l==='all' ? 'All levels' : l}</button>`).join('') + `<span class="sep" aria-hidden="true"></span>` +
@@ -119,6 +119,8 @@ function renderList(){
   box.querySelectorAll('[data-fstatus]').forEach(b=> b.onclick = ()=>{ pr.filter.status = b.dataset.fstatus; renderList(); });
   box.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.prob));
   $('#pset-algo').onclick = ()=>{ al.id = null; setMode('algorithms'); };
+  $('#pset-drills').onclick = ()=>{ dr.view = 'hub'; setMode('drills'); };
+  $('#pset-iv').onclick = ()=> interviewStart();
 }
 
 /* ----- one problem: Description / Hints / Solution ----- */
@@ -157,7 +159,8 @@ function renderDesc(){
   box.querySelector('#pd-list').onclick = ()=>{ setView('list'); renderList(); };
   box.querySelector('#pd-prev').onclick = ()=> openProblem(ALL_PROBLEMS[i-1].id);
   box.querySelector('#pd-next').onclick = ()=> openProblem(ALL_PROBLEMS[i+1].id);
-  box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ pr.tab = b.dataset.dtab; renderDesc(); });
+  box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ if(b.dataset.dtab!=='desc' && typeof ivLocked==='function' && ivLocked()) return; pr.tab = b.dataset.dtab; renderDesc(); });
+  if(typeof ivPaint==='function') ivPaint();
   const on = (id, f)=>{ const b = box.querySelector(id); if(b) b.onclick = f; };
   on('#pd-lesson', ()=> goLesson(p.lesson));
   on('#pd-algo', ()=> alOpen(probAlgo(p).id));
@@ -325,7 +328,7 @@ async function prRunTests(kind){
   const pass = items.filter(x=>x.ok).length;
   pr.results = {kind, idx, items, pass, total: idx.length};
   const wasSolved = isSolved(p.id);
-  if(kind==='submit' && pass===p.tests.length && items.length===p.tests.length){ store.set(solvedKey(p.id), '1'); if(!wasSolved){ toast('Solved: ' + p.title); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); } }
+  if(kind==='submit' && pass===p.tests.length && items.length===p.tests.length){ store.set(solvedKey(p.id), '1'); if(pr.interview && pr.interview.id===p.id && typeof ivEnd==='function') ivEnd(true); if(!wasSolved){ toast('Solved: ' + p.title); if(typeof Auth!=='undefined' && Auth.save) Auth.save(); } }
   if($('#pr-status').textContent.startsWith(window.Sk ? (kind==='run' ? 'Running' : 'Checking') : 'Loading')) $('#pr-status').textContent = '';
   btns.forEach(b=> b.disabled = false); pr.busy = false;
   renderConsole(); renderDesc();
