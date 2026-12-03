@@ -510,3 +510,36 @@ expect = "Leads with numbers, picks the counter with ranges without being asked,
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers viral links and hot keys, edge caching and its effect on click counts, abuse and guessable codes, multiple regions, and the monthly cost of the design."
+
+[arch]
+solves = "Writes take a unique number from the **ID counter** and store one row; reads, which are almost all the traffic, are answered from the **URL cache** and only fall back to the database on a miss. Unique codes and cheap redirects are exactly the two things the problem asked for."
+takeaways = [
+  "Separate the read path from the write path: redirects outnumber new links by 100 to 1, so they deserve their own service and a cache.",
+  "Unique codes come from a **counter plus base62**, not from hashing and checking for collisions.",
+  "Use a **302** (or 301 with care) redirect, and say why: 302 keeps every click visible to us for analytics.",
+  "The database is the source of truth; the cache can be lost at any time without losing a single link.",
+]
+
+[[arch.risk]]
+node = "db"
+kind = "bottleneck"
+what = "At 10,000+ redirects a second, sending every read to the URL database would make it the slowest and most expensive part."
+then = "The URL cache answers well over 90% of redirects from memory, so the database only sees misses and new links. Add read replicas if misses grow."
+
+[[arch.risk]]
+node = "counter"
+kind = "bottleneck"
+what = "Every new link needs a number from one counter, so it is a single point every write passes through."
+then = "Hand each write server a **block of 1,000 numbers** at a time, so the counter is called once per thousand links instead of once per link."
+
+[[arch.risk]]
+node = "cache"
+kind = "failure"
+what = "If the URL cache goes down, every redirect lands on the database at once."
+then = "Redirects still work because the cache is only a copy, but they get slower. Run the cache as a replicated cluster and keep the database sized to survive a cold cache for a few minutes."
+
+[[arch.risk]]
+node = "counter"
+kind = "failure"
+what = "If the ID counter is lost, a restarted counter could hand out numbers that were already used."
+then = "Persist the counter (Redis with AOF, or a database sequence) and only ever hand out blocks above the last saved high-water mark, so a restart skips numbers rather than repeating them."

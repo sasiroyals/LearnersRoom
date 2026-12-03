@@ -458,3 +458,36 @@ expect = "Pub/sub between chat servers, acks and per-device sequence numbers, a 
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers multi-device sync, group fan-out, ordering across reconnects, server failure and reconnect storms, and end-to-end encryption trade-offs."
+
+[arch]
+solves = "Each phone keeps a live connection to a chat server; a message is **stored first, then delivered**, and pub/sub carries it to whichever server the recipient is connected to. Offline recipients get a push notification and fetch what they missed from the message store."
+takeaways = [
+  "**Store, then deliver**: a message is safe once it is in the store, before anyone receives it.",
+  "Use long-lived connections (WebSockets) and a way to route between chat servers (pub/sub or a connection registry).",
+  "Each client tracks the last message ID it has, so reconnecting fetches exactly what it missed.",
+  "Delivery is at least once; message IDs make duplicates harmless on the phone.",
+]
+
+[[arch.risk]]
+node = "pubsub"
+kind = "bottleneck"
+what = "Every message between users on different servers passes through pub/sub."
+then = "Use one channel per user (or per server) so each server only receives messages for people connected to it; partition the pub/sub cluster."
+
+[[arch.risk]]
+node = "db"
+kind = "bottleneck"
+what = "Billions of messages a day are written and read back when people open a chat."
+then = "Store messages in a wide-column store partitioned by conversation and ordered by time, so writing and reading recent messages are both cheap."
+
+[[arch.risk]]
+node = "chat1"
+kind = "failure"
+what = "A chat server dies and drops thousands of open connections."
+then = "Phones reconnect to another server and ask for messages after the last ID they saw; nothing is lost because messages were stored first."
+
+[[arch.risk]]
+node = "push"
+kind = "failure"
+what = "The push service is slow or rejects a notification."
+then = "The message is already stored, so the person still sees it when they open the app; push is retried and is only a hint."

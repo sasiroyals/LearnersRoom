@@ -362,3 +362,36 @@ expect = "Idempotency keys, pending-before-call, unknown states after timeouts, 
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers reconciliation, sharding money safely, PCI scope and tokenisation, multi-region failover without double charges, and disputes."
+
+[arch]
+solves = "The payment service **records the payment first**, then charges the card network, then writes the ledger; an **idempotency key** makes retries safe, webhooks tell the shop the result with retries, and reconciliation checks our records against the bank's every day."
+takeaways = [
+  "**Idempotency keys** are the core answer to “never charge twice”.",
+  "Record intent before calling the bank, so every outcome can be recovered.",
+  "Money lives in an **append-only double-entry ledger**.",
+  "Webhooks are retried, and reconciliation catches anything the online path missed.",
+]
+
+[[arch.risk]]
+node = "bank"
+kind = "bottleneck"
+what = "The card network is the slowest step and is outside our control."
+then = "Set timeouts, keep payment status as pending while waiting, and never retry blindly without the idempotency key."
+
+[[arch.risk]]
+node = "ledger"
+kind = "bottleneck"
+what = "Every payment writes balanced ledger entries, which must never be wrong."
+then = "Use append-only, double-entry rows in a strongly consistent database."
+
+[[arch.risk]]
+node = "api"
+kind = "failure"
+what = "We crash after the bank approves but before saving the result."
+then = "The payment was recorded first as pending; reconciliation (or a status query to the bank) finds the approval and completes it."
+
+[[arch.risk]]
+node = "hooks"
+kind = "failure"
+what = "The shop's webhook endpoint is down."
+then = "Retry with exponential backoff for days, and let the shop fetch payment status by API as well."

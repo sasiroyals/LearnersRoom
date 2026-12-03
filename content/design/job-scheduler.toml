@@ -343,3 +343,36 @@ expect = "Indexed due-job query with safe claiming, at-least-once with idempoten
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers partitioning schedulers with leases, very large cron bursts at the top of the hour, priorities and fairness between tenants, and job dependencies."
+
+[arch]
+solves = "Jobs are stored with their **next run time**; the scheduler repeatedly picks jobs that are due and moves them onto a **ready queue**, and workers run them and record the result. If a worker crashes, the unacknowledged job goes back on the queue."
+takeaways = [
+  "Store jobs by **next run time** and only look at what is due soon.",
+  "A queue between scheduler and workers decouples timing from execution.",
+  "Jobs run **at least once**, so make them idempotent or record completed runs.",
+  "Retry with backoff and move jobs that keep failing to a dead-letter queue.",
+]
+
+[[arch.risk]]
+node = "db"
+kind = "bottleneck"
+what = "Scanning millions of jobs to find due ones would be slow."
+then = "Index jobs by next run time and read only the next few seconds' worth; partition by time bucket at large scale."
+
+[[arch.risk]]
+node = "queue"
+kind = "bottleneck"
+what = "Many jobs are due at the same moment (on the hour)."
+then = "The ready queue absorbs the burst, and workers scale with queue depth."
+
+[[arch.risk]]
+node = "w1"
+kind = "failure"
+what = "A worker crashes while running a job."
+then = "The job's message is not acknowledged, so after a visibility timeout it returns to the queue and another worker runs it."
+
+[[arch.risk]]
+node = "sched"
+kind = "failure"
+what = "The scheduler itself stops."
+then = "Run a standby scheduler with leader election; jobs claimed but not queued are found again because their status is still due."

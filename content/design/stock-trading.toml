@@ -362,3 +362,36 @@ expect = "Client order IDs and reconciliation, reserved cash in transactions, co
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers market-open load, exchange outages, audit and regulatory records, and multi-region failover for orders."
+
+[arch]
+solves = "Prices from the exchange are **streamed per symbol** to the users watching them, and orders are **recorded first, then sent** to the exchange and tracked until filled. After a dropped connection, reconciling with the exchange finds the true status of every order."
+takeaways = [
+  "Record the order before sending it, with **our own order ID**, so nothing is lost or doubled.",
+  "Reconcile with the exchange after any failure; it is the source of truth for fills.",
+  "Stream prices per symbol so one update fans out to many users.",
+  "Check buying power before sending an order, and hold the funds until it settles.",
+]
+
+[[arch.risk]]
+node = "push"
+kind = "bottleneck"
+what = "Millions of phones want live prices for popular symbols."
+then = "Fan out by symbol: each push server subscribes once per symbol and forwards to all its connected users."
+
+[[arch.risk]]
+node = "exch"
+kind = "bottleneck"
+what = "The exchange limits how fast we can send orders."
+then = "Send orders through a rate-controlled connection and keep them in the orders DB while they wait."
+
+[[arch.risk]]
+node = "exch"
+kind = "failure"
+what = "The connection to the exchange drops mid-order."
+then = "The order is already saved with a client order ID; on reconnect, query the exchange by that ID and update its status. Never resend blindly."
+
+[[arch.risk]]
+node = "push"
+kind = "failure"
+what = "A price push server fails."
+then = "Apps reconnect to another server and get the latest price first, then live updates."

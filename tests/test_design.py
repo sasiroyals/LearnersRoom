@@ -101,6 +101,22 @@ def test_problem(path):
         for o in q["option"]:
             assert o["grade"] in GRADES, o
             assert o.get("sim", s["id"]) in sims, o
+    check_arch(d.get("arch"), nodes)
+
+
+def check_arch(arch, nodes):
+    """The final "Overall architecture and flow" step: how the design solves the problem, where it strains,
+    what breaks, and what to say. Risks must name real parts of this design, never new infrastructure."""
+    assert arch, "needs an [arch] section for the final Overall architecture and flow step"
+    assert arch.get("solves") and len(arch["solves"]) >= 80, "arch.solves: say how the whole design solves the problem"
+    assert len(arch.get("takeaways", [])) >= 3 and all(t.strip() for t in arch["takeaways"]), "at least three interview takeaways"
+    risks = arch.get("risk", [])
+    kinds = {r["kind"] for r in risks}
+    assert {"bottleneck", "failure"} <= kinds, "needs at least one bottleneck and one failure scenario"
+    for r in risks:
+        assert r["kind"] in ("bottleneck", "failure"), r
+        assert r["node"] in nodes, f"arch risk names unknown part {r['node']}"
+        assert r.get("what") and r.get("then"), r
 
 
 def check_play(play, nodes):

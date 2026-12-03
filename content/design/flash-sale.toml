@@ -365,3 +365,36 @@ expect = "Atomic Redis counter with one-per-account, waiting room, queue-backed 
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers bot defence, Redis failure mid-sale, isolating the sale from the rest of the shop, and announcing sold-out quickly everywhere."
+
+[arch]
+solves = "A CDN and a **waiting room** absorb the crowd, an **atomic stock counter** in memory decides who gets an item in one operation, and paid orders flow through a queue to workers that save them. The database never sees the crowd, only the few real orders."
+takeaways = [
+  "Never let the crowd reach the database: **CDN for pages, waiting room for entry, memory for stock**.",
+  "One atomic operation decides who gets an item; no read-then-write.",
+  "Reservations expire so unpaid items return to stock.",
+  "A queue turns a spike of orders into a steady flow of writes.",
+]
+
+[[arch.risk]]
+node = "stock"
+kind = "bottleneck"
+what = "Every buyer hits the same stock counter in the same second."
+then = "One atomic **decrement-if-positive** per buyer in memory handles hundreds of thousands per second; shard the stock across counters if needed."
+
+[[arch.risk]]
+node = "db"
+kind = "bottleneck"
+what = "Writing every order synchronously would overload the orders DB."
+then = "Reserved orders go onto a **queue** and workers write them at a steady rate."
+
+[[arch.risk]]
+node = "order"
+kind = "failure"
+what = "A buyer reserves but never pays."
+then = "The reservation has a time limit; when it expires the counter is incremented and the item goes back on sale."
+
+[[arch.risk]]
+node = "stock"
+kind = "failure"
+what = "The stock counter node fails during the sale."
+then = "Replicate the counter, and have the order workers check stock again when they save each order, so even a failover cannot sell more than exists."

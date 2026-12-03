@@ -334,3 +334,36 @@ expect = "Spatial index, transactional rating sums, unique constraint for one re
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers ranking by rating and distance, fake review defences, caching popular areas, and when to move search to a dedicated engine."
+
+[arch]
+solves = "Searches use the places DB with a **location index** to find businesses nearby, and the review service writes a review and updates the business's stored average in one transaction. A unique constraint enforces one review per user per business."
+takeaways = [
+  "Location search needs a **spatial index**; say which one and why.",
+  "Keep a running sum and count so averages are cheap and always consistent.",
+  "Enforce one review per user with a database constraint, not only in code.",
+  "Searching by neighbourhood name is a lookup from name to area, then the same spatial search.",
+]
+
+[[arch.risk]]
+node = "db"
+kind = "bottleneck"
+what = "Location searches across millions of businesses are slow without the right index."
+then = "Use a geospatial index (geohash or quadtree, for example PostGIS) so nearby searches read only nearby rows."
+
+[[arch.risk]]
+node = "review"
+kind = "bottleneck"
+what = "Recomputing an average from every review would get slower as reviews grow."
+then = "Store a running **sum and count** per business and update both with each review."
+
+[[arch.risk]]
+node = "db"
+kind = "failure"
+what = "Two reviews from the same user arrive at once after a double tap."
+then = "The **unique constraint on (user, business)** rejects the second one, whatever the app does."
+
+[[arch.risk]]
+node = "search"
+kind = "failure"
+what = "The search service is overloaded at lunchtime."
+then = "Popular area-and-category searches can be cached for a minute; reviews do not change that quickly."

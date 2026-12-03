@@ -69,12 +69,12 @@ const sdRx = (ms, fl)=> ms.length ? new RegExp('(^|[^A-Za-z0-9])(' + ms.map(m=>m
 SD_GLOSSARY.forEach(g=>{ const ms = g.match||[g.term], up = ms.filter(m=>m===m.toUpperCase() && /[A-Z]/.test(m)), lo = ms.filter(m=>!up.includes(m));
   const a = sdRx(up, ''), b = sdRx(lo, 'i'); g.re = { test: t => !!((a && a.test(t)) || (b && b.test(t))) }; });
 let sdResizeT = 0;
-window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = setTimeout(()=>{ if(mode==='design' && sd.view==='prob' && !sd.pending) sdGo(sd.k, false); }, 150); });
+window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = setTimeout(()=>{ if(mode!=='design' || sd.view!=='prob') return; if(ar.on && $('#ar-canvas')) return arDraw(ar.k ? arSeq(sdProb())[ar.k-1] : null, false); if(!sd.pending) sdGo(sd.k, false); }, 150); });
 
 /* `code` and **bold** inside content strings */
 function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 function sdProb(){ return sdStore()[sd.id]; }
-function sdStop(){ if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } }
+function sdStop(){ if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
 
 function renderDesign(){
   sdStop();
@@ -124,7 +124,7 @@ function sdConceptList(){
 
 function sdOpen(id, sim=0, cat){
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
-  sd.view = 'prob'; sd.id = id; sd.sim = sim;
+  sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
   if(typeof OPS!=='undefined' && OPS[id]) sd.mode = 'op'; else if(sd.mode==='op') sd.mode = 'watch'; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
   store.set('lr.sd.last', id);
   renderDesign();
@@ -140,31 +140,34 @@ function sdRenderProb(){
   const stage = isC ? SD_STAGES.find(s=>s.id===P.stage) : null;
   const chips = isC
     ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s,j)=>`<li><button role="tab" class="${sd.seen[sd.id+'|'+j]?'done':''}" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}"><span class="sd-ch-n">${j+1}</span><span class="sd-ch-t">${esc(s.title)}</span></button></li>`).join('')}</ol>`
-    : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s,j)=>`<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}">${esc(s.title)}</button>`).join('')}</div>`;
+    : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s,j)=>`<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j===sd.sim && !ar.on}" aria-selected="${j===sd.sim && !ar.on}">${esc(s.title)}</button>`).join('')}<button role="tab" class="chip sd-arch-chip" id="sd-arch-chip" aria-pressed="${ar.on}" aria-selected="${ar.on}" title="The final step: the whole design and how every request flows through it"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>Overall architecture &amp; flow</button></div>`;
   const crumb = isC ? `Concept ${num} of ${SD_CONCEPT_CATALOG.length} · ${esc(stage ? stage.title : '')}` : `Interview problem ${num} of ${SD_CATALOG.length}`;
   const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc((P.level||'').toLowerCase())}">${esc(P.level)}</span>${P.like?`<span>like ${esc(P.like)}</span>`:''}<span>${esc(P.focus)}</span>`;
   root.innerHTML = `
   <div class="lr-subbar sd-sub">
-    <button type="button" class="lr-back" id="sd-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>All ${isC?'concepts':'problems'}</button>
+    <button type="button" class="lr-back" id="sd-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span class="sd-wide">All ${isC?'concepts':'problems'}</span></button>
+    <button type="button" class="sd-topics-b" id="sd-topics" aria-expanded="false" aria-controls="sd-drawer" title="Switch topic (T)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Topics</button>
     <span class="lr-crumb">${crumb}</span>
     <span class="spacer"></span>
-    <div class="lr-pn">
-      <button type="button" class="lr-pn-b" id="sd-prev" ${ri>0?'':'disabled'} aria-label="Previous ${isC?'concept':'problem'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Previous</span></button>
-      <button type="button" class="lr-pn-b" id="sd-next" ${ri<ready.length-1?'':'disabled'} aria-label="Next ${isC?'concept':'problem'}"><span>Next ${isC?'concept':'problem'}</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div class="ws-tools sd-tools">
+      <button type="button" class="ghost ws-btn" id="sd-panel-t" aria-pressed="${sdUI.panel}" aria-controls="sd-walkpanel" title="Show or hide the ${isC?'lesson':'walkthrough'} beside the simulation (W)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg><span>${isC?'Lesson':'Walkthrough'}</span></button>
+      <button type="button" class="ghost ws-btn" id="sd-focus-t" aria-pressed="${sdUI.focus}" title="Focus: hide everything but this topic (F)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>${sdUI.focus?'Exit focus':'Focus'}</span></button>
     </div>
   </div>
+  ${sdDrawerHtml(ri, ready, isC)}
   <section class="sd-sim" aria-label="Simulation">
     <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><p class="sd-meta">${facts}</p><p class="sd-sum">${sdFmt(P.summary)}</p></div>
     ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode">${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode==='op'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Operate it</button>` : ''}<button role="tab" data-mode="watch" aria-selected="${sd.mode==='watch'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
     <div id="sd-playground" class="sd-playground" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? '' : 'hidden'}></div>
     <div class="sd-watch-wrap" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? 'hidden' : ''}>
     ${chips}
+    <div id="sd-watchbody" class="sd-watchbody">
     <div class="lr-stagecard sd-stagecard">
       <div class="sd-canvas" id="sd-canvas"></div>
       <div class="lr-ctl sd-ctl">
         <div class="lr-prog"><span class="sd-prog-t" id="sd-prog-t"></span><span class="sd-prog" aria-hidden="true"><i id="sd-prog-i"></i></span></div>
         <button type="button" class="btn lr-icon" id="sd-restart" title="Back to the start (R)" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-        <button type="button" class="btn" id="sd-bk" title="Back one step (Left arrow)">Back</button>
+        <button type="button" class="btn" id="sd-bk" title="Previous step (Left arrow)">Previous<span class="sd-wide"> step</span></button>
         <button type="button" class="btn" id="sd-play" title="Play every step">Play</button>
         <button type="button" class="btn primary" id="sd-fw" title="Next step (Right arrow)">Next</button>
       </div>
@@ -172,15 +175,19 @@ function sdRenderProb(){
     <div class="sd-cap" id="sd-cap" aria-live="polite"></div>
     <ol class="sd-steps" id="sd-steps"></ol>
     </div>
+    ${isC ? '' : '<div id="sd-arch" class="sd-arch" hidden></div>'}
+    </div>
   </section>
-  <section class="panel sd-walk${isC?' sd-learn':''}" aria-label="${isC?'Lesson':'Interview walkthrough'}">
+  <section class="panel sd-walk${isC?' sd-learn':''}" id="sd-walkpanel" aria-label="${isC?'Lesson':'Interview walkthrough'}">
     <div class="desc-tabs" role="tablist" aria-label="${isC?'Lesson':'Walkthrough'}">${sdSections().map(([k,t],j)=>`<button role="tab" data-sec="${j}" aria-selected="${j===sd.sec}">${esc(t)}</button>`).join('')}</div>
     <div class="desc-body sd-body" id="sd-body"></div>
   </section>`;
   $('#sd-back').onclick = ()=>{ sd.view = 'list'; renderDesign(); };
   $('#sd-prev').onclick = ()=> ri>0 && sdOpen(ready[ri-1].id);
   $('#sd-next').onclick = ()=> ri<ready.length-1 && sdOpen(ready[ri+1].id);
+  sdWireFocus();
   root.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=> sdScenario(+b.dataset.scen));
+  if($('#sd-arch-chip')) $('#sd-arch-chip').onclick = arOpen;
   root.querySelectorAll('[data-sec]').forEach(b=> b.onclick = ()=>{ sd.sec = +b.dataset.sec; sdRenderWalk(); });
   $('#sd-fw').onclick = ()=>{ sdPause(); sdGo(sd.k+1, true); };
   $('#sd-bk').onclick = ()=>{ sdPause(); if(sd.pending){ sd.pending = 0; return sdGo(sd.k, false); } sdGo(sd.k-1, false); };
@@ -191,10 +198,12 @@ function sdRenderProb(){
   if(sd.mode==='op') opStart(sd.id);
   else if(sd.mode==='play'){ if(P.lab) labStart(P.lab); else if(P.play) plStart(); }
   sdRenderWalk();
+  if(ar.on) arShow();
 }
 
 function sdScenario(j, play){
   sdStop(); sd.sim = j; sd.k = 0; sd.pending = 0;
+  if(ar.on){ ar.on = false; arShow(); }
   document.querySelectorAll('#sd [data-scen]').forEach(b=>{ const on = +b.dataset.scen===j; b.setAttribute('aria-pressed', on); b.setAttribute('aria-selected', on); });
   sdGo(0, false); sdSyncPlay();
   if(play) sdPlay();
@@ -276,7 +285,7 @@ function sdGo(k, animate){
     sd.seen[sd.id+'|'+sd.sim] = 1; const chip = document.querySelector(`#sd .sd-chapters [data-scen="${sd.sim}"]`); if(chip) chip.classList.add('done');
     cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>` + sdNextUp() + sdBudget(S);
     const nc = $('#sd-nextc'); if(nc) nc.onclick = ()=> sdOpen(nc.dataset.go);
-    const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
+    const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.arch) arOpen(); else if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
   }
   sdButtons(n); sdProgress(n);
   $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask?'<span class="sd-q" title="A question to guess">?</span>':''}</button></li>`).join('');
@@ -285,8 +294,10 @@ function sdGo(k, animate){
 }
 /* Concepts read like a short course: after a chapter, offer the next chapter, then the next concept. */
 function sdNextUp(){
-  if(!sdIsC()) return '';
   const P = sdProb();
+  /* interview problems: on to the next scenario, and after the last one, the final step */
+  if(!sdIsC()) return sd.sim < P.sim.length-1 ? `<button type="button" class="btn sd-nextup" id="sd-nextup" data-ch="${sd.sim+1}">Next scenario: ${esc(P.sim[sd.sim+1].title)} →</button>`
+    : `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-arch="1">Final step: Overall architecture &amp; flow →</button>`;
   if(sd.sim < P.sim.length-1) return `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-ch="${sd.sim+1}">Next chapter: ${esc(P.sim[sd.sim+1].title)} →</button>`;
   const ready = SD_CONCEPT_CATALOG.filter(c=>SD_CONCEPTS[c.id]), i = ready.findIndex(c=>c.id===sd.id), nx = ready[i+1];
   return `<div class="sd-nextrow"><button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>${nx ? `<button type="button" class="btn primary" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : ''}</div>`;
@@ -316,7 +327,7 @@ function sdProgress(n){ const t = $('#sd-prog-t'), i = $('#sd-prog-i'); if(!t ||
 function sdButtons(n){
   $('#sd-bk').disabled = sd.k===0 && !sd.pending; $('#sd-restart').disabled = sd.k===0 && !sd.pending;
   $('#sd-fw').disabled = sd.k===n || !!sd.pending;
-  $('#sd-fw').textContent = sd.k===0 ? 'Start' : 'Next';
+  $('#sd-fw').innerHTML = sd.k===0 ? 'Start' : 'Next<span class="sd-wide"> step</span>';
 }
 function sdAsks(S){ return S.step.filter(s=>s.ask).length; }
 /* Guess first: the question replaces the caption, with the diagram frozen just before the step. */
@@ -615,9 +626,10 @@ function sdKeys(e){
   if(sd.view!=='prob' || e.altKey||e.ctrlKey||e.metaKey) return;
   if(sd.mode==='op' || (sd.mode==='play' && (sdProb().play || sdProb().lab))) return;
   if(e.target.closest && e.target.closest('input, textarea, summary')) return;
+  if(ar.on){ if(e.key==='ArrowRight'){ e.preventDefault(); $('#ar-fw').click(); } else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#ar-bk').click(); } else if(e.key==='r'||e.key==='R') $('#ar-restart').click(); return; }
   if(e.key==='ArrowRight'){ e.preventDefault(); sdPause(); sdGo(sd.k+1, true); }
   else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#sd-bk').click(); }
   else if(e.key==='r'||e.key==='R'){ sdRestart(); }
 }
 /* test hook: open a concept or a problem, jump to a step, switch the list */
-window.LR_SD = { open: sdOpen, go: k=>{ sdPause(); sdGo(k, false); }, list: cat=>{ sd.cat = cat; sd.view = 'list'; renderDesign(); }, state: ()=>({cat:sd.cat, id:sd.id, sim:sd.sim, k:sd.k, sec:sd.sec}), sec: k=>{ sd.sec = k; sdRenderWalk(); } };
+window.LR_SD = { open: sdOpen, go: k=>{ sdPause(); sdGo(k, false); }, list: cat=>{ sd.cat = cat; sd.view = 'list'; renderDesign(); }, state: ()=>({cat:sd.cat, id:sd.id, sim:sd.sim, k:sd.k, sec:sd.sec}), sec: k=>{ sd.sec = k; sdRenderWalk(); }, problems: ()=> Object.keys(SD_PROBLEMS), prob: ()=> sdProb() };

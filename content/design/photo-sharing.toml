@@ -358,3 +358,36 @@ expect = "Presigned uploads, resizing pipeline, CDN numbers, precomputed feeds w
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers storage tiers and cost, CDN cache keys and invalidation for deleted photos, hot posts, and multi-region uploads."
+
+[arch]
+solves = "Photos go **straight to photo storage** and are served from a **CDN**; the post service saves only the caption and photo URL, and fan-out puts post IDs into followers' feed caches. The heavy bytes and the light feed logic never share a path."
+takeaways = [
+  "It is a news feed plus heavy media: **bytes to object storage and a CDN, metadata to a database**.",
+  "Create several image sizes once, at upload, not on every view.",
+  "Feeds hold post IDs; images are fetched by URL from the CDN.",
+  "Use the same celebrity trick as the news feed: push for most, pull for the very largest accounts.",
+]
+
+[[arch.risk]]
+node = "cdn"
+kind = "bottleneck"
+what = "Photos make up almost all the bytes served."
+then = "Serve every image from the CDN in a few sizes, so phones download small versions and storage only sees misses."
+
+[[arch.risk]]
+node = "fcache"
+kind = "bottleneck"
+what = "Fan-out for accounts with 100 million followers is too many writes."
+then = "Merge celebrity posts in at read time instead of pushing them to every follower."
+
+[[arch.risk]]
+node = "store"
+kind = "failure"
+what = "An upload fails halfway on a mobile connection."
+then = "Uploads use presigned URLs and can be retried; the post is created only after the photo is safely stored."
+
+[[arch.risk]]
+node = "fcache"
+kind = "failure"
+what = "A user's cached feed is missing after a long time away."
+then = "Build it on demand from the people they follow, then cache it."

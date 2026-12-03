@@ -388,3 +388,36 @@ expect = "CDC to keep the index in sync, batching likes, sharding the index with
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers hot terms during news events, tiered indexes (recent in memory, old on disk), reindexing without downtime, and tail latency across hundreds of shards."
+
+[arch]
+solves = "Posts are written to the posts DB and copied through a **change stream** into a **search index**, so writing never waits for indexing. Searches run on the index, popular queries are cached, and likes are batched so they do not flood the index."
+takeaways = [
+  "The database is the source of truth; the **search index is a copy** fed by a change stream.",
+  "An inverted index answers keyword queries without scanning every post.",
+  "Fast-changing numbers like likes should be batched, not written to the index one by one.",
+  "Shard the index (by post ID or time) and query shards in parallel, then merge results.",
+]
+
+[[arch.risk]]
+node = "index"
+kind = "bottleneck"
+what = "Likes can arrive at 100,000 a second, and updating the index for each one would overwhelm it."
+then = "Batch like counts and update the index every few seconds, or keep counts outside the index and join them at query time."
+
+[[arch.risk]]
+node = "search"
+kind = "bottleneck"
+what = "Searches during big news events spike on the same few terms."
+then = "Cache popular query results for a few seconds in the **query cache**."
+
+[[arch.risk]]
+node = "indexer"
+kind = "failure"
+what = "The indexers fall behind or crash."
+then = "The change stream keeps every change; indexers resume from their last position, so new posts appear late but none are missed."
+
+[[arch.risk]]
+node = "index"
+kind = "failure"
+what = "A search index shard is lost."
+then = "Index shards have replicas; a lost shard can also be rebuilt from the posts DB, which remains the source of truth."

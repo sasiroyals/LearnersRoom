@@ -476,3 +476,36 @@ expect = "Presigned chunked uploads that resume, a change log with cursors and l
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers chunk garbage collection with reference counts, metadata sharding and hot shared folders, storage tiers for old versions, and the cost of 5 EB."
+
+[arch]
+solves = "File bytes go **straight between devices and blob storage** using presigned URLs, while the small file service only records metadata and a change log. Devices sync by asking for changes since their last cursor, so big files and many devices never overload our servers."
+takeaways = [
+  "Say early that **bytes and metadata take different paths**: blob storage for bytes, a database for names, versions and the change log.",
+  "Chunking gives you resumable uploads, deduplication and delta sync from one idea.",
+  "Devices sync with a **cursor into a change log**, not by comparing whole folders.",
+  "Name the conflict rule: keep both copies and let the user choose, rather than silently losing an edit.",
+]
+
+[[arch.risk]]
+node = "store"
+kind = "bottleneck"
+what = "Large uploads and downloads move gigabytes, far more than any app server could relay."
+then = "Clients upload and download **directly to blob storage** in chunks with presigned URLs; our servers never touch the bytes."
+
+[[arch.risk]]
+node = "db"
+kind = "bottleneck"
+what = "Every device polls for changes, so the metadata DB sees constant small reads."
+then = "Index the change log by user and sequence number so “what changed since cursor N” is one range read, and push a notification so idle devices poll less often."
+
+[[arch.risk]]
+node = "store"
+kind = "failure"
+what = "An upload can fail halfway through a 50 GB file on a flaky connection."
+then = "Upload in **chunks** (multipart upload); only failed chunks are retried, and the file is marked complete only when every chunk's checksum matches."
+
+[[arch.risk]]
+node = "meta"
+kind = "failure"
+what = "The file service could crash after the bytes are uploaded but before the metadata is saved."
+then = "The upload is not visible until the metadata row commits; a cleanup job deletes orphaned chunks that no row points to after a day."

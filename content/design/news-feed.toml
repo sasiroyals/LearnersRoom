@@ -447,3 +447,36 @@ expect = "Compares push and pull with numbers, lands on hybrid for celebrities, 
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers hot posts and hot keys, inactive users, follow and unfollow edge cases (removing posts from feeds), sharding by user, and the cost of the cache."
+
+[arch]
+solves = "Posts are written once to the posts store, and fan-out workers push each post ID into followers' **precomputed feed caches**, so opening a feed is one cache read. Celebrities skip fan-out and their posts are merged in at read time, which keeps writes bounded."
+takeaways = [
+  "Precompute feeds on write (**fan-out on write**) because reads outnumber writes by a lot.",
+  "Handle celebrities as a special case: fan-out on read for them, on write for everyone else.",
+  "Feeds hold **post IDs**, not posts; the post content is fetched and cached separately.",
+  "Inactive users do not need precomputed feeds; build theirs when they come back.",
+]
+
+[[arch.risk]]
+node = "workers"
+kind = "bottleneck"
+what = "A celebrity with millions of followers would make one post trigger millions of feed writes."
+then = "Skip fan-out for accounts above a follower threshold and **merge their recent posts in at read time** (hybrid push and pull)."
+
+[[arch.risk]]
+node = "fcache"
+kind = "bottleneck"
+what = "Every feed open reads the feed cache, so it carries the bulk of the traffic."
+then = "Store only post IDs in the feed (small), cap each feed at a few hundred entries, and shard the cache by user ID."
+
+[[arch.risk]]
+node = "queue"
+kind = "failure"
+what = "If fan-out workers fall behind, followers see new posts late."
+then = "The queue keeps the work safe until workers catch up; add workers when queue depth grows. The post is already saved, so nothing is lost."
+
+[[arch.risk]]
+node = "fcache"
+kind = "failure"
+what = "If a user's cached feed is lost, they would see an empty feed."
+then = "Rebuild it on demand from the follows store and the posts store (pull model), then put it back in the cache."

@@ -408,3 +408,36 @@ expect = "Two-level fan-out through pub/sub, sizing servers by connections, samp
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers hot streams versus the long tail, subscription churn, moderation in the pipeline, and multi-region delivery."
+
+[arch]
+solves = "Posted comments are stored and published to **pub/sub**; every realtime server subscribed to that video pushes the comment to its own viewers over open connections. One comment reaches a million viewers without the comment service knowing who they are."
+takeaways = [
+  "Separate **posting** (store, then publish) from **broadcasting** (pub/sub to realtime servers).",
+  "Viewers hold a persistent connection (SSE or WebSocket) to a realtime server.",
+  "Pub/sub lets each server receive only the videos its viewers are watching.",
+  "For huge streams, say you would sample or batch comments: nobody can read 10,000 a second.",
+]
+
+[[arch.risk]]
+node = "pubsub"
+kind = "bottleneck"
+what = "A huge stream can produce more comments than viewers could ever read."
+then = "Sample or rate-limit comments per video before broadcast, and send them in small batches every few hundred ms."
+
+[[arch.risk]]
+node = "rt1"
+kind = "bottleneck"
+what = "Each realtime server holds many open connections and pushes every comment to all of them."
+then = "Add realtime servers as viewers grow; each one only subscribes to the videos its viewers are watching."
+
+[[arch.risk]]
+node = "rt1"
+kind = "failure"
+what = "A realtime server dies and its viewers disconnect."
+then = "Viewers reconnect to another server and load recent comments from the database, so the gap is filled."
+
+[[arch.risk]]
+node = "db"
+kind = "failure"
+what = "The comments DB is slow during a spike."
+then = "Broadcasting does not wait for reads; recent comments for joiners can be served from a small cache per video."
