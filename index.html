@@ -3298,11 +3298,12 @@ path.sd-pipe,path.sd-edge,path.sd-flow{fill:none}
 .sd-node.pl-warm .sd-box{fill:color-mix(in srgb,var(--warn) 10%,transparent);stroke:color-mix(in srgb,var(--warn) 55%,transparent);stroke-width:1.5}
 .sd-node.pl-over .sd-box,.sd-node.pl-dead .sd-box{fill:color-mix(in srgb,var(--bad) 13%,transparent);stroke:color-mix(in srgb,var(--bad) 60%,transparent);stroke-width:1.5}
 .sd-node.pl-over .led{fill:var(--bad);animation:rig-blink .5s steps(2,end) infinite}
+.sd-node.pl-over .sd-top{animation:none}.sd-node.pl-over .rig-g{animation:pl-shake .35s linear infinite}
 .sd-node.pl-warm .led{fill:var(--sig)}
 .sd-node.pl-dead .rig-g{opacity:.3}
 .sd-node.pl-sel .sd-box{stroke:var(--ref);stroke-width:1.5;stroke-dasharray:4 3}
 .sd-cico svg .rig-n{cursor:inherit}
-@media (prefers-reduced-motion: reduce){.sd-node.hot .led,.sd-node.hot .gear,.sd-node.pl-over .led{animation:none}}
+@media (prefers-reduced-motion: reduce){.sd-node.hot .led,.sd-node.hot .gear,.sd-node.pl-over .led,.sd-node.pl-over .rig-g{animation:none}}
 </style>
 </head>
 <body>
