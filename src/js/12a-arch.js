@@ -124,10 +124,10 @@ function arDraw(cur, animate){
   let fly = null;
   let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="The whole architecture of ${esc(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
-    const key = sdKey(a,b), off = have && !(have.has(a) && have.has(b)), A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A);
+    const key = sdKey(a,b), off = have && !(have.has(a) && have.has(b)), w = sdWire(N[a], N[b]);
     const cls = off ? 'faint' : state.cut.has(key) ? 'cut' : key===activeEdge ? 'on' : state.used.has(key) ? 'used' : '';
-    h += `<line class="sd-pipe ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
-    if(cls==='cut'){ const mx = (p.x+q.x)/2, my = (p.y+q.y)/2; h += `<g class="sd-break" transform="translate(${mx},${my})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
+    h += `<path class="sd-pipe ${cls}" d="${w.d}"/><path class="sd-edge ${cls}" d="${w.d}"/>`;
+    if(cls==='cut'){ const m = w.at(.5); h += `<g class="sd-break" transform="translate(${m.x},${m.y})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
   });
   P.node.forEach(n=>{
     const off = have && !have.has(n.id), isDown = state.down.has(n.id) || (risk && risk.kind==='failure' && risk.node===n.id);
@@ -136,37 +136,37 @@ function arDraw(cur, animate){
   });
   if(cur) P.node.forEach(n=>{
     if(!state.data[n.id]) return;
-    const lines = String(state.data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8, y = n.y+NH/2+SD_DEPTH+(n.kind==='db'?2:5);
+    const lines = String(state.data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8, y = n.y+56;
     h += `<g class="sd-data${st && st.data && n.id in st.data ? ' fresh' : ''}"><rect x="${n.x-w/2}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${n.x}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
   });
   if(st){
     const A = N[st.from], B = st.to ? N[st.to] : null;
     if(B && st.from!==st.to){
-      const p = sdClip(A,B), q = sdClip(B,A), mx = (p.x+q.x)/2, my = (p.y+q.y)/2, vert = Math.abs(q.x-p.x) < Math.abs(q.y-p.y);
-      h += `<line class="sd-flow" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" marker-end="url(#ar-ah)"/>`;
-      h += `<g class="sd-work" id="ar-chip" transform="translate(${animate?p.x:mx},${animate?p.y:my})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
-      if(animate) h += `<circle class="sd-dot" id="ar-pkt" r="9" cx="${p.x}" cy="${p.y}" fill="url(#ar-orb)"/>`;
-      fly = [p, q];
-    } else if(st.msg) h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-NH/2-22})">${sdTag(st.msg, 0)}</g>`;
+      const w = sdWire(A, B), p = w.at(0), m = w.at(.5), vert = Math.abs(B.x-A.x) < Math.abs(B.y-A.y)*.6;
+      h += `<path class="sd-flow" d="${w.d}" marker-end="url(#ar-ah)"/>`;
+      h += `<g class="sd-work" id="ar-chip" transform="translate(${animate?p.x:m.x},${animate?p.y:m.y})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
+      if(animate) h += `<circle class="sd-dot rig-pkt" id="ar-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
+      fly = w;
+    } else if(st.msg) h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-48})">${sdTag(st.msg, 0)}</g>`;
   }
   h += `</svg>`;
   const flowMs = cur ? sdTotal(S, cur[1]+1) : 0;
   const badge = evoT ? `<div class="sd-whole ar-badge-evo">${esc(evoT)}</div>` : risk ? `<div class="sd-whole">${risk.kind==='failure' ? 'Failure' : 'Bottleneck'}: ${esc(sdLabel(risk.node))}</div>` : `<div class="sd-whole">The whole architecture</div>`;
-  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}</div><div class="sd-note ar-note" id="ar-note"${ar.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${cur ? `<b>${sdMsFmt(flowMs)}</b> into this flow` : `${P.node.length} parts, ${P.edge.length} links`}</div>${badge}<p class="sd-hint">Click any part to inspect it: what it does, who it talks to, and what happens if it fails.</p>`;
+  c.innerHTML = `<div class="sd-stage">${h}</div><div class="sd-note ar-note" id="ar-note"${ar.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${cur ? `<b>${sdMsFmt(flowMs)}</b> into this flow` : `${P.node.length} parts, ${P.edge.length} links`}</div>${badge}<p class="sd-hint">Click any part to inspect it: what it does, who it talks to, and what happens if it fails.</p>`;
   sdFit(c);
-  if(fly) arFly(fly[0], fly[1]);
+  if(fly) arFly(fly);
   if(cur && c.scrollWidth > c.clientWidth + 4){ const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x)/2 / SD_W * c.scrollWidth;
     c.scrollTo({left: Math.max(0, mid - c.clientWidth/2), behavior: animate ? 'smooth' : 'auto'}); }
   c.querySelectorAll('[data-node]').forEach(g=>{ const f = ()=>{ ar.sel = ar.sel===g.dataset.node ? null : g.dataset.node; arDraw(cur, false); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
   if(ar.sel && N[ar.sel]){ $('#ar-note').innerHTML = arNote(P, ar.sel); const x = $('#ar-note-x'); if(x) x.onclick = ()=>{ ar.sel = null; arDraw(cur, false); }; }
 }
-function arFly(p, q){
+function arFly(w){
   const g = $('#ar-pkt'), chip = $('#ar-chip'); if(!g) return;
   const t0 = performance.now(), D = 1100;
-  const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
-    g.setAttribute('cx', p.x+(q.x-p.x)*e); g.setAttribute('cy', p.y+(q.y-p.y)*e);
-    if(chip){ const c = Math.min(e*2, 1)*.5; chip.setAttribute('transform', `translate(${p.x+(q.x-p.x)*c},${p.y+(q.y-p.y)*c})`); }
+  const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
+    g.setAttribute('cx', at.x); g.setAttribute('cy', at.y);
+    if(chip){ const c = w.at(Math.min(e*2, 1)*.5); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
     if(k<1) ar.anim = requestAnimationFrame(tick); else { ar.anim = null; g.classList.add('gone'); } };
   ar.anim = requestAnimationFrame(tick);
 }
@@ -215,7 +215,7 @@ function arTab(){
   } else if(key==='parts'){
     h += `<p class="sd-lead">Every part of the design, what it is responsible for, and who it talks to. Press a part to find it on the board.</p><div class="ar-parts">`
       + P.node.map(n=>{ const nb = P.edge.filter(e=>e.includes(n.id)).map(([a,b])=> a===n.id ? b : a);
-        return `<button type="button" class="ar-part${ar.sel===n.id?' on':''}" data-arsel="${n.id}"><span class="ar-part-h"><span class="sd-cico k-${esc(n.kind)}" aria-hidden="true"><svg class="sd-art" viewBox="0 0 64 64">${SD_ART[n.kind]||SD_ART.service}</svg></span><span><b>${esc(n.label)}</b><span class="ar-part-k">${esc(SD_KIND[n.kind]||n.kind)}</span></span></span><span class="ar-part-p">${sdFmt(n.note||'')}</span>${n.tools ? `<span class="ar-part-t"><b>Real tools:</b> ${esc(n.tools)}</span>` : ''}${nb.length ? `<span class="ar-part-t"><b>Talks to:</b> ${nb.map(o=>esc(N[o].label)).join(', ')}</span>` : ''}</button>`; }).join('') + `</div>`;
+        return `<button type="button" class="ar-part${ar.sel===n.id?' on':''}" data-arsel="${n.id}"><span class="ar-part-h"><span class="sd-cico k-${esc(n.kind)}" aria-hidden="true">${sdIcon(n.kind)}</span><span><b>${esc(n.label)}</b><span class="ar-part-k">${esc(SD_KIND[n.kind]||n.kind)}</span></span></span><span class="ar-part-p">${sdFmt(n.note||'')}</span>${n.tools ? `<span class="ar-part-t"><b>Real tools:</b> ${esc(n.tools)}</span>` : ''}${nb.length ? `<span class="ar-part-t"><b>Talks to:</b> ${nb.map(o=>esc(N[o].label)).join(', ')}</span>` : ''}</button>`; }).join('') + `</div>`;
     h += `<h3 class="desc-h">How the parts communicate</h3><p class="sd-mini">Each connection on the board, the way it talks, and what the scenarios sent across it.</p><div class="sd-tbl-wrap"><table class="sd-tbl ar-links"><thead><tr><th>Between</th><th>How</th><th>What crosses it</th></tr></thead><tbody>`
       + P.edge.map(([a,b])=>{ const [how, why] = arStyle(N, a, b), t = arTraffic(P, a, b), msgs = [...t.fw.map(m=>'→ '+m), ...t.bw.map(m=>'← '+m)].slice(0,4);
         return `<tr><th scope="row">${esc(N[a].label)} <span class="ar-dash">and</span> ${esc(N[b].label)}</th><td><b>${how}</b><span class="ar-how">${why}</span></td><td>${msgs.length ? msgs.map(m=>`<code>${esc(m)}</code>`).join(' ') : '<span class="ar-how">set up but not used in these scenarios</span>'}</td></tr>`; }).join('') + `</tbody></table></div>`;
