@@ -18,18 +18,10 @@ function setLang(lg, animate=true){
 }
 document.querySelectorAll('.tab[data-lang]').forEach(t=> t.onclick = ()=> setLang(t.dataset.lang));
 
-if(lang!=='py' && lang!=='java') lang = 'py';
-setLang(lang, false);
-setMode('home');
 /* Day and dark mode: day by default, the choice is remembered. */
 function setTheme(t){ document.documentElement.dataset.theme = t; store.set('lr.theme', t);
   const b = $('#theme-btn'), next = t==='dark' ? 'day' : 'dark';
   b.setAttribute('aria-label', 'Switch to '+next+' mode'); b.title = 'Switch to '+next+' mode'; }
-setTheme(document.documentElement.dataset.theme==='dark' ? 'dark' : 'light');
 $('#theme-btn').onclick = ()=> setTheme(document.documentElement.dataset.theme==='dark' ? 'light' : 'dark');
-renderAcct();
-Auth.init();
-{ const m = location.hash.match(/^#\/(login|signup)$/); if(m) openAuth(m[1]); }
-setView(0,false);
 let wasNarrow = matchMedia('(max-width:760px)').matches;
 window.addEventListener('resize', ()=>{ const v=$('#views'); v.scrollLeft = viewIdx*v.clientWidth; const n = matchMedia('(max-width:760px)').matches; if(n!==wasNarrow){ wasNarrow=n; render(false); } });

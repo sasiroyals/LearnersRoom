@@ -29,7 +29,7 @@ function renderOutline(){
   $('#outline').querySelectorAll('[data-lesson]').forEach(ls=> ls.onclick = ()=>{ openLesson(ls.dataset.lesson); if(innerWidth<=980) setOutline(false); });
   const ct = C.find(t=>t.n===curT);
   $('#crumbs').textContent = `${L[lang].name} › ${ct ? ct.n+' '+ct.t : ''}`;
-  $('#trophy-count').textContent = ['py','java'].reduce((c,lg)=>c + ALL_LESSONS[lg].filter(id=>hasTrophy(lg,id)).length, 0);
+  /* lesson completions are counted on the home page and in My Plan; the header no longer shows trophies */
 }
 /* The lesson list is always shown on wide screens. On narrow screens it slides out:
    tapping the Lessons tab again opens and closes it. */

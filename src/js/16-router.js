@@ -9,6 +9,7 @@
 let routing = false;
 function routeNow(){
   if(mode==='home') return '#/';
+  if(PAGES[mode]) return '#/' + mode + (PAGES[mode].route ? PAGES[mode].route() : '');
   if(mode==='lesson') return '#/learn/' + lang + (co.view==='lesson' && co.id ? '/' + co.id : '');
   if(mode==='practice'){
     if(pr.view==='list') return '#/practice/' + lang;
@@ -33,12 +34,16 @@ function routeApply(h){
     } else if((m = h.match(/^#\/practice\/(py|java)(?:\/(.+))?$/))){
       if(lang!==m[1]) setLang(m[1]);
       if(m[2] && PROB_BY_ID[m[2]]) openProblem(m[2]);
+      else if(m[2]==='editor' && !pr.sel[lang]){ prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}); }
       else { pr.view = m[2]==='editor' ? 'play' : 'list'; setMode('practice'); }
     } else if((m = h.match(/^#\/system-design(?:\/(.+))?$/))){
       const x = m[1] || '';
       if(mode!=='design') setMode('design');
       if(SD_CONCEPTS[x] || SD_PROBLEMS[x]){ if(!(sd.view==='prob' && sd.id===x)) sdOpen(x); }
       else { sd.cat = x==='problems' ? 'problems' : 'concepts'; sd.view = 'list'; renderDesign(); }
+    } else if((m = h.match(/^#\/([a-z]+)(?:\/(.+))?$/)) && PAGES[m[1]]){
+      if(mode!==m[1]) setMode(m[1]);
+      if(PAGES[m[1]].open) PAGES[m[1]].open(m[2] || '');
     } else if(!/^#\/(login|signup)$/.test(h) && mode!=='home') setMode('home');
   } finally { routing = false; }
 }
@@ -47,6 +52,3 @@ function routeApply(h){
   if(name==='setMode') setMode = wrapped; else if(name==='renderCourse') renderCourse = wrapped; else if(name==='renderPractice') renderPractice = wrapped; else renderDesign = wrapped;
 });
 window.addEventListener('popstate', ()=> routeApply(location.hash));
-/* open the page the address names, then keep the address tidy */
-if(location.hash && !/^#\/(login|signup)?$/.test(location.hash)) routeApply(location.hash);
-{ const h = routeNow(); if(h && h!=='#/' && h!==location.hash) history.replaceState(null, '', h); }
