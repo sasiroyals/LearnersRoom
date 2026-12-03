@@ -90,9 +90,11 @@ function renderDesign(){
     <p class="pset-sub">${sdIsC()
       ? 'Start with the basics. Each concept is a short lesson in chapters: watch requests move through the parts one step at a time, guess what happens next, then check yourself.'
       : 'Interview problems, each with a live simulation of requests moving through the system, and a walkthrough of how to answer: requirements, entities and API, the high-level design, deep dives, and what to say at each step.'}</p></div>
-    ${tabs}</div>` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
+    ${tabs}</div><div class="pset-ways"><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build your own system, send it traffic, run a flash sale</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-drills"><span><b>Architecture challenge</b><span>Choose designs, estimate capacity, find the bottleneck</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
   root.querySelectorAll('[data-cat]').forEach(b=> b.onclick = ()=>{ sd.cat = b.dataset.cat; store.set('lr.sd.cat', sd.cat); renderDesign(); });
   root.querySelectorAll('[data-sd]:not([disabled])').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.sd));
+  $('#sd-build').onclick = ()=> setMode('build');
+  $('#sd-drills').onclick = ()=> drStart('arch');
 }
 function sdProblemList(){
   const built = SD_CATALOG.filter(c=>SD_PROBLEMS[c.id]).length;

@@ -1,0 +1,289 @@
+/* 24-build.js: the architecture playground, a sandbox at #/build.
+   Add parts from the palette, drag them around, connect them, size them, then send traffic through and watch
+   throughput, errors, p50/p95/p99, utilisation, cache hits, database connections, queue depth and cost.
+   Scenarios replay a story over time (a flash sale from 1k to 50k requests a second, a cold cache, a dead
+   database primary, a lost zone), and a review lists what would break and why.
+   The numbers come from RigModel (17-rig.js): stated teaching assumptions, not benchmarks. The page says so. */
+
+const BD_W = 1000, BD_H = 560;
+const BD_PALETTE = ['dns','cdn','firewall','lb','gateway','web','app','worker','cache','sql','nosql','queue','kafka','blob'];
+const BD_PRESETS = {
+  starter:{name:'Three tiers', note:'Users, a load balancer, app servers and one database.', nodes:[
+    {id:'users', kind:'client', x:80, y:280, label:'Users'}, {id:'lb', kind:'lb', x:270, y:280}, {id:'app', kind:'app', x:470, y:280, n:3}, {id:'db', kind:'sql', x:700, y:280}],
+    edges:[['users','lb'],['lb','app'],['app','db']], rps:2000},
+  cached:{name:'Read-heavy with a cache', note:'A CDN for static files, Redis in front of Postgres, two read replicas.', nodes:[
+    {id:'users', kind:'client', x:70, y:280, label:'Users'}, {id:'cdn', kind:'cdn', x:220, y:280, hit:.6}, {id:'lb', kind:'lb', x:370, y:280}, {id:'app', kind:'app', x:540, y:280, n:6},
+    {id:'cache', kind:'cache', x:720, y:160, hit:.9}, {id:'db', kind:'sql', x:870, y:330, replicas:2}],
+    edges:[['users','cdn'],['cdn','lb'],['lb','app'],['app','cache'],['cache','db']], rps:8000},
+  async:{name:'Async jobs', note:'Writes become jobs on a queue; workers drain it at their own pace.', nodes:[
+    {id:'users', kind:'client', x:70, y:280, label:'Users'}, {id:'gw', kind:'gateway', x:230, y:280}, {id:'app', kind:'app', x:400, y:280, n:4}, {id:'q', kind:'queue', x:590, y:170},
+    {id:'wk', kind:'worker', x:770, y:170, n:4}, {id:'db', kind:'sql', x:770, y:390}],
+    edges:[['users','gw'],['gw','app'],['app','q'],['q','wk'],['wk','db'],['app','db']], rps:3000, reads:.5},
+  blank:{name:'Empty', note:'Just the users. Add parts from the left.', nodes:[{id:'users', kind:'client', x:90, y:280, label:'Users'}], edges:[], rps:1000},
+};
+const BD_SCENARIOS = {
+  flash:{name:'Flash sale', line:'Traffic climbs from 1k to 50k requests a second over 40 seconds, holds for 20, then falls back.', secs:70,
+    at(t, B){ B.rps = t < 5 ? 1000 : t < 45 ? 1000 * Math.pow(50, (t - 5)/40) : t < 65 ? 50000 : 50000 - (t - 65)/5*49000; }},
+  cold:{name:'Cold cache', line:'Every cache restarts empty. The hit rate climbs back as hot keys are stored again.', secs:40,
+    at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='cache' || n.kind==='cdn'){ n._hit = n._hit==null ? (n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit) : n._hit; n.hit = n._hit * (1 - Math.exp(-t/8)); } }); },
+    end(B){ B.nodes.forEach(n=>{ if(n._hit!=null){ n.hit = n._hit; delete n._hit; } }); }},
+  dbdown:{name:'Database primary fails', line:'The primary dies at 5 s. With a replica, it is promoted after 15 s; without one, it stays down until 35 s.', secs:45,
+    at(t, B){ const db = B.nodes.find(n=> n.kind==='sql'); if(!db) return; const back = db.replicas ? 20 : 35; db.down = t >= 5 && t < back ? (db.n || 1) : 0; if(t >= back && db.replicas && !db._promoted){ db._promoted = 1; db.replicas -= 1; } },
+    end(B){ B.nodes.forEach(n=>{ if(n.kind==='sql'){ n.down = 0; if(n._promoted){ n.replicas = (n.replicas || 0) + 1; delete n._promoted; } } }); }},
+  zone:{name:'Lose a zone', line:'At 5 s, a third of every server group goes down for 25 seconds. Parts with a single instance are lost entirely if they were in that zone.', secs:40,
+    at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
+    end(B){ B.nodes.forEach(n=> n.down = 0); }},
+};
+const bd = { R:null, sel:null, connect:false, B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
+function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
+function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
+function bdSave(){ const B = bd.B; store.set('lr.build', JSON.stringify({nodes:B.nodes.map(n=>{ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; return c; }), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
+function bdStop(){ clearInterval(bd.timer); bd.timer = 0; if(bd.R) Rig.stop(bd.R); bd.R = null; }
+
+/* ---------- the model, over time ---------- */
+function bdSolve(){
+  const B = bd.B;
+  const M = RigModel.solve({nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads});
+  /* queues: what arrives faster than the consumers can take piles up; the depth is kept between ticks */
+  B.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(q=>{
+    const inflow = M.node[q.id].offered, cons = B.edges.filter(e=> e[0]===q.id).map(e=> B.nodes.find(n=> n.id===e[1])).filter(Boolean);
+    const cap = cons.reduce((s, c)=> s + (c.cap || RIG_KINDS[c.kind].cap) * Math.max(0, (c.n || 1) - (c.down || 0)), 0);
+    q.depth = Math.max(0, (q.depth || 0) + (inflow - cap) * .25);
+    M.node[q.id].depth = q.depth; M.node[q.id].drain = cap;
+  });
+  /* database connections by Little's law: queries in flight = arrival rate × time inside; each instance has a pool of 100 */
+  B.nodes.filter(n=> n.kind==='sql' || n.kind==='nosql').forEach(d=>{ const r = M.node[d.id]; r.conns = (r.offered - r.failed) * (r.wait || 0)/1000; r.pool = 100 * Math.max(1, (d.n || 1)) * (1 + (d.replicas || 0)) * (d.shards || 1); });
+  bd.M = M; return M;
+}
+function bdTick(){
+  const B = bd.B;
+  if(bd.scen){ const S = BD_SCENARIOS[bd.scen]; bd.t += .25 * bd.speed; S.at(bd.t, B); if(bd.t >= S.secs){ if(S.end) S.end(B); B.rps = B.rpsBase; bd.scen = null; bdControls(); toast(`${S.name} finished. The review below covers what happened.`); } }
+  const M = bdSolve();
+  bd.hist.push({t:bd.t, rps:B.rps, err:M.errPct, p95:M.p95}); if(bd.hist.length > 400) bd.hist.shift();
+  if(bd.R){ Rig.paint(bd.R, M); }
+  bdNums(M); bdChart(); bdNodeBars(M);
+  if(bd.scen) bdScenBar();
+}
+
+/* ---------- the page ---------- */
+function renderBuild(){
+  const box = $('#build'); if(!box) return;
+  bdStop();
+  if(!bd.B){ bd.B = bdLoad() || bdPreset('starter'); if(bd.B.reads==null) bd.B.reads = .9; }
+  bd.B.rpsBase = bd.B.rpsBase || bd.B.rps;
+  box.innerHTML = `<div class="bd-in"><header class="bd-head"><div><p class="al-eye">System design</p><h1>Architecture playground</h1>
+      <p class="bd-lede">Build a system, then send it traffic. Click a part to size it; connect parts to route requests; run a scenario to see what breaks.</p></div>
+      <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P])=> `<option value="${k}">${esc(P.name)}</option>`).join('')}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>
+    <div class="bd-grid">
+      <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><div class="bd-pal-in">${BD_PALETTE.map(k=> `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc(RIG_KINDS[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH[k]}</svg><span>${esc(RIG_KINDS[k].name)}</span></button>`).join('')}</div></aside>
+      <section class="bd-stage" aria-label="Your design">
+        <div class="bd-tool"><button type="button" class="btn sm" id="bd-connect" aria-pressed="false">Connect</button><span class="bd-hint" id="bd-hint">Drag parts to move them. Select one and press Connect, then click where its requests go.</span></div>
+        <div class="bd-rig" id="bd-rig"></div>
+        <div class="bd-traffic" id="bd-traffic"></div>
+      </section>
+      <aside class="bd-side" id="bd-side" aria-label="Selected part"></aside>
+    </div>
+    <section class="bd-out" aria-label="Results">
+      <div class="bd-nums" id="bd-nums"></div>
+      <div class="bd-two"><div class="bd-panel"><h3>Over time</h3><div id="bd-chart" class="bd-chart"></div></div><div class="bd-panel"><h3>Each part</h3><div id="bd-bars" class="bd-bars"></div></div></div>
+      <div class="bd-panel bd-review"><div class="bd-rh"><h3>Review</h3><button type="button" class="btn sm" id="bd-review">Review my design</button></div><div id="bd-rev"><p class="bd-muted">Press Review for a check of single points of failure, overloaded parts, latency, wasted capacity and cost, at the current traffic.</p></div></div>
+      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
+    </section></div>`;
+  bdMount(); bdControls(); bdSide(); bdTick();
+  $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bd.B = bdPreset(k); bd.B.rpsBase = bd.B.rps; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
+  $('#bd-connect').onclick = ()=>{ if(!bd.sel){ toast('Select the part the requests come from first.'); return; } bd.connect = !bd.connect; bdConnectUI(); };
+  $('#bd-review').onclick = ()=> bdReview();
+  box.querySelectorAll('[data-add]').forEach(b=>{
+    b.onclick = ()=> bdAdd(b.dataset.add);
+    b.ondragstart = e=>{ try{ e.dataTransfer.setData('text/plain', 'add:' + b.dataset.add); }catch(x){} };
+  });
+  const rig = $('#bd-rig');
+  rig.ondragover = e=> e.preventDefault();
+  rig.ondrop = e=>{ e.preventDefault(); let d = ''; try{ d = e.dataTransfer.getData('text/plain'); }catch(x){} if(d.startsWith('add:')){ const p = Rig.toSvg(bd.R, e.clientX, e.clientY); bdAdd(d.slice(4), p.x, p.y); } };
+  bd.timer = setInterval(bdTick, 250);
+}
+function bdMount(){
+  const B = bd.B;
+  if(bd.R) Rig.stop(bd.R);
+  bd.R = Rig.mount($('#bd-rig'), {id:'bd', w:BD_W, h:BD_H, label:'Your design', nodes:B.nodes, edges:B.edges, editing:true, fullEl:$('#build .bd-stage'), onNode:(id)=> bdPick(id)});
+  bdDragBind();
+  bdMarkSel();
+  if(bd.M) Rig.paint(bd.R, bd.M);
+}
+function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel)); }
+function bdDragBind(){
+  const R = bd.R;
+  R.gN.querySelectorAll('.rig-n').forEach(g=>{
+    g.addEventListener('pointerdown', e=>{
+      if(e.button!==0) return;
+      const n = bd.B.nodes.find(x=> x.id===g.dataset.id), p = Rig.toSvg(R, e.clientX, e.clientY);
+      bd.drag = {n, g, dx:p.x - n.x, dy:p.y - n.y, x0:e.clientX, y0:e.clientY, moved:false};
+      g.setPointerCapture && g.setPointerCapture(e.pointerId);
+    });
+    g.addEventListener('pointermove', e=>{
+      const D = bd.drag; if(!D || D.g!==g) return;
+      if(!D.moved && Math.abs(e.clientX - D.x0) + Math.abs(e.clientY - D.y0) < 5) return;
+      D.moved = true; Rig.tipHide(R);
+      const p = Rig.toSvg(R, e.clientX, e.clientY);
+      D.n.x = Math.round(Math.max(40, Math.min(BD_W - 40, p.x - D.dx))); D.n.y = Math.round(Math.max(40, Math.min(BD_H - 70, p.y - D.dy)));
+      g.setAttribute('transform', `translate(${D.n.x},${D.n.y})`);
+      Object.entries(R.wires).forEach(([k, w])=>{ const [a, b] = k.split('>'); if(a===D.n.id || b===D.n.id){ const d = Rig.path(R.byId[a], R.byId[b]); w.querySelectorAll('path').forEach(pp=> pp.setAttribute('d', d)); } });
+    });
+    g.addEventListener('pointerup', ()=>{ const D = bd.drag; bd.drag = null; if(D && D.moved){ R.moved = true; setTimeout(()=> R.moved = false, 0); bdSave(); Rig.draw(R); bdDragBind(); bdMarkSel(); } });
+    g.addEventListener('keydown', e=>{
+      const n = bd.B.nodes.find(x=> x.id===g.dataset.id); const mv = {ArrowLeft:[-20, 0], ArrowRight:[20, 0], ArrowUp:[0, -20], ArrowDown:[0, 20]}[e.key];
+      if(mv && e.altKey){ e.preventDefault(); n.x = Math.max(40, Math.min(BD_W - 40, n.x + mv[0])); n.y = Math.max(40, Math.min(BD_H - 70, n.y + mv[1])); bdSave(); Rig.draw(R); bdDragBind(); bdMarkSel(); const ng = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(n.id)}"]`); if(ng) ng.focus(); }
+      else if((e.key==='Delete' || e.key==='Backspace') && n.kind!=='client'){ e.preventDefault(); bdRemove(n.id); }
+    });
+  });
+}
+function bdPick(id){
+  if(bd.connect && bd.sel && id!==bd.sel){ bdLink(bd.sel, id); return; }
+  bd.sel = bd.sel===id && !bd.connect ? null : id; bd.connect = false; bdConnectUI(); bdMarkSel(); bdSide();
+}
+function bdConnectUI(){
+  const b = $('#bd-connect'); if(!b) return;
+  b.setAttribute('aria-pressed', bd.connect); b.classList.toggle('on', bd.connect);
+  const n = bd.sel && bd.B.nodes.find(x=> x.id===bd.sel);
+  $('#bd-hint').textContent = bd.connect ? `Click the part that requests from ${n ? (n.label || RIG_KINDS[n.kind].name) : 'it'} should go to. Press Connect again to stop.` : 'Drag parts to move them (Alt + arrow keys work too). Select one and press Connect, then click where its requests go.';
+  $('#bd-rig').classList.toggle('connecting', bd.connect);
+}
+function bdReach(from, to){ const seen = new Set(), st = [from]; while(st.length){ const x = st.pop(); if(x===to) return true; if(seen.has(x)) continue; seen.add(x); bd.B.edges.forEach(([a, b])=>{ if(a===x) st.push(b); }); } return false; }
+function bdLink(a, b){
+  const B = bd.B, nb = B.nodes.find(x=> x.id===b);
+  if(nb.kind==='client'){ toast('Requests start at the users; nothing sends requests to them.'); return; }
+  if(B.edges.some(([x, y])=> x===a && y===b)){ toast('Those two are already connected.'); return; }
+  if(bdReach(b, a)){ toast('That would send requests round in a circle.'); return; }
+  B.edges.push([a, b]); bdSave(); Rig.draw(bd.R); bdDragBind(); bdMarkSel(); bdSide(); bdTick();
+}
+function bdAdd(kind, x, y){
+  const B = bd.B, id = kind + '-' + Math.random().toString(36).slice(2, 6);
+  if(x==null){ /* first free spot on a loose grid, left to right */
+    outer: for(let gx = 120; gx < BD_W - 40; gx += 150) for(let gy = 100; gy < BD_H - 60; gy += 130){ if(!B.nodes.some(n=> Math.abs(n.x - gx) < 90 && Math.abs(n.y - gy) < 90)){ x = gx; y = gy; break outer; } }
+    if(x==null){ x = BD_W/2; y = BD_H/2; }
+  }
+  const n = {id, kind, x:Math.round(x), y:Math.round(y)};
+  if(kind==='app' || kind==='web' || kind==='worker') n.n = 2;
+  B.nodes.push(n);
+  if(bd.sel && !bdReach(id, bd.sel) && B.nodes.find(x=> x.id===bd.sel).kind!=='blob'){ B.edges.push([bd.sel, id]); }
+  bd.sel = id; bdSave(); Rig.draw(bd.R); bdDragBind(); bdMarkSel(); bdSide(); bdTick();
+  const g = bd.R.gN.querySelector(`.rig-n[data-id="${id}"]`); if(g) g.focus({preventScroll:true});
+}
+function bdRemove(id){
+  const B = bd.B; B.nodes = B.nodes.filter(n=> n.id!==id); B.edges = B.edges.filter(([a, b])=> a!==id && b!==id);
+  bd.R.o.nodes = B.nodes; bd.R.o.edges = B.edges;
+  if(bd.sel===id) bd.sel = null; bdSave(); Rig.draw(bd.R); bdDragBind(); bdSide(); bdTick();
+}
+function bdSide(){
+  const box = $('#bd-side'), B = bd.B; if(!box) return;
+  bd.R.o.nodes = B.nodes; bd.R.o.edges = B.edges;
+  const n = bd.sel && B.nodes.find(x=> x.id===bd.sel);
+  if(!n){ box.innerHTML = `<h2>Nothing selected</h2><p class="bd-muted">Click a part in the design to size it, connect it or remove it.</p><p class="bd-muted">Every request starts at <b>Users</b>. A part with no wire into it gets no traffic.</p>`; return; }
+  const K = RIG_KINDS[n.kind], outs = B.edges.filter(e=> e[0]===n.id), ins = B.edges.filter(e=> e[1]===n.id), nm = id=>{ const x = B.nodes.find(y=> y.id===id); return x ? (x.label || RIG_KINDS[x.kind].name) : id; };
+  const range = (k, label, min, max, val, fmt)=> `<label class="bd-f"><span>${esc(label)}<b id="bd-v-${k}">${esc(fmt(val))}</b></span><input type="range" data-set="${k}" min="${min}" max="${max}" value="${val}"></label>`;
+  let f = '';
+  if(n.kind!=='client'){
+    f += range('n', 'Instances', 1, 40, n.n || 1, v=> String(v));
+    if(n.kind==='cache' || n.kind==='cdn') f += range('hit', 'Hit rate for reads', 0, 99, Math.round((n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit)*100), v=> v + '%');
+    if(n.kind==='sql') f += range('replicas', 'Read replicas', 0, 6, n.replicas || 0, v=> String(v));
+    if(n.kind==='sql' || n.kind==='nosql') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));
+  }
+  box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH[n.kind]}</svg><div><h2>${esc(n.label || K.name)}</h2><span>${esc(K.name)}</span></div></div>
+    <p class="bd-help">${esc(K.help)}</p>
+    ${n.kind!=='client' ? `<dl class="bd-facts"><div><dt>Each instance</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s</dd></div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
+    ${f}
+    <div class="bd-wires"><h3>Sends requests to</h3>${outs.length ? `<ul>${outs.map(([a, b])=> `<li>${esc(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(b))}">×</button></li>`).join('')}</ul>` : '<p class="bd-muted">Nothing yet.</p>'}
+      <label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && x.kind!=='client' && !outs.some(e=> e[1]===x.id) && !bdReach(x.id, n.id)).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>
+      ${n.kind==='client' ? '' : `<h3>Gets requests from</h3>${ins.length ? `<ul>${ins.map(([a, b])=> `<li>${esc(nm(a))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(a))}">×</button></li>`).join('')}</ul>` : '<p class="bd-warn">Nothing sends requests here yet.</p>'}
+      <label class="bd-f"><span>Receive from</span><select id="bd-from"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && !ins.some(e=> e[0]===x.id) && !bdReach(n.id, x.id)).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>`}</div>
+    ${n.kind!=='client' ? `<div class="bd-act"><button type="button" class="btn sm" id="bd-kill">${(n.down || 0) >= (n.n || 1) ? 'Bring it back' : 'Kill one instance'}</button><button type="button" class="btn sm bd-del" id="bd-del">Remove</button></div>` : ''}`;
+  box.querySelectorAll('[data-set]').forEach(r=> r.oninput = ()=>{
+    const k = r.dataset.set, v = +r.value;
+    if(k==='hit') n.hit = v/100; else n[k] = v;
+    if(k==='n') bdRedrawSoon();
+    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : String(v); bdSave(); bdTick();
+  });
+  box.querySelectorAll('[data-unlink]').forEach(b=> b.onclick = ()=>{ const [a, c] = b.dataset.unlink.split('>'); B.edges = B.edges.filter(e=> !(e[0]===a && e[1]===c)); bdSave(); bd.R.o.edges = B.edges; Rig.draw(bd.R); bdDragBind(); bdMarkSel(); bdSide(); bdTick(); });
+  const to = $('#bd-to'); if(to) to.onchange = ()=>{ if(to.value) bdLink(n.id, to.value); };
+  const fr = $('#bd-from'); if(fr) fr.onchange = ()=>{ if(fr.value) bdLink(fr.value, n.id); };
+  const k = $('#bd-kill'); if(k) k.onclick = ()=>{ n.down = (n.down || 0) >= (n.n || 1) ? 0 : (n.down || 0) + 1; bdTick(); bdSide(); };
+  const d = $('#bd-del'); if(d) d.onclick = ()=> bdRemove(n.id);
+}
+let bdRT = 0;
+function bdRedrawSoon(){ clearTimeout(bdRT); bdRT = setTimeout(()=>{ if(bd.R){ Rig.draw(bd.R); bdDragBind(); bdMarkSel(); } }, 120); }
+function bdControls(){
+  const box = $('#bd-traffic'), B = bd.B; if(!box) return;
+  const lg = v=> Math.round(Math.log10(v)*100), un = x=> Math.round(Math.pow(10, x/100)/100)*100;
+  box.innerHTML = `<label class="bd-f bd-rps"><span>Traffic<b id="bd-rps-v">${rigFmt.rps(B.rps)}/s</b></span><input type="range" id="bd-rps" min="${lg(100)}" max="${lg(200000)}" value="${lg(B.rps)}" ${bd.scen ? 'disabled' : ''}></label>
+    <div class="bd-f"><span id="bd-rd-l">Reads</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-rd-l">${[[.5,'50%'],[.9,'90%'],[.99,'99%']].map(([v, l])=> `<button type="button" role="radio" data-reads="${v}" aria-checked="${B.reads===v}" aria-selected="${B.reads===v}">${l}</button>`).join('')}</div></div>
+    <div class="bd-scen"><span>Scenario</span>${Object.entries(BD_SCENARIOS).map(([k, S])=> `<button type="button" class="btn sm${bd.scen===k ? ' on' : ''}" data-scen="${k}" title="${esc(S.line)}">${esc(S.name)}</button>`).join('')}${bd.scen ? '<button type="button" class="btn sm" id="bd-stop">Stop</button>' : ''}</div>
+    <div class="bd-scenbar" id="bd-scenbar" ${bd.scen ? '' : 'hidden'}></div>`;
+  $('#bd-rps').oninput = e=>{ B.rps = B.rpsBase = Math.max(100, un(+e.target.value)); $('#bd-rps-v').textContent = rigFmt.rps(B.rps) + '/s'; bdSave(); };
+  box.querySelectorAll('[data-reads]').forEach(b=> b.onclick = ()=>{ B.reads = +b.dataset.reads; bdSave(); bdControls(); });
+  box.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=>{ const S0 = bd.scen && BD_SCENARIOS[bd.scen]; if(S0 && S0.end) S0.end(B); bd.scen = b.dataset.scen; bd.t = 0; bd.hist = []; B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.depth = 0; }); bdControls(); });
+  const st = $('#bd-stop'); if(st) st.onclick = ()=>{ const S = BD_SCENARIOS[bd.scen]; if(S.end) S.end(B); bd.scen = null; B.rps = B.rpsBase; bdControls(); };
+  if(bd.scen) bdScenBar();
+}
+function bdScenBar(){ const el = $('#bd-scenbar'), S = BD_SCENARIOS[bd.scen]; if(!el || !S) return; el.hidden = false; el.innerHTML = `<b>${esc(S.name)}</b><span>${esc(S.line)}</span><i style="--w:${Math.min(100, bd.t/S.secs*100).toFixed(1)}%"></i><em>${Math.floor(bd.t)} s of ${S.secs} s · ${rigFmt.rps(bd.B.rps)}/s</em>`; }
+function bdNums(M){
+  const el = $('#bd-nums'); if(!el) return;
+  const B = bd.B, caches = B.nodes.filter(n=> n.kind==='cache' || n.kind==='cdn'), dbs = B.nodes.filter(n=> n.kind==='sql' || n.kind==='nosql'), qs = B.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka');
+  const hits = caches.reduce((s, n)=> s + (M.node[n.id].hits || 0), 0), reads = B.rps * B.reads;
+  const conns = dbs.reduce((s, n)=> s + (M.node[n.id].conns || 0), 0), pool = dbs.reduce((s, n)=> s + (M.node[n.id].pool || 0), 0);
+  const depth = qs.reduce((s, n)=> s + (n.depth || 0), 0);
+  const cell = (k, v, c='')=> `<div class="bd-num ${c}"><span>${esc(k)}</span><b>${v}</b></div>`;
+  el.innerHTML = cell('Served', rigFmt.rps(M.ok) + '/s') + cell('Failed', rigFmt.pct(M.errPct), M.errPct >= 1 ? 'bad' : M.errPct > 0 ? 'warn' : '') +
+    cell('p50', rigFmt.ms(M.p50)) + cell('p95', rigFmt.ms(M.p95), M.p95 > 500 ? 'bad' : M.p95 > 200 ? 'warn' : '') + cell('p99', rigFmt.ms(M.p99), M.p99 > 1000 ? 'bad' : M.p99 > 400 ? 'warn' : '') +
+    cell('Cache hits', caches.length ? rigFmt.pct(reads ? Math.min(100, hits/reads*100) : 0) : 'no cache') +
+    cell('DB connections', dbs.length ? `${Math.round(conns)} / ${pool}` : 'no database', dbs.length && conns > pool ? 'bad' : dbs.length && conns > pool*.8 ? 'warn' : '') +
+    cell('Queue depth', qs.length ? Math.round(depth).toLocaleString('en-US') : 'no queue', depth > 10000 ? 'bad' : depth > 1000 ? 'warn' : '') +
+    cell('Cost', rigFmt.usd(M.cost) + '/mo');
+}
+function bdChart(){
+  const el = $('#bd-chart'); if(!el) return;
+  const H = bd.hist.slice(-160); if(H.length < 2){ el.innerHTML = '<p class="bd-muted">Collecting…</p>'; return; }
+  const W = 560, Ht = 150, n = H.length, x = i=> 30 + i*(W - 40)/(160 - 1);
+  const maxP = Math.max(300, ...H.map(h=> Math.min(3000, h.p95))), maxR = Math.max(1000, ...H.map(h=> h.rps));
+  const line = (f, max)=> H.map((h, i)=> (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + (Ht - 18 - Math.min(1, f(h)/max)*(Ht - 30)).toFixed(1)).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Traffic, p95 and failures over time">
+    <path class="bd-c-rps" d="${line(h=> h.rps, maxR)}"/><path class="bd-c-p95" d="${line(h=> Math.min(3000, h.p95), maxP)}"/><path class="bd-c-err" d="${line(h=> h.err, 100)}"/>
+    <line class="bd-c-ax" x1="30" x2="${W - 10}" y1="${Ht - 18}" y2="${Ht - 18}"/></svg>
+    <p class="bd-leg"><span class="rps"></span>traffic (up to ${rigFmt.rps(maxR)}/s) <span class="p95"></span>p95 (up to ${rigFmt.ms(maxP)}) <span class="err"></span>failed (0–100%)</p>`;
+}
+function bdNodeBars(M){
+  const el = $('#bd-bars'); if(!el) return;
+  el.innerHTML = bd.B.nodes.filter(n=> n.kind!=='client').map(n=>{ const r = M.node[n.id], u = r.util || 0, st = rigState(u, (n.n || 1) - (n.down || 0) <= 0);
+    return `<button type="button" class="bd-bar s-${st}" data-pick="${n.id}"><span>${esc(n.label || RIG_KINDS[n.kind].name)}${(n.n || 1) > 1 ? ` ×${n.n}` : ''}</span><i style="--w:${Math.min(100, u*100).toFixed(1)}%"></i><b>${(n.down || 0) >= (n.n || 1) ? 'down' : rigFmt.pct(Math.min(999, u*100))}</b></button>`; }).join('') || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
+  el.querySelectorAll('[data-pick]').forEach(b=> b.onclick = ()=>{ bd.sel = b.dataset.pick; bd.connect = false; bdConnectUI(); bdMarkSel(); bdSide(); });
+}
+/* ---------- the review: rules over the solved model, each with the reason ---------- */
+function bdReview(){
+  const B = bd.B, M = bdSolve(), out = [], nm = n=> n.label || RIG_KINDS[n.kind].name;
+  const fed = new Set(B.edges.map(e=> e[1]));
+  B.nodes.filter(n=> n.kind!=='client' && !fed.has(n.id)).forEach(n=> out.push(['warn', `${nm(n)} gets no traffic`, 'Nothing sends requests to it, so it costs money and does nothing. Connect it or remove it.']));
+  const users = B.nodes.find(n=> n.kind==='client');
+  if(!B.edges.some(e=> e[0]===users.id)) out.push(['bad', 'Users are not connected', 'Connect Users to the first part requests reach, such as a CDN, load balancer or API gateway.']);
+  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
+    out.push(['warn', `${nm(n)} is a single point of failure`, n.kind==='sql' ? 'One database with no replica: if it dies, every write and read fails until it is restored. Add a read replica so one can be promoted.' : `Only one instance. If it dies, everything behind it is cut off. Run at least two${n.kind==='lb' ? ' (managed load balancers do this for you)' : ''}.`]));
+  B.nodes.filter(n=> n.kind!=='client').forEach(n=>{ const u = M.node[n.id].util || 0;
+    if(u > 1) out.push(['bad', `${nm(n)} is overloaded (${Math.round(u*100)}%)`, `It gets ${rigFmt.rps(M.node[n.id].offered)}/s and can serve ${rigFmt.rps(M.node[n.id].offered/u)}/s, so it drops the rest. ${n.kind==='sql' ? 'Add a cache in front for reads, read replicas, or shards for writes.' : 'Add instances, or put a cache or CDN in front so less reaches it.'}`]);
+    else if(u > .85) out.push(['warn', `${nm(n)} is near its limit (${Math.round(u*100)}%)`, 'Waiting time grows fast near 100%: at 90% a request waits about ten times its work. Leave headroom for spikes.']);
+    else if(u < .15 && (n.n || 1) > 2 && M.rps > 0) out.push(['info', `${nm(n)} is mostly idle (${Math.round(u*100)}%)`, `${n.n} instances for this traffic. Fewer would cost ${rigFmt.usd(RIG_KINDS[n.kind].cost*((n.n || 1) - Math.max(2, Math.ceil((n.n || 1)*u/.6))))} a month less, if you keep two for safety.`]); });
+  const dbs = B.nodes.filter(n=> (n.kind==='sql' || n.kind==='nosql') && fed.has(n.id));
+  if(dbs.length && B.reads >= .9 && !B.nodes.some(n=> n.kind==='cache') && M.rps > 3000) out.push(['warn', 'No cache for a read-heavy load', `${Math.round(B.reads*100)}% of requests are reads, and every one reaches the database. A cache in front usually answers most of them in under a millisecond.`]);
+  dbs.forEach(d=>{ const r = M.node[d.id]; if(r.conns > r.pool) out.push(['bad', `${nm(d)} has run out of connections`, `About ${Math.round(r.conns)} queries are in flight at once (rate × time inside) against a pool of ${r.pool}. Slow queries hold connections longer, so this goes with high latency.`]); });
+  B.nodes.filter(n=> (n.kind==='queue' || n.kind==='kafka')).forEach(q=>{ const r = M.node[q.id]; if(!B.edges.some(e=> e[0]===q.id)) out.push(['bad', `${nm(q)} has no consumers`, 'Jobs go in and nothing takes them out. Connect workers to it.']); else if(r.offered > (r.drain || 0)) out.push(['warn', `${nm(q)} is growing`, `${rigFmt.rps(r.offered)} jobs a second arrive and the consumers take ${rigFmt.rps(r.drain || 0)}. The backlog grows without limit. Add workers.`]); });
+  if(M.p95 > 500) out.push(['bad', `p95 is ${rigFmt.ms(M.p95)}`, 'One request in twenty takes this long or longer. Look for the busiest part on the path: queueing there is usually the cause.']);
+  else if(M.p95 > 200) out.push(['warn', `p95 is ${rigFmt.ms(M.p95)}`, 'Fine for many pages, slow for an API that other calls wait on.']);
+  if(M.errPct >= 1) out.push(['bad', `${rigFmt.pct(M.errPct)} of requests fail`, 'See the overloaded or down parts above.']);
+  if(!out.some(x=> x[0]==='bad' || x[0]==='warn')) out.unshift(['good', 'This design holds at the current traffic', `Nothing is overloaded, p95 is ${rigFmt.ms(M.p95)}, and every part has a backup. Try the flash sale scenario next.`]);
+  $('#bd-rev').innerHTML = `<p class="bd-muted">At ${rigFmt.rps(B.rps)} requests a second, ${Math.round(B.reads*100)}% reads, costing about ${rigFmt.usd(M.cost)} a month.</p><ul class="bd-revl">${out.map(([k, h, w])=> `<li class="r-${k}"><b>${esc(h)}</b><span>${esc(w)}</span></li>`).join('')}</ul>`;
+}
+PAGES.build = {
+  el:'#build', tab:'design',
+  render: renderBuild,
+  stop: bdStop,
+  home(){ renderBuild(); },
+  search(add){ add('Architecture playground', 'System design · build a system and send it traffic', ()=> setMode('build')); },
+};
+window.LR_BUILD = { state: bd, solve: bdSolve, presets: BD_PRESETS, scenarios: BD_SCENARIOS, review: bdReview, add: bdAdd, link: bdLink };
