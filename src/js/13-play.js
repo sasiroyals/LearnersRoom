@@ -88,21 +88,21 @@ function plRender(){
 }
 
 /* Badge under the box, or above it when the box sits at the bottom edge of the canvas. */
-function plBadgeY(n){ const below = n.y+NH/2+SD_DEPTH+(n.kind==='db'?22:14); return below > SD_H-14 ? n.y-NH/2-(n.kind==='db'?20:14) : below; }
+function plBadgeY(n){ const below = n.y+70; return below > SD_H-14 ? n.y-50 : below; }
 
 /* The diagram: the whole architecture, boxes coloured by how busy they are. */
 function plDrawDiagram(){
   const P = sdProb(), N = plNodes(), inv = new Set(plInvolved());
   let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Live architecture of ${esc(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
-  P.edge.forEach(([a,b])=>{ const A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A), on = inv.has(a) && inv.has(b);
-    h += `<line class="sd-pipe ${on?'used':''}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${on?'used':''}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`; });
+  P.edge.forEach(([a,b])=>{ const w = sdWire(N[a], N[b]), on = inv.has(a) && inv.has(b);
+    h += `<path class="sd-pipe ${on?'used':''}" d="${w.d}"/><path class="sd-edge ${on?'used':''}" d="${w.d}"/>`; });
   h += `<g id="pl-dots"></g>`;
   P.node.forEach(n=>{
     h += `<g class="sd-node k-${n.kind} ${inv.has(n.id)?'':'pl-idle'}" data-pn="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>`
       + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : '') + `</g>`;
   });
   h += `</svg>`;
-  $('#pl-canvas').innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}</div><p class="sd-hint">Click a part to add or remove servers.</p>`;
+  $('#pl-canvas').innerHTML = `<div class="sd-stage">${h}</div><p class="sd-hint">Click a part to add or remove servers.</p>`;
   sdFit($('#pl-canvas'));
   $('#pl-canvas').querySelectorAll('[data-pn]').forEach(g=>{ const f = ()=>{ if(!inv.has(g.dataset.pn) || plSet(g.dataset.pn).fixed) return; pl.sel = pl.sel===g.dataset.pn ? null : g.dataset.pn; plTick(true); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
@@ -123,10 +123,10 @@ function plDots(){
       for(let i=0;i<hops.length-1;i++){
         const src = hops[i][0]===f.cache && i && !f.through ? hops[i-1][0] : hops[i][0];   /* a cache-aside miss goes on from the service; a CDN (through = true) passes it on itself */
         const a = N[src], b = N[hops[i+1][0]], load = pl.rps*f.share*hops[i+1][1]; if(load < 1) continue;
-        const p = sdClip(a,b), q = sdClip(b,a), bad = (m.drop[hops[i+1][0]]||0) > .02, speed = 900 + 200*i;
+        const w = sdWire(a,b), bad = (m.drop[hops[i+1][0]]||0) > .02, speed = 900 + 200*i;
         const nd = Math.max(1, Math.round(per*Math.min(1, hops[i+1][1]*1.5)));
-        for(let d=0; d<nd; d++){ const k = (((t - t0)/speed) + d/nd + fi*.37) % 1;
-          h += `<circle class="pl-dot${bad?' bad':''}" r="${bad?5:4.5}" cx="${p.x+(q.x-p.x)*k}" cy="${p.y+(q.y-p.y)*k}"/>`; }
+        for(let d=0; d<nd; d++){ const k = (((t - t0)/speed) + d/nd + fi*.37) % 1, at = w.at(k);
+          h += `<circle class="pl-dot rig-pkt${bad?' bad':''}" r="${bad?4.5:4}" cx="${at.x.toFixed(1)}" cy="${at.y.toFixed(1)}"/>`; }
       }
     });
     g.innerHTML = h;

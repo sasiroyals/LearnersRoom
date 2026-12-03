@@ -3253,3 +3253,40 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
   .ds-chnav .btn-ink{font-size:13px}
   .ds-stage-top .ds-inp{display:none}
 }
+
+/* ===== System Design lesson canvases in the home page's live-system look =====
+   The step-by-step simulation, the final architecture step and the live traffic playground draw the same flat
+   parts (rig glyphs), grid, curved wires and ember packets as the home page hero. */
+.sd-stage{background-color:var(--canvas);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;background-position:-1px -1px;border-radius:inherit}
+path.sd-pipe,path.sd-edge,path.sd-flow{fill:none}
+.sd-edge,.sd-edge.used,.sd-edge.on{stroke:var(--line-2);stroke-width:1.25}
+.sd-pipe{stroke:var(--ink);stroke-opacity:0;stroke-width:4;stroke-linecap:round}
+.sd-pipe.used{stroke:var(--ink);stroke-opacity:.16}
+.sd-pipe.on{stroke:var(--sig);stroke-opacity:.22;stroke-width:6}
+.sd-pipe.cut{stroke:var(--bad);stroke-opacity:.2}
+.sd-pipe.faint{stroke-opacity:0}
+.sd-flow{stroke:var(--sig);stroke-width:2;stroke-dasharray:5 6}
+.sd-ahd{fill:var(--sig)}
+.sd-dot.rig-pkt,.pl-dot.rig-pkt{fill:var(--sig);stroke:none}
+.pl-dot.rig-pkt.bad{fill:var(--bad)}
+.sd-lbl{font:500 13px var(--f-body);fill:var(--ink);paint-order:stroke;stroke:var(--canvas);stroke-width:4px;stroke-linejoin:round}
+.sd-box{fill:transparent;stroke:transparent;stroke-width:1.5}
+.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:transparent}
+.sd-node:focus-visible .sd-box{stroke:var(--ref)}
+.sd-node.hot .sd-box{fill:color-mix(in srgb,var(--sig) 10%,transparent);stroke:color-mix(in srgb,var(--sig) 50%,transparent)}
+.sd-node.hot .sd-top{transform:translateY(-2px)}
+.sd-node:hover .sd-top,.sd-node:focus-visible .sd-top{transform:none}
+.sd-node.hot .led{fill:var(--sig);animation:rig-blink .5s steps(2,end) infinite}
+.sd-node.hot .gear{transform-box:fill-box;transform-origin:center;animation:rig-spin 3s linear infinite}
+.sd-node.sel .sd-box{stroke:var(--ref);stroke-dasharray:4 3}
+.sd-node.sel .sd-lbl{text-decoration:none;fill:var(--ref)}
+.sd-node.down .rig-g{opacity:.3}
+.sd-node.ar-new .sd-box{fill:var(--ref-soft);stroke:var(--ref);stroke-width:1.5}
+.sd-node.pl-warm .sd-box{fill:color-mix(in srgb,var(--warn) 10%,transparent);stroke:color-mix(in srgb,var(--warn) 55%,transparent);stroke-width:1.5}
+.sd-node.pl-over .sd-box,.sd-node.pl-dead .sd-box{fill:color-mix(in srgb,var(--bad) 13%,transparent);stroke:color-mix(in srgb,var(--bad) 60%,transparent);stroke-width:1.5}
+.sd-node.pl-over .led{fill:var(--bad);animation:rig-blink .5s steps(2,end) infinite}
+.sd-node.pl-warm .led{fill:var(--sig)}
+.sd-node.pl-dead .rig-g{opacity:.3}
+.sd-node.pl-sel .sd-box{stroke:var(--ref);stroke-width:1.5;stroke-dasharray:4 3}
+.sd-cico svg .rig-n{cursor:inherit}
+@media (prefers-reduced-motion: reduce){.sd-node.hot .led,.sd-node.hot .gear,.sd-node.pl-over .led{animation:none}}
