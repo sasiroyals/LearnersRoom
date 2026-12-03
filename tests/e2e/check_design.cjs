@@ -25,6 +25,34 @@ const path = require('path');
       'dns': () => { set('ttl', 3600); set('ttl', 60); act('move'); LR_LAB.tick(70); act('off'); LR_LAB.tick(2); set('ttl', 600); },
       'load-balancing': () => { set('sess', 'shared'); while (S().n < 5) act('plus'); set('rps', 3000); LR_LAB.tick(40); act('plus'); act('crash'); LR_LAB.tick(40);
         act('heal'); act('minus'); set('rule', 'lc'); set('slow', 0.05); set('rps', 2000); LR_LAB.tick(60); },
+      'http-apis': () => { set('auth', 'admin'); set('method', 'POST'); set('path', '/products'); act('send'); act('send');
+        set('method', 'GET'); set('path', '/products/999'); act('send'); set('path', '/products/42'); set('etag', 'yes'); act('send');
+        set('method', 'DELETE'); set('auth', 'none'); act('send'); set('auth', 'user'); act('send'); },
+      'latency': () => { set('dau', 1e6); set('acts', 10); set('dau', 500e6); set('acts', 50); set('size', 5e6);
+        set('dau', 100e6); set('acts', 1); set('ratio', 1); set('peak', 2); },
+      'databases': () => { [['bank', 'sql'], ['sessions', 'kv'], ['catalog', 'doc'], ['social', 'graph'], ['metrics', 'ts'], ['chat', 'wide']].forEach(([c, d]) => { set('sc', c); set('db', d); }); },
+      'sharding': () => { set('n', 8); set('key', 'date'); set('key', 'user'); set('hot', 'split'); set('q', 'city'); },
+      'consistent-hashing': () => { act('add'); set('method', 'ring'); set('vn', 100); act('add'); act('remove'); },
+      'cap': () => { set('mode', 'cp'); act('sellA'); set('mode', 'ap'); act('sellA'); act('cut'); act('sellA'); act('readB'); act('sellB'); act('heal');
+        set('mode', 'cp'); act('cut'); act('readB'); act('heal'); },
+      'transactions': () => { act('run'); set('how', 'lock'); act('run'); set('how', 'cond'); act('run'); set('buyers', 50); act('run'); },
+      'queues': () => { set('mode', 'sync'); act('spike'); LR_LAB.tick(3); LR_LAB.tick(10); set('mode', 'queue'); act('spike'); LR_LAB.tick(12);
+        for (let i = 0; i < 10; i++) act('plus5'); LR_LAB.tick(60); set('rate', 200); while (S().workers > 25) act('minus'); LR_LAB.tick(5); },
+      'pubsub': () => { act('fraud'); LR_LAB.tick(40); set('c_analytics', 16); LR_LAB.tick(2); set('parts', 12); set('c_analytics', 12);
+        ['email', 'stock', 'fraud'].forEach(k => set('c_' + k, 8)); LR_LAB.tick(300); act('replay'); LR_LAB.tick(400); },
+      'realtime': () => { set('how', 'poll'); set('every', 1); set('users', 1e6); set('how', 'sse'); set('app', 'chat'); set('how', 'ws');
+        set('how', 'poll'); set('every', 30); set('users', 1e3); set('msgs', 0.1); },
+      'rate-limiting': () => { set('who', 'bot'); set('algo', 'none'); LR_LAB.tick(3); set('algo', 'fixed'); LR_LAB.tick(3);
+        set('who', 'burst'); set('algo', 'bucket'); set('size', 100); set('refill', 10); LR_LAB.tick(12); set('who', 'steady'); set('size', 1); set('refill', 2); LR_LAB.tick(3); },
+      'idempotency': () => { set('lose', 'reply'); set('retry', 'on'); set('key', 'off'); act('pay'); set('retry', 'off'); act('pay');
+        set('retry', 'on'); set('key', 'on'); act('pay'); set('lose', 'none'); act('double'); },
+      'fault-tolerance': () => { set('health', 'hang'); LR_LAB.tick(2); set('timeout', 200); set('fallback', 'on'); LR_LAB.tick(2); set('breaker', 'on'); LR_LAB.tick(5);
+        set('breaker', 'off'); set('retries', 3); set('health', 'slow'); set('timeout', 2000); LR_LAB.tick(1); },
+      'object-storage': () => { set('how', 'api'); set('users', 1000); set('size', 200e6); set('how', 'direct'); set('size', 5e9); set('net', 'flaky'); set('multi', 'on'); set('size', 50e9); },
+      'search': () => { set('how', 'scan'); set('n', 1e9); set('how', 'index'); set('q', 'red shoes'); set('q', 'running'); set('stem', 'on'); set('q', 'red shoes'); set('rank', 'on'); },
+      'unique-ids': () => { set('how', 'local'); set('servers', 4); set('how', 'auto'); set('rate', 1e6); set('how', 'uuid'); set('servers', 64); set('how', 'snow'); set('rate', 1e6); },
+      'indexing': () => { set('rows', 1e9); set('q', 'email'); set('email', true); set('q', 'suffix'); set('name', true); set('name', false);
+        set('q', 'city'); set('city', true); set('limit', true); },
     };
     window.LR_LAB_SCRIPT = id => { scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };

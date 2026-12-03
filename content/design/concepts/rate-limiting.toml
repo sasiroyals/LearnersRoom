@@ -1,0 +1,193 @@
+id = "rate-limiting"
+title = "Rate limiting"
+stage = "reliable"
+focus = "Token buckets and protecting the system from floods"
+lab = "rate"
+icon = "gateway"
+summary = "A rate limiter caps how many requests one client can make in a period of time. It protects the system from bots, bugs and abuse, keeps one heavy user from slowing everyone else, and turns an overload into a clear `429 Too Many Requests` instead of a slow death. The token bucket is the most common way to do it: it allows short bursts but caps the average."
+analogy = "A ticket machine at a busy deli counter that gives each customer a numbered slip only every few minutes. A regular can come back often enough, a family can take a few slips at once for a big order, but one person cannot grab a hundred slips and block the whole queue."
+edge = [["client", "gw"], ["bot", "gw"], ["gw", "redis"], ["gw", "api"]]
+
+[[node]]
+id = "client"
+label = "Normal users"
+kind = "client"
+tools = "Apps and browsers"
+x = 90
+y = 140
+note = "A few requests a second each, sometimes a short burst when an app syncs."
+
+[[node]]
+id = "bot"
+label = "Scraper bot"
+kind = "client"
+tools = "A script with stolen or free API keys"
+x = 90
+y = 400
+note = "Hundreds of requests a second, all day, from one API key."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+tools = "Kong, Envoy, NGINX limit_req, AWS API Gateway, Cloudflare"
+x = 360
+y = 260
+note = "Checks each request against the caller's limit before it reaches the API. Rejected requests cost almost nothing."
+
+[[node]]
+id = "redis"
+label = "Limit counters"
+kind = "cache"
+tools = "Redis with an atomic Lua script or INCR + EXPIRE"
+x = 620
+y = 80
+note = "Shared by every gateway server, so a client cannot dodge the limit by hitting different servers. One key per client, such as `rl:key_abc`."
+
+[[node]]
+id = "api"
+label = "API servers"
+kind = "service"
+tools = "Any backend"
+x = 700
+y = 330
+note = "Can serve about 100 requests a second in total in this example."
+
+# ---------- chapters ----------
+[[sim]]
+id = "flood"
+title = "No limit: one bot hurts everyone"
+intro = "The API has no limits. A scraper starts sending 200 requests a second from one key."
+outro = "The bot alone sent twice what the API can handle. Queues filled up and normal users saw slow pages and errors. Nothing was wrong with the API; it just had no way to say `you have had enough`."
+data = {api = "load 30%"}
+stats = {"API load" = "30%", "Normal user p95" = "80 ms"}
+step = [
+  {from = "client", to = "gw", msg = "GET /products", talk = "Show me products.", say = "Normal traffic.", ms = 20, took = "half a round trip"},
+  {from = "gw", to = "api", msg = "pass", talk = "Go ahead.", say = "Everything goes through.", ms = 1, took = "one hop in the data centre"},
+  {from = "bot", to = "gw", msg = "200 requests / s", talk = "Give me everything, fast.", say = "A scraper, a buggy retry loop, or an attack: the effect is the same.", ms = 20, took = "half a round trip"},
+  {from = "gw", to = "api", msg = "pass ×200 / s", talk = "Go ahead…", say = "The API gets 230 a second and can do 100.", ms = 1, took = "one hop in the data centre", data = {api = "load 230%"}, stats = {"API load" = "230%"}, ask = {q = "Who suffers?", options = ["Only the bot", "Everyone: the API is shared"], answer = 1, why = "Overload slows every request, not just the bot's."}},
+  {from = "api", to = "gw", msg = "timeouts", talk = "I can't keep up.", say = "Normal users get 5-second pages and errors.", ms = 1000, took = "waiting in an overloaded queue", stats = {"Normal user p95" = "5 s"}},
+]
+
+[[sim]]
+id = "bucket"
+title = "The token bucket"
+intro = "Each API key gets a bucket that holds 20 tokens and refills at 10 a second. A request takes one token; no token, no entry."
+outro = "Normal users never noticed the limit. The bot was held to 10 a second and got `429` for the rest, which costs the gateway almost nothing. A full bucket also lets a quiet client make a quick burst of 20."
+data = {redis = "key_bot: 20 tokens"}
+stats = {"Bot let through" = "-", "API load" = "30%"}
+step = [
+  {from = "bot", to = "gw", msg = "request #1", talk = "Request.", say = "The bot starts its flood.", ms = 20, took = "half a round trip"},
+  {from = "gw", to = "redis", msg = "take 1 token (key_bot)", talk = "Does this key have a token?", say = "An atomic check-and-take in Redis: refill by elapsed time, then take one if available.", ms = 1, took = "an in-memory call", cat = "mem", data = {redis = "key_bot: 19 tokens"}},
+  {from = "gw", to = "api", msg = "pass", talk = "Go ahead.", say = "The first 20 go straight through: that is the burst.", ms = 1, took = "one hop in the data centre"},
+  {from = "gw", to = "redis", msg = "take 1 token (×200 / s)", talk = "More tokens?", say = "The bucket empties in a moment and then refills at only 10 a second.", ms = 1, took = "an in-memory call", cat = "mem", data = {redis = "key_bot: 0 tokens"}, ask = {q = "How many bot requests get through per second once the bucket is empty?", options = ["About 10, the refill rate", "All 200", "None"], answer = 0, why = "The refill rate is the long-run limit; the bucket size is the burst."}},
+  {from = "gw", to = "bot", msg = "429 Too Many Requests, Retry-After: 1", talk = "Slow down. Try again in a second.", say = "Rejections are cheap and tell well-behaved clients exactly when to retry.", ms = 20, took = "half a round trip", stats = {"Bot let through" = "10 / s", "API load" = "40%"}},
+  {from = "client", to = "gw", msg = "GET /products", talk = "Show me products.", say = "Normal users have plenty of tokens.", ms = 20, took = "half a round trip"},
+  {from = "gw", to = "api", msg = "pass", talk = "Go ahead.", say = "Fast again for everyone.", ms = 1, took = "one hop in the data centre", stats = {"API load" = "40%"}},
+]
+
+[[sim]]
+id = "where"
+title = "Where and by what to limit"
+intro = "There are 20 gateway servers. If each kept its own counters, a client spreading requests across them would get 20 times the limit."
+outro = "Counters live in a shared Redis so the limit is global. Limits are set per API key (or per user, or per IP for logged-out traffic), with different tiers for free and paid plans, and stricter limits on expensive endpoints such as login and search."
+data = {redis = "shared by 20 gateways"}
+stats = {"Effective limit" = "-"}
+step = [
+  {from = "client", to = "gw", msg = "login attempt", talk = "Log me in.", say = "Login is a favourite target for password guessing.", ms = 20, took = "half a round trip", ask = {q = "Which key should limit login attempts?", options = ["The account being logged into, and the IP address", "Nothing, logins must always work"], answer = 0, why = "Limiting per account stops password guessing; per IP stops one attacker trying many accounts."}},
+  {from = "gw", to = "redis", msg = "INCR rl:login:sam (5 per 15 min)", talk = "How many tries for this account?", say = "A strict limit on an expensive, sensitive endpoint.", ms = 1, took = "an in-memory call", cat = "mem"},
+  {from = "gw", to = "redis", msg = "take token rl:key_abc (1,000 / min)", talk = "And the general API limit for this key?", say = "Several limits can apply to one request.", ms = 1, took = "an in-memory call", cat = "mem", ask = {q = "Why keep the counters in Redis instead of each gateway's memory?", options = ["So the limit holds across all gateway servers", "Redis is cheaper"], answer = 0, why = "Local counters would give a client one full limit per server."}},
+  {from = "gw", to = "api", msg = "pass", talk = "Within all limits.", say = "The request goes on.", ms = 1, took = "one hop in the data centre", stats = {"Effective limit" = "one global limit per key"}},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A **rate limiter** decides, for each request, whether this client has made too many recently. If so, it rejects with **429 Too Many Requests** (and a `Retry-After` header) before the request uses any real resources. It protects against abuse, bugs and accidental floods, and it shares capacity fairly.",
+  "The **token bucket** is the usual algorithm: each client has a bucket of size B that refills at R tokens a second; a request takes a token. It allows bursts up to B and an average of R. **Fixed windows** (100 per minute, reset on the minute) are simpler but allow double bursts at window edges; **sliding windows** fix that.",
+  "In a fleet, counters must be **shared** (usually Redis, with atomic operations) or each server's limit multiplies. Limit by API key, user, or IP; set tiers per plan; and put the limiter at the edge (gateway or CDN) so rejected requests cost almost nothing.",
+]
+flow_title = "One request through a token bucket"
+flow = [
+  {t = "Identify", d = "API key, user, or IP"},
+  {t = "Refill", d = "add tokens for the time since last request"},
+  {t = "Take", d = "one token, atomically"},
+  {t = "Pass or 429", d = "with Retry-After"},
+]
+key = [
+  {term = "429 Too Many Requests", means = "The HTTP status for `you are over your limit`."},
+  {term = "Token bucket", means = "Tokens refill at a steady rate up to a maximum; each request spends one."},
+  {term = "Burst", means = "Several requests at once, allowed up to the bucket size."},
+  {term = "Fixed window", means = "Count requests per clock window, such as per minute; resets at the boundary."},
+  {term = "Sliding window", means = "Counts requests in the last N seconds at any moment, with no boundary jump."},
+  {term = "Retry-After", means = "A header telling the client how long to wait before trying again."},
+]
+numbers = [
+  "A Redis-based limiter check costs about **0.5 to 1 ms**; Redis handles **100,000+** checks a second per node.",
+  "Typical API limits: **100 to 1,000** requests a minute per key, much less for login (about **5 per 15 minutes** per account).",
+  "Rejecting a request at the gateway costs **far less** than serving it.",
+]
+how_intro = "The three chapters, plus rate limiting your own calls."
+how = [
+  {title = "Why limit", text = ["Shared capacity means one heavy client can hurt everyone. A limit turns `everyone is slow` into `that one client gets 429s`."], sim = "flood"},
+  {title = "Token bucket", text = ["Bucket size sets the burst; refill rate sets the long-run average. Check and take tokens atomically, for example in one Redis Lua script."], sim = "bucket"},
+  {title = "Where and by what", text = ["Shared counters for a global limit. Keys by API key, user or IP. Tiers per plan. Stricter limits on expensive or sensitive endpoints."], sim = "where"},
+  {title = "Being a good client", text = ["When you call other APIs, respect their limits: queue your calls, back off on 429, and honour Retry-After. A client-side limiter avoids being blocked."]},
+]
+choose = [
+  {q = "A public API has 20 gateway servers. Where should rate-limit counters live?", option = [
+    {name = "In each gateway's memory", grade = "Weak", text = "A client spreading requests across servers gets up to 20 times the limit."},
+    {name = "In a shared Redis, updated atomically", grade = "Strong", text = "One global count per key; about 1 ms per check.", sim = "where"},
+    {name = "In the main database", grade = "Weak", text = "A write per request on the busiest table in the system: the limiter becomes the bottleneck."},
+  ]},
+  {q = "A mobile app legitimately sends 30 requests at once when it opens, then almost nothing. Its limit is `10 per second, fixed window`. Users complain. What do you change?", option = [
+    {name = "Raise the limit to 30 per second", grade = "Good", text = "Works, but now a bot can also send 30 every second, three times the old average."},
+    {name = "Use a token bucket: burst 30, refill 10 a second", grade = "Strong", text = "The app's burst goes through, and the average stays capped at 10.", sim = "bucket"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Algorithm", pick = "token bucket", over = "fixed window", why = "Allows honest bursts and caps the average smoothly; a little more state per client."},
+  {choice = "Where", pick = "at the edge with shared counters", over = "inside each service", why = "Rejects floods before they cost anything and gives one consistent limit."},
+]
+related = ["rate-limiter", "url-shortener", "web-crawler"]
+
+[learn.interview]
+intro = "Mention rate limits on any public API, and be ready to design the limiter itself: algorithm, key, where counters live, what the client sees."
+when = [
+  "Any public or partner-facing API.",
+  "Login, sign-up, search and other expensive or abusable endpoints.",
+  "When asked how the system survives abuse or a buggy client.",
+]
+say = [
+  {weak = "We'll add rate limiting.", strong = "The gateway applies a token bucket per API key (burst 50, 10 a second; paid tier 100 a second) using an atomic Lua script in a shared Redis cluster, returning 429 with Retry-After; login has a separate 5-per-15-minutes limit per account and per IP."},
+  {weak = "We limit by IP.", strong = "Logged-in traffic is limited by user ID, since many users share an IP behind mobile carriers; anonymous traffic falls back to IP with a looser limit."},
+]
+traps = [
+  "Per-server counters in a fleet.",
+  "Non-atomic read-then-write on the counter.",
+  "Limiting only by IP when many users share one.",
+]
+
+[[learn.check]]
+q = "What HTTP status means `rate limited`?"
+options = ["404", "429", "503"]
+answer = 1
+why = "429 Too Many Requests, ideally with Retry-After."
+
+[[learn.check]]
+q = "In a token bucket, what sets the long-run average rate?"
+options = ["The bucket size", "The refill rate", "The number of servers"]
+answer = 1
+why = "Size is the burst; refill is the average."
+
+[[learn.check]]
+q = "Why share counters across gateway servers?"
+options = ["So the limit is global, not per server", "To save memory"]
+answer = 0
+why = "Otherwise the limit multiplies by the number of servers."
+
+[[learn.check]]
+q = "What is the weakness of a fixed one-minute window?"
+options = ["It cannot count", "A client can send a full limit at the end of one minute and again at the start of the next", "It needs a database"]
+answer = 1
+why = "Up to double the limit around the boundary."

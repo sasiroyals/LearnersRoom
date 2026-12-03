@@ -1,0 +1,185 @@
+id = "transactions"
+title = "Transactions and locks"
+stage = "data"
+focus = "ACID, double booking and how to prevent it"
+lab = "txn"
+icon = "db"
+summary = "A transaction groups several reads and writes so they behave as one: all or nothing, and safe from other users working at the same time. Without care, two requests that each look correct can interleave and sell the same seat twice. Row locks, version checks and conditional updates are the everyday tools that stop it."
+analogy = "Two people booking the last table at a restaurant by phone, with two staff answering. Both staff look at the book, see the table is free, and both write a name in. The fix is simple: whoever picks up the pen first holds the book until they finish writing, or the second writer checks the line is still empty as they write."
+edge = [["alice", "app"], ["bob", "app"], ["app", "db"]]
+
+[[node]]
+id = "alice"
+label = "Alice"
+kind = "client"
+tools = "A phone"
+x = 90
+y = 120
+note = "Presses Buy on seat 12A."
+
+[[node]]
+id = "bob"
+label = "Bob"
+kind = "client"
+tools = "A laptop"
+x = 90
+y = 400
+note = "Presses Buy on seat 12A at the same moment."
+
+[[node]]
+id = "app"
+label = "Booking service"
+kind = "service"
+tools = "Two copies of any backend, each handling one buyer"
+x = 400
+y = 260
+note = "Runs the booking code for each buyer in parallel. Each copy is correct on its own."
+
+[[node]]
+id = "db"
+label = "seats table"
+kind = "db"
+tools = "PostgreSQL, MySQL"
+x = 760
+y = 260
+note = "One row per seat. Seat 12A: owner = NULL (free). The database is where races are won or lost."
+
+# ---------- chapters ----------
+[[sim]]
+id = "race"
+title = "The race: both buyers get the seat"
+intro = "The booking code reads the seat, checks it is free, then writes the owner. Alice and Bob run it at the same instant."
+outro = "Both read `free` before either wrote, so both wrote, and both were told yes. Bob's write replaced Alice's. This is a **race condition** (a lost update). Each request was correct alone; together they were wrong."
+data = {db = "12A: free"}
+stats = {"Told yes" = "0", "Seat owner" = "none"}
+step = [
+  {from = "alice", to = "app", msg = "buy 12A", talk = "12A please!", say = "Alice's request.", ms = 20, took = "half a round trip"},
+  {from = "bob", to = "app", msg = "buy 12A", talk = "12A please!", say = "Bob's request, at the same time.", ms = 20, took = "half a round trip"},
+  {from = "app", to = "db", msg = "SELECT 12A (for Alice)", talk = "Is 12A free?", say = "Alice's copy reads: free.", ms = 1, took = "an indexed read", code = "SELECT owner FROM seats WHERE id = '12A';  -- NULL"},
+  {from = "app", to = "db", msg = "SELECT 12A (for Bob)", talk = "Is 12A free?", say = "Bob's copy reads too: still free, nobody has written yet.", ms = 1, took = "an indexed read", ask = {q = "Both saw `free`. What happens next?", options = ["The database stops the second write", "Both write their name, and the second overwrites the first"], answer = 1, why = "Nothing links the read to the write. The database just does what it is told."}},
+  {from = "app", to = "db", msg = "UPDATE owner = Alice", talk = "12A is Alice's.", say = "Alice's write.", ms = 2, took = "an indexed write", data = {db = "12A: Alice"}, code = "UPDATE seats SET owner = 'Alice' WHERE id = '12A';"},
+  {from = "app", to = "db", msg = "UPDATE owner = Bob", talk = "12A is Bob's.", say = "Bob's write replaces it.", ms = 2, took = "an indexed write", data = {db = "12A: Bob"}, stats = {"Told yes" = "2", "Seat owner" = "Bob"}},
+  {from = "app", to = "alice", msg = "you got 12A!", talk = "Booked!", say = "Alice has a confirmation for a seat she does not own.", ms = 20, took = "half a round trip", ask = {q = "Would a test with one user at a time have caught this?", options = ["Yes", "No: it only happens when requests overlap"], answer = 1, why = "Races need concurrency. Load tests and careful code review catch them; single-user tests do not."}},
+]
+
+[[sim]]
+id = "lock"
+title = "Fix 1: lock the row"
+intro = "The code now starts a transaction and reads the seat with `FOR UPDATE`, which locks the row until the transaction ends."
+outro = "Bob's read had to wait for Alice's lock. When it was released, Bob saw the seat was taken and was told no. Correct, but every buyer of a popular row now queues behind the lock, so keep locked work short."
+data = {db = "12A: free"}
+stats = {"Told yes" = "0", "Bob waited" = "-"}
+step = [
+  {from = "app", to = "db", msg = "BEGIN; SELECT … FOR UPDATE (Alice)", talk = "Lock 12A for me.", say = "Alice's copy locks the row and reads `free`.", ms = 1, took = "an indexed read and a lock", code = "BEGIN;\nSELECT owner FROM seats WHERE id = '12A' FOR UPDATE;", data = {db = "12A: free, locked"}},
+  {from = "app", to = "db", msg = "SELECT … FOR UPDATE (Bob)", talk = "Lock 12A for me.", say = "Bob's copy asks for the same lock and **waits**.", wait = "until Alice commits", ask = {q = "Why must Bob wait instead of reading `free`?", options = ["The lock means anyone wanting to change this row waits for the holder", "The database is slow"], answer = 0, why = "That wait is what closes the gap between read and write."}},
+  {from = "app", to = "db", msg = "UPDATE Alice; COMMIT", talk = "Alice it is. Done.", say = "Alice's write and commit release the lock.", ms = 3, took = "a write and commit", cat = "disk", data = {db = "12A: Alice"}, stats = {"Told yes" = "1"}},
+  {from = "db", to = "app", msg = "(Bob) owner = Alice", talk = "Now you can look: it's Alice's.", say = "Bob's read finally runs and sees the seat is taken.", ms = 1, took = "an indexed read", stats = {"Bob waited" = "about 4 ms"}},
+  {from = "app", to = "bob", msg = "sorry, sold", talk = "Sorry, it's gone.", say = "Correct: one seat, one owner.", ms = 20, took = "half a round trip"},
+]
+
+[[sim]]
+id = "atomic"
+title = "Fix 2: let one statement decide"
+intro = "Instead of read-then-write, the code sends one statement that only succeeds if the seat is still free."
+outro = "The database applies each statement atomically, so exactly one of them can match `owner IS NULL`. The other updates zero rows, and the code tells that buyer no. No lock is held across round trips, so it stays fast under a crowd. A version column (optimistic locking) does the same for more complex edits."
+data = {db = "12A: free"}
+stats = {"Told yes" = "0"}
+step = [
+  {from = "app", to = "db", msg = "UPDATE … WHERE owner IS NULL (Alice)", talk = "Make it Alice's, but only if nobody has it.", say = "A **conditional update**: the check and the write happen in one step.", ms = 2, took = "an indexed write", code = "UPDATE seats SET owner = 'Alice'\nWHERE id = '12A' AND owner IS NULL;  -- 1 row", data = {db = "12A: Alice"}, stats = {"Told yes" = "1"}},
+  {from = "app", to = "db", msg = "UPDATE … WHERE owner IS NULL (Bob)", talk = "Make it Bob's, but only if nobody has it.", say = "Bob's statement finds `owner` is no longer NULL.", ms = 2, took = "an indexed write", code = "UPDATE seats SET owner = 'Bob'\nWHERE id = '12A' AND owner IS NULL;  -- 0 rows", ask = {q = "How does the code know Bob lost?", options = ["The database returns `0 rows updated`", "It reads the seat again later"], answer = 0, why = "Checking the row count is the whole trick."}},
+  {from = "app", to = "bob", msg = "sorry, sold", talk = "Sorry, someone just got it.", say = "Bob is told no straight away.", ms = 20, took = "half a round trip"},
+  {from = "app", to = "alice", msg = "you got 12A!", talk = "It's yours!", say = "Alice is the only owner.", ms = 20, took = "half a round trip"},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A **transaction** wraps several operations so they are **ACID**: **Atomic** (all or nothing), **Consistent** (rules such as unique constraints hold), **Isolated** (concurrent transactions do not see each other's half-done work), **Durable** (once committed, it survives a crash).",
+  "Isolation is where races live. Many databases by default allow a gap between reading a value and writing based on it, so two requests can both see `free` and both book. This **lost update** is the classic double-booking bug, and it only shows up under real concurrency.",
+  "Close the gap in one of four ways: **lock the row** (`SELECT … FOR UPDATE`), **check a version** on write (optimistic locking), make the **write conditional** (`UPDATE … WHERE owner IS NULL`), or let a **unique constraint** reject the second insert. Prefer short, atomic statements; long-held locks make crowds queue.",
+]
+flow_title = "Picking a fix"
+flow = [
+  {t = "One row, simple rule?", d = "conditional update or unique constraint"},
+  {t = "Edit of a record, conflicts rare?", d = "optimistic version check"},
+  {t = "Several rows must change together?", d = "transaction with row locks, kept short"},
+  {t = "Huge crowd on one item?", d = "queue or pre-split stock (see flash sale)"},
+]
+key = [
+  {term = "Transaction", means = "A group of operations that commit or roll back together."},
+  {term = "ACID", means = "Atomic, Consistent, Isolated, Durable."},
+  {term = "Race condition", means = "A bug that appears only when operations interleave in an unlucky order."},
+  {term = "Lost update", means = "Two read-then-write operations where the second silently overwrites the first."},
+  {term = "Pessimistic locking", means = "Lock first, then read and write (SELECT … FOR UPDATE)."},
+  {term = "Optimistic locking", means = "Write only if the version is unchanged; retry or fail if it changed."},
+  {term = "Isolation level", means = "How much concurrent transactions can see of each other: read committed, repeatable read, serializable."},
+]
+numbers = [
+  "A short transaction holding a row lock takes about **2 to 10 ms**; 100 buyers queued on one row wait up to **a second**.",
+  "A conditional update is one round trip, about **1 to 2 ms**.",
+  "Serializable isolation is the safest and can cost **10 to 50%** throughput under contention.",
+]
+how_intro = "The three chapters, plus the rules of thumb."
+how = [
+  {title = "Read, then write, is a race", text = ["If code reads a value, decides, and then writes, another request can slip in between. It passes every test with one user and fails on launch day."], sim = "race"},
+  {title = "Row locks make others wait", text = ["`SELECT … FOR UPDATE` inside a transaction locks the row, so a second buyer waits and then sees the new value. Keep the locked section tiny: no network calls to other services while holding it."], sim = "lock"},
+  {title = "Atomic conditional writes", text = ["Put the check in the write: `UPDATE … WHERE owner IS NULL` or `WHERE version = 7`, then look at how many rows changed. A unique constraint on (seat, show) does the same for inserts."], sim = "atomic"},
+  {title = "Beyond one database", text = ["Transactions across services or shards are much harder (two-phase commit, or sagas that undo steps). Design so the rule you care about is enforced inside one database whenever you can."]},
+]
+choose = [
+  {q = "Users can edit a wiki page. Two people sometimes save at the same time and one loses their changes. Fix?", option = [
+    {name = "Lock the page while someone has it open", grade = "Weak", text = "People leave tabs open for hours; everyone else is locked out."},
+    {name = "Save only if the page version is unchanged; otherwise show a merge screen", grade = "Strong", text = "Optimistic locking: no waiting, and a conflict is detected instead of silently lost.", sim = "atomic"},
+    {name = "Last save wins", grade = "Weak", text = "That is exactly the lost update you are trying to stop."},
+  ]},
+  {q = "A transfer moves money between two accounts in the same database. How do you make it safe?", option = [
+    {name = "Two separate UPDATE statements", grade = "Weak", text = "A crash between them loses or creates money."},
+    {name = "One transaction that locks both rows (in a fixed order) and updates both", grade = "Strong", text = "All or nothing, and locking in a fixed order (lower account ID first) avoids deadlocks.", sim = "lock"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Pessimistic vs optimistic", pick = "optimistic for rare conflicts", over = "locks", why = "No waiting in the common case; only the loser of a real conflict retries."},
+  {choice = "Hot single row", pick = "conditional update", over = "long transaction with a lock", why = "One quick statement per buyer instead of a queue of held locks."},
+]
+related = ["ticket-booking", "payments", "online-auction", "flash-sale"]
+
+[learn.interview]
+intro = "Whenever two users can go for the same thing (a seat, a username, the last item), say exactly which statement stops the double sale."
+when = [
+  "Booking, inventory, auctions, usernames: anything scarce.",
+  "Moving money or points between records.",
+  "When the interviewer asks `what if two requests arrive at once?`",
+]
+say = [
+  {weak = "We'll use transactions so it's safe.", strong = "Booking is `UPDATE seats SET held_by = ?, hold_until = now() + 10 min WHERE id = ? AND (held_by IS NULL OR hold_until < now())`; one row updated means the hold is ours, zero means someone else got it."},
+  {weak = "We lock the table.", strong = "A unique index on (show_id, seat_id) in the bookings table makes a second insert fail, so even a bug in the app cannot double-book."},
+]
+traps = [
+  "Read-then-write without a lock or condition.",
+  "Holding a lock while calling a payment provider.",
+  "Assuming the default isolation level prevents lost updates.",
+]
+
+[[learn.check]]
+q = "Two buyers both read `seat free`, then both write. What is this bug called?"
+options = ["Deadlock", "Lost update / race condition", "Replication lag"]
+answer = 1
+why = "The second write silently replaces the first."
+
+[[learn.check]]
+q = "What does `SELECT … FOR UPDATE` do?"
+options = ["Reads faster", "Locks the row until the transaction ends", "Updates every row"]
+answer = 1
+why = "Other writers wait for the lock."
+
+[[learn.check]]
+q = "How does a conditional update tell you that you lost the race?"
+options = ["It throws an error", "It reports 0 rows updated", "It never tells you"]
+answer = 1
+why = "Check the row count."
+
+[[learn.check]]
+q = "What does the A in ACID mean?"
+options = ["Available", "Atomic: all or nothing", "Asynchronous"]
+answer = 1
+why = "Either every change commits or none does."

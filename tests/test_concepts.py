@@ -1,4 +1,5 @@
 """Checks every System Design concept in content/design/concepts/ is complete and consistent."""
+import re
 import tomllib
 from pathlib import Path
 
@@ -11,7 +12,8 @@ CAT = tomllib.loads((FOLDER / "catalog.toml").read_text())
 STAGES = {s["id"] for s in CAT["stage"]}
 FILES = sorted(p for p in FOLDER.glob("*.toml") if p.name != "catalog.toml")
 CONCEPT_KINDS = KINDS | {"dns"}
-LABS = {"lifecycle", "dns", "lb"}  # the labs in src/js/15-labs.js
+# the labs: each is a top-level `kind: {` entry in src/js/15*.js
+LABS = {m for p in (FOLDER.parents[2] / "src" / "js").glob("15*.js") for m in re.findall(r"^([a-z]+): \{", p.read_text(), re.M)}
 
 
 def test_catalog():

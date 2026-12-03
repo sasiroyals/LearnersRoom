@@ -1,0 +1,192 @@
+id = "pubsub"
+title = "Pub/sub and event streams"
+stage = "async"
+focus = "One event, many listeners, replayable logs"
+lab = "stream"
+icon = "stream"
+summary = "With publish/subscribe, a service announces that something happened (an order was placed) without knowing who cares. Every interested service subscribes and gets its own copy. Event streams like Kafka go further: events are kept in an ordered, durable log, split into partitions, and each reader keeps its own place, so a slow reader falls behind without slowing anyone else and can even rewind."
+analogy = "A newspaper. The newsroom prints each edition once. Anyone can subscribe, and a new reader does not change how the paper is written. Each reader reads at their own pace, and the library keeps back issues, so someone who was away can catch up or reread last week."
+edge = [["orders", "topic"], ["topic", "email"], ["topic", "stock"], ["topic", "analytics"]]
+
+[[node]]
+id = "orders"
+label = "Order service"
+kind = "service"
+tools = "Any backend with a Kafka or Pub/Sub client"
+x = 110
+y = 260
+note = "Publishes `OrderPlaced` once. It does not know, or care, who listens."
+
+[[node]]
+id = "topic"
+label = "orders topic"
+kind = "stream"
+tools = "Apache Kafka, Amazon Kinesis, Google Pub/Sub, Redpanda, Pulsar"
+x = 400
+y = 260
+note = "An append-only log split into **partitions**. Events with the same key (order ID) go to the same partition, so they stay in order. Kept for, say, 7 days."
+
+[[node]]
+id = "email"
+label = "Email service"
+kind = "worker"
+tools = "A consumer group of email workers"
+x = 760
+y = 80
+note = "Consumer group `email`: sends the confirmation. Fast, about 1,000 events a second per consumer."
+
+[[node]]
+id = "stock"
+label = "Stock service"
+kind = "worker"
+tools = "A consumer group of stock workers"
+x = 820
+y = 260
+note = "Consumer group `stock`: reserves the items."
+
+[[node]]
+id = "analytics"
+label = "Analytics"
+kind = "worker"
+tools = "A consumer group feeding a data warehouse"
+x = 760
+y = 440
+note = "Consumer group `analytics`: slow, about 300 events a second per consumer. Often behind."
+
+# ---------- chapters ----------
+[[sim]]
+id = "fanout"
+title = "One event, every listener"
+intro = "Order 9 is placed. Three services need to react. The order service publishes one event."
+outro = "One publish reached three services, each through its own consumer group. Adding a fourth (fraud checks, say) means subscribing a new group; the order service does not change at all."
+data = {topic = "offset 41,200"}
+stats = {"Publishes" = "0", "Deliveries" = "0"}
+step = [
+  {from = "orders", to = "topic", msg = "OrderPlaced #9", talk = "Order 9 was placed. Whoever cares, here it is.", say = "**Publish**: the event is appended to the log at the next offset.", ms = 5, took = "a replicated append to the log", cat = "disk", data = {topic = "offset 41,201"}, stats = {"Publishes" = "1"}, ask = {q = "How many times must the order service publish for three listeners?", options = ["Once", "Three times, once per listener"], answer = 0, why = "The stream fans out to every subscribed group. The publisher stays simple."}},
+  {from = "topic", to = "email", msg = "OrderPlaced #9", talk = "Email group, here's 41,201.", say = "Each **consumer group** reads every event.", ms = 3, took = "a read from the log"},
+  {from = "topic", to = "stock", msg = "OrderPlaced #9", talk = "Stock group, same event.", say = "Independently of the email group.", ms = 3, took = "a read from the log"},
+  {from = "topic", to = "analytics", msg = "OrderPlaced #9", talk = "Analytics group, same event.", say = "Three deliveries from one publish.", ms = 3, took = "a read from the log", stats = {"Deliveries" = "3"}},
+  {from = "email", to = "topic", msg = "commit offset 41,201", talk = "Email group has read up to 41,201.", say = "Each group stores its own **offset**: how far it has read. The event is not deleted.", ms = 2, took = "a small write"},
+]
+
+[[sim]]
+id = "lag"
+title = "A slow reader falls behind, alone"
+intro = "Black Friday: 3,000 orders a second. Analytics can only process 1,200 a second."
+outro = "Email and stock kept up; analytics fell behind by over a million events, but nobody else noticed, and nothing was lost because the log keeps events for 7 days. Adding analytics consumers helps only up to the number of partitions."
+data = {topic = "12 partitions"}
+stats = {"Analytics lag" = "0"}
+step = [
+  {from = "orders", to = "topic", msg = "3,000 events / s", talk = "So many orders!", say = "Events pour in.", ms = 5, took = "a replicated append to the log", cat = "disk"},
+  {from = "topic", to = "email", msg = "3,000 / s", talk = "Keeping up.", say = "Email's consumers keep up.", ms = 3, took = "a read from the log"},
+  {from = "topic", to = "analytics", msg = "1,200 / s", talk = "I can only read 1,200 a second.", say = "Analytics reads slower than events arrive.", ms = 3, took = "a read from the log", data = {analytics = "lag growing"}, stats = {"Analytics lag" = "1.8 million after 20 min"}, ask = {q = "Does analytics being slow slow down the order service?", options = ["Yes, the log fills up and blocks", "No: each group reads at its own pace; the log just keeps the events"], answer = 1, why = "The log is the buffer. Only analytics' own lag grows."}},
+  {from = "analytics", to = "analytics", msg = "4 → 12 consumers", talk = "Add consumers, one per partition.", say = "Within a group, each **partition** is read by one consumer. 12 partitions allow up to 12 consumers.", wait = "a few seconds to rebalance", data = {analytics = "12 consumers"}, ask = {q = "What if we start 20 consumers?", options = ["20 times faster", "8 of them sit idle: there are only 12 partitions"], answer = 1, why = "Partitions are the unit of parallelism. Choose enough partitions up front."}},
+  {from = "topic", to = "analytics", msg = "3,600 / s", talk = "Now I'm catching up.", say = "12 consumers × 300 = 3,600 a second, more than arrive. The lag shrinks.", ms = 3, took = "a read from the log", stats = {"Analytics lag" = "shrinking"}},
+]
+
+[[sim]]
+id = "replay"
+title = "Rewind: replay the log"
+intro = "Analytics shipped a bug yesterday and computed wrong revenue numbers for 6 hours. The events are still in the log."
+outro = "Because the stream keeps events after they are read, analytics simply moved its offset back and reprocessed them with the fixed code. A classic queue deletes messages once handled, so this would be impossible there."
+data = {analytics = "offset 9,800,000"}
+stats = {"Revenue report" = "wrong for 6 hours"}
+step = [
+  {from = "analytics", to = "topic", msg = "seek to yesterday 09:00", talk = "Take me back to 9 a.m. yesterday.", say = "Reset the group's **offset** to a time in the past.", ms = 2, took = "a small write", data = {analytics = "offset 9,200,000"}},
+  {from = "topic", to = "analytics", msg = "replay 600,000 events", talk = "Here they are again, in order.", say = "The same events, same order, same partitions.", wait = "a few minutes", ask = {q = "Will the email service send confirmation emails again?", options = ["Yes, everyone gets a second email", "No: only the analytics group's offset moved"], answer = 1, why = "Offsets are per group. Replaying one group does not touch the others."}},
+  {from = "analytics", to = "analytics", msg = "recompute revenue", talk = "Fixed numbers.", say = "The report is correct again.", wait = "a few minutes", stats = {"Revenue report" = "fixed"}},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "In **publish/subscribe**, a producer publishes an event to a **topic** and every **subscriber** gets a copy. The producer does not know who listens, so new features (a fraud check, a loyalty service) are added by subscribing, without touching the producer.",
+  "An **event stream** (Kafka, Kinesis) stores the topic as a durable, ordered **log** split into **partitions**. Events with the same key go to the same partition and stay in order. Each **consumer group** tracks its own **offset**; inside a group, each partition is read by one consumer, so partitions limit parallelism.",
+  "Because events stay in the log for days, a slow group just builds **lag** (and catches up later), and a group can **replay** history after a bug or to build a new service. Compare with a **work queue**, where each message goes to one worker and is deleted when done: queues share work, streams broadcast facts.",
+]
+flow_title = "Queue or stream?"
+flow = [
+  {t = "One job, one worker", d = "work queue (SQS, RabbitMQ)"},
+  {t = "One event, many services", d = "pub/sub or a stream"},
+  {t = "Order per key matters", d = "stream, keyed by that ID"},
+  {t = "Need replay or history", d = "stream with retention"},
+]
+key = [
+  {term = "Topic", means = "A named stream of events, such as `orders`."},
+  {term = "Partition", means = "One ordered slice of a topic; the unit of ordering and parallelism."},
+  {term = "Offset", means = "An event's position in a partition; a group's offset is how far it has read."},
+  {term = "Consumer group", means = "A set of consumers that share a topic's partitions; each group gets every event."},
+  {term = "Lag", means = "How many events a group has not processed yet."},
+  {term = "Retention", means = "How long the log keeps events, such as 7 days."},
+  {term = "Fan-out", means = "One event delivered to many subscribers."},
+]
+numbers = [
+  "A Kafka partition handles about **10 MB/s** of writes; clusters handle **millions** of events a second.",
+  "Publishing with replication is about **2 to 10 ms**.",
+  "Typical retention: **7 days**; some topics are kept forever (compacted) as a record of state.",
+]
+how_intro = "The three chapters, plus how ordering works."
+how = [
+  {title = "Fan-out to independent services", text = ["One publish, many consumer groups. Each group gets every event and processes it in its own way. Services are decoupled: they do not call each other."], sim = "fanout"},
+  {title = "Lag and partitions", text = ["Each group reads at its own pace; lag measures how far behind it is. Within a group one consumer reads each partition, so more partitions allow more parallel consumers."], sim = "lag"},
+  {title = "Replay", text = ["Events stay in the log after they are read. A group can move its offset back to reprocess after a bug, or a new service can read history from the start."], sim = "replay"},
+  {title = "Ordering", text = ["Order is guaranteed only within a partition. Key events by the thing whose order matters (order ID, user ID), so all events for it land in one partition in order."]},
+]
+choose = [
+  {q = "When an order is placed, email, stock, analytics and loyalty points must all react. How should the order service tell them?", option = [
+    {name = "Call each service's API in turn", grade = "Weak", text = "The order request is now as slow and fragile as the slowest service, and every new listener means changing the order service."},
+    {name = "Publish one `OrderPlaced` event to a topic; each service subscribes", grade = "Strong", text = "One fast publish. Services are independent, a slow one only builds its own lag, and new ones just subscribe.", sim = "fanout"},
+    {name = "Put one job on a work queue", grade = "Weak", text = "A work queue hands each message to one worker, so only one service would see it."},
+  ]},
+  {q = "Events for the same order (placed, paid, shipped) must be processed in order. What do you do?", option = [
+    {name = "Use the order ID as the event key", grade = "Strong", text = "All events for one order go to the same partition, which is read in order.", sim = "lag"},
+    {name = "Use one partition for the whole topic", grade = "Good", text = "Ordered, but now only one consumer per group can read: no parallelism."},
+    {name = "Random keys", grade = "Weak", text = "Events for one order spread across partitions and can be processed out of order."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Notifying other services", pick = "publish events", over = "direct calls", why = "Loose coupling and resilience; the cost is eventual consistency and harder debugging across services."},
+  {choice = "Partition count", pick = "enough for peak consumers", over = "very few", why = "Partitions cap parallelism, but too many add overhead; pick for expected peak with room to grow."},
+]
+related = ["notifications", "news-feed", "ad-clicks", "metrics"]
+
+[learn.interview]
+intro = "Use events when several parts must react to the same fact. Name the topic, the key and the consumer groups, and say what happens when one is slow."
+when = [
+  "Several services react to one action.",
+  "High-volume data like clicks, metrics or logs flowing to several systems.",
+  "Need to rebuild or backfill a service from history.",
+]
+say = [
+  {weak = "We'll use Kafka.", strong = "The click service publishes to a `clicks` topic with 64 partitions keyed by ad ID; a Flink job aggregates per minute, a fraud group samples clicks, and raw events land in S3. Retention is 7 days, so we can replay after a bug."},
+  {weak = "Services subscribe to events.", strong = "Each consumer group commits offsets after processing and handles duplicates, since delivery is at least once."},
+]
+traps = [
+  "Using a work queue when several services need the same event.",
+  "Expecting global order across partitions.",
+  "Starting more consumers than partitions and expecting more speed.",
+]
+
+[[learn.check]]
+q = "How many copies of an event does each consumer group receive?"
+options = ["One, shared with all groups", "One per group", "One per partition"]
+answer = 1
+why = "Every group gets every event."
+
+[[learn.check]]
+q = "A topic has 6 partitions. A group starts 10 consumers. How many read?"
+options = ["10", "6, and 4 sit idle", "1"]
+answer = 1
+why = "One consumer per partition within a group."
+
+[[learn.check]]
+q = "What does lag measure?"
+options = ["Network delay", "How many events a group has not processed yet", "Disk usage"]
+answer = 1
+why = "Distance between the newest event and the group's offset."
+
+[[learn.check]]
+q = "Why can a stream replay events but a classic work queue usually cannot?"
+options = ["Streams keep events after they are read", "Queues are slower"]
+answer = 0
+why = "Queues delete a message once it is acknowledged."
