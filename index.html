@@ -2745,7 +2745,8 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 @media (max-width:760px){
   .bd-in{padding:18px 12px 96px}
   .bd-head h1{font-size:24px}
-  .bd-grid{grid-template-columns:1fr}
+  .bd-grid{grid-template-columns:minmax(0,1fr)}
+  .bd-grid>*{min-width:0}
   .bd-pal-in{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px}
   .bd-part{flex-direction:column;flex:none;width:76px;font-size:11px;text-align:center;gap:2px}
   .bd-nums{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -2753,6 +2754,36 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
   .bd-hint{display:none}
   .bd-bar{grid-template-columns:minmax(0,1fr) 80px 46px}
 }
+
+/* ===== workspace: focus mode, notes, autosave, shortcuts ===== */
+.ws-tools{display:inline-flex;gap:2px;align-items:center}
+.ws-btn{height:30px;padding:0 10px;font-size:13px;color:var(--muted);border-radius:7px}
+.ws-btn[aria-pressed="true"]{color:var(--ref);background:var(--ref-soft)}
+.ed-saved{font-size:12px;color:var(--muted);min-width:44px}
+.ed-notes{border-top:1px solid var(--line);padding:8px 12px 10px;display:flex;flex-direction:column;gap:6px;background:var(--canvas)}
+.ed-notes[hidden]{display:none}
+.ed-notes-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ed-notes-h label{font-weight:500;font-size:13px}
+.ed-notes textarea{width:100%;min-height:84px;max-height:30vh;resize:vertical;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:14px/1.5 var(--f-body);padding:8px 10px}
+.ed-notes textarea:focus{outline:2px solid var(--ref);outline-offset:-1px}
+.app.ws-focus{grid-template-rows:minmax(0,1fr)}
+.app.ws-focus>.top{display:none}
+.app.ws-focus .practice.view-solve,.app.ws-focus .practice.view-play{grid-template-columns:minmax(0,1fr);padding:0;gap:0}
+.app.ws-focus .practice .desc,.app.ws-focus .practice .lib,.app.ws-focus .practice .lib-toggle,.app.ws-focus .practice .pv,.app.ws-focus .practice .side{display:none!important}
+.app.ws-focus .practice .ed{grid-column:1;border-radius:0;border:0;max-width:1100px;width:100%;justify-self:center}
+.app.ws-focus .practice .ed-head{display:flex}
+.ws-keys{position:fixed;inset:0;z-index:60;background:rgba(10,11,14,.45);display:grid;place-items:center;padding:16px}
+.ws-keys-card{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:16px 20px 18px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.ws-keys-top{display:flex;justify-content:space-between;align-items:center}
+.ws-keys-top h2{margin:0;font:600 17px var(--f-body)}
+.ws-keys h3{font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:16px 0 6px}
+.ws-keys dl{margin:0;display:grid;gap:6px}
+.ws-keys dl>div{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:baseline}
+.ws-keys dt{white-space:nowrap}
+.ws-keys dd{margin:0;color:var(--ink-2)}
+.ws-keys kbd{font:500 12px var(--f-mono);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:4px;padding:1px 6px;background:var(--bg)}
+.ws-keys-foot{margin:16px 0 0;font-size:12px;color:var(--muted)}
+@media (max-width:560px){.ws-keys dl>div{grid-template-columns:1fr;gap:2px}}
 </style>
 </head>
 <body>
@@ -2984,6 +3015,10 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
       </div>
       <div class="ed-view" id="pr-view" hidden></div>
       <div class="console" id="pr-console" hidden aria-live="polite"></div>
+      <div class="ed-notes" id="pr-notes" hidden>
+        <div class="ed-notes-h"><label for="pr-notes-t" id="pr-notes-l">Your notes</label><span class="ed-note">Saved as you type</span></div>
+        <textarea id="pr-notes-t" spellcheck="true" placeholder="What tripped you up, the idea that cracked it, what to try next time."></textarea>
+      </div>
       <div class="ed-foot">
         <button class="btn" id="pr-debug" title="Run your code one line at a time and watch every name and object">Step through</button>
         <button class="btn" id="pr-run">Run</button>
@@ -2991,6 +3026,12 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
         <button class="btn" id="pr-reset" hidden title="Put the starting code back">Reset</button>
         <span class="spacer"></span>
         <span class="ed-note" id="pr-status"></span>
+        <span class="ed-saved" id="pr-saved" aria-live="polite"></span>
+        <span class="ws-tools">
+          <button type="button" class="ghost ws-btn" id="ws-notes" aria-pressed="false" title="Notes for this code (Alt+N)">Notes</button>
+          <button type="button" class="ghost ws-btn" id="ws-focus" aria-pressed="false" title="Hide everything but the code (Alt+F)">Focus</button>
+          <button type="button" class="ghost ws-btn" id="ws-keys" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+        </span>
         <button class="btn" id="pr-test" hidden title="Check your code against the examples (Ctrl+Enter)">Run</button>
         <button class="btn primary" id="pr-submit" hidden title="Check your code against every test, including hidden ones">Submit</button>
       </div>
@@ -4566,7 +4607,7 @@ function renderPractice(){
   if(java && !note){ const d = document.createElement('div'); d.className='java-note'; d.id='pr-javanote'; d.innerHTML = '<b>Java runner coming next.</b> You can read and edit Java here now. Running it and stepping through it line by line needs the Java runner, which is being set up.'; $('#pr-edit').before(d); }
   if(!java && note) note.remove();
 }
-$('#pr-code').addEventListener('input', ()=>{ gutter(); pr.code[lang] = $('#pr-code').value; const p = curProblem(); if(p){ store.set(draftKey(p.id), $('#pr-code').value); } });
+$('#pr-code').addEventListener('input', ()=>{ gutter(); pr.code[lang] = $('#pr-code').value; const p = curProblem(), sl = curSel(); if(p) store.set(draftKey(p.id), $('#pr-code').value); else if(sl && sl.kind==='blank') store.set(draftKey('blank'), $('#pr-code').value); if(p || (sl && sl.kind==='blank')) wsSaved(); });
 $('#pr-code').addEventListener('scroll', ()=>{ $('#pr-gutter').scrollTop = $('#pr-code').scrollTop; });
 $('#pr-code').addEventListener('keydown', e=>{
   if(e.key==='Tab'){ e.preventDefault(); const t=e.target, s=t.selectionStart; t.setRangeText('    ', s, t.selectionEnd, 'end'); gutter(); pr.code[lang] = t.value; }
@@ -4579,7 +4620,7 @@ $('#pr-submit').onclick = ()=>prRunTests('submit');
 $('#pr-edit-btn').onclick = ()=>{ setEditing(true); $('#pr-code').focus(); };
 $('#pr-solback').onclick = ()=>{ setEditing(true); $('#pr-code').focus(); };
 $('#pr-reset').onclick = ()=>{ const p = curProblem(); if(!p) return; pr.code.py = p.starter; store.set(draftKey(p.id), p.starter); pr.results = null; renderPractice(); };
-function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode('', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
+function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
 
 
 /* Pages added after the original three register here: PAGES[name] = {el:'#id', render(), stop(), search(add)} */
@@ -11233,6 +11274,79 @@ PAGES.build = {
   search(add){ add('Architecture playground', 'System design · build a system and send it traffic', ()=> setMode('build')); },
 };
 window.LR_BUILD = { state: bd, solve: bdSolve, presets: BD_PRESETS, scenarios: BD_SCENARIOS, review: bdReview, add: bdAdd, link: bdLink };
+
+/* 25-workspace.js: the coding workspace around the practice editor.
+   Focus mode hides the header and the problem so only the code is left. Notes are kept per problem
+   (lr.notes.<id>, synced with the account like the rest of progress). Code autosaves as you type and
+   says so. "?" lists every keyboard shortcut. */
+const ws = { focus:false, notes: store.get('lr.notes.open')==='1' };
+
+function wsNoteKey(){ const s = curSel(); if(!s) return null; if(s.kind==='problem') return 'lr.notes.' + s.id; if(s.kind==='blank') return 'lr.notes.blank'; return s.id ? 'lr.notes.ex.' + s.id : null; }
+let wsSavedT = 0;
+function wsSaved(){
+  const el = $('#pr-saved'); if(!el) return;
+  clearTimeout(wsSavedT); el.textContent = 'Saving…';
+  wsSavedT = setTimeout(()=>{ el.textContent = 'Saved'; wsSavedT = setTimeout(()=>{ el.textContent = ''; }, 1800); }, 350);
+}
+function wsSync(){
+  const k = wsNoteKey(), box = $('#pr-notes'), t = $('#pr-notes-t');
+  $('#ws-notes').hidden = !k;
+  box.hidden = !(ws.notes && k);
+  $('#ws-notes').setAttribute('aria-pressed', String(!box.hidden));
+  if(k){ t.value = store.get(k) || ''; t.dataset.key = k; const s = curSel(); $('#pr-notes-l').textContent = s.kind==='problem' ? 'Your notes on ' + s.title : 'Your notes'; }
+  $('#ws-focus').setAttribute('aria-pressed', String(ws.focus));
+  $('#ws-focus').textContent = ws.focus ? 'Exit focus' : 'Focus';
+}
+function wsSetFocus(on){
+  ws.focus = !!on && mode==='practice' && pr.view!=='list';
+  $('#app').classList.toggle('ws-focus', ws.focus);
+  wsSync();
+  if(ws.focus) $('#pr-code').focus();
+}
+function wsToggleNotes(){
+  if(!wsNoteKey()) return;
+  ws.notes = $('#pr-notes').hidden; store.set('lr.notes.open', ws.notes ? '1' : '0');
+  wsSync(); if(ws.notes) $('#pr-notes-t').focus();
+}
+$('#pr-notes-t').addEventListener('input', e=>{ const k = e.target.dataset.key; if(!k) return; const v = e.target.value; v.trim() ? store.set(k, v) : store.set(k, ''); wsSaved(); });
+$('#ws-notes').onclick = wsToggleNotes;
+$('#ws-focus').onclick = ()=> wsSetFocus(!ws.focus);
+$('#ws-keys').onclick = ()=> wsKeys(true);
+
+/* the editor redraws through renderPractice; leaving the page ends focus mode */
+{ const draw = renderPractice; renderPractice = function(){ const r = draw.apply(this, arguments); if(pr.view==='list' && ws.focus) wsSetFocus(false); else wsSync(); return r; }; }
+{ const go = setMode; setMode = function(m){ if(m!=='practice' && ws.focus) wsSetFocus(false); return go.apply(this, arguments); }; }
+
+const WS_KEYS = [
+  ['Everywhere', [['/', 'Search lessons, problems and labs'], ['Ctrl K', 'Search from anywhere, even while typing'], ['?', 'Show this list'], ['Esc', 'Close a dialog, or leave focus mode']]],
+  ['Code editor', [['Ctrl Enter', 'Run the examples, or run your code'], ['Tab', 'Indent four spaces'], ['Alt F', 'Focus mode on or off'], ['Alt N', 'Show or hide your notes']]],
+  ['Stepping through code', [['← →', 'Step back and forward']]],
+  ['Lessons', [['← →', 'Previous and next step']]],
+  ['Algorithm visualizers', [['Space', 'Play or pause'], ['← →', 'Step back and forward']]],
+];
+function wsKeys(open){
+  let d = $('#ws-keysbox');
+  if(!open){ if(d){ d.remove(); const b = $('#ws-keys'); if(b && b.offsetParent) b.focus(); } return; }
+  if(d) return;
+  d = document.createElement('div'); d.id = 'ws-keysbox'; d.className = 'ws-keys';
+  d.innerHTML = `<div class="ws-keys-card" role="dialog" aria-modal="true" aria-labelledby="ws-keys-h"><div class="ws-keys-top"><h2 id="ws-keys-h">Keyboard shortcuts</h2><button type="button" class="ghost" id="ws-keys-x" aria-label="Close">✕</button></div>` +
+    WS_KEYS.map(([g, L])=> `<h3>${g}</h3><dl>${L.map(([k, v])=> `<div><dt>${k.split(' ').map(x=>`<kbd>${x}</kbd>`).join(' ')}</dt><dd>${v}</dd></div>`).join('')}</dl>`).join('') +
+    `<p class="ws-keys-foot">On a Mac, Ctrl can be Cmd and Alt is Option.</p></div>`;
+  document.body.append(d);
+  d.onclick = e=>{ if(e.target===d) wsKeys(false); };
+  $('#ws-keys-x').onclick = ()=> wsKeys(false);
+  $('#ws-keys-x').focus();
+}
+document.addEventListener('keydown', e=>{
+  const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+  if(e.key==='Escape'){ if($('#ws-keysbox')){ e.preventDefault(); wsKeys(false); return; } if(ws.focus && !(typeof sx!=='undefined' && sx.open)){ wsSetFocus(false); return; } }
+  if(e.key==='?' && !typing && !e.ctrlKey && !e.metaKey && mode!=='auth'){ e.preventDefault(); wsKeys(!$('#ws-keysbox')); return; }
+  if(mode==='practice' && e.altKey && !e.ctrlKey && !e.metaKey && pr.view!=='list'){
+    if(e.code==='KeyF'){ e.preventDefault(); wsSetFocus(!ws.focus); }
+    else if(e.code==='KeyN'){ e.preventDefault(); wsToggleNotes(); }
+  }
+});
+window.LR_WS = { ws, setFocus: wsSetFocus, toggleNotes: wsToggleNotes, keys: wsKeys, open: openProblem, blank: openBlankEditor, go: m=> setMode(m), problems: ()=> ALL_PROBLEMS.map(p=> p.id) };
 
 /* 99-start.js: start-up. It runs last, so every page's code (including the files after the router) is ready
    before the first page is drawn. */

@@ -243,6 +243,10 @@
       </div>
       <div class="ed-view" id="pr-view" hidden></div>
       <div class="console" id="pr-console" hidden aria-live="polite"></div>
+      <div class="ed-notes" id="pr-notes" hidden>
+        <div class="ed-notes-h"><label for="pr-notes-t" id="pr-notes-l">Your notes</label><span class="ed-note">Saved as you type</span></div>
+        <textarea id="pr-notes-t" spellcheck="true" placeholder="What tripped you up, the idea that cracked it, what to try next time."></textarea>
+      </div>
       <div class="ed-foot">
         <button class="btn" id="pr-debug" title="Run your code one line at a time and watch every name and object">Step through</button>
         <button class="btn" id="pr-run">Run</button>
@@ -250,6 +254,12 @@
         <button class="btn" id="pr-reset" hidden title="Put the starting code back">Reset</button>
         <span class="spacer"></span>
         <span class="ed-note" id="pr-status"></span>
+        <span class="ed-saved" id="pr-saved" aria-live="polite"></span>
+        <span class="ws-tools">
+          <button type="button" class="ghost ws-btn" id="ws-notes" aria-pressed="false" title="Notes for this code (Alt+N)">Notes</button>
+          <button type="button" class="ghost ws-btn" id="ws-focus" aria-pressed="false" title="Hide everything but the code (Alt+F)">Focus</button>
+          <button type="button" class="ghost ws-btn" id="ws-keys" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+        </span>
         <button class="btn" id="pr-test" hidden title="Check your code against the examples (Ctrl+Enter)">Run</button>
         <button class="btn primary" id="pr-submit" hidden title="Check your code against every test, including hidden ones">Submit</button>
       </div>

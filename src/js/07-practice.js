@@ -352,7 +352,7 @@ function renderPractice(){
   if(java && !note){ const d = document.createElement('div'); d.className='java-note'; d.id='pr-javanote'; d.innerHTML = '<b>Java runner coming next.</b> You can read and edit Java here now. Running it and stepping through it line by line needs the Java runner, which is being set up.'; $('#pr-edit').before(d); }
   if(!java && note) note.remove();
 }
-$('#pr-code').addEventListener('input', ()=>{ gutter(); pr.code[lang] = $('#pr-code').value; const p = curProblem(); if(p){ store.set(draftKey(p.id), $('#pr-code').value); } });
+$('#pr-code').addEventListener('input', ()=>{ gutter(); pr.code[lang] = $('#pr-code').value; const p = curProblem(), sl = curSel(); if(p) store.set(draftKey(p.id), $('#pr-code').value); else if(sl && sl.kind==='blank') store.set(draftKey('blank'), $('#pr-code').value); if(p || (sl && sl.kind==='blank')) wsSaved(); });
 $('#pr-code').addEventListener('scroll', ()=>{ $('#pr-gutter').scrollTop = $('#pr-code').scrollTop; });
 $('#pr-code').addEventListener('keydown', e=>{
   if(e.key==='Tab'){ e.preventDefault(); const t=e.target, s=t.selectionStart; t.setRangeText('    ', s, t.selectionEnd, 'end'); gutter(); pr.code[lang] = t.value; }
@@ -365,7 +365,7 @@ $('#pr-submit').onclick = ()=>prRunTests('submit');
 $('#pr-edit-btn').onclick = ()=>{ setEditing(true); $('#pr-code').focus(); };
 $('#pr-solback').onclick = ()=>{ setEditing(true); $('#pr-code').focus(); };
 $('#pr-reset').onclick = ()=>{ const p = curProblem(); if(!p) return; pr.code.py = p.starter; store.set(draftKey(p.id), p.starter); pr.results = null; renderPractice(); };
-function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode('', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
+function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
 
 
 /* Pages added after the original three register here: PAGES[name] = {el:'#id', render(), stop(), search(add)} */
