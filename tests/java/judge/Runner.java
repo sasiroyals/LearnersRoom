@@ -1,0 +1,174 @@
+package judge;
+
+import java.io.*;
+import java.lang.reflect.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+
+/**
+ * Runs the Java reference solutions of Important 150 (tests/test_i150.py drives it).
+ * Reads one JSON case per line from stdin:
+ *   {"pkg":"p_two_sum","kind":"fn","name":"twoSum","args":[[2,7,11,15],9]}
+ *   {"pkg":"p_lru","kind":"design","cls":"RecentCache","args":[["RecentCache","put","get"],[[2],[1,1],[1]]]}
+ * and prints one JSON line per case: {"got":...} or {"err":"..."}.
+ * Comparing with the expected answer happens in Python, with the same rules the browser uses.
+ */
+public class Runner {
+    public static void main(String[] a) throws Exception {
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, "UTF-8");
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()));  // a solution's prints are not results
+        ExecutorService ex = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(null, r, "case", 1L << 28); t.setDaemon(true); return t; });
+        String line;
+        while ((line = in.readLine()) != null) {
+            if (line.isBlank()) continue;
+            Map<?, ?> c = (Map<?, ?>) new Json(line).value();
+            Future<String> f = ex.submit(() -> run(c));
+            String res;
+            try { res = f.get(10, TimeUnit.SECONDS); }
+            catch (TimeoutException e) { f.cancel(true); res = "{\"err\":\"time limit (10 s)\"}"; ex.shutdownNow(); ex = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(null, r, "case", 1L << 28); t.setDaemon(true); return t; }); }
+            out.println(res);
+        }
+        System.exit(0);
+    }
+
+    static String run(Map<?, ?> c) {
+        try {
+            String pkg = (String) c.get("pkg");
+            List<?> args = (List<?>) c.get("args");
+            if ("design".equals(c.get("kind"))) {
+                Class<?> k = Class.forName(pkg + "." + c.get("cls"));
+                List<?> names = (List<?>) args.get(0), params = (List<?>) args.get(1);
+                Object obj = null; List<Object> res = new ArrayList<>();
+                for (int i = 0; i < names.size(); i++) {
+                    String n = (String) names.get(i); List<?> ps = (List<?>) params.get(i);
+                    if (n.equals(c.get("cls"))) {
+                        Constructor<?> ctor = k.getDeclaredConstructors()[0]; ctor.setAccessible(true);
+                        obj = ctor.newInstance(convertAll(ctor.getGenericParameterTypes(), ps)); res.add(null);
+                    } else {
+                        Method m = find(k, n); m.setAccessible(true);
+                        Object r = m.invoke(obj, convertAll(m.getGenericParameterTypes(), ps));
+                        res.add(m.getReturnType() == void.class ? null : r);
+                    }
+                }
+                return "{\"got\":" + json(res) + "}";
+            }
+            Class<?> k = Class.forName(pkg + ".Solution");
+            Constructor<?> ctor = k.getDeclaredConstructor(); ctor.setAccessible(true);
+            Object sol = ctor.newInstance();
+            Method m = find(k, (String) c.get("name")); m.setAccessible(true);
+            Object[] vals = convertAll(m.getGenericParameterTypes(), args);
+            Object r = m.invoke(sol, vals);
+            return "{\"got\":" + json(m.getReturnType() == void.class ? vals[0] : r) + "}";
+        } catch (InvocationTargetException e) {
+            Throwable t = e.getCause();
+            return "{\"err\":" + json(t.getClass().getSimpleName() + ": " + t.getMessage()) + "}";
+        } catch (Throwable t) {
+            return "{\"err\":" + json("harness: " + t) + "}";
+        }
+    }
+
+    static Method find(Class<?> k, String name) throws NoSuchMethodException {
+        for (Method m : k.getDeclaredMethods()) if (m.getName().equals(name)) return m;
+        throw new NoSuchMethodException(name);
+    }
+
+    static Object[] convertAll(Type[] ts, List<?> vs) {
+        Object[] out = new Object[ts.length];
+        for (int i = 0; i < ts.length; i++) out[i] = convert(ts[i], vs.get(i));
+        return out;
+    }
+
+    static Object convert(Type t, Object v) {
+        if (t instanceof ParameterizedType) {
+            Type inner = ((ParameterizedType) t).getActualTypeArguments()[0];
+            List<Object> l = new ArrayList<>();
+            for (Object x : (List<?>) v) l.add(convert(inner, x));
+            return l;
+        }
+        Class<?> k = (Class<?>) t;
+        if (v == null) return null;
+        if (k == int.class || k == Integer.class) return ((Number) v).intValue();
+        if (k == long.class || k == Long.class) return ((Number) v).longValue();
+        if (k == double.class || k == Double.class) return ((Number) v).doubleValue();
+        if (k == boolean.class || k == Boolean.class) return v;
+        if (k == char.class || k == Character.class) return ((String) v).charAt(0);
+        if (k == String.class) return v;
+        if (k == ListNode.class) { ListNode head = null; List<?> l = (List<?>) v; for (int i = l.size() - 1; i >= 0; i--) head = new ListNode(((Number) l.get(i)).intValue(), head); return head; }
+        if (k == TreeNode.class) return tree((List<?>) v);
+        if (k.isArray()) {
+            List<?> l = (List<?>) v; Object arr = Array.newInstance(k.getComponentType(), l.size());
+            for (int i = 0; i < l.size(); i++) Array.set(arr, i, convert(k.getComponentType(), l.get(i)));
+            return arr;
+        }
+        throw new IllegalArgumentException("cannot convert to " + k);
+    }
+
+    static TreeNode tree(List<?> l) {
+        if (l.isEmpty() || l.get(0) == null) return null;
+        TreeNode[] ns = new TreeNode[l.size()];
+        for (int i = 0; i < l.size(); i++) if (l.get(i) != null) ns[i] = new TreeNode(((Number) l.get(i)).intValue());
+        int kid = 1;
+        for (TreeNode n : ns) {
+            if (n == null) continue;
+            if (kid < ns.length) n.left = ns[kid++];
+            if (kid < ns.length) n.right = ns[kid++];
+        }
+        return ns[0];
+    }
+
+    static String json(Object v) {
+        if (v == null) return "null";
+        if (v instanceof String) return quote((String) v);
+        if (v instanceof Character) return quote(String.valueOf(v));
+        if (v instanceof Double || v instanceof Float) { double d = ((Number) v).doubleValue(); return Double.isFinite(d) ? Double.toString(d) : "null"; }
+        if (v instanceof Number || v instanceof Boolean) return v.toString();
+        if (v instanceof ListNode) { List<Object> l = new ArrayList<>(); for (ListNode n = (ListNode) v; n != null && l.size() < 100001; n = n.next) l.add(n.val); return json(l); }
+        if (v instanceof TreeNode) {
+            List<Object> l = new ArrayList<>(); Deque<TreeNode> q = new ArrayDeque<>(); List<TreeNode> all = new ArrayList<>(); all.add((TreeNode) v);
+            for (int i = 0; i < all.size(); i++) { TreeNode n = all.get(i); if (n == null) { l.add(null); continue; } l.add(n.val); all.add(n.left); all.add(n.right); }
+            while (!l.isEmpty() && l.get(l.size() - 1) == null) l.remove(l.size() - 1);
+            return json(l);
+        }
+        if (v.getClass().isArray()) { List<Object> l = new ArrayList<>(); for (int i = 0; i < Array.getLength(v); i++) l.add(Array.get(v, i)); return json(l); }
+        if (v instanceof Collection) { StringBuilder sb = new StringBuilder("["); boolean first = true; for (Object x : (Collection<?>) v) { if (!first) sb.append(','); sb.append(json(x)); first = false; } return sb.append(']').toString(); }
+        return quote(v.toString());
+    }
+
+    static String quote(String s) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (char ch : s.toCharArray()) {
+            if (ch == '"' || ch == '\\') sb.append('\\').append(ch);
+            else if (ch < 0x20) sb.append(String.format("\\u%04x", (int) ch));
+            else sb.append(ch);
+        }
+        return sb.append('"').toString();
+    }
+
+    /** A small JSON reader: objects, arrays, strings, numbers, true, false, null. */
+    static class Json {
+        final String s; int i;
+        Json(String s) { this.s = s; }
+        Object value() {
+            ws(); char ch = s.charAt(i);
+            if (ch == '{') { i++; Map<String, Object> m = new LinkedHashMap<>(); ws(); if (s.charAt(i) == '}') { i++; return m; }
+                while (true) { ws(); String k = (String) value(); ws(); i++; m.put(k, value()); ws(); if (s.charAt(i++) == '}') return m; } }
+            if (ch == '[') { i++; List<Object> l = new ArrayList<>(); ws(); if (s.charAt(i) == ']') { i++; return l; }
+                while (true) { l.add(value()); ws(); if (s.charAt(i++) == ']') return l; } }
+            if (ch == '"') { StringBuilder sb = new StringBuilder(); i++;
+                while (s.charAt(i) != '"') { char c = s.charAt(i++); if (c == '\\') { char e = s.charAt(i++);
+                    switch (e) { case 'n': sb.append('\n'); break; case 't': sb.append('\t'); break; case 'r': sb.append('\r'); break; case 'b': sb.append('\b'); break; case 'f': sb.append('\f'); break;
+                        case 'u': sb.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; break; default: sb.append(e); } } else sb.append(c); }
+                i++; return sb.toString(); }
+            if (s.startsWith("true", i)) { i += 4; return true; }
+            if (s.startsWith("false", i)) { i += 5; return false; }
+            if (s.startsWith("null", i)) { i += 4; return null; }
+            int st = i; while (i < s.length() && "+-0123456789.eE".indexOf(s.charAt(i)) >= 0) i++;
+            String n = s.substring(st, i);
+            if (n.contains(".") || n.contains("e") || n.contains("E")) return Double.parseDouble(n);
+            long l = Long.parseLong(n); return l;
+        }
+        void ws() { while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++; }
+    }
+}
