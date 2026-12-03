@@ -1,0 +1,187 @@
+# Lessons for the Foundations module. The fields are described in content/dsa/README.md.
+module = "foundations"
+
+[[lesson]]
+id = "big-o"
+title = "Big-O: how work grows"
+level = "Beginner"
+needs = []
+sims = ["bigo-lab"]
+goals = ["Say how the work of an algorithm grows as its input grows", "Rank O(1), O(log n), O(n), O(n log n), O(n²), O(2ⁿ) and O(n!)", "Tell counting operations apart from measuring time"]
+problem = "Your friend wrote two programs that both find a name in a phone book. On 10 names both feel instant. Which one will still be fast with 10 million names?"
+natural = "The natural answer is to time them. But a stopwatch measures your laptop, your other open tabs and the input you happened to pick, not the method. Run it again tomorrow and you get different numbers."
+limit = "Timing small inputs hides the difference that matters. A method that does n² steps and one that does n steps look the same at n = 10 (100 against 10 steps is a blink either way) and are worlds apart at n = 1,000,000."
+idea = "Count the basic steps instead, as a formula in n, and keep only the part that grows fastest. 3n² + 5n + 20 becomes O(n²): for big n the n² term is all that matters, and constant factors depend on the machine anyway. Big-O is an upper bound (at most this fast growth), Big-Omega a lower bound (at least), and Big-Theta both at once."
+[lesson.cost]
+derive = ["Drop constants: 5n and n grow the same way, so both are O(n).", "Drop smaller terms: n² + n is O(n²), because n² / (n² + n) gets closer to 1 as n grows.", "Halving every step reaches 1 after log₂ n steps: that is where O(log n) comes from.", "Doing an O(n) step for each of n items is O(n × n) = O(n²)."]
+space = "Space is counted the same way: how many extra values an algorithm keeps as n grows. The input itself is usually not counted."
+[[lesson.predict]]
+q = "n doubles from 1,000 to 2,000. Roughly how much more work does an O(n²) method do?"
+choice = ["The same", "Twice as much", "Four times as much", "A thousand times as much"]
+answer = 2
+why = "(2n)² = 4n²: doubling n multiplies n² work by four."
+[[lesson.quiz]]
+q = "A loop runs n times, and inside it another loop runs n times. What is the time complexity?"
+opts = ["O(n)", "O(2n)", "O(n²)", "O(log n)"]
+a = 2
+why = "n repetitions of n steps is n × n."
+[[lesson.quiz]]
+q = "f(n) = 4n + 100. Which is the right Big-O?"
+opts = ["O(1)", "O(n)", "O(4n + 100)", "O(n²)"]
+a = 1
+why = "Constants and smaller terms drop: 4n + 100 grows like n."
+[[lesson.quiz]]
+q = "Why do we count steps instead of timing programs?"
+opts = ["Timing is impossible", "Step counts do not depend on the machine, so they describe the method itself", "Step counts are always smaller", "Big-O is measured in seconds"]
+a = 1
+why = "The same method gives different times on different machines, but the same count of steps."
+[lesson.cheat]
+use = "Whenever you compare two ways of solving a problem, before writing code."
+spot = "Count the loops: one loop over n is O(n), two nested are O(n²), halving is O(log n), trying every subset is O(2ⁿ)."
+time = "O(1) < O(log n) < O(n) < O(n log n) < O(n²) < O(2ⁿ) < O(n!)"
+space = "Count the extra values kept, not the input."
+mistakes = ["Calling a method fast because it was quick on a tiny input", "Keeping constants: O(2n) is just O(n)", "Forgetting that a hidden loop (like list.index or 'x in list') costs O(n)"]
+related = ["Two sum", "Search a sorted list", "Sort a list"]
+
+[[lesson]]
+id = "factorial"
+title = "Recursion and the call stack"
+level = "Beginner"
+needs = ["big-o"]
+sims = ["factorial"]
+goals = ["Write a recursive function with a base case", "Follow the call stack as calls pile up and return", "Explain why recursion uses O(depth) memory"]
+problem = "Work out 5! = 5 × 4 × 3 × 2 × 1. Notice that 5! is just 5 × 4!, and 4! is 4 × 3!."
+natural = "A loop works: multiply 1 × 2 × 3 × 4 × 5. But many problems (trees, mazes, sorting by halves) are far easier to describe as 'the same problem, a bit smaller'. Recursion lets the code say exactly that."
+limit = "Without a stopping point, factorial(5) would call factorial(4), then 3, 2, 1, 0, -1 … for ever, until the program runs out of stack space and crashes."
+idea = "A recursive function solves a small case directly (the base case) and otherwise calls itself on a smaller input. Each call gets its own frame on the call stack holding its own n. The frame waits until the call above it returns, then finishes its own work."
+[lesson.why]
+base = "Every call checks the base case first. That check is what makes the recursion stop."
+rec = "The call pauses here. Its n stays safe in its own frame while the smaller call runs."
+ret = "Work happens on the way back: each frame multiplies after the one above it has returned."
+[lesson.pitfall]
+base = "Forgetting the base case, or writing one that the input never reaches, gives a RecursionError in Python and a StackOverflowError in Java."
+ret = "In Java, factorial(21) is too big even for long (it overflows silently). Python integers just grow."
+[[lesson.predict]]
+at = "base"
+q = "What happens next?"
+opts = [{label = "Base case: return 1", tags = ["baseret"]}, {label = "Call factorial(n − 1) and wait", tags = ["rec"]}]
+why = "Only n ≤ 1 stops the recursion; anything bigger has to ask the smaller call first."
+[[lesson.predict]]
+at = "ret"
+opts = [{label = "The frame below wakes up with this value", tags = ["rec"]}, {label = "The program prints the answer", tags = ["call"]}]
+q = "This frame returns. What happens next?"
+why = "A returned value goes to whichever frame called it. Only the very first call returns to the main program."
+[lesson.cost]
+derive = ["factorial(n) makes exactly n calls: n, n − 1, …, 1.", "Each call does a constant amount of work besides the call (one comparison, one multiplication), so time is O(n).", "All n frames are on the stack at once when the base case runs, so extra space is O(n). A loop would need O(1)."]
+space = "O(n) for the call stack, because no frame can leave until the one above it returns."
+[[lesson.quiz]]
+q = "What does the base case do?"
+opts = ["Makes the function faster", "Stops the recursion by answering a small input directly", "Calls the function again", "Stores answers for later"]
+a = 1
+why = "Without it the calls never stop."
+[[lesson.quiz]]
+q = "factorial(6) is running its base case. How many frames are on the stack?"
+opts = ["1", "2", "6", "720"]
+a = 2
+why = "factorial(6), (5), (4), (3), (2) are all waiting and (1) is running: six frames."
+[lesson.cheat]
+use = "When a problem is naturally 'the same problem on a smaller piece': trees, nested data, divide and conquer, backtracking."
+spot = "You can describe the answer for n using the answer for something smaller."
+time = "Number of calls × work per call. Here n × O(1) = O(n)."
+space = "O(maximum depth of the call stack). Here O(n)."
+mistakes = ["Missing or unreachable base case", "Not shrinking the input on each call", "Forgetting that deep recursion can overflow the stack (Python stops at about 1,000 frames by default)"]
+related = ["Reverse a linked list recursively", "Maximum depth of a tree", "Power of a number"]
+
+[[lesson]]
+id = "dyn-array"
+title = "Amortized cost: the growing array"
+level = "Intermediate"
+needs = ["big-o"]
+sims = ["dyn-array"]
+goals = ["Explain how Python lists and Java ArrayLists grow", "Add up the total cost of many operations", "Say what amortized O(1) means and what it does not mean"]
+problem = "An array is one block of memory with a fixed number of slots. You keep appending values. What happens when the block is full?"
+natural = "The simple fix: when it is full, make a new block with one more slot and copy everything across."
+limit = "Then every append copies everything: 1 + 2 + 3 + … + n ≈ n² / 2 copies for n appends. Appending a million values would take about half a trillion copies."
+idea = "Double the size instead. Copies only happen at sizes 1, 2, 4, 8, …, so the total is 1 + 2 + 4 + … < 2n. Most appends cost one write; a few cost a big copy; on average each append is O(1). That average over a whole sequence is the amortized cost."
+[lesson.why]
+full = "Only a full array needs to grow. Most appends skip straight to the write."
+grow = "Doubling (not adding one slot) is what keeps the total copying under 2n."
+copy = "This is the expensive part, but it happens rarely and each value is copied only a few times overall."
+[lesson.pitfall]
+grow = "Growing by a fixed amount (say 10 slots) still gives O(n²) total copies, just with a smaller constant."
+[[lesson.predict]]
+at = "full"
+opts = [{label = "Grow: double the capacity and copy", tags = ["grow"]}, {label = "Just write the value", tags = ["put"]}]
+q = "What happens next?"
+why = "It grows only when size equals capacity."
+[[lesson.predict]]
+at = "full"
+only = ["grow"]
+var = "cap"
+q = "What is the new capacity?"
+why = "The capacity doubles."
+[lesson.cost]
+derive = ["Copies happen when size reaches 1, 2, 4, …, up to the largest power of two below n.", "1 + 2 + 4 + … + 2ᵏ = 2ᵏ⁺¹ − 1 < 2n.", "So n appends cost n writes plus fewer than 2n copies: under 3n operations in total, O(1) each on average.", "One single append can still cost O(n) (when it triggers a copy). Amortized is an average over the sequence, not a promise for every call."]
+space = "O(n): the capacity is never more than twice the number of values."
+[[lesson.quiz]]
+q = "After 9 appends starting from capacity 1 with doubling, what is the capacity?"
+opts = ["9", "10", "16", "18"]
+a = 2
+why = "1 → 2 → 4 → 8 → 16. The ninth value does not fit in 8."
+[[lesson.quiz]]
+q = "What does 'amortized O(1)' promise?"
+opts = ["Every single append is O(1)", "The average cost per append over many appends is O(1)", "Appends never copy", "The list never grows"]
+a = 1
+why = "Some appends cost more, but the total over n appends is O(n)."
+[lesson.cheat]
+use = "Explaining why list.append / ArrayList.add are fast, and analysing any structure with rare expensive operations."
+spot = "An operation that is usually cheap but occasionally does a big clean-up."
+time = "Amortized O(1) per append, worst case O(n) for one append."
+space = "O(n)"
+mistakes = ["Saying every append is O(1)", "Growing by a constant instead of a factor", "Inserting at the front (that is O(n) every time, no amortizing)"]
+related = ["Design a dynamic array", "Implement a stack with an array"]
+
+[[lesson]]
+id = "merge-sort"
+title = "Divide and conquer: merge sort"
+level = "Intermediate"
+needs = ["factorial", "insertion-sort"]
+sims = ["merge-sort"]
+naive = "insertion-sort"
+goals = ["Split a problem into halves, solve each, and combine", "Merge two sorted lists in one pass", "Derive O(n log n) from the levels of the split"]
+problem = "Sort a list of numbers. You already know insertion sort."
+natural = "Insertion sort slides each number left into place. On a shuffled list that means comparing each number with many of the ones before it."
+limit = "On a reversed list of n values it compares about n² / 2 times. For a million values that is 500 billion comparisons."
+idea = "Two sorted lists are easy to merge: look at the two fronts, take the smaller, repeat. So split the list in half, sort each half the same way (recursion), then merge. A list of one value is already sorted, which is the base case."
+[lesson.why]
+split = "Halving means the pieces reach size 1 after only log₂ n levels."
+cmp = "Both halves are sorted, so the smallest remaining value is always at one of the two fronts."
+rest = "When one half runs out, the other half's remaining values are already sorted and all bigger: copy them over."
+[lesson.pitfall]
+cmp = "Using < instead of ≤ here takes equal values from the right first, which breaks stability (equal values keep their original order only with ≤)."
+rest = "Forgetting the leftovers loses values from the output."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Take from the left half", tags = ["takel"]}, {label = "Take from the right half", tags = ["taker"]}]
+q = "Which front value goes into out next?"
+why = "The smaller front goes first; on a tie the left one does, which keeps the sort stable."
+[lesson.cost]
+derive = ["Each level halves the pieces, so there are about log₂ n levels.", "Merging every piece on one level touches each of the n values once: at most n comparisons per level.", "n comparisons × log₂ n levels = O(n log n), for any input order.", "Merging needs a new list to write into: O(n) extra space, plus O(log n) for the call stack."]
+space = "O(n) for the merged lists."
+[[lesson.quiz]]
+q = "How many levels of splitting does a list of 16 values need?"
+opts = ["2", "4", "8", "16"]
+a = 1
+why = "16 → 8 → 4 → 2 → 1: four halvings (log₂ 16 = 4)."
+[[lesson.quiz]]
+q = "Merge [1, 4, 9] and [2, 3, 10]. What are the first three values taken?"
+opts = ["1, 4, 9", "1, 2, 3", "1, 2, 4", "2, 3, 10"]
+a = 1
+why = "Fronts 1 vs 2 → 1; 4 vs 2 → 2; 4 vs 3 → 3."
+[lesson.cheat]
+use = "Sorting when you need a guaranteed O(n log n), a stable sort, or sorting linked lists and huge files."
+spot = "A problem that splits into independent halves whose answers can be combined cheaply."
+time = "O(n log n) in every case."
+space = "O(n) extra."
+mistakes = ["Forgetting the leftover values after the merge loop", "Using < instead of ≤ (loses stability)", "Splitting at the wrong index so a piece never shrinks"]
+related = ["Merge two sorted lists", "Sort a linked list", "Count inversions"]

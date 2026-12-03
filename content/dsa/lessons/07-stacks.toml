@@ -1,0 +1,50 @@
+module = "stacks-queues"
+
+[[lesson]]
+id = "stack"
+title = "Stacks: balanced brackets"
+level = "Beginner"
+needs = ["array-max"]
+sims = ["stack"]
+goals = ["Push and pop from the top of a stack", "Match each closing bracket with the most recent open one", "Recognise last-in-first-out problems"]
+problem = "Is {[()()]} correctly bracketed? Is ([)]?"
+natural = "Count the opening and closing brackets of each kind and check the counts match."
+limit = "Counts cannot see order: ([)] has one of each but is wrong, because ] closes while ( is still open."
+idea = "Push every opening bracket on a stack. A closing bracket must match the top of the stack, the most recently opened bracket still waiting, so pop it and compare. At the end the stack must be empty."
+[lesson.why]
+push = "The newest open bracket goes on top, because it must be closed first."
+pop = "Only the top can match: anything below it was opened earlier and must close later."
+ret = "Left-over brackets on the stack were never closed."
+[lesson.pitfall]
+pop = "Popping an empty stack raises IndexError in Python and NoSuchElementException with Java's ArrayDeque.pop."
+ret = "Returning True at the end without checking that the stack is empty."
+[[lesson.predict]]
+at = "open"
+opts = [{label = "Push it on the stack", tags = ["push"]}, {label = "It closes: check the top", tags = ["close"]}]
+q = "What happens next?"
+why = "Opening brackets are pushed; anything else is checked as a closer."
+[[lesson.predict]]
+at = "pop"
+opts = [{label = "Mismatch: return False", tags = ["bad"]}, {label = "It matches: carry on", tags = ["loop", "ret"]}]
+q = "Does the popped bracket match?"
+why = "The pair must be the same kind."
+[lesson.cost]
+derive = ["Each character is pushed at most once and popped at most once: O(n).", "In the worst case (all openers) the stack holds n characters: O(n) space."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Stack after reading '([{' then '}'?"
+opts = ["( [", "( [ {", "{", "empty"]
+a = 0
+why = "} pops the matching {."
+[[lesson.quiz]]
+q = "Which structure gives last-in-first-out?"
+opts = ["Queue", "Stack", "Set", "Hash map"]
+a = 1
+why = "A stack returns the most recent item first."
+[lesson.cheat]
+use = "Matching pairs, undo, evaluating expressions, depth-first search, next greater element (monotonic stack)."
+spot = "The most recent unfinished thing must be dealt with first."
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Popping an empty stack", "Not checking the stack is empty at the end", "Using java.util.Stack (old, synchronized) instead of ArrayDeque"]
+related = ["Valid parentheses", "Min stack", "Daily temperatures"]

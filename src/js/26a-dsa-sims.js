@@ -89,7 +89,7 @@ print factorial(n)                 #@call`,
     if(!n && v.done!=null) s += `<text class="ds-big" x="${W/2 + 10}" y="${h/2}" text-anchor="middle">${v.done}</text>`;
     return s + `</svg><p class="al-legend"><span class="lg active"></span>running <span class="lg wait"></span>paused, waiting for the call above</p>`;
   },
-  gen:n=> ({n: Math.min(n, 2000)}),
+  gen:n=> ({n}),
   count:I=> ({call:I.n, depth:I.n, mul:Math.max(0, I.n - 1)}),
 });
 
@@ -475,7 +475,7 @@ print range_sums(nums, queries)                #@call`,
     I.queries.forEach(([l, r])=>{
       T.s('q', `Sum of nums[${l}..${r}]?`, {l, r}, V({built:n, l, r}));
       const s = p[r + 1] - p[l]; out.push(s); T.op('add');
-      T.s('ans', `prefix[${r + 1}] − prefix[${l}] = ${p[r + 1]} − ${p[l]} = <b>${s}</b>: everything up to ${r}, minus everything before ${l}.`, {l, r, out:pyList(out)}, V({built:n, l, r, ans:1}));
+      T.s('ans', `prefix[${r + 1}] − prefix[${l}] = ${p[r + 1]} − ${p[l]} = <b>${s}</b>: everything up to ${r}, minus everything before ${l}.`, {l, r, sum:s, out:pyList(out)}, V({built:n, l, r, ans:1}));
     });
     T.s('ret', `Return ${pyList(out)}.`, {out:pyList(out)}, V({built:n}));
     T.s('call', `print shows <b>${pyList(out)}</b>.`, {}, V({built:n}));
@@ -792,7 +792,7 @@ print has_duplicate(nums)      #@call`,
     v.a.forEach((_, k)=>{ if(k < v.i) cls[k] = 'seen'; });
     if(v.i >= 0){ alAdd(cls, v.i, v.ok ? 'bad' : 'cur'); alPtr(ptr, v.i, 'x'); }
     return alCells(v.a, {cls, ptr}) + `<div class="ds-set" role="img" aria-label="Set"><span class="ds-set-h">seen</span>${v.seen.length ? v.seen.map(x=> `<b class="${x===v.hit ? 'hit' : ''}${x===v.added ? ' new' : ''}">${x}</b>`).join('') : '<em>empty</em>'}</div>`; },
-  gen:(n, kind)=> ({nums: kind==='best' ? [1, 1, ...dsRange(n - 2)] : dsShuffle(dsRange(n))}),
+  gen:(n, kind)=> ({nums: kind==='best' && n >= 2 ? [1, 1, ...dsRange(n - 2)] : dsShuffle(dsRange(n))}),
   count:I=> { const s = new Set(), c = {look:0, put:0, aux:0}; for(const x of I.nums){ c.look++; if(s.has(x)) return c; s.add(x); c.put++; c.aux = s.size; } return c; },
 });
 
@@ -848,7 +848,7 @@ print the most common character and its count   #@call`,
     s.forEach((ch, i)=>{
       T.s('loop', `ch = '${ch}'.`, {ch:`'${ch}'`}, V(i));
       const old = f.get(ch) || 0; T.op('look'); f.set(ch, old + 1); T.op('put'); T.g('aux', f.size);
-      T.s('inc', old ? `'${ch}' was seen ${old} time${old > 1 ? 's' : ''}: now <b>${old + 1}</b>.` : `First '${ch}': get gives the default 0, so it becomes <b>1</b>.`, {ch:`'${ch}'`, [`freq['${ch}']`]:old + 1}, V(i, {up:ch}));
+      T.s('inc', old ? `'${ch}' was seen ${old} time${old > 1 ? 's' : ''}: now <b>${old + 1}</b>.` : `First '${ch}': get gives the default 0, so it becomes <b>1</b>.`, {ch:`'${ch}'`, count:old + 1}, V(i, {up:ch}));
     });
     let top = null, best = 0; for(const [k, x] of f) if(x > best){ top = k; best = x; }
     T.s('ret', `${f.size} different characters in ${s.length}.`, {}, V(-1));
@@ -1441,10 +1441,14 @@ quick_sort(nums, 0, length − 1), then print nums   #@call`,
     if(v.j!=null){ alAdd(cls, v.j, 'cur'); alPtr(ptr, v.j, 'j'); }
     if(v.i!=null && v.i < v.a.length) alPtr(ptr, v.i, 'i');
     return alBars(v.a, {cls, ptr, ids:v.ids}) + `<p class="al-legend"><span class="lg pivot"></span>pivot <span class="lg small"></span>smaller than the pivot <span class="lg done"></span>in its final place</p>`; },
-  gen:(n, kind)=> ({nums: kind==='worst' ? dsRange(Math.min(n, 3000)) : dsShuffle(dsRange(n))}),
-  count:I=> { const a = [...I.nums], c = {call:0, depth:0, cmp:0, swap:0}; let d = 0;
-    (function qs(lo, hi){ d++; c.call++; if(d > c.depth) c.depth = d; if(lo >= hi){ d--; return; } const p = a[hi]; let i = lo;
-      for(let j = lo; j < hi; j++){ c.cmp++; if(a[j] < p){ [a[i], a[j]] = [a[j], a[i]]; c.swap++; i++; } } [a[i], a[hi]] = [a[hi], a[i]]; c.swap++; qs(lo, i - 1); qs(i + 1, hi); d--; })(0, a.length - 1);
+  gen:(n, kind)=> ({nums: kind==='worst' ? dsRange(n) : dsShuffle(dsRange(n))}),
+  count:I=> { const a = [...I.nums], c = {call:0, depth:0, cmp:0, swap:0};
+    /* an explicit stack instead of recursion, so sorted input of 10,000 values cannot overflow the browser's stack;
+       each entry is one call of quick_sort(lo, hi) at depth d */
+    const st = [[0, a.length - 1, 1]];
+    while(st.length){ const [lo, hi, d] = st.pop(); c.call++; if(d > c.depth) c.depth = d; if(lo >= hi) continue; const p = a[hi]; let i = lo;
+      for(let j = lo; j < hi; j++){ c.cmp++; if(a[j] < p){ [a[i], a[j]] = [a[j], a[i]]; c.swap++; i++; } } [a[i], a[hi]] = [a[hi], a[i]]; c.swap++;
+      st.push([i + 1, hi, d + 1], [lo, i - 1, d + 1]); }
     return c; },
 });
 
@@ -1535,7 +1539,8 @@ print fib(n, empty memo)                       #@call`,
       `<p class="al-cap">memo</p><div class="ds-memo">${memo.map(i=> `<span class="${i in v.memo ? 'has' : ''}${v.hl===i ? ' on' : ''}${v.saved===i ? ' new' : ''}"><i>${i}</i><b>${i in v.memo ? v.memo[i] : ''}</b></span>`).join('')}</div>` +
       `<p class="al-legend"><span class="lg active"></span>running <span class="lg done"></span>returned <span class="lg hitn"></span>answered from the memo</p>`;
   },
-  gen:n=> ({n: Math.min(n, 1000)}),
+  maxN:1000, /* count() recurses n deep; bigger n is shown as 'at n = 1,000' */
+  gen:n=> ({n}),
   count:I=> { const M = {}, c = {call:0, look:0, hit:0, dp:0, depth:0}; let d = 0;
     (function f(n){ d++; c.call++; if(d > c.depth) c.depth = d; c.look++; if(n in M){ c.hit++; d--; return M[n]; } if(n < 2){ d--; return n; } const r = f(n - 1) + f(n - 2); M[n] = r; c.dp++; d--; return r; })(I.n);
     return c; },

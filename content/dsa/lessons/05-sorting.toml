@@ -1,0 +1,175 @@
+module = "sorting"
+
+[[lesson]]
+id = "bubble-sort"
+title = "Bubble sort"
+level = "Beginner"
+needs = ["array-max"]
+sims = ["bubble-sort"]
+goals = ["Sort by swapping out-of-order neighbours", "See the largest value settle at the end each pass", "Stop early when a pass makes no swap"]
+problem = "Line up cards from smallest to largest, but you may only ever swap two cards that sit next to each other."
+natural = "Walk along the row; whenever two neighbours are in the wrong order, swap them. Repeat until a walk makes no swap."
+limit = "Each pass fixes just one more card at the end. A reversed row needs n − 1 passes of up to n − 1 comparisons: about n² / 2 comparisons and as many swaps."
+idea = "That is bubble sort. It is simple and correct, and the early stop makes it fast on a list that is already sorted, but the n² growth makes it a teaching tool rather than a tool for big data."
+[lesson.why]
+cmp = "Only neighbours are compared, so a small value at the end moves left one place per pass."
+early = "No swap in a whole pass means every neighbour pair is in order: the list is sorted."
+pass = "After each pass the largest remaining value has bubbled to the end, so the next pass can stop one sooner."
+[lesson.pitfall]
+loop = "Looping i up to end + 1 reads past the last pair."
+early = "Without the swapped flag, a sorted list still costs n² / 2 comparisons."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Swap them", tags = ["swap"]}, {label = "Leave them and move on", tags = ["loop", "early"]}]
+q = "What happens to this pair?"
+why = "Only a pair in the wrong order is swapped."
+[lesson.cost]
+derive = ["Pass k compares n − k pairs: (n − 1) + (n − 2) + … + 1 = n(n − 1)/2 comparisons in the worst case. O(n²).", "On a sorted list the first pass makes no swap and it stops: n − 1 comparisons, Ω(n).", "Swaps happen in place: O(1) extra space."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "After the first pass of bubble sort, which value is certainly in its final place?"
+opts = ["The smallest", "The largest", "The middle one", "None"]
+a = 1
+why = "The largest value is carried all the way to the end."
+[[lesson.quiz]]
+q = "Bubble sort on [1, 2, 3, 4, 5] with the early stop makes how many comparisons?"
+opts = ["4", "10", "25", "0"]
+a = 0
+why = "One pass of 4 comparisons with no swap, then it stops."
+[lesson.cheat]
+use = "Teaching, tiny lists, or nearly sorted data where the early stop kicks in."
+spot = "Only neighbour swaps allowed."
+time = "O(n²) worst and average, O(n) best with the early stop."
+space = "O(1); stable."
+mistakes = ["No early stop", "Not shrinking the range after each pass", "Comparing with ≥ and breaking stability"]
+related = ["Sort colours", "Minimum adjacent swaps", "Check if a list is sorted"]
+
+[[lesson]]
+id = "selection-sort"
+title = "Selection sort"
+level = "Beginner"
+needs = ["array-max"]
+sims = ["selection-sort"]
+goals = ["Sort by repeatedly picking the smallest remaining value", "See why it always does n(n − 1)/2 comparisons", "Know its one strength: few swaps"]
+problem = "Pick players for a line, shortest first: each time, scan everyone left and call out the shortest."
+natural = "That is selection sort: find the smallest of the unsorted part and swap it to the front of that part."
+limit = "Finding the smallest means scanning everything left, every time, even if the list is already sorted: n(n − 1)/2 comparisons always."
+idea = "Its comparisons are fixed at O(n²), but it makes at most n − 1 swaps. When moving data is far more expensive than comparing it, that can matter."
+[lesson.why]
+cmp = "Every remaining value must be checked: the smallest could be anywhere."
+swap = "One swap per position puts the smallest remaining value in place for good."
+[lesson.pitfall]
+swap = "Swapping inside the inner loop every time a smaller value is found turns it into a slower, swap-heavy sort."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "A new smallest: remember this index", tags = ["set"]}, {label = "Not smaller: keep scanning", tags = ["loop", "swap"]}]
+q = "What happens next?"
+why = "m moves only to a strictly smaller value."
+[lesson.cost]
+derive = ["Position i scans n − i − 1 values: total n(n − 1)/2 comparisons, in every case. Θ(n²).", "Exactly n − 1 swaps (some may swap a value with itself).", "In place: O(1) extra space."]
+space = "O(1); not stable."
+[[lesson.quiz]]
+q = "Is selection sort faster on an already sorted list?"
+opts = ["Yes, it stops early", "No, it still scans the whole unsorted part each time", "Only in Java", "It sorts in O(1)"]
+a = 1
+why = "It cannot know the rest is sorted without looking."
+[[lesson.quiz]]
+q = "How many swaps does selection sort make on 10 values, at most?"
+opts = ["9", "45", "100", "10"]
+a = 0
+why = "One per position except the last."
+[lesson.cheat]
+use = "When writes are expensive and n is small."
+spot = "'Pick the best remaining one each time.'"
+time = "Θ(n²) comparisons in every case."
+space = "O(1); not stable."
+mistakes = ["Swapping inside the inner loop", "Thinking it adapts to sorted input", "Off-by-one on the outer loop"]
+related = ["Kth smallest value", "Minimum swaps to sort"]
+
+[[lesson]]
+id = "insertion-sort"
+title = "Insertion sort"
+level = "Beginner"
+needs = ["array-edit"]
+sims = ["insertion-sort"]
+goals = ["Grow a sorted part on the left", "Shift values to open a gap for the key", "See why it is fast on nearly sorted lists"]
+problem = "Sort a hand of playing cards as you pick them up one at a time."
+natural = "Take each new card and slide it left past bigger cards until it fits. That is insertion sort."
+limit = "On a reversed list every card slides all the way left: n(n − 1)/2 comparisons and shifts."
+idea = "Keep everything left of i sorted. Lift out nums[i] (the key), shift bigger values one place right, and drop the key into the gap. On a nearly sorted list each key moves only a little, so it runs close to O(n)."
+[lesson.why]
+key = "Saving the key first frees its slot, so the shifts can overwrite it."
+cmp = "The left part is sorted, so the first value ≤ key marks where the key belongs."
+shift = "Shifting right (not swapping) costs one write per step."
+[lesson.pitfall]
+cmp = "Checking nums[j] > key before j ≥ 0 reads nums[-1], which Python allows and silently gets wrong."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Shift this value right", tags = ["shift"]}, {label = "Drop the key into the gap", tags = ["place"]}]
+q = "What happens next?"
+why = "Bigger values shift; the first smaller-or-equal value (or the start) stops it."
+[lesson.cost]
+derive = ["Worst case (reversed): key i compares with all i values before it: n(n − 1)/2. O(n²).", "Best case (sorted): one comparison per key: n − 1. Ω(n).", "Each shift is one write; it sorts in place: O(1) space."]
+space = "O(1); stable."
+[[lesson.quiz]]
+q = "Insertion sort on an already sorted list of 100 values makes how many comparisons?"
+opts = ["99", "4,950", "100", "0"]
+a = 0
+why = "Each key is compared once with its left neighbour."
+[[lesson.quiz]]
+q = "Why save key = nums[i] before shifting?"
+opts = ["For speed", "Because the first shift overwrites nums[i]", "Java needs it", "It is not needed"]
+a = 1
+why = "nums[i] is the first slot a shift writes into."
+[lesson.cheat]
+use = "Small or nearly sorted data; the small-piece step inside real library sorts (Python's Timsort uses it)."
+spot = "Data arrives one item at a time, or is almost in order."
+time = "O(n²) worst, O(n) best."
+space = "O(1); stable."
+mistakes = ["Wrong order of the j ≥ 0 check", "Swapping instead of shifting", "Starting i at 0"]
+related = ["Insert into a sorted list", "Sort a nearly sorted array"]
+
+[[lesson]]
+id = "quick-sort"
+title = "Quick sort"
+level = "Intermediate"
+needs = ["merge-sort", "two-pointers"]
+sims = ["quick-sort"]
+naive = "insertion-sort"
+goals = ["Partition around a pivot in place", "Recurse on the two sides", "Explain the average O(n log n) and the O(n²) worst case"]
+problem = "Sort a big list fast, without the extra memory merge sort needs."
+natural = "Insertion sort is in place, but O(n²) on shuffled data."
+limit = "For 100,000 shuffled values insertion sort makes billions of comparisons."
+idea = "Pick a pivot. In one pass, move every smaller value to the left part; then put the pivot right after them. The pivot is now in its final place, with smaller values left and bigger right. Sort the two sides the same way. Nothing needs to be merged afterwards."
+[lesson.why]
+pivot = "Any value can be the pivot; this version uses the last one."
+cmp = "Values smaller than the pivot go to the growing left part, which ends at i."
+place = "Everything before i is smaller and everything from i on is not, so index i is exactly where the pivot belongs."
+[lesson.pitfall]
+pivot = "Always picking the last value makes sorted input the worst case: n levels deep and n² comparisons. Random pivots avoid that in practice."
+left = "Recursing on lo..i instead of lo..i − 1 includes the pivot again and can loop for ever."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Swap it into the small side", tags = ["swap"]}, {label = "Leave it on the big side", tags = ["loop", "place"]}]
+q = "What happens to this value?"
+why = "Only values smaller than the pivot join the left part."
+[lesson.cost]
+derive = ["Partitioning a range of size m makes m − 1 comparisons.", "If pivots split ranges roughly in half, there are about log₂ n levels of about n comparisons: O(n log n) on average.", "If every pivot is the smallest or largest (sorted input here), the levels go n, n − 1, …: n(n − 1)/2. O(n²).", "In place, plus the call stack: O(log n) on average, O(n) in the worst case."]
+space = "O(log n) average stack; not stable."
+[[lesson.quiz]]
+q = "After one partition, what is guaranteed?"
+opts = ["The list is sorted", "The pivot is in its final position", "The left side is sorted", "Nothing"]
+a = 1
+why = "Everything smaller is left of it and the rest right."
+[[lesson.quiz]]
+q = "Which input makes this last-element-pivot version slowest?"
+opts = ["A shuffled list", "An already sorted list", "A list of two values", "Random numbers"]
+a = 1
+why = "Each partition splits off just the pivot."
+[lesson.cheat]
+use = "General in-place sorting; quickselect for the k-th smallest value."
+spot = "You need fast average sorting without O(n) extra memory."
+time = "O(n log n) average, O(n²) worst."
+space = "O(log n) average stack; not stable."
+mistakes = ["Bad pivot choice on sorted data", "Including the pivot in a recursive call", "Wrong bounds in the partition loop"]
+related = ["Kth largest element", "Sort colours", "Partition around a value"]

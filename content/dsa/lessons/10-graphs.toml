@@ -1,0 +1,45 @@
+module = "graphs"
+
+[[lesson]]
+id = "graph-bfs"
+title = "Breadth-first search"
+level = "Intermediate"
+needs = ["stack", "tree"]
+sims = ["graph-bfs"]
+goals = ["Explore a graph in waves from a start node", "Use a queue and a visited record", "Find the fewest steps to every node"]
+problem = "Friends of friends: how many introductions does it take to reach each person from you?"
+natural = "Follow one chain of friends as far as it goes, then back up and try another."
+limit = "Going deep first can reach someone by a long chain before finding a short one, so the first path found is not the shortest."
+idea = "Visit in waves: first everyone 1 step away, then everyone 2 steps away, and so on. A queue keeps the order (first in, first out), and a node gets its distance the first time it is seen, which is always by a shortest route."
+[lesson.why]
+pop = "The front of the queue is always one of the nearest nodes not yet explored."
+check = "A node already in dist was reached by a route at least as short; reaching it again cannot help."
+set = "The first time a node is seen, it is one step further than the node that found it."
+[lesson.pitfall]
+check = "Without the visited check, cycles make the search run for ever."
+pop = "list.pop(0) moves every item: use collections.deque in Python and ArrayDeque in Java."
+[[lesson.predict]]
+at = "check"
+opts = [{label = "New: give it a distance and queue it", tags = ["set"]}, {label = "Already reached: skip it", tags = ["nb", "loop"]}]
+q = "What happens to this neighbour?"
+why = "Only nodes without a distance are added."
+[lesson.cost]
+derive = ["Every node enters the queue at most once: V pushes and V pops.", "Every edge is looked at from both ends: 2E checks.", "O(V + E) time; the queue and dist hold up to V nodes: O(V) space."]
+space = "O(V)"
+[[lesson.quiz]]
+q = "Which structure makes BFS visit nodes in order of distance?"
+opts = ["Stack", "Queue", "Set", "Priority queue"]
+a = 1
+why = "First in, first out keeps waves in order."
+[[lesson.quiz]]
+q = "Does BFS give shortest paths on graphs where edges have different weights?"
+opts = ["Yes", "No, it counts edges, not weights", "Only for trees", "Only with a stack"]
+a = 1
+why = "Weighted shortest paths need Dijkstra's algorithm."
+[lesson.cheat]
+use = "Fewest steps in an unweighted graph or grid, level-order traversal, spreading processes (rotting oranges)."
+spot = "'Minimum number of moves', layers, or nearest-first."
+time = "O(V + E)"
+space = "O(V)"
+mistakes = ["Marking visited when popping instead of when pushing (nodes get queued twice)", "Using a list as a queue", "Using BFS for weighted shortest paths"]
+related = ["Shortest path in a grid", "Rotting oranges", "Word ladder"]

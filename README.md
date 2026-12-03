@@ -4,6 +4,7 @@ Learn Python and Java through animated, step-by-step simulations. Live at
 https://sasiroyals.github.io/LearnersRoom/
 
 - **Lessons:** each lesson runs real code one line at a time and draws the names, objects, frames and classes as they change, with a prediction, a recap and a final check.
+- **DSA:** a 14-module data structures and algorithms curriculum. Every algorithm runs step by step on your own input with Python, Java and pseudocode side by side, counters for the real work done, predictions, a Big-O lab and an Algorithm Race. See `content/dsa/README.md`.
 - **Practice:** an in-browser Python editor with a step debugger (Back / Step / Step over / Step out).
 - **System Design:** interview problems, each with a live step-through simulation of requests moving through the architecture and a walkthrough of how to answer (requirements, entities and API, design, deep dives, interview plan).
 - **Curriculum:** beginner to professional with full OOP coverage, following Python Crash Course, Learning Python and Fluent Python (Python) and Head First Java, Core Java and Effective Java (Java).
@@ -14,6 +15,7 @@ https://sasiroyals.github.io/LearnersRoom/
 content/                  what students learn (edit these to change lessons)
   curriculum.toml         the course map: topics, levels, books, planned lessons
   python/NN-topic.toml    the lessons of one topic, in order
+  dsa/                    the DSA curriculum and lessons (see content/dsa/README.md)
 src/                      how the site works
   index.html              page markup
   css/app.css             styles
@@ -43,6 +45,10 @@ The JavaScript files share one scope and are joined in number order:
 | `12-design.js` | System Design mode: problem list, simulation player, interview walkthrough |
 | `13-play.js` | the System Design "Run it yourself" playground |
 | `14-home.js` | home page interactions: floating navigation, hero stage, workflow canvas, demos and use cases |
+| `21-algo.js`, `26-dsa-code.js`, `26a-dsa-sims.js` | DSA simulation engine and the 31 simulations (Python, Java, pseudocode) |
+| `26b-dsa-bigo.js` | the Big-O lab |
+| `27-dsa.js` | the DSA page: curriculum, lessons, shared simulation player |
+| `28-dsa-play.js` | Algorithm Playground and Algorithm Race |
 
 ### Design in one paragraph
 

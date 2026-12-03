@@ -24,7 +24,7 @@ const alSortedUniq = (n, lo, hi)=>{ const s = new Set(); while(s.size < n) s.add
 function alCells(a, o={}){
   const cls = o.cls || {}, ptr = o.ptr || {}, f = o.fmt || String;
   return `<div class="al-cells${o.small ? ' sm' : ''}" role="img" aria-label="${esc(o.label || 'List: ' + a.map(f).join(', '))}">` + a.map((v, i)=>
-    `<div class="al-cell ${cls[i] || ''}"><span class="al-v">${esc(f(v))}</span><span class="al-i">${o.noIdx ? '' : i}</span><span class="al-p">${(ptr[i] || []).map(p=>`<i>${esc(p)}</i>`).join('')}</span></div>`).join('') + `</div>`;
+    `<div class="al-cell ${cls[i] || ''}"${o.keys ? ` data-k="${o.keys[i]}"` : ''}><span class="al-v">${esc(f(v))}</span><span class="al-i">${o.noIdx ? '' : i}</span><span class="al-p">${(ptr[i] || []).map(p=>`<i>${esc(p)}</i>`).join('')}</span></div>`).join('') + `</div>`;
 }
 const alAdd = (o, i, c)=>{ o[i] = o[i] ? o[i] + ' ' + c : c; };
 const alPtr = (o, i, p)=>{ (o[i] = o[i] || []).push(p); };
@@ -47,7 +47,11 @@ const alExtend = (id, x)=>{ const d = ALGOS.find(a=> a.id===id); if(!d) throw ne
 /* What the counters count. A gauge keeps the largest value seen (stack depth, extra memory); the rest add up. */
 const AL_OPS = {cmp:'Comparisons', upd:'Window updates', read:'Reads', write:'Writes', swap:'Swaps', shift:'Shifts', look:'Hash lookups', put:'Hash inserts',
   add:'Additions', call:'Function calls', depth:'Deepest call stack', visit:'Node visits', edge:'Edge checks', push:'Pushes', pop:'Pops',
-  flip:'Pointer changes', dp:'Table updates', hit:'Cache hits', copy:'Copies', aux:'Extra memory (items)'};
+  flip:'Pointer changes', dp:'Table updates', hit:'Cache hits', copy:'Copies', mul:'Multiplications', hash:'Hash computations', aux:'Extra memory (items)'};
+/* the same operations as event names, shown under the stage as the step happens */
+const AL_EV = {cmp:'compare', upd:'window update', read:'read', write:'write', swap:'swap', shift:'shift', look:'hash lookup', put:'hash insert', add:'add',
+  call:'call', visit:'visit node', edge:'traverse edge', push:'push', pop:'pop', flip:'change pointer', dp:'update state', hit:'cache hit', copy:'copy', mul:'multiply', hash:'hash'};
+function alFind(id){ return ALGOS.find(a=> a.id===id); }
 const AL_GAUGE = {depth:1, aux:1};
 
 alDef({ id:'array-max', group:'Arrays and hashing', title:'Find the largest number',

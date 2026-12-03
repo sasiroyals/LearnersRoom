@@ -268,8 +268,9 @@ function fib(n)
     return fib(n − 1) + fib(n − 2)          #@rec
 
 print fib(n)                                #@call`,
-  /* the plain version makes about 1.6^n calls, so big inputs are capped */
-  gen:n=> ({n: Math.min(n, 25)}),
+  /* the plain version makes about 1.6^n calls, so counting is capped at n = 25 and the tables say so */
+  maxN:25,
+  gen:n=> ({n}),
   count:I=> { let calls = 0; (function f(k){ calls++; if(k >= 2){ f(k - 1); f(k - 2); } })(I.n); return {call:calls, depth:I.n}; },
 });
 
@@ -367,7 +368,12 @@ function inorder(node, out)
 
 build a search tree from vals, then inorder(root, out)   #@call`,
   gen:(n, kind)=> ({vals: kind==='worst' ? dsRange(n) : dsShuffle(dsRange(n))}),
-  count:I=> { const B = bstBuild(I.vals); return {visit:I.vals.length, depth:Math.max(...B.nodes.map(x=> x.d)) + 1}; },
+  /* inserts without bstBuild's recursive layout pass, so a 10,000-value chain (sorted input) cannot overflow the stack */
+  count:I=> { const v = [], l = [], r = []; let h = 0;
+    I.vals.forEach((x, id)=>{ v.push(x); l.push(-1); r.push(-1); let c = 0, d = 1;
+      if(id) for(;;){ d++; const side = x < v[c] ? l : r; if(side[c] < 0){ side[c] = id; break; } c = side[c]; }
+      if(d > h) h = d; });
+    return {visit:I.vals.length, depth:h}; },
 });
 
 alExtend('graph-bfs', {

@@ -1,0 +1,145 @@
+module = "searching"
+
+[[lesson]]
+id = "linear-search"
+title = "Linear search"
+level = "Beginner"
+needs = ["array-max"]
+sims = ["linear-search"]
+goals = ["Search any list by checking items in order", "Tell best, worst and average cases apart", "Know when nothing better is possible"]
+problem = "A shuffled stack of exam papers. Find the one with a given name."
+natural = "Turn the papers over one by one until you see the name."
+limit = "This is already the natural approach, and on a shuffled list nothing can do better: any paper you skip could be the one. The limit shows up when you search the same data many times."
+idea = "Check index 0, 1, 2, … and stop at the first match. Best case: the first item (1 check). Worst case: last or missing (n checks). If the data is sorted, binary search can do far better."
+[lesson.why]
+cmp = "Without order, every unchecked item could be the target, so each must be looked at."
+none = "Reaching the end means every item was checked: only then is 'not found' certain."
+[lesson.pitfall]
+none = "Returning -1 inside the loop on the first mismatch stops the search too early."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Found: return this index", tags = ["found"]}, {label = "Move on to the next index", tags = ["loop", "none"]}]
+q = "What happens next?"
+why = "It stops only at a match."
+[lesson.cost]
+derive = ["Best case: 1 comparison (Ω(1)).", "Worst case: n comparisons (O(n)), when the target is last or missing.", "On average, for a target that is present, about n / 2: still O(n)."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Searching 1,000 unsorted items for a value that is not there takes how many comparisons?"
+opts = ["1", "10", "500", "1,000"]
+a = 3
+why = "Every item must be ruled out."
+[[lesson.quiz]]
+q = "Where is the mistake: for x in nums: if x == t: return True else: return False"
+opts = ["It never returns", "It returns False after the first mismatch", "It is O(n²)", "There is none"]
+a = 1
+why = "'Not found' is only known after the loop ends."
+[lesson.cheat]
+use = "Unsorted data, tiny lists, or a single search where sorting first would cost more."
+spot = "No order to exploit, or you only search once."
+time = "O(n) worst, O(1) best"
+space = "O(1)"
+mistakes = ["Returning 'not found' inside the loop", "Sorting just to do one search", "Forgetting that 'x in list' is a linear search"]
+related = ["Find the first negative number", "Index of a value", "Count occurrences"]
+
+[[lesson]]
+id = "binary-search"
+title = "Binary search"
+level = "Beginner"
+needs = ["linear-search"]
+sims = ["binary-search"]
+naive = "linear-search"
+goals = ["Halve a sorted search range with each comparison", "Keep lo, hi and mid correct at every step", "Explain why it needs about log₂ n comparisons"]
+problem = "A sorted list of a million prices. Is 4,999 in it, and where?"
+natural = "Check from the start, one price at a time."
+limit = "Up to a million comparisons per search. The list is sorted, but linear search ignores that."
+idea = "Look at the middle. If it is too small, the target can only be to the right: throw the whole left half away. Too big: throw the right half away. Every comparison halves what is left, so a million items need at most 20 comparisons."
+[lesson.why]
+mid = "The middle splits the remaining range into two halves of (nearly) equal size, so whichever half is dropped, half the work goes."
+lt = "Sorted order means every value left of mid is even smaller, so none of them can be the target."
+right = "mid itself was checked, so the new range starts just after it."
+left = "mid itself was checked, so the new range ends just before it."
+[lesson.pitfall]
+loop = "lo < hi instead of lo ≤ hi misses the target when one candidate is left."
+right = "lo = mid (without + 1) can loop for ever when lo and hi are neighbours."
+mid = "In Java, (lo + hi) / 2 can overflow for huge arrays; lo + (hi − lo) / 2 cannot. Python integers do not overflow."
+[[lesson.predict]]
+at = "lt"
+opts = [{label = "Keep the right half (lo moves)", tags = ["right"]}, {label = "Keep the left half (hi moves)", tags = ["left"]}]
+q = "Which half is kept?"
+why = "If nums[mid] is smaller than the target, the target is to the right."
+[[lesson.predict]]
+at = "loop"
+only = ["mid"]
+var = "mid"
+q = "What will mid be?"
+why = "mid = (lo + hi) // 2."
+[lesson.cost]
+derive = ["After k comparisons at most n / 2ᵏ candidates are left.", "The search ends when n / 2ᵏ < 1, so k ≈ log₂ n.", "n = 1,000,000 → about 20 comparisons; n = 1,000,000,000 → about 30.", "Only lo, hi and mid are kept: O(1) space."]
+space = "O(1) (the recursive version uses O(log n) stack)."
+[[lesson.quiz]]
+q = "At most how many comparisons does binary search need for 1,024 sorted items?"
+opts = ["10 or 11", "32", "512", "1,024"]
+a = 0
+why = "log₂ 1024 = 10, plus one final check."
+[[lesson.quiz]]
+q = "lo = 4, hi = 9. What is mid?"
+opts = ["6", "6.5", "7", "5"]
+a = 0
+why = "(4 + 9) // 2 = 6."
+[[lesson.quiz]]
+q = "Can binary search find a value in [7, 2, 9, 4]?"
+opts = ["Yes, always", "Not reliably: the list is not sorted", "Only the first value", "Only if the list is short"]
+a = 1
+why = "Halving only works when order tells you which side to keep."
+[lesson.cheat]
+use = "Sorted arrays; any yes/no question whose answer flips once (first bad version, smallest capacity that works)."
+spot = "Sorted input, or a monotonic condition, and a need for better than O(n)."
+time = "O(log n)"
+space = "O(1)"
+mistakes = ["lo < hi vs lo ≤ hi mix-ups", "lo = mid instead of mid + 1 (infinite loop)", "Using it on unsorted data", "Integer overflow of lo + hi in Java"]
+related = ["Search insert position", "First bad version", "Search a rotated sorted array"]
+
+[[lesson]]
+id = "bounds"
+title = "Lower bound and upper bound"
+level = "Intermediate"
+needs = ["binary-search"]
+sims = ["lower-bound", "upper-bound"]
+goals = ["Find the first position where a value could go", "Handle duplicates with the half-open range [lo, hi)", "Count copies of a value with two searches"]
+problem = "A sorted list with repeats: 1, 3, 3, 3, 5, 8, 9. Where does the first 3 start, and where does the run of 3s end?"
+natural = "Binary search finds a 3, then walk left and right to find the ends of the run."
+limit = "If the list holds a million 3s, the walk is a million steps: the binary search saved nothing."
+idea = "Search for a boundary instead of a value. Lower bound: the first index whose value is ≥ target. Upper bound: the first index whose value is > target. Keep the answer inside [lo, hi) and never stop early; when lo meets hi, that is the boundary. Upper − lower is how many copies there are."
+[lesson.why]
+cmp = "Each comparison decides which side of the boundary mid is on."
+left = "hi = mid (not mid − 1): mid might be the boundary itself, so it stays in range."
+init = "hi = len(nums), one past the end, because the boundary can be after every value."
+[lesson.pitfall]
+left = "hi = mid − 1 can skip the boundary."
+loop = "lo ≤ hi with hi = mid loops for ever."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "The boundary is right of mid: lo moves", tags = ["right"]}, {label = "mid could be the boundary: hi moves to mid", tags = ["left"]}]
+q = "What happens next?"
+why = "Values before the boundary move lo; values at or after it move hi."
+[lesson.cost]
+derive = ["The range [lo, hi) halves with each comparison and the loop never stops early.", "Always about log₂ n comparisons, even with a million duplicates.", "Count of a value = upper_bound − lower_bound: two O(log n) searches."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "nums = [2, 4, 4, 4, 7]. lower_bound(4) and upper_bound(4)?"
+opts = ["1 and 3", "1 and 4", "0 and 4", "2 and 3"]
+a = 1
+why = "First 4 is at 1; first value > 4 is at 4."
+[[lesson.quiz]]
+q = "lower_bound(10) on [1, 5, 8]?"
+opts = ["-1", "2", "3", "0"]
+a = 2
+why = "Every value is < 10, so the boundary is the end, index 3."
+[lesson.cheat]
+use = "First and last position of a value, counting copies, insert position, Python bisect_left / bisect_right."
+spot = "Sorted data with duplicates, or 'first index where something becomes true'."
+time = "O(log n)"
+space = "O(1)"
+mistakes = ["hi = len − 1 (cannot return 'after the end')", "Stopping when nums[mid] == target", "Mixing up < and ≤ between lower and upper bound"]
+related = ["First and last position of a value", "Search insert position", "Count of a value in a sorted list"]

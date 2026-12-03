@@ -1,0 +1,534 @@
+# The DSA curriculum: modules in teaching order. Each topic points at the lesson that teaches it.
+# A topic with lesson = "" is written in a later phase and shows as "in a later update".
+# Several topics may share one lesson when one simulation teaches them together.
+version = 1
+
+[[module]]
+id = "foundations"
+n = 1
+title = "Foundations"
+blurb = "How to measure an algorithm, and what happens when a function calls itself."
+needs = []
+[[module.topic]]
+name = "Big-O notation"
+lesson = "big-o"
+[[module.topic]]
+name = "Time complexity"
+lesson = "big-o"
+[[module.topic]]
+name = "Space complexity"
+lesson = "factorial"
+[[module.topic]]
+name = "Big-Omega and Big-Theta"
+lesson = "big-o"
+[[module.topic]]
+name = "Logarithmic growth"
+lesson = "big-o"
+[[module.topic]]
+name = "Amortized complexity"
+lesson = "dyn-array"
+[[module.topic]]
+name = "Memory and references"
+lesson = ""
+[[module.topic]]
+name = "Recursion"
+lesson = "factorial"
+[[module.topic]]
+name = "Call stack"
+lesson = "factorial"
+[[module.topic]]
+name = "Divide and conquer"
+lesson = "merge-sort"
+
+[[module]]
+id = "arrays"
+n = 2
+title = "Arrays and strings"
+blurb = "Walking, editing and searching runs of values without wasted work."
+needs = ["foundations"]
+[[module.topic]]
+name = "Array traversal"
+lesson = "array-max"
+[[module.topic]]
+name = "Insertion and deletion"
+lesson = "array-edit"
+[[module.topic]]
+name = "Two pointers"
+lesson = "two-pointers"
+[[module.topic]]
+name = "Sliding window"
+lesson = "sliding-window"
+[[module.topic]]
+name = "Variable-size windows"
+lesson = "window-shrink"
+[[module.topic]]
+name = "Prefix sums"
+lesson = "prefix-sum"
+[[module.topic]]
+name = "Suffix sums"
+lesson = ""
+[[module.topic]]
+name = "Kadane's algorithm"
+lesson = "kadane"
+[[module.topic]]
+name = "Matrix traversal"
+lesson = ""
+[[module.topic]]
+name = "Dutch National Flag algorithm"
+lesson = ""
+[[module.topic]]
+name = "String manipulation"
+lesson = ""
+[[module.topic]]
+name = "String matching"
+lesson = ""
+[[module.topic]]
+name = "KMP algorithm"
+lesson = ""
+
+[[module]]
+id = "hashing"
+n = 3
+title = "Hashing"
+blurb = "Find anything in about one step by turning keys into bucket numbers."
+needs = ["arrays"]
+[[module.topic]]
+name = "Hash tables"
+lesson = "hash-table"
+[[module.topic]]
+name = "Hash maps"
+lesson = "two-sum"
+[[module.topic]]
+name = "Hash sets"
+lesson = "has-dup"
+[[module.topic]]
+name = "Hash functions"
+lesson = "hash-table"
+[[module.topic]]
+name = "Collision handling"
+lesson = "hash-table"
+[[module.topic]]
+name = "Frequency counting"
+lesson = "freq-count"
+[[module.topic]]
+name = "Complement lookup"
+lesson = "two-sum"
+[[module.topic]]
+name = "Grouping patterns"
+lesson = ""
+
+[[module]]
+id = "searching"
+n = 4
+title = "Searching"
+blurb = "From checking everything to throwing away half the list at every step."
+needs = ["arrays"]
+[[module.topic]]
+name = "Linear search"
+lesson = "linear-search"
+[[module.topic]]
+name = "Binary search"
+lesson = "binary-search"
+[[module.topic]]
+name = "Lower bound"
+lesson = "bounds"
+[[module.topic]]
+name = "Upper bound"
+lesson = "bounds"
+[[module.topic]]
+name = "Binary search on answers"
+lesson = ""
+[[module.topic]]
+name = "Rotated array searching"
+lesson = ""
+[[module.topic]]
+name = "Matrix searching"
+lesson = ""
+[[module.topic]]
+name = "Peak element searching"
+lesson = ""
+
+[[module]]
+id = "sorting"
+n = 5
+title = "Sorting"
+blurb = "Seven ways to put things in order, and what each one costs."
+needs = ["searching"]
+[[module.topic]]
+name = "Bubble sort"
+lesson = "bubble-sort"
+[[module.topic]]
+name = "Selection sort"
+lesson = "selection-sort"
+[[module.topic]]
+name = "Insertion sort"
+lesson = "insertion-sort"
+[[module.topic]]
+name = "Merge sort"
+lesson = "merge-sort"
+[[module.topic]]
+name = "Quick sort"
+lesson = "quick-sort"
+[[module.topic]]
+name = "Heap sort"
+lesson = ""
+[[module.topic]]
+name = "Counting sort"
+lesson = ""
+[[module.topic]]
+name = "Radix sort"
+lesson = ""
+[[module.topic]]
+name = "Bucket sort"
+lesson = ""
+[[module.topic]]
+name = "Stable and unstable sorting"
+lesson = ""
+[[module.topic]]
+name = "In-place sorting"
+lesson = ""
+
+[[module]]
+id = "linked-lists"
+n = 6
+title = "Linked lists"
+blurb = "Values joined by references, and the pointer moves that rearrange them."
+needs = ["foundations"]
+[[module.topic]]
+name = "Singly linked lists"
+lesson = ""
+[[module.topic]]
+name = "Doubly linked lists"
+lesson = ""
+[[module.topic]]
+name = "Circular linked lists"
+lesson = ""
+[[module.topic]]
+name = "Traversal"
+lesson = ""
+[[module.topic]]
+name = "Insertion and deletion"
+lesson = ""
+[[module.topic]]
+name = "Linked list reversal"
+lesson = "linked-list"
+[[module.topic]]
+name = "Fast and slow pointers"
+lesson = ""
+[[module.topic]]
+name = "Cycle detection"
+lesson = ""
+[[module.topic]]
+name = "Merging linked lists"
+lesson = ""
+[[module.topic]]
+name = "Intersection detection"
+lesson = ""
+
+[[module]]
+id = "stacks-queues"
+n = 7
+title = "Stacks and queues"
+blurb = "Last in first out, first in first out, and the patterns built on them."
+needs = ["arrays"]
+[[module.topic]]
+name = "Stack operations"
+lesson = ""
+[[module.topic]]
+name = "Queue operations"
+lesson = ""
+[[module.topic]]
+name = "Deques"
+lesson = ""
+[[module.topic]]
+name = "Circular queues"
+lesson = ""
+[[module.topic]]
+name = "Monotonic stacks"
+lesson = ""
+[[module.topic]]
+name = "Monotonic queues"
+lesson = ""
+[[module.topic]]
+name = "Parentheses validation"
+lesson = "stack"
+[[module.topic]]
+name = "Expression evaluation"
+lesson = ""
+
+[[module]]
+id = "trees"
+n = 8
+title = "Trees"
+blurb = "Branching data: traversals, search trees and tries."
+needs = ["foundations", "stacks-queues"]
+[[module.topic]]
+name = "Binary trees"
+lesson = ""
+[[module.topic]]
+name = "Binary search trees"
+lesson = ""
+[[module.topic]]
+name = "Preorder traversal"
+lesson = ""
+[[module.topic]]
+name = "Inorder traversal"
+lesson = "tree"
+[[module.topic]]
+name = "Postorder traversal"
+lesson = ""
+[[module.topic]]
+name = "Level-order traversal"
+lesson = ""
+[[module.topic]]
+name = "Tree height and depth"
+lesson = ""
+[[module.topic]]
+name = "Balanced trees"
+lesson = ""
+[[module.topic]]
+name = "Lowest common ancestor"
+lesson = ""
+[[module.topic]]
+name = "Tree serialization"
+lesson = ""
+[[module.topic]]
+name = "Tries"
+lesson = ""
+
+[[module]]
+id = "heaps"
+n = 9
+title = "Heaps"
+blurb = "Always know the smallest (or biggest) value, cheaply."
+needs = ["trees"]
+[[module.topic]]
+name = "Min heaps"
+lesson = ""
+[[module.topic]]
+name = "Max heaps"
+lesson = ""
+[[module.topic]]
+name = "Priority queues"
+lesson = ""
+[[module.topic]]
+name = "Heapify"
+lesson = ""
+[[module.topic]]
+name = "Heap insertion"
+lesson = ""
+[[module.topic]]
+name = "Heap deletion"
+lesson = ""
+[[module.topic]]
+name = "Top-K problems"
+lesson = ""
+[[module.topic]]
+name = "K-way merging"
+lesson = ""
+[[module.topic]]
+name = "Running median"
+lesson = ""
+
+[[module]]
+id = "graphs"
+n = 10
+title = "Graphs"
+blurb = "Nodes and edges: exploring, ordering and finding the cheapest paths."
+needs = ["trees", "stacks-queues"]
+[[module.topic]]
+name = "Graph representations"
+lesson = ""
+[[module.topic]]
+name = "Adjacency lists"
+lesson = ""
+[[module.topic]]
+name = "Adjacency matrices"
+lesson = ""
+[[module.topic]]
+name = "Breadth-first search"
+lesson = "graph-bfs"
+[[module.topic]]
+name = "Depth-first search"
+lesson = ""
+[[module.topic]]
+name = "Connected components"
+lesson = ""
+[[module.topic]]
+name = "Cycle detection"
+lesson = ""
+[[module.topic]]
+name = "Topological sorting"
+lesson = ""
+[[module.topic]]
+name = "Dijkstra's algorithm"
+lesson = ""
+[[module.topic]]
+name = "Bellman-Ford algorithm"
+lesson = ""
+[[module.topic]]
+name = "Floyd-Warshall algorithm"
+lesson = ""
+[[module.topic]]
+name = "Union-Find"
+lesson = ""
+[[module.topic]]
+name = "Prim's algorithm"
+lesson = ""
+[[module.topic]]
+name = "Kruskal's algorithm"
+lesson = ""
+
+[[module]]
+id = "greedy"
+n = 11
+title = "Greedy algorithms"
+blurb = "Take the best-looking step every time, and learn when that fails."
+needs = ["sorting"]
+[[module.topic]]
+name = "Greedy decision-making"
+lesson = ""
+[[module.topic]]
+name = "Interval scheduling"
+lesson = ""
+[[module.topic]]
+name = "Activity selection"
+lesson = ""
+[[module.topic]]
+name = "Jump problems"
+lesson = ""
+[[module.topic]]
+name = "Fractional knapsack"
+lesson = ""
+[[module.topic]]
+name = "Recognizing when greedy approaches fail"
+lesson = ""
+
+[[module]]
+id = "backtracking"
+n = 12
+title = "Backtracking"
+blurb = "Try a choice, go deeper, undo it, try the next."
+needs = ["foundations"]
+[[module.topic]]
+name = "Subsets"
+lesson = ""
+[[module.topic]]
+name = "Permutations"
+lesson = ""
+[[module.topic]]
+name = "Combinations"
+lesson = ""
+[[module.topic]]
+name = "Combination sum"
+lesson = ""
+[[module.topic]]
+name = "N-Queens"
+lesson = ""
+[[module.topic]]
+name = "Sudoku"
+lesson = ""
+[[module.topic]]
+name = "Word search"
+lesson = ""
+[[module.topic]]
+name = "Decision tree exploration"
+lesson = ""
+
+[[module]]
+id = "dp"
+n = 13
+title = "Dynamic programming"
+blurb = "Solve each smaller problem once and reuse the answer."
+needs = ["foundations", "hashing"]
+[[module.topic]]
+name = "Memoization"
+lesson = "fib-memo"
+[[module.topic]]
+name = "Tabulation"
+lesson = "dp-coins"
+[[module.topic]]
+name = "Overlapping subproblems"
+lesson = "fib-tree"
+[[module.topic]]
+name = "Optimal substructure"
+lesson = "dp-coins"
+[[module.topic]]
+name = "Fibonacci"
+lesson = "fib-memo"
+[[module.topic]]
+name = "Climbing stairs"
+lesson = ""
+[[module.topic]]
+name = "House robber"
+lesson = ""
+[[module.topic]]
+name = "Coin change"
+lesson = "dp-coins"
+[[module.topic]]
+name = "Knapsack"
+lesson = ""
+[[module.topic]]
+name = "Longest common subsequence"
+lesson = ""
+[[module.topic]]
+name = "Longest increasing subsequence"
+lesson = ""
+[[module.topic]]
+name = "Edit distance"
+lesson = ""
+[[module.topic]]
+name = "Grid-based dynamic programming"
+lesson = ""
+[[module.topic]]
+name = "State transitions"
+lesson = ""
+[[module.topic]]
+name = "Space optimization"
+lesson = ""
+
+[[module]]
+id = "bits-math"
+n = 14
+title = "Bit manipulation and mathematics"
+blurb = "Working with the 0s and 1s directly, and the number theory interviews ask for."
+needs = ["foundations"]
+[[module.topic]]
+name = "AND"
+lesson = ""
+[[module.topic]]
+name = "OR"
+lesson = ""
+[[module.topic]]
+name = "XOR"
+lesson = ""
+[[module.topic]]
+name = "NOT"
+lesson = ""
+[[module.topic]]
+name = "Left and right shifts"
+lesson = ""
+[[module.topic]]
+name = "Counting set bits"
+lesson = ""
+[[module.topic]]
+name = "Powers of two"
+lesson = ""
+[[module.topic]]
+name = "Bit masks"
+lesson = ""
+[[module.topic]]
+name = "Finding unique elements"
+lesson = ""
+[[module.topic]]
+name = "GCD and LCM"
+lesson = ""
+[[module.topic]]
+name = "Prime numbers"
+lesson = ""
+[[module.topic]]
+name = "Sieve of Eratosthenes"
+lesson = ""
+[[module.topic]]
+name = "Modular arithmetic"
+lesson = ""

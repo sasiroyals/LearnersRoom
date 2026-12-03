@@ -42,12 +42,25 @@ const { execFileSync } = require('child_process');
         else bad.push(`${A.id}: no count()`);
         cases.push({ id: A.id, k, raw, out: T.out, py: X.program(A, P.I), java: X.java(A, P.I) });
       });
-      if (A.gen && A.count) for (const n of [1, 2, 3, 50, 1000]) {
-        for (const kind of ['random', 'best', 'worst']) { try { const I = A.gen(n, kind); A.count(I); } catch (e) { bad.push(`${A.id}: gen/count(${n}, ${kind}) failed: ${e.message}`); } }
+      /* the sizes the growth tables and the race use; a size above maxN is labelled on the page, never silently shrunk */
+      if (A.gen && A.count) for (const size of [1, 2, 3, 50, 1000, 10000]) {
+        const n = A.maxN ? Math.min(size, A.maxN) : size;
+        for (const kind of ['random', 'best', 'worst']) { try { const I = A.gen(n, kind); A.count(I);
+          const len = I.nums ? I.nums.length : I.vals ? I.vals.length : I.n != null ? I.n : null;
+          if (len != null && len !== n) bad.push(`${A.id}: gen(${n}, ${kind}) made an input of size ${len}`);
+        } catch (e) { bad.push(`${A.id}: gen/count(${n}, ${kind}) failed: ${e.message}`); } }
       }
     }
     const lessons = window.LR_DSA ? window.LR_DSA.lessons : [];
-    lessons.forEach(L => { [L.sim, L.naive].filter(Boolean).forEach(id => { if (!X.ALGOS.find(a => a.id === id) && !(window.LR_DSA.labs || {})[id]) bad.push(`lesson ${L.id}: no simulation ${id}`); }); });
+    lessons.forEach(L => {
+      [...L.sims, L.naive].filter(Boolean).forEach(id => { if (!X.ALGOS.find(a => a.id === id) && !(window.LR_DSA.labs || {})[id]) bad.push(`lesson ${L.id}: no simulation ${id}`); });
+      const sims = L.sims.map(id => X.ALGOS.find(a => a.id === id)).filter(Boolean);
+      if (!sims.length) return;
+      const has = t => sims.some(a => a.L && a.L[t]);
+      const tags = [...Object.keys(L.why || {}), ...Object.keys(L.pitfall || {})];
+      (L.predict || []).forEach(p => { if (p.at) tags.push(p.at); (p.opts || []).forEach(o => tags.push(...o.tags)); (p.only || []).forEach(t => tags.push(t)); });
+      tags.forEach(t => { if (!has(t)) bad.push(`lesson ${L.id}: no line tagged ${t}`); });
+    });
     return { bad, cases, n: X.ALGOS.length, lessons: lessons.length };
   });
   await browser.close();
