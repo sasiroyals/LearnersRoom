@@ -9,7 +9,7 @@ routing = false;
 setTheme(document.documentElement.dataset.theme==='dark' ? 'dark' : 'light');
 renderAcct();
 Auth.init();
-{ const m = location.hash.match(/^#\/(login|signup)$/); if(m) openAuth(m[1]); }
+{ const m = startHash.match(/^#\/(login|signup)$/); if(m) openAuth(m[1]); }
 setView(0,false);
 /* open the page the address names, then keep the address tidy */
 if(startHash && !/^#\/(login|signup)?$/.test(startHash)) routeApply(startHash);

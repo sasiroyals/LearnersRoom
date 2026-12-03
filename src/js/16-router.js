@@ -34,6 +34,7 @@ function routeApply(h){
     } else if((m = h.match(/^#\/practice\/(py|java)(?:\/(.+))?$/))){
       if(lang!==m[1]) setLang(m[1]);
       if(m[2] && PROB_BY_ID[m[2]]) openProblem(m[2]);
+      else if(m[2]==='editor' && !pr.sel[lang]){ prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}); }
       else { pr.view = m[2]==='editor' ? 'play' : 'list'; setMode('practice'); }
     } else if((m = h.match(/^#\/system-design(?:\/(.+))?$/))){
       const x = m[1] || '';
