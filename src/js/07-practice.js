@@ -104,7 +104,7 @@ function renderList(){
   const box = $('#pr-list');
   if(lang==='java'){
     box.innerHTML = `<div class="pset-in"><h1>Problems</h1><p class="pset-sub">Java problems arrive with the Java runner. Switch to Python to practice now, or use the <button type="button" class="link-btn inline" id="pset-blank">blank editor</button> to read and edit Java.</p></div>`;
-    $('#pset-blank').onclick = ()=> $('#pr-blank').click();
+    $('#pset-blank').onclick = ()=> openBlankEditor();
     return;
   }
   const F = pr.filter, total = ALL_PROBLEMS.length, done = ALL_PROBLEMS.filter(p=>isSolved(p.id)).length;
@@ -370,23 +370,30 @@ $('#pr-submit').onclick = ()=>prRunTests('submit');
 $('#pr-edit-btn').onclick = ()=>{ setEditing(true); $('#pr-code').focus(); };
 $('#pr-solback').onclick = ()=>{ setEditing(true); $('#pr-code').focus(); };
 $('#pr-reset').onclick = ()=>{ const p = curProblem(); if(!p) return; pr.code.py = p.starter; store.set(draftKey(p.id), p.starter); pr.results = null; renderPractice(); };
-$('#pr-blank').onclick = ()=>{ if(mode!=='practice') setMode('practice'); prOpenCode('', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
+function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCode('', 'Blank editor', {kind:'blank', id:null}, true); closeLibIfNarrow(); $('#pr-code').focus(); };
 
 
+/* Pages added after the original three register here: PAGES[name] = {el:'#id', render(), stop(), search(add)} */
+const PAGES = {};
 function setMode(m){
+  const was = mode;
   mode = m;
   document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===m); t.tabIndex = t.dataset.mode===m?0:-1; });
   $('#main').hidden = true; $('#course').hidden = m!=='lesson'; $('#practice').hidden = m!=='practice'; $('#home').hidden = m!=='home'; $('#auth').hidden = m!=='auth'; $('#sd').hidden = m!=='design';
+  Object.entries(PAGES).forEach(([k, P])=>{ const el = $(P.el); if(el) el.hidden = k!==m; if(k!==m && was===k && P.stop) P.stop(); });
   document.body.dataset.mode = m;
   if(m!=='auth' && /^#\/(login|signup)$/.test(location.hash)) history.replaceState(null,'',location.pathname + location.search);
+  if(m!=='home' && typeof hrStop==='function') hrStop();
   if(m==='home'){ stopAnims(); renderHome(); return; }
   if(m==='auth'){ stopAnims(); return; }
   if(m!=='design' && typeof sdStop==='function') sdStop();
+  if(PAGES[m]){ stopAnims(); PAGES[m].render(); return; }
   if(m==='design'){ stopAnims(); renderDesign(); return; }
   if(m==='practice'){ stopAnims(); renderPractice(); loadSkulpt().catch(()=>{}); }
   else { stopAnims(); renderCourse(); }
 }
 document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
+  if(PAGES[t.dataset.mode] && mode===t.dataset.mode && PAGES[mode].home){ PAGES[mode].home(); return; }
   if(t.dataset.mode==='lesson' && mode==='lesson'){ co.view = 'map'; return renderCourse(); }
   if(t.dataset.mode==='practice' && mode==='practice'){ pr.view = 'list'; return renderPractice(); }
   if(t.dataset.mode==='design' && mode==='design'){ sd.view = 'list'; return renderDesign(); }

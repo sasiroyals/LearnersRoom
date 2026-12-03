@@ -1,0 +1,414 @@
+/* 17-rig.js: the Rig, a reusable infrastructure simulator drawn in SVG.
+   Used by the home page hero, the System Design "Operate it" labs and the architecture playground.
+
+   Two halves:
+   - RigModel.solve(spec) is the maths. Traffic enters at the clients and flows along the edges. Each part has a
+     capacity per instance (requests a second) and a service time. What a part cannot serve fails there. Waiting
+     time at a part grows as 1 / (1 - utilisation), the standard single-queue result, and latency percentiles come
+     from sampling 2,000 requests through those waits. These are teaching models with stated assumptions, not benchmarks.
+   - Rig.mount(el, opts) is the picture: crisp vector parts, wires whose thickness follows the traffic, packets that
+     travel along them, states (calm, busy, hot, overloaded, down), tooltips, zoom, pan and full screen. */
+
+/* ---------- the parts ---------- */
+/* cap: requests a second one instance can serve. ms: time one request spends inside it when idle.
+   cost: assumed monthly price of one instance in US dollars, rounded from typical cloud list prices (2 vCPU class). */
+const RIG_KINDS = {
+  client:  {name:'Clients',        short:'Users',       cap:Infinity, ms:0,   cost:0,   tint:'#5B6B82', help:'Browsers and phones sending requests.'},
+  dns:     {name:'DNS',            short:'DNS',         cap:500000,   ms:1,   cost:20,  tint:'#4F5BD5', help:'Turns a name into an address. Answers are cached, so it is cheap per request.'},
+  cdn:     {name:'CDN edge',       short:'CDN',         cap:400000,   ms:6,   cost:120, tint:'#0E8FB0', help:'Serves files and cacheable pages from a city near the user. Misses go to the origin.'},
+  firewall:{name:'Firewall',       short:'Firewall',    cap:150000,   ms:0.3, cost:60,  tint:'#A4441C', help:'Drops traffic that breaks the rules before it reaches anything else.'},
+  lb:      {name:'Load balancer',  short:'LB',          cap:60000,    ms:0.5, cost:25,  tint:'#2F6FEB', help:'One address in front of many servers. Picks a healthy server for every request.'},
+  gateway: {name:'API gateway',    short:'Gateway',     cap:25000,    ms:2,   cost:90,  tint:'#1F8A9E', help:'Checks the key, applies rate limits, then routes each call to the right service.'},
+  web:     {name:'Web server',     short:'Web',         cap:4000,     ms:3,   cost:60,  tint:'#55606E', help:'Serves pages and passes API calls to the application servers.'},
+  app:     {name:'App server',     short:'App',         cap:1200,     ms:12,  cost:70,  tint:'#55606E', help:'Runs your code. Stateless, so you can add copies when traffic grows.'},
+  worker:  {name:'Worker',         short:'Worker',      cap:300,      ms:40,  cost:70,  tint:'#8A6A1F', help:'Takes jobs from a queue and does the slow work in the background.'},
+  cache:   {name:'Redis cache',    short:'Redis',       cap:100000,   ms:0.8, cost:110, tint:'#0F9488', help:'Keeps hot data in memory. A hit costs under a millisecond; a miss falls through to the database.'},
+  sql:     {name:'SQL database',   short:'Postgres',    cap:4000,     ms:6,   cost:380, tint:'#2E5BD8', help:'The source of truth. Strong consistency and joins, but one primary takes every write.'},
+  nosql:   {name:'NoSQL store',    short:'NoSQL',       cap:15000,    ms:4,   cost:420, tint:'#178A55', help:'Spreads keys across many nodes. Scales writes, gives up joins.'},
+  queue:   {name:'Message queue',  short:'Queue',       cap:50000,    ms:1,   cost:40,  tint:'#C97B12', help:'Holds jobs until a worker is free, so a burst waits instead of failing.'},
+  kafka:   {name:'Kafka log',      short:'Kafka',       cap:200000,   ms:2,   cost:300, tint:'#3A4250', help:'An ordered log many consumers can read at their own pace, and replay.'},
+  blob:    {name:'Object storage', short:'S3',          cap:80000,    ms:25,  cost:30,  tint:'#A65A1C', help:'Cheap, durable storage for files and images, read by URL.'},
+};
+const RIG_NET_MS = 35;    /* one trip over the internet, client to our first part */
+const RIG_DC_MS = 0.5;    /* one hop between our own machines */
+const RIG_TIMEOUT = 2000; /* a request slower than this counts as failed */
+
+/* ---------- the maths ---------- */
+/* A small seeded random source, so the same settings always give the same numbers on screen. */
+function rigRand(seed){ let s = seed>>>0 || 1; return ()=>{ s ^= s<<13; s ^= s>>>17; s ^= s<<5; return ((s>>>0) % 1e9) / 1e9; }; }
+const RigModel = {
+  /* spec: {nodes:[{id, kind, n, cap, ms, down, hit, replicas, shards, weights}], edges:[[from,to]], rps, reads (0..1)}
+     n: instances; down: how many of them are dead; hit: cache or CDN hit rate (0..1);
+     replicas (sql): read replicas beside the primary; weights: share of traffic per instance (load balancer algorithms).
+     Returns per node: offered, served, failed, util, wait; per edge: rate, fail; totals: ok, failed, p50, p95, p99, cost. */
+  solve(spec){
+    const N = {}, kids = {}, R = {};
+    spec.nodes.forEach(n=>{ N[n.id] = n; kids[n.id] = []; });
+    spec.edges.forEach(([a,b])=>{ if(N[a] && N[b]) kids[a].push(b); });
+    const reads = spec.reads==null ? .9 : spec.reads;
+    const info = id=>{ const n = N[id], K = RIG_KINDS[n.kind];
+      const inst = Math.max(0, (n.n||1) - (n.down||0));
+      let cap = (n.cap || K.cap) * inst;
+      return {n, K, inst, cap, ms: n.ms!=null ? n.ms : K.ms}; };
+    spec.nodes.forEach(n=>{ R[n.id] = {offered:0, served:0, failed:0, reads:0, writes:0, util:0, wait:0, inst:[]}; });
+    const E = {}; spec.edges.forEach(([a,b])=> E[a+'>'+b] = {rate:0, fail:0});
+    /* traffic arrives in topological order; graphs here are small, so relax a few times */
+    const order = rigTopo(spec.nodes.map(n=>n.id), kids);
+    const roots = spec.nodes.filter(n=>n.kind==='client');
+    roots.forEach(n=>{ R[n.id].reads += spec.rps*reads; R[n.id].writes += spec.rps*(1-reads); });
+    for(const id of order){
+      const r = R[id], I = info(id), k = I.n.kind, ch = kids[id];
+      const inR = r.reads, inW = r.writes, offered = inR + inW;
+      r.offered = offered;
+      /* a database with read replicas: writes on the primary, reads spread over every copy */
+      let capR = I.cap, capW = I.cap;
+      if(k==='sql' && I.n.replicas){ capR = I.cap * (1 + I.n.replicas); }
+      if((k==='sql' || k==='nosql') && I.n.shards > 1){ capR *= I.n.shards; capW *= I.n.shards; }
+      let servedR, servedW;
+      if(k==='sql' && I.n.replicas){
+        servedW = Math.min(inW, capW); servedR = Math.min(inR, capR);
+        r.utilW = capW ? inW/capW : (inW ? 9 : 0); r.utilR = capR ? inR/capR : (inR ? 9 : 0);
+        r.util = Math.max(r.utilW, r.utilR);
+      } else {
+        const capAll = k==='sql' || k==='nosql' ? capR : I.cap;
+        const f = offered ? Math.min(1, capAll/offered) : 1;
+        servedR = inR*f; servedW = inW*f; r.util = capAll ? offered/capAll : (offered ? 9 : 0);
+      }
+      /* per instance load, when a load balancer hands this part uneven shares */
+      if(I.n.weights && I.n.weights.length){
+        const capI = (I.n.cap || I.K.cap);
+        r.inst = I.n.weights.map((w, i)=>{ const dead = I.n.deadSet && I.n.deadSet.includes(i); const load = offered*w;
+          return {load, util: dead ? 0 : load/capI, dead, failed: dead ? load : Math.max(0, load - capI)}; });
+        const failed = r.inst.reduce((s,x)=>s+x.failed, 0), servedAll = offered - failed;
+        const f = offered ? servedAll/offered : 1;
+        servedR = inR*f; servedW = inW*f;
+        r.util = Math.max(...r.inst.map(x=>x.util));
+      }
+      r.served = servedR + servedW; r.failed = offered - r.served;
+      r.reads = inR; r.writes = inW;
+      const u = Math.min(r.util, .97);
+      r.wait = I.ms / (1 - u);
+      /* where the served traffic goes next */
+      const send = (to, rr, ww)=>{ R[to].reads += rr; R[to].writes += ww; E[id+'>'+to].rate += rr+ww; };
+      if(!ch.length) continue;
+      const by = kd=> ch.filter(c=> kd.includes(N[c].kind));
+      if(k==='cache' || k==='cdn'){
+        const hit = I.n.hit==null ? (k==='cdn' ? .8 : .9) : I.n.hit;
+        r.hits = servedR*hit;
+        ch.forEach(c=> send(c, servedR*(1-hit)/ch.length, servedW/ch.length));
+      } else if(k==='app' || k==='web' || k==='worker'){
+        const caches = by(['cache']), dbs = by(['sql','nosql']), qs = by(['queue','kafka']), blobs = by(['blob']), rest = ch.filter(c=>!caches.includes(c) && !dbs.includes(c) && !qs.includes(c) && !blobs.includes(c));
+        /* reads: cache first when there is one, else the database; writes: a queue when there is one, else the database */
+        if(caches.length) caches.forEach(c=> send(c, servedR/caches.length, 0));
+        else if(dbs.length) dbs.forEach(c=> send(c, servedR/dbs.length, 0));
+        if(qs.length) qs.forEach(c=> send(c, 0, servedW/qs.length));
+        else if(dbs.length) dbs.forEach(c=> send(c, 0, servedW/dbs.length));
+        else if(caches.length) caches.forEach(c=> send(c, 0, servedW/caches.length));
+        blobs.forEach(c=> send(c, servedR*.05/blobs.length, 0));
+        rest.forEach(c=> send(c, servedR/rest.length, servedW/rest.length));
+      } else if(k==='queue' || k==='kafka'){
+        /* consumers pull at their own pace; the backlog is a time effect handled by the lab that owns the queue */
+        ch.forEach(c=> send(c, servedR/ch.length, servedW/ch.length));
+      } else {
+        /* clients, DNS, firewalls, load balancers, gateways: pass everything on, split evenly */
+        ch.forEach(c=> send(c, servedR/ch.length, servedW/ch.length));
+      }
+    }
+    /* failures on each wire: what the receiving part could not serve, in proportion */
+    spec.edges.forEach(([a,b])=>{ const e = E[a+'>'+b], rb = R[b]; e.fail = rb.offered ? e.rate * rb.failed/rb.offered : 0; });
+    /* totals: a request fails if any part on its path fails it */
+    const entry = roots.reduce((s,n)=> s + R[n.id].offered, 0) || 0;
+    let failed = 0; spec.nodes.forEach(n=>{ failed += R[n.id].failed; });
+    failed = Math.min(entry, failed);
+    /* latency: sample requests through the graph; each part adds a wait drawn from an exponential distribution */
+    const lat = rigSampleLatency(spec, N, kids, R, E, 2000);
+    const slow = lat.slowShare * (entry - failed);
+    const cost = spec.nodes.reduce((s,n)=> s + (RIG_KINDS[n.kind].cost||0) * (n.n||1) * (n.kind==='sql' ? 1 + (n.replicas||0) : 1) * (n.shards||1), 0);
+    return {node:R, edge:E, rps:entry, ok: Math.max(0, entry - failed - slow), failed: failed + slow, errPct: entry ? 100*(failed+slow)/entry : 0, p50:lat.p50, p95:lat.p95, p99:lat.p99, cost};
+  },
+};
+function rigTopo(ids, kids){
+  const seen = {}, out = [];
+  const visit = id=>{ if(seen[id]) return; seen[id] = 1; (kids[id]||[]).forEach(visit); out.push(id); };
+  ids.forEach(visit); return out.reverse();
+}
+function rigSampleLatency(spec, N, kids, R, E, count){
+  const rnd = rigRand(7919), L = [];
+  const roots = spec.nodes.filter(n=>n.kind==='client').map(n=>n.id);
+  if(!roots.length) return {p50:0, p95:0, p99:0, slowShare:0};
+  const expo = mean=> mean<=0 ? 0 : -Math.log(1 - rnd()*.999999) * mean;
+  const pick = (list, wts)=>{ const t = wts.reduce((a,b)=>a+b,0); if(t<=0) return null; let x = rnd()*t; for(let i=0;i<list.length;i++){ x -= wts[i]; if(x<=0) return list[i]; } return list[list.length-1]; };
+  const isRead = ()=> rnd() < (spec.reads==null ? .9 : spec.reads);
+  for(let i=0;i<count;i++){
+    let id = roots[0], t = 0, guard = 0, read = isRead(), first = true;
+    while(id && guard++ < 24){
+      const n = N[id], r = R[id], K = RIG_KINDS[n.kind];
+      if(n.kind!=='client'){ const ms = n.ms!=null ? n.ms : K.ms; t += ms + expo(r.wait - ms); t += first ? RIG_NET_MS : RIG_DC_MS; first = false; }
+      const ch = kids[id]; if(!ch.length) break;
+      if((n.kind==='cache' || n.kind==='cdn') && read){ const hit = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit; if(rnd() < hit) break; }
+      if(n.kind==='queue' || n.kind==='kafka') break;       /* the caller gets "accepted" once the job is queued */
+      /* follow a wire in proportion to the traffic it carries */
+      const live = ch.map(c=> (E[id+'>'+c] ? E[id+'>'+c].rate : 0) + 1e-9);
+      let next;
+      if(n.kind==='app' || n.kind==='web' || n.kind==='worker'){
+        const caches = ch.filter(c=>N[c].kind==='cache'), dbs = ch.filter(c=>N[c].kind==='sql'||N[c].kind==='nosql'), qs = ch.filter(c=>N[c].kind==='queue'||N[c].kind==='kafka');
+        if(read) next = caches.length ? caches[Math.floor(rnd()*caches.length)] : dbs.length ? dbs[Math.floor(rnd()*dbs.length)] : ch[Math.floor(rnd()*ch.length)];
+        else next = qs.length ? qs[0] : dbs.length ? dbs[0] : ch[Math.floor(rnd()*ch.length)];
+      } else next = pick(ch, live);
+      id = next;
+    }
+    L.push(t);
+  }
+  L.sort((a,b)=>a-b);
+  const q = p=> L[Math.min(L.length-1, Math.floor(p*L.length))];
+  return {p50:q(.5), p95:q(.95), p99:q(.99), slowShare: L.filter(x=>x>RIG_TIMEOUT).length / L.length};
+}
+
+/* ---------- number formats ---------- */
+const rigFmt = {
+  rps: v=> v>=1e6 ? (v/1e6).toFixed(v<1e7?1:0).replace(/\.0$/,'')+'M' : v>=1e3 ? (v/1e3).toFixed(v<1e4?1:0).replace(/\.0$/,'')+'k' : String(Math.round(v)),
+  ms: v=> v>=1000 ? (v/1000).toFixed(v<1e4?1:0)+' s' : v>=10 ? Math.round(v)+' ms' : v.toFixed(1)+' ms',
+  pct: v=> v<1 && v>0 ? v.toFixed(1)+'%' : Math.round(v)+'%',
+  usd: v=> '$'+Math.round(v).toLocaleString('en-US'),
+};
+function rigState(util, dead){ if(dead) return 'down'; if(util > 1) return 'over'; if(util > .85) return 'hot'; if(util > .6) return 'busy'; return 'calm'; }
+const RIG_STATE_WORD = {calm:'Calm', busy:'Busy', hot:'Near its limit', over:'Overloaded: dropping requests', down:'Down'};
+
+/* ---------- the pictures ---------- */
+/* Each part is a flat vector object on a 64 x 56 frame, centred on (0,0). Classes: .b body, .k kind colour, .l light line, .d dark detail. */
+const RIG_GLYPH = {
+  client:`<rect class="b" x="-30" y="-22" width="42" height="28" rx="3"/><rect class="sc" x="-27" y="-19" width="36" height="22" rx="1.5"/><path class="l" d="M-23 -13h14M-23 -8h22M-23 -3h10"/><path class="b" d="M-36 8h54l-4 6h-46z"/><rect class="b" x="16" y="-14" width="16" height="28" rx="3.5"/><rect class="sc" x="18.5" y="-10" width="11" height="19" rx="1"/><circle class="d" cx="24" cy="11.5" r="1"/>`,
+  dns:`<rect class="b" x="-24" y="-24" width="48" height="48" rx="8"/><circle class="k" cx="0" cy="-4" r="13"/><path class="l w" d="M-13 -4h26M0 -17c-6 6-6 20 0 26M0 -17c6 6 6 20 0 26"/><path class="d" d="M-14 16h28"/>`,
+  cdn:`<circle class="b" cx="0" cy="0" r="24"/><circle class="k" cx="0" cy="0" r="19"/><path class="l w" d="M-19 0h38M0 -19c-8 8-8 30 0 38M0 -19c8 8 8 30 0 38M-16 -10h32M-16 10h32"/><circle class="pin" cx="-9" cy="-6" r="3.2"/><circle class="pin" cx="10" cy="4" r="3.2"/><circle class="pin" cx="-2" cy="12" r="3.2"/>`,
+  firewall:`<rect class="b" x="-28" y="-22" width="56" height="44" rx="5"/><path class="k" d="M-25 -19h24v10h-24zM2 -19h23v10H2zM-25 -6h11v10h-11zM-11 -6h24v10h-24zM16 -6h9v10h-9zM-25 7h24v12h-24zM2 7h23v12H2z"/>`,
+  lb:`<path class="b" d="M0 -26l26 14v24L0 26l-26-14v-24z"/><path class="k" d="M0 -20l20 11v18L0 20l-20-11V-9z"/><path class="l w" d="M-12 0h9M-3 0l10-8M-3 0h11M-3 0l10 8"/><path class="w" d="M8 -11l4 3-5 1zM9 -2l4 2-4 2zM7 7l5 1-4 3z"/>`,
+  gateway:`<path class="b" d="M-28 24v-30c0-14 12-22 28-22s28 8 28 22v30z"/><path class="sc" d="M-14 24v-22c0-8 6-12 14-12s14 4 14 12v22z"/><path class="k" d="M-28 -4h56v6h-56z"/><path class="d" d="M-6 6h12M-6 12h12M-6 18h12"/>`,
+  web:`<rect class="b" x="-26" y="-24" width="52" height="48" rx="5"/><rect class="sc" x="-21" y="-19" width="42" height="26" rx="2"/><path class="k" d="M-21 -19h42v6h-42z"/><path class="l" d="M-17 -6h22M-17 0h14"/><path class="d" d="M-18 14h20"/><circle class="led" cx="17" cy="14" r="2.4"/>`,
+  app:`<rect class="b" x="-28" y="-24" width="56" height="48" rx="5"/><g class="units"><rect class="u" x="-24" y="-20" width="48" height="12" rx="2"/><rect class="u" x="-24" y="-6" width="48" height="12" rx="2"/><rect class="u" x="-24" y="8" width="48" height="12" rx="2"/></g><path class="d" d="M-19 -14h16M-19 0h16M-19 14h16"/><circle class="led" cx="17" cy="-14" r="2.4"/><circle class="led l2" cx="17" cy="0" r="2.4"/><circle class="led l3" cx="17" cy="14" r="2.4"/>`,
+  worker:`<circle class="b" cx="0" cy="0" r="25"/><g class="gear"><path class="k" d="${rigGear(0,0,11,17,8)}"/><circle class="b" cx="0" cy="0" r="6"/></g>`,
+  cache:`<path class="b" d="M-26 6l26 13 26-13v8L0 27l-26-13z"/><path class="k" d="M-26 6L0 -7l26 13L0 19z"/><path class="b" d="M-26 -6l26 13 26-13v6L0 13l-26-13z" opacity=".9"/><path class="k2" d="M-26 -6L0 -19l26 13L0 7z"/><path class="w" d="M2 -16l-7 9h6l-4 8 10-11h-6l4-6z"/>`,
+  sql:`<path class="b" d="M-22 -16v32c0 5 10 9 22 9s22-4 22-9v-32"/><ellipse class="k" cx="0" cy="-16" rx="22" ry="8"/><path class="l" d="M-22 -4c0 5 10 9 22 9s22-4 22-9M-22 8c0 5 10 9 22 9s22-4 22-9"/>`,
+  nosql:`<path class="b" d="M-24 -10l12-7 12 7v14l-12 7-12-7z"/><path class="k" d="M0 -10l12-7 12 7v14l-12 7-12-7z"/><path class="b" d="M-12 10l12-7 12 7v14l-12 7-12-7z"/><path class="k2" d="M-24 -10l12-7 12 7-12 7z"/>`,
+  queue:`<rect class="b" x="-30" y="-14" width="60" height="28" rx="14"/><g class="slots"></g><path class="d" d="M22 -6l6 6-6 6"/>`,
+  kafka:`<rect class="b" x="-28" y="-24" width="56" height="48" rx="5"/><path class="k" d="M-22 -16h10v32h-10z"/><path class="k2" d="M-9 -16h10v32H-9z"/><path class="k" d="M4 -16h10v32H4z"/><path class="sc" d="M17 -16h5v32h-5z"/>`,
+  blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
+};
+function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }
+
+/* ---------- the view ---------- */
+const RIG_SVG = 'http://www.w3.org/2000/svg';
+const Rig = {
+  /* opts: {nodes:[{id, kind, x, y, label, n}], edges:[[a,b]], w, h, label, onNode(id, el), tools: true|false, compact} */
+  mount(host, opts){
+    const R = {host, o:opts, view:null, base:null, raf:0, last:0, pk:[], acc:{}, M:null, visible:true, drag:null, hover:null, packets: !RM};
+    const W = opts.w || 1000, H = opts.h || 520;
+    R.base = {x:0, y:0, w:W, h:H}; R.view = Object.assign({}, R.base);
+    host.classList.add('rig');
+    host.innerHTML = `<div class="rig-stage" tabindex="-1">
+        <svg class="rig-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||'Architecture diagram')}">
+          <defs><pattern id="rig-grid-${opts.id||'x'}" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" class="rig-gridline"/></pattern></defs>
+          <rect class="rig-bg" x="-2000" y="-2000" width="${W+4000}" height="${H+4000}" fill="url(#rig-grid-${opts.id||'x'})"/>
+          <g class="rig-wires"></g><g class="rig-pk"></g><g class="rig-nodes"></g>
+        </svg>
+        <div class="rig-tip" role="tooltip" hidden></div>
+      </div>
+      ${opts.tools===false ? '' : `<div class="rig-tools" role="toolbar" aria-label="Diagram view">
+        <button type="button" data-z="in" aria-label="Zoom in" title="Zoom in"><svg class="ico" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
+        <button type="button" data-z="out" aria-label="Zoom out" title="Zoom out"><svg class="ico" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+        <button type="button" data-z="fit" aria-label="Fit to view" title="Fit to view"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+        <button type="button" data-z="full" aria-label="Full screen" title="Full screen"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg></button>
+      </div>`}`;
+    R.svg = host.querySelector('.rig-svg'); R.tip = host.querySelector('.rig-tip'); R.stage = host.querySelector('.rig-stage');
+    R.gW = R.svg.querySelector('.rig-wires'); R.gP = R.svg.querySelector('.rig-pk'); R.gN = R.svg.querySelector('.rig-nodes');
+    Rig.draw(R);
+    Rig.bind(R);
+    if('IntersectionObserver' in window){
+      R.io = new IntersectionObserver(es=>{ R.visible = es.some(e=>e.isIntersecting); if(R.visible) Rig.kick(R); });
+      R.io.observe(host);
+    }
+    return R;
+  },
+  /* redraw parts and wires after the layout changed (a part added, moved or removed) */
+  draw(R){
+    const o = R.o;
+    R.byId = {}; o.nodes.forEach(n=> R.byId[n.id] = n);
+    R.gW.innerHTML = o.edges.map(([a,b])=>{ const A = R.byId[a], B = R.byId[b]; if(!A || !B) return '';
+      return `<g class="rig-w" data-e="${a}>${b}"><path class="rig-w-base" d="${Rig.path(A,B)}"/><path class="rig-w-flow" d="${Rig.path(A,B)}"/><text class="rig-w-t" text-anchor="middle"></text></g>`; }).join('');
+    R.gN.innerHTML = o.nodes.map(n=> Rig.nodeSvg(n, o)).join('');
+    R.gW.querySelectorAll('.rig-w').forEach(g=>{ const p = g.querySelector('.rig-w-base'), L = p.getTotalLength(), m = p.getPointAtLength(L/2);
+      const t = g.querySelector('.rig-w-t'); t.setAttribute('x', m.x); t.setAttribute('y', m.y - 7); g._p = p; g._L = L; });
+    R.wires = {}; R.gW.querySelectorAll('.rig-w').forEach(g=> R.wires[g.dataset.e] = g);
+    R.gN.querySelectorAll('.rig-n').forEach(g=>{
+      g.addEventListener('pointerenter', ()=> Rig.tipShow(R, g.dataset.id));
+      g.addEventListener('pointerleave', ()=> Rig.tipHide(R));
+      g.addEventListener('focus', ()=> Rig.tipShow(R, g.dataset.id));
+      g.addEventListener('blur', ()=> Rig.tipHide(R));
+      g.addEventListener('click', e=>{ if(R.moved) return; if(o.onNode) o.onNode(g.dataset.id, e); });
+      g.addEventListener('keydown', e=>{ if((e.key==='Enter' || e.key===' ') && o.onNode){ e.preventDefault(); o.onNode(g.dataset.id, e); } });
+    });
+    if(R.M) Rig.paint(R, R.M);
+  },
+  path(A, B){
+    const dx = B.x - A.x, dy = B.y - A.y;
+    const off = 40;
+    if(Math.abs(dx) >= Math.abs(dy)*.6){
+      const s = Math.sign(dx)||1, x1 = A.x + s*off, x2 = B.x - s*off, mx = (x1+x2)/2;
+      return `M${x1} ${A.y}C${mx} ${A.y} ${mx} ${B.y} ${x2} ${B.y}`;
+    }
+    const s = Math.sign(dy)||1, y1 = A.y + (s>0 ? 62 : -34), y2 = B.y + (s>0 ? -34 : 62), my = (y1+y2)/2;
+    return `M${A.x} ${y1}C${A.x} ${my} ${B.x} ${my} ${B.x} ${y2}`;
+  },
+  nodeSvg(n, o){
+    const K = RIG_KINDS[n.kind], label = n.label || K.name;
+    const stack = Math.min(3, (n.n||1)) - 1;
+    const backs = Array.from({length:stack}, (_, i)=>`<g class="rig-back" transform="translate(${(stack-i)*6},${-(stack-i)*6})">${RIG_GLYPH[n.kind]}</g>`).join('');
+    return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})" tabindex="0" role="button" aria-label="${esc(label)}" style="--k:${K.tint}">
+      <ellipse class="rig-halo" cx="0" cy="4" rx="44" ry="36"/>
+      ${backs}<g class="rig-g">${RIG_GLYPH[n.kind]}</g>
+      <g class="rig-x" aria-hidden="true"><path d="M-10 -10l20 20M10 -10l-20 20"/></g>
+      <text class="rig-lbl" y="${o.compact ? 44 : 48}" text-anchor="middle">${esc(label)}${(n.n||1)>1 ? ` <tspan class="rig-cnt">×${n.n}</tspan>` : ''}</text>
+      ${n.kind==='client' ? '' : `<g class="rig-meter" transform="translate(-22,${o.compact ? 52 : 56})"><rect class="rig-m-bg" width="44" height="3" rx="1.5"/><rect class="rig-m-fg" width="0" height="3" rx="1.5"/></g>`}
+    </g>`;
+  },
+  /* apply a solved model: states, meters, wire thickness and the numbers on the wires */
+  paint(R, M){
+    R.M = M;
+    R.o.nodes.forEach(n=>{
+      const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(n.id)}"]`); if(!g) return;
+      const r = M.node[n.id] || {}, dead = (n.n||1) - (n.down||0) <= 0;
+      const st = n.kind==='client' ? 'calm' : rigState(r.util||0, dead);
+      g.dataset.state = st;
+      const fg = g.querySelector('.rig-m-fg'); if(fg) fg.setAttribute('width', Math.min(44, 44*Math.min(1, r.util||0)));
+      if(n.kind==='queue'){ const sl = g.querySelector('.slots'); if(sl){ const k = Math.min(7, Math.ceil((n.depth||0) > 0 ? Math.log10((n.depth||0)+1)*2 : 0));
+        sl.innerHTML = Array.from({length:7}, (_, i)=>`<rect class="${i<k?'k':'sc'}" x="${-24+i*6.4}" y="-8" width="5" height="16" rx="1.2"/>`).join(''); } }
+    });
+    Object.entries(R.wires||{}).forEach(([k, g])=>{
+      const e = M.edge[k] || {rate:0, fail:0};
+      const w = e.rate > 0 ? Math.min(6, 1 + Math.log10(e.rate+1)*1.1) : 0;
+      const f = g.querySelector('.rig-w-flow'); f.style.strokeWidth = w; f.classList.toggle('bad', e.fail > e.rate*.02 && e.fail > 1);
+      g.querySelector('.rig-w-t').textContent = e.rate >= 1 ? rigFmt.rps(e.rate)+'/s' : '';
+      g.classList.toggle('idle', e.rate < .5);
+    });
+    if(R.hover) Rig.tipShow(R, R.hover);
+    Rig.kick(R);
+  },
+  tipShow(R, id){
+    R.hover = id;
+    const n = R.byId[id], K = RIG_KINDS[n.kind], r = (R.M && R.M.node[id]) || null, tip = R.tip;
+    const rows = [];
+    if(r && n.kind!=='client'){
+      const capI = n.cap || K.cap, alive = (n.n||1) - (n.down||0);
+      rows.push(['State', RIG_STATE_WORD[rigState(r.util, alive<=0)]]);
+      rows.push(['Incoming', rigFmt.rps(r.offered)+'/s']);
+      rows.push(['Capacity', capI===Infinity ? 'unlimited' : `${rigFmt.rps(capI*(n.kind==='sql' ? 1+(n.replicas||0) : 1)*Math.max(0,alive)*(n.shards||1))}/s (${alive} of ${n.n||1} up)`]);
+      rows.push(['Busy', rigFmt.pct(Math.min(999, 100*r.util))]);
+      if(r.failed > .5) rows.push(['Dropped', rigFmt.rps(r.failed)+'/s']);
+      if(r.hits!=null) rows.push(['Hits', rigFmt.rps(r.hits)+'/s']);
+      rows.push(['Time inside', rigFmt.ms(r.wait||0)]);
+      if(n.depth!=null) rows.push(['Waiting', Math.round(n.depth).toLocaleString('en-US')+' jobs']);
+    }
+    tip.innerHTML = `<b>${esc(n.label || K.name)}</b><span class="rig-tip-k">${esc(n.tools || K.name)}</span><p>${esc(n.help || K.help)}</p>` +
+      (rows.length ? `<dl>${rows.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : '');
+    tip.hidden = false;
+    /* place it beside the part, inside the stage */
+    const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(!g) return;
+    const sb = R.stage.getBoundingClientRect(), gb = g.getBoundingClientRect();
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x = gb.right - sb.left + 8, y = gb.top - sb.top;
+    if(x + tw > sb.width - 8) x = gb.left - sb.left - tw - 8;
+    if(x < 8) x = Math.max(8, Math.min(sb.width - tw - 8, gb.left - sb.left + gb.width/2 - tw/2));
+    y = Math.max(8, Math.min(sb.height - th - 8, y));
+    tip.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+  },
+  tipHide(R){ R.hover = null; R.tip.hidden = true; },
+  /* ---------- zoom, pan, full screen ---------- */
+  setView(R, v){
+    const B = R.base, minW = B.w/3, maxW = B.w*1.6;
+    const w = Math.max(minW, Math.min(maxW, v.w)), h = w * B.h/B.w;
+    const cx = v.x + v.w/2, cy = v.y + v.h/2;
+    R.view = {x: cx - w/2, y: cy - h/2, w, h};
+    R.svg.setAttribute('viewBox', `${R.view.x.toFixed(1)} ${R.view.y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
+    Rig.tipHide(R);
+  },
+  zoom(R, f, px, py){
+    const v = R.view, x = px==null ? v.x + v.w/2 : px, y = py==null ? v.y + v.h/2 : py;
+    const w = v.w*f, h = v.h*f;
+    Rig.setView(R, {x: x - (x - v.x)*f, y: y - (y - v.y)*f, w, h});
+  },
+  toSvg(R, cx, cy){ const b = R.svg.getBoundingClientRect(); return {x: R.view.x + (cx - b.left)/b.width*R.view.w, y: R.view.y + (cy - b.top)/b.height*R.view.h}; },
+  bind(R){
+    const host = R.host, svg = R.svg;
+    host.querySelectorAll('.rig-tools [data-z]').forEach(b=> b.onclick = ()=>{
+      const z = b.dataset.z;
+      if(z==='in') Rig.zoom(R, .8); else if(z==='out') Rig.zoom(R, 1.25); else if(z==='fit') Rig.setView(R, R.base); else Rig.fullscreen(R);
+    });
+    svg.addEventListener('wheel', e=>{
+      if(!(e.ctrlKey || e.metaKey || host.classList.contains('is-full'))) return;
+      e.preventDefault(); const p = Rig.toSvg(R, e.clientX, e.clientY); Rig.zoom(R, e.deltaY > 0 ? 1.12 : .89, p.x, p.y);
+    }, {passive:false});
+    svg.addEventListener('pointerdown', e=>{
+      if(R.o.editing && e.target.closest('.rig-n, .rig-port')) return;
+      if(e.button!==0) return;
+      if(e.pointerType==='touch' && !host.classList.contains('is-full')) return;   /* let a finger scroll the page */
+      R.drag = {x:e.clientX, y:e.clientY, v:Object.assign({}, R.view)}; R.moved = false;
+    });
+    window.addEventListener('pointermove', e=>{
+      if(!R.drag) return;
+      const b = svg.getBoundingClientRect(), dx = (e.clientX - R.drag.x)/b.width*R.view.w, dy = (e.clientY - R.drag.y)/b.height*R.view.h;
+      if(Math.abs(e.clientX - R.drag.x) + Math.abs(e.clientY - R.drag.y) > 4){ R.moved = true; host.classList.add('panning'); }
+      if(R.moved) Rig.setView(R, {x:R.drag.v.x - dx, y:R.drag.v.y - dy, w:R.view.w, h:R.view.h});
+    });
+    window.addEventListener('pointerup', ()=>{ if(R.drag){ R.drag = null; host.classList.remove('panning'); setTimeout(()=> R.moved = false, 0); } });
+    svg.addEventListener('dblclick', e=>{ if(!e.target.closest('.rig-n')) Rig.setView(R, R.base); });
+    host.addEventListener('keydown', e=>{
+      if(e.target.closest('input, textarea')) return;
+      if(e.key==='+' || e.key==='='){ Rig.zoom(R, .8); e.preventDefault(); }
+      else if(e.key==='-'){ Rig.zoom(R, 1.25); e.preventDefault(); }
+      else if(e.key==='0'){ Rig.setView(R, R.base); e.preventDefault(); }
+      else if(e.key==='Escape' && host.classList.contains('is-full') && !document.fullscreenElement){ Rig.fullscreen(R); }
+    });
+    document.addEventListener('fullscreenchange', ()=>{ host.classList.toggle('is-full', document.fullscreenElement===R.fullEl); Rig.syncFullBtn(R); });
+  },
+  fullscreen(R){
+    /* full screen covers the whole lab (picture and controls) when the host sits inside one */
+    const el = R.o.fullEl || R.host; R.fullEl = el;
+    if(document.fullscreenElement){ document.exitFullscreen(); return; }
+    if(el.requestFullscreen && !el.classList.contains('is-full-css')){
+      el.requestFullscreen().then(()=>{ R.host.classList.add('is-full'); el.classList.add('rig-fullhost'); }).catch(()=> Rig.cssFull(R, el));
+    } else Rig.cssFull(R, el);
+  },
+  cssFull(R, el){ const on = !el.classList.contains('is-full-css'); el.classList.toggle('is-full-css', on); el.classList.toggle('rig-fullhost', on); R.host.classList.toggle('is-full', on); document.body.classList.toggle('rig-locked', on); Rig.syncFullBtn(R); },
+  syncFullBtn(R){
+    const on = R.host.classList.contains('is-full'), b = R.host.querySelector('[data-z="full"]'); if(!b) return;
+    if(!document.fullscreenElement && R.fullEl && !R.fullEl.classList.contains('is-full-css')){ R.fullEl.classList.remove('rig-fullhost'); }
+    b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.title = on ? 'Leave full screen (Esc)' : 'Full screen';
+  },
+  /* ---------- packets ---------- */
+  kick(R){ if(!R.raf && R.packets && R.visible && document.contains(R.host)){ R.last = 0; R.raf = requestAnimationFrame(t=> Rig.frame(R, t)); } },
+  stop(R){ if(R.raf){ cancelAnimationFrame(R.raf); R.raf = 0; } R.pk.forEach(p=> p.el.remove()); R.pk = []; if(R.io) R.io.disconnect(); },
+  frame(R, t){
+    R.raf = 0;
+    if(!document.contains(R.host)){ Rig.stop(R); return; }
+    if(!R.visible || document.hidden || !R.M) return;
+    const dt = R.last ? Math.min(.05, (t - R.last)/1000) : 0; R.last = t;
+    /* new packets: a few a second per wire, more on busier wires (on a log scale so 10x traffic reads as busier, not as noise) */
+    Object.entries(R.wires).forEach(([k, g])=>{
+      const e = R.M.edge[k]; if(!e || e.rate < .5) return;
+      const per = Math.min(9, .6 + Math.log10(e.rate + 1)*1.6) * (R.o.speed || 1);
+      R.acc[k] = (R.acc[k]||0) + per*dt;
+      while(R.acc[k] >= 1){ R.acc[k] -= 1;
+        const bad = e.fail > 0 && Math.random() < e.fail/e.rate;
+        const el = document.createElementNS(RIG_SVG, 'circle'); el.setAttribute('r', bad ? 3.2 : 3); el.setAttribute('class', 'rig-pkt' + (bad ? ' bad' : ''));
+        R.gP.appendChild(el); R.pk.push({el, g, s:0, bad, dur: Math.max(.55, g._L/300)}); }
+    });
+    R.pk = R.pk.filter(p=>{
+      p.s += dt/p.dur;
+      const stopAt = p.bad ? .78 : 1;
+      if(p.s >= stopAt){ if(p.bad && !p.dying){ p.dying = 1; p.el.classList.add('die'); setTimeout(()=> p.el.remove(), 380); return false; } p.el.remove(); return false; }
+      const pt = p.g._p.getPointAtLength(p.s * p.g._L); p.el.setAttribute('cx', pt.x.toFixed(1)); p.el.setAttribute('cy', pt.y.toFixed(1));
+      return true;
+    });
+    R.raf = requestAnimationFrame(tt=> Rig.frame(R, tt));
+  },
+};
+window.LR_RIG = {RigModel, RIG_KINDS};

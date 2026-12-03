@@ -12,7 +12,7 @@ const path = require('path');
 
 (async () => {
   const page_html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8')
-    .replace('function tlGo(i){', 'window.__test = {tl, TL_LESSONS, tlRetrace, tlActual, tlOpts, tlPredIdx, tlNext, tlCanAdvance, renderTL};\nfunction tlGo(i){');
+    .replace('function tlGo(i){', 'window.__test = {tl, TL_LESSONS, tlRetrace, tlActual, tlOpts, tlPredIdx, tlNext, tlCanAdvance, renderTL, trophies: ()=> [\'py\',\'java\'].reduce((c,lg)=>c + ALL_LESSONS[lg].filter(id=>hasTrophy(lg,id)).length, 0)};\nfunction tlGo(i){');
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const errors = [];
@@ -44,7 +44,7 @@ const path = require('path');
       }
       if (!finished) bad.push(`${id}: could not step to the end`); else done.push(id);
     }
-    return { bad, done: done.length, trophies: document.querySelector('#trophy-count').textContent };
+    return { bad, done: done.length, trophies: window.__test.trophies() };
   });
   await browser.close();
   console.log(`${report.done} lessons stepped to the end, ${report.trophies} trophies awarded`);
