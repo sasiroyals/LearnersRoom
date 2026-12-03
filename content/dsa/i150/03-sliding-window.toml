@@ -1,0 +1,373 @@
+# Important 150: Sliding Window.
+topic = "sliding-window"
+
+[[problem]]
+id = "best-k-days"
+title = "The best k days in a row"
+level = "Easy"
+pattern = "Fixed-size window"
+lesson = "sliding-window"
+sim = "sliding-window"
+story = "Given each day's visitor count, return the largest total over any k consecutive days."
+why = "Days 3–5 (5 + 1 + 3 = 9)."
+rules = ["1 ≤ k ≤ len(visits) ≤ 10⁵", "-10⁴ ≤ visits[i] ≤ 10⁴"]
+sig = "int bestKDays(int[] visits, int k)"
+tests = [
+  '[[2, 1, 5, 1, 3, 2], 3] -> 9',
+  '[[4, -1, 2], 1] -> 4',
+  '[[5], 1] -> 5',
+  '[[1, 2, 3, 4], 4] -> 10',
+  '[[-3, -1, -2, -5], 2] -> -3',
+  '[[1, 9, 1, 1, 9, 1], 2] -> 10',
+]
+hints = ["Adding up every window from scratch repeats work.", "Moving the window one day right adds one day and removes one.", "Keep the window's total and update it in O(1) per move."]
+natural = "Sum each of the n − k + 1 windows: O(n·k)."
+idea = "Neighbouring windows share k − 1 days. Slide: add the day entering, subtract the day leaving."
+steps = ["total = sum of the first k days; best = total.", "For i from k to n − 1: total += visits[i] − visits[i − k]; best = max(best, total).", "Return best."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Starting best at 0 (all-negative input)", "Subtracting visits[i − k + 1] instead of visits[i − k]"]
+py = '''
+def best_k_days(visits, k):
+    total = sum(visits[:k])
+    best = total
+    for i in range(k, len(visits)):
+        total += visits[i] - visits[i - k]
+        best = max(best, total)
+    return best
+'''
+java = '''
+    public int bestKDays(int[] visits, int k) {
+        int total = 0;
+        for (int i = 0; i < k; i++) total += visits[i];
+        int best = total;
+        for (int i = k; i < visits.length; i++) {
+            total += visits[i] - visits[i - k];
+            best = Math.max(best, total);
+        }
+        return best;
+    }
+'''
+
+[[problem]]
+id = "no-repeat-run"
+title = "Longest run without a repeat"
+level = "Medium"
+pattern = "Variable window with last-seen positions"
+lesson = "window-shrink"
+story = "Return the length of the longest stretch of the text in which no character appears twice."
+why = "\"abc\" is the longest stretch with no repeated letter."
+rules = ["0 ≤ len(s) ≤ 5 × 10⁴", "Any printable characters"]
+sig = "int noRepeatRun(String s)"
+tests = [
+  '["abcabcbb"] -> 3',
+  '["bbbbb"] -> 1',
+  '[""] -> 0',
+  '["pwwkew"] -> 3',
+  '["dvdf"] -> 3',
+  '["abba"] -> 2',
+  '["a b c a"] -> 3',
+]
+hints = ["Grow a window to the right while it has no repeat.", "When the new character is already inside the window, the window must start just after its earlier copy.", "Remember each character's last position to jump the start directly."]
+natural = "Check every substring for repeats: O(n³), or O(n²) with a set per start."
+idea = "Keep a window [start, i] with no repeats. When s[i] was last seen inside the window, move start just past that position. Every character enters once and start only moves right."
+steps = ["last = {}, start = 0, best = 0.", "For each i, c: if c in last and last[c] ≥ start: start = last[c] + 1. Then last[c] = i; best = max(best, i − start + 1).", "Return best."]
+time = "O(n)"
+space = "O(size of the alphabet)"
+mistakes = ["Moving start backwards for a repeat that is already outside the window (\"abba\")", "Measuring length as i − start"]
+py = '''
+def no_repeat_run(s):
+    last, start, best = {}, 0, 0
+    for i, c in enumerate(s):
+        if c in last and last[c] >= start:
+            start = last[c] + 1
+        last[c] = i
+        best = max(best, i - start + 1)
+    return best
+'''
+java = '''
+    public int noRepeatRun(String s) {
+        Map<Character, Integer> last = new HashMap<>();
+        int start = 0, best = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            Integer p = last.get(c);
+            if (p != null && p >= start) start = p + 1;
+            last.put(c, i);
+            best = Math.max(best, i - start + 1);
+        }
+        return best;
+    }
+'''
+
+[[problem]]
+id = "shortest-to-reach"
+title = "Shortest stretch to reach the goal"
+level = "Medium"
+pattern = "Variable window, shrink while valid"
+lesson = "window-shrink"
+sim = "window-shrink"
+story = "All amounts are positive. Return the length of the shortest stretch of consecutive amounts whose total is at least the goal, or 0 if no stretch reaches it."
+why = "[4, 3] adds up to 7 with only two amounts."
+rules = ["1 ≤ len(amounts) ≤ 10⁵", "1 ≤ amounts[i] ≤ 10⁴", "1 ≤ goal ≤ 10⁹"]
+sig = "int shortestToReach(int goal, int[] amounts)"
+tests = [
+  '[7, [2, 3, 1, 2, 4, 3]] -> 2',
+  '[4, [1, 4, 4]] -> 1',
+  '[11, [1, 1, 1, 1, 1]] -> 0',
+  '[15, [1, 2, 3, 4, 5]] -> 5',
+  '[3, [1, 1, 1]] -> 3',
+  '[100, [50, 1, 50, 1, 50]] -> 3',
+]
+hints = ["Because every amount is positive, growing a window never lowers its total.", "Grow the right end until the total reaches the goal.", "Then shrink from the left as long as the total still reaches it, recording the length each time."]
+natural = "For each start, add amounts until the goal is reached: O(n²)."
+idea = "With positive amounts, once a window reaches the goal, any window starting further left and ending here is longer. So shrink from the left while it still reaches the goal. Both ends only move right."
+steps = ["left = 0, total = 0, best = ∞.", "For each right: total += amounts[right]; while total ≥ goal: best = min(best, right − left + 1); total −= amounts[left]; left += 1.", "Return 0 if best is ∞, else best."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Using if instead of while for shrinking", "Applying this to lists with negative numbers (then it fails)"]
+py = '''
+def shortest_to_reach(goal, amounts):
+    left = total = 0
+    best = float("inf")
+    for right, a in enumerate(amounts):
+        total += a
+        while total >= goal:
+            best = min(best, right - left + 1)
+            total -= amounts[left]
+            left += 1
+    return 0 if best == float("inf") else best
+'''
+java = '''
+    public int shortestToReach(int goal, int[] amounts) {
+        int left = 0, best = Integer.MAX_VALUE;
+        long total = 0;
+        for (int right = 0; right < amounts.length; right++) {
+            total += amounts[right];
+            while (total >= goal) {
+                best = Math.min(best, right - left + 1);
+                total -= amounts[left++];
+            }
+        }
+        return best == Integer.MAX_VALUE ? 0 : best;
+    }
+'''
+
+[[problem]]
+id = "repaint-k"
+title = "Longest run after k repaints"
+level = "Medium"
+pattern = "Window with the most common letter"
+story = "You may repaint at most k letters of the text, each to any capital letter. Return the length of the longest stretch of one repeated letter you can make."
+why = "Repaint the two As in \"ABAB\" to B (or the Bs to A): length 4."
+rules = ["1 ≤ len(s) ≤ 10⁵", "Capital letters only", "0 ≤ k ≤ len(s)"]
+sig = "int repaintK(String s, int k)"
+tests = [
+  '["ABAB", 2] -> 4',
+  '["AABABBA", 1] -> 4',
+  '["A", 0] -> 1',
+  '["ABCDE", 0] -> 1',
+  '["AAAA", 2] -> 4',
+  '["ABBBCCD", 2] -> 5',
+]
+hints = ["A window can become one letter if (window length − count of its most common letter) ≤ k.", "Grow the window to the right; if it needs more than k repaints, move the left end one step.", "The window never needs to shrink by more than one step: it only matters when it gets longer."]
+natural = "Check every window and count its letters: O(n²·26)."
+idea = "Keep letter counts for the window and the highest count seen. If the window needs more than k repaints, slide it (move left by one) instead of shrinking it. The window length only grows when a better answer appears."
+steps = ["count = 26 zeros, top = 0, left = 0.", "For each right: count[s[right]] += 1; top = max(top, that count). If (right − left + 1) − top > k: count[s[left]] −= 1; left += 1.", "Return n − left."]
+time = "O(n)"
+space = "O(26)"
+mistakes = ["Recomputing the top count by scanning 26 letters on every step (fine, but not needed)", "Shrinking with a while loop and then mis-measuring"]
+py = '''
+def repaint_k(s, k):
+    count = {}
+    top = left = 0
+    for right, c in enumerate(s):
+        count[c] = count.get(c, 0) + 1
+        top = max(top, count[c])
+        if right - left + 1 - top > k:
+            count[s[left]] -= 1
+            left += 1
+    return len(s) - left
+'''
+java = '''
+    public int repaintK(String s, int k) {
+        int[] count = new int[26];
+        int top = 0, left = 0;
+        for (int right = 0; right < s.length(); right++) {
+            top = Math.max(top, ++count[s.charAt(right) - 'A']);
+            if (right - left + 1 - top > k) count[s.charAt(left++) - 'A']--;
+        }
+        return s.length() - left;
+    }
+'''
+
+[[problem]]
+id = "scrambled-inside"
+title = "A scramble hidden inside"
+level = "Medium"
+pattern = "Fixed window with letter counts"
+lesson = "freq-count"
+story = "Does the long text contain some rearrangement of the short text as a stretch of consecutive letters?"
+why = "\"ba\" is a rearrangement of \"ab\" and appears in \"eidbaooo\"."
+rules = ["1 ≤ len(short), len(long) ≤ 10⁴", "Lowercase letters"]
+sig = "boolean scrambledInside(String shortText, String longText)"
+tests = [
+  '["ab", "eidbaooo"] -> true',
+  '["ab", "eidboaoo"] -> false',
+  '["abc", "ab"] -> false',
+  '["a", "a"] -> true',
+  '["adc", "dcda"] -> true',
+  '["hello", "ooolleoooleh"] -> false',
+]
+hints = ["Two texts are rearrangements of each other exactly when their letter counts match.", "Check every window of the short text's length in the long text.", "Slide the window: add one letter's count and remove one, instead of recounting."]
+natural = "For each window, sort it and compare with the sorted short text: O(n · m log m)."
+idea = "Keep 26 counts for the current window and compare with the short text's counts. Sliding changes two counts per step."
+steps = ["If the short text is longer, return false.", "need = counts of short; have = counts of the first window.", "For each next letter: if have == need return true; add the new letter, remove the oldest. Check once more at the end."]
+time = "O(26 · n)"
+space = "O(26)"
+mistakes = ["Forgetting to check the last window", "Comparing sets instead of counts (\"aab\" vs \"abb\")"]
+py = '''
+def scrambled_inside(short_text, long_text):
+    m = len(short_text)
+    if m > len(long_text):
+        return False
+    need, have = [0] * 26, [0] * 26
+    for c in short_text:
+        need[ord(c) - 97] += 1
+    for c in long_text[:m]:
+        have[ord(c) - 97] += 1
+    for i in range(m, len(long_text)):
+        if have == need:
+            return True
+        have[ord(long_text[i]) - 97] += 1
+        have[ord(long_text[i - m]) - 97] -= 1
+    return have == need
+'''
+java = '''
+    public boolean scrambledInside(String shortText, String longText) {
+        int m = shortText.length();
+        if (m > longText.length()) return false;
+        int[] need = new int[26], have = new int[26];
+        for (int i = 0; i < m; i++) { need[shortText.charAt(i) - 'a']++; have[longText.charAt(i) - 'a']++; }
+        for (int i = m; i < longText.length(); i++) {
+            if (Arrays.equals(have, need)) return true;
+            have[longText.charAt(i) - 'a']++;
+            have[longText.charAt(i - m) - 'a']--;
+        }
+        return Arrays.equals(have, need);
+    }
+'''
+
+[[problem]]
+id = "flip-k-zeros"
+title = "Longest run of ones after k flips"
+level = "Medium"
+pattern = "Variable window with a budget"
+lesson = "window-shrink"
+story = "The list holds 0s and 1s. You may flip at most k zeros to ones. Return the length of the longest stretch of ones you can get."
+why = "Flip the two zeros at positions 5 and 10: the stretch from 5 to 10 has 6 ones."
+rules = ["1 ≤ len(bits) ≤ 10⁵", "0 ≤ k ≤ len(bits)"]
+sig = "int flipKZeros(int[] bits, int k)"
+tests = [
+  '[[1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], 2] -> 6',
+  '[[0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1], 3] -> 10',
+  '[[0], 0] -> 0',
+  '[[0], 1] -> 1',
+  '[[1, 1, 1], 0] -> 3',
+  '[[0, 0, 0, 1], 4] -> 4',
+]
+hints = ["A window is fine if it holds at most k zeros.", "Grow the window to the right, counting zeros.", "While it holds more than k zeros, move the left end right."]
+natural = "Try every window and count its zeros: O(n²)."
+idea = "Keep the largest window with at most k zeros. Both ends only move right, so it is linear."
+steps = ["left = zeros = best = 0.", "For each right: if bits[right] == 0, zeros += 1; while zeros > k: if bits[left] == 0, zeros −= 1; left += 1. best = max(best, right − left + 1).", "Return best."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Counting ones instead of zeros", "Forgetting the k = 0 case"]
+py = '''
+def flip_k_zeros(bits, k):
+    left = zeros = best = 0
+    for right, b in enumerate(bits):
+        if b == 0:
+            zeros += 1
+        while zeros > k:
+            if bits[left] == 0:
+                zeros -= 1
+            left += 1
+        best = max(best, right - left + 1)
+    return best
+'''
+java = '''
+    public int flipKZeros(int[] bits, int k) {
+        int left = 0, zeros = 0, best = 0;
+        for (int right = 0; right < bits.length; right++) {
+            if (bits[right] == 0) zeros++;
+            while (zeros > k) if (bits[left++] == 0) zeros--;
+            best = Math.max(best, right - left + 1);
+        }
+        return best;
+    }
+'''
+
+[[problem]]
+id = "smallest-cover"
+title = "The smallest covering stretch"
+level = "Hard"
+pattern = "Variable window with a missing count"
+lesson = "window-shrink"
+story = "Return the shortest stretch of text that contains every character of need, counting repeats (two As in need means the stretch needs two As). If there is none, return an empty string. When two stretches tie, return the one that starts first."
+why = "\"BANC\" holds A, B and C and nothing shorter does."
+rules = ["1 ≤ len(text), len(need) ≤ 10⁵", "Upper and lower case letters"]
+sig = "String smallestCover(String text, String need)"
+tests = [
+  '["ADOBECODEBANC", "ABC"] -> "BANC"',
+  '["a", "aa"] -> ""',
+  '["a", "a"] -> "a"',
+  '["ab", "b"] -> "b"',
+  '["aaflslflsldkalskaaa", "aaa"] -> "aaa"',
+  '["cabwefgewcwaefgcf", "cae"] -> "cwae"',
+  '["abcabc", "cba"] -> "abc"',
+]
+hints = ["Count what each letter still needs, and how many letters are still missing in total.", "Grow the right end until nothing is missing.", "Then shrink from the left while nothing is missing, recording the shortest window."]
+natural = "Check every substring for the needed counts: O(n²) windows or worse."
+idea = "missing counts how many needed characters the window still lacks. Extending fills it; once it hits 0, shrink from the left until the window lacks something again. Each end moves at most n times."
+steps = ["want = counts of need; missing = len(need); left = 0.", "For each right: if want[c] > 0, missing −= 1; want[c] −= 1. While missing == 0: record the window if shorter; give back text[left] (want += 1, and if it becomes > 0, missing += 1); left += 1.", "Return the best window or \"\"."]
+time = "O(len(text) + len(need))"
+space = "O(size of the alphabet)"
+mistakes = ["Treating need as a set and ignoring repeats", "Recording the window after shrinking past the point where it was valid"]
+py = '''
+def smallest_cover(text, need):
+    want = {}
+    for c in need:
+        want[c] = want.get(c, 0) + 1
+    missing = len(need)
+    left, best = 0, (0, 0)
+    for right, c in enumerate(text):
+        if want.get(c, 0) > 0:
+            missing -= 1
+        want[c] = want.get(c, 0) - 1
+        while missing == 0:
+            if best == (0, 0) or right + 1 - left < best[1] - best[0]:
+                best = (left, right + 1)
+            d = text[left]
+            want[d] += 1
+            if want[d] > 0:
+                missing += 1
+            left += 1
+    return text[best[0]:best[1]]
+'''
+java = '''
+    public String smallestCover(String text, String need) {
+        int[] want = new int[128];
+        for (char c : need.toCharArray()) want[c]++;
+        int missing = need.length(), left = 0, bs = 0, be = 0;
+        for (int right = 0; right < text.length(); right++) {
+            char c = text.charAt(right);
+            if (want[c]-- > 0) missing--;
+            while (missing == 0) {
+                if (be == 0 || right + 1 - left < be - bs) { bs = left; be = right + 1; }
+                if (++want[text.charAt(left++)] > 0) missing++;
+            }
+        }
+        return text.substring(bs, be);
+    }
+'''

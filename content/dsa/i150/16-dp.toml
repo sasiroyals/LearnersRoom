@@ -1,0 +1,531 @@
+# Important 150: Dynamic Programming.
+topic = "dp"
+
+[[problem]]
+id = "stair-ways"
+title = "Ways up the stairs"
+level = "Easy"
+pattern = "1-D DP (Fibonacci shape)"
+lesson = "fib-memo"
+sim = "fib-memo"
+story = "A staircase has n steps. Each move climbs 1 step or 2 steps. In how many different orders of moves can you reach the top?"
+why = "1+1+1, 1+2 and 2+1."
+rules = ["1 ≤ n ≤ 45"]
+sig = "int stairWays(int n)"
+tests = [
+  '[3] -> 3',
+  '[1] -> 1',
+  '[2] -> 2',
+  '[5] -> 8',
+  '[10] -> 89',
+  '[45] -> 1836311903',
+]
+hints = ["Think about the last move: it was 1 step or 2 steps.", "So ways(n) = ways(n − 1) + ways(n − 2).", "Plain recursion repeats work; keep only the last two answers."]
+natural = "Recursion straight from the rule: O(2ⁿ) calls."
+idea = "Each answer depends only on the two before it, so build up from the bottom with two variables."
+steps = ["a, b = 1, 1 (ways to reach step 0 and step 1).", "Repeat n − 1 times: a, b = b, a + b.", "Return b."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Plain recursion without memo (times out at 45)", "Off-by-one on the starting values"]
+py = '''
+def stair_ways(n):
+    a, b = 1, 1
+    for _ in range(n - 1):
+        a, b = b, a + b
+    return b
+'''
+java = '''
+    public int stairWays(int n) {
+        int a = 1, b = 1;
+        for (int i = 1; i < n; i++) { int c = a + b; a = b; b = c; }
+        return b;
+    }
+'''
+
+[[problem]]
+id = "no-neighbours"
+title = "Collect without neighbours"
+level = "Medium"
+pattern = "1-D DP: take or skip"
+story = "Houses on a street each promise a donation. You may visit any houses except two that are next to each other. Return the most you can collect."
+why = "Visit houses 0, 2 and 4: 2 + 9 + 1 = 12."
+rules = ["1 ≤ n ≤ 100", "0 ≤ donation ≤ 400"]
+sig = "int noNeighbours(int[] houses)"
+tests = [
+  '[[2, 7, 9, 3, 1]] -> 12',
+  '[[1, 2, 3, 1]] -> 4',
+  '[[5]] -> 5',
+  '[[2, 1, 1, 2]] -> 4',
+  '[[0, 0, 0]] -> 0',
+  '[[10, 1, 1, 10, 1]] -> 20',
+]
+hints = ["At each house you either take it (and skip the one before) or skip it.", "best(i) = max(best(i − 1), best(i − 2) + houses[i]).", "Only the last two bests are needed."]
+natural = "Try every allowed set of houses: O(2ⁿ)."
+idea = "The best total up to house i only depends on the best totals up to i − 1 and i − 2."
+steps = ["prev, cur = 0, 0.", "For x in houses: prev, cur = cur, max(cur, prev + x).", "Return cur."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Taking every other house greedily", "Forgetting that skipping two in a row can be best"]
+py = '''
+def no_neighbours(houses):
+    prev = cur = 0
+    for x in houses:
+        prev, cur = cur, max(cur, prev + x)
+    return cur
+'''
+java = '''
+    public int noNeighbours(int[] houses) {
+        int prev = 0, cur = 0;
+        for (int x : houses) { int next = Math.max(cur, prev + x); prev = cur; cur = next; }
+        return cur;
+    }
+'''
+
+[[problem]]
+id = "fewest-coins"
+title = "Fewest coins"
+level = "Medium"
+pattern = "Unbounded knapsack (minimum)"
+lesson = "dp-coins"
+sim = "dp-coins"
+story = "Using any number of each coin value, make exactly the amount with as few coins as possible. Return that number, or −1 if the amount cannot be made."
+why = "11 = 5 + 5 + 1."
+rules = ["1 ≤ len(coins) ≤ 12", "0 ≤ amount ≤ 10⁴"]
+sig = "int fewestCoins(int[] coins, int amount)"
+tests = [
+  '[[1, 2, 5], 11] -> 3',
+  '[[2], 3] -> -1',
+  '[[1], 0] -> 0',
+  '[[1, 3, 4], 6] -> 2',
+  '[[5, 10], 3] -> -1',
+  '[[2, 5, 10, 1], 27] -> 4',
+]
+hints = ["Taking the biggest coin first does not always work (try coins 1, 3, 4 for 6).", "The best way to make a ends with some coin c after the best way to make a − c.", "Fill dp[0..amount] in order: dp[a] = min(dp[a − c] + 1)."]
+natural = "Try every combination of coins with recursion: exponential."
+idea = "Every amount's answer is built from smaller amounts already solved, so one table of size amount + 1 does it."
+steps = ["dp = [0] + [inf] * amount.", "For a in 1..amount, for c in coins with c ≤ a: dp[a] = min(dp[a], dp[a − c] + 1).", "Return dp[amount] or −1 if it is still inf."]
+time = "O(amount × coins)"
+space = "O(amount)"
+mistakes = ["Greedy biggest-coin-first", "Returning inf instead of −1"]
+py = '''
+def fewest_coins(coins, amount):
+    inf = float("inf")
+    dp = [0] + [inf] * amount
+    for a in range(1, amount + 1):
+        for c in coins:
+            if c <= a and dp[a - c] + 1 < dp[a]:
+                dp[a] = dp[a - c] + 1
+    return dp[amount] if dp[amount] != inf else -1
+'''
+java = '''
+    public int fewestCoins(int[] coins, int amount) {
+        int[] dp = new int[amount + 1];
+        Arrays.fill(dp, Integer.MAX_VALUE);
+        dp[0] = 0;
+        for (int a = 1; a <= amount; a++)
+            for (int c : coins)
+                if (c <= a && dp[a - c] != Integer.MAX_VALUE) dp[a] = Math.min(dp[a], dp[a - c] + 1);
+        return dp[amount] == Integer.MAX_VALUE ? -1 : dp[amount];
+    }
+'''
+
+[[problem]]
+id = "coin-mixes"
+title = "Count the coin mixes"
+level = "Medium"
+pattern = "Unbounded knapsack (counting combinations)"
+lesson = "dp-coins"
+story = "Using any number of each coin value, how many different mixes of coins make exactly the amount? Mixes with the same coins in a different order count once."
+why = "5, 2+2+1, 2+1+1+1 and 1+1+1+1+1."
+rules = ["1 ≤ len(coins) ≤ 300", "0 ≤ amount ≤ 5000", "The answer fits in a 32-bit integer"]
+sig = "int coinMixes(int amount, int[] coins)"
+tests = [
+  '[5, [1, 2, 5]] -> 4',
+  '[3, [2]] -> 0',
+  '[0, [7]] -> 1',
+  '[10, [10]] -> 1',
+  '[4, [1, 2, 3]] -> 4',
+  '[12, [2, 3, 5]] -> 5',
+]
+hints = ["If you loop over amounts outside and coins inside, 1+2 and 2+1 are counted twice.", "Loop over coins outside: each coin is added to the mixes after the coins before it.", "ways[0] = 1; for each coin c, for a from c up: ways[a] += ways[a − c]."]
+natural = "List every mix with recursion: exponential."
+idea = "Processing one coin value at a time fixes the order of coins inside a mix, so each mix is counted exactly once."
+steps = ["ways = [1] + [0] * amount.", "For c in coins: for a in c..amount: ways[a] += ways[a − c].", "Return ways[amount]."]
+time = "O(amount × coins)"
+space = "O(amount)"
+mistakes = ["Swapping the loops (counts orders, not mixes)", "ways[0] = 0 (the empty mix makes 0)"]
+py = '''
+def coin_mixes(amount, coins):
+    ways = [1] + [0] * amount
+    for c in coins:
+        for a in range(c, amount + 1):
+            ways[a] += ways[a - c]
+    return ways[amount]
+'''
+java = '''
+    public int coinMixes(int amount, int[] coins) {
+        int[] ways = new int[amount + 1];
+        ways[0] = 1;
+        for (int c : coins)
+            for (int a = c; a <= amount; a++) ways[a] += ways[a - c];
+        return ways[amount];
+    }
+'''
+
+[[problem]]
+id = "longest-climb"
+title = "Longest climb"
+level = "Medium"
+pattern = "Patience piles + binary search"
+lesson = "bounds"
+story = "Return the length of the longest strictly increasing sequence you can pick from the list, keeping the original order (the values do not need to be next to each other)."
+why = "2, 3, 7, 18 (or 2, 5, 7, 101) has length 4."
+rules = ["1 ≤ len(nums) ≤ 2500"]
+sig = "int longestClimb(int[] nums)"
+tests = [
+  '[[10, 9, 2, 5, 3, 7, 101, 18]] -> 4',
+  '[[0, 1, 0, 3, 2, 3]] -> 4',
+  '[[7, 7, 7, 7]] -> 1',
+  '[[5]] -> 1',
+  '[[1, 2, 3, 4, 5]] -> 5',
+  '[[4, 10, 4, 3, 8, 9]] -> 3',
+]
+hints = ["O(n²): best[i] = 1 + the best of all earlier smaller values.", "Faster: keep tails[k] = the smallest possible last value of a climb of length k + 1.", "For each value, binary search for the first tail ≥ it and replace it (or append)."]
+natural = "Try every subsequence: O(2ⁿ)."
+idea = "tails stays sorted, so each value finds its place by binary search. Its length is the answer, even though tails itself is not a real climb."
+steps = ["tails = [].", "For x: i = bisect_left(tails, x); if i == len(tails): append x else tails[i] = x.", "Return len(tails)."]
+time = "O(n log n)"
+space = "O(n)"
+mistakes = ["Using bisect_right (allows equal values)", "Returning tails as the sequence"]
+py = '''
+from bisect import bisect_left
+
+
+def longest_climb(nums):
+    tails = []
+    for x in nums:
+        i = bisect_left(tails, x)
+        if i == len(tails):
+            tails.append(x)
+        else:
+            tails[i] = x
+    return len(tails)
+'''
+java = '''
+    public int longestClimb(int[] nums) {
+        int[] tails = new int[nums.length];
+        int size = 0;
+        for (int x : nums) {
+            int lo = 0, hi = size;
+            while (lo < hi) { int mid = (lo + hi) >>> 1; if (tails[mid] < x) lo = mid + 1; else hi = mid; }
+            tails[lo] = x;
+            if (lo == size) size++;
+        }
+        return size;
+    }
+'''
+
+[[problem]]
+id = "shared-thread"
+title = "The shared thread"
+level = "Medium"
+pattern = "2-D DP over two strings"
+story = "Return the length of the longest sequence of letters that appears in both texts in the same order (not necessarily next to each other)."
+why = "\"ace\" appears in both, in order."
+rules = ["1 ≤ len(a), len(b) ≤ 1000", "Lowercase letters"]
+sig = "int sharedThread(String a, String b)"
+tests = [
+  '["abcde", "ace"] -> 3',
+  '["abc", "abc"] -> 3',
+  '["abc", "def"] -> 0',
+  '["a", "a"] -> 1',
+  '["learner", "rental"] -> 2',
+  '["bsbininm", "jmjkbkjkv"] -> 1',
+]
+hints = ["Compare the last letters of the two prefixes.", "If they match, the answer is 1 + the answer without both; otherwise drop one letter from either side and take the better.", "A table dp[i][j] for the first i letters of a and the first j of b holds every answer."]
+natural = "Try every subsequence of a and check it in b: O(2ⁿ · m)."
+idea = "Each prefix pair has an answer built from three smaller pairs, so a (n + 1) × (m + 1) table fills in O(n·m)."
+steps = ["dp = (n + 1) × (m + 1) zeros.", "For i, j: dp[i][j] = dp[i−1][j−1] + 1 if a[i−1] == b[j−1] else max(dp[i−1][j], dp[i][j−1]).", "Return dp[n][m]."]
+time = "O(n · m)"
+space = "O(n · m), or O(m) with two rows"
+mistakes = ["Requiring the letters to be next to each other (that is a different problem)", "Off-by-one between dp indexes and string indexes"]
+py = '''
+def shared_thread(a, b):
+    n, m = len(a), len(b)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            if a[i - 1] == b[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    return dp[n][m]
+'''
+java = '''
+    public int sharedThread(String a, String b) {
+        int n = a.length(), m = b.length();
+        int[][] dp = new int[n + 1][m + 1];
+        for (int i = 1; i <= n; i++)
+            for (int j = 1; j <= m; j++)
+                dp[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+        return dp[n][m];
+    }
+'''
+
+[[problem]]
+id = "fix-the-typo"
+title = "Fix the typo"
+level = "Medium"
+pattern = "2-D DP (edit distance)"
+story = "One edit inserts a letter, deletes a letter or replaces a letter. Return the fewest edits that turn the first word into the second."
+why = "horse → rorse (replace) → rose (delete) → ros (delete)."
+rules = ["0 ≤ len(a), len(b) ≤ 500", "Lowercase letters"]
+sig = "int fixTheTypo(String a, String b)"
+tests = [
+  '["horse", "ros"] -> 3',
+  '["intention", "execution"] -> 5',
+  '["", "abc"] -> 3',
+  '["abc", ""] -> 3',
+  '["same", "same"] -> 0',
+  '["kitten", "sitting"] -> 3',
+]
+hints = ["dp[i][j] = edits to turn the first i letters of a into the first j letters of b.", "If the last letters match, dp[i][j] = dp[i−1][j−1].", "Otherwise 1 + the smallest of delete (dp[i−1][j]), insert (dp[i][j−1]) and replace (dp[i−1][j−1])."]
+natural = "Try every sequence of edits: exponential."
+idea = "Every prefix pair is answered from three smaller pairs; the empty prefixes give the first row and column."
+steps = ["dp[i][0] = i, dp[0][j] = j.", "Fill the table with the match / three-way minimum rule.", "Return dp[n][m]."]
+time = "O(n · m)"
+space = "O(n · m)"
+mistakes = ["Forgetting the first row and column", "Adding 1 when the letters match"]
+py = '''
+def fix_the_typo(a, b):
+    n, m = len(a), len(b)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        dp[i][0] = i
+    for j in range(m + 1):
+        dp[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            if a[i - 1] == b[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1]
+            else:
+                dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])
+    return dp[n][m]
+'''
+java = '''
+    public int fixTheTypo(String a, String b) {
+        int n = a.length(), m = b.length();
+        int[][] dp = new int[n + 1][m + 1];
+        for (int i = 0; i <= n; i++) dp[i][0] = i;
+        for (int j = 0; j <= m; j++) dp[0][j] = j;
+        for (int i = 1; i <= n; i++)
+            for (int j = 1; j <= m; j++)
+                dp[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? dp[i - 1][j - 1]
+                    : 1 + Math.min(dp[i - 1][j - 1], Math.min(dp[i - 1][j], dp[i][j - 1]));
+        return dp[n][m];
+    }
+'''
+
+[[problem]]
+id = "split-into-words"
+title = "Split into dictionary words"
+level = "Medium"
+pattern = "1-D DP over prefixes"
+lesson = "has-dup"
+story = "Can the text be split into a sequence of one or more dictionary words, with no letters left over? Words may be used more than once."
+why = "\"learners\" + \"room\"."
+rules = ["1 ≤ len(text) ≤ 300", "1 ≤ len(words) ≤ 1000, each up to 20 letters"]
+sig = "boolean splitIntoWords(String text, String[] words)"
+tests = [
+  '["learnersroom", ["learners", "room"]] -> true',
+  '["applepenapple", ["apple", "pen"]] -> true',
+  '["catsandog", ["cats", "dog", "sand", "and", "cat"]] -> false',
+  '["aaaaaaa", ["aaa", "aaaa"]] -> true',
+  '["ab", ["a"]] -> false',
+  '["a", ["a"]] -> true',
+]
+hints = ["ok[i] = can the first i letters be split?", "ok[i] is true if some word ends at i and ok[i − len(word)] is true.", "Put the words in a set so each check is fast."]
+natural = "Try every split point recursively: exponential without memo."
+idea = "Each prefix is decided once from shorter prefixes, so the work is the number of (end, start) pairs."
+steps = ["ok = [True] + [False] * n; dict = set(words).", "For i in 1..n, for j < i: if ok[j] and text[j:i] in dict: ok[i] = True; break.", "Return ok[n]."]
+time = "O(n² · L) with slicing (L ≤ 20 limits j)"
+space = "O(n + total word letters)"
+mistakes = ["Greedily taking the longest word first", "Forgetting ok[0] = True"]
+py = '''
+def split_into_words(text, words):
+    vocab = set(words)
+    longest = max(map(len, vocab))
+    ok = [True] + [False] * len(text)
+    for i in range(1, len(text) + 1):
+        for j in range(max(0, i - longest), i):
+            if ok[j] and text[j:i] in vocab:
+                ok[i] = True
+                break
+    return ok[-1]
+'''
+java = '''
+    public boolean splitIntoWords(String text, String[] words) {
+        Set<String> vocab = new HashSet<>(Arrays.asList(words));
+        int longest = 0;
+        for (String w : words) longest = Math.max(longest, w.length());
+        boolean[] ok = new boolean[text.length() + 1];
+        ok[0] = true;
+        for (int i = 1; i <= text.length(); i++)
+            for (int j = Math.max(0, i - longest); j < i; j++)
+                if (ok[j] && vocab.contains(text.substring(j, i))) { ok[i] = true; break; }
+        return ok[text.length()];
+    }
+'''
+
+[[problem]]
+id = "paths-past-rocks"
+title = "Paths past the rocks"
+level = "Medium"
+pattern = "2-D grid DP"
+story = "A robot starts at the top-left cell of a grid and moves only right or down to the bottom-right cell. Cells with 1 are rocks it cannot enter. How many different paths are there?"
+why = "Around the rock in the middle: right-right-down-down or down-down-right-right."
+rules = ["1 ≤ rows, cols ≤ 100", "The answer fits in a 32-bit integer"]
+sig = "int pathsPastRocks(int[][] grid)"
+tests = [
+  '[[[0, 0, 0], [0, 1, 0], [0, 0, 0]]] -> 2',
+  '[[[0, 1], [0, 0]]] -> 1',
+  '[[[1]]] -> 0',
+  '[[[0]]] -> 1',
+  '[[[0, 0], [0, 1]]] -> 0',
+  '[[[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]] -> 10',
+]
+hints = ["A cell can only be entered from above or from the left.", "paths(cell) = paths(above) + paths(left), and 0 on a rock.", "One row of counts is enough if you sweep left to right."]
+natural = "Walk every path with recursion: exponential."
+idea = "Each cell's count is the sum of two neighbours already computed, so one sweep fills the grid."
+steps = ["row = [0] * cols; row[0] = 1 if the start is free.", "For each grid row, for each c: if rock: row[c] = 0 elif c > 0: row[c] += row[c − 1].", "Return row[−1]."]
+time = "O(rows · cols)"
+space = "O(cols)"
+mistakes = ["Forgetting a rock on the start or the end", "Treating the first row or column as all 1s even after a rock"]
+py = '''
+def paths_past_rocks(grid):
+    cols = len(grid[0])
+    row = [0] * cols
+    row[0] = 1
+    for line in grid:
+        for c in range(cols):
+            if line[c] == 1:
+                row[c] = 0
+            elif c > 0:
+                row[c] += row[c - 1]
+    return row[-1]
+'''
+java = '''
+    public int pathsPastRocks(int[][] grid) {
+        int cols = grid[0].length;
+        int[] row = new int[cols];
+        row[0] = 1;
+        for (int[] line : grid)
+            for (int c = 0; c < cols; c++) {
+                if (line[c] == 1) row[c] = 0;
+                else if (c > 0) row[c] += row[c - 1];
+            }
+        return row[cols - 1];
+    }
+'''
+
+[[problem]]
+id = "number-messages"
+title = "Read the number message"
+level = "Medium"
+pattern = "1-D DP with one- and two-digit steps"
+story = "Letters were written as numbers: A = 1, B = 2, …, Z = 26, with no separators. How many ways can the digit string be read back as letters? A number may not start with 0."
+why = "\"226\" is BZ (2 26), VF (22 6) or BBF (2 2 6)."
+rules = ["1 ≤ len(digits) ≤ 100", "Digits only; the answer fits in a 32-bit integer"]
+sig = "int numberMessages(String digits)"
+tests = [
+  '["226"] -> 3',
+  '["12"] -> 2',
+  '["06"] -> 0',
+  '["10"] -> 1',
+  '["2101"] -> 1',
+  '["11106"] -> 2',
+]
+hints = ["Like the staircase: the last letter used one digit or two.", "One digit works if it is not 0; two digits work if they make 10 to 26.", "ways(i) = (one digit ok ? ways(i − 1) : 0) + (two digits ok ? ways(i − 2) : 0)."]
+natural = "Try every split recursively: O(2ⁿ)."
+idea = "The count for a prefix depends only on the counts for the two shorter prefixes, with checks on the last one or two digits."
+steps = ["a, b = 1, 1 if digits[0] != '0' else 0.", "For i from 1: c = (b if digits[i] != '0') + (a if 10 ≤ int(digits[i−1:i+1]) ≤ 26); a, b = b, c.", "Return b."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Reading '0' as a letter", "Allowing '05' as a two-digit letter"]
+py = '''
+def number_messages(digits):
+    a, b = 1, 1 if digits[0] != "0" else 0
+    for i in range(1, len(digits)):
+        c = 0
+        if digits[i] != "0":
+            c += b
+        if 10 <= int(digits[i - 1:i + 1]) <= 26:
+            c += a
+        a, b = b, c
+    return b
+'''
+java = '''
+    public int numberMessages(String digits) {
+        int a = 1, b = digits.charAt(0) != '0' ? 1 : 0;
+        for (int i = 1; i < digits.length(); i++) {
+            int c = 0;
+            if (digits.charAt(i) != '0') c += b;
+            int two = Integer.parseInt(digits.substring(i - 1, i + 1));
+            if (two >= 10 && two <= 26) c += a;
+            a = b;
+            b = c;
+        }
+        return b;
+    }
+'''
+
+[[problem]]
+id = "even-split"
+title = "Split into two equal halves"
+level = "Medium"
+pattern = "0/1 knapsack (subset sum)"
+story = "Can the numbers be divided into two groups with the same total?"
+why = "1 + 5 + 5 = 11 = 11."
+rules = ["1 ≤ len(nums) ≤ 200", "1 ≤ nums[i] ≤ 100"]
+sig = "boolean evenSplit(int[] nums)"
+tests = [
+  '[[1, 5, 11, 5]] -> true',
+  '[[1, 2, 3, 5]] -> false',
+  '[[2, 2]] -> true',
+  '[[7]] -> false',
+  '[[3, 3, 3, 4, 5]] -> true',
+  '[[100, 1, 1]] -> false',
+]
+hints = ["An odd total cannot be split.", "Otherwise: can some of the numbers add up to exactly half?", "Keep the set of reachable sums; each number may be used once, so update it from a copy (or loop the table backwards)."]
+natural = "Try every way to choose a group: O(2ⁿ)."
+idea = "Reachable sums never exceed half the total (≤ 10⁴), so tracking which sums are possible is cheap."
+steps = ["If sum is odd: False. half = sum // 2.", "can = [True] + [False] * half. For x: for s from half down to x: can[s] |= can[s − x].", "Return can[half]."]
+time = "O(n × total)"
+space = "O(total)"
+mistakes = ["Looping upwards (uses a number twice)", "Forgetting the odd-total check"]
+py = '''
+def even_split(nums):
+    total = sum(nums)
+    if total % 2:
+        return False
+    half = total // 2
+    can = [True] + [False] * half
+    for x in nums:
+        for s in range(half, x - 1, -1):
+            if can[s - x]:
+                can[s] = True
+    return can[half]
+'''
+java = '''
+    public boolean evenSplit(int[] nums) {
+        int total = 0;
+        for (int x : nums) total += x;
+        if (total % 2 != 0) return false;
+        int half = total / 2;
+        boolean[] can = new boolean[half + 1];
+        can[0] = true;
+        for (int x : nums)
+            for (int s = half; s >= x; s--) if (can[s - x]) can[s] = true;
+        return can[half];
+    }
+'''

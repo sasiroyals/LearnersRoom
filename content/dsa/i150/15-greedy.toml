@@ -1,0 +1,237 @@
+# Important 150: Greedy Algorithms.
+topic = "greedy"
+
+[[problem]]
+id = "stepping-stones"
+title = "Reach the last stone"
+level = "Medium"
+pattern = "Greedy farthest reach"
+story = "You stand on the first stone. stones[i] is the longest jump you can make from stone i (any shorter jump is fine too). Can you reach the last stone?"
+why = "Jump 1 to stone 1, then 3 to the last stone."
+rules = ["1 ≤ len(stones) ≤ 10⁴", "0 ≤ stones[i] ≤ 10⁵"]
+sig = "boolean steppingStones(int[] stones)"
+tests = [
+  '[[2, 3, 1, 1, 4]] -> true',
+  '[[3, 2, 1, 0, 4]] -> false',
+  '[[0]] -> true',
+  '[[0, 1]] -> false',
+  '[[1, 0, 1, 0]] -> false',
+  '[[5, 0, 0, 0, 0, 0]] -> true',
+]
+hints = ["You do not need to know which jumps to make, only how far you could possibly get.", "Walk left to right and keep the farthest stone reachable so far.", "If you ever stand on a stone beyond that farthest reach, you are stuck."]
+natural = "Try every jump from every stone with recursion: exponential, or O(n²) with memo."
+idea = "The farthest reachable stone only grows. One pass that updates it answers the question in O(n)."
+steps = ["reach = 0.", "For i, s in enumerate(stones): if i > reach, return False; reach = max(reach, i + s).", "Return True."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Always taking the longest jump (it can land on a 0)", "Forgetting that one stone is already the last"]
+py = '''
+def stepping_stones(stones):
+    reach = 0
+    for i, s in enumerate(stones):
+        if i > reach:
+            return False
+        reach = max(reach, i + s)
+    return True
+'''
+java = '''
+    public boolean steppingStones(int[] stones) {
+        int reach = 0;
+        for (int i = 0; i < stones.length; i++) {
+            if (i > reach) return false;
+            reach = Math.max(reach, i + stones[i]);
+        }
+        return true;
+    }
+'''
+
+[[problem]]
+id = "fewest-hops"
+title = "Fewest hops to the end"
+level = "Medium"
+pattern = "Greedy by ranges (implicit BFS)"
+story = "As in 'Reach the last stone', stones[i] is your longest jump from stone i. The last stone can always be reached. Return the fewest jumps needed."
+why = "Jump to stone 1 (1 jump), then to the last stone (2 jumps)."
+rules = ["1 ≤ len(stones) ≤ 10⁴", "The end is always reachable"]
+sig = "int fewestHops(int[] stones)"
+tests = [
+  '[[2, 3, 1, 1, 4]] -> 2',
+  '[[2, 3, 0, 1, 4]] -> 2',
+  '[[0]] -> 0',
+  '[[1, 1, 1, 1]] -> 3',
+  '[[4, 1, 1, 1, 1]] -> 1',
+  '[[1, 2, 1, 1, 1]] -> 3',
+]
+hints = ["Group the stones by how many jumps it takes to reach them.", "With j jumps you can reach a whole range of stones; the next range ends at the farthest point any of them can reach.", "Count how many ranges you pass through before the range contains the last stone."]
+natural = "Dynamic programming: best[i] = 1 + min best[j] over stones j that reach i: O(n²)."
+idea = "Stones reachable in exactly j jumps form a contiguous range. Walk it while tracking the farthest reach; when you hit its end, that is one more jump."
+steps = ["jumps = end = far = 0.", "For i in range(len − 1): far = max(far, i + stones[i]); if i == end: jumps += 1, end = far.", "Return jumps."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Looping to the last stone (counts an extra jump)", "Jumping to the stone with the biggest number instead of the farthest reach"]
+py = '''
+def fewest_hops(stones):
+    jumps = end = far = 0
+    for i in range(len(stones) - 1):
+        far = max(far, i + stones[i])
+        if i == end:
+            jumps += 1
+            end = far
+    return jumps
+'''
+java = '''
+    public int fewestHops(int[] stones) {
+        int jumps = 0, end = 0, far = 0;
+        for (int i = 0; i < stones.length - 1; i++) {
+            far = Math.max(far, i + stones[i]);
+            if (i == end) { jumps++; end = far; }
+        }
+        return jumps;
+    }
+'''
+
+[[problem]]
+id = "fuel-loop"
+title = "Round the fuel loop"
+level = "Medium"
+pattern = "Greedy restart point"
+story = "Stations stand on a circular road. At station i you can take fuel[i] litres, and driving on to station i + 1 burns cost[i] litres. Your tank starts empty. Return the index of the station where you can start and drive all the way round once, or −1 if there is none. The answer is unique when it exists."
+why = "Starting at station 3 the tank never goes below zero on the whole loop."
+rules = ["1 ≤ n ≤ 10⁵", "0 ≤ fuel[i], cost[i] ≤ 10⁴"]
+sig = "int fuelLoop(int[] fuel, int[] cost)"
+tests = [
+  '[[1, 2, 3, 4, 5], [3, 4, 5, 1, 2]] -> 3',
+  '[[2, 3, 4], [3, 4, 3]] -> -1',
+  '[[5], [4]] -> 0',
+  '[[3, 1, 1], [1, 2, 2]] -> 0',
+  '[[1, 1, 3], [2, 2, 1]] -> 2',
+]
+hints = ["If total fuel is less than total cost, no start works.", "Drive from a start; if the tank goes negative at station i, no station between the start and i can be the answer either.", "So restart at i + 1 with an empty tank. One pass is enough."]
+natural = "Try every start and simulate the full loop: O(n²)."
+idea = "A start that fails at i makes every station up to i fail too, so the next candidate is i + 1. If the total balance is non-negative, the last candidate works."
+steps = ["If sum(fuel) < sum(cost): return −1.", "start = tank = 0. For i: tank += fuel[i] − cost[i]; if tank < 0: start = i + 1, tank = 0.", "Return start."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Simulating every start (too slow)", "Forgetting the total check, which makes the restart answer wrong"]
+py = '''
+def fuel_loop(fuel, cost):
+    if sum(fuel) < sum(cost):
+        return -1
+    start = tank = 0
+    for i in range(len(fuel)):
+        tank += fuel[i] - cost[i]
+        if tank < 0:
+            start, tank = i + 1, 0
+    return start
+'''
+java = '''
+    public int fuelLoop(int[] fuel, int[] cost) {
+        long total = 0, tank = 0;
+        int start = 0;
+        for (int i = 0; i < fuel.length; i++) {
+            total += fuel[i] - cost[i];
+            tank += fuel[i] - cost[i];
+            if (tank < 0) { start = i + 1; tank = 0; }
+        }
+        return total < 0 ? -1 : start;
+    }
+'''
+
+[[problem]]
+id = "fair-stickers"
+title = "Fair stickers"
+level = "Hard"
+pattern = "Two greedy passes"
+story = "Children stand in a row with scores. Give each child at least one sticker, and any child with a higher score than a neighbour must get more stickers than that neighbour. Return the fewest stickers in total."
+why = "Give 2, 1, 2: the middle child scored lowest and each outer child beats a neighbour."
+rules = ["1 ≤ n ≤ 2 × 10⁴", "0 ≤ score ≤ 2 × 10⁴"]
+sig = "int fairStickers(int[] scores)"
+tests = [
+  '[[1, 0, 2]] -> 5',
+  '[[1, 2, 2]] -> 4',
+  '[[5]] -> 1',
+  '[[1, 2, 3, 4]] -> 10',
+  '[[4, 3, 2, 1]] -> 10',
+  '[[1, 3, 2, 2, 1]] -> 7',
+]
+hints = ["Handle the two neighbours separately.", "Left to right: if a child beats the left neighbour, give one more than that neighbour.", "Right to left: if a child beats the right neighbour, make sure they have more than that neighbour too, keeping the bigger of the two counts."]
+natural = "Repeat passes, bumping any child who breaks the rule, until nothing changes: O(n²)."
+idea = "The left rule and the right rule each have a simple one-pass answer; taking the bigger of the two at each child satisfies both with as few stickers as possible."
+steps = ["give = [1] * n.", "For i from 1: if scores[i] > scores[i − 1]: give[i] = give[i − 1] + 1.", "For i from n − 2 down: if scores[i] > scores[i + 1]: give[i] = max(give[i], give[i + 1] + 1). Return sum(give)."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Giving more stickers for an equal score", "Overwriting the left-pass count instead of taking the max"]
+py = '''
+def fair_stickers(scores):
+    n = len(scores)
+    give = [1] * n
+    for i in range(1, n):
+        if scores[i] > scores[i - 1]:
+            give[i] = give[i - 1] + 1
+    for i in range(n - 2, -1, -1):
+        if scores[i] > scores[i + 1]:
+            give[i] = max(give[i], give[i + 1] + 1)
+    return sum(give)
+'''
+java = '''
+    public int fairStickers(int[] scores) {
+        int n = scores.length;
+        int[] give = new int[n];
+        Arrays.fill(give, 1);
+        for (int i = 1; i < n; i++) if (scores[i] > scores[i - 1]) give[i] = give[i - 1] + 1;
+        for (int i = n - 2; i >= 0; i--) if (scores[i] > scores[i + 1]) give[i] = Math.max(give[i], give[i + 1] + 1);
+        int total = 0;
+        for (int g : give) total += g;
+        return total;
+    }
+'''
+
+[[problem]]
+id = "letter-blocks"
+title = "Cut into letter blocks"
+level = "Medium"
+pattern = "Greedy cut at the last occurrence"
+lesson = "freq-count"
+story = "Cut the text into as many pieces as possible so that each letter appears in at most one piece. Return the length of each piece, in order."
+why = "\"abab\" holds every a and b, \"cc\" every c, \"d\" the d."
+rules = ["1 ≤ len(text) ≤ 500", "Lowercase letters"]
+sig = "List<Integer> letterBlocks(String text)"
+tests = [
+  '["ababccd"] -> [4, 2, 1]',
+  '["abc"] -> [1, 1, 1]',
+  '["aaaa"] -> [4]',
+  '["abca"] -> [4]',
+  '["eccbbbbdec"] -> [10]',
+  '["abacdcxyx"] -> [3, 3, 3]',
+]
+hints = ["A piece that contains a letter must reach that letter's last appearance.", "Record the last index of every letter first.", "Walk the text, stretching the current piece's end to the last index of each letter you meet; when you reach that end, cut."]
+natural = "Try every set of cut points and check each piece: exponential."
+idea = "The current piece must extend at least to the last occurrence of every letter in it. When the walk reaches that point, nothing forces it further, so cutting there gives the most pieces."
+steps = ["last = {c: i for i, c in enumerate(text)}.", "start = end = 0. For i, c: end = max(end, last[c]); if i == end: record i − start + 1, start = i + 1.", "Return the lengths."]
+time = "O(n)"
+space = "O(1) (26 letters)"
+mistakes = ["Returning the pieces instead of their lengths", "Cutting at the first repeat instead of the last occurrence"]
+py = '''
+def letter_blocks(text):
+    last = {c: i for i, c in enumerate(text)}
+    out, start, end = [], 0, 0
+    for i, c in enumerate(text):
+        end = max(end, last[c])
+        if i == end:
+            out.append(i - start + 1)
+            start = i + 1
+    return out
+'''
+java = '''
+    public List<Integer> letterBlocks(String text) {
+        int[] last = new int[26];
+        for (int i = 0; i < text.length(); i++) last[text.charAt(i) - 'a'] = i;
+        List<Integer> out = new ArrayList<>();
+        int start = 0, end = 0;
+        for (int i = 0; i < text.length(); i++) {
+            end = Math.max(end, last[text.charAt(i) - 'a']);
+            if (i == end) { out.add(i - start + 1); start = i + 1; }
+        }
+        return out;
+    }
+'''

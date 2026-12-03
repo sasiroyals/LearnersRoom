@@ -1,0 +1,251 @@
+# Important 150: Tries.
+topic = "tries"
+
+[[problem]]
+id = "prefix-tree"
+title = "Build a prefix tree"
+level = "Medium"
+kind = "design"
+pattern = "Trie of child maps"
+story = "Build a prefix tree (trie) with insert(word), search(word) (was this exact word inserted?) and startsWith(prefix) (was any inserted word starting with it?)."
+why = "\"app\" is a prefix of \"apple\" but was not inserted until later."
+rules = ["Words are lowercase, 1 to 2000 letters", "Up to 3 × 10⁴ calls"]
+cls = "PrefixTree"
+methods = ["PrefixTree()", "void insert(String word)", "boolean search(String word)", "boolean startsWith(String prefix)"]
+tests = [
+  '[["PrefixTree", "insert", "search", "search", "startsWith", "insert", "search"], [[], ["apple"], ["apple"], ["app"], ["app"], ["app"], ["app"]]] -> [null, null, true, false, true, null, true]',
+  '[["PrefixTree", "search", "startsWith"], [[], ["a"], ["a"]]] -> [null, false, false]',
+  '[["PrefixTree", "insert", "insert", "search", "startsWith", "search"], [[], ["car"], ["cart"], ["ca"], ["cart"], ["cart"]]] -> [null, null, null, false, true, true]',
+  '[["PrefixTree", "insert", "startsWith", "startsWith", "search"], [[], ["z"], ["z"], ["zz"], ["z"]]] -> [null, null, true, false, true]',
+  '[["PrefixTree", "insert", "insert", "search", "search", "startsWith"], [[], ["dog"], ["do"], ["d"], ["do"], ["dox"]]] -> [null, null, null, false, true, false]',
+]
+hints = ["Each node holds its children by letter, and a flag saying whether a word ends there.", "insert walks down, creating missing children, and sets the flag at the end.", "search and startsWith walk down the same way; search also needs the end flag."]
+natural = "Store the words in a list and scan it for every query: O(total letters) per query."
+idea = "Words that share a beginning share a path from the root. Every operation follows one path of length equal to the word."
+steps = ["Node: children = {}, end = False.", "insert: walk/create children letter by letter; mark end.", "find(text): walk; return the last node or None. search = node and node.end; startsWith = node is not None."]
+time = "O(word length) per operation"
+space = "O(total letters inserted)"
+mistakes = ["Returning true from search for a prefix that was never inserted as a word", "Creating nodes while searching"]
+py = '''
+class PrefixTree:
+    def __init__(self):
+        self.root = {}
+
+    def insert(self, word):
+        node = self.root
+        for c in word:
+            node = node.setdefault(c, {})
+        node["$"] = True
+
+    def _find(self, text):
+        node = self.root
+        for c in text:
+            if c not in node:
+                return None
+            node = node[c]
+        return node
+
+    def search(self, word):
+        node = self._find(word)
+        return node is not None and "$" in node
+
+    def starts_with(self, prefix):
+        return self._find(prefix) is not None
+'''
+java = '''
+class PrefixTree {
+    private static class Node { Node[] kids = new Node[26]; boolean end; }
+    private final Node root = new Node();
+
+    public PrefixTree() {}
+
+    public void insert(String word) {
+        Node n = root;
+        for (char c : word.toCharArray()) {
+            if (n.kids[c - 'a'] == null) n.kids[c - 'a'] = new Node();
+            n = n.kids[c - 'a'];
+        }
+        n.end = true;
+    }
+
+    private Node find(String text) {
+        Node n = root;
+        for (char c : text.toCharArray()) {
+            n = n.kids[c - 'a'];
+            if (n == null) return null;
+        }
+        return n;
+    }
+
+    public boolean search(String word) { Node n = find(word); return n != null && n.end; }
+
+    public boolean startsWith(String prefix) { return find(prefix) != null; }
+}
+'''
+
+[[problem]]
+id = "wildcard-words"
+title = "Words with wildcards"
+level = "Medium"
+kind = "design"
+pattern = "Trie with branching search"
+story = "Build a word list with addWord(word) and search(pattern), where the pattern may contain '.' to match any one letter."
+why = "\".ad\" matches bad, dad and mad; \"b..\" matches bad."
+rules = ["Words are lowercase, 1 to 25 letters", "Patterns have at most 2 dots", "Up to 10⁴ calls"]
+cls = "WildcardWords"
+methods = ["WildcardWords()", "void addWord(String word)", "boolean search(String pattern)"]
+tests = [
+  '[["WildcardWords", "addWord", "addWord", "addWord", "search", "search", "search", "search"], [[], ["bad"], ["dad"], ["mad"], ["pad"], ["bad"], [".ad"], ["b.."]]] -> [null, null, null, null, false, true, true, true]',
+  '[["WildcardWords", "search"], [[], ["."]]] -> [null, false]',
+  '[["WildcardWords", "addWord", "search", "search", "search"], [[], ["a"], ["."], [".."], ["a"]]] -> [null, null, true, false, true]',
+  '[["WildcardWords", "addWord", "addWord", "search", "search"], [[], ["ab"], ["abc"], ["a."], ["a.."]]] -> [null, null, null, true, true]',
+  '[["WildcardWords", "addWord", "search", "search"], [[], ["xyz"], ["x.z"], ["..y"]]] -> [null, null, true, false]',
+]
+hints = ["Store the words in a trie.", "A normal letter follows one child; a '.' must try every child.", "Search recursively: (node, position in pattern)."]
+natural = "Compare the pattern with every stored word: O(number of words × length) per search."
+idea = "The trie narrows the search to words that agree so far. Dots branch, but only into children that exist."
+steps = ["addWord: as in a trie.", "match(node, i): if i == len, return node.end. If pattern[i] is '.', try every child; else follow that child if it exists.", "search = match(root, 0)."]
+time = "O(L) per add; O(26^dots · L) per search in the worst case"
+space = "O(total letters)"
+mistakes = ["Treating '.' as a stored letter", "Matching patterns longer or shorter than the word"]
+py = '''
+class WildcardWords:
+    def __init__(self):
+        self.root = {}
+
+    def add_word(self, word):
+        node = self.root
+        for c in word:
+            node = node.setdefault(c, {})
+        node["$"] = True
+
+    def search(self, pattern):
+        def match(node, i):
+            if i == len(pattern):
+                return "$" in node
+            c = pattern[i]
+            if c == ".":
+                return any(match(child, i + 1) for k, child in node.items() if k != "$")
+            return c in node and match(node[c], i + 1)
+
+        return match(self.root, 0)
+'''
+java = '''
+class WildcardWords {
+    private static class Node { Node[] kids = new Node[26]; boolean end; }
+    private final Node root = new Node();
+
+    public WildcardWords() {}
+
+    public void addWord(String word) {
+        Node n = root;
+        for (char c : word.toCharArray()) {
+            if (n.kids[c - 'a'] == null) n.kids[c - 'a'] = new Node();
+            n = n.kids[c - 'a'];
+        }
+        n.end = true;
+    }
+
+    public boolean search(String pattern) { return match(root, pattern, 0); }
+
+    private boolean match(Node n, String p, int i) {
+        if (i == p.length()) return n.end;
+        char c = p.charAt(i);
+        if (c == '.') {
+            for (Node k : n.kids) if (k != null && match(k, p, i + 1)) return true;
+            return false;
+        }
+        Node k = n.kids[c - 'a'];
+        return k != null && match(k, p, i + 1);
+    }
+}
+'''
+
+[[problem]]
+id = "find-words-in-grid"
+title = "Find the words in the letter grid"
+level = "Hard"
+pattern = "Trie-guided backtracking"
+story = "Find which of the given words can be traced in the letter grid by moving between neighbouring cells (up, down, left, right), using each cell at most once per word. Return the found words in any order."
+why = "\"oath\" and \"eat\" can be traced; \"pea\" and \"rain\" cannot."
+rules = ["1 ≤ rows, cols ≤ 12", "1 ≤ len(words) ≤ 3 × 10⁴", "Lowercase letters; the words are different"]
+sig = "List<String> findWordsInGrid(char[][] board, String[] words)"
+cmp = "sorted"
+tests = [
+  '[[["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], ["oath", "pea", "eat", "rain"]] -> ["eat", "oath"]',
+  '[[["a","b"],["c","d"]], ["abcb"]] -> []',
+  '[[["a"]], ["a", "b"]] -> ["a"]',
+  '[[["a","b"],["c","d"]], ["ab", "ac", "abdc", "ad"]] -> ["ac", "ab", "abdc"]',
+  '[[["a","a"]], ["aaa", "aa"]] -> ["aa"]',
+]
+hints = ["Searching the grid once per word repeats a lot of work.", "Put all the words in a trie, then start a backtracking search from each cell, following the trie.", "Stop a path as soon as the letters so far are not a prefix of any word, and remove found words so they are not reported twice."]
+natural = "Run a separate grid search for every word: O(words × cells × 4^L)."
+idea = "One backtracking search per starting cell, guided by a trie of all words, explores each shared prefix once and stops early on dead prefixes."
+steps = ["Build a trie; store each word at its end node.", "dfs(r, c, node): take the child for board[r][c] (stop if none); if it holds a word, record it and clear it; mark the cell; recurse into neighbours; unmark.", "Run dfs from every cell."]
+time = "O(cells × 4 × 3^(L−1)) in the worst case"
+space = "O(total letters in words)"
+mistakes = ["Reusing a cell within one word", "Reporting a word twice when it can be traced in two ways"]
+py = '''
+def find_words_in_grid(board, words):
+    root = {}
+    for w in words:
+        node = root
+        for c in w:
+            node = node.setdefault(c, {})
+        node["$"] = w
+    rows, cols, found = len(board), len(board[0]), []
+
+    def dfs(r, c, parent):
+        ch = board[r][c]
+        node = parent.get(ch)
+        if node is None:
+            return
+        if "$" in node:
+            found.append(node.pop("$"))
+        board[r][c] = "#"
+        for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= y < rows and 0 <= x < cols and board[y][x] != "#":
+                dfs(y, x, node)
+        board[r][c] = ch
+
+    for r in range(rows):
+        for c in range(cols):
+            dfs(r, c, root)
+    return found
+'''
+java = '''
+    private static class Node { Node[] kids = new Node[26]; String word; }
+    private char[][] b;
+    private List<String> found;
+
+    public List<String> findWordsInGrid(char[][] board, String[] words) {
+        Node root = new Node();
+        for (String w : words) {
+            Node n = root;
+            for (char c : w.toCharArray()) {
+                if (n.kids[c - 'a'] == null) n.kids[c - 'a'] = new Node();
+                n = n.kids[c - 'a'];
+            }
+            n.word = w;
+        }
+        b = board;
+        found = new ArrayList<>();
+        for (int r = 0; r < b.length; r++)
+            for (int c = 0; c < b[0].length; c++) dfs(r, c, root);
+        return found;
+    }
+
+    private void dfs(int r, int c, Node parent) {
+        char ch = b[r][c];
+        if (ch == '#') return;
+        Node n = parent.kids[ch - 'a'];
+        if (n == null) return;
+        if (n.word != null) { found.add(n.word); n.word = null; }
+        b[r][c] = '#';
+        if (r + 1 < b.length) dfs(r + 1, c, n);
+        if (r > 0) dfs(r - 1, c, n);
+        if (c + 1 < b[0].length) dfs(r, c + 1, n);
+        if (c > 0) dfs(r, c - 1, n);
+        b[r][c] = ch;
+    }
+'''

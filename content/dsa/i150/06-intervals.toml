@@ -1,0 +1,245 @@
+# Important 150: Intervals.
+topic = "intervals"
+
+[[problem]]
+id = "join-bookings"
+title = "Join overlapping bookings"
+level = "Medium"
+pattern = "Sort by start, then merge"
+story = "Each booking is [start, end]. Merge every group of overlapping bookings (touching counts: [1, 4] and [4, 5] overlap) and return the merged bookings sorted by start."
+why = "[1, 3] and [2, 6] overlap and become [1, 6]."
+rules = ["1 ≤ len(bookings) ≤ 10⁴", "0 ≤ start ≤ end ≤ 10⁴"]
+sig = "int[][] joinBookings(int[][] bookings)"
+tests = [
+  '[[[1, 3], [2, 6], [8, 10], [15, 18]]] -> [[1, 6], [8, 10], [15, 18]]',
+  '[[[1, 4], [4, 5]]] -> [[1, 5]]',
+  '[[[5, 7]]] -> [[5, 7]]',
+  '[[[1, 4], [0, 4]]] -> [[0, 4]]',
+  '[[[1, 10], [2, 3], [4, 5]]] -> [[1, 10]]',
+  '[[[6, 8], [1, 2], [2, 4], [9, 9]]] -> [[1, 4], [6, 8], [9, 9]]',
+]
+hints = ["Sort the bookings by start.", "Then a booking overlaps the merged block before it exactly when its start ≤ that block's end.", "Overlap: extend the block's end to the larger end. Otherwise start a new block."]
+natural = "Compare every pair and merge until nothing changes: O(n²) or worse."
+idea = "After sorting by start, overlapping bookings are next to each other, so one pass merges them."
+steps = ["Sort by start.", "For each booking: if the output is empty or start > last end, append it; else last end = max(last end, end).", "Return the output."]
+time = "O(n log n)"
+space = "O(n)"
+mistakes = ["Forgetting max when a booking sits inside the previous one", "Not sorting first"]
+py = '''
+def join_bookings(bookings):
+    out = []
+    for s, e in sorted(bookings):
+        if out and s <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], e)
+        else:
+            out.append([s, e])
+    return out
+'''
+java = '''
+    public int[][] joinBookings(int[][] bookings) {
+        int[][] b = bookings.clone();
+        Arrays.sort(b, (x, y) -> x[0] != y[0] ? Integer.compare(x[0], y[0]) : Integer.compare(x[1], y[1]));
+        List<int[]> out = new ArrayList<>();
+        for (int[] cur : b) {
+            if (!out.isEmpty() && cur[0] <= out.get(out.size() - 1)[1])
+                out.get(out.size() - 1)[1] = Math.max(out.get(out.size() - 1)[1], cur[1]);
+            else out.add(new int[]{cur[0], cur[1]});
+        }
+        return out.toArray(new int[0][]);
+    }
+'''
+
+[[problem]]
+id = "add-a-booking"
+title = "Add a booking to the calendar"
+level = "Medium"
+pattern = "Three phases: before, overlapping, after"
+story = "The calendar's bookings are sorted by start and do not overlap. Insert a new booking, merging it with any it overlaps (touching counts), and return the new calendar."
+why = "[4, 8] overlaps [3, 5], [6, 7] and [8, 10]; together they become [3, 10]."
+rules = ["0 ≤ len(bookings) ≤ 10⁴", "bookings is sorted and non-overlapping"]
+sig = "int[][] addABooking(int[][] bookings, int[] add)"
+tests = [
+  '[[[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]], [4, 8]] -> [[1, 2], [3, 10], [12, 16]]',
+  '[[[1, 3], [6, 9]], [2, 5]] -> [[1, 5], [6, 9]]',
+  '[[], [5, 7]] -> [[5, 7]]',
+  '[[[1, 5]], [6, 8]] -> [[1, 5], [6, 8]]',
+  '[[[3, 5]], [1, 2]] -> [[1, 2], [3, 5]]',
+  '[[[1, 5]], [2, 3]] -> [[1, 5]]',
+]
+hints = ["Bookings that end before the new one starts are untouched.", "Bookings that start before the new one ends overlap it: grow the new booking to cover them.", "Everything after that is untouched too."]
+natural = "Append the booking and run the full merge with a sort: O(n log n)."
+idea = "The list is already sorted, so one pass in three phases does it: copy, absorb, copy."
+steps = ["Copy bookings with end < add.start.", "While start ≤ add.end: add = [min starts, max ends].", "Append add, then copy the rest."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Using < instead of ≤ and missing touching bookings", "Changing the input list while iterating"]
+py = '''
+def add_a_booking(bookings, add):
+    out, i, n = [], 0, len(bookings)
+    s, e = add
+    while i < n and bookings[i][1] < s:
+        out.append(bookings[i])
+        i += 1
+    while i < n and bookings[i][0] <= e:
+        s = min(s, bookings[i][0])
+        e = max(e, bookings[i][1])
+        i += 1
+    out.append([s, e])
+    out.extend(bookings[i:])
+    return out
+'''
+java = '''
+    public int[][] addABooking(int[][] bookings, int[] add) {
+        List<int[]> out = new ArrayList<>();
+        int i = 0, n = bookings.length, s = add[0], e = add[1];
+        while (i < n && bookings[i][1] < s) out.add(bookings[i++]);
+        while (i < n && bookings[i][0] <= e) { s = Math.min(s, bookings[i][0]); e = Math.max(e, bookings[i][1]); i++; }
+        out.add(new int[]{s, e});
+        while (i < n) out.add(bookings[i++]);
+        return out.toArray(new int[0][]);
+    }
+'''
+
+[[problem]]
+id = "fewest-cancellations"
+title = "Fewest cancellations"
+level = "Medium"
+pattern = "Greedy: keep the one that ends first"
+story = "Meetings are [start, end). Two meetings clash if they overlap; [1, 2) and [2, 3) do not. Return the fewest meetings to cancel so that none of the rest clash."
+why = "Cancel [1, 3); then [1, 2), [2, 3), [3, 4) fit."
+rules = ["1 ≤ len(meetings) ≤ 10⁵", "start < end"]
+sig = "int fewestCancellations(int[][] meetings)"
+tests = [
+  '[[[1, 2], [2, 3], [3, 4], [1, 3]]] -> 1',
+  '[[[1, 2], [1, 2], [1, 2]]] -> 2',
+  '[[[1, 2], [2, 3]]] -> 0',
+  '[[[0, 10], [1, 2], [3, 4], [5, 6]]] -> 1',
+  '[[[1, 100], [11, 22], [1, 11], [2, 12]]] -> 2',
+]
+hints = ["Turn it around: keep as many meetings as possible.", "Among meetings you could keep next, the one that ends first leaves the most room.", "Sort by end and keep a meeting whenever it starts at or after the last kept end."]
+natural = "Try every subset of meetings: exponential."
+idea = "Classic activity selection: picking the earliest-ending compatible meeting is never worse than any other choice. Cancellations = total − kept."
+steps = ["Sort by end.", "end = −∞, kept = 0; for each meeting with start ≥ end: kept += 1, end = its end.", "Return n − kept."]
+time = "O(n log n)"
+space = "O(1) besides sorting"
+mistakes = ["Sorting by start (keeps a long early meeting that blocks many)", "Treating touching meetings as clashing"]
+py = '''
+def fewest_cancellations(meetings):
+    kept, end = 0, float("-inf")
+    for s, e in sorted(meetings, key=lambda m: m[1]):
+        if s >= end:
+            kept += 1
+            end = e
+    return len(meetings) - kept
+'''
+java = '''
+    public int fewestCancellations(int[][] meetings) {
+        int[][] m = meetings.clone();
+        Arrays.sort(m, (a, b) -> Integer.compare(a[1], b[1]));
+        int kept = 0;
+        long end = Long.MIN_VALUE;
+        for (int[] x : m) if (x[0] >= end) { kept++; end = x[1]; }
+        return m.length - kept;
+    }
+'''
+
+[[problem]]
+id = "rooms-needed"
+title = "How many rooms?"
+level = "Medium"
+pattern = "Sweep over sorted starts and ends"
+story = "Meetings are [start, end); a room is free again at the moment a meeting ends. Return the fewest rooms that fit all meetings."
+why = "[0, 30) overlaps both others, but [5, 10) and [15, 20) do not overlap each other: 2 rooms."
+rules = ["1 ≤ len(meetings) ≤ 10⁴", "0 ≤ start < end ≤ 10⁶"]
+sig = "int roomsNeeded(int[][] meetings)"
+tests = [
+  '[[[0, 30], [5, 10], [15, 20]]] -> 2',
+  '[[[7, 10], [2, 4]]] -> 1',
+  '[[[1, 5], [5, 10]]] -> 1',
+  '[[[1, 5], [2, 6], [3, 7]]] -> 3',
+  '[[[1, 2], [1, 2], [2, 3], [2, 3]]] -> 2',
+]
+hints = ["The answer is the largest number of meetings running at the same moment.", "Sort the start times and the end times separately.", "Walk the starts; before each one, release every meeting that has ended by then."]
+natural = "For every moment, count the meetings running: O(n · time span)."
+idea = "Only the order of starts and ends matters. Sweeping both sorted lists counts how many rooms are busy at each start."
+steps = ["starts = sorted starts, ends = sorted ends, j = 0, busy = best = 0.", "For each start s: while ends[j] ≤ s: busy −= 1, j += 1. busy += 1; best = max(best, busy).", "Return best."]
+time = "O(n log n)"
+space = "O(n)"
+mistakes = ["Releasing with < instead of ≤ (a meeting ending at 5 frees the room for one starting at 5)", "Keeping starts and ends paired after sorting"]
+py = '''
+def rooms_needed(meetings):
+    starts = sorted(m[0] for m in meetings)
+    ends = sorted(m[1] for m in meetings)
+    j = busy = best = 0
+    for s in starts:
+        while ends[j] <= s:
+            busy -= 1
+            j += 1
+        busy += 1
+        best = max(best, busy)
+    return best
+'''
+java = '''
+    public int roomsNeeded(int[][] meetings) {
+        int n = meetings.length;
+        int[] starts = new int[n], ends = new int[n];
+        for (int i = 0; i < n; i++) { starts[i] = meetings[i][0]; ends[i] = meetings[i][1]; }
+        Arrays.sort(starts);
+        Arrays.sort(ends);
+        int j = 0, busy = 0, best = 0;
+        for (int s : starts) {
+            while (ends[j] <= s) { busy--; j++; }
+            best = Math.max(best, ++busy);
+        }
+        return best;
+    }
+'''
+
+[[problem]]
+id = "summarise-runs"
+title = "Summarise the runs"
+level = "Easy"
+pattern = "Scan for breaks"
+story = "The numbers are sorted and have no repeats. Describe them as runs of consecutive numbers: \"a->b\" for a run from a to b, and just \"a\" for a single number."
+why = "0, 1, 2 is a run; 4, 5 is a run; 7 is alone."
+rules = ["0 ≤ len(nums) ≤ 20", "Sorted ascending, no repeats"]
+sig = "List<String> summariseRuns(int[] nums)"
+tests = [
+  '[[0, 1, 2, 4, 5, 7]] -> ["0->2", "4->5", "7"]',
+  '[[0, 2, 3, 4, 6, 8, 9]] -> ["0", "2->4", "6", "8->9"]',
+  '[[]] -> []',
+  '[[-1]] -> ["-1"]',
+  '[[1, 3, 5]] -> ["1", "3", "5"]',
+  '[[-3, -2, -1, 0]] -> ["-3->0"]',
+]
+hints = ["A run breaks where the next number is not one more than the current one.", "Remember where the current run started.", "When a run ends, write it as one number or as start->end."]
+natural = "Check membership of every number between the smallest and largest: slow when the gaps are huge."
+idea = "Walk once, closing a run whenever the next number is not consecutive."
+steps = ["i = 0. While i < n: j = i; while j + 1 < n and nums[j + 1] == nums[j] + 1: j += 1.", "Append str(nums[i]) if i == j else f\"{nums[i]}->{nums[j]}\"; i = j + 1."]
+time = "O(n)"
+space = "O(1) besides the answer"
+mistakes = ["Forgetting the last run", "Writing \"a->a\" for a single number"]
+py = '''
+def summarise_runs(nums):
+    out, i = [], 0
+    while i < len(nums):
+        j = i
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        out.append(str(nums[i]) if i == j else f"{nums[i]}->{nums[j]}")
+        i = j + 1
+    return out
+'''
+java = '''
+    public List<String> summariseRuns(int[] nums) {
+        List<String> out = new ArrayList<>();
+        int i = 0;
+        while (i < nums.length) {
+            int j = i;
+            while (j + 1 < nums.length && nums[j + 1] == nums[j] + 1) j++;
+            out.add(i == j ? String.valueOf(nums[i]) : nums[i] + "->" + nums[j]);
+            i = j + 1;
+        }
+        return out;
+    }
+'''

@@ -1,0 +1,601 @@
+# Important 150: Linked Lists. Lists are written as JSON arrays; the judge builds the ListNode chain.
+topic = "linked-lists"
+
+[[problem]]
+id = "flip-the-chain"
+title = "Flip the chain"
+level = "Easy"
+pattern = "Three pointers"
+lesson = "linked-list"
+sim = "linked-list"
+story = "Reverse a singly linked list and return its new head."
+why = "1 → 2 → 3 becomes 3 → 2 → 1."
+rules = ["0 ≤ length ≤ 5000"]
+sig = "ListNode flipTheChain(ListNode head)"
+tests = [
+  '[[1, 2, 3, 4, 5]] -> [5, 4, 3, 2, 1]',
+  '[[1, 2]] -> [2, 1]',
+  '[[]] -> []',
+  '[[7]] -> [7]',
+  '[[1, 1, 2]] -> [2, 1, 1]',
+]
+hints = ["Walk the list once, turning each arrow around.", "Before you change cur.next, save it, or you lose the rest of the list.", "Keep prev (the reversed part) and cur (the rest)."]
+natural = "Copy the values into a list, reverse it, and build a new chain: O(n) extra memory."
+idea = "Turn each node's next pointer back toward the node before it, one node at a time."
+steps = ["prev = None, cur = head.", "While cur: nxt = cur.next; cur.next = prev; prev = cur; cur = nxt.", "Return prev."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Losing the rest of the list by not saving next", "Returning head (now the last node)"]
+py = '''
+def flip_the_chain(head):
+    prev, cur = None, head
+    while cur:
+        nxt = cur.next
+        cur.next = prev
+        prev, cur = cur, nxt
+    return prev
+'''
+java = '''
+    public ListNode flipTheChain(ListNode head) {
+        ListNode prev = null, cur = head;
+        while (cur != null) {
+            ListNode nxt = cur.next;
+            cur.next = prev;
+            prev = cur;
+            cur = nxt;
+        }
+        return prev;
+    }
+'''
+
+[[problem]]
+id = "zip-sorted-chains"
+title = "Zip two sorted chains"
+level = "Easy"
+pattern = "Dummy head and a tail pointer"
+lesson = "merge-sort"
+story = "Two linked lists are sorted ascending. Merge them into one sorted list by relinking their nodes, and return its head."
+why = "Take the smaller front node each time: 1, 1, 2, 3, 4, 4."
+rules = ["0 ≤ each length ≤ 50"]
+sig = "ListNode zipSortedChains(ListNode a, ListNode b)"
+tests = [
+  '[[1, 2, 4], [1, 3, 4]] -> [1, 1, 2, 3, 4, 4]',
+  '[[], [0]] -> [0]',
+  '[[], []] -> []',
+  '[[5], [1, 2, 3]] -> [1, 2, 3, 5]',
+  '[[1, 5, 9], [2, 6]] -> [1, 2, 5, 6, 9]',
+]
+hints = ["A dummy node in front of the answer avoids special cases for the first node.", "Keep a tail pointer to the last node of the answer.", "Attach the smaller front node, move on; when one list runs out, attach the rest of the other."]
+natural = "Copy all values into a list, sort them, and build a new chain: O((m + n) log(m + n))."
+idea = "Exactly the merge step of merge sort, done by relinking nodes."
+steps = ["dummy = tail = ListNode().", "While a and b: attach the smaller, advance it, advance tail.", "tail.next = a or b; return dummy.next."]
+time = "O(m + n)"
+space = "O(1)"
+mistakes = ["Forgetting the leftover nodes", "Returning dummy instead of dummy.next"]
+py = '''
+def zip_sorted_chains(a, b):
+    dummy = tail = ListNode()
+    while a and b:
+        if a.val <= b.val:
+            tail.next, a = a, a.next
+        else:
+            tail.next, b = b, b.next
+        tail = tail.next
+    tail.next = a or b
+    return dummy.next
+'''
+java = '''
+    public ListNode zipSortedChains(ListNode a, ListNode b) {
+        ListNode dummy = new ListNode(), tail = dummy;
+        while (a != null && b != null) {
+            if (a.val <= b.val) { tail.next = a; a = a.next; }
+            else { tail.next = b; b = b.next; }
+            tail = tail.next;
+        }
+        tail.next = a != null ? a : b;
+        return dummy.next;
+    }
+'''
+
+[[problem]]
+id = "middle-link"
+title = "The middle link"
+level = "Easy"
+pattern = "Slow and fast pointers"
+lesson = "linked-list"
+story = "Return the middle node of the list (the judge shows the list from that node on). With two middle nodes, return the second."
+why = "The list has 6 nodes; the middles are 3 and 4, so return 4."
+rules = ["1 ≤ length ≤ 100"]
+sig = "ListNode middleLink(ListNode head)"
+tests = [
+  '[[1, 2, 3, 4, 5]] -> [3, 4, 5]',
+  '[[1, 2, 3, 4, 5, 6]] -> [4, 5, 6]',
+  '[[1]] -> [1]',
+  '[[1, 2]] -> [2]',
+  '[[9, 8, 7]] -> [8, 7]',
+]
+hints = ["Counting the nodes first takes two passes.", "Move one pointer one step and another two steps at a time.", "When the fast one reaches the end, the slow one is in the middle."]
+natural = "Count the nodes, then walk n // 2 steps: two passes."
+idea = "The fast pointer covers twice the distance, so when it finishes, the slow pointer has covered half."
+steps = ["slow = fast = head.", "While fast and fast.next: slow = slow.next; fast = fast.next.next.", "Return slow."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Checking only fast.next (crashes when fast is None)", "Returning the first middle when the problem asks for the second"]
+py = '''
+def middle_link(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+    return slow
+'''
+java = '''
+    public ListNode middleLink(ListNode head) {
+        ListNode slow = head, fast = head;
+        while (fast != null && fast.next != null) {
+            slow = slow.next;
+            fast = fast.next.next;
+        }
+        return slow;
+    }
+'''
+
+[[problem]]
+id = "drop-kth-from-end"
+title = "Drop the k-th from the end"
+level = "Medium"
+pattern = "Two pointers k apart"
+lesson = "linked-list"
+story = "Remove the k-th node counted from the end of the list (k = 1 is the last node) and return the head, in one pass."
+why = "The 2nd from the end of 1 → 2 → 3 → 4 → 5 is 4."
+rules = ["1 ≤ length ≤ 30", "1 ≤ k ≤ length"]
+sig = "ListNode dropKthFromEnd(ListNode head, int k)"
+tests = [
+  '[[1, 2, 3, 4, 5], 2] -> [1, 2, 3, 5]',
+  '[[1], 1] -> []',
+  '[[1, 2], 1] -> [1]',
+  '[[1, 2], 2] -> [2]',
+  '[[1, 2, 3], 3] -> [2, 3]',
+]
+hints = ["If one pointer is k nodes ahead of another, when the first hits the end the second is k from the end.", "Start both at a dummy node before head, so removing the head is not a special case.", "Move the leader k + 1 steps first, then both together; the follower stops just before the node to remove."]
+natural = "Count the length, then walk to node length − k: two passes."
+idea = "Keep a gap of k + 1 nodes between two pointers starting at a dummy node. When the leader runs off the end, the follower is just before the node to drop."
+steps = ["dummy.next = head; lead = follow = dummy.", "Move lead k + 1 steps.", "Move both until lead is None; follow.next = follow.next.next; return dummy.next."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Not handling removal of the head (the dummy fixes it)", "Off-by-one in the gap"]
+py = '''
+def drop_kth_from_end(head, k):
+    dummy = ListNode(0, head)
+    lead = follow = dummy
+    for _ in range(k + 1):
+        lead = lead.next
+    while lead:
+        lead = lead.next
+        follow = follow.next
+    follow.next = follow.next.next
+    return dummy.next
+'''
+java = '''
+    public ListNode dropKthFromEnd(ListNode head, int k) {
+        ListNode dummy = new ListNode(0, head), lead = dummy, follow = dummy;
+        for (int i = 0; i <= k; i++) lead = lead.next;
+        while (lead != null) { lead = lead.next; follow = follow.next; }
+        follow.next = follow.next.next;
+        return dummy.next;
+    }
+'''
+
+[[problem]]
+id = "dedupe-sorted-chain"
+title = "Remove repeats from a sorted chain"
+level = "Easy"
+pattern = "Skip equal neighbours"
+lesson = "linked-list"
+story = "The list is sorted. Remove repeated values so each value appears once, and return the head."
+why = "The repeated 1 and 3 are dropped."
+rules = ["0 ≤ length ≤ 300", "Sorted ascending"]
+sig = "ListNode dedupeSortedChain(ListNode head)"
+tests = [
+  '[[1, 1, 2, 3, 3]] -> [1, 2, 3]',
+  '[[1, 1, 1]] -> [1]',
+  '[[]] -> []',
+  '[[1, 2, 3]] -> [1, 2, 3]',
+  '[[-1, 0, 0, 0, 4, 4]] -> [-1, 0, 4]',
+]
+hints = ["Sorted means repeats sit next to each other.", "If the next node has the same value, unlink it.", "Only move forward when the next value is different."]
+natural = "Collect the distinct values in a set and build a new chain: extra memory, and the set loses nothing but costs space."
+idea = "Repeats are neighbours, so skipping a next node with the same value removes them in one pass."
+steps = ["cur = head.", "While cur and cur.next: if cur.next.val == cur.val, cur.next = cur.next.next; else cur = cur.next.", "Return head."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Moving cur forward after unlinking (misses a third copy)", "Not checking cur.next before reading its value"]
+py = '''
+def dedupe_sorted_chain(head):
+    cur = head
+    while cur and cur.next:
+        if cur.next.val == cur.val:
+            cur.next = cur.next.next
+        else:
+            cur = cur.next
+    return head
+'''
+java = '''
+    public ListNode dedupeSortedChain(ListNode head) {
+        ListNode cur = head;
+        while (cur != null && cur.next != null) {
+            if (cur.next.val == cur.val) cur.next = cur.next.next;
+            else cur = cur.next;
+        }
+        return head;
+    }
+'''
+
+[[problem]]
+id = "add-digit-chains"
+title = "Add two numbers stored backwards"
+level = "Medium"
+pattern = "Carry while walking both lists"
+lesson = "linked-list"
+story = "Two non-negative numbers are stored as linked lists of digits with the ones digit first. Return their sum in the same form."
+why = "342 + 465 = 807, stored as 7 → 0 → 8."
+rules = ["1 ≤ each length ≤ 100", "No leading zeros except the number 0"]
+sig = "ListNode addDigitChains(ListNode a, ListNode b)"
+tests = [
+  '[[2, 4, 3], [5, 6, 4]] -> [7, 0, 8]',
+  '[[0], [0]] -> [0]',
+  '[[9, 9, 9, 9], [9, 9]] -> [8, 9, 0, 0, 1]',
+  '[[1], [9, 9]] -> [0, 0, 1]',
+  '[[5], [5]] -> [0, 1]',
+]
+hints = ["The ones digits come first, which is exactly the order you add in.", "Add digit by digit with a carry.", "Continue while either list has digits or the carry is not 0."]
+natural = "Turn both lists into integers, add, and turn the sum back: in Java the numbers overflow."
+idea = "Column addition in the order the digits are stored."
+steps = ["dummy, tail, carry = 0.", "While a or b or carry: total = carry + digits; append total % 10; carry = total // 10.", "Return dummy.next."]
+time = "O(max(m, n))"
+space = "O(max(m, n)) for the answer"
+mistakes = ["Dropping the last carry", "Stopping when the shorter list ends"]
+py = '''
+def add_digit_chains(a, b):
+    dummy = tail = ListNode()
+    carry = 0
+    while a or b or carry:
+        total = carry + (a.val if a else 0) + (b.val if b else 0)
+        tail.next = ListNode(total % 10)
+        tail = tail.next
+        carry = total // 10
+        a = a.next if a else None
+        b = b.next if b else None
+    return dummy.next
+'''
+java = '''
+    public ListNode addDigitChains(ListNode a, ListNode b) {
+        ListNode dummy = new ListNode(), tail = dummy;
+        int carry = 0;
+        while (a != null || b != null || carry > 0) {
+            int total = carry + (a != null ? a.val : 0) + (b != null ? b.val : 0);
+            tail.next = new ListNode(total % 10);
+            tail = tail.next;
+            carry = total / 10;
+            if (a != null) a = a.next;
+            if (b != null) b = b.next;
+        }
+        return dummy.next;
+    }
+'''
+
+[[problem]]
+id = "weave-ends"
+title = "Weave the ends together"
+level = "Medium"
+pattern = "Middle, reverse, merge"
+lesson = "linked-list"
+story = "Reorder the list L0 → L1 → … → Ln into L0 → Ln → L1 → Ln−1 → L2 → … by relinking nodes in place. The judge reads the list from the original head."
+why = "1 2 3 4 becomes 1 4 2 3."
+rules = ["1 ≤ length ≤ 5 × 10⁴", "Change the links in place; the function returns nothing"]
+sig = "void weaveEnds(ListNode head)"
+tests = [
+  '[[1, 2, 3, 4]] -> [1, 4, 2, 3]',
+  '[[1, 2, 3, 4, 5]] -> [1, 5, 2, 4, 3]',
+  '[[1]] -> [1]',
+  '[[1, 2]] -> [1, 2]',
+  '[[1, 2, 3]] -> [1, 3, 2]',
+]
+hints = ["The second half is needed backwards.", "Find the middle with slow and fast pointers and cut the list there.", "Reverse the second half, then alternate nodes from the two halves."]
+natural = "Put the nodes in an array and relink them by index: O(n) extra memory."
+idea = "Split at the middle, reverse the back half, and zip the halves together. Three linear passes, no extra memory."
+steps = ["Find the middle (slow ends at the last node of the first half).", "second = reverse(slow.next); slow.next = None.", "Alternate: a.next = b, b.next = old a.next, and advance both."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Not cutting the first half, creating a cycle", "Picking the wrong middle for even lengths"]
+py = '''
+def weave_ends(head):
+    slow = fast = head
+    while fast.next and fast.next.next:
+        slow = slow.next
+        fast = fast.next.next
+    prev, cur = None, slow.next
+    slow.next = None
+    while cur:
+        cur.next, prev, cur = prev, cur, cur.next
+    a, b = head, prev
+    while b:
+        a_next, b_next = a.next, b.next
+        a.next = b
+        b.next = a_next
+        a, b = a_next, b_next
+'''
+java = '''
+    public void weaveEnds(ListNode head) {
+        ListNode slow = head, fast = head;
+        while (fast.next != null && fast.next.next != null) { slow = slow.next; fast = fast.next.next; }
+        ListNode prev = null, cur = slow.next;
+        slow.next = null;
+        while (cur != null) { ListNode nxt = cur.next; cur.next = prev; prev = cur; cur = nxt; }
+        ListNode a = head, b = prev;
+        while (b != null) {
+            ListNode an = a.next, bn = b.next;
+            a.next = b;
+            b.next = an;
+            a = an;
+            b = bn;
+        }
+    }
+'''
+
+[[problem]]
+id = "turn-the-chain"
+title = "Rotate the chain"
+level = "Medium"
+pattern = "Close into a ring, then cut"
+lesson = "linked-list"
+story = "Rotate the list to the right by k places: the last k nodes move to the front, in order. k may be larger than the length."
+why = "Rotating by 2 brings 4 and 5 to the front."
+rules = ["0 ≤ length ≤ 500", "0 ≤ k ≤ 2 × 10⁹"]
+sig = "ListNode turnTheChain(ListNode head, int k)"
+tests = [
+  '[[1, 2, 3, 4, 5], 2] -> [4, 5, 1, 2, 3]',
+  '[[0, 1, 2], 4] -> [2, 0, 1]',
+  '[[], 3] -> []',
+  '[[1], 99] -> [1]',
+  '[[1, 2], 2] -> [1, 2]',
+  '[[1, 2, 3], 1] -> [3, 1, 2]',
+]
+hints = ["Rotating by the length changes nothing, so use k % length.", "Link the tail back to the head to make a ring.", "Walk length − k steps from the old head; the node there is the new tail. Break the ring after it."]
+natural = "Move the last node to the front k times: O(n·k), hopeless for k = 2 × 10⁹."
+idea = "Only k % n matters. Close the list into a ring and cut it at the right place."
+steps = ["Find the length n and the tail; if n is 0 return head.", "k %= n; if k == 0 return head.", "tail.next = head; walk n − k − 1 steps from head to the new tail; new head = new tail.next; new tail.next = None."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Not reducing k mod n", "Forgetting the empty list"]
+py = '''
+def turn_the_chain(head, k):
+    if not head:
+        return head
+    n, tail = 1, head
+    while tail.next:
+        tail = tail.next
+        n += 1
+    k %= n
+    if k == 0:
+        return head
+    tail.next = head
+    new_tail = head
+    for _ in range(n - k - 1):
+        new_tail = new_tail.next
+    new_head = new_tail.next
+    new_tail.next = None
+    return new_head
+'''
+java = '''
+    public ListNode turnTheChain(ListNode head, int k) {
+        if (head == null) return head;
+        int n = 1;
+        ListNode tail = head;
+        while (tail.next != null) { tail = tail.next; n++; }
+        k %= n;
+        if (k == 0) return head;
+        tail.next = head;
+        ListNode newTail = head;
+        for (int i = 0; i < n - k - 1; i++) newTail = newTail.next;
+        ListNode newHead = newTail.next;
+        newTail.next = null;
+        return newHead;
+    }
+'''
+
+[[problem]]
+id = "split-around-x"
+title = "Split around a value"
+level = "Medium"
+pattern = "Two dummy lists"
+lesson = "linked-list"
+story = "Rearrange the list so every node with a value less than x comes before every node with a value of x or more. Keep the original order inside each of the two groups."
+why = "Less than 3: 1, 2, 2. The rest: 4, 3, 5."
+rules = ["0 ≤ length ≤ 200"]
+sig = "ListNode splitAroundX(ListNode head, int x)"
+tests = [
+  '[[1, 4, 3, 2, 5, 2], 3] -> [1, 2, 2, 4, 3, 5]',
+  '[[2, 1], 2] -> [1, 2]',
+  '[[], 0] -> []',
+  '[[5, 6, 7], 1] -> [5, 6, 7]',
+  '[[1, 2, 3], 10] -> [1, 2, 3]',
+]
+hints = ["Build two separate lists as you walk: small and big.", "Dummy heads make appending easy.", "Join the end of small to the start of big, and end big with None."]
+natural = "Copy values into two arrays and build a new list: extra memory."
+idea = "One pass deals each node into one of two chains, keeping order; then the chains are joined."
+steps = ["small and big dummy heads with tails.", "For each node: append it to small if val < x, else to big.", "big_tail.next = None; small_tail.next = big.next; return small.next."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Forgetting big_tail.next = None (leaves a cycle)", "Swapping values instead of relinking, which loses the order"]
+py = '''
+def split_around_x(head, x):
+    small = s_tail = ListNode()
+    big = b_tail = ListNode()
+    while head:
+        if head.val < x:
+            s_tail.next = head
+            s_tail = head
+        else:
+            b_tail.next = head
+            b_tail = head
+        head = head.next
+    b_tail.next = None
+    s_tail.next = big.next
+    return small.next
+'''
+java = '''
+    public ListNode splitAroundX(ListNode head, int x) {
+        ListNode small = new ListNode(), big = new ListNode(), s = small, b = big;
+        while (head != null) {
+            if (head.val < x) { s.next = head; s = head; }
+            else { b.next = head; b = head; }
+            head = head.next;
+        }
+        b.next = null;
+        s.next = big.next;
+        return small.next;
+    }
+'''
+
+[[problem]]
+id = "flip-a-section"
+title = "Flip a section of the chain"
+level = "Medium"
+pattern = "Reverse in place between two positions"
+lesson = "linked-list"
+story = "Reverse the nodes from position left to position right (counting from 1), in one pass, and return the head."
+why = "Positions 2 to 4 hold 2, 3, 4, which become 4, 3, 2."
+rules = ["1 ≤ length ≤ 500", "1 ≤ left ≤ right ≤ length"]
+sig = "ListNode flipASection(ListNode head, int left, int right)"
+tests = [
+  '[[1, 2, 3, 4, 5], 2, 4] -> [1, 4, 3, 2, 5]',
+  '[[5], 1, 1] -> [5]',
+  '[[1, 2, 3], 1, 3] -> [3, 2, 1]',
+  '[[1, 2, 3], 1, 2] -> [2, 1, 3]',
+  '[[1, 2, 3, 4], 3, 4] -> [1, 2, 4, 3]',
+]
+hints = ["Use a dummy node so left = 1 needs no special case.", "Walk to the node just before position left.", "Then repeatedly move the node after the section's first node to the front of the section."]
+natural = "Copy the section's values, reverse them, and write them back: extra memory and two passes."
+idea = "Stand before the section. right − left times, take the node right after the section's original first node and move it to the front of the section."
+steps = ["dummy.next = head; before = dummy; walk left − 1 steps.", "first = before.next. Repeat right − left times: move = first.next; first.next = move.next; move.next = before.next; before.next = move.", "Return dummy.next."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Losing the part after the section", "Special-casing left = 1 instead of using a dummy"]
+py = '''
+def flip_a_section(head, left, right):
+    dummy = ListNode(0, head)
+    before = dummy
+    for _ in range(left - 1):
+        before = before.next
+    first = before.next
+    for _ in range(right - left):
+        move = first.next
+        first.next = move.next
+        move.next = before.next
+        before.next = move
+    return dummy.next
+'''
+java = '''
+    public ListNode flipASection(ListNode head, int left, int right) {
+        ListNode dummy = new ListNode(0, head), before = dummy;
+        for (int i = 1; i < left; i++) before = before.next;
+        ListNode first = before.next;
+        for (int i = 0; i < right - left; i++) {
+            ListNode move = first.next;
+            first.next = move.next;
+            move.next = before.next;
+            before.next = move;
+        }
+        return dummy.next;
+    }
+'''
+
+[[problem]]
+id = "recent-cache"
+title = "A cache that forgets the oldest"
+level = "Medium"
+kind = "design"
+pattern = "Hash map plus doubly linked list"
+lesson = "linked-list"
+story = "Build a cache with a fixed capacity. get(key) returns the value or −1. put(key, value) adds or updates a key. Reading or writing a key makes it the most recently used. When a put would go over capacity, first remove the least recently used key. Both operations must be O(1)."
+why = "After get(1), key 2 is the least recently used, so putting 3 removes 2."
+rules = ["1 ≤ capacity ≤ 3000", "Up to 2 × 10⁵ operations"]
+cls = "RecentCache"
+methods = ["RecentCache(int capacity)", "int get(int key)", "void put(int key, int value)"]
+tests = [
+  '[["RecentCache", "put", "put", "get", "put", "get", "put", "get", "get", "get"], [[2], [1, 1], [2, 2], [1], [3, 3], [2], [4, 4], [1], [3], [4]]] -> [null, null, null, 1, null, -1, null, -1, 3, 4]',
+  '[["RecentCache", "put", "get", "put", "get", "get"], [[1], [2, 1], [2], [3, 2], [2], [3]]] -> [null, null, 1, null, -1, 2]',
+  '[["RecentCache", "get"], [[1], [5]]] -> [null, -1]',
+  '[["RecentCache", "put", "put", "put", "get"], [[2], [1, 1], [1, 9], [2, 2], [1]]] -> [null, null, null, null, 9]',
+  '[["RecentCache", "put", "put", "get", "put", "get", "get"], [[2], [1, 1], [2, 2], [2], [3, 3], [1], [2]]] -> [null, null, null, 2, null, -1, 2]',
+]
+hints = ["A dictionary finds a key in O(1) but does not know which key is oldest.", "A doubly linked list ordered by use can move a node to the front and drop the last node in O(1).", "Keep both: the dictionary maps each key to its node in the list. (Python's OrderedDict is exactly this.)"]
+natural = "Store a timestamp per key and scan for the oldest on eviction: O(n) per put."
+idea = "Pair a hash map (key → node) with a doubly linked list in use order. Touching a key moves its node to the front; evicting removes the node at the back."
+steps = ["get: if the key is missing return −1; move it to the front; return its value.", "put: update or insert, move to the front; if over capacity, drop the back node and its key.", "Sentinel head and tail nodes avoid empty-list special cases."]
+time = "O(1) per operation"
+space = "O(capacity)"
+mistakes = ["Forgetting that get also counts as a use", "Evicting before checking whether the key already exists"]
+py = '''
+from collections import OrderedDict
+
+
+class RecentCache:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.items = OrderedDict()
+
+    def get(self, key):
+        if key not in self.items:
+            return -1
+        self.items.move_to_end(key)
+        return self.items[key]
+
+    def put(self, key, value):
+        self.items[key] = value
+        self.items.move_to_end(key)
+        if len(self.items) > self.capacity:
+            self.items.popitem(last=False)
+'''
+java = '''
+class RecentCache {
+    private static class Node { int key, value; Node prev, next; }
+    private final int capacity;
+    private final Map<Integer, Node> map = new HashMap<>();
+    private final Node head = new Node(), tail = new Node();
+
+    public RecentCache(int capacity) {
+        this.capacity = capacity;
+        head.next = tail;
+        tail.prev = head;
+    }
+
+    private void unlink(Node n) { n.prev.next = n.next; n.next.prev = n.prev; }
+
+    private void toFront(Node n) { n.next = head.next; n.prev = head; head.next.prev = n; head.next = n; }
+
+    public int get(int key) {
+        Node n = map.get(key);
+        if (n == null) return -1;
+        unlink(n);
+        toFront(n);
+        return n.value;
+    }
+
+    public void put(int key, int value) {
+        Node n = map.get(key);
+        if (n != null) { n.value = value; unlink(n); toFront(n); return; }
+        n = new Node();
+        n.key = key;
+        n.value = value;
+        map.put(key, n);
+        toFront(n);
+        if (map.size() > capacity) {
+            Node old = tail.prev;
+            unlink(old);
+            map.remove(old.key);
+        }
+    }
+}
+'''
