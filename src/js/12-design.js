@@ -74,7 +74,7 @@ window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = set
 /* `code` and **bold** inside content strings */
 function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 function sdProb(){ return sdStore()[sd.id]; }
-function sdStop(){ if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } }
+function sdStop(){ if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } }
 
 function renderDesign(){
   sdStop();
@@ -122,15 +122,17 @@ function sdConceptList(){
 
 function sdOpen(id, sim=0, cat){
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
-  sd.view = 'prob'; sd.id = id; sd.sim = sim; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
+  sd.view = 'prob'; sd.id = id; sd.sim = sim;
+  if(typeof OPS!=='undefined' && OPS[id]) sd.mode = 'op'; else if(sd.mode==='op') sd.mode = 'watch'; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
   store.set('lr.sd.last', id);
   renderDesign();
   const s = $('#sd'); if(s) s.scrollTop = 0;
 }
 
 function sdRenderProb(){
-  const P = sdProb(), root = $('#sd');
-  root.className = 'sd view-prob';
+  const P = sdProb(), root = $('#sd'), hasOp = typeof OPS!=='undefined' && !!OPS[sd.id];
+  if(sd.mode==='op' && !hasOp) sd.mode = 'watch';
+  root.className = 'sd view-prob' + (sd.mode==='op' ? ' sd-opmode' : '');
   const isC = sdIsC(), ready = sdCatalog().filter(c=>sdStore()[c.id]);
   const ri = ready.findIndex(c=>c.id===sd.id), num = sdCatalog().findIndex(c=>c.id===sd.id)+1;
   const stage = isC ? SD_STAGES.find(s=>s.id===P.stage) : null;
@@ -151,9 +153,9 @@ function sdRenderProb(){
   </div>
   <section class="sd-sim" aria-label="Simulation">
     <div class="sd-head"><h1 class="desc-title">${esc(P.title)}</h1><p class="sd-meta">${facts}</p><p class="sd-sum">${sdFmt(P.summary)}</p></div>
-    ${P.play || P.lab ? `<div class="sd-mode" role="tablist" aria-label="Mode"><button role="tab" data-mode="watch" aria-selected="${sd.mode!=='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
-    <div id="sd-playground" class="sd-playground" ${sd.mode==='play' && (P.play || P.lab) ? '' : 'hidden'}></div>
-    <div class="sd-watch-wrap" ${sd.mode==='play' && (P.play || P.lab) ? 'hidden' : ''}>
+    ${P.play || P.lab || hasOp ? `<div class="sd-mode" role="tablist" aria-label="Mode">${hasOp ? `<button role="tab" data-mode="op" aria-selected="${sd.mode==='op'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Operate it</button>` : ''}<button role="tab" data-mode="watch" aria-selected="${sd.mode==='watch'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg>Watch it step by step</button><button role="tab" data-mode="play" aria-selected="${sd.mode==='play'}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Run it yourself</button></div>` : ''}
+    <div id="sd-playground" class="sd-playground" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? '' : 'hidden'}></div>
+    <div class="sd-watch-wrap" ${(sd.mode==='play' && (P.play || P.lab)) || sd.mode==='op' ? 'hidden' : ''}>
     ${chips}
     <div class="lr-stagecard sd-stagecard">
       <div class="sd-canvas" id="sd-canvas"></div>
@@ -184,7 +186,8 @@ function sdRenderProb(){
   $('#sd-play').onclick = ()=> sd.play ? sdPause() : sdPlay();
   root.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=>{ sd.mode = b.dataset.mode; sdStop(); sdRenderProb(); });
   sdGo(sd.k, false);
-  if(sd.mode==='play'){ if(P.lab) labStart(P.lab); else if(P.play) plStart(); }
+  if(sd.mode==='op') opStart(sd.id);
+  else if(sd.mode==='play'){ if(P.lab) labStart(P.lab); else if(P.play) plStart(); }
   sdRenderWalk();
 }
 
@@ -608,7 +611,7 @@ function sdRestart(){ sdPause(); Object.keys(sd.answers).forEach(k=>{ if(k.start
 /* keyboard: arrows step, R restarts */
 function sdKeys(e){
   if(sd.view!=='prob' || e.altKey||e.ctrlKey||e.metaKey) return;
-  if(sd.mode==='play' && (sdProb().play || sdProb().lab)) return;
+  if(sd.mode==='op' || (sd.mode==='play' && (sdProb().play || sdProb().lab))) return;
   if(e.target.closest && e.target.closest('input, textarea, summary')) return;
   if(e.key==='ArrowRight'){ e.preventDefault(); sdPause(); sdGo(sd.k+1, true); }
   else if(e.key==='ArrowLeft'){ e.preventDefault(); $('#sd-bk').click(); }

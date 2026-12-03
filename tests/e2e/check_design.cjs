@@ -59,7 +59,7 @@ const path = require('path');
   });
   await page.click('#home-sd');
   const bad = [];
-  let steps = 0, asked = 0, played = 0, quizzed = 0;
+  let steps = 0, asked = 0, played = 0, quizzed = 0, operated = 0;
   const all = [];
   for (const cat of ['concepts', 'problems']) {
     await page.click(`[data-cat="${cat}"]`);
@@ -72,6 +72,12 @@ const path = require('path');
     if (await page.$('#sd-back')) await page.click('#sd-back');
     await page.click(`[data-cat="${cat}"]`);
     await page.click(`.pset-row[data-sd="${id}"]`);
+    if (await page.$('[data-mode="op"][aria-selected="true"]')) {
+      /* the "Operate it" lab opens first: it must render its rig, controls and guide, then the test walks the steps */
+      if (!(await page.$('#op #op-rig svg')) || !(await page.$('#op-ctl input, #op-ctl button')) || !(await page.$('#op-beat'))) bad.push(`${id}: operate lab did not render`);
+      operated++;
+      await page.click('[data-mode="watch"]');
+    }
     const nScen = (await page.$$('[data-scen]')).length;
     for (let j = 0; j < nScen; j++) {
       await page.click(`[data-scen="${j}"]`);
@@ -133,7 +139,7 @@ const path = require('path');
   }
   await browser.close();
   const nC = all.filter(x => x[0] === 'concepts').length;
-  console.log(`System design: ${nC} concepts and ${ids.length - nC} problems, ${steps} steps, ${asked} guess questions, ${quizzed} quiz answers and ${played} playgrounds checked`);
+  console.log(`System design: ${nC} concepts and ${ids.length - nC} problems, ${steps} steps, ${asked} guess questions, ${quizzed} quiz answers, ${played} playgrounds and ${operated} operate labs checked`);
   if (bad.length || errors.length) {
     console.error([...bad, ...errors].join('\n'));
     process.exit(1);

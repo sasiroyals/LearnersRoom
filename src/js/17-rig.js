@@ -235,7 +235,7 @@ const Rig = {
     R.gW.innerHTML = o.edges.map(([a,b])=>{ const A = R.byId[a], B = R.byId[b]; if(!A || !B) return '';
       return `<g class="rig-w" data-e="${a}>${b}"><path class="rig-w-base" d="${Rig.path(A,B)}"/><path class="rig-w-flow" d="${Rig.path(A,B)}"/><text class="rig-w-t" text-anchor="middle"></text></g>`; }).join('');
     R.gN.innerHTML = o.nodes.map(n=> Rig.nodeSvg(n, o)).join('');
-    R.gW.querySelectorAll('.rig-w').forEach(g=>{ const p = g.querySelector('.rig-w-base'), L = p.getTotalLength(), m = p.getPointAtLength(L/2);
+    R.gW.querySelectorAll('.rig-w').forEach(g=>{ const p = g.querySelector('.rig-w-base'), L = p.getTotalLength(), m = p.getPointAtLength(L*.6);
       const t = g.querySelector('.rig-w-t'); t.setAttribute('x', m.x); t.setAttribute('y', m.y - 7); g._p = p; g._L = L; });
     R.wires = {}; R.gW.querySelectorAll('.rig-w').forEach(g=> R.wires[g.dataset.e] = g);
     R.gN.querySelectorAll('.rig-n').forEach(g=>{
