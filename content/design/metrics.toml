@@ -351,3 +351,36 @@ expect = "Batching and buffering, compression and rollups with numbers, alert ev
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers high-cardinality defences, multi-tenant isolation, monitoring the monitoring, and long-term storage on object storage."
+
+[arch]
+solves = "Agents batch numbers and send them to an ingest service, which writes them into a **metrics stream**; a time-series database stores them for dashboards, and an alert evaluator reads the stream directly. Storage, alerts and queries each scale on their own."
+takeaways = [
+  "It is a **write-heavy firehose**: batch on the agent, buffer in a stream, store in a time-series DB.",
+  "Downsample and expire old data to keep a year of history affordable.",
+  "Alert from the stream, not from the database, so alerts do not wait for storage.",
+  "Make sure the alerting path fails loudly, because silent monitoring is the worst failure.",
+]
+
+[[arch.risk]]
+node = "tsdb"
+kind = "bottleneck"
+what = "Hundreds of thousands of points arrive every second."
+then = "Use a time-series database with compression, and **downsample** old data to one point per minute or hour."
+
+[[arch.risk]]
+node = "query"
+kind = "bottleneck"
+what = "Dashboards asking for a month of data would scan billions of raw points."
+then = "Answer long ranges from downsampled data, chosen automatically from the time range."
+
+[[arch.risk]]
+node = "tsdb"
+kind = "failure"
+what = "The time-series DB slows down or is unavailable."
+then = "The stream buffers incoming metrics, so nothing is lost; the DB catches up when it recovers."
+
+[[arch.risk]]
+node = "alert"
+kind = "failure"
+what = "The alert evaluator stops while something is breaking."
+then = "Run evaluators in pairs and alert on missing data too, so silence itself raises an alarm."

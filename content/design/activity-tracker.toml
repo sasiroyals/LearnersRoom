@@ -335,3 +335,36 @@ expect = "Offline recording with upload at the end, blob storage for tracks, sor
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers GPS cleaning and fraud (cars posing as bikes), privacy zones around homes, segment matching at scale, and live tracking as an extension."
+
+[arch]
+solves = "The phone records GPS points locally and **uploads the whole activity once** when it ends; the activity service stores the track in object storage and the summary in the database, and updates **sorted-set leaderboards**. Losing signal mid-run loses nothing."
+takeaways = [
+  "Let the **phone do the work offline** and upload once at the end.",
+  "Tracks go to object storage; summaries and leaderboards are separate, small and fast.",
+  "Sorted sets make leaderboards cheap to update and to read.",
+  "Uploads must be idempotent so a retry never creates a duplicate run.",
+]
+
+[[arch.risk]]
+node = "lb"
+kind = "bottleneck"
+what = "Everyone checks the weekly leaderboard, often at the same times."
+then = "Keep leaderboards as **sorted sets** in memory, so adding a score and reading the top 100 are both fast."
+
+[[arch.risk]]
+node = "store"
+kind = "bottleneck"
+what = "GPS tracks are large and pile up quickly."
+then = "Store compressed tracks in object storage and keep only summaries (distance, time, pace) in the database."
+
+[[arch.risk]]
+node = "phone"
+kind = "failure"
+what = "The phone loses signal or the app is closed mid-run."
+then = "Points are saved on the phone first; the upload is retried until the server confirms it, with an activity ID so retries are not counted twice."
+
+[[arch.risk]]
+node = "lb"
+kind = "failure"
+what = "The leaderboard cache is lost."
+then = "Rebuild it from activity summaries in the database; it is a derived copy, not the source of truth."

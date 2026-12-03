@@ -2,9 +2,9 @@
    A problem's [play] section lists request flows (paths through the diagram), optional per-box settings and goals.
    Every tick the model works out each box's load, how busy it is, the latency it adds and the requests it drops,
    then the diagram, the live charts and the goals update. */
-const PL_CAP = {client:1e9, ext:1e9, cdn:1e6, lb:50000, gateway:20000, service:3000, worker:1000, cache:80000, db:4000, queue:20000, stream:50000, store:5000, search:3000};
-const PL_MS  = {client:0, ext:60, cdn:1, lb:1, gateway:1, service:2, worker:5, cache:1, db:5, queue:3, stream:3, store:30, search:20};
-const PL_COST = {client:0, ext:0, cdn:400, lb:200, gateway:150, service:120, worker:120, cache:300, db:900, queue:150, stream:400, store:100, search:600};
+const PL_CAP = {client:1e9, ext:1e9, cdn:1e6, lb:50000, gateway:20000, service:3000, worker:1000, cache:80000, db:4000, queue:20000, stream:50000, store:5000, search:3000, dns:50000};
+const PL_MS  = {client:0, ext:60, cdn:1, lb:1, gateway:1, service:2, worker:5, cache:1, db:5, queue:3, stream:3, store:30, search:20, dns:2};
+const PL_COST = {client:0, ext:0, cdn:400, lb:200, gateway:150, service:120, worker:120, cache:300, db:900, queue:150, stream:400, store:100, search:600, dns:100};
 const PL_TICK = 250, PL_KEEP = 80;
 const pl = { on:false, timer:null, anim:null, rps:0, cache:true, n:{}, killed:false, hist:[], goals:{}, hold:{}, last:null, log:[], sel:null, warned:{} };
 

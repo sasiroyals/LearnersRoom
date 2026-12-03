@@ -109,6 +109,23 @@ step = [
   {from = "q", to = "dlq", msg = "move #881 to DLQ", talk = "Five failures. Parking it.", say = "The **dead-letter queue** holds poison or stuck jobs so they do not retry forever. An alert tells the team.", ms = 5, took = "a write to the queue", stats = {"Result" = "in the dead-letter queue"}},
 ]
 
+[play]
+intro = "The order API answers at once and puts the slow work (emails) on a queue for workers. Push the traffic and watch the workers."
+rps = 1500
+flow = [
+  {name = "Order, then email", share = 1.0, path = ["client", "web", "q", "w", "mail"]},
+]
+node = [
+  {id = "web", n = 2, cap = 3000},
+  {id = "w", n = 2, cap = 500},
+  {id = "mail", ms = 60},
+]
+goal = [
+  {text = "Push traffic until the **Workers** go past 100%.", overload = "w", hold = 2, win = "Workers are the slow part. A queue lets them fall behind without failing the buyer."},
+  {text = "Serve **20,000** requests a second with p95 under **300 ms** and under **1%** errors.", rps = 20000, p95 = 300, err = 1},
+  {text = "At **5,000** a second, **kill a server** and keep errors under **1%**.", rps = 5000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

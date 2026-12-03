@@ -77,7 +77,8 @@ def test_concept(path):
                 if nodes[box]["x"] <= 90 or nodes[box]["x"] >= 820:
                     assert len(v) <= 22, f"{s['id']}: data chip on {box} is too long to fit: {v!r}"
     assert asks >= 4, "at least four guess questions across the chapters"
-    assert "play" in d or d.get("lab") in LABS, "every concept needs a Run it yourself: a [play] playground or a lab"
+    assert "play" in d, "every concept needs live traffic in Run it yourself: a [play] playground"
+    assert "lab" not in d or d["lab"] in LABS, "unknown lab"
     if "play" in d:
         check_play(d["play"], nodes)
 

@@ -391,3 +391,36 @@ expect = "Partitioned stream counting, time buckets for sliding windows, per-par
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers approximate counting (Count-Min Sketch and heavy hitters), late events, skewed partitions for viral videos, and cost of exactness."
+
+[arch]
+solves = "Views go into a **stream**, counters count them in memory per partition and per time window, and each partition's top list is merged into a **top-K cache**. Queries for the last hour, day or month are a quick merge of small lists, never a sort of every video."
+takeaways = [
+  "Count in a **stream, in memory, by partition**; do not write every view to a database.",
+  "Keep counts per time bucket and add buckets to answer sliding windows.",
+  "Use a heap per partition and merge; never sort everything.",
+  "If approximate is fine, say **Count-Min Sketch** to save memory.",
+]
+
+[[arch.risk]]
+node = "counter"
+kind = "bottleneck"
+what = "800,000 views a second all need counting."
+then = "Partition the stream by video ID so each counter handles a slice, and flush counts in batches."
+
+[[arch.risk]]
+node = "query"
+kind = "bottleneck"
+what = "Sorting every video to answer a top-100 query would be far too slow."
+then = "Each partition keeps its own **top list with a heap**; the query merges a few small lists."
+
+[[arch.risk]]
+node = "counter"
+kind = "failure"
+what = "A stream counter crashes and loses its in-memory counts."
+then = "It restarts from its last checkpoint in the stream and recounts the views since then."
+
+[[arch.risk]]
+node = "topk"
+kind = "failure"
+what = "The top-K cache is lost."
+then = "Rebuild it from the window counts store; the trending page shows the last good list meanwhile."

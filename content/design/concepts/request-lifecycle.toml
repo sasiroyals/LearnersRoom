@@ -136,6 +136,26 @@ step = [
   {from = "client", to = "client", msg = "lay out and paint", talk = "Everything is here. Measure, lay out, paint. Done.", say = "The browser works out where everything goes and draws it. Asha sees the blue mug.", ms = 30, took = "laying out and painting the page", data = {client = "page on screen"}, stats = {"Page" = "on screen"}},
 ]
 
+[play]
+intro = "Every page load: find the address, ask our servers for the HTML (cache first, database on a miss), and fetch the images from a CDN. Push the traffic, then switch the cache off."
+rps = 3000
+flow = [
+  {name = "Find the address", share = 0.1, path = ["client", "dns"]},
+  {name = "Ask for the page", share = 0.4, path = ["client", "lb", "web", "cache", "db"], cache = "cache", hit = 0.9},
+  {name = "Images, CSS, JS", share = 0.5, path = ["client", "cdn"]},
+]
+node = [
+  {id = "dns", cap = 200000, ms = 5},
+  {id = "web", n = 2, cap = 3000},
+  {id = "db", cap = 3000},
+  {id = "cdn", cap = 1000000},
+]
+goal = [
+  {text = "Switch the **cache off** and push the **Database** past 100%.", cache = false, overload = "db", hold = 2, win = "Without the cache every page reads the database."},
+  {text = "Serve **30,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 30000, p95 = 150, err = 1, cache = true},
+  {text = "At **10,000** a second, **kill a server** and keep errors under **1%**.", rps = 10000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

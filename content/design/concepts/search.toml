@@ -99,6 +99,24 @@ step = [
   {from = "client", to = "api", msg = "search again", talk = "Search for my edit.", say = "Within about a second, search sees the change.", ms = 20, took = "half a round trip"},
 ]
 
+[play]
+intro = "Searches go to the search index; new posts are saved and copied into the index through a change stream. Push the traffic and find the limit."
+rps = 2000
+flow = [
+  {name = "Search", share = 0.9, path = ["client", "api", "es"]},
+  {name = "New post", share = 0.1, path = ["client", "api", "db", "cdc", "es"]},
+]
+node = [
+  {id = "api", n = 2, cap = 3000},
+  {id = "es", cap = 3000},
+  {id = "db", cap = 4000},
+]
+goal = [
+  {text = "Push traffic until the **Search index** goes past 100%.", overload = "es", hold = 2, win = "Searches are most of the work. Add index replicas to serve more."},
+  {text = "Serve **20,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 20000, p95 = 150, err = 1},
+  {text = "At **8,000** a second, **kill a server** and keep errors under **1%**.", rps = 8000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

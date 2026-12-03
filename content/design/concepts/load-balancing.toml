@@ -133,6 +133,27 @@ step = [
   {from = "c", to = "lb", msg = "Asha's orders", talk = "Here are Asha's orders.", say = "C answers as if it had been talking to Asha all along."},
 ]
 
+[play]
+intro = "Users reach one load balancer, which shares requests across three servers that keep logins in a shared session store."
+rps = 3000
+flow = [
+  {name = "To server A", share = 0.34, path = ["client", "lb", "a", "sess"]},
+  {name = "To server B", share = 0.33, path = ["client", "lb", "b", "sess"]},
+  {name = "To server C", share = 0.33, path = ["client", "lb", "c", "sess"]},
+]
+node = [
+  {id = "lb", cap = 50000},
+  {id = "a", cap = 2000},
+  {id = "b", cap = 2000},
+  {id = "c", cap = 2000},
+  {id = "sess", cap = 80000},
+]
+goal = [
+  {text = "Push traffic until **Server A** goes past 100%.", overload = "a", hold = 2, win = "The load balancer shares evenly, so all servers fill up together. That is when you add more."},
+  {text = "Serve **15,000** requests a second with p95 under **120 ms** and under **1%** errors.", rps = 15000, p95 = 120, err = 1},
+  {text = "At **4,000** a second, **kill a server** and keep errors under **1%**.", rps = 4000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

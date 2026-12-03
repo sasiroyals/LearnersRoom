@@ -409,3 +409,36 @@ expect = "Per-domain politeness, retries with visibility timeouts, Bloom filters
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers crawler traps, near-duplicate detection, DNS as a bottleneck, prioritising important pages, and running across regions."
+
+[arch]
+solves = "A pipeline of **queues and workers** fetches pages, stores them, and extracts links back into the frontier. Each stage scales on its own, a per-site queue keeps fetching polite, and anything that fails goes back on a queue instead of being lost."
+takeaways = [
+  "Design it as a **pipeline of queues**: frontier, fetch, store, parse, back to frontier.",
+  "Politeness is a requirement: respect robots.txt and limit requests per domain.",
+  "Avoid duplicates and traps with a seen-URL check (a set or Bloom filter) and a depth limit.",
+  "Every stage can fail and resume, which matters for a crawl that runs for days.",
+]
+
+[[arch.risk]]
+node = "crawler"
+kind = "bottleneck"
+what = "Fetchers spend most of their time waiting on slow websites."
+then = "Run many fetches concurrently per machine and scale fetchers out; cache DNS and robots.txt so each fetch does less work."
+
+[[arch.risk]]
+node = "frontier"
+kind = "bottleneck"
+what = "One busy site could take over the frontier while thousands of others wait."
+then = "Keep **one queue per domain** with a next-allowed time, so fetchers rotate across sites and never hit one too often."
+
+[[arch.risk]]
+node = "web"
+kind = "failure"
+what = "A website times out or returns errors."
+then = "Retry later with exponential backoff, and give up after a few attempts so one bad site cannot block others."
+
+[[arch.risk]]
+node = "parser"
+kind = "failure"
+what = "A parser crashes on a strange page."
+then = "The page is already in the page store and its message goes back on the parse queue; after a few failures it goes to a dead-letter queue for inspection."

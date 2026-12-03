@@ -355,3 +355,36 @@ expect = "Consistent hashing with numbers, replicas and failover, LRU with O(1) 
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers hot keys, thundering herds on expiry, re-sharding without downtime, memory fragmentation, and multi-region caches."
+
+[arch]
+solves = "Each cache node is a hash map with an LRU list for eviction and TTLs for expiry; **consistent hashing** spreads keys across nodes, and replicas take over when a node dies. Gets and sets stay around a millisecond as the cluster grows."
+takeaways = [
+  "Inside one node: a **hash map for lookups plus a linked list for LRU eviction**, both O(1).",
+  "Across nodes: **consistent hashing** so adding a node moves few keys.",
+  "Replicate for availability, and say the trade-off: asynchronous copies can lose the last few writes.",
+  "Name the hot-key problem and a fix for it.",
+]
+
+[[arch.risk]]
+node = "n2"
+kind = "bottleneck"
+what = "One extremely hot key sends most of the traffic to a single node."
+then = "Replicate hot keys to several nodes and read from any of them, or keep a tiny local cache of the hottest keys in the app."
+
+[[arch.risk]]
+node = "app"
+kind = "bottleneck"
+what = "Adding or removing a node could move most keys and cause a flood of misses."
+then = "**Consistent hashing with virtual nodes** moves only about 1/N of the keys when the cluster changes."
+
+[[arch.risk]]
+node = "n2"
+kind = "failure"
+what = "A cache node dies."
+then = "Its replica is promoted using the cluster config, and the app's next lookup goes to the new primary; a few writes since the last copy may be lost."
+
+[[arch.risk]]
+node = "db"
+kind = "failure"
+what = "After a failure, many misses hit the database at once (a stampede)."
+then = "Let only one request refill each missing key while the others wait or get a slightly stale value."

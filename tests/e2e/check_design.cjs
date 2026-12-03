@@ -94,6 +94,9 @@ const path = require('path');
     let isLab = false;
     if (await page.$('[data-mode="play"]') && cat === 'concepts') {
       await page.click('[data-mode="play"]');
+      /* a concept with both opens on live traffic; its experiment (the lab) is the second tab */
+      if (await page.$('[data-run="live"][aria-selected="true"]') && !(await page.$('#pl-rps'))) bad.push(`${id}: Live traffic tab did not start the live simulation`);
+      if (await page.$('[data-run="lab"]')) await page.click('[data-run="lab"]');
       isLab = !!(await page.$('#lab-main'));
       if (isLab) {
         played++;
@@ -102,9 +105,10 @@ const path = require('path');
       }
       await page.click('[data-mode="watch"]');
     }
-    if (!isLab && await page.$('[data-mode="play"]')) {
+    if (await page.$('[data-mode="play"]') && (!isLab || await page.$('[data-run="live"]'))) {
       played++;
       await page.click('[data-mode="play"]');
+      if (await page.$('[data-run="live"]')) await page.click('[data-run="live"]');
       const model = () => page.evaluate(() => { const m = LR_PLAY.model(); return { err: m.err, p95: m.p95, busy: m.busiest }; });
       const slide = v => page.$eval('#pl-rps', (e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, v);
       await slide(0);

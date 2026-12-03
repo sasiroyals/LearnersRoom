@@ -90,6 +90,24 @@ step = [
   {from = "svc", to = "client", msg = "201 welcome", talk = "Welcome!", say = "Still fine here, but at thousands of writes a second the extra work adds up.", ms = 20, took = "half a round trip"},
 ]
 
+[play]
+intro = "Logins look a user up by email. Most requests read; sign-ups write the row and update the index too. Push the traffic and watch the table."
+rps = 2000
+flow = [
+  {name = "Log in (find by email)", share = 0.9, path = ["client", "svc", "db"]},
+  {name = "Sign up (write row and index)", share = 0.1, path = ["client", "svc", "db", "idx"]},
+]
+node = [
+  {id = "svc", n = 2, cap = 3000},
+  {id = "db", cap = 3000},
+  {id = "idx", cap = 4000, ms = 2},
+]
+goal = [
+  {text = "Push traffic until the **users table** goes past 100%.", overload = "db", hold = 2, win = "With an index each login is a quick lookup, but every lookup still lands on the database."},
+  {text = "Serve **20,000** requests a second with p95 under **120 ms** and under **1%** errors.", rps = 20000, p95 = 120, err = 1},
+  {text = "At **8,000** a second, **kill a server** and keep errors under **1%**.", rps = 8000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

@@ -377,3 +377,36 @@ expect = "Per-channel and per-priority isolation, idempotency, backoff with dead
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers provider rate limits and failover between providers, quiet hours across time zones, analytics on opens, and multi-tenant fairness."
+
+[arch]
+solves = "Other services call one notification service, which checks preferences and puts each message on a **queue per channel**; dedicated senders deliver through push and email providers, retry failures and record every delivery. A slow email provider never blocks a push."
+takeaways = [
+  "One shared service, **one queue per channel**, so one slow provider cannot block the others.",
+  "Respect user preferences and quiet hours before anything is queued.",
+  "Retries need an idempotency key and a delivery log, or users get spammed.",
+  "Big campaigns are expanded in batches, not sent in one burst.",
+]
+
+[[arch.risk]]
+node = "api"
+kind = "bottleneck"
+what = "A campaign to 50 million users would flood the service in one call."
+then = "Accept the campaign once, then expand it in batches into the channel queues at a controlled rate."
+
+[[arch.risk]]
+node = "w_email"
+kind = "bottleneck"
+what = "Email providers limit how fast you can send."
+then = "Each channel's senders respect that provider's rate limit; the queue absorbs the rest."
+
+[[arch.risk]]
+node = "mail"
+kind = "failure"
+what = "The email provider is down or slow."
+then = "Only the email queue backs up; senders retry with backoff, and push keeps flowing on its own queue."
+
+[[arch.risk]]
+node = "w_push"
+kind = "failure"
+what = "A sender crashes after sending but before recording it."
+then = "Each notification carries an ID; the delivery log is checked first, so the retry does not send a duplicate."

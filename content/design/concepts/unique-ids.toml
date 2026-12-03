@@ -96,6 +96,24 @@ step = [
   {from = "app2", to = "db", msg = "INSERT id = …8193", talk = "Store it.", say = "Server B's IDs differ in the machine bits, so they can never collide with A's.", ms = 3, took = "an insert at the end of the index", cat = "disk"},
 ]
 
+[play]
+intro = "Two app servers create posts with IDs they make themselves, and save them to the posts database. Push the traffic and see what fills."
+rps = 3000
+flow = [
+  {name = "Posts on server A", share = 0.5, path = ["client", "app1", "db"]},
+  {name = "Posts on server B", share = 0.5, path = ["client", "app2", "db"]},
+]
+node = [
+  {id = "app1", n = 1, cap = 3000},
+  {id = "app2", n = 1, cap = 3000},
+  {id = "db", cap = 4000},
+]
+goal = [
+  {text = "Push traffic until the **Posts database** goes past 100%.", overload = "db", hold = 2, win = "Making IDs on each server costs nothing; storing the posts is the real work."},
+  {text = "Serve **20,000** requests a second with p95 under **120 ms** and under **1%** errors.", rps = 20000, p95 = 120, err = 1},
+  {text = "At **5,000** a second, **kill a server** and keep errors under **1%**.", rps = 5000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
 # ---------- the lesson ----------
 [learn]
 idea = [

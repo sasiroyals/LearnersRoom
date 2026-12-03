@@ -363,3 +363,36 @@ expect = "Pre-computed delivery cells, a short cache for browsing, conditional u
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers split orders, holding stock while the customer pays, regional sharding, and how the cell areas are recomputed safely."
+
+[arch]
+solves = "The availability service finds the warehouses that can reach an address, sums their stock and caches the answer briefly, so browsing is fast. Ordering skips the cache and **reserves real stock in one database transaction**, so customers can never buy what is not there."
+takeaways = [
+  "Split the **read path (browse, cached, can be a few seconds old)** from the **write path (order, transactional, must be exact)**.",
+  "Reserve stock with a conditional update or a row lock inside the order transaction, never by reading then writing.",
+  "Precompute which warehouses serve each area instead of computing travel times per request.",
+  "Say what happens when one order spans two warehouses: split it into two shipments, reserved in one transaction.",
+]
+
+[[arch.risk]]
+node = "inv"
+kind = "bottleneck"
+what = "Every browse sums stock across several warehouses, and browsing far outnumbers ordering."
+then = "Cache availability per area for a few seconds; a slightly stale “in stock” is fine because the order step checks real stock."
+
+[[arch.risk]]
+node = "avail"
+kind = "bottleneck"
+what = "Working out which warehouses can reach an address on every request is expensive travel-time maths."
+then = "Precompute reachable warehouses per small map cell (geohash) and keep the result in the **warehouse map**, refreshed when traffic changes."
+
+[[arch.risk]]
+node = "cache"
+kind = "failure"
+what = "If the availability cache is empty or down, every browse goes to the inventory DB."
+then = "Browsing slows but stays correct; the inventory DB should be sized for a cold cache, and the cache can be refilled lazily."
+
+[[arch.risk]]
+node = "rider"
+kind = "failure"
+what = "The outside dispatch service may be slow or down when an order is placed."
+then = "The order is saved and stock reserved first; the dispatch request is retried from a queue, and the customer sees “finding a rider” instead of an error."

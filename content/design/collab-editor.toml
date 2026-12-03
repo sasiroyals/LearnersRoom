@@ -357,3 +357,36 @@ expect = "OT or CRDT explained with an example, one owner per document, an opera
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers moving documents between servers, offline editing, rich text, very large documents, and comparing OT with CRDTs in depth."
+
+[arch]
+solves = "Browsers send small **operations**, not whole documents, to one document server that orders and transforms them, so every copy ends up identical even when two people type at the same spot. Operations are appended to a log with periodic snapshots, and cursors travel on a separate presence channel."
+takeaways = [
+  "Send **operations, not documents**: each edit is a tiny message like insert(5, \"hi\").",
+  "One server per document orders the operations and transforms concurrent ones (**OT**), or use CRDTs and explain the trade-off.",
+  "Store an operation log plus snapshots so opening a document replays only the last few operations.",
+  "Presence (cursors, who is here) is short-lived and goes through a separate, lossy channel.",
+]
+
+[[arch.risk]]
+node = "doc"
+kind = "bottleneck"
+what = "Every operation for a document goes through one document server."
+then = "Route by document ID so each server owns many documents but each document has one owner; a single document's traffic is small."
+
+[[arch.risk]]
+node = "log"
+kind = "bottleneck"
+what = "Opening an old document would replay a million operations."
+then = "Save a **snapshot** every few hundred operations and replay only what came after it."
+
+[[arch.risk]]
+node = "doc"
+kind = "failure"
+what = "The document server crashes while people are typing."
+then = "Operations are acknowledged only after they are in the log; clients reconnect to the new owner and resend anything unacknowledged."
+
+[[arch.risk]]
+node = "presence"
+kind = "failure"
+what = "The presence store loses data."
+then = "Only cursors disappear for a moment; clients resend their cursor every few seconds, and the document itself is untouched."

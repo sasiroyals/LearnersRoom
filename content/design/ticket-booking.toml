@@ -523,3 +523,36 @@ expect = "TTL holds plus a conditional final write, a waiting room for on-sales,
 [[walk.say.levels]]
 level = "Staff"
 expect = "Also covers bot defence and fairness, real-time seat map updates, isolating hot events from the rest of the site, and what happens if Redis fails mid on-sale."
+
+[arch]
+solves = "Event pages and search are served from fast read paths, while booking happens in **two phases**: a short hold on the seat in the seat-holds cache, then a database write when payment succeeds. A waiting room meters the crowd, so even a sold-out on-sale never sells a seat twice."
+takeaways = [
+  "Booking is **hold, then pay, then confirm**; the hold has a TTL so abandoned seats come back.",
+  "Two layers stop double selling: an atomic hold in the cache and a unique constraint in the database.",
+  "A **virtual waiting room** protects the system during a spike and is fairer to fans than random failures.",
+  "Search and event pages are read-heavy and can use an index and caches; booking cannot.",
+]
+
+[[arch.risk]]
+node = "db"
+kind = "bottleneck"
+what = "A million fans arriving in one minute would overwhelm the tickets database with booking attempts."
+then = "The **waiting room** lets people in at a rate the booking service can handle, and seat holds live in the cache so only confirmed sales hit the database."
+
+[[arch.risk]]
+node = "holds"
+kind = "bottleneck"
+what = "Thousands of fans try to hold the same popular seats at the same moment."
+then = "Each hold is one atomic **SET if not exists with a TTL**, so exactly one fan wins each seat and the rest are told immediately."
+
+[[arch.risk]]
+node = "pay"
+kind = "failure"
+what = "The payment provider may time out after a fan has held a seat."
+then = "The hold expires on its own after its TTL, releasing the seat; payment is retried with an idempotency key so a slow success is never charged twice."
+
+[[arch.risk]]
+node = "holds"
+kind = "failure"
+what = "If the seat-holds cache loses its data, active holds disappear."
+then = "The database's unique constraint on (event, seat) is the final guard: a seat can still only be sold once, even if two fans were holding it."
