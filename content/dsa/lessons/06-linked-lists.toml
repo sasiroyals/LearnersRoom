@@ -1,0 +1,45 @@
+module = "linked-lists"
+
+[[lesson]]
+id = "linked-list"
+title = "Reversing a linked list"
+level = "Intermediate"
+needs = ["factorial"]
+sims = ["linked-list"]
+goals = ["Picture nodes joined by next references", "Reverse a list by flipping each next pointer once", "Use prev, cur and nxt without losing the rest of the list"]
+problem = "A chain of nodes 1 → 2 → 3 → 4. Make it 4 → 3 → 2 → 1 without creating new nodes."
+natural = "Copy the values into an array, reverse the array, and write the values back."
+limit = "That needs O(n) extra memory, and in real code nodes often carry more than one value, so rewriting values is not the same as reversing the links."
+idea = "Walk the list once and turn each arrow round. Before you flip cur.next, save where it pointed (nxt), or the rest of the list is lost. Then step prev and cur forward."
+[lesson.why]
+nxt = "Saving cur.next first is what keeps the unreversed part reachable."
+flip = "This one assignment is the reversal: the node now points back instead of forward."
+ret = "When cur falls off the end, prev is the old last node: the new head."
+[lesson.pitfall]
+flip = "Flipping before saving nxt cuts the list in two."
+ret = "Returning cur (which is None) instead of prev."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "Save cur.next, then flip", tags = ["nxt"]}, {label = "Done: return prev", tags = ["ret"]}]
+q = "What happens next?"
+why = "The loop runs while cur is a node."
+[lesson.cost]
+derive = ["Each node is visited once and its pointer flipped once: n flips, O(n).", "Only three references are kept, whatever the length: O(1) extra space.", "A recursive version is also O(n) time but uses O(n) stack."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Which variable holds the new head when the loop ends?"
+opts = ["cur", "nxt", "prev", "head"]
+a = 2
+why = "cur is None by then."
+[[lesson.quiz]]
+q = "What goes wrong if cur.next = prev runs before nxt = cur.next?"
+opts = ["Nothing", "The rest of the list is lost", "It becomes O(n²)", "It reverses twice"]
+a = 1
+why = "The only reference to the next node was overwritten."
+[lesson.cheat]
+use = "Reversing a list or part of it; palindrome checks; adding numbers stored as lists."
+spot = "Pointer surgery on a singly linked list."
+time = "O(n)"
+space = "O(1) iterative, O(n) recursive"
+mistakes = ["Losing the rest of the list", "Returning cur instead of prev", "Forgetting the old head now points to None"]
+related = ["Reverse a linked list", "Reverse nodes between two positions", "Palindrome linked list"]

@@ -1,8 +1,8 @@
-// Checks every algorithm visualizer in a real browser:
+// Checks every DSA simulation in a real browser (tests/e2e/check_dsa.cjs also checks them against real Python and Java):
 //   1. its Python, run in Skulpt as students run it, prints exactly what the visualizer says it prints,
 //      for the example input and for random inputs,
 //   2. every step points at a real line and draws without an error,
-//   3. the page opens, plays and steps from its address.
+//   3. the playground player opens, plays and steps from its address.
 // Set SKULPT_DIR to a folder holding skulpt.min.js and skulpt-stdlib.js to run offline.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -45,19 +45,20 @@ const path = require('path');
     }
     return { bad, runs, steps, n: X.ALGOS.length };
   });
-  /* the page itself: open by address, play, step, and change the input */
+  /* the player itself: open by address in the playground, step, play, and reject a bad input */
   for (const id of ['binary-search', 'graph-bfs']) {
-    await page.evaluate(h => { location.hash = h; }, '#/algorithms/' + id);
-    await page.waitForSelector('#al-canvas .al-cells, #al-canvas svg');
-    await page.click('#al-fw'); await page.click('#al-fw');
-    const c = await page.textContent('#al-count');
-    if (!c.startsWith('3 /')) report.bad.push(`${id}: stepping forward shows ${c}`);
-    await page.click('#al-play'); await page.waitForTimeout(1200); await page.click('#al-play');
-    const c2 = await page.textContent('#al-count');
+    await page.evaluate(h => { location.hash = h; }, '#/dsa/play/' + id);
+    await page.waitForSelector('#dsp-player .ds-canvas .al-cells, #dsp-player .ds-canvas svg');
+    await page.click('#dsp-player [data-a="fwd"]'); await page.click('#dsp-player [data-a="fwd"]');
+    const c = await page.textContent('#dsp-player .al-count');
+    if (!c.trim().startsWith('3 /')) report.bad.push(`${id}: stepping forward shows ${c}`);
+    await page.click('#dsp-player [data-a="play"]'); await page.waitForTimeout(1200); await page.click('#dsp-player [data-a="play"]');
+    const c2 = await page.textContent('#dsp-player .al-count');
     if (c2 === c) report.bad.push(`${id}: play did not advance`);
   }
-  await page.fill('#al-form input[name="start"]', 'Z'); await page.click('#al-form button[type="submit"]');
-  if (await page.isHidden('#al-err')) report.bad.push('graph-bfs: a start that is not in the graph was accepted');
+  await page.click('#dsp-player [data-a="edit"]');
+  await page.fill('#dsp-player .al-form input[name="start"]', 'Z'); await page.click('#dsp-player .al-form button[type="submit"]');
+  if (await page.isHidden('#dsp-player .al-err')) report.bad.push('graph-bfs: a start that is not in the graph was accepted');
   if (errors.length) report.bad.push(...errors.map(e => 'page error: ' + e));
   await browser.close();
   console.log(`Algorithms: ${report.n} visualizers, ${report.runs} Python runs matched, ${report.steps} steps drawn`);

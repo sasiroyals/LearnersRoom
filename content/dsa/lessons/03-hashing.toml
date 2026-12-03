@@ -1,0 +1,173 @@
+module = "hashing"
+
+[[lesson]]
+id = "hash-table"
+title = "Inside a hash table"
+level = "Beginner"
+needs = ["array-max"]
+sims = ["hash-table"]
+goals = ["Explain how a hash function picks a bucket", "See what a collision is and how chaining handles it", "Say when lookups stay O(1) and when they do not"]
+problem = "You keep a list of student IDs who already handed in homework. A new ID arrives: has it handed in before?"
+natural = "Look through the list one ID at a time."
+limit = "With n IDs that is up to n comparisons per question. A school of 5,000 checking 5,000 hand-ins is up to 25 million comparisons."
+idea = "Turn the key itself into a position. A hash function maps each key to a bucket number (here key mod m). To look up a key, you only check its bucket. Two keys with the same bucket collide; they share a short chain."
+[lesson.why]
+hash = "The hash is computed from the key alone, so inserting and looking up always go to the same bucket."
+scan = "Only one bucket is searched, so the work is the chain length, not the table size."
+lhash = "A lookup skips every other bucket. That is the whole trick."
+[lesson.pitfall]
+hash = "A poor hash (say, always 0) puts every key in one bucket and lookups become O(n)."
+scan = "Real tables grow the number of buckets as they fill, to keep chains short. A fixed small table gets slow."
+[[lesson.predict]]
+at = "loop"
+var = "b"
+q = "Which bucket will this key go to?"
+why = "b = key mod m."
+[lesson.cost]
+derive = ["A lookup costs 1 hash + the number of keys in that one bucket.", "With n keys spread over m buckets, a chain has about n / m keys on average (the load factor).", "Tables resize to keep n / m below a constant, so a lookup is O(1) on average.", "In the worst case every key collides into one bucket: O(n)."]
+space = "O(n + m): every key, plus the bucket array."
+[[lesson.quiz]]
+q = "Keys 12 and 22 with m = 5. Which is true?"
+opts = ["They go to different buckets", "They collide in bucket 2", "They collide in bucket 0", "22 is rejected"]
+a = 1
+why = "12 mod 5 = 2 and 22 mod 5 = 2."
+[[lesson.quiz]]
+q = "What keeps hash table lookups fast as more keys are added?"
+opts = ["Sorting the buckets", "Growing the number of buckets so chains stay short", "Using bigger keys", "Nothing, they slow down"]
+a = 1
+why = "Resizing keeps the load factor, and so the chain length, bounded."
+[lesson.cheat]
+use = "The machinery under Python dict and set and Java HashMap and HashSet."
+spot = "You need 'have I seen this?' or 'what goes with this key?' quickly."
+time = "O(1) average insert and lookup, O(n) worst case."
+space = "O(n)"
+mistakes = ["Assuming lookups are always O(1)", "Using mutable lists as keys in Python (not hashable)", "In Java, overriding equals without hashCode"]
+related = ["Design a hash map", "Design a hash set", "Two sum"]
+
+[[lesson]]
+id = "two-sum"
+title = "Hash maps: complement lookup"
+level = "Beginner"
+needs = ["hash-table"]
+sims = ["two-sum"]
+naive = "pair-brute"
+goals = ["Store values you have seen with their positions", "Look up the partner you need instead of searching for it", "Turn an O(n²) pair search into O(n)"]
+problem = "An unsorted list of numbers and a target. Find two positions whose values add up to the target."
+natural = "Try every pair: the first number with every later one, then the second with every later one."
+limit = "n(n − 1)/2 pairs. 10,000 numbers means about 50 million checks."
+idea = "For each number n you need exactly one partner: target − n. Keep a dictionary of numbers seen so far and their positions. Ask whether the partner is in it (one lookup) before storing n."
+[lesson.why]
+need = "Turning 'find a pair' into 'find this one value' is what makes a lookup possible."
+look = "A dictionary answers 'is it there?' in about one step, however many numbers it holds."
+store = "Store after looking, so a number is never paired with itself."
+[lesson.pitfall]
+store = "Storing before looking pairs a number with itself when target = 2 × n."
+look = "Searching a list (need in list) instead of a dictionary is O(n) per lookup and brings back O(n²)."
+[[lesson.predict]]
+at = "look"
+opts = [{label = "Found: return the pair", tags = ["found"]}, {label = "Not there: store this number and move on", tags = ["store"]}]
+q = "What happens next?"
+why = "If the partner was seen earlier, you are done."
+[lesson.cost]
+derive = ["One lookup and at most one insert per number: about 2n operations.", "Each is O(1) on average, so O(n) in total.", "Checking every pair is n(n − 1)/2: O(n²).", "The dictionary can grow to n entries: O(n) extra space. That is the trade."]
+space = "O(n) for the dictionary."
+[[lesson.quiz]]
+q = "target = 9 and the current number is 4. What do you look up?"
+opts = ["4", "9", "5", "13"]
+a = 2
+why = "9 − 4 = 5."
+[[lesson.quiz]]
+q = "Why look up before storing?"
+opts = ["It is faster", "So a number cannot pair with itself", "Dictionaries require it", "It does not matter"]
+a = 1
+why = "With target 8 and the number 4, storing first would find 4 itself."
+[lesson.cheat]
+use = "Pairs with a sum or difference, matching items, anything 'find the partner of x'."
+spot = "For each item, you know exactly what value would complete it."
+time = "O(n) average"
+space = "O(n)"
+mistakes = ["Storing before looking up", "Searching a list instead of a dictionary", "Returning values when positions were asked for"]
+related = ["Two sum", "Pairs with a given difference", "Count pairs that sum to k"]
+
+[[lesson]]
+id = "has-dup"
+title = "Hash sets"
+level = "Beginner"
+needs = ["hash-table"]
+sims = ["has-dup"]
+goals = ["Use a set to remember what you have seen", "Stop at the first repeat", "Compare with checking every pair"]
+problem = "A list of ticket numbers. Was any ticket used twice?"
+natural = "Compare every ticket with every other ticket."
+limit = "That is n(n − 1)/2 comparisons: about 50 million for 10,000 tickets."
+idea = "Walk once and keep a set of tickets seen. Each ticket asks the set 'have you got me?' in about one step. The first yes is a repeat."
+[lesson.why]
+look = "A set lookup is a hash lookup: about one step whatever the size."
+put = "Only after checking, add the ticket so later ones can find it."
+[lesson.pitfall]
+look = "Using a list for seen makes each check O(n) and the whole thing O(n²)."
+[[lesson.predict]]
+at = "look"
+opts = [{label = "A repeat: return True", tags = ["found"]}, {label = "New: add it and move on", tags = ["put"]}]
+q = "What happens next?"
+why = "Only a value already in the set is a repeat."
+[lesson.cost]
+derive = ["At most one lookup and one insert per value: O(n) average.", "The set holds at most n values: O(n) extra space.", "Sorting first and comparing neighbours is O(n log n) time but O(1) extra space: a real trade-off."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Which is the better structure for 'seen' here?"
+opts = ["A list", "A set", "A sorted list", "A string"]
+a = 1
+why = "Sets answer membership in O(1) on average."
+[[lesson.quiz]]
+q = "How else could you find a repeat without extra memory?"
+opts = ["You cannot", "Sort, then compare neighbours", "Use recursion", "Reverse the list"]
+a = 1
+why = "After sorting, equal values sit next to each other."
+[lesson.cheat]
+use = "Seen-before checks, removing duplicates, fast membership tests."
+spot = "The question is 'have I met this value already?'."
+time = "O(n) average"
+space = "O(n)"
+mistakes = ["Using a list for membership", "Forgetting that a set loses order and counts", "Adding before checking"]
+related = ["Contains duplicate", "Intersection of two arrays", "Longest consecutive sequence"]
+
+[[lesson]]
+id = "freq-count"
+title = "Frequency counting"
+level = "Beginner"
+needs = ["hash-table"]
+sims = ["freq-count"]
+goals = ["Count occurrences with a dictionary in one pass", "Use get with a default", "Read answers off the counts"]
+problem = "Which letter appears most often in a word, and how many times?"
+natural = "For each letter of the alphabet, walk the whole word and count it."
+limit = "That is 26 passes over the word, and for general values (any word, any number) the 'alphabet' could be as big as the input: O(n²)."
+idea = "One pass, one dictionary: for each character, add 1 to its count. get(ch, 0) gives 0 for a character not seen yet."
+[lesson.why]
+inc = "Reading the old count and writing the new one are both hash operations: about one step each."
+[lesson.pitfall]
+inc = "freq[ch] += 1 without a default raises KeyError in Python the first time a character appears."
+[[lesson.predict]]
+at = "loop"
+var = "count"
+q = "What will this character's count be after this step?"
+why = "One more than before (or 1 if it is new)."
+[lesson.cost]
+derive = ["One lookup and one write per character: O(n).", "The dictionary holds one entry per different character (k ≤ n): O(k) space.", "Finding the largest count afterwards is one pass over k entries."]
+space = "O(k) where k is the number of different values."
+[[lesson.quiz]]
+q = "After counting 'banana', what is freq['a']?"
+opts = ["1", "2", "3", "6"]
+a = 2
+why = "b-a-n-a-n-a has three a's."
+[[lesson.quiz]]
+q = "In Java, which call gives a default of 0 for a missing key?"
+opts = ["map.get(k)", "map.getOrDefault(k, 0)", "map.put(k, 0)", "map.contains(k)"]
+a = 1
+why = "get returns null for a missing key."
+[lesson.cheat]
+use = "Anagrams, most common item, first unique character, majority vote."
+spot = "The answer depends on how many times each value appears."
+time = "O(n)"
+space = "O(k)"
+mistakes = ["Missing the default for new keys", "Counting with nested loops", "Forgetting ties when picking the top"]
+related = ["Valid anagram", "First unique character", "Top k frequent elements"]

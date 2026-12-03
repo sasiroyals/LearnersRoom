@@ -1,0 +1,45 @@
+module = "trees"
+
+[[lesson]]
+id = "tree"
+title = "In-order traversal"
+level = "Intermediate"
+needs = ["factorial"]
+sims = ["tree"]
+goals = ["Visit a binary tree left, node, right", "Follow the recursion on the call stack", "See why in-order on a search tree gives sorted values"]
+problem = "A binary search tree holds 8, 3, 10, 1, 6, 14, 4. List its values in sorted order."
+natural = "Collect all the values in any order, then sort them."
+limit = "Sorting costs O(n log n) and ignores that the tree already keeps smaller values to the left and bigger ones to the right."
+idea = "For every node: first everything in its left subtree (all smaller), then the node, then its right subtree (all bigger). Doing this recursively visits the values in sorted order, in one O(n) walk."
+[lesson.why]
+left = "Everything smaller than this node is on its left, so it must come out first."
+visit = "The left side is finished, so this node is the smallest value not yet listed."
+base = "An empty child (None) is the base case that stops the recursion."
+[lesson.pitfall]
+base = "Without the None check, node.left on an empty child crashes."
+visit = "Visiting before going left gives pre-order, which is not sorted."
+[[lesson.predict]]
+at = "base"
+opts = [{label = "It is empty: return", tags = ["baseret"]}, {label = "Go down its left side first", tags = ["left"]}]
+q = "What happens next?"
+why = "Only an empty child returns at once."
+[lesson.cost]
+derive = ["Every node is visited once: O(n).", "The call stack holds the path from the root to the current node: O(h) for a tree of height h.", "A balanced tree has h ≈ log₂ n; inserting sorted values makes a chain with h = n."]
+space = "O(h)"
+[[lesson.quiz]]
+q = "In-order on a binary search tree outputs the values in which order?"
+opts = ["Insertion order", "Sorted order", "Level by level", "Reverse order"]
+a = 1
+why = "Left (smaller), node, right (bigger) at every node."
+[[lesson.quiz]]
+q = "Insert 1, 2, 3, 4, 5 into an empty search tree. How deep does the call stack get?"
+opts = ["About 2", "5", "1", "25"]
+a = 1
+why = "Each value goes right of the last: the tree is a chain of 5."
+[lesson.cheat]
+use = "Sorted output from a BST, validating a BST, k-th smallest element."
+spot = "Anything about order in a binary search tree."
+time = "O(n)"
+space = "O(h)"
+mistakes = ["Mixing up pre-, in- and post-order", "Forgetting the None base case", "Assuming h = log n for unbalanced trees"]
+related = ["Validate a binary search tree", "Kth smallest in a BST", "Binary tree in-order traversal"]

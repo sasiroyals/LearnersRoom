@@ -314,7 +314,7 @@ function renderDrills(){
       <li><button type="button" class="al-row" id="dr-interview"><span class="al-no">IM</span><span class="al-tt"><b>Interview mode</b><span>A medium or hard problem you have not solved, 30 minutes on the clock, hints locked until halfway.</span></span><code>30 min</code><span></span></button></li>
       <li><button type="button" class="al-row" id="dr-guided"><span class="al-no">GD</span><span class="al-tt"><b>Guided problems</b><span>Easy problems with hints one at a time and a solution you can step through.</span></span><code>Easy</code><span></span></button></li>
       <li><button type="button" class="al-row" id="dr-deep"><span class="al-no">DP</span><span class="al-tt"><b>Deep work</b><span>The hard problems, for a longer session.</span></span><code>Hard</code><span></span></button></li>
-      <li><button type="button" class="al-row" id="dr-algos"><span class="al-no">AV</span><span class="al-tt"><b>Algorithm visualizers</b><span>Twelve patterns, stepped through line by line.</span></span><code>12</code><span></span></button></li>
+      <li><button type="button" class="al-row" id="dr-algos"><span class="al-no">DS</span><span class="al-tt"><b>Data structures and algorithms</b><span>Lessons with live simulations in Python and Java, and the algorithm playground.</span></span><code>DSA</code><span></span></button></li>
     </ol></section>
     <section class="dr-more"><h2>Every drill</h2><div class="dr-all">${Object.entries(DRILL_TYPES).map(([k, T])=>{ const ds = DRILLS.filter(d=> d.type===k);
       return `<div class="dr-type"><h3>${esc(T.name)}</h3><ul>${ds.map(d=>{ const s = drSaved(d.id); return `<li><button type="button" class="dr-one" data-one="${d.id}"><span class="dr-st ${s ? (s.ok ? 'ok' : 'bad') : ''}" aria-label="${s ? (s.ok ? 'Last answer right' : 'Last answer wrong') : 'Not tried'}"></span>${esc(drTitle(d))}</button></li>`; }).join('')}</ul></div>`; }).join('')}</div></section></div>`;
@@ -323,7 +323,7 @@ function renderDrills(){
   $('#dr-interview').onclick = ()=> interviewStart();
   $('#dr-guided').onclick = ()=>{ pr.filter = {level:'Easy', status:'todo'}; pr.view = 'list'; setMode('practice'); };
   $('#dr-deep').onclick = ()=>{ pr.filter = {level:'Hard', status:'all'}; pr.view = 'list'; setMode('practice'); };
-  $('#dr-algos').onclick = ()=>{ al.id = null; setMode('algorithms'); };
+  $('#dr-algos').onclick = ()=> dsGo('learn');
 }
 function drTitle(d){
   if(d.goal) return d.goal.split(/(?<=\.)\s/)[0].replace(/\.$/, '');

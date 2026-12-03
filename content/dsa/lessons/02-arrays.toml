@@ -1,0 +1,301 @@
+module = "arrays"
+
+[[lesson]]
+id = "array-max"
+title = "Array traversal"
+level = "Beginner"
+needs = ["big-o"]
+sims = ["array-max"]
+goals = ["Visit every item of an array exactly once", "Keep a running answer while you walk", "Count the comparisons a single pass makes"]
+problem = "A list holds today's temperatures, one per hour. Which was the highest?"
+natural = "You might sort the list and take the last value. It works, but sorting does far more than this question needs."
+limit = "Sorting costs about n log n comparisons. You only need to look at each value once."
+idea = "Walk the list once and remember the best value seen so far. Each new value is compared with that one remembered value, never with all the others."
+[lesson.why]
+init = "Starting from the first value (not 0) keeps the answer right even when every value is negative."
+cmp = "One comparison per value: the remembered best stands in for everything already seen."
+[lesson.pitfall]
+init = "Starting best at 0 gives the wrong answer for [-5, -2, -9]."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "best changes to this value", tags = ["set"]}, {label = "best stays, move on", tags = ["loop", "ret"]}]
+q = "What happens next?"
+why = "best only changes when the new value is bigger."
+[lesson.cost]
+derive = ["The loop visits indexes 1 to n − 1: n − 1 comparisons, in every case.", "Time O(n); the order of the values does not change the count.", "Only best and i are kept: O(1) extra space."]
+space = "O(1): two variables, however long the list."
+[[lesson.quiz]]
+q = "How many comparisons does finding the largest of 50 values take?"
+opts = ["25", "49", "50", "2,500"]
+a = 1
+why = "Every value after the first is compared once: 50 − 1."
+[[lesson.quiz]]
+q = "Why start best at nums[0] instead of 0?"
+opts = ["It is faster", "0 might be bigger than every value in the list", "Python requires it", "It saves memory"]
+a = 1
+why = "For an all-negative list, 0 would be returned even though it is not in the list."
+[lesson.cheat]
+use = "Any question answered by one look at each value: largest, smallest, total, count of matches."
+spot = "The answer for the first k values can be updated from the answer for k − 1."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Starting the running answer at 0 or another made-up value", "Sorting when one pass is enough", "Off-by-one loop bounds that skip the last value"]
+related = ["Second largest value", "Count values above average", "Best time to buy and sell once"]
+
+[[lesson]]
+id = "array-edit"
+title = "Inserting and deleting in an array"
+level = "Beginner"
+needs = ["array-max"]
+sims = ["array-insert", "array-delete"]
+goals = ["See why an array must shift values to insert or delete in the middle", "Count the shifts for a given index", "Know which end is cheap"]
+problem = "A queue of names is stored in an array. Someone joins at position 1. How does the array make room?"
+natural = "It feels like the computer could just slot the name in. But an array is one row of slots in memory with nothing between them."
+limit = "To open a gap at index i, every value from i to the end has to move one slot right. Insert near the front of a million-item array and you move almost a million values."
+idea = "Shift from the end towards the index, so no value is overwritten before it has moved. Deleting is the mirror: shift left from the index to close the gap. The cost depends on how many values sit after the index."
+[lesson.why]
+loop = "Shifting starts at the end so each value moves into a slot that is already free."
+shift = "One value moves one slot. This is the step that costs O(n)."
+[lesson.pitfall]
+loop = "Shifting left-to-right when inserting copies the same value into every slot."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "Shift a value one place", tags = ["shift"]}, {label = "Write the new value", tags = ["put"]}]
+q = "What happens next?"
+why = "Values keep shifting until the slot at the index is free."
+[lesson.cost]
+derive = ["Inserting at index i in a list of n values moves n − i values.", "At the end (i = n) that is 0 moves: appending is O(1).", "At the front (i = 0) it is n moves: O(n). On average, n / 2: still O(n)."]
+space = "O(1) extra: values move within the array (plus one slot to grow)."
+[[lesson.quiz]]
+q = "How many values move when you insert at index 2 of a 10-value array?"
+opts = ["2", "8", "10", "1"]
+a = 1
+why = "Indexes 2 to 9 each move one slot right: 8 values."
+[[lesson.quiz]]
+q = "Which operation is cheapest on a Python list or Java ArrayList?"
+opts = ["Insert at the front", "Delete at the front", "Append at the end", "Insert in the middle"]
+a = 2
+why = "Nothing has to shift when you add at the end."
+[lesson.cheat]
+use = "Reasoning about list.insert, list.pop(0), ArrayList.add(i, x) and remove(i)."
+spot = "Many inserts or deletes at the front suggest a deque or linked list instead."
+time = "O(n − i) for index i: O(1) at the end, O(n) at the front."
+space = "O(1)"
+mistakes = ["Calling list.pop(0) in a loop (O(n²) overall)", "Shifting in the wrong direction and overwriting values", "Forgetting to grow or shrink the length"]
+related = ["Remove duplicates in place", "Move zeroes to the end", "Rotate an array"]
+
+[[lesson]]
+id = "two-pointers"
+title = "Two pointers"
+level = "Beginner"
+needs = ["array-max", "binary-search"]
+sims = ["two-pointers"]
+naive = "pair-brute"
+goals = ["Move two indexes towards each other in a sorted list", "Explain why moving one pointer can never skip the answer", "Turn an O(n²) pair search into O(n)"]
+problem = "A sorted list of prices and a gift card worth exactly the target. Which two prices use it up exactly?"
+natural = "Try every pair: the first price with each later one, then the second with each later one, and so on."
+limit = "That is n(n − 1)/2 pairs. With 10,000 prices it is about 50 million checks."
+idea = "Start with the smallest (lo) and the largest (hi). If their sum is too small, the smallest price cannot be in any answer (even the biggest partner is not enough), so move lo right. If it is too big, the largest cannot be, so move hi left. Each step rules out one value for good."
+[lesson.why]
+lt = "Sorted order is what makes this safe: a too-small sum can only grow by moving lo right."
+up = "nums[lo] paired with the largest remaining value was too small, so it is too small with every other value too."
+down = "nums[hi] paired with the smallest remaining value was too big, so it is too big with every other value too."
+[lesson.pitfall]
+loop = "Using lo ≤ hi would pair a value with itself."
+lt = "On an unsorted list this reasoning is wrong; sort first or use a hash map."
+[[lesson.predict]]
+at = "lt"
+opts = [{label = "Move lo right", tags = ["up"]}, {label = "Move hi left", tags = ["down"]}]
+q = "Which pointer moves?"
+why = "Too small: move lo to a bigger value. Too big: move hi to a smaller one."
+[lesson.cost]
+derive = ["Every step moves lo right or hi left by one.", "They start n − 1 apart and stop when they meet: at most n − 1 steps.", "Time O(n), against n(n − 1)/2 for checking every pair.", "Only two indexes are kept: O(1) space."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "nums = [1, 4, 6, 9], target 10, lo = 0, hi = 3. 1 + 9 = 10. What next?"
+opts = ["Move lo", "Move hi", "Return (0, 3)", "Sort again"]
+a = 2
+why = "The sum is the target."
+[[lesson.quiz]]
+q = "Why does this method need a sorted list?"
+opts = ["To use less memory", "So moving a pointer reliably makes the sum bigger or smaller", "Python needs sorted lists", "It does not"]
+a = 1
+why = "Order is what tells you which way to move."
+[lesson.cheat]
+use = "Pairs or triples in a sorted array, reversing in place, comparing from both ends (palindromes), merging sorted lists."
+spot = "Sorted input, and a question about pairs, ends or a running gap."
+time = "O(n) after sorting (O(n log n) if you must sort first)."
+space = "O(1)"
+mistakes = ["Using it on an unsorted list", "lo ≤ hi instead of lo < hi (pairs a value with itself)", "Moving both pointers at once and skipping the answer"]
+related = ["Valid palindrome", "Container with the most water", "Three sum"]
+
+[[lesson]]
+id = "sliding-window"
+title = "Sliding window (fixed size)"
+level = "Beginner"
+needs = ["array-max"]
+sims = ["sliding-window"]
+goals = ["Update a window's sum in O(1) when it slides", "Spot the repeated work in recomputing each window", "Go from O(n × k) to O(n)"]
+problem = "Daily sales for a month. Which k days in a row sold the most?"
+natural = "For each starting day, add up the next k days and keep the best total."
+limit = "Every window adds k numbers, and neighbouring windows share k − 1 of them. That is about n × k additions, most of them repeats."
+idea = "Slide the window one place: one day leaves on the left, one enters on the right. New sum = old sum + entering − leaving. Two operations instead of k."
+[lesson.why]
+slide = "The k − 1 days in the middle are the same as before, so their sum is reused."
+best = "Keep only the best total seen; old windows are never needed again."
+[lesson.pitfall]
+slide = "Subtracting nums[i − k + 1] instead of nums[i − k] removes the wrong day."
+[[lesson.predict]]
+at = "slide"
+var = "best"
+q = "After this window, what will best be?"
+why = "best becomes the larger of the old best and the new window sum."
+[lesson.cost]
+derive = ["The first window takes k additions.", "Each of the remaining n − k windows takes one update (add one, subtract one).", "Total about n: O(n), against about n × k for recomputing each window."]
+space = "O(1): the window sum and the best sum."
+[[lesson.quiz]]
+q = "Window [2, 5, 1] has sum 8. It slides to [5, 1, 3]. New sum?"
+opts = ["8", "9", "11", "6"]
+a = 1
+why = "8 + 3 − 2 = 9."
+[[lesson.quiz]]
+q = "With n = 1,000 and k = 100, roughly how many additions does recomputing every window take?"
+opts = ["1,000", "100,000", "1,100", "10"]
+a = 1
+why = "About 900 windows × 100 additions."
+[lesson.cheat]
+use = "Best sum, average or count over every run of k neighbours."
+spot = "Contiguous, fixed length, and the window's value can be updated from its neighbour."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Recomputing each window from scratch", "Off-by-one on the leaving index", "Forgetting the first window when starting best"]
+related = ["Maximum average of k days", "Count windows with a sum above a limit", "Find all anagrams in a string"]
+
+[[lesson]]
+id = "window-shrink"
+title = "Sliding window that grows and shrinks"
+level = "Intermediate"
+needs = ["sliding-window", "two-pointers"]
+sims = ["window-shrink"]
+goals = ["Grow a window on the right and shrink it from the left", "Explain why each pointer moves at most n times", "Find the shortest run that meets a condition"]
+problem = "Positive numbers and a target. What is the shortest run of neighbours whose sum is at least the target?"
+natural = "Try every start and every end, add up each run, and keep the shortest one that is big enough."
+limit = "There are about n² / 2 runs, and adding each up costs more on top. 10,000 values means tens of millions of runs."
+idea = "Grow the window to the right until it reaches the target. Then shrink it from the left as long as it still reaches it, recording the length each time. Because the numbers are positive, shrinking only lowers the sum and growing only raises it, so neither end ever needs to move back."
+[lesson.why]
+check = "As long as the window is big enough, try to make it shorter."
+shrink = "Dropping the leftmost value is the only way to shorten the window while keeping it a run of neighbours."
+move = "lo only moves right, and at most n times in total."
+[lesson.pitfall]
+check = "Using if instead of while shrinks only once, and misses shorter windows."
+grow = "With negative numbers this breaks: shrinking could raise the sum."
+[[lesson.predict]]
+at = "check"
+opts = [{label = "Record it and shrink from the left", tags = ["best"]}, {label = "Grow on the right", tags = ["loop", "ret"]}]
+q = "What happens next?"
+why = "Shrink while the sum still reaches the target; otherwise grow."
+[lesson.cost]
+derive = ["hi moves right exactly n times.", "lo moves right at most n times over the whole run, never back.", "So there are at most 2n window updates: O(n), though one hi step can trigger several shrinks."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Why must the numbers be positive here?"
+opts = ["So the sum fits in an int", "So growing always raises the sum and shrinking always lowers it", "So the window is never empty", "It is not needed"]
+a = 1
+why = "That one-way behaviour is what lets lo never move back."
+[[lesson.quiz]]
+q = "At most how many times can lo move for an array of 20 numbers?"
+opts = ["20", "400", "10", "1"]
+a = 0
+why = "lo moves right only, at most to the end."
+[lesson.cheat]
+use = "Shortest or longest run meeting a condition: sum at least k, at most k distinct characters, no repeats."
+spot = "Contiguous, variable length, and the condition gets easier or harder in one direction as the window grows."
+time = "O(n)"
+space = "O(1), or O(k) for a counter of what is inside"
+mistakes = ["if instead of while for shrinking", "Applying it when values can be negative", "Updating the answer after shrinking instead of before"]
+related = ["Longest substring without repeating characters", "Minimum window substring", "Fruits into baskets"]
+
+[[lesson]]
+id = "prefix-sum"
+title = "Prefix sums"
+level = "Beginner"
+needs = ["array-max"]
+sims = ["prefix-sum"]
+goals = ["Build a prefix array in one pass", "Answer any range sum with one subtraction", "Trade O(n) memory for O(1) queries"]
+problem = "A list of daily steps, and many questions like 'how many steps from day 3 to day 10?'"
+natural = "For each question, add up the days in its range."
+limit = "One question can cost up to n additions; q questions cost up to n × q. A year of data and 10,000 questions is millions of additions."
+idea = "Add up once from the left: prefix[i] = sum of the first i values. Then the sum from l to r is everything up to r minus everything before l: prefix[r + 1] − prefix[l]."
+[lesson.why]
+add = "Each prefix value builds on the one before, so building the whole array is n additions."
+ans = "Both prefixes include the days before l; subtracting cancels them and leaves exactly l..r."
+[lesson.pitfall]
+init = "Without the leading 0, a range that starts at index 0 needs a special case."
+ans = "prefix[r] − prefix[l] (forgetting the +1) leaves out day r."
+[[lesson.predict]]
+at = "q"
+var = "sum"
+q = "What is the sum of this range?"
+why = "prefix[r + 1] − prefix[l]."
+[lesson.cost]
+derive = ["Building prefix: n additions, O(n).", "Each question: one subtraction, O(1).", "q questions: O(n + q) in total, against up to O(n × q) adding each range."]
+space = "O(n) for the prefix array."
+[[lesson.quiz]]
+q = "nums = [2, 4, 1, 3]. What is prefix?"
+opts = ["[2, 6, 7, 10]", "[0, 2, 6, 7, 10]", "[0, 2, 4, 1, 3]", "[10, 8, 4, 3]"]
+a = 1
+why = "prefix[0] = 0, then running totals."
+[[lesson.quiz]]
+q = "With that prefix, the sum of nums[1..2] is?"
+opts = ["prefix[3] − prefix[1] = 5", "prefix[2] − prefix[1] = 4", "prefix[3] − prefix[0] = 7", "6"]
+a = 0
+why = "4 + 1 = 5."
+[lesson.cheat]
+use = "Many range-sum questions on data that does not change; subarrays that sum to k (with a hash map of prefixes)."
+spot = "Repeated sums over ranges of the same array."
+time = "O(n) to build, O(1) per query."
+space = "O(n)"
+mistakes = ["Off-by-one between prefix and nums indexes", "Leaving out the leading 0", "Using it when values keep changing (needs a different structure)"]
+related = ["Range sum query", "Subarray sum equals k", "Product of array except self"]
+
+[[lesson]]
+id = "kadane"
+title = "Kadane's algorithm"
+level = "Intermediate"
+needs = ["array-max", "prefix-sum"]
+sims = ["kadane"]
+goals = ["Track the best run that ends at each position", "Decide when to extend a run or start fresh", "Find the maximum subarray in one pass"]
+problem = "Daily profit and loss over a month (some days negative). Which run of days in a row made the most?"
+natural = "Try every start and every end and add up each run."
+limit = "That is about n² / 2 runs. Even with prefix sums making each one O(1), the number of runs still grows like n²."
+idea = "Walk once. cur is the best total of a run that ends exactly here. At each value you either extend the previous run (cur + x) or start a new run at x, whichever is bigger. A run with a negative total only drags the next value down, so you drop it."
+[lesson.why]
+ext = "If the run so far is negative, x on its own beats x plus that run."
+best = "The best run overall ends somewhere; best remembers the best cur seen."
+[lesson.pitfall]
+init = "Starting best at 0 returns 0 for an all-negative list; the answer should be the largest single value."
+[[lesson.predict]]
+at = "loop"
+var = "cur"
+q = "What will cur be after this number?"
+why = "cur = max(x, cur + x)."
+[lesson.cost]
+derive = ["Two comparisons per value after the first: 2(n − 1).", "Time O(n), against O(n²) runs to check otherwise.", "Only cur and best are kept: O(1) space."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "cur = −3 and the next value is 5. New cur?"
+opts = ["2", "5", "−3", "8"]
+a = 1
+why = "max(5, −3 + 5) = 5: start fresh."
+[[lesson.quiz]]
+q = "Kadane on [−4, −1, −7] returns?"
+opts = ["0", "−1", "−12", "−4"]
+a = 1
+why = "The best run is the single value −1."
+[lesson.cheat]
+use = "Maximum sum of a run of neighbours; variants for maximum product or circular arrays."
+spot = "Contiguous run, maximize a total, values can be negative."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Starting best at 0", "Resetting cur to 0 instead of to x", "Using it when the run need not be contiguous"]
+related = ["Maximum subarray", "Maximum product subarray", "Best time to buy and sell once"]

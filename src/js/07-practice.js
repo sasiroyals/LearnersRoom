@@ -98,7 +98,7 @@ function renderList(){
     return;
   }
   const F = pr.filter, total = ALL_PROBLEMS.length, done = ALL_PROBLEMS.filter(p=>isSolved(p.id)).length;
-  let h = `<div class="pset-in"><div class="pset-top"><div><h1>Problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p><div class="pset-ways"><button type="button" class="pset-algo" id="pset-drills"><span><b>Drills</b><span>Predict, debug, arrange, estimate. A minute each.</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-algo"><span><b>Watch algorithms run</b><span>12 visualizers, hash maps to dynamic programming</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-iv"><span><b>Interview mode</b><span>One problem, 30 minutes, hints locked until halfway</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
+  let h = `<div class="pset-in"><div class="pset-top"><div><h1>Problems</h1><p class="pset-sub">One problem for every lesson. Read it, try it, open a hint when you are stuck, and step through the solution line by line to see how it works.</p><div class="pset-ways"><button type="button" class="pset-algo" id="pset-drills"><span><b>Drills</b><span>Predict, debug, arrange, estimate. A minute each.</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-algo"><span><b>Data structures and algorithms</b><span>Lessons with live simulations, from Big-O to dynamic programming</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="pset-iv"><span><b>Interview mode</b><span>One problem, 30 minutes, hints locked until halfway</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></div>
     <div class="pset-prog"><span><b>${done}</b> of ${total} solved</span><span class="bar"><i style="width:${total ? done/total*100 : 0}%"></i></span></div></div>
     <div class="pset-filters" role="group" aria-label="Filter problems">` +
     ['all','Easy','Medium','Hard'].map(l=>`<button type="button" class="chip" data-flevel="${l}" aria-pressed="${F.level===l}">${l==='all' ? 'All levels' : l}</button>`).join('') + `<span class="sep" aria-hidden="true"></span>` +
@@ -118,7 +118,7 @@ function renderList(){
   box.querySelectorAll('[data-flevel]').forEach(b=> b.onclick = ()=>{ pr.filter.level = b.dataset.flevel; renderList(); });
   box.querySelectorAll('[data-fstatus]').forEach(b=> b.onclick = ()=>{ pr.filter.status = b.dataset.fstatus; renderList(); });
   box.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=> openProblem(b.dataset.prob));
-  $('#pset-algo').onclick = ()=>{ al.id = null; setMode('algorithms'); };
+  $('#pset-algo').onclick = ()=> dsGo('learn');
   $('#pset-drills').onclick = ()=>{ dr.view = 'hub'; setMode('drills'); };
   $('#pset-iv').onclick = ()=> interviewStart();
 }
