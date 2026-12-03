@@ -1,0 +1,267 @@
+# Important 150: Heaps.
+topic = "heaps"
+
+[[problem]]
+id = "kth-biggest"
+title = "The k-th biggest"
+level = "Medium"
+pattern = "Min-heap of size k"
+story = "Return the k-th largest value in the list (counting repeats: in [3, 3, 2] the 2nd largest is 3)."
+why = "Sorted high to low: 6, 5, 4, …; the 2nd is 5."
+rules = ["1 ≤ k ≤ len(nums) ≤ 10⁵"]
+sig = "int kthBiggest(int[] nums, int k)"
+tests = [
+  '[[3, 2, 1, 5, 6, 4], 2] -> 5',
+  '[[3, 2, 3, 1, 2, 4, 5, 5, 6], 4] -> 4',
+  '[[1], 1] -> 1',
+  '[[2, 2, 2], 2] -> 2',
+  '[[-1, -5, 3, 0], 4] -> -5',
+]
+hints = ["Sorting works in O(n log n).", "Keep only the k largest values seen so far, in a min-heap.", "When the heap grows past k, drop its smallest. At the end, the smallest in the heap is the answer."]
+natural = "Sort and index: O(n log n)."
+idea = "A min-heap of size k holds the k largest values; its top is the k-th largest. Each value costs O(log k)."
+steps = ["heap = [].", "For each x: push x; if len(heap) > k, pop the smallest.", "Return heap[0]."]
+time = "O(n log k)"
+space = "O(k)"
+mistakes = ["Using a max-heap of all values and popping k times (O(n + k log n), fine but more memory)", "Removing duplicates first"]
+py = '''
+import heapq
+
+
+def kth_biggest(nums, k):
+    heap = []
+    for x in nums:
+        heapq.heappush(heap, x)
+        if len(heap) > k:
+            heapq.heappop(heap)
+    return heap[0]
+'''
+java = '''
+    public int kthBiggest(int[] nums, int k) {
+        PriorityQueue<Integer> heap = new PriorityQueue<>();
+        for (int x : nums) {
+            heap.add(x);
+            if (heap.size() > k) heap.poll();
+        }
+        return heap.peek();
+    }
+'''
+
+[[problem]]
+id = "most-frequent-k"
+title = "The k most frequent"
+level = "Medium"
+pattern = "Count, then a heap of size k"
+lesson = "freq-count"
+story = "Return the k values that appear most often, in any order. The answer is guaranteed to be unique."
+why = "1 appears 3 times and 2 appears twice."
+rules = ["1 ≤ len(nums) ≤ 10⁵", "1 ≤ k ≤ number of distinct values"]
+sig = "int[] mostFrequentK(int[] nums, int k)"
+cmp = "sorted"
+tests = [
+  '[[1, 1, 1, 2, 2, 3], 2] -> [1, 2]',
+  '[[1], 1] -> [1]',
+  '[[4, 4, 5, 5, 5, 6], 1] -> [5]',
+  '[[7, 8, 7, 9, 9, 9, 8, 8, 8], 2] -> [8, 9]',
+  '[[-1, -1, 2], 2] -> [-1, 2]',
+]
+hints = ["Count every value first.", "Then you need the k values with the biggest counts.", "A min-heap of (count, value) of size k keeps them; or bucket the values by count."]
+natural = "Count, then sort all values by count: O(n log n)."
+idea = "Counting is O(n); a size-k heap over the distinct values finds the top k in O(d log k)."
+steps = ["count = Counter(nums).", "Keep a min-heap of (count, value) with at most k entries.", "Return the values in the heap."]
+time = "O(n + d log k)"
+space = "O(d)"
+mistakes = ["Returning counts instead of values", "Sorting the whole list by value"]
+py = '''
+import heapq
+from collections import Counter
+
+
+def most_frequent_k(nums, k):
+    count = Counter(nums)
+    return [v for _, v in heapq.nlargest(k, ((c, v) for v, c in count.items()))]
+'''
+java = '''
+    public int[] mostFrequentK(int[] nums, int k) {
+        Map<Integer, Integer> count = new HashMap<>();
+        for (int x : nums) count.merge(x, 1, Integer::sum);
+        PriorityQueue<int[]> heap = new PriorityQueue<>((a, b) -> Integer.compare(a[0], b[0]));
+        for (Map.Entry<Integer, Integer> e : count.entrySet()) {
+            heap.add(new int[]{e.getValue(), e.getKey()});
+            if (heap.size() > k) heap.poll();
+        }
+        int[] out = new int[k];
+        for (int i = 0; i < k; i++) out[i] = heap.poll()[1];
+        return out;
+    }
+'''
+
+[[problem]]
+id = "smash-stones"
+title = "Smash the stones"
+level = "Easy"
+pattern = "Max-heap simulation"
+story = "Each turn, smash the two heaviest stones together. If they weigh the same, both are destroyed; otherwise the lighter is destroyed and the heavier loses that much weight. When at most one stone is left, return its weight, or 0 if none."
+why = "8 and 7 leave 1; then 4 and 2 leave 2; and so on until a single stone of 1 remains."
+rules = ["1 ≤ len(stones) ≤ 30", "1 ≤ stones[i] ≤ 1000"]
+sig = "int smashStones(int[] stones)"
+tests = [
+  '[[2, 7, 4, 1, 8, 1]] -> 1',
+  '[[1]] -> 1',
+  '[[3, 3]] -> 0',
+  '[[10, 4, 2, 10]] -> 2',
+  '[[9, 3, 2, 10]] -> 0',
+]
+hints = ["You need the two heaviest stones over and over.", "A max-heap gives the heaviest in O(log n).", "Python's heapq is a min-heap: store negative weights."]
+natural = "Sort the stones before every turn: O(n² log n)."
+idea = "A max-heap keeps the stones ordered as they change; each turn is two pops and at most one push."
+steps = ["heap = negated weights; heapify.", "While len(heap) > 1: a = −pop, b = −pop; if a != b push −(a − b).", "Return −heap[0] if heap else 0."]
+time = "O(n log n)"
+space = "O(n)"
+mistakes = ["Forgetting to negate when using heapq", "Pushing back a 0-weight stone"]
+py = '''
+import heapq
+
+
+def smash_stones(stones):
+    heap = [-s for s in stones]
+    heapq.heapify(heap)
+    while len(heap) > 1:
+        a, b = -heapq.heappop(heap), -heapq.heappop(heap)
+        if a != b:
+            heapq.heappush(heap, -(a - b))
+    return -heap[0] if heap else 0
+'''
+java = '''
+    public int smashStones(int[] stones) {
+        PriorityQueue<Integer> heap = new PriorityQueue<>(Collections.reverseOrder());
+        for (int s : stones) heap.add(s);
+        while (heap.size() > 1) {
+            int a = heap.poll(), b = heap.poll();
+            if (a != b) heap.add(a - b);
+        }
+        return heap.isEmpty() ? 0 : heap.peek();
+    }
+'''
+
+[[problem]]
+id = "zip-k-chains"
+title = "Zip k sorted chains"
+level = "Hard"
+pattern = "Min-heap of the k fronts"
+lesson = "linked-list"
+story = "You have k sorted linked lists. Merge them into one sorted linked list and return its head."
+why = "Taking the smallest front each time: 1, 1, 2, 3, 4, 4, 5, 6."
+rules = ["0 ≤ k ≤ 10⁴", "Total nodes ≤ 10⁴"]
+sig = "ListNode zipKChains(ListNode[] lists)"
+tests = [
+  '[[[1, 4, 5], [1, 3, 4], [2, 6]]] -> [1, 1, 2, 3, 4, 4, 5, 6]',
+  '[[]] -> []',
+  '[[[]]] -> []',
+  '[[[], [1]]] -> [1]',
+  '[[[5], [1, 2], [3, 4, 6]]] -> [1, 2, 3, 4, 5, 6]',
+]
+hints = ["The next node of the answer is the smallest of the k current fronts.", "A min-heap of the fronts gives that in O(log k).", "After taking a node, push its successor. In Python, break ties with an index so nodes are never compared."]
+natural = "Merge the lists one after another: O(k · N). Or collect all values and sort: O(N log N)."
+idea = "A heap of the k fronts always yields the overall smallest remaining node in O(log k)."
+steps = ["Push (val, i, node) for each non-empty list.", "Pop the smallest, attach it, push its next.", "Return dummy.next."]
+time = "O(N log k)"
+space = "O(k)"
+mistakes = ["Comparing ListNode objects on ties in Python", "Pushing empty lists"]
+py = '''
+import heapq
+
+
+def zip_k_chains(lists):
+    heap = [(node.val, i, node) for i, node in enumerate(lists) if node]
+    heapq.heapify(heap)
+    dummy = tail = ListNode()
+    while heap:
+        _, i, node = heapq.heappop(heap)
+        tail.next = node
+        tail = node
+        if node.next:
+            heapq.heappush(heap, (node.next.val, i, node.next))
+    tail.next = None
+    return dummy.next
+'''
+java = '''
+    public ListNode zipKChains(ListNode[] lists) {
+        PriorityQueue<ListNode> heap = new PriorityQueue<>((a, b) -> Integer.compare(a.val, b.val));
+        for (ListNode n : lists) if (n != null) heap.add(n);
+        ListNode dummy = new ListNode(), tail = dummy;
+        while (!heap.isEmpty()) {
+            ListNode n = heap.poll();
+            tail.next = n;
+            tail = n;
+            if (n.next != null) heap.add(n.next);
+        }
+        tail.next = null;
+        return dummy.next;
+    }
+'''
+
+[[problem]]
+id = "running-median"
+title = "The running median"
+level = "Hard"
+kind = "design"
+pattern = "Two heaps (low half and high half)"
+story = "Numbers arrive one at a time. Support add(num) and median(), which returns the median of everything added so far (the average of the two middle values when the count is even)."
+why = "After 1 and 2 the median is 1.5; after adding 3 it is 2.0."
+rules = ["Up to 5 × 10⁴ calls", "median() is only called after at least one add"]
+cls = "RunningMedian"
+methods = ["RunningMedian()", "void add(int num)", "double median()"]
+tests = [
+  '[["RunningMedian", "add", "add", "median", "add", "median"], [[], [1], [2], [], [3], []]] -> [null, null, null, 1.5, null, 2.0]',
+  '[["RunningMedian", "add", "median"], [[], [5], []]] -> [null, null, 5.0]',
+  '[["RunningMedian", "add", "add", "add", "add", "median"], [[], [5], [15], [1], [3], []]] -> [null, null, null, null, null, 4.0]',
+  '[["RunningMedian", "add", "median", "add", "median", "add", "median"], [[], [-1], [], [-2], [], [-3], []]] -> [null, null, -1.0, null, -1.5, null, -2.0]',
+  '[["RunningMedian", "add", "add", "add", "median", "add", "median"], [[], [6], [10], [2], [], [6], []]] -> [null, null, null, null, 6.0, null, 6.0]',
+]
+hints = ["Sorting after each add is O(n log n) per add.", "Keep the smaller half in a max-heap and the larger half in a min-heap.", "Balance them so the low half has the same size or one more; the median is then at the heap tops."]
+natural = "Keep a sorted list and insert each number in place: O(n) per add."
+idea = "Two heaps split the numbers at the middle. Each add is O(log n); the median is read from the tops in O(1)."
+steps = ["add: push to low (max-heap); move low's top to high; if high is now bigger than low, move high's top back.", "median: if low is bigger, its top; else the average of both tops."]
+time = "O(log n) per add, O(1) per median"
+space = "O(n)"
+mistakes = ["Letting the halves get out of order (always pass through the other heap)", "Integer division for the average"]
+py = '''
+import heapq
+
+
+class RunningMedian:
+    def __init__(self):
+        self.low = []
+        self.high = []
+
+    def add(self, num):
+        heapq.heappush(self.low, -num)
+        heapq.heappush(self.high, -heapq.heappop(self.low))
+        if len(self.high) > len(self.low):
+            heapq.heappush(self.low, -heapq.heappop(self.high))
+
+    def median(self):
+        if len(self.low) > len(self.high):
+            return float(-self.low[0])
+        return (-self.low[0] + self.high[0]) / 2
+'''
+java = '''
+class RunningMedian {
+    private final PriorityQueue<Integer> low = new PriorityQueue<>(Collections.reverseOrder());
+    private final PriorityQueue<Integer> high = new PriorityQueue<>();
+
+    public RunningMedian() {}
+
+    public void add(int num) {
+        low.add(num);
+        high.add(low.poll());
+        if (high.size() > low.size()) low.add(high.poll());
+    }
+
+    public double median() {
+        if (low.size() > high.size()) return low.peek();
+        return (low.peek() + (double) high.peek()) / 2;
+    }
+}
+'''

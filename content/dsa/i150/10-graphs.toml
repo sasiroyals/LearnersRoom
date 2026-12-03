@@ -1,0 +1,880 @@
+# Important 150: Graphs.
+topic = "graphs"
+
+[[problem]]
+id = "count-islands"
+title = "Count the islands"
+level = "Medium"
+pattern = "Flood fill (DFS or BFS)"
+lesson = "graph-bfs"
+sim = "graph-bfs"
+story = "The map is a grid of \"1\" (land) and \"0\" (water). An island is land connected up, down, left or right. Count the islands."
+why = "Three separate groups of connected land."
+rules = ["1 ≤ rows, cols ≤ 300"]
+sig = "int countIslands(char[][] grid)"
+tests = [
+  '[[["1","1","0","0","0"],["1","1","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]]] -> 3',
+  '[[["1","1","1"],["0","1","0"],["1","1","1"]]] -> 1',
+  '[[["0"]]] -> 0',
+  '[[["1"]]] -> 1',
+  '[[["1","0","1","0","1"]]] -> 3',
+  '[[["1","0"],["0","1"]]] -> 2',
+]
+hints = ["Each time you find land you have not visited, that is a new island.", "Then visit (and mark) all the land connected to it, so you do not count it again.", "Use a queue or a stack instead of recursion to avoid deep call stacks on big islands."]
+natural = "For each pair of land cells, check whether they are connected: far too slow."
+idea = "Scan the grid. Each unvisited land cell starts a new island; a flood fill marks the whole island as visited. Every cell is handled a constant number of times."
+steps = ["count = 0; for each cell that is \"1\": count += 1, then flood fill from it, turning visited land into \"0\".", "Flood fill: stack = [cell]; pop, push the four neighbours that are land.", "Return count."]
+time = "O(rows × cols)"
+space = "O(rows × cols) in the worst case for the stack"
+mistakes = ["Counting diagonal neighbours", "Marking cells when popped instead of when pushed (pushes the same cell many times)"]
+py = '''
+def count_islands(grid):
+    grid = [row[:] for row in grid]
+    rows, cols, count = len(grid), len(grid[0]), 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] != "1":
+                continue
+            count += 1
+            grid[r][c] = "0"
+            stack = [(r, c)]
+            while stack:
+                y, x = stack.pop()
+                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= ny < rows and 0 <= nx < cols and grid[ny][nx] == "1":
+                        grid[ny][nx] = "0"
+                        stack.append((ny, nx))
+    return count
+'''
+java = '''
+    public int countIslands(char[][] grid) {
+        int rows = grid.length, cols = grid[0].length, count = 0;
+        boolean[][] seen = new boolean[rows][cols];
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++) {
+                if (grid[r][c] != '1' || seen[r][c]) continue;
+                count++;
+                seen[r][c] = true;
+                Deque<int[]> stack = new ArrayDeque<>();
+                stack.push(new int[]{r, c});
+                while (!stack.isEmpty()) {
+                    int[] p = stack.pop();
+                    for (int[] d : dirs) {
+                        int y = p[0] + d[0], x = p[1] + d[1];
+                        if (y >= 0 && y < rows && x >= 0 && x < cols && grid[y][x] == '1' && !seen[y][x]) {
+                            seen[y][x] = true;
+                            stack.push(new int[]{y, x});
+                        }
+                    }
+                }
+            }
+        return count;
+    }
+'''
+
+[[problem]]
+id = "paint-bucket"
+title = "The paint bucket"
+level = "Easy"
+pattern = "Flood fill"
+lesson = "graph-bfs"
+story = "Like a paint program's bucket tool: starting at (row, col), recolour that pixel and every pixel of the same colour connected to it (up, down, left, right) with the new colour. Return the picture."
+why = "The 1s connected to the centre become 2; the 1 at the bottom right is cut off by 0s."
+rules = ["1 ≤ rows, cols ≤ 50", "0 ≤ colours < 2¹⁶"]
+sig = "int[][] paintBucket(int[][] image, int row, int col, int colour)"
+tests = [
+  '[[[1, 1, 1], [1, 1, 0], [1, 0, 1]], 1, 1, 2] -> [[2, 2, 2], [2, 2, 0], [2, 0, 1]]',
+  '[[[0, 0, 0], [0, 0, 0]], 0, 0, 0] -> [[0, 0, 0], [0, 0, 0]]',
+  '[[[5]], 0, 0, 9] -> [[9]]',
+  '[[[1, 2], [2, 1]], 0, 0, 3] -> [[3, 2], [2, 1]]',
+  '[[[0, 0, 1], [1, 0, 1], [1, 0, 0]], 2, 2, 7] -> [[7, 7, 1], [1, 7, 1], [1, 7, 7]]',
+]
+hints = ["Remember the starting pixel's old colour.", "Visit every connected pixel with that colour and recolour it.", "If the new colour equals the old one, return at once, or the fill never ends."]
+natural = "Repeatedly scan the whole picture recolouring pixels next to new ones until nothing changes: O((rows × cols)²)."
+idea = "A flood fill from the start pixel reaches exactly the connected region, each pixel once."
+steps = ["old = image[row][col]; if old == colour return image.", "Stack-based fill: recolour when pushed; push same-coloured neighbours.", "Return image."]
+time = "O(rows × cols)"
+space = "O(rows × cols)"
+mistakes = ["Forgetting the old == new case (endless loop)", "Recolouring pixels that only touch diagonally"]
+py = '''
+def paint_bucket(image, row, col, colour):
+    old = image[row][col]
+    if old == colour:
+        return image
+    image[row][col] = colour
+    stack = [(row, col)]
+    while stack:
+        r, c = stack.pop()
+        for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= y < len(image) and 0 <= x < len(image[0]) and image[y][x] == old:
+                image[y][x] = colour
+                stack.append((y, x))
+    return image
+'''
+java = '''
+    public int[][] paintBucket(int[][] image, int row, int col, int colour) {
+        int old = image[row][col];
+        if (old == colour) return image;
+        image[row][col] = colour;
+        Deque<int[]> stack = new ArrayDeque<>();
+        stack.push(new int[]{row, col});
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!stack.isEmpty()) {
+            int[] p = stack.pop();
+            for (int[] d : dirs) {
+                int y = p[0] + d[0], x = p[1] + d[1];
+                if (y >= 0 && y < image.length && x >= 0 && x < image[0].length && image[y][x] == old) {
+                    image[y][x] = colour;
+                    stack.push(new int[]{y, x});
+                }
+            }
+        }
+        return image;
+    }
+'''
+
+[[problem]]
+id = "spreading-mould"
+title = "Spreading mould"
+level = "Medium"
+pattern = "Multi-source BFS"
+lesson = "graph-bfs"
+sim = "graph-bfs"
+story = "Cells are 0 (empty), 1 (fresh bread) or 2 (mouldy bread). Every minute, mould spreads from each mouldy cell to fresh neighbours up, down, left and right. Return the minutes until no fresh bread is left, or −1 if some can never be reached."
+why = "The mould reaches the far corner after 4 minutes."
+rules = ["1 ≤ rows, cols ≤ 10"]
+sig = "int spreadingMould(int[][] grid)"
+tests = [
+  '[[[2, 1, 1], [1, 1, 0], [0, 1, 1]]] -> 4',
+  '[[[2, 1, 1], [0, 1, 1], [1, 0, 1]]] -> -1',
+  '[[[0, 2]]] -> 0',
+  '[[[0]]] -> 0',
+  '[[[1]]] -> -1',
+  '[[[2, 1, 1], [1, 1, 1], [1, 1, 2]]] -> 2',
+]
+hints = ["All mouldy cells spread at the same time, so start a BFS from all of them at once.", "Each BFS level is one minute.", "Count the fresh cells; when the BFS ends, any fresh cell left means −1."]
+natural = "Simulate minute by minute, scanning the whole grid each time: O((rows × cols)²)."
+idea = "Breadth-first search from every mouldy cell together. The level at which a cell is reached is the minute it goes mouldy."
+steps = ["Queue all 2s; count the 1s.", "Process the queue level by level; each fresh neighbour becomes 2, fresh −= 1, and joins the next level.", "Return the number of levels that infected something, or −1 if fresh > 0."]
+time = "O(rows × cols)"
+space = "O(rows × cols)"
+mistakes = ["Running a separate BFS from each mouldy cell", "Counting the last level, which infects nothing, as a minute"]
+py = '''
+from collections import deque
+
+
+def spreading_mould(grid):
+    grid = [row[:] for row in grid]
+    rows, cols = len(grid), len(grid[0])
+    q, fresh = deque(), 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == 2:
+                q.append((r, c))
+            elif grid[r][c] == 1:
+                fresh += 1
+    minutes = 0
+    while q and fresh:
+        for _ in range(len(q)):
+            r, c = q.popleft()
+            for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if 0 <= y < rows and 0 <= x < cols and grid[y][x] == 1:
+                    grid[y][x] = 2
+                    fresh -= 1
+                    q.append((y, x))
+        minutes += 1
+    return -1 if fresh else minutes
+'''
+java = '''
+    public int spreadingMould(int[][] grid) {
+        int rows = grid.length, cols = grid[0].length, fresh = 0, minutes = 0;
+        int[][] g = new int[rows][];
+        Deque<int[]> q = new ArrayDeque<>();
+        for (int r = 0; r < rows; r++) {
+            g[r] = grid[r].clone();
+            for (int c = 0; c < cols; c++) {
+                if (g[r][c] == 2) q.add(new int[]{r, c});
+                else if (g[r][c] == 1) fresh++;
+            }
+        }
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!q.isEmpty() && fresh > 0) {
+            for (int k = q.size(); k > 0; k--) {
+                int[] p = q.poll();
+                for (int[] d : dirs) {
+                    int y = p[0] + d[0], x = p[1] + d[1];
+                    if (y >= 0 && y < rows && x >= 0 && x < cols && g[y][x] == 1) {
+                        g[y][x] = 2;
+                        fresh--;
+                        q.add(new int[]{y, x});
+                    }
+                }
+            }
+            minutes++;
+        }
+        return fresh > 0 ? -1 : minutes;
+    }
+'''
+
+[[problem]]
+id = "can-finish-courses"
+title = "Can every course be finished?"
+level = "Medium"
+pattern = "Topological sort (Kahn's algorithm)"
+lesson = "graph-bfs"
+story = "There are n courses numbered 0 to n − 1. A pair [a, b] means b must be taken before a. Can you take every course?"
+why = "Course 0 before course 1 is fine."
+rules = ["1 ≤ n ≤ 2000", "0 ≤ pairs ≤ 5000"]
+sig = "boolean canFinishCourses(int n, int[][] pairs)"
+tests = [
+  '[2, [[1, 0]]] -> true',
+  '[2, [[1, 0], [0, 1]]] -> false',
+  '[1, []] -> true',
+  '[3, [[1, 0], [2, 1]]] -> true',
+  '[3, [[0, 1], [1, 2], [2, 0]]] -> false',
+  '[4, [[1, 0], [2, 0], [3, 1], [3, 2]]] -> true',
+]
+hints = ["It is impossible exactly when the prerequisites form a cycle.", "Count, for each course, how many prerequisites it still waits for.", "Repeatedly take a course waiting for nothing and release the courses that depend on it. If you take all n, there is no cycle."]
+natural = "Try every order of the n courses: n! orders."
+idea = "Kahn's algorithm: courses with no remaining prerequisites can be taken now. Taking one may free others. A cycle leaves some courses waiting for ever."
+steps = ["Build after[b] lists and wait[a] counts.", "Queue every course with wait 0; pop, count it, and decrement wait for each course after it, queuing those that reach 0.", "Return count == n."]
+time = "O(n + pairs)"
+space = "O(n + pairs)"
+mistakes = ["Getting the direction of [a, b] backwards", "Forgetting courses with no pairs at all"]
+py = '''
+from collections import deque
+
+
+def can_finish_courses(n, pairs):
+    after = [[] for _ in range(n)]
+    wait = [0] * n
+    for a, b in pairs:
+        after[b].append(a)
+        wait[a] += 1
+    q = deque(i for i in range(n) if wait[i] == 0)
+    taken = 0
+    while q:
+        c = q.popleft()
+        taken += 1
+        for d in after[c]:
+            wait[d] -= 1
+            if wait[d] == 0:
+                q.append(d)
+    return taken == n
+'''
+java = '''
+    public boolean canFinishCourses(int n, int[][] pairs) {
+        List<List<Integer>> after = new ArrayList<>();
+        for (int i = 0; i < n; i++) after.add(new ArrayList<>());
+        int[] wait = new int[n];
+        for (int[] p : pairs) { after.get(p[1]).add(p[0]); wait[p[0]]++; }
+        Deque<Integer> q = new ArrayDeque<>();
+        for (int i = 0; i < n; i++) if (wait[i] == 0) q.add(i);
+        int taken = 0;
+        while (!q.isEmpty()) {
+            int c = q.poll();
+            taken++;
+            for (int d : after.get(c)) if (--wait[d] == 0) q.add(d);
+        }
+        return taken == n;
+    }
+'''
+
+[[problem]]
+id = "course-order"
+title = "An order for the courses"
+level = "Medium"
+pattern = "Topological sort with a min-heap"
+lesson = "graph-bfs"
+story = "As before, [a, b] means b comes before a. Return an order to take all n courses. When several courses are available, always take the smallest number first, so the answer is unique. Return an empty list if it is impossible."
+why = "0 first; then 1 and 2 are both available, so 1, then 2; then 3."
+rules = ["1 ≤ n ≤ 2000"]
+sig = "int[] courseOrder(int n, int[][] pairs)"
+tests = [
+  '[4, [[1, 0], [2, 0], [3, 1], [3, 2]]] -> [0, 1, 2, 3]',
+  '[2, [[0, 1], [1, 0]]] -> []',
+  '[1, []] -> [0]',
+  '[3, []] -> [0, 1, 2]',
+  '[3, [[0, 2], [1, 2]]] -> [2, 0, 1]',
+  '[5, [[1, 4], [0, 3], [3, 4], [2, 0]]] -> [4, 1, 3, 0, 2]',
+]
+hints = ["This is Kahn's algorithm, recording the order courses are taken.", "To always take the smallest available course, keep the available courses in a min-heap instead of a queue.", "If fewer than n courses get taken, return []."]
+natural = "Try every order and keep the first valid one in dictionary order: n! orders."
+idea = "Kahn's algorithm with a priority queue picks the smallest available course each time, which gives the dictionary-smallest valid order."
+steps = ["Build after lists and wait counts; heap = courses with wait 0.", "Pop the smallest, record it, release its dependants into the heap.", "Return the order if it has n courses, else []."]
+time = "O((n + pairs) log n)"
+space = "O(n + pairs)"
+mistakes = ["Using a plain queue (gives a valid order, but not the one asked for)", "Returning a partial order when there is a cycle"]
+py = '''
+import heapq
+
+
+def course_order(n, pairs):
+    after = [[] for _ in range(n)]
+    wait = [0] * n
+    for a, b in pairs:
+        after[b].append(a)
+        wait[a] += 1
+    heap = [i for i in range(n) if wait[i] == 0]
+    heapq.heapify(heap)
+    order = []
+    while heap:
+        c = heapq.heappop(heap)
+        order.append(c)
+        for d in after[c]:
+            wait[d] -= 1
+            if wait[d] == 0:
+                heapq.heappush(heap, d)
+    return order if len(order) == n else []
+'''
+java = '''
+    public int[] courseOrder(int n, int[][] pairs) {
+        List<List<Integer>> after = new ArrayList<>();
+        for (int i = 0; i < n; i++) after.add(new ArrayList<>());
+        int[] wait = new int[n];
+        for (int[] p : pairs) { after.get(p[1]).add(p[0]); wait[p[0]]++; }
+        PriorityQueue<Integer> heap = new PriorityQueue<>();
+        for (int i = 0; i < n; i++) if (wait[i] == 0) heap.add(i);
+        int[] order = new int[n];
+        int k = 0;
+        while (!heap.isEmpty()) {
+            int c = heap.poll();
+            order[k++] = c;
+            for (int d : after.get(c)) if (--wait[d] == 0) heap.add(d);
+        }
+        return k == n ? order : new int[0];
+    }
+'''
+
+[[problem]]
+id = "shortest-clear-path"
+title = "The shortest clear path"
+level = "Medium"
+pattern = "BFS on a grid, 8 directions"
+lesson = "graph-bfs"
+sim = "graph-bfs"
+story = "In a square grid of 0 (open) and 1 (blocked), find the shortest path from the top-left cell to the bottom-right cell, moving to any of the 8 neighbouring cells. Return the number of cells on the path, or −1 if there is none."
+why = "Diagonal moves: (0,0) → (1,1) gives a path of 2 cells."
+rules = ["1 ≤ n ≤ 100"]
+sig = "int shortestClearPath(int[][] grid)"
+tests = [
+  '[[[0, 1], [1, 0]]] -> 2',
+  '[[[0, 0, 0], [1, 1, 0], [1, 1, 0]]] -> 4',
+  '[[[1, 0, 0], [1, 1, 0], [1, 1, 0]]] -> -1',
+  '[[[0]]] -> 1',
+  '[[[0, 0], [0, 1]]] -> -1',
+  '[[[0, 1, 1], [1, 0, 1], [1, 1, 0]]] -> 3',
+]
+hints = ["Every move costs the same, so breadth-first search finds the shortest path.", "Mark cells visited when you add them to the queue.", "Check that the start and end cells are open first."]
+natural = "Try every path with depth-first search and keep the shortest: exponential."
+idea = "BFS explores cells in order of distance, so the first time it reaches the corner is the shortest path."
+steps = ["If grid[0][0] or grid[n−1][n−1] is 1, return −1.", "Queue (0, 0) with distance 1; pop, and for each of 8 open unvisited neighbours, mark and push with distance + 1.", "Return the distance when the corner is popped, or −1."]
+time = "O(n²)"
+space = "O(n²)"
+mistakes = ["Using depth-first search (finds a path, not the shortest)", "Counting moves instead of cells"]
+py = '''
+from collections import deque
+
+
+def shortest_clear_path(grid):
+    n = len(grid)
+    if grid[0][0] or grid[n - 1][n - 1]:
+        return -1
+    seen = {(0, 0)}
+    q = deque([(0, 0, 1)])
+    while q:
+        r, c, d = q.popleft()
+        if (r, c) == (n - 1, n - 1):
+            return d
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                y, x = r + dr, c + dc
+                if 0 <= y < n and 0 <= x < n and not grid[y][x] and (y, x) not in seen:
+                    seen.add((y, x))
+                    q.append((y, x, d + 1))
+    return -1
+'''
+java = '''
+    public int shortestClearPath(int[][] grid) {
+        int n = grid.length;
+        if (grid[0][0] == 1 || grid[n - 1][n - 1] == 1) return -1;
+        boolean[][] seen = new boolean[n][n];
+        Deque<int[]> q = new ArrayDeque<>();
+        q.add(new int[]{0, 0, 1});
+        seen[0][0] = true;
+        while (!q.isEmpty()) {
+            int[] p = q.poll();
+            if (p[0] == n - 1 && p[1] == n - 1) return p[2];
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1; dc++) {
+                    int y = p[0] + dr, x = p[1] + dc;
+                    if (y >= 0 && y < n && x >= 0 && x < n && grid[y][x] == 0 && !seen[y][x]) {
+                        seen[y][x] = true;
+                        q.add(new int[]{y, x, p[2] + 1});
+                    }
+                }
+        }
+        return -1;
+    }
+'''
+
+[[problem]]
+id = "word-steps"
+title = "One letter at a time"
+level = "Hard"
+pattern = "BFS over words"
+lesson = "graph-bfs"
+story = "Change the start word into the end word one letter at a time. Every word you pass through (after the start) must be in the word list. Return the number of words in the shortest such chain, counting both ends, or 0 if it cannot be done."
+why = "hit → hot → dot → dog → cog: 5 words."
+rules = ["1 ≤ word length ≤ 10", "1 ≤ len(words) ≤ 5000", "All words have the same length and are lowercase"]
+sig = "int wordSteps(String start, String end, List<String> words)"
+tests = [
+  '["hit", "cog", ["hot", "dot", "dog", "lot", "log", "cog"]] -> 5',
+  '["hit", "cog", ["hot", "dot", "dog", "lot", "log"]] -> 0',
+  '["a", "c", ["a", "b", "c"]] -> 2',
+  '["same", "same", ["same"]] -> 1',
+  '["cold", "warm", ["cord", "card", "ward", "warm", "word", "worm", "corm"]] -> 5',
+]
+hints = ["Words are nodes; two words are connected if they differ in exactly one letter.", "Shortest chain means breadth-first search.", "Generate neighbours by changing each position to each of the 26 letters and checking the word set."]
+natural = "Compare every pair of words to build the graph first: O(n² · L)."
+idea = "BFS from the start word. Neighbours are found by trying each one-letter change against a set of unused words; removing a word from the set when it is queued marks it visited."
+steps = ["If end is not in the list, return 0 (unless start == end, which is a chain of 1).", "BFS: queue (start, 1); for each word, try all one-letter changes; a change in the set is removed and queued with steps + 1.", "Return the steps when end is reached, else 0."]
+time = "O(n · L · 26)"
+space = "O(n · L)"
+mistakes = ["Counting changes instead of words", "Not removing words from the set, so BFS revisits them"]
+py = '''
+from collections import deque
+
+
+def word_steps(start, end, words):
+    if start == end:
+        return 1
+    left = set(words)
+    if end not in left:
+        return 0
+    q = deque([(start, 1)])
+    while q:
+        w, steps = q.popleft()
+        for i in range(len(w)):
+            for ch in "abcdefghijklmnopqrstuvwxyz":
+                nxt = w[:i] + ch + w[i + 1:]
+                if nxt in left:
+                    if nxt == end:
+                        return steps + 1
+                    left.remove(nxt)
+                    q.append((nxt, steps + 1))
+    return 0
+'''
+java = '''
+    public int wordSteps(String start, String end, List<String> words) {
+        if (start.equals(end)) return 1;
+        Set<String> left = new HashSet<>(words);
+        if (!left.contains(end)) return 0;
+        Deque<String> q = new ArrayDeque<>();
+        q.add(start);
+        int steps = 1;
+        while (!q.isEmpty()) {
+            for (int k = q.size(); k > 0; k--) {
+                char[] w = q.poll().toCharArray();
+                for (int i = 0; i < w.length; i++) {
+                    char keep = w[i];
+                    for (char ch = 'a'; ch <= 'z'; ch++) {
+                        w[i] = ch;
+                        String nxt = new String(w);
+                        if (left.contains(nxt)) {
+                            if (nxt.equals(end)) return steps + 1;
+                            left.remove(nxt);
+                            q.add(nxt);
+                        }
+                    }
+                    w[i] = keep;
+                }
+            }
+            steps++;
+        }
+        return 0;
+    }
+'''
+
+[[problem]]
+id = "signal-delay"
+title = "How long for the signal to reach everyone?"
+level = "Medium"
+pattern = "Dijkstra's shortest paths"
+lesson = "graph-bfs"
+story = "n machines are numbered 1 to n. A link [u, v, t] sends a signal from u to v in t milliseconds (one way). A signal starts at machine k. Return how long until every machine has it, or −1 if some never will."
+why = "From 2, machines 1 and 3 get it at 1 ms, and 4 at 2 ms."
+rules = ["1 ≤ n ≤ 100", "1 ≤ t ≤ 100"]
+sig = "int signalDelay(int[][] links, int n, int k)"
+tests = [
+  '[[[2, 1, 1], [2, 3, 1], [3, 4, 1]], 4, 2] -> 2',
+  '[[[1, 2, 1]], 2, 2] -> -1',
+  '[[[1, 2, 1]], 2, 1] -> 1',
+  '[[], 1, 1] -> 0',
+  '[[[1, 2, 4], [1, 3, 1], [3, 2, 1]], 3, 1] -> 2',
+]
+hints = ["The answer is the longest of the shortest times from k to each machine.", "Link times differ, so plain BFS is not enough.", "Dijkstra: repeatedly settle the unsettled machine with the smallest known time, using a min-heap."]
+natural = "Explore every path from k: exponential. Bellman–Ford relaxes all links n − 1 times: O(n · links)."
+idea = "Dijkstra's algorithm settles machines in order of arrival time. Each settled time is final because all link times are positive."
+steps = ["Build adjacency lists. heap = [(0, k)], best = {}.", "Pop (t, u); skip if already settled; settle best[u] = t; push (t + w, v) for each link.", "If fewer than n settled, return −1; else the largest time."]
+time = "O(links · log links)"
+space = "O(n + links)"
+mistakes = ["Plain BFS by number of links", "Updating a machine's time after it is settled"]
+py = '''
+import heapq
+
+
+def signal_delay(links, n, k):
+    adj = {}
+    for u, v, t in links:
+        adj.setdefault(u, []).append((v, t))
+    best = {}
+    heap = [(0, k)]
+    while heap:
+        t, u = heapq.heappop(heap)
+        if u in best:
+            continue
+        best[u] = t
+        for v, w in adj.get(u, []):
+            if v not in best:
+                heapq.heappush(heap, (t + w, v))
+    return max(best.values()) if len(best) == n else -1
+'''
+java = '''
+    public int signalDelay(int[][] links, int n, int k) {
+        Map<Integer, List<int[]>> adj = new HashMap<>();
+        for (int[] l : links) adj.computeIfAbsent(l[0], x -> new ArrayList<>()).add(new int[]{l[1], l[2]});
+        Map<Integer, Integer> best = new HashMap<>();
+        PriorityQueue<int[]> heap = new PriorityQueue<>((a, b) -> Integer.compare(a[0], b[0]));
+        heap.add(new int[]{0, k});
+        while (!heap.isEmpty()) {
+            int[] p = heap.poll();
+            if (best.containsKey(p[1])) continue;
+            best.put(p[1], p[0]);
+            for (int[] e : adj.getOrDefault(p[1], List.of()))
+                if (!best.containsKey(e[0])) heap.add(new int[]{p[0] + e[1], e[0]});
+        }
+        if (best.size() < n) return -1;
+        int worst = 0;
+        for (int t : best.values()) worst = Math.max(worst, t);
+        return worst;
+    }
+'''
+
+[[problem]]
+id = "friend-groups"
+title = "How many friend groups?"
+level = "Medium"
+pattern = "Union–find"
+story = "n people are numbered 0 to n − 1. Each pair [a, b] means a and b are friends. Friends of friends are in the same group. How many groups are there?"
+why = "0-1-2 form one group; 3-4 another."
+rules = ["1 ≤ n ≤ 2000", "0 ≤ pairs ≤ 5000"]
+sig = "int friendGroups(int n, int[][] pairs)"
+tests = [
+  '[5, [[0, 1], [1, 2], [3, 4]]] -> 2',
+  '[5, [[0, 1], [1, 2], [2, 3], [3, 4]]] -> 1',
+  '[3, []] -> 3',
+  '[1, []] -> 1',
+  '[4, [[0, 1], [2, 3], [1, 0]]] -> 2',
+  '[6, [[0, 5], [4, 5], [1, 2]]] -> 3',
+]
+hints = ["Start with everyone in their own group: n groups.", "Each friendship that joins two different groups reduces the count by 1.", "Union–find tracks which group each person is in, with near-constant-time merges."]
+natural = "BFS or DFS from each unvisited person also works in O(n + pairs) and is fine; union–find is the tool when pairs arrive one by one."
+idea = "Union–find: find(x) follows parent links to the group's root (with path compression). Joining two different roots merges two groups."
+steps = ["parent = [0..n − 1], groups = n.", "For each pair: ra, rb = find(a), find(b); if ra != rb: parent[ra] = rb; groups −= 1.", "Return groups."]
+time = "O((n + pairs) · α(n)), nearly linear"
+space = "O(n)"
+mistakes = ["Linking a to b directly instead of their roots", "Decrementing the count for pairs already in the same group"]
+py = '''
+def friend_groups(n, pairs):
+    parent = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    groups = n
+    for a, b in pairs:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+            groups -= 1
+    return groups
+'''
+java = '''
+    private int[] parent;
+
+    private int find(int x) {
+        while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+        return x;
+    }
+
+    public int friendGroups(int n, int[][] pairs) {
+        parent = new int[n];
+        for (int i = 0; i < n; i++) parent[i] = i;
+        int groups = n;
+        for (int[] p : pairs) {
+            int ra = find(p[0]), rb = find(p[1]);
+            if (ra != rb) { parent[ra] = rb; groups--; }
+        }
+        return groups;
+    }
+'''
+
+[[problem]]
+id = "extra-cable"
+title = "The extra cable"
+level = "Medium"
+pattern = "Union–find detects the cycle"
+story = "A network of n computers (1 to n) was a tree, then one extra cable was added, making exactly one loop. Cables are listed in order. Return the cable that can be removed to make it a tree again; if several can, return the one that appears last."
+why = "Cables 1-2 and 1-3 join three computers; 2-3 closes a loop."
+rules = ["3 ≤ n ≤ 1000", "len(cables) = n"]
+sig = "int[] extraCable(int[][] cables)"
+tests = [
+  '[[[1, 2], [1, 3], [2, 3]]] -> [2, 3]',
+  '[[[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]] -> [1, 4]',
+  '[[[1, 2], [2, 3], [1, 3]]] -> [1, 3]',
+  '[[[3, 4], [1, 2], [2, 4], [3, 5], [2, 5]]] -> [2, 5]',
+  '[[[1, 4], [3, 4], [1, 3], [1, 2], [4, 5]]] -> [1, 3]',
+]
+hints = ["Add the cables one by one.", "A cable whose two ends are already connected closes the loop.", "Union–find answers 'already connected?' quickly. The first such cable is also the last one on the loop in the list."]
+natural = "Try removing each cable (from the end) and check whether the rest is a tree: O(n²)."
+idea = "With union–find, the first cable that joins two already-connected computers closes the only loop. Every other loop cable came earlier, so this one is the last of them in the list."
+steps = ["parent = [0..n].", "For each cable (a, b): if find(a) == find(b) return [a, b]; else union them.", "(A loop always exists.)"]
+time = "O(n · α(n))"
+space = "O(n)"
+mistakes = ["Returning the first loop cable in the list instead of the last", "Indexing computers from 0 when they are numbered from 1"]
+py = '''
+def extra_cable(cables):
+    parent = list(range(len(cables) + 1))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a, b in cables:
+        ra, rb = find(a), find(b)
+        if ra == rb:
+            return [a, b]
+        parent[ra] = rb
+    return []
+'''
+java = '''
+    private int[] parent;
+
+    private int find(int x) {
+        while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+        return x;
+    }
+
+    public int[] extraCable(int[][] cables) {
+        parent = new int[cables.length + 1];
+        for (int i = 0; i < parent.length; i++) parent[i] = i;
+        for (int[] c : cables) {
+            int ra = find(c[0]), rb = find(c[1]);
+            if (ra == rb) return new int[]{c[0], c[1]};
+            parent[ra] = rb;
+        }
+        return new int[0];
+    }
+'''
+
+[[problem]]
+id = "cheap-flights"
+title = "Cheapest trip with few stops"
+level = "Medium"
+pattern = "Bellman–Ford limited to k + 1 rounds"
+story = "Cities are 0 to n − 1. A flight [from, to, price] is one way. Find the cheapest price from src to dst using at most k stops in between (so at most k + 1 flights). Return −1 if there is no such trip."
+why = "0 → 1 → 3 costs 700 with one stop; 0 → 1 → 2 → 3 is cheaper but needs two stops."
+rules = ["1 ≤ n ≤ 100", "0 ≤ k < n"]
+sig = "int cheapFlights(int n, int[][] flights, int src, int dst, int k)"
+tests = [
+  '[4, [[0, 1, 100], [1, 2, 100], [2, 0, 100], [1, 3, 600], [2, 3, 200]], 0, 3, 1] -> 700',
+  '[3, [[0, 1, 100], [1, 2, 100], [0, 2, 500]], 0, 2, 1] -> 200',
+  '[3, [[0, 1, 100], [1, 2, 100], [0, 2, 500]], 0, 2, 0] -> 500',
+  '[2, [], 0, 1, 1] -> -1',
+  '[3, [[0, 1, 2], [1, 2, 1], [2, 0, 10]], 1, 2, 1] -> 1',
+]
+hints = ["Dijkstra alone ignores the stop limit.", "After round r of relaxing every flight, you know the cheapest price using at most r flights.", "Run k + 1 rounds, and in each round relax from a copy of the previous round's prices so one round cannot chain two flights."]
+natural = "Try every route with at most k stops: exponential."
+idea = "Bellman–Ford counts flights by rounds. Copying the prices before each round keeps each round to exactly one more flight."
+steps = ["price = [∞] * n; price[src] = 0.", "Repeat k + 1 times: new = price copy; for each flight (u, v, p): if price[u] + p < new[v], new[v] = price[u] + p; price = new.", "Return price[dst] or −1."]
+time = "O(k · flights)"
+space = "O(n)"
+mistakes = ["Relaxing in place within a round (allows too many flights)", "Running k rounds instead of k + 1"]
+py = '''
+def cheap_flights(n, flights, src, dst, k):
+    inf = float("inf")
+    price = [inf] * n
+    price[src] = 0
+    for _ in range(k + 1):
+        new = price[:]
+        for u, v, p in flights:
+            if price[u] + p < new[v]:
+                new[v] = price[u] + p
+        price = new
+    return -1 if price[dst] == inf else price[dst]
+'''
+java = '''
+    public int cheapFlights(int n, int[][] flights, int src, int dst, int k) {
+        long inf = Long.MAX_VALUE / 4;
+        long[] price = new long[n];
+        Arrays.fill(price, inf);
+        price[src] = 0;
+        for (int r = 0; r <= k; r++) {
+            long[] nw = price.clone();
+            for (int[] f : flights) if (price[f[0]] + f[2] < nw[f[1]]) nw[f[1]] = price[f[0]] + f[2];
+            price = nw;
+        }
+        return price[dst] >= inf ? -1 : (int) price[dst];
+    }
+'''
+
+[[problem]]
+id = "exchange-rates"
+title = "Exchange rates"
+level = "Medium"
+pattern = "Weighted graph search"
+story = "Each equation [a, b] with value v means a / b = v. For each query [c, d], return c / d, or −1.0 if it cannot be worked out (including when a name never appeared)."
+why = "a / b = 2 and b / c = 3, so a / c = 6."
+rules = ["1 ≤ equations ≤ 20", "Values are positive", "Answers are checked to within 10⁻⁵"]
+sig = "double[] exchangeRates(List<List<String>> equations, double[] values, List<List<String>> queries)"
+cmp = "float"
+tests = [
+  '[[["a", "b"], ["b", "c"]], [2.0, 3.0], [["a", "c"], ["b", "a"], ["a", "e"], ["a", "a"], ["x", "x"]]] -> [6.0, 0.5, -1.0, 1.0, -1.0]',
+  '[[["a", "b"], ["b", "c"], ["bc", "cd"]], [1.5, 2.5, 5.0], [["a", "c"], ["c", "b"], ["bc", "cd"], ["cd", "bc"]]] -> [3.75, 0.4, 5.0, 0.2]',
+  '[[["x", "y"]], [4.0], [["y", "x"], ["x", "z"]]] -> [0.25, -1.0]',
+  '[[["usd", "eur"], ["eur", "gbp"], ["gbp", "inr"]], [0.9, 0.85, 105.0], [["usd", "inr"], ["inr", "usd"]]] -> [80.325, 0.0124494242141301]',
+]
+hints = ["Names are nodes; a / b = v is an edge a → b with weight v and b → a with weight 1 / v.", "c / d is the product of the weights along any path from c to d.", "Search (DFS or BFS) from c, multiplying as you go."]
+natural = "Repeatedly derive new equations from pairs of known ones until nothing changes: slow and messy."
+idea = "Model the equations as a weighted graph; each query is a path search that multiplies edge weights."
+steps = ["Build adj with both directions.", "For each query: if either name is unknown, −1. Else BFS from c carrying the product; return it on reaching d, or −1.", "Collect the answers."]
+time = "O(queries · (names + equations))"
+space = "O(names + equations)"
+mistakes = ["Forgetting the reverse edge 1 / v", "Answering 1.0 for x / x when x never appeared"]
+py = '''
+from collections import deque
+
+
+def exchange_rates(equations, values, queries):
+    adj = {}
+    for (a, b), v in zip(equations, values):
+        adj.setdefault(a, []).append((b, v))
+        adj.setdefault(b, []).append((a, 1 / v))
+    out = []
+    for c, d in queries:
+        if c not in adj or d not in adj:
+            out.append(-1.0)
+            continue
+        seen, q, ans = {c}, deque([(c, 1.0)]), -1.0
+        while q:
+            x, prod = q.popleft()
+            if x == d:
+                ans = prod
+                break
+            for y, w in adj[x]:
+                if y not in seen:
+                    seen.add(y)
+                    q.append((y, prod * w))
+        out.append(ans)
+    return out
+'''
+java = '''
+    public double[] exchangeRates(List<List<String>> equations, double[] values, List<List<String>> queries) {
+        Map<String, List<Object[]>> adj = new HashMap<>();
+        for (int i = 0; i < equations.size(); i++) {
+            String a = equations.get(i).get(0), b = equations.get(i).get(1);
+            adj.computeIfAbsent(a, x -> new ArrayList<>()).add(new Object[]{b, values[i]});
+            adj.computeIfAbsent(b, x -> new ArrayList<>()).add(new Object[]{a, 1 / values[i]});
+        }
+        double[] out = new double[queries.size()];
+        for (int i = 0; i < queries.size(); i++) {
+            String c = queries.get(i).get(0), d = queries.get(i).get(1);
+            out[i] = -1.0;
+            if (!adj.containsKey(c) || !adj.containsKey(d)) continue;
+            Set<String> seen = new HashSet<>(List.of(c));
+            Deque<Object[]> q = new ArrayDeque<>();
+            q.add(new Object[]{c, 1.0});
+            while (!q.isEmpty()) {
+                Object[] p = q.poll();
+                if (p[0].equals(d)) { out[i] = (double) p[1]; break; }
+                for (Object[] e : adj.get((String) p[0]))
+                    if (seen.add((String) e[0])) q.add(new Object[]{e[0], (double) p[1] * (double) e[1]});
+            }
+        }
+        return out;
+    }
+'''
+
+[[problem]]
+id = "capture-regions"
+title = "Capture the surrounded regions"
+level = "Medium"
+pattern = "Flood fill from the border"
+lesson = "graph-bfs"
+story = "The board holds \"X\" and \"O\". A region of \"O\"s (connected up, down, left, right) is captured if none of its cells is on the border: turn all its cells into \"X\". Change the board in place."
+why = "The middle Os are surrounded and get captured; the O on the bottom edge stays."
+rules = ["1 ≤ rows, cols ≤ 200"]
+sig = "void captureRegions(char[][] board)"
+tests = [
+  '[[["X","X","X","X"],["X","O","O","X"],["X","X","O","X"],["X","O","X","X"]]] -> [["X","X","X","X"],["X","X","X","X"],["X","X","X","X"],["X","O","X","X"]]',
+  '[[["X"]]] -> [["X"]]',
+  '[[["O","O"],["O","O"]]] -> [["O", "O"], ["O", "O"]]',
+  '[[["X","X","X"],["X","O","X"],["X","X","X"]]] -> [["X", "X", "X"], ["X", "X", "X"], ["X", "X", "X"]]',
+  '[[["X","O","X"],["X","O","X"],["X","X","X"]]] -> [["X", "O", "X"], ["X", "O", "X"], ["X", "X", "X"]]',
+]
+hints = ["It is easier to find the regions that are NOT captured.", "Any O connected to a border O is safe.", "Flood fill from every border O, marking safe cells; then capture every O that is not marked."]
+natural = "For each region, flood fill it and check whether it touches the border: works, but needs care to avoid re-filling."
+idea = "Mark everything reachable from the border as safe; whatever O is left must be surrounded."
+steps = ["Flood fill from each border O, changing it to a marker \"S\".", "Then every remaining O becomes X, and every S becomes O again."]
+time = "O(rows × cols)"
+space = "O(rows × cols) for the fill stack"
+mistakes = ["Capturing regions that touch the border diagonally only through corners (they count as surrounded)", "Forgetting to restore the safe marker"]
+py = '''
+def capture_regions(board):
+    rows, cols = len(board), len(board[0])
+    stack = [(r, c) for r in range(rows) for c in range(cols)
+             if (r in (0, rows - 1) or c in (0, cols - 1)) and board[r][c] == "O"]
+    for r, c in stack:
+        board[r][c] = "S"
+    while stack:
+        r, c = stack.pop()
+        for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= y < rows and 0 <= x < cols and board[y][x] == "O":
+                board[y][x] = "S"
+                stack.append((y, x))
+    for r in range(rows):
+        for c in range(cols):
+            board[r][c] = "O" if board[r][c] == "S" else "X"
+'''
+java = '''
+    public void captureRegions(char[][] board) {
+        int rows = board.length, cols = board[0].length;
+        Deque<int[]> stack = new ArrayDeque<>();
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+                if ((r == 0 || r == rows - 1 || c == 0 || c == cols - 1) && board[r][c] == 'O') {
+                    board[r][c] = 'S';
+                    stack.push(new int[]{r, c});
+                }
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!stack.isEmpty()) {
+            int[] p = stack.pop();
+            for (int[] d : dirs) {
+                int y = p[0] + d[0], x = p[1] + d[1];
+                if (y >= 0 && y < rows && x >= 0 && x < cols && board[y][x] == 'O') {
+                    board[y][x] = 'S';
+                    stack.push(new int[]{y, x});
+                }
+            }
+        }
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++) board[r][c] = board[r][c] == 'S' ? 'O' : 'X';
+    }
+'''

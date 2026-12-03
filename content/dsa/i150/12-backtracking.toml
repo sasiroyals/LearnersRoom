@@ -1,0 +1,481 @@
+# Important 150: Backtracking.
+topic = "backtracking"
+
+[[problem]]
+id = "all-selections"
+title = "Every possible selection"
+level = "Medium"
+pattern = "Include or skip each item"
+lesson = "recursion"
+story = "Return every subset of the distinct numbers, including the empty one. The order of the subsets and of the numbers inside each subset does not matter."
+why = "Three numbers give 2³ = 8 subsets."
+rules = ["1 ≤ len(nums) ≤ 10", "Numbers are distinct"]
+sig = "List<List<Integer>> allSelections(int[] nums)"
+cmp = "nested"
+tests = [
+  '[[1, 2, 3]] -> [[], [1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]]',
+  '[[0]] -> [[], [0]]',
+  '[[5, 9]] -> [[5, 9], [5], [9], []]',
+  '[[-1, 4, 7, 2]] -> [[-1, 4, 7, 2], [-1, 4, 7], [-1, 4, 2], [-1, 4], [-1, 7, 2], [-1, 7], [-1, 2], [-1], [4, 7, 2], [4, 7], [4, 2], [4], [7, 2], [7], [2], []]',
+]
+hints = ["Each number is either in a subset or not: 2 choices per number.", "Recurse through the numbers, once including the current one and once skipping it.", "Or build up: start with [[]] and, for each number, add it to a copy of every subset so far."]
+natural = "Count from 0 to 2ⁿ − 1 and use the bits to pick numbers: also fine, and also O(n · 2ⁿ)."
+idea = "Backtracking: walk the numbers, branching on include / skip. Every leaf of the decision tree is one subset."
+steps = ["out = [], path = [].", "go(i): if i == n, append a copy of path. Else: path.append(nums[i]); go(i + 1); path.pop(); go(i + 1).", "go(0)."]
+time = "O(n · 2ⁿ)"
+space = "O(n) besides the answer"
+mistakes = ["Appending path itself instead of a copy", "Forgetting the empty subset"]
+py = '''
+def all_selections(nums):
+    out, path = [], []
+
+    def go(i):
+        if i == len(nums):
+            out.append(path[:])
+            return
+        path.append(nums[i])
+        go(i + 1)
+        path.pop()
+        go(i + 1)
+
+    go(0)
+    return out
+'''
+java = '''
+    public List<List<Integer>> allSelections(int[] nums) {
+        List<List<Integer>> out = new ArrayList<>();
+        go(nums, 0, new ArrayList<>(), out);
+        return out;
+    }
+
+    private void go(int[] nums, int i, List<Integer> path, List<List<Integer>> out) {
+        if (i == nums.length) { out.add(new ArrayList<>(path)); return; }
+        path.add(nums[i]);
+        go(nums, i + 1, path, out);
+        path.remove(path.size() - 1);
+        go(nums, i + 1, path, out);
+    }
+'''
+
+[[problem]]
+id = "all-orderings"
+title = "Every ordering"
+level = "Medium"
+pattern = "Choose an unused item at each position"
+lesson = "recursion"
+story = "Return every ordering (permutation) of the distinct numbers. The orderings can come in any order."
+why = "Three numbers have 3! = 6 orderings."
+rules = ["1 ≤ len(nums) ≤ 7", "Numbers are distinct"]
+sig = "List<List<Integer>> allOrderings(int[] nums)"
+cmp = "outer"
+tests = [
+  '[[1, 2, 3]] -> [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]',
+  '[[0, 1]] -> [[0, 1], [1, 0]]',
+  '[[1]] -> [[1]]',
+  '[[4, 5, 6, 7]] -> [[4, 5, 6, 7], [4, 5, 7, 6], [4, 6, 5, 7], [4, 6, 7, 5], [4, 7, 5, 6], [4, 7, 6, 5], [5, 4, 6, 7], [5, 4, 7, 6], [5, 6, 4, 7], [5, 6, 7, 4], [5, 7, 4, 6], [5, 7, 6, 4], [6, 4, 5, 7], [6, 4, 7, 5], [6, 5, 4, 7], [6, 5, 7, 4], [6, 7, 4, 5], [6, 7, 5, 4], [7, 4, 5, 6], [7, 4, 6, 5], [7, 5, 4, 6], [7, 5, 6, 4], [7, 6, 4, 5], [7, 6, 5, 4]]',
+]
+hints = ["Fill the positions one at a time.", "At each position, try every number not used yet.", "Undo the choice (mark it unused again) after exploring it."]
+natural = "Generate all nⁿ sequences and keep those without repeats: far more work."
+idea = "Backtracking over positions, choosing among unused numbers. Every complete path is one ordering, and none is produced twice."
+steps = ["used = [False] * n, path = [].", "go(): if len(path) == n, record a copy. Else for each unused i: use it, recurse, un-use it."]
+time = "O(n · n!)"
+space = "O(n) besides the answer"
+mistakes = ["Forgetting to un-mark after recursing", "Recording path without copying"]
+py = '''
+def all_orderings(nums):
+    out, path, used = [], [], [False] * len(nums)
+
+    def go():
+        if len(path) == len(nums):
+            out.append(path[:])
+            return
+        for i, x in enumerate(nums):
+            if not used[i]:
+                used[i] = True
+                path.append(x)
+                go()
+                path.pop()
+                used[i] = False
+
+    go()
+    return out
+'''
+java = '''
+    public List<List<Integer>> allOrderings(int[] nums) {
+        List<List<Integer>> out = new ArrayList<>();
+        go(nums, new boolean[nums.length], new ArrayList<>(), out);
+        return out;
+    }
+
+    private void go(int[] nums, boolean[] used, List<Integer> path, List<List<Integer>> out) {
+        if (path.size() == nums.length) { out.add(new ArrayList<>(path)); return; }
+        for (int i = 0; i < nums.length; i++) {
+            if (used[i]) continue;
+            used[i] = true;
+            path.add(nums[i]);
+            go(nums, used, path, out);
+            path.remove(path.size() - 1);
+            used[i] = false;
+        }
+    }
+'''
+
+[[problem]]
+id = "coin-combos"
+title = "Coin combinations for an amount"
+level = "Medium"
+pattern = "Backtracking with a start index"
+story = "Each coin value can be used any number of times. Return every different combination of coins that adds up to the amount. A combination is a list of coins; order inside it and the order of the combinations do not matter."
+why = "2 + 2 + 3 = 7 and 7 = 7."
+rules = ["1 ≤ len(coins) ≤ 30", "2 ≤ coins[i] ≤ 40, all different", "1 ≤ amount ≤ 40"]
+sig = "List<List<Integer>> coinCombos(int[] coins, int amount)"
+cmp = "nested"
+tests = [
+  '[[2, 3, 6, 7], 7] -> [[2, 2, 3], [7]]',
+  '[[2, 3, 5], 8] -> [[2, 2, 2, 2], [2, 3, 3], [3, 5]]',
+  '[[2], 1] -> []',
+  '[[5], 15] -> [[5, 5, 5]]',
+  '[[3, 4, 7], 14] -> [[3, 3, 4, 4], [3, 4, 7], [7, 7]]',
+]
+hints = ["Trying coins in any order produces [2, 3] and [3, 2] as different results.", "Only allow coins from the current index onward, so each combination is built in one order.", "Because a coin can be reused, recurse with the same index after taking it."]
+natural = "Generate every sequence of coins up to the amount and remove duplicates by sorting: lots of repeated work."
+idea = "Choose coins in non-decreasing index order: take coin i (and stay at i) or move on. Stop when the remainder is 0 or negative."
+steps = ["Sort the coins.", "go(start, left): if left == 0 record path. For i from start: if coins[i] > left, stop; path.append(coins[i]); go(i, left − coins[i]); path.pop()."]
+time = "Exponential in the amount (output-sensitive)"
+space = "O(amount / smallest coin)"
+mistakes = ["Restarting from index 0 (duplicates)", "Recursing with i + 1 (forbids reuse)"]
+py = '''
+def coin_combos(coins, amount):
+    coins = sorted(coins)
+    out, path = [], []
+
+    def go(start, left):
+        if left == 0:
+            out.append(path[:])
+            return
+        for i in range(start, len(coins)):
+            if coins[i] > left:
+                break
+            path.append(coins[i])
+            go(i, left - coins[i])
+            path.pop()
+
+    go(0, amount)
+    return out
+'''
+java = '''
+    public List<List<Integer>> coinCombos(int[] coins, int amount) {
+        int[] c = coins.clone();
+        Arrays.sort(c);
+        List<List<Integer>> out = new ArrayList<>();
+        go(c, 0, amount, new ArrayList<>(), out);
+        return out;
+    }
+
+    private void go(int[] c, int start, int left, List<Integer> path, List<List<Integer>> out) {
+        if (left == 0) { out.add(new ArrayList<>(path)); return; }
+        for (int i = start; i < c.length && c[i] <= left; i++) {
+            path.add(c[i]);
+            go(c, i, left - c[i], path, out);
+            path.remove(path.size() - 1);
+        }
+    }
+'''
+
+[[problem]]
+id = "keypad-words"
+title = "Words from a phone keypad"
+level = "Medium"
+pattern = "One branch per letter on each key"
+story = "On an old phone keypad, 2 = abc, 3 = def, 4 = ghi, 5 = jkl, 6 = mno, 7 = pqrs, 8 = tuv, 9 = wxyz. Return every letter text the digits could spell, in any order. No digits means no texts."
+why = "2 then 3: each of a, b, c followed by each of d, e, f."
+rules = ["0 ≤ len(digits) ≤ 4", "Digits are 2–9"]
+sig = "List<String> keypadWords(String digits)"
+cmp = "sorted"
+tests = [
+  '["23"] -> ["ad", "ae", "af", "bd", "be", "bf", "cd", "ce", "cf"]',
+  '[""] -> []',
+  '["2"] -> ["a", "b", "c"]',
+  '["79"] -> ["pw", "px", "py", "pz", "qw", "qx", "qy", "qz", "rw", "rx", "ry", "rz", "sw", "sx", "sy", "sz"]',
+  '["234"] -> ["adg", "adh", "adi", "aeg", "aeh", "aei", "afg", "afh", "afi", "bdg", "bdh", "bdi", "beg", "beh", "bei", "bfg", "bfh", "bfi", "cdg", "cdh", "cdi", "ceg", "ceh", "cei", "cfg", "cfh", "cfi"]',
+]
+hints = ["Each digit adds one letter, chosen from 3 or 4 options.", "Recurse over the digits, appending each possible letter.", "When the text is as long as the digits, record it."]
+natural = "Nested loops, one per digit: only works when you know the number of digits in advance."
+idea = "Backtracking (or repeated cross product) handles any number of digits."
+steps = ["If digits is empty return [].", "go(i, text): if i == len(digits) record text; else for each letter of key digits[i]: go(i + 1, text + letter).", "go(0, \"\")."]
+time = "O(4ⁿ · n)"
+space = "O(n) besides the answer"
+mistakes = ["Returning [\"\"] for empty input", "Mixing up 7 and 9, which have four letters"]
+py = '''
+def keypad_words(digits):
+    if not digits:
+        return []
+    keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl", "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+    out = []
+
+    def go(i, text):
+        if i == len(digits):
+            out.append(text)
+            return
+        for ch in keys[digits[i]]:
+            go(i + 1, text + ch)
+
+    go(0, "")
+    return out
+'''
+java = '''
+    private static final String[] KEYS = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+
+    public List<String> keypadWords(String digits) {
+        List<String> out = new ArrayList<>();
+        if (digits.isEmpty()) return out;
+        go(digits, 0, new StringBuilder(), out);
+        return out;
+    }
+
+    private void go(String d, int i, StringBuilder sb, List<String> out) {
+        if (i == d.length()) { out.add(sb.toString()); return; }
+        for (char ch : KEYS[d.charAt(i) - '0'].toCharArray()) {
+            sb.append(ch);
+            go(d, i + 1, sb, out);
+            sb.deleteCharAt(sb.length() - 1);
+        }
+    }
+'''
+
+[[problem]]
+id = "balanced-brackets"
+title = "Every balanced bracket text"
+level = "Medium"
+pattern = "Backtracking with counts"
+lesson = "stack"
+story = "Return every text made of n pairs of round brackets that is balanced (every ( is closed by a later ) ). Any order."
+why = "With 3 pairs there are 5 balanced texts."
+rules = ["1 ≤ n ≤ 8"]
+sig = "List<String> balancedBrackets(int n)"
+cmp = "sorted"
+tests = [
+  '[3] -> ["((()))", "(()())", "(())()", "()(())", "()()()"]',
+  '[1] -> ["()"]',
+  '[2] -> ["(())", "()()"]',
+  '[4] -> ["(((())))", "((()()))", "((())())", "((()))()", "(()(()))", "(()()())", "(()())()", "(())(())", "(())()()", "()((()))", "()(()())", "()(())()", "()()(())", "()()()()"]',
+]
+hints = ["Generating all 2^(2n) texts and filtering wastes most of the work.", "You may add ( while fewer than n are used.", "You may add ) only while there are more ( than ) so far."]
+natural = "Build every text of length 2n and keep the balanced ones: O(2^(2n) · n)."
+idea = "Only ever build valid prefixes: the two counting rules guarantee every finished text is balanced."
+steps = ["go(text, open, close): if len(text) == 2n record it.", "If open < n: go(text + '(', open + 1, close). If close < open: go(text + ')', open, close + 1).", "go('', 0, 0)."]
+time = "O(Catalan(n) · n)"
+space = "O(n)"
+mistakes = ["Allowing ) when close == open", "Allowing more than n opening brackets"]
+py = '''
+def balanced_brackets(n):
+    out = []
+
+    def go(text, opened, closed):
+        if len(text) == 2 * n:
+            out.append(text)
+            return
+        if opened < n:
+            go(text + "(", opened + 1, closed)
+        if closed < opened:
+            go(text + ")", opened, closed + 1)
+
+    go("", 0, 0)
+    return out
+'''
+java = '''
+    public List<String> balancedBrackets(int n) {
+        List<String> out = new ArrayList<>();
+        go(n, "", 0, 0, out);
+        return out;
+    }
+
+    private void go(int n, String text, int open, int close, List<String> out) {
+        if (text.length() == 2 * n) { out.add(text); return; }
+        if (open < n) go(n, text + "(", open + 1, close, out);
+        if (close < open) go(n, text + ")", open, close + 1, out);
+    }
+'''
+
+[[problem]]
+id = "peaceful-queens"
+title = "Peaceful queens"
+level = "Hard"
+pattern = "Row by row with column and diagonal sets"
+lesson = "recursion"
+story = "Place n chess queens on an n × n board so that no two attack each other (same row, column or diagonal). Return how many different placements exist."
+why = "On a 4 × 4 board there are exactly 2 placements."
+rules = ["1 ≤ n ≤ 9"]
+sig = "int peacefulQueens(int n)"
+tests = [
+  '[4] -> 2',
+  '[1] -> 1',
+  '[2] -> 0',
+  '[3] -> 0',
+  '[6] -> 4',
+  '[8] -> 92',
+]
+hints = ["Every row holds exactly one queen, so place them row by row.", "Track used columns, used diagonals (row − col) and used anti-diagonals (row + col).", "Undo each placement after exploring it."]
+natural = "Try every way to put n queens on n² squares: astronomically many."
+idea = "One queen per row cuts the choices to n per row; three sets make each safety check O(1) and prune bad branches early."
+steps = ["cols, diag, anti = sets.", "place(r): if r == n, count += 1. For each c not attacked: add to the sets, place(r + 1), remove.", "place(0)."]
+time = "O(n!) roughly"
+space = "O(n)"
+mistakes = ["Checking only one kind of diagonal", "Forgetting to remove a queen when backtracking"]
+py = '''
+def peaceful_queens(n):
+    cols, diag, anti = set(), set(), set()
+
+    def place(r):
+        if r == n:
+            return 1
+        total = 0
+        for c in range(n):
+            if c in cols or r - c in diag or r + c in anti:
+                continue
+            cols.add(c)
+            diag.add(r - c)
+            anti.add(r + c)
+            total += place(r + 1)
+            cols.remove(c)
+            diag.remove(r - c)
+            anti.remove(r + c)
+        return total
+
+    return place(0)
+'''
+java = '''
+    public int peacefulQueens(int n) { return place(n, 0, new boolean[n], new boolean[2 * n], new boolean[2 * n]); }
+
+    private int place(int n, int r, boolean[] cols, boolean[] diag, boolean[] anti) {
+        if (r == n) return 1;
+        int total = 0;
+        for (int c = 0; c < n; c++) {
+            if (cols[c] || diag[r - c + n] || anti[r + c]) continue;
+            cols[c] = diag[r - c + n] = anti[r + c] = true;
+            total += place(n, r + 1, cols, diag, anti);
+            cols[c] = diag[r - c + n] = anti[r + c] = false;
+        }
+        return total;
+    }
+'''
+
+[[problem]]
+id = "trace-a-word"
+title = "Trace a word in the grid"
+level = "Medium"
+pattern = "Grid backtracking"
+story = "Can the word be traced in the letter grid by moving between neighbouring cells (up, down, left, right), using each cell at most once?"
+why = "A → B → C → C → E → D traces \"ABCCED\"."
+rules = ["1 ≤ rows, cols ≤ 6", "1 ≤ len(word) ≤ 15"]
+sig = "boolean traceAWord(char[][] board, String word)"
+tests = [
+  '[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "ABCCED"] -> true',
+  '[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "ABCB"] -> false',
+  '[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "SEE"] -> true',
+  '[[["a"]], "a"] -> true',
+  '[[["a","a"]], "aaa"] -> false',
+]
+hints = ["Try starting from every cell that matches the first letter.", "From a cell, try the four neighbours for the next letter, marking the current cell as used.", "Unmark the cell when you back out."]
+natural = "List every path in the grid of the word's length and compare: far too many."
+idea = "Depth-first search that stops as soon as a letter does not match, with the cell temporarily blanked so it is not reused."
+steps = ["found(r, c, i): if i == len(word) return true; check bounds and board[r][c] == word[i].", "Blank the cell, try the four neighbours with i + 1, restore the cell.", "Try found(r, c, 0) from every cell."]
+time = "O(cells · 4 · 3^(L−1))"
+space = "O(L)"
+mistakes = ["Not restoring the cell after backtracking", "Allowing diagonal moves"]
+py = '''
+def trace_a_word(board, word):
+    rows, cols = len(board), len(board[0])
+
+    def found(r, c, i):
+        if i == len(word):
+            return True
+        if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+            return False
+        keep, board[r][c] = board[r][c], "#"
+        ok = found(r + 1, c, i + 1) or found(r - 1, c, i + 1) or found(r, c + 1, i + 1) or found(r, c - 1, i + 1)
+        board[r][c] = keep
+        return ok
+
+    return any(found(r, c, 0) for r in range(rows) for c in range(cols))
+'''
+java = '''
+    public boolean traceAWord(char[][] board, String word) {
+        for (int r = 0; r < board.length; r++)
+            for (int c = 0; c < board[0].length; c++)
+                if (found(board, word, r, c, 0)) return true;
+        return false;
+    }
+
+    private boolean found(char[][] b, String w, int r, int c, int i) {
+        if (i == w.length()) return true;
+        if (r < 0 || r >= b.length || c < 0 || c >= b[0].length || b[r][c] != w.charAt(i)) return false;
+        char keep = b[r][c];
+        b[r][c] = '#';
+        boolean ok = found(b, w, r + 1, c, i + 1) || found(b, w, r - 1, c, i + 1) || found(b, w, r, c + 1, i + 1) || found(b, w, r, c - 1, i + 1);
+        b[r][c] = keep;
+        return ok;
+    }
+'''
+
+[[problem]]
+id = "mirror-pieces"
+title = "Cut into mirror pieces"
+level = "Medium"
+pattern = "Backtracking over cut points"
+story = "Cut the text into pieces so that every piece reads the same forwards and backwards. Return every way to do it, each as the list of pieces in order. The ways can come in any order."
+why = "\"aab\" can be cut as a | a | b or aa | b."
+rules = ["1 ≤ len(s) ≤ 12", "Lowercase letters"]
+sig = "List<List<String>> mirrorPieces(String s)"
+cmp = "outer"
+tests = [
+  '["aab"] -> [["a", "a", "b"], ["aa", "b"]]',
+  '["a"] -> [["a"]]',
+  '["abba"] -> [["a", "b", "b", "a"], ["a", "bb", "a"], ["abba"]]',
+  '["abc"] -> [["a", "b", "c"]]',
+  '["racecar"] -> [["r", "a", "c", "e", "c", "a", "r"], ["r", "a", "cec", "a", "r"], ["r", "aceca", "r"], ["racecar"]]',
+]
+hints = ["Choose the first piece: any prefix that is a palindrome.", "Then solve the same problem for the rest of the text.", "When nothing is left, the pieces chosen so far are one answer."]
+natural = "Try all 2^(n−1) ways to place cuts and check every piece: works for n ≤ 12, with lots of repeated palindrome checks."
+idea = "Backtracking over the end of the next piece, extending only with pieces that are palindromes."
+steps = ["go(start): if start == n, record a copy of path.", "For end in start + 1..n: piece = s[start:end]; if it is a palindrome, path.append(piece); go(end); path.pop().", "go(0)."]
+time = "O(n · 2ⁿ)"
+space = "O(n) besides the answer"
+mistakes = ["Forgetting single letters are palindromes", "Recording path without copying"]
+py = '''
+def mirror_pieces(s):
+    out, path = [], []
+
+    def go(start):
+        if start == len(s):
+            out.append(path[:])
+            return
+        for end in range(start + 1, len(s) + 1):
+            piece = s[start:end]
+            if piece == piece[::-1]:
+                path.append(piece)
+                go(end)
+                path.pop()
+
+    go(0)
+    return out
+'''
+java = '''
+    public List<List<String>> mirrorPieces(String s) {
+        List<List<String>> out = new ArrayList<>();
+        go(s, 0, new ArrayList<>(), out);
+        return out;
+    }
+
+    private void go(String s, int start, List<String> path, List<List<String>> out) {
+        if (start == s.length()) { out.add(new ArrayList<>(path)); return; }
+        for (int end = start + 1; end <= s.length(); end++) {
+            String piece = s.substring(start, end);
+            if (new StringBuilder(piece).reverse().toString().equals(piece)) {
+                path.add(piece);
+                go(s, end, path, out);
+                path.remove(path.size() - 1);
+            }
+        }
+    }
+'''
