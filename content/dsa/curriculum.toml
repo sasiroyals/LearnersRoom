@@ -338,46 +338,46 @@ blurb = "Nodes and edges: exploring, ordering and finding the cheapest paths."
 needs = ["trees", "stacks-queues"]
 [[module.topic]]
 name = "Graph representations"
-lesson = ""
+lesson = "graph-rep"
 [[module.topic]]
 name = "Adjacency lists"
-lesson = ""
+lesson = "adj-lists"
 [[module.topic]]
 name = "Adjacency matrices"
-lesson = ""
+lesson = "adj-matrix"
 [[module.topic]]
 name = "Breadth-first search"
 lesson = "graph-bfs"
 [[module.topic]]
 name = "Depth-first search"
-lesson = ""
+lesson = "dfs"
 [[module.topic]]
 name = "Connected components"
-lesson = ""
+lesson = "components"
 [[module.topic]]
 name = "Cycle detection"
-lesson = ""
+lesson = "graph-cycle"
 [[module.topic]]
 name = "Topological sorting"
-lesson = ""
+lesson = "topo-sort"
 [[module.topic]]
 name = "Dijkstra's algorithm"
-lesson = ""
+lesson = "dijkstra"
 [[module.topic]]
 name = "Bellman-Ford algorithm"
-lesson = ""
+lesson = "bellman-ford"
 [[module.topic]]
 name = "Floyd-Warshall algorithm"
-lesson = ""
+lesson = "floyd-warshall"
 [[module.topic]]
 name = "Union-Find"
-lesson = ""
+lesson = "union-find"
 [[module.topic]]
 name = "Prim's algorithm"
-lesson = ""
+lesson = "prim"
 [[module.topic]]
 name = "Kruskal's algorithm"
-lesson = ""
+lesson = "kruskal"
 
 [[module]]
 id = "greedy"
@@ -387,22 +387,22 @@ blurb = "Take the best-looking step every time, and learn when that fails."
 needs = ["sorting"]
 [[module.topic]]
 name = "Greedy decision-making"
-lesson = ""
+lesson = "greedy-choice"
 [[module.topic]]
 name = "Interval scheduling"
-lesson = ""
+lesson = "interval-rooms"
 [[module.topic]]
 name = "Activity selection"
-lesson = ""
+lesson = "activity-sel"
 [[module.topic]]
 name = "Jump problems"
-lesson = ""
+lesson = "jump-game"
 [[module.topic]]
 name = "Fractional knapsack"
-lesson = ""
+lesson = "frac-knapsack"
 [[module.topic]]
 name = "Recognizing when greedy approaches fail"
-lesson = ""
+lesson = "greedy-fail"
 
 [[module]]
 id = "backtracking"
