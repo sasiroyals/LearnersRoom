@@ -8,6 +8,7 @@
 //      returns a new list),
 //   6. the optional Coach proxy (tools/coach-proxy/worker.js) refuses other origins, oversize max_tokens, tools and
 //      beta features the Coach does not use, and counts a request only once it is valid,
+//   7. the playground's "Each part" bars are not rebuilt on every tick, so clicking one selects that part,
 //   5. no page scrolls sideways on a tablet (820 wide) or a phone (390 wide), including the 16 DSA lessons and the
 //      tablet header that used to cut off Sign up.
 const { chromium } = require('playwright');
@@ -91,6 +92,14 @@ async function context(browser, viewport) {
   const labels = await page.evaluate(() => Object.fromEntries(window.LR_ALGO.ALGOS.filter(a => ['kruskal', 'counting-sort'].includes(a.id)).map(a => [a.id, a.space])));
   if (labels.kruskal !== 'O(V + E)') bad.push('Kruskal space should be O(V + E) (sorted copy of the edges), not ' + labels.kruskal);
   if (labels['counting-sort'] !== 'O(n + k)') bad.push('counting sort space should be O(n + k) (counters plus the output list), not ' + labels['counting-sort']);
+  // 7. playground bars survive the live ticks and select their part
+  await page.evaluate(() => { location.hash = '#/build'; }); await page.waitForSelector('.bd-bar');
+  const first = await page.evaluateHandle(() => document.querySelector('.bd-bar'));
+  await page.waitForTimeout(1500);
+  if (!(await page.evaluate(b => b.isConnected, first))) bad.push('playground: the part bars are rebuilt on every tick, so a click on one can be lost');
+  const pick = await page.evaluate(b => b.dataset.pick, first);
+  await page.click(`.bd-bar[data-pick="${pick}"]`, { timeout: 3000 }).catch(e => bad.push('playground: a part bar could not be clicked: ' + e.message.split('\n')[0]));
+  if (await page.evaluate(() => window.LR_BUILD.state.sel) !== pick) bad.push('playground: clicking a part bar did not select that part');
   await ctx.close();
 
   // 5. nothing scrolls sideways on tablets and phones
@@ -139,6 +148,6 @@ async function context(browser, viewport) {
 
   if (errors.length) bad.push(...errors.map(e => 'page error: ' + e));
   await browser.close();
-  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, the Coach proxy's limits, ${checked} tablet and phone pages without sideways scrolling`);
+  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, the Coach proxy's limits, playground bars, ${checked} tablet and phone pages without sideways scrolling`);
   if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
 })();

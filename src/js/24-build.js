@@ -275,8 +275,20 @@ function bdChart(){
 }
 function bdNodeBars(M){
   const el = $('#bd-bars'); if(!el) return;
-  el.innerHTML = bd.B.nodes.filter(n=> n.kind!=='client').map(n=>{ const r = M.node[n.id], u = r.util || 0, st = rigState(u, (n.n || 1) - (n.down || 0) <= 0);
-    return `<button type="button" class="bd-bar s-${st}" data-pick="${n.id}"><span>${esc(n.label || RIG_KINDS[n.kind].name)}${(n.n || 1) > 1 ? ` ×${n.n}` : ''}</span><i style="--w:${Math.min(100, u*100).toFixed(1)}%"></i><b>${(n.down || 0) >= (n.n || 1) ? 'down' : rigFmt.pct(Math.min(999, u*100))}</b></button>`; }).join('') || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
+  const nodes = bd.B.nodes.filter(n=> n.kind!=='client');
+  const row = n=>{ const r = M.node[n.id], u = r.util || 0;
+    return {st:rigState(u, (n.n || 1) - (n.down || 0) <= 0), name:(n.label || RIG_KINDS[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : ''), w:Math.min(100, u*100).toFixed(1) + '%', v:(n.down || 0) >= (n.n || 1) ? 'down' : rigFmt.pct(Math.min(999, u*100))}; };
+  /* this runs on every tick: while the same parts are listed, change the bars in place, so a click or the
+     keyboard focus on a bar is not lost when the list is redrawn under it */
+  const have = [...el.querySelectorAll('[data-pick]')];
+  if(nodes.length && have.length===nodes.length && have.every((b, i)=> b.dataset.pick===nodes[i].id)){
+    nodes.forEach((n, i)=>{ const b = have[i], R = row(n); b.className = 'bd-bar s-' + R.st;
+      if(b.firstChild.textContent!==R.name) b.firstChild.textContent = R.name;
+      b.children[1].style.setProperty('--w', R.w); if(b.lastChild.textContent!==R.v) b.lastChild.textContent = R.v; });
+    return;
+  }
+  el.innerHTML = nodes.map(n=>{ const R = row(n);
+    return `<button type="button" class="bd-bar s-${R.st}" data-pick="${n.id}"><span>${esc(R.name)}</span><i style="--w:${R.w}"></i><b>${R.v}</b></button>`; }).join('') || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
   el.querySelectorAll('[data-pick]').forEach(b=> b.onclick = ()=>{ bd.sel = b.dataset.pick; bd.esel = null; bdMarkSel(); bdSide(); });
 }
 /* ---------- the review: rules over the solved model, each with the reason ---------- */
