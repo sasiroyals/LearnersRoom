@@ -8,8 +8,8 @@ const Auth = (()=>{
   let user = null, fb = null, ready = null;
   const subs = [];
   const emit = ()=> subs.forEach(f=>f(user));
-  /* what follows a learner between devices: course, problems and drafts, DSA and Important 150, labs, drills, builds and their plan */
-  const SYNC = /^(cs\.(trophy|last|solved|draft)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes|dsa|i150|build)\b)/;
+  /* what follows a learner between devices: course, problems and drafts, DSA and Important 150, labs, drills, builds, coach and their plan */
+  const SYNC = /^(cs\.(trophy|last|solved|draft)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes|dsa|i150|build|coach)\b)/;
   const progressKeys = ()=>{
     const out = {};
     try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(SYNC.test(k)) out[k] = localStorage.getItem(k); } }catch(e){}
