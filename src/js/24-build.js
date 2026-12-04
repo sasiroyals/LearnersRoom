@@ -6,6 +6,8 @@
    The numbers come from RigModel (17-rig.js): stated teaching assumptions, not benchmarks. The page says so. */
 
 const BD_W = 1000, BD_H = 560;
+/* the most instances one part can have: large enough for the hard interview challenges' reference designs */
+const BD_MAX_N = 250;
 const BD_PALETTE = ['dns','cdn','lb','gateway','web','app','worker','cache','sql','nosql','blob','queue','kafka','firewall','ratelimit','monitor'];
 /* the library, grouped the way engineers talk about infrastructure; a part sits in one group */
 const BD_CATS = [['Networking', ['dns','cdn','lb','gateway']], ['Compute', ['web','app','worker']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob']], ['Messaging', ['queue','kafka']], ['Security', ['firewall','ratelimit']], ['Observability', ['monitor']]];
@@ -40,7 +42,7 @@ const bd = { R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[],
 function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
 function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
 function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; delete c._r0; delete c.backlog; return c; }
-function bdSave(){ const B = bd.B; store.set(bd.ch ? chKey(bd.ch.id, 'd') : 'lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
+function bdSave(){ const B = bd.B; if(bd.ch){ chSaveB(B); return; } store.set('lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
 function bdStop(){ clearInterval(bd.timer); bd.timer = 0; bd.chPlay = null; if(bd.R) Rig.stop(bd.R); bd.R = null; if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
 
 /* ---------- the model, over time ---------- */
@@ -48,7 +50,8 @@ function bdSolve(){
   const B = bd.B;
   B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = n.depth || 0; });   /* consumers also drain what is already waiting */
   /* requests that stop at a part which only passes them on get no answer (24c-challenge-engine.js) */
-  const M = chDeadEnds(B, RigModel.solve({nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads}));
+  /* on a challenge's canvas the live picture uses that challenge's traffic shape too */
+  const M = chDeadEnds(B, RigModel.solve(bd.ch ? chSpec(B, bd.ch.traffic) : {nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads}));
   /* queues: what arrives faster than the consumers can take piles up; the depth is kept between ticks */
   B.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(q=>{
     const inflow = M.node[q.id].offered, cons = B.edges.filter(e=> e[0]===q.id).map(e=> B.nodes.find(n=> n.id===e[1])).filter(Boolean);
@@ -196,7 +199,7 @@ function bdSide(){
   const range = (k, label, min, max, val, fmt)=> `<label class="bd-f"><span>${esc(label)}<b id="bd-v-${k}">${esc(fmt(val))}</b></span><input type="range" data-set="${k}" min="${min}" max="${max}" value="${val}"></label>`;
   let f = '';
   if(n.kind!=='client'){
-    f += range('n', 'Instances', 1, 40, n.n || 1, v=> String(v));
+    f += range('n', 'Instances', 1, BD_MAX_N, n.n || 1, v=> String(v));
     if(n.kind==='cache' || n.kind==='cdn') f += range('hit', 'Hit rate for reads', 0, 99, Math.round((n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit)*100), v=> v + '%');
     if(n.kind==='sql') f += range('replicas', 'Read replicas', 0, 6, n.replicas || 0, v=> String(v));
     if(n.kind==='sql' || n.kind==='nosql') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));
@@ -305,7 +308,7 @@ PAGES.build = {
   render: renderBuild,
   stop: bdStop,
   home(){ renderBuild(); },
-  route(){ return bd.view==='lib' ? '/challenges' : bd.ch ? '/c/' + bd.ch.id : ''; },
+  route(){ return bd.view==='lib' ? '/challenges' : bd.daily ? '/daily' : bd.ch ? '/c/' + bd.ch.id : ''; },
   open(sub){ chRoute(sub); },
   search(add){ add('Architecture playground', 'System design · build a system and send it traffic', ()=> setMode('build')); },
 };

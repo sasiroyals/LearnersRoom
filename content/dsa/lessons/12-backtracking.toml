@@ -1,0 +1,395 @@
+module = "backtracking"
+
+[[lesson]]
+id = "subsets"
+title = "Subsets"
+what = "Listing every group you can make from some items, including none and all of them."
+need = "Trying every combination of toppings, features or team members starts here. It is also the simplest backtracking pattern."
+how = ["Look at the items one at a time", "Branch: once with the item, once without", "When every item is decided, save what you picked", "Undo the last choice and try the other branch"]
+analogy = "packing for a trip with a checklist: for each item you decide 'pack it' or 'leave it', and each full set of decisions is one possible suitcase."
+level = "Intermediate"
+needs = ["factorial", "dyn-array"]
+sims = ["subsets"]
+goals = ["See the include/exclude tree", "Undo a choice when you come back up", "Count 2ⁿ subsets"]
+problem = "List every subset of [1, 2, 3]."
+natural = "Write them out by hand: singles, pairs, the whole set…"
+limit = "By hand it is easy to miss one, and it does not tell a program what to do for any list."
+idea = "Each item has exactly two options, in or out. Walk the tree of those choices: every path from the top to the bottom is one subset, and undoing the last choice lets you take the other path."
+[lesson.why]
+leaf = "When every item is decided, the picked list is complete."
+save = "Save a copy, because pick keeps changing."
+take = "Go down the 'with it' branch first."
+undo = "Back up and take the 'without it' branch."
+[lesson.pitfall]
+save = "Saving pick itself instead of a copy: every saved subset ends up empty."
+undo = "Forgetting to pop: later subsets keep items that should be gone."
+[[lesson.predict]]
+at = "leaf"
+opts = [{label = "Every item decided: save it", tags = ["save"]}, {label = "Decide the next item: take it", tags = ["take"]}]
+q = "What does this call do next?"
+why = "Compare i with the number of items."
+[lesson.cost]
+derive = ["Each item doubles the paths: 2ⁿ subsets.", "The tree has 2ⁿ⁺¹ − 1 calls.", "Copying each subset costs up to n: O(n · 2ⁿ) time; the path is n deep: O(n) extra space."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "How many subsets does a 4-item list have?"
+opts = ["4", "8", "16", "24"]
+a = 2
+why = "2⁴ = 16, counting the empty one."
+[[lesson.quiz]]
+q = "Why save pick[:] instead of pick?"
+opts = ["It is faster", "pick keeps changing; a copy freezes this subset", "It sorts it", "To remove duplicates"]
+a = 1
+why = "Lists are shared references."
+[lesson.cheat]
+use = "Every combination of items, power sets, trying all choices."
+spot = "'all subsets', 'power set', 'every combination'."
+time = "O(n · 2ⁿ)"
+space = "O(n)"
+mistakes = ["Saving the list instead of a copy", "Forgetting to undo"]
+related = ["Subsets", "Subsets II", "Letter case permutation"]
+
+[[lesson]]
+id = "permutations"
+title = "Permutations"
+what = "Listing every order of some items: every way to line them up."
+need = "Seating plans, schedules and route orders all ask 'which order?'. Permutations try them all."
+how = ["Fill the first spot with any unused item", "Mark it used and fill the next spot", "When every spot is full, save the order", "Give the item back and try the next one in that spot"]
+analogy = "arranging books on a shelf: pick a book for the first slot, then one of the rest for the second, and so on; to try another arrangement, take the last book back off."
+level = "Intermediate"
+needs = ["subsets"]
+sims = ["permutations"]
+goals = ["Fill spots one at a time", "Track which items are used", "See why there are n! orders"]
+problem = "List every order of [1, 2, 3]."
+natural = "Shuffle and write down new orders until you stop finding new ones."
+limit = "Random shuffling never tells you when you have them all."
+idea = "Spot 1 has n choices, spot 2 has n − 1, and so on. Walking that tree in order, with a 'used' mark that is undone on the way back, finds every order exactly once."
+[lesson.why]
+leaf = "Every spot is filled: one complete order."
+check = "An item already on this path can't be used twice."
+take = "Use it for this spot and fill the rest."
+undo = "Give it back so another item can have this spot."
+[lesson.pitfall]
+undo = "Not clearing used[i] on the way back: later orders lose items."
+check = "Skipping the used check gives repeats like 1 1 1."
+[[lesson.predict]]
+at = "check"
+opts = [{label = "Free: put it in this spot", tags = ["take"]}, {label = "Already used: try the next one", tags = ["check", "undo", "ret"]}]
+q = "Can this number go in the current spot?"
+why = "Look at whether it is already on this path."
+[lesson.cost]
+derive = ["n · (n − 1) · … · 1 = n! complete orders.", "Each order is copied in n steps: O(n · n!) time.", "The path and the used marks: O(n) extra space."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "How many orders do 4 different items have?"
+opts = ["16", "24", "12", "4"]
+a = 1
+why = "4 × 3 × 2 × 1 = 24."
+[[lesson.quiz]]
+q = "What does used[i] stop?"
+opts = ["Sorting", "Using the same item twice in one order", "Recursion", "Copying"]
+a = 1
+why = "Each item appears once per order."
+[lesson.cheat]
+use = "All orders, arrangements, trying every sequence."
+spot = "'all permutations', 'every order', 'arrangements'."
+time = "O(n · n!)"
+space = "O(n)"
+mistakes = ["Not undoing used", "Saving without a copy"]
+related = ["Permutations", "Permutations II", "Next permutation"]
+
+[[lesson]]
+id = "combinations"
+title = "Combinations"
+what = "Choosing k items out of n when the order does not matter: {1, 2} is the same as {2, 1}."
+need = "Picking a team of 3 from 10 people, or 2 toppings from a menu: you want each group once, not once per order."
+how = ["Pick numbers in rising order only", "After picking x, only numbers above x may follow", "When k are picked, save the group", "Drop the last one and try the next number"]
+analogy = "choosing a committee from a list sorted by name: once you've moved past someone, you never go back to them, so no committee is counted twice."
+level = "Intermediate"
+needs = ["subsets"]
+sims = ["combinations"]
+goals = ["Avoid counting the same group twice", "Use a start index", "Spot dead ends"]
+problem = "List every way to choose 2 of the numbers 1 to 4."
+natural = "List every order of 2 numbers and remove repeats."
+limit = "That makes k! copies of every group and then throws most away."
+idea = "Only ever add numbers bigger than the last one. Each group then appears in exactly one order: rising."
+[lesson.why]
+leaf = "k numbers picked: a complete group."
+loop = "Only numbers from start up can go next, so groups stay rising."
+take = "Pick x; everything after it must be bigger."
+undo = "Drop x and try the next number in this spot."
+[lesson.pitfall]
+loop = "Starting the loop at 1 every time: {1, 2} and {2, 1} both appear."
+leaf = "Not stopping at k: the tree keeps growing."
+[[lesson.predict]]
+at = "leaf"
+opts = [{label = "k picked: save the group", tags = ["save"]}, {label = "Not enough yet: keep picking", tags = ["loop"]}]
+q = "Is this group complete?"
+why = "Count how many numbers are picked."
+[lesson.cost]
+derive = ["There are C(n, k) = n! / (k! (n − k)!) groups.", "Each is copied in k steps: O(k · C(n, k)).", "Dead ends add some calls; stopping when too few numbers are left removes them."]
+space = "O(k)"
+[[lesson.quiz]]
+q = "How many ways to choose 2 of 4?"
+opts = ["4", "6", "8", "12"]
+a = 1
+why = "C(4, 2) = 6."
+[[lesson.quiz]]
+q = "Why start the next loop at x + 1?"
+opts = ["Speed only", "So each group appears once, in rising order", "To sort the output", "No reason"]
+a = 1
+why = "Going back to smaller numbers would make the same group in another order."
+[lesson.cheat]
+use = "Choosing k of n, teams, lottery picks."
+spot = "'choose k', 'combinations', order doesn't matter."
+time = "O(k · C(n, k))"
+space = "O(k)"
+mistakes = ["Restarting from 1", "Counting orders as different groups"]
+related = ["Combinations", "Combination sum III"]
+
+[[lesson]]
+id = "combo-sum"
+title = "Combination sum"
+what = "Finding every way to add up to a target using numbers from a list, where each number may be used again."
+need = "Making an amount from coins, a weight from plates, a time from blocks: you want every exact way, and you want to stop early when you overshoot."
+how = ["Subtract a candidate from what is left", "The same candidate may be used again", "Skip candidates bigger than what is left", "When nothing is left, save the way"]
+analogy = "loading a lift to an exact weight: add a box, see what's left, and never try a box heavier than the space that remains."
+level = "Intermediate"
+needs = ["combinations"]
+sims = ["combo-sum"]
+goals = ["Reuse a candidate", "Cut branches that overshoot", "Avoid repeats in a different order"]
+problem = "Using 2, 3 and 5 as often as you like, list every way to make 8."
+natural = "Try every sequence of numbers until the sum reaches or passes 8."
+limit = "Sequences repeat the same way in different orders (2 + 3 + 3, 3 + 2 + 3, …) and keep going after they overshoot."
+idea = "Track what is left. Only try candidates from the current one onwards (so each way is built in one order) and only when they fit."
+[lesson.why]
+leaf = "Exactly 0 left: a way to make the target."
+check = "A candidate bigger than what is left can only overshoot."
+take = "Use it; the same index is passed on, so it can be used again."
+undo = "Take it back off and try the next candidate."
+[lesson.pitfall]
+take = "Passing i + 1 instead of i: each number can then be used only once."
+check = "Not cutting oversized candidates: the tree grows into negative amounts."
+[[lesson.predict]]
+at = "check"
+opts = [{label = "It fits: use it", tags = ["take"]}, {label = "Too big: skip it", tags = ["check", "undo", "ret"]}]
+q = "Does this candidate fit into what is left?"
+why = "Compare the candidate with the amount left."
+[lesson.cost]
+derive = ["Each call branches over up to k candidates.", "A path is at most target / smallest deep.", "Worst case k^(t/m); cutting oversized candidates removes most branches."]
+space = "O(t/m)"
+[[lesson.quiz]]
+q = "Ways to make 4 from 1 and 2 (reuse allowed, order ignored)?"
+opts = ["2", "3", "4", "5"]
+a = 1
+why = "1+1+1+1, 1+1+2, 2+2."
+[[lesson.quiz]]
+q = "Why start the loop at start, not 0?"
+opts = ["Speed only", "So 2 + 3 and 3 + 2 are not both counted", "To allow reuse", "To sort"]
+a = 1
+why = "Candidates are used in a fixed order."
+[lesson.cheat]
+use = "All ways to reach a sum with reuse."
+spot = "'combinations that sum to', 'unlimited use'."
+time = "Exponential in the worst case"
+space = "O(target / smallest)"
+mistakes = ["Wrong index for reuse", "Counting orders twice"]
+related = ["Combination sum", "Combination sum II", "Coin change II"]
+
+[[lesson]]
+id = "n-queens"
+title = "N-Queens"
+what = "Placing n chess queens on an n × n board so that no two can attack each other."
+need = "It is the classic puzzle for 'place things under rules', like timetables, seating with conflicts, or packing."
+how = ["Place one queen per row, top to bottom", "Slide it along the row until no earlier queen attacks it", "Go to the next row", "If a row has no safe spot, go back up and move the queen above"]
+analogy = "seating guests who argue: seat one per table row, and if the next guest has nowhere safe, ask the previous one to move along."
+level = "Advanced"
+needs = ["permutations"]
+sims = ["n-queens"]
+goals = ["Check columns and diagonals", "Back up when a row has no safe spot", "Count all solutions"]
+problem = "How many ways can 4 queens sit on a 4 × 4 board without attacking each other?"
+natural = "Try every way to put 4 queens on 16 squares."
+limit = "That is 1,820 placements for 4 × 4, and over 4 billion for 8 × 8."
+idea = "One queen per row is forced anyway. Place row by row and test each spot against the queens above; a bad spot cuts off everything below it."
+[lesson.why]
+try = "A queen attacks along its column and both diagonals."
+place = "Safe: put it down and move to the next row."
+done = "Every row has a queen: one solution."
+remove = "Lift the queen to try the next column in this row."
+back = "Every column of this row was tried: go back up."
+[lesson.pitfall]
+try = "Checking only columns: two queens on a diagonal still attack."
+remove = "Forgetting to lift the queen: the next try sees a queen that should be gone."
+[[lesson.predict]]
+at = "try"
+opts = [{label = "Safe: place the queen", tags = ["place"]}, {label = "Attacked: slide on", tags = ["try", "back"]}]
+q = "Can a queen go here?"
+why = "Look for a queen above in the same column or on a diagonal."
+[lesson.cost]
+derive = ["Row 1 has n spots, row 2 fewer safe ones, and so on: roughly n! paths, far fewer than nⁿ.", "Each safety check compares with up to n queens.", "The queens on the path: O(n) space."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Two queens at (row 1, col 2) and (row 3, col 4). Do they attack?"
+opts = ["Yes, diagonal", "No", "Yes, same column", "Yes, same row"]
+a = 0
+why = "Rows differ by 2 and columns by 2: a diagonal."
+[[lesson.quiz]]
+q = "How many solutions does the 4 × 4 board have?"
+opts = ["0", "1", "2", "4"]
+a = 2
+why = "Two mirror-image layouts."
+[lesson.cheat]
+use = "Placement puzzles with conflicts."
+spot = "'place n', 'no two attack', 'valid arrangements'."
+time = "Roughly O(n!)"
+space = "O(n)"
+mistakes = ["Missing the diagonal check", "Not undoing placements"]
+related = ["N-Queens", "N-Queens II"]
+
+[[lesson]]
+id = "sudoku"
+title = "Sudoku"
+what = "Filling a grid so that every row, column and box holds each digit once, by trying digits and undoing them when stuck."
+need = "Puzzles, timetables and seat plans are filled the same way: try a value, check the rules, and back up when nothing fits."
+how = ["Find the first empty cell", "Try 1, 2, 3, 4 there", "Keep a digit that breaks no rule and move on", "If later cells get stuck, rub it out and try the next digit"]
+analogy = "doing a puzzle in pencil: write a guess, carry on, and when you hit a contradiction, rub out your latest guess and try another."
+level = "Advanced"
+needs = ["n-queens"]
+sims = ["sudoku"]
+goals = ["Check row, column and box", "Undo a digit when the rest fails", "See how rules cut the search"]
+problem = "Fill a 4 × 4 sudoku: each row, column and 2 × 2 box holds 1 to 4 once."
+natural = "Try every way to fill the empty cells, then check the grid."
+limit = "With e empty cells that is 4^e grids to check: a 9 × 9 puzzle would never finish."
+idea = "Check the rules as soon as each digit goes in. A wrong digit is spotted at once, so whole families of bad grids are never built."
+[lesson.why]
+full = "No empty cell left means every rule held."
+cell = "Fill cells in a fixed order: the first empty one."
+try = "A digit already in the row, column or box breaks the rules."
+put = "It fits for now; carry on to the next cell."
+[lesson.pitfall]
+put = "Not rubbing the digit out when the rest fails, so a wrong guess stays."
+try = "Checking only the row and column and forgetting the box."
+[[lesson.predict]]
+at = "try"
+opts = [{label = "Fits: write it in", tags = ["put"]}, {label = "Clashes: try the next digit", tags = ["try", "fail"]}]
+q = "Can this digit go here?"
+why = "Look along its row, column and box."
+[lesson.cost]
+derive = ["Worst case: 4 digits for each of e empty cells, 4^e.", "Each check looks at 4 cells of the row, column and box.", "Rules cut almost every branch, so real puzzles need far fewer steps."]
+space = "O(e)"
+[[lesson.quiz]]
+q = "In a 4 × 4 sudoku, which cells must hold different digits from a given cell?"
+opts = ["Only its row", "Its row, column and 2 × 2 box", "Only its box", "All 16"]
+a = 1
+why = "Three rules apply to every cell."
+[[lesson.quiz]]
+q = "What happens when no digit fits a cell?"
+opts = ["The puzzle is impossible", "Go back and change the previous guess", "Write 0", "Start again"]
+a = 1
+why = "An earlier guess must be wrong."
+[lesson.cheat]
+use = "Constraint puzzles: fill cells under rules."
+spot = "'valid grid', 'fill so that', constraints per row/column/box."
+time = "Exponential worst case; small in practice"
+space = "O(cells)"
+mistakes = ["Not undoing a digit", "Missing the box rule"]
+related = ["Sudoku solver", "Valid sudoku"]
+
+[[lesson]]
+id = "word-search"
+title = "Word search"
+what = "Checking whether a word can be traced on a letter grid by moving up, down, left or right, without using a cell twice."
+need = "Board games, maze paths and grid puzzles all ask 'is there a path that spells this?'."
+how = ["Start from every cell in turn", "If the cell has the next letter, mark it used", "Try its four neighbours for the letter after", "Unmark it on the way back"]
+analogy = "tracing a word in a children's puzzle with a finger: keep your finger on each letter you've used, and lift it when the path turns out wrong."
+level = "Intermediate"
+needs = ["dfs", "matrix-walk"]
+sims = ["word-search"]
+goals = ["Walk a grid with DFS", "Mark and unmark cells", "Stop at the first success"]
+problem = "Can ABCCED be traced on the grid ABCE / SFCS / ADEE?"
+natural = "List every path on the grid and look for the word."
+limit = "The number of paths explodes, and most are useless after one letter."
+idea = "Follow only cells with the right next letter, and mark the path so it can't loop back. A wrong letter ends that branch at once."
+[lesson.why]
+miss = "Off the board, already used, or the wrong letter: this branch is over."
+mark = "Right letter: mark it so the path can't reuse it."
+unmark = "Put the letter back so other paths can use this cell."
+found = "Every letter matched."
+start = "Any cell could be the first letter."
+[lesson.pitfall]
+unmark = "Not unmarking: later starts find cells wrongly blocked."
+mark = "Not marking: the path can bounce between two cells and reuse letters."
+[[lesson.predict]]
+choice = ["Yes, cells can repeat", "No, each cell once per path", "Only the first cell", "Only if the letters match"]
+answer = 1
+q = "Can a path use the same cell twice?"
+why = "The cell is marked with # while it is on the path."
+[lesson.cost]
+derive = ["Any of the R × C cells can start.", "From each letter, up to 4 directions, L letters deep: 4^L paths per start at worst.", "The path is L deep: O(L) extra space."]
+space = "O(L)"
+[[lesson.quiz]]
+q = "Why unmark the cell on the way back?"
+opts = ["To save memory", "So other paths can use it", "To stop the search", "It is not needed"]
+a = 1
+why = "It was only off-limits for that one path."
+[[lesson.quiz]]
+q = "Which moves are allowed?"
+opts = ["8 directions", "Up, down, left, right", "Right and down only", "Any cell"]
+a = 1
+why = "Neighbours share a side."
+[lesson.cheat]
+use = "Paths on a grid that spell or match a sequence."
+spot = "'adjacent cells', 'word in grid', 'not reused'."
+time = "O(R · C · 4^L)"
+space = "O(L)"
+mistakes = ["Forgetting to unmark", "Checking bounds after reading the cell"]
+related = ["Word search", "Word search II"]
+
+[[lesson]]
+id = "decision-tree"
+title = "Decision tree exploration"
+what = "Seeing a search as a tree of yes/no choices, and exploring it smartly: cutting branches that can't work and stopping at the first answer."
+need = "Most backtracking problems are this tree in disguise. Knowing when to cut and when to stop turns hopeless searches into fast ones."
+how = ["Each level decides one thing: use this number or not", "Check the node: done? impossible?", "Cut any branch that has already overshot", "Stop the whole search at the first success"]
+analogy = "a choose-your-own-adventure book: at each page you pick a path, and if it leads to a dead end you flip back to the last choice. Once you reach the treasure, you close the book."
+level = "Intermediate"
+needs = ["subsets"]
+sims = ["subset-sum"]
+goals = ["Draw the decision tree", "Prune branches early", "Stop at the first success"]
+problem = "Can some of 8, 6, 7, 5 add up to exactly 12?"
+natural = "List every subset and add each one up."
+limit = "That always builds all 2ⁿ subsets, even when an early one works or a branch is clearly too big."
+idea = "Walk the tree but check at every node: if the amount left hits 0, stop; if it goes below 0, nothing underneath can help, so cut it."
+[lesson.why]
+hit = "Nothing left to make: success."
+dead = "Overshot, or no numbers left: this branch can't succeed."
+branch = "Try using the number first; only if that fails, try skipping it."
+ret = "The answer, and how much of the tree was never needed."
+[lesson.pitfall]
+dead = "Not cutting at left < 0: the search explores hopeless branches."
+branch = "Collecting all results when only yes/no is asked: the early stop is lost."
+[[lesson.predict]]
+at = "dead"
+opts = [{label = "Still possible: branch", tags = ["branch"]}, {label = "Dead end: back up", tags = ["hit", "ret"]}]
+q = "What happens at this node?"
+why = "Look at the amount left and the numbers left."
+[lesson.cost]
+derive = ["Two branches per number: up to 2ⁿ⁺¹ − 1 nodes.", "Pruning and stopping early cut most of them.", "The path is n deep: O(n) space."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "When can a branch be cut?"
+opts = ["When it is on the left", "When what is left is already below 0", "Never", "After 3 levels"]
+a = 1
+why = "All numbers are positive, so it can only get worse."
+[[lesson.quiz]]
+q = "Why does `or` matter here?"
+opts = ["It is faster to type", "It skips the second branch once the first succeeds", "It sorts the numbers", "It counts calls"]
+a = 1
+why = "Short-circuiting is the early stop."
+[lesson.cheat]
+use = "Yes/no searches over choices; pruning."
+spot = "'is it possible', 'can you reach', 'partition'."
+time = "O(2ⁿ) worst case"
+space = "O(n)"
+mistakes = ["No pruning", "Not stopping early"]
+related = ["Partition equal subset sum", "Target sum", "Matchsticks to square"]

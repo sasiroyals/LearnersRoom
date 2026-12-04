@@ -133,3 +133,23 @@
 .lx-mark{stroke-dasharray:5 5}
 .lx-l.bad path{stroke:var(--bad)}
 .lx-ml.on{fill:var(--ref)}.lx-ml.good{fill:var(--good)}.lx-ml.bad{fill:var(--bad)}
+.lx-node.bad .lx-blk{border-color:var(--bad);background:var(--bad-soft)}
+.lx-node.bad .lx-v{color:var(--bad)}
+.lx-node.bt .lx-blk{border-radius:calc(var(--u)*16)}
+.lx-node.bt .lx-v{font-size:calc(var(--u)*13.5)}
+.lx-node.path .lx-blk{border-color:var(--ref)}
+.lx-node.sq .lx-blk,.lx-node.su .lx-blk{border-radius:calc(var(--u)*6);box-shadow:none}
+.lx-node.sq.dk .lx-blk,.lx-node.su.dk .lx-blk{background:var(--raised)}
+.lx-node.queen .lx-blk{border-radius:50%;border-color:var(--ink-2);background:var(--surface);box-shadow:0 calc(var(--u)*4) 0 var(--line-2)}
+.lx-node.queen .lx-v{font:400 calc(var(--u)*24) var(--f-body)}
+.lx-node.queen.try .lx-blk{border-style:dashed}
+.lx-node.su .lx-v{font-size:calc(var(--u)*20)}
+.lx-node.su.put .lx-v{color:var(--ref)}
+.lx-node.su.given .lx-v{font-weight:700}
+.lx-node.su.path .lx-blk{background:var(--ref-soft)}
+.lx-key i.gone{background:none}
+.lx-two{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 32px}
+.lx-node.state .lx-blk{border-radius:calc(var(--u)*14)}
+.lx-node.state .lx-v{font-size:calc(var(--u)*22)}
+.lx-node.stair .lx-blk{border-radius:calc(var(--u)*6)}
+.sc-bit.dim{opacity:.35}

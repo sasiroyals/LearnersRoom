@@ -1,0 +1,170 @@
+id = "status-search"
+title = "Design search over a social network's status posts"
+level = "hard"
+order = 38
+minutes = 50
+experience = ["senior", "staff"]
+topics = ["Real-time indexing", "Scatter-gather", "Index freshness"]
+concepts = ["search", "stream processing", "sharding"]
+lessons = ["problem:post-search", "concept:search", "concept:stream-processing", "concept:sharding"]
+brief = """People search a social network's status posts by keyword: \"concert tonight\", \"power cut\". New posts arrive constantly and should be searchable within seconds. The search service gets 30,000 requests a second: seven in ten are searches and three in ten are new posts to index. The index is split by post into shards, so each search asks every shard and merges the best matches, while each new post is written to just one shard. When indexing slows down, search results go stale, which is exactly when people search for breaking news."""
+functional = [
+  "Index a new post so it can be found by its words.",
+  "Search posts by keyword, newest and most relevant first.",
+]
+nonfunctional = [
+  "Searches are fast: p95 under 200 ms.",
+  "Every new post passes through a durable stream before it is indexed.",
+  "After indexing slows for 30 seconds, it catches up within 60 seconds.",
+  "The index stays under 75% busy at the peak, searches and indexing together.",
+  "Losing an availability zone costs no more than 2% of requests.",
+]
+limits = "The simulator makes every search ask every shard of the index and wait for the slowest, while each indexing write goes to one shard. It does not model ranking or the inverted index itself; the search lesson covers both."
+hints = [
+  "A search asks every shard; a new post goes to one. What does adding shards do to each?",
+  "If posts are indexed inside the request that creates them, what happens to posting when the index is slow?",
+  "Fresh results depend on indexers keeping up. How much spare do they need to catch up within a minute after a slow spell?",
+  "Copies of the index (more nodes per shard) add search capacity; shards add indexing capacity.",
+]
+
+[traffic]
+rps = 30000
+peak = 60000
+spike = 72000
+reads = 0.7
+scatter = true
+storage = "About 1 billion new posts a day, kept searchable for 30 days: an inverted index of a few tens of terabytes, split by post id."
+p95 = 200
+p99 = 500
+availability = "99.9%"
+budget = 22000
+
+[[reported]]
+company = "Meta"
+as_asked = "Design Facebook Status Search"
+source = "IGotAnOffer, from candidate interview reports"
+url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
+date = ""
+confidence = "medium"
+
+[[check]]
+id = "fast"
+label = "Searches take 200 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 200
+fix = "Keep the index lightly loaded: each search waits for the slowest shard."
+
+[[check]]
+id = "stream"
+label = "Every new post goes through a durable stream before indexing"
+scen = "normal"
+metric = "writes_queued"
+op = ">="
+value = 0.99
+fix = "Append new posts to a Kafka log; indexers read it and write to the index."
+
+[[check]]
+id = "fresh"
+label = "After indexing slows for 30 seconds, it catches up within 60 seconds"
+scen = "backlog"
+metric = "drain_s"
+op = "<="
+value = 60
+fix = "Indexers need clear spare capacity above the posting rate."
+
+[[check]]
+id = "index"
+label = "The index stays under 75% busy at the peak"
+scen = "peak"
+metric = "util:nosql"
+op = "<="
+value = 0.75
+fix = "Searches ask every shard, so search capacity comes from copies (nodes); indexing writes are split by shards. Balance both."
+
+[[check]]
+id = "zone"
+label = "98% of requests succeed when an availability zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 98
+fix = "Spread copies of every shard over three zones, with room for a third of them to be gone."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $22,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 22000
+fix = "Every shard is copied on every index node; extra shards multiply the cost without adding search capacity."
+
+[reference]
+summary = "New posts are appended to Kafka; indexers write each one to its shard. Search servers ask all four shards of the index, on six copies, through a small cache of popular searches."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Members"},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "web", kind = "web", x = 400, y = 280, n = 15, label = "Search API"},
+  {id = "qc", kind = "cache", x = 600, y = 140, n = 2, hit = 0.3, label = "Popular searches"},
+  {id = "log", kind = "kafka", x = 600, y = 420, n = 2, label = "New posts"},
+  {id = "ix", kind = "app", x = 760, y = 420, n = 12, label = "Indexers"},
+  {id = "idx", kind = "nosql", x = 900, y = 260, n = 6, shards = 4, label = "Index"},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "qc"], ["web", "log"], ["qc", "idx"], ["log", "ix"], ["ix", "idx"]]
+decisions = [
+  "Posts go to Kafka first, so a slow index delays freshness but never fails a post.",
+  "Twelve indexers apply 14,400 posts a second against 9,000 normally: a 30-second slow spell is cleared in under a minute.",
+  "Four shards of the index on six copies: a search asks all four shards, so search capacity comes from the copies, and indexing writes spread over the shards.",
+  "A small cache of popular searches (\"power cut\" during a power cut) answers repeats for a few seconds; anything older would be stale.",
+]
+tradeoffs = [
+  "A short cache expiry keeps results fresh but caches less. Breaking-news searches are exactly the repeats a five-second cache helps with.",
+  "Splitting the index by time (today, this week, older) lets most searches ask only the newest part, at the cost of merging when they need more.",
+  "Indexing every word of every post is costly; many systems drop very common words and index only recent posts for real-time search.",
+]
+flow = [
+  {node = "users", say = "Someone posts \"power cut on Elm Street\"."},
+  {node = "web", say = "The search API appends it to the posts log."},
+  {node = "ix", say = "An indexer adds its words to the shard that owns this post."},
+  {node = "users", say = "A neighbour searches \"power cut\"."},
+  {node = "idx", say = "All four shards return their newest matches; the API merges them."},
+]
+
+[[alt]]
+name = "A queue and app servers"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "app", kind = "app", x = 400, y = 280, n = 55},
+  {id = "qc", kind = "cache", x = 600, y = 140, n = 2, hit = 0.3},
+  {id = "q", kind = "queue", x = 600, y = 420, n = 2},
+  {id = "ix", kind = "app", x = 760, y = 420, n = 12},
+  {id = "idx", kind = "nosql", x = 900, y = 260, n = 6, shards = 3},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "qc"], ["app", "q"], ["qc", "idx"], ["q", "ix"], ["ix", "idx"]]
+
+[[bad]]
+name = "Index inside the posting request"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "web", kind = "web", x = 400, y = 280, n = 15},
+  {id = "qc", kind = "cache", x = 600, y = 140, n = 2, hit = 0.3},
+  {id = "idx", kind = "nosql", x = 900, y = 260, n = 6, shards = 4},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "qc"], ["web", "idx"], ["qc", "idx"]]
+
+[[bad]]
+name = "Many shards, few copies"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "web", kind = "web", x = 400, y = 280, n = 15},
+  {id = "qc", kind = "cache", x = 600, y = 140, n = 2, hit = 0.3},
+  {id = "log", kind = "kafka", x = 600, y = 420, n = 2},
+  {id = "ix", kind = "app", x = 760, y = 420, n = 12},
+  {id = "idx", kind = "nosql", x = 900, y = 260, n = 2, shards = 12},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "qc"], ["web", "log"], ["qc", "idx"], ["log", "ix"], ["ix", "idx"]]

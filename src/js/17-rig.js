@@ -42,17 +42,30 @@ const RigModel = {
   /* spec: {nodes:[{id, kind, n, cap, ms, down, hit, replicas, shards, weights}], edges:[[from,to]], rps, reads (0..1)}
      n: instances; down: how many of them are dead; hit: cache or CDN hit rate (0..1);
      replicas (sql): read replicas beside the primary; weights: share of traffic per instance (load balancer algorithms).
+     Optional traffic shape, used by Interview Challenges (absent everywhere else, so nothing else changes):
+     hot (0..1): share of the traffic to a sharded store or a cache cluster that lands on its single hottest key.
+       Keys are hashed to units (shards, or nodes for NoSQL and Redis), so the unit holding that key gets
+       hot + (1 - hot)/units of the load and saturates first: the usable capacity is total / (units*hot + 1 - hot).
+       Copies of the same unit (read replicas) multiply it; a CDN edge is not affected (every edge holds a copy).
+     fanout (>= 1): every write a web, app or worker server sends to a database or cache becomes this many writes
+       (one post copied into each follower's timeline). Writes sent to a queue are not multiplied: the consumer
+       that takes the job does the copying.
+     scatter (true/false): the data is split by document, not by key, so every read asks every shard of a database
+       and waits for the slowest. Read capacity then does not grow with shards, and each read's time at the store
+       is the slowest of one wait per shard.
      Returns per node: offered, served, failed, util, wait; per edge: rate, fail; totals: ok, failed, p50, p95, p99, cost. */
   solve(spec){
     const N = {}, kids = {}, R = {};
     spec.nodes.forEach(n=>{ N[n.id] = n; kids[n.id] = []; });
     spec.edges.forEach(([a,b])=>{ if(N[a] && N[b]) kids[a].push(b); });
     const reads = spec.reads==null ? .9 : spec.reads;
+    const hot = Math.max(0, Math.min(.99, spec.hot || 0)), fan = Math.max(1, spec.fanout || 1);
+    const hotF = units=> hot > 0 && units > 1 ? 1/(units*hot + 1 - hot) : 1;
     const info = id=>{ const n = N[id], K = RIG_KINDS[n.kind];
       const inst = Math.max(0, (n.n||1) - (n.down||0));
       let cap = (n.cap || K.cap) * inst;
       return {n, K, inst, cap, ms: n.ms!=null ? n.ms : K.ms}; };
-    spec.nodes.forEach(n=>{ R[n.id] = {offered:0, served:0, failed:0, reads:0, writes:0, util:0, wait:0, inst:[]}; });
+    spec.nodes.forEach(n=>{ R[n.id] = {offered:0, served:0, failed:0, reads:0, writes:0, copies:0, util:0, wait:0, inst:[]}; });
     const E = {}; spec.edges.forEach(([a,b])=> E[a+'>'+b] = {rate:0, fail:0});
     /* traffic arrives in topological order; graphs here are small, so relax a few times */
     const order = rigTopo(spec.nodes.map(n=>n.id), kids);
@@ -67,16 +80,26 @@ const RigModel = {
       /* a database with read replicas: writes on the primary, reads spread over every copy */
       let capR = I.cap, capW = I.cap;
       if(k==='sql' && I.n.replicas){ capR = I.cap * (1 + I.n.replicas); }
-      if((k==='sql' || k==='nosql') && I.n.shards > 1){ capR *= I.n.shards; capW *= I.n.shards; }
+      const sh = I.n.shards > 1 ? I.n.shards : 1;
+      if((k==='sql' || k==='nosql') && sh > 1){ capR *= sh; capW *= sh; }
+      if(k==='sql' || k==='nosql'){
+        const hf = hotF(k==='nosql' ? Math.max(1, I.inst)*sh : sh);
+        capW *= hf;
+        if(spec.scatter) capR /= sh; else capR *= hf;
+      }
+      if(k==='cache') I.cap *= hotF(I.inst);
       let servedR, servedW;
       if(k==='sql' && I.n.replicas){
         servedW = Math.min(inW, capW); servedR = Math.min(inR, capR);
         r.utilW = capW ? inW/capW : (inW ? 9 : 0); r.utilR = capR ? inR/capR : (inR ? 9 : 0);
         r.util = Math.max(r.utilW, r.utilR);
       } else {
-        const capAll = k==='sql' || k==='nosql' ? capR : I.cap;
-        const f = offered ? Math.min(1, capAll/offered) : 1;
-        servedR = inR*f; servedW = inW*f; r.util = capAll ? offered/capAll : (offered ? 9 : 0);
+        /* reads and writes can cost a store different amounts (hot keys, scatter reads): add up the share of
+           capacity each uses */
+        const st = k==='sql' || k==='nosql';
+        const use = st ? (capR ? inR/capR : (inR ? 9 : 0)) + (capW ? inW/capW : (inW ? 9 : 0)) : (I.cap ? offered/I.cap : (offered ? 9 : 0));
+        const f = use > 1 ? 1/use : 1;
+        servedR = inR*f; servedW = inW*f; r.util = use;
       }
       /* per instance load, when a load balancer hands this part uneven shares */
       if(I.n.weights && I.n.weights.length){
@@ -89,11 +112,15 @@ const RigModel = {
         r.util = Math.max(...r.inst.map(x=>x.util));
       }
       r.served = servedR + servedW; r.failed = offered - r.served;
+      /* fan-out copies among the writes: a lost copy is one follower missing a post, 1/fanout of a request */
+      const cpS = inW ? Math.min(1, r.copies/inW) : 0;
+      r.failedCopies = (inW - servedW)*cpS;
       r.reads = inR; r.writes = inW;
       const u = Math.min(r.util, .97);
       r.wait = I.ms / (1 - u);
       /* where the served traffic goes next */
-      const send = (to, rr, ww)=>{ R[to].reads += rr; R[to].writes += ww; E[id+'>'+to].rate += rr+ww; };
+      const send = (to, rr, ww, cp)=>{ R[to].reads += rr; R[to].writes += ww; R[to].copies += cp==null ? ww*cpS : cp; E[id+'>'+to].rate += rr+ww; };
+      const sendFan = (to, ww)=> send(to, 0, ww*fan, ww*(fan - 1) + ww*cpS);
       mons.forEach(c=> send(c, 0, r.served));
       if(!ch.length) continue;
       const by = kd=> ch.filter(c=> kd.includes(N[c].kind));
@@ -107,15 +134,17 @@ const RigModel = {
         if(caches.length) caches.forEach(c=> send(c, servedR/caches.length, 0));
         else if(dbs.length) dbs.forEach(c=> send(c, servedR/dbs.length, 0));
         if(qs.length) qs.forEach(c=> send(c, 0, servedW/qs.length));
-        else if(dbs.length) dbs.forEach(c=> send(c, 0, servedW/dbs.length));
-        else if(caches.length) caches.forEach(c=> send(c, 0, servedW/caches.length));
+        else if(dbs.length) dbs.forEach(c=> sendFan(c, servedW/dbs.length));
+        else if(caches.length) caches.forEach(c=> sendFan(c, servedW/caches.length));
         blobs.forEach(c=> send(c, servedR*.05/blobs.length, 0));
         rest.forEach(c=> send(c, servedR/rest.length, servedW/rest.length));
       } else if(k==='queue' || k==='kafka'){
         /* consumers pull at their own pace: they take at most what they can serve, shared by capacity, and the rest
            waits in the queue (r.held) instead of failing. `backlog` (jobs already waiting) lets a caller that steps
            through time drain an existing pile. The backlog itself is a time effect owned by that caller. */
-        const capOf = c=> info(c).cap, capC = ch.reduce((s, c)=> s + capOf(c), 0);
+        /* a consumer whose every database is down stops taking jobs (it would only fail them), so they wait here */
+        const storeDown = c=>{ const st = kids[c].filter(x=> N[x].kind==='sql' || N[x].kind==='nosql'); return st.length > 0 && st.every(x=> info(x).inst===0); };
+        const capOf = c=> storeDown(c) ? 0 : info(c).cap, capC = ch.reduce((s, c)=> s + capOf(c), 0);
         const want = r.served + (I.n.backlog || 0), fwd = Math.min(want, capC);
         const fr = r.served ? servedR/r.served : 0;
         r.held = want - fwd;
@@ -129,7 +158,7 @@ const RigModel = {
     spec.edges.forEach(([a,b])=>{ const e = E[a+'>'+b], rb = R[b]; e.fail = rb.offered ? e.rate * rb.failed/rb.offered : 0; });
     /* totals: a request fails if any part on its path fails it */
     const entry = roots.reduce((s,n)=> s + R[n.id].offered, 0) || 0;
-    let failed = 0; spec.nodes.forEach(n=>{ if(n.kind!=='monitor') failed += R[n.id].failed; });   /* lost telemetry is not a failed user request */
+    let failed = 0; spec.nodes.forEach(n=>{ if(n.kind!=='monitor'){ const r = R[n.id]; failed += r.failed - (r.failedCopies || 0)*(1 - 1/fan); } });   /* lost telemetry is not a failed user request */
     failed = Math.min(entry, failed);
     /* latency: sample requests through the graph; each part adds a wait drawn from an exponential distribution */
     const lat = rigSampleLatency(spec, N, kids, R, E, 2000);
@@ -154,7 +183,10 @@ function rigSampleLatency(spec, N, kids, R, E, count){
     let id = roots[0], t = 0, guard = 0, read = isRead(), first = true;
     while(id && guard++ < 24){
       const n = N[id], r = R[id], K = RIG_KINDS[n.kind];
-      if(n.kind!=='client'){ const ms = n.ms!=null ? n.ms : K.ms; t += ms + expo(r.wait - ms); t += first ? RIG_NET_MS : RIG_DC_MS; first = false; }
+      if(n.kind!=='client'){ const ms = n.ms!=null ? n.ms : K.ms;
+        /* a scattered read waits for the slowest shard */
+        let w = expo(r.wait - ms); if(spec.scatter && read && (n.kind==='sql' || n.kind==='nosql')) for(let s = 1; s < (n.shards || 1); s++) w = Math.max(w, expo(r.wait - ms));
+        t += ms + w; t += first ? RIG_NET_MS : RIG_DC_MS; first = false; }
       const ch = kids[id].filter(c=> N[c].kind!=='monitor'); if(!ch.length) break;
       if((n.kind==='cache' || n.kind==='cdn') && read){ const hit = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit; if(rnd() < hit) break; }
       if(n.kind==='queue' || n.kind==='kafka') break;       /* the caller gets "accepted" once the job is queued */

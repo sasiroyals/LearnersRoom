@@ -142,3 +142,450 @@ time = "O(amount × coins)"
 space = "O(amount)"
 mistakes = ["Trusting greedy", "Forgetting the unreachable case", "Wrong loop order for counting combinations vs permutations"]
 related = ["Coin change", "Coin change II (number of ways)", "Perfect squares"]
+
+[[lesson]]
+id = "climb-stairs"
+title = "Climbing stairs"
+what = "Counting the ways to climb n stairs taking 1 or 2 steps at a time, by building on the answers for fewer stairs."
+need = "It is the gentlest dynamic programming problem: a small answer is reused to build the next one, instead of recounting everything."
+how = ["There is 1 way to stand at the bottom", "To reach stair i, your last move came from i − 1 or i − 2", "So ways[i] = ways[i − 1] + ways[i − 2]", "Fill the stairs from the bottom up"]
+analogy = "counting routes up a hill path where you can take one or two stones at a time: the routes to each stone are the routes to the stone just below plus the one two below."
+level = "Beginner"
+needs = ["fib-memo"]
+sims = ["climb"]
+goals = ["Write a rule that builds on smaller answers", "Fill a table bottom-up", "See why it is the Fibonacci pattern"]
+problem = "In how many ways can you climb 6 stairs, 1 or 2 at a time?"
+natural = "List every sequence of 1s and 2s that adds to 6."
+limit = "The number of sequences grows like 1.6ⁿ: 89 for 10 stairs, over a million for 30."
+idea = "Every route to stair i ends with a last move of 1 or 2. So the routes to i are the routes to i − 1 plus the routes to i − 2, both already counted."
+[lesson.why]
+init = "Standing at the bottom counts as one way: the empty route."
+loop = "Work upwards, so the two stairs below are always ready."
+set = "Add the two ways the last move could have come from."
+ret = "The top stair holds the answer."
+[lesson.pitfall]
+init = "Starting ways[0] at 0: then nothing ever adds up."
+set = "Reading ways[i − 2] when i is 1: there is no stair −1."
+[[lesson.predict]]
+choice = ["8", "5", "15", "2"]
+answer = 0
+q = "Stair 3 has 3 ways and stair 4 has 5 ways. How many ways to reach stair 5?"
+why = "ways[5] = ways[4] + ways[3] = 5 + 3."
+[lesson.cost]
+derive = ["One addition per stair: n additions, O(n).", "The table holds n + 1 numbers: O(n) space (two are enough, see Space optimization).", "Counting every route would be about 1.6ⁿ."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "ways for 1, 2, 3 stairs are 1, 2, 3. For 4?"
+opts = ["4", "5", "6", "7"]
+a = 1
+why = "3 + 2."
+[[lesson.quiz]]
+q = "Which famous sequence is this?"
+opts = ["Primes", "Fibonacci", "Squares", "Powers of two"]
+a = 1
+why = "Each term is the sum of the two before."
+[lesson.cheat]
+use = "Counting ways when each step has a few fixed sizes."
+spot = "'how many ways', 'distinct ways to reach'."
+time = "O(n)"
+space = "O(n), or O(1)"
+mistakes = ["Wrong base case", "Index −1"]
+related = ["Climbing stairs", "Min cost climbing stairs", "Decode ways"]
+
+[[lesson]]
+id = "house-robber"
+title = "House robber"
+what = "Choosing houses along a street to collect the most money, never taking two neighbours."
+need = "Many 'pick items with a no-neighbours rule' problems (scheduling with rest days, choosing non-adjacent seats) have this shape."
+how = ["best[i] = the most from the first i houses", "Take house i: its money plus best[i − 2]", "Skip it: best[i − 1]", "Keep the bigger"]
+analogy = "picking apples from trees in a row where shaking one tree scares the birds off its neighbours: for each tree, decide whether this one plus the best from two back beats the best so far."
+level = "Intermediate"
+needs = ["climb-stairs"]
+sims = ["house-robber"]
+goals = ["Write a take-or-skip rule", "Use answers from one and two steps back", "Read the answer from the last cell"]
+problem = "Houses hold 2, 7, 9, 3, 1, 5. What is the most you can take without two neighbours?"
+natural = "Take the biggest house, then the biggest allowed one, and so on."
+limit = "Greedy fails: taking 9 blocks both 7 and 3, and the best mix is not always the biggest first."
+idea = "The best for the first i houses either skips house i (best[i − 1]) or takes it, which forces skipping house i − 1 (best[i − 2] + money). Both are already known."
+[lesson.why]
+init = "No houses, no money."
+pick = "Taking this house means the house before it must be skipped."
+set = "Keep whichever is bigger: take it or skip it."
+ret = "The last cell covers the whole street."
+[lesson.pitfall]
+pick = "Adding best[i − 1] when taking the house: that breaks the neighbour rule."
+set = "Trying to rebuild which houses were taken from best alone; you need to trace back the choices."
+[[lesson.predict]]
+at = "loop"
+only = ["pick"]
+var = "take"
+q = "If we take this house, how much do we get?"
+why = "Its money plus best[i − 2]."
+[lesson.cost]
+derive = ["One max per house: n comparisons, O(n).", "The table: n + 1 numbers, O(n) space (two numbers are enough).", "Trying every allowed set of houses is exponential."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Houses 5, 1, 1, 5. Best?"
+opts = ["6", "10", "11", "7"]
+a = 1
+why = "Take the two 5s: they are not neighbours."
+[[lesson.quiz]]
+q = "Taking house i, which earlier answer can you add?"
+opts = ["best[i − 1]", "best[i − 2]", "best[i]", "None"]
+a = 1
+why = "House i − 1 must be skipped."
+[lesson.cheat]
+use = "Pick non-adjacent items for the biggest total."
+spot = "'adjacent', 'no two in a row', 'maximum sum'."
+time = "O(n)"
+space = "O(n), or O(1)"
+mistakes = ["Greedy by biggest", "Off-by-one between houses and best"]
+related = ["House robber", "House robber II", "Delete and earn"]
+
+[[lesson]]
+id = "knapsack"
+title = "Knapsack"
+what = "Choosing whole items for a bag of limited size to get the most value. Items can't be cut."
+need = "Budget planning, packing, picking projects under a limit: whenever things come whole and capacity is fixed, this is the tool."
+how = ["dp[i][c] = best value using the first i items in a bag of size c", "Leave item i: dp[i − 1][c]", "Take it (if it fits): dp[i − 1][c − w] + v", "Keep the bigger; the answer is the bottom-right cell"]
+analogy = "packing a carry-on by working out, for every smaller bag size, the best packing so far; each new item either fits into a smaller packing plus itself, or isn't worth it."
+level = "Advanced"
+needs = ["house-robber", "frac-knapsack"]
+sims = ["knapsack"]
+goals = ["Build a 2D table row by row", "Compare take and leave", "See why greedy by value per kilo fails here"]
+problem = "Items worth 6 (weight 1), 10 (weight 2), 12 (weight 3); the bag holds 5. Best value?"
+natural = "Take the best value per kilo first, like the fractional knapsack."
+limit = "Whole items can leave wasted room: per kilo picks 6 and 10 (weight 3, value 16) and then 12 does not fit; 10 + 12 = 22 is better."
+idea = "For every item and every bag size, the best is either the best without this item, or this item plus the best for the room it leaves. Both come from the row above."
+[lesson.why]
+init = "With no items, every bag is worth 0."
+row = "Add one item at a time; earlier rows are final."
+cmp = "Leave it (same as the row above) or take it (the row above, w columns left, plus v)."
+take = "Taking it is better: write the new value."
+ret = "All items, full bag: the bottom-right cell."
+[lesson.pitfall]
+cmp = "Reading dp[i][c − w] instead of dp[i − 1][c − w]: the item gets used twice."
+row = "Sorting by value per kilo and taking greedily: wrong for whole items."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Taking it is better", tags = ["take"]}, {label = "Leave it", tags = ["cmp", "row", "ret"]}]
+q = "Take this item for this bag size, or leave it?"
+why = "Compare the cell above with v plus the cell above, w to the left."
+[lesson.cost]
+derive = ["(n + 1) × (W + 1) cells, each from two cells above: O(n · W).", "The table is O(n · W) (one row is enough if you fill it right to left).", "Trying every set of items is 2ⁿ."]
+space = "O(n · W)"
+[[lesson.quiz]]
+q = "Why can't you just sort by value per kilo?"
+opts = ["It is too slow", "Whole items can leave room unused", "Values can be negative", "It is the same"]
+a = 1
+why = "That only works when items can be cut."
+[[lesson.quiz]]
+q = "dp[i][c] when item i weighs more than c?"
+opts = ["0", "dp[i − 1][c]", "v", "dp[i][c − 1]"]
+a = 1
+why = "It can't go in, so copy the value without it."
+[lesson.cheat]
+use = "Whole items, one capacity, maximise value."
+spot = "'each item at most once', 'capacity', 'subset with limit'."
+time = "O(n · W)"
+space = "O(n · W), or O(W)"
+mistakes = ["Using the current row (reuses items)", "Greedy by ratio"]
+related = ["Partition equal subset sum", "Target sum", "Ones and zeroes"]
+
+[[lesson]]
+id = "lcs"
+title = "Longest common subsequence"
+what = "The longest run of letters two words share in the same order, not necessarily side by side."
+need = "Comparing files (diff), DNA strands, or versions of a text all come down to finding what stays the same."
+how = ["dp[i][j] = the answer for the first i letters of a and j of b", "If the letters match: diagonal + 1", "If not: the better of up and left", "The answer is the bottom-right cell"]
+analogy = "two friends retelling the same story: the longest list of events both tell in the same order is their common subsequence, even if each adds extra details."
+level = "Advanced"
+needs = ["knapsack"]
+sims = ["lcs"]
+goals = ["Fill a grid of prefixes", "Use the diagonal on a match", "Take the best neighbour otherwise"]
+problem = "How many letters do abcbdab and bdcaba share in order?"
+natural = "List every subsequence of one word and check it in the other."
+limit = "A 7-letter word has 128 subsequences; a 30-letter one over a billion."
+idea = "Compare the last letters of two prefixes. If they match, they can end the common part: one more than without both. If not, one of them is not used: take the better answer without one or the other."
+[lesson.why]
+init = "An empty word shares nothing: the edges are 0."
+cmp = "Do the last letters of these two prefixes match?"
+match = "Use both: the answer without them, plus 1."
+best = "One of the two letters is not used; keep the better option."
+ret = "The bottom-right cell covers both whole words."
+[lesson.pitfall]
+match = "Taking up or left + 1 on a match: that can count one letter twice."
+best = "Taking the min instead of the max."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Match: diagonal + 1", tags = ["match"]}, {label = "No match: best of up and left", tags = ["best"]}]
+q = "What fills this cell?"
+why = "Compare the two letters."
+[lesson.cost]
+derive = ["(m + 1) × (n + 1) cells, each O(1): O(m · n).", "The grid is O(m · n) space (two rows are enough for the length alone).", "Trying all subsequences is 2ᵐ."]
+space = "O(m · n)"
+[[lesson.quiz]]
+q = "LCS of abc and ac?"
+opts = ["1", "2", "3", "0"]
+a = 1
+why = "a and c, in order."
+[[lesson.quiz]]
+q = "On a match, where does the + 1 come from?"
+opts = ["Up", "Left", "The diagonal", "Anywhere"]
+a = 2
+why = "Both letters are used, so drop both."
+[lesson.cheat]
+use = "Similarity of sequences, diff tools."
+spot = "'common subsequence', 'in order but not adjacent'."
+time = "O(m · n)"
+space = "O(m · n)"
+mistakes = ["Confusing subsequence with substring", "Wrong neighbour on match"]
+related = ["Longest common subsequence", "Delete operation for two strings", "Shortest common supersequence"]
+
+[[lesson]]
+id = "lis"
+title = "Longest increasing subsequence"
+what = "The longest set of numbers you can pick from a list, keeping their order, where each is bigger than the one before."
+need = "Tracking rising trends, stacking boxes, or ordering tasks by two keys use this pattern."
+how = ["best[i] = longest rising run that ends at number i", "Start every best at 1 (the number alone)", "For each earlier smaller number j, try best[j] + 1", "The answer is the biggest best"]
+analogy = "climbing stepping stones of different heights along a river, only ever stepping up: for each stone, the longest climb ending there is one more than the longest climb ending on a lower stone behind you."
+level = "Advanced"
+needs = ["climb-stairs"]
+sims = ["lis"]
+goals = ["Define the answer for 'ending here'", "Look back at every earlier number", "Take the max at the end"]
+problem = "What is the longest rising subsequence of 10, 9, 2, 5, 3, 7, 101, 18?"
+natural = "Try every subsequence and check if it rises."
+limit = "There are 2ⁿ subsequences."
+idea = "A rising run that ends at i must have, just before i, a run ending at some smaller number j. So best[i] is 1 + the best of those."
+[lesson.why]
+init = "Each number alone is a run of 1."
+cmp = "Only a smaller earlier number can come right before this one."
+set = "Extending that run is longer: keep it."
+ret = "The longest run can end anywhere: take the max."
+[lesson.pitfall]
+ret = "Returning best[-1]: the longest run need not end at the last number."
+cmp = "Using <= when the run must strictly rise."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Longer: extend that run", tags = ["set"]}, {label = "No improvement", tags = ["cmp", "loop", "ret"]}]
+q = "Does extending the run ending at j make a longer run here?"
+why = "Check nums[j] < nums[i] and best[j] + 1 > best[i]."
+[lesson.cost]
+derive = ["Each i looks back at i earlier numbers: n(n − 1)/2 comparisons, O(n²).", "best holds n numbers: O(n) space.", "A smarter O(n log n) method keeps the smallest tail for each length and binary-searches it."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "LIS of 3, 1, 2?"
+opts = ["1", "2", "3", "0"]
+a = 1
+why = "1, 2."
+[[lesson.quiz]]
+q = "Why start every best at 1?"
+opts = ["Arbitrary", "Each number alone is a rising run", "To avoid zero division", "To sort"]
+a = 1
+why = "A single number counts."
+[lesson.cheat]
+use = "Longest rising sequence, chains, nesting."
+spot = "'increasing subsequence', 'longest chain', 'envelopes'."
+time = "O(n²), or O(n log n)"
+space = "O(n)"
+mistakes = ["Returning the last cell", "Non-strict comparison"]
+related = ["Longest increasing subsequence", "Russian doll envelopes", "Number of LIS"]
+
+[[lesson]]
+id = "edit-distance"
+title = "Edit distance"
+what = "The fewest single-letter changes (insert, delete or swap a letter) that turn one word into another."
+need = "Spell checkers, DNA comparison and 'did you mean…?' suggestions measure how far apart two words are."
+how = ["dp[i][j] = changes to turn the first i letters of a into the first j of b", "Edges: delete everything, or insert everything", "Same letter: free, copy the diagonal", "Different: 1 + the cheapest of delete, insert, swap"]
+analogy = "a proofreader fixing a typo: at each letter they can cross it out, write a missing one in, or overwrite it, and they look for the fewest marks."
+level = "Advanced"
+needs = ["lcs"]
+sims = ["edit-distance"]
+goals = ["Set up the edge cases", "Match the three moves to three neighbours", "Read the answer from the corner"]
+problem = "How many changes turn horse into ros?"
+natural = "Try every sequence of edits."
+limit = "There are endless edit sequences; you can't list them all."
+idea = "Look at the last letters. If they match, no change is needed there. If not, the last change was a delete (up), an insert (left) or a swap (diagonal): 1 + the cheapest of those."
+[lesson.why]
+init = "Turning a word into nothing (or nothing into a word) takes one change per letter."
+cmp = "Equal last letters cost nothing."
+same = "Copy the diagonal: no change for this letter."
+edit = "1 for this change, plus the cheapest smaller problem."
+ret = "The corner covers both whole words."
+[lesson.pitfall]
+init = "Leaving the edges at 0: every answer comes out too small."
+edit = "Forgetting the + 1 for the change itself."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Same letter: copy the diagonal", tags = ["same"]}, {label = "Different: 1 + cheapest move", tags = ["edit"]}]
+q = "What fills this cell?"
+why = "Compare the two letters."
+[lesson.cost]
+derive = ["(m + 1) × (n + 1) cells, each a min of three: O(m · n).", "The grid: O(m · n) space (two rows are enough).", "Every cell is used once."]
+space = "O(m · n)"
+[[lesson.quiz]]
+q = "Edit distance from cat to cut?"
+opts = ["0", "1", "2", "3"]
+a = 1
+why = "Swap a for u."
+[[lesson.quiz]]
+q = "Which neighbour means 'delete a letter of the first word'?"
+opts = ["Up (i − 1, j)", "Left (i, j − 1)", "Diagonal", "None"]
+a = 0
+why = "One fewer letter of a, same part of b."
+[lesson.cheat]
+use = "Distance between strings, fuzzy matching."
+spot = "'minimum operations', 'insert, delete, replace'."
+time = "O(m · n)"
+space = "O(m · n), or O(n)"
+mistakes = ["Wrong edges", "Missing the + 1"]
+related = ["Edit distance", "One edit distance", "Delete operation for two strings"]
+
+[[lesson]]
+id = "grid-dp"
+title = "Grid-based dynamic programming"
+what = "Filling a grid square by square, where each square's answer comes from the squares you could have arrived from."
+need = "Robot paths, cheapest routes across a map and counting paths in a maze all fill a grid this way."
+how = ["Moves only go right or down", "The start costs its own value", "Top row only from the left; left column only from above", "Elsewhere: the cheaper of above and left, plus this square"]
+analogy = "walking across a city of one-way streets that only go east or south: the cheapest way to any corner is the cheaper of the corner to its north or west, plus this block's toll."
+level = "Intermediate"
+needs = ["climb-stairs", "matrix-walk"]
+sims = ["grid-path"]
+goals = ["Fill a grid in row order", "Handle the edges", "Pick the cheaper neighbour"]
+problem = "Moving only right or down, what is the cheapest path from the top-left to the bottom-right of 1 3 1 / 1 5 1 / 4 2 1?"
+natural = "Try every right/down path and add up each."
+limit = "A 10 × 10 grid has 48,620 paths; 20 × 20 has 35 billion."
+idea = "You can only enter a square from above or from the left. Both of those are filled before it in row order, so take the cheaper and add this square."
+[lesson.why]
+start = "The path starts here, so it pays this square."
+left = "In the top row, the only way in is from the left."
+up = "In the left column, the only way in is from above."
+both = "Two ways in: take the cheaper."
+ret = "The bottom-right square holds the cheapest whole path."
+[lesson.pitfall]
+both = "Filling column by column from the wrong side, so a neighbour is still 0."
+left = "Treating the edges like inner squares and reading outside the grid."
+[[lesson.predict]]
+choice = ["6", "8", "10", "12"]
+answer = 0
+q = "Above costs 4, the left costs 6, this square costs 2. What goes here?"
+why = "min(4, 6) + 2."
+[lesson.cost]
+derive = ["R × C squares, each O(1): O(R · C).", "The dp grid: O(R · C) space (one row is enough).", "Counting all paths: C(R + C − 2, R − 1), which explodes."]
+space = "O(R · C)"
+[[lesson.quiz]]
+q = "From which squares can you enter a square?"
+opts = ["Any neighbour", "Above or left", "Below or right", "Diagonal only"]
+a = 1
+why = "Moves are right or down."
+[[lesson.quiz]]
+q = "What is filled first?"
+opts = ["The bottom-right", "The top-left", "The middle", "Any"]
+a = 1
+why = "Every square needs the ones before it."
+[lesson.cheat]
+use = "Paths on grids with right/down moves, counting or cheapest."
+spot = "'grid', 'only right or down', 'minimum path sum', 'unique paths'."
+time = "O(R · C)"
+space = "O(R · C), or O(C)"
+mistakes = ["Edge handling", "Wrong fill order"]
+related = ["Minimum path sum", "Unique paths", "Unique paths II"]
+
+[[lesson]]
+id = "state-machine"
+title = "State transitions"
+what = "Describing each day by a state (like 'holding a share' or 'not holding'), and working out the best value in each state from yesterday's."
+need = "Stock trading rules, game levels and traffic lights all move between a few states. Tracking the best per state makes hard rules easy."
+how = ["Name the states: holding, not holding", "Write how to reach each state today", "Holding: kept holding, or bought today", "Not holding: kept waiting, or sold today"]
+analogy = "a shop sign that is either 'open' or 'closed': each day, decide whether to flip it, and keep track of the best takings so far for each side of the sign."
+level = "Advanced"
+needs = ["house-robber"]
+sims = ["stock-states"]
+goals = ["Name the states", "Write the moves between them", "Update both states each day"]
+problem = "Prices 7, 1, 5, 3, 6, 4. Buying and selling as often as you like (one share at a time), what is the most profit?"
+natural = "Try every set of buy and sell days."
+limit = "That is exponential in the number of days."
+idea = "Only two numbers matter each day: the best money while holding, and the best while not. Each comes from yesterday's two by staying put or making one move."
+[lesson.why]
+init = "Day 1: holding means you bought at that price."
+loop = "Each new day updates both states."
+step = "Each state keeps its old value or switches from the other state."
+ret = "Ending without a share is always at least as good."
+[lesson.pitfall]
+step = "Updating hold first and then using the new hold to compute free: use yesterday's values for both."
+ret = "Returning hold: you'd still be holding a share you paid for."
+[[lesson.predict]]
+choice = ["4", "5", "6", "10"]
+answer = 1
+q = "Yesterday: holding = −1, not holding = 4. Today the price is 6. What is not holding today?"
+why = "max(4, −1 + 6)."
+[lesson.cost]
+derive = ["Two max operations per day: O(n).", "Only two numbers are kept: O(1) space.", "More rules (cooldown, fees, limited trades) just add states."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "How do you become 'holding' today?"
+opts = ["Only by buying today", "Keep holding, or buy today", "Sell today", "Wait"]
+a = 1
+why = "Two ways in."
+[[lesson.quiz]]
+q = "Adding a 'one day cooldown after selling' rule means…"
+opts = ["A new state", "Sorting", "Nothing", "Recursion"]
+a = 0
+why = "A cooldown is a third state."
+[lesson.cheat]
+use = "Day-by-day choices under rules."
+spot = "'buy and sell', 'cooldown', 'fee', 'at most k'."
+time = "O(n · states)"
+space = "O(states)"
+mistakes = ["Using today's value too early", "Missing a state"]
+related = ["Best time to buy and sell stock II", "With cooldown", "With transaction fee"]
+
+[[lesson]]
+id = "space-opt"
+title = "Space optimization"
+what = "Keeping only the few previous answers a dynamic programming rule needs, instead of the whole table."
+need = "When n is in the millions, a table of n numbers is memory you don't need. Many rules only look back one or two steps."
+how = ["Check which earlier answers the rule reads", "House robber reads only i − 1 and i − 2", "Keep those two in variables", "Slide them forward each step"]
+analogy = "climbing a ladder with only two hands: you only ever hold the rung below and the one you're reaching for, never the whole ladder."
+level = "Intermediate"
+needs = ["house-robber"]
+sims = ["rob-two"]
+goals = ["Spot what the rule really reads", "Replace the table with variables", "Slide them in the right order"]
+problem = "Solve house robber for 2, 7, 9, 3, 1, 5 with only two numbers of memory."
+natural = "Keep the full best table."
+limit = "It works, but uses memory for n + 1 numbers when only two are ever read."
+idea = "best[i] uses only best[i − 1] and best[i − 2]. Keep those two, compute the next, then slide: the old 'one back' becomes 'two back'."
+[lesson.why]
+init = "Before any house, both are 0."
+loop = "Each house moves the window one step."
+set = "The new best uses the two kept numbers; then they slide along."
+ret = "The last 'one back' is the answer for the whole street."
+[lesson.pitfall]
+set = "Overwriting prev1 before computing with it: update both at once (or use a temporary)."
+init = "Starting with the wrong base values."
+[[lesson.predict]]
+at = "loop"
+only = ["set"]
+var = "prev1"
+q = "After this house, what will prev1 be?"
+why = "max(prev1, prev2 + house)."
+[lesson.cost]
+derive = ["Same n comparisons as the table: O(n).", "Memory drops from n + 1 numbers to 2: O(1).", "The trick needs the rule to look back a fixed number of steps."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Which rule can be shrunk to two variables?"
+opts = ["One that reads only i − 1 and i − 2", "One that reads every earlier cell", "LCS needing the full path", "None"]
+a = 0
+why = "Only what is read must be kept."
+[[lesson.quiz]]
+q = "What is lost by not keeping the table?"
+opts = ["Speed", "The ability to trace back which houses were taken", "The answer", "Nothing ever"]
+a = 1
+why = "Rebuilding the choices needs the earlier values."
+[lesson.cheat]
+use = "Large n with rules that look back a little."
+spot = "dp[i] depends on dp[i − 1], dp[i − 2] only."
+time = "Unchanged"
+space = "O(1) or O(row)"
+mistakes = ["Updating in the wrong order", "Needing the table for reconstruction"]
+related = ["House robber", "Climbing stairs", "Fibonacci number"]
