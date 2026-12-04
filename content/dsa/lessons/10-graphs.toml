@@ -47,3 +47,645 @@ time = "O(V + E)"
 space = "O(V)"
 mistakes = ["Marking visited when popping instead of when pushing (nodes get queued twice)", "Using a list as a queue", "Using BFS for weighted shortest paths"]
 related = ["Shortest path in a grid", "Rotting oranges", "Word ladder"]
+
+[[lesson]]
+id = "graph-rep"
+title = "Graph representations"
+what = "A graph is dots (nodes) joined by lines (edges). The simplest way to store one is a plain list of its edges."
+need = "Maps, friendships, links between web pages and task plans are all graphs. Before a program can explore one, it has to be written down somehow."
+how = ["Give every node a name", "Write each edge as a pair of names", "To ask 'is A joined to B?', walk the whole list", "Faster layouts (lists, grids) come next"]
+analogy = "a train timetable that just lists every direct route, one per line. To check one route, you read down the whole sheet."
+level = "Beginner"
+needs = ["dyn-array", "linear-search"]
+sims = ["edge-scan"]
+goals = ["Name nodes and edges", "Store a graph as an edge list", "See why one question can cost a full scan"]
+problem = "Seven roads join six towns. Is there a direct road between C and E?"
+natural = "Read every road on the list until you find C–E or reach the end."
+limit = "That is fine once, but every question costs a full read. With a million roads and many questions, it is far too slow."
+idea = "An edge list is the simplest store and great for 'go through every edge' jobs. For 'who are my neighbours?' questions, other layouts are better."
+[lesson.why]
+scan = "The list has no order, so any edge could be the one."
+cmp = "A road works both ways, so (C, E) and (E, C) are the same road."
+miss = "Only after reading every edge can you say there is no road."
+[lesson.pitfall]
+cmp = "Checking only one direction for a road that goes both ways."
+scan = "Using an edge list when the program asks 'who are my neighbours?' all the time."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Not this road: read the next one", tags = ["scan", "miss"]}, {label = "Found the road", tags = ["hit"]}]
+q = "What happens after this check?"
+why = "Look at both names on this edge."
+[lesson.cost]
+derive = ["One question reads up to E edges: O(E).", "Storing the list takes one entry per edge: O(E) space.", "q questions cost O(q × E)."]
+space = "O(E)"
+[[lesson.quiz]]
+q = "A graph has 5 nodes and 7 edges. How long is its edge list?"
+opts = ["5", "7", "12", "35"]
+a = 1
+why = "One entry per edge."
+[[lesson.quiz]]
+q = "Why is 'is A joined to B?' slow with an edge list?"
+opts = ["Edges are sorted", "You may have to read every edge", "Nodes have no names", "It needs recursion"]
+a = 1
+why = "Nothing tells you where the edge is, so you read until you find it."
+[lesson.cheat]
+use = "Input format for graph problems; algorithms that loop over all edges (Kruskal, Bellman-Ford)."
+spot = "'edges = [[a, b], ...]' in the problem statement."
+time = "O(E) per question"
+space = "O(E)"
+mistakes = ["Forgetting edges go both ways", "Answering many questions by rescanning"]
+related = ["Find if path exists in graph", "Number of provinces"]
+
+[[lesson]]
+id = "adj-lists"
+title = "Adjacency lists"
+what = "For each node, keep a list of its neighbours. That is an adjacency list, the most common way to store a graph."
+need = "Almost every graph algorithm asks 'who are the neighbours of this node?'. An adjacency list answers that at once."
+how = ["Start with an empty map", "For each edge (a, b), add b to a's list", "And add a to b's list, because the road goes both ways", "Now graph[node] is that node's neighbours"]
+analogy = "a phone's contact list for each person: to call someone's friends, open their contacts instead of searching the whole town's phone book."
+level = "Beginner"
+needs = ["graph-rep", "hash-table"]
+sims = ["adj-list"]
+goals = ["Build an adjacency list from edges", "Add each undirected edge both ways", "Read a node's neighbours in one step"]
+problem = "Turn the list of roads into a 'who is next to whom' book, then list C's neighbours."
+natural = "Search the edge list for every edge that touches C."
+limit = "That reads every edge each time you ask about any node."
+idea = "Do the work once while building: drop each edge into the lists of both its ends. After that, a node's neighbours are one lookup away."
+[lesson.why]
+init = "A map from node name to its list of neighbours."
+ab = "b is a neighbour of a."
+ba = "The road also goes the other way, so a is a neighbour of b."
+ret = "Every edge now appears twice, once in each end's list."
+[lesson.pitfall]
+ba = "Forgetting the second direction: half the neighbours go missing."
+init = "Nodes with no edges never get a list unless you add them on purpose."
+[[lesson.predict]]
+at = "ab"
+opts = [{label = "Add a to b's list too", tags = ["ba"]}, {label = "Move on to the next edge", tags = ["ab", "ret"]}]
+q = "b was just added to a's list. What comes next?"
+why = "An undirected edge belongs to both ends."
+[lesson.cost]
+derive = ["Each edge is added twice, each add is O(1): O(E) to build, plus O(V) for the lists.", "The lists hold 2E entries in all: O(V + E) space.", "Listing one node's neighbours costs its degree, not E."]
+space = "O(V + E)"
+[[lesson.quiz]]
+q = "An undirected graph has 6 edges. How many entries do its adjacency lists hold in total?"
+opts = ["6", "12", "36", "3"]
+a = 1
+why = "Each edge appears in both ends' lists."
+[[lesson.quiz]]
+q = "What does graph['C'] give you?"
+opts = ["The number of edges", "C's neighbours", "Whether C exists", "C's distance from A"]
+a = 1
+why = "The list stored under C."
+[lesson.cheat]
+use = "Default graph store for BFS, DFS, Dijkstra and topological sort."
+spot = "Any graph problem with 'neighbours' or 'connected to'."
+time = "O(V + E) to build"
+space = "O(V + E)"
+mistakes = ["Adding only one direction for undirected edges", "Missing isolated nodes"]
+related = ["Clone graph", "Course schedule"]
+
+[[lesson]]
+id = "adj-matrix"
+title = "Adjacency matrices"
+what = "A V × V grid of 0s and 1s. The cell in row a, column b is 1 when a and b are joined."
+need = "When you keep asking 'are a and b joined?', a grid answers in one step, without any searching."
+how = ["Number the nodes 0, 1, 2, …", "Make a V × V grid of 0s", "For each edge, set m[a][b] and m[b][a] to 1", "To ask about a pair, read one cell"]
+analogy = "the mileage chart in a road atlas: find one town's row and the other's column, and the answer is right there."
+level = "Beginner"
+needs = ["graph-rep", "matrix-walk"]
+sims = ["adj-matrix"]
+goals = ["Build an adjacency matrix", "Answer 'is there an edge?' in O(1)", "Know when V² memory is too much"]
+problem = "Six towns: build the grid, then check whether B and E are joined."
+natural = "Scan the edge list for B–E."
+limit = "Every question costs O(E) again."
+idea = "Pay V² cells once and every pair question becomes a single read. Great for small, dense graphs; wasteful for big sparse ones."
+[lesson.why]
+init = "Every node gets a row and column number; the grid starts all 0."
+ab = "Row a, column b: a is joined to b."
+ba = "The mirror cell: the grid of an undirected graph is symmetric."
+ret = "Every 1 in the grid is one direction of an edge."
+[lesson.pitfall]
+ba = "Setting only m[a][b], so asking the other way round says 'no road'."
+init = "A graph of 100,000 nodes needs 10 billion cells: far too big."
+[[lesson.predict]]
+at = "ab"
+opts = [{label = "Set the mirror cell m[b][a]", tags = ["ba"]}, {label = "Go to the next edge", tags = ["ab", "ret"]}]
+q = "m[a][b] is now 1. What comes next?"
+why = "The grid of an undirected graph is the same flipped across its diagonal."
+[lesson.cost]
+derive = ["Making the grid writes V × V zeros: O(V²).", "Each edge sets two cells: O(E).", "Each pair question reads one cell: O(1). Memory is O(V²) whatever E is."]
+space = "O(V²)"
+[[lesson.quiz]]
+q = "How many cells does a matrix for 50 nodes have?"
+opts = ["50", "100", "2,500", "1,225"]
+a = 2
+why = "50 × 50."
+[[lesson.quiz]]
+q = "When is a matrix a poor choice?"
+opts = ["Few nodes, many edges", "Many nodes, few edges", "When you ask about pairs", "Weighted edges"]
+a = 1
+why = "Most cells would be 0, but you still pay for them all."
+[lesson.cheat]
+use = "Small dense graphs, Floyd-Warshall, quick pair checks."
+spot = "'n ≤ 500' with many 'are i and j connected?' questions."
+time = "O(1) per pair"
+space = "O(V²)"
+mistakes = ["Forgetting the mirror cell", "Using it for huge sparse graphs"]
+related = ["Find the town judge", "Number of provinces"]
+
+[[lesson]]
+id = "dfs"
+title = "Depth-first search"
+what = "Explore a graph by going as deep as you can down one path, then backing up to try the next turn."
+need = "It is the basic way to visit every place you can reach, and the base of cycle checks, island counting and ordering tasks."
+how = ["Mark the current node as seen", "Look at its neighbours one by one", "If a neighbour is new, go into it straight away", "When a node runs out of new neighbours, back up"]
+analogy = "exploring a maze with one hand on the wall: follow a corridor to its end, then walk back to the last turn you skipped."
+level = "Intermediate"
+needs = ["adj-lists", "factorial"]
+sims = ["dfs"]
+goals = ["Visit every reachable node once", "Use a seen set so nothing is visited twice", "Watch recursion back up"]
+problem = "Starting from A, list every town you can reach, in the order a deep-first explorer finds them."
+natural = "Try every possible path from A."
+limit = "The number of paths explodes, and loops in the graph make some paths go round for ever."
+idea = "Remember where you have been. Each node is entered once; each edge is looked at from both ends. Going deep first is just the order a recursive call gives you."
+[lesson.why]
+visit = "Mark it first, so a loop back to it is ignored."
+check = "Only unseen neighbours are worth entering."
+go = "Go deeper now; the rest of this node's neighbours wait until we come back."
+nb = "Back here again: try the next neighbour."
+[lesson.pitfall]
+visit = "Marking a node seen after its neighbours: loops then visit it again and again."
+go = "Very deep graphs can overflow the call stack; an explicit stack avoids it."
+[[lesson.predict]]
+at = "check"
+opts = [{label = "New: go deeper into it", tags = ["go"]}, {label = "Seen already: try the next neighbour", tags = ["nb", "call"]}]
+q = "What happens with this neighbour?"
+why = "Look at whether it is already marked."
+[lesson.cost]
+derive = ["Each node is visited once: V visits.", "Each edge is checked once from each end: 2E checks.", "O(V + E) time; the seen set and the call stack hold up to V nodes: O(V) space."]
+space = "O(V)"
+[[lesson.quiz]]
+q = "What stops DFS going round a loop for ever?"
+opts = ["A queue", "The seen set", "Sorting the edges", "Weights"]
+a = 1
+why = "A node is entered only once."
+[[lesson.quiz]]
+q = "DFS from A on the path A–B–C. Which order?"
+opts = ["A, B, C", "C, B, A", "A, C, B", "B, A, C"]
+a = 0
+why = "From A go to B, then from B to C."
+[lesson.cheat]
+use = "Reachability, islands, cycle checks, topological order, path finding in mazes."
+spot = "'explore', 'connected', 'all paths', 'island'."
+time = "O(V + E)"
+space = "O(V)"
+mistakes = ["No seen set", "Marking seen too late", "Deep recursion overflow"]
+related = ["Number of islands", "Clone graph", "Flood fill"]
+
+[[lesson]]
+id = "components"
+title = "Connected components"
+what = "Groups of nodes that can reach each other. A graph can fall apart into several separate islands."
+need = "How many separate networks are there? Which friend groups never touch? This is the counting tool."
+how = ["Go through the nodes one by one", "Skip a node already in an island", "A new node starts a new island", "Explore from it and mark everything it reaches"]
+analogy = "counting islands from a plane: each time you spot land not yet coloured in, that is a new island, so colour all of it in."
+level = "Intermediate"
+needs = ["dfs"]
+sims = ["components"]
+goals = ["Count separate groups", "Use one exploration per group", "See why every node is still visited once"]
+problem = "Eight towns and a few roads. How many separate road networks are there?"
+natural = "For every pair of towns, check whether a path joins them."
+limit = "That is V² path searches, each up to O(V + E)."
+idea = "Each exploration paints one whole island. Count how many times you have to start a new exploration."
+[lesson.why]
+loop = "Every node gets a turn as a possible start."
+skip = "Already painted: it belongs to an island counted before."
+new = "Unpainted: nothing so far reached it, so it is a new island."
+push = "Paint it now so it is never pushed twice."
+[lesson.pitfall]
+skip = "Counting a node again because the seen set is reset per start."
+new = "Forgetting nodes with no edges: each is an island of one."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "Already in an island: skip it", tags = ["skip"]}, {label = "Not seen: a new island", tags = ["new"]}]
+q = "What happens with this start node?"
+why = "Look at whether an earlier exploration painted it."
+[lesson.cost]
+derive = ["All explorations together visit each node once and each edge twice.", "O(V + E) time in total, not per island.", "The seen set and stack hold up to V nodes: O(V) space."]
+space = "O(V)"
+[[lesson.quiz]]
+q = "5 nodes, no edges. How many components?"
+opts = ["0", "1", "5", "10"]
+a = 2
+why = "Each node is its own island."
+[[lesson.quiz]]
+q = "Why is the total cost O(V + E) and not O(V × (V + E))?"
+opts = ["Edges are sorted", "Each node is explored only once overall", "Islands are small", "It uses a queue"]
+a = 1
+why = "Painted nodes are skipped by every later start."
+[lesson.cheat]
+use = "Counting groups, checking if a network is all one piece."
+spot = "'number of provinces', 'islands', 'groups'."
+time = "O(V + E)"
+space = "O(V)"
+mistakes = ["Forgetting isolated nodes", "Resetting seen for each start"]
+related = ["Number of provinces", "Number of islands", "Accounts merge"]
+
+[[lesson]]
+id = "graph-cycle"
+title = "Cycle detection"
+what = "Finding out whether a graph has a loop: a way to leave a node and come back without using the same road twice."
+need = "Loops matter: a loop in a family tree is a mistake, a loop in a network means two routes exist, and a loop in task rules means a deadlock."
+how = ["Explore with DFS, remembering who you came from", "Ignore the road straight back to your parent", "If you meet a node already seen, you found a loop", "If the exploration ends without that, there is no loop"]
+analogy = "walking through a park leaving chalk marks. If you ever reach a chalk mark you didn't just come from, the paths must loop."
+level = "Intermediate"
+needs = ["dfs"]
+sims = ["graph-cycle"]
+goals = ["Spot a loop with DFS", "Know why the parent edge does not count", "Check every island"]
+problem = "Five rooms joined by corridors. Can you walk in a circle?"
+natural = "Try every walk and see if one returns to its start."
+limit = "There are far too many walks to try."
+idea = "In one DFS, reaching an already-seen node by any road other than the one you just came along means there are two routes to it: a loop."
+[lesson.why]
+visit = "Chalk mark: this node is now seen."
+back = "The road straight back to where we came from is not a loop."
+seen = "Seen before, and not our parent: there are two routes to it."
+found = "That is a loop: stop."
+go = "New node: explore it, remembering we came from here."
+[lesson.pitfall]
+back = "Without the parent check, every road looks like a loop of length 2."
+root = "Only starting from one node misses loops in other islands."
+[[lesson.predict]]
+at = "seen"
+opts = [{label = "Seen before: a loop", tags = ["found"]}, {label = "New: explore it", tags = ["go"]}]
+q = "This neighbour is not the parent. What happens?"
+why = "Look at whether it already has a chalk mark."
+[lesson.cost]
+derive = ["Like DFS: each node visited once, each edge checked from both ends.", "O(V + E) time, O(V) for the seen set and the call stack.", "It can stop early at the first loop found."]
+space = "O(V)"
+[[lesson.quiz]]
+q = "Why skip the parent?"
+opts = ["It is slow", "Every undirected road leads back to the parent", "Parents have no neighbours", "To save memory"]
+a = 1
+why = "Going back the way you came is not a loop."
+[[lesson.quiz]]
+q = "A tree with 6 nodes has how many loops?"
+opts = ["0", "1", "5", "6"]
+a = 0
+why = "A tree is exactly a connected graph with no loops."
+[lesson.cheat]
+use = "Is this graph a tree? Is there a redundant connection?"
+spot = "'cycle', 'redundant edge', 'valid tree'."
+time = "O(V + E)"
+space = "O(V)"
+mistakes = ["No parent check in undirected graphs", "Checking only one island"]
+related = ["Graph valid tree", "Redundant connection"]
+
+[[lesson]]
+id = "topo-sort"
+title = "Topological sorting"
+what = "Putting tasks in an order where every task comes after the tasks it depends on."
+need = "Course plans, build steps and recipes all have 'do this before that' rules. A topological sort gives a working order, or tells you none exists."
+how = ["Count each task's prerequisites", "Queue every task with none", "Take one from the queue, add it to the order", "Each task waiting on it has one fewer; queue it when it reaches 0"]
+analogy = "getting dressed: socks before shoes, shirt before jacket. Put on whatever has nothing left in its way, then see what that frees up."
+level = "Intermediate"
+needs = ["graph-bfs", "queue-ops"]
+sims = ["topo-sort"]
+goals = ["Count prerequisites per task", "Release tasks as their prerequisites finish", "Detect when no order exists"]
+problem = "Six tasks with 'must come before' arrows. Find an order that breaks no rule."
+natural = "Try orders until one breaks no rule."
+limit = "There are n! orders: 720 for 6 tasks, 3.6 million for 10."
+idea = "A task with no prerequisites left can safely go next. Doing it may free others. If tasks remain but none are free, they wait on each other in a loop."
+[lesson.why]
+init = "These tasks depend on nothing, so any of them can go first."
+pop = "It is free, so it can be done now."
+dec = "One of this task's prerequisites is done."
+zero = "If nothing is left in its way, it joins the queue."
+ret = "If some tasks never became free, they are stuck in a loop: no order exists."
+[lesson.pitfall]
+ret = "Returning a partial order without checking every task made it."
+dec = "Lowering counts for tasks that do not depend on this one."
+[[lesson.predict]]
+choice = ["A then B", "B then A", "Either order is fine", "Neither can go first"]
+answer = 2
+q = "A and B both have no prerequisites. Which goes first?"
+why = "Both are free; a topological order is often not unique."
+[lesson.cost]
+derive = ["Counting prerequisites touches every edge once: O(E).", "Each task enters and leaves the queue once: O(V).", "Each edge is crossed once when its start finishes: O(E). Total O(V + E)."]
+space = "O(V)"
+[[lesson.quiz]]
+q = "A → B, B → C, C → A. What does the algorithm return?"
+opts = ["A, B, C", "C, B, A", "Nothing: no order exists", "A"]
+a = 2
+why = "Every task waits on another, so none ever becomes free."
+[[lesson.quiz]]
+q = "Which tasks go into the queue first?"
+opts = ["The ones with the most arrows out", "The ones with no prerequisites", "Alphabetical first", "The last ones"]
+a = 1
+why = "They can be done straight away."
+[lesson.cheat]
+use = "Ordering with dependencies; checking a directed graph for loops."
+spot = "'prerequisites', 'before', 'build order', 'schedule'."
+time = "O(V + E)"
+space = "O(V)"
+mistakes = ["Not checking all tasks were output", "Mixing up arrow direction"]
+related = ["Course schedule", "Course schedule II", "Alien dictionary"]
+
+[[lesson]]
+id = "dijkstra"
+title = "Dijkstra's algorithm"
+what = "Finding the cheapest route from one place to every other place, when roads have lengths (none negative)."
+need = "Sat-navs, network routing and game paths all need the shortest route by distance, not by number of roads."
+how = ["Start at 0; everything else is unknown", "Always settle the closest place not yet settled", "From it, see if any neighbour gets cheaper", "Push improved distances on the heap and repeat"]
+analogy = "water flowing out from a spring along pipes of different lengths. The nearest taps get wet first, and once a tap is wet nothing reaches it sooner."
+level = "Advanced"
+needs = ["graph-bfs", "priority-queue"]
+sims = ["dijkstra"]
+goals = ["Always settle the closest node", "Relax edges to improve distances", "Know why negative roads break it"]
+problem = "Roads with lengths join six towns. What is the shortest distance from A to each town?"
+natural = "Breadth-first search, counting roads."
+limit = "BFS counts roads, not kilometres: two short roads can beat one long one."
+idea = "The closest unsettled town can't be reached more cheaply any other way, because every other route is already at least that long. A min-heap hands you that town each time."
+[lesson.why]
+pop = "The heap gives the closest entry first."
+stale = "An old, longer entry for a town already settled is skipped."
+settle = "Nothing can beat this distance now."
+relax = "Going through this town, how far would the neighbour be?"
+cmp = "Only keep a route if it beats the best known one."
+set = "A better route: record it and push it on the heap."
+[lesson.pitfall]
+stale = "Not skipping old heap entries: towns get processed again."
+relax = "Negative road lengths break the 'settled is final' promise; use Bellman-Ford."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Better: update and push", tags = ["set"]}, {label = "Not better: keep the old route", tags = ["relax", "loop"]}]
+q = "Is this new route better?"
+why = "Compare it with the neighbour's best known distance."
+[lesson.cost]
+derive = ["Each edge can push one heap entry: up to E pushes.", "Each push and pop costs O(log E) = O(log V).", "Total O((V + E) log V); the heap and dist hold O(V + E)."]
+space = "O(V + E)"
+[[lesson.quiz]]
+q = "Why does Dijkstra need a heap?"
+opts = ["To sort the edges", "To get the closest unsettled node fast", "To store the graph", "To detect loops"]
+a = 1
+why = "The next town to settle is always the closest one."
+[[lesson.quiz]]
+q = "Which graph breaks Dijkstra?"
+opts = ["One with loops", "One with a negative road", "One with many nodes", "A tree"]
+a = 1
+why = "A negative road could make a settled town cheaper later."
+[lesson.cheat]
+use = "Shortest paths with non-negative weights."
+spot = "'minimum cost', 'shortest time', weighted edges."
+time = "O((V + E) log V)"
+space = "O(V + E)"
+mistakes = ["Not skipping stale entries", "Using it with negative weights", "Using a plain list as the heap"]
+related = ["Network delay time", "Path with minimum effort", "Cheapest flights within K stops"]
+
+[[lesson]]
+id = "bellman-ford"
+title = "Bellman-Ford algorithm"
+what = "Shortest routes that still work when some roads have negative lengths, and that can spot a loop that keeps getting cheaper."
+need = "Costs can be negative: a refund, a discount, a currency trade. Dijkstra breaks then; Bellman-Ford doesn't."
+how = ["Start at 0; everything else ∞", "Check every arrow: does it give a cheaper route?", "Repeat that full pass V − 1 times (stop early if nothing changes)", "One more pass: if anything still improves, there is a negative loop"]
+analogy = "news passing through a chain of people. Each round, everyone passes on the best price they have heard. After as many rounds as there are people, the best price has reached everyone."
+level = "Advanced"
+needs = ["dijkstra"]
+sims = ["bellman-ford"]
+goals = ["Relax every edge each round", "Know why V − 1 rounds are enough", "Detect a negative loop"]
+problem = "Arrows with costs, one of them negative. Find the cheapest cost from A to every place."
+natural = "Use Dijkstra."
+limit = "Dijkstra settles a place for good, but a negative arrow found later can still make it cheaper."
+idea = "A shortest route uses at most V − 1 arrows. Round k finds every best route of up to k arrows, so V − 1 rounds of checking every arrow find them all."
+[lesson.why]
+round = "Each round lets best routes grow by one more arrow."
+cmp = "Does going along this arrow beat the best known cost?"
+set = "Cheaper: record it."
+early = "A round with no change means nothing ever will."
+neg = "Still improving after V − 1 rounds is only possible round a negative loop."
+[lesson.pitfall]
+cmp = "Relaxing from a place still at ∞: ∞ + w is meaningless."
+neg = "Skipping the extra pass, so a negative loop gives wrong answers silently."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Cheaper: update it", tags = ["set"]}, {label = "No improvement", tags = ["cmp", "early"]}]
+q = "Does this arrow give a cheaper route?"
+why = "Compare dist[a] + w with dist[b]."
+[lesson.cost]
+derive = ["Each round checks all E arrows.", "At most V − 1 rounds, plus one check pass.", "O(V × E) time; dist holds V values: O(V) space."]
+space = "O(V)"
+[[lesson.quiz]]
+q = "Why V − 1 rounds?"
+opts = ["Because of the heap", "A shortest route uses at most V − 1 arrows", "To sort the arrows", "It is a guess"]
+a = 1
+why = "Without a loop, a route visits each place at most once."
+[[lesson.quiz]]
+q = "What does an improvement in the extra pass mean?"
+opts = ["A bug", "A negative loop", "The graph is a tree", "Nothing"]
+a = 1
+why = "Going round it makes the cost fall for ever."
+[lesson.cheat]
+use = "Shortest paths with negative weights; negative cycle detection; at most k edges."
+spot = "Negative costs, 'arbitrage', 'within k stops'."
+time = "O(V × E)"
+space = "O(V)"
+mistakes = ["Relaxing from ∞", "No negative loop check"]
+related = ["Cheapest flights within K stops", "Network delay time"]
+
+[[lesson]]
+id = "floyd-warshall"
+title = "Floyd-Warshall algorithm"
+what = "The shortest distance between every pair of places at once, kept in one grid."
+need = "When you need every pair (a distance table for a map, 'who is close to whom'), running a search from each place is clumsy. This fills the whole table with three loops."
+how = ["Start the grid with the direct roads (∞ if none)", "Pick one place k as an allowed stop-over", "For every pair, is going through k shorter?", "Repeat with each place as k"]
+analogy = "a flight booking table. First only direct flights. Then allow a change in London, then also in Dubai, and so on, keeping any trip that gets cheaper."
+level = "Advanced"
+needs = ["adj-matrix", "dijkstra"]
+sims = ["floyd"]
+goals = ["Fill an all-pairs distance grid", "Add one stop-over at a time", "See why the loop order matters"]
+problem = "Four places with one-way roads. Make the table of shortest distances from every place to every place."
+natural = "Run Dijkstra from each place."
+limit = "It works for non-negative roads, but needs a heap and an adjacency list per run. For small graphs the grid method is simpler and also takes negative roads (without negative loops)."
+idea = "After round k, the grid holds the best routes that only stop over at the first k places. Each new round lets one more place be a stop-over."
+[lesson.why]
+init = "To start, only direct roads count."
+k = "Now place k may be used as a stop-over."
+set = "Going through k is shorter: keep it."
+ret = "Every place has been allowed as a stop-over, so every route is counted."
+[lesson.pitfall]
+k = "Putting the k loop inside the i and j loops gives wrong answers."
+set = "Adding ∞ + w without care can overflow in Java."
+[[lesson.predict]]
+at = "k"
+opts = [{label = "Some trip gets shorter through k", tags = ["set"]}, {label = "Nothing improves this round", tags = ["k", "ret"]}]
+q = "With this new stop-over allowed, will any trip get shorter?"
+why = "Look at row k and column k: they are the two halves of a trip through k."
+[lesson.cost]
+derive = ["Three nested loops over V places: V³ comparisons.", "The grid holds V² distances.", "O(V³) time, O(V²) space."]
+space = "O(V²)"
+[[lesson.quiz]]
+q = "Which loop must be outermost?"
+opts = ["i", "j", "k, the stop-over", "Any"]
+a = 2
+why = "Each round must finish with one stop-over before adding the next."
+[[lesson.quiz]]
+q = "For 100 places, about how many comparisons?"
+opts = ["10,000", "1,000,000", "100", "10,000,000,000"]
+a = 1
+why = "100³."
+[lesson.cheat]
+use = "All-pairs shortest paths on small graphs (V up to a few hundred)."
+spot = "'distance between every pair', 'n ≤ 100', threshold cities."
+time = "O(V³)"
+space = "O(V²)"
+mistakes = ["Wrong loop order", "∞ overflow", "Forgetting 0 on the diagonal"]
+related = ["Find the city with the smallest number of neighbors", "Course schedule IV"]
+
+[[lesson]]
+id = "union-find"
+title = "Union-Find"
+what = "A way to keep track of groups that merge. Each group has one leader; two items are in the same group when they have the same leader."
+need = "As links arrive one by one ('A knows B'), you keep asking 'are these two already connected?'. Union-Find answers almost instantly."
+how = ["Every item starts as its own leader", "find: follow leader arrows to the top", "union: point one leader at the other", "Shorten paths while walking, so later finds are fast"]
+analogy = "clubs that merge. Each club has a president; when two clubs merge, one president reports to the other. To know your club, follow the chain up to the top president."
+level = "Advanced"
+needs = ["components"]
+sims = ["union-find"]
+goals = ["Find an item's leader", "Merge two groups", "See path halving shorten the chains"]
+problem = "Links arrive one at a time. After all of them, how many separate groups are there?"
+natural = "Rebuild the graph and count components after every link."
+limit = "That redoes O(V + E) work for every new link."
+idea = "Keep only a leader arrow per item. Merging is one arrow change, and finding a leader is a short walk that gets shorter each time."
+[lesson.why]
+walk = "Follow the leader arrow one step up."
+root = "This item is its own leader: the top of the chain."
+halve = "Point this item at its grandparent: the chain gets shorter for next time."
+same = "Same leader means already in the same group."
+link = "Different leaders: make one report to the other. One group fewer."
+[lesson.pitfall]
+same = "Linking two items already in one group counts a merge that didn't happen."
+link = "Linking items instead of their leaders breaks the groups."
+[[lesson.predict]]
+at = "same"
+opts = [{label = "Different groups: link them", tags = ["link"]}, {label = "Same group: nothing to do", tags = ["walk", "call"]}]
+q = "Are these two already in one group?"
+why = "Compare their two leaders."
+[lesson.cost]
+derive = ["Each union is two finds plus one arrow change.", "With path shortening (and union by size), a find costs almost O(1): amortised α(n), at most 4 for any real input.", "One leader arrow per item: O(V) space."]
+space = "O(V)"
+[[lesson.quiz]]
+q = "When are two items in the same group?"
+opts = ["They are neighbours", "They have the same leader", "Their names match", "They were added together"]
+a = 1
+why = "The leader names the group."
+[[lesson.quiz]]
+q = "What does path halving do?"
+opts = ["Splits groups", "Makes chains shorter for later finds", "Sorts items", "Counts groups"]
+a = 1
+why = "Items skip a level each walk."
+[lesson.cheat]
+use = "Dynamic connectivity, Kruskal, counting groups as links arrive, cycle checks."
+spot = "'connected', 'merge', 'redundant connection', 'accounts'."
+time = "almost O(1) per operation"
+space = "O(V)"
+mistakes = ["Linking items instead of leaders", "Not shortening paths"]
+related = ["Redundant connection", "Number of provinces", "Accounts merge"]
+
+[[lesson]]
+id = "prim"
+title = "Prim's algorithm"
+what = "Connecting every place with the cheapest total length of road, growing one tree outwards from a start."
+need = "Cabling a building, piping a town, linking servers: you want everything connected for the least material. That network is a minimum spanning tree."
+how = ["Start the tree at one place", "Put its roads on a min-heap", "Take the cheapest road; if it reaches a new place, keep it", "Add that place's roads to the heap and repeat"]
+analogy = "a mould spreading across bread: it always grows next into the nearest uncovered crumb, until the whole slice is covered."
+level = "Advanced"
+needs = ["dijkstra", "priority-queue"]
+sims = ["prim"]
+goals = ["Grow a tree from one place", "Always take the cheapest road out of the tree", "Skip roads that lead back into the tree"]
+problem = "Six towns with road costs. Connect them all for the least total cost."
+natural = "Try every set of V − 1 roads that connects all towns."
+limit = "There can be an enormous number of such trees."
+idea = "The cheapest road leaving the tree is always safe to add. A heap keeps the roads leaving the tree in cost order."
+[lesson.why]
+pop = "The cheapest road known that leaves from the tree."
+skip = "Both ends already in the tree: it would make a loop."
+take = "It reaches a new place: keep it and add its cost."
+push = "Roads out of the new place become candidates."
+[lesson.pitfall]
+skip = "Not skipping roads into the tree: the result has loops and costs too much."
+init = "A disconnected graph has no spanning tree: check every place was reached."
+[[lesson.predict]]
+at = "skip"
+opts = [{label = "New place: keep the road", tags = ["take"]}, {label = "Already in the tree: throw it away", tags = ["loop", "ret"]}]
+q = "Is the far end of this road already in the tree?"
+why = "A road into the tree would make a loop."
+[lesson.cost]
+derive = ["Each road is pushed at most twice and popped at most twice.", "Each heap step is O(log E).", "O(E log E) time; the heap holds up to E roads."]
+space = "O(E)"
+[[lesson.quiz]]
+q = "How many roads does a spanning tree of 6 towns have?"
+opts = ["5", "6", "15", "Depends"]
+a = 0
+why = "V − 1 roads connect V places with no loop."
+[[lesson.quiz]]
+q = "Which road does Prim take next?"
+opts = ["The cheapest in the whole graph", "The cheapest that leaves the tree", "The longest", "Any"]
+a = 1
+why = "The tree grows outwards from itself."
+[lesson.cheat]
+use = "Minimum spanning tree on dense graphs or adjacency lists."
+spot = "'connect all', 'minimum cost to connect', 'cables'."
+time = "O(E log E)"
+space = "O(E)"
+mistakes = ["Not skipping roads into the tree", "Assuming the graph is connected"]
+related = ["Min cost to connect all points", "Connecting cities with minimum cost"]
+
+[[lesson]]
+id = "kruskal"
+title = "Kruskal's algorithm"
+what = "Another way to build the cheapest network that connects everything: sort all roads by cost and keep each one that doesn't close a loop."
+need = "Same goal as Prim (a minimum spanning tree), but it works straight from an edge list and pairs naturally with Union-Find."
+how = ["Sort every road, cheapest first", "Look at the next road", "If it joins two separate groups, keep it and merge them", "If both ends are already joined, skip it"]
+analogy = "building bridges between islands on a budget: buy the cheapest bridge first, but never one between islands you can already walk between."
+level = "Advanced"
+needs = ["union-find", "merge-sort"]
+sims = ["kruskal"]
+goals = ["Sort edges by cost", "Use Union-Find to avoid loops", "Stop at V − 1 roads"]
+problem = "Six towns with road costs. Connect them all for the least total cost."
+natural = "Take the cheapest roads until all towns are connected."
+limit = "Some cheap roads join towns already joined: buying them is waste and makes loops."
+idea = "Take roads cheapest first, but only when they join two separate groups. Union-Find answers 'already joined?' almost instantly."
+[lesson.why]
+pick = "The next cheapest road."
+cmp = "Are its two ends already in one group?"
+take = "Different groups: keep it and merge them."
+ret = "All roads looked at: the kept ones are the cheapest network."
+[lesson.pitfall]
+cmp = "Checking only whether the ends are neighbours, not whether they are already connected."
+pick = "Forgetting to sort: the result is a tree, but not the cheapest."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Joins two groups: keep it", tags = ["take"]}, {label = "Would close a loop: skip it", tags = ["pick", "ret"]}]
+q = "Keep this road?"
+why = "Look at whether both ends already share a group."
+[lesson.cost]
+derive = ["Sorting E roads: O(E log E).", "Each road does two finds: almost O(1) each.", "O(E log E) in all; Union-Find holds O(V)."]
+space = "O(V)"
+[[lesson.quiz]]
+q = "What does Union-Find do in Kruskal?"
+opts = ["Sorts roads", "Tells whether a road would close a loop", "Stores costs", "Finds shortest paths"]
+a = 1
+why = "Same group means a path already exists."
+[[lesson.quiz]]
+q = "Kruskal and Prim on the same graph give trees with…"
+opts = ["The same total cost", "Different costs", "Different numbers of roads", "Loops"]
+a = 0
+why = "Both find a minimum spanning tree; ties may pick different roads, but the cost is the same."
+[lesson.cheat]
+use = "Minimum spanning tree from an edge list, sparse graphs."
+spot = "'connect all with minimum cost', edge list input."
+time = "O(E log E)"
+space = "O(V)"
+mistakes = ["Not sorting", "Wrong loop check", "Not stopping or checking connectivity"]
+related = ["Min cost to connect all points", "Optimize water distribution"]
