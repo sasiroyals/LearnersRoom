@@ -10,7 +10,7 @@ DSA = ROOT / "content" / "dsa"
 JS = "\n".join(p.read_text() for p in sorted((ROOT / "src" / "js").glob("*.js")))
 SIMS = set(re.findall(r"\bid:\s*'([\w-]+)'", JS)) | set(re.findall(r"id: ins \? '([\w-]+)' : '([\w-]+)'", JS)[0]) | {"lower-bound", "upper-bound"}
 LABS = set(re.findall(r"DS_LABS\['([\w-]+)'\]", JS))
-REQUIRED = ["id", "title", "level", "needs", "sims", "goals", "problem", "natural", "limit", "idea", "cost", "predict", "quiz", "cheat"]
+REQUIRED = ["id", "title", "analogy", "level", "needs", "sims", "goals", "problem", "natural", "limit", "idea", "cost", "predict", "quiz", "cheat"]
 CHEAT = ["use", "spot", "time", "space", "mistakes", "related"]
 
 
@@ -66,3 +66,11 @@ def test_simulations_and_predictions_point_at_real_things():
                 assert p.get("at"), f"{lid}: value predict needs at"
             else:
                 assert p.get("at") and len(p["opts"]) >= 2 and all(o["tags"] for o in p["opts"]), f"{lid}: bad predict"
+
+
+def test_coverage_report_is_current():
+    import subprocess, sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    r = subprocess.run([sys.executable, str(root / "tools" / "dsa_coverage.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout

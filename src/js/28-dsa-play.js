@@ -2,7 +2,7 @@
    Experiment: any simulation, any input, full player (the same one the lessons use).
    Algorithm race: two algorithms that solve the same problem run on identical input. Small inputs are watched side
    by side, step by step; big inputs are counted with count(), the counters-only run, and shown as bars. The learner
-   predicts the winner first. Every number shown is counted from a real run, never estimated. */
+   may guess the winner first (optional). Every number shown is counted from a real run, never estimated. */
 const DSP_RACES = [
   {a:'linear-search', b:'binary-search', title:'Linear search vs binary search', sizes:[10, 100, 1000, 100000],
    why:'Linear search may have to look at every value: up to n comparisons. Binary search halves the sorted range each time, so it needs about log₂ n. At n = 100,000 that is 100,000 against 17.'},
@@ -38,9 +38,9 @@ function dspRace(el){
     <div class="dsp-pick" role="radiogroup" aria-label="Race">${DSP_RACES.map((x, i)=> `<button type="button" role="radio" class="dsp-rc" data-r="${i}" aria-checked="${dsp.race===i}"><b>${esc(x.title)}</b></button>`).join('')}</div>
     <section class="ds-card dsp-set"><div class="dsp-row"><span class="ds-kick">Input size</span><div class="seg" role="radiogroup" aria-label="n">${R.sizes.map((s, i)=> `<button type="button" role="radio" data-n="${i}" aria-checked="${dsp.n===i}">n = ${s.toLocaleString('en-US')}</button>`).join('')}</div></div>
       <div class="dsp-row"><span class="ds-kick">Input</span><div class="seg" role="radiogroup" aria-label="Input kind">${['random', 'best', 'worst'].map(k=> `<button type="button" role="radio" data-kind="${k}" aria-checked="${dsp.kind===k}">${k==='random' ? 'Random' : k==='best' ? 'Best case' : 'Worst case'}</button>`).join('')}</div></div>
-      <p class="dsp-q"><b>Predict first.</b> On identical input with n = ${n.toLocaleString('en-US')}, which does less work?</p>
+      <p class="dsp-q"><b>Your guess, if you want one.</b> On identical input with n = ${n.toLocaleString('en-US')}, which does less work?</p>
       <div class="ds-ask-o">${[[R.a, A.title], [R.b, B.title], ['same', 'About the same']].map(([k, t])=> `<button type="button" class="btn${dsp.guess===k ? ' sel' : ''}" data-g="${k}" aria-pressed="${dsp.guess===k}">${esc(t)}</button>`).join('')}</div>
-      <div class="dsp-go"><button type="button" class="btn-ink" id="dsp-run" ${dsp.guess ? '' : 'disabled'}>Run the race</button><button type="button" class="btn" id="dsp-watch">Watch both step by step on a small input</button></div></section>
+      <div class="dsp-go"><button type="button" class="btn-ink" id="dsp-run">Run the race</button><button type="button" class="btn" id="dsp-watch">Watch both step by step on a small input</button></div></section>
     <div id="dsp-res"></div><div id="dsp-small"></div></div>`;
   el.querySelectorAll('[data-r]').forEach(b=> b.onclick = ()=>{ dsp.race = +b.dataset.r; dsp.n = 1; dsp.guess = null; dsp.res = null; dsStop(); dspRace(el); });
   el.querySelectorAll('[data-n]').forEach(b=> b.onclick = ()=>{ dsp.n = +b.dataset.n; dsp.res = null; dspRace(el); });
@@ -71,7 +71,7 @@ function dspShow(el, R, n, anim){
     <p class="dsp-also">${Object.entries(c).filter(([k2])=> k2!==X.opk && AL_OPS[k2]).map(([k2, x])=> `${esc(AL_OPS[k2])}: <span class="tnum">${x.toLocaleString('en-US')}</span>`).join(' · ')}</p></div>`;
   el.querySelector('#dsp-res').innerHTML = `<section class="ds-card dsp-out${anim ? ' run' : ''}"><span class="ds-kick">Result at n = ${n.toLocaleString('en-US')}, ${dsp.kind==='random' ? 'random' : dsp.kind==='best' ? 'best-case' : 'worst-case'} input</span>
     ${bar(A, r.a, r.ca, 'a')}${bar(B, r.b, r.cb, 'b')}
-    <p class="dsp-verdict"><span class="${right ? 'good' : 'bad'}">${right ? 'Your prediction was right.' : 'Not what you predicted.'}</span> ${win==='same' ? 'They did the same amount of work.' : `${esc(alFind(win).title)} did ${ratio >= 10 ? Math.round(ratio).toLocaleString('en-US') : ratio.toFixed(1)} times less work.`}</p>
+    <p class="dsp-verdict">${dsp.guess ? `<span class="${right ? 'good' : 'bad'}">${right ? 'Your guess was right.' : 'Not what you guessed.'}</span> ` : ''}${win==='same' ? 'They did the same amount of work.' : `${esc(alFind(win).title)} did ${ratio >= 10 ? Math.round(ratio).toLocaleString('en-US') : ratio.toFixed(1)} times less work.`}</p>
     <p>${esc(R.why)}</p>
     <p class="ds-note">Counts come from running both algorithms on the same input with counters on. Bars use a log scale. Counting took ${r.ta.toFixed(1)} ms and ${r.tb.toFixed(1)} ms in your browser; those times include the counting itself and vary from run to run, so compare the counts.</p></section>`;
   if(anim && !dsReduce()){ el.querySelectorAll('.dsp-v').forEach(b=>{ const to = +b.dataset.to, t0 = performance.now();

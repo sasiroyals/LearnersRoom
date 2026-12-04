@@ -15,11 +15,11 @@ const dsModOf = id => DSA_CURRICULUM.find(m=> m.topic.some(t=> t.lesson===id));
 const DS_LANGS = [['py', 'Python'], ['java', 'Java'], ['pseudo', 'Pseudocode']];
 /* On phones and small tablets the lesson stacks: the simulation first, then the guide. */
 function dsNarrow(){ return typeof matchMedia==='function' && matchMedia('(max-width:980px)').matches; }
-const ds = { tab:'learn', id:null, ch:'problem', lang: store.get('lr.dsa.lang') || 'py', nav:false, q:'', open:{}, sim:null, player:null, mini:null, quizAt:0 };
+const ds = { tab:'learn', id:null, ch:'story', focus:false, lang: store.get('lr.dsa.lang') || 'py', nav:false, q:'', open:{}, sim:null, player:null, mini:null, quizAt:0 };
 
 const dsP = id => { try{ return JSON.parse(store.get('lr.dsa.' + id) || 'null') || {}; }catch(e){ return {}; } };
 const dsSave = (id, f)=>{ const p = dsP(id); f(p); p.at = Date.now(); store.set('lr.dsa.' + id, JSON.stringify(p)); };
-const dsDone = id => { const p = dsP(id); return !!(p.watched && p.quiz && p.quiz.done); };
+const dsDone = id => !!dsP(id).watched;  /* questions are optional: watching to the end completes a lesson */
 const dsStarted = id => { const p = dsP(id); return !!(p.ch && Object.keys(p.ch).length); };
 function dsStatus(id){ return !id ? 'later' : dsDone(id) ? 'done' : dsStarted(id) ? 'started' : 'new'; }
 const DS_ICON = {
@@ -39,6 +39,8 @@ const DS_ICON = {
   search:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>',
   learn:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M10 7.2h4.5a2.5 2.5 0 0 1 2.5 2.5v3.8"/></svg>',
   code:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>',
+  restart:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4"/></svg>',
+  focus:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M3.5 8V3.5H8M16 3.5h4.5V8M3.5 16v4.5H8M16 20.5h4.5V16"/></svg>',
   flask:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5M10 3.5v6L4.8 18.2A1.5 1.5 0 0 0 6.1 20.5h11.8a1.5 1.5 0 0 0 1.3-2.3L14 9.5v-6M7.5 14.5h9"/></svg>',
 };
 
@@ -90,12 +92,26 @@ function dsMorph(el, html){
     row.querySelectorAll('.al-v').forEach((v, i)=>{ if(was[i]!==undefined && was[i]!==v.textContent) v.animate([{transform:'scale(1.35)', color:'var(--ref)'}, {transform:'none'}], {duration:420, easing:DS_EASE}); }); });
 }
 
-/* ---------- the simulation player (lesson Watch chapter, Problem chapter and playground) ---------- */
+/* ---------- the simulation player (lessons and the playground) ----------
+   Playback never stops by itself: once Play is pressed the run goes to the end. Questions live in the lesson's
+   "Test your understanding" part and are only asked when the learner opens one (see dsTryPredict).
+   Each step stays on screen long enough to read its caption, and the timeline under the stage marks what kind of
+   thing happens at every step, taken from the run's own events. */
+const DS_SPEEDS = [.25, .5, 1, 2, 4];
+/* the kind of a step, for the timeline: compare, move (write, swap, shift, copy, pointer change), hash, stack, done */
+const DS_KIND = {cmp:'c', upd:'c', read:'c', edge:'c', write:'m', swap:'m', shift:'m', copy:'m', flip:'m', dp:'m', add:'m', mul:'m', aux:'m',
+  look:'h', put:'h', hash:'h', hit:'h', call:'s', push:'s', pop:'s', depth:'s', visit:'v'};
+const DS_KIND_NAME = {c:'compare or read', m:'write or move', h:'hash', s:'call or stack', v:'visit', f:'answer'};
+function dsStepKind(st, last){ if(last) return 'f'; for(const e of st.ev){ if(DS_KIND[e]) return DS_KIND[e]; } return ''; }
+/* how long a step stays on screen at 1×: long enough to read what it says */
+function dsDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(900, Math.min(2600, 700 + n*22)); }
+const dsCodeHidden = ()=> store.get('lr.dsa.code')==='hide';
 function dsPlayer(host, o){
   const A = alFind(o.sim), L = o.lesson || null;
-  const P = { A, L, raw:{}, I:null, run:null, i:0, play:false, speed:o.speed || 1, timer:0, err:'', asked:{}, ask:null, host, o, lang:ds.lang, alive:true };
+  const P = { A, L, raw:{}, I:null, run:null, i:0, play:false, speed:o.speed || +(store.get('lr.dsa.speed') || 1) || 1, timer:0, err:'', host, o, lang:ds.lang, alive:true };
+  if(!DS_SPEEDS.includes(P.speed)) P.speed = 1;
   const saved = (()=>{ try{ return JSON.parse(store.get('lr.algo.' + A.id) || 'null'); }catch(e){ return null; } })();
-  P.load = raw=>{ const R = alParse(A, raw || {}); if(R.err) return R.err; P.raw = raw || {}; P.I = R.I; P.run = alTrace(A, R.I); P.i = 0; P.asked = {}; P.ask = null; return ''; };
+  P.load = raw=>{ const R = alParse(A, raw || {}); if(R.err) return R.err; P.raw = raw || {}; P.I = R.I; P.run = alTrace(A, R.I); P.i = 0; return ''; };
   if(P.load(o.raw || (saved && saved.raw))) P.load({});
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; };
   P.kill = ()=>{ P.stop(); P.alive = false; };
@@ -103,99 +119,86 @@ function dsPlayer(host, o){
   const keys = ()=> { const all = Object.keys(P.run.c), ord = [A.opk, ...all.filter(k=> k!==A.opk)]; return ord.filter(k=> AL_OPS[k]); };
   P.render = ()=>{
     const compact = !!o.compact, fields = A.inputs.map(f=> `<label class="al-f al-f-${f.type}"><span>${esc(f.label)}</span><input name="${f.k}" value="${esc(P.raw[f.k]!=null ? P.raw[f.k] : f.def)}" autocomplete="off" spellcheck="false"></label>`).join('');
-    host.innerHTML = `<div class="ds-ws${compact ? ' compact' : ''}">
+    const hideCode = !compact && dsCodeHidden();
+    host.innerHTML = `<div class="ds-ws${compact ? ' compact' : ''}${hideCode ? ' noside' : ''}">
       <section class="ds-stage" aria-label="${esc(A.title)} simulation">
         <div class="ds-stage-top"><span class="ds-inp">${esc(dsInputSay(A, P.I))}</span><span class="spacer"></span>${compact ? '' : `<span class="ds-chip" title="Counted as the code runs"><span>${esc(AL_OPS[A.opk])}</span><b class="tnum" data-c="${A.opk}">0</b></span>`}
-          ${compact ? '' : `<button type="button" class="ds-tb" data-a="edit" aria-expanded="false">${DS_ICON.edit}<span>Your input</span></button><button type="button" class="ds-tb" data-a="rand" title="Random input">${DS_ICON.dice}<span>Random</span></button><button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button>`}</div>
+          ${compact ? '' : `<button type="button" class="ds-tb" data-a="edit" aria-expanded="false">${DS_ICON.edit}<span>Your input</span></button><button type="button" class="ds-tb" data-a="rand" title="Random input">${DS_ICON.dice}<span>Random</span></button>${o.onFocus ? `<button type="button" class="ds-tb" data-a="focus" aria-pressed="${!!o.focused}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>` : ''}<button type="button" class="ds-tb" data-a="code" aria-pressed="${!hideCode}" title="Show or hide the code panel (C)">${DS_ICON.code}<span>Code</span></button><button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button>`}</div>
         ${compact ? '' : `<form class="al-form ds-form" hidden>${fields}<div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Example</button></div></form><p class="al-err ds-err" role="alert" hidden></p>`}
         <div class="al-canvas ds-canvas"></div>
         <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p><p class="ds-ev" aria-label="Operations in this step"></p></div>${compact ? '' : '<button type="button" class="btn-ink ds-next" data-a="next"></button>'}</div>
-        <div class="ds-ask" hidden></div>
         <div class="ds-ctl" role="group" aria-label="Playback">
           <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
           <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
           <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
           <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
           <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-          <input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step">
+          ${compact ? '' : `<button type="button" class="al-b" data-a="restart" aria-label="Restart" title="Play again from the start">${DS_ICON.restart}</button>`}
+          <div class="ds-time"><div class="ds-ticks" aria-hidden="true"></div><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
           <span class="al-count tnum"></span>
-          ${compact ? '' : `<div class="al-speed" role="radiogroup" aria-label="Speed">${[.5, 1, 2, 4].map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x}×</button>`).join('')}</div>`}
+          ${compact ? '' : `<div class="al-speed" role="radiogroup" aria-label="Speed">${DS_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.25 ? '¼' : x===.5 ? '½' : x}×</button>`).join('')}</div>`}
         </div>
+        ${compact ? '' : `<p class="ds-legend" aria-hidden="true">${['c', 'm', 'h', 's', 'v', 'f'].filter(k=> P.run.steps.some((s, j)=> dsStepKind(s, j===P.run.steps.length - 1)===k)).map(k=> `<span><i class="k-${k}"></i>${DS_KIND_NAME[k]}</span>`).join('')}</p>`}
       </section>
-      ${compact ? `<p class="ds-mini-c"><span>${esc(AL_OPS[A.opk])}</span> <b class="tnum" data-c="${A.opk}">0</b></p>` : `<aside class="ds-side">
-        <section class="al-panel ds-codep" aria-label="Code"><div class="ds-ltabs" role="tablist" aria-label="Language">${DS_LANGS.map(([k, t])=> `<button type="button" role="tab" data-lang="${k}" aria-selected="${P.lang===k}">${t}</button>`).join('')}<span class="spacer"></span>${P.lang==='py' && !o.noEditor ? `<button type="button" class="link-btn inline ds-run" data-a="editor">Run it</button>` : ''}</div><pre class="al-code ds-code"></pre></section>
+      ${compact ? `<p class="ds-mini-c"><span>${esc(AL_OPS[A.opk])}</span> <b class="tnum" data-c="${A.opk}">0</b></p>` : `<aside class="ds-side" aria-label="Code and execution">
+        <section class="al-panel ds-codep" aria-label="Code"><div class="ds-ltabs" role="tablist" aria-label="Language">${DS_LANGS.map(([k, t])=> `<button type="button" role="tab" data-lang="${k}" aria-selected="${P.lang===k}">${t}</button>`).join('')}<span class="spacer"></span>${P.lang==='py' && !o.noEditor ? `<button type="button" class="link-btn inline ds-run" data-a="editor">Run it</button>` : ''}<button type="button" class="ds-x" data-a="code" aria-label="Hide the code panel" title="Hide the code panel (C)">${DS_ICON.close}</button></div><pre class="al-code ds-code"></pre></section>
         <section class="al-panel" aria-label="State"><div class="al-ph"><span>Variables</span></div><dl class="al-vars ds-vars"></dl>
-          <div class="al-ph ds-cph"><span>Operations counted</span><span class="ds-cx" title="Theoretical complexity">${esc(A.time)}</span></div><dl class="ds-ctr">${keys().map(k=> `<div data-ck="${k}"><dt>${esc(AL_OPS[k])}</dt><dd class="tnum" data-c="${k}">0</dd></div>`).join('')}</dl></section>
+          <div class="al-ph ds-cph"><span>Operations counted</span></div><dl class="ds-ctr">${keys().map(k=> `<div data-ck="${k}"><dt>${esc(AL_OPS[k])}</dt><dd class="tnum" data-c="${k}">0</dd></div>`).join('')}</dl>
+          <div class="al-ph ds-cph"><span>Complexity</span></div><dl class="ds-cxl"><div><dt>Time</dt><dd>${esc(A.time)}</dd></div><div><dt>Extra space</dt><dd>${esc(A.space || '')}</dd></div></dl>
+          <p class="ds-cxn">The counts above are measured on this input. Time and space are the theory: how the count grows with n. The Cost part of the lesson shows both side by side.</p></section>
       </aside>`}
     </div>`;
     host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
-    host.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; host.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); });
-    host.querySelectorAll('[data-lang]').forEach(b=> b.onclick = ()=>{ P.lang = ds.lang = b.dataset.lang; store.set('lr.dsa.lang', ds.lang); P.render(); });
+    host.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; if(!o.compact) store.set('lr.dsa.speed', String(P.speed)); host.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); if(P.play){ P.stop(); P.start(); } });
+    host.querySelectorAll('[data-lang]').forEach(b=> b.onclick = ()=>{ P.lang = ds.lang = b.dataset.lang; store.set('lr.dsa.lang', ds.lang); const was = P.play; P.stop(); P.render(); if(was) P.start(); });
     const sc = q('.al-scrub'); sc.oninput = e=>{ P.stop(); P.go(+e.target.value, true); };
     const f = q('.ds-form'); if(f) f.onsubmit = e=>{ e.preventDefault(); P.apply(); };
-    P.code(); P.go(P.i, true);
+    P.ticks(); P.code(); P.go(P.i, true);
   };
+  /* the timeline: one mark per step (grouped when there are many), coloured by what happens in it */
+  P.ticks = ()=>{ const el = q('.ds-ticks'); if(!el) return; const S = P.run.steps, n = S.length, b = Math.max(1, Math.ceil(n/240)), out = [];
+    for(let j = 0; j < n; j += b){ let k = ''; for(let t = j; t < Math.min(n, j + b); t++){ const x = dsStepKind(S[t], t===n - 1); if(x && (!k || x==='f' || (k==='c' && x!=='c'))) k = x; } out.push(`<i class="k-${k || 'n'}"></i>`); }
+    el.innerHTML = out.join(''); };
   P.code = ()=>{ const pre = q('.ds-code'); if(!pre) return;
     pre.innerHTML = dsCodeLines(A, P.I, P.lang).map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, P.lang) || ' '}</span></div>`).join(''); };
   P.apply = ()=>{ const raw = {}; host.querySelectorAll('.ds-form input').forEach(x=> raw[x.name] = x.value);
     const e = P.load(raw), box = q('.ds-err');
     if(e){ box.textContent = e; box.hidden = false; return; }
-    box.hidden = true; store.set('lr.algo.' + A.id, JSON.stringify({raw})); P.stop(); P.render(); };
+    box.hidden = true; store.set('lr.algo.' + A.id, JSON.stringify({raw})); P.stop(); P.render(); if(o.onLoad) o.onLoad(P); };
   P.act = a=>{
     if(a==='first'){ P.stop(); P.go(0, true); }
     else if(a==='back'){ P.stop(); P.go(P.i - 1, true); }
-    else if(a==='fwd'){ P.stop(); P.next(); }
-    else if(a==='next'){ P.stop(); if(P.i >= P.run.steps.length - 1) P.go(0, true); else P.next(); }
+    else if(a==='fwd'){ P.stop(); P.go(P.i + 1); }
+    else if(a==='next'){ P.stop(); if(P.i >= P.run.steps.length - 1) P.go(0, true); else P.go(P.i + 1); }
     else if(a==='last'){ P.stop(); P.go(P.run.steps.length - 1, true); }
+    else if(a==='restart'){ P.stop(); P.go(0, true); P.start(); }
     else if(a==='play'){ P.play ? (P.stop(), P.sync()) : P.start(); }
-    else if(a==='rand'){ const r = A.rand(); P.load(r); store.set('lr.algo.' + A.id, JSON.stringify({raw:r})); P.stop(); P.render(); }
-    else if(a==='example'){ P.load({}); P.stop(); P.render(); }
+    else if(a==='rand'){ const r = A.rand(); P.load(r); store.set('lr.algo.' + A.id, JSON.stringify({raw:r})); P.stop(); P.render(); if(o.onLoad) o.onLoad(P); }
+    else if(a==='example'){ P.load({}); P.stop(); P.render(); if(o.onLoad) o.onLoad(P); }
     else if(a==='edit'){ const f = q('.ds-form'), b = q('[data-a="edit"]'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', !f.hidden); if(!f.hidden) f.querySelector('input').focus(); }
-    else if(a==='full'){ const el = q('.ds-stage'); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen().catch(()=>{}); }
+    else if(a==='full'){ const el = q('.ds-stage'); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen().catch(e=> console.warn('Full screen was refused:', e && e.message)); }
+    else if(a==='code'){ if(o.compact) return; const hide = !dsCodeHidden(); store.set('lr.dsa.code', hide ? 'hide' : 'show'); const ws = q('.ds-ws'); ws.classList.toggle('noside', hide); const b = q('.ds-stage-top [data-a="code"]'); if(b) b.setAttribute('aria-pressed', !hide); if(!hide) P.code(), P.go(P.i, true); }
+    else if(a==='focus'){ if(o.onFocus) o.onFocus(P); }
     else if(a==='editor'){ P.stop(); if(lang!=='py') setLang('py'); prOpenCode(alProgram(A, P.I), 'Simulation: ' + A.title, {kind:'example', id:'algo-' + A.id}); }
   };
-  /* the prediction due before moving on from step i, if any */
-  P.due = ()=>{
-    if(!L || !L.predict || o.compact) return null;
-    const S = P.run.steps, cur = S[P.i], nx = S[P.i + 1]; if(!nx) return null;
+  /* the prediction a lesson can ask at step j, worked out from the real run (the answer is what step j + 1 does) */
+  P.predictAt = (j, only)=>{
+    if(!L || !L.predict) return null;
+    const S = P.run.steps, cur = S[j], nx = S[j + 1]; if(!cur || !nx) return null;
     for(let k = 0; k < L.predict.length; k++){
+      if(only!=null && k!==only) continue;
       const p = L.predict[k]; if(!p.at || p.at!==cur.tag || !A.L[p.at]) continue;
-      if((P.asked[k] || 0) >= 2 || P.asked['i' + P.i]) continue;
       if(p.var){ if(p.only && !p.only.includes(nx.tag)) continue; const v = nx.vars[p.var]; if(typeof v!=='number') continue;
         const opts = [v]; [cur.vars[p.var], v + 1, v - 1, v * 2, v + 2].forEach(x=>{ if(typeof x==='number' && !opts.includes(x) && opts.length < 3) opts.push(x); });
-        const sh = opts.map((x, j)=> [x, (x*7 + P.i*13 + j) % 5]).sort((a, b)=> a[1] - b[1]).map(x=> x[0]);
-        return {k, p, opts: sh.map(x=> ({label:String(x), ok:x===v}))}; }
-      if(p.opts && p.opts.some(x=> x.tags.includes(nx.tag))) return {k, p, opts: p.opts.map(x=> ({label:x.label, ok:x.tags.includes(nx.tag)}))};
+        const sh = opts.map((x, i)=> [x, (x*7 + j*13 + i) % 5]).sort((a, b)=> a[1] - b[1]).map(x=> x[0]);
+        return {k, j, p, opts: sh.map(x=> ({label:String(x), ok:x===v}))}; }
+      if(p.opts && p.opts.some(x=> x.tags.includes(nx.tag))) return {k, j, p, opts: p.opts.map(x=> ({label:x.label, ok:x.tags.includes(nx.tag)}))};
     }
     return null;
-  };
-  P.next = ()=>{
-    if(P.ask) return false;
-    const d = P.due();
-    if(d){ P.stop(); P.sync(); P.asked[d.k] = (P.asked[d.k] || 0) + 1; P.asked['i' + P.i] = 1; P.showAsk(d); return false; }
-    P.go(P.i + 1); return true;
-  };
-  P.showAsk = d=>{
-    P.ask = d; const box = q('.ds-ask');
-    box.innerHTML = `<p class="ds-ask-q"><b>Predict.</b> ${esc(d.p.q)}</p><div class="ds-ask-o">${d.opts.map((x, j)=> `<button type="button" class="btn" data-o="${j}">${esc(x.label)}</button>`).join('')}</div><p class="ds-ask-r" hidden></p>`;
-    box.hidden = false;
-    q('.ds-ctl').classList.add('held'); const nb0 = q('.ds-next'); if(nb0) nb0.disabled = true;
-    box.querySelectorAll('[data-o]').forEach(b=> b.onclick = ()=>{
-      const x = d.opts[+b.dataset.o];
-      box.querySelectorAll('[data-o]').forEach(y=>{ y.disabled = true; if(d.opts[+y.dataset.o].ok) y.classList.add('ok'); });
-      if(!x.ok) b.classList.add('no');
-      const r = box.querySelector('.ds-ask-r'); r.hidden = false;
-      r.innerHTML = `<span class="${x.ok ? 'good' : 'bad'}">${x.ok ? 'Right.' : 'Not this time.'}</span> ${esc(d.p.why)} <button type="button" class="btn-ink sm" data-a2="go">See it happen</button>`;
-      if(L) dsSave(L.id, p=>{ p.pred = p.pred || {right:0, of:0}; p.pred.of++; if(x.ok) p.pred.right++; });
-      r.querySelector('[data-a2="go"]').onclick = ()=>{ P.ask = null; box.hidden = true; q('.ds-ctl').classList.remove('held'); P.go(P.i + 1); };
-      r.querySelector('[data-a2="go"]').focus();
-    });
-    box.querySelector('[data-o]').focus();
   };
   P.go = (i, jump)=>{
     if(!P.alive) return;
     const S = P.run.steps; if(!S.length) return;
-    if(jump && P.ask){ P.ask = null; const b = q('.ds-ask'); if(b) b.hidden = true; q('.ds-ctl').classList.remove('held'); }
     P.i = Math.max(0, Math.min(S.length - 1, i));
     const st = S[P.i], prev = S[P.i - 1], last = P.i===S.length - 1;
     dsMorph(q('.ds-canvas'), A.view(st.view));
@@ -204,7 +207,7 @@ function dsPlayer(host, o){
     if(wy){ wy.hidden = !(why || pit); wy.innerHTML = (why ? `<span><b>Why</b> ${esc(why)}</span>` : '') + (pit ? `<span class="ds-pit"><b>Common mistake</b> ${esc(pit)}</span>` : ''); }
     q('.ds-ev').innerHTML = st.ev.length ? [...new Set(st.ev)].map(e=> `<code>${esc(AL_EV[e] || e)}${st.ev.filter(x=> x===e).length > 1 ? ' ×' + st.ev.filter(x=> x===e).length : ''}</code>`).join('') : '';
     const pre = q('.ds-code');
-    if(pre){ const ln = dsTagLine(A, P.lang, st.tag);
+    if(pre && !q('.ds-ws').classList.contains('noside')){ const ln = dsTagLine(A, P.lang, st.tag);
       pre.querySelectorAll('.ln').forEach(l=>{ const on = +l.dataset.ln===ln; l.classList.toggle('active', on); if(on) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); });
       const a = pre.querySelector('.ln.active'); if(a){ const t = a.offsetTop - pre.offsetTop; if(t < pre.scrollTop || t > pre.scrollTop + pre.clientHeight - 24) pre.scrollTop = t - 40; } }
     const vv = q('.ds-vars');
@@ -214,13 +217,14 @@ function dsPlayer(host, o){
       if(d.closest('.ds-chip') && before!==d.textContent && before!=='' && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
     const nb = q('.ds-next');
     if(nb){ const nx = S[P.i + 1], ln = nx && dsTagLine(A, P.lang, nx.tag), code = ln ? dsCodeLines(A, P.I, P.lang)[ln - 1].trim() : '';
-      const guess = !last && !P.ask && P.due();
-      nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : guess ? `<span>Next: predict what happens</span>${DS_ICON.next}` : `<span>Next${code ? ':' : ' step'}</span>${code ? `<code>${esc(code.length > 46 ? code.slice(0, 44) + '…' : code)}</code>` : ''}${DS_ICON.next}`;
-      nb.disabled = !!P.ask; nb.title = P.ask ? 'Answer the question first' : last ? 'Back to the first step' : 'Run the next line (→)'; }
+      nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : `<span>Next${code ? ':' : ' step'}</span>${code ? `<code>${esc(code.length > 46 ? code.slice(0, 44) + '…' : code)}</code>` : ''}${DS_ICON.next}`;
+      nb.title = last ? 'Back to the first step' : 'Run the next line (→)'; }
     const sc = q('.al-scrub'); sc.max = S.length - 1; sc.value = P.i;
+    const tk = q('.ds-ticks'); if(tk) tk.style.setProperty('--at', (S.length > 1 ? P.i/(S.length - 1) : 1).toFixed(4));
     q('.al-count').textContent = `${P.i + 1} / ${S.length}`;
     q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
     q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
+    if(o.onStep) o.onStep(P, st);
     if(last && o.onEnd) o.onEnd(P);
     P.sync();
   };
@@ -228,8 +232,9 @@ function dsPlayer(host, o){
   P.start = ()=>{
     if(P.i >= P.run.steps.length - 1) P.go(0, true);
     P.play = true; P.sync();
-    const tick = ()=>{ if(!P.play || !P.alive || !host.isConnected) return; if(P.i >= P.run.steps.length - 1){ P.stop(); P.sync(); return; } if(!P.next()) return; P.timer = setTimeout(tick, 900/P.speed); };
-    P.timer = setTimeout(tick, 900/P.speed);
+    const tick = ()=>{ if(!P.play || !P.alive || !host.isConnected) return; if(P.i >= P.run.steps.length - 1){ P.stop(); P.sync(); return; }
+      P.go(P.i + 1); P.timer = setTimeout(tick, dsDwell(P.run.steps[P.i])/P.speed); };
+    P.timer = setTimeout(tick, dsDwell(P.run.steps[P.i])/P.speed);
   };
   P.render();
   return P;
@@ -247,6 +252,8 @@ document.addEventListener('keydown', e=>{
   else if(e.key===' ' && !(e.target.closest && e.target.closest('button'))){ e.preventDefault(); P.act('play'); }
   else if(e.key==='Home'){ e.preventDefault(); P.act('first'); }
   else if(e.key==='End'){ e.preventDefault(); P.act('last'); }
+  else if(e.key==='f' || e.key==='F'){ if(P.o && P.o.onFocus){ e.preventDefault(); P.act('focus'); } }
+  else if(e.key==='c' || e.key==='C'){ if(P.o && !P.o.compact){ e.preventDefault(); P.act('code'); } }
 });
 
 /* ---------- the page ---------- */
@@ -265,7 +272,7 @@ function renderDsa(){
   else if(ds.tab==='150') body = typeof ivRender==='function' ? ivRender() : dsSoon150();
   else body = '<div id="dsp-root"></div>';
   box.innerHTML = `<div class="ds-in"><header class="ds-head"><h1>Data structures and algorithms</h1>
-    <p class="ds-lede">Watch each algorithm work on real input, line by line, in Python and Java. Change the input, predict the next step, count the work, then practise.</p></header>${dsTabs()}<div class="ds-body">${body}</div></div>`;
+    <p class="ds-lede">Watch each algorithm work on your own input, step by step, before you read a line of code. Then change the input, count the work, and practise.</p></header>${dsTabs()}<div class="ds-body">${body}</div></div>`;
   box.querySelectorAll('[data-tab]').forEach(b=> b.onclick = ()=> dsGo(b.dataset.tab));
   dsTabKeys(box);
   if(ds.tab==='learn') dsWireIndex(box);
@@ -285,7 +292,7 @@ function dsGo(tab, id){
 function dsOpen(id, ch){
   if(!DS_LES[id]) return;
   lrMark('dsa', id);
-  ds.tab = 'learn'; ds.id = id; ds.ch = ch==='watch' ? 'problem' : ch || (dsP(id).last || 'problem'); ds.sim = null; ds.quizAt = 0;
+  ds.tab = 'learn'; ds.id = id; ds.ch = dsCh(ch || dsP(id).last); ds.sim = null; ds.quizAt = 0;
   if(mode!=='dsa') setMode('dsa'); else { renderDsa(); routeSync(); }
   scrollTo(0, 0);
 }
@@ -316,7 +323,7 @@ function dsTopicRows(m, cur){
 function dsIndex(){
   const c = dsLessonCount(), nx = dsNextLesson();
   return `<div class="ds-learn">
-    <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${c.done}</b> of ${c.all} lessons complete<span>· ${c.live} of ${c.topics} topics have a lesson so far; the rest arrive in later updates</span></div><div class="ds-bar"><i style="width:${Math.round(100*c.done/Math.max(1, c.all))}%"></i></div>
+    <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${c.done}</b> of ${c.all} lessons watched to the end<span>· ${c.live} of ${c.topics} topics have a lesson so far; the rest arrive in later updates</span></div><div class="ds-bar"><i style="width:${Math.round(100*c.done/Math.max(1, c.all))}%"></i></div>
       ${nx ? `<button type="button" class="btn-ink ds-cont" data-les="${nx.id}">${esc(nx.why)}: ${esc(DS_LES[nx.id].title)} ${DS_ICON.next}</button>` : ''}</div>
     <label class="ds-search">${DS_ICON.search}<input type="search" id="ds-q" placeholder="Find a topic, like binary search" value="${esc(ds.q)}" autocomplete="off"></label>
     <ol class="ds-mods">${DSA_CURRICULUM.map(m=>{
@@ -335,13 +342,17 @@ function dsWireIndex(box){
 }
 
 /* ---------- one lesson ----------
-   The live simulation always sits in the centre and keeps stepping; the problem, the idea, the cost, the quiz and
-   the cheat sheet sit in a guide column on the left, so a learner reads and watches at once. The curriculum opens
-   as a drawer over the page. */
-const DS_GUIDE = [['problem', 'Problem'], ['idea', 'Idea'], ['cost', 'Cost'], ['check', 'Check'], ['summary', 'Summary']];
+   Three columns. Left, "Understand": the concept, an analogy, a card that follows the simulation step by step, and
+   the guide (the story of the lesson, its cost, optional questions, key takeaways). Centre: the live simulation, as
+   big as the screen allows. Right: code and execution details, which the learner can hide. Focus mode hides both
+   sides. Nothing in the guide stops the simulation unless the learner asks for a question. */
+const DS_GUIDE = [['story', 'Story'], ['cost', 'Cost'], ['test', 'Test yourself'], ['takeaways', 'Takeaways']];
+/* older chapter names still open the right part */
+const DS_CH_OLD = {problem:'story', idea:'story', watch:'story', check:'test', summary:'takeaways'};
+const dsCh = ch => DS_GUIDE.some(c=> c[0]===ch) ? ch : DS_CH_OLD[ch] || 'story';
 function dsNav(cur){
   const c = dsLessonCount();
-  return `<aside class="ds-nav" id="ds-nav" ${ds.nav ? '' : 'hidden'} aria-label="Curriculum"><div class="ds-nav-h"><div class="ds-nav-t"><span><span class="tnum">${c.done}/${c.all}</span> complete</span><button type="button" class="ds-x" id="ds-navx" aria-label="Close the curriculum">${DS_ICON.close}</button></div><div class="ds-bar"><i style="width:${Math.round(100*c.done/Math.max(1, c.all))}%"></i></div></div>
+  return `<aside class="ds-nav" id="ds-nav" ${ds.nav ? '' : 'hidden'} aria-label="Curriculum"><div class="ds-nav-h"><div class="ds-nav-t"><span><span class="tnum">${c.done}/${c.all}</span> watched to the end</span><button type="button" class="ds-x" id="ds-navx" aria-label="Close the curriculum">${DS_ICON.close}</button></div><div class="ds-bar"><i style="width:${Math.round(100*c.done/Math.max(1, c.all))}%"></i></div></div>
     <label class="ds-search sm">${DS_ICON.search}<input type="search" id="ds-nq" placeholder="Find a topic" value="${esc(ds.q)}" autocomplete="off"></label>
     <ol class="ds-nmods">${DSA_CURRICULUM.map(m=>{ const rows = dsTopicRows(m, cur); if(!rows) return ''; const here = m.topic.some(t=> t.lesson===cur), open = ds.q || here || ds.open[m.id];
       return `<li class="${here ? 'here' : ''}"><button type="button" class="ds-nm" data-mod="${m.id}" aria-expanded="${!!open}"><span class="tnum">${m.n}</span>${esc(m.title)}<svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></aside>`;
@@ -350,41 +361,63 @@ function dsNav(cur){
 function dsSimList(L){ return [...L.sims, ...(L.naive && !L.sims.includes(L.naive) ? [L.naive] : [])]; }
 function dsRenderLesson(){
   const L = DS_LES[ds.id], m = dsModOf(L.id), k = DS_ORDER.indexOf(L.id), box = $('#dsa');
-  if(!DS_GUIDE.some(c=> c[0]===ds.ch)) ds.ch = 'problem';
-  box.innerHTML = `<div class="ds-lesson">
+  ds.ch = dsCh(ds.ch);
+  box.innerHTML = `<div class="ds-lesson${ds.focus ? ' focus' : ''}">
     <div class="lr-subbar ds-sub"><button type="button" class="lr-back" id="ds-back">${DS_ICON.back}All algorithms</button>
       <button type="button" class="ds-tb ds-navbtn" id="ds-navt" aria-expanded="${ds.nav}" aria-controls="ds-nav" title="Show the curriculum">${DS_ICON.side}<span>Curriculum</span></button><span class="lr-crumb">Module ${m.n} · ${esc(m.title)}</span><span class="spacer"></span>
       <div class="lr-pn"><button type="button" class="lr-pn-b" id="ds-pl" ${k > 0 ? '' : 'disabled'}>${DS_ICON.prev}<span>Previous lesson</span></button><button type="button" class="lr-pn-b" id="ds-nl" ${k < DS_ORDER.length - 1 ? '' : 'disabled'}><span>Next lesson</span>${DS_ICON.next}</button></div></div>
     ${dsNav(L.id)}<div class="ds-scrim" id="ds-scrim" ${ds.nav ? '' : 'hidden'}></div>
     <div class="ds-desk">
-      <div class="ds-guide" id="ds-guide">
-        <header class="ds-lh"><p class="ds-lv">${esc(L.level)}${L.needs.length ? ` · after ${L.needs.map(x=> `<button type="button" class="link-btn inline" data-les="${x}">${esc(DS_LES[x].title)}</button>`).join(', ')}` : ''}</p><h1>${esc(L.title)}</h1></header>
+      <div class="ds-guide" id="ds-guide" aria-label="Understand the concept">
+        <header class="ds-lh"><p class="ds-lv">${esc(L.level)}${L.needs.length ? ` · after ${L.needs.map(x=> `<button type="button" class="link-btn inline" data-les="${x}">${esc(DS_LES[x].title)}</button>`).join(', ')}` : ''}</p><h1>${esc(L.title)}</h1>
+          <p class="ds-analogy"><span>Think of it as</span> ${esc(L.analogy)}</p></header>
+        <section class="ds-now" id="ds-now" aria-label="This step" aria-live="polite"></section>
         <div class="ds-gpart">
           <div class="ds-gtabs" role="tablist" aria-label="Lesson guide"></div>
           <div class="ds-chbody" id="ds-chbody" role="tabpanel"></div>
           <div class="ds-chnav" id="ds-chnav"></div>
         </div>
       </div>
-      <main class="ds-centre" id="ds-main" aria-label="Live simulation"><div id="ds-sw"></div><div id="ds-player"></div><div class="ds-labq" id="ds-labq"></div></main>
+      <main class="ds-centre" id="ds-main" aria-label="Live simulation"><div class="ds-ctop"><div id="ds-sw"></div><button type="button" class="ds-tb ds-unfocus" id="ds-unfocus" ${ds.focus ? '' : 'hidden'}>${DS_ICON.side}<span>Show the guide</span></button></div><div id="ds-player"></div><div class="ds-labq" id="ds-labq"></div></main>
     </div></div>`;
   const on = (s, f)=>{ const b = box.querySelector(s); if(b) b.onclick = f; };
   on('#ds-back', ()=> dsGo('learn'));
-  on('#ds-pl', ()=> dsOpen(DS_ORDER[k - 1], 'problem'));
-  on('#ds-nl', ()=> dsOpen(DS_ORDER[k + 1], 'problem'));
+  on('#ds-pl', ()=> dsOpen(DS_ORDER[k - 1], 'story'));
+  on('#ds-nl', ()=> dsOpen(DS_ORDER[k + 1], 'story'));
+  on('#ds-unfocus', ()=> dsFocus(false));
   const nav = open=>{ ds.nav = open; const n = box.querySelector('#ds-nav'); n.hidden = !open; box.querySelector('#ds-scrim').hidden = !open; box.querySelector('#ds-navt').setAttribute('aria-expanded', open);
     if(open){ const c = n.querySelector('[aria-current="page"]') || n.querySelector('input'); if(c) c.focus({preventScroll:true}); if(c && c.scrollIntoView) c.scrollIntoView({block:'center'}); } else box.querySelector('#ds-navt').focus(); };
   on('#ds-navt', ()=> nav(!ds.nav)); on('#ds-navx', ()=> nav(false)); on('#ds-scrim', ()=> nav(false));
   box.querySelector('#ds-nav').onkeydown = e=>{ if(e.key==='Escape'){ e.stopPropagation(); nav(false); } };
   const wireNav = ()=>{
-    box.querySelectorAll('.ds-nav [data-les]').forEach(b=> b.onclick = ()=>{ ds.nav = false; dsOpen(b.dataset.les, 'problem'); });
+    box.querySelectorAll('.ds-nav [data-les]').forEach(b=> b.onclick = ()=>{ ds.nav = false; dsOpen(b.dataset.les, 'story'); });
     box.querySelectorAll('.ds-nav [data-mod]').forEach(b=> b.onclick = ()=>{ ds.open[b.dataset.mod] = !ds.open[b.dataset.mod]; const ul = b.parentElement.querySelector('.ds-topics'); ul.hidden = !ul.hidden; b.setAttribute('aria-expanded', !ul.hidden); });
     const nq = box.querySelector('#ds-nq'); if(nq) nq.oninput = ()=>{ ds.q = nq.value; const list = box.querySelector('.ds-nmods'), tmp = document.createElement('div'); tmp.innerHTML = dsNav(L.id); list.replaceWith(tmp.querySelector('.ds-nmods')); wireNav(); };
     on('#ds-navx', ()=> nav(false));
   };
   wireNav();
-  box.querySelectorAll('.ds-lh [data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'problem'));
-  dsGuide(L);
+  box.querySelectorAll('.ds-lh [data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'story'));
   dsCentre(L, true);
+  dsGuide(L);
+}
+/* focus mode: only the simulation (and its controls) stays on screen */
+function dsFocus(on){
+  ds.focus = on; const les = $('#dsa .ds-lesson'); if(!les) return;
+  les.classList.toggle('focus', on);
+  const u = $('#ds-unfocus'); if(u) u.hidden = !on;
+  const b = $('#ds-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on);
+  if(ds.player && ds.player.alive) ds.player.go(ds.player.i, true);
+}
+/* the card at the top of the guide that follows the simulation */
+function dsNow(P, st){
+  const el = $('#ds-now'); if(!el || !P || !P.L) return;
+  const L = P.L, A = P.A, S = P.run.steps, why = L.why && L.why[st.tag], pit = L.pitfall && L.pitfall[st.tag];
+  const ln = dsTagLine(A, P.lang, st.tag), code = ln ? dsCodeLines(A, P.I, P.lang)[ln - 1].trim() : '';
+  const ev = [...new Set(st.ev)].map(e=> AL_EV[e] || e);
+  el.innerHTML = `<p class="ds-now-h"><span>This step</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
+    ${code ? `<p class="ds-now-c"><span>Line ${ln}</span><code>${esc(code)}</code></p>` : ''}
+    ${why ? `<p class="ds-now-y"><b>Why</b> ${esc(why)}</p>` : ''}${pit ? `<p class="ds-now-y ds-pit"><b>Common mistake</b> ${esc(pit)}</p>` : ''}
+    ${!why && !pit ? `<p class="ds-now-y">${ev.length ? `What happens here: ${esc(ev.join(', '))}.` : 'This line sets things up; nothing is counted.'} The sentence under the simulation says what changed.</p>` : ''}`;
 }
 /* the left column: one part of the guide at a time, so the simulation never moves */
 function dsGuide(L){
@@ -395,10 +428,10 @@ function dsGuide(L){
   tabs.innerHTML = DS_GUIDE.map(([c, t], i)=> `<button type="button" role="tab" id="ds-gt-${c}" class="ds-gtab${seen[c] ? ' seen' : ''}" data-ch="${c}" aria-selected="${c===ds.ch}" aria-controls="ds-chbody" tabindex="${c===ds.ch ? 0 : -1}">${t}</button>`).join('');
   box.querySelector('#ds-chbody').setAttribute('aria-labelledby', 'ds-gt-' + ds.ch);
   box.querySelector('#ds-chnav').innerHTML = `${ci > 0 ? `<button type="button" class="btn sm" data-ch="${DS_GUIDE[ci - 1][0]}">${DS_ICON.prev}${DS_GUIDE[ci - 1][1]}</button>` : '<span></span>'}
-    ${ci < DS_GUIDE.length - 1 ? `<button type="button" class="btn-ink sm" data-ch="${DS_GUIDE[ci + 1][0]}">Next: ${DS_GUIDE[ci + 1][1]} ${DS_ICON.next}</button>` : k < DS_ORDER.length - 1 ? `<button type="button" class="btn-ink sm" id="ds-nl2">Next lesson ${DS_ICON.next}</button>` : ''}`;
-  const go = c=>{ ds.ch = c; dsGuide(L); routeSync(); const g = box.querySelector('#ds-guide'); if(g && !dsNarrow()) g.scrollTop = 0; else { const t = box.querySelector('.ds-gtabs'); if(t && t.getBoundingClientRect().top < 48) t.scrollIntoView({block:'start'}); } };
+    ${ci < DS_GUIDE.length - 1 ? `<button type="button" class="btn sm" data-ch="${DS_GUIDE[ci + 1][0]}">${DS_GUIDE[ci + 1][1]} ${DS_ICON.next}</button>` : k < DS_ORDER.length - 1 ? `<button type="button" class="btn sm" id="ds-nl2">Next lesson ${DS_ICON.next}</button>` : ''}`;
+  const go = c=>{ ds.ch = c; dsGuide(L); routeSync(); const g = box.querySelector('#ds-guide'); if(g && !dsNarrow()) { const t = box.querySelector('.ds-gpart'); g.scrollTop = Math.min(g.scrollTop, t.offsetTop - 8); } else { const t = box.querySelector('.ds-gtabs'); if(t && t.getBoundingClientRect().top < 48) t.scrollIntoView({block:'start'}); } };
   box.querySelectorAll('.ds-gpart [data-ch]').forEach(b=> b.onclick = ()=>{ go(b.dataset.ch); if(b.getAttribute('role')==='tab') box.querySelector('#ds-gt-' + ds.ch).focus(); });
-  const nl = box.querySelector('#ds-nl2'); if(nl) nl.onclick = ()=> dsOpen(DS_ORDER[k + 1], 'problem');
+  const nl = box.querySelector('#ds-nl2'); if(nl) nl.onclick = ()=> dsOpen(DS_ORDER[k + 1], 'story');
   const T = [...tabs.querySelectorAll('[role="tab"]')];
   T.forEach((t, i)=> t.onkeydown = e=>{ const d = e.key==='ArrowRight' || e.key==='ArrowDown' ? 1 : e.key==='ArrowLeft' || e.key==='ArrowUp' ? -1 : 0; if(!d) return; e.preventDefault(); e.stopPropagation(); go(T[(i + d + T.length) % T.length].dataset.ch); box.querySelector('#ds-gt-' + ds.ch).focus(); });
   DS_CHAPTER[ds.ch](L, box.querySelector('#ds-chbody'));
@@ -408,32 +441,40 @@ function dsCentre(L, autoplay){
   const box = $('#dsa'), sims = dsSimList(L), lab = DS_LABS[L.sims[0]];
   const sw = box.querySelector('#ds-sw'), host = box.querySelector('#ds-player'), q = box.querySelector('#ds-labq');
   if(ds.player){ ds.player.kill(); ds.player = null; }
-  if(lab){ sw.innerHTML = ''; lab.mount(host, {}); dsSave(L.id, p=>{ p.watched = 1; }); dsStaticAsk(L, q); return; }
-  q.innerHTML = '';
+  const now = box.querySelector('#ds-now');
+  if(lab){ sw.innerHTML = ''; now.hidden = true; lab.mount(host, {}); dsSave(L.id, p=>{ p.watched = 1; }); q.innerHTML = ''; return; }
+  now.hidden = false; q.innerHTML = '';
   const cur = sims.includes(ds.sim) ? ds.sim : sims[0];
   sw.innerHTML = sims.length > 1 ? `<div class="seg ds-simsw" role="radiogroup" aria-label="Which algorithm to watch">${sims.map(s=> `<button type="button" role="radio" data-si="${s}" aria-checked="${cur===s}">${s===L.naive && !L.sims.includes(s) ? 'Natural approach: ' : ''}${esc(alFind(s).title)}</button>`).join('')}</div>` : '';
-  sw.querySelectorAll('[data-si]').forEach(b=> b.onclick = ()=>{ ds.sim = b.dataset.si; dsCentre(L, true); });
+  sw.querySelectorAll('[data-si]').forEach(b=> b.onclick = ()=>{ ds.sim = b.dataset.si; dsCentre(L, true); if(ds.ch==='test') dsGuide(L); });
   const main = cur!==L.naive || L.sims.includes(cur);
-  ds.player = dsPlayer(host, {sim:cur, lesson: main ? L : null, onEnd:()=>{ if(main && !dsP(L.id).watched) dsSave(L.id, p=>{ p.watched = 1; }); }});
+  ds.player = dsPlayer(host, {sim:cur, lesson: main ? L : null, focused:!!ds.focus, onFocus:()=> dsFocus(!ds.focus),
+    onStep:(P, st)=>{ if(P.L) dsNow(P, st); else dsNowNaive(P, st); },
+    onLoad:()=>{ if(ds.ch==='test') dsGuide(L); },
+    onEnd:()=>{ if(main && !dsP(L.id).watched){ dsSave(L.id, p=>{ p.watched = 1; }); } }});
   const calm = typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(autoplay && !calm) ds.player.start();
 }
+/* while the natural approach plays, the step card says so */
+function dsNowNaive(P, st){
+  const el = $('#ds-now'); if(!el) return;
+  el.innerHTML = `<p class="ds-now-h"><span>The natural approach</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p><p class="ds-now-y">Watch how much work it does, then switch back to the lesson's algorithm above the simulation.</p>`;
+}
 /* "watch it" buttons in the guide switch what the centre shows */
-function dsShow(L, sim){ ds.sim = sim; dsCentre(L, true); const c = $('#ds-main'); if(c && c.getBoundingClientRect().top < 0 || dsNarrow()) c.scrollIntoView({block:'start', behavior:'smooth'}); }
+function dsShow(L, sim){ ds.sim = sim; dsCentre(L, true); const c = $('#ds-main'); if(c && (c.getBoundingClientRect().top < 0 || dsNarrow())) c.scrollIntoView({block:'start', behavior:'smooth'}); }
 const dsP2 = s => `<p>${esc(s)}</p>`;
 const DS_CHAPTER = {
-  problem(L, el){
-    const lab = DS_LABS[L.sims[0]];
-    el.innerHTML = `<div class="ds-read"><section class="ds-card ds-q1"><span class="ds-kick">The problem</span><p class="ds-lead">${esc(L.problem)}</p></section>
-      <section class="ds-card"><span class="ds-kick">The natural approach</span>${dsP2(L.natural)}${L.naive && !lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.naive}">${DS_ICON.play}Watch the natural approach in the simulation</button>` : ''}</section>
-      <section class="ds-card ds-limit"><span class="ds-kick">Where it breaks</span>${dsP2(L.limit)}${L.naive ? '<div id="ds-grow"></div>' : ''}</section>
-      <section class="ds-card"><span class="ds-kick">You will learn to</span><ul class="ds-goals">${L.goals.map(g=> `<li>${esc(g)}</li>`).join('')}</ul>${!lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.sims[0]}">${DS_ICON.play}Watch ${esc(alFind(L.sims[0]).title)}</button>` : ''}</section></div>`;
+  story(L, el){
+    const lab = DS_LABS[L.sims[0]], n = (i, t)=> `<span class="ds-kick"><span class="ds-sn tnum">${i}</span>${t}</span>`;
+    el.innerHTML = `<div class="ds-read ds-story">
+      <section class="ds-card ds-q1">${n(1, 'The problem')}<p class="ds-lead">${esc(L.problem)}</p></section>
+      <section class="ds-card">${n(2, 'What most people try first')}${dsP2(L.natural)}${L.naive && !lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.naive}">${DS_ICON.play}Watch it in the simulation</button>` : ''}</section>
+      <section class="ds-card ds-limit">${n(3, 'Where it breaks')}${dsP2(L.limit)}${L.naive ? '<div id="ds-grow"></div>' : ''}</section>
+      <section class="ds-card">${n(4, 'The better idea')}${dsP2(L.idea)}${!lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.sims[0]}">${DS_ICON.play}Watch ${esc(alFind(L.sims[0]).title)}</button>` : ''}</section>
+      ${L.why ? `<section class="ds-card">${n(5, 'What to watch for')}<p class="ds-note">The card above explains each of these the moment it happens.</p><dl class="ds-moves">${Object.entries(L.why).map(([t, w])=> `<div><dt><code>${esc(dsMoveName(L, t))}</code></dt><dd>${esc(w)}</dd></div>`).join('')}</dl></section>` : ''}
+      <section class="ds-card">${n(L.why ? 6 : 5, 'You will be able to')}<ul class="ds-goals">${L.goals.map(g=> `<li>${esc(g)}</li>`).join('')}</ul></section></div>`;
     if(L.naive) dsGrowth(el.querySelector('#ds-grow'), [L.naive, L.sims[0]]);
     el.querySelectorAll('[data-show]').forEach(b=> b.onclick = ()=> dsShow(L, b.dataset.show));
-  },
-  idea(L, el){
-    el.innerHTML = `<div class="ds-read"><section class="ds-card ds-q1"><span class="ds-kick">The idea</span><p class="ds-lead">${esc(L.idea)}</p></section>
-      ${L.why ? `<section class="ds-card"><span class="ds-kick">The moves to watch for</span><p class="ds-note">Each one is explained in the simulation the moment it happens.</p><dl class="ds-moves">${Object.entries(L.why).map(([t, w])=> `<div><dt><code>${esc(dsMoveName(L, t))}</code></dt><dd>${esc(w)}</dd></div>`).join('')}</dl></section>` : ''}</div>`;
   },
   cost(L, el){
     const lab = DS_LABS[L.sims[0]];
@@ -441,18 +482,20 @@ const DS_CHAPTER = {
       <p class="ds-space"><b>Space.</b> ${esc(L.cost.space)}</p></section>${lab ? '' : `<section class="ds-card"><span class="ds-kick">Counted, as n grows</span><div id="ds-grow"></div></section>`}</div>`;
     if(!lab) dsGrowth(el.querySelector('#ds-grow'), L.naive ? [L.naive, L.sims[0]] : L.sims.slice(0, 1), true);
   },
-  check(L, el){ dsQuiz(L, el); },
-  summary(L, el){
+  test(L, el){ dsTest(L, el); },
+  takeaways(L, el){
     const C = L.cheat, rel = (L.needs || []).filter(x=> DS_LES[x]);
     const after = DS_ORDER.filter(x=> (DS_LES[x].needs || []).includes(L.id));
-    el.innerHTML = `<div class="ds-read"><section class="ds-card ds-cheat"><span class="ds-kick">Cheat sheet · ${esc(L.title)}</span><dl>
+    const probs = typeof I150!=='undefined' ? I150.filter(p=> p.lesson===L.id) : [];
+    el.innerHTML = `<div class="ds-read"><section class="ds-card ds-cheat"><span class="ds-kick">Key takeaways</span><dl>
       <div><dt>Use it when</dt><dd>${esc(C.use)}</dd></div><div><dt>Spot the pattern</dt><dd>${esc(C.spot)}</dd></div>
       <div><dt>Time</dt><dd><code>${esc(C.time)}</code></dd></div><div><dt>Space</dt><dd><code>${esc(C.space)}</code></dd></div>
-      <div><dt>Common mistakes</dt><dd><ul>${C.mistakes.map(x=> `<li>${esc(x)}</li>`).join('')}</ul></dd></div>
-      <div><dt>Interview problems that use it</dt><dd><ul>${C.related.map(x=> `<li>${esc(x)}</li>`).join('')}</ul></dd></div></dl></section>
+      <div><dt>Common mistakes</dt><dd><ul>${C.mistakes.map(x=> `<li>${esc(x)}</li>`).join('')}</ul></dd></div></dl></section>
+      <section class="ds-card"><span class="ds-kick">Practise it</span>${probs.length ? `<ul class="ds-probs">${probs.map(p=> `<li><button type="button" class="ds-prob" data-prob="${p.id}"><span class="tnum">${p.n}</span><b>${esc(p.title)}</b><small>${esc(p.level)}</small></button></li>`).join('')}</ul>` : `<p>None of the Important 150 is built on this lesson directly. Problems like these use it:</p><ul class="ds-goals">${C.related.map(x=> `<li>${esc(x)}</li>`).join('')}</ul>`}</section>
       <section class="ds-card"><span class="ds-kick">Your progress on this lesson</span>${dsProgressSay(L)}
         <div class="ds-links">${!DS_LABS[L.sims[0]] ? `<button type="button" class="btn sm" id="ds-toplay">${DS_ICON.flask}Experiment in the playground</button>` : ''}${rel.map(x=> `<button type="button" class="btn sm" data-les="${x}">Review: ${esc(DS_LES[x].title)}</button>`).join('')}${after.slice(0, 2).map(x=> `<button type="button" class="btn sm" data-les="${x}">Builds on this: ${esc(DS_LES[x].title)}</button>`).join('')}</div></section></div>`;
-    el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'problem'));
+    el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> dsOpen(b.dataset.les, 'story'));
+    el.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=>{ ds.tab = '150'; iv.id = b.dataset.prob; ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); });
     const tp = el.querySelector('#ds-toplay'); if(tp) tp.onclick = ()=>{ ds.tab = 'play'; if(typeof dsp!=='undefined'){ dsp.sim = L.sims[0]; dsp.mode = 'one'; } ds.id = null; renderDsa(); routeSync(); scrollTo(0, 0); };
   },
 };
@@ -461,29 +504,58 @@ function dsProgressSay(L){
   const p = dsP(L.id), bits = [];
   bits.push(p.watched ? 'You watched the simulation to the end.' : 'You have not watched the simulation to the end yet.');
   if(p.pred && p.pred.of) bits.push(`Predictions: ${p.pred.right} of ${p.pred.of} right.`);
-  bits.push(p.quiz && p.quiz.done ? `Quiz: ${p.quiz.right} of ${p.quiz.of} right on your first try.` : 'Quiz not finished.');
-  bits.push(dsDone(L.id) ? '<b>Lesson complete.</b> Completing a lesson means you have seen and checked it; solving problems with it is what builds mastery.' : 'The lesson counts as complete once you have watched it and finished the quiz.');
+  if(p.quiz && p.quiz.done) bits.push(`Questions: ${p.quiz.right} of ${p.quiz.of} right on your first try.`);
+  bits.push(dsDone(L.id) ? 'Solving the problems above is what turns watching into skill.' : 'The lesson is marked as watched once the simulation reaches its last step. The questions are optional.');
   return `<p class="ds-ps">${bits.join(' ')}</p>`;
 }
-/* the static prediction of a lab lesson (no trace to read the answer from) */
-function dsStaticAsk(L, el){
-  const p = L.predict.find(x=> x.choice); if(!p){ el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="ds-ask static"><p class="ds-ask-q"><b>Predict.</b> ${esc(p.q)}</p><div class="ds-ask-o">${p.choice.map((c, j)=> `<button type="button" class="btn" data-o="${j}">${esc(c)}</button>`).join('')}</div><p class="ds-ask-r" hidden></p></div>`;
-  el.querySelectorAll('[data-o]').forEach(b=> b.onclick = ()=>{ const ok = +b.dataset.o===p.answer;
-    el.querySelectorAll('[data-o]').forEach(y=>{ y.disabled = true; if(+y.dataset.o===p.answer) y.classList.add('ok'); }); if(!ok) b.classList.add('no');
-    const r = el.querySelector('.ds-ask-r'); r.hidden = false; r.innerHTML = `<span class="${ok ? 'good' : 'bad'}">${ok ? 'Right.' : 'Not quite.'}</span> ${esc(p.why)} Move the n slider above to see it.`;
+/* Test yourself: optional predictions on the live run, then the questions. A prediction is the one thing that
+   pauses the simulation, and only because the learner pressed "Try it now". */
+function dsTest(L, el){
+  const P = ds.player && ds.player.alive && ds.player.L===L ? ds.player : null, lab = DS_LABS[L.sims[0]];
+  const live = (L.predict || []).map((p, k)=> [p, k]).filter(([p])=> p.at);
+  const fixed = (L.predict || []).filter(p=> p.choice);
+  el.innerHTML = `<div class="ds-read">
+    ${live.length ? `<section class="ds-card"><span class="ds-kick">Predict the next step</span><p class="ds-note">Pick one and the simulation jumps to the moment just before it happens on your current input. Nothing is asked unless you choose to.</p>
+      <ul class="ds-plist">${live.map(([p, k])=> `<li><button type="button" class="ds-pbtn" data-pk="${k}" ${P ? '' : 'disabled'}><span>${esc(p.q)}</span><small>${esc(dsMoveName(L, p.at))}</small></button></li>`).join('')}</ul>
+      ${P ? '' : '<p class="ds-note">Switch the simulation back to the lesson\'s algorithm to try these.</p>'}<div id="ds-pask"></div></section>` : ''}
+    ${fixed.map((p, j)=> `<section class="ds-card"><span class="ds-kick">Predict</span><p class="ds-qq">${esc(p.q)}</p><div class="ds-qo" role="group" aria-label="Answers">${p.choice.map((c, i)=> `<button type="button" class="ds-qb" data-fx="${j}" data-o="${i}">${esc(c)}</button>`).join('')}</div><p class="ds-qr" hidden></p></section>`).join('')}
+    <section class="ds-card"><span class="ds-kick">Questions</span><div id="ds-quiz"></div></section></div>`;
+  el.querySelectorAll('[data-pk]').forEach(b=> b.onclick = ()=> dsTryPredict(L, +b.dataset.pk, el.querySelector('#ds-pask')));
+  el.querySelectorAll('[data-fx]').forEach(b=> b.onclick = ()=>{ const p = fixed[+b.dataset.fx], card = b.closest('.ds-card'), ok = +b.dataset.o===p.answer;
+    card.querySelectorAll('[data-o]').forEach(y=>{ y.disabled = true; if(+y.dataset.o===p.answer) y.classList.add('ok'); }); if(!ok) b.classList.add('no');
+    const r = card.querySelector('.ds-qr'); r.hidden = false; r.innerHTML = `<span class="${ok ? 'good' : 'bad'}">${ok ? 'Right.' : 'Not quite.'}</span> ${esc(p.why)}${lab ? ' Move the n slider in the centre to see it.' : ''}`;
     dsSave(L.id, s=>{ s.pred = s.pred || {right:0, of:0}; s.pred.of++; if(ok) s.pred.right++; }); });
+  dsQuiz(L, el.querySelector('#ds-quiz'));
+}
+function dsTryPredict(L, k, box){
+  const P = ds.player; if(!P || !P.alive || P.L!==L) return;
+  const S = P.run.steps; let d = null;
+  for(let t = 0; t < S.length && !d; t++){ const j = (P.i + t) % S.length; d = P.predictAt(j, k); }
+  if(!d){ box.innerHTML = `<p class="ds-note">This input never reaches that moment. Press Random or type your own input in the centre, then try again.</p>`; return; }
+  P.stop(); P.go(d.j, true);
+  box.innerHTML = `<div class="ds-ask"><p class="ds-ask-q"><b>Step ${d.j + 1}.</b> ${esc(d.p.q)}</p><div class="ds-ask-o">${d.opts.map((x, i)=> `<button type="button" class="btn" data-o="${i}">${esc(x.label)}</button>`).join('')}</div><p class="ds-ask-r" hidden></p></div>`;
+  box.querySelectorAll('[data-o]').forEach(b=> b.onclick = ()=>{
+    const x = d.opts[+b.dataset.o];
+    box.querySelectorAll('[data-o]').forEach(y=>{ y.disabled = true; if(d.opts[+y.dataset.o].ok) y.classList.add('ok'); });
+    if(!x.ok) b.classList.add('no');
+    const r = box.querySelector('.ds-ask-r'); r.hidden = false;
+    r.innerHTML = `<span class="${x.ok ? 'good' : 'bad'}">${x.ok ? 'Right.' : 'Not this time.'}</span> ${esc(d.p.why)} <button type="button" class="btn-ink sm" data-a2="go">See it happen</button>`;
+    dsSave(L.id, p=>{ p.pred = p.pred || {right:0, of:0}; p.pred.of++; if(x.ok) p.pred.right++; });
+    r.querySelector('[data-a2="go"]').onclick = ()=>{ if(P.alive) P.go(d.j + 1); };
+    r.querySelector('[data-a2="go"]').focus();
+  });
+  box.querySelector('[data-o]').focus();
 }
 function dsQuiz(L, el){
   const Q = L.quiz, p = dsP(L.id), st = ds.quizState && ds.quizState.id===L.id ? ds.quizState : (ds.quizState = {id:L.id, ans:{}});
-  el.innerHTML = `<div class="ds-read"><ol class="ds-quiz">${Q.map((x, i)=>{ const a = st.ans[i];
-    return `<li class="ds-card"><p class="ds-qq">${esc(x.q)}</p><div class="ds-qo" role="group" aria-label="Answers">${x.opts.map((o, j)=> `<button type="button" class="ds-qb${a!=null && j===x.a ? ' ok' : ''}${a===j && j!==x.a ? ' no' : ''}" data-q="${i}" data-o="${j}" ${a!=null ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>
+  el.innerHTML = `<ol class="ds-quiz">${Q.map((x, i)=>{ const a = st.ans[i];
+    return `<li><p class="ds-qq">${esc(x.q)}</p><div class="ds-qo" role="group" aria-label="Answers">${x.opts.map((o, j)=> `<button type="button" class="ds-qb${a!=null && j===x.a ? ' ok' : ''}${a===j && j!==x.a ? ' no' : ''}" data-q="${i}" data-o="${j}" ${a!=null ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>
       ${a!=null ? `<p class="ds-qr"><span class="${a===x.a ? 'good' : 'bad'}">${a===x.a ? 'Right.' : 'Not quite.'}</span> ${esc(x.why)}</p>` : ''}</li>`; }).join('')}</ol>
     ${Object.keys(st.ans).length===Q.length ? `<p class="ds-qsum">${Q.filter((x, i)=> st.ans[i]===x.a).length} of ${Q.length} right. <button type="button" class="link-btn inline" id="ds-qagain">Try again</button></p>` : ''}
-    ${p.quiz && p.quiz.done ? `<p class="ds-note">First try on record: ${p.quiz.right} of ${p.quiz.of}.</p>` : ''}</div>`;
+    ${p.quiz && p.quiz.done ? `<p class="ds-note">First try on record: ${p.quiz.right} of ${p.quiz.of}.</p>` : ''}`;
   el.querySelectorAll('[data-q]').forEach(b=> b.onclick = ()=>{ st.ans[+b.dataset.q] = +b.dataset.o;
     if(Object.keys(st.ans).length===Q.length && !(dsP(L.id).quiz && dsP(L.id).quiz.done)) dsSave(L.id, s=>{ s.quiz = {done:1, right:Q.filter((x, i)=> st.ans[i]===x.a).length, of:Q.length}; });
-    dsQuiz(L, el); const n = el.querySelector(`[data-q="${b.dataset.q}"]`); if(n) n.closest('li').querySelector('.ds-qr').focus && n.closest('li').scrollIntoView({block:'nearest'}); });
+    dsQuiz(L, el); });
   const ag = el.querySelector('#ds-qagain'); if(ag) ag.onclick = ()=>{ st.ans = {}; dsQuiz(L, el); };
 }
 
@@ -513,10 +585,10 @@ PAGES.dsa = {
   render: renderDsa,
   stop: dsStop,
   home(){ dsStop(); ds.id = null; ds.tab = 'learn'; renderDsa(); routeSync(); },
-  route: ()=> ds.tab==='learn' ? (ds.id ? '/learn/' + ds.id + (ds.ch!=='problem' ? '/' + ds.ch : '') : '') : ds.tab==='150' ? '/150' + (typeof iv!=='undefined' && iv.id ? '/' + iv.id : '') : '/play' + (typeof dsp!=='undefined' && dsp.route ? dsp.route() : ''),
+  route: ()=> ds.tab==='learn' ? (ds.id ? '/learn/' + ds.id + (ds.ch!=='story' ? '/' + ds.ch : '') : '') : ds.tab==='150' ? '/150' + (typeof iv!=='undefined' && iv.id ? '/' + iv.id : '') : '/play' + (typeof dsp!=='undefined' && dsp.route ? dsp.route() : ''),
   open(rest){
     const p = (rest || '').split('/');
-    if(p[0]==='learn' && DS_LES[p[1]]){ const ch = DS_GUIDE.some(c=> c[0]===p[2]) ? p[2] : 'problem';
+    if(p[0]==='learn' && DS_LES[p[1]]){ const ch = dsCh(p[2]);
       if(ds.tab==='learn' && ds.id===p[1] && $('#ds-guide')){ if(ds.ch!==ch){ ds.ch = ch; dsGuide(DS_LES[p[1]]); } }
       else { ds.tab = 'learn'; ds.id = p[1]; ds.ch = ch; ds.sim = null; renderDsa(); } }
     else if(p[0]==='150'){ ds.tab = '150'; if(typeof iv!=='undefined') iv.id = p[1] || null; renderDsa(); }
@@ -526,11 +598,11 @@ PAGES.dsa = {
   search(add){
     add('Data structures and algorithms', 'DSA · the curriculum', ()=> dsGo('learn'));
     add('Algorithm Playground', 'DSA · experiment and race', ()=> dsGo('play'));
-    DSA_LESSONS.forEach(L=> add(L.title, 'DSA lesson · ' + dsModOf(L.id).title, ()=> dsOpen(L.id, 'problem')));
+    DSA_LESSONS.forEach(L=> add(L.title, 'DSA lesson · ' + dsModOf(L.id).title, ()=> dsOpen(L.id, 'story')));
   },
 };
 /* older addresses and buttons that opened the visualizers now open the matching DSA lesson */
 const DS_SIM_LESSON = {}; DSA_LESSONS.forEach(L=> L.sims.forEach(s=>{ if(!DS_SIM_LESSON[s]) DS_SIM_LESSON[s] = L.id; }));
 function alOpen(id){ if(DS_SIM_LESSON[id]) dsOpen(DS_SIM_LESSON[id], 'watch'); else dsGo('play'); }
 PAGES.algorithms = { el:'#algo', tab:'dsa', render(){ const id = location.hash.split('/')[2]; setTimeout(()=>{ if(id && alFind(id)) alOpen(id); else dsGo('learn'); }); }, open(){}, };
-window.LR_DSA = { lessons: DSA_LESSONS, curriculum: DSA_CURRICULUM, labs: DS_LABS, state: ds, open: dsOpen };
+window.LR_DSA = { lessons: DSA_LESSONS, curriculum: DSA_CURRICULUM, labs: DS_LABS, state: ds, open: dsOpen, done: dsDone };

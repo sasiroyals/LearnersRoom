@@ -3,6 +3,7 @@ module = "arrays"
 [[lesson]]
 id = "array-max"
 title = "Array traversal"
+analogy = "walking past a row of hourly thermometers holding a sticky note with the highest reading so far. You only rewrite the note when you see a higher one."
 level = "Beginner"
 needs = ["big-o"]
 sims = ["array-max"]
@@ -45,6 +46,7 @@ related = ["Second largest value", "Count values above average", "Best time to b
 [[lesson]]
 id = "array-edit"
 title = "Inserting and deleting in an array"
+analogy = "a numbered row of lockers. Putting a box into locker 1 means every box from locker 1 onwards first moves one locker to the right."
 level = "Beginner"
 needs = ["array-max"]
 sims = ["array-insert", "array-delete"]
@@ -87,6 +89,7 @@ related = ["Remove duplicates in place", "Move zeroes to the end", "Rotate an ar
 [[lesson]]
 id = "two-pointers"
 title = "Two pointers"
+analogy = "two friends at opposite ends of a sorted shelf of prices. If the pair costs too much, the friend at the expensive end steps in; too little, the cheap end steps in."
 level = "Beginner"
 needs = ["array-max", "binary-search"]
 sims = ["two-pointers"]
@@ -132,6 +135,7 @@ related = ["Valid palindrome", "Container with the most water", "Three sum"]
 [[lesson]]
 id = "sliding-window"
 title = "Sliding window (fixed size)"
+analogy = "a frame of k days laid over a calendar. Sliding it one day means one day enters on the right and one leaves on the left; nothing else in the frame changes."
 level = "Beginner"
 needs = ["array-max"]
 sims = ["sliding-window"]
@@ -174,6 +178,7 @@ related = ["Maximum average of k days", "Count windows with a sum above a limit"
 [[lesson]]
 id = "window-shrink"
 title = "Sliding window that grows and shrinks"
+analogy = "a stretchy frame. Pull the right edge out until the sum is big enough, then pull the left edge in as far as it can go while staying big enough."
 level = "Intermediate"
 needs = ["sliding-window", "two-pointers"]
 sims = ["window-shrink"]
@@ -218,6 +223,7 @@ related = ["Longest substring without repeating characters", "Minimum window sub
 [[lesson]]
 id = "prefix-sum"
 title = "Prefix sums"
+analogy = "a car's odometer. To know how far you drove between two stops, subtract two readings instead of re-driving the road."
 level = "Beginner"
 needs = ["array-max"]
 sims = ["prefix-sum"]
@@ -261,6 +267,7 @@ related = ["Range sum query", "Subarray sum equals k", "Product of array except 
 [[lesson]]
 id = "kadane"
 title = "Kadane's algorithm"
+analogy = "a running tally of profit. The moment the tally drops below zero, a fresh start beats carrying the debt, so you start counting again from today."
 level = "Intermediate"
 needs = ["array-max", "prefix-sum"]
 sims = ["kadane"]

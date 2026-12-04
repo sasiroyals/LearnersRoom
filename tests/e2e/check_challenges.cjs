@@ -1,0 +1,160 @@
+// Checks Interview Challenges in a real browser:
+//   the engine: every challenge's reference and alternative designs pass every test, every broken design and an
+//   empty canvas fail, runs are deterministic, and an unanswered request counts as a failure;
+//   the page: the Free playground / Interview challenges tabs, library filters and routes, the brief tabs,
+//   progressive hints that persist, an empty start, running the tests from the button, the assessment, the stale
+//   warning, watching a test live on the canvas, the two-step reference with its comparison and flow stepper,
+//   progress in the library, and that the free playground's own design is left alone.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+(async () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('https://fonts.googleapis.com/**', r => r.abort());
+  await page.route(/cdn\.jsdelivr\.net/, r => r.abort());
+  /* served from a real origin so localStorage works and progress can be checked */
+  await page.route('https://learnersroom.test/', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await page.goto('https://learnersroom.test/#/build');
+  await page.waitForSelector('#bd-rig svg');
+  const bad = [];
+  const X = (f, a) => page.evaluate(f, a);
+
+  /* ---------- the engine, on every challenge ---------- */
+  const eng = await X(() => {
+    const E = window.LR_CH_ENGINE, out = [];
+    for (const C of E.data) {
+      const ev = d => E.evaluate(C, { nodes: d.nodes, edges: d.edges });
+      const fails = e => e.checks.filter(c => !c.pass).map(c => `${c.id}=${E.fmt(c.metric, c.measured)}`).join(', ');
+      const r1 = ev(C.reference), r2 = ev(C.reference);
+      if (!r1.ok) out.push(`${C.id}: the reference fails ${fails(r1)}`);
+      if (JSON.stringify(r1.checks.map(c => c.measured)) !== JSON.stringify(r2.checks.map(c => c.measured))) out.push(`${C.id}: two runs of the same design differ`);
+      (C.alt || []).forEach(a => { const e = ev(a); if (!e.ok) out.push(`${C.id}: alternative "${a.name}" fails ${fails(e)}`); });
+      (C.bad || []).forEach(b => { const e = ev(b); if (e.ok) out.push(`${C.id}: broken design "${b.name}" passes`); });
+      const empty = ev({ nodes: [{ id: 'users', kind: 'client', x: 90, y: 280 }], edges: [] });
+      if (empty.ok || empty.checks.some(c => c.metric === 'avail' && c.pass)) out.push(`${C.id}: an empty canvas passes an availability test`);
+      /* a load balancer with nothing behind it answers nobody */
+      const lone = ev({ nodes: [{ id: 'users', kind: 'client', x: 90, y: 280 }, { id: 'lb', kind: 'lb', x: 300, y: 280, n: 2 }], edges: [['users', 'lb']] });
+      if (lone.checks.some(c => c.metric === 'avail' && c.pass)) out.push(`${C.id}: a lone load balancer passes an availability test`);
+    }
+    return { out, n: E.data.length };
+  });
+  bad.push(...eng.out);
+
+  /* ---------- the tabs and the library ---------- */
+  await X(() => localStorage.setItem('lr.build', JSON.stringify({ nodes: [{ id: 'users', kind: 'client', x: 80, y: 280, label: 'Users' }, { id: 'lb', kind: 'lb', x: 270, y: 280 }], edges: [['users', 'lb']], rps: 2000, reads: 0.9 })));
+  const freeBefore = await X(() => localStorage.getItem('lr.build'));
+  await page.click('#build [data-chv="lib"]');
+  await page.waitForSelector('.ch-lib');
+  if (await X(() => location.hash) !== '#/build/challenges') bad.push('library route: ' + await X(() => location.hash));
+  const rows = await page.$$eval('.ch-rows [data-ch]', bs => bs.length);
+  if (rows !== eng.n) bad.push(`library shows ${rows} of ${eng.n} challenges`);
+  await page.fill('#ch-q', 'rate limit');
+  const found = await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => b.dataset.ch));
+  if (found.join() !== 'rate-limiter') bad.push('search "rate limit" found ' + found);
+  await page.fill('#ch-q', '');
+  await page.click('[data-f="st"][data-v="done"]');
+  if (!(await page.$('.ds-note'))) bad.push('status filter "Passed" should be empty at first');
+  await page.click('[data-f="st"][data-v="all"]');
+
+  /* ---------- one challenge ---------- */
+  await page.click('[data-ch="url-shortener"]');
+  await page.waitForSelector('#ch-run');
+  if (await X(() => location.hash) !== '#/build/c/url-shortener') bad.push('challenge route: ' + await X(() => location.hash));
+  const start = await X(() => window.LR_BUILD.state.B.nodes.map(n => n.kind).join());
+  if (start !== 'client') bad.push('a challenge should start with only Users, got ' + start);
+  for (const t of ['req', 'nums', 'tests', 'hints', 'problem']) {
+    await page.click(`[data-bt="${t}"]`);
+    const txt = await page.$eval('#ch-bp', e => e.textContent.trim());
+    if (txt.length < 60) bad.push(`brief tab ${t} is nearly empty`);
+  }
+  if (!(await page.$eval('#ch-bp', e => e.textContent)).includes('sho.rt')) bad.push('problem tab lacks the brief');
+  await page.click('[data-bt="nums"]');
+  if (!(await page.$eval('#ch-bp', e => e.textContent)).includes('12k')) bad.push('numbers tab lacks the peak');
+  if (!(await page.$eval('.ch-fixed', e => e.textContent)).includes('99%')) bad.push('reads are not fixed by the challenge');
+
+  /* hints: one at a time, remembered */
+  await page.click('[data-bt="hints"]');
+  await page.click('#ch-hint'); await page.click('#ch-hint');
+  const hints = await page.$$eval('.ch-hl li', l => l.length);
+  if (hints !== 2) bad.push('two hint clicks showed ' + hints);
+  if ((await X(() => window.LR_CH.progress('url-shortener').hints)) !== 2) bad.push('hints not saved in progress');
+
+  /* tests on an empty canvas fail, with the reason named */
+  await page.click('#ch-run');
+  await page.waitForFunction(() => window.LR_CH.state.chRes && !window.LR_CH.state.chBusy, null, { timeout: 30000 });
+  const sum0 = await page.$eval('.ch-sum', e => e.textContent);
+  if (/7 of 7/.test(sum0)) bad.push('an empty canvas passed: ' + sum0);
+  if (!(await page.$eval('.ch-assess', e => e.textContent)).includes('Users are not connected')) bad.push('assessment does not say Users are not connected');
+
+  /* the reference design, opened from the saved-designs path the learner would use, passes from the button */
+  await X(() => { const C = window.LR_CH.by['url-shortener']; window.LR_BUILD.open({ nodes: C.reference.nodes.map(n => Object.assign({}, n)), edges: C.reference.edges, rps: 4000, reads: 0.99 }, 'test'); });
+  await page.waitForSelector('#ch-run');
+  await page.click('#ch-run');
+  await page.waitForFunction(() => window.LR_CH.state.chRes && !window.LR_CH.state.chBusy, null, { timeout: 30000 });
+  const sum1 = await page.$eval('.ch-sum', e => e.textContent);
+  if (!/7 of 7/.test(sum1)) bad.push('the reference built on the canvas does not pass: ' + sum1);
+  const p = await X(() => window.LR_CH.progress('url-shortener'));
+  if (!p.solved || p.best !== 7 || p.runs !== 2) bad.push('progress after passing: ' + JSON.stringify(p));
+  if (!(await X(() => localStorage.getItem('lr.build.ch.url-shortener.d')))) bad.push('challenge design not saved');
+
+  /* a run's chart, and the stale warning after a change */
+  await page.click('[data-tl="0"]');
+  if (!(await page.$('#ch-tl-0 svg'))) bad.push('the run chart did not open');
+  if (!(await page.$eval('#ch-stale', e => e.hidden))) bad.push('stale warning shown before any change');
+  await X(() => { const L = window.LR_BUILD; L.state.sel = 'app'; L.remove('cache'); });
+  await page.waitForTimeout(400);
+  if (await page.$eval('#ch-stale', e => e.hidden)) bad.push('stale warning missing after removing the cache');
+  await X(() => window.LR_BUILD.undo());
+
+  /* watch a test live on the canvas */
+  await page.click('[data-play="peak"]');
+  await page.waitForTimeout(700);
+  const bar = await page.$eval('#bd-scenbar', e => e.hidden ? '' : e.textContent);
+  if (!bar.includes('Test: Peak traffic')) bad.push('live replay bar: ' + bar);
+  await page.click('#bd-stop');
+  if (await X(() => !!window.LR_CH.state.chPlay)) bad.push('Stop did not end the replay');
+
+  /* the reference: hidden, two steps to show, comparison and flow */
+  if (await page.$('#ch-ref-rig')) bad.push('the reference is visible before asking');
+  await page.click('#ch-ref-show');
+  if (await page.$('#ch-ref-rig')) bad.push('the reference opened on the first click');
+  await page.click('#ch-ref-show');
+  await page.waitForSelector('#ch-ref-rig svg');
+  const cmpRows = await page.$$eval('.ch-cmp tbody tr', r => r.length);
+  if (cmpRows !== 8) bad.push('comparison rows: ' + cmpRows);
+  const s1 = await page.$eval('.ch-flow p', e => e.textContent);
+  await page.click('#ch-fn');
+  const s2 = await page.$eval('.ch-flow p', e => e.textContent);
+  if (s1 === s2 || !s2.includes('Step 2')) bad.push('flow stepper did not move');
+  if (!(await page.$('#ch-ref-rig .rig-n.bd-sel'))) bad.push('flow step does not highlight its part');
+  if (!(await X(() => window.LR_CH.progress('url-shortener').ref))) bad.push('viewing the reference is not recorded');
+
+  /* back to the library: progress shows; the browser's Back returns to the challenge */
+  await page.click('#ch-back');
+  await page.waitForSelector('.ch-lib');
+  if (!(await page.$('[data-ch="url-shortener"] .ds-st.done'))) bad.push('library does not show the passed challenge');
+  if (!(await page.$eval('[data-chv="lib"] .tnum', e => e.textContent)).startsWith('1/')) bad.push('tab count does not show progress');
+  await page.goBack(); await page.waitForSelector('#ch-run');
+  if (await X(() => location.hash) !== '#/build/c/url-shortener') bad.push('Back did not return to the challenge');
+
+  /* the free playground keeps its own design */
+  await page.click('#build [data-chv="free"]');
+  await page.waitForSelector('#bd-load');
+  if (await X(() => location.hash) !== '#/build') bad.push('free route: ' + await X(() => location.hash));
+  if (await X(() => localStorage.getItem('lr.build')) !== freeBefore) bad.push('the free playground design was changed by the challenge');
+  const freeKinds = await X(() => window.LR_BUILD.state.B.nodes.map(n => n.kind).join());
+  if (freeKinds !== 'client,lb') bad.push('free playground shows ' + freeKinds);
+  /* in the free playground a load balancer with nothing behind it now drops requests */
+  const errPct = await X(() => window.LR_BUILD.solve().errPct);
+  if (errPct < 99) bad.push('a lone load balancer answers requests in the free playground: ' + errPct);
+
+  if (errors.length) bad.push('page errors: ' + errors.join(' | '));
+  await browser.close();
+  if (bad.length) { console.error('Interview challenges FAILED:\n  ' + bad.join('\n  ')); process.exit(1); }
+  console.log(`Interview challenges: ${eng.n} challenges evaluated (reference, alternatives, broken and empty designs), library, brief, hints, tests, live replay, reference and routes checked`);
+})();

@@ -3,6 +3,7 @@ module = "searching"
 [[lesson]]
 id = "linear-search"
 title = "Linear search"
+analogy = "turning over exam papers one by one until you see the name. On a shuffled pile there is no shortcut."
 level = "Beginner"
 needs = ["array-max"]
 sims = ["linear-search"]
@@ -45,6 +46,7 @@ related = ["Find the first negative number", "Index of a value", "Count occurren
 [[lesson]]
 id = "binary-search"
 title = "Binary search"
+analogy = "guessing a number between 1 and 100 when someone says higher or lower. Every guess in the middle throws half the numbers away."
 level = "Beginner"
 needs = ["linear-search"]
 sims = ["binary-search"]
@@ -103,6 +105,7 @@ related = ["Search insert position", "First bad version", "Search a rotated sort
 [[lesson]]
 id = "bounds"
 title = "Lower bound and upper bound"
+analogy = "finding where a group of equal books starts and ends on a sorted shelf, by halving the shelf instead of scanning it."
 level = "Intermediate"
 needs = ["binary-search"]
 sims = ["lower-bound", "upper-bound"]

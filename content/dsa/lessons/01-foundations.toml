@@ -4,6 +4,7 @@ module = "foundations"
 [[lesson]]
 id = "big-o"
 title = "Big-O: how work grows"
+analogy = "two ways to look up a word: reading the dictionary from page one, or opening it near the right letter. With ten words both are quick; with a hundred thousand only one is."
 level = "Beginner"
 needs = []
 sims = ["bigo-lab"]
@@ -46,6 +47,7 @@ related = ["Two sum", "Search a sorted list", "Sort a list"]
 [[lesson]]
 id = "factorial"
 title = "Recursion and the call stack"
+analogy = "a stack of plates. Each call puts a plate on top and waits; the smallest call answers first, and the plates come off one by one, each finishing its own multiplication."
 level = "Beginner"
 needs = ["big-o"]
 sims = ["factorial"]
@@ -95,6 +97,7 @@ related = ["Reverse a linked list recursively", "Maximum depth of a tree", "Powe
 [[lesson]]
 id = "dyn-array"
 title = "Amortized cost: the growing array"
+analogy = "a row of reserved seats at the cinema. While seats are free, a friend just sits down. When the row is full, everyone moves to a longer empty row together, and that move is the expensive moment."
 level = "Intermediate"
 needs = ["big-o"]
 sims = ["dyn-array"]
@@ -144,6 +147,7 @@ related = ["Design a dynamic array", "Implement a stack with an array"]
 [[lesson]]
 id = "merge-sort"
 title = "Divide and conquer: merge sort"
+analogy = "sorting a pile of exam papers with friends: split the pile, each sorts a half, and two sorted piles are merged by always taking the smaller top paper."
 level = "Intermediate"
 needs = ["factorial", "insertion-sort"]
 sims = ["merge-sort"]

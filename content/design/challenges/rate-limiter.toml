@@ -1,0 +1,165 @@
+id = "rate-limiter"
+title = "Design a basic rate limiter"
+level = "easy"
+order = 3
+minutes = 30
+experience = ["entry", "mid"]
+topics = ["API protection", "Overload control"]
+concepts = ["rate limiting", "load balancing", "caching"]
+lessons = ["problem:rate-limiter", "concept:rate-limiting"]
+brief = """A public API serves about 3,000 requests a second from paying customers. Last month a misbehaving client looped on an endpoint and sent 40,000 requests a second for half a minute; the app servers and the database fell over and every customer saw errors. Put a limit in front of the API so a surge is turned away quickly while normal traffic is never rejected."""
+functional = [
+  "Requests within the allowance pass through to the API.",
+  "Requests beyond the allowance get an immediate 429 Too Many Requests instead of queueing.",
+  "The allowance can be changed without redeploying the API.",
+]
+nonfunctional = [
+  "Normal traffic is never limited: 99.9% of requests succeed at 3,000 a second.",
+  "During a 40,000 a second surge, the app servers and the database never run past their capacity.",
+  "Requests that are let through during the surge still answer in 250 ms or less at p95.",
+  "Every request to the app servers passes the limiter first.",
+  "The limiter is not a single point of failure.",
+]
+limits = "The model treats all clients as one stream, so it checks the total allowance, not per-client fairness. Per-key buckets, Redis counters and sliding windows are covered in the reference and the interview questions."
+hints = [
+  "The API needs room for 3,000 a second plus some headroom. What happens to anything above what you allow?",
+  "Add a Rate limiter in front of the load balancer and set its allowance per instance. Two instances avoid a single point of failure; the total is the sum.",
+  "Pick an allowance above normal traffic (so nothing is rejected on a normal day) and below what the app tier and the database can carry.",
+  "Count the app servers you need for the allowance, not for the surge: anything above the allowance never reaches them.",
+]
+[traffic]
+rps = 3000
+peak = 4500
+spike = 40000
+reads = 0.8
+storage = "Not the focus: the API's own data. Rate-limit counters are tiny (one counter per client per window)."
+p95 = 250
+p99 = 600
+availability = "99.9% for traffic within the allowance"
+budget = 2000
+
+[[check]]
+id = "normal-avail"
+label = "Normal traffic is never rejected: 99.9% succeed at 3,000 a second"
+scen = "normal"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Your allowance is too tight, or a tier is undersized. The total allowance is the per-instance number times the instances."
+
+[[check]]
+id = "peak-avail"
+label = "The daily peak of 4,500 a second also gets through"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Leave headroom above normal traffic in the allowance: real traffic has daily peaks."
+
+[[check]]
+id = "guarded"
+label = "Every request to the app servers passes a rate limiter"
+scen = "normal"
+metric = "guarded"
+op = ">="
+value = 0.999
+fix = "Route all traffic through a Rate limiter before the load balancer or app servers."
+
+[[check]]
+id = "spike-app"
+label = "During the 40,000 a second surge the app servers stay at or under 100%"
+scen = "spike"
+metric = "util:app"
+op = "<="
+value = 1.0
+fix = "The allowance lets more through than the app tier can serve. Lower it, or add app servers to match it."
+
+[[check]]
+id = "spike-db"
+label = "During the surge the database stays under 85% busy"
+scen = "spike"
+metric = "util:sql"
+op = "<="
+value = 0.85
+fix = "Whatever the limiter lets through also reaches the database. Size the allowance for what the database can take."
+
+[[check]]
+id = "spike-fast"
+label = "Requests let through during the surge answer in 250 ms or less at p95"
+scen = "spike"
+metric = "p95"
+op = "<="
+value = 250
+fix = "If the backend runs near 100%, queueing makes every accepted request slow. Leave headroom below its capacity."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $2,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 2000
+fix = "Absorbing a 40,000 a second surge with servers is expensive. Turning it away is nearly free."
+
+[reference]
+summary = "Two rate limiter instances in front of the load balancer allow 2,750 a second each (5,500 in total): above the 4,500 peak, below what six app servers and the database can carry. Everything beyond that gets a 429 in under a millisecond."
+nodes = [
+  {id = "users", kind = "client", x = 90, y = 280, label = "Clients"},
+  {id = "rl", kind = "ratelimit", x = 250, y = 280, n = 2, cap = 2750},
+  {id = "lb", kind = "lb", x = 410, y = 280},
+  {id = "app", kind = "app", x = 580, y = 280, n = 6},
+  {id = "cache", kind = "cache", x = 770, y = 160},
+  {id = "db", kind = "sql", x = 900, y = 300, replicas = 1},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+decisions = [
+  "Limit at the edge: the cheapest request to handle is one that never reaches your servers. A rejection costs 0.3 ms here; serving it would cost an app server 12 ms.",
+  "Allowance between peak and capacity: 5,500 a second is above the 4,500 peak, so normal days see no 429s, and below the roughly 6,600 a second the app tier can take.",
+  "Two limiter instances: one would be a single point of failure in front of the whole API.",
+  "Size the backend for the allowance, not the surge: six app servers instead of forty.",
+]
+tradeoffs = [
+  "A token bucket allows short bursts up to the bucket size; a sliding window is stricter but needs more memory per client.",
+  "Counting in a shared Redis keeps the limit exact across limiter instances, at the cost of a network hop per request; local counters are faster but each instance only sees its own share.",
+  "Returning 429 with a Retry-After header tells well-behaved clients when to come back, which smooths the next wave.",
+]
+flow = [
+  {node = "users", say = "A client sends GET /v1/orders."},
+  {node = "rl", say = "The limiter checks this second's count. Under the allowance: pass. Over: answer 429 at once."},
+  {node = "lb", say = "Accepted requests go to a healthy app server."},
+  {node = "app", say = "The app server reads from the cache first."},
+  {node = "db", say = "Misses and writes reach Postgres, which never sees more than the allowance."},
+]
+
+[[alt]]
+name = "Limiter after the load balancer"
+nodes = [
+  {id = "users", kind = "client", x = 90, y = 280},
+  {id = "lb", kind = "lb", x = 250, y = 280},
+  {id = "rl", kind = "ratelimit", x = 410, y = 280, n = 2, cap = 2500},
+  {id = "app", kind = "app", x = 580, y = 280, n = 6},
+  {id = "db", kind = "sql", x = 800, y = 280, replicas = 1},
+]
+edges = [["users", "lb"], ["lb", "rl"], ["rl", "app"], ["app", "db"]]
+
+[[bad]]
+name = "No limiter, just more servers"
+nodes = [
+  {id = "users", kind = "client", x = 90, y = 280},
+  {id = "lb", kind = "lb", x = 250, y = 280},
+  {id = "app", kind = "app", x = 480, y = 280, n = 40},
+  {id = "cache", kind = "cache", x = 700, y = 160},
+  {id = "db", kind = "sql", x = 850, y = 300, replicas = 3},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+
+[[bad]]
+name = "Allowance too tight"
+nodes = [
+  {id = "users", kind = "client", x = 90, y = 280},
+  {id = "rl", kind = "ratelimit", x = 250, y = 280, n = 2, cap = 1250},
+  {id = "lb", kind = "lb", x = 410, y = 280},
+  {id = "app", kind = "app", x = 580, y = 280, n = 6},
+  {id = "db", kind = "sql", x = 800, y = 280, replicas = 1},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "db"]]

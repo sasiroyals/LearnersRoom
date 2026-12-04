@@ -3,6 +3,7 @@ module = "dp"
 [[lesson]]
 id = "fib-tree"
 title = "Overlapping subproblems"
+analogy = "asking the same question to the same person again and again because nobody wrote the answer down."
 level = "Intermediate"
 needs = ["factorial"]
 sims = ["recursion"]
@@ -45,6 +46,7 @@ related = ["Climbing stairs", "Fibonacci number", "Tribonacci"]
 [[lesson]]
 id = "fib-memo"
 title = "Memoization"
+analogy = "keeping a notebook of answers. Before working anything out, check the notebook; after working it out, write it down."
 level = "Intermediate"
 needs = ["fib-tree", "two-sum"]
 sims = ["fib-memo"]
@@ -90,6 +92,7 @@ related = ["Climbing stairs", "House robber", "Unique paths"]
 [[lesson]]
 id = "dp-coins"
 title = "Tabulation: coin change"
+analogy = "filling in a price table from 0 up to the amount, where each entry is built from entries already written in."
 level = "Advanced"
 needs = ["fib-memo"]
 sims = ["dp-coins"]

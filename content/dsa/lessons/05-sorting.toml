@@ -3,6 +3,7 @@ module = "sorting"
 [[lesson]]
 id = "bubble-sort"
 title = "Bubble sort"
+analogy = "bubbles in a glass: on each pass the biggest value rises to the top by swapping with its neighbour, one step at a time."
 level = "Beginner"
 needs = ["array-max"]
 sims = ["bubble-sort"]
@@ -47,6 +48,7 @@ related = ["Sort colours", "Minimum adjacent swaps", "Check if a list is sorted"
 [[lesson]]
 id = "selection-sort"
 title = "Selection sort"
+analogy = "choosing a team line-up: look over everyone left, call out the shortest, put them next in line, repeat."
 level = "Beginner"
 needs = ["array-max"]
 sims = ["selection-sort"]
@@ -89,6 +91,7 @@ related = ["Kth smallest value", "Minimum swaps to sort"]
 [[lesson]]
 id = "insertion-sort"
 title = "Insertion sort"
+analogy = "sorting cards in your hand. Each new card slides left past the bigger ones until it finds its place."
 level = "Beginner"
 needs = ["array-edit"]
 sims = ["insertion-sort"]
@@ -132,6 +135,7 @@ related = ["Insert into a sorted list", "Sort a nearly sorted array"]
 [[lesson]]
 id = "quick-sort"
 title = "Quick sort"
+analogy = "a teacher who picks one student's height as the pivot and sends shorter students left and taller ones right, then repeats inside each group."
 level = "Intermediate"
 needs = ["merge-sort", "two-pointers"]
 sims = ["quick-sort"]
