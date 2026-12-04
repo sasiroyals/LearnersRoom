@@ -84,9 +84,9 @@ DS_LABS['bigo-lab'] = {
   mount(el, ctx){
     const S = this.state;
     let timer = null;
-    const stop = ()=>{ clearTimeout(timer); timer = null; };
+    const stop = ()=>{ clearTimeout(timer); timer = null; S.until = null; };
     /* Watch n grow: step n up the list one size at a time, so the towers visibly race each other */
-    const tick = ()=>{ if(!el.isConnected){ stop(); return; } if(S.ni >= BO_NS.length - 1){ stop(); draw(); return; } S.ni++; draw(); timer = setTimeout(tick, 1100); };
+    const tick = ()=>{ if(!el.isConnected){ stop(); return; } if(S.ni >= (S.until!=null ? S.until : BO_NS.length - 1)){ S.until = null; stop(); draw(); return; } S.ni++; draw(); timer = setTimeout(tick, 1100); };
     const draw = ()=>{
       const n = BO_NS[S.ni];
       const vals = BO_CLASSES.map(c=> Object.assign({c}, boVal(c, n)));
@@ -135,6 +135,8 @@ DS_LABS['bigo-lab'] = {
       el.querySelectorAll('.bo-col, .bo-tab tr[data-k]').forEach(g=>{ g.onclick = ()=>{ S.sel = g.dataset.k; draw(); }; g.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); S.sel = g.dataset.k; draw(); } }; });
       if(ctx && ctx.onChange) ctx.onChange(n);
     };
-    draw();
+    /* like every lesson, the lab starts moving on its own: n grows from 1 and the towers rise (not under reduced motion) */
+    if(!S.played && !dsReduce()){ S.played = 1; S.ni = 0; S.prev = null; S.until = BO_NS.indexOf(100); timer = setTimeout(tick, 600); draw(); }
+    else draw();
   },
 };
