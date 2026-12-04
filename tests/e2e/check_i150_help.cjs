@@ -53,7 +53,7 @@ const ONLY = process.argv.slice(2);
   res.wrong.forEach(x => bad.push('brute force fails in the browser: ' + x));
 
   // 2-5. one problem, end to end
-  const id = ONLY.find(x => !x.includes('-') ? false : true) || 'running-total';
+  const id = ONLY.find(x => x.includes('-')) || 'running-total';
   await page.evaluate(id => { localStorage.clear(); window.LR_I150.open(id); }, id).catch(() => page.evaluate(id => window.LR_I150.open(id), id));
   await page.waitForSelector('#ix-code');
   await page.click('#ds-main [data-m="help"]');
@@ -129,5 +129,5 @@ const ONLY = process.argv.slice(2);
   errors.forEach(e => bad.push('page error: ' + e));
   await browser.close();
   if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
-  console.log(`help: ${res.n} walkthroughs, every brute force right on every test in the browser (${res.slower} do more work than the solution on the largest test); side-by-side run, counts, own input, code tabs, editor link, phone: ok`);
+  console.log(`help: ${res.n} walkthroughs, every brute force right on every test it can finish in the browser (${res.slower} do more work than the solution on the largest test); side-by-side run, counts, own input, code tabs, editor link, phone: ok`);
 })().catch(e => { console.error(e); process.exit(1); });
