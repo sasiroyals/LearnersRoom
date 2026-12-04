@@ -56,30 +56,29 @@ function chTabs(active){
   return `<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active==='free'}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active==='lib'}">Interview challenges <span class="tnum">${done ? done + '/' : ''}${CH_DATA.length}</span></button></div>`;
 }
 function chTabsBind(){ document.querySelectorAll('#build [data-chv]').forEach(b=> b.onclick = ()=>{ if(b.getAttribute('aria-selected')==='true' && !bd.ch) return; chLeave(b.dataset.chv); }); }
-function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = null; bd.multi = []; bd.link = null; bd.scen = null; bd.hist = []; bd.t = 0; bd.M = null; bd.chRes = null; bd.chRef = false; bd.chRefE = null; bd.chStep = 0; bd.chBusy = null; }
+function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = null; bd.multi = []; bd.link = null; bd.scen = null; bd.hist = []; bd.t = 0; bd.M = null; bd.chRes = null; bd.chRef = false; bd.chRefE = null; bd.chStep = 0; bd.chBusy = null; clearInterval(bd.chIvT); bd.chIvT = 0; }
 function chStart(C){ return {nodes:[{id:'users', kind:'client', x:90, y:280, label:'Users'}], edges:[], rps:C.traffic.rps, reads:C.traffic.reads}; }
 function chOpen(id){
   const C = CH_BY[id]; if(!C) return;
-  if(bd.ch && bd.ch.id===id && mode==='build'){ return; }
-  bdStop(); chReset();
-  let B = null; try{ B = JSON.parse(store.get(chKey(id, 'd')) || 'null'); }catch(e){ B = null; }
-  if(!B || !B.nodes || !B.nodes.some(n=> n.kind==='client')) B = chStart(C);
-  B.reads = C.traffic.reads; B.rpsBase = B.rps = B.rps || C.traffic.rps;
-  bd.ch = C; bd.view = 'ch'; bd.B = B; bd.chTab = 'problem';
+  if(bd.ch && bd.ch.id===id && !bd.daily && mode==='build'){ return; }
+  bdStop(); chReset(); bd.chIvRep = null; bd.daily = null;
+  /* an interview that is still running reopens in interview mode, with its clock */
+  bd.ch = C; bd.chMode = chP(id).iv ? 'interview' : 'guided'; bd.view = 'ch'; bd.B = chLoadB(C); bd.chTab = 'problem';
   if(mode!=='build') setMode('build'); else { renderBuild(); routeSync(); }
   scrollTo(0, 0);
 }
 function chLeave(view){
   bdStop();
-  if(bd.ch){ chReset(); bd.ch = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; }
+  if(bd.ch){ chReset(); bd.ch = null; bd.daily = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; }
   bd.view = view==='lib' ? 'lib' : 'free';
   renderBuild(); routeSync(); scrollTo(0, 0);
 }
 function chRoute(sub){
   const m = /^c\/(.+)$/.exec(sub || '');
   if(m && CH_BY[m[1]]){ chOpen(m[1]); return; }
+  if(sub==='daily'){ chDailyOpen(); return; }
   const v = sub==='challenges' ? 'lib' : 'free';
-  if(bd.ch || bd.view!==v){ bdStop(); if(bd.ch){ chReset(); bd.ch = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; } bd.view = v; renderBuild(); }
+  if(bd.ch || bd.view!==v){ bdStop(); if(bd.ch){ chReset(); bd.ch = null; bd.daily = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; } bd.view = v; renderBuild(); }
 }
 
 /* ---------- the library ---------- */
@@ -141,6 +140,7 @@ function chRenderLib(box){
     <header class="bd-head"><div><p class="al-eye">System design</p><h1>Interview challenges</h1>
       <p class="bd-lede">Each challenge gives you a brief, real numbers and an empty canvas. Build the system, then run the tests: your design is sent through normal traffic, peaks, spikes and failures, and every requirement is measured. Any architecture that meets the numbers passes.</p></div></header>
     <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${CH_DATA.length} passed<span>· results come from running your own design, step by step</span></div><div class="ds-bar"><i style="width:${Math.round(100*done/CH_DATA.length)}%"></i></div></div>
+    ${chDailyCard()}
     <div class="ch-view">${seg('view', [['all', 'By difficulty'], ['co', 'By company']], 'Group challenges')}</div>
     <div class="ix-filters ch-filters"><div class="ix-frow"><label class="ds-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="ch-q" placeholder="Find a challenge or topic" value="${esc(chf.q)}" autocomplete="off" aria-label="Find a challenge"></label>
       ${levels.length > 1 ? seg('lvl', [['all', 'All levels'], ...levels], 'Difficulty') : ''}${seg('st', [['all', 'Any status'], ['new', 'Not started'], ['started', 'Started'], ['done', 'Passed']], 'Status')}
@@ -158,6 +158,7 @@ function chRenderLib(box){
     <p class="ch-note">${chf.view==='co' ? 'A company name means candidates reported being asked this question there, in the source named on the challenge; confidence says how closely their account matches this brief. It does not mean the company wrote or endorses it. ' : 'Company names mark questions candidates reported being asked there; each challenge names its source. '}Briefs, numbers and tests are written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems.</p></div>`;
   chTabsBind();
   box.querySelectorAll('[data-ch]').forEach(b=> b.onclick = ()=> chOpen(b.dataset.ch));
+  const dg = $('#ch-dgo'); if(dg) dg.onclick = chDailyOpen;
   box.querySelectorAll('[data-f]').forEach(b=> b.onclick = ()=>{ chf[b.dataset.f] = b.dataset.v; chRenderLib(box); });
   box.querySelectorAll('[data-fc]').forEach(b=> b.onclick = ()=>{ const k = b.dataset.fc, v = b.dataset.v;
     if(k==='cc') chf.cc = chf.cc.includes(v) ? chf.cc.filter(x=> x!==v) : [...chf.cc, v];
@@ -172,11 +173,13 @@ function chRenderLib(box){
 const CH_BTABS = [['problem', 'Problem'], ['req', 'Requirements'], ['nums', 'Numbers'], ['tests', 'How it is tested'], ['hints', 'Hints']];
 function chHead(){
   const C = bd.ch, ls = chLessons(C);
+  const iv = bd.chMode==='interview', ivOn = iv && !!chP(C.id).iv, runs = ivOn ? CH_IV_RUNS - (chP(C.id).iv.runs || 0) : 1;
   return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button>${chTabs('lib')}</div>
-    <header class="bd-head ch-head"><div><p class="al-eye">Interview challenge · ${chLevelName(C.level)} · about ${C.minutes} min${chCompanies(C).length ? ` · reported at ${esc(chListWords(chCompanies(C)))}` : ''}</p><h1>${esc(C.title)}</h1>
+    <header class="bd-head ch-head"><div><p class="al-eye">${bd.daily ? `Daily fix · ${esc(pd.fmt(bd.daily.date))}` : 'Interview challenge'} · ${chLevelName(C.level)} · about ${C.minutes} min${chCompanies(C).length ? ` · reported at ${esc(chListWords(chCompanies(C)))}` : ''}</p><h1>${esc(C.title)}</h1>
       ${ls.length ? `<p class="ch-ls">Background: ${ls.map(L=> `<button type="button" class="ch-l" data-lesson="${esc(L.id)}">${esc(L.title)}</button>`).join(', ')}</p>` : ''}</div>
-      <div class="ch-hact"><button type="button" class="btn-ink" id="ch-run">Run the tests</button></div></header>
-    <section class="ch-brief" aria-label="The brief"><div class="seg-tabs sm" role="tablist" aria-label="Brief">${CH_BTABS.map(([k, l])=> `<button type="button" role="tab" data-bt="${k}" aria-selected="${bd.chTab===k}">${l}${k==='hints' ? ` <span class="tnum">${chP(C.id).hints || 0}/${C.hints.length}</span>` : ''}</button>`).join('')}</div>
+      <div class="ch-hact"><button type="button" class="btn-ink" id="ch-run"${iv && !ivOn ? ' hidden' : ''}>Run the tests</button></div></header>
+    ${chModeBar()}${chDailyBanner()}
+    <section class="ch-brief" aria-label="The brief"><div class="seg-tabs sm" role="tablist" aria-label="Brief">${CH_BTABS.map(([k, l])=> `<button type="button" role="tab" data-bt="${k}" aria-selected="${bd.chTab===k}">${l}${k==='hints' ? (iv ? ' <span class="tnum">closed</span>' : ` <span class="tnum">${chP(C.id).hints || 0}/${C.hints.length}</span>`) : ''}</button>`).join('')}</div>
       <div class="ch-bp" id="ch-bp" role="tabpanel">${chBrief(bd.chTab)}</div></section>`;
 }
 /* the traffic shape a hard challenge adds (RigModel.solve: hot, fanout, scatter), in words */
@@ -202,13 +205,14 @@ function chBrief(tab){
       <ol class="ch-scl">${by.map(g=> `<li><b>${esc(g.S.name)}</b><span>${esc(g.S.line(T))}</span><ul>${g.cs.map(c=> `<li>${esc(c.label)} <em class="tnum">${esc(chFmtTarget(c))}</em></li>`).join('')}</ul></li>`).join('')}</ol>
       <p class="ch-lim"><b>What the simulator leaves out.</b> ${esc(C.limits)} ${esc(CH_UNSUPPORTED.region)}</p>`;
   }
+  if(tab==='hints' && bd.chMode==='interview') return '<p class="bd-muted">Hints are closed in Interview mode, as they would be in the room. Switch to Guided to use them; your interview canvas is kept.</p>';
   if(tab==='hints'){
     const k = Math.min(chP(C.id).hints || 0, C.hints.length);
     return `<p class="bd-muted">Each hint goes one step further. Interviewers notice how much help you needed, so try the next step on the canvas before opening another.</p>
       ${k ? `<ol class="ch-hl">${C.hints.slice(0, k).map(h=> `<li>${esc(h)}</li>`).join('')}</ol>` : ''}
       ${k < C.hints.length ? `<button type="button" class="btn sm" id="ch-hint">Show hint ${k + 1} of ${C.hints.length}</button>` : '<p class="bd-muted">That was the last hint. The reference design, under the tests, shows a full answer.</p>'}`;
   }
-  return `<p class="ch-bt">${esc(C.brief)}</p>${chOrigin(C)}<p class="bd-muted">Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like.</p>`;
+  return `<p class="ch-bt">${esc(C.brief)}</p>${chOrigin(C)}<p class="bd-muted">${bd.daily ? 'The canvas starts with the broken design. Change, resize, add or remove parts and wires, and run the tests as often as you like.' : bd.chMode==='interview' ? `Start from Users: drag parts in from the left, connect them and size them. You can run the tests ${CH_IV_RUNS} times before you finish, so say to yourself what you expect before each run.` : 'Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like.'}</p>`;
 }
 function chBriefBind(){
   const C = bd.ch;
@@ -222,6 +226,7 @@ function chDesign(){ return {nodes:bd.B.nodes.map(bdClean), edges:bd.B.edges.map
 function chSig(D){ return JSON.stringify([D.nodes.map(n=> [n.id, n.kind, n.n || 1, n.hit, n.replicas || 0, n.shards || 1, n.cap]).sort(), D.edges.map(e=> e.join('>')).sort()]); }
 async function chRunTests(){
   const C = bd.ch; if(!C || bd.chBusy) return;
+  if(bd.chMode==='interview'){ const iv = chP(C.id).iv; if(!iv || (iv.runs || 0) >= CH_IV_RUNS) return; }
   const D = chDesign(), sig = chSig(D), scens = chScens(C), runs = {};
   for(let i = 0; i < scens.length; i++){
     bd.chBusy = {i, n:scens.length, name:CH_SCEN[scens[i]].name}; chPaintRes();
@@ -230,7 +235,9 @@ async function chRunTests(){
     runs[scens[i]] = chRun(D, C.traffic, scens[i]);
   }
   const E = chEvaluate(C, D, runs);
-  bd.chBusy = null; bd.chRes = {E, sig, D};
+  bd.chBusy = null; bd.chRes = {E, sig, D}; bd.chIvRep = null;
+  if(bd.daily){ chDailyRecord(E); renderBuild(); const t = $('#ch-tests'); if(t) t.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'}); return; }
+  if(bd.chMode==='interview'){ chSetP(C.id, p=>{ if(p.iv) p.iv.runs = (p.iv.runs || 0) + 1; }); renderBuild(); const t = $('#ch-tests'); if(t) t.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'}); return; }
   chSetP(C.id, p=>{ p.runs = (p.runs || 0) + 1; p.total = E.total; if(!(p.best >= E.passed)) p.best = E.passed; if(E.ok && !p.solved){ p.solved = Date.now(); p.solvedRef = !!p.ref; } });
   chPaintRes();
   const tt = $('#ch-tests'); if(tt) tt.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'});
@@ -240,10 +247,12 @@ function chTestsPanel(){ return `<div class="bd-panel ch-tests" id="ch-tests"><d
 function chResHtml(){
   const C = bd.ch, p = chP(C.id), R = bd.chRes;
   if(bd.chBusy){ const b = bd.chBusy; return `<div class="ch-busy"><b>Running ${esc(b.name)}</b><span class="tnum">scenario ${b.i + 1} of ${b.n}</span><i style="--w:${Math.round(100*b.i/b.n)}%"></i></div>`; }
-  if(!R) return `<p class="bd-muted">${C.check.length} tests in ${chScens(C).length} scenarios. Open “How it is tested” in the brief to see each one.${p.runs ? ` Your best so far: ${p.best} of ${p.total} tests${p.solved ? ', all passing' : ''}.` : ''}</p>
+  const guide = bd.chMode!=='interview' ? chPath(C, R && R.E) : '';
+  if(bd.chMode==='interview' && !chP(C.id).iv && !bd.chIvRep) return `<p class="bd-muted">Start the clock above to begin. ${C.check.length} tests in ${chScens(C).length} scenarios will run on your final design.</p>`;
+  if(!R) return `${guide}<p class="bd-muted">${C.check.length} tests in ${chScens(C).length} scenarios. Open “How it is tested” in the brief to see each one.${p.runs ? ` Your best so far: ${p.best} of ${p.total} tests${p.solved ? ', all passing' : ''}.` : ''}</p>
     <ul class="ch-cl">${C.check.map(c=> `<li class="c-wait"><span class="ch-ci" aria-hidden="true"></span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · needs ${esc(chFmtTarget(c))}</em></span></li>`).join('')}</ul>${chHow()}`;
   const E = R.E;
-  return `<p class="ch-sum ${E.ok ? 'ok' : 'no'}"><b class="tnum">${E.passed} of ${E.total}</b> tests pass${E.ok ? '. Your design meets every requirement the simulator checks.' : '.'}</p>
+  return `${chIvReport()}${guide}<p class="ch-sum ${E.ok ? 'ok' : 'no'}"><b class="tnum">${E.passed} of ${E.total}</b> tests pass${E.ok ? '. Your design meets every requirement the simulator checks.' : '.'}</p>
     <p class="ch-stale" id="ch-stale" hidden>Your design has changed since this run. Run the tests again to check it.</p>
     <ul class="ch-cl">${E.checks.map((c, i)=> `<li class="${c.pass ? 'c-ok' : 'c-no'}"><span class="ch-ci">${c.pass ? CH_TICK : CH_CROSS}</span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · measured <span class="tnum">${esc(chFmt(c.metric, c.measured))}</span>, needs ${esc(chFmtTarget(c))}</em>${c.pass ? '' : `<span class="ch-fix">${esc(c.fix)}</span>`}
       <span class="ch-tlb"><button type="button" class="ch-tl-b" data-play="${c.scen}">Watch it on your canvas</button><button type="button" class="ch-tl-b" data-tl="${i}" aria-expanded="false">Show the chart</button></span><span class="ch-tl" id="ch-tl-${i}" hidden></span></span></li>`).join('')}</ul>
@@ -283,19 +292,22 @@ function chTimeline(run, c){
 function chPaintRes(){
   const el = $('#ch-res'); if(!el) return;
   el.innerHTML = chResHtml();
-  ['#ch-run', '#ch-run2'].forEach(s=>{ const b = $(s); if(b){ b.disabled = !!bd.chBusy; b.textContent = bd.chBusy ? 'Running…' : 'Run the tests'; } });
+  const iv = bd.chMode==='interview' ? chP(bd.ch.id).iv : null, left = iv ? CH_IV_RUNS - (iv.runs || 0) : 1, ivOff = bd.chMode==='interview' && !iv;
+  ['#ch-run', '#ch-run2'].forEach(s=>{ const b = $(s); if(b){ b.hidden = ivOff; b.disabled = !!bd.chBusy || left <= 0; b.textContent = bd.chBusy ? 'Running…' : left <= 0 ? 'No test runs left' : iv ? `Run the tests (${left} left)` : 'Run the tests'; } });
   el.querySelectorAll('[data-tl]').forEach(b=> b.onclick = ()=>{
     const i = +b.dataset.tl, box = $('#ch-tl-' + i), c = bd.chRes.E.checks[i], open = box.hidden;
     if(open && !box.innerHTML) box.innerHTML = chTimeline(bd.chRes.E.runs[c.scen], c);
     box.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide the chart' : 'Show the chart'; });
   el.querySelectorAll('[data-play]').forEach(b=> b.onclick = ()=> chPlay(b.dataset.play));
-  chStale();
+  const k = $('#ch-ivkeep'); if(k) k.onclick = chIvKeep;
+  chGuideBind(); chStale();
   if(bd.chRef) chPaintRef();
 }
 
 /* ---------- the reference design ---------- */
 function chRefHtml(){
   const C = bd.ch;
+  if(bd.chMode==='interview' && chP(C.id).iv) return `<div class="bd-rh"><h3>Reference design</h3></div><p class="bd-muted">Closed until the interview ends.</p>`;
   if(!bd.chRef) return `<div class="bd-rh"><h3>Reference design</h3><button type="button" class="btn sm" id="ch-ref-show">Show the reference</button></div>
     <p class="bd-muted">A worked answer with its reasoning, its own test results next to yours, and a step-by-step request flow. It stays hidden until you ask, so try the hints first.</p>`;
   const R = C.reference;
@@ -388,7 +400,7 @@ function chPlayStop(quiet){
 /* ---------- wiring the workspace ---------- */
 function chBind(){
   const C = bd.ch;
-  chTabsBind(); chBriefBind(); chRefBind();
+  chTabsBind(); chBriefBind(); chRefBind(); chModeBind();
   $('#ch-back').onclick = ()=> chLeave('lib');
   document.querySelectorAll('#build [data-lesson]').forEach(b=> b.onclick = ()=>{ setMode('design'); sdOpen(b.dataset.lesson); });
   $('#ch-run').onclick = ()=> chRunTests(); $('#ch-run2').onclick = ()=> chRunTests();

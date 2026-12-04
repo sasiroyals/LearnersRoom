@@ -266,8 +266,91 @@ const path = require('path');
   await page.waitForFunction(() => location.hash.endsWith('flash-sale-build') && document.querySelector('.ch-orig'));
   if (!(await page.$eval('.ch-orig', e => e.textContent)).includes('General interview practice')) bad.push('a challenge without reports is not labelled general practice');
 
+  /* ---------- part 7: guided path, interview mode, daily fix, My Plan ---------- */
+  const openDesign = (id, which) => page.evaluate(([id, which]) => { const C = window.LR_CH.by[id], d = which === 'ref' ? C.reference : C.bad[which];
+    window.LR_BUILD.open({ nodes: d.nodes.map(n => Object.assign({}, n)), edges: d.edges.map(e => [...e]), rps: C.traffic.rps, reads: C.traffic.reads }, 'test'); }, [id, which]);
+  const runOnce = async () => { await page.click('#ch-run'); await page.waitForFunction(() => !window.LR_CH.state.chBusy && document.querySelector('.ch-sum'), null, { timeout: 90000 }); };
+  /* guided: the path names the first failing scenario and that test's own fix */
+  await page.evaluate(() => { location.hash = '#/build/c/text-sharing'; });
+  await page.waitForFunction(() => location.hash.endsWith('text-sharing') && document.querySelector('.ch-guide'));
+  if (!(await page.$eval('.ch-guide', e => e.textContent)).includes('Start with')) bad.push('guided path does not say where to start before a run');
+  await openDesign('text-sharing', 0); await runOnce();
+  const gp = await page.evaluate(() => { const R = window.LR_CH.state.chRes.E, C = window.LR_CH.state.ch, sc = [...new Set(C.check.map(c => c.scen))];
+    const first = sc.find(s => R.checks.some(c => c.scen === s && !c.pass)), c = R.checks.find(x => x.scen === first && !x.pass);
+    return { text: document.querySelector('.ch-guide').textContent, fix: c.fix, label: c.label, steps: document.querySelectorAll('.ch-path li').length, n: sc.length, play: document.querySelector('.ch-guide [data-play]').dataset.play, first }; });
+  if (!gp.text.includes(gp.label) || !gp.text.includes(gp.fix)) bad.push('guided next step does not quote the first failing test and its fix');
+  if (gp.steps !== gp.n || gp.play !== gp.first) bad.push('guided path steps or watch button are wrong');
+  const h0 = await X(() => window.LR_CH.progress('text-sharing').hints || 0);
+  await page.click('#ch-ghint');
+  if (await X(() => window.LR_CH.progress('text-sharing').hints || 0) !== h0 + 1 || !(await page.$('.ch-hl'))) bad.push('"Still stuck?" did not open the next hint');
+  const guidedSaved = await X(() => localStorage.getItem('lr.build.ch.text-sharing.d'));
+
+  /* interview: fresh canvas, no hints or reference, CH_IV_RUNS runs, a report from the final design */
+  await page.click('[data-chm="interview"]'); await page.waitForSelector('#ch-ivgo');
+  if (!(await page.$eval('#ch-run', e => e.hidden))) bad.push('Run the tests is offered before the interview starts');
+  await page.click('#ch-ivgo'); await page.waitForSelector('#ch-clock');
+  if (await X(() => window.LR_CH.state.B.nodes.length) !== 1) bad.push('the interview did not start on an empty canvas');
+  if (await X(() => window.LR_CH.progress('text-sharing').iv ? 0 : 1)) bad.push('the running interview is not stored');
+  await page.click('[data-bt="hints"]');
+  if (await page.$('#ch-hint') || !(await page.$eval('#ch-bp', e => e.textContent)).includes('closed')) bad.push('hints are open during the interview');
+  if (await page.$('#ch-ref-show')) bad.push('the reference can be opened during the interview');
+  const runs = await X(() => window.LR_CH.ivRuns);
+  for (let i = 0; i < runs; i++) await runOnce();
+  if (!(await page.$eval('#ch-run', e => e.disabled))) bad.push(`a test run was allowed after ${runs}`);
+  if (await X(() => window.LR_CH.progress('text-sharing').iv.runs) !== runs) bad.push('interview runs not counted');
+  /* the clock survives a reload */
+  await page.reload(); await page.waitForSelector('#ch-clock');
+  if (!/^3[0-4]:\d\d$/.test(await page.$eval('#ch-clock', e => e.textContent))) bad.push('interview clock after reload: ' + await page.$eval('#ch-clock', e => e.textContent));
+  await openDesign('text-sharing', 'ref');
+  await page.click('#ch-ivdone'); await page.waitForSelector('.ch-ivrep', { timeout: 90000 });
+  const ivp = await X(() => window.LR_CH.progress('text-sharing'));
+  const ivr = ivp.ivs && ivp.ivs[0];
+  if (ivp.iv || !ivr || !ivr.ok || ivr.runs !== runs || ivr.passed !== ivr.total) bad.push('interview report wrong: ' + JSON.stringify(ivp));
+  if (!(await page.$eval('.ch-ivrep', e => e.textContent)).includes(`${ivr && ivr.passed} of ${ivr && ivr.total}`)) bad.push('interview report does not show the final tests');
+  if (!JSON.parse(await X(() => localStorage.getItem('lr.build.ivlog')) || '[]').some(x => x.id === 'text-sharing')) bad.push('finished interview not logged for My Plan');
+  if (await X(() => localStorage.getItem('lr.build.ch.text-sharing.d')) !== guidedSaved) bad.push('the interview changed the guided design');
+  /* an interview whose time ran out finishes by itself on reopening */
+  await page.click('[data-chm="guided"]');
+  await page.evaluate(() => { const k = 'lr.build.ch.url-shortener.p', p = JSON.parse(localStorage.getItem(k) || '{}'); p.iv = { start: Date.now() - 36 * 60 * 1000, runs: 1 }; localStorage.setItem(k, JSON.stringify(p)); location.hash = '#/build/c/url-shortener'; });
+  await page.waitForSelector('.ch-ivrep', { timeout: 90000 });
+  const tu = await X(() => window.LR_CH.progress('url-shortener'));
+  if (tu.iv || !tu.ivs || !tu.ivs[0].timeUp || tu.ivs[0].secs !== 35 * 60) bad.push('timed-out interview not finished: ' + JSON.stringify(tu.ivs && tu.ivs[0]));
+
+  /* daily fix: the date picks a broken design every test is checked to fail; fixing it is recorded and counted */
+  const dp = await X(() => { const L = window.LR_CH, T = window.LR_PLAN.pd.today(); const a = L.dailyPick(T), b = L.dailyPick(T), c = L.dailyPick(window.LR_PLAN.pd.add(T, 1));
+    const picks = new Set(); for (let i = 0; i < 60; i++) picks.add(JSON.stringify(L.dailyPick(window.LR_PLAN.pd.add(T, i))));
+    return { a, same: JSON.stringify(a) === JSON.stringify(b), pool: L.dailyPool.length, all: L.data.reduce((s, C) => s + (C.bad || []).length, 0), spread: picks.size, c }; });
+  if (!dp.same || dp.pool !== dp.all || dp.spread < 30) bad.push('daily pick not stable or not spread: ' + JSON.stringify(dp));
+  /* plan with system design: today's fix is a task */
+  await page.evaluate(() => { const X = window.LR_PLAN, T = X.pd.today(); X.plan = { role: 'job', topics: ['sd'], level: 'some', target: X.pd.add(T, 60), mins: 60, days: [0, 1, 2, 3, 4, 5, 6], rest: [], goals: ['interview'], start: T, tasks: [] }; X.build(X.plan); X.save(); });
+  await page.click('#build [data-chv="lib"]'); await page.waitForSelector('#ch-dgo');
+  await page.click('#ch-dgo'); await page.waitForFunction(() => location.hash === '#/build/daily' && document.querySelector('.ch-daily-b'));
+  const dd = await X(() => ({ n: window.LR_CH.state.B.nodes.length, bad: window.LR_CH.state.ch.bad[window.LR_CH.state.daily.bad].nodes.length, id: window.LR_CH.state.ch.id }));
+  if (dd.id !== dp.a.id || dd.n !== dd.bad) bad.push('daily fix did not open with the broken design: ' + JSON.stringify(dd));
+  const keepD = await X(() => localStorage.getItem('lr.build.ch.' + window.LR_CH.state.ch.id + '.d'));
+  await runOnce();
+  if (await page.$('.ch-sum.ok')) bad.push('the daily broken design passes its tests');
+  await openDesign(dp.a.id, 'ref'); await runOnce();
+  const rec = await X(() => window.LR_CH.dailyLog()[window.LR_PLAN.pd.today()]);
+  if (!rec || !rec.solved || rec.runs !== 2 || rec.id !== dp.a.id) bad.push('daily fix not recorded: ' + JSON.stringify(rec));
+  if (await X(() => window.LR_CH.dailyStreak()) !== 1) bad.push('daily streak is not 1');
+  if (await X(() => localStorage.getItem('lr.build.ch.' + window.LR_CH.state.ch.id + '.d')) !== keepD) bad.push('the daily fix overwrote the challenge design');
+  if (!(await page.$eval('.ch-daily-b', e => e.textContent)).includes('Fixed')) bad.push('daily banner does not say fixed');
+  await page.evaluate(() => { location.hash = '#/plan'; }); await page.waitForTimeout(400);
+  const pt = await X(() => { const T = window.LR_PLAN.pd.today(); return window.LR_PLAN.plan.tasks.filter(t => t.kind === 'daily' && t.ref === T); });
+  if (pt.length !== 1 || !pt[0].done) bad.push('My Plan has no finished daily fix today: ' + JSON.stringify(pt));
+  const ivDone = await X(() => window.LR_PLAN.plan.tasks.some(t => t.kind === 'interview' && t.done));
+  /* a plan interview task on today counts the system design interview finished above */
+  await page.evaluate(() => { const X = window.LR_PLAN, T = X.pd.today(); X.plan.tasks.push({ kind: 'interview', title: 'Mock interview', mins: 30, id: 'tiv', ord: 0, date: T, pin: true, done: 0 }); X.save(); location.hash = '#/build/challenges'; });
+  await page.waitForSelector('.ch-lib'); await page.evaluate(() => { location.hash = '#/plan'; }); await page.waitForTimeout(400);
+  if (!(await X(() => window.LR_PLAN.plan.tasks.find(t => t.id === 'tiv').done)) && !ivDone) bad.push('a finished system design interview does not complete a plan interview task');
+  /* yesterday's unfinished daily task is dropped, not carried over */
+  await page.evaluate(() => { const X = window.LR_PLAN, Y = X.pd.add(X.pd.today(), -1); X.plan.tasks.push({ kind: 'daily', ref: Y, title: 'old', mins: 15, id: 'told', ord: -1, date: Y, pin: true, done: 0 }); X.save(); location.hash = '#/build/challenges'; });
+  await page.waitForSelector('.ch-lib'); await page.evaluate(() => { location.hash = '#/plan'; }); await page.waitForTimeout(400);
+  if (await X(() => window.LR_PLAN.plan.tasks.some(t => t.id === 'told'))) bad.push("an unfinished daily fix from yesterday was kept");
+
   if (errors.length) bad.push('page errors: ' + errors.join(' | '));
   await browser.close();
   if (bad.length) { console.error('Interview challenges FAILED:\n  ' + bad.join('\n  ')); process.exit(1); }
-  console.log(`Interview challenges: ${eng.n} challenges evaluated (${shapes.hard} hard interview challenges; traffic shapes checked against their formulas) (reference, alternatives, broken and empty designs), library (by difficulty and by company, every filter), brief, hints, tests, live replay, reference, routes and lesson buttons checked`);
+  console.log(`Interview challenges: ${eng.n} challenges evaluated (${shapes.hard} hard interview challenges; traffic shapes checked against their formulas) (reference, alternatives, broken and empty designs), library (by difficulty and by company, every filter), brief, hints, tests, live replay, reference, routes, lesson buttons, guided path, interview mode, daily fix and My Plan checked`);
 })();
