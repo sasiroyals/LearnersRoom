@@ -3,6 +3,7 @@ module = "stacks-queues"
 [[lesson]]
 id = "stack"
 title = "Stacks: balanced brackets"
+analogy = "a pile of open boxes. Each opening bracket opens a box; each closing bracket must close the box on top, or the packing is wrong."
 level = "Beginner"
 needs = ["array-max"]
 sims = ["stack"]

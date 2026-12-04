@@ -7,7 +7,7 @@
 function alBars(a, o={}){
   const cls = o.cls || {}, ptr = o.ptr || {}, ids = o.ids || a.map((_, i)=> i);
   const max = Math.max(1, ...a.map(x=> Math.abs(x)));
-  return `<div class="al-bars${a.length > 12 ? ' tight' : ''}" role="img" aria-label="${esc(o.label || 'List: ' + a.join(', '))}">` + a.map((v, i)=>
+  return `<div class="al-bars${a.length > 12 ? ' tight' : ''}" style="--n:${a.length}" role="img" aria-label="${esc(o.label || 'List: ' + a.join(', '))}">` + a.map((v, i)=>
     `<div class="al-bar ${cls[i] || ''}" data-k="${ids[i]}"><span class="al-bv">${esc(String(v))}</span><i style="height:${10 + Math.round(90*Math.abs(v)/max)}%"></i><span class="al-i">${i}</span><span class="al-p">${(ptr[i] || []).map(p=>`<i>${esc(p)}</i>`).join('')}</span></div>`).join('') + `</div>`;
 }
 const pyTuple = a => '(' + a.join(', ') + ')';

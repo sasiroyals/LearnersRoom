@@ -3,6 +3,7 @@ module = "trees"
 [[lesson]]
 id = "tree"
 title = "In-order traversal"
+analogy = "a family tree of numbers where everything smaller sits on the left. Visit the left side, then the node, then the right side, and the numbers come out in order."
 level = "Intermediate"
 needs = ["factorial"]
 sims = ["tree"]
