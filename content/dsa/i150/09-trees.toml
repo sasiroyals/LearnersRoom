@@ -39,6 +39,31 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n · h)"
+limit = "Listing every root-to-leaf path copies the path at each leaf, so a tree with many deep leaves copies up to n × h values. Only the longest length is needed, which a node can get from its two children."
+brute = '''
+def tree_height(root):
+    paths = []
+
+    def walk(node, path):
+        if node is None:
+            return
+        path = path + [node.val]
+        if node.left is None and node.right is None:
+            paths.append(path)
+        walk(node.left, path)
+        walk(node.right, path)
+
+    walk(root, [])
+    best = 0
+    for p in paths:
+        best = max(best, len(p))
+    return best
+'''
+time_why = ["Each of the n nodes is called once, and each call does O(1) work besides its two calls.", "So the total is n × O(1) = O(n).", "The null children add at most n + 1 more calls, still O(n)."]
+space_why = ["No lists are built; the only memory is the call stack.", "It holds one frame per level of the current path: O(h), where h is the height (n for a chain, about log n when balanced)."]
+
 [[problem]]
 id = "twin-trees"
 title = "Twin trees"
@@ -75,6 +100,31 @@ java = '''
         return a.val == b.val && twinTrees(a.left, b.left) && twinTrees(a.right, b.right);
     }
 '''
+
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "Writing both trees out level by level and comparing the lists is linear, but it stores every node of both trees and always reads both trees to the end, even when the roots already differ."
+brute = '''
+from collections import deque
+
+
+def twin_trees(a, b):
+    def write(root):
+        out, q = [], deque([root])
+        while q:
+            node = q.popleft()
+            if node is None:
+                out.append(None)
+            else:
+                out.append(node.val)
+                q.append(node.left)
+                q.append(node.right)
+        return out
+
+    return write(a) == write(b)
+'''
+time_why = ["Each pair of matching nodes is compared once.", "The walk stops at the first difference.", "At most n pairs, O(1) each: O(n)."]
+space_why = ["Only the call stack, one frame per level: O(h)."]
 
 [[problem]]
 id = "mirror-the-tree"
@@ -116,6 +166,21 @@ java = '''
         return root;
     }
 '''
+
+[problem.help]
+brute_time = "O(n) time, O(n) new nodes"
+limit = "Building a new mirrored tree takes the same time but allocates n new nodes. Swapping the two children of every node in place needs no new nodes."
+brute = '''
+def mirror_the_tree(root):
+    if root is None:
+        return None
+    copy = TreeNode(root.val)
+    copy.left = mirror_the_tree(root.right)
+    copy.right = mirror_the_tree(root.left)
+    return copy
+'''
+time_why = ["Each of the n nodes is visited once and has its two children swapped: O(1).", "So O(n)."]
+space_why = ["The tree is changed in place; the call stack holds one frame per level: O(h)."]
 
 [[problem]]
 id = "mirror-image"
@@ -159,6 +224,26 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "Making a mirrored copy and comparing it with the original reads the tree twice and allocates n new nodes. Comparing the left and right sides against each other directly needs neither."
+brute = '''
+def mirror_image(root):
+    def mirrored(node):
+        if node is None:
+            return None
+        return TreeNode(node.val, mirrored(node.right), mirrored(node.left))
+
+    def same(a, b):
+        if a is None or b is None:
+            return a is b
+        return a.val == b.val and same(a.left, b.left) and same(a.right, b.right)
+
+    return same(root, mirrored(root))
+'''
+time_why = ["Each pair of mirrored nodes is compared once.", "The walk stops at the first mismatch.", "At most n/2 pairs, O(1) each: O(n)."]
+space_why = ["Only the call stack, one frame per level: O(h)."]
+
 [[problem]]
 id = "path-to-total"
 title = "A path to the total"
@@ -200,6 +285,31 @@ java = '''
         return pathToTotal(root.left, rest) || pathToTotal(root.right, rest);
     }
 '''
+
+[problem.help]
+brute_time = "O(n · h)"
+limit = "Listing every root-to-leaf path with its values copies a path at each step, so it can store n × h numbers. The running total is all that needs to travel down."
+brute = '''
+def path_to_total(root, target):
+    paths = []
+
+    def walk(node, path):
+        if node is None:
+            return
+        path = path + [node.val]
+        if node.left is None and node.right is None:
+            paths.append(path)
+        walk(node.left, path)
+        walk(node.right, path)
+
+    walk(root, [])
+    for p in paths:
+        if sum(p) == target:
+            return True
+    return False
+'''
+time_why = ["Each node is visited at most once; the search stops as soon as a path matches.", "Each visit subtracts one value: O(1).", "So O(n)."]
+space_why = ["The call stack holds one frame per level of the path: O(h)."]
 
 [[problem]]
 id = "floor-by-floor"
@@ -265,6 +375,28 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n)"
+limit = "A depth-first walk that drops each value into the list for its depth also works and is linear. It visits the floors out of order, though, so the left-to-right order inside a floor depends on visiting left before right."
+brute = '''
+def floor_by_floor(root):
+    out = []
+
+    def walk(node, depth):
+        if node is None:
+            return
+        if depth == len(out):
+            out.append([])
+        out[depth].append(node.val)
+        walk(node.left, depth + 1)
+        walk(node.right, depth + 1)
+
+    walk(root, 0)
+    return out
+'''
+time_why = ["Each node enters the queue once and leaves it once.", "Each visit appends one value and up to two children: O(1).", "So O(n)."]
+space_why = ["The queue holds at most one full floor: O(width), the most nodes on one level (up to about n/2)."]
+
 [[problem]]
 id = "view-from-the-right"
 title = "The view from the right"
@@ -325,6 +457,28 @@ java = '''
         return out;
     }
 '''
+
+[problem.help]
+brute_time = "O(n)"
+limit = "Collecting every floor in full and keeping its last value is linear too, but stores every value of every floor. Only one value per floor is needed."
+brute = '''
+def view_from_the_right(root):
+    floors = []
+
+    def walk(node, depth):
+        if node is None:
+            return
+        if depth == len(floors):
+            floors.append([])
+        floors[depth].append(node.val)
+        walk(node.left, depth + 1)
+        walk(node.right, depth + 1)
+
+    walk(root, 0)
+    return [f[-1] for f in floors]
+'''
+time_why = ["Each node enters and leaves the queue once.", "The last node taken from a floor is the one seen from the right: no extra work.", "So O(n)."]
+space_why = ["The queue holds at most one full floor: O(width)."]
 
 [[problem]]
 id = "snake-levels"
@@ -391,6 +545,30 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n)"
+limit = "Collecting the floors depth-first and reversing every second one at the end is linear, but walks the tree out of floor order and needs a second pass over the answer."
+brute = '''
+def snake_levels(root):
+    floors = []
+
+    def walk(node, depth):
+        if node is None:
+            return
+        if depth == len(floors):
+            floors.append([])
+        floors[depth].append(node.val)
+        walk(node.left, depth + 1)
+        walk(node.right, depth + 1)
+
+    walk(root, 0)
+    for i in range(1, len(floors), 2):
+        floors[i].reverse()
+    return floors
+'''
+time_why = ["Each node enters and leaves the queue once: O(n).", "Reversing every second floor touches each value at most once more: O(n).", "O(n) in total."]
+space_why = ["The queue and one floor list hold at most one floor: O(width)."]
+
 [[problem]]
 id = "widest-path"
 title = "The widest path"
@@ -447,6 +625,27 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²) on a chain"
+limit = "At every node it measures both subtree heights from scratch. On a long chain each height walks the rest of the chain, so the walks add up to n + (n − 1) + … ≈ n²/2."
+brute = '''
+def widest_path(root):
+    def height(node):
+        if node is None:
+            return 0
+        return 1 + max(height(node.left), height(node.right))
+
+    def best(node):
+        if node is None:
+            return 0
+        through = height(node.left) + height(node.right)
+        return max(through, best(node.left), best(node.right))
+
+    return best(root)
+'''
+time_why = ["height is called once per node, and each call does O(1) work besides its two calls.", "The widest path through a node is read off from the two heights it already has.", "So O(n)."]
+space_why = ["The call stack holds one frame per level: O(h)."]
+
 [[problem]]
 id = "evenly-balanced"
 title = "Evenly balanced?"
@@ -494,6 +693,28 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²) on a chain"
+limit = "At every node it measures both subtree heights from scratch. Deep trees measure the same lower nodes again and again: about n²/2 visits on a chain."
+brute = '''
+def evenly_balanced(root):
+    def height(node):
+        if node is None:
+            return 0
+        return 1 + max(height(node.left), height(node.right))
+
+    def ok(node):
+        if node is None:
+            return True
+        if abs(height(node.left) - height(node.right)) > 1:
+            return False
+        return ok(node.left) and ok(node.right)
+
+    return ok(root)
+'''
+time_why = ["check visits each node once and returns its height, or −1 as soon as a part is unbalanced.", "Each visit compares two numbers: O(1).", "So O(n)."]
+space_why = ["The call stack holds one frame per level: O(h)."]
+
 [[problem]]
 id = "really-a-search-tree"
 title = "Really a search tree?"
@@ -539,6 +760,32 @@ java = '''
         return ok(n.left, low, n.val) && ok(n.right, n.val, high);
     }
 '''
+
+[problem.help]
+brute_time = "O(n²) on a chain"
+limit = "For every node it scans its whole left subtree for the largest value and its whole right subtree for the smallest. Lower nodes are scanned once for every ancestor: up to n²/2 visits."
+brute = '''
+def really_a_search_tree(root):
+    def values(node):
+        if node is None:
+            return []
+        return values(node.left) + [node.val] + values(node.right)
+
+    def ok(node):
+        if node is None:
+            return True
+        for v in values(node.left):
+            if v >= node.val:
+                return False
+        for v in values(node.right):
+            if v <= node.val:
+                return False
+        return ok(node.left) and ok(node.right)
+
+    return ok(root)
+'''
+time_why = ["Each node is visited once with the range (low, high) its value must fit in.", "Each visit is two comparisons: O(1).", "So O(n)."]
+space_why = ["The call stack holds one frame per level: O(h)."]
 
 [[problem]]
 id = "kth-in-order"
@@ -593,6 +840,27 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Collecting every value and sorting ignores that the tree is already ordered, and it reads all n nodes even when k is 1."
+brute = '''
+def kth_in_order(root, k):
+    values = []
+
+    def walk(node):
+        if node is None:
+            return
+        values.append(node.val)
+        walk(node.left)
+        walk(node.right)
+
+    walk(root)
+    values.sort()
+    return values[k - 1]
+'''
+time_why = ["Going left to the smallest value takes up to h steps.", "Then each of the k pops visits one node in sorted order.", "So O(h + k): it stops as soon as the k-th value is reached."]
+space_why = ["The stack holds at most one path from the root: O(h)."]
+
 [[problem]]
 id = "shared-ancestor"
 title = "The closest shared ancestor in a search tree"
@@ -638,6 +906,28 @@ java = '''
         }
     }
 '''
+
+[problem.help]
+brute_time = "O(h) time, O(h) memory"
+limit = "Writing down the path from the root to each value and comparing the paths is correct, but walks down twice and stores both paths. In a search tree one walk can tell where the two values split."
+brute = '''
+def shared_ancestor(root, p, q):
+    def path(value):
+        out, node = [], root
+        while node.val != value:
+            out.append(node.val)
+            node = node.left if value < node.val else node.right
+        out.append(node.val)
+        return out
+
+    a, b = path(p), path(q)
+    i = 0
+    while i < len(a) and i < len(b) and a[i] == b[i]:
+        i += 1
+    return a[i - 1]
+'''
+time_why = ["Each step moves one level down, toward both values.", "The walk stops where p and q go different ways, at most h steps.", "So O(h)."]
+space_why = ["Only one pointer, node: O(1)."]
 
 [[problem]]
 id = "rebuild-the-tree"
@@ -704,6 +994,22 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "Each call searches the in-order list for its root and slices both lists for its children. A chain-shaped tree searches and copies lists of length n, n − 1, …: about n²/2 steps."
+brute = '''
+def rebuild_the_tree(preorder, inorder):
+    if not preorder:
+        return None
+    root = TreeNode(preorder[0])
+    m = inorder.index(root.val)
+    root.left = rebuild_the_tree(preorder[1:m + 1], inorder[:m])
+    root.right = rebuild_the_tree(preorder[m + 1:], inorder[m + 1:])
+    return root
+'''
+time_why = ["Building the position dictionary reads the in-order list once: O(n).", "Each node is created once and finds its position in O(1).", "So O(n)."]
+space_why = ["The dictionary holds n positions, and the call stack up to n frames for a chain: O(n)."]
+
 [[problem]]
 id = "sorted-to-search-tree"
 title = "A sorted list into a balanced search tree"
@@ -754,6 +1060,22 @@ java = '''
         return n;
     }
 '''
+
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Slicing the list for each half copies the values at every level of the recursion: about n log n copies in total. Passing two indexes instead avoids every copy."
+brute = '''
+def sorted_to_search_tree(nums):
+    if not nums:
+        return None
+    mid = (len(nums) - 1) // 2
+    node = TreeNode(nums[mid])
+    node.left = sorted_to_search_tree(nums[:mid])
+    node.right = sorted_to_search_tree(nums[mid + 1:])
+    return node
+'''
+time_why = ["Each value becomes one node, created once.", "Each call picks its middle in O(1).", "n calls × O(1) = O(n)."]
+space_why = ["The halves are described by indexes; the call stack is as deep as the tree, which is balanced: O(log n)."]
 
 [[problem]]
 id = "richest-path"
@@ -813,6 +1135,27 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²) on a chain"
+limit = "For each node as the top of the path it works out the best way down each side from scratch. Lower nodes are recomputed once for every ancestor: up to n²/2 visits on a chain."
+brute = '''
+def richest_path(root):
+    def down(node):
+        if node is None:
+            return 0
+        return node.val + max(0, down(node.left), down(node.right))
+
+    def best(node):
+        if node is None:
+            return float("-inf")
+        here = node.val + max(0, down(node.left)) + max(0, down(node.right))
+        return max(here, best(node.left), best(node.right))
+
+    return best(root)
+'''
+time_why = ["gain is called once per node.", "Each call combines its two children's gains in O(1) and updates best.", "So O(n)."]
+space_why = ["The call stack holds one frame per level: O(h)."]
+
 [[problem]]
 id = "unbeaten-nodes"
 title = "Unbeaten nodes"
@@ -858,6 +1201,32 @@ java = '''
         return c + count(n.left, high) + count(n.right, high);
     }
 '''
+
+[problem.help]
+brute_time = "O(n · h)"
+limit = "For each node it looks back over the whole path from the root to check nothing on it was larger. Every node rereads up to h values, so n × h steps."
+brute = '''
+def unbeaten_nodes(root):
+    count = 0
+
+    def walk(node, path):
+        nonlocal count
+        if node is None:
+            return
+        beaten = False
+        for v in path:
+            if v > node.val:
+                beaten = True
+        if not beaten:
+            count += 1
+        walk(node.left, path + [node.val])
+        walk(node.right, path + [node.val])
+
+    walk(root, [])
+    return count
+'''
+time_why = ["Each node is visited once, carrying the largest value above it.", "Each visit is one comparison and one max: O(1).", "So O(n)."]
+space_why = ["The call stack holds one frame per level: O(h)."]
 
 [[problem]]
 id = "digit-paths"
@@ -905,3 +1274,31 @@ java = '''
         return walk(n.left, cur) + walk(n.right, cur);
     }
 '''
+
+[problem.help]
+brute_time = "O(n · h)"
+limit = "Collecting every path as a list of digits copies the path at each step, then converts each list into a number. The number built so far can travel down instead."
+brute = '''
+def digit_paths(root):
+    paths = []
+
+    def walk(node, digits):
+        if node is None:
+            return
+        digits = digits + [node.val]
+        if node.left is None and node.right is None:
+            paths.append(digits)
+        walk(node.left, digits)
+        walk(node.right, digits)
+
+    walk(root, [])
+    total = 0
+    for p in paths:
+        number = 0
+        for d in p:
+            number = number * 10 + d
+        total += number
+    return total
+'''
+time_why = ["Each node is visited once.", "Each visit does one multiply-and-add: O(1).", "So O(n)."]
+space_why = ["The call stack holds one frame per level: O(h)."]
