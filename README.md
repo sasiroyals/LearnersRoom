@@ -53,6 +53,7 @@ The JavaScript files share one scope and are joined in number order:
 | `28-dsa-play.js` | Algorithm Playground and Algorithm Race |
 | `29-i150.js` | Important 150: problem pages and the in-browser Python judge |
 | `24-build.js`, `24a-build-edit.js`, `24b-build-tools.js` | the Architecture Playground (`#/build`): drag-to-connect handles, wire rules taken from the traffic model, wire editing, undo/redo, right-click menus and shortcuts; the grouped parts library, group editing, Tidy, saved designs, export and the bottleneck tag |
+| `24c-challenge-engine.js`, `24d-challenges.js` | Interview Challenges (`#/build/challenges`, `#/build/c/<id>`): the evaluation engine runs the learner's own design through timed scenarios (normal, peak, spike, cold cache, app server, database and zone failures, queue backlog, slow dependency) and measures each test; the library, brief, hints, test results, live replay of a test on the canvas, and the reference design with its own results and request flow. Challenges live in `content/design/challenges/*.toml`, each with a reference, alternative designs that must pass and broken designs that must fail (`tests/test_challenges.py`, `tests/e2e/check_challenges.cjs`) |
 | `30-coach.js` | the AI Coach: Ask, Mock interview, Study plan and its settings (SDK in `assets/vendor/`) |
 
 ### Design in one paragraph

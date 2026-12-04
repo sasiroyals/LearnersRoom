@@ -1,0 +1,108 @@
+"""Checks every Interview Challenge in content/design/challenges/ is complete and consistent.
+
+The browser test tests/e2e/check_challenges.cjs runs each challenge's reference, alternative and broken designs
+through the evaluation engine; this file checks the data those runs depend on."""
+import json
+import tomllib
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+FOLDER = ROOT / "content" / "design" / "challenges"
+FILES = sorted(FOLDER.glob("*.toml"))
+KINDS = {"client", "dns", "cdn", "lb", "gateway", "web", "app", "worker", "cache", "sql", "nosql", "blob",
+         "queue", "kafka", "firewall", "ratelimit", "monitor"}
+SCENS = {"normal", "peak", "spike", "cold", "appfail", "dbfail", "zone", "backlog", "slowdep"}
+METRICS = {"avail", "p95", "p99", "err", "cost", "depth_max", "drain_s", "writes_stored", "writes_queued",
+           "reads_cached", "guarded", "telemetry"}
+LEVELS = {"easy", "medium", "hard"}
+# wires a design may not contain; the same rules as bdCanLink in src/js/24a-build-edit.js
+NEVER_SEND = {"sql", "nosql", "blob", "monitor"}
+
+
+def lesson_ids():
+    design = ROOT / "content" / "design"
+    problems = {p.stem for p in design.glob("*.toml") if p.stem not in ("catalog", "glossary")}
+    concepts = {p.stem for p in (design / "concepts").glob("*.toml") if p.stem != "catalog"}
+    return problems, concepts
+
+
+def check_design(d, where):
+    ids = [n["id"] for n in d["nodes"]]
+    assert len(ids) == len(set(ids)), f"{where}: duplicate node id"
+    kind = {n["id"]: n["kind"] for n in d["nodes"]}
+    assert set(kind.values()) <= KINDS, f"{where}: unknown kind {set(kind.values()) - KINDS}"
+    assert list(kind.values()).count("client") == 1, f"{where}: needs exactly one Users part"
+    seen = set()
+    for a, b in d["edges"]:
+        assert a in kind and b in kind, f"{where}: wire {a}>{b} names a missing part"
+        assert (a, b) not in seen and (b, a) not in seen, f"{where}: duplicate or opposite wire {a}>{b}"
+        seen.add((a, b))
+        assert kind[a] not in NEVER_SEND, f"{where}: {kind[a]} cannot send requests ({a}>{b})"
+        assert kind[b] != "client", f"{where}: nothing sends to Users ({a}>{b})"
+        if kind[a] in ("queue", "kafka"):
+            assert kind[b] in ("worker", "app", "web"), f"{where}: a queue only feeds compute ({a}>{b})"
+        if kind[a] == "cache":
+            assert kind[b] in ("sql", "nosql", "blob", "monitor"), f"{where}: a cache only falls through to storage ({a}>{b})"
+    users = next(i for i, k in kind.items() if k == "client")
+    assert any(a == users for a, _ in d["edges"]), f"{where}: Users are not connected"
+
+
+def test_some_challenges():
+    assert FILES, "no challenges"
+
+
+def test_ids_and_titles_unique():
+    data = [tomllib.loads(p.read_text()) for p in FILES]
+    assert len({d["title"] for d in data}) == len(data), "two challenges share a title"
+    # no two challenges may be graded by the same set of tests
+    sigs = [json.dumps(sorted((c["scen"], c["metric"], c["op"], c["value"]) for c in d["check"])) for d in data]
+    assert len(set(sigs)) == len(sigs), "two challenges have identical tests"
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
+def test_challenge(path):
+    d = tomllib.loads(path.read_text())
+    assert d["id"] == path.stem, "file name must match id"
+    assert d["level"] in LEVELS
+    assert 10 <= d["minutes"] <= 90
+    for k in ("title", "brief", "limits"):
+        assert len(d[k].strip()) > 20 or k == "title", f"{k} is too short"
+    assert len(d["functional"]) >= 2 and len(d["nonfunctional"]) >= 2
+    assert len(d["hints"]) >= 3, "at least three progressive hints"
+    assert d["topics"] and d["concepts"] and d["experience"]
+    problems, concepts = lesson_ids()
+    for ref in d.get("lessons", []):
+        kind, _, lid = ref.partition(":")
+        assert (kind == "problem" and lid in problems) or (kind == "concept" and lid in concepts), f"unknown lesson {ref}"
+
+    T = d["traffic"]
+    assert 0 < T["rps"] <= T["peak"] <= T["spike"]
+    assert 0 < T["reads"] < 1
+    assert T["p95"] < T["p99"] and T["budget"] > 0
+    assert T["storage"] and T["availability"]
+
+    checks = d["check"]
+    assert len(checks) >= 5, "at least five tests"
+    assert len({c["id"] for c in checks}) == len(checks), "duplicate test id"
+    assert len({c["scen"] for c in checks}) >= 3, "tests must cover at least three scenarios"
+    assert any(c["metric"] == "cost" for c in checks), "every challenge has a budget test"
+    for c in checks:
+        assert c["scen"] in SCENS, f"unknown scenario {c['scen']}"
+        m = c["metric"]
+        assert m in METRICS or (m.split(":")[0] in ("util", "reach") and m.split(":")[1] in KINDS), f"unknown metric {m}"
+        assert c["op"] in ("<=", ">=")
+        assert c["label"] and len(c["fix"]) > 20, f"{c['id']}: needs a label and a useful fix"
+
+    R = d["reference"]
+    check_design(R, "reference")
+    assert R["summary"] and len(R["decisions"]) >= 3 and len(R["tradeoffs"]) >= 2
+    ids = {n["id"] for n in R["nodes"]}
+    assert len(R["flow"]) >= 3 and all(f["node"] in ids and f["say"] for f in R["flow"]), "flow steps must name reference parts"
+    assert d.get("alt"), "at least one different design that also passes"
+    assert d.get("bad"), "at least one broken design that must fail"
+    for a in d["alt"]:
+        check_design(a, "alt " + a["name"])
+    for b in d["bad"]:
+        check_design(b, "bad " + b["name"])

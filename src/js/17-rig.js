@@ -112,8 +112,14 @@ const RigModel = {
         blobs.forEach(c=> send(c, servedR*.05/blobs.length, 0));
         rest.forEach(c=> send(c, servedR/rest.length, servedW/rest.length));
       } else if(k==='queue' || k==='kafka'){
-        /* consumers pull at their own pace; the backlog is a time effect handled by the lab that owns the queue */
-        ch.forEach(c=> send(c, servedR/ch.length, servedW/ch.length));
+        /* consumers pull at their own pace: they take at most what they can serve, shared by capacity, and the rest
+           waits in the queue (r.held) instead of failing. `backlog` (jobs already waiting) lets a caller that steps
+           through time drain an existing pile. The backlog itself is a time effect owned by that caller. */
+        const capOf = c=> info(c).cap, capC = ch.reduce((s, c)=> s + capOf(c), 0);
+        const want = r.served + (I.n.backlog || 0), fwd = Math.min(want, capC);
+        const fr = r.served ? servedR/r.served : 0;
+        r.held = want - fwd;
+        if(capC > 0) ch.forEach(c=>{ const w = capOf(c)/capC; send(c, fwd*fr*w, fwd*(1 - fr)*w); });
       } else {
         /* clients, DNS, firewalls, load balancers, gateways: pass everything on, split evenly */
         ch.forEach(c=> send(c, servedR/ch.length, servedW/ch.length));
