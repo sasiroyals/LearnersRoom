@@ -162,20 +162,20 @@ print(pair_sum([1, 3, 4, 6, 8, 11], 10))  #@call`,
   call: I=> `print(pair_sum(${pyList(I.nums)}, ${I.target}))`,
   trace(I, T){
     const a = I.nums, t = I.target; let lo = 0, hi = a.length - 1;
-    const V = (x={})=> Object.assign({a, lo, hi}, x);
+    const V = (x={})=> Object.assign({a, lo, hi, t}, x);
     T.s('init', 'Put one finger on the smallest number and one on the largest. The list is sorted, so moving a finger makes the sum smaller or bigger on purpose.', {lo, hi, target:t}, V());
     for(;;){
       const go = lo < hi;
       T.s('loop', go ? `The fingers have not met yet: ${hi - lo + 1} numbers are still in play.` : 'The fingers met. Every pair that could work was ruled out.', {lo, hi}, V());
       if(!go) break;
       const s = a[lo] + a[hi];
-      T.s('sum', `Add the two numbers under the fingers: ${a[lo]} + ${a[hi]} = <b>${s}</b>.`, {lo, hi, s}, V());
+      T.s('sum', `Add the two numbers under the fingers: ${a[lo]} + ${a[hi]} = <b>${s}</b>.`, {lo, hi, s}, V({s, fly:[{from:'c' + lo, to:'sum', text:String(a[lo])}, {from:'c' + hi, to:'sum', text:'+' + a[hi]}]}));
       T.op();
-      T.s('eq', s===t ? `${s} is the target.` : `${s} is not ${t}.`, {lo, hi, s}, V());
+      T.s('eq', s===t ? `${s} is the target.` : `${s} is not ${t}.`, {lo, hi, s}, V({s}));
       if(s===t){ T.s('found', `They add up to the target. Return the two boxes, <b>(${lo}, ${hi})</b>.`, {lo, hi, s}, V({found:1})); return `(${lo}, ${hi})`; }
       T.s('lt', s < t ? `${s} is too small. Only a bigger left number can help, so ${a[lo]} is ruled out.` : `${s} is too big. Only a smaller right number can help, so ${a[hi]} is ruled out.`, {lo, hi, s}, V());
-      if(s < t){ lo++; T.s('up', `The left finger steps right, to ${a[lo]}.`, {lo, hi, s}, V()); }
-      else { hi--; T.s('down', `The right finger steps left, to ${a[hi]}.`, {lo, hi, s}, V()); }
+      if(s < t){ lo++; T.s('up', `The left finger steps right, to ${a[lo]}.`, {lo, hi, s}, V({fly:[{from:'c' + (lo - 1), to:'c' + lo, text:'lo'}]})); }
+      else { hi--; T.s('down', `The right finger steps left, to ${a[hi]}.`, {lo, hi, s}, V({fly:[{from:'c' + (hi + 1), to:'c' + hi, text:'hi'}]})); }
     }
     T.s('none', 'No pair adds up to the target. Return None.', {lo, hi}, V());
     return 'None';
@@ -184,7 +184,7 @@ print(pair_sum([1, 3, 4, 6, 8, 11], 10))  #@call`,
     v.a.forEach((_, k)=>{ if(k < v.lo || k > v.hi) cls[k] = 'dim'; });
     alAdd(cls, v.lo, v.found ? 'found' : 'lo'); alPtr(ptr, v.lo, 'lo');
     if(v.hi!==v.lo){ alAdd(cls, v.hi, v.found ? 'found' : 'hi'); } alPtr(ptr, v.hi, 'hi');
-    return alCells(v.a, {cls, ptr}); },
+    return `<div class="sc-chips">${scChip('tgt', 'target', v.t)}${scChip('sum', 'sum', v.s==null ? '–' : v.s, v.s==null ? '' : v.s===v.t ? 'new' : '')}</div>` + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly); },
 });
 
 alDef({ id:'sliding-window', group:'Pointers and windows', title:'Sliding window',
@@ -301,26 +301,28 @@ def insertion_sort(nums):
 print(insertion_sort([5, 2, 9, 1, 5, 6]))  #@call`,
   call: I=> `print(insertion_sort(${pyList(I.nums)}))`,
   trace(I, T){
-    const a = [...I.nums];
+    /* ids follow each number as it moves, so the stage can glide it: lifted into the key slot, slid right, dropped in */
+    const a = [...I.nums], ids = a.map((_, k)=> k);
+    const V = x=> Object.assign({a:[...a], ids:[...ids]}, x);
     for(let i = 1; i < a.length; i++){
-      T.s('loop', `Everything left of box ${i} is already in order. Now place box ${i}.`, {i}, {a:[...a], sorted:i, i});
-      const key = a[i];
-      T.s('key', `Lift ${key} out of its box, so the box is free.`, {i, key}, {a:[...a], sorted:i, key, hole:i});
+      T.s('loop', `Everything left of box ${i} is already in order. Now place box ${i}.`, {i}, V({sorted:i, i}));
+      const key = a[i], kid = ids[i]; ids[i] = 'gap';
+      T.s('key', `Lift ${key} out of its box, so the box is free.`, {i, key}, V({sorted:i, key, kid, hole:i}));
       let j = i - 1;
-      T.s('j', `Look at its left neighbour.`, {i, key, j}, {a:[...a], sorted:i, key, hole:i, j});
+      T.s('j', `Look at its left neighbour.`, {i, key, j}, V({sorted:i, key, kid, hole:i, j}));
       for(;;){
         const c = j >= 0 && a[j] > key; if(j >= 0) T.op();
-        T.s('cmp', j < 0 ? 'We reached the start of the list.' : c ? `${a[j]} > ${key}: shift ${a[j]} one place right.` : `${a[j]} ≤ ${key}: stop here.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j + 1, j});
+        T.s('cmp', j < 0 ? 'We reached the start of the list.' : c ? `${a[j]} is bigger than ${key}, so it must move one box right.` : `${a[j]} is not bigger than ${key}. The gap is the right spot.`, {i, key, j}, V({sorted:i, key, kid, hole:j + 1, j}));
         if(!c) break;
-        a[j + 1] = a[j]; T.op('shift');
-        T.s('shift', `Slide ${a[j]} one box to the right to make room.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j, j});
+        a[j + 1] = a[j]; ids[j + 1] = ids[j]; ids[j] = 'gap'; T.op('shift');
+        T.s('shift', `Slide ${a[j]} one box to the right to make room.`, {i, key, j}, V({sorted:i, key, kid, hole:j, j}));
         j--;
-        T.s('dec', `Look one box further left.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j + 1, j});
+        T.s('dec', `Look one box further left.`, {i, key, j}, V({sorted:i, key, kid, hole:j + 1, j}));
       }
-      a[j + 1] = key;
-      T.s('place', `Drop ${key} into the gap at box ${j + 1}.`, {i, key, j}, {a:[...a], sorted:i + 1, placed:j + 1});
+      a[j + 1] = key; ids[j + 1] = kid;
+      T.s('place', `Drop ${key} into the gap at box ${j + 1}.`, {i, key, j}, V({sorted:i + 1, placed:j + 1}));
     }
-    T.s('ret', `Sorted. Return ${pyList(a)}.`, {nums:pyList(a)}, {a:[...a], sorted:a.length});
+    T.s('ret', `Sorted. Return ${pyList(a)}.`, {nums:pyList(a)}, V({sorted:a.length}));
     return pyList(a);
   },
   view(v){ const cls = {}, ptr = {};
@@ -328,7 +330,8 @@ print(insertion_sort([5, 2, 9, 1, 5, 6]))  #@call`,
     if(v.hole!=null){ alAdd(cls, v.hole, 'hole'); alPtr(ptr, v.hole, 'gap'); }
     if(v.j!=null && v.j >= 0) alPtr(ptr, v.j, 'j');
     if(v.placed!=null) alAdd(cls, v.placed, 'found');
-    return (v.key!=null ? `<p class="al-key">key <b>${v.key}</b></p>` : `<p class="al-key empty">key</p>`) + alCells(v.a, {cls, ptr}) + `<p class="al-legend"><span class="lg done"></span>sorted part <span class="lg hole"></span>free spot</p>`; },
+    const keys = v.ids.map(x=> x==='gap' ? 'gap' : 'e' + x), shown = v.a.map((x, k)=> v.ids[k]==='gap' ? '' : x);
+    return (v.key!=null ? `<p class="al-key">key <b class="sc-lift" data-k="e${v.kid}">${v.key}</b></p>` : `<p class="al-key empty">key</p>`) + alCells(shown, {cls, ptr, keys, label:'List: ' + v.a.join(', ')}) + `<p class="al-legend"><span class="lg done"></span>sorted part <span class="lg hole"></span>free spot</p>`; },
 });
 
 /* recursion: the call tree of fib(n), laid out by leaf order */
@@ -432,20 +435,20 @@ print(out)`,
   trace(I, T){
     const v = I.vals, n = v.length, dir = v.map(()=> 'r'); let prev = -1, cur = null, nxt = null;
     const nm = k => k==null ? '—' : k < 0 || k >= n ? 'None' : 'node ' + v[k];
-    const V = ()=> ({v, dir:[...dir], prev, cur, nxt});
+    const V = (x={})=> Object.assign({v, dir:[...dir], prev, cur, nxt}, x);
     const vars = ()=> ({prev:nm(prev), cur:nm(cur), nxt:nm(nxt)});
     T.s('call', `The list is built: ${v.join(' → ')} → None.`, {}, V());
     T.s('init', 'Nothing is reversed yet, so the new list is empty.', vars(), V());
-    cur = 0; T.s('cur', `cur = head, the node holding ${v[0]}.`, vars(), V());
+    cur = 0; T.s('cur', `Start at the head, the node holding ${v[0]}.`, vars(), V({fly:[{from:'L-1', to:'L0', text:'cur'}]}));
     for(;;){
-      T.s('loop', cur < n ? `cur is ${nm(cur)}, not None: keep going.` : 'cur is None: every pointer is flipped.', vars(), V());
+      T.s('loop', cur < n ? `There is still a node to turn round: ${nm(cur)}.` : 'We walked off the end. Every arrow is turned round.', vars(), V());
       if(cur >= n) break;
-      nxt = cur + 1; T.s('nxt', `Remember where ${nm(nxt)} is before we turn the arrow round, or the rest of the list is lost.`, vars(), V());
+      nxt = cur + 1; T.s('nxt', `Remember where ${nm(nxt)} is before we turn the arrow round, or the rest of the list is lost.`, vars(), V({fly:[{from:'L' + cur, to:'L' + nxt, text:'nxt'}]}));
       dir[cur] = 'l'; T.op(); T.s('flip', `Point ${v[cur]} back at ${prev < 0 ? 'None' : v[prev]}.`, vars(), V());
-      prev = cur; T.s('prev', `${nm(prev)} is now the front of the reversed part.`, vars(), V());
-      cur = nxt; T.s('adv', `Step forward to ${nm(cur)}.`, vars(), V());
+      const op = prev; prev = cur; T.s('prev', `${nm(prev)} is now the front of the reversed part.`, vars(), V({fly:[{from:'L' + op, to:'L' + prev, text:'prev'}]}));
+      cur = nxt; T.s('adv', `Step forward to ${nm(cur)}.`, vars(), V({fly:[{from:'L' + prev, to:'L' + cur, text:'cur', cls:'good'}]}));
     }
-    T.s('ret', `Return prev, ${nm(prev)}: the new head.`, vars(), V());
+    T.s('ret', `${nm(prev)} is the new head. Return it.`, vars(), V());
     const out = pyList([...v].reverse());
     T.s('call', `print shows <b>${out}</b>.`, {}, Object.assign(V(), {done:1}));
     return out;
@@ -461,12 +464,12 @@ print(out)`,
       const r = k >= 0 && k < n && s.dir[k]==='r', l = k + 1 < n && k + 1 >= 0 && s.dir[k + 1]==='l';
       return `<div class="ll-gap">${r ? wire('r', s.nxt===k + 1 && s.cur===k) : ''}${l ? wire('l', s.prev===k + 1) : ''}</div>`; };
     let h = `<div class="ll" style="--n:${n}" role="img" aria-label="Linked list: ${s.v.join(', ')}">`;
-    h += `<div class="ll-none"><span>None</span>${lab(-1)}</div>` + gap(-1);
+    h += `<div class="ll-none" data-k="L-1"><span>None</span>${lab(-1)}</div>` + gap(-1);
     for(let k = 0; k < n; k++){
-      h += `<div class="ll-node${s.cur===k ? ' cur' : ''}${s.dir[k]==='l' ? ' flipped' : ''}">${k===head ? '<span class="ll-head">head</span>' : ''}<div class="ll-box"><span class="ll-val">${s.v[k]}</span><span class="ll-nx" title="next"><i></i></span></div>${lab(k)}</div>`;
+      h += `<div data-k="L${k}" class="ll-node${s.cur===k ? ' cur' : ''}${s.dir[k]==='l' ? ' flipped' : ''}">${k===head ? '<span class="ll-head">head</span>' : ''}<div class="ll-box"><span class="ll-val">${s.v[k]}</span><span class="ll-nx" title="next"><i></i></span></div>${lab(k)}</div>`;
       h += gap(k);
     }
-    h += `<div class="ll-none"><span>None</span>${lab(n)}</div></div>`;
+    h += `<div class="ll-none" data-k="L${n}"><span>None</span>${lab(n)}</div></div>${scFly(s.fly)}`;
     h += `<p class="ll-key"><span><i class="r"></i>next points forward</span><span><i class="l"></i>next turned round</span><span>${s.dir.filter(d=> d==='l').length} of ${n} turned</span></p>`;
     return h;
   },
@@ -522,7 +525,7 @@ print(out)`,
   trace(I, T){
     const B = bstBuild(I.vals), N = B.nodes, out = [], stack = [], seenIds = [];
     let act = null;
-    const V = (x={})=> Object.assign({vals:I.vals, act, stack:[...stack], seen:[...seenIds]}, x);
+    const V = (x={})=> Object.assign({vals:I.vals, act, stack:[...stack], seen:[...seenIds], out:[...out]}, x);
     const vars = ()=> ({node: act==null ? 'None' : N[act].v, out:pyList(out), 'call stack': stack.map(id=> N[id].v).join(' → ') || 'empty'});
     T.s('call', 'Insert each value: smaller goes left, bigger or equal goes right. Then walk the tree in order.', {out:'[]'}, V());
     function go(id, side, parent){
@@ -530,11 +533,11 @@ print(out)`,
         T.s('base', `The ${side} child of ${N[parent].v} is None.`, vars(), V());
         T.s('baseret', 'Nothing there: return.', vars(), V()); act = was; return; }
       act = id; stack.push(id); T.g('depth', stack.length);
-      T.s('base', `At ${N[id].v}. Not None.`, vars(), V());
+      T.s('base', `Arrive at ${N[id].v}.`, vars(), V());
       T.s('left', `Before visiting ${N[id].v}, go all the way down its left side.`, vars(), V());
       go(N[id].l, 'left', id); act = id;
       out.push(N[id].v); seenIds.push(id); T.op();
-      T.s('visit', `Left side of ${N[id].v} done. Visit it: out = ${pyList(out)}.`, vars(), V());
+      T.s('visit', `Everything smaller, on the left of ${N[id].v}, is done. Write ${N[id].v} down next.`, vars(), V({fly:[{from:'n-' + id, to:'o' + (out.length - 1), text:String(N[id].v)}]}));
       T.s('right', `Now the right side of ${N[id].v}.`, vars(), V());
       go(N[id].r, 'right', id);
       stack.pop(); act = stack.length ? stack[stack.length - 1] : null;
@@ -549,7 +552,8 @@ print(out)`,
     const nodes = B.nodes.map(x=> ({id:x.id, x:10 + x.x*dx + dx/2, y:26 + x.d*dy, t:String(x.v)}));
     const edges = []; B.nodes.forEach(x=>{ if(x.l!=null) edges.push([x.id, x.l, v.stack.includes(x.l) ? 'on' : '']); if(x.r!=null) edges.push([x.id, x.r, v.stack.includes(x.r) ? 'on' : '']); });
     const st = {}; B.nodes.forEach(x=>{ st[x.id] = (x.id===v.act ? 'active' : v.stack.includes(x.id) ? 'wait' : 'idle') + (v.seen.includes(x.id) ? ' done' : ''); });
-    return alTreeSvg(nodes, edges, st, {w:W, h:H, label:'Binary search tree', max:Math.max(320, W*1.2)}) +
+    return alTreeSvg(nodes, edges, st, {w:W, h:H, label:'Binary search tree', max:Math.max(320, W*1.2), fx:'n-'}) +
+      `<p class="al-cap">written down, in order</p>` + (v.out.length ? alCells(v.out, {small:1, noIdx:1, keys:v.out.map((_, k)=> 'o' + k), label:'Visited: ' + v.out.join(', ')}) : '<p class="iw-empty">nothing yet</p>') + scFly(v.fly) +
       `<p class="al-legend"><span class="lg active"></span>current call <span class="lg wait"></span>on the call stack <span class="lg done"></span>visited</p>`;
   },
 });

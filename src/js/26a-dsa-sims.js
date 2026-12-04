@@ -388,7 +388,7 @@ print shortest_window(nums, target)          #@call`,
     for(hi = 0; hi < n; hi++){
       T.s('loop', `Stretch the window one box to the right.`, {lo, hi, total, best:fb()}, V({enter:hi}));
       total += a[hi]; T.op('upd');
-      T.s('grow', `Add ${a[hi]}: total = <b>${total}</b>.`, {lo, hi, total, best:fb()}, V({enter:hi}));
+      T.s('grow', `Add ${a[hi]} to the total: now <b>${total}</b>.`, {lo, hi, total, best:fb()}, V({enter:hi, fly:[{from:'c' + hi, to:'tot', text:'+' + a[hi]}]}));
       for(;;){
         const ok = total >= t;
         T.s('check', ok ? `${total} ≥ ${t}: this window works. Can a shorter one work too?` : `${total} < ${t}: not enough yet. Grow again.`, {lo, hi, total, best:fb()}, V({ok}));
@@ -396,7 +396,7 @@ print shortest_window(nums, target)          #@call`,
         const len = hi - lo + 1; if(len < best){ best = len; bl = lo; bh = hi; }
         T.s('best', `This window is ${len} long. The shortest so far is <b>${fb()}</b>.`, {lo, hi, total, best:fb()}, V({ok:1}));
         total -= a[lo]; T.op('upd');
-        T.s('shrink', `Drop ${a[lo]} from the left: total = ${total}.`, {lo, hi, total, best:fb()}, V({leave:lo}));
+        T.s('shrink', `Drop ${a[lo]} from the left. The total falls to ${total}.`, {lo, hi, total, best:fb()}, V({leave:lo, fly:[{from:'c' + lo, to:'tot', text:'−' + a[lo], cls:'out'}]}));
         lo++;
         T.s('move', `The left edge moves to box ${lo}. It never moves back, which is why this is fast.`, {lo, hi, total, best:fb()}, V());
       }
@@ -413,7 +413,7 @@ print shortest_window(nums, target)          #@call`,
     if(v.leave!=null) alAdd(cls, v.leave, 'leave');
     if(v.lo >= 0 && v.lo < v.a.length) alPtr(ptr, v.lo, 'lo');
     if(v.hi >= 0 && v.hi < v.a.length) alPtr(ptr, v.hi, 'hi');
-    return alCells(v.a, {cls, ptr}) + `<p class="ds-meter ${v.ok ? 'ok' : ''}">window sum <b>${v.total}</b> / target ${v.t}</p><p class="al-legend"><span class="lg win"></span>window <span class="lg bestw"></span>shortest so far</p>`; },
+    return `<div class="sc-chips">${scChip('tot', 'window sum', v.total, v.ok ? 'new' : '')}${scChip('tgt', 'needs at least', v.t)}</div>` + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly) + `<p class="ds-meter ${v.ok ? 'ok' : ''}">window sum <b>${v.total}</b> / target ${v.t}</p><p class="al-legend"><span class="lg win"></span>window <span class="lg bestw"></span>shortest so far</p>`; },
   gen:n=> ({nums: dsRand(n, 1, 20), target: 10*Math.max(1, Math.floor(Math.sqrt(n)))}),
   count:I=> { let total = 0, lo = 0, c = 0; for(let hi = 0; hi < I.nums.length; hi++){ total += I.nums[hi]; c++; while(total >= I.target){ total -= I.nums[lo]; lo++; c++; } } return {upd:c}; },
 });
@@ -618,21 +618,21 @@ print pair_brute(nums, target)                  #@call`,
   trace(I, T){
     const a = I.nums, t = I.target, n = a.length;
     for(let i = 0; i < n; i++){
-      T.s('outer', `Pick ${a[i]} and try it with every number after it.`, {i}, {a, i, j:-1});
+      T.s('outer', `Pick ${a[i]} and try it with every number after it.`, {i}, {a, i, j:-1, t});
       for(let j = i + 1; j < n; j++){
-        T.s('inner', `Try ${a[i]} with ${a[j]}.`, {i, j}, {a, i, j});
+        T.s('inner', `Try ${a[i]} with ${a[j]}.`, {i, j}, {a, i, j, t});
         T.op('cmp'); const ok = a[i] + a[j]===t;
-        T.s('cmp', `${a[i]} + ${a[j]} = ${a[i] + a[j]}${ok ? ` = ${t}` : `, not ${t}`}.`, {i, j}, {a, i, j, ok});
-        if(ok){ T.s('found', `They add up to the target. Return boxes <b>[${i}, ${j}]</b>.`, {i, j}, {a, i, j, ok:1}); return pyList([i, j]); }
+        T.s('cmp', `${a[i]} + ${a[j]} = ${a[i] + a[j]}${ok ? `, the target` : `, not ${t}`}.`, {i, j}, {a, i, j, ok, t, s:a[i] + a[j], fly:[{from:'c' + i, to:'sum', text:String(a[i])}, {from:'c' + j, to:'sum', text:'+' + a[j]}]});
+        if(ok){ T.s('found', `They add up to the target. Return boxes <b>[${i}, ${j}]</b>.`, {i, j}, {a, i, j, ok:1, t, s:t}); return pyList([i, j]); }
       }
     }
-    T.s('none', 'Every pair was checked. Return None.', {}, {a, i:-1, j:-1});
+    T.s('none', 'Every pair was checked. Return None.', {}, {a, i:-1, j:-1, t});
     return 'None';
   },
   view(v){ const cls = {}, ptr = {};
     if(v.i >= 0){ alAdd(cls, v.i, v.ok ? 'found' : 'lo'); alPtr(ptr, v.i, 'i'); }
     if(v.j >= 0){ alAdd(cls, v.j, v.ok ? 'found' : 'cur'); alPtr(ptr, v.j, 'j'); }
-    return alCells(v.a, {cls, ptr}); },
+    return `<div class="sc-chips">${scChip('sum', 'sum', v.s==null ? '–' : v.s, v.ok ? 'new' : '')}${scChip('tgt', 'target', v.t)}</div>` + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly); },
   gen:(n, kind)=> { const a = dsShuffle(dsRange(n).map(x=> x*2)); return {nums:a, target: kind==='worst' ? -1 : a[n - 2] + a[n - 1]}; },
   count:I=> { const a = I.nums; let c = 0; for(let i = 0; i < a.length; i++) for(let j = i + 1; j < a.length; j++){ c++; if(a[i] + a[j]===I.target) return {cmp:c}; } return {cmp:c}; },
 });
@@ -737,7 +737,7 @@ build the table; print contains(find), remove(del), contains(del)   #@call`,
     for(const k of I.keys){
       T.s('loop', `Insert key <b>${k}</b>. It enters the hash function.`, {k}, V({op:'insert', k}));
       const b = k % m; T.op('hash');
-      T.s('hash', `${sayB(k, b)}. The remainder is the bucket: key ${k} belongs in bucket ${b}.`, {k, b}, V({op:'insert', k, b}));
+      T.s('hash', `${sayB(k, b)}. The remainder is the bucket: key ${k} belongs in bucket ${b}.`, {k, b}, V({op:'insert', k, b, fly:[{from:'hfn', to:'hb' + b, text:'→ ' + b}]}));
       const coll = tb[b].length > 0, r = scan(k, b);
       T.s('scan', r.hit ? `${k} is already in bucket ${b}, and a key is stored only once.` : coll ? `<b>Collision.</b> Bucket ${b} already holds ${tb[b].join(', ')}: different keys, same remainder. Checked ${r.n} key${r.n > 1 ? 's' : ''}; ${k} is not one of them.` : `Bucket ${b} is empty, so ${k} cannot be there yet.`, {k, b}, V({op:'insert', k, b, scan:r.n, hit:r.hit, coll}));
       if(!r.hit){ tb[b].push(k); T.op('put'); T.s('put', coll ? `Chain ${k} after the keys already in bucket ${b}. That is separate chaining: a collision makes the chain longer, nothing is lost.` : `${k} goes into bucket ${b}.`, {k, b}, V({op:'insert', b, put:k, coll})); }
@@ -746,13 +746,13 @@ build the table; print contains(find), remove(del), contains(del)   #@call`,
     T.s('ret', `${tb.reduce((s, c)=> s + c.length, 0)} keys in ${m} buckets. Longest chain: <b>${longest}</b>. Any lookup will check at most that many keys.`, {}, V());
     T.s('call', `Look up ${I.find}.`, {k:I.find}, V({op:'find', k:I.find}));
     const look = k=>{ const b = k % m; T.op('hash');
-      T.s('lhash', `${sayB(k, b)}. Only bucket ${b} can hold ${k}, so no other bucket is opened.`, {k, b}, V({op:'find', k, b}));
+      T.s('lhash', `${sayB(k, b)}. Only bucket ${b} can hold ${k}, so no other bucket is opened.`, {k, b}, V({op:'find', k, b, fly:[{from:'hfn', to:'hb' + b, text:'→ ' + b}]}));
       const r = scan(k, b);
       T.s('lscan', r.hit ? `Found ${k} after ${r.n} comparison${r.n > 1 ? 's' : ''}. <b>True</b>.` : `Checked the ${r.n} key${r.n===1 ? '' : 's'} in bucket ${b}: ${k} is not there. <b>False</b>.`, {k, b}, V({op:'find', k, b, scan:r.n, hit:r.hit, done:1}));
       outs.push(r.hit ? 'True' : 'False'); };
     look(I.find);
     const d = I.del, db = d % m; T.op('hash');
-    T.s('dhash', `Delete ${d}: ${sayB(d, db)}. Deleting starts exactly like looking up.`, {k:d, b:db}, V({op:'delete', k:d, b:db}));
+    T.s('dhash', `Delete ${d}: ${sayB(d, db)}. Deleting starts exactly like looking up.`, {k:d, b:db}, V({op:'delete', k:d, b:db, fly:[{from:'hfn', to:'hb' + db, text:'→ ' + db}]}));
     const r = scan(d, db);
     T.s('dscan', r.hit ? `${d} is in bucket ${db} (${r.n} comparison${r.n > 1 ? 's' : ''}).` : `${d} is not in bucket ${db}, so there is nothing to delete.`, {k:d, b:db}, V({op:'delete', k:d, b:db, scan:r.n, hit:r.hit}));
     if(r.hit){ tb[db].splice(tb[db].indexOf(d), 1); T.op('write');
@@ -769,16 +769,16 @@ build the table; print contains(find), remove(del), contains(del)   #@call`,
       <span class="ht-op">${op}</span>
       <div class="ht-in">${v.k!=null && v.put==null ? `<span class="ht-key"${v.gone==null ? ` data-k="key${v.k}"` : ''}>${v.k}</span>` : '<span class="ht-key ghost"></span>'}</div>
       <svg class="ht-arrow" viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h32M28 2l6 4-6 4"/></svg>
-      <div class="ht-fn"><span class="ht-fnl">hash</span>${v.k!=null ? `<span class="ht-sum"><b>${v.k}</b> mod ${v.m}</span>${v.b!=null ? `<span class="ht-rem">${v.k} = ${Math.floor(v.k/v.m)} × ${v.m} + <b>${v.b}</b></span>` : ''}` : `<span class="ht-sum">key mod ${v.m}</span>`}</div>
+      <div class="ht-fn" data-k="hfn"><span class="ht-fnl">hash</span>${v.k!=null ? `<span class="ht-sum"><b>${v.k}</b> mod ${v.m}</span>${v.b!=null ? `<span class="ht-rem">${v.k} = ${Math.floor(v.k/v.m)} × ${v.m} + <b>${v.b}</b></span>` : ''}` : `<span class="ht-sum">key mod ${v.m}</span>`}</div>
       <svg class="ht-arrow" viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h32M28 2l6 4-6 4"/></svg>
       <div class="ht-out">${v.b!=null ? `bucket <b>${v.b}</b>` : 'bucket ?'}</div></div>`;
     const cols = v.tb.map((c, b)=>{ const on = v.b===b;
       const keys = c.map((x, i)=>{ const seen = on && v.scan!=null && i < v.scan, hit = on && v.hit && x===v.k;
         return `${i ? '<i class="ht-link" aria-hidden="true"></i>' : ''}<span class="ht-key${hit ? ' hit' : seen ? ' seen' : ''}${v.put===x && on ? ' new' : ''}" data-k="key${x}">${x}</span>`; }).join('');
-      return `<div class="ht-col${on ? ' on' : ''}${on && v.coll ? ' coll' : ''}"><div class="ht-b"><span class="tnum">${b}</span></div><div class="ht-chain">${keys}${v.gone!=null && on ? `<span class="ht-key gone">${v.gone}</span>` : ''}${!c.length && !(v.gone!=null && on) ? '<em>empty</em>' : ''}</div>${on && v.coll ? '<span class="ht-tag">collision</span>' : ''}</div>`; }).join('');
+      return `<div class="ht-col${on ? ' on' : ''}${on && v.coll ? ' coll' : ''}"><div class="ht-b" data-k="hb${b}"><span class="tnum">${b}</span></div><div class="ht-chain">${keys}${v.gone!=null && on ? `<span class="ht-key gone">${v.gone}</span>` : ''}${!c.length && !(v.gone!=null && on) ? '<em>empty</em>' : ''}</div>${on && v.coll ? '<span class="ht-tag">collision</span>' : ''}</div>`; }).join('');
     const longest = Math.max(...v.tb.map(c=> c.length));
     return `<div class="ht" role="img" aria-label="Hash table with ${v.m} buckets">${mach}<div class="ht-tray" style="--m:${v.m}">${cols}</div>
-      <p class="ht-stats"><span>keys <b class="tnum">${v.n}</b></span><span>buckets <b class="tnum">${v.m}</b></span><span>load n / m <b class="tnum">${(v.n/v.m).toFixed(2)}</b></span><span>longest chain <b class="tnum">${longest}</b></span>${v.scan!=null ? `<span class="on">keys compared in this bucket <b class="tnum">${v.scan}</b></span>` : ''}</p></div>`;
+      <p class="ht-stats"><span>keys <b class="tnum">${v.n}</b></span><span>buckets <b class="tnum">${v.m}</b></span><span>load n / m <b class="tnum">${(v.n/v.m).toFixed(2)}</b></span><span>longest chain <b class="tnum">${longest}</b></span>${v.scan!=null ? `<span class="on">keys compared in this bucket <b class="tnum">${v.scan}</b></span>` : ''}</p></div>${scFly(v.fly)}`;
   },
   gen:(n, kind)=> ({keys: kind==='worst' ? dsRange(n).map(x=> x*64) : dsShuffle(dsRange(n)), m: kind==='worst' ? 64 : Math.max(2, n), find: kind==='worst' ? 64*n : n - 1, del: kind==='worst' ? 64*(n - 1) : 0}),
   count:I=> { const m = I.m, tb = Array.from({length:m}, ()=> []), c = {cmp:0, hash:0, put:0};
@@ -972,18 +972,18 @@ print linear_search(nums, target)     #@call`,
   trace(I, T){
     const a = I.nums, t = I.target;
     for(let i = 0; i < a.length; i++){
-      T.s('loop', `Look in box ${i}.`, {i, target:t}, {a, i});
+      T.s('loop', `Look in box ${i}.`, {i, target:t}, {a, i, t});
       T.op('cmp'); const eq = a[i]===t;
-      T.s('cmp', eq ? `Box ${i} holds ${t}. Found it.` : `Box ${i} holds ${a[i]}, not ${t}. Move on.`, {i, target:t}, {a, i, eq});
-      if(eq){ T.s('found', `Return <b>${i}</b> after ${i + 1} comparison${i ? 's' : ''}.`, {i}, {a, i, found:1}); return String(i); }
+      T.s('cmp', eq ? `Box ${i} holds ${t}. Found it.` : `Box ${i} holds ${a[i]}, not ${t}. Move on.`, {i, target:t}, {a, i, eq, t, fly:[{from:'tgt', to:'c' + i, text:String(t), cls:eq ? 'good' : 'out'}]});
+      if(eq){ T.s('found', `Return <b>${i}</b> after ${i + 1} comparison${i ? 's' : ''}.`, {i}, {a, i, found:1, t}); return String(i); }
     }
-    T.s('none', `Checked all ${a.length}. Return <b>-1</b>.`, {}, {a, i:a.length});
+    T.s('none', `Checked all ${a.length}. Return <b>-1</b>.`, {}, {a, i:a.length, t});
     return '-1';
   },
   view(v){ const cls = {}, ptr = {};
     v.a.forEach((_, k)=>{ if(k < v.i) cls[k] = 'dim'; });
     if(v.i < v.a.length){ alAdd(cls, v.i, v.found ? 'found' : 'cur'); alPtr(ptr, v.i, 'i'); }
-    return alCells(v.a, {cls, ptr}); },
+    return `<div class="sc-chips">${scChip('tgt', 'looking for', v.t)}</div>` + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly); },
   gen:(n, kind)=> { const a = dsRange(n).map(x=> x*2); return {nums:a, target: kind==='worst' ? -1 : kind==='best' ? 0 : a[Math.floor(Math.random()*n)]}; },
   count:I=> { const i = I.nums.indexOf(I.target); return {cmp: i < 0 ? I.nums.length : i + 1}; },
 });
@@ -1341,7 +1341,7 @@ print merge_sort(nums)                        #@call`,
     function sort(id){
       depth++; T.op('call'); T.g('depth', depth); st[id] = 'active';
       const x = N[id], len = x.hi - x.lo;
-      T.s('base', `merge_sort(${nm(id)}): ${len} value${len === 1 ? '' : 's'}.`, {nums:nm(id), depth}, V({cur:id}));
+      T.s('base', `Sort ${nm(id)}: ${len} value${len === 1 ? '' : 's'}.`, {nums:nm(id), depth}, V({cur:id}));
       if(len <= 1){ st[id] = 'done'; T.s('baseret', 'One value (or none) is already sorted. Return it.', {nums:nm(id)}, V({cur:id})); depth--; return; }
       const mid = Math.floor(len/2);
       T.s('split', `Cut it in the middle: ${mid} on the left, ${len - mid} on the right.`, {mid}, V({cur:id}));
@@ -1360,13 +1360,13 @@ print merge_sort(nums)                        #@call`,
         if(!go) break;
         T.op('cmp'); const le = L[i] <= R[j];
         T.s('cmp', le ? `${L[i]} ≤ ${R[j]}: take from the left.` : `${L[i]} > ${R[j]}: take from the right.`, mv(), MV({pick: le ? 'L' : 'R'}));
-        if(le){ out.push(L[i++]); T.op('write'); T.s('takel', `Take ${out[out.length - 1]} from the left. The merged list is now ${pyList(out)}.`, mv(), MV()); }
-        else { out.push(R[j++]); T.op('write'); T.s('taker', `Take ${out[out.length - 1]} from the right. The merged list is now ${pyList(out)}.`, mv(), MV()); }
+        if(le){ out.push(L[i++]); T.op('write'); T.s('takel', `Take ${out[out.length - 1]} from the left. The merged list is now ${pyList(out)}.`, mv(), MV({fly:[{from:`m${x.kids[0]}-${i - 1}`, to:`m${id}-${out.length - 1}`, text:String(out[out.length - 1])}]})); }
+        else { out.push(R[j++]); T.op('write'); T.s('taker', `Take ${out[out.length - 1]} from the right. The merged list is now ${pyList(out)}.`, mv(), MV({fly:[{from:`m${x.kids[1]}-${j - 1}`, to:`m${id}-${out.length - 1}`, text:String(out[out.length - 1])}]})); }
       }
-      const rest = [...L.slice(i), ...R.slice(j)]; rest.forEach(v=>{ out.push(v); T.op('write'); });
-      T.s('rest', rest.length ? `Copy the leftovers ${pyList(rest)}: they are already in order.` : 'Nothing left over.', mv(), MV());
+      const rest = [...L.slice(i), ...R.slice(j)], o0 = out.length, from = i < L.length ? [x.kids[0], i] : [x.kids[1], j]; rest.forEach(v=>{ out.push(v); T.op('write'); });
+      T.s('rest', rest.length ? `Copy the leftovers ${pyList(rest)}: they are already in order.` : 'Nothing left over.', mv(), MV({fly:rest.map((r, k)=> ({from:`m${from[0]}-${from[1] + k}`, to:`m${id}-${o0 + k}`, text:String(r)}))}));
       val[id] = out; st[id] = 'done'; T.g('aux', n);
-      T.s('ret', `Return ${nm(id)}.`, {out:nm(id)}, V({cur:id}));
+      T.s('ret', `This part is sorted: ${nm(id)}. Hand it back up.`, {out:nm(id)}, V({cur:id}));
       depth--;
     }
     sort(0);
@@ -1386,11 +1386,11 @@ print merge_sort(nums)                        #@call`,
         if(v.L===x.id && k===v.i) c = ' ptr'; if(v.R===x.id && k===v.j) c = ' ptr';
         if((v.L===x.id && k < v.i) || (v.R===x.id && k < v.j)) c = ' used';
         if(v.pick && ((v.pick==='L' && v.L===x.id && k===v.i) || (v.pick==='R' && v.R===x.id && k===v.j))) c = ' pick';
-        s += `<rect class="ds-c${has ? '' : ' empty'}${c}" x="${vx}" y="${y}" width="${cw}" height="${cw}" rx="5"/>` + (has ? `<text class="ds-ct" x="${vx + cw/2}" y="${y + cw/2 + 4}">${show[k]}</text>` : '');
+        s += `<rect data-fx="m${x.id}-${k}" class="ds-c${has ? '' : ' empty'}${c}" x="${vx}" y="${y}" width="${cw}" height="${cw}" rx="5"/>` + (has ? `<text class="ds-ct" x="${vx + cw/2}" y="${y + cw/2 + 4}">${show[k]}</text>` : '');
       }
       s += `</g>`;
     });
-    return s + `</svg><p class="al-legend"><span class="lg active"></span>working <span class="lg wait"></span>waiting on its halves <span class="lg done"></span>sorted</p>`;
+    return s + `</svg>${scFly(v.fly)}<p class="al-legend"><span class="lg active"></span>working <span class="lg wait"></span>waiting on its halves <span class="lg done"></span>sorted</p>`;
   },
   gen:(n, kind)=> ({nums: kind==='best' ? dsRange(n) : kind==='worst' ? dsRange(n).reverse() : dsRand(n, 0, 999)}),
   count:I=> { const c = {call:0, depth:0, cmp:0, write:0, aux:0}; let d = 0;
