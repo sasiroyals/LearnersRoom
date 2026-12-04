@@ -3389,6 +3389,43 @@ details.ix-t.no{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
   .ds-sub .lr-crumb{display:none}
 }
 @media (prefers-reduced-motion:reduce){.ix-spin{animation:none}}
+/* ===== System Design lesson canvases in the home page's live-system look =====
+   The step-by-step simulation, the final architecture step and the live traffic playground draw the same flat
+   parts (rig glyphs), grid, curved wires and ember packets as the home page hero. */
+.sd-stage{background-color:var(--canvas);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;background-position:-1px -1px;border-radius:inherit}
+path.sd-pipe,path.sd-edge,path.sd-flow{fill:none}
+.sd-edge,.sd-edge.used,.sd-edge.on{stroke:var(--line-2);stroke-width:1.25}
+.sd-pipe{stroke:var(--ink);stroke-opacity:0;stroke-width:4;stroke-linecap:round}
+.sd-pipe.used{stroke:var(--ink);stroke-opacity:.16}
+.sd-pipe.on{stroke:var(--sig);stroke-opacity:.22;stroke-width:6}
+.sd-pipe.cut{stroke:var(--bad);stroke-opacity:.2}
+.sd-pipe.faint{stroke-opacity:0}
+.sd-flow{stroke:var(--sig);stroke-width:2;stroke-dasharray:5 6}
+.sd-ahd{fill:var(--sig)}
+.sd-dot.rig-pkt,.pl-dot.rig-pkt{fill:var(--sig);stroke:none}
+.pl-dot.rig-pkt.bad{fill:var(--bad)}
+.sd-lbl{font:500 13px var(--f-body);fill:var(--ink);paint-order:stroke;stroke:var(--canvas);stroke-width:4px;stroke-linejoin:round}
+.sd-box{fill:transparent;stroke:transparent;stroke-width:1.5}
+.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:transparent}
+.sd-node:focus-visible .sd-box{stroke:var(--ref)}
+.sd-node.hot .sd-box{fill:color-mix(in srgb,var(--sig) 10%,transparent);stroke:color-mix(in srgb,var(--sig) 50%,transparent)}
+.sd-node.hot .sd-top{transform:translateY(-2px)}
+.sd-node:hover .sd-top,.sd-node:focus-visible .sd-top{transform:none}
+.sd-node.hot .led{fill:var(--sig);animation:rig-blink .5s steps(2,end) infinite}
+.sd-node.hot .gear{transform-box:fill-box;transform-origin:center;animation:rig-spin 3s linear infinite}
+.sd-node.sel .sd-box{stroke:var(--ref);stroke-dasharray:4 3}
+.sd-node.sel .sd-lbl{text-decoration:none;fill:var(--ref)}
+.sd-node.down .rig-g{opacity:.3}
+.sd-node.ar-new .sd-box{fill:var(--ref-soft);stroke:var(--ref);stroke-width:1.5}
+.sd-node.pl-warm .sd-box{fill:color-mix(in srgb,var(--warn) 10%,transparent);stroke:color-mix(in srgb,var(--warn) 55%,transparent);stroke-width:1.5}
+.sd-node.pl-over .sd-box,.sd-node.pl-dead .sd-box{fill:color-mix(in srgb,var(--bad) 13%,transparent);stroke:color-mix(in srgb,var(--bad) 60%,transparent);stroke-width:1.5}
+.sd-node.pl-over .led{fill:var(--bad);animation:rig-blink .5s steps(2,end) infinite}
+.sd-node.pl-over .sd-top{animation:none}.sd-node.pl-over .rig-g{animation:pl-shake .35s linear infinite}
+.sd-node.pl-warm .led{fill:var(--sig)}
+.sd-node.pl-dead .rig-g{opacity:.3}
+.sd-node.pl-sel .sd-box{stroke:var(--ref);stroke-width:1.5;stroke-dasharray:4 3}
+.sd-cico svg .rig-n{cursor:inherit}
+@media (prefers-reduced-motion: reduce){.sd-node.hot .led,.sd-node.hot .gear,.sd-node.pl-over .led,.sd-node.pl-over .rig-g{animation:none}}
 </style>
 </head>
 <body>
@@ -6475,21 +6512,32 @@ function sdWrap(t, max=12){
   for(let i=1;i<w.length;i++){ const a = w.slice(0,i).join(' '), b = w.slice(i).join(' '), m = Math.max(a.length, b.length); if(!best || m<best[2]) best = [a,b,m]; }
   return best ? [best[0], best[1]] : [t];
 }
-const SD_ART_S = 66;   /* drawn size of the object, in canvas units */
-/* What sits on top of a node's floor spot: its object and its name. */
+const SD_ART_S = 66;   /* drawn size of the object, in canvas units (the old 3D art; the lesson canvases now use the rig glyphs) */
+/* Lesson canvases use the same flat parts as the home page's live system (17-rig.js): one rig glyph per kind,
+   its name underneath. */
+const SD_RIG = {client:'client', dns:'dns', lb:'lb', gateway:'gateway', service:'app', worker:'worker', cache:'cache', db:'sql', queue:'queue', stream:'kafka', store:'blob', cdn:'cdn', search:'search', ext:'ext'};
+const SD_RIG_EXTRA = {
+  search:{tint:'#6D4FC2', g:`<rect class="b" x="-27" y="-22" width="50" height="44" rx="5"/><path class="l" d="M-21 -12h14M-21 -4h10M-21 4h12M-21 12h8"/><circle class="k" cx="8" cy="-3" r="12"/><circle class="sc" cx="8" cy="-3" r="7"/><path class="k" d="M15 6l4-3 10 10-4 3z"/>`},
+  ext:{tint:'#5B6B82', g:`<path class="b" d="M-22 16H20a11 11 0 0 0 3-21.5A15 15 0 0 0-5-12a11 11 0 0 0-17 8A10 10 0 0 0-22 16z"/><path class="k2" d="M-14 10H14a6 6 0 0 0 1-11.5A9 9 0 0 0-3-5a7 7 0 0 0-11 5A5 5 0 0 0-14 10z"/><path class="l w" d="M-6 8l10-10M-1-2h5v5"/>`},
+};
+function sdRigTint(kind){ const r = SD_RIG[kind] || 'app'; return SD_RIG_EXTRA[r] ? SD_RIG_EXTRA[r].tint : RIG_KINDS[r].tint; }
+function sdGlyph(kind){ const r = SD_RIG[kind] || 'app';
+  if(SD_RIG_EXTRA[r]) return SD_RIG_EXTRA[r].g;
+  if(r==='queue') return RIG_GLYPH.queue.replace('<g class="slots"></g>', '<g class="slots">' + Array.from({length:7}, (_, i)=>`<rect class="${i<4?'k':'sc'}" x="${-24+i*6.4}" y="-8" width="5" height="16" rx="1.2"/>`).join('') + '</g>');
+  return RIG_GLYPH[r]; }
+/* a small picture of a kind of part, for lists */
+function sdIcon(kind){ return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-hidden="true"><g class="rig-n" style="--k:${sdRigTint(kind)}">${sdGlyph(kind)}</g></svg>`; }
+/* What sits at a node's spot: the part and its name. */
 function sdFace(n){
-  const x = n.x-NW/2, S = SD_ART_S, tx = x + S + 6;
-  const ls = sdWrap(n.label), kind = esc(SD_KIND[n.kind]||n.kind), lh = 16, h = ls.length*lh + 14, y0 = n.y - h/2 + 12;
   return sdShape(n)
-    + `<g class="sd-art" transform="translate(${x},${n.y-S/2}) scale(${S/64})">${SD_ART[n.kind]||SD_ART.service}</g>`
-    + `<text class="sd-lbl" x="${tx}" y="${y0}">${ls.map((l,i)=>`<tspan x="${tx}" dy="${i?lh:0}">${esc(l)}</tspan>`).join('')}</text>`
-    + `<text class="sd-kind" x="${tx}" y="${y0 + (ls.length-1)*lh + 16}">${kind}</text>`;
+    + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g">${sdGlyph(n.kind)}</g></g>`
+    + `<text class="sd-lbl" x="${n.x}" y="${n.y+47}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`;
 }
 /* Squeeze any line that is still wider than the space beside the object. */
 function sdFit(root){
   if(!root) return;
-  const room = NW - SD_ART_S - 8;
-  root.querySelectorAll('.sd-node .sd-lbl tspan, .sd-node .sd-kind').forEach(el=>{
+  const room = 176;
+  root.querySelectorAll('.sd-node .sd-lbl tspan').forEach(el=>{
     try{ if(el.getComputedTextLength() > room){ el.setAttribute('textLength', room); el.setAttribute('lengthAdjust','spacingAndGlyphs'); } }catch(e){}
   });
 }
@@ -6547,7 +6595,7 @@ function sdConceptList(){
       const cs = SD_CONCEPT_CATALOG.filter(c=>c.stage===st.id); if(!cs.length) return '';
       return `<div class="sd-stage-h"><span class="sd-stage-n">${si+1}</span><div><h2>${esc(st.title)}</h2><p>${esc(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
         const C = SD_CONCEPTS[c.id], num = SD_CONCEPT_CATALOG.indexOf(c)+1, kind = C && C.icon || (C && C.node && C.node[1] ? C.node[1].kind : 'service');
-        return `<li><button class="pset-row sd-row sd-crow" data-sd="${c.id}" ${C?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${C ? `<svg class="sd-art" viewBox="0 0 64 64">${SD_ART[kind]||SD_ART.service}</svg>` : ''}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${C?'':'soon'}">${C ? `${C.sim.length} chapters` : 'Soon'}</span></button></li>`;
+        return `<li><button class="pset-row sd-row sd-crow" data-sd="${c.id}" ${C?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${C ? sdIcon(kind) : ''}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${C?'':'soon'}">${C ? `${C.sim.length} chapters` : 'Soon'}</span></button></li>`;
       }).join('') + `</ul></div>`;
     }).join('');
 }
@@ -6794,16 +6842,18 @@ function sdClip(a, b){
 
 /* The node's spot on the floor, under the object: invisible until the node is busy, selected or in trouble,
    then it lights up in the node's colour. */
-function sdShape(n){
-  const x = n.x-NW/2, y = n.y-NH/2;
-  return `<ellipse class="sd-box" cx="${x+SD_ART_S/2+2}" cy="${n.y+SD_ART_S/2-2}" rx="${SD_ART_S/2+8}" ry="10"/>`;
-}
+function sdShape(n){ return `<ellipse class="sd-box" cx="${n.x}" cy="${n.y+6}" rx="50" ry="44"/>`; }
 
 /* A soft shadow on the floor under the object, and a clear rectangle over the whole node that keeps it easy to click
    (it stays still while the object lifts or shakes). */
-function sdBlock(n){
-  const x = n.x-NW/2;
-  return `<rect class="sd-hit" x="${x-12}" y="${n.y-NH/2-10}" width="${NW+24}" height="${NH+20}"/><ellipse class="sd-shp" cx="${x+SD_ART_S/2+2}" cy="${n.y+SD_ART_S/2-2}" rx="${SD_ART_S/2-2}" ry="6"/>`;
+function sdBlock(n){ return `<rect class="sd-hit" x="${n.x-60}" y="${n.y-40}" width="120" height="96"/>`; }
+/* The wire between two parts: the same curve as the home page's live system. at(t) is a point along it. */
+function sdWire(A, B){
+  const dx = B.x - A.x, dy = B.y - A.y; let P;
+  if(Math.abs(dx) >= Math.abs(dy)*.6){ const s = Math.sign(dx)||1, x1 = A.x + s*42, x2 = B.x - s*42, mx = (x1+x2)/2; P = [[x1,A.y],[mx,A.y],[mx,B.y],[x2,B.y]]; }
+  else { const s = Math.sign(dy)||1, y1 = A.y + (s>0 ? 60 : -34), y2 = B.y + (s>0 ? -34 : 60), my = (y1+y2)/2; P = [[A.x,y1],[A.x,my],[B.x,my],[B.x,y2]]; }
+  const at = t=>{ const u = 1-t, a = u*u*u, b = 3*u*u*t, c = 3*u*t*t, d = t*t*t; return {x:a*P[0][0]+b*P[1][0]+c*P[2][0]+d*P[3][0], y:a*P[0][1]+b*P[1][1]+c*P[2][1]+d*P[3][1]}; };
+  return {d:`M${P[0]}C${P[1]} ${P[2]} ${P[3]}`, at};
 }
 function sdDraw(S, st, animate){
   const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), ghost = sdIsC() && !sd.full && !end, prev = sd.k ? sdState(S, sd.k-1).shown : shown;
@@ -6819,10 +6869,10 @@ function sdDraw(S, st, animate){
     const key = sdKey(a,b), isCut = cut.has(key);
     const idle = !both || !sd.full && !end && !isCut && !used.has(key) && key!==activeEdge;
     if(idle && !ghost) return;
-    const A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A);
+    const w = sdWire(N[a], N[b]);
     const cls = idle || !both ? 'faint' : isCut ? 'cut' : key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
-    h += `<line class="sd-pipe ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
-    if(isCut){ const mx = (p.x+q.x)/2, my = (p.y+q.y)/2; h += `<g class="sd-break" transform="translate(${mx},${my})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
+    h += `<path class="sd-pipe ${cls}" d="${w.d}"/><path class="sd-edge ${cls}" d="${w.d}"/>`;
+    if(isCut){ const m = w.at(.5); h += `<g class="sd-break" transform="translate(${m.x},${m.y})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
   });
   P.node.forEach(n=>{
     if(!shown.has(n.id) && !ghost) return;
@@ -6834,29 +6884,28 @@ function sdDraw(S, st, animate){
   P.node.forEach(n=>{
     if(!shown.has(n.id) || !data[n.id]) return;
     const lines = String(data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8;
-    const y = n.y+NH/2+SD_DEPTH+(n.kind==='db'?2:5);
+    const y = n.y+56;
     h += `<g class="sd-data${changed.has(n.id)?' fresh':''}"><rect x="${n.x-w/2}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${n.x}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
   });
   /* the message of the current step: a packet on the edge, or a note under a box that is working */
   if(st){
     const A = N[st.from], B = st.to ? N[st.to] : null;
     if(B && st.from!==st.to){
-      const p = sdClip(A,B), q = sdClip(B,A);
-      h += `<line class="sd-flow" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" marker-end="url(#sd-ah)"/>`;
-      const mx = (p.x+q.x)/2, my = (p.y+q.y)/2, vert = Math.abs(q.x-p.x) < Math.abs(q.y-p.y);
-      h += `<g class="sd-work" id="sd-chip" transform="translate(${animate?p.x:mx},${animate?p.y:my})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
-      if(animate) h += `<circle class="sd-dot" id="sd-pkt" r="9" cx="${p.x}" cy="${p.y}" fill="url(#sd-orb)"/>`;
-      fly = [p, q];
+      const w = sdWire(A, B), p = w.at(0), m = w.at(.5), vert = Math.abs(B.x-A.x) < Math.abs(B.y-A.y)*.6;
+      h += `<path class="sd-flow" d="${w.d}" marker-end="url(#sd-ah)"/>`;
+      h += `<g class="sd-work" id="sd-chip" transform="translate(${animate?p.x:m.x},${animate?p.y:m.y})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
+      if(animate) h += `<circle class="sd-dot rig-pkt" id="sd-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
+      fly = w;
     } else if(st.msg){
-      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-NH/2-22})">${sdTag(st.msg, 0)}</g>`;
+      h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-48})">${sdTag(st.msg, 0)}</g>`;
     }
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ''}${sdStatsHtml(stats, st)}<p class="sd-hint">${sdIsC() ? 'Faint parts light up as the request reaches them.' : 'Parts appear as the request reaches them.'} Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
+  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ''}${sdStatsHtml(stats, st)}<p class="sd-hint">${sdIsC() ? 'Faint parts light up as the request reaches them.' : 'Parts appear as the request reaches them.'} Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
   sdFit(c); sdWfMount(S);
   $('#sd-full').onclick = ()=>{ sd.full = !sd.full; sdDraw(S, st, false); };
-  if(fly) sdFly(fly[0], fly[1]);
+  if(fly) sdFly(fly);
   sdBubble(st, N, animate);
   /* on narrow screens the diagram scrolls sideways: keep the action in view */
   if(st && c.scrollWidth > c.clientWidth + 4){ const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x)/2 / SD_W * c.scrollWidth;
@@ -6932,12 +6981,12 @@ function sdBubble(st, N, animate){
   if(animate) b.classList.add('pop');
 }
 /* A dot travels the edge from sender to receiver, then fades out at the arrowhead. */
-function sdFly(p, q){
+function sdFly(w){
   const g = $('#sd-pkt'), chip = $('#sd-chip'); if(!g) return;
   const t0 = performance.now(), D = 1100;
-  const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
-    g.setAttribute('cx', p.x+(q.x-p.x)*e); g.setAttribute('cy', p.y+(q.y-p.y)*e);
-    if(chip){ const c = Math.min(e*2, 1)*.5; chip.setAttribute('transform', `translate(${p.x+(q.x-p.x)*c},${p.y+(q.y-p.y)*c})`); }
+  const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
+    g.setAttribute('cx', at.x); g.setAttribute('cy', at.y);
+    if(chip){ const c = w.at(Math.min(e*2, 1)*.5); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
     if(k<1) sd.anim = requestAnimationFrame(tick); else { sd.anim = null; g.classList.add('gone'); } };
   sd.anim = requestAnimationFrame(tick);
 }
@@ -7192,10 +7241,10 @@ function arDraw(cur, animate){
   let fly = null;
   let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="The whole architecture of ${esc(P.title)}"><defs><marker id="ar-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="ar-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
-    const key = sdKey(a,b), off = have && !(have.has(a) && have.has(b)), A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A);
+    const key = sdKey(a,b), off = have && !(have.has(a) && have.has(b)), w = sdWire(N[a], N[b]);
     const cls = off ? 'faint' : state.cut.has(key) ? 'cut' : key===activeEdge ? 'on' : state.used.has(key) ? 'used' : '';
-    h += `<line class="sd-pipe ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${cls}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`;
-    if(cls==='cut'){ const mx = (p.x+q.x)/2, my = (p.y+q.y)/2; h += `<g class="sd-break" transform="translate(${mx},${my})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
+    h += `<path class="sd-pipe ${cls}" d="${w.d}"/><path class="sd-edge ${cls}" d="${w.d}"/>`;
+    if(cls==='cut'){ const m = w.at(.5); h += `<g class="sd-break" transform="translate(${m.x},${m.y})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
   });
   P.node.forEach(n=>{
     const off = have && !have.has(n.id), isDown = state.down.has(n.id) || (risk && risk.kind==='failure' && risk.node===n.id);
@@ -7204,37 +7253,37 @@ function arDraw(cur, animate){
   });
   if(cur) P.node.forEach(n=>{
     if(!state.data[n.id]) return;
-    const lines = String(state.data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8, y = n.y+NH/2+SD_DEPTH+(n.kind==='db'?2:5);
+    const lines = String(state.data[n.id]).split('\n').slice(0,3), w = Math.min(260, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8, y = n.y+56;
     h += `<g class="sd-data${st && st.data && n.id in st.data ? ' fresh' : ''}"><rect x="${n.x-w/2}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${n.x}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
   });
   if(st){
     const A = N[st.from], B = st.to ? N[st.to] : null;
     if(B && st.from!==st.to){
-      const p = sdClip(A,B), q = sdClip(B,A), mx = (p.x+q.x)/2, my = (p.y+q.y)/2, vert = Math.abs(q.x-p.x) < Math.abs(q.y-p.y);
-      h += `<line class="sd-flow" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" marker-end="url(#ar-ah)"/>`;
-      h += `<g class="sd-work" id="ar-chip" transform="translate(${animate?p.x:mx},${animate?p.y:my})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
-      if(animate) h += `<circle class="sd-dot" id="ar-pkt" r="9" cx="${p.x}" cy="${p.y}" fill="url(#ar-orb)"/>`;
-      fly = [p, q];
-    } else if(st.msg) h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-NH/2-22})">${sdTag(st.msg, 0)}</g>`;
+      const w = sdWire(A, B), p = w.at(0), m = w.at(.5), vert = Math.abs(B.x-A.x) < Math.abs(B.y-A.y)*.6;
+      h += `<path class="sd-flow" d="${w.d}" marker-end="url(#ar-ah)"/>`;
+      h += `<g class="sd-work" id="ar-chip" transform="translate(${animate?p.x:m.x},${animate?p.y:m.y})">${sdTag(st.msg, vert ? 0 : -1, vert)}</g>`;
+      if(animate) h += `<circle class="sd-dot rig-pkt" id="ar-pkt" r="6" cx="${p.x}" cy="${p.y}"/>`;
+      fly = w;
+    } else if(st.msg) h += `<g class="sd-work${animate?' pop':''}" transform="translate(${A.x},${A.y-48})">${sdTag(st.msg, 0)}</g>`;
   }
   h += `</svg>`;
   const flowMs = cur ? sdTotal(S, cur[1]+1) : 0;
   const badge = evoT ? `<div class="sd-whole ar-badge-evo">${esc(evoT)}</div>` : risk ? `<div class="sd-whole">${risk.kind==='failure' ? 'Failure' : 'Bottleneck'}: ${esc(sdLabel(risk.node))}</div>` : `<div class="sd-whole">The whole architecture</div>`;
-  c.innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}</div><div class="sd-note ar-note" id="ar-note"${ar.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${cur ? `<b>${sdMsFmt(flowMs)}</b> into this flow` : `${P.node.length} parts, ${P.edge.length} links`}</div>${badge}<p class="sd-hint">Click any part to inspect it: what it does, who it talks to, and what happens if it fails.</p>`;
+  c.innerHTML = `<div class="sd-stage">${h}</div><div class="sd-note ar-note" id="ar-note"${ar.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${cur ? `<b>${sdMsFmt(flowMs)}</b> into this flow` : `${P.node.length} parts, ${P.edge.length} links`}</div>${badge}<p class="sd-hint">Click any part to inspect it: what it does, who it talks to, and what happens if it fails.</p>`;
   sdFit(c);
-  if(fly) arFly(fly[0], fly[1]);
+  if(fly) arFly(fly);
   if(cur && c.scrollWidth > c.clientWidth + 4){ const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x)/2 / SD_W * c.scrollWidth;
     c.scrollTo({left: Math.max(0, mid - c.clientWidth/2), behavior: animate ? 'smooth' : 'auto'}); }
   c.querySelectorAll('[data-node]').forEach(g=>{ const f = ()=>{ ar.sel = ar.sel===g.dataset.node ? null : g.dataset.node; arDraw(cur, false); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
   if(ar.sel && N[ar.sel]){ $('#ar-note').innerHTML = arNote(P, ar.sel); const x = $('#ar-note-x'); if(x) x.onclick = ()=>{ ar.sel = null; arDraw(cur, false); }; }
 }
-function arFly(p, q){
+function arFly(w){
   const g = $('#ar-pkt'), chip = $('#ar-chip'); if(!g) return;
   const t0 = performance.now(), D = 1100;
-  const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
-    g.setAttribute('cx', p.x+(q.x-p.x)*e); g.setAttribute('cy', p.y+(q.y-p.y)*e);
-    if(chip){ const c = Math.min(e*2, 1)*.5; chip.setAttribute('transform', `translate(${p.x+(q.x-p.x)*c},${p.y+(q.y-p.y)*c})`); }
+  const tick = t=>{ const k = Math.min(1,(t-t0)/D), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, at = w.at(e);
+    g.setAttribute('cx', at.x); g.setAttribute('cy', at.y);
+    if(chip){ const c = w.at(Math.min(e*2, 1)*.5); chip.setAttribute('transform', `translate(${c.x},${c.y})`); }
     if(k<1) ar.anim = requestAnimationFrame(tick); else { ar.anim = null; g.classList.add('gone'); } };
   ar.anim = requestAnimationFrame(tick);
 }
@@ -7283,7 +7332,7 @@ function arTab(){
   } else if(key==='parts'){
     h += `<p class="sd-lead">Every part of the design, what it is responsible for, and who it talks to. Press a part to find it on the board.</p><div class="ar-parts">`
       + P.node.map(n=>{ const nb = P.edge.filter(e=>e.includes(n.id)).map(([a,b])=> a===n.id ? b : a);
-        return `<button type="button" class="ar-part${ar.sel===n.id?' on':''}" data-arsel="${n.id}"><span class="ar-part-h"><span class="sd-cico k-${esc(n.kind)}" aria-hidden="true"><svg class="sd-art" viewBox="0 0 64 64">${SD_ART[n.kind]||SD_ART.service}</svg></span><span><b>${esc(n.label)}</b><span class="ar-part-k">${esc(SD_KIND[n.kind]||n.kind)}</span></span></span><span class="ar-part-p">${sdFmt(n.note||'')}</span>${n.tools ? `<span class="ar-part-t"><b>Real tools:</b> ${esc(n.tools)}</span>` : ''}${nb.length ? `<span class="ar-part-t"><b>Talks to:</b> ${nb.map(o=>esc(N[o].label)).join(', ')}</span>` : ''}</button>`; }).join('') + `</div>`;
+        return `<button type="button" class="ar-part${ar.sel===n.id?' on':''}" data-arsel="${n.id}"><span class="ar-part-h"><span class="sd-cico k-${esc(n.kind)}" aria-hidden="true">${sdIcon(n.kind)}</span><span><b>${esc(n.label)}</b><span class="ar-part-k">${esc(SD_KIND[n.kind]||n.kind)}</span></span></span><span class="ar-part-p">${sdFmt(n.note||'')}</span>${n.tools ? `<span class="ar-part-t"><b>Real tools:</b> ${esc(n.tools)}</span>` : ''}${nb.length ? `<span class="ar-part-t"><b>Talks to:</b> ${nb.map(o=>esc(N[o].label)).join(', ')}</span>` : ''}</button>`; }).join('') + `</div>`;
     h += `<h3 class="desc-h">How the parts communicate</h3><p class="sd-mini">Each connection on the board, the way it talks, and what the scenarios sent across it.</p><div class="sd-tbl-wrap"><table class="sd-tbl ar-links"><thead><tr><th>Between</th><th>How</th><th>What crosses it</th></tr></thead><tbody>`
       + P.edge.map(([a,b])=>{ const [how, why] = arStyle(N, a, b), t = arTraffic(P, a, b), msgs = [...t.fw.map(m=>'→ '+m), ...t.bw.map(m=>'← '+m)].slice(0,4);
         return `<tr><th scope="row">${esc(N[a].label)} <span class="ar-dash">and</span> ${esc(N[b].label)}</th><td><b>${how}</b><span class="ar-how">${why}</span></td><td>${msgs.length ? msgs.map(m=>`<code>${esc(m)}</code>`).join(' ') : '<span class="ar-how">set up but not used in these scenarios</span>'}</td></tr>`; }).join('') + `</tbody></table></div>`;
@@ -7499,21 +7548,21 @@ function plRender(){
 }
 
 /* Badge under the box, or above it when the box sits at the bottom edge of the canvas. */
-function plBadgeY(n){ const below = n.y+NH/2+SD_DEPTH+(n.kind==='db'?22:14); return below > SD_H-14 ? n.y-NH/2-(n.kind==='db'?20:14) : below; }
+function plBadgeY(n){ const below = n.y+70; return below > SD_H-14 ? n.y-50 : below; }
 
 /* The diagram: the whole architecture, boxes coloured by how busy they are. */
 function plDrawDiagram(){
   const P = sdProb(), N = plNodes(), inv = new Set(plInvolved());
   let h = `<svg class="sd-svg" viewBox="0 0 ${SD_W} ${SD_H}" role="img" aria-label="Live architecture of ${esc(P.title)}"><defs><radialGradient id="pl-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
-  P.edge.forEach(([a,b])=>{ const A = N[a], B = N[b], p = sdClip(A,B), q = sdClip(B,A), on = inv.has(a) && inv.has(b);
-    h += `<line class="sd-pipe ${on?'used':''}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><line class="sd-edge ${on?'used':''}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`; });
+  P.edge.forEach(([a,b])=>{ const w = sdWire(N[a], N[b]), on = inv.has(a) && inv.has(b);
+    h += `<path class="sd-pipe ${on?'used':''}" d="${w.d}"/><path class="sd-edge ${on?'used':''}" d="${w.d}"/>`; });
   h += `<g id="pl-dots"></g>`;
   P.node.forEach(n=>{
     h += `<g class="sd-node k-${n.kind} ${inv.has(n.id)?'':'pl-idle'}" data-pn="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>`
       + (inv.has(n.id) && !plSet(n.id).fixed ? `<g class="pl-badge" transform="translate(${n.x},${plBadgeY(n)})"><rect x="-56" y="-12" width="112" height="22" rx="11"/><text y="4" id="pl-b-${n.id}"></text></g>` : '') + `</g>`;
   });
   h += `</svg>`;
-  $('#pl-canvas').innerHTML = `<div class="sd-stage"><div class="sd-floor" aria-hidden="true"></div>${h}</div><p class="sd-hint">Click a part to add or remove servers.</p>`;
+  $('#pl-canvas').innerHTML = `<div class="sd-stage">${h}</div><p class="sd-hint">Click a part to add or remove servers.</p>`;
   sdFit($('#pl-canvas'));
   $('#pl-canvas').querySelectorAll('[data-pn]').forEach(g=>{ const f = ()=>{ if(!inv.has(g.dataset.pn) || plSet(g.dataset.pn).fixed) return; pl.sel = pl.sel===g.dataset.pn ? null : g.dataset.pn; plTick(true); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
@@ -7534,10 +7583,10 @@ function plDots(){
       for(let i=0;i<hops.length-1;i++){
         const src = hops[i][0]===f.cache && i && !f.through ? hops[i-1][0] : hops[i][0];   /* a cache-aside miss goes on from the service; a CDN (through = true) passes it on itself */
         const a = N[src], b = N[hops[i+1][0]], load = pl.rps*f.share*hops[i+1][1]; if(load < 1) continue;
-        const p = sdClip(a,b), q = sdClip(b,a), bad = (m.drop[hops[i+1][0]]||0) > .02, speed = 900 + 200*i;
+        const w = sdWire(a,b), bad = (m.drop[hops[i+1][0]]||0) > .02, speed = 900 + 200*i;
         const nd = Math.max(1, Math.round(per*Math.min(1, hops[i+1][1]*1.5)));
-        for(let d=0; d<nd; d++){ const k = (((t - t0)/speed) + d/nd + fi*.37) % 1;
-          h += `<circle class="pl-dot${bad?' bad':''}" r="${bad?5:4.5}" cx="${p.x+(q.x-p.x)*k}" cy="${p.y+(q.y-p.y)*k}"/>`; }
+        for(let d=0; d<nd; d++){ const k = (((t - t0)/speed) + d/nd + fi*.37) % 1, at = w.at(k);
+          h += `<circle class="pl-dot rig-pkt${bad?' bad':''}" r="${bad?4.5:4}" cx="${at.x.toFixed(1)}" cy="${at.y.toFixed(1)}"/>`; }
       }
     });
     g.innerHTML = h;
