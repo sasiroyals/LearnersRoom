@@ -50,6 +50,8 @@ def spec(p):
         s.update(cls=p["cls"], methods=p["methods"])
     else:
         s["sig"] = p["sig"]
+    if p.get("size"):
+        s["size"] = p["size"]
     return s
 
 

@@ -334,6 +334,7 @@ java = '''
 
 [[problem]]
 id = "merge-into"
+size = "m + n"
 title = "Merge into the bigger list"
 level = "Easy"
 pattern = "Two pointers from the back"
@@ -988,6 +989,7 @@ java = '''
 
 [[problem]]
 id = "triangle-row"
+size = "k * k"
 title = "A row of the number triangle"
 level = "Easy"
 pattern = "Build each row from the last"
