@@ -3426,6 +3426,20 @@ path.sd-pipe,path.sd-edge,path.sd-flow{fill:none}
 .sd-node.pl-sel .sd-box{stroke:var(--ref);stroke-width:1.5;stroke-dasharray:4 3}
 .sd-cico svg .rig-n{cursor:inherit}
 @media (prefers-reduced-motion: reduce){.sd-node.hot .led,.sd-node.hot .gear,.sd-node.pl-over .led,.sd-node.pl-over .rig-g{animation:none}}
+
+/* motion and the step-by-step controls in the simulation player */
+.ds-chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px;background:var(--ref-soft);font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.ds-chip b{display:inline-block;font:600 14px var(--f-mono);color:var(--ref);min-width:1ch;text-align:right}
+.ds-say{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.ds-said{display:grid;gap:8px;min-width:0}
+.ds-next{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:10px 14px;font-size:14px;white-space:nowrap}
+.ds-next code{font:500 12.5px var(--f-mono);background:rgba(255,255,255,.14);padding:2px 6px;border-radius:5px;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.ds-next[disabled]{opacity:.45;cursor:not-allowed}
+.al-cell,.al-bar i,.al-n circle,.ds-frame,.ds-slot{transition:background-color .3s var(--ease),border-color .3s var(--ease),fill .3s var(--ease),stroke .3s var(--ease),height .35s var(--ease)}
+.al-e.on{stroke-dasharray:7 5;animation:ds-flow .9s linear infinite}
+@keyframes ds-flow{to{stroke-dashoffset:-24}}
+@media (max-width:760px){.ds-say{grid-template-columns:1fr}.ds-next{justify-self:stretch;justify-content:center}.ds-next code{max-width:200px}.ds-chip span{display:none}}
+@media (prefers-reduced-motion:reduce){.al-e.on{animation:none;stroke-dasharray:none}}
 </style>
 </head>
 <body>
@@ -14523,19 +14537,35 @@ function dsCodeLines(A, I, lang){
 }
 const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P : A).L[tag];
 
-/* glide values that moved between two pictures (FLIP), so a swap reads as a swap */
+/* Motion between two pictures, so every step visibly moves:
+   - values with an identity (data-k) glide to their new place (FLIP), so a swap reads as a swap;
+   - pointer labels (i, lo, hi, best, …) glide from the cell they left to the cell they point at now;
+   - a cell whose value changed in place pops, and pieces that were not there before arrive;
+   - graph and tree edges in use carry a moving dash (CSS), and node colours fade (CSS transitions).
+   With reduced motion the picture simply changes. */
 const dsReduce = ()=> window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DS_EASE = 'cubic-bezier(.22,1,.36,1)';
 function dsMorph(el, html){
-  const old = {};
-  if(!dsReduce()) el.querySelectorAll('[data-k]').forEach(n=>{ old[n.dataset.k] = n.getBoundingClientRect(); });
+  if(dsReduce()){ el.innerHTML = html; return; }
+  const old = {}, ptr = {}, val = [], first = !el.firstElementChild;
+  el.querySelectorAll('[data-k]').forEach(n=>{ old[n.dataset.k] = n.getBoundingClientRect(); });
+  el.querySelectorAll('.al-p i').forEach(n=>{ const k = n.textContent; if(!ptr[k]) ptr[k] = n.getBoundingClientRect(); });
+  el.querySelectorAll('.al-cells').forEach((row, r)=>{ val[r] = [...row.querySelectorAll('.al-v')].map(v=> v.textContent); });
   el.innerHTML = html;
-  if(dsReduce()) return;
+  if(first) return;
+  const glide = (n, r0, ms)=>{ const r1 = n.getBoundingClientRect(), dx = r0.left - r1.left, dy = r0.top - r1.top;
+    if(Math.abs(dx) < 1 && Math.abs(dy) < 1) return false;
+    n.animate([{transform:`translate(${dx}px, ${dy}px)`}, {transform:'none'}], {duration:ms, easing:DS_EASE}); return true; };
   el.querySelectorAll('[data-k]').forEach(n=>{
-    const r0 = old[n.dataset.k]; if(!r0) return;
-    const r1 = n.getBoundingClientRect(), dx = r0.left - r1.left, dy = r0.top - r1.top;
-    if(Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-    n.animate([{transform:`translate(${dx}px, ${dy}px)`}, {transform:'none'}], {duration:320, easing:'cubic-bezier(.22,1,.36,1)'});
+    const r0 = old[n.dataset.k];
+    if(r0) glide(n, r0, 360);
+    else n.animate([{opacity:0, transform:'translateY(10px) scale(.92)'}, {opacity:1, transform:'none'}], {duration:300, easing:DS_EASE});
   });
+  const seen = {};
+  el.querySelectorAll('.al-p i').forEach(n=>{ const k = n.textContent; if(seen[k]) return; seen[k] = 1;
+    if(ptr[k]) glide(n, ptr[k], 320); else n.animate([{opacity:0, transform:'translateY(6px)'}, {opacity:1, transform:'none'}], {duration:260, easing:DS_EASE}); });
+  el.querySelectorAll('.al-cells').forEach((row, r)=>{ const was = val[r]; if(!was) return;
+    row.querySelectorAll('.al-v').forEach((v, i)=>{ if(was[i]!==undefined && was[i]!==v.textContent) v.animate([{transform:'scale(1.35)', color:'var(--ref)'}, {transform:'none'}], {duration:420, easing:DS_EASE}); }); });
 }
 
 /* ---------- the simulation player (lesson Watch chapter, Problem chapter and playground) ---------- */
@@ -14553,11 +14583,11 @@ function dsPlayer(host, o){
     const compact = !!o.compact, fields = A.inputs.map(f=> `<label class="al-f al-f-${f.type}"><span>${esc(f.label)}</span><input name="${f.k}" value="${esc(P.raw[f.k]!=null ? P.raw[f.k] : f.def)}" autocomplete="off" spellcheck="false"></label>`).join('');
     host.innerHTML = `<div class="ds-ws${compact ? ' compact' : ''}">
       <section class="ds-stage" aria-label="${esc(A.title)} simulation">
-        <div class="ds-stage-top"><span class="ds-inp">${esc(dsInputSay(A, P.I))}</span><span class="spacer"></span>
+        <div class="ds-stage-top"><span class="ds-inp">${esc(dsInputSay(A, P.I))}</span><span class="spacer"></span>${compact ? '' : `<span class="ds-chip" title="Counted as the code runs"><span>${esc(AL_OPS[A.opk])}</span><b class="tnum" data-c="${A.opk}">0</b></span>`}
           ${compact ? '' : `<button type="button" class="ds-tb" data-a="edit" aria-expanded="false">${DS_ICON.edit}<span>Your input</span></button><button type="button" class="ds-tb" data-a="rand" title="Random input">${DS_ICON.dice}<span>Random</span></button><button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button>`}</div>
         ${compact ? '' : `<form class="al-form ds-form" hidden>${fields}<div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Example</button></div></form><p class="al-err ds-err" role="alert" hidden></p>`}
         <div class="al-canvas ds-canvas"></div>
-        <div class="ds-say" aria-live="polite"><p class="ds-what"></p><p class="ds-why" hidden></p><p class="ds-ev" aria-label="Operations in this step"></p></div>
+        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p><p class="ds-ev" aria-label="Operations in this step"></p></div>${compact ? '' : '<button type="button" class="btn-ink ds-next" data-a="next"></button>'}</div>
         <div class="ds-ask" hidden></div>
         <div class="ds-ctl" role="group" aria-label="Playback">
           <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
@@ -14593,6 +14623,7 @@ function dsPlayer(host, o){
     if(a==='first'){ P.stop(); P.go(0, true); }
     else if(a==='back'){ P.stop(); P.go(P.i - 1, true); }
     else if(a==='fwd'){ P.stop(); P.next(); }
+    else if(a==='next'){ P.stop(); if(P.i >= P.run.steps.length - 1) P.go(0, true); else P.next(); }
     else if(a==='last'){ P.stop(); P.go(P.run.steps.length - 1, true); }
     else if(a==='play'){ P.play ? (P.stop(), P.sync()) : P.start(); }
     else if(a==='rand'){ const r = A.rand(); P.load(r); store.set('lr.algo.' + A.id, JSON.stringify({raw:r})); P.stop(); P.render(); }
@@ -14626,7 +14657,7 @@ function dsPlayer(host, o){
     P.ask = d; const box = q('.ds-ask');
     box.innerHTML = `<p class="ds-ask-q"><b>Predict.</b> ${esc(d.p.q)}</p><div class="ds-ask-o">${d.opts.map((x, j)=> `<button type="button" class="btn" data-o="${j}">${esc(x.label)}</button>`).join('')}</div><p class="ds-ask-r" hidden></p>`;
     box.hidden = false;
-    q('.ds-ctl').classList.add('held');
+    q('.ds-ctl').classList.add('held'); const nb0 = q('.ds-next'); if(nb0) nb0.disabled = true;
     box.querySelectorAll('[data-o]').forEach(b=> b.onclick = ()=>{
       const x = d.opts[+b.dataset.o];
       box.querySelectorAll('[data-o]').forEach(y=>{ y.disabled = true; if(d.opts[+y.dataset.o].ok) y.classList.add('ok'); });
@@ -14657,7 +14688,13 @@ function dsPlayer(host, o){
     const vv = q('.ds-vars');
     if(vv){ const pv = prev ? prev.vars : {}, ks = Object.keys(st.vars);
       vv.innerHTML = ks.length ? ks.map(k=> `<div class="${prev && JSON.stringify(pv[k])!==JSON.stringify(st.vars[k]) ? 'chg' : ''}"><dt>${esc(k)}</dt><dd>${esc(String(st.vars[k]))}</dd></div>`).join('') : '<p class="al-none-v">No variables yet.</p>'; }
-    host.querySelectorAll('[data-c]').forEach(d=>{ const k = d.dataset.c, v = st.c[k] || 0, was = prev ? prev.c[k] || 0 : 0; d.textContent = v.toLocaleString('en-US'); const row = d.closest('[data-ck]'); if(row) row.classList.toggle('chg', v!==was); });
+    host.querySelectorAll('[data-c]').forEach(d=>{ const k = d.dataset.c, v = st.c[k] || 0, was = prev ? prev.c[k] || 0 : 0, before = d.textContent; d.textContent = v.toLocaleString('en-US'); const row = d.closest('[data-ck]'); if(row) row.classList.toggle('chg', v!==was);
+      if(d.closest('.ds-chip') && before!==d.textContent && before!=='' && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
+    const nb = q('.ds-next');
+    if(nb){ const nx = S[P.i + 1], ln = nx && dsTagLine(A, P.lang, nx.tag), code = ln ? dsCodeLines(A, P.I, P.lang)[ln - 1].trim() : '';
+      const guess = !last && !P.ask && P.due();
+      nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : guess ? `<span>Next: predict what happens</span>${DS_ICON.next}` : `<span>Next${code ? ':' : ' step'}</span>${code ? `<code>${esc(code.length > 46 ? code.slice(0, 44) + '…' : code)}</code>` : ''}${DS_ICON.next}`;
+      nb.disabled = !!P.ask; nb.title = P.ask ? 'Answer the question first' : last ? 'Back to the first step' : 'Run the next line (→)'; }
     const sc = q('.al-scrub'); sc.max = S.length - 1; sc.value = P.i;
     q('.al-count').textContent = `${P.i + 1} / ${S.length}`;
     q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
