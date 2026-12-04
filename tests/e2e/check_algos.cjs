@@ -52,7 +52,8 @@ const path = require('path');
     await page.click('#dsp-player [data-a="fwd"]'); await page.click('#dsp-player [data-a="fwd"]');
     const c = await page.textContent('#dsp-player .al-count');
     if (!c.trim().startsWith('3 /')) report.bad.push(`${id}: stepping forward shows ${c}`);
-    await page.click('#dsp-player [data-a="play"]'); await page.waitForTimeout(1200); await page.click('#dsp-player [data-a="play"]');
+    /* a step holds for up to 2.6 s while its tokens fly (dsDwell), so wait a little longer than that */
+    await page.click('#dsp-player [data-a="play"]'); await page.waitForTimeout(2800); await page.click('#dsp-player [data-a="play"]');
     const c2 = await page.textContent('#dsp-player .al-count');
     if (c2 === c) report.bad.push(`${id}: play did not advance`);
   }

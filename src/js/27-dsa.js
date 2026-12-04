@@ -382,8 +382,14 @@ function dsRenderLesson(){
     <div class="ds-desk">
       <div class="ds-guide" id="ds-guide" aria-label="Understand the concept">
         <header class="ds-lh"><p class="ds-lv">${esc(L.level)}${L.needs.length ? ` · after ${L.needs.map(x=> `<button type="button" class="link-btn inline" data-les="${x}">${esc(DS_LES[x].title)}</button>`).join(', ')}` : ''}</p><h1>${esc(L.title)}</h1>
-          <p class="ds-analogy"><span>Think of it as</span> ${esc(L.analogy)}</p></header>
-        <section class="ds-now" id="ds-now" aria-label="This step" aria-live="polite"></section>
+        </header>
+        <div class="ds-basics">
+          <section><h2>What is it?</h2><p>${esc(L.what)}</p></section>
+          <section><h2>Why do we need it?</h2><p>${esc(L.need)}</p></section>
+          <section><h2>A real-world example</h2><p>${esc(L.analogy[0].toUpperCase() + L.analogy.slice(1))}</p></section>
+          <section><h2>How it works</h2><ol class="ds-how">${L.how.map(h=> `<li>${esc(h)}</li>`).join('')}</ol></section>
+        </div>
+        <section class="ds-now" id="ds-now" aria-label="Right now" aria-live="polite"></section>
         <div class="ds-gpart">
           <div class="ds-gtabs" role="tablist" aria-label="Lesson guide"></div>
           <div class="ds-chbody" id="ds-chbody" role="tabpanel"></div>
@@ -423,13 +429,10 @@ function dsFocus(on){
 /* the card at the top of the guide that follows the simulation */
 function dsNow(P, st){
   const el = $('#ds-now'); if(!el || !P || !P.L) return;
-  const L = P.L, A = P.A, S = P.run.steps, why = L.why && L.why[st.tag], pit = L.pitfall && L.pitfall[st.tag];
-  const ln = dsTagLine(A, P.lang, st.tag), code = ln ? dsCodeLines(A, P.I, P.lang)[ln - 1].trim() : '';
-  const ev = [...new Set(st.ev)].map(e=> AL_EV[e] || e);
-  el.innerHTML = `<p class="ds-now-h"><span>This step</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
-    ${code ? `<p class="ds-now-c"><span>Line ${ln}</span><code>${esc(code)}</code></p>` : ''}
-    ${why ? `<p class="ds-now-y"><b>Why</b> ${esc(why)}</p>` : ''}${pit ? `<p class="ds-now-y ds-pit"><b>Common mistake</b> ${esc(pit)}</p>` : ''}
-    ${!why && !pit ? `<p class="ds-now-y">${ev.length ? `Counted here: ${esc(ev.join(', '))}.` : 'Nothing is counted on this line.'} The sentence under the simulation says what changed.</p>` : ''}`;
+  /* the step in plain words: what the picture shows now, and why it matters. The code stays in the code panel. */
+  const L = P.L, S = P.run.steps, why = L.why && L.why[st.tag];
+  el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
+    <p class="ds-now-w">${st.note}</p>${why ? `<p class="ds-now-y">${esc(why)}</p>` : ''}`;
 }
 /* the left column: one part of the guide at a time, so the simulation never moves */
 function dsGuide(L){

@@ -168,7 +168,7 @@ print append_all(values)                 #@call`,
     I.vals.forEach((v, idx)=>{
       T.s('loop', `Append ${v} (value ${idx + 1} of ${I.vals.length}).`, vars({v}), V({next:v}));
       const full = size===cap;
-      T.s('full', full ? `size = cap = ${cap}: no free slot. The array has to grow.` : `${cap - size} free slot${cap - size > 1 ? 's' : ''}: no copying needed.`, vars({v}), V({next:v, full}));
+      T.s('full', full ? `All ${cap} slots are taken. There is no room, so the array has to grow.` : `${cap - size} free slot${cap - size > 1 ? 's' : ''}: no copying needed.`, vars({v}), V({next:v, full}));
       if(full){
         cap *= 2; T.s('grow', `Double the capacity to <b>${cap}</b>.`, vars({v}), V({next:v}));
         old = data; data = Array(cap).fill(null);
@@ -176,7 +176,7 @@ print append_all(values)                 #@call`,
         for(let k = 0; k < size; k++){
           T.s('copyloop', `Copy slot ${k}.`, vars({v, k}), V({next:v, k}));
           data[k] = old[k]; copies++; T.op('copy'); T.g('aux', cap);
-          T.s('copy', `bigger[${k}] = ${old[k]}. Copies so far: <b>${copies}</b>.`, vars({v, k}), V({next:v, k, copied:k}));
+          T.s('copy', `${old[k]} moves into the new block. Copies so far: <b>${copies}</b>.`, vars({v, k}), V({next:v, k, copied:k}));
         }
         T.s('move', `Point data at the bigger block. The old block of ${cap/2} slot${cap/2 > 1 ? 's' : ''} is released.`, vars({v}), V({next:v, freed:1})); old = null;
       }
@@ -384,9 +384,9 @@ print shortest_window(nums, target)          #@call`,
     const fb = ()=> best > n ? '∞' : best;
     const V = (x={})=> Object.assign({a, lo, hi, bl, bh, total, t}, x);
     T.s('init', `best starts bigger than any real window (${n + 1}), meaning "none found yet".`, {target:t, best:fb()}, V());
-    T.s('zero', 'The window is empty: lo = 0, total = 0.', {lo, total, best:fb()}, V());
+    T.s('zero', 'The window starts empty, with a total of 0.', {lo, total, best:fb()}, V());
     for(hi = 0; hi < n; hi++){
-      T.s('loop', `hi = ${hi}: the window grows to the right.`, {lo, hi, total, best:fb()}, V({enter:hi}));
+      T.s('loop', `Stretch the window one box to the right.`, {lo, hi, total, best:fb()}, V({enter:hi}));
       total += a[hi]; T.op('upd');
       T.s('grow', `Add ${a[hi]}: total = <b>${total}</b>.`, {lo, hi, total, best:fb()}, V({enter:hi}));
       for(;;){
@@ -394,11 +394,11 @@ print shortest_window(nums, target)          #@call`,
         T.s('check', ok ? `${total} ≥ ${t}: this window works. Can a shorter one work too?` : `${total} < ${t}: not enough yet. Grow again.`, {lo, hi, total, best:fb()}, V({ok}));
         if(!ok) break;
         const len = hi - lo + 1; if(len < best){ best = len; bl = lo; bh = hi; }
-        T.s('best', `This window is ${len} long. best = <b>${fb()}</b>.`, {lo, hi, total, best:fb()}, V({ok:1}));
+        T.s('best', `This window is ${len} long. The shortest so far is <b>${fb()}</b>.`, {lo, hi, total, best:fb()}, V({ok:1}));
         total -= a[lo]; T.op('upd');
         T.s('shrink', `Drop ${a[lo]} from the left: total = ${total}.`, {lo, hi, total, best:fb()}, V({leave:lo}));
         lo++;
-        T.s('move', `lo = ${lo}. lo never moves back, which is why this is fast.`, {lo, hi, total, best:fb()}, V());
+        T.s('move', `The left edge moves to box ${lo}. It never moves back, which is why this is fast.`, {lo, hi, total, best:fb()}, V());
       }
     }
     const r = best <= n ? best : 0;
@@ -474,9 +474,9 @@ print range_sums(nums, queries)                #@call`,
     const V = (x={})=> Object.assign({a, p:[...p], built:-1}, x);
     T.s('init', `prefix has n + 1 = ${n + 1} slots. prefix[i] will be the sum of the first i numbers.`, {prefix:pyList(p)}, V());
     for(let i = 0; i < n; i++){
-      T.s('loop', `i = ${i}.`, {i}, V({built:i, i}));
+      T.s('loop', `Next number: ${a[i]}.`, {i}, V({built:i, i}));
       p[i + 1] = p[i] + a[i]; T.op('add');
-      T.s('add', `prefix[${i + 1}] = prefix[${i}] + nums[${i}] = ${p[i]} + ${a[i]} = <b>${p[i + 1]}</b>.`, {i, prefix:pyList(p)}, V({built:i + 1, i, pi:i + 1, fly:[{from:'p' + i, to:'p' + (i + 1), text:String(p[i])}, {from:'c' + i, to:'p' + (i + 1), text:'+' + a[i]}]}));
+      T.s('add', `Running total so far, plus the new number: ${p[i]} + ${a[i]} = <b>${p[i + 1]}</b>. Write it in the next prefix box.`, {i, prefix:pyList(p)}, V({built:i + 1, i, pi:i + 1, fly:[{from:'p' + i, to:'p' + (i + 1), text:String(p[i])}, {from:'c' + i, to:'p' + (i + 1), text:'+' + a[i]}]}));
     }
     T.s('out', 'prefix is ready. Now every question is one subtraction.', {prefix:pyList(p)}, V({built:n}));
     I.queries.forEach(([l, r])=>{
@@ -546,7 +546,7 @@ print max_subarray(nums)                  #@call`,
     T.s('init', `Both start at the first number, ${a[0]}. cur is the best run that ends here; best is the best run anywhere.`, {cur, best}, V(0));
     for(let i = 1; i < a.length; i++){
       const x = a[i];
-      T.s('loop', `x = ${x}.`, {x, cur, best}, V(i - 1, {next:i}));
+      T.s('loop', `Next number: ${x}.`, {x, cur, best}, V(i - 1, {next:i}));
       const ext = cur + x >= x; T.op('cmp');
       if(ext) cur = cur + x; else { cur = x; cs = i; }
       T.s('ext', ext ? `Extend the run: ${cur - x} + ${x} = <b>${cur}</b> is at least ${x} alone.` : `Start fresh at ${x}: the run so far (${cur === x ? a[i] : ''}) only drags it down, because it is negative.`, {x, cur, best}, V(i, {fresh:!ext, fly:[{from:'c' + i, to:'cur', text:ext ? '+' + x : 'start ' + x, cls:ext ? '' : 'out'}]}));
@@ -618,12 +618,12 @@ print pair_brute(nums, target)                  #@call`,
   trace(I, T){
     const a = I.nums, t = I.target, n = a.length;
     for(let i = 0; i < n; i++){
-      T.s('outer', `i = ${i}: pair ${a[i]} with every number after it.`, {i}, {a, i, j:-1});
+      T.s('outer', `Pick ${a[i]} and try it with every number after it.`, {i}, {a, i, j:-1});
       for(let j = i + 1; j < n; j++){
-        T.s('inner', `j = ${j}.`, {i, j}, {a, i, j});
+        T.s('inner', `Try ${a[i]} with ${a[j]}.`, {i, j}, {a, i, j});
         T.op('cmp'); const ok = a[i] + a[j]===t;
         T.s('cmp', `${a[i]} + ${a[j]} = ${a[i] + a[j]}${ok ? ` = ${t}` : `, not ${t}`}.`, {i, j}, {a, i, j, ok});
-        if(ok){ T.s('found', `Return <b>[${i}, ${j}]</b>.`, {i, j}, {a, i, j, ok:1}); return pyList([i, j]); }
+        if(ok){ T.s('found', `They add up to the target. Return boxes <b>[${i}, ${j}]</b>.`, {i, j}, {a, i, j, ok:1}); return pyList([i, j]); }
       }
     }
     T.s('none', 'Every pair was checked. Return None.', {}, {a, i:-1, j:-1});
@@ -842,7 +842,7 @@ print has_duplicate(nums)      #@call`,
     T.s('init', 'An empty set. Checking whether something is in a set takes about the same time however big it gets.', {seen:'set()'}, V(-1));
     for(let i = 0; i < a.length; i++){
       const x = a[i];
-      T.s('loop', `x = ${x}.`, {x}, V(i));
+      T.s('loop', `Next number: ${x}.`, {x}, V(i));
       T.op('look'); const has = seen.includes(x);
       T.s('look', has ? `${x} is already in seen.` : `Is ${x} in seen? No.`, {x}, V(i, {hit:has ? x : null, miss:!has, fly:[has ? {from:'s' + x, to:'c' + i, text:String(x), cls:'good'} : {from:'c' + i, to:'set', text:x + '?', cls:'out'}]}));
       if(has){ T.s('found', 'A repeat. Return <b>True</b>.', {x}, V(i, {hit:x, ok:1})); return 'True'; }
@@ -910,7 +910,7 @@ print the most common character and its count   #@call`,
     const V = (i, x={})=> Object.assign({s, i, f:[...f]}, x);
     T.s('init', 'An empty dictionary: character → how many times seen.', {freq:'{}'}, V(-1));
     s.forEach((ch, i)=>{
-      T.s('loop', `ch = '${ch}'.`, {ch:`'${ch}'`}, V(i));
+      T.s('loop', `Next letter: '${ch}'.`, {ch:`'${ch}'`}, V(i));
       const old = f.get(ch) || 0; T.op('look'); f.set(ch, old + 1); T.op('put'); T.g('aux', f.size);
       T.s('inc', old ? `'${ch}' was seen ${old} time${old > 1 ? 's' : ''}: now <b>${old + 1}</b>.` : `First '${ch}': get gives the default 0, so it becomes <b>1</b>.`, {ch:`'${ch}'`, count:old + 1}, V(i, {up:ch, fly:[{from:'c' + i, to:'h' + ch, text:'+1'}]}));
     });
@@ -972,9 +972,9 @@ print linear_search(nums, target)     #@call`,
   trace(I, T){
     const a = I.nums, t = I.target;
     for(let i = 0; i < a.length; i++){
-      T.s('loop', `i = ${i}.`, {i, target:t}, {a, i});
+      T.s('loop', `Look in box ${i}.`, {i, target:t}, {a, i});
       T.op('cmp'); const eq = a[i]===t;
-      T.s('cmp', eq ? `nums[${i}] is ${t}.` : `nums[${i}] = ${a[i]}, not ${t}. Move on.`, {i, target:t}, {a, i, eq});
+      T.s('cmp', eq ? `Box ${i} holds ${t}. Found it.` : `Box ${i} holds ${a[i]}, not ${t}. Move on.`, {i, target:t}, {a, i, eq});
       if(eq){ T.s('found', `Return <b>${i}</b> after ${i + 1} comparison${i ? 's' : ''}.`, {i}, {a, i, found:1}); return String(i); }
     }
     T.s('none', `Checked all ${a.length}. Return <b>-1</b>.`, {}, {a, i:a.length});
@@ -1044,17 +1044,17 @@ print ${fn}(nums, target)               #@call`,
     trace(I, T){
       const a = I.nums, t = I.target; let lo = 0, hi = a.length, mid = null;
       const V = (x={})=> Object.assign({a, lo, hi, mid}, x);
-      T.s('init', `The answer is somewhere in [0, ${hi}]: hi = len(nums) means "after the end" is possible.`, {lo, hi, target:t}, V());
+      T.s('init', `The answer is one of the ${hi + 1} positions from 0 to ${hi}. Position ${hi} means "after the last box".`, {lo, hi, target:t}, V());
       for(;;){
         const go = lo < hi;
-        T.s('loop', go ? `${hi - lo} position${hi - lo > 1 ? 's' : ''} still possible.` : `lo = hi = ${lo}: one position left. That is the answer.`, {lo, hi}, V());
+        T.s('loop', go ? `${hi - lo} position${hi - lo > 1 ? 's' : ''} still possible.` : `Only position ${lo} is left. That is the answer.`, {lo, hi}, V());
         if(!go) break;
         mid = Math.floor((lo + hi)/2);
-        T.s('mid', `mid = (${lo} + ${hi}) // 2 = <b>${mid}</b>.`, {lo, hi, mid}, V());
+        T.s('mid', `Jump to the middle of what is left: box <b>${mid}</b>.`, {lo, hi, mid}, V());
         T.op('cmp'); const c = upper ? a[mid] <= t : a[mid] < t;
         T.s('cmp', c ? `${a[mid]} ${pop} ${t}: the answer is after mid.` : `${a[mid]} ${upper ? '>' : '≥'} ${t}: mid could be the answer, or something left of it.`, {lo, hi, mid}, V());
-        if(c){ lo = mid + 1; T.s('right', `lo = ${lo}.`, {lo, hi, mid}, V()); }
-        else { hi = mid; T.s('left', `hi = ${hi}. mid stays in range: it may be the answer.`, {lo, hi, mid}, V()); }
+        if(c){ lo = mid + 1; T.s('right', `Cross out box ${mid} and everything before it. Now positions ${lo} to ${hi} are left.`, {lo, hi, mid}, V()); }
+        else { hi = mid; T.s('left', `Cross out everything after box ${mid}, but keep box ${mid}: it may be the answer.`, {lo, hi, mid}, V()); }
       }
       T.s('ret', `Return <b>${lo}</b>: ${lo < a.length ? `nums[${lo}] = ${a[lo]} is the first value ${upper ? '>' : '≥'} ${t}` : `every value is ${upper ? '≤' : '<'} ${t}, so the answer is the end`}.`, {lo}, V({mid:null, ans:lo}));
       T.s('call', `print shows <b>${lo}</b>.`, {}, V({mid:null, ans:lo}));
@@ -1141,18 +1141,18 @@ print bubble_sort(nums)                    #@call`,
   trace(I, T){
     const a = [...I.nums], ids = a.map((_, i)=> i), n = a.length; let done = n;
     const V = (x={})=> Object.assign({a:[...a], ids:[...ids], done}, x);
-    T.s('init', `n = ${n}.`, {n}, V());
+    T.s('init', `${n} numbers to sort. Big ones will bubble to the right, one pass at a time.`, {n}, V());
     for(let end = n - 1; end > 0; end--){
       T.s('pass', `Pass: compare neighbours up to index ${end}. After it, index ${end} holds the right value.`, {end}, V({end}));
       let sw = false;
       T.s('flag', 'No swaps yet this pass.', {end, swapped:'False'}, V({end}));
       for(let i = 0; i < end; i++){
-        T.s('loop', `i = ${i}.`, {end, i}, V({end, i}));
+        T.s('loop', `Look at boxes ${i} and ${i + 1}.`, {end, i}, V({end, i}));
         T.op('cmp'); const gt = a[i] > a[i + 1];
         T.s('cmp', gt ? `${a[i]} > ${a[i + 1]}: out of order.` : `${a[i]} ≤ ${a[i + 1]}: fine.`, {end, i}, V({end, i, pair:1}));
         if(gt){ [a[i], a[i + 1]] = [a[i + 1], a[i]]; [ids[i], ids[i + 1]] = [ids[i + 1], ids[i]]; T.op('swap'); sw = true;
           T.s('swap', `Swap them: ${a[i]}, ${a[i + 1]}.`, {end, i}, V({end, i, pair:1, sw:1}));
-          T.s('set', 'swapped = True.', {end, i, swapped:'True'}, V({end, i})); }
+          T.s('set', 'Note that this pass made a swap.', {end, i, swapped:'True'}, V({end, i})); }
       }
       done = end;
       T.s('early', sw ? `${a[end]} is in its final place.` : 'A whole pass without a swap: everything is in order.', {end, swapped: sw ? 'True' : 'False'}, V());
@@ -1233,7 +1233,7 @@ print selection_sort(nums)                   #@call`,
       let m = i;
       T.s('init', `Smallest so far: ${a[m]} at index ${m}.`, {i, m}, V({i, m, done:i}));
       for(let j = i + 1; j < n; j++){
-        T.s('loop', `j = ${j}.`, {i, m, j}, V({i, m, j, done:i}));
+        T.s('loop', `Check box ${j}.`, {i, m, j}, V({i, m, j, done:i}));
         T.op('cmp'); const lt = a[j] < a[m];
         T.s('cmp', lt ? `${a[j]} < ${a[m]}.` : `${a[j]} ≥ ${a[m]}.`, {i, m, j}, V({i, m, j, done:i}));
         if(lt){ m = j; T.s('set', `New smallest: ${a[m]} at index ${m}.`, {i, m, j}, V({i, m, done:i})); }
@@ -1344,7 +1344,7 @@ print merge_sort(nums)                        #@call`,
       T.s('base', `merge_sort(${nm(id)}): ${len} value${len === 1 ? '' : 's'}.`, {nums:nm(id), depth}, V({cur:id}));
       if(len <= 1){ st[id] = 'done'; T.s('baseret', 'One value (or none) is already sorted. Return it.', {nums:nm(id)}, V({cur:id})); depth--; return; }
       const mid = Math.floor(len/2);
-      T.s('split', `mid = ${len} // 2 = ${mid}. Split into ${mid} and ${len - mid}.`, {mid}, V({cur:id}));
+      T.s('split', `Cut it in the middle: ${mid} on the left, ${len - mid} on the right.`, {mid}, V({cur:id}));
       st[id] = 'wait';
       T.s('left', `Sort the left half ${nm(x.kids[0])} first.`, {mid}, V({cur:id}));
       sort(x.kids[0]); st[id] = 'active';
@@ -1360,8 +1360,8 @@ print merge_sort(nums)                        #@call`,
         if(!go) break;
         T.op('cmp'); const le = L[i] <= R[j];
         T.s('cmp', le ? `${L[i]} ≤ ${R[j]}: take from the left.` : `${L[i]} > ${R[j]}: take from the right.`, mv(), MV({pick: le ? 'L' : 'R'}));
-        if(le){ out.push(L[i++]); T.op('write'); T.s('takel', `out = ${pyList(out)}.`, mv(), MV()); }
-        else { out.push(R[j++]); T.op('write'); T.s('taker', `out = ${pyList(out)}.`, mv(), MV()); }
+        if(le){ out.push(L[i++]); T.op('write'); T.s('takel', `Take ${out[out.length - 1]} from the left. The merged list is now ${pyList(out)}.`, mv(), MV()); }
+        else { out.push(R[j++]); T.op('write'); T.s('taker', `Take ${out[out.length - 1]} from the right. The merged list is now ${pyList(out)}.`, mv(), MV()); }
       }
       const rest = [...L.slice(i), ...R.slice(j)]; rest.forEach(v=>{ out.push(v); T.op('write'); });
       T.s('rest', rest.length ? `Copy the leftovers ${pyList(rest)}: they are already in order.` : 'Nothing left over.', mv(), MV());
@@ -1469,22 +1469,22 @@ quick_sort(nums, 0, length − 1), then print nums   #@call`,
   trace(I, T){
     const a = [...I.nums], ids = a.map((_, i)=> i), done = a.map(()=> 0); let depth = 0;
     const V = (x={})=> Object.assign({a:[...a], ids:[...ids], done:[...done]}, x);
-    T.s('call', 'Sort the whole list: quick_sort(nums, 0, ' + (a.length - 1) + ').', {}, V());
+    T.s('call', `Sort the whole list, boxes 0 to ${a.length - 1}.`, {}, V());
     function qs(lo, hi){
       depth++; T.op('call'); T.g('depth', depth);
       T.s('base', lo >= hi ? `Range ${lo}..${hi} has ${hi < lo ? 'no values' : 'one value'}.` : `Sort indexes ${lo} to ${hi}.`, {lo, hi, depth}, V({lo, hi}));
       if(lo >= hi){ if(lo===hi) done[lo] = 1; T.s('baseret', 'Nothing to do.', {lo, hi}, V({lo, hi})); depth--; return; }
       const p = a[hi];
-      T.s('pivot', `pivot = nums[${hi}] = <b>${p}</b>.`, {lo, hi, pivot:p}, V({lo, hi, pv:hi}));
+      T.s('pivot', `Pick the last value, <b>${p}</b>, as the pivot. Everything will be split around it.`, {lo, hi, pivot:p}, V({lo, hi, pv:hi}));
       let i = lo;
-      T.s('i', `i = ${lo}: everything left of i will be smaller than ${p}.`, {lo, hi, pivot:p, i}, V({lo, hi, pv:hi, i}));
+      T.s('i', `The small side starts empty. Its edge is box ${lo}.`, {lo, hi, pivot:p, i}, V({lo, hi, pv:hi, i}));
       for(let j = lo; j < hi; j++){
-        T.s('loop', `j = ${j}.`, {pivot:p, i, j}, V({lo, hi, pv:hi, i, j}));
+        T.s('loop', `Look at ${a[j]} in box ${j}.`, {pivot:p, i, j}, V({lo, hi, pv:hi, i, j}));
         T.op('cmp'); const lt = a[j] < p;
         T.s('cmp', lt ? `${a[j]} < ${p}: it belongs on the small side.` : `${a[j]} ≥ ${p}: leave it on the big side.`, {pivot:p, i, j}, V({lo, hi, pv:hi, i, j}));
         if(lt){ [a[i], a[j]] = [a[j], a[i]]; [ids[i], ids[j]] = [ids[j], ids[i]]; T.op('swap');
-          T.s('swap', i===j ? `It is already at i (${i}).` : `Swap it to index ${i}.`, {pivot:p, i, j}, V({lo, hi, pv:hi, i, j, sw:[i, j]}));
-          i++; T.s('inc', `i = ${i}.`, {pivot:p, i, j}, V({lo, hi, pv:hi, i, j})); }
+          T.s('swap', i===j ? `It is already at the edge of the small side.` : `Swap it to box ${i}, the edge of the small side.`, {pivot:p, i, j}, V({lo, hi, pv:hi, i, j, sw:[i, j]}));
+          i++; T.s('inc', `The small side grows by one box.`, {pivot:p, i, j}, V({lo, hi, pv:hi, i, j})); }
       }
       [a[i], a[hi]] = [a[hi], a[i]]; [ids[i], ids[hi]] = [ids[hi], ids[i]]; T.op('swap'); done[i] = 1;
       T.s('place', `Put the pivot ${p} at index ${i}. Smaller values are left of it, the rest right: ${p} is in its final place.`, {pivot:p, i}, V({lo, hi, pv:i, i, sw:[i, hi]}));

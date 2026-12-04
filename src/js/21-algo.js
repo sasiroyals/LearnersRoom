@@ -76,14 +76,14 @@ print(largest([4, 9, 2, 11, 7, 3]))  #@call`,
   trace(I, T){
     const a = I.nums; let best = a[0], bi = 0;
     const V = (cur, x={})=> Object.assign({a, cur, bi}, x);
-    T.s('init', `best starts as the first number, <b>${best}</b>.`, {best}, V(0));
+    T.s('init', `Hold on to the first number, <b>${best}</b>. It is the biggest we have seen so far.`, {best}, V(0));
     for(let i = 1; i < a.length; i++){
-      T.s('loop', `Next: i = ${i}.`, {i, best}, V(i));
+      T.s('loop', `Move on to box ${i}.`, {i, best}, V(i));
       T.op(); const gt = a[i] > best;
       T.s('cmp', `Is ${a[i]} bigger than ${best}? <b>${gt ? 'Yes' : 'No'}</b>.`, {i, best, 'nums[i]':a[i]}, V(i));
       if(gt){ best = a[i]; bi = i; T.s('set', `New best: <b>${best}</b>.`, {i, best}, V(i, {fly:[{from:'c' + i, to:'best', text:String(best)}]})); }
     }
-    T.s('ret', `Every number was checked once. Return <b>${best}</b>.`, {best}, V(a.length));
+    T.s('ret', `We looked at every number once. The biggest is <b>${best}</b>.`, {best}, V(a.length));
     return String(best);
   },
   view(v){ const cls = {}, ptr = {};
@@ -114,10 +114,10 @@ print(two_sum([3, 8, 4, 6, 11], 10))  #@call`,
   trace(I, T){
     const a = I.nums, t = I.target, seen = new Map();
     const V = (i, x={})=> Object.assign({a, i, map:[...seen]}, x);
-    T.s('init', 'An empty dictionary. It will map each number to the index where we saw it.', {target:t, seen:'{}'}, V(-1));
+    T.s('init', 'Start with an empty notebook. In it we will write each number we pass and where we saw it.', {target:t, seen:'{}'}, V(-1));
     for(let i = 0; i < a.length; i++){
       const n = a[i];
-      T.s('loop', `i = ${i}, n = ${n}.`, {i, n, seen:pyDict(seen)}, V(i));
+      T.s('loop', `Next up: ${n}, in box ${i}.`, {i, n, seen:pyDict(seen)}, V(i));
       const need = t - n;
       T.s('need', `To reach ${t}, ${n} needs a partner of ${t} − ${n} = <b>${need}</b>.`, {i, n, need, seen:pyDict(seen)}, V(i, {need}));
       T.op(); const has = seen.has(need);
@@ -126,9 +126,9 @@ print(two_sum([3, 8, 4, 6, 11], 10))  #@call`,
         T.s('found', `Return <b>[${r.join(', ')}]</b>: ${a[r[0]]} + ${n} = ${t}.`, {i, n, need}, V(i, {pair:r, need, hit:true}));
         return pyList(r); }
       seen.set(n, i); T.op('put');
-      T.s('store', `Remember that ${n} is at index ${i}.`, {i, n, seen:pyDict(seen)}, V(i, {added:n, fly:[{from:'c' + i, to:'m' + n, text:`${n} → ${i}`}]}));
+      T.s('store', `No partner yet. Write ${n} in the notebook, so a later number can find it.`, {i, n, seen:pyDict(seen)}, V(i, {added:n, fly:[{from:'c' + i, to:'m' + n, text:`${n} → ${i}`}]}));
     }
-    T.s('none', 'No two numbers add up to the target. Return None.', {seen:pyDict(seen)}, V(-1));
+    T.s('none', 'We reached the end and no two numbers add up to the target. Return None.', {seen:pyDict(seen)}, V(-1));
     return 'None';
   },
   view(v){ const cls = {}, ptr = {};
@@ -163,19 +163,19 @@ print(pair_sum([1, 3, 4, 6, 8, 11], 10))  #@call`,
   trace(I, T){
     const a = I.nums, t = I.target; let lo = 0, hi = a.length - 1;
     const V = (x={})=> Object.assign({a, lo, hi}, x);
-    T.s('init', 'lo starts at the smallest number, hi at the largest.', {lo, hi, target:t}, V());
+    T.s('init', 'Put one finger on the smallest number and one on the largest. The list is sorted, so moving a finger makes the sum smaller or bigger on purpose.', {lo, hi, target:t}, V());
     for(;;){
       const go = lo < hi;
-      T.s('loop', go ? `lo (${lo}) < hi (${hi}): keep going.` : 'lo and hi met. Every pair that could work was ruled out.', {lo, hi}, V());
+      T.s('loop', go ? `The fingers have not met yet: ${hi - lo + 1} numbers are still in play.` : 'The fingers met. Every pair that could work was ruled out.', {lo, hi}, V());
       if(!go) break;
       const s = a[lo] + a[hi];
-      T.s('sum', `${a[lo]} + ${a[hi]} = <b>${s}</b>.`, {lo, hi, s}, V());
+      T.s('sum', `Add the two numbers under the fingers: ${a[lo]} + ${a[hi]} = <b>${s}</b>.`, {lo, hi, s}, V());
       T.op();
       T.s('eq', s===t ? `${s} is the target.` : `${s} is not ${t}.`, {lo, hi, s}, V());
-      if(s===t){ T.s('found', `Return <b>(${lo}, ${hi})</b>.`, {lo, hi, s}, V({found:1})); return `(${lo}, ${hi})`; }
+      if(s===t){ T.s('found', `They add up to the target. Return the two boxes, <b>(${lo}, ${hi})</b>.`, {lo, hi, s}, V({found:1})); return `(${lo}, ${hi})`; }
       T.s('lt', s < t ? `${s} is too small. Only a bigger left number can help, so ${a[lo]} is ruled out.` : `${s} is too big. Only a smaller right number can help, so ${a[hi]} is ruled out.`, {lo, hi, s}, V());
-      if(s < t){ lo++; T.s('up', `lo = ${lo}.`, {lo, hi, s}, V()); }
-      else { hi--; T.s('down', `hi = ${hi}.`, {lo, hi, s}, V()); }
+      if(s < t){ lo++; T.s('up', `The left finger steps right, to ${a[lo]}.`, {lo, hi, s}, V()); }
+      else { hi--; T.s('down', `The right finger steps left, to ${a[hi]}.`, {lo, hi, s}, V()); }
     }
     T.s('none', 'No pair adds up to the target. Return None.', {lo, hi}, V());
     return 'None';
@@ -209,13 +209,13 @@ print(best_window([2, 1, 5, 1, 3, 2, 6, 1], 3))  #@call`,
     const a = I.nums, k = I.k; let w = 0; for(let j = 0; j < k; j++) w += a[j];
     let best = w, bl = 0;
     T.s('init', `Add the first ${k} numbers: window = <b>${w}</b>.`, {k, window:w}, {a, l:0, r:k - 1, bl:-1, k, w, fly:a.slice(0, k).map((x, j)=> ({from:'c' + j, to:'win', text:'+' + x}))});
-    T.s('best0', `best = ${best}.`, {k, window:w, best}, {a, l:0, r:k - 1, bl, k, w, best, fly:[{from:'win', to:'best', text:String(best)}]});
+    T.s('best0', `That is the best window so far: <b>${best}</b>.`, {k, window:w, best}, {a, l:0, r:k - 1, bl, k, w, best, fly:[{from:'win', to:'best', text:String(best)}]});
     for(let i = k; i < a.length; i++){
-      T.s('loop', `i = ${i}: ${a[i]} enters the window and ${a[i - k]} leaves.`, {i, window:w, best}, {a, l:i - k, r:i - 1, enter:i, leave:i - k, bl, k, w, best});
+      T.s('loop', `Slide the window one step right: ${a[i]} comes in and ${a[i - k]} drops out.`, {i, window:w, best}, {a, l:i - k, r:i - 1, enter:i, leave:i - k, bl, k, w, best});
       w += a[i] - a[i - k]; T.op();
-      T.s('slide', `window = ${w - a[i] + a[i - k]} + ${a[i]} − ${a[i - k]} = <b>${w}</b>. Two operations instead of ${k} additions.`, {i, window:w, best}, {a, l:i - k + 1, r:i, bl, k, w, best, fly:[{from:'c' + i, to:'win', text:'+' + a[i]}, {from:'c' + (i - k), to:'win', text:'−' + a[i - k], cls:'out'}]});
+      T.s('slide', `Add the newcomer, take away the leaver: ${w - a[i] + a[i - k]} + ${a[i]} − ${a[i - k]} = <b>${w}</b>. Two small sums, not ${k} additions.`, {i, window:w, best}, {a, l:i - k + 1, r:i, bl, k, w, best, fly:[{from:'c' + i, to:'win', text:'+' + a[i]}, {from:'c' + (i - k), to:'win', text:'−' + a[i - k], cls:'out'}]});
       const better = w > best; if(better){ best = w; bl = i - k + 1; }
-      T.s('best', better ? `New best: <b>${best}</b>.` : `best stays ${best}.`, {i, window:w, best}, {a, l:i - k + 1, r:i, bl, k, w, best, fly:better ? [{from:'win', to:'best', text:String(best)}] : null});
+      T.s('best', better ? `That beats the best, so the best is now <b>${best}</b>.` : `${w} does not beat ${best}. The best stays.`, {i, window:w, best}, {a, l:i - k + 1, r:i, bl, k, w, best, fly:better ? [{from:'win', to:'best', text:String(best)}] : null});
     }
     T.s('ret', `Return <b>${best}</b>: the numbers from index ${bl} to ${bl + k - 1}.`, {best}, {a, l:-1, r:-2, bl, k, w, best});
     return String(best);
@@ -251,31 +251,34 @@ print(search([2, 5, 8, 12, 16, 23, 38, 56, 72, 91], 23))  #@call`,
   call: I=> `print(search(${pyList(I.nums)}, ${I.target}))`,
   trace(I, T){
     const a = I.nums, t = I.target; let lo = 0, hi = a.length - 1, mid = null;
-    const V = (x={})=> Object.assign({a, lo, hi, mid}, x);
-    T.s('init', `The target could be anywhere from index 0 to ${hi}.`, {lo, hi, target:t}, V());
+    const V = (x={})=> Object.assign({a, t, lo, hi, mid}, x);
+    const boxes = n=> `${n} box${n===1 ? '' : 'es'}`;
+    T.s('init', `We are looking for <b>${t}</b>. The list is sorted, so we can start in the middle. For now, it could be in any of the ${boxes(a.length)}.`, {lo, hi, target:t}, V());
     for(;;){
       const go = lo <= hi;
-      T.s('loop', go ? `lo ≤ hi: ${hi - lo + 1} candidate${hi - lo ? 's' : ''} left.` : 'lo passed hi: no candidates left.', {lo, hi}, V());
+      T.s('loop', go ? `${boxes(hi - lo + 1)} still in play.` : `No boxes are left in play.`, {lo, hi}, V());
       if(!go) break;
       mid = Math.floor((lo + hi)/2);
-      T.s('mid', `mid = (${lo} + ${hi}) // 2 = <b>${mid}</b>.`, {lo, hi, mid}, V());
+      T.s('mid', `Jump to the middle of the boxes still in play: box <b>${mid}</b>.`, {lo, hi, mid}, V());
       T.op(); const eq = a[mid]===t;
-      T.s('eq', eq ? `nums[${mid}] is ${t}.` : `nums[${mid}] = ${a[mid]}, not ${t}.`, {lo, hi, mid}, V());
-      if(eq){ T.s('found', `Found it. Return <b>${mid}</b>.`, {lo, hi, mid}, V({found:1})); return String(mid); }
+      T.s('eq', eq ? `Box ${mid} holds <b>${t}</b>. That is the one.` : `Box ${mid} holds <b>${a[mid]}</b>, not ${t}.`, {lo, hi, mid}, V({fly:[{from:'tgt', to:'c' + mid, text:String(t), cls:eq ? 'good' : 'out'}]}));
+      if(eq){ T.s('found', `Found it in box <b>${mid}</b>. Return ${mid}.`, {lo, hi, mid}, V({found:1})); return String(mid); }
       const lt = a[mid] < t;
-      T.s('lt', lt ? `${a[mid]} < ${t}: the target can only be to the right. Drop the left half.` : `${a[mid]} > ${t}: the target can only be to the left. Drop the right half.`, {lo, hi, mid}, V());
-      if(lt){ lo = mid + 1; T.s('right', `lo = ${lo}.`, {lo, hi, mid}, V()); }
-      else { hi = mid - 1; T.s('left', `hi = ${hi}.`, {lo, hi, mid}, V()); }
+      T.s('lt', lt ? `${a[mid]} is smaller than ${t}. The list is sorted, so every box to its left is too small as well. Cross out ${boxes(mid - lo + 1)}.` : `${a[mid]} is bigger than ${t}. The list is sorted, so every box to its right is too big as well. Cross out ${boxes(hi - mid + 1)}.`, {lo, hi, mid}, V({cut:lt ? [lo, mid] : [mid, hi]}));
+      if(lt){ const o = lo; lo = mid + 1; T.s('right', lo <= hi ? `Only boxes ${lo} to ${hi} are left. lo moves to ${lo}.` : `lo moves to ${lo}, past hi.`, {lo, hi, mid}, V({moved:1, fly:lo < a.length ? [{from:'c' + o, to:'c' + lo, text:'lo'}] : null})); }
+      else { const o = hi; hi = mid - 1; T.s('left', hi >= lo ? `Only boxes ${lo} to ${hi} are left. hi moves to ${hi}.` : `hi moves to ${hi}, before lo.`, {lo, hi, mid}, V({moved:1, fly:hi >= 0 ? [{from:'c' + o, to:'c' + hi, text:'hi'}] : null})); }
     }
-    T.s('none', `${t} is not in the list. Return <b>-1</b>.`, {lo, hi}, V({mid:null}));
+    T.s('none', `Every box was crossed out, so ${t} is not in the list. Return <b>-1</b>.`, {lo, hi}, V({mid:null}));
     return '-1';
   },
   view(v){ const cls = {}, ptr = {};
     v.a.forEach((_, k)=>{ if(k < v.lo || k > v.hi) cls[k] = 'dim'; });
+    if(v.cut) for(let k = v.cut[0]; k <= v.cut[1]; k++) alAdd(cls, k, 'cut');
     if(v.lo < v.a.length) alPtr(ptr, v.lo, 'lo');
     if(v.hi >= 0) alPtr(ptr, v.hi, 'hi');
     if(v.mid!=null){ alAdd(cls, v.mid, v.found ? 'found' : 'cur'); alPtr(ptr, v.mid, 'mid'); }
-    return alCells(v.a, {cls, ptr}); },
+    const left = Math.max(0, v.hi - v.lo + 1);
+    return `<div class="sc-chips">${scChip('tgt', 'looking for', v.t)}${scChip('left', 'boxes in play', left, v.moved ? 'new' : '')}</div>` + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly); },
 });
 
 alDef({ id:'insertion-sort', group:'Searching and sorting', title:'Insertion sort',
@@ -300,22 +303,22 @@ print(insertion_sort([5, 2, 9, 1, 5, 6]))  #@call`,
   trace(I, T){
     const a = [...I.nums];
     for(let i = 1; i < a.length; i++){
-      T.s('loop', `i = ${i}. Everything left of index ${i} is sorted.`, {i}, {a:[...a], sorted:i, i});
+      T.s('loop', `Everything left of box ${i} is already in order. Now place box ${i}.`, {i}, {a:[...a], sorted:i, i});
       const key = a[i];
-      T.s('key', `key = ${key}. Its spot is now free to overwrite.`, {i, key}, {a:[...a], sorted:i, key, hole:i});
+      T.s('key', `Lift ${key} out of its box, so the box is free.`, {i, key}, {a:[...a], sorted:i, key, hole:i});
       let j = i - 1;
-      T.s('j', `j = ${j}: compare from just left of it.`, {i, key, j}, {a:[...a], sorted:i, key, hole:i, j});
+      T.s('j', `Look at its left neighbour.`, {i, key, j}, {a:[...a], sorted:i, key, hole:i, j});
       for(;;){
         const c = j >= 0 && a[j] > key; if(j >= 0) T.op();
-        T.s('cmp', j < 0 ? 'j = -1: reached the start.' : c ? `${a[j]} > ${key}: shift ${a[j]} one place right.` : `${a[j]} ≤ ${key}: stop here.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j + 1, j});
+        T.s('cmp', j < 0 ? 'We reached the start of the list.' : c ? `${a[j]} > ${key}: shift ${a[j]} one place right.` : `${a[j]} ≤ ${key}: stop here.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j + 1, j});
         if(!c) break;
         a[j + 1] = a[j]; T.op('shift');
-        T.s('shift', `nums[${j + 1}] = ${a[j]}.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j, j});
+        T.s('shift', `Slide ${a[j]} one box to the right to make room.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j, j});
         j--;
-        T.s('dec', `j = ${j}.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j + 1, j});
+        T.s('dec', `Look one box further left.`, {i, key, j}, {a:[...a], sorted:i, key, hole:j + 1, j});
       }
       a[j + 1] = key;
-      T.s('place', `Put ${key} at index ${j + 1}.`, {i, key, j}, {a:[...a], sorted:i + 1, placed:j + 1});
+      T.s('place', `Drop ${key} into the gap at box ${j + 1}.`, {i, key, j}, {a:[...a], sorted:i + 1, placed:j + 1});
     }
     T.s('ret', `Sorted. Return ${pyList(a)}.`, {nums:pyList(a)}, {a:[...a], sorted:a.length});
     return pyList(a);
@@ -432,15 +435,15 @@ print(out)`,
     const V = ()=> ({v, dir:[...dir], prev, cur, nxt});
     const vars = ()=> ({prev:nm(prev), cur:nm(cur), nxt:nm(nxt)});
     T.s('call', `The list is built: ${v.join(' → ')} → None.`, {}, V());
-    T.s('init', 'prev = None. Nothing is reversed yet.', vars(), V());
+    T.s('init', 'Nothing is reversed yet, so the new list is empty.', vars(), V());
     cur = 0; T.s('cur', `cur = head, the node holding ${v[0]}.`, vars(), V());
     for(;;){
       T.s('loop', cur < n ? `cur is ${nm(cur)}, not None: keep going.` : 'cur is None: every pointer is flipped.', vars(), V());
       if(cur >= n) break;
-      nxt = cur + 1; T.s('nxt', `Save cur.next (${nm(nxt)}) before it is overwritten, or the rest of the list is lost.`, vars(), V());
+      nxt = cur + 1; T.s('nxt', `Remember where ${nm(nxt)} is before we turn the arrow round, or the rest of the list is lost.`, vars(), V());
       dir[cur] = 'l'; T.op(); T.s('flip', `Point ${v[cur]} back at ${prev < 0 ? 'None' : v[prev]}.`, vars(), V());
-      prev = cur; T.s('prev', `prev moves to ${nm(prev)}.`, vars(), V());
-      cur = nxt; T.s('adv', `cur moves to ${nm(cur)}.`, vars(), V());
+      prev = cur; T.s('prev', `${nm(prev)} is now the front of the reversed part.`, vars(), V());
+      cur = nxt; T.s('adv', `Step forward to ${nm(cur)}.`, vars(), V());
     }
     T.s('ret', `Return prev, ${nm(prev)}: the new head.`, vars(), V());
     const out = pyList([...v].reverse());
@@ -650,19 +653,19 @@ print(min_coins([1, 3, 4], 6))  #@call`,
     const coins = I.coins, A = I.amount, INF = A + 1, dp = [0, ...Array(A).fill(INF)];
     const f = x => x >= INF ? '∞' : String(x);
     const V = (x={})=> Object.assign({dp:[...dp], INF, coins}, x);
-    T.s('init', `INF = ${INF}: more coins than could ever be needed. It means "not possible yet".`, {INF}, V());
-    T.s('table', 'dp[a] is the fewest coins that make amount a. dp[0] = 0: no coins make 0.', {INF, dp:'[' + dp.map(f).join(', ') + ']'}, V());
+    T.s('init', `Start every amount at ∞, meaning "we do not know a way yet".`, {INF}, V());
+    T.s('table', 'Each box will hold the fewest coins that make its amount. Amount 0 needs no coins, so its box is 0.', {INF, dp:'[' + dp.map(f).join(', ') + ']'}, V());
     for(let a = 1; a <= A; a++){
-      T.s('loop', `Work out dp[${a}].`, {a}, V({a}));
+      T.s('loop', `Now find the fewest coins for amount ${a}.`, {a}, V({a}));
       for(const c of coins){
         T.s('coin', `Try a ${c} coin.`, {a, c}, V({a, c}));
         T.op(); const fits = c <= a, ok = fits && dp[a - c] + 1 < dp[a];
         T.s('cmp', !fits ? `${c} > ${a}: this coin is too big.` : ok ? `A ${c} coin plus the best way to make ${a - c} (dp[${a - c}] = ${f(dp[a - c])}) is ${dp[a - c] + 1} coins, better than ${f(dp[a])}.` : `dp[${a - c}] + 1 = ${f(dp[a - c] + 1)}: not better than ${f(dp[a])}.`, {a, c, 'dp[a]':f(dp[a]), 'dp[a - c]': fits ? f(dp[a - c]) : '—'}, V({a, c, from: fits ? a - c : null, ok}));
-        if(ok){ dp[a] = dp[a - c] + 1; T.op('dp'); T.s('set', `dp[${a}] = <b>${dp[a]}</b>.`, {a, c, 'dp[a]':dp[a]}, V({a, c, from:a - c, set:1, ok:true, fly:[{from:'dp' + (a - c), to:'dp' + a, text:`${dp[a - c]} + 1`}]})); }
+        if(ok){ dp[a] = dp[a - c] + 1; T.op('dp'); T.s('set', `So amount ${a} needs <b>${dp[a]}</b> coin${dp[a]===1 ? '' : 's'}: the answer for ${a - c} plus one ${c} coin.`, {a, c, 'dp[a]':dp[a]}, V({a, c, from:a - c, set:1, ok:true, fly:[{from:'dp' + (a - c), to:'dp' + a, text:`${dp[a - c]} + 1`}]})); }
       }
     }
     const r = dp[A] <= A ? dp[A] : -1;
-    T.s('ret', r >= 0 ? `Return dp[${A}] = <b>${r}</b>.` : `dp[${A}] is still ∞: no mix of these coins makes ${A}. Return <b>-1</b>.`, {'dp[amount]':f(dp[A])}, V({a:A}));
+    T.s('ret', r >= 0 ? `The box for ${A} says <b>${r}</b> coins. That is the answer.` : `dp[${A}] is still ∞: no mix of these coins makes ${A}. Return <b>-1</b>.`, {'dp[amount]':f(dp[A])}, V({a:A}));
     return String(r);
   },
   view(v){ const cls = {}, ptr = {};
@@ -700,19 +703,19 @@ print(balanced("{[()()]}"))  #@call`,
     const V = (i, x={})=> Object.assign({s, i, stack:[...stack]}, x);
     const vars = (ch)=> ({ch: ch==null ? '—' : `'${ch}'`, stack:pyStrList(stack)});
     T.s('init', 'Each closing bracket must match the most recent opening bracket that is still open.', vars(), V(-1));
-    T.s('stack', 'An empty stack.', vars(), V(-1));
+    T.s('stack', 'Start with an empty pile.', vars(), V(-1));
     for(let i = 0; i < s.length; i++){
       const ch = s[i];
-      T.s('loop', `ch = '${esc(ch)}'.`, vars(ch), V(i));
+      T.s('loop', `Read the next character: '${esc(ch)}'.`, vars(ch), V(i));
       const op = '([{'.includes(ch);
       T.s('open', op ? `'${ch}' opens.` : `'${esc(ch)}' does not open.`, vars(ch), V(i));
-      if(op){ stack.push(ch); T.op('push'); T.s('push', `Push '${ch}' on top.`, vars(ch), V(i, {pushed:1, fly:[{from:'c' + i, to:'st' + (stack.length - 1), text:ch}]})); continue; }
+      if(op){ stack.push(ch); T.op('push'); T.s('push', `Put '${ch}' on top of the pile. It waits for its partner.`, vars(ch), V(i, {pushed:1, fly:[{from:'c' + i, to:'st' + (stack.length - 1), text:ch}]})); continue; }
       const cl = ch in pairs;
       T.s('close', cl ? `'${ch}' closes. It must match the top of the stack.` : `'${esc(ch)}' is not a bracket. Skip it.`, vars(ch), V(i));
       if(!cl) continue;
       if(!stack.length){ T.s('pop', 'The stack is empty, so there is nothing for it to close.', vars(ch), V(i, {bad:1})); T.s('bad', 'Return <b>False</b>.', vars(ch), V(i, {bad:1})); return 'False'; }
       const top = stack.pop(), bad = top!==pairs[ch]; T.op();
-      T.s('pop', bad ? `Popped '${top}', but '${ch}' needs '${pairs[ch]}'.` : `Popped '${top}': it matches '${ch}'.`, vars(ch), V(i, {popped:top, bad, fly:[{from:'st' + stack.length, to:'c' + i, text:top, cls:bad ? 'out' : 'good'}]}));
+      T.s('pop', bad ? `The top of the pile is '${top}', but '${ch}' needs '${pairs[ch]}'. They do not match.` : `Take '${top}' off the top. It matches '${ch}', so both are done.`, vars(ch), V(i, {popped:top, bad, fly:[{from:'st' + stack.length, to:'c' + i, text:top, cls:bad ? 'out' : 'good'}]}));
       if(bad){ T.s('bad', 'Return <b>False</b>.', vars(ch), V(i, {bad:1})); return 'False'; }
     }
     T.s('ret', stack.length ? `${stack.length} bracket${stack.length > 1 ? 's were' : ' was'} never closed. Return <b>False</b>.` : 'The stack is empty: every bracket was closed. Return <b>True</b>.', vars(), V(s.length));
