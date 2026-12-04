@@ -73,6 +73,29 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O((rows × cols)²)"
+limit = "Each land cell starts with its own label, and every round copies the smallest label from a neighbour. A long winding island needs about one round per cell of its length, and each round rereads the whole grid."
+brute = '''
+def count_islands(grid):
+    rows, cols = len(grid), len(grid[0])
+    label = [[r * cols + c if grid[r][c] == "1" else -1 for c in range(cols)] for r in range(rows)]
+    changed = True
+    while changed:
+        changed = False
+        for r in range(rows):
+            for c in range(cols):
+                if label[r][c] < 0:
+                    continue
+                for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= y < rows and 0 <= x < cols and 0 <= label[y][x] < label[r][c]:
+                        label[r][c] = label[y][x]
+                        changed = True
+    return len({v for row in label for v in row if v >= 0})
+'''
+time_why = ["The outer loops look at each of the rows × cols cells once.", "Each land cell is set to \"0\" when it is first reached, so it is pushed and popped once and checks its 4 neighbours once.", "rows × cols × O(1) = O(rows × cols)."]
+space_why = ["The copy of the grid is rows × cols cells.", "The stack can hold most of the cells of one big island: O(rows × cols) in the worst case."]
+
 [[problem]]
 id = "paint-bucket"
 title = "The paint bucket"
@@ -133,6 +156,38 @@ java = '''
         return image;
     }
 '''
+
+[problem.help]
+brute_time = "O((rows × cols)²)"
+limit = "Each pass over the whole picture recolours the pixels next to ones already painted, so the paint spreads only one step per pass. A winding area needs about one pass per pixel."
+brute = '''
+def paint_bucket(image, row, col, colour):
+    old = image[row][col]
+    if old == colour:
+        return image
+    rows, cols = len(image), len(image[0])
+    painted = [[False] * cols for _ in range(rows)]
+    painted[row][col] = True
+    changed = True
+    while changed:
+        changed = False
+        for r in range(rows):
+            for c in range(cols):
+                if painted[r][c] or image[r][c] != old:
+                    continue
+                for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= y < rows and 0 <= x < cols and painted[y][x]:
+                        painted[r][c] = True
+                        changed = True
+                        break
+    for r in range(rows):
+        for c in range(cols):
+            if painted[r][c]:
+                image[r][c] = colour
+    return image
+'''
+time_why = ["Each pixel of the old colour is painted once and pushed once.", "When popped it checks 4 neighbours: O(1).", "At most rows × cols pixels: O(rows × cols)."]
+space_why = ["The stack can hold most of the picture when one colour fills it: O(rows × cols)."]
 
 [[problem]]
 id = "spreading-mould"
@@ -217,6 +272,37 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O((rows × cols)²)"
+limit = "Each simulated minute rescans the whole grid to find the fruit next to mould. If the mould spreads along a long path, that is one full scan per minute for up to rows × cols minutes."
+brute = '''
+def spreading_mould(grid):
+    grid = [row[:] for row in grid]
+    rows, cols = len(grid), len(grid[0])
+    minutes = 0
+    while True:
+        spread = []
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] != 1:
+                    continue
+                for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= y < rows and 0 <= x < cols and grid[y][x] == 2:
+                        spread.append((r, c))
+                        break
+        if not spread:
+            break
+        for r, c in spread:
+            grid[r][c] = 2
+        minutes += 1
+    for row in grid:
+        if 1 in row:
+            return -1
+    return minutes
+'''
+time_why = ["The first scan reads every cell once.", "Each fruit turns mouldy once, so it enters and leaves the queue once and checks 4 neighbours.", "O(rows × cols) in total."]
+space_why = ["The grid copy and the queue can each hold every cell: O(rows × cols)."]
+
 [[problem]]
 id = "can-finish-courses"
 size = "n + len(pairs)"
@@ -281,6 +367,23 @@ java = '''
         return taken == n;
     }
 '''
+
+[problem.help]
+brute_time = "O(n! · pairs)"
+limit = "There are n! orders of n courses: 3,628,800 for just 10 courses, and the rules allow 2,000. Each order is checked against every pair."
+brute = '''
+from itertools import permutations
+
+
+def can_finish_courses(n, pairs):
+    for order in permutations(range(n)):
+        place = {c: i for i, c in enumerate(order)}
+        if all(place[b] < place[a] for a, b in pairs):
+            return True
+    return False
+'''
+time_why = ["Building the lists reads each pair once: O(pairs), plus O(n) to set them up.", "Each course enters the queue at most once, and each pair is used once when its course is taken.", "O(n + pairs)."]
+space_why = ["The after lists hold every pair once and wait holds n counts: O(n + pairs)."]
 
 [[problem]]
 id = "course-order"
@@ -348,6 +451,23 @@ java = '''
         return k == n ? order : new int[0];
     }
 '''
+
+[problem.help]
+brute_time = "O(n! · pairs)"
+limit = "It tries orders in dictionary order and returns the first valid one. There are n! orders, so this is only possible for a handful of courses."
+brute = '''
+from itertools import permutations
+
+
+def course_order(n, pairs):
+    for order in permutations(range(n)):
+        place = {c: i for i, c in enumerate(order)}
+        if all(place[b] < place[a] for a, b in pairs):
+            return list(order)
+    return []
+'''
+time_why = ["Building the lists reads each pair once.", "Each course is pushed and popped once on the heap: O(log n) each, so O(n log n).", "Each pair lowers one count and may cause one push: O(pairs log n). In total O((n + pairs) log n)."]
+space_why = ["The after lists, the counts and the heap: O(n + pairs)."]
 
 [[problem]]
 id = "shortest-clear-path"
@@ -420,6 +540,37 @@ java = '''
         return -1;
     }
 '''
+
+[problem.help]
+brute_time = "exponential"
+limit = "A depth-first search tries every path that does not revisit a cell. The number of such paths grows exponentially with the grid size, while breadth-first search reaches each cell once."
+brute = '''
+def shortest_clear_path(grid):
+    n = len(grid)
+    if grid[0][0] or grid[n - 1][n - 1]:
+        return -1
+    best = -1
+    on_path = {(0, 0)}
+
+    def walk(r, c, length):
+        nonlocal best
+        if (r, c) == (n - 1, n - 1):
+            if best == -1 or length < best:
+                best = length
+            return
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                y, x = r + dr, c + dc
+                if 0 <= y < n and 0 <= x < n and not grid[y][x] and (y, x) not in on_path:
+                    on_path.add((y, x))
+                    walk(y, x, length + 1)
+                    on_path.remove((y, x))
+
+    walk(0, 0, 1)
+    return best
+'''
+time_why = ["Each of the n² cells is added to seen once, so it enters the queue once.", "Each cell checks its 8 neighbours: O(1).", "O(n²)."]
+space_why = ["seen and the queue can each hold every cell: O(n²)."]
 
 [[problem]]
 id = "word-steps"
@@ -499,6 +650,40 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n² · L)"
+limit = "Building the whole graph first compares every pair of words letter by letter: n(n − 1)/2 comparisons of length L. For 5,000 words that is 12.5 million comparisons before the search starts."
+brute = '''
+from collections import deque
+
+
+def word_steps(start, end, words):
+    if start == end:
+        return 1
+    nodes = [start] + [w for w in words if w != start]
+    if end not in nodes:
+        return 0
+    adj = {w: [] for w in nodes}
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            a, b = nodes[i], nodes[j]
+            if sum(1 for x, y in zip(a, b) if x != y) == 1:
+                adj[a].append(b)
+                adj[b].append(a)
+    seen, q = {start}, deque([(start, 1)])
+    while q:
+        w, steps = q.popleft()
+        if w == end:
+            return steps
+        for nxt in adj[w]:
+            if nxt not in seen:
+                seen.add(nxt)
+                q.append((nxt, steps + 1))
+    return 0
+'''
+time_why = ["Each word leaves the queue at most once, because it is removed from left when first reached.", "For each word, L positions × 26 letters are tried, and each new word costs O(L) to build and hash.", "n × L × 26 tries: O(n · L · 26), treating each try as O(1) besides the L to build it."]
+space_why = ["The set of words left and the queue hold up to n words of length L: O(n · L)."]
+
 [[problem]]
 id = "signal-delay"
 title = "How long for the signal to reach everyone?"
@@ -564,6 +749,24 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n · links)"
+limit = "Bellman–Ford relaxes every link n − 1 times. It handles any weights, but it repeats all the links even when most times are already final: 100 × 6,000 relaxations at the rules' limits."
+brute = '''
+def signal_delay(links, n, k):
+    inf = float("inf")
+    best = [inf] * (n + 1)
+    best[k] = 0
+    for _ in range(n - 1):
+        for u, v, t in links:
+            if best[u] + t < best[v]:
+                best[v] = best[u] + t
+    worst = max(best[1:])
+    return -1 if worst == inf else worst
+'''
+time_why = ["Each link can push one entry onto the heap: at most links entries.", "Each push and pop costs O(log links).", "So O(links · log links)."]
+space_why = ["The adjacency lists hold every link, best holds n times, and the heap up to links entries: O(n + links)."]
+
 [[problem]]
 id = "friend-groups"
 size = "n + len(pairs)"
@@ -627,6 +830,34 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n + pairs)"
+limit = "A walk from each unvisited person is just as fast here. Union–find earns its place when pairs arrive one at a time and the number of groups is needed after each one, without rebuilding the graph."
+brute = '''
+def friend_groups(n, pairs):
+    adj = [[] for _ in range(n)]
+    for a, b in pairs:
+        adj[a].append(b)
+        adj[b].append(a)
+    seen = [False] * n
+    groups = 0
+    for start in range(n):
+        if seen[start]:
+            continue
+        groups += 1
+        seen[start] = True
+        stack = [start]
+        while stack:
+            x = stack.pop()
+            for y in adj[x]:
+                if not seen[y]:
+                    seen[y] = True
+                    stack.append(y)
+    return groups
+'''
+time_why = ["Each pair does two finds and maybe one union.", "With path halving each find is nearly O(1): O(α(n)), the inverse Ackermann function, which stays below 5 for any real n.", "So O((n + pairs) · α(n)), nearly linear."]
+space_why = ["One parent number per person: O(n)."]
+
 [[problem]]
 id = "extra-cable"
 title = "The extra cable"
@@ -687,6 +918,32 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "For each cable, from the last one back, it removes it and checks whether the rest still connects everything. Each check walks the whole network: n checks × O(n)."
+brute = '''
+def extra_cable(cables):
+    n = len(cables)
+    for skip in range(n - 1, -1, -1):
+        adj = {i: [] for i in range(1, n + 1)}
+        for i, (a, b) in enumerate(cables):
+            if i != skip:
+                adj[a].append(b)
+                adj[b].append(a)
+        seen, stack = {1}, [1]
+        while stack:
+            x = stack.pop()
+            for y in adj[x]:
+                if y not in seen:
+                    seen.add(y)
+                    stack.append(y)
+        if len(seen) == n:
+            return cables[skip]
+    return []
+'''
+time_why = ["Each cable does two finds and maybe one union.", "With path halving each find is nearly O(1): O(α(n)).", "n cables: O(n · α(n))."]
+space_why = ["One parent number per computer: O(n)."]
+
 [[problem]]
 id = "cheap-flights"
 size = "(k + 1) * len(flights)"
@@ -738,6 +995,33 @@ java = '''
         return price[dst] >= inf ? -1 : (int) price[dst];
     }
 '''
+
+[problem.help]
+brute_time = "exponential in k"
+limit = "Trying every route with at most k stops branches at each airport. With b flights out of each airport there are about b^(k + 1) routes, which explodes as k grows."
+brute = '''
+def cheap_flights(n, flights, src, dst, k):
+    out = {}
+    for u, v, p in flights:
+        out.setdefault(u, []).append((v, p))
+    best = -1
+
+    def fly(u, cost, legs):
+        nonlocal best
+        if u == dst:
+            if best == -1 or cost < best:
+                best = cost
+            return
+        if legs == k + 1:
+            return
+        for v, p in out.get(u, []):
+            fly(v, cost + p, legs + 1)
+
+    fly(src, 0, 0)
+    return best
+'''
+time_why = ["There are k + 1 rounds, one per flight allowed.", "Each round reads every flight once: O(flights).", "(k + 1) × flights = O(k · flights)."]
+space_why = ["Two price lists of n entries: O(n)."]
 
 [[problem]]
 id = "exchange-rates"
@@ -817,6 +1101,30 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(names³) or worse"
+limit = "It keeps deriving new rates from pairs of known ones until nothing new appears. Each round compares every pair of known rates, and the table can grow to names² entries."
+brute = '''
+def exchange_rates(equations, values, queries):
+    rate = {}
+    for (a, b), v in zip(equations, values):
+        rate[(a, b)] = v
+        rate[(b, a)] = 1 / v
+        rate[(a, a)] = rate[(b, b)] = 1.0
+    changed = True
+    while changed:
+        changed = False
+        known = list(rate.items())
+        for (a, b), x in known:
+            for (c, d), y in known:
+                if b == c and (a, d) not in rate:
+                    rate[(a, d)] = x * y
+                    changed = True
+    return [rate.get((c, d), -1.0) for c, d in queries]
+'''
+time_why = ["Building the graph reads each equation once.", "Each query runs one breadth-first search, which visits each name and each equation at most once.", "So O(queries · (names + equations))."]
+space_why = ["The graph stores two links per equation, and one search holds up to every name: O(names + equations)."]
+
 [[problem]]
 id = "capture-regions"
 title = "Capture the surrounded regions"
@@ -883,3 +1191,29 @@ java = '''
             for (int c = 0; c < cols; c++) board[r][c] = board[r][c] == 'S' ? 'O' : 'X';
     }
 '''
+
+[problem.help]
+brute_time = "O((rows × cols)²) without care"
+limit = "Filling each region separately and asking whether it touches the border works, but a region that touches the border is filled from each of its cells unless every visited cell is remembered. Starting from the border finds the safe cells in one fill."
+brute = '''
+def capture_regions(board):
+    rows, cols = len(board), len(board[0])
+    for r in range(rows):
+        for c in range(cols):
+            if board[r][c] != "O":
+                continue
+            seen, stack, edge = {(r, c)}, [(r, c)], False
+            while stack:
+                y, x = stack.pop()
+                if y in (0, rows - 1) or x in (0, cols - 1):
+                    edge = True
+                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= ny < rows and 0 <= nx < cols and board[ny][nx] == "O" and (ny, nx) not in seen:
+                        seen.add((ny, nx))
+                        stack.append((ny, nx))
+            if not edge:
+                for y, x in seen:
+                    board[y][x] = "X"
+'''
+time_why = ["Collecting the border cells reads the grid once.", "Each safe cell is marked once and checks 4 neighbours.", "The final pass reads every cell once. O(rows × cols)."]
+space_why = ["The fill stack can hold most of the board when one region covers it: O(rows × cols)."]
