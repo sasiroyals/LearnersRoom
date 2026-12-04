@@ -264,37 +264,37 @@ blurb = "Branching data: traversals, search trees and tries."
 needs = ["foundations", "stacks-queues"]
 [[module.topic]]
 name = "Binary trees"
-lesson = ""
+lesson = "binary-tree"
 [[module.topic]]
 name = "Binary search trees"
-lesson = ""
+lesson = "bst"
 [[module.topic]]
 name = "Preorder traversal"
-lesson = ""
+lesson = "preorder"
 [[module.topic]]
 name = "Inorder traversal"
 lesson = "tree"
 [[module.topic]]
 name = "Postorder traversal"
-lesson = ""
+lesson = "postorder"
 [[module.topic]]
 name = "Level-order traversal"
-lesson = ""
+lesson = "level-order"
 [[module.topic]]
 name = "Tree height and depth"
-lesson = ""
+lesson = "tree-height"
 [[module.topic]]
 name = "Balanced trees"
-lesson = ""
+lesson = "balanced-tree"
 [[module.topic]]
 name = "Lowest common ancestor"
-lesson = ""
+lesson = "lca"
 [[module.topic]]
 name = "Tree serialization"
-lesson = ""
+lesson = "tree-serial"
 [[module.topic]]
 name = "Tries"
-lesson = ""
+lesson = "trie"
 
 [[module]]
 id = "heaps"
@@ -304,31 +304,31 @@ blurb = "Always know the smallest (or biggest) value, cheaply."
 needs = ["trees"]
 [[module.topic]]
 name = "Min heaps"
-lesson = ""
+lesson = "min-heap"
 [[module.topic]]
 name = "Max heaps"
-lesson = ""
+lesson = "max-heap"
 [[module.topic]]
 name = "Priority queues"
-lesson = ""
+lesson = "priority-queue"
 [[module.topic]]
 name = "Heapify"
-lesson = ""
+lesson = "heapify"
 [[module.topic]]
 name = "Heap insertion"
-lesson = ""
+lesson = "heap-insert"
 [[module.topic]]
 name = "Heap deletion"
-lesson = ""
+lesson = "heap-delete"
 [[module.topic]]
 name = "Top-K problems"
-lesson = ""
+lesson = "top-k"
 [[module.topic]]
 name = "K-way merging"
-lesson = ""
+lesson = "k-way-merge"
 [[module.topic]]
 name = "Running median"
-lesson = ""
+lesson = "running-median"
 
 [[module]]
 id = "graphs"
