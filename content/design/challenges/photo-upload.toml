@@ -1,0 +1,200 @@
+id = "photo-upload"
+title = "Design a photo upload service"
+level = "medium"
+order = 16
+minutes = 40
+experience = ["mid"]
+topics = ["Background processing", "Object storage", "Slow dependencies"]
+concepts = ["object storage", "queues", "cdn"]
+lessons = ["concept:object-storage", "concept:queues", "concept:cdn"]
+brief = """People upload photos from their phones and browse their albums and friends' albums. The service takes 3,000 requests a second, 6,000 in the evening; a quarter of them are uploads. After each upload, thumbnails in three sizes must be made, which takes real CPU time. Browsing must stay quick even while thumbnails are being made, and an upload must never be lost if processing falls behind or a database slows down."""
+functional = [
+  "Upload a photo and get it back in the album straight away.",
+  "Make thumbnails in three sizes for every upload.",
+  "Browse albums and open full-size photos.",
+]
+nonfunctional = [
+  "Uploads and browsing are acknowledged fast: p95 under 200 ms.",
+  "Every upload is recorded durably.",
+  "Thumbnail work never slows the upload request: it is queued.",
+  "When thumbnail making slows down for 30 seconds, the backlog clears within two minutes.",
+  "When the databases slow down five times, 99% of requests still succeed.",
+]
+limits = "The simulator checks routing, queueing, backlogs, slow dependencies and cost. It does not move photo bytes: the reference explains how phones upload straight to object storage with a presigned URL, so only metadata passes through the servers."
+hints = [
+  "Making thumbnails takes far longer than recording an upload. Should the user wait for it?",
+  "Put the slow work on a queue and let workers do it at their own pace. How many workers keep up with 1,500 uploads a second at the peak?",
+  "Browsing is mostly reads of album lists that change rarely. Keep them off the database.",
+  "When a database gets five times slower, the parts waiting on it get busier too. Where do you need headroom?",
+]
+
+[traffic]
+rps = 3000
+peak = 6000
+spike = 10000
+reads = 0.75
+storage = "About 60 million photos a day at 3 MB with thumbnails: about 180 TB a day in object storage; metadata is small."
+p95 = 200
+p99 = 500
+availability = "99.9%"
+budget = 6000
+
+[[reported]]
+company = "Amazon"
+as_asked = "Design a picture upload service."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
+date = "2026-04-30"
+confidence = "medium"
+
+[[reported]]
+company = "Google"
+as_asked = "Design a photo sharing website."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
+date = "2022-11-14"
+confidence = "medium"
+
+[[check]]
+id = "fast"
+label = "Requests are answered in 200 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 200
+fix = "Do not make the user wait for thumbnails; acknowledge as soon as the upload is recorded and queued."
+
+[[check]]
+id = "queued"
+label = "Thumbnail work is queued"
+scen = "normal"
+metric = "writes_queued"
+op = ">="
+value = 0.99
+fix = "Have the app servers publish an upload event to a queue; workers make the thumbnails."
+
+[[check]]
+id = "stored"
+label = "Every upload is recorded durably"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.99
+fix = "Connect workers to the queue and to the database where uploads are recorded."
+
+[[check]]
+id = "peak"
+label = "99.9% of requests succeed at the 6,000 a second evening peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Size the app tier and the read path for the evening."
+
+[[check]]
+id = "backlog"
+label = "After a 30-second thumbnail slowdown, the backlog clears within two minutes"
+scen = "backlog"
+metric = "drain_s"
+op = "<="
+value = 120
+fix = "Workers need spare capacity above the upload rate: each takes about 300 jobs a second here."
+
+[[check]]
+id = "slow"
+label = "99% of requests succeed when the databases get five times slower"
+scen = "slowdep"
+metric = "avail"
+op = ">="
+value = 99
+fix = "Keep album reads in a cache so a slow database touches fewer requests, and leave headroom in front of it."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $6,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 6000
+fix = "Look for tiers that sit mostly idle at normal traffic: every instance is paid for every month."
+
+[reference]
+summary = "App servers record each upload and put a job on a queue, answering at once; workers make thumbnails and write the results. Album pages read through Redis to Postgres; photos themselves live in object storage behind a CDN."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Phones"},
+  {id = "lb", kind = "lb", x = 230, y = 280},
+  {id = "app", kind = "app", x = 390, y = 280, n = 8},
+  {id = "cache", kind = "cache", x = 570, y = 140},
+  {id = "q", kind = "queue", x = 570, y = 420},
+  {id = "wk", kind = "worker", x = 740, y = 420, n = 8},
+  {id = "db", kind = "sql", x = 900, y = 240, replicas = 1},
+  {id = "blob", kind = "blob", x = 740, y = 120},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["app", "q"], ["app", "blob"], ["cache", "db"], ["q", "wk"], ["wk", "db"]]
+decisions = [
+  "Uploads are acknowledged once queued: the phone sees the photo in its album at once, with a placeholder until the thumbnails arrive.",
+  "Eight workers take 2,400 jobs a second against 750 uploads normally and 1,500 at the peak; that spare drains a backlog in well under two minutes.",
+  "Album lists come from Redis, so a slow database delays only cache misses and the workers' writes.",
+  "Photo bytes go straight from the phone to object storage with a presigned URL; the servers handle only metadata.",
+]
+tradeoffs = [
+  "Making thumbnails on upload costs work for photos nobody opens; making them on first view saves that work but makes the first viewer wait.",
+  "Many small workers recover faster from a backlog than a few big ones, but each holds its own connection to the database.",
+  "A CDN in front of object storage cuts the cost and latency of photo downloads for popular albums.",
+]
+flow = [
+  {node = "users", say = "A phone uploads a photo straight to object storage, then tells the service about it."},
+  {node = "app", say = "The app server records the upload and queues a thumbnail job, then answers."},
+  {node = "q", say = "The job waits for a free worker."},
+  {node = "wk", say = "A worker makes three thumbnails and records them."},
+  {node = "db", say = "Postgres stores the photo's details; album pages read them through Redis."},
+]
+
+[[alt]]
+name = "Kafka and a NoSQL metadata store"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280},
+  {id = "app", kind = "app", x = 390, y = 280, n = 8},
+  {id = "cache", kind = "cache", x = 570, y = 140},
+  {id = "k", kind = "kafka", x = 570, y = 420},
+  {id = "wk", kind = "worker", x = 740, y = 420, n = 9},
+  {id = "db", kind = "nosql", x = 900, y = 240, n = 3},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["app", "k"], ["cache", "db"], ["k", "wk"], ["wk", "db"]]
+
+[[bad]]
+name = "Thumbnails inside the request"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280},
+  {id = "app", kind = "app", x = 390, y = 280, n = 8},
+  {id = "cache", kind = "cache", x = 570, y = 140},
+  {id = "db", kind = "sql", x = 900, y = 240, replicas = 1},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "Too few workers"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280},
+  {id = "app", kind = "app", x = 390, y = 280, n = 8},
+  {id = "cache", kind = "cache", x = 570, y = 140},
+  {id = "q", kind = "queue", x = 570, y = 420},
+  {id = "wk", kind = "worker", x = 740, y = 420, n = 2},
+  {id = "db", kind = "sql", x = 900, y = 240, replicas = 1},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["app", "q"], ["cache", "db"], ["q", "wk"], ["wk", "db"]]
+
+[[bad]]
+name = "No cache in front of the database"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280},
+  {id = "app", kind = "app", x = 390, y = 280, n = 8},
+  {id = "q", kind = "queue", x = 570, y = 420},
+  {id = "wk", kind = "worker", x = 740, y = 420, n = 8},
+  {id = "db", kind = "sql", x = 900, y = 240},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "db"], ["app", "q"], ["q", "wk"], ["wk", "db"]]

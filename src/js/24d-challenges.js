@@ -14,6 +14,16 @@ const chKey = (id, k)=> 'lr.build.ch.' + id + '.' + k;
 function chP(id){ try{ return JSON.parse(store.get(chKey(id, 'p')) || 'null') || {}; }catch(e){ return {}; } }
 function chSetP(id, f){ const p = chP(id); f(p); p.last = Date.now(); store.set(chKey(id, 'p'), JSON.stringify(p)); }
 function chStatus(id){ const p = chP(id); return p.solved ? 'done' : (p.runs || p.hints || store.get(chKey(id, 'd'))) ? 'started' : 'new'; }
+function chCompanies(C){ return [...new Set((C.reported || []).map(r=> r.company))]; }
+function chListWords(a){ return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+/* where a challenge comes from: candidate reports with their source, or general practice */
+function chOrigin(C){
+  const R = C.reported || [];
+  if(!R.length) return `<p class="ch-orig"><b>General interview practice.</b> Written for Learners Room and not linked to any company.</p>`;
+  const conf = {high:'High confidence', medium:'Medium confidence', low:'Low confidence: a related question, not this exact one'};
+  return `<div class="ch-orig"><b>Reported in interviews</b><ul>${R.map(r=> `<li><span class="ch-co">${esc(r.company)}</span> “${esc(r.as_asked)}” <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a>${r.date ? `, ${esc(r.date)}` : ''} · ${esc(conf[r.confidence] || r.confidence)}</li>`).join('')}</ul>
+    <p>These are candidates' own accounts, collected by the source named. The brief, numbers, tests and reference here are written independently for Learners Room.</p></div>`;
+}
 function chLevelName(l){ return (CH_LEVELS.find(x=> x[0]===l) || [l, l])[1]; }
 function chLessons(C){ return (C.lessons || []).map(s=>{ const [k, id] = s.split(':'); const L = k==='problem' ? SD_PROBLEMS[id] : SD_CONCEPTS[id]; return L ? {id, kind:k, title:L.title} : null; }).filter(Boolean); }
 const CH_TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -84,7 +94,7 @@ function chRenderLib(box){
       ${CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l)).length > 1 ? seg('lvl', [['all', 'All levels'], ...CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l))], 'Difficulty') : ''}${seg('src', [['all', 'All'], ['interview', 'Interview practice'], ['lesson', 'After a lesson']], 'Kind')}${seg('st', [['all', 'Any status'], ['new', 'Not started'], ['started', 'Started'], ['done', 'Passed']], 'Status')}</div></div>
     ${rows.length ? CH_LEVELS.map(([lv, ln])=>{ const ps = rows.filter(C=> C.level===lv); if(!ps.length) return '';
       return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter(C=> chP(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map(C=>{ const p = chP(C.id);
-        return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}${C.source==='lesson' ? '<span class="ix-tag">after a lesson</span>' : ''}</span><span class="ch-rm">${esc((C.topics || []).join(' · '))}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`; }).join('')}</ol></section>`; }).join('')
+        return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}${C.source==='lesson' ? '<span class="ix-tag">after a lesson</span>' : ''}</span><span class="ch-rm">${chCompanies(C).length ? `<span class="ch-rep">Reported: ${esc(chCompanies(C).join(', '))}</span> · ` : ''}${esc((C.topics || []).join(' · '))}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`; }).join('')}</ol></section>`; }).join('')
       : '<p class="ds-note">No challenge matches. Try another word, level or status.</p>'}
     <p class="ch-note">Every challenge here is general interview practice written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems.</p></div>`;
   chTabsBind();
@@ -98,7 +108,7 @@ const CH_BTABS = [['problem', 'Problem'], ['req', 'Requirements'], ['nums', 'Num
 function chHead(){
   const C = bd.ch, ls = chLessons(C);
   return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button>${chTabs('lib')}</div>
-    <header class="bd-head ch-head"><div><p class="al-eye">Interview challenge · ${chLevelName(C.level)} · about ${C.minutes} min</p><h1>${esc(C.title)}</h1>
+    <header class="bd-head ch-head"><div><p class="al-eye">Interview challenge · ${chLevelName(C.level)} · about ${C.minutes} min${chCompanies(C).length ? ` · reported at ${esc(chListWords(chCompanies(C)))}` : ''}</p><h1>${esc(C.title)}</h1>
       ${ls.length ? `<p class="ch-ls">Background: ${ls.map(L=> `<button type="button" class="ch-l" data-lesson="${esc(L.id)}">${esc(L.title)}</button>`).join(', ')}</p>` : ''}</div>
       <div class="ch-hact"><button type="button" class="btn-ink" id="ch-run">Run the tests</button></div></header>
     <section class="ch-brief" aria-label="The brief"><div class="seg-tabs sm" role="tablist" aria-label="Brief">${CH_BTABS.map(([k, l])=> `<button type="button" role="tab" data-bt="${k}" aria-selected="${bd.chTab===k}">${l}${k==='hints' ? ` <span class="tnum">${chP(C.id).hints || 0}/${C.hints.length}</span>` : ''}</button>`).join('')}</div>
@@ -125,7 +135,7 @@ function chBrief(tab){
       ${k ? `<ol class="ch-hl">${C.hints.slice(0, k).map(h=> `<li>${esc(h)}</li>`).join('')}</ol>` : ''}
       ${k < C.hints.length ? `<button type="button" class="btn sm" id="ch-hint">Show hint ${k + 1} of ${C.hints.length}</button>` : '<p class="bd-muted">That was the last hint. The reference design, under the tests, shows a full answer.</p>'}`;
   }
-  return `<p class="ch-bt">${esc(C.brief)}</p><p class="bd-muted">Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like.</p>`;
+  return `<p class="ch-bt">${esc(C.brief)}</p>${chOrigin(C)}<p class="bd-muted">Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like.</p>`;
 }
 function chBriefBind(){
   const C = bd.ch;

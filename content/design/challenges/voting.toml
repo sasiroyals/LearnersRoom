@@ -1,0 +1,213 @@
+id = "voting"
+title = "Design an online voting system for a live show"
+level = "medium"
+order = 19
+minutes = 40
+experience = ["mid", "senior"]
+topics = ["Write spikes", "Durable buffering", "Abuse limits"]
+concepts = ["queues", "rate limiting", "idempotency"]
+lessons = ["concept:queues", "concept:rate-limiting", "concept:idempotency"]
+brief = """A live TV talent show opens voting for five minutes at the end of each episode. Outside that window the voting site idles at 1,000 requests a second, mostly people checking results. When the host says \"lines are open\", votes jump to 50,000 a second within seconds. Nine requests in ten during the window are votes. Every vote that gets \"thank you\" must be counted, nobody may vote more than allowed, and the results page must keep working throughout."""
+functional = [
+  "Cast a vote for a contestant during the voting window.",
+  "Count every accepted vote exactly once.",
+  "Show results after the window closes.",
+]
+nonfunctional = [
+  "A vote is acknowledged fast: p95 under 200 ms, even in the rush.",
+  "At least 99% of requests succeed during the rush.",
+  "Every accepted vote passes through a durable buffer and is counted within two minutes of the rush ending.",
+  "The vote database is never swamped: under 80% busy during the rush.",
+  "Every request reaching the app servers has passed a per-voter rate limit.",
+]
+limits = "The simulator checks capacity, buffering, count delay, abuse limiting and cost. It does not model voter identity or duplicate detection; the reference explains the idempotency key that makes a retried vote count once."
+hints = [
+  "Fifty thousand writes a second is far more than one database takes. Must the vote be stored before the voter hears \"thank you\"?",
+  "A durable buffer can accept the rush at once and let consumers count at a pace the database can take.",
+  "How fast must the consumers be so the backlog is gone two minutes after the rush?",
+  "Voting limits are enforced before the app servers see the request.",
+]
+
+[traffic]
+rps = 1000
+peak = 3000
+spike = 50000
+reads = 0.1
+storage = "Up to 15 million votes per episode at 100 bytes: about 1.5 GB per episode."
+p95 = 200
+p99 = 500
+availability = "99% of requests during the rush"
+budget = 9000
+
+[[reported]]
+company = "Amazon"
+as_asked = "How would you design an electronic voting system?"
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
+date = "2026-04-30"
+confidence = "low"
+
+[[check]]
+id = "fast"
+label = "Votes are acknowledged within 200 ms at p95 during the rush"
+scen = "spike"
+metric = "p95"
+op = "<="
+value = 200
+fix = "Acknowledge once the vote is in the buffer; do not wait for the database."
+
+[[check]]
+id = "rush"
+label = "99% of requests succeed during the rush"
+scen = "spike"
+metric = "avail"
+op = ">="
+value = 99
+fix = "Every part on the vote path must take 45,000 writes a second, buffer included."
+
+[[check]]
+id = "buffered"
+label = "Every vote passes through a durable buffer"
+scen = "normal"
+metric = "writes_queued"
+op = ">="
+value = 0.99
+fix = "Publish votes to a queue or log from the app servers."
+
+[[check]]
+id = "counted"
+label = "Every vote reaches the vote store"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.99
+fix = "Connect consumers to the buffer and to the database."
+
+[[check]]
+id = "count-delay"
+label = "Votes still waiting after the rush are counted within two minutes"
+scen = "spike"
+metric = "drain_s"
+op = "<="
+value = 120
+fix = "Add consumers: they decide how fast the backlog of votes is counted."
+
+[[check]]
+id = "db"
+label = "The vote database stays under 80% busy during the rush"
+scen = "spike"
+metric = "util:sql"
+op = "<="
+value = 0.8
+fix = "Let consumers write at a steady pace below the database's limit, and keep results reads off it."
+
+[[check]]
+id = "limited"
+label = "Every request reaching an app server has passed a rate limiter"
+scen = "normal"
+metric = "guarded"
+op = ">="
+value = 0.99
+fix = "Put a rate limiter in front of the app servers with an allowance above the rush."
+
+[[check]]
+id = "app-fail"
+label = "99.9% of requests succeed when a server in every group dies"
+scen = "appfail"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Run more than one of everything on the request path, consumers included."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $9,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 9000
+fix = "The rush lasts five minutes; size the expensive parts for the steady counting rate, not the rush."
+
+[reference]
+summary = "A rate limiter enforces per-voter limits in front of app servers that append each vote to Kafka and say thank you. Consumers count votes into Postgres at a steady pace; the results page reads from Redis."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Viewers"},
+  {id = "rl", kind = "ratelimit", x = 220, y = 280, n = 6},
+  {id = "lb", kind = "lb", x = 360, y = 280},
+  {id = "app", kind = "app", x = 520, y = 280, n = 60},
+  {id = "cache", kind = "cache", x = 700, y = 140},
+  {id = "k", kind = "kafka", x = 700, y = 420},
+  {id = "wk", kind = "app", x = 860, y = 420, n = 9},
+  {id = "db", kind = "sql", x = 900, y = 220, replicas = 1, shards = 4},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "k"], ["cache", "db"], ["k", "wk"], ["wk", "db"]]
+decisions = [
+  "Kafka takes the rush: 45,000 votes a second are appended and acknowledged in milliseconds, and the database never sees the rush.",
+  "Nine consumers count about 10,800 votes a second into a Postgres split over four shards (16,000 writes a second), so the backlog left by a 30-second rush is counted within two minutes while the database stays below 70% busy.",
+  "Six rate limiter instances admit 60,000 a second in total and enforce each voter's limit before the app servers.",
+  "Sixty app servers carry the rush at about 75% busy, because they do very little: validate, append, answer.",
+]
+tradeoffs = [
+  "Counting later means live totals lag by up to two minutes during the rush. For a show that reveals results at the end, that is fine.",
+  "Sixty app servers for five minutes a week is wasteful; autoscaling ahead of the known window, or a managed serverless front end, is cheaper.",
+  "Exactly-once counting comes from an idempotency key per vote: a retried vote finds its key and is not counted again.",
+]
+flow = [
+  {node = "users", say = "A viewer taps a contestant's name."},
+  {node = "rl", say = "Within the voter's allowance: through."},
+  {node = "app", say = "The app server appends the vote to Kafka with its idempotency key and thanks the viewer."},
+  {node = "k", say = "The vote is durable."},
+  {node = "wk", say = "A consumer counts it into Postgres, skipping any key already counted."},
+]
+
+[[alt]]
+name = "Workers and a NoSQL vote store"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "gw", kind = "gateway", x = 220, y = 280, n = 3},
+  {id = "rl", kind = "ratelimit", x = 360, y = 280, n = 6},
+  {id = "app", kind = "app", x = 520, y = 280, n = 60},
+  {id = "q", kind = "kafka", x = 700, y = 420},
+  {id = "wk", kind = "worker", x = 860, y = 420, n = 36},
+  {id = "db", kind = "nosql", x = 900, y = 220, n = 2},
+]
+edges = [["users", "gw"], ["gw", "rl"], ["rl", "app"], ["app", "q"], ["app", "db"], ["q", "wk"], ["wk", "db"]]
+
+[[bad]]
+name = "Write each vote in the request"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "rl", kind = "ratelimit", x = 220, y = 280, n = 6},
+  {id = "lb", kind = "lb", x = 360, y = 280},
+  {id = "app", kind = "app", x = 520, y = 280, n = 60},
+  {id = "cache", kind = "cache", x = 700, y = 140},
+  {id = "db", kind = "sql", x = 900, y = 280, replicas = 1, shards = 4},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "One consumer"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "rl", kind = "ratelimit", x = 220, y = 280, n = 6},
+  {id = "lb", kind = "lb", x = 360, y = 280},
+  {id = "app", kind = "app", x = 520, y = 280, n = 60},
+  {id = "cache", kind = "cache", x = 700, y = 140},
+  {id = "k", kind = "kafka", x = 700, y = 420},
+  {id = "wk", kind = "app", x = 860, y = 420},
+  {id = "db", kind = "sql", x = 900, y = 220, replicas = 1, shards = 4},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "k"], ["cache", "db"], ["k", "wk"], ["wk", "db"]]
+
+[[bad]]
+name = "No rate limiter"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 300, y = 280},
+  {id = "app", kind = "app", x = 520, y = 280, n = 60},
+  {id = "cache", kind = "cache", x = 700, y = 140},
+  {id = "k", kind = "kafka", x = 700, y = 420},
+  {id = "wk", kind = "app", x = 860, y = 420, n = 9},
+  {id = "db", kind = "sql", x = 900, y = 220, replicas = 1, shards = 4},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["app", "k"], ["cache", "db"], ["k", "wk"], ["wk", "db"]]

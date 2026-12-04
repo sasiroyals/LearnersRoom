@@ -1,0 +1,190 @@
+id = "autocomplete"
+title = "Design search autocomplete"
+level = "medium"
+order = 12
+minutes = 40
+experience = ["mid", "senior"]
+topics = ["Latency budgets", "Read-heavy APIs", "Caching"]
+concepts = ["caching", "latency", "cdn"]
+lessons = ["concept:latency", "concept:caching", "concept:cdn"]
+brief = """As someone types into a search box, suggestions appear under it after every key press. They only help if they arrive before the next key press, so the whole round trip has a tight latency budget. A busy search box sends 40,000 suggestion requests a second, 100,000 at the evening peak. Suggestions are computed offline every few minutes from what people searched for; almost nothing is written while people type."""
+functional = [
+  "Return the top suggestions for a typed prefix.",
+  "Suggestions refresh every few minutes as search trends change.",
+]
+nonfunctional = [
+  "Suggestions arrive within 80 ms at p95 and 150 ms at p99, including the trip over the internet.",
+  "The evening peak of 100,000 a second is served.",
+  "The suggestion store is protected: it stays under 70% busy at the peak.",
+  "Losing an availability zone costs no more than 2% of requests.",
+]
+limits = "The simulator checks latency, capacity, zone loss and cost. It does not build the prefix index or rank suggestions; the reference explains the trie and the offline job that fill the cache."
+hints = [
+  "The internet trip alone is about 35 ms in this model. Every part on the path adds its own time and its own queueing. Count the hops.",
+  "The same few thousand prefixes make up most requests. Where is the fastest place to answer them?",
+  "A part that is 90% busy makes requests wait about ten times its own work time. Latency targets need headroom, not just capacity.",
+  "Short prefixes are shared by everyone and change slowly; they can be answered at the edge.",
+]
+
+[traffic]
+rps = 40000
+peak = 100000
+spike = 150000
+reads = 0.999
+storage = "The top 10 suggestions for about 50 million prefixes, at roughly 1 KB each: about 50 GB, rebuilt every few minutes."
+p95 = 80
+p99 = 150
+availability = "99.9%"
+budget = 9000
+
+[[reported]]
+company = "Google"
+as_asked = "Design a word predictor for a search engine."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
+date = "2022-11-14"
+confidence = "medium"
+
+[[reported]]
+company = "Amazon"
+as_asked = "How would you design Google's search autocomplete?"
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
+date = "2026-04-30"
+confidence = "medium"
+
+[[reported]]
+company = "Meta"
+as_asked = "How would you design an auto-complete service for a search engine?"
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
+date = ""
+confidence = "medium"
+
+[[check]]
+id = "p95"
+label = "Suggestions arrive within 80 ms at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 80
+fix = "Remove hops from the path and answer from memory: each extra part adds its own time and queueing."
+
+[[check]]
+id = "p99"
+label = "Suggestions arrive within 150 ms at p99 at the peak"
+scen = "peak"
+metric = "p99"
+op = "<="
+value = 150
+fix = "The tail grows fastest at busy parts. Leave every tier well below 80% busy at the peak."
+
+[[check]]
+id = "peak-avail"
+label = "99.9% of requests succeed at the 100,000 a second peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Size every tier, including load balancers, for 100,000 a second. One load balancer takes 60,000 in this model."
+
+[[check]]
+id = "cached"
+label = "At least 90% of suggestions are answered by a cache or CDN"
+scen = "normal"
+metric = "reads_cached"
+op = ">="
+value = 0.9
+fix = "Suggestions are the same for everyone typing the same prefix: cache them."
+
+[[check]]
+id = "store"
+label = "The suggestion store stays under 70% busy at the peak"
+scen = "peak"
+metric = "util:nosql"
+op = "<="
+value = 0.7
+fix = "Let caches answer most prefixes so only misses reach the store, or add nodes."
+
+[[check]]
+id = "zone"
+label = "98% of requests succeed when an availability zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 98
+fix = "Run at least three of every part, with room for the load on two thirds of them."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $9,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 9000
+fix = "A CDN answering short prefixes is far cheaper than app servers for the same requests."
+
+[reference]
+summary = "A CDN answers the short, popular prefixes at the edge. Misses go through a load balancer to web servers that read a Redis cluster holding the top suggestions for every prefix; a NoSQL store holds the full table, rebuilt by an offline job."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "People typing"},
+  {id = "cdn", kind = "cdn", x = 240, y = 280, hit = 0.7},
+  {id = "lb", kind = "lb", x = 400, y = 280, n = 3},
+  {id = "web", kind = "web", x = 560, y = 280, n = 15},
+  {id = "cache", kind = "cache", x = 740, y = 160, n = 3, hit = 0.95},
+  {id = "db", kind = "nosql", x = 900, y = 300, n = 3},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "web"], ["web", "cache"], ["cache", "db"], ["web", "db"]]
+decisions = [
+  "A CDN with a short expiry answers about 70% of requests at the edge: short prefixes like \"we\" are shared by millions and change every few minutes at most.",
+  "Web servers, not app servers: the work is a lookup, so the lighter tier with a short time per request keeps the path fast.",
+  "Redis holds the top ten for every live prefix; at a 95% hit rate the NoSQL store sees about 1,500 requests a second at the peak.",
+  "Three load balancers and three Redis nodes, so losing a zone leaves two of each.",
+]
+tradeoffs = [
+  "A longer CDN expiry raises the hit rate but delays trending suggestions. A few minutes is usually acceptable.",
+  "Personalised suggestions cannot be cached at the edge; they need a per-user lookup and a bigger latency budget.",
+  "Pre-computing every prefix costs storage and rebuild time; computing on request costs latency.",
+]
+flow = [
+  {node = "users", say = "Someone types \"wea\" into the search box."},
+  {node = "cdn", say = "A popular prefix: the edge returns the cached top ten in a few milliseconds."},
+  {node = "lb", say = "For a rarer prefix, the request reaches a load balancer."},
+  {node = "web", say = "A web server asks Redis for the prefix."},
+  {node = "cache", say = "Redis returns the top ten from memory; a miss reads the NoSQL table."},
+  {node = "users", say = "The suggestions appear before the next key press."},
+]
+
+[[alt]]
+name = "No CDN, a bigger cache tier"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 280, y = 280, n = 3},
+  {id = "web", kind = "web", x = 480, y = 280, n = 39},
+  {id = "cache", kind = "cache", x = 700, y = 160, n = 3, hit = 0.97},
+  {id = "db", kind = "nosql", x = 880, y = 300, n = 3},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "cache"], ["cache", "db"]]
+
+[[bad]]
+name = "A long chain of parts"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "fw", kind = "firewall", x = 180, y = 280},
+  {id = "gw", kind = "gateway", x = 300, y = 280, n = 6},
+  {id = "lb", kind = "lb", x = 420, y = 280, n = 3},
+  {id = "app", kind = "app", x = 560, y = 280, n = 100},
+  {id = "cache", kind = "cache", x = 740, y = 160, n = 3, hit = 0.95},
+  {id = "db", kind = "nosql", x = 900, y = 300, n = 3},
+]
+edges = [["users", "fw"], ["fw", "gw"], ["gw", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"]]
+
+[[bad]]
+name = "Straight to the store"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 280, y = 280, n = 3},
+  {id = "web", kind = "web", x = 480, y = 280, n = 39},
+  {id = "db", kind = "nosql", x = 800, y = 280, n = 10},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "db"]]

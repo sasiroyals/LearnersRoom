@@ -1,0 +1,181 @@
+id = "web-cache"
+title = "Design a caching layer for a slow origin"
+level = "medium"
+order = 18
+minutes = 35
+experience = ["mid"]
+topics = ["Cache sizing", "Origin protection", "Warm-up"]
+concepts = ["caching", "fault tolerance", "latency"]
+lessons = ["concept:caching", "concept:latency", "concept:fault-tolerance"]
+brief = """A product catalogue is served by an old database that cannot be changed and handles at most 4,000 queries a second. Shoppers request product pages at 40,000 a second, 80,000 at the peak. Prices and stock change, so cached entries expire after 60 seconds. Design the caching layer that lets this origin survive, including the moments when the cache is restarted empty, when a zone is lost, and when the origin itself is having a slow day."""
+functional = [
+  "Serve product data for a page request.",
+  "Cached entries expire after 60 seconds so prices stay current.",
+]
+nonfunctional = [
+  "Product data arrives fast: p95 under 100 ms.",
+  "The 80,000 a second peak is served.",
+  "The origin database stays under 80% busy at the peak.",
+  "While an empty cache warms up, at least 85% of requests still succeed.",
+  "When the origin gets five times slower, 99% of requests still succeed.",
+  "Losing an availability zone costs no more than 3% of requests.",
+]
+limits = "The simulator checks hit rates, capacity, warm-up, zone loss and slow dependencies. It does not model which keys are cached or request coalescing; the reference explains how coalescing stops a thousand misses for one key from all reaching the origin."
+hints = [
+  "At a 90% hit rate, how many requests a second still reach the origin at the peak? Compare that with 4,000.",
+  "One Redis node takes 100,000 a second here, but losing it loses everything cached on it. How many nodes survive a zone loss?",
+  "With the cache empty, everything reaches the origin. You cannot change the origin's capacity, so how can you keep most requests succeeding while the cache refills?",
+  "Read replicas of the origin multiply its read capacity, if you are allowed to add them.",
+]
+
+[traffic]
+rps = 40000
+peak = 80000
+spike = 100000
+reads = 0.995
+storage = "About 5 million products at 4 KB of cached data each: about 20 GB, which fits in memory across a few nodes."
+p95 = 100
+p99 = 250
+availability = "99.9%"
+budget = 6000
+
+[[reported]]
+company = "Google"
+as_asked = "Create a cache where values get invalidated based on a TTL (time to live)."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
+date = "2022-11-14"
+confidence = "medium"
+
+[[reported]]
+company = "Google"
+as_asked = "Design an in-memory cache for web pages."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
+date = "2022-11-14"
+confidence = "medium"
+
+[[check]]
+id = "fast"
+label = "Product data arrives in 100 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 100
+fix = "Answer most requests from memory and keep every tier under 80% busy."
+
+[[check]]
+id = "peak"
+label = "99.9% of requests succeed at the 80,000 a second peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "At the peak, the misses alone may exceed what the origin can take. Raise the hit rate or the origin's read capacity."
+
+[[check]]
+id = "origin"
+label = "The origin stays under 80% busy at the peak"
+scen = "peak"
+metric = "util:sql"
+op = "<="
+value = 0.8
+fix = "Fewer misses or more read capacity: a higher hit rate, or read replicas on the origin."
+
+[[check]]
+id = "cold"
+label = "At least 85% of requests succeed while an empty cache warms up"
+scen = "cold"
+metric = "avail"
+op = ">="
+value = 85
+fix = "With an empty cache the origin sees everything. Read replicas give it more room to survive the warm-up."
+
+[[check]]
+id = "slow"
+label = "99% of requests succeed when the origin gets five times slower"
+scen = "slowdep"
+metric = "avail"
+op = ">="
+value = 99
+fix = "A slower origin holds each query longer, so it saturates sooner. Keep it well below its limit."
+
+[[check]]
+id = "zone"
+label = "97% of requests succeed when an availability zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 97
+fix = "Run three or more of every part. A single cache node in the lost zone sends every request to the origin."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $6,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 6000
+fix = "Cache nodes are cheap per request compared with app servers or origin replicas."
+
+[reference]
+summary = "Web servers read through a three-node Redis cluster with a 60-second expiry. The origin gets three read replicas, so it survives the warm-up after a cache restart and keeps headroom at the peak."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Shoppers"},
+  {id = "lb", kind = "lb", x = 240, y = 280, n = 3},
+  {id = "web", kind = "web", x = 420, y = 280, n = 30},
+  {id = "cache", kind = "cache", x = 620, y = 160, n = 3, hit = 0.95},
+  {id = "db", kind = "sql", x = 820, y = 300, replicas = 3},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "cache"], ["cache", "db"]]
+decisions = [
+  "A 95% hit rate: at the peak only about 4,000 requests a second reach the origin, and the replicas spread them so it stays far below its limit.",
+  "Three Redis nodes, keys spread by consistent hashing: losing a zone loses a third of the cached keys, which refill within a minute.",
+  "Three read replicas: during a cold start the origin can answer 16,000 a second, so most of the 40,000 still succeed while the cache fills.",
+  "Web servers read through the cache only; a miss is filled by the cache from the origin, so the origin is never hit twice for the same miss.",
+]
+tradeoffs = [
+  "A longer expiry raises the hit rate but serves older prices. Sixty seconds is the business's limit here.",
+  "Warming the cache before sending traffic (replaying the hottest keys) would avoid the cold start altogether, at the cost of a slower restart.",
+  "Replicas cost money every day to cover a rare event; request coalescing and serving slightly stale data during warm-up are cheaper partial answers.",
+]
+flow = [
+  {node = "users", say = "A shopper opens a product page."},
+  {node = "web", say = "A web server asks Redis for product 42."},
+  {node = "cache", say = "Hit: returned from memory. Miss: the cache fetches from the origin, stores it for 60 seconds and returns it."},
+  {node = "db", say = "A replica of the origin answers the miss."},
+]
+
+[[alt]]
+name = "A CDN in front of the cache"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.6},
+  {id = "lb", kind = "lb", x = 360, y = 280, n = 3},
+  {id = "web", kind = "web", x = 520, y = 280, n = 15},
+  {id = "cache", kind = "cache", x = 700, y = 160, n = 3, hit = 0.9},
+  {id = "db", kind = "sql", x = 860, y = 300, replicas = 3},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "web"], ["web", "cache"], ["cache", "db"]]
+
+[[bad]]
+name = "One big cache node"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 240, y = 280, n = 3},
+  {id = "web", kind = "web", x = 420, y = 280, n = 30},
+  {id = "cache", kind = "cache", x = 620, y = 160, hit = 0.95},
+  {id = "db", kind = "sql", x = 820, y = 300, replicas = 3},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "cache"], ["cache", "db"]]
+
+[[bad]]
+name = "The origin as it is"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 240, y = 280, n = 3},
+  {id = "web", kind = "web", x = 420, y = 280, n = 30},
+  {id = "cache", kind = "cache", x = 620, y = 160, n = 3, hit = 0.95},
+  {id = "db", kind = "sql", x = 820, y = 300},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "cache"], ["cache", "db"]]

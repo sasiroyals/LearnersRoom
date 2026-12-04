@@ -175,6 +175,15 @@ const path = require('path');
   const fromLessons = await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => b.dataset.ch));
   if (!fromLessons.length || fromLessons.some(id => !id.endsWith('-build'))) bad.push('"After a lesson" filter shows ' + fromLessons);
 
+  /* where a challenge comes from: a sourced report, or general practice */
+  await page.evaluate(() => { location.hash = '#/build/c/parking-payments'; });
+  await page.waitForSelector('#ch-run');
+  const orig = await page.$eval('.ch-orig', e => ({ t: e.textContent, a: [...e.querySelectorAll('a')].map(a => a.href) }));
+  if (!orig.t.includes('Reported in interviews') || !orig.t.includes('Amazon') || !orig.a.every(h => h.startsWith('https://'))) bad.push('reported origin: ' + orig.t.slice(0, 80));
+  await page.evaluate(() => { location.hash = '#/build/c/flash-sale-build'; });
+  await page.waitForFunction(() => location.hash.endsWith('flash-sale-build') && document.querySelector('.ch-orig'));
+  if (!(await page.$eval('.ch-orig', e => e.textContent)).includes('General interview practice')) bad.push('a challenge without reports is not labelled general practice');
+
   if (errors.length) bad.push('page errors: ' + errors.join(' | '));
   await browser.close();
   if (bad.length) { console.error('Interview challenges FAILED:\n  ' + bad.join('\n  ')); process.exit(1); }

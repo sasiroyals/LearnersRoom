@@ -1,0 +1,176 @@
+id = "order-events"
+title = "Design an order events API"
+level = "medium"
+order = 17
+minutes = 40
+experience = ["mid", "senior"]
+topics = ["Event ingestion", "Logs", "Replay"]
+concepts = ["stream processing", "queues", "idempotency"]
+lessons = ["concept:stream-processing", "concept:queues", "concept:idempotency"]
+brief = """A web store's checkout, payment, warehouse and delivery systems all report what happens to each order as events: placed, paid, packed, shipped, delivered. An API takes those events, 25,000 a second normally and 60,000 on a sale day, and organises them so customer service and the order-tracking page can read an order's history. Several teams consume the same events for their own purposes, so events must be kept, in order, and none may be lost when a consumer falls behind."""
+functional = [
+  "Accept an order event and acknowledge it.",
+  "Keep every event for each order, in order.",
+  "Answer \"what happened to order 123?\" for the tracking page.",
+]
+nonfunctional = [
+  "Producers get an acknowledgement fast: p95 under 100 ms.",
+  "The 60,000 a second sale-day peak is accepted in full.",
+  "Every event passes through a durable log before it is processed.",
+  "After consumers slow down for 30 seconds, they catch up within three minutes.",
+  "The event store stays under 80% busy at the peak.",
+]
+limits = "The simulator checks throughput, buffering, catch-up time and cost. It does not model ordering within a partition or replaying old events; the reference explains how partitioning by order id keeps each order's events in sequence."
+hints = [
+  "Eighty-five events in a hundred are writes. A message queue tops out at 50,000 a second in this model; is that enough with headroom?",
+  "Several teams read the same events. A log keeps them for everyone; a queue hands each message to one consumer.",
+  "Consumers that run exactly at the event rate never catch up after a slowdown. How much spare do they need?",
+]
+
+[traffic]
+rps = 25000
+peak = 60000
+spike = 80000
+reads = 0.15
+storage = "About 2 billion events a day at 500 bytes: about 1 TB a day, kept 30 days in the log and a year in the store."
+p95 = 100
+p99 = 300
+availability = "99.95% of events accepted"
+budget = 12000
+
+[[reported]]
+company = "Amazon"
+as_asked = "Design an API that would take and organize order events from a web store."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
+date = "2026-04-30"
+confidence = "medium"
+
+[[check]]
+id = "fast"
+label = "Producers are acknowledged in 100 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 100
+fix = "Acknowledge as soon as the event is in the log, and keep the API tier under 80% busy."
+
+[[check]]
+id = "peak"
+label = "99.95% of events are accepted at the 60,000 a second peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.95
+fix = "Every part on the write path must carry 51,000 writes a second with room, including the log."
+
+[[check]]
+id = "logged"
+label = "Every event passes through a durable log or queue"
+scen = "normal"
+metric = "writes_queued"
+op = ">="
+value = 0.99
+fix = "Have the API publish events to a log instead of writing them to the store directly."
+
+[[check]]
+id = "stored"
+label = "Every event reaches the event store"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.99
+fix = "Connect consumers to the log, and the consumers to the store."
+
+[[check]]
+id = "catch-up"
+label = "After a 30-second consumer slowdown, they catch up within three minutes"
+scen = "backlog"
+metric = "drain_s"
+op = "<="
+value = 180
+fix = "Give the consumers spare capacity above the normal event rate."
+
+[[check]]
+id = "store"
+label = "The event store stays under 80% busy at the peak"
+scen = "peak"
+metric = "util:nosql"
+op = "<="
+value = 0.8
+fix = "Add nodes to the store, or keep tracking-page reads in a cache."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $12,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 12000
+fix = "Look for tiers that sit mostly idle at normal traffic: every instance is paid for every month."
+
+[reference]
+summary = "Producers post events to a thin API tier that appends them to Kafka, partitioned by order id, and acknowledges. Consumer app servers write each order's events to a NoSQL store keyed by order; other teams read the same Kafka topic."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Order systems"},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "web", kind = "web", x = 390, y = 280, n = 20},
+  {id = "k", kind = "kafka", x = 560, y = 400},
+  {id = "cons", kind = "app", x = 720, y = 400, n = 40},
+  {id = "db", kind = "nosql", x = 880, y = 260, n = 6},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "k"], ["web", "db"], ["k", "cons"], ["cons", "db"]]
+decisions = [
+  "Kafka, not a queue: it carries 200,000 a second, keeps events for 30 days, and lets each team read the same topic at its own pace.",
+  "Partition by order id: all of one order's events land in one partition, so they are read back in the order they happened.",
+  "Forty consumers take 48,000 a second against 21,250 normal writes; that spare drains a 30-second slowdown in well under three minutes.",
+  "Six NoSQL nodes hold each order's history under its id; at the peak's 51,000 writes they are under 60% busy.",
+]
+tradeoffs = [
+  "Acknowledging after the log means the tracking page can lag a second behind; acknowledging after the store would make producers wait on it.",
+  "Producers retry on timeouts, so an event can arrive twice. Consumers skip an event id they have already stored.",
+  "Thirty days in Kafka costs storage but lets a new team replay a month of history.",
+]
+flow = [
+  {node = "users", say = "The warehouse reports that order 123 was packed."},
+  {node = "web", say = "The API appends the event to Kafka under order 123's partition and acknowledges."},
+  {node = "k", say = "The event is durable and available to every team."},
+  {node = "cons", say = "A consumer reads it and adds it to order 123's history."},
+  {node = "db", say = "The tracking page reads the whole history by order id."},
+]
+
+[[alt]]
+name = "Light consumers on web-class servers"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "web", kind = "web", x = 390, y = 280, n = 20},
+  {id = "k", kind = "kafka", x = 560, y = 400},
+  {id = "wk", kind = "web", x = 720, y = 400, n = 12},
+  {id = "db", kind = "nosql", x = 880, y = 260, n = 3, shards = 2},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "k"], ["web", "db"], ["k", "wk"], ["wk", "db"]]
+
+[[bad]]
+name = "A message queue as the log"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "web", kind = "web", x = 390, y = 280, n = 20},
+  {id = "q", kind = "queue", x = 560, y = 400},
+  {id = "cons", kind = "app", x = 720, y = 400, n = 40},
+  {id = "db", kind = "nosql", x = 880, y = 260, n = 6},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "q"], ["web", "db"], ["q", "cons"], ["cons", "db"]]
+
+[[bad]]
+name = "Consumers at the event rate"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "web", kind = "web", x = 390, y = 280, n = 20},
+  {id = "k", kind = "kafka", x = 560, y = 400},
+  {id = "cons", kind = "app", x = 720, y = 400, n = 18},
+  {id = "db", kind = "nosql", x = 880, y = 260, n = 6},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "k"], ["web", "db"], ["k", "cons"], ["cons", "db"]]
