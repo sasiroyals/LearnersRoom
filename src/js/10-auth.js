@@ -9,7 +9,7 @@ const Auth = (()=>{
   const subs = [];
   const emit = ()=> subs.forEach(f=>f(user));
   /* what follows a learner between devices: course, problems, labs, drills and their plan */
-  const SYNC = /^(cs\.(trophy|last|solved)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes)\b)/;
+  const SYNC = /^(cs\.(trophy|last|solved)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes|coach)\b)/;
   const progressKeys = ()=>{
     const out = {};
     try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(SYNC.test(k)) out[k] = localStorage.getItem(k); } }catch(e){}

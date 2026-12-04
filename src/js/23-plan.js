@@ -51,7 +51,7 @@ function plReallyDone(t){
   if(t.kind==='i150') return ivSolved(t.ref);
   if(t.kind==='sd') return !!(OPS[t.ref] && opSaved(t.ref).done);
   if(t.kind==='drills'){ let log = []; try{ log = JSON.parse(store.get('lr.drill.log') || '[]'); }catch(e){} return log.filter(x=> x[0]===t.date).length >= 3; }
-  if(t.kind==='interview'){ let log = []; try{ log = JSON.parse(store.get('lr.drill.interviews') || '[]'); }catch(e){} return log.some(x=> pd.key(new Date(x.at))===t.date); }
+  if(t.kind==='interview'){ let log = [], cl = []; try{ log = JSON.parse(store.get('lr.drill.interviews') || '[]'); cl = JSON.parse(store.get('lr.coach.iv') || '[]'); }catch(e){} return log.concat(cl).some(x=> pd.key(new Date(x.at))===t.date); }
   return false;
 }
 /* a task finished ahead of its day moves to the day it was really done, so the calendar shows what happened */

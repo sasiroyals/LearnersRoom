@@ -7,6 +7,7 @@ https://sasiroyals.github.io/LearnersRoom/
 - **DSA:** a 14-module data structures and algorithms curriculum. Every algorithm runs step by step on your own input with Python, Java and pseudocode side by side, counters for the real work done, predictions, a Big-O lab and an Algorithm Race. See `content/dsa/README.md`.
 - **Practice:** an in-browser Python editor with a step debugger (Back / Step / Step over / Step out).
 - **System Design:** interview problems, each with a live step-through simulation of requests moving through the architecture and a walkthrough of how to answer (requirements, entities and API, design, deep dives, interview plan).
+- **AI Coach:** a tutor for DSA, Python, Java and System Design that can see your real progress and open the site's own lessons and problems, live mock interviews (coding answers run against the real tests) with a written scorecard, and a weekly study plan that goes into My Plan. Replies come from Claude through the official Anthropic SDK; learners add their own API key (kept only in their browser), or the site can run the optional proxy in `tools/coach-proxy/`.
 - **Curriculum:** beginner to professional with full OOP coverage, following Python Crash Course, Learning Python and Fluent Python (Python) and Head First Java, Core Java and Effective Java (Java).
 
 ## How the project is organised
@@ -49,6 +50,8 @@ The JavaScript files share one scope and are joined in number order:
 | `26b-dsa-bigo.js` | the Big-O lab |
 | `27-dsa.js` | the DSA page: curriculum, lessons, shared simulation player |
 | `28-dsa-play.js` | Algorithm Playground and Algorithm Race |
+| `29-i150.js` | Important 150: problem pages and the in-browser Python judge |
+| `30-coach.js` | the AI Coach: Ask, Mock interview, Study plan and its settings (SDK in `assets/vendor/`) |
 
 ### Design in one paragraph
 
@@ -70,6 +73,14 @@ Commit the rebuilt `index.html` with your change; CI fails if it is out of date.
 1. Open the topic file in `content/python/`, copy an existing `[[lesson]]` block, and give it a new `id`.
 2. Write the `code`, one `pseudo` entry per code line (`"(blank)"` for blank lines), explanations under `[lesson.lines.N]`, a `[lesson.predict]` question, at least one `[[lesson.variants]]`, a `recap`, and a `[lesson.check]`.
 3. Run `python build.py`, `python -m pytest` and `npm run test:e2e`.
+
+## AI Coach
+
+The Coach calls Claude from the visitor's browser with the official SDK (`assets/vendor/anthropic-sdk-1.17.0.mjs`,
+loaded only when the Coach opens). By default each learner adds their own Anthropic API key in Coach settings; it is
+checked with Anthropic before it is saved, stored only in that browser (`lr.ai.key`) and never synced. To let
+learners use it without a key, deploy `tools/coach-proxy/` and point `src/config/coach.json` at it (steps in that
+folder's README). Interview scorecards (`lr.coach.iv`) sync with the account like other progress.
 
 ## Accounts
 
