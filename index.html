@@ -109,6 +109,16 @@ header.top{position:relative;z-index:30;display:flex;align-items:center;gap:8px;
 body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
 @media (max-width:1180px){.search-btn{min-width:0}.search-btn .long,.search-btn .kc{display:none}.search-btn{width:34px;padding:0;justify-content:center}}
 @media (max-width:980px){.brand-name{display:none}.brand{margin-right:4px}.top #acct .link-btn,.top #acct .btn,.top #acct button{white-space:nowrap}.modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}}
+/* tablets (761 to 980 wide): the full header did not fit, so the page scrolled sideways and cut off Sign up.
+   The page column may not grow past the screen, the section tabs sit closer, and if they still do not fit they
+   scroll inside the header instead of pushing the account buttons off screen */
+@media (min-width:761px) and (max-width:980px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .modes{min-width:0;overflow-x:auto;scrollbar-width:none}.modes::-webkit-scrollbar{display:none}
+  .modes .tab{padding:0 6px;font-size:13.5px}.modes .tab[aria-selected="true"]::after{left:6px;right:6px}
+  header.top{gap:6px}.top .tabs .tab{padding-left:9px;padding-right:9px}
+  .top #acct .link-btn{padding:0 7px}.top #acct .btn-primary.sm{padding:0 11px}
+}
 /* phones: sections become a bottom tab bar */
 @media (max-width:760px){
   .app{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
@@ -3213,7 +3223,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-guide .ds-card{padding:14px 16px}
 .ds-guide .ds-card p{font-size:14.5px}
 .ds-guide .ds-lead{font-size:16.5px!important}
-.ds-guide .ds-moves div,.ds-guide .ds-cheat dl>div{grid-template-columns:1fr;gap:2px}
+.ds-guide .ds-moves div,.ds-guide .ds-cheat dl>div{grid-template-columns:minmax(0,1fr);gap:2px}
 .ds-guide .ds-gt small{display:block}
 .ds-guide .ds-gbar{display:none}
 .ds-guide .ds-chnav{margin-top:18px;padding-top:14px}
@@ -3314,7 +3324,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-lesson.focus .ds-ws{grid-template-columns:minmax(0,1fr)}
 .ds-lesson.focus .ds-centre{max-width:1480px;margin:0 auto;width:100%}
 .ds-lesson:not(.focus) .ds-centre .ds-why{display:none}
-.ds-ctop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ds-ctop:has(#ds-sw:empty):has(.ds-unfocus[hidden]){display:none}
+.ds-ctop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ds-ctop>#ds-sw{min-width:0;max-width:100%;overflow-x:auto}.ds-ctop:has(#ds-sw:empty):has(.ds-unfocus[hidden]){display:none}
 .ds-ctop .ds-simsw{margin-bottom:12px}.ds-unfocus{margin:0 0 12px auto}
 .ds-analogy{margin:0 0 16px;font-size:15px;line-height:1.6;color:var(--ink-2)}.ds-analogy span{color:var(--ink);font-weight:500}
 .ds-now{border:1px solid var(--line);border-left:3px solid var(--ref);border-radius:12px;background:var(--surface);padding:12px 16px;margin:0 0 16px;display:grid;gap:8px}
@@ -3582,7 +3592,7 @@ svg .al-n.cur circle.al-nd,svg .al-n.on circle.al-nd{fill:color-mix(in srgb,var(
 .bo-tab tr[data-k]{cursor:pointer}.bo-tab tr.on th,.bo-tab tr.on td{background:var(--ref-soft)}.bo-tab tr.on th{color:var(--ref)}
 .bo-counted tbody th{font:500 13px var(--f-body);white-space:normal}
 /* counted growth tables */
-.ds-grow{display:grid;gap:12px}
+.ds-grow{display:grid;gap:12px;min-width:0;overflow-x:auto}.ds-grow>*{min-width:0}
 .ds-gt td{min-width:180px}.ds-gt thead th small{display:block;font-weight:400}
 .ds-gt td small{display:block;font-size:11.5px;color:var(--muted)}
 .ds-gbar{display:block;height:8px;border-radius:4px;background:var(--raised);overflow:hidden;margin-bottom:4px;max-width:220px}
@@ -3646,7 +3656,7 @@ svg .al-n.cur circle.al-nd,svg .al-n.on circle.al-nd{fill:color-mix(in srgb,var(
   .ds-sub .lr-crumb{display:none}
   .ds-canvas{min-height:240px;padding:24px 10px 16px}
   .al-bar{width:26px}.al-bv{font-size:11px}
-  .ds-moves div,.ds-cheat dl>div{grid-template-columns:1fr;gap:2px}
+  .ds-moves div,.ds-cheat dl>div{grid-template-columns:minmax(0,1fr);gap:2px}
   .dsp-two{grid-template-columns:1fr}.dsp-lane{grid-template-columns:1fr auto}.dsp-track{grid-column:1/-1;grid-row:2}
   .ds-chnav .btn-ink{font-size:13px}
   .ds-gtab{font-size:12.5px}
