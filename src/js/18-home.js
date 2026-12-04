@@ -259,71 +259,78 @@ function hrChal(M){
   const go = $('#h-chal-go'); if(go) go.onclick = ()=>{ $('#h-rps').value = HC_V; hrSync(); $('#h-rps').focus(); };
 }
 
-/* ---------- the hero background ----------
-   Drafting paper (CSS grid) with a sparse network of hairline wires drawn on a canvas. Its packets are the live shop's
-   own traffic: they arrive as often as the Traffic slider says (more traffic, more packets) and the share that fails in
-   the model turns red and stops, the same as on the diagram. Nothing moves when the student prefers reduced motion. */
-const hbg = { cv:null, ctx:null, w:0, h:0, dpr:1, nodes:[], edges:[], out:{}, pk:[], acc:0, raf:0, last:0, vis:true, mx:-1e4, my:-1e4, io:null, ro:null, mo:null, col:{} };
+/* ---------- the paper under the home page ----------
+   A drafting grid (CSS on #home, so it scrolls with the page) and a sparse network of hairline wires on a canvas
+   that covers the window and follows the scroll, so the same paper runs from the hero to the footer. Its packets are
+   the live shop's own traffic: they arrive as often as the Traffic slider says and the share that fails in the model
+   turns red and stops, the same as on the diagram. Text blocks keep calm paper under them. Nothing moves when the
+   student prefers reduced motion. Coordinates are page coordinates: (0,0) is the top-left of the home page. */
+const hbg = { cv:null, w:0, h:0, vw:0, vh:0, dpr:1, nodes:[], edges:[], out:{}, pk:[], acc:0, raf:0, last:0, mx:-1e4, my:-1e4, ox:0, oy:0, ro:null, mo:null, col:{}, tm:0 };
 function hbgColors(){
-  const cs = getComputedStyle($('#h-hero'));
-  const v = k=> cs.getPropertyValue(k).trim();
+  const cs = getComputedStyle($('#home')), v = k=> cs.getPropertyValue(k).trim();
   hbg.col = {wire: v('--hb-wire'), node: v('--hb-node'), near: v('--hb-near'), cross: v('--hb-cross'), sig: v('--sig'), bad: v('--bad')};
 }
+/* where the page's top-left corner is in the window right now */
+function hbgOrigin(){ const home = $('#home'), b = home.getBoundingClientRect(); hbg.ox = b.left; hbg.oy = b.top - home.scrollTop; }
 function hbgLayout(){
-  const cv = hbg.cv, hero = $('#h-hero'); if(!cv || !hero) return;
-  const W = hero.clientWidth, H = hero.clientHeight; if(!W || !H) return;
-  hbg.dpr = Math.min(2, window.devicePixelRatio || 1); hbg.w = W; hbg.h = H;
-  cv.width = Math.round(W*hbg.dpr); cv.height = Math.round(H*hbg.dpr); cv.style.width = W+'px'; cv.style.height = H+'px';
-  hbgColors();
-  const hb = hero.getBoundingClientRect(), rel = el=>{ const r = el.getBoundingClientRect(); return {l:r.left-hb.left, t:r.top-hb.top, r:r.right-hb.left, b:r.bottom-hb.top}; };
-  const card = rel($('#h-demo')), copy = rel($('.h-copy'));
-  hbg.card = card; hbg.copy = copy;
-  /* nodes on a jittered grid, the same every visit; none under the card */
+  const home = $('#home'), cv = hbg.cv; if(!cv || !home || home.hidden) return;
+  hbg.dpr = Math.min(2, window.devicePixelRatio || 1); hbg.vw = innerWidth; hbg.vh = innerHeight;
+  cv.width = Math.round(hbg.vw*hbg.dpr); cv.height = Math.round(hbg.vh*hbg.dpr); cv.style.width = hbg.vw+'px'; cv.style.height = hbg.vh+'px';
+  hbgColors(); hbgOrigin();
+  const W = home.clientWidth, H = home.scrollHeight; hbg.w = W; hbg.h = H;
+  const rel = el=>{ const r = el.getBoundingClientRect(); return {l:r.left-hbg.ox, t:r.top-hbg.oy, r:r.right-hbg.ox, b:r.bottom-hbg.oy}; };
+  /* solid things (cards, diagrams) get no wires under them; text gets faint ones */
+  const solid = ['#h-demo', '#h-bs', '#h-pred .hp-card', '.h-you-list', '.h-you-empty'].flatMap(q=> [...home.querySelectorAll(q)]).map(rel);
+  const calm = ['.h-copy', '.h-head', '.h-tracks', '.h-beats', '.h-feature-text', '.foot-in'].flatMap(q=> [...home.querySelectorAll(q)]).map(rel);
+  const inR = (R, x, y, m)=> R.some(r=> x > r.l-m && x < r.r+m && y > r.t-m && y < r.b+m);
+  const card = rel($('#h-demo')), hero = rel($('#h-hero'));
+  hbg.card = card;
+  /* nodes on a jittered grid, the same every visit */
   const rnd = rigRand(2417), step = W < 700 ? 92 : 112, N = [];
   for(let y = step*.6; y < H; y += step) for(let x = step*.5; x < W; x += step){
-    const px = x + (rnd()-.5)*step*.7, py = y + (rnd()-.5)*step*.7;
-    if(px > card.l-18 && px < card.r+18 && py > card.t-18 && py < card.b+18) continue;
-    if(rnd() < .28) continue;
-    const inCopy = px > copy.l-24 && px < copy.r+24 && py > copy.t-24 && py < copy.b+24;
-    N.push({x:px, y:py, a: inCopy ? .22 : 1, big: rnd() < .14});
+    const px = x + (rnd()-.5)*step*.7, py = y + (rnd()-.5)*step*.7, skip = rnd();
+    if(inR(solid, px, py, 18)) continue;
+    if(skip < (py > hero.b ? .38 : .28)) continue;
+    N.push({x:px, y:py, a: inR(calm, px, py, 24) ? .22 : 1, big: rnd() < .14});
   }
-  /* the card's left edge has ports where wires plug in, level with the diagram */
+  /* the shop's card has ports on its left edge where wires plug in, level with the diagram */
   const ports = [];
   if(card.l > 120){ for(let i = 0; i < 4; i++) ports.push({x:card.l, y: card.t + 70 + i*((Math.min(card.b, card.t+330) - card.t - 90)/3), a:1, port:1}); }
   const all = N.concat(ports), E = [], out = {};
   all.forEach((n, i)=> out[i] = []);
+  /* each node links to its nearest one or two neighbours further right, so traffic reads as flowing one way */
   N.forEach((n, i)=>{
-    /* each node links to its nearest one or two neighbours further right, so traffic reads as flowing toward the shop */
-    const near = all.map((m, j)=>({j, d: Math.hypot(m.x-n.x, (m.y-n.y)*1.25)})).filter(o=> all[o.j].x > n.x + 24 && o.d < step*1.9).sort((a, b)=> a.d - b.d).slice(0, rnd() < .45 ? 2 : 1);
-    near.forEach(o=>{ const e = {a:i, b:o.j}; E.push(e); out[i].push(E.length-1); });
+    const near = all.map((m, j)=>({j, d: Math.hypot(m.x-n.x, (m.y-n.y)*1.25)})).filter(o=> all[o.j].x > n.x + 24 && Math.abs(all[o.j].y - n.y) < step*1.9 && o.d < step*1.9).sort((a, b)=> a.d - b.d).slice(0, rnd() < .45 ? 2 : 1);
+    near.forEach(o=>{ E.push({a:i, b:o.j}); out[i].push(E.length-1); });
   });
-  hbg.nodes = all; hbg.edges = E; hbg.out = out; hbg.pk = [];
-  E.forEach(e=>{ const A = all[e.a], B = all[e.b], mx = (A.x+B.x)/2; e.p = [A.x, A.y, mx, A.y, mx, B.y, B.x, B.y]; e.L = Math.hypot(B.x-A.x, B.y-A.y)*1.08; e.al = Math.min(A.a, B.a); });
-  /* the paper: wires and drafting crosses, drawn once */
-  const off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
-  const g = off.getContext('2d'); g.scale(hbg.dpr, hbg.dpr); g.lineWidth = 1;
-  E.forEach(e=>{ g.globalAlpha = e.al; g.strokeStyle = hbg.col.wire; g.beginPath(); g.moveTo(e.p[0], e.p[1]); g.bezierCurveTo(e.p[2], e.p[3], e.p[4], e.p[5], e.p[6], e.p[7]); g.stroke(); });
-  g.globalAlpha = 1; g.strokeStyle = hbg.col.cross;
-  const major = 96; for(let y = major; y < H; y += major*2) for(let x = major; x < W; x += major*2){
-    if(x > card.l-12 && x < card.r+12 && y > card.t-12 && y < card.b+12) continue;
-    if(x > copy.l-24 && x < copy.r+24 && y > copy.t-24 && y < copy.b+24) continue;
-    g.beginPath(); g.moveTo(x-4, y); g.lineTo(x+4, y); g.moveTo(x, y-4); g.lineTo(x, y+4); g.stroke(); }
-  hbg.paper = off;
+  E.forEach(e=>{ const A = all[e.a], B = all[e.b], mx = (A.x+B.x)/2; e.p = [A.x, A.y, mx, A.y, mx, B.y, B.x, B.y]; e.L = Math.hypot(B.x-A.x, B.y-A.y)*1.08; e.al = Math.min(A.a, B.a);
+    e.t = Math.min(A.y, B.y); e.b = Math.max(A.y, B.y); });
+  /* drafting crosses on every other major grid line, away from text and cards */
+  const C = [], major = 96;
+  for(let y = major; y < H; y += major*2) for(let x = major; x < W; x += major*2){ if(!inR(solid, x, y, 12) && !inR(calm, x, y, 24)) C.push([x, y]); }
+  hbg.nodes = all; hbg.edges = E; hbg.out = out; hbg.cross = C; hbg.pk = [];
   hbgDraw();
 }
 function hbgPt(e, s){ const [x0,y0,x1,y1,x2,y2,x3,y3] = e.p, u = 1-s;
   return [u*u*u*x0 + 3*u*u*s*x1 + 3*u*s*s*x2 + s*s*s*x3, u*u*u*y0 + 3*u*u*s*y1 + 3*u*s*s*y2 + s*s*s*y3]; }
 function hbgDraw(){
-  const c = hbg.cv && hbg.cv.getContext('2d'); if(!c || !hbg.paper) return;
-  c.setTransform(1,0,0,1,0,0); c.clearRect(0, 0, hbg.cv.width, hbg.cv.height); c.drawImage(hbg.paper, 0, 0);
-  c.setTransform(hbg.dpr, 0, 0, hbg.dpr, 0, 0);
-  hbg.nodes.forEach(n=>{ if(n.port) return;
-    const d = Math.hypot(n.x - hbg.mx, n.y - hbg.my), near = Math.max(0, 1 - d/180);
-    c.globalAlpha = n.a; c.fillStyle = near > 0 ? hbg.col.near : hbg.col.node;
-    c.globalAlpha = n.a * (.7 + near*.3);
+  const c = hbg.cv && hbg.cv.getContext('2d'); if(!c || !hbg.edges) return;
+  hbgOrigin();
+  const hs = $('#home').style; hs.setProperty('--oy', (hbg.oy - 1)+'px'); hs.setProperty('--ox', (hbg.ox - 1)+'px');
+  const top = -hbg.oy - 20, bot = top + hbg.vh + 40;
+  c.setTransform(1,0,0,1,0,0); c.clearRect(0, 0, hbg.cv.width, hbg.cv.height);
+  c.setTransform(hbg.dpr, 0, 0, hbg.dpr, hbg.dpr*hbg.ox, hbg.dpr*hbg.oy);
+  c.lineWidth = 1; c.strokeStyle = hbg.col.wire;
+  hbg.edges.forEach(e=>{ if(e.b < top || e.t > bot) return; c.globalAlpha = e.al; c.beginPath(); c.moveTo(e.p[0], e.p[1]); c.bezierCurveTo(e.p[2], e.p[3], e.p[4], e.p[5], e.p[6], e.p[7]); c.stroke(); });
+  c.globalAlpha = 1; c.strokeStyle = hbg.col.cross; c.beginPath();
+  hbg.cross.forEach(([x, y])=>{ if(y < top || y > bot) return; c.moveTo(x-4, y); c.lineTo(x+4, y); c.moveTo(x, y-4); c.lineTo(x, y+4); }); c.stroke();
+  const mx = hbg.mx - hbg.ox, my = hbg.my - hbg.oy;
+  hbg.nodes.forEach(n=>{ if(n.port || n.y < top || n.y > bot) return;
+    const near = Math.max(0, 1 - Math.hypot(n.x - mx, n.y - my)/180);
+    c.fillStyle = near > 0 ? hbg.col.near : hbg.col.node; c.globalAlpha = n.a * (.7 + near*.3);
     c.beginPath(); c.arc(n.x, n.y, n.big ? 2.4 : 1.6, 0, Math.PI*2); c.fill();
     if(n.big){ c.globalAlpha = n.a*.6; c.strokeStyle = hbg.col.node; c.beginPath(); c.arc(n.x, n.y, 5.5, 0, Math.PI*2); c.stroke(); } });
-  hbg.pk.forEach(p=>{ const e = hbg.edges[p.e];
+  hbg.pk.forEach(p=>{ const e = hbg.edges[p.e]; if(e.b < top || e.t > bot) return;
     for(let k = 3; k >= 0; k--){ const s = Math.max(0, p.s - k*.035), [x, y] = hbgPt(e, s);
       c.globalAlpha = e.al * (k ? .16*(4-k)/3 : (p.dying ? Math.max(0, 1 - p.dying) : .95)); c.fillStyle = p.bad ? hbg.col.bad : hbg.col.sig;
       c.beginPath(); c.arc(x, y, k ? 1.6 : 2.2, 0, Math.PI*2); c.fill(); } });
@@ -331,15 +338,15 @@ function hbgDraw(){
 }
 function hbgFrame(t){
   hbg.raf = 0;
-  if(mode!=='home' || !hbg.vis || document.hidden) return;
+  if(mode!=='home' || document.hidden) return;
   const dt = hbg.last ? Math.min(.05, (t - hbg.last)/1000) : 0; hbg.last = t;
   const M = hr.rig && hr.rig.M;
   if(M && hbg.edges.length){
-    /* the live shop's traffic, on the same log scale its own wires use for packets */
-    hbg.acc += Math.min(6, .35 + Math.log10(M.rps + 1)*.9 - 1.4) * dt;
-    const starts = hbg.edges.map((e, i)=> i).filter(i=> hbg.nodes[hbg.edges[i].a].x < hbg.w*.3);
-    while(hbg.acc >= 1 && starts.length){ hbg.acc -= 1;
-      hbg.pk.push({e: starts[Math.floor(Math.random()*starts.length)], s:0, bad: Math.random()*100 < M.errPct, hops:0}); }
+    /* the live shop's traffic, on the same log scale its own wires use for packets; they start in the part of the page you can see */
+    const top = -hbg.oy, bot = top + hbg.vh;
+    hbg.acc += Math.min(6, .35 + Math.log10(M.rps + 1)*.9 - 1.4) * dt * Math.max(1, hbg.vh/900);
+    const starts = []; hbg.edges.forEach((e, i)=>{ const A = hbg.nodes[e.a]; if(A.x < hbg.w*.3 && A.y > top && A.y < bot) starts.push(i); });
+    while(hbg.acc >= 1){ hbg.acc -= 1; if(starts.length) hbg.pk.push({e: starts[Math.floor(Math.random()*starts.length)], s:0, bad: Math.random()*100 < M.errPct, hops:0}); }
   }
   hbg.pk = hbg.pk.filter(p=>{
     const e = hbg.edges[p.e];
@@ -347,27 +354,31 @@ function hbgFrame(t){
     p.s += dt*46/e.L;
     if(p.bad && p.hops >= 1 && p.s > .55){ p.dying = .01; return true; }
     if(p.s < 1) return true;
-    const nx = hbg.out[e.b]; if(!nx || !nx.length || p.hops > 8) return false;
+    const nx = hbg.out[e.b]; if(!nx || !nx.length || p.hops > 10) return false;
     p.e = nx[Math.floor(Math.random()*nx.length)]; p.s = 0; p.hops++; return true;
   });
   hbgDraw();
   hbg.raf = requestAnimationFrame(hbgFrame);
 }
-function hbgKick(){ if(!RM && !hbg.raf && hbg.vis && mode==='home'){ hbg.last = 0; hbg.raf = requestAnimationFrame(hbgFrame); } }
+function hbgKick(){ if(!RM && !hbg.raf && mode==='home'){ hbg.last = 0; hbg.raf = requestAnimationFrame(hbgFrame); } }
 function hbgStop(){ if(hbg.raf){ cancelAnimationFrame(hbg.raf); hbg.raf = 0; } }
 function hbgStart(){
-  const hero = $('#h-hero'); hbg.cv = $('#h-bg-net'); if(!hero || !hbg.cv) return;
+  const home = $('#home'); hbg.cv = $('#h-bg-net'); if(!home || !hbg.cv) return;
   if(!hbg.ro){
-    let tm = 0; hbg.ro = new ResizeObserver(()=>{ clearTimeout(tm); tm = setTimeout(hbgLayout, 120); }); hbg.ro.observe(hero);
-    if('IntersectionObserver' in window){ hbg.io = new IntersectionObserver(es=>{ hbg.vis = es.some(e=>e.isIntersecting); if(hbg.vis) hbgKick(); }); hbg.io.observe(hero); }
-    hbg.mo = new MutationObserver(()=> setTimeout(hbgLayout, 30)); hbg.mo.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+    const later = ()=>{ clearTimeout(hbg.tm); hbg.tm = setTimeout(()=>{ if(mode==='home') hbgLayout(); }, 150); };
+    hbg.ro = new ResizeObserver(later); [...home.children].forEach(el=> hbg.ro.observe(el));
+    window.addEventListener('resize', later);
+    hbg.mo = new MutationObserver(later); hbg.mo.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
     document.addEventListener('visibilitychange', hbgKick);
+    /* with reduced motion nothing animates, so the paper is redrawn as the page scrolls */
+    let sq = 0; const onScroll = ()=>{ if(RM && mode==='home' && !sq) sq = requestAnimationFrame(()=>{ sq = 0; hbgDraw(); }); };
+    home.addEventListener('scroll', onScroll, {passive:true}); window.addEventListener('scroll', onScroll, {passive:true});
     /* the paper notices the pointer: the grid sharpens and nearby nodes lift, nothing more */
     if(!RM && matchMedia('(pointer: fine)').matches){
       let q = 0;
-      hero.addEventListener('pointermove', e=>{ const b = hero.getBoundingClientRect(); hbg.mx = e.clientX - b.left; hbg.my = e.clientY - b.top;
-        if(!q){ q = requestAnimationFrame(()=>{ q = 0; hero.style.setProperty('--mx', hbg.mx+'px'); hero.style.setProperty('--my', hbg.my+'px'); hero.classList.add('lens'); }); } });
-      hero.addEventListener('pointerleave', ()=>{ hbg.mx = hbg.my = -1e4; hero.classList.remove('lens'); });
+      home.addEventListener('pointermove', e=>{ hbg.mx = e.clientX; hbg.my = e.clientY;
+        if(!q){ q = requestAnimationFrame(()=>{ q = 0; home.style.setProperty('--mx', hbg.mx+'px'); home.style.setProperty('--my', hbg.my+'px'); if(RM) hbgDraw(); home.classList.add('lens'); }); } });
+      home.addEventListener('pointerleave', ()=>{ hbg.mx = hbg.my = -1e4; home.classList.remove('lens'); });
     }
   }
   requestAnimationFrame(()=>{ hbgLayout(); hbgKick(); });
