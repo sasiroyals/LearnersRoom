@@ -298,6 +298,7 @@ function sdGo(k, animate){
     sd.seen[sd.id+'|'+sd.sim] = 1; const chip = document.querySelector(`#sd .sd-chapters [data-scen="${sd.sim}"]`); if(chip) chip.classList.add('done');
     cap.innerHTML += (sdIsC() ? `<p class="sd-whole-note">The diagram now shows <b>every part of this concept</b>: the lit links are the path you just followed, the faint ones are used by the other chapters.</p>` : `<p class="sd-whole-note">The diagram now shows the <b>whole architecture</b>: the lit links are the path you just followed, the faint ones are used by the other scenarios.</p>`) + `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the whole path. Try another scenario above, or open the walkthrough on the right.')}</p>${asks.length ? `<p class="sd-score">You guessed <b>${right} of ${asks.length}</b> right${right===asks.length ? '. Nicely done.' : '. Press Restart to try the questions again.'}</p>` : ''}</div>` + sdNextUp() + sdBudget(S);
     const nc = $('#sd-nextc'); if(nc) nc.onclick = ()=> sdOpen(nc.dataset.go);
+    chCtaBind(cap);
     const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.arch) arOpen(); else if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
   }
   sdButtons(n); sdProgress(n);
@@ -313,7 +314,7 @@ function sdNextUp(){
     : `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-arch="1">Final step: Overall architecture &amp; flow →</button>`;
   if(sd.sim < P.sim.length-1) return `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-ch="${sd.sim+1}">Next chapter: ${esc(P.sim[sd.sim+1].title)} →</button>`;
   const ready = SD_CONCEPT_CATALOG.filter(c=>SD_CONCEPTS[c.id]), i = ready.findIndex(c=>c.id===sd.id), nx = ready[i+1];
-  return `<div class="sd-nextrow"><button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>${nx ? `<button type="button" class="btn primary" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : ''}</div>`;
+  return `<div class="sd-nextrow"><button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>${nx ? `<button type="button" class="btn primary" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : ''}</div>${chLessonCta('concept', sd.id)}`;
 }
 /* Two facts under every step: how long it takes, and which real products do this job. */
 function sdFacts(S, st){

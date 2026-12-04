@@ -66,6 +66,9 @@ def test_challenge(path):
     d = tomllib.loads(path.read_text())
     assert d["id"] == path.stem, "file name must match id"
     assert d["level"] in LEVELS
+    assert d.get("source", "interview") in ("interview", "lesson")
+    if d.get("source") == "lesson":
+        assert d["lessons"] and d["lessons"][0].startswith("problem:"), "a lesson challenge names its lesson first"
     assert 10 <= d["minutes"] <= 90
     for k in ("title", "brief", "limits"):
         assert len(d[k].strip()) > 20 or k == "title", f"{k} is too short"

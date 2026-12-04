@@ -1,0 +1,202 @@
+id = "ticket-booking-build"
+title = "Build the ticket booking system"
+level = "medium"
+order = 102
+source = "lesson"
+minutes = 40
+experience = ["mid", "senior"]
+topics = ["Contention", "Consistency", "Failover"]
+concepts = ["caching", "replication", "rate limiting", "transactions"]
+lessons = ["problem:ticket-booking", "concept:transactions", "concept:replication"]
+brief = """You saw event ticket booking in the lesson. Now build it yourself. On an ordinary day people browse events and seat maps at 1,500 requests a second. When a big tour goes on sale, 30,000 a second arrive at once. Nineteen requests in twenty look at seat maps; the rest try to hold or buy a seat. Unlike a flash sale, a booking must be confirmed inside the request: the buyer needs to know now that seat F12 is theirs, so bookings cannot wait in a queue."""
+functional = [
+  "Browse events and see which seats are free.",
+  "Hold and buy a specific seat, confirmed before the response.",
+  "Two buyers can never get the same seat.",
+]
+nonfunctional = [
+  "Seat maps load fast: p95 under 150 ms on a normal day.",
+  "Bookings are written to the database in the request, never queued.",
+  "During an on-sale spike the app servers are never overloaded and admitted buyers get answers in under 400 ms at p95.",
+  "The booking database keeps headroom during the spike (under 85% busy).",
+  "If the database primary dies, at least 92% of requests in the next 40 seconds still succeed.",
+]
+limits = "The simulator checks capacity, latency, routing, failover and cost. It does not model seat locks or the transaction that makes a hold atomic; the reference explains the conditional update that prevents double booking."
+hints = [
+  "Seat maps are read far more than seats are bought. Where can a seat map be answered without the database?",
+  "30,000 a second is more than any reasonable app tier. Admit a pace your servers and database can handle and turn the rest away quickly.",
+  "Bookings must reach the database in the request, so do not put a queue on the write path.",
+  "A database primary is a single point of failure for every booking. What lets reads continue and gives you a standby to promote?",
+]
+
+[traffic]
+rps = 1500
+peak = 4000
+spike = 30000
+reads = 0.95
+storage = "About 50 million seats a year across events, at roughly 200 bytes per seat and booking: about 10 GB a year."
+p95 = 150
+p99 = 400
+availability = "99.9% for browsing and booking; during an on-sale spike, admitted requests are served in time"
+budget = 4000
+
+[[check]]
+id = "fast"
+label = "Seat maps answer in 150 ms or less at p95 on a normal day"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 150
+fix = "Keep seat-map reads off the database: a cache in front answers most of them in under a millisecond."
+
+[[check]]
+id = "peak-avail"
+label = "99.9% of requests succeed at the 4,000 a second evening peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Size the app tier and any admission limit for the evening peak."
+
+[[check]]
+id = "sync"
+label = "Bookings are written in the request, not queued"
+scen = "normal"
+metric = "writes_queued"
+op = "<="
+value = 0.01
+fix = "Remove the queue from the booking path: the buyer must get a confirmed seat before the answer."
+
+[[check]]
+id = "stored"
+label = "Every booking reaches the database"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.999
+fix = "Wire the app servers to a database. A cache alone loses bookings on restart."
+
+[[check]]
+id = "spike-app"
+label = "App servers are never overloaded during an on-sale spike"
+scen = "spike"
+metric = "util:app"
+op = "<="
+value = 1.0
+fix = "Admit only what the app tier can serve: a rate limiter in front turns the excess away in under a millisecond."
+
+[[check]]
+id = "spike-p95"
+label = "Admitted requests answer within 400 ms at p95 during the spike"
+scen = "spike"
+metric = "p95"
+op = "<="
+value = 400
+fix = "Waiting time explodes near 100% busy. Keep the allowance below what the app servers and database can serve."
+
+[[check]]
+id = "spike-db"
+label = "The booking database stays under 85% busy during the spike"
+scen = "spike"
+metric = "util:sql"
+op = "<="
+value = 0.85
+fix = "Serve seat maps from a cache so only bookings and misses reach the database."
+
+[[check]]
+id = "db-fail"
+label = "92% of requests succeed when the database primary dies"
+scen = "dbfail"
+metric = "avail"
+op = ">="
+value = 92
+fix = "Add a read replica: it is promoted after 15 seconds, and the cache keeps answering seat maps meanwhile."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $4,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 4000
+fix = "The admission limit means you size for the admitted rate, not the crowd."
+
+[reference]
+summary = "A rate limiter at the front admits what the app tier can serve. App servers read seat maps from Redis and write each hold or booking straight to Postgres with a conditional update, so two buyers cannot take the same seat. A read replica stands by for failover."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Fans"},
+  {id = "rl", kind = "ratelimit", x = 240, y = 280, cap = 6000},
+  {id = "lb", kind = "lb", x = 390, y = 280, n = 2},
+  {id = "app", kind = "app", x = 560, y = 280, n = 6},
+  {id = "cache", kind = "cache", x = 740, y = 160, hit = 0.9},
+  {id = "db", kind = "sql", x = 900, y = 300, replicas = 1},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
+decisions = [
+  "Admit 6,000 a second: six app servers serve 7,200, so admitted fans get fast answers while the rest are told to retry in a fraction of a millisecond.",
+  "Seat maps from Redis: at a 90% hit rate the database sees about 570 seat-map reads a second at the admitted rate, plus about 300 bookings.",
+  "Bookings go straight to Postgres in the request, using UPDATE seats SET holder = ? WHERE id = ? AND holder IS NULL. Only one buyer's update succeeds.",
+  "A read replica: if the primary dies, it is promoted after about 15 seconds, while Redis keeps answering most seat-map reads.",
+]
+tradeoffs = [
+  "Short seat holds (a few minutes) let a buyer finish payment without losing the seat, but abandoned holds must expire and return seats to the map.",
+  "The cached seat map can be a second stale, so a fan may click a seat that was just taken. The conditional update catches it and the page refreshes.",
+  "A real waiting room hands out places in line; the simulator only models the admission rate.",
+]
+flow = [
+  {node = "users", say = "A fan opens the seat map for the tour's opening night."},
+  {node = "rl", say = "Within the admission rate: through. Over it: told to retry, at once."},
+  {node = "app", say = "The app server asks Redis for the seat map."},
+  {node = "cache", say = "Hit: the map comes back from memory. A miss falls through to Postgres."},
+  {node = "app", say = "The fan clicks F12. The app writes the hold directly."},
+  {node = "db", say = "Postgres applies the conditional update; only the first buyer's succeeds. The answer confirms the seat."},
+]
+
+[[alt]]
+name = "Gateway with a limiter and a sharded store"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "gw", kind = "gateway", x = 240, y = 280},
+  {id = "rl", kind = "ratelimit", x = 390, y = 280, cap = 6000},
+  {id = "app", kind = "app", x = 560, y = 280, n = 7},
+  {id = "cache", kind = "cache", x = 740, y = 160, hit = 0.9},
+  {id = "db", kind = "sql", x = 900, y = 300, replicas = 1, shards = 2},
+]
+edges = [["users", "gw"], ["gw", "rl"], ["rl", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "Queue the bookings"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "rl", kind = "ratelimit", x = 240, y = 280, cap = 6000},
+  {id = "lb", kind = "lb", x = 390, y = 280, n = 2},
+  {id = "app", kind = "app", x = 560, y = 280, n = 6},
+  {id = "cache", kind = "cache", x = 740, y = 160, hit = 0.9},
+  {id = "q", kind = "queue", x = 740, y = 400},
+  {id = "wk", kind = "worker", x = 880, y = 400, n = 2},
+  {id = "db", kind = "sql", x = 900, y = 220, replicas = 1},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "q"], ["cache", "db"], ["q", "wk"], ["wk", "db"]]
+
+[[bad]]
+name = "No admission limit"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 300, y = 280, n = 2},
+  {id = "app", kind = "app", x = 560, y = 280, n = 6},
+  {id = "cache", kind = "cache", x = 740, y = 160, hit = 0.9},
+  {id = "db", kind = "sql", x = 900, y = 300, replicas = 1},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "No replica to fail over to"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "rl", kind = "ratelimit", x = 240, y = 280, cap = 6000},
+  {id = "lb", kind = "lb", x = 390, y = 280, n = 2},
+  {id = "app", kind = "app", x = 560, y = 280, n = 6},
+  {id = "cache", kind = "cache", x = 740, y = 160, hit = 0.9},
+  {id = "db", kind = "sql", x = 900, y = 300},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
