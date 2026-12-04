@@ -1,0 +1,298 @@
+/* 24d-challenges.js: Interview Challenges inside the architecture playground.
+   #/build               the free playground (24-build.js)
+   #/build/challenges    the challenge library: progress, filters, one row per challenge
+   #/build/c/<id>        one challenge: the brief, an empty canvas with only Users on it, the tests and, on request,
+                         the reference design with its own measured results and a step-through of its request flow.
+   The learner builds with the same editor as the free playground. "Run the tests" sends their design through the
+   challenge's scenarios with the engine in 24c-challenge-engine.js; nothing here looks for particular parts.
+   Storage (synced, in the progress file): lr.build.ch.<id>.d = the learner's design, lr.build.ch.<id>.p = progress. */
+
+const CH_BY = {}; CH_DATA.forEach(C=> CH_BY[C.id] = C);
+const CH_LEVELS = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
+const chf = { lvl:'all', st:'all', q:'' };
+const chKey = (id, k)=> 'lr.build.ch.' + id + '.' + k;
+function chP(id){ try{ return JSON.parse(store.get(chKey(id, 'p')) || 'null') || {}; }catch(e){ return {}; } }
+function chSetP(id, f){ const p = chP(id); f(p); p.last = Date.now(); store.set(chKey(id, 'p'), JSON.stringify(p)); }
+function chStatus(id){ const p = chP(id); return p.solved ? 'done' : (p.runs || p.hints || store.get(chKey(id, 'd'))) ? 'started' : 'new'; }
+function chLevelName(l){ return (CH_LEVELS.find(x=> x[0]===l) || [l, l])[1]; }
+function chLessons(C){ return (C.lessons || []).map(s=>{ const [k, id] = s.split(':'); const L = k==='problem' ? SD_PROBLEMS[id] : SD_CONCEPTS[id]; return L ? {id, kind:k, title:L.title} : null; }).filter(Boolean); }
+const CH_TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const CH_CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+function chDot(id){ const s = chStatus(id); return s==='done' ? `<span class="ds-st done" aria-label="Passed">${CH_TICK}</span>` : s==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>'; }
+
+/* ---------- switching between the free playground, the library and a challenge ---------- */
+function chTabs(active){
+  const done = CH_DATA.filter(C=> chP(C.id).solved).length;
+  return `<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active==='free'}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active==='lib'}">Interview challenges <span class="tnum">${done ? done + '/' : ''}${CH_DATA.length}</span></button></div>`;
+}
+function chTabsBind(){ document.querySelectorAll('#build [data-chv]').forEach(b=> b.onclick = ()=>{ if(b.getAttribute('aria-selected')==='true' && !bd.ch) return; chLeave(b.dataset.chv); }); }
+function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = null; bd.multi = []; bd.link = null; bd.scen = null; bd.hist = []; bd.t = 0; bd.M = null; bd.chRes = null; bd.chRef = false; bd.chRefE = null; bd.chStep = 0; bd.chBusy = null; }
+function chStart(C){ return {nodes:[{id:'users', kind:'client', x:90, y:280, label:'Users'}], edges:[], rps:C.traffic.rps, reads:C.traffic.reads}; }
+function chOpen(id){
+  const C = CH_BY[id]; if(!C) return;
+  if(bd.ch && bd.ch.id===id && mode==='build'){ return; }
+  bdStop(); chReset();
+  let B = null; try{ B = JSON.parse(store.get(chKey(id, 'd')) || 'null'); }catch(e){ B = null; }
+  if(!B || !B.nodes || !B.nodes.some(n=> n.kind==='client')) B = chStart(C);
+  B.reads = C.traffic.reads; B.rpsBase = B.rps = B.rps || C.traffic.rps;
+  bd.ch = C; bd.view = 'ch'; bd.B = B; bd.chTab = 'problem';
+  if(mode!=='build') setMode('build'); else { renderBuild(); routeSync(); }
+  scrollTo(0, 0);
+}
+function chLeave(view){
+  bdStop();
+  if(bd.ch){ chReset(); bd.ch = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; }
+  bd.view = view==='lib' ? 'lib' : 'free';
+  renderBuild(); routeSync(); scrollTo(0, 0);
+}
+function chRoute(sub){
+  const m = /^c\/(.+)$/.exec(sub || '');
+  if(m && CH_BY[m[1]]){ chOpen(m[1]); return; }
+  const v = sub==='challenges' ? 'lib' : 'free';
+  if(bd.ch || bd.view!==v){ bdStop(); if(bd.ch){ chReset(); bd.ch = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; } bd.view = v; renderBuild(); }
+}
+
+/* ---------- the library ---------- */
+function chRows(){
+  const q = chf.q.trim().toLowerCase();
+  return CH_DATA.filter(C=> (chf.lvl==='all' || C.level===chf.lvl) && (chf.st==='all' || chStatus(C.id)===chf.st) &&
+    (!q || [C.title, C.brief, ...(C.topics || []), ...(C.concepts || [])].some(t=> t.toLowerCase().includes(q))));
+}
+function chRenderLib(box){
+  const done = CH_DATA.filter(C=> chP(C.id).solved).length, rows = chRows();
+  const seg = (key, opts, label)=> `<div class="seg" role="radiogroup" aria-label="${label}">${opts.map(([v, l])=> `<button type="button" role="radio" data-f="${key}" data-v="${v}" aria-checked="${chf[key]===v}">${l}</button>`).join('')}</div>`;
+  box.innerHTML = `<div class="bd-in ch-lib">${chTabs('lib')}
+    <header class="bd-head"><div><p class="al-eye">System design</p><h1>Interview challenges</h1>
+      <p class="bd-lede">Each challenge gives you a brief, real numbers and an empty canvas. Build the system, then run the tests: your design is sent through normal traffic, peaks, spikes and failures, and every requirement is measured. Any architecture that meets the numbers passes.</p></div></header>
+    <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${CH_DATA.length} passed<span>· results come from running your own design, step by step</span></div><div class="ds-bar"><i style="width:${Math.round(100*done/CH_DATA.length)}%"></i></div></div>
+    <div class="ix-filters ch-filters"><div class="ix-frow"><label class="ds-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="ch-q" placeholder="Find a challenge or topic" value="${esc(chf.q)}" autocomplete="off" aria-label="Find a challenge"></label>
+      ${CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l)).length > 1 ? seg('lvl', [['all', 'All levels'], ...CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l))], 'Difficulty') : ''}${seg('st', [['all', 'Any status'], ['new', 'Not started'], ['started', 'Started'], ['done', 'Passed']], 'Status')}</div></div>
+    ${rows.length ? CH_LEVELS.map(([lv, ln])=>{ const ps = rows.filter(C=> C.level===lv); if(!ps.length) return '';
+      return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter(C=> chP(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map(C=>{ const p = chP(C.id);
+        return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}</span><span class="ch-rm">${esc((C.topics || []).join(' · '))}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`; }).join('')}</ol></section>`; }).join('')
+      : '<p class="ds-note">No challenge matches. Try another word, level or status.</p>'}
+    <p class="ch-note">Every challenge here is general interview practice written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems.</p></div>`;
+  chTabsBind();
+  box.querySelectorAll('[data-ch]').forEach(b=> b.onclick = ()=> chOpen(b.dataset.ch));
+  box.querySelectorAll('[data-f]').forEach(b=> b.onclick = ()=>{ chf[b.dataset.f] = b.dataset.v; chRenderLib(box); });
+  const qi = $('#ch-q'); qi.oninput = ()=>{ chf.q = qi.value; const pos = qi.selectionStart; chRenderLib(box); const n = $('#ch-q'); n.focus(); n.setSelectionRange(pos, pos); };
+}
+
+/* ---------- one challenge: the brief ---------- */
+const CH_BTABS = [['problem', 'Problem'], ['req', 'Requirements'], ['nums', 'Numbers'], ['tests', 'How it is tested'], ['hints', 'Hints']];
+function chHead(){
+  const C = bd.ch, ls = chLessons(C);
+  return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button>${chTabs('lib')}</div>
+    <header class="bd-head ch-head"><div><p class="al-eye">Interview challenge · ${chLevelName(C.level)} · about ${C.minutes} min</p><h1>${esc(C.title)}</h1>
+      ${ls.length ? `<p class="ch-ls">Background: ${ls.map(L=> `<button type="button" class="ch-l" data-lesson="${esc(L.id)}">${esc(L.title)}</button>`).join(', ')}</p>` : ''}</div>
+      <div class="ch-hact"><button type="button" class="btn-ink" id="ch-run">Run the tests</button></div></header>
+    <section class="ch-brief" aria-label="The brief"><div class="seg-tabs sm" role="tablist" aria-label="Brief">${CH_BTABS.map(([k, l])=> `<button type="button" role="tab" data-bt="${k}" aria-selected="${bd.chTab===k}">${l}${k==='hints' ? ` <span class="tnum">${chP(C.id).hints || 0}/${C.hints.length}</span>` : ''}</button>`).join('')}</div>
+      <div class="ch-bp" id="ch-bp" role="tabpanel">${chBrief(bd.chTab)}</div></section>`;
+}
+function chBrief(tab){
+  const C = bd.ch, T = C.traffic;
+  if(tab==='req') return `<div class="ch-cols"><div><h3>Functional</h3><ul>${C.functional.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div><div><h3>Non-functional</h3><ul>${C.nonfunctional.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div></div>`;
+  if(tab==='nums'){
+    const row = (k, v)=> `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
+    return `<dl class="ch-nums">${row('Normal traffic', rigFmt.rps(T.rps) + ' requests/s')}${row('Daily peak', rigFmt.rps(T.peak) + ' requests/s')}${row('Spike', rigFmt.rps(T.spike) + ' requests/s')}
+      ${row('Reads : writes', `${Math.round(T.reads*100)} : ${Math.round((1 - T.reads)*100)}`)}${row('Latency target', `p95 ≤ ${rigFmt.ms(T.p95)}, p99 ≤ ${rigFmt.ms(T.p99)}`)}${row('Availability', esc(T.availability))}${row('Budget', rigFmt.usd(T.budget) + ' a month')}</dl>
+      <p class="ch-store"><b>Storage.</b> ${esc(T.storage)}</p>`;
+  }
+  if(tab==='tests'){
+    const by = chScens(C).map(s=> ({s, S:CH_SCEN[s], cs:C.check.filter(c=> c.scen===s)}));
+    return `<p class="bd-muted">Your design is run through ${by.length} scenario${by.length > 1 ? 's' : ''}, one second at a time. Each test reads a number from that run and compares it with the target.</p>
+      <ol class="ch-scl">${by.map(g=> `<li><b>${esc(g.S.name)}</b><span>${esc(g.S.line(T))}</span><ul>${g.cs.map(c=> `<li>${esc(c.label)} <em class="tnum">${esc(chFmtTarget(c))}</em></li>`).join('')}</ul></li>`).join('')}</ol>
+      <p class="ch-lim"><b>What the simulator leaves out.</b> ${esc(C.limits)} ${esc(CH_UNSUPPORTED.region)}</p>`;
+  }
+  if(tab==='hints'){
+    const k = Math.min(chP(C.id).hints || 0, C.hints.length);
+    return `<p class="bd-muted">Each hint goes one step further. Interviewers notice how much help you needed, so try the next step on the canvas before opening another.</p>
+      ${k ? `<ol class="ch-hl">${C.hints.slice(0, k).map(h=> `<li>${esc(h)}</li>`).join('')}</ol>` : ''}
+      ${k < C.hints.length ? `<button type="button" class="btn sm" id="ch-hint">Show hint ${k + 1} of ${C.hints.length}</button>` : '<p class="bd-muted">That was the last hint. The reference design, under the tests, shows a full answer.</p>'}`;
+  }
+  return `<p class="ch-bt">${esc(C.brief)}</p><p class="bd-muted">Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like.</p>`;
+}
+function chBriefBind(){
+  const C = bd.ch;
+  document.querySelectorAll('#build [data-bt]').forEach(b=> b.onclick = ()=>{ bd.chTab = b.dataset.bt; document.querySelectorAll('#build [data-bt]').forEach(x=> x.setAttribute('aria-selected', x===b)); $('#ch-bp').innerHTML = chBrief(bd.chTab); chBriefBind(); });
+  const h = $('#ch-hint'); if(h) h.onclick = ()=>{ chSetP(C.id, p=>{ p.hints = Math.min(C.hints.length, (p.hints || 0) + 1); }); $('#ch-bp').innerHTML = chBrief('hints'); const t = document.querySelector('#build [data-bt="hints"] .tnum'); if(t) t.textContent = `${chP(C.id).hints}/${C.hints.length}`; chBriefBind(); const n = $('#ch-hint') || $('#ch-bp'); n.focus && n.focus(); };
+}
+
+/* ---------- running the tests ---------- */
+function chDesign(){ return {nodes:bd.B.nodes.map(bdClean), edges:bd.B.edges.map(e=> [...e])}; }
+/* what the tests depend on: parts, sizes and wires, not where things sit on the canvas */
+function chSig(D){ return JSON.stringify([D.nodes.map(n=> [n.id, n.kind, n.n || 1, n.hit, n.replicas || 0, n.shards || 1, n.cap]).sort(), D.edges.map(e=> e.join('>')).sort()]); }
+async function chRunTests(){
+  const C = bd.ch; if(!C || bd.chBusy) return;
+  const D = chDesign(), sig = chSig(D), scens = chScens(C), runs = {};
+  for(let i = 0; i < scens.length; i++){
+    bd.chBusy = {i, n:scens.length, name:CH_SCEN[scens[i]].name}; chPaintRes();
+    await new Promise(r=> setTimeout(r, 30));
+    if(bd.ch!==C) return;
+    runs[scens[i]] = chRun(D, C.traffic, scens[i]);
+  }
+  const E = chEvaluate(C, D, runs);
+  bd.chBusy = null; bd.chRes = {E, sig, D};
+  chSetP(C.id, p=>{ p.runs = (p.runs || 0) + 1; p.total = E.total; if(!(p.best >= E.passed)) p.best = E.passed; if(E.ok && !p.solved){ p.solved = Date.now(); p.solvedRef = !!p.ref; } });
+  chPaintRes();
+  const tt = $('#ch-tests'); if(tt) tt.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'});
+}
+function chStale(){ const el = $('#ch-stale'); if(el && bd.chRes) el.hidden = chSig(chDesign())===bd.chRes.sig; }
+function chTestsPanel(){ return `<div class="bd-panel ch-tests" id="ch-tests"><div class="bd-rh"><h3>Tests</h3><button type="button" class="btn sm" id="ch-run2">Run the tests</button></div><div id="ch-res" aria-live="polite">${chResHtml()}</div></div><div class="bd-panel ch-refp" id="ch-ref">${chRefHtml()}</div>`; }
+function chResHtml(){
+  const C = bd.ch, p = chP(C.id), R = bd.chRes;
+  if(bd.chBusy){ const b = bd.chBusy; return `<div class="ch-busy"><b>Running ${esc(b.name)}</b><span class="tnum">scenario ${b.i + 1} of ${b.n}</span><i style="--w:${Math.round(100*b.i/b.n)}%"></i></div>`; }
+  if(!R) return `<p class="bd-muted">${C.check.length} tests in ${chScens(C).length} scenarios. Open “How it is tested” in the brief to see each one.${p.runs ? ` Your best so far: ${p.best} of ${p.total} tests${p.solved ? ', all passing' : ''}.` : ''}</p>
+    <ul class="ch-cl">${C.check.map(c=> `<li class="c-wait"><span class="ch-ci" aria-hidden="true"></span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · needs ${esc(chFmtTarget(c))}</em></span></li>`).join('')}</ul>${chHow()}`;
+  const E = R.E;
+  return `<p class="ch-sum ${E.ok ? 'ok' : 'no'}"><b class="tnum">${E.passed} of ${E.total}</b> tests pass${E.ok ? '. Your design meets every requirement the simulator checks.' : '.'}</p>
+    <p class="ch-stale" id="ch-stale" hidden>Your design has changed since this run. Run the tests again to check it.</p>
+    <ul class="ch-cl">${E.checks.map((c, i)=> `<li class="${c.pass ? 'c-ok' : 'c-no'}"><span class="ch-ci">${c.pass ? CH_TICK : CH_CROSS}</span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · measured <span class="tnum">${esc(chFmt(c.metric, c.measured))}</span>, needs ${esc(chFmtTarget(c))}</em>${c.pass ? '' : `<span class="ch-fix">${esc(c.fix)}</span>`}
+      <span class="ch-tlb"><button type="button" class="ch-tl-b" data-play="${c.scen}">Watch it on your canvas</button><button type="button" class="ch-tl-b" data-tl="${i}" aria-expanded="false">Show the chart</button></span><span class="ch-tl" id="ch-tl-${i}" hidden></span></span></li>`).join('')}</ul>
+    <div class="ch-assess"><h4>Assessment</h4><ul>${chAssess(C, E, R.D).map(t=> `<li>${t}</li>`).join('')}</ul></div>${chHow()}`;
+}
+function chHow(){
+  return `<p class="ch-disc">These are educational estimates from a simple, stated model, meant for comparing designs. They are not measurements of real systems.</p>
+    <details class="op-model"><summary>How tests are run</summary><p>Time moves in one-second steps. Each step sets the traffic and any failure for that second, sends the requests along your wires with the same model as the playground (capacity per instance, waiting time that grows as 1 ÷ (1 − utilisation), latency percentiles from 2,000 sampled requests, a 2-second timeout), and carries queue backlogs into the next second. A request that stops at a part which only passes traffic on (Users, DNS, a load balancer, a gateway, a firewall or a rate limiter with nothing behind it) never gets an answer, so it counts as failed and timed out. Availability is requests answered ÷ requests sent over the whole scenario; latency and failure checks use the worst second. Cost is the monthly list price the model assumes for every instance. The same design always gets the same result.</p><p>${esc(CH_UNSUPPORTED.region)}</p></details>`;
+}
+/* the assessment: written from this run's numbers, so it names the parts and figures of this design */
+function chAssess(C, E, D){
+  const out = [], T = C.traffic, nm = n=> esc(n.label || RIG_KINDS[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : '');
+  const failS = [...new Set(E.checks.filter(c=> !c.pass).map(c=> c.scen))];
+  failS.forEach(s=>{ const run = E.runs[s], bl = chBlame(run), S = CH_SCEN[s];
+    if(!bl.length){ out.push(`<b>${esc(S.name)}:</b> no part was overloaded or down at the end, so the failing test is about the shape of the design. Read its hint above.`); return; }
+    out.push(`<b>${esc(S.name)}:</b> ` + bl.map(x=> x.lost ? `${x.n.kind==='client' ? 'Users are not connected to anything, so' : nm(x.n) + ' has nothing behind it, so'} about ${rigFmt.rps(x.lost)} requests a second get no answer` : x.u >= 9 ? `${nm(x.n)} was down` : `${nm(x.n)} reached ${Math.round(x.u*100)}% busy${x.failed > .5 ? ` and dropped about ${rigFmt.rps(x.failed)} requests a second` : ''}`).join('; ') + '.'); });
+  const base = E.runs.normal || E.runs[Object.keys(E.runs)[0]], fl = chFlows(base.D, T, base.M);
+  const has = k=> D.nodes.some(n=> n.kind===k);
+  if(has('cache') || has('cdn')) out.push(`Caches and CDNs answer ${Math.round(fl.reads_cached*100)}% of reads, so ${rigFmt.rps(base.M.rps*T.reads*(1 - fl.reads_cached))} reads a second go further in.`);
+  else if(T.reads >= .9) out.push(`Nothing caches reads, and ${Math.round(T.reads*100)}% of traffic is reads: every one reaches a database or store.`);
+  out.push(`${Math.round(fl.writes_stored*100)}% of writes reach durable storage${fl.writes_queued > .01 ? `, ${Math.round(fl.writes_queued*100)}% through a queue or log` : ''}.`);
+  if(has('ratelimit')) out.push(`${Math.round(fl.guarded*100)}% of the traffic reaching web and app servers has passed a rate limiter.`);
+  const pk = E.runs.peak; if(pk){ const top = D.nodes.filter(n=> n.kind!=='client' && n.kind!=='monitor').map(n=> [n, pk.peakU[n.id] || 0]).sort((a, b)=> b[1] - a[1])[0];
+    if(top && top[1] >= .01) out.push(`Busiest part at the peak: ${nm(top[0])} at ${top[1] >= 9 ? 'down' : Math.round(top[1]*100) + '%'}.`); }
+  out.push(`Cost: ${rigFmt.usd(base.cost)} a month, ${Math.round(100*base.cost/T.budget)}% of the ${rigFmt.usd(T.budget)} budget.`);
+  return out;
+}
+/* a small chart of one scenario: traffic, failures and p95, second by second */
+function chTimeline(run, c){
+  const L = run.line, W = 520, H = 120, n = L.length, x = i=> 26 + i*(W - 36)/Math.max(1, n - 1);
+  const maxR = Math.max(...L.map(l=> l.rps), 1), maxP = Math.max(300, ...L.map(l=> Math.min(3000, l.p95)));
+  const path = (f, max)=> L.map((l, i)=> (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + (H - 16 - Math.min(1, f(l)/max)*(H - 26)).toFixed(1)).join('');
+  const lim = c.metric==='p95' || c.metric==='p99' ? `<line class="ch-lim-l" x1="26" x2="${W - 10}" y1="${(H - 16 - Math.min(1, c.value/maxP)*(H - 26)).toFixed(1)}" y2="${(H - 16 - Math.min(1, c.value/maxP)*(H - 26)).toFixed(1)}"/>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(CH_SCEN[run.scen].name)}, second by second"><path class="bd-c-rps" d="${path(l=> l.rps, maxR)}"/><path class="bd-c-p95" d="${path(l=> Math.min(3000, l.p95), maxP)}"/><path class="bd-c-err" d="${path(l=> l.err, 100)}"/>${lim}<line class="bd-c-ax" x1="26" x2="${W - 10}" y1="${H - 16}" y2="${H - 16}"/></svg>
+    <span class="bd-leg"><span class="rps"></span>traffic (up to ${rigFmt.rps(maxR)}/s) <span class="p95"></span>p95 (up to ${rigFmt.ms(maxP)}) <span class="err"></span>failed (0–100%) · ${n} s</span>`;
+}
+function chPaintRes(){
+  const el = $('#ch-res'); if(!el) return;
+  el.innerHTML = chResHtml();
+  ['#ch-run', '#ch-run2'].forEach(s=>{ const b = $(s); if(b){ b.disabled = !!bd.chBusy; b.textContent = bd.chBusy ? 'Running…' : 'Run the tests'; } });
+  el.querySelectorAll('[data-tl]').forEach(b=> b.onclick = ()=>{
+    const i = +b.dataset.tl, box = $('#ch-tl-' + i), c = bd.chRes.E.checks[i], open = box.hidden;
+    if(open && !box.innerHTML) box.innerHTML = chTimeline(bd.chRes.E.runs[c.scen], c);
+    box.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide the chart' : 'Show the chart'; });
+  el.querySelectorAll('[data-play]').forEach(b=> b.onclick = ()=> chPlay(b.dataset.play));
+  chStale();
+  if(bd.chRef) chPaintRef();
+}
+
+/* ---------- the reference design ---------- */
+function chRefHtml(){
+  const C = bd.ch;
+  if(!bd.chRef) return `<div class="bd-rh"><h3>Reference design</h3><button type="button" class="btn sm" id="ch-ref-show">Show the reference</button></div>
+    <p class="bd-muted">A worked answer with its reasoning, its own test results next to yours, and a step-by-step request flow. It stays hidden until you ask, so try the hints first.</p>`;
+  const R = C.reference;
+  return `<div class="bd-rh"><h3>Reference design</h3><button type="button" class="btn sm" id="ch-ref-hide">Hide the reference</button></div>
+    <p>${esc(R.summary)}</p>
+    <div class="ch-ref-rig" id="ch-ref-rig"></div>
+    <div class="ch-flow" id="ch-flow"></div>
+    <div id="ch-cmp"></div>
+    <div class="ch-cols"><div><h3>Why it is built this way</h3><ul>${R.decisions.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div><div><h3>Trade-offs to discuss</h3><ul>${R.tradeoffs.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div></div>
+    <p class="bd-muted">This is one good answer, not the only one. Your design passes on its own numbers, whatever shape it takes.</p>`;
+}
+function chRefBind(){
+  const s = $('#ch-ref-show');
+  if(s) s.onclick = ()=>{
+    if(!s.dataset.sure){ s.dataset.sure = '1'; s.textContent = 'Show the full answer?'; s.classList.add('ch-sure'); return; }
+    chSetP(bd.ch.id, p=>{ if(!p.ref) p.ref = Date.now(); }); bd.chRef = true; bd.chStep = 0;
+    $('#ch-ref').innerHTML = chRefHtml(); chRefBind(); chMountRef(); chPaintRef(); };
+  const h = $('#ch-ref-hide');
+  if(h) h.onclick = ()=>{ chStopRef(); bd.chRef = false; $('#ch-ref').innerHTML = chRefHtml(); chRefBind(); };
+}
+function chStopRef(){ if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
+function chMountRef(){
+  const C = bd.ch, R = C.reference, host = $('#ch-ref-rig'); if(!host) return;
+  chStopRef();
+  const nodes = R.nodes.map(n=> Object.assign({}, n)), edges = R.edges.map(e=> [...e]);
+  /* frame the picture tightly around the parts */
+  const x0 = Math.min(...nodes.map(n=> n.x)), y0 = Math.min(...nodes.map(n=> n.y));
+  nodes.forEach(n=>{ n.x = n.x - x0 + 80; n.y = n.y - y0 + 70; });
+  const w = Math.max(600, Math.max(...nodes.map(n=> n.x)) + 80), h = Math.max(260, Math.max(...nodes.map(n=> n.y)) + 90);
+  bd.chR = Rig.mount(host, {id:'chref', w, h, label:'Reference design for ' + C.title, nodes, edges, onNode:id=>{ const i = R.flow.findIndex(f=> f.node===id); if(i >= 0){ bd.chStep = i; chPaintFlow(); } }});
+  Rig.paint(bd.chR, RigModel.solve({nodes, edges, rps:C.traffic.rps, reads:C.traffic.reads}));
+  if(!bd.chRefE) bd.chRefE = chEvaluate(C, {nodes, edges});
+}
+function chPaintRef(){ chPaintFlow(); chPaintCmp(); }
+function chPaintFlow(){
+  const el = $('#ch-flow'), C = bd.ch; if(!el || !bd.chR) return;
+  const F = C.reference.flow, i = Math.max(0, Math.min(F.length - 1, bd.chStep || 0)), f = F[i], N = C.reference.nodes.find(n=> n.id===f.node);
+  bd.chR.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===f.node));
+  el.innerHTML = `<button type="button" class="bd-ib" id="ch-fp" aria-label="Previous step" ${i ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <p><span class="tnum">Step ${i + 1} of ${F.length}</span><b>${esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)}</b>${esc(f.say)}</p>
+    <button type="button" class="bd-ib" id="ch-fn" aria-label="Next step" ${i < F.length - 1 ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  $('#ch-fp').onclick = ()=>{ bd.chStep = i - 1; chPaintFlow(); $('#ch-fp').focus(); };
+  $('#ch-fn').onclick = ()=>{ bd.chStep = i + 1; chPaintFlow(); ($('#ch-fn').disabled ? $('#ch-fp') : $('#ch-fn')).focus(); };
+}
+function chPaintCmp(){
+  const el = $('#ch-cmp'), C = bd.ch, RE = bd.chRefE; if(!el || !RE) return;
+  const Y = bd.chRes && bd.chRes.E, cost = E=> (E.runs.normal || E.runs[Object.keys(E.runs)[0]]).cost;
+  const cell = c=> c ? `<span class="${c.pass ? 'ok' : 'no'}">${c.pass ? CH_TICK : CH_CROSS}<span class="tnum">${esc(chFmt(c.metric, c.measured))}</span></span>` : '<span class="bd-muted">not run</span>';
+  el.innerHTML = `<table class="ch-cmp"><caption>Your last run next to the reference, on the same tests</caption><thead><tr><th scope="col">Test</th><th scope="col">Yours</th><th scope="col">Reference</th></tr></thead><tbody>
+    ${RE.checks.map((c, i)=> `<tr><th scope="row">${esc(c.label)}</th><td>${cell(Y && Y.checks[i])}</td><td>${cell(c)}</td></tr>`).join('')}
+    <tr class="ch-cmp-t"><th scope="row">Tests passed · monthly cost</th><td class="tnum">${Y ? `${Y.passed}/${Y.total} · ${rigFmt.usd(cost(Y))}` : '–'}</td><td class="tnum">${RE.passed}/${RE.total} · ${rigFmt.usd(cost(RE))}</td></tr></tbody></table>`;
+}
+
+/* ---------- watching a test scenario live on the learner's own canvas ----------
+   The same second-by-second run the test used, played on the canvas at four seconds a tick: packets, meters,
+   parts going down and queues filling, so the learner sees why a test failed instead of only reading a number. */
+function chPlay(scen){
+  const C = bd.ch, S = CH_SCEN[scen]; if(!C || !S || !bd.R) return;
+  chPlayStop(true);
+  const D = chClone(chDesign()); D.reads = C.traffic.reads; D.nodes.forEach(n=>{ n._cap0 = n.cap; });
+  bd.scen = null; bd.hist = []; bd.chPlay = {scen, S, D, t:0, q:{}};
+  bd.R.o.nodes = D.nodes; bd.R.o.edges = D.edges;
+  bdControls(); chPlayTick();
+  const st = $('#bd-rig'); if(st) st.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'center'});
+}
+function chPlayTick(){
+  const P = bd.chPlay, C = bd.ch; if(!P || !C) return;
+  const D = P.D, T = C.traffic;
+  D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; });
+  P.S.at(P.t, D, T);
+  D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = P.q[n.id] || 0; });
+  const M = chDeadEnds(D, RigModel.solve({nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads}));
+  D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka'){ P.q[n.id] = M.node[n.id].held || 0; n.depth = P.q[n.id]; } });
+  bd.M = M; Rig.paint(bd.R, M); chMarkLost(bd.R, M);
+  bd.hist.push({t:P.t, rps:M.rps, err:M.errPct, p95:M.p95});
+  const keep = bd.B.nodes; bd.B.nodes = D.nodes; try{ bdNums(M); bdNodeBars(M); } finally { bd.B.nodes = keep; }
+  bdChart();
+  const el = $('#bd-scenbar'); if(el){ el.hidden = false; el.innerHTML = `<b>Test: ${esc(P.S.name)}</b><span>${esc(P.S.line(T))}</span><i style="--w:${Math.min(100, (P.t + 1)/P.S.secs*100).toFixed(1)}%"></i><em>${P.t + 1} s of ${P.S.secs} s · ${rigFmt.rps(M.rps)}/s · ${rigFmt.pct(M.errPct)} failed</em>`; }
+  P.t++;
+  if(P.t >= P.S.secs){ chPlayStop(); toast(`${P.S.name} finished: this is the run the test measured.`); }
+}
+function chPlayStop(quiet){
+  if(!bd.chPlay) return; bd.chPlay = null;
+  if(bd.R){ bd.R.o.nodes = bd.B.nodes; bd.R.o.edges = bd.B.edges; }
+  bd.hist = []; if(!quiet){ bdControls(); }
+}
+
+/* ---------- wiring the workspace ---------- */
+function chBind(){
+  const C = bd.ch;
+  chTabsBind(); chBriefBind(); chRefBind();
+  $('#ch-back').onclick = ()=> chLeave('lib');
+  document.querySelectorAll('#build [data-lesson]').forEach(b=> b.onclick = ()=>{ setMode('design'); sdOpen(b.dataset.lesson); });
+  $('#ch-run').onclick = ()=> chRunTests(); $('#ch-run2').onclick = ()=> chRunTests();
+  chPaintRes();
+  if(bd.chRef){ chMountRef(); chPaintRef(); }
+}
+window.LR_CH = { play:chPlay, playStop:chPlayStop, data:CH_DATA, by:CH_BY, open:chOpen, leave:chLeave, run:chRunTests, progress:chP, status:chStatus, state:bd, filters:chf, sig:chSig, design:chDesign };

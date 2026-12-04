@@ -1,0 +1,153 @@
+id = "scalable-web-app"
+title = "Design a scalable web application"
+level = "easy"
+order = 5
+minutes = 40
+experience = ["entry", "mid"]
+topics = ["Scaling basics", "High availability"]
+concepts = ["load balancing", "cdn", "caching", "replication", "availability zones"]
+lessons = ["concept:scaling", "concept:load-balancing", "concept:fault-tolerance"]
+brief = """A small online magazine is moving off a single server. It serves 5,000 requests a second on a normal day and three times that when a story goes viral. Pages, images and scripts are mostly the same for everyone; comments and accounts are written to a database. The owners want it to keep running when a server, the database primary or a whole data-centre zone fails. Design the production setup."""
+functional = [
+  "Serve pages, images and scripts to readers.",
+  "Let signed-in readers post comments and update their profile.",
+]
+nonfunctional = [
+  "Pages load in 200 ms or less at p95 on a normal day.",
+  "A viral story (15,000 a second) is served without errors.",
+  "Losing an app server goes unnoticed; losing the database primary, or a whole zone with it, costs at most a 15-second blip for writes and cache misses.",
+]
+limits = "Zones are modelled as instances spread round-robin over three zones. Regional outages are not simulated."
+hints = [
+  "Most of what readers fetch is the same for everyone. What can answer it before it reaches your servers at all?",
+  "Every tier needs more than one instance, spread so that one zone going down leaves enough behind. A group of n loses ⌈n÷3⌉ in a zone failure.",
+  "A cache with one instance is a single point of failure too: if it dies, every read falls on the database at once.",
+  "A read replica lets the database fail over in 15 seconds instead of staying down.",
+]
+[traffic]
+rps = 5000
+peak = 15000
+spike = 20000
+reads = 0.9
+storage = "Articles and comments: tens of GB in the database; images in object storage behind the CDN."
+p95 = 200
+p99 = 500
+availability = "99.9%; a zone failure may cost one database failover"
+budget = 4000
+
+[[check]]
+id = "fast"
+label = "Pages answer in 200 ms or less at p95 on a normal day"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 200
+fix = "Something on the page path is near its limit. Serve shared content from a CDN or cache."
+
+[[check]]
+id = "peak-avail"
+label = "99.5% of requests succeed at the 15,000 a second viral peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.5
+fix = "Size for three times normal traffic, or take most of it off your servers with a CDN."
+
+[[check]]
+id = "app-fail"
+label = "99.9% succeed when an app server dies"
+scen = "appfail"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Run several app servers so the rest absorb one loss."
+
+[[check]]
+id = "db-fail"
+label = "92% succeed across a database primary failure (a 15-second blip, not an outage)"
+scen = "dbfail"
+metric = "avail"
+op = ">="
+value = 92
+fix = "Without a replica the database stays down. Add a read replica so one can be promoted, and a cache so most reads never need the database."
+
+[[check]]
+id = "zone"
+label = "94% succeed through the loss of a whole zone, including the database failover"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 94
+fix = "Any part with one instance is lost with its zone. Give every tier at least two instances, with room for the third that remains."
+
+[[check]]
+id = "stored"
+label = "Comments and profile updates are stored durably"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.999
+fix = "App servers need a wire to the database for writes."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $4,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 4000
+fix = "A CDN answering most reads is far cheaper than app servers for the same traffic."
+
+[reference]
+summary = "A CDN answers about 70% of requests (pages, images and scripts) at the edge. Behind it, two load balancers, nine app servers, a two-node Redis and Postgres with a read replica, every tier spread over three zones."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Readers"},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.7},
+  {id = "lb", kind = "lb", x = 370, y = 280, n = 2},
+  {id = "app", kind = "app", x = 530, y = 280, n = 9},
+  {id = "cache", kind = "cache", x = 720, y = 160, n = 2, hit = 0.9},
+  {id = "db", kind = "sql", x = 880, y = 300, replicas = 1},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+decisions = [
+  "CDN first: most pages and every image are the same for all readers, so the edge answers about 70% of reads before they reach a server, which is what makes a viral story cheap.",
+  "Nine app servers in three zones: losing a zone leaves six, enough for the viral peak after the CDN.",
+  "Two of everything else: a single load balancer or cache would take the whole site down with its zone.",
+  "Postgres with a read replica: on primary failure the replica is promoted in about 15 seconds; the cache keeps most reads working meanwhile.",
+]
+tradeoffs = [
+  "Longer CDN cache times raise the hit rate but delay corrections to a published article; purging by URL on edit fixes that.",
+  "Sticky sessions would make app servers stateful; keeping sessions in Redis or a signed cookie keeps any server able to answer anyone.",
+  "A second region would survive a regional outage but doubles the fixed cost and needs cross-region replication.",
+]
+flow = [
+  {node = "users", say = "A reader opens the viral story."},
+  {node = "cdn", say = "The nearest edge has the page cached and answers in a few milliseconds."},
+  {node = "lb", say = "A cache miss, or a comment being posted, goes to the origin."},
+  {node = "app", say = "An app server renders the page or saves the comment."},
+  {node = "cache", say = "Article data comes from Redis when it is there."},
+  {node = "db", say = "Comments are written to Postgres; misses are read from it."},
+]
+
+[[alt]]
+name = "No CDN, a bigger app tier"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 240, y = 280, n = 2},
+  {id = "app", kind = "app", x = 430, y = 280, n = 20},
+  {id = "cache", kind = "cache", x = 650, y = 160, n = 3, hit = 0.95},
+  {id = "db", kind = "sql", x = 850, y = 300, replicas = 1},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+
+[[bad]]
+name = "Single instances everywhere"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.7},
+  {id = "lb", kind = "lb", x = 370, y = 280},
+  {id = "app", kind = "app", x = 530, y = 280, n = 9},
+  {id = "cache", kind = "cache", x = 720, y = 160},
+  {id = "db", kind = "sql", x = 880, y = 300},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
