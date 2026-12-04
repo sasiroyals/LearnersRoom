@@ -150,6 +150,7 @@ function ivWire(box){
 }
 function ivOpen(id){
   if(!I150_BY[id]) return;
+  lrMark('i150', id);
   ds.tab = '150'; iv.id = id; iv.guide = 'problem';
   if(mode!=='dsa') setMode('dsa'); else { renderDsa(); routeSync(); }
   scrollTo(0, 0);
