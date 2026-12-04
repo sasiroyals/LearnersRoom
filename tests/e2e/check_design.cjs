@@ -95,6 +95,9 @@ const path = require('path');
     const nScen = (await page.$$('[data-scen]')).length;
     for (let j = 0; j < nScen; j++) {
       await page.click(`[data-scen="${j}"]`);
+      /* picking a scenario starts playing it; go back to the start and walk it by hand */
+      if (!(await page.textContent('#sd-play')).includes('Pause') && !(await page.$('#sd-cap .sd-ask'))) bad.push(`${id} scenario ${j}: picking it did not start it`);
+      await page.click('#sd-restart');
       const n = (await page.$$('#sd-steps li')).length;
       for (let i = 1; i <= n; i++) {
         await page.click('#sd-fw');

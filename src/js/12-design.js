@@ -198,7 +198,7 @@ function sdRenderProb(){
   $('#sd-prev').onclick = ()=> ri>0 && sdOpen(ready[ri-1].id);
   $('#sd-next').onclick = ()=> ri<ready.length-1 && sdOpen(ready[ri+1].id);
   sdWireFocus();
-  root.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=> sdScenario(+b.dataset.scen));
+  root.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=> sdScenario(+b.dataset.scen, true));  /* picking a scenario starts it: no second click */
   if($('#sd-arch-chip')) $('#sd-arch-chip').onclick = arOpen;
   root.querySelectorAll('[data-sec]').forEach(b=> b.onclick = ()=>{ sd.sec = +b.dataset.sec; sdRenderWalk(); });
   $('#sd-fw').onclick = ()=>{ sdPause(); sdGo(sd.k+1, true); };
@@ -389,7 +389,7 @@ function sdWire(A, B){
   return {d:`M${P[0]}C${P[1]} ${P[2]} ${P[3]}`, at};
 }
 function sdDraw(S, st, animate){
-  const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), ghost = sdIsC() && !sd.full && !end, prev = sd.k ? sdState(S, sd.k-1).shown : shown;
+  const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), ghost = !sd.full && !end,  /* every part is drawn faint from the start, so the canvas is never empty */ prev = sd.k ? sdState(S, sd.k-1).shown : shown;
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
   const N = Object.fromEntries(P.node.map(n=>[n.id,n]));
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
@@ -435,7 +435,7 @@ function sdDraw(S, st, animate){
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ''}${sdStatsHtml(stats, st)}<p class="sd-hint">${sdIsC() ? 'Faint parts light up as the request reaches them.' : 'Parts appear as the request reaches them.'} Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
+  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ''}${sdStatsHtml(stats, st)}<p class="sd-hint">Faint parts light up as the request reaches them. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
   sdFit(c); sdWfMount(S);
   $('#sd-full').onclick = ()=>{ sd.full = !sd.full; sdDraw(S, st, false); };
   if(fly) sdFly(fly);

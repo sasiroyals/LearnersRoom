@@ -1504,6 +1504,7 @@ body.rig-locked{overflow:hidden}
 .sd-bubble::after{content:"";position:absolute;left:calc(var(--tail,50%) - 7px);bottom:-8px;width:12px;height:12px;background:var(--surface);border-right:1.5px solid var(--ref);border-bottom:1.5px solid var(--ref);transform:rotate(45deg)}
 .sd-bubble[data-side="below"]::after{bottom:auto;top:-8px;transform:rotate(225deg)}
 .sd-bubble[data-side="right"]::after{bottom:auto;left:-8px;top:calc(var(--tail-y,50%) - 7px);transform:rotate(135deg)}
+.sd-bubble[data-side="none"]::after{display:none}
 .sd-bubble[data-side="left"]::after{bottom:auto;left:auto;right:-8px;top:calc(var(--tail-y,50%) - 7px);transform:rotate(-45deg)}
 .sd-bubble.pop{animation:sd-pulse .45s var(--ease)}
 .sd-bubble code{font:500 12.5px var(--f-mono);background:var(--code-bg);border-radius:4px;padding:0 3px}
@@ -4027,3 +4028,15 @@ body[data-mode="coach"] .top .tabs{display:none}
   .cx-askbtn span:not(.sig){display:none}.cx-askbtn{width:auto;padding:0 10px}
 }
 @media (prefers-reduced-motion: reduce){.cx-think i,.cx-m.live .cx-av .sig{animation:none}.cx-think i{opacity:.6}}
+/* lessons: where the line is looking (loop position, indexed reads) */
+.co-cur{fill:none;stroke:var(--ref);stroke-width:2;transition:x .35s var(--ease)}
+.co-cur.end{stroke-dasharray:4 4;stroke-width:1.5;fill:none}
+.co-tag{font:500 12px var(--f-mono);fill:var(--ink-2)}
+.co-tag.loop{fill:var(--ref)}
+.co-take{fill:none;stroke:var(--ref);stroke-width:1.6;stroke-dasharray:3 4;opacity:.75}
+.co-take.draw{animation:co-fade .5s .1s var(--ease) both}
+@keyframes co-fade{from{opacity:0}to{opacity:.75}}
+@media (prefers-reduced-motion: reduce){.co-take.draw{animation:none}}
+.co-ptr path{fill:var(--ink-2)}
+.co-ptr text{font:600 11.5px var(--f-mono);fill:var(--ink)}
+.co-gone{opacity:.32;transition:opacity .35s var(--ease)}
