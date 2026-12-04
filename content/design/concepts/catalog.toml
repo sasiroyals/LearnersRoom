@@ -96,6 +96,12 @@ stage = "data"
 focus = "Why one lookup in a billion rows is still fast"
 
 [[concept]]
+id = "geospatial"
+title = "Geospatial indexes"
+stage = "data"
+focus = "Finding what is nearby with geohash cells"
+
+[[concept]]
 id = "replication"
 title = "Replication"
 stage = "data"
@@ -139,6 +145,12 @@ stage = "async"
 focus = "One event, many listeners, replayable logs"
 
 [[concept]]
+id = "stream-processing"
+title = "Stream processing"
+stage = "async"
+focus = "Counting events in time windows as they arrive"
+
+[[concept]]
 id = "realtime"
 title = "Real-time updates"
 stage = "async"
@@ -158,10 +170,22 @@ stage = "reliable"
 focus = "Making a retried request safe to run twice"
 
 [[concept]]
+id = "distributed-locks"
+title = "Distributed locks and leader election"
+stage = "reliable"
+focus = "One writer at a time: leases, fencing tokens, leaders"
+
+[[concept]]
 id = "fault-tolerance"
 title = "Failover and circuit breakers"
 stage = "reliable"
 focus = "Timeouts, fallbacks and failing gracefully"
+
+[[concept]]
+id = "observability"
+title = "Monitoring and alerts"
+stage = "reliable"
+focus = "Metrics, traces, logs and alerts that page for the right reasons"
 
 # ---------- Building blocks ----------
 [[concept]]
@@ -187,3 +211,15 @@ id = "microservices"
 title = "Microservices and API gateways"
 stage = "blocks"
 focus = "Splitting a system into services, and the front door"
+
+[[concept]]
+id = "auth-sessions"
+title = "Authentication and sessions"
+stage = "blocks"
+focus = "Passwords, session cookies, JWTs and signing in with Google"
+
+[[concept]]
+id = "bloom-filters"
+title = "Bloom filters"
+stage = "blocks"
+focus = "Answering 'seen it before?' in a few bits per item"

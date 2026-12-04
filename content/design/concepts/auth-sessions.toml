@@ -1,0 +1,237 @@
+id = "auth-sessions"
+title = "Authentication and sessions"
+stage = "blocks"
+focus = "Passwords, session cookies, JWTs and signing in with Google"
+icon = "gateway"
+lab = "jwt"
+summary = "Every request after logging in has to answer one question cheaply: who is this? Logging in checks a password once, slowly on purpose. After that the browser carries proof on every request: either a random session id the server looks up, or a signed token (a JWT) the server can check without looking anything up. Signing in with Google hands the password check to Google and gives us a signed statement of who the user is."
+analogy = "A festival. At the gate they check your ticket and ID once, carefully. Then you get either a wristband with a number they look up in a list when you enter a tent (a session), or a wristband with a tamper-proof stamp any steward can check by eye (a signed token). The list can be crossed out the moment a wristband is stolen; the stamp is good until its date."
+edge = [["user", "gw"], ["gw", "auth"], ["gw", "sess"], ["gw", "svc"], ["auth", "sess"], ["auth", "idp"], ["user", "idp"]]
+
+[[node]]
+id = "user"
+label = "Student's browser"
+kind = "client"
+tools = "Chrome, Safari, the mobile app"
+x = 90
+y = 260
+note = "Keeps the session id or token in an **HttpOnly, Secure** cookie, so page scripts cannot read it."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+tools = "Envoy, NGINX, Kong, AWS API Gateway"
+x = 330
+y = 260
+note = "Checks who is calling on **every** request before passing it on, so the services behind it do not each re-check."
+
+[[node]]
+id = "auth"
+label = "Auth service"
+kind = "service"
+tools = "Our service, or Auth0, Amazon Cognito, Firebase Auth, Keycloak"
+x = 590
+y = 110
+note = "Checks passwords, talks to Google, and issues sessions and tokens. The only part that sees passwords."
+
+[[node]]
+id = "sess"
+label = "Session store"
+kind = "cache"
+tools = "Redis, Amazon ElastiCache, DynamoDB"
+x = 590
+y = 270
+note = "Maps a random session id to a user id, with an expiry. Also holds refresh tokens, so they can be revoked."
+
+[[node]]
+id = "svc"
+label = "Orders service"
+kind = "service"
+tools = "Our service"
+x = 590
+y = 420
+note = "Receives the user id from the gateway and only checks what this user may do: **authorisation**."
+
+[[node]]
+id = "idp"
+label = "Google sign-in"
+kind = "ext"
+tools = "Google, Apple, Microsoft, GitHub (OpenID Connect)"
+x = 860
+y = 110
+note = "Checks the user's Google password and 2-step verification, then vouches for who they are."
+
+# ---------- chapters ----------
+[[sim]]
+id = "session"
+title = "Password login and a session cookie"
+intro = "Asha logs in with her email and password, then opens her orders."
+outro = "The password was checked once, slowly. After that, each request cost one lookup of a random id in Redis, well under a millisecond. Logging out deleted the id, so the cookie stopped working at once."
+data = {sess = "empty"}
+stats = {"Password checks" = "0", "Store lookups" = "0"}
+step = [
+  {from = "user", to = "gw", msg = "POST /login {email, password}", talk = "Here are my email and password.", say = "Over HTTPS, so nobody on the network can read the password.", ms = 40, took = "the internet"},
+  {from = "gw", to = "auth", msg = "check asha@… / ********", talk = "Is this password right?", say = "Only the auth service handles passwords.", ms = 1, took = "one hop"},
+  {from = "auth", to = "auth", msg = "bcrypt(password, salt) == stored hash?", talk = "Hashing it, slowly on purpose.", say = "We never store passwords, only a **slow salted hash** (bcrypt or Argon2). Checking takes about **80 ms**, which is nothing for one login and ruinous for someone guessing billions.", ms = 80, took = "one bcrypt check at cost 10", cat = "mem", stats = {"Password checks" = "1"}, ask = {q = "Why make the password check deliberately slow?", options = ["To annoy users", "So an attacker who steals the hashes can only try a few guesses a second per core", "Because fast hashes do not exist"], answer = 1, why = "A fast hash like SHA-256 can be tried billions of times a second on a GPU. bcrypt makes each guess cost milliseconds."}},
+  {from = "auth", to = "sess", msg = "SET sess:7f3c… → u_4812, 7 days", talk = "Remember this random id for Asha.", say = "A **session id**: 128 random bits, impossible to guess. It means nothing by itself; it is a key into the store.", ms = 1, took = "an in-memory write", data = {sess = "7f3c… → u_4812"}},
+  {from = "auth", to = "gw", msg = "Set-Cookie: sid=7f3c…; HttpOnly; Secure; SameSite=Lax", talk = "Give her this cookie.", say = "**HttpOnly** hides it from scripts, **Secure** sends it only over HTTPS, **SameSite** keeps other sites from using it.", ms = 1, took = "one hop"},
+  {from = "gw", to = "user", msg = "200 · cookie set", talk = "You're in.", say = "The browser stores the cookie and sends it with every request to our site.", ms = 40, took = "the internet"},
+  {from = "user", to = "gw", msg = "GET /orders · cookie sid=7f3c…", talk = "My orders, please.", say = "No password now, just the cookie.", ms = 40, took = "the internet"},
+  {from = "gw", to = "sess", msg = "GET sess:7f3c…", talk = "Whose session is this?", say = "One lookup per request.", ms = 1, took = "an in-memory read", cat = "mem", stats = {"Store lookups" = "1"}, ask = {q = "Asha's laptop is stolen and she logs out from her phone. How fast does the thief's cookie stop working?", options = ["Immediately: logging out deletes the session from the store", "After 7 days", "Never"], answer = 0, why = "The cookie is only a key. Delete what it points to and it opens nothing."}},
+  {from = "gw", to = "svc", msg = "GET /orders · user u_4812", talk = "This is Asha's request.", say = "The service trusts the gateway's user id and checks that the orders are hers: **authorisation**.", ms = 4, took = "an indexed read in the orders service"},
+]
+
+[[sim]]
+id = "jwt"
+title = "Signed tokens: JWTs"
+intro = "At 100,000 requests a second, one store lookup per request adds up. A **JWT** carries the user id inside the token, with a signature only our auth service can make."
+outro = "The gateway checked each request with a few microseconds of maths and no lookup. The price: a stolen access token keeps working until it expires, so access tokens live **15 minutes** and a revocable **refresh token** gets new ones."
+data = {sess = "refresh tokens only"}
+stats = {"Store lookups per request" = "1"}
+step = [
+  {from = "auth", to = "auth", msg = "sign {sub: u_4812, role: student, exp: +15 min}", talk = "Signing a token for Asha.", say = "A JWT is three parts: a header, a **payload** of claims, and a **signature** over both made with our secret key (HMAC) or our private key (RSA, ECDSA). Anyone can read the payload; only we can sign it.", ms = 0, took = "microseconds of maths", cat = "mem"},
+  {from = "auth", to = "sess", msg = "store refresh token, 30 days", talk = "Remember the long-lived refresh token.", say = "The **refresh token** is kept in the store, so it can be revoked.", ms = 1, took = "an in-memory write", data = {sess = "refresh: Asha, 30 d"}},
+  {from = "auth", to = "gw", msg = "access JWT (15 min) + refresh token", talk = "Two tokens: one short, one long.", say = "Both are sent back to the browser in HttpOnly cookies.", ms = 1, took = "one hop"},
+  {from = "gw", to = "user", msg = "Set-Cookie: two tokens", talk = "Here are your tokens.", say = "The browser keeps them and sends the access token with every request.", ms = 40, took = "the internet"},
+  {from = "user", to = "gw", msg = "GET /orders · JWT", talk = "My orders.", say = "The token comes with the request.", ms = 40, took = "the internet"},
+  {from = "gw", to = "gw", msg = "verify signature · exp not passed", talk = "Signature good, not expired: Asha.", say = "The gateway recomputes the signature with the key and checks the expiry. **No lookup**.", ms = 0, took = "a few microseconds for HMAC, about 50 for RSA", cat = "mem", stats = {"Store lookups per request" = "0"}, ask = {q = "Someone edits the payload to say role: admin and sends it. What happens?", options = ["They become admin", "The signature no longer matches the payload, so the gateway rejects it", "The token gets longer"], answer = 1, why = "The signature covers the payload. Without our key, nobody can make a matching one. Try it in the lab."}},
+  {from = "gw", to = "svc", msg = "GET /orders · user u_4812", talk = "Asha's request.", say = "Same as before for the service.", ms = 4, took = "an indexed read in the orders service"},
+  {from = "user", to = "gw", msg = "POST /refresh · refresh token", talk = "My access token expired.", say = "Every 15 minutes the browser trades its refresh token for a new access token.", ms = 40, took = "the internet", ask = {q = "Asha logs out. A thief copied her access token a minute ago. How long can the thief use it?", options = ["Not at all", "Until it expires, up to 15 minutes", "30 days"], answer = 1, why = "Nothing is looked up, so nothing can be deleted. Short expiry limits the damage; the refresh token is revoked in the store, so no new ones are issued."}},
+  {from = "gw", to = "auth", msg = "refresh", talk = "New access token, please.", say = "The auth service checks the refresh token against the store.", ms = 1, took = "one hop"},
+  {from = "auth", to = "sess", msg = "GET refresh → still valid", talk = "Is this refresh token still allowed?", say = "Revoking the refresh token stops new access tokens straight away.", ms = 1, took = "an in-memory read"},
+]
+
+[[sim]]
+id = "oauth"
+title = "Sign in with Google"
+intro = "Ravi wants to sign up without a new password. He presses **Continue with Google**. This is OpenID Connect, built on OAuth 2.0, with the authorization code flow and PKCE."
+outro = "Ravi's Google password never touched our servers. We received a short-lived code through his browser, swapped it server-to-server for a signed ID token, checked Google's signature, and then gave him our own session as before."
+data = {sess = "empty"}
+stats = {"Passwords we saw" = "0"}
+step = [
+  {from = "user", to = "idp", msg = "redirect: client_id, state, code_challenge", talk = "Google, please confirm who I am.", say = "Our page sends Ravi's browser to Google with our app's id, a random **state** (to stop forged replies) and a **PKCE** challenge: the hash of a secret only our side keeps.", ms = 60, took = "a redirect to Google"},
+  {from = "idp", to = "idp", msg = "Ravi logs in at Google", talk = "Password and 2-step check, on Google's page.", say = "Ravi types his password on **Google's** page. We never see it.", ms = 0, took = "as long as Ravi takes", cat = "dev"},
+  {from = "idp", to = "user", msg = "redirect back: code + state", talk = "Here is a one-time code.", say = "Google sends the browser back with a **code** that works once, for a minute.", ms = 60, took = "a redirect back to us"},
+  {from = "user", to = "gw", msg = "GET /callback?code=…&state=…", talk = "Google gave me this.", say = "Our callback checks that state matches what we sent.", ms = 40, took = "the internet"},
+  {from = "gw", to = "auth", msg = "code", talk = "Exchange this code.", say = "To the auth service.", ms = 1, took = "one hop"},
+  {from = "auth", to = "idp", msg = "POST /token: code + code_verifier + client secret", talk = "Google, swap this code for Ravi's identity.", say = "Server to server, with the PKCE **verifier**. A stolen code is useless without it.", ms = 80, took = "a call to Google's token endpoint", ask = {q = "Why not have Google send the identity straight to the browser instead of a code?", options = ["Browsers cannot hold text", "Anything in the browser's address bar can leak; the code is useless alone and swapped server-to-server", "Google forbids it"], answer = 1, why = "URLs end up in history, logs and referrers. A one-time code plus a server-side secret keeps the real token off the front channel."}},
+  {from = "idp", to = "auth", msg = "ID token (JWT signed by Google)", talk = "This is Ravi, email ravi@…, verified.", say = "The **ID token** is a JWT signed with Google's private key.", ms = 80, took = "the reply"},
+  {from = "auth", to = "auth", msg = "verify with Google's public keys", talk = "Google's signature checks out.", say = "We check the signature with Google's published public keys, plus the audience (our app) and expiry. Now we know who Ravi is.", ms = 1, took = "a signature check with a cached key", cat = "mem"},
+  {from = "auth", to = "sess", msg = "SET sess:… → u_9050", talk = "A session for Ravi.", say = "From here on it is our own session, exactly as in the first chapter.", ms = 1, took = "an in-memory write", data = {sess = "sess → u_9050"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Most requests carry a JWT the gateway checks by itself and go straight to the service. A few are token refreshes, and very few are logins with Google. Push the traffic up."
+rps = 10000
+flow = [
+  {name = "API calls with a token", share = 0.94, path = ["user", "gw", "svc"]},
+  {name = "Token refreshes", share = 0.05, path = ["user", "gw", "auth", "sess"]},
+  {name = "Sign-ins with Google", share = 0.01, path = ["user", "gw", "auth", "idp"]},
+]
+node = [
+  {id = "gw", n = 1},
+  {id = "svc", n = 4},
+  {id = "auth", n = 1, cap = 2000},
+  {id = "sess", n = 1},
+]
+goal = [
+  {text = "Push past about **34,000** a second and overload the **auth service**.", overload = "auth", hold = 2, win = "Refreshes and sign-ins all land on it. It scales out like any stateless service, because the state is in the store."},
+  {text = "Serve **100,000** a second with under **1%** errors.", rps = 100000, err = 1, win = "The gateway checks 94,000 tokens a second with no lookups; only 6,000 requests a second need the auth service."},
+  {text = "At **30,000** a second, **kill a server** and keep errors under **1%**.", rps = 30000, killed = true, err = 1, win = "Sessions live in the store, not in a server's memory, so any server can take over."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "**Authentication** is proving who you are; **authorisation** is what you may do. Passwords are stored only as **slow salted hashes** (bcrypt, scrypt, Argon2), so stolen hashes are expensive to crack. After the one slow check, the user gets proof to send with every request.",
+  "A **session** is a random id in a cookie that points to a record in a store. Checking it is one lookup; logging out deletes the record, so it stops working instantly. A **JWT** carries the claims itself with a signature, so any server with the key can check it with no lookup, but it cannot be cancelled before it expires. Keep access tokens short (5 to 15 minutes) and use a revocable **refresh token**.",
+  "**Sign in with Google** (OpenID Connect) sends the user to Google, gets back a one-time code, and swaps it server-to-server for a signed **ID token** saying who the user is. Use the authorization code flow with PKCE and check state, signature, audience and expiry. Never put tokens where page scripts can read them: use HttpOnly, Secure cookies.",
+]
+flow_title = "Every request after login"
+flow = [
+  {t = "Carry", d = "the cookie comes with the request"},
+  {t = "Identify", d = "look up the session, or verify the JWT"},
+  {t = "Expiry", d = "reject if expired or revoked"},
+  {t = "Pass on", d = "send the user id to the service"},
+  {t = "Authorise", d = "may this user do this to this thing?"},
+]
+key = [
+  {term = "Password hash", means = "A slow, salted one-way hash of the password, such as bcrypt. The password itself is never stored."},
+  {term = "Session id", means = "A long random value in a cookie that points to a record in the session store."},
+  {term = "JWT", means = "A token with a readable payload of claims and a signature that proves who issued it."},
+  {term = "Refresh token", means = "A long-lived token, kept in the store so it can be revoked, used to get new short access tokens."},
+  {term = "OpenID Connect", means = "The standard behind Sign in with Google: an OAuth 2.0 flow that returns a signed ID token."},
+  {term = "PKCE", means = "A secret the app keeps and proves at the code exchange, so a stolen code cannot be used."},
+]
+numbers = [
+  "A bcrypt check at cost 10 to 12 takes about **50 to 250 ms**; aim for at least 50 ms.",
+  "A Redis session lookup is under **1 ms**; a JWT check is a few **microseconds** with HMAC and about **50 microseconds** with RSA.",
+  "1 million signed-in users with 15-minute access tokens make about **1,100** refreshes a second.",
+]
+how_intro = "The three chapters, and how to choose between sessions and JWTs."
+how = [
+  {title = "Passwords and sessions", text = ["Check the password once against a bcrypt hash, store a random session id with the user id, and send it in an HttpOnly, Secure cookie. Each request is one lookup; logout deletes the record."], sim = "session"},
+  {title = "Signed tokens", text = ["A JWT holds the user id and expiry with a signature. The gateway verifies it with no lookup. It cannot be cancelled early, so access tokens are short-lived and a refresh token in the store gets new ones."], sim = "jwt"},
+  {title = "Sign in with Google", text = ["Redirect to Google with state and a PKCE challenge, receive a one-time code, swap it server-to-server for an ID token, verify Google's signature, then create our own session."], sim = "oauth"},
+  {title = "Sessions or JWTs?", text = ["One web app with one backend: sessions are simple and instantly revocable. Many services or regions checking identity on every call: short JWTs avoid a shared lookup, with refresh tokens for revocation. Many systems use both: a session at the edge, a short JWT between services."]},
+]
+choose = [
+  {q = "A banking app must be able to sign a stolen phone out instantly. Each page makes a few API calls. Which proof do you use?", option = [
+    {name = "JWTs that last 24 hours", grade = "Weak", text = "A stolen token keeps working for up to a day.", sim = "jwt"},
+    {name = "Server-side sessions in Redis, deleted on logout", grade = "Strong", text = "Revocation is instant, and one sub-millisecond lookup per call is cheap at banking volumes.", sim = "session"},
+    {name = "15-minute JWTs with a revocable refresh token", grade = "Good", text = "Revocation within 15 minutes. Often good enough, but not 'instantly'."},
+  ]},
+  {q = "Users want to sign in with Google. Your intern proposes sending Google's ID token straight to the browser in the URL. What do you say?", option = [
+    {name = "Fine, it is signed", grade = "Weak", text = "URLs leak into history, logs and referrer headers; anyone who sees the token can use it until it expires."},
+    {name = "Use the authorization code flow with PKCE and a state check, swapping the code server-to-server", grade = "Strong", text = "Only a useless one-time code crosses the browser; the real token is fetched with our secret and the PKCE verifier.", sim = "oauth"},
+    {name = "Ask users for their Google password and log in for them", grade = "Weak", text = "Never handle another site's password."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Per-request proof", pick = "short JWTs plus refresh tokens across many services", over = "a session lookup on every hop", why = "No shared lookup on the hot path, and revocation within minutes."},
+  {choice = "Where tokens live", pick = "HttpOnly, Secure, SameSite cookies", over = "localStorage", why = "Scripts injected into a page cannot read HttpOnly cookies."},
+]
+related = ["payments", "chat", "photo-sharing", "code-judge"]
+
+[learn.interview]
+intro = "Usually one or two sentences: how users log in, what proves identity on each request, and how a session is revoked."
+when = [
+  "Any design with user accounts.",
+  "Many services that each need to know the caller.",
+  "Security questions: stolen tokens, logout, third-party sign-in.",
+]
+say = [
+  {weak = "We use JWT for authentication.", strong = "The gateway verifies a 15-minute JWT signed by the auth service and passes the user id on; refresh tokens live in Redis so logout revokes them, and passwords are stored as Argon2 hashes."},
+  {weak = "Users can log in with Google.", strong = "Sign in with Google uses the OIDC authorization code flow with PKCE; we verify the ID token's signature, audience and expiry, then issue our own session cookie, HttpOnly and Secure."},
+]
+traps = [
+  "Storing passwords with a fast hash like SHA-256, or encrypted instead of hashed.",
+  "Long-lived JWTs with no way to revoke them.",
+  "Keeping tokens in localStorage, where any injected script can read them.",
+]
+
+[[learn.check]]
+q = "Why store passwords with bcrypt or Argon2 instead of SHA-256?"
+options = ["They are slow on purpose, so cracking stolen hashes takes far longer", "They are shorter", "SHA-256 cannot hash text"]
+answer = 0
+why = "Each guess costs milliseconds instead of nanoseconds."
+
+[[learn.check]]
+q = "What is the main drawback of a JWT compared with a session id?"
+options = ["It cannot be cancelled before it expires", "It needs a database lookup", "It cannot hold a user id"]
+answer = 0
+why = "Nothing is looked up, so nothing can be deleted; keep them short."
+
+[[learn.check]]
+q = "Someone changes the role in a JWT's payload. What happens?"
+options = ["The change works", "The signature no longer matches, so the token is rejected", "The token expires"]
+answer = 1
+why = "The signature covers the payload."
+
+[[learn.check]]
+q = "In Sign in with Google, what does our server receive through the browser?"
+options = ["The user's Google password", "A one-time code it swaps server-to-server for a signed ID token", "Nothing"]
+answer = 1
+why = "The authorization code flow keeps tokens off the front channel."

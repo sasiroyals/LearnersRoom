@@ -1,0 +1,218 @@
+id = "bloom-filters"
+title = "Bloom filters"
+stage = "blocks"
+focus = "Answering 'seen it before?' in a few bits per item"
+icon = "cache"
+lab = "bloom"
+summary = "A Bloom filter answers 'have I seen this before?' using a few bits per item instead of storing the items. It can say 'definitely not' or 'probably yes', never a wrong 'no'. Crawlers use one to skip billions of URLs they have already fetched, databases use them to skip files that cannot hold a key, and browsers once used one to check URLs against a list of dangerous sites."
+analogy = "A bouncer with a sheet of tick boxes instead of a guest list. For each guest he ticks three boxes chosen from their name. To check someone, he looks at their three boxes: if any is empty, they were never here. If all three are ticked, they probably were, though other guests might have ticked those same boxes."
+edge = [["crawlers", "web"], ["crawlers", "frontier"], ["frontier", "bloom"], ["bloom", "seen"], ["frontier", "seen"]]
+
+[[node]]
+id = "crawlers"
+label = "Crawler workers"
+kind = "worker"
+tools = "Our workers, using a fast HTML parser"
+x = 120
+y = 260
+note = "Fetch pages and pull out every link: about **50 links** per page, most of them pointing at pages we already have."
+
+[[node]]
+id = "web"
+label = "The web"
+kind = "ext"
+tools = "Billions of websites"
+x = 120
+y = 440
+note = "Where pages come from. Fetching one takes **hundreds of milliseconds**, so fetching a page twice is a real waste."
+
+[[node]]
+id = "frontier"
+label = "URL frontier"
+kind = "queue"
+tools = "Kafka or a set of per-host queues"
+x = 380
+y = 260
+note = "The queue of URLs still to fetch. A URL must only be added once."
+
+[[node]]
+id = "bloom"
+label = "Bloom filter"
+kind = "cache"
+tools = "Guava BloomFilter, RedisBloom (BF.ADD, BF.EXISTS), a bit array in memory"
+x = 640
+y = 130
+note = "**1.2 GB** of bits that remembers **1 billion** URLs with about **1%** false positives. Storing the URLs themselves would take about **100 GB**."
+
+[[node]]
+id = "seen"
+label = "Seen-URL table"
+kind = "db"
+tools = "Cassandra, Bigtable, RocksDB"
+x = 640
+y = 400
+note = "The exact list of every URL ever queued, on disk. Checking it costs about **5 ms** of disk work."
+
+# ---------- chapters ----------
+[[sim]]
+id = "dedupe"
+title = "Skipping URLs we have seen"
+intro = "A crawler worker parses a page and finds 50 links. Most are pages we already crawled. Checking each against the seen-URL table on disk would be 50 disk reads per page."
+outro = "The Bloom filter answered most links from memory. For a new URL it said **definitely not seen**, so we queued it and set its bits. For a known one it said **probably seen**, and we skipped it without touching the disk."
+data = {bloom = "1 billion URLs in 1.2 GB"}
+stats = {"Disk reads" = "0", "Links checked" = "0"}
+step = [
+  {from = "crawlers", to = "web", msg = "GET news.example/today", talk = "Fetching a page.", say = "A worker fetches a page and pulls out its links.", ms = 300, took = "a page download from a website"},
+  {from = "crawlers", to = "frontier", msg = "50 links found", talk = "Fifty links. Which are new?", say = "Most of these links point to pages we already have: menus, footers, popular articles.", ms = 2, took = "one hop"},
+  {from = "frontier", to = "bloom", msg = "seen? news.example/about", talk = "Have we seen /about?", say = "The filter hashes the URL **7 ways** and looks at the 7 bits those hashes point to.", ms = 0, took = "7 hashes and 7 memory reads", cat = "mem"},
+  {from = "bloom", to = "frontier", msg = "all 7 bits set: probably yes", talk = "All seven ticked: probably seen.", say = "All 7 bits are 1, so we have **probably** seen it. Skip.", ms = 0, took = "in memory", cat = "mem", stats = {"Links checked" = "1"}, ask = {q = "The filter says 'probably seen'. Could the URL actually be new?", options = ["No, never", "Yes, rarely: other URLs could have set all 7 of its bits", "Only on Tuesdays"], answer = 1, why = "That is a false positive. With 9.6 bits per URL and 7 hashes, it happens about once in 100 checks."}},
+  {from = "frontier", to = "bloom", msg = "seen? news.example/2026/dec/04/rates", talk = "And this new article?", say = "A brand-new article URL.", ms = 0, took = "7 hashes and 7 memory reads", cat = "mem"},
+  {from = "bloom", to = "frontier", msg = "bit 3 is 0: definitely not", talk = "One box is empty: never seen.", say = "At least one of its bits is 0. Every URL we added set all its bits, so this one was **definitely never added**.", ms = 0, took = "in memory", cat = "mem", ask = {q = "Can a Bloom filter wrongly say 'not seen' for a URL we did add?", options = ["Yes, sometimes", "No: adding sets all its bits, and bits are never cleared"], answer = 1, why = "No false negatives. That is the guarantee that makes it safe to trust a 'no'."}},
+  {from = "frontier", to = "seen", msg = "INSERT news.example/2026/dec/04/rates", talk = "Recording it as seen, for good.", say = "New URLs are written to the exact table too, so we have a true list.", ms = 5, took = "one disk write", stats = {"Disk reads" = "0"}},
+  {from = "frontier", to = "bloom", msg = "set 7 bits", talk = "Tick its seven boxes.", say = "And its 7 bits are set to 1, so next time it is 'probably seen'.", ms = 0, took = "7 memory writes", cat = "mem", stats = {"Links checked" = "50"}},
+]
+
+[[sim]]
+id = "falsepos"
+title = "False positives and sizing"
+intro = "A new blog post happens to hash onto 7 bits that other URLs already set. The filter says 'probably seen'. What now, and how do we keep this rare?"
+outro = "The rate of false positives depends only on **bits per item** and the **number of hashes**. 9.6 bits per URL with 7 hashes gives 1%; 14.4 bits gives 0.1%. Doubling the items without growing the filter raises the rate fast."
+data = {bloom = "1 billion URLs, 1%"}
+stats = {"False positive rate" = "1%"}
+step = [
+  {from = "frontier", to = "bloom", msg = "seen? blog.example/new-post", talk = "Have we seen this post?", say = "A URL we have never seen.", ms = 0, took = "7 hashes and 7 memory reads", cat = "mem"},
+  {from = "bloom", to = "frontier", msg = "all 7 bits set: probably yes", talk = "All ticked: probably seen.", say = "By chance, all 7 of its bits were set by other URLs: a **false positive**.", ms = 0, took = "in memory", cat = "mem", ask = {q = "For a crawler, what is the cheapest sensible response?", options = ["Check the exact table on disk for every 'probably' answer", "Just skip it: missing 1 new page in 100 is acceptable, and links to it will come again", "Rebuild the filter"], answer = 1, why = "Depends on the cost of a mistake. For a crawler, skipping is fine. For a payment check, you would confirm on disk."}},
+  {from = "frontier", to = "seen", msg = "confirm: blog.example/new-post?", talk = "Let me check the real list.", say = "Where a mistake matters, a 'probably' answer is confirmed on disk. Only about 1 in 100 new URLs need this, instead of all of them.", ms = 5, took = "one disk read"},
+  {from = "seen", to = "frontier", msg = "not found", talk = "Not in the list: it's new.", say = "The exact table says no. Queue it.", ms = 5, took = "the reply"},
+  {from = "bloom", to = "bloom", msg = "m = −n·ln p / (ln 2)²", talk = "How big must I be?", say = "For **n** items and a false positive rate **p**, the filter needs **m = −n·ln(p) / (ln 2)²** bits and **k = (m/n)·ln 2** hashes. For 1 billion URLs at 1%: 9.6 billion bits, **1.2 GB**, 7 hashes.", ms = 0, took = "arithmetic", cat = "mem", ask = {q = "You expect 2 billion URLs next year, but keep the same 1.2 GB filter. What happens?", options = ["Nothing changes", "The false positive rate climbs from 1% to about 16%", "It runs out of space and crashes"], answer = 1, why = "Half as many bits per item: (1 − e^(−7·2/9.6))^7 is about 0.16. Plan the size from the expected item count."}},
+  {from = "bloom", to = "bloom", msg = "sized for 2 billion: 2.4 GB", talk = "Twice the items, twice the bits.", say = "Size for the future count, or start a new filter when this one fills.", ms = 0, took = "a planned rebuild", data = {bloom = "2 billion URLs, 1%"}},
+]
+
+[[sim]]
+id = "rebuild"
+title = "No deletes: rotating filters"
+intro = "We want to recrawl every page once a month. But a bit cannot be cleared: other URLs may share it."
+outro = "Bloom filters cannot forget one item. Use a new filter per time period, check both the current and the previous one, and drop the oldest. If deletes are a must, a **counting Bloom filter** or a **cuckoo filter** supports them at a few times the size."
+data = {bloom = "November filter"}
+stats = {"Filters kept" = "1"}
+step = [
+  {from = "frontier", to = "bloom", msg = "forget news.example/about?", talk = "Can you forget this URL?", say = "We would like /about to be 'not seen' again so it is recrawled.", ms = 0, took = "a question", cat = "mem", ask = {q = "Why not just clear its 7 bits?", options = ["Clearing bits is slow", "Other URLs share some of those bits, so they would become 'not seen' too: false negatives", "Bits are read-only"], answer = 1, why = "Clearing a shared bit would break the one promise a Bloom filter makes."}},
+  {from = "bloom", to = "bloom", msg = "new filter for December", talk = "A fresh, empty filter for this month.", say = "Instead, start an empty filter each month.", ms = 0, took = "allocating 1.2 GB", cat = "mem", data = {bloom = "Dec (new) + Nov"}, stats = {"Filters kept" = "2"}},
+  {from = "frontier", to = "bloom", msg = "seen this month? news.example/about", talk = "Seen in December?", say = "We ask the current month's filter. /about was crawled in November, not yet in December.", ms = 0, took = "7 hashes and 7 memory reads", cat = "mem"},
+  {from = "bloom", to = "frontier", msg = "December: definitely not", talk = "Not this month.", say = "So it is due for a recrawl.", ms = 0, took = "in memory", cat = "mem"},
+  {from = "crawlers", to = "web", msg = "GET news.example/about", talk = "Recrawling it.", say = "The page is fetched again, and its bits are set in the December filter.", ms = 300, took = "a page download"},
+  {from = "bloom", to = "bloom", msg = "drop October's filter", talk = "Throwing out the oldest.", say = "Old filters are simply dropped. Memory stays at two filters.", ms = 0, took = "freeing memory", cat = "mem", stats = {"Filters kept" = "2"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Every second the crawlers find this many links. About **80%** point to pages we already have. The Bloom filter answers those from memory; only new URLs are written to the seen-URL table. Switch the filter off and every link hits the disk."
+rps = 10000
+flow = [
+  {name = "Links found", share = 1, path = ["crawlers", "frontier", "bloom", "seen"], cache = "bloom", hit = 0.8},
+]
+node = [
+  {id = "crawlers", n = 4, cap = 5000},
+  {id = "frontier", n = 1},
+  {id = "bloom", n = 1, cap = 1000000},
+  {id = "seen", n = 1, cap = 4000},
+]
+goal = [
+  {text = "Switch the **Bloom filter off** and watch the **seen-URL table** go past 100%.", cache = false, overload = "seen", hold = 2, win = "Without it, every one of the links becomes a disk read."},
+  {text = "Filter on: handle **100,000** links a second with under **1%** errors.", rps = 100000, err = 1, cache = true, win = "The filter stops 80,000 of them in memory; the table only sees the 20,000 new URLs."},
+  {text = "At **50,000** a second, **kill a server** and keep errors under **1%**.", rps = 50000, killed = true, err = 1, cache = true, win = "Spare crawler and table servers absorb a crash."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A **Bloom filter** is an array of **m** bits, all 0 at the start, and **k** hash functions. To **add** an item, hash it k ways and set those k bits to 1. To **check** an item, look at its k bits: if any is 0, it was **definitely never added**; if all are 1, it was **probably** added.",
+  "It never gives a false 'no', but can give a false 'yes' when other items happen to have set all of an item's bits. The rate depends on bits per item and hashes: about **(1 − e^(−k·n/m))^k**. With **9.6 bits per item and 7 hashes**, 1 in 100 checks is a false positive, whatever the items' size: a billion long URLs fit in 1.2 GB.",
+  "Use it in front of something slow, to skip work that is certainly unnecessary: a disk read, a network call, a page fetch. Bits cannot be cleared, so to forget items use a new filter per period, or a counting Bloom filter or cuckoo filter. Its cousins answer other questions in tiny memory: **HyperLogLog** counts distinct items, **count-min sketch** counts how often each item appears.",
+]
+flow_title = "Checking one item"
+flow = [
+  {t = "Hash", d = "k hash functions give k positions"},
+  {t = "Look", d = "read those k bits"},
+  {t = "Any 0", d = "definitely never added"},
+  {t = "All 1", d = "probably added; confirm if it matters"},
+  {t = "Add", d = "set all k bits to 1"},
+]
+key = [
+  {term = "False positive", means = "The filter says 'probably seen' for an item that was never added. Rare, and its rate can be chosen."},
+  {term = "False negative", means = "Saying 'not seen' for an added item. A Bloom filter never does this."},
+  {term = "Bits per item", means = "m / n. 9.6 bits gives about 1% false positives, 14.4 bits about 0.1%."},
+  {term = "Hash count k", means = "How many bits each item sets. Best at (m/n) × ln 2; more is not better."},
+  {term = "HyperLogLog", means = "A sketch that estimates how many distinct items there are, within about 1%, in 12 KB."},
+  {term = "Count-min sketch", means = "A grid of counters that estimates how often each item appears, never under-counting."},
+]
+numbers = [
+  "1% false positives needs about **9.6 bits** per item; 0.1% about **14.4 bits**.",
+  "1 billion items at 1%: about **1.2 GB** and **7** hashes.",
+  "A check is k memory reads, well under **a microsecond**; a disk read it avoids is about **5 ms**.",
+]
+how_intro = "The three chapters, then where Bloom filters show up."
+how = [
+  {title = "Skip what you have certainly not seen", text = ["Hash each URL k ways. Any 0 bit: definitely new, queue it and set its bits. All bits 1: probably seen, skip it. The disk is only touched for writes of new URLs."], sim = "dedupe"},
+  {title = "False positives and sizing", text = ["False positives come from other items' bits. Size the filter from the expected count and the rate you can live with: m = −n·ln(p)/(ln 2)², k = (m/n)·ln 2. Confirm a 'probably' answer on disk only where a mistake is costly."], sim = "falsepos"},
+  {title = "No deletes, so rotate", text = ["Clearing a bit could erase other items. Start a fresh filter each period and drop the oldest, or use a counting Bloom filter or cuckoo filter when single deletes are needed."], sim = "rebuild"},
+  {title = "Where they show up", text = ["Databases built on LSM trees (Cassandra, RocksDB, HBase) keep a Bloom filter per file, so a read skips files that cannot hold the key. Crawlers skip seen URLs. CDNs and caches avoid storing items that were only ever asked for once. Feeds avoid showing a post twice."]},
+]
+choose = [
+  {q = "A crawler checks 100,000 discovered links a second against 5 billion seen URLs. Most are already seen. How do you check?", option = [
+    {name = "Look every link up in the seen-URL table on disk", grade = "Weak", text = "100,000 disk reads a second, almost all to learn 'yes, seen'."},
+    {name = "A Bloom filter in memory, sized for 1%, in front of the table", grade = "Strong", text = "About 6 GB of RAM answers every link; only new URLs touch the disk, and missing 1 new page in 100 is acceptable.", sim = "dedupe"},
+    {name = "Keep all 5 billion URLs in a hash set in memory", grade = "Good", text = "Exact, but about 500 GB of RAM across many machines."},
+  ]},
+  {q = "Your filter was sized for 1 billion URLs at 1%. You now have 3 billion in it. What do you expect?", option = [
+    {name = "Still 1%", grade = "Weak", text = "The rate depends on bits per item, which fell to a third.", sim = "falsepos"},
+    {name = "Around 40% false positives: rebuild it bigger, or start a new filter", grade = "Strong", text = "(1 − e^(−7·3/9.6))^7 is about 0.43. An overfull filter says 'probably' to almost everything.", sim = "falsepos"},
+    {name = "It starts giving false negatives", grade = "Weak", text = "Never: it only gets more false positives."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Membership check at huge scale", pick = "Bloom filter in memory, exact table on disk", over = "an exact set in memory", why = "About a hundredth of the memory, at the cost of a small, chosen false positive rate."},
+  {choice = "Forgetting items", pick = "a new filter per period", over = "clearing bits", why = "Clearing shared bits would create false negatives."},
+]
+related = ["web-crawler", "top-k", "news-feed", "distributed-cache"]
+
+[learn.interview]
+intro = "Bring up a Bloom filter whenever a design checks 'have we seen this?' against a huge set, and say the false positive rate and the memory."
+when = [
+  "Deduplicating URLs, events or messages at very large scale.",
+  "Avoiding disk or network lookups for keys that probably do not exist.",
+  "Interviewers ask how to save memory on a huge set.",
+]
+say = [
+  {weak = "We use a Bloom filter to deduplicate.", strong = "Seen URLs go into a Bloom filter sized at 9.6 bits per URL with 7 hashes: 5 billion URLs in about 6 GB with 1% false positives; we accept missing 1% of new pages because they will be linked again."},
+  {weak = "Bloom filters make lookups faster.", strong = "Each SSTable has a Bloom filter, so a read for a missing key skips almost every file instead of reading each from disk."},
+]
+traps = [
+  "Thinking a Bloom filter can give false negatives, or that it stores the items.",
+  "Letting it fill far past its planned size.",
+  "Trying to delete by clearing bits.",
+]
+
+[[learn.check]]
+q = "A Bloom filter says an item is 'not present'. How sure can you be?"
+options = ["Certain: it was never added", "About 99% sure", "Not sure at all"]
+answer = 0
+why = "No false negatives."
+
+[[learn.check]]
+q = "What sets the false positive rate?"
+options = ["The size of each item", "Bits per item and the number of hashes", "How fast the CPU is"]
+answer = 1
+why = "About (1 − e^(−kn/m))^k."
+
+[[learn.check]]
+q = "Why can you not remove one item by clearing its bits?"
+options = ["Bits are shared with other items, so they would be wrongly removed too", "It is too slow", "Hashes cannot be reversed"]
+answer = 0
+why = "Clearing a shared bit creates false negatives."
+
+[[learn.check]]
+q = "About how many bits per item give a 1% false positive rate?"
+options = ["1", "9.6", "100"]
+answer = 1
+why = "−ln(0.01)/(ln 2)² ≈ 9.6."
