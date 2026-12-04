@@ -98,7 +98,8 @@ const RigModel = {
            capacity each uses */
         const st = k==='sql' || k==='nosql';
         const use = st ? (capR ? inR/capR : (inR ? 9 : 0)) + (capW ? inW/capW : (inW ? 9 : 0)) : (I.cap ? offered/I.cap : (offered ? 9 : 0));
-        const f = use > 1 ? 1/use : 1;
+        /* a part with no live instance answers nothing: the sentinel 9 above only marks it as far past its limit */
+        const f = I.cap <= 0 ? 0 : use > 1 ? 1/use : 1;
         servedR = inR*f; servedW = inW*f; r.util = use;
       }
       /* per instance load, when a load balancer hands this part uneven shares */
