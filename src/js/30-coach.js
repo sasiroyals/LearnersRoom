@@ -88,6 +88,8 @@ function cxCatalog(){
   L.push('\n### System design interview problems (lr:sd/ID): id | title | level | focus');
   Object.values(SD_PROBLEMS).forEach(p=> L.push(`${p.id} | ${p.title} | ${p.level} | ${p.focus || ''}`));
   ['py', 'java'].forEach(lg=>{ L.push(`\n### ${lg==='py' ? 'Python' : 'Java'} course lessons (lr:lesson/ID): id | title | chapter`); coAll(lg).forEach(x=> L.push(`${x.l.id} | ${x.l.name || x.l.title} | ${x.c.title}`)); });
+  L.push('\n### Architecture playground challenges: build a system on a canvas and run it under traffic and failures (lr:build/ID): id | title | level | concepts');
+  CH_DATA.forEach(C=> L.push(`${C.id} | ${C.title} | ${C.level} | ${(C.concepts || []).join(', ')}`));
   L.push('\n### Python practice problems (lr:problem/ID): id | title | level');
   ALL_PROBLEMS.forEach(p=> L.push(`${p.id} | ${p.title} | ${p.level}`));
   return cxCatMemo = L.join('\n');
@@ -98,6 +100,7 @@ function cxRef(kind, id){
   if(kind==='sd' && (SD_CONCEPTS[id] || SD_PROBLEMS[id])) return {t:(SD_CONCEPTS[id] || SD_PROBLEMS[id]).title, go: ()=>{ setMode('design'); sdOpen(id); }};
   if(kind==='lesson'){ const f = coFind(id); if(f) return {t:f.l.name || f.l.title, go: ()=>{ if(lang!==f.lg) setLang(f.lg); coOpen(id); }}; }
   if(kind==='problem' && PROB_BY_ID[id]) return {t:PROB_BY_ID[id].title, go: ()=> openProblem(id)};
+  if(kind==='build' && CH_BY[id]) return {t:CH_BY[id].title, go: ()=> chOpen(id)};
   return null;
 }
 const cxLogs = k => cxJ(k, []);
@@ -118,6 +121,11 @@ function cxSnapshot(){
   if(recent.length) out.push('Most recent problems: ' + recent.map(x=> `${x.p.title} (${x.p.level}, ${x.s.solved ? 'solved' : 'not solved'}${x.s.tries ? ', ' + x.s.tries + ' submissions, best ' + (x.s.best || 0) + '/' + x.p.tests.length + ' tests' : ''}${x.s.stuck ? ', ' + x.s.stuck + ' hint steps' : ''}${x.s.saw ? ', saw the solution' : ''})`).join('; ') + '.');
   const ps = ALL_PROBLEMS.filter(p=> isSolved(p.id)); out.push(`Python practice problems: ${ps.length} of ${ALL_PROBLEMS.length} solved.`);
   const sdc = Object.keys(SD_CONCEPTS).filter(id=> OPS[id] && opSaved(id).done); out.push(`System design concept labs finished: ${sdc.length}${sdc.length ? ' (' + sdc.map(id=> SD_CONCEPTS[id].title).join(', ') + ')' : ''}.`);
+  const chs = CH_DATA.map(C=> ({C, p:chP(C.id)})), chd = chs.filter(x=> x.p.solved), cht = chs.filter(x=> !x.p.solved && x.p.runs);
+  out.push(`Architecture challenges (build and run under traffic): ${chd.length} of ${CH_DATA.length} passed${chd.length ? ' (' + chd.map(x=> x.C.title + (x.p.solvedRef ? ', after seeing the reference' : x.p.hints ? ', ' + x.p.hints + ' hints' : '')).join('; ') + ')' : ''}${cht.length ? '; started, not passed: ' + cht.map(x=> `${x.C.title} (best ${x.p.best}/${x.p.total} tests)`).join('; ') : ''}.`);
+  const chi = cxLogs('lr.build.ivlog').slice(0, 5);
+  if(chi.length) out.push('Timed system design build interviews: ' + chi.map(x=> `${(CH_BY[x.id] || {}).title || x.id} ${x.passed}/${x.total} tests${x.ok ? ', passed' : ''}`).join('; ') + '.');
+  if(chDailyStreak()) out.push(`Daily broken-architecture fixes: ${chDailyStreak()} days in a row.`);
   const dl = cxLogs('lr.drill.log').filter(x=> now - pd.parse(x[0]) < 30*day);
   if(dl.length) out.push(`Drills in the last 30 days: ${dl.filter(x=> x[2]).length} of ${dl.length} right.`);
   const ti = cxLogs('lr.drill.interviews').slice(-5);
@@ -279,6 +287,12 @@ function cxStarters(c){
     s.push('Give me one hint, not the answer.', 'Review my code: is it correct, and what is its complexity?', `Explain the ${p.pattern.toLowerCase()} pattern with a small trace.`);
     return s;
   }
+  if(c.attach && c.attach.kind==='build' && CH_BY[c.attach.id]){
+    const E = cxDesignEval(c.attach.id).E, f = E && E.checks.find(x=> !x.pass);
+    if(f) s.push(`Why does my design fail “${f.label}”?`);
+    s.push('Give me one hint for my design, not the answer.', 'Review my architecture: single points of failure, bottlenecks and cost.', 'Ask me the follow-up questions an interviewer would ask about my design.');
+    return s;
+  }
   const dsd = DS_ORDER.filter(dsDone), solved = I150.filter(p=> ivSolved(p.id)).length;
   s.push(dsd.length || solved ? 'Look at my progress. What are my weak spots, and what should I do next?' : 'I am just starting. Where should I begin, and why?');
   s.push('Explain how a hash map works and why lookups are O(1) on average.');
@@ -289,14 +303,14 @@ function cxStarters(c){
 }
 function cxRenderAsk(v){
   const c = cxCurChat(), chats = cxChats().filter(x=> !x.iv), via = cxVia();
-  const at = c.attach && c.attach.kind==='i150' && I150_BY[c.attach.id] ? I150_BY[c.attach.id] : null;
+  const at = cxAtt(c.attach);
   v.innerHTML = `<div class="cx-ask">
     <aside class="cx-side" aria-label="Conversations"><button type="button" class="btn sm cx-new" id="cx-new">${CX_ICON.plus}New conversation</button>
-      ${chats.length ? `<ol class="cx-list">${chats.map(x=> `<li><button type="button" class="cx-li${x.id===c.id ? ' on' : ''}" data-chat="${x.id}"><b>${esc(x.title || 'New conversation')}</b><span>${esc(pd.fmt(pd.key(new Date(x.at)), {day:'numeric', month:'short'}))}${x.attach && I150_BY[x.attach.id] ? ' · ' + esc(I150_BY[x.attach.id].title) : ''}</span></button><button type="button" class="cx-del" data-del="${x.id}" aria-label="Delete this conversation">${CX_ICON.x}</button></li>`).join('')}</ol>` : '<p class="cx-mini">Your conversations stay in this browser.</p>'}</aside>
+      ${chats.length ? `<ol class="cx-list">${chats.map(x=> `<li><button type="button" class="cx-li${x.id===c.id ? ' on' : ''}" data-chat="${x.id}"><b>${esc(x.title || 'New conversation')}</b><span>${esc(pd.fmt(pd.key(new Date(x.at)), {day:'numeric', month:'short'}))}${cxAtt(x.attach) ? ' · ' + esc(cxAtt(x.attach).title) : ''}</span></button><button type="button" class="cx-del" data-del="${x.id}" aria-label="Delete this conversation">${CX_ICON.x}</button></li>`).join('')}</ol>` : '<p class="cx-mini">Your conversations stay in this browser.</p>'}</aside>
     <section class="cx-room" aria-label="Conversation">
       <div class="cx-log" id="cx-log" aria-live="polite"></div>
       <form class="cx-comp" id="cx-comp">
-        <div class="cx-chips">${at ? `<span class="cx-chip on">${DS_ICON.code}<span>Working on <b>${esc(at.title)}</b>: your code and last run</span><button type="button" class="cx-chip-x" id="cx-unattach" aria-label="Stop sharing this problem">${CX_ICON.x}</button></span>` : ''}
+        <div class="cx-chips">${at ? `<span class="cx-chip on">${DS_ICON.code}<span>Working on <b>${esc(at.title)}</b>: ${at.what}</span><button type="button" class="cx-chip-x" id="cx-unattach" aria-label="Stop sharing this">${CX_ICON.x}</button></span>` : ''}
           <button type="button" class="cx-chip tog-chip" id="cx-share" aria-pressed="${cx.share}" title="Send a summary of your progress with each message"><span class="tog-k" aria-hidden="true"></span>Share my progress</button></div>
         <div class="cx-in"><textarea id="cx-text" rows="1" placeholder="${via ? 'Ask about DSA, Python, Java or system design' : 'Add an API key in settings to ask the Coach'}" aria-label="Message the Coach"></textarea>
           <button type="submit" class="cx-send" id="cx-send" aria-label="Send">${CX_ICON.send}</button></div>
@@ -335,7 +349,7 @@ function cxPaintLog(pending, err){
   const msgs = c ? c.msgs : [];
   let html = msgs.map(cxMsgHtml).join('');
   if(!msgs.filter(m=> !m.hide).length && cx.view==='ask'){
-    html = cxVia() ? `<div class="cx-hello"><h1>What are we working on?</h1><p>${c && c.attach && I150_BY[c.attach.id] ? `I can see <b>${esc(I150_BY[c.attach.id].title)}</b>, your code and your last test run.` : 'Ask about any topic in DSA, Python, Java or system design. I can see your progress on this site when you share it, and I can open the lessons and problems I recommend.'}</p>
+    html = cxVia() ? `<div class="cx-hello"><h1>What are we working on?</h1><p>${c && cxAtt(c.attach) ? `I can see <b>${esc(cxAtt(c.attach).title)}</b>: ${cxAtt(c.attach).what}.` : 'Ask about any topic in DSA, Python, Java or system design. I can see your progress on this site when you share it, and I can open the lessons and problems I recommend.'}</p>
       <div class="cx-starts">${cxStarters(c).map(s=> `<button type="button" class="cx-start" data-start="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>` : cxConnectCard();
   }
   if(pending!=null) html += `<div class="cx-m ai live"><span class="cx-av" aria-hidden="true"><span class="sig"></span></span><div class="cx-b md">${pending ? cxMd(pending) : '<span class="cx-think" aria-label="Thinking"><i></i><i></i><i></i></span>'}</div></div>`;
@@ -380,6 +394,7 @@ function cxAskSystem(c){
   const extra = [];
   if(cx.share) extra.push('## The learner\'s real progress on this site (shared by them)\n' + cxSnapshot());
   if(c.attach && c.attach.kind==='i150') extra.push(cxProblemText(c.attach.id, true));
+  if(c.attach && c.attach.kind==='build') extra.push(cxDesignText(c.attach.id));
   if(extra.length) sys.push({type:'text', text:extra.join('\n\n')});
   return sys;
 }
@@ -395,6 +410,58 @@ function cxRefreshSide(){ const ta = $('#cx-text'), d = ta ? ta.value : ''; cons
 function cxAskAbout(id){
   const old = cxChats().find(x=> !x.iv && x.attach && x.attach.id===id);
   cx.chat = old || cxNewChat({kind:'i150', id});
+  cx.view = 'ask'; setMode('coach'); routeSync();
+  const ta = $('#cx-text'); if(ta) ta.focus();
+}
+
+/* ---------- the learner's architecture from the playground, for the coach ---------- */
+function cxAtt(a){
+  if(!a) return null;
+  if(a.kind==='i150' && I150_BY[a.id]) return {title:I150_BY[a.id].title, what:'your code and last run'};
+  if(a.kind==='build' && CH_BY[a.id]) return {title:CH_BY[a.id].title, what:'your design and its test results'};
+  return null;
+}
+/* the design on the canvas when that challenge is open (not during a timed interview), else the saved guided design;
+   its results are the last run when the design has not changed since, else a fresh run of the same tests */
+function cxDesignEval(id){
+  const C = CH_BY[id]; if(!C) return {};
+  let D, live = false;
+  if(bd.ch && bd.ch.id===id && bd.chMode!=='interview'){ D = chDesign(); live = true; }
+  else { const B = chJSON(chKey(id, 'd'), null); D = B && B.nodes ? {nodes:B.nodes, edges:B.edges} : null; }
+  if(!D || D.nodes.length < 2) return {C, D, E:null, live};
+  const sig = chSig(D);
+  if(live && bd.chRes && bd.chRes.sig===sig) return {C, D, E:bd.chRes.E, live};
+  const k = id + '|' + sig; if(cxDesignEval.k===k) return cxDesignEval.v;
+  const v = {C, D, E:chEvaluate(C, D), live}; cxDesignEval.k = k; cxDesignEval.v = v; return v;
+}
+function cxDesignText(id){
+  const {C, D, E, live} = cxDesignEval(id); if(!C) return '';
+  const T = C.traffic, p = chP(id);
+  const part = n=>{ const a = [];
+    if((n.n || 1) > 1) a.push(n.n + ' instances'); if(n.hit!=null && (n.kind==='cache' || n.kind==='cdn')) a.push(`hit rate ${Math.round(n.hit*100)}%`);
+    if(n.replicas) a.push(n.replicas + ' read replicas'); if((n.shards || 1) > 1) a.push(n.shards + ' shards'); if(n.cap) a.push('allows ' + n.cap + ' requests/s');
+    return `- ${n.id}: ${RIG_KINDS[n.kind].name}${n.label ? ' "' + n.label + '"' : ''}${a.length ? ' (' + a.join(', ') + ')' : ''}`; };
+  const strip = h=> h.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const res = !E ? 'The learner has not built anything yet beyond Users.' :
+    `Test results (${E.passed} of ${E.total} pass), from the site's simulator:\n` + E.checks.map(c=> `- ${c.pass ? 'PASS' : 'FAIL'} ${c.label} [${CH_SCEN[c.scen].name}]: measured ${chFmt(c.metric, c.measured)}, needs ${chFmtTarget(c)}${c.pass ? '' : '. Site hint for this test: ' + c.fix}`).join('\n') +
+    '\nThe site\'s assessment of this run:\n' + chAssess(C, E, D).map(t=> '- ' + strip(t)).join('\n');
+  return `## The architecture the learner is building (challenge lr:build/${C.id})
+Title: ${C.title} (${C.level}, about ${C.minutes} min)
+Brief: ${C.brief}
+Functional requirements: ${C.functional.join(' ')}
+Non-functional requirements: ${C.nonfunctional.join(' ')}
+Numbers: normal ${T.rps}/s, daily peak ${T.peak}/s, spike ${T.spike}/s, ${Math.round(T.reads*100)}% reads; p95 <= ${T.p95} ms, p99 <= ${T.p99} ms; availability ${T.availability}; budget $${T.budget}/month. Storage: ${T.storage}${T.hot ? `; hottest key ${Math.round(T.hot*100)}% of traffic${T.viral ? ' (' + Math.round(T.viral*100) + '% when viral)' : ''}` : ''}${T.fanout > 1 ? `; each write fans out ${T.fanout}x` : ''}${T.scatter ? '; reads scatter to every shard' : ''}.
+What the simulator leaves out: ${C.limits}
+${D ? `The learner's ${live ? 'current' : 'saved'} design. Parts:\n${D.nodes.map(part).join('\n')}\nWires (requests flow along them): ${D.edges.map(e=> e[0] + ' -> ' + e[1]).join(', ') || 'none'}` : 'The learner has no design saved for this challenge.'}
+${res}
+Learner's progress on it: ${p.solved ? 'passed' : 'not passed yet'}, ${p.runs || 0} test runs, ${p.hints || 0} of ${C.hints.length} hints opened${p.ref ? ', has seen the reference' : ''}.
+The site's hint ladder: ${C.hints.join(' / ')}
+How to help with a design: talk about the learner's own parts by name and the measured numbers above; explain why a number comes out as it does (capacity, utilisation, waiting time, failures); suggest one change at a time and say which test it should move; tell them they can check it with Run the tests and watch the failing scenario on the canvas. Never claim a design passes unless the results above say so.
+Reference design (for you, the coach; reveal it only if the learner asks for the answer): ${C.reference.summary} Why: ${C.reference.decisions.join(' ')} Trade-offs: ${C.reference.tradeoffs.join(' ')}`;
+}
+function cxAskDesign(id){
+  const old = cxChats().find(x=> !x.iv && x.attach && x.attach.kind==='build' && x.attach.id===id);
+  cx.chat = old || cxNewChat({kind:'build', id});
   cx.view = 'ask'; setMode('coach'); routeSync();
   const ta = $('#cx-text'); if(ta) ta.focus();
 }
@@ -605,7 +672,7 @@ async function cxIvFinish(L){
     dimensions:{type:'array', items:{type:'object', additionalProperties:false, required:['name', 'score', 'evidence'], properties:{name:{type:'string', enum:dims}, score:{type:'integer', enum:[0, 1, 2, 3, 4]}, evidence:{type:'string'}}}},
     strengths:{type:'array', items:{type:'string'}},
     improvements:{type:'array', items:{type:'string'}},
-    next:{type:'array', items:{type:'object', additionalProperties:false, required:['kind', 'ref', 'why'], properties:{kind:{type:'string', enum:['i150', 'dsa', 'sd', 'lesson', 'problem']}, ref:{type:'string'}, why:{type:'string'}}}},
+    next:{type:'array', items:{type:'object', additionalProperties:false, required:['kind', 'ref', 'why'], properties:{kind:{type:'string', enum:['i150', 'dsa', 'sd', 'lesson', 'problem', 'build']}, ref:{type:'string'}, why:{type:'string'}}}},
   }};
   const sys = [{type:'text', text:`You are a senior interviewer writing calibrated feedback on a mock technical interview from Learners Room. Judge only from the transcript, the final code and the real test runs given. Be specific and kind, and quote or paraphrase the candidate as evidence.
 Scores per dimension: 4 strong, 3 good, 2 mixed, 1 weak, 0 not enough evidence in this interview (use 0 rather than guessing). Score every one of these dimensions once: ${dims.join(', ')}.
@@ -660,6 +727,7 @@ function cxRenderReport(v, R){
 const CX_TMIN = {lesson:15, dsa:20, i150:30, sd:35, problem:25};
 function cxTaskOf(x){
   const r = cxRef(x.kind, x.ref); if(!r) return null;
+  if(x.kind==='build') return {kind:'build', ref:x.ref, title:r.t, sub:'Build challenge · ' + chLevelName(CH_BY[x.ref].level), mins:CH_BY[x.ref].minutes};
   const mins = x.kind==='i150' ? ({Easy:20, Medium:30, Hard:45})[I150_BY[x.ref].level] : x.kind==='problem' ? ({Easy:20, Medium:30, Hard:45})[PROB_BY_ID[x.ref].level] || 25 : x.kind==='sd' && SD_PROBLEMS[x.ref] ? 45 : CX_TMIN[x.kind];
   const sub = x.kind==='i150' ? 'Important 150 · ' + I150_BY[x.ref].level : x.kind==='dsa' ? 'DSA lesson' : x.kind==='sd' ? (SD_PROBLEMS[x.ref] ? 'System design problem' : 'System design concept') : x.kind==='problem' ? 'Problem · ' + PROB_BY_ID[x.ref].level : (coFind(x.ref).lg==='py' ? 'Python' : 'Java') + ' · ' + coFind(x.ref).c.title;
   return {kind:x.kind, ref:x.ref, title:r.t, sub, mins};
@@ -713,7 +781,7 @@ async function cxPlanGo(){
   const days = Array.from({length:7}, (_, i)=> pd.add(pd.today(), i)), studyDays = PL ? days.filter(d=> plIsStudy(PL, d)) : days;
   const schema = {type:'object', additionalProperties:false, required:['headline', 'summary', 'tasks'], properties:{
     headline:{type:'string'}, summary:{type:'string'},
-    tasks:{type:'array', items:{type:'object', additionalProperties:false, required:['day', 'kind', 'ref', 'why'], properties:{day:{type:'string', enum:studyDays.map(d=> pd.fmt(d))}, kind:{type:'string', enum:['lesson', 'dsa', 'i150', 'sd', 'problem']}, ref:{type:'string'}, why:{type:'string'}}}}}};
+    tasks:{type:'array', items:{type:'object', additionalProperties:false, required:['day', 'kind', 'ref', 'why'], properties:{day:{type:'string', enum:studyDays.map(d=> pd.fmt(d))}, kind:{type:'string', enum:['lesson', 'dsa', 'i150', 'sd', 'problem', 'build']}, ref:{type:'string'}, why:{type:'string'}}}}}};
   const sys = [{type:'text', text:CX_BASE + '\n\n' + cxCatalog(), cache_control:{type:'ephemeral'}},
     {type:'text', text:`## Task: plan the learner's next 7 days on this site\nRead their progress below. Find their two or three most important gaps for their goals, then choose real site content (catalog IDs only) for the study days ${studyDays.map(d=> pd.fmt(d)).join(', ')}, about ${PL ? PL.mins : 45} minutes a day (lessons ~15-20 min, problems 20-45 min, system design 35-45 min). Prefer things not yet done; revisit a weak area with a related easier problem before a harder one; mix watching (DSA lessons, concept labs) with doing (problems). Each task's "why" is one sentence tied to their real progress. "headline" is a short sentence naming the focus. "summary" is two or three sentences on the gaps you found and the order you chose.\n\n## Their real progress\n` + cxSnapshot()}];
   try{

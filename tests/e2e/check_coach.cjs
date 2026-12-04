@@ -6,7 +6,8 @@
 //      real progress only when sharing is on, renders Markdown safely, and turns catalog links into working buttons
 //      (links to IDs that do not exist stay plain text),
 //   3. an API error is shown as an error, never as a reply, and the learner's message goes back into the composer,
-//   4. "Ask the Coach" on an Important 150 problem brings the problem and the learner's code,
+//   4. "Ask the Coach" on an Important 150 problem brings the problem and the learner's code; on an architecture
+//      challenge it brings the learner's own design and the real results of its last test run,
 //   5. a coding mock interview sends the candidate's code and REAL judge results (Pyodide from PYODIDE_DIR or, in CI, the CDN),
 //      and finishing writes a scorecard from a structured reply, saved in lr.coach.iv and counted by My Plan,
 //   6. the study plan keeps only content that exists and puts it at the front of My Plan, where it persists,
@@ -142,6 +143,28 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.waitForSelector('.cx-m.ai:not(.live):has-text("Look at what you return.")');
   const c3 = calls[calls.length - 1], s3 = c3.body.system.map(b => b.text).join('\n');
   if (!s3.includes('# my attempt') || !s3.includes('Important 150 #')) bad.push('the problem and the learner\'s code were not attached');
+
+  // 4b. Ask the Coach from an architecture challenge brings the learner's own design and its real test results
+  await page.evaluate(() => { location.hash = '#/build/c/url-shortener'; });
+  await page.waitForSelector('#ch-coach');
+  await page.evaluate(() => { const C = window.LR_CH.by['url-shortener'], d = C.bad[0]; window.LR_BUILD.open({ nodes: d.nodes.map(n => Object.assign({}, n)), edges: d.edges.map(e => [...e]), rps: C.traffic.rps, reads: C.traffic.reads }, 'test'); });
+  await page.click('#ch-run'); await page.waitForFunction(() => !window.LR_CH.state.chBusy && document.querySelector('.ch-sum'), null, { timeout: 90000 });
+  const mine = await page.evaluate(() => { const E = window.LR_CH.state.chRes.E, f = E.checks.find(c => !c.pass); return { ids: window.LR_CH.state.B.nodes.map(n => n.id), f: f.label, m: window.LR_CH_ENGINE.fmt(f.metric, f.measured), passed: E.passed, total: E.total }; });
+  await page.click('#ch-coach');
+  await page.waitForSelector('.cx-chip.on');
+  if (!(await page.$eval('.cx-chip.on', e => e.textContent)).includes('your design')) bad.push('the design chip is missing');
+  const starts = await page.$$eval('.cx-start', bs => bs.map(b => b.textContent));
+  if (!starts[0].includes(mine.f)) bad.push('the first starter does not name the failing test: ' + starts[0]);
+  reply = () => ({ status: 200, body: sse('Your app server is the bottleneck. Try [the challenge](lr:build/url-shortener) again after one change.') });
+  await page.click('.cx-start >> nth=0');
+  await page.waitForSelector('.cx-m.ai:not(.live):has-text("bottleneck")');
+  const s4 = calls[calls.length - 1].body.system.map(b => b.text).join('\n');
+  if (!s4.includes('The architecture the learner is building') || !mine.ids.every(id => s4.includes('- ' + id + ':'))) bad.push('the learner\'s parts were not sent to the coach');
+  if (!s4.includes(`Test results (${mine.passed} of ${mine.total} pass)`) || !s4.includes(`FAIL ${mine.f}`) || !s4.includes('measured ' + mine.m)) bad.push('the real test results were not sent to the coach');
+  if (!s4.includes('lr:build/url-shortener |') && !s4.includes('url-shortener | ')) bad.push('challenges are not in the coach catalog');
+  await page.click('.cx-m.ai .cx-ref[data-ref="build/url-shortener"]');
+  await page.waitForFunction(() => location.hash === '#/build/c/url-shortener');
+  await page.evaluate(() => { location.hash = '#/coach'; }); await page.waitForSelector('#cx-text');
 
   // 3. an error is an error
   reply = () => ({ status: 429, body: JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'Number of requests has exceeded your rate limit' } }) });

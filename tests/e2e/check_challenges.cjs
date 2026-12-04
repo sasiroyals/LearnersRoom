@@ -323,6 +323,9 @@ const path = require('path');
   if (!dp.same || dp.pool !== dp.all || dp.spread < 30) bad.push('daily pick not stable or not spread: ' + JSON.stringify(dp));
   /* plan with system design: today's fix is a task */
   await page.evaluate(() => { const X = window.LR_PLAN, T = X.pd.today(); X.plan = { role: 'job', topics: ['sd'], level: 'some', target: X.pd.add(T, 60), mins: 60, days: [0, 1, 2, 3, 4, 5, 6], rest: [], goals: ['interview'], start: T, tasks: [] }; X.build(X.plan); X.save(); });
+  const bt = await X(() => { const P = window.LR_PLAN.plan, t = P.tasks.filter(t => t.kind === 'build'); const fs = P.tasks.findIndex(t => t.kind === 'sd' && t.ref === 'flash-sale'), fb = P.tasks.findIndex(t => t.kind === 'build' && t.ref === 'flash-sale-build');
+    return { n: t.length, passedQueued: t.some(x => window.LR_CH.progress(x.ref).solved), afterLesson: fs >= 0 && fb > fs }; });
+  if (!bt.n || bt.passedQueued || !bt.afterLesson) bad.push('My Plan build challenges: ' + JSON.stringify(bt));
   await page.click('#build [data-chv="lib"]'); await page.waitForSelector('#ch-dgo');
   await page.click('#ch-dgo'); await page.waitForFunction(() => location.hash === '#/build/daily' && document.querySelector('.ch-daily-b'));
   const dd = await X(() => ({ n: window.LR_CH.state.B.nodes.length, bad: window.LR_CH.state.ch.bad[window.LR_CH.state.daily.bad].nodes.length, id: window.LR_CH.state.ch.id }));
