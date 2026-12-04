@@ -301,25 +301,29 @@ body.rig-locked{overflow:hidden}
 /* ---------- home page ----------
    One bright element: the live rig in the hero. Everything else is quiet type on calm space,
    with layouts that change from section to section (index list, beat line, split features). */
-.home{overflow:auto;overflow-x:hidden;background:var(--bg)}
+.home{overflow:auto;overflow-x:hidden}
 .h-wrap{max-width:1200px;margin:0 auto;padding-inline:max(32px,env(safe-area-inset-left,0px))}
-.h-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;align-items:center;min-height:min(880px,calc(100svh - 56px));padding:56px 0 72px;
+.h-hero{position:relative;isolation:isolate;display:grid;align-items:center;min-height:min(880px,calc(100svh - 56px));padding:56px 0 72px}
+/* the paper under the whole home page: a drafting grid (24px with a 96px major line) that scrolls with the page,
+   hairline wires carrying the shop's traffic and drafting crosses (a canvas that follows the scroll), and a soft
+   neutral light where the live shop sits. Text blocks keep calm paper under them. */
+.home{position:relative;isolation:isolate;
   --hb-g0:rgba(15,17,21,.032); --hb-g1:rgba(15,17,21,.062); --hb-lens:rgba(15,17,21,.09);
   --hb-wire:rgba(15,17,21,.16); --hb-node:rgba(15,17,21,.3); --hb-near:#C2410C; --hb-cross:rgba(15,17,21,.24);
-  --hb-light:radial-gradient(ellipse 46% 58% at 72% 46%,rgba(255,255,255,.95),rgba(255,255,255,0) 72%)}
-:root[data-theme="dark"] .h-hero{--hb-g0:rgba(237,238,240,.022); --hb-g1:rgba(237,238,240,.045); --hb-lens:rgba(237,238,240,.075);
+  --hb-light:radial-gradient(ellipse 46% 58% at 72% 46%,rgba(255,255,255,.95),rgba(255,255,255,0) 72%);
+  background-color:var(--bg);background-attachment:local;background-position:-1px -1px;background-size:96px 96px,96px 96px,24px 24px,24px 24px;
+  background-image:linear-gradient(var(--hb-g1) 1px,transparent 1px),linear-gradient(90deg,var(--hb-g1) 1px,transparent 1px),linear-gradient(var(--hb-g0) 1px,transparent 1px),linear-gradient(90deg,var(--hb-g0) 1px,transparent 1px)}
+:root[data-theme="dark"] .home{--hb-g0:rgba(237,238,240,.022); --hb-g1:rgba(237,238,240,.045); --hb-lens:rgba(237,238,240,.075);
   --hb-wire:rgba(237,238,240,.11); --hb-node:rgba(237,238,240,.26); --hb-near:#FF8A4C; --hb-cross:rgba(237,238,240,.16);
   --hb-light:radial-gradient(ellipse 44% 56% at 72% 46%,rgba(255,138,76,.055),rgba(255,138,76,0) 70%),radial-gradient(ellipse 60% 70% at 72% 46%,rgba(237,238,240,.03),rgba(237,238,240,0) 75%)}
-/* the paper behind the hero: a drafting grid (24px with a 96px major line), hairline wires carrying the shop's traffic,
-   drafting crosses, and a soft neutral light where the live shop sits. It fades out before the first section. */
-.h-bg{position:absolute;inset:0;z-index:-1;pointer-events:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 160px),transparent);mask-image:linear-gradient(#000 calc(100% - 160px),transparent)}
-.h-bg-grid,.h-bg-lens{position:absolute;inset:0;background-position:-1px -1px;background-size:96px 96px,96px 96px,24px 24px,24px 24px;
-  background-image:linear-gradient(var(--hb-g1) 1px,transparent 1px),linear-gradient(90deg,var(--hb-g1) 1px,transparent 1px),linear-gradient(var(--hb-g0) 1px,transparent 1px),linear-gradient(90deg,var(--hb-g0) 1px,transparent 1px)}
-.h-bg-lens{--hb-g0:var(--hb-lens);--hb-g1:var(--hb-lens);opacity:0;transition:opacity .4s var(--ease);
+.home>:not(.h-bg){position:relative;z-index:1}
+.h-bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+.h-bg-lens{position:absolute;inset:0;opacity:0;transition:opacity .4s var(--ease);background-position:var(--ox,-1px) var(--oy,-1px);background-size:96px 96px,96px 96px,24px 24px,24px 24px;
+  background-image:linear-gradient(var(--hb-lens) 1px,transparent 1px),linear-gradient(90deg,var(--hb-lens) 1px,transparent 1px),linear-gradient(var(--hb-lens) 1px,transparent 1px),linear-gradient(90deg,var(--hb-lens) 1px,transparent 1px);
   -webkit-mask-image:radial-gradient(circle 170px at var(--mx,-999px) var(--my,-999px),#000,transparent);mask-image:radial-gradient(circle 170px at var(--mx,-999px) var(--my,-999px),#000,transparent)}
-.h-hero.lens .h-bg-lens{opacity:1}
+.home.lens .h-bg-lens{opacity:1}
 .h-bg-net{position:absolute;left:0;top:0}
-.h-bg-light{position:absolute;inset:0;background:var(--hb-light)}
+.h-bg-light{position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--hb-light)}
 .h-hero-in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:56px;align-items:center}
 .h-h1{font:500 clamp(44px,4.7vw,68px)/1.02 var(--f-display);letter-spacing:-.04em;margin:0;color:var(--ink)}
 .h-l{display:block;white-space:nowrap}
@@ -349,7 +353,7 @@ body.rig-locked{overflow:hidden}
 .home:not(.h-entered) .h-lede{animation:h-rise .7s var(--ease) .2s backwards}
 .home:not(.h-entered) .h-cta{animation:h-rise .7s var(--ease) .28s backwards}
 .home:not(.h-entered) .h-demo{animation:h-rise .9s var(--ease) .16s backwards}
-.home:not(.h-entered) .h-bg{animation:h-fade 1.2s var(--ease) backwards}
+.home:not(.h-entered) .h-bg-net{animation:h-fade 1.2s var(--ease) backwards}
 @keyframes h-fade{from{opacity:0}}
 .big{font-size:15px;height:44px;padding:0 20px}
 /* the demo: one solid object with its controls attached */
@@ -550,7 +554,7 @@ body.rig-locked{overflow:hidden}
   .h-you-empty{flex-direction:column;align-items:flex-start}
 }
 @media (prefers-reduced-motion: reduce){.hp-res{animation:none}.bs-ptr{transition:none}
-  .home .h-l,.home .h-lede,.home .h-cta,.home .h-demo,.home .h-bg{animation:none!important}.h-go,.h-go::after,.h-go .ico,.h-bg-lens{transition:none}}
+  .home .h-l,.home .h-lede,.home .h-cta,.home .h-demo,.home .h-bg-net{animation:none!important}.h-go,.h-go::after,.h-go .ico,.h-bg-lens{transition:none}}
 
 /* ---------- search (19-search.js) ---------- */
 .sx{position:fixed;inset:0;z-index:300;display:grid;place-items:start center;padding:12vh 16px 16px;background:color-mix(in srgb,var(--ink) 28%,transparent);animation:sx-fade .16s var(--ease)}
