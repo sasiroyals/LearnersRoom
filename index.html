@@ -4100,6 +4100,102 @@ body[data-mode="coach"] .top .tabs{display:none}
   .cx-askbtn span:not(.sig){display:none}.cx-askbtn{width:auto;padding:0 10px}
 }
 @media (prefers-reduced-motion: reduce){.cx-think i,.cx-m.live .cx-av .sig{animation:none}.cx-think i{opacity:.6}}
+
+/* ===== architecture playground: interview challenges (24d-challenges.js) ===== */
+.ch-tabs{display:inline-flex;margin-bottom:14px;align-self:flex-start}
+.ch-tabs .tnum{color:var(--muted);font-size:12px;margin-left:4px}
+.ch-lib{display:flex;flex-direction:column;gap:14px}
+.ch-lib .bd-head{margin-bottom:0}
+.ch-lib .ds-prog{margin-bottom:0;grid-template-columns:1fr}
+.ch-lib .seg{grid-template-columns:repeat(4,auto)}
+.ch-lib .seg button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
+.ch-rows button{gap:14px}
+.ch-rt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.ch-rm{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-best,.ch-min{font:12px var(--f-mono);color:var(--muted);white-space:nowrap}
+.ch-note{font-size:13px;color:var(--muted);margin:4px 0 0;max-width:72ch}
+.ch-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.ch-top .ch-tabs{margin:0}
+.ch-back{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--ink-2);font-size:14px;padding:6px 8px 6px 2px;border-radius:8px}
+.ch-back:hover{color:var(--ink)}
+.ch-head{align-items:flex-start}
+.ch-hact{display:flex;gap:8px;align-items:center}
+.ch-ls{margin:0;font-size:13.5px;color:var(--muted)}
+.ch-l{border:0;background:transparent;padding:0;color:var(--ref);font:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,var(--ref) 40%,transparent)}
+.ch-l:hover{text-decoration-color:var(--ref)}
+.ch-brief{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:10px 14px 14px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
+.ch-brief .seg-tabs{display:inline-flex;flex-wrap:wrap}
+.ch-brief .seg-tabs .tnum{color:var(--muted);font-size:11.5px}
+.ch-bp{padding-top:12px;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
+.ch-bp>*:first-child{margin-top:0}.ch-bp>*:last-child{margin-bottom:0}
+.ch-bt{color:var(--ink);max-width:78ch}
+.ch-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px}
+.ch-cols h3{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px}
+.ch-cols ul,.ch-hl{margin:0;padding-left:18px;display:grid;gap:6px}
+.ch-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 18px;margin:0}
+.ch-nums dt{font-size:12px;color:var(--muted)}
+.ch-nums dd{margin:2px 0 0;font:500 14px var(--f-mono);color:var(--ink)}
+.ch-store{margin:12px 0 0}
+.ch-scl{margin:8px 0 0;padding-left:20px;display:grid;gap:10px}
+.ch-scl>li>b{color:var(--ink);font-weight:600;margin-right:8px}
+.ch-scl ul{margin:4px 0 0;padding-left:16px;font-size:13.5px}
+.ch-scl em,.ch-cb em{font-style:normal}
+.ch-scl em{font:12px var(--f-mono);color:var(--muted);margin-left:4px}
+.ch-lim{margin:12px 0 0;font-size:13px;color:var(--muted)}.ch-lim b{color:var(--ink-2)}
+.ch-fixed{font-weight:500;font-size:14px}.ch-fixed em{font-style:normal;font-weight:400;font-size:12px;color:var(--muted);margin-left:4px}
+.ch-tests .bd-rh,.ch-refp .bd-rh{margin-bottom:8px}
+.ch-sum{margin:0 0 8px;font-size:15px}.ch-sum b{font-size:18px;font-weight:600}
+.ch-sum.ok b{color:var(--good)}.ch-sum.no b{color:var(--bad)}
+.ch-stale{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:var(--warn-soft);color:var(--ink);font-size:13px}
+.ch-cl{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ch-cl li{display:flex;gap:10px;padding:9px 12px;align-items:flex-start}
+.ch-cl li+li{border-top:1px solid var(--line)}
+.ch-ci{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;margin-top:2px;border:1.5px solid var(--line-2)}
+.ch-ci .ico{width:12px;height:12px;stroke-width:2.5}
+.c-ok .ch-ci{background:var(--good);border-color:var(--good);color:var(--surface)}
+.c-no .ch-ci{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.ch-cb{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;font-size:14px}
+.ch-cb b{font-weight:500;color:var(--ink)}
+.ch-cb em{font-size:12.5px;color:var(--muted)}
+.ch-fix{font-size:13px;color:var(--ink-2);line-height:1.5;margin-top:2px}
+.ch-tlb{display:flex;gap:14px;margin-top:2px}
+.ch-tl-b{border:0;background:transparent;padding:2px 0;color:var(--ref);font-size:12.5px;font-weight:500;align-self:flex-start}
+.ch-tl-b:hover{text-decoration:underline}
+.ch-tl{display:block;margin-top:6px}.ch-tl svg{width:100%;max-width:560px;height:auto;display:block}
+.ch-lim-l{stroke:var(--ref);stroke-dasharray:2 4;stroke-width:1.5}
+.ch-busy{position:relative;display:flex;gap:12px;align-items:center;padding:10px 12px 13px;border-radius:10px;background:var(--ref-soft);font-size:14px;overflow:hidden}
+.ch-busy span{font:12px var(--f-mono);color:var(--ink-2)}
+.ch-busy i{position:absolute;left:0;bottom:0;height:3px;width:var(--w);background:var(--ref);transition:width .2s var(--ease)}
+.ch-assess{margin-top:12px}
+.ch-assess h4{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px}
+.ch-assess ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.ch-assess b{color:var(--ink);font-weight:600}
+.ch-disc{font-size:12.5px;color:var(--muted);margin:12px 0 4px}
+.ch-tests .op-model,.ch-tests .op-model p{padding-left:0}
+.ch-sure{border-color:var(--ref)!important;color:var(--ref)!important}
+.ch-refp>p{font-size:14.5px;line-height:1.6;color:var(--ink-2);max-width:80ch}
+.ch-ref-rig{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:10px 0;background:var(--canvas)}
+.ch-ref-rig .rig-svg{max-height:460px;margin:0 auto}
+.ch-flow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--ref-soft);margin-bottom:12px}
+.ch-flow p{flex:1;margin:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.ch-flow p .tnum{font:12px var(--f-mono);color:var(--ref);margin-right:10px}
+.ch-flow p b{color:var(--ink);font-weight:600;margin-right:6px}
+.ch-cmp{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:14px}
+.ch-cmp caption{text-align:left;font-size:13px;color:var(--muted);padding-bottom:6px}
+.ch-cmp th,.ch-cmp td{padding:7px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.ch-cmp thead th{border-top:0;font-size:12px;font-weight:600;color:var(--muted)}
+.ch-cmp tbody th{font-weight:400;color:var(--ink-2)}
+.ch-cmp td span.ok,.ch-cmp td span.no{display:inline-flex;align-items:center;gap:5px}
+.ch-cmp td .ico{width:13px;height:13px;stroke-width:2.5}
+.ch-cmp td .ok .ico{color:var(--good)}.ch-cmp td .no .ico{color:var(--bad)}
+.ch-cmp-t th,.ch-cmp-t td{font-weight:600!important;color:var(--ink)!important}
+@media (max-width:760px){
+  .ch-cols{grid-template-columns:1fr}
+  .ch-head .ch-hact{width:100%}
+
+  .ch-rows .ch-min,.ch-rows .ch-best{display:none}
+  .ch-lib .seg{grid-template-columns:repeat(2,auto)}
+}
 </style>
 </head>
 <body>
@@ -10135,8 +10231,14 @@ const RigModel = {
         blobs.forEach(c=> send(c, servedR*.05/blobs.length, 0));
         rest.forEach(c=> send(c, servedR/rest.length, servedW/rest.length));
       } else if(k==='queue' || k==='kafka'){
-        /* consumers pull at their own pace; the backlog is a time effect handled by the lab that owns the queue */
-        ch.forEach(c=> send(c, servedR/ch.length, servedW/ch.length));
+        /* consumers pull at their own pace: they take at most what they can serve, shared by capacity, and the rest
+           waits in the queue (r.held) instead of failing. `backlog` (jobs already waiting) lets a caller that steps
+           through time drain an existing pile. The backlog itself is a time effect owned by that caller. */
+        const capOf = c=> info(c).cap, capC = ch.reduce((s, c)=> s + capOf(c), 0);
+        const want = r.served + (I.n.backlog || 0), fwd = Math.min(want, capC);
+        const fr = r.served ? servedR/r.served : 0;
+        r.held = want - fwd;
+        if(capC > 0) ch.forEach(c=>{ const w = capOf(c)/capC; send(c, fwd*fr*w, fwd*(1 - fr)*w); });
       } else {
         /* clients, DNS, firewalls, load balancers, gateways: pass everything on, split evenly */
         ch.forEach(c=> send(c, servedR/ch.length, servedW/ch.length));
@@ -13287,8 +13389,8 @@ const BD_SCENARIOS = {
     at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='cache' || n.kind==='cdn'){ n._hit = n._hit==null ? (n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit) : n._hit; n.hit = n._hit * (1 - Math.exp(-t/8)); } }); },
     end(B){ B.nodes.forEach(n=>{ if(n._hit!=null){ n.hit = n._hit; delete n._hit; } }); }},
   dbdown:{name:'Database primary fails', line:'The primary dies at 5 s. With a replica, it is promoted after 15 s; without one, it stays down until 35 s.', secs:45,
-    at(t, B){ const db = B.nodes.find(n=> n.kind==='sql'); if(!db) return; const back = db.replicas ? 20 : 35; db.down = t >= 5 && t < back ? (db.n || 1) : 0; if(t >= back && db.replicas && !db._promoted){ db._promoted = 1; db.replicas -= 1; } },
-    end(B){ B.nodes.forEach(n=>{ if(n.kind==='sql'){ n.down = 0; if(n._promoted){ n.replicas = (n.replicas || 0) + 1; delete n._promoted; } } }); }},
+    at(t, B){ const db = B.nodes.find(n=> n.kind==='sql'); if(!db) return; if(db._r0==null) db._r0 = db.replicas || 0; const back = db._r0 ? 20 : 35;   /* remember the replicas at the start: promotion uses one up */ db.down = t >= 5 && t < back ? (db.n || 1) : 0; if(t >= back && db.replicas && !db._promoted){ db._promoted = 1; db.replicas -= 1; } },
+    end(B){ B.nodes.forEach(n=>{ if(n.kind==='sql'){ n.down = 0; if(n._promoted){ n.replicas = (n.replicas || 0) + 1; delete n._promoted; } delete n._r0; } }); }},
   zone:{name:'Lose a zone', line:'At 5 s, a third of every server group goes down for 25 seconds. Parts with a single instance are lost entirely if they were in that zone.', secs:40,
     at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
     end(B){ B.nodes.forEach(n=> n.down = 0); }},
@@ -13296,14 +13398,16 @@ const BD_SCENARIOS = {
 const bd = { R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
 function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
 function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
-function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; return c; }
-function bdSave(){ const B = bd.B; store.set('lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
-function bdStop(){ clearInterval(bd.timer); bd.timer = 0; if(bd.R) Rig.stop(bd.R); bd.R = null; }
+function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; delete c._r0; delete c.backlog; return c; }
+function bdSave(){ const B = bd.B; store.set(bd.ch ? chKey(bd.ch.id, 'd') : 'lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
+function bdStop(){ clearInterval(bd.timer); bd.timer = 0; bd.chPlay = null; if(bd.R) Rig.stop(bd.R); bd.R = null; if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
 
 /* ---------- the model, over time ---------- */
 function bdSolve(){
   const B = bd.B;
-  const M = RigModel.solve({nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads});
+  B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = n.depth || 0; });   /* consumers also drain what is already waiting */
+  /* requests that stop at a part which only passes them on get no answer (24c-challenge-engine.js) */
+  const M = chDeadEnds(B, RigModel.solve({nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads}));
   /* queues: what arrives faster than the consumers can take piles up; the depth is kept between ticks */
   B.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(q=>{
     const inflow = M.node[q.id].offered, cons = B.edges.filter(e=> e[0]===q.id).map(e=> B.nodes.find(n=> n.id===e[1])).filter(Boolean);
@@ -13316,12 +13420,13 @@ function bdSolve(){
   bd.M = M; return M;
 }
 function bdTick(){
+  if(bd.chPlay){ chPlayTick(); return; }
   const B = bd.B;
   if(bd.scen){ const S = BD_SCENARIOS[bd.scen]; bd.t += .25 * bd.speed; S.at(bd.t, B); if(bd.t >= S.secs){ if(S.end) S.end(B); B.rps = B.rpsBase; bd.scen = null; bdControls(); toast(`${S.name} finished. The review below covers what happened.`); } }
   const M = bdSolve();
   bd.hist.push({t:bd.t, rps:B.rps, err:M.errPct, p95:M.p95}); if(bd.hist.length > 400) bd.hist.shift();
-  if(bd.R){ Rig.paint(bd.R, M); }
-  bdNums(M); bdChart(); bdNodeBars(M); bdBottleneck(M);
+  if(bd.R){ Rig.paint(bd.R, M); chMarkLost(bd.R, M); }
+  bdNums(M); bdChart(); bdNodeBars(M); bdBottleneck(M); if(bd.ch) chStale();
   if(bd.scen) bdScenBar();
 }
 
@@ -13329,11 +13434,12 @@ function bdTick(){
 function renderBuild(){
   const box = $('#build'); if(!box) return;
   bdStop();
+  if(bd.view==='lib'){ chRenderLib(box); return; }
   if(!bd.B){ bd.B = bdLoad() || bdPreset('starter'); if(bd.B.reads==null) bd.B.reads = .9; }
   bd.B.rpsBase = bd.B.rpsBase || bd.B.rps;
-  box.innerHTML = `<div class="bd-in"><header class="bd-head"><div><p class="al-eye">System design</p><h1>Architecture playground</h1>
+  box.innerHTML = `<div class="bd-in${bd.ch ? ' ch-on' : ''}">${bd.ch ? chHead() : `${chTabs('free')}<header class="bd-head"><div><p class="al-eye">System design</p><h1>Architecture playground</h1>
       <p class="bd-lede">Build a system, then send it traffic. Drag from the dots on a part to another part to route its requests there. Click a part to size it, then run a scenario to see what breaks.</p></div>
-      <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P])=> `<option value="${k}">${esc(P.name)}</option>`).join('')}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>
+      <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P])=> `<option value="${k}">${esc(P.name)}</option>`).join('')}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>`}
     <div class="bd-grid">
       <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><input type="search" id="bd-pal-q" class="bd-pal-q" placeholder="Search parts" aria-label="Search parts" autocomplete="off"><div class="bd-pal-in" id="bd-pal-in">${BD_CATS.map(([c, ks])=> `<div class="bd-pal-g" data-cat="${esc(c)}"><h3>${esc(c)}</h3>${ks.map(k=> `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc(RIG_KINDS[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH[k]}</svg><span>${esc(RIG_KINDS[k].name)}</span></button>`).join('')}</div>`).join('')}<p class="bd-muted" id="bd-pal-none" hidden></p></div></aside>
       <section class="bd-stage" aria-label="Your design">
@@ -13346,11 +13452,12 @@ function renderBuild(){
     <section class="bd-out" aria-label="Results">
       <div class="bd-nums" id="bd-nums"></div>
       <div class="bd-two"><div class="bd-panel"><h3>Over time</h3><div id="bd-chart" class="bd-chart"></div></div><div class="bd-panel"><h3>Each part</h3><div id="bd-bars" class="bd-bars"></div></div></div>
-      <div class="bd-panel bd-review"><div class="bd-rh"><h3>Review</h3><button type="button" class="btn sm" id="bd-review">Review my design</button></div><div id="bd-rev"><p class="bd-muted">Press Review for a check of single points of failure, overloaded parts, latency, wasted capacity and cost, at the current traffic.</p></div></div>
-      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
+      ${bd.ch ? chTestsPanel() : ''}<div class="bd-panel bd-review"${bd.ch ? ' hidden' : ''}><div class="bd-rh"><h3>Review</h3><button type="button" class="btn sm" id="bd-review">Review my design</button></div><div id="bd-rev"><p class="bd-muted">Press Review for a check of single points of failure, overloaded parts, latency, wasted capacity and cost, at the current traffic.</p></div></div>
+      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. A request that stops at a part which only passes traffic on (a load balancer or gateway with nothing behind it, say) gets no answer and counts as failed. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
     </section></div>`;
   bdMount(); bdControls(); bdSide(); bdTick();
-  $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bdCommit(); const P = bdPreset(k); bd.B.nodes = P.nodes; bd.B.edges = P.edges; bd.B.rps = P.rps; bd.B.reads = P.reads; bd.B.rpsBase = P.rps; bd.esel = null; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
+  if(bd.ch) chBind(); else chTabsBind();
+  if(!bd.ch) $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bdCommit(); const P = bdPreset(k); bd.B.nodes = P.nodes; bd.B.edges = P.edges; bd.B.rps = P.rps; bd.B.reads = P.reads; bd.B.rpsBase = P.rps; bd.esel = null; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
   bdEditBind(); bdToolsBind();
   $('#bd-review').onclick = ()=> bdReview();
   box.querySelectorAll('[data-add]').forEach(b=>{
@@ -13370,7 +13477,7 @@ function bdMount(){
   if(bd.M) Rig.paint(bd.R, bd.M);
 }
 /* redraw after the layout changed: the Rig redraws parts and wires, then the editor adds its handles back */
-function bdRedraw(){ const R = bd.R; if(!R) return; R.o.nodes = bd.B.nodes; R.o.edges = bd.B.edges; if(R.hover && !bd.B.nodes.some(n=> n.id===R.hover)) Rig.tipHide(R); Rig.draw(R); bdDecorate(); bdDragBind(); bdMarkSel(); }
+function bdRedraw(){ const R = bd.R; if(!R) return; if(bd.chPlay) chPlayStop(); R.o.nodes = bd.B.nodes; R.o.edges = bd.B.edges; if(R.hover && !bd.B.nodes.some(n=> n.id===R.hover)) Rig.tipHide(R); Rig.draw(R); bdDecorate(); bdDragBind(); bdMarkSel(); }
 function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel || bd.multi.includes(g.dataset.id))); bdEdgeMark(); }
 function bdDragBind(){
   const R = bd.R;
@@ -13483,14 +13590,17 @@ function bdRedrawSoon(){ clearTimeout(bdRT); bdRT = setTimeout(()=>{ if(bd.R){ b
 function bdControls(){
   const box = $('#bd-traffic'), B = bd.B; if(!box) return;
   const lg = v=> Math.round(Math.log10(v)*100), un = x=> Math.round(Math.pow(10, x/100)/100)*100;
+  if(bd.ch) B.reads = bd.ch.traffic.reads;
   box.innerHTML = `<label class="bd-f bd-rps"><span>Traffic<b id="bd-rps-v">${rigFmt.rps(B.rps)}/s</b></span><input type="range" id="bd-rps" min="${lg(100)}" max="${lg(200000)}" value="${lg(B.rps)}" ${bd.scen ? 'disabled' : ''}></label>
-    <div class="bd-f"><span id="bd-rd-l">Reads</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-rd-l">${[[.5,'50%'],[.9,'90%'],[.99,'99%']].map(([v, l])=> `<button type="button" role="radio" data-reads="${v}" aria-checked="${B.reads===v}" aria-selected="${B.reads===v}">${l}</button>`).join('')}</div></div>
-    <div class="bd-scen"><span>Scenario</span>${Object.entries(BD_SCENARIOS).map(([k, S])=> `<button type="button" class="btn sm${bd.scen===k ? ' on' : ''}" data-scen="${k}" title="${esc(S.line)}">${esc(S.name)}</button>`).join('')}${bd.scen ? '<button type="button" class="btn sm" id="bd-stop">Stop</button>' : ''}</div>
-    <div class="bd-scenbar" id="bd-scenbar" ${bd.scen ? '' : 'hidden'}></div>`;
+    ${bd.ch ? `<div class="bd-f"><span id="ch-tr-l">Challenge traffic</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="ch-tr-l">${[['rps','Normal'],['peak','Peak'],['spike','Spike']].map(([k, l])=> `<button type="button" role="radio" data-chrps="${bd.ch.traffic[k]}" aria-checked="${B.rps===bd.ch.traffic[k]}" aria-selected="${B.rps===bd.ch.traffic[k]}">${l} ${rigFmt.rps(bd.ch.traffic[k])}</button>`).join('')}</div></div><div class="bd-f"><span>Reads</span><b class="ch-fixed">${Math.round(B.reads*100)}% <em>set by the challenge</em></b></div>` : `<div class="bd-f"><span id="bd-rd-l">Reads</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-rd-l">${[[.5,'50%'],[.9,'90%'],[.99,'99%']].map(([v, l])=> `<button type="button" role="radio" data-reads="${v}" aria-checked="${B.reads===v}" aria-selected="${B.reads===v}">${l}</button>`).join('')}</div></div>`}
+    <div class="bd-scen"><span>Scenario</span>${Object.entries(BD_SCENARIOS).map(([k, S])=> `<button type="button" class="btn sm${bd.scen===k ? ' on' : ''}" data-scen="${k}" title="${esc(S.line)}">${esc(S.name)}</button>`).join('')}${bd.scen || bd.chPlay ? '<button type="button" class="btn sm" id="bd-stop">Stop</button>' : ''}</div>
+    <div class="bd-scenbar" id="bd-scenbar" ${bd.scen || bd.chPlay ? '' : 'hidden'}></div>`;
   $('#bd-rps').oninput = e=>{ B.rps = B.rpsBase = Math.max(100, un(+e.target.value)); $('#bd-rps-v').textContent = rigFmt.rps(B.rps) + '/s'; bdSave(); };
   box.querySelectorAll('[data-reads]').forEach(b=> b.onclick = ()=>{ B.reads = +b.dataset.reads; bdSave(); bdControls(); });
-  box.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=>{ const S0 = bd.scen && BD_SCENARIOS[bd.scen]; if(S0 && S0.end) S0.end(B); bd.scen = b.dataset.scen; bd.t = 0; bd.hist = []; B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.depth = 0; }); bdControls(); });
-  const st = $('#bd-stop'); if(st) st.onclick = ()=>{ const S = BD_SCENARIOS[bd.scen]; if(S.end) S.end(B); bd.scen = null; B.rps = B.rpsBase; bdControls(); };
+  box.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=>{ if(bd.chPlay) chPlayStop(true); const S0 = bd.scen && BD_SCENARIOS[bd.scen]; if(S0 && S0.end) S0.end(B); bd.scen = b.dataset.scen; bd.t = 0; bd.hist = []; B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.depth = 0; }); bdControls(); });
+  box.querySelectorAll('[data-chrps]').forEach(b=> b.onclick = ()=>{ B.rps = B.rpsBase = +b.dataset.chrps; bdSave(); bdControls(); });
+  const st = $('#bd-stop'); if(st && bd.chPlay){ st.onclick = ()=>{ chPlayStop(); bdTick(); }; return; }
+  if(st) st.onclick = ()=>{ const S = BD_SCENARIOS[bd.scen]; if(S.end) S.end(B); bd.scen = null; B.rps = B.rpsBase; bdControls(); };
   if(bd.scen) bdScenBar();
 }
 function bdScenBar(){ const el = $('#bd-scenbar'), S = BD_SCENARIOS[bd.scen]; if(!el || !S) return; el.hidden = false; el.innerHTML = `<b>${esc(S.name)}</b><span>${esc(S.line)}</span><i style="--w:${Math.min(100, bd.t/S.secs*100).toFixed(1)}%"></i><em>${Math.floor(bd.t)} s of ${S.secs} s · ${rigFmt.rps(bd.B.rps)}/s</em>`; }
@@ -13532,6 +13642,7 @@ function bdReview(){
   B.nodes.filter(n=> n.kind!=='client' && !fed.has(n.id)).forEach(n=> out.push(['warn', `${nm(n)} gets no traffic`, 'Nothing sends requests to it, so it costs money and does nothing. Connect it or remove it.']));
   const users = B.nodes.find(n=> n.kind==='client');
   if(!B.edges.some(e=> e[0]===users.id)) out.push(['bad', 'Users are not connected', 'Connect Users to the first part requests reach, such as a CDN, load balancer or API gateway.']);
+  B.nodes.filter(n=> n.kind!=='client' && (M.node[n.id].lost || 0) > .5).forEach(n=> out.push(['bad', `${nm(n)} has nothing behind it`, `A ${RIG_KINDS[n.kind].name.toLowerCase()} only passes requests on. About ${rigFmt.rps(M.node[n.id].lost)} a second stop here and nobody answers them. Wire it to the part that does the work.`]));
   B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && n.kind!=='monitor' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
     out.push(['warn', `${nm(n)} is a single point of failure`, n.kind==='sql' ? 'One database with no replica: if it dies, every write and read fails until it is restored. Add a read replica so one can be promoted.' : `Only one instance. If it dies, everything behind it is cut off. Run at least two${n.kind==='lb' ? ' (managed load balancers do this for you)' : ''}.`]));
   B.nodes.filter(n=> n.kind!=='client').forEach(n=>{ const u = M.node[n.id].util || 0;
@@ -13553,6 +13664,8 @@ PAGES.build = {
   render: renderBuild,
   stop: bdStop,
   home(){ renderBuild(); },
+  route(){ return bd.view==='lib' ? '/challenges' : bd.ch ? '/c/' + bd.ch.id : ''; },
+  open(sub){ chRoute(sub); },
   search(add){ add('Architecture playground', 'System design · build a system and send it traffic', ()=> setMode('build')); },
 };
 window.LR_BUILD = { state: bd, solve: bdSolve, presets: BD_PRESETS, scenarios: BD_SCENARIOS, review: bdReview, add: bdAdd, link: bdLink, unlink: bdUnlink, canLink: bdCanLink, undo: bdUndo, redo: bdRedo, remove: bdRemove, duplicate: bdDuplicate, reverse: bdReverse };
@@ -14233,6 +14346,489 @@ function bdExportPng(){
   img.src = url;
 }
 Object.assign(window.LR_BUILD, {selectMany:bdSelectMany, removeMany:bdRemoveMany, duplicateMany:bdDuplicateMany, align:bdAlign, tidy:bdTidy, reset:bdReset, saveAs:bdSaveAs, saved:bdSaved, open:bdOpenDesign, check:bdCheckDesign, svg:bdSvgString});
+
+/* generated by build.py from content/design/challenges/: do not edit here */
+const CH_DATA = [{"id":"url-shortener","title":"Design a URL shortening service","level":"easy","order":1,"minutes":35,"experience":["entry","mid"],"topics":["Read-heavy APIs","Caching","Key-value data"],"concepts":["load balancing","caching","replication","unique ids"],"lessons":["problem:url-shortener","concept:caching"],"brief":"People paste a long link and get a short one, like sho.rt/x7Kp2. Anyone who opens the short link is sent to the long one with an HTTP redirect. Marketing campaigns put these links on posters and in emails, so one link can be opened millions of times in an hour while new links are created far less often. Design the service behind it.","functional":["Create a short link for a long URL and return it in the response.","Opening a short link redirects to the original URL.","A short link keeps working for years once created."],"nonfunctional":["Redirects feel instant: p95 under 150 ms including the trip over the internet.","Redirects keep working when an app server dies, and through the daily peak.","Every new link is stored durably before the service answers.","The database must keep headroom at the peak (under 70% busy), because it is the hardest part to grow."],"limits":"The simulator checks capacity, latency, availability, routing and cost. It does not generate the short codes themselves, so collisions and code length are left to the interview questions and the reference.","hints":["Start from the numbers: 4,000 requests a second, 99% of them redirects. Which part would see all of those reads if nothing stood in front of it?","A redirect looks up one short code and returns one URL. That answer never changes, so it can be kept in memory and reused.","Put a cache between the app servers and the database, and give the app tier enough instances that losing one still leaves room for the peak of 12,000 a second.","One database primary is a single point of failure. A read replica lets reads continue and gives a standby to promote."],"traffic":{"rps":4000,"peak":12000,"spike":20000,"reads":0.99,"storage":"About 100 million new links a year at roughly 500 bytes each: about 50 GB a year, 250 GB over five years.","p95":150,"p99":400,"availability":"99.9% for redirects","budget":3000},"check":[{"id":"fast","label":"Redirects answer in 150 ms or less at p95 under normal traffic","scen":"normal","metric":"p95","op":"<=","value":150,"fix":"Find the busiest part on the redirect path: waiting time grows quickly past 80% busy. Keep hot links in memory so most redirects skip the database."},{"id":"normal-avail","label":"99.9% of requests succeed under normal traffic","scen":"normal","metric":"avail","op":">=","value":99.9,"fix":"Some part on the path is dropping requests. Check the per-part bars for anything over 100%."},{"id":"peak-avail","label":"99.5% of requests succeed at the 12,000 a second peak","scen":"peak","metric":"avail","op":">=","value":99.5,"fix":"Size every tier for the peak, not the average. App servers handle about 1,200 a second each in this model."},{"id":"peak-db","label":"The database stays under 70% busy at the peak","scen":"peak","metric":"util:sql","op":"<=","value":0.7,"fix":"Reads dominate. Answer them from a cache, or spread them over read replicas, so the primary keeps headroom."},{"id":"stored","label":"Every new link is stored in a database before the answer","scen":"normal","metric":"writes_stored","op":">=","value":0.999,"fix":"Make sure the app servers have a wire to a database. Writes that only reach a cache are lost when it restarts."},{"id":"app-fail","label":"99.9% of requests still succeed when an app server dies","scen":"appfail","metric":"avail","op":">=","value":99.9,"fix":"Losing one instance must leave enough capacity. Run more than one app server, with spare room."},{"id":"budget","label":"Costs no more than $3,000 a month","scen":"normal","metric":"cost","op":"<=","value":3000,"fix":"Look for idle parts: many instances at low utilisation cost money and add nothing."}],"reference":{"summary":"A load balancer spreads redirects over a small pool of stateless app servers. A Redis cache answers about 95% of lookups from memory; misses and every new link go to Postgres, which has a read replica as a standby.","nodes":[{"id":"users","kind":"client","x":90,"y":280,"label":"Users"},{"id":"lb","kind":"lb","x":260,"y":280,"n":2},{"id":"app","kind":"app","x":450,"y":280,"n":14},{"id":"cache","kind":"cache","x":650,"y":170,"hit":0.95},{"id":"db","kind":"sql","x":850,"y":280,"replicas":1}],"edges":[["users","lb"],["lb","app"],["app","cache"],["cache","db"],["app","db"]],"decisions":["Cache first: redirects are 99% of traffic and a link's target never changes, so a cache entry never goes stale. At a 95% hit rate the database sees about 600 reads a second at the peak instead of 12,000.","Stateless app servers behind a load balancer: any server can answer any redirect, so adding or losing one changes capacity, not correctness. Fourteen instances carry the 12,000 a second peak with one to spare.","Writes go straight to Postgres: a new link must survive a restart before the user gets it back. At about 40 a second, one primary has plenty of room.","A read replica: if the primary dies, the replica is promoted, and meanwhile the cache keeps answering most redirects."],"tradeoffs":["A 301 (permanent) redirect lets browsers cache the answer and cuts load further, but you lose click counts. A 302 keeps every click visible to you.","Generating codes from a counter is simple and collision-free but predictable; random codes need a collision check on insert.","A key-value store would scale writes further, but at 40 writes a second Postgres is simpler and gives you unique constraints for free."],"flow":[{"node":"users","say":"A phone opens sho.rt/x7Kp2."},{"node":"lb","say":"The load balancer picks a healthy app server."},{"node":"app","say":"The app server asks the cache for code x7Kp2."},{"node":"cache","say":"Hit: the long URL is in memory (0.8 ms). On a miss the cache falls through to Postgres."},{"node":"db","say":"Only misses and new links reach Postgres."},{"node":"users","say":"The app answers 302 with the long URL; the browser follows it."}]},"alt":[{"name":"Read replicas instead of a cache","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":260,"y":280,"n":2},{"id":"app","kind":"app","x":450,"y":280,"n":14},{"id":"db","kind":"sql","x":700,"y":280,"replicas":4}],"edges":[["users","lb"],["lb","app"],["app","db"]]}],"bad":[{"name":"One app server and one database","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"app","kind":"app","x":400,"y":280},{"id":"db","kind":"sql","x":700,"y":280}],"edges":[["users","app"],["app","db"]]},{"name":"Cache with no database behind it","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":260,"y":280,"n":2},{"id":"app","kind":"app","x":450,"y":280,"n":14},{"id":"cache","kind":"cache","x":700,"y":280,"n":2}],"edges":[["users","lb"],["lb","app"],["app","cache"]]}]},{"id":"text-sharing","title":"Design a text-sharing service","level":"easy","order":2,"minutes":35,"experience":["entry","mid"],"topics":["Read-heavy APIs","Object storage","Caching"],"concepts":["object storage","cdn","caching","load balancing"],"lessons":["concept:object-storage"],"brief":"Developers paste a log file, a stack trace or a config snippet and get a link to share with a colleague. A paste can be up to 10 MB, most are read a handful of times, and a few go viral when someone posts the link in a big chat channel. Pastes can expire. Design the service that stores pastes and serves them back.","functional":["Create a paste (up to 10 MB of text) and get a short link back.","Open a link to read the paste.","A paste can have an expiry time, after which it is gone."],"nonfunctional":["Reading a paste takes 200 ms or less at p95.","Paste bodies live in object storage; only small metadata goes in the database, which keeps it small and fast.","The service survives a cold start of its caches, the loss of an app server, and a database failure with at most a short blip.","Every new paste is stored durably before the link is returned."],"limits":"The simulator does not model payload size: a 10 MB paste costs the same per request as a 1 KB one. Bandwidth and expiry cleanup are discussed in the reference instead.","hints":["Reads are 90% of traffic at 1,500 a second, rising to 5,000 at the peak. Where should a 10 MB body live: a database row, or somewhere built for files?","Object storage holds the bodies cheaply and durably; the database keeps only the key, owner and expiry for each paste.","Popular pastes are read over and over. A cache (or a CDN in front of everything) answers those without touching the database.","After a cache restart every read misses at once. Make sure the database can survive that moment, or that the app tier has room to wait."],"traffic":{"rps":1500,"peak":5000,"spike":8000,"reads":0.9,"storage":"About 1 million pastes a day, averaging 10 KB: about 10 GB a day, 3.6 TB a year, almost all of it in object storage.","p95":200,"p99":500,"availability":"99.9%","budget":2500},"check":[{"id":"fast","label":"Reads answer in 200 ms or less at p95 under normal traffic","scen":"normal","metric":"p95","op":"<=","value":200,"fix":"Look for a part above 80% busy on the read path, and keep popular pastes in a cache."},{"id":"peak-avail","label":"99.5% of requests succeed at the 5,000 a second peak","scen":"peak","metric":"avail","op":">=","value":99.5,"fix":"Size the app tier and the database for 5,000 a second, not 1,500."},{"id":"bodies","label":"Paste bodies are read from object storage","scen":"normal","metric":"reach:blob","op":">=","value":1,"fix":"Wire the app servers to object storage. In this model about 5% of app reads fetch a body from it."},{"id":"stored","label":"Every new paste is stored durably","scen":"normal","metric":"writes_stored","op":">=","value":0.999,"fix":"Writes have to reach a database or object storage. A cache alone loses them on restart."},{"id":"cold","label":"99% of requests succeed while caches warm up from empty","scen":"cold","metric":"avail","op":">=","value":99,"fix":"When the cache is empty, every read reaches the database at once. Give the database room (replicas) for that moment."},{"id":"db-fail","label":"85% of requests succeed across a database failure","scen":"dbfail","metric":"avail","op":">=","value":85,"fix":"A lone database primary takes every write and every cache miss down with it. Add a replica to promote, or use a store that keeps working when one node dies."},{"id":"app-fail","label":"99.9% of requests succeed when an app server dies","scen":"appfail","metric":"avail","op":">=","value":99.9,"fix":"Run enough app servers that losing one still carries the traffic."},{"id":"budget","label":"Costs no more than $2,500 a month","scen":"normal","metric":"cost","op":"<=","value":2500,"fix":"Remove idle instances; object storage is cheap, databases are not."}],"reference":{"summary":"Stateless app servers behind a load balancer. Paste bodies go to object storage; Postgres keeps the small metadata row. Redis answers popular pastes, and a read replica covers both the cold-cache moment and a primary failure.","nodes":[{"id":"users","kind":"client","x":90,"y":280,"label":"Users"},{"id":"lb","kind":"lb","x":250,"y":280,"n":2},{"id":"app","kind":"app","x":430,"y":280,"n":6},{"id":"cache","kind":"cache","x":640,"y":150,"hit":0.85},{"id":"db","kind":"sql","x":850,"y":280,"replicas":1},{"id":"s3","kind":"blob","x":640,"y":430}],"edges":[["users","lb"],["lb","app"],["app","cache"],["cache","db"],["app","db"],["app","s3"]],"decisions":["Bodies in object storage: a 10 MB row would bloat the database, its backups and its cache. Object storage is built for large immutable blobs and costs a fraction per gigabyte.","Metadata in Postgres: key, owner, created and expiry time fit in a small row, and an index on expiry makes cleanup a cheap range scan.","Redis for hot pastes: a paste never changes after creation, so cached copies never go stale until it expires.","A read replica: during a cold cache every read misses at once; the replica doubles read capacity for that moment and is the standby if the primary fails."],"tradeoffs":["Serving bodies through a CDN with signed URLs would take even more load off the app tier, at the cost of making expiry less immediate (the CDN may hold a copy until its TTL ends).","Compressing bodies before storing them saves storage and bandwidth but costs CPU on every write."],"flow":[{"node":"users","say":"A browser opens paste.example/abc123."},{"node":"lb","say":"The load balancer picks an app server."},{"node":"app","say":"The app server looks up abc123's metadata (owner, expiry, where the body is)."},{"node":"cache","say":"Hot pastes are answered from memory; misses fall through to Postgres."},{"node":"s3","say":"The body is fetched from object storage (for pastes not already cached)."},{"node":"users","say":"The page renders the paste."}]},"alt":[{"name":"A NoSQL cluster for metadata, no cache","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":250,"y":280},{"id":"app","kind":"app","x":430,"y":280,"n":6},{"id":"kv","kind":"nosql","x":700,"y":200,"n":3},{"id":"s3","kind":"blob","x":700,"y":400}],"edges":[["users","lb"],["lb","app"],["app","kv"],["app","s3"]]}],"bad":[{"name":"Everything in the database","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":250,"y":280},{"id":"app","kind":"app","x":430,"y":280,"n":6},{"id":"db","kind":"sql","x":700,"y":280,"replicas":1}],"edges":[["users","lb"],["lb","app"],["app","db"]]},{"name":"A cache in front of a lone database","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":250,"y":280},{"id":"app","kind":"app","x":430,"y":280,"n":6},{"id":"cache","kind":"cache","x":640,"y":150},{"id":"db","kind":"sql","x":850,"y":280},{"id":"s3","kind":"blob","x":640,"y":430}],"edges":[["users","lb"],["lb","app"],["app","cache"],["cache","db"],["app","db"],["app","s3"]]}]},{"id":"rate-limiter","title":"Design a basic rate limiter","level":"easy","order":3,"minutes":30,"experience":["entry","mid"],"topics":["API protection","Overload control"],"concepts":["rate limiting","load balancing","caching"],"lessons":["problem:rate-limiter","concept:rate-limiting"],"brief":"A public API serves about 3,000 requests a second from paying customers. Last month a misbehaving client looped on an endpoint and sent 40,000 requests a second for half a minute; the app servers and the database fell over and every customer saw errors. Put a limit in front of the API so a surge is turned away quickly while normal traffic is never rejected.","functional":["Requests within the allowance pass through to the API.","Requests beyond the allowance get an immediate 429 Too Many Requests instead of queueing.","The allowance can be changed without redeploying the API."],"nonfunctional":["Normal traffic is never limited: 99.9% of requests succeed at 3,000 a second.","During a 40,000 a second surge, the app servers and the database never run past their capacity.","Requests that are let through during the surge still answer in 250 ms or less at p95.","Every request to the app servers passes the limiter first.","The limiter is not a single point of failure."],"limits":"The model treats all clients as one stream, so it checks the total allowance, not per-client fairness. Per-key buckets, Redis counters and sliding windows are covered in the reference and the interview questions.","hints":["The API needs room for 3,000 a second plus some headroom. What happens to anything above what you allow?","Add a Rate limiter in front of the load balancer and set its allowance per instance. Two instances avoid a single point of failure; the total is the sum.","Pick an allowance above normal traffic (so nothing is rejected on a normal day) and below what the app tier and the database can carry.","Count the app servers you need for the allowance, not for the surge: anything above the allowance never reaches them."],"traffic":{"rps":3000,"peak":4500,"spike":40000,"reads":0.8,"storage":"Not the focus: the API's own data. Rate-limit counters are tiny (one counter per client per window).","p95":250,"p99":600,"availability":"99.9% for traffic within the allowance","budget":2000},"check":[{"id":"normal-avail","label":"Normal traffic is never rejected: 99.9% succeed at 3,000 a second","scen":"normal","metric":"avail","op":">=","value":99.9,"fix":"Your allowance is too tight, or a tier is undersized. The total allowance is the per-instance number times the instances."},{"id":"peak-avail","label":"The daily peak of 4,500 a second also gets through","scen":"peak","metric":"avail","op":">=","value":99.9,"fix":"Leave headroom above normal traffic in the allowance: real traffic has daily peaks."},{"id":"guarded","label":"Every request to the app servers passes a rate limiter","scen":"normal","metric":"guarded","op":">=","value":0.999,"fix":"Route all traffic through a Rate limiter before the load balancer or app servers."},{"id":"spike-app","label":"During the 40,000 a second surge the app servers stay at or under 100%","scen":"spike","metric":"util:app","op":"<=","value":1.0,"fix":"The allowance lets more through than the app tier can serve. Lower it, or add app servers to match it."},{"id":"spike-db","label":"During the surge the database stays under 85% busy","scen":"spike","metric":"util:sql","op":"<=","value":0.85,"fix":"Whatever the limiter lets through also reaches the database. Size the allowance for what the database can take."},{"id":"spike-fast","label":"Requests let through during the surge answer in 250 ms or less at p95","scen":"spike","metric":"p95","op":"<=","value":250,"fix":"If the backend runs near 100%, queueing makes every accepted request slow. Leave headroom below its capacity."},{"id":"budget","label":"Costs no more than $2,000 a month","scen":"normal","metric":"cost","op":"<=","value":2000,"fix":"Absorbing a 40,000 a second surge with servers is expensive. Turning it away is nearly free."}],"reference":{"summary":"Two rate limiter instances in front of the load balancer allow 2,750 a second each (5,500 in total): above the 4,500 peak, below what six app servers and the database can carry. Everything beyond that gets a 429 in under a millisecond.","nodes":[{"id":"users","kind":"client","x":90,"y":280,"label":"Clients"},{"id":"rl","kind":"ratelimit","x":250,"y":280,"n":2,"cap":2750},{"id":"lb","kind":"lb","x":410,"y":280},{"id":"app","kind":"app","x":580,"y":280,"n":6},{"id":"cache","kind":"cache","x":770,"y":160},{"id":"db","kind":"sql","x":900,"y":300,"replicas":1}],"edges":[["users","rl"],["rl","lb"],["lb","app"],["app","cache"],["cache","db"],["app","db"]],"decisions":["Limit at the edge: the cheapest request to handle is one that never reaches your servers. A rejection costs 0.3 ms here; serving it would cost an app server 12 ms.","Allowance between peak and capacity: 5,500 a second is above the 4,500 peak, so normal days see no 429s, and below the roughly 6,600 a second the app tier can take.","Two limiter instances: one would be a single point of failure in front of the whole API.","Size the backend for the allowance, not the surge: six app servers instead of forty."],"tradeoffs":["A token bucket allows short bursts up to the bucket size; a sliding window is stricter but needs more memory per client.","Counting in a shared Redis keeps the limit exact across limiter instances, at the cost of a network hop per request; local counters are faster but each instance only sees its own share.","Returning 429 with a Retry-After header tells well-behaved clients when to come back, which smooths the next wave."],"flow":[{"node":"users","say":"A client sends GET /v1/orders."},{"node":"rl","say":"The limiter checks this second's count. Under the allowance: pass. Over: answer 429 at once."},{"node":"lb","say":"Accepted requests go to a healthy app server."},{"node":"app","say":"The app server reads from the cache first."},{"node":"db","say":"Misses and writes reach Postgres, which never sees more than the allowance."}]},"alt":[{"name":"Limiter after the load balancer","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":250,"y":280},{"id":"rl","kind":"ratelimit","x":410,"y":280,"n":2,"cap":2500},{"id":"app","kind":"app","x":580,"y":280,"n":6},{"id":"db","kind":"sql","x":800,"y":280,"replicas":1}],"edges":[["users","lb"],["lb","rl"],["rl","app"],["app","db"]]}],"bad":[{"name":"No limiter, just more servers","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":250,"y":280},{"id":"app","kind":"app","x":480,"y":280,"n":40},{"id":"cache","kind":"cache","x":700,"y":160},{"id":"db","kind":"sql","x":850,"y":300,"replicas":3}],"edges":[["users","lb"],["lb","app"],["app","cache"],["cache","db"],["app","db"]]},{"name":"Allowance too tight","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"rl","kind":"ratelimit","x":250,"y":280,"n":2,"cap":1250},{"id":"lb","kind":"lb","x":410,"y":280},{"id":"app","kind":"app","x":580,"y":280,"n":6},{"id":"db","kind":"sql","x":800,"y":280,"replicas":1}],"edges":[["users","rl"],["rl","lb"],["lb","app"],["app","db"]]}]},{"id":"notifications-basic","title":"Design a basic notification service","level":"easy","order":4,"minutes":35,"experience":["entry","mid"],"topics":["Asynchronous processing","Queues"],"concepts":["queues","workers","load balancing"],"lessons":["problem:notifications","concept:queues"],"brief":"Other teams call one API to notify a user: \"your order shipped\", \"someone replied to you\". The API must answer fast, because callers are in the middle of their own requests, but actually delivering a message means calling slow email and push providers. When a big announcement goes out, send requests jump fourfold for half a minute. Design the service so callers are never kept waiting and every notification is eventually delivered.","functional":["Accept a send request (user, channel, message) and answer 202 Accepted at once.","Deliver each notification through the right provider (email or push) in the background.","Record what was sent so a user's notification history can be read back."],"nonfunctional":["The send API answers in 120 ms or less at p95; callers never wait for delivery.","Every send request is queued before the API answers, and every one is eventually stored as sent.","A fourfold burst is absorbed: the API keeps answering, and the backlog clears within two minutes after the burst.","If delivery slows down for half a minute, the backlog it builds clears within two minutes."],"limits":"Provider calls are modelled as the worker's time per job (40 ms). Retries with backoff, per-user preferences and deduplication are covered in the reference, not simulated.","hints":["70% of the 2,000 requests a second are sends. If the API called the email provider before answering, how long would callers wait?","Put a queue between the API and the work. The API's job is done once the job is safely in the queue.","Workers drain the queue: each one handles about 300 jobs a second here. How many do you need for 1,400 sends a second, and how fast will they clear a backlog?","Workers record each delivery in the database; the API reads history from it too."],"traffic":{"rps":2000,"peak":3000,"spike":8000,"reads":0.3,"storage":"About 120 million notifications a day at 300 bytes: about 36 GB a day of history, kept for 90 days.","p95":120,"p99":300,"availability":"99.9% for the send API","budget":3000},"check":[{"id":"fast","label":"The send API answers in 120 ms or less at p95","scen":"normal","metric":"p95","op":"<=","value":120,"fix":"If sends wait for delivery, every caller waits for the slowest part. Answer once the job is queued."},{"id":"queued","label":"Every send request goes through a queue","scen":"normal","metric":"writes_queued","op":">=","value":0.99,"fix":"Wire the API servers to a message queue (or a Kafka log) so sends become jobs."},{"id":"stored","label":"Every notification is eventually stored as sent","scen":"normal","metric":"writes_stored","op":">=","value":0.99,"fix":"Workers need a wire to the database, and enough of them to keep up with the queue."},{"id":"spike-avail","label":"During a fourfold burst 99.5% of API calls still succeed","scen":"spike","metric":"avail","op":">=","value":99.5,"fix":"The API tier itself must carry 8,000 a second; the queue absorbs the rest of the work."},{"id":"spike-drain","label":"The backlog left by the burst clears within 2 minutes","scen":"spike","metric":"drain_s","op":"<=","value":120,"fix":"Workers need spare capacity beyond the normal rate, or the backlog clears slowly. Add workers."},{"id":"slow-drain","label":"A 30-second delivery slowdown leaves a backlog that clears within 2 minutes","scen":"backlog","metric":"drain_s","op":"<=","value":120,"fix":"At half speed the workers fall behind; afterwards only their spare capacity clears the pile. Add workers."},{"id":"budget","label":"Costs no more than $3,000 a month","scen":"normal","metric":"cost","op":"<=","value":3000,"fix":"Count what each tier really needs at the peak and burst; idle workers cost money."}],"reference":{"summary":"The API tier writes each send request to a queue and answers 202 at once. Eight workers take jobs, call the provider and record the result in Postgres. History reads go from the API to Postgres.","nodes":[{"id":"users","kind":"client","x":90,"y":280,"label":"Calling services"},{"id":"lb","kind":"lb","x":240,"y":280},{"id":"app","kind":"app","x":400,"y":280,"n":9},{"id":"q","kind":"queue","x":590,"y":170},{"id":"wk","kind":"worker","x":760,"y":170,"n":8},{"id":"db","kind":"sql","x":880,"y":380,"replicas":1}],"edges":[["users","lb"],["lb","app"],["app","q"],["q","wk"],["wk","db"],["app","db"]],"decisions":["Answer after enqueue: the caller's latency is the API plus one queue write (about 70 ms here), however slow the providers are.","Workers sized with headroom: 1,400 sends a second need five workers; eight leave about 1,000 a second spare, which is what clears a backlog.","The queue absorbs bursts: during the 8,000 a second burst, sends arrive at 5,600 a second and pile up; the workers clear them after the burst instead of the API failing.","Postgres for history: one row per delivery, written by workers, read by the API."],"tradeoffs":["A Kafka log instead of a queue keeps every event for replay and lets several consumers (email, push, analytics) read the same stream, at a higher fixed cost.","Separate queues per channel stop a slow email provider from delaying push notifications.","At-least-once delivery means a worker crash can resend a message; an idempotency key per notification lets the worker skip duplicates."],"flow":[{"node":"users","say":"The order service calls POST /notify for user 42."},{"node":"app","say":"The API validates it and puts a job on the queue."},{"node":"q","say":"The job waits here; the API has already answered 202 Accepted."},{"node":"wk","say":"A worker takes the job and calls the push provider (about 40 ms)."},{"node":"db","say":"The worker records the delivery so it shows in the user's history."}]},"alt":[{"name":"A Kafka log instead of a queue","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":240,"y":280},{"id":"app","kind":"app","x":400,"y":280,"n":9},{"id":"k","kind":"kafka","x":590,"y":170},{"id":"wk","kind":"worker","x":760,"y":170,"n":8},{"id":"db","kind":"nosql","x":880,"y":380,"n":3}],"edges":[["users","lb"],["lb","app"],["app","k"],["k","wk"],["wk","db"],["app","db"]]}],"bad":[{"name":"Deliver inside the request","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":240,"y":280},{"id":"app","kind":"app","x":400,"y":280,"n":9},{"id":"wk","kind":"worker","x":600,"y":280,"n":8},{"id":"db","kind":"sql","x":800,"y":280,"replicas":1}],"edges":[["users","lb"],["lb","app"],["app","wk"],["wk","db"]]},{"name":"Too few workers","nodes":[{"id":"users","kind":"client","x":90,"y":280},{"id":"lb","kind":"lb","x":240,"y":280},{"id":"app","kind":"app","x":400,"y":280,"n":9},{"id":"q","kind":"queue","x":590,"y":170},{"id":"wk","kind":"worker","x":760,"y":170,"n":5},{"id":"db","kind":"sql","x":880,"y":380,"replicas":1}],"edges":[["users","lb"],["lb","app"],["app","q"],["q","wk"],["wk","db"],["app","db"]]}]},{"id":"scalable-web-app","title":"Design a scalable web application","level":"easy","order":5,"minutes":40,"experience":["entry","mid"],"topics":["Scaling basics","High availability"],"concepts":["load balancing","cdn","caching","replication","availability zones"],"lessons":["concept:scaling","concept:load-balancing","concept:fault-tolerance"],"brief":"A small online magazine is moving off a single server. It serves 5,000 requests a second on a normal day and three times that when a story goes viral. Pages, images and scripts are mostly the same for everyone; comments and accounts are written to a database. The owners want it to keep running when a server, the database primary or a whole data-centre zone fails. Design the production setup.","functional":["Serve pages, images and scripts to readers.","Let signed-in readers post comments and update their profile."],"nonfunctional":["Pages load in 200 ms or less at p95 on a normal day.","A viral story (15,000 a second) is served without errors.","Losing an app server goes unnoticed; losing the database primary, or a whole zone with it, costs at most a 15-second blip for writes and cache misses."],"limits":"Zones are modelled as instances spread round-robin over three zones. Regional outages are not simulated.","hints":["Most of what readers fetch is the same for everyone. What can answer it before it reaches your servers at all?","Every tier needs more than one instance, spread so that one zone going down leaves enough behind. A group of n loses ⌈n÷3⌉ in a zone failure.","A cache with one instance is a single point of failure too: if it dies, every read falls on the database at once.","A read replica lets the database fail over in 15 seconds instead of staying down."],"traffic":{"rps":5000,"peak":15000,"spike":20000,"reads":0.9,"storage":"Articles and comments: tens of GB in the database; images in object storage behind the CDN.","p95":200,"p99":500,"availability":"99.9%; a zone failure may cost one database failover","budget":4000},"check":[{"id":"fast","label":"Pages answer in 200 ms or less at p95 on a normal day","scen":"normal","metric":"p95","op":"<=","value":200,"fix":"Something on the page path is near its limit. Serve shared content from a CDN or cache."},{"id":"peak-avail","label":"99.5% of requests succeed at the 15,000 a second viral peak","scen":"peak","metric":"avail","op":">=","value":99.5,"fix":"Size for three times normal traffic, or take most of it off your servers with a CDN."},{"id":"app-fail","label":"99.9% succeed when an app server dies","scen":"appfail","metric":"avail","op":">=","value":99.9,"fix":"Run several app servers so the rest absorb one loss."},{"id":"db-fail","label":"92% succeed across a database primary failure (a 15-second blip, not an outage)","scen":"dbfail","metric":"avail","op":">=","value":92,"fix":"Without a replica the database stays down. Add a read replica so one can be promoted, and a cache so most reads never need the database."},{"id":"zone","label":"94% succeed through the loss of a whole zone, including the database failover","scen":"zone","metric":"avail","op":">=","value":94,"fix":"Any part with one instance is lost with its zone. Give every tier at least two instances, with room for the third that remains."},{"id":"stored","label":"Comments and profile updates are stored durably","scen":"normal","metric":"writes_stored","op":">=","value":0.999,"fix":"App servers need a wire to the database for writes."},{"id":"budget","label":"Costs no more than $4,000 a month","scen":"normal","metric":"cost","op":"<=","value":4000,"fix":"A CDN answering most reads is far cheaper than app servers for the same traffic."}],"reference":{"summary":"A CDN answers about 70% of requests (pages, images and scripts) at the edge. Behind it, two load balancers, nine app servers, a two-node Redis and Postgres with a read replica, every tier spread over three zones.","nodes":[{"id":"users","kind":"client","x":80,"y":280,"label":"Readers"},{"id":"cdn","kind":"cdn","x":220,"y":280,"hit":0.7},{"id":"lb","kind":"lb","x":370,"y":280,"n":2},{"id":"app","kind":"app","x":530,"y":280,"n":9},{"id":"cache","kind":"cache","x":720,"y":160,"n":2,"hit":0.9},{"id":"db","kind":"sql","x":880,"y":300,"replicas":1}],"edges":[["users","cdn"],["cdn","lb"],["lb","app"],["app","cache"],["cache","db"],["app","db"]],"decisions":["CDN first: most pages and every image are the same for all readers, so the edge answers about 70% of reads before they reach a server, which is what makes a viral story cheap.","Nine app servers in three zones: losing a zone leaves six, enough for the viral peak after the CDN.","Two of everything else: a single load balancer or cache would take the whole site down with its zone.","Postgres with a read replica: on primary failure the replica is promoted in about 15 seconds; the cache keeps most reads working meanwhile."],"tradeoffs":["Longer CDN cache times raise the hit rate but delay corrections to a published article; purging by URL on edit fixes that.","Sticky sessions would make app servers stateful; keeping sessions in Redis or a signed cookie keeps any server able to answer anyone.","A second region would survive a regional outage but doubles the fixed cost and needs cross-region replication."],"flow":[{"node":"users","say":"A reader opens the viral story."},{"node":"cdn","say":"The nearest edge has the page cached and answers in a few milliseconds."},{"node":"lb","say":"A cache miss, or a comment being posted, goes to the origin."},{"node":"app","say":"An app server renders the page or saves the comment."},{"node":"cache","say":"Article data comes from Redis when it is there."},{"node":"db","say":"Comments are written to Postgres; misses are read from it."}]},"alt":[{"name":"No CDN, a bigger app tier","nodes":[{"id":"users","kind":"client","x":80,"y":280},{"id":"lb","kind":"lb","x":240,"y":280,"n":2},{"id":"app","kind":"app","x":430,"y":280,"n":20},{"id":"cache","kind":"cache","x":650,"y":160,"n":3,"hit":0.95},{"id":"db","kind":"sql","x":850,"y":300,"replicas":1}],"edges":[["users","lb"],["lb","app"],["app","cache"],["cache","db"],["app","db"]]}],"bad":[{"name":"Single instances everywhere","nodes":[{"id":"users","kind":"client","x":80,"y":280},{"id":"cdn","kind":"cdn","x":220,"y":280,"hit":0.7},{"id":"lb","kind":"lb","x":370,"y":280},{"id":"app","kind":"app","x":530,"y":280,"n":9},{"id":"cache","kind":"cache","x":720,"y":160},{"id":"db","kind":"sql","x":880,"y":300}],"edges":[["users","cdn"],["cdn","lb"],["lb","app"],["app","cache"],["cache","db"],["app","db"]]}]}];
+
+/* 24c-challenge-engine.js: the evaluation engine for Interview Challenges.
+   It runs the learner's own architecture through a challenge's test scenarios with RigModel (17-rig.js) and
+   measures the outcome. Nothing here looks for particular parts: a check passes when the numbers the model
+   produces for this design meet the target, so different valid architectures pass.
+
+   The model, in one paragraph (shown to learners under "How tests are run"):
+   - Time moves in 1-second steps. Each step sets the traffic and any failure for that second, solves the
+     network with RigModel (capacity per instance, waiting time 1/(1 - utilisation), latency percentiles from
+     2,000 sampled requests, a 2-second timeout), and carries queue backlogs over to the next second.
+   - Availability = requests answered ÷ requests sent, over the whole scenario. Latency checks use the worst
+     second of the scenario. Cost is the monthly list price the model assumes for every instance.
+   - Failure scenarios follow stated rules (see CH_SCEN). Everything is deterministic: the same design always
+     gets the same result. These are teaching estimates, not production guarantees.
+
+   A check: {id, label, scen, metric, op ('<=' | '>='), value, fix}. Metrics:
+     avail (%), p95, p99 (ms, worst second), err (% failed, worst second), cost ($/month),
+     util:<kind> (peak utilisation of the busiest part of that kind, 1 = 100%), depth_max, drain_s
+     (seconds the backlog left at the end would take to clear), writes_stored (share of user writes that reach
+     a database or object storage), writes_queued (share of user writes that pass through a queue or log),
+     reads_cached (share of user reads answered by a cache or CDN), guarded (share of traffic reaching app or
+     web servers that passed a rate limiter), telemetry (share of busy compute parts that report to a metrics
+     collector), reach:<kind> (requests a second arriving at parts of that kind). */
+
+const CH_COMPUTE = ['web', 'app', 'worker'];
+const CH_STORE = ['sql', 'nosql', 'blob'];
+const CH_MANAGED = ['dns', 'cdn', 'blob'];   /* run by the provider across zones: a zone loss does not take them down */
+
+/* scenarios: name, the story in one line, length in seconds, and what each second does to the design */
+const CH_SCEN = {
+  normal:{name:'Normal traffic', secs:10, line:T=> `${rigFmt.rps(T.rps)} requests a second, steady.`, at(t, D, T){ D.rps = T.rps; }},
+  peak:{name:'Peak traffic', secs:10, line:T=> `The daily peak: ${rigFmt.rps(T.peak)} requests a second, steady.`, at(t, D, T){ D.rps = T.peak; }},
+  spike:{name:'Sudden spike', secs:60, line:T=> `Traffic jumps from ${rigFmt.rps(T.rps)} to ${rigFmt.rps(T.spike)} a second in 5 seconds, holds for 30, then falls back.`,
+    at(t, D, T){ D.rps = t < 5 ? T.rps : t < 10 ? T.rps + (T.spike - T.rps)*(t - 5)/5 : t < 40 ? T.spike : T.rps; }},
+  cold:{name:'Cold cache', secs:40, line:T=> `Every cache and CDN restarts empty at ${rigFmt.rps(T.rps)} a second; hit rates climb back as keys return.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(n.kind==='cache' || n.kind==='cdn'){ const h = n._h==null ? (n._h = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit) : n._h; n.hit = h*(1 - Math.exp(-t/8)); } }); }},
+  appfail:{name:'App server failure', secs:20, line:T=> `One instance of every web, app and worker group dies at ${rigFmt.rps(T.rps)} a second. A group of one is gone entirely.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_COMPUTE.includes(n.kind)) n.down = 1; }); }},
+  dbfail:{name:'Database primary failure', secs:40, line:T=> `Every SQL primary dies at 5 s. With a read replica one is promoted 15 s later; without, it stays down. NoSQL clusters of three or more nodes lose one node; smaller ones go down.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{
+      if(n.kind==='sql'){ if(n._r0==null) n._r0 = n.replicas || 0; const back = n._r0 ? 20 : Infinity; n.down = t >= 5 && t < back ? (n.n || 1) : 0; if(t >= back && n.replicas && !n._p){ n._p = 1; n.replicas -= 1; } }
+      if(n.kind==='nosql' && t >= 5) n.down = (n.n || 1) >= 3 ? 1 : (n.n || 1); }); }},
+  zone:{name:'Availability zone failure', secs:40, line:T=> `One of three zones fails at 5 s. Instances are spread round-robin, so a group of n loses ⌈n÷3⌉; a part with one instance is lost. DNS, CDN and object storage are managed across zones. A SQL primary in that zone fails over to a replica after 15 s.`,
+    at(t, D, T){ D.rps = T.rps; if(t < 5) return; D.nodes.forEach(n=>{
+      if(n.kind==='client' || n.kind==='monitor' || CH_MANAGED.includes(n.kind)) return;
+      const k = n.n || 1;
+      if(n.kind==='sql' && n._r0==null) n._r0 = n.replicas || 0;
+      if(n.kind==='sql' && n._r0){ if(t < 20) n.down = k; else { n.down = 0; if(!n._p){ n._p = 1; n.replicas -= 1; } } return; }
+      n.down = Math.ceil(k/3); }); }},
+  backlog:{name:'Queue backlog', secs:90, line:T=> `For 30 seconds every queue consumer runs at half speed (a slow downstream API), at ${rigFmt.rps(T.rps)} a second. Then it recovers.`,
+    at(t, D, T){ D.rps = T.rps; if(t < 5 || t >= 35) return;
+      const cons = new Set(D.edges.filter(([a])=> D.nodes.some(n=> n.id===a && (n.kind==='queue' || n.kind==='kafka'))).map(e=> e[1]));
+      D.nodes.forEach(n=>{ if(cons.has(n.id)) n.cap = (n._cap0 || RIG_KINDS[n.kind].cap)*.5; }); }},
+  slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database and object store takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_STORE.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
+};
+/* scenarios the simulator cannot run yet, said plainly wherever a challenge would want them */
+const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model has no notion of regions or cross-region replication yet. Challenges that need it explain the multi-region design in the reference and the interview questions instead.'};
+
+/* parts that only pass requests on: a request that stops at one of them (nothing wired behind it, or only a
+   metrics collector) never gets an answer. RigModel treats the end of a path as answered, which suits the free
+   playground's picture; a test must not, or an unconnected design would pass. Those requests count as failed and,
+   having no answer, as timed out for the latency percentiles. */
+const CH_PASS = ['client', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit'];
+function chDeadEnds(D, M){
+  const kind = {}; D.nodes.forEach(n=> kind[n.id] = n.kind);
+  let lost = 0;
+  D.nodes.forEach(n=>{ if(!CH_PASS.includes(n.kind)) return;
+    if(D.edges.some(([a, b])=> a===n.id && kind[b] && kind[b]!=='monitor')) return;
+    const r = M.node[n.id], l = Math.max(0, r.offered - r.failed); if(l <= 0) return;
+    r.lost = l; lost += l; });
+  if(!lost || !M.rps) return M;
+  lost = Math.min(lost, M.ok);
+  M.ok -= lost; M.failed += lost; M.errPct = 100*M.failed/M.rps; M.lost = lost;
+  const share = M.failed/M.rps;
+  if(share > .01) M.p99 = Math.max(M.p99, RIG_TIMEOUT);
+  if(share > .05) M.p95 = Math.max(M.p95, RIG_TIMEOUT);
+  if(share > .5) M.p50 = Math.max(M.p50, RIG_TIMEOUT);
+  return M;
+}
+
+/* on a canvas: a part where requests stop unanswered is drawn as dropping them */
+function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach(([id, r])=>{ if(r.lost > .5){ const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(g) g.dataset.state = 'over'; } }); }
+
+function chClone(design){ return {nodes:design.nodes.map(n=> Object.assign({}, n)), edges:design.edges.map(e=> [...e])}; }
+
+/* run one scenario; returns the per-second timeline and the aggregates the checks read */
+function chRun(design, T, scen){
+  const S = CH_SCEN[scen]; if(!S) throw new Error('Unknown scenario ' + scen);
+  const D = chClone(design); D.reads = T.reads;
+  const line = [], q = {};
+  let sent = 0, ok = 0, worstP95 = 0, worstP99 = 0, worstErr = 0, depthMax = 0, last = null; const peakU = {};
+  D.nodes.forEach(n=>{ n._cap0 = n.cap; });
+  for(let t = 0; t < S.secs; t++){
+    D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; });
+    S.at(t, D, T);
+    /* queues carry their backlog into this second; RigModel forwards at most what the consumers can take */
+    D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = q[n.id] || 0; });
+    const M = chDeadEnds(D, RigModel.solve({nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads}));
+    let depth = 0, drain = 0;
+    D.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(qn=>{
+      const r = M.node[qn.id];
+      const cap = D.edges.filter(e=> e[0]===qn.id).map(e=> D.nodes.find(n=> n.id===e[1])).filter(Boolean)
+        .reduce((s, c)=> s + (c.cap || RIG_KINDS[c.kind].cap)*Math.max(0, (c.n || 1) - (c.down || 0)), 0);
+      q[qn.id] = r.held || 0;
+      depth += q[qn.id]; drain += Math.max(0, cap - r.served);
+      r.depth = q[qn.id]; r.drain = cap;
+    });
+    sent += M.rps; ok += M.ok;
+    worstP95 = Math.max(worstP95, M.p95); worstP99 = Math.max(worstP99, M.p99); worstErr = Math.max(worstErr, M.errPct); depthMax = Math.max(depthMax, depth);
+    D.nodes.forEach(n=>{ if(n.kind==='client') return; const u = (n.down || 0) >= (n.n || 1) && M.node[n.id].offered > .5 ? 9 : M.node[n.id].util || 0; if(!(peakU[n.id] >= u)) peakU[n.id] = u; });
+    line.push({t, rps:M.rps, err:M.errPct, p95:M.p95, p99:M.p99, depth});
+    last = {M, depth, drain};
+  }
+  const kindU = {}; D.nodes.forEach(n=>{ if(peakU[n.id]!=null) kindU[n.kind] = Math.max(kindU[n.kind] || 0, peakU[n.id]); });
+  return {scen, line, avail: sent ? 100*ok/sent : 100, p95:worstP95, p99:worstP99, err:worstErr, depth_max:depthMax,
+    drain_s: last.depth > 1 ? (last.drain > 0 ? last.depth/last.drain : Infinity) : 0, cost:last.M.cost, peakU, kindU, M:last.M, D};
+}
+
+/* flow measures, read from one solved model of the design at steady traffic */
+function chFlows(design, T, M){
+  const N = {}; design.nodes.forEach(n=> N[n.id] = n);
+  const userW = M.rps*(1 - T.reads), userR = M.rps*T.reads;
+  const sumAt = (kinds, f)=> design.nodes.filter(n=> kinds.includes(n.kind)).reduce((s, n)=> s + f(M.node[n.id], n), 0);
+  /* writes stored: write traffic served by storage that came straight from compute or through queues and workers */
+  const stored = sumAt(CH_STORE, (r)=> r.writes*(r.offered ? r.served/r.offered : 0));
+  const queued = sumAt(['queue', 'kafka'], (r)=> r.writes);
+  const hits = sumAt(['cache', 'cdn'], (r)=> r.hits || 0);
+  /* guarded: follow the share of traffic that has passed a rate limiter along every wire, in topological order */
+  const kids = {}; design.nodes.forEach(n=> kids[n.id] = []); design.edges.forEach(([a, b])=>{ if(kids[a]) kids[a].push(b); });
+  const order = rigTopo(design.nodes.map(n=> n.id), kids), gIn = {}, inR = {};
+  order.forEach(id=>{ const n = N[id], frac = n.kind==='ratelimit' ? 1 : (inR[id] ? gIn[id]/inR[id] : 0);
+    kids[id].forEach(c=>{ const e = M.edge[id + '>' + c]; if(!e) return; inR[c] = (inR[c] || 0) + e.rate; gIn[c] = (gIn[c] || 0) + e.rate*frac; }); });
+  const front = design.nodes.filter(n=> n.kind==='app' || n.kind==='web');
+  const fIn = front.reduce((s, n)=> s + (inR[n.id] || 0), 0), fG = front.reduce((s, n)=> s + (gIn[n.id] || 0), 0);
+  const busy = design.nodes.filter(n=> CH_COMPUTE.includes(n.kind) && M.node[n.id].offered > .5);
+  const reporting = busy.filter(n=> design.edges.some(([a, b])=> a===n.id && N[b] && N[b].kind==='monitor'));
+  const reach = {}; design.nodes.forEach(n=>{ if(n.kind!=='client') reach[n.kind] = (reach[n.kind] || 0) + M.node[n.id].offered; });
+  return {writes_stored: userW ? Math.min(1, stored/userW) : 1, writes_queued: userW ? Math.min(1, queued/userW) : 1, reads_cached: userR ? Math.min(1, hits/userR) : 0,
+    guarded: fIn ? fG/fIn : 0, telemetry: busy.length ? reporting.length/busy.length : 0, reach};
+}
+
+/* read one metric for a check */
+function chMetric(res, flows, metric){
+  if(metric.startsWith('util:')) return res.kindU[metric.slice(5)] || 0;
+  if(metric.startsWith('reach:')) return flows.reach[metric.slice(6)] || 0;
+  if(metric in flows) return flows[metric];
+  return res[metric];
+}
+const CH_UNITS = {avail:v=> v >= 99.995 ? '100%' : (Math.floor(v*100)/100) + '%', p95:v=> rigFmt.ms(v), p99:v=> rigFmt.ms(v), err:v=> rigFmt.pct(v), cost:v=> rigFmt.usd(v) + '/mo', depth_max:v=> Math.round(v).toLocaleString('en-US') + ' jobs', drain_s:v=> v===Infinity ? 'never' : Math.round(v) + ' s'};
+function chFmt(metric, v){
+  if(CH_UNITS[metric]) return CH_UNITS[metric](v);
+  if(metric.startsWith('util:')) return v >= 9 ? 'down' : Math.round(v*100) + '%';
+  if(metric.startsWith('reach:')) return rigFmt.rps(v) + '/s';
+  return Math.round(v*1000)/10 + '%';
+}
+function chFmtTarget(c){ return `${c.op==='<=' ? '≤' : '≥'} ${chFmt(c.metric, c.value)}`; }
+
+/* evaluate a design against a challenge: every check, the scenarios it ran, and the facts the assessment uses */
+function chScens(C){ return [...new Set(C.check.map(c=> c.scen))]; }
+function chEvaluate(C, design, pre){
+  const T = C.traffic, runs = Object.assign({}, pre), out = [];
+  chScens(C).forEach(s=>{ if(!runs[s]) runs[s] = chRun(design, T, s); });
+  const flowsBy = {};
+  C.check.forEach(c=>{
+    const r = runs[c.scen];
+    const fl = flowsBy[c.scen] || (flowsBy[c.scen] = chFlows(r.D, T, r.M));
+    const v = chMetric(r, fl, c.metric);
+    const pass = c.op==='<=' ? v <= c.value + 1e-9 : v >= c.value - 1e-9;
+    out.push(Object.assign({}, c, {measured:v, pass}));
+  });
+  return {checks:out, runs, passed:out.filter(c=> c.pass).length, total:out.length, ok:out.every(c=> c.pass)};
+}
+
+/* which parts caused trouble in a run: the busiest ones, and where requests were dropped */
+function chBlame(run){
+  const D = run.D, M = run.M;
+  return D.nodes.filter(n=> n.kind!=='monitor').map(n=> ({n, u:n.kind==='client' ? 0 : run.peakU[n.id] || 0, failed:M.node[n.id].failed || 0, lost:M.node[n.id].lost || 0}))
+    .filter(x=> x.u >= .85 || x.failed > .5 || x.lost > .5).sort((a, b)=> b.u - a.u).slice(0, 3);
+}
+window.LR_CH_ENGINE = {deadEnds:chDeadEnds, data:CH_DATA, run:chRun, scens:chScens, evaluate:chEvaluate, flows:chFlows, scen:CH_SCEN, fmt:chFmt, target:chFmtTarget};
+
+/* 24d-challenges.js: Interview Challenges inside the architecture playground.
+   #/build               the free playground (24-build.js)
+   #/build/challenges    the challenge library: progress, filters, one row per challenge
+   #/build/c/<id>        one challenge: the brief, an empty canvas with only Users on it, the tests and, on request,
+                         the reference design with its own measured results and a step-through of its request flow.
+   The learner builds with the same editor as the free playground. "Run the tests" sends their design through the
+   challenge's scenarios with the engine in 24c-challenge-engine.js; nothing here looks for particular parts.
+   Storage (synced, in the progress file): lr.build.ch.<id>.d = the learner's design, lr.build.ch.<id>.p = progress. */
+
+const CH_BY = {}; CH_DATA.forEach(C=> CH_BY[C.id] = C);
+const CH_LEVELS = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
+const chf = { lvl:'all', st:'all', q:'' };
+const chKey = (id, k)=> 'lr.build.ch.' + id + '.' + k;
+function chP(id){ try{ return JSON.parse(store.get(chKey(id, 'p')) || 'null') || {}; }catch(e){ return {}; } }
+function chSetP(id, f){ const p = chP(id); f(p); p.last = Date.now(); store.set(chKey(id, 'p'), JSON.stringify(p)); }
+function chStatus(id){ const p = chP(id); return p.solved ? 'done' : (p.runs || p.hints || store.get(chKey(id, 'd'))) ? 'started' : 'new'; }
+function chLevelName(l){ return (CH_LEVELS.find(x=> x[0]===l) || [l, l])[1]; }
+function chLessons(C){ return (C.lessons || []).map(s=>{ const [k, id] = s.split(':'); const L = k==='problem' ? SD_PROBLEMS[id] : SD_CONCEPTS[id]; return L ? {id, kind:k, title:L.title} : null; }).filter(Boolean); }
+const CH_TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const CH_CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+function chDot(id){ const s = chStatus(id); return s==='done' ? `<span class="ds-st done" aria-label="Passed">${CH_TICK}</span>` : s==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>'; }
+
+/* ---------- switching between the free playground, the library and a challenge ---------- */
+function chTabs(active){
+  const done = CH_DATA.filter(C=> chP(C.id).solved).length;
+  return `<div class="seg-tabs ch-tabs" role="tablist" aria-label="Playground mode"><button type="button" role="tab" data-chv="free" aria-selected="${active==='free'}">Free playground</button><button type="button" role="tab" data-chv="lib" aria-selected="${active==='lib'}">Interview challenges <span class="tnum">${done ? done + '/' : ''}${CH_DATA.length}</span></button></div>`;
+}
+function chTabsBind(){ document.querySelectorAll('#build [data-chv]').forEach(b=> b.onclick = ()=>{ if(b.getAttribute('aria-selected')==='true' && !bd.ch) return; chLeave(b.dataset.chv); }); }
+function chReset(){ bd.undo = []; bd.redo = []; bd.sel = null; bd.esel = null; bd.multi = []; bd.link = null; bd.scen = null; bd.hist = []; bd.t = 0; bd.M = null; bd.chRes = null; bd.chRef = false; bd.chRefE = null; bd.chStep = 0; bd.chBusy = null; }
+function chStart(C){ return {nodes:[{id:'users', kind:'client', x:90, y:280, label:'Users'}], edges:[], rps:C.traffic.rps, reads:C.traffic.reads}; }
+function chOpen(id){
+  const C = CH_BY[id]; if(!C) return;
+  if(bd.ch && bd.ch.id===id && mode==='build'){ return; }
+  bdStop(); chReset();
+  let B = null; try{ B = JSON.parse(store.get(chKey(id, 'd')) || 'null'); }catch(e){ B = null; }
+  if(!B || !B.nodes || !B.nodes.some(n=> n.kind==='client')) B = chStart(C);
+  B.reads = C.traffic.reads; B.rpsBase = B.rps = B.rps || C.traffic.rps;
+  bd.ch = C; bd.view = 'ch'; bd.B = B; bd.chTab = 'problem';
+  if(mode!=='build') setMode('build'); else { renderBuild(); routeSync(); }
+  scrollTo(0, 0);
+}
+function chLeave(view){
+  bdStop();
+  if(bd.ch){ chReset(); bd.ch = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; }
+  bd.view = view==='lib' ? 'lib' : 'free';
+  renderBuild(); routeSync(); scrollTo(0, 0);
+}
+function chRoute(sub){
+  const m = /^c\/(.+)$/.exec(sub || '');
+  if(m && CH_BY[m[1]]){ chOpen(m[1]); return; }
+  const v = sub==='challenges' ? 'lib' : 'free';
+  if(bd.ch || bd.view!==v){ bdStop(); if(bd.ch){ chReset(); bd.ch = null; bd.B = bdLoad() || bdPreset('starter'); bd.B.rpsBase = bd.B.rps; } bd.view = v; renderBuild(); }
+}
+
+/* ---------- the library ---------- */
+function chRows(){
+  const q = chf.q.trim().toLowerCase();
+  return CH_DATA.filter(C=> (chf.lvl==='all' || C.level===chf.lvl) && (chf.st==='all' || chStatus(C.id)===chf.st) &&
+    (!q || [C.title, C.brief, ...(C.topics || []), ...(C.concepts || [])].some(t=> t.toLowerCase().includes(q))));
+}
+function chRenderLib(box){
+  const done = CH_DATA.filter(C=> chP(C.id).solved).length, rows = chRows();
+  const seg = (key, opts, label)=> `<div class="seg" role="radiogroup" aria-label="${label}">${opts.map(([v, l])=> `<button type="button" role="radio" data-f="${key}" data-v="${v}" aria-checked="${chf[key]===v}">${l}</button>`).join('')}</div>`;
+  box.innerHTML = `<div class="bd-in ch-lib">${chTabs('lib')}
+    <header class="bd-head"><div><p class="al-eye">System design</p><h1>Interview challenges</h1>
+      <p class="bd-lede">Each challenge gives you a brief, real numbers and an empty canvas. Build the system, then run the tests: your design is sent through normal traffic, peaks, spikes and failures, and every requirement is measured. Any architecture that meets the numbers passes.</p></div></header>
+    <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${CH_DATA.length} passed<span>· results come from running your own design, step by step</span></div><div class="ds-bar"><i style="width:${Math.round(100*done/CH_DATA.length)}%"></i></div></div>
+    <div class="ix-filters ch-filters"><div class="ix-frow"><label class="ds-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="ch-q" placeholder="Find a challenge or topic" value="${esc(chf.q)}" autocomplete="off" aria-label="Find a challenge"></label>
+      ${CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l)).length > 1 ? seg('lvl', [['all', 'All levels'], ...CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l))], 'Difficulty') : ''}${seg('st', [['all', 'Any status'], ['new', 'Not started'], ['started', 'Started'], ['done', 'Passed']], 'Status')}</div></div>
+    ${rows.length ? CH_LEVELS.map(([lv, ln])=>{ const ps = rows.filter(C=> C.level===lv); if(!ps.length) return '';
+      return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter(C=> chP(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map(C=>{ const p = chP(C.id);
+        return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}</span><span class="ch-rm">${esc((C.topics || []).join(' · '))}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`; }).join('')}</ol></section>`; }).join('')
+      : '<p class="ds-note">No challenge matches. Try another word, level or status.</p>'}
+    <p class="ch-note">Every challenge here is general interview practice written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems.</p></div>`;
+  chTabsBind();
+  box.querySelectorAll('[data-ch]').forEach(b=> b.onclick = ()=> chOpen(b.dataset.ch));
+  box.querySelectorAll('[data-f]').forEach(b=> b.onclick = ()=>{ chf[b.dataset.f] = b.dataset.v; chRenderLib(box); });
+  const qi = $('#ch-q'); qi.oninput = ()=>{ chf.q = qi.value; const pos = qi.selectionStart; chRenderLib(box); const n = $('#ch-q'); n.focus(); n.setSelectionRange(pos, pos); };
+}
+
+/* ---------- one challenge: the brief ---------- */
+const CH_BTABS = [['problem', 'Problem'], ['req', 'Requirements'], ['nums', 'Numbers'], ['tests', 'How it is tested'], ['hints', 'Hints']];
+function chHead(){
+  const C = bd.ch, ls = chLessons(C);
+  return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button>${chTabs('lib')}</div>
+    <header class="bd-head ch-head"><div><p class="al-eye">Interview challenge · ${chLevelName(C.level)} · about ${C.minutes} min</p><h1>${esc(C.title)}</h1>
+      ${ls.length ? `<p class="ch-ls">Background: ${ls.map(L=> `<button type="button" class="ch-l" data-lesson="${esc(L.id)}">${esc(L.title)}</button>`).join(', ')}</p>` : ''}</div>
+      <div class="ch-hact"><button type="button" class="btn-ink" id="ch-run">Run the tests</button></div></header>
+    <section class="ch-brief" aria-label="The brief"><div class="seg-tabs sm" role="tablist" aria-label="Brief">${CH_BTABS.map(([k, l])=> `<button type="button" role="tab" data-bt="${k}" aria-selected="${bd.chTab===k}">${l}${k==='hints' ? ` <span class="tnum">${chP(C.id).hints || 0}/${C.hints.length}</span>` : ''}</button>`).join('')}</div>
+      <div class="ch-bp" id="ch-bp" role="tabpanel">${chBrief(bd.chTab)}</div></section>`;
+}
+function chBrief(tab){
+  const C = bd.ch, T = C.traffic;
+  if(tab==='req') return `<div class="ch-cols"><div><h3>Functional</h3><ul>${C.functional.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div><div><h3>Non-functional</h3><ul>${C.nonfunctional.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div></div>`;
+  if(tab==='nums'){
+    const row = (k, v)=> `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
+    return `<dl class="ch-nums">${row('Normal traffic', rigFmt.rps(T.rps) + ' requests/s')}${row('Daily peak', rigFmt.rps(T.peak) + ' requests/s')}${row('Spike', rigFmt.rps(T.spike) + ' requests/s')}
+      ${row('Reads : writes', `${Math.round(T.reads*100)} : ${Math.round((1 - T.reads)*100)}`)}${row('Latency target', `p95 ≤ ${rigFmt.ms(T.p95)}, p99 ≤ ${rigFmt.ms(T.p99)}`)}${row('Availability', esc(T.availability))}${row('Budget', rigFmt.usd(T.budget) + ' a month')}</dl>
+      <p class="ch-store"><b>Storage.</b> ${esc(T.storage)}</p>`;
+  }
+  if(tab==='tests'){
+    const by = chScens(C).map(s=> ({s, S:CH_SCEN[s], cs:C.check.filter(c=> c.scen===s)}));
+    return `<p class="bd-muted">Your design is run through ${by.length} scenario${by.length > 1 ? 's' : ''}, one second at a time. Each test reads a number from that run and compares it with the target.</p>
+      <ol class="ch-scl">${by.map(g=> `<li><b>${esc(g.S.name)}</b><span>${esc(g.S.line(T))}</span><ul>${g.cs.map(c=> `<li>${esc(c.label)} <em class="tnum">${esc(chFmtTarget(c))}</em></li>`).join('')}</ul></li>`).join('')}</ol>
+      <p class="ch-lim"><b>What the simulator leaves out.</b> ${esc(C.limits)} ${esc(CH_UNSUPPORTED.region)}</p>`;
+  }
+  if(tab==='hints'){
+    const k = Math.min(chP(C.id).hints || 0, C.hints.length);
+    return `<p class="bd-muted">Each hint goes one step further. Interviewers notice how much help you needed, so try the next step on the canvas before opening another.</p>
+      ${k ? `<ol class="ch-hl">${C.hints.slice(0, k).map(h=> `<li>${esc(h)}</li>`).join('')}</ol>` : ''}
+      ${k < C.hints.length ? `<button type="button" class="btn sm" id="ch-hint">Show hint ${k + 1} of ${C.hints.length}</button>` : '<p class="bd-muted">That was the last hint. The reference design, under the tests, shows a full answer.</p>'}`;
+  }
+  return `<p class="ch-bt">${esc(C.brief)}</p><p class="bd-muted">Start from Users: drag parts in from the left, connect them, size them, and press Run the tests when you think the design meets the brief. You can run as often as you like.</p>`;
+}
+function chBriefBind(){
+  const C = bd.ch;
+  document.querySelectorAll('#build [data-bt]').forEach(b=> b.onclick = ()=>{ bd.chTab = b.dataset.bt; document.querySelectorAll('#build [data-bt]').forEach(x=> x.setAttribute('aria-selected', x===b)); $('#ch-bp').innerHTML = chBrief(bd.chTab); chBriefBind(); });
+  const h = $('#ch-hint'); if(h) h.onclick = ()=>{ chSetP(C.id, p=>{ p.hints = Math.min(C.hints.length, (p.hints || 0) + 1); }); $('#ch-bp').innerHTML = chBrief('hints'); const t = document.querySelector('#build [data-bt="hints"] .tnum'); if(t) t.textContent = `${chP(C.id).hints}/${C.hints.length}`; chBriefBind(); const n = $('#ch-hint') || $('#ch-bp'); n.focus && n.focus(); };
+}
+
+/* ---------- running the tests ---------- */
+function chDesign(){ return {nodes:bd.B.nodes.map(bdClean), edges:bd.B.edges.map(e=> [...e])}; }
+/* what the tests depend on: parts, sizes and wires, not where things sit on the canvas */
+function chSig(D){ return JSON.stringify([D.nodes.map(n=> [n.id, n.kind, n.n || 1, n.hit, n.replicas || 0, n.shards || 1, n.cap]).sort(), D.edges.map(e=> e.join('>')).sort()]); }
+async function chRunTests(){
+  const C = bd.ch; if(!C || bd.chBusy) return;
+  const D = chDesign(), sig = chSig(D), scens = chScens(C), runs = {};
+  for(let i = 0; i < scens.length; i++){
+    bd.chBusy = {i, n:scens.length, name:CH_SCEN[scens[i]].name}; chPaintRes();
+    await new Promise(r=> setTimeout(r, 30));
+    if(bd.ch!==C) return;
+    runs[scens[i]] = chRun(D, C.traffic, scens[i]);
+  }
+  const E = chEvaluate(C, D, runs);
+  bd.chBusy = null; bd.chRes = {E, sig, D};
+  chSetP(C.id, p=>{ p.runs = (p.runs || 0) + 1; p.total = E.total; if(!(p.best >= E.passed)) p.best = E.passed; if(E.ok && !p.solved){ p.solved = Date.now(); p.solvedRef = !!p.ref; } });
+  chPaintRes();
+  const tt = $('#ch-tests'); if(tt) tt.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'});
+}
+function chStale(){ const el = $('#ch-stale'); if(el && bd.chRes) el.hidden = chSig(chDesign())===bd.chRes.sig; }
+function chTestsPanel(){ return `<div class="bd-panel ch-tests" id="ch-tests"><div class="bd-rh"><h3>Tests</h3><button type="button" class="btn sm" id="ch-run2">Run the tests</button></div><div id="ch-res" aria-live="polite">${chResHtml()}</div></div><div class="bd-panel ch-refp" id="ch-ref">${chRefHtml()}</div>`; }
+function chResHtml(){
+  const C = bd.ch, p = chP(C.id), R = bd.chRes;
+  if(bd.chBusy){ const b = bd.chBusy; return `<div class="ch-busy"><b>Running ${esc(b.name)}</b><span class="tnum">scenario ${b.i + 1} of ${b.n}</span><i style="--w:${Math.round(100*b.i/b.n)}%"></i></div>`; }
+  if(!R) return `<p class="bd-muted">${C.check.length} tests in ${chScens(C).length} scenarios. Open “How it is tested” in the brief to see each one.${p.runs ? ` Your best so far: ${p.best} of ${p.total} tests${p.solved ? ', all passing' : ''}.` : ''}</p>
+    <ul class="ch-cl">${C.check.map(c=> `<li class="c-wait"><span class="ch-ci" aria-hidden="true"></span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · needs ${esc(chFmtTarget(c))}</em></span></li>`).join('')}</ul>${chHow()}`;
+  const E = R.E;
+  return `<p class="ch-sum ${E.ok ? 'ok' : 'no'}"><b class="tnum">${E.passed} of ${E.total}</b> tests pass${E.ok ? '. Your design meets every requirement the simulator checks.' : '.'}</p>
+    <p class="ch-stale" id="ch-stale" hidden>Your design has changed since this run. Run the tests again to check it.</p>
+    <ul class="ch-cl">${E.checks.map((c, i)=> `<li class="${c.pass ? 'c-ok' : 'c-no'}"><span class="ch-ci">${c.pass ? CH_TICK : CH_CROSS}</span><span class="ch-cb"><b>${esc(c.label)}</b><em>${esc(CH_SCEN[c.scen].name)} · measured <span class="tnum">${esc(chFmt(c.metric, c.measured))}</span>, needs ${esc(chFmtTarget(c))}</em>${c.pass ? '' : `<span class="ch-fix">${esc(c.fix)}</span>`}
+      <span class="ch-tlb"><button type="button" class="ch-tl-b" data-play="${c.scen}">Watch it on your canvas</button><button type="button" class="ch-tl-b" data-tl="${i}" aria-expanded="false">Show the chart</button></span><span class="ch-tl" id="ch-tl-${i}" hidden></span></span></li>`).join('')}</ul>
+    <div class="ch-assess"><h4>Assessment</h4><ul>${chAssess(C, E, R.D).map(t=> `<li>${t}</li>`).join('')}</ul></div>${chHow()}`;
+}
+function chHow(){
+  return `<p class="ch-disc">These are educational estimates from a simple, stated model, meant for comparing designs. They are not measurements of real systems.</p>
+    <details class="op-model"><summary>How tests are run</summary><p>Time moves in one-second steps. Each step sets the traffic and any failure for that second, sends the requests along your wires with the same model as the playground (capacity per instance, waiting time that grows as 1 ÷ (1 − utilisation), latency percentiles from 2,000 sampled requests, a 2-second timeout), and carries queue backlogs into the next second. A request that stops at a part which only passes traffic on (Users, DNS, a load balancer, a gateway, a firewall or a rate limiter with nothing behind it) never gets an answer, so it counts as failed and timed out. Availability is requests answered ÷ requests sent over the whole scenario; latency and failure checks use the worst second. Cost is the monthly list price the model assumes for every instance. The same design always gets the same result.</p><p>${esc(CH_UNSUPPORTED.region)}</p></details>`;
+}
+/* the assessment: written from this run's numbers, so it names the parts and figures of this design */
+function chAssess(C, E, D){
+  const out = [], T = C.traffic, nm = n=> esc(n.label || RIG_KINDS[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : '');
+  const failS = [...new Set(E.checks.filter(c=> !c.pass).map(c=> c.scen))];
+  failS.forEach(s=>{ const run = E.runs[s], bl = chBlame(run), S = CH_SCEN[s];
+    if(!bl.length){ out.push(`<b>${esc(S.name)}:</b> no part was overloaded or down at the end, so the failing test is about the shape of the design. Read its hint above.`); return; }
+    out.push(`<b>${esc(S.name)}:</b> ` + bl.map(x=> x.lost ? `${x.n.kind==='client' ? 'Users are not connected to anything, so' : nm(x.n) + ' has nothing behind it, so'} about ${rigFmt.rps(x.lost)} requests a second get no answer` : x.u >= 9 ? `${nm(x.n)} was down` : `${nm(x.n)} reached ${Math.round(x.u*100)}% busy${x.failed > .5 ? ` and dropped about ${rigFmt.rps(x.failed)} requests a second` : ''}`).join('; ') + '.'); });
+  const base = E.runs.normal || E.runs[Object.keys(E.runs)[0]], fl = chFlows(base.D, T, base.M);
+  const has = k=> D.nodes.some(n=> n.kind===k);
+  if(has('cache') || has('cdn')) out.push(`Caches and CDNs answer ${Math.round(fl.reads_cached*100)}% of reads, so ${rigFmt.rps(base.M.rps*T.reads*(1 - fl.reads_cached))} reads a second go further in.`);
+  else if(T.reads >= .9) out.push(`Nothing caches reads, and ${Math.round(T.reads*100)}% of traffic is reads: every one reaches a database or store.`);
+  out.push(`${Math.round(fl.writes_stored*100)}% of writes reach durable storage${fl.writes_queued > .01 ? `, ${Math.round(fl.writes_queued*100)}% through a queue or log` : ''}.`);
+  if(has('ratelimit')) out.push(`${Math.round(fl.guarded*100)}% of the traffic reaching web and app servers has passed a rate limiter.`);
+  const pk = E.runs.peak; if(pk){ const top = D.nodes.filter(n=> n.kind!=='client' && n.kind!=='monitor').map(n=> [n, pk.peakU[n.id] || 0]).sort((a, b)=> b[1] - a[1])[0];
+    if(top && top[1] >= .01) out.push(`Busiest part at the peak: ${nm(top[0])} at ${top[1] >= 9 ? 'down' : Math.round(top[1]*100) + '%'}.`); }
+  out.push(`Cost: ${rigFmt.usd(base.cost)} a month, ${Math.round(100*base.cost/T.budget)}% of the ${rigFmt.usd(T.budget)} budget.`);
+  return out;
+}
+/* a small chart of one scenario: traffic, failures and p95, second by second */
+function chTimeline(run, c){
+  const L = run.line, W = 520, H = 120, n = L.length, x = i=> 26 + i*(W - 36)/Math.max(1, n - 1);
+  const maxR = Math.max(...L.map(l=> l.rps), 1), maxP = Math.max(300, ...L.map(l=> Math.min(3000, l.p95)));
+  const path = (f, max)=> L.map((l, i)=> (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + (H - 16 - Math.min(1, f(l)/max)*(H - 26)).toFixed(1)).join('');
+  const lim = c.metric==='p95' || c.metric==='p99' ? `<line class="ch-lim-l" x1="26" x2="${W - 10}" y1="${(H - 16 - Math.min(1, c.value/maxP)*(H - 26)).toFixed(1)}" y2="${(H - 16 - Math.min(1, c.value/maxP)*(H - 26)).toFixed(1)}"/>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(CH_SCEN[run.scen].name)}, second by second"><path class="bd-c-rps" d="${path(l=> l.rps, maxR)}"/><path class="bd-c-p95" d="${path(l=> Math.min(3000, l.p95), maxP)}"/><path class="bd-c-err" d="${path(l=> l.err, 100)}"/>${lim}<line class="bd-c-ax" x1="26" x2="${W - 10}" y1="${H - 16}" y2="${H - 16}"/></svg>
+    <span class="bd-leg"><span class="rps"></span>traffic (up to ${rigFmt.rps(maxR)}/s) <span class="p95"></span>p95 (up to ${rigFmt.ms(maxP)}) <span class="err"></span>failed (0–100%) · ${n} s</span>`;
+}
+function chPaintRes(){
+  const el = $('#ch-res'); if(!el) return;
+  el.innerHTML = chResHtml();
+  ['#ch-run', '#ch-run2'].forEach(s=>{ const b = $(s); if(b){ b.disabled = !!bd.chBusy; b.textContent = bd.chBusy ? 'Running…' : 'Run the tests'; } });
+  el.querySelectorAll('[data-tl]').forEach(b=> b.onclick = ()=>{
+    const i = +b.dataset.tl, box = $('#ch-tl-' + i), c = bd.chRes.E.checks[i], open = box.hidden;
+    if(open && !box.innerHTML) box.innerHTML = chTimeline(bd.chRes.E.runs[c.scen], c);
+    box.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide the chart' : 'Show the chart'; });
+  el.querySelectorAll('[data-play]').forEach(b=> b.onclick = ()=> chPlay(b.dataset.play));
+  chStale();
+  if(bd.chRef) chPaintRef();
+}
+
+/* ---------- the reference design ---------- */
+function chRefHtml(){
+  const C = bd.ch;
+  if(!bd.chRef) return `<div class="bd-rh"><h3>Reference design</h3><button type="button" class="btn sm" id="ch-ref-show">Show the reference</button></div>
+    <p class="bd-muted">A worked answer with its reasoning, its own test results next to yours, and a step-by-step request flow. It stays hidden until you ask, so try the hints first.</p>`;
+  const R = C.reference;
+  return `<div class="bd-rh"><h3>Reference design</h3><button type="button" class="btn sm" id="ch-ref-hide">Hide the reference</button></div>
+    <p>${esc(R.summary)}</p>
+    <div class="ch-ref-rig" id="ch-ref-rig"></div>
+    <div class="ch-flow" id="ch-flow"></div>
+    <div id="ch-cmp"></div>
+    <div class="ch-cols"><div><h3>Why it is built this way</h3><ul>${R.decisions.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div><div><h3>Trade-offs to discuss</h3><ul>${R.tradeoffs.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div></div>
+    <p class="bd-muted">This is one good answer, not the only one. Your design passes on its own numbers, whatever shape it takes.</p>`;
+}
+function chRefBind(){
+  const s = $('#ch-ref-show');
+  if(s) s.onclick = ()=>{
+    if(!s.dataset.sure){ s.dataset.sure = '1'; s.textContent = 'Show the full answer?'; s.classList.add('ch-sure'); return; }
+    chSetP(bd.ch.id, p=>{ if(!p.ref) p.ref = Date.now(); }); bd.chRef = true; bd.chStep = 0;
+    $('#ch-ref').innerHTML = chRefHtml(); chRefBind(); chMountRef(); chPaintRef(); };
+  const h = $('#ch-ref-hide');
+  if(h) h.onclick = ()=>{ chStopRef(); bd.chRef = false; $('#ch-ref').innerHTML = chRefHtml(); chRefBind(); };
+}
+function chStopRef(){ if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
+function chMountRef(){
+  const C = bd.ch, R = C.reference, host = $('#ch-ref-rig'); if(!host) return;
+  chStopRef();
+  const nodes = R.nodes.map(n=> Object.assign({}, n)), edges = R.edges.map(e=> [...e]);
+  /* frame the picture tightly around the parts */
+  const x0 = Math.min(...nodes.map(n=> n.x)), y0 = Math.min(...nodes.map(n=> n.y));
+  nodes.forEach(n=>{ n.x = n.x - x0 + 80; n.y = n.y - y0 + 70; });
+  const w = Math.max(600, Math.max(...nodes.map(n=> n.x)) + 80), h = Math.max(260, Math.max(...nodes.map(n=> n.y)) + 90);
+  bd.chR = Rig.mount(host, {id:'chref', w, h, label:'Reference design for ' + C.title, nodes, edges, onNode:id=>{ const i = R.flow.findIndex(f=> f.node===id); if(i >= 0){ bd.chStep = i; chPaintFlow(); } }});
+  Rig.paint(bd.chR, RigModel.solve({nodes, edges, rps:C.traffic.rps, reads:C.traffic.reads}));
+  if(!bd.chRefE) bd.chRefE = chEvaluate(C, {nodes, edges});
+}
+function chPaintRef(){ chPaintFlow(); chPaintCmp(); }
+function chPaintFlow(){
+  const el = $('#ch-flow'), C = bd.ch; if(!el || !bd.chR) return;
+  const F = C.reference.flow, i = Math.max(0, Math.min(F.length - 1, bd.chStep || 0)), f = F[i], N = C.reference.nodes.find(n=> n.id===f.node);
+  bd.chR.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===f.node));
+  el.innerHTML = `<button type="button" class="bd-ib" id="ch-fp" aria-label="Previous step" ${i ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <p><span class="tnum">Step ${i + 1} of ${F.length}</span><b>${esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)}</b>${esc(f.say)}</p>
+    <button type="button" class="bd-ib" id="ch-fn" aria-label="Next step" ${i < F.length - 1 ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  $('#ch-fp').onclick = ()=>{ bd.chStep = i - 1; chPaintFlow(); $('#ch-fp').focus(); };
+  $('#ch-fn').onclick = ()=>{ bd.chStep = i + 1; chPaintFlow(); ($('#ch-fn').disabled ? $('#ch-fp') : $('#ch-fn')).focus(); };
+}
+function chPaintCmp(){
+  const el = $('#ch-cmp'), C = bd.ch, RE = bd.chRefE; if(!el || !RE) return;
+  const Y = bd.chRes && bd.chRes.E, cost = E=> (E.runs.normal || E.runs[Object.keys(E.runs)[0]]).cost;
+  const cell = c=> c ? `<span class="${c.pass ? 'ok' : 'no'}">${c.pass ? CH_TICK : CH_CROSS}<span class="tnum">${esc(chFmt(c.metric, c.measured))}</span></span>` : '<span class="bd-muted">not run</span>';
+  el.innerHTML = `<table class="ch-cmp"><caption>Your last run next to the reference, on the same tests</caption><thead><tr><th scope="col">Test</th><th scope="col">Yours</th><th scope="col">Reference</th></tr></thead><tbody>
+    ${RE.checks.map((c, i)=> `<tr><th scope="row">${esc(c.label)}</th><td>${cell(Y && Y.checks[i])}</td><td>${cell(c)}</td></tr>`).join('')}
+    <tr class="ch-cmp-t"><th scope="row">Tests passed · monthly cost</th><td class="tnum">${Y ? `${Y.passed}/${Y.total} · ${rigFmt.usd(cost(Y))}` : '–'}</td><td class="tnum">${RE.passed}/${RE.total} · ${rigFmt.usd(cost(RE))}</td></tr></tbody></table>`;
+}
+
+/* ---------- watching a test scenario live on the learner's own canvas ----------
+   The same second-by-second run the test used, played on the canvas at four seconds a tick: packets, meters,
+   parts going down and queues filling, so the learner sees why a test failed instead of only reading a number. */
+function chPlay(scen){
+  const C = bd.ch, S = CH_SCEN[scen]; if(!C || !S || !bd.R) return;
+  chPlayStop(true);
+  const D = chClone(chDesign()); D.reads = C.traffic.reads; D.nodes.forEach(n=>{ n._cap0 = n.cap; });
+  bd.scen = null; bd.hist = []; bd.chPlay = {scen, S, D, t:0, q:{}};
+  bd.R.o.nodes = D.nodes; bd.R.o.edges = D.edges;
+  bdControls(); chPlayTick();
+  const st = $('#bd-rig'); if(st) st.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'center'});
+}
+function chPlayTick(){
+  const P = bd.chPlay, C = bd.ch; if(!P || !C) return;
+  const D = P.D, T = C.traffic;
+  D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; });
+  P.S.at(P.t, D, T);
+  D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = P.q[n.id] || 0; });
+  const M = chDeadEnds(D, RigModel.solve({nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads}));
+  D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka'){ P.q[n.id] = M.node[n.id].held || 0; n.depth = P.q[n.id]; } });
+  bd.M = M; Rig.paint(bd.R, M); chMarkLost(bd.R, M);
+  bd.hist.push({t:P.t, rps:M.rps, err:M.errPct, p95:M.p95});
+  const keep = bd.B.nodes; bd.B.nodes = D.nodes; try{ bdNums(M); bdNodeBars(M); } finally { bd.B.nodes = keep; }
+  bdChart();
+  const el = $('#bd-scenbar'); if(el){ el.hidden = false; el.innerHTML = `<b>Test: ${esc(P.S.name)}</b><span>${esc(P.S.line(T))}</span><i style="--w:${Math.min(100, (P.t + 1)/P.S.secs*100).toFixed(1)}%"></i><em>${P.t + 1} s of ${P.S.secs} s · ${rigFmt.rps(M.rps)}/s · ${rigFmt.pct(M.errPct)} failed</em>`; }
+  P.t++;
+  if(P.t >= P.S.secs){ chPlayStop(); toast(`${P.S.name} finished: this is the run the test measured.`); }
+}
+function chPlayStop(quiet){
+  if(!bd.chPlay) return; bd.chPlay = null;
+  if(bd.R){ bd.R.o.nodes = bd.B.nodes; bd.R.o.edges = bd.B.edges; }
+  bd.hist = []; if(!quiet){ bdControls(); }
+}
+
+/* ---------- wiring the workspace ---------- */
+function chBind(){
+  const C = bd.ch;
+  chTabsBind(); chBriefBind(); chRefBind();
+  $('#ch-back').onclick = ()=> chLeave('lib');
+  document.querySelectorAll('#build [data-lesson]').forEach(b=> b.onclick = ()=>{ setMode('design'); sdOpen(b.dataset.lesson); });
+  $('#ch-run').onclick = ()=> chRunTests(); $('#ch-run2').onclick = ()=> chRunTests();
+  chPaintRes();
+  if(bd.chRef){ chMountRef(); chPaintRef(); }
+}
+window.LR_CH = { play:chPlay, playStop:chPlayStop, data:CH_DATA, by:CH_BY, open:chOpen, leave:chLeave, run:chRunTests, progress:chP, status:chStatus, state:bd, filters:chf, sig:chSig, design:chDesign };
 
 /* 25-workspace.js: the coding workspace around the practice editor.
    Focus mode hides the header and the problem so only the code is left. Notes are kept per problem

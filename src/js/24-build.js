@@ -30,8 +30,8 @@ const BD_SCENARIOS = {
     at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='cache' || n.kind==='cdn'){ n._hit = n._hit==null ? (n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit) : n._hit; n.hit = n._hit * (1 - Math.exp(-t/8)); } }); },
     end(B){ B.nodes.forEach(n=>{ if(n._hit!=null){ n.hit = n._hit; delete n._hit; } }); }},
   dbdown:{name:'Database primary fails', line:'The primary dies at 5 s. With a replica, it is promoted after 15 s; without one, it stays down until 35 s.', secs:45,
-    at(t, B){ const db = B.nodes.find(n=> n.kind==='sql'); if(!db) return; const back = db.replicas ? 20 : 35; db.down = t >= 5 && t < back ? (db.n || 1) : 0; if(t >= back && db.replicas && !db._promoted){ db._promoted = 1; db.replicas -= 1; } },
-    end(B){ B.nodes.forEach(n=>{ if(n.kind==='sql'){ n.down = 0; if(n._promoted){ n.replicas = (n.replicas || 0) + 1; delete n._promoted; } } }); }},
+    at(t, B){ const db = B.nodes.find(n=> n.kind==='sql'); if(!db) return; if(db._r0==null) db._r0 = db.replicas || 0; const back = db._r0 ? 20 : 35;   /* remember the replicas at the start: promotion uses one up */ db.down = t >= 5 && t < back ? (db.n || 1) : 0; if(t >= back && db.replicas && !db._promoted){ db._promoted = 1; db.replicas -= 1; } },
+    end(B){ B.nodes.forEach(n=>{ if(n.kind==='sql'){ n.down = 0; if(n._promoted){ n.replicas = (n.replicas || 0) + 1; delete n._promoted; } delete n._r0; } }); }},
   zone:{name:'Lose a zone', line:'At 5 s, a third of every server group goes down for 25 seconds. Parts with a single instance are lost entirely if they were in that zone.', secs:40,
     at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
     end(B){ B.nodes.forEach(n=> n.down = 0); }},
@@ -39,14 +39,16 @@ const BD_SCENARIOS = {
 const bd = { R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
 function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
 function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
-function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; return c; }
-function bdSave(){ const B = bd.B; store.set('lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
-function bdStop(){ clearInterval(bd.timer); bd.timer = 0; if(bd.R) Rig.stop(bd.R); bd.R = null; }
+function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; delete c._r0; delete c.backlog; return c; }
+function bdSave(){ const B = bd.B; store.set(bd.ch ? chKey(bd.ch.id, 'd') : 'lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
+function bdStop(){ clearInterval(bd.timer); bd.timer = 0; bd.chPlay = null; if(bd.R) Rig.stop(bd.R); bd.R = null; if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
 
 /* ---------- the model, over time ---------- */
 function bdSolve(){
   const B = bd.B;
-  const M = RigModel.solve({nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads});
+  B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = n.depth || 0; });   /* consumers also drain what is already waiting */
+  /* requests that stop at a part which only passes them on get no answer (24c-challenge-engine.js) */
+  const M = chDeadEnds(B, RigModel.solve({nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads}));
   /* queues: what arrives faster than the consumers can take piles up; the depth is kept between ticks */
   B.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(q=>{
     const inflow = M.node[q.id].offered, cons = B.edges.filter(e=> e[0]===q.id).map(e=> B.nodes.find(n=> n.id===e[1])).filter(Boolean);
@@ -59,12 +61,13 @@ function bdSolve(){
   bd.M = M; return M;
 }
 function bdTick(){
+  if(bd.chPlay){ chPlayTick(); return; }
   const B = bd.B;
   if(bd.scen){ const S = BD_SCENARIOS[bd.scen]; bd.t += .25 * bd.speed; S.at(bd.t, B); if(bd.t >= S.secs){ if(S.end) S.end(B); B.rps = B.rpsBase; bd.scen = null; bdControls(); toast(`${S.name} finished. The review below covers what happened.`); } }
   const M = bdSolve();
   bd.hist.push({t:bd.t, rps:B.rps, err:M.errPct, p95:M.p95}); if(bd.hist.length > 400) bd.hist.shift();
-  if(bd.R){ Rig.paint(bd.R, M); }
-  bdNums(M); bdChart(); bdNodeBars(M); bdBottleneck(M);
+  if(bd.R){ Rig.paint(bd.R, M); chMarkLost(bd.R, M); }
+  bdNums(M); bdChart(); bdNodeBars(M); bdBottleneck(M); if(bd.ch) chStale();
   if(bd.scen) bdScenBar();
 }
 
@@ -72,11 +75,12 @@ function bdTick(){
 function renderBuild(){
   const box = $('#build'); if(!box) return;
   bdStop();
+  if(bd.view==='lib'){ chRenderLib(box); return; }
   if(!bd.B){ bd.B = bdLoad() || bdPreset('starter'); if(bd.B.reads==null) bd.B.reads = .9; }
   bd.B.rpsBase = bd.B.rpsBase || bd.B.rps;
-  box.innerHTML = `<div class="bd-in"><header class="bd-head"><div><p class="al-eye">System design</p><h1>Architecture playground</h1>
+  box.innerHTML = `<div class="bd-in${bd.ch ? ' ch-on' : ''}">${bd.ch ? chHead() : `${chTabs('free')}<header class="bd-head"><div><p class="al-eye">System design</p><h1>Architecture playground</h1>
       <p class="bd-lede">Build a system, then send it traffic. Drag from the dots on a part to another part to route its requests there. Click a part to size it, then run a scenario to see what breaks.</p></div>
-      <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P])=> `<option value="${k}">${esc(P.name)}</option>`).join('')}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>
+      <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P])=> `<option value="${k}">${esc(P.name)}</option>`).join('')}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>`}
     <div class="bd-grid">
       <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><input type="search" id="bd-pal-q" class="bd-pal-q" placeholder="Search parts" aria-label="Search parts" autocomplete="off"><div class="bd-pal-in" id="bd-pal-in">${BD_CATS.map(([c, ks])=> `<div class="bd-pal-g" data-cat="${esc(c)}"><h3>${esc(c)}</h3>${ks.map(k=> `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc(RIG_KINDS[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH[k]}</svg><span>${esc(RIG_KINDS[k].name)}</span></button>`).join('')}</div>`).join('')}<p class="bd-muted" id="bd-pal-none" hidden></p></div></aside>
       <section class="bd-stage" aria-label="Your design">
@@ -89,11 +93,12 @@ function renderBuild(){
     <section class="bd-out" aria-label="Results">
       <div class="bd-nums" id="bd-nums"></div>
       <div class="bd-two"><div class="bd-panel"><h3>Over time</h3><div id="bd-chart" class="bd-chart"></div></div><div class="bd-panel"><h3>Each part</h3><div id="bd-bars" class="bd-bars"></div></div></div>
-      <div class="bd-panel bd-review"><div class="bd-rh"><h3>Review</h3><button type="button" class="btn sm" id="bd-review">Review my design</button></div><div id="bd-rev"><p class="bd-muted">Press Review for a check of single points of failure, overloaded parts, latency, wasted capacity and cost, at the current traffic.</p></div></div>
-      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
+      ${bd.ch ? chTestsPanel() : ''}<div class="bd-panel bd-review"${bd.ch ? ' hidden' : ''}><div class="bd-rh"><h3>Review</h3><button type="button" class="btn sm" id="bd-review">Review my design</button></div><div id="bd-rev"><p class="bd-muted">Press Review for a check of single points of failure, overloaded parts, latency, wasted capacity and cost, at the current traffic.</p></div></div>
+      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. A request that stops at a part which only passes traffic on (a load balancer or gateway with nothing behind it, say) gets no answer and counts as failed. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
     </section></div>`;
   bdMount(); bdControls(); bdSide(); bdTick();
-  $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bdCommit(); const P = bdPreset(k); bd.B.nodes = P.nodes; bd.B.edges = P.edges; bd.B.rps = P.rps; bd.B.reads = P.reads; bd.B.rpsBase = P.rps; bd.esel = null; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
+  if(bd.ch) chBind(); else chTabsBind();
+  if(!bd.ch) $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bdCommit(); const P = bdPreset(k); bd.B.nodes = P.nodes; bd.B.edges = P.edges; bd.B.rps = P.rps; bd.B.reads = P.reads; bd.B.rpsBase = P.rps; bd.esel = null; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
   bdEditBind(); bdToolsBind();
   $('#bd-review').onclick = ()=> bdReview();
   box.querySelectorAll('[data-add]').forEach(b=>{
@@ -113,7 +118,7 @@ function bdMount(){
   if(bd.M) Rig.paint(bd.R, bd.M);
 }
 /* redraw after the layout changed: the Rig redraws parts and wires, then the editor adds its handles back */
-function bdRedraw(){ const R = bd.R; if(!R) return; R.o.nodes = bd.B.nodes; R.o.edges = bd.B.edges; if(R.hover && !bd.B.nodes.some(n=> n.id===R.hover)) Rig.tipHide(R); Rig.draw(R); bdDecorate(); bdDragBind(); bdMarkSel(); }
+function bdRedraw(){ const R = bd.R; if(!R) return; if(bd.chPlay) chPlayStop(); R.o.nodes = bd.B.nodes; R.o.edges = bd.B.edges; if(R.hover && !bd.B.nodes.some(n=> n.id===R.hover)) Rig.tipHide(R); Rig.draw(R); bdDecorate(); bdDragBind(); bdMarkSel(); }
 function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel || bd.multi.includes(g.dataset.id))); bdEdgeMark(); }
 function bdDragBind(){
   const R = bd.R;
@@ -226,14 +231,17 @@ function bdRedrawSoon(){ clearTimeout(bdRT); bdRT = setTimeout(()=>{ if(bd.R){ b
 function bdControls(){
   const box = $('#bd-traffic'), B = bd.B; if(!box) return;
   const lg = v=> Math.round(Math.log10(v)*100), un = x=> Math.round(Math.pow(10, x/100)/100)*100;
+  if(bd.ch) B.reads = bd.ch.traffic.reads;
   box.innerHTML = `<label class="bd-f bd-rps"><span>Traffic<b id="bd-rps-v">${rigFmt.rps(B.rps)}/s</b></span><input type="range" id="bd-rps" min="${lg(100)}" max="${lg(200000)}" value="${lg(B.rps)}" ${bd.scen ? 'disabled' : ''}></label>
-    <div class="bd-f"><span id="bd-rd-l">Reads</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-rd-l">${[[.5,'50%'],[.9,'90%'],[.99,'99%']].map(([v, l])=> `<button type="button" role="radio" data-reads="${v}" aria-checked="${B.reads===v}" aria-selected="${B.reads===v}">${l}</button>`).join('')}</div></div>
-    <div class="bd-scen"><span>Scenario</span>${Object.entries(BD_SCENARIOS).map(([k, S])=> `<button type="button" class="btn sm${bd.scen===k ? ' on' : ''}" data-scen="${k}" title="${esc(S.line)}">${esc(S.name)}</button>`).join('')}${bd.scen ? '<button type="button" class="btn sm" id="bd-stop">Stop</button>' : ''}</div>
-    <div class="bd-scenbar" id="bd-scenbar" ${bd.scen ? '' : 'hidden'}></div>`;
+    ${bd.ch ? `<div class="bd-f"><span id="ch-tr-l">Challenge traffic</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="ch-tr-l">${[['rps','Normal'],['peak','Peak'],['spike','Spike']].map(([k, l])=> `<button type="button" role="radio" data-chrps="${bd.ch.traffic[k]}" aria-checked="${B.rps===bd.ch.traffic[k]}" aria-selected="${B.rps===bd.ch.traffic[k]}">${l} ${rigFmt.rps(bd.ch.traffic[k])}</button>`).join('')}</div></div><div class="bd-f"><span>Reads</span><b class="ch-fixed">${Math.round(B.reads*100)}% <em>set by the challenge</em></b></div>` : `<div class="bd-f"><span id="bd-rd-l">Reads</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-rd-l">${[[.5,'50%'],[.9,'90%'],[.99,'99%']].map(([v, l])=> `<button type="button" role="radio" data-reads="${v}" aria-checked="${B.reads===v}" aria-selected="${B.reads===v}">${l}</button>`).join('')}</div></div>`}
+    <div class="bd-scen"><span>Scenario</span>${Object.entries(BD_SCENARIOS).map(([k, S])=> `<button type="button" class="btn sm${bd.scen===k ? ' on' : ''}" data-scen="${k}" title="${esc(S.line)}">${esc(S.name)}</button>`).join('')}${bd.scen || bd.chPlay ? '<button type="button" class="btn sm" id="bd-stop">Stop</button>' : ''}</div>
+    <div class="bd-scenbar" id="bd-scenbar" ${bd.scen || bd.chPlay ? '' : 'hidden'}></div>`;
   $('#bd-rps').oninput = e=>{ B.rps = B.rpsBase = Math.max(100, un(+e.target.value)); $('#bd-rps-v').textContent = rigFmt.rps(B.rps) + '/s'; bdSave(); };
   box.querySelectorAll('[data-reads]').forEach(b=> b.onclick = ()=>{ B.reads = +b.dataset.reads; bdSave(); bdControls(); });
-  box.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=>{ const S0 = bd.scen && BD_SCENARIOS[bd.scen]; if(S0 && S0.end) S0.end(B); bd.scen = b.dataset.scen; bd.t = 0; bd.hist = []; B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.depth = 0; }); bdControls(); });
-  const st = $('#bd-stop'); if(st) st.onclick = ()=>{ const S = BD_SCENARIOS[bd.scen]; if(S.end) S.end(B); bd.scen = null; B.rps = B.rpsBase; bdControls(); };
+  box.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=>{ if(bd.chPlay) chPlayStop(true); const S0 = bd.scen && BD_SCENARIOS[bd.scen]; if(S0 && S0.end) S0.end(B); bd.scen = b.dataset.scen; bd.t = 0; bd.hist = []; B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.depth = 0; }); bdControls(); });
+  box.querySelectorAll('[data-chrps]').forEach(b=> b.onclick = ()=>{ B.rps = B.rpsBase = +b.dataset.chrps; bdSave(); bdControls(); });
+  const st = $('#bd-stop'); if(st && bd.chPlay){ st.onclick = ()=>{ chPlayStop(); bdTick(); }; return; }
+  if(st) st.onclick = ()=>{ const S = BD_SCENARIOS[bd.scen]; if(S.end) S.end(B); bd.scen = null; B.rps = B.rpsBase; bdControls(); };
   if(bd.scen) bdScenBar();
 }
 function bdScenBar(){ const el = $('#bd-scenbar'), S = BD_SCENARIOS[bd.scen]; if(!el || !S) return; el.hidden = false; el.innerHTML = `<b>${esc(S.name)}</b><span>${esc(S.line)}</span><i style="--w:${Math.min(100, bd.t/S.secs*100).toFixed(1)}%"></i><em>${Math.floor(bd.t)} s of ${S.secs} s · ${rigFmt.rps(bd.B.rps)}/s</em>`; }
@@ -275,6 +283,7 @@ function bdReview(){
   B.nodes.filter(n=> n.kind!=='client' && !fed.has(n.id)).forEach(n=> out.push(['warn', `${nm(n)} gets no traffic`, 'Nothing sends requests to it, so it costs money and does nothing. Connect it or remove it.']));
   const users = B.nodes.find(n=> n.kind==='client');
   if(!B.edges.some(e=> e[0]===users.id)) out.push(['bad', 'Users are not connected', 'Connect Users to the first part requests reach, such as a CDN, load balancer or API gateway.']);
+  B.nodes.filter(n=> n.kind!=='client' && (M.node[n.id].lost || 0) > .5).forEach(n=> out.push(['bad', `${nm(n)} has nothing behind it`, `A ${RIG_KINDS[n.kind].name.toLowerCase()} only passes requests on. About ${rigFmt.rps(M.node[n.id].lost)} a second stop here and nobody answers them. Wire it to the part that does the work.`]));
   B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && n.kind!=='monitor' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
     out.push(['warn', `${nm(n)} is a single point of failure`, n.kind==='sql' ? 'One database with no replica: if it dies, every write and read fails until it is restored. Add a read replica so one can be promoted.' : `Only one instance. If it dies, everything behind it is cut off. Run at least two${n.kind==='lb' ? ' (managed load balancers do this for you)' : ''}.`]));
   B.nodes.filter(n=> n.kind!=='client').forEach(n=>{ const u = M.node[n.id].util || 0;
@@ -296,6 +305,8 @@ PAGES.build = {
   render: renderBuild,
   stop: bdStop,
   home(){ renderBuild(); },
+  route(){ return bd.view==='lib' ? '/challenges' : bd.ch ? '/c/' + bd.ch.id : ''; },
+  open(sub){ chRoute(sub); },
   search(add){ add('Architecture playground', 'System design · build a system and send it traffic', ()=> setMode('build')); },
 };
 window.LR_BUILD = { state: bd, solve: bdSolve, presets: BD_PRESETS, scenarios: BD_SCENARIOS, review: bdReview, add: bdAdd, link: bdLink, unlink: bdUnlink, canLink: bdCanLink, undo: bdUndo, redo: bdRedo, remove: bdRemove, duplicate: bdDuplicate, reverse: bdReverse };

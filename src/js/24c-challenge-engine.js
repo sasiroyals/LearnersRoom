@@ -1,0 +1,180 @@
+/* 24c-challenge-engine.js: the evaluation engine for Interview Challenges.
+   It runs the learner's own architecture through a challenge's test scenarios with RigModel (17-rig.js) and
+   measures the outcome. Nothing here looks for particular parts: a check passes when the numbers the model
+   produces for this design meet the target, so different valid architectures pass.
+
+   The model, in one paragraph (shown to learners under "How tests are run"):
+   - Time moves in 1-second steps. Each step sets the traffic and any failure for that second, solves the
+     network with RigModel (capacity per instance, waiting time 1/(1 - utilisation), latency percentiles from
+     2,000 sampled requests, a 2-second timeout), and carries queue backlogs over to the next second.
+   - Availability = requests answered ÷ requests sent, over the whole scenario. Latency checks use the worst
+     second of the scenario. Cost is the monthly list price the model assumes for every instance.
+   - Failure scenarios follow stated rules (see CH_SCEN). Everything is deterministic: the same design always
+     gets the same result. These are teaching estimates, not production guarantees.
+
+   A check: {id, label, scen, metric, op ('<=' | '>='), value, fix}. Metrics:
+     avail (%), p95, p99 (ms, worst second), err (% failed, worst second), cost ($/month),
+     util:<kind> (peak utilisation of the busiest part of that kind, 1 = 100%), depth_max, drain_s
+     (seconds the backlog left at the end would take to clear), writes_stored (share of user writes that reach
+     a database or object storage), writes_queued (share of user writes that pass through a queue or log),
+     reads_cached (share of user reads answered by a cache or CDN), guarded (share of traffic reaching app or
+     web servers that passed a rate limiter), telemetry (share of busy compute parts that report to a metrics
+     collector), reach:<kind> (requests a second arriving at parts of that kind). */
+
+const CH_COMPUTE = ['web', 'app', 'worker'];
+const CH_STORE = ['sql', 'nosql', 'blob'];
+const CH_MANAGED = ['dns', 'cdn', 'blob'];   /* run by the provider across zones: a zone loss does not take them down */
+
+/* scenarios: name, the story in one line, length in seconds, and what each second does to the design */
+const CH_SCEN = {
+  normal:{name:'Normal traffic', secs:10, line:T=> `${rigFmt.rps(T.rps)} requests a second, steady.`, at(t, D, T){ D.rps = T.rps; }},
+  peak:{name:'Peak traffic', secs:10, line:T=> `The daily peak: ${rigFmt.rps(T.peak)} requests a second, steady.`, at(t, D, T){ D.rps = T.peak; }},
+  spike:{name:'Sudden spike', secs:60, line:T=> `Traffic jumps from ${rigFmt.rps(T.rps)} to ${rigFmt.rps(T.spike)} a second in 5 seconds, holds for 30, then falls back.`,
+    at(t, D, T){ D.rps = t < 5 ? T.rps : t < 10 ? T.rps + (T.spike - T.rps)*(t - 5)/5 : t < 40 ? T.spike : T.rps; }},
+  cold:{name:'Cold cache', secs:40, line:T=> `Every cache and CDN restarts empty at ${rigFmt.rps(T.rps)} a second; hit rates climb back as keys return.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(n.kind==='cache' || n.kind==='cdn'){ const h = n._h==null ? (n._h = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit) : n._h; n.hit = h*(1 - Math.exp(-t/8)); } }); }},
+  appfail:{name:'App server failure', secs:20, line:T=> `One instance of every web, app and worker group dies at ${rigFmt.rps(T.rps)} a second. A group of one is gone entirely.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_COMPUTE.includes(n.kind)) n.down = 1; }); }},
+  dbfail:{name:'Database primary failure', secs:40, line:T=> `Every SQL primary dies at 5 s. With a read replica one is promoted 15 s later; without, it stays down. NoSQL clusters of three or more nodes lose one node; smaller ones go down.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{
+      if(n.kind==='sql'){ if(n._r0==null) n._r0 = n.replicas || 0; const back = n._r0 ? 20 : Infinity; n.down = t >= 5 && t < back ? (n.n || 1) : 0; if(t >= back && n.replicas && !n._p){ n._p = 1; n.replicas -= 1; } }
+      if(n.kind==='nosql' && t >= 5) n.down = (n.n || 1) >= 3 ? 1 : (n.n || 1); }); }},
+  zone:{name:'Availability zone failure', secs:40, line:T=> `One of three zones fails at 5 s. Instances are spread round-robin, so a group of n loses ⌈n÷3⌉; a part with one instance is lost. DNS, CDN and object storage are managed across zones. A SQL primary in that zone fails over to a replica after 15 s.`,
+    at(t, D, T){ D.rps = T.rps; if(t < 5) return; D.nodes.forEach(n=>{
+      if(n.kind==='client' || n.kind==='monitor' || CH_MANAGED.includes(n.kind)) return;
+      const k = n.n || 1;
+      if(n.kind==='sql' && n._r0==null) n._r0 = n.replicas || 0;
+      if(n.kind==='sql' && n._r0){ if(t < 20) n.down = k; else { n.down = 0; if(!n._p){ n._p = 1; n.replicas -= 1; } } return; }
+      n.down = Math.ceil(k/3); }); }},
+  backlog:{name:'Queue backlog', secs:90, line:T=> `For 30 seconds every queue consumer runs at half speed (a slow downstream API), at ${rigFmt.rps(T.rps)} a second. Then it recovers.`,
+    at(t, D, T){ D.rps = T.rps; if(t < 5 || t >= 35) return;
+      const cons = new Set(D.edges.filter(([a])=> D.nodes.some(n=> n.id===a && (n.kind==='queue' || n.kind==='kafka'))).map(e=> e[1]));
+      D.nodes.forEach(n=>{ if(cons.has(n.id)) n.cap = (n._cap0 || RIG_KINDS[n.kind].cap)*.5; }); }},
+  slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database and object store takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_STORE.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
+};
+/* scenarios the simulator cannot run yet, said plainly wherever a challenge would want them */
+const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model has no notion of regions or cross-region replication yet. Challenges that need it explain the multi-region design in the reference and the interview questions instead.'};
+
+/* parts that only pass requests on: a request that stops at one of them (nothing wired behind it, or only a
+   metrics collector) never gets an answer. RigModel treats the end of a path as answered, which suits the free
+   playground's picture; a test must not, or an unconnected design would pass. Those requests count as failed and,
+   having no answer, as timed out for the latency percentiles. */
+const CH_PASS = ['client', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit'];
+function chDeadEnds(D, M){
+  const kind = {}; D.nodes.forEach(n=> kind[n.id] = n.kind);
+  let lost = 0;
+  D.nodes.forEach(n=>{ if(!CH_PASS.includes(n.kind)) return;
+    if(D.edges.some(([a, b])=> a===n.id && kind[b] && kind[b]!=='monitor')) return;
+    const r = M.node[n.id], l = Math.max(0, r.offered - r.failed); if(l <= 0) return;
+    r.lost = l; lost += l; });
+  if(!lost || !M.rps) return M;
+  lost = Math.min(lost, M.ok);
+  M.ok -= lost; M.failed += lost; M.errPct = 100*M.failed/M.rps; M.lost = lost;
+  const share = M.failed/M.rps;
+  if(share > .01) M.p99 = Math.max(M.p99, RIG_TIMEOUT);
+  if(share > .05) M.p95 = Math.max(M.p95, RIG_TIMEOUT);
+  if(share > .5) M.p50 = Math.max(M.p50, RIG_TIMEOUT);
+  return M;
+}
+
+/* on a canvas: a part where requests stop unanswered is drawn as dropping them */
+function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach(([id, r])=>{ if(r.lost > .5){ const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(g) g.dataset.state = 'over'; } }); }
+
+function chClone(design){ return {nodes:design.nodes.map(n=> Object.assign({}, n)), edges:design.edges.map(e=> [...e])}; }
+
+/* run one scenario; returns the per-second timeline and the aggregates the checks read */
+function chRun(design, T, scen){
+  const S = CH_SCEN[scen]; if(!S) throw new Error('Unknown scenario ' + scen);
+  const D = chClone(design); D.reads = T.reads;
+  const line = [], q = {};
+  let sent = 0, ok = 0, worstP95 = 0, worstP99 = 0, worstErr = 0, depthMax = 0, last = null; const peakU = {};
+  D.nodes.forEach(n=>{ n._cap0 = n.cap; });
+  for(let t = 0; t < S.secs; t++){
+    D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; });
+    S.at(t, D, T);
+    /* queues carry their backlog into this second; RigModel forwards at most what the consumers can take */
+    D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = q[n.id] || 0; });
+    const M = chDeadEnds(D, RigModel.solve({nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads}));
+    let depth = 0, drain = 0;
+    D.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(qn=>{
+      const r = M.node[qn.id];
+      const cap = D.edges.filter(e=> e[0]===qn.id).map(e=> D.nodes.find(n=> n.id===e[1])).filter(Boolean)
+        .reduce((s, c)=> s + (c.cap || RIG_KINDS[c.kind].cap)*Math.max(0, (c.n || 1) - (c.down || 0)), 0);
+      q[qn.id] = r.held || 0;
+      depth += q[qn.id]; drain += Math.max(0, cap - r.served);
+      r.depth = q[qn.id]; r.drain = cap;
+    });
+    sent += M.rps; ok += M.ok;
+    worstP95 = Math.max(worstP95, M.p95); worstP99 = Math.max(worstP99, M.p99); worstErr = Math.max(worstErr, M.errPct); depthMax = Math.max(depthMax, depth);
+    D.nodes.forEach(n=>{ if(n.kind==='client') return; const u = (n.down || 0) >= (n.n || 1) && M.node[n.id].offered > .5 ? 9 : M.node[n.id].util || 0; if(!(peakU[n.id] >= u)) peakU[n.id] = u; });
+    line.push({t, rps:M.rps, err:M.errPct, p95:M.p95, p99:M.p99, depth});
+    last = {M, depth, drain};
+  }
+  const kindU = {}; D.nodes.forEach(n=>{ if(peakU[n.id]!=null) kindU[n.kind] = Math.max(kindU[n.kind] || 0, peakU[n.id]); });
+  return {scen, line, avail: sent ? 100*ok/sent : 100, p95:worstP95, p99:worstP99, err:worstErr, depth_max:depthMax,
+    drain_s: last.depth > 1 ? (last.drain > 0 ? last.depth/last.drain : Infinity) : 0, cost:last.M.cost, peakU, kindU, M:last.M, D};
+}
+
+/* flow measures, read from one solved model of the design at steady traffic */
+function chFlows(design, T, M){
+  const N = {}; design.nodes.forEach(n=> N[n.id] = n);
+  const userW = M.rps*(1 - T.reads), userR = M.rps*T.reads;
+  const sumAt = (kinds, f)=> design.nodes.filter(n=> kinds.includes(n.kind)).reduce((s, n)=> s + f(M.node[n.id], n), 0);
+  /* writes stored: write traffic served by storage that came straight from compute or through queues and workers */
+  const stored = sumAt(CH_STORE, (r)=> r.writes*(r.offered ? r.served/r.offered : 0));
+  const queued = sumAt(['queue', 'kafka'], (r)=> r.writes);
+  const hits = sumAt(['cache', 'cdn'], (r)=> r.hits || 0);
+  /* guarded: follow the share of traffic that has passed a rate limiter along every wire, in topological order */
+  const kids = {}; design.nodes.forEach(n=> kids[n.id] = []); design.edges.forEach(([a, b])=>{ if(kids[a]) kids[a].push(b); });
+  const order = rigTopo(design.nodes.map(n=> n.id), kids), gIn = {}, inR = {};
+  order.forEach(id=>{ const n = N[id], frac = n.kind==='ratelimit' ? 1 : (inR[id] ? gIn[id]/inR[id] : 0);
+    kids[id].forEach(c=>{ const e = M.edge[id + '>' + c]; if(!e) return; inR[c] = (inR[c] || 0) + e.rate; gIn[c] = (gIn[c] || 0) + e.rate*frac; }); });
+  const front = design.nodes.filter(n=> n.kind==='app' || n.kind==='web');
+  const fIn = front.reduce((s, n)=> s + (inR[n.id] || 0), 0), fG = front.reduce((s, n)=> s + (gIn[n.id] || 0), 0);
+  const busy = design.nodes.filter(n=> CH_COMPUTE.includes(n.kind) && M.node[n.id].offered > .5);
+  const reporting = busy.filter(n=> design.edges.some(([a, b])=> a===n.id && N[b] && N[b].kind==='monitor'));
+  const reach = {}; design.nodes.forEach(n=>{ if(n.kind!=='client') reach[n.kind] = (reach[n.kind] || 0) + M.node[n.id].offered; });
+  return {writes_stored: userW ? Math.min(1, stored/userW) : 1, writes_queued: userW ? Math.min(1, queued/userW) : 1, reads_cached: userR ? Math.min(1, hits/userR) : 0,
+    guarded: fIn ? fG/fIn : 0, telemetry: busy.length ? reporting.length/busy.length : 0, reach};
+}
+
+/* read one metric for a check */
+function chMetric(res, flows, metric){
+  if(metric.startsWith('util:')) return res.kindU[metric.slice(5)] || 0;
+  if(metric.startsWith('reach:')) return flows.reach[metric.slice(6)] || 0;
+  if(metric in flows) return flows[metric];
+  return res[metric];
+}
+const CH_UNITS = {avail:v=> v >= 99.995 ? '100%' : (Math.floor(v*100)/100) + '%', p95:v=> rigFmt.ms(v), p99:v=> rigFmt.ms(v), err:v=> rigFmt.pct(v), cost:v=> rigFmt.usd(v) + '/mo', depth_max:v=> Math.round(v).toLocaleString('en-US') + ' jobs', drain_s:v=> v===Infinity ? 'never' : Math.round(v) + ' s'};
+function chFmt(metric, v){
+  if(CH_UNITS[metric]) return CH_UNITS[metric](v);
+  if(metric.startsWith('util:')) return v >= 9 ? 'down' : Math.round(v*100) + '%';
+  if(metric.startsWith('reach:')) return rigFmt.rps(v) + '/s';
+  return Math.round(v*1000)/10 + '%';
+}
+function chFmtTarget(c){ return `${c.op==='<=' ? '≤' : '≥'} ${chFmt(c.metric, c.value)}`; }
+
+/* evaluate a design against a challenge: every check, the scenarios it ran, and the facts the assessment uses */
+function chScens(C){ return [...new Set(C.check.map(c=> c.scen))]; }
+function chEvaluate(C, design, pre){
+  const T = C.traffic, runs = Object.assign({}, pre), out = [];
+  chScens(C).forEach(s=>{ if(!runs[s]) runs[s] = chRun(design, T, s); });
+  const flowsBy = {};
+  C.check.forEach(c=>{
+    const r = runs[c.scen];
+    const fl = flowsBy[c.scen] || (flowsBy[c.scen] = chFlows(r.D, T, r.M));
+    const v = chMetric(r, fl, c.metric);
+    const pass = c.op==='<=' ? v <= c.value + 1e-9 : v >= c.value - 1e-9;
+    out.push(Object.assign({}, c, {measured:v, pass}));
+  });
+  return {checks:out, runs, passed:out.filter(c=> c.pass).length, total:out.length, ok:out.every(c=> c.pass)};
+}
+
+/* which parts caused trouble in a run: the busiest ones, and where requests were dropped */
+function chBlame(run){
+  const D = run.D, M = run.M;
+  return D.nodes.filter(n=> n.kind!=='monitor').map(n=> ({n, u:n.kind==='client' ? 0 : run.peakU[n.id] || 0, failed:M.node[n.id].failed || 0, lost:M.node[n.id].lost || 0}))
+    .filter(x=> x.u >= .85 || x.failed > .5 || x.lost > .5).sort((a, b)=> b.u - a.u).slice(0, 3);
+}
+window.LR_CH_ENGINE = {deadEnds:chDeadEnds, data:CH_DATA, run:chRun, scens:chScens, evaluate:chEvaluate, flows:chFlows, scen:CH_SCEN, fmt:chFmt, target:chFmtTarget};
