@@ -1,0 +1,636 @@
+module = "bits-math"
+
+[[lesson]]
+id = "bit-and"
+title = "AND"
+what = "a & b compares two numbers bit by bit and keeps a 1 only where both have a 1."
+need = "It checks and keeps chosen bits: is a number odd (n & 1), is a setting switched on, which features two users share."
+how = ["Write both numbers in binary, lined up", "Look at one column at a time", "1 and 1 gives 1", "Anything with a 0 gives 0"]
+analogy = "two light switches wired in a row: the bulb is on only when both switches are on."
+level = "Beginner"
+needs = ["big-o"]
+sims = ["bit-and"]
+goals = ["Read numbers as bits", "Apply AND column by column", "Use & 1 to test the last bit"]
+problem = "What is 12 & 10?"
+natural = "Guess from the decimal numbers."
+limit = "AND works on bits; in decimal the answer looks random."
+idea = "Line the bits up: 12 is 1100, 10 is 1010. Only the 8s column has a 1 in both, so 12 & 10 = 8."
+[lesson.why]
+loop = "One column, worth 2ᵏ, at a time."
+cmp = "AND needs a 1 in both numbers."
+set = "Turn that bit of the answer on."
+ret = "Every column is done."
+[lesson.pitfall]
+cmp = "Mixing up & (bits) with and (true/false) in Python, or & with && in Java."
+loop = "Forgetting that bit k is worth 2ᵏ, starting from 1 on the right."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Both 1: write a 1", tags = ["set"]}, {label = "Not both: leave 0", tags = ["loop", "ret"]}]
+q = "Does this column get a 1?"
+why = "Look at both bits in the column."
+[lesson.cost]
+derive = ["One check per bit: 8 here.", "The processor does all the columns of & in one step: O(1).", "No extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "7 & 5?"
+opts = ["2", "5", "7", "12"]
+a = 1
+why = "111 & 101 = 101."
+[[lesson.quiz]]
+q = "n & 1 tells you…"
+opts = ["If n is odd", "If n is a power of two", "n's sign", "n's length"]
+a = 0
+why = "The last bit is 1 exactly for odd numbers."
+[lesson.cheat]
+use = "Testing and keeping bits; odd/even checks."
+spot = "'check if bit is set', masks, permissions."
+time = "O(1)"
+space = "O(1)"
+mistakes = ["& versus and/&&", "Operator precedence in Java comparisons"]
+related = ["Number of 1 bits", "Power of two"]
+
+[[lesson]]
+id = "bit-or"
+title = "OR"
+what = "a | b compares two numbers bit by bit and gives a 1 wherever either has a 1."
+need = "It switches bits on: combining settings, adding a permission, merging two sets stored as bits."
+how = ["Line both numbers up in binary", "Look at one column at a time", "Any 1 gives 1", "0 and 0 gives 0"]
+analogy = "two light switches wired side by side: the bulb is on if either switch is on."
+level = "Beginner"
+needs = ["bit-and"]
+sims = ["bit-or"]
+goals = ["Apply OR column by column", "Use | to switch a bit on", "Compare OR with AND"]
+problem = "What is 12 | 10?"
+natural = "Add the numbers."
+limit = "12 + 10 = 22, but OR gives 14: shared bits are not added twice."
+idea = "1100 | 1010 = 1110 = 14. A column with a 1 in either number gets a 1, once."
+[lesson.why]
+loop = "One column at a time."
+cmp = "OR needs a 1 in at least one number."
+set = "Switch that bit of the answer on."
+ret = "Every column is done."
+[lesson.pitfall]
+cmp = "Thinking OR adds: shared 1s are not carried."
+set = "Using |= when you meant to clear a bit (that needs & with ~)."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Some 1: write a 1", tags = ["set"]}, {label = "Both 0: leave 0", tags = ["loop", "ret"]}]
+q = "Does this column get a 1?"
+why = "Look for a 1 in either number."
+[lesson.cost]
+derive = ["One check per bit here: 8.", "The real | is one processor step.", "No extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "5 | 3?"
+opts = ["8", "7", "1", "15"]
+a = 1
+why = "101 | 011 = 111."
+[[lesson.quiz]]
+q = "How do you switch bit k of x on?"
+opts = ["x & (1 << k)", "x | (1 << k)", "x ^ k", "x >> k"]
+a = 1
+why = "OR with a single 1 in column k."
+[lesson.cheat]
+use = "Setting bits, combining flags and sets."
+spot = "'set bit', 'merge flags', 'union of masks'."
+time = "O(1)"
+space = "O(1)"
+mistakes = ["Thinking | adds", "| versus or/||"]
+related = ["Bitwise OR of subarrays", "Counting bits"]
+
+[[lesson]]
+id = "bit-xor"
+title = "XOR"
+what = "a ^ b gives a 1 where the two bits differ and a 0 where they are the same."
+need = "XOR flips bits and cancels pairs: toggling a setting, finding the odd one out, simple checksums."
+how = ["Line both numbers up in binary", "Look at one column at a time", "Different bits give 1", "Equal bits (two 0s or two 1s) give 0"]
+analogy = "a hallway light with a switch at each end: flipping either switch changes the light, and flipping both puts it back."
+level = "Beginner"
+needs = ["bit-or"]
+sims = ["bit-xor"]
+goals = ["Apply XOR column by column", "See that x ^ x = 0", "Use XOR to toggle bits"]
+problem = "What is 12 ^ 10?"
+natural = "Subtract the numbers."
+limit = "12 − 10 = 2, but XOR gives 6. It is about which bits differ, not subtraction."
+idea = "1100 ^ 1010 = 0110 = 6. The 8s column has 1 in both, so it cancels to 0."
+[lesson.why]
+loop = "One column at a time."
+cmp = "XOR asks: are the bits different?"
+set = "Different: the answer gets a 1."
+ret = "Every column is done."
+[lesson.pitfall]
+cmp = "Writing ^ for powers: 2 ^ 3 is 1, not 8 (use 2 ** 3 or Math.pow)."
+set = "Forgetting that two 1s cancel."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Different: write a 1", tags = ["set"]}, {label = "Same: leave 0", tags = ["loop", "ret"]}]
+q = "Does this column get a 1?"
+why = "Compare the two bits."
+[lesson.cost]
+derive = ["One check per bit here: 8.", "The real ^ is one processor step.", "No extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "x ^ x is…"
+opts = ["x", "0", "2x", "1"]
+a = 1
+why = "Every bit equals itself."
+[[lesson.quiz]]
+q = "x ^ 0 is…"
+opts = ["0", "x", "1", "~x"]
+a = 1
+why = "XOR with 0 changes nothing."
+[lesson.cheat]
+use = "Toggling, cancelling pairs, swaps without a temp."
+spot = "'appears twice except one', 'toggle', 'difference of bits'."
+time = "O(1)"
+space = "O(1)"
+mistakes = ["^ as power", "Forgetting x ^ x = 0"]
+related = ["Single number", "Missing number", "Hamming distance"]
+
+[[lesson]]
+id = "bit-not"
+title = "NOT"
+what = "~n flips every bit: 0s become 1s and 1s become 0s."
+need = "It builds masks for clearing bits (x & ~mask) and explains how computers store negative numbers."
+how = ["Write n in binary", "Flip every bit", "In 8 bits that gives 255 − n", "Python's ~n is −n − 1"]
+analogy = "a photo negative: every light spot turns dark and every dark spot turns light."
+level = "Beginner"
+needs = ["bit-xor"]
+sims = ["bit-not"]
+goals = ["Flip bits by hand", "Know why ~5 is −6", "Use ~ to clear bits"]
+problem = "What is ~5, and what is it in 8 bits?"
+natural = "Expect a positive number with the bits flipped."
+limit = "Python prints −6. Numbers have no fixed width, so flipping also flips the endless 0s in front, which means negative."
+idea = "Within 8 bits, 00000101 flips to 11111010 = 250 = 255 − 5. Without a width, ~n = −n − 1 (two's complement)."
+[lesson.why]
+loop = "One column at a time."
+cmp = "A 0 in n becomes a 1 in the answer."
+set = "Switch that bit on."
+ret = "All 8 bits flipped: 255 − n."
+[lesson.pitfall]
+ret = "Expecting ~n to be positive in Python or Java."
+cmp = "Forgetting to mask with & 255 when you want an 8-bit answer."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "It was 0: becomes 1", tags = ["set"]}, {label = "It was 1: becomes 0", tags = ["loop", "ret"]}]
+q = "What happens to this bit?"
+why = "NOT flips it."
+[lesson.cost]
+derive = ["One check per bit here: 8.", "The real ~ is one processor step.", "No extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "In Python, ~0 is…"
+opts = ["0", "1", "−1", "255"]
+a = 2
+why = "−0 − 1."
+[[lesson.quiz]]
+q = "How do you clear bit k of x?"
+opts = ["x | (1 << k)", "x & ~(1 << k)", "x ^ ~k", "~x"]
+a = 1
+why = "AND with a mask that has every bit but k."
+[lesson.cheat]
+use = "Clearing bits with masks, two's complement."
+spot = "'clear bit', 'complement', negative numbers in binary."
+time = "O(1)"
+space = "O(1)"
+mistakes = ["Expecting a positive result", "No width mask"]
+related = ["Number complement", "Reverse bits"]
+
+[[lesson]]
+id = "bit-shift"
+title = "Left and right shifts"
+what = "x << k slides every bit k places left (multiplying by 2ᵏ); x >> k slides them right (dividing by 2ᵏ and dropping the remainder)."
+need = "Shifts make single-bit masks (1 << k), read bit k ((x >> k) & 1), and multiply or halve quickly."
+how = ["<< 1 moves every bit up one place", "A 0 comes in on the right: the number doubles", ">> 1 moves every bit down one place", "The last bit falls off: the number halves, rounding down"]
+analogy = "adding a zero to the end of a decimal number multiplies it by 10; shifting adds a zero in binary, so it multiplies by 2."
+level = "Beginner"
+needs = ["bit-and"]
+sims = ["bit-shift"]
+goals = ["Watch bits slide", "Link shifts with × 2 and // 2", "Make masks with 1 << k"]
+problem = "What are 13 << 2 and 13 >> 2?"
+natural = "Work out 13 × 4 and 13 / 4 in decimal."
+limit = "13 / 4 = 3.25, but 13 >> 2 is 3: the bits that fall off are gone, so it rounds down."
+idea = "1101 << 2 = 110100 = 52. 1101 >> 2 = 11 = 3, and the two dropped bits (0 and 1) are the remainder."
+[lesson.why]
+left = "Every bit moves up a place; a 0 enters on the right."
+right = "Every bit moves down a place; the last bit drops off."
+ret = "<< k is × 2ᵏ; >> k is // 2ᵏ."
+[lesson.pitfall]
+right = "Expecting >> to round: it always rounds down (towards minus infinity for negatives in Python)."
+left = "In Java, shifting an int past 31 bits loses bits; Python numbers just grow."
+[[lesson.predict]]
+choice = ["26", "6", "14", "12"]
+answer = 0
+q = "What is 13 << 1?"
+why = "Shifting left once doubles it."
+[lesson.cost]
+derive = ["Each shift is one processor step.", "Shifting by k at once is also one step.", "No extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "1 << 5?"
+opts = ["5", "10", "32", "6"]
+a = 2
+why = "2⁵."
+[[lesson.quiz]]
+q = "How do you read bit k of x?"
+opts = ["x << k", "(x >> k) & 1", "x ^ k", "x | k"]
+a = 1
+why = "Slide bit k to the end, then keep only it."
+[lesson.cheat]
+use = "Masks, reading bits, fast × and // by powers of two."
+spot = "'bit k', '2 to the power', halving loops."
+time = "O(1)"
+space = "O(1)"
+mistakes = ["Expecting >> to round", "Overflow in fixed-width ints"]
+related = ["Reverse bits", "Divide two integers"]
+
+[[lesson]]
+id = "count-bits"
+title = "Counting set bits"
+what = "Counting how many 1 bits a number has (its popcount)."
+need = "Hamming distance, counting chosen items in a mask and many puzzles need the number of 1s."
+how = ["n − 1 flips the lowest 1 to 0 and the 0s below it to 1", "So n & (n − 1) removes exactly the lowest 1", "Repeat until n is 0", "Count the turns"]
+analogy = "switching off the lights in a corridor from one end: each turn you find the nearest light still on and switch it off, and you count how many you switched."
+level = "Intermediate"
+needs = ["bit-and"]
+sims = ["count-bits"]
+goals = ["See what n − 1 does to bits", "Remove the lowest 1 with n & (n − 1)", "Loop once per 1 bit"]
+problem = "How many 1 bits does 1188 have?"
+natural = "Check every bit position one by one."
+limit = "That looks at every bit, even the 0s: 32 or 64 checks for one number."
+idea = "n & (n − 1) wipes out the lowest 1 in one step, so the loop runs once per 1 bit, skipping the 0s entirely."
+[lesson.why]
+loop = "While any 1 is left."
+drop = "n & (n − 1) keeps every bit except the lowest 1."
+ret = "One turn per 1 bit."
+[lesson.pitfall]
+loop = "With negative numbers in Python, n never reaches 0: mask to a width first."
+drop = "Writing n & n − 1 in Java without brackets: − binds tighter, which happens to work, but brackets make it clear."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "A 1 is left: remove it", tags = ["drop"]}, {label = "n is 0: done", tags = ["ret"]}]
+q = "Does the loop run again?"
+why = "Look at whether n is 0."
+[lesson.cost]
+derive = ["One turn per 1 bit: O(number of 1s).", "At most the number of bits: O(log n).", "No extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "12 & 11?"
+opts = ["8", "12", "11", "0"]
+a = 0
+why = "1100 & 1011 = 1000: the lowest 1 is gone."
+[[lesson.quiz]]
+q = "How many turns for 255?"
+opts = ["1", "8", "255", "2"]
+a = 1
+why = "255 has eight 1 bits."
+[lesson.cheat]
+use = "Popcount, Hamming weight, counting set flags."
+spot = "'number of 1 bits', 'Hamming'."
+time = "O(number of 1 bits)"
+space = "O(1)"
+mistakes = ["Negative numbers in Python", "Looping over every bit when you don't need to"]
+related = ["Number of 1 bits", "Counting bits", "Hamming distance"]
+
+[[lesson]]
+id = "pow-two"
+title = "Powers of two"
+what = "A power of two (1, 2, 4, 8, …) has exactly one 1 bit. n & (n − 1) == 0 tests that in one step."
+need = "Sizes of tables, memory blocks and tree levels are powers of two; checking quickly is common."
+how = ["n − 1 turns the single 1 into 0 and fills the bits below with 1s", "So n and n − 1 share no 1 bits", "n & (n − 1) is 0 exactly for powers of two", "Exclude 0, which has no 1 at all"]
+analogy = "a row of lights with exactly one switched on: knock out the lowest light, and if the row goes dark, there was only one."
+level = "Beginner"
+needs = ["count-bits"]
+sims = ["pow-two"]
+goals = ["Spot the single 1 bit", "Test with n & (n − 1)", "Handle 0"]
+problem = "Which of 8, 12, 1, 64, 0, 96 are powers of two?"
+natural = "Keep dividing by 2 and see if you reach 1."
+limit = "That takes a loop per number; the bit test takes one step."
+idea = "Removing the lowest 1 bit (n & (n − 1)) leaves 0 only if it was the only 1 bit."
+[lesson.why]
+cmp = "Zero after removing the lowest 1 means there was only one."
+keep = "It passed: a power of two."
+ret = "Every number checked."
+[lesson.pitfall]
+cmp = "Forgetting n > 0: 0 & −1 is 0, but 0 is not a power of two."
+keep = "Precedence: in Java and Python, == binds tighter than &, so write (n & (n − 1)) == 0."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Power of two: keep it", tags = ["keep"]}, {label = "Not a power of two", tags = ["loop", "ret"]}]
+q = "Is this number a power of two?"
+why = "Look at n & (n − 1)."
+[lesson.cost]
+derive = ["One AND and one comparison per number: O(1) each.", "O(n) for n numbers.", "The output list at most n."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Is 1 a power of two?"
+opts = ["Yes, 2⁰", "No"]
+a = 0
+why = "1 has a single 1 bit."
+[[lesson.quiz]]
+q = "96 & 95?"
+opts = ["0", "64", "96", "32"]
+a = 1
+why = "1100000 & 1011111 = 1000000: not zero, so 96 is not a power of two."
+[lesson.cheat]
+use = "Quick power-of-two checks."
+spot = "'power of two', 'only one bit set'."
+time = "O(1)"
+space = "O(1)"
+mistakes = ["Forgetting n > 0", "Precedence of == and &"]
+related = ["Power of two", "Power of four"]
+
+[[lesson]]
+id = "bitmask"
+title = "Bit masks"
+what = "Using the bits of one number as a row of on/off switches, one per item. Counting from 0 to 2ⁿ − 1 visits every subset."
+need = "Masks store sets compactly, let you test membership with one AND, and list subsets without recursion. They also power DP over subsets."
+how = ["Give item i the bit worth 2ⁱ", "A mask's 1 bits say which items are in", "Count mask from 0 to 2ⁿ − 1", "For each mask, collect items whose bit is 1"]
+analogy = "a light panel with one switch per room: every pattern of switches is a different set of lit rooms, and counting in binary flips through every pattern."
+level = "Intermediate"
+needs = ["bit-shift", "subsets"]
+sims = ["bitmask"]
+goals = ["Read a mask as a set", "Test bit i with (mask >> i) & 1", "List every subset by counting"]
+problem = "List every subset of [4, 7, 9] using numbers as masks."
+natural = "Use recursion (take it or leave it)."
+limit = "That works, but needs a call stack and is harder to loop over or store."
+idea = "Numbers 0 to 7 in binary are 000 to 111: every on/off pattern for 3 items, each exactly once."
+[lesson.why]
+mask = "Every number from 0 to 2ⁿ − 1 is one pattern of switches."
+pick = "Bit i is 1 means item i is in this subset."
+ret = "2ⁿ masks, 2ⁿ subsets."
+[lesson.pitfall]
+pick = "Reading bits from the left: bit 0 is the rightmost one."
+mask = "Using range(2 * n) instead of range(1 << n)."
+[[lesson.predict]]
+choice = ["{7, 9}", "{4, 7}", "{4, 9}", "{9}"]
+answer = 0
+q = "Items [4, 7, 9]. Which subset is mask 6 (binary 110)?"
+why = "Bits 1 and 2 are on: items 7 and 9."
+[lesson.cost]
+derive = ["2ⁿ masks.", "Each checks n bits: O(n · 2ⁿ).", "A mask itself is one number: O(1) per set."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "With 4 items, how many masks?"
+opts = ["4", "8", "16", "15"]
+a = 2
+why = "2⁴, from 0 to 15."
+[[lesson.quiz]]
+q = "Mask 0 means…"
+opts = ["The first item", "The empty set", "All items", "An error"]
+a = 1
+why = "No switch is on."
+[lesson.cheat]
+use = "Sets of up to ~20 items, subset loops, DP over subsets."
+spot = "'n ≤ 20', 'all subsets', 'visited set as a number'."
+time = "O(n · 2ⁿ)"
+space = "O(1) per mask"
+mistakes = ["Bit order", "Too many items (2ⁿ explodes)"]
+related = ["Subsets", "Maximum product of word lengths", "Shortest path visiting all nodes"]
+
+[[lesson]]
+id = "xor-unique"
+title = "Finding unique elements"
+what = "When every number appears twice except one, XOR-ing them all leaves the one without a twin."
+need = "It finds the odd one out in one pass with no extra memory, where a set or dictionary would need O(n) space."
+how = ["Start with acc = 0", "XOR in every number", "A pair x ^ x cancels to 0", "Order doesn't matter, so what is left is the single number"]
+analogy = "a light switch flipped by each guest: guests who come in and leave flip it twice and cancel out; the one who stays leaves their mark."
+level = "Intermediate"
+needs = ["bit-xor"]
+sims = ["xor-single"]
+goals = ["Use x ^ x = 0 and x ^ 0 = x", "Cancel pairs in any order", "Solve it in O(1) space"]
+problem = "In [4, 1, 2, 1, 2], which number has no twin?"
+natural = "Count each number in a dictionary."
+limit = "That needs memory for every different number."
+idea = "XOR is like flipping switches: each pair flips the same bits twice, which undoes it. Only the lonely number's bits stay flipped."
+[lesson.why]
+init = "0 changes nothing when XOR-ed in."
+xor = "Flip acc's bits wherever x has a 1."
+ret = "Pairs cancelled; the single number is left."
+[lesson.pitfall]
+xor = "Using it when a number can appear three times: XOR only cancels pairs."
+ret = "Expecting it to tell you where the number was."
+[[lesson.predict]]
+at = "loop"
+only = ["xor"]
+var = "acc"
+q = "After XOR-ing in this number, what is acc?"
+why = "Flip acc's bits where the number has 1s."
+[lesson.cost]
+derive = ["One XOR per number: O(n).", "One running value: O(1) space.", "A set would need O(n) space."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "3 ^ 5 ^ 3?"
+opts = ["3", "5", "0", "11"]
+a = 1
+why = "The 3s cancel."
+[[lesson.quiz]]
+q = "Does the order of the numbers matter?"
+opts = ["Yes", "No"]
+a = 1
+why = "XOR can be regrouped and reordered freely."
+[lesson.cheat]
+use = "Odd one out among pairs; missing number."
+spot = "'every element appears twice except one'."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Using it for triples", "Starting acc at something other than 0"]
+related = ["Single number", "Missing number", "Find the difference"]
+
+[[lesson]]
+id = "gcd-lcm"
+title = "GCD and LCM"
+what = "The greatest common divisor (the biggest number dividing both) and the least common multiple (the smallest number both divide)."
+need = "Simplifying fractions, syncing repeating events, tiling and many number puzzles need GCD and LCM."
+how = ["gcd(a, b) = gcd(b, a mod b)", "Repeat until the second number is 0", "The first number is then the GCD", "lcm(a, b) = a / gcd × b"]
+analogy = "tiling a 48 × 18 floor with the biggest square tiles that fit exactly: cut off 18 × 18 squares, then work on the strip left over, and so on."
+level = "Beginner"
+needs = ["big-o"]
+sims = ["gcd-lcm"]
+goals = ["Run Euclid's algorithm", "Know why the remainder keeps the GCD", "Get the LCM from the GCD"]
+problem = "What are the GCD and LCM of 48 and 18?"
+natural = "List all divisors of both and find the biggest shared one."
+limit = "Listing divisors takes up to √n work per number and is slow for big numbers."
+idea = "Anything that divides a and b also divides a − b, and so a mod b. Swapping in the remainder shrinks the numbers fast without changing the GCD."
+[lesson.why]
+loop = "Stop when the remainder is 0."
+step = "The leftover keeps every common divisor."
+ret = "The last non-zero number divides everything before it."
+lcm = "Divide first, then multiply, so the number stays small."
+[lesson.pitfall]
+lcm = "Computing a × b / gcd: a × b can overflow before dividing."
+step = "Updating a before computing a % b."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "Remainder left: carry on", tags = ["step"]}, {label = "b is 0: done", tags = ["ret"]}]
+q = "Does Euclid's loop go on?"
+why = "Look at b."
+[lesson.cost]
+derive = ["Every two steps the bigger number at least halves.", "So O(log min(a, b)) steps.", "Only two numbers are kept: O(1)."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "gcd(21, 14)?"
+opts = ["7", "14", "3", "1"]
+a = 0
+why = "21 mod 14 = 7, 14 mod 7 = 0."
+[[lesson.quiz]]
+q = "lcm(4, 6)?"
+opts = ["24", "12", "2", "10"]
+a = 1
+why = "4 / 2 × 6."
+[lesson.cheat]
+use = "Fractions, cycles, tiling, number theory."
+spot = "'greatest common divisor', 'least common multiple', 'every k days'."
+time = "O(log min(a, b))"
+space = "O(1)"
+mistakes = ["Overflow in a × b", "Wrong update order"]
+related = ["Greatest common divisor of strings", "Water and jug problem"]
+
+[[lesson]]
+id = "primes"
+title = "Prime numbers"
+what = "A prime is a number above 1 whose only divisors are 1 and itself. To test n, try divisors up to √n."
+need = "Primes are the building blocks of numbers, used in hashing, cryptography and many puzzles."
+how = ["Below 2 is not prime", "Try d = 2, 3, 4, …", "If d divides n, it is not prime", "Stop once d × d > n: it is prime"]
+analogy = "checking if a rectangle of n tiles can be made other than a single row: if it can, one side is at most √n, so you only need to test short sides."
+level = "Beginner"
+needs = ["big-o"]
+sims = ["is-prime"]
+goals = ["Test divisors", "Know why √n is enough", "Handle 0, 1 and 2"]
+problem = "Is 97 prime?"
+natural = "Try every number from 2 to 96."
+limit = "That is n − 2 tries; for 1,000,003 it is a million."
+idea = "If n = a × b, one of a and b is at most √n. So if nothing up to √n divides n, nothing does."
+[lesson.why]
+small = "0 and 1 are not prime by definition."
+loop = "Past √n, any divisor would pair with a smaller one already tried."
+cmp = "A divisor proves it is not prime."
+ret = "No divisor up to √n: prime."
+[lesson.pitfall]
+loop = "Stopping at d < √n with floats: use d × d ≤ n to avoid rounding mistakes."
+small = "Calling 1 prime."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "Try this divisor", tags = ["cmp"]}, {label = "Past √n: it is prime", tags = ["ret"]}]
+q = "Does the search go on?"
+why = "Compare d × d with n."
+[lesson.cost]
+derive = ["At most √n − 1 tries: O(√n).", "1,000,003 needs about 1,000, not a million.", "No extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "To test 101, the biggest divisor to try is…"
+opts = ["10", "50", "100", "11"]
+a = 0
+why = "11 × 11 = 121 > 101."
+[[lesson.quiz]]
+q = "Is 2 prime?"
+opts = ["Yes", "No"]
+a = 0
+why = "Only 1 and 2 divide it."
+[lesson.cheat]
+use = "Testing one number for primality."
+spot = "'is prime', 'factor', 'divisor'."
+time = "O(√n)"
+space = "O(1)"
+mistakes = ["Trying up to n", "Float square roots", "1 as prime"]
+related = ["Count primes", "Ugly number", "Prime factorisation"]
+
+[[lesson]]
+id = "sieve"
+title = "Sieve of Eratosthenes"
+what = "Finding every prime up to n at once by crossing out the multiples of each prime."
+need = "When you need many primes (all up to a million), testing each one alone is slow. The sieve does them all together."
+how = ["Write out 2 to n", "The next number not crossed out is prime", "Cross out its multiples from p × p", "Stop once p × p > n"]
+analogy = "a classroom where each student stands up in turn and every student whose seat number is a multiple of theirs sits down for good; whoever is still standing at the end is prime."
+level = "Intermediate"
+needs = ["primes"]
+sims = ["sieve"]
+goals = ["Cross out multiples", "Start at p × p", "Know why it is so fast"]
+problem = "List every prime up to 40."
+natural = "Test each number from 2 to 40 for primality."
+limit = "That is n tests of up to √n each: about n√n work."
+idea = "Each prime crosses out its own multiples. Every composite number gets crossed out by its smallest prime factor, so what remains is prime."
+[lesson.why]
+init = "Every number might be prime until a smaller prime divides it."
+loop = "Past √n, every composite is already crossed out."
+check = "A number still standing has no smaller prime factor: it is prime."
+cross = "Multiples of a prime are not prime."
+ret = "Whatever is still standing is prime."
+[lesson.pitfall]
+cross = "Starting at 2p instead of p × p: correct but repeats work smaller primes already did."
+check = "Crossing out multiples of numbers already crossed out: wasted work."
+[[lesson.predict]]
+at = "check"
+opts = [{label = "Prime: cross out its multiples", tags = ["cross"]}, {label = "Already crossed out: skip it", tags = ["loop"]}]
+q = "Is this number still standing?"
+why = "Look at whether a smaller prime crossed it out."
+[lesson.cost]
+derive = ["Prime p crosses out about n / p numbers.", "n/2 + n/3 + n/5 + … over primes ≈ n log log n.", "One flag per number: O(n) space."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Why start crossing at p × p?"
+opts = ["Speed only; smaller multiples were crossed by smaller primes", "It is required for correctness", "To save memory", "No reason"]
+a = 0
+why = "2p, 3p, … already have a smaller prime factor."
+[[lesson.quiz]]
+q = "When can the sieve stop?"
+opts = ["At n", "When p × p > n", "At n / 2", "After 10 primes"]
+a = 1
+why = "Every composite up to n has a factor at most √n."
+[lesson.cheat]
+use = "All primes up to n; smallest prime factors."
+spot = "'count primes less than n', many primality queries."
+time = "O(n log log n)"
+space = "O(n)"
+mistakes = ["Starting at 2p", "Loop bound"]
+related = ["Count primes", "Closest prime numbers in range"]
+
+[[lesson]]
+id = "mod-arith"
+title = "Modular arithmetic"
+what = "Working with remainders: 17 mod 5 = 2. You can take the remainder after every step and still get the right final remainder."
+need = "Answers that would be huge (bᵉ, counts of ways) are asked 'mod 1,000,000,007'. Fast power with mod is also how encryption works."
+how = ["(a × b) mod m = ((a mod m) × (b mod m)) mod m", "Read the exponent's bits from the right", "Square b at each bit; multiply it in when the bit is 1", "Take mod m after every multiply"]
+analogy = "a clock: after 12 it starts again at 1. You can add hours in any order and wrap around whenever you like; the time shown is the same."
+level = "Intermediate"
+needs = ["bit-shift"]
+sims = ["power-mod"]
+goals = ["Keep numbers small with mod", "Compute bᵉ with about log e multiplications", "Read the exponent in binary"]
+problem = "What is 3¹³ mod 7?"
+natural = "Work out 3¹³ = 1,594,323, then take mod 7."
+limit = "For exponents in the thousands the number has thousands of digits, and multiplying e times is slow."
+idea = "13 = 8 + 4 + 1, so 3¹³ = 3⁸ × 3⁴ × 3¹. Squaring gives 3, 3², 3⁴, 3⁸ one after another; multiply in those whose bit is 1, taking mod 7 each time."
+[lesson.why]
+loop = "One turn per bit of the exponent."
+bit = "A 1 bit means this power of b is part of the answer."
+mul = "Multiply it in, then take mod m."
+square = "The next bit is worth twice as much, so square b."
+ret = "Every bit used: result is bᵉ mod m."
+[lesson.pitfall]
+mul = "Taking mod only at the end: the numbers overflow (in Java) or get huge (in Python)."
+square = "In Java, b × b can overflow int: use long."
+[[lesson.predict]]
+at = "bit"
+opts = [{label = "Bit is 1: multiply it in", tags = ["mul"]}, {label = "Bit is 0: just square", tags = ["square"]}]
+q = "Is this power of b part of the answer?"
+why = "Look at the lowest bit of e."
+[lesson.cost]
+derive = ["One squaring per bit of e: log₂ e.", "At most one more multiply per bit: ≤ 2 log₂ e in all.", "Numbers stay below m²: O(1) space."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "(14 × 9) mod 5 = ?"
+opts = ["1", "4", "3", "2"]
+a = 0
+why = "(4 × 4) mod 5 = 16 mod 5 = 1."
+[[lesson.quiz]]
+q = "About how many multiplications for e = 1000?"
+opts = ["1000", "About 20", "500", "10"]
+a = 1
+why = "log₂ 1000 ≈ 10 squarings plus up to 10 multiplies."
+[lesson.cheat]
+use = "Big powers and counts mod m; hashing; cryptography."
+spot = "'mod 10⁹ + 7', 'large exponent', 'pow(x, n)'."
+time = "O(log e)"
+space = "O(1)"
+mistakes = ["Overflow before mod", "Negative remainders in Java (add m)"]
+related = ["Pow(x, n)", "Super pow", "Count good numbers"]

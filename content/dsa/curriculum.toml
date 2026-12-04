@@ -412,28 +412,28 @@ blurb = "Try a choice, go deeper, undo it, try the next."
 needs = ["foundations"]
 [[module.topic]]
 name = "Subsets"
-lesson = ""
+lesson = "subsets"
 [[module.topic]]
 name = "Permutations"
-lesson = ""
+lesson = "permutations"
 [[module.topic]]
 name = "Combinations"
-lesson = ""
+lesson = "combinations"
 [[module.topic]]
 name = "Combination sum"
-lesson = ""
+lesson = "combo-sum"
 [[module.topic]]
 name = "N-Queens"
-lesson = ""
+lesson = "n-queens"
 [[module.topic]]
 name = "Sudoku"
-lesson = ""
+lesson = "sudoku"
 [[module.topic]]
 name = "Word search"
-lesson = ""
+lesson = "word-search"
 [[module.topic]]
 name = "Decision tree exploration"
-lesson = ""
+lesson = "decision-tree"
 
 [[module]]
 id = "dp"
@@ -458,34 +458,34 @@ name = "Fibonacci"
 lesson = "fib-memo"
 [[module.topic]]
 name = "Climbing stairs"
-lesson = ""
+lesson = "climb-stairs"
 [[module.topic]]
 name = "House robber"
-lesson = ""
+lesson = "house-robber"
 [[module.topic]]
 name = "Coin change"
 lesson = "dp-coins"
 [[module.topic]]
 name = "Knapsack"
-lesson = ""
+lesson = "knapsack"
 [[module.topic]]
 name = "Longest common subsequence"
-lesson = ""
+lesson = "lcs"
 [[module.topic]]
 name = "Longest increasing subsequence"
-lesson = ""
+lesson = "lis"
 [[module.topic]]
 name = "Edit distance"
-lesson = ""
+lesson = "edit-distance"
 [[module.topic]]
 name = "Grid-based dynamic programming"
-lesson = ""
+lesson = "grid-dp"
 [[module.topic]]
 name = "State transitions"
-lesson = ""
+lesson = "state-machine"
 [[module.topic]]
 name = "Space optimization"
-lesson = ""
+lesson = "space-opt"
 
 [[module]]
 id = "bits-math"
@@ -495,40 +495,40 @@ blurb = "Working with the 0s and 1s directly, and the number theory interviews a
 needs = ["foundations"]
 [[module.topic]]
 name = "AND"
-lesson = ""
+lesson = "bit-and"
 [[module.topic]]
 name = "OR"
-lesson = ""
+lesson = "bit-or"
 [[module.topic]]
 name = "XOR"
-lesson = ""
+lesson = "bit-xor"
 [[module.topic]]
 name = "NOT"
-lesson = ""
+lesson = "bit-not"
 [[module.topic]]
 name = "Left and right shifts"
-lesson = ""
+lesson = "bit-shift"
 [[module.topic]]
 name = "Counting set bits"
-lesson = ""
+lesson = "count-bits"
 [[module.topic]]
 name = "Powers of two"
-lesson = ""
+lesson = "pow-two"
 [[module.topic]]
 name = "Bit masks"
-lesson = ""
+lesson = "bitmask"
 [[module.topic]]
 name = "Finding unique elements"
-lesson = ""
+lesson = "xor-unique"
 [[module.topic]]
 name = "GCD and LCM"
-lesson = ""
+lesson = "gcd-lcm"
 [[module.topic]]
 name = "Prime numbers"
-lesson = ""
+lesson = "primes"
 [[module.topic]]
 name = "Sieve of Eratosthenes"
-lesson = ""
+lesson = "sieve"
 [[module.topic]]
 name = "Modular arithmetic"
-lesson = ""
+lesson = "mod-arith"
