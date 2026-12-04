@@ -109,6 +109,16 @@ header.top{position:relative;z-index:30;display:flex;align-items:center;gap:8px;
 body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
 @media (max-width:1180px){.search-btn{min-width:0}.search-btn .long,.search-btn .kc{display:none}.search-btn{width:34px;padding:0;justify-content:center}}
 @media (max-width:980px){.brand-name{display:none}.brand{margin-right:4px}.top #acct .link-btn,.top #acct .btn,.top #acct button{white-space:nowrap}.modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}}
+/* tablets (761 to 980 wide): the full header did not fit, so the page scrolled sideways and cut off Sign up.
+   The page column may not grow past the screen, the section tabs sit closer, and if they still do not fit they
+   scroll inside the header instead of pushing the account buttons off screen */
+@media (min-width:761px) and (max-width:980px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .modes{min-width:0;overflow-x:auto;scrollbar-width:none}.modes::-webkit-scrollbar{display:none}
+  .modes .tab{padding:0 6px;font-size:13.5px}.modes .tab[aria-selected="true"]::after{left:6px;right:6px}
+  header.top{gap:6px}.top .tabs .tab{padding-left:9px;padding-right:9px}
+  .top #acct .link-btn{padding:0 7px}.top #acct .btn-primary.sm{padding:0 11px}
+}
 /* phones: sections become a bottom tab bar */
 @media (max-width:760px){
   .app{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
@@ -1365,7 +1375,7 @@ body.rig-locked{overflow:hidden}
 .sd-dr-q{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:14px var(--f-body);padding:0 10px}
 .sd-dr-q:focus{outline:none;border-color:var(--ref);box-shadow:0 0 0 3px var(--ref-soft)}
 .sd-dr-list{flex:1;min-height:0;overflow:auto;margin:0 -4px;padding:0 4px}
-.sd-dr-list h3{margin:12px 4px 4px;font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.sd-dr-list h3{margin:12px 4px 4px;font:600 11px var(--f-body);color:var(--muted)}
 .sd-dr-list h3:first-child{margin-top:2px}
 .sd-dr-list ul{list-style:none;margin:0;padding:0}
 .sd-dr-item{width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;border:0;background:transparent;border-radius:8px;padding:7px 8px;font-size:14px;color:var(--ink-2)}
@@ -1415,7 +1425,7 @@ body.rig-locked{overflow:hidden}
 .ar-flows button[aria-selected="true"]{border-color:var(--ref);color:var(--ref);background:var(--ref-soft)}
 .sd-node.ar-new .sd-box{stroke:var(--ref);stroke-width:2.5;stroke-dasharray:4 3}
 .ar-note{max-height:calc(100% - 20px);overflow:auto;z-index:3}
-.ar-note-h{margin:10px 0 2px!important;font:600 11px var(--f-body)!important;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)!important}
+.ar-note-h{margin:10px 0 2px!important;font:600 11px var(--f-body)!important;color:var(--muted)!important}
 .ar-note-l{margin:0;padding-left:16px;font-size:13px;color:var(--ink-2);line-height:1.6}
 .ar-note-l code,.ar-life code,.ar-links code{font:500 11.5px var(--f-mono);background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
 .ar-note-f{font-size:12.5px!important}
@@ -1629,7 +1639,7 @@ body.rig-locked{overflow:hidden}
 .sd-qs summary,.sd-calc summary{cursor:pointer;font-size:14px;color:var(--ink);display:flex;gap:8px;align-items:baseline;list-style-position:outside}
 .sd-qs summary::-webkit-details-marker,.sd-calc summary::-webkit-details-marker{display:none}
 .sd-qs details p{margin-top:8px;font-size:14px;color:var(--ink-2);display:flex;gap:8px;align-items:baseline}
-.sd-who{flex:none;font:600 11px var(--f-mono);text-transform:uppercase;letter-spacing:.04em;color:var(--ref);background:var(--ref-soft);border-radius:6px;padding:2px 6px}
+.sd-who{flex:none;font:600 11px var(--f-mono);color:var(--ref);background:var(--ref-soft);border-radius:6px;padding:2px 6px}
 .sd-who.them{color:var(--good);background:var(--good-soft)}
 .sd-calc summary .sd-n{flex:none}
 .sd-calc[open]{border-color:var(--ref)}
@@ -1637,25 +1647,25 @@ body.rig-locked{overflow:hidden}
 .sd-tbl-wrap{overflow-x:auto}
 .sd-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .sd-tbl th,.sd-tbl td{text-align:left;vertical-align:top;padding:7px 8px;border-top:1px solid var(--line);color:var(--ink-2)}
-.sd-tbl thead th{border-top:0;font:600 12px var(--f-body);color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.sd-tbl thead th{border-top:0;font:600 12px var(--f-body);color:var(--muted)}
 .sd-tbl tbody th{color:var(--ink);white-space:nowrap}
 .sd-nfr .sd-num{color:var(--ink);font-weight:500;min-width:140px}
 .sd-fields td:first-child{white-space:nowrap}
 .sd-fields .sd-type{font:400 12px var(--f-mono);color:var(--muted);white-space:nowrap}
 .sd-store{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px;font-size:14px}
-.sd-io{font:600 12px var(--f-mono);color:var(--muted);text-transform:uppercase;margin-top:2px}
+.sd-io{font:600 12px var(--f-mono);color:var(--muted);margin-top:2px}
 .sd-resp{border-color:var(--good)}
 .sd-errs{margin-top:4px}
 .sd-errs td:first-child{width:52px}
 .sd-trade{border:1px solid var(--line);border-left:3px solid var(--good);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
-.sd-trade-h{font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.sd-trade-h{font:600 12px var(--f-body);color:var(--muted)}
 .sd-trade-pick{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline}
 .sd-grade.ok{background:var(--good-soft);color:var(--good)}
 .sd-over{font-size:13px;color:var(--muted)}
 .sd-trade p{font-size:14px}
 .sd-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sd-pair p{border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.55;display:grid;gap:4px;align-content:start}
-.sd-pair p span{font:600 11px var(--f-mono);text-transform:uppercase;letter-spacing:.04em}
+.sd-pair p span{font:600 11px var(--f-mono)}
 .sd-pair .weak{background:var(--bad-soft);color:var(--ink-2)} .sd-pair .weak span{color:var(--bad)}
 .sd-pair .strong{background:var(--good-soft);color:var(--ink)} .sd-pair .strong span{color:var(--good)}
 .sd-levels{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
@@ -2406,7 +2416,7 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .algo{min-height:calc(100vh - 56px);background:var(--bg)}
 .al-in{max-width:1240px;margin:0 auto;padding:40px 24px 80px}
 .al-top{max-width:760px;margin-bottom:36px}
-.al-eye{font:500 12px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ref);margin:0 0 10px}
+.al-eye{font:500 12px var(--f-mono);color:var(--ref);margin:0 0 10px}
 .al-top h1{font-size:40px;line-height:1.08;letter-spacing:-.03em;font-weight:600;margin:0 0 14px}
 .al-lede{font-size:17px;line-height:1.6;color:var(--ink-2);margin:0 0 14px}
 .al-links{display:flex;gap:18px}
@@ -2619,7 +2629,7 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .dr-clock{font:600 14px var(--f-mono);margin-left:14px;min-width:44px;text-align:right}
 .dr-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px 26px}
 .dr-kind{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 12px;font:500 12px var(--f-mono);color:var(--muted)}
-.dr-kind span:first-child{color:var(--ref);text-transform:uppercase;letter-spacing:.05em}
+.dr-kind span:first-child{color:var(--ref)}
 .dr-q{font-size:21px;line-height:1.35;letter-spacing:-.015em;font-weight:600;margin:0 0 10px}
 .dr-hint{color:var(--muted);font-size:14px;margin:0 0 14px}
 .dr-code{margin:14px 0;border:1px solid var(--line);border-radius:10px;padding:10px 0;background:var(--code-bg);font:13.5px/1.65 var(--f-mono);overflow-x:auto}
@@ -2708,7 +2718,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .dr-sum b{font-weight:500}
 .dr-again{display:flex;gap:8px}
 .iv-bar{position:relative;display:flex;align-items:center;gap:12px;padding:8px 14px;margin:0 10px 6px;background:var(--ref-soft);border-radius:10px;font-size:13px;overflow:hidden}
-.iv-k{font:600 11px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--ref)}
+.iv-k{font:600 11px var(--f-mono);color:var(--ref)}
 .iv-t{font:600 16px var(--f-mono)}
 .iv-l{color:var(--ink-2);flex:1}
 .iv-bar i{position:absolute;left:0;bottom:0;height:3px;width:var(--w);background:var(--ref);transition:width 1s linear}
@@ -2778,7 +2788,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .pl-tt{display:flex;flex-direction:column;gap:1px;min-width:0}
 .pl-tt b{font-size:15px;font-weight:600}
 .pl-tt>span{font-size:12.5px;color:var(--muted)}
-.pl-k{font:500 11px var(--f-mono);text-transform:uppercase;letter-spacing:.04em;color:var(--kc,var(--muted))!important}
+.pl-k{font:500 11px var(--f-mono);color:var(--kc,var(--muted))!important}
 .pl-mins{font:500 13px var(--f-mono);color:var(--muted);white-space:nowrap}
 .pl-diff{display:flex;align-items:center;gap:4px;margin-top:6px;flex-wrap:wrap}
 .pl-diff>span{font-size:12px;color:var(--muted);margin-right:4px}
@@ -3128,7 +3138,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ws-keys-card{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:16px 20px 18px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .ws-keys-top{display:flex;justify-content:space-between;align-items:center}
 .ws-keys-top h2{margin:0;font:600 17px var(--f-body)}
-.ws-keys h3{font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:16px 0 6px}
+.ws-keys h3{font:600 12px var(--f-body);color:var(--muted);margin:16px 0 6px}
 .ws-keys dl{margin:0;display:grid;gap:6px}
 .ws-keys dl>div{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:baseline}
 .ws-keys dt{white-space:nowrap}
@@ -3213,7 +3223,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-guide .ds-card{padding:14px 16px}
 .ds-guide .ds-card p{font-size:14.5px}
 .ds-guide .ds-lead{font-size:16.5px!important}
-.ds-guide .ds-moves div,.ds-guide .ds-cheat dl>div{grid-template-columns:1fr;gap:2px}
+.ds-guide .ds-moves div,.ds-guide .ds-cheat dl>div{grid-template-columns:minmax(0,1fr);gap:2px}
 .ds-guide .ds-gt small{display:block}
 .ds-guide .ds-gbar{display:none}
 .ds-guide .ds-chnav{margin-top:18px;padding-top:14px}
@@ -3314,7 +3324,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-lesson.focus .ds-ws{grid-template-columns:minmax(0,1fr)}
 .ds-lesson.focus .ds-centre{max-width:1480px;margin:0 auto;width:100%}
 .ds-lesson:not(.focus) .ds-centre .ds-why{display:none}
-.ds-ctop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ds-ctop:has(#ds-sw:empty):has(.ds-unfocus[hidden]){display:none}
+.ds-ctop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ds-ctop>#ds-sw{min-width:0;max-width:100%;overflow-x:auto}.ds-ctop:has(#ds-sw:empty):has(.ds-unfocus[hidden]){display:none}
 .ds-ctop .ds-simsw{margin-bottom:12px}.ds-unfocus{margin:0 0 12px auto}
 .ds-analogy{margin:0 0 16px;font-size:15px;line-height:1.6;color:var(--ink-2)}.ds-analogy span{color:var(--ink);font-weight:500}
 .ds-now{border:1px solid var(--line);border-left:3px solid var(--ref);border-radius:12px;background:var(--surface);padding:12px 16px;margin:0 0 16px;display:grid;gap:8px}
@@ -3582,7 +3592,7 @@ svg .al-n.cur circle.al-nd,svg .al-n.on circle.al-nd{fill:color-mix(in srgb,var(
 .bo-tab tr[data-k]{cursor:pointer}.bo-tab tr.on th,.bo-tab tr.on td{background:var(--ref-soft)}.bo-tab tr.on th{color:var(--ref)}
 .bo-counted tbody th{font:500 13px var(--f-body);white-space:normal}
 /* counted growth tables */
-.ds-grow{display:grid;gap:12px}
+.ds-grow{display:grid;gap:12px;min-width:0;overflow-x:auto}.ds-grow>*{min-width:0}
 .ds-gt td{min-width:180px}.ds-gt thead th small{display:block;font-weight:400}
 .ds-gt td small{display:block;font-size:11.5px;color:var(--muted)}
 .ds-gbar{display:block;height:8px;border-radius:4px;background:var(--raised);overflow:hidden;margin-bottom:4px;max-width:220px}
@@ -3646,7 +3656,7 @@ svg .al-n.cur circle.al-nd,svg .al-n.on circle.al-nd{fill:color-mix(in srgb,var(
   .ds-sub .lr-crumb{display:none}
   .ds-canvas{min-height:240px;padding:24px 10px 16px}
   .al-bar{width:26px}.al-bv{font-size:11px}
-  .ds-moves div,.ds-cheat dl>div{grid-template-columns:1fr;gap:2px}
+  .ds-moves div,.ds-cheat dl>div{grid-template-columns:minmax(0,1fr);gap:2px}
   .dsp-two{grid-template-columns:1fr}.dsp-lane{grid-template-columns:1fr auto}.dsp-track{grid-column:1/-1;grid-row:2}
   .ds-chnav .btn-ink{font-size:13px}
   .ds-gtab{font-size:12.5px}
@@ -6813,6 +6823,22 @@ const Auth = (()=>{
     Object.keys(mem).forEach(k=>{ if(SYNC.test(k)) out[k] = mem[k]; });
     return out;
   };
+  /* Several learners can share one browser. Progress lives in plain keys while someone is logged in; logging out
+     moves it into that account's own box (lr.acct.<email>) and clears it, so the next person starts clean, and
+     logging in brings that account's box back. Progress made before logging in stays with whoever logs in next. */
+  const ACCT = email => 'lr.acct.' + email;
+  const clearProgress = ()=>{
+    try{ for(let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if(k && SYNC.test(k)) localStorage.removeItem(k); } }catch(e){}
+    Object.keys(mem).forEach(k=>{ if(SYNC.test(k)) delete mem[k]; });
+  };
+  const stash = email => { store.set(ACCT(email), JSON.stringify(progressKeys())); clearProgress(); };
+  const unstash = email => {
+    let box = null; try{ box = JSON.parse(store.get(ACCT(email)) || 'null'); }catch(e){ console.warn('Saved progress for this account could not be read', e); }
+    if(!box) return false;
+    Object.entries(box).forEach(([k, v])=>{ if(SYNC.test(k) && typeof v==='string') store.set(k, v); });
+    store.set(ACCT(email), ''); try{ localStorage.removeItem(ACCT(email)); }catch(e){} delete mem[ACCT(email)];
+    return true;
+  };
 
   /* ---- Firebase ---- */
   async function loadFirebase(){
@@ -6894,7 +6920,10 @@ const Auth = (()=>{
       }
       const u = users()[email];
       if(!u || u.hash !== await hash(pw, u.salt)) throw localErr('That email and password do not match an account on this device.');
-      store.set(LS_SESSION, email); user = {uid:email, name:u.name, email}; emit();
+      store.set(LS_SESSION, email); user = {uid:email, name:u.name, email};
+      /* the page holds the previous learner's state in memory, so it starts again with this account's progress */
+      if(unstash(email)) return 'reload';
+      emit();
     },
     async google(){
       await ready; if(!fb) throw localErr('Google sign-in is unavailable right now.');
@@ -6905,8 +6934,10 @@ const Auth = (()=>{
       try{ await fb.auth.sendPasswordResetEmail(fb.A, email); }catch(e){ throw localErr(fbMsg(e)); }
     },
     async logOut(){
-      if(FIREBASE_CONFIG && fb){ await fb.auth.signOut(fb.A); return; }
-      store.set(LS_SESSION, ''); user = null; emit();
+      if(FIREBASE_CONFIG && fb){ await pushProgress(); await fb.auth.signOut(fb.A); clearProgress(); return 'reload'; }
+      if(user) stash(user.email);
+      store.set(LS_SESSION, ''); user = null;
+      return 'reload';
     },
     save: pushProgress,
     progress: progressKeys,
@@ -6960,7 +6991,7 @@ $('#auth-form').addEventListener('submit', async e=>{
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return authError('Please enter a valid email address.');
   if(pw.length < 8) return authError('Your password needs at least 8 characters.');
   const btn = $('#au-submit'); btn.disabled = true; btn.classList.add('busy');
-  try{ authView==='signup' ? await Auth.signUp(name, email, pw) : await Auth.logIn(email, pw); afterAuth(); }
+  try{ const r = authView==='signup' ? await Auth.signUp(name, email, pw) : await Auth.logIn(email, pw); afterAuth(r); }
   catch(err){ authError(err.friendly || 'Something went wrong. Please try again.'); }
   finally{ btn.disabled = false; btn.classList.remove('busy'); }
 });
@@ -6970,12 +7001,17 @@ $('#au-forgot').onclick = async ()=>{
   if(!email) return authError('Type your email above, then press "Forgot password?" again.');
   try{ await Auth.reset(email); const ok = $('#au-ok'); ok.textContent = 'Check your inbox for a link to reset your password.'; ok.hidden = false; }catch(err){ authError(err.friendly); }
 };
-function afterAuth(){
+function afterAuth(r){
   $('#au-pass').value = ''; renderMeter();
   history.replaceState(null,'',location.pathname + location.search);
   setMode(prevMode==='auth' ? 'home' : prevMode);
+  if(r==='reload'){ authReload(`Signed in as ${Auth.user.name}. Your progress is back.`); return; }
   const u = Auth.user; if(u) toast(`Signed in as ${u.name}.`);
 }
+
+/* start the page again after the learner changes, so nothing from the previous learner stays on screen; the message waits in sessionStorage */
+function authReload(msg){ try{ sessionStorage.setItem('lr.flash', msg); }catch(e){} location.reload(); }
+function authFlash(){ let m = null; try{ m = sessionStorage.getItem('lr.flash'); sessionStorage.removeItem('lr.flash'); }catch(e){} if(m) toast(m); }
 
 /* ---------------- account menu in the header ---------------- */
 function renderAcct(){
@@ -6990,7 +7026,7 @@ function renderAcct(){
     const btn = $('#acct-btn'), menu = $('#acct-menu');
     btn.onclick = ev=>{ ev.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); };
     $('#acct-home').onclick = ()=> goHome();
-    $('#acct-out').onclick = async ()=>{ await Auth.logOut(); toast('You are logged out.'); };
+    $('#acct-out').onclick = async ()=>{ const r = await Auth.logOut(); if(r==='reload') authReload('You are logged out. Your progress is saved with your account on this browser.'); else toast('You are logged out.'); };
   }
   bindGo(el);
   const band = $('.cta-band'); if(band) band.hidden = !!u;
@@ -7002,7 +7038,8 @@ bindGo(document);
 Auth.onChange(()=>{ renderAcct(); if(mode==='home') renderHome(); });
 window.addEventListener('popstate', ()=>{
   const m = location.hash.match(/^#\/(login|signup)$/);
-  if(m) openAuth(m[1]); else if(mode==='auth') setMode(prevMode==='auth' ? 'home' : prevMode);
+  /* an address that names a page is opened by the router (16-router.js); only a bare address goes back to where the learner was */
+  if(m) openAuth(m[1]); else if(mode==='auth' && !/^#\/[a-z]/.test(location.hash)) setMode(prevMode==='auth' ? 'home' : prevMode);
 });
 
 /* ---------------- progress to and from a file ----------------
@@ -10829,7 +10866,8 @@ const RigModel = {
            capacity each uses */
         const st = k==='sql' || k==='nosql';
         const use = st ? (capR ? inR/capR : (inR ? 9 : 0)) + (capW ? inW/capW : (inW ? 9 : 0)) : (I.cap ? offered/I.cap : (offered ? 9 : 0));
-        const f = use > 1 ? 1/use : 1;
+        /* a part with no live instance answers nothing: the sentinel 9 above only marks it as far past its limit */
+        const f = I.cap <= 0 ? 0 : use > 1 ? 1/use : 1;
         servedR = inR*f; servedW = inW*f; r.util = use;
       }
       /* per instance load, when a load balancer hands this part uneven shares */
@@ -14324,8 +14362,20 @@ function bdChart(){
 }
 function bdNodeBars(M){
   const el = $('#bd-bars'); if(!el) return;
-  el.innerHTML = bd.B.nodes.filter(n=> n.kind!=='client').map(n=>{ const r = M.node[n.id], u = r.util || 0, st = rigState(u, (n.n || 1) - (n.down || 0) <= 0);
-    return `<button type="button" class="bd-bar s-${st}" data-pick="${n.id}"><span>${esc(n.label || RIG_KINDS[n.kind].name)}${(n.n || 1) > 1 ? ` ×${n.n}` : ''}</span><i style="--w:${Math.min(100, u*100).toFixed(1)}%"></i><b>${(n.down || 0) >= (n.n || 1) ? 'down' : rigFmt.pct(Math.min(999, u*100))}</b></button>`; }).join('') || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
+  const nodes = bd.B.nodes.filter(n=> n.kind!=='client');
+  const row = n=>{ const r = M.node[n.id], u = r.util || 0;
+    return {st:rigState(u, (n.n || 1) - (n.down || 0) <= 0), name:(n.label || RIG_KINDS[n.kind].name) + ((n.n || 1) > 1 ? ` ×${n.n}` : ''), w:Math.min(100, u*100).toFixed(1) + '%', v:(n.down || 0) >= (n.n || 1) ? 'down' : rigFmt.pct(Math.min(999, u*100))}; };
+  /* this runs on every tick: while the same parts are listed, change the bars in place, so a click or the
+     keyboard focus on a bar is not lost when the list is redrawn under it */
+  const have = [...el.querySelectorAll('[data-pick]')];
+  if(nodes.length && have.length===nodes.length && have.every((b, i)=> b.dataset.pick===nodes[i].id)){
+    nodes.forEach((n, i)=>{ const b = have[i], R = row(n); b.className = 'bd-bar s-' + R.st;
+      if(b.firstChild.textContent!==R.name) b.firstChild.textContent = R.name;
+      b.children[1].style.setProperty('--w', R.w); if(b.lastChild.textContent!==R.v) b.lastChild.textContent = R.v; });
+    return;
+  }
+  el.innerHTML = nodes.map(n=>{ const R = row(n);
+    return `<button type="button" class="bd-bar s-${R.st}" data-pick="${n.id}"><span>${esc(R.name)}</span><i style="--w:${R.w}"></i><b>${R.v}</b></button>`; }).join('') || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
   el.querySelectorAll('[data-pick]').forEach(b=> b.onclick = ()=>{ bd.sel = b.dataset.pick; bd.esel = null; bdMarkSel(); bdSide(); });
 }
 /* ---------- the review: rules over the solved model, each with the reason ---------- */
@@ -19789,7 +19839,10 @@ alDef({ id:'ring-buffer', group:'Stacks and queues', title:'Circular queue: a ri
   cost:'Each operation reads or writes one slot and moves an index with %: O(1). Memory is fixed at k slots, whatever goes through the queue. When all k are full, a new value is refused instead of growing.',
   inputs:[sqOps('1 2 3 - 4 5 6 - 7', 'takes from the front'), {k:'k', label:'Slots', type:'int', def:'4', lo:2, hi:8}],
   check:I=> sqCheck(I, I.k) || (lxTokens(I.ops).includes('?') ? 'Operations: this lesson uses numbers and - only.' : ''),
-  rand:()=>({ops:sqRand().split(' ').filter(x=> x!=='?').join(' ') || '1 2', k:String(3 + Math.floor(Math.random()*3))}),
+  /* the slot count must hold the most values the operations ever store at once, or a push is refused and a later "-" finds nothing */
+  rand:()=>{ const ops = sqRand().split(' ').filter(x=> x!=='?').join(' ') || '1 2'; let n = 0, most = 0;
+    ops.split(' ').forEach(t=>{ n += t==='-' ? -1 : 1; most = Math.max(most, n); });
+    return {ops, k:String(Math.min(8, Math.max(most, 3 + Math.floor(Math.random()*3))))}; },
   src:`
 def run(ops, k):
     buf = [None] * k               #@init
@@ -21062,8 +21115,8 @@ print heap_sort(nums)                        #@call`,
 /* ---------------- Counting sort ---------------- */
 alDef({ id:'counting-sort', group:'Sorting', title:'Counting sort',
   blurb:'When values are small whole numbers, count how many of each there are, then write them out in order. Nothing is ever compared.',
-  time:'O(n + k)', space:'O(k)', ops:'Writes', opk:'write',
-  cost:'One pass adds 1 to a counter per value (n writes), one pass over the k counters writes the values out (n writes plus k reads). O(n + k) with no comparisons at all, which beats the O(n log n) floor that applies only to sorts that compare.',
+  time:'O(n + k)', space:'O(n + k)', ops:'Writes', opk:'write',
+  cost:'One pass adds 1 to a counter per value (n writes), one pass over the k counters writes the values out (n writes plus k reads). O(n + k) with no comparisons at all, which beats the O(n log n) floor that applies only to sorts that compare. Memory: k counters plus the n-slot output list.',
   inputs:[{k:'nums', label:'Values from 0 to 9', type:'ints', def:'3, 1, 4, 1, 5, 9, 2, 6, 5, 3', min:1, max:14, lo:0, hi:9}],
   rand:()=>({nums: alRint(9 + Math.floor(Math.random()*5), 0, 9).join(', ')}),
   src:`
@@ -25609,8 +25662,8 @@ print prim(graph, start)                     #@call`,
 /* ---------- Kruskal ---------- */
 alDef({ id:'kruskal', group:'Graphs', title:'Kruskal\'s minimum spanning tree',
   blurb:'Sort all edges from cheapest to dearest. Take each one unless its two ends are already connected; union-find answers that question quickly.',
-  time:'O(E log E)', space:'O(V)', ops:'Edge checks', opk:'edge',
-  cost:'Sorting the E edges costs O(E log E); each edge then costs two finds, almost O(1) each. The forest needs one parent per node.',
+  time:'O(E log E)', space:'O(V + E)', ops:'Edge checks', opk:'edge',
+  cost:'Sorting the E edges costs O(E log E); each edge then costs two finds, almost O(1) each. The sorted copy of the edges takes E slots and the forest needs one parent per node: O(V + E) memory.',
   inputs:[GX_WIN('A-B:4, A-C:2, B-C:1, B-D:5, C-D:8, C-E:10, D-E:2, D-F:6, E-F:3')],
   check:I=> gxWCheck(I),
   rand:()=>({edges:gxWRand(6, 9, 1, 9)}),
@@ -31668,6 +31721,7 @@ routing = false;
 setTheme(document.documentElement.dataset.theme==='dark' ? 'dark' : 'light');
 renderAcct();
 Auth.init();
+authFlash();
 { const m = startHash.match(/^#\/(login|signup)$/); if(m) openAuth(m[1]); }
 setView(0,false);
 /* open the page the address names, then keep the address tidy */

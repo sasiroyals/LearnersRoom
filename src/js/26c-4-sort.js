@@ -135,8 +135,8 @@ print heap_sort(nums)                        #@call`,
 /* ---------------- Counting sort ---------------- */
 alDef({ id:'counting-sort', group:'Sorting', title:'Counting sort',
   blurb:'When values are small whole numbers, count how many of each there are, then write them out in order. Nothing is ever compared.',
-  time:'O(n + k)', space:'O(k)', ops:'Writes', opk:'write',
-  cost:'One pass adds 1 to a counter per value (n writes), one pass over the k counters writes the values out (n writes plus k reads). O(n + k) with no comparisons at all, which beats the O(n log n) floor that applies only to sorts that compare.',
+  time:'O(n + k)', space:'O(n + k)', ops:'Writes', opk:'write',
+  cost:'One pass adds 1 to a counter per value (n writes), one pass over the k counters writes the values out (n writes plus k reads). O(n + k) with no comparisons at all, which beats the O(n log n) floor that applies only to sorts that compare. Memory: k counters plus the n-slot output list.',
   inputs:[{k:'nums', label:'Values from 0 to 9', type:'ints', def:'3, 1, 4, 1, 5, 9, 2, 6, 5, 3', min:1, max:14, lo:0, hi:9}],
   rand:()=>({nums: alRint(9 + Math.floor(Math.random()*5), 0, 9).join(', ')}),
   src:`
