@@ -4201,3 +4201,10 @@ body[data-mode="coach"] .top .tabs{display:none}
 .ch-cta b{font-size:15px;font-weight:600;color:var(--ink)}
 .ch-cta span{font-size:13.5px;line-height:1.5;color:var(--ink-2)}
 .ch-cta .btn-ink{flex:none}
+.ch-rep{color:var(--ink-2)}
+.ch-orig{margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--raised);font-size:13px;line-height:1.55;color:var(--ink-2);max-width:90ch}
+.ch-orig>b{color:var(--ink);font-weight:600}
+.ch-orig ul{margin:6px 0 4px;padding-left:18px;display:grid;gap:3px}
+.ch-orig p{margin:4px 0 0;color:var(--muted)}
+.ch-co{font-weight:600;color:var(--ink);margin-right:4px}
+.ch-orig a{color:var(--ref)}

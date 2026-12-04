@@ -80,6 +80,13 @@ def test_challenge(path):
         kind, _, lid = ref.partition(":")
         assert (kind == "problem" and lid in problems) or (kind == "concept" and lid in concepts), f"unknown lesson {ref}"
 
+    # company labels only with a public source, a date when the source gives one, and a stated confidence
+    for r in d.get("reported", []):
+        assert r["company"] and r["as_asked"] and r["source"], "a report names the company, the question as asked and the source"
+        assert r["url"].startswith("https://"), "a report links its source"
+        assert r["confidence"] in ("high", "medium", "low")
+        assert r["date"] == "" or len(r["date"]) == 10 and r["date"][4] == "-" and r["date"][7] == "-", "date is YYYY-MM-DD or empty"
+
     T = d["traffic"]
     assert 0 < T["rps"] <= T["peak"] <= T["spike"]
     assert 0 < T["reads"] < 1
