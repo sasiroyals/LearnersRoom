@@ -90,10 +90,15 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await page.fill('#cx-key', KEY); await page.click('#cx-ksave');
   await page.waitForSelector('#cx-kres.good');
   await page.waitForSelector('.cx-hello');
-  const synced = await page.evaluate(() => /^(cs\.(trophy|last|solved)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes|coach)\b)/.test('lr.ai.key'));
-  if (synced) bad.push('the API key would be synced to the account');
+  // the real sync pattern, read from 10-auth.js, so a key added to it later is checked too
   const src10 = fs.readFileSync(path.join(ROOT, 'src', 'js', '10-auth.js'), 'utf8');
-  if (!/notes\|coach\)\\b/.test(src10)) bad.push('the sync pattern in 10-auth.js changed: re-check that lr.ai.key stays out');
+  const m = src10.match(/const SYNC = \/(.+)\/;/);
+  if (!m) bad.push('the sync pattern in 10-auth.js was not found: re-check that lr.ai.key stays out');
+  else {
+    const SYNC = new RegExp(m[1]);
+    if (SYNC.test('lr.ai.key')) bad.push('the API key would be synced to the account');
+    if (!SYNC.test('lr.coach.chat')) bad.push('the sync pattern no longer carries the coach history');
+  }
 
   // 2. Ask: a streamed reply with links, code and an attempted injection
   reply = () => ({ status: 200, body: sse('Use a hash map. See [Two prices](lr:i150/pair-for-target) and [nothing](lr:i150/no-such-id).\n\n```python\nseen = {}\n```\n\n<img src=x onerror="window.__xss=1">\n\n- one\n- **two**') });
