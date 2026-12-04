@@ -22,7 +22,10 @@ const alSortedUniq = (n, lo, hi)=>{ const s = new Set(); while(s.size < n) s.add
 
 /* ---------- pictures ---------- */
 function alCells(a, o={}){
-  const cls = o.cls || {}, ptr = o.ptr || {}, f = o.fmt || String;
+  const cls = Object.assign({}, o.cls || {}), ptr = o.ptr || {}, f = o.fmt || String;
+  /* a run of window cells gets a start and an end, so the stage can draw one frame around the whole window */
+  const inWin = i => /(^| )win( |$)/.test(cls[i] || '');
+  a.forEach((_, i)=>{ if(inWin(i)){ if(!inWin(i - 1)) alAdd(cls, i, 'ws'); if(!inWin(i + 1)) alAdd(cls, i, 'we'); } });
   return `<div class="al-cells${o.small ? ' sm' : ''}" style="--n:${a.length}" role="img" aria-label="${esc(o.label || 'List: ' + a.map(f).join(', '))}">` + a.map((v, i)=>
     `<div class="al-cell ${cls[i] || ''}"${o.keys ? ` data-k="${o.keys[i]}"` : ''}><span class="al-v">${esc(f(v))}</span><span class="al-i">${o.noIdx ? '' : i}</span><span class="al-p">${(ptr[i] || []).map(p=>`<i>${esc(p)}</i>`).join('')}</span></div>`).join('') + `</div>`;
 }
@@ -33,7 +36,7 @@ function alTreeSvg(nodes, edges, st, o={}){
   const W = o.w, H = o.h, by = {}; nodes.forEach(n=> by[n.id] = n);
   return `<svg class="al-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || '')}" style="max-width:${o.max || W}px">` +
     edges.map(([a, b, c])=> `<line class="al-e ${c || ''}" x1="${by[a].x}" y1="${by[a].y}" x2="${by[b].x}" y2="${by[b].y}"/>`).join('') +
-    nodes.map(n=> `<g class="al-n ${st[n.id] || ''}" transform="translate(${n.x} ${n.y})"><circle r="${o.r || 17}"/><text dy="4">${esc(n.t)}</text>${n.sub!=null && n.sub!=='' ? `<text class="al-sub" dy="${(o.r || 17) + 15}">${esc(n.sub)}</text>` : ''}</g>`).join('') + `</svg>`;
+    nodes.map(n=> `<g class="al-n ${st[n.id] || ''}" transform="translate(${n.x} ${n.y})"><circle class="al-nd" cy="3" r="${o.r || 17}"/><circle r="${o.r || 17}"/><text dy="4">${esc(n.t)}</text>${n.sub!=null && n.sub!=='' ? `<text class="al-sub" dy="${(o.r || 17) + 15}">${esc(n.sub)}</text>` : ''}</g>`).join('') + `</svg>`;
 }
 
 /* ---------- the visualizers ---------- */
@@ -441,15 +444,23 @@ print(out)`,
     return out;
   },
   view(s){
+    /* each node is a block with its value and its next field; next is drawn as an ink wire: above the nodes when it
+       points right (the original direction), below them when it has been turned round to point left */
     const n = s.v.length, ptr = k=> ['prev','cur','nxt'].filter(p=> s[p]===k);
     const lab = k=> `<span class="al-p">${ptr(k).map(p=>`<i>${p}</i>`).join('')}</span>`;
-    let h = `<div class="al-ll" role="img" aria-label="Linked list">`;
-    h += `<div class="al-none">None${lab(-1)}</div><div class="al-ar">${s.dir[0]==='l' ? '←' : ''}</div>`;
+    const head = s.done ? n - 1 : 0;
+    const wire = (dir, on)=> `<svg class="ll-w ${dir}${on ? ' on' : ''}" viewBox="0 0 60 64" preserveAspectRatio="none" aria-hidden="true">${dir==='r' ? '<path d="M2 20 C 20 4, 40 4, 56 20"/><path class="hd" d="M49 16l7 4-8 3"/>' : '<path d="M58 44 C 40 60, 20 60, 4 44"/><path class="hd" d="M11 48l-7-4 8-3"/>'}</svg>`;
+    const gap = (k)=>{ /* between node k and k + 1 (k = -1 is the None on the left) */
+      const r = k >= 0 && k < n && s.dir[k]==='r', l = k + 1 < n && k + 1 >= 0 && s.dir[k + 1]==='l';
+      return `<div class="ll-gap">${r ? wire('r', s.nxt===k + 1 && s.cur===k) : ''}${l ? wire('l', s.prev===k + 1) : ''}</div>`; };
+    let h = `<div class="ll" style="--n:${n}" role="img" aria-label="Linked list: ${s.v.join(', ')}">`;
+    h += `<div class="ll-none"><span>None</span>${lab(-1)}</div>` + gap(-1);
     for(let k = 0; k < n; k++){
-      h += `<div class="al-node${s.cur===k ? ' cur' : ''}${s.dir[k]==='l' ? ' flipped' : ''}"><span class="al-v">${s.v[k]}</span>${lab(k)}</div>`;
-      if(k < n - 1) h += `<div class="al-ar">${s.dir[k]==='r' ? '→' : s.dir[k + 1]==='l' ? '←' : ''}</div>`;
+      h += `<div class="ll-node${s.cur===k ? ' cur' : ''}${s.dir[k]==='l' ? ' flipped' : ''}">${k===head ? '<span class="ll-head">head</span>' : ''}<div class="ll-box"><span class="ll-val">${s.v[k]}</span><span class="ll-nx" title="next"><i></i></span></div>${lab(k)}</div>`;
+      h += gap(k);
     }
-    h += `<div class="al-ar">${s.dir[n - 1]==='r' ? '→' : ''}</div><div class="al-none">None${lab(n)}</div></div>`;
+    h += `<div class="ll-none"><span>None</span>${lab(n)}</div></div>`;
+    h += `<p class="ll-key"><span><i class="r"></i>next points forward</span><span><i class="l"></i>next turned round</span><span>${s.dir.filter(d=> d==='l').length} of ${n} turned</span></p>`;
     return h;
   },
 });

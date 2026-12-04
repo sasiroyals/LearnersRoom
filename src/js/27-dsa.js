@@ -417,7 +417,7 @@ function dsNow(P, st){
   el.innerHTML = `<p class="ds-now-h"><span>This step</span><span class="tnum">${P.i + 1} of ${S.length}</span></p>
     ${code ? `<p class="ds-now-c"><span>Line ${ln}</span><code>${esc(code)}</code></p>` : ''}
     ${why ? `<p class="ds-now-y"><b>Why</b> ${esc(why)}</p>` : ''}${pit ? `<p class="ds-now-y ds-pit"><b>Common mistake</b> ${esc(pit)}</p>` : ''}
-    ${!why && !pit ? `<p class="ds-now-y">${ev.length ? `What happens here: ${esc(ev.join(', '))}.` : 'This line sets things up; nothing is counted.'} The sentence under the simulation says what changed.</p>` : ''}`;
+    ${!why && !pit ? `<p class="ds-now-y">${ev.length ? `Counted here: ${esc(ev.join(', '))}.` : 'Nothing is counted on this line.'} The sentence under the simulation says what changed.</p>` : ''}`;
 }
 /* the left column: one part of the guide at a time, so the simulation never moves */
 function dsGuide(L){
