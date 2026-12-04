@@ -60,13 +60,14 @@ print factorial(n)                 #@call`,
     function call(n){
       fr.push({n, rest:null, st:'run'}); T.op('call'); T.g('depth', fr.length);
       T.s('base', `factorial(${n}) starts with its own n = ${n}. Is ${n} ≤ 1? <b>${n <= 1 ? 'Yes' : 'No'}</b>.`, vars(), V());
-      if(n <= 1){ fr[fr.length - 1].ret = 1; T.s('baseret', 'Base case: return <b>1</b>. This frame is done and leaves the stack.', vars(), V({ret:1})); fr.pop(); return 1; }
+      const back = v=> [{from:'f' + (fr.length - 1), to:fr.length > 1 ? 'f' + (fr.length - 2) : 'f-main', text:String(v), cls:'good'}];
+      if(n <= 1){ fr[fr.length - 1].ret = 1; T.s('baseret', 'Base case: return <b>1</b>. This frame is done and leaves the stack.', vars(), V({ret:1, fly:back(1)})); fr.pop(); return 1; }
       fr[fr.length - 1].st = 'wait';
       T.s('rec', `factorial(${n}) needs factorial(${n - 1}) first. It pauses here and keeps its n = ${n} on the stack.`, vars(), V());
       const r = call(n - 1); const f = fr[fr.length - 1]; f.rest = r; f.st = 'run';
       T.s('rec', `factorial(${n - 1}) came back with <b>${r}</b>. factorial(${n}) wakes up: rest = ${r}.`, vars(), V({got:fr.length - 1}));
       const out = n*r; f.ret = out; T.op('mul');
-      T.s('ret', `Return ${n} × ${r} = <b>${out}</b>. Pop this frame.`, vars(), V({ret:out}));
+      T.s('ret', `Return ${n} × ${r} = <b>${out}</b>. Pop this frame.`, vars(), V({ret:out, fly:back(out)}));
       fr.pop(); return out;
     }
     const r = call(I.n);
@@ -77,17 +78,17 @@ print factorial(n)                 #@call`,
     const fr = v.fr, H = 46, W = 300, n = fr.length, h = Math.max(1, n)*H + 70;
     let s = `<svg class="al-svg ds-stack" viewBox="0 0 ${W + 120} ${h}" role="img" aria-label="Call stack with ${n} frame${n===1 ? '' : 's'}" style="max-width:${W + 120}px">`;
     s += `<text class="ds-cap" x="10" y="16">call stack (top is running)</text>`;
-    s += `<rect class="ds-floor" x="10" y="${h - 22}" width="${W}" height="10" rx="2"/><text class="ds-cap" x="${W + 18}" y="${h - 13}">main</text>`;
+    s += `<rect class="ds-floor" data-fx="f-main" x="10" y="${h - 22}" width="${W}" height="10" rx="2"/><text class="ds-cap" x="${W + 18}" y="${h - 13}">main</text>`;
     fr.forEach((f, i)=>{
       const y = h - 30 - (i + 1)*H, top = i===n - 1;
-      s += `<g class="ds-frame ${top ? (f.st==='wait' ? 'wait' : 'top') : 'wait'}${f.ret!=null ? ' ret' : ''}" transform="translate(10 ${y})">
+      s += `<g class="ds-frame ${top ? (f.st==='wait' ? 'wait' : 'top') : 'wait'}${f.ret!=null ? ' ret' : ''}" data-fx="f${i}" transform="translate(10 ${y})">
         <rect class="ds-side" x="6" y="6" width="${W}" height="${H - 8}" rx="8"/><rect class="ds-face" width="${W}" height="${H - 8}" rx="8"/>
         <text class="ds-fn" x="14" y="${(H - 8)/2 + 5}">factorial(${f.n})</text>
         <text class="ds-kv" x="150" y="${(H - 8)/2 + 5}">n = ${f.n}${f.rest!=null ? `, rest = ${f.rest}` : ''}</text>
         ${f.ret!=null ? `<text class="ds-ret" x="${W - 12}" y="${(H - 8)/2 + 5}" text-anchor="end">→ ${f.ret}</text>` : ''}</g>`;
     });
     if(!n && v.done!=null) s += `<text class="ds-big" x="${W/2 + 10}" y="${h/2}" text-anchor="middle">${v.done}</text>`;
-    return s + `</svg><p class="al-legend"><span class="lg active"></span>running <span class="lg wait"></span>paused, waiting for the call above</p>`;
+    return s + `</svg>${scFly(v.fly)}<p class="al-legend"><span class="lg active"></span>running <span class="lg wait"></span>paused, waiting for the call above</p>`;
   },
   gen:n=> ({n}),
   count:I=> ({call:I.n, depth:I.n, mul:Math.max(0, I.n - 1)}),
@@ -475,13 +476,13 @@ print range_sums(nums, queries)                #@call`,
     for(let i = 0; i < n; i++){
       T.s('loop', `i = ${i}.`, {i}, V({built:i, i}));
       p[i + 1] = p[i] + a[i]; T.op('add');
-      T.s('add', `prefix[${i + 1}] = prefix[${i}] + nums[${i}] = ${p[i]} + ${a[i]} = <b>${p[i + 1]}</b>.`, {i, prefix:pyList(p)}, V({built:i + 1, i, pi:i + 1}));
+      T.s('add', `prefix[${i + 1}] = prefix[${i}] + nums[${i}] = ${p[i]} + ${a[i]} = <b>${p[i + 1]}</b>.`, {i, prefix:pyList(p)}, V({built:i + 1, i, pi:i + 1, fly:[{from:'p' + i, to:'p' + (i + 1), text:String(p[i])}, {from:'c' + i, to:'p' + (i + 1), text:'+' + a[i]}]}));
     }
     T.s('out', 'prefix is ready. Now every question is one subtraction.', {prefix:pyList(p)}, V({built:n}));
     I.queries.forEach(([l, r])=>{
       T.s('q', `Sum of nums[${l}..${r}]?`, {l, r}, V({built:n, l, r}));
       const s = p[r + 1] - p[l]; out.push(s); T.op('add');
-      T.s('ans', `prefix[${r + 1}] − prefix[${l}] = ${p[r + 1]} − ${p[l]} = <b>${s}</b>: everything up to ${r}, minus everything before ${l}.`, {l, r, sum:s, out:pyList(out)}, V({built:n, l, r, ans:1}));
+      T.s('ans', `prefix[${r + 1}] − prefix[${l}] = ${p[r + 1]} − ${p[l]} = <b>${s}</b>: everything up to ${r}, minus everything before ${l}.`, {l, r, sum:s, out:pyList(out)}, V({built:n, l, r, ans:1, sum:s, fly:[{from:'p' + (r + 1), to:'ans', text:String(p[r + 1])}, {from:'p' + l, to:'ans', text:'−' + p[l], cls:'out'}]}));
     });
     T.s('ret', `Return ${pyList(out)}.`, {out:pyList(out)}, V({built:n}));
     T.s('call', `print shows <b>${pyList(out)}</b>.`, {}, V({built:n}));
@@ -492,7 +493,8 @@ print range_sums(nums, queries)                #@call`,
     if(v.l!=null){ for(let j = v.l; j <= v.r; j++) alAdd(cls, j, 'win'); alAdd(pc, v.r + 1, 'found'); alAdd(pc, v.l, 'from'); alPtr(pp, v.r + 1, 'r+1'); alPtr(pp, v.l, 'l'); }
     v.p.forEach((_, k)=>{ if(k > v.built) alAdd(pc, k, 'dim'); });
     if(v.pi!=null) alAdd(pc, v.pi, 'found');
-    return `<p class="al-cap">nums</p>` + alCells(v.a, {cls, ptr}) + `<p class="al-cap">prefix</p>` + alCells(v.p, {cls:pc, ptr:pp, label:'prefix sums'}); },
+    return `<p class="al-cap">nums</p>` + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + `<p class="al-cap">prefix</p>` + alCells(v.p, {cls:pc, ptr:pp, label:'prefix sums', keys:v.p.map((_, k)=> 'p' + k)}) +
+      (v.ans ? `<div class="sc-chips" style="margin-top:14px">${scChip('ans', `sum of nums[${v.l}..${v.r}]`, v.sum, 'new')}</div>` : '') + scFly(v.fly); },
   gen:n=> ({nums: dsRand(n, 0, 9), queries: Array.from({length:n}, ()=>{ const l = Math.floor(Math.random()*n); return [l, l + Math.floor(Math.random()*(n - l))]; })}),
   count:I=> ({add: I.nums.length + I.queries.length}),
 });
@@ -540,16 +542,16 @@ function max_subarray(nums)
 print max_subarray(nums)                  #@call`,
   trace(I, T){
     const a = I.nums; let best = a[0], cur = a[0], cs = 0, bs = 0, be = 0;
-    const V = (i, x={})=> Object.assign({a, i, cs, ce:i, bs, be}, x);
+    const V = (i, x={})=> Object.assign({a, i, cs, ce:i, bs, be, cur, best}, x);
     T.s('init', `Both start at the first number, ${a[0]}. cur is the best run that ends here; best is the best run anywhere.`, {cur, best}, V(0));
     for(let i = 1; i < a.length; i++){
       const x = a[i];
       T.s('loop', `x = ${x}.`, {x, cur, best}, V(i - 1, {next:i}));
       const ext = cur + x >= x; T.op('cmp');
       if(ext) cur = cur + x; else { cur = x; cs = i; }
-      T.s('ext', ext ? `Extend the run: ${cur - x} + ${x} = <b>${cur}</b> is at least ${x} alone.` : `Start fresh at ${x}: the run so far (${cur === x ? a[i] : ''}) only drags it down, because it is negative.`, {x, cur, best}, V(i, {fresh:!ext}));
+      T.s('ext', ext ? `Extend the run: ${cur - x} + ${x} = <b>${cur}</b> is at least ${x} alone.` : `Start fresh at ${x}: the run so far (${cur === x ? a[i] : ''}) only drags it down, because it is negative.`, {x, cur, best}, V(i, {fresh:!ext, fly:[{from:'c' + i, to:'cur', text:ext ? '+' + x : 'start ' + x, cls:ext ? '' : 'out'}]}));
       T.op('cmp'); if(cur > best){ best = cur; bs = cs; be = i; }
-      T.s('best', best===cur && be===i ? `New best: <b>${best}</b>.` : `best stays ${best}.`, {x, cur, best}, V(i));
+      T.s('best', best===cur && be===i ? `New best: <b>${best}</b>.` : `best stays ${best}.`, {x, cur, best}, V(i, {fly:best===cur && be===i ? [{from:'cur', to:'best', text:String(best), cls:'good'}] : null}));
     }
     T.s('ret', `Return <b>${best}</b>: nums[${bs}..${be}].`, {best}, V(-1, {cs:-1}));
     T.s('call', `print shows <b>${best}</b>.`, {}, V(-1, {cs:-1}));
@@ -560,7 +562,7 @@ print max_subarray(nums)                  #@call`,
     if(v.cs >= 0 && v.ce >= 0) for(let j = v.cs; j <= v.ce; j++) alAdd(cls, j, 'win');
     if(v.ce >= 0){ alPtr(ptr, v.ce, 'x'); if(v.fresh) alAdd(cls, v.ce, 'enter'); }
     if(v.next!=null) alPtr(ptr, v.next, 'next');
-    return alCells(v.a, {cls, ptr}) + `<p class="al-legend"><span class="lg win"></span>current run <span class="lg bestw"></span>best run</p>`; },
+    return `<div class="sc-chips">${scChip('cur', 'current run', v.cur)}${scChip('best', 'best run', v.best)}</div>` + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly) + `<p class="al-legend"><span class="lg win"></span>current run <span class="lg bestw"></span>best run</p>`; },
   gen:n=> ({nums: dsRand(n, -50, 50)}),
   count:I=> ({cmp: 2*(I.nums.length - 1)}),
 });
@@ -842,10 +844,10 @@ print has_duplicate(nums)      #@call`,
       const x = a[i];
       T.s('loop', `x = ${x}.`, {x}, V(i));
       T.op('look'); const has = seen.includes(x);
-      T.s('look', has ? `${x} is already in seen.` : `Is ${x} in seen? No.`, {x}, V(i, {hit:has ? x : null, miss:!has}));
+      T.s('look', has ? `${x} is already in seen.` : `Is ${x} in seen? No.`, {x}, V(i, {hit:has ? x : null, miss:!has, fly:[has ? {from:'s' + x, to:'c' + i, text:String(x), cls:'good'} : {from:'c' + i, to:'set', text:x + '?', cls:'out'}]}));
       if(has){ T.s('found', 'A repeat. Return <b>True</b>.', {x}, V(i, {hit:x, ok:1})); return 'True'; }
       seen.push(x); T.op('put'); T.g('aux', seen.length);
-      T.s('put', `Add ${x} to seen.`, {x, seen:'{' + seen.join(', ') + '}'}, V(i, {added:x}));
+      T.s('put', `Add ${x} to seen.`, {x, seen:'{' + seen.join(', ') + '}'}, V(i, {added:x, fly:[{from:'c' + i, to:'s' + x, text:String(x)}]}));
     }
     T.s('none', 'Every number is different. Return <b>False</b>.', {}, V(-1));
     return 'False';
@@ -853,7 +855,7 @@ print has_duplicate(nums)      #@call`,
   view(v){ const cls = {}, ptr = {};
     v.a.forEach((_, k)=>{ if(k < v.i) cls[k] = 'seen'; });
     if(v.i >= 0){ alAdd(cls, v.i, v.ok ? 'bad' : 'cur'); alPtr(ptr, v.i, 'x'); }
-    return alCells(v.a, {cls, ptr}) + `<div class="ds-set" role="img" aria-label="Set"><span class="ds-set-h">seen</span>${v.seen.length ? v.seen.map(x=> `<b class="${x===v.hit ? 'hit' : ''}${x===v.added ? ' new' : ''}">${x}</b>`).join('') : '<em>empty</em>'}</div>`; },
+    return alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly) + `<div class="ds-set" data-k="set" role="img" aria-label="Set"><span class="ds-set-h">seen</span>${v.seen.length ? v.seen.map(x=> `<b data-k="s${x}" class="${x===v.hit ? 'hit' : ''}${x===v.added ? ' new' : ''}">${x}</b>`).join('') : '<em>empty</em>'}</div>`; },
   gen:(n, kind)=> ({nums: kind==='best' && n >= 2 ? [1, 1, ...dsRange(n - 2)] : dsShuffle(dsRange(n))}),
   count:I=> { const s = new Set(), c = {look:0, put:0, aux:0}; for(const x of I.nums){ c.look++; if(s.has(x)) return c; s.add(x); c.put++; c.aux = s.size; } return c; },
 });
@@ -910,7 +912,7 @@ print the most common character and its count   #@call`,
     s.forEach((ch, i)=>{
       T.s('loop', `ch = '${ch}'.`, {ch:`'${ch}'`}, V(i));
       const old = f.get(ch) || 0; T.op('look'); f.set(ch, old + 1); T.op('put'); T.g('aux', f.size);
-      T.s('inc', old ? `'${ch}' was seen ${old} time${old > 1 ? 's' : ''}: now <b>${old + 1}</b>.` : `First '${ch}': get gives the default 0, so it becomes <b>1</b>.`, {ch:`'${ch}'`, count:old + 1}, V(i, {up:ch}));
+      T.s('inc', old ? `'${ch}' was seen ${old} time${old > 1 ? 's' : ''}: now <b>${old + 1}</b>.` : `First '${ch}': get gives the default 0, so it becomes <b>1</b>.`, {ch:`'${ch}'`, count:old + 1}, V(i, {up:ch, fly:[{from:'c' + i, to:'h' + ch, text:'+1'}]}));
     });
     let top = null, best = 0; for(const [k, x] of f) if(x > best){ top = k; best = x; }
     T.s('ret', `${f.size} different characters in ${s.length}.`, {}, V(-1));
@@ -921,7 +923,7 @@ print the most common character and its count   #@call`,
     v.s.forEach((_, k)=>{ if(k < v.i) cls[k] = 'seen'; });
     if(v.i >= 0){ alAdd(cls, v.i, 'cur'); alPtr(ptr, v.i, 'ch'); }
     const max = Math.max(1, ...v.f.map(e=> e[1]));
-    return alCells(v.s, {cls, ptr, label:'Text', small:1}) + `<div class="ds-hist" role="img" aria-label="Counts">` + (v.f.length ? v.f.map(([k, x])=> `<div class="ds-hrow${k===v.up ? ' on' : ''}"><code>'${esc(k)}'</code><span><i style="width:${Math.round(100*x/max)}%"></i></span><b>${x}</b></div>`).join('') : '<em>empty</em>') + `</div>`; },
+    return alCells(v.s, {cls, ptr, label:'Text', small:1, keys:v.s.map((_, k)=> 'c' + k)}) + scFly(v.fly) + `<div class="ds-hist" role="img" aria-label="Counts">` + (v.f.length ? v.f.map(([k, x])=> `<div data-k="h${esc(k)}" class="ds-hrow${k===v.up ? ' on' : ''}"><code>'${esc(k)}'</code><span><i style="width:${Math.round(100*x/max)}%"></i></span><b>${x}</b></div>`).join('') : '<em>empty</em>') + `</div>`; },
   gen:n=> ({text: Array.from({length:n}, ()=> 'abcdefghij'[Math.floor(Math.random()*10)]).join('')}),
   count:I=> { const f = new Set(I.text); return {look:I.text.length, put:I.text.length, aux:f.size}; },
 });
@@ -1577,14 +1579,15 @@ print fib(n, empty memo)                       #@call`,
       const id = k++, n = nodes[id].n; stack.push(id); st[id] = 'active'; T.op('call'); T.g('depth', stack.length);
       T.op('look'); const has = n in M;
       T.s('look', has ? `fib(${n}): it is in the memo.` : `fib(${n}): not in the memo yet.`, vars(), V({hl:has ? n : null}));
-      if(has){ T.op('hit'); st[id] = 'hit'; val[id] = M[n]; T.s('hit', `Cache hit: return ${M[n]} without any more calls.`, vars(), V({hl:n})); stack.pop(); return M[n]; }
+      const up = v=> stack.length > 1 ? [{from:'n-' + id, to:'n-' + stack[stack.length - 2], text:String(v), cls:'good'}] : null;
+      if(has){ T.op('hit'); st[id] = 'hit'; val[id] = M[n]; T.s('hit', `Cache hit: return ${M[n]} without any more calls.`, vars(), V({hl:n, fly:[{from:'m' + n, to:'n-' + id, text:String(M[n]), cls:'good'}]})); stack.pop(); return M[n]; }
       T.s('base', `Is ${n} < 2? ${n < 2 ? 'Yes.' : 'No.'}`, vars(), V());
-      if(n < 2){ st[id] = 'done'; val[id] = n; T.s('baseret', `Return ${n}.`, vars(), V()); stack.pop(); return n; }
+      if(n < 2){ st[id] = 'done'; val[id] = n; T.s('baseret', `Return ${n}.`, vars(), V({fly:up(n)})); stack.pop(); return n; }
       st[id] = 'wait';
       T.s('rec', `fib(${n}) needs fib(${n - 1}) and fib(${n - 2}).`, vars(), V());
       const a = call(), b = call(); M[n] = a + b; T.op('dp'); st[id] = 'done'; val[id] = a + b;
-      T.s('rec', `Save memo[${n}] = ${a} + ${b} = <b>${a + b}</b>.`, vars(), V({hl:n, saved:n}));
-      T.s('ret', `Return ${a + b}.`, vars(), V());
+      T.s('rec', `Save memo[${n}] = ${a} + ${b} = <b>${a + b}</b>.`, vars(), V({hl:n, saved:n, fly:[{from:'n-' + id, to:'m' + n, text:String(a + b)}]}));
+      T.s('ret', `Return ${a + b}.`, vars(), V({fly:up(a + b)}));
       stack.pop(); return a + b;
     }
     const r = call();
@@ -1597,8 +1600,8 @@ print fib(n, empty memo)                       #@call`,
     const edges = []; v.nodes.forEach(x=> x.kids.forEach(c=> edges.push([x.id, c, v.st[c]==='active' || v.st[c]==='wait' ? 'on' : ''])));
     const st = {}; v.nodes.forEach(x=>{ st[x.id] = v.st[x.id]==='hit' ? 'done hitn' : v.st[x.id] || 'idle'; });
     const memo = Array.from({length:v.N + 1}, (_, i)=> i);
-    return alTreeSvg(nodes, edges, st, {w:W, h:H, r:14, label:'Calls actually made', max:Math.max(300, W*1.2)}) +
-      `<p class="al-cap">memo</p><div class="ds-memo">${memo.map(i=> `<span class="${i in v.memo ? 'has' : ''}${v.hl===i ? ' on' : ''}${v.saved===i ? ' new' : ''}"><i>${i}</i><b>${i in v.memo ? v.memo[i] : ''}</b></span>`).join('')}</div>` +
+    return alTreeSvg(nodes, edges, st, {w:W, h:H, r:14, label:'Calls actually made', max:Math.max(300, W*1.2), fx:'n-'}) + scFly(v.fly) +
+      `<p class="al-cap">memo</p><div class="ds-memo">${memo.map(i=> `<span data-k="m${i}" class="${i in v.memo ? 'has' : ''}${v.hl===i ? ' on' : ''}${v.saved===i ? ' new' : ''}"><i>${i}</i><b>${i in v.memo ? v.memo[i] : ''}</b></span>`).join('')}</div>` +
       `<p class="al-legend"><span class="lg active"></span>running <span class="lg done"></span>returned <span class="lg hitn"></span>answered from the memo</p>`;
   },
   maxN:1000, /* count() recurses n deep; bigger n is shown as 'at n = 1,000' */

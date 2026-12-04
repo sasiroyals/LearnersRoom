@@ -36,7 +36,7 @@ function alTreeSvg(nodes, edges, st, o={}){
   const W = o.w, H = o.h, by = {}; nodes.forEach(n=> by[n.id] = n);
   return `<svg class="al-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || '')}" style="max-width:${o.max || W}px">` +
     edges.map(([a, b, c])=> `<line class="al-e ${c || ''}" x1="${by[a].x}" y1="${by[a].y}" x2="${by[b].x}" y2="${by[b].y}"/>`).join('') +
-    nodes.map(n=> `<g class="al-n ${st[n.id] || ''}" transform="translate(${n.x} ${n.y})"><circle class="al-nd" cy="3" r="${o.r || 17}"/><circle r="${o.r || 17}"/><text dy="4">${esc(n.t)}</text>${n.sub!=null && n.sub!=='' ? `<text class="al-sub" dy="${(o.r || 17) + 15}">${esc(n.sub)}</text>` : ''}</g>`).join('') + `</svg>`;
+    nodes.map(n=> `<g class="al-n ${st[n.id] || ''}" transform="translate(${n.x} ${n.y})"${o.fx ? ` data-fx="${esc(o.fx + n.id)}"` : ''}><circle class="al-nd" cy="3" r="${o.r || 17}"/><circle r="${o.r || 17}"/><text dy="4">${esc(n.t)}</text>${n.sub!=null && n.sub!=='' ? `<text class="al-sub" dy="${(o.r || 17) + 15}">${esc(n.sub)}</text>` : ''}</g>`).join('') + `</svg>`;
 }
 
 /* ---------- the visualizers ---------- */
@@ -81,7 +81,7 @@ print(largest([4, 9, 2, 11, 7, 3]))  #@call`,
       T.s('loop', `Next: i = ${i}.`, {i, best}, V(i));
       T.op(); const gt = a[i] > best;
       T.s('cmp', `Is ${a[i]} bigger than ${best}? <b>${gt ? 'Yes' : 'No'}</b>.`, {i, best, 'nums[i]':a[i]}, V(i));
-      if(gt){ best = a[i]; bi = i; T.s('set', `New best: <b>${best}</b>.`, {i, best}, V(i)); }
+      if(gt){ best = a[i]; bi = i; T.s('set', `New best: <b>${best}</b>.`, {i, best}, V(i, {fly:[{from:'c' + i, to:'best', text:String(best)}]})); }
     }
     T.s('ret', `Every number was checked once. Return <b>${best}</b>.`, {best}, V(a.length));
     return String(best);
@@ -90,7 +90,7 @@ print(largest([4, 9, 2, 11, 7, 3]))  #@call`,
     v.a.forEach((_, k)=>{ if(k < v.cur) cls[k] = 'seen'; });
     if(v.cur < v.a.length){ alAdd(cls, v.cur, 'cur'); alPtr(ptr, v.cur, 'i'); }
     alAdd(cls, v.bi, 'best'); alPtr(ptr, v.bi, 'best');
-    return alCells(v.a, {cls, ptr}); },
+    return `<div class="sc-chips">${scChip('best', 'best so far', v.a[v.bi], v.fly ? 'new' : '')}</div>` + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly); },
 });
 
 alDef({ id:'two-sum', group:'Arrays and hashing', title:'Two sum with a hash map',
@@ -121,12 +121,12 @@ print(two_sum([3, 8, 4, 6, 11], 10))  #@call`,
       const need = t - n;
       T.s('need', `To reach ${t}, ${n} needs a partner of ${t} − ${n} = <b>${need}</b>.`, {i, n, need, seen:pyDict(seen)}, V(i, {need}));
       T.op(); const has = seen.has(need);
-      T.s('look', has ? `Is ${need} in seen? <b>Yes</b>, at index ${seen.get(need)}.` : `Is ${need} in seen? <b>No</b>. One lookup, however big the dictionary is.`, {i, n, need, seen:pyDict(seen)}, V(i, {need, hit:has}));
+      T.s('look', has ? `Is ${need} in seen? <b>Yes</b>, at index ${seen.get(need)}.` : `Is ${need} in seen? <b>No</b>. One lookup, however big the dictionary is.`, {i, n, need, seen:pyDict(seen)}, V(i, {need, hit:has, fly:[{from:'c' + i, to:has ? 'm' + need : 'map', text:'need ' + need, cls:has ? 'good' : 'out'}]}));
       if(has){ const r = [seen.get(need), i];
         T.s('found', `Return <b>[${r.join(', ')}]</b>: ${a[r[0]]} + ${n} = ${t}.`, {i, n, need}, V(i, {pair:r, need, hit:true}));
         return pyList(r); }
       seen.set(n, i); T.op('put');
-      T.s('store', `Remember that ${n} is at index ${i}.`, {i, n, seen:pyDict(seen)}, V(i, {added:n}));
+      T.s('store', `Remember that ${n} is at index ${i}.`, {i, n, seen:pyDict(seen)}, V(i, {added:n, fly:[{from:'c' + i, to:'m' + n, text:`${n} → ${i}`}]}));
     }
     T.s('none', 'No two numbers add up to the target. Return None.', {seen:pyDict(seen)}, V(-1));
     return 'None';
@@ -135,8 +135,8 @@ print(two_sum([3, 8, 4, 6, 11], 10))  #@call`,
     v.a.forEach((_, k)=>{ if(k < v.i) cls[k] = 'seen'; });
     if(v.i >= 0){ alAdd(cls, v.i, 'cur'); alPtr(ptr, v.i, 'i'); }
     if(v.pair) v.pair.forEach(k=> alAdd(cls, k, 'found'));
-    const rows = v.map.map(([k, x])=> `<tr class="${v.hit && k===v.need ? 'hit' : ''}${v.added===k ? ' new' : ''}"><td>${k}</td><td>${x}</td></tr>`).join('');
-    return alCells(v.a, {cls, ptr}) + `<div class="al-map"><table><caption>seen</caption><thead><tr><th>number</th><th>index</th></tr></thead><tbody>${rows || '<tr class="empty"><td colspan="2">empty</td></tr>'}</tbody></table>${v.need!=null ? `<p class="al-look ${v.hit ? 'hit' : ''}">looking for <b>${v.need}</b>${v.hit===undefined ? '' : v.hit ? ': found' : ': not there'}</p>` : ''}</div>`; },
+    const rows = v.map.map(([k, x])=> `<tr data-k="m${k}" class="${v.hit && k===v.need ? 'hit' : ''}${v.added===k ? ' new' : ''}"><td>${k}</td><td>${x}</td></tr>`).join('');
+    return alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly) + `<div class="al-map" data-k="map"><table><caption>seen</caption><thead><tr><th>number</th><th>index</th></tr></thead><tbody>${rows || '<tr class="empty"><td colspan="2">empty</td></tr>'}</tbody></table>${v.need!=null ? `<p class="al-look ${v.hit ? 'hit' : ''}">looking for <b>${v.need}</b>${v.hit===undefined ? '' : v.hit ? ': found' : ': not there'}</p>` : ''}</div>`; },
 });
 
 alDef({ id:'two-pointers', group:'Pointers and windows', title:'Two pointers',
@@ -208,23 +208,24 @@ print(best_window([2, 1, 5, 1, 3, 2, 6, 1], 3))  #@call`,
   trace(I, T){
     const a = I.nums, k = I.k; let w = 0; for(let j = 0; j < k; j++) w += a[j];
     let best = w, bl = 0;
-    T.s('init', `Add the first ${k} numbers: window = <b>${w}</b>.`, {k, window:w}, {a, l:0, r:k - 1, bl:-1, k});
-    T.s('best0', `best = ${best}.`, {k, window:w, best}, {a, l:0, r:k - 1, bl, k});
+    T.s('init', `Add the first ${k} numbers: window = <b>${w}</b>.`, {k, window:w}, {a, l:0, r:k - 1, bl:-1, k, w, fly:a.slice(0, k).map((x, j)=> ({from:'c' + j, to:'win', text:'+' + x}))});
+    T.s('best0', `best = ${best}.`, {k, window:w, best}, {a, l:0, r:k - 1, bl, k, w, best, fly:[{from:'win', to:'best', text:String(best)}]});
     for(let i = k; i < a.length; i++){
-      T.s('loop', `i = ${i}: ${a[i]} enters the window and ${a[i - k]} leaves.`, {i, window:w, best}, {a, l:i - k, r:i - 1, enter:i, leave:i - k, bl, k});
+      T.s('loop', `i = ${i}: ${a[i]} enters the window and ${a[i - k]} leaves.`, {i, window:w, best}, {a, l:i - k, r:i - 1, enter:i, leave:i - k, bl, k, w, best});
       w += a[i] - a[i - k]; T.op();
-      T.s('slide', `window = ${w - a[i] + a[i - k]} + ${a[i]} − ${a[i - k]} = <b>${w}</b>. Two operations instead of ${k} additions.`, {i, window:w, best}, {a, l:i - k + 1, r:i, bl, k});
+      T.s('slide', `window = ${w - a[i] + a[i - k]} + ${a[i]} − ${a[i - k]} = <b>${w}</b>. Two operations instead of ${k} additions.`, {i, window:w, best}, {a, l:i - k + 1, r:i, bl, k, w, best, fly:[{from:'c' + i, to:'win', text:'+' + a[i]}, {from:'c' + (i - k), to:'win', text:'−' + a[i - k], cls:'out'}]});
       const better = w > best; if(better){ best = w; bl = i - k + 1; }
-      T.s('best', better ? `New best: <b>${best}</b>.` : `best stays ${best}.`, {i, window:w, best}, {a, l:i - k + 1, r:i, bl, k});
+      T.s('best', better ? `New best: <b>${best}</b>.` : `best stays ${best}.`, {i, window:w, best}, {a, l:i - k + 1, r:i, bl, k, w, best, fly:better ? [{from:'win', to:'best', text:String(best)}] : null});
     }
-    T.s('ret', `Return <b>${best}</b>: the numbers from index ${bl} to ${bl + k - 1}.`, {best}, {a, l:-1, r:-2, bl, k});
+    T.s('ret', `Return <b>${best}</b>: the numbers from index ${bl} to ${bl + k - 1}.`, {best}, {a, l:-1, r:-2, bl, k, w, best});
     return String(best);
   },
   view(v){ const cls = {}, ptr = {};
     for(let j = v.l; j <= v.r; j++) alAdd(cls, j, 'win');
     if(v.enter!=null){ alAdd(cls, v.enter, 'enter'); alPtr(ptr, v.enter, 'in'); alAdd(cls, v.leave, 'leave'); alPtr(ptr, v.leave, 'out'); }
     if(v.bl >= 0) for(let j = v.bl; j < v.bl + v.k; j++) alAdd(cls, j, 'bestw');
-    return alCells(v.a, {cls, ptr}) + `<p class="al-legend"><span class="lg win"></span>window <span class="lg bestw"></span>best so far</p>`; },
+    const chips = v.w==null ? '' : `<div class="sc-chips">${scChip('win', 'window sum', v.w)}${v.best!=null ? scChip('best', 'best so far', v.best) : ''}</div>`;
+    return chips + alCells(v.a, {cls, ptr, keys:v.a.map((_, k)=> 'c' + k)}) + scFly(v.fly) + `<p class="al-legend"><span class="lg win"></span>window <span class="lg bestw"></span>best so far</p>`; },
 });
 
 alDef({ id:'binary-search', group:'Searching and sorting', title:'Binary search',
@@ -385,7 +386,10 @@ print(fib(5))   #@call`,
     const nodes = G.nodes.map(x=> ({id:x.id, x:16 + x.x*dx + dx/2 - 6, y:26 + x.d*dy, t:String(x.n), sub: v.val[x.id]!=null ? '= ' + v.val[x.id] : ''}));
     const st = {}; G.nodes.forEach(x=>{ const c = v.st[x.id]; st[x.id] = (c || 'idle') + (v.rep!=null && x.n===v.rep && c==='active' ? ' rep' : ''); });
     const edges = G.edges.map(([a, b])=> [a, b, v.st[b]==='active' || v.st[b]==='wait' ? 'on' : '']);
-    return alTreeSvg(nodes, edges, st, {w:W, h:H, r:15, label:`Call tree of fib(${v.n})`, max:Math.max(320, W*1.25)}) +
+    /* the calls still open, outermost first: the same chain as the dashed path in the tree */
+    const open = G.nodes.filter(x=> v.st[x.id]==='wait' || v.st[x.id]==='active').sort((a, b)=> a.d - b.d)
+      .map(x=> ({name:`fib(${x.n})`, key:x.id, note: v.st[x.id]==='active' ? 'running' : 'waiting for its calls'}));
+    return `<div class="sc-row">` + alTreeSvg(nodes, edges, st, {w:W, h:H, r:15, label:`Call tree of fib(${v.n})`, max:Math.max(320, W*1.25)}) + scStack(open) + `</div>` +
       `<p class="al-legend"><span class="lg active"></span>running <span class="lg wait"></span>waiting for a call <span class="lg done"></span>returned</p>`;
   },
 });
@@ -589,14 +593,14 @@ print(sorted(bfs(graph, "A").items()))`,
       T.s('loop', queue.length ? `${queue.length} node${queue.length > 1 ? 's' : ''} in the queue.` : 'The queue is empty: every node you can reach has its distance.', vars(), V());
       if(!queue.length) break;
       node = queue.shift(); nb = null; T.op('pop');
-      T.s('pop', `Take <b>${node}</b> from the front. It is ${dist.get(node)} step${dist.get(node)===1 ? '' : 's'} from ${s}.`, vars(), V());
+      T.s('pop', `Take <b>${node}</b> from the front. It is ${dist.get(node)} step${dist.get(node)===1 ? '' : 's'} from ${s}.`, vars(), V({fly:[{from:'q-' + node, to:'n-' + node, text:node}]}));
       for(const x of adj.get(node)){
         nb = x; T.s('nb', `Neighbour of ${node}: ${nb}.`, vars(), V());
         T.op(); const has = dist.has(nb);
         T.s('check', has ? `${nb} already has a distance (${dist.get(nb)}). Skip it.` : `${nb} has no distance yet.`, vars(), V({skip:has}));
         if(!has){ dist.set(nb, dist.get(node) + 1);
           T.s('set', `${nb} is ${dist.get(nb)} step${dist.get(nb) > 1 ? 's' : ''} away: one more than ${node}.`, vars(), V());
-          queue.push(nb); T.op('push'); T.s('push', `Add ${nb} to the back of the queue.`, vars(), V()); }
+          queue.push(nb); T.op('push'); T.s('push', `Add ${nb} to the back of the queue.`, vars(), V({fly:[{from:'n-' + nb, to:'q-' + nb, text:nb}]})); }
       }
       nb = null;
     }
@@ -619,8 +623,8 @@ print(sorted(bfs(graph, "A").items()))`,
     const nodes = names.map(x=> ({id:x, x:pos[x].x, y:pos[x].y, t:x, sub: dist.has(x) ? 'd = ' + dist.get(x) : ''}));
     const st = {}; names.forEach(x=>{ st[x] = x===v.node ? 'active' : v.queue.includes(x) ? 'wait' : dist.has(x) ? 'done' : 'idle'; });
     const edges = v.edges.map(([a, b])=> [a, b, v.node && v.nb && ((a===v.node && b===v.nb) || (b===v.node && a===v.nb)) ? (v.skip ? 'on skip' : 'on') : '']);
-    return alTreeSvg(nodes, edges, st, {w:W, h:H, label:'Graph', max:Math.max(320, W*1.2)}) +
-      `<div class="al-queue"><span>queue</span>${v.queue.length ? v.queue.map(x=>`<b>${esc(x)}</b>`).join('') : '<em>empty</em>'}</div>`;
+    return alTreeSvg(nodes, edges, st, {w:W, h:H, label:'Graph', max:Math.max(320, W*1.2), fx:'n-'}) +
+      scQueue(v.queue, {label:'queue', cls:(x, i)=> i===0 ? 'next' : ''}) + scFly(v.fly);
   },
 });
 
@@ -645,16 +649,16 @@ print(min_coins([1, 3, 4], 6))  #@call`,
   trace(I, T){
     const coins = I.coins, A = I.amount, INF = A + 1, dp = [0, ...Array(A).fill(INF)];
     const f = x => x >= INF ? '∞' : String(x);
-    const V = (x={})=> Object.assign({dp:[...dp], INF}, x);
+    const V = (x={})=> Object.assign({dp:[...dp], INF, coins}, x);
     T.s('init', `INF = ${INF}: more coins than could ever be needed. It means "not possible yet".`, {INF}, V());
     T.s('table', 'dp[a] is the fewest coins that make amount a. dp[0] = 0: no coins make 0.', {INF, dp:'[' + dp.map(f).join(', ') + ']'}, V());
     for(let a = 1; a <= A; a++){
       T.s('loop', `Work out dp[${a}].`, {a}, V({a}));
       for(const c of coins){
-        T.s('coin', `Try a ${c} coin.`, {a, c}, V({a}));
+        T.s('coin', `Try a ${c} coin.`, {a, c}, V({a, c}));
         T.op(); const fits = c <= a, ok = fits && dp[a - c] + 1 < dp[a];
-        T.s('cmp', !fits ? `${c} > ${a}: this coin is too big.` : ok ? `A ${c} coin plus the best way to make ${a - c} (dp[${a - c}] = ${f(dp[a - c])}) is ${dp[a - c] + 1} coins, better than ${f(dp[a])}.` : `dp[${a - c}] + 1 = ${f(dp[a - c] + 1)}: not better than ${f(dp[a])}.`, {a, c, 'dp[a]':f(dp[a]), 'dp[a - c]': fits ? f(dp[a - c]) : '—'}, V({a, from: fits ? a - c : null}));
-        if(ok){ dp[a] = dp[a - c] + 1; T.op('dp'); T.s('set', `dp[${a}] = <b>${dp[a]}</b>.`, {a, c, 'dp[a]':dp[a]}, V({a, from:a - c, set:1})); }
+        T.s('cmp', !fits ? `${c} > ${a}: this coin is too big.` : ok ? `A ${c} coin plus the best way to make ${a - c} (dp[${a - c}] = ${f(dp[a - c])}) is ${dp[a - c] + 1} coins, better than ${f(dp[a])}.` : `dp[${a - c}] + 1 = ${f(dp[a - c] + 1)}: not better than ${f(dp[a])}.`, {a, c, 'dp[a]':f(dp[a]), 'dp[a - c]': fits ? f(dp[a - c]) : '—'}, V({a, c, from: fits ? a - c : null, ok}));
+        if(ok){ dp[a] = dp[a - c] + 1; T.op('dp'); T.s('set', `dp[${a}] = <b>${dp[a]}</b>.`, {a, c, 'dp[a]':dp[a]}, V({a, c, from:a - c, set:1, ok:true, fly:[{from:'dp' + (a - c), to:'dp' + a, text:`${dp[a - c]} + 1`}]})); }
       }
     }
     const r = dp[A] <= A ? dp[A] : -1;
@@ -665,7 +669,10 @@ print(min_coins([1, 3, 4], 6))  #@call`,
     if(v.a!=null){ alAdd(cls, v.a, v.set ? 'found' : 'cur'); alPtr(ptr, v.a, 'a'); }
     if(v.from!=null){ alAdd(cls, v.from, 'from'); alPtr(ptr, v.from, 'a − c'); }
     if(v.a!=null) for(let k = v.a + 1; k < v.dp.length; k++) alAdd(cls, k, 'dim');
-    return `<p class="al-cap">dp: fewest coins for each amount</p>` + alCells(v.dp, {cls, ptr, fmt:x=> x >= v.INF ? '∞' : String(x), label:'dp table'}); },
+    /* the arc shows where the new answer comes from: the best way to make a − c, plus one coin of c */
+    const arcs = v.from!=null ? [{from:'dp' + v.from, to:'dp' + v.a, label:`+ one ${v.c} coin`, cls: v.ok ? 'on' : 'no'}] : [];
+    const coins = v.coins ? `<div class="sc-coins" aria-label="Coins"><span class="sc-ql">coins</span>${v.coins.map(c=> `<b class="${c===v.c ? (v.a!=null && c > v.a ? 'big' : 'on') : ''}">${c}</b>`).join('')}</div>` : '';
+    return coins + `<p class="al-cap">dp: fewest coins for each amount</p>` + scWrap(alCells(v.dp, {cls, ptr, keys:v.dp.map((_, i)=> 'dp' + i), fmt:x=> x >= v.INF ? '∞' : String(x), label:'dp table'}), arcs) + scFly(v.fly); },
 });
 
 alDef({ id:'stack', group:'Stacks and queues', title:'Stack: balanced brackets',
@@ -699,13 +706,13 @@ print(balanced("{[()()]}"))  #@call`,
       T.s('loop', `ch = '${esc(ch)}'.`, vars(ch), V(i));
       const op = '([{'.includes(ch);
       T.s('open', op ? `'${ch}' opens.` : `'${esc(ch)}' does not open.`, vars(ch), V(i));
-      if(op){ stack.push(ch); T.op('push'); T.s('push', `Push '${ch}' on top.`, vars(ch), V(i, {pushed:1})); continue; }
+      if(op){ stack.push(ch); T.op('push'); T.s('push', `Push '${ch}' on top.`, vars(ch), V(i, {pushed:1, fly:[{from:'c' + i, to:'st' + (stack.length - 1), text:ch}]})); continue; }
       const cl = ch in pairs;
       T.s('close', cl ? `'${ch}' closes. It must match the top of the stack.` : `'${esc(ch)}' is not a bracket. Skip it.`, vars(ch), V(i));
       if(!cl) continue;
       if(!stack.length){ T.s('pop', 'The stack is empty, so there is nothing for it to close.', vars(ch), V(i, {bad:1})); T.s('bad', 'Return <b>False</b>.', vars(ch), V(i, {bad:1})); return 'False'; }
       const top = stack.pop(), bad = top!==pairs[ch]; T.op();
-      T.s('pop', bad ? `Popped '${top}', but '${ch}' needs '${pairs[ch]}'.` : `Popped '${top}': it matches '${ch}'.`, vars(ch), V(i, {popped:top, bad}));
+      T.s('pop', bad ? `Popped '${top}', but '${ch}' needs '${pairs[ch]}'.` : `Popped '${top}': it matches '${ch}'.`, vars(ch), V(i, {popped:top, bad, fly:[{from:'st' + stack.length, to:'c' + i, text:top, cls:bad ? 'out' : 'good'}]}));
       if(bad){ T.s('bad', 'Return <b>False</b>.', vars(ch), V(i, {bad:1})); return 'False'; }
     }
     T.s('ret', stack.length ? `${stack.length} bracket${stack.length > 1 ? 's were' : ' was'} never closed. Return <b>False</b>.` : 'The stack is empty: every bracket was closed. Return <b>True</b>.', vars(), V(s.length));
@@ -714,8 +721,8 @@ print(balanced("{[()()]}"))  #@call`,
   view(v){ const cls = {}, ptr = {};
     v.s.forEach((_, k)=>{ if(k < v.i) cls[k] = 'seen'; });
     if(v.i >= 0 && v.i < v.s.length){ alAdd(cls, v.i, v.bad ? 'bad' : 'cur'); alPtr(ptr, v.i, 'ch'); }
-    return alCells(v.s, {cls, ptr, label:'Text'}) +
-      `<div class="al-stack" aria-label="Stack"><span class="al-stack-h">stack</span><div class="al-stack-in">${v.stack.map((x, k)=>`<b class="${k===v.stack.length - 1 && v.pushed ? 'new' : ''}">${esc(x)}</b>`).join('') || '<em>empty</em>'}</div>${v.popped ? `<span class="al-popped ${v.bad ? 'bad' : ''}">popped ${esc(v.popped)}</span>` : ''}</div>`; },
+    return alCells(v.s, {cls, ptr, label:'Text', keys:v.s.map((_, k)=> 'c' + k)}) + scFly(v.fly) +
+      `<div class="al-stack" aria-label="Stack"><span class="al-stack-h">stack</span><div class="al-stack-in">${v.stack.map((x, k)=>`<b data-k="st${k}" class="${k===v.stack.length - 1 && v.pushed ? 'new' : ''}">${esc(x)}</b>`).join('') || '<em>empty</em>'}</div>${v.popped ? `<span class="al-popped ${v.bad ? 'bad' : ''}">popped ${esc(v.popped)}</span>` : ''}</div>`; },
 });
 
 /* ---------- input parsing ---------- */

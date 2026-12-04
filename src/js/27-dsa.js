@@ -70,24 +70,30 @@ const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P 
 const dsReduce = ()=> window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DS_EASE = 'cubic-bezier(.22,1,.36,1)';
 function dsMorph(el, html){
-  if(dsReduce()){ el.innerHTML = html; return; }
+  if(dsReduce()){ el.innerHTML = html; scWatch(el); return; }
   const old = {}, ptr = {}, val = [], first = !el.firstElementChild;
   el.querySelectorAll('[data-k]').forEach(n=>{ old[n.dataset.k] = n.getBoundingClientRect(); });
   el.querySelectorAll('.al-p i').forEach(n=>{ const k = n.textContent; if(!ptr[k]) ptr[k] = n.getBoundingClientRect(); });
   el.querySelectorAll('.al-cells').forEach((row, r)=>{ val[r] = [...row.querySelectorAll('.al-v')].map(v=> v.textContent); });
   el.innerHTML = html;
+  scWatch(el);
   if(first) return;
-  const glide = (n, r0, ms)=>{ const r1 = n.getBoundingClientRect(), dx = r0.left - r1.left, dy = r0.top - r1.top;
+  /* an item that moves sideways hops over its neighbours (up when it moves right, down when it moves left), so two
+     values that swap visibly pass each other instead of sliding through one another */
+  const glide = (n, r0, ms, hop)=>{ const r1 = n.getBoundingClientRect(), dx = r0.left - r1.left, dy = r0.top - r1.top;
     if(Math.abs(dx) < 1 && Math.abs(dy) < 1) return false;
-    n.animate([{transform:`translate(${dx}px, ${dy}px)`}, {transform:'none'}], {duration:ms, easing:DS_EASE}); return true; };
+    const h = hop && Math.abs(dx) > r1.width*.6 && Math.abs(dy) < r1.height*.5 ? Math.min(46, r1.height*.7) * (dx < 0 ? -1 : 1) : 0;
+    n.animate(h ? [{transform:`translate(${dx}px, ${dy}px)`}, {transform:`translate(${dx/2}px, ${dy/2 + h}px)`, offset:.5}, {transform:'none'}]
+      : [{transform:`translate(${dx}px, ${dy}px)`}, {transform:'none'}], {duration:ms, easing:h ? 'cubic-bezier(.45,0,.25,1)' : DS_EASE}); return true; };
   el.querySelectorAll('[data-k]').forEach(n=>{
     const r0 = old[n.dataset.k];
-    if(r0) glide(n, r0, 360);
+    if(r0) glide(n, r0, 620, true);
     else n.animate([{opacity:0, transform:'translateY(10px) scale(.92)'}, {opacity:1, transform:'none'}], {duration:300, easing:DS_EASE});
   });
   const seen = {};
   el.querySelectorAll('.al-p i').forEach(n=>{ const k = n.textContent; if(seen[k]) return; seen[k] = 1;
     if(ptr[k]) glide(n, ptr[k], 320); else n.animate([{opacity:0, transform:'translateY(6px)'}, {opacity:1, transform:'none'}], {duration:260, easing:DS_EASE}); });
+  scFlyAll(el, old);
   el.querySelectorAll('.al-cells').forEach((row, r)=>{ const was = val[r]; if(!was) return;
     row.querySelectorAll('.al-v').forEach((v, i)=>{ if(was[i]!==undefined && was[i]!==v.textContent) v.animate([{transform:'scale(1.35)', color:'var(--ref)'}, {transform:'none'}], {duration:420, easing:DS_EASE}); }); });
 }
@@ -104,7 +110,13 @@ const DS_KIND = {cmp:'c', upd:'c', read:'c', edge:'c', write:'m', swap:'m', shif
 const DS_KIND_NAME = {c:'compare or read', m:'write or move', h:'hash', s:'call or stack', v:'visit', f:'answer'};
 function dsStepKind(st, last){ if(last) return 'f'; for(const e of st.ev){ if(DS_KIND[e]) return DS_KIND[e]; } return ''; }
 /* how long a step stays on screen at 1×: long enough to read what it says */
-function dsDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(900, Math.min(2600, 700 + n*22)); }
+/* how long a step stays on screen while playing: long enough to read its sentence and watch its motion. A step
+   where nothing in the picture changes (only the code line moves on) passes quickly, so the scene keeps moving. */
+function dsDwell(st, prev){
+  const n = String(st.note || '').replace(/<[^>]+>/g, '').length;
+  if(prev && st.view && JSON.stringify(st.view)===JSON.stringify(prev.view)) return Math.max(520, Math.min(1200, 300 + n*12));
+  return Math.max(1100, Math.min(2600, 800 + n*20));
+}
 const dsCodeHidden = ()=> store.get('lr.dsa.code')==='hide';
 function dsPlayer(host, o){
   const A = alFind(o.sim), L = o.lesson || null;
@@ -233,8 +245,8 @@ function dsPlayer(host, o){
     if(P.i >= P.run.steps.length - 1) P.go(0, true);
     P.play = true; P.sync();
     const tick = ()=>{ if(!P.play || !P.alive || !host.isConnected) return; if(P.i >= P.run.steps.length - 1){ P.stop(); P.sync(); return; }
-      P.go(P.i + 1); P.timer = setTimeout(tick, dsDwell(P.run.steps[P.i])/P.speed); };
-    P.timer = setTimeout(tick, dsDwell(P.run.steps[P.i])/P.speed);
+      P.go(P.i + 1); P.timer = setTimeout(tick, dsDwell(P.run.steps[P.i], P.run.steps[P.i + 1])/P.speed); };
+    P.timer = setTimeout(tick, dsDwell(P.run.steps[P.i], P.run.steps[P.i + 1])/P.speed);
   };
   P.render();
   return P;
