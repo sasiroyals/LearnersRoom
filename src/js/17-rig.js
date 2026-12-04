@@ -28,6 +28,8 @@ const RIG_KINDS = {
   queue:   {name:'Message queue',  short:'Queue',       cap:50000,    ms:1,   cost:40,  tint:'#C97B12', help:'Holds jobs until a worker is free, so a burst waits instead of failing.'},
   kafka:   {name:'Kafka log',      short:'Kafka',       cap:200000,   ms:2,   cost:300, tint:'#3A4250', help:'An ordered log many consumers can read at their own pace, and replay.'},
   blob:    {name:'Object storage', short:'S3',          cap:80000,    ms:25,  cost:30,  tint:'#A65A1C', help:'Cheap, durable storage for files and images, read by URL.'},
+  ratelimit:{name:'Rate limiter',  short:'Limiter',     cap:10000,    ms:0.3, cost:40,  tint:'#6B7A1F', help:'Lets through up to a set number of requests a second per instance and rejects the rest at once (HTTP 429), so a surge cannot reach what is behind it.'},
+  monitor: {name:'Metrics and logs', short:'Telemetry', cap:50000,    ms:1,   cost:150, tint:'#556B8D', help:'Collects a log line and metrics for every request a part serves. It sits beside the request path: if it falls behind, telemetry is lost but users are not affected.'},
 };
 const RIG_NET_MS = 35;    /* one trip over the internet, client to our first part */
 const RIG_DC_MS = 0.5;    /* one hop between our own machines */
@@ -57,7 +59,9 @@ const RigModel = {
     const roots = spec.nodes.filter(n=>n.kind==='client');
     roots.forEach(n=>{ R[n.id].reads += spec.rps*reads; R[n.id].writes += spec.rps*(1-reads); });
     for(const id of order){
-      const r = R[id], I = info(id), k = I.n.kind, ch = kids[id];
+      const r = R[id], I = info(id), k = I.n.kind, chAll = kids[id];
+      /* telemetry collectors are taps beside the path: they get a copy of what this part served, and are not a route */
+      const mons = chAll.filter(c=> N[c].kind==='monitor'), ch = mons.length ? chAll.filter(c=> !mons.includes(c)) : chAll;
       const inR = r.reads, inW = r.writes, offered = inR + inW;
       r.offered = offered;
       /* a database with read replicas: writes on the primary, reads spread over every copy */
@@ -90,6 +94,7 @@ const RigModel = {
       r.wait = I.ms / (1 - u);
       /* where the served traffic goes next */
       const send = (to, rr, ww)=>{ R[to].reads += rr; R[to].writes += ww; E[id+'>'+to].rate += rr+ww; };
+      mons.forEach(c=> send(c, 0, r.served));
       if(!ch.length) continue;
       const by = kd=> ch.filter(c=> kd.includes(N[c].kind));
       if(k==='cache' || k==='cdn'){
@@ -118,7 +123,7 @@ const RigModel = {
     spec.edges.forEach(([a,b])=>{ const e = E[a+'>'+b], rb = R[b]; e.fail = rb.offered ? e.rate * rb.failed/rb.offered : 0; });
     /* totals: a request fails if any part on its path fails it */
     const entry = roots.reduce((s,n)=> s + R[n.id].offered, 0) || 0;
-    let failed = 0; spec.nodes.forEach(n=>{ failed += R[n.id].failed; });
+    let failed = 0; spec.nodes.forEach(n=>{ if(n.kind!=='monitor') failed += R[n.id].failed; });   /* lost telemetry is not a failed user request */
     failed = Math.min(entry, failed);
     /* latency: sample requests through the graph; each part adds a wait drawn from an exponential distribution */
     const lat = rigSampleLatency(spec, N, kids, R, E, 2000);
@@ -144,7 +149,7 @@ function rigSampleLatency(spec, N, kids, R, E, count){
     while(id && guard++ < 24){
       const n = N[id], r = R[id], K = RIG_KINDS[n.kind];
       if(n.kind!=='client'){ const ms = n.ms!=null ? n.ms : K.ms; t += ms + expo(r.wait - ms); t += first ? RIG_NET_MS : RIG_DC_MS; first = false; }
-      const ch = kids[id]; if(!ch.length) break;
+      const ch = kids[id].filter(c=> N[c].kind!=='monitor'); if(!ch.length) break;
       if((n.kind==='cache' || n.kind==='cdn') && read){ const hit = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit; if(rnd() < hit) break; }
       if(n.kind==='queue' || n.kind==='kafka') break;       /* the caller gets "accepted" once the job is queued */
       /* follow a wire in proportion to the traffic it carries */
@@ -191,6 +196,8 @@ const RIG_GLYPH = {
   nosql:`<path class="b" d="M-24 -10l12-7 12 7v14l-12 7-12-7z"/><path class="k" d="M0 -10l12-7 12 7v14l-12 7-12-7z"/><path class="b" d="M-12 10l12-7 12 7v14l-12 7-12-7z"/><path class="k2" d="M-24 -10l12-7 12 7-12 7z"/>`,
   queue:`<rect class="b" x="-30" y="-14" width="60" height="28" rx="14"/><g class="slots"></g><path class="d" d="M22 -6l6 6-6 6"/>`,
   kafka:`<rect class="b" x="-28" y="-24" width="56" height="48" rx="5"/><path class="k" d="M-22 -16h10v32h-10z"/><path class="k2" d="M-9 -16h10v32H-9z"/><path class="k" d="M4 -16h10v32H4z"/><path class="sc" d="M17 -16h5v32h-5z"/>`,
+  ratelimit:`<rect class="b" x="-26" y="-24" width="52" height="48" rx="6"/><path class="k" d="M-18 -16h36l-13 15v13l-10 7v-20z"/><path class="d" d="M-14 -20h28"/>`,
+  monitor:`<rect class="b" x="-28" y="-23" width="56" height="40" rx="5"/><rect class="sc" x="-23" y="-18" width="46" height="29" rx="2"/><path class="l" style="stroke:var(--k);stroke-width:2.2" d="M-19 5l8-8 6 5 8-12 8 6 7-4"/><path class="d" d="M-10 24h20"/>`,
   blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
 };
 function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }

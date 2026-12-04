@@ -6,7 +6,9 @@
    The numbers come from RigModel (17-rig.js): stated teaching assumptions, not benchmarks. The page says so. */
 
 const BD_W = 1000, BD_H = 560;
-const BD_PALETTE = ['dns','cdn','firewall','lb','gateway','web','app','worker','cache','sql','nosql','queue','kafka','blob'];
+const BD_PALETTE = ['dns','cdn','lb','gateway','web','app','worker','cache','sql','nosql','blob','queue','kafka','firewall','ratelimit','monitor'];
+/* the library, grouped the way engineers talk about infrastructure; a part sits in one group */
+const BD_CATS = [['Networking', ['dns','cdn','lb','gateway']], ['Compute', ['web','app','worker']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob']], ['Messaging', ['queue','kafka']], ['Security', ['firewall','ratelimit']], ['Observability', ['monitor']]];
 const BD_PRESETS = {
   starter:{name:'Three tiers', note:'Users, a load balancer, app servers and one database.', nodes:[
     {id:'users', kind:'client', x:80, y:280, label:'Users'}, {id:'lb', kind:'lb', x:270, y:280}, {id:'app', kind:'app', x:470, y:280, n:3}, {id:'db', kind:'sql', x:700, y:280}],
@@ -34,7 +36,7 @@ const BD_SCENARIOS = {
     at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
     end(B){ B.nodes.forEach(n=> n.down = 0); }},
 };
-const bd = { R:null, sel:null, esel:null, link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
+const bd = { R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
 function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
 function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
 function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; return c; }
@@ -62,7 +64,7 @@ function bdTick(){
   const M = bdSolve();
   bd.hist.push({t:bd.t, rps:B.rps, err:M.errPct, p95:M.p95}); if(bd.hist.length > 400) bd.hist.shift();
   if(bd.R){ Rig.paint(bd.R, M); }
-  bdNums(M); bdChart(); bdNodeBars(M);
+  bdNums(M); bdChart(); bdNodeBars(M); bdBottleneck(M);
   if(bd.scen) bdScenBar();
 }
 
@@ -76,9 +78,9 @@ function renderBuild(){
       <p class="bd-lede">Build a system, then send it traffic. Drag from the dots on a part to another part to route its requests there. Click a part to size it, then run a scenario to see what breaks.</p></div>
       <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P])=> `<option value="${k}">${esc(P.name)}</option>`).join('')}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>
     <div class="bd-grid">
-      <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><div class="bd-pal-in">${BD_PALETTE.map(k=> `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc(RIG_KINDS[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH[k]}</svg><span>${esc(RIG_KINDS[k].name)}</span></button>`).join('')}</div></aside>
+      <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><input type="search" id="bd-pal-q" class="bd-pal-q" placeholder="Search parts" aria-label="Search parts" autocomplete="off"><div class="bd-pal-in" id="bd-pal-in">${BD_CATS.map(([c, ks])=> `<div class="bd-pal-g" data-cat="${esc(c)}"><h3>${esc(c)}</h3>${ks.map(k=> `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc(RIG_KINDS[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH[k]}</svg><span>${esc(RIG_KINDS[k].name)}</span></button>`).join('')}</div>`).join('')}<p class="bd-muted" id="bd-pal-none" hidden></p></div></aside>
       <section class="bd-stage" aria-label="Your design">
-        <div class="bd-tool"><div class="bd-ur" role="group" aria-label="History"><button type="button" class="bd-ib" id="bd-undo" aria-label="Undo" title="Undo (Ctrl Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button><button type="button" class="bd-ib" id="bd-redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button></div><span class="bd-hint" id="bd-hint"></span></div>
+        <div class="bd-tool"><div class="bd-ur" role="group" aria-label="History"><button type="button" class="bd-ib" id="bd-undo" aria-label="Undo" title="Undo (Ctrl Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button><button type="button" class="bd-ib" id="bd-redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button></div><span class="bd-hint" id="bd-hint"></span><div class="bd-tr" role="group" aria-label="Design">${bdToolButtons()}</div></div>
         <div class="bd-rig" id="bd-rig"></div>
         <div class="bd-traffic" id="bd-traffic"></div>
       </section>
@@ -92,7 +94,7 @@ function renderBuild(){
     </section></div>`;
   bdMount(); bdControls(); bdSide(); bdTick();
   $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bdCommit(); const P = bdPreset(k); bd.B.nodes = P.nodes; bd.B.edges = P.edges; bd.B.rps = P.rps; bd.B.reads = P.reads; bd.B.rpsBase = P.rps; bd.esel = null; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
-  bdEditBind();
+  bdEditBind(); bdToolsBind();
   $('#bd-review').onclick = ()=> bdReview();
   box.querySelectorAll('[data-add]').forEach(b=>{
     b.onclick = ()=> bdAdd(b.dataset.add);
@@ -106,20 +108,22 @@ function renderBuild(){
 function bdMount(){
   const B = bd.B;
   if(bd.R) Rig.stop(bd.R);
-  bd.R = Rig.mount($('#bd-rig'), {id:'bd', w:BD_W, h:BD_H, label:'Your design', nodes:B.nodes, edges:B.edges, editing:true, fullEl:$('#build .bd-stage'), onNode:(id)=> bdPick(id)});
+  bd.R = Rig.mount($('#bd-rig'), {id:'bd', w:BD_W, h:BD_H, label:'Your design', nodes:B.nodes, edges:B.edges, editing:true, fullEl:$('#build .bd-grid'), onNode:(id, e)=> bdPick(id, e)});
   bdDecorate(); bdDragBind(); bdMarkSel();
   if(bd.M) Rig.paint(bd.R, bd.M);
 }
 /* redraw after the layout changed: the Rig redraws parts and wires, then the editor adds its handles back */
 function bdRedraw(){ const R = bd.R; if(!R) return; R.o.nodes = bd.B.nodes; R.o.edges = bd.B.edges; if(R.hover && !bd.B.nodes.some(n=> n.id===R.hover)) Rig.tipHide(R); Rig.draw(R); bdDecorate(); bdDragBind(); bdMarkSel(); }
-function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel)); bdEdgeMark(); }
+function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel || bd.multi.includes(g.dataset.id))); bdEdgeMark(); }
 function bdDragBind(){
   const R = bd.R;
   R.gN.querySelectorAll('.rig-n').forEach(g=>{
     g.addEventListener('pointerdown', e=>{
       if(e.button!==0) return;
       const n = bd.B.nodes.find(x=> x.id===g.dataset.id), p = Rig.toSvg(R, e.clientX, e.clientY);
-      bd.drag = {n, g, dx:p.x - n.x, dy:p.y - n.y, x0:e.clientX, y0:e.clientY, moved:false};
+      /* dragging a part that is in a multi-selection moves the whole group */
+      const grp = bd.multi.length > 1 && bd.multi.includes(n.id) ? bd.B.nodes.filter(x=> bd.multi.includes(x.id)).map(x=> ({n:x, ox:x.x - n.x, oy:x.y - n.y})) : null;
+      bd.drag = {n, g, grp, dx:p.x - n.x, dy:p.y - n.y, x0:e.clientX, y0:e.clientY, moved:false};
       g.setPointerCapture && g.setPointerCapture(e.pointerId);
     });
     g.addEventListener('pointermove', e=>{
@@ -128,9 +132,14 @@ function bdDragBind(){
       if(!D.moved) bdCommit();
       D.moved = true; Rig.tipHide(R); bdMenuClose();
       const p = Rig.toSvg(R, e.clientX, e.clientY);
-      D.n.x = Math.round(Math.max(40, Math.min(BD_W - 40, p.x - D.dx))); D.n.y = Math.round(Math.max(40, Math.min(BD_H - 70, p.y - D.dy)));
-      g.setAttribute('transform', `translate(${D.n.x},${D.n.y})`);
-      Object.entries(R.wires).forEach(([k, w])=>{ const [a, b] = k.split('>'); if(a===D.n.id || b===D.n.id){ const d = Rig.path(R.byId[a], R.byId[b]); w.querySelectorAll('path').forEach(pp=> pp.setAttribute('d', d)); } });
+      const cl = (v, lo, hi)=> Math.round(Math.max(lo, Math.min(hi, v)));
+      const moving = D.grp || [{n:D.n, ox:0, oy:0}];
+      /* keep the whole group inside the canvas */
+      const minOx = Math.min(...moving.map(m=> m.ox)), maxOx = Math.max(...moving.map(m=> m.ox)), minOy = Math.min(...moving.map(m=> m.oy)), maxOy = Math.max(...moving.map(m=> m.oy));
+      const ax = cl(p.x - D.dx, 40 - minOx, BD_W - 40 - maxOx), ay = cl(p.y - D.dy, 40 - minOy, BD_H - 70 - maxOy);
+      const ids = new Set();
+      moving.forEach(m=>{ m.n.x = ax + m.ox; m.n.y = ay + m.oy; ids.add(m.n.id); const mg = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(m.n.id)}"]`); if(mg) mg.setAttribute('transform', `translate(${m.n.x},${m.n.y})`); });
+      Object.entries(R.wires).forEach(([k, w])=>{ const [a, b] = k.split('>'); if(ids.has(a) || ids.has(b)){ const d = Rig.path(R.byId[a], R.byId[b]); w.querySelectorAll('path').forEach(pp=> pp.setAttribute('d', d)); } });
     });
     g.addEventListener('pointerup', ()=>{ const D = bd.drag; bd.drag = null; if(D && D.moved){ R.moved = true; setTimeout(()=> R.moved = false, 0); bdSave(); bdRedraw(); } });
     g.addEventListener('keydown', e=>{
@@ -139,8 +148,10 @@ function bdDragBind(){
     });
   });
 }
-function bdPick(id){
+function bdPick(id, e){
   if(bd.link) return;
+  if(e && (e.shiftKey || e.metaKey || e.ctrlKey)){ bdToggleMulti(id); return; }
+  bd.multi = [];
   bd.sel = bd.sel===id ? null : id; bd.esel = null; bdMarkSel(); bdSide();
 }
 function bdReach(from, to){ const seen = new Set(), st = [from]; while(st.length){ const x = st.pop(); if(x===to) return true; if(seen.has(x)) continue; seen.add(x); bd.B.edges.forEach(([a, b])=>{ if(a===x) st.push(b); }); } return false; }
@@ -173,6 +184,7 @@ function bdSide(){
   const box = $('#bd-side'), B = bd.B; if(!box) return;
   bd.R.o.nodes = B.nodes; bd.R.o.edges = B.edges;
   const n = bd.sel && B.nodes.find(x=> x.id===bd.sel);
+  if(bd.multi.length > 1){ bdMultiSide(box); return; }
   if(!n && bd.esel){ bdEdgeSide(box); return; }
   if(!n){ box.innerHTML = `<h2>Nothing selected</h2><p class="bd-muted">Click a part to size it, or click a wire to see what it carries.</p><p class="bd-muted">To connect two parts, hover one and drag from any of its dots onto the part its requests should go to. Every request starts at <b>Users</b>; a part with no wire into it gets no traffic.</p><p class="bd-muted">Right-click a part, a wire or the empty canvas for more actions. Press <kbd>?</kbd> for keyboard shortcuts.</p>`; return; }
   const K = RIG_KINDS[n.kind], outs = B.edges.filter(e=> e[0]===n.id), ins = B.edges.filter(e=> e[1]===n.id), nm = id=>{ const x = B.nodes.find(y=> y.id===id); return x ? (x.label || RIG_KINDS[x.kind].name) : id; };
@@ -183,6 +195,7 @@ function bdSide(){
     if(n.kind==='cache' || n.kind==='cdn') f += range('hit', 'Hit rate for reads', 0, 99, Math.round((n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit)*100), v=> v + '%');
     if(n.kind==='sql') f += range('replicas', 'Read replicas', 0, 6, n.replicas || 0, v=> String(v));
     if(n.kind==='sql' || n.kind==='nosql') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));
+    if(n.kind==='ratelimit') f += range('cap', 'Allowed per instance (requests a second)', 1, 200, Math.round((n.cap || K.cap)/250), v=> rigFmt.rps(v*250));
   }
   box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH[n.kind]}</svg><div><h2>${esc(n.label || K.name)}</h2><span>${esc(K.name)}</span></div></div>
     <p class="bd-help">${esc(K.help)}</p>
@@ -196,9 +209,9 @@ function bdSide(){
   box.querySelectorAll('[data-set]').forEach(r=> r.oninput = ()=>{
     const k = r.dataset.set, v = +r.value;
     if(!r._armed){ bdCommit(); r._armed = true; }
-    if(k==='hit') n.hit = v/100; else n[k] = v;
+    if(k==='hit') n.hit = v/100; else if(k==='cap') n.cap = v*250; else n[k] = v;
     if(k==='n') bdRedrawSoon();
-    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : String(v); bdSave(); bdTick();
+    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : k==='cap' ? rigFmt.rps(v*250) : String(v); bdSave(); bdTick();
   });
   box.querySelectorAll('[data-set]').forEach(r=> r.onchange = ()=>{ r._armed = false; });
   box.querySelectorAll('[data-unlink]').forEach(b=> b.onclick = ()=> bdUnlink(b.dataset.unlink));
@@ -262,7 +275,7 @@ function bdReview(){
   B.nodes.filter(n=> n.kind!=='client' && !fed.has(n.id)).forEach(n=> out.push(['warn', `${nm(n)} gets no traffic`, 'Nothing sends requests to it, so it costs money and does nothing. Connect it or remove it.']));
   const users = B.nodes.find(n=> n.kind==='client');
   if(!B.edges.some(e=> e[0]===users.id)) out.push(['bad', 'Users are not connected', 'Connect Users to the first part requests reach, such as a CDN, load balancer or API gateway.']);
-  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
+  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && n.kind!=='monitor' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
     out.push(['warn', `${nm(n)} is a single point of failure`, n.kind==='sql' ? 'One database with no replica: if it dies, every write and read fails until it is restored. Add a read replica so one can be promoted.' : `Only one instance. If it dies, everything behind it is cut off. Run at least two${n.kind==='lb' ? ' (managed load balancers do this for you)' : ''}.`]));
   B.nodes.filter(n=> n.kind!=='client').forEach(n=>{ const u = M.node[n.id].util || 0;
     if(u > 1) out.push(['bad', `${nm(n)} is overloaded (${Math.round(u*100)}%)`, `It gets ${rigFmt.rps(M.node[n.id].offered)}/s and can serve ${rigFmt.rps(M.node[n.id].offered/u)}/s, so it drops the rest. ${n.kind==='sql' ? 'Add a cache in front for reads, read replicas, or shards for writes.' : 'Add instances, or put a cache or CDN in front so less reaches it.'}`]);

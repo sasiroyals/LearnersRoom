@@ -2908,6 +2908,39 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .bd-edge-h .ico{width:16px;height:16px;color:var(--ref)}
 .bd-facts2{grid-template-columns:repeat(2,1fr)}
 .bd-side kbd{font:500 11px var(--f-mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--bg)}
+/* building tools (24b-build-tools.js) */
+.bd-tool{flex-wrap:wrap}
+.bd-hint{flex:1 1 240px}
+.bd-tr{display:flex;gap:6px;flex-wrap:wrap}
+.bd-pal-q{width:100%;height:32px;margin:0 0 8px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:13px var(--f-body)}
+.bd-pal-q:focus{outline:2px solid var(--ref);outline-offset:-1px}
+.bd-pal-in{max-height:620px;overflow:auto;gap:8px}
+.bd-pal-g{display:flex;flex-direction:column;gap:2px}
+.bd-pal-g h3{margin:4px 6px 2px;font-size:11.5px;font-weight:500;color:var(--muted)}
+.bd-box{fill:color-mix(in srgb,var(--ref) 8%,transparent);stroke:var(--ref);stroke-width:1;stroke-dasharray:4 3;pointer-events:none}
+.bd-bn{pointer-events:none}
+.bd-bn rect{fill:var(--surface);stroke-width:1.2}
+.bd-bn text{font:500 11.5px var(--f-body)}
+.bd-bn .warn rect{stroke:var(--warn)}.bd-bn .warn text{fill:var(--warn)}
+.bd-bn .bad rect{stroke:var(--bad)}.bd-bn .bad text{fill:var(--bad)}
+.bd-multi{list-style:none;margin:8px 0;padding:0;max-height:220px;overflow:auto}
+.bd-multi li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;font-size:13px;padding:2px 0;border-bottom:1px solid var(--line)}
+.bd-multi .bd-glyph{width:28px;height:24px}
+.bd-multi b{font:500 12px var(--f-mono);color:var(--muted)}
+.bd-designs{width:320px;padding:6px}
+.bd-save{display:flex;gap:6px;align-items:center;padding:0 4px}
+.bd-save .bd-menu-q{margin:0;flex:1;min-width:0}
+.bd-menu .bd-save .btn{width:auto;flex:none;min-height:32px;justify-content:center}
+.bd-saved{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+.bd-saved li{display:flex;align-items:center;gap:2px}
+.bd-saved .bd-open{flex:1;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:40px}
+.bd-saved .bd-open em{font:normal 11.5px var(--f-mono);color:var(--muted)}
+.bd-menu .bd-x{width:auto;min-width:32px;justify-content:center;color:var(--muted);flex:none}
+.bd-menu .bd-x:hover,.bd-menu .bd-x.sure{color:var(--bad);background:var(--bad-soft)}
+.bd-pad{padding:0 10px}
+.bd-grid.rig-fullhost{padding:16px;background:var(--bg);height:100vh;overflow:auto;align-content:start}
+.bd-grid.rig-fullhost .bd-rig .rig-svg{max-height:calc(100vh - 210px)}
+.bd-grid.rig-fullhost .bd-pal-in{max-height:calc(100vh - 140px)}
 .bd-muted{font-size:13px;color:var(--muted);line-height:1.5;margin:4px 0}
 .bd-warn{font-size:13px;color:var(--warn);margin:4px 0}
 .bd-out{margin-top:12px;display:flex;flex-direction:column;gap:12px}
@@ -9853,6 +9886,8 @@ const RIG_KINDS = {
   queue:   {name:'Message queue',  short:'Queue',       cap:50000,    ms:1,   cost:40,  tint:'#C97B12', help:'Holds jobs until a worker is free, so a burst waits instead of failing.'},
   kafka:   {name:'Kafka log',      short:'Kafka',       cap:200000,   ms:2,   cost:300, tint:'#3A4250', help:'An ordered log many consumers can read at their own pace, and replay.'},
   blob:    {name:'Object storage', short:'S3',          cap:80000,    ms:25,  cost:30,  tint:'#A65A1C', help:'Cheap, durable storage for files and images, read by URL.'},
+  ratelimit:{name:'Rate limiter',  short:'Limiter',     cap:10000,    ms:0.3, cost:40,  tint:'#6B7A1F', help:'Lets through up to a set number of requests a second per instance and rejects the rest at once (HTTP 429), so a surge cannot reach what is behind it.'},
+  monitor: {name:'Metrics and logs', short:'Telemetry', cap:50000,    ms:1,   cost:150, tint:'#556B8D', help:'Collects a log line and metrics for every request a part serves. It sits beside the request path: if it falls behind, telemetry is lost but users are not affected.'},
 };
 const RIG_NET_MS = 35;    /* one trip over the internet, client to our first part */
 const RIG_DC_MS = 0.5;    /* one hop between our own machines */
@@ -9882,7 +9917,9 @@ const RigModel = {
     const roots = spec.nodes.filter(n=>n.kind==='client');
     roots.forEach(n=>{ R[n.id].reads += spec.rps*reads; R[n.id].writes += spec.rps*(1-reads); });
     for(const id of order){
-      const r = R[id], I = info(id), k = I.n.kind, ch = kids[id];
+      const r = R[id], I = info(id), k = I.n.kind, chAll = kids[id];
+      /* telemetry collectors are taps beside the path: they get a copy of what this part served, and are not a route */
+      const mons = chAll.filter(c=> N[c].kind==='monitor'), ch = mons.length ? chAll.filter(c=> !mons.includes(c)) : chAll;
       const inR = r.reads, inW = r.writes, offered = inR + inW;
       r.offered = offered;
       /* a database with read replicas: writes on the primary, reads spread over every copy */
@@ -9915,6 +9952,7 @@ const RigModel = {
       r.wait = I.ms / (1 - u);
       /* where the served traffic goes next */
       const send = (to, rr, ww)=>{ R[to].reads += rr; R[to].writes += ww; E[id+'>'+to].rate += rr+ww; };
+      mons.forEach(c=> send(c, 0, r.served));
       if(!ch.length) continue;
       const by = kd=> ch.filter(c=> kd.includes(N[c].kind));
       if(k==='cache' || k==='cdn'){
@@ -9943,7 +9981,7 @@ const RigModel = {
     spec.edges.forEach(([a,b])=>{ const e = E[a+'>'+b], rb = R[b]; e.fail = rb.offered ? e.rate * rb.failed/rb.offered : 0; });
     /* totals: a request fails if any part on its path fails it */
     const entry = roots.reduce((s,n)=> s + R[n.id].offered, 0) || 0;
-    let failed = 0; spec.nodes.forEach(n=>{ failed += R[n.id].failed; });
+    let failed = 0; spec.nodes.forEach(n=>{ if(n.kind!=='monitor') failed += R[n.id].failed; });   /* lost telemetry is not a failed user request */
     failed = Math.min(entry, failed);
     /* latency: sample requests through the graph; each part adds a wait drawn from an exponential distribution */
     const lat = rigSampleLatency(spec, N, kids, R, E, 2000);
@@ -9969,7 +10007,7 @@ function rigSampleLatency(spec, N, kids, R, E, count){
     while(id && guard++ < 24){
       const n = N[id], r = R[id], K = RIG_KINDS[n.kind];
       if(n.kind!=='client'){ const ms = n.ms!=null ? n.ms : K.ms; t += ms + expo(r.wait - ms); t += first ? RIG_NET_MS : RIG_DC_MS; first = false; }
-      const ch = kids[id]; if(!ch.length) break;
+      const ch = kids[id].filter(c=> N[c].kind!=='monitor'); if(!ch.length) break;
       if((n.kind==='cache' || n.kind==='cdn') && read){ const hit = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit; if(rnd() < hit) break; }
       if(n.kind==='queue' || n.kind==='kafka') break;       /* the caller gets "accepted" once the job is queued */
       /* follow a wire in proportion to the traffic it carries */
@@ -10016,6 +10054,8 @@ const RIG_GLYPH = {
   nosql:`<path class="b" d="M-24 -10l12-7 12 7v14l-12 7-12-7z"/><path class="k" d="M0 -10l12-7 12 7v14l-12 7-12-7z"/><path class="b" d="M-12 10l12-7 12 7v14l-12 7-12-7z"/><path class="k2" d="M-24 -10l12-7 12 7-12 7z"/>`,
   queue:`<rect class="b" x="-30" y="-14" width="60" height="28" rx="14"/><g class="slots"></g><path class="d" d="M22 -6l6 6-6 6"/>`,
   kafka:`<rect class="b" x="-28" y="-24" width="56" height="48" rx="5"/><path class="k" d="M-22 -16h10v32h-10z"/><path class="k2" d="M-9 -16h10v32H-9z"/><path class="k" d="M4 -16h10v32H4z"/><path class="sc" d="M17 -16h5v32h-5z"/>`,
+  ratelimit:`<rect class="b" x="-26" y="-24" width="52" height="48" rx="6"/><path class="k" d="M-18 -16h36l-13 15v13l-10 7v-20z"/><path class="d" d="M-14 -20h28"/>`,
+  monitor:`<rect class="b" x="-28" y="-23" width="56" height="40" rx="5"/><rect class="sc" x="-23" y="-18" width="46" height="29" rx="2"/><path class="l" style="stroke:var(--k);stroke-width:2.2" d="M-19 5l8-8 6 5 8-12 8 6 7-4"/><path class="d" d="M-10 24h20"/>`,
   blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
 };
 function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }
@@ -12838,7 +12878,9 @@ window.LR_PLAN = { get plan(){ return PL; }, set plan(v){ PL = v; }, build: plBu
    The numbers come from RigModel (17-rig.js): stated teaching assumptions, not benchmarks. The page says so. */
 
 const BD_W = 1000, BD_H = 560;
-const BD_PALETTE = ['dns','cdn','firewall','lb','gateway','web','app','worker','cache','sql','nosql','queue','kafka','blob'];
+const BD_PALETTE = ['dns','cdn','lb','gateway','web','app','worker','cache','sql','nosql','blob','queue','kafka','firewall','ratelimit','monitor'];
+/* the library, grouped the way engineers talk about infrastructure; a part sits in one group */
+const BD_CATS = [['Networking', ['dns','cdn','lb','gateway']], ['Compute', ['web','app','worker']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob']], ['Messaging', ['queue','kafka']], ['Security', ['firewall','ratelimit']], ['Observability', ['monitor']]];
 const BD_PRESETS = {
   starter:{name:'Three tiers', note:'Users, a load balancer, app servers and one database.', nodes:[
     {id:'users', kind:'client', x:80, y:280, label:'Users'}, {id:'lb', kind:'lb', x:270, y:280}, {id:'app', kind:'app', x:470, y:280, n:3}, {id:'db', kind:'sql', x:700, y:280}],
@@ -12866,7 +12908,7 @@ const BD_SCENARIOS = {
     at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
     end(B){ B.nodes.forEach(n=> n.down = 0); }},
 };
-const bd = { R:null, sel:null, esel:null, link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
+const bd = { R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
 function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
 function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
 function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; return c; }
@@ -12894,7 +12936,7 @@ function bdTick(){
   const M = bdSolve();
   bd.hist.push({t:bd.t, rps:B.rps, err:M.errPct, p95:M.p95}); if(bd.hist.length > 400) bd.hist.shift();
   if(bd.R){ Rig.paint(bd.R, M); }
-  bdNums(M); bdChart(); bdNodeBars(M);
+  bdNums(M); bdChart(); bdNodeBars(M); bdBottleneck(M);
   if(bd.scen) bdScenBar();
 }
 
@@ -12908,9 +12950,9 @@ function renderBuild(){
       <p class="bd-lede">Build a system, then send it traffic. Drag from the dots on a part to another part to route its requests there. Click a part to size it, then run a scenario to see what breaks.</p></div>
       <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P])=> `<option value="${k}">${esc(P.name)}</option>`).join('')}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>
     <div class="bd-grid">
-      <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><div class="bd-pal-in">${BD_PALETTE.map(k=> `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc(RIG_KINDS[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH[k]}</svg><span>${esc(RIG_KINDS[k].name)}</span></button>`).join('')}</div></aside>
+      <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><input type="search" id="bd-pal-q" class="bd-pal-q" placeholder="Search parts" aria-label="Search parts" autocomplete="off"><div class="bd-pal-in" id="bd-pal-in">${BD_CATS.map(([c, ks])=> `<div class="bd-pal-g" data-cat="${esc(c)}"><h3>${esc(c)}</h3>${ks.map(k=> `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc(RIG_KINDS[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH[k]}</svg><span>${esc(RIG_KINDS[k].name)}</span></button>`).join('')}</div>`).join('')}<p class="bd-muted" id="bd-pal-none" hidden></p></div></aside>
       <section class="bd-stage" aria-label="Your design">
-        <div class="bd-tool"><div class="bd-ur" role="group" aria-label="History"><button type="button" class="bd-ib" id="bd-undo" aria-label="Undo" title="Undo (Ctrl Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button><button type="button" class="bd-ib" id="bd-redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button></div><span class="bd-hint" id="bd-hint"></span></div>
+        <div class="bd-tool"><div class="bd-ur" role="group" aria-label="History"><button type="button" class="bd-ib" id="bd-undo" aria-label="Undo" title="Undo (Ctrl Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button><button type="button" class="bd-ib" id="bd-redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button></div><span class="bd-hint" id="bd-hint"></span><div class="bd-tr" role="group" aria-label="Design">${bdToolButtons()}</div></div>
         <div class="bd-rig" id="bd-rig"></div>
         <div class="bd-traffic" id="bd-traffic"></div>
       </section>
@@ -12924,7 +12966,7 @@ function renderBuild(){
     </section></div>`;
   bdMount(); bdControls(); bdSide(); bdTick();
   $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bdCommit(); const P = bdPreset(k); bd.B.nodes = P.nodes; bd.B.edges = P.edges; bd.B.rps = P.rps; bd.B.reads = P.reads; bd.B.rpsBase = P.rps; bd.esel = null; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
-  bdEditBind();
+  bdEditBind(); bdToolsBind();
   $('#bd-review').onclick = ()=> bdReview();
   box.querySelectorAll('[data-add]').forEach(b=>{
     b.onclick = ()=> bdAdd(b.dataset.add);
@@ -12938,20 +12980,22 @@ function renderBuild(){
 function bdMount(){
   const B = bd.B;
   if(bd.R) Rig.stop(bd.R);
-  bd.R = Rig.mount($('#bd-rig'), {id:'bd', w:BD_W, h:BD_H, label:'Your design', nodes:B.nodes, edges:B.edges, editing:true, fullEl:$('#build .bd-stage'), onNode:(id)=> bdPick(id)});
+  bd.R = Rig.mount($('#bd-rig'), {id:'bd', w:BD_W, h:BD_H, label:'Your design', nodes:B.nodes, edges:B.edges, editing:true, fullEl:$('#build .bd-grid'), onNode:(id, e)=> bdPick(id, e)});
   bdDecorate(); bdDragBind(); bdMarkSel();
   if(bd.M) Rig.paint(bd.R, bd.M);
 }
 /* redraw after the layout changed: the Rig redraws parts and wires, then the editor adds its handles back */
 function bdRedraw(){ const R = bd.R; if(!R) return; R.o.nodes = bd.B.nodes; R.o.edges = bd.B.edges; if(R.hover && !bd.B.nodes.some(n=> n.id===R.hover)) Rig.tipHide(R); Rig.draw(R); bdDecorate(); bdDragBind(); bdMarkSel(); }
-function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel)); bdEdgeMark(); }
+function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel || bd.multi.includes(g.dataset.id))); bdEdgeMark(); }
 function bdDragBind(){
   const R = bd.R;
   R.gN.querySelectorAll('.rig-n').forEach(g=>{
     g.addEventListener('pointerdown', e=>{
       if(e.button!==0) return;
       const n = bd.B.nodes.find(x=> x.id===g.dataset.id), p = Rig.toSvg(R, e.clientX, e.clientY);
-      bd.drag = {n, g, dx:p.x - n.x, dy:p.y - n.y, x0:e.clientX, y0:e.clientY, moved:false};
+      /* dragging a part that is in a multi-selection moves the whole group */
+      const grp = bd.multi.length > 1 && bd.multi.includes(n.id) ? bd.B.nodes.filter(x=> bd.multi.includes(x.id)).map(x=> ({n:x, ox:x.x - n.x, oy:x.y - n.y})) : null;
+      bd.drag = {n, g, grp, dx:p.x - n.x, dy:p.y - n.y, x0:e.clientX, y0:e.clientY, moved:false};
       g.setPointerCapture && g.setPointerCapture(e.pointerId);
     });
     g.addEventListener('pointermove', e=>{
@@ -12960,9 +13004,14 @@ function bdDragBind(){
       if(!D.moved) bdCommit();
       D.moved = true; Rig.tipHide(R); bdMenuClose();
       const p = Rig.toSvg(R, e.clientX, e.clientY);
-      D.n.x = Math.round(Math.max(40, Math.min(BD_W - 40, p.x - D.dx))); D.n.y = Math.round(Math.max(40, Math.min(BD_H - 70, p.y - D.dy)));
-      g.setAttribute('transform', `translate(${D.n.x},${D.n.y})`);
-      Object.entries(R.wires).forEach(([k, w])=>{ const [a, b] = k.split('>'); if(a===D.n.id || b===D.n.id){ const d = Rig.path(R.byId[a], R.byId[b]); w.querySelectorAll('path').forEach(pp=> pp.setAttribute('d', d)); } });
+      const cl = (v, lo, hi)=> Math.round(Math.max(lo, Math.min(hi, v)));
+      const moving = D.grp || [{n:D.n, ox:0, oy:0}];
+      /* keep the whole group inside the canvas */
+      const minOx = Math.min(...moving.map(m=> m.ox)), maxOx = Math.max(...moving.map(m=> m.ox)), minOy = Math.min(...moving.map(m=> m.oy)), maxOy = Math.max(...moving.map(m=> m.oy));
+      const ax = cl(p.x - D.dx, 40 - minOx, BD_W - 40 - maxOx), ay = cl(p.y - D.dy, 40 - minOy, BD_H - 70 - maxOy);
+      const ids = new Set();
+      moving.forEach(m=>{ m.n.x = ax + m.ox; m.n.y = ay + m.oy; ids.add(m.n.id); const mg = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(m.n.id)}"]`); if(mg) mg.setAttribute('transform', `translate(${m.n.x},${m.n.y})`); });
+      Object.entries(R.wires).forEach(([k, w])=>{ const [a, b] = k.split('>'); if(ids.has(a) || ids.has(b)){ const d = Rig.path(R.byId[a], R.byId[b]); w.querySelectorAll('path').forEach(pp=> pp.setAttribute('d', d)); } });
     });
     g.addEventListener('pointerup', ()=>{ const D = bd.drag; bd.drag = null; if(D && D.moved){ R.moved = true; setTimeout(()=> R.moved = false, 0); bdSave(); bdRedraw(); } });
     g.addEventListener('keydown', e=>{
@@ -12971,8 +13020,10 @@ function bdDragBind(){
     });
   });
 }
-function bdPick(id){
+function bdPick(id, e){
   if(bd.link) return;
+  if(e && (e.shiftKey || e.metaKey || e.ctrlKey)){ bdToggleMulti(id); return; }
+  bd.multi = [];
   bd.sel = bd.sel===id ? null : id; bd.esel = null; bdMarkSel(); bdSide();
 }
 function bdReach(from, to){ const seen = new Set(), st = [from]; while(st.length){ const x = st.pop(); if(x===to) return true; if(seen.has(x)) continue; seen.add(x); bd.B.edges.forEach(([a, b])=>{ if(a===x) st.push(b); }); } return false; }
@@ -13005,6 +13056,7 @@ function bdSide(){
   const box = $('#bd-side'), B = bd.B; if(!box) return;
   bd.R.o.nodes = B.nodes; bd.R.o.edges = B.edges;
   const n = bd.sel && B.nodes.find(x=> x.id===bd.sel);
+  if(bd.multi.length > 1){ bdMultiSide(box); return; }
   if(!n && bd.esel){ bdEdgeSide(box); return; }
   if(!n){ box.innerHTML = `<h2>Nothing selected</h2><p class="bd-muted">Click a part to size it, or click a wire to see what it carries.</p><p class="bd-muted">To connect two parts, hover one and drag from any of its dots onto the part its requests should go to. Every request starts at <b>Users</b>; a part with no wire into it gets no traffic.</p><p class="bd-muted">Right-click a part, a wire or the empty canvas for more actions. Press <kbd>?</kbd> for keyboard shortcuts.</p>`; return; }
   const K = RIG_KINDS[n.kind], outs = B.edges.filter(e=> e[0]===n.id), ins = B.edges.filter(e=> e[1]===n.id), nm = id=>{ const x = B.nodes.find(y=> y.id===id); return x ? (x.label || RIG_KINDS[x.kind].name) : id; };
@@ -13015,6 +13067,7 @@ function bdSide(){
     if(n.kind==='cache' || n.kind==='cdn') f += range('hit', 'Hit rate for reads', 0, 99, Math.round((n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit)*100), v=> v + '%');
     if(n.kind==='sql') f += range('replicas', 'Read replicas', 0, 6, n.replicas || 0, v=> String(v));
     if(n.kind==='sql' || n.kind==='nosql') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));
+    if(n.kind==='ratelimit') f += range('cap', 'Allowed per instance (requests a second)', 1, 200, Math.round((n.cap || K.cap)/250), v=> rigFmt.rps(v*250));
   }
   box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH[n.kind]}</svg><div><h2>${esc(n.label || K.name)}</h2><span>${esc(K.name)}</span></div></div>
     <p class="bd-help">${esc(K.help)}</p>
@@ -13028,9 +13081,9 @@ function bdSide(){
   box.querySelectorAll('[data-set]').forEach(r=> r.oninput = ()=>{
     const k = r.dataset.set, v = +r.value;
     if(!r._armed){ bdCommit(); r._armed = true; }
-    if(k==='hit') n.hit = v/100; else n[k] = v;
+    if(k==='hit') n.hit = v/100; else if(k==='cap') n.cap = v*250; else n[k] = v;
     if(k==='n') bdRedrawSoon();
-    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : String(v); bdSave(); bdTick();
+    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : k==='cap' ? rigFmt.rps(v*250) : String(v); bdSave(); bdTick();
   });
   box.querySelectorAll('[data-set]').forEach(r=> r.onchange = ()=>{ r._armed = false; });
   box.querySelectorAll('[data-unlink]').forEach(b=> b.onclick = ()=> bdUnlink(b.dataset.unlink));
@@ -13094,7 +13147,7 @@ function bdReview(){
   B.nodes.filter(n=> n.kind!=='client' && !fed.has(n.id)).forEach(n=> out.push(['warn', `${nm(n)} gets no traffic`, 'Nothing sends requests to it, so it costs money and does nothing. Connect it or remove it.']));
   const users = B.nodes.find(n=> n.kind==='client');
   if(!B.edges.some(e=> e[0]===users.id)) out.push(['bad', 'Users are not connected', 'Connect Users to the first part requests reach, such as a CDN, load balancer or API gateway.']);
-  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
+  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && n.kind!=='monitor' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
     out.push(['warn', `${nm(n)} is a single point of failure`, n.kind==='sql' ? 'One database with no replica: if it dies, every write and read fails until it is restored. Add a read replica so one can be promoted.' : `Only one instance. If it dies, everything behind it is cut off. Run at least two${n.kind==='lb' ? ' (managed load balancers do this for you)' : ''}.`]));
   B.nodes.filter(n=> n.kind!=='client').forEach(n=>{ const u = M.node[n.id].util || 0;
     if(u > 1) out.push(['bad', `${nm(n)} is overloaded (${Math.round(u*100)}%)`, `It gets ${rigFmt.rps(M.node[n.id].offered)}/s and can serve ${rigFmt.rps(M.node[n.id].offered/u)}/s, so it drops the rest. ${n.kind==='sql' ? 'Add a cache in front for reads, read replicas, or shards for writes.' : 'Add instances, or put a cache or CDN in front so less reaches it.'}`]);
@@ -13138,8 +13191,8 @@ const BD_HISTORY = 100;
 function bdNewId(kind){ let id; do id = kind + '-' + Math.random().toString(36).slice(2, 6); while(bd.B.nodes.some(n=> n.id===id)); return id; }
 function bdName(id){ const n = typeof id==='string' ? bd.B.nodes.find(x=> x.id===id) : id; return n ? (n.label || RIG_KINDS[n.kind].name) : String(id); }
 /* can this part send requests on at all? */
-function bdSends(n){ return !BD_STORE.includes(n.kind); }
-function bdSendsWhy(n){ return n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
+function bdSends(n){ return !BD_STORE.includes(n.kind) && n.kind!=='monitor'; }
+function bdSendsWhy(n){ return n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
 /* the routing rules, with the reason a learner sees when a wire is refused */
 function bdCanLink(a, b, edges){
   const B = bd.B, E = edges || B.edges, na = B.nodes.find(x=> x.id===a), nb = B.nodes.find(x=> x.id===b);
@@ -13147,8 +13200,9 @@ function bdCanLink(a, b, edges){
   if(a===b) return {ok:false, why:'A part cannot send requests to itself.'};
   if(nb.kind==='client') return {ok:false, why:'Requests start at the users; nothing sends requests to them.'};
   if(!bdSends(na)) return {ok:false, why:bdSendsWhy(na)};
-  if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker or an app server, which then writes where it needs to.`};
-  if(na.kind==='cache' && !BD_STORE.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database or object storage.`};
+  if(nb.kind==='monitor'){ /* any part can report telemetry */ }
+  else if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker or an app server, which then writes where it needs to.`};
+  else if(na.kind==='cache' && !BD_STORE.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database or object storage.`};
   if(E.some(([x, y])=> x===a && y===b)) return {ok:false, why:'Those two are already connected.'};
   if(E.some(([x, y])=> x===b && y===a)) return {ok:false, why:`${bdName(nb)} already sends requests to ${bdName(na)}. Reverse that wire instead if the direction is wrong.`};
   const seen = new Set(), st = [b];
@@ -13221,7 +13275,7 @@ function bdDecorate(){
   });
   bdEdgeMark();
 }
-function bdEdgePick(key){ bd.esel = bd.esel===key ? null : key; bd.sel = null; bdMarkSel(); bdSide(); }
+function bdEdgePick(key){ bd.esel = bd.esel===key ? null : key; bd.sel = null; bd.multi = []; bdMarkSel(); bdSide(); }
 function bdEdgeMark(){
   const R = bd.R; if(!R) return;
   R.gW.querySelectorAll('.rig-w').forEach(g=>{ const on = g.dataset.e===bd.esel; g.classList.toggle('bd-esel', on); const b = g.querySelector('.rig-w-base'); if(b) b.setAttribute('marker-end', on ? 'url(#bd-arrow-on)' : 'url(#bd-arrow)'); });
@@ -13248,7 +13302,8 @@ function bdEdgeSide(box){
 }
 /* what RigModel does with this wire, in words (see 17-rig.js solve) */
 function bdEdgeRule(na, nb){
-  const k = na.kind, t = nb.kind, sibs = bd.B.edges.filter(e=> e[0]===na.id).length;
+  const k = na.kind, t = nb.kind, sibs = bd.B.edges.filter(e=> e[0]===na.id && bd.B.nodes.find(x=> x.id===e[1]).kind!=='monitor').length;
+  if(t==='monitor') return `A copy of every request ${bdName(na)} serves arrives here as a log line and metrics. It is not on the users' path: if the collector falls behind, telemetry is lost and users are not affected.`;
   if(k==='cache' || k==='cdn') return `${bdName(na)} answers its hit rate of reads itself. Only misses and writes travel this wire${sibs > 1 ? `, split evenly over its ${sibs} wires` : ''}.`;
   if(k==='app' || k==='web' || k==='worker'){
     if(t==='cache') return `Reads go to the cache first. Writes skip it unless there is no database or queue wired up.`;
@@ -13408,17 +13463,24 @@ function bdPartMenu(cx, cy, at){
   q.focus();
 }
 /* is a part of this kind a valid destination for `from`? (same rules as bdCanLink, before the part exists) */
-function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web'].includes(k); if(from.kind==='cache') return BD_STORE.includes(k); return true; }
+function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web'].includes(k); if(from.kind==='cache') return BD_STORE.includes(k); return true; }
 function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream'}[k] || ''; }
 function bdNodeMenu(id, cx, cy){
   const n = bd.B.nodes.find(x=> x.id===id); if(!n) return;
+  if(!bd.multi.includes(id)) bd.multi = [];
   bd.sel = id; bd.esel = null; bdMarkSel(); bdSide();
+  if(bd.multi.length > 1){ bdMenu(cx, cy, [
+    {label:`Duplicate ${bd.multi.length} parts`, key:'Ctrl D', run:()=> bdDuplicateMany(bd.multi)},
+    {label:'Line up in a row', run:()=> bdAlign('row')}, {label:'Line up in a column', run:()=> bdAlign('col')},
+    {label:`Remove ${bd.multi.length} parts`, key:'Del', run:()=> bdRemoveMany(bd.multi)},
+  ], `${bd.multi.length} parts selected`); return; }
   const dead = (n.down || 0) >= (n.n || 1), user = n.kind==='client';
   bdMenu(cx, cy, [
     {label:'Connect to…', key:'C', off:!bdSends(n), run:()=> bdLinkKeys()},
     {label:'Add a part after this…', off:!bdSends(n), run:()=> bdPartMenu(cx, cy, {x:Math.min(BD_W - 40, n.x + 170), y:n.y, from:n.id})},
     '-',
     {label:'Duplicate', key:'Ctrl D', off:user, run:()=> bdDuplicate(id)},
+    {label:'Select everything connected', run:()=> bdSelectConnected(id)},
     {label:dead ? 'Bring it back' : 'Kill one instance', off:user, run:()=>{ n.down = dead ? 0 : (n.down || 0) + 1; bdTick(); bdSide(); }},
     {label:'Remove', key:'Del', off:user, run:()=> bdRemove(id)},
   ], bdName(n));
@@ -13434,6 +13496,8 @@ function bdCanvasMenu(cx, cy){
   const p = Rig.toSvg(bd.R, cx, cy);
   bdMenu(cx, cy, [
     {label:'Add a part here…', run:()=> bdPartMenu(cx, cy, {x:p.x, y:p.y})},
+    {label:'Select all', key:'Ctrl A', run:()=> bdSelectMany(bd.B.nodes.map(n=> n.id))},
+    {label:'Tidy the layout', run:()=> bdTidy()},
     '-',
     {label:'Undo', key:'Ctrl Z', off:!bd.undo.length, run:bdUndo},
     {label:'Redo', key:'Ctrl Shift Z', off:!bd.redo.length, run:bdRedo},
@@ -13451,7 +13515,7 @@ function bdEditBind(){
   R.svg.addEventListener('pointerdown', e=>{
     if(bd.link && !bd.link.kbd && (bd.link.sticky)){ e.stopPropagation(); e.preventDefault(); bdLinkMove(e.clientX, e.clientY); bdLinkEnd(e.clientX, e.clientY); }
   }, true);
-  R.svg.addEventListener('click', e=>{ if(R.moved || bd.link) return; if(e.target.classList.contains('rig-bg') && (bd.sel || bd.esel)){ bd.sel = null; bd.esel = null; bdMarkSel(); bdSide(); } });
+  R.svg.addEventListener('click', e=>{ if(R.moved || bd.link || bd.marquee) return; if(e.target.classList.contains('rig-bg') && (bd.sel || bd.esel || bd.multi.length)){ bd.sel = null; bd.esel = null; bd.multi = []; bdMarkSel(); bdSide(); } });
   R.svg.addEventListener('contextmenu', e=>{
     if(bd.link){ e.preventDefault(); bdLinkCancel(); return; }
     const g = e.target.closest('.rig-n'), w = e.target.closest('.rig-w');
@@ -13483,13 +13547,15 @@ document.addEventListener('keydown', e=>{
     else if(e.key==='Escape' || e.key==='Tab'){ e.preventDefault(); bdLinkCancel(); }
     return;
   }
-  if(e.key==='Escape'){ if(bd.link){ e.preventDefault(); bdLinkCancel(); } else if(bd.sel || bd.esel){ bd.sel = null; bd.esel = null; bdMarkSel(); bdSide(); } return; }
+  if(e.key==='Escape'){ if(bd.link){ e.preventDefault(); bdLinkCancel(); } else if(bd.sel || bd.esel || bd.multi.length){ bd.sel = null; bd.esel = null; bd.multi = []; bdMarkSel(); bdSide(); } return; }
   if(typing) return;
   if(mod && k==='z' && !e.shiftKey){ e.preventDefault(); bdUndo(); }
   else if(mod && (k==='y' || (k==='z' && e.shiftKey))){ e.preventDefault(); bdRedo(); }
-  else if(mod && k==='d'){ if(bd.sel){ e.preventDefault(); bdDuplicate(bd.sel); } }
+  else if(mod && k==='d'){ if(bd.multi.length > 1){ e.preventDefault(); bdDuplicateMany(bd.multi); } else if(bd.sel){ e.preventDefault(); bdDuplicate(bd.sel); } }
+  else if(mod && k==='a'){ e.preventDefault(); bdSelectMany(bd.B.nodes.map(n=> n.id)); }
   else if(!mod && !e.altKey && (e.key==='Delete' || e.key==='Backspace')){
-    if(bd.esel){ e.preventDefault(); bdUnlink(bd.esel); }
+    if(bd.multi.length > 1){ e.preventDefault(); bdRemoveMany(bd.multi); }
+    else if(bd.esel){ e.preventDefault(); bdUnlink(bd.esel); }
     else if(bd.sel){ e.preventDefault(); bdRemove(bd.sel); }
   }
   else if(!mod && !e.altKey && k==='c' && bd.sel){ e.preventDefault(); bdLinkKeys(); }
@@ -13499,6 +13565,289 @@ document.addEventListener('keydown', e=>{
     g.classList.contains('rig-n') ? bdNodeMenu(g.dataset.id, b.right, b.top) : bdEdgeMenu(g.dataset.e, b.left + b.width/2, b.top + b.height/2);
   }
 });
+
+/* 24b-build-tools.js: building tools around the playground canvas.
+   - The parts library: grouped (networking, compute, caching, storage, messaging, security, observability) and searchable.
+   - Selecting several parts: Shift or Ctrl click, Shift-drag a box on the canvas, Ctrl A. A group moves, duplicates
+     (with the wires between its parts), lines up and is removed together.
+   - Tidy the layout: arranges parts in columns by how many hops they are from the users, so wires run left to right.
+   - Designs: save the current design under a name in this browser, reopen or delete saved ones, open a design file.
+   - Export: the diagram as SVG or PNG (with the live numbers in a caption), or the design as a JSON file.
+   - Reset: back to just the users. Every one of these goes through undo.
+   - The bottleneck: the busiest part at or above 85% (or down while traffic still reaches it) gets a tag on the canvas. */
+
+const BD_SAVED_KEY = 'lr.build.saved';
+const BD_SAVED_MAX = 40;
+
+/* ---------- toolbar ---------- */
+function bdToolButtons(){
+  return `<button type="button" class="btn sm" id="bd-tidy" title="Arrange parts in columns, users on the left">Tidy</button>
+    <button type="button" class="btn sm" id="bd-designs" aria-haspopup="dialog">Designs</button>
+    <button type="button" class="btn sm" id="bd-export" aria-haspopup="menu">Export</button>
+    <button type="button" class="btn sm" id="bd-reset" title="Start again with only the users (undo brings it back)">Reset</button>`;
+}
+function bdToolsBind(){
+  $('#bd-tidy').onclick = ()=> bdTidy();
+  $('#bd-reset').onclick = ()=> bdReset();
+  $('#bd-designs').onclick = e=>{ const b = e.currentTarget.getBoundingClientRect(); bdDesigns(b.left, b.bottom + 6); };
+  $('#bd-export').onclick = e=>{ const b = e.currentTarget.getBoundingClientRect(); bdMenu(b.left, b.bottom + 6, [
+    {label:'Picture (SVG)', run:()=> bdExportSvg()},
+    {label:'Picture (PNG)', run:()=> bdExportPng()},
+    {label:'Design file (JSON)', run:()=> bdExportJson()},
+  ], 'Export this design'); };
+  /* library search */
+  const q = $('#bd-pal-q');
+  q.oninput = ()=> bdPalFilter(q.value);
+  q.onkeydown = e=>{ if(e.key==='Enter'){ const b = $('#bd-pal-in .bd-part:not([hidden])'); if(b){ e.preventDefault(); bdAdd(b.dataset.add); } } else if(e.key==='Escape' && q.value){ e.stopPropagation(); q.value = ''; bdPalFilter(''); } };
+  /* Shift-drag on empty canvas draws a selection box */
+  const R = bd.R;
+  R.svg.addEventListener('pointerdown', e=>{
+    if(!e.shiftKey || e.button!==0 || bd.link || !e.target.classList.contains('rig-bg')) return;
+    e.stopPropagation(); e.preventDefault();
+    const p = Rig.toSvg(R, e.clientX, e.clientY); bd.marquee = {x0:p.x, y0:p.y, x1:p.x, y1:p.y};
+    bdOverlay().insertAdjacentHTML('beforeend', '<rect class="bd-box" x="0" y="0" width="0" height="0"/>');
+  }, true);
+}
+function bdOverlay(){ let ov = bd.R.svg.querySelector('.bd-ov'); if(!ov){ bdDecorate(); ov = bd.R.svg.querySelector('.bd-ov'); } return ov; }
+window.addEventListener('pointermove', e=>{
+  const M = bd.marquee; if(!M || !bd.R) return;
+  const p = Rig.toSvg(bd.R, e.clientX, e.clientY); M.x1 = p.x; M.y1 = p.y;
+  const r = bd.R.svg.querySelector('.bd-box'); if(!r) return;
+  r.setAttribute('x', Math.min(M.x0, M.x1)); r.setAttribute('y', Math.min(M.y0, M.y1)); r.setAttribute('width', Math.abs(M.x1 - M.x0)); r.setAttribute('height', Math.abs(M.y1 - M.y0));
+});
+window.addEventListener('pointerup', ()=>{
+  const M = bd.marquee; if(!M) return;
+  const r = bd.R && bd.R.svg.querySelector('.bd-box'); if(r) r.remove();
+  const x0 = Math.min(M.x0, M.x1), x1 = Math.max(M.x0, M.x1), y0 = Math.min(M.y0, M.y1), y1 = Math.max(M.y0, M.y1);
+  const ids = bd.B.nodes.filter(n=> n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1).map(n=> n.id);
+  setTimeout(()=> bd.marquee = null, 0);
+  if(ids.length) bdSelectMany(ids);
+});
+
+/* ---------- the library ---------- */
+function bdPalFilter(t){
+  t = t.trim().toLowerCase(); let shown = 0;
+  const has = txt=> (' ' + txt.toLowerCase().replace(/[^a-z0-9 ]/g, ' ')).includes(' ' + t);
+  $('#bd-pal-in').querySelectorAll('.bd-pal-g').forEach(g=>{
+    let any = false;
+    g.querySelectorAll('.bd-part').forEach(b=>{ const K = RIG_KINDS[b.dataset.add]; const on = !t || has(K.name + ' ' + K.short + ' ' + g.dataset.cat + ' ' + K.help); b.hidden = !on; if(on){ any = true; shown++; } });
+    g.hidden = !any;
+  });
+  const none = $('#bd-pal-none'); none.hidden = !!shown; none.textContent = shown ? '' : `No part matches “${t}”.`;
+}
+
+/* ---------- several parts at once ---------- */
+function bdToggleMulti(id){
+  let m = bd.multi.length ? bd.multi.slice() : (bd.sel ? [bd.sel] : []);
+  m = m.includes(id) ? m.filter(x=> x!==id) : m.concat(id);
+  bdSelectMany(m);
+}
+function bdSelectMany(ids){
+  ids = ids.filter(id=> bd.B.nodes.some(n=> n.id===id));
+  bd.esel = null;
+  if(ids.length <= 1){ bd.multi = []; bd.sel = ids[0] || null; } else { bd.multi = ids; bd.sel = null; }
+  bdMarkSel(); bdSide();
+}
+function bdSelectConnected(id){
+  const seen = new Set([id]), st = [id];
+  while(st.length){ const x = st.pop(); bd.B.edges.forEach(([a, b])=>{ const y = a===x ? b : b===x ? a : null; if(y && !seen.has(y)){ seen.add(y); st.push(y); } }); }
+  bdSelectMany([...seen]);
+}
+function bdRemoveMany(ids){
+  const B = bd.B, kill = new Set(ids.filter(id=> B.nodes.some(n=> n.id===id && n.kind!=='client')));
+  if(!kill.size){ toast('The users stay: every request starts there.'); return 0; }
+  bdCommit();
+  B.nodes = B.nodes.filter(n=> !kill.has(n.id)); B.edges = B.edges.filter(([a, b])=> !kill.has(a) && !kill.has(b));
+  bd.multi = []; bd.sel = null; bd.esel = null;
+  bdSave(); bdRedraw(); bdSide(); bdTick(); bdAnnounce(`Removed ${kill.size} part${kill.size > 1 ? 's' : ''}`);
+  return kill.size;
+}
+function bdDuplicateMany(ids){
+  const B = bd.B, src = B.nodes.filter(n=> ids.includes(n.id) && n.kind!=='client'); if(!src.length) return [];
+  bdCommit();
+  const map = {};
+  src.forEach(n=>{ const c = bdClean(n); c.id = bdNewId(n.kind); delete c.label; c.x = Math.min(BD_W - 40, n.x + 40); c.y = Math.min(BD_H - 70, n.y + 40); map[n.id] = c.id; B.nodes.push(c); });
+  B.edges.filter(([a, b])=> map[a] && map[b]).forEach(([a, b])=> B.edges.push([map[a], map[b]]));
+  bdSave(); bdRedraw(); bdSelectMany(Object.values(map)); bdTick();
+  bdAnnounce(`Duplicated ${src.length} parts`); return Object.values(map);
+}
+function bdAlign(how){
+  const ns = bd.B.nodes.filter(n=> bd.multi.includes(n.id)); if(ns.length < 2) return;
+  bdCommit();
+  if(how==='row'){
+    const y = Math.round(ns.reduce((s, n)=> s + n.y, 0)/ns.length); ns.sort((a, b)=> a.x - b.x);
+    const x0 = ns[0].x, span = Math.max(ns[ns.length - 1].x - x0, (ns.length - 1)*130), step = span/(ns.length - 1), start = Math.max(40, Math.min(x0, BD_W - 40 - span));
+    ns.forEach((n, i)=>{ n.y = y; n.x = Math.round(Math.min(BD_W - 40, start + i*step)); });
+  } else {
+    const x = Math.round(ns.reduce((s, n)=> s + n.x, 0)/ns.length); ns.sort((a, b)=> a.y - b.y);
+    const y0 = ns[0].y, span = Math.max(ns[ns.length - 1].y - y0, (ns.length - 1)*110), step = span/(ns.length - 1), start = Math.max(40, Math.min(y0, BD_H - 70 - span));
+    ns.forEach((n, i)=>{ n.x = x; n.y = Math.round(Math.min(BD_H - 70, start + i*step)); });
+  }
+  bdSave(); bdRedraw();
+}
+function bdMultiSide(box){
+  const ns = bd.B.nodes.filter(n=> bd.multi.includes(n.id)), M = bd.M;
+  const cost = ns.reduce((s, n)=> s + (RIG_KINDS[n.kind].cost || 0)*(n.n || 1)*(n.kind==='sql' ? 1 + (n.replicas || 0) : 1)*(n.shards || 1), 0);
+  box.innerHTML = `<h2>${ns.length} parts selected</h2>
+    <ul class="bd-multi">${ns.map(n=> `<li><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[n.kind].tint}" class="bd-glyph rig-n">${RIG_GLYPH[n.kind]}</svg><span>${esc(bdName(n))}${(n.n || 1) > 1 ? ` ×${n.n}` : ''}</span><b>${M && M.node[n.id] && n.kind!=='client' ? rigFmt.pct(Math.min(999, (M.node[n.id].util || 0)*100)) : ''}</b></li>`).join('')}</ul>
+    <p class="bd-muted">Together they cost ${rigFmt.usd(cost)} a month. Drag any of them to move the group; Shift-click adds or removes a part.</p>
+    <div class="bd-act"><button type="button" class="btn sm" id="bd-m-row">Line up in a row</button><button type="button" class="btn sm" id="bd-m-col">Line up in a column</button></div>
+    <div class="bd-act"><button type="button" class="btn sm" id="bd-m-dup">Duplicate</button><button type="button" class="btn sm bd-del" id="bd-m-del">Remove</button></div>`;
+  $('#bd-m-row').onclick = ()=> bdAlign('row'); $('#bd-m-col').onclick = ()=> bdAlign('col');
+  $('#bd-m-dup').onclick = ()=> bdDuplicateMany(bd.multi); $('#bd-m-del').onclick = ()=> bdRemoveMany(bd.multi);
+}
+
+/* ---------- tidy: columns by hops from the users ---------- */
+function bdTidy(){
+  const B = bd.B; if(B.nodes.length < 2) return;
+  const inDeg = {}, kids = {}; B.nodes.forEach(n=>{ inDeg[n.id] = 0; kids[n.id] = []; });
+  B.edges.forEach(([a, b])=>{ if(kids[a] && inDeg[b]!=null){ kids[a].push(b); inDeg[b]++; } });
+  /* longest path from a start (users first) gives each part its column; the graph has no loops */
+  const layer = {}, order = [], deg = Object.assign({}, inDeg), q = B.nodes.filter(n=> !deg[n.id]).sort((a, b)=> (a.kind==='client' ? -1 : 0) - (b.kind==='client' ? -1 : 0)).map(n=> n.id);
+  q.forEach(id=> layer[id] = 0);
+  while(q.length){ const id = q.shift(); order.push(id); kids[id].forEach(c=>{ layer[c] = Math.max(layer[c] || 0, layer[id] + 1); if(--deg[c]===0) q.push(c); }); }
+  /* parts nothing reaches and that reach nothing sit in the column after the last */
+  const lone = B.nodes.filter(n=> n.kind!=='client' && !inDeg[n.id] && !kids[n.id].length);
+  const maxL = Math.max(0, ...B.nodes.filter(n=> !lone.includes(n)).map(n=> layer[n.id] || 0));
+  lone.forEach(n=> layer[n.id] = maxL + 1);
+  const L = Math.max(...Object.values(layer)) + 1, cols = Array.from({length:L}, ()=> []);
+  B.nodes.forEach(n=> cols[layer[n.id]].push(n));
+  bdCommit();
+  const xs = i=> L===1 ? BD_W/2 : Math.round(90 + i*(BD_W - 180)/(L - 1));
+  const parents = id=> B.edges.filter(e=> e[1]===id).map(e=> B.nodes.find(n=> n.id===e[0])).filter(Boolean);
+  cols.forEach((col, i)=>{
+    col.forEach(n=>{ const ps = parents(n.id); n._k = ps.length ? ps.reduce((s, p)=> s + p.y, 0)/ps.length : n.y; });
+    col.sort((a, b)=> a._k - b._k || a.y - b.y);
+    const c = col.length, gap = Math.min(150, (BD_H - 150)/Math.max(1, c)), mid = (BD_H - 30)/2;
+    col.forEach((n, j)=>{ n.x = xs(i); n.y = Math.round(Math.max(50, Math.min(BD_H - 80, mid + (j - (c - 1)/2)*gap))); delete n._k; });
+  });
+  bdSave(); bdRedraw(); bdAnnounce('Layout tidied');
+}
+function bdReset(){
+  const B = bd.B; if(B.nodes.length===1 && !B.edges.length) return;
+  bdCommit();
+  const u = B.nodes.find(n=> n.kind==='client');
+  B.nodes = [Object.assign(bdClean(u), {x:90, y:280})]; B.edges = []; bd.sel = null; bd.esel = null; bd.multi = [];
+  bdSave(); bdRedraw(); bdSide(); bdTick(); toast('Back to just the users. Undo brings the design back.');
+}
+
+/* ---------- the bottleneck tag ---------- */
+function bdBottleneck(M){
+  if(!bd.R) return;
+  const ov = bd.R.svg.querySelector('.bd-ov'); if(!ov) return;
+  let g = ov.querySelector('.bd-bn'); if(!g){ g = document.createElementNS(RIG_SVG, 'g'); g.setAttribute('class', 'bd-bn'); ov.prepend(g); }
+  let top = null, tu = 0;
+  bd.B.nodes.forEach(n=>{ if(n.kind==='client' || n.kind==='monitor') return; const r = M.node[n.id]; if(!r) return;
+    const dead = (n.down || 0) >= (n.n || 1) && r.offered > 0.5, u = dead ? 99 : (r.util || 0);
+    if(u >= .85 && u > tu){ tu = u; top = n; } });
+  if(!top || bd.link){ g.innerHTML = ''; return; }
+  const dead = tu===99, txt = dead ? 'Down: requests fail here' : `Bottleneck · ${Math.round(tu*100)}% busy`, w = txt.length*6.3 + 18;
+  g.innerHTML = `<g transform="translate(${top.x},${top.y - 54})" class="${dead || tu > 1 ? 'bad' : 'warn'}"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="11"/><text text-anchor="middle" y="4">${esc(txt)}</text></g>`;
+}
+
+/* ---------- designs saved in this browser ---------- */
+function bdSaved(){ try{ const L = JSON.parse(store.get(BD_SAVED_KEY) || '[]'); return Array.isArray(L) ? L : []; }catch(e){ return []; } }
+function bdDesignNow(){ const B = bd.B; return {nodes:B.nodes.map(bdClean), edges:B.edges.map(e=> [...e]), rps:B.rpsBase || B.rps, reads:B.reads}; }
+function bdSaveAs(name){
+  name = String(name || '').trim().slice(0, 60); if(!name){ toast('Give the design a name first.'); return false; }
+  const L = bdSaved(), i = L.findIndex(d=> d.name.toLowerCase()===name.toLowerCase());
+  const d = Object.assign({name, at:new Date().toISOString()}, bdDesignNow());
+  if(i >= 0) L[i] = d; else L.unshift(d);
+  if(L.length > BD_SAVED_MAX){ toast(`You can keep ${BD_SAVED_MAX} designs here. Delete one first, or download this one as a file.`); return false; }
+  try{ store.set(BD_SAVED_KEY, JSON.stringify(L)); }catch(e){ toast('This browser refused to store the design (storage is full). Download it as a file instead.'); return false; }
+  toast(i >= 0 ? `Updated “${name}”.` : `Saved “${name}” in this browser.`); return true;
+}
+/* checks a design from storage or a file: known parts, one set of users, wires that obey the routing rules */
+function bdCheckDesign(d){
+  if(!d || !Array.isArray(d.nodes) || !Array.isArray(d.edges)) return {err:'This is not a playground design file.'};
+  const ids = new Set(), nodes = [];
+  for(const n of d.nodes){
+    if(!n || typeof n.id!=='string' || !RIG_KINDS[n.kind] || ids.has(n.id)) return {err:`Part ${n && n.id ? '“' + String(n.id).slice(0, 30) + '”' : ''} is not valid (unknown kind or repeated id).`};
+    ids.add(n.id);
+    const c = {id:n.id, kind:n.kind, x:Math.max(40, Math.min(BD_W - 40, +n.x || 100)), y:Math.max(40, Math.min(BD_H - 70, +n.y || 100))};
+    ['n', 'replicas', 'shards'].forEach(k=>{ if(n[k]!=null) c[k] = Math.max(k==='replicas' ? 0 : 1, Math.min(k==='n' ? 40 : 16, Math.round(+n[k] || 1))); });
+    if(n.hit!=null) c.hit = Math.max(0, Math.min(.99, +n.hit || 0));
+    if(n.kind==='ratelimit' && n.cap) c.cap = Math.max(250, Math.min(50000, Math.round(+n.cap/250)*250));
+    if(typeof n.label==='string') c.label = n.label.slice(0, 40);
+    nodes.push(c);
+  }
+  if(!nodes.some(n=> n.kind==='client')) return {err:'The design has no users, so no traffic would enter it.'};
+  const keep = bd.B; bd.B = {nodes, edges:[]};
+  let dropped = 0; d.edges.forEach(e=>{ if(Array.isArray(e) && bdCanLink(e[0], e[1]).ok) bd.B.edges.push([e[0], e[1]]); else dropped++; });
+  const out = bd.B; bd.B = keep;
+  return {design:{nodes:out.nodes, edges:out.edges, rps:Math.max(100, Math.min(200000, +d.rps || 1000)), reads:[.5, .9, .99].includes(+d.reads) ? +d.reads : .9}, dropped};
+}
+function bdOpenDesign(d, label){
+  const v = bdCheckDesign(d); if(v.err){ toast(v.err); return false; }
+  bdCommit();
+  const B = bd.B; B.nodes = v.design.nodes; B.edges = v.design.edges; B.rps = B.rpsBase = v.design.rps; B.reads = v.design.reads;
+  bd.sel = null; bd.esel = null; bd.multi = []; bd.scen = null; bd.hist = [];
+  bdSave(); renderBuild();
+  toast(`Opened ${label}.${v.dropped ? ` ${v.dropped} wire${v.dropped > 1 ? 's' : ''} broke the routing rules and ${v.dropped > 1 ? 'were' : 'was'} left out.` : ''}`);
+  return true;
+}
+function bdDesigns(cx, cy){
+  bdMenuClose(); bd.menuFrom = document.activeElement;
+  const m = document.createElement('div'); m.id = 'bd-menu'; m.className = 'bd-menu bd-designs'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Saved designs');
+  const draw = ()=>{
+    const L = bdSaved();
+    m.innerHTML = `<p class="bd-menu-h">Save this design in this browser</p>
+      <form class="bd-save"><input class="bd-menu-q" id="bd-save-n" maxlength="60" placeholder="Name, for example Flash sale v2" aria-label="Design name" required><button type="submit" class="btn sm">Save</button></form>
+      <p class="bd-menu-h">Saved designs</p>
+      ${L.length ? `<ul class="bd-saved">${L.map((d, i)=> `<li><button type="button" class="bd-open" data-i="${i}"><span>${esc(d.name)}</span><em>${d.nodes.length} parts · ${esc(new Date(d.at).toLocaleDateString(undefined, {day:'numeric', month:'short'}))}</em></button><button type="button" class="bd-x" data-del="${i}" aria-label="Delete ${esc(d.name)}">×</button></li>`).join('')}</ul>` : '<p class="bd-muted bd-pad">Nothing saved yet.</p>'}
+      <hr><button type="button" id="bd-file" role="menuitem"><span>Open a design file…</span></button><input type="file" id="bd-file-in" accept=".json,application/json" hidden>`;
+    m.querySelector('form').onsubmit = e=>{ e.preventDefault(); if(bdSaveAs($('#bd-save-n').value)) draw(); };
+    m.querySelectorAll('.bd-open').forEach(b=> b.onclick = ()=>{ const d = bdSaved()[+b.dataset.i]; bdMenuClose(); bdOpenDesign(d, `“${d.name}”`); });
+    m.querySelectorAll('[data-del]').forEach(b=> b.onclick = ()=>{
+      /* deleting a saved design cannot be undone, so the first press asks */
+      if(b.dataset.sure!=='1'){ b.dataset.sure = '1'; b.textContent = 'Delete?'; b.classList.add('sure'); return; }
+      const L2 = bdSaved(); const [gone] = L2.splice(+b.dataset.del, 1); store.set(BD_SAVED_KEY, JSON.stringify(L2)); toast(`Deleted “${gone.name}”.`); draw();
+    });
+    $('#bd-file').onclick = ()=> $('#bd-file-in').click();
+    $('#bd-file-in').onchange = e=>{ const f = e.target.files[0]; if(!f) return; f.text().then(t=>{ let d; try{ d = JSON.parse(t); }catch(x){ toast('That file is not valid JSON.'); return; } bdMenuClose(); bdOpenDesign(d.design || d, `“${f.name}”`); }); };
+    const n = $('#bd-save-n'); if(n) n.focus();
+  };
+  document.body.append(m); draw(); bdMenuPlace(m, cx, cy);
+  m.addEventListener('keydown', e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); bdMenuClose(); } });
+}
+
+/* ---------- export ---------- */
+function bdDownload(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(a.href), 4000); }
+function bdFileName(ext){ return `architecture-${new Date().toISOString().slice(0, 10)}.${ext}`; }
+function bdExportJson(){ bdDownload(new Blob([JSON.stringify({kind:'learnersroom-architecture', version:1, design:bdDesignNow()}, null, 2)], {type:'application/json'}), bdFileName('json')); }
+/* a standalone SVG: styles are copied onto every element, so it looks the same outside the site */
+function bdSvgString(){
+  const R = bd.R, src = R.svg;
+  /* the picture shows the design, not the editor's selection */
+  const marked = [...src.querySelectorAll('.bd-sel, .bd-esel')]; marked.forEach(el=> el.classList.add('bd-unsel'));
+  marked.forEach(el=> el.classList.remove('bd-sel', 'bd-esel'));
+  const clone = src.cloneNode(true);
+  const A = [src, ...src.querySelectorAll('*')], C = [clone, ...clone.querySelectorAll('*')];
+  clone.querySelectorAll('.bd-ports, .bd-ov, .bd-hit, .rig-pk > *').forEach(x=> x.setAttribute('data-drop', ''));
+  const props = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'paint-order', 'display', 'visibility'];
+  A.forEach((el, i)=>{ const cs = getComputedStyle(el), c = C[i]; c.setAttribute('style', props.map(p=> `${p}:${cs.getPropertyValue(p)}`).join(';')); c.removeAttribute('class'); c.removeAttribute('tabindex'); c.removeAttribute('role'); });
+  clone.querySelectorAll('[data-drop]').forEach(x=> x.remove());
+  marked.forEach(el=>{ el.classList.remove('bd-unsel'); });
+  bdMarkSel();
+  const xs = bd.B.nodes.map(n=> n.x), ys = bd.B.nodes.map(n=> n.y);
+  const x0 = Math.min(...xs) - 90, y0 = Math.min(...ys) - 80, w = Math.max(...xs) - Math.min(...xs) + 180, h = Math.max(...ys) - Math.min(...ys) + 190;
+  const M = bd.M, cap = M ? `${rigFmt.rps(bd.B.rps)} requests a second · ${Math.round(bd.B.reads*100)}% reads · p95 ${rigFmt.ms(M.p95)} · ${rigFmt.pct(M.errPct)} failed · about ${rigFmt.usd(M.cost)} a month (Learners Room teaching model)` : '';
+  clone.setAttribute('viewBox', `${x0} ${y0} ${w} ${h + 28}`); clone.setAttribute('width', Math.round(w)); clone.setAttribute('height', Math.round(h + 28));
+  clone.setAttribute('xmlns', RIG_SVG); clone.removeAttribute('style');
+  const bg = getComputedStyle($('#bd-rig')).backgroundColor, ink = getComputedStyle(document.body).color;
+  clone.insertAdjacentHTML('afterbegin', `<rect x="${x0}" y="${y0}" width="${w}" height="${h + 28}" fill="${bg}"/>`);
+  const t = document.createElementNS(RIG_SVG, 'text'); t.setAttribute('x', x0 + 16); t.setAttribute('y', y0 + h + 14);
+  t.style.font = `500 12px ${getComputedStyle(document.body).fontFamily}`; t.style.fill = ink; t.style.opacity = '.7'; t.textContent = cap; clone.appendChild(t);
+  return {svg:new XMLSerializer().serializeToString(clone), w:Math.round(w), h:Math.round(h + 28)};
+}
+function bdExportSvg(){ const S = bdSvgString(); bdDownload(new Blob([S.svg], {type:'image/svg+xml'}), bdFileName('svg')); }
+function bdExportPng(){
+  const S = bdSvgString(), img = new Image(), url = URL.createObjectURL(new Blob([S.svg], {type:'image/svg+xml'}));
+  img.onload = ()=>{ const c = document.createElement('canvas'), k = 2; c.width = S.w*k; c.height = S.h*k; const x = c.getContext('2d'); x.scale(k, k); x.drawImage(img, 0, 0, S.w, S.h); URL.revokeObjectURL(url); c.toBlob(b=>{ if(b) bdDownload(b, bdFileName('png')); else toast('The browser could not draw the picture. Try SVG instead.'); }, 'image/png'); };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); toast('The browser could not draw the picture. Try SVG instead.'); };
+  img.src = url;
+}
+Object.assign(window.LR_BUILD, {selectMany:bdSelectMany, removeMany:bdRemoveMany, duplicateMany:bdDuplicateMany, align:bdAlign, tidy:bdTidy, reset:bdReset, saveAs:bdSaveAs, saved:bdSaved, open:bdOpenDesign, check:bdCheckDesign, svg:bdSvgString});
 
 /* 25-workspace.js: the coding workspace around the practice editor.
    Focus mode hides the header and the problem so only the code is left. Notes are kept per problem
