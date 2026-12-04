@@ -1,0 +1,458 @@
+# Important 150: Stacks and Queues.
+topic = "stacks"
+
+[[problem]]
+id = "brackets-close"
+title = "Do the brackets close?"
+level = "Easy"
+pattern = "Stack of open brackets"
+lesson = "stack"
+sim = "stack"
+story = "The text holds only the brackets ( ) [ ] { }. Is every bracket closed by the right kind, in the right order?"
+why = "( opens, [ opens, ] closes [, ) closes (."
+rules = ["1 ≤ len(s) ≤ 10⁴"]
+sig = "boolean bracketsClose(String s)"
+tests = [
+  '["([])"] -> true',
+  '["(]"] -> false',
+  '["()[]{}"] -> true',
+  '["(("] -> false',
+  '["))"] -> false',
+  '["{[()()]}"] -> true',
+  '["([)]"] -> false',
+]
+hints = ["The bracket that must close next is the most recent one still open.", "A stack keeps the open brackets with the most recent on top.", "A closer must match the top; at the end the stack must be empty."]
+natural = "Repeatedly delete \"()\", \"[]\" and \"{}\" until nothing changes: O(n²)."
+idea = "Last opened, first closed: that is a stack. Push openers; each closer pops and must match."
+steps = ["pairs = {')': '(', ']': '[', '}': '{'}, stack = [].", "For each c: if c opens, push it; else if the stack is empty or the top is not pairs[c], return false; else pop.", "Return stack is empty."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Popping an empty stack", "Returning true while brackets are still open"]
+py = '''
+def brackets_close(s):
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack = []
+    for c in s:
+        if c in "([{":
+            stack.append(c)
+        elif not stack or stack.pop() != pairs[c]:
+            return False
+    return not stack
+'''
+java = '''
+    public boolean bracketsClose(String s) {
+        Deque<Character> stack = new ArrayDeque<>();
+        for (char c : s.toCharArray()) {
+            if (c == '(' || c == '[' || c == '{') stack.push(c);
+            else {
+                if (stack.isEmpty()) return false;
+                char o = stack.pop();
+                if ((c == ')' && o != '(') || (c == ']' && o != '[') || (c == '}' && o != '{')) return false;
+            }
+        }
+        return stack.isEmpty();
+    }
+'''
+
+[[problem]]
+id = "stack-with-min"
+title = "A stack that knows its minimum"
+level = "Medium"
+kind = "design"
+pattern = "Second stack of minimums"
+lesson = "stack"
+story = "Build a stack with push, pop, top and getMin, where getMin returns the smallest value currently in the stack. Every operation must take O(1) time. pop, top and getMin are only called on a non-empty stack."
+why = "After pushing −2, 0, −3 the minimum is −3; after one pop it is −2 again."
+rules = ["Up to 3 × 10⁴ operations", "Values fit in a 32-bit integer"]
+cls = "MinStack"
+methods = ["MinStack()", "void push(int value)", "void pop()", "int top()", "int getMin()"]
+tests = [
+  '[["MinStack", "push", "push", "push", "getMin", "pop", "top", "getMin"], [[], [-2], [0], [-3], [], [], [], []]] -> [null, null, null, null, -3, null, 0, -2]',
+  '[["MinStack", "push", "getMin", "top"], [[], [5], [], []]] -> [null, null, 5, 5]',
+  '[["MinStack", "push", "push", "push", "getMin", "pop", "getMin"], [[], [2], [2], [3], [], [], []]] -> [null, null, null, null, 2, null, 2]',
+  '[["MinStack", "push", "push", "pop", "getMin", "push", "getMin"], [[], [1], [0], [], [], [-1], []]] -> [null, null, null, null, 1, null, -1]',
+  '[["MinStack", "push", "push", "push", "pop", "pop", "getMin", "top"], [[], [3], [1], [1], [], [], [], []]] -> [null, null, null, null, null, null, 3, 3]',
+]
+hints = ["Scanning for the minimum is O(n).", "Store, next to each value, the minimum of the stack at the moment it was pushed.", "Then getMin is just the stored minimum on top."]
+natural = "Keep a normal stack and scan it for getMin: O(n) per call."
+idea = "The minimum only changes when the stack changes, so remember it per level: a second stack (or pairs) holds the minimum at each height."
+steps = ["push(v): append (v, min(v, current min)).", "pop: remove the top pair.", "top: first of the top pair; getMin: second of the top pair."]
+time = "O(1) per operation"
+space = "O(n)"
+mistakes = ["Keeping a single min variable (wrong after popping the minimum)", "Not handling equal minimums when using a separate min stack"]
+py = '''
+class MinStack:
+    def __init__(self):
+        self.items = []
+
+    def push(self, value):
+        low = value if not self.items else min(value, self.items[-1][1])
+        self.items.append((value, low))
+
+    def pop(self):
+        self.items.pop()
+
+    def top(self):
+        return self.items[-1][0]
+
+    def get_min(self):
+        return self.items[-1][1]
+'''
+java = '''
+class MinStack {
+    private final Deque<int[]> items = new ArrayDeque<>();
+
+    public MinStack() {}
+
+    public void push(int value) {
+        int low = items.isEmpty() ? value : Math.min(value, items.peek()[1]);
+        items.push(new int[]{value, low});
+    }
+
+    public void pop() { items.pop(); }
+
+    public int top() { return items.peek()[0]; }
+
+    public int getMin() { return items.peek()[1]; }
+}
+'''
+
+[[problem]]
+id = "postfix-calculator"
+title = "A postfix calculator"
+level = "Medium"
+pattern = "Operand stack"
+lesson = "stack"
+story = "Evaluate an expression written in postfix form: numbers come first and each operator (+, −, *, /) applies to the two most recent results. Division rounds toward zero."
+why = "(2 + 1) × 3 = 9."
+rules = ["1 ≤ len(tokens) ≤ 10⁴", "The expression is valid", "No division by zero"]
+sig = "int postfixCalculator(String[] tokens)"
+tests = [
+  '[["2", "1", "+", "3", "*"]] -> 9',
+  '[["4", "13", "5", "/", "+"]] -> 6',
+  '[["7"]] -> 7',
+  '[["10", "6", "9", "3", "+", "-11", "*", "/", "*", "17", "+", "5", "+"]] -> 22',
+  '[["3", "-4", "/"]] -> 0',
+  '[["5", "1", "2", "+", "4", "*", "+", "3", "-"]] -> 14',
+]
+hints = ["A number goes onto a stack.", "An operator pops the top two values, applies itself, and pushes the result.", "Order matters: the first value popped is the right-hand operand."]
+natural = "Convert back to normal notation with brackets and evaluate that: more work and easy to get wrong."
+idea = "Postfix was designed for a stack: every operator finds its operands on top."
+steps = ["stack = [].", "For each token: if it is an operator, b = pop, a = pop, push a op b; else push int(token).", "Return the last value."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Popping in the wrong order for − and /", "Python's // rounds down: use int(a / b) to round toward zero"]
+py = '''
+def postfix_calculator(tokens):
+    stack = []
+    for t in tokens:
+        if t in ("+", "-", "*", "/"):
+            b, a = stack.pop(), stack.pop()
+            if t == "+":
+                stack.append(a + b)
+            elif t == "-":
+                stack.append(a - b)
+            elif t == "*":
+                stack.append(a * b)
+            else:
+                stack.append(int(a / b))
+        else:
+            stack.append(int(t))
+    return stack[-1]
+'''
+java = '''
+    public int postfixCalculator(String[] tokens) {
+        Deque<Integer> stack = new ArrayDeque<>();
+        for (String t : tokens) {
+            switch (t) {
+                case "+": { int b = stack.pop(), a = stack.pop(); stack.push(a + b); break; }
+                case "-": { int b = stack.pop(), a = stack.pop(); stack.push(a - b); break; }
+                case "*": { int b = stack.pop(), a = stack.pop(); stack.push(a * b); break; }
+                case "/": { int b = stack.pop(), a = stack.pop(); stack.push(a / b); break; }
+                default: stack.push(Integer.parseInt(t));
+            }
+        }
+        return stack.peek();
+    }
+'''
+
+[[problem]]
+id = "warmer-day"
+title = "Days until a warmer day"
+level = "Medium"
+pattern = "Monotonic stack"
+lesson = "stack"
+story = "For each day, how many days do you wait until a warmer day? Use 0 if no warmer day comes."
+why = "After 73 the next day (74) is warmer: 1. After 75 you wait 4 days for 76."
+rules = ["1 ≤ len(temps) ≤ 10⁵", "30 ≤ temps[i] ≤ 100"]
+sig = "int[] warmerDay(int[] temps)"
+tests = [
+  '[[73, 74, 75, 71, 69, 72, 76, 73]] -> [1, 1, 4, 2, 1, 1, 0, 0]',
+  '[[30, 40, 50, 60]] -> [1, 1, 1, 0]',
+  '[[30, 60, 90]] -> [1, 1, 0]',
+  '[[90, 80, 70]] -> [0, 0, 0]',
+  '[[50]] -> [0]',
+  '[[50, 50, 51]] -> [2, 1, 0]',
+]
+hints = ["For each day, scanning forward is O(n²) in the worst case.", "Keep a stack of days still waiting for a warmer day; their temperatures decrease from bottom to top.", "A new day answers every waiting day on top that is colder than it."]
+natural = "For each day, look ahead until a warmer day: O(n²) on falling temperatures."
+idea = "Days still waiting form a stack with falling temperatures. A warmer day pops (and answers) all colder waiting days. Each day is pushed and popped once."
+steps = ["answer = [0] * n, stack = [].", "For each i: while stack and temps[stack[-1]] < temps[i]: j = pop; answer[j] = i − j. Push i.", "Return answer."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Using ≤ and treating an equal day as warmer", "Storing temperatures instead of indexes on the stack"]
+py = '''
+def warmer_day(temps):
+    answer = [0] * len(temps)
+    stack = []
+    for i, t in enumerate(temps):
+        while stack and temps[stack[-1]] < t:
+            j = stack.pop()
+            answer[j] = i - j
+        stack.append(i)
+    return answer
+'''
+java = '''
+    public int[] warmerDay(int[] temps) {
+        int[] answer = new int[temps.length];
+        Deque<Integer> stack = new ArrayDeque<>();
+        for (int i = 0; i < temps.length; i++) {
+            while (!stack.isEmpty() && temps[stack.peek()] < temps[i]) {
+                int j = stack.pop();
+                answer[j] = i - j;
+            }
+            stack.push(i);
+        }
+        return answer;
+    }
+'''
+
+[[problem]]
+id = "tidy-path"
+title = "Tidy a folder path"
+level = "Medium"
+pattern = "Stack of folder names"
+lesson = "stack"
+story = "Simplify an absolute folder path: \".\" means this folder, \"..\" means the parent folder (staying at / if already there), and repeated slashes count as one. Return the tidy path, starting with / and with no slash at the end."
+why = "Go into a, stay, go into b, then back up twice to the root, then into c."
+rules = ["1 ≤ len(path) ≤ 3000", "path starts with /"]
+sig = "String tidyPath(String path)"
+tests = [
+  '["/a/./b/../../c/"] -> "/c"',
+  '["/home//user/"] -> "/home/user"',
+  '["/"] -> "/"',
+  '["/../"] -> "/"',
+  '["/a/b/c/../.."] -> "/a"',
+  '["/.../a/..."] -> "/.../a/..."',
+]
+hints = ["Split on / and ignore empty parts.", "A folder name goes onto a stack; \"..\" pops (if there is anything to pop); \".\" does nothing.", "Join the stack with / and put / in front."]
+natural = "Repeatedly rewrite patterns like \"/x/..\" in the text until it stops changing: slow and fiddly."
+idea = "The current location is a stack of folder names. Each part of the path is one stack operation."
+steps = ["stack = [].", "For each part of path.split('/'): if part == '..', pop if not empty; elif part and part != '.', push it.", "Return '/' + '/'.join(stack)."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Treating \"...\" as a parent folder (it is a normal name)", "Popping from an empty stack at the root"]
+py = '''
+def tidy_path(path):
+    stack = []
+    for part in path.split("/"):
+        if part == "..":
+            if stack:
+                stack.pop()
+        elif part and part != ".":
+            stack.append(part)
+    return "/" + "/".join(stack)
+'''
+java = '''
+    public String tidyPath(String path) {
+        Deque<String> stack = new ArrayDeque<>();
+        for (String part : path.split("/")) {
+            if (part.equals("..")) { if (!stack.isEmpty()) stack.pollLast(); }
+            else if (!part.isEmpty() && !part.equals(".")) stack.addLast(part);
+        }
+        return "/" + String.join("/", stack);
+    }
+'''
+
+[[problem]]
+id = "queue-of-two-stacks"
+title = "A queue made of two stacks"
+level = "Easy"
+kind = "design"
+pattern = "Inbox and outbox stacks"
+lesson = "stack"
+story = "Build a first-in-first-out queue using only stack operations (push to top, pop from top, look at top, is-empty). Support push, pop, peek and empty. pop and peek are only called on a non-empty queue."
+why = "1 and 2 go in; peek sees 1, pop removes 1, and the queue is not empty."
+rules = ["Up to 100 operations"]
+cls = "StackQueue"
+methods = ["StackQueue()", "void push(int value)", "int pop()", "int peek()", "boolean empty()"]
+tests = [
+  '[["StackQueue", "push", "push", "peek", "pop", "empty"], [[], [1], [2], [], [], []]] -> [null, null, null, 1, 1, false]',
+  '[["StackQueue", "empty", "push", "pop", "empty"], [[], [], [7], [], []]] -> [null, true, null, 7, true]',
+  '[["StackQueue", "push", "push", "pop", "push", "pop", "pop"], [[], [1], [2], [], [3], [], []]] -> [null, null, null, 1, null, 2, 3]',
+  '[["StackQueue", "push", "peek", "push", "peek", "pop", "peek"], [[], [4], [], [5], [], [], []]] -> [null, null, 4, null, 4, 4, 5]',
+  '[["StackQueue", "push", "push", "push", "pop", "pop", "push", "pop", "pop", "empty"], [[], [1], [2], [3], [], [], [4], [], [], []]] -> [null, null, null, null, 1, 2, null, 3, 4, true]',
+]
+hints = ["Pouring one stack into another reverses the order.", "Push onto an inbox stack; pop from an outbox stack.", "Only when the outbox is empty, pour the whole inbox into it."]
+natural = "For each pop, pour everything into a second stack, take the bottom item, and pour it all back: O(n) per pop."
+idea = "Pour the inbox into the outbox only when the outbox is empty. Each value is moved at most once, so pops cost O(1) on average."
+steps = ["push: inbox.append(v).", "pop/peek: if outbox is empty, move everything from inbox to outbox; then use outbox's top.", "empty: both stacks are empty."]
+time = "O(1) amortised per operation"
+space = "O(n)"
+mistakes = ["Pouring on every pop even when the outbox has values (breaks the order)", "Checking only one stack in empty()"]
+py = '''
+class StackQueue:
+    def __init__(self):
+        self.inbox, self.outbox = [], []
+
+    def push(self, value):
+        self.inbox.append(value)
+
+    def _shift(self):
+        if not self.outbox:
+            while self.inbox:
+                self.outbox.append(self.inbox.pop())
+
+    def pop(self):
+        self._shift()
+        return self.outbox.pop()
+
+    def peek(self):
+        self._shift()
+        return self.outbox[-1]
+
+    def empty(self):
+        return not self.inbox and not self.outbox
+'''
+java = '''
+class StackQueue {
+    private final Deque<Integer> inbox = new ArrayDeque<>(), outbox = new ArrayDeque<>();
+
+    public StackQueue() {}
+
+    public void push(int value) { inbox.push(value); }
+
+    private void shift() { if (outbox.isEmpty()) while (!inbox.isEmpty()) outbox.push(inbox.pop()); }
+
+    public int pop() { shift(); return outbox.pop(); }
+
+    public int peek() { shift(); return outbox.peek(); }
+
+    public boolean empty() { return inbox.isEmpty() && outbox.isEmpty(); }
+}
+'''
+
+[[problem]]
+id = "biggest-poster"
+title = "The biggest poster on the skyline"
+level = "Hard"
+pattern = "Monotonic stack of rising bars"
+lesson = "stack"
+story = "Bars of width 1 stand side by side with the given heights. Return the area of the largest rectangle that fits entirely inside the bars."
+why = "Bars 5 and 6 give a rectangle of height 5 and width 2: area 10."
+rules = ["1 ≤ len(heights) ≤ 10⁵", "0 ≤ heights[i] ≤ 10⁴"]
+sig = "int biggestPoster(int[] heights)"
+tests = [
+  '[[2, 1, 5, 6, 2, 3]] -> 10',
+  '[[2, 4]] -> 4',
+  '[[5]] -> 5',
+  '[[1, 1, 1, 1]] -> 4',
+  '[[6, 2, 5, 4, 5, 1, 6]] -> 12',
+  '[[0, 3, 0]] -> 3',
+  '[[1, 2, 3, 4, 5]] -> 9',
+]
+hints = ["The best rectangle has the height of some bar and stretches as far as that bar is the lowest.", "For each bar you need the nearest lower bar on each side.", "A stack of rising bars finds them: when a lower bar arrives, it is the right limit for every taller bar it pops, and the bar below each one on the stack is its left limit."]
+natural = "For every pair of ends, find the lowest bar between them: O(n²) at best."
+idea = "Keep indexes of bars with rising heights. When bar i is lower than the top, the top bar's rectangle ends at i and starts just after the new top of the stack. A sentinel 0 at the end flushes the stack."
+steps = ["stack = [], best = 0, walk i over heights + [0].", "While stack and heights[top] > h: height = heights[pop]; left = stack[-1] if stack else −1; best = max(best, height × (i − left − 1)). Push i.", "Return best."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Forgetting to flush the stack at the end", "Measuring width from the popped index instead of from the new top"]
+py = '''
+def biggest_poster(heights):
+    stack, best = [], 0
+    for i, h in enumerate(heights + [0]):
+        while stack and heights[stack[-1]] > h:
+            height = heights[stack.pop()]
+            left = stack[-1] if stack else -1
+            best = max(best, height * (i - left - 1))
+        stack.append(i)
+    return best
+'''
+java = '''
+    public int biggestPoster(int[] heights) {
+        Deque<Integer> stack = new ArrayDeque<>();
+        int best = 0, n = heights.length;
+        for (int i = 0; i <= n; i++) {
+            int h = i == n ? 0 : heights[i];
+            while (!stack.isEmpty() && heights[stack.peek()] > h) {
+                int height = heights[stack.pop()];
+                int left = stack.isEmpty() ? -1 : stack.peek();
+                best = Math.max(best, height * (i - left - 1));
+            }
+            stack.push(i);
+        }
+        return best;
+    }
+'''
+
+[[problem]]
+id = "expand-repeats"
+title = "Expand the repeats"
+level = "Medium"
+pattern = "Stack of unfinished pieces"
+lesson = "stack"
+story = "In the encoded text, k[piece] means the piece repeated k times, and pieces can be nested. Return the expanded text."
+why = "2[c] is cc, so a2[c] is acc, and 3[acc] is accaccacc."
+rules = ["1 ≤ len(s) ≤ 30", "k is between 1 and 300", "The text is well formed; letters are lowercase", "The answer has at most 10⁵ characters"]
+sig = "String expandRepeats(String s)"
+tests = [
+  '["3[a2[c]]"] -> "accaccacc"',
+  '["3[a]2[bc]"] -> "aaabcbc"',
+  '["abc"] -> "abc"',
+  '["2[abc]3[cd]ef"] -> "abcabccdcdcdef"',
+  '["10[x]"] -> "xxxxxxxxxx"',
+  '["2[2[2[z]]]"] -> "zzzzzzzz"',
+]
+hints = ["When you meet [, you have to put the current piece aside and start a new one.", "Push (text so far, repeat count) onto a stack at [.", "At ], pop: the new current text is the saved text plus the current piece repeated."]
+natural = "Find the innermost brackets, expand them, and repeat on the new text: O(n²) or worse."
+idea = "Nesting means last opened, first closed: a stack saves the outer piece and its count while the inner piece is built."
+steps = ["cur = '', num = 0, stack = [].", "Digit: num = num × 10 + digit. '[': push (cur, num); cur = '', num = 0. ']': prev, k = pop; cur = prev + cur × k. Letter: cur += letter.", "Return cur."]
+time = "O(length of the answer)"
+space = "O(length of the answer)"
+mistakes = ["Reading only one digit of k (10[x])", "Forgetting the text that came before the bracket"]
+py = '''
+def expand_repeats(s):
+    cur, num, stack = "", 0, []
+    for c in s:
+        if c.isdigit():
+            num = num * 10 + int(c)
+        elif c == "[":
+            stack.append((cur, num))
+            cur, num = "", 0
+        elif c == "]":
+            prev, k = stack.pop()
+            cur = prev + cur * k
+        else:
+            cur += c
+    return cur
+'''
+java = '''
+    public String expandRepeats(String s) {
+        Deque<StringBuilder> texts = new ArrayDeque<>();
+        Deque<Integer> counts = new ArrayDeque<>();
+        StringBuilder cur = new StringBuilder();
+        int num = 0;
+        for (char c : s.toCharArray()) {
+            if (Character.isDigit(c)) num = num * 10 + (c - '0');
+            else if (c == '[') { texts.push(cur); counts.push(num); cur = new StringBuilder(); num = 0; }
+            else if (c == ']') {
+                StringBuilder prev = texts.pop();
+                int k = counts.pop();
+                for (int i = 0; i < k; i++) prev.append(cur);
+                cur = prev;
+            } else cur.append(c);
+        }
+        return cur.toString();
+    }
+'''

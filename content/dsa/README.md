@@ -126,3 +126,28 @@ calls `T.s(tag, note, vars, view)` per step and `T.op(kind)` per counted event,
 `view(v)`, `count(I)` and `gen(n, kind)`. Then run `node tests/e2e/check_dsa.cjs`,
 which compiles and runs the Python and Java on random inputs and compares their
 output with what the simulation shows.
+
+## Important 150 (`i150/`)
+
+One file per topic (`01-arrays.toml` … `17-bits-math.toml`), each a list of `[[problem]]` tables. The topic counts
+are fixed in `tools/i150.py` (`TOPICS`) and add up to 150. Every problem has:
+
+- `id`, `title`, `level` (Easy, Medium or Hard), `pattern`, `story` (the statement), `why` (explains example 1),
+  `rules`, `hints` (exactly three), `natural` (the first approach most people try), `idea`, `steps`, `time`,
+  `space`, `mistakes`, and reference solutions `py` and `java`.
+- Either `sig` (a Java signature such as `int[] runningTotal(int[] sales)`; the Python name is its snake_case form)
+  or, for a design problem, `kind = "design"`, `cls` and `methods`.
+- `tests`: at least five lines like `'[args as JSON] -> expected JSON'`. Write a test without ` -> …` and
+  `python tools/i150.py fill` adds the answer from the Python reference solution. It stops if a written answer
+  disagrees with the solution.
+- Optional: `cmp` (`sorted`, `nested`, `outer` or `float`; exact is the default), `lesson` (a lesson id) and `sim`
+  (a simulation id) for the "I'm stuck" ladder.
+
+`ListNode` and `TreeNode` values are JSON lists (trees in level order, with `null` for gaps). A `void` function
+changes its first argument, which is then compared.
+
+`python tools/i150.py check` runs every Python and Java reference solution on every test. `tests/test_i150.py`
+runs the same checks, plus starters that compile and wrong answers that must fail. `tests/e2e/check_i150.cjs` runs
+all 150 Python solutions through the in-browser judge (Pyodide; set `PYODIDE_DIR` to an unpacked
+`npm pack pyodide@0.29.5` when the CDN is blocked). Why Java is not judged in the browser yet, and the options to
+change that, are in `docs/java-judging.md`.

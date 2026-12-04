@@ -36,7 +36,7 @@ const path = require('path');
     const per = {};
     P.tasks.forEach(t => { per[t.date] = (per[t.date] || 0) + t.mins; if (!P.days.includes(pd.dow(t.date))) out.push(`${t.title} is on a non-study day ${t.date}`); if (t.date < pd.today()) out.push(`${t.title} is planned in the past`); });
     Object.entries(per).forEach(([d, m]) => { const one = P.tasks.filter(t => t.date === d); if (one.length > 1 && m > P.mins * 1.1) out.push(`${d} has ${m} min, budget ${P.mins}`); });
-    if (!kinds.lesson || !kinds.problem || !kinds.sd) out.push('missing kinds: ' + JSON.stringify(kinds));
+    if (!kinds.lesson || !kinds.problem || !kinds.sd || !kinds.i150) out.push('missing kinds: ' + JSON.stringify(kinds));
     return { bad: out, n: P.tasks.length, kinds };
   });
   bad.push(...R.bad);

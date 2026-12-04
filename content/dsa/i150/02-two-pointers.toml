@@ -1,0 +1,428 @@
+# Important 150: Two Pointers.
+topic = "two-pointers"
+
+[[problem]]
+id = "pair-in-sorted"
+title = "A pair in a sorted list"
+level = "Medium"
+pattern = "Two pointers from both ends"
+lesson = "two-pointers"
+sim = "two-pointers"
+story = "The prices are sorted from low to high. Exactly one pair of different positions adds up to the budget. Return their indexes [i, j] with i < j, using O(1) extra memory."
+why = "2 + 7 = 9, at indexes 0 and 1."
+rules = ["2 ≤ len(prices) ≤ 3 × 10⁴", "prices is sorted ascending", "Exactly one answer exists"]
+sig = "int[] pairInSorted(int[] prices, int budget)"
+tests = [
+  '[[2, 7, 11, 15], 9] -> [0, 1]',
+  '[[1, 3, 4, 6, 9], 10] -> [0, 4]',
+  '[[-3, 0, 2, 5], 2] -> [0, 3]',
+  '[[1, 2], 3] -> [0, 1]',
+  '[[1, 1, 3, 8], 9] -> [0, 3]',
+  '[[-10, -2, 4, 7, 12], 2] -> [0, 4]',
+]
+hints = ["Start with the smallest and the largest price.", "If their sum is too big, the largest price cannot be in any pair: drop it.", "If the sum is too small, the smallest price cannot be in any pair: drop it."]
+natural = "Check every pair: O(n²). A hash map gives O(n) time but O(n) memory and ignores the sorting."
+idea = "With i at the start and j at the end, a sum that is too big rules out j for every partner left of it, and a sum that is too small rules out i. Each step removes one candidate, so at most n steps."
+steps = ["i = 0, j = n − 1.", "While i < j: s = prices[i] + prices[j]. If s == budget return [i, j]; if s < budget, i += 1; else j −= 1."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Moving both pointers at once", "Using i ≤ j and pairing a value with itself"]
+py = '''
+def pair_in_sorted(prices, budget):
+    i, j = 0, len(prices) - 1
+    while i < j:
+        s = prices[i] + prices[j]
+        if s == budget:
+            return [i, j]
+        if s < budget:
+            i += 1
+        else:
+            j -= 1
+    return []
+'''
+java = '''
+    public int[] pairInSorted(int[] prices, int budget) {
+        int i = 0, j = prices.length - 1;
+        while (i < j) {
+            int s = prices[i] + prices[j];
+            if (s == budget) return new int[]{i, j};
+            if (s < budget) i++; else j--;
+        }
+        return new int[0];
+    }
+'''
+
+[[problem]]
+id = "hidden-in-order"
+title = "Hidden in order"
+level = "Easy"
+pattern = "Two pointers on two texts"
+story = "Can you get the short text by deleting some letters from the long text, without changing the order of the letters that remain?"
+why = "a, b and c appear in that order in \"ahbgdc\"."
+rules = ["0 ≤ len(short) ≤ 100", "0 ≤ len(long) ≤ 10⁴"]
+sig = "boolean hiddenInOrder(String shortText, String longText)"
+tests = [
+  '["abc", "ahbgdc"] -> true',
+  '["axc", "ahbgdc"] -> false',
+  '["", "abc"] -> true',
+  '["abc", ""] -> false',
+  '["aaa", "aa"] -> false',
+  '["ace", "abcde"] -> true',
+]
+hints = ["Look for the first letter of the short text, then the second after it, and so on.", "Keep one index in each text.", "The long text's index always moves; the short text's index moves only on a match."]
+natural = "Try every way of choosing letters to keep: exponential."
+idea = "Matching each letter at its earliest chance never hurts, because it leaves the most room for the rest. One pass over the long text decides it."
+steps = ["i = 0.", "For each letter c in the long text: if i < len(short) and short[i] == c, i += 1.", "Return i == len(short)."]
+time = "O(len(long))"
+space = "O(1)"
+mistakes = ["Reading short[i] after the short text is used up", "Moving the short index on every step"]
+py = '''
+def hidden_in_order(short_text, long_text):
+    i = 0
+    for c in long_text:
+        if i < len(short_text) and short_text[i] == c:
+            i += 1
+    return i == len(short_text)
+'''
+java = '''
+    public boolean hiddenInOrder(String shortText, String longText) {
+        int i = 0;
+        for (int k = 0; k < longText.length() && i < shortText.length(); k++)
+            if (shortText.charAt(i) == longText.charAt(k)) i++;
+        return i == shortText.length();
+    }
+'''
+
+[[problem]]
+id = "three-to-zero"
+title = "Three that cancel out"
+level = "Medium"
+pattern = "Sort, then two pointers"
+lesson = "two-pointers"
+story = "Return every different triple of values from the list that adds up to 0. Each triple is listed smallest first; the order of the triples does not matter, and no triple may appear twice."
+why = "The triples are [-1, -1, 2] and [-1, 0, 1]."
+rules = ["3 ≤ len(nums) ≤ 3000", "-10⁵ ≤ nums[i] ≤ 10⁵"]
+sig = "List<List<Integer>> threeToZero(int[] nums)"
+cmp = "outer"
+tests = [
+  '[[-1, 0, 1, 2, -1, -4]] -> [[-1, -1, 2], [-1, 0, 1]]',
+  '[[0, 1, 1]] -> []',
+  '[[0, 0, 0]] -> [[0, 0, 0]]',
+  '[[0, 0, 0, 0]] -> [[0, 0, 0]]',
+  '[[-2, 0, 1, 1, 2]] -> [[-2, 0, 2], [-2, 1, 1]]',
+  '[[3, -2, 1, 0, -1, 2, -3]] -> [[-3, 0, 3], [-3, 1, 2], [-2, -1, 3], [-2, 0, 2], [-1, 0, 1]]',
+]
+hints = ["Sorting makes duplicates sit next to each other and lets you use two pointers.", "Fix the smallest value nums[i], then find pairs after it that add to −nums[i].", "Skip a value equal to the one before it, both for i and after finding a pair."]
+natural = "Try every triple and keep the different ones in a set: O(n³)."
+idea = "After sorting, fix each first value and run the sorted pair search on the rest. Skipping repeated values keeps the triples unique without a set."
+steps = ["Sort nums.", "For each i (skip if nums[i] == nums[i − 1]): lo = i + 1, hi = n − 1; move them like the pair search, recording triples that sum to 0.", "After a hit, move lo past equal values and continue."]
+time = "O(n²)"
+space = "O(1) besides sorting and the answer"
+mistakes = ["Forgetting to skip duplicates", "Stopping after the first triple for a given i"]
+py = '''
+def three_to_zero(nums):
+    nums = sorted(nums)
+    out = []
+    for i in range(len(nums) - 2):
+        if i and nums[i] == nums[i - 1]:
+            continue
+        lo, hi = i + 1, len(nums) - 1
+        while lo < hi:
+            s = nums[i] + nums[lo] + nums[hi]
+            if s < 0:
+                lo += 1
+            elif s > 0:
+                hi -= 1
+            else:
+                out.append([nums[i], nums[lo], nums[hi]])
+                lo += 1
+                while lo < hi and nums[lo] == nums[lo - 1]:
+                    lo += 1
+                hi -= 1
+    return out
+'''
+java = '''
+    public List<List<Integer>> threeToZero(int[] nums) {
+        int[] a = nums.clone();
+        Arrays.sort(a);
+        List<List<Integer>> out = new ArrayList<>();
+        for (int i = 0; i < a.length - 2; i++) {
+            if (i > 0 && a[i] == a[i - 1]) continue;
+            int lo = i + 1, hi = a.length - 1;
+            while (lo < hi) {
+                int s = a[i] + a[lo] + a[hi];
+                if (s < 0) lo++;
+                else if (s > 0) hi--;
+                else {
+                    out.add(Arrays.asList(a[i], a[lo], a[hi]));
+                    lo++;
+                    while (lo < hi && a[lo] == a[lo - 1]) lo++;
+                    hi--;
+                }
+            }
+        }
+        return out;
+    }
+'''
+
+[[problem]]
+id = "widest-tank"
+title = "The widest tank"
+level = "Medium"
+pattern = "Two pointers, move the shorter side"
+lesson = "two-pointers"
+story = "Vertical boards stand at positions 0, 1, 2, … with the given heights. Pick two boards to form a tank with the ground. The water level is the shorter board. Return the most water a tank can hold."
+why = "Boards at 1 (height 8) and 8 (height 7): width 7 × height 7 = 49."
+rules = ["2 ≤ len(heights) ≤ 10⁵", "0 ≤ heights[i] ≤ 10⁴"]
+sig = "int widestTank(int[] heights)"
+tests = [
+  '[[1, 8, 6, 2, 5, 4, 8, 3, 7]] -> 49',
+  '[[1, 1]] -> 1',
+  '[[4, 3, 2, 1, 4]] -> 16',
+  '[[1, 2, 1]] -> 2',
+  '[[0, 0]] -> 0',
+  '[[2, 3, 10, 5, 7, 8, 9]] -> 36',
+]
+hints = ["Start with the widest tank: the two end boards.", "Moving the taller board inward can never help: the width shrinks and the level is still capped by the shorter board.", "So always move the shorter board inward."]
+natural = "Try every pair of boards: O(n²)."
+idea = "The shorter end board can never do better with any closer partner, so it can be discarded. Each step discards one board."
+steps = ["i = 0, j = n − 1, best = 0.", "While i < j: best = max(best, (j − i) × min(h[i], h[j])); move the shorter side inward."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Moving the taller board", "Using the taller board as the water level"]
+py = '''
+def widest_tank(heights):
+    i, j, best = 0, len(heights) - 1, 0
+    while i < j:
+        best = max(best, (j - i) * min(heights[i], heights[j]))
+        if heights[i] < heights[j]:
+            i += 1
+        else:
+            j -= 1
+    return best
+'''
+java = '''
+    public int widestTank(int[] heights) {
+        int i = 0, j = heights.length - 1, best = 0;
+        while (i < j) {
+            best = Math.max(best, (j - i) * Math.min(heights[i], heights[j]));
+            if (heights[i] < heights[j]) i++; else j--;
+        }
+        return best;
+    }
+'''
+
+[[problem]]
+id = "three-colour-sort"
+title = "Sort three colours"
+level = "Medium"
+pattern = "Three-way partition"
+story = "The list holds only 0s, 1s and 2s (three colours). Sort it in place in one pass, without a library sort."
+why = "All 0s first, then 1s, then 2s."
+rules = ["1 ≤ len(nums) ≤ 300", "Each value is 0, 1 or 2"]
+sig = "void threeColourSort(int[] nums)"
+tests = [
+  '[[2, 0, 2, 1, 1, 0]] -> [0, 0, 1, 1, 2, 2]',
+  '[[2, 0, 1]] -> [0, 1, 2]',
+  '[[0]] -> [0]',
+  '[[1, 1, 1]] -> [1, 1, 1]',
+  '[[2, 2, 0, 0]] -> [0, 0, 2, 2]',
+  '[[1, 2, 0, 2, 1, 0, 1]] -> [0, 0, 1, 1, 1, 2, 2]',
+]
+hints = ["Counting the three values and rewriting the list takes two passes.", "Keep three regions: 0s at the front, 2s at the back, unknown in the middle.", "Look at the first unknown value: a 0 swaps to the front, a 2 swaps to the back, a 1 stays."]
+natural = "Count the 0s, 1s and 2s, then write them back: correct, but two passes."
+idea = "Dutch national flag: low marks the end of the 0s, high the start of the 2s, mid scans the unknown middle. A swap from the back brings an unknown value, so mid does not move after it."
+steps = ["low = mid = 0, high = n − 1.", "While mid ≤ high: 0 → swap with low, low += 1, mid += 1; 1 → mid += 1; 2 → swap with high, high −= 1.", "Done."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Moving mid forward after swapping with high", "Using mid < high and missing the last value"]
+py = '''
+def three_colour_sort(nums):
+    low = mid = 0
+    high = len(nums) - 1
+    while mid <= high:
+        if nums[mid] == 0:
+            nums[low], nums[mid] = nums[mid], nums[low]
+            low += 1
+            mid += 1
+        elif nums[mid] == 1:
+            mid += 1
+        else:
+            nums[mid], nums[high] = nums[high], nums[mid]
+            high -= 1
+'''
+java = '''
+    public void threeColourSort(int[] nums) {
+        int low = 0, mid = 0, high = nums.length - 1;
+        while (mid <= high) {
+            if (nums[mid] == 0) { int t = nums[low]; nums[low++] = nums[mid]; nums[mid++] = t; }
+            else if (nums[mid] == 1) mid++;
+            else { int t = nums[high]; nums[high--] = nums[mid]; nums[mid] = t; }
+        }
+    }
+'''
+
+[[problem]]
+id = "squares-sorted"
+title = "Squares, still sorted"
+level = "Easy"
+pattern = "Two pointers, fill from the back"
+lesson = "two-pointers"
+story = "The list is sorted ascending and may contain negative numbers. Return the squares of the numbers, also sorted ascending, in O(n) time."
+why = "Squares are 16, 1, 0, 9, 100; sorted: 0, 1, 9, 16, 100."
+rules = ["1 ≤ len(nums) ≤ 10⁴", "nums is sorted ascending"]
+sig = "int[] squaresSorted(int[] nums)"
+tests = [
+  '[[-4, -1, 0, 3, 10]] -> [0, 1, 9, 16, 100]',
+  '[[-7, -3, 2, 3, 11]] -> [4, 9, 9, 49, 121]',
+  '[[1]] -> [1]',
+  '[[-5, -3, -1]] -> [1, 9, 25]',
+  '[[0, 2, 4]] -> [0, 4, 16]',
+  '[[-2, -2, 2, 2]] -> [4, 4, 4, 4]',
+]
+hints = ["Squaring and sorting is O(n log n).", "The largest square is at one of the two ends.", "Fill the answer from the back, taking the larger square of the two ends each time."]
+natural = "Square everything and sort: O(n log n)."
+idea = "The largest absolute value is always at an end of the sorted list. Pick the bigger end, place its square at the back of the answer, and move inward."
+steps = ["i = 0, j = n − 1, w = n − 1.", "While i ≤ j: place the larger of nums[i]² and nums[j]² at w, move that pointer, w −= 1."]
+time = "O(n)"
+space = "O(n) for the answer"
+mistakes = ["Filling from the front (the smallest square can be in the middle)", "Using i < j and missing the last value"]
+py = '''
+def squares_sorted(nums):
+    n = len(nums)
+    out = [0] * n
+    i, j = 0, n - 1
+    for w in range(n - 1, -1, -1):
+        if abs(nums[i]) > abs(nums[j]):
+            out[w] = nums[i] * nums[i]
+            i += 1
+        else:
+            out[w] = nums[j] * nums[j]
+            j -= 1
+    return out
+'''
+java = '''
+    public int[] squaresSorted(int[] nums) {
+        int n = nums.length, i = 0, j = n - 1;
+        int[] out = new int[n];
+        for (int w = n - 1; w >= 0; w--) {
+            if (Math.abs(nums[i]) > Math.abs(nums[j])) { out[w] = nums[i] * nums[i]; i++; }
+            else { out[w] = nums[j] * nums[j]; j--; }
+        }
+        return out;
+    }
+'''
+
+[[problem]]
+id = "swap-vowels"
+title = "Swap the vowels"
+level = "Easy"
+pattern = "Two pointers from both ends"
+story = "Reverse only the vowels (a, e, i, o, u in either case) of the text; every other character stays where it is."
+why = "The vowels e, o become o, e."
+rules = ["1 ≤ len(s) ≤ 3 × 10⁵", "Printable ASCII"]
+sig = "String swapVowels(String s)"
+tests = [
+  '["hello"] -> "holle"',
+  '["education"] -> "odicatuen"',
+  '["xyz"] -> "xyz"',
+  '["aA"] -> "Aa"',
+  '["a"] -> "a"',
+  '["programming is fun"] -> "prugrimming as fon"',
+]
+hints = ["Put one pointer at each end.", "Move each pointer until it sits on a vowel.", "Swap the two vowels and step both inward."]
+natural = "Collect the vowels, reverse them, and write them back in the vowel slots: two passes and an extra list."
+idea = "The first vowel swaps with the last vowel, the second with the second-last, and so on: two pointers find each pair."
+steps = ["Turn the text into a list of characters; i = 0, j = n − 1.", "While i < j: move i right to a vowel, j left to a vowel; if i < j swap and step both.", "Join the list."]
+time = "O(n)"
+space = "O(n) (strings cannot be changed in place)"
+mistakes = ["Forgetting upper-case vowels", "Pointers crossing while skipping"]
+py = '''
+def swap_vowels(s):
+    vowels = set("aeiouAEIOU")
+    chars = list(s)
+    i, j = 0, len(chars) - 1
+    while i < j:
+        if chars[i] not in vowels:
+            i += 1
+        elif chars[j] not in vowels:
+            j -= 1
+        else:
+            chars[i], chars[j] = chars[j], chars[i]
+            i += 1
+            j -= 1
+    return "".join(chars)
+'''
+java = '''
+    public String swapVowels(String s) {
+        char[] c = s.toCharArray();
+        String v = "aeiouAEIOU";
+        int i = 0, j = c.length - 1;
+        while (i < j) {
+            if (v.indexOf(c[i]) < 0) i++;
+            else if (v.indexOf(c[j]) < 0) j--;
+            else { char t = c[i]; c[i++] = c[j]; c[j--] = t; }
+        }
+        return new String(c);
+    }
+'''
+
+[[problem]]
+id = "closest-three"
+title = "Closest three to the target"
+level = "Medium"
+pattern = "Sort, then two pointers"
+story = "Choose three values at different positions whose sum is as close as possible to the target. Return that sum. There is exactly one closest sum."
+why = "-1 + 2 + 1 = 2 is the closest sum to 1."
+rules = ["3 ≤ len(nums) ≤ 500", "-1000 ≤ nums[i] ≤ 1000"]
+sig = "int closestThree(int[] nums, int target)"
+tests = [
+  '[[-1, 2, 1, -4], 1] -> 2',
+  '[[0, 0, 0], 1] -> 0',
+  '[[1, 1, 1, 0], 100] -> 3',
+  '[[4, 0, 5, -5, 3, 3, 0, -4, -5], -2] -> -2',
+  '[[1, 2, 3, 4, 5], 10] -> 10',
+  '[[-3, -2, -5, 3, -4], -1] -> -2',
+]
+hints = ["Sort first.", "Fix the first value, then move two pointers over the rest.", "If the sum is too small, move the left pointer right; too big, move the right pointer left. Track the closest sum."]
+natural = "Try every triple: O(n³)."
+idea = "As in the zero-sum triples, fix one value and slide two pointers. Each move goes in the direction that brings the sum toward the target."
+steps = ["Sort.", "best = sum of the first three. For each i: lo = i + 1, hi = n − 1; while lo < hi: s = nums[i] + nums[lo] + nums[hi]; keep s if closer; if s == target return s; s < target → lo += 1, else hi −= 1.", "Return best."]
+time = "O(n²)"
+space = "O(1) besides sorting"
+mistakes = ["Starting best at 0 (it may not be a real sum)", "Comparing sums instead of distances"]
+py = '''
+def closest_three(nums, target):
+    nums = sorted(nums)
+    best = nums[0] + nums[1] + nums[2]
+    for i in range(len(nums) - 2):
+        lo, hi = i + 1, len(nums) - 1
+        while lo < hi:
+            s = nums[i] + nums[lo] + nums[hi]
+            if abs(s - target) < abs(best - target):
+                best = s
+            if s == target:
+                return s
+            if s < target:
+                lo += 1
+            else:
+                hi -= 1
+    return best
+'''
+java = '''
+    public int closestThree(int[] nums, int target) {
+        int[] a = nums.clone();
+        Arrays.sort(a);
+        int best = a[0] + a[1] + a[2];
+        for (int i = 0; i < a.length - 2; i++) {
+            int lo = i + 1, hi = a.length - 1;
+            while (lo < hi) {
+                int s = a[i] + a[lo] + a[hi];
+                if (Math.abs(s - target) < Math.abs(best - target)) best = s;
+                if (s == target) return s;
+                if (s < target) lo++; else hi--;
+            }
+        }
+        return best;
+    }
+'''
