@@ -4345,3 +4345,26 @@ body[data-mode="coach"] .top .tabs{display:none}
 .ch-orig p{margin:4px 0 0;color:var(--muted)}
 .ch-co{font-weight:600;color:var(--ink);margin-right:4px}
 .ch-orig a{color:var(--ref)}
+/* challenge library: grouping, extra filters, by-company view */
+.ch-view{display:flex;align-self:flex-start}
+.ch-more{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:13px}
+.ch-more[aria-expanded="true"]{border-color:var(--line-2);color:var(--ink)}
+.ch-more .tnum{min-width:18px;height:18px;border-radius:9px;display:inline-grid;place-items:center;background:var(--ref);color:var(--on-ref);font-size:11px;padding:0 5px}
+.ch-morep{display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.ch-fg{display:grid;grid-template-columns:96px 1fr;gap:6px;align-items:start}
+.ch-fo{display:flex;flex-wrap:wrap;gap:6px}
+.ch-fl{font-size:12.5px;font-weight:600;color:var(--muted);padding-top:5px}
+.ch-fg .chip{padding:4px 11px;font-size:12.5px}
+.ch-fg .chip .tnum{color:var(--muted);font-size:11px;margin-left:2px}
+.ch-fg .chip[aria-pressed="true"] .tnum{color:var(--ref)}
+.ch-count{margin:10px 0 0;font-size:13px;color:var(--muted);display:flex;gap:10px;align-items:baseline}
+.ch-count .tnum{color:var(--ink);font-weight:600}
+.ch-clear{border:0;background:transparent;padding:0;color:var(--ref);font-size:13px;font-weight:500}
+.ch-clear:hover{text-decoration:underline}
+.ch-co-g h2 .tnum{margin-left:auto}
+.ch-co-sub{margin:-4px 0 8px;font-size:13px;color:var(--muted)}
+.ch-co-bar{height:4px;margin:0 0 10px}
+.ch-asked{color:var(--ink-2)}
+.ch-conf{font-size:11.5px;color:var(--muted)}
+.ch-conf.c-low{font-style:italic}
+@media (max-width:640px){.ch-fg{grid-template-columns:1fr}.ch-fl{padding-top:0}}

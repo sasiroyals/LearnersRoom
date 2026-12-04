@@ -1,6 +1,6 @@
 /* 24d-challenges.js: Interview Challenges inside the architecture playground.
    #/build               the free playground (24-build.js)
-   #/build/challenges    the challenge library: progress, filters, one row per challenge
+   #/build/challenges    the challenge library: progress, filters, one row per challenge, grouped by difficulty or by company
    #/build/c/<id>        one challenge: the brief, an empty canvas with only Users on it, the tests and, on request,
                          the reference design with its own measured results and a step-through of its request flow.
    The learner builds with the same editor as the free playground. "Run the tests" sends their design through the
@@ -9,7 +9,12 @@
 
 const CH_BY = {}; CH_DATA.forEach(C=> CH_BY[C.id] = C);
 const CH_LEVELS = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
-const chf = { lvl:'all', st:'all', src:'all', q:'' };
+/* library filters (CH_DATA is already in difficulty order). view: 'all' (grouped by difficulty) or 'co' (grouped by the company candidates reported it at).
+   co: company name or 'general' (no report); time: 'short' <= 35 min, 'mid' 40-45, 'long' >= 50; exp: experience level;
+   cc: concepts, a challenge matches if it uses any of them; more: the extra filters are shown. */
+const chf = { lvl:'all', st:'all', src:'all', q:'', view:'all', co:'all', time:'all', exp:'all', cc:[], more:false };
+const CH_TIMES = [['short', 'Up to 35 min', m=> m <= 35], ['mid', '40 to 45 min', m=> m > 35 && m < 50], ['long', '50 min or more', m=> m >= 50]];
+const CH_EXP = [['entry', 'Entry'], ['mid', 'Mid'], ['senior', 'Senior'], ['staff', 'Staff']];
 const chKey = (id, k)=> 'lr.build.ch.' + id + '.' + k;
 function chP(id){ try{ return JSON.parse(store.get(chKey(id, 'p')) || 'null') || {}; }catch(e){ return {}; } }
 function chSetP(id, f){ const p = chP(id); f(p); p.last = Date.now(); store.set(chKey(id, 'p'), JSON.stringify(p)); }
@@ -79,27 +84,87 @@ function chRoute(sub){
 
 /* ---------- the library ---------- */
 function chRows(){
-  const q = chf.q.trim().toLowerCase();
+  const q = chf.q.trim().toLowerCase(), tm = CH_TIMES.find(t=> t[0]===chf.time);
   return CH_DATA.filter(C=> (chf.lvl==='all' || C.level===chf.lvl) && (chf.src==='all' || (C.source || 'interview')===chf.src) && (chf.st==='all' || chStatus(C.id)===chf.st) &&
+    (chf.co==='all' || (chf.co==='general' ? !chCompanies(C).length : chCompanies(C).includes(chf.co))) &&
+    (!tm || tm[2](C.minutes)) && (chf.exp==='all' || (C.experience || []).includes(chf.exp)) &&
+    (!chf.cc.length || (C.concepts || []).some(c=> chf.cc.includes(c))) &&
     (!q || [C.title, C.brief, ...(C.topics || []), ...(C.concepts || [])].some(t=> t.toLowerCase().includes(q))));
+}
+/* companies with at least one sourced report, most reported first */
+function chCoList(){
+  const n = {}; CH_DATA.forEach(C=> chCompanies(C).forEach(c=> n[c] = (n[c] || 0) + 1));
+  return Object.keys(n).sort((a, b)=> n[b] - n[a] || a.localeCompare(b)).map(c=> [c, n[c]]);
+}
+function chConceptList(){
+  const n = {}; CH_DATA.forEach(C=> (C.concepts || []).forEach(c=> n[c] = (n[c] || 0) + 1));
+  return Object.keys(n).sort((a, b)=> n[b] - n[a] || a.localeCompare(b)).map(c=> [c, n[c]]);
+}
+function chMoreCount(){ return ['co', 'src', 'time', 'exp'].filter(k=> chf[k]!=='all').length + chf.cc.length; }
+function chRow(C, meta){
+  const p = chP(C.id), ln = chLevelName(C.level);
+  return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}${C.source==='lesson' ? '<span class="ix-tag">after a lesson</span>' : ''}</span><span class="ch-rm">${meta}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`;
+}
+function chProgLine(ps){
+  const d = ps.filter(C=> chStatus(C.id)==='done').length, st = ps.filter(C=> chStatus(C.id)==='started').length;
+  return {d, st, html:`<span class="tnum">${d}/${ps.length} passed${st ? ` · ${st} started` : ''}</span>`};
+}
+const CH_CONF = {high:'high confidence', medium:'medium confidence', low:'a related question'};
+function chLibByLevel(rows){
+  return CH_LEVELS.map(([lv, ln])=>{ const ps = rows.filter(C=> C.level===lv); if(!ps.length) return '';
+    return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter(C=> chP(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map(C=>
+      chRow(C, `${chCompanies(C).length ? `<span class="ch-rep">Reported: ${esc(chCompanies(C).join(', '))}</span> · ` : ''}${esc((C.topics || []).join(' · '))}`)).join('')}</ol></section>`; }).join('');
+}
+function chLibByCompany(rows){
+  const cos = chCoList().filter(([c])=> chf.co==='all' || chf.co===c);
+  const part = (key, name, ps, sub, meta)=>{ if(!ps.length) return ''; const P = chProgLine(ps);
+    return `<section class="ix-group ch-co-g" data-co="${esc(key)}"><h2>${esc(name)}${P.html}</h2><p class="ch-co-sub">${sub}</p>
+      <div class="ds-bar ch-co-bar" role="img" aria-label="${P.d} of ${ps.length} passed"><i style="width:${Math.round(100*P.d/ps.length)}%"></i></div>
+      <ol class="ix-rows ch-rows">${ps.map(C=> chRow(C, meta(C))).join('')}</ol></section>`; };
+  const out = cos.map(([co])=>{ const ps = rows.filter(C=> chCompanies(C).includes(co));
+    return part(co, co, ps, `${ps.length} ${ps.length===1 ? 'question' : 'questions'} candidates reported being asked at ${esc(co)}. Each one names its source.`, C=>{
+      const r = (C.reported || []).filter(x=> x.company===co);
+      return r.map(x=> `<span class="ch-asked">“${esc(x.as_asked)}”</span> <span class="ch-conf c-${esc(x.confidence)}">${esc(CH_CONF[x.confidence] || x.confidence)}</span>`).join(' · ');
+    }); }).join('');
+  const gen = chf.co==='all' || chf.co==='general' ? part('general', 'General practice', rows.filter(C=> !chCompanies(C).length),
+    'Written for Learners Room. No report links these to a particular company.', C=> esc((C.topics || []).join(' · '))) : '';
+  return out + gen;
 }
 function chRenderLib(box){
   const done = CH_DATA.filter(C=> chP(C.id).solved).length, rows = chRows();
   const seg = (key, opts, label)=> `<div class="seg" role="radiogroup" aria-label="${label}" style="grid-template-columns:repeat(${opts.length},auto)">${opts.map(([v, l])=> `<button type="button" role="radio" data-f="${key}" data-v="${v}" aria-checked="${chf[key]===v}">${l}</button>`).join('')}</div>`;
+  const chips = (key, opts, label)=> `<div class="ch-fg" role="group" aria-label="${label}"><span class="ch-fl">${label}</span><span class="ch-fo">${opts.map(([v, l, n])=>
+    `<button type="button" class="chip" data-fc="${key}" data-v="${esc(v)}" aria-pressed="${key==='cc' ? chf.cc.includes(v) : chf[key]===v}">${esc(l)}${n!=null ? ` <span class="tnum">${n}</span>` : ''}</button>`).join('')}</span></div>`;
+  const cos = chCoList(), more = chMoreCount(), cnt = rows.length;
+  const levels = CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l));
   box.innerHTML = `<div class="bd-in ch-lib">${chTabs('lib')}
     <header class="bd-head"><div><p class="al-eye">System design</p><h1>Interview challenges</h1>
       <p class="bd-lede">Each challenge gives you a brief, real numbers and an empty canvas. Build the system, then run the tests: your design is sent through normal traffic, peaks, spikes and failures, and every requirement is measured. Any architecture that meets the numbers passes.</p></div></header>
     <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${CH_DATA.length} passed<span>· results come from running your own design, step by step</span></div><div class="ds-bar"><i style="width:${Math.round(100*done/CH_DATA.length)}%"></i></div></div>
+    <div class="ch-view">${seg('view', [['all', 'By difficulty'], ['co', 'By company']], 'Group challenges')}</div>
     <div class="ix-filters ch-filters"><div class="ix-frow"><label class="ds-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="ch-q" placeholder="Find a challenge or topic" value="${esc(chf.q)}" autocomplete="off" aria-label="Find a challenge"></label>
-      ${CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l)).length > 1 ? seg('lvl', [['all', 'All levels'], ...CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l))], 'Difficulty') : ''}${seg('src', [['all', 'All'], ['interview', 'Interview practice'], ['lesson', 'After a lesson']], 'Kind')}${seg('st', [['all', 'Any status'], ['new', 'Not started'], ['started', 'Started'], ['done', 'Passed']], 'Status')}</div></div>
-    ${rows.length ? CH_LEVELS.map(([lv, ln])=>{ const ps = rows.filter(C=> C.level===lv); if(!ps.length) return '';
-      return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter(C=> chP(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map(C=>{ const p = chP(C.id);
-        return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}${C.source==='lesson' ? '<span class="ix-tag">after a lesson</span>' : ''}</span><span class="ch-rm">${chCompanies(C).length ? `<span class="ch-rep">Reported: ${esc(chCompanies(C).join(', '))}</span> · ` : ''}${esc((C.topics || []).join(' · '))}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`; }).join('')}</ol></section>`; }).join('')
-      : '<p class="ds-note">No challenge matches. Try another word, level or status.</p>'}
-    <p class="ch-note">Every challenge here is general interview practice written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems.</p></div>`;
+      ${levels.length > 1 ? seg('lvl', [['all', 'All levels'], ...levels], 'Difficulty') : ''}${seg('st', [['all', 'Any status'], ['new', 'Not started'], ['started', 'Started'], ['done', 'Passed']], 'Status')}
+      <button type="button" class="chip ch-more" id="ch-more" aria-expanded="${chf.more}" aria-controls="ch-morep">More filters${more ? ` <span class="tnum">${more}</span>` : ''}</button></div>
+      ${chf.more ? `<div class="ch-morep" id="ch-morep">
+        ${chips('co', [['all', 'Any'], ...cos.map(([c, n])=> [c, c, n]), ['general', 'General practice', CH_DATA.filter(C=> !chCompanies(C).length).length]], 'Company')}
+        ${chips('src', [['all', 'All'], ['interview', 'Interview practice'], ['lesson', 'After a lesson']], 'Kind')}
+        ${chips('time', [['all', 'Any'], ...CH_TIMES.map(([v, l])=> [v, l])], 'Time')}
+        ${chips('exp', [['all', 'Any'], ...CH_EXP], 'Experience')}
+        ${chips('cc', chConceptList().map(([c, n])=> [c, c, n]), 'Concepts')}
+      </div>` : ''}
+      <p class="ch-count" aria-live="polite"><span class="tnum">${cnt}</span> of ${CH_DATA.length} challenges${more || chf.lvl!=='all' || chf.st!=='all' || chf.q.trim() ? ' <button type="button" class="ch-clear" id="ch-clear">Clear filters</button>' : ''}</p></div>
+    ${rows.length ? (chf.view==='co' ? chLibByCompany(rows) : chLibByLevel(rows))
+      : '<p class="ds-note">No challenge matches. Try another word, or clear a filter.</p>'}
+    <p class="ch-note">${chf.view==='co' ? 'A company name means candidates reported being asked this question there, in the source named on the challenge; confidence says how closely their account matches this brief. It does not mean the company wrote or endorses it. ' : 'Company names mark questions candidates reported being asked there; each challenge names its source. '}Briefs, numbers and tests are written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems.</p></div>`;
   chTabsBind();
   box.querySelectorAll('[data-ch]').forEach(b=> b.onclick = ()=> chOpen(b.dataset.ch));
   box.querySelectorAll('[data-f]').forEach(b=> b.onclick = ()=>{ chf[b.dataset.f] = b.dataset.v; chRenderLib(box); });
+  box.querySelectorAll('[data-fc]').forEach(b=> b.onclick = ()=>{ const k = b.dataset.fc, v = b.dataset.v;
+    if(k==='cc') chf.cc = chf.cc.includes(v) ? chf.cc.filter(x=> x!==v) : [...chf.cc, v];
+    else chf[k] = chf[k]===v && v!=='all' ? 'all' : v;
+    chRenderLib(box); const f = box.querySelector(`[data-fc="${k}"][data-v="${CSS.escape(v)}"]`); if(f) f.focus(); });
+  $('#ch-more').onclick = ()=>{ chf.more = !chf.more; chRenderLib(box); $('#ch-more').focus(); };
+  const cl = $('#ch-clear'); if(cl) cl.onclick = ()=>{ Object.assign(chf, {lvl:'all', st:'all', src:'all', q:'', co:'all', time:'all', exp:'all', cc:[]}); chRenderLib(box); };
   const qi = $('#ch-q'); qi.oninput = ()=>{ chf.q = qi.value; const pos = qi.selectionStart; chRenderLib(box); const n = $('#ch-q'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 

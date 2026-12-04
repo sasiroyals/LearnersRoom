@@ -204,9 +204,51 @@ const path = require('path');
   if (lessons.chat) bad.push('a lesson without a challenge offers one');
   if (!lessons.caching) bad.push('the caching concept offers no challenge');
   await page.click('#build [data-chv="lib"]'); await page.waitForSelector('.ch-lib');
-  await page.click('[data-f="src"][data-v="lesson"]');
+  await page.click('#ch-more'); await page.waitForSelector('#ch-morep');
+  await page.click('[data-fc="src"][data-v="lesson"]');
   const fromLessons = await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => b.dataset.ch));
   if (!fromLessons.length || fromLessons.some(id => !id.endsWith('-build'))) bad.push('"After a lesson" filter shows ' + fromLessons);
+  if (!(await page.$eval('#ch-more', e => e.textContent)).includes('1')) bad.push('More filters does not count the active filter');
+  await page.click('#ch-clear');
+  if (await page.$$eval('.ch-rows [data-ch]', bs => bs.length) !== eng.n) bad.push('Clear filters did not bring every challenge back');
+
+  /* practice by company: one section per company with a sourced report, then general practice; filters narrow it */
+  await page.click('[data-f="view"][data-v="co"]');
+  const byCo = await page.$$eval('.ch-co-g', gs => gs.map(g => ({ co: g.dataset.co, ids: [...g.querySelectorAll('[data-ch]')].map(b => b.dataset.ch), asked: g.querySelectorAll('.ch-asked').length, head: g.querySelector('h2').textContent })));
+  const want = await X(() => { const n = {}; window.LR_CH.data.forEach(C => [...new Set((C.reported || []).map(r => r.company))].forEach(c => (n[c] = n[c] || []).push(C.id))); return n; });
+  const general = await X(() => window.LR_CH.data.filter(C => !(C.reported || []).length).map(C => C.id));
+  if (!Object.keys(want).length) bad.push('no challenge has a sourced company report');
+  for (const [co, ids] of Object.entries(want)) {
+    const g = byCo.find(x => x.co === co);
+    if (!g) { bad.push('company view has no section for ' + co); continue; }
+    if (g.ids.slice().sort().join() !== ids.slice().sort().join()) bad.push(`${co} section shows ${g.ids.length}, expected ${ids.length}`);
+    if (g.asked < ids.length) bad.push(`${co} rows do not quote how the question was asked`);
+  }
+  const gen = byCo.find(x => x.co === 'general');
+  if (!gen || gen.ids.slice().sort().join() !== general.slice().sort().join()) bad.push('General practice section does not hold exactly the unreported challenges');
+  if (gen && gen.asked) bad.push('General practice rows show a company quote');
+  if (!gen || !gen.head.includes('1/')) bad.push('General practice progress does not count the passed url-shortener: ' + (gen && gen.head));
+  if (await page.$('.ch-co-g img')) bad.push('company view shows a logo');
+  if (!(await page.$('#ch-morep'))) await page.click('#ch-more');
+  const firstCo = Object.keys(want)[0];
+  await page.click(`[data-fc="co"][data-v="${firstCo}"]`);
+  const onlyCo = await page.$$eval('.ch-co-g', gs => gs.map(g => g.dataset.co));
+  if (onlyCo.join() !== firstCo) bad.push(`company filter ${firstCo} shows sections ${onlyCo}`);
+  await page.click(`[data-fc="co"][data-v="${firstCo}"]`);
+  await page.click('[data-fc="time"][data-v="short"]');
+  const shortMins = await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => window.LR_CH.by[b.dataset.ch].minutes));
+  if (!shortMins.length || shortMins.some(m => m > 35)) bad.push('Time "up to 35 min" shows ' + shortMins);
+  await page.click('[data-fc="time"][data-v="all"]');
+  await page.click('[data-fc="exp"][data-v="staff"]');
+  const staff = await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => window.LR_CH.by[b.dataset.ch].experience || []));
+  if (!staff.length || staff.some(e => !e.includes('staff'))) bad.push('Experience "Staff" shows challenges without staff');
+  await page.click('[data-fc="exp"][data-v="all"]');
+  await page.click('[data-fc="cc"][data-v="geospatial"]'); await page.click('[data-fc="cc"][data-v="search"]');
+  const ccIds = (await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => b.dataset.ch))).sort();
+  const ccWant = (await X(() => window.LR_CH.data.filter(C => (C.concepts || []).some(c => c === 'geospatial' || c === 'search')).map(C => C.id))).sort();
+  if (ccIds.join() !== [...new Set(ccWant)].join()) bad.push('Concepts filter (any of geospatial, search) shows ' + ccIds);
+  await page.click('#ch-clear');
+  await page.click('[data-f="view"][data-v="all"]');
 
   /* a hard challenge's brief names its traffic shape */
   await page.evaluate(() => { location.hash = '#/build/c/viral-tweets'; });
@@ -227,5 +269,5 @@ const path = require('path');
   if (errors.length) bad.push('page errors: ' + errors.join(' | '));
   await browser.close();
   if (bad.length) { console.error('Interview challenges FAILED:\n  ' + bad.join('\n  ')); process.exit(1); }
-  console.log(`Interview challenges: ${eng.n} challenges evaluated (${shapes.hard} hard interview challenges; traffic shapes checked against their formulas) (reference, alternatives, broken and empty designs), library, brief, hints, tests, live replay, reference, routes and lesson buttons checked`);
+  console.log(`Interview challenges: ${eng.n} challenges evaluated (${shapes.hard} hard interview challenges; traffic shapes checked against their formulas) (reference, alternatives, broken and empty designs), library (by difficulty and by company, every filter), brief, hints, tests, live replay, reference, routes and lesson buttons checked`);
 })();
