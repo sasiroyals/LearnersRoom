@@ -17,8 +17,8 @@ const BD_HISTORY = 100;
 function bdNewId(kind){ let id; do id = kind + '-' + Math.random().toString(36).slice(2, 6); while(bd.B.nodes.some(n=> n.id===id)); return id; }
 function bdName(id){ const n = typeof id==='string' ? bd.B.nodes.find(x=> x.id===id) : id; return n ? (n.label || RIG_KINDS[n.kind].name) : String(id); }
 /* can this part send requests on at all? */
-function bdSends(n){ return !BD_STORE.includes(n.kind); }
-function bdSendsWhy(n){ return n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
+function bdSends(n){ return !BD_STORE.includes(n.kind) && n.kind!=='monitor'; }
+function bdSendsWhy(n){ return n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
 /* the routing rules, with the reason a learner sees when a wire is refused */
 function bdCanLink(a, b, edges){
   const B = bd.B, E = edges || B.edges, na = B.nodes.find(x=> x.id===a), nb = B.nodes.find(x=> x.id===b);
@@ -26,8 +26,9 @@ function bdCanLink(a, b, edges){
   if(a===b) return {ok:false, why:'A part cannot send requests to itself.'};
   if(nb.kind==='client') return {ok:false, why:'Requests start at the users; nothing sends requests to them.'};
   if(!bdSends(na)) return {ok:false, why:bdSendsWhy(na)};
-  if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker or an app server, which then writes where it needs to.`};
-  if(na.kind==='cache' && !BD_STORE.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database or object storage.`};
+  if(nb.kind==='monitor'){ /* any part can report telemetry */ }
+  else if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker or an app server, which then writes where it needs to.`};
+  else if(na.kind==='cache' && !BD_STORE.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database or object storage.`};
   if(E.some(([x, y])=> x===a && y===b)) return {ok:false, why:'Those two are already connected.'};
   if(E.some(([x, y])=> x===b && y===a)) return {ok:false, why:`${bdName(nb)} already sends requests to ${bdName(na)}. Reverse that wire instead if the direction is wrong.`};
   const seen = new Set(), st = [b];
@@ -100,7 +101,7 @@ function bdDecorate(){
   });
   bdEdgeMark();
 }
-function bdEdgePick(key){ bd.esel = bd.esel===key ? null : key; bd.sel = null; bdMarkSel(); bdSide(); }
+function bdEdgePick(key){ bd.esel = bd.esel===key ? null : key; bd.sel = null; bd.multi = []; bdMarkSel(); bdSide(); }
 function bdEdgeMark(){
   const R = bd.R; if(!R) return;
   R.gW.querySelectorAll('.rig-w').forEach(g=>{ const on = g.dataset.e===bd.esel; g.classList.toggle('bd-esel', on); const b = g.querySelector('.rig-w-base'); if(b) b.setAttribute('marker-end', on ? 'url(#bd-arrow-on)' : 'url(#bd-arrow)'); });
@@ -127,7 +128,8 @@ function bdEdgeSide(box){
 }
 /* what RigModel does with this wire, in words (see 17-rig.js solve) */
 function bdEdgeRule(na, nb){
-  const k = na.kind, t = nb.kind, sibs = bd.B.edges.filter(e=> e[0]===na.id).length;
+  const k = na.kind, t = nb.kind, sibs = bd.B.edges.filter(e=> e[0]===na.id && bd.B.nodes.find(x=> x.id===e[1]).kind!=='monitor').length;
+  if(t==='monitor') return `A copy of every request ${bdName(na)} serves arrives here as a log line and metrics. It is not on the users' path: if the collector falls behind, telemetry is lost and users are not affected.`;
   if(k==='cache' || k==='cdn') return `${bdName(na)} answers its hit rate of reads itself. Only misses and writes travel this wire${sibs > 1 ? `, split evenly over its ${sibs} wires` : ''}.`;
   if(k==='app' || k==='web' || k==='worker'){
     if(t==='cache') return `Reads go to the cache first. Writes skip it unless there is no database or queue wired up.`;
@@ -287,17 +289,24 @@ function bdPartMenu(cx, cy, at){
   q.focus();
 }
 /* is a part of this kind a valid destination for `from`? (same rules as bdCanLink, before the part exists) */
-function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web'].includes(k); if(from.kind==='cache') return BD_STORE.includes(k); return true; }
+function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web'].includes(k); if(from.kind==='cache') return BD_STORE.includes(k); return true; }
 function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream'}[k] || ''; }
 function bdNodeMenu(id, cx, cy){
   const n = bd.B.nodes.find(x=> x.id===id); if(!n) return;
+  if(!bd.multi.includes(id)) bd.multi = [];
   bd.sel = id; bd.esel = null; bdMarkSel(); bdSide();
+  if(bd.multi.length > 1){ bdMenu(cx, cy, [
+    {label:`Duplicate ${bd.multi.length} parts`, key:'Ctrl D', run:()=> bdDuplicateMany(bd.multi)},
+    {label:'Line up in a row', run:()=> bdAlign('row')}, {label:'Line up in a column', run:()=> bdAlign('col')},
+    {label:`Remove ${bd.multi.length} parts`, key:'Del', run:()=> bdRemoveMany(bd.multi)},
+  ], `${bd.multi.length} parts selected`); return; }
   const dead = (n.down || 0) >= (n.n || 1), user = n.kind==='client';
   bdMenu(cx, cy, [
     {label:'Connect to…', key:'C', off:!bdSends(n), run:()=> bdLinkKeys()},
     {label:'Add a part after this…', off:!bdSends(n), run:()=> bdPartMenu(cx, cy, {x:Math.min(BD_W - 40, n.x + 170), y:n.y, from:n.id})},
     '-',
     {label:'Duplicate', key:'Ctrl D', off:user, run:()=> bdDuplicate(id)},
+    {label:'Select everything connected', run:()=> bdSelectConnected(id)},
     {label:dead ? 'Bring it back' : 'Kill one instance', off:user, run:()=>{ n.down = dead ? 0 : (n.down || 0) + 1; bdTick(); bdSide(); }},
     {label:'Remove', key:'Del', off:user, run:()=> bdRemove(id)},
   ], bdName(n));
@@ -313,6 +322,8 @@ function bdCanvasMenu(cx, cy){
   const p = Rig.toSvg(bd.R, cx, cy);
   bdMenu(cx, cy, [
     {label:'Add a part here…', run:()=> bdPartMenu(cx, cy, {x:p.x, y:p.y})},
+    {label:'Select all', key:'Ctrl A', run:()=> bdSelectMany(bd.B.nodes.map(n=> n.id))},
+    {label:'Tidy the layout', run:()=> bdTidy()},
     '-',
     {label:'Undo', key:'Ctrl Z', off:!bd.undo.length, run:bdUndo},
     {label:'Redo', key:'Ctrl Shift Z', off:!bd.redo.length, run:bdRedo},
@@ -330,7 +341,7 @@ function bdEditBind(){
   R.svg.addEventListener('pointerdown', e=>{
     if(bd.link && !bd.link.kbd && (bd.link.sticky)){ e.stopPropagation(); e.preventDefault(); bdLinkMove(e.clientX, e.clientY); bdLinkEnd(e.clientX, e.clientY); }
   }, true);
-  R.svg.addEventListener('click', e=>{ if(R.moved || bd.link) return; if(e.target.classList.contains('rig-bg') && (bd.sel || bd.esel)){ bd.sel = null; bd.esel = null; bdMarkSel(); bdSide(); } });
+  R.svg.addEventListener('click', e=>{ if(R.moved || bd.link || bd.marquee) return; if(e.target.classList.contains('rig-bg') && (bd.sel || bd.esel || bd.multi.length)){ bd.sel = null; bd.esel = null; bd.multi = []; bdMarkSel(); bdSide(); } });
   R.svg.addEventListener('contextmenu', e=>{
     if(bd.link){ e.preventDefault(); bdLinkCancel(); return; }
     const g = e.target.closest('.rig-n'), w = e.target.closest('.rig-w');
@@ -362,13 +373,15 @@ document.addEventListener('keydown', e=>{
     else if(e.key==='Escape' || e.key==='Tab'){ e.preventDefault(); bdLinkCancel(); }
     return;
   }
-  if(e.key==='Escape'){ if(bd.link){ e.preventDefault(); bdLinkCancel(); } else if(bd.sel || bd.esel){ bd.sel = null; bd.esel = null; bdMarkSel(); bdSide(); } return; }
+  if(e.key==='Escape'){ if(bd.link){ e.preventDefault(); bdLinkCancel(); } else if(bd.sel || bd.esel || bd.multi.length){ bd.sel = null; bd.esel = null; bd.multi = []; bdMarkSel(); bdSide(); } return; }
   if(typing) return;
   if(mod && k==='z' && !e.shiftKey){ e.preventDefault(); bdUndo(); }
   else if(mod && (k==='y' || (k==='z' && e.shiftKey))){ e.preventDefault(); bdRedo(); }
-  else if(mod && k==='d'){ if(bd.sel){ e.preventDefault(); bdDuplicate(bd.sel); } }
+  else if(mod && k==='d'){ if(bd.multi.length > 1){ e.preventDefault(); bdDuplicateMany(bd.multi); } else if(bd.sel){ e.preventDefault(); bdDuplicate(bd.sel); } }
+  else if(mod && k==='a'){ e.preventDefault(); bdSelectMany(bd.B.nodes.map(n=> n.id)); }
   else if(!mod && !e.altKey && (e.key==='Delete' || e.key==='Backspace')){
-    if(bd.esel){ e.preventDefault(); bdUnlink(bd.esel); }
+    if(bd.multi.length > 1){ e.preventDefault(); bdRemoveMany(bd.multi); }
+    else if(bd.esel){ e.preventDefault(); bdUnlink(bd.esel); }
     else if(bd.sel){ e.preventDefault(); bdRemove(bd.sel); }
   }
   else if(!mod && !e.altKey && k==='c' && bd.sel){ e.preventDefault(); bdLinkKeys(); }
