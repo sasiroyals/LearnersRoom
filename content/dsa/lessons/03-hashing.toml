@@ -7,7 +7,7 @@ analogy = "a wall of numbered pigeonholes. A small rule turns each ID into a pig
 level = "Beginner"
 needs = ["array-max"]
 sims = ["hash-table"]
-goals = ["Explain how a hash function picks a bucket", "See what a collision is and how chaining handles it", "Say when lookups stay O(1) and when they do not"]
+goals = ["Explain how a hash function picks a bucket", "See what a collision is and how chaining handles it", "Insert, look up and delete by visiting one bucket", "Say when operations stay O(1) and when they do not"]
 problem = "You keep a list of student IDs who already handed in homework. A new ID arrives: has it handed in before?"
 natural = "Look through the list one ID at a time."
 limit = "With n IDs that is up to n comparisons per question. A school of 5,000 checking 5,000 hand-ins is up to 25 million comparisons."
@@ -16,16 +16,19 @@ idea = "Turn the key itself into a position. A hash function maps each key to a 
 hash = "The hash is computed from the key alone, so inserting and looking up always go to the same bucket."
 scan = "Only one bucket is searched, so the work is the chain length, not the table size."
 lhash = "A lookup skips every other bucket. That is the whole trick."
+dhash = "Delete has to find the key first, so it hashes to the same bucket that insert used."
+del = "Only the one chain changes. With chaining, removing a key leaves no hole for later lookups to trip over."
 [lesson.pitfall]
 hash = "A poor hash (say, always 0) puts every key in one bucket and lookups become O(n)."
 scan = "Real tables grow the number of buckets as they fill, to keep chains short. A fixed small table gets slow."
+del = "In tables without chains (open addressing, like Python's dict) a deleted slot must be marked as deleted, not emptied, or later lookups stop too early."
 [[lesson.predict]]
 at = "loop"
 var = "b"
 q = "Which bucket will this key go to?"
 why = "b = key mod m."
 [lesson.cost]
-derive = ["A lookup costs 1 hash + the number of keys in that one bucket.", "With n keys spread over m buckets, a chain has about n / m keys on average (the load factor).", "Tables resize to keep n / m below a constant, so a lookup is O(1) on average.", "In the worst case every key collides into one bucket: O(n)."]
+derive = ["Insert, lookup and delete each cost 1 hash + the number of keys in that one bucket.", "With n keys spread over m buckets, a chain has about n / m keys on average (the load factor).", "Tables resize to keep n / m below a constant, so each operation is O(1) on average, when the hash spreads keys evenly.", "In the worst case every key collides into one bucket: O(n). Switch the Cost table to Worst case to see it counted.", "This lesson's table is a teaching model: key mod m with chains, and it never resizes. Python's dict uses open addressing (no chains; it probes other slots) and resizes at about two thirds full. Java's HashMap chains, resizes at 75% full, and turns a long chain into a small tree."]
 space = "O(n + m): every key, plus the bucket array."
 [[lesson.quiz]]
 q = "Keys 12 and 22 with m = 5. Which is true?"

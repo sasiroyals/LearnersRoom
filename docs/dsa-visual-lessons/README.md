@@ -75,7 +75,27 @@ Seen at 1440 × 900 in light and dark mode, lesson "Binary search".
 Playback never stops by itself. Predictions are asked only when the learner opens one from "Test your
 understanding": it jumps the simulation to the moment before the answer, and "See it happen" plays that step.
 
-## 5. Delivery
+## 5. The visual language (PR 2)
+
+One idea runs through every scene: **values are raised blocks that sit in the sockets of a memory tray.**
+
+- A block lifts out of its socket while it is being looked at, and sinks back, dashed and faded, once it is ruled
+  out (binary search, two pointers). The tray is the array's memory; empty sockets are hatched.
+- A pointer is a small flag that hangs under the socket it names, and glides to its new socket when it moves.
+- A window is one frame drawn round all its sockets, so sliding it reads as one object moving.
+- A hash table is a machine and a tray: the key enters, the hash box shows `k mod m` and the division that gives the
+  remainder (`12 = 2 × 5 + 2`), and the remainder names the bucket column the key drops into. Collisions are tagged,
+  chains are linked blocks, deleted keys are struck out, and the load factor and longest chain are counted live.
+- A growing array is two blocks of sockets. When it is full a block twice the size appears, each value glides
+  across as it is copied, and the old block is shown as released. Size, capacity and copies are counted live,
+  and the growth policy is stated (doubling here; the Cost part says how Python and Java differ).
+- A linked list is node blocks with a `next` field, joined by ink wires: forward wires above, turned-round wires
+  below in green, the one just changed in the accent.
+- Tree and graph nodes get the same depth, so every scene reads as one set of objects.
+
+All of it is drawn from the step the real run produced; nothing is animated by hand.
+
+## 6. Delivery
 
 1. Workspace, uninterrupted engine, quiz gates removed (this document's first PR).
 2. Visual components per data structure: memory slab for arrays and dynamic arrays, hash buckets with the hash

@@ -3345,6 +3345,106 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-legend i.k-c{background:var(--ref)}.ds-legend i.k-m{background:var(--val-stroke)}.ds-legend i.k-h{background:var(--kw)}.ds-legend i.k-s{background:var(--ink-2)}.ds-legend i.k-v,.ds-legend i.k-f{background:var(--good)}
 .compact .ds-ticks{display:none}
 
+
+/* ---- visual language for DSA scenes: values are raised blocks sitting in the sockets of a memory tray ----
+   A block lifts out of its socket when it is being looked at, sinks back and fades when it is ruled out, and a
+   pointer is a small flag that hangs under the socket it names. */
+.ds-canvas .al-cells{position:relative;padding:calc(var(--cw)*.2) calc(var(--cw)*.2) calc(var(--cw)*.12);border:1.5px solid var(--line-2);border-radius:calc(var(--cw)*.26);background:var(--raised);box-shadow:0 calc(var(--cw)*.1) 0 var(--depth)}
+.ds-canvas .al-cell{gap:calc(var(--cw)*.08)}
+.ds-canvas .al-v{border-color:var(--rig-edge);box-shadow:0 calc(var(--cw)*.07) 0 var(--line-2);transform:translateY(calc(var(--cw)*-.04))}
+.ds-canvas .al-cell.cur .al-v,.ds-canvas .al-cell.lo .al-v,.ds-canvas .al-cell.hi .al-v,.ds-canvas .al-cell.enter .al-v{transform:translateY(calc(var(--cw)*-.16));box-shadow:0 calc(var(--cw)*.19) 0 color-mix(in srgb,var(--ref) 30%,var(--depth))}
+.ds-canvas .al-cell.dim{opacity:1}
+.ds-canvas .al-cell.dim .al-v{opacity:.3;transform:none;box-shadow:none;border-style:dashed;background:transparent}
+.ds-canvas .al-cell.dim .al-i{opacity:.4}
+.ds-canvas .al-cell.found .al-v,.ds-canvas .al-cell.done .al-v{box-shadow:0 calc(var(--cw)*.07) 0 color-mix(in srgb,var(--good) 35%,var(--depth))}
+.ds-canvas .al-cell.swap .al-v{color:var(--on-ref);transform:translateY(calc(var(--cw)*-.22))}
+.ds-canvas .al-cell.hole .al-v,.ds-canvas .al-cell.end .al-v{box-shadow:none;transform:none}
+.ds-canvas .al-p{gap:3px;min-height:calc(var(--cw)*.3)}
+.ds-canvas .al-p i{position:relative;padding:1px 6px;border-radius:5px;background:var(--surface);border:1px solid var(--ref);line-height:1.35;margin-top:4px}
+.ds-canvas .al-p i::before{content:"";position:absolute;left:50%;top:-5px;width:1px;height:4px;background:var(--ref)}
+.ds-canvas .al-p i+i{margin-top:2px}.ds-canvas .al-p i+i::before{display:none}
+
+.ds-canvas .al-cell.win::after{content:"";position:absolute;top:calc(var(--cw)*-.14);bottom:calc(var(--cw)*-.02);left:calc(var(--cw)*-.09);right:calc(var(--cw)*-.09);border-top:2px solid var(--ref);border-bottom:2px solid var(--ref);background:color-mix(in srgb,var(--ref) 7%,transparent);pointer-events:none;z-index:-1;transition:opacity .2s var(--ease)}
+.ds-canvas .al-cell.win.ws::after{border-left:2px solid var(--ref);border-radius:calc(var(--cw)*.2) 0 0 calc(var(--cw)*.2)}
+.ds-canvas .al-cell.win.we::after{border-right:2px solid var(--ref);border-radius:0 calc(var(--cw)*.2) calc(var(--cw)*.2) 0}
+.ds-canvas .al-cell.win.ws.we::after{border-radius:calc(var(--cw)*.2)}
+.ds-canvas .al-cell{isolation:isolate}
+/* hash table: the key goes through the hash function, and the remainder names the bucket it drops into */
+.ht{display:grid;justify-items:center;gap:calc(var(--cw)*.4);width:100%}
+.ht-mach{display:flex;align-items:center;gap:calc(var(--cw)*.16);flex-wrap:wrap;justify-content:center;min-height:calc(var(--cw)*1.2)}
+.ht-op{font:500 13px var(--f-body);color:var(--muted);min-width:64px;text-align:right}
+.ht-arrow{width:calc(var(--cw)*.6);height:12px;fill:none;stroke:var(--ink-2);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.ht-fn{display:grid;gap:2px;justify-items:center;padding:calc(var(--cw)*.12) calc(var(--cw)*.26);border:1.5px dashed var(--ink-2);border-radius:calc(var(--cw)*.18);background:var(--surface);min-width:calc(var(--cw)*2.4)}
+.ht-fnl{font:500 11px var(--f-mono);color:var(--muted)}
+.ht-sum{font:600 calc(var(--cw)*.3) var(--f-mono);color:var(--ink)}
+.ht-rem{font:calc(var(--cw)*.2) var(--f-mono);color:var(--ink-2)}.ht-rem b{color:var(--ref)}
+.ht-out{font:calc(var(--cw)*.24) var(--f-body);color:var(--muted)}.ht-out b{font:600 calc(var(--cw)*.34) var(--f-mono);color:var(--ref)}
+.ht-key{display:inline-grid;place-items:center;width:var(--cw);height:calc(var(--cw)*.78);border:1.5px solid var(--rig-edge);border-radius:calc(var(--cw)*.16);background:var(--surface);font:600 calc(var(--cw)*.3) var(--f-mono);color:var(--ink);box-shadow:0 calc(var(--cw)*.07) 0 var(--line-2);transition:background-color .2s var(--ease),border-color .2s var(--ease),opacity .2s var(--ease)}
+.ht-in .ht-key{border-color:var(--ref);background:var(--ref-soft);box-shadow:0 calc(var(--cw)*.1) 0 color-mix(in srgb,var(--ref) 30%,var(--depth))}
+.ht-key.ghost{border-style:dashed;background:transparent;box-shadow:none;border-color:var(--line-2)}
+.ht-key.seen{border-color:var(--ref);border-style:dashed}
+.ht-key.hit{border-color:var(--good);background:var(--good-soft);color:var(--good)}
+.ht-key.new{border-color:var(--ref);background:var(--ref-soft)}
+.ht-key.gone{border-style:dashed;border-color:var(--bad);color:var(--bad);background:transparent;box-shadow:none;opacity:.6;text-decoration:line-through}
+.ht-tray{display:grid;grid-template-columns:repeat(var(--m),minmax(0,calc(var(--cw)*1.5)));gap:calc(var(--cw)*.14);align-items:start;padding:calc(var(--cw)*.2);border:1.5px solid var(--line-2);border-radius:calc(var(--cw)*.26);background:var(--raised);box-shadow:0 calc(var(--cw)*.1) 0 var(--depth);max-width:100%}
+.ht-col{position:relative;display:grid;justify-items:center;gap:calc(var(--cw)*.12);padding-bottom:calc(var(--cw)*.12);border-radius:calc(var(--cw)*.18);transition:background-color .25s var(--ease)}
+.ht-col.on{background:color-mix(in srgb,var(--ref) 8%,transparent)}
+.ht-b{width:100%;display:grid;place-items:center;height:calc(var(--cw)*.7);border-bottom:2px solid var(--ink-2);font:600 calc(var(--cw)*.28) var(--f-mono);color:var(--ink-2)}
+.ht-col.on .ht-b{color:var(--ref);border-color:var(--ref)}
+.ht-chain{display:flex;flex-direction:column;align-items:center;min-height:calc(var(--cw)*1.2)}
+.ht-chain em{font:12px var(--f-mono);color:var(--muted);font-style:normal;padding-top:calc(var(--cw)*.2)}
+.ht-link{display:block;width:2px;height:calc(var(--cw)*.24);background:var(--ink-2);position:relative}
+.ht-link::after{content:"";position:absolute;left:-3px;bottom:-1px;border:4px solid transparent;border-top:5px solid var(--ink-2);border-bottom:0}
+.ht-tag{position:absolute;top:calc(var(--cw)*-.32);font:500 11px var(--f-body);color:var(--on-ref);background:var(--ref);padding:1px 6px;border-radius:5px;white-space:nowrap}
+.ht-stats{margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font:12.5px var(--f-mono);color:var(--muted)}.ht-stats b{color:var(--ink);font-weight:600}.ht-stats .on b{color:var(--ref)}
+/* growing array: memory blocks with sockets; a value glides from the old block to the new one when it is copied */
+.da{display:grid;justify-items:center;gap:calc(var(--cw)*.34);width:100%}
+.da-stats{margin:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 22px;font:13px var(--f-mono);color:var(--muted);min-height:calc(var(--cw)*.9)}.da-stats b{font-size:15px;color:var(--ink)}
+.da-next{display:inline-flex;align-items:center;gap:10px}
+.da-blk{display:grid;gap:6px;justify-items:start;max-width:100%;transition:opacity .3s var(--ease)}
+.da-blk.old{opacity:.8}.da-blk.freed{opacity:.35}
+.da-h{margin:0;display:flex;gap:12px;font-size:13px;color:var(--ink-2)}.da-h .tnum{font:12px var(--f-mono);color:var(--muted)}
+.da-tray{display:flex;flex-wrap:wrap;gap:calc(var(--cw)*.1);padding:calc(var(--cw)*.16);border:1.5px solid var(--line-2);border-radius:calc(var(--cw)*.24);background:var(--raised);box-shadow:0 calc(var(--cw)*.1) 0 var(--depth)}
+.da-blk.freed .da-tray{border-style:dashed;box-shadow:none;background:transparent}
+.da-sock{position:relative;width:var(--cw);height:var(--cw);border-radius:calc(var(--cw)*.17);border:1.5px dashed var(--line-2);background:repeating-linear-gradient(135deg,transparent 0 6px,var(--grid) 6px 7px);display:grid;place-items:center}
+.da-sock.used{border-style:solid;background:var(--canvas)}
+.da-i{position:absolute;bottom:calc(var(--cw)*-.36);font:calc(var(--cw)*.19) var(--f-mono);color:var(--muted)}
+.da-tray{margin-bottom:calc(var(--cw)*.3)}
+.da-v{display:grid;place-items:center;width:calc(var(--cw)*.86);height:calc(var(--cw)*.86);border:1.5px solid var(--rig-edge);border-radius:calc(var(--cw)*.15);background:var(--surface);font:600 calc(var(--cw)*.32) var(--f-mono);color:var(--ink);box-shadow:0 calc(var(--cw)*.07) 0 var(--line-2);transform:translateY(calc(var(--cw)*-.04))}
+.da-v.cur{border-color:var(--ref);background:var(--ref-soft)}
+.da-v.put{border-color:var(--good);background:var(--good-soft)}
+.da-v.left{opacity:.3;box-shadow:none;border-style:dashed;transform:none}
+.da-v.in{width:calc(var(--cw)*.76);height:calc(var(--cw)*.76);border-color:var(--ref);background:var(--ref-soft);font-size:calc(var(--cw)*.28)}
+.da-pol{margin:0;font-size:12.5px;color:var(--muted)}
+/* linked list: node blocks with a next field; each next is an ink wire, forward above, turned round below */
+.ll{--cw:max(28px,min(var(--cwmax),calc((100cqi - 24px)/(var(--n)*2.35 + 2.6))));display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;padding:calc(var(--cw)*.5) 0}
+.ll-node{position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(var(--cw)*.08)}
+.ll-box{display:flex;border:1.5px solid var(--rig-edge);border-radius:calc(var(--cw)*.17);background:var(--surface);box-shadow:0 calc(var(--cw)*.08) 0 var(--line-2);overflow:hidden;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+.ll-val{display:grid;place-items:center;width:var(--cw);height:var(--cw);font:600 calc(var(--cw)*.34) var(--f-mono);color:var(--ink)}
+.ll-nx{display:grid;place-items:center;width:calc(var(--cw)*.42);border-left:1.5px solid var(--line-2);background:var(--raised)}
+.ll-nx i{width:calc(var(--cw)*.14);height:calc(var(--cw)*.14);border-radius:50%;background:var(--ink-2)}
+.ll-node.cur .ll-box{border-color:var(--ref);background:var(--ref-soft);box-shadow:0 calc(var(--cw)*.12) 0 color-mix(in srgb,var(--ref) 30%,var(--depth));transform:translateY(calc(var(--cw)*-.08))}
+.ll-node.flipped .ll-box{border-color:var(--good)}.ll-node.flipped .ll-nx i{background:var(--good)}
+.ll-head{position:absolute;top:calc(var(--cw)*-.5);font:500 12px var(--f-mono);color:var(--ink-2);border-bottom:1.5px solid var(--ink-2);padding:0 4px}
+.ll-gap{position:relative;width:calc(var(--cw)*.9);height:calc(var(--cw)*1.1);align-self:flex-start}
+.ll-w{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--ink-2);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;overflow:visible}
+.ll-w path{vector-effect:non-scaling-stroke}
+.ll-w.l{stroke:var(--good)}
+.ll-w.on{stroke:var(--ref);stroke-width:2.5}
+.ll-w .hd{fill:none}
+.ll-none{display:flex;flex-direction:column;align-items:center;gap:4px;font:500 calc(var(--cw)*.22) var(--f-mono);color:var(--muted);padding-top:calc(var(--cw)*.3)}
+.ll-key{margin:calc(var(--cw)*.2) 0 0;width:100%;display:flex;justify-content:center;gap:18px;font-size:12px;color:var(--muted)}.ll-key span{display:inline-flex;align-items:center;gap:6px}.ll-key i{width:16px;height:2px;background:var(--ink-2)}.ll-key i.l{background:var(--good)}
+/* lookup tables and stacks drawn at the stage's size */
+.ds-canvas .al-map table{font-size:calc(var(--cw)*.25);min-width:calc(var(--cw)*3.6);border-color:var(--line-2);box-shadow:0 calc(var(--cw)*.08) 0 var(--depth)}
+.ds-canvas .al-map th{font-size:calc(var(--cw)*.18)}
+.ds-canvas .al-map td{padding:calc(var(--cw)*.1) calc(var(--cw)*.24)}
+.ds-canvas .al-map caption,.ds-canvas .al-stack-h{font-size:calc(var(--cw)*.19)}
+.ds-canvas .al-look{font-size:calc(var(--cw)*.22)}
+.ds-canvas .al-stack-in{gap:calc(var(--cw)*.08);padding:calc(var(--cw)*.1);min-width:calc(var(--cw)*1.3);background:var(--raised);border-width:2px}
+.ds-canvas .al-stack-in b{width:var(--cw);height:calc(var(--cw)*.66);font-size:calc(var(--cw)*.3);border-color:var(--rig-edge);box-shadow:0 calc(var(--cw)*.06) 0 var(--line-2)}
+.ds-canvas .al-stack-in b.new{border-color:var(--ref)}
+svg .al-n circle.al-nd{fill:var(--depth);stroke:none}
+svg .al-n.cur circle.al-nd,svg .al-n.on circle.al-nd{fill:color-mix(in srgb,var(--ref) 30%,var(--depth))}
 /* pictures added by the DSA simulations */
 .al-bars{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:220px;padding-bottom:4px}
 .al-bars.tight{gap:3px}
