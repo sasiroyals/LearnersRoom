@@ -83,6 +83,32 @@ class PrefixTree {
 }
 '''
 
+[problem.help]
+brute_time = "O(total letters) per query"
+limit = "With the words in a plain list, every search and every prefix question scans all stored words. A dictionary of 10⁴ words with 3 × 10⁴ queries means up to 3 × 10⁸ letter comparisons."
+brute = '''
+class PrefixTree:
+    def __init__(self):
+        self.words = []
+
+    def insert(self, word):
+        self.words.append(word)
+
+    def search(self, word):
+        for w in self.words:
+            if w == word:
+                return True
+        return False
+
+    def starts_with(self, prefix):
+        for w in self.words:
+            if w.startswith(prefix):
+                return True
+        return False
+'''
+time_why = ["insert, search and startsWith each follow one link per letter.", "Each step is one dictionary lookup: O(1).", "So O(word length) per operation, whatever the number of words stored."]
+space_why = ["Each inserted letter creates at most one node; shared prefixes share nodes: O(total letters inserted)."]
+
 [[problem]]
 id = "wildcard-words"
 title = "Words with wildcards"
@@ -160,6 +186,26 @@ class WildcardWords {
     }
 }
 '''
+
+[problem.help]
+brute_time = "O(words × L) per search"
+limit = "Comparing the pattern with every stored word does not depend on the dots, but it reads every word for every search, even those that differ in the first letter."
+brute = '''
+class WildcardWords:
+    def __init__(self):
+        self.words = []
+
+    def add_word(self, word):
+        self.words.append(word)
+
+    def search(self, pattern):
+        for w in self.words:
+            if len(w) == len(pattern) and all(p == "." or p == c for p, c in zip(pattern, w)):
+                return True
+        return False
+'''
+time_why = ["addWord follows or creates one node per letter: O(L).", "search follows one branch per letter, but a dot tries every child, up to 26.", "With d dots the search can branch into 26^d paths of length L: O(26^dots · L) in the worst case, usually far less."]
+space_why = ["One node per distinct prefix inserted: O(total letters)."]
 
 [[problem]]
 id = "find-words-in-grid"
@@ -249,3 +295,30 @@ java = '''
         b[r][c] = ch;
     }
 '''
+
+[problem.help]
+brute_time = "O(words × cells × 4 × 3^(L−1))"
+limit = "Each word gets its own search over the whole grid. Words that share a start, like \"oath\" and \"oat\", repeat the same walks. A prefix tree lets one walk check every word at once."
+brute = '''
+def find_words_in_grid(board, words):
+    rows, cols = len(board), len(board[0])
+
+    def found(word, r, c, i):
+        if i == len(word):
+            return True
+        if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+            return False
+        keep, board[r][c] = board[r][c], "#"
+        ok = (found(word, r + 1, c, i + 1) or found(word, r - 1, c, i + 1)
+              or found(word, r, c + 1, i + 1) or found(word, r, c - 1, i + 1))
+        board[r][c] = keep
+        return ok
+
+    out = []
+    for w in words:
+        if any(found(w, r, c, 0) for r in range(rows) for c in range(cols)):
+            out.append(w)
+    return out
+'''
+time_why = ["A walk can start from each of the cells.", "The first step has 4 directions and each later step at most 3 (it cannot go back), for up to L steps.", "So O(cells × 4 × 3^(L−1)) in the worst case; the prefix tree cuts most walks short."]
+space_why = ["The prefix tree holds every letter of every word once: O(total letters in words). The call stack is at most L deep."]
