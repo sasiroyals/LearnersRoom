@@ -246,6 +246,17 @@ def firebase_js():
     return js_value(cfg) if cfg else "null"
 
 
+def coach_js():
+    """The Coach proxy settings ({"url": "https://..."}), or null when learners bring their own API key."""
+    path = ROOT / "src" / "config" / "coach.json"
+    if not path.exists():
+        return "null"
+    cfg = json.loads(path.read_text(encoding="utf-8") or "null")
+    if cfg and not str(cfg.get("url", "")).startswith("https://"):
+        raise SystemExit("src/config/coach.json: url must be the https address of the Coach proxy")
+    return js_value(cfg) if cfg else "null"
+
+
 def shims_js() -> str:
     shims = {f"src/lib/{p.name}": p.read_text() for p in sorted((SRC / "shims").glob("*.py"))}
     return js_value(shims)
@@ -265,7 +276,7 @@ def build() -> str:
         if path.name == I150_BEFORE:
             parts.append(i150_js())
         parts.append(path.read_text())
-    js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@FIREBASE@*/null", firebase_js())
+    js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@FIREBASE@*/null", firebase_js()).replace("/*@COACH@*/null", coach_js())
     page = (SRC / "index.html").read_text()
     for slot, text in (("/*@CSS@*/", (SRC / "css" / "app.css").read_text()), ("/*@JS@*/", js)):
         if page.count(slot) != 1:
