@@ -10,7 +10,7 @@ DSA = ROOT / "content" / "dsa"
 JS = "\n".join(p.read_text() for p in sorted((ROOT / "src" / "js").glob("*.js")))
 SIMS = set(re.findall(r"\bid:\s*'([\w-]+)'", JS)) | set(re.findall(r"id: ins \? '([\w-]+)' : '([\w-]+)'", JS)[0]) | {"lower-bound", "upper-bound"}
 LABS = set(re.findall(r"DS_LABS\['([\w-]+)'\]", JS))
-REQUIRED = ["id", "title", "analogy", "level", "needs", "sims", "goals", "problem", "natural", "limit", "idea", "cost", "predict", "quiz", "cheat"]
+REQUIRED = ["id", "title", "analogy", "what", "need", "how", "level", "needs", "sims", "goals", "problem", "natural", "limit", "idea", "cost", "predict", "quiz", "cheat"]
 CHEAT = ["use", "spot", "time", "space", "mistakes", "related"]
 
 
