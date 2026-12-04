@@ -1,0 +1,297 @@
+module = "greedy"
+
+[[lesson]]
+id = "greedy-choice"
+title = "Greedy decision-making"
+what = "A greedy algorithm makes the choice that looks best right now, and never goes back to change it."
+need = "Many problems have a simple rule that is always safe, like 'take the biggest coin that fits'. Then one quick pass solves them, no searching needed."
+how = ["Find a rule for 'the best next step'", "Sort or order the options by that rule", "Take the best option that still fits", "Never undo a choice"]
+analogy = "a shop assistant giving change: they reach for the biggest note or coin that fits, again and again, without planning ahead."
+level = "Beginner"
+needs = ["big-o", "selection-sort"]
+sims = ["coin-greedy"]
+goals = ["Make one safe choice at a time", "See the greedy rule applied step by step", "Know that greedy needs a reason to be right"]
+problem = "Pay 47 with coins 1, 2, 5, 10, 20, 50, using as few coins as possible."
+natural = "Try every mix of coins that adds up to 47 and keep the smallest."
+limit = "The number of mixes grows very fast with the amount."
+idea = "For coin sets like these, the biggest coin that fits is always part of a best answer. So grab it, pay, and repeat with what is left."
+[lesson.why]
+sort = "Biggest first, so the first coin that fits is the biggest that fits."
+cmp = "Does this coin still fit into what is left?"
+take = "It fits: pay with it. No second thoughts."
+loop = "This coin no longer fits: move to the next smaller one."
+[lesson.pitfall]
+cmp = "Assuming this rule works for any coin set: with 1, 3, 4 it doesn't (see 'When greedy fails')."
+sort = "Forgetting to sort, so 'first that fits' is not 'biggest that fits'."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "It fits: pay with it", tags = ["take"]}, {label = "Too big: try a smaller coin", tags = ["loop", "ret"]}]
+q = "Does this coin fit?"
+why = "Compare the coin with what is still to pay."
+[lesson.cost]
+derive = ["Sorting k coin types: O(k log k).", "Each check either pays a coin (c times) or moves on (k times): k + c checks.", "The paid list holds c coins."]
+space = "O(c)"
+[[lesson.quiz]]
+q = "What makes an algorithm greedy?"
+opts = ["It uses a lot of memory", "It takes the best-looking choice and never undoes it", "It tries everything", "It uses recursion"]
+a = 1
+why = "One choice at a time, kept for good."
+[[lesson.quiz]]
+q = "Greedy change for 30 with coins 1, 5, 10, 25?"
+opts = ["25 + 5", "10 + 10 + 10", "25 + 1 + 1 + 1 + 1 + 1", "5 × 6"]
+a = 0
+why = "25 fits first, then 5."
+[lesson.cheat]
+use = "Problems where a simple 'best next' rule is provably safe."
+spot = "'minimum number of', 'maximum number of', with an obvious ordering."
+time = "Usually O(n log n) for the sort"
+space = "O(1) to O(n)"
+mistakes = ["Using greedy without a reason it is correct", "Wrong sort key"]
+related = ["Assign cookies", "Lemonade change", "Coin change (where greedy fails)"]
+
+[[lesson]]
+id = "interval-rooms"
+title = "Interval scheduling"
+what = "Placing time slots (meetings, bookings, jobs) so they don't clash, and working out how many rooms or machines you need."
+need = "Calendars, CPU jobs and lecture halls all ask the same thing: how many things happen at once at the busiest moment?"
+how = ["Sort meetings by start time", "Keep each room's 'free at' time in a min-heap", "If the earliest free room is free by the start, reuse it", "Otherwise open a new room"]
+analogy = "a hotel desk giving out rooms: when a guest arrives, check if anyone has checked out yet. If so, reuse that room; if not, open another one."
+level = "Intermediate"
+needs = ["greedy-choice", "priority-queue"]
+sims = ["rooms"]
+goals = ["Sort intervals by start", "Track the earliest free room with a heap", "Count the rooms needed"]
+problem = "Six meetings in one day. What is the smallest number of rooms that fits them all?"
+natural = "For each meeting, check every room to find one that is free."
+limit = "That checks every room for every meeting: O(n²) when many rooms are open."
+idea = "Only the room that frees up first matters. If even that one is busy, every room is busy, so you must open a new one. A min-heap gives that room at once."
+[lesson.why]
+sort = "Handle meetings in the order they start."
+cmp = "The room that frees up first is the only one worth checking."
+reuse = "That room is free in time: its new 'free at' is this meeting's end."
+new = "Even the first room to free up is busy: open a new one."
+ret = "The number of rooms ever opened is the answer."
+[lesson.pitfall]
+cmp = "Using < instead of <=: a meeting ending at 10 and one starting at 10 can share a room."
+sort = "Sorting by end time here: that is for choosing activities, not for counting rooms."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Reuse the free room", tags = ["reuse"]}, {label = "Open a new room", tags = ["new"]}]
+q = "Is the earliest free room free by the time this meeting starts?"
+why = "Compare the top of the heap with the meeting's start."
+[lesson.cost]
+derive = ["Sorting n meetings: O(n log n).", "Each meeting: one comparison and one heap step of O(log n).", "O(n log n) time; the heap holds up to n end times."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Meetings 9–10, 10–11, 11–12. How many rooms?"
+opts = ["1", "2", "3", "0"]
+a = 0
+why = "Each one ends exactly when the next starts."
+[[lesson.quiz]]
+q = "What does the heap hold?"
+opts = ["Start times", "The time each room becomes free", "Meeting names", "Room numbers in order"]
+a = 1
+why = "The smallest one is the room to try."
+[lesson.cheat]
+use = "Counting overlaps: rooms, platforms, servers."
+spot = "'minimum rooms', 'maximum overlap', 'at the same time'."
+time = "O(n log n)"
+space = "O(n)"
+mistakes = ["< versus <= at the boundary", "Sorting by the wrong end"]
+related = ["Meeting rooms II", "Minimum number of platforms", "Car pooling"]
+
+[[lesson]]
+id = "activity-sel"
+title = "Activity selection"
+what = "Choosing as many activities as possible for one person, when no two can happen at the same time."
+need = "One room, one machine, one person: you can only do one thing at a time, so you want to fit in as many as you can."
+how = ["Sort activities by finishing time", "Take the first one", "Skip any that start before you are free", "Take the next one that fits, and repeat"]
+analogy = "planning a day at a festival: always go to the show that finishes earliest, so you are free again as soon as possible."
+level = "Intermediate"
+needs = ["greedy-choice", "merge-sort"]
+sims = ["activity"]
+goals = ["Sort by end time", "Take every activity that starts after you are free", "Know why 'ends first' is the right rule"]
+problem = "Eight activities with start and end hours. Fit in as many as you can."
+natural = "Pick the shortest activities first, or the ones that start first."
+limit = "Starting first fails: one long early activity can block many short ones. Shortest first fails too: a short one can sit across two others."
+idea = "Finishing earliest leaves the most time for everything else. Any best plan can swap its first activity for the one that ends earliest and still work."
+[lesson.why]
+sort = "Earliest finish first: that is the greedy rule."
+cmp = "Does it start once you are free?"
+take = "Take it and become busy until it ends."
+ret = "Every activity was looked at once."
+[lesson.pitfall]
+sort = "Sorting by start time or by length gives fewer activities."
+cmp = "Using > instead of >=: an activity starting exactly when you are free fits."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "It fits: take it", tags = ["take"]}, {label = "It clashes: skip it", tags = ["loop", "ret"]}]
+q = "Does this activity fit?"
+why = "Compare its start with the time you are free."
+[lesson.cost]
+derive = ["Sorting: O(n log n).", "One comparison per activity: n.", "The chosen list holds up to n activities."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Which rule picks the most activities?"
+opts = ["Starts first", "Shortest first", "Ends first", "Longest first"]
+a = 2
+why = "It leaves the most time free afterwards."
+[[lesson.quiz]]
+q = "Free at 7. Can an activity from 7 to 9 be taken?"
+opts = ["Yes", "No"]
+a = 0
+why = "Start ≥ free time is fine."
+[lesson.cheat]
+use = "Maximum non-overlapping intervals; fewest removals to remove overlaps."
+spot = "'maximum number of meetings', 'non-overlapping', 'remove fewest'."
+time = "O(n log n)"
+space = "O(n)"
+mistakes = ["Sorting by start", "Off-by-one on touching intervals"]
+related = ["Non-overlapping intervals", "Maximum length of pair chain", "Minimum arrows to burst balloons"]
+
+[[lesson]]
+id = "jump-game"
+title = "Jump problems"
+what = "A row of squares where each one says how far you may jump from it. Find the fewest jumps to reach the last square."
+need = "The same pattern appears in levels of a game, hops between radio towers, or refuelling stops: how few stops get you to the end?"
+how = ["Each jump lets you reach a range of squares", "Scan the range and remember the farthest square any of them reaches", "At the end of the range, you must jump", "The next range ends at that farthest square"]
+analogy = "crossing a river on stepping stones: you only commit to a jump when you have to, and then you land where you can go farthest next."
+level = "Intermediate"
+needs = ["greedy-choice", "array-max"]
+sims = ["jump-game"]
+goals = ["Track the farthest reachable square", "Jump only at the edge of the range", "Spot when the end can't be reached"]
+problem = "Squares [2, 3, 1, 1, 4, 2, 1, 1, 3]. What is the fewest number of jumps from the first square to the last?"
+natural = "Try every jump length from every square: a search over all paths."
+limit = "The number of paths grows exponentially."
+idea = "Don't choose a landing square early. Scan the squares you can reach with this many jumps, keep the farthest point any of them reaches, and jump only when you reach the edge."
+[lesson.why]
+far = "This square might extend how far the next jump can go."
+cmp = "At the edge of this jump's range, you must jump to go on."
+jump = "One more jump; the new range ends at the farthest point seen."
+stuck = "Nothing reaches past here: the end can't be reached."
+[lesson.pitfall]
+jump = "Jumping as far as possible from each square: the longest single jump is not always best."
+loop = "Looping to the last square too: you never need to jump from the last square."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Edge of the range: jump now", tags = ["jump", "stuck"]}, {label = "Inside the range: keep scanning", tags = ["loop", "ret"]}]
+q = "Must you jump at this square?"
+why = "Compare i with the end of the current range."
+[lesson.cost]
+derive = ["One pass over the squares: n − 1 steps.", "Each step does a max and one comparison.", "Three numbers are kept: O(1) space."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "[1, 1, 1, 1]: fewest jumps?"
+opts = ["1", "2", "3", "4"]
+a = 2
+why = "Each jump moves one square: 3 jumps for 4 squares."
+[[lesson.quiz]]
+q = "[3, 2, 1, 0, 4]: what happens?"
+opts = ["2 jumps", "3 jumps", "The end can't be reached", "1 jump"]
+a = 2
+why = "Every path lands on the 0 and stops."
+[lesson.cheat]
+use = "Fewest steps along a line where each position gives a range."
+spot = "'jump game', 'minimum jumps', 'video stitching', 'taps to water a garden'."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Greedy on the biggest single jump", "Not handling unreachable ends"]
+related = ["Jump game", "Jump game II", "Video stitching"]
+
+[[lesson]]
+id = "frac-knapsack"
+title = "Fractional knapsack"
+what = "Filling a bag with the most value, when you may take part of an item (like sugar, gold dust or time)."
+need = "When things can be split, the best plan is simple: fill up with the most valuable stuff per kilo first."
+how = ["Work out value per kilo for each item", "Sort items, richest per kilo first", "Take as much of each as fits", "Cut the last item to fill the bag exactly"]
+analogy = "filling a jar at a pick-and-mix counter priced by weight: you scoop the most expensive sweets first, then the next, until the jar is full."
+level = "Intermediate"
+needs = ["greedy-choice", "merge-sort"]
+sims = ["frac-knap"]
+goals = ["Rank items by value per kilo", "Take whole items while they fit", "Cut the last item"]
+problem = "Items worth 60 (10 kg), 90 (20 kg) and 96 (30 kg); the bag holds 50 kg. Most value?"
+natural = "Take the most valuable items first."
+limit = "The 96 item is the most valuable but the least per kilo; taking it first wastes room."
+idea = "Each kilo of room should hold the richest kilo on offer. Sorting by value per kilo and filling in that order does exactly that."
+[lesson.why]
+sort = "Richest per kilo first."
+full = "No room left means nothing more can go in."
+take = "Take all of it, or just the part that fits."
+add = "The value grows by the part taken, worked out in cents so it stays exact."
+[lesson.pitfall]
+sort = "Sorting by total value or by weight instead of value per kilo."
+take = "Using this on items that can't be cut: that is the 0/1 knapsack, which needs dynamic programming."
+[[lesson.predict]]
+at = "full"
+opts = [{label = "Room left: take some", tags = ["take"]}, {label = "Bag full: stop", tags = ["ret"]}]
+q = "Can anything more go in?"
+why = "Look at the room left in the bag."
+[lesson.cost]
+derive = ["Sorting n items: O(n log n).", "One pass to fill: n checks.", "O(n log n) time."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "What do you sort by?"
+opts = ["Value", "Weight", "Value per kilo", "Name"]
+a = 2
+why = "Each kilo of room should hold as much value as possible."
+[[lesson.quiz]]
+q = "Does the same greedy rule work when items can't be cut?"
+opts = ["Yes", "No"]
+a = 1
+why = "Whole items can leave wasted room; that version needs dynamic programming."
+[lesson.cheat]
+use = "Splittable resources: fill by best ratio."
+spot = "'fraction allowed', 'per unit', 'can take part of'."
+time = "O(n log n)"
+space = "O(n)"
+mistakes = ["Wrong sort key", "Using it for 0/1 knapsack", "Floating-point rounding"]
+related = ["Maximum units on a truck", "Fractional knapsack"]
+
+[[lesson]]
+id = "greedy-fail"
+title = "Recognizing when greedy approaches fail"
+what = "Greedy rules feel right but are not always right. This lesson runs the greedy rule and an exact check side by side, so you can see when greedy loses."
+need = "A wrong greedy answer looks just as confident as a right one. You need a way to test the rule before you trust it."
+how = ["Run the greedy rule", "Work out the true best answer for every smaller amount", "Compare the two", "One counter-example is enough to reject the rule"]
+analogy = "a hiker who always walks uphill to reach the highest peak: they can get stuck on a small hill and never reach the mountain."
+level = "Intermediate"
+needs = ["greedy-choice", "dp-coins"]
+sims = ["greedy-fail"]
+goals = ["Find a case where greedy is wrong", "Build the true answer for every amount", "Learn to look for counter-examples"]
+problem = "Coins 1, 3 and 4. What is the fewest coins for 6?"
+natural = "Biggest coin first: 4, then 1, then 1. Three coins."
+limit = "3 + 3 makes 6 with two coins. Taking 4 first was the wrong move, and greedy never undoes a move."
+idea = "To be sure, build up from small amounts: the best for amount a is one coin plus the best for a − c, for the best choice of last coin c. Then compare with greedy."
+[lesson.why]
+gtake = "Greedy grabs as many of the biggest coin as fit, and never looks back."
+init = "Fill a box per amount; 0 needs no coins."
+try = "If the last coin is c, the rest is the best answer for a − c."
+better = "A better way to make a: write it in."
+ret = "Compare: if the true best is smaller, the greedy rule is wrong for these coins."
+[lesson.pitfall]
+gtake = "Trusting greedy because it worked on a few examples."
+try = "Reading a − c before it is filled: build amounts from small to large."
+[[lesson.predict]]
+at = "try"
+opts = [{label = "Better: write it in", tags = ["better"]}, {label = "Not better: try the next coin", tags = ["try", "cell", "ret"]}]
+q = "Does ending with this coin beat the best so far?"
+why = "Compare best[a − c] + 1 with best[a]."
+[lesson.cost]
+derive = ["Greedy: one division per coin type: O(k).", "Exact check: amount boxes × k coins = amount × k comparisons.", "The table holds amount + 1 numbers."]
+space = "O(amount)"
+[[lesson.quiz]]
+q = "Coins 1, 3, 4 and amount 6: greedy gives?"
+opts = ["2 coins", "3 coins", "4 coins", "6 coins"]
+a = 1
+why = "4 + 1 + 1."
+[[lesson.quiz]]
+q = "How do you show a greedy rule is wrong?"
+opts = ["Prove it in general", "Find one input where it loses", "Run it faster", "Sort the input"]
+a = 1
+why = "One counter-example is enough."
+[lesson.cheat]
+use = "Before trusting greedy, test small cases against an exact method."
+spot = "Coin change, 0/1 knapsack, scheduling with weights: greedy often fails there."
+time = "Exact check O(amount × k)"
+space = "O(amount)"
+mistakes = ["Trusting greedy from a few examples", "Not trying small counter-examples"]
+related = ["Coin change", "0/1 knapsack", "Weighted interval scheduling"]

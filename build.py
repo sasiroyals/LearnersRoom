@@ -6,7 +6,7 @@
 
 Sources:
     src/index.html        page shell (markup) with /*@CSS@*/ and /*@JS@*/ slots
-    src/css/app.css       all styles
+    src/css/app.css       all styles (src/css/dsa-lessons.css adds the scenes of the newer DSA lessons)
     src/js/NN-*.js        the app, in numbered order; they share one scope
     src/shims/*.py        small Python modules the in-browser runner lacks
     content/curriculum.toml          the course map for both tracks
@@ -299,7 +299,9 @@ def build() -> str:
         parts.append(path.read_text())
     js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@FIREBASE@*/null", firebase_js()).replace("/*@COACH@*/null", coach_js())
     page = (SRC / "index.html").read_text()
-    for slot, text in (("/*@CSS@*/", (SRC / "css" / "app.css").read_text()), ("/*@JS@*/", js)):
+    # app.css first, then any further stylesheets (such as dsa-lessons.css) in name order
+    css = "\n".join(p.read_text() for p in [SRC / "css" / "app.css", *sorted(x for x in (SRC / "css").glob("*.css") if x.name != "app.css")])
+    for slot, text in (("/*@CSS@*/", css), ("/*@JS@*/", js)):
         if page.count(slot) != 1:
             raise SystemExit(f"src/index.html must contain {slot} exactly once")
         page = page.replace(slot, text.rstrip("\n"))
