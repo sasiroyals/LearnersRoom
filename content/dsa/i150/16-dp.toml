@@ -83,6 +83,7 @@ java = '''
 
 [[problem]]
 id = "fewest-coins"
+size = "amount * len(coins)"
 title = "Fewest coins"
 level = "Medium"
 pattern = "Unbounded knapsack (minimum)"
@@ -131,6 +132,7 @@ java = '''
 
 [[problem]]
 id = "coin-mixes"
+size = "amount * len(coins)"
 title = "Count the coin mixes"
 level = "Medium"
 pattern = "Unbounded knapsack (counting combinations)"

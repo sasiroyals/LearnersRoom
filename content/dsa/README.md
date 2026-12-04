@@ -1,7 +1,7 @@
 # DSA content
 
 The DSA section (`#/dsa`) has three tabs: **All Algorithms** (the curriculum and
-its lessons), **Important 150** (practice problems, coming in a later update)
+its lessons), **Important 150** (150 interview problems, judged in the browser, each with a live simulation)
 and **Algorithm Playground** (any simulation on your own input, and the
 Algorithm Race).
 
@@ -142,6 +142,14 @@ are fixed in `tools/i150.py` (`TOPICS`) and add up to 150. Every problem has:
   disagrees with the solution.
 - Optional: `cmp` (`sorted`, `nested`, `outer` or `float`; exact is the default), `lesson` (a lesson id) and `sim`
   (a simulation id) for the "I'm stuck" ladder.
+- Optional: `size`, what n means for the complexity panel when the longest list is not it, written in the
+  parameter names, like `size = "amount * len(coins)"`.
+
+**Watch it run.** Every problem page has a live simulation drawn from a real run, not an animation made by hand:
+`harness.trace` runs one test under `sys.settrace` and records each line of the code, the call stack and the
+variables (lists, dicts, sets, linked lists and trees by node, objects by field), and `harness.measure` counts the
+lines run on every test for "How the work grows". `src/js/29a-i150-watch.js` draws the steps. Nothing has to be
+written per problem: a new problem gets its simulation from its solution and tests.
 
 `ListNode` and `TreeNode` values are JSON lists (trees in level order, with `null` for gaps). A `void` function
 changes its first argument, which is then compared.

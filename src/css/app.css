@@ -3376,6 +3376,82 @@ details.ix-t.no{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
   .ds-sub .lr-crumb{display:none}
 }
 @media (prefers-reduced-motion:reduce){.ix-spin{animation:none}}
+/* "Watch it run": the live simulation on a problem page (29a-i150-watch.js), drawn from the recorded run */
+.iw-modes{display:flex;gap:2px;padding:2px;background:var(--raised);border-radius:10px;justify-self:start}
+.iw-modes button{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:var(--muted);font-weight:500;font-size:14px;height:36px;padding:0 16px;border-radius:8px;white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.iw-modes button .ico{width:15px;height:15px}
+.iw-modes button:hover{color:var(--ink)}
+.iw-modes button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
+.iw{display:grid;gap:12px}
+.iw-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.iw-src{grid-template-columns:auto auto}
+.iw-src button[disabled]{opacity:.45;cursor:not-allowed}
+.iw-tests{display:flex;flex-wrap:wrap;gap:6px}
+.iw-tests button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:500;color:var(--ink-2)}
+.iw-tests button .ico{width:13px;height:13px}
+.iw-tests button:hover{border-color:var(--line-2);color:var(--ink)}
+.iw-tests button[aria-checked="true"]{background:var(--btn);border-color:var(--btn);color:var(--on-btn)}
+.iw-ask{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.iw-ask p{margin:0;flex:1 1 260px;font-size:14px;line-height:1.5}
+.iw-form{display:grid;gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.iw-form .ds-note{margin:0}.iw-form .al-f{display:grid;gap:4px}.iw-form .al-f span{font:500 12.5px var(--f-mono);color:var(--muted)}
+.iw-form input{font:13px var(--f-mono);padding:8px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--code-bg);color:var(--ink);min-width:0}
+.iw-form .al-err{border:0;border-radius:8px}
+.iw-wait{display:flex;align-items:center;gap:10px;margin:0;padding:16px;border:1px dashed var(--line-2);border-radius:12px;color:var(--muted);font-size:14px;line-height:1.5}
+.iw-wait.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.iw-hint{margin:0 0 10px}
+.iw-canvas{justify-content:flex-start;gap:14px}
+.iw-b{margin:0;display:grid;justify-items:center;gap:8px;max-width:100%}
+.iw-b figcaption{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--muted)}
+.iw-b figcaption code{font:600 13px var(--f-mono);color:var(--ink)}
+.iw-b figcaption span{font-family:var(--f-mono)}
+.iw-cells{display:grid;justify-items:center;gap:4px;max-width:100%}
+.iw-cells.wide .al-cell{width:auto;min-width:48px}.iw-cells.wide .al-v{width:auto;min-width:48px;padding:0 9px;font-size:14px;white-space:nowrap}
+.iw-cells.wide .al-cells.sm .al-cell,.iw-cells.wide .al-cells.sm .al-v{width:auto;min-width:34px}
+.iw-more{margin:0;font:12px var(--f-mono);color:var(--muted)}
+.iw-empty{margin:0;font:13px var(--f-mono);color:var(--muted);font-style:italic}
+.iw-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(30px,40px));gap:3px;max-width:100%;overflow-x:auto}
+.iw-g{position:relative;display:grid;place-items:center;height:36px;border:1.5px solid var(--line-2);border-radius:7px;background:var(--surface);font:600 13px var(--f-mono);color:var(--ink);transition:background-color .2s var(--ease),border-color .2s var(--ease)}
+.iw-g.row{background:var(--raised)}
+.iw-g.chg{background:var(--ref-soft)}
+.iw-g.on{border-color:var(--ref);background:var(--ref-soft);box-shadow:0 0 0 2px var(--ref-soft)}
+.iw-g i{position:absolute;top:1px;right:3px;font:600 8.5px/1 var(--f-mono);font-style:normal;color:var(--ref);white-space:nowrap}
+.iw-set{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:560px}
+.iw-set b{display:inline-grid;place-items:center;min-width:38px;height:34px;padding:0 9px;border:1.5px solid var(--line-2);border-radius:999px;background:var(--surface);font:600 13px var(--f-mono);transition:background-color .2s var(--ease),border-color .2s var(--ease)}
+.iw-set b.new{border-color:var(--ref);background:var(--ref-soft)}
+.iw-sc{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.iw-sc span{display:inline-flex;align-items:center;gap:8px;padding:5px 6px 5px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+.iw-sc code{font:500 12.5px var(--f-mono);color:var(--muted)}
+.iw-sc b{font:600 14px var(--f-mono);color:var(--ink);background:var(--raised);padding:2px 8px;border-radius:6px}
+.iw-sc span.chg{border-color:var(--ref)}.iw-sc span.chg b{background:var(--ref-soft)}
+.iw-ret{margin:0;font-size:14px;color:var(--ink-2)}.iw-ret b{font:600 14px var(--f-mono);color:var(--good);background:var(--good-soft);padding:3px 9px;border-radius:7px}
+.iw-stack{display:flex;flex-wrap:wrap;gap:4px}
+.iw-end{padding:12px 16px;border-top:1px solid var(--line);font-size:14px;line-height:1.55}
+.iw-end p{margin:0}.iw-end p+p,.iw-end pre{margin-top:8px}
+.iw-end code{font:12.5px var(--f-mono);background:var(--code-bg);padding:2px 6px;border-radius:5px}
+.iw-end .good{color:var(--good);font-weight:600}.iw-end .bad{color:var(--bad);font-weight:600}
+.iw-print{font:12.5px/1.5 var(--f-mono);background:var(--code-bg);padding:8px 10px;border-radius:8px;white-space:pre-wrap;max-height:160px;overflow:auto}
+.iw-hits-k{font-size:11.5px;color:var(--muted)}
+.ds-code .iw-hit{margin-left:auto;padding-left:10px;font:500 11px var(--f-mono);color:var(--muted)}
+.ds-code .ln.active .iw-hit{color:var(--ref)}
+.ds-code .ln.err{background:var(--bad-soft);box-shadow:inset 2px 0 0 var(--bad)}
+.iw-fn{font:500 11.5px var(--f-mono);color:var(--muted)}
+.iw-cost{display:grid;gap:10px}
+.iw-cost p{margin:0;font-size:14px;line-height:1.6}
+.iw-cost code{font:12.5px var(--f-mono);background:var(--code-bg);padding:1px 6px;border-radius:5px}
+.iw-cost .bad{color:var(--bad)}
+.iw-chart{width:100%;max-width:560px;height:auto}
+.iw-chart .ax{stroke:var(--line-2);stroke-width:1}
+.iw-chart text{font:11px var(--f-mono);fill:var(--muted)}
+.iw-chart .ln{fill:none;stroke:var(--ref);stroke-width:2}
+.iw-chart circle{fill:var(--surface);stroke:var(--ref);stroke-width:2}
+.iw-tab{width:100%;border-collapse:collapse;font-size:13px;display:block;overflow-x:auto}
+.iw-tab th{font-weight:500;font-size:12px;color:var(--muted);text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.iw-tab td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);font-family:var(--f-mono);white-space:nowrap}
+.iw-tab th:first-child,.iw-tab td:first-child{text-align:left}
+.iw-tab tr:last-child td{border-bottom:0}
+.ix-wt{display:inline-flex;align-items:center;gap:6px;margin:0 14px 12px;font-size:13px}.ix-wt .ico{width:13px;height:13px}
+@media (max-width:760px){.iw-modes{justify-self:stretch}.iw-modes button{flex:1;justify-content:center}}
 /* ===== System Design lesson canvases in the home page's live-system look =====
    The step-by-step simulation, the final architecture step and the live traffic playground draw the same flat
    parts (rig glyphs), grid, curved wires and ember packets as the home page hero. */
@@ -3414,6 +3490,19 @@ path.sd-pipe,path.sd-edge,path.sd-flow{fill:none}
 .sd-cico svg .rig-n{cursor:inherit}
 @media (prefers-reduced-motion: reduce){.sd-node.hot .led,.sd-node.hot .gear,.sd-node.pl-over .led,.sd-node.pl-over .rig-g{animation:none}}
 
+/* motion and the step-by-step controls in the simulation player */
+.ds-chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px;background:var(--ref-soft);font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.ds-chip b{display:inline-block;font:600 14px var(--f-mono);color:var(--ref);min-width:1ch;text-align:right}
+.ds-say{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.ds-said{display:grid;gap:8px;min-width:0}
+.ds-next{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:10px 14px;font-size:14px;white-space:nowrap}
+.ds-next code{font:500 12.5px var(--f-mono);background:rgba(255,255,255,.14);padding:2px 6px;border-radius:5px;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.ds-next[disabled]{opacity:.45;cursor:not-allowed}
+.al-cell,.al-bar i,.al-n circle,.ds-frame,.ds-slot{transition:background-color .3s var(--ease),border-color .3s var(--ease),fill .3s var(--ease),stroke .3s var(--ease),height .35s var(--ease)}
+.al-e.on{stroke-dasharray:7 5;animation:ds-flow .9s linear infinite}
+@keyframes ds-flow{to{stroke-dashoffset:-24}}
+@media (max-width:760px){.ds-say{grid-template-columns:1fr}.ds-next{justify-self:stretch;justify-content:center}.ds-next code{max-width:200px}.ds-chip span{display:none}}
+@media (prefers-reduced-motion:reduce){.al-e.on{animation:none;stroke-dasharray:none}}
 /* ---------- AI Engineering Coach (30-coach.js) ----------
    Built from the shared parts: seg tabs, ds-card, btn/btn-ink, the ember signal for "the coach is speaking".
    The room is one column of conversation with the composer at the bottom of that column. */
