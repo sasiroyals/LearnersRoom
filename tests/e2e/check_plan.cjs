@@ -46,12 +46,14 @@ const path = require('path');
 
   /* drag a chip to another day in the week view */
   await page.click('[data-v="week"]');
-  const first = await page.$('.pl-chip');
-  const id = await first.getAttribute('data-t');
+  /* the first chip that can move (a daily fix belongs to its own day) */
+  const id = await page.evaluate(() => [...document.querySelectorAll('.pl-chip')].map(c => c.dataset.t).find(i => window.LR_PLAN.plan.tasks.find(t => t.id === i).kind !== 'daily'));
   const before = await page.evaluate(i => window.LR_PLAN.plan.tasks.find(t => t.id === i).date, id);
   const cols = await page.$$('.pl-col');
   let target = null;
-  for (const c of cols) { const d = await c.getAttribute('data-drop'); if (d !== before) { target = d; await page.dragAndDrop(`.pl-chip[data-t="${id}"]`, `.pl-col[data-drop="${d}"]`); break; } }
+  const today = await page.evaluate(() => window.LR_PLAN.pd.today());
+  /* a day that is not in the past (late in the week, the first columns are) */
+  for (const c of cols) { const d = await c.getAttribute('data-drop'); if (d !== before && d >= today) { target = d; await page.dragAndDrop(`.pl-chip[data-t="${id}"]`, `.pl-col[data-drop="${d}"]`); break; } }
   const after = await page.evaluate(i => window.LR_PLAN.plan.tasks.find(t => t.id === i).date, id);
   if (after !== target) bad.push(`drag: task stayed on ${after}, expected ${target}`);
   /* keyboard: select, then arrow right */

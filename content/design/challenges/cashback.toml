@@ -1,0 +1,179 @@
+id = "cashback"
+title = "Design a card cashback promotion"
+level = "hard"
+order = 35
+minutes = 45
+experience = ["senior"]
+topics = ["Event-driven money", "Outages as delays", "Idempotent credits"]
+concepts = ["stream processing", "idempotency", "transactions"]
+lessons = ["concept:stream-processing", "concept:idempotency", "concept:transactions", "concept:replication"]
+brief = """A store runs a promotion: pay with a particular credit card and get 10% back. Every card payment at the store arrives as an event, 24,000 a second normally and twice that on the biggest sale day, and each one must be checked against the promotion's rules and, if it qualifies, credited to the customer's cashback balance in a ledger. Customers also check their balance: one request in five. Money must never be credited twice or lost, and when the ledger database has an outage, payments must not fail because of the promotion."""
+functional = [
+  "Receive every card payment event and acknowledge it.",
+  "Decide whether it qualifies, and credit 10% to the customer's balance in the ledger.",
+  "Show a customer their cashback balance.",
+]
+nonfunctional = [
+  "Events are acknowledged fast: p95 under 150 ms.",
+  "Every event passes through a durable log before it is processed.",
+  "When the ledger's primaries fail, 99% of requests still succeed and the credits waiting are applied within two minutes of the failure.",
+  "After processing slows for 30 seconds, it catches up within two minutes.",
+  "Every credit reaches the ledger.",
+]
+limits = "The simulator stops a queue's consumers while every database they write to is down, so events wait in the log instead of failing. It does not model the promotion rules or exactly-once credits; the reference explains the idempotency key that makes a retried credit harmless."
+hints = [
+  "The payment has already happened. Does the store have to wait for the cashback to be credited before it gets an answer?",
+  "If the ledger is down for 15 seconds, what happens to the events that arrive meanwhile, with a log in front and without one?",
+  "After the outage, the processors must clear 15 seconds of events while new ones keep arriving. How much spare do they need?",
+  "At 24,000 credits a second, how many SQL primaries does the ledger need, and what happens to each when it fails?",
+]
+
+[traffic]
+rps = 30000
+peak = 60000
+spike = 72000
+reads = 0.2
+storage = "About 2 billion payment events a month at 300 bytes in the log (kept 30 days), and one ledger row per credit in SQL sharded by customer."
+p95 = 150
+p99 = 400
+availability = "99.99% of events credited"
+budget = 14000
+
+[[reported]]
+company = "Amazon"
+as_asked = "Design a promotion mechanism which could give 10% cash back on a particular credit card."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
+date = "2026-04-30"
+confidence = "medium"
+
+[[check]]
+id = "fast"
+label = "Events are acknowledged in 150 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 150
+fix = "Acknowledge once the event is in the log; credit it after."
+
+[[check]]
+id = "logged"
+label = "Every event goes through a durable log"
+scen = "normal"
+metric = "writes_queued"
+op = ">="
+value = 0.99
+fix = "Append payment events to a log or queue; processors read from there and write the ledger."
+
+[[check]]
+id = "outage"
+label = "99% of requests succeed when the ledger's primaries fail"
+scen = "dbfail"
+metric = "avail"
+op = ">="
+value = 99
+fix = "With a log in front, an outage only makes events wait. Written straight to the ledger, they fail."
+
+[[check]]
+id = "recover"
+label = "Credits held up by the outage are applied within 120 seconds"
+scen = "dbfail"
+metric = "drain_s"
+op = "<="
+value = 120
+fix = "Every shard needs a replica to promote, or the events wait forever; processors need spare capacity to clear the pile."
+
+[[check]]
+id = "behind"
+label = "After processing slows for 30 seconds, it catches up within 120 seconds"
+scen = "backlog"
+metric = "drain_s"
+op = "<="
+value = 120
+fix = "Processors need clear spare capacity above the normal event rate."
+
+[[check]]
+id = "stored"
+label = "Every credit reaches the ledger"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.99
+fix = "Processors must write to the ledger database, sharded so its primaries can take every credit."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $14,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 14000
+fix = "The ledger's shards and replicas are the expensive part; size them for the credit rate."
+
+[reference]
+summary = "Payment events are appended to Kafka and acknowledged. Processors apply the promotion's rules and credit the ledger, SQL sharded ten ways by customer with a replica per shard. When the ledger fails over, processors pause and events wait in the log."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Payments and customers"},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "api", kind = "web", x = 400, y = 280, n = 12, label = "Events API"},
+  {id = "cache", kind = "cache", x = 620, y = 140, n = 2, hit = 0.9, label = "Balances"},
+  {id = "log", kind = "kafka", x = 620, y = 420, n = 2, label = "Payment events"},
+  {id = "proc", kind = "app", x = 780, y = 420, n = 30, label = "Promotion processors"},
+  {id = "ledger", kind = "sql", x = 900, y = 260, shards = 10, replicas = 1, label = "Ledger"},
+]
+edges = [["users", "lb"], ["lb", "api"], ["api", "cache"], ["api", "log"], ["cache", "ledger"], ["log", "proc"], ["proc", "ledger"]]
+decisions = [
+  "Events are acknowledged once they are in Kafka. The card payment never waits for the promotion.",
+  "Thirty processors take 36,000 events a second against 24,000 normally. After a 15-second ledger failover they clear the pile in about 30 seconds.",
+  "Ten ledger shards by customer id take 40,000 writes a second, more than the processors can send even while catching up; each has a replica that is promoted when its primary dies.",
+  "Each credit carries the payment's id as an idempotency key, with a unique constraint in the ledger, so a processor that retries after a crash cannot credit twice.",
+]
+tradeoffs = [
+  "Customers see their cashback a few seconds after paying, or a minute after a ledger outage. For a promotion that is fine; for the payment itself it would not be.",
+  "Exactly-once processing end to end is expensive; at-least-once delivery plus an idempotent write gives the same result for money and is far simpler.",
+  "A ledger of credits (append only) rather than a balance column makes audits easy and avoids lost updates; the balance is a sum, cached.",
+]
+flow = [
+  {node = "users", say = "A customer pays with the promoted card."},
+  {node = "api", say = "The payment event is appended to the log and acknowledged."},
+  {node = "proc", say = "A processor checks the rules: it qualifies for 10% back."},
+  {node = "ledger", say = "It writes a credit keyed by the payment id; a retry would hit the unique key and do nothing."},
+  {node = "cache", say = "The customer's balance view reads the new total."},
+]
+
+[[alt]]
+name = "A queue and more processors"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "api", kind = "web", x = 400, y = 280, n = 12},
+  {id = "cache", kind = "cache", x = 620, y = 140, n = 2, hit = 0.9},
+  {id = "q", kind = "queue", x = 620, y = 420, n = 2},
+  {id = "proc", kind = "app", x = 780, y = 420, n = 32},
+  {id = "ledger", kind = "sql", x = 900, y = 260, shards = 10, replicas = 1},
+]
+edges = [["users", "lb"], ["lb", "api"], ["api", "cache"], ["api", "q"], ["cache", "ledger"], ["q", "proc"], ["proc", "ledger"]]
+
+[[bad]]
+name = "Credit inline, no log"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "api", kind = "app", x = 400, y = 280, n = 30},
+  {id = "cache", kind = "cache", x = 620, y = 140, n = 2, hit = 0.9},
+  {id = "ledger", kind = "sql", x = 900, y = 260, shards = 10, replicas = 1},
+]
+edges = [["users", "lb"], ["lb", "api"], ["api", "cache"], ["api", "ledger"], ["cache", "ledger"]]
+
+[[bad]]
+name = "A log, but no replicas"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 2},
+  {id = "api", kind = "web", x = 400, y = 280, n = 12},
+  {id = "cache", kind = "cache", x = 620, y = 140, n = 2, hit = 0.9},
+  {id = "log", kind = "kafka", x = 620, y = 420, n = 2},
+  {id = "proc", kind = "app", x = 780, y = 420, n = 30},
+  {id = "ledger", kind = "sql", x = 900, y = 260, shards = 10},
+]
+edges = [["users", "lb"], ["lb", "api"], ["api", "cache"], ["api", "log"], ["cache", "ledger"], ["log", "proc"], ["proc", "ledger"]]

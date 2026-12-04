@@ -197,7 +197,7 @@ function bdCheckDesign(d){
     if(!n || typeof n.id!=='string' || !RIG_KINDS[n.kind] || ids.has(n.id)) return {err:`Part ${n && n.id ? '“' + String(n.id).slice(0, 30) + '”' : ''} is not valid (unknown kind or repeated id).`};
     ids.add(n.id);
     const c = {id:n.id, kind:n.kind, x:Math.max(40, Math.min(BD_W - 40, +n.x || 100)), y:Math.max(40, Math.min(BD_H - 70, +n.y || 100))};
-    ['n', 'replicas', 'shards'].forEach(k=>{ if(n[k]!=null) c[k] = Math.max(k==='replicas' ? 0 : 1, Math.min(k==='n' ? 40 : 16, Math.round(+n[k] || 1))); });
+    ['n', 'replicas', 'shards'].forEach(k=>{ if(n[k]!=null) c[k] = Math.max(k==='replicas' ? 0 : 1, Math.min(k==='n' ? BD_MAX_N : 16, Math.round(+n[k] || 1))); });
     if(n.hit!=null) c.hit = Math.max(0, Math.min(.99, +n.hit || 0));
     if(n.kind==='ratelimit' && n.cap) c.cap = Math.max(250, Math.min(50000, Math.round(+n.cap/250)*250));
     if(typeof n.label==='string') c.label = n.label.slice(0, 40);

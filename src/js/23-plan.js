@@ -24,7 +24,7 @@ const PL_LEVELS = [['new','New to this','Never programmed, or only a little'],['
 const PL_GOALS = [['interview','Pass technical interviews'],['projects','Build my own projects'],['exam','Do well in a course or exam'],['habit','Practise a little every day']];
 const PL_KIND = {
   lesson:{name:'Lesson', c:'k-lesson'}, problem:{name:'Problem', c:'k-problem'}, algo:{name:'Visualizer', c:'k-algo'}, sd:{name:'System design', c:'k-sd'},
-  drills:{name:'Drills', c:'k-drill'}, interview:{name:'Interview', c:'k-iv'}, revisit:{name:'Revisit', c:'k-rev'},
+  drills:{name:'Drills', c:'k-drill'}, interview:{name:'Interview', c:'k-iv'}, daily:{name:'Daily fix', c:'k-sd'}, build:{name:'Build challenge', c:'k-sd'}, revisit:{name:'Revisit', c:'k-rev'},
 };
 const plLoad = ()=>{ try{ return JSON.parse(store.get('lr.plan') || 'null'); }catch(e){ return null; } };
 let PL = plLoad();
@@ -41,6 +41,8 @@ function plOpenTask(t){
   else if(t.kind==='sd'){ setMode('design'); sdOpen(t.ref); }
   else if(t.kind==='drills') drStart(t.ref || 'sprint');
   else if(t.kind==='interview') interviewStart();
+  else if(t.kind==='daily') chDailyOpen();
+  else if(t.kind==='build') chOpen(t.ref);
   else if(t.kind==='revisit'){ const o = PL.tasks.find(x=> x.id===t.of); if(o) plOpenTask(o); }
 }
 function plReallyDone(t){
@@ -51,7 +53,9 @@ function plReallyDone(t){
   if(t.kind==='i150') return ivSolved(t.ref);
   if(t.kind==='sd') return !!(OPS[t.ref] && opSaved(t.ref).done);
   if(t.kind==='drills'){ let log = []; try{ log = JSON.parse(store.get('lr.drill.log') || '[]'); }catch(e){} return log.filter(x=> x[0]===t.date).length >= 3; }
-  if(t.kind==='interview'){ let log = [], cl = []; try{ log = JSON.parse(store.get('lr.drill.interviews') || '[]'); cl = JSON.parse(store.get('lr.coach.iv') || '[]'); }catch(e){} return log.concat(cl).some(x=> pd.key(new Date(x.at))===t.date); }
+  if(t.kind==='daily') return chPlanDailyDone(t);
+  if(t.kind==='build') return !!chP(t.ref).solved;
+  if(t.kind==='interview'){ let log = [], cl = []; try{ log = JSON.parse(store.get('lr.drill.interviews') || '[]'); cl = JSON.parse(store.get('lr.coach.iv') || '[]').concat(JSON.parse(store.get('lr.build.ivlog') || '[]')); }catch(e){} return log.concat(cl).some(x=> pd.key(new Date(x.at))===t.date); }
   return false;
 }
 /* a task finished ahead of its day moves to the day it was really done, so the calendar shows what happened */
@@ -59,7 +63,7 @@ function plMarkDone(t, auto){ t.done = Date.now(); t.auto = auto ? 1 : 0; const 
 function plUndo(t){ t.done = 0; t.auto = 0; if(t.planned){ t.date = t.planned; delete t.planned; } }
 /* mark tasks the learner has really finished: only from real progress, never guessed */
 function plSyncReal(){
-  if(!PL) return; let ch = false;
+  if(!PL) return; let ch = chPlanDaily(PL);
   PL.tasks.forEach(t=>{ if(!t.done && plReallyDone(t)){ plMarkDone(t, true); ch = true; } });
   if(ch) plSave();
 }
@@ -92,8 +96,13 @@ function plQueues(P){
     Q.dsa = q;
   }
   if(P.topics.includes('sd')){
+    /* concepts, then each problem lesson followed by the build challenge made from it, then the other build
+       challenges from easy to hard; a passed challenge is left out */
+    const chT = C=> ({kind:'build', ref:C.id, title:C.title, sub:'Build challenge · ' + chLevelName(C.level), mins:m(C.minutes)}), chUsed = new Set();
     Q.sd = [...Object.values(SD_CONCEPTS).map(c=> ({kind:'sd', ref:c.id, title:c.title, sub:'System design concept' + (OPS[c.id] ? ' · lab' : ''), mins:m(OPS[c.id] ? 35 : 25)})),
-            ...Object.values(SD_PROBLEMS).map(p=> ({kind:'sd', ref:p.id, title:p.title, sub:'System design problem', mins:m(45)}))]
+            ...Object.values(SD_PROBLEMS).flatMap(p=> [{kind:'sd', ref:p.id, title:p.title, sub:'System design problem', mins:m(45)},
+              ...CH_DATA.filter(C=> (C.lessons || [])[0]==='problem:' + p.id && !chP(C.id).solved).map(C=>{ chUsed.add(C.id); return chT(C); })]),
+            ...CH_DATA.filter(C=> !chUsed.has(C.id) && !chP(C.id).solved).map(chT)]
       .filter(t=> !(OPS[t.ref] && opSaved(t.ref).done));
   }
   return Q;
@@ -284,6 +293,7 @@ function plDay(m){
 }
 function plMove(id, date){
   const t = PL.tasks.find(x=> x.id===id); if(!t || t.date===date) return;
+  if(t.kind==='daily'){ toast('A daily fix belongs to its own day. Tomorrow brings a new one.'); return; }
   t.date = date; t.pin = true; plS.flash = id; plSave();
   const left = PL.tasks.filter(x=> x.date===date).reduce((s, x)=> s + x.mins, 0);
   if(left > PL.mins*1.25) toast(`${pd.fmt(date)} now has ${plMin(left)}, more than your ${plMin(PL.mins)}.`);

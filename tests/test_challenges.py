@@ -13,7 +13,7 @@ FOLDER = ROOT / "content" / "design" / "challenges"
 FILES = sorted(FOLDER.glob("*.toml"))
 KINDS = {"client", "dns", "cdn", "lb", "gateway", "web", "app", "worker", "cache", "sql", "nosql", "blob",
          "queue", "kafka", "firewall", "ratelimit", "monitor"}
-SCENS = {"normal", "peak", "spike", "cold", "appfail", "dbfail", "zone", "backlog", "slowdep"}
+SCENS = {"normal", "peak", "spike", "cold", "appfail", "dbfail", "zone", "backlog", "slowdep", "viral"}
 METRICS = {"avail", "p95", "p99", "err", "cost", "depth_max", "drain_s", "writes_stored", "writes_queued",
            "reads_cached", "guarded", "telemetry"}
 LEVELS = {"easy", "medium", "hard"}
@@ -45,6 +45,11 @@ def check_design(d, where):
             assert kind[b] in ("worker", "app", "web"), f"{where}: a queue only feeds compute ({a}>{b})"
         if kind[a] == "cache":
             assert kind[b] in ("sql", "nosql", "blob", "monitor"), f"{where}: a cache only falls through to storage ({a}>{b})"
+    # every design must be buildable with the editor's controls (src/js/24-build.js: BD_MAX_N and the sliders)
+    for n in d["nodes"]:
+        assert 1 <= n.get("n", 1) <= 250, f"{where}: {n['id']} has more instances than the editor allows"
+        assert 0 <= n.get("hit", 0) <= 0.99, f"{where}: {n['id']} hit rate is above the editor's 99%"
+        assert 0 <= n.get("replicas", 0) <= 6 and 1 <= n.get("shards", 1) <= 16, f"{where}: {n['id']} replicas or shards out of the editor's range"
     users = next(i for i, k in kind.items() if k == "client")
     assert any(a == users for a, _ in d["edges"]), f"{where}: Users are not connected"
 
@@ -92,6 +97,13 @@ def test_challenge(path):
     assert 0 < T["reads"] < 1
     assert T["p95"] < T["p99"] and T["budget"] > 0
     assert T["storage"] and T["availability"]
+    # traffic shape (hard challenges): see RigModel.solve in src/js/17-rig.js
+    assert 0 <= T.get("hot", 0) < 1 and 0 <= T.get("viral", 0) < 1
+    assert T.get("fanout", 1) >= 1 and isinstance(T.get("scatter", False), bool)
+    if any(c["scen"] == "viral" for c in d["check"]):
+        assert T.get("viral", 0) > T.get("hot", 0), "a viral test needs a viral share above the normal hot share"
+    if T.get("hot") or T.get("fanout", 1) > 1 or T.get("scatter"):
+        assert d["level"] == "hard", "traffic shapes are for hard challenges"
 
     checks = d["check"]
     assert len(checks) >= 5, "at least five tests"

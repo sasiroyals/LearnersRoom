@@ -29,7 +29,7 @@ name = "Amortized complexity"
 lesson = "dyn-array"
 [[module.topic]]
 name = "Memory and references"
-lesson = ""
+lesson = "references"
 [[module.topic]]
 name = "Recursion"
 lesson = "factorial"
@@ -66,25 +66,25 @@ name = "Prefix sums"
 lesson = "prefix-sum"
 [[module.topic]]
 name = "Suffix sums"
-lesson = ""
+lesson = "suffix-sum"
 [[module.topic]]
 name = "Kadane's algorithm"
 lesson = "kadane"
 [[module.topic]]
 name = "Matrix traversal"
-lesson = ""
+lesson = "matrix-walk"
 [[module.topic]]
 name = "Dutch National Flag algorithm"
-lesson = ""
+lesson = "dutch-flag"
 [[module.topic]]
 name = "String manipulation"
-lesson = ""
+lesson = "string-edit"
 [[module.topic]]
 name = "String matching"
-lesson = ""
+lesson = "string-match"
 [[module.topic]]
 name = "KMP algorithm"
-lesson = ""
+lesson = "kmp"
 
 [[module]]
 id = "hashing"
@@ -115,7 +115,7 @@ name = "Complement lookup"
 lesson = "two-sum"
 [[module.topic]]
 name = "Grouping patterns"
-lesson = ""
+lesson = "group-anagrams"
 
 [[module]]
 id = "searching"
@@ -137,16 +137,16 @@ name = "Upper bound"
 lesson = "bounds"
 [[module.topic]]
 name = "Binary search on answers"
-lesson = ""
+lesson = "bs-answer"
 [[module.topic]]
 name = "Rotated array searching"
-lesson = ""
+lesson = "rotated-search"
 [[module.topic]]
 name = "Matrix searching"
-lesson = ""
+lesson = "matrix-search"
 [[module.topic]]
 name = "Peak element searching"
-lesson = ""
+lesson = "peak-search"
 
 [[module]]
 id = "sorting"
@@ -171,22 +171,22 @@ name = "Quick sort"
 lesson = "quick-sort"
 [[module.topic]]
 name = "Heap sort"
-lesson = ""
+lesson = "heap-sort"
 [[module.topic]]
 name = "Counting sort"
-lesson = ""
+lesson = "counting-sort"
 [[module.topic]]
 name = "Radix sort"
-lesson = ""
+lesson = "radix-sort"
 [[module.topic]]
 name = "Bucket sort"
-lesson = ""
+lesson = "bucket-sort"
 [[module.topic]]
 name = "Stable and unstable sorting"
-lesson = ""
+lesson = "stable-sort"
 [[module.topic]]
 name = "In-place sorting"
-lesson = ""
+lesson = "in-place-sort"
 
 [[module]]
 id = "linked-lists"
@@ -196,34 +196,34 @@ blurb = "Values joined by references, and the pointer moves that rearrange them.
 needs = ["foundations"]
 [[module.topic]]
 name = "Singly linked lists"
-lesson = ""
+lesson = "ll-basics"
 [[module.topic]]
 name = "Doubly linked lists"
-lesson = ""
+lesson = "dll"
 [[module.topic]]
 name = "Circular linked lists"
-lesson = ""
+lesson = "circular-list"
 [[module.topic]]
 name = "Traversal"
-lesson = ""
+lesson = "ll-traverse"
 [[module.topic]]
 name = "Insertion and deletion"
-lesson = ""
+lesson = "ll-edit"
 [[module.topic]]
 name = "Linked list reversal"
 lesson = "linked-list"
 [[module.topic]]
 name = "Fast and slow pointers"
-lesson = ""
+lesson = "fast-slow"
 [[module.topic]]
 name = "Cycle detection"
-lesson = ""
+lesson = "cycle-detect"
 [[module.topic]]
 name = "Merging linked lists"
-lesson = ""
+lesson = "merge-ll"
 [[module.topic]]
 name = "Intersection detection"
-lesson = ""
+lesson = "ll-meet"
 
 [[module]]
 id = "stacks-queues"
@@ -233,28 +233,28 @@ blurb = "Last in first out, first in first out, and the patterns built on them."
 needs = ["arrays"]
 [[module.topic]]
 name = "Stack operations"
-lesson = ""
+lesson = "stack-ops"
 [[module.topic]]
 name = "Queue operations"
-lesson = ""
+lesson = "queue-ops"
 [[module.topic]]
 name = "Deques"
-lesson = ""
+lesson = "deque"
 [[module.topic]]
 name = "Circular queues"
-lesson = ""
+lesson = "circular-queue"
 [[module.topic]]
 name = "Monotonic stacks"
-lesson = ""
+lesson = "mono-stack"
 [[module.topic]]
 name = "Monotonic queues"
-lesson = ""
+lesson = "mono-queue"
 [[module.topic]]
 name = "Parentheses validation"
 lesson = "stack"
 [[module.topic]]
 name = "Expression evaluation"
-lesson = ""
+lesson = "expr-eval"
 
 [[module]]
 id = "trees"
@@ -264,37 +264,37 @@ blurb = "Branching data: traversals, search trees and tries."
 needs = ["foundations", "stacks-queues"]
 [[module.topic]]
 name = "Binary trees"
-lesson = ""
+lesson = "binary-tree"
 [[module.topic]]
 name = "Binary search trees"
-lesson = ""
+lesson = "bst"
 [[module.topic]]
 name = "Preorder traversal"
-lesson = ""
+lesson = "preorder"
 [[module.topic]]
 name = "Inorder traversal"
 lesson = "tree"
 [[module.topic]]
 name = "Postorder traversal"
-lesson = ""
+lesson = "postorder"
 [[module.topic]]
 name = "Level-order traversal"
-lesson = ""
+lesson = "level-order"
 [[module.topic]]
 name = "Tree height and depth"
-lesson = ""
+lesson = "tree-height"
 [[module.topic]]
 name = "Balanced trees"
-lesson = ""
+lesson = "balanced-tree"
 [[module.topic]]
 name = "Lowest common ancestor"
-lesson = ""
+lesson = "lca"
 [[module.topic]]
 name = "Tree serialization"
-lesson = ""
+lesson = "tree-serial"
 [[module.topic]]
 name = "Tries"
-lesson = ""
+lesson = "trie"
 
 [[module]]
 id = "heaps"
@@ -304,31 +304,31 @@ blurb = "Always know the smallest (or biggest) value, cheaply."
 needs = ["trees"]
 [[module.topic]]
 name = "Min heaps"
-lesson = ""
+lesson = "min-heap"
 [[module.topic]]
 name = "Max heaps"
-lesson = ""
+lesson = "max-heap"
 [[module.topic]]
 name = "Priority queues"
-lesson = ""
+lesson = "priority-queue"
 [[module.topic]]
 name = "Heapify"
-lesson = ""
+lesson = "heapify"
 [[module.topic]]
 name = "Heap insertion"
-lesson = ""
+lesson = "heap-insert"
 [[module.topic]]
 name = "Heap deletion"
-lesson = ""
+lesson = "heap-delete"
 [[module.topic]]
 name = "Top-K problems"
-lesson = ""
+lesson = "top-k"
 [[module.topic]]
 name = "K-way merging"
-lesson = ""
+lesson = "k-way-merge"
 [[module.topic]]
 name = "Running median"
-lesson = ""
+lesson = "running-median"
 
 [[module]]
 id = "graphs"
@@ -338,46 +338,46 @@ blurb = "Nodes and edges: exploring, ordering and finding the cheapest paths."
 needs = ["trees", "stacks-queues"]
 [[module.topic]]
 name = "Graph representations"
-lesson = ""
+lesson = "graph-rep"
 [[module.topic]]
 name = "Adjacency lists"
-lesson = ""
+lesson = "adj-lists"
 [[module.topic]]
 name = "Adjacency matrices"
-lesson = ""
+lesson = "adj-matrix"
 [[module.topic]]
 name = "Breadth-first search"
 lesson = "graph-bfs"
 [[module.topic]]
 name = "Depth-first search"
-lesson = ""
+lesson = "dfs"
 [[module.topic]]
 name = "Connected components"
-lesson = ""
+lesson = "components"
 [[module.topic]]
 name = "Cycle detection"
-lesson = ""
+lesson = "graph-cycle"
 [[module.topic]]
 name = "Topological sorting"
-lesson = ""
+lesson = "topo-sort"
 [[module.topic]]
 name = "Dijkstra's algorithm"
-lesson = ""
+lesson = "dijkstra"
 [[module.topic]]
 name = "Bellman-Ford algorithm"
-lesson = ""
+lesson = "bellman-ford"
 [[module.topic]]
 name = "Floyd-Warshall algorithm"
-lesson = ""
+lesson = "floyd-warshall"
 [[module.topic]]
 name = "Union-Find"
-lesson = ""
+lesson = "union-find"
 [[module.topic]]
 name = "Prim's algorithm"
-lesson = ""
+lesson = "prim"
 [[module.topic]]
 name = "Kruskal's algorithm"
-lesson = ""
+lesson = "kruskal"
 
 [[module]]
 id = "greedy"
@@ -387,22 +387,22 @@ blurb = "Take the best-looking step every time, and learn when that fails."
 needs = ["sorting"]
 [[module.topic]]
 name = "Greedy decision-making"
-lesson = ""
+lesson = "greedy-choice"
 [[module.topic]]
 name = "Interval scheduling"
-lesson = ""
+lesson = "interval-rooms"
 [[module.topic]]
 name = "Activity selection"
-lesson = ""
+lesson = "activity-sel"
 [[module.topic]]
 name = "Jump problems"
-lesson = ""
+lesson = "jump-game"
 [[module.topic]]
 name = "Fractional knapsack"
-lesson = ""
+lesson = "frac-knapsack"
 [[module.topic]]
 name = "Recognizing when greedy approaches fail"
-lesson = ""
+lesson = "greedy-fail"
 
 [[module]]
 id = "backtracking"
@@ -412,28 +412,28 @@ blurb = "Try a choice, go deeper, undo it, try the next."
 needs = ["foundations"]
 [[module.topic]]
 name = "Subsets"
-lesson = ""
+lesson = "subsets"
 [[module.topic]]
 name = "Permutations"
-lesson = ""
+lesson = "permutations"
 [[module.topic]]
 name = "Combinations"
-lesson = ""
+lesson = "combinations"
 [[module.topic]]
 name = "Combination sum"
-lesson = ""
+lesson = "combo-sum"
 [[module.topic]]
 name = "N-Queens"
-lesson = ""
+lesson = "n-queens"
 [[module.topic]]
 name = "Sudoku"
-lesson = ""
+lesson = "sudoku"
 [[module.topic]]
 name = "Word search"
-lesson = ""
+lesson = "word-search"
 [[module.topic]]
 name = "Decision tree exploration"
-lesson = ""
+lesson = "decision-tree"
 
 [[module]]
 id = "dp"
@@ -458,34 +458,34 @@ name = "Fibonacci"
 lesson = "fib-memo"
 [[module.topic]]
 name = "Climbing stairs"
-lesson = ""
+lesson = "climb-stairs"
 [[module.topic]]
 name = "House robber"
-lesson = ""
+lesson = "house-robber"
 [[module.topic]]
 name = "Coin change"
 lesson = "dp-coins"
 [[module.topic]]
 name = "Knapsack"
-lesson = ""
+lesson = "knapsack"
 [[module.topic]]
 name = "Longest common subsequence"
-lesson = ""
+lesson = "lcs"
 [[module.topic]]
 name = "Longest increasing subsequence"
-lesson = ""
+lesson = "lis"
 [[module.topic]]
 name = "Edit distance"
-lesson = ""
+lesson = "edit-distance"
 [[module.topic]]
 name = "Grid-based dynamic programming"
-lesson = ""
+lesson = "grid-dp"
 [[module.topic]]
 name = "State transitions"
-lesson = ""
+lesson = "state-machine"
 [[module.topic]]
 name = "Space optimization"
-lesson = ""
+lesson = "space-opt"
 
 [[module]]
 id = "bits-math"
@@ -495,40 +495,40 @@ blurb = "Working with the 0s and 1s directly, and the number theory interviews a
 needs = ["foundations"]
 [[module.topic]]
 name = "AND"
-lesson = ""
+lesson = "bit-and"
 [[module.topic]]
 name = "OR"
-lesson = ""
+lesson = "bit-or"
 [[module.topic]]
 name = "XOR"
-lesson = ""
+lesson = "bit-xor"
 [[module.topic]]
 name = "NOT"
-lesson = ""
+lesson = "bit-not"
 [[module.topic]]
 name = "Left and right shifts"
-lesson = ""
+lesson = "bit-shift"
 [[module.topic]]
 name = "Counting set bits"
-lesson = ""
+lesson = "count-bits"
 [[module.topic]]
 name = "Powers of two"
-lesson = ""
+lesson = "pow-two"
 [[module.topic]]
 name = "Bit masks"
-lesson = ""
+lesson = "bitmask"
 [[module.topic]]
 name = "Finding unique elements"
-lesson = ""
+lesson = "xor-unique"
 [[module.topic]]
 name = "GCD and LCM"
-lesson = ""
+lesson = "gcd-lcm"
 [[module.topic]]
 name = "Prime numbers"
-lesson = ""
+lesson = "primes"
 [[module.topic]]
 name = "Sieve of Eratosthenes"
-lesson = ""
+lesson = "sieve"
 [[module.topic]]
 name = "Modular arithmetic"
-lesson = ""
+lesson = "mod-arith"
