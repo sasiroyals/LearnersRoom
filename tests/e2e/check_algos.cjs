@@ -60,6 +60,22 @@ const path = require('path');
   await page.click('#dsp-player [data-a="edit"]');
   await page.fill('#dsp-player .al-form input[name="start"]', 'Z'); await page.click('#dsp-player .al-form button[type="submit"]');
   if (await page.isHidden('#dsp-player .al-err')) report.bad.push('graph-bfs: a start that is not in the graph was accepted');
+  /* the sorting race: every lane must end sorted, its work must equal the counters of a fresh trace, and the
+     finishing order must follow the work */
+  for (const kind of ['random', 'reversed', 'sorted']) {
+    await page.evaluate(h => { location.hash = h; }, '#/dsa/play/sorts');
+    await page.waitForSelector('.sr-lane');
+    await page.click(`.sr [data-kind="${kind}"]`); await page.click('.sr [data-sp="4"]'); await page.click('#sr-go');
+    await page.waitForFunction(() => window.LR_SORTRACE.state.lanes.every(L => L.place), null, { timeout: 120000 });
+    const r = await page.evaluate(() => { const R = window.LR_SORTRACE, sr = R.state;
+      return sr.lanes.map(L => { const fresh = window.LR_ALGO.trace(L.A, { nums: [...sr.nums] }), last = fresh.steps[fresh.steps.length - 1];
+        return { id: L.id, total: L.total, fresh: R.work(last.c), place: L.place, out: L.run.out, want: '[' + [...sr.nums].sort((a, b) => a - b).join(', ') + ']' }; }); });
+    for (const x of r) {
+      if (x.out !== x.want) report.bad.push(`sorting race ${kind}: ${x.id} printed ${x.out}, not ${x.want}`);
+      if (x.total !== x.fresh) report.bad.push(`sorting race ${kind}: ${x.id} shows ${x.total} work but its trace counts ${x.fresh}`);
+    }
+    for (const x of r) for (const y of r) if (x.total < y.total && x.place > y.place) report.bad.push(`sorting race ${kind}: ${x.id} did less work than ${y.id} but finished later`);
+  }
   if (errors.length) report.bad.push(...errors.map(e => 'page error: ' + e));
   await browser.close();
   console.log(`Algorithms: ${report.n} visualizers, ${report.runs} Python runs matched, ${report.steps} steps drawn`);

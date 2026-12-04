@@ -15,15 +15,16 @@ const DSP_RACES = [
   {a:'pair-brute', b:'two-sum', title:'Every pair vs a hash map', sizes:[10, 100, 1000, 10000],
    why:'Checking every pair costs up to n(n − 1)/2 comparisons. The hash map does one lookup per number, about n in total, by remembering what it has seen. It pays for that speed with O(n) memory.'},
 ];
-const dsp = { mode:'one', sim:'binary-search', race:0, n:1, kind:'random', guess:null, res:null, small:null, route(){ return dsp.mode==='race' ? '/race' : dsp.sim ? '/' + dsp.sim : ''; } };
+const dsp = { mode:'one', sim:'binary-search', race:0, n:1, kind:'random', guess:null, res:null, small:null, route(){ return dsp.mode==='race' ? '/race' : dsp.mode==='sorts' ? '/sorts' : dsp.sim ? '/' + dsp.sim : ''; } };
 ds.race = [];
-function dspOpen(p){ if(p[0]==='race'){ dsp.mode = 'race'; } else if(p[0] && alFind(p[0])){ dsp.mode = 'one'; dsp.sim = p[0]; } else dsp.mode = 'one'; }
+function dspOpen(p){ if(p[0]==='race'){ dsp.mode = 'race'; } else if(p[0]==='sorts'){ dsp.mode = 'sorts'; } else if(p[0] && alFind(p[0])){ dsp.mode = 'one'; dsp.sim = p[0]; } else dsp.mode = 'one'; }
 function dspRender(root){
   if(!root) return;
-  root.innerHTML = `<div class="dsp"><div class="seg dsp-modes" role="radiogroup" aria-label="Playground mode">${[['one', 'Experiment'], ['race', 'Algorithm race']].map(([k, t])=> `<button type="button" role="radio" data-m="${k}" aria-checked="${dsp.mode===k}">${t}</button>`).join('')}</div><div id="dsp-body"></div></div>`;
+  root.innerHTML = `<div class="dsp"><div class="seg dsp-modes" role="radiogroup" aria-label="Playground mode">${[['one', 'Experiment'], ['race', 'Algorithm race'], ['sorts', 'Sorting race']].map(([k, t])=> `<button type="button" role="radio" data-m="${k}" aria-checked="${dsp.mode===k}">${t}</button>`).join('')}</div><div id="dsp-body"></div></div>`;
   root.querySelectorAll('[data-m]').forEach(b=> b.onclick = ()=>{ dsp.mode = b.dataset.m; dsStop(); dspRender(root); routeSync(); });
   const body = root.querySelector('#dsp-body');
   if(dsp.mode==='race') return dspRace(body);
+  if(dsp.mode==='sorts') return srRender(body);
   const groups = [...new Set(ALGOS.map(a=> a.group))];
   body.innerHTML = `<div class="dsp-one"><nav class="dsp-list" aria-label="Simulations">${groups.map(g=> `<p class="dsp-g">${esc(g)}</p>` + ALGOS.filter(a=> a.group===g).map(a=> `<button type="button" class="dsp-it${a.id===dsp.sim ? ' on' : ''}" data-sim="${a.id}" ${a.id===dsp.sim ? 'aria-current="true"' : ''}><span>${esc(a.title)}</span><code>${esc(a.time)}</code></button>`).join('')).join('')}</nav>
     <div class="dsp-main"><header class="dsp-h"><h2>${esc(alFind(dsp.sim).title)}</h2><p>${esc(alFind(dsp.sim).blurb)}</p></header><div id="dsp-player"></div>

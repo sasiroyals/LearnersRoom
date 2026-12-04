@@ -69,7 +69,9 @@ const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P 
    With reduced motion the picture simply changes. */
 const dsReduce = ()=> window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DS_EASE = 'cubic-bezier(.22,1,.36,1)';
-function dsMorph(el, html){
+function dsMorph(el, html, ms){
+  /* ms: how long items glide (default 620); a fast caller such as the sorting race passes a shorter time */
+  ms = ms || 620;
   if(dsReduce()){ el.innerHTML = html; scWatch(el); return; }
   const old = {}, ptr = {}, val = [], first = !el.firstElementChild;
   el.querySelectorAll('[data-k]').forEach(n=>{ old[n.dataset.k] = n.getBoundingClientRect(); });
@@ -87,7 +89,7 @@ function dsMorph(el, html){
       : [{transform:`translate(${dx}px, ${dy}px)`}, {transform:'none'}], {duration:ms, easing:h ? 'cubic-bezier(.45,0,.25,1)' : DS_EASE}); return true; };
   el.querySelectorAll('[data-k]').forEach(n=>{
     const r0 = old[n.dataset.k];
-    if(r0) glide(n, r0, 620, true);
+    if(r0) glide(n, r0, ms, true);
     else n.animate([{opacity:0, transform:'translateY(10px) scale(.92)'}, {opacity:1, transform:'none'}], {duration:300, easing:DS_EASE});
   });
   const seen = {};
@@ -269,7 +271,7 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ---------- the page ---------- */
-function dsStop(){ [ds.player, ds.mini, ...(ds.race || [])].forEach(P=>{ if(P && P.kill) P.kill(); }); ds.player = ds.mini = null; }
+function dsStop(){ if(typeof srStop==='function') srStop(); [ds.player, ds.mini, ...(ds.race || [])].forEach(P=>{ if(P && P.kill) P.kill(); }); ds.player = ds.mini = null; }
 function dsTabs(){
   return `<nav class="ds-tabs" role="tablist" aria-label="DSA sections">${[['learn', 'All Algorithms', DS_ICON.learn], ['150', 'Important 150', DS_ICON.code], ['play', 'Algorithm Playground', DS_ICON.flask]].map(([k, t, i])=>
     `<button type="button" role="tab" class="ds-tab" data-tab="${k}" aria-selected="${ds.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>`;
@@ -485,11 +487,12 @@ const DS_CHAPTER = {
       <section class="ds-card ds-q1">${n(1, 'The problem')}<p class="ds-lead">${esc(L.problem)}</p></section>
       <section class="ds-card">${n(2, 'What most people try first')}${dsP2(L.natural)}${L.naive && !lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.naive}">${DS_ICON.play}Watch it in the simulation</button>` : ''}</section>
       <section class="ds-card ds-limit">${n(3, 'Where it breaks')}${dsP2(L.limit)}${L.naive ? '<div id="ds-grow"></div>' : ''}</section>
-      <section class="ds-card">${n(4, 'The better idea')}${dsP2(L.idea)}${!lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.sims[0]}">${DS_ICON.play}Watch ${esc(alFind(L.sims[0]).title)}</button>` : ''}</section>
+      <section class="ds-card">${n(4, 'The better idea')}${dsP2(L.idea)}${!lab ? `<button type="button" class="link-btn inline ds-watch" data-show="${L.sims[0]}">${DS_ICON.play}Watch ${esc(alFind(L.sims[0]).title)}</button>` : ''}${typeof SR_SORTS!=='undefined' && L.sims.some(x=> SR_SORTS.includes(x)) ? `<button type="button" class="link-btn inline ds-watch" data-race="1">${DS_ICON.play}Race it against the other sorts</button>` : ''}</section>
       ${L.why ? `<section class="ds-card">${n(5, 'What to watch for')}<p class="ds-note">The card above explains each of these the moment it happens.</p><dl class="ds-moves">${Object.entries(L.why).map(([t, w])=> `<div><dt><code>${esc(dsMoveName(L, t))}</code></dt><dd>${esc(w)}</dd></div>`).join('')}</dl></section>` : ''}
       <section class="ds-card">${n(L.why ? 6 : 5, 'You will be able to')}<ul class="ds-goals">${L.goals.map(g=> `<li>${esc(g)}</li>`).join('')}</ul></section></div>`;
     if(L.naive) dsGrowth(el.querySelector('#ds-grow'), [L.naive, L.sims[0]]);
     el.querySelectorAll('[data-show]').forEach(b=> b.onclick = ()=> dsShow(L, b.dataset.show));
+    el.querySelectorAll('[data-race]').forEach(b=> b.onclick = ()=>{ location.hash = '#/dsa/play/sorts'; });
   },
   cost(L, el){
     const lab = DS_LABS[L.sims[0]];
