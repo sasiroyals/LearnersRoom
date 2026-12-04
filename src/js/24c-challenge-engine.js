@@ -87,6 +87,12 @@ function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach((
    (hot key share, write fan-out, scatter reads; see RigModel.solve) */
 function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter}; }
 
+/* a consumer whose every database is down takes no jobs (RigModel.solve, queue branch), so it drains nothing */
+function chPaused(D, c){
+  const st = D.edges.filter(([a])=> a===c.id).map(([, b])=> D.nodes.find(n=> n.id===b)).filter(n=> n && (n.kind==='sql' || n.kind==='nosql'));
+  return st.length > 0 && st.every(n=> (n.down || 0) >= (n.n || 1));
+}
+
 function chClone(design){ return {nodes:design.nodes.map(n=> Object.assign({}, n)), edges:design.edges.map(e=> [...e])}; }
 
 /* run one scenario; returns the per-second timeline and the aggregates the checks read */
@@ -106,7 +112,7 @@ function chRun(design, T, scen){
     D.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(qn=>{
       const r = M.node[qn.id];
       const cap = D.edges.filter(e=> e[0]===qn.id).map(e=> D.nodes.find(n=> n.id===e[1])).filter(Boolean)
-        .reduce((s, c)=> s + (c.cap || RIG_KINDS[c.kind].cap)*Math.max(0, (c.n || 1) - (c.down || 0)), 0);
+        .reduce((s, c)=> s + (chPaused(D, c) ? 0 : (c.cap || RIG_KINDS[c.kind].cap)*Math.max(0, (c.n || 1) - (c.down || 0))), 0);
       q[qn.id] = r.held || 0;
       depth += q[qn.id]; drain += Math.max(0, cap - r.served);
       r.depth = q[qn.id]; r.drain = cap;

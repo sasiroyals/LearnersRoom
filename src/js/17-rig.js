@@ -142,7 +142,9 @@ const RigModel = {
         /* consumers pull at their own pace: they take at most what they can serve, shared by capacity, and the rest
            waits in the queue (r.held) instead of failing. `backlog` (jobs already waiting) lets a caller that steps
            through time drain an existing pile. The backlog itself is a time effect owned by that caller. */
-        const capOf = c=> info(c).cap, capC = ch.reduce((s, c)=> s + capOf(c), 0);
+        /* a consumer whose every database is down stops taking jobs (it would only fail them), so they wait here */
+        const storeDown = c=>{ const st = kids[c].filter(x=> N[x].kind==='sql' || N[x].kind==='nosql'); return st.length > 0 && st.every(x=> info(x).inst===0); };
+        const capOf = c=> storeDown(c) ? 0 : info(c).cap, capC = ch.reduce((s, c)=> s + capOf(c), 0);
         const want = r.served + (I.n.backlog || 0), fwd = Math.min(want, capC);
         const fr = r.served ? servedR/r.served : 0;
         r.held = want - fwd;
