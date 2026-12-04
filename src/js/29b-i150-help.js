@@ -68,6 +68,8 @@ async function ihRun(p, host){
   try{ Ra = await ask(p.help.brute); if(!host.isConnected || tok!==ih.tok) return; Rb = await ask(p.py); }
   catch(e){ A.innerHTML = B.innerHTML = `<p class="iw-wait bad">${esc(e.message)}</p>`; return; }
   if(!host.isConnected || tok!==ih.tok) return;
+  const stop = /^Stopped after/;
+  if(Ra.err && stop.test(Ra.err)) Ra.err = Ra.err.replace(/:.*$/, '. On this input the brute force needs far more work than that, which is the problem described above, so it was stopped.');
   Ra.args = Rb.args = args; Ra.expect = Rb.expect = expect; Ra.src = Rb.src = 'ref';
   ihKill();
   ih.P = [iwPlay(p, A, Ra, p.help.brute, {compact:1, own:1, name:'Brute force'}), iwPlay(p, B, Rb, p.py, {compact:1, own:1, name:'The solution'})];
@@ -85,11 +87,12 @@ async function ihGrow(p, el){
   catch(e){ el.innerHTML = head + `<p class="bad">${esc(e.message)}</p>`; return; }
   if(!el.isConnected) return;
   if(Ma.limit || Mb.limit || Ma.load || Mb.load){ el.innerHTML = head + '<p class="bad">Counting took too long or the code did not load, so there is nothing to compare.</p>'; return; }
-  const rows = Ma.rows.map((r, i)=> ({i, n:r.n, a:r.lines, b:Mb.rows[i].lines, okA:r.ok!==false && !r.err, okB:Mb.rows[i].ok!==false && !Mb.rows[i].err})).sort((x, y)=> x.n - y.n || x.a - y.a);
+  const rows = Ma.rows.map((r, i)=> ({i, n:r.n, a:r.lines, b:Mb.rows[i].lines, stopA:r.err==='did not finish', okA:r.ok!==false && !r.err, okB:Mb.rows[i].ok!==false && !Mb.rows[i].err})).sort((x, y)=> x.n - y.n || x.a - y.a);
+  const stopped = rows.filter(r=> r.stopA);
   const max = Math.max(1, ...rows.map(r=> Math.max(r.a, r.b)));
   const bar = (v, k)=> `<span class="ih-bar ${k}"><i style="width:${Math.max(.6, 100*v/max).toFixed(1)}%"></i></span>`;
-  el.innerHTML = head + `<p>Lines of code run on each test, smallest input first. Both programs give the right answer on every test${rows.every(r=> r.okA && r.okB) ? '' : ' except where marked'}; what changes is how much work they do.</p>
-    <table class="iw-tab ih-tab"><thead><tr><th>Test</th><th>n${p.spec.size ? ' = ' + esc(p.spec.size.replace(/\*/g, '×')) : ''}</th><th>Brute force</th><th>Solution</th></tr></thead><tbody>${rows.map(r=> `<tr><td>${r.i + 1}</td><td class="tnum">${r.n.toLocaleString('en-US')}</td><td>${bar(r.a, 'a')}<span class="tnum">${r.a.toLocaleString('en-US')}</span>${r.okA ? '' : ' <span class="bad">wrong</span>'}</td><td>${bar(r.b, 'b')}<span class="tnum">${r.b.toLocaleString('en-US')}</span>${r.okB ? '' : ' <span class="bad">wrong</span>'}</td></tr>`).join('')}</tbody></table>
+  el.innerHTML = head + `<p>Lines of code run on each test, smallest input first. ${stopped.length ? `On test${stopped.length > 1 ? 's' : ''} ${stopped.map(r=> r.i + 1).join(' and ')} the brute force was stopped after ${stopped[0].a.toLocaleString('en-US')} lines: it would need far more. ` : ''}${rows.every(r=> r.okB) && rows.every(r=> r.okA || r.stopA) ? `Every answer that finished is right` : 'Wrong answers are marked'}; what changes is how much work they do.</p>
+    <table class="iw-tab ih-tab"><thead><tr><th>Test</th><th>n${p.spec.size ? ' = ' + esc(p.spec.size.replace(/\*/g, '×')) : ''}</th><th>Brute force</th><th>Solution</th></tr></thead><tbody>${rows.map(r=> `<tr><td>${r.i + 1}</td><td class="tnum">${r.n.toLocaleString('en-US')}</td><td>${bar(r.a, 'a')}<span class="tnum">${r.a.toLocaleString('en-US')}${r.stopA ? '+' : ''}</span>${r.stopA ? ' <span class="bad">stopped</span>' : r.okA ? '' : ' <span class="bad">wrong</span>'}</td><td>${bar(r.b, 'b')}<span class="tnum">${r.b.toLocaleString('en-US')}</span>${r.okB ? '' : ' <span class="bad">wrong</span>'}</td></tr>`).join('')}</tbody></table>
     <p class="ds-note">Counted in your browser while each program ran. These are lines run, not seconds: they show how the work grows with n, which is what ${esc(p.help.brute_time)} and ${esc(p.time)} describe. The tests are small, so the gap here is the start of the curve, not its end.</p>`;
 }
 window.LR_I150.help = { state: ih, measure:(p, code)=> ivAsk({type:'measure', code, spec: JSON.stringify(p.spec), tests: JSON.stringify(p.tests)}, IW_MEASURE_MS) };

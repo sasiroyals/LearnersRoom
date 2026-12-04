@@ -110,6 +110,7 @@ def check_python(problems):
     return bad
 
 
+# help.slow (optional): tests the brute force is too slow to finish, so the page shows it stopped there
 HELP_FIELDS = {"brute": str, "brute_time": str, "limit": str, "time_why": list, "space_why": list}
 
 
@@ -130,14 +131,24 @@ def check_help(problems):
             continue
         if h["brute"].strip() == p["py"].strip():
             bad.append(f"{p['id']}: help.brute is the reference solution itself")
-        res = harness.run(h["brute"], spec(p), p["tests"])
+        slow = h.get("slow", [])
+        if not isinstance(slow, list) or not all(isinstance(i, int) and 0 <= i < len(p["tests"]) for i in slow):
+            bad.append(f"{p['id']}: help.slow must list test numbers, counted from 0")
+            continue
+        fast = [t for i, t in enumerate(p["tests"]) if i not in slow]
+        res = harness.run(h["brute"], spec(p), fast)
         if res.get("load"):
             bad.append(f"{p['id']}: help.brute does not load: {res['load']}")
             continue
-        for t, r in zip(p["tests"], res["results"]):
+        for t, r in zip(fast, res["results"]):
             if not r["ok"]:
                 bad.append(f"{p['id']}: help.brute fails {t}: {r.get('err') or 'got ' + r['got']}")
-        for t in p["tests"]:
+        # a test listed in help.slow is one the brute force cannot finish: the page shows it being stopped
+        rows = harness.measure(h["brute"], spec(p), p["tests"])["rows"]
+        for i in slow:
+            if rows[i].get("err") != "did not finish":
+                bad.append(f"{p['id']}: help.slow lists test {i}, but the brute force finishes it ({rows[i]})")
+        for t in fast:
             args, want = harness.split_test(t)
             tr = harness.trace(h["brute"], spec(p), args, want)
             if tr.get("err") or not tr.get("ok"):

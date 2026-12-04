@@ -42,7 +42,8 @@ const ONLY = process.argv.slice(2);
       out.n++;
       if (!p.help) { out.missing.push(p.id); continue; }
       const a = await window.LR_I150.help.measure(p, p.help.brute), b = await window.LR_I150.help.measure(p, p.py);
-      if (a.load || a.limit || !a.rows || a.rows.some(r => r.err || r.ok !== true)) { out.wrong.push(`${p.id}: ${a.load || (a.limit ? 'time limit' : JSON.stringify((a.rows || []).find(r => r.err || r.ok !== true)))}`); continue; }
+      const slow = p.help.slow || [];
+      if (a.load || a.limit || !a.rows || a.rows.some((r, i) => slow.includes(i) ? r.err !== 'did not finish' : (r.err || r.ok !== true))) { out.wrong.push(`${p.id}: ${a.load || (a.limit ? 'time limit' : JSON.stringify((a.rows || []).find((r, i) => !slow.includes(i) && (r.err || r.ok !== true))))}`); continue; }
       const big = (rows) => rows.reduce((m, r) => r.n > m.n ? r : m, rows[0]);
       if (big(a.rows).lines >= big(b.rows).lines) out.slower++;
     }

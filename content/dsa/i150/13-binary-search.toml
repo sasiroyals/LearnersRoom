@@ -49,6 +49,19 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n)"
+limit = "Scanning from the left reads values one by one until it reaches one ≥ target. For 10⁴ values that can be 10⁴ reads, where halving the range needs about 14."
+brute = '''
+def where_it_goes(nums, target):
+    for i in range(len(nums)):
+        if nums[i] >= target:
+            return i
+    return len(nums)
+'''
+time_why = ["Each step halves the range lo..hi.", "Starting from n, the range is empty after about log₂ n halvings.", "Each step is one comparison: O(log n)."]
+space_why = ["lo, hi and mid: O(1)."]
+
 [[problem]]
 id = "first-and-last"
 title = "First and last copy"
@@ -108,6 +121,22 @@ java = '''
         return lo;
     }
 '''
+
+[problem.help]
+brute_time = "O(n)"
+limit = "Scanning for the first and last copy reads the list from both ends. With 10⁵ values that can be 10⁵ reads; two binary searches need about 34."
+brute = '''
+def first_and_last(nums, target):
+    first = last = -1
+    for i in range(len(nums)):
+        if nums[i] == target:
+            if first == -1:
+                first = i
+            last = i
+    return [first, last]
+'''
+time_why = ["bound halves the range each step: about log₂ n steps.", "It runs twice, once for the first copy and once past the last.", "2 × O(log n) = O(log n)."]
+space_why = ["lo, hi and mid: O(1)."]
 
 [[problem]]
 id = "turned-list-search"
@@ -170,6 +199,19 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n)"
+limit = "Scanning the whole list ignores that each half of it is sorted. For 5,000 values that is up to 5,000 reads, against about 13 halvings."
+brute = '''
+def turned_list_search(nums, target):
+    for i in range(len(nums)):
+        if nums[i] == target:
+            return i
+    return -1
+'''
+time_why = ["At every step one of the two halves is sorted, and one comparison tells whether target is in it.", "The other half is dropped, so the range halves each step.", "So O(log n)."]
+space_why = ["lo, hi and mid: O(1)."]
+
 [[problem]]
 id = "turned-list-minimum"
 title = "The smallest in a turned list"
@@ -216,6 +258,20 @@ java = '''
         return nums[lo];
     }
 '''
+
+[problem.help]
+brute_time = "O(n)"
+limit = "Reading every value finds the smallest, but ignores the order. The turning point can be found by comparing the middle with the right end and dropping half each time."
+brute = '''
+def turned_list_minimum(nums):
+    low = nums[0]
+    for x in nums:
+        if x < low:
+            low = x
+    return low
+'''
+time_why = ["Each step compares nums[mid] with nums[hi] and keeps the half holding the turn.", "The range halves each step.", "So O(log n)."]
+space_why = ["lo, hi and mid: O(1)."]
 
 [[problem]]
 id = "whole-square-root"
@@ -265,6 +321,19 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(√x)"
+limit = "Trying r = 0, 1, 2, … stops at √x, which is about 46,000 tries for the largest x allowed. Binary search over 0..x needs about 31."
+brute = '''
+def whole_square_root(x):
+    r = 0
+    while (r + 1) * (r + 1) <= x:
+        r += 1
+    return r
+'''
+time_why = ["The range lo..hi starts at 0..x.", "Each step halves it, so about log₂ x steps.", "Each step is one multiplication and one comparison: O(log x)."]
+space_why = ["lo, hi and mid: O(1)."]
+
 [[problem]]
 id = "mountain-top"
 title = "The top of the mountain"
@@ -310,6 +379,20 @@ java = '''
         return lo;
     }
 '''
+
+[problem.help]
+brute_time = "O(n)"
+limit = "Reading every height finds the peak, but the slope at any point already says which side the peak is on: rising means it is to the right."
+brute = '''
+def mountain_top(heights):
+    top = 0
+    for i in range(len(heights)):
+        if heights[i] > heights[top]:
+            top = i
+    return top
+'''
+time_why = ["Each step compares heights[mid] with heights[mid + 1] and keeps the side with the peak.", "The range halves each step.", "So O(log n)."]
+space_why = ["lo, hi and mid: O(1)."]
 
 [[problem]]
 id = "slowest-reading-speed"
@@ -361,6 +444,24 @@ java = '''
         return lo;
     }
 '''
+
+[problem.help]
+brute_time = "O(n · max pages)"
+limit = "Trying speeds 1, 2, 3, … until one fits can take up to max(pages) tries, 10⁹ at the limit, each adding up the hours for all n books. Test 5 needs 500 million tries, so the brute force is stopped there; halving the range of speeds needs about 30."
+slow = [4]
+brute = '''
+def slowest_reading_speed(pages, h):
+    k = 1
+    while True:
+        hours = 0
+        for p in pages:
+            hours += (p + k - 1) // k
+        if hours <= h:
+            return k
+        k += 1
+'''
+time_why = ["The speeds 1..max(pages) are searched by halving: about log₂(max pages) steps.", "Each step adds up the hours for all n books: O(n).", "So O(n log(max pages))."]
+space_why = ["lo, hi, mid and hours: O(1)."]
 
 [[problem]]
 id = "middle-of-two"
@@ -427,3 +528,24 @@ java = '''
         }
     }
 '''
+
+[problem.help]
+brute_time = "O(m + n) time and memory"
+limit = "Merging both lists into one and picking the middle is simple, but reads and stores all m + n numbers. Only the split point in the shorter list has to be found."
+brute = '''
+def middle_of_two(a, b):
+    merged, i, j = [], 0, 0
+    while i < len(a) or j < len(b):
+        if j == len(b) or (i < len(a) and a[i] <= b[j]):
+            merged.append(a[i])
+            i += 1
+        else:
+            merged.append(b[j])
+            j += 1
+    total = len(merged)
+    if total % 2:
+        return float(merged[total // 2])
+    return (merged[total // 2 - 1] + merged[total // 2]) / 2
+'''
+time_why = ["The binary search runs over the cut positions 0..m of the shorter list.", "Each step halves that range: about log₂(min(m, n)) steps.", "Each step is four reads and two comparisons: O(log(min(m, n)))."]
+space_why = ["A few indexes and four border values: O(1)."]
