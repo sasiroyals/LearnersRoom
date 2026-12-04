@@ -34,10 +34,11 @@ const BD_SCENARIOS = {
     at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
     end(B){ B.nodes.forEach(n=> n.down = 0); }},
 };
-const bd = { R:null, sel:null, connect:false, B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
+const bd = { R:null, sel:null, esel:null, link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
 function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
 function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
-function bdSave(){ const B = bd.B; store.set('lr.build', JSON.stringify({nodes:B.nodes.map(n=>{ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; return c; }), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
+function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; return c; }
+function bdSave(){ const B = bd.B; store.set('lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
 function bdStop(){ clearInterval(bd.timer); bd.timer = 0; if(bd.R) Rig.stop(bd.R); bd.R = null; }
 
 /* ---------- the model, over time ---------- */
@@ -72,12 +73,12 @@ function renderBuild(){
   if(!bd.B){ bd.B = bdLoad() || bdPreset('starter'); if(bd.B.reads==null) bd.B.reads = .9; }
   bd.B.rpsBase = bd.B.rpsBase || bd.B.rps;
   box.innerHTML = `<div class="bd-in"><header class="bd-head"><div><p class="al-eye">System design</p><h1>Architecture playground</h1>
-      <p class="bd-lede">Build a system, then send it traffic. Click a part to size it; connect parts to route requests; run a scenario to see what breaks.</p></div>
+      <p class="bd-lede">Build a system, then send it traffic. Drag from the dots on a part to another part to route its requests there. Click a part to size it, then run a scenario to see what breaks.</p></div>
       <div class="bd-presets"><label for="bd-preset">Start from</label><select id="bd-preset">${Object.entries(BD_PRESETS).map(([k, P])=> `<option value="${k}">${esc(P.name)}</option>`).join('')}</select><button type="button" class="btn sm" id="bd-load">Load</button></div></header>
     <div class="bd-grid">
       <aside class="bd-pal" aria-label="Parts"><h2>Add a part</h2><div class="bd-pal-in">${BD_PALETTE.map(k=> `<button type="button" class="bd-part" data-add="${k}" draggable="true" title="${esc(RIG_KINDS[k].help)}"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${RIG_KINDS[k].tint}" class="bd-glyph rig-n">${RIG_GLYPH[k]}</svg><span>${esc(RIG_KINDS[k].name)}</span></button>`).join('')}</div></aside>
       <section class="bd-stage" aria-label="Your design">
-        <div class="bd-tool"><button type="button" class="btn sm" id="bd-connect" aria-pressed="false">Connect</button><span class="bd-hint" id="bd-hint">Drag parts to move them. Select one and press Connect, then click where its requests go.</span></div>
+        <div class="bd-tool"><div class="bd-ur" role="group" aria-label="History"><button type="button" class="bd-ib" id="bd-undo" aria-label="Undo" title="Undo (Ctrl Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button><button type="button" class="bd-ib" id="bd-redo" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button></div><span class="bd-hint" id="bd-hint"></span></div>
         <div class="bd-rig" id="bd-rig"></div>
         <div class="bd-traffic" id="bd-traffic"></div>
       </section>
@@ -90,8 +91,8 @@ function renderBuild(){
       <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
     </section></div>`;
   bdMount(); bdControls(); bdSide(); bdTick();
-  $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bd.B = bdPreset(k); bd.B.rpsBase = bd.B.rps; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
-  $('#bd-connect').onclick = ()=>{ if(!bd.sel){ toast('Select the part the requests come from first.'); return; } bd.connect = !bd.connect; bdConnectUI(); };
+  $('#bd-load').onclick = ()=>{ const k = $('#bd-preset').value; bdCommit(); const P = bdPreset(k); bd.B.nodes = P.nodes; bd.B.edges = P.edges; bd.B.rps = P.rps; bd.B.reads = P.reads; bd.B.rpsBase = P.rps; bd.esel = null; bd.sel = null; bd.scen = null; bd.hist = []; bdSave(); renderBuild(); };
+  bdEditBind();
   $('#bd-review').onclick = ()=> bdReview();
   box.querySelectorAll('[data-add]').forEach(b=>{
     b.onclick = ()=> bdAdd(b.dataset.add);
@@ -106,11 +107,12 @@ function bdMount(){
   const B = bd.B;
   if(bd.R) Rig.stop(bd.R);
   bd.R = Rig.mount($('#bd-rig'), {id:'bd', w:BD_W, h:BD_H, label:'Your design', nodes:B.nodes, edges:B.edges, editing:true, fullEl:$('#build .bd-stage'), onNode:(id)=> bdPick(id)});
-  bdDragBind();
-  bdMarkSel();
+  bdDecorate(); bdDragBind(); bdMarkSel();
   if(bd.M) Rig.paint(bd.R, bd.M);
 }
-function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel)); }
+/* redraw after the layout changed: the Rig redraws parts and wires, then the editor adds its handles back */
+function bdRedraw(){ const R = bd.R; if(!R) return; R.o.nodes = bd.B.nodes; R.o.edges = bd.B.edges; if(R.hover && !bd.B.nodes.some(n=> n.id===R.hover)) Rig.tipHide(R); Rig.draw(R); bdDecorate(); bdDragBind(); bdMarkSel(); }
+function bdMarkSel(){ if(!bd.R) return; bd.R.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===bd.sel)); bdEdgeMark(); }
 function bdDragBind(){
   const R = bd.R;
   R.gN.querySelectorAll('.rig-n').forEach(g=>{
@@ -123,41 +125,34 @@ function bdDragBind(){
     g.addEventListener('pointermove', e=>{
       const D = bd.drag; if(!D || D.g!==g) return;
       if(!D.moved && Math.abs(e.clientX - D.x0) + Math.abs(e.clientY - D.y0) < 5) return;
-      D.moved = true; Rig.tipHide(R);
+      if(!D.moved) bdCommit();
+      D.moved = true; Rig.tipHide(R); bdMenuClose();
       const p = Rig.toSvg(R, e.clientX, e.clientY);
       D.n.x = Math.round(Math.max(40, Math.min(BD_W - 40, p.x - D.dx))); D.n.y = Math.round(Math.max(40, Math.min(BD_H - 70, p.y - D.dy)));
       g.setAttribute('transform', `translate(${D.n.x},${D.n.y})`);
       Object.entries(R.wires).forEach(([k, w])=>{ const [a, b] = k.split('>'); if(a===D.n.id || b===D.n.id){ const d = Rig.path(R.byId[a], R.byId[b]); w.querySelectorAll('path').forEach(pp=> pp.setAttribute('d', d)); } });
     });
-    g.addEventListener('pointerup', ()=>{ const D = bd.drag; bd.drag = null; if(D && D.moved){ R.moved = true; setTimeout(()=> R.moved = false, 0); bdSave(); Rig.draw(R); bdDragBind(); bdMarkSel(); } });
+    g.addEventListener('pointerup', ()=>{ const D = bd.drag; bd.drag = null; if(D && D.moved){ R.moved = true; setTimeout(()=> R.moved = false, 0); bdSave(); bdRedraw(); } });
     g.addEventListener('keydown', e=>{
       const n = bd.B.nodes.find(x=> x.id===g.dataset.id); const mv = {ArrowLeft:[-20, 0], ArrowRight:[20, 0], ArrowUp:[0, -20], ArrowDown:[0, 20]}[e.key];
-      if(mv && e.altKey){ e.preventDefault(); n.x = Math.max(40, Math.min(BD_W - 40, n.x + mv[0])); n.y = Math.max(40, Math.min(BD_H - 70, n.y + mv[1])); bdSave(); Rig.draw(R); bdDragBind(); bdMarkSel(); const ng = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(n.id)}"]`); if(ng) ng.focus(); }
-      else if((e.key==='Delete' || e.key==='Backspace') && n.kind!=='client'){ e.preventDefault(); bdRemove(n.id); }
+      if(mv && e.altKey){ e.preventDefault(); bdCommit(); n.x = Math.max(40, Math.min(BD_W - 40, n.x + mv[0])); n.y = Math.max(40, Math.min(BD_H - 70, n.y + mv[1])); bdSave(); bdRedraw(); const ng = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(n.id)}"]`); if(ng) ng.focus(); }
     });
   });
 }
 function bdPick(id){
-  if(bd.connect && bd.sel && id!==bd.sel){ bdLink(bd.sel, id); return; }
-  bd.sel = bd.sel===id && !bd.connect ? null : id; bd.connect = false; bdConnectUI(); bdMarkSel(); bdSide();
-}
-function bdConnectUI(){
-  const b = $('#bd-connect'); if(!b) return;
-  b.setAttribute('aria-pressed', bd.connect); b.classList.toggle('on', bd.connect);
-  const n = bd.sel && bd.B.nodes.find(x=> x.id===bd.sel);
-  $('#bd-hint').textContent = bd.connect ? `Click the part that requests from ${n ? (n.label || RIG_KINDS[n.kind].name) : 'it'} should go to. Press Connect again to stop.` : 'Drag parts to move them (Alt + arrow keys work too). Select one and press Connect, then click where its requests go.';
-  $('#bd-rig').classList.toggle('connecting', bd.connect);
+  if(bd.link) return;
+  bd.sel = bd.sel===id ? null : id; bd.esel = null; bdMarkSel(); bdSide();
 }
 function bdReach(from, to){ const seen = new Set(), st = [from]; while(st.length){ const x = st.pop(); if(x===to) return true; if(seen.has(x)) continue; seen.add(x); bd.B.edges.forEach(([a, b])=>{ if(a===x) st.push(b); }); } return false; }
 function bdLink(a, b){
-  const B = bd.B, nb = B.nodes.find(x=> x.id===b);
-  if(nb.kind==='client'){ toast('Requests start at the users; nothing sends requests to them.'); return; }
-  if(B.edges.some(([x, y])=> x===a && y===b)){ toast('Those two are already connected.'); return; }
-  if(bdReach(b, a)){ toast('That would send requests round in a circle.'); return; }
-  B.edges.push([a, b]); bdSave(); Rig.draw(bd.R); bdDragBind(); bdMarkSel(); bdSide(); bdTick();
+  const v = bdCanLink(a, b);
+  if(!v.ok){ toast(v.why); return false; }
+  bdCommit(); bd.B.edges.push([a, b]); bdSave(); bdRedraw(); bdSide(); bdTick();
+  return true;
 }
-function bdAdd(kind, x, y){
-  const B = bd.B, id = kind + '-' + Math.random().toString(36).slice(2, 6);
+function bdAdd(kind, x, y, link){
+  const B = bd.B, id = bdNewId(kind);
+  bdCommit();
   if(x==null){ /* first free spot on a loose grid, left to right */
     outer: for(let gx = 120; gx < BD_W - 40; gx += 150) for(let gy = 100; gy < BD_H - 60; gy += 130){ if(!B.nodes.some(n=> Math.abs(n.x - gx) < 90 && Math.abs(n.y - gy) < 90)){ x = gx; y = gy; break outer; } }
     if(x==null){ x = BD_W/2; y = BD_H/2; }
@@ -165,20 +160,21 @@ function bdAdd(kind, x, y){
   const n = {id, kind, x:Math.round(x), y:Math.round(y)};
   if(kind==='app' || kind==='web' || kind==='worker') n.n = 2;
   B.nodes.push(n);
-  if(bd.sel && !bdReach(id, bd.sel) && B.nodes.find(x=> x.id===bd.sel).kind!=='blob'){ B.edges.push([bd.sel, id]); }
-  bd.sel = id; bdSave(); Rig.draw(bd.R); bdDragBind(); bdMarkSel(); bdSide(); bdTick();
+  if(link!==false && bd.sel && bdCanLink(bd.sel, id).ok){ B.edges.push([bd.sel, id]); }
+  bd.sel = id; bd.esel = null; bdSave(); bdRedraw(); bdSide(); bdTick();
   const g = bd.R.gN.querySelector(`.rig-n[data-id="${id}"]`); if(g) g.focus({preventScroll:true});
 }
 function bdRemove(id){
-  const B = bd.B; B.nodes = B.nodes.filter(n=> n.id!==id); B.edges = B.edges.filter(([a, b])=> a!==id && b!==id);
+  const B = bd.B; if(!B.nodes.some(n=> n.id===id && n.kind!=='client')) return; bdCommit(); B.nodes = B.nodes.filter(n=> n.id!==id); B.edges = B.edges.filter(([a, b])=> a!==id && b!==id);
   bd.R.o.nodes = B.nodes; bd.R.o.edges = B.edges;
-  if(bd.sel===id) bd.sel = null; bdSave(); Rig.draw(bd.R); bdDragBind(); bdSide(); bdTick();
+  if(bd.sel===id) bd.sel = null; if(bd.esel && bd.esel.split('>').includes(id)) bd.esel = null; bdSave(); bdRedraw(); bdSide(); bdTick();
 }
 function bdSide(){
   const box = $('#bd-side'), B = bd.B; if(!box) return;
   bd.R.o.nodes = B.nodes; bd.R.o.edges = B.edges;
   const n = bd.sel && B.nodes.find(x=> x.id===bd.sel);
-  if(!n){ box.innerHTML = `<h2>Nothing selected</h2><p class="bd-muted">Click a part in the design to size it, connect it or remove it.</p><p class="bd-muted">Every request starts at <b>Users</b>. A part with no wire into it gets no traffic.</p>`; return; }
+  if(!n && bd.esel){ bdEdgeSide(box); return; }
+  if(!n){ box.innerHTML = `<h2>Nothing selected</h2><p class="bd-muted">Click a part to size it, or click a wire to see what it carries.</p><p class="bd-muted">To connect two parts, hover one and drag from any of its dots onto the part its requests should go to. Every request starts at <b>Users</b>; a part with no wire into it gets no traffic.</p><p class="bd-muted">Right-click a part, a wire or the empty canvas for more actions. Press <kbd>?</kbd> for keyboard shortcuts.</p>`; return; }
   const K = RIG_KINDS[n.kind], outs = B.edges.filter(e=> e[0]===n.id), ins = B.edges.filter(e=> e[1]===n.id), nm = id=>{ const x = B.nodes.find(y=> y.id===id); return x ? (x.label || RIG_KINDS[x.kind].name) : id; };
   const range = (k, label, min, max, val, fmt)=> `<label class="bd-f"><span>${esc(label)}<b id="bd-v-${k}">${esc(fmt(val))}</b></span><input type="range" data-set="${k}" min="${min}" max="${max}" value="${val}"></label>`;
   let f = '';
@@ -192,25 +188,28 @@ function bdSide(){
     <p class="bd-help">${esc(K.help)}</p>
     ${n.kind!=='client' ? `<dl class="bd-facts"><div><dt>Each instance</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s</dd></div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
     ${f}
-    <div class="bd-wires"><h3>Sends requests to</h3>${outs.length ? `<ul>${outs.map(([a, b])=> `<li>${esc(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(b))}">×</button></li>`).join('')}</ul>` : '<p class="bd-muted">Nothing yet.</p>'}
-      <label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && x.kind!=='client' && !outs.some(e=> e[1]===x.id) && !bdReach(x.id, n.id)).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>
+    <div class="bd-wires">${bdSends(n) || outs.length ? `<h3>Sends requests to</h3>` : ''}${outs.length ? `<ul>${outs.map(([a, b])=> `<li>${esc(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(b))}">×</button></li>`).join('')}</ul>` : bdSends(n) ? '<p class="bd-muted">Nothing yet. Drag from one of its dots to the part its requests go to.</p>' : ''}
+      ${bdSends(n) ? `<label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && x.kind!=='client' && bdCanLink(n.id, x.id).ok).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>` : `<p class="bd-muted">${esc(bdSendsWhy(n))}</p>`}
       ${n.kind==='client' ? '' : `<h3>Gets requests from</h3>${ins.length ? `<ul>${ins.map(([a, b])=> `<li>${esc(nm(a))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(a))}">×</button></li>`).join('')}</ul>` : '<p class="bd-warn">Nothing sends requests here yet.</p>'}
-      <label class="bd-f"><span>Receive from</span><select id="bd-from"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && !ins.some(e=> e[0]===x.id) && !bdReach(n.id, x.id)).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>`}</div>
-    ${n.kind!=='client' ? `<div class="bd-act"><button type="button" class="btn sm" id="bd-kill">${(n.down || 0) >= (n.n || 1) ? 'Bring it back' : 'Kill one instance'}</button><button type="button" class="btn sm bd-del" id="bd-del">Remove</button></div>` : ''}`;
+      <label class="bd-f"><span>Receive from</span><select id="bd-from"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && bdCanLink(x.id, n.id).ok).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>`}</div>
+    ${n.kind!=='client' ? `<div class="bd-act"><button type="button" class="btn sm" id="bd-kill">${(n.down || 0) >= (n.n || 1) ? 'Bring it back' : 'Kill one instance'}</button><button type="button" class="btn sm" id="bd-dup">Duplicate</button><button type="button" class="btn sm bd-del" id="bd-del">Remove</button></div>` : ''}`;
   box.querySelectorAll('[data-set]').forEach(r=> r.oninput = ()=>{
     const k = r.dataset.set, v = +r.value;
+    if(!r._armed){ bdCommit(); r._armed = true; }
     if(k==='hit') n.hit = v/100; else n[k] = v;
     if(k==='n') bdRedrawSoon();
     $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : String(v); bdSave(); bdTick();
   });
-  box.querySelectorAll('[data-unlink]').forEach(b=> b.onclick = ()=>{ const [a, c] = b.dataset.unlink.split('>'); B.edges = B.edges.filter(e=> !(e[0]===a && e[1]===c)); bdSave(); bd.R.o.edges = B.edges; Rig.draw(bd.R); bdDragBind(); bdMarkSel(); bdSide(); bdTick(); });
+  box.querySelectorAll('[data-set]').forEach(r=> r.onchange = ()=>{ r._armed = false; });
+  box.querySelectorAll('[data-unlink]').forEach(b=> b.onclick = ()=> bdUnlink(b.dataset.unlink));
   const to = $('#bd-to'); if(to) to.onchange = ()=>{ if(to.value) bdLink(n.id, to.value); };
   const fr = $('#bd-from'); if(fr) fr.onchange = ()=>{ if(fr.value) bdLink(fr.value, n.id); };
   const k = $('#bd-kill'); if(k) k.onclick = ()=>{ n.down = (n.down || 0) >= (n.n || 1) ? 0 : (n.down || 0) + 1; bdTick(); bdSide(); };
   const d = $('#bd-del'); if(d) d.onclick = ()=> bdRemove(n.id);
+  const du = $('#bd-dup'); if(du) du.onclick = ()=> bdDuplicate(n.id);
 }
 let bdRT = 0;
-function bdRedrawSoon(){ clearTimeout(bdRT); bdRT = setTimeout(()=>{ if(bd.R){ Rig.draw(bd.R); bdDragBind(); bdMarkSel(); } }, 120); }
+function bdRedrawSoon(){ clearTimeout(bdRT); bdRT = setTimeout(()=>{ if(bd.R){ bdRedraw(); } }, 120); }
 function bdControls(){
   const box = $('#bd-traffic'), B = bd.B; if(!box) return;
   const lg = v=> Math.round(Math.log10(v)*100), un = x=> Math.round(Math.pow(10, x/100)/100)*100;
@@ -254,7 +253,7 @@ function bdNodeBars(M){
   const el = $('#bd-bars'); if(!el) return;
   el.innerHTML = bd.B.nodes.filter(n=> n.kind!=='client').map(n=>{ const r = M.node[n.id], u = r.util || 0, st = rigState(u, (n.n || 1) - (n.down || 0) <= 0);
     return `<button type="button" class="bd-bar s-${st}" data-pick="${n.id}"><span>${esc(n.label || RIG_KINDS[n.kind].name)}${(n.n || 1) > 1 ? ` ×${n.n}` : ''}</span><i style="--w:${Math.min(100, u*100).toFixed(1)}%"></i><b>${(n.down || 0) >= (n.n || 1) ? 'down' : rigFmt.pct(Math.min(999, u*100))}</b></button>`; }).join('') || '<p class="bd-muted">Add parts to see how busy each one is.</p>';
-  el.querySelectorAll('[data-pick]').forEach(b=> b.onclick = ()=>{ bd.sel = b.dataset.pick; bd.connect = false; bdConnectUI(); bdMarkSel(); bdSide(); });
+  el.querySelectorAll('[data-pick]').forEach(b=> b.onclick = ()=>{ bd.sel = b.dataset.pick; bd.esel = null; bdMarkSel(); bdSide(); });
 }
 /* ---------- the review: rules over the solved model, each with the reason ---------- */
 function bdReview(){
@@ -286,4 +285,4 @@ PAGES.build = {
   home(){ renderBuild(); },
   search(add){ add('Architecture playground', 'System design · build a system and send it traffic', ()=> setMode('build')); },
 };
-window.LR_BUILD = { state: bd, solve: bdSolve, presets: BD_PRESETS, scenarios: BD_SCENARIOS, review: bdReview, add: bdAdd, link: bdLink };
+window.LR_BUILD = { state: bd, solve: bdSolve, presets: BD_PRESETS, scenarios: BD_SCENARIOS, review: bdReview, add: bdAdd, link: bdLink, unlink: bdUnlink, canLink: bdCanLink, undo: bdUndo, redo: bdRedo, remove: bdRemove, duplicate: bdDuplicate, reverse: bdReverse };
