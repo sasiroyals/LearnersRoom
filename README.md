@@ -3,7 +3,7 @@
 Learn Python and Java through animated, step-by-step simulations. Live at
 https://sasiroyals.github.io/LearnersRoom/
 
-- **Lessons:** each lesson runs real code one line at a time and draws the names, objects, frames and classes as they change, with a prediction, a recap and a final check.
+- **Lessons:** each lesson runs real code one line at a time and draws the names, objects, frames and classes as they change, with a prediction, a recap and a final check. The stage also shows where each line is looking: the item a `for` loop is on (and the empty slot after the last one when it ends), index variables such as `lo`, `mid`, `hi` and `i` as pointers under the list or array they index (slots outside `lo..hi` greyed out), and the slot or dict entry a line reads. All of it is worked out from the recorded run and only drawn when it matches it.
 - **DSA:** a 14-module data structures and algorithms curriculum. Every algorithm runs step by step on your own input with Python, Java and pseudocode side by side, counters for the real work done, predictions, a Big-O lab and an Algorithm Race. See `content/dsa/README.md`.
 - **Practice:** an in-browser Python editor with a step debugger (Back / Step / Step over / Step out).
 - **System Design:** interview problems, each with a live step-through simulation of requests moving through the architecture and a walkthrough of how to answer (requirements, entities and API, design, deep dives, interview plan).

@@ -48,6 +48,24 @@ const path = require('path');
       lessons++;
     }
   }
+  /* where the line is looking: drawn from the trace, and the bubble never sits on top of a name or an object */
+  const look = async (lg, id, k) => { await page.evaluate(lg => LR_COURSE.map(lg), lg); await page.evaluate(id => LR_COURSE.open(id), id); await page.evaluate(k => LR_COURSE.go(k), k); };
+  await look('py', 'py-for-list', 2);
+  if (!(await page.$('#co-svg .co-cur.loop')) || !(await page.textContent('#co-svg')).includes('round 1 of 3')) bad.push('py-for-list step 2: no loop cursor on item 0');
+  await look('py', 'py-for-list', 8);
+  if (!(await page.$('#co-svg .co-cur.end'))) bad.push('py-for-list end: no "no items left" marker');
+  await look('py', 'py-binary-search', 11);
+  const ptrs = await page.$$eval('#co-svg .co-ptr text', t => t.map(x => x.textContent).join(' '));
+  if (!/lo/.test(ptrs) || !/mid/.test(ptrs) || !/hi/.test(ptrs)) bad.push('py-binary-search: lo, mid and hi are not marked on the list (' + ptrs + ')');
+  if ((await page.$$('#co-svg .co-gone')).length !== 4) bad.push('py-binary-search step 11: slots 0-3 should be greyed out (out of lo..hi)');
+  await look('java', 'java-array-loop', 7);
+  if (!(await page.$('#co-svg .co-cur'))) bad.push('java-array-loop: temps[i] is not marked');
+  for (const [lg, id, k] of [['py', 'py-binary-search', 7], ['py', 'py-for-list', 2], ['java', 'java-array-loop', 7]]) {
+    await look(lg, id, k);
+    const hit = await page.evaluate(() => { const b = document.getElementById('co-bubble'); if (b.hidden) return null; const r = b.getBoundingClientRect();
+      return [...document.querySelectorAll('#co-svg .co-o .co-oface, #co-svg .co-frame .co-face')].some(e => { const q = e.getBoundingClientRect(); return r.left < q.right - 2 && r.right > q.left + 2 && r.top < q.bottom - 2 && r.bottom > q.top + 2; }); });
+    if (hit) bad.push(`${id} step ${k}: the speech bubble covers a frame or an object`);
+  }
   await browser.close();
   if (errors.length) bad.push(...errors.map(e => 'page error: ' + e));
   if (bad.length) { console.error(bad.join('\n')); process.exit(1); }

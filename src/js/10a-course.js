@@ -229,8 +229,8 @@ function coCaption(k, asks){
   const auto = coAuto(k);
   let h = `<div class="co-step-h">${coStepTitle(st)}</div>`;
   if(asks[k] && akey in co.answers) h += coAskResult(asks[k], co.answers[akey]);
-  const talk = note.talk || auto.talk;
-  h += `<p class="co-talk"><b>${esc(note.who ? coWhoLabel(note.who) : auto.label)}:</b> ${coFmt(talk)}</p>`;
+  const talk = note.talk || auto.talk, bub = $('#co-bubble');
+  if(!bub || bub.hidden || getComputedStyle(bub).display==='none') h += `<p class="co-talk"><b>${esc(note.who ? coWhoLabel(note.who) : auto.label)}:</b> ${coFmt(talk)}</p>`;
   h += `<p class="co-say">${note.say ? coFmt(note.say) : auto.say}</p>`;  /* automatic text is already HTML */
   if(st.ev==='error') h += `<div class="co-err"><b>${esc(st.error||'Error')}</b><p>${lg==='py' ? 'Python' : 'Java'} stops at the first error. Read the last line of the message first: it names the kind of error and why.</p></div>`;
   const words = coWords(k);
@@ -266,7 +266,7 @@ function coAuto(k){
   const q = coQuestion(st);
   if(q) return q(ch);
   if(st.out.length > (pv.out||'').length && !ch.length){ const printed = st.out.slice((pv.out||'').length).replace(/\n$/,''); return {label:'Output', talk:`Printed: ${printed}`, say:'The line printed its result in the output box.'}; }
-  if(ch.length){ const c = ch[0]; return {label: c.label, talk: c.talk, say: c.say}; }
+  if(ch.length){ const c = ch[0]; return {label: c.label, talk: c.talk, say: c.say + coPointsAt(st, c.who)}; }
   if(st.ev==='end') return {label: top ? top.name : 'Program', talk: 'That was the last line. The program is finished.', say: 'Nothing is left to run. Look over the stage: it shows everything the program made.'};
   return {label: top ? top.name : 'Program', talk: 'Nothing in memory changed on this line.', say: 'This line ran, but it did not make or change any variable or object.'};
 }
@@ -392,6 +392,98 @@ function coRenderCode(k){
   document.querySelectorAll('.co-tries [data-try]').forEach(b=> b.setAttribute('aria-selected', +b.dataset.try===co.tryIdx));
 }
 
+/* ---------------- where the line is looking: loop position and indexed reads ----------------
+   Worked out from the real trace and the source line, and only drawn when it checks out:
+   the loop variable must equal the item the count points at, an index must be in range. */
+function coBlockEnd(src, h){
+  const ind = t => t.length - t.trimStart().length, base = ind(src[h-1]||'');
+  let e = h;
+  for(let i=h; i<src.length; i++){ const t = src[i]; if(!t.trim()){ continue; } if(ind(t) > base) e = i+1; else { if(/^\s*\}/.test(t) && ind(t)===base) e = i+1; break; } }
+  return e;
+}
+function coLookup(st, name){
+  const top = st.frames[st.frames.length-1], g = st.frames[0];
+  const v = (top && top.vars.find(([n])=>n===name)) || (g && g!==top && g.vars.find(([n])=>n===name));
+  return v ? v[1] : null;
+}
+const CO_FOR = [/^for\s+([A-Za-z_]\w*)\s+in\s+([A-Za-z_][\w.]*)\s*:$/, /^for\s*\(\s*(?:final\s+)?[\w<>\[\], ?]+?\s+([A-Za-z_]\w*)\s*:\s*([A-Za-z_]\w*)\s*\)\s*\{?$/];
+function coForAt(src, line){ const s = (src[line-1]||'').trim().replace(/^\}\s*/,''); for(const re of CO_FOR){ const m = s.match(re); if(m) return m; } return null; }
+/* A for-each header step: which item the loop is on, counted from the real run since the loop was entered. */
+function coLoopAt(k){
+  const T = coTrace(), st = T[k-1]; if(!st || (st.ev!=='line' && st.ev!=='end')) return null;
+  const src = coCode().split('\n'), m = coForAt(src, st.line); if(!m) return null;
+  const ref = coLookup(st, m[2]), r = ref && 'r' in ref && st.heap[ref.r] && st.heap[ref.r].items && st.heap[ref.r].t!=='set' ? String(ref.r) : null;
+  if(!r) return null;
+  const depth = st.frames.length, end = coBlockEnd(src, st.line); let n = 0;
+  for(let j=k-1;j>=0;j--){ const t = T[j];
+    if(t.frames.length > depth || (t.ev!=='line' && t.ev!=='end')) continue;
+    if(t.frames.length < depth) break;
+    if(t.line===st.line) n++;
+    else if(t.line < st.line || t.line > end) break; }
+  const items = st.heap[r].items, ind = x => (x||'').length - (x||'').trimStart().length;
+  const inside = st.ev==='line' && st.next > st.line && st.next <= end && ind(src[st.next-1]) > ind(src[st.line-1]);
+  const v = coLookup(st, m[1]);
+  if(inside && n>=1 && n<=items.length && v && JSON.stringify(items[n-1])===JSON.stringify(v)) return {r, idx:n-1, len:items.length, v:m[1], coll:m[2], line:st.line};
+  if(!inside && n===items.length+1) return {r, idx:items.length, len:items.length, v:m[1], coll:m[2], line:st.line, end:true};
+  return null;
+}
+/* Index variables: names the program uses inside [ ], plus the usual names for the ends of a range. */
+const CO_RANGE_NAMES = ['lo','hi','low','high','left','right','start','end'];
+function coPtrNames(){
+  const code = coCode().replace(/#.*$|\/\/.*$/gm,''), set = new Set(), re = /[A-Za-z_]\w*\s*\[\s*([A-Za-z_]\w*)\s*\]/g; let m;
+  while((m = re.exec(code))) set.add(m[1]);
+  if(set.size) CO_RANGE_NAMES.forEach(n=>{ if(new RegExp('\\b'+n+'\\b').test(code)) set.add(n); });
+  return set;
+}
+/* An index variable just changed: say which slot it now picks out. */
+function coPointsAt(st, who){
+  if(!who || !coLayout || !coLayout.ptr.has(who)) return '';
+  const top = st.frames[st.frames.length-1], v = top && top.vars.find(([n])=>n===who); if(!v || !('p' in v[1]) || !/^-?\d+$/.test(v[1].p)) return '';
+  const i = +v[1].p, seq = top.vars.find(([,x])=>'r' in x && st.heap[x.r] && st.heap[x.r].items && st.heap[x.r].t!=='set');
+  if(!seq) return ''; const items = st.heap[seq[1].r].items;
+  if(i>=0 && i<items.length) return ` On the stage, <code>${esc(who)}</code> now points at slot ${i} of <code>${esc(seq[0])}</code>, which holds <code>${esc(coText(items[i], st))}</code>.`;
+  if(i===items.length || i===-1) return ` That is just past the edge of <code>${esc(seq[0])}</code>, so it no longer picks out a slot.`;
+  return '';
+}
+/* Which slots of sequence r the index variables of the running frame point at (only whole numbers in range). */
+function coPointers(st, r, len){
+  const top = st.frames[st.frames.length-1]; if(!top || !coLayout || !coLayout.ptr.size) return [];
+  if(!top.vars.some(([,v])=>'r' in v && String(v.r)===r)) return [];
+  const at = {};
+  top.vars.forEach(([n,v])=>{ if(!coLayout.ptr.has(n) || !('p' in v) || !/^-?\d+$/.test(v.p)) return; const i = +v.p; if(i<0 || i>len) return; (at[i] = at[i] || []).push(n); });
+  return Object.keys(at).map(i=>({i:+i, names:at[i]}));
+}
+/* The loop variable still holds the item, and the sequence was not changed under it. */
+function coSameItem(a, b, lp){ const v = coLookup(b, lp.v), o = b.heap[lp.r]; return v && o && o.items && JSON.stringify(o.items[lp.idx])===JSON.stringify(v); }
+function coFocus(k){
+  const T = coTrace(), st = k ? T[k-1] : null, out = {loop:null, reads:[]};
+  if(!st || (st.ev!=='line' && st.ev!=='end')) return out;
+  const src = coCode().split('\n'), raw = src[st.line-1] || '';
+  out.loop = coLoopAt(k);
+  if(!out.loop){  /* inside a loop body: keep showing the item this round is on */
+    let h = 0; for(let i=1;i<st.line;i++) if(coForAt(src, i) && coBlockEnd(src, i) >= st.line) h = i;
+    if(h){ const depth = st.frames.length, end = coBlockEnd(src, h);
+      for(let j=k-2;j>=0;j--){ const t = T[j];
+        if(t.frames.length > depth || t.ev!=='line') continue;
+        if(t.frames.length < depth || t.line < h || t.line > end) break;
+        if(t.line===h){ const lp = coLoopAt(j+1); if(lp && !lp.end && coSameItem(T[j], st, lp)) out.loop = lp; break; } } }
+  }
+  const re = /(^|[^\w.\]])([A-Za-z_]\w*)\s*\[\s*([A-Za-z_]\w*|-?\d+|'[^']*'|"[^"]*")\s*\]/g;
+  const code = raw.replace(/#.*$|\/\/.*$/,'');
+  let x;
+  while((x = re.exec(code))){
+    const ref = coLookup(st, x[2]); if(!ref || !('r' in ref)) continue;
+    const o = st.heap[ref.r], key = x[3]; if(!o) continue;
+    let val = null;
+    if(/^-?\d+$/.test(key)) val = +key;
+    else if(/^['"]/.test(key)) val = key.slice(1,-1);
+    else { const kv = coLookup(st, key); if(!kv || !('p' in kv)) continue; val = /^-?\d+$/.test(kv.p) ? +kv.p : kv.p.replace(/^['"]|['"]$/g,''); }
+    if(o.items && o.t!=='set' && typeof val==='number'){ const i = val<0 && coLesson().lg==='py' ? o.items.length+val : val; if(i>=0 && i<o.items.length) out.reads.push({r:String(ref.r), idx:i, text:x[2]+'['+key+']', lit:/^-?\d+$/.test(key), val:coText(o.items[i], st)}); }
+    else if(o.entries){ const i = o.entries.findIndex(([kk])=>'p' in kk && kk.p.replace(/^['"]|['"]$/g,'')===String(val)); if(i>=0) out.reads.push({r:String(ref.r), entry:i, text:x[2]+'['+key+']', val:coText(o.entries[i][1], st)}); }
+  }
+  return out;
+}
+
 /* ---------------- the stage ---------------- */
 let coLayout = null;
 const CO_CW = 46, CO_ROW = 32, CO_FW = 232, GAP = 44;
@@ -405,13 +497,13 @@ function coObjSize(o){
 }
 /* One layout for the whole run, so nothing jumps around between steps. */
 function coBuildLayout(){
-  const T = coTrace(), size = {}, level = {}, parent = {}, order = [];
+  const T = coTrace(), size = {}, level = {}, parent = {}, order = [], ptr = coPtrNames();
   T.forEach((st, si)=>{
     const seen = new Set();
     const visit = (v, lv, par)=>{ if(!v || !('r' in v)) return; const r = String(v.r), o = st.heap[r]; if(!o) return;
       if(seen.has(r)) return; seen.add(r);  /* objects can point back at themselves */
       if(!(r in level)){ level[r] = lv; parent[r] = par; order.push(r); } else if(lv < level[r]){ level[r] = lv; parent[r] = par; }
-      const s = coObjSize(o); size[r] = {w: Math.max(size[r]?size[r].w:0, s.w), h: Math.max(size[r]?size[r].h:0, s.h)};
+      const s = coObjSize(o); if(ptr.size && o.items && o.t!=='set') s.h += 22; size[r] = {w: Math.max(size[r]?size[r].w:0, s.w), h: Math.max(size[r]?size[r].h:0, s.h)};
       coKids(o).forEach(c=>visit(c, lv+1, r)); };
     if(coLesson().lg==='java') Object.keys(st.heap).forEach(r=>{ if(st.heap[r].t==='class') visit({r}, 0, null); });  /* classes with static fields, placed first */
     st.frames.forEach(f=>{ f.vars.forEach(([,v])=>visit(v, 0, null)); if(f.ret) visit(f.ret, 0, null); });
@@ -427,7 +519,7 @@ function coBuildLayout(){
     maxY = Math.max(maxY, y); x += w + 70;
   });
   let fh = 40; T.forEach(st=>{ let y = 40; st.frames.forEach(f=>{ y += 40 + Math.max(1,f.vars.length)*CO_ROW + 16 + 18; }); fh = Math.max(fh, y); });
-  return {pos, size, W: Math.max(760, x - 40), H: Math.max(320, maxY + 10, fh + 10)};
+  return {pos, size, ptr, W: Math.max(760, x - 40), H: Math.max(320, maxY + 10, fh + 10)};
 }
 function coKids(o){
   if(!o) return [];
@@ -441,7 +533,7 @@ function coDraw(k, animate){
   const L = coLayout, svg = $('#co-svg');
   svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
   coRenderCode(k);
-  const anchors = {}, wires = [];
+  const anchors = {}, wires = [], F = coFocus(k);
   let h = `<defs><marker id="co-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="co-ah"/></marker></defs>`;
   h += `<text class="co-area" x="16" y="22">${lg==='java' ? 'Stack' : 'Names'}</text><text class="co-area" x="${CO_FW+72}" y="22">${lg==='java' ? 'Heap' : 'Objects'}</text>`;
   h += `<line class="co-divider" x1="${CO_FW+40}" y1="10" x2="${CO_FW+40}" y2="${L.H-10}"/>`;
@@ -466,16 +558,22 @@ function coDraw(k, animate){
       if('r' in v) wires.push({x1: sx+42, y1: ry+16, r: String(v.r), key:'v'+i+n, fresh: changed || isNew || fresh});
     });
     if(f.ret){ h += `<g class="co-ret born"><rect x="${x+CO_FW-6*i-112}" y="${y+fhh-4}" width="104" height="24" rx="12"/><text x="${x+CO_FW-6*i-60}" y="${y+fhh+12}" text-anchor="middle">returns ${esc(f.ret.p || coText(f.ret, st))}</text></g>`; }
-    anchors['f:'+i] = {x: x+60, y, h: fhh};
+    anchors['f:'+i] = {x: x+60, y, h: fhh, w: CO_FW-6*i};
     h += `</g>`;
     y += fhh + 18;
   });
   if(!st.frames.length) h += `<text class="co-empty" x="20" y="70">Nothing has run yet.</text>`;
+  /* a for loop: a dotted line from the item it is on to the loop variable that now holds it */
+  if(F.loop && !F.loop.end && L.pos[F.loop.r]){
+    const fi = st.frames.length-1, a = anchors['v:'+fi+':'+F.loop.v] || anchors['v:0:'+F.loop.v], v = coLookup(st, F.loop.v);
+    if(a && v && 'p' in v){ const p = L.pos[F.loop.r], sx = p.x + 8 + F.loop.idx*CO_CW + (CO_CW-6)/2, sy = p.y + 62, ex = a.right + 2, ey = a.y + 13;
+      h += `<path class="co-take${animate ? ' draw' : ''}" d="M${sx} ${sy}C${sx} ${sy+40} ${ex+60} ${ey} ${ex} ${ey}" pathLength="1"/>`; }
+  }
   /* objects */
   Object.keys(st.heap).forEach(r=>{
     const o = st.heap[r], p = L.pos[r]; if(!o || !p) return;
     const s = L.size[r], before = pv.heap[r], isNew = animate && !before;
-    h += coObj(r, o, before, p.x, p.y, s, st, isNew, animate, wires);
+    h += coObj(r, o, before, p.x, p.y, s, st, isNew, animate, wires, F);
     anchors['o:'+r] = {x: p.x + 50, y: p.y, h: s.h};
   });
   /* arrows */
@@ -499,7 +597,7 @@ function coSlot(x, y, w, h, v, st, flash){
   const t = v.p.length > 11 ? v.p.slice(0,10)+'…' : v.p;
   return `<rect class="co-slot${flash?' flash':''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text class="co-val${/^['"]/.test(v.p)?' s':''}" x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle">${esc(t)}</text>`;
 }
-function coObj(r, o, before, x, y, s, st, isNew, animate, wires){
+function coObj(r, o, before, x, y, s, st, isNew, animate, wires, F){
   const kind = o.t==='obj' || (o.t==='func' && o.fields) ? 'obj' : o.t==='class' ? 'cls' : (o.t==='dict' ? 'dict' : o.t==='func' || o.t==='other' || o.t==='gen' || o.t==='enum' ? 'misc' : 'seq');
   let h = `<g class="co-o k-${kind}${isNew?' born':''}" data-key="o${r}">`;
   const w = s.w, hh = s.h;
@@ -508,19 +606,36 @@ function coObj(r, o, before, x, y, s, st, isNew, animate, wires){
   h += `<text class="co-otitle" x="${x+12}" y="${y+21}">${esc(title)}</text>`;
   const changedAt = (i, v)=> animate && before && JSON.stringify(coKids(before)[i])!==JSON.stringify(v);
   if(kind==='seq'){
-    const items = o.items;
+    const items = o.items, PT = coPointers(st, r, items.length), at = n => { const p = PT.find(q=>q.names.includes(n)); return p ? p.i : null; };
+    let lo = null, hi = null; [['lo','hi'],['low','high'],['left','right']].forEach(([a,b])=>{ if(lo===null && at(a)!==null && at(b)!==null){ lo = at(a); hi = at(b); } });
     if(!items.length) h += `<text class="co-empty" x="${x+12}" y="${y+56}">empty</text>`;
     items.forEach((v,i)=>{ const cx = x + 8 + i*CO_CW;
       const fl = animate && (!before || !before.items || i>=before.items.length || JSON.stringify(before.items[i])!==JSON.stringify(v));
+      const out = lo!==null && (i < lo || i > hi);
+      if(out) h += `<g class="co-gone">`;
       h += coSlot(cx, y+32, CO_CW-6, 30, v, st, fl && !isNew);
+      if(out) h += `</g>`;
       if(o.t!=='set') h += `<text class="co-idx" x="${cx+(CO_CW-6)/2}" y="${y+77}" text-anchor="middle">${i}</text>`;
-      if('r' in v) wires.push({x1: cx+(CO_CW-6)/2, y1: y+47, r: String(v.r), key:'o'+r+'i'+i, fresh: fl}); });
+      if('r' in v) wires.push({x1: cx+(CO_CW-6)/2, y1: y+47, r: String(v.r), key:'o'+r+'i'+i, fresh: fl});
+      const lp = F && F.loop && F.loop.r===r && F.loop.idx===i, rd = F && F.reads.find(q=>q.r===r && q.idx===i);
+      if(lp || rd) h += `<rect class="co-cur${lp?' loop':''}" x="${cx-3}" y="${y+29}" width="${CO_CW}" height="36" rx="8"/>`; });
+    PT.forEach(pt=>{ const px = x + 8 + pt.i*CO_CW + (CO_CW-6)/2;
+      h += `<g class="co-ptr"><path d="M${px-5} ${y+87}L${px} ${y+81}L${px+5} ${y+87}z"/><text x="${px}" y="${y+100}" text-anchor="middle">${esc(pt.names.join(' '))}</text></g>`; });
+    const L0 = F && F.loop && F.loop.r===r ? F.loop : null, RD = F ? F.reads.filter(q=>q.r===r && 'idx' in q) : [];
+    if(L0 && L0.end){ const gx = x + w + 12;
+      h += `<rect class="co-cur end" x="${gx}" y="${y+32}" width="${CO_CW-6}" height="30" rx="6"/><text class="co-idx" x="${gx+(CO_CW-6)/2}" y="${y+51}" text-anchor="middle">end</text>`; }
+    let tag = L0 ? (L0.end ? `${L0.coll}: no items left, so the loop ends` : `${L0.v} = item ${L0.idx} · round ${L0.idx+1} of ${L0.len}`) : RD.length ? 'this line reads ' + RD.map(q=> q.lit ? `${q.text} = ${q.val}` : `${q.text}, slot ${q.idx} = ${q.val}`).join('; ') : '';
+    if(lo!==null && !tag && (lo > 0 || hi < items.length-1)) tag = lo > hi ? 'lo passed hi: nothing left to search' : `still in play: slots ${lo} to ${hi}`;
+    if(tag) h += `<text class="co-tag${L0 ? ' loop' : ''}" x="${x+4}" y="${y+hh+19}">${esc(tag)}</text>`;
   } else if(kind==='dict'){
     o.entries.forEach(([kk,v],i)=>{ const ry = y + 30 + i*CO_ROW;
       const bi = before && before.entries ? before.entries.findIndex(e=>JSON.stringify(e[0])===JSON.stringify(kk)) : -1;
       const fl = animate && !isNew && (bi<0 || JSON.stringify(before.entries[bi][1])!==JSON.stringify(v));
       h += coSlot(x+8, ry, 86, 26, kk, st, false) + coSlot(x+100, ry, 86, 26, v, st, fl);
-      if('r' in v) wires.push({x1: x+143, y1: ry+13, r: String(v.r), key:'o'+r+'e'+i, fresh: fl}); });
+      if('r' in v) wires.push({x1: x+143, y1: ry+13, r: String(v.r), key:'o'+r+'e'+i, fresh: fl});
+      if(F && F.reads.some(q=>q.r===r && q.entry===i)) h += `<rect class="co-cur" x="${x+5}" y="${ry-3}" width="${w-10}" height="32" rx="8"/>`; });
+    const RE = F ? F.reads.filter(q=>q.r===r && 'entry' in q) : [];
+    if(RE.length) h += `<text class="co-tag" x="${x+4}" y="${y+hh+19}">${esc('this line reads ' + RE.map(q=>q.text + ' = ' + q.val).join('; '))}</text>`;
     if(!o.entries.length) h += `<text class="co-empty" x="${x+12}" y="${y+52}">empty</text>`;
   } else if(kind==='obj'){
     o.fields.forEach(([n,v],i)=>{ const ry = y + 30 + i*CO_ROW;
@@ -558,15 +673,29 @@ function coBubble(k, anchors, st){
   const stage = $('#co-stage'), svg = $('#co-svg');
   if(a==='out'){ b.dataset.side = 'above'; b.style.left = '16px'; b.style.top = ''; b.style.bottom = '12px'; b.style.setProperty('--tail', '40px'); b.style.maxWidth = '340px'; return; }
   const box = svg.getBoundingClientRect(), sb = stage.getBoundingClientRect(), vb = svg.viewBox.baseVal, sc = box.width / vb.width;
-  const px = box.left - sb.left + a.x*sc, py = box.top - sb.top + a.y*sc;
+  const ox = box.left - sb.left, oy = box.top - sb.top, px = ox + a.x*sc, py = oy + a.y*sc;
   b.style.bottom = ''; b.style.maxWidth = Math.min(300, sb.width - 24) + 'px';
   const bw = b.offsetWidth, bh = b.offsetHeight;
-  if(a.right){ const rx = box.left - sb.left + a.right*sc + 16, cy = py + (a.h*sc)/2;
-    if(rx + bw < sb.width - 6){ const tt = Math.max(6, cy - bh/2); b.dataset.side = 'right'; b.style.left = rx + 'px'; b.style.top = tt + 'px'; b.style.setProperty('--tail-y', (cy - tt) + 'px'); return; } }
-  let left = Math.max(8, Math.min(sb.width - bw - 8, px - 30));
-  let ty = py - bh - 14, side = 'above';
-  if(ty < 6){ ty = py + (a.h||30)*sc + 14; side = 'below'; }
-  b.dataset.side = side; b.style.left = left + 'px'; b.style.top = ty + 'px'; b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, px - left)) + 'px');
+  /* Never cover the objects: try right of the name, then above, then below, and take the spot that hides the least. */
+  const L = coLayout, boxes = Object.keys(st.heap).filter(r=>L.pos[r]).map(r=>({x: ox + L.pos[r].x*sc, y: oy + L.pos[r].y*sc, w: (L.size[r].w+8)*sc, h: (L.size[r].h+30)*sc}))
+    .concat(st.frames.map((f, i)=> anchors['f:'+i]).filter(Boolean).map(f=>({x: ox + (f.x-60)*sc, y: oy + f.y*sc, w: f.w*sc, h: f.h*sc})));
+  const hides = (x, y)=> boxes.reduce((t, o)=> t + Math.max(0, Math.min(x+bw, o.x+o.w) - Math.max(x, o.x)) * Math.max(0, Math.min(y+bh, o.y+o.h) - Math.max(y, o.y)), 0)
+    + (x < 4 || x + bw > sb.width - 4 || y < 4 || y + bh > sb.height - 4 ? 1e7 : 0);
+  const cands = [];
+  if(a.right){ const rx = ox + a.right*sc + 16, cy = py + (a.h*sc)/2, tt = Math.max(6, cy - bh/2); cands.push({side:'right', x: rx, y: tt, tailY: cy - tt}); }
+  const left = Math.max(8, Math.min(sb.width - bw - 8, px - 30));
+  cands.push({side:'above', x: left, y: py - bh - 14});
+  cands.push({side:'below', x: left, y: py + (a.h||30)*sc + 14});
+  let best = cands[0], bs = Infinity;
+  cands.forEach(c=>{ const v = hides(c.x, c.y); if(v < bs){ bs = v; best = c; } });
+  if(bs > 0){  /* every spot next to it hides something: use the nearest clear spot on the stage, without a tail */
+    let near = Infinity;
+    for(let y=8; y + bh < sb.height - 4; y += 16) for(let x=8; x + bw < sb.width - 4; x += 16){
+      if(hides(x, y)) continue; const d = Math.hypot(x + bw/2 - px, y + bh/2 - py); if(d < near){ near = d; best = {side:'none', x, y}; } }
+  }
+  b.dataset.side = best.side; b.style.left = best.x + 'px'; b.style.top = best.y + 'px';
+  if(best.side==='right') b.style.setProperty('--tail-y', best.tailY + 'px');
+  else b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, px - best.x)) + 'px');
 }
 document.addEventListener('keydown', e=>{
   if(typeof mode==='undefined' || mode!=='lesson' || co.view!=='lesson' || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName||''))) return;
@@ -575,4 +704,4 @@ document.addEventListener('keydown', e=>{
 });
 let coResizeT = 0;
 window.addEventListener('resize', ()=>{ clearTimeout(coResizeT); coResizeT = setTimeout(()=>{ if(typeof mode!=='undefined' && mode==='lesson' && co.view==='lesson' && co.id && !co.pending) coDraw(co.k, false); }, 120); });
-window.LR_COURSE = { map: lg=>{ if(mode!=='lesson') setMode('lesson'); if(lang!==lg) setLang(lg); co.view = 'map'; renderCourse(); }, open: coOpen, go: k=>coGo(k, false), state: ()=>({...co}), trace: ()=>coTrace() };
+window.LR_COURSE = { map: lg=>{ if(mode!=='lesson') setMode('lesson'); if(lang!==lg) setLang(lg); co.view = 'map'; renderCourse(); }, open: coOpen, go: k=>coGo(k, false), state: ()=>({...co}), trace: ()=>coTrace(), focus: k=>coFocus(k), code: ()=>coCode() };
