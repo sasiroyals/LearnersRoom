@@ -233,7 +233,10 @@ alDef({ id:'ring-buffer', group:'Stacks and queues', title:'Circular queue: a ri
   cost:'Each operation reads or writes one slot and moves an index with %: O(1). Memory is fixed at k slots, whatever goes through the queue. When all k are full, a new value is refused instead of growing.',
   inputs:[sqOps('1 2 3 - 4 5 6 - 7', 'takes from the front'), {k:'k', label:'Slots', type:'int', def:'4', lo:2, hi:8}],
   check:I=> sqCheck(I, I.k) || (lxTokens(I.ops).includes('?') ? 'Operations: this lesson uses numbers and - only.' : ''),
-  rand:()=>({ops:sqRand().split(' ').filter(x=> x!=='?').join(' ') || '1 2', k:String(3 + Math.floor(Math.random()*3))}),
+  /* the slot count must hold the most values the operations ever store at once, or a push is refused and a later "-" finds nothing */
+  rand:()=>{ const ops = sqRand().split(' ').filter(x=> x!=='?').join(' ') || '1 2'; let n = 0, most = 0;
+    ops.split(' ').forEach(t=>{ n += t==='-' ? -1 : 1; most = Math.max(most, n); });
+    return {ops, k:String(Math.min(8, Math.max(most, 3 + Math.floor(Math.random()*3))))}; },
   src:`
 def run(ops, k):
     buf = [None] * k               #@init

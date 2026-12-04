@@ -10,6 +10,8 @@
 //      beta features the Coach does not use, and counts a request only once it is valid,
 //   7. the playground's "Each part" bars are not rebuilt on every tick, so clicking one selects that part,
 //   8. the design rule from the unslop pass holds: no uppercase, tracked labels in the stylesheet,
+//   9. every simulation's "Random" button makes an input the simulation accepts (the ring buffer's could store more
+//      values than its slots, so a later "-" found nothing and the run was refused),
 //   5. no page scrolls sideways on a tablet (820 wide) or a phone (390 wide), including the 16 DSA lessons and the
 //      tablet header that used to cut off Sign up.
 const { chromium } = require('playwright');
@@ -89,6 +91,11 @@ async function context(browser, viewport) {
   });
   bad.push(...dead);
 
+  // 9. random inputs are always valid
+  const randBad = await page.evaluate(() => { const out = []; for (const A of window.LR_ALGO.ALGOS) { if (!A.rand) continue;
+    for (let i = 0; i < 200; i++) { const raw = A.rand(), r = window.LR_ALGO.parse(A, raw); if (r && r.err) { out.push(`${A.id}: Random gave ${JSON.stringify(raw)}, refused: ${r.err}`); break; } } } return out; });
+  bad.push(...randBad);
+
   // 4. complexity labels
   const labels = await page.evaluate(() => Object.fromEntries(window.LR_ALGO.ALGOS.filter(a => ['kruskal', 'counting-sort'].includes(a.id)).map(a => [a.id, a.space])));
   if (labels.kruskal !== 'O(V + E)') bad.push('Kruskal space should be O(V + E) (sorted copy of the edges), not ' + labels.kruskal);
@@ -154,6 +161,6 @@ async function context(browser, viewport) {
 
   if (errors.length) bad.push(...errors.map(e => 'page error: ' + e));
   await browser.close();
-  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, the Coach proxy's limits, playground bars, no uppercase labels, ${checked} tablet and phone pages without sideways scrolling`);
+  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, Random inputs of every simulation (200 draws each), the Coach proxy's limits, playground bars, no uppercase labels, ${checked} tablet and phone pages without sideways scrolling`);
   if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
 })();
