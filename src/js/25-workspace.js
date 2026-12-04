@@ -46,6 +46,7 @@ const WS_KEYS = [
   ['Stepping through code', [['← →', 'Step back and forward']]],
   ['Lessons', [['← →', 'Previous and next step']]],
   ['Algorithm visualizers', [['Space', 'Play or pause'], ['← →', 'Step back and forward']]],
+  ['Architecture playground', [['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo (Ctrl Y works too)'], ['C', 'Connect the selected part: arrows choose, Enter connects'], ['Ctrl D', 'Duplicate the selected part'], ['Delete', 'Remove the selected part or wire'], ['Alt ←↑→↓', 'Move the selected part'], ['Shift F10', 'Actions for the focused part or wire'], ['Esc', 'Cancel a connection, or clear the selection']]],
 ];
 function wsKeys(open){
   let d = $('#ws-keysbox');
