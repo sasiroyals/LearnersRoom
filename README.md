@@ -52,7 +52,7 @@ The JavaScript files share one scope and are joined in number order:
 | `27-dsa.js` | the DSA page: curriculum, lessons, shared simulation player |
 | `28-dsa-play.js` | Algorithm Playground and Algorithm Race |
 | `29-i150.js` | Important 150: problem pages and the in-browser Python judge |
-| `24-build.js`, `24a-build-edit.js` | the Architecture Playground (`#/build`) and its editor: drag-to-connect handles, wire rules taken from the traffic model, wire editing, undo/redo, right-click menus and shortcuts |
+| `24-build.js`, `24a-build-edit.js`, `24b-build-tools.js` | the Architecture Playground (`#/build`): drag-to-connect handles, wire rules taken from the traffic model, wire editing, undo/redo, right-click menus and shortcuts; the grouped parts library, group editing, Tidy, saved designs, export and the bottleneck tag |
 | `30-coach.js` | the AI Coach: Ask, Mock interview, Study plan and its settings (SDK in `assets/vendor/`) |
 
 ### Design in one paragraph
