@@ -49,6 +49,23 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n·k)"
+limit = "Each of the n − k + 1 windows is summed from scratch, k additions each. Neighbouring windows share k − 1 days, so almost all of that adding is repeated."
+brute = '''
+def best_k_days(visits, k):
+    best = None
+    for start in range(len(visits) - k + 1):
+        total = 0
+        for i in range(start, start + k):
+            total += visits[i]
+        if best is None or total > best:
+            best = total
+    return best
+'''
+time_why = ["The first window is summed once: k additions.", "Each later slide adds one day and removes one: O(1), for n − k slides.", "k + (n − k) = O(n)."]
+space_why = ["total and best: O(1)."]
+
 [[problem]]
 id = "no-repeat-run"
 title = "Longest run without a repeat"
@@ -99,6 +116,24 @@ java = '''
         return best;
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "From every start it extends to the right with a fresh set until a letter repeats. Starts next to each other redo almost the same scan, so a long string with few repeats costs about n²/2 steps."
+brute = '''
+def no_repeat_run(s):
+    best = 0
+    for start in range(len(s)):
+        seen = set()
+        for end in range(start, len(s)):
+            if s[end] in seen:
+                break
+            seen.add(s[end])
+            best = max(best, end - start + 1)
+    return best
+'''
+time_why = ["The loop visits each of the n letters once.", "start only jumps forward, so it never causes a letter to be read again.", "Each visit is a few dictionary operations: O(1). So O(n)."]
+space_why = ["The dictionary holds at most one entry per different letter: O(size of the alphabet)."]
 
 [[problem]]
 id = "shortest-to-reach"
@@ -153,6 +188,25 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "For every start it adds amounts until the goal is reached. Starts next to each other add almost the same amounts again, so the work is about n²/2 additions."
+brute = '''
+def shortest_to_reach(goal, amounts):
+    best = 0
+    for start in range(len(amounts)):
+        total = 0
+        for end in range(start, len(amounts)):
+            total += amounts[end]
+            if total >= goal:
+                if best == 0 or end - start + 1 < best:
+                    best = end - start + 1
+                break
+    return best
+'''
+time_why = ["right moves forward n times in the for loop.", "left also only moves forward, so the inner while runs at most n times in total, not per step.", "n + n = O(n)."]
+space_why = ["left, total and best: O(1)."]
+
 [[problem]]
 id = "repaint-k"
 title = "Longest run after k repaints"
@@ -200,6 +254,23 @@ java = '''
         return s.length() - left;
     }
 '''
+
+[problem.help]
+brute_time = "O(n² · 26)"
+limit = "Every window is checked, and each check counts its letters and finds the most common one. That is n(n + 1)/2 windows, each with up to 26 letter counts."
+brute = '''
+def repaint_k(s, k):
+    best = 0
+    for start in range(len(s)):
+        count = {}
+        for end in range(start, len(s)):
+            count[s[end]] = count.get(s[end], 0) + 1
+            if end - start + 1 - max(count.values()) <= k:
+                best = max(best, end - start + 1)
+    return best
+'''
+time_why = ["right moves through the n letters once.", "The window grows or slides by one each step, never shrinking by more than one, so left moves at most n times.", "Each step is one dictionary update: O(n)."]
+space_why = ["The counts hold at most 26 letters: O(26), which is constant."]
 
 [[problem]]
 id = "scrambled-inside"
@@ -258,6 +329,21 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n · m log m)"
+limit = "Every window of length m is sorted and compared with the sorted short text. Neighbouring windows differ by just two letters, but each sort starts again."
+brute = '''
+def scrambled_inside(short_text, long_text):
+    m = len(short_text)
+    target = sorted(short_text)
+    for start in range(len(long_text) - m + 1):
+        if sorted(long_text[start:start + m]) == target:
+            return True
+    return False
+'''
+time_why = ["Counting the short text and the first window takes O(m).", "Each of the n − m slides changes two counts and compares two lists of 26: O(26).", "O(m) + O(26 · n) = O(26 · n)."]
+space_why = ["Two lists of 26 counts: O(26)."]
+
 [[problem]]
 id = "flip-k-zeros"
 title = "Longest run of ones after k flips"
@@ -307,6 +393,25 @@ java = '''
         return best;
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Every start is extended to the right while it holds at most k zeros. Neighbouring starts recount almost the same zeros, about n²/2 steps."
+brute = '''
+def flip_k_zeros(bits, k):
+    best = 0
+    for start in range(len(bits)):
+        zeros = 0
+        for end in range(start, len(bits)):
+            if bits[end] == 0:
+                zeros += 1
+            if zeros > k:
+                break
+            best = max(best, end - start + 1)
+    return best
+'''
+time_why = ["right moves forward n times.", "left only moves forward too, so the while loop runs at most n times over the whole run.", "n + n = O(n)."]
+space_why = ["left, zeros and best: O(1)."]
 
 [[problem]]
 id = "smallest-cover"
@@ -371,3 +476,28 @@ java = '''
         return text.substring(bs, be);
     }
 '''
+
+[problem.help]
+brute_time = "O(n²) windows"
+limit = "From every start it extends to the right until the window holds every needed letter. Starts next to each other rescan almost the same letters, so the work is about n²/2 steps."
+brute = '''
+def smallest_cover(text, need):
+    want = {}
+    for c in need:
+        want[c] = want.get(c, 0) + 1
+    best = ""
+    for start in range(len(text)):
+        have, missing = {}, len(need)
+        for end in range(start, len(text)):
+            c = text[end]
+            have[c] = have.get(c, 0) + 1
+            if have[c] <= want.get(c, 0):
+                missing -= 1
+            if missing == 0:
+                if best == "" or end + 1 - start < len(best):
+                    best = text[start:end + 1]
+                break
+    return best
+'''
+time_why = ["Counting need takes len(need) steps.", "right moves through the text once, and left only moves forward, so each letter enters and leaves the window once.", "O(len(text) + len(need))."]
+space_why = ["want holds at most one count per different letter: O(size of the alphabet)."]

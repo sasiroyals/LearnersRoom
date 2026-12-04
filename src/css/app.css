@@ -3701,6 +3701,39 @@ details.ix-t.no{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
 .iw-tab td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);font-family:var(--f-mono);white-space:nowrap}
 .iw-tab th:first-child,.iw-tab td:first-child{text-align:left}
 .iw-tab tr:last-child td{border-bottom:0}
+/* Help me understand: a brute force and the solution, run side by side (29b-i150-help.js) */
+.ih-host{container-type:inline-size}
+.ix-centre{grid-template-columns:minmax(0,1fr)}
+.iw-modes{max-width:100%;overflow-x:auto;scrollbar-width:none}
+@media (max-width:520px){.iw-modes button{padding:0 10px;gap:5px;font-size:13px}}
+.ih{display:grid;gap:14px}
+.ih-sec{display:grid;gap:10px;align-content:start}
+.ih-sec p{margin:0;font-size:14.5px;line-height:1.6}
+.ih-sec .ds-kick{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ih-k2{margin-top:6px}
+.ih-gate{display:grid;gap:10px;justify-items:start}
+.ih-gate p{margin:0;font-size:14.5px;line-height:1.6}
+.ih-run{display:grid;gap:12px}
+.ih-runh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.ih-vs{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink-2);min-height:1.6em}
+.ih-vs b{font-family:var(--f-mono);color:var(--ink)}
+.ih-two{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@container (min-width:900px){.ih-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.ih-col{display:grid;gap:8px;align-content:start;min-width:0}
+.ih-colh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;font-size:14px}
+.ih-colh code{font:500 12.5px var(--f-mono);color:var(--muted);background:var(--raised);padding:2px 8px;border-radius:6px}
+.ih-col:first-child .ih-colh b{color:var(--ink-2)}
+.ih-col:last-child .ih-colh b{color:var(--ref)}
+.iw-two .ds-side{display:grid;gap:10px}
+.ds-centre .iw-two .ds-canvas{min-height:260px;padding:28px 14px 18px}
+.iw-two .ds-code{max-height:260px}
+.ih-code{max-height:420px;overflow:auto}
+.ih-tab td{vertical-align:middle}
+.ih-tab td:nth-child(3),.ih-tab td:nth-child(4){min-width:170px}
+.ih-bar{display:inline-block;width:96px;height:8px;margin-right:8px;border-radius:4px;background:var(--raised);vertical-align:middle;overflow:hidden}
+.ih-bar i{display:block;height:100%;border-radius:4px;background:var(--line-2)}
+.ih-bar.b i{background:var(--ref)}
+.ih-tab .bad{color:var(--bad);font-family:var(--f-ui, inherit)}
 .ix-wt{display:inline-flex;align-items:center;gap:6px;margin:0 14px 12px;font-size:13px}.ix-wt .ico{width:13px;height:13px}
 @media (max-width:760px){.iw-modes{justify-self:stretch}.iw-modes button{flex:1;justify-content:center}}
 /* ===== System Design lesson canvases in the home page's live-system look =====

@@ -12,7 +12,7 @@ const IW_STEPS_MS = 10000;      // time limit for recording one run
 const IW_MEASURE_MS = 20000;    // time limit for counting the work on every test
 const IW_IDX = /^(i|j|k|l|r|lo|hi|low|high|left|right|mid|start|end|slow|fast|read|write|idx|index|pos|head|tail|p|q|p1|p2|i1|i2|a|b|x|y|col|row|top|bottom|first|last|cur|w|best_i)$/;
 const IW_RC = [['r', 'c'], ['row', 'col'], ['i', 'j'], ['nr', 'nc'], ['x', 'y'], ['y', 'x']];
-const iw = { tok:0, mode: store.get('lr.i150.centre')==='watch' ? 'watch' : 'code', src:null, test:0, custom:null, run:null, cost:null, busy:false, P:null, form:false, ask:false };
+const iw = { tok:0, mode: ['watch', 'help'].includes(store.get('lr.i150.centre')) ? store.get('lr.i150.centre') : 'code', src:null, test:0, custom:null, run:null, cost:null, busy:false, P:null, form:false, ask:false };
 
 /* ---------- values ---------- */
 const iwIsNode = v => v && typeof v==='object' && (v._==='ln' || v._==='tn');
@@ -299,14 +299,15 @@ async function iwRecord(p, host){
   iw.run = R; iwPlay(p, ph, R, code);
   iwCost(p, host.querySelector('#iw-cost'), code, R);
 }
-function iwPlay(p, ph, R, code){
+/* o.compact: stage above code, for two players side by side; o.own: the caller keeps the player (not the page's) */
+function iwPlay(p, ph, R, code, o={}){
   if(R.limit){ ph.innerHTML = `<p class="iw-wait bad">The code ran for more than ${IW_STEPS_MS/1000} seconds, so it was stopped. Is there a loop that never ends?</p>`; return; }
   if(R.load){ ph.innerHTML = `<p class="iw-wait bad">The code did not load: ${esc(R.load)}</p>`; return; }
   const lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
   if(!S.length){ ph.innerHTML = `<p class="iw-wait bad">${R.err ? esc(R.err) : 'No line of the code ran.'}</p>`; return; }
   const empty = R.src==='mine' && !R.err && (code.trim()===p.start_py.trim() || S.filter(s=> s.e==='line').length <= 1);
   const P = { i:0, play:false, speed:1, timer:0, alive:true, host:ph };
-  ph.innerHTML = `${empty ? `<p class="ds-note iw-hint">Your function does no work yet, so there is little to watch. Write some code in the Code tab${iwCanSeeSolution(p) ? ', or watch the solution' : ''}.</p>` : ''}<div class="ds-ws">
+  ph.innerHTML = `${empty ? `<p class="ds-note iw-hint">Your function does no work yet, so there is little to watch. Write some code in the Code tab${iwCanSeeSolution(p) ? ', or watch the solution' : ''}.</p>` : ''}<div class="ds-ws${o.compact ? ' compact iw-two' : ''}">
     <section class="ds-stage" aria-label="Your code running, line by line">
       <div class="ds-stage-top"><span class="ds-inp">${esc(p.kind==='design' ? R.args[0].join(', ') : p.params.map((n, i)=> `${n} = ${JSON.stringify(R.args[i])}`).join('   ·   ')).slice(0, 160)}</span><span class="spacer"></span><span class="ds-chip" title="Lines of code run so far, counted as the code runs"><span>Lines run</span><b class="tnum" data-c="lines">0</b></span></div>
       <div class="al-canvas ds-canvas iw-canvas"></div>
@@ -324,7 +325,7 @@ function iwPlay(p, ph, R, code){
       <div class="iw-end" hidden></div>
     </section>
     <aside class="ds-side">
-      <section class="al-panel ds-codep" aria-label="Code"><div class="al-ph"><span>${R.src==='ref' ? 'The solution' : 'Your code'} · Python</span><span class="iw-hits-k">runs per line</span></div><pre class="al-code ds-code">${lines.map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, 'py') || ' '}</span><span class="iw-hit tnum"></span></div>`).join('')}</pre></section>
+      <section class="al-panel ds-codep" aria-label="Code"><div class="al-ph"><span>${o.name || (R.src==='ref' ? 'The solution' : 'Your code')} · Python</span><span class="iw-hits-k">runs per line</span></div><pre class="al-code ds-code">${lines.map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, 'py') || ' '}</span><span class="iw-hit tnum"></span></div>`).join('')}</pre></section>
       <section class="al-panel" aria-label="State"><div class="al-ph"><span>Variables</span><span class="iw-fn"></span></div><dl class="al-vars ds-vars"></dl>
         <div class="al-ph ds-cph"><span>Counted as it runs</span></div><dl class="ds-ctr"><div><dt>Lines run</dt><dd class="tnum" data-c="lines">0</dd></div><div><dt>Function calls</dt><dd class="tnum" data-c="calls">0</dd></div><div><dt>Call stack depth</dt><dd class="tnum" data-c="depth">0</dd></div></dl></section>
     </aside></div>`;
@@ -381,9 +382,10 @@ function iwPlay(p, ph, R, code){
   ph.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
   ph.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; ph.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); });
   q('.al-scrub').oninput = e=>{ P.stop(); P.go(+e.target.value); };
-  iw.P = ds.player = P;
+  if(!o.own) iw.P = ds.player = P;
   P.go(0); P.sync();
-  if(!dsReduce() && !empty) P.start();
+  if(!dsReduce() && !empty && !o.still) P.start();
+  return P;
 }
 function iwEnd(p, R){
   const res = R.err ? `<span class="bad">Error.</span> ${esc(R.err)}` : `Result <code>${esc(ivJson(R.result))}</code>`;
@@ -434,7 +436,7 @@ function iwChart(rows){
 
 /* ---------- the centre switch: Code | Watch it run ---------- */
 function iwModes(p){
-  return `<div class="iw-modes" role="tablist" aria-label="Centre"><button type="button" role="tab" data-m="code" aria-selected="${iw.mode==='code'}">${DS_ICON.code}Code</button><button type="button" role="tab" data-m="watch" aria-selected="${iw.mode==='watch'}">${DS_ICON.play}Watch it run</button></div>`;
+  return `<div class="iw-modes" role="tablist" aria-label="Centre"><button type="button" role="tab" data-m="code" aria-selected="${iw.mode==='code'}">${DS_ICON.code}Code</button><button type="button" role="tab" data-m="watch" aria-selected="${iw.mode==='watch'}">${DS_ICON.play}Watch it run</button><button type="button" role="tab" data-m="help" aria-selected="${iw.mode==='help'}">${DS_ICON.learn}Help me understand</button></div>`;
 }
 function iwMount(p){
   const box = $('#ds-main'); if(!box) return;
@@ -443,9 +445,11 @@ function iwMount(p){
     iw.mode = m; store.set('lr.i150.centre', m);
     box.querySelectorAll('[data-m]').forEach(b=> b.setAttribute('aria-selected', b.dataset.m===m));
     box.querySelector('.ix-ed').hidden = box.querySelector('#ix-res').hidden = m!=='code';
-    const w = box.querySelector('#iw-host'); w.hidden = m!=='watch';
+    const w = box.querySelector('#iw-host'), h = box.querySelector('#ih-host'); w.hidden = m!=='watch'; h.hidden = m!=='help';
     if(iw.P){ iw.P.kill(); iw.P = null; }
+    ihKill(); ih.tok++;
     if(m==='watch') iwPanel(p, w);
+    if(m==='help') ihPanel(p, h);
   };
   box.querySelectorAll('[data-m]').forEach(b=> b.onclick = ()=> set(b.dataset.m));
   set(iw.mode);

@@ -3,6 +3,8 @@
   python tools/i150.py fill    write the expected answer after every test that has none, from the Python
                                reference solution, and stop if a written answer disagrees with it
   python tools/i150.py check   run every Python and Java reference solution against every test
+  python tools/i150.py help    check every "Help me understand" walkthrough: all fields present, and the brute-force
+                               solution gives the right answer on every test and can be traced (ids or topics narrow it)
 
 tests/test_i150.py runs the same checks under pytest.
 """
@@ -108,6 +110,42 @@ def check_python(problems):
     return bad
 
 
+HELP_FIELDS = {"brute": str, "brute_time": str, "limit": str, "time_why": list, "space_why": list}
+
+
+def check_help(problems):
+    """Every problem's [problem.help]: the brute force is real code that passes every test and traces like the
+    reference solution, so the side-by-side runs on the page come from two real programs."""
+    bad = []
+    for p in problems:
+        h = p.get("help")
+        if not h:
+            bad.append(f"{p['id']}: no [problem.help]")
+            continue
+        for k, t in HELP_FIELDS.items():
+            v = h.get(k)
+            if not isinstance(v, t) or not v or (t is list and not all(isinstance(x, str) and x.strip() for x in v)):
+                bad.append(f"{p['id']}: help.{k} is missing or empty")
+        if not isinstance(h.get("brute"), str):
+            continue
+        if h["brute"].strip() == p["py"].strip():
+            bad.append(f"{p['id']}: help.brute is the reference solution itself")
+        res = harness.run(h["brute"], spec(p), p["tests"])
+        if res.get("load"):
+            bad.append(f"{p['id']}: help.brute does not load: {res['load']}")
+            continue
+        for t, r in zip(p["tests"], res["results"]):
+            if not r["ok"]:
+                bad.append(f"{p['id']}: help.brute fails {t}: {r.get('err') or 'got ' + r['got']}")
+        for t in p["tests"]:
+            args, want = harness.split_test(t)
+            tr = harness.trace(h["brute"], spec(p), args, want)
+            if tr.get("err") or not tr.get("ok"):
+                bad.append(f"{p['id']}: help.brute does not trace on {t}: {tr.get('err') or tr.get('result')}")
+                break
+    return bad
+
+
 JAVA_HEAD = "import java.util.*;\nimport judge.*;\n"
 
 
@@ -164,6 +202,10 @@ def main():
     only = sys.argv[2:]
     if only:
         ps = [p for p in ps if p["id"] in only or p["topic"] in only]
+    if cmd == "help":
+        bad = check_help(ps)
+        print("\n".join(bad) if bad else f"{len(ps)} walkthroughs: every brute force passes all {sum(len(p['tests']) for p in ps)} tests")
+        sys.exit(1 if bad else 0)
     bad = check_python(ps)
     jb = check_java(ps)
     if jb is None:
