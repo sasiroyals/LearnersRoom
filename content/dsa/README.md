@@ -155,10 +155,24 @@ variables (lists, dicts, sets, linked lists and trees by node, objects by field)
 lines run on every test for "How the work grows". `src/js/29a-i150-watch.js` draws the steps. Nothing has to be
 written per problem: a new problem gets its simulation from its solution and tests.
 
+**Help me understand.** The third centre tab, for a learner who cannot solve the problem yet. It runs the first idea
+most people write and the reference solution side by side on the same input, both traced like "Watch it run", then
+counts the lines of both on every test. Every problem has a `[problem.help]` table:
+
+- `brute`: the brute-force Python solution, same function name and signature as `py`. It must be real code that
+  gives the right answer; it should do the obvious, slower thing that `natural` describes, with its loops written
+  out (a loop hidden inside a built-in is not counted as lines run).
+- `brute_time`: its cost, like `"O(n²)"`. `limit`: why it does not scale, with numbers from the problem's rules.
+- `time_why`, `space_why`: the steps that derive the solution's `time` and `space`, one short sentence each.
+- `slow` (optional): tests, counted from 0, that the brute force is too slow to finish. The tracer stops it after
+  400,000 lines and the page shows it stopped; `limit` must say so. `tools/i150.py help` checks that it really
+  does not finish them, and passes every other test.
+
 `ListNode` and `TreeNode` values are JSON lists (trees in level order, with `null` for gaps). A `void` function
 changes its first argument, which is then compared.
 
-`python tools/i150.py check` runs every Python and Java reference solution on every test. `tests/test_i150.py`
+`python tools/i150.py check` runs every Python and Java reference solution on every test, and `python tools/i150.py help`
+checks every walkthrough's brute force. `tests/test_i150.py`
 runs the same checks, plus starters that compile and wrong answers that must fail. `tests/e2e/check_i150.cjs` runs
 all 150 Python solutions through the in-browser judge (Pyodide; set `PYODIDE_DIR` to an unpacked
 `npm pack pyodide@0.29.5` when the CDN is blocked). Why Java is not judged in the browser yet, and the options to

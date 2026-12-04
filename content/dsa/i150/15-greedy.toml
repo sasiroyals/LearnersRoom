@@ -45,6 +45,24 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "exponential"
+limit = "Trying every jump from every stone repeats the same question, can I finish from stone i, many times over. A stone with a jump of 5 starts five searches, and each of those starts its own."
+brute = '''
+def stepping_stones(stones):
+    def can(i):
+        if i >= len(stones) - 1:
+            return True
+        for j in range(1, stones[i] + 1):
+            if can(i + j):
+                return True
+        return False
+
+    return can(0)
+'''
+time_why = ["One pass over the n stones.", "Each stone is one comparison and one max: O(1).", "So O(n)."]
+space_why = ["Only reach, the farthest stone reachable so far: O(1)."]
+
 [[problem]]
 id = "fewest-hops"
 title = "Fewest hops to the end"
@@ -89,6 +107,22 @@ java = '''
         return jumps;
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "For each stone it looks back at every earlier stone that can reach it: n(n − 1)/2 checks. With 10⁴ stones that is 50 million, when one pass with a window of reachable stones is enough."
+brute = '''
+def fewest_hops(stones):
+    n = len(stones)
+    best = [0] + [n] * (n - 1)
+    for i in range(1, n):
+        for j in range(i):
+            if j + stones[j] >= i and best[j] + 1 < best[i]:
+                best[i] = best[j] + 1
+    return best[n - 1]
+'''
+time_why = ["One pass over the first n − 1 stones.", "Each stone updates far, and at the end of a window starts the next one: O(1).", "So O(n)."]
+space_why = ["jumps, end and far: O(1)."]
 
 [[problem]]
 id = "fuel-loop"
@@ -136,6 +170,27 @@ java = '''
         return total < 0 ? -1 : start;
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Each start is simulated for the whole loop: n starts × n stations. The greedy idea is that if you run dry at station i, no start between the old start and i can work either."
+brute = '''
+def fuel_loop(fuel, cost):
+    n = len(fuel)
+    for start in range(n):
+        tank, ok = 0, True
+        for k in range(n):
+            i = (start + k) % n
+            tank += fuel[i] - cost[i]
+            if tank < 0:
+                ok = False
+                break
+        if ok:
+            return start
+    return -1
+'''
+time_why = ["The two sums read both lists once: O(n).", "The loop visits each station once, updating tank and maybe start: O(1) each.", "O(n) in total."]
+space_why = ["start and tank: O(1)."]
 
 [[problem]]
 id = "fair-stickers"
@@ -186,6 +241,28 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "Each pass fixes the children who break the rule against a neighbour, but a fix can break the rule further along. On falling scores the extra stickers travel one place per pass, so it needs about n passes of n children."
+brute = '''
+def fair_stickers(scores):
+    n = len(scores)
+    give = [1] * n
+    changed = True
+    while changed:
+        changed = False
+        for i in range(n):
+            if i > 0 and scores[i] > scores[i - 1] and give[i] <= give[i - 1]:
+                give[i] = give[i - 1] + 1
+                changed = True
+            if i < n - 1 and scores[i] > scores[i + 1] and give[i] <= give[i + 1]:
+                give[i] = give[i + 1] + 1
+                changed = True
+    return sum(give)
+'''
+time_why = ["The left-to-right pass reads n children once.", "The right-to-left pass reads them once more, and sum once more.", "3 × O(n) = O(n)."]
+space_why = ["The give list holds one number per child: O(n)."]
+
 [[problem]]
 id = "letter-blocks"
 title = "Cut into letter blocks"
@@ -235,3 +312,25 @@ java = '''
         return out;
     }
 '''
+
+[problem.help]
+brute_time = "O(2ⁿ · n)"
+limit = "There are 2^(n−1) ways to place cuts. Each way is checked piece by piece, and the one with the most pieces wins. For a 500-letter text that is 2⁴⁹⁹ ways."
+brute = '''
+def letter_blocks(text):
+    n = len(text)
+    best = [n]
+    for mask in range(1 << (n - 1)):
+        pieces, start = [], 0
+        for i in range(n - 1):
+            if mask >> i & 1:
+                pieces.append(text[start:i + 1])
+                start = i + 1
+        pieces.append(text[start:])
+        ok = all(not (set(a) & set(b)) for k, a in enumerate(pieces) for b in pieces[k + 1:])
+        if ok and len(pieces) > len(best):
+            best = [len(p) for p in pieces]
+    return best
+'''
+time_why = ["Finding each letter's last position reads the text once: O(n).", "The second pass reads it once more, each step one max: O(1).", "O(n) in total."]
+space_why = ["The last-position table holds at most 26 letters: O(1)."]

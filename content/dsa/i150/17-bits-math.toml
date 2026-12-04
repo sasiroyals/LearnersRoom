@@ -40,6 +40,21 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "Counting each value in a dictionary is fast, but stores up to n/2 + 1 counts. x ^ x = 0, so XOR-ing everything cancels every pair and leaves the loner with one number of memory."
+brute = '''
+def the_loner(nums):
+    count = {}
+    for x in nums:
+        count[x] = count.get(x, 0) + 1
+    for x, c in count.items():
+        if c == 1:
+            return x
+'''
+time_why = ["One pass over the n numbers.", "Each is one XOR: O(1).", "So O(n)."]
+space_why = ["One number, acc: O(1)."]
+
 [[problem]]
 id = "count-the-ones"
 title = "Count the ones"
@@ -78,6 +93,23 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Counting the bits of each number on its own takes about log₂ i steps for number i. Every number's count is already known from i >> 1, which has the same bits but the last one."
+brute = '''
+def count_the_ones(n):
+    out = []
+    for i in range(n + 1):
+        x, c = i, 0
+        while x:
+            c += x & 1
+            x >>= 1
+        out.append(c)
+    return out
+'''
+time_why = ["The loop runs n times.", "Each step reads one earlier answer and adds one bit: O(1).", "So O(n)."]
+space_why = ["The ones list is the answer, n + 1 numbers; nothing else is kept."]
+
 [[problem]]
 id = "missing-ticket"
 title = "The missing ticket"
@@ -113,6 +145,20 @@ java = '''
         return n * (n + 1) / 2 - sum;
     }
 '''
+
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Sorting finds the gap, but costs n log n. The tickets 0..n should add up to n(n + 1)/2, and the difference from the real sum is the missing one."
+brute = '''
+def missing_ticket(tickets):
+    ordered = sorted(tickets)
+    for i in range(len(ordered)):
+        if ordered[i] != i:
+            return i
+    return len(ordered)
+'''
+time_why = ["sum reads the n tickets once.", "The formula n(n + 1)/2 is one multiplication: O(1).", "So O(n)."]
+space_why = ["No list is built: O(1)."]
 
 [[problem]]
 id = "quick-power"
@@ -165,3 +211,19 @@ java = '''
         return result;
     }
 '''
+
+[problem.help]
+brute_time = "O(|n|)"
+limit = "Multiplying x by itself |n| times needs over 2 billion steps when n = −2³¹. Squaring x halves n at each step, so 31 steps are enough. Test 5 uses n = −2³¹, so the brute force is stopped there."
+slow = [4]
+brute = '''
+def quick_power(x, n):
+    if n < 0:
+        x, n = 1 / x, -n
+    result = 1.0
+    for _ in range(n):
+        result *= x
+    return result
+'''
+time_why = ["Each step shifts n right by one bit.", "|n| has about log₂ |n| bits, so that many steps.", "Each step is at most two multiplications: O(log |n|)."]
+space_why = ["result, x and n: O(1)."]

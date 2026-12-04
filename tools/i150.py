@@ -135,19 +135,23 @@ def check_help(problems):
         if not isinstance(slow, list) or not all(isinstance(i, int) and 0 <= i < len(p["tests"]) for i in slow):
             bad.append(f"{p['id']}: help.slow must list test numbers, counted from 0")
             continue
-        fast = [t for i, t in enumerate(p["tests"]) if i not in slow]
-        res = harness.run(h["brute"], spec(p), fast)
-        if res.get("load"):
-            bad.append(f"{p['id']}: help.brute does not load: {res['load']}")
+        # counted first, with the tracer's line limit, so a brute force that cannot finish is stopped, not waited for
+        m = harness.measure(h["brute"], spec(p), p["tests"])
+        if m.get("load"):
+            bad.append(f"{p['id']}: help.brute does not load: {m['load']}")
             continue
+        rows = m["rows"]
+        for i, r in enumerate(rows):
+            # a test listed in help.slow is one the brute force cannot finish: the page shows it being stopped
+            if i in slow and r.get("err") != "did not finish":
+                bad.append(f"{p['id']}: help.slow lists test {i}, but the brute force finishes it ({r})")
+            if i not in slow and r.get("err") == "did not finish":
+                bad.append(f"{p['id']}: help.brute does not finish test {i} {p['tests'][i]}; list it in help.slow if that is the point")
+        fast = [t for i, t in enumerate(p["tests"]) if i not in slow and rows[i].get("err") != "did not finish"]
+        res = harness.run(h["brute"], spec(p), fast)
         for t, r in zip(fast, res["results"]):
             if not r["ok"]:
                 bad.append(f"{p['id']}: help.brute fails {t}: {r.get('err') or 'got ' + r['got']}")
-        # a test listed in help.slow is one the brute force cannot finish: the page shows it being stopped
-        rows = harness.measure(h["brute"], spec(p), p["tests"])["rows"]
-        for i in slow:
-            if rows[i].get("err") != "did not finish":
-                bad.append(f"{p['id']}: help.slow lists test {i}, but the brute force finishes it ({rows[i]})")
         for t in fast:
             args, want = harness.split_test(t)
             tr = harness.trace(h["brute"], spec(p), args, want)
@@ -215,7 +219,9 @@ def main():
         ps = [p for p in ps if p["id"] in only or p["topic"] in only]
     if cmd == "help":
         bad = check_help(ps)
-        print("\n".join(bad) if bad else f"{len(ps)} walkthroughs: every brute force passes all {sum(len(p['tests']) for p in ps)} tests")
+        slow = sum(len(p.get("help", {}).get("slow", [])) for p in ps)
+        tests = sum(len(p["tests"]) for p in ps)
+        print("\n".join(bad) if bad else f"{len(ps)} walkthroughs: the brute force passes {tests - slow} of {tests} tests and is too slow to finish the other {slow}, as each note says")
         sys.exit(1 if bad else 0)
     bad = check_python(ps)
     jb = check_java(ps)
