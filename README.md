@@ -44,6 +44,7 @@ The JavaScript files share one scope and are joined in number order:
 | `11-boot.js` | language switching and start-up |
 | `12-design.js` | System Design mode: problem list, simulation player, interview walkthrough |
 | `13-play.js` | the System Design "Run it yourself" playground |
+| `15-labs.js` … `15e-labs-more.js` | the concept labs (Experiment tab); `15e` holds geospatial, stream windows, lock leases, SLO alerts, signed tokens and Bloom filters |
 | `14-home.js` | home page interactions: floating navigation, hero stage, workflow canvas, demos and use cases |
 | `21-algo.js`, `26-dsa-code.js`, `26a-dsa-sims.js` | DSA simulation engine and the 31 simulations (Python, Java, pseudocode) |
 | `26b-dsa-bigo.js` | the Big-O lab |

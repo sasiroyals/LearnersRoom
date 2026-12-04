@@ -1,0 +1,223 @@
+id = "observability"
+title = "Monitoring and alerts"
+stage = "reliable"
+focus = "Metrics, traces, logs and alerts that page for the right reasons"
+icon = "stream"
+lab = "slo"
+summary = "A system you cannot see into is one you cannot fix. Metrics say that something is wrong and how badly, traces say where a slow request spent its time, and logs say exactly what happened to one request. Alerts turn metrics into a page for a person, and the best ones fire when users are being hurt, not whenever a number twitches."
+analogy = "A hospital ward. The monitors by each bed show pulse and blood pressure all the time (metrics). When a patient gets worse, the chart shows every test and where each hour went (trace). The nurse's notes say what exactly was given and when (logs). The alarm only rings when a reading stays dangerous, not every time a patient sits up."
+edge = [["users", "gw"], ["gw", "svc"], ["svc", "db"], ["svc", "pay"], ["svc", "otel"], ["gw", "otel"]]
+
+[[node]]
+id = "users"
+label = "Shoppers"
+kind = "client"
+tools = "Browsers and apps"
+x = 90
+y = 260
+note = "Pressing **Pay**. They do not care about CPU graphs, only whether checkout works and is quick."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+tools = "Envoy, NGINX, AWS API Gateway"
+x = 300
+y = 260
+note = "Starts a **trace** for every request: a trace id that every service passes on in a header."
+
+[[node]]
+id = "svc"
+label = "Checkout service"
+kind = "service"
+tools = "Our service, instrumented with OpenTelemetry"
+x = 530
+y = 140
+note = "Counts requests, errors and durations (the **RED** metrics), records a **span** for each step, and writes structured logs with the trace id."
+
+[[node]]
+id = "db"
+label = "Orders database"
+kind = "db"
+tools = "PostgreSQL"
+x = 530
+y = 400
+note = "Its queries show up as spans inside each trace."
+
+[[node]]
+id = "pay"
+label = "Payment provider"
+kind = "ext"
+tools = "Stripe, Adyen"
+x = 790
+y = 140
+note = "Outside our control. Normally answers in about **250 ms**."
+
+[[node]]
+id = "otel"
+label = "Telemetry store"
+kind = "stream"
+tools = "Prometheus or Datadog (metrics), Grafana Tempo or Jaeger (traces), Loki or Elasticsearch (logs)"
+x = 790
+y = 400
+note = "Receives metrics every **15 s**, sampled traces and logs. Grafana shows them; Alertmanager pages people."
+
+# ---------- chapters ----------
+[[sim]]
+id = "metrics"
+title = "Metrics: is something wrong?"
+intro = "At 14:02 checkout gets slower. Nobody has complained yet. The checkout service has been counting every request all along."
+outro = "Three numbers per service, **rate, errors and duration**, told us that something was wrong and how much users felt it, within a minute. They did not tell us why."
+data = {otel = "p99 320 ms"}
+stats = {"p99 checkout" = "320 ms", "Errors" = "0.1%"}
+step = [
+  {from = "users", to = "gw", msg = "POST /checkout", talk = "Pay, please.", say = "A shopper pays.", ms = 40, took = "the internet"},
+  {from = "gw", to = "svc", msg = "POST /checkout · trace 9f3a", talk = "Over to checkout.", say = "The gateway adds a **trace id** header.", ms = 1, took = "one hop inside the data centre"},
+  {from = "svc", to = "svc", msg = "requests++ · duration 2.4 s", talk = "That one took 2.4 s.", say = "The service adds the request to a **histogram** of durations and bumps its request and error counters. This is cheap: numbers in memory, not one record per request.", ms = 0, took = "a few counters in memory", cat = "mem"},
+  {from = "svc", to = "otel", msg = "metrics every 15 s", talk = "My numbers for the last 15 s.", say = "Every 15 seconds the metrics store collects the counters from every service.", ms = 2, took = "a scrape over the network", data = {otel = "p99 2.4 s"}, stats = {"p99 checkout" = "2.4 s"}, ask = {q = "p99 means the time that 99% of checkouts are faster than. Why watch p99 instead of the average?", options = ["The average hides the slow requests: 1 in 100 shoppers can wait seconds while the average looks fine", "p99 is easier to compute", "Averages are not allowed"], answer = 0, why = "Users feel the slow tail. With many requests per page, most users hit the p99 sooner or later."}},
+  {from = "otel", to = "otel", msg = "alert: p99 > 1 s for 5 min", talk = "Checkout is slow for 5 minutes. Paging.", say = "The alert is on what users feel, checkout latency, not on CPU. It must stay bad for **5 minutes**, so one slow minute does not wake anyone.", ms = 0, took = "evaluated every 15 s", ask = {q = "Which alert is better at 3 a.m.?", options = ["CPU above 80% on any server", "Checkout p99 above 1 s for 5 minutes"], answer = 1, why = "Busy CPUs are often fine. Slow checkout always hurts users. Alert on symptoms, investigate causes."}},
+]
+
+[[sim]]
+id = "trace"
+title = "Traces: where did the time go?"
+intro = "The on-call engineer opens one slow checkout from the alert, by its trace id 9f3a."
+outro = "The trace showed each step of one request as a bar. The payment call took 2.1 of the 2.4 seconds, so the problem was outside our code. Without the trace we would have tuned the database."
+data = {otel = "trace 9f3a: 6 spans"}
+stats = {"Time found" = "-"}
+step = [
+  {from = "gw", to = "svc", msg = "span: checkout (2.4 s)", talk = "Checkout started at 14:06:12.010.", say = "Each piece of work records a **span**: name, start, duration, and the trace id it belongs to.", ms = 1, took = "one hop"},
+  {from = "svc", to = "db", msg = "span: SELECT cart (8 ms)", talk = "Load the cart.", say = "The database call is a child span: **8 ms**.", ms = 8, took = "an indexed read"},
+  {from = "svc", to = "pay", msg = "span: charge card (2.1 s)", talk = "Charge the card.", say = "The payment call is another child span. It takes **2.1 seconds**, eight times its normal 250 ms.", ms = 2100, took = "a slow reply from the payment provider", cat = "net", ask = {q = "Which part should the engineer look at first?", options = ["The database, it is always the problem", "The payment call: 2.1 of the 2.4 seconds", "The gateway"], answer = 1, why = "The trace shows where the time went. Guessing without it wastes the incident."}},
+  {from = "svc", to = "db", msg = "span: INSERT order (12 ms)", talk = "Save the order.", say = "Another short child span.", ms = 12, took = "an indexed write"},
+  {from = "svc", to = "otel", msg = "spans for trace 9f3a", talk = "Here is how 9f3a went.", say = "Spans are sent in batches. Most systems keep only a **sample**, say 1 in 100 normal traces, but **every** slow or failed one.", ms = 2, took = "a batch send", stats = {"Time found" = "payment: 88%"}},
+  {from = "otel", to = "otel", msg = "waterfall: 6 bars", talk = "Payment: 2.1 of 2.4 s.", say = "The trace view draws the spans as a waterfall, so the long bar is obvious.", ms = 0, took = "rendered in Grafana Tempo"},
+]
+
+[[sim]]
+id = "logs"
+title = "Logs: what exactly happened?"
+intro = "Some checkouts are failing too. The engineer needs the details of one failure: the exact error and the order it belonged to."
+outro = "Structured logs with the trace id joined the three signals: the metric said 'errors up', the trace said 'payment step', the log said 'card_declined: issuer timeout, order 88213'. Keep high-detail values like order ids in logs and traces, never as metric labels."
+data = {otel = "logs indexed by trace"}
+stats = {"Error rate" = "0.1%"}
+step = [
+  {from = "pay", to = "svc", msg = "502 issuer_timeout", talk = "The card's bank did not answer.", say = "The payment provider returns an error.", ms = 2400, took = "a long wait, then an error", cat = "net"},
+  {from = "svc", to = "otel", msg = "log {level: error, trace: c71e, order: 88213, err: issuer_timeout}", talk = "Logging the failure, with its trace.", say = "A **structured** log line: fields, not a sentence, so it can be searched. It carries the **trace id**.", ms = 1, took = "an async write to the log pipeline", stats = {"Error rate" = "4.2%"}},
+  {from = "otel", to = "otel", msg = "errors > 2% for 5 min → page", talk = "Errors up: paging.", say = "The error metric crosses its alert threshold.", ms = 0, took = "evaluated every 15 s", ask = {q = "Someone suggests a metric label with each order id, to graph errors per order. Good idea?", options = ["Yes, more detail is better", "No: millions of label values make millions of time series and can take the metrics store down"], answer = 1, why = "This is the cardinality trap. Per-request details belong in logs and traces; metrics get labels with a few values, like status code or region."}},
+  {from = "otel", to = "otel", msg = "search logs: trace = c71e", talk = "Show me that request's log lines.", say = "From the trace, one click finds every log line of that request in every service.", ms = 0, took = "an indexed search"},
+  {from = "svc", to = "pay", msg = "retry with backup provider", talk = "Try the second provider.", say = "Now we know the cause, the fix is clear: send card payments to the backup provider while the issuer is down.", ms = 300, took = "a normal payment call", stats = {"Error rate" = "0.2%"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "The charts under the diagram are the **RED** metrics of this system: rate (answered per second), errors and duration (p95). Push the traffic and watch them the way an on-call engineer would."
+rps = 3000
+flow = [
+  {name = "Checkouts", share = 0.3, path = ["users", "gw", "svc", "pay"]},
+  {name = "Order pages", share = 0.7, path = ["users", "gw", "svc", "db"]},
+]
+node = [
+  {id = "gw", n = 1},
+  {id = "svc", n = 2},
+  {id = "db", n = 1, cap = 6000},
+]
+goal = [
+  {text = "Push until the **checkout service** is overloaded and watch errors and p95 jump together.", overload = "svc", hold = 2, win = "Rate stopped growing, errors went up and p95 shot up: the RED signature of a saturated service."},
+  {text = "Serve **60,000** a second with p95 under **200 ms** and under **1%** errors.", rps = 60000, p95 = 200, err = 1, win = "That is a service level objective: a target users would notice if you missed it."},
+  {text = "At **20,000** a second, **kill a server** and keep errors under **1%**.", rps = 20000, killed = true, err = 1, win = "With spare capacity, a crash shows as a blip in the metrics, not an outage."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "**Metrics** are numbers over time: requests a second, error rate, latency percentiles. They are cheap, kept for months, and drive dashboards and alerts. For every service, watch **RED**: rate, errors, duration.",
+  "A **trace** follows one request through every service. Each step is a **span** with a start and a duration; the trace id passed in a header ties them together. Traces show where the time went. **Logs** are the detailed record of events, best as structured fields that include the trace id, so you can jump from a slow trace to its log lines.",
+  "Alert on what users feel, against a **service level objective** (SLO) such as '99.9% of checkouts succeed'. The 0.1% allowed to fail is the **error budget**. Page a person when the budget is burning fast; open a ticket when it burns slowly; ignore blips that barely touch it.",
+]
+flow_title = "From a problem to its cause"
+flow = [
+  {t = "Metric", d = "errors or latency move past the SLO"},
+  {t = "Alert", d = "the budget is burning: page someone"},
+  {t = "Trace", d = "open a slow request: which span is long?"},
+  {t = "Logs", d = "read that request's lines by trace id"},
+  {t = "Fix", d = "and watch the metric come back"},
+]
+key = [
+  {term = "RED metrics", means = "Rate, Errors, Duration: the three numbers to watch for every service."},
+  {term = "p99", means = "The time 99% of requests are faster than. It shows the slow tail that averages hide."},
+  {term = "Span", means = "One timed step inside a trace, such as a database query or a call to another service."},
+  {term = "SLO", means = "A target for users, such as 99.9% of requests succeed within 1 s over 30 days."},
+  {term = "Error budget", means = "The failures the SLO allows: 0.1% of 30 days is about 43 minutes of total outage."},
+  {term = "Cardinality", means = "How many different values a metric label has. Too many, like user ids, overloads the metrics store."},
+]
+numbers = [
+  "A 99.9% SLO allows about **43 minutes** of full outage in 30 days; 99.99% allows about **4 minutes**.",
+  "Metrics are usually collected every **10 to 60 seconds**; traces are often sampled at **1 to 10%**, plus every error.",
+  "A common fast-burn page: the error budget burning **14.4 times** too fast over both the last hour and the last 5 minutes.",
+]
+how_intro = "The three chapters, and how to set alerts people trust."
+how = [
+  {title = "Metrics say that something is wrong", text = ["Counters and histograms in each service, collected every 15 seconds. Watch rate, errors and the p99 duration, and alert on symptoms users feel."], sim = "metrics"},
+  {title = "Traces say where", text = ["Every service records spans with the shared trace id. The waterfall of one slow request shows the long step at a glance. Keep every slow and failed trace, sample the rest."], sim = "trace"},
+  {title = "Logs say exactly what", text = ["Structured log lines with the trace id give the precise error and inputs. Details like order ids go here, never into metric labels."], sim = "logs"},
+  {title = "Alerts that people trust", text = ["Alert on the SLO's error budget. A fast burn pages someone now; a slow burn opens a ticket for working hours; a tiny blip is ignored. Every page should need a person to act, or it teaches people to ignore pages."]},
+]
+choose = [
+  {q = "On-call engineers are paged 20 times a week, mostly for high CPU and short blips that fix themselves. What do you change?", option = [
+    {name = "Raise every threshold a bit", grade = "Weak", text = "Fewer pages, but real problems can now slip under the new thresholds."},
+    {name = "Page only on fast burn of the SLO error budget; send slow burns to a ticket", grade = "Strong", text = "Pages now mean users are being hurt right now. Slow problems still get fixed, in working hours."},
+    {name = "Add more dashboards", grade = "Weak", text = "Dashboards help during an incident, but do not fix noisy alerts."},
+  ]},
+  {q = "Checkout p99 doubled, but every service's own dashboard looks normal. What finds the cause fastest?", option = [
+    {name = "Read through all the logs", grade = "Weak", text = "Millions of lines with no starting point."},
+    {name = "Open a slow trace and look for the long span", grade = "Strong", text = "The waterfall shows which call is slow, even when it is between services or outside them.", sim = "trace"},
+    {name = "Add CPU to every service", grade = "Weak", text = "Expensive guessing; the slow step may not be ours at all."},
+  ]},
+]
+tradeoffs = [
+  {choice = "What to alert on", pick = "user-facing symptoms against an SLO", over = "every resource metric", why = "Pages that always need action keep people trusting them."},
+  {choice = "Trace volume", pick = "sample normal traces, keep all slow and failed ones", over = "keep every trace", why = "Full detail where it matters, at a fraction of the storage."},
+]
+related = ["metrics", "payments", "job-scheduler"]
+
+[learn.interview]
+intro = "Spend a minute on monitoring near the end of any design: what you measure, what pages someone, and how you would find a slow request."
+when = [
+  "The interviewer asks how you would know the system is healthy.",
+  "A design with an SLA or latency target.",
+  "Anything with money or many services, where failures must be found fast.",
+]
+say = [
+  {weak = "We add monitoring and alerts.", strong = "Each service exports RED metrics to Prometheus; we page when checkout's 99.9% success SLO burns its budget 14 times too fast over both 1 hour and 5 minutes, and open a ticket for slow burns."},
+  {weak = "We log everything.", strong = "OpenTelemetry passes a trace id through every hop; we keep all failed and slow traces and 1% of the rest, and every structured log line carries the trace id."},
+]
+traps = [
+  "Alerting on CPU and memory instead of what users feel.",
+  "Watching averages instead of p95 or p99.",
+  "Putting user ids or order ids into metric labels.",
+]
+
+[[learn.check]]
+q = "What are the RED metrics?"
+options = ["Read, Edit, Delete", "Rate, Errors, Duration", "Redis, Elasticsearch, DynamoDB"]
+answer = 1
+why = "The three numbers to watch for every service."
+
+[[learn.check]]
+q = "What does a trace show that metrics do not?"
+options = ["Where one request spent its time, step by step", "The total number of requests", "The CPU of each server"]
+answer = 0
+why = "Spans show each step of one request."
+
+[[learn.check]]
+q = "A 99.9% monthly SLO allows how much full outage in 30 days?"
+options = ["About 43 minutes", "About 4 hours", "About 4 minutes"]
+answer = 0
+why = "0.1% of 43,200 minutes is 43.2 minutes."
+
+[[learn.check]]
+q = "Why not put order ids in a metric label?"
+options = ["Order ids are secret", "Each value makes a new time series; millions of them overload the metrics store", "Metrics cannot hold numbers"]
+answer = 1
+why = "High cardinality belongs in logs and traces."

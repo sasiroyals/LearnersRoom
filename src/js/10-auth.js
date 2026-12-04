@@ -8,8 +8,8 @@ const Auth = (()=>{
   let user = null, fb = null, ready = null;
   const subs = [];
   const emit = ()=> subs.forEach(f=>f(user));
-  /* what follows a learner between devices: course, problems, labs, drills and their plan */
-  const SYNC = /^(cs\.(trophy|last|solved)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes)\b)/;
+  /* what follows a learner between devices: course, problems and drafts, DSA and Important 150, labs, drills, builds and their plan */
+  const SYNC = /^(cs\.(trophy|last|solved|draft)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes|dsa|i150|build)\b)/;
   const progressKeys = ()=>{
     const out = {};
     try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(SYNC.test(k)) out[k] = localStorage.getItem(k); } }catch(e){}
@@ -111,7 +111,9 @@ const Auth = (()=>{
       if(FIREBASE_CONFIG && fb){ await fb.auth.signOut(fb.A); return; }
       store.set(LS_SESSION, ''); user = null; emit();
     },
-    save: pushProgress
+    save: pushProgress,
+    progress: progressKeys,
+    syncs: k=> SYNC.test(k)
   };
 })();
 
@@ -133,7 +135,8 @@ function setAuthView(v){
   $('#au-forgot').hidden = su || !Auth.cloud;
   ['login','signup'].forEach(k=>{ const b = $('#seg-'+k); b.setAttribute('aria-selected', k===v); });
   $('#au-err').hidden = true; $('#au-ok').hidden = true;
-  $('#auth-note').textContent = Auth.cloud ? '' : 'For now your account is saved in this browser only. Cloud accounts are coming soon.';
+  $('#auth-note').innerHTML = Auth.cloud ? '' : `Accounts and progress are kept in this browser only; nothing is sent to a server. To continue on another device, <button type="button" class="link-btn inline" data-prog="export">save your progress to a file</button> and <button type="button" class="link-btn inline" data-prog="import">load it</button> there.`;
+  bindProg($('#auth-note'));
   $('#au-google').hidden = !Auth.cloud; $('#au-or').hidden = !Auth.cloud;
   $('#auth-form').querySelectorAll('[data-auth]').forEach(b=> b.onclick = ()=>{ setAuthView(b.dataset.auth); history.replaceState(null,'','#/'+b.dataset.auth); });
   renderMeter();
@@ -185,7 +188,8 @@ function renderAcct(){
   } else {
     const ini = (u.name||u.email||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
     el.innerHTML = `<button class="avatar" id="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(ini)}</button>
-      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${esc(u.email||'')}</span></div><button role="menuitem" id="acct-home">Home</button><button role="menuitem" id="acct-out">Log out</button></div>`;
+      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${esc(u.email||'')}</span></div><button role="menuitem" id="acct-home">Home</button><button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button><button role="menuitem" id="acct-out">Log out</button></div>`;
+    bindProg($('#acct-menu'));
     const btn = $('#acct-btn'), menu = $('#acct-menu');
     btn.onclick = ev=>{ ev.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); };
     $('#acct-home').onclick = ()=> goHome();
@@ -203,3 +207,34 @@ window.addEventListener('popstate', ()=>{
   const m = location.hash.match(/^#\/(login|signup)$/);
   if(m) openAuth(m[1]); else if(mode==='auth') setMode(prevMode==='auth' ? 'home' : prevMode);
 });
+
+/* ---------------- progress to and from a file ----------------
+   Without cloud accounts, progress lives in this browser. These move it to another browser or device:
+   the file holds exactly the keys that cloud sync would carry (Auth.progress), nothing else. */
+function progExport(){
+  const data = Auth.progress(), n = Object.keys(data).length;
+  if(!n){ toast('Nothing to save yet: finish a lesson, a problem or a concept first.'); return; }
+  const blob = new Blob([JSON.stringify({app:'learnersroom', version:1, saved:new Date().toISOString(), progress:data}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `learnersroom-progress-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(a.href), 1000);
+  toast(`Saved ${n} progress item${n===1 ? '' : 's'} to ${a.download}.`);
+}
+function progImport(text){
+  let d; try{ d = JSON.parse(text); }catch(e){ return toast('That file is not a Learners Room progress file: it is not valid JSON.'); }
+  if(!d || d.app!=='learnersroom' || typeof d.progress!=='object' || !d.progress) return toast('That file is not a Learners Room progress file.');
+  const ok = Object.entries(d.progress).filter(([k, v])=> Auth.syncs(k) && typeof v==='string');
+  if(!ok.length) return toast('That file holds no progress to load.');
+  ok.forEach(([k, v])=> store.set(k, v));
+  if(Auth.user) Auth.save();
+  toast(`Loaded ${ok.length} progress item${ok.length===1 ? '' : 's'}. Refreshing the page.`);
+  setTimeout(()=> location.reload(), 1200);
+}
+function progPick(){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+  inp.onchange = ()=>{ const f = inp.files && inp.files[0]; if(!f) return; f.text().then(progImport, ()=> toast('Could not read that file.')); };
+  inp.click();
+}
+function bindProg(root){ if(root) root.querySelectorAll('[data-prog]').forEach(b=> b.onclick = ()=>{ const m = $('#acct-menu'); if(m) m.hidden = true; b.dataset.prog==='export' ? progExport() : progPick(); }); }
+window.LR_PROG = { export: progExport, import: progImport };
+if(Auth.cloud) $('#h-you-sub').textContent = 'Saved in this browser as you learn. Log in to keep it on every device.';
+else bindProg($('#h-you-sub'));

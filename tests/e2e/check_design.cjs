@@ -15,7 +15,9 @@ const path = require('path');
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
-  await page.setContent(html);
+  /* served from an https address, so the page is a secure context and Web Crypto works as it does on the live site */
+  await page.route('https://learnersroom.test/', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await page.goto('https://learnersroom.test/');
   // Drives each concept lab through every goal, the way a student would, and reports any goal left unreached.
   await page.evaluate(() => {
     const S = () => LR_LAB.state(), set = (k, v) => LR_LAB.set(k, v), act = a => LR_LAB.act(a);
@@ -53,8 +55,20 @@ const path = require('path');
       'unique-ids': () => { set('how', 'local'); set('servers', 4); set('how', 'auto'); set('rate', 1e6); set('how', 'uuid'); set('servers', 64); set('how', 'snow'); set('rate', 1e6); },
       'indexing': () => { set('rows', 1e9); set('q', 'email'); set('email', true); set('q', 'suffix'); set('name', true); set('name', false);
         set('q', 'city'); set('city', true); set('limit', true); },
+      'geospatial': () => { set('density', 'downtown'); set('how', 'scan'); set('where', 'edge'); set('radius', 0.5); set('how', 'one'); set('prec', 7);
+        set('where', 'middle'); set('how', 'nine'); set('prec', 6); set('prec', 7); },
+      'stream-processing': () => { set('basis', 'arrival'); set('basis', 'event'); set('wm', 0); set('late', 'drop'); set('late', 'update'); set('wm', 120); },
+      'distributed-locks': () => { set('fence', 'off'); set('ttl', 10); set('what', 'pause20'); set('fence', 'on'); set('ttl', 30); set('what', 'crash');
+        set('ttl', 5); set('what', 'pause8'); },
+      'observability': () => { set('slo', 99.9); set('rule', 'static'); set('inc', 'blip'); set('inc', 'outage'); set('rule', 'burn'); set('inc', 'leak'); },
+      /* the token is signed and checked with Web Crypto, which answers asynchronously */
+      'auth-sessions': async () => { set('how', 'jwt15'); await new Promise(r => setTimeout(r, 400)); act('tamper');
+        for (let i = 0; i < 50 && !LR_LAB.goals()[0]; i++) await new Promise(r => setTimeout(r, 100));
+        act('tamper'); set('how', 'jwt24'); set('how', 'session'); set('how', 'jwt15'); },
+      'bloom-filters': () => { set('m', 128); set('n', 120); set('m', 2048); set('k', 6); set('m', 512); set('k', 10);
+        set('m', 128); set('n', 40); set('k', 3); for (let i = 0; i < 300 && !S().foundFP; i++) act('next'); },
     };
-    window.LR_LAB_SCRIPT = id => { scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
+    window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };
   });
   await page.click('#home-sd');
