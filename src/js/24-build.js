@@ -48,7 +48,8 @@ function bdSolve(){
   const B = bd.B;
   B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = n.depth || 0; });   /* consumers also drain what is already waiting */
   /* requests that stop at a part which only passes them on get no answer (24c-challenge-engine.js) */
-  const M = chDeadEnds(B, RigModel.solve({nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads}));
+  /* on a challenge's canvas the live picture uses that challenge's traffic shape too */
+  const M = chDeadEnds(B, RigModel.solve(bd.ch ? chSpec(B, bd.ch.traffic) : {nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads}));
   /* queues: what arrives faster than the consumers can take piles up; the depth is kept between ticks */
   B.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(q=>{
     const inflow = M.node[q.id].offered, cons = B.edges.filter(e=> e[0]===q.id).map(e=> B.nodes.find(n=> n.id===e[1])).filter(Boolean);

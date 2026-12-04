@@ -1,0 +1,185 @@
+id = "viral-tweets"
+title = "Design Twitter's read path for viral posts"
+level = "hard"
+order = 22
+minutes = 50
+experience = ["senior"]
+topics = ["Hot keys", "Edge caching", "Sharded caches"]
+concepts = ["hot keys", "cdn", "consistent hashing"]
+lessons = ["concept:cdn", "concept:consistent-hashing", "concept:caching", "concept:sharding"]
+brief = """A short-post social network serves 300,000 requests a second, 500,000 at the peak; 99% are people reading posts and 1% are new posts, replies and likes. Posts are public. Most of the time traffic is spread over millions of posts, and the single most-read post takes 2% of it. Then a head of state posts something, and for half a minute 40% of all requests are for that one post. Design the read path so the network stays up when that happens."""
+functional = [
+  "Read a post by id, with its reply and like counts.",
+  "Publish a post, reply or like.",
+  "A post that suddenly gets a huge share of all reads stays readable.",
+]
+nonfunctional = [
+  "Reading a post is fast: p95 under 200 ms.",
+  "The 500,000 a second peak is served.",
+  "When one post takes 40% of all traffic for 30 seconds, 99.5% of requests still succeed.",
+  "The cache cluster stays under 90% busy during the viral moment.",
+  "Losing an availability zone costs no more than 3% of requests.",
+]
+limits = "The simulator puts the hottest key's share of traffic on the one shard or cache node that holds it, and leaves a CDN unaffected because every edge keeps its own copy. It does not model per-key expiry at the edge or the like counter itself; the reference explains how counts are batched so a viral post's likes do not all write to one row."
+hints = [
+  "A Redis cluster spreads keys over nodes by hashing. Where does every request for the viral post land, however many nodes you add?",
+  "With 40% of 300,000 requests on one key, how many requests a second reach the single node that holds it? Compare with 100,000.",
+  "Public posts can be cached for a few seconds at the edge. A CDN keeps a copy in every location, so no single machine holds the hot key.",
+  "Whatever the edge does not answer still lands on your servers and the cluster behind them. Size those for the misses.",
+]
+
+[traffic]
+rps = 300000
+peak = 500000
+spike = 600000
+reads = 0.99
+hot = 0.02
+viral = 0.4
+storage = "About 500 million posts a day at 1 KB: 0.5 TB a day in a sharded key-value store, with recent posts in a Redis cluster."
+p95 = 200
+p99 = 500
+availability = "99.9%"
+budget = 20000
+
+[[reported]]
+company = "Google"
+as_asked = "Design Twitter."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
+date = "2022-11-14"
+confidence = "medium"
+
+[[reported]]
+company = "Meta"
+as_asked = "Design Twitter"
+source = "IGotAnOffer, from candidate interview reports"
+url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
+date = ""
+confidence = "medium"
+
+[[reported]]
+company = "Amazon"
+as_asked = "Design the next Twitter."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
+date = "2026-04-30"
+confidence = "medium"
+
+[[check]]
+id = "fast"
+label = "Posts load in 200 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 200
+fix = "Answer most reads before they reach your servers, and keep every tier under 80% busy."
+
+[[check]]
+id = "peak"
+label = "99.9% of requests succeed at the 500,000 a second peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Size servers and the cache cluster for what the edge does not answer at the peak."
+
+[[check]]
+id = "viral"
+label = "99.5% of requests succeed while one post takes 40% of traffic"
+scen = "viral"
+metric = "avail"
+op = ">="
+value = 99.5
+fix = "The node holding the viral post gets 40% of everything that reaches the cluster. Answer that post before it gets there: at the edge."
+
+[[check]]
+id = "hotnode"
+label = "The cache cluster stays under 90% busy during the viral moment"
+scen = "viral"
+metric = "util:cache"
+op = "<="
+value = 0.9
+fix = "Adding cache nodes does not split one key. Reduce what reaches the cluster instead."
+
+[[check]]
+id = "zone"
+label = "97% of requests succeed when an availability zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 97
+fix = "Three or more of every part you run yourself, with room for a third of them to be gone."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $20,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 20000
+fix = "Every read the edge answers is one your servers do not need capacity for."
+
+[reference]
+summary = "Public post pages are cached at a CDN for a few seconds, which answers most reads in every location and is not hurt by a hot key. What reaches the origin goes through app servers to a Redis cluster, then a sharded key-value store."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Readers"},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, n = 2, hit = 0.7},
+  {id = "lb", kind = "lb", x = 360, y = 280, n = 3},
+  {id = "app", kind = "app", x = 520, y = 280, n = 150},
+  {id = "cache", kind = "cache", x = 700, y = 160, n = 6, hit = 0.9},
+  {id = "store", kind = "nosql", x = 880, y = 300, n = 6, label = "Posts"},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "store"]]
+decisions = [
+  "A CDN caches each public post page for five seconds. A viral post is the easiest thing in the world for the edge: it is the same bytes for everyone, served from hundreds of locations.",
+  "The Redis cluster holds recent posts. With the edge in front, even 40% of the misses on one node stays far below that node's limit.",
+  "Likes and replies are written through to the key-value store. Counts on a viral post are accumulated in memory and written every second, so one row does not take thousands of writes a second.",
+  "Six Redis nodes and six store nodes: a zone loss leaves four of each, enough for normal traffic.",
+]
+tradeoffs = [
+  "Edge caching means a like count can be up to five seconds old. For a public post that is fine; for your own post's notifications it is not, so those bypass the edge.",
+  "An alternative without a CDN is to replicate hot keys: detect them and copy them to every cache node, or keep them in each app server's memory. That needs detection, and the first seconds of a viral moment are the dangerous ones.",
+  "A CDN in front of everything costs money for traffic that would have been cheap anyway. Many sites cache only public pages and send logged-in API calls straight to the origin.",
+]
+flow = [
+  {node = "users", say = "A reader opens the viral post."},
+  {node = "cdn", say = "The nearest edge has a copy from two seconds ago and answers."},
+  {node = "app", say = "A miss reaches an app server, which asks Redis."},
+  {node = "cache", say = "The node holding this post answers from memory."},
+  {node = "store", say = "A post that is not in memory is read from its shard."},
+]
+
+[[alt]]
+name = "Web servers instead of app servers"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, n = 2, hit = 0.75},
+  {id = "lb", kind = "lb", x = 360, y = 280, n = 3},
+  {id = "web", kind = "web", x = 520, y = 280, n = 45},
+  {id = "cache", kind = "cache", x = 700, y = 160, n = 6, hit = 0.9},
+  {id = "store", kind = "nosql", x = 880, y = 300, n = 6},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "web"], ["web", "cache"], ["cache", "store"]]
+
+[[bad]]
+name = "A big Redis cluster, no edge"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 240, y = 280, n = 12},
+  {id = "app", kind = "app", x = 420, y = 280, n = 500},
+  {id = "cache", kind = "cache", x = 620, y = 160, n = 24, hit = 0.9},
+  {id = "store", kind = "nosql", x = 820, y = 300, n = 6},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "store"]]
+
+[[bad]]
+name = "Edge in front, but one cache node"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, n = 2, hit = 0.7},
+  {id = "lb", kind = "lb", x = 360, y = 280, n = 3},
+  {id = "app", kind = "app", x = 520, y = 280, n = 150},
+  {id = "cache", kind = "cache", x = 700, y = 160, hit = 0.9},
+  {id = "store", kind = "nosql", x = 880, y = 300, n = 6},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "store"]]

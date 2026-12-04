@@ -50,6 +50,8 @@ const CH_SCEN = {
     at(t, D, T){ D.rps = T.rps; if(t < 5 || t >= 35) return;
       const cons = new Set(D.edges.filter(([a])=> D.nodes.some(n=> n.id===a && (n.kind==='queue' || n.kind==='kafka'))).map(e=> e[1]));
       D.nodes.forEach(n=>{ if(cons.has(n.id)) n.cap = (n._cap0 || RIG_KINDS[n.kind].cap)*.5; }); }},
+  viral:{name:'Viral moment', secs:40, line:T=> `At 5 s one item goes viral: for 30 seconds ${Math.round((T.viral || 0)*100)}% of all traffic to sharded stores and cache clusters is for that one key (normally ${Math.round((T.hot || 0)*100)}%), at ${rigFmt.rps(T.rps)} a second.`,
+    at(t, D, T){ D.rps = T.rps; D.hot = t >= 5 && t < 35 ? (T.viral || 0) : (T.hot || 0); }},
   slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database and object store takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
     at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_STORE.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
 };
@@ -81,6 +83,10 @@ function chDeadEnds(D, M){
 /* on a canvas: a part where requests stop unanswered is drawn as dropping them */
 function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach(([id, r])=>{ if(r.lost > .5){ const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(g) g.dataset.state = 'over'; } }); }
 
+/* the RigModel input for one second of a challenge: the design, the traffic and the challenge's traffic shape
+   (hot key share, write fan-out, scatter reads; see RigModel.solve) */
+function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter}; }
+
 function chClone(design){ return {nodes:design.nodes.map(n=> Object.assign({}, n)), edges:design.edges.map(e=> [...e])}; }
 
 /* run one scenario; returns the per-second timeline and the aggregates the checks read */
@@ -91,11 +97,11 @@ function chRun(design, T, scen){
   let sent = 0, ok = 0, worstP95 = 0, worstP99 = 0, worstErr = 0, depthMax = 0, last = null; const peakU = {};
   D.nodes.forEach(n=>{ n._cap0 = n.cap; });
   for(let t = 0; t < S.secs; t++){
-    D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; });
+    D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; }); D.hot = null;
     S.at(t, D, T);
     /* queues carry their backlog into this second; RigModel forwards at most what the consumers can take */
     D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = q[n.id] || 0; });
-    const M = chDeadEnds(D, RigModel.solve({nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads}));
+    const M = chDeadEnds(D, RigModel.solve(chSpec(D, T)));
     let depth = 0, drain = 0;
     D.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(qn=>{
       const r = M.node[qn.id];
@@ -122,7 +128,8 @@ function chFlows(design, T, M){
   const userW = M.rps*(1 - T.reads), userR = M.rps*T.reads;
   const sumAt = (kinds, f)=> design.nodes.filter(n=> kinds.includes(n.kind)).reduce((s, n)=> s + f(M.node[n.id], n), 0);
   /* writes stored: write traffic served by storage that came straight from compute or through queues and workers */
-  const stored = sumAt(CH_STORE, (r)=> r.writes*(r.offered ? r.served/r.offered : 0));
+  /* with fan-out, each user write arrives at storage as T.fanout copies: count user writes, not copies */
+  const stored = sumAt(CH_STORE, (r)=> r.writes*(r.offered ? r.served/r.offered : 0))/(T.fanout || 1);
   const queued = sumAt(['queue', 'kafka'], (r)=> r.writes);
   const hits = sumAt(['cache', 'cdn'], (r)=> r.hits || 0);
   /* guarded: follow the share of traffic that has passed a rate limiter along every wire, in topological order */

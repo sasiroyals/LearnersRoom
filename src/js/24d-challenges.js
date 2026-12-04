@@ -114,13 +114,21 @@ function chHead(){
     <section class="ch-brief" aria-label="The brief"><div class="seg-tabs sm" role="tablist" aria-label="Brief">${CH_BTABS.map(([k, l])=> `<button type="button" role="tab" data-bt="${k}" aria-selected="${bd.chTab===k}">${l}${k==='hints' ? ` <span class="tnum">${chP(C.id).hints || 0}/${C.hints.length}</span>` : ''}</button>`).join('')}</div>
       <div class="ch-bp" id="ch-bp" role="tabpanel">${chBrief(bd.chTab)}</div></section>`;
 }
+/* the traffic shape a hard challenge adds (RigModel.solve: hot, fanout, scatter), in words */
+function chShapeRows(T, row){
+  let o = '';
+  if(T.hot) o += row('Hottest key', `${Math.round(T.hot*100)}% of traffic to a sharded store or cache cluster is for one key${T.viral ? `, ${Math.round(T.viral*100)}% when something goes viral` : ''}`);
+  if(T.fanout > 1) o += row('Fan-out', `each write from a server to a database or cache becomes ${T.fanout.toLocaleString('en-US')} writes`);
+  if(T.scatter) o += row('Reads', 'split by document: every read asks every shard of the database and waits for the slowest');
+  return o;
+}
 function chBrief(tab){
   const C = bd.ch, T = C.traffic;
   if(tab==='req') return `<div class="ch-cols"><div><h3>Functional</h3><ul>${C.functional.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div><div><h3>Non-functional</h3><ul>${C.nonfunctional.map(t=> `<li>${esc(t)}</li>`).join('')}</ul></div></div>`;
   if(tab==='nums'){
     const row = (k, v)=> `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
     return `<dl class="ch-nums">${row('Normal traffic', rigFmt.rps(T.rps) + ' requests/s')}${row('Daily peak', rigFmt.rps(T.peak) + ' requests/s')}${row('Spike', rigFmt.rps(T.spike) + ' requests/s')}
-      ${row('Reads : writes', `${Math.round(T.reads*100)} : ${Math.round((1 - T.reads)*100)}`)}${row('Latency target', `p95 ≤ ${rigFmt.ms(T.p95)}, p99 ≤ ${rigFmt.ms(T.p99)}`)}${row('Availability', esc(T.availability))}${row('Budget', rigFmt.usd(T.budget) + ' a month')}</dl>
+      ${row('Reads : writes', `${Math.round(T.reads*100)} : ${Math.round((1 - T.reads)*100)}`)}${row('Latency target', `p95 ≤ ${rigFmt.ms(T.p95)}, p99 ≤ ${rigFmt.ms(T.p99)}`)}${row('Availability', esc(T.availability))}${row('Budget', rigFmt.usd(T.budget) + ' a month')}${chShapeRows(T, row)}</dl>
       <p class="ch-store"><b>Storage.</b> ${esc(T.storage)}</p>`;
   }
   if(tab==='tests'){
@@ -178,7 +186,7 @@ function chResHtml(){
 }
 function chHow(){
   return `<p class="ch-disc">These are educational estimates from a simple, stated model, meant for comparing designs. They are not measurements of real systems.</p>
-    <details class="op-model"><summary>How tests are run</summary><p>Time moves in one-second steps. Each step sets the traffic and any failure for that second, sends the requests along your wires with the same model as the playground (capacity per instance, waiting time that grows as 1 ÷ (1 − utilisation), latency percentiles from 2,000 sampled requests, a 2-second timeout), and carries queue backlogs into the next second. A request that stops at a part which only passes traffic on (Users, DNS, a load balancer, a gateway, a firewall or a rate limiter with nothing behind it) never gets an answer, so it counts as failed and timed out. Availability is requests answered ÷ requests sent over the whole scenario; latency and failure checks use the worst second. Cost is the monthly list price the model assumes for every instance. The same design always gets the same result.</p><p>${esc(CH_UNSUPPORTED.region)}</p></details>`;
+    <details class="op-model"><summary>How tests are run</summary><p>Time moves in one-second steps. Each step sets the traffic and any failure for that second, sends the requests along your wires with the same model as the playground (capacity per instance, waiting time that grows as 1 ÷ (1 − utilisation), latency percentiles from 2,000 sampled requests, a 2-second timeout), and carries queue backlogs into the next second. A request that stops at a part which only passes traffic on (Users, DNS, a load balancer, a gateway, a firewall or a rate limiter with nothing behind it) never gets an answer, so it counts as failed and timed out. Availability is requests answered ÷ requests sent over the whole scenario; latency and failure checks use the worst second. Cost is the monthly list price the model assumes for every instance. The same design always gets the same result.</p><p>Some hard challenges add a traffic shape, listed under Numbers. <b>Hottest key</b>: keys are hashed to shards (or to nodes of a NoSQL or Redis cluster), so the one holding the hot key gets that share plus its even part of the rest, and fills first; usable capacity is total ÷ (units × hot share + 1 − hot share). Read replicas multiply it and a CDN is not affected. <b>Fan-out</b>: every write a server sends to a database or cache becomes that many writes; writes put on a queue are copied by the worker that takes them. <b>Scatter reads</b>: every read asks every shard, so read capacity does not grow with shards and a read waits for the slowest one.</p><p>${esc(CH_UNSUPPORTED.region)}</p></details>`;
 }
 /* the assessment: written from this run's numbers, so it names the parts and figures of this design */
 function chAssess(C, E, D){
@@ -253,7 +261,7 @@ function chMountRef(){
   nodes.forEach(n=>{ n.x = n.x - x0 + 80; n.y = n.y - y0 + 70; });
   const w = Math.max(600, Math.max(...nodes.map(n=> n.x)) + 80), h = Math.max(260, Math.max(...nodes.map(n=> n.y)) + 90);
   bd.chR = Rig.mount(host, {id:'chref', w, h, label:'Reference design for ' + C.title, nodes, edges, onNode:id=>{ const i = R.flow.findIndex(f=> f.node===id); if(i >= 0){ bd.chStep = i; chPaintFlow(); } }});
-  Rig.paint(bd.chR, RigModel.solve({nodes, edges, rps:C.traffic.rps, reads:C.traffic.reads}));
+  Rig.paint(bd.chR, RigModel.solve(chSpec({nodes, edges, rps:C.traffic.rps, reads:C.traffic.reads}, C.traffic)));
   if(!bd.chRefE) bd.chRefE = chEvaluate(C, {nodes, edges});
 }
 function chPaintRef(){ chPaintFlow(); chPaintCmp(); }
@@ -291,10 +299,10 @@ function chPlay(scen){
 function chPlayTick(){
   const P = bd.chPlay, C = bd.ch; if(!P || !C) return;
   const D = P.D, T = C.traffic;
-  D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; });
+  D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; }); D.hot = null;
   P.S.at(P.t, D, T);
   D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = P.q[n.id] || 0; });
-  const M = chDeadEnds(D, RigModel.solve({nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads}));
+  const M = chDeadEnds(D, RigModel.solve(chSpec(D, T)));
   D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka'){ P.q[n.id] = M.node[n.id].held || 0; n.depth = P.q[n.id]; } });
   bd.M = M; Rig.paint(bd.R, M); chMarkLost(bd.R, M);
   bd.hist.push({t:P.t, rps:M.rps, err:M.errPct, p95:M.p95});

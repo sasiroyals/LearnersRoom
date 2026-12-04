@@ -1,0 +1,162 @@
+id = "search-engine"
+title = "Design the query side of a web search engine"
+level = "hard"
+order = 23
+minutes = 50
+experience = ["senior", "staff"]
+topics = ["Scatter-gather", "Tail latency", "Index replicas"]
+concepts = ["search", "sharding", "latency"]
+lessons = ["concept:search", "concept:latency", "concept:sharding", "concept:caching"]
+brief = """A web search engine answers 50,000 queries a second, 100,000 at the peak. Its index of billions of pages is far too large for one machine, so it is split into shards by document: each shard indexes a slice of the pages, and every query must ask every shard and merge the answers. Results must come back fast at the slowest end, not only on average, because one slow shard makes the whole query slow. Popular queries repeat a lot. Design the serving side: from the query arriving to the merged results going back."""
+functional = [
+  "Answer a text query with the ten best pages, merged from every index shard.",
+  "Repeat queries can be answered from a cache of recent results.",
+]
+nonfunctional = [
+  "Queries are fast at the tail: p99 under 150 ms, even while the results cache is empty.",
+  "The 100,000 a second peak is served.",
+  "When the results cache restarts empty, 99% of queries still succeed.",
+  "Losing an availability zone costs no more than 2% of queries.",
+]
+limits = "The simulator makes every read ask every shard of the index and wait for the slowest, so read capacity does not grow with shards and the tail grows with them. It does not model ranking, partial results (answering without a slow shard) or hedged requests; the reference explains both as the next step."
+hints = [
+  "Every query visits every shard. Does adding shards add query capacity here? What does?",
+  "A query waits for the slowest of its shards. With 32 shards, how often does at least one of them have a bad moment?",
+  "Fewer, larger shards keep the fan-out small; more copies of the whole index add capacity.",
+  "A query cache cuts the load, but plan for the moment it is empty.",
+]
+
+[traffic]
+rps = 50000
+peak = 100000
+spike = 120000
+reads = 0.999
+scatter = true
+storage = "An inverted index of about 50 billion pages: hundreds of terabytes, split into shards by document and copied for capacity."
+p95 = 100
+p99 = 150
+availability = "99.95%"
+budget = 32000
+
+[[reported]]
+company = "Google"
+as_asked = "Design a search engine."
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
+date = "2022-11-14"
+confidence = "medium"
+
+[[check]]
+id = "tail"
+label = "Queries finish in 150 ms or less at p99 while the results cache is empty"
+scen = "cold"
+metric = "p99"
+op = "<="
+value = 150
+fix = "The slowest shard sets every query's time. Keep each index node lightly loaded and the number of shards a query must wait for small."
+
+[[check]]
+id = "peak"
+label = "99.95% of queries succeed at the 100,000 a second peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.95
+fix = "Every miss asks every shard, so the index needs enough copies to take all the misses at the peak."
+
+[[check]]
+id = "cold"
+label = "99% of queries succeed while the results cache warms up"
+scen = "cold"
+metric = "avail"
+op = ">="
+value = 99
+fix = "With an empty cache, every query reaches the index. Give it room for that, not only for the misses."
+
+[[check]]
+id = "index"
+label = "The index stays under 70% busy at the peak"
+scen = "peak"
+metric = "util:nosql"
+op = "<="
+value = 0.7
+fix = "Above about 70% busy, waiting time climbs fast, and the slowest of many shards climbs faster. Add copies of the index."
+
+[[check]]
+id = "zone"
+label = "98% of queries succeed when an availability zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 98
+fix = "Spread copies of every shard across zones, with room for a third of them to be gone."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $32,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 32000
+fix = "Index copies are the expensive part. A good results cache buys back a lot of them."
+
+[reference]
+summary = "A query cache answers repeat queries. Misses go from the query servers to an index split into 8 shards, with six copies of each shard so every machine stays well under 70% busy at the peak, so the slowest of eight is still quick."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Searchers"},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 3},
+  {id = "app", kind = "app", x = 400, y = 280, n = 140, label = "Query servers"},
+  {id = "qc", kind = "cache", x = 600, y = 160, n = 6, hit = 0.6, label = "Results cache"},
+  {id = "idx", kind = "nosql", x = 800, y = 300, n = 6, shards = 8, label = "Index"},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "qc"], ["qc", "idx"]]
+decisions = [
+  "Eight shards, not more: every query waits for the slowest of them, so fewer shards means a shorter tail. Each shard is large, which is why each node holds only part of the index on fast disks.",
+  "Six copies of every shard, 48 index machines in all: each query asks all eight shards, so query capacity comes from copies, not from more shards.",
+  "A results cache with a 60% hit rate removes most of the load from the index, but the index is sized to survive the cache being empty.",
+  "Index machines run well below 70% at the peak. Waiting time grows as 1 ÷ (1 − busy), and the slowest of eight samples from that grows faster.",
+]
+tradeoffs = [
+  "Sharding by document makes adding pages easy (any shard can take them) but makes every query visit every shard. Sharding by term makes a query visit only the shards for its words, but popular words become hot shards.",
+  "Real engines cut the tail with hedged requests (ask a second copy if the first is slow) and partial results (answer without a shard that is late). Both trade a little quality or extra load for a much shorter tail.",
+  "More copies cost money every hour of the day to keep the tail short at the peak.",
+]
+flow = [
+  {node = "users", say = "Someone searches \"rain boots\"."},
+  {node = "app", say = "A query server checks the results cache."},
+  {node = "qc", say = "A popular query is answered from the cache."},
+  {node = "idx", say = "A miss goes to all eight shards; each returns its best pages, and the query server merges them once the slowest has answered."},
+]
+
+[[alt]]
+name = "Four bigger shards"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 3},
+  {id = "app", kind = "app", x = 400, y = 280, n = 140},
+  {id = "qc", kind = "cache", x = 600, y = 160, n = 6, hit = 0.5},
+  {id = "idx", kind = "nosql", x = 800, y = 300, n = 6, shards = 4},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "qc"], ["qc", "idx"]]
+
+[[bad]]
+name = "Many small shards, few copies"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 3},
+  {id = "app", kind = "app", x = 400, y = 280, n = 140},
+  {id = "qc", kind = "cache", x = 600, y = 160, n = 6, hit = 0.6},
+  {id = "idx", kind = "nosql", x = 800, y = 300, n = 4, shards = 16},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "qc"], ["qc", "idx"]]
+
+[[bad]]
+name = "Sized for the misses only"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 230, y = 280, n = 3},
+  {id = "app", kind = "app", x = 400, y = 280, n = 140},
+  {id = "qc", kind = "cache", x = 600, y = 160, n = 6, hit = 0.6},
+  {id = "idx", kind = "nosql", x = 800, y = 300, n = 3, shards = 8},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "qc"], ["qc", "idx"]]
