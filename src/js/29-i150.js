@@ -43,6 +43,11 @@ function ivWorkerMain(){
         const out = H.run_json(m.code, m.spec, m.tests, r=> postMessage({type:'one', id:m.id, r: JSON.parse(r)}));
         postMessage({type:'done', id:m.id, out: JSON.parse(out)});
       }catch(err){ postMessage({type:'done', id:m.id, out:{load: String(err && err.message || err), results:[]}}); }
+    } else if(m.type==='trace' || m.type==='measure'){
+      try{
+        const out = m.type==='trace' ? H.trace_json(m.code, m.spec, m.args, m.expect) : H.measure_json(m.code, m.spec, m.tests);
+        postMessage({type:'done', id:m.id, out: JSON.parse(out)});
+      }catch(err){ postMessage({type:'done', id:m.id, out:{load: String(err && err.message || err)}}); }
     }
   };
 }
@@ -64,7 +69,11 @@ function ivWorker(){
 }
 function ivKill(){ if(ivJ.w) ivJ.w.terminate(); ivJ.w = null; ivJ.ready = null; }
 /* run code against tests; onOne(result) after each test. Resolves {results, load?, line?, limit?} */
-async function ivJudge(p, code, tests, onOne){
+/* one job at a time: a run, a recording and a count never share the worker, so one time limit cannot stop another's job */
+let ivChain = Promise.resolve();
+function ivSerial(f){ const r = ivChain.then(f, f); ivChain = r.catch(()=>{}); return r; }
+function ivJudge(p, code, tests, onOne){ return ivSerial(()=> ivJudge1(p, code, tests, onOne)); }
+async function ivJudge1(p, code, tests, onOne){
   const w = await ivWorker(), id = ++ivJ.seq;
   return new Promise(ok=>{
     const got = [];
@@ -75,6 +84,18 @@ async function ivJudge(p, code, tests, onOne){
       else if(m.type==='done'){ clearTimeout(timer); w.onmessage = null; ok(m.out); } };
     arm();
     w.postMessage({type:'run', id, code, spec: JSON.stringify(p.spec), tests: JSON.stringify(tests)});
+  });
+}
+
+/* record a run line by line (trace) or count the work on every test (measure); see harness.py. Resolves the
+   harness's answer, or {limit:true} when the code ran past the time limit and the worker had to be stopped. */
+function ivAsk(msg, ms){ return ivSerial(()=> ivAsk1(msg, ms)); }
+async function ivAsk1(msg, ms){
+  const w = await ivWorker(), id = ++ivJ.seq;
+  return new Promise(ok=>{
+    const timer = setTimeout(()=>{ w.onmessage = null; ivKill(); ok({limit:true}); }, ms);
+    w.onmessage = e=>{ const m = e.data; if(m.id!==id || m.type!=='done') return; clearTimeout(timer); w.onmessage = null; ok(m.out); };
+    w.postMessage(Object.assign({id}, msg));
   });
 }
 
@@ -152,13 +173,15 @@ function ivRenderProblem(){
           <div class="ds-chbody" id="ix-gbody" role="tabpanel" aria-labelledby="ix-gt-${iv.guide}"></div>
         </div>
       </div>
-      <main class="ds-centre ix-centre" id="ds-main" aria-label="Your code and its tests">
+      <main class="ds-centre ix-centre" id="ds-main" aria-label="Your code, its tests and the live simulation">
+        ${iwModes(p)}
         <section class="ix-ed" aria-label="Code editor">
           <div class="ds-ltabs ix-ltabs" role="tablist" aria-label="Language">${[['py', 'Python'], ['java', 'Java']].map(([l, t])=> `<button type="button" role="tab" data-lg="${l}" aria-selected="${iv.lang===l}">${t}</button>`).join('')}<span class="spacer"></span><span class="ed-saved" id="ix-saved" aria-live="polite"></span><button type="button" class="link-btn inline ix-reset" id="ix-reset" title="Put the starting code back">Reset</button></div>
           <div class="ed-body ix-body"><div class="ed-gutter" id="ix-gutter" aria-hidden="true">1</div><textarea id="ix-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your ${iv.lang==='java' ? 'Java' : 'Python'} code"></textarea></div>
           <div class="ed-foot ix-foot" id="ix-foot"></div>
         </section>
         <section class="ix-res" id="ix-res" aria-live="polite"></section>
+        <section class="iw-host" id="iw-host" aria-label="Watch the code run" hidden></section>
       </main>
     </div></div>`;
   const on = (s, f)=>{ const b = box.querySelector(s); if(b) b.onclick = f; };
@@ -169,7 +192,7 @@ function ivRenderProblem(){
   const tabs = [...box.querySelectorAll('[data-g]:not([disabled])')];
   tabs.forEach((t, i)=> t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; iv.guide = n.dataset.g; ivGuide(p); box.querySelector('#ix-gt-' + iv.guide).focus(); });
   box.querySelectorAll('[data-lg]').forEach(b=> b.onclick = ()=>{ iv.lang = b.dataset.lg; store.set('lr.i150.lang', iv.lang); ivRenderProblem(); });
-  ivGuide(p); ivEditor(p); ivShowRes(p);
+  ivGuide(p); ivEditor(p); ivShowRes(p); iwMount(p);
   if(inTest) ivTick();
 }
 function ivGuide(p){
@@ -287,9 +310,10 @@ function ivShowRes(p){
   else head = R.solved ? `<span class="good">Accepted.</span> All ${R.tests} tests pass.` : passed===R.tests ? `<span class="good">All ${R.tests} examples pass.</span> Submit to run every test.` : `<span class="bad">${passed} of ${R.tests} ${R.all ? 'tests' : 'examples'} pass.</span>`;
   const rows = R.results.map(r=>{ const [a] = ivSplit(p.tests[r.i]);
     return `<details class="ix-t ${r.ok ? 'ok' : 'no'}" ${!r.ok && R.results.findIndex(x=> !x.ok)===R.results.indexOf(r) ? 'open' : ''}><summary><span class="ix-mark" aria-hidden="true">${r.ok ? '✓' : '✗'}</span>Test ${r.i + 1}<span class="sr-only">${r.ok ? ' passed' : ' failed'}</span><span class="spacer"></span><span class="tnum">${r.ms} ms</span></summary>
-      <div class="ix-io">${ivInputs(p, a)}<div class="ix-io-r"><span>expected</span><code>${esc(r.expect)}</code></div>${r.err ? `<div class="ix-io-r bad"><span>error</span><code>${esc(r.err)}${r.line ? ` (line ${r.line})` : ''}</code></div>` : `<div class="ix-io-r ${r.ok ? '' : 'bad'}"><span>yours</span><code>${esc(r.got)}</code></div>`}${r.out ? `<div class="ix-io-r"><span>printed</span><pre>${esc(r.out)}</pre></div>` : ''}</div></details>`; }).join('');
+      <div class="ix-io">${ivInputs(p, a)}<div class="ix-io-r"><span>expected</span><code>${esc(r.expect)}</code></div>${r.err ? `<div class="ix-io-r bad"><span>error</span><code>${esc(r.err)}${r.line ? ` (line ${r.line})` : ''}</code></div>` : `<div class="ix-io-r ${r.ok ? '' : 'bad'}"><span>yours</span><code>${esc(r.got)}</code></div>`}${r.out ? `<div class="ix-io-r"><span>printed</span><pre>${esc(r.out)}</pre></div>` : ''}</div><button type="button" class="link-btn inline ix-wt" data-wt="${r.i}">${DS_ICON.play}Watch your code run this test</button></details>`; }).join('');
   el.innerHTML = `<div class="ix-rh${R.solved ? ' win' : ''}"><p>${head}</p>${R.solved && !ivTest() ? `<button type="button" class="btn sm" data-g3="solution">Compare with the solution</button>` : ''}</div>${rows}${R.load && R.line ? `<p class="ds-note">The error is on line ${R.line} of your code.</p>` : ''}`;
   const b = el.querySelector('[data-g3]'); if(b) b.onclick = ()=>{ iv.guide = 'solution'; ivGuide(p); };
+  el.querySelectorAll('[data-wt]').forEach(x=> x.onclick = ()=> iwWatchTest(p, +x.dataset.wt));
   if(R.load && R.line){ const ta = $('#ix-code'); if(ta){ const lines = ta.value.split('\n'), at = lines.slice(0, R.line - 1).join('\n').length + (R.line > 1 ? 1 : 0); ta.setSelectionRange(at, at + (lines[R.line - 1] || '').length); } }
 }
 

@@ -219,6 +219,7 @@ java = '''
 
 [[problem]]
 id = "can-finish-courses"
+size = "n + len(pairs)"
 title = "Can every course be finished?"
 level = "Medium"
 pattern = "Topological sort (Kahn's algorithm)"
@@ -283,6 +284,7 @@ java = '''
 
 [[problem]]
 id = "course-order"
+size = "n + len(pairs)"
 title = "An order for the courses"
 level = "Medium"
 pattern = "Topological sort with a min-heap"
@@ -564,6 +566,7 @@ java = '''
 
 [[problem]]
 id = "friend-groups"
+size = "n + len(pairs)"
 title = "How many friend groups?"
 level = "Medium"
 pattern = "Union–find"
@@ -686,6 +689,7 @@ java = '''
 
 [[problem]]
 id = "cheap-flights"
+size = "(k + 1) * len(flights)"
 title = "Cheapest trip with few stops"
 level = "Medium"
 pattern = "Bellman–Ford limited to k + 1 rounds"

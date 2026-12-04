@@ -301,3 +301,276 @@ def run(code, spec, tests, report=None):
 def run_json(code, spec_json, tests_json, report=None):
     """The entry point used from JavaScript."""
     return json.dumps(run(code, json.loads(spec_json), json.loads(tests_json), report))
+
+
+# ---------------------------------------------------------------- watching code run, line by line
+#
+# trace() runs one test with sys.settrace and records every line of solution.py that runs: the line,
+# the call stack, and a picture of the variables of the function that is running. The page draws its
+# simulation from these steps, so what you watch is what the code really did, never a hand-made animation.
+# measure() runs every test and counts the lines run, which is the work the complexity panel shows.
+
+TRACE_STEPS = 1200        # steps recorded; the code keeps running (and is counted) after that
+TRACE_LINES = 400_000     # lines run before the code is stopped as an endless loop
+TRACE_ITEMS = 64          # items shown of one list, dict or set
+TRACE_NODES = 160         # list or tree nodes shown
+HIDDEN = {"ListNode", "TreeNode", "List", "Optional", "collections", "heapq", "math", "bisect", "functools", "itertools"}
+
+
+class Stop(Exception):
+    pass
+
+
+class Snap:
+    """Turns Python values into small JSON pictures. Nodes and objects keep the same id for the whole run."""
+
+    def __init__(self):
+        self.ids, self.keep, self.budget = {}, [], 0
+
+    def nid(self, o):
+        k = id(o)
+        if k not in self.ids:
+            self.ids[k] = len(self.ids) + 1
+            self.keep.append(o)  # so the id is never reused by a new object
+        return self.ids[k]
+
+    def nodes(self, roots, heap):
+        todo = list(roots)
+        while todo and len(heap) < TRACE_NODES:
+            o = todo.pop()
+            i = self.nid(o)
+            if i in heap:
+                continue
+            if isinstance(o, ListNode):
+                nx = o.next if isinstance(o.next, ListNode) else None
+                heap[i] = [self.v(o.val, None, 2), self.nid(nx) if nx else None]
+                if nx:
+                    todo.append(nx)
+            else:
+                kids = [c if isinstance(c, TreeNode) else None for c in (o.left, o.right)]
+                heap[i] = [self.v(o.val, None, 2)] + [self.nid(c) if c else None for c in kids]
+                todo += [c for c in kids if c]
+
+    def v(self, x, heap, depth=0):
+        if x is None or isinstance(x, (bool, int)):
+            return x if not isinstance(x, int) or abs(x) < 2 ** 53 else {"_": "num", "v": str(x)}
+        if isinstance(x, float):
+            return x if x == x and abs(x) != float("inf") else {"_": "num", "v": "inf" if x > 0 else "-inf" if x < 0 else "nan"}
+        if isinstance(x, str):
+            return x if len(x) <= 200 else x[:200] + "…"
+        if isinstance(x, (ListNode, TreeNode)):
+            if heap is not None:
+                self.nodes([x], heap)
+            return {"_": "ln" if isinstance(x, ListNode) else "tn", "id": self.nid(x)}
+        self.budget -= 1
+        if depth > 12 or self.budget < 0:  # deep enough for a trie of nested dicts, small enough to send every step
+            return {"_": "more", "t": type(x).__name__}
+        if isinstance(x, (list, tuple)) or type(x).__name__ == "deque":
+            t = "tuple" if isinstance(x, tuple) else "deque" if not isinstance(x, list) else "list"
+            return {"_": t, "n": len(x), "v": [self.v(i, heap, depth + 1) for i in list(x)[:TRACE_ITEMS]]}
+        if isinstance(x, dict):
+            items = list(x.items())[:TRACE_ITEMS]
+            t = "counter" if type(x).__name__ == "Counter" else "dict"
+            return {"_": t, "n": len(x), "id": self.nid(x), "v": [[self.v(k, heap, depth + 1), self.v(w, heap, depth + 1)] for k, w in items]}
+        if isinstance(x, (set, frozenset)):
+            try:
+                items = sorted(x)
+            except TypeError:
+                items = sorted(x, key=repr)
+            return {"_": "set", "n": len(x), "v": [self.v(i, heap, depth + 1) for i in items[:TRACE_ITEMS]]}
+        if callable(x) or type(x).__name__ == "module":
+            return None
+        d = getattr(x, "__dict__", None)
+        if d is not None and type(x).__module__ in ("solution", "builtins", __name__):
+            return {"_": "obj", "cls": type(x).__name__, "id": self.nid(x),
+                    "v": {k: self.v(w, heap, depth + 1) for k, w in d.items() if not callable(w)}}
+        return {"_": "repr", "v": repr(x)[:120]}
+
+    def frame(self, f, heap):
+        out, self.budget = {}, 1500
+        for k, x in f.f_locals.items():
+            if k.startswith("__") or k in HIDDEN or (callable(x) and not hasattr(x, "__dict__")) or type(x).__name__ in ("module", "type", "function"):
+                continue
+            if isinstance(x, type) or (callable(x) and type(x).__name__ in ("function", "builtin_function_or_method")):
+                continue
+            out[k] = self.v(x, heap)
+        return out
+
+
+def _size(v):
+    """The size of one input, n: the length of a list or string, the number of nodes, or the value of a number."""
+    if isinstance(v, bool) or v is None:
+        return 0
+    if isinstance(v, (int, float)):
+        return abs(v)
+    if isinstance(v, str):
+        return len(v)
+    if isinstance(v, list):
+        if v and all(isinstance(i, list) for i in v):
+            return sum(len(i) for i in v)
+        return len(v)
+    return 0
+
+
+SIZE_FNS = {"__builtins__": {}, "len": len, "max": max, "min": min, "abs": abs, "sum": sum}
+
+
+def input_size(spec, args):
+    """n for the complexity panel. A problem can say what n is (size = "amount * len(coins)"), in the names of its
+    parameters; otherwise it is the number of calls (design), or the longest list or string, or the biggest number.
+    Trees and linked lists count their nodes, not the empty places in their list form."""
+    if spec.get("kind") == "design":
+        return len(args[0])
+    s = spec.get("_sig") or parse_sig(spec["sig"])
+    if spec.get("size"):
+        return eval(spec["size"], SIZE_FNS, {n: a for (_, n), a in zip(s["params"], args)})
+    args = [[x for x in a if x is not None] if t in ("TreeNode", "ListNode") and isinstance(a, list) else a for (t, _), a in zip(s["params"], args)]
+    sizes = [_size(a) for a in args]
+    lists = [s for a, s in zip(args, sizes) if isinstance(a, (list, str))]
+    return max(lists) if lists else max(sizes or [0])
+
+
+def _prepare(code, spec):
+    spec = dict(spec)
+    if spec.get("kind") != "design":
+        spec["_sig"] = parse_sig(spec["sig"])
+    try:
+        return spec, load(code), None
+    except BaseException as e:
+        msg, line = (f"{type(e).__name__}: {e.msg} (line {e.lineno})", e.lineno) if isinstance(e, SyntaxError) else user_error(e)
+        return spec, None, {"load": msg, "line": line}
+
+
+def trace(code, spec, args, expect=None):
+    """Run one test and record the steps. Returns {steps, result, ok, err, line, counts, truncated}."""
+    spec, scope, bad = _prepare(code, spec)
+    if bad:
+        return bad
+    snap, steps = Snap(), []
+    counts = {"lines": 0, "calls": 0, "depth": 0}
+    per_line = {}
+    stack, frames = [], []  # function names and frames of solution.py, outermost first
+
+    def mine(f):
+        return f.f_code.co_filename == "solution.py"
+
+    def shown(f):
+        return not f.f_code.co_name.startswith("<") or f.f_code.co_name == "<module>"
+
+    def record(ev, f, ret=None):
+        if len(steps) >= TRACE_STEPS:
+            return
+        heap = {}
+        s = {"e": ev, "l": f.f_lineno, "fn": f.f_code.co_name, "st": [n for n in stack], "v": snap.frame(f, heap)}
+        if len(frames) > 1:  # in a helper or a recursive call, keep drawing the lists and trees the first call holds
+            snap.nodes([x for x in frames[0].f_locals.values() if isinstance(x, (ListNode, TreeNode))], heap)
+        if ev == "return":
+            s["r"] = snap.v(ret, heap)
+        if heap:
+            s["h"] = heap
+        steps.append(s)
+
+    def local(f, ev, arg):
+        if ev == "line":
+            counts["lines"] += 1
+            per_line[f.f_lineno] = per_line.get(f.f_lineno, 0) + 1
+            if counts["lines"] > TRACE_LINES:
+                raise Stop()
+            if shown(f):
+                record("line", f)
+        elif ev == "return":
+            if shown(f):
+                record("return", f, arg)
+                stack.pop()
+                frames.pop()
+        return local
+
+    def glob(f, ev, arg):
+        if ev != "call" or not mine(f):
+            return None
+        if shown(f):
+            counts["calls"] += 1
+            stack.append(f.f_code.co_name)
+            frames.append(f)
+            counts["depth"] = max(counts["depth"], len(stack))
+            record("call", f)
+        return local
+
+    buf, old = io.StringIO(), sys.stdout
+    out = {"steps": steps}
+    sys.stdout = buf
+    sys.settrace(glob)
+    try:
+        got = run_one(scope, spec, args)
+        out["result"] = got
+        if expect is not None:
+            out["ok"] = same(spec.get("cmp", "exact"), got, expect)
+    except Stop:
+        out["err"] = f"Stopped after {TRACE_LINES:,} lines: the code does not seem to finish."
+    except RecursionError:
+        out["err"] = "RecursionError: too many nested calls (does the recursion ever stop?)"
+    except BaseException as e:
+        out["err"], out["line"] = user_error(e)
+    finally:
+        sys.settrace(None)
+        sys.stdout = old
+    out["counts"] = counts
+    out["perLine"] = per_line
+    out["truncated"] = len(steps) >= TRACE_STEPS
+    out["print"] = buf.getvalue()[:2000]
+    out["n"] = input_size(spec, args)
+    return out
+
+
+def measure(code, spec, tests):
+    """Count the lines run, the calls and the deepest stack on every test, with the input size n of each."""
+    spec, scope, bad = _prepare(code, spec)
+    if bad:
+        return bad
+    rows = []
+    for t in tests:
+        args, want = (t["args"], t.get("expect")) if isinstance(t, dict) else split_test(t)
+        c = {"lines": 0, "calls": 0, "depth": 0, "d": 0}
+
+        def local(f, ev, arg):
+            if ev == "line":
+                c["lines"] += 1
+                if c["lines"] > TRACE_LINES:
+                    raise Stop()
+            elif ev == "return":
+                c["d"] -= 1
+            return local
+
+        def glob(f, ev, arg):
+            if ev != "call" or f.f_code.co_filename != "solution.py":
+                return None
+            c["calls"] += 1
+            c["d"] += 1
+            c["depth"] = max(c["depth"], c["d"])
+            return local
+
+        buf, old = io.StringIO(), sys.stdout
+        sys.stdout = buf
+        sys.settrace(glob)
+        row = {"n": input_size(spec, args), "args": short(args, 120)}
+        try:
+            got = run_one(scope, spec, args)
+            row["ok"] = same(spec.get("cmp", "exact"), got, want) if want is not None else None
+        except Stop:
+            row["err"] = "did not finish"
+        except BaseException as e:
+            row["err"] = user_error(e)[0]
+        finally:
+            sys.settrace(None)
+            sys.stdout = old
+        row.update(lines=c["lines"], calls=c["calls"], depth=c["depth"])
+        rows.append(row)
+    return {"rows": rows}
+
+
+def trace_json(code, spec_json, args_json, expect_json="null"):
+    return json.dumps(trace(code, json.loads(spec_json), json.loads(args_json), json.loads(expect_json)), allow_nan=False)
+
+
+def measure_json(code, spec_json, tests_json):
+    return json.dumps(measure(code, json.loads(spec_json), json.loads(tests_json)), allow_nan=False)

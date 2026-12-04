@@ -6,7 +6,8 @@
 //   4. the "I'm stuck" ladder reveals one step at a time and the solution stays locked until asked for,
 //   5. the Java tab says plainly that Java is not judged in the browser,
 //   6. an interview test locks hints, runs against the clock and ends with a report,
-//   7. the phone layout does not scroll sideways, and nothing throws.
+//   7. the phone layout does not scroll sideways, and nothing throws,
+//   8. "Watch it run" records and draws every reference solution, and its panel works (solution lock, own input, own code).
 // Pyodide comes from the CDN, or from PYODIDE_DIR (an unpacked `npm pack pyodide@0.29.5`) when the CDN is blocked.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -131,6 +132,75 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (!/of 2 solved/.test(await page.locator('.ix-report h2').innerText())) bad.push('the test report is missing');
   await page.click('#ix-tback');
 
+  // 8. "Watch it run": every reference solution recorded in the page and drawn step by step, then the panel itself
+  const t1 = Date.now();
+  const drawn = await page.evaluate(async () => {
+    const out = [], W = window.LR_I150.watch; let steps = 0;
+    const box = document.createElement('div'); document.body.appendChild(box);
+    for (const p of window.LR_I150.problems) {
+      const t = p.tests[0], i = t.lastIndexOf(' -> '), args = JSON.parse(t.slice(0, i)), want = JSON.parse(t.slice(i + 4));
+      const R = await W.trace(p, p.py, args, want);
+      if (R.limit || R.load || R.err || !R.ok || !R.steps.length) { out.push(`${p.id}: ${R.load || R.err || (R.limit ? 'time limit' : 'wrong result ' + JSON.stringify(R.result))}`); continue; }
+      const lines = p.py.split('\n');
+      for (let k = 0; k < R.steps.length; k++) {
+        const s = R.steps[k], pv = R.steps[k - 1];
+        try {
+          box.innerHTML = W.draw(s, pv && pv.fn === s.fn ? pv : null);
+          const say = W.say(R, k, lines);
+          if (!say || /undefined|NaN|\[object/.test(say + box.innerHTML)) { out.push(`${p.id} step ${k}: bad text ${say}`); break; }
+        } catch (e) { out.push(`${p.id} step ${k}: ${e.message}`); break; }
+        steps++;
+      }
+    }
+    box.remove();
+    return { out, steps };
+  });
+  drawn.out.forEach(x => bad.push('watch: ' + x));
+  const wsecs = ((Date.now() - t1) / 1000).toFixed(1);
+  // the panel: a problem not yet solved starts on your own code, and the solution asks first
+  await page.evaluate(() => { localStorage.removeItem('lr.i150.flip-the-chain'); window.LR_I150.open('flip-the-chain'); });
+  await page.waitForSelector('[data-m="watch"]'); await page.click('[data-m="watch"]');
+  await page.waitForSelector('.iw-canvas', { timeout: 30000 });
+  if ((await page.getAttribute('[data-src="mine"]', 'aria-checked')) !== 'true') bad.push('watch: an unsolved problem should start on your own code');
+  if (!/little to watch/.test(await page.locator('.iw-hint').innerText().catch(() => ''))) bad.push('watch: the empty starter should say there is little to watch');
+  await page.click('[data-src="ref"]');
+  if (!(await page.locator('.iw-ask:not([hidden])').count())) bad.push('watch: the solution should ask before it is shown');
+  await page.click('#iw-yes');
+  await page.waitForSelector('.al-node', { timeout: 30000 });
+  if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('lr.i150.flip-the-chain') || '{}').saw))) bad.push('watch: seeing the solution should be recorded');
+  await page.evaluate(() => window.LR_I150.watch.state.P.act('first'));
+  const nodes0 = await page.locator('.iw-canvas .al-node').count();
+  if (nodes0 !== 5) bad.push(`watch: the first test's list should show 5 nodes, not ${nodes0}`);
+  for (let k = 0; k < 6; k++) await page.evaluate(() => window.LR_I150.watch.state.P.act('fwd'));
+  if (!(await page.locator('.ds-code .ln.active').count())) bad.push('watch: no line is highlighted');
+  if (!/node/.test(await page.locator('.ds-what').innerText())) bad.push('watch: the sentence should say which node moved: ' + await page.locator('.ds-what').innerText());
+  const ran = +(await page.locator('.ds-ctr [data-c="lines"]').innerText());
+  if (!(ran > 0)) bad.push('watch: lines run is not counted');
+  await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
+  if (!/matches the expected answer/.test(await page.locator('.iw-end').innerText())) bad.push('watch: the end should check the answer');
+  await page.waitForSelector('.iw-tab', { timeout: 30000 });
+  if (await page.locator('.iw-tab tbody tr').count() !== 5) bad.push('watch: the work should be counted on every test');
+  // your own input
+  await page.click('[data-t="own"]');
+  await page.fill('.iw-form input', '[4, 8');
+  await page.click('.iw-form [type="submit"]');
+  if (!/not valid JSON/.test(await page.locator('.iw-form .al-err').innerText())) bad.push('watch: bad JSON should be explained');
+  await page.fill('.iw-form input', '[4, 8, 15]');
+  await page.click('.iw-form [type="submit"]');
+  await page.waitForSelector('.iw-canvas .al-node', { timeout: 30000 });
+  await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
+  if (!/\[15, 8, 4\]/.test(await page.locator('.iw-end').innerText())) bad.push('watch: your input should run: ' + await page.locator('.iw-end').innerText());
+  // your own code, from a test result
+  await page.click('[data-m="code"]');
+  await page.fill('#ix-code', 'def flip_the_chain(head):\n    return head\n');
+  await page.click('#ix-run');
+  await page.waitForSelector('.ix-rh:not(:has(.ix-spin))', { timeout: 30000 });
+  await page.click('details.ix-t[open] [data-wt]');
+  await page.waitForSelector('.iw-end', { state: 'attached', timeout: 30000 });
+  await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
+  if (!/expected answer is/.test(await page.locator('.iw-end').innerText())) bad.push('watch: a wrong answer should show the expected one');
+  await page.click('[data-m="code"]');
+
   // 7. phone
   const phone = await ctx.newPage();
   phone.on('pageerror', e => errors.push(e.message));
@@ -141,9 +211,16 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (w > 390) bad.push(`phone: the problem page scrolls sideways (${w}px)`);
   const s = await phone.locator('.ds-gpart').boundingBox(), e = await phone.locator('#ds-main').boundingBox();
   if (!(s.y < e.y)) bad.push('phone: the statement should come before the editor');
+  await phone.evaluate(() => localStorage.setItem('lr.i150.pair-for-target', JSON.stringify({ saw: 1 })));
+  await phone.goto('https://lr.test/#/dsa/150/pair-for-target');
+  await phone.waitForSelector('[data-m="watch"]'); await phone.click('[data-m="watch"]');
+  await phone.waitForSelector('.iw-canvas .al-cell', { timeout: 30000 });
+  const w2 = await phone.evaluate(() => document.documentElement.scrollWidth);
+  if (w2 > 390) bad.push(`phone: the live simulation scrolls sideways (${w2}px)`);
+  await phone.click('[data-m="code"]');
 
   await browser.close();
   errors.forEach(x => bad.push('page error: ' + x));
   if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
-  console.log(`Important 150: ${rows} problems; all 150 reference solutions pass in the browser judge (${secs} s); errors, the time limit, the ladder, Java, the interview test and the phone layout checked`);
+  console.log(`Important 150: ${rows} problems; all 150 reference solutions pass in the browser judge (${secs} s); all 150 recorded and drawn in Watch it run (${drawn.steps} steps, ${wsecs} s); errors, the time limit, the ladder, Java, the interview test, the watch panel and the phone layout checked`);
 })();

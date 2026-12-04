@@ -117,3 +117,66 @@ def test_python_starters_load_and_fail():
         res = i150.harness.run(i150.harness.py_starter(i150.spec(p)), i150.spec(p), p["tests"][:1])
         assert "load" not in res, f"{p['id']}: the starter does not load: {res.get('load')}"
         assert not res["results"][0]["ok"], f"{p['id']}: the empty starter passes"
+
+
+# ---------------------------------------------------------------- the live simulations (harness.trace, harness.measure)
+
+
+@pytest.mark.parametrize("p", PROBLEMS, ids=[p["id"] for p in PROBLEMS])
+def test_every_reference_solution_can_be_watched(p):
+    """Each problem's "Watch it run" is recorded from a real run: every test traces, gives the right answer, and
+    the steps are JSON the page can draw."""
+    import json
+    spec = i150.spec(p)
+    for t in p["tests"]:
+        args, want = i150.harness.split_test(t)
+        r = i150.harness.trace(p["py"], spec, args, want)
+        assert not r.get("err"), f"{p['id']} {t}: {r.get('err')}"
+        assert r["ok"], f"{p['id']} {t}: traced result {r['result']} is not {want}"
+        assert r["steps"] and r["steps"][0]["e"] == "call", p["id"]
+        assert r["counts"]["lines"] >= sum(1 for s in r["steps"] if s["e"] == "line"), p["id"]
+        assert all(s["l"] >= 1 for s in r["steps"]), p["id"]
+        json.dumps(r, allow_nan=False)
+    m = i150.harness.measure(p["py"], spec, p["tests"])
+    assert len(m["rows"]) == len(p["tests"])
+    for row in m["rows"]:
+        assert row["ok"] and row["lines"] > 0 and row["n"] >= 0, f"{p['id']}: {row}"
+
+
+def test_trace_shows_what_changed():
+    p = next(x for x in PROBLEMS if x["id"] == "pair-for-target")
+    r = i150.harness.trace(p["py"], i150.spec(p), [[2, 7, 11, 15], 9], [0, 1])
+    seen = [{k: v for k, v in s["v"]["seen"].items() if k != "id"} for s in r["steps"] if "seen" in s["v"]]
+    assert {"_": "dict", "n": 1, "v": [[2, 0]]} in seen
+    assert r["steps"][-1]["e"] == "return" and r["steps"][-1]["r"] == {"_": "list", "n": 2, "v": [0, 1]}
+
+
+def test_trace_draws_linked_lists_and_trees_by_node():
+    flip = next(x for x in PROBLEMS if x["id"] == "flip-the-chain")
+    r = i150.harness.trace(flip["py"], i150.spec(flip), [[1, 2, 3]], [3, 2, 1])
+    first, last = r["steps"][0], r["steps"][-1]
+    assert first["h"] == {1: [1, 2], 2: [2, 3], 3: [3, None]}
+    assert last["h"][1] == [1, None] and last["h"][3] == [3, 2]
+    tall = next(x for x in PROBLEMS if x["id"] == "tree-height")
+    r = i150.harness.trace(tall["py"], i150.spec(tall), [[3, 9, 20, None, None, 15, 7]], 3)
+    deep = next(s for s in r["steps"] if len(s["st"]) == 3)
+    assert len(deep["h"]) == 5, "a recursive call still sees the whole tree"
+
+
+def test_trace_stops_an_endless_loop_and_reports_errors():
+    p = next(x for x in PROBLEMS if x["id"] == "pair-for-target")
+    r = i150.harness.trace("def pair_for_target(prices, target):\n    while True:\n        pass\n", i150.spec(p), [[1], 1])
+    assert r["err"].startswith("Stopped") and r["truncated"]
+    r = i150.harness.trace("def pair_for_target(prices, target):\n    return prices[9]\n", i150.spec(p), [[1], 1])
+    assert r["err"].startswith("IndexError") and r["line"] == 2
+    r = i150.harness.trace("def pair_for_target(prices, target)\n", i150.spec(p), [[1], 1])
+    assert "SyntaxError" in r["load"]
+
+
+def test_sizes_are_written_in_the_parameters():
+    for p in PROBLEMS:
+        if p.get("size"):
+            assert p.get("kind") != "design"
+            names = [n for _, n in i150.harness.parse_sig(p["sig"])["params"]]
+            for w in re.findall(r"[a-z_]+", p["size"]):
+                assert w in names + ["len"], f"{p['id']}: size uses {w}"
