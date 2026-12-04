@@ -10,7 +10,8 @@
 
 const API = 'https://api.anthropic.com/v1/messages';
 const MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
-const MAX_TOKENS = 64000;
+const MAX_TOKENS = 32000;   // the Coach's largest request (the interview scorecard) asks for 32000
+const BETAS = new Set(['server-side-fallback-2026-07-01']);   // the only beta the Coach sends
 const MAX_BODY = 600 * 1024; // the Coach's largest request (catalog + long interview) is well under this
 
 function cors(origin){
@@ -46,6 +47,10 @@ export default {
     if(!(body.max_tokens > 0 && body.max_tokens <= MAX_TOKENS)) return fail(400, `max_tokens must be between 1 and ${MAX_TOKENS}.`, origin);
     if(body.tools || body.mcp_servers || body.container) return fail(400, 'Tools are not forwarded by this proxy.', origin);
 
+    /* only the betas the Coach uses are passed on, so the proxy cannot be used to reach other features with your key */
+    const beta = String(request.headers.get('anthropic-beta') || '').split(',').map(s=> s.trim()).filter(Boolean);
+    if(beta.some(b=> !BETAS.has(b))) return fail(400, 'That beta feature is not offered by this proxy.', origin);
+
     /* one counter per visitor (by IP) per UTC day */
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const day = new Date().toISOString().slice(0, 10);
@@ -57,8 +62,7 @@ export default {
 
     /* the visitor's own credentials (the Coach sends a stand-in) are dropped; the request goes out with yours */
     const headers = {'content-type':'application/json', 'authorization':'Bearer ' + env.ANTHROPIC_API_KEY, 'anthropic-version':request.headers.get('anthropic-version') || '2026-10-21'};
-    const beta = request.headers.get('anthropic-beta');
-    if(beta) headers['anthropic-beta'] = beta;
+    if(beta.length) headers['anthropic-beta'] = beta.join(',');
     const upstream = await fetch(API, {method:'POST', headers, body:text});
     const out = new Headers(cors(origin));
     out.set('content-type', upstream.headers.get('content-type') || 'application/json');

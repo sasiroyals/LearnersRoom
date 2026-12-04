@@ -7,9 +7,14 @@ pay for their usage, so it limits each visitor to `DAILY_LIMIT` replies a day.
 What it does (`worker.js`):
 
 - answers only `POST /v1/messages`, only from the origins in `ALLOWED_ORIGINS`, only streaming requests, only the
-  three models the Coach offers, with `max_tokens` capped and no tools;
+  three models the Coach offers, with `max_tokens` capped at 32000 (the Coach's largest request), no tools and no
+  beta features other than the one the Coach uses;
 - counts each visitor's requests per UTC day in a KV namespace and refuses past the limit with a clear message;
 - forwards the request to Anthropic with your key, which lives in the Worker's secrets and never reaches a browser.
+
+The origin check only stops other web pages from using the proxy inside a visitor's browser: a script outside a
+browser can send any `Origin` header. The per-visitor daily limit and the spend limit on your key are what bound
+the cost, so keep both.
 
 ## Deploy on Cloudflare Workers
 
