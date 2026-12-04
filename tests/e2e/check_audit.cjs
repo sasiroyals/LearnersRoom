@@ -9,6 +9,7 @@
 //   6. the optional Coach proxy (tools/coach-proxy/worker.js) refuses other origins, oversize max_tokens, tools and
 //      beta features the Coach does not use, and counts a request only once it is valid,
 //   7. the playground's "Each part" bars are not rebuilt on every tick, so clicking one selects that part,
+//   8. the design rule from the unslop pass holds: no uppercase, tracked labels in the stylesheet,
 //   5. no page scrolls sideways on a tablet (820 wide) or a phone (390 wide), including the 16 DSA lessons and the
 //      tablet header that used to cut off Sign up.
 const { chromium } = require('playwright');
@@ -124,6 +125,11 @@ async function context(browser, viewport) {
     await c.close();
   }
 
+  // 8. no uppercase tracked labels (design rule since the unslop redesign)
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'css', 'app.css'), 'utf8');
+  const upper = (css.match(/[^{}]*\{[^{}]*text-transform:\s*uppercase/g) || []).map(r => r.split('{')[0].trim());
+  if (upper.length) bad.push('uppercase labels are back: ' + upper.join(', '));
+
   // 6. the Coach proxy, with a stand-in KV and upstream (no request leaves this machine)
   /* loaded as a module from its text, so it works on Node 20 without "type": "module" */
   const workerSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'coach-proxy', 'worker.js'), 'utf8');
@@ -148,6 +154,6 @@ async function context(browser, viewport) {
 
   if (errors.length) bad.push(...errors.map(e => 'page error: ' + e));
   await browser.close();
-  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, the Coach proxy's limits, playground bars, ${checked} tablet and phone pages without sideways scrolling`);
+  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, the Coach proxy's limits, playground bars, no uppercase labels, ${checked} tablet and phone pages without sideways scrolling`);
   if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
 })();
