@@ -115,12 +115,12 @@ function chHead(){
       <div class="ch-bp" id="ch-bp" role="tabpanel">${chBrief(bd.chTab)}</div></section>`;
 }
 /* the traffic shape a hard challenge adds (RigModel.solve: hot, fanout, scatter), in words */
-function chShapeRows(T, row){
-  let o = '';
-  if(T.hot) o += row('Hottest key', `${Math.round(T.hot*100)}% of traffic to a sharded store or cache cluster is for one key${T.viral ? `, ${Math.round(T.viral*100)}% when something goes viral` : ''}`);
-  if(T.fanout > 1) o += row('Fan-out', `each write from a server to a database or cache becomes ${T.fanout.toLocaleString('en-US')} writes`);
-  if(T.scatter) o += row('Reads', 'split by document: every read asks every shard of the database and waits for the slowest');
-  return o;
+function chShape(T){
+  const o = [];
+  if(T.hot) o.push(`<b>Hottest key.</b> ${Math.round(T.hot*100)}% of the traffic reaching a sharded store or a cache cluster is for one key${T.viral ? `, and ${Math.round(T.viral*100)}% when something goes viral` : ''}. That key lives on one shard or node.`);
+  if(T.fanout > 1) o.push(`<b>Fan-out.</b> Each write a server sends to a database or cache becomes ${T.fanout.toLocaleString('en-US')} writes (one per follower or member).`);
+  if(T.scatter) o.push('<b>Scatter reads.</b> The data is split by document, so every read asks every shard of the database and waits for the slowest.');
+  return o.map(x=> `<p class="ch-store">${x}</p>`).join('');
 }
 function chBrief(tab){
   const C = bd.ch, T = C.traffic;
@@ -128,8 +128,8 @@ function chBrief(tab){
   if(tab==='nums'){
     const row = (k, v)=> `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
     return `<dl class="ch-nums">${row('Normal traffic', rigFmt.rps(T.rps) + ' requests/s')}${row('Daily peak', rigFmt.rps(T.peak) + ' requests/s')}${row('Spike', rigFmt.rps(T.spike) + ' requests/s')}
-      ${row('Reads : writes', `${Math.round(T.reads*100)} : ${Math.round((1 - T.reads)*100)}`)}${row('Latency target', `p95 ≤ ${rigFmt.ms(T.p95)}, p99 ≤ ${rigFmt.ms(T.p99)}`)}${row('Availability', esc(T.availability))}${row('Budget', rigFmt.usd(T.budget) + ' a month')}${chShapeRows(T, row)}</dl>
-      <p class="ch-store"><b>Storage.</b> ${esc(T.storage)}</p>`;
+      ${row('Reads : writes', `${Math.round(T.reads*100)} : ${Math.round((1 - T.reads)*100)}`)}${row('Latency target', `p95 ≤ ${rigFmt.ms(T.p95)}, p99 ≤ ${rigFmt.ms(T.p99)}`)}${row('Availability', esc(T.availability))}${row('Budget', rigFmt.usd(T.budget) + ' a month')}</dl>
+      <p class="ch-store"><b>Storage.</b> ${esc(T.storage)}</p>${chShape(T)}`;
   }
   if(tab==='tests'){
     const by = chScens(C).map(s=> ({s, S:CH_SCEN[s], cs:C.check.filter(c=> c.scen===s)}));

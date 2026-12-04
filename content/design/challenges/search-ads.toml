@@ -106,7 +106,7 @@ nodes = [
   {id = "users", kind = "client", x = 80, y = 280, label = "Search front ends"},
   {id = "lb", kind = "lb", x = 230, y = 280, n = 5},
   {id = "app", kind = "app", x = 400, y = 280, n = 240, label = "Ad servers"},
-  {id = "cache", kind = "cache", x = 600, y = 140, n = 3, hit = 0.995, label = "Ads by keyword"},
+  {id = "cache", kind = "cache", x = 600, y = 140, n = 3, hit = 0.99, label = "Ads by keyword"},
   {id = "idx", kind = "nosql", x = 800, y = 140, n = 3, label = "Ad index"},
   {id = "log", kind = "kafka", x = 600, y = 420, n = 3, label = "Billing events"},
   {id = "bill", kind = "worker", x = 760, y = 420, n = 40},
@@ -114,7 +114,7 @@ nodes = [
 ]
 edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["app", "log"], ["cache", "idx"], ["log", "bill"], ["bill", "billdb"]]
 decisions = [
-  "Ads for a keyword change only when advertisers change bids, so they are cached with a short expiry. A 99.5% hit rate means only one request in 200 reaches the index, so even a slow index does not reach p99.",
+  "Ads for a keyword change only when advertisers change bids, so they are cached with a short expiry. A 99% hit rate means only one request in 100 reaches the index, so even a slow index barely touches p99.",
   "Ad servers run near 35% busy at normal traffic: the slow end of the curve rises long before the average does.",
   "Billing events are appended to Kafka and the ads are returned at once. Forty workers write them to the billing store at their own pace.",
   "The ad server stops waiting after its deadline and returns no ads: a page without ads is better than a slow results page.",
@@ -138,7 +138,7 @@ nodes = [
   {id = "users", kind = "client", x = 80, y = 280},
   {id = "lb", kind = "lb", x = 230, y = 280, n = 5},
   {id = "web", kind = "web", x = 400, y = 280, n = 75},
-  {id = "cache", kind = "cache", x = 600, y = 140, n = 3, hit = 0.995},
+  {id = "cache", kind = "cache", x = 600, y = 140, n = 3, hit = 0.99},
   {id = "idx", kind = "nosql", x = 800, y = 140, n = 6},
   {id = "log", kind = "kafka", x = 600, y = 420, n = 3},
   {id = "bill", kind = "worker", x = 760, y = 420, n = 40},
@@ -166,7 +166,7 @@ nodes = [
   {id = "users", kind = "client", x = 80, y = 280},
   {id = "lb", kind = "lb", x = 230, y = 280, n = 5},
   {id = "app", kind = "app", x = 400, y = 280, n = 240},
-  {id = "cache", kind = "cache", x = 600, y = 140, n = 3, hit = 0.995},
+  {id = "cache", kind = "cache", x = 600, y = 140, n = 3, hit = 0.99},
   {id = "idx", kind = "nosql", x = 800, y = 140, n = 3},
 ]
 edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "idx"]]

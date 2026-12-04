@@ -45,6 +45,39 @@ const path = require('path');
   });
   bad.push(...eng.out);
 
+  /* ---------- the traffic shapes hard challenges use (RigModel.solve: hot, fanout, scatter; paused consumers) ---------- */
+  const shapes = await X(() => {
+    const out = [], near = (a, b) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), RigModel = window.LR_RIG.RigModel;
+    const U = { id: 'u', kind: 'client' };
+    /* hot key: 10 NoSQL nodes at 15,000 each, 25% on one key -> usable 150,000 / (10 x 0.25 + 0.75) */
+    const h = RigModel.solve({ nodes: [U, { id: 'w', kind: 'web', n: 100 }, { id: 'd', kind: 'nosql', n: 10 }], edges: [['u', 'w'], ['w', 'd']], rps: 40000, reads: 0, hot: 0.25 });
+    if (!near(h.node.d.util, 40000 / (150000 / 3.25))) out.push('hot key utilisation ' + h.node.d.util);
+    const h0 = RigModel.solve({ nodes: [U, { id: 'w', kind: 'web', n: 100 }, { id: 'd', kind: 'nosql', n: 10 }], edges: [['u', 'w'], ['w', 'd']], rps: 40000, reads: 0 });
+    if (!near(h0.node.d.util, 40000 / 150000)) out.push('without a hot key the spread should be even: ' + h0.node.d.util);
+    /* a CDN is not affected by a hot key */
+    const c = RigModel.solve({ nodes: [U, { id: 'c', kind: 'cdn', hit: 1 }], edges: [['u', 'c']], rps: 300000, reads: 1, hot: 0.9 });
+    if (!near(c.node.c.util, 300000 / 400000)) out.push('a CDN was slowed by a hot key');
+    /* fan-out: 1,000 writes a second into a cache become 5,000; a queue in between is not multiplied */
+    const f = RigModel.solve({ nodes: [U, { id: 'a', kind: 'app', n: 10 }, { id: 'k', kind: 'cache' }], edges: [['u', 'a'], ['a', 'k']], rps: 1000, reads: 0, fanout: 5 });
+    if (!near(f.node.k.writes, 5000)) out.push('fan-out writes ' + f.node.k.writes);
+    const fq = RigModel.solve({ nodes: [U, { id: 'a', kind: 'app', n: 10 }, { id: 'q', kind: 'queue' }, { id: 'w', kind: 'worker', n: 10 }, { id: 'k', kind: 'cache' }], edges: [['u', 'a'], ['a', 'q'], ['q', 'w'], ['w', 'k']], rps: 1000, reads: 0, fanout: 5 });
+    if (!near(fq.node.q.writes, 1000) || !near(fq.node.k.writes, 5000)) out.push('fan-out through a queue: queue ' + fq.node.q.writes + ', cache ' + fq.node.k.writes);
+    /* a lost copy is 1/fanout of a request: half the copies lost -> about half the posts' worth failed, not 2.5x */
+    const fl = RigModel.solve({ nodes: [U, { id: 'a', kind: 'app', n: 10 }, { id: 'k', kind: 'cache', cap: 2500 }], edges: [['u', 'a'], ['a', 'k']], rps: 1000, reads: 0, fanout: 5 });
+    if (fl.failed > 1000 || fl.failed < 400) out.push('failed fan-out copies counted as ' + fl.failed + ' of 1,000 requests');
+    /* scatter: every read asks every shard, so 4 shards add no read capacity; writes still spread */
+    const sc = RigModel.solve({ nodes: [U, { id: 'w', kind: 'web', n: 100 }, { id: 'd', kind: 'nosql', n: 2, shards: 4 }], edges: [['u', 'w'], ['w', 'd']], rps: 20000, reads: 1, scatter: true });
+    if (!near(sc.node.d.util, 20000 / 30000)) out.push('scatter read utilisation ' + sc.node.d.util);
+    /* a consumer whose database is down stops taking jobs: they wait in the queue */
+    const pz = RigModel.solve({ nodes: [U, { id: 'a', kind: 'app', n: 10 }, { id: 'q', kind: 'queue' }, { id: 'w', kind: 'worker', n: 10 }, { id: 'd', kind: 'sql', down: 1 }], edges: [['u', 'a'], ['a', 'q'], ['q', 'w'], ['w', 'd']], rps: 1000, reads: 0 });
+    if (!near(pz.node.q.held, 1000) || pz.failed > 1) out.push('paused consumers: held ' + pz.node.q.held + ', failed ' + pz.failed);
+    const E = window.LR_CH_ENGINE, hard = E.data.filter(C => C.level === 'hard' && (C.source || 'interview') === 'interview');
+    return { out, hard: hard.length, shaped: hard.filter(C => C.traffic.hot || C.traffic.fanout > 1 || C.traffic.scatter).length };
+  });
+  bad.push(...shapes.out);
+  if (shapes.hard < 25) bad.push(`only ${shapes.hard} hard challenges`);
+  if (shapes.shaped < 8) bad.push(`only ${shapes.shaped} hard challenges use a traffic shape`);
+
   /* ---------- the tabs and the library ---------- */
   await X(() => localStorage.setItem('lr.build', JSON.stringify({ nodes: [{ id: 'users', kind: 'client', x: 80, y: 280, label: 'Users' }, { id: 'lb', kind: 'lb', x: 270, y: 280 }], edges: [['users', 'lb']], rps: 2000, reads: 0.9 })));
   const freeBefore = await X(() => localStorage.getItem('lr.build'));
@@ -175,6 +208,13 @@ const path = require('path');
   const fromLessons = await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => b.dataset.ch));
   if (!fromLessons.length || fromLessons.some(id => !id.endsWith('-build'))) bad.push('"After a lesson" filter shows ' + fromLessons);
 
+  /* a hard challenge's brief names its traffic shape */
+  await page.evaluate(() => { location.hash = '#/build/c/viral-tweets'; });
+  await page.waitForFunction(() => location.hash.endsWith('viral-tweets') && document.querySelector('#ch-run'));
+  await page.click('[data-bt="nums"]');
+  const nums = await page.$eval('#ch-bp', e => e.textContent);
+  if (!nums.includes('Hottest key') || !nums.includes('40%')) bad.push('the Numbers tab does not explain the hot key: ' + nums.slice(0, 120));
+
   /* where a challenge comes from: a sourced report, or general practice */
   await page.evaluate(() => { location.hash = '#/build/c/parking-payments'; });
   await page.waitForSelector('#ch-run');
@@ -187,5 +227,5 @@ const path = require('path');
   if (errors.length) bad.push('page errors: ' + errors.join(' | '));
   await browser.close();
   if (bad.length) { console.error('Interview challenges FAILED:\n  ' + bad.join('\n  ')); process.exit(1); }
-  console.log(`Interview challenges: ${eng.n} challenges evaluated (reference, alternatives, broken and empty designs), library, brief, hints, tests, live replay, reference, routes and lesson buttons checked`);
+  console.log(`Interview challenges: ${eng.n} challenges evaluated (${shapes.hard} hard interview challenges; traffic shapes checked against their formulas) (reference, alternatives, broken and empty designs), library, brief, hints, tests, live replay, reference, routes and lesson buttons checked`);
 })();

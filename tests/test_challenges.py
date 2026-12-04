@@ -45,6 +45,11 @@ def check_design(d, where):
             assert kind[b] in ("worker", "app", "web"), f"{where}: a queue only feeds compute ({a}>{b})"
         if kind[a] == "cache":
             assert kind[b] in ("sql", "nosql", "blob", "monitor"), f"{where}: a cache only falls through to storage ({a}>{b})"
+    # every design must be buildable with the editor's controls (src/js/24-build.js: BD_MAX_N and the sliders)
+    for n in d["nodes"]:
+        assert 1 <= n.get("n", 1) <= 250, f"{where}: {n['id']} has more instances than the editor allows"
+        assert 0 <= n.get("hit", 0) <= 0.99, f"{where}: {n['id']} hit rate is above the editor's 99%"
+        assert 0 <= n.get("replicas", 0) <= 6 and 1 <= n.get("shards", 1) <= 16, f"{where}: {n['id']} replicas or shards out of the editor's range"
     users = next(i for i, k in kind.items() if k == "client")
     assert any(a == users for a, _ in d["edges"]), f"{where}: Users are not connected"
 

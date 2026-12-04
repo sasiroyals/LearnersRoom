@@ -6,6 +6,8 @@
    The numbers come from RigModel (17-rig.js): stated teaching assumptions, not benchmarks. The page says so. */
 
 const BD_W = 1000, BD_H = 560;
+/* the most instances one part can have: large enough for the hard interview challenges' reference designs */
+const BD_MAX_N = 250;
 const BD_PALETTE = ['dns','cdn','lb','gateway','web','app','worker','cache','sql','nosql','blob','queue','kafka','firewall','ratelimit','monitor'];
 /* the library, grouped the way engineers talk about infrastructure; a part sits in one group */
 const BD_CATS = [['Networking', ['dns','cdn','lb','gateway']], ['Compute', ['web','app','worker']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob']], ['Messaging', ['queue','kafka']], ['Security', ['firewall','ratelimit']], ['Observability', ['monitor']]];
@@ -197,7 +199,7 @@ function bdSide(){
   const range = (k, label, min, max, val, fmt)=> `<label class="bd-f"><span>${esc(label)}<b id="bd-v-${k}">${esc(fmt(val))}</b></span><input type="range" data-set="${k}" min="${min}" max="${max}" value="${val}"></label>`;
   let f = '';
   if(n.kind!=='client'){
-    f += range('n', 'Instances', 1, 40, n.n || 1, v=> String(v));
+    f += range('n', 'Instances', 1, BD_MAX_N, n.n || 1, v=> String(v));
     if(n.kind==='cache' || n.kind==='cdn') f += range('hit', 'Hit rate for reads', 0, 99, Math.round((n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit)*100), v=> v + '%');
     if(n.kind==='sql') f += range('replicas', 'Read replicas', 0, 6, n.replicas || 0, v=> String(v));
     if(n.kind==='sql' || n.kind==='nosql') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));

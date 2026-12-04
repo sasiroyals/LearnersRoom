@@ -10,6 +10,7 @@ lessons = ["concept:fault-tolerance", "concept:replication", "concept:load-balan
 brief = """A service runs in one cloud region with three availability zones. It takes 30,000 requests a second, 45,000 at the daily peak; one in five writes. The business wants it to keep working through the failures that actually happen: a server dying (several times a day), a database node dying (several times a month) and a whole zone going dark (a few times a year). Spare capacity costs money every hour, so the answer is not \"double everything\": it is exactly enough spare, in the right places."""
 functional = [
   "Serve the service's reads and writes from a stateless tier and a replicated data store.",
+  "Detect a failed server, node or zone and stop sending it traffic within seconds.",
 ]
 nonfunctional = [
   "Requests are fast: p95 under 150 ms.",

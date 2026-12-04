@@ -118,7 +118,7 @@ nodes = [
   {id = "img", kind = "blob", x = 440, y = 460, n = 2, label = "Images"},
   {id = "lb", kind = "lb", x = 240, y = 160, n = 3},
   {id = "api", kind = "web", x = 420, y = 160, n = 40, label = "API"},
-  {id = "feeds", kind = "cache", x = 640, y = 80, n = 6, hit = 1, label = "Feeds"},
+  {id = "feeds", kind = "cache", x = 640, y = 80, n = 6, hit = 0.99, label = "Feeds"},
   {id = "log", kind = "kafka", x = 640, y = 300, label = "New posts"},
   {id = "fan", kind = "worker", x = 840, y = 300, n = 8, label = "Fan-out workers"},
 ]
@@ -150,7 +150,7 @@ nodes = [
   {id = "img", kind = "blob", x = 440, y = 460, n = 2},
   {id = "lb", kind = "lb", x = 240, y = 160, n = 3},
   {id = "api", kind = "app", x = 420, y = 160, n = 120},
-  {id = "feeds", kind = "cache", x = 640, y = 80, n = 6, hit = 1},
+  {id = "feeds", kind = "cache", x = 640, y = 80, n = 6, hit = 0.99},
   {id = "q", kind = "queue", x = 640, y = 300},
   {id = "fan", kind = "worker", x = 840, y = 300, n = 9},
 ]
@@ -163,7 +163,7 @@ nodes = [
   {id = "img", kind = "blob", x = 440, y = 460, n = 2},
   {id = "lb", kind = "lb", x = 240, y = 160, n = 3},
   {id = "api", kind = "web", x = 420, y = 160, n = 40},
-  {id = "feeds", kind = "cache", x = 640, y = 80, n = 6, hit = 1},
+  {id = "feeds", kind = "cache", x = 640, y = 80, n = 6, hit = 0.99},
   {id = "log", kind = "kafka", x = 640, y = 300},
   {id = "fan", kind = "worker", x = 840, y = 300, n = 8},
 ]
@@ -177,7 +177,7 @@ nodes = [
   {id = "img", kind = "blob", x = 440, y = 460, n = 2},
   {id = "lb", kind = "lb", x = 240, y = 160, n = 3},
   {id = "api", kind = "web", x = 420, y = 160, n = 40},
-  {id = "feeds", kind = "cache", x = 640, y = 80, n = 6, hit = 1},
+  {id = "feeds", kind = "cache", x = 640, y = 80, n = 6, hit = 0.99},
   {id = "log", kind = "kafka", x = 640, y = 300},
   {id = "fan", kind = "worker", x = 840, y = 300, n = 5},
 ]
