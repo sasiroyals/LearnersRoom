@@ -49,3 +49,346 @@ time = "O(n)"
 space = "O(n)"
 mistakes = ["Popping an empty stack", "Not checking the stack is empty at the end", "Using java.util.Stack (old, synchronized) instead of ArrayDeque"]
 related = ["Valid parentheses", "Min stack", "Daily temperatures"]
+
+[[lesson]]
+id = "stack-ops"
+title = "Stack operations"
+what = "A pile where you add and remove only at the top."
+need = "Undo, going back, and anything where the newest thing must be dealt with first."
+how = ["push puts a value on top", "pop takes the top value off", "peek looks at the top without taking it", "The last value in is the first one out"]
+analogy = "a stack of plates. You put a clean plate on top and take the top plate first. The bottom plate waits the longest."
+level = "Beginner"
+needs = ["array-max"]
+sims = ["stack-ops"]
+goals = ["Push, pop and peek", "Explain last in, first out", "Know that every stack operation is O(1)"]
+problem = "An editor records your actions: type 4, type 7, then undo, undo. Which action does each undo cancel?"
+natural = "Keep the actions in a list and search it for the one to undo."
+limit = "Searching is wasted work: the action to undo is always the most recent one."
+idea = "Keep the actions on a stack. The most recent is always on top, so undo is a pop. Nothing is searched and nothing shifts."
+[lesson.why]
+push = "The new value covers the ones below it."
+pop = "Only the top can come off: it is the newest value."
+peek = "Looking does not change the stack."
+[lesson.pitfall]
+pop = "Popping an empty stack fails: IndexError in Python, NoSuchElementException in Java."
+peek = "stack[0] is the bottom, not the top. The top of a Python list is stack[-1]."
+[[lesson.predict]]
+at = "loop"
+only = ["pop"]
+opts = [{label = "The value pushed last", tags = ["pop"]}, {label = "The value pushed first", tags = ["peek"]}]
+q = "Which value comes off now?"
+why = "A stack gives back the newest value first."
+[lesson.cost]
+derive = ["push, pop and peek each touch only the top: O(1).", "n operations cost O(n) in total.", "At most n values are stored: O(n) memory."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "You push 1, 2, 3 and pop twice. What is on top?"
+opts = ["1", "2", "3", "Nothing"]
+a = 0
+why = "3 and 2 come off; 1 is left."
+[[lesson.quiz]]
+q = "Where is the top of a stack kept in a Python list?"
+opts = ["At index 0", "At the end", "In the middle", "In a separate variable"]
+a = 1
+why = "append and pop work at the end in O(1)."
+[lesson.cheat]
+use = "Undo, back buttons, matching brackets, depth-first search, evaluating expressions."
+spot = "\"Most recent first\", nested structure, \"go back\"."
+time = "O(1) per operation"
+space = "O(n)"
+mistakes = ["Popping an empty stack", "Using index 0 as the top", "Forgetting that peek does not remove"]
+related = ["Min stack", "Valid parentheses", "Backspace string compare"]
+
+[[lesson]]
+id = "queue-ops"
+title = "Queue operations"
+what = "A line where values join at the back and leave from the front."
+need = "Serving things fairly, in the order they arrived: tasks, messages, people."
+how = ["enqueue adds at the back", "dequeue takes from the front", "Keep a front index so nothing shifts", "First in, first out"]
+analogy = "a queue at a ticket office. New people join at the back; the person at the front is served next. Nobody pushes in."
+level = "Beginner"
+needs = ["stack-ops"]
+sims = ["queue-ops"]
+naive = "queue-shift"
+goals = ["Enqueue and dequeue", "See why pop(0) on a list is slow", "Serve in O(1) by moving a front index"]
+problem = "Print jobs arrive: 5, 8, 3. Then the printer takes one, 6 arrives, and so on. Serve them in arrival order."
+natural = "Use a list: append at the end, and take from the front with pop(0)."
+limit = "Removing slot 0 moves every other value up one place. Watch the shift counter in the natural approach: with n jobs waiting, each dequeue costs n − 1 moves."
+idea = "Leave the values where they are and move a front index instead. Taking from the front is reading one slot and adding 1 to front."
+[lesson.why]
+deq = "The front value is the oldest one, so it is served first."
+enq = "New values always join at the back."
+peek = "Looking at the front does not serve it."
+[lesson.pitfall]
+deq = "list.pop(0) and ArrayList.remove(0) shift every value: O(n) each time."
+peek = "Peeking at an empty queue fails; check first."
+[[lesson.predict]]
+at = "loop"
+only = ["deq"]
+opts = [{label = "The oldest value", tags = ["deq"]}, {label = "The newest value", tags = ["enq"]}]
+q = "Which value is served now?"
+why = "A queue serves in arrival order."
+[lesson.cost]
+derive = ["Enqueue writes one slot: O(1).", "Dequeue reads one slot and adds 1 to front: O(1), with no shifting.", "With pop(0), each dequeue moves every waiting value: up to O(n) each, O(n²) in total."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "You enqueue 1, 2, 3 and dequeue once. Which value comes out?"
+opts = ["1", "2", "3", "None"]
+a = 0
+why = "First in, first out."
+[[lesson.quiz]]
+q = "Why is pop(0) slow on a Python list?"
+opts = ["It sorts the list", "Every other value moves up one slot", "It copies the list", "It is not slow"]
+a = 1
+why = "A list keeps its values side by side from slot 0."
+[lesson.cheat]
+use = "Breadth-first search, task scheduling, buffering messages."
+spot = "\"In the order they arrived\", \"level by level\"."
+time = "O(1) per operation"
+space = "O(n)"
+mistakes = ["Using pop(0) on a long list", "Serving from the back by mistake", "Dequeuing from an empty queue"]
+related = ["Implement queue using stacks", "Number of recent calls", "Time needed to buy tickets"]
+
+[[lesson]]
+id = "deque"
+title = "Deques"
+what = "A queue that is open at both ends: add or remove at the front or the back."
+need = "Some problems need both: a sliding window, undo with a limit, a palindrome check."
+how = ["Keep the values in a ring of slots", "head marks the front", "The back is head + size, wrapped round", "Each end costs one slot change"]
+analogy = "a deck of cards on a table. You can take or add a card on the top or on the bottom."
+level = "Intermediate"
+needs = ["queue-ops"]
+sims = ["deque-ring"]
+goals = ["Add and remove at both ends", "Wrap indexes round with %", "Know Python's collections.deque and Java's ArrayDeque"]
+problem = "A browser keeps your last 8 pages. New pages go at the back; the oldest falls off the front; going back takes from the back."
+natural = "Use a list and insert at index 0 for the front."
+limit = "Inserting at index 0 shifts every value one place: O(n) each time."
+idea = "Lay the slots out in a circle. Adding at the front moves head one slot back (wrapping from 0 to the last slot) and writes there. Nothing ever shifts."
+[lesson.why]
+pushf = "Stepping head back one slot makes room at the front without moving anything."
+popb = "The back is always size − 1 slots after head."
+popf = "Taking the front just moves head on."
+[lesson.pitfall]
+pushf = "In Java, (head − 1) % cap is negative when head is 0: add cap first."
+popb = "Forgetting to wrap with % reads past the end of the array."
+[[lesson.predict]]
+at = "loop"
+only = ["pushf"]
+var = "head"
+q = "Which slot will head move to?"
+why = "One slot back, wrapping from 0 to 7."
+[lesson.cost]
+derive = ["Every operation changes one slot and one index: O(1).", "% keeps the indexes inside the ring.", "The ring has a fixed number of slots: O(capacity) memory. Real deques grow by moving to a bigger ring, like a dynamic array."]
+space = "O(capacity)"
+[[lesson.quiz]]
+q = "head is 0 and you add at the front of an 8-slot ring. Where does head go?"
+opts = ["−1", "1", "7", "8"]
+a = 2
+why = "It wraps round to the last slot."
+[[lesson.quiz]]
+q = "Which Python type is a ready-made deque?"
+opts = ["list", "collections.deque", "set", "tuple"]
+a = 1
+why = "appendleft and popleft are O(1)."
+[lesson.cheat]
+use = "Sliding window maximum, palindrome checks, work stealing, bounded history."
+spot = "Adding or removing at both ends."
+time = "O(1) per operation"
+space = "O(n)"
+mistakes = ["Negative indexes from % in Java", "Mixing up which end is the front", "Using a list with insert(0, x)"]
+related = ["Design circular deque", "Sliding window maximum", "Palindrome checker"]
+
+[[lesson]]
+id = "circular-queue"
+title = "Circular queues"
+what = "A queue in a fixed number of slots that are reused in a circle."
+need = "When memory is fixed: audio buffers, network packets, keyboard input."
+how = ["head marks the front", "The back is (head + size) % k", "Dequeue moves head on by one, wrapping round", "When all k slots are full, new values are refused"]
+analogy = "a revolving sushi belt with a fixed number of plates. Empty plates come round again and are refilled."
+level = "Intermediate"
+needs = ["queue-ops"]
+sims = ["ring-buffer"]
+goals = ["Find the back with (head + size) % k", "Wrap round with %", "Tell a full ring from an empty one by its size"]
+problem = "A sensor sends readings, but there is room for only 4 at a time. Store them in arrival order, reuse space, and refuse readings when full."
+natural = "Use a queue with a front index that only moves forward."
+limit = "Served slots are never reused, so memory keeps growing even though only 4 values wait at once."
+idea = "Arrange the k slots in a circle. head moves forward as values are served and wraps back to 0 after the last slot. The back is size slots after head. Memory never grows."
+[lesson.why]
+slot = "The back is size slots after the front, wrapped round the ring."
+wrap = "After the last slot, % sends head back to slot 0."
+refuse = "A full ring cannot grow: it says no."
+[lesson.pitfall]
+slot = "Keeping only head and tail without size makes full and empty look the same."
+wrap = "Forgetting % runs head past the end of the array."
+[[lesson.predict]]
+at = "loop"
+only = ["slot"]
+var = "head"
+q = "Does head change when a value joins?"
+why = "No: joining only uses size. head moves when a value is served."
+[lesson.cost]
+derive = ["Each operation reads or writes one slot and updates one index: O(1).", "Exactly k slots are used, however many values pass through: O(k) memory."]
+space = "O(k)"
+[[lesson.quiz]]
+q = "head is 3, size is 2, k is 4. Which slot does the next value go into?"
+opts = ["5", "1", "0", "3"]
+a = 1
+why = "(3 + 2) % 4 = 1."
+[[lesson.quiz]]
+q = "What happens when all k slots are full?"
+opts = ["The ring doubles", "The oldest value is overwritten", "The new value is refused", "It crashes"]
+a = 2
+why = "This ring refuses. Some ring buffers overwrite instead, by design."
+[lesson.cheat]
+use = "Fixed-size buffers, streaming data, producer and consumer queues."
+spot = "\"Fixed capacity\", \"circular\", \"wrap around\"."
+time = "O(1) per operation"
+space = "O(k)"
+mistakes = ["No size counter, so full equals empty", "Forgetting % when moving head", "Off-by-one in the back index"]
+related = ["Design circular queue", "Moving average from a data stream"]
+
+[[lesson]]
+id = "mono-stack"
+title = "Monotonic stacks"
+what = "A stack whose values always rise (or fall) from bottom to top."
+need = "It answers \"what is the next bigger value?\" for every position in one pass."
+how = ["Walk the values left to right", "While the top is smaller than today, pop it: today is its answer", "Push today", "Whatever stays on the stack has no answer"]
+analogy = "people in a queue who are waiting for someone taller to arrive. When a tall person walks up, everyone shorter at the end of the queue sees them and leaves."
+level = "Intermediate"
+needs = ["stack-ops"]
+sims = ["mono-stack"]
+naive = "warmer-brute"
+goals = ["Keep a stack of values still waiting", "Settle several waiting values with one new value", "Count each value pushed once and popped once"]
+problem = "Daily temperatures: 73, 74, 75, 71, 69, 72, 76, 73. For each day, how many days until a warmer one?"
+natural = "For each day, look at every later day until one is warmer."
+limit = "When temperatures keep falling, each day looks at almost every later day: about n² / 2 comparisons. Watch the counter in the natural approach."
+idea = "Keep the days still waiting on a stack. Their temperatures fall from bottom to top. A new day pops every colder day on top: it is their answer. Then it waits itself."
+[lesson.why]
+cmp = "If the top is not colder, nothing below it is either, so stop."
+pop = "Today is the first warmer day for the day on top."
+push = "Today waits for its own warmer day."
+[lesson.pitfall]
+cmp = "Using ≤ instead of < treats an equal day as warmer."
+push = "Pushing the temperature instead of the index loses the position needed for the answer."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Pop it: today is its answer", tags = ["pop"]}, {label = "Stop and push today", tags = ["push"]}]
+q = "Is the day on top colder than today?"
+why = "Only colder days are settled."
+[lesson.cost]
+derive = ["Each day is pushed once and popped at most once: at most 2n stack operations.", "Every comparison either pops a day or ends the loop: at most 2n comparisons.", "So the whole pass is O(n). The stack holds at most n days: O(n) memory."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Why can the loop stop when the top is warmer than today?"
+opts = ["The stack is empty", "Everything below it is even warmer", "Today is the last day", "It cannot"]
+a = 1
+why = "The stack's temperatures fall from bottom to top."
+[[lesson.quiz]]
+q = "How many times can one day be popped?"
+opts = ["Never", "At most once", "Up to n times", "Twice"]
+a = 1
+why = "Once it is popped, it has its answer."
+[lesson.cheat]
+use = "Next greater or smaller element, stock spans, largest rectangle in a histogram."
+spot = "\"Next bigger\", \"previous smaller\", \"how far until\"."
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Storing values instead of indexes", "Wrong comparison direction", "Forgetting what is left on the stack"]
+related = ["Daily temperatures", "Next greater element", "Largest rectangle in histogram", "Online stock span"]
+
+[[lesson]]
+id = "mono-queue"
+title = "Monotonic queues"
+what = "A deque that keeps only the values that could still be the largest, biggest at the front."
+need = "It gives the largest value of every sliding window in one pass."
+how = ["Drop the front if it slid out of the window", "Drop smaller values from the back", "Add the new value at the back", "The front is the window's largest"]
+analogy = "a talent show where only the strongest act stays at the front. A newcomer sends home every weaker act behind them, and acts also leave when their time slot ends."
+level = "Advanced"
+needs = ["deque", "sliding-window"]
+sims = ["window-max"]
+goals = ["Keep a decreasing deque of indexes", "Expire indexes that left the window", "Read each window's largest from the front"]
+problem = "Values 1, 3, −1, −3, 5, 3, 6, 7 and a window of 3. What is the largest value in each window?"
+natural = "For each window, look at all k values and take the largest."
+limit = "That is k comparisons for each of n − k + 1 windows: O(n·k). With k = 1,000 and a million values, it is about a billion comparisons."
+idea = "A value smaller than a newer value can never be a window's largest again: the newer one is bigger and stays longer. So drop it. What remains is a deque that falls from front to back, and the front is the answer."
+[lesson.why]
+drop = "A smaller, older value can never win again."
+expire = "That index slid out of the window."
+out = "The front of the deque is the largest in the window."
+[lesson.pitfall]
+expire = "Storing values instead of indexes: you cannot tell when a value has left the window."
+cmp = "Using < instead of ≤ keeps equal values, which works but does extra work."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Drop the back value", tags = ["drop"]}, {label = "Keep it and add the new one", tags = ["push"]}]
+q = "Is the value at the back no bigger than the new one?"
+why = "Smaller or equal values at the back are dropped."
+[lesson.cost]
+derive = ["Each index joins the deque once and leaves it at most once.", "Each comparison either drops a value or stops: at most 2n comparisons.", "So the pass is O(n), whatever k is. The deque holds at most k indexes: O(k) memory."]
+space = "O(k)"
+[[lesson.quiz]]
+q = "Where is the largest value of the window?"
+opts = ["At the back of the deque", "At the front of the deque", "In the middle", "It has to be searched for"]
+a = 1
+why = "The deque falls from front to back."
+[[lesson.quiz]]
+q = "Why does the deque store indexes?"
+opts = ["They are smaller", "To know when a value has left the window", "Python needs them", "To sort them"]
+a = 1
+why = "An index tells you its position."
+[lesson.cheat]
+use = "Sliding window maximum or minimum, shortest subarray with a sum at least k."
+spot = "\"Largest in every window\", a window and an extreme value."
+time = "O(n)"
+space = "O(k)"
+mistakes = ["Storing values not indexes", "Forgetting to expire the front", "Reading the answer before the first window is full"]
+related = ["Sliding window maximum", "Shortest subarray with sum at least K", "Jump game VI"]
+
+[[lesson]]
+id = "expr-eval"
+title = "Evaluating expressions"
+what = "Working out 2 + 3 × (4 − 1) − 5 with two stacks: one for numbers, one for operators."
+need = "Calculators, spreadsheets and compilers all have to respect priority and brackets."
+how = ["Push numbers on the number stack", "Before pushing an operator, apply waiting ones with the same or higher priority", "A bracket is a wall; \")\" applies everything back to its \"(\"", "At the end, apply what is left"]
+analogy = "a kitchen order spike. Orders wait on the spike, and an urgent one (×) is cooked before the ordinary ones (+ and −) that arrived earlier."
+level = "Advanced"
+needs = ["stack-ops"]
+sims = ["expr-eval"]
+goals = ["Use one stack for numbers and one for operators", "Apply operators in priority order", "Handle brackets as walls"]
+problem = "Work out 2 + 3 * (4 - 1) - 5 the way a calculator does, reading left to right once."
+natural = "Calculate left to right as you read: 2 + 3 = 5, then 5 × …"
+limit = "Left to right ignores priority: × must happen before +, and brackets must happen first. 2 + 3 × 3 is 11, not 15."
+idea = "Let operators wait on a stack. When a new operator arrives, first apply every waiting operator with the same or higher priority, then let it wait. A bracket is a wall that waiting stops at."
+[lesson.why]
+applyp = "A waiting operator of the same or higher priority must be done first."
+pushop = "This operator waits for its right-hand number."
+unpar = "The whole bracket has become one number."
+applyd = "At the end, everything that waited is applied."
+[lesson.pitfall]
+applyp = "Applying a − b with the numbers the wrong way round: the top is b, the one below is a."
+prec = "Using > instead of ≥ makes 8 − 3 − 2 come out as 7 instead of 3."
+[[lesson.predict]]
+at = "prec"
+opts = [{label = "Apply the waiting operator", tags = ["applyp"]}, {label = "Push the new operator", tags = ["pushop"]}]
+q = "Does the waiting operator go first?"
+why = "It does if its priority is the same or higher, and it is not a bracket."
+[lesson.cost]
+derive = ["Each number and operator is pushed once and popped once.", "Each operation applies one operator: O(n) for n characters.", "The stacks can hold O(n) items, for example with deeply nested brackets."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "What is 2 + 3 * 4 with priorities?"
+opts = ["20", "14", "24", "9"]
+a = 1
+why = "3 × 4 first, then + 2."
+[[lesson.quiz]]
+q = "Why apply equal-priority operators before pushing?"
+opts = ["It is faster", "So 8 − 3 − 2 is worked left to right", "To save memory", "It does not matter"]
+a = 1
+why = "(8 − 3) − 2 = 3; 8 − (3 − 2) would be 7."
+[lesson.cheat]
+use = "Calculators, parsing formulas, compilers, evaluating reverse Polish notation."
+spot = "A string of numbers, operators and brackets to evaluate."
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Popping operands in the wrong order", "Using > instead of ≥ for priority", "Not stopping at \"(\""]
+related = ["Basic calculator", "Basic calculator II", "Evaluate reverse Polish notation"]

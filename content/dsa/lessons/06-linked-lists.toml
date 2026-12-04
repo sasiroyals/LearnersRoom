@@ -44,3 +44,438 @@ time = "O(n)"
 space = "O(1) iterative, O(n) recursive"
 mistakes = ["Losing the rest of the list", "Returning cur instead of prev", "Forgetting the old head now points to None"]
 related = ["Reverse a linked list", "Reverse nodes between two positions", "Palindrome linked list"]
+
+[[lesson]]
+id = "ll-basics"
+title = "Singly linked lists"
+what = "A chain of nodes. Each node holds a value and an arrow to the next node."
+need = "Adding at the front or end never shifts anything, unlike an array."
+how = ["Make a node for the value", "If the list is empty, it becomes the head", "Otherwise the last node points to it", "Move tail to the new node"]
+analogy = "a treasure hunt. Each clue holds a prize and tells you where the next clue is hidden. You only need to know where the first clue is."
+level = "Beginner"
+needs = ["array-max"]
+sims = ["ll-build"]
+goals = ["See a node as a value plus a next reference", "Build a list by hooking each new node onto the end", "Know why a tail pointer makes adding at the end cheap"]
+problem = "Values arrive one at a time: 3, 1, 4, 1, 5. Keep them in order without ever moving the ones you already stored."
+natural = "Put them in an array. When the array is full, get a bigger one and copy everything across."
+limit = "Copying means moving every stored value again. Inserting at the front of an array is worse: all n values shift one place each time."
+idea = "Store each value in its own node, anywhere in memory, and join the nodes with arrows. Adding a node changes one arrow. Keep a tail pointer on the last node so you never have to walk to the end."
+[lesson.why]
+new = "A node lives on its own in memory. Only the arrows make it part of the list."
+link = "One arrow joins the new node. Nothing else moves."
+tail = "tail always names the last node, so the next append is instant."
+[lesson.pitfall]
+link = "Without a tail pointer, each append walks the whole list: n appends cost O(n²)."
+first = "Forgetting the empty case: tail.next fails when tail is None."
+[[lesson.predict]]
+at = "empty"
+opts = [{label = "It becomes the head", tags = ["first"]}, {label = "Hook it after tail", tags = ["link"]}]
+q = "Where does this node go?"
+why = "Only the very first node becomes the head; every later one is hooked after the tail."
+[lesson.cost]
+derive = ["Each value makes one node and changes one arrow: constant work per value.", "tail means you never walk to the end, so n values cost O(n).", "Each node stores a value and one reference: O(n) memory."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "What does the head of a linked list give you?"
+opts = ["The last value", "The length", "A way to reach every node", "The middle node"]
+a = 2
+why = "From the head you can follow next arrows to every node."
+[[lesson.quiz]]
+q = "Why keep a tail pointer?"
+opts = ["To sort the list", "To add at the end without walking", "To save memory", "To delete faster"]
+a = 1
+why = "tail names the last node, so appending is one arrow change."
+[lesson.cheat]
+use = "When you add and remove at the ends often and never need to jump to position k."
+spot = "Problems that hand you a head node, or need O(1) inserts once you hold a node."
+time = "O(1) append with a tail pointer"
+space = "O(n)"
+mistakes = ["Forgetting the empty-list case", "Losing the head by moving it while building", "Walking to the end on every append"]
+related = ["Design a linked list", "Add two numbers stored as lists"]
+
+[[lesson]]
+id = "ll-traverse"
+title = "Walking a linked list"
+what = "Visiting every node by following the arrows from the head."
+need = "A list has no index. Walking is the only way to find a value or count nodes."
+how = ["Start with cur at the head", "Look at cur's value", "Follow cur.next", "Stop when cur is None"]
+analogy = "a line of people holding hands in the dark. You can only find someone by starting at the front and asking each person in turn."
+level = "Beginner"
+needs = ["ll-basics"]
+sims = ["ll-walk"]
+goals = ["Walk a list with a cur pointer", "Stop safely at the end (None)", "Explain why finding position k costs k steps"]
+problem = "A list 4 → 8 → 15 → 16 → 23 → 42. Where is 16?"
+natural = "Jump straight to the middle, as you would in an array."
+limit = "Nodes are not side by side in memory, so there is no address to jump to. Only the node before knows where the next one is."
+idea = "Hold one pointer, cur. Look at its value, then move it along its arrow. Count steps as you go. If cur becomes None, the value is not there."
+[lesson.why]
+loop = "cur is None only after the last node, so this check stops the walk safely."
+adv = "Following the arrow is the only way forward."
+none = "Every node was checked, so the value is truly missing."
+[lesson.pitfall]
+adv = "Forgetting to move cur makes the loop run for ever."
+loop = "Reading cur.val before checking cur is not None crashes at the end."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Found: return the position", tags = ["found"]}, {label = "Move on to the next node", tags = ["adv"]}]
+q = "What happens after this comparison?"
+why = "Only a match stops the walk early."
+[lesson.cost]
+derive = ["Each step looks at one node.", "In the worst case the value is missing and all n nodes are visited: O(n).", "Only cur and index are kept: O(1) extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "How many nodes do you visit to reach position 5 (counting from 0)?"
+opts = ["1", "5", "6", "It depends on the values"]
+a = 2
+why = "Positions 0 to 5: six nodes."
+[[lesson.quiz]]
+q = "What tells you the walk has reached the end?"
+opts = ["cur.val is 0", "cur is None", "index equals 10", "cur.next is cur"]
+a = 1
+why = "The last node's next is None."
+[lesson.cheat]
+use = "Searching, counting, summing or printing a list."
+spot = "Any time you are given a head and must look at the values."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Not moving cur", "Reading cur.val when cur is None", "Losing the head by walking with it instead of a copy"]
+related = ["Length of a linked list", "Search in a linked list"]
+
+[[lesson]]
+id = "ll-edit"
+title = "Inserting and deleting nodes"
+what = "Adding or removing a node by changing the arrows around it."
+need = "Nothing has to shift, so an edit is cheap once you are at the right place."
+how = ["Walk to the node just before the change", "Insert: point the new node at the next one, then point prev at the new node", "Delete: point prev past the node", "A dummy node in front handles position 0"]
+analogy = "a paper chain. To add a link you open one loop, hook the new link in and close it. Nothing else in the chain moves."
+level = "Beginner"
+needs = ["ll-traverse"]
+sims = ["ll-insert", "ll-delete"]
+goals = ["Insert a node with two arrow changes", "Delete a node with one arrow change", "Use a dummy node so the head is not a special case"]
+problem = "Put 30 into 10 → 20 → 40 → 50 at position 2. Then remove 2 from 5 → 9 → 2 → 7 → 3."
+natural = "Copy the values into an array, edit the array, and rebuild the list."
+limit = "Rebuilding touches every node and makes new ones: O(n) work and O(n) memory, for an edit that only needs one or two arrows."
+idea = "Walk to the node before the gap. To insert, point the new node at what comes next, then point prev at the new node. To delete, point prev past the node. A dummy node before the head means even position 0 has a node before it."
+[lesson.why]
+link = "Hook the new node onto the rest first, so the rest is never lost."
+hook = "This arrow makes the new node part of the list."
+unlink = "With nothing pointing at it, the node is no longer in the list."
+init = "The dummy gives the first node a node before it, so no special case."
+[lesson.pitfall]
+hook = "Doing prev.next = node before node.next = prev.next loses the rest of the list."
+unlink = "Stopping on the node to delete instead of the one before it: you can no longer change the arrow that points at it."
+[[lesson.predict]]
+at = "new"
+opts = [{label = "Point the new node at the next one", tags = ["link"]}, {label = "Point prev at the new node", tags = ["hook"]}]
+q = "Which arrow changes first?"
+why = "If prev changes first, the only arrow to the rest of the list is gone."
+[lesson.cost]
+derive = ["Changing arrows is constant work: two for an insert, one for a delete.", "Walking to position k takes k steps, so the whole edit is O(n) in the worst case.", "Only a dummy node and a pointer are added: O(1) extra memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "How many arrows change when you insert in the middle?"
+opts = ["1", "2", "3", "n"]
+a = 1
+why = "The new node's next, and prev's next."
+[[lesson.quiz]]
+q = "Why use a dummy node?"
+opts = ["It makes the list faster", "Position 0 also has a node before it", "It stores the length", "It is required by Python"]
+a = 1
+why = "Then inserting or deleting at the head is the same code as anywhere else."
+[lesson.cheat]
+use = "Editing a list in place: insert, delete, remove duplicates, partition."
+spot = "\"Remove the node with value x\", \"insert at position k\"."
+time = "O(1) per edit once there, O(n) to get there"
+space = "O(1)"
+mistakes = ["Changing prev.next before saving the rest", "Standing on the node to delete instead of the one before", "Forgetting to return dummy.next when the head changed"]
+related = ["Remove linked list elements", "Remove the nth node from the end", "Insert into a sorted list"]
+
+[[lesson]]
+id = "dll"
+title = "Doubly linked lists"
+what = "A list where each node points both to the next node and to the previous one."
+need = "If you already hold a node, you can remove or move it in a fixed number of steps."
+how = ["Each node has prev and next", "Guard nodes sit at both ends", "To remove a node, its neighbours point past it", "To add, set the node's two arrows, then its neighbours' arrows"]
+analogy = "a train. Each carriage is coupled to the one in front and the one behind, so you can uncouple any carriage without walking the whole train."
+level = "Intermediate"
+needs = ["ll-edit"]
+sims = ["dll-front"]
+goals = ["Keep prev and next consistent", "Move a held node to the front with six arrow changes", "See why caches use a hash map plus a doubly linked list"]
+problem = "A music app keeps your recent songs in order. When you play 15 again, it must jump to the front, instantly, however long the list is."
+natural = "Use a singly linked list: find 15, cut it out and put it at the front."
+limit = "To cut a node out of a singly linked list you need the node before it, and the only way to find that is to walk from the head: O(n) for every play."
+idea = "Give every node a prev arrow too, and put guard nodes at both ends. A dictionary hands you the node for 15, its prev tells you its neighbour, and six arrow changes move it to the front."
+[lesson.why]
+u1 = "The node before skips over the moved node."
+u2 = "The node after points back past it. Now it is out of the list."
+f4 = "The head guard points to it: it is first."
+a4 = "Both directions now include the new node."
+[lesson.pitfall]
+u1 = "Forgetting one of the two directions leaves the list broken when walked backwards."
+f3 = "Doing head.next = node before head.next.prev = node loses the old first node."
+[[lesson.predict]]
+at = "u2"
+opts = [{label = "Point it at the first node", tags = ["f1"]}, {label = "Walk the list again", tags = ["fw"]}]
+q = "The node is out of the list. What happens next?"
+why = "It is re-attached right after the head guard."
+[lesson.cost]
+derive = ["Adding at the end changes 4 arrows; moving a held node changes 6.", "Neither depends on the list's length: O(1).", "Each node carries one extra reference: still O(n) memory, about a third more."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Why are guard nodes useful?"
+opts = ["They store the length", "Every real node then has a node on both sides", "They sort the list", "They make walking faster"]
+a = 1
+why = "So there is never a None neighbour to check."
+[[lesson.quiz]]
+q = "What does a doubly linked list give you that a singly linked list does not?"
+opts = ["O(1) access by position", "O(1) removal of a node you already hold", "Less memory", "Sorted order"]
+a = 1
+why = "prev gives you the neighbour without walking."
+[lesson.cheat]
+use = "Caches (least recently used), browser history, editors, any list where you hold nodes and move them."
+spot = "\"Move to front\", \"remove in O(1)\", a hash map pointing at list nodes."
+time = "O(1) per insert or remove of a held node"
+space = "O(n)"
+mistakes = ["Updating next but not prev", "Wrong order of the four or six assignments", "Forgetting to update the map when removing"]
+related = ["LRU cache", "Browser history", "Flatten a multilevel list"]
+
+[[lesson]]
+id = "circular-list"
+title = "Circular linked lists"
+what = "A list whose last node points back to the first, so it has no end."
+need = "Things that take turns in a loop: players, tasks, buffers."
+how = ["Build the list", "Point the last node back at the first", "Walk round and round with cur", "Remove a node by pointing the one before past it"]
+analogy = "children in a circle playing counting-out: \"one, two, three, you leave\". After the last child the count goes back to the first."
+level = "Intermediate"
+needs = ["ll-edit"]
+sims = ["circle-list"]
+goals = ["Close a list into a circle", "Walk a circle without an end check", "Remove from a circle with one arrow change"]
+problem = "Seven people stand in a circle. Count three, and the third person leaves. Keep going round. Who is left?"
+natural = "Put the people in an array and delete each one you land on."
+limit = "Deleting from an array shifts everyone after it, and the count has to wrap round with extra index arithmetic: O(n) per removal on top of the counting."
+idea = "Join the people as a circle of nodes. Counting is following next k − 1 times; removing is one arrow change. The circle closes up by itself."
+[lesson.why]
+close = "This one arrow turns a list into a circle."
+unlink = "One arrow removes the person; nobody shifts."
+loop = "A node that points to itself is the only one left."
+[lesson.pitfall]
+loop = "Walking a circle with while cur is not None never stops: there is no None."
+unlink = "You need the node before the one you remove, so keep prev one step behind cur."
+[[lesson.predict]]
+at = "out"
+opts = [{label = "The one before points past them", tags = ["unlink"]}, {label = "Count again from the start", tags = ["count"]}]
+q = "This person leaves. What happens to the arrows?"
+why = "prev.next skips the person who left."
+[lesson.cost]
+derive = ["Each of the n − 1 removals walks k − 1 steps: (n − 1)(k − 1) steps, O(n·k).", "Each removal itself is one arrow change: O(1).", "The circle holds n nodes: O(n) memory."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "How do you know a circular list has only one node left?"
+opts = ["cur is None", "cur.next is cur", "prev is None", "The count is 0"]
+a = 1
+why = "A lone node points to itself."
+[[lesson.quiz]]
+q = "Why keep prev while walking?"
+opts = ["To go backwards", "To remove cur with one arrow change", "To count faster", "It is not needed"]
+a = 1
+why = "Only the node before can skip over cur."
+[lesson.cheat]
+use = "Round-robin turns, games in a circle, ring buffers."
+spot = "\"Go round\", \"wrap to the start\", \"every k-th\"."
+time = "O(1) per removal, O(k) to count"
+space = "O(n)"
+mistakes = ["Using None as the end of a circle", "Losing prev and being unable to remove", "Off-by-one in the count"]
+related = ["Josephus problem", "Find the winner of the circular game"]
+
+[[lesson]]
+id = "fast-slow"
+title = "Fast and slow pointers"
+what = "Two pointers walk the same list at different speeds."
+need = "The gap between them answers questions in one pass: where the middle is, or whether there is a loop."
+how = ["Both start at the head", "slow takes one step", "fast takes two steps", "When fast reaches the end, slow is in the middle"]
+analogy = "two friends on a track. One runs twice as fast as the other. When the runner reaches the finish line, the walker is exactly halfway."
+level = "Intermediate"
+needs = ["ll-traverse"]
+sims = ["ll-middle"]
+goals = ["Move two pointers at different speeds", "Find the middle in one pass", "Stop fast before it jumps past the end"]
+problem = "Find the middle value of 1 → 2 → 3 → 4 → 5 → 6 → 7 without knowing how long it is."
+natural = "Walk once to count the nodes, then walk again to position n / 2."
+limit = "That reads the list twice. On a stream of nodes you may only get one pass."
+idea = "Move slow one step and fast two steps at a time. fast is always twice as far along, so when it reaches the end, slow is halfway."
+[lesson.why]
+loop = "Both fast and fast.next must exist before fast can jump two."
+fast = "fast covers twice the distance of slow."
+ret = "Halfway for fast is the middle for slow."
+[lesson.pitfall]
+loop = "Checking only fast is not None crashes on fast.next.next for even lengths."
+ret = "With an even count there are two middles; this code returns the second."
+[[lesson.predict]]
+at = "slow"
+var = "slow"
+q = "Which node is slow on after this step?"
+why = "slow moves exactly one node each round."
+[lesson.cost]
+derive = ["fast reaches the end after about n / 2 rounds.", "Each round makes three moves (one for slow, two for fast): about 1.5n moves, O(n).", "Only two pointers: O(1) memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "When fast stops, how far along is slow?"
+opts = ["A quarter", "Halfway", "At the end", "At the head"]
+a = 1
+why = "fast moved twice as far."
+[[lesson.quiz]]
+q = "Why check fast.next as well as fast?"
+opts = ["To save time", "fast.next.next would crash if fast.next is None", "To count the nodes", "It is not needed"]
+a = 1
+why = "fast jumps two, so both nodes must exist."
+[lesson.cheat]
+use = "Middle of a list, loop detection, splitting a list in half, palindrome lists."
+spot = "One pass over a list, O(1) memory, \"middle\" or \"cycle\"."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Not checking fast.next", "Starting fast one node ahead and getting the wrong middle", "Moving slow before checking the loop condition"]
+related = ["Middle of the linked list", "Palindrome linked list", "Reorder list"]
+
+[[lesson]]
+id = "cycle-detect"
+title = "Cycle detection"
+what = "Finding out whether a list loops back on itself, and where the loop starts."
+need = "A looping list makes every walk run for ever. Real data with bad links does this."
+how = ["slow moves one step, fast moves two", "If fast reaches None, there is no loop", "If they meet, there is a loop", "Reset slow to the head; step both by one; they meet at the loop's start"]
+analogy = "two runners on a track that may have a roundabout. The fast one can only catch up from behind if they are going round in circles."
+level = "Advanced"
+needs = ["fast-slow"]
+sims = ["floyd-cycle"]
+naive = "cycle-set"
+goals = ["Detect a loop with a set, then without one", "Explain why the fast pointer must catch the slow one", "Find where the loop starts"]
+problem = "A list's last node points back to an earlier node. Detect it, and say which node the loop starts at."
+natural = "Walk the list and remember every node in a set. The first node you see twice is where the loop starts."
+limit = "The set holds every node: O(n) extra memory. Watch the set grow in the natural approach."
+idea = "Race two pointers. Inside a loop, fast gains one node per round, so it must land on slow. Then start one pointer again from the head; moving both one step at a time, they meet at the start of the loop."
+[lesson.why]
+meet = "Only a loop lets the faster pointer catch the slower one."
+reset = "The head and the meeting point are the same distance from the loop's start."
+none = "fast reached the end, which a looping list does not have."
+[lesson.pitfall]
+meet = "Comparing values instead of nodes: two different nodes can hold the same value."
+walk = "Moving fast two steps in the second phase: both must move one step."
+[[lesson.predict]]
+at = "meet"
+opts = [{label = "They met: there is a loop", tags = ["reset"]}, {label = "Keep racing", tags = ["loop"]}]
+q = "Did slow and fast meet here?"
+why = "They only meet if the list loops."
+[lesson.cost]
+derive = ["Before the loop: slow walks the tail of the list once.", "Inside the loop, fast gains one node each round, so they meet within one lap: O(n).", "The second phase walks at most the tail again: still O(n).", "Two pointers only: O(1) memory, against the O(n) set."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "What does the set method cost that Floyd's method does not?"
+opts = ["Time", "O(n) memory", "Correctness", "Nothing"]
+a = 1
+why = "The set remembers every node."
+[[lesson.quiz]]
+q = "After slow and fast meet, how do you find the loop's start?"
+opts = ["Return the meeting node", "Move slow to the head and step both by one", "Count the loop's length", "Reverse the list"]
+a = 1
+why = "They then meet exactly at the loop's start."
+[lesson.cheat]
+use = "Detecting loops in lists, in number sequences (happy numbers), and duplicate finding in arrays."
+spot = "\"Does it loop?\", \"find the duplicate\" with O(1) memory."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Comparing values not nodes", "Not checking fast.next", "Wrong second phase speeds"]
+related = ["Linked list cycle", "Linked list cycle II", "Find the duplicate number", "Happy number"]
+
+[[lesson]]
+id = "merge-ll"
+title = "Merging two sorted lists"
+what = "Joining two sorted lists into one sorted list by relinking their nodes."
+need = "Merging is the heart of merge sort and of combining sorted data."
+how = ["Start with a dummy node and a tail", "Compare the two front nodes", "Hook the smaller onto the tail", "When one list runs out, hook on the rest of the other"]
+analogy = "two queues of people sorted by height merging into one line: each time, the shorter of the two people at the front steps forward."
+level = "Beginner"
+needs = ["ll-edit"]
+sims = ["merge-lists"]
+goals = ["Merge with a dummy node and a tail", "Reuse nodes instead of copying them", "Hook on the leftover list in one step"]
+problem = "List A is 1 → 4 → 6 → 9 and list B is 2 → 3 → 7. Make one sorted list."
+natural = "Copy both into an array, sort it, and build a new list."
+limit = "Sorting costs O((n + m) log(n + m)) and builds n + m new nodes, but both lists were already sorted."
+idea = "Only the two front nodes can be the next smallest. Compare them, hook the smaller onto the merged list, and move that list's front on. No node is copied."
+[lesson.why]
+cmp = "The smaller front node is the smallest of everything left."
+rest = "The leftover list is already sorted, so one arrow attaches all of it."
+init = "The dummy means the first hook needs no special case."
+[lesson.pitfall]
+cmp = "Using < instead of ≤ makes the merge unstable for equal values."
+rest = "Forgetting the leftover nodes after the loop."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Take A's front", tags = ["takea"]}, {label = "Take B's front", tags = ["takeb"]}]
+q = "Which front node is hooked on next?"
+why = "The smaller one (A's on a tie)."
+[lesson.cost]
+derive = ["Every comparison hooks one node: at most n + m − 1 comparisons.", "So the merge is O(n + m).", "Nodes are reused: only a dummy node is added, O(1) memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Why can the leftover list be attached in one step?"
+opts = ["It is empty", "It is already sorted and all its values are bigger", "Python does it", "It is reversed"]
+a = 1
+why = "Everything left is at least as big as the last merged value."
+[[lesson.quiz]]
+q = "How much extra memory does the merge need?"
+opts = ["O(n + m)", "O(n)", "O(1)", "O(log n)"]
+a = 2
+why = "It only changes arrows."
+[lesson.cheat]
+use = "Merge sort on lists, combining sorted streams, k-way merge with a heap."
+spot = "Two sorted inputs, one sorted output."
+time = "O(n + m)"
+space = "O(1)"
+mistakes = ["Forgetting the leftover list", "Losing the head (return dummy.next)", "Copying nodes when relinking is enough"]
+related = ["Merge two sorted lists", "Merge k sorted lists", "Sort list"]
+
+[[lesson]]
+id = "ll-meet"
+title = "Where two lists meet"
+what = "Finding the first node that two lists share."
+need = "Two chains of references can join, like two family trees reaching a common ancestor."
+how = ["p walks list A, q walks list B", "When p falls off, it restarts on B", "When q falls off, it restarts on A", "They meet at the shared node, or both reach None"]
+analogy = "two friends walking to the same café from different homes. If each walks their own route and then the other's, they cover the same distance and arrive together."
+level = "Intermediate"
+needs = ["fast-slow"]
+sims = ["ll-intersect"]
+goals = ["Tell nodes from values", "Equalise two walks by switching lists", "Find a shared tail in O(1) memory"]
+problem = "List A is 4 → 1 → 8 → 7 → 3 and list B is 5 → 6 → 2 → 8 → 7 → 3, and the 8 is the same node in both. Find it."
+natural = "For each node of A, walk all of B looking for the same node. Or store A's nodes in a set."
+limit = "Checking every pair is O(n·m). The set is O(n) time but holds all of A: O(n) memory."
+idea = "Walk p along A then B, and q along B then A. Both then walk the same total distance, so they line up and reach the shared node at the same moment."
+[lesson.why]
+p = "Switching lists makes both pointers walk A + B in total."
+loop = "Comparing nodes, not values: the same node means the lists have joined."
+ret = "If they share nothing, both reach None together."
+[lesson.pitfall]
+loop = "Comparing values instead of nodes: two lists can hold equal values without sharing a node."
+p = "Switching to the same list instead of the other one makes them never line up."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "Move both pointers on", tags = ["p"]}, {label = "They met: return", tags = ["ret"]}]
+q = "What happens next?"
+why = "They stop only when they are on the same node."
+[lesson.cost]
+derive = ["Each pointer walks at most its own list and then the other: n + m steps.", "So the search is O(n + m).", "Two pointers only: O(1) memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Why does switching lists work?"
+opts = ["It sorts the lists", "Both pointers walk the same total distance", "It skips the shared part", "It reverses the lists"]
+a = 1
+why = "A then B, and B then A, have the same length."
+[[lesson.quiz]]
+q = "What happens if the lists share nothing?"
+opts = ["The loop runs for ever", "Both reach None at the same time", "It returns the last node", "It crashes"]
+a = 1
+why = "After n + m steps both are None, which counts as equal."
+[lesson.cheat]
+use = "Shared tails of lists, lowest common ancestor with parent pointers."
+spot = "Two lists that may join; \"intersection node\"."
+time = "O(n + m)"
+space = "O(1)"
+mistakes = ["Comparing values", "Restarting on the same list", "Not handling lists that share nothing"]
+related = ["Intersection of two linked lists", "Lowest common ancestor with parent pointers"]

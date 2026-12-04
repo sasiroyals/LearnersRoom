@@ -196,34 +196,34 @@ blurb = "Values joined by references, and the pointer moves that rearrange them.
 needs = ["foundations"]
 [[module.topic]]
 name = "Singly linked lists"
-lesson = ""
+lesson = "ll-basics"
 [[module.topic]]
 name = "Doubly linked lists"
-lesson = ""
+lesson = "dll"
 [[module.topic]]
 name = "Circular linked lists"
-lesson = ""
+lesson = "circular-list"
 [[module.topic]]
 name = "Traversal"
-lesson = ""
+lesson = "ll-traverse"
 [[module.topic]]
 name = "Insertion and deletion"
-lesson = ""
+lesson = "ll-edit"
 [[module.topic]]
 name = "Linked list reversal"
 lesson = "linked-list"
 [[module.topic]]
 name = "Fast and slow pointers"
-lesson = ""
+lesson = "fast-slow"
 [[module.topic]]
 name = "Cycle detection"
-lesson = ""
+lesson = "cycle-detect"
 [[module.topic]]
 name = "Merging linked lists"
-lesson = ""
+lesson = "merge-ll"
 [[module.topic]]
 name = "Intersection detection"
-lesson = ""
+lesson = "ll-meet"
 
 [[module]]
 id = "stacks-queues"
@@ -233,28 +233,28 @@ blurb = "Last in first out, first in first out, and the patterns built on them."
 needs = ["arrays"]
 [[module.topic]]
 name = "Stack operations"
-lesson = ""
+lesson = "stack-ops"
 [[module.topic]]
 name = "Queue operations"
-lesson = ""
+lesson = "queue-ops"
 [[module.topic]]
 name = "Deques"
-lesson = ""
+lesson = "deque"
 [[module.topic]]
 name = "Circular queues"
-lesson = ""
+lesson = "circular-queue"
 [[module.topic]]
 name = "Monotonic stacks"
-lesson = ""
+lesson = "mono-stack"
 [[module.topic]]
 name = "Monotonic queues"
-lesson = ""
+lesson = "mono-queue"
 [[module.topic]]
 name = "Parentheses validation"
 lesson = "stack"
 [[module.topic]]
 name = "Expression evaluation"
-lesson = ""
+lesson = "expr-eval"
 
 [[module]]
 id = "trees"
