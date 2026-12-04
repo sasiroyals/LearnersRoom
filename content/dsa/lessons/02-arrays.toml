@@ -327,3 +327,298 @@ time = "O(n)"
 space = "O(1)"
 mistakes = ["Starting best at 0", "Resetting cur to 0 instead of to x", "Using it when the run need not be contiguous"]
 related = ["Maximum subarray", "Maximum product subarray", "Best time to buy and sell once"]
+
+[[lesson]]
+id = "suffix-sum"
+title = "Suffix sums"
+what = "A list where each spot holds the total of everything from that spot to the end."
+need = "To ask 'what is the sum of everything to my right?' for every position, adding it up each time costs n steps per question. A suffix list answers each one in a single look."
+how = ["Start at the end with a total of 0", "Walk backwards, adding each value", "Write the running total at each spot", "Now any 'sum to the right' is one look"]
+analogy = "counting down the money left in a stack of envelopes from the back. Each envelope gets a sticky note: everything from here to the back adds up to this."
+level = "Intermediate"
+needs = ["prefix-sum"]
+sims = ["pivot-suffix"]
+goals = ["Build a suffix sum list from the back", "Use it to find the balance point", "Compare it with a prefix sum"]
+problem = "In [1, 7, 3, 6, 5, 6], find the spot where everything to its left adds up to the same as everything to its right."
+natural = "For each spot, add up the left side and the right side from scratch."
+limit = "That is about n additions per spot: n² in total. For 10,000 values, about 100 million additions."
+idea = "Build the right-side totals once, from the back. Then walk forward with a running left total. Each spot is one comparison."
+[lesson.why]
+suf = "Each total is the one after it plus this value: one addition per spot."
+cmp = "The left total and the total right of i must match for a balance point."
+add = "Move this value into the left total before stepping on."
+found = "The first spot where both sides match is the answer."
+[lesson.pitfall]
+init = "The suffix list needs n + 1 spots, so the spot after the last one holds 0."
+cmp = "Including nums[i] on either side. The balance point itself counts on neither side."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Balanced: this is the spot", tags = ["found"]}, {label = "Not balanced: move on", tags = ["add"]}]
+q = "Do the two sides match here?"
+why = "Compare the left total with the total to the right of this spot."
+[lesson.cost]
+derive = ["Building the suffix list: one addition per value, n steps.", "The forward walk: at most n comparisons.", "About 2n steps in total: O(n). The suffix list uses n + 1 numbers: O(n) memory."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "In a suffix sum list, what does the last real spot hold?"
+opts = ["0", "The last value", "The total of all values", "The first value"]
+a = 1
+why = "From the last spot to the end there is only that one value."
+[[lesson.quiz]]
+q = "Why build it from the back?"
+opts = ["It looks nicer", "Each total needs the total after it", "Python needs it", "To save memory"]
+a = 1
+why = "suffix[i] = suffix[i + 1] + nums[i], so i + 1 must be done first."
+[lesson.cheat]
+use = "Questions about everything to the right of a spot, for every spot."
+spot = "'Sum after i', 'product except self', 'balance point'."
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Forgetting the extra 0 at the end", "Counting the middle value on one side", "Rebuilding totals inside the loop"]
+related = ["Find pivot index", "Product of array except self", "Trapping rain water"]
+
+[[lesson]]
+id = "matrix-walk"
+title = "Matrix traversal"
+what = "Visiting every cell of a grid in a set order, such as row by row or in a spiral."
+need = "Images, game boards and spreadsheets are grids. Many grid puzzles are really about walking the cells in the right order without missing or repeating any."
+how = ["Keep four walls: top, bottom, left, right", "Walk along the top row, then move the top wall down", "Walk down the right side, then move that wall in", "Repeat until the walls cross"]
+analogy = "peeling an orange in one long strip, going round and round towards the middle."
+level = "Intermediate"
+needs = ["array-max"]
+sims = ["spiral"]
+goals = ["Walk a grid in a spiral", "Shrink four walls after each side", "Stop cleanly on grids that are not square"]
+problem = "Print the 3 × 4 grid 1 to 12 in spiral order: 1 2 3 4 8 12 11 10 9 5 6 7."
+natural = "Walk with a direction and turn right when you hit an edge or a cell you already visited, keeping a grid of visited flags."
+limit = "That needs a second grid of flags, as big as the first, and fiddly turn rules."
+idea = "Keep four walls instead. Each side you walk pulls one wall inwards. When the walls cross, every cell has been visited exactly once."
+[lesson.why]
+east = "Walk the top row from the left wall to the right wall."
+south = "Walk down the right column, below the top row that was just used."
+west = "Walk the bottom row backwards, but only if a bottom row is still left."
+north = "Walk up the left column, but only if a left column is still left."
+[lesson.pitfall]
+west = "Skipping the 'top <= bottom' check repeats a row on grids with one row left."
+north = "Skipping the 'left <= right' check repeats a column on tall grids."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "Walk another ring", tags = ["east"]}, {label = "The walls crossed: done", tags = ["ret"]}]
+q = "Is there anything left inside the walls?"
+why = "The loop keeps going while top <= bottom and left <= right."
+[lesson.cost]
+derive = ["Each of the r × c cells is added to the output exactly once.", "Walls move at most r + c times.", "Total O(r·c). Apart from the output list, only four numbers: O(1)."]
+space = "O(1) besides the output"
+[[lesson.quiz]]
+q = "After walking the top row, which wall moves?"
+opts = ["left", "right", "top", "bottom"]
+a = 2
+why = "That row is done, so the top wall moves down one."
+[[lesson.quiz]]
+q = "How many times is each cell visited?"
+opts = ["Once", "Twice", "Up to four times", "It depends"]
+a = 0
+why = "The walls make sure nothing is walked twice."
+[lesson.cheat]
+use = "Any fixed order over a grid: spiral, diagonal, rotate, layer by layer."
+spot = "'Spiral order', 'rotate the image', 'walk the border'."
+time = "O(r·c)"
+space = "O(1) besides the output"
+mistakes = ["Repeating the last row or column", "Mixing up rows and columns", "Assuming the grid is square"]
+related = ["Spiral matrix", "Rotate image", "Set matrix zeroes"]
+
+[[lesson]]
+id = "dutch-flag"
+title = "Dutch National Flag algorithm"
+what = "Sorting a list that holds only three kinds of values in one pass, by growing three zones."
+need = "Sorting the usual way costs n log n. With only three kinds of value (0, 1, 2 or red, white, blue) one pass and no extra memory is enough."
+how = ["lo marks where the next 0 goes, hi where the next 2 goes", "mid walks through the unknown middle", "A 0 is swapped left, a 2 is swapped right, a 1 stays", "Stop when mid passes hi"]
+analogy = "sorting a pile of red, white and blue socks into a drawer: reds go to the left end, blues to the right end, whites stay in the middle."
+level = "Intermediate"
+needs = ["two-pointers"]
+sims = ["dutch-flag"]
+goals = ["Keep three zones and an unknown middle", "Know why mid does not move after a swap with hi", "Sort in one pass with O(1) memory"]
+problem = "Sort [2, 0, 2, 1, 1, 0, 1, 2, 0] so all 0s come first, then 1s, then 2s."
+natural = "Count the 0s, 1s and 2s, then write them back. Or call a normal sort."
+limit = "Counting takes two passes. A normal sort costs about n log n compares. Both are fine, but one pass is possible."
+idea = "Grow 0s from the left and 2s from the right. Each step looks at one unknown value and moves it to its zone, so the unknown middle shrinks by one."
+[lesson.why]
+zero = "A 0 belongs on the left: swap it to lo, then both lo and mid move on."
+one = "A 1 is already in the right zone: just move mid on."
+two = "A 2 belongs on the right: swap it to hi and shrink the 2 zone."
+loop = "Once mid passes hi, nothing unknown is left."
+[lesson.pitfall]
+two = "Moving mid after swapping with hi. The value that arrived from hi has not been looked at yet."
+loop = "Using mid < hi instead of mid <= hi leaves one value unchecked."
+[[lesson.predict]]
+at = "loop"
+opts = [{label = "It is a 0: swap left", tags = ["zero"]}, {label = "It is a 1: leave it", tags = ["one"]}, {label = "It is a 2: swap right", tags = ["two"]}, {label = "Nothing unknown: done", tags = ["ret"]}]
+q = "What happens to the value at mid?"
+why = "Look at the value under mid."
+[lesson.cost]
+derive = ["Every step either moves mid on or moves hi back.", "The unknown middle starts with n values and loses one per step: at most n steps, O(n).", "Only three markers: O(1) memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "After swapping a 2 with hi, why does mid stay?"
+opts = ["It is a bug", "The value now at mid has not been checked", "mid always stays", "To save a step"]
+a = 1
+why = "The swapped-in value came from the unknown zone."
+[[lesson.quiz]]
+q = "How many passes over the list does it take?"
+opts = ["One", "Two", "Three", "log n"]
+a = 0
+why = "mid and hi meet after at most n steps."
+[lesson.cheat]
+use = "Three-way partitions: three colours, less / equal / greater than a pivot."
+spot = "Only a few distinct values, one pass, in place."
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Moving mid after the swap with hi", "Stopping at mid < hi", "Forgetting to move lo"]
+related = ["Sort colors", "Partition array", "Three-way quicksort"]
+
+[[lesson]]
+id = "string-edit"
+title = "String manipulation"
+what = "Building a new piece of text out of an old one: cutting it up, counting, joining."
+need = "Text in most languages cannot be changed in place. Adding to it piece by piece can copy the whole thing every time, which gets slow."
+how = ["Walk the text with a marker i", "Find where a run of the same letter ends", "Write the letter and the run length as one piece", "Join all the pieces once at the end"]
+analogy = "writing down a queue of coloured beads as 'three red, one blue, two green' instead of naming every bead."
+level = "Beginner"
+needs = ["array-max"]
+sims = ["rle"]
+goals = ["Find runs with two markers", "Collect pieces in a list", "Join once at the end"]
+problem = "Shrink aaabccdddd to a3b1c2d4."
+natural = "Keep a result string and add to it with + for each run."
+limit = "Each + can copy the whole result so far. For long text that adds up to about n² copying."
+idea = "Collect small pieces in a list and join them once. Two markers, i and j, find each run in a single pass."
+[lesson.why]
+run = "j keeps moving while the letter is the same as the one at i."
+part = "j - i is the run length: write the letter and that number."
+ret = "One join builds the final text in a single pass."
+[lesson.pitfall]
+run = "Forgetting j < len(text) runs off the end of the text."
+part = "Forgetting to move i to j repeats the same run for ever."
+[[lesson.predict]]
+at = "run"
+opts = [{label = "Same letter: the run goes on", tags = ["run"]}, {label = "Different letter: the run ends", tags = ["part"]}]
+q = "Does the run carry on?"
+why = "Compare the letter under j with the letter under i."
+[lesson.cost]
+derive = ["j visits each letter once in total, because i jumps to j after each run.", "The join copies each output letter once.", "O(n) time, O(n) for the pieces."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "What does compress('zzz') give?"
+opts = ["z3", "zzz3", "3z", "z1z1z1"]
+a = 0
+why = "One run of z with length 3."
+[[lesson.quiz]]
+q = "Why join a list instead of adding with +?"
+opts = ["It is shorter", "+ can copy the whole text each time", "join sorts it", "+ does not work on text"]
+a = 1
+why = "Text cannot change, so each + may build a new copy."
+[lesson.cheat]
+use = "Compress, reverse words, clean up or reformat text."
+spot = "Building text in a loop."
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Adding to a string in a loop", "Not moving i past the run", "Running off the end"]
+related = ["String compression", "Reverse words in a string", "Valid palindrome"]
+
+[[lesson]]
+id = "string-match"
+title = "String matching"
+what = "Finding every place where a short pattern appears inside a longer text."
+need = "Find in a page, search in an editor and DNA lookups all ask this. The simple way is the place to start, and its weak spot shows why KMP exists."
+how = ["Line the pattern up under the text at position 0", "Compare letters left to right", "If all match, write down the position", "Slide the pattern one place and try again"]
+analogy = "sliding a stencil along a line of letters, one place at a time, and checking whether every letter shows through."
+level = "Intermediate"
+needs = ["array-max"]
+sims = ["naive-match"]
+goals = ["Try every starting position", "Stop at the first mismatch", "See how much work repeats"]
+problem = "Find every place ababc appears in abababcabababcab."
+natural = "Try every start position and compare the pattern letter by letter."
+limit = "After a long partial match it slides by one and starts again, re-reading text it already checked. Worst case about n × m comparisons."
+idea = "That simple idea is this lesson. Count how often it re-reads the same letters, then see KMP avoid them."
+[lesson.why]
+shift = "Each start position gets one fresh try."
+cmp = "Keep comparing while the letters match."
+hit = "All m letters matched: record where this start was."
+[lesson.pitfall]
+shift = "The last start is n - m. Going further reads past the end."
+cmp = "Forgetting k < len(pattern) reads past the pattern."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Match: compare the next letter", tags = ["cmp"]}, {label = "Whole pattern found", tags = ["hit"]}, {label = "Mismatch: slide on", tags = ["shift", "ret"]}]
+q = "What happens after this comparison?"
+why = "Look at the two letters lined up."
+[lesson.cost]
+derive = ["There are n - m + 1 start positions.", "Each start compares up to m letters.", "Worst case (n - m + 1) × m, about n·m. No extra memory besides the answer."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "How many start positions are there for a pattern of 5 in a text of 16?"
+opts = ["16", "11", "12", "5"]
+a = 2
+why = "16 - 5 + 1 = 12."
+[[lesson.quiz]]
+q = "What makes the simple way slow?"
+opts = ["Long texts", "Re-reading text after a long partial match", "Short patterns", "Sorting"]
+a = 1
+why = "It throws away what it learned and starts again one place later."
+[lesson.cheat]
+use = "Short patterns, short texts, or a quick first version."
+spot = "'Find the first index', 'count occurrences'."
+time = "O(n·m) worst case"
+space = "O(1)"
+mistakes = ["Looping start positions to n instead of n - m", "Not resetting k", "Off-by-one on the last start"]
+related = ["Find the index of the first occurrence", "Repeated substring pattern"]
+
+[[lesson]]
+id = "kmp"
+title = "KMP algorithm"
+what = "A way to find a pattern in a text that never re-reads a letter of the text."
+need = "The simple way can re-read the same letters again and again. KMP reads each text letter once, so long texts stay fast."
+how = ["First, study the pattern: for each spot, how much of its start also ends here", "Read the text one letter at a time", "On a mismatch, slide the pattern using that table, not by one", "When all letters match, record the spot"]
+analogy = "reading a phone number to someone who mishears. You do not start from the first digit again: you go back to the last part they did get right."
+level = "Advanced"
+needs = ["string-match"]
+sims = ["kmp"]
+naive = "naive-match"
+goals = ["Build the table of longest matching start and end", "Fall back with the table on a mismatch", "Read each text letter exactly once"]
+problem = "Find every place ababc appears in abababcabababcab, without re-reading the text."
+natural = "Try every start position and compare letter by letter. Watch it in the simple approach."
+limit = "After 'abab' matches and 'c' fails, it slides one place and re-reads letters it already saw. Count the comparisons."
+idea = "When 'abab' matched and the next letter fails, the end 'ab' is also the pattern's start. So keep 2 letters matched and carry on. A small table, built once from the pattern, says how far to fall back."
+[lesson.why]
+lps = "Each table spot says how many letters at the start of the pattern also end here."
+back = "Building the table uses the same fall-back idea on the pattern itself."
+fall = "On a mismatch, keep the longest part that still matches and try again."
+match = "A matching letter extends the current match by one."
+hit = "All letters matched. Fall back with the table to catch overlapping matches."
+[lesson.pitfall]
+fall = "Moving i back on a mismatch. i never goes back: only k does."
+hit = "Setting k to 0 after a hit misses overlapping matches."
+[[lesson.predict]]
+at = "scan"
+only = ["fall"]
+var = "k"
+q = "A mismatch. How many letters still match after the pattern slides?"
+why = "k falls back to the table value for the part that matched."
+[lesson.cost]
+derive = ["Building the table: k only goes up once per pattern letter, so all its fall-backs add up to at most m.", "Scanning: i reads each of the n text letters once; k's fall-backs add up to at most n.", "O(n + m) time. The table has m numbers: O(m) memory."]
+space = "O(m)"
+[[lesson.quiz]]
+q = "In KMP, does the text marker ever move back?"
+opts = ["Yes, on every mismatch", "No, never", "Only after a match", "Only at the end"]
+a = 1
+why = "Only the pattern marker k falls back."
+[[lesson.quiz]]
+q = "For the pattern abab, what is the table value at the last spot?"
+opts = ["0", "1", "2", "4"]
+a = 2
+why = "'ab' is both the start and the end of 'abab'."
+[lesson.cheat]
+use = "Pattern search in long texts, repeated patterns, streaming text."
+spot = "'Find pattern', 'shortest palindrome', 'repeated substring'."
+time = "O(n + m)"
+space = "O(m)"
+mistakes = ["Moving i back", "Resetting k to 0 on a mismatch instead of using the table", "Off-by-one in lps[k - 1]"]
+related = ["Find the index of the first occurrence", "Shortest palindrome", "Repeated substring pattern"]

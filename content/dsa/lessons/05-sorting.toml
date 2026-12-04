@@ -189,3 +189,298 @@ time = "O(n log n) average, O(n²) worst."
 space = "O(log n) average stack; not stable."
 mistakes = ["Bad pivot choice on sorted data", "Including the pivot in a recursive call", "Wrong bounds in the partition loop"]
 related = ["Kth largest element", "Sort colours", "Partition around a value"]
+
+[[lesson]]
+id = "heap-sort"
+title = "Heap sort"
+what = "Sorting by first arranging the list as a heap, a tree where every parent is bigger than its children, then taking the biggest out again and again."
+need = "Selection sort finds the biggest by scanning everything each time: n² work. A heap hands over the biggest in about log n steps, inside the same list, with no extra memory."
+how = ["Turn the list into a heap, fixing parents from the bottom up", "The biggest value is now at the top", "Swap it to the end and shrink the heap by one", "Sink the new top down to its place and repeat"]
+analogy = "a sports knockout table. The champion is at the top. Take the champion away, and the next best rises up by winning a few matches, not by replaying the whole season."
+level = "Advanced"
+needs = ["selection-sort"]
+sims = ["heap-sort"]
+goals = ["See a list as a tree: children of i are 2i + 1 and 2i + 2", "Sink a value down to its place", "Sort in place in O(n log n)"]
+problem = "Sort [4, 10, 3, 5, 1, 8, 7] without a second list."
+natural = "Selection sort: scan for the biggest, move it to the end, repeat."
+limit = "Each scan reads everything left: about n²/2 comparisons. For 100,000 values, about 5 billion."
+idea = "Keep the unsorted part as a heap. Its biggest value is always at the top, and fixing the heap after a removal only walks one path down the tree: about log n steps."
+[lesson.why]
+build = "Fix each parent, from the last parent up to the root, so the whole list becomes a heap."
+cmpl = "Is the left child bigger than the biggest so far?"
+cmpr = "Is the right child bigger still?"
+swap = "The parent is smaller than a child: swap them, and keep sinking."
+stop = "The parent is bigger than both children: it has found its place."
+extract = "The top is the biggest left. Swap it to the end, where it stays for good."
+[lesson.pitfall]
+build = "Starting the build at the root instead of the last parent leaves the heap broken."
+extract = "Sinking inside the whole list instead of the shrinking heap pulls sorted values back in."
+[[lesson.predict]]
+at = "cmpr"
+opts = [{label = "A child is bigger: swap down", tags = ["swap"]}, {label = "The parent wins: stop", tags = ["stop"]}]
+q = "Does the parent sink further?"
+why = "Compare the parent with its bigger child."
+[lesson.cost]
+derive = ["Building the heap: about n steps in total, because most parents sit near the bottom.", "Each of the n removals sinks one value down at most log2 n levels.", "Total O(n log n). Everything stays inside the list: O(1) memory."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "In a list heap, where are the children of spot 2?"
+opts = ["3 and 4", "4 and 5", "5 and 6", "1 and 3"]
+a = 2
+why = "2 × 2 + 1 = 5 and 2 × 2 + 2 = 6."
+[[lesson.quiz]]
+q = "Where does the biggest value go after each removal?"
+opts = ["To the front", "To the end of the heap part", "Into a new list", "Nowhere"]
+a = 1
+why = "The sorted part grows from the back."
+[lesson.cheat]
+use = "Guaranteed n log n sorting with no extra memory."
+spot = "'In place', 'worst case n log n', 'top k'."
+time = "O(n log n)"
+space = "O(1)"
+mistakes = ["Building from the root down", "Sinking past the heap's end", "Thinking it is stable"]
+related = ["Sort an array", "Kth largest element in an array"]
+
+[[lesson]]
+id = "counting-sort"
+title = "Counting sort"
+what = "Sorting small whole numbers by counting how many of each there are, then writing them out in order."
+need = "Comparison sorts cannot beat about n log n. When the values come from a small range, like digits 0 to 9, counting needs no comparisons at all."
+how = ["Make one counter for each possible value", "Walk the list and add one to each value's counter", "Walk the counters from smallest to largest", "Write each value out as many times as it was counted"]
+analogy = "a teacher sorting test marks out of 10 with a tally chart. Tick each mark once, then read the chart from 0 to 10."
+level = "Intermediate"
+needs = ["freq-count"]
+sims = ["counting-sort"]
+goals = ["Tally values into counters", "Rebuild the sorted list from the counters", "Know when the range is small enough"]
+problem = "Sort [3, 1, 4, 1, 5, 9, 2, 6, 5, 3], where every value is a digit."
+natural = "Use a comparison sort such as merge sort."
+limit = "That takes about n log n comparisons, and no comparison sort can do better."
+idea = "With only 10 possible values, count them. One pass to count, one pass over the 10 counters to write out: no comparisons."
+[lesson.why]
+tally = "Each value adds one to its own counter."
+scan = "Visit the possible values from smallest to largest."
+emit = "Write this value out once for every time it was counted."
+[lesson.pitfall]
+init = "The counters must cover every possible value, or a big value crashes the program."
+scan = "Using it for huge ranges: a million possible values means a million counters."
+[[lesson.predict]]
+at = "emit"
+opts = [{label = "Another copy of this value", tags = ["emit"]}, {label = "Move to the next value", tags = ["scan", "ret"]}]
+q = "What comes next in the output?"
+why = "Check how many of this value were counted."
+[lesson.cost]
+derive = ["Counting: one step per value, n steps.", "Writing out: visit k counters and write n values.", "O(n + k) time. The counters and the output use O(n + k) memory."]
+space = "O(n + k)"
+[[lesson.quiz]]
+q = "Values 0 to 9, a million of them. Roughly how much work?"
+opts = ["A million plus 10 steps", "A million squared", "A million × 20", "10 steps"]
+a = 0
+why = "O(n + k) with k = 10."
+[[lesson.quiz]]
+q = "When is counting sort a bad idea?"
+opts = ["Small range", "Huge range of values", "Many repeats", "Digits only"]
+a = 1
+why = "It needs one counter per possible value."
+[lesson.cheat]
+use = "Whole numbers from a small known range."
+spot = "'Values from 0 to k', 'ages', 'grades', 'letters'."
+time = "O(n + k)"
+space = "O(n + k)"
+mistakes = ["Too few counters", "Using it on a huge range", "Forgetting negative values"]
+related = ["Sort colors", "Relative sort array", "H-index"]
+
+[[lesson]]
+id = "radix-sort"
+title = "Radix sort"
+what = "Sorting numbers one digit at a time, starting from the last digit, using ten buckets."
+need = "Counting sort needs a counter for every possible value. Radix sort only ever needs ten buckets, even for numbers in the millions."
+how = ["Drop every number into a bucket by its ones digit", "Collect the buckets in order, 0 to 9", "Repeat with the tens digit, then the hundreds", "After the last digit, the list is sorted"]
+analogy = "sorting post by postcode: first into piles by the last character, then gather and re-sort by the one before it. Each round keeps the order from the round before."
+level = "Advanced"
+needs = ["counting-sort"]
+sims = ["radix-sort"]
+goals = ["Sort by one digit with buckets", "Keep earlier order inside a bucket", "Count the passes from the digits"]
+problem = "Sort [170, 45, 75, 90, 802, 24, 2, 66]."
+natural = "Counting sort with one counter per value."
+limit = "The values go up to 802, so that needs 803 counters for 8 numbers. With values up to a billion it is hopeless."
+idea = "Sort by the ones digit, then the tens, then the hundreds. Buckets keep the earlier order, so ties on this digit are already sorted by the digits after it."
+[lesson.why]
+pass = "One pass for each digit of the biggest number."
+drop = "This number goes into the bucket of its current digit, behind the ones already there."
+collect = "Gather buckets 0 to 9 in order. Inside a bucket, the old order is kept."
+[lesson.pitfall]
+drop = "Putting a number at the front of its bucket breaks the order earlier passes built."
+pass = "Starting from the first digit instead of the last needs a different, harder method."
+[[lesson.predict]]
+at = "pass"
+opts = [{label = "Another digit to sort by", tags = ["drop"]}, {label = "No digits left: done", tags = ["ret"]}]
+q = "Does the biggest number have a digit at this place?"
+why = "Compare the place value with the biggest number."
+[lesson.cost]
+derive = ["d passes, one per digit of the biggest value.", "Each pass drops n numbers and collects 10 buckets: n + 10 steps.", "O(d·(n + 10)). The buckets hold n numbers: O(n) memory."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "How many passes for numbers up to 802?"
+opts = ["1", "2", "3", "802"]
+a = 2
+why = "802 has three digits."
+[[lesson.quiz]]
+q = "Why must each bucket keep its order?"
+opts = ["Speed", "So earlier passes are not undone", "Memory", "It does not matter"]
+a = 1
+why = "Ties on this digit stay sorted by the digits already done."
+[lesson.cheat]
+use = "Many whole numbers, or fixed-length keys such as dates or IDs."
+spot = "'Sort integers in linear time', 'maximum gap'."
+time = "O(d·(n + 10))"
+space = "O(n)"
+mistakes = ["Starting with the first digit", "Adding to the front of a bucket", "Negative numbers"]
+related = ["Maximum gap", "Sort an array"]
+
+[[lesson]]
+id = "bucket-sort"
+title = "Bucket sort"
+what = "Spreading values into a few ranges (buckets), sorting each small bucket, then joining them."
+need = "When values are spread fairly evenly, each bucket gets only a handful, and sorting a handful is cheap. The whole sort can be close to one pass."
+how = ["Make buckets for ranges: 0 to 19, 20 to 39, and so on", "Drop each value into its range's bucket", "Keep each bucket in order as values arrive", "Join the buckets from lowest to highest"]
+analogy = "sorting exam papers by first dropping them into trays A to E by surname, then tidying each small tray."
+level = "Intermediate"
+needs = ["insertion-sort"]
+sims = ["bucket-sort"]
+goals = ["Map a value to its bucket", "Sort small buckets with insertion", "See when buckets get unbalanced"]
+problem = "Sort [42, 32, 33, 52, 37, 47, 51, 5, 88, 71], all from 0 to 99."
+natural = "Insertion sort on the whole list."
+limit = "Each new value can shift past everything before it: about n²/2 moves."
+idea = "Five buckets of width 20. A value only shifts past the few others in its bucket. Joining the buckets in order gives the sorted list."
+[lesson.why]
+drop = "value // 20 picks the bucket: 42 goes to bucket 2 (40 to 59)."
+cmp = "Inside the bucket, is the value before it bigger?"
+shift = "Make room by moving the bigger value one place right."
+place = "The value has found its place in the bucket."
+collect = "Every value in bucket 0 is smaller than every value in bucket 1, so joining in order sorts the list."
+[lesson.pitfall]
+drop = "A range that does not fit the values sends everything into one bucket: back to n²."
+collect = "Joining buckets out of order breaks the sort."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Bigger: shift it right", tags = ["shift"]}, {label = "Not bigger: place it here", tags = ["place"]}]
+q = "Is the value to the left bigger?"
+why = "Compare the two values inside the bucket."
+[lesson.cost]
+derive = ["Dropping: one step per value, n steps.", "If values are spread evenly, each bucket holds about n / k values, and sorting it is cheap.", "Joining visits k buckets and n values: about O(n + k). If they all land in one bucket, it falls back to O(n²)."]
+space = "O(n + k)"
+[[lesson.quiz]]
+q = "Which bucket does 88 go into, with width 20?"
+opts = ["0", "3", "4", "8"]
+a = 2
+why = "88 // 20 = 4."
+[[lesson.quiz]]
+q = "When is bucket sort slow?"
+opts = ["Values spread evenly", "Most values in one bucket", "Few values", "Many buckets"]
+a = 1
+why = "One full bucket means a slow sort of almost everything."
+[lesson.cheat]
+use = "Values spread evenly over a known range, such as scores or random decimals."
+spot = "'Uniformly distributed', 'top k frequent', 'maximum gap'."
+time = "O(n + k) when spread out, O(n²) worst"
+space = "O(n + k)"
+mistakes = ["Bad bucket width", "Forgetting to sort inside buckets", "Joining out of order"]
+related = ["Top k frequent elements", "Maximum gap", "Sort characters by frequency"]
+
+[[lesson]]
+id = "stable-sort"
+title = "Stable and unstable sorting"
+what = "A stable sort keeps items with equal keys in the order they arrived. An unstable one may swap them."
+need = "Sort orders by date, then by customer: if the second sort is not stable, the dates inside each customer get scrambled. Stability lets sorts build on each other."
+how = ["Give each card a number (the key) and a letter (the arrival order)", "Sort by the number only", "Look at cards with the same number", "Stable: their letters stay in order; unstable: they may not"]
+analogy = "a queue at a bank sorted by ticket type. A stable sort keeps people with the same type in the order they arrived; an unstable one lets someone jump the queue."
+level = "Intermediate"
+needs = ["selection-sort", "insertion-sort"]
+sims = ["cards-insertion", "cards-selection"]
+goals = ["Spot equal keys that changed order", "Explain why a long-distance swap breaks stability", "Name stable and unstable sorts"]
+problem = "Sort cards 5a, 2b, 5c, 1d, 2e by number. Do 5a and 5c stay in that order?"
+natural = "Any sort gives sorted numbers, so it should not matter which."
+limit = "Selection sort swaps 5a far to the back in one jump, past 5c. The numbers are sorted, but the letters show the arrival order was lost."
+idea = "Insertion sort only shifts a card past cards that are strictly bigger, so equal cards never cross. Switch between the two versions and compare the letters."
+[lesson.why]
+cmp = "Only the number is compared. The letter just remembers the arrival order."
+swap = "Selection's long jump can carry a card past an equal one: that is what breaks stability."
+shift = "Insertion only moves strictly bigger cards, so equal cards never pass each other."
+place = "The card stops behind any equal card, keeping their order."
+[lesson.pitfall]
+cmp = "Using >= instead of > in insertion sort makes it unstable."
+swap = "Thinking sorted numbers mean nothing changed: check the letters."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Bigger: shift it right", tags = ["shift"]}, {label = "Not bigger: place the card", tags = ["place"]}, {label = "New smallest found", tags = ["min"]}, {label = "Keep looking or swap", tags = ["cmp", "swap"]}]
+q = "What does this comparison lead to?"
+why = "Compare the two numbers only, not the letters."
+[lesson.cost]
+derive = ["Both sorts compare up to about n²/2 pairs of cards: O(n²).", "Both work inside the list: O(1) extra memory.", "Stability costs nothing here; it only depends on how cards move."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "After a stable sort of 5a, 2b, 5c, which 5 comes first?"
+opts = ["5a", "5c", "Either", "Neither"]
+a = 0
+why = "Stable keeps the arrival order of equal keys."
+[[lesson.quiz]]
+q = "Which of these is unstable?"
+opts = ["Insertion sort", "Merge sort", "Selection sort", "Counting sort"]
+a = 2
+why = "Its long-distance swap can jump past an equal key."
+[lesson.cheat]
+use = "Sorting by several keys one after another, or keeping input order for ties."
+spot = "'Sort by X, then by Y', 'keep the original order for ties'."
+time = "Depends on the sort"
+space = "Depends on the sort"
+mistakes = ["Assuming every sort is stable", ">= in insertion sort", "Sorting by keys in the wrong order"]
+related = ["Sort characters by frequency", "Reorder data in log files"]
+
+[[lesson]]
+id = "in-place-sort"
+title = "In-place sorting"
+what = "Sorting a list inside itself, using only a few extra variables instead of a second list."
+need = "With a billion values, a second list doubles the memory you need. An in-place sort works inside the space you already have."
+how = ["Keep all values inside the one list", "Move them only by swapping two spots", "Track positions with a few markers", "Extra memory stays the same however long the list is"]
+analogy = "tidying a bookshelf by swapping books around on the shelf, instead of taking them all down onto the floor first."
+level = "Intermediate"
+needs = ["selection-sort"]
+sims = ["heap-sort"]
+naive = "counting-sort"
+goals = ["Tell in-place from not in-place", "Count the extra memory a sort uses", "Know which common sorts are in place"]
+problem = "Sort a huge list when there is no room for a second copy."
+natural = "Build the answer in a new list. Counting sort does that: watch it fill count and out in the natural approach."
+limit = "count and out together are as big as the input plus the range: O(n + k) extra memory."
+idea = "Heap sort keeps the heap and the sorted part inside the one list, and only swaps. Its extra memory is a few numbers, whatever n is."
+[lesson.why]
+swap = "A swap moves two values without needing any new list."
+extract = "The sorted part grows at the back of the same list."
+build = "The heap is the list itself, read as a tree: no new structure."
+[lesson.pitfall]
+extract = "Calling sorted(a) inside creates a new list: that is not in place."
+build = "Recursion depth counts as memory too: quick sort uses about log n of it."
+[[lesson.predict]]
+at = "cmpr"
+opts = [{label = "Swap inside the list", tags = ["swap"]}, {label = "Stop: nothing moves", tags = ["stop"]}]
+q = "Does this step need to move anything?"
+why = "Only a swap inside the list ever moves values."
+[lesson.cost]
+derive = ["Heap sort: O(n log n) time.", "Extra memory: the markers i, big and end only: O(1).", "Compare counting sort: O(n + k) extra for count and out."]
+space = "O(1)"
+[[lesson.quiz]]
+q = "Which sort is in place?"
+opts = ["Merge sort", "Counting sort", "Heap sort", "Radix sort"]
+a = 2
+why = "It only swaps inside the list."
+[[lesson.quiz]]
+q = "Does in place mean faster?"
+opts = ["Always", "No, it is about memory", "Only for small lists", "Only for numbers"]
+a = 1
+why = "In place is about extra memory, not time."
+[lesson.cheat]
+use = "Huge data, tight memory, embedded devices."
+spot = "'O(1) extra space', 'modify the array in place'."
+time = "Depends on the sort"
+space = "O(1)"
+mistakes = ["Calling sorted() and calling it in place", "Forgetting recursion memory", "Confusing in place with stable"]
+related = ["Sort colors", "Move zeroes", "Remove duplicates from sorted array"]

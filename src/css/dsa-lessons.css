@@ -75,3 +75,34 @@
 .lx-pin em{font:12px var(--f-mono);color:var(--muted);font-style:normal;padding:10px}
 .lx-ph{font:500 13px var(--f-mono);color:var(--ink-2)}.lx-ph span{color:var(--muted);font-weight:400}
 .lx-pair{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:calc(var(--cwmax,48px)*.8)}
+/* buckets: labelled columns that values drop into (radix and bucket sort) */
+.lx-bk{display:grid;grid-template-columns:repeat(var(--m),minmax(0,calc(var(--cwmax,48px)*1.3)));gap:calc(var(--cwmax,48px)*.12);padding:calc(var(--cwmax,48px)*.16);border:1.5px solid var(--line-2);border-radius:14px;background:var(--raised);box-shadow:0 5px 0 var(--depth);max-width:100%}
+.lx-bc{display:flex;flex-direction:column-reverse;align-items:center;gap:calc(var(--cwmax,48px)*.08);min-height:calc(var(--cwmax,48px)*2.2);padding:6px 2px;border-radius:10px;transition:background-color .25s var(--ease)}
+.lx-bc.on{background:color-mix(in srgb,var(--ref) 10%,transparent)}
+.lx-bc>span{order:-1;font:500 12px var(--f-mono);color:var(--muted);border-top:2px solid var(--ink-2);width:100%;text-align:center;padding-top:4px}
+.lx-bc.on>span{color:var(--ref);border-color:var(--ref)}
+.lx-bc b{display:grid;place-items:center;width:calc(var(--cwmax,48px)*1.02);height:calc(var(--cwmax,48px)*.62);border:1.5px solid var(--rig-edge);border-radius:8px;background:var(--surface);font:600 calc(var(--cwmax,48px)*.27) var(--f-mono);color:var(--ink);box-shadow:0 3px 0 var(--line-2)}
+.lx-bc b.new{border-color:var(--ref);background:var(--ref-soft)}
+.lx-bc b u{text-decoration:none;color:var(--ref)}
+/* a range of candidate answers on a number line (binary search on the answer) */
+.lx-range{width:min(100%,calc(var(--cwmax,48px)*11));display:grid;gap:6px}
+.lx-rt{position:relative;height:calc(var(--cwmax,48px)*.5);border-radius:8px;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--grid) 6px 7px);border:1.5px dashed var(--line-2)}
+.lx-rin{position:absolute;top:-1.5px;bottom:-1.5px;border:1.5px solid var(--ref);border-radius:8px;background:var(--ref-soft);transition:left .4s var(--ease),width .4s var(--ease)}
+.lx-rmid{position:absolute;top:-8px;bottom:-8px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;transition:left .4s var(--ease)}
+.lx-rl{display:flex;justify-content:space-between;font:12.5px var(--f-mono);color:var(--muted)}.lx-rl b{color:var(--ink)}
+.lx-days{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.lx-day{display:grid;justify-items:center;gap:4px;padding:6px 8px;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface)}
+.lx-day.over{border-color:var(--bad)}
+.lx-day p{margin:0;font:12px var(--f-mono);color:var(--muted)}
+.lx-day div{display:flex;gap:4px}
+.lx-day b{display:grid;place-items:center;min-width:calc(var(--cwmax,48px)*.6);height:calc(var(--cwmax,48px)*.5);border:1.5px solid var(--rig-edge);border-radius:6px;font:600 calc(var(--cwmax,48px)*.24) var(--f-mono);color:var(--ink);background:var(--raised)}
+/* a grid of values (matrices) */
+.lx-grid{display:grid;gap:4px;justify-items:center}
+.lx-grid .al-cells{flex-wrap:nowrap}
+.lx-rowl{display:flex;align-items:center;gap:8px}.lx-rowl>i{font:12px var(--f-mono);color:var(--muted);font-style:normal;width:2.2em;text-align:right}
+/* Dutch flag: three colour zones, unknown middle dashed */
+.al-cell.c0 .al-v,.lx-key i.lxc0{background:var(--ref-soft);border-color:var(--ref);color:var(--ref)}
+.al-cell.c1 .al-v,.lx-key i.lxc1{background:var(--surface);border-color:var(--ink-2)}
+.al-cell.c2 .al-v,.lx-key i.lxc2{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.al-cell.unk .al-v{border-style:dashed;background:var(--surface);color:var(--muted)}
+.lx-key i.lxc0,.lx-key i.lxc1,.lx-key i.lxc2{display:inline-block;width:12px;height:12px;border:1.5px solid;border-radius:3px}

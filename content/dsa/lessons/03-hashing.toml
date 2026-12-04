@@ -190,3 +190,52 @@ time = "O(n)"
 space = "O(k)"
 mistakes = ["Missing the default for new keys", "Counting with nested loops", "Forgetting ties when picking the top"]
 related = ["Valid anagram", "First unique character", "Top k frequent elements"]
+
+[[lesson]]
+id = "group-anagrams"
+title = "Grouping patterns"
+what = "Putting items into groups by a key they share, using a dictionary of lists."
+need = "Comparing every item with every other to see if they belong together costs about n² checks. A key makes it one dictionary lookup per item."
+how = ["Work out a key for each item (here: its letters sorted)", "Look the key up in a dictionary", "New key: start an empty group", "Add the item to its key's group"]
+analogy = "sorting post into pigeonholes by postcode. You never compare two letters with each other, you just read each postcode once."
+level = "Intermediate"
+needs = ["hash-table"]
+sims = ["group-words"]
+goals = ["Choose a key that equal items share", "Group with a dictionary of lists", "Explain why this beats comparing every pair"]
+problem = "Group eat, tea, tan, ate, nat, bat so that words made of the same letters end up together."
+natural = "For each word, check every group so far to see if it is an anagram of that group's first word."
+limit = "With n words that is up to n²/2 anagram checks. For 10,000 words, about 50 million."
+idea = "Words made of the same letters have the same sorted letters. Use that as a dictionary key: each word costs one lookup."
+[lesson.why]
+key = "Sorting the letters gives every anagram the same key: eat, tea and ate all become aet."
+look = "One dictionary lookup tells us if this group exists yet."
+new = "First word with this key: start an empty group for it."
+add = "Drop the word into its group."
+[lesson.pitfall]
+key = "Using the word itself as the key: then no two anagrams ever meet."
+new = "Overwriting an existing group with [] loses the words already in it."
+[[lesson.predict]]
+at = "look"
+opts = [{label = "New key: start a group", tags = ["new"]}, {label = "Key seen before: join that group", tags = ["add"]}]
+q = "Has this key been seen before?"
+why = "Look at the keys already in the dictionary."
+[lesson.cost]
+derive = ["Each of the n words is sorted once: k log k for a word of k letters.", "One dictionary lookup and one append per word: about O(1) each.", "Total O(n · k log k). The dictionary holds every word once: O(n · k)."]
+space = "O(n · k)"
+[[lesson.quiz]]
+q = "What is the key for 'tan'?"
+opts = ["tan", "ant", "nat", "atn"]
+a = 1
+why = "Its letters sorted: a, n, t."
+[[lesson.quiz]]
+q = "Why does a dictionary beat comparing every pair?"
+opts = ["It sorts the words", "Each word needs one lookup, not a check against every group", "It uses less memory", "It is the same speed"]
+a = 1
+why = "n lookups instead of about n²/2 checks."
+[lesson.cheat]
+use = "Group items that share some property: anagrams, same pattern, same shape."
+spot = "'Group', 'bucket', 'same letters', 'same pattern'."
+time = "O(n · k log k)"
+space = "O(n · k)"
+mistakes = ["A key that two different groups can share", "Forgetting to start an empty list", "Using a list (not hashable) as the key"]
+related = ["Group anagrams", "Group shifted strings", "Find duplicate file in system"]

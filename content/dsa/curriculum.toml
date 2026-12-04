@@ -29,7 +29,7 @@ name = "Amortized complexity"
 lesson = "dyn-array"
 [[module.topic]]
 name = "Memory and references"
-lesson = ""
+lesson = "references"
 [[module.topic]]
 name = "Recursion"
 lesson = "factorial"
@@ -66,25 +66,25 @@ name = "Prefix sums"
 lesson = "prefix-sum"
 [[module.topic]]
 name = "Suffix sums"
-lesson = ""
+lesson = "suffix-sum"
 [[module.topic]]
 name = "Kadane's algorithm"
 lesson = "kadane"
 [[module.topic]]
 name = "Matrix traversal"
-lesson = ""
+lesson = "matrix-walk"
 [[module.topic]]
 name = "Dutch National Flag algorithm"
-lesson = ""
+lesson = "dutch-flag"
 [[module.topic]]
 name = "String manipulation"
-lesson = ""
+lesson = "string-edit"
 [[module.topic]]
 name = "String matching"
-lesson = ""
+lesson = "string-match"
 [[module.topic]]
 name = "KMP algorithm"
-lesson = ""
+lesson = "kmp"
 
 [[module]]
 id = "hashing"
@@ -115,7 +115,7 @@ name = "Complement lookup"
 lesson = "two-sum"
 [[module.topic]]
 name = "Grouping patterns"
-lesson = ""
+lesson = "group-anagrams"
 
 [[module]]
 id = "searching"
@@ -137,16 +137,16 @@ name = "Upper bound"
 lesson = "bounds"
 [[module.topic]]
 name = "Binary search on answers"
-lesson = ""
+lesson = "bs-answer"
 [[module.topic]]
 name = "Rotated array searching"
-lesson = ""
+lesson = "rotated-search"
 [[module.topic]]
 name = "Matrix searching"
-lesson = ""
+lesson = "matrix-search"
 [[module.topic]]
 name = "Peak element searching"
-lesson = ""
+lesson = "peak-search"
 
 [[module]]
 id = "sorting"
@@ -171,22 +171,22 @@ name = "Quick sort"
 lesson = "quick-sort"
 [[module.topic]]
 name = "Heap sort"
-lesson = ""
+lesson = "heap-sort"
 [[module.topic]]
 name = "Counting sort"
-lesson = ""
+lesson = "counting-sort"
 [[module.topic]]
 name = "Radix sort"
-lesson = ""
+lesson = "radix-sort"
 [[module.topic]]
 name = "Bucket sort"
-lesson = ""
+lesson = "bucket-sort"
 [[module.topic]]
 name = "Stable and unstable sorting"
-lesson = ""
+lesson = "stable-sort"
 [[module.topic]]
 name = "In-place sorting"
-lesson = ""
+lesson = "in-place-sort"
 
 [[module]]
 id = "linked-lists"
