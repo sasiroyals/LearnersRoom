@@ -1,0 +1,211 @@
+id = "flash-sale-build"
+title = "Build the flash sale"
+level = "hard"
+order = 101
+source = "lesson"
+minutes = 45
+experience = ["mid", "senior"]
+topics = ["Traffic spikes", "Admission control", "Async orders"]
+concepts = ["rate limiting", "queues", "caching", "back-pressure"]
+lessons = ["problem:flash-sale", "concept:rate-limiting", "concept:queues"]
+brief = """You walked through the flash sale in the lesson. Now build it yourself, from an empty canvas. At 10:00 a crowd that normally sends 2,000 requests a second jumps to 60,000 a second for half a minute. Most of them reload the product page; one request in ten is someone pressing Buy. The site must stay up, the order database must never be swamped, and every accepted order must end up stored, even if it is processed a little later."""
+functional = [
+  "Shoppers load the product page and its stock count.",
+  "Pressing Buy places an order that is stored durably.",
+  "When the crowd exceeds what the back end can take, extra requests are turned away quickly instead of piling up.",
+]
+nonfunctional = [
+  "Pages stay fast on a normal day: p95 under 200 ms.",
+  "During the spike, at least 85% of all requests still get an answer.",
+  "The order database never goes past 80% busy, even at 60,000 a second.",
+  "Every request that reaches an app server has passed admission control.",
+  "Orders are queued, and the order backlog is gone within two minutes of the spike ending.",
+]
+limits = "The simulator models admission as a capacity limit: requests over the allowance fail fast. It does not model a waiting room's ticket order, per-user fairness or bot detection, and it does not check that stock never goes below zero; the reference explains how the counter does that."
+hints = [
+  "Compare the spike (60,000 a second) with what one SQL database serves (4,000 a second). Something has to stand between the crowd and the database.",
+  "Nine requests in ten are page loads that look the same for everyone. Which part can answer those near the shopper, so they never reach your servers?",
+  "Put a rate limiter in front of the app servers with an allowance the app tier can actually serve. What it rejects fails fast instead of timing out.",
+  "Let app servers put each Buy on a queue and answer at once; workers write orders to the database at a pace it can take. Size the workers so the backlog clears quickly after the spike.",
+]
+
+[traffic]
+rps = 2000
+peak = 6000
+spike = 60000
+reads = 0.9
+storage = "Small: 1,000 items and at most a few hundred thousand orders at about 1 KB each, well under 1 GB."
+p95 = 200
+p99 = 500
+availability = "99.9% on a normal day; during the 30-second spike, at least 85% answered"
+budget = 6000
+
+[[check]]
+id = "fast"
+label = "Pages answer in 200 ms or less at p95 on a normal day"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 200
+fix = "Look for the busiest part on the page path, and keep page loads away from the database."
+
+[[check]]
+id = "peak-avail"
+label = "99.9% of requests succeed at the 6,000 a second evening peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "The everyday peak must not trip your admission limit. Give the allowance and the app tier room above 6,000 a second, minus what a CDN answers."
+
+[[check]]
+id = "spike-avail"
+label = "At least 85% of requests get an answer during the spike"
+scen = "spike"
+metric = "avail"
+op = ">="
+value = 85
+fix = "Most of the spike is page loads. Answer them at a CDN so only Buys and misses reach your servers."
+
+[[check]]
+id = "spike-db"
+label = "The order database stays under 80% busy during the spike"
+scen = "spike"
+metric = "util:sql"
+op = "<="
+value = 0.8
+fix = "Nothing that arrives in the spike may go straight to the database. Queue orders and let workers write them at a steady pace."
+
+[[check]]
+id = "guarded"
+label = "Every request reaching an app server has passed a rate limiter"
+scen = "normal"
+metric = "guarded"
+op = ">="
+value = 0.99
+fix = "Put a rate limiter on every path into the app servers, including behind the CDN."
+
+[[check]]
+id = "queued"
+label = "Orders go through a queue"
+scen = "normal"
+metric = "writes_queued"
+op = ">="
+value = 0.99
+fix = "Have the app servers publish each order to a queue or log instead of writing to the database inside the request."
+
+[[check]]
+id = "stored"
+label = "Every order reaches the database"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.99
+fix = "Queued orders need consumers: connect workers to the queue, and the workers to the database."
+
+[[check]]
+id = "drain"
+label = "The order backlog clears within two minutes of the spike"
+scen = "spike"
+metric = "drain_s"
+op = "<="
+value = 120
+fix = "Add workers: they set how fast the queue empties. Each takes about 300 jobs a second in this model."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $6,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 6000
+fix = "Size for the admitted load, not the crowd: the limiter means you never need servers for 60,000 a second."
+
+[reference]
+summary = "A CDN answers the product page for the crowd. Behind it, a rate limiter admits only what the app tier can serve and rejects the rest at once. App servers check stock in Redis, put each order on a queue and answer straight away; workers write orders to Postgres at a pace it can take."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Shoppers"},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.9},
+  {id = "rl", kind = "ratelimit", x = 360, y = 280, n = 2, cap = 4000},
+  {id = "lb", kind = "lb", x = 490, y = 280},
+  {id = "app", kind = "app", x = 630, y = 280, n = 8},
+  {id = "cache", kind = "cache", x = 790, y = 140, hit = 0.95},
+  {id = "q", kind = "queue", x = 790, y = 420},
+  {id = "wk", kind = "worker", x = 930, y = 420, n = 8},
+  {id = "db", kind = "sql", x = 930, y = 220, replicas = 1},
+]
+edges = [["users", "cdn"], ["cdn", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "q"], ["cache", "db"], ["q", "wk"], ["wk", "db"]]
+decisions = [
+  "The CDN takes the page loads: at a 90% hit rate, 54,000 page loads a second in the spike become about 5,400 that reach us.",
+  "The rate limiter admits 8,000 a second, a little under what eight app servers serve, and fails the rest in a fraction of a millisecond. A fast no beats a slow timeout for both the shopper and the servers.",
+  "Orders go on a queue: the app answers \"order received\" at once and the database sees a steady stream from the workers, never the spike.",
+  "Stock lives in Redis, so the hot counter is read from memory; the database only sees cache misses and the workers' writes.",
+]
+tradeoffs = [
+  "Rejecting at the limiter is blunt. A real waiting room gives each shopper a place in line so retries do not jump ahead; the simulator does not model order within the crowd.",
+  "Async orders mean a shopper may be told \"received\" and only later \"sold out\". Decrementing the counter atomically before queueing keeps that rare.",
+  "A larger allowance serves more people but needs more app servers for 30 seconds a year. Autoscaling cannot react within the five-second ramp.",
+]
+flow = [
+  {node = "users", say = "At 10:00 a shopper presses Buy; thousands of others reload the page."},
+  {node = "cdn", say = "Page reloads are answered here. The Buy request passes through."},
+  {node = "rl", say = "Within the allowance: admitted. Over it: rejected in under a millisecond with \"try again\"."},
+  {node = "app", say = "The app server checks and takes one unit of stock in Redis, then queues the order."},
+  {node = "q", say = "The order waits here; the shopper already has \"order received\"."},
+  {node = "wk", say = "A worker takes the order and writes it."},
+  {node = "db", say = "Postgres stores the order at a steady pace, far below its limit."},
+]
+
+[[alt]]
+name = "Kafka and a NoSQL order store"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.9},
+  {id = "gw", kind = "gateway", x = 360, y = 280},
+  {id = "rl", kind = "ratelimit", x = 490, y = 280, cap = 9000},
+  {id = "app", kind = "app", x = 630, y = 280, n = 9},
+  {id = "k", kind = "kafka", x = 790, y = 420},
+  {id = "wk", kind = "worker", x = 930, y = 420, n = 10},
+  {id = "db", kind = "nosql", x = 930, y = 220, n = 3},
+]
+edges = [["users", "cdn"], ["cdn", "gw"], ["gw", "rl"], ["rl", "app"], ["app", "k"], ["app", "db"], ["k", "wk"], ["wk", "db"]]
+
+[[bad]]
+name = "Scale the servers, no limiter"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.9},
+  {id = "lb", kind = "lb", x = 400, y = 280},
+  {id = "app", kind = "app", x = 600, y = 280, n = 14},
+  {id = "q", kind = "queue", x = 790, y = 420},
+  {id = "wk", kind = "worker", x = 930, y = 420, n = 8},
+  {id = "db", kind = "sql", x = 930, y = 220, replicas = 1},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "q"], ["app", "db"], ["q", "wk"], ["wk", "db"]]
+
+[[bad]]
+name = "Orders written inside the request"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.9},
+  {id = "rl", kind = "ratelimit", x = 360, y = 280, n = 2, cap = 4000},
+  {id = "lb", kind = "lb", x = 490, y = 280},
+  {id = "app", kind = "app", x = 630, y = 280, n = 8},
+  {id = "cache", kind = "cache", x = 790, y = 140, hit = 0.95},
+  {id = "db", kind = "sql", x = 930, y = 280, replicas = 1},
+]
+edges = [["users", "cdn"], ["cdn", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "No CDN in front"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "rl", kind = "ratelimit", x = 300, y = 280, n = 2, cap = 4000},
+  {id = "lb", kind = "lb", x = 450, y = 280},
+  {id = "app", kind = "app", x = 600, y = 280, n = 8},
+  {id = "cache", kind = "cache", x = 790, y = 140, hit = 0.95},
+  {id = "q", kind = "queue", x = 790, y = 420},
+  {id = "wk", kind = "worker", x = 930, y = 420, n = 8},
+  {id = "db", kind = "sql", x = 930, y = 220, replicas = 1},
+]
+edges = [["users", "rl"], ["rl", "lb"], ["lb", "app"], ["app", "cache"], ["app", "q"], ["cache", "db"], ["q", "wk"], ["wk", "db"]]

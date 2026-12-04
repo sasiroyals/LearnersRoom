@@ -4107,7 +4107,6 @@ body[data-mode="coach"] .top .tabs{display:none}
 .ch-lib{display:flex;flex-direction:column;gap:14px}
 .ch-lib .bd-head{margin-bottom:0}
 .ch-lib .ds-prog{margin-bottom:0;grid-template-columns:1fr}
-.ch-lib .seg{grid-template-columns:repeat(4,auto)}
 .ch-lib .seg button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
 .ch-rows button{gap:14px}
 .ch-rt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
@@ -4194,5 +4193,11 @@ body[data-mode="coach"] .top .tabs{display:none}
   .ch-head .ch-hact{width:100%}
 
   .ch-rows .ch-min,.ch-rows .ch-best{display:none}
-  .ch-lib .seg{grid-template-columns:repeat(2,auto)}
+  .ch-lib .seg{grid-template-columns:repeat(2,auto)!important}
 }
+.ch-rows .ix-tag{margin-left:8px;vertical-align:1px}
+.ch-cta{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--ref);border-radius:12px;background:var(--surface)}
+.ch-cta>div{display:flex;flex-direction:column;gap:3px;flex:1 1 320px;min-width:0}
+.ch-cta b{font-size:15px;font-weight:600;color:var(--ink)}
+.ch-cta span{font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.ch-cta .btn-ink{flex:none}
