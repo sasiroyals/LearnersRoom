@@ -1,0 +1,176 @@
+id = "store-10x"
+title = "Scale an online store to 10 times today's traffic"
+level = "hard"
+order = 32
+minutes = 50
+experience = ["senior", "staff"]
+topics = ["Finding the next bottleneck", "Read offload", "Write scaling"]
+concepts = ["scaling", "caching", "sharding"]
+lessons = ["concept:scaling", "concept:cdn", "concept:caching", "concept:sharding"]
+brief = """An online store runs on one database, a cache and a few dozen app servers, and handles 20,000 requests a second on a normal day. Marketing expects ten times that within a year: 200,000 a second at the daily peak, and 250,000 in the first minute of a big sale. Five in a hundred requests change something (carts, orders, reviews), and every one of those must be stored. Design the store for that future, without paying for capacity that the numbers do not need."""
+functional = [
+  "Browse and search products, view product pages.",
+  "Add to cart and place orders; every change is stored.",
+]
+nonfunctional = [
+  "Pages are fast: p95 under 200 ms.",
+  "The 200,000 a second peak is served.",
+  "The first minute of a sale, 250,000 a second, loses less than 1% of requests.",
+  "The databases stay under 70% busy at the peak.",
+  "When every cache restarts empty, 97% of requests still succeed.",
+  "Every change reaches durable storage.",
+]
+limits = "The simulator checks capacity tier by tier, cache warm-up and cost. It does not model search ranking, inventory accuracy or payment; the flash sale lesson challenge covers inventory under contention."
+hints = [
+  "Multiply every tier's load by ten and find which one breaks first. Then fix it and look again.",
+  "Product pages are the same for everyone for a minute at a time. What could answer most of them before they reach your servers?",
+  "At 10,000 writes a second, how many SQL primaries do you need, and what decides which primary holds a given cart?",
+  "A cache in front of the database hides it until the cache restarts. Size the database for a cold start, or keep enough of the cache warm another way.",
+]
+
+[traffic]
+rps = 20000
+peak = 200000
+spike = 250000
+reads = 0.95
+storage = "About 50 million products, 300 million customers and 20 million orders a day: a few terabytes of hot data, sharded by customer for carts and orders."
+p95 = 200
+p99 = 500
+availability = "99.9%"
+budget = 30000
+
+[[reported]]
+company = "Amazon"
+as_asked = "How would you design Amazon.com so it can handle 10x more traffic than today?"
+source = "IGotAnOffer, from candidate interview reports on Glassdoor"
+url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
+date = "2026-04-30"
+confidence = "medium"
+
+[[check]]
+id = "fast"
+label = "Pages load in 200 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 200
+fix = "Serve as much as you can from the edge and from memory."
+
+[[check]]
+id = "peak"
+label = "99.9% of requests succeed at the 200,000 a second peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Find the tier that breaks at ten times today's traffic: often the load balancer or the single database primary."
+
+[[check]]
+id = "sale"
+label = "99% of requests succeed in the first minute of a big sale"
+scen = "spike"
+metric = "avail"
+op = ">="
+value = 99
+fix = "Leave headroom above the peak, or answer more of the sale's reads at the edge."
+
+[[check]]
+id = "db"
+label = "The databases stay under 70% busy at the peak"
+scen = "peak"
+metric = "util:sql"
+op = "<="
+value = 0.7
+fix = "Writes need more primaries (shards); reads need replicas or fewer misses."
+
+[[check]]
+id = "cold"
+label = "97% of requests succeed when every cache restarts empty"
+scen = "cold"
+metric = "avail"
+op = ">="
+value = 97
+fix = "With empty caches the database sees every read. Replicas give it room to survive the warm-up."
+
+[[check]]
+id = "stored"
+label = "Every change reaches durable storage"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.999
+fix = "Carts and orders must end in a database, not only in a cache."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $30,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 30000
+fix = "Every page the edge answers is one your app servers do not need to be paid for."
+
+[reference]
+summary = "A CDN answers most product pages. Behind it, app servers read through a Redis cluster to SQL sharded four ways by customer id, each shard with two read replicas."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Shoppers"},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.6},
+  {id = "lb", kind = "lb", x = 360, y = 280, n = 3},
+  {id = "app", kind = "app", x = 520, y = 280, n = 110},
+  {id = "cache", kind = "cache", x = 700, y = 140, n = 3, hit = 0.9},
+  {id = "db", kind = "sql", x = 880, y = 300, shards = 4, replicas = 2},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
+decisions = [
+  "A CDN caches product and category pages for a minute, answering 60% of reads: the cheapest capacity in the design.",
+  "App servers are sized for what the edge passes on at the sale minute, about 100,000 a second, with headroom.",
+  "Four SQL shards by customer id: 10,000 writes a second at the peak need at least three primaries; four leaves room.",
+  "Two replicas per shard: when the cache restarts, reads fall through to 48,000 a second of replica capacity while the cache refills.",
+]
+tradeoffs = [
+  "Caching pages at the edge means a price change takes up to a minute to show. Prices in the cart and at checkout are always read fresh.",
+  "Sharding by customer keeps a customer's cart and orders together, but \"all orders for a product\" now spans every shard; that report runs on a separate analytics copy.",
+  "Scaling for ten times now costs money now. Most of this design can grow in steps (more shards, more servers) as traffic arrives.",
+]
+flow = [
+  {node = "users", say = "A shopper opens a product page."},
+  {node = "cdn", say = "The edge has it from 20 seconds ago."},
+  {node = "app", say = "The shopper adds it to their cart; that request reaches an app server."},
+  {node = "db", say = "The cart change is written to the shopper's shard."},
+  {node = "cache", say = "Their next cart view is answered from Redis."},
+]
+
+[[alt]]
+name = "Web servers and more shards"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.5},
+  {id = "lb", kind = "lb", x = 360, y = 280, n = 3},
+  {id = "web", kind = "web", x = 520, y = 280, n = 40},
+  {id = "cache", kind = "cache", x = 700, y = 140, n = 3, hit = 0.9},
+  {id = "db", kind = "sql", x = 880, y = 300, shards = 6, replicas = 1},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "web"], ["web", "cache"], ["web", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "Today's design with ten times the servers"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 240, y = 280, n = 5},
+  {id = "app", kind = "app", x = 420, y = 280, n = 220},
+  {id = "cache", kind = "cache", x = 620, y = 140, n = 3, hit = 0.9},
+  {id = "db", kind = "sql", x = 820, y = 300, replicas = 3},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "Edge and shards, no replicas"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "cdn", kind = "cdn", x = 220, y = 280, hit = 0.6},
+  {id = "lb", kind = "lb", x = 360, y = 280, n = 3},
+  {id = "app", kind = "app", x = 520, y = 280, n = 110},
+  {id = "cache", kind = "cache", x = 700, y = 140, n = 3, hit = 0.9},
+  {id = "db", kind = "sql", x = 880, y = 300, shards = 4},
+]
+edges = [["users", "cdn"], ["cdn", "lb"], ["lb", "app"], ["app", "cache"], ["app", "db"], ["cache", "db"]]
