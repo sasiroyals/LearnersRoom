@@ -203,7 +203,7 @@ const Rig = {
     const R = {host, o:opts, view:null, base:null, raf:0, last:0, pk:[], acc:{}, M:null, visible:true, drag:null, hover:null, packets: !RM};
     const W = opts.w || 1000, H = opts.h || 520;
     R.base = {x:0, y:0, w:W, h:H}; R.view = Object.assign({}, R.base);
-    host.classList.add('rig');
+    host.classList.add('rig'); if(opts.fx) host.classList.add('rig-fx');
     host.innerHTML = `<div class="rig-stage" tabindex="-1">
         <svg class="rig-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||'Architecture diagram')}">
           <defs><pattern id="rig-grid-${opts.id||'x'}" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" class="rig-gridline"/></pattern></defs>
@@ -234,13 +234,20 @@ const Rig = {
     R.byId = {}; o.nodes.forEach(n=> R.byId[n.id] = n);
     R.gW.innerHTML = o.edges.map(([a,b])=>{ const A = R.byId[a], B = R.byId[b]; if(!A || !B) return '';
       return `<g class="rig-w" data-e="${a}>${b}"><path class="rig-w-base" d="${Rig.path(A,B)}"/><path class="rig-w-flow" d="${Rig.path(A,B)}"/><text class="rig-w-t" text-anchor="middle"></text></g>`; }).join('');
+    const had = R.seen || null;
     R.gN.innerHTML = o.nodes.map(n=> Rig.nodeSvg(n, o)).join('');
+    /* fx (home hero): parts and wires that were not there before grow in, so adding Redis reads as a change, not a cut */
+    R.seen = new Set(o.nodes.map(n=>n.id));
     R.gW.querySelectorAll('.rig-w').forEach(g=>{ const p = g.querySelector('.rig-w-base'), L = p.getTotalLength(), m = p.getPointAtLength(L*.6);
       const t = g.querySelector('.rig-w-t'); t.setAttribute('x', m.x); t.setAttribute('y', m.y - 7); g._p = p; g._L = L; });
     R.wires = {}; R.gW.querySelectorAll('.rig-w').forEach(g=> R.wires[g.dataset.e] = g);
+    if(o.fx && had && !RM){
+      R.gN.querySelectorAll('.rig-n').forEach(g=>{ if(!had.has(g.dataset.id)) g.classList.add('rig-in'); });
+      Object.entries(R.wires).forEach(([k, g])=>{ const [a, b] = k.split('>'); if(!had.has(a) || !had.has(b)){ g.classList.add('rig-in'); g.style.setProperty('--len', Math.ceil(g._L)); } });
+    }
     R.gN.querySelectorAll('.rig-n').forEach(g=>{
-      g.addEventListener('pointerenter', ()=> Rig.tipShow(R, g.dataset.id));
-      g.addEventListener('pointerleave', ()=> Rig.tipHide(R));
+      g.addEventListener('pointerenter', ()=>{ Rig.tipShow(R, g.dataset.id); if(o.fx) Rig.trace(R, g.dataset.id); });
+      g.addEventListener('pointerleave', ()=>{ Rig.tipHide(R); if(o.fx) Rig.trace(R, null); });
       g.addEventListener('focus', ()=> Rig.tipShow(R, g.dataset.id));
       g.addEventListener('blur', ()=> Rig.tipHide(R));
       g.addEventListener('click', e=>{ if(R.moved) return; if(o.onNode) o.onNode(g.dataset.id, e); });
@@ -264,8 +271,9 @@ const Rig = {
     const backs = Array.from({length:stack}, (_, i)=>`<g class="rig-back" transform="translate(${(stack-i)*6},${-(stack-i)*6})">${RIG_GLYPH[n.kind]}</g>`).join('');
     return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})" tabindex="0" role="button" aria-label="${esc(label)}" style="--k:${K.tint}">
       <ellipse class="rig-halo" cx="0" cy="4" rx="44" ry="36"/>
-      ${backs}<g class="rig-g">${RIG_GLYPH[n.kind]}</g>
+      ${o.fx ? `<ellipse class="rig-ground" cx="${stack*3}" cy="${n.kind==='client' ? 18 : 28}" rx="${30+stack*3}" ry="4"/>` : ''}${backs}<g class="rig-g">${RIG_GLYPH[n.kind]}</g>
       <g class="rig-x" aria-hidden="true"><path d="M-10 -10l20 20M10 -10l-20 20"/></g>
+      ${o.fx && n.kind!=='client' ? `<g class="rig-drop" aria-hidden="true" transform="translate(0,${-40-stack*8})"><rect class="rig-drop-b" x="-38" y="-10" width="76" height="18" rx="9"/><text class="rig-drop-t" y="3" text-anchor="middle"></text></g>` : ''}
       <text class="rig-lbl" y="${o.compact ? 44 : 48}" text-anchor="middle">${esc(label)}${(n.n||1)>1 ? ` <tspan class="rig-cnt">×${n.n}</tspan>` : ''}</text>
       ${n.kind==='client' ? '' : `<g class="rig-meter" transform="translate(-22,${o.compact ? 52 : 56})"><rect class="rig-m-bg" width="44" height="3" rx="1.5"/><rect class="rig-m-fg" width="0" height="3" rx="1.5"/></g>`}
     </g>`;
@@ -279,6 +287,8 @@ const Rig = {
       const st = n.kind==='client' ? 'calm' : rigState(r.util||0, dead);
       g.dataset.state = st;
       const fg = g.querySelector('.rig-m-fg'); if(fg) fg.setAttribute('width', Math.min(44, 44*Math.min(1, r.util||0)));
+      const dr = g.querySelector('.rig-drop-t'); if(dr){ const lost = st==='over' && r.failed >= 1; dr.textContent = lost ? `−${rigFmt.rps(r.failed)}/s lost` : ''; g.classList.toggle('dropping', lost);
+        if(lost){ const w = Math.max(64, dr.getComputedTextLength() + 18); const b = g.querySelector('.rig-drop-b'); b.setAttribute('width', w); b.setAttribute('x', -w/2); } }
       if(n.kind==='queue'){ const sl = g.querySelector('.slots'); if(sl){ const k = Math.min(7, Math.ceil((n.depth||0) > 0 ? Math.log10((n.depth||0)+1)*2 : 0));
         sl.innerHTML = Array.from({length:7}, (_, i)=>`<rect class="${i<k?'k':'sc'}" x="${-24+i*6.4}" y="-8" width="5" height="16" rx="1.2"/>`).join(''); } }
     });
@@ -292,6 +302,17 @@ const Rig = {
     if(R.hover) Rig.tipShow(R, R.hover);
     Rig.kick(R);
   },
+  /* fx: hovering a part lights the wires it talks to and quiets the rest */
+  trace(R, id){
+    R.svg.classList.toggle('tracing', !!id);
+    Object.entries(R.wires||{}).forEach(([k, g])=>{ const [a, b] = k.split('>'); g.classList.toggle('hl', !!id && (a===id || b===id)); });
+    R.gN.querySelectorAll('.rig-n').forEach(g=>{ const n = g.dataset.id; g.classList.toggle('hl', !!id && (n===id || !!(R.wires[id+'>'+n] || R.wires[n+'>'+id]))); });
+  },
+  bump(R, id){ if(RM) return; const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(!g) return; g.classList.remove('bump'); void g.getBBox(); g.classList.add('bump'); },
+  /* fx: a request that arrives makes the part's outline answer; a dropped one leaves a small red mark where it died */
+  hit(R, id, t){ const g = R.gN.querySelector(`.rig-n[data-id="${CSS.escape(id)}"]`); if(!g || (g._hit && t - g._hit < 1100)) return; g._hit = t;
+    g.classList.remove('ack'); void g.getBBox(); g.classList.add('ack'); },
+  burst(R, x, y){ const el = document.createElementNS(RIG_SVG, 'path'); el.setAttribute('d', `M${x-3.5} ${y-3.5}l7 7M${x+3.5} ${y-3.5}l-7 7`); el.setAttribute('class', 'rig-burst'); R.gP.appendChild(el); setTimeout(()=> el.remove(), 700); },
   tipShow(R, id){
     R.hover = id;
     const n = R.byId[id], K = RIG_KINDS[n.kind], r = (R.M && R.M.node[id]) || null, tip = R.tip;
@@ -404,7 +425,9 @@ const Rig = {
     R.pk = R.pk.filter(p=>{
       p.s += dt/p.dur;
       const stopAt = p.bad ? .78 : 1;
-      if(p.s >= stopAt){ if(p.bad && !p.dying){ p.dying = 1; p.el.classList.add('die'); setTimeout(()=> p.el.remove(), 380); return false; } p.el.remove(); return false; }
+      if(p.s >= stopAt){
+        if(R.o.fx){ if(p.bad){ Rig.burst(R, +p.el.getAttribute('cx'), +p.el.getAttribute('cy')); } else Rig.hit(R, p.g.dataset.e.split('>')[1], t); }
+        if(p.bad && !p.dying){ p.dying = 1; p.el.classList.add('die'); setTimeout(()=> p.el.remove(), 380); return false; } p.el.remove(); return false; }
       const pt = p.g._p.getPointAtLength(p.s * p.g._L); p.el.setAttribute('cx', pt.x.toFixed(1)); p.el.setAttribute('cy', pt.y.toFixed(1));
       return true;
     });

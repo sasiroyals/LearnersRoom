@@ -31,7 +31,7 @@ function hrMount(){
   const host = $('#h-rig'); if(!host) return;
   if(hr.rig) Rig.stop(hr.rig);
   hr.shape = ''; hr.narrow = hrNarrow();
-  hr.rig = Rig.mount(host, {id:'home', w: hr.narrow ? 340 : 560, h: hr.narrow ? 268 : 236, label:'A live model of a shop: shoppers, a load balancer, app servers, an optional Redis cache and Postgres', compact:true,
+  hr.rig = Rig.mount(host, {id:'home', w: hr.narrow ? 340 : 560, h: hr.narrow ? 268 : 236, label:'A live model of a shop: shoppers, a load balancer, app servers, an optional Redis cache and Postgres', compact:true, fx:true,
     nodes: hrSpec().nodes, edges: hrSpec().edges, fullEl: $('#h-demo'),
     onNode: id=>{ if(id==='app'){ hr.kill = !hr.kill; hrSync(); } else if(id==='cache' || id==='db'){ if(id==='cache'){ hr.cache = false; hrSync(); } } }});
   hrSync();
@@ -46,7 +46,7 @@ function hrSync(){
   const shape = S.nodes.map(n=>n.id).join() + '|' + Math.min(3, hr.n);
   R.o.nodes = S.nodes; R.o.edges = S.edges;
   if(shape !== hr.shape){ hr.shape = shape; Rig.draw(R); }
-  else { const c = R.gN.querySelector('[data-id="app"] .rig-cnt'); if(c) c.textContent = '×'+hr.n; }
+  else { const c = R.gN.querySelector('[data-id="app"] .rig-cnt'); if(c && c.textContent !== '×'+hr.n){ c.textContent = '×'+hr.n; Rig.bump(R, 'app'); } }
   Rig.paint(R, M);
   const db = M.node.db, app = M.node.app;
   $('#h-nums').innerHTML = [
@@ -56,6 +56,7 @@ function hrSync(){
     ['Cost a month', rigFmt.usd(M.cost), ''],
   ].map(([t,v,c])=>`<div class="${c}"><dt>${t}</dt><dd>${v}</dd></div>`).join('');
   $('#h-say').innerHTML = hrSay(M, app, db);
+  hrChal(M);
 }
 function hrSay(M, app, db){
   const alive = hr.n - (hr.kill ? 1 : 0), capApp = alive * RIG_KINDS.app.cap;
@@ -182,30 +183,226 @@ function homeYou(){
   if(sdItem) items.push({k:'System Design', t: sdItem.title, s: SD_CONCEPTS[sdLast] ? 'Concept' : 'Interview problem', go: ()=>{ setMode('design'); sdOpen(sdLast); }});
   if(typeof plHomeItem==='function'){ const it = plHomeItem(); if(it) items.push(it); }
   if(solved) items.push({k:'Practice', t:`${solved} of ${nProbs} problems solved`, s:'Open the problem list', go: ()=> setMode('practice'), v: solved/nProbs});
-  const cont = $('#home-continue');
   if(items.length){
-    const f = items[0];
-    cont.hidden = false;
-    cont.innerHTML = `<button type="button" class="h-resume-b" id="home-resume"><span class="h-resume-k">Continue · ${esc(f.k)}</span><span class="h-resume-t">${esc(f.t)}</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`;
-    $('#home-resume').onclick = f.go;
     $('#h-you').innerHTML = `<ul class="h-you-list">${items.map((x, i)=>`<li><button type="button" data-you="${i}"><span class="h-you-k">${esc(x.k)}</span><span class="h-you-t">${esc(x.t)}</span><span class="h-you-s">${esc(x.s)}</span>${x.v!=null ? `<span class="h-you-bar" aria-hidden="true"><i style="width:${Math.max(2, Math.round(x.v*100))}%"></i></span>` : ''}</button></li>`).join('')}</ul>`;
     $('#h-you').querySelectorAll('[data-you]').forEach(b=> b.onclick = items[+b.dataset.you].go);
   } else {
-    cont.hidden = true;
     $('#h-you').innerHTML = `<div class="h-you-empty"><p>Nothing here yet. Finish a lesson, solve a problem or open a System Design concept and it shows up here, with where to pick up next.</p><button type="button" class="btn-quiet" id="h-you-start">Start with Python lesson 1</button></div>`;
     $('#h-you-start').onclick = ()=> courseStart('py');
   }
 }
 
 /* ---------- page ---------- */
-function hrStop(){ bsPause(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
+function hrStop(){ bsPause(); hbgStop(); if(hr.rig && hr.rig.raf){ cancelAnimationFrame(hr.rig.raf); hr.rig.raf = 0; } }
 function renderHome(){
-  homeTracks(); homeAlgo(); homePred(); homeYou();
+  homeTracks(); homeAlgo(); homePred(); homeYou(); homeCta(); hbgStart(); homeWire(); homeRail();
   if(!hr.rig || !document.contains(hr.rig.host) || !hr.rig.svg.isConnected) hrMount(); else { hrSync(); Rig.kick(hr.rig); }
 }
-$('#home-start').onclick = ()=>{ const last = store.get('lr.course.last.'+lang); if(last && coFind(last)) coOpen(last); else courseMap(lang); };
-$('#home-sd').onclick = ()=> setMode('design');
+$('#home-start').onclick = ()=>{ const r = homeResume(); if(r) r.go(); else courseMap(lang); };
 document.querySelectorAll('[data-foot]').forEach(b=> b.onclick = ()=>{ const f = b.dataset.foot;
   if(f==='practice') return setMode('practice'); if(f==='design') return setMode('design'); courseMap(f); });
 hrBind();
 window.addEventListener('resize', ()=>{ if(mode==='home' && hr.rig && hrNarrow()!==hr.narrow) hrMount(); });
+
+/* ---------- the one hero action ----------
+   New students get "Start learning". Anyone with saved progress gets "Continue learning", which opens the place they
+   last learned in: a course lesson, a System Design concept or problem, a DSA lesson or an Important 150 problem.
+   Opening any of those records {k, id, t} in lr.last (00-core.js); DSA and Important 150 progress also carry their own
+   times, and older saves without lr.last fall back to the last course lesson, then System Design, then Practice. */
+function homePlace(k, id){
+  if(k==='course'){ const f = typeof coFind==='function' && coFind(id); return f && {where:`${coLangName(f.lg)} course · ${f.l.name || f.l.title}`, go: ()=> coOpen(id)}; }
+  if(k==='sd'){ const it = SD_CONCEPTS[id] || SD_PROBLEMS[id]; return it && {where:`System Design · ${it.title}`, go: ()=>{ setMode('design'); sdOpen(id); }}; }
+  if(k==='dsa'){ const L = typeof DS_LES!=='undefined' && DS_LES[id]; return L && {where:`DSA · ${L.title}`, go: ()=> dsOpen(id)}; }
+  if(k==='i150'){ const P = typeof I150_BY!=='undefined' && I150_BY[id]; return P && {where:`Important 150 · ${P.title}`, go: ()=> ivOpen(id)}; }
+  return null;
+}
+function homeResume(){
+  const J = key=>{ try{ return JSON.parse(store.get(key) || 'null'); }catch(e){ return null; } };
+  const found = [], add = (k, id, t)=>{ const r = homePlace(k, id); if(r) found.push(Object.assign(r, {t: t || 0})); };
+  const last = J('lr.last'); if(last && last.k) add(last.k, last.id, last.t);
+  if(typeof DS_LES!=='undefined') Object.keys(DS_LES).forEach(id=>{ const p = J('lr.dsa.'+id); if(p && p.at) add('dsa', id, p.at); });
+  if(typeof I150_BY!=='undefined') Object.keys(I150_BY).forEach(id=>{ const p = J('lr.i150.'+id); if(p && p.last) add('i150', id, p.last); });
+  if(found.length) return found.sort((a, b)=> b.t - a.t)[0];
+  for(const lg of [lang, lang==='py' ? 'java' : 'py']){ const id = store.get('lr.course.last.'+lg), r = id && homePlace('course', id); if(r) return r; }
+  const sd = store.get('lr.sd.last'), r = sd && homePlace('sd', sd); if(r) return r;
+  const solved = Object.values(PROBLEMS).flat().filter(p=>isSolved(p.id)).length;
+  if(solved) return {where:`Practice · ${solved} of ${Object.values(PROBLEMS).reduce((s,l)=>s+l.length, 0)} problems solved`, go: ()=> setMode('practice')};
+  return null;
+}
+function homeCta(){
+  const r = homeResume(), b = $('#home-start');
+  $('#home-start-t').textContent = r ? 'Continue learning' : 'Start learning';
+  b.dataset.state = r ? 'continue' : 'start';
+  $('#home-start-where').textContent = r ? r.where : `Begins with the ${coLangName(lang)} course. Progress is saved in this browser.`;
+}
+
+/* ---------- the challenge under the live shop ----------
+   Checked against the same RigModel.solve result the numbers above come from, every time the student changes something. */
+const HC = {rps:10000, db:.85, fail:1};
+const HC_V = (()=>{ let v = 0; while(v < 100 && hrRps(v) < HC.rps) v++; return v; })();   /* first slider stop at or above 10,000 a second */
+function hrChal(M){
+  const box = $('#h-chal'); if(!box) return;
+  const db = M.node.db, alive = hr.n - (hr.kill ? 1 : 0);
+  const c = [
+    {ok: hr.rps >= HC.rps, t:'Traffic ≥ 10k', v: rigFmt.rps(hr.rps)+'/s'},
+    {ok: db.util < HC.db, t:'Postgres < 85%', v: rigFmt.pct(Math.min(999, db.util*100))},
+    {ok: M.errPct < HC.fail, t:'Failed < 1%', v: rigFmt.pct(M.errPct)},
+  ];
+  const done = c.every(x=>x.ok);
+  box.classList.toggle('done', done);
+  const tick = ok=> `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ok ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<circle cx="12" cy="12" r="6.5"/>'}</svg>`;
+  box.innerHTML = `<div class="h-chal-q">${done
+      ? `<b>Challenge met.</b> ${rigFmt.rps(hr.rps)} a second on ${alive} app server${alive===1?'':'s'}, Postgres at ${rigFmt.pct(db.util*100)}, ${rigFmt.pct(M.errPct)} failed.${hr.cache ? ' Redis took the reads that would have buried the database.' : ''}${M.p95 > 400 ? ` p95 is still ${rigFmt.ms(M.p95)}, so add app servers to shorten the queue.` : ''}`
+      : `<b>Challenge</b> Can you handle 10,000 requests a second without overloading Postgres?`}</div>
+    <ul class="h-chal-c">${c.map(x=>`<li class="${x.ok ? 'ok' : ''}">${tick(x.ok)}<span>${x.t}</span><span class="h-chal-v">${x.v}</span></li>`).join('')}</ul>
+    ${c[0].ok ? '' : `<button type="button" class="h-chal-go" id="h-chal-go">Set traffic to ${rigFmt.rps(hrRps(HC_V))}/s</button>`}`;
+  const go = $('#h-chal-go'); if(go) go.onclick = ()=>{ $('#h-rps').value = HC_V; hrSync(); $('#h-rps').focus(); };
+}
+
+/* ---------- the hero background ----------
+   Drafting paper (CSS grid) with a sparse network of hairline wires drawn on a canvas. Its packets are the live shop's
+   own traffic: they arrive as often as the Traffic slider says (more traffic, more packets) and the share that fails in
+   the model turns red and stops, the same as on the diagram. Nothing moves when the student prefers reduced motion. */
+const hbg = { cv:null, ctx:null, w:0, h:0, dpr:1, nodes:[], edges:[], out:{}, pk:[], acc:0, raf:0, last:0, vis:true, mx:-1e4, my:-1e4, io:null, ro:null, mo:null, col:{} };
+function hbgColors(){
+  const cs = getComputedStyle($('#h-hero'));
+  const v = k=> cs.getPropertyValue(k).trim();
+  hbg.col = {wire: v('--hb-wire'), node: v('--hb-node'), near: v('--hb-near'), cross: v('--hb-cross'), sig: v('--sig'), bad: v('--bad')};
+}
+function hbgLayout(){
+  const cv = hbg.cv, hero = $('#h-hero'); if(!cv || !hero) return;
+  const W = hero.clientWidth, H = hero.clientHeight; if(!W || !H) return;
+  hbg.dpr = Math.min(2, window.devicePixelRatio || 1); hbg.w = W; hbg.h = H;
+  cv.width = Math.round(W*hbg.dpr); cv.height = Math.round(H*hbg.dpr); cv.style.width = W+'px'; cv.style.height = H+'px';
+  hbgColors();
+  const hb = hero.getBoundingClientRect(), rel = el=>{ const r = el.getBoundingClientRect(); return {l:r.left-hb.left, t:r.top-hb.top, r:r.right-hb.left, b:r.bottom-hb.top}; };
+  const card = rel($('#h-demo')), copy = rel($('.h-copy'));
+  hbg.card = card; hbg.copy = copy;
+  /* nodes on a jittered grid, the same every visit; none under the card */
+  const rnd = rigRand(2417), step = W < 700 ? 92 : 112, N = [];
+  for(let y = step*.6; y < H; y += step) for(let x = step*.5; x < W; x += step){
+    const px = x + (rnd()-.5)*step*.7, py = y + (rnd()-.5)*step*.7;
+    if(px > card.l-18 && px < card.r+18 && py > card.t-18 && py < card.b+18) continue;
+    if(rnd() < .28) continue;
+    const inCopy = px > copy.l-24 && px < copy.r+24 && py > copy.t-24 && py < copy.b+24;
+    N.push({x:px, y:py, a: inCopy ? .22 : 1, big: rnd() < .14});
+  }
+  /* the card's left edge has ports where wires plug in, level with the diagram */
+  const ports = [];
+  if(card.l > 120){ for(let i = 0; i < 4; i++) ports.push({x:card.l, y: card.t + 70 + i*((Math.min(card.b, card.t+330) - card.t - 90)/3), a:1, port:1}); }
+  const all = N.concat(ports), E = [], out = {};
+  all.forEach((n, i)=> out[i] = []);
+  N.forEach((n, i)=>{
+    /* each node links to its nearest one or two neighbours further right, so traffic reads as flowing toward the shop */
+    const near = all.map((m, j)=>({j, d: Math.hypot(m.x-n.x, (m.y-n.y)*1.25)})).filter(o=> all[o.j].x > n.x + 24 && o.d < step*1.9).sort((a, b)=> a.d - b.d).slice(0, rnd() < .45 ? 2 : 1);
+    near.forEach(o=>{ const e = {a:i, b:o.j}; E.push(e); out[i].push(E.length-1); });
+  });
+  hbg.nodes = all; hbg.edges = E; hbg.out = out; hbg.pk = [];
+  E.forEach(e=>{ const A = all[e.a], B = all[e.b], mx = (A.x+B.x)/2; e.p = [A.x, A.y, mx, A.y, mx, B.y, B.x, B.y]; e.L = Math.hypot(B.x-A.x, B.y-A.y)*1.08; e.al = Math.min(A.a, B.a); });
+  /* the paper: wires and drafting crosses, drawn once */
+  const off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
+  const g = off.getContext('2d'); g.scale(hbg.dpr, hbg.dpr); g.lineWidth = 1;
+  E.forEach(e=>{ g.globalAlpha = e.al; g.strokeStyle = hbg.col.wire; g.beginPath(); g.moveTo(e.p[0], e.p[1]); g.bezierCurveTo(e.p[2], e.p[3], e.p[4], e.p[5], e.p[6], e.p[7]); g.stroke(); });
+  g.globalAlpha = 1; g.strokeStyle = hbg.col.cross;
+  const major = 96; for(let y = major; y < H; y += major*2) for(let x = major; x < W; x += major*2){
+    if(x > card.l-12 && x < card.r+12 && y > card.t-12 && y < card.b+12) continue;
+    if(x > copy.l-24 && x < copy.r+24 && y > copy.t-24 && y < copy.b+24) continue;
+    g.beginPath(); g.moveTo(x-4, y); g.lineTo(x+4, y); g.moveTo(x, y-4); g.lineTo(x, y+4); g.stroke(); }
+  hbg.paper = off;
+  hbgDraw();
+}
+function hbgPt(e, s){ const [x0,y0,x1,y1,x2,y2,x3,y3] = e.p, u = 1-s;
+  return [u*u*u*x0 + 3*u*u*s*x1 + 3*u*s*s*x2 + s*s*s*x3, u*u*u*y0 + 3*u*u*s*y1 + 3*u*s*s*y2 + s*s*s*y3]; }
+function hbgDraw(){
+  const c = hbg.cv && hbg.cv.getContext('2d'); if(!c || !hbg.paper) return;
+  c.setTransform(1,0,0,1,0,0); c.clearRect(0, 0, hbg.cv.width, hbg.cv.height); c.drawImage(hbg.paper, 0, 0);
+  c.setTransform(hbg.dpr, 0, 0, hbg.dpr, 0, 0);
+  hbg.nodes.forEach(n=>{ if(n.port) return;
+    const d = Math.hypot(n.x - hbg.mx, n.y - hbg.my), near = Math.max(0, 1 - d/180);
+    c.globalAlpha = n.a; c.fillStyle = near > 0 ? hbg.col.near : hbg.col.node;
+    c.globalAlpha = n.a * (.7 + near*.3);
+    c.beginPath(); c.arc(n.x, n.y, n.big ? 2.4 : 1.6, 0, Math.PI*2); c.fill();
+    if(n.big){ c.globalAlpha = n.a*.6; c.strokeStyle = hbg.col.node; c.beginPath(); c.arc(n.x, n.y, 5.5, 0, Math.PI*2); c.stroke(); } });
+  hbg.pk.forEach(p=>{ const e = hbg.edges[p.e];
+    for(let k = 3; k >= 0; k--){ const s = Math.max(0, p.s - k*.035), [x, y] = hbgPt(e, s);
+      c.globalAlpha = e.al * (k ? .16*(4-k)/3 : (p.dying ? Math.max(0, 1 - p.dying) : .95)); c.fillStyle = p.bad ? hbg.col.bad : hbg.col.sig;
+      c.beginPath(); c.arc(x, y, k ? 1.6 : 2.2, 0, Math.PI*2); c.fill(); } });
+  c.globalAlpha = 1;
+}
+function hbgFrame(t){
+  hbg.raf = 0;
+  if(mode!=='home' || !hbg.vis || document.hidden) return;
+  const dt = hbg.last ? Math.min(.05, (t - hbg.last)/1000) : 0; hbg.last = t;
+  const M = hr.rig && hr.rig.M;
+  if(M && hbg.edges.length){
+    /* the live shop's traffic, on the same log scale its own wires use for packets */
+    hbg.acc += Math.min(6, .35 + Math.log10(M.rps + 1)*.9 - 1.4) * dt;
+    const starts = hbg.edges.map((e, i)=> i).filter(i=> hbg.nodes[hbg.edges[i].a].x < hbg.w*.3);
+    while(hbg.acc >= 1 && starts.length){ hbg.acc -= 1;
+      hbg.pk.push({e: starts[Math.floor(Math.random()*starts.length)], s:0, bad: Math.random()*100 < M.errPct, hops:0}); }
+  }
+  hbg.pk = hbg.pk.filter(p=>{
+    const e = hbg.edges[p.e];
+    if(p.dying){ p.dying += dt*2.5; return p.dying < 1; }
+    p.s += dt*46/e.L;
+    if(p.bad && p.hops >= 1 && p.s > .55){ p.dying = .01; return true; }
+    if(p.s < 1) return true;
+    const nx = hbg.out[e.b]; if(!nx || !nx.length || p.hops > 8) return false;
+    p.e = nx[Math.floor(Math.random()*nx.length)]; p.s = 0; p.hops++; return true;
+  });
+  hbgDraw();
+  hbg.raf = requestAnimationFrame(hbgFrame);
+}
+function hbgKick(){ if(!RM && !hbg.raf && hbg.vis && mode==='home'){ hbg.last = 0; hbg.raf = requestAnimationFrame(hbgFrame); } }
+function hbgStop(){ if(hbg.raf){ cancelAnimationFrame(hbg.raf); hbg.raf = 0; } }
+function hbgStart(){
+  const hero = $('#h-hero'); hbg.cv = $('#h-bg-net'); if(!hero || !hbg.cv) return;
+  if(!hbg.ro){
+    let tm = 0; hbg.ro = new ResizeObserver(()=>{ clearTimeout(tm); tm = setTimeout(hbgLayout, 120); }); hbg.ro.observe(hero);
+    if('IntersectionObserver' in window){ hbg.io = new IntersectionObserver(es=>{ hbg.vis = es.some(e=>e.isIntersecting); if(hbg.vis) hbgKick(); }); hbg.io.observe(hero); }
+    hbg.mo = new MutationObserver(()=> setTimeout(hbgLayout, 30)); hbg.mo.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+    document.addEventListener('visibilitychange', hbgKick);
+    /* the paper notices the pointer: the grid sharpens and nearby nodes lift, nothing more */
+    if(!RM && matchMedia('(pointer: fine)').matches){
+      let q = 0;
+      hero.addEventListener('pointermove', e=>{ const b = hero.getBoundingClientRect(); hbg.mx = e.clientX - b.left; hbg.my = e.clientY - b.top;
+        if(!q){ q = requestAnimationFrame(()=>{ q = 0; hero.style.setProperty('--mx', hbg.mx+'px'); hero.style.setProperty('--my', hbg.my+'px'); hero.classList.add('lens'); }); } });
+      hero.addEventListener('pointerleave', ()=>{ hbg.mx = hbg.my = -1e4; hero.classList.remove('lens'); });
+    }
+  }
+  requestAnimationFrame(()=>{ hbgLayout(); hbgKick(); });
+}
+
+/* ---------- the wire under "by running it" ----------
+   The site's signature: one ember packet runs along a hairline once, then rests at the end of the line. */
+let hwDone = false;
+function homeWire(){
+  const svg = $('.h-wire'); if(!svg) return;
+  const w = Math.max(40, Math.round(svg.getBoundingClientRect().width)), d = `M2 8C${w*.2} 8 ${w*.25} 4 ${w*.42} 4S${w*.68} 11 ${w-3} 7`;
+  svg.setAttribute('viewBox', `0 0 ${w} 14`); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const p = svg.querySelector('.h-wire-p'), k = svg.querySelector('.h-wire-k'); p.setAttribute('d', d);
+  const L = p.getTotalLength(), end = p.getPointAtLength(L);
+  if(RM || hwDone || !k.animate){ k.setAttribute('cx', end.x); k.setAttribute('cy', end.y); svg.classList.add('on'); return; }
+  hwDone = true; svg.classList.add('on');
+  k.setAttribute("cx", 2); k.setAttribute("cy", 8);
+  const t0 = performance.now() + 450, dur = 1300, ease = x=> 1 - Math.pow(1 - x, 3);
+  const step = now=>{ const x = Math.max(0, Math.min(1, (now - t0)/dur)), q = p.getPointAtLength(L*ease(x));
+    k.setAttribute('cx', q.x.toFixed(1)); k.setAttribute('cy', q.y.toFixed(1)); if(x < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+  setTimeout(()=> $('#home').classList.add('h-entered'), 1400);
+}
+window.addEventListener('resize', ()=>{ if(mode==='home') homeWire(); });
+
+/* ---------- the rail down the page ----------
+   Each section has a node on one hairline; the one you are reading takes the ember packet. */
+let hrailIO = null;
+function homeRail(){
+  if(hrailIO || !('IntersectionObserver' in window)) return;
+  const secs = [...document.querySelectorAll('#home .h-sec')];
+  hrailIO = new IntersectionObserver(()=>{
+    const mid = window.innerHeight*.45;
+    let cur = null; secs.forEach(s=>{ const b = s.getBoundingClientRect(); if(b.top < mid && b.bottom > mid) cur = s; });
+    secs.forEach(s=> s.classList.toggle('here', s===cur));
+  }, {threshold:[0, .25, .5, .75, 1], rootMargin:'-40% 0px -50% 0px'});
+  secs.forEach(s=> hrailIO.observe(s));
+}

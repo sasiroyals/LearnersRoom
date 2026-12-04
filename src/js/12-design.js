@@ -137,7 +137,7 @@ function sdOpen(id, sim=0, cat){
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
   sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
   if(typeof OPS!=='undefined' && OPS[id]) sd.mode = 'op'; else if(sd.mode==='op') sd.mode = 'watch'; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
-  store.set('lr.sd.last', id);
+  store.set('lr.sd.last', id); lrMark('sd', id);
   renderDesign();
   const s = $('#sd'); if(s) s.scrollTop = 0;
 }

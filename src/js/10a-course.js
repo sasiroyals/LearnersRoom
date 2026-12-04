@@ -87,7 +87,7 @@ function coOpen(id){
   if(f.lg!==lang && typeof setLang==='function') setLang(f.lg);
   co.view = 'lesson'; co.id = id; co.k = 0; co.pending = 0; co.tryIdx = -1; co.check = null; co.born = new Set();
   Object.keys(co.answers).forEach(k=>{ if(k.startsWith(id+'|')) delete co.answers[k]; });
-  store.set('lr.course.last.'+f.lg, id);
+  store.set('lr.course.last.'+f.lg, id); lrMark('course', id);
   if(typeof mode!=='undefined' && mode!=='lesson') setMode('lesson'); else renderCourse();
   const r = $('#course'); if(r) r.scrollTop = 0; window.scrollTo(0,0);
 }

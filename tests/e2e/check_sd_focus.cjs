@@ -18,7 +18,7 @@ const path = require('path');
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   await page.setContent(html);
   const bad = [];
-  await page.click('#home-sd');
+  await page.click('.modes .tab[data-mode="design"]');
 
   // 1. the focused workspace
   await page.click('[data-cat="concepts"]');

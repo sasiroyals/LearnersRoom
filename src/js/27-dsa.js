@@ -284,6 +284,7 @@ function dsGo(tab, id){
 }
 function dsOpen(id, ch){
   if(!DS_LES[id]) return;
+  lrMark('dsa', id);
   ds.tab = 'learn'; ds.id = id; ds.ch = ch==='watch' ? 'problem' : ch || (dsP(id).last || 'problem'); ds.sim = null; ds.quizAt = 0;
   if(mode!=='dsa') setMode('dsa'); else { renderDsa(); routeSync(); }
   scrollTo(0, 0);

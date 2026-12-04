@@ -71,7 +71,7 @@ const path = require('path');
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };
   });
-  await page.click('#home-sd');
+  await page.click('.modes .tab[data-mode="design"]');
   const bad = [];
   let steps = 0, asked = 0, played = 0, quizzed = 0, operated = 0;
   const all = [];
