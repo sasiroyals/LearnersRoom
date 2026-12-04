@@ -47,3 +47,498 @@ time = "O(n)"
 space = "O(h)"
 mistakes = ["Mixing up pre-, in- and post-order", "Forgetting the None base case", "Assuming h = log n for unbalanced trees"]
 related = ["Validate a binary search tree", "Kth smallest in a BST", "Binary tree in-order traversal"]
+
+[[lesson]]
+id = "binary-tree"
+title = "Binary trees"
+what = "A tree where each item (a node) has at most two children: a left one and a right one."
+need = "Lists are a line. Many things branch: folders, family trees, decisions. A binary tree is the simplest shape that branches, and most tree ideas start here."
+how = ["The top node is the root", "Each node points to a left child and a right child, or None", "A node with no children is a leaf", "Reading a list row by row, position i has children at 2i + 1 and 2i + 2"]
+analogy = "a knockout bracket drawn upside down: each match feeds from two earlier matches below it."
+level = "Beginner"
+needs = ["factorial"]
+sims = ["bt-build"]
+goals = ["Name root, child, parent and leaf", "Build a tree from a list row by row", "See that recursion builds a node, then its left, then its right"]
+problem = "Turn the list 1, 2, 3, 4, 5, 6 into a tree, row by row."
+natural = "Draw it by hand, one row at a time, guessing who is whose child."
+limit = "By hand works for 6 items. For 6,000 you need a rule a program can follow."
+idea = "Use positions: the children of position i are 2i + 1 and 2i + 2. A function builds the node at i, then asks itself to build those two children."
+[lesson.why]
+make = "Each list item becomes one node."
+left = "The left child comes from position 2i + 1."
+right = "The right child comes from position 2i + 2."
+none = "A position past the end of the list means no child: None."
+ret = "The finished subtree is handed back up to its parent."
+[lesson.pitfall]
+none = "Forgetting this check reads past the end of the list and crashes."
+left = "Using 2i and 2i + 1 only works if positions start at 1."
+[[lesson.predict]]
+at = "left"
+opts = [{label = "There is an item: make a node", tags = ["make"]}, {label = "Past the end: None", tags = ["none"]}]
+q = "Is there an item at the left child's position?"
+why = "Compare 2i + 1 with the length of the list."
+[lesson.cost]
+derive = ["Every item becomes a node once: n calls that make a node.", "Every empty child spot is one more call: n + 1 of them.", "2n + 1 calls in total: O(n). The tree holds n nodes: O(n) memory."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "Where are the children of position 1?"
+opts = ["2 and 3", "3 and 4", "1 and 2", "4 and 5"]
+a = 1
+why = "2 × 1 + 1 = 3 and 2 × 1 + 2 = 4."
+[[lesson.quiz]]
+q = "What is a leaf?"
+opts = ["The root", "A node with no children", "A node with one child", "An empty tree"]
+a = 1
+why = "Both its children are None."
+[lesson.cheat]
+use = "Any data that branches: expressions, decisions, hierarchies."
+spot = "'root', 'left', 'right', 'children'."
+time = "O(n) to build or walk"
+space = "O(n)"
+mistakes = ["Forgetting the None check", "Mixing 0-based and 1-based child formulas", "Thinking every binary tree is sorted"]
+related = ["Maximum depth of binary tree", "Invert binary tree", "Same tree"]
+
+[[lesson]]
+id = "bst"
+title = "Binary search trees"
+what = "A binary tree kept in order: everything on a node's left is smaller, everything on its right is bigger."
+need = "Searching an unsorted list means checking every item. In a search tree, each comparison throws away a whole side, like binary search."
+how = ["Start at the root", "Smaller than the node: go left", "Bigger: go right", "Insert at the empty spot you reach; search stops when it finds the value or hits an empty spot"]
+analogy = "a library where each shelf sign says 'A to M this way, N to Z that way'. Every sign you pass halves the shelves left to search."
+level = "Intermediate"
+needs = ["binary-tree", "binary-search"]
+sims = ["bst-search"]
+goals = ["Insert values by walking left or right", "Search along one path", "See how insert order changes the shape"]
+problem = "Insert 8, 3, 10, 1, 6, 14, 4, 7, then check whether 7 is there."
+natural = "Keep the values in a list and check each one."
+limit = "That is up to n checks per search. A million values, a million checks."
+idea = "Walk down one path. Each comparison picks a side and skips the other side completely, so a bushy tree needs only about log₂ n comparisons."
+[lesson.why]
+cmp = "Compare to choose a side: smaller left, bigger right."
+base = "An empty spot is where the new value belongs."
+look = "Keep going while there is a node to look at."
+hit = "Equal: found it."
+go = "The target can only be on one side, so the other side is never visited."
+miss = "Reached an empty spot: the value is not in the tree."
+[lesson.pitfall]
+cmp = "Sending equal values to different sides at different times breaks the order."
+go = "Inserting already sorted values makes a long chain, and search becomes slow again."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Keep walking down", tags = ["cmp"]}, {label = "Found the empty spot", tags = ["base"]}]
+q = "Is there a node on that side, or an empty spot?"
+why = "Look at which child the new value heads for."
+[lesson.cost]
+derive = ["Insert and search walk one path from the root: one comparison per level.", "A bushy tree with n nodes has about log₂ n levels: O(log n).", "Values inserted in sorted order make a chain of n levels: O(n). The cost is O(h), the height."]
+space = "O(h)"
+[[lesson.quiz]]
+q = "In a search tree, where is the smallest value?"
+opts = ["The root", "As far left as you can go", "As far right as you can go", "Any leaf"]
+a = 1
+why = "Each step left finds something smaller."
+[[lesson.quiz]]
+q = "Insert 1, 2, 3, 4, 5 in that order. What shape do you get?"
+opts = ["Bushy and balanced", "A chain leaning right", "A chain leaning left", "A full tree"]
+a = 1
+why = "Each value is bigger than all before it, so it always goes right."
+[lesson.cheat]
+use = "Sorted data you insert, delete and search often."
+spot = "'BST', 'kth smallest', 'validate', 'successor'."
+time = "O(h): O(log n) balanced, O(n) worst"
+space = "O(h) for recursion"
+mistakes = ["Forgetting sorted input makes a chain", "Only checking a node against its direct children when validating", "Mishandling duplicates"]
+related = ["Search in a binary search tree", "Insert into a binary search tree", "Validate binary search tree"]
+
+[[lesson]]
+id = "preorder"
+title = "Preorder traversal"
+what = "Visiting a tree in the order: the node, then its whole left side, then its whole right side."
+need = "To copy a tree or write it down so it can be rebuilt, the parent must come before its children. Preorder gives exactly that order."
+how = ["Visit the node", "Walk its whole left side the same way", "Walk its whole right side the same way", "An empty spot does nothing"]
+analogy = "reading a book's table of contents: the chapter title first, then its sections, then the next chapter."
+level = "Intermediate"
+needs = ["binary-tree"]
+sims = ["preorder"]
+goals = ["Visit the node before its children", "Follow the call stack down and back up", "Compare with in-order and postorder"]
+problem = "List the values of a search tree so that every parent comes before its children."
+natural = "Read the tree row by row."
+limit = "Row by row mixes different branches together, so you cannot copy one branch at a time."
+idea = "Visit, then recurse left, then recurse right. The call stack remembers where to come back to."
+[lesson.why]
+visit = "Preorder visits the node the moment it arrives, before anything below it."
+left = "Then the whole left side, all the way down."
+right = "Then the whole right side."
+base = "An empty spot has nothing to visit: go back."
+[lesson.pitfall]
+base = "Without this check the walk crashes on the first empty child."
+visit = "Putting the visit after the left call turns it into in-order."
+[[lesson.predict]]
+at = "base"
+only = ["visit"]
+var = "out"
+q = "What will the output be after this node is visited?"
+why = "In preorder a node is visited as soon as the walk arrives at it."
+[lesson.cost]
+derive = ["Each node is visited once: n visits.", "Each empty spot costs one quick call: n + 1.", "O(n) time. The call stack is as deep as the tree: O(h)."]
+space = "O(h)"
+[[lesson.quiz]]
+q = "In preorder, which value comes first?"
+opts = ["The smallest", "The root", "The leftmost leaf", "The largest"]
+a = 1
+why = "The root is visited before anything below it."
+[[lesson.quiz]]
+q = "Which order is: node, left, right?"
+opts = ["In-order", "Preorder", "Postorder", "Level order"]
+a = 1
+why = "'Pre' means the node comes before its children."
+[lesson.cheat]
+use = "Copying, serializing, printing a hierarchy top-down."
+spot = "'parent before children', 'clone', 'serialize'."
+time = "O(n)"
+space = "O(h)"
+mistakes = ["Forgetting the empty check", "Mixing up the three orders", "Using a queue instead of a stack"]
+related = ["Binary tree preorder traversal", "Construct binary tree from preorder and inorder traversal", "Flatten binary tree to linked list"]
+
+[[lesson]]
+id = "postorder"
+title = "Postorder traversal"
+what = "Visiting a tree in the order: the whole left side, the whole right side, then the node."
+need = "Some answers need both children's answers first: sizes, heights, deleting a tree. Postorder finishes the children before the parent."
+how = ["Walk the whole left side", "Walk the whole right side", "Visit the node last", "An empty spot does nothing"]
+analogy = "packing boxes inside boxes: you can only close the big box after every small box inside it is closed."
+level = "Intermediate"
+needs = ["preorder"]
+sims = ["postorder"]
+goals = ["Visit a node only after both its sides", "See the root come out last", "Know when bottom-up order is needed"]
+problem = "List the values so that every node comes after all the nodes below it."
+natural = "Use preorder and reverse it."
+limit = "Reversed preorder gives node, right, left reversed: the sides come out in the wrong order."
+idea = "Recurse left, recurse right, and only then visit. A node is finished only when everything under it is finished."
+[lesson.why]
+left = "Finish the whole left side first."
+right = "Then finish the whole right side."
+visit = "Both sides are done, so now the node is visited."
+base = "An empty spot has nothing to visit."
+[lesson.pitfall]
+visit = "Visiting before the right call gives in-order instead."
+base = "Forgetting the empty check crashes on leaves."
+[[lesson.predict]]
+at = "base"
+only = ["visit"]
+var = "out"
+q = "Which value is visited next?"
+why = "A node is visited as soon as both its sides are finished."
+[lesson.cost]
+derive = ["Each node is visited once: n visits.", "Each empty spot costs one quick call: n + 1.", "O(n) time and O(h) call stack."]
+space = "O(h)"
+[[lesson.quiz]]
+q = "In postorder, which value comes last?"
+opts = ["The smallest", "The root", "A leaf", "The largest"]
+a = 1
+why = "The root waits for everything below it."
+[[lesson.quiz]]
+q = "Which job needs postorder?"
+opts = ["Printing in sorted order", "Working out every node's height", "Copying top-down", "Reading row by row"]
+a = 1
+why = "A height needs both children's heights first."
+[lesson.cheat]
+use = "Bottom-up answers: heights, sizes, deleting, evaluating expression trees."
+spot = "'children first', 'bottom-up', 'delete tree'."
+time = "O(n)"
+space = "O(h)"
+mistakes = ["Visiting too early", "Reversing preorder and expecting postorder", "Forgetting the empty check"]
+related = ["Binary tree postorder traversal", "Delete nodes and return forest", "Binary tree maximum path sum"]
+
+[[lesson]]
+id = "level-order"
+title = "Level-order traversal"
+what = "Visiting a tree one row at a time, from the top row down, left to right."
+need = "Questions like 'what does each row hold', 'what is visible from the right' or 'what is the nearest leaf' are about rows. Going deep first mixes rows up."
+how = ["Put the root in a queue", "Count how many nodes the queue holds: that is one row", "Take that many from the front, adding their children to the back", "Repeat until the queue is empty"]
+analogy = "a family photo taken generation by generation: grandparents, then parents, then children."
+level = "Intermediate"
+needs = ["binary-tree", "queue-ops"]
+sims = ["level-order"]
+goals = ["Use a queue to read rows in order", "Know where one row ends", "Compare with going deep first"]
+problem = "List a tree's values row by row: [[8], [3, 10], [1, 6, 14], [4, 7, 13]]."
+natural = "Use preorder and sort by depth afterwards."
+limit = "That needs a depth per node and a sort: extra work and extra memory, O(n log n)."
+idea = "A queue is first in, first out. Children join the back while their parent's row is being read, so each row is fully read before the next starts."
+[lesson.why]
+loop = "The queue's size right now is exactly the number of nodes in this row."
+pop = "Take the next node from the front."
+kids = "Its children join the back: they belong to the next row."
+level = "This row is done."
+[lesson.pitfall]
+loop = "Reading q's size inside the inner loop, as children are added, mixes two rows."
+pop = "Using a list and pop(0) makes each take cost O(n). Use a deque."
+[[lesson.predict]]
+at = "kids"
+opts = [{label = "More in this row", tags = ["pop"]}, {label = "The row is done", tags = ["level"]}]
+q = "Is this row finished?"
+why = "Compare how many were taken with the row's size."
+[lesson.cost]
+derive = ["Each node joins the queue once and leaves once: O(n).", "The queue holds at most one full row: O(w), the widest row, up to about n / 2."]
+space = "O(w)"
+[[lesson.quiz]]
+q = "Which structure keeps the rows in order?"
+opts = ["A stack", "A queue", "A set", "A heap"]
+a = 1
+why = "First in, first out: the oldest row leaves first."
+[[lesson.quiz]]
+q = "How do you know where a row ends?"
+opts = ["Look for None", "Count the queue before starting the row", "Use depth labels", "You cannot"]
+a = 1
+why = "At that moment the queue holds exactly one row."
+[lesson.cheat]
+use = "Rows, nearest nodes, shortest paths in trees."
+spot = "'level', 'row', 'right side view', 'minimum depth'."
+time = "O(n)"
+space = "O(w)"
+mistakes = ["pop(0) on a list", "Not fixing the row size first", "Pushing None children"]
+related = ["Binary tree level order traversal", "Binary tree right side view", "Minimum depth of binary tree"]
+
+[[lesson]]
+id = "tree-height"
+title = "Tree height and depth"
+what = "Depth is how far a node is from the root. Height is how many nodes the longest path down from a node has."
+need = "Every tree cost depends on height: a search, an insert, the call stack. Knowing how to measure it tells you whether a tree is fast or slow."
+how = ["An empty spot has height 0", "Ask the left side for its height", "Ask the right side for its height", "Your height is 1 + the taller side"]
+analogy = "a company chart. Your depth is how many bosses are above you. A manager's height is the longest chain of people below them, counting themselves."
+level = "Intermediate"
+needs = ["postorder"]
+sims = ["tree-height"]
+goals = ["Tell depth from height", "Combine two children's answers into one", "See sorted inserts make a tall tree"]
+problem = "How tall is the search tree built from 8, 3, 10, 1, 6, 14, 4, 7, 13?"
+natural = "Walk every path from the root to a leaf and count, keeping the longest."
+limit = "Paths overlap: the nodes near the root are counted once per path below them."
+idea = "Each node only needs two numbers: its children's heights. Work bottom-up and each node is visited once."
+[lesson.why]
+base = "An empty spot adds nothing: height 0."
+left = "Get the left side's height first."
+right = "Then the right side's height."
+ret = "Take the taller side and add 1 for this node."
+[lesson.pitfall]
+base = "Returning -1 here counts edges instead of nodes. Either is fine, but stay consistent."
+ret = "Adding both sides' heights gives the path through this node, not its height."
+[[lesson.predict]]
+at = "left"
+opts = [{label = "An empty spot: height 0", tags = ["base"]}, {label = "A real node: ask its sides", tags = ["left"]}]
+q = "What does the left side turn out to be?"
+why = "Look at whether this node has a left child."
+[lesson.cost]
+derive = ["Each node is visited once: O(n).", "The call stack is as deep as the tree: O(h).", "h is about log₂ n for a bushy tree and n for a chain."]
+space = "O(h)"
+[[lesson.quiz]]
+q = "Left side is 2 tall, right side is 3 tall. How tall is the node?"
+opts = ["3", "4", "5", "6"]
+a = 1
+why = "1 + the taller side: 1 + 3."
+[[lesson.quiz]]
+q = "What is the root's depth?"
+opts = ["0", "1", "The height", "It depends"]
+a = 0
+why = "Nothing is above it."
+[lesson.cheat]
+use = "Any bottom-up tree measure: height, diameter, balance."
+spot = "'maximum depth', 'height', 'longest path'."
+time = "O(n)"
+space = "O(h)"
+mistakes = ["Mixing node count and edge count", "Adding both sides instead of taking the larger", "Forgetting the empty case"]
+related = ["Maximum depth of binary tree", "Diameter of binary tree", "Minimum depth of binary tree"]
+
+[[lesson]]
+id = "balanced-tree"
+title = "Balanced trees"
+what = "A tree where, at every node, the left and right sides differ in height by at most 1."
+need = "A balanced tree stays about log₂ n tall, so search and insert stay fast. An unbalanced one can turn into a chain and be as slow as a list."
+how = ["Work bottom-up", "Each node gets its two children's heights", "If they differ by more than 1, report -1 (not balanced)", "Otherwise report 1 + the taller side"]
+analogy = "a mobile hanging over a baby's cot. Every bar must hang level, not just the top one."
+level = "Advanced"
+needs = ["tree-height"]
+sims = ["balanced"]
+goals = ["Check balance at every node, not just the root", "Pass a 'not balanced' signal upward", "Do it in one pass"]
+problem = "Is the search tree built from 8, 3, 10, 1, 6, 14, 4 balanced?"
+natural = "At every node, measure the left and right heights from scratch and compare."
+limit = "Measuring a height costs the size of that subtree. Doing it at every node is O(n²) on a chain."
+idea = "Return the height and the verdict together: a height, or -1 for 'not balanced below me'. One bottom-up pass, O(n)."
+[lesson.why]
+cmp = "Both sides must be balanced, and their heights at most 1 apart."
+bad = "-1 travels up and tells every ancestor the tree is not balanced."
+ret = "Balanced here: report the real height."
+[lesson.pitfall]
+cmp = "Only checking the root misses a lopsided branch lower down."
+bad = "Forgetting to pass -1 upward lets a parent think everything is fine."
+[[lesson.predict]]
+at = "cmp"
+opts = [{label = "Balanced here", tags = ["ret"]}, {label = "Not balanced", tags = ["bad"]}]
+q = "Is this node balanced?"
+why = "Compare the two heights, and check neither side said -1."
+[lesson.cost]
+derive = ["Each node is visited once and does constant work: O(n).", "Measuring heights separately at every node would cost O(n²) on a chain.", "The call stack is O(h)."]
+space = "O(h)"
+[[lesson.quiz]]
+q = "Heights 1 and 3. Balanced here?"
+opts = ["Yes", "No", "Only if the root", "It depends on the values"]
+a = 1
+why = "They differ by 2."
+[[lesson.quiz]]
+q = "Why return -1 instead of a separate yes or no?"
+opts = ["It is faster to type", "One number carries both the height and the verdict", "Python needs it", "No reason"]
+a = 1
+why = "So the check stays a single pass."
+[lesson.cheat]
+use = "Checking balance; understanding why AVL and red-black trees exist."
+spot = "'height-balanced', 'differ by more than one'."
+time = "O(n)"
+space = "O(h)"
+mistakes = ["Checking only at the root", "Recomputing heights at each node", "Not passing -1 upward"]
+related = ["Balanced binary tree", "Convert sorted array to binary search tree"]
+
+[[lesson]]
+id = "lca"
+title = "Lowest common ancestor"
+what = "The lowest node that has two given nodes, p and q, both at or below it."
+need = "Family trees, folder paths, network routes: 'where do these two paths join?' is a common question, and it has a neat one-pass answer."
+how = ["If you are p or q, report yourself", "Ask the left side and the right side", "If both found something, you are the answer", "Otherwise pass up whatever one side found"]
+analogy = "two cousins tracing their families upwards. The first relative that both of them reach is their closest common ancestor."
+level = "Advanced"
+needs = ["postorder"]
+sims = ["lca"]
+goals = ["Combine answers from two sides", "Stop early at p or q", "Explain why the first node hearing from both sides is the lowest"]
+problem = "In the search tree from 8, 3, 10, 1, 6, 14, 4, 7, 13, where do the paths to 4 and 7 meet?"
+natural = "Write down the path from the root to p and the path to q, then find the last node they share."
+limit = "That needs two walks and two stored paths. It works, but takes extra memory and more code."
+idea = "One walk. Each call reports p, q, the answer, or nothing. The first node that hears from both sides is where the two paths split, so it is the lowest common ancestor."
+[lesson.why]
+self = "Landing on p or q: report it, and do not look below."
+both = "One side found p, the other q: this node joins them."
+one = "Only one side found something: pass it up."
+base = "An empty spot found nothing."
+[lesson.pitfall]
+self = "This version assumes both p and q are in the tree."
+both = "Checking the node's own value here instead of the two answers misses the meeting point."
+[[lesson.predict]]
+at = "self"
+opts = [{label = "Neither: ask both sides", tags = ["left"]}, {label = "It is p or q: report it up", tags = ["right", "both", "call"]}]
+q = "Is this node p or q?"
+why = "Compare its value with p and q."
+[lesson.cost]
+derive = ["At most every node is visited once: O(n).", "The walk stops below p or q, so often less.", "The call stack is O(h)."]
+space = "O(h)"
+[[lesson.quiz]]
+q = "If p is above q in the same branch, what is the answer?"
+opts = ["The root", "p", "q", "Their parent"]
+a = 1
+why = "p is an ancestor of q and of itself."
+[[lesson.quiz]]
+q = "Left side reports 4, right side reports 7. What does this node do?"
+opts = ["Report 4", "Report 7", "Report itself", "Report None"]
+a = 2
+why = "Both sides found one: this node is where they meet."
+[lesson.cheat]
+use = "Where two nodes' paths meet; distances between nodes."
+spot = "'common ancestor', 'meet', 'distance between two nodes'."
+time = "O(n)"
+space = "O(h)"
+mistakes = ["Forgetting the early stop at p or q", "Assuming values are unique without checking", "Using the search-tree shortcut on a plain tree"]
+related = ["Lowest common ancestor of a binary tree", "Lowest common ancestor of a binary search tree"]
+
+[[lesson]]
+id = "tree-serial"
+title = "Tree serialization"
+what = "Turning a tree into a line of text, and back, without losing its shape."
+need = "To save a tree to a file or send it over a network it must become text. Values alone are not enough: the empty spots must be written too."
+how = ["Walk the tree in preorder", "Write each node's value", "Write # for every empty spot", "Reading back in the same order rebuilds the same tree"]
+analogy = "writing down a recipe's steps with 'nothing here' notes, so someone else can rebuild the exact same dish."
+level = "Advanced"
+needs = ["preorder"]
+sims = ["serialize"]
+goals = ["Write values in preorder", "Mark empty spots", "Explain why the markers make the text enough"]
+problem = "Write the tree from 8, 3, 10, 1, 6, 14 as one line so it can be rebuilt exactly."
+natural = "Write the values in preorder: 8, 3, 1, 6, 10, 14."
+limit = "Many different trees give that same list. Without markers you cannot tell where a branch stops."
+idea = "Add # for every empty spot. Then the reader always knows when a branch ends, and one walk in the same order rebuilds the exact shape."
+[lesson.why]
+val = "The node comes first, so the reader can create it before its children."
+none = "# says 'nothing here', which closes that branch."
+left = "Then the whole left side."
+right = "Then the whole right side."
+[lesson.pitfall]
+none = "Skipping the # markers makes the text ambiguous."
+val = "Joining values without a separator mixes up 1, 2 and 12."
+[[lesson.predict]]
+at = "left"
+opts = [{label = "A value gets written", tags = ["val"]}, {label = "A # gets written", tags = ["none"]}]
+q = "What is written for the left child?"
+why = "Look at whether the left child exists."
+[lesson.cost]
+derive = ["n values and n + 1 markers: 2n + 1 tokens.", "One visit per node and per empty spot: O(n) time and O(n) text."]
+space = "O(n)"
+[[lesson.quiz]]
+q = "How many # markers does a tree with 5 nodes have?"
+opts = ["5", "6", "10", "It depends"]
+a = 1
+why = "A tree of n nodes has n + 1 empty spots."
+[[lesson.quiz]]
+q = "Why are the markers needed?"
+opts = ["To look nice", "So the reader knows where each branch ends", "To save space", "For sorting"]
+a = 1
+why = "Without them many shapes give the same text."
+[lesson.cheat]
+use = "Saving, sending, comparing or copying trees."
+spot = "'serialize', 'encode', 'decode', 'same shape'."
+time = "O(n)"
+space = "O(n)"
+mistakes = ["No empty markers", "No separator", "Reading back in a different order"]
+related = ["Serialize and deserialize binary tree", "Subtree of another tree", "Find duplicate subtrees"]
+
+[[lesson]]
+id = "trie"
+title = "Tries"
+what = "A tree of letters where words with the same beginning share the same path."
+need = "Autocomplete, spell checkers and word games ask 'which words start with this?'. A trie answers in a few steps, however many words it holds."
+how = ["Start at the root", "For each letter, follow the child for it, making one if needed", "Each node counts the words that pass through it", "To count a prefix, walk its letters and read the count"]
+analogy = "a phone's contact search: type 'ca' and only the names starting with those letters stay."
+level = "Advanced"
+needs = ["hash-table", "binary-tree"]
+sims = ["trie"]
+goals = ["Share beginnings between words", "Walk one letter per step", "Count words by prefix in O(length)"]
+problem = "Store car, cat, cart, dog, do, then count the words starting with ca."
+natural = "Keep a list of words and check each one with startswith."
+limit = "That reads every word for every question. 100,000 words, 100,000 checks per keystroke."
+idea = "Store letters as a path. Words that start the same share nodes. A prefix question is a walk of its own length, and the node there already knows the count."
+[lesson.why]
+look = "Does this node already have a child for this letter?"
+new = "No: make one. A new branch starts here."
+walk = "Step down, and count one more word through this node."
+step = "While counting, a missing letter means no word has this prefix."
+ret = "The node at the end of the prefix holds the answer."
+[lesson.pitfall]
+walk = "Forgetting to add 1 to the count on the way down gives wrong prefix counts."
+miss = "Returning the root's count when a letter is missing counts every word."
+[[lesson.predict]]
+at = "look"
+opts = [{label = "Make a new node", tags = ["new"]}, {label = "Reuse the existing one", tags = ["walk"]}]
+q = "Is there already a node for this letter?"
+why = "An earlier word may have started the same way."
+[lesson.cost]
+derive = ["Inserting a word of L letters takes L lookups: O(L).", "Counting a prefix of m letters takes at most m lookups: O(m).", "Neither depends on the number of words. Memory: one node per distinct prefix."]
+space = "O(total letters)"
+[[lesson.quiz]]
+q = "car and cart share how many nodes (not counting the root)?"
+opts = ["0", "2", "3", "4"]
+a = 2
+why = "c, a and r are shared."
+[[lesson.quiz]]
+q = "What does a node's count mean here?"
+opts = ["Its depth", "How many words pass through it", "How many children it has", "Its letter's position"]
+a = 1
+why = "It goes up by one for each word inserted through it."
+[lesson.cheat]
+use = "Prefix questions: autocomplete, word search, dictionaries."
+spot = "'prefix', 'starts with', 'word dictionary'."
+time = "O(L) per word"
+space = "O(total letters)"
+mistakes = ["Not marking or counting word ends", "Making a new child when one exists", "Returning the wrong node's count"]
+related = ["Implement trie", "Word search II", "Design add and search words data structure"]
