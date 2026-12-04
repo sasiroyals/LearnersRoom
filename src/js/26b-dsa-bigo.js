@@ -37,8 +37,10 @@ function boTime(L){
 /* one isometric tower: units of work as cubes, 3 × 3 per layer, at most 12 layers; full layers are drawn as one
    block with seams, the top layer cube by cube */
 const BO_FOOT = 3, BO_MAXL = 12, BO_W = 11, BO_H = 6.4, BO_Z = 7.5;
-function boTower(units, x0, y0, on){
+function boTower(units, x0, y0, on, prev){
+  /* prev: how many cubes this tower showed last time; cubes beyond it drop in, and a taller solid part rises */
   const per = BO_FOOT*BO_FOOT, cap = per*BO_MAXL, shown = Math.min(units, cap), full = Math.floor(shown/per), rest = shown - full*per;
+  const was = prev==null ? Infinity : Math.min(prev, BO_FOOT*BO_FOOT*BO_MAXL);
   const P = (i, j, k)=> [x0 + (i - j)*BO_W, y0 + (i + j)*BO_H - k*BO_Z];
   const pts = a => a.map(p=> p.map(v=> v.toFixed(1)).join(',')).join(' ');
   let s = `<g class="bo-tower${on ? ' on' : ''}">`;
@@ -46,6 +48,7 @@ function boTower(units, x0, y0, on){
   s += `<polygon class="bo-shadow" points="${pts([P(0, 0, 0), P(BO_FOOT, 0, 0), P(BO_FOOT, BO_FOOT, 0), P(0, BO_FOOT, 0)])}"/>`;
   if(full){
     const F = BO_FOOT, top = full;
+    if(full > Math.floor(was/per)) s += `<g class="bo-rise">`;
     s += `<polygon class="bo-l" points="${pts([P(0, F, 0), P(F, F, 0), P(F, F, top), P(0, F, top)])}"/>`;
     s += `<polygon class="bo-r" points="${pts([P(F, 0, 0), P(F, F, 0), P(F, F, top), P(F, 0, top)])}"/>`;
     s += `<polygon class="bo-t" points="${pts([P(0, 0, top), P(F, 0, top), P(F, F, top), P(0, F, top)])}"/>`;
@@ -53,12 +56,13 @@ function boTower(units, x0, y0, on){
     for(let k = 1; k < top; k++) seams += `M${P(0, F, k).join(' ')}L${P(F, F, k).join(' ')}L${P(F, 0, k).join(' ')}`;
     for(let i = 1; i < F; i++) seams += `M${P(i, F, 0).join(' ')}L${P(i, F, top).join(' ')}M${P(F, i, 0).join(' ')}L${P(F, i, top).join(' ')}M${P(i, 0, top).join(' ')}L${P(i, F, top).join(' ')}M${P(0, i, top).join(' ')}L${P(F, i, top).join(' ')}`;
     s += `<path class="bo-seam" d="${seams}"/>`;
+    if(full > Math.floor(was/per)) s += `</g>`;
   }
   for(let c = 0; c < rest; c++){
-    const i = c % BO_FOOT, j = Math.floor(c/BO_FOOT), k = full;
-    s += `<polygon class="bo-l" points="${pts([P(i, j + 1, k), P(i + 1, j + 1, k), P(i + 1, j + 1, k + 1), P(i, j + 1, k + 1)])}"/>` +
+    const i = c % BO_FOOT, j = Math.floor(c/BO_FOOT), k = full, drop = full*per + c >= was;
+    s += (drop ? `<g class="bo-drop" style="animation-delay:${c*45}ms">` : '<g>') + `<polygon class="bo-l" points="${pts([P(i, j + 1, k), P(i + 1, j + 1, k), P(i + 1, j + 1, k + 1), P(i, j + 1, k + 1)])}"/>` +
       `<polygon class="bo-r" points="${pts([P(i + 1, j, k), P(i + 1, j + 1, k), P(i + 1, j + 1, k + 1), P(i + 1, j, k + 1)])}"/>` +
-      `<polygon class="bo-t" points="${pts([P(i, j, k + 1), P(i + 1, j, k + 1), P(i + 1, j + 1, k + 1), P(i, j + 1, k + 1)])}"/>`;
+      `<polygon class="bo-t" points="${pts([P(i, j, k + 1), P(i + 1, j, k + 1), P(i + 1, j + 1, k + 1), P(i, j + 1, k + 1)])}"/></g>`;
   }
   if(units > cap){ const a = P(0, 0, BO_MAXL + .6), b = P(BO_FOOT, BO_FOOT, BO_MAXL + .6);
     s += `<path class="bo-break" d="M${a[0] - 8} ${a[1] + 6}l6 -5l6 5l6 -5l6 5l6 -5l6 5l6 -5"/>`; void b; }
@@ -76,17 +80,22 @@ const BO_COUNTED = [
 
 DS_LABS['bigo-lab'] = {
   title:'Big-O lab',
-  state:{ni:7, sel:'n2', scale:'log'},
+  state:{ni:7, sel:'n2', scale:'log', prev:null},
   mount(el, ctx){
     const S = this.state;
+    let timer = null;
+    const stop = ()=>{ clearTimeout(timer); timer = null; };
+    /* Watch n grow: step n up the list one size at a time, so the towers visibly race each other */
+    const tick = ()=>{ if(!el.isConnected){ stop(); return; } if(S.ni >= BO_NS.length - 1){ stop(); draw(); return; } S.ni++; draw(); timer = setTimeout(tick, 1100); };
     const draw = ()=>{
       const n = BO_NS[S.ni];
       const vals = BO_CLASSES.map(c=> Object.assign({c}, boVal(c, n)));
       /* towers */
       const tw = 120, W = tw*BO_CLASSES.length, H = 228;
       let svg = `<svg class="al-svg bo-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Units of work at n = ${n.toLocaleString('en-US')}, one tower per growth class">`;
-      vals.forEach((v, i)=>{ const units = v.L > 6 ? Infinity : Math.round(Math.pow(10, v.L));
-        svg += `<g class="bo-col" data-k="${v.c.k}" tabindex="0" role="button" aria-label="${v.c.name}: ${v.txt} units">` + boTower(units, i*tw + tw/2, 104, S.sel===v.c.k) +
+      const prev = S.prev || {}; S.prev = {};
+      vals.forEach((v, i)=>{ const units = v.L > 6 ? Infinity : Math.round(Math.pow(10, v.L)); S.prev[v.c.k] = units;
+        svg += `<g class="bo-col" data-k="${v.c.k}" tabindex="0" role="button" aria-label="${v.c.name}: ${v.txt} units">` + boTower(units, i*tw + tw/2, 104, S.sel===v.c.k, prev[v.c.k]) +
           `<text class="bo-name" x="${i*tw + tw/2}" y="${H - 22}">${v.c.name}</text><text class="bo-num" x="${i*tw + tw/2}" y="${H - 6}">${v.txt.length > 14 ? v.txt.replace(/ × /, '×') : v.txt}</text></g>`; });
       svg += `</svg>`;
       /* growth chart up to the current n (log scale for the work) */
@@ -107,6 +116,7 @@ DS_LABS['bigo-lab'] = {
         return `<tr><th scope="row">${esc(x.note)}${m < n ? `<small>capped at n = ${m.toLocaleString('en-US')}</small>` : ''}</th><td class="tnum">${c.toLocaleString('en-US')}</td><td>${esc(A.time)}</td></tr>`; }).join('');
       el.innerHTML = `<div class="bo">
         <div class="bo-ctl"><label class="bo-n"><span>Input size n</span><input type="range" min="0" max="${BO_NS.length - 1}" value="${S.ni}" id="bo-n" aria-valuetext="n = ${n}"><b class="tnum">${n.toLocaleString('en-US')}</b></label>
+          <button type="button" class="btn-primary sm" id="bo-play" aria-pressed="${!!timer}">${timer ? 'Pause' : S.ni >= BO_NS.length - 1 ? 'Watch n grow again' : 'Watch n grow'}</button>
           <div class="bo-pre" role="group" aria-label="Jump to">${[[7, '10'], [15, '100'], [16, '1,000'], [18, '1,000,000']].map(([i, t])=> `<button type="button" class="btn sm" data-ni="${i}">n = ${t}</button>`).join('')}</div></div>
         <figure class="bo-fig">${svg}<figcaption>One block is one unit of work, from the formula f(n). Towers stop at ${BO_FOOT*BO_FOOT*BO_MAXL} blocks; a zigzag means it keeps going. Click a tower to follow it.</figcaption></figure>
         <div class="bo-two">
@@ -118,8 +128,9 @@ DS_LABS['bigo-lab'] = {
           <table class="bo-tab"><thead><tr><th>Algorithm and input</th><th>Operations counted at n = ${n.toLocaleString('en-US')}</th><th>Grows like</th></tr></thead><tbody>${counted}</tbody></table>
           <p class="bo-foot">These numbers come from actually running each algorithm with counters on (comparisons, or calls for fib). They are not timings, and one run never proves a complexity: it shows the count on this input. The formula above is the model; these are the evidence.</p></section>
       </div>`;
-      el.querySelector('#bo-n').oninput = e=>{ S.ni = +e.target.value; draw(); el.querySelector('#bo-n').focus(); };
-      el.querySelectorAll('[data-ni]').forEach(b=> b.onclick = ()=>{ S.ni = +b.dataset.ni; draw(); });
+      el.querySelector('#bo-n').oninput = e=>{ stop(); S.ni = +e.target.value; draw(); el.querySelector('#bo-n').focus(); };
+      el.querySelector('#bo-play').onclick = ()=>{ if(timer){ stop(); draw(); return; } if(S.ni >= BO_NS.length - 1){ S.ni = 0; S.prev = null; } timer = setTimeout(tick, 350); draw(); el.querySelector('#bo-play').focus(); };
+      el.querySelectorAll('[data-ni]').forEach(b=> b.onclick = ()=>{ stop(); S.ni = +b.dataset.ni; draw(); });
       el.querySelectorAll('[data-sc]').forEach(b=> b.onclick = ()=>{ S.scale = b.dataset.sc; draw(); });
       el.querySelectorAll('.bo-col, .bo-tab tr[data-k]').forEach(g=>{ g.onclick = ()=>{ S.sel = g.dataset.k; draw(); }; g.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); S.sel = g.dataset.k; draw(); } }; });
       if(ctx && ctx.onChange) ctx.onChange(n);

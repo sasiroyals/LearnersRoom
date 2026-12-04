@@ -4480,3 +4480,30 @@ body[data-mode="coach"] .top .tabs{display:none}
 @keyframes sc-cut{0%{transform:none}12%{transform:translateX(-3px)}24%{transform:translateX(3px)}36%{transform:none;opacity:1}100%{transform:translateY(8px);opacity:.4}}
 @keyframes sc-strike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.al-cell.cut .al-v{animation:none;opacity:.4}.al-cell.cut .al-v::after{animation:none}}
+/* Big-O lab: new cubes drop onto the towers, a taller solid part rises */
+.bo-drop{animation:bo-drop 520ms cubic-bezier(.3,1.35,.5,1) both}
+.bo-rise{transform-box:fill-box;transform-origin:bottom;animation:bo-rise 560ms cubic-bezier(.3,1.25,.5,1) both}
+@keyframes bo-drop{from{transform:translateY(-34px);opacity:0}to{transform:none;opacity:1}}
+@keyframes bo-rise{from{transform:scaleY(.82)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.bo-drop,.bo-rise{animation:none}}
+/* sorting race: four lanes on one work clock */
+.sr{display:grid;gap:16px}
+.sr-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-end}
+.sr-h h2{margin:0 0 4px;font:500 24px/1.2 var(--f-serif)}
+.sr-h p{margin:0;max-width:560px;color:var(--ink-2);line-height:1.55}
+.sr-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sr-in{margin:0;font-size:13px;color:var(--muted)}.sr-in code{font:13px var(--f-mono);color:var(--ink)}
+.sr-lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sr-lane{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px 14px;display:grid;gap:8px;min-width:0;transition:border-color .3s var(--ease)}
+.sr-lane.done{border-color:var(--good)}
+.sr-lane>header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sr-lane h3{margin:0;font:600 15px var(--f-body)}
+.sr-place{font:600 13px var(--f-mono);color:var(--good)}
+.sr-canvas{min-height:200px;padding:16px 8px}
+.sr-meter{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.sr-bar{display:block;height:8px;border-radius:4px;background:var(--raised);overflow:hidden}.sr-bar i{display:block;height:100%;width:0;background:var(--ref);transition:width .35s var(--ease)}
+.sr-lane.done .sr-bar i{background:var(--good)}
+.sr-num{font:12px var(--f-mono);color:var(--muted)}
+.sr-note{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2);min-height:42px}
+.sr-sum{margin:0;font-size:15px;color:var(--ink)}
+@media (max-width:860px){.sr-lanes{grid-template-columns:minmax(0,1fr)}}
