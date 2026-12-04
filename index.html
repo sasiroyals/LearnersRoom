@@ -6813,6 +6813,22 @@ const Auth = (()=>{
     Object.keys(mem).forEach(k=>{ if(SYNC.test(k)) out[k] = mem[k]; });
     return out;
   };
+  /* Several learners can share one browser. Progress lives in plain keys while someone is logged in; logging out
+     moves it into that account's own box (lr.acct.<email>) and clears it, so the next person starts clean, and
+     logging in brings that account's box back. Progress made before logging in stays with whoever logs in next. */
+  const ACCT = email => 'lr.acct.' + email;
+  const clearProgress = ()=>{
+    try{ for(let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if(k && SYNC.test(k)) localStorage.removeItem(k); } }catch(e){}
+    Object.keys(mem).forEach(k=>{ if(SYNC.test(k)) delete mem[k]; });
+  };
+  const stash = email => { store.set(ACCT(email), JSON.stringify(progressKeys())); clearProgress(); };
+  const unstash = email => {
+    let box = null; try{ box = JSON.parse(store.get(ACCT(email)) || 'null'); }catch(e){ console.warn('Saved progress for this account could not be read', e); }
+    if(!box) return false;
+    Object.entries(box).forEach(([k, v])=>{ if(SYNC.test(k) && typeof v==='string') store.set(k, v); });
+    store.set(ACCT(email), ''); try{ localStorage.removeItem(ACCT(email)); }catch(e){} delete mem[ACCT(email)];
+    return true;
+  };
 
   /* ---- Firebase ---- */
   async function loadFirebase(){
@@ -6894,7 +6910,10 @@ const Auth = (()=>{
       }
       const u = users()[email];
       if(!u || u.hash !== await hash(pw, u.salt)) throw localErr('That email and password do not match an account on this device.');
-      store.set(LS_SESSION, email); user = {uid:email, name:u.name, email}; emit();
+      store.set(LS_SESSION, email); user = {uid:email, name:u.name, email};
+      /* the page holds the previous learner's state in memory, so it starts again with this account's progress */
+      if(unstash(email)) return 'reload';
+      emit();
     },
     async google(){
       await ready; if(!fb) throw localErr('Google sign-in is unavailable right now.');
@@ -6905,8 +6924,10 @@ const Auth = (()=>{
       try{ await fb.auth.sendPasswordResetEmail(fb.A, email); }catch(e){ throw localErr(fbMsg(e)); }
     },
     async logOut(){
-      if(FIREBASE_CONFIG && fb){ await fb.auth.signOut(fb.A); return; }
-      store.set(LS_SESSION, ''); user = null; emit();
+      if(FIREBASE_CONFIG && fb){ await pushProgress(); await fb.auth.signOut(fb.A); clearProgress(); return 'reload'; }
+      if(user) stash(user.email);
+      store.set(LS_SESSION, ''); user = null;
+      return 'reload';
     },
     save: pushProgress,
     progress: progressKeys,
@@ -6960,7 +6981,7 @@ $('#auth-form').addEventListener('submit', async e=>{
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return authError('Please enter a valid email address.');
   if(pw.length < 8) return authError('Your password needs at least 8 characters.');
   const btn = $('#au-submit'); btn.disabled = true; btn.classList.add('busy');
-  try{ authView==='signup' ? await Auth.signUp(name, email, pw) : await Auth.logIn(email, pw); afterAuth(); }
+  try{ const r = authView==='signup' ? await Auth.signUp(name, email, pw) : await Auth.logIn(email, pw); afterAuth(r); }
   catch(err){ authError(err.friendly || 'Something went wrong. Please try again.'); }
   finally{ btn.disabled = false; btn.classList.remove('busy'); }
 });
@@ -6970,12 +6991,17 @@ $('#au-forgot').onclick = async ()=>{
   if(!email) return authError('Type your email above, then press "Forgot password?" again.');
   try{ await Auth.reset(email); const ok = $('#au-ok'); ok.textContent = 'Check your inbox for a link to reset your password.'; ok.hidden = false; }catch(err){ authError(err.friendly); }
 };
-function afterAuth(){
+function afterAuth(r){
   $('#au-pass').value = ''; renderMeter();
   history.replaceState(null,'',location.pathname + location.search);
   setMode(prevMode==='auth' ? 'home' : prevMode);
+  if(r==='reload'){ authReload(`Signed in as ${Auth.user.name}. Your progress is back.`); return; }
   const u = Auth.user; if(u) toast(`Signed in as ${u.name}.`);
 }
+
+/* start the page again after the learner changes, so nothing from the previous learner stays on screen; the message waits in sessionStorage */
+function authReload(msg){ try{ sessionStorage.setItem('lr.flash', msg); }catch(e){} location.reload(); }
+function authFlash(){ let m = null; try{ m = sessionStorage.getItem('lr.flash'); sessionStorage.removeItem('lr.flash'); }catch(e){} if(m) toast(m); }
 
 /* ---------------- account menu in the header ---------------- */
 function renderAcct(){
@@ -6990,7 +7016,7 @@ function renderAcct(){
     const btn = $('#acct-btn'), menu = $('#acct-menu');
     btn.onclick = ev=>{ ev.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); };
     $('#acct-home').onclick = ()=> goHome();
-    $('#acct-out').onclick = async ()=>{ await Auth.logOut(); toast('You are logged out.'); };
+    $('#acct-out').onclick = async ()=>{ const r = await Auth.logOut(); if(r==='reload') authReload('You are logged out. Your progress is saved with your account on this browser.'); else toast('You are logged out.'); };
   }
   bindGo(el);
   const band = $('.cta-band'); if(band) band.hidden = !!u;
@@ -7002,7 +7028,8 @@ bindGo(document);
 Auth.onChange(()=>{ renderAcct(); if(mode==='home') renderHome(); });
 window.addEventListener('popstate', ()=>{
   const m = location.hash.match(/^#\/(login|signup)$/);
-  if(m) openAuth(m[1]); else if(mode==='auth') setMode(prevMode==='auth' ? 'home' : prevMode);
+  /* an address that names a page is opened by the router (16-router.js); only a bare address goes back to where the learner was */
+  if(m) openAuth(m[1]); else if(mode==='auth' && !/^#\/[a-z]/.test(location.hash)) setMode(prevMode==='auth' ? 'home' : prevMode);
 });
 
 /* ---------------- progress to and from a file ----------------
@@ -31666,6 +31693,7 @@ routing = false;
 setTheme(document.documentElement.dataset.theme==='dark' ? 'dark' : 'light');
 renderAcct();
 Auth.init();
+authFlash();
 { const m = startHash.match(/^#\/(login|signup)$/); if(m) openAuth(m[1]); }
 setView(0,false);
 /* open the page the address names, then keep the address tidy */
