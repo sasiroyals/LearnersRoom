@@ -23,7 +23,7 @@ const alSortedUniq = (n, lo, hi)=>{ const s = new Set(); while(s.size < n) s.add
 /* ---------- pictures ---------- */
 function alCells(a, o={}){
   const cls = o.cls || {}, ptr = o.ptr || {}, f = o.fmt || String;
-  return `<div class="al-cells${o.small ? ' sm' : ''}" role="img" aria-label="${esc(o.label || 'List: ' + a.map(f).join(', '))}">` + a.map((v, i)=>
+  return `<div class="al-cells${o.small ? ' sm' : ''}" style="--n:${a.length}" role="img" aria-label="${esc(o.label || 'List: ' + a.map(f).join(', '))}">` + a.map((v, i)=>
     `<div class="al-cell ${cls[i] || ''}"${o.keys ? ` data-k="${o.keys[i]}"` : ''}><span class="al-v">${esc(f(v))}</span><span class="al-i">${o.noIdx ? '' : i}</span><span class="al-p">${(ptr[i] || []).map(p=>`<i>${esc(p)}</i>`).join('')}</span></div>`).join('') + `</div>`;
 }
 const alAdd = (o, i, c)=>{ o[i] = o[i] ? o[i] + ' ' + c : c; };

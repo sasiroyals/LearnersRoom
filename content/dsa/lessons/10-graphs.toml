@@ -3,6 +3,7 @@ module = "graphs"
 [[lesson]]
 id = "graph-bfs"
 title = "Breadth-first search"
+analogy = "ripples in a pond. Everyone one introduction away is reached first, then everyone two away, ring by ring."
 level = "Intermediate"
 needs = ["stack", "tree"]
 sims = ["graph-bfs"]

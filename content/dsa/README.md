@@ -47,13 +47,16 @@ bound" both open the `bounds` lesson). Every lesson must appear at least once.
 
 ## A lesson
 
-Each lesson walks the same journey, one chapter each:
-**Problem → Idea → Watch → Cost → Check → Summary**.
+A lesson page has three columns (see `docs/dsa-visual-lessons/README.md`): the guide on the left (the analogy, a
+card that follows the current step, then **Story → Cost → Test yourself → Takeaways**), the live simulation in the
+centre, and the code with variables, counters and complexity on the right (collapsible). The simulation never stops
+by itself; questions are optional. A lesson counts as watched when its simulation reaches the last step.
 
 ```toml
 [[lesson]]
 id = "binary-search"
 title = "Binary search"
+analogy = "guessing a number between 1 and 100 …"  # shown as "Think of it as …" under the title
 level = "Beginner"            # Beginner | Intermediate | Advanced
 needs = ["linear-search"]     # lesson ids; [] for none
 sims = ["binary-search"]      # simulation ids (or a lab id such as "bigo-lab");
@@ -70,7 +73,8 @@ lt = "Why this line is right."
 [lesson.pitfall]              # the common mistake on that line
 right = "lo = mid can loop for ever."
 
-[[lesson.predict]]            # pause and ask before a step
+[[lesson.predict]]            # an optional question in "Test yourself": the learner opens it, the simulation
+                              # jumps to a step with this tag, and the answer is what the next step really does
 at = "lt"                     # the tag of the step that triggers it
 opts = [{label = "Keep the right half", tags = ["right"]},
         {label = "Keep the left half", tags = ["left"]}]

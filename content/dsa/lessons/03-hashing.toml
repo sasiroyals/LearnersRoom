@@ -3,6 +3,7 @@ module = "hashing"
 [[lesson]]
 id = "hash-table"
 title = "Inside a hash table"
+analogy = "a wall of numbered pigeonholes. A small rule turns each ID into a pigeonhole number, so you walk straight to one hole instead of searching the whole wall."
 level = "Beginner"
 needs = ["array-max"]
 sims = ["hash-table"]
@@ -47,6 +48,7 @@ related = ["Design a hash map", "Design a hash set", "Two sum"]
 [[lesson]]
 id = "two-sum"
 title = "Hash maps: complement lookup"
+analogy = "a guest list at a party. For each new guest you ask whether the partner they need has already arrived, and the list answers at once."
 level = "Beginner"
 needs = ["hash-table"]
 sims = ["two-sum"]
@@ -92,6 +94,7 @@ related = ["Two sum", "Pairs with a given difference", "Count pairs that sum to 
 [[lesson]]
 id = "has-dup"
 title = "Hash sets"
+analogy = "a cloakroom that refuses a second coat with the same ticket number. Checking the rack for a ticket takes one glance."
 level = "Beginner"
 needs = ["hash-table"]
 sims = ["has-dup"]
@@ -134,6 +137,7 @@ related = ["Contains duplicate", "Intersection of two arrays", "Longest consecut
 [[lesson]]
 id = "freq-count"
 title = "Frequency counting"
+analogy = "a row of tally jars, one per letter. Each letter drops a marble in its jar, and at the end you look for the fullest jar."
 level = "Beginner"
 needs = ["hash-table"]
 sims = ["freq-count"]
