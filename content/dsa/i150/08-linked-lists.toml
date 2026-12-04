@@ -48,6 +48,23 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "Copying the values into a list and building a new chain is linear too, but it allocates a second chain of n nodes. Turning each arrow around in place needs only three pointers."
+brute = '''
+def flip_the_chain(head):
+    values = []
+    while head:
+        values.append(head.val)
+        head = head.next
+    new_head = None
+    for v in values:
+        new_head = ListNode(v, new_head)
+    return new_head
+'''
+time_why = ["The loop visits each of the n nodes once.", "Each visit turns one arrow around: three assignments, O(1).", "So O(n)."]
+space_why = ["Only prev, cur and nxt: O(1). The nodes are reused, not copied."]
+
 [[problem]]
 id = "zip-sorted-chains"
 title = "Zip two sorted chains"
@@ -97,6 +114,28 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O((m + n) log(m + n))"
+limit = "Pouring both chains into one list and sorting ignores that each chain is already sorted, so it pays a log factor and builds m + n new nodes."
+brute = '''
+def zip_sorted_chains(a, b):
+    values = []
+    while a:
+        values.append(a.val)
+        a = a.next
+    while b:
+        values.append(b.val)
+        b = b.next
+    values.sort()
+    dummy = tail = ListNode()
+    for v in values:
+        tail.next = ListNode(v)
+        tail = tail.next
+    return dummy.next
+'''
+time_why = ["Each step links the smaller head and moves one chain forward.", "There are m + n nodes, each linked once.", "So O(m + n)."]
+space_why = ["The existing nodes are relinked; only dummy and tail are extra: O(1)."]
+
 [[problem]]
 id = "middle-link"
 title = "The middle link"
@@ -139,6 +178,23 @@ java = '''
         return slow;
     }
 '''
+
+[problem.help]
+brute_time = "O(n), two passes"
+limit = "Counting first and walking again is linear, but it reads the chain twice. A fast pointer moving two steps for each one step of a slow pointer finds the middle in one pass."
+brute = '''
+def middle_link(head):
+    n, cur = 0, head
+    while cur:
+        n += 1
+        cur = cur.next
+    cur = head
+    for _ in range(n // 2):
+        cur = cur.next
+    return cur
+'''
+time_why = ["fast moves two nodes per step, so the loop runs about n/2 times.", "Each step is two assignments: O(1).", "So O(n)."]
+space_why = ["Two pointers, slow and fast: O(1)."]
 
 [[problem]]
 id = "drop-kth-from-end"
@@ -186,6 +242,25 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n), two passes"
+limit = "Counting the length and then walking to the node before the target reads the chain twice. Keeping a lead pointer k + 1 nodes ahead does it in one pass."
+brute = '''
+def drop_kth_from_end(head, k):
+    n, cur = 0, head
+    while cur:
+        n += 1
+        cur = cur.next
+    dummy = ListNode(0, head)
+    cur = dummy
+    for _ in range(n - k):
+        cur = cur.next
+    cur.next = cur.next.next
+    return dummy.next
+'''
+time_why = ["lead moves k + 1 steps, then both pointers move until lead runs off the end.", "Together that is n + 1 steps of lead.", "So O(n)."]
+space_why = ["dummy, lead and follow: O(1)."]
+
 [[problem]]
 id = "dedupe-sorted-chain"
 title = "Remove repeats from a sorted chain"
@@ -230,6 +305,25 @@ java = '''
         return head;
     }
 '''
+
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "Collecting the values and building a new chain works, but stores up to n values and n new nodes. Because the chain is sorted, repeats are always next to each other and can be unlinked in place."
+brute = '''
+def dedupe_sorted_chain(head):
+    values = []
+    while head:
+        if not values or values[-1] != head.val:
+            values.append(head.val)
+        head = head.next
+    dummy = tail = ListNode()
+    for v in values:
+        tail.next = ListNode(v)
+        tail = tail.next
+    return dummy.next
+'''
+time_why = ["Each step either unlinks one repeat or moves cur forward.", "There are n nodes, so at most n steps.", "So O(n)."]
+space_why = ["Only cur: O(1)."]
 
 [[problem]]
 id = "add-digit-chains"
@@ -283,6 +377,32 @@ java = '''
         return dummy.next;
     }
 '''
+
+[problem.help]
+brute_time = "O(max(m, n)), needs big numbers"
+limit = "Python's integers grow as needed, so this works here. In Java a 100-digit number does not fit in a long and the sum overflows. Adding digit by digit with a carry works in every language."
+brute = '''
+def add_digit_chains(a, b):
+    def to_int(node):
+        value, place = 0, 1
+        while node:
+            value += node.val * place
+            place *= 10
+            node = node.next
+        return value
+
+    total = to_int(a) + to_int(b)
+    dummy = tail = ListNode()
+    while True:
+        tail.next = ListNode(total % 10)
+        tail = tail.next
+        total //= 10
+        if total == 0:
+            break
+    return dummy.next
+'''
+time_why = ["Each step reads one digit from each chain and writes one digit of the sum.", "There are max(m, n) steps, plus one if a carry is left.", "So O(max(m, n))."]
+space_why = ["The new chain is the answer, max(m, n) + 1 nodes at most; besides it, carry and total: O(1)."]
 
 [[problem]]
 id = "weave-ends"
@@ -342,6 +462,28 @@ java = '''
         }
     }
 '''
+
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "Putting the nodes in a list lets you relink them by index, which is easy, but the list holds all n nodes. Splitting, reversing the second half and weaving needs only a few pointers."
+brute = '''
+def weave_ends(head):
+    nodes = []
+    while head:
+        nodes.append(head)
+        head = head.next
+    i, j = 0, len(nodes) - 1
+    while i < j:
+        nodes[i].next = nodes[j]
+        i += 1
+        if i == j:
+            break
+        nodes[j].next = nodes[i]
+        j -= 1
+    nodes[i].next = None
+'''
+time_why = ["Finding the middle walks about n/2 steps.", "Reversing the second half and weaving the halves each touch about n/2 nodes.", "Three passes over half the chain: O(n)."]
+space_why = ["Only a handful of pointers: O(1)."]
 
 [[problem]]
 id = "turn-the-chain"
@@ -404,6 +546,26 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n·k)"
+limit = "Each single turn walks to the end to move the last node to the front: n steps. Doing it k times, with k up to 2 × 10⁹, never finishes. k mod n turns give the same result."
+brute = '''
+def turn_the_chain(head, k):
+    if not head or not head.next:
+        return head
+    for _ in range(k):
+        before = head
+        while before.next.next:
+            before = before.next
+        last = before.next
+        before.next = None
+        last.next = head
+        head = last
+    return head
+'''
+time_why = ["Finding the length and the tail walks n nodes.", "Finding the new tail walks n − k − 1 more.", "Both are at most n: O(n)."]
+space_why = ["n, tail, new_tail and new_head: O(1)."]
+
 [[problem]]
 id = "split-around-x"
 title = "Split around a value"
@@ -458,6 +620,27 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "Copying the values into two lists and building a new chain is linear, but allocates n new nodes. Relinking the existing nodes onto two chains does the same with two pointers."
+brute = '''
+def split_around_x(head, x):
+    small, big = [], []
+    while head:
+        if head.val < x:
+            small.append(head.val)
+        else:
+            big.append(head.val)
+        head = head.next
+    dummy = tail = ListNode()
+    for v in small + big:
+        tail.next = ListNode(v)
+        tail = tail.next
+    return dummy.next
+'''
+time_why = ["The loop visits each of the n nodes once.", "Each visit links the node onto one of two chains: O(1).", "So O(n)."]
+space_why = ["Two dummy heads and two tails: O(1). The nodes themselves are reused."]
+
 [[problem]]
 id = "flip-a-section"
 title = "Flip a section of the chain"
@@ -510,6 +693,28 @@ java = '''
         return dummy.next;
     }
 '''
+
+[problem.help]
+brute_time = "O(n) time, O(right − left) memory"
+limit = "Copying the section's values out, reversing them and writing them back is linear, but stores the section and walks it twice. Moving nodes to the front of the section one by one does it in one pass."
+brute = '''
+def flip_a_section(head, left, right):
+    values, cur, pos = [], head, 1
+    while cur:
+        if left <= pos <= right:
+            values.append(cur.val)
+        cur = cur.next
+        pos += 1
+    cur, pos = head, 1
+    while cur:
+        if left <= pos <= right:
+            cur.val = values.pop()
+        cur = cur.next
+        pos += 1
+    return head
+'''
+time_why = ["Walking to the node before the section takes left − 1 steps.", "Each of the right − left moves is four pointer changes: O(1).", "Both are at most n: O(n)."]
+space_why = ["dummy, before, first and move: O(1)."]
 
 [[problem]]
 id = "recent-cache"
@@ -599,3 +804,36 @@ class RecentCache {
     }
 }
 '''
+
+[problem.help]
+brute_time = "O(n) per put"
+limit = "Each key keeps the time it was last used, so get is O(1), but evicting means scanning all keys for the oldest time. With capacity c, a stream of puts costs c reads each."
+brute = '''
+class RecentCache:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.values = {}
+        self.used = {}
+        self.clock = 0
+
+    def get(self, key):
+        if key not in self.values:
+            return -1
+        self.clock += 1
+        self.used[key] = self.clock
+        return self.values[key]
+
+    def put(self, key, value):
+        self.clock += 1
+        self.values[key] = value
+        self.used[key] = self.clock
+        if len(self.values) > self.capacity:
+            oldest = None
+            for k in self.used:
+                if oldest is None or self.used[k] < self.used[oldest]:
+                    oldest = k
+            del self.values[oldest]
+            del self.used[oldest]
+'''
+time_why = ["An OrderedDict is a hash map plus a doubly linked list of its keys.", "Looking up a key, moving it to the end, and removing the first key are each O(1).", "So get and put are O(1)."]
+space_why = ["At most capacity keys are stored, each with one list link: O(capacity)."]

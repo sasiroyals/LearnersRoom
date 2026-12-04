@@ -58,6 +58,24 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n · 2ⁿ)"
+limit = "Counting from 0 to 2ⁿ − 1 and reading each number's bits as choices is just as fast: there are 2ⁿ selections and each takes up to n steps to write. It is a different view of the same tree of choices."
+brute = '''
+def all_selections(nums):
+    n = len(nums)
+    out = []
+    for mask in range(1 << n):
+        pick = []
+        for i in range(n):
+            if mask >> i & 1:
+                pick.append(nums[i])
+        out.append(pick)
+    return out
+'''
+time_why = ["Each number is either taken or skipped, so there are 2ⁿ leaves in the tree of choices.", "Copying the path at each leaf takes up to n steps.", "2ⁿ × n = O(n · 2ⁿ)."]
+space_why = ["The call stack and the path are at most n deep: O(n), besides the answer, which holds 2ⁿ lists."]
+
 [[problem]]
 id = "all-orderings"
 title = "Every ordering"
@@ -122,6 +140,24 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n · nⁿ)"
+limit = "Generating every sequence of n picks, repeats allowed, makes nⁿ sequences and throws most away: 256 sequences for n = 4 to keep 24, and 16.7 million for n = 8 to keep 40,320."
+brute = '''
+from itertools import product
+
+
+def all_orderings(nums):
+    n = len(nums)
+    out = []
+    for picks in product(range(n), repeat=n):
+        if len(set(picks)) == n:
+            out.append([nums[i] for i in picks])
+    return out
+'''
+time_why = ["The first level has n choices, the next n − 1, and so on: n! complete orderings.", "Copying each ordering takes n steps.", "n! × n = O(n · n!)."]
+space_why = ["path, used and the call stack are n long: O(n), besides the n! answers."]
+
 [[problem]]
 id = "coin-combos"
 title = "Coin combinations for an amount"
@@ -184,6 +220,27 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "much more than the answer"
+limit = "Building every ordered sequence of coins visits 2 + 2 + 3 and 2 + 3 + 2 and 3 + 2 + 2 separately, then has to sort and remove the repeats. Allowing only coins from the current one onward builds each combination once."
+brute = '''
+def coin_combos(coins, amount):
+    found = set()
+
+    def go(path, left):
+        if left == 0:
+            found.add(tuple(sorted(path)))
+            return
+        for c in coins:
+            if c <= left:
+                go(path + [c], left - c)
+
+    go([], amount)
+    return [list(t) for t in sorted(found)]
+'''
+time_why = ["Each branch only uses coins from position start onward, so each combination is built once.", "Sorting the coins lets a branch stop as soon as a coin is too big.", "The work grows with the number of combinations and their length, which is exponential in the amount in the worst case."]
+space_why = ["The path and the call stack are at most amount / smallest coin long."]
+
 [[problem]]
 id = "keypad-words"
 title = "Words from a phone keypad"
@@ -245,6 +302,25 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(4ⁿ · n)"
+limit = "Nested loops, one per digit, only work when the number of digits is known while writing the code. itertools.product is the general form of those loops; recursion builds the same combinations without the library."
+brute = '''
+from itertools import product
+
+
+def keypad_words(digits):
+    if not digits:
+        return []
+    keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl", "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+    out = []
+    for letters in product(*[keys[d] for d in digits]):
+        out.append("".join(letters))
+    return out
+'''
+time_why = ["Each digit has 3 or 4 letters, so there are at most 4ⁿ words.", "Each word takes n steps to build.", "4ⁿ × n = O(4ⁿ · n)."]
+space_why = ["The call stack is n deep and the current text is n letters: O(n), besides the answer."]
+
 [[problem]]
 id = "balanced-brackets"
 title = "Every balanced bracket text"
@@ -299,6 +375,28 @@ java = '''
         if (close < open) go(n, text + ")", open, close + 1, out);
     }
 '''
+
+[problem.help]
+brute_time = "O(2^(2n) · n)"
+limit = "There are 2^(2n) texts of length 2n, and only a tiny share are balanced: 1,024 texts for n = 5 to keep 42, and about 10¹² texts for n = 20."
+brute = '''
+from itertools import product
+
+
+def balanced_brackets(n):
+    out = []
+    for chars in product("()", repeat=2 * n):
+        depth = 0
+        for c in chars:
+            depth += 1 if c == "(" else -1
+            if depth < 0:
+                break
+        if depth == 0:
+            out.append("".join(chars))
+    return out
+'''
+time_why = ["A bracket is only added while the text can still become balanced, so every branch ends in a valid answer.", "There are Catalan(n) answers, about 4ⁿ / (n^1.5 · √π).", "Each takes 2n steps to build: O(Catalan(n) · n)."]
+space_why = ["The call stack and the text are at most 2n long: O(n)."]
 
 [[problem]]
 id = "peaceful-queens"
@@ -363,6 +461,25 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n! · n)"
+limit = "Putting n queens on any of the n² squares is C(64, 8) ≈ 4.4 billion boards for n = 8. Even allowing only one queen per row and column, checking all n! orders takes 40,320 boards, while backtracking stops each bad board at its first clash."
+brute = '''
+from itertools import permutations
+from operator import add, sub
+
+
+def peaceful_queens(n):
+    count = 0
+    rows = range(n)
+    for cols in permutations(rows):
+        if len(set(map(sub, rows, cols))) == n and len(set(map(add, rows, cols))) == n:
+            count += 1
+    return count
+'''
+time_why = ["Row r has at most n − r safe columns, so the tree of placements has at most n! leaves.", "Clashes cut most branches early, so the real count is far below n!.", "Each step checks three sets: O(1). Roughly O(n!)."]
+space_why = ["Three sets of at most n entries and a call stack n deep: O(n)."]
+
 [[problem]]
 id = "trace-a-word"
 title = "Trace a word in the grid"
@@ -420,6 +537,33 @@ java = '''
         return ok;
     }
 '''
+
+[problem.help]
+brute_time = "O(cells · 4 · 3^(L−1)), without stopping early"
+limit = "Listing every path of the word's length and comparing it afterwards follows every wrong turn to its full length. Checking each letter as the path grows stops a wrong path at its first wrong letter."
+brute = '''
+def trace_a_word(board, word):
+    rows, cols, L = len(board), len(board[0]), len(word)
+    found = False
+
+    def walk(r, c, text, seen):
+        nonlocal found
+        text += board[r][c]
+        if len(text) == L:
+            if text == word:
+                found = True
+            return
+        for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= y < rows and 0 <= x < cols and (y, x) not in seen:
+                walk(y, x, text, seen | {(y, x)})
+
+    for r in range(rows):
+        for c in range(cols):
+            walk(r, c, "", {(r, c)})
+    return found
+'''
+time_why = ["A walk can start from each cell.", "The first step has 4 directions and each later step at most 3, for L steps.", "So O(cells · 4 · 3^(L−1)) in the worst case; most walks stop at the first wrong letter."]
+space_why = ["The call stack is at most L deep: O(L). The board itself marks the path."]
 
 [[problem]]
 id = "mirror-pieces"
@@ -482,3 +626,24 @@ java = '''
         }
     }
 '''
+
+[problem.help]
+brute_time = "O(n · 2ⁿ)"
+limit = "Trying all 2^(n−1) ways to cut and then checking every piece works for short texts, but it builds and checks splits whose first piece is already not a palindrome."
+brute = '''
+def mirror_pieces(s):
+    n = len(s)
+    out = []
+    for mask in range(1 << (n - 1)):
+        pieces, start = [], 0
+        for i in range(n - 1):
+            if mask >> i & 1:
+                pieces.append(s[start:i + 1])
+                start = i + 1
+        pieces.append(s[start:])
+        if all(p == p[::-1] for p in pieces):
+            out.append(pieces)
+    return out
+'''
+time_why = ["There are n − 1 places to cut, so at most 2^(n−1) ways to split.", "Each split takes up to n steps to check and copy.", "So O(n · 2ⁿ) in the worst case, as with \"aaaa…\" where every split works."]
+space_why = ["The path and the call stack are at most n deep: O(n), besides the answer."]

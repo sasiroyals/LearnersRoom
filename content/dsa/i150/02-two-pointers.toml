@@ -52,6 +52,20 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "It checks every pair (i, j) with i < j: n(n − 1)/2 sums. It never uses the fact that the prices are sorted, which is exactly the clue that lets one pass do it."
+brute = '''
+def pair_in_sorted(prices, budget):
+    for i in range(len(prices)):
+        for j in range(i + 1, len(prices)):
+            if prices[i] + prices[j] == budget:
+                return [i, j]
+    return []
+'''
+time_why = ["Each step moves i right or j left, and they never move back.", "They start n − 1 apart and stop when they meet: at most n − 1 steps.", "Each step is one sum and one comparison: O(1). So O(n)."]
+space_why = ["Two indexes and one sum: O(1)."]
+
 [[problem]]
 id = "hidden-in-order"
 title = "Hidden in order"
@@ -92,6 +106,25 @@ java = '''
         return i == shortText.length();
     }
 '''
+
+[problem.help]
+brute_time = "exponential in the worst case"
+limit = "At every letter of the long text it may try both keeping it and skipping it, so the number of paths grows like the number of ways to choose letters: C(n, m), which explodes for long texts."
+brute = '''
+def hidden_in_order(short_text, long_text):
+    def can(i, j):
+        if i == len(short_text):
+            return True
+        if j == len(long_text):
+            return False
+        if short_text[i] == long_text[j] and can(i + 1, j + 1):
+            return True
+        return can(i, j + 1)
+
+    return can(0, 0)
+'''
+time_why = ["The loop reads each letter of the long text once.", "Each letter is one comparison and maybe one step of i: O(1).", "So O(len(long))."]
+space_why = ["One index i into the short text: O(1)."]
 
 [[problem]]
 id = "three-to-zero"
@@ -165,6 +198,24 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n³)"
+limit = "Every triple i < j < k is tried: n(n − 1)(n − 2)/6 of them, about 1.3 billion for 2,000 numbers. A set removes repeated triples, but only after the work is done."
+brute = '''
+def three_to_zero(nums):
+    nums = sorted(nums)
+    found = set()
+    n = len(nums)
+    for i in range(n):
+        for j in range(i + 1, n):
+            for k in range(j + 1, n):
+                if nums[i] + nums[j] + nums[k] == 0:
+                    found.add((nums[i], nums[j], nums[k]))
+    return [list(t) for t in sorted(found)]
+'''
+time_why = ["Sorting takes O(n log n).", "For each of the n choices of i, lo and hi close in on each other: at most n steps.", "n × n = O(n²), which outweighs the sort."]
+space_why = ["Sorting makes a copy of n numbers; the answer list is what is asked for.", "Besides those, only i, lo, hi and s: O(1)."]
+
 [[problem]]
 id = "widest-tank"
 title = "The widest tank"
@@ -211,6 +262,20 @@ java = '''
         return best;
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Every pair of boards is measured: n(n − 1)/2 pairs. For 10⁵ boards that is 5 billion areas."
+brute = '''
+def widest_tank(heights):
+    best = 0
+    for i in range(len(heights)):
+        for j in range(i + 1, len(heights)):
+            best = max(best, (j - i) * min(heights[i], heights[j]))
+    return best
+'''
+time_why = ["Each step moves the shorter board inward by one.", "The two ends start n − 1 apart, so there are n − 1 steps.", "Each step is one area and one comparison: O(1). So O(n)."]
+space_why = ["i, j and best: O(1)."]
 
 [[problem]]
 id = "three-colour-sort"
@@ -262,6 +327,23 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n), two passes"
+limit = "Counting then rewriting is linear too, but it reads the list twice. The one-pass version sorts as it reads, which matters when the data can only be read once."
+brute = '''
+def three_colour_sort(nums):
+    counts = [0, 0, 0]
+    for x in nums:
+        counts[x] += 1
+    i = 0
+    for colour in range(3):
+        for _ in range(counts[colour]):
+            nums[i] = colour
+            i += 1
+'''
+time_why = ["Every step either moves mid right or moves high left.", "mid starts at 0 and high at n − 1, and the loop stops when they cross: at most n steps.", "Each step is one comparison and at most one swap: O(n)."]
+space_why = ["Three indexes, low, mid and high: O(1)."]
+
 [[problem]]
 id = "squares-sorted"
 title = "Squares, still sorted"
@@ -312,6 +394,20 @@ java = '''
         return out;
     }
 '''
+
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Sorting the squares costs n log n and ignores that the input is already sorted. The largest square is always at one of the two ends, so one pass from both ends is enough."
+brute = '''
+def squares_sorted(nums):
+    out = []
+    for x in nums:
+        out.append(x * x)
+    out.sort()
+    return out
+'''
+time_why = ["The loop fills the n slots of out from the back, one per step.", "Each step compares two absolute values and moves one pointer: O(1).", "n × O(1) = O(n)."]
+space_why = ["The answer list is n long and is what the problem asks for; besides it, i, j and w: O(1)."]
 
 [[problem]]
 id = "swap-vowels"
@@ -366,6 +462,27 @@ java = '''
         return new String(c);
     }
 '''
+
+[problem.help]
+brute_time = "O(n), two passes"
+limit = "This is linear as well, but it reads the string twice and stores every vowel in an extra list. Two pointers swap the vowels as they meet in the middle."
+brute = '''
+def swap_vowels(s):
+    vowels = set("aeiouAEIOU")
+    found = []
+    for c in s:
+        if c in vowels:
+            found.append(c)
+    out = []
+    for c in s:
+        if c in vowels:
+            out.append(found.pop())
+        else:
+            out.append(c)
+    return "".join(out)
+'''
+time_why = ["Each step moves i right, j left, or both.", "They start n − 1 apart and stop when they meet: at most n steps.", "Turning the list back into a string is one more O(n) pass. O(n) in total."]
+space_why = ["Python strings cannot be changed, so the list of n characters is needed: O(n)."]
 
 [[problem]]
 id = "closest-three"
@@ -426,3 +543,21 @@ java = '''
         return best;
     }
 '''
+
+[problem.help]
+brute_time = "O(n³)"
+limit = "Every triple is summed: n(n − 1)(n − 2)/6 of them. For 500 numbers that is about 20 million sums, and it grows with the cube of n."
+brute = '''
+def closest_three(nums, target):
+    n = len(nums)
+    best = nums[0] + nums[1] + nums[2]
+    for i in range(n):
+        for j in range(i + 1, n):
+            for k in range(j + 1, n):
+                s = nums[i] + nums[j] + nums[k]
+                if abs(s - target) < abs(best - target):
+                    best = s
+    return best
+'''
+time_why = ["Sorting takes O(n log n).", "For each of the n values of i, lo and hi meet after at most n steps.", "n × n = O(n²), which outweighs the sort."]
+space_why = ["Sorting makes a copy of the n numbers; besides it, i, lo, hi and best: O(1)."]

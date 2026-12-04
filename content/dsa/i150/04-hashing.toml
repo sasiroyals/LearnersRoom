@@ -48,6 +48,20 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "Every pair (i, j) is added up: n(n − 1)/2 sums, about 5 × 10⁹ for 10⁵ prices. The prices are not sorted here, so the two-pointer trick does not apply without losing the indexes."
+brute = '''
+def pair_for_target(prices, target):
+    for i in range(len(prices)):
+        for j in range(i + 1, len(prices)):
+            if prices[i] + prices[j] == target:
+                return [i, j]
+    return []
+'''
+time_why = ["The loop visits each of the n prices once.", "Looking up target − p in a dictionary and storing p are both O(1) on average.", "n × O(1) = O(n) expected."]
+space_why = ["The dictionary may hold every price before the pair is found: O(n)."]
+
 [[problem]]
 id = "repeat-within-k"
 title = "A repeat close by"
@@ -92,6 +106,20 @@ java = '''
         return false;
     }
 '''
+
+[problem.help]
+brute_time = "O(n·k)"
+limit = "Each value is compared with up to k values before it. When k is close to n that is about n² comparisons, and most of them repeat comparisons the previous value already made."
+brute = '''
+def repeat_within_k(nums, k):
+    for i in range(len(nums)):
+        for j in range(max(0, i - k), i):
+            if nums[j] == nums[i]:
+                return True
+    return False
+'''
+time_why = ["One pass over the n values.", "Each value is one dictionary lookup and one store: O(1) on average.", "So O(n)."]
+space_why = ["The dictionary keeps the last index of every different value: up to n entries, O(n)."]
 
 [[problem]]
 id = "same-letters"
@@ -139,6 +167,16 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Sorting both words works, but sorting costs n log n. With only 26 possible letters, counting them is enough and takes one pass."
+brute = '''
+def same_letters(a, b):
+    return sorted(a) == sorted(b)
+'''
+time_why = ["One pass over the n letter pairs, each changing two counts: O(n).", "The final check reads the 26 counts once.", "O(n) + O(26) = O(n)."]
+space_why = ["One list of 26 counts, whatever the length of the words: O(26)."]
+
 [[problem]]
 id = "group-by-letters"
 title = "Group words by their letters"
@@ -181,6 +219,24 @@ java = '''
         return new ArrayList<>(groups.values());
     }
 '''
+
+[problem.help]
+brute_time = "O(n² · L log L)"
+limit = "Each word is compared with the first word of every group so far, and each comparison sorts two words. With n words of length L in many groups that is about n² sorted comparisons."
+brute = '''
+def group_by_letters(words):
+    groups = []
+    for w in words:
+        for g in groups:
+            if sorted(g[0]) == sorted(w):
+                g.append(w)
+                break
+        else:
+            groups.append([w])
+    return groups
+'''
+time_why = ["Each of the n words is sorted once: O(L log L) for a word of length L.", "Looking up its key in the dictionary is O(L) on average, to hash L letters.", "n × O(L log L) = O(n · L log L)."]
+space_why = ["The dictionary stores every word once and one key per group: O(n · L)."]
 
 [[problem]]
 id = "cut-out-letters"
@@ -226,6 +282,24 @@ java = '''
         return true;
     }
 '''
+
+[problem.help]
+brute_time = "O(n·m)"
+limit = "For each letter of the note it searches the magazine from the start and crosses the letter out. Each search can read all m letters, so n letters cost up to n × m steps."
+brute = '''
+def cut_out_letters(note, magazine):
+    left = list(magazine)
+    for c in note:
+        for i in range(len(left)):
+            if left[i] == c:
+                left[i] = None
+                break
+        else:
+            return False
+    return True
+'''
+time_why = ["Counting the magazine reads its m letters once.", "Spending the note reads its n letters once, each one dictionary update.", "O(n + m)."]
+space_why = ["The counts hold at most one entry per different letter, 26 for lowercase text: O(26)."]
 
 [[problem]]
 id = "letter-code"
@@ -273,6 +347,20 @@ java = '''
         return true;
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Trying every mapping of letters is exponential. A simpler correct check compares every pair of positions: two letters of a match exactly when the letters of b match. That is n(n − 1)/2 comparisons."
+brute = '''
+def letter_code(a, b):
+    for i in range(len(a)):
+        for j in range(i + 1, len(a)):
+            if (a[i] == a[j]) != (b[i] == b[j]):
+                return False
+    return True
+'''
+time_why = ["One pass over the n letter pairs.", "Each pair is two dictionary lookups and two stores: O(1).", "So O(n)."]
+space_why = ["Each dictionary holds at most one entry per different letter: O(alphabet)."]
 
 [[problem]]
 id = "pattern-words"
@@ -328,6 +416,23 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "Trying every assignment of words to letters is exponential. Comparing every pair of positions is correct but costs n(n − 1)/2 comparisons, each comparing two words."
+brute = '''
+def pattern_words(pattern, sentence):
+    words = sentence.split()
+    if len(words) != len(pattern):
+        return False
+    for i in range(len(words)):
+        for j in range(i + 1, len(words)):
+            if (pattern[i] == pattern[j]) != (words[i] == words[j]):
+                return False
+    return True
+'''
+time_why = ["Splitting the sentence reads it once.", "One pass over the n letter and word pairs, each two lookups and two stores: O(1) on average.", "So O(n), counting word length as part of the input."]
+space_why = ["The list of words and the two dictionaries each hold up to n entries: O(n)."]
+
 [[problem]]
 id = "longest-streak"
 title = "The longest streak of numbers"
@@ -380,6 +485,23 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "From every number it counts upward, even from numbers in the middle of a streak it already counted. A streak of length n is walked from each of its n numbers: n + (n − 1) + … + 1 steps."
+brute = '''
+def longest_streak(nums):
+    s = set(nums)
+    best = 0
+    for x in nums:
+        y = x
+        while y + 1 in s:
+            y += 1
+        best = max(best, y - x + 1)
+    return best
+'''
+time_why = ["Building the set reads the n numbers once.", "A streak is only walked from its first number (x − 1 not in the set), so each number is stepped over once in total.", "n + n = O(n) expected."]
+space_why = ["The set holds up to n numbers: O(n)."]
+
 [[problem]]
 id = "stretches-summing-to"
 title = "Stretches that add up to k"
@@ -428,3 +550,20 @@ java = '''
         return count;
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Every start is extended to the end with a running sum: n(n + 1)/2 sums. A sliding window does not work because negative numbers can bring a sum back down."
+brute = '''
+def stretches_summing_to(nums, k):
+    count = 0
+    for start in range(len(nums)):
+        total = 0
+        for end in range(start, len(nums)):
+            total += nums[end]
+            if total == k:
+                count += 1
+    return count
+'''
+time_why = ["One pass over the n numbers.", "Each number is one addition, one dictionary lookup and one store: O(1) on average.", "So O(n)."]
+space_why = ["The dictionary holds up to one entry per different running total: O(n)."]

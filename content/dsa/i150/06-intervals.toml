@@ -49,6 +49,30 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n³) in the worst case"
+limit = "It looks for any two bookings that overlap, joins them, and starts looking again. Each join can cost a scan of all n² pairs, and there can be n − 1 joins."
+brute = '''
+def join_bookings(bookings):
+    items = [b[:] for b in bookings]
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                a, b = items[i], items[j]
+                if a[0] <= b[1] and b[0] <= a[1]:
+                    items[i] = [min(a[0], b[0]), max(a[1], b[1])]
+                    items.pop(j)
+                    changed = True
+                    break
+            if changed:
+                break
+    return sorted(items)
+'''
+time_why = ["Sorting the n bookings by start takes O(n log n).", "One pass then joins each booking to the last one or starts a new one: O(1) each, O(n) in total.", "O(n log n) + O(n) = O(n log n)."]
+space_why = ["sorted makes a copy of the n bookings, and the answer can hold n bookings: O(n)."]
+
 [[problem]]
 id = "add-a-booking"
 title = "Add a booking to the calendar"
@@ -100,6 +124,22 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Adding the booking and merging everything again sorts the list, though it was already sorted. The sort costs n log n where a single pass is enough."
+brute = '''
+def add_a_booking(bookings, add):
+    out = []
+    for s, e in sorted(bookings + [add]):
+        if out and s <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], e)
+        else:
+            out.append([s, e])
+    return out
+'''
+time_why = ["The first loop copies the bookings that end before the new one starts.", "The second loop absorbs the bookings that overlap it; extend copies the rest.", "Each booking is handled once: O(n)."]
+space_why = ["The answer list holds up to n + 1 bookings: O(n)."]
+
 [[problem]]
 id = "fewest-cancellations"
 title = "Fewest cancellations"
@@ -142,6 +182,24 @@ java = '''
         return m.length - kept;
     }
 '''
+
+[problem.help]
+brute_time = "O(2ⁿ · n)"
+limit = "Every subset of meetings is checked for clashes: 2ⁿ subsets, each checked in O(n). Twenty meetings already make a million subsets, and the rules allow 10⁵."
+brute = '''
+def fewest_cancellations(meetings):
+    n = len(meetings)
+    order = sorted(meetings)
+    best = 0
+    for mask in range(1 << n):
+        kept = [order[i] for i in range(n) if mask >> i & 1]
+        ok = all(kept[i][1] <= kept[i + 1][0] for i in range(len(kept) - 1))
+        if ok and len(kept) > best:
+            best = len(kept)
+    return n - best
+'''
+time_why = ["Sorting the n meetings by end time takes O(n log n).", "One pass keeps or drops each meeting in O(1).", "O(n log n) + O(n) = O(n log n)."]
+space_why = ["sorted makes a copy; besides it, kept and end: O(1)."]
 
 [[problem]]
 id = "rooms-needed"
@@ -195,6 +253,25 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n · time span)"
+limit = "It walks every moment from the first start to the last end and counts the meetings running at that moment. The work depends on how long the day is, not on n: meetings at time 0 and 10⁶ cost a million checks each."
+brute = '''
+def rooms_needed(meetings):
+    first = min(m[0] for m in meetings)
+    last = max(m[1] for m in meetings)
+    best = 0
+    for t in range(first, last):
+        busy = 0
+        for s, e in meetings:
+            if s <= t < e:
+                busy += 1
+        best = max(best, busy)
+    return best
+'''
+time_why = ["Sorting the starts and the ends takes O(n log n).", "The loop moves through the n starts once, and j moves through the n ends once in total.", "O(n log n) + O(n) = O(n log n)."]
+space_why = ["The two sorted lists hold n numbers each: O(n)."]
+
 [[problem]]
 id = "summarise-runs"
 title = "Summarise the runs"
@@ -243,3 +320,23 @@ java = '''
         return out;
     }
 '''
+
+[problem.help]
+brute_time = "O(largest − smallest)"
+limit = "It walks every whole number from the smallest to the largest and checks if it is present. With nums = [0, 1000000000] that is a billion checks for two numbers."
+brute = '''
+def summarise_runs(nums):
+    if not nums:
+        return []
+    present = set(nums)
+    out, start = [], None
+    for x in range(nums[0], nums[-1] + 2):
+        if x in present and start is None:
+            start = x
+        elif x not in present and start is not None:
+            out.append(str(start) if start == x - 1 else f"{start}->{x - 1}")
+            start = None
+    return out
+'''
+time_why = ["j moves forward through the list, and i jumps straight past each run.", "So every number is visited once.", "n × O(1) = O(n)."]
+space_why = ["Only i and j besides the answer list: O(1)."]

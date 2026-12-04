@@ -183,6 +183,7 @@ function ivRenderProblem(){
         </section>
         <section class="ix-res" id="ix-res" aria-live="polite"></section>
         <section class="iw-host" id="iw-host" aria-label="Watch the code run" hidden></section>
+        <section class="ih-host" id="ih-host" aria-label="Help me understand" hidden></section>
       </main>
     </div></div>`;
   const on = (s, f)=>{ const b = box.querySelector(s); if(b) b.onclick = f; };

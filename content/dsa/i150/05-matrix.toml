@@ -62,6 +62,28 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(rows × cols), extra grid"
+limit = "Walking and turning at walls is also linear, but it needs a second grid of the same size to remember which cells were visited. Shrinking four boundaries does the same with four numbers."
+brute = '''
+def spiral_read(grid):
+    rows, cols = len(grid), len(grid[0])
+    seen = [[False] * cols for _ in range(rows)]
+    moves = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+    out, r, c, d = [], 0, 0, 0
+    for _ in range(rows * cols):
+        out.append(grid[r][c])
+        seen[r][c] = True
+        nr, nc = r + moves[d][0], c + moves[d][1]
+        if not (0 <= nr < rows and 0 <= nc < cols) or seen[nr][nc]:
+            d = (d + 1) % 4
+            nr, nc = r + moves[d][0], c + moves[d][1]
+        r, c = nr, nc
+    return out
+'''
+time_why = ["Each lap reads the outer ring of what is left, then moves the four boundaries inward.", "Every cell belongs to exactly one ring, so it is appended once.", "rows × cols appends of O(1) each: O(rows × cols)."]
+space_why = ["Four boundary numbers: O(1). The out list is the answer itself."]
+
 [[problem]]
 id = "turn-the-picture"
 title = "Turn the picture"
@@ -103,6 +125,23 @@ java = '''
             for (int a = 0, b = n - 1; a < b; a++, b--) { int t = row[a]; row[a] = row[b]; row[b] = t; }
     }
 '''
+
+[problem.help]
+brute_time = "O(n²), extra grid"
+limit = "Building a turned copy takes the same time, but needs a second n × n grid. The problem asks to turn the picture in place: a transpose and then reversing each row gives the same result."
+brute = '''
+def turn_the_picture(grid):
+    n = len(grid)
+    turned = [[0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            turned[j][n - 1 - i] = grid[i][j]
+    for i in range(n):
+        for j in range(n):
+            grid[i][j] = turned[i][j]
+'''
+time_why = ["The transpose swaps each pair above the diagonal once: n(n − 1)/2 swaps.", "Reversing n rows of n cells swaps n²/2 pairs.", "Both are O(n²), so O(n²)."]
+space_why = ["Swaps happen inside the grid; only i and j are extra: O(1)."]
 
 [[problem]]
 id = "zero-the-lines"
@@ -165,6 +204,26 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(rows × cols), O(rows + cols) memory"
+limit = "Remembering which rows and columns hold a zero in two sets is simple and fast, but the sets can grow to rows + cols entries. The first row and column of the grid can hold the same marks."
+brute = '''
+def zero_the_lines(grid):
+    rows, cols = len(grid), len(grid[0])
+    zero_rows, zero_cols = set(), set()
+    for i in range(rows):
+        for j in range(cols):
+            if grid[i][j] == 0:
+                zero_rows.add(i)
+                zero_cols.add(j)
+    for i in range(rows):
+        for j in range(cols):
+            if i in zero_rows or j in zero_cols:
+                grid[i][j] = 0
+'''
+time_why = ["Checking the first row and column reads rows + cols cells.", "The marking pass and the clearing pass each read every cell once: 2 × rows × cols.", "O(rows × cols) in total."]
+space_why = ["The marks live in the grid's own first row and column; only two flags are extra: O(1)."]
+
 [[problem]]
 id = "check-number-grid"
 title = "Check a number puzzle"
@@ -219,6 +278,35 @@ java = '''
         return true;
     }
 '''
+
+[problem.help]
+brute_time = "O(81), three passes"
+limit = "Checking rows, then columns, then boxes in three passes is the same size of work on a 9 × 9 grid, but it is three loops to write and debug. One pass can check all three as it reads each cell."
+brute = '''
+def check_number_grid(grid):
+    def ok(cells):
+        seen = set()
+        for d in cells:
+            if d != ".":
+                if d in seen:
+                    return False
+                seen.add(d)
+        return True
+
+    for r in range(9):
+        if not ok(grid[r]):
+            return False
+    for c in range(9):
+        if not ok([grid[r][c] for r in range(9)]):
+            return False
+    for b in range(9):
+        r0, c0 = (b // 3) * 3, (b % 3) * 3
+        if not ok([grid[r][c] for r in range(r0, r0 + 3) for c in range(c0, c0 + 3)]):
+            return False
+    return True
+'''
+time_why = ["The grid always has 81 cells, and each is read once.", "Each cell does three set lookups and three adds: O(1).", "81 × O(1): a fixed amount of work, O(81)."]
+space_why = ["27 sets of at most 9 digits: at most 243 entries, a fixed O(81)."]
 
 [[problem]]
 id = "life-step"
@@ -277,3 +365,25 @@ java = '''
             for (int c = 0; c < cols; c++) grid[r][c] >>= 1;
     }
 '''
+
+[problem.help]
+brute_time = "O(rows × cols), extra grid"
+limit = "Copying the grid first keeps the old states safe while the new ones are written, but it doubles the memory. Keeping the new state in the second bit of each cell does the same without a copy."
+brute = '''
+def life_step(grid):
+    rows, cols = len(grid), len(grid[0])
+    old = [row[:] for row in grid]
+    for r in range(rows):
+        for c in range(cols):
+            live = 0
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    if (dr or dc) and 0 <= r + dr < rows and 0 <= c + dc < cols:
+                        live += old[r + dr][c + dc]
+            if old[r][c] == 1:
+                grid[r][c] = 1 if live in (2, 3) else 0
+            else:
+                grid[r][c] = 1 if live == 3 else 0
+'''
+time_why = ["Each of the rows × cols cells looks at its 8 neighbours: 8 × rows × cols reads.", "The second pass shifts every cell once: rows × cols.", "O(rows × cols)."]
+space_why = ["The old state stays in bit 1 and the new state goes into bit 2 of the same cell: O(1) extra."]

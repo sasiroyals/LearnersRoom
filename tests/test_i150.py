@@ -180,3 +180,17 @@ def test_sizes_are_written_in_the_parameters():
             names = [n for _, n in i150.harness.parse_sig(p["sig"])["params"]]
             for w in re.findall(r"[a-z_]+", p["size"]):
                 assert w in names + ["len"], f"{p['id']}: size uses {w}"
+
+
+# ---------------------------------------------------------------- "Help me understand" (29b-i150-help.js)
+
+
+@pytest.mark.parametrize("p", PROBLEMS, ids=[p["id"] for p in PROBLEMS])
+def test_every_problem_has_a_real_brute_force_walkthrough(p):
+    """Every problem's walkthrough runs a second, real program beside the solution: it has every field, it is not
+    the solution itself, and it gives the right answer on every test it can finish. A test it cannot finish
+    (help.slow) must really be stopped by the line limit, and its note must say so."""
+    bad = i150.check_help([p])
+    assert not bad, "\n".join(bad)
+    for i in p["help"].get("slow", []):
+        assert "stopped" in p["help"]["limit"], f"{p['id']}: help.limit should say the brute force is stopped on test {i + 1}"

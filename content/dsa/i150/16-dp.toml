@@ -42,6 +42,19 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(2ⁿ)"
+limit = "ways(n) = ways(n − 1) + ways(n − 2) solved by plain recursion recomputes the same smaller answers again and again. The number of calls grows like the answer itself: over a billion for n = 45, so the brute force is stopped on test 6."
+slow = [5]
+brute = '''
+def stair_ways(n):
+    if n <= 1:
+        return 1
+    return stair_ways(n - 1) + stair_ways(n - 2)
+'''
+time_why = ["The loop runs n − 1 times.", "Each step is one addition and a swap: O(1).", "So O(n)."]
+space_why = ["Only the last two answers, a and b: O(1)."]
+
 [[problem]]
 id = "no-neighbours"
 title = "Collect without neighbours"
@@ -80,6 +93,26 @@ java = '''
         return cur;
     }
 '''
+
+[problem.help]
+brute_time = "O(2ⁿ · n)"
+limit = "There are 2ⁿ sets of houses, and each is checked for neighbours and added up. 100 houses means 2¹⁰⁰ sets."
+brute = '''
+def no_neighbours(houses):
+    n = len(houses)
+    best = 0
+    for mask in range(1 << n):
+        if mask & (mask >> 1):
+            continue
+        total = 0
+        for i in range(n):
+            if mask >> i & 1:
+                total += houses[i]
+        best = max(best, total)
+    return best
+'''
+time_why = ["One pass over the n houses.", "Each house is one max over two choices, rob it or skip it: O(1).", "So O(n)."]
+space_why = ["Only the best totals for the last two houses: O(1)."]
 
 [[problem]]
 id = "fewest-coins"
@@ -130,6 +163,28 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "exponential in the amount"
+limit = "Plain recursion asks for the fewest coins for the same smaller amounts again and again. With a coin of 1 the number of calls grows like a Fibonacci-style sequence in the amount: test 6 (amount 27) is stopped before it finishes."
+slow = [5]
+brute = '''
+def fewest_coins(coins, amount):
+    def fewest(a):
+        if a == 0:
+            return 0
+        best = -1
+        for c in coins:
+            if c <= a:
+                sub = fewest(a - c)
+                if sub >= 0 and (best < 0 or sub + 1 < best):
+                    best = sub + 1
+        return best
+
+    return fewest(amount)
+'''
+time_why = ["There are amount + 1 entries in dp.", "Each entry tries every coin once: O(coins).", "(amount + 1) × coins = O(amount × coins)."]
+space_why = ["The dp list holds amount + 1 numbers: O(amount)."]
+
 [[problem]]
 id = "coin-mixes"
 size = "amount * len(coins)"
@@ -173,6 +228,28 @@ java = '''
         return ways[amount];
     }
 '''
+
+[problem.help]
+brute_time = "exponential in the amount"
+limit = "Listing every mix by recursion counts each one once, but reaches the same remaining amount with the same coins from many different paths, and recounts it each time."
+brute = '''
+def coin_mixes(amount, coins):
+    def mixes(left, i):
+        if left == 0:
+            return 1
+        if i == len(coins):
+            return 0
+        total = 0
+        take = 0
+        while take * coins[i] <= left:
+            total += mixes(left - take * coins[i], i + 1)
+            take += 1
+        return total
+
+    return mixes(amount, 0)
+'''
+time_why = ["For each coin, the inner loop walks the amounts from c to amount.", "Each step is one addition: O(1).", "coins × amount = O(amount × coins)."]
+space_why = ["The ways list holds amount + 1 numbers: O(amount)."]
 
 [[problem]]
 id = "longest-climb"
@@ -227,6 +304,22 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(2ⁿ · n)"
+limit = "There are 2ⁿ subsequences, and each is checked for rising order. 2,500 numbers make 2²⁵⁰⁰ of them."
+brute = '''
+def longest_climb(nums):
+    n = len(nums)
+    best = 0
+    for mask in range(1 << n):
+        pick = [nums[i] for i in range(n) if mask >> i & 1]
+        if all(pick[i] < pick[i + 1] for i in range(len(pick) - 1)):
+            best = max(best, len(pick))
+    return best
+'''
+time_why = ["Each of the n numbers does one binary search on tails: O(log n).", "Then one append or one replace: O(1).", "n × O(log n) = O(n log n)."]
+space_why = ["tails holds at most n numbers: O(n)."]
+
 [[problem]]
 id = "shared-thread"
 title = "The shared thread"
@@ -273,6 +366,26 @@ java = '''
         return dp[n][m];
     }
 '''
+
+[problem.help]
+brute_time = "O(2ⁿ · m)"
+limit = "Every subsequence of a is checked for being hidden in b: 2ⁿ subsequences, each walked along b. Two 1,000-letter texts would need 2¹⁰⁰⁰ checks."
+brute = '''
+def shared_thread(a, b):
+    n = len(a)
+    best = 0
+    for mask in range(1 << n):
+        sub = [a[i] for i in range(n) if mask >> i & 1]
+        k = 0
+        for c in b:
+            if k < len(sub) and sub[k] == c:
+                k += 1
+        if k == len(sub):
+            best = max(best, len(sub))
+    return best
+'''
+time_why = ["The table has (n + 1) × (m + 1) cells.", "Each cell is filled once from three neighbours: O(1).", "So O(n · m)."]
+space_why = ["The full table holds (n + 1) × (m + 1) numbers: O(n · m). Only the previous row is ever read, so two rows would be enough: O(m)."]
 
 [[problem]]
 id = "fix-the-typo"
@@ -328,6 +441,26 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(3^(n + m))"
+limit = "Plain recursion tries insert, delete and replace at every mismatch, and reaches the same pair of positions from many paths. The calls grow roughly threefold for each letter, so \"intention\" to \"execution\" (test 2) is stopped before it finishes."
+slow = [1]
+brute = '''
+def fix_the_typo(a, b):
+    def edits(i, j):
+        if i == len(a):
+            return len(b) - j
+        if j == len(b):
+            return len(a) - i
+        if a[i] == b[j]:
+            return edits(i + 1, j + 1)
+        return 1 + min(edits(i + 1, j), edits(i, j + 1), edits(i + 1, j + 1))
+
+    return edits(0, 0)
+'''
+time_why = ["The table has (n + 1) × (m + 1) cells.", "Each cell is filled once from three neighbours: O(1).", "So O(n · m)."]
+space_why = ["The table holds (n + 1) × (m + 1) numbers: O(n · m)."]
+
 [[problem]]
 id = "split-into-words"
 title = "Split into dictionary words"
@@ -378,6 +511,26 @@ java = '''
         return ok[text.length()];
     }
 '''
+
+[problem.help]
+brute_time = "O(2ⁿ) in the worst case"
+limit = "Without remembering which positions already failed, the recursion tries the same suffix from many different split paths. A text like \"aaaa…ab\" with words \"a\", \"aa\", \"aaa\" makes it explode."
+brute = '''
+def split_into_words(text, words):
+    vocab = set(words)
+
+    def can(start):
+        if start == len(text):
+            return True
+        for end in range(start + 1, len(text) + 1):
+            if text[start:end] in vocab and can(end):
+                return True
+        return False
+
+    return can(0)
+'''
+time_why = ["There are n positions i.", "Each looks back at most L = longest word positions, and each look slices and hashes up to L letters.", "So O(n · L²), which is O(n² · L) at worst when L is close to n."]
+space_why = ["The ok list has n + 1 entries and the word set holds every word: O(n + total word letters)."]
 
 [[problem]]
 id = "paths-past-rocks"
@@ -430,6 +583,25 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(2^(rows + cols))"
+limit = "Walking every path by recursion counts each path separately. A clear 16 × 16 grid already has over 155 million paths, and the same cells are walked through again for each one."
+brute = '''
+def paths_past_rocks(grid):
+    rows, cols = len(grid), len(grid[0])
+
+    def walk(r, c):
+        if r >= rows or c >= cols or grid[r][c] == 1:
+            return 0
+        if r == rows - 1 and c == cols - 1:
+            return 1
+        return walk(r + 1, c) + walk(r, c + 1)
+
+    return walk(0, 0)
+'''
+time_why = ["Each of the rows × cols cells is visited once.", "Each visit is one addition or one reset: O(1).", "So O(rows · cols)."]
+space_why = ["One row of counts is kept and updated in place: O(cols)."]
+
 [[problem]]
 id = "number-messages"
 title = "Read the number message"
@@ -481,6 +653,26 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(2ⁿ)"
+limit = "Plain recursion splits off one or two digits at each step, and both branches go on to solve overlapping tails. A long run of 1s doubles the calls with almost every digit."
+brute = '''
+def number_messages(digits):
+    def count(i):
+        if i == len(digits):
+            return 1
+        if digits[i] == "0":
+            return 0
+        total = count(i + 1)
+        if i + 1 < len(digits) and 10 <= int(digits[i:i + 2]) <= 26:
+            total += count(i + 2)
+        return total
+
+    return count(0)
+'''
+time_why = ["One pass over the n digits.", "Each digit checks a one-digit and a two-digit code: O(1).", "So O(n)."]
+space_why = ["Only the counts for the last two positions, a and b: O(1)."]
+
 [[problem]]
 id = "even-split"
 title = "Split into two equal halves"
@@ -531,3 +723,22 @@ java = '''
         return can[half];
     }
 '''
+
+[problem.help]
+brute_time = "O(2ⁿ · n)"
+limit = "Every way to choose a group is added up: 2ⁿ groups. Two hundred numbers would mean 2²⁰⁰ groups."
+brute = '''
+def even_split(nums):
+    n = len(nums)
+    total = sum(nums)
+    for mask in range(1 << n):
+        group = 0
+        for i in range(n):
+            if mask >> i & 1:
+                group += nums[i]
+        if group * 2 == total:
+            return True
+    return False
+'''
+time_why = ["For each of the n numbers, the inner loop walks the sums from half down to x.", "Each step is one check and maybe one write: O(1).", "n × total/2 = O(n × total)."]
+space_why = ["The can list has half + 1 entries: O(total)."]

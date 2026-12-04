@@ -47,6 +47,17 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Sorting puts all n numbers in order when only the top k matter. With k much smaller than n, a heap of k numbers does less work and uses less memory."
+brute = '''
+def kth_biggest(nums, k):
+    ordered = sorted(nums, reverse=True)
+    return ordered[k - 1]
+'''
+time_why = ["Each of the n numbers is pushed onto the heap: O(log k), since the heap never holds more than k + 1.", "At most one pop follows each push: O(log k).", "n × O(log k) = O(n log k)."]
+space_why = ["The heap holds at most k + 1 numbers: O(k)."]
+
 [[problem]]
 id = "most-frequent-k"
 title = "The k most frequent"
@@ -96,6 +107,20 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n + d log d)"
+limit = "Sorting all d different values by count orders the whole list when only the top k are needed."
+brute = '''
+def most_frequent_k(nums, k):
+    count = {}
+    for x in nums:
+        count[x] = count.get(x, 0) + 1
+    ordered = sorted(count, key=lambda v: count[v], reverse=True)
+    return ordered[:k]
+'''
+time_why = ["Counting reads the n numbers once: O(n).", "nlargest keeps a heap of k among the d different values: O(d log k).", "O(n + d log k)."]
+space_why = ["The counts hold one entry per different value: O(d)."]
+
 [[problem]]
 id = "smash-stones"
 title = "Smash the stones"
@@ -143,6 +168,23 @@ java = '''
         return heap.isEmpty() ? 0 : heap.peek();
     }
 '''
+
+[problem.help]
+brute_time = "O(n² log n)"
+limit = "Sorting all the stones before every smash re-sorts a list that was already almost in order. With n stones there are up to n smashes, each paying n log n."
+brute = '''
+def smash_stones(stones):
+    stones = stones[:]
+    while len(stones) > 1:
+        stones.sort()
+        a = stones.pop()
+        b = stones.pop()
+        if a != b:
+            stones.append(a - b)
+    return stones[0] if stones else 0
+'''
+time_why = ["Building the heap from n stones takes O(n).", "Each turn removes at least one stone, so there are at most n turns.", "Each turn is two pops and maybe one push, O(log n) each: O(n log n)."]
+space_why = ["The heap holds the n stones: O(n)."]
 
 [[problem]]
 id = "zip-k-chains"
@@ -200,6 +242,30 @@ java = '''
         return dummy.next;
     }
 '''
+
+[problem.help]
+brute_time = "O(k · N)"
+limit = "Merging the chains one after another rereads the growing result each time. The first chain's nodes are walked k − 1 times, so the work is about k × N for N nodes in total."
+brute = '''
+def zip_k_chains(lists):
+    def merge(a, b):
+        dummy = tail = ListNode()
+        while a and b:
+            if a.val <= b.val:
+                tail.next, a = a, a.next
+            else:
+                tail.next, b = b, b.next
+            tail = tail.next
+        tail.next = a or b
+        return dummy.next
+
+    result = None
+    for chain in lists:
+        result = merge(result, chain)
+    return result
+'''
+time_why = ["The heap holds at most one node per chain: k nodes.", "Each of the N nodes is pushed once and popped once, at O(log k) each.", "N × O(log k) = O(N log k)."]
+space_why = ["The heap holds at most k entries: O(k). The nodes are relinked, not copied."]
 
 [[problem]]
 id = "running-median"
@@ -265,3 +331,26 @@ class RunningMedian {
     }
 }
 '''
+
+[problem.help]
+brute_time = "O(n) per add"
+limit = "Keeping one sorted list and inserting each number in place makes median O(1), but each insert shifts up to n numbers. A stream of 5 × 10⁴ numbers costs over a billion shifts."
+brute = '''
+class RunningMedian:
+    def __init__(self):
+        self.items = []
+
+    def add(self, num):
+        i = 0
+        while i < len(self.items) and self.items[i] < num:
+            i += 1
+        self.items.insert(i, num)
+
+    def median(self):
+        n = len(self.items)
+        if n % 2:
+            return float(self.items[n // 2])
+        return (self.items[n // 2 - 1] + self.items[n // 2]) / 2
+'''
+time_why = ["add does at most three pushes and pops on heaps of about n/2 numbers: O(log n).", "median only reads the tops of the two heaps: O(1).", "So O(log n) per add and O(1) per median."]
+space_why = ["The two heaps together hold all n numbers: O(n)."]

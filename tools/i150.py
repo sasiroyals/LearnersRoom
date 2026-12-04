@@ -3,6 +3,8 @@
   python tools/i150.py fill    write the expected answer after every test that has none, from the Python
                                reference solution, and stop if a written answer disagrees with it
   python tools/i150.py check   run every Python and Java reference solution against every test
+  python tools/i150.py help    check every "Help me understand" walkthrough: all fields present, and the brute-force
+                               solution gives the right answer on every test and can be traced (ids or topics narrow it)
 
 tests/test_i150.py runs the same checks under pytest.
 """
@@ -108,6 +110,57 @@ def check_python(problems):
     return bad
 
 
+# help.slow (optional): tests the brute force is too slow to finish, so the page shows it stopped there
+HELP_FIELDS = {"brute": str, "brute_time": str, "limit": str, "time_why": list, "space_why": list}
+
+
+def check_help(problems):
+    """Every problem's [problem.help]: the brute force is real code that passes every test and traces like the
+    reference solution, so the side-by-side runs on the page come from two real programs."""
+    bad = []
+    for p in problems:
+        h = p.get("help")
+        if not h:
+            bad.append(f"{p['id']}: no [problem.help]")
+            continue
+        for k, t in HELP_FIELDS.items():
+            v = h.get(k)
+            if not isinstance(v, t) or not v or (t is list and not all(isinstance(x, str) and x.strip() for x in v)):
+                bad.append(f"{p['id']}: help.{k} is missing or empty")
+        if not isinstance(h.get("brute"), str):
+            continue
+        if h["brute"].strip() == p["py"].strip():
+            bad.append(f"{p['id']}: help.brute is the reference solution itself")
+        slow = h.get("slow", [])
+        if not isinstance(slow, list) or not all(isinstance(i, int) and 0 <= i < len(p["tests"]) for i in slow):
+            bad.append(f"{p['id']}: help.slow must list test numbers, counted from 0")
+            continue
+        # counted first, with the tracer's line limit, so a brute force that cannot finish is stopped, not waited for
+        m = harness.measure(h["brute"], spec(p), p["tests"])
+        if m.get("load"):
+            bad.append(f"{p['id']}: help.brute does not load: {m['load']}")
+            continue
+        rows = m["rows"]
+        for i, r in enumerate(rows):
+            # a test listed in help.slow is one the brute force cannot finish: the page shows it being stopped
+            if i in slow and r.get("err") != "did not finish":
+                bad.append(f"{p['id']}: help.slow lists test {i}, but the brute force finishes it ({r})")
+            if i not in slow and r.get("err") == "did not finish":
+                bad.append(f"{p['id']}: help.brute does not finish test {i} {p['tests'][i]}; list it in help.slow if that is the point")
+        fast = [t for i, t in enumerate(p["tests"]) if i not in slow and rows[i].get("err") != "did not finish"]
+        res = harness.run(h["brute"], spec(p), fast)
+        for t, r in zip(fast, res["results"]):
+            if not r["ok"]:
+                bad.append(f"{p['id']}: help.brute fails {t}: {r.get('err') or 'got ' + r['got']}")
+        for t in fast:
+            args, want = harness.split_test(t)
+            tr = harness.trace(h["brute"], spec(p), args, want)
+            if tr.get("err") or not tr.get("ok"):
+                bad.append(f"{p['id']}: help.brute does not trace on {t}: {tr.get('err') or tr.get('result')}")
+                break
+    return bad
+
+
 JAVA_HEAD = "import java.util.*;\nimport judge.*;\n"
 
 
@@ -164,6 +217,12 @@ def main():
     only = sys.argv[2:]
     if only:
         ps = [p for p in ps if p["id"] in only or p["topic"] in only]
+    if cmd == "help":
+        bad = check_help(ps)
+        slow = sum(len(p.get("help", {}).get("slow", [])) for p in ps)
+        tests = sum(len(p["tests"]) for p in ps)
+        print("\n".join(bad) if bad else f"{len(ps)} walkthroughs: the brute force passes {tests - slow} of {tests} tests and is too slow to finish the other {slow}, as each note says")
+        sys.exit(1 if bad else 0)
     bad = check_python(ps)
     jb = check_java(ps)
     if jb is None:

@@ -54,6 +54,20 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "Each round removes at least one pair but rereads the whole text. A string of n/2 nested pairs needs n/2 rounds of up to n characters each."
+brute = '''
+def brackets_close(s):
+    while True:
+        shorter = s.replace("()", "").replace("[]", "").replace("{}", "")
+        if shorter == s:
+            return s == ""
+        s = shorter
+'''
+time_why = ["One pass over the n characters.", "Each character is one push or one pop and a comparison: O(1).", "So O(n)."]
+space_why = ["In the worst case, all opening brackets, the stack holds n characters: O(n)."]
+
 [[problem]]
 id = "stack-with-min"
 title = "A stack that knows its minimum"
@@ -117,6 +131,33 @@ class MinStack {
 }
 '''
 
+[problem.help]
+brute_time = "O(n) per getMin"
+limit = "push, pop and top stay O(1), but every getMin scans the whole stack. A program that calls getMin after each of n pushes does about n²/2 reads."
+brute = '''
+class MinStack:
+    def __init__(self):
+        self.items = []
+
+    def push(self, value):
+        self.items.append(value)
+
+    def pop(self):
+        self.items.pop()
+
+    def top(self):
+        return self.items[-1]
+
+    def get_min(self):
+        low = self.items[0]
+        for x in self.items:
+            if x < low:
+                low = x
+        return low
+'''
+time_why = ["Each entry stores its value and the minimum of everything under it, worked out once on push.", "push, pop, top and getMin each touch only the top entry.", "So O(1) per operation."]
+space_why = ["Each of the n entries stores two numbers: O(n)."]
+
 [[problem]]
 id = "postfix-calculator"
 title = "A postfix calculator"
@@ -176,6 +217,32 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "Rebuilding the expression with brackets copies longer and longer strings, and evaluating it means parsing it again. It is more work and much more code to get right."
+brute = '''
+def postfix_calculator(tokens):
+    items = list(tokens)
+    while len(items) > 1:
+        for i in range(2, len(items)):
+            t = items[i]
+            if t in ("+", "-", "*", "/"):
+                a, b = int(items[i - 2]), int(items[i - 1])
+                if t == "+":
+                    v = a + b
+                elif t == "-":
+                    v = a - b
+                elif t == "*":
+                    v = a * b
+                else:
+                    v = int(a / b)
+                items[i - 2:i + 1] = [str(v)]
+                break
+    return int(items[0])
+'''
+time_why = ["One pass over the n tokens.", "Each token is one push, or two pops, one operation and one push: O(1).", "So O(n)."]
+space_why = ["The stack can hold up to about n/2 numbers before an operator arrives: O(n)."]
+
 [[problem]]
 id = "warmer-day"
 title = "Days until a warmer day"
@@ -227,6 +294,22 @@ java = '''
     }
 '''
 
+[problem.help]
+brute_time = "O(n²)"
+limit = "Each day looks ahead until it finds a warmer day. When temperatures keep falling, every day scans to the end: n(n − 1)/2 comparisons."
+brute = '''
+def warmer_day(temps):
+    answer = [0] * len(temps)
+    for i in range(len(temps)):
+        for j in range(i + 1, len(temps)):
+            if temps[j] > temps[i]:
+                answer[i] = j - i
+                break
+    return answer
+'''
+time_why = ["Each day's index is pushed onto the stack once.", "Each index is popped at most once, when a warmer day arrives.", "n pushes + n pops = O(n), even with the while loop inside."]
+space_why = ["The stack can hold all n days when temperatures only fall, and the answer has n entries: O(n)."]
+
 [[problem]]
 id = "tidy-path"
 title = "Tidy a folder path"
@@ -273,6 +356,28 @@ java = '''
         return "/" + String.join("/", stack);
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Each rewrite of \"//\", \"/./\" or \"/name/..\" scans and copies the whole path again. A path with many \"..\" parts needs many rounds over the text."
+brute = '''
+def tidy_path(path):
+    while True:
+        old = path
+        path = path.replace("//", "/").replace("/./", "/")
+        parts = path.split("/")
+        for i in range(1, len(parts)):
+            if parts[i] == ".." and parts[i - 1] not in ("", ".."):
+                parts = parts[:i - 1] + parts[i + 1:]
+                break
+        path = "/".join(parts)
+        if path == old:
+            break
+    parts = [p for p in path.split("/") if p not in ("", ".", "..")]
+    return "/" + "/".join(parts)
+'''
+time_why = ["split reads the n characters once.", "Each part is one push or one pop: O(1).", "join writes the answer once. O(n) in total."]
+space_why = ["The parts and the stack together hold at most the n characters: O(n)."]
 
 [[problem]]
 id = "queue-of-two-stacks"
@@ -342,6 +447,38 @@ class StackQueue {
 }
 '''
 
+[problem.help]
+brute_time = "O(n) per pop"
+limit = "Every pop or peek pours the whole stack across and back again. n pops on a queue of n items move about n² items."
+brute = '''
+class StackQueue:
+    def __init__(self):
+        self.items = []
+
+    def push(self, value):
+        self.items.append(value)
+
+    def _bottom(self, remove):
+        other = []
+        while self.items:
+            other.append(self.items.pop())
+        value = other.pop() if remove else other[-1]
+        while other:
+            self.items.append(other.pop())
+        return value
+
+    def pop(self):
+        return self._bottom(True)
+
+    def peek(self):
+        return self._bottom(False)
+
+    def empty(self):
+        return not self.items
+'''
+time_why = ["Each value is pushed onto inbox once, moved to outbox once, and popped from outbox once.", "A single pop can move many values, but over n operations at most n moves happen in total.", "n operations cost O(n) in total: O(1) amortised each."]
+space_why = ["The two stacks together hold each queued value once: O(n)."]
+
 [[problem]]
 id = "biggest-poster"
 title = "The biggest poster on the skyline"
@@ -395,6 +532,22 @@ java = '''
         return best;
     }
 '''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Every pair of ends is tried, keeping the lowest bar between them as the poster's height. That is n(n + 1)/2 pairs, about 5 × 10⁹ for 10⁵ bars."
+brute = '''
+def biggest_poster(heights):
+    best = 0
+    for i in range(len(heights)):
+        low = heights[i]
+        for j in range(i, len(heights)):
+            low = min(low, heights[j])
+            best = max(best, low * (j - i + 1))
+    return best
+'''
+time_why = ["Each bar's index is pushed once and popped at most once.", "Each pop works out one rectangle in O(1).", "n pushes + n pops = O(n)."]
+space_why = ["The stack can hold all n bars when heights only rise: O(n)."]
 
 [[problem]]
 id = "expand-repeats"
@@ -456,3 +609,21 @@ java = '''
         return cur.toString();
     }
 '''
+
+[problem.help]
+brute_time = "O(n · length of the answer)"
+limit = "Each round finds one innermost pair of brackets, expands it, and rebuilds the whole text. Every round copies the growing text again."
+brute = '''
+def expand_repeats(s):
+    while "[" in s:
+        close = s.index("]")
+        open_ = s.rindex("[", 0, close)
+        start = open_
+        while start > 0 and s[start - 1].isdigit():
+            start -= 1
+        k = int(s[start:open_])
+        s = s[:start] + s[open_ + 1:close] * k + s[close + 1:]
+    return s
+'''
+time_why = ["Each input character is read once by the loop.", "Building cur writes each character of the answer, and each repeat copies it again only as many times as the answer needs.", "So the work is proportional to the length of the answer."]
+space_why = ["cur and the saved strings on the stack hold at most the answer: O(length of the answer)."]
