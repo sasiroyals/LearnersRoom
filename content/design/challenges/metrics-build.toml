@@ -1,0 +1,195 @@
+id = "metrics-build"
+title = "Build the metrics ingestion pipeline"
+level = "hard"
+order = 103
+source = "lesson"
+minutes = 45
+experience = ["mid", "senior"]
+topics = ["Write-heavy ingestion", "Logs and buffering", "Time-series storage"]
+concepts = ["stream processing", "queues", "sharding", "observability"]
+lessons = ["problem:metrics", "concept:stream-processing", "concept:observability"]
+brief = """You followed metrics monitoring in the lesson. Now build the ingestion side yourself. Agents on thousands of servers push batches of measurements: 50,000 requests a second on a normal day and 70,000 at the daily peak. Only one request in twenty is a dashboard query; the rest are writes. Agents must get a quick acknowledgement so they do not buffer on the servers they watch, and a slow storage tier must never make agents wait or lose data."""
+functional = [
+  "Accept metric batches from agents and acknowledge them quickly.",
+  "Store every accepted batch in a time-series store.",
+  "Answer dashboard queries over recent data.",
+]
+nonfunctional = [
+  "Acknowledgements are fast: p95 under 100 ms.",
+  "No data is lost at the 70,000 a second peak.",
+  "Every batch passes through a durable buffer before storage, so storage slowdowns do not reach agents.",
+  "After a 30-second storage slowdown the buffer catches up within three minutes.",
+  "The store keeps headroom at the peak (under 85% busy).",
+  "A lost availability zone costs no more than 1% of requests.",
+]
+limits = "The simulator checks throughput, buffering, latency, zone loss and cost. It does not model downsampling, retention tiers or query fan-out across shards; the reference covers them."
+hints = [
+  "47,500 writes a second is far more than one database takes. Which store, and how many nodes, can absorb it with headroom?",
+  "Agents should not wait for storage. Put something durable between the ingest servers and the store that can hold a burst.",
+  "One message queue in this model carries 50,000 a second; the peak is higher. A log like Kafka carries far more.",
+  "Consumers set how fast the buffer drains. Give them enough spare capacity to catch up after a slowdown.",
+]
+
+[traffic]
+rps = 50000
+peak = 70000
+spike = 90000
+reads = 0.05
+storage = "About 4 billion data points a day at roughly 16 bytes compressed: about 64 GB a day, 2 TB a month before downsampling."
+p95 = 100
+p99 = 300
+availability = "99.9% of batches accepted"
+budget = 12000
+
+[[check]]
+id = "fast"
+label = "Agents get an acknowledgement within 100 ms at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 100
+fix = "Acknowledge as soon as a batch is buffered, and keep the ingest tier well under 80% busy."
+
+[[check]]
+id = "peak-avail"
+label = "99.9% of batches are accepted at the 70,000 a second peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Every part on the ingest path must carry the peak, including the buffer itself."
+
+[[check]]
+id = "buffered"
+label = "Every batch passes through a durable buffer"
+scen = "normal"
+metric = "writes_queued"
+op = ">="
+value = 0.99
+fix = "Have the ingest servers publish to a queue or log instead of writing to the store."
+
+[[check]]
+id = "stored"
+label = "Every accepted batch reaches the store"
+scen = "normal"
+metric = "writes_stored"
+op = ">="
+value = 0.99
+fix = "Connect consumers to the buffer, and the consumers to the store."
+
+[[check]]
+id = "catch-up"
+label = "After a storage slowdown, the buffer catches up within three minutes"
+scen = "backlog"
+metric = "drain_s"
+op = "<="
+value = 180
+fix = "Consumers need spare capacity above the normal write rate; that spare is what drains the backlog."
+
+[[check]]
+id = "peak-store"
+label = "The store stays under 85% busy at the peak"
+scen = "peak"
+metric = "util:nosql"
+op = "<="
+value = 0.85
+fix = "Add nodes or shards to the store: each NoSQL node takes about 15,000 a second here."
+
+[[check]]
+id = "zone"
+label = "99% of requests still succeed when a zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 99
+fix = "Losing a zone takes a third of every group. Leave enough spare in each tier to carry the load on two thirds."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $12,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 12000
+fix = "Look for tiers at low utilisation; the consumer tier is usually the biggest line."
+
+[reference]
+summary = "A load balancer spreads agent pushes over stateless ingest web servers, which append each batch to Kafka and acknowledge at once. A pool of consumer app servers reads from Kafka and writes to a NoSQL time-series store; dashboards read through a three-node Redis cluster."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Agents"},
+  {id = "lb", kind = "lb", x = 220, y = 280, n = 2},
+  {id = "web", kind = "web", x = 370, y = 280, n = 27},
+  {id = "k", kind = "kafka", x = 540, y = 400, n = 2},
+  {id = "cons", kind = "app", x = 700, y = 400, n = 66},
+  {id = "cache", kind = "cache", x = 600, y = 150, n = 3},
+  {id = "db", kind = "nosql", x = 880, y = 280, n = 9},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "k"], ["web", "cache"], ["k", "cons"], ["cons", "db"], ["cache", "db"]]
+decisions = [
+  "Kafka is the buffer: one append per batch, acknowledged in milliseconds, kept for days. If storage slows down, batches wait in Kafka instead of in agents' memory.",
+  "Ingest web servers are thin: 27 of them carry the 70,000 peak with a third of them lost to a zone failure.",
+  "Consumers are sized above the write rate: 66 app servers take 79,000 a second against 47,500 normal writes, and that spare drains a backlog in about a minute.",
+  "The time-series store has nine NoSQL nodes: the peak's 66,500 writes keep them about half busy, and a lost zone still leaves room.",
+]
+tradeoffs = [
+  "Acknowledging after Kafka (not after storage) means a dashboard can lag a few seconds behind; that is the price of never blocking agents.",
+  "Pre-aggregating in the consumers (one point per series per 10 seconds) would cut store writes sharply, at the cost of raw resolution.",
+  "Fewer, bigger consumers cost less but drain more slowly after a slowdown.",
+]
+flow = [
+  {node = "users", say = "An agent pushes a batch of 200 measurements."},
+  {node = "lb", say = "The load balancer picks an ingest server."},
+  {node = "web", say = "The ingest server appends the batch to Kafka and acknowledges."},
+  {node = "k", say = "The batch is durable now, whatever happens downstream."},
+  {node = "cons", say = "A consumer reads it and writes the points."},
+  {node = "db", say = "The time-series store saves them; dashboards read them through Redis."},
+]
+
+[[alt]]
+name = "Workers on a larger Kafka cluster"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 220, y = 280, n = 2},
+  {id = "web", kind = "web", x = 370, y = 280, n = 28},
+  {id = "k", kind = "kafka", x = 540, y = 400, n = 3},
+  {id = "cons", kind = "app", x = 700, y = 400, n = 70},
+  {id = "db", kind = "nosql", x = 880, y = 280, n = 4, shards = 2},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "k"], ["web", "db"], ["k", "cons"], ["cons", "db"]]
+
+[[bad]]
+name = "A message queue as the buffer"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 220, y = 280, n = 2},
+  {id = "web", kind = "web", x = 370, y = 280, n = 27},
+  {id = "q", kind = "queue", x = 540, y = 400},
+  {id = "cons", kind = "app", x = 700, y = 400, n = 66},
+  {id = "cache", kind = "cache", x = 600, y = 150},
+  {id = "db", kind = "nosql", x = 880, y = 280, n = 9},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "q"], ["web", "cache"], ["q", "cons"], ["cons", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "Write straight to the store"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 220, y = 280, n = 2},
+  {id = "web", kind = "web", x = 370, y = 280, n = 27},
+  {id = "cache", kind = "cache", x = 600, y = 150},
+  {id = "db", kind = "nosql", x = 880, y = 280, n = 9},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "cache"], ["web", "db"], ["cache", "db"]]
+
+[[bad]]
+name = "Consumers with no spare"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 220, y = 280, n = 2},
+  {id = "web", kind = "web", x = 370, y = 280, n = 27},
+  {id = "k", kind = "kafka", x = 540, y = 400, n = 2},
+  {id = "cons", kind = "app", x = 700, y = 400, n = 40},
+  {id = "cache", kind = "cache", x = 600, y = 150},
+  {id = "db", kind = "nosql", x = 880, y = 280, n = 9},
+]
+edges = [["users", "lb"], ["lb", "web"], ["web", "k"], ["web", "cache"], ["k", "cons"], ["cons", "db"], ["cache", "db"]]

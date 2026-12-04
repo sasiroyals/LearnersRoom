@@ -160,7 +160,7 @@ function append_all(values)
 print append_all(values)                 #@call`,
   trace(I, T){
     let cap = 1, size = 0, copies = 0, data = [null], old = null;
-    const V = (x={})=> Object.assign({data:[...data], cap, size, old: old ? [...old] : null}, x);
+    const V = (x={})=> Object.assign({data:[...data], cap, size, copies, old: old ? [...old] : null}, x);
     const vars = (x={})=> Object.assign({cap, size, copies}, x);
     T.s('init', 'Start with room for one value and nothing in it.', vars(), V());
     T.s('alloc', 'data has 1 slot.', vars(), V());
@@ -177,7 +177,7 @@ print append_all(values)                 #@call`,
           data[k] = old[k]; copies++; T.op('copy'); T.g('aux', cap);
           T.s('copy', `bigger[${k}] = ${old[k]}. Copies so far: <b>${copies}</b>.`, vars({v, k}), V({next:v, k, copied:k}));
         }
-        old = null; T.s('move', 'Point data at the bigger block. The old block can be freed.', vars({v}), V({next:v}));
+        T.s('move', `Point data at the bigger block. The old block of ${cap/2} slot${cap/2 > 1 ? 's' : ''} is released.`, vars({v}), V({next:v, freed:1})); old = null;
       }
       data[size] = v; size++; T.op('write'); T.g('aux', cap);
       T.s('put', `Write ${v} into slot ${size - 1}. One write.`, vars({v}), V({put:size - 1}));
@@ -187,11 +187,17 @@ print append_all(values)                 #@call`,
     return pyTuple([size, cap, copies]);
   },
   view(v){
-    const row = (a, o={})=> `<div class="ds-mem${o.old ? ' old' : ''}"><span class="ds-mem-h">${o.label}</span><div class="ds-slots">` + a.map((x, i)=>
-      `<span class="ds-slot${x==null ? ' free' : ''}${o.hi===i ? ' cur' : ''}${o.put===i ? ' put' : ''}">${x==null ? '' : x}</span>`).join('') + `</div></div>`;
-    return `<div class="ds-memwrap">` + (v.old ? row(v.old, {label:'old block', old:1, hi:v.k}) : '') +
-      row(v.data, {label:`data · cap ${v.cap}`, hi:v.copied, put:v.put}) +
-      (v.next!=null ? `<p class="al-key">next value <b>${v.next}</b></p>` : '') + `</div>`;
+    /* a value keeps its identity (data-k) as it is copied from the old block into the new one, so it glides across */
+    const moved = k => v.old && (v.copied!=null ? k <= v.copied : false);
+    const block = (a, o)=> `<div class="da-blk${o.old ? ' old' : ''}${o.freed ? ' freed' : ''}"><p class="da-h"><span>${o.label}</span><span class="tnum">${o.sub}</span></p><div class="da-tray" style="--n:${a.length}">` + a.map((x, i)=>{
+        const here = o.old ? !moved(i) && !o.freed : true, id = here ? ` data-k="v${i}"` : '';
+        return `<div class="da-sock${x!=null ? ' used' : ''}${o.hi===i ? ' cur' : ''}"><span class="da-i tnum">${i}</span>${x==null ? '' : `<span class="da-v${o.put===i ? ' put' : ''}${o.hi===i ? ' cur' : ''}${!here ? ' left' : ''}"${id}>${x}</span>`}</div>`; }).join('') + `</div></div>`;
+    const size = v.size, cap = v.cap;
+    return `<div class="da" role="img" aria-label="Growing array: size ${size}, capacity ${cap}">
+      <p class="da-stats"><span>size <b class="tnum">${size}</b></span><span>capacity <b class="tnum">${cap}</b></span><span>copies so far <b class="tnum">${v.copies}</b></span>${v.next!=null ? `<span class="da-next">next value <span class="da-v in" data-k="v${size}">${v.next}</span></span>` : ''}</p>
+      ${v.old ? block(v.old, {label: v.freed ? 'old block, released' : 'old block', sub:`${v.old.length} slot${v.old.length > 1 ? 's' : ''}`, old:1, freed:v.freed, size:v.old.length, hi:v.k}) : ''}
+      ${block(v.data, {label: v.old ? 'new block, twice as big' : 'data', sub:`${size} of ${cap} slots used`, size, hi:v.copied, put:v.put})}
+      <p class="da-pol">Growth policy in this lesson: double the capacity when it is full.</p></div>`;
   },
   gen:n=> ({vals: dsRand(n, 0, 99)}),
   count:I=> { let cap = 1, copies = 0; const n = I.vals.length; for(let size = 0; size < n; size++){ if(size===cap){ copies += size; cap *= 2; } } return {copy:copies, write:n, aux:cap}; },
@@ -630,11 +636,11 @@ print pair_brute(nums, target)                  #@call`,
 });
 
 alDef({ id:'hash-table', group:'Hashing', title:'Inside a hash table',
-  blurb:'A hash function picks a bucket for every key. Two keys in one bucket collide and share a chain.',
+  blurb:'A hash function picks a bucket for every key. Two keys in one bucket collide and share a chain. Insert, look up and delete.',
   time:'O(1) on average', space:'O(n + m)', ops:'Key comparisons', opk:'cmp',
-  cost:'Finding a key costs one hash plus one comparison per key in its bucket. With n keys spread over m buckets a chain is about n / m long, so it stays short while m grows with n. If every key lands in one bucket, a lookup becomes a walk through n keys.',
-  inputs:[{k:'keys', label:'Keys to insert', type:'ints', def:'12, 7, 22, 5, 17, 30', min:1, max:12, lo:0, hi:999}, {k:'m', label:'Buckets', type:'int', def:'5', lo:2, hi:8}, {k:'find', label:'Look up', type:'int', def:'17', lo:0, hi:999}],
-  rand:()=>{ const k = alRint(8, 0, 60); return {keys:k.join(', '), m:String(3 + Math.floor(Math.random()*5)), find:String(Math.random() < .7 ? k[3] : 41)}; },
+  cost:'Every operation costs one hash plus one comparison per key in its bucket. With n keys spread over m buckets a chain is about n / m long, so it stays short while m grows with n. If every key lands in one bucket, each operation becomes a walk through n keys.',
+  inputs:[{k:'keys', label:'Keys to insert', type:'ints', def:'12, 7, 22, 5, 17, 30', min:1, max:12, lo:0, hi:999}, {k:'m', label:'Buckets', type:'int', def:'5', lo:2, hi:8}, {k:'find', label:'Look up', type:'int', def:'17', lo:0, hi:999}, {k:'del', label:'Delete', type:'int', def:'7', lo:0, hi:999}],
+  rand:()=>{ const k = alRint(8, 0, 60); return {keys:k.join(', '), m:String(3 + Math.floor(Math.random()*5)), find:String(Math.random() < .7 ? k[3] : 41), del:String(Math.random() < .8 ? k[5] : 59)}; },
   src:`
 def build(keys, m):
     table = [[] for _ in range(m)]       #@init
@@ -648,9 +654,16 @@ def contains(table, k):
     b = k % len(table)                   #@lhash
     return k in table[b]                 #@lscan
 
+def remove(table, k):
+    b = k % len(table)                   #@dhash
+    if k in table[b]:                    #@dscan
+        table[b].remove(k)               #@del
+        return True                      #@dyes
+    return False                         #@dno
+
 table = build([12, 7, 22, 5, 17, 30], 5)   #@call
-print(contains(table, 17))`,
-  call: I=> `table = build(${pyList(I.keys)}, ${I.m})\nprint(contains(table, ${I.find}))`,
+print(contains(table, 17), remove(table, 7), contains(table, 7))`,
+  call: I=> `table = build(${pyList(I.keys)}, ${I.m})\nprint(contains(table, ${I.find}), remove(table, ${I.del}), contains(table, ${I.del}))`,
   java:`
 import java.util.*;
 
@@ -672,12 +685,24 @@ public class Main {
         return table.get(b).contains(k);                            //@lscan
     }
 
+    static boolean remove(List<List<Integer>> table, int k) {
+        int b = Math.floorMod(k, table.size());                     //@dhash
+        if (table.get(b).contains(k)) {                             //@dscan
+            table.get(b).remove(Integer.valueOf(k));                //@del
+            return true;                                            //@dyes
+        }
+        return false;                                               //@dno
+    }
+
+    static String py(boolean x) { return x ? "True" : "False"; }
+
     public static void main(String[] args) {
-        int[] keys = {12, 7, 22, 5, 17, 30}; int m = 5, find = 17;  //@call
-        System.out.println(contains(build(keys, m), find) ? "True" : "False");
+        int[] keys = {12, 7, 22, 5, 17, 30}; int m = 5, find = 17, del = 7;  //@call
+        List<List<Integer>> table = build(keys, m);
+        System.out.println(py(contains(table, find)) + " " + py(remove(table, del)) + " " + py(contains(table, del)));
     }
 }`,
-  jcall: I=> `int[] keys = {${I.keys.join(', ')}}; int m = ${I.m}, find = ${I.find};`,
+  jcall: I=> `int[] keys = {${I.keys.join(', ')}}; int m = ${I.m}, find = ${I.find}, del = ${I.del};`,
   pseudo:`
 function build(keys, m)
     table ← m empty buckets              #@init
@@ -691,38 +716,75 @@ function contains(table, k)
     b ← k mod (number of buckets)        #@lhash
     return whether k is in bucket b      #@lscan
 
-build the table, then print contains(table, find)   #@call`,
+function remove(table, k)
+    b ← k mod (number of buckets)        #@dhash
+    if k is in bucket b                  #@dscan
+        take k out of bucket b           #@del
+        return true                      #@dyes
+    return false                         #@dno
+
+build the table; print contains(find), remove(del), contains(del)   #@call`,
   trace(I, T){
     const m = I.m, tb = Array.from({length:m}, ()=> []);
-    const V = (x={})=> Object.assign({tb:tb.map(c=> [...c]), m}, x);
-    T.s('init', `${m} empty buckets, numbered 0 to ${m - 1}.`, {m}, V());
+    /* op: what is happening (insert, find, delete); k: the key in the machine; b: its bucket */
+    const V = (x={})=> Object.assign({tb:tb.map(c=> [...c]), m, n:tb.reduce((s, c)=> s + c.length, 0)}, x);
+    const sayB = (k, b)=> `${k} mod ${m} = <b>${b}</b> (${k} = ${Math.floor(k/m)} × ${m} + ${b})`;
+    T.s('init', `${m} empty buckets, numbered 0 to ${m - 1}. Each bucket can hold a short chain of keys.`, {m}, V());
     function scan(k, b){ const c = tb[b]; let n = 0, hit = false; for(const x of c){ n++; T.op('cmp'); if(x===k){ hit = true; break; } } return {n, hit}; }
+    const outs = [];
     for(const k of I.keys){
-      T.s('loop', `Insert key ${k}.`, {k}, V({k}));
+      T.s('loop', `Insert key <b>${k}</b>. It enters the hash function.`, {k}, V({op:'insert', k}));
       const b = k % m; T.op('hash');
-      T.s('hash', `hash: ${k} mod ${m} = <b>${b}</b>. Key ${k} belongs in bucket ${b}.`, {k, b}, V({k, b}));
+      T.s('hash', `${sayB(k, b)}. The remainder is the bucket: key ${k} belongs in bucket ${b}.`, {k, b}, V({op:'insert', k, b}));
       const coll = tb[b].length > 0, r = scan(k, b);
-      T.s('scan', r.hit ? `${k} is already in bucket ${b}: keys are stored once.` : coll ? `<b>Collision</b>: bucket ${b} already holds ${tb[b].join(', ')}. Checked ${r.n} key${r.n > 1 ? 's' : ''}; ${k} is not there.` : `Bucket ${b} is empty, so ${k} is not there.`, {k, b}, V({k, b, scan:r.n, coll}));
-      if(!r.hit){ tb[b].push(k); T.op('put'); T.s('put', `Add ${k} to the end of bucket ${b}'s chain.`, {k, b}, V({k, b, put:k})); }
+      T.s('scan', r.hit ? `${k} is already in bucket ${b}, and a key is stored only once.` : coll ? `<b>Collision.</b> Bucket ${b} already holds ${tb[b].join(', ')}: different keys, same remainder. Checked ${r.n} key${r.n > 1 ? 's' : ''}; ${k} is not one of them.` : `Bucket ${b} is empty, so ${k} cannot be there yet.`, {k, b}, V({op:'insert', k, b, scan:r.n, hit:r.hit, coll}));
+      if(!r.hit){ tb[b].push(k); T.op('put'); T.s('put', coll ? `Chain ${k} after the keys already in bucket ${b}. That is separate chaining: a collision makes the chain longer, nothing is lost.` : `${k} goes into bucket ${b}.`, {k, b}, V({op:'insert', b, put:k, coll})); }
     }
-    T.s('ret', `The table holds ${I.keys.length} key${I.keys.length > 1 ? 's' : ''} in ${m} buckets. Longest chain: ${Math.max(...tb.map(c=> c.length))}.`, {}, V());
-    T.s('call', `Now look up ${I.find}.`, {k:I.find}, V({k:I.find}));
-    const b = I.find % m; T.op('hash');
-    T.s('lhash', `${I.find} mod ${m} = <b>${b}</b>. Only bucket ${b} can hold it, so no other bucket is checked.`, {k:I.find, b}, V({k:I.find, b, look:1}));
-    const r = scan(I.find, b);
-    T.s('lscan', r.hit ? `Found ${I.find} after ${r.n} comparison${r.n > 1 ? 's' : ''}. Return <b>True</b>.` : `Checked ${r.n} key${r.n===1 ? '' : 's'} in bucket ${b}: ${I.find} is not there. Return <b>False</b>.`, {k:I.find, b}, V({k:I.find, b, look:1, hit:r.hit, scan:r.n}));
-    return r.hit ? 'True' : 'False';
+    const longest = Math.max(...tb.map(c=> c.length));
+    T.s('ret', `${tb.reduce((s, c)=> s + c.length, 0)} keys in ${m} buckets. Longest chain: <b>${longest}</b>. Any lookup will check at most that many keys.`, {}, V());
+    T.s('call', `Look up ${I.find}.`, {k:I.find}, V({op:'find', k:I.find}));
+    const look = k=>{ const b = k % m; T.op('hash');
+      T.s('lhash', `${sayB(k, b)}. Only bucket ${b} can hold ${k}, so no other bucket is opened.`, {k, b}, V({op:'find', k, b}));
+      const r = scan(k, b);
+      T.s('lscan', r.hit ? `Found ${k} after ${r.n} comparison${r.n > 1 ? 's' : ''}. <b>True</b>.` : `Checked the ${r.n} key${r.n===1 ? '' : 's'} in bucket ${b}: ${k} is not there. <b>False</b>.`, {k, b}, V({op:'find', k, b, scan:r.n, hit:r.hit, done:1}));
+      outs.push(r.hit ? 'True' : 'False'); };
+    look(I.find);
+    const d = I.del, db = d % m; T.op('hash');
+    T.s('dhash', `Delete ${d}: ${sayB(d, db)}. Deleting starts exactly like looking up.`, {k:d, b:db}, V({op:'delete', k:d, b:db}));
+    const r = scan(d, db);
+    T.s('dscan', r.hit ? `${d} is in bucket ${db} (${r.n} comparison${r.n > 1 ? 's' : ''}).` : `${d} is not in bucket ${db}, so there is nothing to delete.`, {k:d, b:db}, V({op:'delete', k:d, b:db, scan:r.n, hit:r.hit}));
+    if(r.hit){ tb[db].splice(tb[db].indexOf(d), 1); T.op('write');
+      T.s('del', `Unlink ${d} from the chain. The keys after it close the gap; no other bucket changes.`, {k:d, b:db}, V({op:'delete', k:d, b:db, gone:d}));
+      T.s('dyes', 'Return <b>True</b>.', {k:d, b:db}, V({op:'delete', k:d, b:db, gone:d, done:1})); outs.push('True'); }
+    else { T.s('dno', 'Return <b>False</b>.', {k:d, b:db}, V({op:'delete', k:d, b:db, done:1})); outs.push('False'); }
+    T.s('call', `Look up ${d} again.`, {k:d}, V({op:'find', k:d}));
+    look(d);
+    return outs.join(' ');
   },
   view(v){
-    const rows = v.tb.map((c, b)=> `<div class="ds-bucket${v.b===b ? (v.look ? ' look' : ' on') : ''}${v.b===b && v.coll ? ' coll' : ''}"><span class="ds-bi">${b}</span><div class="ds-chain">` +
-      (c.length ? c.map((x, i)=> `${i ? '<i class="ds-link" aria-hidden="true"></i>' : ''}<span class="ds-key${v.put===x && v.b===b ? ' new' : ''}${v.hit && x===v.k && v.b===b ? ' hit' : ''}${v.b===b && v.scan!=null && i < v.scan && !(v.hit && x===v.k) ? ' seen' : ''}">${x}</span>`).join('') : '<em>empty</em>') + `</div></div>`).join('');
-    return (v.k!=null ? `<p class="ds-hash">key <b>${v.k}</b>${v.b!=null ? ` → ${v.k} mod ${v.m} = <b>${v.b}</b>` : ''}</p>` : '') + `<div class="ds-table" role="img" aria-label="Hash table with ${v.m} buckets">${rows}</div>`;
+    const op = v.op ? {insert:'Insert', find:'Look up', delete:'Delete'}[v.op] : '';
+    const mach = `<div class="ht-mach" aria-hidden="${v.k==null}">
+      <span class="ht-op">${op}</span>
+      <div class="ht-in">${v.k!=null && v.put==null ? `<span class="ht-key"${v.gone==null ? ` data-k="key${v.k}"` : ''}>${v.k}</span>` : '<span class="ht-key ghost"></span>'}</div>
+      <svg class="ht-arrow" viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h32M28 2l6 4-6 4"/></svg>
+      <div class="ht-fn"><span class="ht-fnl">hash</span>${v.k!=null ? `<span class="ht-sum"><b>${v.k}</b> mod ${v.m}</span>${v.b!=null ? `<span class="ht-rem">${v.k} = ${Math.floor(v.k/v.m)} × ${v.m} + <b>${v.b}</b></span>` : ''}` : `<span class="ht-sum">key mod ${v.m}</span>`}</div>
+      <svg class="ht-arrow" viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h32M28 2l6 4-6 4"/></svg>
+      <div class="ht-out">${v.b!=null ? `bucket <b>${v.b}</b>` : 'bucket ?'}</div></div>`;
+    const cols = v.tb.map((c, b)=>{ const on = v.b===b;
+      const keys = c.map((x, i)=>{ const seen = on && v.scan!=null && i < v.scan, hit = on && v.hit && x===v.k;
+        return `${i ? '<i class="ht-link" aria-hidden="true"></i>' : ''}<span class="ht-key${hit ? ' hit' : seen ? ' seen' : ''}${v.put===x && on ? ' new' : ''}" data-k="key${x}">${x}</span>`; }).join('');
+      return `<div class="ht-col${on ? ' on' : ''}${on && v.coll ? ' coll' : ''}"><div class="ht-b"><span class="tnum">${b}</span></div><div class="ht-chain">${keys}${v.gone!=null && on ? `<span class="ht-key gone">${v.gone}</span>` : ''}${!c.length && !(v.gone!=null && on) ? '<em>empty</em>' : ''}</div>${on && v.coll ? '<span class="ht-tag">collision</span>' : ''}</div>`; }).join('');
+    const longest = Math.max(...v.tb.map(c=> c.length));
+    return `<div class="ht" role="img" aria-label="Hash table with ${v.m} buckets">${mach}<div class="ht-tray" style="--m:${v.m}">${cols}</div>
+      <p class="ht-stats"><span>keys <b class="tnum">${v.n}</b></span><span>buckets <b class="tnum">${v.m}</b></span><span>load n / m <b class="tnum">${(v.n/v.m).toFixed(2)}</b></span><span>longest chain <b class="tnum">${longest}</b></span>${v.scan!=null ? `<span class="on">keys compared in this bucket <b class="tnum">${v.scan}</b></span>` : ''}</p></div>`;
   },
-  gen:(n, kind)=> ({keys: kind==='worst' ? dsRange(n).map(x=> x*64) : dsShuffle(dsRange(n)), m: kind==='worst' ? 64 : Math.max(2, n), find: kind==='worst' ? 64*n : n - 1}),
+  gen:(n, kind)=> ({keys: kind==='worst' ? dsRange(n).map(x=> x*64) : dsShuffle(dsRange(n)), m: kind==='worst' ? 64 : Math.max(2, n), find: kind==='worst' ? 64*n : n - 1, del: kind==='worst' ? 64*(n - 1) : 0}),
   count:I=> { const m = I.m, tb = Array.from({length:m}, ()=> []), c = {cmp:0, hash:0, put:0};
-    const scan = (k, b)=>{ for(const x of tb[b]){ c.cmp++; if(x===k) return true; } return false; };
-    for(const k of I.keys){ const b = k % m; c.hash++; if(!scan(k, b)){ tb[b].push(k); c.put++; } }
-    c.hash++; scan(I.find, I.find % m); return c; },
+    const scan = (k, b)=>{ let i = 0; for(const x of tb[b]){ c.cmp++; if(x===k) return i; i++; } return -1; };
+    for(const k of I.keys){ const b = k % m; c.hash++; if(scan(k, b) < 0){ tb[b].push(k); c.put++; } }
+    c.hash++; scan(I.find, I.find % m);
+    c.hash++; const db = I.del % m, at = scan(I.del, db); if(at >= 0){ tb[db].splice(at, 1); c.write = (c.write || 0) + 1; }
+    c.hash++; scan(I.del, I.del % m); return c; },
 });
 
 alDef({ id:'has-dup', group:'Hashing', title:'Hash set: spot a repeat',

@@ -9,7 +9,7 @@
 
 const CH_BY = {}; CH_DATA.forEach(C=> CH_BY[C.id] = C);
 const CH_LEVELS = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
-const chf = { lvl:'all', st:'all', q:'' };
+const chf = { lvl:'all', st:'all', src:'all', q:'' };
 const chKey = (id, k)=> 'lr.build.ch.' + id + '.' + k;
 function chP(id){ try{ return JSON.parse(store.get(chKey(id, 'p')) || 'null') || {}; }catch(e){ return {}; } }
 function chSetP(id, f){ const p = chP(id); f(p); p.last = Date.now(); store.set(chKey(id, 'p'), JSON.stringify(p)); }
@@ -19,6 +19,21 @@ function chLessons(C){ return (C.lessons || []).map(s=>{ const [k, id] = s.split
 const CH_TICK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const CH_CROSS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
 function chDot(id){ const s = chStatus(id); return s==='done' ? `<span class="ds-st done" aria-label="Passed">${CH_TICK}</span>` : s==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>'; }
+
+/* ---------- from a lesson: "Now build it yourself" ----------
+   A problem lesson offers the challenge whose first lesson it is; a concept lesson offers a challenge that lists it.
+   The challenge opens on an empty canvas: the lesson's architecture is not copied in. */
+function chForLesson(kind, id){
+  const key = kind + ':' + id, all = CH_DATA.filter(C=> (C.lessons || []).includes(key));
+  const pick = L=> L.find(C=> C.source==='lesson') || L[0];
+  return pick(all.filter(C=> C.lessons[0]===key)) || (kind==='concept' ? pick(all) : null);
+}
+function chLessonCta(kind, id){
+  const C = chForLesson(kind, id); if(!C) return '';
+  const p = chP(C.id);
+  return `<div class="ch-cta"><div><b>${p.solved ? 'You built this one' : 'Now build it yourself'}</b><span>${esc(C.title)}: ${kind==='problem' ? 'the same system' : 'a system that needs this idea'}, from an empty canvas, with real numbers. Your design is run under traffic and failures; the answer stays hidden unless you ask for it.</span></div><button type="button" class="btn-ink" data-chgo="${C.id}">${p.solved ? 'Open it again' : 'Now build it yourself'} <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;
+}
+function chCtaBind(root){ (root || document).querySelectorAll('[data-chgo]').forEach(b=> b.onclick = ()=> chOpen(b.dataset.chgo)); }
 
 /* ---------- switching between the free playground, the library and a challenge ---------- */
 function chTabs(active){
@@ -55,21 +70,21 @@ function chRoute(sub){
 /* ---------- the library ---------- */
 function chRows(){
   const q = chf.q.trim().toLowerCase();
-  return CH_DATA.filter(C=> (chf.lvl==='all' || C.level===chf.lvl) && (chf.st==='all' || chStatus(C.id)===chf.st) &&
+  return CH_DATA.filter(C=> (chf.lvl==='all' || C.level===chf.lvl) && (chf.src==='all' || (C.source || 'interview')===chf.src) && (chf.st==='all' || chStatus(C.id)===chf.st) &&
     (!q || [C.title, C.brief, ...(C.topics || []), ...(C.concepts || [])].some(t=> t.toLowerCase().includes(q))));
 }
 function chRenderLib(box){
   const done = CH_DATA.filter(C=> chP(C.id).solved).length, rows = chRows();
-  const seg = (key, opts, label)=> `<div class="seg" role="radiogroup" aria-label="${label}">${opts.map(([v, l])=> `<button type="button" role="radio" data-f="${key}" data-v="${v}" aria-checked="${chf[key]===v}">${l}</button>`).join('')}</div>`;
+  const seg = (key, opts, label)=> `<div class="seg" role="radiogroup" aria-label="${label}" style="grid-template-columns:repeat(${opts.length},auto)">${opts.map(([v, l])=> `<button type="button" role="radio" data-f="${key}" data-v="${v}" aria-checked="${chf[key]===v}">${l}</button>`).join('')}</div>`;
   box.innerHTML = `<div class="bd-in ch-lib">${chTabs('lib')}
     <header class="bd-head"><div><p class="al-eye">System design</p><h1>Interview challenges</h1>
       <p class="bd-lede">Each challenge gives you a brief, real numbers and an empty canvas. Build the system, then run the tests: your design is sent through normal traffic, peaks, spikes and failures, and every requirement is measured. Any architecture that meets the numbers passes.</p></div></header>
     <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${CH_DATA.length} passed<span>· results come from running your own design, step by step</span></div><div class="ds-bar"><i style="width:${Math.round(100*done/CH_DATA.length)}%"></i></div></div>
     <div class="ix-filters ch-filters"><div class="ix-frow"><label class="ds-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="ch-q" placeholder="Find a challenge or topic" value="${esc(chf.q)}" autocomplete="off" aria-label="Find a challenge"></label>
-      ${CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l)).length > 1 ? seg('lvl', [['all', 'All levels'], ...CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l))], 'Difficulty') : ''}${seg('st', [['all', 'Any status'], ['new', 'Not started'], ['started', 'Started'], ['done', 'Passed']], 'Status')}</div></div>
+      ${CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l)).length > 1 ? seg('lvl', [['all', 'All levels'], ...CH_LEVELS.filter(([l])=> CH_DATA.some(C=> C.level===l))], 'Difficulty') : ''}${seg('src', [['all', 'All'], ['interview', 'Interview practice'], ['lesson', 'After a lesson']], 'Kind')}${seg('st', [['all', 'Any status'], ['new', 'Not started'], ['started', 'Started'], ['done', 'Passed']], 'Status')}</div></div>
     ${rows.length ? CH_LEVELS.map(([lv, ln])=>{ const ps = rows.filter(C=> C.level===lv); if(!ps.length) return '';
       return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter(C=> chP(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map(C=>{ const p = chP(C.id);
-        return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}</span><span class="ch-rm">${esc((C.topics || []).join(' · '))}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`; }).join('')}</ol></section>`; }).join('')
+        return `<li><button type="button" data-ch="${C.id}">${chDot(C.id)}<span class="ch-rt"><span class="ix-t">${esc(C.title)}${C.source==='lesson' ? '<span class="ix-tag">after a lesson</span>' : ''}</span><span class="ch-rm">${esc((C.topics || []).join(' · '))}</span></span>${p.best ? `<span class="ch-best tnum">${p.best}/${p.total} tests</span>` : ''}<span class="ch-min tnum">${C.minutes} min</span><span class="ix-lv ${C.level}">${ln}</span></button></li>`; }).join('')}</ol></section>`; }).join('')
       : '<p class="ds-note">No challenge matches. Try another word, level or status.</p>'}
     <p class="ch-note">Every challenge here is general interview practice written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems.</p></div>`;
   chTabsBind();
@@ -273,7 +288,9 @@ function chPlayTick(){
   D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka'){ P.q[n.id] = M.node[n.id].held || 0; n.depth = P.q[n.id]; } });
   bd.M = M; Rig.paint(bd.R, M); chMarkLost(bd.R, M);
   bd.hist.push({t:P.t, rps:M.rps, err:M.errPct, p95:M.p95});
-  const keep = bd.B.nodes; bd.B.nodes = D.nodes; try{ bdNums(M); bdNodeBars(M); } finally { bd.B.nodes = keep; }
+  D.nodes.filter(n=> n.kind==='sql' || n.kind==='nosql').forEach(d=>{ const r = M.node[d.id]; r.conns = (r.offered - r.failed)*(r.wait || 0)/1000; r.pool = 100*Math.max(1, (d.n || 1))*(1 + (d.replicas || 0))*(d.shards || 1); });
+  /* the panels below the canvas read the design; show them this second of the test instead */
+  const keep = [bd.B.nodes, bd.B.rps]; bd.B.nodes = D.nodes; bd.B.rps = D.rps; try{ bdNums(M); bdNodeBars(M); } finally { [bd.B.nodes, bd.B.rps] = keep; }
   bdChart();
   const el = $('#bd-scenbar'); if(el){ el.hidden = false; el.innerHTML = `<b>Test: ${esc(P.S.name)}</b><span>${esc(P.S.line(T))}</span><i style="--w:${Math.min(100, (P.t + 1)/P.S.secs*100).toFixed(1)}%"></i><em>${P.t + 1} s of ${P.S.secs} s · ${rigFmt.rps(M.rps)}/s · ${rigFmt.pct(M.errPct)} failed</em>`; }
   P.t++;
@@ -295,4 +312,4 @@ function chBind(){
   chPaintRes();
   if(bd.chRef){ chMountRef(); chPaintRef(); }
 }
-window.LR_CH = { play:chPlay, playStop:chPlayStop, data:CH_DATA, by:CH_BY, open:chOpen, leave:chLeave, run:chRunTests, progress:chP, status:chStatus, state:bd, filters:chf, sig:chSig, design:chDesign };
+window.LR_CH = { forLesson:chForLesson, play:chPlay, playStop:chPlayStop, data:CH_DATA, by:CH_BY, open:chOpen, leave:chLeave, run:chRunTests, progress:chP, status:chStatus, state:bd, filters:chf, sig:chSig, design:chDesign };

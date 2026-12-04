@@ -194,8 +194,8 @@ function arCaption(P, seq, cur){
   h += `<div class="sd-facts"><div class="sd-fact"><span class="sd-fact-h">Time</span><span>${t.wait ? `<b>waits ${esc(t.wait)}</b>, not counted` : `<b>about ${sdMsFmt(t.ms)}</b>${t.why?`: ${esc(t.why)}`:''}`}</span><span class="sd-tot">This flow so far <b>${sdMsFmt(sdTotal(S, i+1))}</b></span></div></div>`;
   if(last) h += `<div class="sd-done"><p>${sdFmt(S.outro || 'That is the end of this flow.')}</p></div>`;
   if(end){ const A = P.arch || {};
-    h += `<div class="ar-end"><p><b>That is the whole system, working end to end.</b> ${sdFmt(A.solves || '')}</p><div class="sd-nextrow"><button type="button" class="btn" data-artab-go="4">Where it can break</button><button type="button" class="btn primary" data-artab-go="5">Interview takeaways →</button></div></div>`; }
-  cap.innerHTML = h;
+    h += `<div class="ar-end"><p><b>That is the whole system, working end to end.</b> ${sdFmt(A.solves || '')}</p><div class="sd-nextrow"><button type="button" class="btn" data-artab-go="4">Where it can break</button><button type="button" class="btn" data-artab-go="5">Interview takeaways →</button></div>${chLessonCta('problem', sd.id)}</div>`; }
+  cap.innerHTML = h; chCtaBind(cap);
   cap.querySelectorAll('[data-artab-go]').forEach(b=> b.onclick = ()=>{ ar.tab = +b.dataset.artabGo; arTab(); const t = $('.ar-tabs-wrap'); if(t) t.scrollIntoView({block:'start', behavior:RM?'auto':'smooth'}); });
 }
 
@@ -239,8 +239,9 @@ function arTab(){
   } else if(key==='take'){
     h += `<p class="sd-lead">What to say about this design in the interview. Each one is a point an interviewer listens for.</p><ol class="ar-take">${(A.takeaways||[]).map(t=>`<li>${sdFmt(t)}</li>`).join('')}</ol>`;
     if(A.solves) h += `<div class="ar-problem"><b>Say it in one breath</b><p>${sdFmt(A.solves)}</p></div>`;
+    h += chLessonCta('problem', sd.id);
   }
-  body.innerHTML = h;
+  body.innerHTML = h; chCtaBind(body);
   const toBoard = ()=>{ const c = $('#ar-canvas'); if(c) c.scrollIntoView({block:'nearest', behavior:RM?'auto':'smooth'}); };
   const cur = ()=>{ const seq = arSeq(P); return ar.k ? seq[ar.k-1] : null; };
   body.querySelectorAll('[data-ark]').forEach(b=> b.onclick = ()=>{ arStop(); arGo(+b.dataset.ark, true); toBoard(); });

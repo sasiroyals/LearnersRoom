@@ -55,7 +55,7 @@ const path = require('path');
   if (rows !== eng.n) bad.push(`library shows ${rows} of ${eng.n} challenges`);
   await page.fill('#ch-q', 'rate limit');
   const found = await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => b.dataset.ch));
-  if (found.join() !== 'rate-limiter') bad.push('search "rate limit" found ' + found);
+  if (!found.includes('rate-limiter') || found.includes('url-shortener')) bad.push('search "rate limit" found ' + found);
   await page.fill('#ch-q', '');
   await page.click('[data-f="st"][data-v="done"]');
   if (!(await page.$('.ds-note'))) bad.push('status filter "Passed" should be empty at first');
@@ -153,8 +153,30 @@ const path = require('path');
   const errPct = await X(() => window.LR_BUILD.solve().errPct);
   if (errPct < 99) bad.push('a lone load balancer answers requests in the free playground: ' + errPct);
 
+  /* from a lesson: the final step of a problem lesson offers "Now build it yourself", which opens an empty canvas */
+  await page.evaluate(() => { location.hash = '#/system-design/flash-sale'; });
+  await page.waitForSelector('#sd-arch-chip');
+  await page.click('#sd-arch-chip');
+  await page.click('[data-artab="5"]');
+  const cta = await page.$('#ar-body [data-chgo]');
+  if (!cta) bad.push('no "Now build it yourself" on the flash sale lesson');
+  else {
+    await cta.click();
+    await page.waitForSelector('#ch-run');
+    if (await X(() => location.hash) !== '#/build/c/flash-sale-build') bad.push('lesson button opened ' + await X(() => location.hash));
+    if (await X(() => window.LR_BUILD.state.B.nodes.length) !== 1) bad.push('the lesson challenge did not start empty');
+    if (await page.$('#ch-ref-rig')) bad.push('the lesson challenge shows the reference without asking');
+  }
+  const lessons = await X(() => ({ chat: window.LR_CH.forLesson('problem', 'chat'), caching: (window.LR_CH.forLesson('concept', 'caching') || {}).id }));
+  if (lessons.chat) bad.push('a lesson without a challenge offers one');
+  if (!lessons.caching) bad.push('the caching concept offers no challenge');
+  await page.click('#build [data-chv="lib"]'); await page.waitForSelector('.ch-lib');
+  await page.click('[data-f="src"][data-v="lesson"]');
+  const fromLessons = await page.$$eval('.ch-rows [data-ch]', bs => bs.map(b => b.dataset.ch));
+  if (!fromLessons.length || fromLessons.some(id => !id.endsWith('-build'))) bad.push('"After a lesson" filter shows ' + fromLessons);
+
   if (errors.length) bad.push('page errors: ' + errors.join(' | '));
   await browser.close();
   if (bad.length) { console.error('Interview challenges FAILED:\n  ' + bad.join('\n  ')); process.exit(1); }
-  console.log(`Interview challenges: ${eng.n} challenges evaluated (reference, alternatives, broken and empty designs), library, brief, hints, tests, live replay, reference and routes checked`);
+  console.log(`Interview challenges: ${eng.n} challenges evaluated (reference, alternatives, broken and empty designs), library, brief, hints, tests, live replay, reference, routes and lesson buttons checked`);
 })();
