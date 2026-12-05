@@ -19,6 +19,12 @@ Parameters:
     Type: String
     Default: sasiroyals/LearnersRoom
     Description: owner/name of the GitHub repository allowed to deploy (exactly as GitHub spells it).
+  GitHubRepositoryImmutable:
+    Type: String
+    Default: sasiroyals@36105446/LearnersRoom@1473837023
+    Description: >
+      The same repository in GitHub's newer token format, owner@ownerId/name@repoId. GitHub uses this
+      format for repositories created after 15 July 2026 (see github.blog changelog 2026-04-23).
   CreateGitHubOidcProvider:
     Type: String
     Default: "yes"
@@ -160,7 +166,10 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubRepository}:ref:refs/heads/main"
+                # GitHub sends one of these two forms, depending on when the repository was created.
+                token.actions.githubusercontent.com:sub:
+                  - !Sub "repo:${GitHubRepository}:ref:refs/heads/main"
+                  - !Sub "repo:${GitHubRepositoryImmutable}:ref:refs/heads/main"
       Policies:
         - PolicyName: deploy-site-only
           PolicyDocument:
