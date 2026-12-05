@@ -84,7 +84,7 @@ alDef({ id:'house-robber', group:'Dynamic programming', title:'House robber: nev
   blurb:'Collect the most money from a street without taking from two houses side by side. Each house: take it (plus the best two back) or skip it.',
   time:'O(n)', space:'O(n)', ops:'Comparisons', opk:'cmp',
   cost:'One max per house, from two answers already worked out: n comparisons. Trying every allowed set of houses would be exponential.',
-  inputs:[{k:'nums', label:'Money in each house', type:'ints', def:'2, 7, 9, 3, 1, 5', min:1, max:9, lo:0, hi:99}],
+  inputs:[{k:'nums', label:'Money in each house', type:'ints', def:'6, 2, 8, 9, 4, 3', min:1, max:9, lo:0, hi:99}],
   rand:()=> ({nums:alRint(5 + Math.floor(Math.random()*4), 1, 30).join(', ')}),
   src:`
 def rob(houses):
@@ -94,7 +94,7 @@ def rob(houses):
         best[i] = max(best[i - 1], take)            #@set
     return best[-1]                                 #@ret
 
-print(rob([2, 7, 9, 3, 1, 5]))                      #@call`,
+print(rob([6, 2, 8, 9, 4, 3]))                      #@call`,
   call: I=> `print(rob(${pyList(I.nums)}))`,
   java:`
 public class Main {
@@ -108,7 +108,7 @@ public class Main {
     }
 
     public static void main(String[] args) {
-        System.out.println(rob(new int[]{2, 7, 9, 3, 1, 5}));   //@call
+        System.out.println(rob(new int[]{6, 2, 8, 9, 4, 3}));   //@call
     }
 }`,
   jcall: I=> `System.out.println(rob(${jArr(I.nums)}));`,
@@ -338,7 +338,7 @@ alDef({ id:'lis', group:'Dynamic programming', title:'Longest increasing subsequ
   blurb:'For each number, the longest rising run that ends on it is one more than the best run ending on a smaller number before it.',
   time:'O(n²)', space:'O(n)', ops:'Comparisons', opk:'cmp',
   cost:'Each number looks back at every earlier one: 0 + 1 + … + (n − 1) = n(n − 1)/2 comparisons. (A cleverer O(n log n) method exists, using binary search.)',
-  inputs:[{k:'nums', label:'Numbers', type:'ints', def:'10, 9, 2, 5, 3, 7, 101, 18', min:1, max:9, lo:-99, hi:999}],
+  inputs:[{k:'nums', label:'Numbers', type:'ints', def:'12, 4, 15, 6, 9, 3, 20, 11', min:1, max:9, lo:-99, hi:999}],
   rand:()=> ({nums:alRint(6 + Math.floor(Math.random()*3), 1, 30).join(', ')}),
   src:`
 def lis(nums):
@@ -349,7 +349,7 @@ def lis(nums):
                 best[i] = best[j] + 1           #@set
     return max(best)                            #@ret
 
-print(lis([10, 9, 2, 5, 3, 7, 101, 18]))        #@call`,
+print(lis([12, 4, 15, 6, 9, 3, 20, 11]))        #@call`,
   call: I=> `print(lis(${pyList(I.nums)}))`,
   java:`
 public class Main {
@@ -369,7 +369,7 @@ public class Main {
     }
 
     public static void main(String[] args) {
-        System.out.println(lis(new int[]{10, 9, 2, 5, 3, 7, 101, 18}));   //@call
+        System.out.println(lis(new int[]{12, 4, 15, 6, 9, 3, 20, 11}));   //@call
     }
 }`,
   jcall: I=> `System.out.println(lis(${jArr(I.nums)}));`,
@@ -422,7 +422,7 @@ alDef({ id:'edit-distance', group:'Dynamic programming', title:'Edit distance: f
   blurb:'Turn one word into another with the fewest inserts, deletes and swaps of a letter. Each cell is the cheapest of three moves.',
   time:'O(m · n)', space:'O(m · n)', ops:'Comparisons', opk:'cmp',
   cost:'One cell per pair of prefixes, m × n, each a min of three neighbours already filled.',
-  inputs:[DP_STR('a', 'From', 'horse', 7), DP_STR('b', 'To', 'ros', 7)],
+  inputs:[DP_STR('a', 'From', 'bread', 7), DP_STR('b', 'To', 'beard', 7)],
   rand:()=>{ const w = ()=> dsRange(3 + Math.floor(Math.random()*4)).map(()=> 'abcde'[Math.floor(Math.random()*5)]).join(''); return {a:w(), b:w()}; },
   src:`
 def edit(a, b):
@@ -436,7 +436,7 @@ def edit(a, b):
                 dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])   #@edit
     return dp[m][n]                                 #@ret
 
-print(edit("horse", "ros"))                         #@call`,
+print(edit("bread", "beard"))                         #@call`,
   call: I=> `print(edit("${I.a}", "${I.b}"))`,
   java:`
 public class Main {
@@ -456,7 +456,7 @@ public class Main {
     }
 
     public static void main(String[] args) {
-        System.out.println(edit("horse", "ros"));       //@call
+        System.out.println(edit("bread", "beard"));       //@call
     }
 }`,
   jcall: I=> `System.out.println(edit("${I.a}", "${I.b}"));`,
@@ -692,7 +692,7 @@ alDef({ id:'rob-two', group:'Dynamic programming', title:'Space saving: keep onl
   blurb:'House robber again, but each answer only needs the last two, so keep two numbers and slide them along instead of a whole table.',
   time:'O(n)', space:'O(1)', ops:'Comparisons', opk:'cmp',
   cost:'Still one max per house: n comparisons. Memory drops from n + 1 numbers to 2, whatever n is.',
-  inputs:[{k:'nums', label:'Money in each house', type:'ints', def:'2, 7, 9, 3, 1, 5', min:1, max:9, lo:0, hi:99}],
+  inputs:[{k:'nums', label:'Money in each house', type:'ints', def:'6, 2, 8, 9, 4, 3', min:1, max:9, lo:0, hi:99}],
   rand:()=> ({nums:alRint(5 + Math.floor(Math.random()*4), 1, 30).join(', ')}),
   src:`
 def rob(houses):
@@ -701,7 +701,7 @@ def rob(houses):
         prev2, prev1 = prev1, max(prev1, prev2 + h)  #@set
     return prev1                                     #@ret
 
-print(rob([2, 7, 9, 3, 1, 5]))                       #@call`,
+print(rob([6, 2, 8, 9, 4, 3]))                       #@call`,
   call: I=> `print(rob(${pyList(I.nums)}))`,
   java:`
 public class Main {
@@ -714,7 +714,7 @@ public class Main {
     }
 
     public static void main(String[] args) {
-        System.out.println(rob(new int[]{2, 7, 9, 3, 1, 5}));   //@call
+        System.out.println(rob(new int[]{6, 2, 8, 9, 4, 3}));   //@call
     }
 }`,
   jcall: I=> `System.out.println(rob(${jArr(I.nums)}));`,

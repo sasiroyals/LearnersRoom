@@ -99,10 +99,10 @@ def two_sum(nums, target):
     return None
 '''
 [[problem.tests]]
-call = "two_sum([2, 7, 11, 15], 9)"
-expect = "(0, 1)"
+call = "two_sum([4, 9, 13, 6], 19)"
+expect = "(2, 3)"
 [[problem.tests]]
-call = "two_sum([3, 2, 4], 6)"
+call = "two_sum([5, 8, 3], 11)"
 expect = "(1, 2)"
 [[problem.tests]]
 call = "two_sum([1, 2], 7)"

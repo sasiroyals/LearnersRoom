@@ -98,13 +98,13 @@ def min_coins(coins, amount):
     return best[amount] if best[amount] != INF else -1
 '''
 [[problem.tests]]
-call = "min_coins([1, 2, 5], 11)"
-expect = "3"
+call = "min_coins([1, 4, 6], 12)"
+expect = "2"
 [[problem.tests]]
-call = "min_coins([2], 3)"
+call = "min_coins([4], 7)"
 expect = "-1"
 [[problem.tests]]
-call = "min_coins([1], 0)"
+call = "min_coins([3], 0)"
 expect = "0"
 [[problem.tests]]
 call = "min_coins([3, 7], 13)"
