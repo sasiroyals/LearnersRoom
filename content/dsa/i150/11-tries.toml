@@ -8,12 +8,12 @@ level = "Medium"
 kind = "design"
 pattern = "Trie of child maps"
 story = "Build a prefix tree (trie) with insert(word), search(word) (was this exact word inserted?) and startsWith(prefix) (was any inserted word starting with it?)."
-why = "\"app\" is a prefix of \"apple\" but was not inserted until later."
+why = "\"suns\" starts \"sunset\", but was not inserted as a word until later."
 rules = ["Words are lowercase, 1 to 2000 letters", "Up to 3 × 10⁴ calls"]
 cls = "PrefixTree"
 methods = ["PrefixTree()", "void insert(String word)", "boolean search(String word)", "boolean startsWith(String prefix)"]
 tests = [
-  '[["PrefixTree", "insert", "search", "search", "startsWith", "insert", "search"], [[], ["apple"], ["apple"], ["app"], ["app"], ["app"], ["app"]]] -> [null, null, true, false, true, null, true]',
+  '[["PrefixTree", "insert", "insert", "startsWith", "search", "search", "insert", "search"], [[], ["sun"], ["sunset"], ["suns"], ["suns"], ["sunset"], ["suns"], ["suns"]]] -> [null, null, null, true, false, true, null, true]',
   '[["PrefixTree", "search", "startsWith"], [[], ["a"], ["a"]]] -> [null, false, false]',
   '[["PrefixTree", "insert", "insert", "search", "startsWith", "search"], [[], ["car"], ["cart"], ["ca"], ["cart"], ["cart"]]] -> [null, null, null, false, true, true]',
   '[["PrefixTree", "insert", "startsWith", "startsWith", "search"], [[], ["z"], ["z"], ["zz"], ["z"]]] -> [null, null, true, false, true]',
@@ -116,12 +116,12 @@ level = "Medium"
 kind = "design"
 pattern = "Trie with branching search"
 story = "Build a word list with addWord(word) and search(pattern), where the pattern may contain '.' to match any one letter."
-why = "\".ad\" matches bad, dad and mad; \"b..\" matches bad."
+why = "\"c.t\" matches cot and cut; \"h..\" matches hat; nothing ends in g, and cat was never added."
 rules = ["Words are lowercase, 1 to 25 letters", "Patterns have at most 2 dots", "Up to 10⁴ calls"]
 cls = "WildcardWords"
 methods = ["WildcardWords()", "void addWord(String word)", "boolean search(String pattern)"]
 tests = [
-  '[["WildcardWords", "addWord", "addWord", "addWord", "search", "search", "search", "search"], [[], ["bad"], ["dad"], ["mad"], ["pad"], ["bad"], [".ad"], ["b.."]]] -> [null, null, null, null, false, true, true, true]',
+  '[["WildcardWords", "addWord", "addWord", "addWord", "search", "search", "search", "search"], [[], ["cot"], ["cut"], ["hat"], ["c.t"], ["h.."], ["..g"], ["cat"]]] -> [null, null, null, null, true, true, false, false]',
   '[["WildcardWords", "search"], [[], ["."]]] -> [null, false]',
   '[["WildcardWords", "addWord", "search", "search", "search"], [[], ["a"], ["."], [".."], ["a"]]] -> [null, null, true, false, true]',
   '[["WildcardWords", "addWord", "addWord", "search", "search"], [[], ["ab"], ["abc"], ["a."], ["a.."]]] -> [null, null, null, true, true]',
@@ -213,13 +213,13 @@ title = "Find the words in the letter grid"
 level = "Hard"
 pattern = "Trie-guided backtracking"
 story = "Find which of the given words can be traced in the letter grid by moving between neighbouring cells (up, down, left, right), using each cell at most once per word. Return the found words in any order."
-why = "\"oath\" and \"eat\" can be traced; \"pea\" and \"rain\" cannot."
+why = "\"star\", \"sea\", \"seen\", \"tar\" and \"link\" can be traced; \"map\" cannot."
 rules = ["1 ≤ rows, cols ≤ 12", "1 ≤ len(words) ≤ 3 × 10⁴", "Lowercase letters; the words are different"]
 sig = "List<String> findWordsInGrid(char[][] board, String[] words)"
 cmp = "sorted"
 tests = [
-  '[[["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], ["oath", "pea", "eat", "rain"]] -> ["eat", "oath"]',
-  '[[["a","b"],["c","d"]], ["abcb"]] -> []',
+  '[[["s","e","e","n"],["t","a","r","o"],["e","m","p","d"],["l","i","n","k"]], ["sea", "tar", "link", "seen", "map", "star"]] -> ["star", "sea", "seen", "tar", "link"]',
+  '[[["x","y"],["z","w"]], ["xyzx"]] -> []',
   '[[["a"]], ["a", "b"]] -> ["a"]',
   '[[["a","b"],["c","d"]], ["ab", "ac", "abdc", "ad"]] -> ["ac", "ab", "abdc"]',
   '[[["a","a"]], ["aaa", "aa"]] -> ["aa"]',
@@ -298,7 +298,7 @@ java = '''
 
 [problem.help]
 brute_time = "O(words × cells × 4 × 3^(L−1))"
-limit = "Each word gets its own search over the whole grid. Words that share a start, like \"oath\" and \"oat\", repeat the same walks. A prefix tree lets one walk check every word at once."
+limit = "Each word gets its own search over the whole grid. Words that share a start, like \"seen\" and \"sea\", repeat the same walks. A prefix tree lets one walk check every word at once."
 brute = '''
 def find_words_in_grid(board, words):
     rows, cols = len(board), len(board[0])

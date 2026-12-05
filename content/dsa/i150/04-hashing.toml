@@ -9,15 +9,15 @@ pattern = "Hash map of what you have seen"
 lesson = "two-sum"
 sim = "two-sum"
 story = "Prices are in no particular order. Exactly one pair of different positions adds up to the gift card's value. Return their indexes [i, j] with i < j."
-why = "nums[0] + nums[1] = 2 + 7 = 9."
+why = "nums[2] + nums[3] = 12 + 5 = 17."
 rules = ["2 ≤ len(prices) ≤ 10⁴", "Exactly one answer exists"]
 sig = "int[] pairForTarget(int[] prices, int target)"
 tests = [
-  '[[2, 7, 11, 15], 9] -> [0, 1]',
-  '[[3, 2, 4], 6] -> [1, 2]',
-  '[[3, 3], 6] -> [0, 1]',
-  '[[-1, -2, -3, -4, -5], -8] -> [2, 4]',
-  '[[0, 4, 3, 0], 0] -> [0, 3]',
+  '[[8, 3, 12, 5], 17] -> [2, 3]',
+  '[[6, 1, 9], 10] -> [1, 2]',
+  '[[4, 4], 8] -> [0, 1]',
+  '[[-2, -4, -6, -8], -14] -> [2, 3]',
+  '[[0, 6, 2, 0], 0] -> [0, 3]',
   '[[5, 75, 25], 100] -> [1, 2]',
 ]
 hints = ["For each price p, the partner you need is target − p.", "A dictionary from price to index answers 'have I seen this partner?' in O(1).", "Check for the partner before adding the current price, so a price is never paired with itself."]
@@ -69,13 +69,13 @@ level = "Easy"
 pattern = "Hash map of last positions"
 lesson = "has-dup"
 story = "Is there a value that appears at two positions i and j with |i − j| ≤ k?"
-why = "The two 1s are at positions 0 and 3, which are 3 apart."
+why = "The two 5s are at positions 0 and 3, which are 3 apart."
 rules = ["1 ≤ len(nums) ≤ 10⁵", "0 ≤ k ≤ 10⁵"]
 sig = "boolean repeatWithinK(int[] nums, int k)"
 tests = [
-  '[[1, 2, 3, 1], 3] -> true',
-  '[[1, 2, 3, 1, 2, 3], 2] -> false',
-  '[[1, 0, 1, 1], 1] -> true',
+  '[[5, 8, 2, 5], 3] -> true',
+  '[[4, 7, 4, 9], 1] -> false',
+  '[[3, 6, 3, 3], 1] -> true',
   '[[1], 0] -> false',
   '[[5, 5], 0] -> false',
   '[[4, 1, 2, 4], 2] -> false',
@@ -129,12 +129,12 @@ pattern = "Letter counts"
 lesson = "freq-count"
 sim = "freq-count"
 story = "Are the two words made of exactly the same letters, the same number of times each?"
-why = "Both have three a's, one n, one g, one r and one m."
+why = "Both have one each of d, u, s, t and y."
 rules = ["1 ≤ len(a), len(b) ≤ 5 × 10⁴", "Lowercase letters"]
 sig = "boolean sameLetters(String a, String b)"
 tests = [
-  '["anagram", "nagaram"] -> true',
-  '["rat", "car"] -> false',
+  '["dusty", "study"] -> true',
+  '["night", "think"] -> false',
   '["a", "a"] -> true',
   '["ab", "a"] -> false',
   '["aab", "abb"] -> false',
@@ -183,14 +183,14 @@ title = "Group words by their letters"
 level = "Medium"
 pattern = "Hash map with a canonical key"
 story = "Group the words so that words made of the same letters (any order) are together. Inside each group keep the words in their original order; the order of the groups does not matter."
-why = "eat, tea and ate share the letters a, e, t."
+why = "pots, stop, tops and opts share the letters o, p, s, t."
 rules = ["1 ≤ len(words) ≤ 10⁴", "0 ≤ len(words[i]) ≤ 100", "Lowercase letters"]
 sig = "List<List<String>> groupByLetters(String[] words)"
 cmp = "outer"
 tests = [
-  '[["eat", "tea", "tan", "ate", "nat", "bat"]] -> [["eat", "tea", "ate"], ["tan", "nat"], ["bat"]]',
+  '[["pots", "stop", "tops", "opts", "pans", "snap", "zeal"]] -> [["pots", "stop", "tops", "opts"], ["pans", "snap"], ["zeal"]]',
   '[[""]] -> [[""]]',
-  '[["a"]] -> [["a"]]',
+  '[["q"]] -> [["q"]]',
   '[["ab", "ba", "abc", "cab", "bca", "x"]] -> [["ab", "ba"], ["abc", "cab", "bca"], ["x"]]',
   '[["aa", "a", "aa"]] -> [["aa", "aa"], ["a"]]',
 ]
@@ -245,13 +245,13 @@ level = "Easy"
 pattern = "Letter counts"
 lesson = "freq-count"
 story = "You want to write a note by cutting letters out of a magazine. Each magazine letter can be used once. Can you write the note?"
-why = "The note needs two a's and the magazine has two."
+why = "The note needs one b and two e's, and the magazine has enough of both."
 rules = ["1 ≤ len(note), len(magazine) ≤ 10⁵", "Lowercase letters"]
 sig = "boolean cutOutLetters(String note, String magazine)"
 tests = [
-  '["aa", "aab"] -> true',
-  '["aa", "ab"] -> false',
-  '["a", "b"] -> false',
+  '["bee", "beekeeper"] -> true',
+  '["moss", "most"] -> false',
+  '["x", "y"] -> false',
   '["", "abc"] -> true',
   '["abc", "cba"] -> true',
   '["hello", "olleh world"] -> true',
@@ -307,14 +307,14 @@ title = "A letter-for-letter code"
 level = "Easy"
 pattern = "Two hash maps (both directions)"
 story = "Can the first word be turned into the second by replacing letters, where each letter always becomes the same letter and no two letters become the same one?"
-why = "e → a and g → d works for every position."
+why = "m → b, o → e and n → r works for every position."
 rules = ["1 ≤ len(a) = len(b) ≤ 5 × 10⁴", "Printable ASCII"]
 sig = "boolean letterCode(String a, String b)"
 tests = [
-  '["egg", "add"] -> true',
-  '["foo", "bar"] -> false',
-  '["paper", "title"] -> true',
-  '["badc", "baba"] -> false',
+  '["moon", "beer"] -> true',
+  '["boot", "chin"] -> false',
+  '["level", "rotor"] -> true',
+  '["abcd", "xyxz"] -> false',
   '["a", "z"] -> true',
   '["ab", "aa"] -> false',
 ]
@@ -324,7 +324,7 @@ idea = "The mapping is forced by the first time each letter appears. Check it is
 steps = ["fwd = {}, back = {}.", "For each pair x, y: if fwd.get(x, y) != y or back.get(y, x) != x, return false; set fwd[x] = y, back[y] = x.", "Return true."]
 time = "O(n)"
 space = "O(alphabet)"
-mistakes = ["Checking only one direction (\"badc\" → \"baba\" passes one way)", "Assuming the texts have the same letters"]
+mistakes = ["Checking only one direction (\"abcd\" → \"xyxz\" passes one way)", "Assuming the texts have the same letters"]
 py = '''
 def letter_code(a, b):
     fwd, back = {}, {}
@@ -368,14 +368,14 @@ title = "Words follow the pattern"
 level = "Easy"
 pattern = "Two hash maps (both directions)"
 story = "Each letter of the pattern stands for one word, and different letters stand for different words. Does the sentence follow the pattern?"
-why = "a = dog and b = cat fits \"dog cat cat dog\"."
+why = "x = sun and y = moon fits \"sun moon moon sun\"."
 rules = ["1 ≤ len(pattern) ≤ 300", "Words are lowercase and separated by single spaces"]
 sig = "boolean patternWords(String pattern, String sentence)"
 tests = [
-  '["abba", "dog cat cat dog"] -> true',
-  '["abba", "dog cat cat fish"] -> false',
-  '["aaaa", "dog dog dog dog"] -> true',
-  '["abba", "dog dog dog dog"] -> false',
+  '["xyyx", "sun moon moon sun"] -> true',
+  '["xyyx", "sun moon moon star"] -> false',
+  '["xxxx", "tea tea tea tea"] -> true',
+  '["xy", "tea tea"] -> false',
   '["ab", "dog"] -> false',
   '["abc", "red blue green"] -> true',
 ]
@@ -439,12 +439,12 @@ title = "The longest streak of numbers"
 level = "Medium"
 pattern = "Hash set, start only at streak beginnings"
 story = "The numbers are unsorted. Return the length of the longest run of consecutive integers (like 4, 5, 6, 7) that are all in the list, in O(n) time."
-why = "1, 2, 3, 4 are all present."
+why = "6, 7, 8, 9 are all present."
 rules = ["0 ≤ len(nums) ≤ 10⁵", "-10⁹ ≤ nums[i] ≤ 10⁹"]
 sig = "int longestStreak(int[] nums)"
 tests = [
-  '[[100, 4, 200, 1, 3, 2]] -> 4',
-  '[[0, 3, 7, 2, 5, 8, 4, 6, 0, 1]] -> 9',
+  '[[50, 7, 9, 300, 8, 6]] -> 4',
+  '[[12, 4, 10, 11, 5, 13, 3, 14, 4]] -> 5',
   '[[]] -> 0',
   '[[5]] -> 1',
   '[[1, 2, 2, 3]] -> 3',
@@ -509,16 +509,16 @@ level = "Medium"
 pattern = "Prefix sums in a hash map"
 lesson = "prefix-sum"
 story = "Count the stretches of consecutive numbers whose total is exactly k. Numbers can be negative."
-why = "[1, 1] at positions 0–1 and at 1–2."
+why = "[3, 1], [1, 2, 1] and [1, 3] each add up to 4."
 rules = ["1 ≤ len(nums) ≤ 2 × 10⁴", "-1000 ≤ nums[i] ≤ 1000"]
 sig = "int stretchesSummingTo(int[] nums, int k)"
 tests = [
-  '[[1, 1, 1], 2] -> 2',
-  '[[1, 2, 3], 3] -> 2',
+  '[[3, 1, 2, 1, 3], 4] -> 3',
+  '[[1, 3, 2, 4], 6] -> 2',
   '[[1], 0] -> 0',
   '[[0, 0, 0], 0] -> 6',
   '[[1, -1, 1, -1], 0] -> 4',
-  '[[3, 4, 7, 2, -3, 1, 4, 2], 7] -> 4',
+  '[[2, 5, -1, 4, 3, -2, 6], 6] -> 3',
 ]
 hints = ["The total of a stretch is prefix[j] − prefix[i].", "So for each end j you need the number of earlier prefixes equal to prefix[j] − k.", "Count prefixes in a dictionary as you go, starting with prefix 0 seen once."]
 natural = "Add up every stretch: O(n²) with running sums. A sliding window fails because numbers can be negative."

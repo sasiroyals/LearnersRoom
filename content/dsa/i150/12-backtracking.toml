@@ -13,8 +13,8 @@ rules = ["1 ≤ len(nums) ≤ 10", "Numbers are distinct"]
 sig = "List<List<Integer>> allSelections(int[] nums)"
 cmp = "nested"
 tests = [
-  '[[1, 2, 3]] -> [[], [1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]]',
-  '[[0]] -> [[], [0]]',
+  '[[4, 7, 9]] -> [[4, 7, 9], [4, 7], [4, 9], [4], [7, 9], [7], [9], []]',
+  '[[8]] -> [[8], []]',
   '[[5, 9]] -> [[5, 9], [5], [9], []]',
   '[[-1, 4, 7, 2]] -> [[-1, 4, 7, 2], [-1, 4, 7], [-1, 4, 2], [-1, 4], [-1, 7, 2], [-1, 7], [-1, 2], [-1], [4, 7, 2], [4, 7], [4, 2], [4], [7, 2], [7], [2], []]',
   '[[10, 20]] -> [[10, 20], [10], [20], []]',
@@ -88,9 +88,9 @@ rules = ["1 ≤ len(nums) ≤ 7", "Numbers are distinct"]
 sig = "List<List<Integer>> allOrderings(int[] nums)"
 cmp = "outer"
 tests = [
-  '[[1, 2, 3]] -> [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]',
-  '[[0, 1]] -> [[0, 1], [1, 0]]',
-  '[[1]] -> [[1]]',
+  '[[2, 5, 8]] -> [[2, 5, 8], [2, 8, 5], [5, 2, 8], [5, 8, 2], [8, 2, 5], [8, 5, 2]]',
+  '[[3, 6]] -> [[3, 6], [6, 3]]',
+  '[[9]] -> [[9]]',
   '[[4, 5, 6, 7]] -> [[4, 5, 6, 7], [4, 5, 7, 6], [4, 6, 5, 7], [4, 6, 7, 5], [4, 7, 5, 6], [4, 7, 6, 5], [5, 4, 6, 7], [5, 4, 7, 6], [5, 6, 4, 7], [5, 6, 7, 4], [5, 7, 4, 6], [5, 7, 6, 4], [6, 4, 5, 7], [6, 4, 7, 5], [6, 5, 4, 7], [6, 5, 7, 4], [6, 7, 4, 5], [6, 7, 5, 4], [7, 4, 5, 6], [7, 4, 6, 5], [7, 5, 4, 6], [7, 5, 6, 4], [7, 6, 4, 5], [7, 6, 5, 4]]',
   '[[-2, 3]] -> [[-2, 3], [3, -2]]',
 ]
@@ -164,14 +164,14 @@ title = "Coin combinations for an amount"
 level = "Medium"
 pattern = "Backtracking with a start index"
 story = "Each coin value can be used any number of times. Return every different combination of coins that adds up to the amount. A combination is a list of coins; order inside it and the order of the combinations do not matter."
-why = "2 + 2 + 3 = 7 and 7 = 7."
+why = "3 + 5 = 8, 4 + 4 = 8 and 8 = 8."
 rules = ["1 ≤ len(coins) ≤ 30", "2 ≤ coins[i] ≤ 40, all different", "1 ≤ amount ≤ 40"]
 sig = "List<List<Integer>> coinCombos(int[] coins, int amount)"
 cmp = "nested"
 tests = [
-  '[[2, 3, 6, 7], 7] -> [[2, 2, 3], [7]]',
-  '[[2, 3, 5], 8] -> [[2, 2, 2, 2], [2, 3, 3], [3, 5]]',
-  '[[2], 1] -> []',
+  '[[3, 4, 5, 8], 8] -> [[3, 5], [4, 4], [8]]',
+  '[[2, 5, 6], 10] -> [[2, 2, 2, 2, 2], [2, 2, 6], [5, 5]]',
+  '[[3], 2] -> []',
   '[[5], 15] -> [[5, 5, 5]]',
   '[[3, 4, 7], 14] -> [[3, 3, 4, 4], [3, 4, 7], [7, 7]]',
 ]
@@ -247,14 +247,14 @@ title = "Words from a phone keypad"
 level = "Medium"
 pattern = "One branch per letter on each key"
 story = "On an old phone keypad, 2 = abc, 3 = def, 4 = ghi, 5 = jkl, 6 = mno, 7 = pqrs, 8 = tuv, 9 = wxyz. Return every letter text the digits could spell, in any order. No digits means no texts."
-why = "2 then 3: each of a, b, c followed by each of d, e, f."
+why = "4 then 7: each of g, h, i followed by each of p, q, r, s."
 rules = ["0 ≤ len(digits) ≤ 4", "Digits are 2–9"]
 sig = "List<String> keypadWords(String digits)"
 cmp = "sorted"
 tests = [
-  '["23"] -> ["ad", "ae", "af", "bd", "be", "bf", "cd", "ce", "cf"]',
+  '["47"] -> ["gp", "gq", "gr", "gs", "hp", "hq", "hr", "hs", "ip", "iq", "ir", "is"]',
   '[""] -> []',
-  '["2"] -> ["a", "b", "c"]',
+  '["9"] -> ["w", "x", "y", "z"]',
   '["79"] -> ["pw", "px", "py", "pz", "qw", "qx", "qy", "qz", "rw", "rx", "ry", "rz", "sw", "sx", "sy", "sz"]',
   '["234"] -> ["adg", "adh", "adi", "aeg", "aeh", "aei", "afg", "afh", "afi", "bdg", "bdh", "bdi", "beg", "beh", "bei", "bfg", "bfh", "bfi", "cdg", "cdh", "cdi", "ceg", "ceh", "cei", "cfg", "cfh", "cfi"]',
 ]
@@ -328,15 +328,15 @@ level = "Medium"
 pattern = "Backtracking with counts"
 lesson = "stack"
 story = "Return every text made of n pairs of round brackets that is balanced (every ( is closed by a later ) ). Any order."
-why = "With 3 pairs there are 5 balanced texts."
+why = "With 2 pairs there are 2 balanced texts: one pair inside the other, or two side by side."
 rules = ["1 ≤ n ≤ 8"]
 sig = "List<String> balancedBrackets(int n)"
 cmp = "sorted"
 tests = [
-  '[3] -> ["((()))", "(()())", "(())()", "()(())", "()()()"]',
-  '[1] -> ["()"]',
   '[2] -> ["(())", "()()"]',
   '[4] -> ["(((())))", "((()()))", "((())())", "((()))()", "(()(()))", "(()()())", "(()())()", "(())(())", "(())()()", "()((()))", "()(()())", "()(())()", "()()(())", "()()()()"]',
+  '[1] -> ["()"]',
+  '[3] -> ["((()))", "(()())", "(())()", "()(())", "()()()"]',
   '[5] -> ["((((()))))", "(((()())))", "(((())()))", "(((()))())", "(((())))()", "((()(())))", "((()()()))", "((()())())", "((()()))()", "((())(()))", "((())()())", "((())())()", "((()))(())", "((()))()()", "(()((())))", "(()(()()))", "(()(())())", "(()(()))()", "(()()(()))", "(()()()())", "(()()())()", "(()())(())", "(()())()()", "(())((()))", "(())(()())", "(())(())()", "(())()(())", "(())()()()", "()(((())))", "()((()()))", "()((())())", "()((()))()", "()(()(()))", "()(()()())", "()(()())()", "()(())(())", "()(())()()", "()()((()))", "()()(()())", "()()(())()", "()()()(())", "()()()()()"]',
 ]
 hints = ["Generating all 2^(2n) texts and filtering wastes most of the work.", "You may add ( while fewer than n are used.", "You may add ) only while there are more ( than ) so far."]
@@ -405,15 +405,16 @@ level = "Hard"
 pattern = "Row by row with column and diagonal sets"
 lesson = "factorial"
 story = "Place n chess queens on an n × n board so that no two attack each other (same row, column or diagonal). Return how many different placements exist."
-why = "On a 4 × 4 board there are exactly 2 placements."
+why = "On a 5 × 5 board there are exactly 10 placements where no queen attacks another."
 rules = ["1 ≤ n ≤ 9"]
 sig = "int peacefulQueens(int n)"
 tests = [
-  '[4] -> 2',
+  '[5] -> 10',
+  '[6] -> 4',
   '[1] -> 1',
   '[2] -> 0',
   '[3] -> 0',
-  '[6] -> 4',
+  '[4] -> 2',
   '[8] -> 92',
 ]
 hints = ["Every row holds exactly one queen, so place them row by row.", "Track used columns, used diagonals (row − col) and used anti-diagonals (row + col).", "Undo each placement after exploring it."]
@@ -486,13 +487,13 @@ title = "Trace a word in the grid"
 level = "Medium"
 pattern = "Grid backtracking"
 story = "Can the word be traced in the letter grid by moving between neighbouring cells (up, down, left, right), using each cell at most once?"
-why = "A → B → C → C → E → D traces \"ABCCED\"."
+why = "L → E → A → R along the top row, then down to N traces \"LEARN\"."
 rules = ["1 ≤ rows, cols ≤ 6", "1 ≤ len(word) ≤ 15"]
 sig = "boolean traceAWord(char[][] board, String word)"
 tests = [
-  '[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "ABCCED"] -> true',
-  '[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "ABCB"] -> false',
-  '[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "SEE"] -> true',
+  '[[["L","E","A","R"],["O","N","R","N"],["M","O","O","S"]], "LEARN"] -> true',
+  '[[["L","E","A","R"],["O","N","R","N"],["M","O","O","S"]], "LEAN"] -> false',
+  '[[["L","E","A","R"],["O","N","R","N"],["M","O","O","S"]], "ROOM"] -> true',
   '[[["a"]], "a"] -> true',
   '[[["a","a"]], "aaa"] -> false',
 ]
@@ -571,13 +572,13 @@ title = "Cut into mirror pieces"
 level = "Medium"
 pattern = "Backtracking over cut points"
 story = "Cut the text into pieces so that every piece reads the same forwards and backwards. Return every way to do it, each as the list of pieces in order. The ways can come in any order."
-why = "\"aab\" can be cut as a | a | b or aa | b."
+why = "\"noon\" can be cut as n | o | o | n, n | oo | n, or kept whole."
 rules = ["1 ≤ len(s) ≤ 12", "Lowercase letters"]
 sig = "List<List<String>> mirrorPieces(String s)"
 cmp = "outer"
 tests = [
-  '["aab"] -> [["a", "a", "b"], ["aa", "b"]]',
-  '["a"] -> [["a"]]',
+  '["noon"] -> [["n", "o", "o", "n"], ["n", "oo", "n"], ["noon"]]',
+  '["z"] -> [["z"]]',
   '["abba"] -> [["a", "b", "b", "a"], ["a", "bb", "a"], ["abba"]]',
   '["abc"] -> [["a", "b", "c"]]',
   '["racecar"] -> [["r", "a", "c", "e", "c", "a", "r"], ["r", "a", "cec", "a", "r"], ["r", "aceca", "r"], ["racecar"]]',
