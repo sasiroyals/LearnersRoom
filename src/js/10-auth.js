@@ -271,7 +271,7 @@ else bindProg($('#h-you-sub'));
   let moved = null; try{ moved = sessionStorage.getItem('lr.moved'); sessionStorage.removeItem('lr.moved'); }catch(e){}
   if(moved!==null){
     const n = +moved;
-    toast(n ? `Welcome to learnersroom.com. Your progress came with you (${n} item${n===1 ? '' : 's'}).` : 'Welcome to learnersroom.com. Your progress here was already up to date.');
+    toast(n ? `Welcome to learners-room.com. Your progress came with you (${n} item${n===1 ? '' : 's'}).` : 'Welcome to learners-room.com. Your progress here was already up to date.');
   }
   if(window.LR_MOVE_TOO_BIG){
     const h = window.LR_MOVE_TOO_BIG.replace('https://', '');
