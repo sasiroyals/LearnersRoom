@@ -1,0 +1,92 @@
+name: deploy to AWS
+
+# Publishes the built site (index.html + assets/) to the S3 bucket behind CloudFront.
+# Uses GitHub OIDC: AWS hands this run a one-hour credential for the
+# learnersroom-github-deploy role. No AWS keys are stored in GitHub.
+# Setup steps: infra/aws/README.md
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # ask GitHub for the OIDC token AWS checks
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  STACK_NAME: learnersroom-hosting
+
+jobs:
+  deploy:
+    # Skipped (not failed) until the repository variable AWS_DEPLOY_ROLE_ARN exists.
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: index.html matches the sources
+        run: python build.py --check
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: learnersroom-deploy-${{ github.run_id }}
+
+      - name: read bucket and CloudFront ids from the stack
+        id: stack
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+                    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          echo "bucket=$(out SiteBucketName)" >> "$GITHUB_OUTPUT"
+          echo "dist=$(out DistributionId)"   >> "$GITHUB_OUTPUT"
+          echo "url=$(out SiteURL)"           >> "$GITHUB_OUTPUT"
+
+      - name: upload files
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+        run: |
+          set -euo pipefail
+          # Assets: cached for a day. .mjs is set explicitly so browsers accept it as a module.
+          aws s3 sync assets "s3://$BUCKET/assets" --delete \
+            --exclude "*.mjs" --cache-control "public, max-age=86400"
+          aws s3 sync assets "s3://$BUCKET/assets" \
+            --exclude "*" --include "*.mjs" \
+            --content-type "text/javascript; charset=utf-8" --cache-control "public, max-age=86400"
+          # The page itself: browsers always check for a newer copy.
+          aws s3 cp index.html "s3://$BUCKET/index.html" \
+            --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+
+      - name: refresh CloudFront
+        env:
+          DIST: ${{ steps.stack.outputs.dist }}
+        run: |
+          id=$(aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" \
+                 --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DIST" --id "$id"
+
+      - name: the live site serves exactly this commit's index.html
+        env:
+          URL: ${{ steps.stack.outputs.url }}
+        run: |
+          set -euo pipefail
+          curl -fsS --compressed -o live.html "$URL/"
+          want=$(sha256sum index.html | cut -d' ' -f1)
+          got=$(sha256sum live.html | cut -d' ' -f1)
+          echo "local $want"; echo "live  $got"
+          test "$want" = "$got"
+          # every asset answers 200
+          find assets -type f | while read -r f; do
+            curl -fsS -o /dev/null -w "%{http_code} %{content_type}  $f\n" "$URL/$f"
+          done
+          echo "Live: $URL" >> "$GITHUB_STEP_SUMMARY"
