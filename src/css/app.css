@@ -1273,6 +1273,29 @@ body.rig-locked{overflow:hidden}
 .sd-walk .desc-tabs{overflow-x:auto;flex:none;scrollbar-width:none;padding:0 12px;min-height:48px;align-items:stretch}
 .sd-walk .desc-tabs button{white-space:nowrap;padding:0 10px}
 .sd-walk .desc-body{padding:20px 24px 40px;font-size:15px}
+.sd-walk .desc-tabs.sd-journey{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 4px;overflow:visible;padding:8px 12px 6px;min-height:0}
+.sd-walk .sd-journey button{display:flex;align-items:center;gap:6px;padding:6px 6px;font-size:13px;border-bottom:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sd-jn{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:500 11px var(--f-mono);background:var(--raised);color:var(--muted)}
+.sd-journey button[aria-selected="true"] .sd-jn{background:var(--ref);color:var(--on-ref)}
+.sd-jh{margin:0 0 12px;font-size:19px;font-weight:600;line-height:1.3}
+.sd-jh span{display:block;font:500 12px var(--f-mono);color:var(--ref);margin-bottom:4px;letter-spacing:.02em}
+.sd-jgoals{margin:8px 0 12px;padding-left:20px;display:grid;gap:8px}
+.sd-jgoals .sd-mini{display:block;margin-top:2px}
+.sd-jrun{margin:4px 0 8px}
+.sd-jsims{list-style:none;margin:12px 0;padding:0;display:grid;gap:10px}
+.sd-jsims li{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.sd-jsims li p{margin:4px 0;font-size:14px;color:var(--ink-2)}
+.sd-jsims .sd-watch{flex:none;margin:0}
+.sd-jrisks{display:grid;gap:10px;margin:10px 0}
+.sd-jrisk{padding:12px 14px;border-radius:10px;background:var(--raised);border-left:3px solid var(--warn)}
+.sd-jrisk.fail{border-left-color:var(--bad)}
+.sd-jrisk p{margin:4px 0 0;font-size:14px}
+.sd-jthen span{display:inline-block;margin-right:6px;font:500 11px var(--f-mono);color:var(--good);text-transform:uppercase;letter-spacing:.04em}
+.sd-jcheck{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.sd-jcheck label{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+.sd-jcheck input{margin-top:3px;accent-color:var(--ref)}
+.sd-jline{margin:8px 0;padding:8px 12px;border-left:3px solid var(--ref);background:var(--raised);border-radius:0 8px 8px 0;font-size:14px}
+.sd-jnext{margin:28px 0 0;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
 .sd-body{gap:10px}
 .sd-body p{margin:0;line-height:1.65}
 .sd-body code{font:500 12.5px var(--f-mono);background:var(--code-bg);border-radius:4px;padding:1px 4px}
@@ -4522,3 +4545,7 @@ body[data-mode="coach"] .top .tabs{display:none}
 .sr-note{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2);min-height:42px}
 .sr-sum{margin:0;font-size:15px;color:var(--ink)}
 @media (max-width:860px){.sr-lanes{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .sd-walk .desc-tabs.sd-journey{display:flex;overflow-x:auto;scrollbar-width:none;gap:4px}
+  .sd-walk .sd-journey button{flex:none;overflow:visible}
+}

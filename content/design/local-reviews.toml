@@ -283,30 +283,11 @@ over = "Checking in application code"
 why = "Two quick taps can both pass a code check; a unique key cannot be fooled."
 
 [walk.say]
+lines = [
+  "The dataset is small, about ten gigabytes, so the challenge is query speed for location search, not storage.",
+  "I will store each business's rating sum and count, update them in the same transaction as each review, and use a geospatial index for nearby search.",
+]
 traps = ["Recomputing averages on every read.", "Forgetting the one-review rule, or enforcing it only in the app.", "Reaching for a complex sharded design when the data fits in one database."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Search nearby, view, review once."
-line = "The dataset is small, about ten gigabytes, so the challenge is query speed for location search, not storage."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Business with sum and count, Review with a unique key."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Search service, review service, one database with geo and text indexes, plus read replicas."
-line = "I will store each business's rating sum and count, update them in the same transaction as each review, and use a geospatial index for nearby search."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Geo indexing options, rating aggregation under concurrency, search by named area."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and correctness."
-
 [[walk.say.follow]]
 q = "How would you rank results better than by rating alone?"
 a = "Combine distance, rating, number of reviews (a 5.0 from 2 reviews should not beat a 4.7 from 2,000) and how open the place is now. Compute a score in the search service for the top few hundred matches."
@@ -321,18 +302,6 @@ strong = "It is 10 GB of places and 250 GB of reviews, with about 12 writes a se
 [[walk.say.strong]]
 weak = "We calculate the average rating when needed."
 strong = "Each business stores rating_sum and rating_count, updated in the same transaction as the review insert, so the average is always exact and costs one division to read."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Search near a location, store reviews, show averages."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Spatial index, transactional rating sums, unique constraint for one review, and right-sizing the design to small data."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers ranking by rating and distance, fake review defences, caching popular areas, and when to move search to a dedicated engine."
 
 [arch]
 solves = "Searches use the places DB with a **location index** to find businesses nearby, and the review service writes a review and updates the business's stored average in one transaction. A unique constraint enforces one review per user per business."

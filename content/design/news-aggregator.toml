@@ -267,29 +267,10 @@ over = "Page numbers"
 why = "New articles arriving at the top would shift page numbers and cause repeats; a time cursor does not."
 
 [walk.say]
+lines = [
+  "Writes are tiny, a few thousand articles an hour, so the design is about serving a huge number of reads quickly.",
+]
 traps = ["Offset pagination on a live feed.", "Querying the database on every feed view.", "Polling every feed at the same rate."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Feed, scrolling, click-through; freshness and scale."
-line = "Writes are tiny, a few thousand articles an hour, so the design is about serving a huge number of reads quickly."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Article, Publisher, one paginated feed endpoint."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Pollers, articles DB, sorted-set cache, feed service, CDN."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Cursor pagination, polling efficiency, spikes."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap freshness and latency."
-
 [[walk.say.follow]]
 q = "How would you group the same story from many publishers?"
 a = "Compare new articles' titles and text with recent ones (for example with embeddings or shingles); if they are close, put them in the same story cluster and show one headline with `and 12 more sources`."
@@ -304,18 +285,6 @@ strong = "Everyone in a region sees the same feed, so the response is `Cache-Con
 [[walk.say.strong]]
 weak = "We fetch publishers' feeds regularly."
 strong = "About 3 polls a second with `If-Modified-Since`, so unchanged feeds return 304 and cost almost nothing; busy publishers are polled more often."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Pollers, an articles database, a feed API with paging."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Edge caching with numbers, conditional polling, deduplication, and cursor paging."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers grouping into stories, personalisation without losing cacheability, image proxying and cost, and handling a publisher that floods the feed."
 
 [arch]
 solves = "Pollers fetch publishers' feeds on a schedule and store new articles; the newest go into a **top articles cache**, and readers scroll the feed through a CDN using cursors. Collecting is background work that never slows reading."

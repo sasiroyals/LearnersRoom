@@ -370,39 +370,16 @@ over = "Every quality for every upload"
 why = "Most uploads get few views; creating 4K for them wastes CPU and storage. Missing qualities can be made later if a video becomes popular."
 
 [walk.say]
+lines = [
+  "Uploads can be tens of gigabytes and must be resumable. Playback must start fast and adapt to the viewer's network, which points to segmented, adaptive streaming.",
+  "After upload, a pipeline splits the video into segments and transcodes each at several qualities in parallel. The player streams segments from a CDN, choosing quality as it goes.",
+]
 traps = [
     "Uploading or streaming video through the application servers.",
     "Treating a video as one file instead of segments at multiple qualities.",
     "Leaving out the CDN, which carries almost all of the traffic.",
     "Spending the time on recommendations, which were out of scope.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Upload and watch. Call out large files and smooth playback as the hard parts."
-line = "Uploads can be tens of gigabytes and must be resumable. Playback must start fast and adapt to the viewer's network, which points to segmented, adaptive streaming."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Video, Segment, User. Two endpoints; the rest is files on storage and the CDN."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Upload path, processing pipeline, playback path. Draw them as three separate flows."
-line = "After upload, a pipeline splits the video into segments and transcodes each at several qualities in parallel. The player streams segments from a CDN, choosing quality as it goes."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Adaptive streaming, parallel transcoding, resumable uploads, cost."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap how upload, processing and playback each scale on their own."
 
 [[walk.say.follow]]
 q = "How would you show view counts?"
@@ -419,18 +396,6 @@ strong = "Videos are cut into 4-second segments in about six qualities, listed i
 [[walk.say.strong]]
 weak = "We transcode the video after upload."
 strong = "The upload lands in S3, an event queues a job, and the video is split into chunks that hundreds of workers transcode in parallel. That is about 14,000 CPU cores a day at our upload volume."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Upload to object storage, transcoding with a queue, serving through a CDN."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Presigned multipart uploads, adaptive bitrate with segments and manifests, parallel chunked transcoding, and numbers for storage and bandwidth."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers CDN cost and cache tiers, codec choices, storage tiers for cold video, regional failures, and handling a sudden viral video."
 
 [arch]
 solves = "Creators upload straight to raw storage, a queue feeds **transcoders** that cut the video into short segments at several qualities, and viewers stream those segments from a **CDN**. Heavy processing happens once, offline, and playback never touches our servers."

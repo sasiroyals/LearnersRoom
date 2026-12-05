@@ -293,29 +293,10 @@ over = "Retry immediately"
 why = "Spreads retries out so a struggling downstream can recover; jitter stops thousands of jobs retrying at the same instant."
 
 [walk.say]
+lines = [
+  "I will aim for at-least-once execution within a few seconds of the scheduled time, and make jobs idempotent.",
+]
 traps = ["Polling a huge table without an index on run time.", "Promising exactly-once execution.", "Marking jobs done before they finish."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "One-off and recurring jobs, start delay, retries, scale."
-line = "I will aim for at-least-once execution within a few seconds of the scheduled time, and make jobs idempotent."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Job and Execution; create, list, cancel."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "API and DB, scheduler with look-ahead, ready queue, workers."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Timing at scale, crash recovery, retries."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap guarantees and failure handling."
-
 [[walk.say.follow]]
 q = "How do you run two schedulers without both enqueuing the same job?"
 a = "Partition jobs by ID so each scheduler owns some partitions, or claim each execution with a conditional update (`status pending → queued`) so only one scheduler wins."
@@ -330,18 +311,6 @@ strong = "Several scheduler instances each claim due executions with `FOR UPDATE
 [[walk.say.strong]]
 weak = "We make sure jobs run exactly once."
 strong = "Exactly-once is not achievable across a crash, so we promise at-least-once and pass an execution ID that tasks use to ignore repeats."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Store jobs, find due ones, queue them for workers, retry failures."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Indexed due-job query with safe claiming, at-least-once with idempotency, heartbeats and sweepers, backoff, and worker sizing."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers partitioning schedulers with leases, very large cron bursts at the top of the hour, priorities and fairness between tenants, and job dependencies."
 
 [arch]
 solves = "Jobs are stored with their **next run time**; the scheduler repeatedly picks jobs that are due and moves them onto a **ready queue**, and workers run them and record the result. If a worker crashes, the unacknowledged job goes back on the queue."

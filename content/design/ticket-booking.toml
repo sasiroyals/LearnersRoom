@@ -456,40 +456,17 @@ over = "Strong everywhere"
 why = "A seat map a second old is fine because the hold step re-checks; selling a seat twice is not. This lets browsing scale on caches and replicas."
 
 [walk.say]
+lines = [
+  "Viewing and search can be eventually consistent and should be highly available. Booking must be strongly consistent: we can never sell one seat twice.",
+  "Booking happens in two phases. First we hold the seat for ten minutes with a lock that expires by itself, then we take payment and mark the ticket sold in a transaction.",
+  "For the huge on-sales I would put a virtual waiting room in front of booking. It admits users at the rate the booking service can handle and gives everyone a fair place in line.",
+]
 traps = [
     "Locking a database row for the whole payment step. Payment can take minutes; database locks should take milliseconds.",
     "Treating the whole system as one consistency level. Booking needs strong consistency; browsing and search do not.",
     "Answering the traffic spike with more servers, when the limit is the number of seats.",
     "Forgetting idempotency on payment, so a retry charges a fan twice.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Three functional requirements: view, search, book. Then call out the split in consistency and the traffic spike."
-line = "Viewing and search can be eventually consistent and should be highly available. Booking must be strongly consistent: we can never sell one seat twice."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Event, Venue, Ticket, Booking. Show the two-step booking API: hold, then confirm."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Event service with cache, search index, booking service with seat holds, database, payment provider. Trace a view, then a hold and a confirm."
-line = "Booking happens in two phases. First we hold the seat for ten minutes with a lock that expires by itself, then we take payment and mark the ticket sold in a transaction."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Double booking, expiring holds, and the waiting room. Mention SSE for the seat map if time remains."
-line = "For the huge on-sales I would put a virtual waiting room in front of booking. It admits users at the rate the booking service can handle and gives everyone a fair place in line."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Restate how each requirement is met, especially no double booking under the spike."
 
 [[walk.say.follow]]
 q = "What if Redis loses the hold keys?"
@@ -510,18 +487,6 @@ strong = "A hold is `SET hold:9:A12 booking NX EX 600` in Redis: only one bookin
 [[walk.say.strong]]
 weak = "We will autoscale for big on-sales."
 strong = "A big on-sale is about 170,000 requests a second for a few minutes, but only about 30 bookings a second can succeed. A waiting room admits users at the rate the booking path can take, which is fairer and safer than scaling."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Holds and confirms seats with some locking, uses a search index, and notices that viewing is read-heavy."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "TTL holds plus a conditional final write, a waiting room for on-sales, caching the seat map briefly, and idempotent payment confirm."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers bot defence and fairness, real-time seat map updates, isolating hot events from the rest of the site, and what happens if Redis fails mid on-sale."
 
 [arch]
 solves = "Event pages and search are served from fast read paths, while booking happens in **two phases**: a short hold on the seat in the seat-holds cache, then a database write when payment succeeds. A waiting room meters the crowd, so even a sold-out on-sale never sells a seat twice."

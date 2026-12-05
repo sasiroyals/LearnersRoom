@@ -380,40 +380,17 @@ over = "Everyone"
 why = "Saves most of the fan-out writes and cache memory. A returning user waits once while their feed is rebuilt by pulling."
 
 [walk.say]
+lines = [
+  "It is fine if a new post takes a few seconds to reach followers. Feed reads must be fast, and reads far outnumber writes, so I will push work to write time.",
+  "When someone posts, a worker adds the post ID to each follower's feed list in Redis. Reading a feed is then one list read and one batch fetch.",
+  "For accounts with millions of followers I skip fan-out and pull their posts at read time, merging them in. That turns one huge write into a small extra read.",
+]
 traps = [
     "Jumping to fan-out on write without first stating the simple read-time approach and why it is too slow.",
     "Forgetting celebrities until the interviewer brings them up.",
     "Storing whole posts in each follower's feed list, instead of just IDs.",
     "Using page numbers for paging, which shows duplicates as new posts arrive.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Post, follow, read the feed. Agree that eventual consistency is acceptable for feeds."
-line = "It is fine if a new post takes a few seconds to reach followers. Feed reads must be fast, and reads far outnumber writes, so I will push work to write time."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "User, Post, Follow, and the Feed as a precomputed list. Cursor-based paging for the feed."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Start with fan-out on read, show its cost, then add the queue, workers and feed cache."
-line = "When someone posts, a worker adds the post ID to each follower's feed list in Redis. Reading a feed is then one list read and one batch fetch."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Celebrities and the hybrid model first, then hot posts and inactive users."
-line = "For accounts with millions of followers I skip fan-out and pull their posts at read time, merging them in. That turns one huge write into a small extra read."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and scale, and mention ranking as the natural next step."
 
 [[walk.say.follow]]
 q = "What happens when someone unfollows?"
@@ -434,18 +411,6 @@ strong = "Fan-out on write is about 1 million cache inserts a second at 200 foll
 [[walk.say.strong]]
 weak = "We use pagination for the feed."
 strong = "Cursor paging on time-sortable post IDs, so new posts at the top never shift or repeat what the user is scrolling."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Post, follow and feed APIs, a feed built by fan-out on write or read, and a cache."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Compares push and pull with numbers, lands on hybrid for celebrities, uses a queue for fan-out and cursors for paging."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers hot posts and hot keys, inactive users, follow and unfollow edge cases (removing posts from feeds), sharding by user, and the cost of the cache."
 
 [arch]
 solves = "Posts are written once to the posts store, and fan-out workers push each post ID into followers' **precomputed feed caches**, so opening a feed is one cache read. Celebrities skip fan-out and their posts are merged in at read time, which keeps writes bounded."

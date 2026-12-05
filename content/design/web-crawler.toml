@@ -348,38 +348,15 @@ over = "Fetch and parse in one worker"
 why = "Fetching is network bound, parsing is CPU bound. Separate stages scale on their own, and a parsing bug does not force refetching."
 
 [walk.say]
+lines = [
+  "Ten billion pages in five days is about 23,000 pages a second, and we have to be polite to every site while doing it.",
+  "I will split fetching and parsing into separate worker pools joined by queues, and store raw pages before parsing so nothing is downloaded twice.",
+]
 traps = [
     "Forgetting robots.txt and per-domain rate limits.",
     "Fetching and parsing in the same step, so a parse failure means downloading again.",
     "Keeping the URL queue in memory.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Purpose, number of pages, time budget, politeness."
-line = "Ten billion pages in five days is about 23,000 pages a second, and we have to be polite to every site while doing it."
-
-[[walk.say.plan]]
-title = "Entities and interface"
-time = "about 5 min"
-text = "URL, Domain, Page. Explain that the system is a pipeline, not an API."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Frontier, fetchers, page store, parse queue, parsers, URL metadata."
-line = "I will split fetching and parsing into separate worker pools joined by queues, and store raw pages before parsing so nothing is downloaded twice."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Fault tolerance, politeness, duplicates, throughput."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Check the numbers against the 5-day target."
 
 [[walk.say.follow]]
 q = "How would you re-crawl pages to keep them fresh?"
@@ -396,18 +373,6 @@ strong = "23,000 pages a second overall, but at most about one a second per doma
 [[walk.say.strong]]
 weak = "We check a database to avoid duplicate URLs."
 strong = "Each page brings about 50 links, so over a million checks a second. A 12 GB Bloom filter answers `definitely new` in memory; only `maybe seen` goes to the database."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Frontier queue, fetchers, parsers and storage; robots.txt and a duplicate check."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Per-domain politeness, retries with visibility timeouts, Bloom filters, URL normalisation, and numbers for throughput and storage."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers crawler traps, near-duplicate detection, DNS as a bottleneck, prioritising important pages, and running across regions."
 
 [arch]
 solves = "A pipeline of **queues and workers** fetches pages, stores them, and extracts links back into the frontier. Each stage scales on its own, a per-site queue keeps fetching polite, and anything that fails goes back on a queue instead of being lost."

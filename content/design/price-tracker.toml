@@ -307,29 +307,10 @@ over = "Scraping only"
 why = "APIs are reliable and polite; scrapers break when the page changes. Monitor scrape failures per page type."
 
 [walk.say]
+lines = [
+  "The two hard parts are choosing what to check, because we cannot check everything often, and matching a change to alerts cheaply.",
+]
 traps = ["Checking every product constantly.", "Scanning every alert on every check.", "Sending the same alert again on each check."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "History, alerts, emails; politeness and scale."
-line = "The two hard parts are choosing what to check, because we cannot check everything often, and matching a change to alerts cheaply."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Product, PricePoint, Alert."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Scheduler, queue, price checkers, alert service, email."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Check priority, alert matching, scraper breakage."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap freshness and cost."
-
 [[walk.say.follow]]
 q = "How do you draw the history chart fast for a product with years of data?"
 a = "Store only changes, and keep a pre-built daily summary (min, max, last) for long ranges."
@@ -344,18 +325,6 @@ strong = "That is about 140,000 requests a second at the shop, which would get u
 [[walk.say.strong]]
 weak = "When a price drops we check the alerts."
 strong = "A drop emits an event; the alert service runs one indexed `UPDATE … SET sent = true WHERE product = X AND target > price AND NOT sent RETURNING user_id`, which finds and claims the alerts in one step, so each emails once."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Scheduled checks, price history, alert matching and emails."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Prioritised checking within a rate limit, storing only changes, indexed alert matching, and sending each alert once."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers adaptive check intervals, scraper breakage detection, many shops, and the cost per check."
 
 [arch]
 solves = "A scheduler puts products due for a check on a **queue**; price checkers fetch the shop page and save the price, and when a price drops the alert service finds everyone watching that product and emails them. Alerts are stored by product so finding who to tell is one lookup."

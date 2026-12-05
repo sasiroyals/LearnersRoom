@@ -311,30 +311,11 @@ over = "Retry the charge"
 why = "A timeout may mean the charge went through. Retrying could charge twice; checking status by our reference is safe."
 
 [walk.say]
+lines = [
+  "Correctness is the main goal: I will design for networks failing at every step.",
+  "Each payment is saved first, charged with our reference, recorded in a double-entry ledger, and reported by retried webhooks.",
+]
 traps = ["Not having idempotency keys.", "Editing balances instead of keeping a ledger.", "Calling the bank before recording the payment.", "Treating webhooks as exactly-once."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Charge, refund, notify; never double charge, never lose money."
-line = "Correctness is the main goal: I will design for networks failing at every step."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Payment state machine, idempotency keys, ledger, webhook events."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Payment service, card network, ledger, webhooks, reconciliation."
-line = "Each payment is saved first, charged with our reference, recorded in a double-entry ledger, and reported by retried webhooks."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Idempotency, ledger, crash recovery."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap failure handling."
-
 [[walk.say.follow]]
 q = "How do refunds work in the ledger?"
 a = "A refund is new entries in the other direction (bookshop -$40, Eva +$40), linked to the original payment. Nothing is deleted."
@@ -349,18 +330,6 @@ strong = "Every POST requires an idempotency key, stored with a unique constrain
 [[walk.say.strong]]
 weak = "We store each merchant's balance."
 strong = "Money moves as balanced double-entry lines in an append-only ledger; a payment of $100 is three lines summing to zero. Nightly reconciliation compares our ledger with the network's settlement file."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Payment API, a payments table, calling the processor, webhooks."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Idempotency keys, pending-before-call, unknown states after timeouts, a double-entry ledger, and webhook retries."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers reconciliation, sharding money safely, PCI scope and tokenisation, multi-region failover without double charges, and disputes."
 
 [arch]
 solves = "The payment service **records the payment first**, then charges the card network, then writes the ledger; an **idempotency key** makes retries safe, webhooks tell the shop the result with retries, and reconciliation checks our records against the bank's every day."

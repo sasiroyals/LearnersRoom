@@ -83,8 +83,6 @@ def test_problem(path):
         assert t["choice"] and t["pick"] and t["over"] and t["why"], t
     for x in w["say"].get("strong", []):
         assert x["weak"] and x["strong"], x
-    for x in w["say"].get("levels", []):
-        assert x["level"] and x["expect"], x
     # every problem is taught at full depth: a playground and an expert walkthrough
     assert "play" in d, "needs a [play] playground"
     check_play(d["play"], nodes)
@@ -93,8 +91,10 @@ def test_problem(path):
     assert all(e.get("field") for e in w["entities"]), "entities need typed fields"
     assert w.get("store") and len(w.get("tradeoffs", [])) >= 2, "needs a data store and trade-offs"
     assert any(a.get("response") for a in w["api"]), "at least one API needs a response example"
-    assert w["say"].get("strong") and len(w["say"].get("levels", [])) == 3, "needs strong phrasing and three levels"
-    assert w["entities"] and w["api"] and w["hld"] and w["deep"] and w["say"]["plan"]
+    assert w["say"].get("strong") and w["say"].get("lines"), "needs strong phrasing and lines worth saying"
+    # our own ten-step journey (src/js/12c-journey.js) replaces timed interview plans and level rubrics
+    assert "plan" not in w["say"] and "levels" not in w["say"], "no timed interview plan or level rubric: the journey covers this"
+    assert w["entities"] and w["api"] and w["hld"] and w["deep"]
     for h in w["hld"]:
         assert h.get("sim", s["id"]) in sims, h
     for q in w["deep"]:

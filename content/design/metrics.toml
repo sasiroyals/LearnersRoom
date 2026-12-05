@@ -301,29 +301,10 @@ over = "Pulling from every server"
 why = "Batching and a buffer survive spikes and restarts of the database. Pulling (Prometheus style) is simpler at small scale."
 
 [walk.say]
+lines = [
+  "It is a write-heavy system: hundreds of thousands of small points a second, so batching and a time-series store are central.",
+]
 traps = ["One row per point in a normal database.", "Keeping full detail forever.", "Tags with unbounded values like user IDs.", "Alerting on single spikes."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Collect, graph, alert; volume, freshness, retention."
-line = "It is a write-heavy system: hundreds of thousands of small points a second, so batching and a time-series store are central."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Series, Point, AlertRule; ingest, query, alert APIs."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Agents, ingest, stream, time-series DB, alert evaluator, query service."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Storage and compression, rollups, alerting."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap volume and cost."
-
 [[walk.say.follow]]
 q = "What if the monitoring system itself goes down?"
 a = "Run a small, separate watcher that checks the monitoring pipeline and pages through a different path, so silence is never mistaken for health."
@@ -338,18 +319,6 @@ strong = "A million points a second are batched into 10,000 requests, buffered i
 [[walk.say.strong]]
 weak = "We check alert rules periodically."
 strong = "Evaluators run each rule every 30 seconds over recent data and only fire after the condition holds for its `for` duration, which avoids paging people for a single spike."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Agents, ingest, a time-series store, dashboards and alert rules."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Batching and buffering, compression and rollups with numbers, alert evaluation timing, and series cardinality."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers high-cardinality defences, multi-tenant isolation, monitoring the monitoring, and long-term storage on object storage."
 
 [arch]
 solves = "Agents batch numbers and send them to an ingest service, which writes them into a **metrics stream**; a time-series database stores them for dashboards, and an alert evaluator reads the stream directly. Storage, alerts and queries each scale on their own."

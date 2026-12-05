@@ -180,7 +180,7 @@ function homeYou(){
   const items = [];
   ['py','java'].forEach(lg=>{ const last = store.get('lr.course.last.'+lg), f = last && coFind(last);
     if(f) items.push({k:`${coLangName(lg)} course`, t: f.l.name || f.l.title, s:`${f.c.title} · ${done(lg)} of ${coAll(lg).length} lessons done`, go: ()=> coOpen(last), v: done(lg)/coAll(lg).length}); });
-  if(sdItem) items.push({k:'System Design', t: sdItem.title, s: SD_CONCEPTS[sdLast] ? 'Concept' : 'Interview problem', go: ()=>{ setMode('design'); sdOpen(sdLast); }});
+  if(sdItem) items.push({k:'System Design', t: sdItem.title, s: SD_CONCEPTS[sdLast] ? 'Concept' : 'Design problem', go: ()=>{ setMode('design'); sdOpen(sdLast); }});
   if(typeof plHomeItem==='function'){ const it = plHomeItem(); if(it) items.push(it); }
   if(solved) items.push({k:'Practice', t:`${solved} of ${nProbs} problems solved`, s:'Open the problem list', go: ()=> setMode('practice'), v: solved/nProbs});
   if(items.length){

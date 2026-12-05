@@ -322,38 +322,15 @@ over = "A row database"
 why = "Dashboards sum many rows over one column; columnar storage reads only that column and compresses it well."
 
 [walk.say]
+lines = [
+  "The redirect must be fast and must not lose clicks; the counting can happen a moment later, but it has to be exactly right because advertisers pay for it.",
+  "The click service only appends to a stream and redirects. A stream processor counts per ad per minute, and a nightly batch job recounts from the raw archive to make the numbers exact.",
+]
 traps = [
     "Counting clicks in the redirect path, slowing every user down.",
     "Trusting the streaming count alone when money is involved.",
     "Letting the redirect URL come from the request (an open redirect).",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Fast redirect, fresh and accurate counts."
-line = "The redirect must be fast and must not lose clicks; the counting can happen a moment later, but it has to be exactly right because advertisers pay for it."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Click, Ad, minute counts. The redirect and the query endpoint."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Click service, stream, aggregator, analytics DB, archive, reconcile job."
-line = "The click service only appends to a stream and redirects. A stream processor counts per ad per minute, and a nightly batch job recounts from the raw archive to make the numbers exact."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Scaling the counts, exactly-once and fraud, hot ads."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency, freshness and accuracy."
 
 [[walk.say.follow]]
 q = "How would you detect click fraud?"
@@ -370,18 +347,6 @@ strong = "The click service appends to Kafka and redirects in a few milliseconds
 [[walk.say.strong]]
 weak = "We stop duplicates somehow."
 strong = "Each ad impression gets a signed ID. A second click on the same impression is dropped, and a forged ID fails the signature check."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Redirect, a queue of click events, an aggregator, and a query store."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Exactly-once counting with impression IDs, stream plus batch reconcile, minute buckets in a columnar store, and partitioning by ad."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers hot ads, late events and watermarks, fraud filtering, and how corrections reach advertisers and billing."
 
 [arch]
 solves = "The click service redirects the user immediately and writes the click to a **stream**; a stream aggregator counts clicks per ad per minute into the analytics DB, and a nightly job **reconciles** those counts against the raw archive. Fast redirects, fast dashboards, and exact numbers for billing."

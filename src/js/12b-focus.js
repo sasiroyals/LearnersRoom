@@ -8,7 +8,7 @@ function sdDrawerHtml(ri, ready, isC){
   return `<div class="sd-scrim" id="sd-scrim" hidden></div>
   <aside class="sd-drawer" id="sd-drawer" aria-label="Switch topic" hidden>
     <div class="sd-dr-top"><b>Switch topic</b><button type="button" class="ghost ws-btn" id="sd-dr-x" aria-label="Close the topic list">Close</button></div>
-    <div class="seg-tabs sd-dr-cats" role="tablist" aria-label="Topic type"><button role="tab" data-drcat="concepts">Concepts</button><button role="tab" data-drcat="problems">Interview problems</button></div>
+    <div class="seg-tabs sd-dr-cats" role="tablist" aria-label="Topic type"><button role="tab" data-drcat="concepts">Concepts</button><button role="tab" data-drcat="problems">Design problems</button></div>
     <input type="search" class="sd-dr-q" id="sd-dr-q" placeholder="Find a topic" aria-label="Find a topic" autocomplete="off">
     <nav class="sd-dr-list" id="sd-dr-list" aria-label="Topics"></nav>
     <div class="sd-dr-foot lr-pn">

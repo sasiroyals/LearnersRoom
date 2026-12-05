@@ -313,29 +313,10 @@ over = "Read stock, then write"
 why = "`qty = qty - 2 WHERE qty >= 2` cannot oversell even with many orders at once. Reading then writing lets two orders both see 1 left."
 
 [walk.say]
+lines = [
+  "The two questions are: which warehouses can reach this customer in time, and how do we reserve stock without races.",
+]
 traps = ["Using distance instead of travel time.", "Checking stock separately from placing the order.", "Hitting the inventory database on every browse."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Availability by location, ordering, no overselling."
-line = "The two questions are: which warehouses can reach this customer in time, and how do we reserve stock without races."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Warehouse with delivery area, Inventory, Order."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Availability service with warehouse map and cache; order service with inventory DB; dispatch."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Delivery areas, stock consistency, split orders."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and correctness."
-
 [[walk.say.follow]]
 q = "How do you handle a warehouse that is temporarily closed?"
 a = "Mark it inactive in the warehouse map; the availability lookup skips it, and the cache expires within seconds."
@@ -350,18 +331,6 @@ strong = "Nearest is not what matters; reachable in time is. I pre-compute map c
 [[walk.say.strong]]
 weak = "We check stock before placing the order."
 strong = "The order runs a conditional decrement, `qty = qty - n WHERE qty >= n`, in one transaction across its items. Zero rows updated means out of stock, and nothing can oversell."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Works out which warehouses serve an address, shows stock, and reserves stock on order."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Pre-computed delivery cells, a short cache for browsing, conditional updates for stock, and idempotent orders."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers split orders, holding stock while the customer pays, regional sharding, and how the cell areas are recomputed safely."
 
 [arch]
 solves = "The availability service finds the warehouses that can reach an address, sums their stock and caches the answer briefly, so browsing is fast. Ordering skips the cache and **reserves real stock in one database transaction**, so customers can never buy what is not there."

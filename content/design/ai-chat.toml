@@ -293,29 +293,10 @@ over = "Accept everything"
 why = "Protects latency for those admitted and keeps it fair; free users wait or get a smaller model."
 
 [walk.say]
+lines = [
+  "GPUs are the bottleneck and the cost, so the design is about streaming early and keeping every GPU busy.",
+]
 traps = ["Forgetting the model is stateless and needs history every time.", "Not streaming.", "One request per GPU, no batching."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Chat, stream, history; latency and GPU cost."
-line = "GPUs are the bottleneck and the cost, so the design is about streaming early and keeping every GPU busy."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Conversation, Message, Usage; a streaming message endpoint."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Gateway with limits, chat service, conversations DB, inference queue, GPU servers."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Streaming, batching and scaling, long conversations."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency, fairness and cost."
-
 [[walk.say.follow]]
 q = "What happens if the connection drops mid-answer?"
 a = "Generation can continue and the full answer is saved, so when the user reloads they see it. Or stop generation to save GPU time; either is a fair choice to state."
@@ -330,18 +311,6 @@ strong = "The chat service saves the message, checks the user's token budget, an
 [[walk.say.strong]]
 weak = "We add more servers when busy."
 strong = "At about 1 million tokens a second we need roughly 115 to 230 eight-GPU servers, about $2.7 million a month, so batching efficiency and fair limits matter more than web server scaling."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Chat service, streaming responses, storing conversations, calling the model."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Queues and batching for GPUs, token-based rate limits, SSE streaming with failure handling, and GPU sizing with numbers."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers KV-cache reuse for long conversations, routing to models by plan and load, autoscaling slow-to-start GPU servers, and cost per answer."
 
 [arch]
 solves = "The chat service checks rate limits, saves the conversation, and puts the request on an **inference queue**; GPU servers take requests in batches and **stream tokens back** as they are generated. Scarce GPUs stay fully used and users see words appear immediately."

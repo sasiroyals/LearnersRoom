@@ -315,29 +315,10 @@ over = "Directly from the request"
 why = "The database sees a steady stream instead of a spike; the shopper already has their reservation from Redis."
 
 [walk.say]
+lines = [
+  "Almost everyone will be told `sold out`, so I want that answer to be cheap and the few real orders to be exactly right.",
+]
 traps = ["Read-then-write stock checks.", "Letting the spike hit the database.", "Ignoring bots and duplicate clicks."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Limited stock, start time, crowd size, fairness."
-line = "Almost everyone will be told `sold out`, so I want that answer to be cheap and the few real orders to be exactly right."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Sale, Reservation, Order; buy and status."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "CDN, gateway limits, waiting room, atomic counter, order queue, workers."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Overselling, the spike, abandoned reservations."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap correctness and resilience."
-
 [[walk.say.follow]]
 q = "What if the Redis counter crashes?"
 a = "Run it with a replica and persistence; on failover, rebuild the count as stock minus confirmed and pending orders before admitting anyone else."
@@ -352,18 +333,6 @@ strong = "One Lua script in Redis adds the user to the buyers set and decrements
 [[walk.say.strong]]
 weak = "We scale up for the sale."
 strong = "The page is static on the CDN, the waiting room admits about 2,000 shoppers a second, and order writes go through a queue. Only a trickle of the 500,000 requests a second reaches anything stateful."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Some stock check, a queue, and caching the page."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Atomic Redis counter with one-per-account, waiting room, queue-backed order writes, holds that expire, and numbers for the spike."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers bot defence, Redis failure mid-sale, isolating the sale from the rest of the shop, and announcing sold-out quickly everywhere."
 
 [arch]
 solves = "A CDN and a **waiting room** absorb the crowd, an **atomic stock counter** in memory decides who gets an item in one operation, and paid orders flow through a queue to workers that save them. The database never sees the crowd, only the few real orders."

@@ -305,29 +305,10 @@ over = "Exact rating match"
 why = "Fast matches for everyone, closer matches for those in busy rating bands."
 
 [walk.say]
+lines = [
+  "The server is the referee: it owns the board and the clock, and players only send move requests.",
+]
 traps = ["Trusting moves or clocks from the app.", "Polling for the opponent's move.", "Forgetting reconnection."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Matchmaking, live moves with clocks, reconnection."
-line = "The server is the referee: it owns the board and the clock, and players only send move requests."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Game, Player, QueueEntry; matchmaking call and a game socket."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Gateway with WebSockets, matchmaker and pool, game servers, games DB."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Authority, routing and failover, matchmaking."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and fairness."
-
 [[walk.say.follow]]
 q = "How would you add spectators to a famous game?"
 a = "Publish each move to a channel for the game; spectators subscribe through the gateways, so thousands can watch without touching the game server."
@@ -342,18 +323,6 @@ strong = "Moves go to the game server that owns the game. It checks legality, ch
 [[walk.say.strong]]
 weak = "We match players with similar ratings."
 strong = "Seeks wait in a pool per time control sorted by rating; every second the allowed gap widens, say ±50 then ±100, so most players match within 10 seconds."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Matchmaking, WebSockets for moves, server-side validation."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Authoritative clocks with lag handling, one owner per game with a move log for recovery, and widening-range matchmaking."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers cheat detection pipelines, spectators at scale, region placement for latency, and rating system choices."
 
 [arch]
 solves = "The matchmaker pairs players by rating from a waiting pool and routes both to the same **game server**, which is the referee: it checks every move, keeps the clock and saves the game. If a player's Wi-Fi drops, they reconnect and get the board back from the server."

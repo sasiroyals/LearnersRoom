@@ -327,29 +327,10 @@ over = "In each calling team's code"
 why = "One place means every team respects opt-outs and quiet hours, and users change settings once."
 
 [walk.say]
+lines = [
+  "This is a platform: other services say what happened, and we decide how and whether to tell the user.",
+]
 traps = ["Every team calling providers directly.", "One queue for all channels and priorities.", "Retrying without deduplication."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Channels, preferences, bulk; latency and no duplicates."
-line = "This is a platform: other services say what happened, and we decide how and whether to tell the user."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Notification, Preference, Template; one send endpoint."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Notification service, preferences, queue and workers per channel, delivery log."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Isolation and priority, retries and dedup, campaigns."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap reliability."
-
 [[walk.say.follow]]
 q = "How do you respect quiet hours?"
 a = "If a non-urgent notification would land in the user's quiet hours, schedule it for when they end instead of queueing it now."
@@ -364,18 +345,6 @@ strong = "Each channel has its own high, normal and bulk queues with separate se
 [[walk.say.strong]]
 weak = "We retry failures."
 strong = "Retries use exponential backoff with jitter and go to a dead-letter queue after five attempts; callers' idempotency keys mean a retried request never produces a second notification."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "A notification service with queues, preferences and providers."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Per-channel and per-priority isolation, idempotency, backoff with dead-letter, and campaign handling."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers provider rate limits and failover between providers, quiet hours across time zones, analytics on opens, and multi-tenant fairness."
 
 [arch]
 solves = "Other services call one notification service, which checks preferences and puts each message on a **queue per channel**; dedicated senders deliver through push and email providers, retry failures and record every delivery. A slow email provider never blocks a push."

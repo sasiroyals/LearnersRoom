@@ -299,29 +299,10 @@ over = "Search on every swipe"
 why = "The next card is instant and search runs 100 times less. Someone who joined a minute ago may not appear until the next stack."
 
 [walk.say]
+lines = [
+  "The tricky bit is consistency: when two people like each other at the same moment, exactly one match must be created.",
+]
 traps = ["Checking for a match in a separate step from saving the like.", "Showing already-swiped profiles.", "Ignoring the other person's preferences."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Stack, swipe, match; consistency and volume."
-line = "The tricky bit is consistency: when two people like each other at the same moment, exactly one match must be created."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Profile, Swipe keyed by pair, Match."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Deck service with geo search, swipe service with pair-keyed store, notifier."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Atomic matching, already-swiped filtering, fast stacks."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap consistency and latency."
-
 [[walk.say.follow]]
 q = "What if one of the two phones is offline when the match happens?"
 a = "The match is saved; the push notification may arrive later, and the app loads all new matches the next time it opens."
@@ -336,18 +317,6 @@ strong = "Both swipes update one record keyed by the pair, atomically, and retur
 [[walk.say.strong]]
 weak = "We filter out people the user has seen."
 strong = "Each user has a Bloom filter of swiped IDs, about 12 KB, checked when building the stack. A 1% false positive just hides a profile, which is harmless."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Profile search by location, swipe storage, and a way to detect matches."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Atomic pair records for matches, Bloom filters for repeats, prefetched stacks, and numbers for swipe throughput."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers dense cities and hot profiles, ranking fairness, notifying offline users, and data retention and privacy for swipes."
 
 [arch]
 solves = "The deck service builds a stack of nearby profiles with a geo search, and the swipe service records each swipe and **checks for the reverse like atomically**, so a match is detected exactly once. The notifier then tells both people."

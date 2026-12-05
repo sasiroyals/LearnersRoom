@@ -309,29 +309,10 @@ over = "WebSocket from day one"
 why = "Polling is simple and the reads are cheap. A socket gives instant results with fewer requests, at the cost of connection management."
 
 [walk.say]
+lines = [
+  "Every submission is untrusted code, so isolation is the first thing I will design for.",
+]
 traps = ["Running user code without a sandbox.", "Putting expected outputs where the code can read them.", "Judging inside the HTTP request."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Submit, verdict, leaderboard; security first."
-line = "Every submission is untrusted code, so isolation is the first thing I will design for."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Problem, Submission, Contest."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "API, queue, judge workers, sandboxes, leaderboard."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Isolation, contest bursts, getting results."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap safety and latency."
-
 [[walk.say.follow]]
 q = "How do you compare runtimes fairly?"
 a = "Run on identical worker machines, measure CPU time rather than wall time, and run borderline cases more than once."
@@ -346,18 +327,6 @@ strong = "Each run gets a fresh Firecracker micro-VM with no network, a read-onl
 [[walk.say.strong]]
 weak = "We will scale up the workers when needed."
 strong = "At 330 submissions a second and 2 seconds each, about 660 runs are in progress at once. Contests are scheduled, so we pre-warm about 1,000 cores five minutes before the start and scale down afterwards."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Queue and workers for judging, isolating code in containers, polling for results."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Strong sandboxing with clear limits, sizing the worker pool with numbers, pre-warming for contests, and a sorted-set leaderboard."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers fairness of time limits across machines, retries for crashed workers without double results, test data security, and the cost of idle capacity."
 
 [arch]
 solves = "Submissions are saved and put on a **judge queue**; workers run each one inside a locked-down sandbox and record the verdict. The queue absorbs contest rushes and the sandbox keeps untrusted code away from everything else."

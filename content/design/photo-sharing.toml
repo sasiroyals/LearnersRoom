@@ -308,29 +308,10 @@ over = "Build the feed when it is read"
 why = "Reads are much more common than posts, so precomputing pays. Celebrity posts are merged in at read time to avoid millions of writes."
 
 [walk.say]
+lines = [
+  "Photos are big and read far more than written, so bytes must go straight to object storage and be served from a CDN.",
+]
 traps = ["Uploading photos through the API.", "Forgetting resized copies and the CDN.", "Fanning out celebrity posts to everyone."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Post, follow, feed. Call out media size and feed latency."
-line = "Photos are big and read far more than written, so bytes must go straight to object storage and be served from a CDN."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Post, Follow, Photo, Feed."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Upload path with presigned URLs and resizing, fan-out to feed cache, feed service and CDN."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Media pipeline, celebrities, inactive users."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and storage cost."
-
 [[walk.say.follow]]
 q = "How would you add likes without slowing anything down?"
 a = "Write likes to their own table and keep a count per post, updated in batches; show approximate counts for very popular posts."
@@ -345,18 +326,6 @@ strong = "The app gets a presigned S3 URL and uploads directly. An S3 event trig
 [[walk.say.strong]]
 weak = "We serve photos from storage."
 strong = "About 580,000 photo loads a second come from a CDN at roughly a 97% hit rate, so storage sees under 20,000 a second and viewers get photos from a nearby edge."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Object storage for photos, a feed, and a CDN."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Presigned uploads, resizing pipeline, CDN numbers, precomputed feeds with a celebrity exception."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers storage tiers and cost, CDN cache keys and invalidation for deleted photos, hot posts, and multi-region uploads."
 
 [arch]
 solves = "Photos go **straight to photo storage** and are served from a **CDN**; the post service saves only the caption and photo URL, and fan-out puts post IDs into followers' feed caches. The heavy bytes and the light feed logic never share a path."

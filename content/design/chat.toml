@@ -392,39 +392,16 @@ over = "Exactly-once on the network"
 why = "Networks drop acks, so true exactly-once is not possible. Resending until acked and ignoring duplicates by ID gives the same result for the user."
 
 [walk.say]
+lines = [
+  "The two things that make this hard are real-time delivery across thousands of servers, and never losing a message when phones go offline.",
+  "The server stores the message and the recipient's inbox entry, acks the sender, then publishes to the recipient's channel. The entry leaves the inbox only when the recipient's device acks.",
+]
 traps = [
     "Delivering a message before it is stored. If the server crashes mid-delivery, the message is gone.",
     "Assuming the sender's and receiver's connections are on the same server.",
     "Calling pub/sub reliable. Redis pub/sub drops messages with no subscriber; the inbox is the reliable part.",
     "Spending the interview on encryption or media instead of delivery guarantees.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "One-to-one, groups, offline delivery, receipts. Agree on group size limits and that calls are out of scope."
-line = "The two things that make this hard are real-time delivery across thousands of servers, and never losing a message when phones go offline."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "User, Chat, Message, Inbox. Explain that the API is WebSocket message types with acks."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Phones, chat servers, pub/sub, message store, push. Trace one message between two online users, then an offline one."
-line = "The server stores the message and the recipient's inbox entry, acks the sender, then publishes to the recipient's channel. The entry leaves the inbox only when the recipient's device acks."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Routing between servers, delivery guarantees and de-duplication, then multiple devices or storage at scale."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and the delivery guarantee, and name one failure you handled, such as a chat server crashing."
 
 [[walk.say.follow]]
 q = "What happens when a chat server crashes?"
@@ -445,18 +422,6 @@ strong = "Alice's server stores the message, acks her, then publishes on Bob's c
 [[walk.say.strong]]
 weak = "We make sure messages are not lost."
 strong = "A message is acked to the sender only after it is in Cassandra. Each device acks what it receives and stores its last seq, so after any disconnect it asks for `after_seq` and nothing falls through."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "WebSockets, a message store, and a way to deliver to offline users."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Pub/sub between chat servers, acks and per-device sequence numbers, a connection registry, and sizing servers by connections."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers multi-device sync, group fan-out, ordering across reconnects, server failure and reconnect storms, and end-to-end encryption trade-offs."
 
 [arch]
 solves = "Each phone keeps a live connection to a chat server; a message is **stored first, then delivered**, and pub/sub carries it to whichever server the recipient is connected to. Offline recipients get a push notification and fetch what they missed from the message store."

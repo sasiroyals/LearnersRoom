@@ -285,29 +285,10 @@ over = "SQL queries summing the week"
 why = "Rank queries in milliseconds instead of summing millions of rows on every view."
 
 [walk.say]
+lines = [
+  "The phone should do the recording offline and upload once at the end, which makes the server side much simpler.",
+]
 traps = ["Streaming every GPS point to the server.", "Storing tracks as millions of database rows.", "Computing leaderboards from scratch on every view."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Record, share, leaderboards. Ask about live tracking."
-line = "The phone should do the recording offline and upload once at the end, which makes the server side much simpler."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Activity, Track as a file, Leaderboard."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Offline recording, summary plus file upload, sorted-set leaderboards."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Offline-first, leaderboards, optional live sharing."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap reliability and cost."
-
 [[walk.say.follow]]
 q = "How do you calculate distance accurately?"
 a = "Sum the distances between consecutive points with the haversine formula, after filtering out points with poor GPS accuracy and smoothing jumps."
@@ -322,18 +303,6 @@ strong = "Streaming would be 5 million requests a second at peak and fail withou
 [[walk.say.strong]]
 weak = "We store the GPS points in the database."
 strong = "A one-hour track is about 50 KB compressed; it goes to S3, and the database keeps the summary and a 100-point polyline for lists."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Upload activities, store tracks, show a leaderboard."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Offline recording with upload at the end, blob storage for tracks, sorted-set leaderboards, idempotent uploads."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers GPS cleaning and fraud (cars posing as bikes), privacy zones around homes, segment matching at scale, and live tracking as an extension."
 
 [arch]
 solves = "The phone records GPS points locally and **uploads the whole activity once** when it ends; the activity service stores the track in object storage and the summary in the database, and updates **sorted-set leaderboards**. Losing signal mid-run loses nothing."

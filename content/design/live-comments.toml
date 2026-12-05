@@ -347,38 +347,15 @@ over = "Deliver everything"
 why = "No one can read 80 comments a second; delivering them all costs 8 times more. The cost: different viewers see slightly different comments."
 
 [walk.say]
+lines = [
+  "The interesting part is broadcast: one comment, millions of viewers, spread over many servers, within two seconds.",
+  "Each realtime server subscribes to the channel for every video its viewers are watching. A comment is published once and every server forwards it to its own viewers.",
+]
 traps = [
     "Polling for new comments.",
     "Forgetting that viewers of one video are spread across many servers.",
     "Using WebSockets without saying why one-way SSE might be enough.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Post, see live, see history. Pin down the largest audience."
-line = "The interesting part is broadcast: one comment, millions of viewers, spread over many servers, within two seconds."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "LiveVideo, Comment. Two HTTP endpoints and one SSE stream."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Comment service and database, then realtime servers with pub/sub. Trace a comment from post to every screen."
-line = "Each realtime server subscribes to the channel for every video its viewers are watching. A comment is published once and every server forwards it to its own viewers."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "SSE vs WebSockets, routing viewers to fewer servers, sampling."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap the latency budget and how the biggest stream is handled."
 
 [[walk.say.follow]]
 q = "A realtime server crashes. What do its viewers see?"
@@ -395,18 +372,6 @@ strong = "80 comments a second to 5 million viewers would be 400 million deliver
 [[walk.say.strong]]
 weak = "We use WebSockets for real time."
 strong = "Viewers only receive, so I use Server-Sent Events: plain HTTP, automatic reconnect, and `Last-Event-ID` to resume without gaps."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Push comments to viewers with a persistent connection, store comments, and load history."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Two-level fan-out through pub/sub, sizing servers by connections, sampling, and resume after reconnects."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers hot streams versus the long tail, subscription churn, moderation in the pipeline, and multi-region delivery."
 
 [arch]
 solves = "Posted comments are stored and published to **pub/sub**; every realtime server subscribed to that video pushes the comment to its own viewers over open connections. One comment reaches a million viewers without the comment service knowing who they are."

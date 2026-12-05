@@ -306,30 +306,11 @@ over = "Storing cursors in the operation log"
 why = "Cursors change constantly and do not need durability; keeping them out of the log keeps the log small."
 
 [walk.say]
+lines = [
+  "The core requirement is convergence: whatever order edits arrive in, everyone must end up with the same text.",
+  "Each document has one server that orders operations and transforms ones that crossed, then logs and broadcasts them.",
+]
 traps = ["Saving whole documents and letting the last save win.", "Spreading one document's editors across servers without a single order.", "Storing cursor moves with edits."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Concurrent edits, live updates, presence; convergence."
-line = "The core requirement is convergence: whatever order edits arrive in, everyone must end up with the same text."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Document, Operation, Presence; a WebSocket per document."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Local apply, document server, operation log, snapshots, presence."
-line = "Each document has one server that orders operations and transforms ones that crossed, then logs and broadcasts them."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "OT versus CRDTs, routing, snapshots."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and convergence."
-
 [[walk.say.follow]]
 q = "How would you support editing offline?"
 a = "Keep unsent operations on the device and send them on reconnect; the server transforms them against everything that happened meanwhile. CRDTs make long offline periods easier."
@@ -344,18 +325,6 @@ strong = "Each edit carries the version it was based on. The document's server o
 [[walk.say.strong]]
 weak = "We save the document regularly."
 strong = "Every operation is appended to the log before the ack, and every 1,000 operations a snapshot goes to S3, so recovery is a snapshot plus at most 1,000 operations."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "WebSockets, a document server, and some way to handle conflicting edits."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "OT or CRDT explained with an example, one owner per document, an operation log with snapshots, and presence kept separate."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers moving documents between servers, offline editing, rich text, very large documents, and comparing OT with CRDTs in depth."
 
 [arch]
 solves = "Browsers send small **operations**, not whole documents, to one document server that orders and transforms them, so every copy ends up identical even when two people type at the same spot. Operations are appended to a log with periodic snapshots, and cursors travel on a separate presence channel."

@@ -434,41 +434,18 @@ over = "Strong consistency: read only the primary"
 why = "A replica may be a few milliseconds behind, so a brand-new link can miss for a moment. That is acceptable, and it lets reads scale and survive a primary failure."
 
 [walk.say]
+lines = [
+  "The core is two things: create a short link and redirect. Reads will be about a thousand times more common than writes, so I will optimise for fast, highly available redirects and guaranteed unique codes.",
+  "I will use a 302 rather than a 301 so browsers keep coming back to us. That keeps click counts accurate and lets links expire.",
+  "Let me trace a redirect: the gateway routes the GET to the redirect service, which checks the cache, falls back to the database on a miss, and fills the cache.",
+  "Random codes need a collision check that gets worse as the space fills. A counter encoded in base 62 can never collide, and with ranges per server it is not a bottleneck.",
+]
 traps = [
     "Spending ten minutes on hashing algorithms before drawing anything.",
     "Using a 301 without mentioning that it hides clicks and prevents expiry.",
     "Checking whether a code exists and then inserting it as two steps. Let the unique key reject duplicates instead.",
     "Forgetting that reads dominate, so the cache never appears in the design.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Ask: custom aliases? expiry? how many links and redirects? Then write two functional and three or four non-functional requirements."
-line = "The core is two things: create a short link and redirect. Reads will be about a thousand times more common than writes, so I will optimise for fast, highly available redirects and guaranteed unique codes."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Name Link, User and the ID counter, then write the four endpoints. Mention 201, 302, 404, 409 and 410, and say where the data lives."
-line = "I will use a 302 rather than a 301 so browsers keep coming back to us. That keeps click counts accurate and lets links expire."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Draw client, gateway, write service, redirect service and database. Walk one create and one redirect through the boxes, then add the cache."
-line = "Let me trace a redirect: the gateway routes the GET to the redirect service, which checks the cache, falls back to the database on a miss, and fills the cache."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Spend most of this on code generation (hash vs random vs counter) and on caching. If there is time, cover counter availability and expiry."
-line = "Random codes need a collision check that gets worse as the space fills. A counter encoded in base 62 can never collide, and with ranges per server it is not a bottleneck."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Restate how the design meets each non-functional requirement, and name one thing you would add next, such as analytics through a queue."
 
 [[walk.say.follow]]
 q = "How would you add click analytics without slowing redirects?"
@@ -497,18 +474,6 @@ strong = "I split redirect from create because their traffic differs 1,000 times
 [[walk.say.strong]]
 weak = "NoSQL, because it scales."
 strong = "It is 550 GB of single-key lookups. Postgres with replicas fits. I would only shard, by code, past a few terabytes."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "A working create and redirect with a database and a cache, the 302 versus 301 point, and a sensible way to make codes, possibly with hints."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Leads with numbers, picks the counter with ranges without being asked, sizes the cache and the servers, and explains what happens when the counter, the cache or a server fails."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers viral links and hot keys, edge caching and its effect on click counts, abuse and guessable codes, multiple regions, and the monthly cost of the design."
 
 [arch]
 solves = "Writes take a unique number from the **ID counter** and store one row; reads, which are almost all the traffic, are answered from the **URL cache** and only fall back to the database on a miss. Unique codes and cheap redirects are exactly the two things the problem asked for."

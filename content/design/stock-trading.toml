@@ -312,29 +312,10 @@ over = "One rule for everything"
 why = "A price a few hundred milliseconds old is fine; a wrong balance is not."
 
 [walk.say]
+lines = [
+  "We are a broker, so the exchange matches trades. Our job is to stream prices well and track every order exactly.",
+]
 traps = ["Trying to build a matching engine.", "Pushing every tick to every user.", "Sending orders before recording them."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Watch prices, place and cancel orders; consistency and live updates."
-line = "We are a broker, so the exchange matches trades. Our job is to stream prices well and track every order exactly."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Order state machine, Account, Quote; a price stream."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Price feed and push; order service, orders DB, exchange connection."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Price fan-out, order reliability, funds holds."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap correctness and latency."
-
 [[walk.say.follow]]
 q = "How do limit orders work if the price is not reached?"
 a = "The exchange keeps them open. We show them as `open` until filled or cancelled, and release the held cash on cancel."
@@ -349,18 +330,6 @@ strong = "The order is saved with its client order ID and cash reserved in one t
 [[walk.say.strong]]
 weak = "We push every price change to users."
 strong = "Ticks arrive at about 500,000 a second; each push server subscribes only to symbols its users watch and sends at most 2 updates a second per symbol."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Price streaming over WebSockets, an order service talking to the exchange, and an orders database."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Client order IDs and reconciliation, reserved cash in transactions, coalesced price fan-out, and an order state machine."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers market-open load, exchange outages, audit and regulatory records, and multi-region failover for orders."
 
 [arch]
 solves = "Prices from the exchange are **streamed per symbol** to the users watching them, and orders are **recorded first, then sent** to the exchange and tracked until filled. After a dropped connection, reconciling with the exchange finds the true status of every order."

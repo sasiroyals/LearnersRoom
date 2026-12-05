@@ -342,30 +342,11 @@ over = "A timer per auction in memory"
 why = "Timers are lost if a server dies. The database check makes the end exact even if the closer runs a few seconds late."
 
 [walk.say]
+lines = [
+  "The core problem is many people bidding on one item at the same moment, so every bid must be decided atomically.",
+  "Each bid is one conditional update on the auction row; if it changes a row, the bid won and I publish an event that pushes the new price to watchers.",
+]
 traps = ["Reading the price and writing it in two separate steps.", "Polling for price updates.", "Relying on the app or the closer alone to stop late bids."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "List, bid, live price, close. Stress consistency on bids."
-line = "The core problem is many people bidding on one item at the same moment, so every bid must be decided atomically."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Auction with price and leader, Bid history, a live stream endpoint."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Conditional update for bids, event stream to SSE watchers, a closer worker."
-line = "Each bid is one conditional update on the auction row; if it changes a row, the bid won and I publish an event that pushes the new price to watchers."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Concurrency, live updates, hot auctions."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap correctness and fan-out."
-
 [[walk.say.follow]]
 q = "How would you add proxy (automatic) bidding?"
 a = "Store each user's maximum. When a new bid arrives, the bid service raises the leader's bid automatically up to their maximum, inside the same atomic step."
@@ -380,18 +361,6 @@ strong = "Check and save are one statement: `UPDATE … SET price = 120 WHERE id
 [[walk.say.strong]]
 weak = "Watchers refresh to see new bids."
 strong = "After commit the bid service publishes an event; push servers subscribed to that auction stream it over SSE. A hot auction can mean a million pushes a second, which is why fan-out, not bidding, needs the servers."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Bid API with a check against the current price, and some live update mechanism."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Atomic conditional update, publish-after-commit events, SSE fan-out, idempotent bids, and an exact end time."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers proxy bidding, anti-sniping (extending the end), sharding hot auctions, the outbox pattern for events, and fairness under load."
 
 [arch]
 solves = "Bids are accepted with **one conditional update** (only if higher than the current bid), so two bids cannot both win; accepted bids go onto a bid event stream that pushes the new price to every watcher, and a closer ends each auction on time."

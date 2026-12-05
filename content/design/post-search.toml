@@ -337,30 +337,11 @@ over = "By word (term)"
 why = "Writes go to one shard each and shards stay even. The cost: every search asks every shard, so we use replicas and timeouts to control tail latency."
 
 [walk.say]
+lines = [
+  "Writes are the hard part: ten thousand posts and a hundred thousand likes a second all affect the index.",
+  "Posts are written to the database and streamed to indexers, which add the post ID to each word's list. Searches intersect those lists on every shard and merge the results.",
+]
 traps = ["Proposing a database LIKE query.", "Updating the index synchronously when a post is created.", "Ignoring that likes, not posts, are the heaviest writes."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Search by keyword, two sort orders, freshness within a minute."
-line = "Writes are the hard part: ten thousand posts and a hundred thousand likes a second all affect the index."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Post, Like, and the index entries. Three endpoints."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Post service and database, change stream, indexers, sharded inverted index, search service, cache."
-line = "Posts are written to the database and streamed to indexers, which add the post ID to each word's list. Searches intersect those lists on every shard and merge the results."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Inverted index internals, like storms, hot queries."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap freshness and latency."
-
 [[walk.say.follow]]
 q = "How would you support searching for a phrase, like \"tickets just dropped\"?"
 a = "Store each word's positions in the post as well as the post ID. After intersecting the lists, keep only posts where the words appear next to each other in order."
@@ -375,18 +356,6 @@ strong = "Posts live in the database; a CDC stream feeds indexers, so the index 
 [[walk.say.strong]]
 weak = "Likes update the index."
 strong = "At 116,000 likes a second, I batch like counts per post every minute. Sorting by likes may be a minute behind, which nobody notices."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "An inverted index with a search service, and indexing new posts."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "CDC to keep the index in sync, batching likes, sharding the index with replicas, cursor paging, and a query cache."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers hot terms during news events, tiered indexes (recent in memory, old on disk), reindexing without downtime, and tail latency across hundreds of shards."
 
 [arch]
 solves = "Posts are written to the posts DB and copied through a **change stream** into a **search index**, so writing never waits for indexing. Searches run on the index, popular queries are cached, and likes are batched so they do not flood the index."

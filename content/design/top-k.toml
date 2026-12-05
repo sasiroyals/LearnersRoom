@@ -329,39 +329,16 @@ over = "Always exact at any cost"
 why = "A Count-Min Sketch uses fixed small memory and is very close for heavy hitters, which are exactly the top K. If the business accepts tiny errors, it removes most state."
 
 [walk.say]
+lines = [
+  "I will support hour, day, month and all-time windows, up to one minute behind, with exact counts.",
+  "Views go to a stream partitioned by video. Each counter instance counts its videos in memory in minute buckets and keeps a local top list. Queries merge those lists.",
+]
 traps = [
     "Writing each view to a database row.",
     "Ignoring that a single viral video makes one key extremely hot.",
     "Answering the query by scanning or sorting all videos.",
     "Forgetting to explain how the window slides.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Which windows, how fresh, exact or approximate."
-line = "I will support hour, day, month and all-time windows, up to one minute behind, with exact counts."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "View events, counts by bucket, top lists. Two endpoints."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Stream, stream counters, counts store, top-K cache, query service."
-line = "Views go to a stream partitioned by video. Each counter instance counts its videos in memory in minute buckets and keeps a local top list. Queries merge those lists."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Throughput, sliding windows, merging heaps, recovery after a crash, approximate counting."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap freshness, latency and accuracy."
 
 [[walk.say.follow]]
 q = "A counter instance crashes. Are views lost or counted twice?"
@@ -378,18 +355,6 @@ strong = "800,000 views a second on a few hot videos would melt any database. Vi
 [[walk.say.strong]]
 weak = "We sort the videos by views to get the top K."
 strong = "Each worker keeps a heap of its own top 1,000, and a merger combines 128 small lists. Reads never sort; they return the cached list."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Counts views with a queue and workers and caches a top list."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Partitioned stream counting, time buckets for sliding windows, per-partition heaps merged into a global list, and replay without double counting."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers approximate counting (Count-Min Sketch and heavy hitters), late events, skewed partitions for viral videos, and cost of exactness."
 
 [arch]
 solves = "Views go into a **stream**, counters count them in memory per partition and per time window, and each partition's top list is merged into a **top-K cache**. Queries for the last hour, day or month are a quick merge of small lists, never a sort of every video."
