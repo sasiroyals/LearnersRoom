@@ -114,3 +114,116 @@ Checked against AWS pricing in December 2026. CloudFront's always-free allowance
 
 **Expected bill: $0 a month at today's traffic**, and a few cents at most. The budget alert emails you if the month
 is forecast to pass **$5** (change `MonthlyBudgetUSD` to adjust).
+
+## Sign in with Google (Phase 1: accounts)
+
+Learners press **Continue with Google**, pick their Google account on Google's own page, and come back signed in.
+Their progress is then saved to their account and follows them to every device. The first time someone signs in
+on a browser, whatever progress that browser already has moves into their account.
+
+```
+learner ─▶ learners-room.com ─"Continue with Google"─▶ auth.learners-room.com (Amazon Cognito) ─▶ Google's sign-in page
+              ▲                                                                                      │
+              └──────────────────────────── back with a one-time code ───────────────────────────────┘
+learners-room.com ─(signed-in token)─▶ API Gateway ─▶ Python Lambda ─▶ DynamoDB (each learner's progress)
+```
+
+The backend is a CDK app in [`infra/cdk`](../cdk). Learners Room never sees a Google password, and the Google
+client secret is kept in AWS Secrets Manager: you paste it into the AWS console, never into chat or GitHub.
+
+**What it costs:** Cognito is free for the first 10,000 learners who sign in each month. The API, the Lambda
+and the table cost about $1 a month at 1,000 active learners and up to about $7 at 10,000. The secret in Secrets
+Manager is $0.40 a month. Your $5 budget alert covers this.
+
+Do the parts below in order. All of it is clicks, except part D, where you paste four lines into AWS's own
+browser terminal.
+
+### A. Create the Google sign-in (Google Cloud, free, about 10 minutes)
+
+1. Open <https://console.cloud.google.com/> and sign in with the Google account that should own the app.
+2. Top bar → project picker → **New project** → name `Learners Room` → **Create**, then select that project.
+3. Left menu (☰) → **APIs & Services** → **OAuth consent screen** (Google may call it **Google Auth Platform**)
+   → **Get started**.
+   * **App name:** `Learners Room` · **User support email:** your email → **Next**
+   * **Audience:** **External** → **Next**
+   * **Contact information:** your email → **Next** → tick the agreement → **Create**
+4. Left menu → **Branding**. Under **Authorized domains** → **Add domain** → `learners-room.com`.
+   **Application home page:** `https://learners-room.com` → **Save**.
+5. Left menu → **Audience** → **Publish app** → **Confirm**. (Learners Room only asks for name, email and
+   profile picture, so Google does not need to review it. Without this step only test users you list could sign in.)
+6. Left menu → **Clients** → **Create client**.
+   * **Application type:** **Web application** · **Name:** `Learners Room`
+   * **Authorized JavaScript origins** → **Add URI** → `https://auth.learners-room.com`
+   * **Authorized redirect URIs** → **Add URI** → `https://auth.learners-room.com/oauth2/idpresponse`
+   * **Create**. A box shows the **Client ID** and **Client secret**. Leave it open for part B
+     (or press **Download JSON** and keep that file private).
+
+### B. Put the Google keys in AWS Secrets Manager (about 3 minutes)
+
+1. Open <https://console.aws.amazon.com/>, region **US East (N. Virginia) us-east-1** (top right).
+2. Search bar → **Secrets Manager** → **Store a new secret**.
+3. **Secret type:** **Other type of secret**. Under **Key/value pairs** add two rows:
+   * key `client_id`, value: the Client ID from Google
+   * **Add row** → key `client_secret`, value: the Client secret from Google
+4. **Next** → **Secret name:** `learnersroom/google-oauth` (exactly this) → **Next** → **Next** → **Store**.
+
+### C. Check the alert email (no clicks if you already confirmed it)
+
+The account API sends its error alarms to the same `learnersroom-alerts` email as the website. If you never
+clicked *Confirm subscription* in the AWS email from Phase 0, search your inbox for it and click it now.
+
+### D. Create the accounts backend (AWS CloudShell, about 20 minutes, mostly waiting)
+
+1. In the AWS console (still **us-east-1**), click the **CloudShell** icon (a `>_` square) in the top bar.
+   A terminal opens at the bottom of the page. It is already signed in as you.
+2. Paste these lines and press Enter. They download this repository, install the tools, prepare CDK in your
+   account once (`bootstrap`), and create the stack:
+   ```bash
+   sudo dnf install -y -q python3.11 && git clone -q --depth 1 https://github.com/sasiroyals/LearnersRoom.git && cd LearnersRoom/infra/cdk
+   python3.11 -m venv .venv && . .venv/bin/activate && pip install -q -r requirements.txt
+   npx -y aws-cdk@2 bootstrap
+   npx -y aws-cdk@2 deploy --require-approval never
+   ```
+3. Wait until it prints **✅ learnersroom-accounts** and a list of **Outputs** (10–25 minutes: AWS issues a
+   certificate for `auth.learners-room.com` and sets up the sign-in domain). If CloudShell is closed meanwhile,
+   the work carries on; check **CloudFormation → Stacks → learnersroom-accounts** for **CREATE_COMPLETE**.
+
+### E. Turn it on in the site (1 minute)
+
+GitHub → repository → **Actions** → **deploy to AWS** → **Run workflow** → **Run workflow**. When it turns green,
+its summary says **Sign in with Google: on**. From now on every deploy keeps it on.
+
+### F. Try it
+
+Open <https://learners-room.com> in a private window → **Log in** → **Continue with Google** → choose your
+account. You come back signed in, the avatar menu says **Free Member** and **All progress saved to your account**.
+Open the site on your phone, sign in with the same Google account, and your progress is there.
+
+### If something goes wrong
+
+* **Google says "redirect_uri_mismatch"**: in Google Cloud → Clients → your client, the redirect URI must be
+  exactly `https://auth.learners-room.com/oauth2/idpresponse` (no slash at the end).
+* **The deploy in part D stops with "Secrets Manager can't find the specified secret"**: the secret name in part B
+  must be exactly `learnersroom/google-oauth`, in us-east-1.
+* **The deploy says the domain is not valid / parent domain has no A record**: `learners-room.com` itself must open
+  the site first (Phase 0, "Your own domain").
+* **Update the backend later** (after a pull request changes `infra/cdk`): open CloudShell and paste
+  ```bash
+  cd LearnersRoom && git pull -q && cd infra/cdk && . .venv/bin/activate && pip install -q -r requirements.txt && npx -y aws-cdk@2 deploy --require-approval never
+  ```
+  (If CloudShell was reset, run all of part D step 2 again; it updates the stack instead of making a new one.)
+* **Turn accounts off:** CloudFormation → `learnersroom-accounts` → **Delete**, then run the **deploy to AWS**
+  workflow once. The learner list and the progress table are kept on purpose (deletion protection), so nobody's
+  progress is lost.
+
+### Good to know
+
+* Signing in keeps a learner signed in on that browser for up to 90 days. **Log out** saves their progress, ends
+  the sign-in, and clears this browser, so the next person starts clean.
+* When the same item was changed on two devices before signing in, the account keeps both where it can (lists are
+  joined, records merged, the larger number kept); for a code draft the account's copy wins.
+* Accounts made earlier with an email and password on one browser are still offered on that browser's
+  **Log in** page under *move an account made on this browser*: entering the old password moves its progress into
+  the Google account. No new email/password accounts can be made once Google sign-in is on.
+* Google shows its account chooser when more than one Google account is signed in on the device; with only one,
+  it continues with that account (Cognito's free tier cannot force the chooser).

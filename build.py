@@ -256,15 +256,6 @@ def i150_js() -> str:
     )
 
 
-def firebase_js():
-    """The public Firebase web config, or null to use browser-only accounts."""
-    path = ROOT / "src" / "config" / "firebase.json"
-    if not path.exists():
-        return "null"
-    cfg = json.loads(path.read_text(encoding="utf-8") or "null")
-    return js_value(cfg) if cfg else "null"
-
-
 def coach_js():
     """The Coach proxy settings ({"url": "https://..."}), or null when learners bring their own API key."""
     path = ROOT / "src" / "config" / "coach.json"
@@ -297,7 +288,7 @@ def build() -> str:
         if path.name == I150_BEFORE:
             parts.append(i150_js())
         parts.append(path.read_text())
-    js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@FIREBASE@*/null", firebase_js()).replace("/*@COACH@*/null", coach_js())
+    js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@COACH@*/null", coach_js())
     page = (SRC / "index.html").read_text()
     # app.css first, then any further stylesheets (such as dsa-lessons.css) in name order
     css = "\n".join(p.read_text() for p in [SRC / "css" / "app.css", *sorted(x for x in (SRC / "css").glob("*.css") if x.name != "app.css")])

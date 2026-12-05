@@ -641,6 +641,14 @@ body.rig-locked{overflow:hidden}
 .menu{position:absolute;right:0;top:calc(100% + 8px);min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-md);padding:4px;z-index:50}
 .menu-who{padding:8px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .menu-who b{display:block;font-weight:500}.menu-who span{color:var(--muted);font-size:13px;word-break:break-all}
+.menu-who > span:not(.tier-pill){display:block}
+.menu-who .tier-pill{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:500;color:var(--ink-2);word-break:normal}
+.menu-who .tier-pill[data-tier="full"]{border-color:transparent;background:var(--good-soft);color:var(--good)}
+.menu-sync{display:block;margin-top:6px;font-style:normal;font-size:12px;color:var(--muted)}
+.menu-sync[data-s="offline"],.menu-sync[data-s="error"],.menu-sync[data-s="partial"]{color:var(--warn)}
+.acct-tier{font-size:12px;color:var(--muted);padding:2px 8px;border:1px solid var(--line);border-radius:999px}
+.acct .link-btn,.acct .btn-primary{white-space:nowrap}
+@media (max-width:1380px){.acct-tier{display:none}}
 .menu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:8px;border-radius:8px}
 .menu button:hover{background:var(--raised)}
 
@@ -4864,10 +4872,10 @@ body[data-mode="coach"] .top .tabs{display:none}
           <button type="button" role="tab" data-auth="signup" id="seg-signup">Sign up</button>
         </div>
         <button type="button" class="btn-google wide" id="au-google" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.9-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
-        <div class="or" id="au-or" hidden><span>or use email</span></div>
+        <div class="or" id="au-or" hidden><span>or move an account made on this browser</span></div>
         <label class="fld" id="fld-name"><span>Your name</span><input id="au-name" autocomplete="name" placeholder="Ada Lovelace"></label>
-        <label class="fld"><span>Email</span><input id="au-email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
-        <label class="fld"><span>Password</span>
+        <label class="fld" id="fld-email"><span>Email</span><input id="au-email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label class="fld" id="fld-pass"><span>Password</span>
           <span class="pw"><input id="au-pass" type="password" autocomplete="current-password" placeholder="At least 8 characters" required><button type="button" class="pw-eye" id="au-eye" aria-label="Show password">Show</button></span>
         </label>
         <div class="meter" id="au-meter" aria-live="polite"><i></i><i></i><i></i><i></i><span></span></div>
@@ -6837,13 +6845,13 @@ function courseMap(lg){ window.LR_COURSE.map(lg); }
 function courseStart(lg){ coOpen(COURSE[lg][0].lessons[0].id); }
 
 /* 10-auth.js: Log in and sign up pages, the account menu, and progress sync.
-   Accounts use Firebase when FIREBASE_CONFIG is set (src/config/firebase.json).
-   Until then they fall back to accounts kept in this browser only. */
-const FIREBASE_CONFIG = null;
-const FB_VER = '10.12.2';
+   Accounts are Google accounts through Amazon Cognito when the site serves /config/accounts.json (written by the
+   AWS deploy from the learnersroom-accounts stack, see infra/aws/README.md). Progress then lives in the learner's
+   account and follows them to every device. Without that file (GitHub Pages, a copy opened from disk) accounts
+   fall back to accounts kept in this browser only. */
 
 const Auth = (()=>{
-  let user = null, fb = null, ready = null;
+  let user = null, cfg = null, elsewhere = null, ready = null, sync = {state:'idle', at:0}, access = null;
   const subs = [];
   const emit = ()=> subs.forEach(f=>f(user));
   /* what follows a learner between devices: course, problems and drafts, DSA and Important 150, labs, drills, builds, coach and their plan */
@@ -6858,58 +6866,184 @@ const Auth = (()=>{
      moves it into that account's own box (lr.acct.<email>) and clears it, so the next person starts clean, and
      logging in brings that account's box back. Progress made before logging in stays with whoever logs in next. */
   const ACCT = email => 'lr.acct.' + email;
+  const drop = k => { try{ localStorage.removeItem(k); }catch(e){} delete mem[k]; };
   const clearProgress = ()=>{
     try{ for(let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if(k && SYNC.test(k)) localStorage.removeItem(k); } }catch(e){}
     Object.keys(mem).forEach(k=>{ if(SYNC.test(k)) delete mem[k]; });
   };
   const stash = email => { store.set(ACCT(email), JSON.stringify(progressKeys())); clearProgress(); };
-  const unstash = email => {
+  const unstash = (email, keepMine)=>{
     let box = null; try{ box = JSON.parse(store.get(ACCT(email)) || 'null'); }catch(e){ console.warn('Saved progress for this account could not be read', e); }
     if(!box) return false;
-    Object.entries(box).forEach(([k, v])=>{ if(SYNC.test(k) && typeof v==='string') store.set(k, v); });
-    store.set(ACCT(email), ''); try{ localStorage.removeItem(ACCT(email)); }catch(e){} delete mem[ACCT(email)];
+    Object.entries(box).forEach(([k, v])=>{ if(SYNC.test(k) && typeof v==='string' && !(keepMine && store.get(k)!==null)) store.set(k, v); });
+    drop(ACCT(email));
     return true;
   };
+  const localErr = m => { const e = new Error(m); e.friendly = m; return e; };
 
-  /* ---- Firebase ---- */
-  async function loadFirebase(){
-    const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
-    const [app, auth, fs] = await Promise.all([import(base+'firebase-app.js'), import(base+'firebase-auth.js'), import(base+'firebase-firestore.js')]);
-    const a = app.initializeApp(FIREBASE_CONFIG);
-    fb = {auth, fs, A: auth.getAuth(a), D: fs.getFirestore(a)};
-    auth.onAuthStateChanged(fb.A, async u=>{
-      user = u ? {uid:u.uid, name:u.displayName || (u.email||'').split('@')[0], email:u.email, photo:u.photoURL} : null;
-      if(user) await pullProgress();
-      emit();
-    });
-  }
-  async function pullProgress(){
+  /* ---- Google accounts through Amazon Cognito (authorization code flow with PKCE; the site holds no secret) ---- */
+  const TOK = 'lr.cloud.auth', META = 'lr.cloud.sync', FLOW = 'lr.cloud.flow';
+  const readJSON = k => { try{ return JSON.parse(store.get(k) || 'null'); }catch(e){ return null; } };
+  const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const randomText = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
+  const claimsOf = jwt => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(jwt.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0))));
+  const userOf = idToken => { const c = claimsOf(idToken); return {uid:c.sub, name:c.name || (c.email||'').split('@')[0], email:c.email, photo:c.picture || null}; };
+  const redirectUri = ()=> cfg.site + '/';
+  /* meta = {sub, seen, dirty}: the newest server time pulled, and the keys changed here that the account does not have yet */
+  const meta = ()=> readJSON(META) || {sub:null, seen:0, dirty:{}};
+  const setMeta = m => store.set(META, JSON.stringify(m));
+  let applying = false, pushT = null, pushing = null, again = false, pulledAt = 0;
+  const setSync = st => { sync = {state:st, at:Date.now()}; document.dispatchEvent(new CustomEvent('lr-sync')); };
+
+  async function loadConfig(){
     try{
-      const ref = fb.fs.doc(fb.D, 'users', user.uid);
-      const snap = await fb.fs.getDoc(ref);
-      const remote = (snap.exists() && snap.data().progress) || {};
-      Object.entries(remote).forEach(([k,v])=>{ if(store.get(k)===null || k.startsWith('cs.trophy.')) store.set(k, v); });
-      await pushProgress();
-    }catch(e){ console.warn('Progress sync failed', e); }
+      const r = await fetch('config/accounts.json', {cache:'no-cache'});
+      if(!r.ok || !/json/.test(r.headers.get('content-type') || '')) return;   /* no accounts stack yet: browser-only */
+      const c = await r.json();
+      if(!c || !/^https:\/\//.test(c.site || '') || !c.clientId || !c.authDomain || !/^https:\/\//.test(c.api || '')) throw new Error('config/accounts.json is missing site, clientId, authDomain or api');
+      if(c.site.replace(/\/$/,'') !== location.origin){ elsewhere = c.site.replace(/\/$/,''); return; }
+      cfg = Object.assign({}, c, {site: c.site.replace(/\/$/,''), api: c.api.replace(/\/$/,'')});
+    }catch(e){ console.warn('Google accounts are off: the account settings could not be read', e); }
   }
-  async function pushProgress(){
-    if(!fb || !user) return;
-    try{ await fb.fs.setDoc(fb.fs.doc(fb.D, 'users', user.uid), {name:user.name, progress:progressKeys(), updated:Date.now()}, {merge:true}); }
-    catch(e){ console.warn('Progress save failed', e); }
+  async function tokenCall(params){
+    let r;
+    try{ r = await fetch(`https://${cfg.authDomain}/oauth2/token`, {method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(Object.assign({client_id:cfg.clientId}, params))}); }
+    catch(e){ const x = localErr('Could not reach the sign-in service. Check your connection.'); x.offline = true; throw x; }
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok){ const x = localErr(j.error==='invalid_grant' ? 'Your sign-in has ended. Please continue with Google again.' : 'Signing in did not work. Please try again.'); x.code = j.error; throw x; }
+    return j;
   }
-  const fbMsg = e => ({
-    'auth/invalid-credential':'That email and password do not match an account.',
-    'auth/wrong-password':'That email and password do not match an account.',
-    'auth/user-not-found':'There is no account with that email yet. Try signing up.',
-    'auth/email-already-in-use':'An account with that email already exists. Try logging in.',
-    'auth/invalid-email':'That email address does not look right.',
-    'auth/weak-password':'Please choose a password with at least 8 characters.',
-    'auth/popup-closed-by-user':'The Google window was closed before signing in.',
-    'auth/too-many-requests':'Too many attempts. Please wait a minute and try again.',
-    'auth/network-request-failed':'Could not reach the sign-in service. Check your connection.'
-  }[e && e.code] || 'Something went wrong. Please try again.');
+  const keepTokens = (j, refresh)=> store.set(TOK, JSON.stringify({id:j.id_token, access:j.access_token, refresh:j.refresh_token || refresh, exp:Date.now() + (j.expires_in - 120)*1000}));
+  async function accessToken(){
+    const t = readJSON(TOK);
+    if(!t) throw localErr('You are not signed in.');
+    if(Date.now() < t.exp) return t.access;
+    try{ const j = await tokenCall({grant_type:'refresh_token', refresh_token:t.refresh}); keepTokens(j, t.refresh); user = userOf(j.id_token); return j.access_token; }
+    catch(e){ if(e.code==='invalid_grant') ended(); throw e; }
+  }
+  /* the refresh token expired or was revoked: this browser's progress stays as a guest's, to join whoever signs in next */
+  function ended(){
+    drop(TOK); drop(META); user = null; access = null; emit();
+    toast('Your sign-in has ended, so progress is only saved in this browser for now. Log in with Google to keep saving it to your account.');
+  }
+  async function api(method, path, body){
+    let r;
+    for(let i = 0; i < 2; i++){
+      const a = await accessToken();
+      try{ r = await fetch(cfg.api + path, {method, headers:Object.assign({authorization:'Bearer ' + a}, body ? {'content-type':'application/json'} : {}), body: body ? JSON.stringify(body) : undefined}); }
+      catch(e){ const x = localErr('offline'); x.offline = true; throw x; }
+      if(r.status!==401) break;
+      const t = readJSON(TOK); if(t){ t.exp = 0; store.set(TOK, JSON.stringify(t)); }   /* refresh once and try again */
+    }
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok) throw localErr(`The progress service answered ${r.status}${j.error ? ': ' + j.error : ''}`);
+    return j;
+  }
 
-  /* ---- browser-only fallback ---- */
+  /* Free Member or Full Access Member: only the server knows (the payment webhook writes it) */
+  async function loadAccess(){
+    try{ const r = await api('GET', '/v1/me'); access = r.access==='full' ? 'full' : 'free'; emit(); }
+    catch(e){ console.warn('Could not read the account’s access level', e); }
+  }
+  /* every change to a synced key while signed in is marked, then saved to the account two seconds later */
+  const plainSet = store.set;
+  store.set = (k, v)=>{
+    plainSet.call(store, k, v);
+    if(cfg && user && !applying && SYNC.test(k)){ const m = meta(); m.dirty[k] = 1; setMeta(m); clearTimeout(pushT); pushT = setTimeout(push, 2000); }
+  };
+  async function push(){
+    if(!cfg || !user) return;
+    if(pushing){ again = true; return pushing; }
+    clearTimeout(pushT);
+    pushing = (async()=>{
+      try{
+        const keys = Object.keys(meta().dirty);
+        if(!keys.length){ setSync('saved'); return; }
+        setSync('saving');
+        let skipped = [];
+        for(let i = 0; i < keys.length; ){
+          /* batches stay well under the service's limits: 300 items and about 3 MB a request */
+          const set = {}; let n = 0, size = 0;
+          for(; i < keys.length && n < 300 && size < 3e6; i++){ const v = store.get(keys[i]); if(v!==null){ set[keys[i]] = v; n++; size += v.length; } }
+          const r = await api('PUT', '/v1/progress', {set});
+          skipped = skipped.concat(r.skipped || []);
+          const m = meta();
+          Object.keys(set).forEach(k=>{ if(store.get(k)===set[k] && !(r.skipped || []).includes(k)) delete m.dirty[k]; });
+          keys.slice(0, i).forEach(k=>{ if(store.get(k)===null) delete m.dirty[k]; });
+          setMeta(m);
+        }
+        if(skipped.length){ console.warn('Too large to save to the account', skipped); toast(`${skipped.length} saved item${skipped.length===1 ? ' is' : 's are'} too large for your account, so ${skipped.length===1 ? 'it stays' : 'they stay'} in this browser only.`); }
+        setSync(skipped.length ? 'partial' : 'saved');
+      }catch(e){
+        console.warn('Saving progress to the account failed', e);
+        setSync(e.offline ? 'offline' : 'error');
+        if(user){ clearTimeout(pushT); pushT = setTimeout(push, 30000); }
+      }finally{
+        pushing = null;
+        if(again){ again = false; push(); }
+      }
+    })();
+    return pushing;
+  }
+  /* brings in what other devices saved since the last pull; a key changed here and not yet saved keeps this device's value */
+  async function pull(){
+    const m = meta(), r = await api('GET', '/v1/progress?since=' + m.seen);
+    const m2 = meta(); let seen = m2.seen, changed = 0;
+    applying = true;
+    try{ Object.entries(r.items || {}).forEach(([k, it])=>{ seen = Math.max(seen, it.t); if(!m2.dirty[k] && SYNC.test(k) && store.get(k)!==it.v){ store.set(k, it.v); changed++; } }); }
+    finally{ applying = false; }
+    m2.seen = seen; setMeta(m2); pulledAt = Date.now();
+    return changed;
+  }
+  /* The first sign-in on a device joins this browser's progress with the account's:
+     items only here go up, items only in the account come down, and an item in both is combined
+     (lists joined, records merged, the larger number kept); a plain text such as a code draft keeps the account's copy. */
+  function combine(remote, local){
+    let a, b; try{ a = JSON.parse(remote); b = JSON.parse(local); }catch(e){ return remote; }
+    const join = (x, y)=>{
+      if(Array.isArray(x) && Array.isArray(y)) return x.concat(y.filter(v=> typeof v==='object' ? !x.some(w=> JSON.stringify(w)===JSON.stringify(v)) : !x.includes(v)));
+      if(x && y && typeof x==='object' && typeof y==='object' && !Array.isArray(x) && !Array.isArray(y)){ const o = Object.assign({}, y, x); Object.keys(y).forEach(k=>{ if(k in x) o[k] = join(x[k], y[k]); }); return o; }
+      if(typeof x==='number' && typeof y==='number') return Math.max(x, y);
+      if(typeof x==='boolean' && typeof y==='boolean') return x || y;
+      return x;
+    };
+    return JSON.stringify(join(a, b));
+  }
+  async function finishSignIn(q){
+    let flow = null; try{ flow = JSON.parse(sessionStorage.getItem(FLOW) || 'null'); sessionStorage.removeItem(FLOW); }catch(e){}
+    history.replaceState(null, '', location.pathname + (flow && /^#\//.test(flow.back || '') ? flow.back : ''));
+    if(q.get('error')){
+      throw localErr(q.get('error')==='access_denied' ? 'Signing in with Google was cancelled.' : `Google sign-in did not finish (${q.get('error_description') || q.get('error')}).`);
+    }
+    if(!flow || flow.state!==q.get('state')) throw localErr('That sign-in link is out of date. Please press Continue with Google again.');
+    const j = await tokenCall({grant_type:'authorization_code', code:q.get('code'), redirect_uri:redirectUri(), code_verifier:flow.verifier});
+    keepTokens(j); user = userOf(j.id_token);
+    /* an account made on this browser before with the same email brings its saved box along */
+    const s = store.get('lr.session');
+    if(s && s===user.email) store.set('lr.session', '');
+    else unstash(user.email, true);
+    const local = progressKeys(), dirty = {};
+    setMeta({sub:user.uid, seen:0, dirty:{}});
+    let remote;
+    try{ remote = (await api('GET', '/v1/progress?since=0')).items || {}; }
+    catch(e){ drop(TOK); drop(META); user = null; throw localErr('Signed in, but your saved progress could not be read, so nothing was changed. Please try again in a minute.'); }
+    let seen = 0;
+    applying = true;
+    try{
+      Object.entries(remote).forEach(([k, it])=>{
+        seen = Math.max(seen, it.t);
+        if(!SYNC.test(k)) return;
+        if(k in local && local[k]!==it.v){ const v = combine(it.v, local[k]); store.set(k, v); if(v!==it.v) dirty[k] = 1; }
+        else store.set(k, it.v);
+      });
+      Object.keys(local).forEach(k=>{ if(!(k in remote)) dirty[k] = 1; });
+    }finally{ applying = false; }
+    setMeta({sub:user.uid, seen, dirty});
+    await push();
+    return {came: Object.keys(remote).length, went: Object.keys(dirty).length};
+  }
+
+  /* ---- browser-only accounts ---- */
   const LS_USERS = 'lr.users', LS_SESSION = 'lr.session';
   const users = ()=>{ try{ return JSON.parse(store.get(LS_USERS) || '{}'); }catch(e){ return {}; } };
   async function hash(pw, salt){
@@ -6917,27 +7051,64 @@ const Auth = (()=>{
     const buf = await crypto.subtle.digest('SHA-256', data);
     return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
   }
-  const localErr = m => { const e = new Error(m); e.friendly = m; return e; };
 
   return {
     get user(){ return user; },
-    get cloud(){ return !!FIREBASE_CONFIG; },
+    get cloud(){ return !!cfg; },
+    get elsewhere(){ return elsewhere; },
+    get sync(){ return sync; },
+    get access(){ return cfg && user ? access : null; },
+    get oldAccounts(){ return Object.keys(users()); },
     onChange(f){ subs.push(f); },
     init(){
-      if(FIREBASE_CONFIG){ ready = loadFirebase().catch(e=>{ console.warn('Firebase failed to load', e); }); return ready; }
-      const s = store.get(LS_SESSION), u = s && users()[s];
-      user = u ? {uid:s, name:u.name, email:s} : null; emit(); return Promise.resolve();
+      ready = (async()=>{
+        await loadConfig();
+        if(!cfg){
+          const s = store.get(LS_SESSION), u = s && users()[s];
+          user = u ? {uid:s, name:u.name, email:s} : null; emit(); return;
+        }
+        const q = new URLSearchParams(location.search);
+        if(q.has('code') || q.has('error')){
+          emit(); toast('Signing you in…');
+          try{ const r = await finishSignIn(q); authReload(`Signed in as ${user.name}. ` + (r.went ? 'This browser’s progress is now saved to your account.' : r.came ? 'Your progress is back.' : 'Your progress will be saved to your account as you learn.')); }
+          catch(e){ console.warn('Google sign-in failed', e); emit(); openAuth('login'); authError(e.friendly || 'Signing in did not work. Please try again.'); }
+          return;
+        }
+        const t = readJSON(TOK);
+        if(t && t.id){ try{ user = userOf(t.id); }catch(e){ drop(TOK); } }
+        emit();
+        if(!user) return;
+        loadAccess();
+        try{ if(await pull()) authReload('Brought in the progress you saved on another device.'); else push(); }
+        catch(e){ console.warn('Could not read progress from the account', e); setSync(e.offline ? 'offline' : 'error'); }
+      })();
+      document.addEventListener('visibilitychange', ()=>{
+        if(!cfg || !user) return;
+        if(document.visibilityState==='hidden') push();
+        else if(Date.now() - pulledAt > 60000) pull().then(n=>{ if(n) authReload('Brought in the progress you saved on another device.'); }, e=> console.warn('Could not read progress from the account', e));
+      });
+      return ready;
+    },
+    /* Continue with Google: off to Google's sign-in page, then back to /?code=... (finishSignIn) */
+    async google(){
+      await ready;
+      if(!cfg) throw localErr('Google sign-in is not available on this address.');
+      const verifier = randomText(48), state = randomText(18);
+      const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+      const back = /^#\/(login|signup)$/.test(location.hash) ? authBack : location.hash;
+      sessionStorage.setItem(FLOW, JSON.stringify({state, verifier, back}));
+      location.assign(`https://${cfg.authDomain}/oauth2/authorize?` + new URLSearchParams({
+        response_type:'code', client_id:cfg.clientId, redirect_uri:redirectUri(), identity_provider:'Google',
+        scope:'openid email profile', state, code_challenge:challenge, code_challenge_method:'S256'}));
+    },
+    /* an account made on this browser before: check its password, put its progress back, then sign in with Google */
+    async moveOld(email, pw){
+      const u = users()[email];
+      if(!u || u.hash !== await hash(pw, u.salt)) throw localErr('That email and password do not match an account made on this browser.');
+      if(store.get(LS_SESSION)!==email){ unstash(email, false); store.set(LS_SESSION, email); }
+      return this.google();
     },
     async signUp(name, email, pw){
-      if(FIREBASE_CONFIG){
-        await ready; if(!fb) throw localErr('Sign-in is unavailable right now. Please try again later.');
-        try{
-          const c = await fb.auth.createUserWithEmailAndPassword(fb.A, email, pw);
-          if(name) await fb.auth.updateProfile(c.user, {displayName:name});
-          user = {uid:c.user.uid, name: name || email.split('@')[0], email, photo:null};
-          await pushProgress(); emit(); return;
-        }catch(e){ throw localErr(fbMsg(e)); }
-      }
       const all = users(); if(all[email]) throw localErr('An account with that email already exists. Try logging in.');
       const salt = crypto.getRandomValues(new Uint32Array(2)).join('-');
       all[email] = {name, salt, hash: await hash(pw, salt), created: Date.now()};
@@ -6945,32 +7116,29 @@ const Auth = (()=>{
       user = {uid:email, name, email}; emit();
     },
     async logIn(email, pw){
-      if(FIREBASE_CONFIG){
-        await ready; if(!fb) throw localErr('Sign-in is unavailable right now. Please try again later.');
-        try{ await fb.auth.signInWithEmailAndPassword(fb.A, email, pw); return; }catch(e){ throw localErr(fbMsg(e)); }
-      }
       const u = users()[email];
       if(!u || u.hash !== await hash(pw, u.salt)) throw localErr('That email and password do not match an account on this device.');
       store.set(LS_SESSION, email); user = {uid:email, name:u.name, email};
       /* the page holds the previous learner's state in memory, so it starts again with this account's progress */
-      if(unstash(email)) return 'reload';
+      if(unstash(email, false)) return 'reload';
       emit();
     },
-    async google(){
-      await ready; if(!fb) throw localErr('Google sign-in is unavailable right now.');
-      try{ await fb.auth.signInWithPopup(fb.A, new fb.auth.GoogleAuthProvider()); }catch(e){ throw localErr(fbMsg(e)); }
-    },
-    async reset(email){
-      await ready; if(!fb) throw localErr('Password reset is unavailable right now.');
-      try{ await fb.auth.sendPasswordResetEmail(fb.A, email); }catch(e){ throw localErr(fbMsg(e)); }
-    },
     async logOut(){
-      if(FIREBASE_CONFIG && fb){ await pushProgress(); await fb.auth.signOut(fb.A); clearProgress(); return 'reload'; }
+      if(cfg && user){
+        await push();
+        if(Object.keys(meta().dirty).length) throw localErr('Your latest progress is not in your account yet (you may be offline). Log out again once you are back online, so nothing is lost.');
+        const t = readJSON(TOK);
+        if(t && t.refresh) await fetch(`https://${cfg.authDomain}/oauth2/revoke`, {method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({token:t.refresh, client_id:cfg.clientId})}).catch(e=> console.warn('Could not revoke the sign-in', e));
+        drop(TOK); drop(META); clearProgress(); user = null;
+        try{ sessionStorage.setItem('lr.flash', 'You are logged out. Your progress is saved in your account.'); }catch(e){}
+        location.assign(`https://${cfg.authDomain}/logout?` + new URLSearchParams({client_id:cfg.clientId, logout_uri:redirectUri()}));
+        return 'away';
+      }
       if(user) stash(user.email);
       store.set(LS_SESSION, ''); user = null;
       return 'reload';
     },
-    save: pushProgress,
+    save: push,
     progress: progressKeys,
     syncs: k=> SYNC.test(k)
   };
@@ -6985,18 +7153,29 @@ const AUTH_TEXT = {
           sw:'Already have an account? <button type="button" data-auth="login">Log in</button>'}
 };
 function pwScore(p){ let s = 0; if(p.length>=8) s++; if(p.length>=12) s++; if(/[A-Z]/.test(p) && /[a-z]/.test(p)) s++; if(/\d/.test(p) && /[^A-Za-z0-9]/.test(p)) s++; return p ? Math.max(1,s) : 0; }
+const CLOUD_TEXT = {
+  login: {sub:'Continue with Google to pick up where you left off, on any device.'},
+  signup:{sub:'Use your Google account. Your progress, notes and plan are saved to it, so they follow you to any device.'}
+};
 function setAuthView(v){
-  authView = v; const T = AUTH_TEXT[v], su = v==='signup';
-  $('#auth-title').textContent = T.title; $('#auth-sub').textContent = T.sub; $('#au-submit').textContent = T.btn;
+  authView = v; const T = AUTH_TEXT[v], su = v==='signup', cloud = Auth.cloud;
+  /* with Google accounts the email form is only for moving an account that was made on this browser before */
+  const old = cloud && v==='login' && Auth.oldAccounts.length > 0, form = !cloud || old;
+  $('#auth-title').textContent = T.title; $('#auth-sub').textContent = cloud ? CLOUD_TEXT[v].sub : T.sub;
+  $('#au-submit').textContent = old ? 'Move it to Google sign-in' : T.btn;
   $('#auth-side-h').textContent = T.side; $('#auth-switch').innerHTML = T.sw;
-  $('#fld-name').hidden = !su; $('#au-meter').hidden = !su;
+  $('#fld-name').hidden = !su || cloud; $('#au-meter').hidden = !su || cloud;
+  $('#fld-email').hidden = $('#fld-pass').hidden = $('#au-submit').hidden = !form;
   $('#au-pass').autocomplete = su ? 'new-password' : 'current-password';
-  $('#au-forgot').hidden = su || !Auth.cloud;
+  $('#au-forgot').hidden = true;
   ['login','signup'].forEach(k=>{ const b = $('#seg-'+k); b.setAttribute('aria-selected', k===v); });
   $('#au-err').hidden = true; $('#au-ok').hidden = true;
-  $('#auth-note').innerHTML = Auth.cloud ? '' : `Accounts and progress are kept in this browser only; nothing is sent to a server. To continue on another device, <button type="button" class="link-btn inline" data-prog="export">save your progress to a file</button> and <button type="button" class="link-btn inline" data-prog="import">load it</button> there.`;
-  bindProg($('#auth-note'));
-  $('#au-google').hidden = !Auth.cloud; $('#au-or').hidden = !Auth.cloud;
+  const note = $('#auth-note');
+  if(cloud) note.textContent = 'Google shares only your name, email address and profile picture with Learners Room. Your progress is stored with your account.';
+  else note.innerHTML = (Auth.elsewhere ? `Sign in with Google works on <a href="${esc(Auth.elsewhere)}/#/${v}">${esc(Auth.elsewhere.replace('https://', ''))}</a>. Here, accounts` : 'Accounts')
+    + ` and progress are kept in this browser only; nothing is sent to a server. To continue on another device, <button type="button" class="link-btn inline" data-prog="export">save your progress to a file</button> and <button type="button" class="link-btn inline" data-prog="import">load it</button> there.`;
+  bindProg(note);
+  $('#au-google').hidden = !cloud; $('#au-or').hidden = !old;
   $('#auth-form').querySelectorAll('[data-auth]').forEach(b=> b.onclick = ()=>{ setAuthView(b.dataset.auth); history.replaceState(null,'','#/'+b.dataset.auth); });
   renderMeter();
 }
@@ -7004,8 +7183,10 @@ function renderMeter(){
   const s = pwScore($('#au-pass').value), m = $('#au-meter');
   m.dataset.s = s; m.querySelector('span').textContent = ['', 'Weak', 'Fair', 'Good', 'Strong'][s];
 }
+/* the page the learner was on before the log in page, so Google sign-in can bring them back to it */
+let authBack = '';
 function openAuth(v){
-  if(mode!=='auth') prevMode = mode;
+  if(mode!=='auth'){ prevMode = mode; const h = typeof routeNow==='function' ? routeNow() : null; authBack = h && h!=='#/' ? h : ''; }
   setMode('auth'); setAuthView(v);
   if(location.hash !== '#/'+v) history.pushState(null,'','#/'+v);
   setTimeout(()=> (v==='signup' ? $('#au-name') : $('#au-email')).focus({preventScroll:true}), 30);
@@ -7022,15 +7203,17 @@ $('#auth-form').addEventListener('submit', async e=>{
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return authError('Please enter a valid email address.');
   if(pw.length < 8) return authError('Your password needs at least 8 characters.');
   const btn = $('#au-submit'); btn.disabled = true; btn.classList.add('busy');
-  try{ const r = authView==='signup' ? await Auth.signUp(name, email, pw) : await Auth.logIn(email, pw); afterAuth(r); }
+  try{
+    if(Auth.cloud){ await Auth.moveOld(email, pw); return; }   /* the page leaves for Google */
+    const r = authView==='signup' ? await Auth.signUp(name, email, pw) : await Auth.logIn(email, pw); afterAuth(r);
+  }
   catch(err){ authError(err.friendly || 'Something went wrong. Please try again.'); }
   finally{ btn.disabled = false; btn.classList.remove('busy'); }
 });
-$('#au-google').onclick = async ()=>{ try{ await Auth.google(); afterAuth(); }catch(err){ authError(err.friendly); } };
-$('#au-forgot').onclick = async ()=>{
-  const email = $('#au-email').value.trim();
-  if(!email) return authError('Type your email above, then press "Forgot password?" again.');
-  try{ await Auth.reset(email); const ok = $('#au-ok'); ok.textContent = 'Check your inbox for a link to reset your password.'; ok.hidden = false; }catch(err){ authError(err.friendly); }
+$('#au-google').onclick = async ()=>{
+  const b = $('#au-google'); b.disabled = true; b.classList.add('busy');
+  try{ await Auth.google(); }   /* the page leaves for Google's sign-in */
+  catch(err){ authError(err.friendly || 'Could not start Google sign-in. Please try again.'); b.disabled = false; b.classList.remove('busy'); }
 };
 function afterAuth(r){
   $('#au-pass').value = ''; renderMeter();
@@ -7048,25 +7231,38 @@ function authFlash(){ let m = null; try{ m = sessionStorage.getItem('lr.flash');
 function renderAcct(){
   const u = Auth.user, el = $('#acct');
   if(!u){
-    el.innerHTML = `<button class="link-btn" data-go="login">Log in</button><button class="btn-primary sm" data-go="signup">Sign up</button>`;
+    el.innerHTML = `${Auth.cloud ? '<span class="acct-tier" title="You are learning as a guest">Guest</span>' : ''}<button class="link-btn" data-go="login">Log in</button><button class="btn-primary sm" data-go="signup">Sign up</button>`;
   } else {
     const ini = (u.name||u.email||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
     el.innerHTML = `<button class="avatar" id="acct-btn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(ini)}</button>
-      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${esc(u.email||'')}</span></div><button role="menuitem" id="acct-home">Home</button><button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button><button role="menuitem" id="acct-out">Log out</button></div>`;
+      <div class="menu" id="acct-menu" role="menu" hidden><div class="menu-who"><b>${esc(u.name)}</b><span>${esc(u.email||'')}</span>${Auth.access ? `<span class="tier-pill" data-tier="${Auth.access}">${Auth.access==='full' ? 'Full Access Member' : 'Free Member'}</span>` : ''}${Auth.cloud ? '<em class="menu-sync" id="acct-sync"></em>' : ''}</div><button role="menuitem" id="acct-home">Home</button><button role="menuitem" data-prog="export">Save progress to a file</button><button role="menuitem" data-prog="import">Load progress from a file</button><button role="menuitem" id="acct-out">Log out</button></div>`;
     bindProg($('#acct-menu'));
     const btn = $('#acct-btn'), menu = $('#acct-menu');
     btn.onclick = ev=>{ ev.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); };
     $('#acct-home').onclick = ()=> goHome();
-    $('#acct-out').onclick = async ()=>{ const r = await Auth.logOut(); if(r==='reload') authReload('You are logged out. Your progress is saved with your account on this browser.'); else toast('You are logged out.'); };
+    $('#acct-out').onclick = async ()=>{
+      try{ const r = await Auth.logOut(); if(r==='reload') authReload('You are logged out. Your progress is saved with your account on this browser.'); }
+      catch(err){ menu.hidden = true; toast(err.friendly || 'Logging out did not work. Please try again.'); }
+    };
+    renderSync();
   }
   bindGo(el);
   const band = $('.cta-band'); if(band) band.hidden = !!u;
 }
+/* where the learner's progress stands with their account, shown under their email in the menu */
+function renderSync(){
+  const el = $('#acct-sync'); if(!el) return;
+  const s = Auth.sync;
+  el.dataset.s = s.state;
+  el.textContent = {idle:'Progress saves to your account', saving:'Saving progress to your account…', saved:'All progress saved to your account',
+    partial:'Saved, except items too large for your account', offline:'Offline: progress will save when you are back online', error:'Could not save to your account: will try again'}[s.state] || '';
+}
+document.addEventListener('lr-sync', renderSync);
 document.addEventListener('click', e=>{ const m = $('#acct-menu'); if(m && !m.hidden && !e.target.closest('#acct')){ m.hidden = true; $('#acct-btn').setAttribute('aria-expanded', false); } });
 document.addEventListener('keydown', e=>{ const m = $('#acct-menu'); if(e.key==='Escape' && m && !m.hidden){ m.hidden = true; $('#acct-btn').setAttribute('aria-expanded', false); $('#acct-btn').focus(); } });
 function bindGo(root){ root.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=> openAuth(b.dataset.go)); }
 bindGo(document);
-Auth.onChange(()=>{ renderAcct(); if(mode==='home') renderHome(); });
+Auth.onChange(()=>{ renderAcct(); if(mode==='home') renderHome(); if(mode==='auth') setAuthView(authView); setYouSub(); });
 window.addEventListener('popstate', ()=>{
   const m = location.hash.match(/^#\/(login|signup)$/);
   /* an address that names a page is opened by the router (16-router.js); only a bare address goes back to where the learner was */
@@ -7101,8 +7297,15 @@ function progPick(){
 }
 function bindProg(root){ if(root) root.querySelectorAll('[data-prog]').forEach(b=> b.onclick = ()=>{ const m = $('#acct-menu'); if(m) m.hidden = true; b.dataset.prog==='export' ? progExport() : progPick(); }); }
 window.LR_PROG = { export: progExport, import: progImport };
-if(Auth.cloud) $('#h-you-sub').textContent = 'Saved in this browser as you learn. Log in to keep it on every device.';
-else bindProg($('#h-you-sub'));
+/* the home page line under "Your progress": filled in once Auth knows whether Google accounts are on */
+let youSubLocal = null;
+function setYouSub(){
+  const el = $('#h-you-sub'); if(!el) return;
+  if(youSubLocal===null) youSubLocal = el.innerHTML;
+  if(Auth.cloud) el.textContent = Auth.user ? 'Saved to your account as you learn, on every device you sign in on.' : 'Saved in this browser as you learn. Log in with Google to keep it on every device.';
+  else { el.innerHTML = youSubLocal; bindProg(el); }
+}
+setYouSub();
 
 /* after the move from GitHub Pages (see the first script in src/index.html) */
 (()=>{

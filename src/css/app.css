@@ -597,6 +597,14 @@ body.rig-locked{overflow:hidden}
 .menu{position:absolute;right:0;top:calc(100% + 8px);min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-md);padding:4px;z-index:50}
 .menu-who{padding:8px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .menu-who b{display:block;font-weight:500}.menu-who span{color:var(--muted);font-size:13px;word-break:break-all}
+.menu-who > span:not(.tier-pill){display:block}
+.menu-who .tier-pill{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:500;color:var(--ink-2);word-break:normal}
+.menu-who .tier-pill[data-tier="full"]{border-color:transparent;background:var(--good-soft);color:var(--good)}
+.menu-sync{display:block;margin-top:6px;font-style:normal;font-size:12px;color:var(--muted)}
+.menu-sync[data-s="offline"],.menu-sync[data-s="error"],.menu-sync[data-s="partial"]{color:var(--warn)}
+.acct-tier{font-size:12px;color:var(--muted);padding:2px 8px;border:1px solid var(--line);border-radius:999px}
+.acct .link-btn,.acct .btn-primary{white-space:nowrap}
+@media (max-width:1380px){.acct-tier{display:none}}
 .menu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:8px;border-radius:8px}
 .menu button:hover{background:var(--raised)}
 
