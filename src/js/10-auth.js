@@ -265,3 +265,16 @@ function bindProg(root){ if(root) root.querySelectorAll('[data-prog]').forEach(b
 window.LR_PROG = { export: progExport, import: progImport };
 if(Auth.cloud) $('#h-you-sub').textContent = 'Saved in this browser as you learn. Log in to keep it on every device.';
 else bindProg($('#h-you-sub'));
+
+/* after the move from GitHub Pages (see the first script in src/index.html) */
+(()=>{
+  let moved = null; try{ moved = sessionStorage.getItem('lr.moved'); sessionStorage.removeItem('lr.moved'); }catch(e){}
+  if(moved!==null){
+    const n = +moved;
+    toast(n ? `Welcome to learnersroom.com. Your progress came with you (${n} item${n===1 ? '' : 's'}).` : 'Welcome to learnersroom.com. Your progress here was already up to date.');
+  }
+  if(window.LR_MOVE_TOO_BIG){
+    const h = window.LR_MOVE_TOO_BIG.replace('https://', '');
+    setTimeout(()=>{ toast(`Learners Room now lives at ${h}. Your progress is too large to move by link: use "Save progress to a file" here, then "Load progress from a file" on ${h}.`); clearTimeout(tt); tt = setTimeout(()=> $('#toast').hidden = true, 20000); }, 600);
+  }
+})();
