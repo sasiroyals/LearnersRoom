@@ -149,7 +149,7 @@ flow = [
 ]
 node = [
   {id="frontier", n=1, cap=50000},
-  {id="crawler", n=4, cap=1000, ms=5},
+  {id="crawler", n=4, cap=1000, ms=5, max=60},
   {id="web", ms=400},
   {id="dns", n=1, cap=80000},
   {id="parseq", n=1, cap=50000},

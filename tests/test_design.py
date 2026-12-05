@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 DESIGN = Path(__file__).resolve().parent.parent / "content" / "design"
-CATALOG = tomllib.loads((DESIGN / "catalog.toml").read_text())["problem"]
+_CAT = tomllib.loads((DESIGN / "catalog.toml").read_text())
+CATALOG, STAGES = _CAT["problem"], {s["id"] for s in _CAT["stage"]}
 FILES = sorted(p for p in DESIGN.glob("*.toml") if p.name not in ("catalog.toml", "glossary.toml"))
 KINDS = {"client", "lb", "gateway", "service", "cache", "db", "queue", "store", "cdn", "worker", "search", "ext", "stream"}
 GRADES = {"Weak", "Good", "Strong"}
@@ -16,12 +17,15 @@ def test_catalog_ids_unique():
     assert len(ids) == len(set(ids))
     for c in CATALOG:
         assert c["level"] in {"Easy", "Medium", "Hard"} and c["title"] and c["focus"]
+        assert c["stage"] in STAGES, f"{c['id']}: unknown stage"
+        assert "like" not in c, "problems are not labelled with a company's product"
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
 def test_problem(path):
     d = tomllib.loads(path.read_text())
     assert d["id"] == path.stem, "file name must match id"
+    assert "like" not in d, "problems are not labelled with a company's product"
     entry = next((c for c in CATALOG if c["id"] == d["id"]), None)
     assert entry, "problem must be listed in catalog.toml"
     for k in ("title", "level", "focus"):

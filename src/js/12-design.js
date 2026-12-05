@@ -110,11 +110,11 @@ function sdProblemList(){
   const built = SD_CATALOG.filter(c=>SD_PROBLEMS[c.id]).length;
   return `<div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any part to read what it does. Then follow the ten numbered steps beside it, in order: they are how an engineer takes a system from a blank page to a design they can defend.${SD_CONCEPT_CATALOG.some(c=>SD_CONCEPTS[c.id]) ? ' New to system design? <button type="button" class="link-btn inline" data-cat="concepts">Start with the concepts</button>.' : ''}</div>
     <p class="sd-ready">${built} of ${SD_CATALOG.length} problems ready</p>`
-    + ['Easy','Medium','Hard'].map(lv=>{
-      const cs = SD_CATALOG.filter(c=>c.level===lv); if(!cs.length) return '';
-      return `<h2 class="pset-level">${lv}</h2><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
+    + SD_PSTAGES.map((st,si)=>{
+      const cs = SD_CATALOG.filter(c=>c.stage===st.id); if(!cs.length) return '';
+      return `<div class="sd-stage-h"><span class="sd-stage-n">${si+1}</span><div><h2>${esc(st.title)}</h2><p>${esc(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
         const ready = !!SD_PROBLEMS[c.id], num = SD_CATALOG.indexOf(c)+1;
-        return `<li><button class="pset-row sd-row" data-sd="${c.id}" ${ready?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${ready?'':'soon'}">${ready?'Open':'Soon'}</span></button></li>`;
+        return `<li><button class="pset-row sd-row" data-sd="${c.id}" ${ready?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${ready ? 'lvl-'+esc(c.level.toLowerCase()) : 'soon'}">${ready ? esc(c.level) : 'Soon'}</span></button></li>`;
       }).join('') + `</ul></div>`;
     }).join('') + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
 }

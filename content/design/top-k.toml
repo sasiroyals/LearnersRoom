@@ -1,5 +1,5 @@
 id = "top-k"
-title = "Top K most viewed videos"
+title = "Trending top lists"
 level = "Hard"
 focus = "Stream counting, time windows, heaps"
 analogy = "Think of a busy cinema chain counting ticket sales. Each cinema keeps a tally sheet per film, per minute, and a short list of its own top 10. Head office never counts every ticket; it just merges each cinema's short list to get the national top 10."

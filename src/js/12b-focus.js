@@ -20,7 +20,7 @@ function sdDrawerHtml(ri, ready, isC){
 function sdDrawerList(){
   const cat = sdUI.drCat || sd.cat, q = sdUI.q.trim().toLowerCase(), C = cat==='concepts';
   const cats = C ? SD_CONCEPT_CATALOG : SD_CATALOG, store_ = C ? SD_CONCEPTS : SD_PROBLEMS;
-  const groups = C ? SD_STAGES.map(s=>[s.title, cats.filter(c=>c.stage===s.id)]) : ['Easy','Medium','Hard'].map(l=>[l, cats.filter(c=>c.level===l)]);
+  const groups = C ? SD_STAGES.map(s=>[s.title, cats.filter(c=>c.stage===s.id)]) : SD_PSTAGES.map(s=>[s.title, cats.filter(c=>c.stage===s.id)]);
   const match = c=> !q || (c.title + ' ' + (c.focus||'')).toLowerCase().includes(q);
   const h = groups.map(([t, cs])=>{ cs = cs.filter(match); if(!cs.length) return '';
     return `<h3>${esc(t)}</h3><ul>` + cs.map(c=>{ const on = c.id===sd.id, ok = !!store_[c.id];
