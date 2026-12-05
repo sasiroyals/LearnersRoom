@@ -138,6 +138,23 @@ step = [
   {from="match", to="driver", msg="push: ride offer", talk="d2, would you like this ride?", say="d2 is offered the ride, and so on until someone accepts or the search widens."},
 ]
 
+[[sim]]
+id = "crash"
+title = "Matching crashes mid-offer"
+intro = "The matching service locks driver D7 for Rosa's ride, then crashes before sending the offer. Is D7 stuck, unable to get any rides?"
+outro = "The lock had a 15-second expiry, so D7 became free on his own, and Rosa's request was retried on a healthy matcher. Locks that expire are what make crashes harmless."
+data = {locks = "(none)", db = "ride 91: searching"}
+step = [
+  {from="ride", to="match", msg="find driver for ride 91", talk="Find Rosa a driver.", say="The **ride service** asks matching."},
+  {from="match", to="geo", msg="drivers near Rosa", talk="Who's close?", say="D7 is nearest."},
+  {from="match", to="locks", msg="lock D7 for 15 s", talk="Reserve D7 for ride 91.", say="D7 is locked so no other rider is matched to him.", data={locks = "D7 → ride 91 (15 s)"}},
+  {from="match", to="match", msg="crash", talk="…", say="The matcher crashes before offering the ride.", down=["match"]},
+  {from="locks", to="locks", msg="D7 lock expires", talk="15 seconds passed. D7 is free.", say="The lock **expires by itself**.", data={locks = "(none)"}, ask={q="What would happen if the lock had no expiry?", options=["D7 would never get another ride until someone noticed", "Nothing", "Rosa would get two drivers"], answer=0, why="Any lock held by a process that can crash needs a timeout."}},
+  {from="ride", to="match", msg="retry ride 91", talk="No answer. Trying again.", say="The ride service retries on a healthy matcher.", up=["match"]},
+  {from="match", to="locks", msg="lock D7 for 15 s", talk="Reserve D7.", say="D7 is still nearest and free."},
+  {from="match", to="driver", msg="offer ride 91", talk="New ride nearby. Accept?", say="This time the offer goes out."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a ride app. Most traffic is drivers reporting where they are every few seconds; a little is riders asking for rides, which the matching service answers by searching nearby drivers and locking one. Push the traffic and see what breaks."

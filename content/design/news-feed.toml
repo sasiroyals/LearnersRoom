@@ -150,6 +150,23 @@ step = [
   {from="gw", to="client", msg="feed with post 777", talk="There is the new single, right in my feed.", say="The fan sees the celebrity's post alongside everyone else's."},
 ]
 
+[[sim]]
+id = "cache-loss"
+title = "A feed cache node is lost"
+intro = "One feed cache node dies and the pre-built feeds of millions of users vanish with it. Those users open the app a moment later."
+outro = "Each affected user's feed was rebuilt on demand from the people they follow and their recent posts, a little slower the first time, and cached again. Pre-built feeds are a speed-up, never the only copy."
+data = {fcache = "node 3 holds feeds for 1/8 of users"}
+step = [
+  {from="fcache", to="fcache", msg="node 3 lost", talk="…", say="A **feed cache** node fails. Its feeds are gone.", down=["fcache"], data={fcache = "node 3 empty (replacement starting)"}},
+  {from="client", to="gw", msg="GET /feed (user 77)", talk="What's new?", say="User 77, whose feed lived on node 3, opens the app."},
+  {from="gw", to="feed", msg="feed for 77", talk="Feed for 77.", say="The **feed service** looks for the pre-built feed."},
+  {from="feed", to="fcache", msg="get feed:77 (miss)", talk="Nothing here.", say="A miss.", up=["fcache"]},
+  {from="feed", to="follows", msg="who does 77 follow?", talk="Who does 77 follow?", say="It falls back to building the feed: first the people 77 follows."},
+  {from="feed", to="posts", msg="latest posts by those 300 people", talk="Their newest posts.", say="Then their recent posts, merged by time.", ask={q="What protects the posts store if millions of feeds need rebuilding at once?", options=["Rebuild only when a user actually opens the app, and limit rebuilds per second", "Rebuild every feed immediately", "Nothing is needed"], answer=0, why="Most users are not online at any moment. Lazy, rate-limited rebuilding spreads the load."}},
+  {from="feed", to="fcache", msg="set feed:77", talk="Cached again.", say="The rebuilt feed is cached; fan-out workers keep it up to date from here."},
+  {from="feed", to="gw", msg="feed (rebuilt)", talk="Here you go.", say="User 77 waited a few hundred milliseconds longer, once."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run the feed. Nine in ten requests are people opening their feed; one in ten is a new post that must be copied into followers' feeds by the fan-out workers. Push the traffic and see which side breaks. Then turn the feed cache off."

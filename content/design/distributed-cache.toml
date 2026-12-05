@@ -116,7 +116,7 @@ intro = "Node B's machine fails. Its keys must not all become misses at once, an
 outro = "Only node B's slice moved, and it moved to a replica that already had the data. With plain `hash mod N`, almost every key in the whole cluster would have moved."
 data = { r2 = "copy of B: user:42 …" }
 step = [
-  {from="config", to="app", msg="B is down; replica promoted", talk="Node B stopped answering. Its replica takes over B's range.", say="The cluster config notices missed heartbeats, promotes the replica, and tells every client."},
+  {from="config", to="app", msg="B is down; replica promoted", down=["n2"], talk="Node B stopped answering. Its replica takes over B's range.", say="The cluster config notices missed heartbeats, promotes the replica, and tells every client."},
   {from="app", to="app", msg="ring: B's range → replica", talk="Updating my ring. Only B's keys move.", say="With consistent hashing, only the failed node's range changes owner. Keys on A and C stay where they are.", ask={q="With 3 nodes, about how many keys change node when B fails?", options=["About one third (B's keys)", "Almost all of them"], answer=0, why="That is the point of consistent hashing. With `hash mod N`, changing N from 3 to 2 would move most keys and empty the cache."}},
   {from="app", to="r2", msg="GET user:42", talk="Replica, do you have user:42?", say="The app now asks the promoted replica."},
   {from="r2", to="app", msg="{name: Ada}", talk="Yes, I copied it from B.", say="Still a hit, because the replica had the data."},

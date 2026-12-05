@@ -117,6 +117,23 @@ step = [
   {from="query", to="user", msg="graph", talk="Here is your graph.", say="Drawn instantly."},
 ]
 
+[[sim]]
+id = "outage"
+title = "The time-series database goes down"
+intro = "The time-series database is down for ten minutes. Thousands of servers keep sending metrics, and one of them starts running out of disk. Will anyone be paged?"
+outro = "The alert still fired, because alerts read from the stream, not from the database. Dashboards were blank for ten minutes and then filled in, because the stream held every point until the database could take it."
+data = {tsdb = "up to 14:20", kafka = "lag 0"}
+step = [
+  {from="tsdb", to="tsdb", msg="down", talk="…", say="The **time-series DB** stops accepting writes and queries.", down=["tsdb"]},
+  {from="agent", to="ingest", msg="disk_used = 97% (web-14)", talk="web-14: disk 97% full.", say="Agents keep sending every 10 seconds."},
+  {from="ingest", to="kafka", msg="append points", talk="New points.", say="Points are kept in the **metrics stream**.", data={kafka = "lag growing: 10 min of points"}},
+  {from="kafka", to="alert", msg="disk_used points", talk="Latest points.", say="The **alert evaluator** reads the stream directly.", ask={q="Why does the alert evaluator read the stream rather than the database?", options=["Alerts keep working when the database is slow or down", "The database has no data", "It is cheaper"], answer=0, why="The most important job of a metrics system, waking someone up, should not depend on its biggest part."}},
+  {from="alert", to="pager", msg="page: web-14 disk 97%", talk="web-14 is nearly out of disk.", say="On-call is paged on time."},
+  {from="user", to="query", msg="disk chart (last hour)", talk="Show me web-14's disk.", say="The engineer opens the dashboard."},
+  {from="query", to="tsdb", msg="query (fails)", talk="…", say="The chart shows 'data delayed' instead of a misleading flat line."},
+  {from="kafka", to="tsdb", msg="catch up 10 min of points", talk="Here is everything you missed.", say="The database comes back and the stream replays the backlog.", up=["tsdb"], data={tsdb = "up to now", kafka = "lag 0"}},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run monitoring like Datadog. Agents on every server send batches of metric points; they go through the stream into the time-series database, alert rules read the stream, and engineers query dashboards. Push the firehose up."

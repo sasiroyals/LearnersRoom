@@ -188,6 +188,22 @@ step = [
   {from="db", to="search", msg="change stream", talk="A new event was added. Search index, please update.", say="In the background, when an event is added or changed in the database, change data capture sends it to the search index within seconds."},
 ]
 
+[[sim]]
+id = "holds-down"
+title = "The seat-hold cache fails"
+intro = "The cache that holds seats for ten minutes fails during a big on-sale. Could two fans now be sold the same seat?"
+outro = "No seat was sold twice. The database's rule that a seat can be sold only once was the real guarantee; the hold cache only made things fast. Holding moved to the database for a few minutes, slower but correct."
+data = {holds = "up", db = "seat C14: free"}
+step = [
+  {from="holds", to="holds", msg="cache fails", talk="…", say="The **seat holds** cache is gone, with all current holds.", down=["holds"]},
+  {from="client", to="gw", msg="hold C14", talk="I'd like seat C14.", say="A fan picks a seat."},
+  {from="gw", to="book", msg="hold C14", talk="Hold C14.", say="The **booking service** cannot reach the cache."},
+  {from="book", to="db", msg="INSERT hold C14 (unique per seat)", talk="Hold C14 in the database instead.", say="It falls back to writing holds in the **tickets database**, where a unique rule allows one active hold or sale per seat.", data={db = "seat C14: held by fan 1 (10 min)"}, ask={q="A second fan tries C14 a moment later. What happens?", options=["The insert fails on the unique rule, so they are told it's taken", "They get it too", "The database crashes"], answer=0, why="The final guarantee lives in the database. Caches can fail; constraints don't."}},
+  {from="book", to="pay", msg="charge fan 1", talk="Charge for C14.", say="Payment continues as normal.", ms=700, took="700 ms"},
+  {from="book", to="db", msg="C14 sold", talk="Sold.", say="The sale is recorded.", data={db = "seat C14: sold"}},
+  {from="book", to="holds", msg="rebuild holds from database", talk="Reloading active holds.", say="When the cache returns, it is reloaded from active holds in the database and takes the load again.", up=["holds"]},
+]
+
 # ---------- playground ----------
 [play]
 intro = "A huge concert goes on sale. Fans view the event, search, and try to book. Drag the traffic up to on-sale levels and find what breaks first. Then try with fewer servers and see why a waiting room helps."

@@ -115,6 +115,23 @@ step = [
   {from="shop", to="hooks", msg="200", talk="Got it, thanks.", say="Delivered.", data={hooks="evt_51: delivered"}},
 ]
 
+[[sim]]
+id = "unknown"
+title = "The card network times out"
+intro = "We send a charge to the card network and the connection times out. Did the customer's card get charged or not? We genuinely do not know."
+outro = "We never charged twice and never guessed. The payment stayed 'pending' until reconciliation asked the network what really happened, then it was settled and the shop was told."
+data = {db = "pay_42: created", ledger = "(nothing)"}
+step = [
+  {from="api", to="bank", msg="charge pay_42 (idempotency key)", talk="Charge 30 € to this card.", say="The charge is sent with our payment id as the idempotency key."},
+  {from="bank", to="bank", msg="timeout", talk="…", say="The **card network** does not answer within 10 seconds.", down=["bank"]},
+  {from="api", to="db", msg="pay_42: pending (unknown)", talk="Outcome unknown.", say="We record that we do **not know**.", data={db = "pay_42: pending"}, ask={q="What must the payment service NOT do now?", options=["Send a new charge with a new key, because the first may have succeeded", "Record the state", "Tell the shop it is pending"], answer=0, why="A blind retry with a fresh key can charge the customer twice. Unknown is a real state."}},
+  {from="api", to="shop", msg="202 pending", talk="Pending. We'll confirm shortly.", say="The shop is told honestly and shows 'processing'."},
+  {from="recon", to="bank", msg="status of pay_42?", talk="What happened to pay_42?", say="A minute later, **reconciliation** asks the network about pending payments.", up=["bank"]},
+  {from="bank", to="api", msg="pay_42: approved", talk="It went through.", say="The charge had succeeded."},
+  {from="api", to="ledger", msg="debit card, credit shop", talk="Recording the money movement.", say="Now the ledger records it.", data={ledger = "pay_42: 30 € settled", db = "pay_42: succeeded"}},
+  {from="hooks", to="shop", msg="payment.succeeded pay_42", talk="pay_42 succeeded.", say="The shop's webhook confirms the order."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a payment service that online shops call to charge cards. Shops send charges; we save each payment, ask the card network (slow), write the ledger, and tell the shop by webhook. Push the traffic as Black Friday starts."

@@ -132,6 +132,23 @@ step = [
   {from="api", to="api", msg="key ship-881 seen → skip", talk="I have already handled ship-881. Ignoring.", say="The idempotency key is checked first.", ask={q="What stops Pia getting the notification twice?", options=["The caller remembers", "The notification service skips a key it has already seen"], answer=1, why="Callers retry when unsure. Deduplicating by key on our side makes that safe."}},
 ]
 
+[[sim]]
+id = "provider-down"
+title = "The push platform is down"
+intro = "The push platform that delivers to phones has an outage for twenty minutes. Thousands of order updates are waiting to go out."
+outro = "Push sends backed off and waited in the queue, email kept flowing, and every push was delivered when the platform recovered, except ones that had expired and were no longer worth sending."
+data = {q_push = "0 waiting", log = "…"}
+step = [
+  {from="apns", to="apns", msg="outage", talk="…", say="The **push platform** stops accepting messages.", down=["apns"]},
+  {from="svc", to="api", msg="order 512 shipped", talk="Tell Mei her order shipped.", say="Notifications keep arriving."},
+  {from="api", to="q_push", msg="push for Mei", talk="A push for Mei.", say="Queued as usual."},
+  {from="q_push", to="w_push", msg="push for Mei", talk="Send this.", say="A **push sender** takes it."},
+  {from="w_push", to="apns", msg="send (503)", talk="…", say="The platform refuses."},
+  {from="w_push", to="log", msg="deferred, retry in 1 min", talk="Deferred.", say="The attempt is logged and the message returns to the queue with a growing delay.", data={q_push = "40,000 waiting"}, ask={q="An 'item back in stock' push has waited 6 hours. Should it still be sent?", options=["Only if still useful: each message carries an expiry, and stale ones are dropped", "Always", "Never send anything late"], answer=0, why="Late notifications can be worse than none. Expiry times let the system drop what no longer matters."}},
+  {from="api", to="q_email", msg="email for Mei", talk="And her email.", say="Email has its own queue and senders, so it is unaffected."},
+  {from="w_push", to="apns", msg="send (backlog)", talk="Here's the backlog, steadily.", say="The platform recovers and senders drain the queue at a controlled rate.", up=["apns"], data={q_push = "draining"}},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run the notification platform every team uses. Each request reads the user's preferences and goes onto the push or email queue, where senders hand it to Apple, Google or the email provider. Push the traffic, as if marketing just launched a campaign."

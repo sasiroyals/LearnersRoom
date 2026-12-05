@@ -134,6 +134,23 @@ step = [
   {from="bob", to="chat2", msg="ack m3", talk="Got it.", say="And his entry is removed from his inbox, as before."},
 ]
 
+[[sim]]
+id = "crash"
+title = "A chat server crashes"
+intro = "Alice sends a message just as her chat server crashes. Her app never hears back. Will Bob get it, and could he get it twice?"
+outro = "Alice's app kept the message and resent it with the same message id once it reconnected. The server stored it only once, so Bob saw it exactly once."
+data = {alice = "outbox: m-881 'On my way'", db = "… m-880"}
+step = [
+  {from="chat1", to="chat1", msg="crash", talk="…", say="**Chat server 1**, which holds Alice's connection, crashes.", down=["chat1"]},
+  {from="alice", to="chat1", msg="send m-881 (no reply)", talk="On my way!", say="Alice's message goes nowhere. Her app shows a small clock icon and keeps it in its **outbox**."},
+  {from="alice", to="chat1", msg="reconnect (new server)", talk="Connecting again.", say="The app reconnects within seconds and lands on a healthy server in the same pool.", up=["chat1"]},
+  {from="alice", to="chat1", msg="resend m-881", talk="On my way! (resend)", say="Unacknowledged messages are resent with the **same message id**, made on the phone."},
+  {from="chat1", to="db", msg="store m-881 if new", talk="Store m-881 unless it is already there.", say="The store keeps one row per message id, so a message that reached it before the crash is not stored twice.", data={db = "… m-880, m-881"}, ask={q="Why is the message id made on Alice's phone, not by the server?", options=["So a resend after a crash carries the same id and can be recognised", "Phones are faster", "Servers cannot make ids"], answer=0, why="Only an id that exists before the first send can tie the original and the resend together."}},
+  {from="chat1", to="pubsub", msg="m-881 for Bob", talk="Message for Bob.", say="It is published for Bob's server."},
+  {from="pubsub", to="chat2", msg="m-881", talk="For Bob.", say="Bob's server receives it."},
+  {from="chat2", to="bob", msg="On my way!", talk="On my way!", say="Bob sees it once. Alice's clock icon turns into a tick.", data={alice = "outbox empty"}},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a chat app. Chat server 1 and chat server 2 stand for two pools of servers holding open connections. Most traffic is messages crossing between them through pub/sub; some is phones catching up on history, and a little goes to the push service for offline phones. Push the traffic up."

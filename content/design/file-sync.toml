@@ -121,6 +121,24 @@ step = [
   {from="meta", to="db", msg="version 2, change #43", talk="Version 2 saved. Version 1 still exists.", say="A new version of the file is recorded with its updated chunk list. The old version still points at its old chunks, which makes version history almost free.", data={db="project: version 2\nchanges: …, #43"}},
 ]
 
+[[sim]]
+id = "outage"
+title = "The file service goes down mid-upload"
+intro = "Sara saves a large video edit on her laptop. The chunks start uploading, then the file service goes down before the new version is recorded."
+outro = "Chunks that reached blob storage were kept, so when the file service returned only the small commit had to be retried. The phone then synced the new version as usual."
+data = {db = "edit.mov v7", laptop = "edit.mov v8: 12 of 12 chunks to send"}
+step = [
+  {from="meta", to="meta", msg="crash", talk="…", say="The **file service** stops.", down=["meta"]},
+  {from="laptop", to="store", msg="upload chunks (by content hash)", talk="Here are my changed chunks.", say="Chunks go straight to **blob storage**, which is still up. Each is named by the hash of its content.", data={laptop = "edit.mov v8: chunks uploaded, commit pending"}},
+  {from="laptop", to="gw", msg="commit v8 (chunk list)", talk="Version 8 is made of these chunks.", say="The laptop asks to record the new version."},
+  {from="gw", to="meta", msg="commit (fails: 503)", talk="…", say="The gateway cannot reach the file service. The laptop is told to try again later.", ask={q="Should the laptop upload all the chunks again when it retries?", options=["No: chunks are named by content hash, so the service can see they are already stored", "Yes, always", "Only the first chunk"], answer=0, why="Content-addressed chunks make retries cheap: only missing chunks are sent."}},
+  {from="laptop", to="laptop", msg="retry in 30 s, then 60 s …", talk="I'll keep version 8 queued.", say="The sync client keeps the change queued and retries with backoff. Sara keeps working."},
+  {from="laptop", to="gw", msg="commit v8 (retry)", talk="Version 8, again.", say="The file service is back.", up=["meta"]},
+  {from="gw", to="meta", msg="commit", talk="Record version 8.", say="It checks every chunk exists in blob storage."},
+  {from="meta", to="db", msg="edit.mov v8", talk="Version 8 saved.", say="The new version is recorded; the phone will be notified.", data={db = "edit.mov v8"}},
+  {from="phone", to="gw", msg="sync: what changed?", talk="Anything new?", say="The phone picks up version 8 and downloads only the chunks it lacks."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run the sync service. Most traffic is devices asking `anything new?`, plus downloads and uploads. Drag the traffic up and see which box struggles. Notice that file bytes go straight to blob storage, so the file service only handles small metadata calls."

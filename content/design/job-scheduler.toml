@@ -105,7 +105,7 @@ outro = "No job was silently lost. The queue's visibility timeout handed it to a
 data = { queue = "e5 (charge card)" }
 step = [
   {from="queue", to="w1", msg="e5", talk="Worker 1, charge this card.", say="Worker 1 takes e5. The queue hides it for 5 minutes.", data={w1="running e5", queue="e5 hidden until 09:05"}},
-  {from="w1", to="w1", msg="crash", talk="Ugh...", say="The machine dies. No result is recorded and no heartbeat is sent.", data={w1="DEAD"}},
+  {from="w1", to="w1", msg="crash", down=["w1"], talk="Ugh...", say="The machine dies. No result is recorded and no heartbeat is sent.", data={w1="DEAD"}},
   {from="queue", to="w2", msg="e5 (timeout passed)", talk="No one finished e5 in 5 minutes. Worker 2, please try.", say="When the visibility timeout ends, the job reappears and another worker takes it.", data={w2="running e5 (attempt 2)"}, ask={q="Worker 1 may have charged the card before dying. How do we avoid charging twice?", options=["Hope it did not", "Pass an idempotency key so the payment provider ignores the repeat", "Never retry jobs"], answer=1, why="Jobs run at least once, so they must be safe to repeat. An idempotency key turns the second charge into a no-op."}, wait="for the 5-minute visibility timeout"},
   {from="w2", to="db", msg="e5 done", talk="Card charged (key e5, so no double charge). Done.", say="The result is recorded.", data={db="e5: done (attempt 2)", w2="idle"}},
 ]

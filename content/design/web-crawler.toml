@@ -132,7 +132,7 @@ outro = "Retries with growing delays, then giving up, keep one broken site from 
 step = [
   {from="frontier", to="crawler", msg="slow.example/page", talk="Next: slow.example/page.", say="A fetcher takes the URL."},
   {from="crawler", to="web", msg="GET /page", talk="Hello slow.example?", say="The request is sent."},
-  {from="crawler", to="crawler", msg="timeout after 5 s", talk="No answer after 5 seconds.", say="No response.", ms=5000, took="waited 5 s for an answer"},
+  {from="crawler", to="crawler", msg="timeout after 5 s", down=["web"], talk="No answer after 5 seconds.", say="No response.", ms=5000, took="waited 5 s for an answer"},
   {from="crawler", to="frontier", msg="retry later (attempt 2)", talk="Back on the list. Try again in 30 seconds.", say="The message is returned with an exponential back-off delay: 30 s, then 2 min, then 10 min."},
   {from="crawler", to="seen", msg="mark failed after 5 attempts", talk="Five failures. Marking it failed.", say="After the last attempt, the URL goes to a dead-letter queue and is marked failed in the metadata so it is not re-discovered and re-queued.", data={seen="slow.example/page: failed"}},
 ]

@@ -150,6 +150,22 @@ step = [
   {from="gw", to="client", msg="alias taken", talk="Sorry, lr.example/sale is taken. Try another.", say="The shop picks `winter-sale` instead."},
 ]
 
+[[sim]]
+id = "cache-down"
+title = "The cache goes down"
+intro = "The URL cache, which answers about nine in ten redirects, goes down at peak time. Every redirect now needs the database."
+outro = "Redirects kept working because the database had read replicas and the redirect service limited how hard it hit them. Once the cache was back, popular links warmed up within seconds."
+data = {cache = "hit rate 90%", db = "reads: 2,000/s"}
+step = [
+  {from="cache", to="cache", msg="down", talk="…", say="The **URL cache** fails.", down=["cache"], data={cache = "down"}},
+  {from="client", to="gw", msg="GET /x7Kp2", talk="Where does x7Kp2 go?", say="A click on a short link."},
+  {from="gw", to="read", msg="resolve x7Kp2", talk="Resolve this.", say="The **redirect service** tries the cache, which does not answer within 5 ms."},
+  {from="read", to="db", msg="SELECT long_url (replica)", talk="Look it up in the database.", say="It falls back to a database **replica**.", data={db = "reads: 20,000/s"}, ask={q="Reads jumped tenfold. What stops the database from collapsing?", options=["Several read replicas, plus a limit on concurrent lookups in the redirect service", "Nothing", "Turning off redirects"], answer=0, why="A cache that hides 90% of load needs a plan for when it is gone: spare database capacity and back-pressure."}},
+  {from="read", to="gw", msg="301 → long URL", talk="Here's where to go.", say="The redirect works, a few milliseconds slower."},
+  {from="gw", to="client", msg="301", talk="Redirecting.", say="The user notices nothing."},
+  {from="read", to="cache", msg="warm popular links", talk="Cache these again.", say="The cache comes back empty; popular links fill it again within seconds.", up=["cache"], data={cache = "hit rate climbing", db = "reads falling"}},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run the lr.example link shortener now. Drag the traffic up, watch which box turns red first, and add servers where they help. Try turning the cache off, or killing a server, and see what your users feel."

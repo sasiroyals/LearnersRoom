@@ -97,6 +97,24 @@ step = [
   {from="gw", to="user", msg="edit your review instead?", talk="You have already reviewed this place. Want to edit it?", say="The app offers to edit the existing review."},
 ]
 
+[[sim]]
+id = "failover"
+title = "The main database fails"
+intro = "The primary copy of the places database fails at lunchtime. Most people are only searching; a few are posting reviews. What do they each see?"
+outro = "Searches never stopped, because they read from replicas. Review posting paused for about 30 seconds while a replica was promoted, then carried on. Read-heavy designs fail gently."
+data = {db = "primary + 2 replicas"}
+step = [
+  {from="db", to="db", msg="primary fails", talk="…", say="The primary copy of the **places DB** goes down.", down=["db"], data={db = "2 replicas, no primary"}},
+  {from="user", to="gw", msg="cafes near me", talk="Coffee nearby?", say="A search arrives."},
+  {from="gw", to="search", msg="nearby cafes", talk="Find cafes near here.", say="Search reads from a **replica**, which is unaffected."},
+  {from="search", to="db", msg="read replica", talk="Places in these map cells.", say="Results come back as normal."},
+  {from="user", to="gw", msg="post review", talk="Five stars for this cafe.", say="Someone posts a review."},
+  {from="gw", to="review", msg="save review", talk="Save this.", say="The **review service** needs the primary to write."},
+  {from="review", to="db", msg="write (no primary yet)", talk="Is there a primary?", say="Not yet. The app keeps the review as a draft and says 'we'll post it in a moment'.", ask={q="Why not write the review to a replica instead?", options=["Replicas copy from the primary; writing to one would create two versions of the truth", "Replicas are read-only by law", "It would be faster"], answer=0, why="Single-primary replication keeps one place where writes happen. Failover moves that place, it does not add a second."}},
+  {from="db", to="db", msg="replica promoted to primary", talk="I'm the primary now.", say="After about 30 seconds, a replica is promoted.", up=["db"], data={db = "new primary + 1 replica (rebuilding a second)"}},
+  {from="review", to="db", msg="write review", talk="Saved.", say="The draft is posted on retry."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a site for finding and reviewing nearby places. Nearly everyone is searching nearby places; a few write reviews. There is only one database here. Push the traffic and see how far it goes before you need replicas."

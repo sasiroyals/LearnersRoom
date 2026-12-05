@@ -123,6 +123,24 @@ step = [
   {from="cdn", to="store", msg="first time: fetch 900/640", talk="I do not have this one yet. Fetching it once.", say="On the first request in this city, the CDN fetches from storage and keeps a copy. Everyone else nearby gets the copy.", data={cdn="900/640 cached"}},
 ]
 
+[[sim]]
+id = "db-down"
+title = "The posts database fails"
+intro = "The posts database's primary fails for a minute during the evening peak. Millions are scrolling; a few thousand are posting."
+outro = "Scrolling barely noticed: feeds came from the cache and photos from the CDN. Posting paused for a minute, with photos already safe in storage, and the posts went through on retry."
+data = {db = "primary up"}
+step = [
+  {from="db", to="db", msg="primary fails", talk="…", say="The **posts DB** primary fails; a replica is being promoted.", down=["db"]},
+  {from="viewer", to="gw", msg="GET /feed", talk="What's new?", say="A viewer scrolls."},
+  {from="gw", to="feed", msg="feed", talk="Feed please.", say="The **feed service** reads the pre-built feed."},
+  {from="feed", to="fcache", msg="get feed (hit)", talk="Here's the feed.", say="It comes from the **feed cache**; the database is not needed."},
+  {from="viewer", to="cdn", msg="GET photos", talk="Images please.", say="Photos come from the **CDN**."},
+  {from="poster", to="store", msg="upload photo", talk="Here's my photo.", say="A poster uploads; the photo lands safely in **photo storage**."},
+  {from="poster", to="gw", msg="create post", talk="Post it.", say="Now the post itself must be saved."},
+  {from="gw", to="post", msg="save post (db down)", talk="Can't save right now.", say="The **post service** cannot write. The app keeps the post queued and shows 'posting…'.", ask={q="Why is the photo not lost even though the post failed?", options=["It was uploaded to storage first; only the small post record is retried", "The CDN keeps it", "It is lost"], answer=0, why="Separating the heavy upload from the small database write makes retries cheap and safe."}},
+  {from="post", to="db", msg="save post (retry)", talk="Saved.", say="A minute later the new primary is up and the app's retry succeeds.", up=["db"]},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a photo app. Most requests are phones loading photos, which the CDN serves from nearby. Some open the feed, and a few post new photos. Push the traffic, then switch the CDN off and watch photo storage."

@@ -130,6 +130,21 @@ step = [
   {from="recon", to="olap", msg="fix 3 differing rows", talk="Three minutes were off. Fixing them.", say="Rows that differ from the streaming count are corrected, and the differences are logged so engineers can find the cause.", data={olap="3 rows corrected"}},
 ]
 
+[[sim]]
+id = "outage"
+title = "The aggregator crashes"
+intro = "The stream aggregator that turns raw clicks into per-minute counts crashes during a busy hour. Users keep clicking ads. Are clicks lost, or counted twice when it restarts?"
+outro = "Clicks waited in the stream and the aggregator resumed from its last checkpoint, where its counts and its place in the stream were saved together. Every click was counted once; the dashboard was just a few minutes behind."
+data = {agg = "checkpoint at 10:41:00", olap = "up to 10:41"}
+step = [
+  {from="agg", to="agg", msg="crash", talk="…", say="The **stream aggregator** stops.", down=["agg"]},
+  {from="browser", to="click", msg="click ad 55", talk="Click!", say="Users keep clicking. The **click service** still records each click and redirects at once."},
+  {from="click", to="stream", msg="append click", talk="Another click.", say="Clicks pile up safely in the **click stream**.", data={olap = "up to 10:41 (falling behind)"}},
+  {from="stream", to="agg", msg="resume from 10:41:00 checkpoint", talk="Start again from your last checkpoint.", say="A new aggregator restores the counts saved in its last checkpoint and re-reads the stream from the position saved with them.", up=["agg"], ask={q="The crashed aggregator had counted some clicks after its checkpoint. Are they counted twice now?", options=["No: the counts and the stream position were saved together, so it restarts as if those clicks were never seen", "Yes", "They are lost"], answer=0, why="Saving state and position in one checkpoint is what lets stream processors count each event once after a crash."}},
+  {from="agg", to="olap", msg="minutes 10:41 … 10:52", talk="Catching up.", say="It works through the backlog and writes the missing minutes.", data={olap = "up to 10:52"}},
+  {from="dash", to="olap", msg="clicks today", talk="How many clicks today?", say="The advertiser's dashboard is correct again; the nightly reconcile job will confirm it against the archive."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run ad click tracking. Each click is redirected at once and its event flows through the click stream to an aggregator that counts clicks per ad per minute. Advertisers query the analytics database. Push the clicks up and see where it strains."

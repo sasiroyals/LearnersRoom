@@ -115,6 +115,23 @@ step = [
   {from="lb", to="ana", msg="ben @48", talk="Ana, Ben's cursor is here.", say="Ana sees a little `Ben` tag at that spot.", data={ana="Ben's cursor @48"}},
 ]
 
+[[sim]]
+id = "crash"
+title = "The document server crashes"
+intro = "The server holding a busy document in memory dies while Ana is typing. Her last few keystrokes have not been confirmed. What happens to them?"
+outro = "Nothing was lost. A new server rebuilt the document from the last snapshot plus the operation log, and Ana's editor resent its unconfirmed operations, which were applied on top."
+data = {doc = "doc 9 at version 412", ana = "pending: 3 operations"}
+step = [
+  {from="doc", to="doc", msg="crash", talk="…", say="The **document server** for doc 9 stops. Its in-memory copy is gone.", down=["doc"]},
+  {from="ana", to="ana", msg="keep typing (buffer locally)", talk="I'll keep these until the server confirms them.", say="Ana's editor keeps showing her text and holds unconfirmed operations locally."},
+  {from="ana", to="lb", msg="reconnect doc 9 (I have version 412)", talk="I'm at version 412 with 3 pending changes.", say="The editor reconnects."},
+  {from="lb", to="doc", msg="doc 9 → new server", talk="Doc 9 now lives here.", say="The **load balancer** sends doc 9 to a healthy server.", up=["doc"]},
+  {from="doc", to="snap", msg="load snapshot v400", talk="Latest snapshot please.", say="The new server loads the latest **snapshot**."},
+  {from="doc", to="log", msg="replay ops 401-412", talk="And everything after it.", say="It replays the **operation log** from version 401 to 412, rebuilding the exact document.", data={doc = "doc 9 at version 412 (rebuilt)"}, ask={q="Why keep both snapshots and a log?", options=["Snapshots make loading fast; the log makes it exact up to the last saved operation", "To use more disk", "One is a backup of the other"], answer=0, why="Replaying a few operations on a recent snapshot is quick and loses nothing that was confirmed."}},
+  {from="lb", to="ana", msg="ready at 412", talk="Ready. Send your pending changes.", say="Ana's editor resends its three operations based on version 412."},
+  {from="doc", to="log", msg="append ops 413-415", talk="Saved.", say="They are applied and logged. Ana never noticed more than a brief 'reconnecting'.", data={ana = "pending: 0"}},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a collaborative editor like Google Docs. Every keystroke is an operation the document server orders and saves to the log; cursor moves go to the presence store; now and then a snapshot is saved. Push the typing up across many documents."
