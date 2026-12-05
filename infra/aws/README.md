@@ -66,6 +66,19 @@ When it turns green, the run's summary shows the live address, the same as **Sit
 * **Turn it all off:** CloudFormation → `learnersroom-hosting` → **Delete**. The bucket is kept on purpose so nothing
   is lost; empty and delete it in S3 afterwards if you want it gone.
 
+## Updating the stack after the template changes
+
+CloudFormation → `learnersroom-hosting` → **Update** (*Update stack → Make a direct update*) → **Replace existing template**
+→ **Upload a template file** → choose the new `learnersroom-hosting.yaml` → **Next** → leave the values as they are → **Next** →
+**Next** → tick the IAM box → **Submit**. Wait for **UPDATE_COMPLETE**.
+
+**"Not authorized to perform sts:AssumeRoleWithWebIdentity"** in the deploy means the role does not recognise the
+GitHub token. Repositories created after 15 July 2026 identify themselves as
+`repo:owner@ownerId/name@repoId:...` instead of `repo:owner/name:...`
+([GitHub changelog](https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens)).
+The template accepts both; if the repository is ever renamed or moved, update `GitHubRepository` and
+`GitHubRepositoryImmutable` (ids from `https://api.github.com/repos/<owner>/<name>`).
+
 ## What it costs
 
 Checked against AWS pricing in December 2026. CloudFront's always-free allowance is **1 TB of data and
