@@ -7,14 +7,14 @@ title = "Join overlapping bookings"
 level = "Medium"
 pattern = "Sort by start, then merge"
 story = "Each booking is [start, end]. Merge every group of overlapping bookings (touching counts: [1, 4] and [4, 5] overlap) and return the merged bookings sorted by start."
-why = "[1, 3] and [2, 6] overlap and become [1, 6]."
+why = "[2, 5] and [4, 7] overlap and become [2, 7]."
 rules = ["1 ≤ len(bookings) ≤ 10⁴", "0 ≤ start ≤ end ≤ 10⁴"]
 sig = "int[][] joinBookings(int[][] bookings)"
 tests = [
-  '[[[1, 3], [2, 6], [8, 10], [15, 18]]] -> [[1, 6], [8, 10], [15, 18]]',
-  '[[[1, 4], [4, 5]]] -> [[1, 5]]',
+  '[[[2, 5], [9, 12], [4, 7], [14, 15]]] -> [[2, 7], [9, 12], [14, 15]]',
+  '[[[3, 6], [6, 8]]] -> [[3, 8]]',
   '[[[5, 7]]] -> [[5, 7]]',
-  '[[[1, 4], [0, 4]]] -> [[0, 4]]',
+  '[[[2, 6], [0, 6]]] -> [[0, 6]]',
   '[[[1, 10], [2, 3], [4, 5]]] -> [[1, 10]]',
   '[[[6, 8], [1, 2], [2, 4], [9, 9]]] -> [[1, 4], [6, 8], [9, 9]]',
 ]
@@ -79,12 +79,12 @@ title = "Add a booking to the calendar"
 level = "Medium"
 pattern = "Three phases: before, overlapping, after"
 story = "The calendar's bookings are sorted by start and do not overlap. Insert a new booking, merging it with any it overlaps (touching counts), and return the new calendar."
-why = "[4, 8] overlaps [3, 5], [6, 7] and [8, 10]; together they become [3, 10]."
+why = "[5, 12] overlaps [4, 6], [8, 9] and [11, 14]; together they become [4, 14]."
 rules = ["0 ≤ len(bookings) ≤ 10⁴", "bookings is sorted and non-overlapping"]
 sig = "int[][] addABooking(int[][] bookings, int[] add)"
 tests = [
-  '[[[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]], [4, 8]] -> [[1, 2], [3, 10], [12, 16]]',
-  '[[[1, 3], [6, 9]], [2, 5]] -> [[1, 5], [6, 9]]',
+  '[[[1, 3], [4, 6], [8, 9], [11, 14], [16, 20]], [5, 12]] -> [[1, 3], [4, 14], [16, 20]]',
+  '[[[2, 4], [7, 10]], [3, 6]] -> [[2, 6], [7, 10]]',
   '[[], [5, 7]] -> [[5, 7]]',
   '[[[1, 5]], [6, 8]] -> [[1, 5], [6, 8]]',
   '[[[3, 5]], [1, 2]] -> [[1, 2], [3, 5]]',
@@ -146,15 +146,15 @@ title = "Fewest cancellations"
 level = "Medium"
 pattern = "Greedy: keep the one that ends first"
 story = "Meetings are [start, end). Two meetings clash if they overlap; [1, 2) and [2, 3) do not. Return the fewest meetings to cancel so that none of the rest clash."
-why = "Cancel [1, 3); then [1, 2), [2, 3), [3, 4) fit."
+why = "Cancel [1, 4) and [5, 8); then [0, 3), [3, 5), [6, 7) fit."
 rules = ["1 ≤ len(meetings) ≤ 10⁵", "start < end"]
 sig = "int fewestCancellations(int[][] meetings)"
 tests = [
-  '[[[1, 2], [2, 3], [3, 4], [1, 3]]] -> 1',
-  '[[[1, 2], [1, 2], [1, 2]]] -> 2',
-  '[[[1, 2], [2, 3]]] -> 0',
+  '[[[0, 3], [3, 5], [1, 4], [5, 8], [6, 7]]] -> 2',
+  '[[[2, 4], [2, 4], [2, 4], [2, 4]]] -> 3',
+  '[[[4, 6], [6, 9]]] -> 0',
   '[[[0, 10], [1, 2], [3, 4], [5, 6]]] -> 1',
-  '[[[1, 100], [11, 22], [1, 11], [2, 12]]] -> 2',
+  '[[[1, 50], [10, 20], [1, 10], [3, 12]]] -> 2',
 ]
 hints = ["Turn it around: keep as many meetings as possible.", "Among meetings you could keep next, the one that ends first leaves the most room.", "Sort by end and keep a meeting whenever it starts at or after the last kept end."]
 natural = "Try every subset of meetings: exponential."
@@ -207,12 +207,12 @@ title = "How many rooms?"
 level = "Medium"
 pattern = "Sweep over sorted starts and ends"
 story = "Meetings are [start, end); a room is free again at the moment a meeting ends. Return the fewest rooms that fit all meetings."
-why = "[0, 30) overlaps both others, but [5, 10) and [15, 20) do not overlap each other: 2 rooms."
+why = "[1, 12) overlaps [3, 6) and [8, 14), but those two do not overlap each other, and [13, 15) starts after [1, 12) ends: 2 rooms."
 rules = ["1 ≤ len(meetings) ≤ 10⁴", "0 ≤ start < end ≤ 10⁶"]
 sig = "int roomsNeeded(int[][] meetings)"
 tests = [
-  '[[[0, 30], [5, 10], [15, 20]]] -> 2',
-  '[[[7, 10], [2, 4]]] -> 1',
+  '[[[1, 12], [3, 6], [8, 14], [13, 15]]] -> 2',
+  '[[[9, 11], [1, 3]]] -> 1',
   '[[[1, 5], [5, 10]]] -> 1',
   '[[[1, 5], [2, 6], [3, 7]]] -> 3',
   '[[[1, 2], [1, 2], [2, 3], [2, 3]]] -> 2',
@@ -278,12 +278,12 @@ title = "Summarise the runs"
 level = "Easy"
 pattern = "Scan for breaks"
 story = "The numbers are sorted and have no repeats. Describe them as runs of consecutive numbers: \"a->b\" for a run from a to b, and just \"a\" for a single number."
-why = "0, 1, 2 is a run; 4, 5 is a run; 7 is alone."
+why = "1, 2, 3 is a run; 5 is alone; 8, 9, 10 is a run; 12 is alone."
 rules = ["0 ≤ len(nums) ≤ 20", "Sorted ascending, no repeats"]
 sig = "List<String> summariseRuns(int[] nums)"
 tests = [
-  '[[0, 1, 2, 4, 5, 7]] -> ["0->2", "4->5", "7"]',
-  '[[0, 2, 3, 4, 6, 8, 9]] -> ["0", "2->4", "6", "8->9"]',
+  '[[1, 2, 3, 5, 8, 9, 10, 12]] -> ["1->3", "5", "8->10", "12"]',
+  '[[-2, 0, 1, 2, 6]] -> ["-2", "0->2", "6"]',
   '[[]] -> []',
   '[[-1]] -> ["-1"]',
   '[[1, 3, 5]] -> ["1", "3", "5"]',

@@ -9,12 +9,12 @@ pattern = "Three pointers"
 lesson = "linked-list"
 sim = "linked-list"
 story = "Reverse a singly linked list and return its new head."
-why = "1 → 2 → 3 becomes 3 → 2 → 1."
+why = "6 → 2 → 9 → 4 → 1 becomes 1 → 4 → 9 → 2 → 6."
 rules = ["0 ≤ length ≤ 5000"]
 sig = "ListNode flipTheChain(ListNode head)"
 tests = [
-  '[[1, 2, 3, 4, 5]] -> [5, 4, 3, 2, 1]',
-  '[[1, 2]] -> [2, 1]',
+  '[[6, 2, 9, 4, 1]] -> [1, 4, 9, 2, 6]',
+  '[[3, 8]] -> [8, 3]',
   '[[]] -> []',
   '[[7]] -> [7]',
   '[[1, 1, 2]] -> [2, 1, 1]',
@@ -72,12 +72,12 @@ level = "Easy"
 pattern = "Dummy head and a tail pointer"
 lesson = "merge-sort"
 story = "Two linked lists are sorted ascending. Merge them into one sorted list by relinking their nodes, and return its head."
-why = "Take the smaller front node each time: 1, 1, 2, 3, 4, 4."
+why = "Take the smaller front node each time: 1, 2, 5, 5, 8, 9."
 rules = ["0 ≤ each length ≤ 50"]
 sig = "ListNode zipSortedChains(ListNode a, ListNode b)"
 tests = [
-  '[[1, 2, 4], [1, 3, 4]] -> [1, 1, 2, 3, 4, 4]',
-  '[[], [0]] -> [0]',
+  '[[2, 5, 8], [1, 5, 9]] -> [1, 2, 5, 5, 8, 9]',
+  '[[], [4]] -> [4]',
   '[[], []] -> []',
   '[[5], [1, 2, 3]] -> [1, 2, 3, 5]',
   '[[1, 5, 9], [2, 6]] -> [1, 2, 5, 6, 9]',
@@ -142,13 +142,13 @@ title = "The middle link"
 level = "Easy"
 pattern = "Slow and fast pointers"
 lesson = "linked-list"
-story = "Return the middle node of the list (the judge shows the list from that node on). With two middle nodes, return the second."
-why = "The list has 6 nodes; the middles are 3 and 4, so return 4."
+story = "Find the node halfway along the chain and return it (the judge shows the chain from that node on). If the length is even there are two halfway nodes: return the later one."
+why = "5 nodes, so the middle is the 3rd, 9. Example 2 has 6 nodes and two middles, 6 and 8; return the second, 8."
 rules = ["1 ≤ length ≤ 100"]
 sig = "ListNode middleLink(ListNode head)"
 tests = [
-  '[[1, 2, 3, 4, 5]] -> [3, 4, 5]',
-  '[[1, 2, 3, 4, 5, 6]] -> [4, 5, 6]',
+  '[[3, 6, 9, 12, 15]] -> [9, 12, 15]',
+  '[[2, 4, 6, 8, 10, 12]] -> [8, 10, 12]',
   '[[1]] -> [1]',
   '[[1, 2]] -> [2]',
   '[[9, 8, 7]] -> [8, 7]',
@@ -203,13 +203,13 @@ level = "Medium"
 pattern = "Two pointers k apart"
 lesson = "linked-list"
 story = "Remove the k-th node counted from the end of the list (k = 1 is the last node) and return the head, in one pass."
-why = "The 2nd from the end of 1 → 2 → 3 → 4 → 5 is 4."
+why = "The 2nd from the end of 10 → 20 → 30 → 40 → 50 → 60 is 50."
 rules = ["1 ≤ length ≤ 30", "1 ≤ k ≤ length"]
 sig = "ListNode dropKthFromEnd(ListNode head, int k)"
 tests = [
-  '[[1, 2, 3, 4, 5], 2] -> [1, 2, 3, 5]',
-  '[[1], 1] -> []',
-  '[[1, 2], 1] -> [1]',
+  '[[10, 20, 30, 40, 50, 60], 2] -> [10, 20, 30, 40, 60]',
+  '[[5], 1] -> []',
+  '[[7, 8], 1] -> [7]',
   '[[1, 2], 2] -> [2]',
   '[[1, 2, 3], 3] -> [2, 3]',
 ]
@@ -268,12 +268,12 @@ level = "Easy"
 pattern = "Skip equal neighbours"
 lesson = "linked-list"
 story = "The list is sorted. Remove repeated values so each value appears once, and return the head."
-why = "The repeated 1 and 3 are dropped."
+why = "The repeated 2 and the extra 7s are dropped."
 rules = ["0 ≤ length ≤ 300", "Sorted ascending"]
 sig = "ListNode dedupeSortedChain(ListNode head)"
 tests = [
-  '[[1, 1, 2, 3, 3]] -> [1, 2, 3]',
-  '[[1, 1, 1]] -> [1]',
+  '[[2, 2, 4, 7, 7, 7]] -> [2, 4, 7]',
+  '[[6, 6, 6]] -> [6]',
   '[[]] -> []',
   '[[1, 2, 3]] -> [1, 2, 3]',
   '[[-1, 0, 0, 0, 4, 4]] -> [-1, 0, 4]',
@@ -332,13 +332,13 @@ level = "Medium"
 pattern = "Carry while walking both lists"
 lesson = "linked-list"
 story = "Two non-negative numbers are stored as linked lists of digits with the ones digit first. Return their sum in the same form."
-why = "342 + 465 = 807, stored as 7 → 0 → 8."
+why = "216 + 537 = 753, stored as 3 → 5 → 7."
 rules = ["1 ≤ each length ≤ 100", "No leading zeros except the number 0"]
 sig = "ListNode addDigitChains(ListNode a, ListNode b)"
 tests = [
-  '[[2, 4, 3], [5, 6, 4]] -> [7, 0, 8]',
+  '[[6, 1, 2], [7, 3, 5]] -> [3, 5, 7]',
   '[[0], [0]] -> [0]',
-  '[[9, 9, 9, 9], [9, 9]] -> [8, 9, 0, 0, 1]',
+  '[[9, 9, 9], [9]] -> [8, 0, 0, 1]',
   '[[1], [9, 9]] -> [0, 0, 1]',
   '[[5], [5]] -> [0, 1]',
 ]
@@ -411,12 +411,12 @@ level = "Medium"
 pattern = "Middle, reverse, merge"
 lesson = "linked-list"
 story = "Reorder the list L0 → L1 → … → Ln into L0 → Ln → L1 → Ln−1 → L2 → … by relinking nodes in place. The judge reads the list from the original head."
-why = "1 2 3 4 becomes 1 4 2 3."
+why = "10 20 30 40 50 60 becomes 10 60 20 50 30 40."
 rules = ["1 ≤ length ≤ 5 × 10⁴", "Change the links in place; the function returns nothing"]
 sig = "void weaveEnds(ListNode head)"
 tests = [
-  '[[1, 2, 3, 4]] -> [1, 4, 2, 3]',
-  '[[1, 2, 3, 4, 5]] -> [1, 5, 2, 4, 3]',
+  '[[10, 20, 30, 40, 50, 60]] -> [10, 60, 20, 50, 30, 40]',
+  '[[5, 6, 7, 8, 9]] -> [5, 9, 6, 8, 7]',
   '[[1]] -> [1]',
   '[[1, 2]] -> [1, 2]',
   '[[1, 2, 3]] -> [1, 3, 2]',
@@ -491,13 +491,13 @@ title = "Rotate the chain"
 level = "Medium"
 pattern = "Close into a ring, then cut"
 lesson = "linked-list"
-story = "Rotate the list to the right by k places: the last k nodes move to the front, in order. k may be larger than the length."
-why = "Rotating by 2 brings 4 and 5 to the front."
+story = "Move the last k nodes to the front of the chain, keeping their order (a right rotation by k). k may be larger than the length."
+why = "Rotating by 2 brings 11 and 12 to the front."
 rules = ["0 ≤ length ≤ 500", "0 ≤ k ≤ 2 × 10⁹"]
 sig = "ListNode turnTheChain(ListNode head, int k)"
 tests = [
-  '[[1, 2, 3, 4, 5], 2] -> [4, 5, 1, 2, 3]',
-  '[[0, 1, 2], 4] -> [2, 0, 1]',
+  '[[7, 8, 9, 10, 11, 12], 2] -> [11, 12, 7, 8, 9, 10]',
+  '[[3, 4, 5], 4] -> [5, 3, 4]',
   '[[], 3] -> []',
   '[[1], 99] -> [1]',
   '[[1, 2], 2] -> [1, 2]',
@@ -573,12 +573,12 @@ level = "Medium"
 pattern = "Two dummy lists"
 lesson = "linked-list"
 story = "Rearrange the list so every node with a value less than x comes before every node with a value of x or more. Keep the original order inside each of the two groups."
-why = "Less than 3: 1, 2, 2. The rest: 4, 3, 5."
+why = "Less than 5: 3, 1, 2. The rest: 7, 8, 6."
 rules = ["0 ≤ length ≤ 200"]
 sig = "ListNode splitAroundX(ListNode head, int x)"
 tests = [
-  '[[1, 4, 3, 2, 5, 2], 3] -> [1, 2, 2, 4, 3, 5]',
-  '[[2, 1], 2] -> [1, 2]',
+  '[[3, 7, 1, 8, 2, 6], 5] -> [3, 1, 2, 7, 8, 6]',
+  '[[4, 2], 4] -> [2, 4]',
   '[[], 0] -> []',
   '[[5, 6, 7], 1] -> [5, 6, 7]',
   '[[1, 2, 3], 10] -> [1, 2, 3]',
@@ -647,13 +647,13 @@ title = "Flip a section of the chain"
 level = "Medium"
 pattern = "Reverse in place between two positions"
 lesson = "linked-list"
-story = "Reverse the nodes from position left to position right (counting from 1), in one pass, and return the head."
-why = "Positions 2 to 4 hold 2, 3, 4, which become 4, 3, 2."
+story = "Reverse only the section of the chain between positions left and right (counting from 1, both included), in one pass, and return the head."
+why = "Positions 2 to 5 hold 8, 7, 6, 5, which become 5, 6, 7, 8."
 rules = ["1 ≤ length ≤ 500", "1 ≤ left ≤ right ≤ length"]
 sig = "ListNode flipASection(ListNode head, int left, int right)"
 tests = [
-  '[[1, 2, 3, 4, 5], 2, 4] -> [1, 4, 3, 2, 5]',
-  '[[5], 1, 1] -> [5]',
+  '[[9, 8, 7, 6, 5, 4], 2, 5] -> [9, 5, 6, 7, 8, 4]',
+  '[[3], 1, 1] -> [3]',
   '[[1, 2, 3], 1, 3] -> [3, 2, 1]',
   '[[1, 2, 3], 1, 2] -> [2, 1, 3]',
   '[[1, 2, 3, 4], 3, 4] -> [1, 2, 4, 3]',
@@ -724,12 +724,12 @@ kind = "design"
 pattern = "Hash map plus doubly linked list"
 lesson = "linked-list"
 story = "Build a cache with a fixed capacity. get(key) returns the value or −1. put(key, value) adds or updates a key. Reading or writing a key makes it the most recently used. When a put would go over capacity, first remove the least recently used key. Both operations must be O(1)."
-why = "After get(1), key 2 is the least recently used, so putting 3 removes 2."
+why = "After get(1), key 2 is the least recently used, so putting 4 removes 2."
 rules = ["1 ≤ capacity ≤ 3000", "Up to 2 × 10⁵ operations"]
 cls = "RecentCache"
 methods = ["RecentCache(int capacity)", "int get(int key)", "void put(int key, int value)"]
 tests = [
-  '[["RecentCache", "put", "put", "get", "put", "get", "put", "get", "get", "get"], [[2], [1, 1], [2, 2], [1], [3, 3], [2], [4, 4], [1], [3], [4]]] -> [null, null, null, 1, null, -1, null, -1, 3, 4]',
+  '[["RecentCache", "put", "put", "put", "get", "put", "get", "get", "get"], [[3], [1, 10], [2, 20], [3, 30], [1], [4, 40], [2], [1], [4]]] -> [null, null, null, null, 10, null, -1, 10, 40]',
   '[["RecentCache", "put", "get", "put", "get", "get"], [[1], [2, 1], [2], [3, 2], [2], [3]]] -> [null, null, 1, null, -1, 2]',
   '[["RecentCache", "get"], [[1], [5]]] -> [null, -1]',
   '[["RecentCache", "put", "put", "put", "get"], [[2], [1, 1], [1, 9], [2, 2], [1]]] -> [null, null, null, null, 9]',

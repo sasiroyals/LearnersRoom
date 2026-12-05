@@ -7,12 +7,12 @@ title = "Reach the last stone"
 level = "Medium"
 pattern = "Greedy farthest reach"
 story = "You stand on the first stone. stones[i] is the longest jump you can make from stone i (any shorter jump is fine too). Can you reach the last stone?"
-why = "Jump 1 to stone 1, then 3 to the last stone."
+why = "Jump 2 to stone 2, then 2 to the last stone."
 rules = ["1 ≤ len(stones) ≤ 10⁴", "0 ≤ stones[i] ≤ 10⁵"]
 sig = "boolean steppingStones(int[] stones)"
 tests = [
-  '[[2, 3, 1, 1, 4]] -> true',
-  '[[3, 2, 1, 0, 4]] -> false',
+  '[[3, 1, 2, 0, 4]] -> true',
+  '[[2, 1, 0, 3]] -> false',
   '[[0]] -> true',
   '[[0, 1]] -> false',
   '[[1, 0, 1, 0]] -> false',
@@ -69,12 +69,12 @@ title = "Fewest hops to the end"
 level = "Medium"
 pattern = "Greedy by ranges (implicit BFS)"
 story = "As in 'Reach the last stone', stones[i] is your longest jump from stone i. The last stone can always be reached. Return the fewest jumps needed."
-why = "Jump to stone 1 (1 jump), then to the last stone (2 jumps)."
+why = "Jump 3 to stone 3 (1 jump), then 2 to the last stone (2 jumps)."
 rules = ["1 ≤ len(stones) ≤ 10⁴", "The end is always reachable"]
 sig = "int fewestHops(int[] stones)"
 tests = [
-  '[[2, 3, 1, 1, 4]] -> 2',
-  '[[2, 3, 0, 1, 4]] -> 2',
+  '[[3, 1, 1, 2, 1, 5]] -> 2',
+  '[[1, 4, 1, 0, 2, 1]] -> 2',
   '[[0]] -> 0',
   '[[1, 1, 1, 1]] -> 3',
   '[[4, 1, 1, 1, 1]] -> 1',
@@ -130,12 +130,12 @@ title = "Round the fuel loop"
 level = "Medium"
 pattern = "Greedy restart point"
 story = "Stations stand on a circular road. At station i you can take fuel[i] litres, and driving on to station i + 1 burns cost[i] litres. Your tank starts empty. Return the index of the station where you can start and drive all the way round once, or −1 if there is none. The answer is unique when it exists."
-why = "Starting at station 3 the tank never goes below zero on the whole loop."
+why = "Starting at station 2 the tank never goes below zero on the whole loop."
 rules = ["1 ≤ n ≤ 10⁵", "0 ≤ fuel[i], cost[i] ≤ 10⁴"]
 sig = "int fuelLoop(int[] fuel, int[] cost)"
 tests = [
-  '[[1, 2, 3, 4, 5], [3, 4, 5, 1, 2]] -> 3',
-  '[[2, 3, 4], [3, 4, 3]] -> -1',
+  '[[3, 1, 4, 2, 5], [4, 2, 2, 4, 2]] -> 2',
+  '[[1, 3, 2], [2, 3, 3]] -> -1',
   '[[5], [4]] -> 0',
   '[[3, 1, 1], [1, 2, 2]] -> 0',
   '[[1, 1, 3], [2, 2, 1]] -> 2',
@@ -198,12 +198,12 @@ title = "Fair stickers"
 level = "Hard"
 pattern = "Two greedy passes"
 story = "Children stand in a row with scores. Give each child at least one sticker, and any child with a higher score than a neighbour must get more stickers than that neighbour. Return the fewest stickers in total."
-why = "Give 2, 1, 2: the middle child scored lowest and each outer child beats a neighbour."
+why = "Give 1, 3, 2, 1, 2: each child with a higher score than a neighbour has more stickers."
 rules = ["1 ≤ n ≤ 2 × 10⁴", "0 ≤ score ≤ 2 × 10⁴"]
 sig = "int fairStickers(int[] scores)"
 tests = [
-  '[[1, 0, 2]] -> 5',
-  '[[1, 2, 2]] -> 4',
+  '[[2, 4, 3, 1, 5]] -> 9',
+  '[[3, 3, 1]] -> 4',
   '[[5]] -> 1',
   '[[1, 2, 3, 4]] -> 10',
   '[[4, 3, 2, 1]] -> 10',
@@ -269,7 +269,7 @@ title = "Cut into letter blocks"
 level = "Medium"
 pattern = "Greedy cut at the last occurrence"
 lesson = "freq-count"
-story = "Cut the text into as many pieces as possible so that each letter appears in at most one piece. Return the length of each piece, in order."
+story = "Cut the text into consecutive blocks so that no letter shows up in two different blocks, making as many blocks as you can. Return the block lengths from left to right."
 why = "\"abab\" holds every a and b, \"cc\" every c, \"d\" the d."
 rules = ["1 ≤ len(text) ≤ 500", "Lowercase letters"]
 sig = "List<Integer> letterBlocks(String text)"
@@ -278,7 +278,7 @@ tests = [
   '["abc"] -> [1, 1, 1]',
   '["aaaa"] -> [4]',
   '["abca"] -> [4]',
-  '["eccbbbbdec"] -> [10]',
+  '["xyzzyxq"] -> [6, 1]',
   '["abacdcxyx"] -> [3, 3, 3]',
 ]
 hints = ["A piece that contains a letter must reach that letter's last appearance.", "Record the last index of every letter first.", "Walk the text, stretching the current piece's end to the last index of each letter you meet; when you reach that end, cut."]

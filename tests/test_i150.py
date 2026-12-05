@@ -145,10 +145,10 @@ def test_every_reference_solution_can_be_watched(p):
 
 def test_trace_shows_what_changed():
     p = next(x for x in PROBLEMS if x["id"] == "pair-for-target")
-    r = i150.harness.trace(p["py"], i150.spec(p), [[2, 7, 11, 15], 9], [0, 1])
+    r = i150.harness.trace(p["py"], i150.spec(p), [[8, 3, 12, 5], 17], [2, 3])
     seen = [{k: v for k, v in s["v"]["seen"].items() if k != "id"} for s in r["steps"] if "seen" in s["v"]]
-    assert {"_": "dict", "n": 1, "v": [[2, 0]]} in seen
-    assert r["steps"][-1]["e"] == "return" and r["steps"][-1]["r"] == {"_": "list", "n": 2, "v": [0, 1]}
+    assert {"_": "dict", "n": 1, "v": [[8, 0]]} in seen
+    assert r["steps"][-1]["e"] == "return" and r["steps"][-1]["r"] == {"_": "list", "n": 2, "v": [2, 3]}
 
 
 def test_trace_draws_linked_lists_and_trees_by_node():
