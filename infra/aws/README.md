@@ -59,12 +59,28 @@ When it turns green, the run's summary shows the live address, the same as **Sit
 * **Progress does not jump between addresses.** Accounts are browser-only today, so progress saved on
   `sasiroyals.github.io` is not visible on the CloudFront address (browsers keep each address separate).
   Use **Save progress file** on the old address and **Load progress file** on the new one.
-* **Your own domain** (for example `learnersroom.com`) is a later, separate step: it needs a certificate in us-east-1
-  and a DNS record. Not part of Phase 0.
 * **Roll back a bad deploy:** revert the commit on `main`; the deploy runs again. The bucket also keeps old file
   versions for 30 days.
 * **Turn it all off:** CloudFormation → `learnersroom-hosting` → **Delete**. The bucket is kept on purpose so nothing
   is lost; empty and delete it in S3 afterwards if you want it gone.
+
+## Your own domain (learners-room.com)
+
+**A. Buy it (you pay AWS directly; about $16 a year for .com).**
+1. AWS search bar → **Route 53** → left menu **Registered domains** → **Register domains**.
+2. Search `learners-room.com` → **Select** → **Proceed to checkout**. Duration 1 year; leave **Auto-renew** on → **Next**.
+3. Fill in the contact details. Keep **Privacy protection** on (hides your address from the public lookup) → **Next** → accept the terms → **Submit**.
+4. AWS emails a link to confirm your email address; click it, or the domain is suspended after 15 days.
+5. Wait for **Requests** to say *Successful* (usually 15 minutes, sometimes a few hours). Route 53 creates a **Hosted zone**
+   for the domain by itself ($0.50 a month).
+
+**B. Point it at the site.**
+1. Route 53 → **Hosted zones** → `learners-room.com` → copy the **Hosted zone ID** (starts with `Z`).
+2. CloudFormation → `learnersroom-hosting` → **Update** → **Use existing template** (or upload the newest file if the template changed) → **Next**.
+3. Set **DomainName** = `learners-room.com` and **HostedZoneId** = the ID → **Next** → **Next** → tick the IAM box → **Submit**.
+4. This takes 5–30 minutes: AWS issues a free HTTPS certificate for `learners-room.com` and `www.learners-room.com`,
+   attaches both names to CloudFront, and adds the DNS records. `www.` always forwards to `learners-room.com`.
+5. When it says **UPDATE_COMPLETE**, open <https://learners-room.com>. The cloudfront.net address keeps working too.
 
 ## Updating the stack after the template changes
 
@@ -91,6 +107,9 @@ Checked against AWS pricing in December 2026. CloudFront's always-free allowance
 | CloudWatch alarm | first 10 alarms free | 1 alarm: $0 |
 | SNS email | first 1,000 emails free | $0 |
 | AWS Budgets | first 2 budgets free | 1 budget: $0 |
+| Domain (only if added) | `.com` about $16 a year at Route 53 | paid once a year |
+| Route 53 hosted zone (only with a domain) | $0.50 a month; lookups that point at CloudFront are free | $0.50 |
+| HTTPS certificate (ACM) | free for CloudFront | $0 |
 | CloudFront refresh (invalidation) | first 1,000 paths a month free | 1 path (`/*`) per deploy: $0 |
 
 **Expected bill: $0 a month at today's traffic**, and a few cents at most. The budget alert emails you if the month
