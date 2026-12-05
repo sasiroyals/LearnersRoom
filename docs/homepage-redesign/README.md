@@ -15,7 +15,7 @@ and the idea of a workflow canvas. Its branding, layout, copy and colors were no
 | System Design | 32 problems, each with a hop-by-hop simulation, a "Run it yourself" playground and an interview walkthrough | Interview practice you can watch and break | `12-design.js`, `13-play.js`, `content/design` | Workflow canvas System Design tab replays the real URL shortener scenario with its ms times; Feature 03 lists real problems |
 | Course map and trophies | 30 Python topics in 4 levels with progress; Java in preview | You can see where you are | `03-outline-nav.js`, `09-home.js` | "From your first variable to design patterns", with a Python / Java preview switch |
 | Books | Each course follows named classic texts | You can read along | `09-home.js` | Trust section |
-| Accounts | Log in and sign up (Firebase when configured, browser-only otherwise) | Keep trophies | `10-auth.js` | Navigation, final call to action, footer |
+| Accounts | Continue with Google (Cognito) when configured, browser-only otherwise | Keep trophies | `10-auth.js` | Navigation, final call to action, footer |
 | Day and dark mode | Toggle remembered in `lr.theme` | Comfort | `11-boot.js` | Unchanged, works on every section |
 
 No feature, statistic, testimonial, logo or integration was invented. Every number on the page is counted from the content at run time.

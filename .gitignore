@@ -1,3 +1,6 @@
 node_modules/
 __pycache__/
 .pytest_cache/
+infra/cdk/cdk.out/
+infra/cdk/cdk.context.json
+infra/cdk/.venv/

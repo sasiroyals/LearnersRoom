@@ -1,0 +1,10 @@
+{
+  "app": "python3 app.py",
+  "context": {
+    "domain": "learners-room.com",
+    "authSubdomain": "auth",
+    "googleSecretName": "learnersroom/google-oauth",
+    "deployRoleName": "learnersroom-github-deploy",
+    "alertTopicName": "learnersroom-alerts"
+  }
+}

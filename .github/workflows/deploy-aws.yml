@@ -67,6 +67,30 @@ jobs:
           aws s3 cp index.html "s3://$BUCKET/index.html" \
             --content-type "text/html; charset=utf-8" --cache-control "no-cache"
 
+      - name: publish the account settings (Sign in with Google)
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+        run: |
+          set -uo pipefail
+          # The learnersroom-accounts stack (infra/cdk) lets this role read its outputs. Until that stack exists
+          # the call is refused, the site has no /config/accounts.json, and accounts stay browser-only.
+          if cfg=$(aws cloudformation describe-stacks --stack-name learnersroom-accounts \
+                     --query "Stacks[0].Outputs[?OutputKey=='SiteConfig'].OutputValue" --output text 2>err.txt); then
+            set -e
+            echo "$cfg" | python3 -c "import json,sys; c=json.load(sys.stdin); assert all(c.get(k) for k in ('site','authDomain','clientId','api')), c"
+            echo "$cfg" > accounts.json
+            aws s3 cp accounts.json "s3://$BUCKET/config/accounts.json" \
+              --content-type "application/json" --cache-control "no-cache"
+            echo "Sign in with Google: on ($cfg)" >> "$GITHUB_STEP_SUMMARY"
+          elif grep -qE "AccessDenied|does not exist" err.txt; then
+            set -e
+            cat err.txt
+            aws s3 rm "s3://$BUCKET/config/accounts.json"
+            echo "Sign in with Google: off (no learnersroom-accounts stack yet)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            cat err.txt; exit 1
+          fi
+
       - name: refresh CloudFront
         env:
           DIST: ${{ steps.stack.outputs.dist }}

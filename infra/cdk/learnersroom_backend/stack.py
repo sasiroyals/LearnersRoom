@@ -1,0 +1,191 @@
+"""Learners Room accounts stack.
+
+  learner ──▶ learners-room.com ──"Continue with Google"──▶ auth.learners-room.com (Cognito) ──▶ Google
+                    │                                               │
+                    │◀──────────── back with a one-time code ───────┘   (authorization code + PKCE, no secret in the site)
+                    │
+                    └── Bearer token ──▶ API Gateway (checks the Cognito token) ──▶ Python Lambda ──▶ DynamoDB
+
+The Google client secret never appears in code, chat or CloudFormation parameters: it is read from the
+Secrets Manager secret named in cdk.json (googleSecretName) when CloudFormation creates the Google provider.
+"""
+from pathlib import Path
+
+import aws_cdk as cdk
+from aws_cdk import (
+    aws_apigatewayv2 as apigw,
+    aws_apigatewayv2_authorizers as authz,
+    aws_apigatewayv2_integrations as integ,
+    aws_certificatemanager as acm,
+    aws_cloudwatch as cw,
+    aws_cloudwatch_actions as cw_actions,
+    aws_cognito as cognito,
+    aws_dynamodb as ddb,
+    aws_iam as iam,
+    aws_lambda as lambda_,
+    aws_logs as logs,
+    aws_route53 as r53,
+    aws_route53_targets as r53t,
+    aws_sns as sns,
+)
+from constructs import Construct
+
+LAMBDA_DIR = Path(__file__).resolve().parent.parent / "lambda"
+
+
+class AccountsStack(cdk.Stack):
+    def __init__(self, scope: Construct, cid: str, **kw) -> None:
+        super().__init__(scope, cid, **kw)
+        ctx = self.node.try_get_context
+        domain = ctx("domain")
+        auth_domain = f"{ctx('authSubdomain')}.{domain}"
+        site = f"https://{domain}"
+
+        zone = r53.HostedZone.from_lookup(self, "Zone", domain_name=domain)
+        google = cdk.SecretValue.secrets_manager(ctx("googleSecretName"), json_field="client_secret")
+        google_id = cdk.SecretValue.secrets_manager(ctx("googleSecretName"), json_field="client_id").unsafe_unwrap()
+
+        # ---------- who the learners are ----------
+        presignup = lambda_.Function(
+            self, "PreSignUp",
+            runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+            handler="handler.handler",
+            code=lambda_.Code.from_asset(str(LAMBDA_DIR / "presignup")),
+            timeout=cdk.Duration.seconds(5),
+            log_group=logs.LogGroup(self, "PreSignUpLogs", retention=logs.RetentionDays.ONE_MONTH),
+            description="Refuses sign-ups that do not come through Continue with Google",
+        )
+        pool = cognito.UserPool(
+            self, "Learners",
+            user_pool_name="learnersroom-learners",
+            feature_plan=cognito.FeaturePlan.LITE,          # first 10,000 monthly users free
+            self_sign_up_enabled=True,                       # needed for Google sign-ups; PreSignUp refuses the rest
+            standard_attributes=cognito.StandardAttributes(
+                email=cognito.StandardAttribute(required=False, mutable=True),
+                fullname=cognito.StandardAttribute(required=False, mutable=True),
+                profile_picture=cognito.StandardAttribute(required=False, mutable=True),
+            ),
+            account_recovery=cognito.AccountRecovery.NONE,
+            lambda_triggers=cognito.UserPoolTriggers(pre_sign_up=presignup),
+            deletion_protection=True,
+            removal_policy=cdk.RemovalPolicy.RETAIN,
+        )
+        google_idp = cognito.UserPoolIdentityProviderGoogle(
+            self, "Google",
+            user_pool=pool,
+            client_id=google_id,
+            client_secret_value=google,
+            scopes=["openid", "email", "profile"],
+            attribute_mapping=cognito.AttributeMapping(
+                email=cognito.ProviderAttribute.GOOGLE_EMAIL,
+                email_verified=cognito.ProviderAttribute.other("email_verified"),
+                fullname=cognito.ProviderAttribute.GOOGLE_NAME,
+                profile_picture=cognito.ProviderAttribute.GOOGLE_PICTURE,
+            ),
+        )
+        client = pool.add_client(
+            "Site",
+            user_pool_client_name="learners-room-site",
+            generate_secret=False,                            # a public web page cannot keep a secret: PKCE instead
+            auth_flows=cognito.AuthFlow(user=False, user_password=False, user_srp=False, admin_user_password=False, custom=False),
+            o_auth=cognito.OAuthSettings(
+                flows=cognito.OAuthFlows(authorization_code_grant=True),
+                scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
+                callback_urls=[site + "/"],
+                logout_urls=[site + "/"],
+            ),
+            supported_identity_providers=[cognito.UserPoolClientIdentityProvider.GOOGLE],
+            access_token_validity=cdk.Duration.hours(1),
+            id_token_validity=cdk.Duration.hours(1),
+            refresh_token_validity=cdk.Duration.days(90),
+            enable_token_revocation=True,
+            prevent_user_existence_errors=True,
+        )
+        client.node.add_dependency(google_idp)
+
+        # auth.learners-room.com: Google's consent screen then names learners-room.com, not amazoncognito.com
+        cert = acm.Certificate(self, "AuthCert", domain_name=auth_domain, validation=acm.CertificateValidation.from_dns(zone))
+        pool_domain = pool.add_domain(
+            "Domain",
+            custom_domain=cognito.CustomDomainOptions(domain_name=auth_domain, certificate=cert),
+            managed_login_version=cognito.ManagedLoginVersion.CLASSIC_HOSTED_UI,
+        )
+        for rtype, cls in (("A", r53.ARecord), ("AAAA", r53.AaaaRecord)):
+            cls(self, f"Auth{rtype}", zone=zone, record_name=auth_domain,
+                target=r53.RecordTarget.from_alias(r53t.UserPoolDomainTarget(pool_domain)))
+
+        # ---------- what they have done ----------
+        table = ddb.Table(
+            self, "Learners Table",
+            partition_key=ddb.Attribute(name="pk", type=ddb.AttributeType.STRING),
+            sort_key=ddb.Attribute(name="sk", type=ddb.AttributeType.STRING),
+            billing_mode=ddb.BillingMode.PAY_PER_REQUEST,
+            point_in_time_recovery_specification=ddb.PointInTimeRecoverySpecification(point_in_time_recovery_enabled=True),
+            deletion_protection=True,
+            removal_policy=cdk.RemovalPolicy.RETAIN,
+        )
+        api_fn = lambda_.Function(
+            self, "Api",
+            runtime=lambda_.Runtime.PYTHON_3_13, architecture=lambda_.Architecture.ARM_64,
+            handler="handler.handler",
+            code=lambda_.Code.from_asset(str(LAMBDA_DIR / "api")),
+            memory_size=256,
+            timeout=cdk.Duration.seconds(10),
+            environment={"TABLE": table.table_name},
+            log_group=logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_MONTH),
+            description="Learners Room account API: /me and /progress",
+        )
+        table.grant(api_fn, "dynamodb:Query", "dynamodb:GetItem", "dynamodb:BatchWriteItem", "dynamodb:PutItem")
+
+        jwt = authz.HttpJwtAuthorizer(
+            "Cognito",
+            jwt_issuer=f"https://cognito-idp.{self.region}.amazonaws.com/{pool.user_pool_id}",
+            jwt_audience=[client.user_pool_client_id],
+        )
+        api = apigw.HttpApi(
+            self, "Http",
+            api_name="learnersroom-api",
+            create_default_stage=False,
+            cors_preflight=apigw.CorsPreflightOptions(
+                allow_origins=[site],
+                allow_methods=[apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.PUT],
+                allow_headers=["authorization", "content-type"],
+                max_age=cdk.Duration.minutes(10),
+            ),
+        )
+        apigw.HttpStage(
+            self, "Live", http_api=api, stage_name="$default", auto_deploy=True,
+            throttle=apigw.ThrottleSettings(rate_limit=50, burst_limit=100),   # caps cost if someone floods it
+        )
+        to_fn = integ.HttpLambdaIntegration("Fn", api_fn)
+        for method, path in ((apigw.HttpMethod.GET, "/v1/me"), (apigw.HttpMethod.GET, "/v1/progress"), (apigw.HttpMethod.PUT, "/v1/progress")):
+            api.add_routes(path=path, methods=[method], integration=to_fn, authorizer=jwt)
+
+        # ---------- someone is told when it breaks ----------
+        topic = sns.Topic.from_topic_arn(self, "Alerts", f"arn:aws:sns:{self.region}:{self.account}:{ctx('alertTopicName')}")
+        for name, metric in (
+            ("ApiErrors", api_fn.metric_errors(period=cdk.Duration.minutes(5))),
+            ("Api5xx", api.metric_server_error(period=cdk.Duration.minutes(5))),
+        ):
+            alarm = cw.Alarm(self, name, metric=metric, threshold=5, evaluation_periods=1,
+                             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
+                             alarm_description="Learners Room account API errors (sign-in or progress saving may be failing)")
+            alarm.add_alarm_action(cw_actions.SnsAction(topic))
+
+        # ---------- the site deploy reads these outputs and publishes /config/accounts.json ----------
+        deploy_role = iam.Role.from_role_name(self, "DeployRole", ctx("deployRoleName"))
+        iam.Policy(self, "DeployReadsAccounts", roles=[deploy_role], statements=[
+            iam.PolicyStatement(actions=["cloudformation:DescribeStacks"], resources=[self.stack_id]),
+        ])
+
+        config = cdk.Fn.to_json_string({
+            "site": site,
+            "authDomain": auth_domain,
+            "clientId": client.user_pool_client_id,
+            "api": api.api_endpoint,
+        })
+        cdk.CfnOutput(self, "SiteConfig", value=config, description="Published by the site deploy as /config/accounts.json")
+        cdk.CfnOutput(self, "GoogleRedirectURI", value=f"https://{auth_domain}/oauth2/idpresponse",
+                      description="Google Cloud > Clients > Authorized redirect URIs")
+        cdk.CfnOutput(self, "UserPoolId", value=pool.user_pool_id)
+        cdk.CfnOutput(self, "TableName", value=table.table_name)

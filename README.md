@@ -88,10 +88,12 @@ folder's README). Interview scorecards (`lr.coach.iv`) sync with the account lik
 
 ## Accounts
 
-Log in and sign up use Firebase when `src/config/firebase.json` holds the
-project's web config (it is public by design; Firestore rules keep each
-student's `users/{uid}` document private). Without that file the pages still
-work, but accounts are kept in the visitor's browser only.
+Learners sign in with Google through Amazon Cognito (authorization code flow with PKCE; the page holds no
+secret). Their progress is saved to a DynamoDB table through a small Python API, so it follows them to every
+device, and on the first sign-in on a device the browser's existing progress joins the account. The backend is a
+CDK app in `infra/cdk/`; setup steps are in `infra/aws/README.md`. The site turns Google accounts on when it
+finds `/config/accounts.json`, which the AWS deploy writes from the `learnersroom-accounts` stack. Without that
+file (GitHub Pages, a copy opened from disk) the older browser-only accounts are used.
 
 ## Practice problems
 

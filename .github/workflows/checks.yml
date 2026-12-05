@@ -19,6 +19,28 @@ jobs:
       - name: lesson files are well formed
         run: python -m pytest -q
 
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r infra/cdk/requirements-dev.txt
+      - name: account API and stack tests
+        working-directory: infra/cdk
+        run: python -m pytest -q tests
+      - name: the stack synthesizes
+        working-directory: infra/cdk
+        env:
+          CDK_DEFAULT_ACCOUNT: "123456789012"
+        run: |
+          echo '{"hosted-zone:account=123456789012:domainName=learners-room.com:region=us-east-1":{"Id":"/hostedzone/Z0123456789ABC","Name":"learners-room.com."}}' > cdk.context.json
+          npx -y aws-cdk@2 synth -q
+
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -26,6 +48,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install boto3 "moto[dynamodb]>=5"   # check_accounts.cjs runs the real progress Lambda locally
       - run: npm install
       - run: npx playwright install --with-deps chromium
       - name: every prediction is right and every lesson finishes
