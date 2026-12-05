@@ -6,7 +6,7 @@ minutes = 45
 experience = ["senior"]
 topics = ["Bulk write bursts", "Back-pressure", "Deduplication"]
 concepts = ["queues", "idempotency", "stream processing"]
-lessons = ["concept:stream-processing", "concept:idempotency", "concept:queues", "concept:bloom-filters"]
+lessons = ["problem:warehouse-tracking", "concept:stream-processing", "concept:idempotency", "concept:queues", "concept:bloom-filters"]
 brief = """A marketplace lets sellers add products in bulk: a seller uploads a file of 100,000 products and they are inserted one by one. Normally 20,000 requests a second arrive, nine in ten of them product inserts; the rest are sellers checking on their uploads. Big sellers upload at the same times, so bursts of 100,000 a second last half a minute. Products often arrive more than once (the same item from two feeds, or a retried upload) with no shared id to tell them apart, so each insert must be checked against what is already stored. The catalogue store must never be overwhelmed, and a burst must be finished within five minutes."""
 functional = [
   "Accept a product insert and acknowledge it.",

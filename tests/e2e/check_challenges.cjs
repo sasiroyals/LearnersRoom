@@ -187,12 +187,12 @@ const path = require('path');
   if (errPct < 99) bad.push('a lone load balancer answers requests in the free playground: ' + errPct);
 
   /* from a lesson: the final step of a problem lesson offers "Now build it yourself", which opens an empty canvas */
-  await page.evaluate(() => { location.hash = '#/system-design/flash-sale'; });
+  await page.evaluate(() => { location.hash = '#/system-design/inventory-hold'; });
   await page.waitForSelector('#sd-arch-chip');
   await page.click('#sd-arch-chip');
   await page.click('[data-artab="5"]');
   const cta = await page.$('#ar-body [data-chgo]');
-  if (!cta) bad.push('no "Now build it yourself" on the flash sale lesson');
+  if (!cta) bad.push('no "Now build it yourself" on the stock reservation lesson');
   else {
     await cta.click();
     await page.waitForSelector('#ch-run');
@@ -323,7 +323,7 @@ const path = require('path');
   if (!dp.same || dp.pool !== dp.all || dp.spread < 30) bad.push('daily pick not stable or not spread: ' + JSON.stringify(dp));
   /* plan with system design: today's fix is a task */
   await page.evaluate(() => { const X = window.LR_PLAN, T = X.pd.today(); X.plan = { role: 'job', topics: ['sd'], level: 'some', target: X.pd.add(T, 60), mins: 60, days: [0, 1, 2, 3, 4, 5, 6], rest: [], goals: ['interview'], start: T, tasks: [] }; X.build(X.plan); X.save(); });
-  const bt = await X(() => { const P = window.LR_PLAN.plan, t = P.tasks.filter(t => t.kind === 'build'); const fs = P.tasks.findIndex(t => t.kind === 'sd' && t.ref === 'flash-sale'), fb = P.tasks.findIndex(t => t.kind === 'build' && t.ref === 'flash-sale-build');
+  const bt = await X(() => { const P = window.LR_PLAN.plan, t = P.tasks.filter(t => t.kind === 'build'); const fs = P.tasks.findIndex(t => t.kind === 'sd' && t.ref === 'inventory-hold'), fb = P.tasks.findIndex(t => t.kind === 'build' && t.ref === 'flash-sale-build');
     return { n: t.length, passedQueued: t.some(x => window.LR_CH.progress(x.ref).solved), afterLesson: fs >= 0 && fb > fs }; });
   if (!bt.n || bt.passedQueued || !bt.afterLesson) bad.push('My Plan build challenges: ' + JSON.stringify(bt));
   await page.click('#build [data-chv="lib"]'); await page.waitForSelector('#ch-dgo');

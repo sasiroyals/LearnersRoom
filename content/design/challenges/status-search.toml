@@ -6,7 +6,7 @@ minutes = 50
 experience = ["senior", "staff"]
 topics = ["Real-time indexing", "Scatter-gather", "Index freshness"]
 concepts = ["search", "stream processing", "sharding"]
-lessons = ["problem:post-search", "concept:search", "concept:stream-processing", "concept:sharding"]
+lessons = ["problem:product-search", "concept:search", "concept:stream-processing", "concept:sharding"]
 brief = """People search a social network's status posts by keyword: \"concert tonight\", \"power cut\". New posts arrive constantly and should be searchable within seconds. The search service gets 30,000 requests a second: seven in ten are searches and three in ten are new posts to index. The index is split by post into shards, so each search asks every shard and merges the best matches, while each new post is written to just one shard. When indexing slows down, search results go stale, which is exactly when people search for breaking news."""
 functional = [
   "Index a new post so it can be found by its words.",

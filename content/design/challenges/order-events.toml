@@ -6,7 +6,7 @@ minutes = 40
 experience = ["mid", "senior"]
 topics = ["Event ingestion", "Logs", "Replay"]
 concepts = ["stream processing", "queues", "idempotency"]
-lessons = ["concept:stream-processing", "concept:queues", "concept:idempotency"]
+lessons = ["problem:webhooks", "concept:stream-processing", "concept:queues", "concept:idempotency"]
 brief = """A web store's checkout, payment, warehouse and delivery systems all report what happens to each order as events: placed, paid, packed, shipped, delivered. An API takes those events, 25,000 a second normally and 60,000 on a sale day, and organises them so customer service and the order-tracking page can read an order's history. Several teams consume the same events for their own purposes, so events must be kept, in order, and none may be lost when a consumer falls behind."""
 functional = [
   "Accept an order event and acknowledge it.",

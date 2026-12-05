@@ -6,7 +6,7 @@ minutes = 50
 experience = ["senior"]
 topics = ["Abuse protection", "Async filtering", "Observability"]
 concepts = ["rate limiting", "queues", "observability"]
-lessons = ["concept:rate-limiting", "concept:queues", "concept:observability", "concept:databases"]
+lessons = ["problem:email-delivery", "concept:rate-limiting", "concept:queues", "concept:observability", "concept:databases"]
 brief = """An email service handles 30,000 requests a second, 60,000 at the busiest hour. Seven in ten are people reading their mail; three in ten are mail arriving or being sent, and every arriving message must be checked for spam and malware before it lands in an inbox. Several times a week a spam campaign or a misbehaving sender floods the service with twice the busiest hour's traffic. Design the servers, the filtering and the storage so that floods are turned away at the door, filtering never blocks a reader, and the operators can see what every server is doing."""
 functional = [
   "Read the inbox and open a message.",

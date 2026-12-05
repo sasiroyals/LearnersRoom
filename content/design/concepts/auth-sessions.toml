@@ -193,7 +193,7 @@ tradeoffs = [
   {choice = "Per-request proof", pick = "short JWTs plus refresh tokens across many services", over = "a session lookup on every hop", why = "No shared lookup on the hot path, and revocation within minutes."},
   {choice = "Where tokens live", pick = "HttpOnly, Secure, SameSite cookies", over = "localStorage", why = "Scripts injected into a page cannot read HttpOnly cookies."},
 ]
-related = ["payments", "chat", "photo-sharing", "code-judge"]
+related = ["payments", "chat", "photo-sharing", "online-exam"]
 
 [learn.interview]
 intro = "Usually one or two sentences: how users log in, what proves identity on each request, and how a session is revoked."

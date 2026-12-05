@@ -158,7 +158,7 @@ tradeoffs = [
   {choice = "Pessimistic vs optimistic", pick = "optimistic for rare conflicts", over = "locks", why = "No waiting in the common case; only the loser of a real conflict retries."},
   {choice = "Hot single row", pick = "conditional update", over = "long transaction with a lock", why = "One quick statement per buyer instead of a queue of held locks."},
 ]
-related = ["ticket-booking", "payments", "online-auction", "flash-sale"]
+related = ["ticket-booking", "payments", "inventory-hold", "api-metering"]
 
 [learn.interview]
 intro = "Whenever two users can go for the same thing (a seat, a username, the last item), say exactly which statement stops the double sale."

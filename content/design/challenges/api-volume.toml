@@ -6,7 +6,7 @@ minutes = 45
 experience = ["senior"]
 topics = ["Gateways", "Load shedding", "Slow dependencies"]
 concepts = ["rate limiting", "load balancing", "latency"]
-lessons = ["concept:http-apis", "concept:rate-limiting", "concept:load-balancing", "concept:microservices"]
+lessons = ["problem:api-metering", "concept:http-apis", "concept:rate-limiting", "concept:load-balancing", "concept:microservices"]
 brief = """A company's public REST API is called by thousands of client apps: 50,000 calls a second today, 100,000 at the daily peak, and some clients occasionally go wild and push the total to 200,000. Every call goes through an API gateway (authentication, routing, per-client quotas) to services behind it. One in five calls changes data. The database behind the services sometimes slows down. Design the path so growth is handled, wild clients are slowed at the edge, and a slow database does not turn into failed calls."""
 functional = [
   "Authenticate each call and route it to the right service.",

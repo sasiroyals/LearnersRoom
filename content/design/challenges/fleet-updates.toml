@@ -6,7 +6,7 @@ minutes = 45
 experience = ["senior", "staff"]
 topics = ["Thundering herd", "Staged rollout", "Package delivery"]
 concepts = ["rate limiting", "cdn", "fault tolerance"]
-lessons = ["concept:rate-limiting", "concept:cdn", "concept:object-storage", "concept:fault-tolerance"]
+lessons = ["problem:feature-flags", "concept:rate-limiting", "concept:cdn", "concept:object-storage", "concept:fault-tolerance"]
 brief = """A company runs millions of machines in data centres around the world, and every one of them must be upgraded when a new release ships. Machines check in every few minutes: 20,000 requests a second normally, 40,000 during the daily maintenance window. Half the requests ask \"is there anything new for me?\" and half download package files. When a release is announced, machines everywhere react at once and traffic jumps to 100,000 a second. The update system must survive its own success: the herd must not knock over the servers that decide who gets what."""
 functional = [
   "A machine checks in and learns which version it should run.",

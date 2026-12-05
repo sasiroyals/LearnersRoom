@@ -6,7 +6,7 @@ minutes = 45
 experience = ["senior"]
 topics = ["A single hot key", "Write smoothing", "Sorted sets"]
 concepts = ["hot keys", "stream processing", "caching"]
-lessons = ["problem:top-k", "concept:stream-processing", "concept:caching", "concept:sharding"]
+lessons = ["problem:leaderboard", "problem:top-k", "concept:stream-processing", "concept:caching", "concept:sharding"]
 brief = """A battle game shows a live global leaderboard: everyone's rank, and the top 100. Matches end constantly and each end reports new scores: 100,000 requests a second, six in ten of them score updates and the rest players looking at ranks. When a big tournament round ends, traffic doubles for a while. The ranking lives in an in-memory sorted set, and the global board is one key, so 40% of all traffic touches that single key on whichever node holds it. Ranks may lag by a second or two; the game must never stall on the leaderboard."""
 functional = [
   "Record a player's new score when a match ends.",

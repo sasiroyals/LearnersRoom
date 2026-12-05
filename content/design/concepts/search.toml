@@ -167,7 +167,7 @@ tradeoffs = [
   {choice = "Where search runs", pick = "a dedicated search engine", over = "the main database", why = "Built for text, ranking and scale; costs another system and a sync pipeline."},
   {choice = "Freshness", pick = "about a second of lag", over = "instant consistency", why = "Batching index updates keeps indexing fast; users rarely notice a second."},
 ]
-related = ["post-search", "local-reviews", "news-aggregator"]
+related = ["product-search", "local-reviews", "audit-log"]
 
 [learn.interview]
 intro = "When a design has a search box, name the search engine, how it is fed, how results are ranked, and the lag."

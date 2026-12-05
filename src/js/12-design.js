@@ -4,6 +4,24 @@
    content/design/concepts/*.toml become SD_STAGES, SD_CONCEPT_CATALOG and SD_CONCEPTS (injected by build.py). */
 const sd = { seen:{}, quiz:{}, cat: store.get('lr.sd.cat')==='problems' ? 'problems' : 'concepts', view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false, full:false, mode:'watch', run:'live' };
 const SD_GRADE = {Weak:0, Good:1, Strong:2};
+/* Problems retired in the December 2026 rebuild, each mapped to the closest problem that replaced it, so old links,
+   bookmarks, My Plan tasks, Coach history and "continue where you left off" still open something sensible. The aliases
+   are non-enumerable: lookups by an old id work everywhere, but lists and counts only ever show the current problems. */
+const SD_MOVED = {'local-delivery':'inventory-hold', 'swipe-matching':'local-reviews', 'code-judge':'online-exam', 'live-comments':'chat',
+  'activity-tracker':'warehouse-tracking', 'online-auction':'inventory-hold', 'ai-chat':'inference-router', 'online-chess':'chat',
+  'price-tracker':'notifications', 'stock-trading':'fraud-check', 'flash-sale':'inventory-hold', 'post-search':'product-search', 'news-aggregator':'news-feed'};
+for(const [old, now] of Object.entries(SD_MOVED)) if(SD_PROBLEMS[now] && !(old in SD_PROBLEMS)) Object.defineProperty(SD_PROBLEMS, old, {get: ()=> SD_PROBLEMS[now], enumerable:false});
+const sdId = id=> SD_MOVED[id] && SD_PROBLEMS[SD_MOVED[id]] ? SD_MOVED[id] : id;
+(function sdMigrate(){   /* rewrite saved references once, so stored progress names the current problems */
+  try{
+    const last = store.get('lr.sd.last'); if(last && sdId(last)!==last) store.set('lr.sd.last', sdId(last));
+    const L = JSON.parse(store.get('lr.last') || 'null'); if(L && L.k==='sd' && sdId(L.id)!==L.id){ L.id = sdId(L.id); store.set('lr.last', JSON.stringify(L)); }
+    const P = JSON.parse(store.get('lr.plan') || 'null'); let ch = false;
+    if(P && Array.isArray(P.tasks)) P.tasks.forEach(t=>{ if(t && t.kind==='sd' && sdId(t.ref)!==t.ref){ t.ref = sdId(t.ref); ch = true; } });
+    if(ch) store.set('lr.plan', JSON.stringify(P));
+  }catch(e){}
+})();
+
 const SD_CSECTIONS = [['idea','The idea'],['how','How it works'],['choose','Choices'],['use','In interviews'],['check','Check yourself']];
 const sdIsC = ()=> sd.cat==='concepts';
 const sdSections = ()=> sdIsC() ? SD_CSECTIONS : SD_JOURNEY;   /* problems follow our ten-step journey (12c-journey.js) */
@@ -133,6 +151,7 @@ function sdConceptList(){
 }
 
 function sdOpen(id, sim=0, cat){
+  id = sdId(id);
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
   sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
   if(typeof OPS!=='undefined' && OPS[id]) sd.mode = 'op'; else if(sd.mode==='op') sd.mode = 'watch'; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};

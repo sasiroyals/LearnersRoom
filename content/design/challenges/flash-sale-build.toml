@@ -7,7 +7,7 @@ minutes = 45
 experience = ["mid", "senior"]
 topics = ["Traffic spikes", "Admission control", "Async orders"]
 concepts = ["rate limiting", "queues", "caching", "back-pressure"]
-lessons = ["problem:flash-sale", "concept:rate-limiting", "concept:queues"]
+lessons = ["problem:inventory-hold", "concept:rate-limiting", "concept:queues"]
 brief = """You walked through the flash sale in the lesson. Now build it yourself, from an empty canvas. At 10:00 a crowd that normally sends 2,000 requests a second jumps to 60,000 a second for half a minute. Most of them reload the product page; one request in ten is someone pressing Buy. The site must stay up, the order database must never be swamped, and every accepted order must end up stored, even if it is processed a little later."""
 functional = [
   "Shoppers load the product page and its stock count.",

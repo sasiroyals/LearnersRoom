@@ -198,7 +198,7 @@ tradeoffs = [
   {choice = "Lease length", pick = "short leases renewed often", over = "long leases", why = "Failover is quick after a crash; renewals every third of the lease keep small delays from causing failovers."},
   {choice = "Safety", pick = "fencing tokens checked by the resource", over = "trusting the lock holder", why = "Holders can pause without knowing it; only the resource can reliably refuse a late write."},
 ]
-related = ["ticket-booking", "job-scheduler", "online-auction", "payments"]
+related = ["ticket-booking", "job-scheduler", "inventory-hold", "payments"]
 
 [learn.interview]
 intro = "Mention a lock when two workers could step on each other, and always say what happens when the holder pauses or dies."

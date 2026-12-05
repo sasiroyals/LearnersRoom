@@ -6,7 +6,7 @@ minutes = 35
 experience = ["mid", "senior"]
 topics = ["Stateless services", "Capacity planning", "Tail latency"]
 concepts = ["unique ids", "load balancing", "fault tolerance"]
-lessons = ["concept:unique-ids", "concept:load-balancing", "concept:fault-tolerance"]
+lessons = ["problem:id-generator", "concept:unique-ids", "concept:load-balancing", "concept:fault-tolerance"]
 brief = """Every service in a large company asks one internal service for unique, roughly time-ordered 64-bit IDs before it writes a row: 120,000 requests a second, 200,000 at the daily peak. Each ID is made from a timestamp, a machine number and a counter, so no database is involved and two machines can never hand out the same ID. Because every write in the company waits on it, the service must be very fast at the tail and must not go down."""
 functional = [
   "Return a unique 64-bit ID that sorts roughly by creation time.",
