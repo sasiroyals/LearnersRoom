@@ -29,7 +29,7 @@ Parameters:
     Type: String
     Default: ""
     AllowedPattern: "^$|^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
-    Description: Your own domain, without www (for example learnersroom.com). Leave empty to use only the cloudfront.net address.
+    Description: Your own domain, without www (for example learners-room.com). Leave empty to use only the cloudfront.net address.
   HostedZoneId:
     Type: String
     Default: ""
