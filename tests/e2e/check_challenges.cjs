@@ -261,7 +261,7 @@ const path = require('path');
   await page.evaluate(() => { location.hash = '#/build/c/parking-payments'; });
   await page.waitForSelector('#ch-run');
   const orig = await page.$eval('.ch-orig', e => ({ t: e.textContent, a: [...e.querySelectorAll('a')].map(a => a.href) }));
-  if (!orig.t.includes('Reported in interviews') || !orig.t.includes('Amazon') || !orig.a.every(h => h.startsWith('https://'))) bad.push('reported origin: ' + orig.t.slice(0, 80));
+  if (!orig.t.includes('Reported in interviews') || !orig.t.includes('Amazon') || !orig.t.includes('not affiliated with') || !orig.a.every(h => h.startsWith('https://'))) bad.push('reported origin: ' + orig.t.slice(0, 80));
   await page.evaluate(() => { location.hash = '#/build/c/flash-sale-build'; });
   await page.waitForFunction(() => location.hash.endsWith('flash-sale-build') && document.querySelector('.ch-orig'));
   if (!(await page.$eval('.ch-orig', e => e.textContent)).includes('General interview practice')) bad.push('a challenge without reports is not labelled general practice');

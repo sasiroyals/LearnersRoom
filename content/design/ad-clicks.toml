@@ -1,6 +1,5 @@
 id = "ad-clicks"
 title = "Ad click aggregator"
-like = ""
 level = "Hard"
 focus = "Stream processing, deduplication, reconciliation"
 analogy = "Think of a coupon desk at a shopping centre. You hand over a coupon, the clerk drops a copy in a tray and points you to the shop straight away. Behind the desk, someone tallies the tray every minute for the shops' live dashboards, and at night an accountant recounts every coupon to make sure nobody was over-charged."

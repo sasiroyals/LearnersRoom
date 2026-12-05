@@ -1,6 +1,5 @@
 id = "news-aggregator"
 title = "News aggregator"
-like = "Google News"
 level = "Medium"
 focus = "Crawling feeds, ranking, pagination"
 analogy = "Think of a newsagent who visits every publisher's office on a timetable, picks up the newest headlines, and pins them on one big board in order. Readers come to the board, not to every office. To show the next page, the newsagent says `everything older than this pin`, so a new headline arriving at the top never makes you see the same story twice."

@@ -1,6 +1,5 @@
 id = "live-comments"
 title = "Live comments"
-like = "Facebook Live"
 level = "Hard"
 focus = "Real-time broadcast, pub/sub across servers"
 analogy = "Think of a stadium with a big screen showing fan messages. You hand your message to one usher; the usher radios it to every section's announcer at once (pub/sub); each announcer reads it to their own section. Nobody walks round the whole stadium."

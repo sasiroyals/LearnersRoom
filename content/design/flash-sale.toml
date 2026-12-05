@@ -1,6 +1,5 @@
 id = "flash-sale"
 title = "Flash sale"
-like = ""
 level = "Hard"
 focus = "Traffic spikes, inventory counters, queues"
 analogy = "Think of a shop with 1,000 limited trainers and 200,000 people outside at 10:00. A bouncer lets people in at a steady pace and gives everyone else a numbered ticket. Inside, a single counter on the wall shows how many pairs are left, and the cashier takes one off with each sale, so nobody is ever sold a pair that does not exist."

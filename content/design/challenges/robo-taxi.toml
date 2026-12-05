@@ -42,7 +42,8 @@ budget = 18000
 
 [[reported]]
 company = "Amazon"
-as_asked = "Design Uber but for a robo-taxi service."
+asked = "Design a ride-hailing service whose cars drive themselves (the question named Uber)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

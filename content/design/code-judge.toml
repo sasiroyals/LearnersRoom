@@ -1,6 +1,5 @@
 id = "code-judge"
 title = "Online coding judge"
-like = "LeetCode"
 level = "Medium"
 focus = "Running untrusted code, live leaderboards"
 analogy = "Think of an exam hall where students hand in programs instead of essays. Nobody runs a stranger's program on the school computer; each one is run in a sealed glass box with a timer and a small amount of space, so it cannot break anything or peek at the answers. A board on the wall shows the top scores, re-sorted every time someone passes."

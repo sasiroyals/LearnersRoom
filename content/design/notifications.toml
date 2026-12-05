@@ -1,6 +1,5 @@
 id = "notifications"
 title = "Notification system"
-like = ""
 level = "Medium"
 focus = "Fan-out, retries, user preferences"
 analogy = "Think of a post room in a big office. Any department can drop a letter in the inbox tray. A clerk checks each person's note on the wall (`email only, never after 22:00`) and puts the letter in the right outgoing bag: email, SMS or phone push. If a courier comes back saying `no one home`, the letter goes back in the bag to try again later."

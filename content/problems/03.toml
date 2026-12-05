@@ -10,7 +10,7 @@ kind = "output"
 story = "word holds a word. Print its first letter on one line and its last letter on the next."
 hints = ["The first letter is at index 0.", "Index -1 is always the last one."]
 approach = "word[0] counts from the start and word[-1] counts from the end."
-gfg = "python string indexing"
+keywords = "python string indexing"
 starter = '''
 # The input is already in: word
 # Write your code below and print the answer.
@@ -53,7 +53,7 @@ kind = "output"
 story = "word has at least 2 letters. Print it without its first and last letter."
 hints = ["A slice word[start:end] stops just before end.", "word[1:-1] starts after the first letter and stops before the last."]
 approach = "Slicing from 1 to -1 skips one letter at each end."
-gfg = "python string slicing"
+keywords = "python string slicing"
 starter = '''
 # The input is already in: word
 # Write your code below and print the answer.
@@ -92,7 +92,7 @@ kind = "output"
 story = "word is a lowercase word. Print it with its first letter changed to a capital."
 hints = ["Strings cannot be changed in place, so word[0] = ... fails. Build a new string.", "word[0].upper() + word[1:]"]
 approach = "You build a new string from a capital first letter plus the rest of the word."
-gfg = "python string capitalize"
+keywords = "python string capitalize"
 starter = '''
 # The input is already in: word
 # Write your code below and print the answer.
@@ -131,7 +131,7 @@ kind = "output"
 story = "email holds an email address. Print the part after the @."
 hints = ["email.find(\"@\") gives the position of the @.", "Slice from one past that position to the end."]
 approach = "find tells you where the @ is, and a slice takes everything after it."
-gfg = "python string find"
+keywords = "python string find"
 starter = '''
 # The input is already in: email
 # Write your code below and print the answer.
@@ -142,24 +142,24 @@ print(email[at + 1:])
 '''
 [[problem.tests]]
 before = '''
-email = "sam@mail.com"
+email = "sam@mail.example"
 '''
 output = '''
-mail.com
+mail.example
 '''
 [[problem.tests]]
 before = '''
-email = "a@b.org"
+email = "a@b.example"
 '''
 output = '''
-b.org
+b.example
 '''
 [[problem.tests]]
 before = '''
-email = "first.last@school.edu"
+email = "first.last@school.example"
 '''
 output = '''
-school.edu
+school.example
 '''
 
 [[problem]]
@@ -171,7 +171,7 @@ kind = "output"
 story = "item is a name and price is a number. Print a receipt line like apple: $1.50, always with 2 digits after the point."
 hints = ["An f-string puts values in with {item}.", "{price:.2f} shows a number with 2 decimals."]
 approach = "Inside an f-string, the part after the colon controls how the number is shown."
-gfg = "python f-string format"
+keywords = "python f-string format"
 starter = '''
 # The input is already in: item, price
 # Write your code below and print the answer.

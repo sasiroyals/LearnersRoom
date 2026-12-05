@@ -41,7 +41,8 @@ budget = 24000
 
 [[reported]]
 company = "Meta"
-as_asked = "Large-scale proximity service design"
+asked = "Design a proximity service that works at large scale."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""
@@ -49,7 +50,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Meta"
-as_asked = "Design X new feature for the Facebook app (e.g a \"where are my friends?\" tool)"
+asked = "Design a new feature for a social app, for example a tool that shows where your friends are."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

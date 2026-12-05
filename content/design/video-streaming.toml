@@ -1,6 +1,5 @@
 id = "video-streaming"
 title = "Video upload and streaming"
-like = "YouTube"
 level = "Hard"
 focus = "Chunked uploads, transcoding, adaptive streaming"
 analogy = "Think of a bakery that bakes one giant cake and then slices it into small portions in several sizes. Customers never carry the whole cake home; they take slice after slice, in whatever size fits their plate right now. Copies of the slices sit in corner shops all over town (the CDN), so nobody has to come back to the bakery."
@@ -177,7 +176,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is YouTube. There are two very different systems: a slow, heavy pipeline that turns uploads into streamable files, and a fast, read-heavy path that serves them. Say that early."
+intro = "This is a video platform where anyone can upload and anyone can watch. There are two very different systems: a slow, heavy pipeline that turns uploads into streamable files, and a fast, read-heavy path that serves them. Say that early."
 questions = [
   {q="How big are uploads?", a="Up to tens of GB; average about 1 GB raw."},
   {q="How fast must a video be ready after upload?", a="Minutes are fine; show `processing` meanwhile."},

@@ -39,7 +39,8 @@ budget = 6000
 
 [[reported]]
 company = "Google"
-as_asked = "Design a distributed id generation system."
+asked = "Design a system that hands out unique IDs across many machines."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

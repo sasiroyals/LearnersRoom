@@ -1,6 +1,5 @@
 id = "local-reviews"
 title = "Nearby places and reviews"
-like = "Yelp"
 level = "Medium"
 focus = "Geo search, rating aggregates"
 analogy = "Think of a city guidebook that is cut into map squares. To find coffee near you, you open only the squares around where you stand, not the whole book. Each café's page shows a running average of its star ratings, updated every time a visitor writes one, so the guide never has to re-add every review."
@@ -100,7 +99,7 @@ step = [
 
 # ---------- playground ----------
 [play]
-intro = "You run a reviews site like Yelp. Nearly everyone is searching nearby places; a few write reviews. There is only one database here. Push the traffic and see how far it goes before you need replicas."
+intro = "You run a site for finding and reviewing nearby places. Nearly everyone is searching nearby places; a few write reviews. There is only one database here. Push the traffic and see how far it goes before you need replicas."
 rps = 2000
 flow = [
   {name="Search nearby", share=0.92, path=["user", "gw", "search", "db"]},
@@ -121,7 +120,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is Yelp. The data is small, so do not over-build. The two real questions are location search and keeping average ratings right."
+intro = "This is nearby search with reviews. The data is small, so do not over-build. The two real questions are location search and keeping average ratings right."
 questions = [
   {q="Search by what?", a="Name or category, within a distance of a location."},
   {q="Can a user review a place more than once?", a="No, one review per user per place (they can edit it)."},

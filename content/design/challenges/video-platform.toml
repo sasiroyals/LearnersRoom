@@ -41,7 +41,8 @@ budget = 22000
 
 [[reported]]
 company = "Google"
-as_asked = "Design YouTube."
+asked = "Design a video sharing platform (the question named YouTube)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"
@@ -49,7 +50,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Google"
-as_asked = "How would you distribute YouTube servers?"
+asked = "Decide where to place the servers of a global video platform (the question named YouTube)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"
@@ -57,7 +59,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Meta"
-as_asked = "Design a video upload and sharing app."
+asked = "Design an app for uploading and sharing videos."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

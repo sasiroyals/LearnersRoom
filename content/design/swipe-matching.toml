@@ -1,6 +1,5 @@
 id = "swipe-matching"
 title = "Swipe-based matching"
-like = "Tinder"
 level = "Medium"
 focus = "Geo search, consistent match detection"
 analogy = "Think of a party where everyone writes secret notes saying `I like you` and posts them in a box. The host keeps the box sorted by pairs. The moment two notes in the box point at each other, the host rings a bell and tells both people at once. Nobody ever sees a note pointing at them unless it is mutual."

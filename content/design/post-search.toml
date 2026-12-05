@@ -1,6 +1,5 @@
 id = "post-search"
 title = "Post search"
-like = "Facebook search"
 level = "Hard"
 focus = "Inverted indexes, ranking, write-heavy indexing"
 analogy = "Think of the index at the back of a giant book. Next to each word is a list of the pages it appears on. To find pages about `taylor swift`, you take the list for `taylor`, the list for `swift`, and keep the pages on both. Every new page has to be added to the index, which is the hard part when millions of pages arrive every hour."

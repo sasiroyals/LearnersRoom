@@ -1,6 +1,5 @@
 id = "photo-sharing"
 title = "Photo sharing"
-like = "Instagram"
 level = "Hard"
 focus = "Media storage, CDN, hybrid feed"
 analogy = "Think of a photo club's notice board. Members do not hand their photos to the club secretary; they pin them in a big shared archive and give the secretary a card saying `new photo, here`. The secretary slips that card into each follower's pigeonhole. Prints of popular photos are kept at every branch, so nobody waits for the archive."
@@ -151,7 +150,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is Instagram: a news feed plus heavy media. Say early that photo bytes never pass through our app servers: they go straight to storage and are served by a CDN."
+intro = "This is a photo sharing app: a news feed plus heavy media. Say early that photo bytes never pass through our app servers: they go straight to storage and are served by a CDN."
 questions = [
   {q="Photos only, or video too?", a="Photos only for this version."},
   {q="How big are photos?", a="Up to about 10 MB from the phone; we make smaller copies."},

@@ -1,6 +1,5 @@
 id = "distributed-cache"
 title = "Distributed cache"
-like = ""
 level = "Hard"
 focus = "Eviction, consistent hashing, replication"
 analogy = "Think of a row of lockers in a school corridor. Your name decides which locker you use, so you always know where to look without asking anyone. When a locker is full, the thing nobody has touched for longest is thrown out. If one locker breaks, only the people who used that locker move, and a spare key copy (a replica) means their stuff is not lost."

@@ -41,7 +41,8 @@ budget = 16000
 
 [[reported]]
 company = "Amazon"
-as_asked = "How do you handle calls between clients and REST API services with increased volumes?"
+asked = "How would you keep calls from clients to REST services working as their volume grows?"
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

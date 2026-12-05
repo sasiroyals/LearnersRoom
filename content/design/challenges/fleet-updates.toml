@@ -41,7 +41,8 @@ budget = 5000
 
 [[reported]]
 company = "Google"
-as_asked = "How will you build a global system to upgrade software on a fleet of machines?"
+asked = "Build a worldwide system that rolls out software upgrades to a fleet of machines."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

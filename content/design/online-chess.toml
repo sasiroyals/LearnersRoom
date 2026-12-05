@@ -1,6 +1,5 @@
 id = "online-chess"
 title = "Online chess"
-like = "Chess.com"
 level = "Medium"
 focus = "Matchmaking, game state, real-time moves"
 analogy = "Think of a chess club with a host at the door and a referee at every table. The host pairs up players of similar strength as they arrive. At the table, you never move the pieces yourself: you tell the referee your move, they check it is legal and that it is your turn, write it in the score sheet, then announce it to your opponent and press the clock."

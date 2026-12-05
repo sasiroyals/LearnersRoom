@@ -10,7 +10,7 @@ kind = "output"
 story = "items is a list with at least 2 things in it. Print the second to last item."
 hints = ["Negative indexes count from the end.", "-1 is the last item, so the one before it is -2."]
 approach = "items[-2] counts two places back from the end, whatever the length."
-gfg = "python list negative indexing"
+keywords = "python list negative indexing"
 starter = '''
 # The input is already in: items
 # Write your code below and print the answer.
@@ -49,7 +49,7 @@ kind = "output"
 story = "nums is a list. Print a list of its first three items (or all of them if it has fewer)."
 hints = ["A slice stops before its end index.", "nums[:3] takes indexes 0, 1 and 2."]
 approach = "Slicing never fails for being too long: nums[:3] on a 2-item list just gives both."
-gfg = "python list slicing"
+keywords = "python list slicing"
 starter = '''
 # The input is already in: nums
 # Write your code below and print the answer.
@@ -88,7 +88,7 @@ kind = "output"
 story = "nums is a list and x is a number. Put x at the start of the list and also at the end, then print the list."
 hints = ["append adds to the end.", "insert(0, x) puts x at the front."]
 approach = "insert takes a position; append always goes to the end."
-gfg = "python list insert append"
+keywords = "python list insert append"
 starter = '''
 # The input is already in: nums, x
 # Write your code below and print the answer.
@@ -132,7 +132,7 @@ kind = "output"
 story = "guests is a list of names and name is a name. Print True if name is on the list, otherwise False."
 hints = ["in checks the items in a list.", "print(name in guests)"]
 approach = "name in guests is already True or False, so you can print it directly."
-gfg = "python check if element exists in list"
+keywords = "python check if element exists in list"
 starter = '''
 # The input is already in: guests, name
 # Write your code below and print the answer.
@@ -174,7 +174,7 @@ kind = "output"
 story = "items is a list and i is a whole number of 0 or more. Print items[i] if that position exists, otherwise print out of range."
 hints = ["A list of 3 items has indexes 0, 1 and 2.", "Check i < len(items) before you use it."]
 approach = "The last valid index is len(items) - 1, so i must be smaller than len(items)."
-gfg = "python list index out of range"
+keywords = "python list index out of range"
 starter = '''
 print(items[i])
 '''
@@ -218,7 +218,7 @@ kind = "output"
 story = "nums is a list. Make a second list that is nums with 0 added to the end, but leave nums unchanged. Print nums, then the new list."
 hints = ["extra = nums does not copy: both names point at one list.", "nums.copy() or nums[:] makes a real copy."]
 approach = "copy() makes a new list, so appending to it leaves the original alone."
-gfg = "python list copy"
+keywords = "python list copy"
 starter = '''
 extra = nums
 extra.append(0)

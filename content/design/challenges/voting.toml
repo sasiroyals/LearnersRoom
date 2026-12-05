@@ -41,7 +41,8 @@ budget = 9000
 
 [[reported]]
 company = "Amazon"
-as_asked = "How would you design an electronic voting system?"
+asked = "Design a system for casting votes electronically."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

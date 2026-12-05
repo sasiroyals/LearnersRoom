@@ -41,7 +41,8 @@ budget = 30000
 
 [[reported]]
 company = "Amazon"
-as_asked = "How would you design Amazon.com so it can handle 10x more traffic than today?"
+asked = "Take a large online store and make it handle ten times today's traffic."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

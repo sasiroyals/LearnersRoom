@@ -1,6 +1,5 @@
 id = "ai-chat"
 title = "AI chat assistant"
-like = "ChatGPT"
 level = "Hard"
 focus = "Streaming responses, GPU queues, history"
 analogy = "Think of a busy translation office with a few very expensive translators. Requests wait in a short line at the front desk. A translator works on several requests at once and reads each answer out word by word as they write it, so you start listening straight away instead of waiting for the whole page. Every conversation is filed so you can pick it up tomorrow."

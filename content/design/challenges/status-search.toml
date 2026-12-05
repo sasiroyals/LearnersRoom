@@ -41,7 +41,8 @@ budget = 22000
 
 [[reported]]
 company = "Meta"
-as_asked = "Design Facebook Status Search"
+asked = "Design search over people's status posts (the question named Facebook)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

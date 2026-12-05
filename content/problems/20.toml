@@ -10,7 +10,7 @@ kind = "function"
 story = "Write first_n(iterable, n) that returns a list of the first n items, using iter() and next(). If there are fewer than n items, return all of them."
 hints = ["it = iter(iterable), then next(it) gives one item at a time.", "next raises StopIteration when it runs out: catch it and stop."]
 approach = "This is what a for loop does for you: call next until StopIteration."
-gfg = "python iter and next"
+keywords = "python iter and next"
 starter = '''
 def first_n(iterable, n):
     # Write your code here
@@ -46,7 +46,7 @@ kind = "function"
 story = "Write a generator countdown(n) that yields n, n - 1, ..., 1."
 hints = ["Use yield inside a loop instead of building a list.", "while n > 0: yield n; n -= 1"]
 approach = "Each yield pauses the function and hands out one value; the next request resumes it."
-gfg = "python generators"
+keywords = "python generators"
 starter = '''
 def countdown(n):
     # Write your code here
@@ -74,7 +74,7 @@ kind = "function"
 story = "Write stats(numbers) that returns (total, count). numbers may be a generator, which can only be read once. The current version reads it twice and gets the count wrong."
 hints = ["After sum() reads a generator, it is empty.", "Turn it into a list first: nums = list(numbers)."]
 approach = "A list can be read as often as you like; a generator is used up after one pass."
-gfg = "python generator exhausted"
+keywords = "python generator exhausted"
 starter = '''
 def stats(numbers):
     return (sum(numbers), len(list(numbers)))
@@ -103,7 +103,7 @@ kind = "function"
 story = "Write even_squares(nums), a generator that yields the square of each even number, using two small generator steps chained together."
 hints = ["evens = (n for n in nums if n % 2 == 0)", "Then yield from (n * n for n in evens), or loop and yield."]
 approach = "Each step pulls one value at a time from the step before, so nothing builds a full list in between."
-gfg = "python generator pipeline"
+keywords = "python generator pipeline"
 starter = '''
 def even_squares(nums):
     # Write your code here

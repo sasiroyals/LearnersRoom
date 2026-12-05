@@ -1,6 +1,5 @@
 id = "job-scheduler"
 title = "Job scheduler"
-like = ""
 level = "Hard"
 focus = "Time-based queues, at-least-once execution"
 analogy = "Think of a kitchen with a wall of order tickets sorted by the time each dish is due. A runner walks past every few seconds, pulls the tickets that are due, and hands them to free cooks. A cook who takes a ticket writes their name on it; if they faint, the ticket goes back on the wall after a while so another cook can make the dish."

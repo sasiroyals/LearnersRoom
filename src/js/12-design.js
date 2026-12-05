@@ -115,9 +115,9 @@ function sdProblemList(){
       const cs = SD_CATALOG.filter(c=>c.level===lv); if(!cs.length) return '';
       return `<h2 class="pset-level">${lv}</h2><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
         const ready = !!SD_PROBLEMS[c.id], num = SD_CATALOG.indexOf(c)+1;
-        return `<li><button class="pset-row sd-row" data-sd="${c.id}" ${ready?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="pt">${esc(c.title)}${c.like?` <span class="sd-like">like ${esc(c.like)}</span>`:''}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${ready?'':'soon'}">${ready?'Open':'Soon'}</span></button></li>`;
+        return `<li><button class="pset-row sd-row" data-sd="${c.id}" ${ready?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${ready?'':'soon'}">${ready?'Open':'Soon'}</span></button></li>`;
       }).join('') + `</ul></div>`;
-    }).join('');
+    }).join('') + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
 }
 /* Concepts are a path: stages in order, each a numbered list. A small drawing of the part each concept is about sits at the start of its row. */
 function sdConceptList(){
@@ -153,7 +153,7 @@ function sdRenderProb(){
     ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s,j)=>`<li><button role="tab" class="${sd.seen[sd.id+'|'+j]?'done':''}" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}"><span class="sd-ch-n">${j+1}</span><span class="sd-ch-t">${esc(s.title)}</span></button></li>`).join('')}</ol>`
     : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s,j)=>`<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j===sd.sim && !ar.on}" aria-selected="${j===sd.sim && !ar.on}">${esc(s.title)}</button>`).join('')}<button role="tab" class="chip sd-arch-chip" id="sd-arch-chip" aria-pressed="${ar.on}" aria-selected="${ar.on}" title="The final step: the whole design and how every request flows through it"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>Overall architecture &amp; flow</button></div>`;
   const crumb = isC ? `Concept ${num} of ${SD_CONCEPT_CATALOG.length} · ${esc(stage ? stage.title : '')}` : `Interview problem ${num} of ${SD_CATALOG.length}`;
-  const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc((P.level||'').toLowerCase())}">${esc(P.level)}</span>${P.like?`<span>like ${esc(P.like)}</span>`:''}<span>${esc(P.focus)}</span>`;
+  const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc((P.level||'').toLowerCase())}">${esc(P.level)}</span><span>${esc(P.focus)}</span>`;
   root.innerHTML = `
   <div class="lr-subbar sd-sub">
     <button type="button" class="lr-back" id="sd-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span class="sd-wide">All ${isC?'concepts':'problems'}</span></button>
@@ -571,7 +571,7 @@ function sdLesson(P, key){
       I.say.map(x=>`<div class="sd-pair"><p class="weak"><span>Weak</span>${sdFmt(x.weak)}</p><p class="strong"><span>Strong</span>${sdFmt(x.strong)}</p></div>`).join('') + `</div>`;
     if(I.traps) h += `<h3 class="desc-h">Common mistakes</h3>${sdList(I.traps,'traps')}`;
     const rel = (L.related||[]).filter(id=>SD_PROBLEMS[id]);
-    if(rel.length) h += `<h3 class="desc-h">See it in an interview problem</h3><p class="sd-mini">These problems lean on this concept. Open one to see it inside a whole design.</p><div class="sd-rel">${rel.map(id=>`<button type="button" class="sd-watch" data-rel="${id}">${esc(SD_PROBLEMS[id].title)}${SD_PROBLEMS[id].like?` <span>like ${esc(SD_PROBLEMS[id].like)}</span>`:''}</button>`).join('')}</div>`;
+    if(rel.length) h += `<h3 class="desc-h">See it in an interview problem</h3><p class="sd-mini">These problems lean on this concept. Open one to see it inside a whole design.</p><div class="sd-rel">${rel.map(id=>`<button type="button" class="sd-watch" data-rel="${id}">${esc(SD_PROBLEMS[id].title)}</button>`).join('')}</div>`;
   } else if(key==='check'){
     const Q = L.check, got = Q.map((q,i)=> sd.quiz[sd.id+'|'+i]), done = got.filter(v=>v!==undefined).length, right = Q.filter((q,i)=> got[i]===q.answer).length;
     h += `<p class="sd-lead">${Q.length} quick questions. Answer from memory, then read why.</p><div class="sd-quiz-score"><span>Answered <b>${done} of ${Q.length}</b></span><span>Right <b>${right}</b></span>${done ? '<button type="button" class="link-btn" data-qz-reset>Start again</button>' : ''}</div>`;

@@ -40,7 +40,8 @@ budget = 10000
 
 [[reported]]
 company = "Amazon"
-as_asked = "How would you design a real-time ranking system for Fortnite?"
+asked = "Design a live ranking system for a large online game (the question named Fortnite)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

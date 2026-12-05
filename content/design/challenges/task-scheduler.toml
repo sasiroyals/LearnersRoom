@@ -41,7 +41,8 @@ budget = 5000
 
 [[reported]]
 company = "Google"
-as_asked = "Design a task-scheduling system."
+asked = "Design a system that schedules tasks."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"
@@ -49,7 +50,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Amazon"
-as_asked = "Design a job runner."
+asked = "Design a service that runs jobs."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

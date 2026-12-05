@@ -1,6 +1,5 @@
 id = "top-k"
 title = "Top K most viewed videos"
-like = "YouTube Top K"
 level = "Hard"
 focus = "Stream counting, time windows, heaps"
 analogy = "Think of a busy cinema chain counting ticket sales. Each cinema keeps a tally sheet per film, per minute, and a short list of its own top 10. Head office never counts every ticket; it just merges each cinema's short list to get the national top 10."
@@ -149,7 +148,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is YouTube's trending lists. The trap is a database row per video updated on every view: hot videos would melt it. Ask about accuracy and freshness, because they decide the design."
+intro = "This is a video site's trending lists. The trap is a database row per video updated on every view: hot videos would melt it. Ask about accuracy and freshness, because they decide the design."
 questions = [
   {q="Which time windows?", a="Last hour, last day, last 30 days and all time."},
   {q="How fresh must the lists be?", a="At most about a minute behind."},

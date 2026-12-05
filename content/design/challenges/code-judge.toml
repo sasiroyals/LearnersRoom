@@ -1,5 +1,5 @@
 id = "code-judge"
-title = "Design an online coding judge like HackerRank"
+title = "Design an online coding judge"
 level = "hard"
 order = 36
 minutes = 50
@@ -42,7 +42,8 @@ budget = 3000
 
 [[reported]]
 company = "Meta"
-as_asked = "Design HackerRank"
+asked = "Design an online coding test platform (the question named HackerRank)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

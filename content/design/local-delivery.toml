@@ -1,6 +1,5 @@
 id = "local-delivery"
 title = "Local delivery service"
-like = "Gopuff"
 level = "Medium"
 focus = "Inventory by location, nearby search"
 analogy = "Think of a town with a few small corner warehouses instead of one giant shop. When you ask for crisps, the clerk only checks the warehouses close enough to ride to you in 30 minutes, adds up what they have, and shows you that. When you order, they take the crisps off that warehouse's shelf in the book straight away, so two people cannot buy the last bag."

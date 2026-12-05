@@ -10,7 +10,7 @@ kind = "function"
 story = "Animal is given. Write a class Dog that inherits from Animal and adds speak(), which returns \"Rex says woof\" for a dog named Rex."
 hints = ["class Dog(Animal): gives Dog everything Animal has, including name.", "return f\"{self.name} says woof\""]
 approach = "Dog reuses Animal's __init__, so it only needs to add the new method."
-gfg = "python inheritance"
+keywords = "python inheritance"
 starter = '''
 class Animal:
     def __init__(self, name):
@@ -45,7 +45,7 @@ kind = "function"
 story = "Shape is given and its area() returns 0. Write Square(Shape), made with Square(side), whose area() returns side * side."
 hints = ["Define area in Square with the same name to replace the parent's version.", "Store side in __init__."]
 approach = "Python looks in Square first, so its area() wins over Shape's."
-gfg = "python method overriding"
+keywords = "python method overriding"
 starter = '''
 class Shape:
     def area(self):
@@ -86,7 +86,7 @@ kind = "function"
 story = "Person is given. Employee(name, salary) should inherit from Person, set name through Person's __init__ using super(), and have describe() return \"Ann earns 500\"."
 hints = ["super().__init__(name) runs Person's setup on this object.", "Then store self.salary = salary."]
 approach = "Calling super().__init__ keeps the parent's setup in one place instead of copying it."
-gfg = "python super function"
+keywords = "python super function"
 starter = '''
 class Person:
     def __init__(self, name):
@@ -130,7 +130,7 @@ kind = "function"
 story = "Vehicle, Bike(Vehicle) and Rock are given. Write count_vehicles(items) that returns how many items are vehicles, counting subclasses too."
 hints = ["isinstance(x, Vehicle) is True for a Bike as well.", "Count with a loop or sum(1 for x in items if ...)."]
 approach = "isinstance follows the inheritance chain, while type(x) == Vehicle would miss the Bike."
-gfg = "python isinstance"
+keywords = "python isinstance"
 starter = '''
 class Vehicle:
     pass

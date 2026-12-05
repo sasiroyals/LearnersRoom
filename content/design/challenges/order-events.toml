@@ -40,7 +40,8 @@ budget = 12000
 
 [[reported]]
 company = "Amazon"
-as_asked = "Design an API that would take and organize order events from a web store."
+asked = "Design an API that receives a web shop's order events and keeps them organised."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

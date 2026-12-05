@@ -41,7 +41,8 @@ budget = 8000
 
 [[reported]]
 company = "Google"
-as_asked = "How would you deploy a solution for cloud computing to build in redundancy for the compute cluster?"
+asked = "Plan a cloud deployment that keeps a compute cluster running when parts of it fail."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

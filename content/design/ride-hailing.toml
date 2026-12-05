@@ -1,6 +1,5 @@
 id = "ride-hailing"
 title = "Ride hailing"
-like = "Uber"
 level = "Hard"
 focus = "Location updates, geo indexes, matching locks"
 analogy = "Think of a taxi dispatcher with a big wall map. Every cab radios its position every few seconds and the dispatcher moves its pin. When someone calls for a cab, the dispatcher looks at the pins nearby, calls one driver, and nobody else may give that driver a job until they answer or ten seconds pass."
@@ -165,7 +164,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is Uber or Lyft. Two hard parts: storing millions of moving drivers so `who is near me?` is instant, and making sure one driver is never offered two rides at once."
+intro = "This is ride hailing: riders ask for a car, nearby drivers get the offer. Two hard parts: storing millions of moving drivers so `who is near me?` is instant, and making sure one driver is never offered two rides at once."
 questions = [
   {q="Do we include fare estimates and payment?", a="Fare estimate yes; payment out of scope."},
   {q="How often do drivers send location?", a="Every 5 seconds while online."},

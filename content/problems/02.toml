@@ -10,7 +10,7 @@ kind = "output"
 story = "days holds a number of days. Print how many full weeks it contains."
 hints = ["A week has 7 days.", "// divides and drops the part after the point."]
 approach = "Floor division // gives the whole number of times 7 fits into days."
-gfg = "python floor division"
+keywords = "python floor division"
 starter = '''
 # The input is already in: days
 # Write your code below and print the answer.
@@ -56,7 +56,7 @@ kind = "output"
 story = "n is a whole number of 0 or more. Print its last digit."
 hints = ["What is left over after dividing by 10?", "% gives the remainder: 1234 % 10 is 4."]
 approach = "The remainder after dividing by 10 is exactly the last digit."
-gfg = "python modulo operator"
+keywords = "python modulo operator"
 starter = '''
 # The input is already in: n
 # Write your code below and print the answer.
@@ -95,7 +95,7 @@ kind = "output"
 story = "price is a price in dollars and qty is how many you buy. Print the total, rounded to 2 decimal places."
 hints = ["Multiply first, then round.", "round(x, 2) keeps 2 digits after the point."]
 approach = "Floats can carry tiny errors, like 0.30000000000000004. round(..., 2) removes them for money."
-gfg = "python round function"
+keywords = "python round function"
 starter = '''
 # The input is already in: price, qty
 # Write your code below and print the answer.
@@ -137,7 +137,7 @@ kind = "output"
 story = "a, b and c are numbers. Print their average."
 hints = ["Python does / before +, so a + b + c / 3 only divides c.", "Use brackets: (a + b + c) / 3."]
 approach = "Brackets make the addition happen before the division."
-gfg = "python operator precedence"
+keywords = "python operator precedence"
 starter = '''
 print(a + b + c / 3)
 '''

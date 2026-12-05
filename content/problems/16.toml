@@ -10,7 +10,7 @@ kind = "function"
 story = "Make Shape an abstract class (from abc) with an abstract method area(), so Shape() cannot be created. Then write Rectangle(w, h) that inherits from Shape and implements area()."
 hints = ["class Shape(ABC): with @abstractmethod above def area(self).", "Rectangle must define area, or it is abstract too."]
 approach = "An abstract method is a promise: every concrete subclass must provide it, and the abstract class itself cannot be made."
-gfg = "python abstract base class"
+keywords = "python abstract base class"
 starter = '''
 from abc import ABC, abstractmethod
 
@@ -66,7 +66,7 @@ kind = "function"
 story = "Engine is given. Write Car(engine) that keeps the engine it is given, and start() that returns \"Car started: \" followed by the engine's start() text."
 hints = ["Composition: store the engine object on the car (self.engine = engine).", "Car.start can call self.engine.start()."]
 approach = "The car does not inherit from Engine; it has one and passes work to it."
-gfg = "python composition"
+keywords = "python composition"
 starter = '''
 class Engine:
     def __init__(self, kind):
@@ -110,7 +110,7 @@ kind = "function"
 story = "Write a class Stack with push(x), pop() and size(). Build it with composition: keep a list inside it rather than inheriting from list, so users cannot call list methods like insert on it."
 hints = ["self._items = [] in __init__.", "push appends, pop uses self._items.pop()."]
 approach = "Composition exposes only the three methods a stack needs. Inheriting from list would expose dozens."
-gfg = "python stack implementation"
+keywords = "python stack implementation"
 starter = '''
 class Stack(list):
     def push(self, x):

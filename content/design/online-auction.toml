@@ -1,6 +1,5 @@
 id = "online-auction"
 title = "Online auction"
-like = "eBay"
 level = "Hard"
 focus = "Concurrent bids, real-time price updates"
 analogy = "Think of an auction house with one auctioneer holding a single paddle board. Bidders shout, but the auctioneer only writes a new price if it beats the one already on the board, one shout at a time. A loudspeaker then tells everyone in the room the new price, so nobody bids against an old number."

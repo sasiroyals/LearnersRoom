@@ -1,6 +1,5 @@
 id = "price-tracker"
 title = "Price tracking service"
-like = "CamelCamelCamel"
 level = "Medium"
 focus = "Scheduled scraping, alerts on change"
 analogy = "Think of a friend who walks through the shop every morning with a notebook, writing down the price of everything. You tell them `ping me if those headphones drop below 50`. They do not phone everyone every morning; they only look up who is waiting on the items whose prices actually changed."

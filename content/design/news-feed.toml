@@ -1,6 +1,5 @@
 id = "news-feed"
 title = "Social news feed"
-like = "Facebook News Feed"
 level = "Medium"
 focus = "Fan-out on write vs read, celebrities"
 analogy = "Think of a mail room in a big office. When someone sends a memo, a clerk copies it into the pigeonhole of everyone who follows them, so in the morning you just empty your own pigeonhole. That works for most people. But copying the CEO's memo into 50,000 pigeonholes takes all day, so the CEO's memos are pinned on one notice board that you glance at on your way in."
@@ -177,7 +176,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is the Facebook or Twitter home feed. The core trick is deciding when to build each person's feed: when someone posts, or when someone reads. Ask about follower counts early, because celebrities break the simple answer."
+intro = "This is the home feed of a social network where people follow each other. The core trick is deciding when to build each person's feed: when someone posts, or when someone reads. Ask about follower counts early, because celebrities break the simple answer."
 questions = [
   {q="Is the feed in time order, or ranked?", a="Newest first. Ranking is out of scope."},
   {q="How many people can someone follow, and how many followers can an account have?", a="Follow up to 5,000; some accounts have 50 million followers."},

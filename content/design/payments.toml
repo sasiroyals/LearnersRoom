@@ -1,6 +1,5 @@
 id = "payments"
 title = "Payment system"
-like = "Stripe"
 level = "Hard"
 focus = "Idempotency, ledgers, webhooks"
 analogy = "Think of a careful shop cashier with a receipt book. Every sale gets a numbered slip before the card machine is even touched, so if the machine freezes they can check slip 41 instead of charging twice. Money is never just changed in one place: every sale is written as `+40 to the shop, -40 from the customer` in a ledger that only ever grows. At the end, a runner tells the shop owner `sale 41 is done`, and keeps knocking until the owner answers."
@@ -118,7 +117,7 @@ step = [
 
 # ---------- playground ----------
 [play]
-intro = "You run a payment service like Stripe. Shops send charges; we save each payment, ask the card network (slow), write the ledger, and tell the shop by webhook. Push the traffic as Black Friday starts."
+intro = "You run a payment service that online shops call to charge cards. Shops send charges; we save each payment, ask the card network (slow), write the ledger, and tell the shop by webhook. Push the traffic as Black Friday starts."
 rps = 1000
 flow = [
   {name="Charge the card", share=0.35, path=["shop", "api", "bank"]},
@@ -142,7 +141,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is Stripe's charge API. Everything revolves around money being right: never charge twice, never lose a payment, account for every cent. Ask how the shop learns the result."
+intro = "This is the charge API of a card payment service. Everything revolves around money being right: never charge twice, never lose a payment, account for every cent. Ask how the shop learns the result."
 questions = [
   {q="Do we talk to banks directly?", a="Through card networks and processors; treat them as one slow, sometimes failing service."},
   {q="How does the shop learn the result?", a="From the API response, and from a webhook for anything later (refunds, disputes)."},

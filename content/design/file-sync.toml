@@ -1,6 +1,5 @@
 id = "file-sync"
 title = "File storage and sync"
-like = "Dropbox"
 level = "Medium"
 focus = "Large uploads, presigned URLs, change sync"
 analogy = "Think of a library that stores books in numbered chapters. When you hand in a new edition where only chapter 37 changed, the librarian only takes chapter 37 from you, because the other 99 chapters are already on the shelf. Every reader's copy is then updated by checking a list of `what changed since you last visited`."

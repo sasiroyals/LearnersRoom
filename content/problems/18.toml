@@ -10,7 +10,7 @@ kind = "function"
 story = "Write hypotenuse(a, b) that returns the long side of a right triangle: the square root of a*a + b*b. Use math.sqrt."
 hints = ["import math at the top.", "math.sqrt(a * a + b * b)"]
 approach = "import loads the module once; then math.sqrt is a normal function call."
-gfg = "python math module"
+keywords = "python math module"
 starter = '''
 import math
 
@@ -40,7 +40,7 @@ kind = "function"
 story = "Write is_palindrome(text) that returns True if text reads the same backwards. Any demo prints should sit under if __name__ == \"__main__\":, so importing the file shows nothing."
 hints = ["text[::-1] is the text reversed.", "The demo goes in the if __name__ == \"__main__\": block."]
 approach = "__name__ is \"__main__\" only when the file is run directly, so the demo does not run on import."
-gfg = "python if name main"
+keywords = "python if name main"
 starter = '''
 def is_palindrome(text):
     # Write your code here
@@ -73,7 +73,7 @@ kind = "function"
 story = "Write count_lines(path) that opens the text file at path and returns how many lines it has. Use with so the file is closed."
 hints = ["with open(path) as f: opens the file and closes it at the end of the block.", "Count the lines with a loop over f, or len(f.readlines())."]
 approach = "with guarantees the file is closed, even if something inside goes wrong."
-gfg = "python count lines in file"
+keywords = "python count lines in file"
 starter = '''
 def count_lines(path):
     # Write your code here

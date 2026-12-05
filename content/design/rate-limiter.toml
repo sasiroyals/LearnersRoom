@@ -1,6 +1,5 @@
 id = "rate-limiter"
 title = "Rate limiter"
-like = ""
 level = "Medium"
 focus = "Token buckets, shared counters, atomic updates"
 analogy = "Think of a ticket machine at a fairground ride. Everyone gets 5 tickets, and one new ticket drops into their pocket every second. Each ride costs a ticket. Run out, and you wait. The bouncer at the gate (the gateway) checks tickets before you reach the ride, and every gate shares one record of who has how many tickets."

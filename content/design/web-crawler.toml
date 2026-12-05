@@ -1,6 +1,5 @@
 id = "web-crawler"
 title = "Web crawler"
-like = ""
 level = "Hard"
 focus = "Queues, politeness, fault tolerance"
 analogy = "Think of a team of librarians copying the internet. One person keeps the to-do list of addresses, runners fetch pages, readers pull out the text and any new addresses, and a checker crosses off addresses already done. Everyone is polite: no runner visits the same shop more than once every couple of seconds."

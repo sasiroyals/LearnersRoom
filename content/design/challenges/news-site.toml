@@ -38,7 +38,8 @@ budget = 2500
 
 [[reported]]
 company = "Amazon"
-as_asked = "Design a news website."
+asked = "Design a website that publishes news."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"
@@ -46,7 +47,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Google"
-as_asked = "Design the front page for a news source that aggregates sources across newspapers."
+asked = "Design the front page of a site that collects stories from many newspapers."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

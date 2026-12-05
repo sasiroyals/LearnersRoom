@@ -1,227 +1,194 @@
 # Every System Design problem, in the order shown on the list page.
 # A problem opens once content/design/<id>.toml exists; the rest show as "Soon".
-# `like` names a well-known product with the same shape, so students know what is meant.
 
 [[problem]]
 id = "url-shortener"
 title = "URL shortener"
-like = "Bitly"
 level = "Easy"
 focus = "Read-heavy lookups, unique IDs, caching"
 
 [[problem]]
 id = "file-sync"
 title = "File storage and sync"
-like = "Dropbox"
 level = "Medium"
 focus = "Large uploads, presigned URLs, change sync"
 
 [[problem]]
 id = "local-delivery"
 title = "Local delivery service"
-like = "Gopuff"
 level = "Medium"
 focus = "Inventory by location, nearby search"
 
 [[problem]]
 id = "ticket-booking"
 title = "Event ticket booking"
-like = "Ticketmaster"
 level = "Medium"
 focus = "Contention, seat holds, waiting rooms"
 
 [[problem]]
 id = "news-feed"
 title = "Social news feed"
-like = "Facebook News Feed"
 level = "Medium"
 focus = "Fan-out on write vs read, celebrities"
 
 [[problem]]
 id = "swipe-matching"
 title = "Swipe-based matching"
-like = "Tinder"
 level = "Medium"
 focus = "Geo search, consistent match detection"
 
 [[problem]]
 id = "code-judge"
 title = "Online coding judge"
-like = "LeetCode"
 level = "Medium"
 focus = "Running untrusted code, live leaderboards"
 
 [[problem]]
 id = "chat"
 title = "Chat messaging"
-like = "WhatsApp"
 level = "Hard"
 focus = "WebSockets, delivery guarantees, offline users"
 
 [[problem]]
 id = "rate-limiter"
 title = "Rate limiter"
-like = ""
 level = "Medium"
 focus = "Token buckets, shared counters, atomic updates"
 
 [[problem]]
 id = "video-streaming"
 title = "Video upload and streaming"
-like = "YouTube"
 level = "Hard"
 focus = "Chunked uploads, transcoding, adaptive streaming"
 
 [[problem]]
 id = "live-comments"
 title = "Live comments"
-like = "Facebook Live"
 level = "Hard"
 focus = "Real-time broadcast, pub/sub across servers"
 
 [[problem]]
 id = "top-k"
 title = "Top K most viewed videos"
-like = "YouTube Top K"
 level = "Hard"
 focus = "Stream counting, time windows, heaps"
 
 [[problem]]
 id = "ride-hailing"
 title = "Ride hailing"
-like = "Uber"
 level = "Hard"
 focus = "Location updates, geo indexes, matching locks"
 
 [[problem]]
 id = "web-crawler"
 title = "Web crawler"
-like = ""
 level = "Hard"
 focus = "Queues, politeness, fault tolerance"
 
 [[problem]]
 id = "ad-clicks"
 title = "Ad click aggregator"
-like = ""
 level = "Hard"
 focus = "Stream processing, deduplication, reconciliation"
 
 [[problem]]
 id = "post-search"
 title = "Post search"
-like = "Facebook search"
 level = "Hard"
 focus = "Inverted indexes, ranking, write-heavy indexing"
 
 [[problem]]
 id = "local-reviews"
 title = "Nearby places and reviews"
-like = "Yelp"
 level = "Medium"
 focus = "Geo search, rating aggregates"
 
 [[problem]]
 id = "photo-sharing"
 title = "Photo sharing"
-like = "Instagram"
 level = "Hard"
 focus = "Media storage, CDN, hybrid feed"
 
 [[problem]]
 id = "activity-tracker"
 title = "Activity tracking"
-like = "Strava"
 level = "Medium"
 focus = "Offline-first clients, GPS batches, leaderboards"
 
 [[problem]]
 id = "distributed-cache"
 title = "Distributed cache"
-like = ""
 level = "Hard"
 focus = "Eviction, consistent hashing, replication"
 
 [[problem]]
 id = "online-auction"
 title = "Online auction"
-like = "eBay"
 level = "Hard"
 focus = "Concurrent bids, real-time price updates"
 
 [[problem]]
 id = "job-scheduler"
 title = "Job scheduler"
-like = ""
 level = "Hard"
 focus = "Time-based queues, at-least-once execution"
 
 [[problem]]
 id = "news-aggregator"
 title = "News aggregator"
-like = "Google News"
 level = "Medium"
 focus = "Crawling feeds, ranking, pagination"
 
 [[problem]]
 id = "price-tracker"
 title = "Price tracking service"
-like = "CamelCamelCamel"
 level = "Medium"
 focus = "Scheduled scraping, alerts on change"
 
 [[problem]]
 id = "notifications"
 title = "Notification system"
-like = ""
 level = "Medium"
 focus = "Fan-out, retries, user preferences"
 
 [[problem]]
 id = "stock-trading"
 title = "Stock trading app"
-like = "Robinhood"
 level = "Hard"
 focus = "Live prices, order state, exchange integration"
 
 [[problem]]
 id = "collab-editor"
 title = "Collaborative editor"
-like = "Google Docs"
 level = "Hard"
 focus = "Operational transforms, CRDTs, presence"
 
 [[problem]]
 id = "payments"
 title = "Payment system"
-like = "Stripe"
 level = "Hard"
 focus = "Idempotency, ledgers, webhooks"
 
 [[problem]]
 id = "metrics"
 title = "Metrics monitoring"
-like = "Datadog"
 level = "Hard"
 focus = "Time-series storage, ingestion, alerting"
 
 [[problem]]
 id = "online-chess"
 title = "Online chess"
-like = "Chess.com"
 level = "Medium"
 focus = "Matchmaking, game state, real-time moves"
 
 [[problem]]
 id = "ai-chat"
 title = "AI chat assistant"
-like = "ChatGPT"
 level = "Hard"
 focus = "Streaming responses, GPU queues, history"
 
 [[problem]]
 id = "flash-sale"
 title = "Flash sale"
-like = ""
 level = "Hard"
 focus = "Traffic spikes, inventory counters, queues"

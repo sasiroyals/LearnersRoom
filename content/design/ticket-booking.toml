@@ -1,6 +1,5 @@
 id = "ticket-booking"
 title = "Event ticket booking"
-like = "Ticketmaster"
 level = "Medium"
 focus = "Contention, seat holds, waiting rooms"
 analogy = "Think of a cinema box office on the night of a sold-out premiere. You point at a seat, the clerk puts a `reserved` sign on it for 10 minutes while you pay, and if you wander off the sign is removed. Two people can never buy the same seat, and when the crowd is huge, everyone queues outside and is let in a few at a time."
@@ -86,7 +85,7 @@ kind = "ext"
 tools = "Stripe, Adyen, PayPal"
 x = 760
 y = 460
-note = "An outside company such as Stripe. We send an idempotency key with each charge so a retried request can never charge a fan twice."
+note = "An outside payment provider. We send an idempotency key with each charge so a retried request can never charge a fan twice."
 
 # ---------- simulations ----------
 # step: from, to (or the same box), msg on the arrow, talk (what the box says), say (the explanation),
@@ -222,7 +221,7 @@ questions = [
   {q="How long can a user hold seats before paying?", a="10 minutes, then the seats go back."},
   {q="How big is the biggest on-sale?", a="About a million fans in the first minute, for about 50,000 seats."},
   {q="Must it be fair?", a="Yes, roughly first come, first served. Bots should not win."},
-  {q="Do we handle payments ourselves?", a="No, through a payment provider like Stripe."},
+  {q="Do we handle payments ourselves?", a="No, through an outside payment provider."},
   {q="How many events and users?", a="About 100,000 events a year and 10 million users a day."},
 ]
 functional = [

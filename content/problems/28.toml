@@ -10,7 +10,7 @@ kind = "function"
 story = "You can climb 1 or 2 steps at a time. Write climb(n) that returns how many different ways there are to reach step n. It must be fast for n = 40."
 hints = ["The last move was 1 step or 2 steps: ways(n) = ways(n - 1) + ways(n - 2).", "Plain recursion repeats work. Keep just the last two answers in a loop."]
 approach = "Each answer needs only the two before it, so a loop is O(n) time and O(1) space, versus O(2^n) for plain recursion."
-gfg = "climbing stairs problem"
+keywords = "climbing stairs problem"
 starter = '''
 def climb(n):
     # Write your code here
@@ -45,7 +45,7 @@ kind = "function"
 story = "Write fib(n) recursively (fib(0) = 0, fib(1) = 1), but remember answers in a dict so fib(60) is instant."
 hints = ["Pass a dict memo along, or keep one outside the function.", "Before working anything out, check if n is already in memo."]
 approach = "Each n is worked out once, so the call tree shrinks from O(2^n) to O(n)."
-gfg = "fibonacci memoization"
+keywords = "fibonacci memoization"
 starter = '''
 def fib(n):
     if n < 2:
@@ -81,7 +81,7 @@ kind = "function"
 story = "Write min_coins(coins, amount) that returns the fewest coins that add up to amount, using any coin as many times as you like, or -1 if it cannot be done."
 hints = ["Build a table best[0..amount], where best[0] = 0.", "For each amount a, try every coin c <= a: best[a] = min(best[a], best[a - c] + 1)."]
 approach = "The table is filled from small amounts up, so each answer reuses smaller ones: O(amount x coins) time."
-gfg = "coin change problem"
+keywords = "coin change problem"
 starter = '''
 def min_coins(coins, amount):
     # Write your code here

@@ -10,7 +10,7 @@ kind = "function"
 story = "Write find_index(nums, target) that returns the index of the first target in nums, or -1. Do not use .index()."
 hints = ["Check each position in turn.", "for i in range(len(nums)): if nums[i] == target: return i"]
 approach = "Worst case it checks every item once: O(n) time, O(1) extra space."
-gfg = "linear search python"
+keywords = "linear search python"
 starter = '''
 def find_index(nums, target):
     # Write your code here
@@ -42,7 +42,7 @@ kind = "function"
 story = "Write binary_search(nums, target) for a sorted list. Return the index of target or -1, halving the search range every step."
 hints = ["Keep lo and hi. Look at mid = (lo + hi) // 2.", "If nums[mid] < target, the answer is right of mid: lo = mid + 1."]
 approach = "Each step throws away half of what is left: O(log n) time, O(1) space."
-gfg = "binary search python"
+keywords = "binary search python"
 starter = '''
 def binary_search(nums, target):
     # Write your code here
@@ -83,7 +83,7 @@ kind = "function"
 story = "Write two_sum(nums, target) that returns the indexes (i, j), i < j, of two numbers that add up to target, or None. Aim for one pass, not two nested loops."
 hints = ["For each number n, the partner you need is target - n.", "Store each number's index in a dict as you go, and check it before storing."]
 approach = "The dict turns the inner search into one O(1) lookup: O(n) time instead of O(n^2), using O(n) space."
-gfg = "two sum problem"
+keywords = "two sum problem"
 starter = '''
 def two_sum(nums, target):
     # Write your code here
@@ -117,7 +117,7 @@ kind = "function"
 story = "Write first_repeat(nums) that returns the first value that appears for a second time while reading left to right, or None."
 hints = ["A set answers \"have I seen this?\" in O(1).", "Check before you add."]
 approach = "Checking a list would make this O(n^2). A set keeps it O(n)."
-gfg = "find first repeating element"
+keywords = "find first repeating element"
 starter = '''
 def first_repeat(nums):
     # Write your code here

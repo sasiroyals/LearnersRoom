@@ -1,6 +1,5 @@
 id = "stock-trading"
 title = "Stock trading app"
-like = "Robinhood"
 level = "Hard"
 focus = "Live prices, order state, exchange integration"
 analogy = "Think of a broker on the phone to the stock exchange. The exchange shouts prices all day, and the broker repeats only the ones each client cares about. When you place an order, the broker writes it in the order book first, then phones the exchange, and ticks it off when the exchange calls back to say it was filled. If the line drops, the written order tells them exactly what to ask about."

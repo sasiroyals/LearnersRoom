@@ -10,7 +10,7 @@ kind = "function"
 story = "make_grid(rows, cols) should return a grid of zeros where every row is its own list. Right now changing one cell changes every row. Fix it."
 hints = ["[[0] * cols] * rows repeats one row object.", "Make a new row each time: [[0] * cols for _ in range(rows)]."]
 approach = "The comprehension runs [0] * cols once per row, giving separate lists."
-gfg = "python create 2d list"
+keywords = "python create 2d list"
 starter = '''
 def make_grid(rows, cols):
     return [[0] * cols] * rows
@@ -42,7 +42,7 @@ kind = "function"
 story = "make_adders(n) should return n functions where the i-th one adds i to its argument. Right now every function adds n - 1. Fix it."
 hints = ["A lambda looks i up when it is called, after the loop has finished.", "Freeze the current value with a default: lambda x, i=i: x + i."]
 approach = "Default values are worked out when the lambda is made, so each one keeps its own i."
-gfg = "python lambda in loop"
+keywords = "python lambda in loop"
 starter = '''
 def make_adders(n):
     return [lambda x: x + i for i in range(n)]
@@ -67,7 +67,7 @@ kind = "function"
 story = "remove_evens(nums) should remove every even number from the list, changing it in place. Right now it skips some. Fix it."
 hints = ["Removing an item shifts the rest left, so the loop skips the next one.", "Build the kept items first, then nums[:] = kept."]
 approach = "Never change a list's length while looping over it. Replace its contents in one step instead."
-gfg = "python remove items from list while iterating"
+keywords = "python remove items from list while iterating"
 starter = '''
 def remove_evens(nums):
     for n in nums:
@@ -109,7 +109,7 @@ kind = "function"
 story = "display_name(name) should return the name, or \"Guest\" when the name is empty. The current version uses and, which gives the wrong value. Fix it."
 hints = ["and returns the first falsy value, or the last value.", "or returns the first truthy value: name or \"Guest\"."]
 approach = "An empty string is falsy, so or moves on to \"Guest\"; a real name is truthy and is returned as it is."
-gfg = "python and or operators"
+keywords = "python and or operators"
 starter = '''
 def display_name(name):
     return name and "Guest"

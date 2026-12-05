@@ -1,6 +1,5 @@
 id = "collab-editor"
 title = "Collaborative editor"
-like = "Google Docs"
 level = "Hard"
 focus = "Operational transforms, CRDTs, presence"
 analogy = "Think of two people editing one printed page with a referee in the middle. Each says what they changed (`insert 'Hi' at position 0`), not the whole page. If two changes cross, the referee adjusts the later one so it still lands in the right place, and reads the final order out to both. Little name tags on the page show where everyone's pen is."

@@ -1,6 +1,5 @@
 id = "chat"
 title = "Chat messaging"
-like = "WhatsApp"
 level = "Hard"
 focus = "WebSockets, delivery guarantees, offline users"
 analogy = "Think of a post office that also runs a delivery van to your door. While you are home (online), the van drops letters off instantly. When you are out, letters wait in your PO box (the inbox) and you get a text saying `you have mail`. A letter is taken out of the PO box only when you sign for it, so nothing is ever lost."
@@ -122,7 +121,7 @@ step = [
 id = "group"
 title = "Group message"
 intro = "Alice writes in a group chat of 5 people, including Bob."
-outro = "A group message is stored once, then fanned out to each member's channel and inbox. Capping group size (WhatsApp allows about a thousand) keeps this fan-out bounded."
+outro = "A group message is stored once, then fanned out to each member's channel and inbox. Capping group size (large messaging apps allow around a thousand members) keeps this fan-out bounded."
 step = [
   {from="alice", to="chat1", msg="send m3 to group g", talk="Hi team, pizza at 1?", say="The message is addressed to the group, not to a person."},
   {from="chat1", to="db", msg="members of g", talk="Who is in group g?", say="Server 1 looks up the group's members (and caches the list)."},
@@ -160,7 +159,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is WhatsApp or Messenger. Settle group sizes, offline delivery and receipts, then get to the real questions: how a message reaches someone connected to a different server, and how nothing gets lost."
+intro = "This is one-to-one and group messaging on phones. Settle group sizes, offline delivery and receipts, then get to the real questions: how a message reaches someone connected to a different server, and how nothing gets lost."
 questions = [
   {q="One to one only, or groups too?", a="Both. Groups up to about 100 members."},
   {q="What happens if the receiver is offline?", a="They get the message when they come back, and a push notification now."},

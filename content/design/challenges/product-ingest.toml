@@ -42,7 +42,8 @@ budget = 6000
 
 [[reported]]
 company = "Amazon"
-as_asked = "Design a system that can handle inserting millions of products. There may not be a way to distinguish duplicates."
+asked = "Design a way to load millions of products, when duplicates may be impossible to tell apart."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

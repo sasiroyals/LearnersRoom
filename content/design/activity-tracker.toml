@@ -1,6 +1,5 @@
 id = "activity-tracker"
 title = "Activity tracking"
-like = "Strava"
 level = "Medium"
 focus = "Offline-first clients, GPS batches, leaderboards"
 analogy = "Think of a runner with a notebook. During the run they jot down where they are every few seconds, even in a forest with no phone signal. Back home, they hand the whole notebook in at once. The club adds their distance to the weekly scoreboard on the wall, which is always kept in order."

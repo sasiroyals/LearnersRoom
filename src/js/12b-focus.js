@@ -21,7 +21,7 @@ function sdDrawerList(){
   const cat = sdUI.drCat || sd.cat, q = sdUI.q.trim().toLowerCase(), C = cat==='concepts';
   const cats = C ? SD_CONCEPT_CATALOG : SD_CATALOG, store_ = C ? SD_CONCEPTS : SD_PROBLEMS;
   const groups = C ? SD_STAGES.map(s=>[s.title, cats.filter(c=>c.stage===s.id)]) : ['Easy','Medium','Hard'].map(l=>[l, cats.filter(c=>c.level===l)]);
-  const match = c=> !q || (c.title + ' ' + (c.focus||'') + ' ' + (c.like||'')).toLowerCase().includes(q);
+  const match = c=> !q || (c.title + ' ' + (c.focus||'')).toLowerCase().includes(q);
   const h = groups.map(([t, cs])=>{ cs = cs.filter(match); if(!cs.length) return '';
     return `<h3>${esc(t)}</h3><ul>` + cs.map(c=>{ const on = c.id===sd.id, ok = !!store_[c.id];
       return `<li><button type="button" class="sd-dr-item${on?' on':''}" data-drgo="${c.id}" ${ok?'':'disabled'} ${on?'aria-current="page"':''}><span class="sd-i">${cats.indexOf(c)+1}</span><span class="sd-dr-t">${esc(c.title)}</span>${on ? '<span class="sd-dr-here">here</span>' : ok ? '' : '<span class="sd-dr-here">soon</span>'}</button></li>`; }).join('') + `</ul>`; }).join('');

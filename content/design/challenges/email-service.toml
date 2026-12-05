@@ -42,7 +42,8 @@ budget = 14000
 
 [[reported]]
 company = "Google"
-as_asked = "Design the server infrastructure for Gmail."
+asked = "Design the servers behind a large web email service (the question named Gmail)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

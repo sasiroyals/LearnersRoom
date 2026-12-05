@@ -1,6 +1,5 @@
 id = "metrics"
 title = "Metrics monitoring"
-like = "Datadog"
 level = "Hard"
 focus = "Time-series storage, ingestion, alerting"
 analogy = "Think of a hospital ward where every bed has a monitor. Each monitor writes a number every few seconds onto a long paper roll, one roll per patient and measurement. Nurses do not watch every roll; a small alarm on each roll beeps if the number stays too high for a few minutes. Old rolls are folded into hourly summaries so the archive does not fill the building."

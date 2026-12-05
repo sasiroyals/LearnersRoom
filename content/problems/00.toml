@@ -10,7 +10,7 @@ kind = "output"
 story = "Print this banner exactly, one line at a time:\n\n*****\nHi!\n*****"
 hints = ["Each print(...) shows one line.", "Text goes in quotes: print(\"*****\")."]
 approach = "Three print lines, each with its text in quotes, in the order the banner shows."
-gfg = "python print function"
+keywords = "python print function"
 starter = '''
 # Print the banner below.
 '''
@@ -35,7 +35,7 @@ kind = "output"
 story = "A name is stored in name. Print Hello followed by the name, with a space between them."
 hints = ["The name is already in name, so do not put it in quotes.", "print(\"Hello\", name) puts a space between the two parts."]
 approach = "print can show several things separated by commas. Text in quotes is shown as it is; name without quotes is looked up."
-gfg = "python variables"
+keywords = "python variables"
 starter = '''
 # The input is already in: name
 # Write your code below and print the answer.
@@ -74,7 +74,7 @@ kind = "output"
 story = "price and qty are given. The program should print the total cost, price times qty, but it stops with an error. Find the mistake and fix it."
 hints = ["Run it and read the error. Which line does it name?", "Names are case sensitive: Total and total are different names."]
 approach = "The program created total with a small t, then asked for Total with a capital T. Using the same spelling fixes it."
-gfg = "python nameerror"
+keywords = "python nameerror"
 starter = '''
 total = price * qty
 print(Total)

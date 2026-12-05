@@ -40,7 +40,8 @@ budget = 32000
 
 [[reported]]
 company = "Google"
-as_asked = "Design a search engine."
+asked = "Design a web search engine."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

@@ -42,7 +42,8 @@ budget = 16000
 
 [[reported]]
 company = "Meta"
-as_asked = "Build a key-value database"
+asked = "Build a database that stores values by key."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""
