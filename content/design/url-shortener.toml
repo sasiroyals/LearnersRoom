@@ -87,7 +87,7 @@ id = "create"
 title = "Shorten a link"
 intro = "Priya wants to share a very long link in a text message. She pastes it in and asks for a short one. Follow the request and watch how we make a code nobody else will ever get."
 outro = "The new link is saved. Notice that nothing went into the cache: we only cache links when someone actually opens them, so links nobody clicks never use up memory."
-data = {counter="next number: 1000041", db="1 billion rows"}
+data = {counter="next number: 1000041", db="2 billion rows"}
 step = [
   {from="client", to="gw", msg="POST /urls", talk="Hi. Here is a very long link. Please give me a short one.", say="The browser sends the long URL in a **POST** request. It could also ask for a custom alias or an expiry date.", code="{ \"long_url\": \"https://example.com/very/long/path?ref=campaign-42\" }"},
   {from="gw", to="write", msg="route POST", talk="A POST means `make something new`. That is a job for the write service.", say="The API gateway checks this user has not sent too many requests, then hands the request to any copy of the **write service**. All copies are identical, so it does not matter which one."},
@@ -196,7 +196,7 @@ intro = "Do not start drawing. Spend the first five minutes asking questions, th
 questions = [
   {q="Can users pick their own short code, like `lr.example/sale`?", a="Yes, an optional custom alias of up to 30 characters. It must be unique too."},
   {q="Do links expire?", a="Optionally. The creator can set an expiry date; by default links live forever."},
-  {q="How much traffic: how many new links and how many clicks?", a="About 100 million daily users, about 1 million new links a day and about 1 billion redirects a day."},
+  {q="How much traffic: how many new links and how many clicks?", a="About 20 million people click our links each day; about 2 million new links are made a day and about 600 million redirects are served a day."},
   {q="If two people shorten the same long URL, do they get the same code?", a="No. Each create is its own link with its own owner and expiry."},
   {q="Do we need click analytics?", a="A simple click count is nice to have. Dashboards are out of scope."},
   {q="Must codes be hard to guess?", a="Not secret, but they should not be plainly sequential like 1, 2, 3."},
@@ -208,17 +208,17 @@ functional = [
 ]
 nonfunctional = [
   "Each short code is unique: two links never share a code.",
-  "Redirects are fast: p95 under 100 ms end to end.",
-  "Redirects are highly available: 99.99%.",
-  "Scale to 1 billion links and about 35,000 redirects a second at peak.",
+  "Redirects are fast: p95 under 80 ms end to end.",
+  "Redirects are highly available: 99.95%.",
+  "Scale to about 2 billion links over three years and about 21,000 redirects a second at peak.",
 ]
 nfr = [
   {need="Unique codes", target="Zero duplicates, ever", drives="A counter that never repeats, plus the code as the primary key, so the database itself rejects a duplicate."},
-  {need="Fast redirects", target="p95 under 100 ms end to end, under 10 ms inside our servers", drives="An in-memory cache in front of the database, and a redirect service that does nothing else."},
-  {need="Availability", target="99.99% for redirects, about 52 minutes of downtime a year", drives="Stateless servers with a spare (N+1), database replicas, and choosing availability over strict consistency when reading."},
+  {need="Fast redirects", target="p95 under 80 ms end to end, under 10 ms inside our servers", drives="An in-memory cache in front of the database, and a redirect service that does nothing else."},
+  {need="Availability", target="99.95% for redirects, about 4.4 hours of downtime a year at most", drives="Stateless servers with a spare (N+1), database replicas, and choosing availability over strict consistency when reading."},
   {need="Consistency", target="A new link works everywhere within about a second", drives="Replica lag of a few milliseconds is fine. The creator is answered from the primary, so their own link works at once."},
   {need="Durability", target="A created link is never lost", drives="The database is the source of truth, with replicas and daily backups. The cache can always be rebuilt."},
-  {need="Scale", target="1 billion links, about 35,000 redirects a second at peak", drives="Separate read and write services, because their traffic differs about 1,000 times."},
+  {need="Scale", target="About 2 billion links, about 21,000 redirects a second at peak", drives="Separate read and write services, because their traffic differs about 300 times."},
 ]
 out = [
   "Click analytics dashboards (we only count clicks).",
@@ -227,15 +227,15 @@ out = [
 ]
 capacity = [
   {q="How many links are created per second?", calc="1,000,000 links a day ÷ 86,400 seconds in a day ≈ 12 a second.\nPeaks are about 5 times the average: 12 × 5 = 60 a second.", result="About 12 writes a second, 60 at peak. Writes are easy."},
-  {q="How many redirects per second?", calc="1,000,000,000 redirects a day ÷ 86,400 ≈ 11,600 a second.\nPeak at 3 times the average: 11,600 × 3 ≈ 35,000 a second.", result="About 11,600 reads a second, 35,000 at peak. Reads are about 1,000 times writes."},
-  {q="How much storage after 3 years?", calc="1,000,000 a day × 365 × 3 ≈ 1.1 billion links.\nOne row: code 7 B + long URL ~400 B + user, dates ~50 B ≈ 500 B.\n1.1 billion × 500 B ≈ 550 GB.", result="About 550 GB. One database server with replicas holds it, so we do not need sharding yet."},
-  {q="How long must a code be?", calc="Base 62 means a-z, A-Z and 0-9: 62 characters.\n62^6 ≈ 56.8 billion codes. 62^7 ≈ 3.5 trillion.\nWe need about 1.1 billion, plus growth.", result="6 characters last for decades. Allow 7 so we never run out."},
-  {q="How big a cache do we need?", calc="Clicks follow the 80/20 rule: about 20% of links get 80% of clicks.\nSay 100 million different links are clicked a day; 20% is 20 million.\n20 million × 500 B = 10 GB.", result="About 10 GB of hot links: one Redis server (with a replica) fits it, for a hit rate around 90%."},
-  {q="How many redirect servers?", calc="One server handles about 5,000 simple redirects a second.\n35,000 at peak ÷ 5,000 = 7 servers.\nAdd one spare so a crash does not hurt: N + 1 = 8.", result="About 8 redirect servers at peak. You can try exactly this in the playground."},
-  {q="How much load reaches the database?", calc="With a 90% cache hit rate, only 10% of reads miss.\n35,000 × 10% = 3,500 reads a second, plus 60 writes.", result="About 3,600 queries a second: one primary and two read replicas is plenty. Without the cache it would be 35,000, which is a very different design."},
+  {q="How many redirects per second?", calc="600,000,000 redirects a day ÷ 86,400 ≈ 6,900 a second.\nPeak at 3 times the average: 6,900 × 3 ≈ 21,000 a second.", result="About 6,900 reads a second, 21,000 at peak. Reads are about 300 times writes."},
+  {q="How much storage after 3 years?", calc="2,000,000 a day × 365 × 3 ≈ 2.2 billion links.\nOne row: code 7 B + long URL ~400 B + user, dates ~50 B ≈ 500 B.\n2.2 billion × 500 B ≈ 1.1 TB.", result="About 1.1 TB. One database server with replicas holds it, so we do not need sharding yet."},
+  {q="How long must a code be?", calc="Base 62 means a-z, A-Z and 0-9: 62 characters.\n62^6 ≈ 56.8 billion codes. 62^7 ≈ 3.5 trillion.\nWe need about 2.2 billion, plus growth.", result="6 characters last for decades. Allow 7 so we never run out."},
+  {q="How big a cache do we need?", calc="Clicks follow the 80/20 rule: about 20% of links get 80% of clicks.\nSay 60 million different links are clicked a day; 20% is 12 million.\n12 million × 500 B = 6 GB.", result="About 6 GB of hot links: one Redis server (with a replica) fits it, for a hit rate around 90%."},
+  {q="How many redirect servers?", calc="One server handles about 5,000 simple redirects a second.\n21,000 at peak ÷ 5,000 ≈ 4.2, so 5 servers.\nAdd one spare so a crash does not hurt: N + 1 = 6.", result="About 6 redirect servers at peak. You can try exactly this in the playground."},
+  {q="How much load reaches the database?", calc="With a 90% cache hit rate, only 10% of reads miss.\n21,000 × 10% = 2,100 reads a second, plus about 70 writes at peak.", result="About 2,200 queries a second: one primary and two read replicas is plenty. Without the cache it would be 21,000, which is a very different design."},
 ]
 numbers = [
-  "Storage is small (550 GB), so this is not a big-data problem.",
+  "Storage is modest (about 1 TB), so this is not a big-data problem.",
   "Reads are 1,000 times writes, so the read path gets a cache and its own service.",
   "The two hard parts are making codes unique and keeping redirects fast and available. Say this out loud before you draw.",
 ]
@@ -270,7 +270,7 @@ field = [
 
 [walk.store]
 pick = "PostgreSQL with two read replicas (DynamoDB also works)"
-why = "Every query is a lookup by one key, the data is 550 GB, and we need a hard unique guarantee. A relational database with a primary key does all of that. DynamoDB with `code` as the partition key is an equally good answer and removes sharding work later; say why you chose either."
+why = "Every query is a lookup by one key, the data is about 1 TB, and we need a hard unique guarantee. A relational database with a primary key does all of that. DynamoDB with `code` as the partition key is an equally good answer and removes sharding work later; say why you chose either."
 code = """CREATE TABLE links (
   code        VARCHAR(7)  PRIMARY KEY,
   long_url    TEXT        NOT NULL,
@@ -435,7 +435,7 @@ why = "A counter can never collide, so no retry loop and no extra database check
 choice = "Database"
 pick = "PostgreSQL with read replicas"
 over = "Sharded NoSQL from day one"
-why = "550 GB of key lookups fits one primary. Sharding adds work we do not need until several terabytes. DynamoDB is a fine alternative if the team already runs it."
+why = "About 1 TB of key lookups fits one primary. Sharding adds work we do not need until several terabytes. DynamoDB is a fine alternative if the team already runs it."
 
 [[walk.tradeoffs]]
 choice = "Cache updates"
@@ -477,7 +477,7 @@ a = "Sequential codes are guessable. Scramble the counter value with a reversibl
 
 [[walk.say.strong]]
 weak = "I will add a cache to make it fast."
-strong = "Peak is about 35,000 redirects a second. With a 90% hit rate the database sees 3,500, which one primary and two replicas handle comfortably."
+strong = "Peak is about 21,000 redirects a second. With a 90% hit rate the database sees 2,100, which one primary and two replicas handle comfortably."
 
 [[walk.say.strong]]
 weak = "I will hash the URL to get a code."
@@ -489,7 +489,7 @@ strong = "I split redirect from create because their traffic differs 1,000 times
 
 [[walk.say.strong]]
 weak = "NoSQL, because it scales."
-strong = "It is 550 GB of single-key lookups. Postgres with replicas fits. I would only shard, by code, past a few terabytes."
+strong = "It is about 1 TB of single-key lookups. Postgres with replicas fits. I would only shard, by code, past a few terabytes."
 
 [arch]
 solves = "Writes take a unique number from the **ID counter** and store one row; reads, which are almost all the traffic, are answered from the **URL cache** and only fall back to the database on a miss. Unique codes and cheap redirects are exactly the two things the problem asked for."

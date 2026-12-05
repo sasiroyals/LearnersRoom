@@ -241,9 +241,10 @@ questions = [
   {q="How many events and users?", a="About 100,000 events a year and 10 million users a day."},
 ]
 functional = [
-  "Users can view an event, including which seats are available.",
-  "Users can search for events by name, performer, location and date.",
-  "Users can book tickets: choose seats, hold them briefly, and pay.",
+  "Fans pick exact seats on a live seat map that shows what is still free.",
+  "A picked seat is held for that fan for 10 minutes while they pay, then released if they don't.",
+  "Paying turns the hold into a ticket, and every ticket is for a different seat.",
+  "Fans find shows by artist, city and date.",
 ]
 nfr = [
   {need="No double booking", target="A seat is never sold twice", drives="A short hold with a lock (Redis SET NX with a TTL) and a final conditional update in the database."},
