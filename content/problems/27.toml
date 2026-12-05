@@ -10,7 +10,7 @@ kind = "function"
 story = "Write is_balanced(text) that returns True if every (, [ and { in text is closed by the matching bracket in the right order."
 hints = ["Push each opening bracket onto a stack.", "On a closing bracket, the top of the stack must be its partner. At the end the stack must be empty."]
 approach = "The last bracket opened must be the first closed, which is exactly what a stack gives you. O(n) time."
-gfg = "check for balanced parentheses"
+keywords = "check for balanced parentheses"
 starter = '''
 def is_balanced(text):
     # Write your code here
@@ -50,7 +50,7 @@ kind = "function"
 story = "Node, build and to_list are given. Write reverse(head) that reverses the linked list by changing the next links, and returns the new head."
 hints = ["Walk the list keeping prev (starts as None) and current.", "For each node: save next, point it at prev, then move prev and current forward."]
 approach = "Each node's arrow is flipped once: O(n) time and O(1) extra space."
-gfg = "reverse a linked list"
+keywords = "reverse a linked list"
 starter = '''
 class Node:
     def __init__(self, value, next=None):
@@ -127,7 +127,7 @@ kind = "function"
 story = "TreeNode and inorder are given. Write insert(root, value) that adds value to the binary search tree and returns the root. Smaller values go left, others go right."
 hints = ["If root is None, the new node is the root.", "Otherwise recurse into the left or right subtree and attach the result."]
 approach = "Each step goes one level down, so insert is O(height): O(log n) for a balanced tree."
-gfg = "binary search tree insertion"
+keywords = "binary search tree insertion"
 starter = '''
 class TreeNode:
     def __init__(self, value):
@@ -193,7 +193,7 @@ kind = "function"
 story = "Write k_smallest(nums, k) that returns the k smallest numbers in increasing order, using the heapq module."
 hints = ["heapq.heapify turns a list into a heap in O(n).", "heapq.heappop takes out the smallest item each time."]
 approach = "heapify is O(n) and each pop is O(log n), so this is O(n + k log n)."
-gfg = "k smallest elements heap"
+keywords = "k smallest elements heap"
 starter = '''
 import heapq
 

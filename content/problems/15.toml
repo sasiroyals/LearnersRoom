@@ -10,7 +10,7 @@ kind = "function"
 story = "Square and Rect are given; each has area(). Write total_area(shapes) that returns the sum of the areas of all the shapes in the list."
 hints = ["Do not check the type: just call s.area() on each one.", "sum(s.area() for s in shapes)"]
 approach = "One call, s.area(), runs different code depending on the object: that is polymorphism."
-gfg = "python polymorphism"
+keywords = "python polymorphism"
 starter = '''
 class Square:
     def __init__(self, side):
@@ -70,7 +70,7 @@ kind = "function"
 story = "Write all_speak(things) that returns a list of what each thing says, by calling its speak() method. Duck and Robot are given and share no parent class."
 hints = ["Python does not care about the class, only that the method exists.", "[t.speak() for t in things]"]
 approach = "Duck typing: if it has speak(), you can call it, whatever its class."
-gfg = "python duck typing"
+keywords = "python duck typing"
 starter = '''
 class Duck:
     def speak(self):
@@ -116,7 +116,7 @@ kind = "function"
 story = "Vector(x, y) is given with as_tuple(). Add __add__ so that Vector(1, 2) + Vector(3, 4) gives Vector(4, 6)."
 hints = ["a + b calls a.__add__(b).", "Return a new Vector(self.x + other.x, self.y + other.y)."]
 approach = "Defining __add__ teaches + what to do with your own objects."
-gfg = "python operator overloading"
+keywords = "python operator overloading"
 starter = '''
 class Vector:
     def __init__(self, x, y):

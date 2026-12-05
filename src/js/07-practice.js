@@ -72,7 +72,7 @@ function prGo(i, fromScrub){
 const PROB_ALGO = [[/\bbst\b|binary tree|traversal/, 'tree'], [/binary search|bisect/, 'binary-search'], [/two sum/, 'two-sum'], [/merge two sorted|two pointers?/, 'two-pointers'], [/sliding window|window/, 'sliding-window'],
   [/bubble sort|insertion sort|insert into a sorted/, 'insertion-sort'], [/fibonacci|recurs/, 'recursion'], [/linked/, 'linked-list'], [/graph|bfs|breadth/, 'graph-bfs'], [/coin|dynamic programming/, 'dp-coins'],
   [/bracket|parenthes|balanced|stack/, 'stack']];
-function probAlgo(p){ const t = (p.title + ' ' + (p.gfg || '')).toLowerCase(); const m = PROB_ALGO.find(([re])=> re.test(t)); return m && typeof alFind==='function' ? alFind(m[1]) : null; }
+function probAlgo(p){ const t = (p.title + ' ' + (p.keywords || '')).toLowerCase(); const m = PROB_ALGO.find(([re])=> re.test(t)); return m && typeof alFind==='function' ? alFind(m[1]) : null; }
 const ALL_PROBLEMS = [], PROB_BY_ID = {}, PROB_BY_LESSON = {};
 inTopicOrder(PROBLEMS).forEach((ps, k)=> ps.forEach(p=>{ const q = Object.assign({topic:Object.keys(PROBLEMS).sort()[k]}, p); ALL_PROBLEMS.push(q); PROB_BY_ID[p.id] = q; PROB_BY_LESSON[p.lesson] = q; }));
 const probLessonTitle = id => id==='alias' ? 'Why did both lists change?' : TL_LESSONS[id] ? TL_LESSONS[id].title : id;

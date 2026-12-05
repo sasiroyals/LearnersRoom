@@ -1,227 +1,252 @@
-# Every System Design problem, in the order shown on the list page.
-# A problem opens once content/design/<id>.toml exists; the rest show as "Soon".
-# `like` names a well-known product with the same shape, so students know what is meant.
+# Every System Design problem, grouped into the stages of the Learners Room path and in the order shown on the list page.
+# Problems were chosen for the engineering ideas each stage teaches; docs/system-design-provenance.md records how each
+# one was developed. A problem opens once content/design/<id>.toml exists.
+
+[[stage]]
+id = "core"
+title = "One service, one store"
+blurb = "Reads and writes, caching, unique keys and counters. Each problem adds one idea to a small design."
+
+[[stage]]
+id = "background"
+title = "Work that happens later"
+blurb = "Queues, workers, retries and idempotency: the system answers now and finishes the job safely afterwards."
+
+[[stage]]
+id = "contention"
+title = "Many people, one thing"
+blurb = "Holds, locks and transactions for when thousands of people want the same seat, item or answer at once."
+
+[[stage]]
+id = "streams"
+title = "Data in motion"
+blurb = "Live connections and event streams: counting, routing and reacting to data while it is still arriving."
+
+[[stage]]
+id = "global"
+title = "Serving everyone, everywhere"
+blurb = "Fan-out, media, location and search at large scale, across regions and expensive hardware."
 
 [[problem]]
 id = "url-shortener"
+stage = "core"
 title = "URL shortener"
-like = "Bitly"
 level = "Easy"
 focus = "Read-heavy lookups, unique IDs, caching"
 
 [[problem]]
-id = "file-sync"
-title = "File storage and sync"
-like = "Dropbox"
-level = "Medium"
-focus = "Large uploads, presigned URLs, change sync"
+id = "id-generator"
+stage = "core"
+title = "Unique ID generator"
+level = "Easy"
+focus = "Time-ordered 64-bit IDs, clocks, no coordination"
 
 [[problem]]
-id = "local-delivery"
-title = "Local delivery service"
-like = "Gopuff"
-level = "Medium"
-focus = "Inventory by location, nearby search"
-
-[[problem]]
-id = "ticket-booking"
-title = "Event ticket booking"
-like = "Ticketmaster"
-level = "Medium"
-focus = "Contention, seat holds, waiting rooms"
-
-[[problem]]
-id = "news-feed"
-title = "Social news feed"
-like = "Facebook News Feed"
-level = "Medium"
-focus = "Fan-out on write vs read, celebrities"
-
-[[problem]]
-id = "swipe-matching"
-title = "Swipe-based matching"
-like = "Tinder"
-level = "Medium"
-focus = "Geo search, consistent match detection"
-
-[[problem]]
-id = "code-judge"
-title = "Online coding judge"
-like = "LeetCode"
-level = "Medium"
-focus = "Running untrusted code, live leaderboards"
-
-[[problem]]
-id = "chat"
-title = "Chat messaging"
-like = "WhatsApp"
-level = "Hard"
-focus = "WebSockets, delivery guarantees, offline users"
+id = "leaderboard"
+stage = "core"
+title = "Live game leaderboard"
+level = "Easy"
+focus = "Sorted sets, rank queries, hot keys"
 
 [[problem]]
 id = "rate-limiter"
+stage = "core"
 title = "Rate limiter"
-like = ""
 level = "Medium"
 focus = "Token buckets, shared counters, atomic updates"
 
 [[problem]]
-id = "video-streaming"
-title = "Video upload and streaming"
-like = "YouTube"
-level = "Hard"
-focus = "Chunked uploads, transcoding, adaptive streaming"
-
-[[problem]]
-id = "live-comments"
-title = "Live comments"
-like = "Facebook Live"
-level = "Hard"
-focus = "Real-time broadcast, pub/sub across servers"
-
-[[problem]]
-id = "top-k"
-title = "Top K most viewed videos"
-like = "YouTube Top K"
-level = "Hard"
-focus = "Stream counting, time windows, heaps"
-
-[[problem]]
-id = "ride-hailing"
-title = "Ride hailing"
-like = "Uber"
-level = "Hard"
-focus = "Location updates, geo indexes, matching locks"
-
-[[problem]]
-id = "web-crawler"
-title = "Web crawler"
-like = ""
-level = "Hard"
-focus = "Queues, politeness, fault tolerance"
-
-[[problem]]
-id = "ad-clicks"
-title = "Ad click aggregator"
-like = ""
-level = "Hard"
-focus = "Stream processing, deduplication, reconciliation"
-
-[[problem]]
-id = "post-search"
-title = "Post search"
-like = "Facebook search"
-level = "Hard"
-focus = "Inverted indexes, ranking, write-heavy indexing"
-
-[[problem]]
-id = "local-reviews"
-title = "Nearby places and reviews"
-like = "Yelp"
-level = "Medium"
-focus = "Geo search, rating aggregates"
-
-[[problem]]
-id = "photo-sharing"
-title = "Photo sharing"
-like = "Instagram"
-level = "Hard"
-focus = "Media storage, CDN, hybrid feed"
-
-[[problem]]
-id = "activity-tracker"
-title = "Activity tracking"
-like = "Strava"
-level = "Medium"
-focus = "Offline-first clients, GPS batches, leaderboards"
-
-[[problem]]
 id = "distributed-cache"
+stage = "core"
 title = "Distributed cache"
-like = ""
 level = "Hard"
 focus = "Eviction, consistent hashing, replication"
 
 [[problem]]
-id = "online-auction"
-title = "Online auction"
-like = "eBay"
-level = "Hard"
-focus = "Concurrent bids, real-time price updates"
-
-[[problem]]
-id = "job-scheduler"
-title = "Job scheduler"
-like = ""
-level = "Hard"
-focus = "Time-based queues, at-least-once execution"
-
-[[problem]]
-id = "news-aggregator"
-title = "News aggregator"
-like = "Google News"
+id = "feature-flags"
+stage = "core"
+title = "Feature flag service"
 level = "Medium"
-focus = "Crawling feeds, ranking, pagination"
-
-[[problem]]
-id = "price-tracker"
-title = "Price tracking service"
-like = "CamelCamelCamel"
-level = "Medium"
-focus = "Scheduled scraping, alerts on change"
+focus = "Read-mostly config, local evaluation, fast safe rollout"
 
 [[problem]]
 id = "notifications"
+stage = "background"
 title = "Notification system"
-like = ""
 level = "Medium"
 focus = "Fan-out, retries, user preferences"
 
 [[problem]]
-id = "stock-trading"
-title = "Stock trading app"
-like = "Robinhood"
-level = "Hard"
-focus = "Live prices, order state, exchange integration"
+id = "webhooks"
+stage = "background"
+title = "Webhook delivery"
+level = "Medium"
+focus = "Retries with backoff, per-customer isolation, signatures"
 
 [[problem]]
-id = "collab-editor"
-title = "Collaborative editor"
-like = "Google Docs"
+id = "email-delivery"
+stage = "background"
+title = "Bulk email delivery"
+level = "Medium"
+focus = "Send queues, provider limits, bounces and suppression"
+
+[[problem]]
+id = "job-scheduler"
+stage = "background"
+title = "Job scheduler"
 level = "Hard"
-focus = "Operational transforms, CRDTs, presence"
+focus = "Time-based queues, at-least-once execution"
+
+[[problem]]
+id = "audit-log"
+stage = "background"
+title = "Tamper-evident audit log"
+level = "Medium"
+focus = "Append-only writes, hash chains, cheap long retention"
+
+[[problem]]
+id = "web-crawler"
+stage = "background"
+title = "Web crawler"
+level = "Hard"
+focus = "Queues, politeness, fault tolerance"
+
+[[problem]]
+id = "ticket-booking"
+stage = "contention"
+title = "Event ticket booking"
+level = "Medium"
+focus = "Contention, seat holds, waiting rooms"
+
+[[problem]]
+id = "inventory-hold"
+stage = "contention"
+title = "Checkout stock reservation"
+level = "Medium"
+focus = "Atomic decrements, expiring holds, no overselling"
+
+[[problem]]
+id = "online-exam"
+stage = "contention"
+title = "Online exam platform"
+level = "Medium"
+focus = "Start-time bursts, autosave, timed submissions"
 
 [[problem]]
 id = "payments"
+stage = "contention"
 title = "Payment system"
-like = "Stripe"
 level = "Hard"
 focus = "Idempotency, ledgers, webhooks"
 
 [[problem]]
+id = "chat"
+stage = "streams"
+title = "Chat messaging"
+level = "Hard"
+focus = "WebSockets, delivery guarantees, offline users"
+
+[[problem]]
+id = "warehouse-tracking"
+stage = "streams"
+title = "Warehouse tracking"
+level = "Medium"
+focus = "Scanner events, live state, late and duplicate data"
+
+[[problem]]
+id = "collab-editor"
+stage = "streams"
+title = "Collaborative editor"
+level = "Hard"
+focus = "Operational transforms, CRDTs, presence"
+
+[[problem]]
 id = "metrics"
-title = "Metrics monitoring"
-like = "Datadog"
+stage = "streams"
+title = "Server metrics and alerts"
 level = "Hard"
 focus = "Time-series storage, ingestion, alerting"
 
 [[problem]]
-id = "online-chess"
-title = "Online chess"
-like = "Chess.com"
+id = "ad-clicks"
+stage = "streams"
+title = "Ad click counting"
+level = "Hard"
+focus = "Stream processing, deduplication, reconciliation"
+
+[[problem]]
+id = "top-k"
+stage = "streams"
+title = "Trending top lists"
+level = "Hard"
+focus = "Stream counting, time windows, heaps"
+
+[[problem]]
+id = "fraud-check"
+stage = "streams"
+title = "Real-time fraud check"
+level = "Hard"
+focus = "Millisecond budgets, live features, fail-open or fail-closed"
+
+[[problem]]
+id = "api-metering"
+stage = "streams"
+title = "API usage metering"
+level = "Hard"
+focus = "Exactly-once counts for billing, quotas, late events"
+
+[[problem]]
+id = "news-feed"
+stage = "global"
+title = "Social news feed"
 level = "Medium"
-focus = "Matchmaking, game state, real-time moves"
+focus = "Fan-out on write vs read, celebrities"
 
 [[problem]]
-id = "ai-chat"
-title = "AI chat assistant"
-like = "ChatGPT"
+id = "photo-sharing"
+stage = "global"
+title = "Photo sharing"
 level = "Hard"
-focus = "Streaming responses, GPU queues, history"
+focus = "Media storage, CDN, hybrid feed"
 
 [[problem]]
-id = "flash-sale"
-title = "Flash sale"
-like = ""
+id = "file-sync"
+stage = "global"
+title = "File storage and sync"
+level = "Medium"
+focus = "Large uploads, presigned URLs, change sync"
+
+[[problem]]
+id = "video-streaming"
+stage = "global"
+title = "Video upload and streaming"
 level = "Hard"
-focus = "Traffic spikes, inventory counters, queues"
+focus = "Chunked uploads, transcoding, adaptive streaming"
+
+[[problem]]
+id = "local-reviews"
+stage = "global"
+title = "Nearby places and reviews"
+level = "Medium"
+focus = "Geo search, rating aggregates"
+
+[[problem]]
+id = "ride-hailing"
+stage = "global"
+title = "Ride hailing"
+level = "Hard"
+focus = "Location updates, geo indexes, matching locks"
+
+[[problem]]
+id = "product-search"
+stage = "global"
+title = "Product search"
+level = "Medium"
+focus = "Inverted indexes, indexing pipeline, typo tolerance"
+
+[[problem]]
+id = "inference-router"
+stage = "global"
+title = "AI inference router"
+level = "Hard"
+focus = "GPU pools, batching, admission control, streaming"

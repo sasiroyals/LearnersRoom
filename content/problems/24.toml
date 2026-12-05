@@ -10,7 +10,7 @@ kind = "function"
 story = "Write parse_line(line) that turns a line like \" ann , 30 , paris \" into [\"ann\", \"30\", \"paris\"]. It only parses: no printing, no file reading."
 hints = ["line.split(\",\") splits on commas.", "strip() removes spaces at both ends of each part."]
 approach = "A function with one job is easy to test and reuse. Reading files and printing belong elsewhere."
-gfg = "python split string by comma"
+keywords = "python split string by comma"
 starter = '''
 def parse_line(line):
     # Write your code here
@@ -36,7 +36,7 @@ kind = "function"
 story = "Write two discount functions, half_off(price) and ten_off(price) (10 off, never below 0), and checkout(price, discount) that applies whichever discount function it is given."
 hints = ["Functions can be passed around like any value.", "checkout just returns discount(price)."]
 approach = "checkout does not know which discount it has; you can add new strategies without changing it."
-gfg = "python strategy pattern"
+keywords = "python strategy pattern"
 starter = '''
 def half_off(price):
     pass
@@ -80,7 +80,7 @@ kind = "function"
 story = "Square and Circle are given. Write make_shape(kind, size) that returns a Square for \"square\", a Circle for \"circle\", and raises ValueError for anything else."
 hints = ["A dict from names to classes keeps the choice in one place.", "Look the class up, then call it with size."]
 approach = "The factory is the one place that decides which class to build; callers only name what they want."
-gfg = "python factory method"
+keywords = "python factory method"
 starter = '''
 class Square:
     def __init__(self, size):

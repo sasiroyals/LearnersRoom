@@ -87,7 +87,9 @@ def test_challenge(path):
 
     # company labels only with a public source, a date when the source gives one, and a stated confidence
     for r in d.get("reported", []):
-        assert r["company"] and r["as_asked"] and r["source"], "a report names the company, the question as asked and the source"
+        assert r["company"] and r["asked"] and r["source"], "a report names the company, the question (in our own words) and the source"
+        assert "as_asked" not in r, "reported questions are paraphrased, never quoted"
+        assert len(r["verified"]) == 10 and r["verified"][4] == "-", "verified: the date we last checked the source lists it"
         assert r["url"].startswith("https://"), "a report links its source"
         assert r["confidence"] in ("high", "medium", "low")
         assert r["date"] == "" or len(r["date"]) == 10 and r["date"][4] == "-" and r["date"][7] == "-", "date is YYYY-MM-DD or empty"

@@ -41,7 +41,8 @@ budget = 6000
 
 [[reported]]
 company = "Google"
-as_asked = "Create a cache where values get invalidated based on a TTL (time to live)."
+asked = "Build a cache whose entries expire after a time to live."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"
@@ -49,7 +50,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Google"
-as_asked = "Design an in-memory cache for web pages."
+asked = "Design a cache that keeps web pages in memory."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

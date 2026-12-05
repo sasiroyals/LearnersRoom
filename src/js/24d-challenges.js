@@ -26,8 +26,9 @@ function chOrigin(C){
   const R = C.reported || [];
   if(!R.length) return `<p class="ch-orig"><b>General interview practice.</b> Written for Learners Room and not linked to any company.</p>`;
   const conf = {high:'High confidence', medium:'Medium confidence', low:'Low confidence: a related question, not this exact one'};
-  return `<div class="ch-orig"><b>Reported in interviews</b><ul>${R.map(r=> `<li><span class="ch-co">${esc(r.company)}</span> “${esc(r.as_asked)}” <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a>${r.date ? `, ${esc(r.date)}` : ''} · ${esc(conf[r.confidence] || r.confidence)}</li>`).join('')}</ul>
-    <p>These are candidates' own accounts, collected by the source named. The brief, numbers, tests and reference here are written independently for Learners Room.</p></div>`;
+  return `<div class="ch-orig"><b>Reported in interviews by candidates</b><ul>${R.map(r=> `<li><span class="ch-co">${esc(r.company)}</span> ${esc(r.asked)} <span class="ch-own">(in our words)</span> · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.source)}</a>${r.date ? `, ${esc(r.date)}` : ''} · ${esc(conf[r.confidence] || r.confidence)}</li>`).join('')}</ul>
+    <p>These are candidates' own accounts, collected by the source named and checked by us on ${esc(R[0].verified || '')}. They are not questions confirmed or published by the company, and the company did not write, review or endorse this challenge. The brief, numbers, tests and reference here are written independently for Learners Room.</p>
+    <p class="ch-tm">${CH_TM}</p></div>`;
 }
 function chLevelName(l){ return (CH_LEVELS.find(x=> x[0]===l) || [l, l])[1]; }
 function chLessons(C){ return (C.lessons || []).map(s=>{ const [k, id] = s.split(':'); const L = k==='problem' ? SD_PROBLEMS[id] : SD_CONCEPTS[id]; return L ? {id, kind:k, title:L.title} : null; }).filter(Boolean); }
@@ -109,6 +110,8 @@ function chProgLine(ps){
   return {d, st, html:`<span class="tnum">${d}/${ps.length} passed${st ? ` · ${st} started` : ''}</span>`};
 }
 const CH_CONF = {high:'high confidence', medium:'medium confidence', low:'a related question'};
+/* shown wherever a company name appears next to a challenge */
+const CH_TM = 'Company names and trademarks belong to their respective owners. Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.';
 function chLibByLevel(rows){
   return CH_LEVELS.map(([lv, ln])=>{ const ps = rows.filter(C=> C.level===lv); if(!ps.length) return '';
     return `<section class="ix-group"><h2>${ln}<span class="tnum">${ps.filter(C=> chP(C.id).solved).length}/${ps.length}</span></h2><ol class="ix-rows ch-rows">${ps.map(C=>
@@ -121,9 +124,9 @@ function chLibByCompany(rows){
       <div class="ds-bar ch-co-bar" role="img" aria-label="${P.d} of ${ps.length} passed"><i style="width:${Math.round(100*P.d/ps.length)}%"></i></div>
       <ol class="ix-rows ch-rows">${ps.map(C=> chRow(C, meta(C))).join('')}</ol></section>`; };
   const out = cos.map(([co])=>{ const ps = rows.filter(C=> chCompanies(C).includes(co));
-    return part(co, co, ps, `${ps.length} ${ps.length===1 ? 'question' : 'questions'} candidates reported being asked at ${esc(co)}. Each one names its source.`, C=>{
+    return part(co, co, ps, `${ps.length} ${ps.length===1 ? 'question' : 'questions'} that candidates say they were asked at ${esc(co)}, in our words. Each one names its source; none is confirmed by ${esc(co)}.`, C=>{
       const r = (C.reported || []).filter(x=> x.company===co);
-      return r.map(x=> `<span class="ch-asked">“${esc(x.as_asked)}”</span> <span class="ch-conf c-${esc(x.confidence)}">${esc(CH_CONF[x.confidence] || x.confidence)}</span>`).join(' · ');
+      return r.map(x=> `<span class="ch-asked">${esc(x.asked)}</span> <span class="ch-conf c-${esc(x.confidence)}">${esc(CH_CONF[x.confidence] || x.confidence)}</span>`).join(' · ');
     }); }).join('');
   const gen = chf.co==='all' || chf.co==='general' ? part('general', 'General practice', rows.filter(C=> !chCompanies(C).length),
     'Written for Learners Room. No report links these to a particular company.', C=> esc((C.topics || []).join(' · '))) : '';
@@ -155,7 +158,7 @@ function chRenderLib(box){
       <p class="ch-count" aria-live="polite"><span class="tnum">${cnt}</span> of ${CH_DATA.length} challenges${more || chf.lvl!=='all' || chf.st!=='all' || chf.q.trim() ? ' <button type="button" class="ch-clear" id="ch-clear">Clear filters</button>' : ''}</p></div>
     ${rows.length ? (chf.view==='co' ? chLibByCompany(rows) : chLibByLevel(rows))
       : '<p class="ds-note">No challenge matches. Try another word, or clear a filter.</p>'}
-    <p class="ch-note">${chf.view==='co' ? 'A company name means candidates reported being asked this question there, in the source named on the challenge; confidence says how closely their account matches this brief. It does not mean the company wrote or endorses it. ' : 'Company names mark questions candidates reported being asked there; each challenge names its source. '}Briefs, numbers and tests are written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems.</p></div>`;
+    <p class="ch-note">${chf.view==='co' ? 'A company name means candidates reported being asked a similar question there, in the source named on the challenge; confidence says how closely their account matches this brief. It does not mean the company wrote, confirmed or endorses it. ' : 'Company names mark questions candidates reported being asked there; each challenge names its source. '}Briefs, numbers and tests are written for Learners Room. The tests are educational estimates from a simple traffic model, not benchmarks of real systems. ${CH_TM}</p></div>`;
   chTabsBind();
   box.querySelectorAll('[data-ch]').forEach(b=> b.onclick = ()=> chOpen(b.dataset.ch));
   const dg = $('#ch-dgo'); if(dg) dg.onclick = chDailyOpen;

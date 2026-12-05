@@ -10,7 +10,7 @@ kind = "function"
 story = "Write a class Recorder(log) that works with with. Entering the block appends \"start\" to log; leaving it appends \"end\", even if the block raised an error."
 hints = ["with calls __enter__ at the start and __exit__ at the end.", "__exit__(self, exc_type, exc, tb) runs even after an error. Return False so the error still shows."]
 approach = "__exit__ is guaranteed to run, which is what makes with safe for clean-up."
-gfg = "python context manager class"
+keywords = "python context manager class"
 starter = '''
 class Recorder:
     def __init__(self, log):
@@ -58,7 +58,7 @@ kind = "function"
 story = "Write recording(log) as a generator-based context manager: append \"start\", yield, then append \"end\" in a finally block."
 hints = ["Code before yield is the setup; code after it is the clean-up.", "This site's Python ignores @contextmanager on generators, so write recording = contextmanager(recording) under the function instead."]
 approach = "contextmanager turns the generator into an object with __enter__ (run to the yield) and __exit__ (run the rest)."
-gfg = "python contextlib contextmanager"
+keywords = "python contextlib contextmanager"
 starter = '''
 from contextlib import contextmanager
 

@@ -187,7 +187,7 @@ tradeoffs = [
   {choice = "Live driver positions", pick = "in-memory geo index with a short TTL", over = "the main database", why = "50,000 small writes a second that can be lost safely, because drivers resend every few seconds."},
   {choice = "Grid shape", pick = "H3 hexagons or a quadtree where density varies", over = "fixed geohash squares", why = "Cells adapt to crowds, and hexagon neighbours are all the same distance away."},
 ]
-related = ["ride-hailing", "local-delivery", "local-reviews", "swipe-matching"]
+related = ["ride-hailing", "warehouse-tracking", "local-reviews"]
 
 [learn.interview]
 intro = "Any problem with 'near me' in it needs a geo index. Say how points are encoded, how a search runs and where the live positions live."

@@ -43,7 +43,8 @@ budget = 14000
 
 [[reported]]
 company = "Amazon"
-as_asked = "How would you design Amazon.com's database (customers, orders, products, etc)?"
+asked = "Design the database behind a large online store: customers, orders, products and the rest."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

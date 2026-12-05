@@ -10,7 +10,7 @@ kind = "function"
 story = "Write add_exclaim(words) that returns a new list with \"!\" added to the end of each word. The original list must not change."
 hints = ["Build a new list instead of changing the old one.", "Append w + \"!\" for each word to a fresh list."]
 approach = "Strings cannot change, so w + \"!\" makes a new string, and the new list holds those."
-gfg = "python list copy vs reference"
+keywords = "python list copy vs reference"
 starter = '''
 def add_exclaim(words):
     # Write your code here
@@ -45,7 +45,7 @@ kind = "function"
 story = "Write copy_grid(grid) that returns a copy of a list of lists, so that changing the copy never changes the original, not even inside a row."
 hints = ["grid.copy() copies only the outer list; the rows are still shared.", "Copy each row too: [row.copy() for row in grid]"]
 approach = "Copying every inner list as well means the copy and the original share nothing that can change."
-gfg = "python shallow copy vs deep copy"
+keywords = "python shallow copy vs deep copy"
 starter = '''
 def copy_grid(grid):
     return grid.copy()
@@ -78,7 +78,7 @@ kind = "function"
 story = "Write clone_scores(scores) for a dict of lists such as {\"ann\": [1, 2]}. Return a copy where changing any list in the copy does not touch the original."
 hints = ["copy.deepcopy copies every level.", "import copy, then return copy.deepcopy(scores)"]
 approach = "deepcopy walks the whole structure and copies each object inside it."
-gfg = "python deepcopy"
+keywords = "python deepcopy"
 starter = '''
 def clone_scores(scores):
     return dict(scores)
@@ -107,7 +107,7 @@ kind = "function"
 story = "Write remove_negatives(nums) that removes every negative number from the list it is given. Change that list itself; do not return a new one."
 hints = ["The caller keeps its own name for the list, so you must change that same list object.", "nums[:] = [n for n in nums if n >= 0] replaces the contents in place."]
 approach = "Slice assignment replaces the items of the existing list, so the caller sees the change."
-gfg = "python modify list in function"
+keywords = "python modify list in function"
 starter = '''
 def remove_negatives(nums):
     nums = [n for n in nums if n >= 0]

@@ -1,6 +1,5 @@
 id = "url-shortener"
 title = "URL shortener"
-like = "Bitly"
 level = "Easy"
 focus = "Read-heavy lookups, unique IDs, caching"
 analogy = "Think of a coat check. You hand over a big, awkward coat (the long link) and get a small numbered ticket (the short code). Anyone with the ticket can get the coat back. The cloakroom must never give two people the same ticket number, and it should hand coats back quickly because people collect far more often than they drop off."
@@ -88,7 +87,7 @@ id = "create"
 title = "Shorten a link"
 intro = "Priya wants to share a very long link in a text message. She pastes it in and asks for a short one. Follow the request and watch how we make a code nobody else will ever get."
 outro = "The new link is saved. Notice that nothing went into the cache: we only cache links when someone actually opens them, so links nobody clicks never use up memory."
-data = {counter="next number: 1000041", db="1 billion rows"}
+data = {counter="next number: 1000041", db="2 billion rows"}
 step = [
   {from="client", to="gw", msg="POST /urls", talk="Hi. Here is a very long link. Please give me a short one.", say="The browser sends the long URL in a **POST** request. It could also ask for a custom alias or an expiry date.", code="{ \"long_url\": \"https://example.com/very/long/path?ref=campaign-42\" }"},
   {from="gw", to="write", msg="route POST", talk="A POST means `make something new`. That is a job for the write service.", say="The API gateway checks this user has not sent too many requests, then hands the request to any copy of the **write service**. All copies are identical, so it does not matter which one."},
@@ -98,17 +97,17 @@ step = [
   {from="write", to="db", msg="INSERT 4c92", talk="Database, please remember: 4c92 means example.com/very/long/path.", say="The write service saves one row: the code, the long URL, who made it and when it expires. The code is the row's **primary key**, so the database will refuse a duplicate.", code="INSERT INTO urls (code, long_url, owner_id, expires_at)\nVALUES ('4c92', 'https://example.com/...', 77, NULL);"},
   {from="db", to="write", msg="saved", talk="Saved. 4c92 is now taken forever.", say="The row is on disk and the link exists.", data={db="4c92 → example.com/very/long…"}},
   {from="write", to="gw", msg="201 Created", talk="Done. Here is the short link.", say="**201** is the HTTP code for `I created something`."},
-  {from="gw", to="client", msg="short.ly/4c92", talk="Here you go: short.ly/4c92", say="Priya copies `short.ly/4c92` into her message. That took a few milliseconds."},
+  {from="gw", to="client", msg="lr.example/4c92", talk="Here you go: lr.example/4c92", say="Priya copies `lr.example/4c92` into her message. That took a few milliseconds."},
 ]
 
 [[sim]]
 id = "miss"
 title = "Open a link (cache miss)"
-intro = "Priya's friend Sam taps `short.ly/4c92`. Nobody has opened it before, so it is not in the cache yet. This is the slow path, and it only happens once."
+intro = "Priya's friend Sam taps `lr.example/4c92`. Nobody has opened it before, so it is not in the cache yet. This is the slow path, and it only happens once."
 outro = "The first visit had to read the database. But now the link is in the cache, so the next person gets it from memory. Try the next scenario to see the difference."
 data = {db="4c92 → example.com/very/long…"}
 step = [
-  {from="client", to="gw", msg="GET /4c92", talk="Where does short.ly/4c92 go?", say="Opening a link sends a **GET** request. This kind of request happens about a thousand times more often than creating links."},
+  {from="client", to="gw", msg="GET /4c92", talk="Where does lr.example/4c92 go?", say="Opening a link sends a **GET** request. This kind of request happens about a thousand times more often than creating links."},
   {from="gw", to="read", msg="route GET", talk="A GET for a short code. Redirect service, this one is yours.", say="GETs go to the **redirect service**, which runs as many copies as needed because it carries almost all the traffic."},
   {from="read", to="cache", msg="GET 4c92", talk="Cache, do you remember 4c92?", say="First, check the **cache**. Memory answers in well under a millisecond; the database takes longer.", ask={q="Is 4c92 in the cache?", options=["Yes, a cache hit", "No, a cache miss"], answer=1, why="The link was just created and nobody has opened it yet. The write path does not fill the cache, so the first visit always misses."}},
   {from="cache", to="read", msg="miss", talk="Never heard of it.", say="A **cache miss**: we have to ask the database."},
@@ -127,7 +126,7 @@ intro = "A minute later, Alex taps the same link. This is what happens for almos
 outro = "No database at all. That is why the cache is the most important box in a read-heavy system: most clicks never touch the slow part."
 data = {cache="4c92 → example.com/…  (24 h)", db="4c92 → example.com/very/long…"}
 step = [
-  {from="client", to="gw", msg="GET /4c92", talk="Where does short.ly/4c92 go?", say="Same request, different person."},
+  {from="client", to="gw", msg="GET /4c92", talk="Where does lr.example/4c92 go?", say="Same request, different person."},
   {from="gw", to="read", msg="route GET", talk="Another GET. Redirect service.", say="Routed to any copy of the redirect service."},
   {from="read", to="cache", msg="GET 4c92", talk="Cache, do you remember 4c92?", say="Check memory first, as always.", ask={q="This time, is it a hit or a miss?", options=["Hit: it is in the cache", "Miss: go to the database"], answer=0, why="Sam's visit a minute ago put it in the cache for 24 hours."}},
   {from="cache", to="read", msg="hit", talk="Yes. 4c92 is example.com/very/long/path.", say="A **cache hit**. The database is never asked."},
@@ -139,21 +138,37 @@ step = [
 [[sim]]
 id = "alias"
 title = "Custom alias already taken"
-intro = "A shop wants the pretty link `short.ly/sale`. Someone else got it first. Watch how the database protects the first owner without any extra code."
+intro = "A shop wants the pretty link `lr.example/sale`. Someone else got it first. Watch how the database protects the first owner without any extra code."
 outro = "The primary key on `code` made the duplicate impossible, even if two shops had asked for `sale` at the very same moment."
-data = {db="sale → otherbrand.com/deals"}
+data = {db="sale → other-shop.example/deals"}
 step = [
-  {from="client", to="gw", msg="POST /urls alias=sale", talk="I would like short.ly/sale, please.", say="The request asks for a specific code instead of a generated one.", code="{ \"long_url\": \"https://shop.example.com/winter\", \"alias\": \"sale\" }"},
+  {from="client", to="gw", msg="POST /urls alias=sale", talk="I would like lr.example/sale, please.", say="The request asks for a specific code instead of a generated one.", code="{ \"long_url\": \"https://shop.example.com/winter\", \"alias\": \"sale\" }"},
   {from="gw", to="write", msg="route POST", talk="A POST. Write service.", say="Routed to the write service as usual."},
   {from="write", to="db", msg="INSERT code='sale'", talk="Database, please save `sale` for this shop.", say="With an alias we skip the counter and try to insert the row directly.", ask={q="What does the database do?", options=["Saves it, replacing the old link", "Refuses: that key already exists", "Saves a second row called sale"], answer=1, why="`code` is the primary key. Keys are unique, so the insert is rejected and the first owner keeps the link."}},
   {from="db", to="write", msg="duplicate key", talk="No. `sale` already belongs to someone else.", say="The insert fails. We did not check first and then insert, because two shops could both pass the check in between. Letting the database refuse is safe."},
   {from="write", to="gw", msg="409 Conflict", talk="That alias is taken.", say="**409** means `that conflicts with something that already exists`."},
-  {from="gw", to="client", msg="alias taken", talk="Sorry, short.ly/sale is taken. Try another.", say="The shop picks `winter-sale` instead."},
+  {from="gw", to="client", msg="alias taken", talk="Sorry, lr.example/sale is taken. Try another.", say="The shop picks `winter-sale` instead."},
+]
+
+[[sim]]
+id = "cache-down"
+title = "The cache goes down"
+intro = "The URL cache, which answers about nine in ten redirects, goes down at peak time. Every redirect now needs the database."
+outro = "Redirects kept working because the database had read replicas and the redirect service limited how hard it hit them. Once the cache was back, popular links warmed up within seconds."
+data = {cache = "hit rate 90%", db = "reads: 2,000/s"}
+step = [
+  {from="cache", to="cache", msg="down", talk="…", say="The **URL cache** fails.", down=["cache"], data={cache = "down"}},
+  {from="client", to="gw", msg="GET /x7Kp2", talk="Where does x7Kp2 go?", say="A click on a short link."},
+  {from="gw", to="read", msg="resolve x7Kp2", talk="Resolve this.", say="The **redirect service** tries the cache, which does not answer within 5 ms."},
+  {from="read", to="db", msg="SELECT long_url (replica)", talk="Look it up in the database.", say="It falls back to a database **replica**.", data={db = "reads: 20,000/s"}, ask={q="Reads jumped tenfold. What stops the database from collapsing?", options=["Several read replicas, plus a limit on concurrent lookups in the redirect service", "Nothing", "Turning off redirects"], answer=0, why="A cache that hides 90% of load needs a plan for when it is gone: spare database capacity and back-pressure."}},
+  {from="read", to="gw", msg="301 → long URL", talk="Here's where to go.", say="The redirect works, a few milliseconds slower."},
+  {from="gw", to="client", msg="301", talk="Redirecting.", say="The user notices nothing."},
+  {from="read", to="cache", msg="warm popular links", talk="Cache these again.", say="The cache comes back empty; popular links fill it again within seconds.", up=["cache"], data={cache = "hit rate climbing", db = "reads falling"}},
 ]
 
 # ---------- playground ----------
 [play]
-intro = "You run short.ly now. Drag the traffic up, watch which box turns red first, and add servers where they help. Try turning the cache off, or killing a server, and see what your users feel."
+intro = "You run the lr.example link shortener now. Drag the traffic up, watch which box turns red first, and add servers where they help. Try turning the cache off, or killing a server, and see what your users feel."
 rps = 2000
 flow = [
   {name="Redirect", share=0.99, path=["client", "gw", "read", "cache", "db"], cache="cache", hit=0.9},
@@ -179,9 +194,9 @@ goal = [
 [walk.req]
 intro = "Do not start drawing. Spend the first five minutes asking questions, then write the answers on the board as requirements with numbers. Everything you design later should point back to one of these lines."
 questions = [
-  {q="Can users pick their own short code, like `short.ly/sale`?", a="Yes, an optional custom alias of up to 30 characters. It must be unique too."},
+  {q="Can users pick their own short code, like `lr.example/sale`?", a="Yes, an optional custom alias of up to 30 characters. It must be unique too."},
   {q="Do links expire?", a="Optionally. The creator can set an expiry date; by default links live forever."},
-  {q="How much traffic: how many new links and how many clicks?", a="About 100 million daily users, about 1 million new links a day and about 1 billion redirects a day."},
+  {q="How much traffic: how many new links and how many clicks?", a="About 20 million people click our links each day; about 2 million new links are made a day and about 600 million redirects are served a day."},
   {q="If two people shorten the same long URL, do they get the same code?", a="No. Each create is its own link with its own owner and expiry."},
   {q="Do we need click analytics?", a="A simple click count is nice to have. Dashboards are out of scope."},
   {q="Must codes be hard to guess?", a="Not secret, but they should not be plainly sequential like 1, 2, 3."},
@@ -193,17 +208,17 @@ functional = [
 ]
 nonfunctional = [
   "Each short code is unique: two links never share a code.",
-  "Redirects are fast: p95 under 100 ms end to end.",
-  "Redirects are highly available: 99.99%.",
-  "Scale to 1 billion links and about 35,000 redirects a second at peak.",
+  "Redirects are fast: p95 under 80 ms end to end.",
+  "Redirects are highly available: 99.95%.",
+  "Scale to about 2 billion links over three years and about 21,000 redirects a second at peak.",
 ]
 nfr = [
   {need="Unique codes", target="Zero duplicates, ever", drives="A counter that never repeats, plus the code as the primary key, so the database itself rejects a duplicate."},
-  {need="Fast redirects", target="p95 under 100 ms end to end, under 10 ms inside our servers", drives="An in-memory cache in front of the database, and a redirect service that does nothing else."},
-  {need="Availability", target="99.99% for redirects, about 52 minutes of downtime a year", drives="Stateless servers with a spare (N+1), database replicas, and choosing availability over strict consistency when reading."},
+  {need="Fast redirects", target="p95 under 80 ms end to end, under 10 ms inside our servers", drives="An in-memory cache in front of the database, and a redirect service that does nothing else."},
+  {need="Availability", target="99.95% for redirects, about 4.4 hours of downtime a year at most", drives="Stateless servers with a spare (N+1), database replicas, and choosing availability over strict consistency when reading."},
   {need="Consistency", target="A new link works everywhere within about a second", drives="Replica lag of a few milliseconds is fine. The creator is answered from the primary, so their own link works at once."},
   {need="Durability", target="A created link is never lost", drives="The database is the source of truth, with replicas and daily backups. The cache can always be rebuilt."},
-  {need="Scale", target="1 billion links, about 35,000 redirects a second at peak", drives="Separate read and write services, because their traffic differs about 1,000 times."},
+  {need="Scale", target="About 2 billion links, about 21,000 redirects a second at peak", drives="Separate read and write services, because their traffic differs about 300 times."},
 ]
 out = [
   "Click analytics dashboards (we only count clicks).",
@@ -212,15 +227,15 @@ out = [
 ]
 capacity = [
   {q="How many links are created per second?", calc="1,000,000 links a day ÷ 86,400 seconds in a day ≈ 12 a second.\nPeaks are about 5 times the average: 12 × 5 = 60 a second.", result="About 12 writes a second, 60 at peak. Writes are easy."},
-  {q="How many redirects per second?", calc="1,000,000,000 redirects a day ÷ 86,400 ≈ 11,600 a second.\nPeak at 3 times the average: 11,600 × 3 ≈ 35,000 a second.", result="About 11,600 reads a second, 35,000 at peak. Reads are about 1,000 times writes."},
-  {q="How much storage after 3 years?", calc="1,000,000 a day × 365 × 3 ≈ 1.1 billion links.\nOne row: code 7 B + long URL ~400 B + user, dates ~50 B ≈ 500 B.\n1.1 billion × 500 B ≈ 550 GB.", result="About 550 GB. One database server with replicas holds it, so we do not need sharding yet."},
-  {q="How long must a code be?", calc="Base 62 means a-z, A-Z and 0-9: 62 characters.\n62^6 ≈ 56.8 billion codes. 62^7 ≈ 3.5 trillion.\nWe need about 1.1 billion, plus growth.", result="6 characters last for decades. Allow 7 so we never run out."},
-  {q="How big a cache do we need?", calc="Clicks follow the 80/20 rule: about 20% of links get 80% of clicks.\nSay 100 million different links are clicked a day; 20% is 20 million.\n20 million × 500 B = 10 GB.", result="About 10 GB of hot links: one Redis server (with a replica) fits it, for a hit rate around 90%."},
-  {q="How many redirect servers?", calc="One server handles about 5,000 simple redirects a second.\n35,000 at peak ÷ 5,000 = 7 servers.\nAdd one spare so a crash does not hurt: N + 1 = 8.", result="About 8 redirect servers at peak. You can try exactly this in the playground."},
-  {q="How much load reaches the database?", calc="With a 90% cache hit rate, only 10% of reads miss.\n35,000 × 10% = 3,500 reads a second, plus 60 writes.", result="About 3,600 queries a second: one primary and two read replicas is plenty. Without the cache it would be 35,000, which is a very different design."},
+  {q="How many redirects per second?", calc="600,000,000 redirects a day ÷ 86,400 ≈ 6,900 a second.\nPeak at 3 times the average: 6,900 × 3 ≈ 21,000 a second.", result="About 6,900 reads a second, 21,000 at peak. Reads are about 300 times writes."},
+  {q="How much storage after 3 years?", calc="2,000,000 a day × 365 × 3 ≈ 2.2 billion links.\nOne row: code 7 B + long URL ~400 B + user, dates ~50 B ≈ 500 B.\n2.2 billion × 500 B ≈ 1.1 TB.", result="About 1.1 TB. One database server with replicas holds it, so we do not need sharding yet."},
+  {q="How long must a code be?", calc="Base 62 means a-z, A-Z and 0-9: 62 characters.\n62^6 ≈ 56.8 billion codes. 62^7 ≈ 3.5 trillion.\nWe need about 2.2 billion, plus growth.", result="6 characters last for decades. Allow 7 so we never run out."},
+  {q="How big a cache do we need?", calc="Clicks follow the 80/20 rule: about 20% of links get 80% of clicks.\nSay 60 million different links are clicked a day; 20% is 12 million.\n12 million × 500 B = 6 GB.", result="About 6 GB of hot links: one Redis server (with a replica) fits it, for a hit rate around 90%."},
+  {q="How many redirect servers?", calc="One server handles about 5,000 simple redirects a second.\n21,000 at peak ÷ 5,000 ≈ 4.2, so 5 servers.\nAdd one spare so a crash does not hurt: N + 1 = 6.", result="About 6 redirect servers at peak. You can try exactly this in the playground."},
+  {q="How much load reaches the database?", calc="With a 90% cache hit rate, only 10% of reads miss.\n21,000 × 10% = 2,100 reads a second, plus about 70 writes at peak.", result="About 2,200 queries a second: one primary and two read replicas is plenty. Without the cache it would be 21,000, which is a very different design."},
 ]
 numbers = [
-  "Storage is small (550 GB), so this is not a big-data problem.",
+  "Storage is modest (about 1 TB), so this is not a big-data problem.",
   "Reads are 1,000 times writes, so the read path gets a cache and its own service.",
   "The two hard parts are making codes unique and keeping redirects fast and available. Say this out loud before you draw.",
 ]
@@ -255,7 +270,7 @@ field = [
 
 [walk.store]
 pick = "PostgreSQL with two read replicas (DynamoDB also works)"
-why = "Every query is a lookup by one key, the data is 550 GB, and we need a hard unique guarantee. A relational database with a primary key does all of that. DynamoDB with `code` as the partition key is an equally good answer and removes sharding work later; say why you chose either."
+why = "Every query is a lookup by one key, the data is about 1 TB, and we need a hard unique guarantee. A relational database with a primary key does all of that. DynamoDB with `code` as the partition key is an equally good answer and removes sharding work later; say why you chose either."
 code = """CREATE TABLE links (
   code        VARCHAR(7)  PRIMARY KEY,
   long_url    TEXT        NOT NULL,
@@ -272,7 +287,7 @@ path = "/v1/urls"
 auth = "Signed-in user (Bearer token). Rate limited per user, for example 100 creates a minute."
 body = "{\n  \"long_url\": \"https://shop.example.com/winter/sale?ref=mail\",\n  \"alias\": \"sale\",            // optional\n  \"expires_at\": \"2027-01-31\"  // optional\n}"
 returns = "201 Created"
-response = "{\n  \"code\": \"sale\",\n  \"short_url\": \"https://short.ly/sale\",\n  \"long_url\": \"https://shop.example.com/winter/sale?ref=mail\",\n  \"expires_at\": \"2027-01-31T00:00:00Z\"\n}"
+response = "{\n  \"code\": \"sale\",\n  \"short_url\": \"https://lr.example/sale\",\n  \"long_url\": \"https://shop.example.com/winter/sale?ref=mail\",\n  \"expires_at\": \"2027-01-31T00:00:00Z\"\n}"
 errors = [
   {code="400", when="The long URL is not a valid http or https URL, or the alias has bad characters."},
   {code="401", when="No valid sign-in token."},
@@ -420,7 +435,7 @@ why = "A counter can never collide, so no retry loop and no extra database check
 choice = "Database"
 pick = "PostgreSQL with read replicas"
 over = "Sharded NoSQL from day one"
-why = "550 GB of key lookups fits one primary. Sharding adds work we do not need until several terabytes. DynamoDB is a fine alternative if the team already runs it."
+why = "About 1 TB of key lookups fits one primary. Sharding adds work we do not need until several terabytes. DynamoDB is a fine alternative if the team already runs it."
 
 [[walk.tradeoffs]]
 choice = "Cache updates"
@@ -435,41 +450,18 @@ over = "Strong consistency: read only the primary"
 why = "A replica may be a few milliseconds behind, so a brand-new link can miss for a moment. That is acceptable, and it lets reads scale and survive a primary failure."
 
 [walk.say]
+lines = [
+  "The core is two things: create a short link and redirect. Reads will be about a thousand times more common than writes, so I will optimise for fast, highly available redirects and guaranteed unique codes.",
+  "I will use a 302 rather than a 301 so browsers keep coming back to us. That keeps click counts accurate and lets links expire.",
+  "Let me trace a redirect: the gateway routes the GET to the redirect service, which checks the cache, falls back to the database on a miss, and fills the cache.",
+  "Random codes need a collision check that gets worse as the space fills. A counter encoded in base 62 can never collide, and with ranges per server it is not a bottleneck.",
+]
 traps = [
     "Spending ten minutes on hashing algorithms before drawing anything.",
     "Using a 301 without mentioning that it hides clicks and prevents expiry.",
     "Checking whether a code exists and then inserting it as two steps. Let the unique key reject duplicates instead.",
     "Forgetting that reads dominate, so the cache never appears in the design.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Ask: custom aliases? expiry? how many links and redirects? Then write two functional and three or four non-functional requirements."
-line = "The core is two things: create a short link and redirect. Reads will be about a thousand times more common than writes, so I will optimise for fast, highly available redirects and guaranteed unique codes."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Name Link, User and the ID counter, then write the four endpoints. Mention 201, 302, 404, 409 and 410, and say where the data lives."
-line = "I will use a 302 rather than a 301 so browsers keep coming back to us. That keeps click counts accurate and lets links expire."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Draw client, gateway, write service, redirect service and database. Walk one create and one redirect through the boxes, then add the cache."
-line = "Let me trace a redirect: the gateway routes the GET to the redirect service, which checks the cache, falls back to the database on a miss, and fills the cache."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Spend most of this on code generation (hash vs random vs counter) and on caching. If there is time, cover counter availability and expiry."
-line = "Random codes need a collision check that gets worse as the space fills. A counter encoded in base 62 can never collide, and with ranges per server it is not a bottleneck."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Restate how the design meets each non-functional requirement, and name one thing you would add next, such as analytics through a queue."
 
 [[walk.say.follow]]
 q = "How would you add click analytics without slowing redirects?"
@@ -485,7 +477,7 @@ a = "Sequential codes are guessable. Scramble the counter value with a reversibl
 
 [[walk.say.strong]]
 weak = "I will add a cache to make it fast."
-strong = "Peak is about 35,000 redirects a second. With a 90% hit rate the database sees 3,500, which one primary and two replicas handle comfortably."
+strong = "Peak is about 21,000 redirects a second. With a 90% hit rate the database sees 2,100, which one primary and two replicas handle comfortably."
 
 [[walk.say.strong]]
 weak = "I will hash the URL to get a code."
@@ -497,19 +489,7 @@ strong = "I split redirect from create because their traffic differs 1,000 times
 
 [[walk.say.strong]]
 weak = "NoSQL, because it scales."
-strong = "It is 550 GB of single-key lookups. Postgres with replicas fits. I would only shard, by code, past a few terabytes."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "A working create and redirect with a database and a cache, the 302 versus 301 point, and a sensible way to make codes, possibly with hints."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Leads with numbers, picks the counter with ranges without being asked, sizes the cache and the servers, and explains what happens when the counter, the cache or a server fails."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers viral links and hot keys, edge caching and its effect on click counts, abuse and guessable codes, multiple regions, and the monthly cost of the design."
+strong = "It is about 1 TB of single-key lookups. Postgres with replicas fits. I would only shard, by code, past a few terabytes."
 
 [arch]
 solves = "Writes take a unique number from the **ID counter** and store one row; reads, which are almost all the traffic, are answered from the **URL cache** and only fall back to the database on a miss. Unique codes and cheap redirects are exactly the two things the problem asked for."

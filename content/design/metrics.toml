@@ -1,6 +1,5 @@
 id = "metrics"
-title = "Metrics monitoring"
-like = "Datadog"
+title = "Server metrics and alerts"
 level = "Hard"
 focus = "Time-series storage, ingestion, alerting"
 analogy = "Think of a hospital ward where every bed has a monitor. Each monitor writes a number every few seconds onto a long paper roll, one roll per patient and measurement. Nurses do not watch every roll; a small alarm on each roll beeps if the number stays too high for a few minutes. Old rolls are folded into hourly summaries so the archive does not fill the building."
@@ -116,6 +115,23 @@ step = [
   {from="query", to="tsdb", msg="read 1 h rollups", talk="30 days? Hourly averages are plenty.", say="The query service picks the resolution that fits the time range.", ask={q="A graph is about 1,000 pixels wide. How detailed should 30 days of data be?", options=["Every 10-second point (260,000 points)", "About one point per hour (720 points)"], answer=1, why="You cannot draw more points than pixels. Rollups make long-range graphs fast and old data cheap to keep."}},
   {from="tsdb", to="query", msg="720 points", talk="Here are 720 hourly points.", say="A small, fast read."},
   {from="query", to="user", msg="graph", talk="Here is your graph.", say="Drawn instantly."},
+]
+
+[[sim]]
+id = "outage"
+title = "The time-series database goes down"
+intro = "The time-series database is down for ten minutes. Thousands of servers keep sending metrics, and one of them starts running out of disk. Will anyone be paged?"
+outro = "The alert still fired, because alerts read from the stream, not from the database. Dashboards were blank for ten minutes and then filled in, because the stream held every point until the database could take it."
+data = {tsdb = "up to 14:20", kafka = "lag 0"}
+step = [
+  {from="tsdb", to="tsdb", msg="down", talk="…", say="The **time-series DB** stops accepting writes and queries.", down=["tsdb"]},
+  {from="agent", to="ingest", msg="disk_used = 97% (web-14)", talk="web-14: disk 97% full.", say="Agents keep sending every 10 seconds."},
+  {from="ingest", to="kafka", msg="append points", talk="New points.", say="Points are kept in the **metrics stream**.", data={kafka = "lag growing: 10 min of points"}},
+  {from="kafka", to="alert", msg="disk_used points", talk="Latest points.", say="The **alert evaluator** reads the stream directly.", ask={q="Why does the alert evaluator read the stream rather than the database?", options=["Alerts keep working when the database is slow or down", "The database has no data", "It is cheaper"], answer=0, why="The most important job of a metrics system, waking someone up, should not depend on its biggest part."}},
+  {from="alert", to="pager", msg="page: web-14 disk 97%", talk="web-14 is nearly out of disk.", say="On-call is paged on time."},
+  {from="user", to="query", msg="disk chart (last hour)", talk="Show me web-14's disk.", say="The engineer opens the dashboard."},
+  {from="query", to="tsdb", msg="query (fails)", talk="…", say="The chart shows 'data delayed' instead of a misleading flat line."},
+  {from="kafka", to="tsdb", msg="catch up 10 min of points", talk="Here is everything you missed.", say="The database comes back and the stream replays the backlog.", up=["tsdb"], data={tsdb = "up to now", kafka = "lag 0"}},
 ]
 
 # ---------- playground ----------
@@ -302,29 +318,10 @@ over = "Pulling from every server"
 why = "Batching and a buffer survive spikes and restarts of the database. Pulling (Prometheus style) is simpler at small scale."
 
 [walk.say]
+lines = [
+  "It is a write-heavy system: hundreds of thousands of small points a second, so batching and a time-series store are central.",
+]
 traps = ["One row per point in a normal database.", "Keeping full detail forever.", "Tags with unbounded values like user IDs.", "Alerting on single spikes."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Collect, graph, alert; volume, freshness, retention."
-line = "It is a write-heavy system: hundreds of thousands of small points a second, so batching and a time-series store are central."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Series, Point, AlertRule; ingest, query, alert APIs."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Agents, ingest, stream, time-series DB, alert evaluator, query service."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Storage and compression, rollups, alerting."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap volume and cost."
-
 [[walk.say.follow]]
 q = "What if the monitoring system itself goes down?"
 a = "Run a small, separate watcher that checks the monitoring pipeline and pages through a different path, so silence is never mistaken for health."
@@ -339,18 +336,6 @@ strong = "A million points a second are batched into 10,000 requests, buffered i
 [[walk.say.strong]]
 weak = "We check alert rules periodically."
 strong = "Evaluators run each rule every 30 seconds over recent data and only fire after the condition holds for its `for` duration, which avoids paging people for a single spike."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Agents, ingest, a time-series store, dashboards and alert rules."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Batching and buffering, compression and rollups with numbers, alert evaluation timing, and series cardinality."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers high-cardinality defences, multi-tenant isolation, monitoring the monitoring, and long-term storage on object storage."
 
 [arch]
 solves = "Agents batch numbers and send them to an ingest service, which writes them into a **metrics stream**; a time-series database stores them for dashboards, and an alert evaluator reads the stream directly. Storage, alerts and queries each scale on their own."

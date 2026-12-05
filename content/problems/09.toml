@@ -10,7 +10,7 @@ kind = "function"
 story = "TAX_RATE is a global set to 0.2. Write with_tax(price) that returns the price plus tax, rounded to 2 decimal places."
 hints = ["Reading a global inside a function works without any extra keyword.", "round(price * (1 + TAX_RATE), 2)"]
 approach = "Python looks for TAX_RATE locally, does not find it, then finds it in the global scope."
-gfg = "python scope legb rule"
+keywords = "python scope legb rule"
 starter = '''
 TAX_RATE = 0.2
 
@@ -43,7 +43,7 @@ kind = "function"
 story = "add_item(item, basket=None) should add item to basket and return it. When no basket is passed, each call must start with a new empty list. The current version shares one list between calls. Fix it."
 hints = ["A default like basket=[] is made once, when def runs, and then shared.", "Use None as the default and make the list inside: if basket is None: basket = []"]
 approach = "Creating the list inside the function gives every call its own list."
-gfg = "python mutable default arguments"
+keywords = "python mutable default arguments"
 starter = '''
 def add_item(item, basket=[]):
     basket.append(item)
@@ -72,7 +72,7 @@ kind = "function"
 story = "Write total(*nums) that returns the sum of however many numbers are passed. total() with nothing returns 0."
 hints = ["*nums collects all the arguments into a tuple.", "sum(nums) works on that tuple."]
 approach = "*nums packs every positional argument into one tuple, even when there are none."
-gfg = "python args and kwargs"
+keywords = "python args and kwargs"
 starter = '''
 def total(*nums):
     # Write your code here
@@ -101,7 +101,7 @@ kind = "function"
 story = "Write make_user(name, *, admin=False) that returns a dict {\"name\": name, \"admin\": admin}. admin must only be settable by keyword, so make_user(\"Sam\", True) is an error."
 hints = ["A bare * in the parameters means everything after it is keyword-only.", "Return a dict literal with the two keys."]
 approach = "The bare * stops extra positional arguments, so admin can only be set by name."
-gfg = "python keyword only arguments"
+keywords = "python keyword only arguments"
 starter = '''
 def make_user(name, *, admin=False):
     # Write your code here
@@ -127,7 +127,7 @@ kind = "function"
 story = "Write sort_by_length(words) that returns the words sorted from shortest to longest. Words of the same length keep their order."
 hints = ["sorted takes a key function that says what to compare.", "key=lambda w: len(w), or simply key=len"]
 approach = "The lambda turns each word into its length, and sorted compares those. Python's sort is stable, so ties keep their order."
-gfg = "python lambda sorted key"
+keywords = "python lambda sorted key"
 starter = '''
 def sort_by_length(words):
     # Write your code here
@@ -156,7 +156,7 @@ kind = "function"
 story = "Write sum_digits(n) that returns the sum of the digits of a whole number n of 0 or more, using recursion (the function calls itself)."
 hints = ["Base case: a number under 10 is its own digit sum.", "Otherwise: n % 10 + sum_digits(n // 10)"]
 approach = "Each call peels off the last digit and asks a smaller call for the rest, until one digit is left."
-gfg = "python program to find sum of digits using recursion"
+keywords = "python program to find sum of digits using recursion"
 starter = '''
 def sum_digits(n):
     # Write your code here

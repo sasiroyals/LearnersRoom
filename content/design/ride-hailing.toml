@@ -1,6 +1,5 @@
 id = "ride-hailing"
 title = "Ride hailing"
-like = "Uber"
 level = "Hard"
 focus = "Location updates, geo indexes, matching locks"
 analogy = "Think of a taxi dispatcher with a big wall map. Every cab radios its position every few seconds and the dispatcher moves its pin. When someone calls for a cab, the dispatcher looks at the pins nearby, calls one driver, and nobody else may give that driver a job until they answer or ten seconds pass."
@@ -139,6 +138,23 @@ step = [
   {from="match", to="driver", msg="push: ride offer", talk="d2, would you like this ride?", say="d2 is offered the ride, and so on until someone accepts or the search widens."},
 ]
 
+[[sim]]
+id = "crash"
+title = "Matching crashes mid-offer"
+intro = "The matching service locks driver D7 for Rosa's ride, then crashes before sending the offer. Is D7 stuck, unable to get any rides?"
+outro = "The lock had a 15-second expiry, so D7 became free on his own, and Rosa's request was retried on a healthy matcher. Locks that expire are what make crashes harmless."
+data = {locks = "(none)", db = "ride 91: searching"}
+step = [
+  {from="ride", to="match", msg="find driver for ride 91", talk="Find Rosa a driver.", say="The **ride service** asks matching."},
+  {from="match", to="geo", msg="drivers near Rosa", talk="Who's close?", say="D7 is nearest."},
+  {from="match", to="locks", msg="lock D7 for 15 s", talk="Reserve D7 for ride 91.", say="D7 is locked so no other rider is matched to him.", data={locks = "D7 → ride 91 (15 s)"}},
+  {from="match", to="match", msg="crash", talk="…", say="The matcher crashes before offering the ride.", down=["match"]},
+  {from="locks", to="locks", msg="D7 lock expires", talk="15 seconds passed. D7 is free.", say="The lock **expires by itself**.", data={locks = "(none)"}, ask={q="What would happen if the lock had no expiry?", options=["D7 would never get another ride until someone noticed", "Nothing", "Rosa would get two drivers"], answer=0, why="Any lock held by a process that can crash needs a timeout."}},
+  {from="ride", to="match", msg="retry ride 91", talk="No answer. Trying again.", say="The ride service retries on a healthy matcher.", up=["match"]},
+  {from="match", to="locks", msg="lock D7 for 15 s", talk="Reserve D7.", say="D7 is still nearest and free."},
+  {from="match", to="driver", msg="offer ride 91", talk="New ride nearby. Accept?", say="This time the offer goes out."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a ride app. Most traffic is drivers reporting where they are every few seconds; a little is riders asking for rides, which the matching service answers by searching nearby drivers and locking one. Push the traffic and see what breaks."
@@ -165,7 +181,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is Uber or Lyft. Two hard parts: storing millions of moving drivers so `who is near me?` is instant, and making sure one driver is never offered two rides at once."
+intro = "This is ride hailing: riders ask for a car, nearby drivers get the offer. Two hard parts: storing millions of moving drivers so `who is near me?` is instant, and making sure one driver is never offered two rides at once."
 questions = [
   {q="Do we include fare estimates and payment?", a="Fare estimate yes; payment out of scope."},
   {q="How often do drivers send location?", a="Every 5 seconds while online."},
@@ -368,38 +384,15 @@ over = "Match inside the request"
 why = "Spikes do not lose requests, and matching can retry the next driver after a decline. The cost: the app needs push updates instead of a single response."
 
 [walk.say]
+lines = [
+  "The two hard parts are the write rate of location updates and making sure each driver gets only one ride at a time.",
+  "Matching searches the geo index for nearby available drivers, then offers the ride to the best one while holding a ten-second lock on them.",
+]
 traps = [
     "Storing driver locations in the main database.",
     "Matching by straight-line distance only, without mentioning travel time.",
     "Not explaining what happens when a driver ignores an offer.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Estimate, request, match, accept, location updates."
-line = "The two hard parts are the write rate of location updates and making sure each driver gets only one ride at a time."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Rider, Driver, Location, Ride. Show that the driver ID comes from auth."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Location service and geo index, ride service, matching service with locks."
-line = "Matching searches the geo index for nearby available drivers, then offers the ride to the best one while holding a ten-second lock on them."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Geo indexing, driver locks, update rates, spikes."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap matching speed and the no-double-booking guarantee."
 
 [[walk.say.follow]]
 q = "How does the rider see the car moving?"
@@ -416,18 +409,6 @@ strong = "10 million drivers every 5 seconds is 2 million writes a second, but o
 [[walk.say.strong]]
 weak = "We mark the driver as busy when we offer a ride."
 strong = "Matching takes `SET lock:driver:51 NX EX 10` before offering. Only one matcher can get it, and if the driver does not answer in 10 seconds the lock frees itself and we try the next driver."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Location updates, a nearby search, and a matching flow with accept and decline."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "In-memory geo index with numbers, driver locks with TTLs, asynchronous matching with a queue, and adaptive location updates."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers region sharding and city borders, surge and supply balancing, failure of a geo shard, and batch matching for better overall pickup times."
 
 [arch]
 solves = "Drivers send locations every few seconds into a fast **geo index**; when a rider requests a ride, matching finds nearby drivers and **locks** one before offering the ride, so no driver gets two offers. If the driver does not answer, the lock expires and the next driver is offered."

@@ -1,0 +1,407 @@
+id = "online-exam"
+title = "Online exam platform"
+level = "Medium"
+focus = "Start-time bursts, autosave, timed submissions"
+analogy = "Think of an exam hall on results day for the whole country. The papers are delivered to every hall the night before in sealed envelopes, so nobody queues at the printer at 9 o'clock. Invigilators collect scraps of work as students go, so a spilled drink loses a minute, not an hour. And the clock on the wall, not each student's watch, decides when pens go down."
+summary = "Run a national online exam: 400,000 students start at exactly 9:00, answer for an hour and must finish at exactly 10:00. Nobody may see the paper early, no student may lose work if their laptop dies, and every deadline must be fair and enforced by the server."
+edge = [["student", "cdn"], ["student", "lb"], ["lb", "exam"], ["exam", "papers"], ["exam", "answers"], ["exam", "subq"], ["subq", "grader"], ["grader", "answers"]]
+
+[[node]]
+id = "student"
+label = "Student's browser"
+kind = "client"
+tools = "Exam web app"
+x = 90
+y = 240
+note = "Shows questions, keeps a local copy of answers, and sends changes every few seconds."
+
+[[node]]
+id = "cdn"
+label = "App files (CDN)"
+kind = "cdn"
+tools = "CloudFront, Fastly"
+x = 260
+y = 70
+note = "The exam app and the encrypted paper, downloaded before the start."
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+tools = "Managed load balancer"
+x = 260
+y = 330
+note = "Spreads students across exam servers."
+
+[[node]]
+id = "exam"
+label = "Exam service"
+kind = "service"
+tools = "Stateless service"
+x = 470
+y = 330
+note = "Releases the paper key at the start time, saves answers, keeps the official clock and closes each student's exam."
+
+[[node]]
+id = "papers"
+label = "Exam papers"
+kind = "cache"
+tools = "In-memory cache of encrypted papers and keys"
+x = 470
+y = 110
+note = "Papers are encrypted; the key is only handed out at 9:00."
+
+[[node]]
+id = "answers"
+label = "Answer store"
+kind = "db"
+tools = "DynamoDB or Cassandra, keyed by student"
+x = 700
+y = 330
+note = "The latest answers per student and question, each with a version number."
+
+[[node]]
+id = "subq"
+label = "Submission queue"
+kind = "queue"
+tools = "SQS or Kafka"
+x = 470
+y = 470
+note = "Every closed exam waits here to be marked."
+
+[[node]]
+id = "grader"
+label = "Markers"
+kind = "worker"
+tools = "Marking workers"
+x = 700
+y = 470
+note = "Mark multiple-choice and short answers automatically; essays go to human markers."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "start"
+title = "400,000 students press Start at 9:00"
+intro = "The exam starts at exactly 9:00 for everyone. A naive design would have 400,000 browsers download the paper in the same second. Watch how we spread the work out."
+outro = "At 9:00 each student fetched only a tiny key; the heavy files had arrived over the previous ten minutes. The start-time spike became small and predictable."
+data = {student = "(nothing downloaded)", exam = "key locked until 09:00:00"}
+step = [
+  {from="student", to="cdn", msg="08:50 download app + encrypted paper", talk="Getting ready.", say="Ten minutes early, the browser downloads the exam app and the **encrypted** paper from the **CDN**.", data={student = "paper downloaded (encrypted)"}, ask={q="Why is it safe to hand out the paper before 9:00?", options=["It is encrypted; without the key it is unreadable", "Students promise not to look", "It is not safe"], answer=0, why="Shipping the bulky part early and the tiny key on time removes the start-time stampede."}},
+  {from="student", to="lb", msg="09:00:00 start (student 7731)", talk="I'm ready to start.", say="At 9:00 every student presses Start."},
+  {from="lb", to="exam", msg="start", talk="Student 7731 is starting.", say="The **load balancer** spreads 400,000 requests over the exam servers."},
+  {from="exam", to="papers", msg="get key (paper B)", talk="Key for paper B.", say="The key is read from memory, not a database.", ask={q="Each start returns a 32-byte key instead of a 2 MB paper. How much data leaves at 9:00?", options=["About 13 MB in total instead of about 800 GB", "The same", "Nothing"], answer=0, why="400,000 × 32 bytes ≈ 13 MB versus 400,000 × 2 MB ≈ 800 GB."}},
+  {from="exam", to="answers", msg="start 7731: deadline 10:00:00", talk="Student 7731 started at 09:00:01; deadline 10:00:00.", say="The **server** records the start and the deadline. The student's laptop clock does not matter."},
+  {from="lb", to="student", msg="key + deadline", talk="Here's your key. You have until 10:00.", say="The browser decrypts the paper and the exam begins.", data={student = "paper open, deadline 10:00:00"}},
+]
+
+[[sim]]
+id = "autosave"
+title = "A laptop dies mid-exam"
+intro = "Priya has answered 23 questions when her laptop battery dies at 9:41. She borrows another laptop. How much has she lost?"
+outro = "She lost at most a few seconds of typing. Every change had been saved with a version number, so the new laptop picked up exactly where the old one stopped."
+data = {answers = "7731: 22 answers, version 140", student = "laptop A"}
+step = [
+  {from="student", to="lb", msg="save: q23 = B (version 141)", talk="Question 23: B.", say="Every few seconds the app sends what changed, with a growing **version number**."},
+  {from="lb", to="exam", msg="save", talk="A save for 7731.", say="Any exam server can take it."},
+  {from="exam", to="answers", msg="write if version > stored", talk="Store version 141 if it is newer than what you have.", say="A conditional write: an old, delayed save can never overwrite a newer one.", data={answers = "7731: 23 answers, version 141"}, ask={q="Why the version check?", options=["A slow save from the old laptop must not overwrite newer answers from the new one", "To count saves", "It is required by the database"], answer=0, why="Saves can arrive out of order. The version number decides which is newest."}},
+  {from="student", to="student", msg="09:41 battery dies", talk="…", say="Laptop A switches off. The last save was two seconds ago.", data={student = "laptop A off"}},
+  {from="student", to="lb", msg="09:44 resume on laptop B", talk="Student 7731 again, new laptop.", say="Priya signs in on a borrowed laptop."},
+  {from="lb", to="exam", msg="resume", talk="Resume 7731.", say="The exam service checks her identity."},
+  {from="exam", to="answers", msg="read 7731", talk="Her answers and deadline, please.", say="The answers and the original deadline are loaded."},
+  {from="lb", to="student", msg="23 answers, deadline still 10:00", talk="Welcome back. Your 23 answers are here; you have 16 minutes.", say="The deadline does not move: the clock kept running while she switched.", data={student = "laptop B, 23 answers"}},
+]
+
+[[sim]]
+id = "deadline"
+title = "Pens down at 10:00"
+intro = "At 10:00 every exam must close, including for students who never press Submit. A last save arrives a moment late. What counts?"
+outro = "The server's clock decided. Every exam was closed and queued for marking, even if the student's browser was closed, and late saves beyond the small grace period were refused."
+data = {answers = "7731: 39 answers", subq = "0 waiting"}
+step = [
+  {from="student", to="lb", msg="save q40 (sent 09:59:59.8)", talk="Question 40: C.", say="Priya answers the last question in the final second."},
+  {from="lb", to="exam", msg="save (arrives 10:00:01.2)", talk="Another save.", say="Networks add delay; it arrives 1.4 seconds later."},
+  {from="exam", to="exam", msg="10:00:01.2 ≤ deadline + 5 s grace", talk="Within the grace period. Accepted.", say="A small **grace period** covers network delay. It is the same for everyone and published in the rules.", ask={q="A save arrives at 10:00:09. Should it count?", options=["No: it is past the deadline plus the 5-second grace", "Yes, always", "Only if the student asks"], answer=0, why="The server's clock and a fixed, published grace period make the rule fair and checkable."}},
+  {from="exam", to="answers", msg="q40 = C", talk="Saved.", say="The final answer is stored.", data={answers = "7731: 40 answers"}},
+  {from="exam", to="answers", msg="close 7731 (and every open exam)", talk="Time is up.", say="At 10:00:05 the exam service closes every open exam, whether or not the student pressed Submit."},
+  {from="exam", to="subq", msg="400,000 submissions", talk="These are ready to mark.", say="Each closed exam goes on the **submission queue**.", data={subq = "400,000 waiting"}},
+  {from="subq", to="grader", msg="mark", talk="Next one.", say="**Markers** work through the queue at their own pace; results are not needed in seconds."},
+  {from="grader", to="answers", msg="score 7731: 34 / 40", talk="34 out of 40.", say="Scores are written back.", data={subq = "draining"}},
+]
+
+[[sim]]
+id = "crash"
+title = "An exam server crashes"
+intro = "One exam server dies at 9:30, with 20,000 students connected through it. Do they lose answers or time?"
+outro = "No student lost an answer: the browser kept everything locally and resent unsaved changes to another server. The deadline was stored in the answer store, so nobody gained or lost time."
+data = {student = "3 changes not yet saved"}
+step = [
+  {from="exam", to="exam", msg="crash", talk="…", say="One exam server goes down.", down=["exam"]},
+  {from="student", to="lb", msg="save (fails)", talk="Saving…", say="The save fails. The browser keeps the answers on screen and in local storage.", ask={q="What should the student see?", options=["A small 'saving…' note; they keep working", "An error that stops the exam", "Nothing at all, ever"], answer=0, why="The browser holds the answers. A calm note is honest without causing panic."}},
+  {from="lb", to="lb", msg="health check: remove dead server", talk="That one is not answering. Removing it.", say="The load balancer stops sending traffic to the dead server within seconds."},
+  {from="student", to="lb", msg="retry save (3 changes)", talk="Saving again.", say="The browser retries with backoff."},
+  {from="lb", to="exam", msg="save → healthy server", talk="Another server takes it.", say="Exam servers hold no student state, so any of them can continue.", up=["exam"]},
+  {from="exam", to="answers", msg="write if version newer", talk="Saved.", say="All three changes are stored.", data={student = "all saved"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "You run the exam platform on exam morning. Most traffic is autosaves; some is students loading questions; a little is marking. Find how many exam servers and answer-store nodes the hour needs."
+rps = 8000
+flow = [
+  {name="Autosaves", share=0.7, path=["student", "lb", "exam", "answers"]},
+  {name="Question and key loads", share=0.2, path=["student", "lb", "exam", "papers"]},
+  {name="App files", share=0.08, path=["student", "cdn"]},
+  {name="Submissions marked", share=0.02, path=["exam", "subq", "grader", "answers"]},
+]
+node = [
+  {id="exam", n=3},
+  {id="answers", n=2, cap=6000},
+]
+goal = [
+  {text="Handle **80,000** requests a second with p95 under **150 ms**.", rps=80000, p95=150, err=1, win="Autosaves dominate. Exam servers and answer-store nodes both grow with students."},
+  {text="Push the **answer store** past 100%.", overload="answers", hold=2, win="Batching saves every ten seconds instead of every keypress cuts this load by an order of magnitude."},
+  {text="At **40,000** a second, **kill a server** and keep errors under **1%**.", rps=40000, killed=true, err=1},
+  {text="Handle **50,000** a second with under **1%** errors for under **$11,000** a month.", rps=50000, err=1, cost=11000, win="Batching autosaves is the cheapest change: fewer writes mean fewer answer-store nodes and exam servers."},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "Exams turn ordinary web traffic into a cliff: everyone starts in the same second, saves for an hour, and stops in the same second. The design moves heavy work away from those cliffs and puts the server's clock in charge of fairness."
+questions = [
+  {q="How many students?", a="400,000 at once, all starting at 9:00 and finishing at 10:00."},
+  {q="How often do answers change?", a="On average once every 10 to 20 seconds per student, more for typed answers."},
+  {q="What if a student's connection drops?", a="They keep working; answers sync when it returns, within the deadline plus grace."},
+  {q="Who decides when time is up?", a="The server. Extra time for students with adjustments is stored per student."},
+  {q="When are results needed?", a="Within a day. Marking can be slow."},
+]
+functional = [
+  "Release the paper to every student at exactly the start time.",
+  "Save every answer change and restore it on any device.",
+  "Close every exam at its deadline, automatically.",
+  "Mark submissions and publish results.",
+]
+nfr = [
+  {need="Start burst", target="400,000 starts within 10 seconds", drives="Encrypted paper preloaded from a CDN; only a small key at the start."},
+  {need="No lost work", target="At most a few seconds of typing lost on any failure", drives="Local copy in the browser plus versioned autosaves every few seconds."},
+  {need="Fairness", target="Same rules and clock for everyone", drives="Server-side deadlines and a fixed, published grace period."},
+  {need="Confidentiality", target="Nobody reads the paper before 9:00", drives="Encryption with a key released only at the start."},
+]
+out = [
+  "Remote proctoring and webcam checks.",
+  "Writing and reviewing questions.",
+]
+capacity = [
+  {q="How many requests at 9:00?", calc="400,000 starts spread over about 10 seconds = 40,000 a second, each returning a 32-byte key.", result="A short spike, cheap because the paper is already downloaded."},
+  {q="How many autosaves a second?", calc="400,000 students ÷ one save every 10 seconds = 40,000 saves a second for an hour.", result="The steady load the answer store must take."},
+  {q="How big is the answer data?", calc="400,000 students × 40 answers × 200 bytes ≈ 3.2 GB.", result="Small. The challenge is write rate, not size."},
+  {q="How many submissions at 10:00?", calc="400,000 closed in a few seconds.", result="Queue them; marking can take an hour."},
+]
+numbers = [
+  "40,000 writes a second, steady, for an hour.",
+  "800 GB of paper downloads moved out of the start second.",
+  "Answer data is only a few GB.",
+]
+
+[[walk.entities]]
+name = "Sitting"
+why = "One student's attempt at one exam."
+field = [
+  {name="student_id", type="text", note=""},
+  {name="exam_id", type="text", note=""},
+  {name="started_at", type="timestamp", note="Set by the server."},
+  {name="deadline", type="timestamp", note="Start plus duration plus any agreed extra time."},
+  {name="state", type="enum", note="open, closed, marked."},
+]
+
+[[walk.entities]]
+name = "Answer"
+why = "The latest answer to one question."
+field = [
+  {name="student_id", type="text", note=""},
+  {name="question", type="int", note=""},
+  {name="value", type="text", note=""},
+  {name="version", type="int", note="Only a higher version may replace it."},
+]
+
+[walk.store]
+pick = "A key-value store keyed by student"
+why = "Every read and write is for one student's sitting, and the load is a steady 40,000 small writes a second. A partitioned key-value store spreads that evenly and supports conditional writes."
+code = """PutItem answers
+  Item = { student: "7731", question: 23, value: "B", version: 141 }
+  ConditionExpression = "attribute_not_exists(version) OR version < :v" """
+
+[[walk.api]]
+method = "POST"
+path = "/v1/sittings/{id}/start"
+auth = "Signed-in student, at or after the start time."
+returns = "200 OK"
+response = "{ \"key\": \"…\", \"deadline\": \"10:00:00\" }"
+errors = [
+  {code="425", when="Too early: the key is released at 9:00."},
+]
+
+[[walk.api]]
+method = "PUT"
+path = "/v1/sittings/{id}/answers"
+auth = "The student, until the deadline plus grace."
+body = "{ \"changes\": [ { \"q\": 23, \"value\": \"B\" } ], \"version\": 141 }"
+returns = "200 OK"
+response = "{ \"saved\": 141 }"
+errors = [
+  {code="409", when="A newer version is already stored (another device)."},
+  {code="423", when="The exam is closed."},
+]
+
+[[walk.hld]]
+title = "Ship the paper early, the key on time"
+text = [
+  "The **CDN** delivers the encrypted paper beforehand; the **exam service** releases only a key at 9:00.",
+]
+sim = "start"
+
+[[walk.hld]]
+title = "Save often, resume anywhere"
+text = [
+  "Versioned autosaves go to the **answer store**; any device can resume from it.",
+]
+sim = "autosave"
+
+[[walk.hld]]
+title = "The server closes every exam"
+text = [
+  "At each deadline the exam service closes sittings and queues them for **markers**.",
+]
+sim = "deadline"
+
+[[walk.deep]]
+q = "How do we survive 400,000 students starting at once?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Serve the paper from the exam service at 9:00"
+text = "800 GB in a few seconds; most students see errors."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Serve the paper from a CDN at 9:00"
+text = "The CDN copes, but the paper is exposed the moment the URL is known."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Preload encrypted, release the key at 9:00"
+text = "The heavy part moves earlier; the start sends 32 bytes per student."
+sim = "start"
+
+[[walk.deep]]
+q = "How often should answers be saved?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Only on Submit"
+text = "A dead laptop loses the whole exam."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "On every keypress"
+text = "Nothing lost, but hundreds of thousands of writes a second."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Batched every few seconds, plus a local copy"
+text = "At most a few seconds lost, about 40,000 writes a second, and the browser survives short network drops."
+sim = "autosave"
+
+[[walk.deep]]
+q = "Whose clock decides the deadline?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "The student's laptop"
+text = "Change the clock, get more time."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "The server, with a small published grace period"
+text = "Deadlines are stored with each sitting; saves arriving after deadline plus grace are refused."
+sim = "deadline"
+
+[[walk.tradeoffs]]
+choice = "Paper delivery"
+pick = "Preload encrypted"
+over = "Download at start"
+why = "Removes the start spike. The price: key management and a slightly more complex app."
+
+[[walk.tradeoffs]]
+choice = "Autosave interval"
+pick = "Every 5 to 10 seconds"
+over = "Every keypress"
+why = "A few seconds of possible loss for a tenth of the write load."
+
+[[walk.tradeoffs]]
+choice = "Marking"
+pick = "Queued, asynchronous"
+over = "Instant on submit"
+why = "400,000 submissions in seconds; nobody needs results in that minute."
+
+[walk.say]
+lines = [
+  "Move heavy work away from the start and end cliffs.",
+  "Autosave with versions; the browser keeps a local copy.",
+  "The server's clock and a published grace period decide fairly.",
+]
+traps = [
+  "Everyone downloading the paper at 9:00.",
+  "Saving only on Submit.",
+  "Trusting the student's clock.",
+  "Marking synchronously at 10:00.",
+]
+
+[[walk.say.follow]]
+q = "How do you give one student extra time?"
+a = "Their sitting stores its own deadline, so the same close-at-deadline logic handles them without special cases."
+
+[[walk.say.follow]]
+q = "What if the key server is slow at 9:00?"
+a = "Students wait a few seconds, and their deadline is set from their actual start time, so nobody loses time."
+
+[[walk.say.strong]]
+weak = "We cache the exam paper."
+strong = "The encrypted paper is preloaded from a CDN ten minutes early; at 9:00 each student fetches a 32-byte key, so the start spike is about 13 MB instead of 800 GB."
+
+[[walk.say.strong]]
+weak = "We autosave answers."
+strong = "The browser batches changes every few seconds with a version number, and the store only accepts newer versions, so a late save from a dead laptop never overwrites newer work."
+
+[arch]
+solves = "Students preload the app and encrypted paper from the **CDN**; at the start the **exam service** releases a key, records a server-side deadline, saves versioned answers in the **answer store**, closes every sitting at its deadline and queues it in the **submission queue** for **markers**, so a nation can start, save and stop on time."
+takeaways = [
+  "Preload heavy content; release a tiny key at the start.",
+  "Versioned autosaves plus a local copy make work loss tiny.",
+  "The server's clock decides deadlines.",
+  "Queue marking; it does not need to be instant.",
+]
+
+[[arch.risk]]
+node = "answers"
+kind = "bottleneck"
+what = "40,000 autosaves a second for an hour."
+then = "Partition by student, batch changes in the browser, and add nodes before exam day."
+
+[[arch.risk]]
+node = "exam"
+kind = "bottleneck"
+what = "Every save and start passes through exam servers."
+then = "Keep them stateless and scale out ahead of the known start time."
+
+[[arch.risk]]
+node = "exam"
+kind = "failure"
+what = "An exam server crashes."
+then = "The load balancer drops it; browsers retry saves on another server; nothing is lost."
+
+[[arch.risk]]
+node = "answers"
+kind = "failure"
+what = "The answer store is unavailable for a minute."
+then = "Browsers keep answers locally and retry; the deadline grace can be extended for everyone if the outage was ours."

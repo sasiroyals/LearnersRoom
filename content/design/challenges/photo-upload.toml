@@ -41,7 +41,8 @@ budget = 6000
 
 [[reported]]
 company = "Amazon"
-as_asked = "Design a picture upload service."
+asked = "Design a service where people upload pictures."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"
@@ -49,7 +50,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Google"
-as_asked = "Design a photo sharing website."
+asked = "Design a website for sharing photos."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

@@ -10,7 +10,7 @@ kind = "output"
 story = "book is a dict from names to phone numbers, and name is a name that is in it. Print that person's number."
 hints = ["A dict finds a value by its key.", "book[name]"]
 approach = "Square brackets with a key give the value stored under it."
-gfg = "python dictionary access"
+keywords = "python dictionary access"
 starter = '''
 # The input is already in: book, name
 # Write your code below and print the answer.
@@ -44,7 +44,7 @@ kind = "output"
 story = "prices is a dict from item names to prices, and item is an item name. Print its price, or unknown if it is not in the dict."
 hints = ["prices[item] crashes with KeyError when the key is missing.", "prices.get(item, \"unknown\") gives a fallback instead."]
 approach = "get returns the second argument when the key is missing, so nothing crashes."
-gfg = "python dictionary get method"
+keywords = "python dictionary get method"
 starter = '''
 print(prices[item])
 '''
@@ -77,7 +77,7 @@ kind = "output"
 story = "word is a word. Print a dict that maps each letter to how many times it appears, with letters in the order they first appear."
 hints = ["Start with an empty dict.", "counts[ch] = counts.get(ch, 0) + 1"]
 approach = "get(ch, 0) gives 0 for a new letter, so every letter starts its count correctly."
-gfg = "python count frequency of characters"
+keywords = "python count frequency of characters"
 starter = '''
 # The input is already in: word
 # Write your code below and print the answer.
@@ -119,7 +119,7 @@ kind = "output"
 story = "orders is a list of (name, qty, price) tuples. Print the total cost of all orders: qty times price, added up."
 hints = ["You can unpack a tuple right in the loop.", "for name, qty, price in orders:"]
 approach = "Unpacking gives each part of the tuple its own name, which reads better than order[1] * order[2]."
-gfg = "python tuple unpacking"
+keywords = "python tuple unpacking"
 starter = '''
 # The input is already in: orders
 # Write your code below and print the answer.
@@ -161,7 +161,7 @@ kind = "output"
 story = "nums is a list. Print how many different values it holds."
 hints = ["A set keeps one copy of each value.", "len(set(nums))"]
 approach = "Turning the list into a set drops the duplicates, and len counts what is left."
-gfg = "python count unique values in list"
+keywords = "python count unique values in list"
 starter = '''
 # The input is already in: nums
 # Write your code below and print the answer.

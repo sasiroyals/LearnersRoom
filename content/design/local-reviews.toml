@@ -1,6 +1,5 @@
 id = "local-reviews"
 title = "Nearby places and reviews"
-like = "Yelp"
 level = "Medium"
 focus = "Geo search, rating aggregates"
 analogy = "Think of a city guidebook that is cut into map squares. To find coffee near you, you open only the squares around where you stand, not the whole book. Each café's page shows a running average of its star ratings, updated every time a visitor writes one, so the guide never has to re-add every review."
@@ -98,9 +97,27 @@ step = [
   {from="gw", to="user", msg="edit your review instead?", talk="You have already reviewed this place. Want to edit it?", say="The app offers to edit the existing review."},
 ]
 
+[[sim]]
+id = "failover"
+title = "The main database fails"
+intro = "The primary copy of the places database fails at lunchtime. Most people are only searching; a few are posting reviews. What do they each see?"
+outro = "Searches never stopped, because they read from replicas. Review posting paused for about 30 seconds while a replica was promoted, then carried on. Read-heavy designs fail gently."
+data = {db = "primary + 2 replicas"}
+step = [
+  {from="db", to="db", msg="primary fails", talk="…", say="The primary copy of the **places DB** goes down.", down=["db"], data={db = "2 replicas, no primary"}},
+  {from="user", to="gw", msg="cafes near me", talk="Coffee nearby?", say="A search arrives."},
+  {from="gw", to="search", msg="nearby cafes", talk="Find cafes near here.", say="Search reads from a **replica**, which is unaffected."},
+  {from="search", to="db", msg="read replica", talk="Places in these map cells.", say="Results come back as normal."},
+  {from="user", to="gw", msg="post review", talk="Five stars for this cafe.", say="Someone posts a review."},
+  {from="gw", to="review", msg="save review", talk="Save this.", say="The **review service** needs the primary to write."},
+  {from="review", to="db", msg="write (no primary yet)", talk="Is there a primary?", say="Not yet. The app keeps the review as a draft and says 'we'll post it in a moment'.", ask={q="Why not write the review to a replica instead?", options=["Replicas copy from the primary; writing to one would create two versions of the truth", "Replicas are read-only by law", "It would be faster"], answer=0, why="Single-primary replication keeps one place where writes happen. Failover moves that place, it does not add a second."}},
+  {from="db", to="db", msg="replica promoted to primary", talk="I'm the primary now.", say="After about 30 seconds, a replica is promoted.", up=["db"], data={db = "new primary + 1 replica (rebuilding a second)"}},
+  {from="review", to="db", msg="write review", talk="Saved.", say="The draft is posted on retry."},
+]
+
 # ---------- playground ----------
 [play]
-intro = "You run a reviews site like Yelp. Nearly everyone is searching nearby places; a few write reviews. There is only one database here. Push the traffic and see how far it goes before you need replicas."
+intro = "You run a site for finding and reviewing nearby places. Nearly everyone is searching nearby places; a few write reviews. There is only one database here. Push the traffic and see how far it goes before you need replicas."
 rps = 2000
 flow = [
   {name="Search nearby", share=0.92, path=["user", "gw", "search", "db"]},
@@ -121,7 +138,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is Yelp. The data is small, so do not over-build. The two real questions are location search and keeping average ratings right."
+intro = "This is nearby search with reviews. The data is small, so do not over-build. The two real questions are location search and keeping average ratings right."
 questions = [
   {q="Search by what?", a="Name or category, within a distance of a location."},
   {q="Can a user review a place more than once?", a="No, one review per user per place (they can edit it)."},
@@ -284,30 +301,11 @@ over = "Checking in application code"
 why = "Two quick taps can both pass a code check; a unique key cannot be fooled."
 
 [walk.say]
+lines = [
+  "The dataset is small, about ten gigabytes, so the challenge is query speed for location search, not storage.",
+  "I will store each business's rating sum and count, update them in the same transaction as each review, and use a geospatial index for nearby search.",
+]
 traps = ["Recomputing averages on every read.", "Forgetting the one-review rule, or enforcing it only in the app.", "Reaching for a complex sharded design when the data fits in one database."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Search nearby, view, review once."
-line = "The dataset is small, about ten gigabytes, so the challenge is query speed for location search, not storage."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Business with sum and count, Review with a unique key."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Search service, review service, one database with geo and text indexes, plus read replicas."
-line = "I will store each business's rating sum and count, update them in the same transaction as each review, and use a geospatial index for nearby search."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Geo indexing options, rating aggregation under concurrency, search by named area."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and correctness."
-
 [[walk.say.follow]]
 q = "How would you rank results better than by rating alone?"
 a = "Combine distance, rating, number of reviews (a 5.0 from 2 reviews should not beat a 4.7 from 2,000) and how open the place is now. Compute a score in the search service for the top few hundred matches."
@@ -322,18 +320,6 @@ strong = "It is 10 GB of places and 250 GB of reviews, with about 12 writes a se
 [[walk.say.strong]]
 weak = "We calculate the average rating when needed."
 strong = "Each business stores rating_sum and rating_count, updated in the same transaction as the review insert, so the average is always exact and costs one division to read."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Search near a location, store reviews, show averages."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Spatial index, transactional rating sums, unique constraint for one review, and right-sizing the design to small data."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers ranking by rating and distance, fake review defences, caching popular areas, and when to move search to a dedicated engine."
 
 [arch]
 solves = "Searches use the places DB with a **location index** to find businesses nearby, and the review service writes a review and updates the business's stored average in one transaction. A unique constraint enforces one review per user per business."

@@ -159,7 +159,7 @@ tradeoffs = [
   {choice = "Adding an index", pick = "faster reads on that column", over = "faster writes and less disk", why = "Worth it for columns that real, frequent queries filter or sort by."},
   {choice = "Low-selectivity column (such as status with 3 values)", pick = "no index, or a composite one", over = "an index on that column alone", why = "When a value matches a third of the table, reading the index then the rows is often slower than a scan."},
 ]
-related = ["url-shortener", "post-search", "local-reviews"]
+related = ["url-shortener", "product-search", "local-reviews"]
 
 [learn.interview]
 intro = "Whenever you write a query in a design, name the index that makes it fast. It shows you know where time goes."

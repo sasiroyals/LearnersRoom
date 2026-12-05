@@ -10,7 +10,7 @@ kind = "output"
 story = "word holds a word. Print each letter on its own line."
 hints = ["A for loop over a string gives one letter at a time.", "for ch in word:"]
 approach = "for takes each item in turn, and the body runs once per letter."
-gfg = "python iterate over string"
+keywords = "python iterate over string"
 starter = '''
 # The input is already in: word
 # Write your code below and print the answer.
@@ -56,7 +56,7 @@ kind = "output"
 story = "nums is a list of numbers. Print their total without using sum()."
 hints = ["Start a total at 0 before the loop.", "Inside the loop: total = total + n."]
 approach = "The running total grows by one number each time round the loop."
-gfg = "python sum of list elements"
+keywords = "python sum of list elements"
 starter = '''
 # The input is already in: nums
 # Write your code below and print the answer.
@@ -98,7 +98,7 @@ kind = "output"
 story = "word is a lowercase word. Print how many of its letters are vowels (a, e, i, o, u)."
 hints = ["Start a count at 0.", "if ch in \"aeiou\": count = count + 1"]
 approach = "The loop checks each letter and adds 1 only when it is a vowel."
-gfg = "python count vowels in string"
+keywords = "python count vowels in string"
 starter = '''
 # The input is already in: word
 # Write your code below and print the answer.
@@ -141,7 +141,7 @@ kind = "output"
 story = "nums is a list of whole numbers. Print a new list holding only the even ones, in the same order."
 hints = ["Start with an empty list.", "Append n only when n % 2 == 0."]
 approach = "The if inside the loop decides which items get appended."
-gfg = "python program to print even numbers in a list"
+keywords = "python program to print even numbers in a list"
 starter = '''
 # The input is already in: nums
 # Write your code below and print the answer.
@@ -184,7 +184,7 @@ kind = "output"
 story = "n is a whole number of 1 or more. Print how many digits it has, using a while loop (not len or str)."
 hints = ["n // 10 drops the last digit.", "Keep dividing while n > 0 and count the steps."]
 approach = "Each pass removes one digit, so the number of passes is the number of digits."
-gfg = "python count digits in number"
+keywords = "python count digits in number"
 starter = '''
 # The input is already in: n
 # Write your code below and print the answer.
@@ -227,7 +227,7 @@ kind = "output"
 story = "nums is a list of numbers. Print the first negative number in it, or none if there is no negative number."
 hints = ["Stop the loop with break once you find one.", "A for loop can have an else that runs only if it did not break."]
 approach = "break stops at the first match. The loop's else runs only when the loop finished without a break."
-gfg = "python break statement"
+keywords = "python break statement"
 starter = '''
 # The input is already in: nums
 # Write your code below and print the answer.

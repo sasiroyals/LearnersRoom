@@ -197,7 +197,7 @@ tradeoffs = [
   {choice = "Watermark margin", pick = "a few seconds, plus corrections for late events", over = "a long margin", why = "Fast results that are fixed later, instead of slow results for everyone."},
   {choice = "Live numbers", pick = "a stream, checked by a nightly batch recount", over = "a stream alone", why = "A cheap second count catches bugs before money changes hands."},
 ]
-related = ["ad-clicks", "top-k", "metrics", "activity-tracker"]
+related = ["ad-clicks", "top-k", "metrics", "warehouse-tracking", "api-metering"]
 
 [learn.interview]
 intro = "When a problem asks for counts, rankings or alerts in real time, draw a log and a stream processor, and talk about time and failure."

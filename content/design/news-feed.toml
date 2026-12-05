@@ -1,6 +1,5 @@
 id = "news-feed"
 title = "Social news feed"
-like = "Facebook News Feed"
 level = "Medium"
 focus = "Fan-out on write vs read, celebrities"
 analogy = "Think of a mail room in a big office. When someone sends a memo, a clerk copies it into the pigeonhole of everyone who follows them, so in the morning you just empty your own pigeonhole. That works for most people. But copying the CEO's memo into 50,000 pigeonholes takes all day, so the CEO's memos are pinned on one notice board that you glance at on your way in."
@@ -151,6 +150,23 @@ step = [
   {from="gw", to="client", msg="feed with post 777", talk="There is the new single, right in my feed.", say="The fan sees the celebrity's post alongside everyone else's."},
 ]
 
+[[sim]]
+id = "cache-loss"
+title = "A feed cache node is lost"
+intro = "One feed cache node dies and the pre-built feeds of millions of users vanish with it. Those users open the app a moment later."
+outro = "Each affected user's feed was rebuilt on demand from the people they follow and their recent posts, a little slower the first time, and cached again. Pre-built feeds are a speed-up, never the only copy."
+data = {fcache = "node 3 holds feeds for 1/8 of users"}
+step = [
+  {from="fcache", to="fcache", msg="node 3 lost", talk="…", say="A **feed cache** node fails. Its feeds are gone.", down=["fcache"], data={fcache = "node 3 empty (replacement starting)"}},
+  {from="client", to="gw", msg="GET /feed (user 77)", talk="What's new?", say="User 77, whose feed lived on node 3, opens the app."},
+  {from="gw", to="feed", msg="feed for 77", talk="Feed for 77.", say="The **feed service** looks for the pre-built feed."},
+  {from="feed", to="fcache", msg="get feed:77 (miss)", talk="Nothing here.", say="A miss.", up=["fcache"]},
+  {from="feed", to="follows", msg="who does 77 follow?", talk="Who does 77 follow?", say="It falls back to building the feed: first the people 77 follows."},
+  {from="feed", to="posts", msg="latest posts by those 300 people", talk="Their newest posts.", say="Then their recent posts, merged by time.", ask={q="What protects the posts store if millions of feeds need rebuilding at once?", options=["Rebuild only when a user actually opens the app, and limit rebuilds per second", "Rebuild every feed immediately", "Nothing is needed"], answer=0, why="Most users are not online at any moment. Lazy, rate-limited rebuilding spreads the load."}},
+  {from="feed", to="fcache", msg="set feed:77", talk="Cached again.", say="The rebuilt feed is cached; fan-out workers keep it up to date from here."},
+  {from="feed", to="gw", msg="feed (rebuilt)", talk="Here you go.", say="User 77 waited a few hundred milliseconds longer, once."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run the feed. Nine in ten requests are people opening their feed; one in ten is a new post that must be copied into followers' feeds by the fan-out workers. Push the traffic and see which side breaks. Then turn the feed cache off."
@@ -177,7 +193,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is the Facebook or Twitter home feed. The core trick is deciding when to build each person's feed: when someone posts, or when someone reads. Ask about follower counts early, because celebrities break the simple answer."
+intro = "This is the home feed of a social network where people follow each other. The core trick is deciding when to build each person's feed: when someone posts, or when someone reads. Ask about follower counts early, because celebrities break the simple answer."
 questions = [
   {q="Is the feed in time order, or ranked?", a="Newest first. Ranking is out of scope."},
   {q="How many people can someone follow, and how many followers can an account have?", a="Follow up to 5,000; some accounts have 50 million followers."},
@@ -381,40 +397,17 @@ over = "Everyone"
 why = "Saves most of the fan-out writes and cache memory. A returning user waits once while their feed is rebuilt by pulling."
 
 [walk.say]
+lines = [
+  "It is fine if a new post takes a few seconds to reach followers. Feed reads must be fast, and reads far outnumber writes, so I will push work to write time.",
+  "When someone posts, a worker adds the post ID to each follower's feed list in Redis. Reading a feed is then one list read and one batch fetch.",
+  "For accounts with millions of followers I skip fan-out and pull their posts at read time, merging them in. That turns one huge write into a small extra read.",
+]
 traps = [
     "Jumping to fan-out on write without first stating the simple read-time approach and why it is too slow.",
     "Forgetting celebrities until the interviewer brings them up.",
     "Storing whole posts in each follower's feed list, instead of just IDs.",
     "Using page numbers for paging, which shows duplicates as new posts arrive.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Post, follow, read the feed. Agree that eventual consistency is acceptable for feeds."
-line = "It is fine if a new post takes a few seconds to reach followers. Feed reads must be fast, and reads far outnumber writes, so I will push work to write time."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "User, Post, Follow, and the Feed as a precomputed list. Cursor-based paging for the feed."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Start with fan-out on read, show its cost, then add the queue, workers and feed cache."
-line = "When someone posts, a worker adds the post ID to each follower's feed list in Redis. Reading a feed is then one list read and one batch fetch."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Celebrities and the hybrid model first, then hot posts and inactive users."
-line = "For accounts with millions of followers I skip fan-out and pull their posts at read time, merging them in. That turns one huge write into a small extra read."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and scale, and mention ranking as the natural next step."
 
 [[walk.say.follow]]
 q = "What happens when someone unfollows?"
@@ -435,18 +428,6 @@ strong = "Fan-out on write is about 1 million cache inserts a second at 200 foll
 [[walk.say.strong]]
 weak = "We use pagination for the feed."
 strong = "Cursor paging on time-sortable post IDs, so new posts at the top never shift or repeat what the user is scrolling."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Post, follow and feed APIs, a feed built by fan-out on write or read, and a cache."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Compares push and pull with numbers, lands on hybrid for celebrities, uses a queue for fan-out and cursors for paging."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers hot posts and hot keys, inactive users, follow and unfollow edge cases (removing posts from feeds), sharding by user, and the cost of the cache."
 
 [arch]
 solves = "Posts are written once to the posts store, and fan-out workers push each post ID into followers' **precomputed feed caches**, so opening a feed is one cache read. Celebrities skip fan-out and their posts are merged in at read time, which keeps writes bounded."

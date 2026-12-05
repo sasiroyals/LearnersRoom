@@ -10,7 +10,7 @@ kind = "function"
 story = "Write a class Point made with Point(x, y). Give it a method distance() that returns how far the point is from (0, 0)."
 hints = ["__init__ stores x and y on self.", "The distance is (x*x + y*y) ** 0.5."]
 approach = "The class is the blueprint; each Point(...) call makes an object with its own x and y."
-gfg = "python classes and objects"
+keywords = "python classes and objects"
 starter = '''
 class Point:
     def __init__(self, x, y):
@@ -45,7 +45,7 @@ kind = "function"
 story = "Write a class Counter. A new Counter has value 0. increment() adds 1 to value, and reset() sets it back to 0."
 hints = ["Store the value on self in __init__.", "Methods change self.value, the value of this particular object."]
 approach = "self is the object the method was called on, so each counter keeps its own value."
-gfg = "python self in class"
+keywords = "python self in class"
 starter = '''
 class Counter:
     # Write your code here
@@ -96,7 +96,7 @@ kind = "function"
 story = "Every Dog should have its own list of tricks. Right now, teaching one dog a trick teaches every dog. Fix the class."
 hints = ["tricks = [] in the class body makes one list shared by all dogs.", "Create the list in __init__ with self.tricks = []."]
 approach = "An attribute set on self in __init__ belongs to one object; one set in the class body is shared."
-gfg = "python class vs instance attributes"
+keywords = "python class vs instance attributes"
 starter = '''
 class Dog:
     tricks = []
@@ -130,7 +130,7 @@ kind = "function"
 story = "Write a class BankAccount with a balance starting at 0 (or a given amount). deposit(amount) adds money. withdraw(amount) takes money out and returns True, but if there is not enough it changes nothing and returns False."
 hints = ["__init__(self, balance=0) sets self.balance.", "In withdraw, check amount > self.balance before changing anything."]
 approach = "The object's state (balance) only changes through its methods, which can protect it from going negative."
-gfg = "python bank account class"
+keywords = "python bank account class"
 starter = '''
 class BankAccount:
     # Write your code here
@@ -173,7 +173,7 @@ kind = "function"
 story = "Book(title, author) objects print as <__main__.Book object at ...>. Add a __repr__ so they show as Book('Dune', 'Herbert')."
 hints = ["__repr__ returns the text Python shows for the object.", "Use !r in an f-string to put quotes round strings: f\"Book({self.title!r}, {self.author!r})\""]
 approach = "Python calls __repr__ whenever it shows the object, including inside lists."
-gfg = "python repr method"
+keywords = "python repr method"
 starter = '''
 class Book:
     def __init__(self, title, author):

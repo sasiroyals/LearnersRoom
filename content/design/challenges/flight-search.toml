@@ -40,7 +40,8 @@ budget = 12000
 
 [[reported]]
 company = "Meta"
-as_asked = "Design a flight app"
+asked = "Design an app for finding flights."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

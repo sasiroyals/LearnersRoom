@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 DESIGN = Path(__file__).resolve().parent.parent / "content" / "design"
-CATALOG = tomllib.loads((DESIGN / "catalog.toml").read_text())["problem"]
+_CAT = tomllib.loads((DESIGN / "catalog.toml").read_text())
+CATALOG, STAGES = _CAT["problem"], {s["id"] for s in _CAT["stage"]}
 FILES = sorted(p for p in DESIGN.glob("*.toml") if p.name not in ("catalog.toml", "glossary.toml"))
 KINDS = {"client", "lb", "gateway", "service", "cache", "db", "queue", "store", "cdn", "worker", "search", "ext", "stream"}
 GRADES = {"Weak", "Good", "Strong"}
@@ -16,12 +17,15 @@ def test_catalog_ids_unique():
     assert len(ids) == len(set(ids))
     for c in CATALOG:
         assert c["level"] in {"Easy", "Medium", "Hard"} and c["title"] and c["focus"]
+        assert c["stage"] in STAGES, f"{c['id']}: unknown stage"
+        assert "like" not in c, "problems are not labelled with a company's product"
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
 def test_problem(path):
     d = tomllib.loads(path.read_text())
     assert d["id"] == path.stem, "file name must match id"
+    assert "like" not in d, "problems are not labelled with a company's product"
     entry = next((c for c in CATALOG if c["id"] == d["id"]), None)
     assert entry, "problem must be listed in catalog.toml"
     for k in ("title", "level", "focus"):
@@ -83,8 +87,6 @@ def test_problem(path):
         assert t["choice"] and t["pick"] and t["over"] and t["why"], t
     for x in w["say"].get("strong", []):
         assert x["weak"] and x["strong"], x
-    for x in w["say"].get("levels", []):
-        assert x["level"] and x["expect"], x
     # every problem is taught at full depth: a playground and an expert walkthrough
     assert "play" in d, "needs a [play] playground"
     check_play(d["play"], nodes)
@@ -93,8 +95,10 @@ def test_problem(path):
     assert all(e.get("field") for e in w["entities"]), "entities need typed fields"
     assert w.get("store") and len(w.get("tradeoffs", [])) >= 2, "needs a data store and trade-offs"
     assert any(a.get("response") for a in w["api"]), "at least one API needs a response example"
-    assert w["say"].get("strong") and len(w["say"].get("levels", [])) == 3, "needs strong phrasing and three levels"
-    assert w["entities"] and w["api"] and w["hld"] and w["deep"] and w["say"]["plan"]
+    assert w["say"].get("strong") and w["say"].get("lines"), "needs strong phrasing and lines worth saying"
+    # our own ten-step journey (src/js/12c-journey.js) replaces timed interview plans and level rubrics
+    assert "plan" not in w["say"] and "levels" not in w["say"], "no timed interview plan or level rubric: the journey covers this"
+    assert w["entities"] and w["api"] and w["hld"] and w["deep"]
     for h in w["hld"]:
         assert h.get("sim", s["id"]) in sims, h
     for q in w["deep"]:

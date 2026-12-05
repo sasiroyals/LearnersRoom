@@ -40,7 +40,8 @@ budget = 24000
 
 [[reported]]
 company = "Google"
-as_asked = "Design a system that displays advertisements next to search results, based on keywords."
+asked = "Design a system that picks ads by keyword and shows them beside search results."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"
