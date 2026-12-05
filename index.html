@@ -568,6 +568,26 @@ body.rig-locked{overflow:hidden}
 .foot-links{display:flex;gap:4px 20px;flex-wrap:wrap;align-items:center}
 .foot-links button{border:0;background:transparent;padding:6px 0;color:var(--ink-2);font-size:14px}
 .foot-links button:hover{color:var(--ink)}
+.foot-legal{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;margin-top:28px;font-size:13px;color:var(--muted)}
+.foot-legal p{margin:0}
+.foot-legal .foot-note{flex-basis:100%;order:3;max-width:760px;line-height:1.5}
+.foot-credit{border:0;background:transparent;padding:0;font-size:13px;color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.foot-credit:hover{color:var(--ink);text-decoration-color:currentColor}
+/* Open-source credits page (#/credits) */
+.oc-sec{margin:0 0 40px;max-width:860px}
+.oc-sec h2{font-size:22px;letter-spacing:-.015em;font-weight:600;margin:0 0 6px}
+.oc-sub{color:var(--ink-2);margin:0 0 16px;line-height:1.55}
+.oc-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.oc-item{padding:16px 0;border-bottom:1px solid var(--line)}
+.oc-name{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.oc-name span{font:500 12.5px var(--f-mono);color:var(--muted)}
+.oc-what{margin:6px 0 10px;color:var(--ink-2);line-height:1.55}
+.oc-part{color:var(--muted)}
+.oc-meta{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0;font-size:13.5px}
+.oc-meta dt{color:var(--muted)}
+.oc-meta dd{margin:0;overflow-wrap:anywhere}
+.oc-meta a,.oc-foot a{color:var(--ink)}
+.oc-foot{max-width:760px;color:var(--muted);font-size:13.5px;line-height:1.6;margin:8px 0 0}
 @media (max-width:1080px){
   .h-hero-in{grid-template-columns:1fr;gap:48px}
   .h-hero{min-height:0}
@@ -4848,6 +4868,10 @@ body[data-mode="coach"] .top .tabs{display:none}
           <button type="button" data-foot="design">System Design</button>
         </nav>
       </div>
+      <div class="h-wrap foot-legal">
+        <p class="foot-copy">© <span data-year>2026</span> Learners Room. All rights reserved.</p>
+        <button type="button" class="foot-credit" data-go="credits">Open-source credits</button>
+      </div>
     </footer>
   </section>
 
@@ -5010,6 +5034,7 @@ body[data-mode="coach"] .top .tabs{display:none}
   <section class="algo plan" id="plan" hidden aria-label="My Plan"></section>
   <section class="algo coach" id="coach" hidden aria-label="AI Engineering Coach"></section>
   <section class="algo build" id="build" hidden aria-label="Architecture playground"></section>
+  <section class="algo credits" id="credits" hidden aria-label="Open-source credits"></section>
 </div>
 
 <div class="toast" id="toast" hidden></div>
@@ -31956,6 +31981,41 @@ PAGES.coach = {
     add('Study plan from the Coach', 'Coach · plan the next week from your progress', ()=>{ cx.view = 'plan'; setMode('coach'); }); },
 };
 window.LR_COACH = { state: cx, md: cxMd, snapshot: cxSnapshot, catalog: cxCatalog, ref: cxRef, addToPlan: cxAddToPlan, problemText: cxProblemText, settings: cxOpenSettings, planCounts: t=> plReallyDone(t) };
+
+const CREDITS = [{"name":"@anthropic-ai/sdk","version":"1.17.0","use":"shipped","what":"Official Anthropic TypeScript SDK. The AI Coach uses it to call Claude. Bundled into one browser module.","source":"https://github.com/anthropics/anthropic-sdk-typescript","licence":"Apache-2.0","licence_file":"assets/licenses/anthropic-sdk-1.17.0-Apache-2.0.txt","copyright":"Copyright 2023 Anthropic, PBC.","modified":"No source changes. Bundled and minified with esbuild 0.28.2 (rebuilt on 2026-12-05 from the steps in assets/vendor/README.md: byte-identical)."},{"name":"@opentelemetry/api","version":"1.10.0","use":"shipped","what":"Tracing interface the Anthropic SDK imports. esbuild placed it inside the same bundle.","source":"https://github.com/open-telemetry/opentelemetry-js","licence":"Apache-2.0","licence_file":"assets/licenses/opentelemetry-api-1.10.0-Apache-2.0.txt","copyright":"Copyright The OpenTelemetry Authors","parent":"@anthropic-ai/sdk","modified":"No. Bundled and minified with the SDK."},{"name":"standardwebhooks","version":"1.3.0","use":"shipped","what":"Webhook signature helper the Anthropic SDK imports; inside the same bundle.","source":"https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript","licence":"MIT","licence_file":"assets/licenses/standardwebhooks-1.3.0-MIT.txt","copyright":"Copyright (c) 2023 Standard Webhooks","parent":"@anthropic-ai/sdk","modified":"No. Bundled and minified with the SDK."},{"name":"@stablelib/base64","version":"1.0.1","use":"shipped","what":"Base64 helper used by standardwebhooks; inside the same bundle.","source":"https://github.com/StableLib/stablelib","licence":"MIT","licence_file":"assets/licenses/stablelib-base64-1.0.1-MIT.txt","copyright":"Copyright (C) 2016 Dmitry Chestnykh","parent":"standardwebhooks","modified":"No. Bundled and minified with the SDK."},{"name":"fast-sha256","version":"1.3.0","use":"shipped","what":"SHA-256 used by standardwebhooks; inside the same bundle.","source":"https://github.com/dchest/fast-sha256-js","licence":"Unlicense","licence_file":"assets/licenses/fast-sha256-1.3.0-Unlicense.txt","copyright":"Dedicated to the public domain by its author (Dmitry Chestnykh)","parent":"standardwebhooks","modified":"No. Bundled and minified with the SDK."},{"name":"Skulpt","version":"1.2.0","use":"loaded","what":"Python in the browser. Runs and traces lesson code and Practice problems.","source":"https://github.com/skulpt/skulpt","licence":"MIT","licence_file":"assets/licenses/skulpt-1.2.0.txt","copyright":"Copyright (c) 2009-2016 Scott Graham and contributors to the Skulpt Project","modified":"No. Our own Python modules in src/shims/ are given to it at run time; Skulpt itself is unchanged."},{"name":"JSBI","version":"3.x (built into Skulpt 1.2.0, which declares ^3.1.4)","use":"loaded","what":"BigInt library compiled into skulpt.min.js.","source":"https://github.com/GoogleChromeLabs/jsbi","licence":"Apache-2.0","licence_file":"assets/licenses/jsbi-Apache-2.0.txt","copyright":"Copyright Google Chrome Labs (the JSBI licence file itself has no copyright line)","parent":"Skulpt","modified":"No."},{"name":"Pyodide","version":"0.29.5","use":"loaded","what":"CPython compiled to WebAssembly. Runs the Important 150 judge in the browser.","source":"https://github.com/pyodide/pyodide","licence":"MPL-2.0","licence_file":"assets/licenses/pyodide-0.29.5-MPL-2.0.txt","copyright":"The Pyodide contributors (the MPL-2.0 licence file has no copyright line)","modified":"No. We load the unmodified files from jsDelivr; our judge harness (src/judge/harness.py) is our own code run inside it."},{"name":"CPython","version":"3.13.2 (inside Pyodide 0.29.5)","use":"loaded","what":"The Python interpreter and standard library that Pyodide runs.","source":"https://github.com/python/cpython","licence":"PSF-2.0","licence_file":"assets/licenses/cpython-3.13.2-PSF.txt","copyright":"Copyright (c) 2001 Python Software Foundation; All Rights Reserved","parent":"Pyodide","modified":"Built for WebAssembly by the Pyodide project; not changed by us."},{"name":"Emscripten runtime","version":"4.0.9 (inside Pyodide 0.29.5)","use":"loaded","what":"The WebAssembly toolchain whose runtime code is compiled into Pyodide.","source":"https://github.com/emscripten-core/emscripten","licence":"MIT OR NCSA","licence_file":"assets/licenses/emscripten-4.0.9.txt","copyright":"Copyright (c) 2010-2014 Emscripten authors","parent":"Pyodide","modified":"No."},{"name":"Geist and Geist Mono","version":"Google Fonts v5","use":"loaded","what":"The site's typefaces, served by Google Fonts.","source":"https://github.com/vercel/geist-font","licence":"OFL-1.1","licence_file":"assets/licenses/geist-OFL-1.1.txt","copyright":"Copyright 2024 The Geist Project Authors","modified":"No. Fonts are not changed, renamed or sold on their own."},{"name":"unslop","version":"skill used 2026-12-01 to 2026-12-04","use":"guidance","what":"A Claude design-review skill used to plan the site's visual direction. None of its text or code is in the site.","source":"https://github.com/heydamir/unslop","licence":"CC-BY-4.0","licence_file":"assets/licenses/unslop-CC-BY-4.0.txt","copyright":"Damir Sokolovsky","modified":"Not redistributed."}];
+/* 31-credits.js: the Open-source credits page (#/credits) and the footer's copyright line.
+   CREDITS is written by build.py from third_party/inventory.toml (the same list tools/licenses.py checks in CI and
+   turns into THIRD_PARTY_NOTICES.md and the SBOM), so this page can't drift from what the site really uses. */
+const CR_GROUPS = [
+  ['shipped', 'Served from this site', 'Copies we host and send to your browser. The licence text sits next to each one.'],
+  ['loaded', 'Loaded from public CDNs', 'Your browser downloads these from jsDelivr or Google Fonts when a page needs them. We do not host or change them.'],
+  ['guidance', 'Used as guidance', 'Material that informed our own work. None of its text or code is part of the site.'],
+];
+function crRow(d){
+  const lic = d.licence_file ? `<a href="${esc(d.licence_file)}" target="_blank" rel="noopener">${esc(d.licence)}</a>` : esc(d.licence);
+  return `<li class="oc-item">
+    <div class="oc-name"><b>${esc(d.name)}</b><span>${esc(d.version)}</span></div>
+    <p class="oc-what">${esc(d.what)}${d.parent ? ` <span class="oc-part">Part of ${esc(d.parent)}.</span>` : ''}</p>
+    <dl class="oc-meta"><dt>Licence</dt><dd>${lic}</dd><dt>Copyright</dt><dd>${esc(d.copyright)}</dd>
+      <dt>Source</dt><dd><a href="${esc(d.source)}" target="_blank" rel="noopener">${esc(d.source.replace(/^https:\/\//, ''))}</a></dd></dl>
+  </li>`;
+}
+function renderCredits(){
+  const box = $('#credits'); if(!box) return;
+  box.innerHTML = `<div class="dr-in oc-page"><header class="dr-top"><p class="al-eye">About</p><h1>Open-source credits</h1>
+    <p class="al-lede">Learners Room is built on work that other people share. These projects keep their own licences; nothing in our terms changes or limits them.</p></header>
+    ${CR_GROUPS.map(([k, h, sub])=>{ const rows = CREDITS.filter(d=> d.use===k); return rows.length ? `<section class="oc-sec" aria-labelledby="oc-${k}"><h2 id="oc-${k}">${h}</h2><p class="oc-sub">${sub}</p><ul class="oc-list">${rows.map(crRow).join('')}</ul></section>` : ''; }).join('')}
+    <p class="oc-foot">The full list, including the tools we build and test with, is in THIRD_PARTY_NOTICES.md and a CycloneDX software bill of materials in the project repository. Learners Room's own lessons, simulations and code are © ${new Date().getFullYear()} Learners Room. All rights reserved.</p>
+  </div>`;
+}
+PAGES.credits = {
+  el:'#credits', tab:'home',
+  render: renderCredits,
+  search(add){ add('Open-source credits', 'Software and fonts Learners Room uses, with their licences', ()=> setMode('credits')); },
+};
+/* the copyright year follows the calendar; the markup holds 2026 for anyone reading the page without scripts */
+document.querySelectorAll('[data-year]').forEach(el=>{ const y = new Date().getFullYear(); if(y > 2026) el.textContent = '2026–' + y; });
+document.querySelectorAll('[data-go="credits"]').forEach(b=> b.onclick = ()=>{ setMode('credits'); window.scrollTo(0, 0); });
 
 /* 99-start.js: start-up. It runs last, so every page's code (including the files after the router) is ready
    before the first page is drawn. */
