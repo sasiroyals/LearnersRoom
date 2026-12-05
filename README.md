@@ -136,3 +136,18 @@ Each problem file has:
 
 `tests/test_design.py` checks every reference, and `tests/e2e/check_design.cjs`
 steps through every scenario in the browser.
+
+## Licence and third-party software
+
+Learners Room's own code and content are proprietary: see [LICENSE](LICENSE) (a draft until ownership and wording
+are confirmed). Open-source software, fonts and other third-party material keep their own licences.
+
+- `third_party/inventory.toml` lists every third-party piece the site ships, loads from a CDN, or is built and
+  tested with: version, source, licence, copyright, whether we changed it, and where its licence text came from.
+- `python tools/licenses.py` writes [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and a CycloneDX SBOM
+  (`third_party/sbom.cdx.json`) from it. CI runs `python tools/licenses.py --check`, which fails when the code uses
+  something the inventory does not list (a jsDelivr package, a Google Fonts family, a file in `assets/vendor/`, an npm
+  or pip dependency, a GitHub Action), when a version differs, or when a licence is not on the allowed list.
+- Licence texts live in `assets/licenses/`, so they are deployed with the site. The site's Open-source credits page
+  (`#/credits`, linked from the footer) is built from the same inventory.
+- To add a dependency: add a `[[dep]]` entry and its licence text, run `python tools/licenses.py`, and commit both.
