@@ -1,0 +1,407 @@
+id = "feature-flags"
+title = "Feature flag service"
+level = "Medium"
+focus = "Read-mostly config, local evaluation, fast safe rollout"
+analogy = "Think of a theatre's lighting board. The technician sets the cues once, and each lamp keeps shining from its own memory of the cue until it hears a change. If the cable to the board is cut mid-show, the lamps do not go dark: they hold their last setting. A good flag system works the same way: decisions are made beside each app, from a copy of the rules, and a change reaches every copy in seconds."
+summary = "Let engineers turn features on for 10% of users, one country or one customer, and switch a broken feature off everywhere within seconds. Apps check flags on almost every request, so a check must cost microseconds and keep working even if the flag service is down."
+edge = [["admin", "api"], ["api", "rules"], ["api", "bus"], ["api", "snap"], ["bus", "relay"], ["relay", "app"], ["app", "snap"], ["user", "app"]]
+
+[[node]]
+id = "admin"
+label = "Flag dashboard"
+kind = "client"
+tools = "Internal web app"
+x = 90
+y = 110
+note = "Where engineers create flags, set rollout percentages and targeting rules, and press the kill switch."
+
+[[node]]
+id = "api"
+label = "Flag admin API"
+kind = "service"
+tools = "Go or Java service"
+x = 290
+y = 110
+note = "Checks who may change which flag, validates the rules, saves a new version and announces it."
+
+[[node]]
+id = "rules"
+label = "Flag rules"
+kind = "db"
+tools = "PostgreSQL"
+x = 500
+y = 50
+note = "Every flag, its rules and every past version, with who changed what and when. Small: a few thousand flags."
+
+[[node]]
+id = "bus"
+label = "Change stream"
+kind = "stream"
+tools = "Kafka, NATS, Redis Streams"
+x = 500
+y = 200
+note = "Carries 'flag checkout-v2 is now version 18' to every relay."
+
+[[node]]
+id = "snap"
+label = "Rules snapshot"
+kind = "cdn"
+tools = "S3 or GCS behind a CDN"
+x = 760
+y = 90
+note = "The whole rule set as one file, rewritten on every change. New app servers download it at start-up, and every SDK re-reads it every 60 seconds as a safety net."
+
+[[node]]
+id = "relay"
+label = "Flag relays"
+kind = "service"
+tools = "Server-sent events or gRPC streams"
+x = 760
+y = 260
+note = "Hold an open connection to every app server's flag SDK and push each change down it."
+
+[[node]]
+id = "app"
+label = "App servers (with SDK)"
+kind = "service"
+tools = "Your services, each with the flag SDK library inside"
+x = 500
+y = 400
+note = "The SDK keeps the full rule set in memory and evaluates flags locally: no network call per check. It keeps the last good rules if it loses contact."
+
+[[node]]
+id = "user"
+label = "Customer's browser"
+kind = "client"
+tools = "Any browser or app"
+x = 250
+y = 430
+note = "Never talks to the flag system. It simply gets whichever version of the feature its request was given."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "rollout"
+title = "Roll out to 10%"
+intro = "Ana wants the new checkout page shown to 10% of customers. Follow her change from the dashboard to every app server."
+outro = "The change reached every app server's memory in about a second. From now on each server decides on its own, with no call to the flag service."
+data = {rules = "checkout-v2 v17: off", app = "checkout-v2 v17: off"}
+step = [
+  {from="admin", to="api", msg="PUT checkout-v2 rollout 10%", talk="Turn the new checkout on for 10% of customers.", say="Ana saves the change in the dashboard."},
+  {from="api", to="api", msg="check rights + rules", talk="Ana owns this flag, and 10% is a valid rule.", say="The **admin API** checks permissions and validates the rule before anything goes out."},
+  {from="api", to="rules", msg="INSERT version 18", talk="Saving version 18.", say="Every change is a **new version**; old versions stay, so we can see who changed what and roll back.", data={rules = "checkout-v2 v18: 10% rollout"}},
+  {from="api", to="snap", msg="write snapshot v18", talk="New full rule file.", say="The admin API also rewrites the **snapshot**, the whole rule set in one file, for servers that start later."},
+  {from="api", to="bus", msg="checkout-v2 → v18", talk="Announcing version 18.", say="A tiny message goes onto the **change stream**."},
+  {from="bus", to="relay", msg="v18", talk="Relays, there's a change.", say="Every **relay** reads the stream."},
+  {from="relay", to="app", msg="push v18 rules", talk="Here are the new rules for checkout-v2.", say="Each relay pushes the new rules down the open connection to every app server's SDK.", ask={q="How long until every app server has the change?", options=["About a second", "Up to an hour", "Only after the servers restart"], answer=0, why="Changes are pushed over connections that are already open, so the delay is the network plus the stream: about a second."}},
+  {from="app", to="app", msg="swap rules in memory", talk="Version 18 is live here.", say="The SDK swaps the rule set in memory in one step, so a request never sees half a change.", data={app = "checkout-v2 v18: 10% rollout"}},
+]
+
+[[sim]]
+id = "check"
+title = "Check a flag on a request"
+intro = "Customer #48213 opens the checkout. The app server must decide which checkout to show. Watch how little work that takes."
+outro = "No network call was made. The decision was a hash and a comparison on rules already in memory, and the same customer will get the same answer on every server."
+data = {app = "checkout-v2 v18: 10% rollout"}
+step = [
+  {from="user", to="app", msg="GET /checkout", talk="I'd like to pay.", say="An ordinary request."},
+  {from="app", to="app", msg="hash(user 48213 + flag) % 100", talk="This customer lands in bucket 7.", say="The SDK hashes the customer id together with the flag name and takes the result modulo 100. The same customer always gets the same bucket, on every server.", code="bucket = murmur3(\"checkout-v2:48213\") % 100   # → 7", ms = 0, took = "about a microsecond", ask={q="The rule says 10%. Does bucket 7 get the new checkout?", options=["Yes: buckets 0-9 are the 10%", "No", "It depends which server answers"], answer=0, why="Buckets 0 to 9 are the first 10%. Because the bucket comes from a hash, every server agrees."}},
+  {from="app", to="user", msg="new checkout", talk="Here is the new checkout page.", say="The customer sees the new version, and will keep seeing it when the rollout grows to 20%, because buckets 0-9 stay inside 0-19."},
+]
+
+[[sim]]
+id = "kill"
+title = "Hit the kill switch"
+intro = "The new checkout starts failing payments. Ana presses the kill switch. Every second counts."
+outro = "The feature was off everywhere within about a second of the click. Kill switches are the main reason flag systems exist."
+data = {app = "checkout-v2 v18: 10% rollout"}
+step = [
+  {from="admin", to="api", msg="KILL checkout-v2", talk="Switch it off everywhere, now.", say="A kill switch overrides every rule for the flag."},
+  {from="api", to="rules", msg="INSERT version 19: off", talk="Version 19: off for everyone.", say="Saved as a new version, like any change.", data={rules = "checkout-v2 v19: OFF (kill switch)"}},
+  {from="api", to="bus", msg="checkout-v2 → v19", talk="Urgent change.", say="Announced on the stream."},
+  {from="bus", to="relay", msg="v19", talk="Passing it on.", say="Relays receive it."},
+  {from="relay", to="app", msg="push v19", talk="checkout-v2 is off.", say="Pushed down every open connection.", data={app = "checkout-v2 v19: OFF"}},
+  {from="user", to="app", msg="GET /checkout", talk="I'd like to pay.", say="The next request from the same customer."},
+  {from="app", to="user", msg="old checkout", talk="Here is the checkout page.", say="The old, working checkout. Payments recover.", ask={q="Ana's dashboard showed the click at 14:02:10. Roughly when did customers stop seeing the broken page?", options=["Around 14:02:11", "At the next deploy", "After every server restarted"], answer=0, why="The change is pushed, not deployed. About a second."}},
+]
+
+[[sim]]
+id = "outage"
+title = "The flag relays go down"
+intro = "A bad deploy takes down every flag relay at once. App servers lose their connection. Does the shop break?"
+outro = "Nothing customers could see changed. Each SDK kept its last good rules in memory, fell back to the snapshot file, and reconnected when the relays returned. A flag system must never be on the critical path of a request."
+data = {app = "rules v19, connected"}
+step = [
+  {from="relay", to="relay", msg="crash", talk="…", say="Every relay is down.", down = ["relay"], ms = 0, took = "instant"},
+  {from="app", to="relay", msg="stream lost", talk="My connection dropped.", say="The SDKs notice the stream has closed.", data={app = "rules v19, disconnected"}},
+  {from="user", to="app", msg="GET /checkout", talk="I'd like to pay.", say="Requests keep arriving.", ask={q="What should the SDK use to decide the flag now?", options=["Fail the request", "The last good rules it already has in memory", "Turn every flag off"], answer=1, why="The rules in memory were correct a moment ago. Failing or resetting everything would turn a flag outage into a site outage."}},
+  {from="app", to="user", msg="checkout (from memory)", talk="Same answer as before.", say="Evaluation is local, so it carries on."},
+  {from="app", to="snap", msg="poll snapshot", talk="Anything newer in the snapshot?", say="Every 60 seconds the SDK reads the **snapshot** file from the CDN, so even a long relay outage only delays changes by a minute."},
+  {from="snap", to="app", msg="v19 (no change)", talk="Still version 19.", say="Nothing has changed; the SDK keeps going."},
+  {from="relay", to="app", msg="reconnect + replay from v19", talk="I'm back. You are on 19; here is everything after it.", say="The relays restart and SDKs reconnect with backoff, telling the relay which version they hold.", up = ["relay"], data={app = "rules v19, connected"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "You run the flag system for a busy shop. Almost every customer request evaluates flags, but evaluation happens inside the app servers, so the flag service itself sees very little. Push the traffic and see where the load really goes."
+rps = 10000
+flow = [
+  {name="Customer requests (flags checked in memory)", share=0.95, path=["user", "app"]},
+  {name="SDK streams and updates", share=0.04, path=["app", "relay"]},
+  {name="Snapshot polls", share=0.009, path=["app", "snap"]},
+  {name="Flag changes", share=0.001, path=["admin", "api", "rules"]},
+]
+node = [
+  {id="app", n=4, cap=4000},
+  {id="relay", n=1, cap=1500},
+  {id="api", n=1, cap=1000},
+  {id="rules", n=1, cap=2000},
+]
+goal = [
+  {text="Serve **50,000** customer requests a second with p95 under **80 ms**.", rps=50000, p95=80, err=1, win="The app servers grow with traffic; the flag relays barely need to."},
+  {text="Push the **flag relays** past 100%.", overload="relay", hold=2, win="Each relay holds thousands of open connections. Add relays, or fan out through a second tier."},
+  {text="At **30,000** a second, **kill a server** and keep errors under **1%**.", rps=30000, killed=true, err=1},
+  {text="Serve **40,000** a second with under **1%** errors for under **$3,500** a month.", rps=40000, err=1, cost=3500, win="Local evaluation keeps the flag service small and cheap."},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "The tempting design is a flag API that every app calls on every request. At tens of thousands of requests a second that API becomes the most critical service you own. The better design ships the rules to the apps and keeps the flag service out of the request path entirely."
+questions = [
+  {q="How many flag checks happen?", a="About 50,000 customer requests a second at peak, each checking about 10 flags: 500,000 checks a second."},
+  {q="How fast must a change reach every server?", a="Within 5 seconds normally; a kill switch should take about 1 second."},
+  {q="What kinds of targeting?", a="Percentage rollouts, lists of customer ids, countries and plan types."},
+  {q="Must the same customer see the same variant everywhere?", a="Yes, on every server and every request, until the rule changes."},
+  {q="How many flags?", a="About 3,000 live flags."},
+]
+functional = [
+  "Engineers create flags and set rules: percentage, lists, attributes.",
+  "Apps ask 'is this flag on for this customer?' and always get an answer.",
+  "A kill switch turns a flag off everywhere.",
+  "Every change is versioned and can be rolled back.",
+]
+nfr = [
+  {need="Check latency", target="Under 1 microsecond per check", drives="Evaluate inside the app from rules held in memory; no network call."},
+  {need="Propagation", target="Changes everywhere within 5 s; kill switch within about 1 s", drives="Push changes over open streams, with a snapshot file as a backstop."},
+  {need="Availability", target="Customer requests unaffected by any flag-system outage", drives="SDKs keep the last good rules, ship with safe defaults, and poll a CDN snapshot."},
+  {need="Consistency", target="Same customer, same answer, on every server", drives="Deterministic hashing of customer id plus flag name."},
+  {need="Auditability", target="Every change recorded with who and when", drives="Append-only versions in the rules database."},
+]
+out = [
+  "Experiment statistics (which variant converts better).",
+  "Client-side flags in mobile apps (same design, different SDK).",
+]
+capacity = [
+  {q="How many flag checks a second?", calc="50,000 requests a second × 10 flags each = 500,000 checks a second.", result="Half a million. Impossible to send over a network cheaply; trivial in memory."},
+  {q="How big is the rule set?", calc="3,000 flags × about 1 KB of rules each ≈ 3 MB.", result="Small enough for every app server to hold the whole thing."},
+  {q="How many streaming connections?", calc="2,000 app server processes, each with one stream.", result="2,000 connections: two or three relays handle them, with room to spare."},
+  {q="How much traffic does a change create?", calc="One change = one small message to 2,000 connections ≈ 2,000 × 1 KB = 2 MB.", result="Tiny, even if engineers change flags hundreds of times a day."},
+  {q="How much load do snapshot polls add?", calc="2,000 servers ÷ 60 s ≈ 33 reads a second of a 3 MB file.", result="Easy for a CDN; the snapshot is cached and changes rarely."},
+]
+numbers = [
+  "500,000 checks a second is why evaluation must be local.",
+  "The rule set is 3 MB, so every server can hold all of it.",
+  "The flag service itself handles a few thousand connections and a few changes a minute.",
+]
+
+[[walk.entities]]
+name = "Flag version"
+why = "One row per saved change; the latest version per flag is live."
+field = [
+  {name="flag", type="text", note="For example `checkout-v2`."},
+  {name="version", type="int", note="Grows by one on every change."},
+  {name="rules", type="jsonb", note="Ordered targeting rules and the rollout percentage."},
+  {name="killed", type="boolean", note="When true, the flag is off whatever the rules say."},
+  {name="changed_by", type="text", note="For the audit trail."},
+  {name="changed_at", type="timestamp", note=""},
+]
+
+[[walk.entities]]
+name = "Rule (inside rules)"
+why = "Evaluated top to bottom; the first match wins."
+field = [
+  {name="if", type="condition", note="For example country = DE, or customer id in a list."},
+  {name="serve", type="variant or percentage", note="What to return when it matches."},
+]
+
+[walk.store]
+pick = "PostgreSQL for versions; a snapshot file on a CDN for distribution"
+why = "The source of truth is small and changes rarely, so a relational table with versions is ideal. Distribution is a read-only copy, so a file on a CDN is the cheapest, most available way to give it to thousands of servers."
+code = """CREATE TABLE flag_versions (
+  flag       TEXT,
+  version    INT,
+  rules      JSONB NOT NULL,
+  killed     BOOLEAN NOT NULL DEFAULT false,
+  changed_by TEXT NOT NULL,
+  changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (flag, version)
+);"""
+
+[[walk.api]]
+method = "PUT"
+path = "/v1/flags/{flag}"
+auth = "Engineers with edit rights on the flag's project."
+body = "{ \"rollout\": 10, \"rules\": [ { \"if\": { \"country\": \"DE\" }, \"serve\": \"on\" } ] }"
+returns = "200 OK"
+response = "{ \"flag\": \"checkout-v2\", \"version\": 18 }"
+errors = [
+  {code="403", when="You cannot edit this flag."},
+  {code="409", when="Someone saved a newer version since you loaded it."},
+]
+note = "Each save creates a version and is pushed to every SDK."
+
+[[walk.api]]
+method = "GET"
+path = "/v1/stream?since=17"
+auth = "App servers with a service key."
+returns = "200 OK (server-sent events)"
+response = "event: flag\ndata: {\"flag\":\"checkout-v2\",\"version\":18,\"rules\":{...}}"
+note = "A long-lived stream. `since` lets a reconnecting SDK get exactly what it missed."
+
+[[walk.hld]]
+title = "Store versions, not just state"
+text = [
+  "The **admin API** validates each change and saves it as a new **version**, so every change is auditable and reversible.",
+]
+sim = "rollout"
+
+[[walk.hld]]
+title = "Evaluate inside the app"
+text = [
+  "Each app server's **SDK** holds the whole rule set and decides locally with a deterministic hash. No call leaves the process.",
+]
+sim = "check"
+
+[[walk.hld]]
+title = "Push changes, keep a backstop"
+text = [
+  "Changes go out on a **change stream** to **relays** that push them to SDKs. A **snapshot** file on a CDN serves new servers and covers relay outages.",
+]
+sim = "outage"
+
+[[walk.deep]]
+q = "How do apps get flag decisions?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Call the flag API on every check"
+text = "500,000 calls a second, added latency on every request, and a flag outage becomes a site outage."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Cache answers in the app for a minute"
+text = "Fewer calls, but every new customer still needs a call, and a kill switch takes up to a minute."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Ship the rules; evaluate locally"
+text = "Every SDK holds the 3 MB rule set and decides in microseconds. The flag system only distributes rules."
+sim = "check"
+
+[[walk.deep]]
+q = "How do changes reach thousands of servers quickly?"
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Poll every 30 seconds"
+text = "Simple and robust, but a kill switch can take 30 seconds, and polling grows with server count."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Push over streams, poll a snapshot as backup"
+text = "Changes arrive in about a second through open streams; a slow snapshot poll catches anything the stream missed."
+sim = "kill"
+
+[[walk.deep]]
+q = "How does the same customer get the same variant everywhere?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Random number per request"
+text = "The customer flips between versions on every page."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Hash of customer id and flag name"
+text = "Deterministic, needs no storage, and growing the percentage only adds customers: buckets 0-9 stay inside 0-19. Mixing in the flag name stops the same 10% of customers getting every experiment."
+sim = "check"
+
+[[walk.tradeoffs]]
+choice = "Where decisions happen"
+pick = "Locally in each app"
+over = "A central flag API"
+why = "Microsecond checks and no critical dependency. The price: SDKs in every language, and rules (not secrets) are visible to every server."
+
+[[walk.tradeoffs]]
+choice = "Change delivery"
+pick = "Push streams plus snapshot polling"
+over = "Polling only"
+why = "About 1 s for kill switches, with a backstop if streams fail. The price: relays to run."
+
+[[walk.tradeoffs]]
+choice = "When the flag system is down"
+pick = "Keep last good rules"
+over = "Fail closed"
+why = "Rules from a second ago are almost always right; failing requests would turn a small outage into a big one."
+
+[walk.say]
+lines = [
+  "Half a million checks a second can only be cheap if they never leave the process.",
+  "The flag system distributes rules; it never sits in a customer's request path.",
+  "A kill switch is pushed, not polled, so it lands in about a second.",
+]
+traps = [
+  "A network call per flag check.",
+  "Random assignment, so customers flip between variants.",
+  "No plan for when the flag service is down.",
+  "No audit trail of who changed what.",
+]
+
+[[walk.say.follow]]
+q = "What does a new app server do before it has rules?"
+a = "It downloads the snapshot at start-up and only reports healthy once it has rules. If even that fails, it uses the safe defaults compiled into the code."
+
+[[walk.say.follow]]
+q = "Can flags hold secrets or customer lists?"
+a = "Customer lists, yes, within reason; secrets, never, because every server can read the rules."
+
+[[walk.say.strong]]
+weak = "Apps cache flag values."
+strong = "Each SDK holds the whole 3 MB rule set and evaluates in under a microsecond, so 500,000 checks a second cost no network calls at all."
+
+[[walk.say.strong]]
+weak = "Changes propagate quickly."
+strong = "Changes are pushed over open streams in about a second; a 60-second snapshot poll covers relay outages."
+
+[arch]
+solves = "Engineers change rules through the **admin API**, which versions them in **flag rules**, rewrites the **snapshot** and announces the change on the **change stream**; **flag relays** push it to the SDK inside every **app server**, which evaluates flags locally, so customer requests never wait on, or fail because of, the flag system."
+takeaways = [
+  "Evaluate locally: the rule set is small, the check volume is huge.",
+  "Deterministic hashing gives sticky, consistent rollouts with no storage.",
+  "Push for speed, poll a snapshot for safety.",
+  "Keep the last good rules when anything fails; never block a request on flags.",
+]
+
+[[arch.risk]]
+node = "relay"
+kind = "bottleneck"
+what = "Every app server holds an open stream to a relay; thousands of servers mean thousands of connections."
+then = "Add relays behind a load balancer; each handles thousands of idle connections cheaply."
+
+[[arch.risk]]
+node = "app"
+kind = "bottleneck"
+what = "The app servers carry all the customer traffic."
+then = "They scale out as usual; flag checks add almost nothing to their work."
+
+[[arch.risk]]
+node = "relay"
+kind = "failure"
+what = "All relays go down."
+then = "SDKs keep their last good rules and poll the snapshot every 60 seconds; changes are delayed, customers notice nothing."
+
+[[arch.risk]]
+node = "rules"
+kind = "failure"
+what = "The rules database is down."
+then = "No one can change flags until it returns, but nothing that is already live changes. Run a replica for fast failover."
