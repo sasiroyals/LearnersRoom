@@ -7,6 +7,37 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2317150F%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-family=%27monospace%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27%23fff%27%3E%7B%7D%3C/text%3E%3C/svg%3E">
 <meta name="description" content="Learn Python by watching real code run one line at a time: every name, list and object drawn as it changes, practice problems with tests, and System Design interview simulations.">
 <meta name="claude:viewport-fit-sides" content="cover">
+<script>
+/* The site moved from GitHub Pages to its own domain. Browsers keep saved progress per address, so the old address
+   packs this browser's Learners Room keys (lr.*, cs.*) into the part of the link after #, which never leaves the
+   browser, and opens the new address; the new address unpacks them before the app starts. Keys the new address
+   already has are kept as they are. Too much to fit in a link: the old site stays and says how to move by file. */
+(function(){
+  var HOME = 'https://learners-room.com', OLD = ['sasiroyals.github.io'], TAG = '#lr-move=', MAX = 1500000;
+  var KEY = /^(lr|cs)\./;
+  function b64(s){ var u = new TextEncoder().encode(s), b = ''; for (var i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64(s){ s = s.replace(/-/g, '+').replace(/_/g, '/'); var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new TextDecoder().decode(u); }
+  try {
+    if (OLD.indexOf(location.hostname) >= 0) {
+      var keep = {}, n = 0;
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (KEY.test(k)) { keep[k] = localStorage.getItem(k); n++; } }
+      var route = /^#\//.test(location.hash) ? location.hash : '';
+      if (!n) { location.replace(HOME + '/' + route); return; }
+      var packed = b64(JSON.stringify({ v: 1, to: route, keys: keep }));
+      if (packed.length <= MAX) { location.replace(HOME + '/' + TAG + packed); return; }
+      window.LR_MOVE_TOO_BIG = HOME;   /* 10-auth.js shows how to move by progress file */
+    } else if (location.hash.indexOf(TAG) === 0) {
+      var d = JSON.parse(unb64(location.hash.slice(TAG.length))), got = 0;
+      Object.keys(d.keys || {}).forEach(function (k) {
+        var v = d.keys[k];
+        if (KEY.test(k) && typeof v === 'string' && localStorage.getItem(k) === null) { localStorage.setItem(k, v); got++; }
+      });
+      history.replaceState(null, '', location.pathname + (/^#\//.test(d.to || '') ? d.to : ''));
+      sessionStorage.setItem('lr.moved', String(got));
+    }
+  } catch (e) { if (location.hash.indexOf(TAG) === 0) history.replaceState(null, '', location.pathname); console.warn('Moving progress to the new address failed', e); }
+})();
+</script>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lr.theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
