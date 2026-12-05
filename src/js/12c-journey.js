@@ -74,7 +74,7 @@ function sdJourney(P, W, key){
   } else if(key==='fail'){
     h += `<p class="sd-lead">Every part fails sometimes. Decide what users should feel when it does, then break it on purpose and check.</p>`;
     const F = (A.risk||[]).filter(r=> r.kind==='failure');
-    if(F.length) h += `<h3 class="desc-h">What breaks, and how the design recovers</h3><div class="sd-jrisks">${F.map(r=>`<div class="sd-jrisk fail"><b>${esc(sdLabel(r.node))} fails</b><p>${sdFmt(r.what)}</p><p class="sd-jthen"><span>Recovery</span>${sdFmt(r.then)}</p></div>`).join('')}</div>`;
+    if(F.length) h += `<h3 class="desc-h">What breaks, and how the design recovers</h3><div class="sd-jrisks">${F.map(r=>`<div class="sd-jrisk fail"><b>Failure: ${esc(sdLabel(r.node))}</b><p>${sdFmt(r.what)}</p><p class="sd-jthen"><span>Recovery</span>${sdFmt(r.then)}</p></div>`).join('')}</div>`;
     const S = sdJFailSims(P);
     if(S.length) h += `<h3 class="desc-h">Watch a failure happen</h3><div class="sd-rel">${S.map(({s,j})=>`<button type="button" class="sd-watch" data-watch="${j}">Watch it: ${esc(s.title)}</button>`).join('')}</div>`;
     const K = sdJGoals(P, g=> g.killed || g.cache===false);
