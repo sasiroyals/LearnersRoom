@@ -111,7 +111,7 @@ What the automatic checks mean (all run by `tests/e2e/check_sql.cjs` in Chromium
 
 ## Practice problems
 
-30 written (target 100: 30 Easy, 40 Medium, 30 Hard).
+70 written (target 100: 30 Easy, 40 Medium, 30 Hard).
 
 | Id | Title | Level | Dataset | Solutions checked | Review |
 | --- | --- | --- | --- | --- | --- |
@@ -145,6 +145,46 @@ What the automatic checks mean (all run by `tests/e2e/check_sql.cjs` in Chromium
 | `e28-replies` | Replies | easy | social | 1 | pending |
 | `e29-posts-per-tag` | Posts per tag | easy | social | 1 | pending |
 | `e30-handles-with-o` | Handles that start with a letter | easy | social | 1 | pending |
+| `m01-never-ordered` | Customers who never wrote a review | medium | shop | 1 | pending |
+| `m02-order-totals` | Order totals | medium | shop | 1 | pending |
+| `m03-repeat-customers` | Regulars | medium | shop | 1 | pending |
+| `m04-best-rated` | Best-rated products | medium | shop | 1 | pending |
+| `m05-category-revenue` | Revenue by category | medium | shop | 1 | pending |
+| `m06-referrers` | Who referred whom | medium | shop | 1 | pending |
+| `m07-above-average-price` | Pricier than average | medium | shop | 1 | pending |
+| `m08-price-band` | Price bands | medium | shop | 1 | pending |
+| `m09-monthly-orders` | Orders per month | medium | shop | 1 | pending |
+| `m10-coupon-share` | Coupon use | medium | shop | 1 | pending |
+| `m11-top-product-per-category` | Most expensive in each category | medium | shop | 1 | pending |
+| `m12-account-totals` | Money per client | medium | bank | 1 | pending |
+| `m13-busiest-account` | Most active account | medium | bank | 1 | pending |
+| `m14-net-flow` | Net flow per account | medium | bank | 1 | pending |
+| `m15-no-transfers` | Never paid into | medium | bank | 1 | pending |
+| `m16-age-groups` | Clients by decade of birth | medium | bank | 1 | pending |
+| `m17-monthly-transfer-volume` | Largest transfer each month | medium | bank | 1 | pending |
+| `m18-deactivate-small` | Close the empty accounts | medium | bank | 1 | pending |
+| `m19-managers-team-size` | Team sizes | medium | staff | 1 | pending |
+| `m20-earns-more-than-boss` | Close to the boss | medium | staff | 1 | pending |
+| `m21-busiest-people` | Over-committed | medium | staff | 1 | pending |
+| `m22-unassigned` | Not on any project | medium | staff | 1 | pending |
+| `m23-dept-payroll-share` | Share of payroll | medium | staff | 1 | pending |
+| `m24-salary-rank-in-dept` | Rank within the department | medium | staff | 1 | pending |
+| `m25-give-raise` | Raise for Support | medium | staff | 1 | pending |
+| `m26-busiest-doctor` | Appointments per doctor | medium | clinic | 1 | pending |
+| `m27-patient-ages` | Children seen | medium | clinic | 1 | pending |
+| `m28-prescription-days` | Most prescribed medicine | medium | clinic | 1 | pending |
+| `m29-no-show-rate` | No-show rate by weekday | medium | clinic | 1 | pending |
+| `m30-double-booked-patients` | Each patient's latest visit | medium | clinic | 1 | pending |
+| `m31-cancel-future` | Dr. Price is away | medium | clinic | 1 | pending |
+| `m32-stock-value` | Stock value per warehouse | medium | warehouse | 1 | pending |
+| `m33-reorder-list` | Time to reorder | medium | warehouse | 1 | pending |
+| `m34-items-not-everywhere` | Missing from a warehouse | medium | warehouse | 1 | pending |
+| `m35-damage-by-supplier` | Damaged goods by supplier | medium | warehouse | 1 | pending |
+| `m36-followers-count` | Most followed | medium | social | 1 | pending |
+| `m37-mutual-follows` | Mutual follows | medium | social | 1 | pending |
+| `m38-most-liked-post` | Most liked posts | medium | social | 1 | pending |
+| `m39-weekend-tags` | Weekend posters | medium | social | 1 | pending |
+| `m40-delete-old-likes` | Unlike your own replies | medium | social | 1 | pending |
 
 ## Interview questions
 

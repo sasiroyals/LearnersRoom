@@ -44,7 +44,7 @@ tables = ["departments", "employees", "projects", "assignments", "salary_history
 tweak = """
 UPDATE employees SET salary = salary + 3500 WHERE emp_id % 4 = 1;
 INSERT INTO employees VALUES (31, 'Pia Lindqvist', 1, 5, 'Engineer', '2025-05-12', 98000, NULL);
-INSERT INTO assignments VALUES (31, 3, 'engineer', 30);
+INSERT INTO assignments VALUES (31, 3, 'engineer', 30), (7, 3, 'engineer', 15);
 INSERT INTO salary_history VALUES (31, '2025-05-12', 98000);
 DELETE FROM assignments WHERE emp_id = 22 AND project_id = 6;
 INSERT INTO projects VALUES (9, 'Data platform', 1, '2025-05-01', NULL);
@@ -58,8 +58,8 @@ blurb = "Doctors, patients, appointments and the medicines prescribed at them."
 tables = ["doctors", "patients", "appointments", "medicines", "prescriptions"]
 tweak = """
 INSERT INTO doctors VALUES (7, 'Dr. Ana Sousa', 'Neurology', 'B1');
-INSERT INTO patients VALUES (16, 'Pavel Novak', '1969-02-02', 'B+', '{penicillin}');
-INSERT INTO appointments VALUES (81, 16, 3, '2025-04-01 09:00', 60, 'attended'), (82, 2, 1, '2025-04-01 10:30', 15, 'no_show');
+INSERT INTO patients VALUES (16, 'Pavel Novak', '1969-02-02', 'B+', '{penicillin}'), (17, 'Quill Baker', '2015-06-06', 'A+', '{}');
+INSERT INTO appointments VALUES (81, 16, 3, '2025-04-01 09:00', 60, 'attended'), (82, 2, 1, '2025-04-01 10:30', 15, 'no_show'), (83, 17, 5, '2025-04-02 09:00', 30, 'attended');
 INSERT INTO prescriptions VALUES (81, 3, 2, 30);
 UPDATE appointments SET status = 'cancelled' WHERE appt_id = 10;
 """
@@ -77,6 +77,7 @@ INSERT INTO suppliers VALUES (6, 'Tidewater Glass', 'Portugal', 7);
 INSERT INTO items VALUES ('KT-404', 'Spirit level', 1, 16.50, 0.80, 30);
 INSERT INTO stock VALUES (1, 'KT-404', 25, 5), (3, 'KT-404', 4, 0);
 INSERT INTO movements SELECT max(movement_id) + 1, 1, 'KT-404', 25, 'received', '2025-06-10 08:00' FROM movements;
+INSERT INTO movements SELECT max(movement_id) + 1, 2, 'MF-022', -9, 'damaged', '2025-06-11 15:00' FROM movements;
 """
 
 [[dataset]]
@@ -87,9 +88,10 @@ blurb = "Users, who follows whom, posts and replies, likes and tags."
 tables = ["users", "follows", "posts", "likes", "tags"]
 tweak = """
 INSERT INTO users VALUES (13, '@tallship', 'Mateo Silva', '2025-01-15 09:00', true);
-INSERT INTO follows VALUES (13, 1, '2025-01-16 10:00'), (2, 13, '2025-01-20 12:00');
+INSERT INTO follows VALUES (13, 1, '2025-01-16 10:00'), (2, 13, '2025-01-20 12:00'), (1, 13, '2025-01-21 08:00');
 INSERT INTO posts VALUES (65, 13, 'Lighthouse walk at dawn.', '2025-02-21 06:30', NULL), (66, 4, 'Second loaf, better crumb.', '2025-02-22 09:15', 2);
 INSERT INTO likes VALUES (1, 65, '2025-02-21 07:00'), (5, 65, '2025-02-21 08:00'), (13, 2, '2025-02-22 10:00');
-INSERT INTO tags VALUES (65, 'outdoors');
+INSERT INTO likes SELECT u, 65, '2025-02-21 09:00' FROM generate_series(2, 12) u WHERE u <> 5 ON CONFLICT DO NOTHING;
+INSERT INTO tags VALUES (65, 'outdoors'), (65, 'weekend');
 DELETE FROM likes WHERE post_id = 9;
 """
