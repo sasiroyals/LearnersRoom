@@ -4,7 +4,7 @@
 
    Secrets and settings (see README.md in this folder):
      ANTHROPIC_API_KEY   secret, your Anthropic API key
-     ALLOWED_ORIGINS     comma-separated origins allowed to call it, e.g. https://sasiroyals.github.io
+     ALLOWED_ORIGINS     comma-separated origins allowed to call it, e.g. https://learners-room.com
      DAILY_LIMIT         requests per visitor per day (default 60)
      COACH_KV            a KV namespace binding that holds the per-visitor daily counts */
 
