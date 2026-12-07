@@ -1,13 +1,19 @@
-# Important 150: Tries.
+# Important 150: Tries. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
 topic = "tries"
 
 [[problem]]
 id = "prefix-tree"
-title = "Build a prefix tree"
+title = "Implement Trie (Prefix Tree)"
+former = "Build a prefix tree"
 level = "Medium"
 leetcode = "implement-trie-prefix-tree"
 kind = "design"
 pattern = "Trie of child maps"
+tags = ["design", "strings"]
+learn = ["trie"]
 story = "Build a prefix tree (trie) with insert(word), search(word) (was this exact word inserted?) and startsWith(prefix) (was any inserted word starting with it?)."
 why = "\"suns\" starts \"sunset\", but was not inserted as a word until later."
 rules = ["Words are lowercase, 1 to 2000 letters", "Up to 3 × 10⁴ calls"]
@@ -112,11 +118,14 @@ space_why = ["Each inserted letter creates at most one node; shared prefixes sha
 
 [[problem]]
 id = "wildcard-words"
-title = "Words with wildcards"
+title = "Design Add and Search Words Data Structure"
+former = "Words with wildcards"
 level = "Medium"
 leetcode = "design-add-and-search-words-data-structure"
 kind = "design"
 pattern = "Trie with branching search"
+tags = ["design", "dfs"]
+learn = ["trie"]
 story = "Build a word list with addWord(word) and search(pattern), where the pattern may contain '.' to match any one letter."
 why = "\"c.t\" matches cot and cut; \"h..\" matches hat; nothing ends in g, and cat was never added."
 rules = ["Words are lowercase, 1 to 25 letters", "Patterns have at most 2 dots", "Up to 10⁴ calls"]
@@ -211,10 +220,13 @@ space_why = ["One node per distinct prefix inserted: O(total letters)."]
 
 [[problem]]
 id = "find-words-in-grid"
-title = "Find the words in the letter grid"
+title = "Word Search II"
+former = "Find the words in the letter grid"
 level = "Hard"
 leetcode = "word-search-ii"
 pattern = "Trie-guided backtracking"
+tags = ["backtracking", "matrix"]
+learn = ["trie", "word-search"]
 story = "Find which of the given words can be traced in the letter grid by moving between neighbouring cells (up, down, left, right), using each cell at most once per word. Return the found words in any order."
 why = "\"star\", \"sea\", \"seen\", \"tar\" and \"link\" can be traced; \"map\" cannot."
 rules = ["1 ≤ rows, cols ≤ 12", "1 ≤ len(words) ≤ 3 × 10⁴", "Lowercase letters; the words are different"]

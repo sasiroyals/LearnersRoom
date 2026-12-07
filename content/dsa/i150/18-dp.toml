@@ -1,12 +1,18 @@
-# Important 150: Dynamic Programming.
+# Important 150: Dynamic Programming. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
 topic = "dp"
 
 [[problem]]
 id = "stair-ways"
-title = "Ways up the stairs"
+title = "Climbing Stairs"
+former = "Ways up the stairs"
 level = "Easy"
 leetcode = "climbing-stairs"
 pattern = "1-D DP (Fibonacci shape)"
+tags = ["math", "recursion"]
+learn = ["climb-stairs", "fib-memo"]
 lesson = "fib-memo"
 sim = "fib-memo"
 story = "A staircase has n steps. Each move climbs either one step or two. Count the different sequences of moves that end exactly at the top."
@@ -57,11 +63,85 @@ time_why = ["The loop runs n − 1 times.", "Each step is one addition and a swa
 space_why = ["Only the last two answers, a and b: O(1)."]
 
 [[problem]]
+id = "shared-thread"
+title = "Longest Common Subsequence"
+former = "The shared thread"
+level = "Medium"
+leetcode = "longest-common-subsequence"
+pattern = "2-D DP over two strings"
+tags = ["strings"]
+learn = ["lcs"]
+story = "Return the length of the longest sequence of letters that appears in both texts in the same order (not necessarily next to each other)."
+why = "\"chen\" appears in both, in order."
+rules = ["1 ≤ len(a), len(b) ≤ 1000", "Lowercase letters"]
+sig = "int sharedThread(String a, String b)"
+tests = [
+  '["kitchen", "chicken"] -> 4',
+  '["code", "code"] -> 4',
+  '["xyz", "pqr"] -> 0',
+  '["a", "a"] -> 1',
+  '["learner", "rental"] -> 2',
+  '["mnopq", "qrsmt"] -> 1',
+]
+hints = ["Compare the last letters of the two prefixes.", "If they match, the answer is 1 + the answer without both; otherwise drop one letter from either side and take the better.", "A table dp[i][j] for the first i letters of a and the first j of b holds every answer."]
+natural = "Try every subsequence of a and check it in b: O(2ⁿ · m)."
+idea = "Each prefix pair has an answer built from three smaller pairs, so a (n + 1) × (m + 1) table fills in O(n·m)."
+steps = ["dp = (n + 1) × (m + 1) zeros.", "For i, j: dp[i][j] = dp[i−1][j−1] + 1 if a[i−1] == b[j−1] else max(dp[i−1][j], dp[i][j−1]).", "Return dp[n][m]."]
+time = "O(n · m)"
+space = "O(n · m), or O(m) with two rows"
+mistakes = ["Requiring the letters to be next to each other (that is a different problem)", "Off-by-one between dp indexes and string indexes"]
+py = '''
+def shared_thread(a, b):
+    n, m = len(a), len(b)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            if a[i - 1] == b[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    return dp[n][m]
+'''
+java = '''
+    public int sharedThread(String a, String b) {
+        int n = a.length(), m = b.length();
+        int[][] dp = new int[n + 1][m + 1];
+        for (int i = 1; i <= n; i++)
+            for (int j = 1; j <= m; j++)
+                dp[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+        return dp[n][m];
+    }
+'''
+
+[problem.help]
+brute_time = "O(2ⁿ · m)"
+limit = "Every subsequence of a is checked for being hidden in b: 2ⁿ subsequences, each walked along b. Two 1,000-letter texts would need 2¹⁰⁰⁰ checks."
+brute = '''
+def shared_thread(a, b):
+    n = len(a)
+    best = 0
+    for mask in range(1 << n):
+        sub = [a[i] for i in range(n) if mask >> i & 1]
+        k = 0
+        for c in b:
+            if k < len(sub) and sub[k] == c:
+                k += 1
+        if k == len(sub):
+            best = max(best, len(sub))
+    return best
+'''
+time_why = ["The table has (n + 1) × (m + 1) cells.", "Each cell is filled once from three neighbours: O(1).", "So O(n · m)."]
+space_why = ["The full table holds (n + 1) × (m + 1) numbers: O(n · m). Only the previous row is ever read, so two rows would be enough: O(m)."]
+
+[[problem]]
 id = "no-neighbours"
-title = "Collect without neighbours"
+title = "House Robber"
+former = "Collect without neighbours"
 level = "Medium"
 leetcode = "house-robber"
 pattern = "1-D DP: take or skip"
+tags = ["arrays"]
+learn = ["house-robber"]
 story = "Houses on a street each promise a donation. You may visit any houses except two that are next to each other. Return the most you can collect."
 why = "Visit houses 1 and 4: 8 + 9 = 17."
 rules = ["1 ≤ n ≤ 100", "0 ≤ donation ≤ 400"]
@@ -118,10 +198,13 @@ space_why = ["Only the best totals for the last two houses: O(1)."]
 
 [[problem]]
 id = "cheapest-way-down"
-title = "The cheapest way down the number pyramid"
+title = "Triangle"
+former = "The cheapest way down the number pyramid"
 level = "Medium"
 leetcode = "triangle"
 pattern = "Bottom-up DP in one row"
+tags = ["arrays"]
+learn = ["grid-dp", "space-opt"]
 lesson = "grid-dp"
 story = "A pyramid of numbers has one number in its top row, two in the next, and so on. Start at the top and step down one row at a time, each time to the number straight below or the one below and to the right (index i or i + 1 in the next row). Return the smallest possible total of the numbers you pass, from top to bottom."
 why = "4 → 1 → 2 → 3 adds up to 10, and no other way down is cheaper."
@@ -178,10 +261,13 @@ space_why = ["best has one entry per number of the bottom row: O(n)."]
 [[problem]]
 id = "fewest-coins"
 size = "amount * len(coins)"
-title = "Fewest coins"
+title = "Coin Change"
+former = "Fewest coins"
 level = "Medium"
 leetcode = "coin-change"
 pattern = "Unbounded knapsack (minimum)"
+tags = ["arrays"]
+learn = ["dp-coins"]
 lesson = "dp-coins"
 sim = "dp-coins"
 story = "Using any number of each coin value, make exactly the amount with as few coins as possible. Return that number, or −1 if the amount cannot be made."
@@ -249,10 +335,13 @@ space_why = ["The dp list holds amount + 1 numbers: O(amount)."]
 
 [[problem]]
 id = "longest-climb"
-title = "Longest climb"
+title = "Longest Increasing Subsequence"
+former = "Longest climb"
 level = "Medium"
 leetcode = "longest-increasing-subsequence"
 pattern = "Patience piles + binary search"
+tags = ["binary-search"]
+learn = ["lis"]
 lesson = "bounds"
 story = "Pick values from the list, left to right, so that each one is bigger than the one before. You may skip values, but you keep their original order. What is the most values you can pick?"
 why = "2, 3, 4, 12 (or 2, 8, 9, 12) has length 4."
@@ -319,10 +408,13 @@ space_why = ["tails holds at most n numbers: O(n)."]
 
 [[problem]]
 id = "longest-mirror-stretch"
-title = "The longest stretch that reads the same backwards"
+title = "Longest Palindromic Substring"
+former = "The longest stretch that reads the same backwards"
 level = "Medium"
 leetcode = "longest-palindromic-substring"
 pattern = "Expand around each centre"
+tags = ["strings", "two-pointers"]
+learn = ["two-pointers", "string-edit"]
 lesson = "two-pointers"
 story = "Return the longest run of neighbouring letters in s that reads the same forwards and backwards. If several runs have that length, return the one that starts first."
 why = "\"racecar\" is the longest run of \"xracecars\" that reads the same both ways."
@@ -387,10 +479,13 @@ space_why = ["Only indexes: O(1)."]
 
 [[problem]]
 id = "fix-the-typo"
-title = "Fix the typo"
+title = "Edit Distance"
+former = "Fix the typo"
 level = "Medium"
 leetcode = "edit-distance"
 pattern = "2-D DP (edit distance)"
+tags = ["strings"]
+learn = ["edit-distance"]
 story = "One edit inserts a letter, deletes a letter or replaces a letter. Return the fewest edits that turn the first word into the second."
 why = "flame → frame (replace l with r) → frames (insert s)."
 rules = ["0 ≤ len(a), len(b) ≤ 500", "Lowercase letters"]
@@ -462,10 +557,13 @@ space_why = ["The table holds (n + 1) × (m + 1) numbers: O(n · m)."]
 
 [[problem]]
 id = "weave-two-strings"
-title = "Is it two strings woven together?"
+title = "Interleaving String"
+former = "Is it two strings woven together?"
 level = "Medium"
 leetcode = "interleaving-string"
 pattern = "2-D DP over prefixes"
+tags = ["strings"]
+learn = ["lcs", "grid-dp"]
 lesson = "lcs"
 story = "Return whether s3 can be made by weaving s1 and s2 together: taking all the letters of both, keeping the order inside each string, but switching between them as often as you like."
 why = "\"dog\" and \"cat\" weave into \"dcoagt\": d from dog, c from cat, o from dog, a from cat, g from dog, t from cat."
@@ -542,10 +640,13 @@ space_why = ["One row of n + 1 cells: O(n)."]
 
 [[problem]]
 id = "split-into-words"
-title = "Split into dictionary words"
+title = "Word Break"
+former = "Split into dictionary words"
 level = "Medium"
 leetcode = "word-break"
 pattern = "1-D DP over prefixes"
+tags = ["strings", "hash-maps"]
+learn = ["fib-memo", "has-dup"]
 lesson = "has-dup"
 story = "Can you cut the text into pieces so that every piece is a word from the dictionary and nothing is left over? Words may be used more than once."
 why = "\"learners\" + \"room\"."
@@ -613,159 +714,14 @@ time_why = ["There are n positions i.", "Each looks back at most L = longest wor
 space_why = ["The ok list has n + 1 entries and the word set holds every word: O(n + total word letters)."]
 
 [[problem]]
-id = "two-trades"
-title = "At most two trades"
-level = "Hard"
-leetcode = "best-time-to-buy-and-sell-stock-iii"
-pattern = "State machine DP"
-lesson = "state-machine"
-story = "prices[i] is a share's price on day i. You get to make no more than two trades (buy, then sell later), and you never hold more than one share. Return the largest total profit."
-why = "Buy at 1 and sell at 6 (+5), then buy at 2 and sell at 9 (+7): 12. One trade alone earns at most 8."
-rules = ["1 ≤ days ≤ 10⁵", "0 ≤ price ≤ 10⁵"]
-sig = "int twoTrades(int[] prices)"
-tests = [
-  '[[4, 1, 6, 2, 9, 3]] -> 12',
-  '[[8, 6, 4, 2]] -> 0',
-  '[[1, 5]] -> 4',
-  '[[2, 4, 1, 7, 3, 3, 8, 0, 4]] -> 11',
-  '[[3, 3, 3, 3]] -> 0',
-  '[[1, 2, 3, 4, 5, 6, 7]] -> 6',
-  '[[6]] -> 0',
-]
-hints = ["At any day you are in one of four states: holding your first share, sold once, holding your second share, sold twice.", "For each state keep the best money you could have in it so far.", "Update in order each day: buy1 = max(buy1, −p); sell1 = max(sell1, buy1 + p); buy2 = max(buy2, sell1 − p); sell2 = max(sell2, buy2 + p)."]
-natural = "Split the days at every point, find the best single trade on each side with a scan, and add them: O(n²)."
-idea = "Four running numbers, one per state, updated each day with the best way to be in that state. sell2 at the end is the answer (it also covers doing fewer trades)."
-steps = ["buy1 = buy2 = −infinity; sell1 = sell2 = 0.", "For each price p, update buy1, sell1, buy2, sell2 in that order.", "Return sell2."]
-time = "O(n)"
-space = "O(1)"
-mistakes = ["Allowing the second buy before the first sell", "Forcing exactly two trades when one is better"]
-py = '''
-def two_trades(prices):
-    buy1 = buy2 = float("-inf")
-    sell1 = sell2 = 0
-    for p in prices:
-        buy1 = max(buy1, -p)
-        sell1 = max(sell1, buy1 + p)
-        buy2 = max(buy2, sell1 - p)
-        sell2 = max(sell2, buy2 + p)
-    return sell2
-'''
-java = '''
-    public int twoTrades(int[] prices) {
-        int buy1 = Integer.MIN_VALUE, buy2 = Integer.MIN_VALUE, sell1 = 0, sell2 = 0;
-        for (int p : prices) {
-            buy1 = Math.max(buy1, -p);
-            sell1 = Math.max(sell1, buy1 + p);
-            buy2 = Math.max(buy2, sell1 - p);
-            sell2 = Math.max(sell2, buy2 + p);
-        }
-        return sell2;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n²)"
-limit = "For each split day, scanning both sides for their best single trade reads all n prices again. The four states carry everything needed from day to day, so one pass is enough."
-brute = '''
-def two_trades(prices):
-    def one_trade(part):
-        best, low = 0, float("inf")
-        for p in part:
-            low = min(low, p)
-            best = max(best, p - low)
-        return best
-
-    best = 0
-    for split in range(len(prices) + 1):
-        best = max(best, one_trade(prices[:split]) + one_trade(prices[split:]))
-    return best
-'''
-time_why = ["One pass over the n prices.", "Each day does four max operations.", "So O(n)."]
-space_why = ["Four numbers: O(1)."]
-
-[[problem]]
-id = "k-trades"
-title = "At most k trades"
-level = "Hard"
-leetcode = "best-time-to-buy-and-sell-stock-iv"
-pattern = "State machine DP for k trades"
-lesson = "state-machine"
-story = "prices[i] is a share's price on day i. No more than k trades (buy, then sell later) are allowed, and you never hold more than one share. Return the largest total profit."
-why = "With k = 2: buy at 3 and sell at 8 (+5), buy at 1 and sell at 7 (+6): 11."
-rules = ["1 ≤ k ≤ 100", "1 ≤ days ≤ 1000", "0 ≤ price ≤ 1000"]
-sig = "int kTrades(int k, int[] prices)"
-size = "k * len(prices)"
-tests = [
-  '[2, [3, 8, 5, 1, 7]] -> 11',
-  '[1, [9, 4, 6, 2, 10]] -> 8',
-  '[3, [5, 4, 3, 2, 1]] -> 0',
-  '[100, [1, 3, 2, 5, 4, 6]] -> 7',
-  '[2, [1, 4, 2, 6, 3, 9]] -> 11',
-  '[1, [7]] -> 0',
-]
-hints = ["Generalise the two-trade idea: buy[t] and sell[t] for t = 1 … k.", "Each day: buy[t] = max(buy[t], sell[t − 1] − p) and sell[t] = max(sell[t], buy[t] + p).", "If k ≥ days / 2, you can take every rise, which is much faster."]
-natural = "Try every set of up to k non-overlapping buy and sell days with recursion: exponential."
-idea = "For each t from 1 to k keep the best money while holding the t-th share (buy[t]) and after selling it (sell[t]). Update them every day; sell[k] is the answer. If k is large, any number of trades is allowed, so sum all rises."
-steps = ["If 2k ≥ n: return the sum of all positive day-to-day changes.", "buy = [−infinity] · (k + 1); sell = [0] · (k + 1).", "For each p: for t in 1 … k: buy[t] = max(buy[t], sell[t − 1] − p); sell[t] = max(sell[t], buy[t] + p). Return sell[k]."]
-time = "O(n · k)"
-space = "O(k)"
-mistakes = ["Running the O(n · k) table when k is huge instead of taking every rise", "Starting buy[t] at 0, which pretends a share was bought for free"]
-py = '''
-def k_trades(k, prices):
-    n = len(prices)
-    if 2 * k >= n:
-        return sum(max(0, prices[i] - prices[i - 1]) for i in range(1, n))
-    buy = [float("-inf")] * (k + 1)
-    sell = [0] * (k + 1)
-    for p in prices:
-        for t in range(1, k + 1):
-            buy[t] = max(buy[t], sell[t - 1] - p)
-            sell[t] = max(sell[t], buy[t] + p)
-    return sell[k]
-'''
-java = '''
-    public int kTrades(int k, int[] prices) {
-        int n = prices.length;
-        if (2 * k >= n) {
-            int sum = 0;
-            for (int i = 1; i < n; i++) sum += Math.max(0, prices[i] - prices[i - 1]);
-            return sum;
-        }
-        int[] buy = new int[k + 1], sell = new int[k + 1];
-        Arrays.fill(buy, Integer.MIN_VALUE / 2);
-        for (int p : prices)
-            for (int t = 1; t <= k; t++) {
-                buy[t] = Math.max(buy[t], sell[t - 1] - p);
-                sell[t] = Math.max(sell[t], buy[t] + p);
-            }
-        return sell[k];
-    }
-'''
-
-[problem.help]
-brute_time = "O(n² · k)"
-limit = "Choosing, for each trade, the best last sell day by looking back over every earlier day costs n steps per day and per trade. Carrying the best buy value forward removes that look-back."
-brute = '''
-def k_trades(k, prices):
-    n = len(prices)
-    best = [[0] * n for _ in range(k + 1)]
-    for t in range(1, k + 1):
-        for d in range(1, n):
-            best[t][d] = best[t][d - 1]
-            for b in range(d):
-                before = best[t - 1][b - 1] if b > 0 else 0
-                best[t][d] = max(best[t][d], before + prices[d] - prices[b])
-    return best[k][n - 1]
-'''
-time_why = ["Each of the n days updates 2k numbers.", "Each update is one max and one addition.", "So O(n · k)."]
-space_why = ["buy and sell hold k + 1 numbers each: O(k)."]
-
-[[problem]]
 id = "paths-past-rocks"
-title = "Paths past the rocks"
+title = "Unique Paths II"
+former = "Paths past the rocks"
 level = "Medium"
 leetcode = "unique-paths-ii"
 pattern = "2-D grid DP"
+tags = ["matrix"]
+learn = ["grid-dp"]
 story = "A robot starts at the top-left cell of a grid and moves only right or down to the bottom-right cell. Cells with 1 are rocks it cannot enter. How many different paths are there?"
 why = "Four routes go around the two rocks."
 rules = ["1 ≤ rows, cols ≤ 100", "The answer fits in a 32-bit integer"]
@@ -833,10 +789,13 @@ space_why = ["One row of counts is kept and updated in place: O(cols)."]
 
 [[problem]]
 id = "cheapest-grid-path"
-title = "The cheapest path across the grid"
+title = "Minimum Path Sum"
+former = "The cheapest path across the grid"
 level = "Medium"
 leetcode = "minimum-path-sum"
 pattern = "Grid DP"
+tags = ["matrix"]
+learn = ["grid-dp"]
 lesson = "grid-dp"
 story = "Each cell of the grid holds a cost of zero or more. Start at the top-left cell and go to the bottom-right one, moving only right or down. Return the smallest total cost of the cells you pass, both ends included."
 why = "2 → 1 → 1 → 1 → 3 (right, down, down, right) costs 8, the least possible."
@@ -906,10 +865,13 @@ space_why = ["best holds one row: O(n)."]
 
 [[problem]]
 id = "largest-solid-square"
-title = "The largest square of ones"
+title = "Maximal Square"
+former = "The largest square of ones"
 level = "Medium"
 leetcode = "maximal-square"
 pattern = "DP on the bottom-right corner"
+tags = ["matrix"]
+learn = ["grid-dp"]
 lesson = "grid-dp"
 story = "grid holds the characters '0' and '1'. Return the area of the largest square made only of '1' cells."
 why = "The 3 × 3 block in the middle is all '1', so the area is 9; no 4 × 4 block is."
@@ -987,3 +949,157 @@ def largest_square(grid):
 '''
 time_why = ["Each of the m · n cells is filled once.", "Each fill is a min of three values.", "So O(m · n)."]
 space_why = ["One row of n + 1 values plus up_left: O(n)."]
+
+[[problem]]
+id = "two-trades"
+title = "Best Time to Buy and Sell Stock III"
+former = "At most two trades"
+level = "Hard"
+leetcode = "best-time-to-buy-and-sell-stock-iii"
+pattern = "State machine DP"
+tags = ["arrays"]
+learn = ["state-machine"]
+lesson = "state-machine"
+story = "prices[i] is a share's price on day i. You get to make no more than two trades (buy, then sell later), and you never hold more than one share. Return the largest total profit."
+why = "Buy at 1 and sell at 6 (+5), then buy at 2 and sell at 9 (+7): 12. One trade alone earns at most 8."
+rules = ["1 ≤ days ≤ 10⁵", "0 ≤ price ≤ 10⁵"]
+sig = "int twoTrades(int[] prices)"
+tests = [
+  '[[4, 1, 6, 2, 9, 3]] -> 12',
+  '[[8, 6, 4, 2]] -> 0',
+  '[[1, 5]] -> 4',
+  '[[2, 4, 1, 7, 3, 3, 8, 0, 4]] -> 11',
+  '[[3, 3, 3, 3]] -> 0',
+  '[[1, 2, 3, 4, 5, 6, 7]] -> 6',
+  '[[6]] -> 0',
+]
+hints = ["At any day you are in one of four states: holding your first share, sold once, holding your second share, sold twice.", "For each state keep the best money you could have in it so far.", "Update in order each day: buy1 = max(buy1, −p); sell1 = max(sell1, buy1 + p); buy2 = max(buy2, sell1 − p); sell2 = max(sell2, buy2 + p)."]
+natural = "Split the days at every point, find the best single trade on each side with a scan, and add them: O(n²)."
+idea = "Four running numbers, one per state, updated each day with the best way to be in that state. sell2 at the end is the answer (it also covers doing fewer trades)."
+steps = ["buy1 = buy2 = −infinity; sell1 = sell2 = 0.", "For each price p, update buy1, sell1, buy2, sell2 in that order.", "Return sell2."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Allowing the second buy before the first sell", "Forcing exactly two trades when one is better"]
+py = '''
+def two_trades(prices):
+    buy1 = buy2 = float("-inf")
+    sell1 = sell2 = 0
+    for p in prices:
+        buy1 = max(buy1, -p)
+        sell1 = max(sell1, buy1 + p)
+        buy2 = max(buy2, sell1 - p)
+        sell2 = max(sell2, buy2 + p)
+    return sell2
+'''
+java = '''
+    public int twoTrades(int[] prices) {
+        int buy1 = Integer.MIN_VALUE, buy2 = Integer.MIN_VALUE, sell1 = 0, sell2 = 0;
+        for (int p : prices) {
+            buy1 = Math.max(buy1, -p);
+            sell1 = Math.max(sell1, buy1 + p);
+            buy2 = Math.max(buy2, sell1 - p);
+            sell2 = Math.max(sell2, buy2 + p);
+        }
+        return sell2;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "For each split day, scanning both sides for their best single trade reads all n prices again. The four states carry everything needed from day to day, so one pass is enough."
+brute = '''
+def two_trades(prices):
+    def one_trade(part):
+        best, low = 0, float("inf")
+        for p in part:
+            low = min(low, p)
+            best = max(best, p - low)
+        return best
+
+    best = 0
+    for split in range(len(prices) + 1):
+        best = max(best, one_trade(prices[:split]) + one_trade(prices[split:]))
+    return best
+'''
+time_why = ["One pass over the n prices.", "Each day does four max operations.", "So O(n)."]
+space_why = ["Four numbers: O(1)."]
+
+[[problem]]
+id = "k-trades"
+title = "Best Time to Buy and Sell Stock IV"
+former = "At most k trades"
+level = "Hard"
+leetcode = "best-time-to-buy-and-sell-stock-iv"
+pattern = "State machine DP for k trades"
+tags = ["arrays"]
+learn = ["state-machine"]
+lesson = "state-machine"
+story = "prices[i] is a share's price on day i. No more than k trades (buy, then sell later) are allowed, and you never hold more than one share. Return the largest total profit."
+why = "With k = 2: buy at 3 and sell at 8 (+5), buy at 1 and sell at 7 (+6): 11."
+rules = ["1 ≤ k ≤ 100", "1 ≤ days ≤ 1000", "0 ≤ price ≤ 1000"]
+sig = "int kTrades(int k, int[] prices)"
+size = "k * len(prices)"
+tests = [
+  '[2, [3, 8, 5, 1, 7]] -> 11',
+  '[1, [9, 4, 6, 2, 10]] -> 8',
+  '[3, [5, 4, 3, 2, 1]] -> 0',
+  '[100, [1, 3, 2, 5, 4, 6]] -> 7',
+  '[2, [1, 4, 2, 6, 3, 9]] -> 11',
+  '[1, [7]] -> 0',
+]
+hints = ["Generalise the two-trade idea: buy[t] and sell[t] for t = 1 … k.", "Each day: buy[t] = max(buy[t], sell[t − 1] − p) and sell[t] = max(sell[t], buy[t] + p).", "If k ≥ days / 2, you can take every rise, which is much faster."]
+natural = "Try every set of up to k non-overlapping buy and sell days with recursion: exponential."
+idea = "For each t from 1 to k keep the best money while holding the t-th share (buy[t]) and after selling it (sell[t]). Update them every day; sell[k] is the answer. If k is large, any number of trades is allowed, so sum all rises."
+steps = ["If 2k ≥ n: return the sum of all positive day-to-day changes.", "buy = [−infinity] · (k + 1); sell = [0] · (k + 1).", "For each p: for t in 1 … k: buy[t] = max(buy[t], sell[t − 1] − p); sell[t] = max(sell[t], buy[t] + p). Return sell[k]."]
+time = "O(n · k)"
+space = "O(k)"
+mistakes = ["Running the O(n · k) table when k is huge instead of taking every rise", "Starting buy[t] at 0, which pretends a share was bought for free"]
+py = '''
+def k_trades(k, prices):
+    n = len(prices)
+    if 2 * k >= n:
+        return sum(max(0, prices[i] - prices[i - 1]) for i in range(1, n))
+    buy = [float("-inf")] * (k + 1)
+    sell = [0] * (k + 1)
+    for p in prices:
+        for t in range(1, k + 1):
+            buy[t] = max(buy[t], sell[t - 1] - p)
+            sell[t] = max(sell[t], buy[t] + p)
+    return sell[k]
+'''
+java = '''
+    public int kTrades(int k, int[] prices) {
+        int n = prices.length;
+        if (2 * k >= n) {
+            int sum = 0;
+            for (int i = 1; i < n; i++) sum += Math.max(0, prices[i] - prices[i - 1]);
+            return sum;
+        }
+        int[] buy = new int[k + 1], sell = new int[k + 1];
+        Arrays.fill(buy, Integer.MIN_VALUE / 2);
+        for (int p : prices)
+            for (int t = 1; t <= k; t++) {
+                buy[t] = Math.max(buy[t], sell[t - 1] - p);
+                sell[t] = Math.max(sell[t], buy[t] + p);
+            }
+        return sell[k];
+    }
+'''
+
+[problem.help]
+brute_time = "O(n² · k)"
+limit = "Choosing, for each trade, the best last sell day by looking back over every earlier day costs n steps per day and per trade. Carrying the best buy value forward removes that look-back."
+brute = '''
+def k_trades(k, prices):
+    n = len(prices)
+    best = [[0] * n for _ in range(k + 1)]
+    for t in range(1, k + 1):
+        for d in range(1, n):
+            best[t][d] = best[t][d - 1]
+            for b in range(d):
+                before = best[t - 1][b - 1] if b > 0 else 0
+                best[t][d] = max(best[t][d], before + prices[d] - prices[b])
+    return best[k][n - 1]
+'''
+time_why = ["Each of the n days updates 2k numbers.", "Each update is one max and one addition.", "So O(n · k)."]
+space_why = ["buy and sell hold k + 1 numbers each: O(k)."]

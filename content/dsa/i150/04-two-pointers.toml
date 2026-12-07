@@ -1,0 +1,848 @@
+# Important 150: Two Pointers. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
+topic = "two-pointers"
+
+[[problem]]
+id = "zeros-to-back"
+title = "Move Zeroes"
+former = "Zeros to the back"
+level = "Easy"
+leetcode = "move-zeroes"
+pattern = "Two pointers (read and write)"
+tags = ["arrays"]
+learn = ["two-pointers", "array-edit"]
+lesson = "two-pointers"
+story = "Move every 0 in the list to the end, keeping the other numbers in their original order. Change the list in place; do not make a copy."
+why = "The non-zero values 4, 9, 2 keep their order and the three zeros go to the end."
+rules = ["1 ≤ len(nums) ≤ 10⁴", "Change nums in place; the function returns nothing"]
+sig = "void zerosToBack(int[] nums)"
+tests = [
+  '[[4, 0, 9, 0, 0, 2]] -> [4, 9, 2, 0, 0, 0]',
+  '[[0]] -> [0]',
+  '[[1, 2, 3]] -> [1, 2, 3]',
+  '[[0, 0, 1]] -> [1, 0, 0]',
+  '[[4, 0, 0, 0, 5, 0, 6]] -> [4, 5, 6, 0, 0, 0, 0]',
+  '[[-1, 0, -2]] -> [-1, -2, 0]',
+]
+hints = ["Use one index for reading and one for where the next non-zero value should be written.", "Every non-zero value is written at the write index, which then moves on.", "After the pass, fill everything from the write index to the end with zeros."]
+natural = "Each time you meet a zero, shift everything after it one place left and put the zero at the end: O(n²) moves."
+idea = "Copy the non-zero values forward in order with a write pointer, then fill the rest with zeros. Each value moves at most once."
+steps = ["w = 0.", "For each value x: if x is not 0, nums[w] = x and w += 1.", "Set nums[w:] to 0."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Returning a new list instead of changing nums", "Swapping in a way that changes the order of the non-zero values"]
+py = '''
+def zeros_to_back(nums):
+    w = 0
+    for x in nums:
+        if x != 0:
+            nums[w] = x
+            w += 1
+    for i in range(w, len(nums)):
+        nums[i] = 0
+'''
+java = '''
+    public void zerosToBack(int[] nums) {
+        int w = 0;
+        for (int x : nums) if (x != 0) nums[w++] = x;
+        while (w < nums.length) nums[w++] = 0;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Each zero makes every later number shift one place left. With z zeros that is up to z × n moves, so a list that is half zeros needs about n²/2 moves."
+brute = '''
+def zeros_to_back(nums):
+    n = len(nums)
+    i, end = 0, n
+    while i < end:
+        if nums[i] == 0:
+            for j in range(i, n - 1):
+                nums[j] = nums[j + 1]
+            nums[n - 1] = 0
+            end -= 1
+        else:
+            i += 1
+'''
+time_why = ["The first loop reads each of the n numbers once and writes each non-zero once: O(n).", "The second loop writes the zeros into the remaining n − w places: at most n writes.", "O(n) + O(n) = O(n)."]
+space_why = ["The list is changed in place; the only extra values are w and the loop index: O(1)."]
+
+[[problem]]
+id = "merge-into"
+size = "m + n"
+title = "Merge Sorted Array"
+former = "Merge into the bigger list"
+level = "Easy"
+leetcode = "merge-sorted-array"
+pattern = "Two pointers from the back"
+tags = ["arrays", "sorting"]
+learn = ["two-pointers", "merge-sort"]
+lesson = "merge-sort"
+story = "a holds m sorted numbers followed by n empty slots (zeros). b holds n sorted numbers. Merge b into a so that a holds all m + n numbers in sorted order. Change a in place."
+why = "Filling from the back: 8, 7, 5, 4, 2, 1."
+rules = ["0 ≤ m, n ≤ 200", "len(a) = m + n, len(b) = n"]
+sig = "void mergeInto(int[] a, int m, int[] b, int n)"
+tests = [
+  '[[2, 4, 7, 0, 0, 0], 3, [1, 5, 8], 3] -> [1, 2, 4, 5, 7, 8]',
+  '[[3], 1, [], 0] -> [3]',
+  '[[0], 0, [6], 1] -> [6]',
+  '[[4, 5, 6, 0, 0, 0], 3, [1, 2, 3], 3] -> [1, 2, 3, 4, 5, 6]',
+  '[[1, 3, 5, 0, 0], 3, [2, 4], 2] -> [1, 2, 3, 4, 5]',
+  '[[2, 2, 0, 0], 2, [2, 2], 2] -> [2, 2, 2, 2]',
+]
+hints = ["Filling from the front would overwrite values of a you have not used yet.", "The empty slots are at the back, so fill from the back.", "Compare the last unused values of a and b and write the larger one at the last free slot."]
+natural = "Copy everything into a new list, sort it, and copy back: O((m + n) log(m + n)) and extra memory."
+idea = "Merge from the largest end. The write position is always at or after both read positions, so nothing unread is overwritten."
+steps = ["i = m − 1, j = n − 1, w = m + n − 1.", "While j ≥ 0: if i ≥ 0 and a[i] > b[j], a[w] = a[i], i −= 1; else a[w] = b[j], j −= 1. Then w −= 1.", "When b is used up, the rest of a is already in place."]
+time = "O(m + n)"
+space = "O(1)"
+mistakes = ["Merging from the front and overwriting a", "Stopping when a runs out instead of when b does"]
+py = '''
+def merge_into(a, m, b, n):
+    i, j, w = m - 1, n - 1, m + n - 1
+    while j >= 0:
+        if i >= 0 and a[i] > b[j]:
+            a[w] = a[i]
+            i -= 1
+        else:
+            a[w] = b[j]
+            j -= 1
+        w -= 1
+'''
+java = '''
+    public void mergeInto(int[] a, int m, int[] b, int n) {
+        int i = m - 1, j = n - 1, w = m + n - 1;
+        while (j >= 0) {
+            if (i >= 0 && a[i] > b[j]) a[w--] = a[i--];
+            else a[w--] = b[j--];
+        }
+    }
+'''
+
+[problem.help]
+brute_time = "O((m + n) log(m + n))"
+limit = "Sorting throws away what we already know: both halves are sorted. It costs a log factor more than one pass and builds a new list of m + n numbers in memory."
+brute = '''
+def merge_into(a, m, b, n):
+    merged = a[:m] + b[:n]
+    merged.sort()
+    for i in range(m + n):
+        a[i] = merged[i]
+'''
+time_why = ["Every step writes one number into its final place, from the back.", "There are m + n places and each write is O(1).", "So O(m + n)."]
+space_why = ["The numbers are written straight into a; only i, j and w are extra: O(1)."]
+
+[[problem]]
+id = "clean-palindrome"
+title = "Valid Palindrome"
+former = "A palindrome once cleaned"
+level = "Easy"
+leetcode = "valid-palindrome"
+pattern = "Two pointers from both ends"
+tags = ["strings"]
+learn = ["two-pointers"]
+lesson = "two-pointers"
+story = "Ignore every character that is not a letter or a digit, and ignore upper and lower case. Does the text read the same forwards and backwards?"
+why = "Cleaned, it is \"steponnopets\", which reads the same both ways."
+rules = ["1 ≤ len(text) ≤ 2 × 10⁵", "Printable ASCII characters"]
+sig = "boolean cleanPalindrome(String text)"
+tests = [
+  '["Step on no pets!"] -> true',
+  '["Coding is fun"] -> false',
+  '["  .,  "] -> true',
+  '["ab_a"] -> true',
+  '["9z"] -> false',
+  '["No lemon, no melon"] -> true',
+  '["Madam, I’m Adam"] -> true',
+]
+hints = ["Building a cleaned copy and reversing it works, but needs O(n) memory.", "Put one pointer at each end of the text.", "Skip characters that are not letters or digits, then compare the two characters in lower case."]
+natural = "Build the cleaned, lowercased text and compare it with its reverse: O(n) time and O(n) extra memory."
+idea = "Compare from both ends inward, skipping what does not count. No copy is needed."
+steps = ["i = 0, j = n − 1.", "Move i right and j left past characters that are not letters or digits.", "If the lowercase characters differ, return false; otherwise step both inward. Return true when they meet."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Forgetting digits count", "Not checking i < j while skipping, and running past each other"]
+py = '''
+def clean_palindrome(text):
+    i, j = 0, len(text) - 1
+    while i < j:
+        if not text[i].isalnum():
+            i += 1
+        elif not text[j].isalnum():
+            j -= 1
+        elif text[i].lower() != text[j].lower():
+            return False
+        else:
+            i += 1
+            j -= 1
+    return True
+'''
+java = '''
+    public boolean cleanPalindrome(String text) {
+        int i = 0, j = text.length() - 1;
+        while (i < j) {
+            char a = text.charAt(i), b = text.charAt(j);
+            if (!Character.isLetterOrDigit(a)) i++;
+            else if (!Character.isLetterOrDigit(b)) j--;
+            else if (Character.toLowerCase(a) != Character.toLowerCase(b)) return false;
+            else { i++; j--; }
+        }
+        return true;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "The time is fine, but it builds a cleaned copy and a reversed copy of the text, so memory grows with n. Two pointers can skip the punctuation where it stands."
+brute = '''
+def clean_palindrome(text):
+    cleaned = ""
+    for ch in text:
+        if ch.isalnum():
+            cleaned += ch.lower()
+    return cleaned == cleaned[::-1]
+'''
+time_why = ["Each step moves i right or j left, or both.", "They start n − 1 apart and stop when they meet, so there are at most n steps.", "Each step is one or two O(1) checks: O(n)."]
+space_why = ["Only two indexes, i and j: O(1)."]
+
+[[problem]]
+id = "drop-a-value"
+title = "Remove Element"
+former = "Drop every copy of a value"
+level = "Easy"
+leetcode = "remove-element"
+pattern = "Read and write pointers"
+tags = ["arrays"]
+learn = ["two-pointers", "array-edit"]
+lesson = "two-pointers"
+story = "Take every copy of val out of nums, in place: move the numbers you keep to the front, in the order they came, without a second list. Return that front part."
+why = "Dropping 6 from [6, 1, 6, 6, 4] keeps 1 and 4, in that order."
+rules = ["0 ≤ n ≤ 100", "0 ≤ nums[i], val ≤ 100", "Use O(1) extra memory"]
+sig = "int[] dropValue(int[] nums, int val)"
+tests = [
+  '[[6, 1, 6, 6, 4], 6] -> [1, 4]',
+  '[[], 3] -> []',
+  '[[2, 2, 2], 2] -> []',
+  '[[5, 7, 9], 1] -> [5, 7, 9]',
+  '[[0, 4, 0, 4, 0], 0] -> [4, 4]',
+  '[[8], 8] -> []',
+  '[[3, 1, 3, 2, 3, 5], 3] -> [1, 2, 5]',
+]
+hints = ["Use two positions: one reads every number, the other marks where the next kept number goes.", "When the reader finds a number that is not val, copy it to the writer's place and move the writer on.", "At the end, the writer's position is how many numbers were kept."]
+natural = "Build a new list of the numbers that are not val: easy, but it uses O(n) extra memory."
+idea = "Two pointers moving the same way: read scans every slot, write only advances when a kept number is copied down. Everything before write is the answer."
+steps = ["write = 0.", "For each x in nums: if x != val, nums[write] = x and write += 1.", "Return nums[:write]."]
+time = "O(n)"
+space = "O(1) extra"
+mistakes = ["Removing items from a list while looping over it, which skips the next item", "Returning the whole list instead of the front part"]
+py = '''
+def drop_value(nums, val):
+    write = 0
+    for x in nums:
+        if x != val:
+            nums[write] = x
+            write += 1
+    return nums[:write]
+'''
+java = '''
+    public int[] dropValue(int[] nums, int val) {
+        int write = 0;
+        for (int x : nums) if (x != val) nums[write++] = x;
+        return Arrays.copyOf(nums, write);
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Deleting each copy of val shifts every later number one place left, and with many copies that is about n shifts each. The write pointer copies each kept number once."
+brute = '''
+def drop_value(nums, val):
+    i = 0
+    while i < len(nums):
+        if nums[i] == val:
+            for j in range(i, len(nums) - 1):
+                nums[j] = nums[j + 1]
+            nums.pop()
+        else:
+            i += 1
+    return nums
+'''
+time_why = ["The loop reads each of the n numbers once.", "Each kept number is written once.", "So O(n)."]
+space_why = ["Only write: O(1) extra. (The returned slice is the answer itself.)"]
+
+[[problem]]
+id = "one-of-each"
+title = "Remove Duplicates from Sorted Array"
+former = "One of each from a sorted list"
+level = "Easy"
+leetcode = "remove-duplicates-from-sorted-array"
+pattern = "Read and write pointers"
+tags = ["arrays"]
+learn = ["two-pointers"]
+lesson = "two-pointers"
+story = "nums is sorted from small to large and may repeat values. In place, keep one copy of each value at the front, in order, and return that front part."
+why = "The sorted list [2, 2, 5, 7, 7, 7] holds the values 2, 5 and 7, once each."
+rules = ["1 to 3 × 10⁴ numbers", "Values run from −100 to 100", "The list is in order, smallest first", "Use O(1) extra memory"]
+sig = "int[] oneOfEach(int[] nums)"
+tests = [
+  '[[2, 2, 5, 7, 7, 7]] -> [2, 5, 7]',
+  '[[4]] -> [4]',
+  '[[9, 9, 9, 9]] -> [9]',
+  '[[-3, -1, 0, 8]] -> [-3, -1, 0, 8]',
+  '[[-2, -2, -2, 0, 0, 6, 6, 9]] -> [-2, 0, 6, 9]',
+  '[[1, 1, 2]] -> [1, 2]',
+]
+hints = ["Because the list is sorted, equal values sit next to each other.", "A value is new exactly when it differs from the last value you kept.", "Keep a write pointer; copy a number down only when it differs from nums[write − 1]."]
+natural = "Put everything in a set and sort it again: O(n log n) time and O(n) memory, and it ignores that the list is already sorted."
+idea = "The first number is always kept. After that, compare each number with the last kept one; copy it down only if it is bigger."
+steps = ["write = 1.", "For i from 1: if nums[i] != nums[write − 1], nums[write] = nums[i], write += 1.", "Return nums[:write]."]
+time = "O(n)"
+space = "O(1) extra"
+mistakes = ["Comparing with the next number instead of the last kept one", "Starting write at 0 and losing the first value"]
+py = '''
+def one_of_each(nums):
+    write = 1
+    for i in range(1, len(nums)):
+        if nums[i] != nums[write - 1]:
+            nums[write] = nums[i]
+            write += 1
+    return nums[:write]
+'''
+java = '''
+    public int[] oneOfEach(int[] nums) {
+        int write = 1;
+        for (int i = 1; i < nums.length; i++)
+            if (nums[i] != nums[write - 1]) nums[write++] = nums[i];
+        return Arrays.copyOf(nums, write);
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "For each number, checking whether it was already kept by scanning the kept part costs up to n reads. Because the list is sorted, only the last kept value can be equal, so one comparison is enough."
+brute = '''
+def one_of_each(nums):
+    kept = 0
+    for i in range(len(nums)):
+        seen = False
+        for j in range(kept):
+            if nums[j] == nums[i]:
+                seen = True
+        if not seen:
+            nums[kept] = nums[i]
+            kept += 1
+    return nums[:kept]
+'''
+time_why = ["One pass over the n numbers.", "Each step is one comparison and at most one write.", "So O(n)."]
+space_why = ["Only write: O(1) extra."]
+
+[[problem]]
+id = "hidden-in-order"
+title = "Is Subsequence"
+former = "Hidden in order"
+level = "Easy"
+leetcode = "is-subsequence"
+pattern = "Two pointers on two texts"
+tags = ["strings"]
+learn = ["two-pointers"]
+story = "Can you get the short text by deleting some letters from the long text, without changing the order of the letters that remain?"
+why = "m, a and p appear in that order in \"mountain path\"."
+rules = ["0 ≤ len(short) ≤ 100", "0 ≤ len(long) ≤ 10⁴"]
+sig = "boolean hiddenInOrder(String shortText, String longText)"
+tests = [
+  '["map", "mountain path"] -> true',
+  '["tab", "theatre"] -> false',
+  '["", "abc"] -> true',
+  '["abc", ""] -> false',
+  '["aaa", "aa"] -> false',
+  '["ace", "abcde"] -> true',
+]
+hints = ["Look for the first letter of the short text, then the second after it, and so on.", "Keep one index in each text.", "The long text's index always moves; the short text's index moves only on a match."]
+natural = "Try every way of choosing letters to keep: exponential."
+idea = "Matching each letter at its earliest chance never hurts, because it leaves the most room for the rest. One pass over the long text decides it."
+steps = ["i = 0.", "For each letter c in the long text: if i < len(short) and short[i] == c, i += 1.", "Return i == len(short)."]
+time = "O(len(long))"
+space = "O(1)"
+mistakes = ["Reading short[i] after the short text is used up", "Moving the short index on every step"]
+py = '''
+def hidden_in_order(short_text, long_text):
+    i = 0
+    for c in long_text:
+        if i < len(short_text) and short_text[i] == c:
+            i += 1
+    return i == len(short_text)
+'''
+java = '''
+    public boolean hiddenInOrder(String shortText, String longText) {
+        int i = 0;
+        for (int k = 0; k < longText.length() && i < shortText.length(); k++)
+            if (shortText.charAt(i) == longText.charAt(k)) i++;
+        return i == shortText.length();
+    }
+'''
+
+[problem.help]
+brute_time = "exponential in the worst case"
+limit = "At every letter of the long text it may try both keeping it and skipping it, so the number of paths grows like the number of ways to choose letters: C(n, m), which explodes for long texts."
+brute = '''
+def hidden_in_order(short_text, long_text):
+    def can(i, j):
+        if i == len(short_text):
+            return True
+        if j == len(long_text):
+            return False
+        if short_text[i] == long_text[j] and can(i + 1, j + 1):
+            return True
+        return can(i, j + 1)
+
+    return can(0, 0)
+'''
+time_why = ["The loop reads each letter of the long text once.", "Each letter is one comparison and maybe one step of i: O(1).", "So O(len(long))."]
+space_why = ["One index i into the short text: O(1)."]
+
+[[problem]]
+id = "at-most-two"
+title = "Remove Duplicates from Sorted Array II"
+former = "At most two of each"
+level = "Medium"
+leetcode = "remove-duplicates-from-sorted-array-ii"
+pattern = "Read and write pointers"
+tags = ["arrays"]
+learn = ["two-pointers"]
+lesson = "two-pointers"
+story = "nums is sorted from small to large. In place, keep at most two copies of each value at the front, in order, and return that front part."
+why = "In [1, 4, 4, 4, 4, 6] the value 4 appears four times; only two are kept, giving [1, 4, 4, 6]."
+rules = ["1 ≤ n ≤ 3 × 10⁴", "−10⁴ ≤ nums[i] ≤ 10⁴", "nums is sorted, smallest first", "Use O(1) extra memory"]
+sig = "int[] atMostTwo(int[] nums)"
+tests = [
+  '[[1, 4, 4, 4, 4, 6]] -> [1, 4, 4, 6]',
+  '[[3, 3]] -> [3, 3]',
+  '[[8, 8, 8]] -> [8, 8]',
+  '[[-5, 0, 2]] -> [-5, 0, 2]',
+  '[[2, 2, 2, 3, 3, 3, 3, 7, 7, 7]] -> [2, 2, 3, 3, 7, 7]',
+  '[[0]] -> [0]',
+]
+hints = ["The first two numbers can always stay.", "A number may be kept if it differs from the number two places back in the kept part.", "Compare nums[i] with nums[write − 2]; if they are equal there are already two copies."]
+natural = "Count each value with a dictionary and write back min(count, 2) copies: O(n) extra memory."
+idea = "The kept part is sorted too, so a third copy of a value would equal the item two places before the write pointer. Copy a number down only when it does not."
+steps = ["write = 0.", "For each x: if write < 2 or x != nums[write − 2]: nums[write] = x; write += 1.", "Return nums[:write]."]
+time = "O(n)"
+space = "O(1) extra"
+mistakes = ["Comparing with nums[i − 2] in the original list instead of the kept part", "Using a counter that is not reset when the value changes"]
+py = '''
+def at_most_two(nums):
+    write = 0
+    for x in nums:
+        if write < 2 or x != nums[write - 2]:
+            nums[write] = x
+            write += 1
+    return nums[:write]
+'''
+java = '''
+    public int[] atMostTwo(int[] nums) {
+        int write = 0;
+        for (int x : nums)
+            if (write < 2 || x != nums[write - 2]) nums[write++] = x;
+        return Arrays.copyOf(nums, write);
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Counting how many copies of a value are already kept by scanning the kept part costs up to n reads for each number. In a sorted kept part, looking two places back answers the same question in one read."
+brute = '''
+def at_most_two(nums):
+    kept = 0
+    for i in range(len(nums)):
+        copies = 0
+        for j in range(kept):
+            if nums[j] == nums[i]:
+                copies += 1
+        if copies < 2:
+            nums[kept] = nums[i]
+            kept += 1
+    return nums[:kept]
+'''
+time_why = ["One pass over the n numbers.", "Each step is one comparison with the item two places back and at most one write.", "So O(n)."]
+space_why = ["Only write: O(1) extra."]
+
+[[problem]]
+id = "pair-in-sorted"
+title = "Two Sum II - Input Array Is Sorted"
+former = "A pair in a sorted list"
+level = "Medium"
+leetcode = "two-sum-ii-input-array-is-sorted"
+pattern = "Two pointers from both ends"
+tags = ["arrays", "binary-search"]
+learn = ["two-pointers"]
+lesson = "two-pointers"
+sim = "two-pointers"
+story = "The prices are sorted from low to high. Exactly one pair of different positions adds up to the budget. Return their indexes [i, j] with i < j, using O(1) extra memory."
+why = "6 + 9 = 15, at indexes 2 and 3."
+rules = ["2 ≤ len(prices) ≤ 3 × 10⁴", "prices is sorted ascending", "Exactly one answer exists"]
+sig = "int[] pairInSorted(int[] prices, int budget)"
+tests = [
+  '[[1, 4, 6, 9, 13], 15] -> [2, 3]',
+  '[[1, 3, 4, 8, 9], 10] -> [0, 4]',
+  '[[-3, 0, 1, 5], 2] -> [0, 3]',
+  '[[1, 2], 3] -> [0, 1]',
+  '[[2, 2, 3, 8], 4] -> [0, 1]',
+  '[[-10, -2, 5, 7, 12], 2] -> [0, 4]',
+]
+hints = ["Start with the smallest and the largest price.", "If their sum is too big, the largest price cannot be in any pair: drop it.", "If the sum is too small, the smallest price cannot be in any pair: drop it."]
+natural = "Check every pair: O(n²). A hash map gives O(n) time but O(n) memory and ignores the sorting."
+idea = "With i at the start and j at the end, a sum that is too big rules out j for every partner left of it, and a sum that is too small rules out i. Each step removes one candidate, so at most n steps."
+steps = ["i = 0, j = n − 1.", "While i < j: s = prices[i] + prices[j]. If s == budget return [i, j]; if s < budget, i += 1; else j −= 1."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Moving both pointers at once", "Using i ≤ j and pairing a value with itself"]
+py = '''
+def pair_in_sorted(prices, budget):
+    i, j = 0, len(prices) - 1
+    while i < j:
+        s = prices[i] + prices[j]
+        if s == budget:
+            return [i, j]
+        if s < budget:
+            i += 1
+        else:
+            j -= 1
+    return []
+'''
+java = '''
+    public int[] pairInSorted(int[] prices, int budget) {
+        int i = 0, j = prices.length - 1;
+        while (i < j) {
+            int s = prices[i] + prices[j];
+            if (s == budget) return new int[]{i, j};
+            if (s < budget) i++; else j--;
+        }
+        return new int[0];
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "It checks every pair (i, j) with i < j: n(n − 1)/2 sums. It never uses the fact that the prices are sorted, which is exactly the clue that lets one pass do it."
+brute = '''
+def pair_in_sorted(prices, budget):
+    for i in range(len(prices)):
+        for j in range(i + 1, len(prices)):
+            if prices[i] + prices[j] == budget:
+                return [i, j]
+    return []
+'''
+time_why = ["Each step moves i right or j left, and they never move back.", "They start n − 1 apart and stop when they meet: at most n − 1 steps.", "Each step is one sum and one comparison: O(1). So O(n)."]
+space_why = ["Two indexes and one sum: O(1)."]
+
+[[problem]]
+id = "three-to-zero"
+title = "3Sum"
+former = "Three that cancel out"
+level = "Medium"
+leetcode = "3sum"
+pattern = "Sort, then two pointers"
+tags = ["arrays", "sorting"]
+learn = ["two-pointers", "two-sum"]
+lesson = "two-pointers"
+story = "Return every different triple of values from the list that adds up to 0. Each triple is listed smallest first; the order of the triples does not matter, and no triple may appear twice."
+why = "Four different triples add up to 0."
+rules = ["3 ≤ len(nums) ≤ 3000", "-10⁵ ≤ nums[i] ≤ 10⁵"]
+sig = "List<List<Integer>> threeToZero(int[] nums)"
+cmp = "outer"
+tests = [
+  '[[-3, 1, 2, -1, 0, 4, -2]] -> [[-3, -1, 4], [-3, 1, 2], [-2, 0, 2], [-1, 0, 1]]',
+  '[[1, 2, -1]] -> []',
+  '[[0, -5, 0, 0]] -> [[0, 0, 0]]',
+  '[[0, 0, 0, 0]] -> [[0, 0, 0]]',
+  '[[-2, 0, 1, 1, 2]] -> [[-2, 0, 2], [-2, 1, 1]]',
+  '[[3, -2, 1, 0, -1, 2, -3]] -> [[-3, 0, 3], [-3, 1, 2], [-2, -1, 3], [-2, 0, 2], [-1, 0, 1]]',
+]
+hints = ["Sorting makes duplicates sit next to each other and lets you use two pointers.", "Fix the smallest value nums[i], then find pairs after it that add to −nums[i].", "Skip a value equal to the one before it, both for i and after finding a pair."]
+natural = "Try every triple and keep the different ones in a set: O(n³)."
+idea = "After sorting, fix each first value and run the sorted pair search on the rest. Skipping repeated values keeps the triples unique without a set."
+steps = ["Sort nums.", "For each i (skip if nums[i] == nums[i − 1]): lo = i + 1, hi = n − 1; move them like the pair search, recording triples that sum to 0.", "After a hit, move lo past equal values and continue."]
+time = "O(n²)"
+space = "O(1) besides sorting and the answer"
+mistakes = ["Forgetting to skip duplicates", "Stopping after the first triple for a given i"]
+py = '''
+def three_to_zero(nums):
+    nums = sorted(nums)
+    out = []
+    for i in range(len(nums) - 2):
+        if i and nums[i] == nums[i - 1]:
+            continue
+        lo, hi = i + 1, len(nums) - 1
+        while lo < hi:
+            s = nums[i] + nums[lo] + nums[hi]
+            if s < 0:
+                lo += 1
+            elif s > 0:
+                hi -= 1
+            else:
+                out.append([nums[i], nums[lo], nums[hi]])
+                lo += 1
+                while lo < hi and nums[lo] == nums[lo - 1]:
+                    lo += 1
+                hi -= 1
+    return out
+'''
+java = '''
+    public List<List<Integer>> threeToZero(int[] nums) {
+        int[] a = nums.clone();
+        Arrays.sort(a);
+        List<List<Integer>> out = new ArrayList<>();
+        for (int i = 0; i < a.length - 2; i++) {
+            if (i > 0 && a[i] == a[i - 1]) continue;
+            int lo = i + 1, hi = a.length - 1;
+            while (lo < hi) {
+                int s = a[i] + a[lo] + a[hi];
+                if (s < 0) lo++;
+                else if (s > 0) hi--;
+                else {
+                    out.add(Arrays.asList(a[i], a[lo], a[hi]));
+                    lo++;
+                    while (lo < hi && a[lo] == a[lo - 1]) lo++;
+                    hi--;
+                }
+            }
+        }
+        return out;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n³)"
+limit = "Every triple i < j < k is tried: n(n − 1)(n − 2)/6 of them, about 1.3 billion for 2,000 numbers. A set removes repeated triples, but only after the work is done."
+brute = '''
+def three_to_zero(nums):
+    nums = sorted(nums)
+    found = set()
+    n = len(nums)
+    for i in range(n):
+        for j in range(i + 1, n):
+            for k in range(j + 1, n):
+                if nums[i] + nums[j] + nums[k] == 0:
+                    found.add((nums[i], nums[j], nums[k]))
+    return [list(t) for t in sorted(found)]
+'''
+time_why = ["Sorting takes O(n log n).", "For each of the n choices of i, lo and hi close in on each other: at most n steps.", "n × n = O(n²), which outweighs the sort."]
+space_why = ["Sorting makes a copy of n numbers; the answer list is what is asked for.", "Besides those, only i, lo, hi and s: O(1)."]
+
+[[problem]]
+id = "widest-tank"
+title = "Container With Most Water"
+former = "The widest tank"
+level = "Medium"
+leetcode = "container-with-most-water"
+pattern = "Two pointers, move the shorter side"
+tags = ["arrays", "greedy"]
+learn = ["two-pointers"]
+lesson = "two-pointers"
+story = "Vertical boards stand at positions 0, 1, 2, … with the given heights. Pick two boards to form a tank with the ground. The water level is the shorter board. Return the most water a tank can hold."
+why = "Boards at 1 (height 7) and 5 (height 8): width 4 × height 7 = 28."
+rules = ["2 ≤ len(heights) ≤ 10⁵", "0 ≤ heights[i] ≤ 10⁴"]
+sig = "int widestTank(int[] heights)"
+tests = [
+  '[[2, 7, 3, 6, 4, 8, 1]] -> 28',
+  '[[3, 3]] -> 3',
+  '[[4, 3, 2, 1, 4]] -> 16',
+  '[[1, 2, 1]] -> 2',
+  '[[0, 0]] -> 0',
+  '[[2, 3, 10, 5, 7, 8, 9]] -> 36',
+]
+hints = ["Start with the widest tank: the two end boards.", "Moving the taller board inward can never help: the width shrinks and the level is still capped by the shorter board.", "So always move the shorter board inward."]
+natural = "Try every pair of boards: O(n²)."
+idea = "The shorter end board can never do better with any closer partner, so it can be discarded. Each step discards one board."
+steps = ["i = 0, j = n − 1, best = 0.", "While i < j: best = max(best, (j − i) × min(h[i], h[j])); move the shorter side inward."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Moving the taller board", "Using the taller board as the water level"]
+py = '''
+def widest_tank(heights):
+    i, j, best = 0, len(heights) - 1, 0
+    while i < j:
+        best = max(best, (j - i) * min(heights[i], heights[j]))
+        if heights[i] < heights[j]:
+            i += 1
+        else:
+            j -= 1
+    return best
+'''
+java = '''
+    public int widestTank(int[] heights) {
+        int i = 0, j = heights.length - 1, best = 0;
+        while (i < j) {
+            best = Math.max(best, (j - i) * Math.min(heights[i], heights[j]));
+            if (heights[i] < heights[j]) i++; else j--;
+        }
+        return best;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Every pair of boards is measured: n(n − 1)/2 pairs. For 10⁵ boards that is 5 billion areas."
+brute = '''
+def widest_tank(heights):
+    best = 0
+    for i in range(len(heights)):
+        for j in range(i + 1, len(heights)):
+            best = max(best, (j - i) * min(heights[i], heights[j]))
+    return best
+'''
+time_why = ["Each step moves the shorter board inward by one.", "The two ends start n − 1 apart, so there are n − 1 steps.", "Each step is one area and one comparison: O(1). So O(n)."]
+space_why = ["i, j and best: O(1)."]
+
+[[problem]]
+id = "three-colour-sort"
+title = "Sort Colors"
+former = "Sort three colours"
+level = "Medium"
+leetcode = "sort-colors"
+pattern = "Three-way partition"
+tags = ["arrays", "sorting"]
+learn = ["dutch-flag"]
+story = "The list holds only 0s, 1s and 2s (three colours). Sort it in place in one pass, without a library sort."
+why = "All 0s first, then 1s, then 2s."
+rules = ["1 ≤ len(nums) ≤ 300", "Each value is 0, 1 or 2"]
+sig = "void threeColourSort(int[] nums)"
+tests = [
+  '[[1, 0, 2, 2, 0, 1, 0]] -> [0, 0, 0, 1, 1, 2, 2]',
+  '[[0, 2, 1, 1]] -> [0, 1, 1, 2]',
+  '[[0]] -> [0]',
+  '[[1, 1, 1]] -> [1, 1, 1]',
+  '[[2, 2, 0, 0]] -> [0, 0, 2, 2]',
+  '[[1, 2, 0, 2, 1, 0, 1]] -> [0, 0, 1, 1, 1, 2, 2]',
+]
+hints = ["Counting the three values and rewriting the list takes two passes.", "Keep three regions: 0s at the front, 2s at the back, unknown in the middle.", "Look at the first unknown value: a 0 swaps to the front, a 2 swaps to the back, a 1 stays."]
+natural = "Count the 0s, 1s and 2s, then write them back: correct, but two passes."
+idea = "Dutch national flag: low marks the end of the 0s, high the start of the 2s, mid scans the unknown middle. A swap from the back brings an unknown value, so mid does not move after it."
+steps = ["low = mid = 0, high = n − 1.", "While mid ≤ high: 0 → swap with low, low += 1, mid += 1; 1 → mid += 1; 2 → swap with high, high −= 1.", "Done."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Moving mid forward after swapping with high", "Using mid < high and missing the last value"]
+py = '''
+def three_colour_sort(nums):
+    low = mid = 0
+    high = len(nums) - 1
+    while mid <= high:
+        if nums[mid] == 0:
+            nums[low], nums[mid] = nums[mid], nums[low]
+            low += 1
+            mid += 1
+        elif nums[mid] == 1:
+            mid += 1
+        else:
+            nums[mid], nums[high] = nums[high], nums[mid]
+            high -= 1
+'''
+java = '''
+    public void threeColourSort(int[] nums) {
+        int low = 0, mid = 0, high = nums.length - 1;
+        while (mid <= high) {
+            if (nums[mid] == 0) { int t = nums[low]; nums[low++] = nums[mid]; nums[mid++] = t; }
+            else if (nums[mid] == 1) mid++;
+            else { int t = nums[high]; nums[high--] = nums[mid]; nums[mid] = t; }
+        }
+    }
+'''
+
+[problem.help]
+brute_time = "O(n), two passes"
+limit = "Counting then rewriting is linear too, but it reads the list twice. The one-pass version sorts as it reads, which matters when the data can only be read once."
+brute = '''
+def three_colour_sort(nums):
+    counts = [0, 0, 0]
+    for x in nums:
+        counts[x] += 1
+    i = 0
+    for colour in range(3):
+        for _ in range(counts[colour]):
+            nums[i] = colour
+            i += 1
+'''
+time_why = ["Every step either moves mid right or moves high left.", "mid starts at 0 and high at n − 1, and the loop stops when they cross: at most n steps.", "Each step is one comparison and at most one swap: O(n)."]
+space_why = ["Three indexes, low, mid and high: O(1)."]
+
+[[problem]]
+id = "rain-between-walls"
+title = "Trapping Rain Water"
+former = "Rain between the walls"
+level = "Hard"
+leetcode = "trapping-rain-water"
+pattern = "Two pointers with running maxima"
+tags = ["arrays", "prefix-sum"]
+learn = ["two-pointers", "prefix-sum"]
+lesson = "two-pointers"
+story = "Walls of width 1 stand side by side with the given heights. After heavy rain, how many units of water are trapped between them?"
+why = "Left of the 4-high wall the water rises to 3 (5 units); right of it, to the last wall's height 3 (6 units): 11."
+rules = ["1 ≤ len(heights) ≤ 2 × 10⁴", "0 ≤ heights[i] ≤ 10⁵"]
+sig = "int rainBetweenWalls(int[] heights)"
+tests = [
+  '[[3, 0, 1, 4, 0, 2, 1, 3]] -> 11',
+  '[[5, 2, 1, 4, 3, 6]] -> 10',
+  '[[1]] -> 0',
+  '[[3, 0, 3]] -> 3',
+  '[[1, 2, 3, 4]] -> 0',
+  '[[5, 1, 1, 1, 5]] -> 12',
+  '[[2, 0, 1, 0, 2]] -> 5',
+]
+hints = ["Water above position i is min(tallest wall to its left, tallest to its right) − heights[i].", "Two arrays of left and right maxima give an O(n) answer with O(n) memory.", "With pointers at both ends, the side with the smaller maximum is already decided: its water level is that maximum."]
+natural = "For each position, scan left and right for the tallest walls: O(n²)."
+idea = "Move two pointers inward. Whichever side has the lower running maximum, its level is fixed by that maximum (the other side is at least as tall), so add its water and move it inward."
+steps = ["i = 0, j = n − 1, leftMax = rightMax = 0, water = 0.", "While i < j: if heights[i] < heights[j]: leftMax = max(leftMax, heights[i]); water += leftMax − heights[i]; i += 1. Else do the same on the right.", "Return water."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Using the taller side's maximum (that over-counts)", "Counting water above the end walls"]
+py = '''
+def rain_between_walls(heights):
+    i, j = 0, len(heights) - 1
+    left_max = right_max = water = 0
+    while i < j:
+        if heights[i] < heights[j]:
+            left_max = max(left_max, heights[i])
+            water += left_max - heights[i]
+            i += 1
+        else:
+            right_max = max(right_max, heights[j])
+            water += right_max - heights[j]
+            j -= 1
+    return water
+'''
+java = '''
+    public int rainBetweenWalls(int[] heights) {
+        int i = 0, j = heights.length - 1, leftMax = 0, rightMax = 0, water = 0;
+        while (i < j) {
+            if (heights[i] < heights[j]) {
+                leftMax = Math.max(leftMax, heights[i]);
+                water += leftMax - heights[i++];
+            } else {
+                rightMax = Math.max(rightMax, heights[j]);
+                water += rightMax - heights[j--];
+            }
+        }
+        return water;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "For every position it scans the whole list to the left and to the right for the tallest walls: about n × n reads, about 10⁹ for 3 × 10⁴ bars."
+brute = '''
+def rain_between_walls(heights):
+    water = 0
+    for i in range(len(heights)):
+        left = right = 0
+        for a in range(i + 1):
+            left = max(left, heights[a])
+        for b in range(i, len(heights)):
+            right = max(right, heights[b])
+        water += min(left, right) - heights[i]
+    return water
+'''
+time_why = ["Each step moves i right or j left by one.", "They start n − 1 apart and stop when they meet: n − 1 steps.", "Each step is a comparison, a max and an addition: O(1). So O(n)."]
+space_why = ["Four numbers, i, j, left_max and right_max, plus water: O(1)."]

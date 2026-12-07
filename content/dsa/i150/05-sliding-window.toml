@@ -1,12 +1,18 @@
-# Important 150: Sliding Window.
+# Important 150: Sliding Window. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
 topic = "sliding-window"
 
 [[problem]]
 id = "no-repeat-run"
-title = "Longest run without a repeat"
+title = "Longest Substring Without Repeating Characters"
+former = "Longest run without a repeat"
 level = "Medium"
 leetcode = "longest-substring-without-repeating-characters"
 pattern = "Variable window with last-seen positions"
+tags = ["strings", "hash-maps"]
+learn = ["window-shrink", "hash-table"]
 lesson = "window-shrink"
 story = "Return the length of the longest stretch of the text in which no character appears twice."
 why = "\"etlamp\" is the longest stretch with no repeated letter."
@@ -73,10 +79,13 @@ space_why = ["The dictionary holds at most one entry per different letter: O(siz
 
 [[problem]]
 id = "shortest-to-reach"
-title = "Shortest stretch to reach the goal"
+title = "Minimum Size Subarray Sum"
+former = "Shortest stretch to reach the goal"
 level = "Medium"
 leetcode = "minimum-size-subarray-sum"
 pattern = "Variable window, shrink while valid"
+tags = ["arrays"]
+learn = ["window-shrink"]
 lesson = "window-shrink"
 sim = "window-shrink"
 story = "All amounts are positive. Return the length of the shortest stretch of consecutive amounts whose total is at least the goal, or 0 if no stretch reaches it."
@@ -145,11 +154,87 @@ time_why = ["right moves forward n times in the for loop.", "left also only move
 space_why = ["left, total and best: O(1)."]
 
 [[problem]]
+id = "flip-k-zeros"
+title = "Max Consecutive Ones III"
+former = "Longest run of ones after k flips"
+level = "Medium"
+leetcode = "max-consecutive-ones-iii"
+pattern = "Variable window with a budget"
+tags = ["arrays"]
+learn = ["window-shrink"]
+lesson = "window-shrink"
+story = "The list holds 0s and 1s. You may flip at most k zeros to ones. Return the length of the longest stretch of ones you can get."
+why = "Flip the two zeros at positions 4 and 5: the stretch from 2 to 8 has 7 ones."
+rules = ["1 ≤ len(bits) ≤ 10⁵", "0 ≤ k ≤ len(bits)"]
+sig = "int flipKZeros(int[] bits, int k)"
+tests = [
+  '[[1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1], 2] -> 7',
+  '[[0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1], 3] -> 7',
+  '[[0], 0] -> 0',
+  '[[0], 1] -> 1',
+  '[[1, 1, 1], 0] -> 3',
+  '[[0, 0, 0, 1], 4] -> 4',
+]
+hints = ["A window is fine if it holds at most k zeros.", "Grow the window to the right, counting zeros.", "While it holds more than k zeros, move the left end right."]
+natural = "Try every window and count its zeros: O(n²)."
+idea = "Keep the largest window with at most k zeros. Both ends only move right, so it is linear."
+steps = ["left = zeros = best = 0.", "For each right: if bits[right] == 0, zeros += 1; while zeros > k: if bits[left] == 0, zeros −= 1; left += 1. best = max(best, right − left + 1).", "Return best."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Counting ones instead of zeros", "Forgetting the k = 0 case"]
+py = '''
+def flip_k_zeros(bits, k):
+    left = zeros = best = 0
+    for right, b in enumerate(bits):
+        if b == 0:
+            zeros += 1
+        while zeros > k:
+            if bits[left] == 0:
+                zeros -= 1
+            left += 1
+        best = max(best, right - left + 1)
+    return best
+'''
+java = '''
+    public int flipKZeros(int[] bits, int k) {
+        int left = 0, zeros = 0, best = 0;
+        for (int right = 0; right < bits.length; right++) {
+            if (bits[right] == 0) zeros++;
+            while (zeros > k) if (bits[left++] == 0) zeros--;
+            best = Math.max(best, right - left + 1);
+        }
+        return best;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Every start is extended to the right while it holds at most k zeros. Neighbouring starts recount almost the same zeros, about n²/2 steps."
+brute = '''
+def flip_k_zeros(bits, k):
+    best = 0
+    for start in range(len(bits)):
+        zeros = 0
+        for end in range(start, len(bits)):
+            if bits[end] == 0:
+                zeros += 1
+            if zeros > k:
+                break
+            best = max(best, end - start + 1)
+    return best
+'''
+time_why = ["right moves forward n times.", "left only moves forward too, so the while loop runs at most n times over the whole run.", "n + n = O(n)."]
+space_why = ["left, zeros and best: O(1)."]
+
+[[problem]]
 id = "smallest-cover"
-title = "The smallest covering stretch"
+title = "Minimum Window Substring"
+former = "The smallest covering stretch"
 level = "Hard"
 leetcode = "minimum-window-substring"
 pattern = "Variable window with a missing count"
+tags = ["strings", "hash-maps"]
+learn = ["window-shrink", "freq-count"]
 lesson = "window-shrink"
 story = "Return the shortest stretch of text that contains every character of need, counting repeats (two As in need means the stretch needs two As). If there is none, return an empty string. When two stretches tie, return the one that starts first."
 why = "\"MAP\" and \"AMP\" both hold A, M and P in three letters; \"MAP\" starts first."
@@ -233,102 +318,3 @@ def smallest_cover(text, need):
 '''
 time_why = ["Counting need takes len(need) steps.", "right moves through the text once, and left only moves forward, so each letter enters and leaves the window once.", "O(len(text) + len(need))."]
 space_why = ["want holds at most one count per different letter: O(size of the alphabet)."]
-
-[[problem]]
-id = "all-words-in-a-row"
-title = "All the words, back to back"
-level = "Hard"
-leetcode = "substring-with-concatenation-of-all-words"
-pattern = "Sliding window of word counts"
-lesson = "window-shrink"
-story = "All words in the list have the same length. Find every index in s where a run of text starts that is made of every word of the list exactly once, back to back, in any order. Return the indexes from smallest to largest."
-why = "At index 2, \"catdog\" is \"cat\" + \"dog\"; at index 5, \"dogcat\" is the same two words in the other order."
-rules = ["1 ≤ length of s ≤ 10⁴", "1 ≤ words ≤ 5000, all the same length, 1 to 30 letters", "Words may repeat; a repeated word must appear that many times"]
-sig = "List<Integer> allWordsInRow(String s, String[] words)"
-tests = [
-  '["xxcatdogcatxx", ["cat", "dog"]] -> [2, 5]',
-  '["abab", ["ab", "ab"]] -> [0]',
-  '["aaaaa", ["aa", "aa"]] -> [0, 1]',
-  '["redbluegreen", ["blu", "red"]] -> [0]',
-  '["onetwothreeone", ["one", "two"]] -> [0]',
-  '["xyz", ["abc"]] -> []',
-  '["bbabbabb", ["bb", "ab"]] -> [0, 3]',
-]
-hints = ["Every answer starts at some offset 0 … w − 1 (w = word length) and then moves in jumps of w.", "For one offset, slide a window over whole words, keeping a count of the words inside it.", "When a word is not in the list, empty the window. When a word appears too often, drop words from the left until it fits. When the window holds all the words, record its start."]
-natural = "At every index, cut the next k words and compare their counts with the list's counts: O(n · k · w)."
-idea = "Split the text into w chains of word-sized pieces, one per starting offset. On each chain run a sliding window that keeps exactly the counts allowed, so each piece enters and leaves the window once."
-steps = ["need = counts of words; w = word length; k = number of words.", "For each offset in 0 … w − 1: left = offset, seen = empty counter, size = 0.", "For right in offset, offset + w, …: piece = s[right:right + w]. If piece is not needed: reset seen, size, and left = right + w. Else add it; while seen[piece] > need[piece], drop the leftmost piece. If size == k, record left."]
-time = "O(n · w)"
-space = "O(k · w)"
-mistakes = ["Only trying offset 0, so starts like index 1 or 2 are missed", "Not resetting the window after an unknown word", "Treating the list as a set when a word repeats"]
-py = '''
-from collections import Counter
-
-
-def all_words_in_row(s, words):
-    w, k = len(words[0]), len(words)
-    need = Counter(words)
-    out = []
-    for offset in range(w):
-        left, size, seen = offset, 0, Counter()
-        for right in range(offset, len(s) - w + 1, w):
-            piece = s[right:right + w]
-            if piece not in need:
-                left, size, seen = right + w, 0, Counter()
-                continue
-            seen[piece] += 1
-            size += 1
-            while seen[piece] > need[piece]:
-                seen[s[left:left + w]] -= 1
-                left += w
-                size -= 1
-            if size == k:
-                out.append(left)
-    return sorted(out)
-'''
-java = '''
-    public List<Integer> allWordsInRow(String s, String[] words) {
-        int w = words[0].length(), k = words.length;
-        Map<String, Integer> need = new HashMap<>();
-        for (String x : words) need.merge(x, 1, Integer::sum);
-        List<Integer> out = new ArrayList<>();
-        for (int offset = 0; offset < w; offset++) {
-            int left = offset, size = 0;
-            Map<String, Integer> seen = new HashMap<>();
-            for (int right = offset; right + w <= s.length(); right += w) {
-                String piece = s.substring(right, right + w);
-                if (!need.containsKey(piece)) { left = right + w; size = 0; seen.clear(); continue; }
-                seen.merge(piece, 1, Integer::sum);
-                size++;
-                while (seen.get(piece) > need.get(piece)) {
-                    seen.merge(s.substring(left, left + w), -1, Integer::sum);
-                    left += w;
-                    size--;
-                }
-                if (size == k) out.add(left);
-            }
-        }
-        Collections.sort(out);
-        return out;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n · k · w)"
-limit = "Starting fresh at every index means cutting and counting k words each time, so neighbouring starts redo almost all the same work. The window on each offset chain adds one word and drops words that no longer fit, instead of starting over."
-brute = '''
-from collections import Counter
-
-
-def all_words_in_row(s, words):
-    w, k = len(words[0]), len(words)
-    need = Counter(words)
-    out = []
-    for start in range(len(s) - w * k + 1):
-        pieces = Counter(s[start + i * w:start + (i + 1) * w] for i in range(k))
-        if pieces == need:
-            out.append(start)
-    return out
-'''
-time_why = ["There are w offset chains, and each holds about n / w pieces.", "Each piece is cut (w letters), added once and dropped at most once.", "So all chains together cost about w · (n / w) · w = O(n · w)."]
-space_why = ["need and seen hold at most k distinct words of w letters: O(k · w)."]

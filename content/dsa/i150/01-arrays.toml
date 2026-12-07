@@ -1,14 +1,19 @@
-# Important 150: Arrays and Strings. Fields are described in content/dsa/README.md.
+# Important 150: Arrays. Fields are described in content/dsa/README.md.
 # Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
 # from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
 topic = "arrays"
 
 [[problem]]
 id = "best-trade"
-title = "One good trade"
+title = "Best Time to Buy and Sell Stock"
+former = "One good trade"
 level = "Easy"
 leetcode = "best-time-to-buy-and-sell-stock"
 pattern = "Running minimum"
+tags = ["greedy"]
+learn = ["array-max", "big-o"]
+free = true
 lesson = "array-max"
 story = "You know a stock's price for each day. Buy once and sell once on a later day. Return the largest profit you can make, or 0 if no trade makes money."
 why = "Buy at 2 (day 4) and sell at 9 (day 5): profit 7."
@@ -65,10 +70,14 @@ space_why = ["Only two numbers are kept, lowest and best, whatever n is: O(1)."]
 
 [[problem]]
 id = "majority-vote"
-title = "The majority vote"
+title = "Majority Element"
+former = "The majority vote"
 level = "Easy"
 leetcode = "majority-element"
 pattern = "Boyer–Moore voting"
+tags = ["hash-maps", "counting"]
+learn = ["array-max", "freq-count"]
+free = true
 story = "In a vote, one candidate got more than half of all the ballots. Given the ballots as numbers, return that candidate. Try to use O(1) extra memory."
 why = "8 appears 3 times out of 5, which is more than half."
 rules = ["1 ≤ len(votes) ≤ 5 × 10⁴", "A candidate with more than half the votes always exists"]
@@ -126,152 +135,79 @@ time_why = ["One pass over the n votes.", "Each vote does one comparison and one
 space_why = ["Only candidate and count are kept: O(1), compared with the dictionary's O(n)."]
 
 [[problem]]
-id = "last-word-length"
-title = "How long is the last word?"
+id = "add-one-digit"
+title = "Plus One"
+former = "Add one to the digits"
 level = "Easy"
-leetcode = "length-of-last-word"
-pattern = "Scan from the end"
-lesson = "string-edit"
-story = "A line of text holds words split by spaces. There may be extra spaces at the start, at the end, or between words. Return how many letters the last word has."
-why = "The last word of \"the train leaves at nine\" is \"nine\", which has 4 letters."
-rules = ["1 ≤ length of s ≤ 10⁴", "s holds English letters and spaces", "s has at least one word"]
-sig = "int lastWordLength(String s)"
+leetcode = "plus-one"
+pattern = "Carry from the right"
+tags = ["math"]
+learn = ["array-max"]
+story = "A large number is stored as a list of its digits, most significant first. Add 1 and return the new list of digits."
+why = "129 + 1 = 130: the 9 becomes 0 and the carry turns 2 into 3."
+rules = ["1 ≤ len(digits) ≤ 100", "No leading zeros, except the number 0 itself"]
+sig = "int[] addOneDigit(int[] digits)"
 tests = [
-  '["the train leaves at nine"] -> 4',
-  '["  hold on   "] -> 2',
-  '["z"] -> 1',
-  '["pack  light  "] -> 5',
-  '["one two three   "] -> 5',
-  '["   whitespace"] -> 10',
-  '["a b c d e f"] -> 1',
+  '[[1, 2, 9]] -> [1, 3, 0]',
+  '[[9, 9]] -> [1, 0, 0]',
+  '[[0]] -> [1]',
+  '[[7, 0, 5, 8]] -> [7, 0, 5, 9]',
+  '[[6, 9, 9]] -> [7, 0, 0]',
+  '[[8, 9, 9, 9]] -> [9, 0, 0, 0]',
 ]
-hints = ["The answer only depends on the end of the line.", "Start at the last character and step left past any spaces.", "Then count letters until you meet a space or the start of the line."]
-natural = "Split the line into words and take the length of the last one."
-idea = "Walk backwards: first skip the trailing spaces, then count letters until the next space. Only the tail of the line is read."
-steps = ["i = last index; while s[i] is a space, i -= 1.", "count = 0; while i ≥ 0 and s[i] is a letter: count += 1, i -= 1.", "Return count."]
+hints = ["Start from the last digit.", "A 9 becomes 0 and the carry moves left; any other digit just goes up by 1 and you are done.", "If every digit was 9, the answer is 1 followed by zeros."]
+natural = "Turn the digits into an integer, add 1, and split it again. In Java that overflows for 100 digits."
+idea = "Add with a carry from the right. The carry stops at the first digit that is not 9."
+steps = ["For i from the last index down to 0: if digits[i] < 9, add 1 and return digits.", "Otherwise set digits[i] = 0 and continue.", "If the loop ends, return [1] + digits."]
 time = "O(n)"
-space = "O(1)"
-mistakes = ["Counting the trailing spaces as part of the word", "Returning 0 when the line ends with spaces"]
+space = "O(1), or O(n) when the number grows"
+mistakes = ["Converting to int (overflows in Java)", "Forgetting the all-nines case"]
 py = '''
-def last_word_length(s):
-    i = len(s) - 1
-    while s[i] == " ":
-        i -= 1
-    count = 0
-    while i >= 0 and s[i] != " ":
-        count += 1
-        i -= 1
-    return count
+def add_one_digit(digits):
+    digits = digits[:]
+    for i in range(len(digits) - 1, -1, -1):
+        if digits[i] < 9:
+            digits[i] += 1
+            return digits
+        digits[i] = 0
+    return [1] + digits
 '''
 java = '''
-    public int lastWordLength(String s) {
-        int i = s.length() - 1;
-        while (s.charAt(i) == ' ') i--;
-        int count = 0;
-        while (i >= 0 && s.charAt(i) != ' ') { count++; i--; }
-        return count;
+    public int[] addOneDigit(int[] digits) {
+        int[] d = digits.clone();
+        for (int i = d.length - 1; i >= 0; i--) {
+            if (d[i] < 9) { d[i]++; return d; }
+            d[i] = 0;
+        }
+        int[] out = new int[d.length + 1];
+        out[0] = 1;
+        return out;
     }
 '''
 
 [problem.help]
-brute_time = "O(n) time and O(n) extra space"
-limit = "Splitting builds every word of the line as a new string just to look at the last one. Walking back from the end reads only the trailing spaces and the last word, and stores nothing."
+brute_time = "O(n), but needs big numbers"
+limit = "Python's integers grow as needed, so this works here and runs few lines. In Java a 100-digit number does not fit in a long, so the same idea overflows. Adding with a carry works in any language."
 brute = '''
-def last_word_length(s):
-    words = s.split()
-    return len(words[-1])
+def add_one_digit(digits):
+    value = 0
+    for d in digits:
+        value = value * 10 + d
+    value += 1
+    return [int(c) for c in str(value)]
 '''
-time_why = ["i first moves left over the trailing spaces, then over the letters of the last word.", "Each character is read at most once, and only the tail of the line is read.", "In the worst case that is the whole line: O(n)."]
-space_why = ["Only i and count are kept: O(1)."]
-
-[[problem]]
-id = "find-in-text"
-title = "Where does the word first appear?"
-level = "Easy"
-leetcode = "find-the-index-of-the-first-occurrence-in-a-string"
-pattern = "String matching"
-lesson = "string-match"
-story = "Given a text and a shorter word, return the index where the word first appears inside the text, or −1 if it never does."
-why = "\"bread\" starts at index 7 of \"banana bread\": b-a-n-a-n-a and a space take indexes 0 to 6."
-rules = ["1 ≤ length of text, word ≤ 10⁴", "Both hold lowercase English letters and spaces"]
-sig = "int firstIndexOf(String text, String word)"
-tests = [
-  '["banana bread", "bread"] -> 7',
-  '["mississippi", "ssip"] -> 5',
-  '["abc", "d"] -> -1',
-  '["aaaa", "aaaa"] -> 0',
-  '["ab", "abc"] -> -1',
-  '["xyzxyz", "zx"] -> 2',
-  '["aaab", "aab"] -> 1',
-]
-hints = ["Try lining the word up at every start position.", "When a comparison fails half way, you already know some letters of the text. Can that knowledge be reused?", "Precompute, for each prefix of the word, the longest proper prefix that is also a suffix (the KMP table). On a mismatch, fall back to that length instead of starting over."]
-natural = "Try every start position and compare the word letter by letter: O(n · m) in the worst case."
-idea = "Knuth–Morris–Pratt: a table tells how much of the word still matches after a mismatch, so the text is never read backwards and each letter is handled a constant number of times on average."
-steps = ["Build fall[j]: the length of the longest proper prefix of word[:j + 1] that is also its suffix.", "Walk the text with j = letters of the word matched so far; on a mismatch set j = fall[j − 1] until it fits or j = 0.", "When j reaches len(word), return i − len(word) + 1."]
-time = "O(n + m)"
-space = "O(m)"
-mistakes = ["Restarting from the next text position after a partial match and missing overlaps like \"aab\" inside \"aaab\"", "Off-by-one in the returned start index"]
-py = '''
-def first_index_of(text, word):
-    m = len(word)
-    fall = [0] * m
-    k = 0
-    for j in range(1, m):
-        while k and word[j] != word[k]:
-            k = fall[k - 1]
-        if word[j] == word[k]:
-            k += 1
-        fall[j] = k
-    j = 0
-    for i, ch in enumerate(text):
-        while j and ch != word[j]:
-            j = fall[j - 1]
-        if ch == word[j]:
-            j += 1
-        if j == m:
-            return i - m + 1
-    return -1
-'''
-java = '''
-    public int firstIndexOf(String text, String word) {
-        int m = word.length();
-        int[] fall = new int[m];
-        for (int j = 1, k = 0; j < m; j++) {
-            while (k > 0 && word.charAt(j) != word.charAt(k)) k = fall[k - 1];
-            if (word.charAt(j) == word.charAt(k)) k++;
-            fall[j] = k;
-        }
-        for (int i = 0, j = 0; i < text.length(); i++) {
-            while (j > 0 && text.charAt(i) != word.charAt(j)) j = fall[j - 1];
-            if (text.charAt(i) == word.charAt(j)) j++;
-            if (j == m) return i - m + 1;
-        }
-        return -1;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n · m)"
-limit = "Lining the word up at every start and comparing letter by letter can redo almost the whole word at each start, as with \"aaa…ab\" in a text of a's. The fall-back table means no text letter is compared again after a mismatch."
-brute = '''
-def first_index_of(text, word):
-    for start in range(len(text) - len(word) + 1):
-        k = 0
-        while k < len(word) and text[start + k] == word[k]:
-            k += 1
-        if k == len(word):
-            return start
-    return -1
-'''
-time_why = ["Building the table: k goes up at most m times in total, so its while loop also runs at most m times: O(m).", "Matching: j goes up at most once per text letter, so its fall-backs add at most n steps: O(n).", "Together O(n + m)."]
-space_why = ["The fall table has one number per letter of the word: O(m)."]
+time_why = ["The loop walks from the last digit and stops at the first digit below 9.", "In the worst case (all 9s) it visits all n digits.", "Each visit is O(1), so O(n)."]
+space_why = ["The copy of the digits is the answer, n or n + 1 long.", "Besides it, only the index i: O(1) extra."]
 
 [[problem]]
 id = "rotate-right"
-title = "Rotate the playlist"
+title = "Rotate Array"
+former = "Rotate the playlist"
 level = "Medium"
 leetcode = "rotate-array"
 pattern = "Reversal trick"
+tags = ["two-pointers"]
+learn = ["array-edit", "two-pointers"]
 story = "A playlist is stored in a list. Rotate it k places to the right in place: the last k songs move to the front, in order. Use O(1) extra memory."
 why = "Rotating by 2 brings 50 and 60 to the front."
 rules = ["1 ≤ len(nums) ≤ 10⁵", "0 ≤ k ≤ 10⁵ (k can be bigger than the list)"]
@@ -337,198 +273,14 @@ time_why = ["Reversing the whole list swaps n/2 pairs.", "Reversing the first k 
 space_why = ["Swaps happen inside the list; rev keeps two indexes: O(1)."]
 
 [[problem]]
-id = "product-of-others"
-title = "Product of the others"
-level = "Medium"
-leetcode = "product-of-array-except-self"
-pattern = "Prefix and suffix products"
-lesson = "prefix-sum"
-story = "For each position i, return the product of every number except nums[i]. Do it in O(n) time without using division."
-why = "For position 0: 5 × 3 × 4 = 60. For position 1: 2 × 3 × 4 = 24."
-rules = ["2 ≤ len(nums) ≤ 10⁵", "-30 ≤ nums[i] ≤ 30", "Every answer fits in a 32-bit integer"]
-sig = "int[] productOfOthers(int[] nums)"
-tests = [
-  '[[2, 5, 3, 4]] -> [60, 24, 40, 30]',
-  '[[3, -2, 0, 4, -1]] -> [0, 0, 24, 0, 0]',
-  '[[2, 3]] -> [3, 2]',
-  '[[0, 0, 5]] -> [0, 0, 0]',
-  '[[1, 1, 1, 1]] -> [1, 1, 1, 1]',
-  '[[-2, 5, -1, 3]] -> [-15, 6, -30, 10]',
-]
-hints = ["The answer at i is (product of everything left of i) × (product of everything right of i).", "One left-to-right pass can store the left products.", "A right-to-left pass can multiply in the right products with a single running number."]
-natural = "For each i, multiply all the other numbers: O(n²). Dividing the total product by nums[i] fails when a value is 0."
-idea = "Split each answer into a left product and a right product. Fill the left products in one pass, then sweep from the right with a running product."
-steps = ["out[i] = product of nums[0..i − 1] (left pass, starting from 1).", "right = 1; for i from n − 1 down to 0: out[i] *= right, then right *= nums[i].", "Return out."]
-time = "O(n)"
-space = "O(1) besides the answer"
-mistakes = ["Using division (breaks on zeros)", "Multiplying by nums[i] before using the running product"]
-py = '''
-def product_of_others(nums):
-    n = len(nums)
-    out = [1] * n
-    for i in range(1, n):
-        out[i] = out[i - 1] * nums[i - 1]
-    right = 1
-    for i in range(n - 1, -1, -1):
-        out[i] *= right
-        right *= nums[i]
-    return out
-'''
-java = '''
-    public int[] productOfOthers(int[] nums) {
-        int n = nums.length;
-        int[] out = new int[n];
-        out[0] = 1;
-        for (int i = 1; i < n; i++) out[i] = out[i - 1] * nums[i - 1];
-        int right = 1;
-        for (int i = n - 1; i >= 0; i--) {
-            out[i] *= right;
-            right *= nums[i];
-        }
-        return out;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n²)"
-limit = "For each of the n positions it multiplies the other n − 1 numbers, so n(n − 1) multiplications. For 10⁵ numbers that is 10¹⁰ steps. Dividing the total by nums[i] would be faster but breaks when a number is 0."
-brute = '''
-def product_of_others(nums):
-    n = len(nums)
-    out = []
-    for i in range(n):
-        prod = 1
-        for j in range(n):
-            if j != i:
-                prod *= nums[j]
-        out.append(prod)
-    return out
-'''
-time_why = ["The first loop fills the product of everything to the left of i: n − 1 steps.", "The second loop multiplies in the product of everything to the right: n steps.", "Two passes of O(1) work each: O(n)."]
-space_why = ["The answer list is n long, but the problem asks for it.", "Besides the answer there is one number, right: O(1) extra."]
-
-[[problem]]
-id = "pick-a-member"
-title = "A set that can pick at random"
-level = "Medium"
-leetcode = "insert-delete-getrandom-o1"
-kind = "design"
-cmp = "pick"
-pattern = "Array plus index map"
-lesson = "hash-table"
-story = "Build a set of whole numbers with three operations, each O(1) on average. add(val) puts val in and returns true, or returns false if it was already there. drop(val) takes val out and returns true, or false if it was not there. pickAny() returns one of the current members, each with the same chance; it is only called when the set is not empty."
-why = "After adding 8 and 3 and dropping 8, the only member is 3, so pickAny() must return 3."
-rules = ["−2³¹ ≤ val ≤ 2³¹ − 1", "Up to 2 × 10⁵ calls", "pickAny() is only called on a non-empty set"]
-cls = "RandomPickSet"
-methods = ["RandomPickSet()", "boolean add(int val)", "boolean drop(int val)", "int pickAny()"]
-tests = [
-  '[["RandomPickSet", "add", "add", "drop", "pickAny", "add", "add"], [[], [8], [3], [8], [], [3], [8]]] -> [null, true, true, true, 3, false, true]',
-  '[["RandomPickSet", "add", "add", "add", "pickAny"], [[], [5], [9], [-4], []]] -> [null, true, true, true, {"any": [5, 9, -4]}]',
-  '[["RandomPickSet", "drop", "add", "drop", "drop"], [[], [1], [1], [1], [1]]] -> [null, false, true, true, false]',
-  '[["RandomPickSet", "add", "add", "add", "drop", "pickAny", "drop", "pickAny"], [[], [10], [20], [30], [10], [], [30], []]] -> [null, true, true, true, true, {"any": [20, 30]}, true, 20]',
-  '[["RandomPickSet", "add", "drop", "add", "pickAny"], [[], [7], [7], [6], []]] -> [null, true, true, true, 6]',
-  '[["RandomPickSet", "add", "add", "drop", "add", "pickAny"], [[], [0], [-1], [0], [2], []]] -> [null, true, true, true, true, {"any": [-1, 2]}]',
-]
-hints = ["A list picks a random item in O(1), but removing from its middle is slow. A hash set removes fast but cannot pick by position.", "Keep both: a list of members and a map from member to its index in the list.", "To drop a member, move the last item into its place, update that item's index, then pop the end."]
-natural = "Keep a plain list: adding checks membership by scanning, and dropping searches and shifts, both O(n)."
-idea = "Store members in a list and their positions in a dictionary. Dropping swaps the member with the last item and pops, so the list never has holes and every operation is O(1)."
-steps = ["add: if val is in pos return False; pos[val] = len(items); items.append(val).", "drop: i = pos[val]; last = items[-1]; items[i] = last; pos[last] = i; items.pop(); del pos[val].", "pickAny: return items[random index]."]
-time = "O(1) average per call"
-space = "O(n)"
-mistakes = ["Forgetting to update the moved item's index before popping", "Dropping when val is the last item and then writing its index back"]
-py = '''
-import random
-
-
-class RandomPickSet:
-    def __init__(self):
-        self.items = []
-        self.pos = {}
-
-    def add(self, val):
-        if val in self.pos:
-            return False
-        self.pos[val] = len(self.items)
-        self.items.append(val)
-        return True
-
-    def drop(self, val):
-        if val not in self.pos:
-            return False
-        i = self.pos.pop(val)
-        last = self.items.pop()
-        if i < len(self.items):
-            self.items[i] = last
-            self.pos[last] = i
-        return True
-
-    def pick_any(self):
-        return self.items[random.randrange(len(self.items))]
-'''
-java = '''
-class RandomPickSet {
-    private final List<Integer> items = new ArrayList<>();
-    private final Map<Integer, Integer> pos = new HashMap<>();
-    private final Random rng = new Random();
-
-    public boolean add(int val) {
-        if (pos.containsKey(val)) return false;
-        pos.put(val, items.size());
-        items.add(val);
-        return true;
-    }
-
-    public boolean drop(int val) {
-        Integer i = pos.remove(val);
-        if (i == null) return false;
-        int last = items.remove(items.size() - 1);
-        if (i < items.size()) { items.set(i, last); pos.put(last, i); }
-        return true;
-    }
-
-    public int pickAny() {
-        return items.get(rng.nextInt(items.size()));
-    }
-}
-'''
-
-[problem.help]
-brute_time = "O(n) per add and drop"
-limit = "With a plain list, add must scan the list to see if val is already in, and drop must find val and shift every later item left. The index map finds val at once, and swapping with the last item means nothing shifts."
-brute = '''
-import random
-
-
-class RandomPickSet:
-    def __init__(self):
-        self.items = []
-
-    def add(self, val):
-        for x in self.items:
-            if x == val:
-                return False
-        self.items.append(val)
-        return True
-
-    def drop(self, val):
-        for i in range(len(self.items)):
-            if self.items[i] == val:
-                del self.items[i]
-                return True
-        return False
-
-    def pick_any(self):
-        return self.items[random.randrange(len(self.items))]
-'''
-time_why = ["Looking up, adding and removing a dictionary key are O(1) on average.", "Appending to and popping from the end of a list are O(1); writing one slot is O(1).", "random.randrange and reading one slot are O(1). So every call is O(1) on average."]
-space_why = ["Each member is stored once in the list and once in the dictionary: O(n)."]
-
-[[problem]]
 id = "best-stretch"
-title = "The best stretch"
+title = "Maximum Subarray"
+former = "The best stretch"
 level = "Medium"
 leetcode = "maximum-subarray"
 pattern = "Kadane's algorithm"
+tags = ["dp"]
+learn = ["kadane"]
 lesson = "kadane"
 sim = "kadane"
 story = "A shop records each day's profit or loss. Find the stretch of consecutive days (at least one day) with the largest total, and return that total."
@@ -588,10 +340,13 @@ space_why = ["Only cur and best are kept: O(1)."]
 
 [[problem]]
 id = "best-ring-stretch"
-title = "The best stretch on a ring"
+title = "Maximum Sum Circular Subarray"
+former = "The best stretch on a ring"
 level = "Medium"
 leetcode = "maximum-sum-circular-subarray"
 pattern = "Kadane, twice"
+tags = ["dp"]
+learn = ["kadane"]
 lesson = "kadane"
 story = "Numbers sit in a ring: after the last one comes the first again. Pick a non-empty stretch of neighbours, using each position at most once, and return the largest possible sum."
 why = "In [4, −7, 2, 3] the stretch 2, 3, 4 wraps from the end back to the start and sums to 9; no straight stretch beats it."
@@ -658,856 +413,3 @@ def best_ring_stretch(nums):
 '''
 time_why = ["One loop over the n numbers.", "Each step does a few additions and comparisons.", "So O(n)."]
 space_why = ["Five running numbers: O(1)."]
-
-[[problem]]
-id = "merge-into"
-size = "m + n"
-title = "Merge into the bigger list"
-level = "Easy"
-leetcode = "merge-sorted-array"
-pattern = "Two pointers from the back"
-lesson = "merge-sort"
-story = "a holds m sorted numbers followed by n empty slots (zeros). b holds n sorted numbers. Merge b into a so that a holds all m + n numbers in sorted order. Change a in place."
-why = "Filling from the back: 8, 7, 5, 4, 2, 1."
-rules = ["0 ≤ m, n ≤ 200", "len(a) = m + n, len(b) = n"]
-sig = "void mergeInto(int[] a, int m, int[] b, int n)"
-tests = [
-  '[[2, 4, 7, 0, 0, 0], 3, [1, 5, 8], 3] -> [1, 2, 4, 5, 7, 8]',
-  '[[3], 1, [], 0] -> [3]',
-  '[[0], 0, [6], 1] -> [6]',
-  '[[4, 5, 6, 0, 0, 0], 3, [1, 2, 3], 3] -> [1, 2, 3, 4, 5, 6]',
-  '[[1, 3, 5, 0, 0], 3, [2, 4], 2] -> [1, 2, 3, 4, 5]',
-  '[[2, 2, 0, 0], 2, [2, 2], 2] -> [2, 2, 2, 2]',
-]
-hints = ["Filling from the front would overwrite values of a you have not used yet.", "The empty slots are at the back, so fill from the back.", "Compare the last unused values of a and b and write the larger one at the last free slot."]
-natural = "Copy everything into a new list, sort it, and copy back: O((m + n) log(m + n)) and extra memory."
-idea = "Merge from the largest end. The write position is always at or after both read positions, so nothing unread is overwritten."
-steps = ["i = m − 1, j = n − 1, w = m + n − 1.", "While j ≥ 0: if i ≥ 0 and a[i] > b[j], a[w] = a[i], i −= 1; else a[w] = b[j], j −= 1. Then w −= 1.", "When b is used up, the rest of a is already in place."]
-time = "O(m + n)"
-space = "O(1)"
-mistakes = ["Merging from the front and overwriting a", "Stopping when a runs out instead of when b does"]
-py = '''
-def merge_into(a, m, b, n):
-    i, j, w = m - 1, n - 1, m + n - 1
-    while j >= 0:
-        if i >= 0 and a[i] > b[j]:
-            a[w] = a[i]
-            i -= 1
-        else:
-            a[w] = b[j]
-            j -= 1
-        w -= 1
-'''
-java = '''
-    public void mergeInto(int[] a, int m, int[] b, int n) {
-        int i = m - 1, j = n - 1, w = m + n - 1;
-        while (j >= 0) {
-            if (i >= 0 && a[i] > b[j]) a[w--] = a[i--];
-            else a[w--] = b[j--];
-        }
-    }
-'''
-
-[problem.help]
-brute_time = "O((m + n) log(m + n))"
-limit = "Sorting throws away what we already know: both halves are sorted. It costs a log factor more than one pass and builds a new list of m + n numbers in memory."
-brute = '''
-def merge_into(a, m, b, n):
-    merged = a[:m] + b[:n]
-    merged.sort()
-    for i in range(m + n):
-        a[i] = merged[i]
-'''
-time_why = ["Every step writes one number into its final place, from the back.", "There are m + n places and each write is O(1).", "So O(m + n)."]
-space_why = ["The numbers are written straight into a; only i, j and w are extra: O(1)."]
-
-[[problem]]
-id = "common-start"
-title = "The shared beginning"
-level = "Easy"
-leetcode = "longest-common-prefix"
-pattern = "Vertical scan"
-story = "Return the longest text that every word in the list starts with. If they share nothing, return an empty string."
-why = "All three words start with \"str\"; the fourth letters (e, e, o) are not all the same."
-rules = ["1 ≤ len(words) ≤ 200", "0 ≤ len(words[i]) ≤ 200", "Lowercase letters only"]
-sig = "String commonStart(String[] words)"
-tests = [
-  '[["stream", "street", "strong"]] -> "str"',
-  '[["kite", "lamp", "kettle"]] -> ""',
-  '[["alone"]] -> "alone"',
-  '[["", "abc"]] -> ""',
-  '[["same", "same", "same"]] -> "same"',
-  '[["prefix", "pre", "prepare"]] -> "pre"',
-]
-hints = ["The answer can be no longer than the shortest word.", "Check position 0 in every word, then position 1, and so on.", "Stop at the first position where a word ends or a letter differs."]
-natural = "Try every prefix of the first word, longest first, and check it against all words: O(L² · n) for word length L."
-idea = "Scan column by column: the shared beginning grows by one letter each time every word agrees on the next letter."
-steps = ["For i from 0 to len(words[0]) − 1: let c = words[0][i].", "If any word is too short or has a different letter at i, return words[0][:i].", "If the loop finishes, the whole first word is shared."]
-time = "O(total letters)"
-space = "O(1) besides the answer"
-mistakes = ["Reading past the end of a shorter word", "Comparing only the first two words"]
-py = '''
-def common_start(words):
-    first = words[0]
-    for i, c in enumerate(first):
-        for w in words[1:]:
-            if i >= len(w) or w[i] != c:
-                return first[:i]
-    return first
-'''
-java = '''
-    public String commonStart(String[] words) {
-        String first = words[0];
-        for (int i = 0; i < first.length(); i++) {
-            char c = first.charAt(i);
-            for (String w : words)
-                if (i >= w.length() || w.charAt(i) != c) return first.substring(0, i);
-        }
-        return first;
-    }
-'''
-
-[problem.help]
-brute_time = "O(L² · n)"
-limit = "It tries prefixes of the first word from the longest down, and checks each one against every word. With n words of length L that is up to L prefixes × n words × L letters per comparison."
-brute = '''
-def common_start(words):
-    first = words[0]
-    for size in range(len(first), -1, -1):
-        prefix = first[:size]
-        if all(w.startswith(prefix) for w in words):
-            return prefix
-    return ""
-'''
-time_why = ["Column by column, each letter of each word is compared at most once with the first word's letter.", "The scan stops at the first mismatch, so it reads at most the total number of letters.", "So O(total letters)."]
-space_why = ["Only the index i and the letter c are kept: O(1). The slice returned is the answer itself."]
-
-[[problem]]
-id = "clean-palindrome"
-title = "A palindrome once cleaned"
-level = "Easy"
-leetcode = "valid-palindrome"
-pattern = "Two pointers from both ends"
-lesson = "two-pointers"
-story = "Ignore every character that is not a letter or a digit, and ignore upper and lower case. Does the text read the same forwards and backwards?"
-why = "Cleaned, it is \"steponnopets\", which reads the same both ways."
-rules = ["1 ≤ len(text) ≤ 2 × 10⁵", "Printable ASCII characters"]
-sig = "boolean cleanPalindrome(String text)"
-tests = [
-  '["Step on no pets!"] -> true',
-  '["Coding is fun"] -> false',
-  '["  .,  "] -> true',
-  '["ab_a"] -> true',
-  '["9z"] -> false',
-  '["No lemon, no melon"] -> true',
-  '["Madam, I’m Adam"] -> true',
-]
-hints = ["Building a cleaned copy and reversing it works, but needs O(n) memory.", "Put one pointer at each end of the text.", "Skip characters that are not letters or digits, then compare the two characters in lower case."]
-natural = "Build the cleaned, lowercased text and compare it with its reverse: O(n) time and O(n) extra memory."
-idea = "Compare from both ends inward, skipping what does not count. No copy is needed."
-steps = ["i = 0, j = n − 1.", "Move i right and j left past characters that are not letters or digits.", "If the lowercase characters differ, return false; otherwise step both inward. Return true when they meet."]
-time = "O(n)"
-space = "O(1)"
-mistakes = ["Forgetting digits count", "Not checking i < j while skipping, and running past each other"]
-py = '''
-def clean_palindrome(text):
-    i, j = 0, len(text) - 1
-    while i < j:
-        if not text[i].isalnum():
-            i += 1
-        elif not text[j].isalnum():
-            j -= 1
-        elif text[i].lower() != text[j].lower():
-            return False
-        else:
-            i += 1
-            j -= 1
-    return True
-'''
-java = '''
-    public boolean cleanPalindrome(String text) {
-        int i = 0, j = text.length() - 1;
-        while (i < j) {
-            char a = text.charAt(i), b = text.charAt(j);
-            if (!Character.isLetterOrDigit(a)) i++;
-            else if (!Character.isLetterOrDigit(b)) j--;
-            else if (Character.toLowerCase(a) != Character.toLowerCase(b)) return false;
-            else { i++; j--; }
-        }
-        return true;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n) time, O(n) memory"
-limit = "The time is fine, but it builds a cleaned copy and a reversed copy of the text, so memory grows with n. Two pointers can skip the punctuation where it stands."
-brute = '''
-def clean_palindrome(text):
-    cleaned = ""
-    for ch in text:
-        if ch.isalnum():
-            cleaned += ch.lower()
-    return cleaned == cleaned[::-1]
-'''
-time_why = ["Each step moves i right or j left, or both.", "They start n − 1 apart and stop when they meet, so there are at most n steps.", "Each step is one or two O(1) checks: O(n)."]
-space_why = ["Only two indexes, i and j: O(1)."]
-
-[[problem]]
-id = "reverse-words"
-title = "Words in reverse order"
-level = "Medium"
-leetcode = "reverse-words-in-a-string"
-pattern = "Split and join"
-story = "Return the words of the sentence in reverse order, separated by single spaces. The input may have extra spaces at the start, the end, or between words."
-why = "The words are \"sunrise\", \"over\", \"the\", \"hills\"; reversed and joined with single spaces."
-rules = ["1 ≤ len(s) ≤ 10⁴", "At least one word"]
-sig = "String reverseWords(String s)"
-tests = [
-  '["sunrise over the hills"] -> "hills the over sunrise"',
-  '["   quiet   morning "] -> "morning quiet"',
-  '["fast  cars   go"] -> "go cars fast"',
-  '["single"] -> "single"',
-  '["  x  "] -> "x"',
-  '["one two"] -> "two one"',
-]
-hints = ["First find the words; extra spaces are not words.", "split() with no argument drops every run of spaces.", "Reverse the list of words and join them with one space."]
-natural = "Walk the sentence backwards collecting characters, then fix up the spaces by hand. It works but is easy to get wrong."
-idea = "Splitting on runs of whitespace gives exactly the words. Reverse that list and join with single spaces."
-steps = ["words = s.split().", "Reverse words.", "Return ' '.join(words)."]
-time = "O(n)"
-space = "O(n)"
-mistakes = ["split(' ') keeps empty strings between double spaces", "Reversing the characters instead of the words"]
-py = '''
-def reverse_words(s):
-    return " ".join(reversed(s.split()))
-'''
-java = '''
-    public String reverseWords(String s) {
-        String[] words = s.trim().split("\\s+");
-        StringBuilder sb = new StringBuilder();
-        for (int i = words.length - 1; i >= 0; i--) {
-            sb.append(words[i]);
-            if (i > 0) sb.append(' ');
-        }
-        return sb.toString();
-    }
-'''
-
-[problem.help]
-brute_time = "O(n)"
-limit = "Done by hand, walking backwards letter by letter, it is still linear, but every space case (leading, trailing, repeated) needs its own code. That is where bugs hide."
-brute = '''
-def reverse_words(s):
-    words, word = [], ""
-    for i in range(len(s) - 1, -1, -1):
-        if s[i] == " ":
-            if word:
-                words.append(word)
-                word = ""
-        else:
-            word = s[i] + word
-    if word:
-        words.append(word)
-    return " ".join(words)
-'''
-time_why = ["split reads the n characters once.", "reversed walks the list of words once, and join writes each character once.", "O(n) + O(n) + O(n) = O(n)."]
-space_why = ["The list of words holds every letter once: O(n).", "The answer is another n characters."]
-
-[[problem]]
-id = "roman-to-number"
-title = "Read a Roman numeral"
-level = "Easy"
-leetcode = "roman-to-integer"
-pattern = "Look ahead one symbol"
-story = "Convert a Roman numeral to a number. I = 1, V = 5, X = 10, L = 50, C = 100, D = 500, M = 1000. A smaller symbol before a larger one is subtracted (IV = 4, XC = 90)."
-why = "M + M + X + X + V + I = 2026. No smaller symbol comes before a larger one, so nothing is subtracted."
-rules = ["1 ≤ len(s) ≤ 15", "s is a valid numeral from 1 to 3999"]
-sig = "int romanToNumber(String s)"
-tests = [
-  '["MMXXVI"] -> 2026',
-  '["CDXLIV"] -> 444',
-  '["VII"] -> 7',
-  '["IV"] -> 4',
-  '["IX"] -> 9',
-  '["MMMCMXCIX"] -> 3999',
-  '["XLII"] -> 42',
-]
-hints = ["Usually you just add each symbol's value.", "A symbol is subtracted exactly when the next symbol is larger.", "Compare each symbol with the one after it."]
-natural = "List every two-letter case (IV, IX, XL, …) and handle each by hand. It works but is long."
-idea = "Add each value, except subtract it when the following symbol is bigger. One comparison per symbol covers every case."
-steps = ["Map each symbol to its value.", "For each i: if s[i + 1] exists and is bigger, subtract value(s[i]); otherwise add it.", "Return the total."]
-time = "O(n)"
-space = "O(1)"
-mistakes = ["Reading past the last symbol", "Subtracting when the next symbol is equal"]
-py = '''
-def roman_to_number(s):
-    v = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
-    total = 0
-    for i, c in enumerate(s):
-        if i + 1 < len(s) and v[s[i + 1]] > v[c]:
-            total -= v[c]
-        else:
-            total += v[c]
-    return total
-'''
-java = '''
-    public int romanToNumber(String s) {
-        int total = 0;
-        for (int i = 0; i < s.length(); i++) {
-            int cur = val(s.charAt(i));
-            if (i + 1 < s.length() && val(s.charAt(i + 1)) > cur) total -= cur;
-            else total += cur;
-        }
-        return total;
-    }
-
-    private int val(char c) {
-        switch (c) {
-            case 'I': return 1; case 'V': return 5; case 'X': return 10; case 'L': return 50;
-            case 'C': return 100; case 'D': return 500; default: return 1000;
-        }
-    }
-'''
-
-[problem.help]
-brute_time = "O(n)"
-limit = "Listing the six two-letter cases by hand is as fast, but it is longer and easy to get wrong. The rule \"a smaller value before a larger one is subtracted\" covers all six at once."
-brute = '''
-def roman_to_number(s):
-    single = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
-    pairs = {"IV": 4, "IX": 9, "XL": 40, "XC": 90, "CD": 400, "CM": 900}
-    total, i = 0, 0
-    while i < len(s):
-        if s[i:i + 2] in pairs:
-            total += pairs[s[i:i + 2]]
-            i += 2
-        else:
-            total += single[s[i]]
-            i += 1
-    return total
-'''
-time_why = ["One pass over the n letters.", "Each letter does one dictionary lookup and one comparison with the next letter: O(1).", "n × O(1) = O(n)."]
-space_why = ["The table always has 7 entries and total is one number: O(1)."]
-
-[[problem]]
-id = "number-to-roman"
-title = "Write a Roman numeral"
-level = "Medium"
-leetcode = "integer-to-roman"
-pattern = "Greedy with a value table"
-story = "Write a number from 1 to 3999 as a Roman numeral, using the subtractive forms IV, IX, XL, XC, CD and CM where they apply."
-why = "2468 = 2000 (MM) + 400 (CD) + 60 (LX) + 8 (VIII)."
-rules = ["1 ≤ n ≤ 3999"]
-sig = "String numberToRoman(int n)"
-tests = [
-  '[2468] -> "MMCDLXVIII"',
-  '[76] -> "LXXVI"',
-  '[8] -> "VIII"',
-  '[14] -> "XIV"',
-  '[3999] -> "MMMCMXCIX"',
-  '[40] -> "XL"',
-  '[444] -> "CDXLIV"',
-]
-hints = ["Treat the subtractive forms (900, 400, 90, 40, 9, 4) as symbols of their own.", "Then always take the biggest symbol that still fits.", "Keep a table of the 13 values from 1000 down to 1."]
-natural = "Handle thousands, hundreds, tens and units separately with a case for each digit 0–9: correct but repetitive."
-idea = "With the subtractive pairs added to the table, the greedy choice (largest value that fits) is always right."
-steps = ["Table: 1000 M, 900 CM, 500 D, 400 CD, 100 C, 90 XC, 50 L, 40 XL, 10 X, 9 IX, 5 V, 4 IV, 1 I.", "For each (value, symbol): while n ≥ value, append symbol and subtract value.", "Return the text."]
-time = "O(1) (at most about 15 symbols)"
-space = "O(1)"
-mistakes = ["Leaving out the subtractive pairs, giving IIII for 4", "Table out of order"]
-py = '''
-def number_to_roman(n):
-    table = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
-             (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
-    out = []
-    for value, sym in table:
-        while n >= value:
-            out.append(sym)
-            n -= value
-    return "".join(out)
-'''
-java = '''
-    public String numberToRoman(int n) {
-        int[] vals = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
-        String[] syms = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < vals.length; i++)
-            while (n >= vals[i]) { sb.append(syms[i]); n -= vals[i]; }
-        return sb.toString();
-    }
-'''
-
-[problem.help]
-brute_time = "O(1)"
-limit = "One table per place value (thousands, hundreds, tens, units) with ten entries each is correct, but it is 40 hand-written strings where 13 symbol values would do."
-brute = '''
-def number_to_roman(n):
-    thousands = ["", "M", "MM", "MMM"]
-    hundreds = ["", "C", "CC", "CCC", "CD", "D", "DC", "DCC", "DCCC", "CM"]
-    tens = ["", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC"]
-    units = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
-    return thousands[n // 1000] + hundreds[n // 100 % 10] + tens[n // 10 % 10] + units[n % 10]
-'''
-time_why = ["The table has 13 entries, so the outer loop runs 13 times.", "n is at most 3999, so at most 15 symbols are written in total (MMMDCCCLXXXVIII).", "The work has a fixed upper bound: O(1)."]
-space_why = ["The table is fixed and the answer is at most 15 letters: O(1)."]
-
-[[problem]]
-id = "zigzag-rows"
-title = "Zigzag rows"
-level = "Medium"
-leetcode = "zigzag-conversion"
-pattern = "Simulate the walk"
-story = "Write the text down and up across a number of rows in a zigzag (row 0, 1, …, last, then back up), then read the rows from top to bottom. Return what you read."
-why = "With 3 rows: row 0 gets L N R, row 1 gets E R I G O M, row 2 gets A N O."
-rules = ["1 ≤ len(text) ≤ 1000", "1 ≤ rows ≤ 1000"]
-sig = "String zigzagRows(String text, int rows)"
-tests = [
-  '["LEARNINGROOM", 3] -> "LNRERIGOMANO"',
-  '["SIMULATIONS", 4] -> "STIAIMLOSUN"',
-  '["A", 1] -> "A"',
-  '["AB", 1] -> "AB"',
-  '["ABCDE", 2] -> "ACEBD"',
-  '["ABC", 5] -> "ABC"',
-]
-hints = ["Keep one growing text per row.", "Walk the letters, moving the row down by 1 until the last row, then up by 1 until row 0.", "With 1 row, the answer is the text itself."]
-natural = "Draw the zigzag in a 2-D grid and then read the grid row by row: correct, but the grid is mostly empty."
-idea = "Only the order within each row matters. Append each letter to its row while a direction flag bounces between the top and bottom rows."
-steps = ["If rows == 1, return text.", "row = 0, step = 1; for each letter append to rows[row]; if row is 0 step = 1, if row is the last step = −1; row += step.", "Join the rows."]
-time = "O(n)"
-space = "O(n)"
-mistakes = ["Not handling rows = 1 (the direction flips every step and goes out of range)", "Flipping direction after moving instead of at the edges"]
-py = '''
-def zigzag_rows(text, rows):
-    if rows == 1:
-        return text
-    lines = [[] for _ in range(rows)]
-    row, step = 0, 1
-    for ch in text:
-        lines[row].append(ch)
-        if row == 0:
-            step = 1
-        elif row == rows - 1:
-            step = -1
-        row += step
-    return "".join("".join(line) for line in lines)
-'''
-java = '''
-    public String zigzagRows(String text, int rows) {
-        if (rows == 1) return text;
-        StringBuilder[] lines = new StringBuilder[rows];
-        for (int i = 0; i < rows; i++) lines[i] = new StringBuilder();
-        int row = 0, step = 1;
-        for (char ch : text.toCharArray()) {
-            lines[row].append(ch);
-            if (row == 0) step = 1;
-            else if (row == rows - 1) step = -1;
-            row += step;
-        }
-        StringBuilder sb = new StringBuilder();
-        for (StringBuilder l : lines) sb.append(l);
-        return sb.toString();
-    }
-'''
-
-[problem.help]
-brute_time = "O(n · rows)"
-limit = "The grid has rows lines and about n columns, so it stores and scans rows × n cells while only n of them hold a letter."
-brute = '''
-def zigzag_rows(text, rows):
-    if rows == 1:
-        return text
-    grid = [[""] * len(text) for _ in range(rows)]
-    row, col, down = 0, 0, True
-    for ch in text:
-        grid[row][col] = ch
-        if down:
-            if row == rows - 1:
-                down = False
-                row -= 1
-                col += 1
-            else:
-                row += 1
-        else:
-            if row == 0:
-                down = True
-                row += 1
-            else:
-                row -= 1
-                col += 1
-    return "".join(c for line in grid for c in line)
-'''
-time_why = ["Each of the n letters is appended to one row once: O(n).", "Joining the rows reads each letter once more: O(n).", "O(n) + O(n) = O(n)."]
-space_why = ["The rows together hold the n letters once: O(n), plus the answer string."]
-
-[[problem]]
-id = "even-lines"
-title = "Spread words evenly across lines"
-level = "Hard"
-leetcode = "text-justification"
-pattern = "Greedy line filling"
-lesson = "string-edit"
-story = "Lay out words in lines of exactly width characters. Put as many words on each line as fit with one space between them. Then stretch every line except the last to the full width by adding spaces between words, as evenly as possible; when the spaces do not split evenly, the gaps on the left get one more. A line with a single word, and the last line, are left aligned: words separated by one space, padded with spaces on the right."
-why = "\"every good plan\" fills the first line: 5 + 4 + 4 letters and 2 gaps. 13 letters leave 3 spaces for 2 gaps, so the left gap gets 2 and the right gap 1."
-rules = ["1 ≤ words ≤ 300", "1 ≤ length of each word ≤ width ≤ 100", "Words hold letters and punctuation, no spaces"]
-sig = "List<String> justifyLines(String[] words, int width)"
-tests = [
-  '[["every", "good", "plan", "needs", "a", "quiet", "start"], 16] -> ["every  good plan", "needs   a  quiet", "start           "]',
-  '[["hi"], 5] -> ["hi   "]',
-  '[["one", "two", "three"], 5] -> ["one  ", "two  ", "three"]',
-  '[["a", "b", "c", "d", "e"], 3] -> ["a b", "c d", "e  "]',
-  '[["stretch", "me", "out", "please"], 20] -> ["stretch    me    out", "please              "]',
-  '[["long", "words", "make", "short", "lines", "today."], 11] -> ["long  words", "make  short", "lines      ", "today.     "]',
-]
-hints = ["Decide which words go on a line first: keep adding while letters + one space per gap still fit.", "For a full line, spaces = width − letters. Divide them by the number of gaps; the remainder tells how many left gaps get one extra.", "Treat the last line and one-word lines separately: join with single spaces and pad on the right."]
-natural = "Try every way of filling lines and keep a valid one: far more work than needed, because the rule already says to fill each line greedily."
-idea = "Greedy: take as many words as fit on the current line, then lay that line out. Spaces are shared with divmod: each gap gets q spaces and the first r gaps get one more."
-steps = ["i = 0. While words remain: take words i..j − 1, the most that fit with single spaces.", "If j is the end or there is one word: join with one space and pad right.", "Else gaps = j − i − 1; q, r = divmod(width − letters, gaps); gap k gets q + (1 if k < r)."]
-time = "O(total letters)"
-space = "O(total letters) for the output"
-mistakes = ["Stretching the last line", "Giving the extra spaces to the right-hand gaps instead of the left", "Dividing by zero gaps on a one-word line"]
-py = '''
-def justify_lines(words, width):
-    lines, i = [], 0
-    while i < len(words):
-        j, letters = i, 0
-        while j < len(words) and letters + len(words[j]) + (j - i) <= width:
-            letters += len(words[j])
-            j += 1
-        gaps = j - i - 1
-        if j == len(words) or gaps == 0:
-            line = " ".join(words[i:j])
-            lines.append(line + " " * (width - len(line)))
-        else:
-            q, r = divmod(width - letters, gaps)
-            line = ""
-            for k in range(i, j - 1):
-                line += words[k] + " " * (q + (1 if k - i < r else 0))
-            lines.append(line + words[j - 1])
-        i = j
-    return lines
-'''
-java = '''
-    public List<String> justifyLines(String[] words, int width) {
-        List<String> lines = new ArrayList<>();
-        int i = 0;
-        while (i < words.length) {
-            int j = i, letters = 0;
-            while (j < words.length && letters + words[j].length() + (j - i) <= width) { letters += words[j].length(); j++; }
-            int gaps = j - i - 1;
-            StringBuilder sb = new StringBuilder();
-            if (j == words.length || gaps == 0) {
-                for (int k = i; k < j; k++) { if (k > i) sb.append(' '); sb.append(words[k]); }
-                while (sb.length() < width) sb.append(' ');
-            } else {
-                int q = (width - letters) / gaps, r = (width - letters) % gaps;
-                for (int k = i; k < j - 1; k++) {
-                    sb.append(words[k]);
-                    for (int s = 0; s < q + (k - i < r ? 1 : 0); s++) sb.append(' ');
-                }
-                sb.append(words[j - 1]);
-            }
-            lines.add(sb.toString());
-            i = j;
-        }
-        return lines;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n · width) per line"
-limit = "Adding the spaces one at a time, always to the leftmost of the gaps that have the fewest, gives the same lines but costs a pass over the gaps for every single space. divmod hands out all the spaces of a line at once."
-brute = '''
-def justify_lines(words, width):
-    lines, i = [], 0
-    while i < len(words):
-        j, letters = i, 0
-        while j < len(words) and letters + len(words[j]) + (j - i) <= width:
-            letters += len(words[j])
-            j += 1
-        if j == len(words) or j - i == 1:
-            line = " ".join(words[i:j])
-            lines.append(line + " " * (width - len(line)))
-        else:
-            gaps = [0] * (j - i - 1)
-            for _ in range(width - letters):
-                k = gaps.index(min(gaps))
-                gaps[k] += 1
-            line = ""
-            for k in range(i, j - 1):
-                line += words[k] + " " * gaps[k - i]
-            lines.append(line + words[j - 1])
-        i = j
-    return lines
-'''
-time_why = ["Each word is checked once when its line is filled, and once more when the line is written.", "Each output line has width characters, and the number of lines is at most the number of words.", "So the work is proportional to the letters and spaces produced: O(total letters + lines · width)."]
-space_why = ["Only the output lines are stored, plus a few counters: O(output)."]
-
-[[problem]]
-id = "impact-score"
-title = "Impact score"
-level = "Medium"
-leetcode = "h-index"
-pattern = "Sort then scan"
-story = "A researcher's impact score is the largest h such that at least h of their papers have h or more citations each. Given the citation counts, return the score."
-why = "Sorted high to low: 9, 7, 4, 2, 1, 0. Three papers have at least 3 citations, but not four with at least 4."
-rules = ["1 ≤ len(citations) ≤ 5000", "0 ≤ citations[i] ≤ 1000"]
-sig = "int impactScore(int[] citations)"
-tests = [
-  '[[4, 0, 7, 2, 9, 1]] -> 3',
-  '[[2, 0, 2]] -> 2',
-  '[[0]] -> 0',
-  '[[100]] -> 1',
-  '[[0, 0, 0]] -> 0',
-  '[[4, 4, 4, 4]] -> 4',
-  '[[10, 8, 5, 4, 3]] -> 4',
-]
-hints = ["Sort the counts from high to low.", "The paper at position i (counting from 1) is the i-th most cited.", "h is the last position i where that paper still has at least i citations."]
-natural = "Try every h from n down to 0 and count papers with at least h citations: O(n²)."
-idea = "After sorting high to low, the condition 'paper i has at least i citations' is true for a prefix and then false. The length of that prefix is h."
-steps = ["Sort descending.", "h = 0; for i, c in enumerate(sorted, start=1): if c ≥ i, h = i, else stop.", "Return h."]
-time = "O(n log n) (O(n) with counting)"
-space = "O(1) besides sorting"
-mistakes = ["Sorting ascending and mixing up the positions", "Off-by-one: positions count from 1"]
-py = '''
-def impact_score(citations):
-    h = 0
-    for i, c in enumerate(sorted(citations, reverse=True), start=1):
-        if c >= i:
-            h = i
-        else:
-            break
-    return h
-'''
-java = '''
-    public int impactScore(int[] citations) {
-        int[] c = citations.clone();
-        Arrays.sort(c);
-        int h = 0, n = c.length;
-        for (int i = 1; i <= n; i++) {
-            if (c[n - i] >= i) h = i;
-            else break;
-        }
-        return h;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n²)"
-limit = "For each candidate h from n down to 0 it counts the papers with at least h citations, reading all n papers each time: up to (n + 1) × n checks."
-brute = '''
-def impact_score(citations):
-    n = len(citations)
-    for h in range(n, -1, -1):
-        count = 0
-        for c in citations:
-            if c >= h:
-                count += 1
-        if count >= h:
-            return h
-    return 0
-'''
-time_why = ["Sorting n numbers takes O(n log n).", "The scan after it reads at most n numbers once: O(n).", "O(n log n) + O(n) = O(n log n)."]
-space_why = ["sorted makes a copy of n numbers in Python (sorting in place would avoid it); besides that only h and i: O(1) extra besides sorting."]
-
-[[problem]]
-id = "rain-between-walls"
-title = "Rain between the walls"
-level = "Hard"
-leetcode = "trapping-rain-water"
-pattern = "Two pointers with running maxima"
-lesson = "two-pointers"
-story = "Walls of width 1 stand side by side with the given heights. After heavy rain, how many units of water are trapped between them?"
-why = "Left of the 4-high wall the water rises to 3 (5 units); right of it, to the last wall's height 3 (6 units): 11."
-rules = ["1 ≤ len(heights) ≤ 2 × 10⁴", "0 ≤ heights[i] ≤ 10⁵"]
-sig = "int rainBetweenWalls(int[] heights)"
-tests = [
-  '[[3, 0, 1, 4, 0, 2, 1, 3]] -> 11',
-  '[[5, 2, 1, 4, 3, 6]] -> 10',
-  '[[1]] -> 0',
-  '[[3, 0, 3]] -> 3',
-  '[[1, 2, 3, 4]] -> 0',
-  '[[5, 1, 1, 1, 5]] -> 12',
-  '[[2, 0, 1, 0, 2]] -> 5',
-]
-hints = ["Water above position i is min(tallest wall to its left, tallest to its right) − heights[i].", "Two arrays of left and right maxima give an O(n) answer with O(n) memory.", "With pointers at both ends, the side with the smaller maximum is already decided: its water level is that maximum."]
-natural = "For each position, scan left and right for the tallest walls: O(n²)."
-idea = "Move two pointers inward. Whichever side has the lower running maximum, its level is fixed by that maximum (the other side is at least as tall), so add its water and move it inward."
-steps = ["i = 0, j = n − 1, leftMax = rightMax = 0, water = 0.", "While i < j: if heights[i] < heights[j]: leftMax = max(leftMax, heights[i]); water += leftMax − heights[i]; i += 1. Else do the same on the right.", "Return water."]
-time = "O(n)"
-space = "O(1)"
-mistakes = ["Using the taller side's maximum (that over-counts)", "Counting water above the end walls"]
-py = '''
-def rain_between_walls(heights):
-    i, j = 0, len(heights) - 1
-    left_max = right_max = water = 0
-    while i < j:
-        if heights[i] < heights[j]:
-            left_max = max(left_max, heights[i])
-            water += left_max - heights[i]
-            i += 1
-        else:
-            right_max = max(right_max, heights[j])
-            water += right_max - heights[j]
-            j -= 1
-    return water
-'''
-java = '''
-    public int rainBetweenWalls(int[] heights) {
-        int i = 0, j = heights.length - 1, leftMax = 0, rightMax = 0, water = 0;
-        while (i < j) {
-            if (heights[i] < heights[j]) {
-                leftMax = Math.max(leftMax, heights[i]);
-                water += leftMax - heights[i++];
-            } else {
-                rightMax = Math.max(rightMax, heights[j]);
-                water += rightMax - heights[j--];
-            }
-        }
-        return water;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n²)"
-limit = "For every position it scans the whole list to the left and to the right for the tallest walls: about n × n reads, about 10⁹ for 3 × 10⁴ bars."
-brute = '''
-def rain_between_walls(heights):
-    water = 0
-    for i in range(len(heights)):
-        left = right = 0
-        for a in range(i + 1):
-            left = max(left, heights[a])
-        for b in range(i, len(heights)):
-            right = max(right, heights[b])
-        water += min(left, right) - heights[i]
-    return water
-'''
-time_why = ["Each step moves i right or j left by one.", "They start n − 1 apart and stop when they meet: n − 1 steps.", "Each step is a comparison, a max and an addition: O(1). So O(n)."]
-space_why = ["Four numbers, i, j, left_max and right_max, plus water: O(1)."]
-
-[[problem]]
-id = "add-one-digit"
-title = "Add one to the digits"
-level = "Easy"
-leetcode = "plus-one"
-pattern = "Carry from the right"
-story = "A large number is stored as a list of its digits, most significant first. Add 1 and return the new list of digits."
-why = "129 + 1 = 130: the 9 becomes 0 and the carry turns 2 into 3."
-rules = ["1 ≤ len(digits) ≤ 100", "No leading zeros, except the number 0 itself"]
-sig = "int[] addOneDigit(int[] digits)"
-tests = [
-  '[[1, 2, 9]] -> [1, 3, 0]',
-  '[[9, 9]] -> [1, 0, 0]',
-  '[[0]] -> [1]',
-  '[[7, 0, 5, 8]] -> [7, 0, 5, 9]',
-  '[[6, 9, 9]] -> [7, 0, 0]',
-  '[[8, 9, 9, 9]] -> [9, 0, 0, 0]',
-]
-hints = ["Start from the last digit.", "A 9 becomes 0 and the carry moves left; any other digit just goes up by 1 and you are done.", "If every digit was 9, the answer is 1 followed by zeros."]
-natural = "Turn the digits into an integer, add 1, and split it again. In Java that overflows for 100 digits."
-idea = "Add with a carry from the right. The carry stops at the first digit that is not 9."
-steps = ["For i from the last index down to 0: if digits[i] < 9, add 1 and return digits.", "Otherwise set digits[i] = 0 and continue.", "If the loop ends, return [1] + digits."]
-time = "O(n)"
-space = "O(1), or O(n) when the number grows"
-mistakes = ["Converting to int (overflows in Java)", "Forgetting the all-nines case"]
-py = '''
-def add_one_digit(digits):
-    digits = digits[:]
-    for i in range(len(digits) - 1, -1, -1):
-        if digits[i] < 9:
-            digits[i] += 1
-            return digits
-        digits[i] = 0
-    return [1] + digits
-'''
-java = '''
-    public int[] addOneDigit(int[] digits) {
-        int[] d = digits.clone();
-        for (int i = d.length - 1; i >= 0; i--) {
-            if (d[i] < 9) { d[i]++; return d; }
-            d[i] = 0;
-        }
-        int[] out = new int[d.length + 1];
-        out[0] = 1;
-        return out;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n), but needs big numbers"
-limit = "Python's integers grow as needed, so this works here and runs few lines. In Java a 100-digit number does not fit in a long, so the same idea overflows. Adding with a carry works in any language."
-brute = '''
-def add_one_digit(digits):
-    value = 0
-    for d in digits:
-        value = value * 10 + d
-    value += 1
-    return [int(c) for c in str(value)]
-'''
-time_why = ["The loop walks from the last digit and stops at the first digit below 9.", "In the worst case (all 9s) it visits all n digits.", "Each visit is O(1), so O(n)."]
-space_why = ["The copy of the digits is the answer, n or n + 1 long.", "Besides it, only the index i: O(1) extra."]
-
-[[problem]]
-id = "add-binary"
-title = "Add two binary numbers"
-level = "Easy"
-leetcode = "add-binary"
-pattern = "Carry from the right"
-story = "Two binary numbers are given as texts of 0s and 1s. Return their sum as a binary text, without converting the whole texts to integers."
-why = "101 (5) + 11 (3) = 1000 (8)."
-rules = ["1 ≤ len(a), len(b) ≤ 10⁴", "No leading zeros except \"0\" itself"]
-sig = "String addBinary(String a, String b)"
-tests = [
-  '["101", "11"] -> "1000"',
-  '["1101", "1001"] -> "10110"',
-  '["0", "0"] -> "0"',
-  '["1", "0"] -> "1"',
-  '["1111", "1111"] -> "11110"',
-  '["100", "110010"] -> "110110"',
-]
-hints = ["Add from the right, like adding by hand.", "At each position, the digit is (bitA + bitB + carry) % 2 and the new carry is that sum // 2.", "Keep going while either text has digits left or there is a carry."]
-natural = "Convert both to integers and add. In Java a 10⁴-digit binary number does not fit in a long."
-idea = "Column addition with a carry, from the last character of each text."
-steps = ["i, j = last indexes, carry = 0.", "While i ≥ 0 or j ≥ 0 or carry: total = carry + the digits at i and j if present; append total % 2; carry = total // 2; move i and j left.", "Reverse the appended digits."]
-time = "O(max(len(a), len(b)))"
-space = "O(max(len(a), len(b)))"
-mistakes = ["Forgetting the final carry", "Building the answer in the wrong order"]
-py = '''
-def add_binary(a, b):
-    i, j, carry, out = len(a) - 1, len(b) - 1, 0, []
-    while i >= 0 or j >= 0 or carry:
-        total = carry
-        if i >= 0:
-            total += int(a[i])
-            i -= 1
-        if j >= 0:
-            total += int(b[j])
-            j -= 1
-        out.append(str(total % 2))
-        carry = total // 2
-    return "".join(reversed(out))
-'''
-java = '''
-    public String addBinary(String a, String b) {
-        StringBuilder sb = new StringBuilder();
-        int i = a.length() - 1, j = b.length() - 1, carry = 0;
-        while (i >= 0 || j >= 0 || carry > 0) {
-            int total = carry;
-            if (i >= 0) total += a.charAt(i--) - '0';
-            if (j >= 0) total += b.charAt(j--) - '0';
-            sb.append(total % 2);
-            carry = total / 2;
-        }
-        return sb.reverse().toString();
-    }
-'''
-
-[problem.help]
-brute_time = "O(n), but needs big numbers"
-limit = "Python's integers grow as needed, so this is short and runs few lines here: the real work happens inside Python. In Java a 10⁴-bit number does not fit in a long. Adding bit by bit with a carry works in any language."
-brute = '''
-def add_binary(a, b):
-    return bin(int(a, 2) + int(b, 2))[2:]
-'''
-time_why = ["Each loop step reads one bit of a and one of b from the right.", "There are max(len(a), len(b)) steps, plus one if a carry is left.", "Each step is O(1), so O(max(len(a), len(b)))."]
-space_why = ["The out list holds one bit per step, which is the answer: O(max(len(a), len(b)))."]

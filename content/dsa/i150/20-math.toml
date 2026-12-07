@@ -1,0 +1,199 @@
+# Important 150: Math. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
+topic = "math"
+
+[[problem]]
+id = "number-palindrome"
+title = "Palindrome Number"
+former = "Does the number read the same backwards?"
+level = "Easy"
+leetcode = "palindrome-number"
+pattern = "Reverse half the digits"
+tags = []
+learn = ["mod-arith"]
+lesson = "mod-arith"
+story = "Return true if the whole number x reads the same from left to right as from right to left, without turning it into a string."
+why = "4884 reversed is 4884. Reversing only the last two digits gives 48, which equals the first half, 48."
+rules = ["−2³¹ ≤ x ≤ 2³¹ − 1"]
+sig = "boolean readsSameBackwards(int x)"
+tests = [
+  '[4884] -> true',
+  '[-77] -> false',
+  '[0] -> true',
+  '[50] -> false',
+  '[12321] -> true',
+  '[1000021] -> false',
+  '[2147447412] -> true',
+]
+hints = ["Negative numbers start with '-', so they never qualify. Numbers ending in 0 (except 0 itself) cannot either.", "Build the reverse of the number's back half with % 10 and // 10.", "Stop when the reversed half is at least as big as what is left. For an odd count of digits, drop the middle digit with // 10 before comparing."]
+natural = "Reverse the whole number digit by digit and compare: fine, but reversing all of it can overflow a 32-bit int in Java."
+idea = "Reverse only the back half of the digits. When the reversed part catches up with the remaining front, the two halves can be compared, with no overflow."
+steps = ["If x < 0, or x % 10 == 0 and x != 0: return False.", "back = 0; while x > back: back = back · 10 + x % 10; x //= 10.", "Return x == back or x == back // 10."]
+time = "O(log₁₀ x)"
+space = "O(1)"
+mistakes = ["Calling numbers ending in 0 palindromes", "Overflow when reversing the whole number in Java"]
+py = '''
+def reads_same_backwards(x):
+    if x < 0 or (x % 10 == 0 and x != 0):
+        return False
+    back = 0
+    while x > back:
+        back = back * 10 + x % 10
+        x //= 10
+    return x == back or x == back // 10
+'''
+java = '''
+    public boolean readsSameBackwards(int x) {
+        if (x < 0 || (x % 10 == 0 && x != 0)) return false;
+        int back = 0;
+        while (x > back) { back = back * 10 + x % 10; x /= 10; }
+        return x == back || x == back / 10;
+    }
+'''
+
+[problem.help]
+brute_time = "O(d) time and O(d) extra memory for d digits"
+limit = "Copying all the digits into a list and comparing its two ends works, but stores every digit. Reversing only the back half of the number needs two numbers and stops half way."
+brute = '''
+def reads_same_backwards(x):
+    if x < 0:
+        return False
+    digits = []
+    while x:
+        digits.append(x % 10)
+        x //= 10
+    for i in range(len(digits) // 2):
+        if digits[i] != digits[len(digits) - 1 - i]:
+            return False
+    return True
+'''
+time_why = ["Each round moves one digit from x to back.", "The loop stops half way through the d digits.", "So O(d) = O(log₁₀ x)."]
+space_why = ["x and back: O(1)."]
+
+[[problem]]
+id = "missing-ticket"
+title = "Missing Number"
+former = "The missing ticket"
+level = "Easy"
+leetcode = "missing-number"
+pattern = "Expected sum (or XOR)"
+tags = ["bits", "arrays"]
+learn = ["xor-unique"]
+story = "Tickets 0 to n were printed, all different, and one is missing. Given the n tickets that are left, in any order, return the missing number."
+why = "0, 1, 2 and 4 are here; 3 is missing."
+rules = ["1 ≤ n ≤ 10⁴"]
+sig = "int missingTicket(int[] tickets)"
+tests = [
+  '[[4, 2, 0, 1]] -> 3',
+  '[[1, 2]] -> 0',
+  '[[1]] -> 0',
+  '[[5, 7, 0, 3, 1, 6, 2]] -> 4',
+  '[[0]] -> 1',
+]
+hints = ["Sorting works in O(n log n).", "You know what 0 + 1 + … + n should add up to.", "The missing number is that total minus the sum you have."]
+natural = "Sort and look for the first gap: O(n log n)."
+idea = "The full set has sum n(n + 1)/2; the gap between that and the actual sum is the missing ticket."
+steps = ["n = len(tickets).", "Return n * (n + 1) // 2 − sum(tickets)."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Forgetting that n itself can be missing", "Using n − 1 for the top ticket"]
+py = '''
+def missing_ticket(tickets):
+    n = len(tickets)
+    return n * (n + 1) // 2 - sum(tickets)
+'''
+java = '''
+    public int missingTicket(int[] tickets) {
+        int n = tickets.length, sum = 0;
+        for (int t : tickets) sum += t;
+        return n * (n + 1) / 2 - sum;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Sorting finds the gap, but costs n log n. The tickets 0..n should add up to n(n + 1)/2, and the difference from the real sum is the missing one."
+brute = '''
+def missing_ticket(tickets):
+    ordered = sorted(tickets)
+    for i in range(len(ordered)):
+        if ordered[i] != i:
+            return i
+    return len(ordered)
+'''
+time_why = ["sum reads the n tickets once.", "The formula n(n + 1)/2 is one multiplication: O(1).", "So O(n)."]
+space_why = ["No list is built: O(1)."]
+
+[[problem]]
+id = "quick-power"
+title = "Pow(x, n)"
+former = "Quick power"
+level = "Medium"
+leetcode = "powx-n"
+pattern = "Fast exponentiation by squaring"
+tags = ["recursion", "divide-conquer"]
+learn = ["factorial", "bit-shift"]
+lesson = "binary-search"
+story = "Compute x raised to the power n, where n may be negative or very large, in O(log |n|) multiplications."
+why = "3⁵ = 243."
+rules = ["−100 < x < 100", "−2³¹ ≤ n ≤ 2³¹ − 1", "The answer is between −10⁴ and 10⁴"]
+sig = "double quickPower(double x, int n)"
+cmp = "float"
+tests = [
+  '[3.0, 5] -> 243.0',
+  '[1.5, 3] -> 3.375',
+  '[4.0, -2] -> 0.0625',
+  '[5.0, 0] -> 1.0',
+  '[1.0, -2147483648] -> 1.0',
+  '[-2.0, 3] -> -8.0',
+]
+hints = ["Multiplying x by itself n times is too slow for n near 2³¹.", "x^n = (x²)^(n/2), with one extra x when n is odd.", "For negative n, use 1/x and −n (careful: −n can overflow a 32-bit int in Java)."]
+natural = "Multiply x by itself |n| times: O(n)."
+idea = "Each bit of n decides whether the current square of x is in the product, so there are only about 31 squarings."
+steps = ["If n < 0: x, n = 1/x, −n.", "result = 1. While n: if n & 1: result *= x; x *= x; n >>= 1.", "Return result."]
+time = "O(log |n|)"
+space = "O(1)"
+mistakes = ["−n overflowing in Java when n = −2³¹ (use a long)", "Recursion without halving"]
+py = '''
+def quick_power(x, n):
+    if n < 0:
+        x, n = 1 / x, -n
+    result = 1.0
+    while n:
+        if n & 1:
+            result *= x
+        x *= x
+        n >>= 1
+    return result
+'''
+java = '''
+    public double quickPower(double x, int n) {
+        long e = n;
+        if (e < 0) { x = 1 / x; e = -e; }
+        double result = 1.0;
+        while (e > 0) {
+            if ((e & 1) == 1) result *= x;
+            x *= x;
+            e >>= 1;
+        }
+        return result;
+    }
+'''
+
+[problem.help]
+brute_time = "O(|n|)"
+limit = "Multiplying x by itself |n| times needs over 2 billion steps when n = −2³¹. Squaring x halves n at each step, so 31 steps are enough. Test 5 uses n = −2³¹, so the brute force is stopped there."
+slow = [4]
+brute = '''
+def quick_power(x, n):
+    if n < 0:
+        x, n = 1 / x, -n
+    result = 1.0
+    for _ in range(n):
+        result *= x
+    return result
+'''
+time_why = ["Each step shifts n right by one bit.", "|n| has about log₂ |n| bits, so that many steps.", "Each step is at most two multiplications: O(log |n|)."]
+space_why = ["result, x and n: O(1)."]

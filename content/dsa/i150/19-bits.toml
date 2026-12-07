@@ -1,0 +1,314 @@
+# Important 150: Bit Manipulation. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
+topic = "bits"
+
+[[problem]]
+id = "the-loner"
+title = "Single Number"
+former = "The loner"
+level = "Easy"
+leetcode = "single-number"
+pattern = "XOR cancels pairs"
+tags = ["arrays"]
+learn = ["xor-unique", "bit-xor"]
+lesson = "has-dup"
+story = "Every value in the list appears exactly twice, except one that appears once. Return that one, using O(1) extra space."
+why = "The two 6s cancel out and 3 is left."
+rules = ["1 ≤ len(nums) ≤ 3 × 10⁴", "len(nums) is odd"]
+sig = "int theLoner(int[] nums)"
+tests = [
+  '[[6, 3, 6]] -> 3',
+  '[[8, 2, 5, 2, 8]] -> 5',
+  '[[9]] -> 9',
+  '[[-3, 7, 7]] -> -3',
+  '[[0, 5, 5]] -> 0',
+]
+hints = ["A set finds it but uses O(n) space.", "x ^ x = 0 and x ^ 0 = x, in any order.", "XOR all the values together."]
+natural = "Count each value in a dictionary: O(n) space."
+idea = "XOR is its own inverse and order does not matter, so every pair cancels and only the loner survives."
+steps = ["acc = 0.", "For x: acc ^= x.", "Return acc."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Sorting first (O(n log n))", "Using + and − instead of XOR"]
+py = '''
+def the_loner(nums):
+    acc = 0
+    for x in nums:
+        acc ^= x
+    return acc
+'''
+java = '''
+    public int theLoner(int[] nums) {
+        int acc = 0;
+        for (int x : nums) acc ^= x;
+        return acc;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n) time, O(n) memory"
+limit = "Counting each value in a dictionary is fast, but stores up to n/2 + 1 counts. x ^ x = 0, so XOR-ing everything cancels every pair and leaves the loner with one number of memory."
+brute = '''
+def the_loner(nums):
+    count = {}
+    for x in nums:
+        count[x] = count.get(x, 0) + 1
+    for x, c in count.items():
+        if c == 1:
+            return x
+'''
+time_why = ["One pass over the n numbers.", "Each is one XOR: O(1).", "So O(n)."]
+space_why = ["One number, acc: O(1)."]
+
+[[problem]]
+id = "ones-in-binary"
+title = "Number of 1 Bits"
+former = "How many 1 bits?"
+level = "Easy"
+leetcode = "number-of-1-bits"
+pattern = "Clear the lowest 1 bit"
+tags = []
+learn = ["count-bits"]
+lesson = "count-bits"
+story = "Return how many 1s there are when the whole number n is written in binary."
+why = "44 is 101100 in binary, which has three 1s."
+rules = ["0 ≤ n ≤ 2³¹ − 1"]
+sig = "int onesInBinary(int n)"
+size = "32"
+tests = [
+  '[44] -> 3',
+  '[0] -> 0',
+  '[1] -> 1',
+  '[2147483647] -> 31',
+  '[1024] -> 1',
+  '[255] -> 8',
+]
+hints = ["Checking the last bit and shifting right takes one step per bit.", "n & (n − 1) clears the lowest 1 bit of n.", "Count how many times you can do that before n becomes 0."]
+natural = "Check all 32 bits one by one with n >> i & 1."
+idea = "Brian Kernighan's trick: n & (n − 1) removes exactly one 1 bit, so the loop runs once per 1 bit, not once per bit."
+steps = ["count = 0.", "While n: n &= n − 1; count += 1.", "Return count."]
+time = "O(number of 1 bits)"
+space = "O(1)"
+mistakes = ["Looping for ever on negative numbers with an arithmetic shift (not a problem here, since n ≥ 0)", "Using n & 1 but forgetting to shift"]
+py = '''
+def ones_in_binary(n):
+    count = 0
+    while n:
+        n &= n - 1
+        count += 1
+    return count
+'''
+java = '''
+    public int onesInBinary(int n) {
+        int count = 0;
+        while (n != 0) { n &= n - 1; count++; }
+        return count;
+    }
+'''
+
+[problem.help]
+brute_time = "O(32)"
+limit = "Testing every one of the 32 bit positions spends a step on every 0 bit too. Clearing the lowest 1 bit each time skips the zeros, so 1024 takes one step instead of 32."
+brute = '''
+def ones_in_binary(n):
+    count = 0
+    for i in range(32):
+        if n >> i & 1:
+            count += 1
+    return count
+'''
+time_why = ["Each round clears one 1 bit.", "So the loop runs once per 1 bit: at most 31 times here.", "O(number of 1 bits)."]
+space_why = ["count and n: O(1)."]
+
+[[problem]]
+id = "mirror-the-bits"
+title = "Reverse Bits"
+former = "Mirror the 32 bits"
+level = "Easy"
+leetcode = "reverse-bits"
+pattern = "Shift out, shift in"
+tags = []
+learn = ["bit-shift"]
+lesson = "bit-shift"
+story = "n is a whole number from 0 to 2³² − 1, written with exactly 32 bits (leading zeros included). Reverse the order of those 32 bits and return the number they make."
+why = "6 is 000…0110 in 32 bits. Reversed it is 0110 000…0, which is 2²⁹ + 2³⁰ = 1610612736."
+rules = ["0 ≤ n ≤ 2³² − 1"]
+sig = "long mirrorBits(long n)"
+size = "32"
+tests = [
+  '[6] -> 1610612736',
+  '[0] -> 0',
+  '[1] -> 2147483648',
+  '[4294967295] -> 4294967295',
+  '[2147483648] -> 1',
+  '[305419896] -> 510274632',
+]
+hints = ["Take bits off the right end of n one at a time: n & 1, then shift n right.", "Put each one on the right end of the answer, after shifting the answer left.", "Do this exactly 32 times, even when n becomes 0, so the leading zeros end up at the back."]
+natural = "Write n as a 32-character binary string, reverse the string and read it back as a number."
+idea = "32 rounds: answer = (answer << 1) | (n & 1); n >>= 1. The last bit of n becomes the first bit of the answer."
+steps = ["out = 0.", "Repeat 32 times: out = (out << 1) | (n & 1); n >>= 1.", "Return out."]
+time = "O(32) = O(1)"
+space = "O(1)"
+mistakes = ["Stopping when n reaches 0, which drops the leading zeros", "Using a signed 32-bit int in Java, where the top bit makes the number negative"]
+py = '''
+def mirror_bits(n):
+    out = 0
+    for _ in range(32):
+        out = (out << 1) | (n & 1)
+        n >>= 1
+    return out
+'''
+java = '''
+    public long mirrorBits(long n) {
+        long out = 0;
+        for (int i = 0; i < 32; i++) { out = (out << 1) | (n & 1); n >>= 1; }
+        return out;
+    }
+'''
+
+[problem.help]
+brute_time = "O(32), with a string of 32 characters"
+limit = "Turning the number into text and back works, but builds and reverses a 32-character string. Shifting bits directly does the same with two numbers."
+brute = '''
+def mirror_bits(n):
+    bits = ""
+    for i in range(32):
+        bits = bits + str(n >> (31 - i) & 1)
+    out = 0
+    for ch in reversed(bits):
+        out = out * 2 + int(ch)
+    return out
+'''
+time_why = ["The loop always runs 32 times.", "Each round is two shifts, an AND and an OR.", "So a fixed 32 steps: O(1)."]
+space_why = ["out and n: O(1)."]
+
+[[problem]]
+id = "count-the-ones"
+title = "Counting Bits"
+former = "Count the ones"
+level = "Easy"
+leetcode = "counting-bits"
+pattern = "DP on bits: i >> 1"
+tags = ["dp"]
+learn = ["count-bits"]
+story = "For every number i from 0 to n, count the 1 bits in its binary form. Return the counts as a list of length n + 1."
+why = "0 → 0, 1 → 1, 10 → 1, 11 → 2, 100 → 1, 101 → 2, 110 → 2."
+rules = ["0 ≤ n ≤ 10⁵"]
+sig = "int[] countTheOnes(int n)"
+tests = [
+  '[6] -> [0, 1, 1, 2, 1, 2, 2]',
+  '[0] -> [0]',
+  '[3] -> [0, 1, 1, 2]',
+  '[8] -> [0, 1, 1, 2, 1, 2, 2, 3, 1]',
+  '[16] -> [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1]',
+]
+hints = ["Counting bits one number at a time costs O(log n) each.", "i >> 1 is i without its last bit, and it is smaller than i.", "ones[i] = ones[i >> 1] + (i & 1)."]
+natural = "Count the bits of each number separately: O(n log n)."
+idea = "Every number's count is a smaller number's count plus its last bit, so the table fills in one pass."
+steps = ["ones = [0] * (n + 1).", "For i in 1..n: ones[i] = ones[i >> 1] + (i & 1).", "Return ones."]
+time = "O(n)"
+space = "O(n) for the answer"
+mistakes = ["Returning n counts instead of n + 1", "Using bin(i).count in a loop (fine, but O(n log n))"]
+py = '''
+def count_the_ones(n):
+    ones = [0] * (n + 1)
+    for i in range(1, n + 1):
+        ones[i] = ones[i >> 1] + (i & 1)
+    return ones
+'''
+java = '''
+    public int[] countTheOnes(int n) {
+        int[] ones = new int[n + 1];
+        for (int i = 1; i <= n; i++) ones[i] = ones[i >> 1] + (i & 1);
+        return ones;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n log n)"
+limit = "Counting the bits of each number on its own takes about log₂ i steps for number i. Every number's count is already known from i >> 1, which has the same bits but the last one."
+brute = '''
+def count_the_ones(n):
+    out = []
+    for i in range(n + 1):
+        x, c = i, 0
+        while x:
+            c += x & 1
+            x >>= 1
+        out.append(c)
+    return out
+'''
+time_why = ["The loop runs n times.", "Each step reads one earlier answer and adds one bit: O(1).", "So O(n)."]
+space_why = ["The ones list is the answer, n + 1 numbers; nothing else is kept."]
+
+[[problem]]
+id = "the-one-not-in-three"
+title = "Single Number II"
+former = "The one that is not in a three"
+level = "Medium"
+leetcode = "single-number-ii"
+pattern = "Count each bit modulo 3"
+tags = ["arrays"]
+learn = ["bitmask", "xor-unique"]
+lesson = "bitmask"
+story = "In nums, the numbers come in threes, except a single number that shows up once. Return that number, in O(n) time and O(1) extra memory."
+why = "7 appears three times and 2 appears three times; −4 appears once."
+rules = ["1 ≤ n ≤ 3 × 10⁴", "−2³¹ ≤ nums[i] ≤ 2³¹ − 1"]
+sig = "int notInThree(int[] nums)"
+tests = [
+  '[[7, 2, 7, -4, 2, 2, 7]] -> -4',
+  '[[9]] -> 9',
+  '[[5, 5, 5, 0]] -> 0',
+  '[[-1, -1, -1, 6]] -> 6',
+  '[[3, 8, 3, 8, 3, 8, -2147483648]] -> -2147483648',
+  '[[2147483647, 1, 1, 1]] -> 2147483647',
+]
+hints = ["XOR of everything works when the others appear twice, but not three times.", "Look at one bit position: the numbers that appear three times add a multiple of 3 to the count of 1s there.", "So count the 1s at each of the 32 positions modulo 3. What is left is the bits of the single number. Mind the sign bit."]
+natural = "Count every number in a dictionary and return the one with count 1: O(n) memory."
+idea = "For each of the 32 bit positions, add up that bit over all numbers and take the result modulo 3; the remainders spell out the single number in two's complement."
+steps = ["out = 0.", "For bit in 0 … 31: total = sum(x >> bit & 1 for x in nums); if total % 3, set that bit of out.", "If bit 31 is set, out −= 2³² to make it negative (Python ints have no fixed width)."]
+time = "O(32 · n)"
+space = "O(1)"
+mistakes = ["Forgetting the sign: in Python the result needs out − 2³² when bit 31 is set", "Using XOR, which only cancels pairs"]
+py = '''
+def not_in_three(nums):
+    out = 0
+    for bit in range(32):
+        total = 0
+        for x in nums:
+            total += (x >> bit) & 1
+        if total % 3:
+            out |= 1 << bit
+    if out >= 1 << 31:
+        out -= 1 << 32
+    return out
+'''
+java = '''
+    public int notInThree(int[] nums) {
+        int out = 0;
+        for (int bit = 0; bit < 32; bit++) {
+            int total = 0;
+            for (int x : nums) total += (x >> bit) & 1;
+            if (total % 3 != 0) out |= 1 << bit;
+        }
+        return out;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Counting how often each number appears by scanning the whole list again costs n reads per number. Counting 1s per bit position needs 32 passes and no table of numbers."
+brute = '''
+def not_in_three(nums):
+    for x in nums:
+        count = 0
+        for y in nums:
+            if y == x:
+                count += 1
+        if count == 1:
+            return x
+'''
+time_why = ["32 bit positions, and for each a pass over the n numbers.", "Each step is a shift and an AND.", "So O(32 · n) = O(n)."]
+space_why = ["out, bit and total: O(1)."]

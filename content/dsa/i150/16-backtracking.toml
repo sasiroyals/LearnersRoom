@@ -1,12 +1,97 @@
-# Important 150: Backtracking.
+# Important 150: Backtracking. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
 topic = "backtracking"
 
 [[problem]]
+id = "all-selections"
+title = "Subsets"
+former = "Every possible selection"
+level = "Medium"
+leetcode = "subsets"
+pattern = "Include or skip each item"
+tags = ["recursion", "bits"]
+learn = ["subsets"]
+lesson = "factorial"
+story = "Return every subset of the distinct numbers, including the empty one. The order of the subsets and of the numbers inside each subset does not matter."
+why = "Three numbers give 2³ = 8 subsets."
+rules = ["1 ≤ len(nums) ≤ 10", "Numbers are distinct"]
+sig = "List<List<Integer>> allSelections(int[] nums)"
+cmp = "nested"
+tests = [
+  '[[4, 7, 9]] -> [[4, 7, 9], [4, 7], [4, 9], [4], [7, 9], [7], [9], []]',
+  '[[8]] -> [[8], []]',
+  '[[5, 9]] -> [[5, 9], [5], [9], []]',
+  '[[-1, 4, 7, 2]] -> [[-1, 4, 7, 2], [-1, 4, 7], [-1, 4, 2], [-1, 4], [-1, 7, 2], [-1, 7], [-1, 2], [-1], [4, 7, 2], [4, 7], [4, 2], [4], [7, 2], [7], [2], []]',
+  '[[10, 20]] -> [[10, 20], [10], [20], []]',
+]
+hints = ["Each number is either in a subset or not: 2 choices per number.", "Recurse through the numbers, once including the current one and once skipping it.", "Or build up: start with [[]] and, for each number, add it to a copy of every subset so far."]
+natural = "Count from 0 to 2ⁿ − 1 and use the bits to pick numbers: also fine, and also O(n · 2ⁿ)."
+idea = "Backtracking: walk the numbers, branching on include / skip. Every leaf of the decision tree is one subset."
+steps = ["out = [], path = [].", "go(i): if i == n, append a copy of path. Else: path.append(nums[i]); go(i + 1); path.pop(); go(i + 1).", "go(0)."]
+time = "O(n · 2ⁿ)"
+space = "O(n) besides the answer"
+mistakes = ["Appending path itself instead of a copy", "Forgetting the empty subset"]
+py = '''
+def all_selections(nums):
+    out, path = [], []
+
+    def go(i):
+        if i == len(nums):
+            out.append(path[:])
+            return
+        path.append(nums[i])
+        go(i + 1)
+        path.pop()
+        go(i + 1)
+
+    go(0)
+    return out
+'''
+java = '''
+    public List<List<Integer>> allSelections(int[] nums) {
+        List<List<Integer>> out = new ArrayList<>();
+        go(nums, 0, new ArrayList<>(), out);
+        return out;
+    }
+
+    private void go(int[] nums, int i, List<Integer> path, List<List<Integer>> out) {
+        if (i == nums.length) { out.add(new ArrayList<>(path)); return; }
+        path.add(nums[i]);
+        go(nums, i + 1, path, out);
+        path.remove(path.size() - 1);
+        go(nums, i + 1, path, out);
+    }
+'''
+
+[problem.help]
+brute_time = "O(n · 2ⁿ)"
+limit = "Counting from 0 to 2ⁿ − 1 and reading each number's bits as choices is just as fast: there are 2ⁿ selections and each takes up to n steps to write. It is a different view of the same tree of choices."
+brute = '''
+def all_selections(nums):
+    n = len(nums)
+    out = []
+    for mask in range(1 << n):
+        pick = []
+        for i in range(n):
+            if mask >> i & 1:
+                pick.append(nums[i])
+        out.append(pick)
+    return out
+'''
+time_why = ["Each number is either taken or skipped, so there are 2ⁿ leaves in the tree of choices.", "Copying the path at each leaf takes up to n steps.", "2ⁿ × n = O(n · 2ⁿ)."]
+space_why = ["The call stack and the path are at most n deep: O(n), besides the answer, which holds 2ⁿ lists."]
+
+[[problem]]
 id = "choose-k"
-title = "Every way to choose k numbers"
+title = "Combinations"
+former = "Every way to choose k numbers"
 level = "Medium"
 leetcode = "combinations"
 pattern = "Backtracking with a start index"
+tags = ["recursion"]
+learn = ["combinations"]
 lesson = "combinations"
 cmp = "outer"
 story = "Return every way to choose k different numbers from 1 to n. Write each choice in increasing order; the choices may come in any order."
@@ -78,10 +163,13 @@ space_why = ["pick and the recursion are at most k deep: O(k), besides the outpu
 
 [[problem]]
 id = "all-orderings"
-title = "Every ordering"
+title = "Permutations"
+former = "Every ordering"
 level = "Medium"
 leetcode = "permutations"
 pattern = "Choose an unused item at each position"
+tags = ["recursion"]
+learn = ["permutations"]
 lesson = "factorial"
 story = "Return every ordering (permutation) of the distinct numbers. The orderings can come in any order."
 why = "Three numbers have 3! = 6 orderings."
@@ -161,10 +249,13 @@ space_why = ["path, used and the call stack are n long: O(n), besides the n! ans
 
 [[problem]]
 id = "coin-combos"
-title = "Coin combinations for an amount"
+title = "Combination Sum"
+former = "Coin combinations for an amount"
 level = "Medium"
 leetcode = "combination-sum"
 pattern = "Backtracking with a start index"
+tags = ["recursion"]
+learn = ["combo-sum"]
 story = "Each coin value can be used any number of times. Return every different combination of coins that adds up to the amount. A combination is a list of coins; order inside it and the order of the combinations do not matter."
 why = "3 + 5 = 8, 4 + 4 = 8 and 8 = 8."
 rules = ["1 ≤ len(coins) ≤ 30", "2 ≤ coins[i] ≤ 40, all different", "1 ≤ amount ≤ 40"]
@@ -245,10 +336,13 @@ space_why = ["The path and the call stack are at most amount / smallest coin lon
 
 [[problem]]
 id = "keypad-words"
-title = "Words from a phone keypad"
+title = "Letter Combinations of a Phone Number"
+former = "Words from a phone keypad"
 level = "Medium"
 leetcode = "letter-combinations-of-a-phone-number"
 pattern = "One branch per letter on each key"
+tags = ["strings", "hash-maps"]
+learn = ["decision-tree"]
 story = "On an old phone keypad, 2 = abc, 3 = def, 4 = ghi, 5 = jkl, 6 = mno, 7 = pqrs, 8 = tuv, 9 = wxyz. Return every letter text the digits could spell, in any order. No digits means no texts."
 why = "4 then 7: each of g, h, i followed by each of p, q, r, s."
 rules = ["0 ≤ len(digits) ≤ 4", "Digits are 2–9"]
@@ -326,10 +420,13 @@ space_why = ["The call stack is n deep and the current text is n letters: O(n), 
 
 [[problem]]
 id = "balanced-brackets"
-title = "Every balanced bracket text"
+title = "Generate Parentheses"
+former = "Every balanced bracket text"
 level = "Medium"
 leetcode = "generate-parentheses"
 pattern = "Backtracking with counts"
+tags = ["strings", "recursion"]
+learn = ["decision-tree"]
 lesson = "stack"
 story = "Return every text made of n pairs of round brackets that is balanced (every ( is closed by a later ) ). Any order."
 why = "With 2 pairs there are 2 balanced texts: one pair inside the other, or two side by side."
@@ -403,95 +500,14 @@ time_why = ["A bracket is only added while the text can still become balanced, s
 space_why = ["The call stack and the text are at most 2n long: O(n)."]
 
 [[problem]]
-id = "peaceful-queens"
-title = "Peaceful queens"
-level = "Hard"
-leetcode = "n-queens-ii"
-pattern = "Row by row with column and diagonal sets"
-lesson = "factorial"
-story = "Place n chess queens on an n × n board so that no two attack each other (same row, column or diagonal). Return how many different placements exist."
-why = "On a 5 × 5 board there are exactly 10 placements where no queen attacks another."
-rules = ["1 ≤ n ≤ 9"]
-sig = "int peacefulQueens(int n)"
-tests = [
-  '[5] -> 10',
-  '[6] -> 4',
-  '[1] -> 1',
-  '[2] -> 0',
-  '[3] -> 0',
-  '[4] -> 2',
-  '[8] -> 92',
-]
-hints = ["Every row holds exactly one queen, so place them row by row.", "Track used columns, used diagonals (row − col) and used anti-diagonals (row + col).", "Undo each placement after exploring it."]
-natural = "Try every way to put n queens on n² squares: astronomically many."
-idea = "One queen per row cuts the choices to n per row; three sets make each safety check O(1) and prune bad branches early."
-steps = ["cols, diag, anti = sets.", "place(r): if r == n, count += 1. For each c not attacked: add to the sets, place(r + 1), remove.", "place(0)."]
-time = "O(n!) roughly"
-space = "O(n)"
-mistakes = ["Checking only one kind of diagonal", "Forgetting to remove a queen when backtracking"]
-py = '''
-def peaceful_queens(n):
-    cols, diag, anti = set(), set(), set()
-
-    def place(r):
-        if r == n:
-            return 1
-        total = 0
-        for c in range(n):
-            if c in cols or r - c in diag or r + c in anti:
-                continue
-            cols.add(c)
-            diag.add(r - c)
-            anti.add(r + c)
-            total += place(r + 1)
-            cols.remove(c)
-            diag.remove(r - c)
-            anti.remove(r + c)
-        return total
-
-    return place(0)
-'''
-java = '''
-    public int peacefulQueens(int n) { return place(n, 0, new boolean[n], new boolean[2 * n], new boolean[2 * n]); }
-
-    private int place(int n, int r, boolean[] cols, boolean[] diag, boolean[] anti) {
-        if (r == n) return 1;
-        int total = 0;
-        for (int c = 0; c < n; c++) {
-            if (cols[c] || diag[r - c + n] || anti[r + c]) continue;
-            cols[c] = diag[r - c + n] = anti[r + c] = true;
-            total += place(n, r + 1, cols, diag, anti);
-            cols[c] = diag[r - c + n] = anti[r + c] = false;
-        }
-        return total;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n! · n)"
-limit = "Putting n queens on any of the n² squares is C(64, 8) ≈ 4.4 billion boards for n = 8. Even allowing only one queen per row and column, checking all n! orders takes 40,320 boards, while backtracking stops each bad board at its first clash."
-brute = '''
-from itertools import permutations
-from operator import add, sub
-
-
-def peaceful_queens(n):
-    count = 0
-    rows = range(n)
-    for cols in permutations(rows):
-        if len(set(map(sub, rows, cols))) == n and len(set(map(add, rows, cols))) == n:
-            count += 1
-    return count
-'''
-time_why = ["Row r has at most n − r safe columns, so the tree of placements has at most n! leaves.", "Clashes cut most branches early, so the real count is far below n!.", "Each step checks three sets: O(1). Roughly O(n!)."]
-space_why = ["Three sets of at most n entries and a call stack n deep: O(n)."]
-
-[[problem]]
 id = "trace-a-word"
-title = "Trace a word in the grid"
+title = "Word Search"
+former = "Trace a word in the grid"
 level = "Medium"
 leetcode = "word-search"
 pattern = "Grid backtracking"
+tags = ["matrix", "dfs"]
+learn = ["word-search"]
 story = "Can the word be traced in the letter grid by moving between neighbouring cells (up, down, left, right), using each cell at most once?"
 why = "L → E → A → R along the top row, then down to N traces \"LEARN\"."
 rules = ["1 ≤ rows, cols ≤ 6", "1 ≤ len(word) ≤ 15"]
@@ -571,3 +587,90 @@ def trace_a_word(board, word):
 '''
 time_why = ["A walk can start from each cell.", "The first step has 4 directions and each later step at most 3, for L steps.", "So O(cells · 4 · 3^(L−1)) in the worst case; most walks stop at the first wrong letter."]
 space_why = ["The call stack is at most L deep: O(L). The board itself marks the path."]
+
+[[problem]]
+id = "peaceful-queens"
+title = "N-Queens II"
+former = "Peaceful queens"
+level = "Hard"
+leetcode = "n-queens-ii"
+pattern = "Row by row with column and diagonal sets"
+tags = ["hash-maps"]
+learn = ["n-queens"]
+lesson = "factorial"
+story = "Place n chess queens on an n × n board so that no two attack each other (same row, column or diagonal). Return how many different placements exist."
+why = "On a 5 × 5 board there are exactly 10 placements where no queen attacks another."
+rules = ["1 ≤ n ≤ 9"]
+sig = "int peacefulQueens(int n)"
+tests = [
+  '[5] -> 10',
+  '[6] -> 4',
+  '[1] -> 1',
+  '[2] -> 0',
+  '[3] -> 0',
+  '[4] -> 2',
+  '[8] -> 92',
+]
+hints = ["Every row holds exactly one queen, so place them row by row.", "Track used columns, used diagonals (row − col) and used anti-diagonals (row + col).", "Undo each placement after exploring it."]
+natural = "Try every way to put n queens on n² squares: astronomically many."
+idea = "One queen per row cuts the choices to n per row; three sets make each safety check O(1) and prune bad branches early."
+steps = ["cols, diag, anti = sets.", "place(r): if r == n, count += 1. For each c not attacked: add to the sets, place(r + 1), remove.", "place(0)."]
+time = "O(n!) roughly"
+space = "O(n)"
+mistakes = ["Checking only one kind of diagonal", "Forgetting to remove a queen when backtracking"]
+py = '''
+def peaceful_queens(n):
+    cols, diag, anti = set(), set(), set()
+
+    def place(r):
+        if r == n:
+            return 1
+        total = 0
+        for c in range(n):
+            if c in cols or r - c in diag or r + c in anti:
+                continue
+            cols.add(c)
+            diag.add(r - c)
+            anti.add(r + c)
+            total += place(r + 1)
+            cols.remove(c)
+            diag.remove(r - c)
+            anti.remove(r + c)
+        return total
+
+    return place(0)
+'''
+java = '''
+    public int peacefulQueens(int n) { return place(n, 0, new boolean[n], new boolean[2 * n], new boolean[2 * n]); }
+
+    private int place(int n, int r, boolean[] cols, boolean[] diag, boolean[] anti) {
+        if (r == n) return 1;
+        int total = 0;
+        for (int c = 0; c < n; c++) {
+            if (cols[c] || diag[r - c + n] || anti[r + c]) continue;
+            cols[c] = diag[r - c + n] = anti[r + c] = true;
+            total += place(n, r + 1, cols, diag, anti);
+            cols[c] = diag[r - c + n] = anti[r + c] = false;
+        }
+        return total;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n! · n)"
+limit = "Putting n queens on any of the n² squares is C(64, 8) ≈ 4.4 billion boards for n = 8. Even allowing only one queen per row and column, checking all n! orders takes 40,320 boards, while backtracking stops each bad board at its first clash."
+brute = '''
+from itertools import permutations
+from operator import add, sub
+
+
+def peaceful_queens(n):
+    count = 0
+    rows = range(n)
+    for cols in permutations(rows):
+        if len(set(map(sub, rows, cols))) == n and len(set(map(add, rows, cols))) == n:
+            count += 1
+    return count
+'''
+time_why = ["Row r has at most n − r safe columns, so the tree of placements has at most n! leaves.", "Clashes cut most branches early, so the real count is far below n!.", "Each step checks three sets: O(1). Roughly O(n!)."]
+space_why = ["Three sets of at most n entries and a call stack n deep: O(n)."]
