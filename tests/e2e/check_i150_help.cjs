@@ -83,7 +83,7 @@ const ONLY = process.argv.slice(2);
   if (!(ab.x + ab.width <= bb.x + 1)) bad.push('on a wide screen the two runs should sit side by side');
   // both players play on their own and can be stepped
   await page.waitForTimeout(1500);
-  const moved = await page.evaluate(() => [...document.querySelectorAll('#ih-host .al-count')].map(e => +e.textContent.split('/')[0]));
+  const moved = await page.evaluate(() => [...document.querySelectorAll('#ih-host .lr-steps')].map(e => +e.dataset.k));
   if (!moved.every(x => x > 1)) bad.push('both runs should play by themselves: ' + moved);
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'help-light.png') }); }
 

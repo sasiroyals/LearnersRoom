@@ -214,6 +214,28 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
 .lr-ctl .btn.primary{min-width:120px}
 .lr-ctl .lr-icon{min-width:38px;width:38px;padding:0}
 .lr-prog{flex:1;min-width:0;display:grid;gap:6px;margin-right:8px}
+.lr-steps-t{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lr-steps-t b{color:var(--ink);font-weight:500}
+.lr-steps-n{color:var(--ref)}
+.lr-steps-n code{font:500 11.5px var(--f-mono)}
+.lr-seg{display:flex;gap:3px;height:8px;padding:3px 0;box-sizing:content-box;cursor:pointer;touch-action:none;border-radius:4px}
+.lr-seg.many{gap:2px}
+.lr-seg:focus-visible{outline:2px solid var(--ref);outline-offset:3px}
+.lr-seg i{flex:1;min-width:2px;border-radius:3px;background:var(--depth);transition:background-color .2s var(--ease)}
+.lr-seg i.d{background:var(--ref)}
+.lr-seg i.c{background:var(--ref);box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ref)}
+.lr-seg:hover i:not(.d):not(.c){background:var(--line-2)}
+.lr-seg i:hover{opacity:.7}
+/* .stack (set by lrSteps when the track would be cramped): the track gets its own row; under 480px the buttons share the row */
+.lr-steps.stack{flex-wrap:wrap}
+.lr-steps.stack .lr-prog{flex:1 1 100%;margin:0 0 4px}
+.lr-steps.stack [data-s="restart"]{margin-left:auto}
+.lr-steps.narrow [data-s="restart"]{margin-left:0}
+.lr-steps.narrow .btn{flex:1;min-width:0;padding-inline:8px}
+.lr-steps.narrow .lr-icon{flex:none}
+.lr-steps.narrow .btn.primary{flex:1.6}
+.lr-steps.narrow .sd-wide{display:none}
+.ds-say + .lr-steps{border-top:0}
 @media (max-width:640px){
   .co-map,.pset-in{padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
   .lr-subbar{gap:8px;padding-inline:max(12px,env(safe-area-inset-left,0px))}
@@ -514,7 +536,6 @@ body.rig-locked{overflow:hidden}
 .bs-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;font-size:13px;color:var(--muted)}
 .bs-target{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:500}
 .bs-target input{width:72px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:500 14px var(--f-mono);color:var(--ink)}
-.bs-step{margin-left:auto;font-family:var(--f-mono);font-size:12px}
 .bs-arr{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;padding-bottom:28px}
 .bs-c{display:grid;place-items:center;gap:2px;height:52px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0;transition:background-color .2s var(--ease),border-color .2s var(--ease),opacity .2s var(--ease)}
 .bs-c:hover{border-color:var(--line-2)}
@@ -536,8 +557,7 @@ body.rig-locked{overflow:hidden}
 .bs-vars dt{font:400 11.5px var(--f-mono);color:var(--muted)}
 .bs-vars dd{margin:2px 0 0;font:500 18px var(--f-mono);font-variant-numeric:tabular-nums}
 .bs-note{margin:16px 0 0;min-height:44px;font-size:14.5px;line-height:1.5;color:var(--ink-2)}
-.bs-ctl{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
-.bs-ctl .btn,.bs-ctl .btn-ink{height:36px;min-width:76px}
+.bs-ctl{margin:14px -20px -20px;border-radius:0 0 16px 16px}
 /* predict the output */
 .hp-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow-sm)}
 .hp-h{display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 16px;border-bottom:1px solid var(--line);font-weight:500;font-size:13px}
@@ -634,6 +654,7 @@ body.rig-locked{overflow:hidden}
   .bs-body{grid-template-columns:1fr}
   .bs-vars{grid-template-columns:repeat(4,1fr)}
   .h-bs{padding:14px}
+  .bs-ctl{margin:12px -14px -14px}
   .hp-opts{grid-template-columns:1fr 1fr}
   .h-you-empty{flex-direction:column;align-items:flex-start}
 }
@@ -1237,10 +1258,6 @@ body.rig-locked{overflow:hidden}
 .sd-sum{margin:2px 0 0;color:var(--ink-2);font-size:15px;line-height:1.6}
 .sd-stagecard{margin-top:12px}
 .sd-stagecard .sd-canvas{margin:0;border:0;border-radius:0}
-.sd-prog{display:block;height:6px;border-radius:3px;background:var(--depth);overflow:hidden}
-.sd-prog i{display:block;height:100%;width:0;background:var(--ref);border-radius:3px;transition:width .35s var(--ease)}
-.sd-prog-t{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.sd-prog-t b{color:var(--ink);font-weight:500}
 .sd-scen{display:flex;flex-wrap:wrap;gap:6px;padding:14px 0 0}
 .sd-watch-wrap .sd-chapters{margin:14px 0 0}
 .sd-watch-wrap .sd-wf-card{margin-left:0;margin-right:0}
@@ -1922,14 +1939,6 @@ body.rig-locked{overflow:hidden}
 .co-out pre{margin:2px 0 0;font:400 13.5px/1.6 var(--f-mono);white-space:pre-wrap;min-height:22px}
 .co-out mark{background:var(--hl);color:inherit;border-radius:3px}
 .co-out-empty{color:var(--muted);font-family:var(--f-body);font-size:13px}
-.co-steps{list-style:none;margin:0;padding:0;display:flex;gap:3px}
-.co-steps li{flex:1;min-width:3px;display:flex}
-.co-steps button{flex:1;height:6px;border:0;border-radius:3px;background:var(--depth);padding:0}
-.co-steps li.done button{background:color-mix(in srgb,var(--ref) 45%,var(--depth))}
-.co-steps li.on button{background:var(--ref)}
-.co-ctl{align-items:center}
-.co-count{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.co-count b{color:var(--ink);font-weight:500}
 @media (max-width:980px){
   .co-grid{grid-template-columns:1fr;padding:16px max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px));gap:14px}
   .co-left{display:contents}
@@ -2613,19 +2622,10 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .al-note{margin:0;padding:14px 18px;min-height:76px;font-size:15px;line-height:1.55;color:var(--ink);border-bottom:1px solid var(--line)}
 .al-out{display:block;margin-top:6px;font-size:13px;color:var(--muted)}
 .al-out code{font:600 13px var(--f-mono);color:var(--ink);background:var(--raised);padding:2px 6px;border-radius:5px}
-.al-ctl{display:flex;align-items:center;gap:6px;padding:12px 14px;flex-wrap:wrap}
 .al-b{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);border-radius:9px;color:var(--ink);padding:0;transition:background-color .15s var(--ease)}
 .al-b:hover:not([disabled]){background:var(--raised)}
 .al-b[disabled]{opacity:.35;cursor:not-allowed}
 .al-b .ico{width:18px;height:18px}
-.al-play{background:var(--btn);border-color:var(--btn);color:var(--on-btn);width:46px}
-.al-play:hover:not([disabled]){background:var(--btn-hover)}
-.al-play .ico{fill:currentColor}
-.al-scrub{flex:1;min-width:120px;accent-color:var(--ref)}
-.al-count{font:12px var(--f-mono);color:var(--muted);min-width:56px;text-align:right}
-.al-speed{display:flex;gap:2px;padding:2px;background:var(--raised);border-radius:8px}
-.al-speed button{border:0;background:transparent;font:500 12px var(--f-mono);color:var(--muted);padding:5px 8px;border-radius:6px}
-.al-speed button[aria-checked="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm),0 0 0 1px var(--line)}
 .al-side{display:flex;flex-direction:column;gap:14px;position:sticky;top:16px}
 .al-panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .al-ph{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted)}
@@ -2673,9 +2673,6 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
   .al-canvas{padding:26px 10px 16px;min-height:240px}
   .al-cell,.al-v{width:38px}
   .al-v{height:40px;font-size:14px}
-  .al-ctl .al-scrub{order:9;flex-basis:100%}
-  .al-count{order:10;text-align:left}
-  .al-speed{order:11;margin-left:auto}
 }
 @media (prefers-reduced-motion:reduce){
   .al-v,.al-cell,.al-e,.al-n circle,.al-vars>div{transition:none}
@@ -3381,8 +3378,6 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-ask-o .btn.ok{border-color:var(--good);background:var(--good-soft);opacity:1}.ds-ask-o .btn.no{border-color:var(--bad);background:var(--bad-soft);opacity:1}
 .ds-ask-o .btn.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .ds-ask-r{margin:0;font-size:14px;line-height:1.6;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.ds-ctl{display:flex;align-items:center;gap:6px;padding:12px 14px;flex-wrap:wrap}
-.ds-ctl.held [data-a="fwd"],.ds-ctl.held [data-a="play"],.ds-ctl.held [data-a="last"]{opacity:.35;pointer-events:none}
 .ds-side{display:grid;gap:14px;min-width:0;position:sticky;top:64px}
 .ds-ltabs{display:flex;align-items:center;gap:2px;padding:6px 8px;border-bottom:1px solid var(--line)}
 .ds-ltabs [role="tab"]{border:0;background:transparent;padding:6px 10px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted)}
@@ -3450,15 +3445,6 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .ds-centre .ds-canvas .al-svg{width:100%;max-width:min(100%,960px)!important;max-height:62vh}
 .ds-centre .ds-what{font-size:17px}
 /* the timeline: one mark per step, coloured by what happens in it */
-.ds-time{position:relative;flex:1;min-width:140px;display:grid;align-items:center}
-.ds-time .al-scrub{position:relative;width:100%;margin:0}
-.ds-ticks{position:absolute;left:8px;right:8px;top:calc(50% + 9px);height:4px;display:flex;gap:1px;pointer-events:none;--at:0}
-.ds-ticks i{flex:1;border-radius:1px;background:var(--line-2);opacity:.9}
-.ds-ticks i.k-c{background:var(--ref)}.ds-ticks i.k-m{background:var(--val-stroke)}.ds-ticks i.k-h{background:var(--kw)}.ds-ticks i.k-s{background:var(--ink-2)}.ds-ticks i.k-v{background:var(--good)}.ds-ticks i.k-f{background:var(--good)}
-.ds-legend{margin:0;padding:0 16px 12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
-.ds-legend span{display:inline-flex;align-items:center;gap:6px}.ds-legend i{width:10px;height:4px;border-radius:1px}
-.ds-legend i.k-c{background:var(--ref)}.ds-legend i.k-m{background:var(--val-stroke)}.ds-legend i.k-h{background:var(--kw)}.ds-legend i.k-s{background:var(--ink-2)}.ds-legend i.k-v,.ds-legend i.k-f{background:var(--good)}
-.compact .ds-ticks{display:none}
 
 
 /* ---- visual language for DSA scenes: values are raised blocks sitting in the sockets of a memory tray ----
@@ -4071,13 +4057,10 @@ path.sd-pipe,path.sd-edge,path.sd-flow{fill:none}
 .ds-chip b{display:inline-block;font:600 14px var(--f-mono);color:var(--ref);min-width:1ch;text-align:right}
 .ds-say{grid-template-columns:minmax(0,1fr) auto;align-items:end}
 .ds-said{display:grid;gap:8px;min-width:0}
-.ds-next{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:10px 14px;font-size:14px;white-space:nowrap}
-.ds-next code{font:500 12.5px var(--f-mono);background:rgba(255,255,255,.14);padding:2px 6px;border-radius:5px;overflow:hidden;text-overflow:ellipsis;max-width:280px}
-.ds-next[disabled]{opacity:.45;cursor:not-allowed}
 .al-cell,.al-bar i,.al-n circle,.ds-frame,.ds-slot{transition:background-color .3s var(--ease),border-color .3s var(--ease),fill .3s var(--ease),stroke .3s var(--ease),height .35s var(--ease)}
 .al-e.on{stroke-dasharray:7 5;animation:ds-flow .9s linear infinite}
 @keyframes ds-flow{to{stroke-dashoffset:-24}}
-@media (max-width:760px){.ds-say{grid-template-columns:1fr}.ds-next{justify-self:stretch;justify-content:center}.ds-next code{max-width:200px}.ds-chip span{display:none}}
+@media (max-width:760px){.ds-say{grid-template-columns:1fr}.ds-chip span{display:none}}
 @media (prefers-reduced-motion:reduce){.al-e.on{animation:none;stroke-dasharray:none}}
 /* ---------- AI Engineering Coach (30-coach.js) ----------
    Built from the shared parts: seg tabs, ds-card, btn/btn-ink, the ember signal for "the coach is speaking".
@@ -4432,9 +4415,8 @@ body[data-mode="coach"] .top .tabs{display:none}
 .ch-refp>p{font-size:14.5px;line-height:1.6;color:var(--ink-2);max-width:80ch}
 .ch-ref-rig{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:10px 0;background:var(--canvas)}
 .ch-ref-rig .rig-svg{max-height:460px;margin:0 auto}
-.ch-flow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--ref-soft);margin-bottom:12px}
-.ch-flow p{flex:1;margin:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
-.ch-flow p .tnum{font:12px var(--f-mono);color:var(--ref);margin-right:10px}
+.ch-flow{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);margin-bottom:12px}
+.ch-flow p{margin:0;padding:12px 14px;min-height:48px;font-size:14px;line-height:1.5;color:var(--ink-2)}
 .ch-flow p b{color:var(--ink);font-weight:600;margin-right:6px}
 .ch-cmp{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:14px}
 .ch-cmp caption{text-align:left;font-size:13px;color:var(--muted);padding-bottom:6px}
@@ -5742,6 +5724,90 @@ const store = {
 const lrMark = (k, id)=> store.set('lr.last', JSON.stringify({k, id, t: Date.now()}));
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* 00a-steps.js: the one step-by-step player every module uses (System Design, Python and Java lessons, DSA,
+   Important 150, SQL, NoSQL and anything new).
+
+   A bar under the stage: "Step 3 of 9 · <name>", a track cut into one segment per step (click or drag a segment to
+   jump there; when there are more steps than fit, each segment stands for a few steps), then Restart, Previous
+   step, Play / Pause and Next step. The module keeps its own state and timer; the bar only draws it and reports
+   presses.
+
+     const bar = lrSteps(el, {
+       id: 'sd',                      // optional: buttons get ids sd-restart, sd-bk, sd-play, sd-fw
+       restart(){}, back(){}, next(){}, play(){},   // play toggles: the module starts or pauses its own timer
+       jump(k){},                     // k is 1..n (or 0 when the module has a "not started" state)
+       name(k){ return 'plain text' } // optional: the name of step k, for the segment's tooltip
+     });
+     bar.sync({k, n, playing, zero, held, title, nextLabel, startLabel, total});
+
+   k: the step on screen, 1..n. zero: the module has a step 0 before anything happens ("Press Start"), shown as
+   "9 steps". held: the module is waiting (a question to answer), so Next and Play are off. title: HTML for the
+   current step's name, shown after "Step 3 of 9 ·". nextLabel: replaces "Next step" (e.g. "Run line 4").
+   total: replaces the "9 steps" text shown at step 0. */
+const LR_STEP_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+function lrSteps(el, o){
+  const id = s=> o.id ? ` id="${o.id}-${s}"` : '';
+  el.classList.add('lr-ctl', 'lr-steps');
+  el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Steps');
+  el.innerHTML = `<div class="lr-prog"><span class="lr-steps-t"${id('prog-t')}></span>`
+    + `<div class="lr-seg" role="slider" tabindex="0" aria-label="Jump to a step"></div></div>`
+    + `<button type="button" class="btn lr-icon" data-s="restart"${id('restart')} title="Back to the start" aria-label="Restart">${LR_STEP_ICON}</button>`
+    + `<button type="button" class="btn" data-s="back"${id('bk')} title="Previous step (Left arrow)">Previous<span class="sd-wide"> step</span></button>`
+    + `<button type="button" class="btn" data-s="play"${id('play')} title="Play every step">Play</button>`
+    + `<button type="button" class="btn primary" data-s="next"${id('fw')} title="Next step (Right arrow)">Next<span class="sd-wide"> step</span></button>`;
+  const t = el.querySelector('.lr-steps-t'), seg = el.querySelector('.lr-seg'), B = {};
+  el.querySelectorAll('[data-s]').forEach(b=>{ B[b.dataset.s] = b; b.onclick = ()=>{ const f = o[b.dataset.s]; if(f) f(); }; });
+  const S = {k:0, n:0, playing:false, zero:false, held:false, title:'', nextLabel:'', startLabel:'', total:''};
+  let groups = 0, drawnFor = '';
+  /* how many segments fit: about 9px each, never more than one per step */
+  const fit = ()=> Math.max(1, Math.min(S.n, Math.floor((seg.clientWidth || 300)/9)));
+  const first = j=> Math.floor(j*S.n/groups) + 1;                 /* the first step of segment j */
+  const last = j=> Math.floor((j + 1)*S.n/groups);                /* the last step of segment j */
+  const segOf = k=> Math.min(groups - 1, Math.floor((k - 1)*groups/S.n));
+  const draw = ()=>{
+    const g = fit(), key = g + '|' + S.n;
+    if(key!==drawnFor){ groups = g; drawnFor = key;
+      let h = ''; for(let j = 0; j < groups; j++){ const a = first(j), b = last(j), nm = a===b && o.name ? o.name(a) : '';
+        h += `<i title="${a===b ? `Step ${a}${nm ? ': ' + esc(nm) : ''}` : `Steps ${a} to ${b}`}"></i>`; }
+      seg.innerHTML = h; seg.classList.toggle('many', groups > 24); }
+    const c = S.k ? segOf(S.k) : -1;
+    [...seg.children].forEach((x, j)=>{ x.className = j < c ? 'd' : j===c ? 'c' : ''; });
+  };
+  const at = e=>{ const r = seg.getBoundingClientRect(), x = Math.max(0, Math.min(r.width - 1, e.clientX - r.left)); const j = Math.floor(x/r.width*groups); return S.n ? Math.max(1, Math.min(S.n, last(j))) : 0; };
+  const jump = k=>{ if(!S.n || k===S.k || (S.held && k > S.k)) return; if(o.jump) o.jump(k); };
+  let drag = false;
+  seg.onpointerdown = e=>{ if(!S.n) return; drag = true; seg.setPointerCapture(e.pointerId); jump(at(e)); };
+  seg.onpointermove = e=>{ if(drag) jump(at(e)); };
+  seg.onpointerup = seg.onpointercancel = ()=>{ drag = false; };
+  seg.onkeydown = e=>{ const d = {ArrowRight:1, ArrowUp:1, ArrowLeft:-1, ArrowDown:-1}[e.key];
+    if(d){ e.preventDefault(); e.stopPropagation(); jump(Math.max(S.zero ? 0 : 1, Math.min(S.n, S.k + d))); }
+    else if(e.key==='Home'){ e.preventDefault(); e.stopPropagation(); jump(S.zero ? 0 : 1); }
+    else if(e.key==='End'){ e.preventDefault(); e.stopPropagation(); jump(S.n); } };
+  /* the track stays beside the buttons while each step still gets about 10px there; otherwise it takes its own row */
+  const layout = ()=>{ const w = el.clientWidth; if(!w) return; el.classList.toggle('stack', w - 450 < Math.max(240, Math.min(S.n, 60)*10)); el.classList.toggle('narrow', w < 480); };
+  if(window.ResizeObserver) new ResizeObserver(()=>{ layout(); if(S.n) draw(); }).observe(el);
+  const api = { el,
+    sync(p){
+      Object.assign(S, {title:'', nextLabel:'', startLabel:'', total:'', held:false}, p);
+      const {k, n} = S, end = n > 0 && k >= n;
+      el.dataset.k = k; el.dataset.n = n;
+      t.innerHTML = k ? `Step <b>${k}</b> of ${n}${S.title ? ` · <span class="lr-steps-n">${S.title}</span>` : ''}` : (S.total || `${n} step${n===1 ? '' : 's'}`);
+      seg.setAttribute('aria-valuemin', S.zero ? 0 : 1); seg.setAttribute('aria-valuemax', n); seg.setAttribute('aria-valuenow', k);
+      seg.setAttribute('aria-valuetext', k ? `Step ${k} of ${n}` : 'Not started');
+      const start = S.zero ? k===0 : k<=1;
+      B.restart.disabled = start && !S.held && !S.playing;
+      B.back.disabled = start && !S.held;
+      B.next.disabled = end || S.held;
+      B.next.innerHTML = S.nextLabel ? esc(S.nextLabel) : S.zero && k===0 ? esc(S.startLabel || 'Start') : 'Next<span class="sd-wide"> step</span>';
+      B.play.textContent = S.playing ? 'Pause' : end ? 'Replay' : 'Play';
+      B.play.disabled = S.held || !n;
+      B.play.setAttribute('aria-pressed', S.playing);
+      layout(); draw();
+    }
+  };
+  return api;
+}
 
 /* 01-alias-content.js: Content for the hand-built animated lesson "Why did both lists change?" (Python and Java text, steps, guide). */
 /* ---------------- content ---------------- */
@@ -8320,13 +8386,7 @@ function coRenderLesson(){
             <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
           </div>
           <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
-          <div class="lr-ctl co-ctl">
-            <div class="lr-prog"><span class="co-count" id="co-count"></span><ol class="co-steps" id="co-steps" aria-label="Steps"></ol></div>
-            <button type="button" class="btn lr-icon" id="co-restart" title="Restart" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-            <button type="button" class="btn" id="co-bk">Back</button>
-            <button type="button" class="btn" id="co-play">Play</button>
-            <button type="button" class="btn primary" id="co-fw">Start</button>
-          </div>
+          <div class="co-ctl" id="co-ctl"></div>
         </div>
       </div>
     </div>
@@ -8336,15 +8396,21 @@ function coRenderLesson(){
   root.querySelectorAll('[data-view]').forEach(b=> b.onclick = ()=>{ co.codeView = b.dataset.view; store.set('lr.course.view', co.codeView); coRenderCode(co.k); });
   if(prev) $('#co-prev').onclick = ()=> coOpen(prev.l.id);
   if(next) $('#co-next-lesson').onclick = ()=> coOpen(next.l.id);
-  $('#co-restart').onclick = ()=>{ coStop(); Object.keys(co.answers).forEach(k=>{ if(k.startsWith(co.id+'|'+co.tryIdx+'|')) delete co.answers[k]; }); co.check = null; co.born = new Set(); coGo(0, false); };
-  $('#co-bk').onclick = ()=>{ coStop(); if(co.pending){ co.pending = 0; coGo(co.k, false); } else coGo(co.k-1, false); };
-  $('#co-fw').onclick = ()=>{ coStop(); coGo(co.k+1, true); };
-  $('#co-play').onclick = ()=>{ if(co.play) return coStop(), coSyncPlay(); co.play = setInterval(()=>{ const n = coTrace().length; if(co.pending || co.k>=n){ coStop(); coSyncPlay(); return; } coGo(co.k+1, true); }, 1800); coGo(co.k+1, true); coSyncPlay(); };
+  co.bar = lrSteps($('#co-ctl'), { id:'co',
+    restart(){ coStop(); Object.keys(co.answers).forEach(k=>{ if(k.startsWith(co.id+'|'+co.tryIdx+'|')) delete co.answers[k]; }); co.check = null; co.born = new Set(); coGo(0, false); },
+    back(){ coStop(); if(co.pending){ co.pending = 0; coGo(co.k, false); } else coGo(co.k-1, false); },
+    next(){ coStop(); coGo(co.k+1, true); },
+    play(){ if(co.play){ coStop(); return coSyncPlay(); }
+      if(co.k >= coTrace().length) coGo(0, false);
+      co.play = setInterval(()=>{ const n = coTrace().length; if(co.pending || co.k>=n){ coStop(); coSyncPlay(); return; } coGo(co.k+1, true); }, 1800); coGo(co.k+1, true); coSyncPlay(); },
+    jump(t){ coStop(); if(t>co.k+1){ const A = coAskAt(); for(let j=co.k+1;j<=t;j++) if(A[j] && !((co.id+'|'+co.tryIdx+'|'+j) in co.answers) && co.tryIdx<0){ coGo(j-1,false); return coGo(j,true); } } coGo(t, t===co.k+1); },
+    name(k){ const st = coTrace()[k-1]; return !st ? '' : st.ev==='call' ? 'enter ' + st.frames[st.frames.length-1].name : st.ev==='return' ? 'return' : 'line ' + st.line; }
+  });
   root.querySelectorAll('[data-try]').forEach(b=> b.onclick = ()=>{ coStop(); co.tryIdx = +b.dataset.try; co.check = null; co.born = new Set(); coLayout = null; coGo(0, false); });
   coLayout = null;
   coGo(0, false);
 }
-function coSyncPlay(){ const b = $('#co-play'); if(b) b.textContent = co.play ? 'Pause' : 'Play'; }
+function coSyncPlay(){ coButtons(coTrace().length); }
 
 /* Where each ask sits: before the first step that runs its line (the visit-th time). */
 function coAskAt(){
@@ -8379,15 +8445,10 @@ function coGo(k, animate){
   if(k===n && co.tryIdx<0){ store.set('lr.course.done.'+co.id, '1'); }
 }
 function coButtons(n){
-  $('#co-bk').disabled = co.k===0 && !co.pending; $('#co-restart').disabled = co.k===0 && !co.pending;
-  $('#co-fw').disabled = co.k===n || !!co.pending;
-  $('#co-fw').textContent = co.k===0 ? 'Run line 1' : co.k===n ? 'Finished' : 'Next line';
-  const nx = coTrace()[co.k] ;
-  if(co.k>0 && co.k<n && nx) $('#co-fw').textContent = nx.ev==='call' ? 'Step into the call' : 'Run line ' + nx.line;
-  if(co.k===0 && coTrace()[0]) $('#co-fw').textContent = 'Run line ' + coTrace()[0].line;
-  $('#co-count').innerHTML = co.k ? `Step <b>${co.k}</b> of ${n}` : `${n} steps`;
-  $('#co-steps').innerHTML = coTrace().map((s,i)=>`<li class="${i<co.k-1?'done':i===co.k-1?'on':''}"><button type="button" data-k="${i+1}" title="Step ${i+1}: ${s.ev==='call'?'enter '+esc(s.frames[s.frames.length-1].name):s.ev==='return'?'return':'line '+s.line}"><span class="sr-only">Step ${i+1}</span></button></li>`).join('');
-  $('#co-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ coStop(); coSyncPlay(); const t = +b.dataset.k; if(t>co.k+1){ const A = coAskAt(); for(let j=co.k+1;j<=t;j++) if(A[j] && !((co.id+'|'+co.tryIdx+'|'+j) in co.answers) && co.tryIdx<0){ coGo(j-1,false); return coGo(j,true); } } coGo(t, t===co.k+1); });
+  if(!co.bar || !co.bar.el.isConnected) return;
+  const T = coTrace(), nx = T[co.k], st = co.k ? T[co.k-1] : null;
+  const nextLabel = co.k===0 ? 'Run line ' + (T[0] ? T[0].line : 1) : co.k>=n ? '' : nx && nx.ev==='call' ? 'Step into the call' : nx ? 'Run line ' + nx.line : '';
+  co.bar.sync({k:co.k, n, zero:true, playing:!!co.play, held:!!co.pending, nextLabel, title: st ? coStepTitle(st) : ''});
 }
 
 /* ---------------- caption: what happened, in words ---------------- */
@@ -9221,13 +9282,7 @@ function sdRenderProb(){
     <div id="sd-watchbody" class="sd-watchbody">
     <div class="lr-stagecard sd-stagecard">
       <div class="sd-canvas" id="sd-canvas"></div>
-      <div class="lr-ctl sd-ctl">
-        <div class="lr-prog"><span class="sd-prog-t" id="sd-prog-t"></span><span class="sd-prog" aria-hidden="true"><i id="sd-prog-i"></i></span></div>
-        <button type="button" class="btn lr-icon" id="sd-restart" title="Back to the start (R)" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-        <button type="button" class="btn" id="sd-bk" title="Previous step (Left arrow)">Previous<span class="sd-wide"> step</span></button>
-        <button type="button" class="btn" id="sd-play" title="Play every step">Play</button>
-        <button type="button" class="btn primary" id="sd-fw" title="Next step (Right arrow)">Next</button>
-      </div>
+      <div class="sd-ctl" id="sd-ctl"></div>
     </div>
     <div class="sd-cap" id="sd-cap" aria-live="polite"></div>
     <ol class="sd-steps" id="sd-steps"></ol>
@@ -9246,10 +9301,14 @@ function sdRenderProb(){
   root.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=> sdScenario(+b.dataset.scen, true));  /* picking a scenario starts it: no second click */
   if($('#sd-arch-chip')) $('#sd-arch-chip').onclick = arOpen;
   root.querySelectorAll('[data-sec]').forEach(b=> b.onclick = ()=>{ sd.sec = +b.dataset.sec; sdRenderWalk(); });
-  $('#sd-fw').onclick = ()=>{ sdPause(); sdGo(sd.k+1, true); };
-  $('#sd-bk').onclick = ()=>{ sdPause(); if(sd.pending){ sd.pending = 0; return sdGo(sd.k, false); } sdGo(sd.k-1, false); };
-  $('#sd-restart').onclick = sdRestart;
-  $('#sd-play').onclick = ()=> sd.play ? sdPause() : sdPlay();
+  sd.bar = lrSteps($('#sd-ctl'), { id:'sd',
+    next(){ sdPause(); sdGo(sd.k+1, true); },
+    back(){ sdPause(); if(sd.pending){ sd.pending = 0; return sdGo(sd.k, false); } sdGo(sd.k-1, false); },
+    restart: sdRestart,
+    play(){ sd.play ? sdPause() : sdPlay(); },
+    jump(k){ sdPause(); sdGo(k, k===sd.k+1); },
+    name(k){ const st = sdProb().sim[sd.sim].step[k-1]; return st ? String(st.msg || sdLabel(st.from)).replace(/<[^>]+>|`/g, '') : ''; }
+  });
   root.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=>{ sd.mode = b.dataset.mode; sdStop(); sdRenderProb(); });
   sdGo(sd.k, false);
   if(sd.mode==='op') opStart(sd.id);
@@ -9274,7 +9333,7 @@ function sdPlay(){
   sdSyncPlay();
 }
 function sdPause(){ if(sd.play){ clearInterval(sd.play); sd.play = null; } sdSyncPlay(); }
-function sdSyncPlay(){ const b = $('#sd-play'); if(b) b.textContent = sd.play ? 'Pause' : 'Play'; }
+function sdSyncPlay(){ sdBar(); }
 
 /* The state of the diagram after k steps: which boxes exist, which edges have carried traffic, what each box holds. */
 function sdState(S, k){
@@ -9346,7 +9405,7 @@ function sdGo(k, animate){
     chCtaBind(cap);
     const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.arch) arOpen(); else if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
   }
-  sdButtons(n); sdProgress(n);
+  sdBar();
   $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask?'<span class="sd-q" title="A question to guess">?</span>':''}</button></li>`).join('');
   $('#sd-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ sdPause(); sdGo(+b.dataset.k, +b.dataset.k===sd.k+1); });
   sdReveal();
@@ -9382,11 +9441,10 @@ function sdReveal(){
   if(bottom > pane.clientHeight - ctl) pane.scrollTop += Math.min(top - 8, bottom - (pane.clientHeight - ctl) + 8);
 }
 /* the bar under the diagram: how far through this chapter you are */
-function sdProgress(n){ const t = $('#sd-prog-t'), i = $('#sd-prog-i'); if(!t || !i) return; t.innerHTML = sd.k ? `Step <b>${sd.k}</b> of ${n}` : `${n} steps`; i.style.width = (n ? 100*sd.k/n : 0) + '%'; }
-function sdButtons(n){
-  $('#sd-bk').disabled = sd.k===0 && !sd.pending; $('#sd-restart').disabled = sd.k===0 && !sd.pending;
-  $('#sd-fw').disabled = sd.k===n || !!sd.pending;
-  $('#sd-fw').innerHTML = sd.k===0 ? 'Start' : 'Next<span class="sd-wide"> step</span>';
+function sdBar(){
+  const S = sdProb().sim[sd.sim]; if(!sd.bar || !S || !sd.bar.el.isConnected) return;
+  const st = sd.k ? S.step[sd.k-1] : null;
+  sd.bar.sync({k:sd.k, n:S.step.length, zero:true, playing:!!sd.play, held:!!sd.pending, title: st ? sdFmt(st.msg || sdLabel(st.from)) : ''});
 }
 function sdAsks(S){ return S.step.filter(s=>s.ask).length; }
 /* Guess first: the question replaces the caption, with the diagram frozen just before the step. */
@@ -9394,7 +9452,7 @@ function sdAsk(S, st){
   const A = st.ask, cap = $('#sd-cap');
   cap.innerHTML = `<div class="sd-ask"><div class="sd-ask-h">Guess before you look</div><p class="sd-ask-q">${sdFmt(A.q)}</p><div class="sd-ask-opts">${A.options.map((o,i)=>`<button type="button" class="sd-opt-btn" data-a="${i}">${sdFmt(o)}</button>`).join('')}</div></div>`;
   cap.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=>{ sd.answers[sdAkey(sd.pending)] = +b.dataset.a; const k = sd.pending; sd.pending = 0; sdGo(k, true); });
-  sdButtons(S.step.length);
+  sdBar();
   const f = cap.querySelector('[data-a]'); if(f) f.focus({preventScroll:true});
   sdReveal();
 }
@@ -9698,23 +9756,20 @@ function arRender(){
     <div class="lr-stagecard sd-stagecard ar-card">
       <div class="ar-flows" role="tablist" aria-label="Flow to replay"><span class="ar-flows-h">Replay</span><button role="tab" data-arflow="-1" aria-selected="${ar.flow<0}">Every flow, end to end</button>${P.sim.map((s,j)=>`<button role="tab" data-arflow="${j}" aria-selected="${ar.flow===j}">${esc(s.title)}</button>`).join('')}</div>
       <div class="sd-canvas" id="ar-canvas"></div>
-      <div class="lr-ctl sd-ctl">
-        <div class="lr-prog"><span class="sd-prog-t" id="ar-prog-t"></span><span class="sd-prog" aria-hidden="true"><i id="ar-prog-i"></i></span></div>
-        <button type="button" class="btn lr-icon" id="ar-restart" title="Back to the start (R)" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-        <button type="button" class="btn" id="ar-bk" title="Previous step (Left arrow)">Previous<span class="sd-wide"> step</span></button>
-        <button type="button" class="btn" id="ar-play" title="Replay every step">Play</button>
-        <button type="button" class="btn primary" id="ar-fw" title="Next step (Right arrow)">Start</button>
-      </div>
+      <div class="sd-ctl" id="ar-ctl"></div>
     </div>
     <div class="sd-cap" id="ar-cap" aria-live="polite"></div>
     <div class="ar-tabs-wrap"><div class="seg-tabs ar-tabs" role="tablist" aria-label="About the whole design">${AR_TABS.map(([k,t],i)=>`<button role="tab" data-artab="${i}" aria-selected="${i===ar.tab}">${t}</button>`).join('')}</div></div>
     <div class="ar-body" id="ar-body"></div>`;
   box.querySelectorAll('[data-arflow]').forEach(b=> b.onclick = ()=>{ arStop(); ar.flow = +b.dataset.arflow; ar.k = 0; box.querySelectorAll('[data-arflow]').forEach(x=> x.setAttribute('aria-selected', x===b)); arGo(0, false); if(AR_TABS[ar.tab][0]==='life') arTab(); });
   box.querySelectorAll('[data-artab]').forEach(b=> b.onclick = ()=>{ ar.tab = +b.dataset.artab; arTab(); });
-  $('#ar-fw').onclick = ()=>{ arStop(); arGo(ar.k+1, true); };
-  $('#ar-bk').onclick = ()=>{ arStop(); arGo(ar.k-1, false); };
-  $('#ar-restart').onclick = ()=>{ arStop(); arGo(0, false); };
-  $('#ar-play').onclick = ()=> ar.play ? arStop() : arPlay();
+  ar.bar = lrSteps($('#ar-ctl'), { id:'ar',
+    next(){ arStop(); arGo(ar.k+1, true); },
+    back(){ arStop(); arGo(ar.k-1, false); },
+    restart(){ arStop(); arGo(0, false); },
+    play(){ ar.play ? arStop() : arPlay(); },
+    jump(k){ arStop(); arGo(k, k===ar.k+1); }
+  });
   arGo(ar.k, false); arTab();
 }
 function arPlay(){
@@ -9725,7 +9780,11 @@ function arPlay(){
   ar.play = setInterval(()=>{ if(ar.k >= arSeq(sdProb()).length) return arStop(); arGo(ar.k+1, true); }, RM ? 2600 : 2400);
   arSyncPlay();
 }
-function arSyncPlay(){ const b = $('#ar-play'); if(b) b.textContent = ar.play ? 'Pause' : (ar.k && ar.k >= arSeq(sdProb()).length ? 'Replay' : 'Play'); }
+function arSyncPlay(){
+  if(!ar.bar || !ar.bar.el.isConnected) return;
+  const seq = arSeq(sdProb()), n = seq.length, flows = new Set(seq.map(x=>x[0])).size;
+  ar.bar.sync({k:ar.k, n, zero:true, playing:!!ar.play, total:`${n} steps${flows>1 ? ` in ${flows} flows` : ''}`});
+}
 
 function arGo(k, animate){
   const P = sdProb(), seq = arSeq(P), n = seq.length;
@@ -9735,11 +9794,6 @@ function arGo(k, animate){
   const cur = k ? seq[k-1] : null;
   arDraw(cur, animate && !RM);
   arCaption(P, seq, cur);
-  $('#ar-bk').disabled = k===0; $('#ar-restart').disabled = k===0; $('#ar-fw').disabled = k===n;
-  $('#ar-fw').innerHTML = k===0 ? 'Start' : 'Next<span class="sd-wide"> step</span>';
-  const flows = new Set(seq.map(x=>x[0])).size;
-  $('#ar-prog-t').innerHTML = k ? `Step <b>${k}</b> of ${n}` : `${n} steps${flows>1 ? ` in ${flows} flows` : ''}`;
-  $('#ar-prog-i').style.width = (n ? 100*k/n : 0) + '%';
   arSyncPlay();
   document.querySelectorAll('#ar-body [data-ark]').forEach(b=> b.closest('li').className = +b.dataset.ark < k ? 'done' : +b.dataset.ark===k ? 'on' : '');
 }
@@ -12576,20 +12630,27 @@ function bsTrace(a, target){
   return F;
 }
 function bsRender(){
-  const f = hb.frames[hb.k], a = hb.a, root = $('#h-bs'); if(!root || !f) return;
+  const f = hb.frames[hb.k], a = hb.a, box = $('#h-bs'); if(!box || !f) return;
+  /* the demo redraws above the shared step bar, which stays put */
+  if(!box.querySelector('.bs-main')){ box.innerHTML = '<div class="bs-main"></div><div class="bs-ctl"></div>';
+    hb.bar = lrSteps(box.querySelector('.bs-ctl'), {
+      back(){ bsPause(); hb.k = Math.max(0, hb.k-1); bsRender(); },
+      next(){ bsPause(); hb.k = Math.min(hb.frames.length-1, hb.k+1); bsRender(); },
+      restart(){ bsPause(); hb.k = 0; bsRender(); },
+      play(){ if(hb.play) bsPause(); else { if(hb.k >= hb.frames.length-1) hb.k = 0; hb.play = setInterval(()=>{ if(mode!=='home' || hb.k >= hb.frames.length-1){ bsPause(); bsRender(); return; } hb.k++; bsRender(); }, 900); } bsRender(); },
+      jump(k){ bsPause(); hb.k = k - 1; bsRender(); }
+    }); }
+  const root = box.querySelector('.bs-main');
   const cells = a.map((v, i)=>{
     const out = i < f.lo || i > f.hi, cls = [out ? 'out' : '', i===f.mid ? 'mid' : '', f.found===i ? 'hit' : ''].join(' ');
     return `<button type="button" class="bs-c ${cls}" data-v="${v}" aria-label="Search for ${v}"><span class="bs-v">${v}</span><span class="bs-i">${i}</span></button>`; }).join('');
   const ptr = (name, i)=> i==null || i < 0 || i >= a.length ? '' : `<span class="bs-ptr p-${name}" style="--i:${i}">${name}</span>`;
-  root.innerHTML = `<div class="bs-top"><label class="bs-target">Find <input type="number" id="bs-t" value="${hb.target}" aria-label="Number to find"></label><span class="bs-hint">or click a number</span><span class="bs-step">Step ${hb.k+1} of ${hb.frames.length}</span></div>
+  root.innerHTML = `<div class="bs-top"><label class="bs-target">Find <input type="number" id="bs-t" value="${hb.target}" aria-label="Number to find"></label><span class="bs-hint">or click a number</span></div>
     <div class="bs-arr" style="--n:${a.length}">${cells}<div class="bs-ptrs">${ptr('lo', f.lo)}${ptr('mid', f.mid)}${ptr('hi', f.hi)}</div></div>
     <div class="bs-body"><pre class="bs-code">${BS_CODE.map((l, i)=>`<span class="${i===f.line?'on':''}">${esc(l)}</span>`).join('')}</pre>
       <dl class="bs-vars"><div><dt>lo</dt><dd>${f.lo}</dd></div><div><dt>hi</dt><dd>${f.hi}</dd></div><div><dt>mid</dt><dd>${f.mid==null?'–':f.mid}</dd></div><div><dt>a[mid]</dt><dd>${f.mid==null?'–':a[f.mid]}</dd></div></dl></div>
-    <p class="bs-note" aria-live="polite">${esc(f.note)}</p>
-    <div class="bs-ctl"><button type="button" class="btn" id="bs-back" ${hb.k?'':'disabled'}>Back</button><button type="button" class="btn" id="bs-play">${hb.play ? 'Pause' : 'Play'}</button><button type="button" class="btn-ink" id="bs-next" ${hb.k < hb.frames.length-1 ? '' : 'disabled'}>Step</button></div>`;
-  $('#bs-back').onclick = ()=>{ bsPause(); hb.k = Math.max(0, hb.k-1); bsRender(); };
-  $('#bs-next').onclick = ()=>{ bsPause(); hb.k = Math.min(hb.frames.length-1, hb.k+1); bsRender(); };
-  $('#bs-play').onclick = ()=>{ if(hb.play) bsPause(); else { if(hb.k >= hb.frames.length-1) hb.k = 0; hb.play = setInterval(()=>{ if(mode!=='home' || hb.k >= hb.frames.length-1){ bsPause(); return; } hb.k++; bsRender(); }, 900); } bsRender(); };
+    <p class="bs-note" aria-live="polite">${esc(f.note)}</p>`;
+  hb.bar.sync({k:hb.k + 1, n:hb.frames.length, playing:!!hb.play});
   const t = $('#bs-t'); t.onchange = ()=>{ const v = parseInt(t.value, 10); if(!isNaN(v)) bsSet(v); };
   root.querySelectorAll('.bs-c').forEach(b=> b.onclick = ()=> bsSet(+b.dataset.v));
 }
@@ -16823,7 +16884,7 @@ function chRefBind(){
   const h = $('#ch-ref-hide');
   if(h) h.onclick = ()=>{ chStopRef(); bd.chRef = false; $('#ch-ref').innerHTML = chRefHtml(); chRefBind(); };
 }
-function chStopRef(){ if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
+function chStopRef(){ chFlowStop(); if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
 function chMountRef(){
   const C = bd.ch, R = C.reference, host = $('#ch-ref-rig'); if(!host) return;
   chStopRef();
@@ -16837,15 +16898,27 @@ function chMountRef(){
   if(!bd.chRefE) bd.chRefE = chEvaluate(C, {nodes, edges});
 }
 function chPaintRef(){ chPaintFlow(); chPaintCmp(); }
+function chFlowStop(){ if(bd.chPlay){ clearInterval(bd.chPlay); bd.chPlay = 0; } }
 function chPaintFlow(){
-  const el = $('#ch-flow'), C = bd.ch; if(!el || !bd.chR) return;
+  const el = $('#ch-flow'), C = bd.ch; if(!el || !bd.chR){ chFlowStop(); return; }
   const F = C.reference.flow, i = Math.max(0, Math.min(F.length - 1, bd.chStep || 0)), f = F[i], N = C.reference.nodes.find(n=> n.id===f.node);
+  bd.chStep = i;
   bd.chR.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===f.node));
-  el.innerHTML = `<button type="button" class="bd-ib" id="ch-fp" aria-label="Previous step" ${i ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <p><span class="tnum">Step ${i + 1} of ${F.length}</span><b>${esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)}</b>${esc(f.say)}</p>
-    <button type="button" class="bd-ib" id="ch-fn" aria-label="Next step" ${i < F.length - 1 ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`;
-  $('#ch-fp').onclick = ()=>{ bd.chStep = i - 1; chPaintFlow(); $('#ch-fp').focus(); };
-  $('#ch-fn').onclick = ()=>{ bd.chStep = i + 1; chPaintFlow(); ($('#ch-fn').disabled ? $('#ch-fp') : $('#ch-fn')).focus(); };
+  /* the caption, then the shared step bar (built once per reference view) */
+  if(!el.querySelector('.ch-flow-bar')){ el.innerHTML = '<p aria-live="polite"></p><div class="ch-flow-bar"></div>';
+    bd.chBar = lrSteps(el.querySelector('.ch-flow-bar'), { id:'chf',
+      back(){ chFlowStop(); bd.chStep--; chPaintFlow(); },
+      next(){ chFlowStop(); bd.chStep++; chPaintFlow(); },
+      restart(){ chFlowStop(); bd.chStep = 0; chPaintFlow(); },
+      play(){ if(bd.chPlay){ chFlowStop(); return chPaintFlow(); }
+        if(bd.chStep >= bd.ch.reference.flow.length - 1) bd.chStep = -1;
+        const tick = ()=>{ if(!$('#ch-flow') || bd.chStep >= bd.ch.reference.flow.length - 1){ chFlowStop(); if($('#ch-flow')) chPaintFlow(); return; } bd.chStep++; chPaintFlow(); };
+        bd.chPlay = setInterval(tick, 2600); tick(); },
+      jump(k){ chFlowStop(); bd.chStep = k - 1; chPaintFlow(); },
+      name(k){ const g = bd.ch.reference.flow[k - 1], M = g && bd.ch.reference.nodes.find(n=> n.id===g.node); return M ? M.label || RIG_KINDS[M.kind].name : ''; }
+    }); }
+  el.querySelector('p').innerHTML = `<b>${esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)}</b>${esc(f.say)}`;
+  bd.chBar.sync({k:i + 1, n:F.length, playing:!!bd.chPlay, title: esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)});
 }
 function chPaintCmp(){
   const el = $('#ch-cmp'), C = bd.ch, RE = bd.chRefE; if(!el || !RE) return;
@@ -30392,15 +30465,8 @@ function dsMorph(el, html, ms){
 /* ---------- the simulation player (lessons and the playground) ----------
    Playback never stops by itself: once Play is pressed the run goes to the end. Questions live in the lesson's
    "Test your understanding" part and are only asked when the learner opens one (see dsTryPredict).
-   Each step stays on screen long enough to read its caption, and the timeline under the stage marks what kind of
-   thing happens at every step, taken from the run's own events. */
-const DS_SPEEDS = [.25, .5, 1, 2, 4];
-/* the kind of a step, for the timeline: compare, move (write, swap, shift, copy, pointer change), hash, stack, done */
-const DS_KIND = {cmp:'c', upd:'c', read:'c', edge:'c', write:'m', swap:'m', shift:'m', copy:'m', flip:'m', dp:'m', add:'m', mul:'m', aux:'m',
-  look:'h', put:'h', hash:'h', hit:'h', call:'s', push:'s', pop:'s', depth:'s', visit:'v'};
-const DS_KIND_NAME = {c:'compare or read', m:'write or move', h:'hash', s:'call or stack', v:'visit', f:'answer'};
-function dsStepKind(st, last){ if(last) return 'f'; for(const e of st.ev){ if(DS_KIND[e]) return DS_KIND[e]; } return ''; }
-/* how long a step stays on screen at 1×: long enough to read what it says */
+   Each step stays on screen long enough to read its caption. The bar under the stage is the shared step player
+   (lrSteps in 00a-steps.js), the same one every module uses. */
 /* how long a step stays on screen while playing: long enough to read its sentence and watch its motion. A step
    where nothing in the picture changes (only the code line moves on) passes quickly, so the scene keeps moving. */
 function dsDwell(st, prev){
@@ -30411,8 +30477,7 @@ function dsDwell(st, prev){
 const dsCodeHidden = ()=> store.get('lr.dsa.code')==='hide';
 function dsPlayer(host, o){
   const A = alFind(o.sim), L = o.lesson || null;
-  const P = { A, L, raw:{}, I:null, run:null, i:0, play:false, speed:o.speed || +(store.get('lr.dsa.speed') || 1) || 1, timer:0, err:'', host, o, lang:ds.lang, alive:true };
-  if(!DS_SPEEDS.includes(P.speed)) P.speed = 1;
+  const P = { A, L, raw:{}, I:null, run:null, i:0, play:false, speed:o.speed || 1, timer:0, err:'', host, o, lang:ds.lang, alive:true };
   const saved = (()=>{ try{ return JSON.parse(store.get('lr.algo.' + A.id) || 'null'); }catch(e){ return null; } })();
   P.load = raw=>{ const R = alParse(A, raw || {}); if(R.err) return R.err; P.raw = raw || {}; P.I = R.I; P.run = alTrace(A, R.I); P.i = 0; return ''; };
   if(P.load(o.raw || (saved && saved.raw))) P.load({});
@@ -30429,19 +30494,8 @@ function dsPlayer(host, o){
           ${compact ? '' : `<button type="button" class="ds-tb" data-a="edit" aria-expanded="false">${DS_ICON.edit}<span>Your input</span></button><button type="button" class="ds-tb" data-a="rand" title="Random input">${DS_ICON.dice}<span>Random</span></button>${o.onFocus ? `<button type="button" class="ds-tb" data-a="focus" aria-pressed="${!!o.focused}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>` : ''}<button type="button" class="ds-tb" data-a="code" aria-pressed="${!hideCode}" title="Show or hide the code panel (C)">${DS_ICON.code}<span>Code</span></button><button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button>`}</div>
         ${compact ? '' : `<form class="al-form ds-form" hidden>${fields}<div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Example</button></div></form><p class="al-err ds-err" role="alert" hidden></p>`}
         <div class="al-canvas ds-canvas"></div>
-        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p><p class="ds-ev" aria-label="Operations in this step"></p></div>${compact ? '' : '<button type="button" class="btn-ink ds-next" data-a="next"></button>'}</div>
-        <div class="ds-ctl" role="group" aria-label="Playback">
-          <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-          <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-          <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-          <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-          <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-          ${compact ? '' : `<button type="button" class="al-b" data-a="restart" aria-label="Restart" title="Play again from the start">${DS_ICON.restart}</button>`}
-          <div class="ds-time"><div class="ds-ticks" aria-hidden="true"></div><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
-          <span class="al-count tnum"></span>
-          ${compact ? '' : `<div class="al-speed" role="radiogroup" aria-label="Speed">${DS_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.25 ? '¼' : x===.5 ? '½' : x}×</button>`).join('')}</div>`}
-        </div>
-        ${compact ? '' : `<p class="ds-legend" aria-hidden="true">${['c', 'm', 'h', 's', 'v', 'f'].filter(k=> P.run.steps.some((s, j)=> dsStepKind(s, j===P.run.steps.length - 1)===k)).map(k=> `<span><i class="k-${k}"></i>${DS_KIND_NAME[k]}</span>`).join('')}</p>`}
+        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p><p class="ds-ev" aria-label="Operations in this step"></p></div></div>
+        <div class="ds-ctl"></div>
       </section>
       ${compact ? `<p class="ds-mini-c"><span>${esc(AL_OPS[A.opk])}</span> <b class="tnum" data-c="${A.opk}">0</b></p>` : `<aside class="ds-side" aria-label="Code and execution">
         <section class="al-panel ds-codep" aria-label="Code"><div class="ds-ltabs" role="tablist" aria-label="Language">${DS_LANGS.map(([k, t])=> `<button type="button" role="tab" data-lang="${k}" aria-selected="${P.lang===k}">${t}</button>`).join('')}<span class="spacer"></span>${P.lang==='py' && !o.noEditor ? `<button type="button" class="link-btn inline ds-run" data-a="editor">Run it</button>` : ''}<button type="button" class="ds-x" data-a="code" aria-label="Hide the code panel" title="Hide the code panel (C)">${DS_ICON.close}</button></div><pre class="al-code ds-code"></pre></section>
@@ -30452,16 +30506,11 @@ function dsPlayer(host, o){
       </aside>`}
     </div>`;
     host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
-    host.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; if(!o.compact) store.set('lr.dsa.speed', String(P.speed)); host.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); if(P.play){ P.stop(); P.start(); } });
     host.querySelectorAll('[data-lang]').forEach(b=> b.onclick = ()=>{ P.lang = ds.lang = b.dataset.lang; store.set('lr.dsa.lang', ds.lang); const was = P.play; P.stop(); P.render(); if(was) P.start(); });
-    const sc = q('.al-scrub'); sc.oninput = e=>{ P.stop(); P.go(+e.target.value, true); };
+    P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1, true); } });
     const f = q('.ds-form'); if(f) f.onsubmit = e=>{ e.preventDefault(); P.apply(); };
-    P.ticks(); P.code(); P.go(P.i, true);
+    P.code(); P.go(P.i, true);
   };
-  /* the timeline: one mark per step (grouped when there are many), coloured by what happens in it */
-  P.ticks = ()=>{ const el = q('.ds-ticks'); if(!el) return; const S = P.run.steps, n = S.length, b = Math.max(1, Math.ceil(n/240)), out = [];
-    for(let j = 0; j < n; j += b){ let k = ''; for(let t = j; t < Math.min(n, j + b); t++){ const x = dsStepKind(S[t], t===n - 1); if(x && (!k || x==='f' || (k==='c' && x!=='c'))) k = x; } out.push(`<i class="k-${k || 'n'}"></i>`); }
-    el.innerHTML = out.join(''); };
   P.code = ()=>{ const pre = q('.ds-code'); if(!pre) return;
     pre.innerHTML = dsCodeLines(A, P.I, P.lang).map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, P.lang) || ' '}</span></div>`).join(''); };
   P.apply = ()=>{ const raw = {}; host.querySelectorAll('.ds-form input').forEach(x=> raw[x.name] = x.value);
@@ -30518,20 +30567,11 @@ function dsPlayer(host, o){
       vv.innerHTML = ks.length ? ks.map(k=> `<div class="${prev && JSON.stringify(pv[k])!==JSON.stringify(st.vars[k]) ? 'chg' : ''}"><dt>${esc(k)}</dt><dd>${esc(String(st.vars[k]))}</dd></div>`).join('') : '<p class="al-none-v">No variables yet.</p>'; }
     host.querySelectorAll('[data-c]').forEach(d=>{ const k = d.dataset.c, v = st.c[k] || 0, was = prev ? prev.c[k] || 0 : 0, before = d.textContent; d.textContent = v.toLocaleString('en-US'); const row = d.closest('[data-ck]'); if(row) row.classList.toggle('chg', v!==was);
       if(d.closest('.ds-chip') && before!==d.textContent && before!=='' && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
-    const nb = q('.ds-next');
-    if(nb){ const nx = S[P.i + 1], ln = nx && dsTagLine(A, P.lang, nx.tag), code = ln ? dsCodeLines(A, P.I, P.lang)[ln - 1].trim() : '';
-      nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : `<span>Next${code ? ':' : ' step'}</span>${code ? `<code>${esc(code.length > 46 ? code.slice(0, 44) + '…' : code)}</code>` : ''}${DS_ICON.next}`;
-      nb.title = last ? 'Back to the first step' : 'Run the next line (→)'; }
-    const sc = q('.al-scrub'); sc.max = S.length - 1; sc.value = P.i;
-    const tk = q('.ds-ticks'); if(tk) tk.style.setProperty('--at', (S.length > 1 ? P.i/(S.length - 1) : 1).toFixed(4));
-    q('.al-count').textContent = `${P.i + 1} / ${S.length}`;
-    q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
-    q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
     if(o.onStep) o.onStep(P, st);
     if(last && o.onEnd) o.onEnd(P);
     P.sync();
   };
-  P.sync = ()=>{ const b = q('[data-a="play"]'); if(!b) return; b.innerHTML = P.play ? DS_ICON.pause : DS_ICON.play; b.setAttribute('aria-label', P.play ? 'Pause' : 'Play'); };
+  P.sync = ()=>{ if(P.bar && P.run) P.bar.sync({k:P.i + 1, n:P.run.steps.length, playing:P.play}); };
   P.start = ()=>{
     if(P.i >= P.run.steps.length - 1) P.go(0, true);
     P.play = true; P.sync();
@@ -31884,22 +31924,13 @@ function iwPlay(p, ph, R, code, o={}){
   const lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
   if(!S.length){ ph.innerHTML = `<p class="iw-wait bad">${R.err ? esc(R.err) : 'No line of the code ran.'}</p>`; return; }
   const empty = R.src==='mine' && !R.err && (code.trim()===p.start_py.trim() || S.filter(s=> s.e==='line').length <= 1);
-  const P = { i:0, play:false, speed:1, timer:0, alive:true, host:ph };
+  const P = { i:0, play:false, timer:0, alive:true, host:ph };
   ph.innerHTML = `${empty ? `<p class="ds-note iw-hint">Your function does no work yet, so there is little to watch. Write some code in the Code tab${iwCanSeeSolution(p) ? ', or watch the solution' : ''}.</p>` : ''}<div class="ds-ws${o.compact ? ' compact iw-two' : ''}">
     <section class="ds-stage" aria-label="Your code running, line by line">
       <div class="ds-stage-top"><span class="ds-inp">${esc(p.kind==='design' ? R.args[0].join(', ') : p.params.map((n, i)=> `${n} = ${JSON.stringify(R.args[i])}`).join('   ·   ')).slice(0, 160)}</span><span class="spacer"></span><span class="ds-chip" title="Lines of code run so far, counted as the code runs"><span>Lines run</span><b class="tnum" data-c="lines">0</b></span></div>
       <div class="al-canvas ds-canvas iw-canvas"></div>
-      <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-ev iw-stack" aria-label="Call stack"></p></div><button type="button" class="btn-ink ds-next" data-a="next"></button></div>
-      <div class="ds-ctl" role="group" aria-label="Playback">
-        <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-        <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-        <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-        <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-        <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-        <input type="range" class="al-scrub" min="0" max="${S.length - 1}" value="0" aria-label="Jump to step">
-        <span class="al-count tnum"></span>
-        <div class="al-speed" role="radiogroup" aria-label="Speed">${[.5, 1, 2, 4].map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${x===1}">${x}×</button>`).join('')}</div>
-      </div>
+      <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-ev iw-stack" aria-label="Call stack"></p></div></div>
+      <div class="ds-ctl"></div>
       <div class="iw-end" hidden></div>
     </section>
     <aside class="ds-side">
@@ -31914,7 +31945,7 @@ function iwPlay(p, ph, R, code, o={}){
   const hits = i=>{ const o = {}; for(let k = 0; k < i; k++) if(S[k].e==='line') o[S[k].l] = (o[S[k].l] || 0) + 1; return o; };
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; P.sync(); };
   P.kill = ()=>{ clearTimeout(P.timer); P.play = false; P.alive = false; };
-  P.sync = ()=>{ const b = q('[data-a="play"]'); if(!b) return; b.innerHTML = P.play ? DS_ICON.pause : DS_ICON.play; b.setAttribute('aria-label', P.play ? 'Pause' : 'Play'); };
+  P.sync = ()=>{ if(P.bar) P.bar.sync({k:P.i + 1, n:S.length, playing:P.play}); };
   P.go = i=>{
     if(!P.alive) return;
     P.i = Math.max(0, Math.min(S.length - 1, i));
@@ -31933,13 +31964,7 @@ function iwPlay(p, ph, R, code, o={}){
     ph.querySelectorAll('[data-c]').forEach(d=>{ const k = d.dataset.c, before = d.textContent; d.textContent = c[k].toLocaleString('en-US');
       const row = d.closest('.ds-ctr > div'); if(row) row.classList.toggle('chg', c[k]!==c0[k]);
       if(d.closest('.ds-chip') && before!==d.textContent && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
-    const nb = q('.ds-next'), nx = S[P.i + 1], code = nx ? (lines[nx.l - 1] || '').trim() : '';
-    nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : nx.e==='call' ? `<span>Next: call</span><code>${esc(nx.fn)}</code>${DS_ICON.next}` : nx.e==='return' ? `<span>Next: return from</span><code>${esc(nx.fn)}</code>${DS_ICON.next}` : `<span>Next:</span><code>${esc(code.length > 46 ? code.slice(0, 44) + '…' : code)}</code>${DS_ICON.next}`;
-    nb.title = last ? 'Back to the first step' : 'Run the next line (→)';
-    const sc = q('.al-scrub'); sc.value = P.i;
-    q('.al-count').textContent = `${P.i + 1} / ${S.length}${R.truncated ? '+' : ''}`;
-    q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
-    q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
+    P.sync();
     const end = q('.iw-end'); end.hidden = !last;
     if(last) end.innerHTML = iwEnd(p, R);
   };
@@ -31954,12 +31979,10 @@ function iwPlay(p, ph, R, code, o={}){
   P.start = ()=>{
     if(P.i >= S.length - 1) P.go(0);
     P.play = true; P.sync();
-    const tick = ()=>{ if(!P.play || !P.alive || !ph.isConnected) return; if(P.i >= S.length - 1){ P.stop(); return; } P.go(P.i + 1); P.timer = setTimeout(tick, 850/P.speed); };
-    P.timer = setTimeout(tick, 850/P.speed);
+    const tick = ()=>{ if(!P.play || !P.alive || !ph.isConnected) return; if(P.i >= S.length - 1){ P.stop(); return; } P.go(P.i + 1); P.timer = setTimeout(tick, 850); };
+    P.timer = setTimeout(tick, 850);
   };
-  ph.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
-  ph.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; ph.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); });
-  q('.al-scrub').oninput = e=>{ P.stop(); P.go(+e.target.value); };
+  P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1); } });
   if(!o.own) iw.P = ds.player = P;
   P.go(0); P.sync();
   if(!dsReduce() && !empty && !o.still) P.start();
@@ -36794,12 +36817,10 @@ const nqDone = id => !!nqP(id).watched;
 const NQ_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Practice', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
 
 /* ---------- the simulation player ---------- */
-const NQ_SPEEDS = [.5, 1, 2, 4];
 function nqDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1300, Math.min(3600, 900 + n*24)); }
 function nqPlayer(host, simId, o={}){
   const S = NQ_SIMS[simId];
-  const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, speed: +(store.get('lr.nosql.speed') || 1) || 1, err:''};
-  if(!NQ_SPEEDS.includes(P.speed)) P.speed = 1;
+  const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, err:''};
   S.controls.forEach(c=> P.p[c.k] = c.def);
   Object.assign(P.p, o.p || {});
   const q = s => host.querySelector(s);
@@ -36807,8 +36828,8 @@ function nqPlayer(host, simId, o={}){
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; P.syncPlay(); };
   P.kill = ()=>{ P.stop(); P.alive = false; };
   P.start = ()=>{ if(!P.alive) return; if(P.i >= P.run.steps.length - 1) P.go(0, true); P.play = true; P.syncPlay(); P.tick(); };
-  P.tick = ()=>{ clearTimeout(P.timer); if(!P.play) return; P.timer = setTimeout(()=>{ if(!P.play || !P.alive) return; if(P.i < P.run.steps.length - 1){ P.go(P.i + 1); P.tick(); } else P.stop(); }, nqDwell(P.run.steps[P.i]) / P.speed); };
-  P.syncPlay = ()=>{ const b = q('[data-a="play"]'); if(b){ b.innerHTML = P.play ? DS_ICON.pause : DS_ICON.play; b.setAttribute('aria-label', P.play ? 'Pause' : 'Play'); } };
+  P.tick = ()=>{ clearTimeout(P.timer); if(!P.play) return; P.timer = setTimeout(()=>{ if(!P.play || !P.alive) return; if(P.i < P.run.steps.length - 1){ P.go(P.i + 1); P.tick(); } else P.stop(); }, nqDwell(P.run.steps[P.i])); };
+  P.syncPlay = ()=>{ if(P.bar && P.run) P.bar.sync({k:P.i + 1, n:P.run.steps.length, playing:P.play}); };
   /* change inputs and run again: the run restarts from the first step so the learner sees the whole story */
   P.set = (patch, keepStep)=>{ Object.assign(P.p, patch); const was = P.i; P.compute(); P.drawControls(); if(keepStep) P.go(Math.min(was, P.run.steps.length - 1), true); else { P.go(0, true); if(!dsReduce()) P.start(); } if(o.onSet) o.onSet(P); };
   P.go = (i, still)=>{
@@ -36817,12 +36838,10 @@ function nqPlayer(host, simId, o={}){
     const cv = q('.nq-canvas');
     let html = ''; try{ html = st.view==null ? `<p class="nq-err">${esc(P.err || 'Nothing to show.')}</p>` : S.draw(st.view, P.p); }catch(e){ html = `<p class="nq-err">${esc(e.message)}</p>`; }
     if(still || dsReduce()){ cv.innerHTML = html; } else dsMorph(cv, html, 560);
-    if(!still) nqPackets(cv, st.view && st.view.msgs, 900 / Math.max(1, P.speed*.8));
+    if(!still) nqPackets(cv, st.view && st.view.msgs, 900);
     q('.nq-what').innerHTML = st.note;
     const why = q('.nq-why'); why.hidden = !st.why; why.innerHTML = st.why ? `<b>Why</b>${st.why}` : '';
-    q('.al-count').textContent = `${P.i + 1} / ${steps.length}`;
-    const sc = q('.al-scrub'); sc.max = steps.length - 1; sc.value = P.i;
-    host.querySelector('.ds-ctl').classList.toggle('held', P.i >= steps.length - 1 && !P.play);
+    P.syncPlay();
     P.side(st);
     if(o.onStep) o.onStep(P, st);
     if(P.i===steps.length - 1 && o.onEnd) o.onEnd(P);
@@ -36847,7 +36866,8 @@ function nqPlayer(host, simId, o={}){
       if(c.type==='range') return `<label class="nq-c nq-cr"><span class="nq-cl">${esc(c.label)} <b class="tnum">${esc(c.fmt ? c.fmt(v) : v)}</b></span><input type="range" data-c="${c.k}" min="${c.min}" max="${c.max}" step="${c.step || 1}" value="${v}"></label>`;
       if(c.type==='select') return `<label class="nq-c"><span class="nq-cl">${esc(c.label)}</span><select data-c="${c.k}">${c.opts.map(([x, t])=> `<option value="${esc(x)}"${String(v)===String(x) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
       return `<label class="nq-c nq-ct"><span class="nq-cl">${esc(c.label)}</span><span class="nq-ti"><input type="text" data-c="${c.k}" value="${esc(v)}" spellcheck="false" autocomplete="off"><button type="button" class="btn sm" data-run="${c.k}">Run</button></span></label>`;
-    }).join('');
+    }).join('') + `<button type="button" class="btn sm nq-reset" data-reset>Reset the inputs</button>`;
+    box.querySelector('[data-reset]').onclick = ()=> P.act('reset');
     box.querySelectorAll('button[data-c]').forEach(b=> b.onclick = ()=>{ const c = S.controls.find(x=> x.k===b.dataset.c); const raw = b.dataset.v; P.set({[c.k]: typeof c.def==='number' ? +raw : raw}); });
     box.querySelectorAll('input[type="range"]').forEach(r=>{ r.oninput = ()=>{ const c = S.controls.find(x=> x.k===r.dataset.c); r.previousElementSibling.querySelector('b').textContent = c.fmt ? c.fmt(+r.value) : r.value; }; r.onchange = ()=> P.set({[r.dataset.c]: +r.value}); });
     box.querySelectorAll('select').forEach(s=> s.onchange = ()=> P.set({[s.dataset.c]: s.value}));
@@ -36865,17 +36885,7 @@ function nqPlayer(host, simId, o={}){
         ${S.controls.length ? `<div class="nq-ctls"${o.compact ? ' hidden' : ''}></div>` : ''}
         <div class="nq-canvas ds-canvas"></div>
         <div class="ds-say"><div aria-live="polite"><p class="ds-what nq-what"></p><p class="ds-why nq-why" hidden></p></div></div>
-        <div class="ds-ctl" role="group" aria-label="Playback">
-          <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-          <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-          <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-          <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-          <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-          <button type="button" class="al-b" data-a="reset" aria-label="Reset the inputs" title="Reset the inputs and play again">${DS_ICON.restart}</button>
-          <div class="ds-time"><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
-          <span class="al-count tnum"></span>
-          <div class="al-speed" role="radiogroup" aria-label="Speed">${NQ_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.5 ? '½' : x}×</button>`).join('')}</div>
-        </div>
+        <div class="ds-ctl"></div>
       </section>
       ${o.compact ? '' : `<aside class="ds-side nq-side" aria-label="Commands and execution">
         <section class="al-panel"><div class="al-ph"><span>Commands and replies</span></div><div class="nq-log" tabindex="0" aria-label="Commands so far"></div></section>
@@ -36883,8 +36893,7 @@ function nqPlayer(host, simId, o={}){
       </aside>`}</div>`;
     if(o.compact){ const side = document.createElement('div'); side.hidden = true; side.innerHTML = '<div class="nq-log"></div><dl class="nq-met"></dl><div class="nq-deep"></div>'; host.appendChild(side); }
     host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a, b));
-    host.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; store.set('lr.nosql.speed', String(P.speed)); host.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); if(P.play){ P.tick(); } });
-    const sc = q('.al-scrub'); sc.oninput = e=>{ P.stop(); P.go(+e.target.value, true); };
+    P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1, true); } });
     P.drawControls(); P.syncPlay(); P.go(P.i, true);
   };
   P.act = (a, b)=>{
@@ -37644,31 +37653,9 @@ function sqStmtCard(sql, st){
 /* the order PostgreSQL works through a SELECT, which is not the order it is written in */
 const SQ_ORDER = [['from', 'FROM'], ['where', 'WHERE'], ['group', 'GROUP BY'], ['having', 'HAVING'], ['select', 'SELECT'], ['distinct', 'DISTINCT'], ['order', 'ORDER BY'], ['limit', 'LIMIT']];
 
-/* the playback controls, kept in one place so every lesson can move to the site's shared step player at once */
-function sqCtlHtml(P){
-  return `<div class="ds-ctl" role="group" aria-label="Playback">
-          <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-          <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-          <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-          <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-          <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-          <button type="button" class="al-b" data-a="restart" aria-label="Restart" title="Play again from the start">${DS_ICON.restart}</button>
-          <div class="ds-time"><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
-          <span class="al-count tnum"></span>
-          <div class="al-speed" role="radiogroup" aria-label="Speed">${DS_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.25 ? '¼' : x===.5 ? '½' : x}×</button>`).join('')}</div>
-        </div>`;
-}
-function sqCtlSync(P, q, S, last){
-    const nb = q('.ds-next'); nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : `<span>Next${S[P.i + 1].label ? ': ' : ' step'}</span>${S[P.i + 1].label ? `<code>${esc(S[P.i + 1].label)}</code>` : ''}${DS_ICON.next}`;
-    const sc = q('.al-scrub'); sc.max = S.length - 1; sc.value = P.i;
-    q('.al-count').textContent = `${P.i + 1} / ${S.length}`;
-    q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
-    q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
-}
 /* ---------- the player ---------- */
 function sqPlayer(host, C){
-  const P = { C, sql:store.get('lr.sql.q.' + C.id) || C.sql, run:null, i:0, play:false, speed:+(store.get('lr.dsa.speed') || 1) || 1, timer:0, alive:true, busy:false, err:'' };
-  if(!DS_SPEEDS.includes(P.speed)) P.speed = 1;
+  const P = { C, sql:store.get('lr.sql.q.' + C.id) || C.sql, run:null, i:0, play:false, timer:0, alive:true, busy:false, err:'' };
   const q = s => host.querySelector(s);
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; };
   P.kill = ()=>{ P.stop(); P.alive = false; };
@@ -37685,8 +37672,8 @@ function sqPlayer(host, C){
           <div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Back to the lesson's SQL</button></div></form>
         <p class="al-err ds-err" role="alert" hidden></p>
         <div class="al-canvas ds-canvas sq-canvas"><p class="sq-boot"><i class="sq-spin" aria-hidden="true"></i>${model ? 'Preparing the model…' : 'Starting PostgreSQL in your browser…'}</p></div>
-        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p></div><button type="button" class="btn-ink ds-next" data-a="next"></button></div>
-        ${sqCtlHtml(P)}
+        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p></div></div>
+        <div class="ds-ctl"></div>
       </section>
       <aside class="ds-side" aria-label="SQL and what the database did">
         <section class="al-panel ds-codep" aria-label="SQL"><div class="ds-ltabs"><span class="sq-pt-h">The SQL</span><span class="spacer"></span><button type="button" class="ds-x" data-a="code" aria-label="Hide the SQL panel" title="Hide the SQL panel (C)">${DS_ICON.close}</button></div><pre class="al-code ds-code sq-code"></pre></section>
@@ -37694,8 +37681,8 @@ function sqPlayer(host, C){
       </aside></div>`;
     sqObserve(q('.sq-canvas'));
     host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
-    host.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; store.set('lr.dsa.speed', String(P.speed)); host.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); if(P.play){ P.stop(); P.start(); } });
-    q('.al-scrub').oninput = e=>{ P.stop(); P.go(+e.target.value); };
+    P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ if(!P.run) return; P.stop(); P.go(k - 1); },
+      name:k=>{ const st = P.run && P.run.steps[k - 1]; return st && st.label || ''; } });
     q('.sq-form').onsubmit = e=>{ e.preventDefault(); P.load(q('.sq-form textarea').value, true); };
     q('.sq-form textarea').onkeydown = e=>{ if((e.ctrlKey || e.metaKey) && e.key==='Enter'){ e.preventDefault(); P.load(e.target.value, true); } };
   };
@@ -37730,17 +37717,17 @@ function sqPlayer(host, C){
       d.textContent = typeof v==='number' ? v.toLocaleString('en-US') : v; const row = d.closest('[data-ck]'); if(row) row.classList.toggle('chg', v!==was);
       if(before!==d.textContent && before!=='' && !dsReduce()) d.animate([{transform:'translateY(-5px)', color:'var(--ref)'}, {transform:'none'}], {duration:340, easing:DS_EASE}); });
     q('.sq-side-x').innerHTML = st.side || P.run.side || '';
-    sqCtlSync(P, q, S, last);
     const now = $('#sq-now'); if(now) now.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${S.length}</span></p><p class="ds-now-w">${st.note}</p>`;
     if(last && !sqDone(C.id)) sqSave(C.id, p=>{ p.watched = 1; });
     P.sync();
   };
-  P.sync = ()=>{ const b = q('[data-a="play"]'); if(!b) return; b.innerHTML = P.play ? DS_ICON.pause : DS_ICON.play; b.setAttribute('aria-label', P.play ? 'Pause' : 'Play'); };
+  P.sync = ()=>{ if(!P.bar || !P.run) return; const S = P.run.steps, st = S[P.i];
+    P.bar.sync({k:P.i + 1, n:S.length, playing:P.play, title: st && st.label ? `<code>${esc(st.label.length > 48 ? st.label.slice(0, 46) + '…' : st.label)}</code>` : ''}); };
   P.start = ()=>{
     if(!P.run) return;
     if(P.i >= P.run.steps.length - 1) P.go(0);
     P.play = true; P.sync();
-    const dwell = ()=> Math.max(1300, Math.min(3200, 900 + String(P.run.steps[P.i].note || '').replace(/<[^>]+>/g, '').length * 22)) / P.speed;
+    const dwell = ()=> Math.max(1300, Math.min(3200, 900 + String(P.run.steps[P.i].note || '').replace(/<[^>]+>/g, '').length * 22));
     const tick = ()=>{ if(!P.play || !P.alive || !host.isConnected) return; if(P.i >= P.run.steps.length - 1){ P.stop(); P.sync(); return; } P.go(P.i + 1); P.timer = setTimeout(tick, dwell()); };
     P.timer = setTimeout(tick, dwell());
   };

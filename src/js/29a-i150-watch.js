@@ -377,22 +377,13 @@ function iwPlay(p, ph, R, code, o={}){
   const lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
   if(!S.length){ ph.innerHTML = `<p class="iw-wait bad">${R.err ? esc(R.err) : 'No line of the code ran.'}</p>`; return; }
   const empty = R.src==='mine' && !R.err && (code.trim()===p.start_py.trim() || S.filter(s=> s.e==='line').length <= 1);
-  const P = { i:0, play:false, speed:1, timer:0, alive:true, host:ph };
+  const P = { i:0, play:false, timer:0, alive:true, host:ph };
   ph.innerHTML = `${empty ? `<p class="ds-note iw-hint">Your function does no work yet, so there is little to watch. Write some code in the Code tab${iwCanSeeSolution(p) ? ', or watch the solution' : ''}.</p>` : ''}<div class="ds-ws${o.compact ? ' compact iw-two' : ''}">
     <section class="ds-stage" aria-label="Your code running, line by line">
       <div class="ds-stage-top"><span class="ds-inp">${esc(p.kind==='design' ? R.args[0].join(', ') : p.params.map((n, i)=> `${n} = ${JSON.stringify(R.args[i])}`).join('   ·   ')).slice(0, 160)}</span><span class="spacer"></span><span class="ds-chip" title="Lines of code run so far, counted as the code runs"><span>Lines run</span><b class="tnum" data-c="lines">0</b></span></div>
       <div class="al-canvas ds-canvas iw-canvas"></div>
-      <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-ev iw-stack" aria-label="Call stack"></p></div><button type="button" class="btn-ink ds-next" data-a="next"></button></div>
-      <div class="ds-ctl" role="group" aria-label="Playback">
-        <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-        <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-        <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-        <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-        <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-        <input type="range" class="al-scrub" min="0" max="${S.length - 1}" value="0" aria-label="Jump to step">
-        <span class="al-count tnum"></span>
-        <div class="al-speed" role="radiogroup" aria-label="Speed">${[.5, 1, 2, 4].map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${x===1}">${x}×</button>`).join('')}</div>
-      </div>
+      <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-ev iw-stack" aria-label="Call stack"></p></div></div>
+      <div class="ds-ctl"></div>
       <div class="iw-end" hidden></div>
     </section>
     <aside class="ds-side">
@@ -407,7 +398,7 @@ function iwPlay(p, ph, R, code, o={}){
   const hits = i=>{ const o = {}; for(let k = 0; k < i; k++) if(S[k].e==='line') o[S[k].l] = (o[S[k].l] || 0) + 1; return o; };
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; P.sync(); };
   P.kill = ()=>{ clearTimeout(P.timer); P.play = false; P.alive = false; };
-  P.sync = ()=>{ const b = q('[data-a="play"]'); if(!b) return; b.innerHTML = P.play ? DS_ICON.pause : DS_ICON.play; b.setAttribute('aria-label', P.play ? 'Pause' : 'Play'); };
+  P.sync = ()=>{ if(P.bar) P.bar.sync({k:P.i + 1, n:S.length, playing:P.play}); };
   P.go = i=>{
     if(!P.alive) return;
     P.i = Math.max(0, Math.min(S.length - 1, i));
@@ -426,13 +417,7 @@ function iwPlay(p, ph, R, code, o={}){
     ph.querySelectorAll('[data-c]').forEach(d=>{ const k = d.dataset.c, before = d.textContent; d.textContent = c[k].toLocaleString('en-US');
       const row = d.closest('.ds-ctr > div'); if(row) row.classList.toggle('chg', c[k]!==c0[k]);
       if(d.closest('.ds-chip') && before!==d.textContent && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
-    const nb = q('.ds-next'), nx = S[P.i + 1], code = nx ? (lines[nx.l - 1] || '').trim() : '';
-    nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : nx.e==='call' ? `<span>Next: call</span><code>${esc(nx.fn)}</code>${DS_ICON.next}` : nx.e==='return' ? `<span>Next: return from</span><code>${esc(nx.fn)}</code>${DS_ICON.next}` : `<span>Next:</span><code>${esc(code.length > 46 ? code.slice(0, 44) + '…' : code)}</code>${DS_ICON.next}`;
-    nb.title = last ? 'Back to the first step' : 'Run the next line (→)';
-    const sc = q('.al-scrub'); sc.value = P.i;
-    q('.al-count').textContent = `${P.i + 1} / ${S.length}${R.truncated ? '+' : ''}`;
-    q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
-    q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
+    P.sync();
     const end = q('.iw-end'); end.hidden = !last;
     if(last) end.innerHTML = iwEnd(p, R);
   };
@@ -447,12 +432,10 @@ function iwPlay(p, ph, R, code, o={}){
   P.start = ()=>{
     if(P.i >= S.length - 1) P.go(0);
     P.play = true; P.sync();
-    const tick = ()=>{ if(!P.play || !P.alive || !ph.isConnected) return; if(P.i >= S.length - 1){ P.stop(); return; } P.go(P.i + 1); P.timer = setTimeout(tick, 850/P.speed); };
-    P.timer = setTimeout(tick, 850/P.speed);
+    const tick = ()=>{ if(!P.play || !P.alive || !ph.isConnected) return; if(P.i >= S.length - 1){ P.stop(); return; } P.go(P.i + 1); P.timer = setTimeout(tick, 850); };
+    P.timer = setTimeout(tick, 850);
   };
-  ph.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
-  ph.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; ph.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); });
-  q('.al-scrub').oninput = e=>{ P.stop(); P.go(+e.target.value); };
+  P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1); } });
   if(!o.own) iw.P = ds.player = P;
   P.go(0); P.sync();
   if(!dsReduce() && !empty && !o.still) P.start();
