@@ -180,7 +180,7 @@ function chHead(){
   return `<div class="ch-top"><button type="button" class="ch-back" id="ch-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All challenges</button>${chTabs('lib')}</div>
     <header class="bd-head ch-head"><div><p class="al-eye">${bd.daily ? `Daily fix · ${esc(pd.fmt(bd.daily.date))}` : 'Interview challenge'} · ${chLevelName(C.level)} · about ${C.minutes} min${chCompanies(C).length ? ` · reported at ${esc(chListWords(chCompanies(C)))}` : ''}</p><h1>${esc(C.title)}</h1>
       ${ls.length ? `<p class="ch-ls">Background: ${ls.map(L=> `<button type="button" class="ch-l" data-lesson="${esc(L.id)}">${esc(L.title)}</button>`).join(', ')}</p>` : ''}</div>
-      <div class="ch-hact">${iv ? '' : '<button type="button" class="lr-pn-b cx-askbtn" id="ch-coach" aria-label="Ask the Coach" title="Ask the AI Coach about this design, with its parts and your test results"><span class="sig" aria-hidden="true"></span><span>Ask the Coach</span></button>'}<button type="button" class="btn-ink" id="ch-run"${iv && !ivOn ? ' hidden' : ''}>Run the tests</button></div></header>
+      <div class="ch-hact">${iv ? '' : '<button type="button" class="lr-pn-b cx-askbtn" id="ch-coach" aria-label="Ask Tony" title="Ask Tony about this design: Tony reads its parts and the simulator&#39;s test results"><span class="sig" aria-hidden="true"></span><span>Ask Tony</span></button>'}<button type="button" class="btn-ink" id="ch-run"${iv && !ivOn ? ' hidden' : ''}>Run the tests</button></div></header>
     ${chModeBar()}${chDailyBanner()}
     <section class="ch-brief" aria-label="The brief"><div class="seg-tabs sm" role="tablist" aria-label="Brief">${CH_BTABS.map(([k, l])=> `<button type="button" role="tab" data-bt="${k}" aria-selected="${bd.chTab===k}">${l}${k==='hints' ? (iv ? ' <span class="tnum">closed</span>' : ` <span class="tnum">${chP(C.id).hints || 0}/${C.hints.length}</span>`) : ''}</button>`).join('')}</div>
       <div class="ch-bp" id="ch-bp" role="tabpanel">${chBrief(bd.chTab)}</div></section>`;
@@ -331,7 +331,7 @@ function chRefBind(){
   const h = $('#ch-ref-hide');
   if(h) h.onclick = ()=>{ chStopRef(); bd.chRef = false; $('#ch-ref').innerHTML = chRefHtml(); chRefBind(); };
 }
-function chStopRef(){ if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
+function chStopRef(){ chFlowStop(); if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
 function chMountRef(){
   const C = bd.ch, R = C.reference, host = $('#ch-ref-rig'); if(!host) return;
   chStopRef();
@@ -345,15 +345,27 @@ function chMountRef(){
   if(!bd.chRefE) bd.chRefE = chEvaluate(C, {nodes, edges});
 }
 function chPaintRef(){ chPaintFlow(); chPaintCmp(); }
+function chFlowStop(){ if(bd.chPlay){ clearInterval(bd.chPlay); bd.chPlay = 0; } }
 function chPaintFlow(){
-  const el = $('#ch-flow'), C = bd.ch; if(!el || !bd.chR) return;
+  const el = $('#ch-flow'), C = bd.ch; if(!el || !bd.chR){ chFlowStop(); return; }
   const F = C.reference.flow, i = Math.max(0, Math.min(F.length - 1, bd.chStep || 0)), f = F[i], N = C.reference.nodes.find(n=> n.id===f.node);
+  bd.chStep = i;
   bd.chR.gN.querySelectorAll('.rig-n').forEach(g=> g.classList.toggle('bd-sel', g.dataset.id===f.node));
-  el.innerHTML = `<button type="button" class="bd-ib" id="ch-fp" aria-label="Previous step" ${i ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <p><span class="tnum">Step ${i + 1} of ${F.length}</span><b>${esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)}</b>${esc(f.say)}</p>
-    <button type="button" class="bd-ib" id="ch-fn" aria-label="Next step" ${i < F.length - 1 ? '' : 'disabled'}><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`;
-  $('#ch-fp').onclick = ()=>{ bd.chStep = i - 1; chPaintFlow(); $('#ch-fp').focus(); };
-  $('#ch-fn').onclick = ()=>{ bd.chStep = i + 1; chPaintFlow(); ($('#ch-fn').disabled ? $('#ch-fp') : $('#ch-fn')).focus(); };
+  /* the caption, then the shared step bar (built once per reference view) */
+  if(!el.querySelector('.ch-flow-bar')){ el.innerHTML = '<p aria-live="polite"></p><div class="ch-flow-bar"></div>';
+    bd.chBar = lrSteps(el.querySelector('.ch-flow-bar'), { id:'chf',
+      back(){ chFlowStop(); bd.chStep--; chPaintFlow(); },
+      next(){ chFlowStop(); bd.chStep++; chPaintFlow(); },
+      restart(){ chFlowStop(); bd.chStep = 0; chPaintFlow(); },
+      play(){ if(bd.chPlay){ chFlowStop(); return chPaintFlow(); }
+        if(bd.chStep >= bd.ch.reference.flow.length - 1) bd.chStep = -1;
+        const tick = ()=>{ if(!$('#ch-flow') || bd.chStep >= bd.ch.reference.flow.length - 1){ chFlowStop(); if($('#ch-flow')) chPaintFlow(); return; } bd.chStep++; chPaintFlow(); };
+        bd.chPlay = setInterval(tick, 2600); tick(); },
+      jump(k){ chFlowStop(); bd.chStep = k - 1; chPaintFlow(); },
+      name(k){ const g = bd.ch.reference.flow[k - 1], M = g && bd.ch.reference.nodes.find(n=> n.id===g.node); return M ? M.label || RIG_KINDS[M.kind].name : ''; }
+    }); }
+  el.querySelector('p').innerHTML = `<b>${esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)}</b>${esc(f.say)}`;
+  bd.chBar.sync({k:i + 1, n:F.length, playing:!!bd.chPlay, title: esc(N ? N.label || RIG_KINDS[N.kind].name : f.node)});
 }
 function chPaintCmp(){
   const el = $('#ch-cmp'), C = bd.ch, RE = bd.chRefE; if(!el || !RE) return;

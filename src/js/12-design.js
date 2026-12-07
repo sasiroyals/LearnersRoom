@@ -194,13 +194,7 @@ function sdRenderProb(){
     <div id="sd-watchbody" class="sd-watchbody">
     <div class="lr-stagecard sd-stagecard">
       <div class="sd-canvas" id="sd-canvas"></div>
-      <div class="lr-ctl sd-ctl">
-        <div class="lr-prog"><span class="sd-prog-t" id="sd-prog-t"></span><span class="sd-prog" aria-hidden="true"><i id="sd-prog-i"></i></span></div>
-        <button type="button" class="btn lr-icon" id="sd-restart" title="Back to the start (R)" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-        <button type="button" class="btn" id="sd-bk" title="Previous step (Left arrow)">Previous<span class="sd-wide"> step</span></button>
-        <button type="button" class="btn" id="sd-play" title="Play every step">Play</button>
-        <button type="button" class="btn primary" id="sd-fw" title="Next step (Right arrow)">Next</button>
-      </div>
+      <div class="sd-ctl" id="sd-ctl"></div>
     </div>
     <div class="sd-cap" id="sd-cap" aria-live="polite"></div>
     <ol class="sd-steps" id="sd-steps"></ol>
@@ -219,10 +213,14 @@ function sdRenderProb(){
   root.querySelectorAll('[data-scen]').forEach(b=> b.onclick = ()=> sdScenario(+b.dataset.scen, true));  /* picking a scenario starts it: no second click */
   if($('#sd-arch-chip')) $('#sd-arch-chip').onclick = arOpen;
   root.querySelectorAll('[data-sec]').forEach(b=> b.onclick = ()=>{ sd.sec = +b.dataset.sec; sdRenderWalk(); });
-  $('#sd-fw').onclick = ()=>{ sdPause(); sdGo(sd.k+1, true); };
-  $('#sd-bk').onclick = ()=>{ sdPause(); if(sd.pending){ sd.pending = 0; return sdGo(sd.k, false); } sdGo(sd.k-1, false); };
-  $('#sd-restart').onclick = sdRestart;
-  $('#sd-play').onclick = ()=> sd.play ? sdPause() : sdPlay();
+  sd.bar = lrSteps($('#sd-ctl'), { id:'sd',
+    next(){ sdPause(); sdGo(sd.k+1, true); },
+    back(){ sdPause(); if(sd.pending){ sd.pending = 0; return sdGo(sd.k, false); } sdGo(sd.k-1, false); },
+    restart: sdRestart,
+    play(){ sd.play ? sdPause() : sdPlay(); },
+    jump(k){ sdPause(); sdGo(k, k===sd.k+1); },
+    name(k){ const st = sdProb().sim[sd.sim].step[k-1]; return st ? String(st.msg || sdLabel(st.from)).replace(/<[^>]+>|`/g, '') : ''; }
+  });
   root.querySelectorAll('[data-mode]').forEach(b=> b.onclick = ()=>{ sd.mode = b.dataset.mode; sdStop(); sdRenderProb(); });
   sdGo(sd.k, false);
   if(sd.mode==='op') opStart(sd.id);
@@ -247,7 +245,7 @@ function sdPlay(){
   sdSyncPlay();
 }
 function sdPause(){ if(sd.play){ clearInterval(sd.play); sd.play = null; } sdSyncPlay(); }
-function sdSyncPlay(){ const b = $('#sd-play'); if(b) b.textContent = sd.play ? 'Pause' : 'Play'; }
+function sdSyncPlay(){ sdBar(); }
 
 /* The state of the diagram after k steps: which boxes exist, which edges have carried traffic, what each box holds. */
 function sdState(S, k){
@@ -319,7 +317,7 @@ function sdGo(k, animate){
     chCtaBind(cap);
     const nx = $('#sd-nextup'); if(nx) nx.onclick = ()=>{ const t = nx.dataset; if(t.arch) arOpen(); else if(t.ch) sdScenario(+t.ch); else if(t.go) sdOpen(t.go); else { sd.sec = 0; sdRenderWalk(); if(innerWidth<=980) $('.sd-walk').scrollIntoView({behavior:RM?'auto':'smooth'}); } };
   }
-  sdButtons(n); sdProgress(n);
+  sdBar();
   $('#sd-steps').innerHTML = S.step.map((s,i)=>`<li class="${i<sd.k-1?'done':i===sd.k-1?'on':''}"><button type="button" data-k="${i+1}"><span class="sd-n">${i+1}</span><span>${sdFmt(s.msg || sdLabel(s.from))}</span>${s.ask?'<span class="sd-q" title="A question to guess">?</span>':''}</button></li>`).join('');
   $('#sd-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ sdPause(); sdGo(+b.dataset.k, +b.dataset.k===sd.k+1); });
   sdReveal();
@@ -355,11 +353,10 @@ function sdReveal(){
   if(bottom > pane.clientHeight - ctl) pane.scrollTop += Math.min(top - 8, bottom - (pane.clientHeight - ctl) + 8);
 }
 /* the bar under the diagram: how far through this chapter you are */
-function sdProgress(n){ const t = $('#sd-prog-t'), i = $('#sd-prog-i'); if(!t || !i) return; t.innerHTML = sd.k ? `Step <b>${sd.k}</b> of ${n}` : `${n} steps`; i.style.width = (n ? 100*sd.k/n : 0) + '%'; }
-function sdButtons(n){
-  $('#sd-bk').disabled = sd.k===0 && !sd.pending; $('#sd-restart').disabled = sd.k===0 && !sd.pending;
-  $('#sd-fw').disabled = sd.k===n || !!sd.pending;
-  $('#sd-fw').innerHTML = sd.k===0 ? 'Start' : 'Next<span class="sd-wide"> step</span>';
+function sdBar(){
+  const S = sdProb().sim[sd.sim]; if(!sd.bar || !S || !sd.bar.el.isConnected) return;
+  const st = sd.k ? S.step[sd.k-1] : null;
+  sd.bar.sync({k:sd.k, n:S.step.length, zero:true, playing:!!sd.play, held:!!sd.pending, title: st ? sdFmt(st.msg || sdLabel(st.from)) : ''});
 }
 function sdAsks(S){ return S.step.filter(s=>s.ask).length; }
 /* Guess first: the question replaces the caption, with the diagram frozen just before the step. */
@@ -367,7 +364,7 @@ function sdAsk(S, st){
   const A = st.ask, cap = $('#sd-cap');
   cap.innerHTML = `<div class="sd-ask"><div class="sd-ask-h">Guess before you look</div><p class="sd-ask-q">${sdFmt(A.q)}</p><div class="sd-ask-opts">${A.options.map((o,i)=>`<button type="button" class="sd-opt-btn" data-a="${i}">${sdFmt(o)}</button>`).join('')}</div></div>`;
   cap.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=>{ sd.answers[sdAkey(sd.pending)] = +b.dataset.a; const k = sd.pending; sd.pending = 0; sdGo(k, true); });
-  sdButtons(S.step.length);
+  sdBar();
   const f = cap.querySelector('[data-a]'); if(f) f.focus({preventScroll:true});
   sdReveal();
 }

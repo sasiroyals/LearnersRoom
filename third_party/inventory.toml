@@ -121,6 +121,108 @@ modified = "No. Bundled and minified with the SDK."
 obligations = "None. Credited as a courtesy."
 
 [[dep]]
+name = "@mlc-ai/web-llm"
+version = "0.2.89"
+use = "shipped"
+what = "WebLLM: runs an open-weight language model in the browser on WebGPU. Tony's on-device model uses it; it is downloaded only after a learner turns the model on in Tony's settings. Bundled into one browser module."
+files = ["assets/vendor/web-llm-0.2.89.mjs"]
+source = "https://github.com/mlc-ai/web-llm"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/web-llm-0.2.89-Apache-2.0.txt"
+licence_from = "LICENSE in the npm package @mlc-ai/web-llm@0.2.89 (also copied to assets/vendor/web-llm-LICENSE.txt)"
+copyright = "Copyright 2023-2026 WebLLM Team"
+modified = "No source changes. The package's own bundle (lib/index.js) re-exported and minified with esbuild 0.28.2 on 2026-12-07; steps in assets/vendor/README.md."
+obligations = "Keep the Apache-2.0 licence with the copy we serve; keep copyright notices; the package's LICENSE lists the third-party parts it bundles."
+
+[[dep]]
+name = "@mlc-ai/web-runtime"
+version = "0.28.0-dev2"
+use = "shipped"
+what = "Apache TVM's WebGPU/WebAssembly runtime, built into WebLLM's bundle."
+files = ["assets/vendor/web-llm-0.2.89.mjs"]
+parent = "@mlc-ai/web-llm"
+source = "https://github.com/apache/tvm/tree/main/web"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/web-llm-0.2.89-Apache-2.0.txt"
+licence_from = "The npm package @mlc-ai/web-runtime@0.28.0-dev2 ships no licence file; its package.json says Apache-2.0. Standard Apache-2.0 text, as in WebLLM's LICENSE."
+copyright = "The Apache Software Foundation and TVM contributors"
+modified = "No. Inside WebLLM's own bundle."
+obligations = "Apache-2.0 notice with the bundle; credited here."
+
+[[dep]]
+name = "@mlc-ai/web-tokenizers"
+version = "0.1.6"
+use = "shipped"
+what = "Tokenizers compiled to WebAssembly (from mlc-ai/tokenizers-cpp, which wraps Hugging Face tokenizers and SentencePiece, both Apache-2.0), built into WebLLM's bundle."
+files = ["assets/vendor/web-llm-0.2.89.mjs"]
+parent = "@mlc-ai/web-llm"
+source = "https://github.com/mlc-ai/tokenizers-cpp"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/web-llm-0.2.89-Apache-2.0.txt"
+licence_from = "The npm package @mlc-ai/web-tokenizers@0.1.6 ships no licence file; its package.json says Apache-2.0. Standard Apache-2.0 text, as in WebLLM's LICENSE."
+copyright = "MLC contributors; Hugging Face; Google (SentencePiece)"
+modified = "No. Inside WebLLM's own bundle."
+obligations = "Apache-2.0 notice with the bundle; credited here."
+
+[[dep]]
+name = "@mlc-ai/web-xgrammar"
+version = "0.1.27"
+use = "shipped"
+what = "XGrammar compiled to WebAssembly: keeps a model's output to a JSON schema. Built into WebLLM's bundle."
+files = ["assets/vendor/web-llm-0.2.89.mjs"]
+parent = "@mlc-ai/web-llm"
+source = "https://github.com/mlc-ai/xgrammar"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/web-llm-0.2.89-Apache-2.0.txt"
+licence_from = "The npm package @mlc-ai/web-xgrammar@0.1.27 ships no licence file; its package.json says Apache-2.0. Standard Apache-2.0 text, as in WebLLM's LICENSE."
+copyright = "XGrammar contributors"
+modified = "No. Inside WebLLM's own bundle."
+obligations = "Apache-2.0 notice with the bundle; credited here."
+
+[[dep]]
+name = "loglevel"
+version = "1.9.2"
+use = "shipped"
+what = "Small logging helper WebLLM imports; inside the same bundle."
+files = ["assets/vendor/web-llm-0.2.89.mjs"]
+parent = "@mlc-ai/web-llm"
+source = "https://github.com/pimterry/loglevel"
+licence = "MIT"
+licence_file = "assets/licenses/loglevel-1.9.2-MIT.txt"
+licence_from = "LICENSE-MIT in the npm package loglevel@1.9.2"
+copyright = "Copyright (c) 2013 Tim Perry"
+modified = "No. Inside WebLLM's own bundle."
+obligations = "Include the MIT notice where redistributed; credited here."
+
+[[dep]]
+name = "Qwen3.5 0.8B, 2B and 4B (MLC q4f16_1 / q4f32_1 builds)"
+version = "mlc-ai/Qwen3.5-*-MLC as listed by WebLLM 0.2.89"
+use = "loaded"
+what = "Open-weight language models from the Qwen team. When a learner turns on Tony's on-device model, their browser downloads the chosen size (0.42 GB, 1.06 GB or 2.37 GB, read from each model's tensor-cache.json on 2026-12-07) from Hugging Face into its own storage. We do not host a copy."
+urls = ["https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f16_1-MLC", "https://huggingface.co/mlc-ai/Qwen3.5-2B-q4f16_1-MLC", "https://huggingface.co/mlc-ai/Qwen3.5-4B-q4f16_1-MLC"]
+source = "https://huggingface.co/Qwen/Qwen3.5-2B"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/qwen3.5-Apache-2.0.txt"
+licence_from = "LICENSE of Qwen/Qwen3.5-0.8B, Qwen/Qwen3.5-2B and Qwen/Qwen3.5-4B on Hugging Face (byte-identical, SHA-256 50cbab8a...6b32 on 2026-12-07). The mlc-ai conversion repositories state no licence of their own; they are quantised conversions of these Apache-2.0 weights."
+copyright = "Copyright 2026 Alibaba Cloud"
+modified = "Quantised to 4 bits and compiled for WebGPU by the MLC project; we use their builds unchanged."
+obligations = "Apache-2.0: keep the licence and notices when redistributing. We do not redistribute the weights; learners download them from Hugging Face. Credited here."
+
+[[dep]]
+name = "WebLLM model libraries (binary-mlc-llm-libs)"
+version = "v0_2_87/base, as referenced by WebLLM 0.2.89"
+use = "loaded"
+what = "Compiled WebGPU kernels for each Qwen3.5 model, downloaded with the model from GitHub when a learner turns it on."
+urls = ["https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/"]
+source = "https://github.com/mlc-ai/binary-mlc-llm-libs"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/web-llm-0.2.89-Apache-2.0.txt"
+licence_from = "OPEN ITEM: the repository declares no licence and has no LICENSE file (GitHub API, checked 2026-12-07). The files are build output of MLC-LLM and Apache TVM (both Apache-2.0), published by the MLC project for WebLLM. Recorded as Apache-2.0 pending confirmation from the MLC project, or until we compile the libraries ourselves with MLC-LLM; see docs/tony/README.md."
+copyright = "MLC contributors"
+modified = "No."
+obligations = "Apache-2.0 notice; credited here."
+
+[[dep]]
 name = "Skulpt"
 version = "1.2.0"
 use = "loaded"

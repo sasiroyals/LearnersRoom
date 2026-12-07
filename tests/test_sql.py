@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SQL = ROOT / "content" / "sql"
-SIMS = {"script", "pipeline", "arch"}
+SIMS = {"script", "pipeline", "arch", "query", "scan", "btree", "plans", "joinalg"}
 REQUIRED = ["id", "title", "sim", "sql", "what", "need", "analogy", "how", "takeaways", "play", "play_ds"]
 
 

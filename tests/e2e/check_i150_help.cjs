@@ -97,7 +97,7 @@ const ONLY = process.argv.slice(2);
   const ab = await page.locator('#ih-a').boundingBox(), bb = await page.locator('#ih-b').boundingBox();
   if (!(ab.x + ab.width <= bb.x + 1)) bad.push('on a wide screen the two runs should sit side by side');
   await page.waitForTimeout(1500);
-  const moved = await page.evaluate(() => [...document.querySelectorAll('#ih-host .al-count')].map(e => +e.textContent.split('/')[0]));
+  const moved = await page.evaluate(() => [...document.querySelectorAll('#ih-host .lr-steps')].map(e => +e.dataset.k));
   if (!moved.every(x => x > 1)) bad.push('both runs should play by themselves: ' + moved);
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'compare-light.png') }); }
   await page.click('#ix-cmpback');

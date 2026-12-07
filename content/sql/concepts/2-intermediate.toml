@@ -1,0 +1,822 @@
+# Level 2: Intermediate SQL. Every table here is invented for the lesson. sim = "query" picks the simulation from
+# the shape of the SQL (join, group, window, set operation, WITH, WITH RECURSIVE or a plain SELECT), so a learner
+# who edits a lesson's query into another shape still gets a simulation built from the real run.
+
+[[concept]]
+id = "aggregates"
+title = "Aggregates: count, sum, avg, min, max"
+sim = "query"
+keywords = ["count", "sum", "avg", "average", "min", "max", "aggregate", "total"]
+setup = """
+CREATE TABLE deliveries (
+  trip_id   integer PRIMARY KEY,
+  driver    text NOT NULL,
+  km        numeric(5,1) NOT NULL,
+  tip       numeric(5,2)
+);
+INSERT INTO deliveries VALUES
+  (1, 'Noor', 4.2, 2.00), (2, 'Ivo', 11.0, NULL), (3, 'Noor', 2.5, 1.50),
+  (4, 'Tam', 7.8, 3.00), (5, 'Ivo', 3.1, NULL), (6, 'Tam', 5.4, 0.50);
+"""
+sql = """
+SELECT count(*)   AS trips,
+       count(tip) AS tipped,
+       sum(km)    AS total_km,
+       max(tip)   AS best_tip
+FROM deliveries;
+"""
+what = "An aggregate function turns many rows into one value: `count` counts them, `sum` adds them up, `avg` takes the mean, and `min` and `max` find the smallest and largest."
+need = "Most questions about data are about totals, not single rows: how many orders today, how much money this month, what the highest score was."
+analogy = "Tipping out a jar of coins and writing one number on a sticky note: how many coins, or how much they come to. The coins are the rows; the note is the result."
+how = ["Without `GROUP BY`, all the rows that pass `WHERE` form one group.", "Each aggregate reads that group and gives back one value.", "So the result is exactly one row, even if the table is empty.", "Aggregates skip NULLs, except `count(*)`, which counts rows."]
+takeaways = ["`count(*)` counts rows; `count(column)` counts only non-NULL values.", "`sum`, `avg`, `min` and `max` ignore NULLs.", "An aggregate over zero rows gives NULL (and `count` gives 0).", "You cannot mix an aggregate with a plain column unless you `GROUP BY` that column."]
+mistake = "Expecting `count(tip)` to count trips. It counts only trips with a tip, because NULL tips are skipped: here 4 of 6."
+play = "SELECT count(*) AS orders, count(coupon) AS with_coupon\nFROM orders;"
+play_ds = "shop"
+
+[concept.say]
+group = "There is no **GROUP BY**, so all 6 trips go into **one group**. Every aggregate will read this one group."
+
+[[concept.quiz]]
+q = "The table has 6 trips and 2 of them have a NULL tip. What does `count(tip)` return?"
+opts = ["6", "4", "2"]
+a = 1
+why = "`count(column)` skips NULLs, so it counts the 4 trips that have a tip. `count(*)` would give 6."
+
+[[concept.quiz]]
+q = "What does `SELECT sum(km) FROM deliveries WHERE driver = 'Zed'` return when Zed has no trips?"
+opts = ["0", "One row with NULL", "No rows at all"]
+a = 1
+why = "With no GROUP BY there is always exactly one result row. `sum` over zero rows is NULL; only `count` gives 0. Use `coalesce(sum(km), 0)` if you want 0."
+
+[[concept]]
+id = "group-by"
+title = "GROUP BY: one summary row per group"
+sim = "query"
+keywords = ["group", "grouping", "summary", "per", "each"]
+setup = """
+CREATE TABLE loans (
+  loan_id   integer PRIMARY KEY,
+  branch    text NOT NULL,
+  genre     text NOT NULL,
+  days      integer NOT NULL
+);
+INSERT INTO loans VALUES
+  (1, 'Riverside', 'crime', 14), (2, 'Hilltop', 'poetry', 7), (3, 'Riverside', 'travel', 21),
+  (4, 'Old Town', 'crime', 10), (5, 'Hilltop', 'crime', 14), (6, 'Riverside', 'poetry', 3),
+  (7, 'Old Town', 'travel', 12), (8, 'Riverside', 'crime', 9);
+"""
+sql = """
+SELECT branch,
+       count(*)  AS loans,
+       sum(days) AS total_days
+FROM loans
+GROUP BY branch
+ORDER BY loans DESC, branch;
+"""
+what = "`GROUP BY` sorts rows into groups that share the same value, then gives one result row per group. Aggregates in the `SELECT` list are worked out separately for each group."
+need = "\"How many loans per branch?\" is one question with one answer per branch. Without grouping you would need a separate query for every branch."
+analogy = "Sorting a pile of post into pigeonholes by street, then writing on each pigeonhole how many letters it holds."
+how = ["`WHERE` runs first and drops single rows.", "Rows with the same value in the `GROUP BY` columns go into the same group.", "Each group becomes one row: the grouped values plus the aggregates over that group.", "Every column in `SELECT` must be grouped or inside an aggregate."]
+takeaways = ["One result row per distinct group value.", "Columns in `SELECT` must be in `GROUP BY` or inside an aggregate.", "NULLs in a grouping column form their own group.", "`ORDER BY` sorts the summary rows, not the original rows."]
+mistake = "Writing `SELECT branch, genre, count(*) ... GROUP BY branch`. PostgreSQL refuses: a branch has several genres, so there is no single genre to show for the group."
+play = "SELECT status, count(*) AS orders\nFROM orders\nGROUP BY status\nORDER BY orders DESC;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "What does `GROUP BY branch, genre` group by?"
+opts = ["Each branch, then separately each genre", "Each pair of branch and genre that occurs", "Only the first column"]
+a = 1
+why = "Rows go together only when they match on every listed column, so you get one group per (branch, genre) pair, such as (Riverside, crime)."
+
+[[concept]]
+id = "having"
+title = "HAVING: filter the groups"
+sim = "query"
+keywords = ["having", "filter groups", "aggregate condition"]
+setup = """
+CREATE TABLE sales (
+  sale_id   integer PRIMARY KEY,
+  barista   text NOT NULL,
+  drink     text NOT NULL,
+  price     numeric(4,2) NOT NULL
+);
+INSERT INTO sales VALUES
+  (1, 'Mo', 'flat white', 3.40), (2, 'Ana', 'tea', 2.10), (3, 'Mo', 'mocha', 3.90),
+  (4, 'Jun', 'latte', 3.60), (5, 'Ana', 'latte', 3.60), (6, 'Mo', 'tea', 2.10),
+  (7, 'Ana', 'mocha', 3.90), (8, 'Jun', 'tea', 2.10), (9, 'Ana', 'flat white', 3.40);
+"""
+sql = """
+SELECT barista,
+       count(*)   AS drinks,
+       sum(price) AS takings
+FROM sales
+GROUP BY barista
+HAVING count(*) >= 3
+ORDER BY takings DESC;
+"""
+what = "`HAVING` is a test on whole groups. It runs after `GROUP BY` has built the groups and worked out their aggregates, and keeps only the groups that pass."
+need = "\"Baristas who made at least three drinks\" is a question about each group's total. `WHERE` cannot ask it, because when `WHERE` runs the totals do not exist yet."
+analogy = "A teacher marking whole teams, not single players: only teams with at least three members get through to the final."
+how = ["`WHERE` filters single rows before grouping.", "`GROUP BY` builds the groups and the aggregates.", "`HAVING` tests each group, usually with an aggregate, and drops the ones that fail.", "Then `SELECT` and `ORDER BY` shape what is left."]
+takeaways = ["`WHERE` filters rows; `HAVING` filters groups.", "`HAVING` can use aggregates like `count(*)` and `sum(price)`.", "Put conditions on plain columns in `WHERE`: fewer rows to group is faster.", "`HAVING` runs before `SELECT`, so in PostgreSQL it cannot use a `SELECT` alias."]
+mistake = "Writing `WHERE count(*) >= 3`. PostgreSQL says aggregate functions are not allowed in WHERE: WHERE looks at one row at a time, and a single row has no count."
+play = "SELECT product_id, count(*) AS reviews, round(avg(stars), 1) AS avg_stars\nFROM reviews\nGROUP BY product_id\nHAVING count(*) >= 4\nORDER BY reviews DESC;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "Where should `drink <> 'tea'` go if you only want to count drinks that are not tea?"
+opts = ["In WHERE, so tea rows are dropped before grouping", "In HAVING, after grouping", "Either: they always give the same answer"]
+a = 0
+why = "It is a test on single rows, so it belongs in WHERE. In HAVING it would be an error, because `drink` is neither grouped nor aggregated."
+
+[[concept]]
+id = "inner-join"
+title = "INNER JOIN: rows that match on both sides"
+sim = "query"
+keywords = ["join", "inner join", "match", "combine tables", "on"]
+setup = """
+CREATE TABLE bands (
+  band_id   integer PRIMARY KEY,
+  name      text NOT NULL,
+  city      text NOT NULL
+);
+CREATE TABLE gigs (
+  gig_id    integer PRIMARY KEY,
+  band_id   integer REFERENCES bands,
+  venue     text NOT NULL,
+  tickets   integer NOT NULL
+);
+INSERT INTO bands VALUES (1, 'Paper Kites', 'Leeds'), (2, 'Low Tide', 'Cardiff'), (3, 'Moth Choir', 'Derby'), (4, 'Sundial', 'Leeds');
+INSERT INTO gigs VALUES (10, 1, 'The Vault', 180), (11, 3, 'Old Mill', 95), (12, 1, 'Corn Hall', 240), (13, NULL, 'Open mic night', 60), (14, 4, 'The Vault', 150);
+"""
+sql = """
+SELECT b.name, g.venue, g.tickets
+FROM bands b
+JOIN gigs g ON g.band_id = b.band_id
+ORDER BY g.tickets DESC;
+"""
+what = "`JOIN … ON` combines two tables. PostgreSQL pairs rows from both sides and keeps a pair only when the `ON` test is true. Plain `JOIN` means `INNER JOIN`: rows without a partner are left out."
+need = "Good tables keep each fact in one place: bands in one table, gigs in another. To list gigs with band names you have to put them back together."
+analogy = "Matching socks from two baskets: you hold up each sock from the first basket and look for its partner in the second. Socks with no partner stay out of the drawer."
+how = ["PostgreSQL takes a row from the first table.", "It compares it with rows of the second table using the `ON` test.", "Every pair that passes becomes one combined row, so one band with two gigs gives two rows.", "Rows that match nothing are dropped. That is what makes it an inner join."]
+takeaways = ["`ON` says how rows match, usually a foreign key equal to a primary key.", "One row can match many, and the result repeats it once per match.", "Unmatched rows disappear: Low Tide and the open mic night are not in the result.", "Name every column with its table alias (`b.name`) so it is clear where it comes from."]
+mistake = "Forgetting the `ON` condition (or writing one that is always true). Every row then pairs with every other row: 4 bands × 5 gigs = 20 rows of nonsense."
+play = "SELECT c.full_name, o.order_id, o.status\nFROM customers c\nJOIN orders o ON o.customer_id = c.customer_id\nORDER BY o.order_id\nLIMIT 10;"
+play_ds = "shop"
+
+[concept.say]
+row = "**Paper Kites** (band_id 1) is checked against every gig. Two gigs have band_id 1, so two combined rows are made: one band row can match many."
+
+[[concept.quiz]]
+q = "Low Tide has no gigs. Where does it appear in the result of the INNER JOIN?"
+opts = ["Once, with NULL gig columns", "Nowhere", "Once per gig in the table"]
+a = 1
+why = "An inner join keeps only pairs that pass the ON test. Low Tide has no pair, so it is left out. A LEFT JOIN would keep it with NULLs."
+
+[[concept]]
+id = "left-join"
+title = "LEFT JOIN: keep every row on the left"
+sim = "query"
+keywords = ["left join", "left outer join", "outer join", "missing", "unmatched"]
+setup = """
+CREATE TABLE bands (
+  band_id   integer PRIMARY KEY,
+  name      text NOT NULL,
+  city      text NOT NULL
+);
+CREATE TABLE gigs (
+  gig_id    integer PRIMARY KEY,
+  band_id   integer REFERENCES bands,
+  venue     text NOT NULL,
+  tickets   integer NOT NULL
+);
+INSERT INTO bands VALUES (1, 'Paper Kites', 'Leeds'), (2, 'Low Tide', 'Cardiff'), (3, 'Moth Choir', 'Derby'), (4, 'Sundial', 'Leeds');
+INSERT INTO gigs VALUES (10, 1, 'The Vault', 180), (11, 3, 'Old Mill', 95), (12, 1, 'Corn Hall', 240), (13, NULL, 'Open mic night', 60), (14, 4, 'The Vault', 150);
+"""
+sql = """
+SELECT b.name, g.venue, g.tickets
+FROM bands b
+LEFT JOIN gigs g ON g.band_id = b.band_id
+ORDER BY b.name, g.venue;
+"""
+what = "`LEFT JOIN` works like an inner join, but every row of the left table is kept. When a left row has no match, it still appears once, with NULL in every column from the right table."
+need = "\"List every band and its gigs, including bands with none\" is a very common question. An inner join would quietly drop the bands with no gigs."
+analogy = "A class register with homework marks: every pupil is listed, and pupils who handed nothing in get an empty box instead of vanishing from the list."
+how = ["Each left row is compared with the right table, exactly as in an inner join.", "Matches become combined rows.", "A left row with no match is kept once, padded with NULLs on the right.", "Right rows that match nothing are still dropped."]
+takeaways = ["The left table is the one written before `LEFT JOIN`.", "Unmatched left rows get NULL in every right column.", "`WHERE right_col IS NULL` finds the left rows with no match.", "A test on the right table in `WHERE` can undo the LEFT JOIN; put it in `ON` instead."]
+mistake = "Adding `WHERE g.tickets > 100`. The padded rows have NULL tickets, NULL > 100 is unknown, and WHERE drops them, so the result looks like an inner join again. Put the test in the ON clause to keep every band."
+play = "SELECT p.name, r.stars\nFROM products p\nLEFT JOIN reviews r ON r.product_id = p.product_id\nORDER BY r.stars NULLS FIRST, p.name\nLIMIT 10;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "How do you list only the bands that have no gigs?"
+opts = ["`... LEFT JOIN gigs g ON ... WHERE g.gig_id IS NULL`", "`... JOIN gigs g ON ... WHERE g.gig_id IS NULL`", "`... LEFT JOIN gigs g ON ... WHERE g.gig_id = NULL`"]
+a = 0
+why = "The LEFT JOIN keeps unmatched bands with NULL gig columns, and `IS NULL` picks exactly those. An inner join never has them, and `= NULL` is never true."
+
+[[concept]]
+id = "right-join"
+title = "RIGHT JOIN: keep every row on the right"
+sim = "query"
+keywords = ["right join", "right outer join", "outer join"]
+setup = """
+CREATE TABLE bands (
+  band_id   integer PRIMARY KEY,
+  name      text NOT NULL,
+  city      text NOT NULL
+);
+CREATE TABLE gigs (
+  gig_id    integer PRIMARY KEY,
+  band_id   integer REFERENCES bands,
+  venue     text NOT NULL,
+  tickets   integer NOT NULL
+);
+INSERT INTO bands VALUES (1, 'Paper Kites', 'Leeds'), (2, 'Low Tide', 'Cardiff'), (3, 'Moth Choir', 'Derby'), (4, 'Sundial', 'Leeds');
+INSERT INTO gigs VALUES (10, 1, 'The Vault', 180), (11, 3, 'Old Mill', 95), (12, 1, 'Corn Hall', 240), (13, NULL, 'Open mic night', 60), (14, 4, 'The Vault', 150);
+"""
+sql = """
+SELECT b.name, g.venue, g.tickets
+FROM bands b
+RIGHT JOIN gigs g ON g.band_id = b.band_id
+ORDER BY g.tickets DESC;
+"""
+what = "`RIGHT JOIN` is the mirror of `LEFT JOIN`: every row of the right table (the one after `RIGHT JOIN`) is kept, and right rows with no match get NULL in the left table's columns."
+need = "Here we want every gig, even the open mic night that has no band. The gigs table is written second, so a right join keeps all of it."
+analogy = "The same class register, read from the other side: every piece of homework is listed, even one with no name on it."
+how = ["Pairs are matched with the `ON` test as usual.", "Matches become combined rows.", "After that, each right row that matched nothing is added once, with NULLs on the left.", "Left rows with no match are dropped."]
+takeaways = ["`a RIGHT JOIN b` gives the same rows as `b LEFT JOIN a`.", "Most people swap the tables and write LEFT JOIN, because it reads more easily.", "Unmatched right rows get NULL in every left column.", "Low Tide, a band with no gigs, is not in this result."]
+mistake = "Thinking RIGHT JOIN keeps both sides. It keeps only the right side's unmatched rows; FULL JOIN keeps both."
+play = "SELECT p.name AS product, r.stars\nFROM reviews r\nRIGHT JOIN products p ON p.product_id = r.product_id\nORDER BY r.stars NULLS FIRST\nLIMIT 10;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "Which query returns the same rows as `bands b RIGHT JOIN gigs g ON g.band_id = b.band_id`?"
+opts = ["`gigs g LEFT JOIN bands b ON g.band_id = b.band_id`", "`bands b LEFT JOIN gigs g ON g.band_id = b.band_id`", "`bands b JOIN gigs g ON g.band_id = b.band_id`"]
+a = 0
+why = "Swapping the tables and the direction keeps the same side whole: every gig is kept either way. Only the column order in `SELECT *` would differ."
+
+[[concept]]
+id = "full-outer-join"
+title = "FULL OUTER JOIN: keep both sides"
+sim = "query"
+keywords = ["full join", "full outer join", "outer join", "compare lists", "reconcile"]
+setup = """
+CREATE TABLE pantry (
+  item      text PRIMARY KEY,
+  qty       integer NOT NULL
+);
+CREATE TABLE shopping_list (
+  item      text PRIMARY KEY,
+  need      integer NOT NULL
+);
+INSERT INTO pantry VALUES ('rice', 2), ('lentils', 1), ('oats', 3), ('honey', 1);
+INSERT INTO shopping_list VALUES ('oats', 1), ('eggs', 12), ('rice', 1), ('lemons', 4);
+"""
+sql = """
+SELECT p.item AS in_pantry, s.item AS on_list, p.qty, s.need
+FROM pantry p
+FULL JOIN shopping_list s ON s.item = p.item;
+"""
+what = "`FULL JOIN` (or `FULL OUTER JOIN`) keeps every row of both tables. Matching rows are combined; a row with no partner on either side appears once, with NULLs for the other side."
+need = "Comparing two lists, such as stock counted against stock expected, needs three answers at once: items on both lists, items only on the first, and items only on the second."
+analogy = "Laying two guest lists side by side: names on both, names only the bride wrote, and names only the groom wrote, all on one sheet."
+how = ["Rows are matched with the `ON` test.", "Matches become combined rows.", "Left rows with no match are kept with NULLs on the right.", "Right rows with no match are added with NULLs on the left."]
+takeaways = ["FULL JOIN = LEFT JOIN rows + the unmatched rows of the right table.", "Look at which side is NULL to see where a row came from.", "`coalesce(p.item, s.item)` gives one name column for every row.", "PostgreSQL needs an equality-style ON test for FULL JOIN."]
+mistake = "Filtering with `WHERE p.qty > 0` afterwards. Rows only on the shopping list have NULL qty and get dropped, which quietly turns the full join into something else."
+play = "SELECT w.code, s.sku, s.on_hand\nFROM warehouses w\nFULL JOIN stock s ON s.warehouse_id = w.warehouse_id\nORDER BY s.on_hand NULLS FIRST\nLIMIT 12;"
+play_ds = "warehouse"
+
+[[concept.quiz]]
+q = "In the result, how do you spot items you need to buy that you have none of?"
+opts = ["`in_pantry` is NULL", "`on_list` is NULL", "Both are NULL"]
+a = 0
+why = "Eggs and lemons are only on the shopping list, so the pantry side of their rows is NULL. Both sides are never NULL at once: every row comes from at least one table."
+
+[[concept]]
+id = "cross-join"
+title = "CROSS JOIN: every combination"
+sim = "query"
+keywords = ["cross join", "cartesian product", "combinations", "every pair"]
+setup = """
+CREATE TABLE sizes (
+  size      text PRIMARY KEY
+);
+CREATE TABLE colours (
+  colour    text PRIMARY KEY
+);
+INSERT INTO sizes VALUES ('S'), ('M'), ('L');
+INSERT INTO colours VALUES ('teal'), ('rust'), ('sand');
+"""
+sql = """
+SELECT s.size, c.colour
+FROM sizes s
+CROSS JOIN colours c
+ORDER BY c.colour, s.size;
+"""
+what = "`CROSS JOIN` pairs every row of one table with every row of the other, with no test at all. The result has (rows in the first) × (rows in the second) rows."
+need = "Sometimes you really do want every combination: every size in every colour for a T-shirt range, or every day paired with every room for a booking grid."
+analogy = "A menu that says \"any sauce with any pasta\": three pastas and three sauces make nine dishes."
+how = ["PostgreSQL takes the first row of the left table.", "It pairs it with every row of the right table.", "It moves to the next left row and does the same.", "Nothing is filtered, so the result size is the product of the two table sizes."]
+takeaways = ["No `ON` clause: every pair is kept.", "3 × 3 = 9 rows here; 1,000 × 1,000 would be a million.", "`FROM a, b` without a join test is also a cross join.", "Add a WHERE afterwards to filter combinations you don't want."]
+mistake = "Writing `FROM orders, customers` and forgetting the WHERE that links them. That is an accidental cross join, and it usually shows up as a suspiciously huge result."
+play = "SELECT w.code, s.name AS supplier\nFROM warehouses w\nCROSS JOIN suppliers s\nORDER BY w.code, s.name;"
+play_ds = "warehouse"
+
+[[concept.quiz]]
+q = "A table with 4 rows is cross-joined with a table with 0 rows. How many rows come back?"
+opts = ["4", "0", "1"]
+a = 1
+why = "4 × 0 = 0. With nothing on one side there is nothing to pair with."
+
+[[concept]]
+id = "self-join"
+title = "Self join: a table joined to itself"
+sim = "query"
+keywords = ["self join", "hierarchy", "manager", "mentor", "alias"]
+setup = """
+CREATE TABLE volunteers (
+  vol_id     integer PRIMARY KEY,
+  name       text NOT NULL,
+  mentor_id  integer REFERENCES volunteers
+);
+INSERT INTO volunteers VALUES
+  (1, 'Rhea', NULL), (2, 'Omar', 1), (3, 'Lise', 1), (4, 'Kofi', 2), (5, 'Wen', 2), (6, 'Bea', NULL);
+"""
+sql = """
+SELECT v.name AS volunteer, m.name AS mentor
+FROM volunteers v
+LEFT JOIN volunteers m ON m.vol_id = v.mentor_id
+ORDER BY v.vol_id;
+"""
+what = "A self join joins a table to itself. You give the table two different aliases, and PostgreSQL treats them as two separate copies: here `v` for the volunteer and `m` for the mentor."
+need = "Some rows point at other rows of the same table: a volunteer's mentor is also a volunteer, a reply points at another post, a category has a parent category."
+analogy = "Holding two copies of the same phone list: you find a person on the first copy, read their mentor's number, and look that number up on the second copy."
+how = ["Write the table twice with different aliases.", "The `ON` test links a column of one copy (`v.mentor_id`) to the key of the other (`m.vol_id`).", "From then on it is an ordinary join.", "Use LEFT JOIN to keep rows whose pointer is NULL, such as volunteers with no mentor."]
+takeaways = ["Aliases are required: without them PostgreSQL can't tell the two copies apart.", "Pick aliases that say each copy's role (`v`, `m`), not `a` and `b`.", "A self join follows one level of the hierarchy; a recursive CTE follows all of them.", "LEFT JOIN keeps the top of the tree, where the pointer is NULL."]
+mistake = "Using an inner join here. Rhea and Bea have no mentor, so their mentor_id is NULL, the ON test is never true, and they vanish from the list."
+play = "SELECT e.full_name AS employee, m.full_name AS manager\nFROM employees e\nLEFT JOIN employees m ON m.emp_id = e.manager_id\nORDER BY m.full_name NULLS FIRST, e.full_name;"
+play_ds = "staff"
+
+[[concept.quiz]]
+q = "How would you list each mentor with how many volunteers they look after?"
+opts = ["Join volunteers to itself, then GROUP BY the mentor and count", "Use DISTINCT on mentor_id", "A self join can't count"]
+a = 0
+why = "`SELECT m.name, count(*) FROM volunteers v JOIN volunteers m ON m.vol_id = v.mentor_id GROUP BY m.name` joins each volunteer to their mentor, then counts the rows per mentor."
+
+[[concept]]
+id = "subqueries"
+title = "Subqueries: a query inside a query"
+sim = "query"
+keywords = ["subquery", "nested query", "inner query", "scalar subquery", "in"]
+setup = """
+CREATE TABLE rides (
+  ride_id   integer PRIMARY KEY,
+  rider     text NOT NULL,
+  km        numeric(5,1) NOT NULL
+);
+INSERT INTO rides VALUES
+  (1, 'Asa', 12.0), (2, 'Bree', 31.5), (3, 'Asa', 8.0), (4, 'Cato', 22.0), (5, 'Bree', 15.5), (6, 'Dima', 40.0);
+"""
+sql = """
+SELECT ride_id, rider, km
+FROM rides
+WHERE km > (SELECT avg(km) FROM rides)
+ORDER BY km DESC;
+"""
+what = "A subquery is a complete `SELECT` written in brackets inside another query. PostgreSQL works it out and uses its answer like a value or a list."
+need = "\"Rides longer than average\" needs the average first. A subquery lets you ask both questions in one statement instead of copying a number by hand."
+analogy = "Asking \"who is taller than the class average?\": first someone measures everyone and works out the average, then you compare each pupil with that one number."
+how = ["The query in brackets does not mention the outer row, so it runs once.", "Its answer here is one value: the average distance.", "The outer `WHERE` compares every ride with that value.", "A subquery that returns a list can be used with `IN`."]
+takeaways = ["A subquery used with `>` or `=` must return one row and one column.", "Use `IN (SELECT …)` when it returns a list.", "A subquery that doesn't depend on the outer row runs once.", "A CTE (`WITH`) can name a subquery to make a long query easier to read."]
+mistake = "Writing `WHERE km > avg(km)`. Aggregates aren't allowed in WHERE; the average has to come from its own query in brackets."
+play = "SELECT name, price\nFROM products\nWHERE price > (SELECT avg(price) FROM products)\nORDER BY price DESC;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "What happens if the subquery after `km >` returns two rows?"
+opts = ["PostgreSQL compares with both", "PostgreSQL raises an error", "It uses the first row"]
+a = 1
+why = "A comparison like `>` needs one value. If the subquery returns more than one row, PostgreSQL stops with \"more than one row returned by a subquery used as an expression\"."
+
+[[concept]]
+id = "correlated-subqueries"
+title = "Correlated subqueries: one inner answer per row"
+sim = "query"
+keywords = ["correlated subquery", "per row", "dependent subquery", "best per group"]
+setup = """
+CREATE TABLE results (
+  entry_id  integer PRIMARY KEY,
+  athlete   text NOT NULL,
+  event     text NOT NULL,
+  seconds   numeric(6,2) NOT NULL
+);
+INSERT INTO results VALUES
+  (1, 'Ines', '100m', 12.40), (2, 'Joss', '100m', 11.95), (3, 'Kaya', '400m', 58.10),
+  (4, 'Lars', '400m', 55.70), (5, 'Mara', '100m', 12.05), (6, 'Nils', '400m', 57.30);
+"""
+sql = """
+SELECT athlete, event, seconds
+FROM results r
+WHERE seconds = (SELECT min(seconds)
+                 FROM results r2
+                 WHERE r2.event = r.event);
+"""
+what = "A correlated subquery mentions a column of the outer query (`r.event` here). Its answer depends on the outer row, so conceptually it runs again for every row."
+need = "\"The fastest athlete in each event\" compares each row with the best time of its own event, not one overall number."
+analogy = "Checking each runner's time against the record board for their own race: the 100m runners are compared with the 100m record, the 400m runners with the 400m record."
+how = ["PostgreSQL takes one outer row, say Ines in the 100m.", "It runs the inner query with `r.event = '100m'` and gets 11.95.", "The outer test compares Ines's 12.40 with 11.95: false.", "It moves to the next row and runs the inner query again for that row's event."]
+takeaways = ["The inner query uses a value from the outer row.", "Give the two copies different aliases (`r`, `r2`).", "Correlated subqueries can be slow on big tables; PostgreSQL may rewrite them as joins.", "A window function or a join with a grouped subquery often answers the same question."]
+mistake = "Forgetting the correlation (`WHERE r2.event = r.event`). The inner query then returns the fastest time of all events, and only one athlete is kept."
+play = "SELECT e.full_name, e.salary, e.dept_id\nFROM employees e\nWHERE e.salary > (SELECT avg(salary) FROM employees x WHERE x.dept_id = e.dept_id)\nORDER BY e.dept_id;"
+play_ds = "staff"
+
+[[concept.quiz]]
+q = "Two 400m athletes both run 55.70. What does the query return for the 400m?"
+opts = ["Both of them", "Only the first one", "Neither"]
+a = 0
+why = "The test is `seconds = min(seconds)` for that event, and it is true for both rows, so both are kept. Ties are kept, not broken."
+
+[[concept]]
+id = "union"
+title = "UNION and UNION ALL: stack two results"
+sim = "query"
+keywords = ["union", "union all", "combine results", "stack", "append"]
+setup = """
+CREATE TABLE newsletter (
+  email     text PRIMARY KEY
+);
+CREATE TABLE event_signups (
+  signup_id integer PRIMARY KEY,
+  email     text NOT NULL
+);
+INSERT INTO newsletter VALUES ('ada@mail.test'), ('bo@mail.test'), ('cy@mail.test');
+INSERT INTO event_signups VALUES (1, 'cy@mail.test'), (2, 'dee@mail.test'), (3, 'ada@mail.test'), (4, 'dee@mail.test');
+"""
+sql = """
+SELECT email FROM newsletter
+UNION
+SELECT email FROM event_signups
+ORDER BY email;
+"""
+what = "`UNION` puts the rows of a second query under the rows of the first and removes duplicates. `UNION ALL` does the same but keeps every row, duplicates included."
+need = "One mailing list from two sign-up tables, without emailing the same person twice."
+analogy = "Pouring two bags of marbles into one jar. UNION then picks out any marble that is an exact twin of one already in the jar; UNION ALL keeps them all."
+how = ["Each query runs on its own.", "Both must have the same number of columns, with compatible types.", "UNION stacks the rows and drops exact copies; UNION ALL just stacks.", "`ORDER BY` at the very end sorts the combined result."]
+takeaways = ["Column names come from the first query.", "UNION removes duplicates, which costs a sort or hash; UNION ALL is cheaper.", "Use UNION ALL when duplicates are impossible or wanted.", "INTERSECT keeps rows in both results; EXCEPT keeps rows only in the first."]
+mistake = "Putting ORDER BY on the first query. ORDER BY belongs at the end and sorts the whole combined result."
+play = "SELECT city FROM customers WHERE city IS NOT NULL\nUNION\nSELECT 'Online'\nORDER BY city;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "dee@mail.test signed up for the event twice. How many times is it in the UNION ALL result?"
+opts = ["Once", "Twice", "Three times"]
+a = 1
+why = "UNION ALL keeps every row from both queries. Dee appears twice in event_signups and not in newsletter, so twice in total. UNION would keep it once."
+
+[[concept]]
+id = "exists-in"
+title = "EXISTS and IN: is there a match?"
+sim = "query"
+keywords = ["exists", "not exists", "in", "not in", "semi join", "anti join"]
+setup = """
+CREATE TABLE authors (
+  author_id integer PRIMARY KEY,
+  name      text NOT NULL
+);
+CREATE TABLE books (
+  book_id   integer PRIMARY KEY,
+  author_id integer REFERENCES authors,
+  title     text NOT NULL
+);
+INSERT INTO authors VALUES (1, 'Wren Hale'), (2, 'Otto Brisk'), (3, 'Ama Sule'), (4, 'Pip Lowe');
+INSERT INTO books VALUES (10, 1, 'Salt Roads'), (11, 3, 'Night Ferry'), (12, 1, 'Paper Moons'), (13, NULL, 'Anonymous Verses');
+"""
+sql = """
+SELECT name
+FROM authors a
+WHERE EXISTS (SELECT 1
+              FROM books b
+              WHERE b.author_id = a.author_id);
+"""
+what = "`EXISTS (subquery)` is true when the subquery finds at least one row. `x IN (subquery)` is true when x equals one of the values the subquery returns."
+need = "\"Authors who have written at least one book\" is a yes-or-no question per author. A join would repeat Wren Hale once per book; EXISTS keeps each author once."
+analogy = "Checking whether a friend has any messages waiting: you don't count them or read them, you only need to know whether there is at least one."
+how = ["For each author, the inner query looks for books by that author.", "EXISTS only cares whether a row is found, so `SELECT 1` is enough.", "PostgreSQL can stop looking at the first match.", "`NOT EXISTS` keeps the authors with no books."]
+takeaways = ["EXISTS returns each outer row at most once.", "What the subquery selects doesn't matter; `SELECT 1` is the custom.", "Prefer `NOT EXISTS` to `NOT IN` when the inner column can be NULL.", "`IN (SELECT …)` reads well for simple lists of values."]
+mistake = "`WHERE author_id NOT IN (SELECT author_id FROM books)` returns nothing at all here, because the books list contains a NULL. `x NOT IN (…, NULL)` is never true. NOT EXISTS doesn't have this trap."
+play = "SELECT p.name\nFROM products p\nWHERE NOT EXISTS (SELECT 1 FROM reviews r WHERE r.product_id = p.product_id);"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "Why does `author_id NOT IN (SELECT author_id FROM books)` return no rows here?"
+opts = ["One book's author_id is NULL, so every NOT IN test is UNKNOWN", "NOT IN only works on numbers", "Because Wren Hale has two books"]
+a = 0
+why = "`4 NOT IN (1, 3, 1, NULL)` means 4<>1 AND 4<>3 AND 4<>1 AND 4<>NULL, and the last part is UNKNOWN, so the whole test is never TRUE."
+
+[[concept]]
+id = "case"
+title = "CASE: if-then-else inside a query"
+sim = "query"
+keywords = ["case", "when", "then", "else", "conditional", "bucket", "label"]
+setup = """
+CREATE TABLE parcels (
+  parcel_id integer PRIMARY KEY,
+  weight_kg numeric(5,2) NOT NULL
+);
+INSERT INTO parcels VALUES (1, 0.40), (2, 3.20), (3, 12.50), (4, 0.95), (5, 5.00), (6, 1.10);
+"""
+sql = """
+SELECT parcel_id, weight_kg,
+       CASE WHEN weight_kg < 1 THEN 'small'
+            WHEN weight_kg < 5 THEN 'medium'
+            ELSE 'large'
+       END AS size
+FROM parcels
+ORDER BY weight_kg;
+"""
+what = "`CASE` picks a value by testing conditions in order: the first `WHEN` that is true gives its `THEN` value, and `ELSE` covers everything else."
+need = "Turning numbers into labels (small, medium, large), mapping codes to words, or counting only some rows in a total."
+analogy = "A sorting machine at a post office with three chutes: under 1 kg goes down the first, under 5 kg down the second, everything else down the third."
+how = ["PostgreSQL works out the CASE once for every row.", "It checks each WHEN from top to bottom.", "The first true one wins; later ones are not checked.", "With no match and no ELSE, the answer is NULL."]
+takeaways = ["Order matters: put the narrowest test first.", "Without ELSE, unmatched rows get NULL.", "All THEN values should have the same type.", "`sum(CASE WHEN … THEN 1 ELSE 0 END)` counts rows that pass a test; `count(*) FILTER (WHERE …)` does it more neatly."]
+mistake = "Putting `WHEN weight_kg < 5` before `WHEN weight_kg < 1`. Every light parcel then matches the first test and nothing is ever 'small'."
+play = "SELECT name, price,\n       CASE WHEN price < 20 THEN 'budget' WHEN price < 100 THEN 'standard' ELSE 'premium' END AS tier\nFROM products\nORDER BY price;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "What size does a parcel of exactly 5.00 kg get?"
+opts = ["medium", "large", "NULL"]
+a = 1
+why = "5.00 < 1 is false and 5.00 < 5 is false, so neither WHEN matches and the ELSE gives 'large'."
+
+[[concept]]
+id = "cte"
+title = "CTEs: name a step with WITH"
+sim = "query"
+keywords = ["cte", "with", "common table expression", "named subquery", "readability"]
+setup = """
+CREATE TABLE departures (
+  dep_id    integer PRIMARY KEY,
+  stop      text NOT NULL,
+  route     text NOT NULL,
+  minute    integer NOT NULL
+);
+INSERT INTO departures VALUES
+  (1, 'Market Sq', '12', 5), (2, 'Library', '7', 9), (3, 'Market Sq', '7', 14), (4, 'Station', '12', 15),
+  (5, 'Market Sq', '30', 22), (6, 'Station', '7', 31), (7, 'Library', '12', 40);
+"""
+sql = """
+WITH per_stop AS (
+  SELECT stop, count(*) AS buses
+  FROM departures
+  GROUP BY stop
+)
+SELECT stop, buses
+FROM per_stop
+WHERE buses >= 2
+ORDER BY buses DESC, stop;
+"""
+what = "A CTE (common table expression) is a query with a name, written in a `WITH` clause before the main query. The main query reads it as if it were a table."
+need = "Long queries are easier to read and check one step at a time: first count buses per stop, then pick the busy stops."
+analogy = "A recipe that says \"first make the sauce\" and then uses \"the sauce\" in later steps, instead of repeating its ingredients each time."
+how = ["PostgreSQL works out the WITH query.", "Its result gets the name you gave it, here `per_stop`.", "The main query reads `per_stop` like a table.", "One WITH can hold several named queries, separated by commas, and later ones can read earlier ones."]
+takeaways = ["A CTE exists only for the one statement it belongs to.", "Name each step after what it holds.", "PostgreSQL may inline a CTE into the main query; `MATERIALIZED` forces it to be worked out once.", "`WITH RECURSIVE` lets a CTE read itself, for trees and chains."]
+mistake = "Expecting to use a CTE in the next statement. It disappears when the statement ends; create a view or table if you need it again."
+play = "WITH spend AS (\n  SELECT o.customer_id, sum(i.quantity * i.unit_price) AS total\n  FROM orders o JOIN order_items i ON i.order_id = o.order_id\n  GROUP BY o.customer_id\n)\nSELECT c.full_name, s.total\nFROM spend s JOIN customers c ON c.customer_id = s.customer_id\nORDER BY s.total DESC\nLIMIT 5;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "Where can `per_stop` be used?"
+opts = ["Only in the statement whose WITH defines it", "In every later query in the session", "Only inside another CTE"]
+a = 0
+why = "A CTE belongs to one statement. After that statement ends, the name is gone."
+
+[[concept]]
+id = "recursive-cte"
+title = "Recursive CTEs: walk a tree"
+sim = "query"
+keywords = ["recursive", "with recursive", "tree", "hierarchy", "graph", "depth"]
+setup = """
+CREATE TABLE folders (
+  folder_id integer PRIMARY KEY,
+  name      text NOT NULL,
+  parent_id integer REFERENCES folders
+);
+INSERT INTO folders VALUES
+  (1, 'home', NULL), (2, 'photos', 1), (3, 'music', 1), (4, 'holiday', 2),
+  (5, 'beach', 4), (6, 'jazz', 3), (7, 'scans', 2);
+"""
+sql = """
+WITH RECURSIVE tree AS (
+  SELECT folder_id, name, 0 AS depth
+  FROM folders
+  WHERE parent_id IS NULL
+  UNION ALL
+  SELECT f.folder_id, f.name, t.depth + 1
+  FROM folders f
+  JOIN tree t ON f.parent_id = t.folder_id
+)
+SELECT name, depth
+FROM tree
+ORDER BY depth, name;
+"""
+what = "`WITH RECURSIVE` lets a CTE read its own rows. It starts from a first query, then repeatedly runs a second query on the rows found last time, until a round finds nothing new."
+need = "Folders inside folders, managers of managers, replies to replies: you don't know how many levels there are, so no fixed number of joins can follow them all."
+analogy = "Ripples in a pond: the stone makes the first ring, each ring makes the next one, and it stops when a ring reaches the edge."
+how = ["The part before `UNION ALL` runs once: here, the top folder.", "Those rows are the working table.", "The part after `UNION ALL` joins the working table to find the next level; its new rows become the next working table.", "When a round returns no rows, the recursion stops, and the main query reads everything that was found."]
+takeaways = ["Two parts: a starting query, then a query that reads the CTE itself.", "Carry a depth counter to know how far down each row is.", "`UNION` (instead of UNION ALL) drops rows already seen, which stops loops in graphs.", "Always make sure some round finds nothing, or the query never ends."]
+mistake = "Leaving out the join condition, or following a cycle (A is B's parent and B is A's). The rounds never come up empty; add a depth limit or use UNION to stop repeats."
+play = "WITH RECURSIVE chain AS (\n  SELECT emp_id, full_name, manager_id, 0 AS level\n  FROM employees WHERE manager_id IS NULL\n  UNION ALL\n  SELECT e.emp_id, e.full_name, e.manager_id, c.level + 1\n  FROM employees e JOIN chain c ON e.manager_id = c.emp_id\n)\nSELECT level, count(*) FROM chain GROUP BY level ORDER BY level;"
+play_ds = "staff"
+
+[[concept.quiz]]
+q = "In this query, which rows make up the working table for round 2?"
+opts = ["The rows found in round 1: photos and music", "Every row found so far", "The whole folders table"]
+a = 0
+why = "Each round reads only the rows the previous round found. Round 1 found photos and music, so round 2 looks for their children: holiday, scans and jazz."
+
+[[concept]]
+id = "window-functions"
+title = "Window functions: a value from related rows"
+sim = "query"
+keywords = ["window", "over", "partition by", "analytic", "window function"]
+setup = """
+CREATE TABLE readings (
+  city      text NOT NULL,
+  day       integer NOT NULL,
+  temp_c    integer NOT NULL,
+  PRIMARY KEY (city, day)
+);
+INSERT INTO readings VALUES
+  ('Oslo', 1, 4), ('Oslo', 2, 7), ('Oslo', 3, 5),
+  ('Lima', 1, 19), ('Lima', 2, 22), ('Lima', 3, 21), ('Lima', 4, 18);
+"""
+sql = """
+SELECT city, day, temp_c,
+       max(temp_c) OVER (PARTITION BY city) AS city_high
+FROM readings
+ORDER BY city, day;
+"""
+what = "A window function works out a value for each row from a set of related rows, called its window. Unlike `GROUP BY`, the rows are not squashed: every row stays, with the new value next to it."
+need = "\"Show each reading next to its city's highest\" needs both the single row and a total over its group in the same result."
+analogy = "A class photo with each pupil's height written under them, plus a note of the tallest in their row. Nobody leaves the photo; each pupil just gets an extra label."
+how = ["`OVER (…)` marks a window function and says what the window is.", "`PARTITION BY city` splits the rows into one window per city.", "The function reads the rows of each row's window.", "Every row keeps its own columns and gets the result as one more column."]
+takeaways = ["Window functions keep every row; GROUP BY returns one row per group.", "`PARTITION BY` is like GROUP BY for windows; without it, the window is all the rows.", "`ORDER BY` inside OVER sets the order within each window, which matters for running totals and ranks.", "Window functions run after WHERE and GROUP BY, so they can't be used in WHERE."]
+mistake = "Trying `WHERE max(temp_c) OVER (PARTITION BY city) = temp_c`. Window functions aren't allowed in WHERE; put the query in a CTE and filter its result."
+play = "SELECT full_name, dept_id, salary,\n       round(avg(salary) OVER (PARTITION BY dept_id), 2) AS dept_avg\nFROM employees\nORDER BY dept_id, salary DESC;"
+play_ds = "staff"
+
+[concept.say]
+split = "**OVER (PARTITION BY city)**: the rows split into one window per city. Every row stays; each will get its city's highest temperature."
+
+[[concept.quiz]]
+q = "This query returns how many rows?"
+opts = ["2, one per city", "7, one per reading", "1"]
+a = 1
+why = "A window function never removes rows. Each of the 7 readings comes back with its city's high next to it."
+
+[[concept]]
+id = "row-number"
+title = "ROW_NUMBER: number the rows"
+sim = "query"
+keywords = ["row_number", "numbering", "top n per group", "dedupe", "position"]
+setup = """
+CREATE TABLE queue (
+  ticket    integer PRIMARY KEY,
+  desk      text NOT NULL,
+  arrived   integer NOT NULL
+);
+INSERT INTO queue VALUES
+  (101, 'passports', 9), (102, 'parking', 4), (103, 'passports', 2), (104, 'parking', 11),
+  (105, 'passports', 6), (106, 'parking', 7);
+"""
+sql = """
+SELECT desk, ticket, arrived,
+       row_number() OVER (PARTITION BY desk ORDER BY arrived) AS place
+FROM queue
+ORDER BY desk, place;
+"""
+what = "`row_number()` gives each row its position in its window: 1, 2, 3 and so on, in the order set by `ORDER BY` inside `OVER`. Every row gets a different number, even when values tie."
+need = "\"Who is first in each queue?\", \"the latest order of each customer\", \"remove duplicate rows but keep one\": all of these start by numbering rows within a group."
+analogy = "Handing out numbered tickets at each desk: the earliest person at the passport desk gets 1, the next gets 2, and the parking desk starts again from 1."
+how = ["`PARTITION BY desk` starts a separate count for each desk.", "`ORDER BY arrived` decides who gets 1, 2, 3 within the desk.", "Each row gets the next number in its partition.", "Wrap the query in a CTE and filter `WHERE place = 1` to keep the first per group."]
+takeaways = ["Numbers restart at 1 in every partition.", "Ties get different numbers in no promised order; add a column to ORDER BY to make it predictable.", "Use rank or dense_rank when ties should share a number.", "Top-N per group: number in a CTE, then filter `WHERE n <= N`."]
+mistake = "Leaving out ORDER BY inside OVER. The numbering then follows whatever order the rows arrive in, which can change from run to run."
+play = "WITH numbered AS (\n  SELECT o.*, row_number() OVER (PARTITION BY customer_id ORDER BY ordered_at DESC) AS n\n  FROM orders o\n)\nSELECT customer_id, order_id, ordered_at FROM numbered WHERE n = 1 ORDER BY customer_id;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "Two people arrive at the parking desk at the same minute. What row_number do they get?"
+opts = ["The same number", "Different numbers, in no promised order", "NULL"]
+a = 1
+why = "row_number always gives distinct numbers. With a tie, which one gets the lower number is not defined, so add a tie-breaker such as ticket to the ORDER BY."
+
+[[concept]]
+id = "rank-dense-rank"
+title = "RANK and DENSE_RANK: places with ties"
+sim = "query"
+keywords = ["rank", "dense_rank", "ties", "leaderboard", "position"]
+setup = """
+CREATE TABLE quiz_night (
+  team      text PRIMARY KEY,
+  points    integer NOT NULL
+);
+INSERT INTO quiz_night VALUES
+  ('Brainstorm', 42), ('Owls', 38), ('Quizards', 42), ('Night Shift', 35), ('Fact Finders', 38), ('Late Arrivals', 29);
+"""
+sql = """
+SELECT team, points,
+       rank()       OVER (ORDER BY points DESC) AS rank,
+       dense_rank() OVER (ORDER BY points DESC) AS dense_rank
+FROM quiz_night
+ORDER BY points DESC, team;
+"""
+what = "`rank()` and `dense_rank()` give each row its place in the order, and rows that tie share a place. After a tie, `rank` skips numbers (1, 1, 3) and `dense_rank` doesn't (1, 1, 2)."
+need = "Leaderboards have ties. Two teams on 42 points both came first; the question is whether the next team is third or second."
+analogy = "A race where two runners cross the line together: both get gold. At the Olympics the next runner gets bronze (rank); on a school sports day they might get silver (dense_rank)."
+how = ["The rows are sorted by `ORDER BY` inside OVER.", "Rows with the same value are peers and get the same place.", "rank = 1 + the number of rows strictly ahead.", "dense_rank = the number of different values up to and including this one."]
+takeaways = ["rank leaves gaps after ties; dense_rank doesn't.", "row_number never gives two rows the same number.", "With no ties, all three give the same numbers.", "Use dense_rank for \"the top 3 scores\", rank for \"the top 3 finishers\"."]
+mistake = "Using `rank() <= 3` to get the three highest different scores. With a tie for first, rank jumps from 1 to 3 and you may get fewer distinct scores than you wanted; dense_rank counts distinct values."
+play = "SELECT full_name, salary,\n       rank() OVER (ORDER BY salary DESC) AS r,\n       dense_rank() OVER (ORDER BY salary DESC) AS dr\nFROM employees\nORDER BY salary DESC\nLIMIT 12;"
+play_ds = "staff"
+
+[[concept.quiz]]
+q = "Scores 42, 42, 38, 38, 35. What is the rank of the 35?"
+opts = ["3", "5", "4"]
+a = 1
+why = "Four rows are strictly ahead of it, so rank = 1 + 4 = 5. Its dense_rank is 3, because there are three different scores up to and including 35."
+
+[[concept]]
+id = "lead-lag"
+title = "LAG and LEAD: look at the row before or after"
+sim = "query"
+keywords = ["lag", "lead", "previous row", "next row", "change", "difference"]
+setup = """
+CREATE TABLE meter (
+  day       integer PRIMARY KEY,
+  kwh       numeric(5,1) NOT NULL
+);
+INSERT INTO meter VALUES (1, 8.2), (2, 9.0), (3, 7.4), (4, 7.9), (5, 11.3), (6, 10.1);
+"""
+sql = """
+SELECT day, kwh,
+       lag(kwh) OVER (ORDER BY day)       AS day_before,
+       kwh - lag(kwh) OVER (ORDER BY day) AS change
+FROM meter
+ORDER BY day;
+"""
+what = "`lag(x)` reads x from the row before the current one, in the window's order; `lead(x)` reads it from the row after. Both give NULL when there is no such row."
+need = "Change from one day to the next, time between two visits, or whether a price went up: all of these compare a row with its neighbour."
+analogy = "Reading a diary and glancing back at yesterday's page to see how much the weather changed."
+how = ["`ORDER BY day` inside OVER sets what \"before\" and \"after\" mean.", "lag looks one row back; lag(x, 2) looks two rows back.", "The first row has nothing before it, so lag gives NULL (or the default you pass as a third argument).", "Arithmetic with that NULL is NULL too, so the first change is NULL."]
+takeaways = ["lag looks back, lead looks ahead.", "The ORDER BY inside OVER decides the neighbours.", "Add PARTITION BY to stop lag reaching into another group's rows.", "`lag(x, 1, 0)` gives 0 instead of NULL at the edge."]
+mistake = "Forgetting PARTITION BY when the table holds several meters. Then the first reading of meter B looks back at the last reading of meter A."
+play = "SELECT emp_id, changed_on, salary,\n       salary - lag(salary) OVER (PARTITION BY emp_id ORDER BY changed_on) AS raise\nFROM salary_history\nORDER BY emp_id, changed_on\nLIMIT 15;"
+play_ds = "staff"
+
+[[concept.quiz]]
+q = "What does `lead(kwh) OVER (ORDER BY day)` give for day 6?"
+opts = ["10.1", "NULL", "8.2"]
+a = 1
+why = "Day 6 is the last row, so there is no row after it and lead gives NULL."
+
+[[concept]]
+id = "running-totals"
+title = "Running totals: sum up to this row"
+sim = "query"
+keywords = ["running total", "cumulative sum", "moving average", "frame", "rows between"]
+setup = """
+CREATE TABLE savings (
+  saver     text NOT NULL,
+  week      integer NOT NULL,
+  amount    integer NOT NULL,
+  PRIMARY KEY (saver, week)
+);
+INSERT INTO savings VALUES
+  ('Ola', 1, 20), ('Ola', 2, 15), ('Ola', 3, 30), ('Ola', 4, 10),
+  ('Teo', 1, 5), ('Teo', 2, 25), ('Teo', 3, 0);
+"""
+sql = """
+SELECT saver, week, amount,
+       sum(amount) OVER (PARTITION BY saver ORDER BY week) AS saved_so_far
+FROM savings
+ORDER BY saver, week;
+"""
+what = "A running total adds up a column from the start of the window to the current row. `sum(…) OVER (… ORDER BY …)` does exactly that, because with ORDER BY the default window frame runs from the first row up to the current one."
+need = "A balance after each payment, sales so far this month, points after each round: anywhere the answer builds up row by row."
+analogy = "A piggy bank with a running note: after each week you write down not what you put in, but how much is in there now."
+how = ["`PARTITION BY saver` keeps each saver's total separate.", "`ORDER BY week` puts each saver's weeks in order.", "For each row, the frame is every row from the first week to this one.", "sum adds the frame, so each row shows the total so far."]
+takeaways = ["With ORDER BY in OVER, sum gives a running total.", "Without ORDER BY, the frame is the whole partition and every row gets the grand total.", "`ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` makes a moving 3-row window.", "Rows that tie on ORDER BY are added together in the default frame; ROWS counts them one at a time."]
+mistake = "Leaving ORDER BY out of OVER and wondering why every row shows the same number. Without an order there is no \"so far\", so the whole partition is summed."
+play = "SELECT changed_on, salary,\n       round(avg(salary) OVER (ORDER BY changed_on ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS moving_avg\nFROM salary_history\nWHERE emp_id = 3\nORDER BY changed_on;"
+play_ds = "staff"
+
+[concept.say]
+split = "**OVER (PARTITION BY saver ORDER BY week)**: one window per saver, each in week order. Each row will add up its saver's weeks so far."
+
+[[concept.quiz]]
+q = "What is Teo's saved_so_far in week 3, when he saves 0?"
+opts = ["0", "30", "NULL"]
+a = 1
+why = "The frame is weeks 1 to 3: 5 + 25 + 0 = 30. A zero week keeps the total where it was."

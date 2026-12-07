@@ -145,13 +145,7 @@ function coRenderLesson(){
             <div class="sd-bubble co-bubble" id="co-bubble" hidden></div>
           </div>
           <div class="co-out"><span class="co-out-h">Output</span><pre id="co-out"></pre></div>
-          <div class="lr-ctl co-ctl">
-            <div class="lr-prog"><span class="co-count" id="co-count"></span><ol class="co-steps" id="co-steps" aria-label="Steps"></ol></div>
-            <button type="button" class="btn lr-icon" id="co-restart" title="Restart" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-            <button type="button" class="btn" id="co-bk">Back</button>
-            <button type="button" class="btn" id="co-play">Play</button>
-            <button type="button" class="btn primary" id="co-fw">Start</button>
-          </div>
+          <div class="co-ctl" id="co-ctl"></div>
         </div>
       </div>
     </div>
@@ -161,15 +155,21 @@ function coRenderLesson(){
   root.querySelectorAll('[data-view]').forEach(b=> b.onclick = ()=>{ co.codeView = b.dataset.view; store.set('lr.course.view', co.codeView); coRenderCode(co.k); });
   if(prev) $('#co-prev').onclick = ()=> coOpen(prev.l.id);
   if(next) $('#co-next-lesson').onclick = ()=> coOpen(next.l.id);
-  $('#co-restart').onclick = ()=>{ coStop(); Object.keys(co.answers).forEach(k=>{ if(k.startsWith(co.id+'|'+co.tryIdx+'|')) delete co.answers[k]; }); co.check = null; co.born = new Set(); coGo(0, false); };
-  $('#co-bk').onclick = ()=>{ coStop(); if(co.pending){ co.pending = 0; coGo(co.k, false); } else coGo(co.k-1, false); };
-  $('#co-fw').onclick = ()=>{ coStop(); coGo(co.k+1, true); };
-  $('#co-play').onclick = ()=>{ if(co.play) return coStop(), coSyncPlay(); co.play = setInterval(()=>{ const n = coTrace().length; if(co.pending || co.k>=n){ coStop(); coSyncPlay(); return; } coGo(co.k+1, true); }, 1800); coGo(co.k+1, true); coSyncPlay(); };
+  co.bar = lrSteps($('#co-ctl'), { id:'co',
+    restart(){ coStop(); Object.keys(co.answers).forEach(k=>{ if(k.startsWith(co.id+'|'+co.tryIdx+'|')) delete co.answers[k]; }); co.check = null; co.born = new Set(); coGo(0, false); },
+    back(){ coStop(); if(co.pending){ co.pending = 0; coGo(co.k, false); } else coGo(co.k-1, false); },
+    next(){ coStop(); coGo(co.k+1, true); },
+    play(){ if(co.play){ coStop(); return coSyncPlay(); }
+      if(co.k >= coTrace().length) coGo(0, false);
+      co.play = setInterval(()=>{ const n = coTrace().length; if(co.pending || co.k>=n){ coStop(); coSyncPlay(); return; } coGo(co.k+1, true); }, 1800); coGo(co.k+1, true); coSyncPlay(); },
+    jump(t){ coStop(); if(t>co.k+1){ const A = coAskAt(); for(let j=co.k+1;j<=t;j++) if(A[j] && !((co.id+'|'+co.tryIdx+'|'+j) in co.answers) && co.tryIdx<0){ coGo(j-1,false); return coGo(j,true); } } coGo(t, t===co.k+1); },
+    name(k){ const st = coTrace()[k-1]; return !st ? '' : st.ev==='call' ? 'enter ' + st.frames[st.frames.length-1].name : st.ev==='return' ? 'return' : 'line ' + st.line; }
+  });
   root.querySelectorAll('[data-try]').forEach(b=> b.onclick = ()=>{ coStop(); co.tryIdx = +b.dataset.try; co.check = null; co.born = new Set(); coLayout = null; coGo(0, false); });
   coLayout = null;
   coGo(0, false);
 }
-function coSyncPlay(){ const b = $('#co-play'); if(b) b.textContent = co.play ? 'Pause' : 'Play'; }
+function coSyncPlay(){ coButtons(coTrace().length); }
 
 /* Where each ask sits: before the first step that runs its line (the visit-th time). */
 function coAskAt(){
@@ -204,15 +204,10 @@ function coGo(k, animate){
   if(k===n && co.tryIdx<0){ store.set('lr.course.done.'+co.id, '1'); }
 }
 function coButtons(n){
-  $('#co-bk').disabled = co.k===0 && !co.pending; $('#co-restart').disabled = co.k===0 && !co.pending;
-  $('#co-fw').disabled = co.k===n || !!co.pending;
-  $('#co-fw').textContent = co.k===0 ? 'Run line 1' : co.k===n ? 'Finished' : 'Next line';
-  const nx = coTrace()[co.k] ;
-  if(co.k>0 && co.k<n && nx) $('#co-fw').textContent = nx.ev==='call' ? 'Step into the call' : 'Run line ' + nx.line;
-  if(co.k===0 && coTrace()[0]) $('#co-fw').textContent = 'Run line ' + coTrace()[0].line;
-  $('#co-count').innerHTML = co.k ? `Step <b>${co.k}</b> of ${n}` : `${n} steps`;
-  $('#co-steps').innerHTML = coTrace().map((s,i)=>`<li class="${i<co.k-1?'done':i===co.k-1?'on':''}"><button type="button" data-k="${i+1}" title="Step ${i+1}: ${s.ev==='call'?'enter '+esc(s.frames[s.frames.length-1].name):s.ev==='return'?'return':'line '+s.line}"><span class="sr-only">Step ${i+1}</span></button></li>`).join('');
-  $('#co-steps').querySelectorAll('[data-k]').forEach(b=> b.onclick = ()=>{ coStop(); coSyncPlay(); const t = +b.dataset.k; if(t>co.k+1){ const A = coAskAt(); for(let j=co.k+1;j<=t;j++) if(A[j] && !((co.id+'|'+co.tryIdx+'|'+j) in co.answers) && co.tryIdx<0){ coGo(j-1,false); return coGo(j,true); } } coGo(t, t===co.k+1); });
+  if(!co.bar || !co.bar.el.isConnected) return;
+  const T = coTrace(), nx = T[co.k], st = co.k ? T[co.k-1] : null;
+  const nextLabel = co.k===0 ? 'Run line ' + (T[0] ? T[0].line : 1) : co.k>=n ? '' : nx && nx.ev==='call' ? 'Step into the call' : nx ? 'Run line ' + nx.line : '';
+  co.bar.sync({k:co.k, n, zero:true, playing:!!co.play, held:!!co.pending, nextLabel, title: st ? coStepTitle(st) : ''});
 }
 
 /* ---------------- caption: what happened, in words ---------------- */

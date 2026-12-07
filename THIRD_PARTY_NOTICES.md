@@ -92,7 +92,88 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Inside:** standardwebhooks
 - **Obligations:** None. Credited as a courtesy.
 
+### @mlc-ai/web-llm 0.2.89
+
+- **What it does:** WebLLM: runs an open-weight language model in the browser on WebGPU. Tony's on-device model uses it; it is downloaded only after a learner turns the model on in Tony's settings. Bundled into one browser module.
+- **Source:** https://github.com/mlc-ai/web-llm
+- **Licence:** Apache-2.0
+- **Copyright:** Copyright 2023-2026 WebLLM Team
+- **Licence text:** assets/licenses/web-llm-0.2.89-Apache-2.0.txt
+- **Licence text taken from:** LICENSE in the npm package @mlc-ai/web-llm@0.2.89 (also copied to assets/vendor/web-llm-LICENSE.txt)
+- **Modified by us:** No source changes. The package's own bundle (lib/index.js) re-exported and minified with esbuild 0.28.2 on 2026-12-07; steps in assets/vendor/README.md.
+- **Obligations:** Keep the Apache-2.0 licence with the copy we serve; keep copyright notices; the package's LICENSE lists the third-party parts it bundles.
+
+### @mlc-ai/web-runtime 0.28.0-dev2
+
+- **What it does:** Apache TVM's WebGPU/WebAssembly runtime, built into WebLLM's bundle.
+- **Source:** https://github.com/apache/tvm/tree/main/web
+- **Licence:** Apache-2.0
+- **Copyright:** The Apache Software Foundation and TVM contributors
+- **Licence text:** assets/licenses/web-llm-0.2.89-Apache-2.0.txt
+- **Licence text taken from:** The npm package @mlc-ai/web-runtime@0.28.0-dev2 ships no licence file; its package.json says Apache-2.0. Standard Apache-2.0 text, as in WebLLM's LICENSE.
+- **Modified by us:** No. Inside WebLLM's own bundle.
+- **Inside:** @mlc-ai/web-llm
+- **Obligations:** Apache-2.0 notice with the bundle; credited here.
+
+### @mlc-ai/web-tokenizers 0.1.6
+
+- **What it does:** Tokenizers compiled to WebAssembly (from mlc-ai/tokenizers-cpp, which wraps Hugging Face tokenizers and SentencePiece, both Apache-2.0), built into WebLLM's bundle.
+- **Source:** https://github.com/mlc-ai/tokenizers-cpp
+- **Licence:** Apache-2.0
+- **Copyright:** MLC contributors; Hugging Face; Google (SentencePiece)
+- **Licence text:** assets/licenses/web-llm-0.2.89-Apache-2.0.txt
+- **Licence text taken from:** The npm package @mlc-ai/web-tokenizers@0.1.6 ships no licence file; its package.json says Apache-2.0. Standard Apache-2.0 text, as in WebLLM's LICENSE.
+- **Modified by us:** No. Inside WebLLM's own bundle.
+- **Inside:** @mlc-ai/web-llm
+- **Obligations:** Apache-2.0 notice with the bundle; credited here.
+
+### @mlc-ai/web-xgrammar 0.1.27
+
+- **What it does:** XGrammar compiled to WebAssembly: keeps a model's output to a JSON schema. Built into WebLLM's bundle.
+- **Source:** https://github.com/mlc-ai/xgrammar
+- **Licence:** Apache-2.0
+- **Copyright:** XGrammar contributors
+- **Licence text:** assets/licenses/web-llm-0.2.89-Apache-2.0.txt
+- **Licence text taken from:** The npm package @mlc-ai/web-xgrammar@0.1.27 ships no licence file; its package.json says Apache-2.0. Standard Apache-2.0 text, as in WebLLM's LICENSE.
+- **Modified by us:** No. Inside WebLLM's own bundle.
+- **Inside:** @mlc-ai/web-llm
+- **Obligations:** Apache-2.0 notice with the bundle; credited here.
+
+### loglevel 1.9.2
+
+- **What it does:** Small logging helper WebLLM imports; inside the same bundle.
+- **Source:** https://github.com/pimterry/loglevel
+- **Licence:** MIT
+- **Copyright:** Copyright (c) 2013 Tim Perry
+- **Licence text:** assets/licenses/loglevel-1.9.2-MIT.txt
+- **Licence text taken from:** LICENSE-MIT in the npm package loglevel@1.9.2
+- **Modified by us:** No. Inside WebLLM's own bundle.
+- **Inside:** @mlc-ai/web-llm
+- **Obligations:** Include the MIT notice where redistributed; credited here.
+
 ## Downloaded by the browser from public CDNs (we do not host copies)
+
+### Qwen3.5 0.8B, 2B and 4B (MLC q4f16_1 / q4f32_1 builds) mlc-ai/Qwen3.5-*-MLC as listed by WebLLM 0.2.89
+
+- **What it does:** Open-weight language models from the Qwen team. When a learner turns on Tony's on-device model, their browser downloads the chosen size (0.42 GB, 1.06 GB or 2.37 GB, read from each model's tensor-cache.json on 2026-12-07) from Hugging Face into its own storage. We do not host a copy.
+- **Source:** https://huggingface.co/Qwen/Qwen3.5-2B
+- **Licence:** Apache-2.0
+- **Copyright:** Copyright 2026 Alibaba Cloud
+- **Licence text:** assets/licenses/qwen3.5-Apache-2.0.txt
+- **Licence text taken from:** LICENSE of Qwen/Qwen3.5-0.8B, Qwen/Qwen3.5-2B and Qwen/Qwen3.5-4B on Hugging Face (byte-identical, SHA-256 50cbab8a...6b32 on 2026-12-07). The mlc-ai conversion repositories state no licence of their own; they are quantised conversions of these Apache-2.0 weights.
+- **Modified by us:** Quantised to 4 bits and compiled for WebGPU by the MLC project; we use their builds unchanged.
+- **Obligations:** Apache-2.0: keep the licence and notices when redistributing. We do not redistribute the weights; learners download them from Hugging Face. Credited here.
+
+### WebLLM model libraries (binary-mlc-llm-libs) v0_2_87/base, as referenced by WebLLM 0.2.89
+
+- **What it does:** Compiled WebGPU kernels for each Qwen3.5 model, downloaded with the model from GitHub when a learner turns it on.
+- **Source:** https://github.com/mlc-ai/binary-mlc-llm-libs
+- **Licence:** Apache-2.0
+- **Copyright:** MLC contributors
+- **Licence text:** assets/licenses/web-llm-0.2.89-Apache-2.0.txt
+- **Licence text taken from:** OPEN ITEM: the repository declares no licence and has no LICENSE file (GitHub API, checked 2026-12-07). The files are build output of MLC-LLM and Apache TVM (both Apache-2.0), published by the MLC project for WebLLM. Recorded as Apache-2.0 pending confirmation from the MLC project, or until we compile the libraries ourselves with MLC-LLM; see docs/tony/README.md.
+- **Modified by us:** No.
+- **Obligations:** Apache-2.0 notice; credited here.
 
 ### Skulpt 1.2.0
 

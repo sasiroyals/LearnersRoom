@@ -161,9 +161,10 @@ const path = require('path');
   const cmpRows = await page.$$eval('.ch-cmp tbody tr', r => r.length);
   if (cmpRows !== 8) bad.push('comparison rows: ' + cmpRows);
   const s1 = await page.$eval('.ch-flow p', e => e.textContent);
-  await page.click('#ch-fn');
+  await page.click('#chf-fw');
   const s2 = await page.$eval('.ch-flow p', e => e.textContent);
-  if (s1 === s2 || !s2.includes('Step 2')) bad.push('flow stepper did not move');
+  const k2 = await page.$eval('.ch-flow .lr-steps', e => e.dataset.k);
+  if (s1 === s2 || k2 !== '2') bad.push('flow stepper did not move');
   if (!(await page.$('#ch-ref-rig .rig-n.bd-sel'))) bad.push('flow step does not highlight its part');
   if (!(await X(() => window.LR_CH.progress('url-shortener').ref))) bad.push('viewing the reference is not recorded');
 

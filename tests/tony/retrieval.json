@@ -1,0 +1,279 @@
+{
+  "about": "Labelled questions for Tony's knowledge-base search (33-tony-kb.js). Each lists the site items a good answer must come from; any one of them counts. Written by hand from the site's own catalog. tests/e2e/check_tony.cjs reports hit@1 and recall@3 and fails below the floors.",
+  "floors": {
+    "hit1": 0.6,
+    "recall3": 0.85
+  },
+  "cases": [
+    {
+      "q": "what is a hash map",
+      "expect": [
+        "dsa/hash-table",
+        "dsa/two-sum",
+        "lesson/java-hashmap",
+        "lesson/py-dict-create"
+      ]
+    },
+    {
+      "q": "how does a hash table handle collisions",
+      "expect": [
+        "dsa/hash-table"
+      ]
+    },
+    {
+      "q": "time complexity of binary search",
+      "expect": [
+        "dsa/binary-search",
+        "lesson/py-binary-search",
+        "lesson/java-binary-search"
+      ]
+    },
+    {
+      "q": "why does quicksort degrade to n squared on sorted input",
+      "expect": [
+        "dsa/quick-sort"
+      ]
+    },
+    {
+      "q": "what is a stable sort",
+      "expect": [
+        "dsa/stable-sort"
+      ]
+    },
+    {
+      "q": "how do I reverse a linked list",
+      "expect": [
+        "dsa/linked-list",
+        "iq/dq-reverse-list",
+        "i150/flip-the-chain",
+        "problem/reverse_linked"
+      ]
+    },
+    {
+      "q": "detect a cycle in a linked list",
+      "expect": [
+        "dsa/cycle-detect",
+        "dsa/fast-slow"
+      ]
+    },
+    {
+      "q": "monotonic stack next greater element",
+      "expect": [
+        "dsa/mono-stack"
+      ]
+    },
+    {
+      "q": "what is a min heap",
+      "expect": [
+        "dsa/min-heap"
+      ]
+    },
+    {
+      "q": "find the top k most frequent elements",
+      "expect": [
+        "dsa/top-k"
+      ]
+    },
+    {
+      "q": "level order traversal of a binary tree",
+      "expect": [
+        "dsa/level-order"
+      ]
+    },
+    {
+      "q": "what is a trie used for",
+      "expect": [
+        "dsa/trie",
+        "iq/dq-trie",
+        "i150/prefix-tree"
+      ]
+    },
+    {
+      "q": "explain big o notation",
+      "expect": [
+        "dsa/big-o",
+        "iq/dq-big-o"
+      ]
+    },
+    {
+      "q": "what is a closure in python",
+      "expect": [
+        "lesson/py-closure",
+        "iq/pyq-scope"
+      ]
+    },
+    {
+      "q": "python decorator example",
+      "expect": [
+        "lesson/py-decorator"
+      ]
+    },
+    {
+      "q": "mutable default argument bug",
+      "expect": [
+        "lesson/py-mutable-default"
+      ]
+    },
+    {
+      "q": "list vs tuple in python",
+      "expect": [
+        "iq/pyq-list-tuple",
+        "lesson/py-tuple"
+      ]
+    },
+    {
+      "q": "how do generators and yield work",
+      "expect": [
+        "lesson/py-yield",
+        "lesson/py-genexpr"
+      ]
+    },
+    {
+      "q": "difference between is and == in python",
+      "expect": [
+        "lesson/py-is-eq",
+        "iq/pyq-is-eq"
+      ]
+    },
+    {
+      "q": "java interface vs abstract class",
+      "expect": [
+        "iq/jq-interface-abstract",
+        "lesson/java-interface",
+        "lesson/java-abstract"
+      ]
+    },
+    {
+      "q": "why override hashCode when you override equals",
+      "expect": [
+        "lesson/java-hashcode",
+        "lesson/java-equals"
+      ]
+    },
+    {
+      "q": "string equals vs == in java",
+      "expect": [
+        "lesson/java-string-equals"
+      ]
+    },
+    {
+      "q": "what does the static keyword mean in java",
+      "expect": [
+        "lesson/java-static-field",
+        "lesson/java-static-method",
+        "iq/jq-static"
+      ]
+    },
+    {
+      "q": "java stringbuilder",
+      "expect": [
+        "lesson/java-stringbuilder"
+      ]
+    },
+    {
+      "q": "how does a load balancer work",
+      "expect": [
+        "sd/load-balancing",
+        "iq/sq-load-balancer"
+      ]
+    },
+    {
+      "q": "what is consistent hashing",
+      "expect": [
+        "sd/consistent-hashing"
+      ]
+    },
+    {
+      "q": "read replicas and replication lag",
+      "expect": [
+        "sd/replication"
+      ]
+    },
+    {
+      "q": "how should I shard a database",
+      "expect": [
+        "sd/sharding"
+      ]
+    },
+    {
+      "q": "cache invalidation and stale data",
+      "expect": [
+        "sd/caching"
+      ]
+    },
+    {
+      "q": "what is the CAP theorem",
+      "expect": [
+        "sd/cap"
+      ]
+    },
+    {
+      "q": "rate limiting with a token bucket",
+      "expect": [
+        "sd/rate-limiting",
+        "sd/rate-limiter"
+      ]
+    },
+    {
+      "q": "what happens when I type a url and press enter",
+      "expect": [
+        "sd/request-lifecycle",
+        "sd/dns"
+      ]
+    },
+    {
+      "q": "message queue backlog",
+      "expect": [
+        "sd/queues"
+      ]
+    },
+    {
+      "q": "design a url shortener",
+      "expect": [
+        "sd/url-shortener",
+        "build/url-shortener"
+      ]
+    },
+    {
+      "q": "design a chat app",
+      "expect": [
+        "sd/chat"
+      ]
+    },
+    {
+      "q": "idempotent retries for payments",
+      "expect": [
+        "sd/idempotency",
+        "sd/payments"
+      ]
+    },
+    {
+      "q": "jwt vs session cookies",
+      "expect": [
+        "sd/auth-sessions"
+      ]
+    },
+    {
+      "q": "running total of sales",
+      "expect": [
+        "i150/running-total",
+        "dsa/prefix-sum"
+      ]
+    },
+    {
+      "q": "sliding window longest substring",
+      "expect": [
+        "dsa/sliding-window",
+        "dsa/window-shrink"
+      ]
+    },
+    {
+      "q": "dynamic programming memoization",
+      "expect": [
+        "dsa/fib-memo",
+        "dsa/fib-tree",
+        "lesson/py-memo"
+      ]
+    }
+  ]
+}

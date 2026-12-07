@@ -89,8 +89,7 @@ const SQ_ORDER = [['from', 'FROM'], ['where', 'WHERE'], ['group', 'GROUP BY'], [
 
 /* ---------- the player ---------- */
 function sqPlayer(host, C){
-  const P = { C, sql:store.get('lr.sql.q.' + C.id) || C.sql, run:null, i:0, play:false, speed:+(store.get('lr.dsa.speed') || 1) || 1, timer:0, alive:true, busy:false, err:'' };
-  if(!DS_SPEEDS.includes(P.speed)) P.speed = 1;
+  const P = { C, sql:store.get('lr.sql.q.' + C.id) || C.sql, run:null, i:0, play:false, timer:0, alive:true, busy:false, err:'' };
   const q = s => host.querySelector(s);
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; };
   P.kill = ()=>{ P.stop(); P.alive = false; };
@@ -107,18 +106,8 @@ function sqPlayer(host, C){
           <div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Back to the lesson's SQL</button></div></form>
         <p class="al-err ds-err" role="alert" hidden></p>
         <div class="al-canvas ds-canvas sq-canvas"><p class="sq-boot"><i class="sq-spin" aria-hidden="true"></i>${model ? 'Preparing the model…' : 'Starting PostgreSQL in your browser…'}</p></div>
-        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p></div><button type="button" class="btn-ink ds-next" data-a="next"></button></div>
-        <div class="ds-ctl" role="group" aria-label="Playback">
-          <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-          <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-          <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-          <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-          <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-          <button type="button" class="al-b" data-a="restart" aria-label="Restart" title="Play again from the start">${DS_ICON.restart}</button>
-          <div class="ds-time"><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
-          <span class="al-count tnum"></span>
-          <div class="al-speed" role="radiogroup" aria-label="Speed">${DS_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.25 ? '¼' : x===.5 ? '½' : x}×</button>`).join('')}</div>
-        </div>
+        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p></div></div>
+        <div class="ds-ctl"></div>
       </section>
       <aside class="ds-side" aria-label="SQL and what the database did">
         <section class="al-panel ds-codep" aria-label="SQL"><div class="ds-ltabs"><span class="sq-pt-h">The SQL</span><span class="spacer"></span><button type="button" class="ds-x" data-a="code" aria-label="Hide the SQL panel" title="Hide the SQL panel (C)">${DS_ICON.close}</button></div><pre class="al-code ds-code sq-code"></pre></section>
@@ -126,8 +115,8 @@ function sqPlayer(host, C){
       </aside></div>`;
     sqObserve(q('.sq-canvas'));
     host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
-    host.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; store.set('lr.dsa.speed', String(P.speed)); host.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); if(P.play){ P.stop(); P.start(); } });
-    q('.al-scrub').oninput = e=>{ P.stop(); P.go(+e.target.value); };
+    P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ if(!P.run) return; P.stop(); P.go(k - 1); },
+      name:k=>{ const st = P.run && P.run.steps[k - 1]; return st && st.label || ''; } });
     q('.sq-form').onsubmit = e=>{ e.preventDefault(); P.load(q('.sq-form textarea').value, true); };
     q('.sq-form textarea').onkeydown = e=>{ if((e.ctrlKey || e.metaKey) && e.key==='Enter'){ e.preventDefault(); P.load(e.target.value, true); } };
   };
@@ -162,21 +151,17 @@ function sqPlayer(host, C){
       d.textContent = typeof v==='number' ? v.toLocaleString('en-US') : v; const row = d.closest('[data-ck]'); if(row) row.classList.toggle('chg', v!==was);
       if(before!==d.textContent && before!=='' && !dsReduce()) d.animate([{transform:'translateY(-5px)', color:'var(--ref)'}, {transform:'none'}], {duration:340, easing:DS_EASE}); });
     q('.sq-side-x').innerHTML = st.side || P.run.side || '';
-    const nb = q('.ds-next'); nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : `<span>Next${S[P.i + 1].label ? ': ' : ' step'}</span>${S[P.i + 1].label ? `<code>${esc(S[P.i + 1].label)}</code>` : ''}${DS_ICON.next}`;
-    const sc = q('.al-scrub'); sc.max = S.length - 1; sc.value = P.i;
-    q('.al-count').textContent = `${P.i + 1} / ${S.length}`;
-    q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
-    q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
     const now = $('#sq-now'); if(now) now.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${S.length}</span></p><p class="ds-now-w">${st.note}</p>`;
     if(last && !sqDone(C.id)) sqSave(C.id, p=>{ p.watched = 1; });
     P.sync();
   };
-  P.sync = ()=>{ const b = q('[data-a="play"]'); if(!b) return; b.innerHTML = P.play ? DS_ICON.pause : DS_ICON.play; b.setAttribute('aria-label', P.play ? 'Pause' : 'Play'); };
+  P.sync = ()=>{ if(!P.bar || !P.run) return; const S = P.run.steps, st = S[P.i];
+    P.bar.sync({k:P.i + 1, n:S.length, playing:P.play, title: st && st.label ? `<code>${esc(st.label.length > 48 ? st.label.slice(0, 46) + '…' : st.label)}</code>` : ''}); };
   P.start = ()=>{
     if(!P.run) return;
     if(P.i >= P.run.steps.length - 1) P.go(0);
     P.play = true; P.sync();
-    const dwell = ()=> Math.max(1300, Math.min(3200, 900 + String(P.run.steps[P.i].note || '').replace(/<[^>]+>/g, '').length * 22)) / P.speed;
+    const dwell = ()=> Math.max(1300, Math.min(3200, 900 + String(P.run.steps[P.i].note || '').replace(/<[^>]+>/g, '').length * 22));
     const tick = ()=>{ if(!P.play || !P.alive || !host.isConnected) return; if(P.i >= P.run.steps.length - 1){ P.stop(); P.sync(); return; } P.go(P.i + 1); P.timer = setTimeout(tick, dwell()); };
     P.timer = setTimeout(tick, dwell());
   };

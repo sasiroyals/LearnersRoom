@@ -49,12 +49,12 @@ const path = require('path');
   for (const id of ['binary-search', 'graph-bfs']) {
     await page.evaluate(h => { location.hash = h; }, '#/dsa/play/' + id);
     await page.waitForSelector('#dsp-player .ds-canvas .al-cells, #dsp-player .ds-canvas svg');
-    await page.click('#dsp-player [data-a="fwd"]'); await page.click('#dsp-player [data-a="fwd"]');
-    const c = await page.textContent('#dsp-player .al-count');
+    await page.click('#dsp-player .lr-steps [data-s="next"]'); await page.click('#dsp-player .lr-steps [data-s="next"]');
+    const c = await page.evaluate(() => ((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#dsp-player .lr-steps'))));
     if (!c.trim().startsWith('3 /')) report.bad.push(`${id}: stepping forward shows ${c}`);
     /* a step holds for up to 2.6 s while its tokens fly (dsDwell), so wait a little longer than that */
-    await page.click('#dsp-player [data-a="play"]'); await page.waitForTimeout(2800); await page.click('#dsp-player [data-a="play"]');
-    const c2 = await page.textContent('#dsp-player .al-count');
+    await page.click('#dsp-player .lr-steps [data-s="play"]'); await page.waitForTimeout(2800); await page.click('#dsp-player .lr-steps [data-s="play"]');
+    const c2 = await page.evaluate(() => ((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#dsp-player .lr-steps'))));
     if (c2 === c) report.bad.push(`${id}: play did not advance`);
   }
   await page.click('#dsp-player [data-a="edit"]');
