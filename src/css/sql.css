@@ -262,3 +262,13 @@
 .sq-pages i.hit{background:var(--sig);border-color:var(--sig);animation:sq-pop .5s var(--ease)}
 @keyframes sq-pop{0%{transform:scale(.4)}70%{transform:scale(1.25)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.sq-pages i.hit{animation:none}}
+/* join, group, window and set-operation scenes (46-sql-sims2.js) */
+.sq-pair{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:14px 64px;width:100%}
+.sq-bk{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:14px 18px;width:100%}
+.sq-bk-e{margin:0;padding:18px 26px;border:1px dashed var(--line-2);border-radius:10px;color:var(--muted);font:400 12px var(--f-mono)}
+.sq-t.bucket .sq-t-h{background:var(--val-bg)}
+.sq-t.dim{opacity:.55}
+.sq-t-r.frm{background:var(--ref-soft);box-shadow:inset 3px 0 0 var(--ref)}
+.sq-t-r>span.wait{color:var(--muted)}
+.sq-bk .sq-tag{left:auto;right:6px;top:-9px;transform:none}
+@media (max-width:760px){.sq-pair{gap:14px}.sq-bk .sq-tag{position:static}}
