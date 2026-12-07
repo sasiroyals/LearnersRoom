@@ -8298,7 +8298,9 @@ function openAuth(v){
   if(mode!=='auth'){ prevMode = mode; const h = typeof routeNow==='function' ? routeNow() : null; authBack = h && h!=='#/' ? h : ''; }
   setMode('auth'); setAuthView(v);
   if(location.hash !== '#/'+v) history.pushState(null,'','#/'+v);
-  setTimeout(()=> (v==='signup' ? $('#au-name') : $('#au-email')).focus({preventScroll:true}), 30);
+  /* focus the first field, unless the learner (or a test) has already moved into the form: a late focus would
+     send the rest of their typing into the wrong field */
+  setTimeout(()=>{ if(!$('#auth-form').contains(document.activeElement)) (v==='signup' ? $('#au-name') : $('#au-email')).focus({preventScroll:true}); }, 30);
 }
 function authError(m){ const e = $('#au-err'); e.textContent = m; e.hidden = false; }
 $('#au-pass').addEventListener('input', renderMeter);
