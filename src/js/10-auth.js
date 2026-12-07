@@ -90,7 +90,7 @@ const Auth = (()=>{
       const t = readJSON(TOK); if(t){ t.exp = 0; store.set(TOK, JSON.stringify(t)); }   /* refresh once and try again */
     }
     const j = await r.json().catch(()=>({}));
-    if(!r.ok) throw localErr(`The progress service answered ${r.status}${j.error ? ': ' + j.error : ''}`);
+    if(!r.ok){ const x = localErr(`The ${/^\/v1\/java\//.test(path) ? 'Java runner' : 'progress service'} answered ${r.status}${j.error ? ': ' + j.error : ''}`); x.status = r.status; throw x; }
     return j;
   }
 
@@ -212,6 +212,10 @@ const Auth = (()=>{
     get elsewhere(){ return elsewhere; },
     get sync(){ return sync; },
     get access(){ return cfg && user ? access : null; },
+    /* the Java runner (infra/java-runner) sits behind the same API when the accounts stack switched it on */
+    get java(){ return !!(cfg && cfg.java==='on'); },
+    get ready(){ return ready; },
+    async javaRun(op, body){ await ready; if(!cfg || cfg.java!=='on') throw localErr('The Java runner is not switched on.'); return api('POST', '/v1/java/' + op, body); },
     get oldAccounts(){ return Object.keys(users()); },
     onChange(f){ subs.push(f); },
     init(){

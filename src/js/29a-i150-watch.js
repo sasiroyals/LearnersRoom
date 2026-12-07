@@ -13,7 +13,7 @@ const IW_STEPS_MS = 10000;      // time limit for recording one run
 const IW_MEASURE_MS = 20000;    // time limit for counting the work on every test
 const IW_IDX = /^(i|j|k|l|r|lo|hi|low|high|left|right|mid|start|end|slow|fast|read|write|idx|index|pos|head|tail|p|q|p1|p2|i1|i2|a|b|x|y|col|row|top|bottom|first|last|cur|w|best_i)$/;
 const IW_RC = [['r', 'c'], ['row', 'col'], ['i', 'j'], ['nr', 'nc'], ['x', 'y'], ['y', 'x']];
-const iw = { tok:0, src:null, test:0, custom:null, run:null, P:null, form:false, pid:null };
+const iw = { tok:0, src:null, lg:'py', test:0, custom:null, run:null, P:null, form:false, pid:null };
 
 /* ---------- values ---------- */
 const IW_NODE = {ln:1, tn:1, rn:1, xn:1, gn:1, qn:1};
@@ -106,7 +106,7 @@ function iwBranch(lines, from, to){
 }
 function iwSay(R, i, lines){
   const S = R.steps, s = S[i], pv = S[i - 1];
-  const args = v => Object.keys(v).filter(k=> k!=='self').map(k=> `${k}=${iwShort(v[k], s.h, 22)}`).join(', ');
+  const args = v => Object.keys(v).filter(k=> k!=='self' && k!=='this').map(k=> `${k}=${iwShort(v[k], s.h, 22)}`).join(', ');
   if(s.e==='call'){
     const back = s.st.length > 1 ? ` <code>${esc(s.st[s.st.length - 2])}</code> waits for it; the stack is ${s.st.length} calls deep.` : '';
     return `Call <code>${esc(s.fn)}(${esc(args(s.v))})</code>.${back}`;
@@ -326,9 +326,10 @@ function iwArgs(p){
 function iwPanel(p, host, src){
   if(iw.pid!==p.id){ iw.pid = p.id; iw.test = 0; iw.custom = null; iw.run = null; iw.form = false; }
   if(iw.src!==src){ iw.src = src; iw.run = null; }
+  iw.lg = src==='mine' && iv.lang==='java' && ivJavaReady() ? 'java' : 'py';   /* the learner's Java runs on our Java runner */
   const fields = p.kind==='design' ? [['calls', 'Calls'], ['args', 'Arguments']] : p.params.map(n=> [n, n]);
   const cur = iwArgs(p), vals = p.kind==='design' ? [cur.args[0], cur.args[1]] : cur.args;
-  const R = iv.res[p.id], failed = src==='mine' && R && !R.own && R.lg==='py' ? new Set(R.results.filter(x=> !x.ok).map(x=> x.i)) : new Set();
+  const R = iv.res[p.id], failed = src==='mine' && R && !R.own && R.lg===iw.lg ? new Set(R.results.filter(x=> !x.ok).map(x=> x.i)) : new Set();
   host.innerHTML = `<div class="iw">
     <div class="iw-bar">
       <div class="iw-tests" role="radiogroup" aria-label="Input">${p.tests.map((t, i)=> `<button type="button" role="radio" data-t="${i}" aria-checked="${!iw.custom && iw.test===i}"${failed.has(i) ? ' class="no" title="Your code failed this test"' : ''}>${failed.has(i) ? '<span aria-hidden="true">✗ </span>' : ''}Test ${i + 1}${failed.has(i) ? '<span class="sr-only"> (failed)</span>' : ''}</button>`).join('')}<button type="button" role="radio" data-t="own" aria-checked="${!!iw.custom}" aria-expanded="${iw.form}">${DS_ICON.edit}Your input</button></div>
@@ -336,7 +337,7 @@ function iwPanel(p, host, src){
     <form class="iw-form" ${iw.form ? '' : 'hidden'}><p class="ds-note">Each value is written as JSON, like <code>[2, 7, 11]</code>, <code>"text"</code> or <code>[[1, 0], [0, 1]]</code>. Keep it small: every step is drawn.</p>${fields.map(([k, t], i)=> `<label class="al-f"><span>${esc(t)}</span><input name="${esc(k)}" value="${esc(JSON.stringify(vals[i]))}" autocomplete="off" spellcheck="false"></label>`).join('')}
       <div class="al-fbtn"><button type="submit" class="btn-ink sm">Watch with this input</button></div><p class="al-err" role="alert" hidden></p></form>
     <div id="iw-player"></div>
-    ${src==='mine' ? `<details class="ds-card iw-cost" id="iw-costd"><summary><span class="ds-kick">Count my code's work on every test</span></summary><div id="iw-cost"></div></details>` : ''}
+    ${src==='mine' && iw.lg==='py' ? `<details class="ds-card iw-cost" id="iw-costd"><summary><span class="ds-kick">Count my code's work on every test</span></summary><div id="iw-cost"></div></details>` : ''}
   </div>`;
   host.querySelectorAll('[data-t]').forEach(b=> b.onclick = ()=>{
     if(b.dataset.t==='own'){ iw.form = !iw.form; iwPanel(p, host, src); if(iw.form) host.querySelector('.iw-form input').focus(); return; }
@@ -354,27 +355,28 @@ function iwPanel(p, host, src){
   iwRecord(p, host);
 }
 async function iwRecord(p, host){
-  const ph = host.querySelector('#iw-player'), code = iw.src==='ref' ? p.py : ivMine(p, 'py');
-  const {args, expect} = iwArgs(p), key = JSON.stringify([iw.src, code, args]), tok = ++iw.tok;
+  const ph = host.querySelector('#iw-player'), lg = iw.src==='ref' ? 'py' : iw.lg, code = iw.src==='ref' ? p.py : ivMine(p, lg);
+  const {args, expect} = iwArgs(p), key = JSON.stringify([iw.src, lg, code, args]), tok = ++iw.tok;
   if(iw.P){ iw.P.kill(); iw.P = null; }
   if(iw.run && iw.run.key===key){ iwPlay(p, ph, iw.run, code); return; }
-  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${ivJ.w ? 'Running the code line by line…' : 'Starting Python in your browser. The first time downloads about 12 MB, then it stays ready.'} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
+  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${lg==='java' ? 'Compiling your Java and running it line by line on our Java runner…' : ivJ.w ? 'Running the code line by line…' : 'Starting Python in your browser. The first time downloads about 12 MB, then it stays ready.'} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
   const sb = ph.querySelector('#iw-stop'); if(sb) sb.onclick = ()=> ivStop();
   let R;
-  try{ R = await ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS); }
+  try{ R = lg==='java' ? await ivJavaTrace(p, code, args, expect) : await ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS); }
   catch(e){ ph.innerHTML = `<p class="iw-wait bad">${esc(e.message)}</p>`; return; }
   if(!host.isConnected || tok!==iw.tok) return;
   if(R.cancelled){ ph.innerHTML = `<p class="iw-wait">Stopped. <button type="button" class="link-btn inline" id="iw-again">Run it again</button></p>`; ph.querySelector('#iw-again').onclick = ()=> iwRecord(p, host); return; }
-  R.key = key; R.args = args; R.expect = expect; R.src = iw.src;
+  if(R.fail){ ph.innerHTML = `<p class="iw-wait bad">${esc(R.fail)} <button type="button" class="link-btn inline" id="iw-again">Try again</button></p>`; ph.querySelector('#iw-again').onclick = ()=> iwRecord(p, host); return; }
+  R.key = key; R.args = args; R.expect = expect; R.src = iw.src; R.lang = lg;
   iw.run = R; iwPlay(p, ph, R, code);
 }
 /* o.compact: stage above code, for two players side by side; o.own: the caller keeps the player (not the page's) */
 function iwPlay(p, ph, R, code, o={}){
   if(R.limit){ ph.innerHTML = `<p class="iw-wait bad">The code ran for more than ${IW_STEPS_MS/1000} seconds, so it was stopped. Is there a loop that never ends?</p>`; return; }
-  if(R.load){ ph.innerHTML = `<p class="iw-wait bad">The code did not load: ${esc(R.load)}</p>`; return; }
-  const lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
+  if(R.load){ ph.innerHTML = `<p class="iw-wait bad">${R.lang==='java' ? 'The code did not compile' : 'The code did not load'}: ${esc(R.load)}</p>`; return; }
+  const lg = R.lang==='java' ? 'java' : 'py', lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
   if(!S.length){ ph.innerHTML = `<p class="iw-wait bad">${R.err ? esc(R.err) : 'No line of the code ran.'}</p>`; return; }
-  const empty = R.src==='mine' && !R.err && (code.trim()===p.start_py.trim() || S.filter(s=> s.e==='line').length <= 1);
+  const empty = R.src==='mine' && !R.err && (code.trim()===(lg==='java' ? p.start_java : p.start_py).trim() || S.filter(s=> s.e==='line').length <= 1);
   const P = { i:0, play:false, timer:0, alive:true, host:ph };
   ph.innerHTML = `${empty ? `<p class="ds-note iw-hint">Your function does no work yet, so there is little to watch. Write some code in the Code tab${iwCanSeeSolution(p) ? ', or watch the solution' : ''}.</p>` : ''}<div class="ds-ws${o.compact ? ' compact iw-two' : dsCodeHidden() ? ' noside' : ''}">
     <section class="ds-stage" aria-label="Your code running, line by line">
@@ -385,7 +387,7 @@ function iwPlay(p, ph, R, code, o={}){
       <div class="iw-end" hidden></div>
     </section>
     <aside class="ds-side">
-      <section class="al-panel ds-codep" aria-label="Code"><div class="al-ph"><span>${o.name || (R.src==='ref' ? 'Our solution' : 'Your code')} · Python</span><span class="iw-hits-k">runs per line</span></div><pre class="al-code ds-code">${lines.map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, 'py') || ' '}</span><span class="iw-hit tnum"></span></div>`).join('')}</pre></section>
+      <section class="al-panel ds-codep" aria-label="Code"><div class="al-ph"><span>${o.name || (R.src==='ref' ? 'Our solution' : 'Your code')} · ${lg==='java' ? 'Java' : 'Python'}</span><span class="iw-hits-k">runs per line</span></div><pre class="al-code ds-code">${lines.map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, lg) || ' '}</span><span class="iw-hit tnum"></span></div>`).join('')}</pre></section>
       <section class="al-panel" aria-label="State"><div class="al-ph"><span>Variables</span><span class="iw-fn"></span></div><dl class="al-vars ds-vars"></dl>
         <div class="al-ph ds-cph"><span>Counted as it runs</span></div><dl class="ds-ctr"><div><dt>Lines run</dt><dd class="tnum" data-c="lines">0</dd></div><div><dt>Function calls</dt><dd class="tnum" data-c="calls">0</dd></div><div><dt>Call stack depth</dt><dd class="tnum" data-c="depth">0</dd></div></dl></section>
     </aside></div>`;
@@ -417,7 +419,7 @@ function iwPlay(p, ph, R, code, o={}){
       if(d.closest('.ds-chip') && before!==d.textContent && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
     P.sync();
     const end = q('.iw-end'); end.hidden = !last;
-    if(last && !end.dataset.on){ end.dataset.on = 1; end.innerHTML = iwEnd(p, R, lines); end.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=> P.go(+b.dataset.go)); const ab = end.querySelector('[data-ask]'); if(ab) ab.onclick = ()=> ivAskAbout(p, {code, lg:'py', own: !!iw.custom, args:R.args}, {args: JSON.stringify(R.args), expect: JSON.stringify(R.expect), got: R.err ? '' : JSON.stringify(R.result), err: R.err || ''}, ab.dataset.ask); const cb = end.querySelector('[data-cmp]'); if(cb) cb.onclick = ()=> ivCompare(p); }
+    if(last && !end.dataset.on){ end.dataset.on = 1; end.innerHTML = iwEnd(p, R, lines); end.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=> P.go(+b.dataset.go)); const ab = end.querySelector('[data-ask]'); if(ab) ab.onclick = ()=> ivAskAbout(p, {code, lg, own: !!iw.custom, args:R.args}, {args: JSON.stringify(R.args), expect: JSON.stringify(R.expect), got: R.err ? '' : JSON.stringify(R.result), err: R.err || ''}, ab.dataset.ask); const cb = end.querySelector('[data-cmp]'); if(cb) cb.onclick = ()=> ivCompare(p); }
     if(!last) end.dataset.on = '';
   };
   P.act = a=>{
@@ -450,7 +452,7 @@ function iwEnd(p, R, lines){
   const why = mine && !R.ok && R.expect!=null ? iwWhy(p, R, lines) : null;
   const ask = mine && !R.ok && R.expect!=null ? ivAskName() : '';
   return `<p>${res}${chk}</p>${R.print ? `<pre class="iw-print">${esc(R.print)}</pre>` : ''}${tr}${why ? `<div class="iw-why">${why.html}</div>` : ''}
-    ${ask || (mine && R.ok) ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || '')}">${esc(ask)}</button>` : ''}${mine && R.ok && !ivTest() ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ''}</div>` : ''}`;
+    ${ask || (mine && R.ok) ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || '')}">${esc(ask)}</button>` : ''}${mine && R.ok && !ivTest() && R.lang!=='java' ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ''}</div>` : ''}`;
 }
 /* where a wrong answer came from, read off the recorded steps: the line that returned it and the line that last
    changed the returned variable. Only what the trace shows; nothing is guessed. */

@@ -8008,7 +8008,7 @@ const Auth = (()=>{
       const t = readJSON(TOK); if(t){ t.exp = 0; store.set(TOK, JSON.stringify(t)); }   /* refresh once and try again */
     }
     const j = await r.json().catch(()=>({}));
-    if(!r.ok) throw localErr(`The progress service answered ${r.status}${j.error ? ': ' + j.error : ''}`);
+    if(!r.ok){ const x = localErr(`The ${/^\/v1\/java\//.test(path) ? 'Java runner' : 'progress service'} answered ${r.status}${j.error ? ': ' + j.error : ''}`); x.status = r.status; throw x; }
     return j;
   }
 
@@ -8130,6 +8130,10 @@ const Auth = (()=>{
     get elsewhere(){ return elsewhere; },
     get sync(){ return sync; },
     get access(){ return cfg && user ? access : null; },
+    /* the Java runner (infra/java-runner) sits behind the same API when the accounts stack switched it on */
+    get java(){ return !!(cfg && cfg.java==='on'); },
+    get ready(){ return ready; },
+    async javaRun(op, body){ await ready; if(!cfg || cfg.java!=='on') throw localErr('The Java runner is not switched on.'); return api('POST', '/v1/java/' + op, body); },
     get oldAccounts(){ return Object.keys(users()); },
     onChange(f){ subs.push(f); },
     init(){
@@ -31298,8 +31302,9 @@ const I150_HARNESS = "\"\"\"Test harness for Important 150.\n\nThe same file run
    Python answers are judged for real, in the browser: Pyodide (CPython compiled to WebAssembly) runs in a Web Worker
    with the same harness (src/judge/harness.py, as I150_HARNESS) that checks the reference solutions. Each test gets a
    time limit; an answer that runs past it, or that the learner stops, ends the worker, and the result says so. The
-   tests check answers, not speed, and they ship with the page, so they are not hidden. Java answers run on the Java
-   runner (tools/java-runner) when src/config/judge.json names it; until then the page says Java is not run.
+   tests check answers, not speed, and they ship with the page, so they are not hidden. Java answers run on our Java
+   runner (infra/java-runner) for logged-in learners, once the accounts stack switches it on ("java": "on" in
+   config/accounts.json); until then the page says Java is not run.
 
    A problem page has four modes (see "one problem" below). Progress lives in localStorage (lr.i150.<id>, drafts in
    lr.i150.code.<id>.<lang>). */
@@ -31324,7 +31329,6 @@ const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of
   }catch(e){}
 })();
 const IV_PYO = 'https://cdn.jsdelivr.net/npm/pyodide@0.29.5/';
-const IV_JAVA_URL = null;   // the Java runner (tools/java-runner), from src/config/judge.json; null while it is off
 const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
 const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
 const iv = { id:null, topic:'all', level:'all', q:'', guide:'problem', lang: store.get('lr.i150.lang')==='java' ? 'java' : 'py', res:{}, busy:false, testOpen:false };
@@ -31648,10 +31652,12 @@ function ivEditor(p){
 function ivFoot(p){
   const foot = $('#ix-foot'); if(!foot) return;
   const busy = iv.busy;
-  if(iv.lang==='java' && !ivJavaReady()){
-    foot.innerHTML = `<p class="ix-java">Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type. Switch to Python 3 to run your answer now; our Java solution is in Understand Optimal.</p><button type="button" class="btn sm" id="ix-copy">Copy code</button>`;
-    const c = foot.querySelector('#ix-copy'), ta = $('#ix-code');
+  if(iv.lang==='java' && !ivJavaOn()){
+    foot.innerHTML = `<p class="ix-java">${esc(ivJavaWhy())}</p>${ivJavaReady() ? '<button type="button" class="btn-ink sm" id="ix-login">Log in to run Java</button>' : ''}<button type="button" class="btn sm" id="ix-copy">Copy code</button>`;
+    const c = foot.querySelector('#ix-copy'), ta = $('#ix-code'), li = foot.querySelector('#ix-login');
     c.onclick = ()=>{ const done = ()=>{ c.textContent = 'Copied'; setTimeout(()=>{ c.textContent = 'Copy code'; }, 1500); }; if(navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, ()=> ta.select()); else ta.select(); };
+    if(li) li.onclick = ()=> openAuth('login');
+    if(Auth.ready && !ivJavaSeen){ ivJavaSeen = true; Auth.ready.then(()=>{ if(iv.lang==='java' && $('#ix-foot')) ivFoot(p); }); }
     return;
   }
   foot.innerHTML = `${busy ? `<button type="button" class="btn" id="ix-stop" title="Stop the code that is running">${DS_ICON.close}Stop</button>` : `<button type="button" class="btn" id="ix-run" title="Run the examples (Ctrl+Enter)">Run examples</button><button type="button" class="btn-ink" id="ix-sub" title="Run every test (Ctrl+Shift+Enter)">Submit</button>`}
@@ -31660,12 +31666,38 @@ function ivFoot(p){
   on('#ix-run', ()=> ivRun(p, false)); on('#ix-sub', ()=> ivRun(p, true)); on('#ix-stop', ()=> ivStop());
   on('#ix-owntog', ()=>{ iv.ownOpen = !iv.ownOpen; const f = $('#ix-own'); f.hidden = !iv.ownOpen; foot.querySelector('#ix-owntog').setAttribute('aria-expanded', iv.ownOpen); if(iv.ownOpen) f.querySelector('input').focus(); });
 }
-/* Java runs on the server runner (tools/java-runner) when src/config/judge.json names it; until then it says so */
-const ivJavaReady = ()=> typeof IV_JAVA_URL==='string' && !!IV_JAVA_URL;
+/* Java runs on our Java runner (infra/java-runner), behind the accounts API, for signed-in learners, once the
+   accounts stack switches it on ("java": "on" in config/accounts.json). Until then the page says so. */
+let ivJavaSeen = false;
+const ivJavaReady = ()=> typeof Auth!=='undefined' && Auth.java;
+const ivJavaOn = ()=> ivJavaReady() && !!Auth.user;
+const ivJavaWhy = ()=> !ivJavaReady() ? 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type. Switch to Python 3 to run your answer now; our Java solution is in Understand the solution.'
+  : 'Java answers are compiled and run on our Java runner, which needs you to be logged in. Your Java code is saved as you type; Python 3 runs in your browser without logging in.';
 async function ivJudgeLang(p, lg, code, tests, onOne){
   if(lg==='py') return ivJudge(p, code, tests, onOne);
-  if(!ivJavaReady()) return {fail: 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved here; Python runs in your browser now.', results:[]};
+  if(!ivJavaOn()) return {fail: ivJavaWhy(), results:[]};
   return ivJavaJudge(p, code, tests, onOne);
+}
+/* one request to the runner; Stop (ivStop) resolves {cancelled:true} at once and the answer is ignored */
+function ivJavaCall(op, body){
+  return new Promise(ok=>{
+    let done = false;
+    const end = v=>{ if(done) return; done = true; if(ivJ.cancel===cancel) ivJ.cancel = null; ok(v); };
+    const cancel = ()=> end({cancelled:true});
+    ivJ.cancel = cancel;
+    Auth.javaRun(op, body).then(end, e=> end({fail: e.status===429 || e.status===503 ? 'The Java runner is busy right now. Try again in a moment.' : e.friendly || e.message || 'The Java runner could not be reached.'}));
+  });
+}
+async function ivJavaJudge(p, code, tests, onOne){
+  const T = tests.map(t=> typeof t==='string' ? (([args, expect])=> ({args, expect}))(ivSplit(t)) : t);
+  const out = await ivJavaCall('judge', {code, spec: p.spec, tests: T});
+  if(out.cancelled || out.fail) return Object.assign({results:[]}, out);
+  (out.results || []).forEach(r=>{ if(onOne) onOne(r); });
+  return out;
+}
+async function ivJavaTrace(p, code, args, expect){
+  const R = await ivJavaCall('trace', {code, spec: p.spec, args, expect: expect===undefined ? null : expect});
+  return R;
 }
 async function ivRun(p, all){
   if(iv.busy) return;
@@ -31685,6 +31717,7 @@ async function ivRun(p, all){
   R.solved = all && ok;
   ivShowRes(p);
   if(R.solved && lg==='py' && !ivInTest(p)) ivWaste(p, code);
+  else if(R.solved && lg==='java' && !ivInTest(p)){ const el = $('#ix-waste'); if(el) el.innerHTML = '<p class="ds-note">Counting the work on every test is done for Python answers, in your browser. Java answers are checked for the right answer only.</p>'; }
 }
 /* run the learner's code (and our solution, for the expected answer) on their own input */
 async function ivRunOwn(p, args){
@@ -31708,7 +31741,7 @@ async function ivRunOwn(p, args){
 function ivShowRes(p){
   const el = $('#ix-res'); if(!el) return;
   const R = iv.res[p.id];
-  if(!R){ el.innerHTML = `<p class="ix-idle">${iv.lang==='py' || ivJavaReady() ? `Results appear here. <b>Run examples</b> checks the first ${Math.min(IV_EXAMPLES, p.tests.length)} tests; <b>Submit</b> checks all ${p.tests.length}.` : 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type; switch to Python 3 to run your answer now.'}</p>`; return; }
+  if(!R){ el.innerHTML = `<p class="ix-idle">${iv.lang==='py' || ivJavaOn() ? `Results appear here. <b>Run examples</b> checks the first ${Math.min(IV_EXAMPLES, p.tests.length)} tests; <b>Submit</b> checks all ${p.tests.length}.` : 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type; switch to Python 3 to run your answer now.'}${iv.lang==='java' && ivJavaOn() ? ' Java runs on our server, so each run takes a second or two.' : ''}</p>`; return; }
   const passed = R.results.filter(x=> x.ok).length, what = R.own ? 'your input' : R.all ? 'tests' : 'examples';
   let head;
   if(R.running) head = R.loading ? `<span class="ix-spin" aria-hidden="true"></span>Starting Python in your browser. The first run downloads about 12 MB, then it stays ready.` : `<span class="ix-spin" aria-hidden="true"></span>${R.own ? 'Running on your input…' : `Running test ${R.results.length + 1} of ${R.tests}…`}`;
@@ -31722,7 +31755,7 @@ function ivShowRes(p){
   const rows = R.results.map(r=>{ const a = R.own ? R.args : ivSplit(p.tests[r.i])[0], isFirst = r===first;
     return `<details class="ix-t ${r.ok ? 'ok' : 'no'}" ${isFirst ? 'open' : ''}><summary><span class="ix-mark" aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${R.own ? 'Your input' : 'Test ' + (r.i + 1)}<span class="sr-only">${r.ok ? ' passed' : ' failed'}</span><span class="spacer"></span><span class="tnum">${r.ms} ms</span></summary>
       <div class="ix-io">${ivInputs(p, a)}<div class="ix-io-r"><span>expected</span><code>${esc(r.expect)}</code></div>${r.err ? `<div class="ix-io-r bad"><span>error</span><code>${esc(r.err)}</code></div>` : `<div class="ix-io-r ${r.ok ? '' : 'bad'}"><span>yours</span><code>${esc(r.got)}</code></div>`}${!r.ok && !r.err ? ivFirstDiff(r) : ''}${r.out ? `<div class="ix-io-r"><span>printed</span><pre>${esc(r.out)}</pre></div>` : ''}</div>
-      ${R.lg==='py' ? `<button type="button" class="link-btn inline ix-wt" data-wt="${R.own ? 'own' : r.i}">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}</details>`; }).join('');
+      ${R.lg==='py' || ivJavaOn() ? `<button type="button" class="link-btn inline ix-wt" data-wt="${R.own ? 'own' : r.i}">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}</details>`; }).join('');
   const fail = !R.running && !R.solved && !R.cancelled && !(R.own && passed) && (first || R.load || R.limit!=null);
   el.innerHTML = `<div class="ix-rh${R.solved ? ' win' : ''}"><p>${head}</p></div>${rows}${R.load && R.line ? `<p class="ds-note">The error is on line ${R.line} of your code.</p>` : ''}
     ${fail && !ivInTest(p) ? ivDebugBox(p, R, first) : ''}<div id="ix-waste"></div>`;
@@ -31780,7 +31813,7 @@ function ivDebugBox(p, R, r){
   return `<section class="ds-card ix-dbg" aria-label="Debugging help"><span class="ds-kick">Find the bug</span>
     ${n ? `<ol class="ix-ladder">${steps.slice(0, n).map((s, i)=> `<li class="on"><span class="ds-kick">${i + 1}. ${s.k}</span><p>${s.h}</p></li>`).join('')}</ol>` : '<p>Read the failing test above first. Then take one debugging hint at a time.</p>'}
     <div class="ds-links">${n < steps.length ? `<button type="button" class="btn sm" id="ix-dbg-more">${n ? 'Another debugging hint' : 'Give me a debugging hint'}</button>` : ''}
-      ${R.lg==='py' && (r || R.limit!=null) ? `<button type="button" class="btn sm" id="ix-dbg-watch">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}
+      ${(R.lg==='py' || ivJavaOn()) && (r || R.limit!=null) ? `<button type="button" class="btn sm" id="ix-dbg-watch">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}
       ${ask ? `<button type="button" class="btn sm" id="ix-dbg-ask">${esc(ask)}</button>` : ''}</div></section>`;
 }
 function ivWireDebug(p, R, r){
@@ -31839,12 +31872,13 @@ function ivMMine(p, el){
     ihCompare(p, el.querySelector('#ih-host'), ivMine(p, 'py'));
     return;
   }
-  if(iv.lang==='java' && !ivJavaReady()){
-    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code · Java</span><p>Java code is traced on our Java runner, which is not switched on for this site yet, so there is no Java trace to show. Nothing is made up in its place.</p><p class="ds-note">Python 3 code is traced right here in your browser.</p><div class="ds-links"><button type="button" class="btn sm" id="ix-topy">Switch to Python 3</button></div></section>`;
+  if(iv.lang==='java' && !ivJavaOn()){
+    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code · Java</span><p>${ivJavaReady() ? 'Java code is traced on our Java runner, which needs you to be logged in.' : 'Java code is traced on our Java runner, which is not switched on for this site yet, so there is no Java trace to show. Nothing is made up in its place.'}</p><p class="ds-note">Python 3 code is traced right here in your browser.</p><div class="ds-links">${ivJavaReady() ? '<button type="button" class="btn-ink sm" id="ix-login">Log in to run Java</button>' : ''}<button type="button" class="btn sm" id="ix-topy">Switch to Python 3</button></div></section>`;
     el.querySelector('#ix-topy').onclick = ()=>{ iv.lang = 'py'; store.set('lr.i150.lang', 'py'); ivMMine(p, el); };
+    const li = el.querySelector('#ix-login'); if(li) li.onclick = ()=> openAuth('login');
     return;
   }
-  if(ivUntouched(p, 'py')){
+  if(ivUntouched(p, iv.lang)){
     el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code</span><p>Write your answer in Solve first. Then come back here to watch your own code run, line by line, with every variable, pointer and call it makes.</p><div class="ds-links"><button type="button" class="btn-ink sm" id="ix-tosolve">Go to Solve ${DS_ICON.next}</button></div></section>`;
     el.querySelector('#ix-tosolve').onclick = ()=> ivSetMode('solve');
     return;
@@ -31974,7 +32008,7 @@ const IW_STEPS_MS = 10000;      // time limit for recording one run
 const IW_MEASURE_MS = 20000;    // time limit for counting the work on every test
 const IW_IDX = /^(i|j|k|l|r|lo|hi|low|high|left|right|mid|start|end|slow|fast|read|write|idx|index|pos|head|tail|p|q|p1|p2|i1|i2|a|b|x|y|col|row|top|bottom|first|last|cur|w|best_i)$/;
 const IW_RC = [['r', 'c'], ['row', 'col'], ['i', 'j'], ['nr', 'nc'], ['x', 'y'], ['y', 'x']];
-const iw = { tok:0, src:null, test:0, custom:null, run:null, P:null, form:false, pid:null };
+const iw = { tok:0, src:null, lg:'py', test:0, custom:null, run:null, P:null, form:false, pid:null };
 
 /* ---------- values ---------- */
 const IW_NODE = {ln:1, tn:1, rn:1, xn:1, gn:1, qn:1};
@@ -32067,7 +32101,7 @@ function iwBranch(lines, from, to){
 }
 function iwSay(R, i, lines){
   const S = R.steps, s = S[i], pv = S[i - 1];
-  const args = v => Object.keys(v).filter(k=> k!=='self').map(k=> `${k}=${iwShort(v[k], s.h, 22)}`).join(', ');
+  const args = v => Object.keys(v).filter(k=> k!=='self' && k!=='this').map(k=> `${k}=${iwShort(v[k], s.h, 22)}`).join(', ');
   if(s.e==='call'){
     const back = s.st.length > 1 ? ` <code>${esc(s.st[s.st.length - 2])}</code> waits for it; the stack is ${s.st.length} calls deep.` : '';
     return `Call <code>${esc(s.fn)}(${esc(args(s.v))})</code>.${back}`;
@@ -32287,9 +32321,10 @@ function iwArgs(p){
 function iwPanel(p, host, src){
   if(iw.pid!==p.id){ iw.pid = p.id; iw.test = 0; iw.custom = null; iw.run = null; iw.form = false; }
   if(iw.src!==src){ iw.src = src; iw.run = null; }
+  iw.lg = src==='mine' && iv.lang==='java' && ivJavaReady() ? 'java' : 'py';   /* the learner's Java runs on our Java runner */
   const fields = p.kind==='design' ? [['calls', 'Calls'], ['args', 'Arguments']] : p.params.map(n=> [n, n]);
   const cur = iwArgs(p), vals = p.kind==='design' ? [cur.args[0], cur.args[1]] : cur.args;
-  const R = iv.res[p.id], failed = src==='mine' && R && !R.own && R.lg==='py' ? new Set(R.results.filter(x=> !x.ok).map(x=> x.i)) : new Set();
+  const R = iv.res[p.id], failed = src==='mine' && R && !R.own && R.lg===iw.lg ? new Set(R.results.filter(x=> !x.ok).map(x=> x.i)) : new Set();
   host.innerHTML = `<div class="iw">
     <div class="iw-bar">
       <div class="iw-tests" role="radiogroup" aria-label="Input">${p.tests.map((t, i)=> `<button type="button" role="radio" data-t="${i}" aria-checked="${!iw.custom && iw.test===i}"${failed.has(i) ? ' class="no" title="Your code failed this test"' : ''}>${failed.has(i) ? '<span aria-hidden="true">✗ </span>' : ''}Test ${i + 1}${failed.has(i) ? '<span class="sr-only"> (failed)</span>' : ''}</button>`).join('')}<button type="button" role="radio" data-t="own" aria-checked="${!!iw.custom}" aria-expanded="${iw.form}">${DS_ICON.edit}Your input</button></div>
@@ -32297,7 +32332,7 @@ function iwPanel(p, host, src){
     <form class="iw-form" ${iw.form ? '' : 'hidden'}><p class="ds-note">Each value is written as JSON, like <code>[2, 7, 11]</code>, <code>"text"</code> or <code>[[1, 0], [0, 1]]</code>. Keep it small: every step is drawn.</p>${fields.map(([k, t], i)=> `<label class="al-f"><span>${esc(t)}</span><input name="${esc(k)}" value="${esc(JSON.stringify(vals[i]))}" autocomplete="off" spellcheck="false"></label>`).join('')}
       <div class="al-fbtn"><button type="submit" class="btn-ink sm">Watch with this input</button></div><p class="al-err" role="alert" hidden></p></form>
     <div id="iw-player"></div>
-    ${src==='mine' ? `<details class="ds-card iw-cost" id="iw-costd"><summary><span class="ds-kick">Count my code's work on every test</span></summary><div id="iw-cost"></div></details>` : ''}
+    ${src==='mine' && iw.lg==='py' ? `<details class="ds-card iw-cost" id="iw-costd"><summary><span class="ds-kick">Count my code's work on every test</span></summary><div id="iw-cost"></div></details>` : ''}
   </div>`;
   host.querySelectorAll('[data-t]').forEach(b=> b.onclick = ()=>{
     if(b.dataset.t==='own'){ iw.form = !iw.form; iwPanel(p, host, src); if(iw.form) host.querySelector('.iw-form input').focus(); return; }
@@ -32315,27 +32350,28 @@ function iwPanel(p, host, src){
   iwRecord(p, host);
 }
 async function iwRecord(p, host){
-  const ph = host.querySelector('#iw-player'), code = iw.src==='ref' ? p.py : ivMine(p, 'py');
-  const {args, expect} = iwArgs(p), key = JSON.stringify([iw.src, code, args]), tok = ++iw.tok;
+  const ph = host.querySelector('#iw-player'), lg = iw.src==='ref' ? 'py' : iw.lg, code = iw.src==='ref' ? p.py : ivMine(p, lg);
+  const {args, expect} = iwArgs(p), key = JSON.stringify([iw.src, lg, code, args]), tok = ++iw.tok;
   if(iw.P){ iw.P.kill(); iw.P = null; }
   if(iw.run && iw.run.key===key){ iwPlay(p, ph, iw.run, code); return; }
-  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${ivJ.w ? 'Running the code line by line…' : 'Starting Python in your browser. The first time downloads about 12 MB, then it stays ready.'} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
+  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${lg==='java' ? 'Compiling your Java and running it line by line on our Java runner…' : ivJ.w ? 'Running the code line by line…' : 'Starting Python in your browser. The first time downloads about 12 MB, then it stays ready.'} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
   const sb = ph.querySelector('#iw-stop'); if(sb) sb.onclick = ()=> ivStop();
   let R;
-  try{ R = await ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS); }
+  try{ R = lg==='java' ? await ivJavaTrace(p, code, args, expect) : await ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS); }
   catch(e){ ph.innerHTML = `<p class="iw-wait bad">${esc(e.message)}</p>`; return; }
   if(!host.isConnected || tok!==iw.tok) return;
   if(R.cancelled){ ph.innerHTML = `<p class="iw-wait">Stopped. <button type="button" class="link-btn inline" id="iw-again">Run it again</button></p>`; ph.querySelector('#iw-again').onclick = ()=> iwRecord(p, host); return; }
-  R.key = key; R.args = args; R.expect = expect; R.src = iw.src;
+  if(R.fail){ ph.innerHTML = `<p class="iw-wait bad">${esc(R.fail)} <button type="button" class="link-btn inline" id="iw-again">Try again</button></p>`; ph.querySelector('#iw-again').onclick = ()=> iwRecord(p, host); return; }
+  R.key = key; R.args = args; R.expect = expect; R.src = iw.src; R.lang = lg;
   iw.run = R; iwPlay(p, ph, R, code);
 }
 /* o.compact: stage above code, for two players side by side; o.own: the caller keeps the player (not the page's) */
 function iwPlay(p, ph, R, code, o={}){
   if(R.limit){ ph.innerHTML = `<p class="iw-wait bad">The code ran for more than ${IW_STEPS_MS/1000} seconds, so it was stopped. Is there a loop that never ends?</p>`; return; }
-  if(R.load){ ph.innerHTML = `<p class="iw-wait bad">The code did not load: ${esc(R.load)}</p>`; return; }
-  const lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
+  if(R.load){ ph.innerHTML = `<p class="iw-wait bad">${R.lang==='java' ? 'The code did not compile' : 'The code did not load'}: ${esc(R.load)}</p>`; return; }
+  const lg = R.lang==='java' ? 'java' : 'py', lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
   if(!S.length){ ph.innerHTML = `<p class="iw-wait bad">${R.err ? esc(R.err) : 'No line of the code ran.'}</p>`; return; }
-  const empty = R.src==='mine' && !R.err && (code.trim()===p.start_py.trim() || S.filter(s=> s.e==='line').length <= 1);
+  const empty = R.src==='mine' && !R.err && (code.trim()===(lg==='java' ? p.start_java : p.start_py).trim() || S.filter(s=> s.e==='line').length <= 1);
   const P = { i:0, play:false, timer:0, alive:true, host:ph };
   ph.innerHTML = `${empty ? `<p class="ds-note iw-hint">Your function does no work yet, so there is little to watch. Write some code in the Code tab${iwCanSeeSolution(p) ? ', or watch the solution' : ''}.</p>` : ''}<div class="ds-ws${o.compact ? ' compact iw-two' : dsCodeHidden() ? ' noside' : ''}">
     <section class="ds-stage" aria-label="Your code running, line by line">
@@ -32346,7 +32382,7 @@ function iwPlay(p, ph, R, code, o={}){
       <div class="iw-end" hidden></div>
     </section>
     <aside class="ds-side">
-      <section class="al-panel ds-codep" aria-label="Code"><div class="al-ph"><span>${o.name || (R.src==='ref' ? 'Our solution' : 'Your code')} · Python</span><span class="iw-hits-k">runs per line</span></div><pre class="al-code ds-code">${lines.map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, 'py') || ' '}</span><span class="iw-hit tnum"></span></div>`).join('')}</pre></section>
+      <section class="al-panel ds-codep" aria-label="Code"><div class="al-ph"><span>${o.name || (R.src==='ref' ? 'Our solution' : 'Your code')} · ${lg==='java' ? 'Java' : 'Python'}</span><span class="iw-hits-k">runs per line</span></div><pre class="al-code ds-code">${lines.map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, lg) || ' '}</span><span class="iw-hit tnum"></span></div>`).join('')}</pre></section>
       <section class="al-panel" aria-label="State"><div class="al-ph"><span>Variables</span><span class="iw-fn"></span></div><dl class="al-vars ds-vars"></dl>
         <div class="al-ph ds-cph"><span>Counted as it runs</span></div><dl class="ds-ctr"><div><dt>Lines run</dt><dd class="tnum" data-c="lines">0</dd></div><div><dt>Function calls</dt><dd class="tnum" data-c="calls">0</dd></div><div><dt>Call stack depth</dt><dd class="tnum" data-c="depth">0</dd></div></dl></section>
     </aside></div>`;
@@ -32378,7 +32414,7 @@ function iwPlay(p, ph, R, code, o={}){
       if(d.closest('.ds-chip') && before!==d.textContent && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
     P.sync();
     const end = q('.iw-end'); end.hidden = !last;
-    if(last && !end.dataset.on){ end.dataset.on = 1; end.innerHTML = iwEnd(p, R, lines); end.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=> P.go(+b.dataset.go)); const ab = end.querySelector('[data-ask]'); if(ab) ab.onclick = ()=> ivAskAbout(p, {code, lg:'py', own: !!iw.custom, args:R.args}, {args: JSON.stringify(R.args), expect: JSON.stringify(R.expect), got: R.err ? '' : JSON.stringify(R.result), err: R.err || ''}, ab.dataset.ask); const cb = end.querySelector('[data-cmp]'); if(cb) cb.onclick = ()=> ivCompare(p); }
+    if(last && !end.dataset.on){ end.dataset.on = 1; end.innerHTML = iwEnd(p, R, lines); end.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=> P.go(+b.dataset.go)); const ab = end.querySelector('[data-ask]'); if(ab) ab.onclick = ()=> ivAskAbout(p, {code, lg, own: !!iw.custom, args:R.args}, {args: JSON.stringify(R.args), expect: JSON.stringify(R.expect), got: R.err ? '' : JSON.stringify(R.result), err: R.err || ''}, ab.dataset.ask); const cb = end.querySelector('[data-cmp]'); if(cb) cb.onclick = ()=> ivCompare(p); }
     if(!last) end.dataset.on = '';
   };
   P.act = a=>{
@@ -32411,7 +32447,7 @@ function iwEnd(p, R, lines){
   const why = mine && !R.ok && R.expect!=null ? iwWhy(p, R, lines) : null;
   const ask = mine && !R.ok && R.expect!=null ? ivAskName() : '';
   return `<p>${res}${chk}</p>${R.print ? `<pre class="iw-print">${esc(R.print)}</pre>` : ''}${tr}${why ? `<div class="iw-why">${why.html}</div>` : ''}
-    ${ask || (mine && R.ok) ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || '')}">${esc(ask)}</button>` : ''}${mine && R.ok && !ivTest() ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ''}</div>` : ''}`;
+    ${ask || (mine && R.ok) ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || '')}">${esc(ask)}</button>` : ''}${mine && R.ok && !ivTest() && R.lang!=='java' ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ''}</div>` : ''}`;
 }
 /* where a wrong answer came from, read off the recorded steps: the line that returned it and the line that last
    changed the returned variable. Only what the trace shows; nothing is guessed. */

@@ -232,3 +232,32 @@ Open the site on your phone, sign in with the same Google account, and your prog
   the Google account. No new email/password accounts can be made once Google sign-in is on.
 * Google shows its account chooser when more than one Google account is signed in on the device; with only one,
   it continues with that account (Cognito's free tier cannot force the chooser).
+
+## Java answers for Important 150 (off until you say yes)
+
+Python answers run in the learner's browser for free. Java answers need a server: the Java runner
+(`infra/java-runner`) is a Lambda function behind the accounts API, so the accounts backend (above) must be on first,
+and only signed-in learners can run Java.
+
+**What it costs** (Lambda x86 in us-east-1, 2 GB of memory, [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/)):
+
+* One run is about 3 to 6 GB-seconds (javac, then the program, or the debugger for Visualize): roughly **$1 to $1.50
+  per 10,000 Java runs**, plus $0.01 for the API calls.
+* Lambda's free tier (400,000 GB-seconds a month) covers roughly the first 50,000 to 80,000 runs every month.
+* The image is stored in ECR: about $0.07 a month. The network is private subnets with no NAT gateway: $0.
+* **Worst case:** at most 3 runs at once (`javaConcurrency`), so even if someone kept it busy around the clock the
+  bill cannot pass about **$260 a month**; set `javaConcurrency` to 1 for a cap of about $90. An alarm emails you when
+  runs are being turned away because all 3 are busy.
+
+**Switch it on** (CloudShell, about 15 minutes, mostly building the image; CloudShell has Docker):
+
+```bash
+cd LearnersRoom && git pull -q && cd infra/cdk && . .venv/bin/activate && pip install -q -r requirements.txt
+npx -y aws-cdk@2 deploy -c javaRunner=on --require-approval never
+```
+
+Then run the **deploy to AWS** workflow once, so the site's `config/accounts.json` says `"java": "on"`. To keep it on,
+add `"javaRunner": "on"` to `infra/cdk/cdk.json` in a pull request (otherwise the next plain deploy removes it).
+
+**Switch it off:** deploy once without `-c javaRunner=on`, then run the **deploy to AWS** workflow. The page goes back
+to saying Java is not run.

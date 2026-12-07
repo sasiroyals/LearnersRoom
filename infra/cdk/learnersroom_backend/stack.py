@@ -21,6 +21,8 @@ from aws_cdk import (
     aws_cloudwatch_actions as cw_actions,
     aws_cognito as cognito,
     aws_dynamodb as ddb,
+    aws_ec2 as ec2,
+    aws_ecr_assets as ecr_assets,
     aws_iam as iam,
     aws_lambda as lambda_,
     aws_logs as logs,
@@ -31,6 +33,7 @@ from aws_cdk import (
 from constructs import Construct
 
 LAMBDA_DIR = Path(__file__).resolve().parent.parent / "lambda"
+REPO = Path(__file__).resolve().parents[3]
 
 
 class AccountsStack(cdk.Stack):
@@ -148,7 +151,7 @@ class AccountsStack(cdk.Stack):
             create_default_stage=False,
             cors_preflight=apigw.CorsPreflightOptions(
                 allow_origins=[site],
-                allow_methods=[apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.PUT],
+                allow_methods=[apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.PUT, apigw.CorsHttpMethod.POST],
                 allow_headers=["authorization", "content-type"],
                 max_age=cdk.Duration.minutes(10),
             ),
@@ -161,12 +164,43 @@ class AccountsStack(cdk.Stack):
         for method, path in ((apigw.HttpMethod.GET, "/v1/me"), (apigw.HttpMethod.GET, "/v1/progress"), (apigw.HttpMethod.PUT, "/v1/progress")):
             api.add_routes(path=path, methods=[method], integration=to_fn, authorizer=jwt)
 
+        # ---------- Java answers for Important 150 (infra/java-runner) ----------
+        # Off until cdk.json says "javaRunner": "on": it costs money per run, so it needs the owner's yes.
+        # The student's code is untrusted, so the function has no network route out (an isolated VPC with no NAT and a
+        # security group with no rules), a role that can only write logs, and at most javaConcurrency copies at once.
+        java_fn = None
+        if ctx("javaRunner") == "on":
+            vpc = ec2.Vpc(
+                self, "JavaVpc", max_azs=2, nat_gateways=0,
+                subnet_configuration=[ec2.SubnetConfiguration(name="isolated", subnet_type=ec2.SubnetType.PRIVATE_ISOLATED, cidr_mask=24)],
+            )
+            closed = ec2.SecurityGroup(self, "JavaClosed", vpc=vpc, allow_all_outbound=False,
+                                       description="Java runner: nothing in, nothing out")
+            java_fn = lambda_.DockerImageFunction(
+                self, "JavaRunner",
+                code=lambda_.DockerImageCode.from_image_asset(
+                    str(REPO), file="infra/java-runner/Dockerfile", platform=ecr_assets.Platform.LINUX_AMD64,   # CloudShell builds it natively
+                    ignore_mode=cdk.IgnoreMode.DOCKER,
+                    exclude=["*", "!infra/java-runner/", "!tests/java/judge/", "!src/judge/harness.py"],
+                ),
+                architecture=lambda_.Architecture.X86_64,
+                memory_size=2048,                       # javac, the debugger and the program each start a JVM
+                timeout=cdk.Duration.seconds(30),
+                reserved_concurrent_executions=int(ctx("javaConcurrency") or 3),
+                vpc=vpc, vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PRIVATE_ISOLATED), security_groups=[closed],
+                log_group=logs.LogGroup(self, "JavaLogs", retention=logs.RetentionDays.TWO_WEEKS),
+                description="Learners Room Java runner: compile, judge and record Important 150 answers",
+            )
+            to_java = integ.HttpLambdaIntegration("Java", java_fn)
+            for path in ("/v1/java/judge", "/v1/java/trace"):
+                api.add_routes(path=path, methods=[apigw.HttpMethod.POST], integration=to_java, authorizer=jwt)
+
         # ---------- someone is told when it breaks ----------
         topic = sns.Topic.from_topic_arn(self, "Alerts", f"arn:aws:sns:{self.region}:{self.account}:{ctx('alertTopicName')}")
         for name, metric in (
             ("ApiErrors", api_fn.metric_errors(period=cdk.Duration.minutes(5))),
             ("Api5xx", api.metric_server_error(period=cdk.Duration.minutes(5))),
-        ):
+        ) + ((("JavaThrottles", java_fn.metric_throttles(period=cdk.Duration.minutes(5))),) if java_fn else ()):
             alarm = cw.Alarm(self, name, metric=metric, threshold=5, evaluation_periods=1,
                              treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                              alarm_description="Learners Room account API errors (sign-in or progress saving may be failing)")
@@ -183,6 +217,7 @@ class AccountsStack(cdk.Stack):
             "authDomain": auth_domain,
             "clientId": client.user_pool_client_id,
             "api": api.api_endpoint,
+            **({"java": "on"} if java_fn else {}),
         })
         cdk.CfnOutput(self, "SiteConfig", value=config, description="Published by the site deploy as /config/accounts.json")
         cdk.CfnOutput(self, "GoogleRedirectURI", value=f"https://{auth_domain}/oauth2/idpresponse",
