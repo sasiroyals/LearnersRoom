@@ -20,7 +20,7 @@ from boto3.dynamodb.conditions import Key
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE"])
 
 # The same keys the site syncs (src/js/10-auth.js SYNC). Anything else is refused.
-SYNC = re.compile(r"^(cs\.(trophy|last|solved|draft)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes|dsa|i150|build|coach|last)\b)")
+SYNC = re.compile(r"^(cs\.(trophy|last|solved|draft)\.|lr\.(course|sd|op|algo|drill|daily|plan|notes|dsa|i150|build|coach|iq|last)\b)")
 MAX_VALUE_BYTES = 380_000      # a DynamoDB item may be 400 KB; leave room for the key and attributes
 MAX_ITEMS = 400                # per request
 MAX_KEY_LEN = 500

@@ -106,6 +106,14 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   header.top{gap:6px}.top .tabs .tab{padding-left:9px;padding-right:9px}
   .top #acct .link-btn{padding:0 7px}.top #acct .btn-primary.sm{padding:0 11px}
 }
+/* laptops (981 to 1500 wide): with seven sections the header ran past the screen. Section icons go first,
+   then the brand name, and the same containment as on tablets keeps the account buttons on screen */
+@media (min-width:981px) and (max-width:1500px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .modes{min-width:0;overflow-x:auto;scrollbar-width:none}.modes::-webkit-scrollbar{display:none}
+  .modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}
+}
+@media (min-width:981px) and (max-width:1300px){.brand-name{display:none}.brand{margin-right:4px}header.top{gap:8px}}
 /* phones: sections become a bottom tab bar */
 @media (max-width:760px){
   .app{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
@@ -4569,3 +4577,69 @@ body[data-mode="coach"] .top .tabs{display:none}
   .sd-walk .desc-tabs.sd-journey{display:flex;overflow-x:auto;scrollbar-width:none;gap:4px}
   .sd-walk .sd-journey button{flex:none;overflow:visible}
 }
+
+/* ---------- Interview (32-interview.js) ----------
+   The Coach page's frame (.cx, .cx-bar, seg tabs) with the topic as the tabs; the question list follows .al-row,
+   the answer cards are .ds-card, and the mock interview is the Coach's own room. */
+body[data-mode="interview"] .top .tabs{display:none}
+.iq-in{max-width:960px;margin:0 auto}
+.iq-h{margin-bottom:18px}
+.iq-sw{display:inline-flex;margin-bottom:24px}
+.iq-tabs .sig{width:6px;height:6px;margin-left:6px}
+.iq-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-bottom:14px}
+.iq-tools .cx-chips2 button{display:inline-flex;align-items:center;gap:6px}
+.iq-n{font:500 11.5px var(--f-mono);color:var(--muted)}
+.cx-chips2 button[aria-checked="true"] .iq-n{color:inherit;opacity:.7}
+.iq-stat{margin:0;font-size:13.5px;color:var(--muted)}
+.iq-stat b{color:var(--ink);font-weight:600}
+.iq-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.iq-row{width:100%;display:grid;grid-template-columns:20px minmax(0,1fr) auto 18px;align-items:center;gap:14px;padding:14px 4px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;transition:background-color .15s var(--ease)}
+.iq-row:hover{background:var(--surface)}
+.iq-row:hover b{color:var(--ref)}
+.iq-row .ico{width:16px;height:16px;color:var(--muted)}
+.iq-qt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.iq-qt b{font-size:15.5px;font-weight:600;line-height:1.4;transition:color .15s var(--ease)}
+.iq-qt span{color:var(--muted);font-size:13.5px}
+.iq-row code{font:500 12.5px var(--f-mono);color:var(--ink-2);background:var(--raised);padding:3px 8px;border-radius:6px;white-space:nowrap}
+.iq-dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line-2);justify-self:center}
+.iq-dot.good{background:var(--good);border-color:var(--good)}
+.iq-dot.part{background:var(--warn);border-color:var(--warn)}
+.iq-dot.miss{background:var(--bad);border-color:var(--bad)}
+.iq-q{max-width:820px;margin:0 auto}
+.iq-ask{font:500 clamp(24px,2.6vw,32px)/1.2 var(--f-serif);letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance}
+.iq-code{margin:0 0 10px;font:500 13.5px/1.65 var(--f-mono);background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;white-space:pre}
+.iq-run{margin-bottom:6px}
+.iq-mine{margin-top:22px}
+.iq-lab{display:block;font-size:13px;font-weight:500;color:var(--ink-2);margin-bottom:8px}
+.iq-mine textarea{width:100%;min-height:130px;resize:vertical;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:12px 14px;font:inherit;font-size:15px;line-height:1.6}
+.iq-mine textarea:focus{outline:none;border-color:var(--line-2);box-shadow:0 0 0 3px var(--ref-soft)}
+.iq-acts{margin-top:10px}
+#iq-fbout:not(:empty){margin-top:14px}
+.iq-fbh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.iq-fbc p b{color:var(--ink);font-weight:600}
+.iq-reveal{display:grid;gap:10px;margin-top:28px;animation:iq-in .35s var(--ease) both}
+@keyframes iq-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.iq-pts{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.iq-pt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:15px;line-height:1.5;padding:6px 4px;border-radius:8px}
+.iq-pt:hover{background:var(--raised);color:var(--ink)}
+.iq-box{flex:none;display:grid;place-items:center;width:18px;height:18px;margin-top:2px;border:1.5px solid var(--line-2);border-radius:5px;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.iq-box .ico{width:13px;height:13px;color:var(--surface);opacity:0}
+.iq-pt[aria-pressed="true"]{color:var(--ink)}
+.iq-pt[aria-pressed="true"] .iq-box{background:var(--good);border-color:var(--good)}
+.iq-pt[aria-pressed="true"] .iq-box .ico{opacity:1}
+.iq-see ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.iq-see .cx-ref{padding:3px 6px 3px 8px;gap:6px}
+.iq-see .cx-ref em{font-style:normal;font:500 11px var(--f-mono);color:var(--muted)}
+.iq-rate{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:6px}
+.iq-busy{max-width:620px}
+@media (prefers-reduced-motion:reduce){.iq-reveal{animation:none}}
+@media (max-width:760px){
+  .iq-tabs{flex:1 1 auto;min-width:0}.iq-tabs button{flex:1 1 auto;min-width:0;padding:0 6px;font-size:12.5px}
+  .iq .lr-subbar{padding-inline:12px}
+  .iq-row{grid-template-columns:14px minmax(0,1fr) 16px;gap:10px}
+  .iq-row code{display:none}
+  .iq-tools .spacer{display:none}
+  .iq-stat{flex:1 1 100%}
+  .iq-rate .seg-tabs{width:100%}.iq-rate .seg-tabs button{flex:1}
+}
+.iq-qt b code,.iq-ask code,.iq-reveal code{font:500 .88em var(--f-mono);background:var(--raised);padding:1px 5px;border-radius:5px}

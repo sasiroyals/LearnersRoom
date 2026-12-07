@@ -249,24 +249,26 @@ const CX_ICON = {
   back:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   clock:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>',
 };
-const CX_VIEWS = [['ask', 'Ask', 'Ask'], ['interview', 'Mock interview', 'Interview'], ['plan', 'Study plan', 'Plan']];
+const CX_VIEWS = [['ask', 'Ask', 'Ask'], ['plan', 'Study plan', 'Plan']];  /* mock interviews live on their own page, #/interview (32-interview.js) */
 function renderCoach(){
   const box = $('#coach'); if(!box) return;
   cxStopTimer();
   if(cx.view==='settings') return cxRenderSettings(box);
   const via = cxVia();
-  const live = cxJ(CX_LIVE, null);
+  if(!CX_VIEWS.some(x=> x[0]===cx.view)) cx.view = 'ask';
   box.innerHTML = `<div class="cx">
-    <div class="cx-bar"><div class="seg-tabs cx-tabs" role="tablist" aria-label="Coach">${CX_VIEWS.map(([k, t, sh])=> `<button type="button" role="tab" data-cv="${k}" aria-selected="${cx.view===k}"><span class="cx-tl">${t}</span><span class="cx-ts">${sh}</span>${k==='interview' && live ? '<span class="sig" aria-label="(in progress)"></span>' : ''}</button>`).join('')}</div>
+    <div class="cx-bar"><div class="seg-tabs cx-tabs" role="tablist" aria-label="Coach">${CX_VIEWS.map(([k, t, sh])=> `<button type="button" role="tab" data-cv="${k}" aria-selected="${cx.view===k}"><span class="cx-tl">${t}</span><span class="cx-ts">${sh}</span></button>`).join('')}</div>
       <span class="spacer"></span>
       <button type="button" class="cx-conn ${via ? 'on' : ''}" id="cx-conn" title="Coach settings">${via ? `<span class="cx-dot" aria-hidden="true"></span>${esc(cxModelName(cxModel()))}<span class="cx-via">${via==='key' ? 'your key' : 'free'}</span>` : 'Connect the Coach'}${CX_ICON.gear}</button></div>
     <div class="cx-view" id="cx-view"></div></div>`;
   box.querySelectorAll('[data-cv]').forEach(b=> b.onclick = ()=>{ cx.view = b.dataset.cv; renderCoach(); routeSync(); });
   $('#cx-conn').onclick = ()=> cxOpenSettings();
   const v = $('#cx-view');
-  if(cx.view==='interview') cxRenderInterview(v); else if(cx.view==='plan') cxRenderPlan(v); else cxRenderAsk(v);
+  if(cx.view==='plan') cxRenderPlan(v); else cxRenderAsk(v);
 }
-function cxOpenSettings(){ cx.settingsFrom = cx.view==='settings' ? cx.settingsFrom : cx.view; cx.view = 'settings'; if(mode!=='coach') setMode('coach'); else { renderCoach(); routeSync(); } }
+function cxOpenSettings(){ cx.settingsFrom = mode==='interview' ? '@interview' : cx.view==='settings' ? cx.settingsFrom : cx.view; cx.view = 'settings'; if(mode!=='coach') setMode('coach'); else { renderCoach(); routeSync(); } }
+/* the mock interview is drawn on the Interview page; redraw it there */
+function cxIvRedraw(){ if(mode==='interview') renderInterview(); }
 /* shown in place of a conversation when there is no way to reach the model */
 function cxConnectCard(){
   return `<section class="cx-connect"><h2>Connect the Coach to Claude</h2>
@@ -345,10 +347,10 @@ function cxMsgHtml(m){
 }
 function cxPaintLog(pending, err){
   const log = $('#cx-log'); if(!log) return;
-  const c = cx.view==='interview' ? cx.ivChat : cx.chat;
+  const c = mode==='interview' ? cx.ivChat : cx.chat;
   const msgs = c ? c.msgs : [];
   let html = msgs.map(cxMsgHtml).join('');
-  if(!msgs.filter(m=> !m.hide).length && cx.view==='ask'){
+  if(!msgs.filter(m=> !m.hide).length && mode==='coach' && cx.view==='ask'){
     html = cxVia() ? `<div class="cx-hello"><h1>What are we working on?</h1><p>${c && cxAtt(c.attach) ? `I can see <b>${esc(cxAtt(c.attach).title)}</b>: ${cxAtt(c.attach).what}.` : 'Ask about any topic in DSA, Python, Java or system design. I can see your progress on this site when you share it, and I can open the lessons and problems I recommend.'}</p>
       <div class="cx-starts">${cxStarters(c).map(s=> `<button type="button" class="cx-start" data-start="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>` : cxConnectCard();
   }
@@ -362,7 +364,7 @@ function cxPaintLog(pending, err){
   if(stick || pending==='' ) log.scrollTop = log.scrollHeight;
 }
 /* run one turn: the conversation so far plus the new user message, streamed into the log */
-const cxVisible = c => mode==='coach' && (cx.view==='interview' ? cx.ivChat : cx.view==='ask' ? cx.chat : null)===c;
+const cxVisible = c => mode==='interview' ? cx.ivChat===c : mode==='coach' && cx.view==='ask' && cx.chat===c;
 async function cxTurn(c, sys, {effort='medium', onDone}={}){
   cx.busy = true; cxBusyUi();
   const ctl = cx.ctl = new AbortController();
@@ -562,19 +564,18 @@ function cxRenderInterview(v){
   const L = cxIvLive();
   if(cx.report) return cxRenderReport(v, cx.report);
   if(L) return cxRenderRoom(v, L);
-  const S = cx.ivSetup, past = cxLogs(CX_IVS).slice().reverse();
-  const lv = ['Easy', 'Medium', 'Hard'];
-  v.innerHTML = `<div class="cx-pad"><div class="cx-ivset">
-    <header class="cx-h"><h1>Mock interview</h1><p>A live interviewer, played by Claude, with real content from this site. Coding answers in Python run against the problem's tests. When you finish, you get a written scorecard with evidence from what you said and wrote.</p></header>
+  /* the kind (coding, system, python, java) is chosen by the Interview page's topic tabs */
+  const S = cx.ivSetup, all = cxLogs(CX_IVS), past = all.map((x, i)=> [x, i]).filter(([x])=> x.kind===S.kind).reverse();
+  const K = CX_IV_KINDS.find(k=> k[0]===S.kind);
+  v.innerHTML = `<div class="cx-ivset">
+    <p class="cx-ivlead">${esc(K[2])} A live interviewer, played by Claude, runs it on the clock. When you finish, you get a written scorecard with evidence from what you said and wrote.</p>
     ${cxVia() ? '' : cxConnectCard()}
-    <div class="cx-kinds" role="radiogroup" aria-label="Interview type">${CX_IV_KINDS.map(([k, t, d])=> `<button type="button" role="radio" class="cx-kind" data-kind="${k}" aria-checked="${S.kind===k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
     <div class="cx-opts">${cxOpts(S)}</div>
     <div class="cx-go"><button type="button" class="btn-ink big" id="cx-start" ${cxVia() ? '' : 'disabled'}>Start the interview<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><span class="cx-mini">The clock starts when you press Start.</span></div>
-    ${past.length ? `<section class="cx-past"><h2>Your interviews</h2><ol>${past.map((x, i)=> `<li><button type="button" class="cx-pi" data-rep="${past.length - 1 - i}"><b>${esc(x.title)}</b><span>${esc(CX_IV_KINDS.find(k=> k[0]===x.kind)[1])} · ${esc(pd.fmt(pd.key(new Date(x.at)), {day:'numeric', month:'short', year:'numeric'}))} · ${Math.round(x.secs/60)} min</span><em class="cx-vd ${cxVerdictClass(x.verdict)}">${esc(x.verdict)}</em></button></li>`).join('')}</ol></section>` : ''}
-  </div></div>`;
-  v.querySelectorAll('[data-kind]').forEach(b=> b.onclick = ()=>{ S.kind = b.dataset.kind; if((S.kind==='python' || S.kind==='java') && S.level==='any') S.level = 'Medium'; S.track = ''; S.sd = ''; renderCoach(); });
-  v.querySelectorAll('[data-opt]').forEach(b=> b.onclick = ()=>{ const k = b.dataset.opt, val = b.dataset.val; S[k] = k==='mins' ? +val : val; if(k==='level' && S.kind==='system') S.sd = ''; renderCoach(); });
-  v.querySelectorAll('[data-rep]').forEach(b=> b.onclick = ()=>{ cx.report = cxLogs(CX_IVS)[+b.dataset.rep]; renderCoach(); });
+    ${past.length ? `<section class="cx-past"><h2>Your ${esc(K[1].toLowerCase().replace(/^java and oop/, 'Java'))} interviews</h2><ol>${past.map(([x, i])=> `<li><button type="button" class="cx-pi" data-rep="${i}"><b>${esc(x.title)}</b><span>${esc(pd.fmt(pd.key(new Date(x.at)), {day:'numeric', month:'short', year:'numeric'}))} · ${Math.round(x.secs/60)} min</span><em class="cx-vd ${cxVerdictClass(x.verdict)}">${esc(x.verdict)}</em></button></li>`).join('')}</ol></section>` : ''}
+  </div>`;
+  v.querySelectorAll('[data-opt]').forEach(b=> b.onclick = ()=>{ const k = b.dataset.opt, val = b.dataset.val; S[k] = k==='mins' ? +val : val; if(k==='level' && S.kind==='system') S.sd = ''; cxIvRedraw(); });
+  v.querySelectorAll('[data-rep]').forEach(b=> b.onclick = ()=>{ cx.report = cxLogs(CX_IVS)[+b.dataset.rep]; cxIvRedraw(); });
   v.querySelectorAll('[data-cxset]').forEach(b=> b.onclick = ()=> cxOpenSettings());
   $('#cx-start').onclick = ()=> cxIvStart();
 }
@@ -587,7 +588,7 @@ function cxIvStart(){
   else { L.ref = ''; L.chapters = pick.chapters.map(c=> c.title); L.title = (S.kind==='python' ? 'Python' : 'Java') + ' deep dive' + (S.track ? ': ' + S.track : ''); }
   L.msgs.push({role:'user', hide:1, content:`[0:00 of ${L.mins}:00] (The candidate has joined the call. Greet them briefly and begin.)`});
   cxIvSave(L); cx.ivChat = L;
-  renderCoach();
+  cxIvRedraw();
   cxIvTurn(L, 'low');
 }
 function cxIvSystem(L){ return [{type:'text', text:CX_IV_RULES, cache_control:{type:'ephemeral'}}, {type:'text', text:cxIvBrief(L)}]; }
@@ -626,7 +627,7 @@ function cxRenderRoom(v, L){
   $('#cx-edstate').textContent = L.code && L.code!==L.sent ? 'Changed since your last message' : '';
   const run = (all)=> cxIvRun(L, all);
   const r1 = $('#cx-run'), r2 = $('#cx-runall'); if(r1) r1.onclick = ()=> run(false); if(r2) r2.onclick = ()=> run(true);
-  $('#cx-quit').onclick = ()=>{ if(cx.ctl) cx.ctl.abort(); store.set(CX_LIVE, 'null'); cx.ivChat = null; toast('Interview closed. No feedback was written.'); renderCoach(); };
+  $('#cx-quit').onclick = ()=>{ if(cx.ctl) cx.ctl.abort(); store.set(CX_LIVE, 'null'); cx.ivChat = null; toast('Interview closed. No feedback was written.'); cxIvRedraw(); };
   $('#cx-finish').onclick = ()=> cxIvFinish(L);
   cxWireComposer(text=> cxIvSay(L, text));
   cxPaintLog();
@@ -659,7 +660,7 @@ const CX_VERDICTS = ['Strong hire', 'Hire', 'Lean hire', 'Lean no hire', 'No hir
 async function cxIvFinish(L){
   if(cx.busy && cx.ctl) cx.ctl.abort();
   const said = L.msgs.filter(m=> m.role==='user' && !m.hide).length;
-  if(!said){ store.set(CX_LIVE, 'null'); cx.ivChat = null; toast('You had not answered yet, so there is nothing to give feedback on.'); renderCoach(); return; }
+  if(!said){ store.set(CX_LIVE, 'null'); cx.ivChat = null; toast('You had not answered yet, so there is nothing to give feedback on.'); cxIvRedraw(); return; }
   const secs = Math.min(cxIvElapsed(L), L.mins*60*2), dims = CX_DIMS[L.kind];
   const v = $('#cx-view');
   v.innerHTML = `<div class="cx-pad"><div class="cx-writing" role="status"><span class="cx-think" aria-hidden="true"><i></i><i></i><i></i></span><h2>Writing your feedback</h2><p>Claude is reading the whole interview, your code and your test runs.</p></div></div>`;
@@ -692,12 +693,12 @@ The verdict is for the level asked about. Use "Not enough evidence" when the int
     const log = cxLogs(CX_IVS); log.push(rec); store.set(CX_IVS, JSON.stringify(log.slice(-30)));
     if(typeof Auth!=='undefined' && Auth.save) Auth.save();
     store.set(CX_LIVE, 'null'); cx.ivChat = null; cx.report = rec;
-    renderCoach();
+    cxIvRedraw();
   }catch(e){
     const E = await cxErr(e);
     v.innerHTML = `<div class="cx-pad"><div class="cx-err" role="alert"><p>The feedback could not be written: ${esc(E.msg)}</p><p class="cx-mini">Your interview is still saved here. Nothing was scored.</p><div><button type="button" class="btn-ink sm" id="cx-again">Try again</button><button type="button" class="btn sm" id="cx-back">Back to the interview</button>${E.settings ? '<button type="button" class="btn sm" data-cxset="1">Open settings</button>' : ''}</div></div></div>`;
     $('#cx-again').onclick = ()=> cxIvFinish(L);
-    $('#cx-back').onclick = ()=> renderCoach();
+    $('#cx-back').onclick = ()=> cxIvRedraw();
     v.querySelectorAll('[data-cxset]').forEach(b=> b.onclick = ()=> cxOpenSettings());
   }
 }
@@ -718,8 +719,8 @@ function cxRenderReport(v, R){
     <div class="cx-acts"><button type="button" class="btn-ink" id="cx-another">Another interview</button></div>
   </article></div>`;
   cxWireMd(v);
-  $('#cx-rback').onclick = ()=>{ cx.report = null; renderCoach(); };
-  $('#cx-another').onclick = ()=>{ cx.report = null; renderCoach(); };
+  $('#cx-rback').onclick = ()=>{ cx.report = null; cxIvRedraw(); };
+  $('#cx-another').onclick = ()=>{ cx.report = null; cxIvRedraw(); };
   const tp = $('#cx-toplan'); if(tp) tp.onclick = ()=>{ if(!PL){ plS.draft = plDraft(); plS.step = 0; plS.view = 'setup'; setMode('plan'); return; } const n = cxAddToPlan(R.next.map(x=> ({kind:x.kind, ref:x.ref, why:x.why})), 'Coach: after your ' + R.title + ' interview'); toast(n ? `Added ${n} task${n > 1 ? 's' : ''} to the start of My Plan.` : 'Those are already in My Plan, now at the front.'); tp.disabled = true; tp.textContent = 'In My Plan'; };
 }
 
@@ -802,7 +803,7 @@ async function cxPlanGo(){
 /* ---------- settings ---------- */
 function cxRenderSettings(box){
   const via = cxVia(), key = cxKey(), m = cxModel();
-  box.innerHTML = `<div class="cx"><div class="lr-subbar"><button type="button" class="lr-back" id="cx-sback">${CX_ICON.back}Coach</button><span class="lr-crumb">Settings</span></div>
+  box.innerHTML = `<div class="cx"><div class="lr-subbar"><button type="button" class="lr-back" id="cx-sback">${CX_ICON.back}${cx.settingsFrom==='@interview' ? 'Interview' : 'Coach'}</button><span class="lr-crumb">Settings</span></div>
     <div class="cx-pad"><div class="cx-set">
       <header class="cx-h"><h1>Coach settings</h1><p>The Coach is Claude, called live from your browser through Anthropic's API.</p></header>
       <section class="ds-card"><span class="ds-kick">Your Anthropic API key</span>
@@ -816,7 +817,9 @@ function cxRenderSettings(box){
         <p class="cx-mini">Conversations are kept in this browser. Interview scorecards also sync with your account when you are logged in.</p>
         <div class="cx-acts"><button type="button" class="btn sm" id="cx-wipe">Delete all Coach conversations</button></div></section>
     </div></div></div>`;
-  const back = ()=>{ cx.view = cx.settingsFrom && cx.settingsFrom!=='settings' ? cx.settingsFrom : 'ask'; renderCoach(); routeSync(); };
+  const back = ()=>{
+    if(cx.settingsFrom==='@interview'){ cx.view = 'ask'; cx.settingsFrom = null; setMode('interview'); return; }
+    cx.view = cx.settingsFrom && cx.settingsFrom!=='settings' ? cx.settingsFrom : 'ask'; renderCoach(); routeSync(); };
   $('#cx-sback').onclick = back;
   $('#cx-eye').onclick = ()=>{ const i = $('#cx-key'), show = i.type==='password'; i.type = show ? 'text' : 'password'; $('#cx-eye').textContent = show ? 'Hide' : 'Show'; };
   box.querySelectorAll('[data-model]').forEach(b=> b.onclick = ()=>{ store.set(CX_MODEL, b.dataset.model); box.querySelectorAll('[data-model]').forEach(x=> x.setAttribute('aria-checked', x===b)); });
@@ -858,12 +861,13 @@ function cxRenderSettings(box){
 PAGES.coach = {
   el:'#coach',
   render: renderCoach,
-  stop(){ cxStopTimer(); },
-  home(){ cx.report = null; if(cx.view==='settings') cx.view = 'ask'; renderCoach(); routeSync(); },
+  stop(){ cxStopTimer(); const b = $('#coach'); if(b) b.innerHTML = ''; },  /* the Interview page reuses the same element ids */
+  home(){ if(cx.view==='settings') cx.view = 'ask'; renderCoach(); routeSync(); },
   route: ()=> cx.view==='ask' ? '' : '/' + cx.view,
-  open(rest){ const v = ['ask', 'interview', 'plan', 'settings'].includes(rest) ? rest : 'ask'; if(cx.view!==v){ if(v==='settings') cx.settingsFrom = cx.view; cx.view = v; renderCoach(); } },
+  open(rest){
+    if(rest==='interview'){ setMode('interview'); history.replaceState(null, '', routeNow()); return; }  /* the old address of the mock interview */
+    const v = ['ask', 'plan', 'settings'].includes(rest) ? rest : 'ask'; if(cx.view!==v){ if(v==='settings') cx.settingsFrom = cx.view; cx.view = v; renderCoach(); } },
   search(add){ add('AI Coach', 'Ask about DSA, Python, Java or system design', ()=>{ cx.view = 'ask'; setMode('coach'); });
-    add('Mock interview', 'Coach · a live interview with feedback', ()=>{ cx.view = 'interview'; setMode('coach'); });
     add('Study plan from the Coach', 'Coach · plan the next week from your progress', ()=>{ cx.view = 'plan'; setMode('coach'); }); },
 };
 window.LR_COACH = { state: cx, md: cxMd, snapshot: cxSnapshot, catalog: cxCatalog, ref: cxRef, addToPlan: cxAddToPlan, problemText: cxProblemText, settings: cxOpenSettings, planCounts: t=> plReallyDone(t) };
