@@ -1,0 +1,345 @@
+# Interview questions: data structures and algorithms. Written for Learners Room; every `see` link points at a DSA
+# simulation or an Important 150 problem on this site. Fields are described in python.toml.
+topic = "dsa"
+title = "DSA"
+
+[[q]]
+id = "dq-big-o"
+level = "Junior"
+area = "Complexity"
+q = "What does Big-O notation tell you, and why do we drop constants?"
+answer = "Big-O describes how the work (or memory) grows as the input grows, as an upper bound for large inputs. O(n) means doubling the input roughly doubles the work; O(n²) means it roughly quadruples. Constants and smaller terms are dropped because for large n the growth rate dominates: 3n + 50 and n both grow linearly. Constants still matter in practice when two algorithms have the same growth."
+points = ["Growth rate as input grows", "Upper bound for large n", "Dropping constants and lower terms", "Time and space", "Worst, average and best case are separate questions"]
+trap = "Saying O(n) means it takes n seconds."
+follow = "Is an O(n log n) algorithm always faster than an O(n²) one on a list of 10 items?"
+see = ["dsa/big-o", "dsa/linear-search", "dsa/binary-search"]
+
+[[q]]
+id = "dq-array-list"
+level = "Junior"
+area = "Arrays and linked lists"
+q = "Compare an array with a linked list. When is each the better choice?"
+answer = "An array stores items side by side, so reading item i is O(1) and scanning is cache-friendly, but inserting or deleting in the middle shifts everything after it, O(n). A linked list stores nodes that point to the next one, so inserting or removing at a node you already hold is O(1), but reaching item i means walking i links, O(n). Arrays win for random access and scanning; linked lists for many inserts and removals at known positions, such as an LRU cache with a hash map."
+points = ["O(1) index access versus O(n) walk", "O(n) shifting versus O(1) relinking", "Memory layout and cache behaviour", "Extra memory for pointers", "A real use case for each"]
+trap = "Saying linked lists are faster in general because inserts are O(1)."
+follow = "How would you find the middle of a linked list in one pass?"
+see = ["dsa/array-edit", "dsa/ll-basics", "dsa/ll-edit", "i150/middle-link"]
+
+[[q]]
+id = "dq-amortized"
+level = "Mid-level"
+area = "Arrays and linked lists"
+q = "Appending to a dynamic array sometimes copies every element. Why is append still called O(1)?"
+answer = "When the array is full it allocates one about twice as large and copies everything over, which costs O(n) for that one append. But doubling means the copies get rarer as the array grows: over n appends the copying adds up to about n + n/2 + n/4 + ... < 2n element moves. Spread over n appends that is a constant per append, so the amortised cost is O(1), even though one append can be slow."
+points = ["Doubling capacity", "Total copy work is a geometric series under 2n", "Amortised versus worst-case cost", "Growing by a fixed amount would make it O(n) per append"]
+trap = "Saying append is O(1) because copying is fast."
+follow = "What if the array grew by 10 slots each time instead of doubling?"
+see = ["dsa/dyn-array", "lesson/java-list-vs-array"]
+
+[[q]]
+id = "dq-hash-table"
+level = "Mid-level"
+area = "Hashing"
+q = "How does a hash table get O(1) average lookups, and what makes it slow?"
+answer = "It runs the key through a hash function to get a number, and uses that number to pick a slot in an array, so finding the key means looking in one slot instead of searching. Two keys can land in the same slot; that collision is handled by chaining (a small list per slot) or open addressing (probing the next slots). As the table fills, collisions grow, so it resizes and rehashes when the load factor passes a threshold. A poor hash function, or keys chosen to collide, degrade lookups to O(n)."
+points = ["Hash function picks the slot", "Collisions: chaining or probing", "Load factor and resizing", "Average O(1), worst O(n)", "Keys must not change their hash"]
+trap = "Saying a hash table is O(1) in every case."
+follow = "How would you check if any two numbers in a list add up to a target in O(n)?"
+see = ["dsa/hash-table", "dsa/two-sum", "i150/pair-for-target"]
+
+[[q]]
+id = "dq-two-pointers"
+level = "Mid-level"
+area = "Arrays"
+q = "When is the two-pointer technique a good fit? Give an example."
+answer = "It fits when the data is sorted or has an order you can exploit, and each comparison tells you which side to move. In a sorted list, finding a pair with a given sum starts one pointer at each end: if the sum is too small move the left pointer right, if too big move the right pointer left. Each step discards one element for good, so it is O(n) instead of checking all O(n²) pairs, with O(1) extra space."
+points = ["Sorted or ordered input", "Each move discards possibilities", "O(n) time, O(1) space", "Opposite ends versus same-direction (fast and slow) pointers"]
+trap = "Using two pointers on unsorted data where moving a pointer loses answers."
+follow = "How would you remove duplicates from a sorted array in place?"
+see = ["dsa/two-pointers", "i150/pair-in-sorted", "i150/widest-tank"]
+
+[[q]]
+id = "dq-sliding-window"
+level = "Mid-level"
+area = "Arrays"
+q = "What kind of problem does a sliding window solve, and how do you know when to shrink it?"
+answer = "It solves 'best contiguous stretch' problems on arrays or strings: longest substring with some property, smallest subarray reaching a sum. You grow the window by moving the right edge, keep a running summary (a sum, a count of letters), and when the window breaks the rule (or already satisfies a 'smallest' goal) you move the left edge until it is valid again. Each element enters and leaves the window once, so it is O(n)."
+points = ["Contiguous ranges", "Running state updated in O(1)", "Shrink when the condition is violated or met", "Each element added and removed once: O(n)", "Fixed-size versus variable-size windows"]
+trap = "Recomputing the whole window at every step, which is O(n·k)."
+follow = "Why doesn't a sliding window work for 'subarray summing to k' when numbers can be negative?"
+see = ["dsa/sliding-window", "dsa/window-shrink", "i150/no-repeat-run"]
+
+[[q]]
+id = "dq-prefix-sum"
+level = "Mid-level"
+area = "Arrays"
+q = "How do prefix sums let you answer range-sum queries quickly?"
+answer = "Build an array where prefix[i] is the sum of the first i items, which takes one O(n) pass. The sum of items from i to j is then prefix[j + 1] - prefix[i], an O(1) subtraction for every query. Combined with a hash map of earlier prefix sums, the same idea counts subarrays that add up to k in O(n), and it works with negative numbers, unlike a sliding window."
+points = ["One pass to build", "Range sum by subtraction", "Off-by-one with the leading zero", "Prefix sums plus a hash map", "Works with negatives"]
+trap = "Summing each range in a loop for every query."
+follow = "How would you extend it to sums over rectangles in a grid?"
+see = ["dsa/prefix-sum", "i150/stretches-summing-to"]
+
+[[q]]
+id = "dq-binary-search"
+level = "Junior"
+area = "Searching"
+q = "What does binary search need, and how do you avoid off-by-one mistakes?"
+answer = "It needs a sorted range, or more generally a yes/no condition that is false and then true along the range. Each step checks the middle and throws away the half that cannot hold the answer, so it takes O(log n) steps. To avoid off-by-one bugs, pick one convention and keep it: for example lo and hi both inclusive, loop while lo <= hi, and move to mid + 1 or mid - 1 so the range always shrinks. In languages with fixed-size ints, compute mid as lo + (hi - lo) / 2."
+points = ["Sorted input or monotonic condition", "O(log n)", "Consistent bounds convention", "Range must shrink every step", "Overflow-safe mid"]
+trap = "Writing lo = mid in a loop that can then never end."
+follow = "How would you find the first position of a value that appears several times?"
+see = ["dsa/binary-search", "dsa/bounds", "i150/where-it-goes", "i150/first-and-last"]
+
+[[q]]
+id = "dq-bs-answer"
+level = "Senior"
+area = "Searching"
+q = "What does 'binary search on the answer' mean? When can you use it?"
+answer = "Instead of searching an array, you search the range of possible answers, such as the smallest speed, capacity or time that works. It applies when you can write a check feasible(x) and the answers are monotonic: if x works, every bigger x also works. Binary search then finds the smallest feasible x with O(log range) calls to the check, often turning a hard optimisation into a simple yes/no question."
+points = ["Search over the answer space", "Monotonic feasibility", "Write the check first", "Cost is log(range) times the check"]
+trap = "Trying it when feasibility is not monotonic."
+follow = "Pick a problem: what are the low and high bounds and the check?"
+see = ["dsa/bs-answer", "dsa/binary-search"]
+
+[[q]]
+id = "dq-merge-quick"
+level = "Mid-level"
+area = "Sorting"
+q = "Compare merge sort and quick sort."
+answer = "Both are divide and conquer and O(n log n) on average. Merge sort splits in half, sorts each half and merges them; it is O(n log n) in every case and stable, but needs O(n) extra memory for merging. Quick sort picks a pivot, partitions around it and sorts each side in place; it usually runs faster thanks to good cache behaviour and little extra memory, but bad pivots give O(n²), which random or median-of-three pivots make unlikely. It is not stable."
+points = ["Both O(n log n) on average", "Merge sort: guaranteed, stable, O(n) space", "Quick sort: in place, fast, O(n²) worst case", "Pivot choice", "Library sorts often use hybrids"]
+trap = "Saying quick sort is always O(n log n)."
+follow = "Which would you use to sort a linked list, and why?"
+see = ["dsa/merge-sort", "dsa/quick-sort", "dsa/in-place-sort"]
+
+[[q]]
+id = "dq-stable-sort"
+level = "Mid-level"
+area = "Sorting"
+q = "What is a stable sort, and when does it matter?"
+answer = "A stable sort keeps items with equal keys in the order they had before sorting. It matters when you sort records by one field after another: sort orders by time, then stably by customer, and each customer's orders stay in time order. Merge sort and insertion sort are stable; quick sort and heap sort are not in their usual forms."
+points = ["Equal keys keep their order", "Multi-key sorting by passes", "Which algorithms are stable", "Only visible when records have more than the key"]
+trap = "Saying stability is about running time."
+follow = "How could you make any sort stable?"
+see = ["dsa/stable-sort", "dsa/insertion-sort", "lesson/py-sorted-key"]
+
+[[q]]
+id = "dq-sort-bound"
+level = "Senior"
+area = "Sorting"
+q = "Why can't a comparison sort beat O(n log n), and how does counting sort get around it?"
+answer = "A comparison sort learns about the order only by comparing pairs. There are n! possible orders, and each comparison has two outcomes, so it needs at least log2(n!) comparisons to tell them apart, which is about n log n. Counting sort never compares items: it uses each key as an index into a count array, so it runs in O(n + k) where k is the range of keys. It is only practical when k is small; radix sort extends the idea digit by digit."
+points = ["Decision tree with n! leaves", "log(n!) is Θ(n log n)", "Counting sort uses keys as indexes", "O(n + k) and the k caveat", "Radix sort"]
+trap = "Saying counting sort is always better."
+follow = "When would radix sort beat a library sort in practice?"
+see = ["dsa/counting-sort", "dsa/radix-sort", "dsa/bucket-sort"]
+
+[[q]]
+id = "dq-reverse-list"
+level = "Junior"
+area = "Linked lists"
+q = "How do you reverse a singly linked list in place?"
+answer = "Walk the list with three references: prev (starting at null), cur (starting at the head) and next. At each node save next = cur.next, point cur.next back at prev, then move prev to cur and cur to next. When cur is null, prev is the new head. It touches each node once: O(n) time and O(1) extra space."
+points = ["Three pointers", "Save next before relinking", "Return prev as the new head", "O(n) time, O(1) space", "The recursive version uses O(n) stack"]
+trap = "Losing the rest of the list by overwriting cur.next before saving it."
+follow = "Reverse only the nodes from position m to n."
+see = ["dsa/linked-list", "i150/flip-the-chain", "i150/flip-a-section"]
+
+[[q]]
+id = "dq-cycle"
+level = "Mid-level"
+area = "Linked lists"
+q = "How can you tell if a linked list has a cycle using O(1) extra memory?"
+answer = "Move two pointers from the head: slow one step at a time, fast two steps. If the list ends, there is no cycle. If there is a cycle, fast enters it and gains one node on slow each step, so it must land on slow. To find where the cycle starts, put one pointer back at the head and move both one step at a time; they meet at the cycle's first node."
+points = ["Fast and slow pointers", "Why they must meet", "O(n) time, O(1) space", "Finding the cycle's start", "A hash set works but costs O(n) space"]
+trap = "Marking visited nodes by changing their values."
+follow = "Why does resetting one pointer to the head find the cycle start?"
+see = ["dsa/cycle-detect", "dsa/fast-slow"]
+
+[[q]]
+id = "dq-stack-queue"
+level = "Junior"
+area = "Stacks and queues"
+q = "What are stacks and queues, and name a real use for each."
+answer = "A stack is last-in, first-out: push and pop happen at the same end. It is behind function calls, undo, and checking that brackets close in the right order. A queue is first-in, first-out: add at the back, remove from the front. It fits processing jobs in arrival order and breadth-first search. Both give O(1) operations with the right structure."
+points = ["LIFO versus FIFO", "O(1) push/pop and enqueue/dequeue", "Bracket matching or undo", "BFS or job queues", "A deque does both"]
+trap = "Implementing a queue with list.pop(0), which is O(n)."
+follow = "How would you build a queue out of two stacks?"
+see = ["dsa/stack-ops", "dsa/queue-ops", "dsa/stack", "i150/brackets-close", "i150/queue-of-two-stacks"]
+
+[[q]]
+id = "dq-mono-stack"
+level = "Senior"
+area = "Stacks and queues"
+q = "What is a monotonic stack, and which problems does it solve?"
+answer = "It is a stack kept in increasing or decreasing order: before pushing a new item, you pop every item that would break the order. Each popped item has just found its 'next greater' (or smaller) element, the one being pushed. It solves 'next greater element', 'days until warmer' and 'largest rectangle in a histogram' in O(n), because every item is pushed and popped at most once."
+points = ["Keep the stack ordered by popping", "Popped items meet their answer", "Each item pushed and popped once: O(n)", "Store indexes to measure distances"]
+trap = "Scanning forward from every element, which is O(n²)."
+follow = "How does the histogram rectangle use the popped bar's neighbours?"
+see = ["dsa/mono-stack", "i150/warmer-day", "i150/biggest-poster"]
+
+[[q]]
+id = "dq-bst"
+level = "Mid-level"
+area = "Trees"
+q = "What is a binary search tree, and why might its operations become slow?"
+answer = "In a BST every node's left subtree holds smaller keys and its right subtree larger ones, so search, insert and delete follow one path from the root, costing O(height). A balanced tree has height about log n. If keys arrive in sorted order the tree becomes a chain with height n, so operations become O(n). Self-balancing trees such as red-black or AVL trees rotate nodes to keep the height O(log n)."
+points = ["Ordering property", "Cost is O(height)", "Sorted inserts make a chain", "Self-balancing trees", "In-order traversal gives sorted order"]
+trap = "Saying a BST is always O(log n)."
+follow = "How would you check that a binary tree really is a valid BST?"
+see = ["dsa/bst", "dsa/balanced-tree", "i150/really-a-search-tree"]
+
+[[q]]
+id = "dq-traversals"
+level = "Junior"
+area = "Trees"
+q = "Name the ways to traverse a binary tree and when you would use each."
+answer = "Pre-order visits a node before its children; it suits copying or serialising a tree. In-order visits left, node, right; on a BST it yields keys in sorted order. Post-order visits children first; it suits deleting a tree or computing sizes and heights, where a node needs its children's answers. Level-order visits row by row with a queue; it suits shortest-depth questions and printing by level."
+points = ["Pre, in, post order with recursion or a stack", "Level order with a queue", "In-order on a BST is sorted", "Post-order for bottom-up answers", "O(n) time, O(h) or O(width) space"]
+trap = "Mixing up which order is sorted on a BST."
+follow = "Return the values you would see looking at the tree from the right."
+see = ["dsa/preorder", "dsa/tree", "dsa/postorder", "dsa/level-order", "i150/view-from-the-right"]
+
+[[q]]
+id = "dq-heap"
+level = "Mid-level"
+area = "Heaps"
+q = "What is a heap, and how would you find the k largest numbers in a huge stream?"
+answer = "A binary heap is a complete tree stored in an array where every parent is smaller (min-heap) or larger (max-heap) than its children, so the top is always the minimum or maximum. Insert and remove-top cost O(log n); peeking is O(1). For the k largest, keep a min-heap of size k: push each number, and if the heap grows past k pop the smallest. The heap ends holding the k largest, in O(n log k) time and O(k) memory."
+points = ["Heap property and array layout", "O(log n) push and pop", "Min-heap of size k for the k largest", "O(n log k) time, O(k) space", "Priority queues"]
+trap = "Sorting the entire stream, which needs it all in memory."
+follow = "How would you keep the median of a stream as numbers arrive?"
+see = ["dsa/min-heap", "dsa/top-k", "dsa/priority-queue", "dsa/running-median"]
+
+[[q]]
+id = "dq-heapify"
+level = "Senior"
+area = "Heaps"
+q = "Building a heap by inserting n items costs O(n log n). Why does heapify build one in O(n)?"
+answer = "Heapify starts from the last parent and sifts each node down. Most nodes are near the bottom and sift only a step or two: half the nodes are leaves and do nothing, a quarter move at most one level, an eighth at most two, and so on. That sum, n/4·1 + n/8·2 + n/16·3 + ..., is bounded by n, so the total is O(n), even though one sift-down can cost O(log n)."
+points = ["Sift down from the last parent", "Most nodes are near the bottom", "The series sums to O(n)", "Insert-one-by-one sifts up from the bottom instead"]
+trap = "Saying heapify is O(n log n) because each sift is O(log n)."
+follow = "Why is heap sort still O(n log n) if building the heap is O(n)?"
+see = ["dsa/heapify", "dsa/heap-sort", "dsa/heap-insert"]
+
+[[q]]
+id = "dq-bfs-dfs"
+level = "Mid-level"
+area = "Graphs"
+q = "When would you use breadth-first search instead of depth-first search?"
+answer = "BFS explores in rings using a queue, so the first time it reaches a node is along a path with the fewest edges. That makes it the choice for shortest paths in unweighted graphs and anything 'nearest first'. DFS goes deep along one path using recursion or a stack; it suits exploring everything reachable, detecting cycles, topological order and backtracking. Both are O(V + E). BFS can need memory for a whole level; DFS needs memory for the current path."
+points = ["Queue versus stack or recursion", "BFS gives fewest edges", "DFS for cycles, ordering, exhaustive search", "Both O(V + E)", "Memory: frontier versus path"]
+trap = "Saying BFS finds shortest paths in weighted graphs."
+follow = "Count the islands in a grid of land and water."
+see = ["dsa/graph-bfs", "dsa/dfs", "i150/count-islands", "i150/shortest-clear-path"]
+
+[[q]]
+id = "dq-graph-rep"
+level = "Junior"
+area = "Graphs"
+q = "Adjacency list or adjacency matrix: how do you choose?"
+answer = "An adjacency matrix is a V×V table, so checking whether an edge exists is O(1), but it always uses O(V²) memory and listing a node's neighbours is O(V). An adjacency list stores each node's neighbours, using O(V + E) memory and making it fast to walk neighbours. Most real graphs are sparse, so the list is the usual choice; a matrix suits small, dense graphs or constant-time edge checks."
+points = ["O(V²) versus O(V + E) memory", "Edge check cost", "Neighbour iteration cost", "Sparse versus dense graphs"]
+trap = "Choosing a matrix for a social network with millions of users."
+follow = "How would you represent a weighted directed graph?"
+see = ["dsa/graph-rep", "dsa/adj-lists", "dsa/adj-matrix"]
+
+[[q]]
+id = "dq-topo"
+level = "Mid-level"
+area = "Graphs"
+q = "How do you order tasks that depend on each other, and how do you notice an impossible order?"
+answer = "That is a topological sort of a directed graph. With Kahn's algorithm, count each node's incoming edges, start a queue with the nodes that have none, and repeatedly take one, add it to the order and lower its neighbours' counts, queueing any that reach zero. If the output has fewer nodes than the graph, the rest sit on a cycle and no valid order exists. A DFS that outputs nodes after their descendants, then reverses, also works. Both are O(V + E)."
+points = ["Directed acyclic graph", "In-degree and a queue", "Leftover nodes mean a cycle", "DFS post-order alternative", "O(V + E)"]
+trap = "Sorting by the number of dependencies."
+follow = "Can every course be finished? Return an order if so."
+see = ["dsa/topo-sort", "dsa/graph-cycle", "i150/can-finish-courses", "i150/course-order"]
+
+[[q]]
+id = "dq-dijkstra"
+level = "Senior"
+area = "Graphs"
+q = "How does Dijkstra's algorithm work, and why does it fail with negative edge weights?"
+answer = "It keeps the best known distance to every node and a min-heap of nodes to visit. It repeatedly takes the closest unfinished node, marks its distance final, and relaxes its edges, updating neighbours that can now be reached more cheaply. Marking a node final is safe only because no later path can be shorter, which assumes edges are never negative. With a negative edge, a path found later can undercut a finished node. Bellman-Ford handles negative weights in O(V·E). Dijkstra with a binary heap is O((V + E) log V)."
+points = ["Greedy: closest unfinished node first", "Relaxing edges", "Min-heap", "Why negatives break the final mark", "Bellman-Ford as the alternative"]
+trap = "Saying Dijkstra finds longest paths if you negate weights."
+follow = "How would you limit the path to at most k stops?"
+see = ["dsa/dijkstra", "dsa/bellman-ford", "i150/signal-delay", "i150/cheap-flights"]
+
+[[q]]
+id = "dq-union-find"
+level = "Senior"
+area = "Graphs"
+q = "What is union-find, and what makes it nearly constant time per operation?"
+answer = "Union-find (disjoint set union) tracks which items are in the same group. find(x) follows parent links to the group's root, and union(a, b) links one root under the other. Path compression points every node on a find path straight at the root, and union by rank or size attaches the smaller tree under the larger. Together they make each operation run in amortised inverse-Ackermann time, which is effectively constant."
+points = ["Parent array and roots", "find and union", "Path compression", "Union by rank or size", "Connected components, cycle detection, Kruskal"]
+trap = "Using it without either optimisation and claiming O(1)."
+follow = "Use it to find the one extra cable that creates a loop in a network."
+see = ["dsa/union-find", "dsa/kruskal", "i150/friend-groups", "i150/extra-cable"]
+
+[[q]]
+id = "dq-greedy-dp"
+level = "Senior"
+area = "Greedy and dynamic programming"
+q = "How do you decide between a greedy algorithm and dynamic programming?"
+answer = "Greedy makes the best-looking choice now and never revisits it. It is correct only when you can prove that a locally best choice is part of some optimal answer, for example by an exchange argument. Dynamic programming considers every choice for each subproblem and reuses answers to overlapping subproblems. A good test is to hunt for a counterexample: fractional knapsack works greedily by value per weight, but 0/1 knapsack does not, so it needs DP."
+points = ["Greedy needs a proof", "Exchange argument", "DP for overlapping subproblems and optimal substructure", "Counterexample hunting", "Fractional versus 0/1 knapsack"]
+trap = "Choosing greedy because it passed the examples."
+follow = "Coins of 1, 3 and 4: does taking the largest coin first give the fewest coins for 6?"
+see = ["dsa/greedy-fail", "dsa/frac-knapsack", "dsa/knapsack", "dsa/greedy-choice"]
+
+[[q]]
+id = "dq-memo-tab"
+level = "Mid-level"
+area = "Greedy and dynamic programming"
+q = "What is the difference between memoization and tabulation?"
+answer = "Both store answers to subproblems so each is solved once. Memoization is top-down: write the natural recursion and cache each result the first time it is computed; it solves only the subproblems actually needed. Tabulation is bottom-up: fill a table in an order where every entry's dependencies are already filled; it avoids recursion depth limits and often lets you keep only the last row or two to save space."
+points = ["Top-down with a cache", "Bottom-up with a table", "Order of filling", "Recursion depth", "Space optimisation"]
+trap = "Saying they have different time complexity in general."
+follow = "Reduce the climbing-stairs table to O(1) space."
+see = ["dsa/fib-memo", "dsa/dp-coins", "dsa/space-opt", "dsa/climb-stairs"]
+
+[[q]]
+id = "dq-backtracking"
+level = "Mid-level"
+area = "Backtracking"
+q = "Describe the backtracking pattern. How do you keep it from being too slow?"
+answer = "Backtracking builds a solution one choice at a time: choose, recurse to make the next choice, then undo the choice and try the next option. It explores a tree of partial solutions, so the worst case is exponential. Pruning keeps it practical: stop a branch as soon as it cannot lead to a valid answer, such as a running sum that already passed the target or a queen that is already attacked, and order choices so failures show early."
+points = ["Choose, explore, undo", "State restored after each branch", "Pruning dead branches", "Exponential worst case", "Subsets, permutations, N-Queens"]
+trap = "Copying the whole state at every step instead of undoing."
+follow = "Generate every subset of [1, 2, 3]. How many are there for n items?"
+see = ["dsa/subsets", "dsa/n-queens", "dsa/decision-tree", "i150/all-selections"]
+
+[[q]]
+id = "dq-trie"
+level = "Mid-level"
+area = "Trees"
+q = "What is a trie, and when is it better than a hash set of words?"
+answer = "A trie is a tree where each edge is a letter and each path from the root spells a prefix; nodes mark where a full word ends. Looking up a word or prefix costs O(length of the word), whatever the number of words. A hash set answers 'is this exact word present' just as well, but a trie also answers 'which words start with this prefix', supports autocomplete and wildcard search, and shares storage for common prefixes."
+points = ["Letters on edges, end-of-word markers", "O(L) lookups", "Prefix queries", "Autocomplete and word search", "Memory cost of many nodes"]
+trap = "Saying a trie is always smaller than a hash set."
+follow = "Support search where a dot matches any letter."
+see = ["dsa/trie", "i150/prefix-tree", "i150/wildcard-words"]
+
+[[q]]
+id = "dq-xor"
+level = "Junior"
+area = "Bit manipulation"
+q = "Every number in a list appears twice except one. Find it in O(n) time and O(1) space."
+answer = "XOR all the numbers together. x ^ x is 0 and x ^ 0 is x, and XOR is commutative and associative, so the order does not matter and every pair cancels out, leaving only the number that appears once. It is one pass and needs one variable."
+points = ["x ^ x = 0", "x ^ 0 = x", "Order does not matter", "One pass, O(1) space", "A set works but needs O(n) space"]
+trap = "Sorting first, which is O(n log n)."
+follow = "What if every other number appears three times?"
+see = ["dsa/xor-unique", "dsa/bit-xor"]
+
+[[q]]
+id = "dq-recursion-stack"
+level = "Junior"
+area = "Recursion"
+q = "What happens in memory when a function calls itself, and why can deep recursion crash?"
+answer = "Each call gets its own frame on the call stack with its own parameters and local variables, and the frame stays there until the call returns. A recursive function with depth n therefore uses O(n) stack space even if it allocates nothing else. Every recursion needs a base case that stops it; with no base case, or with a very deep one, the stack runs out: RecursionError in Python, StackOverflowError in Java."
+points = ["One frame per call", "Frames pop as calls return", "Base case", "O(depth) space", "Converting to a loop or explicit stack"]
+trap = "Saying recursion uses no memory beyond its variables."
+follow = "What is the space complexity of a recursive tree height function on a chain-shaped tree?"
+see = ["dsa/factorial", "lesson/py-recursion", "lesson/java-recursion"]

@@ -8,7 +8,7 @@
 //   3. an API error is shown as an error, never as a reply, and the learner's message goes back into the composer,
 //   4. "Ask the Coach" on an Important 150 problem brings the problem and the learner's code; on an architecture
 //      challenge it brings the learner's own design and the real results of its last test run,
-//   5. a coding mock interview sends the candidate's code and REAL judge results (Pyodide from PYODIDE_DIR or, in CI, the CDN),
+//   5. a coding mock interview (on the Interview page, DSA topic) sends the candidate's code and REAL judge results (Pyodide from PYODIDE_DIR or, in CI, the CDN),
 //      and finishing writes a scorecard from a structured reply, saved in lr.coach.iv and counted by My Plan,
 //   6. the study plan keeps only content that exists and puts it at the front of My Plan, where it persists,
 //   7. phone and dark layouts do not scroll sideways, and nothing throws.
@@ -173,10 +173,12 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   if (await page.locator('.cx-m.ai:has-text("exceeded")').count()) bad.push('an error was shown as a reply');
   if (await page.inputValue('#cx-text') !== 'This one fails') bad.push('the failed message did not go back into the composer');
 
-  // 5. coding mock interview
+  // 5. coding mock interview: on its own page now, the Interview tab, with DSA as the topic
   reply = () => ({ status: 200, body: sse('Hi, I am your interviewer. Have a read of the problem and tell me your first thoughts.') });
-  await page.click('[data-cv="interview"]');
-  await page.click('[data-kind="coding"]');
+  await page.click('.modes [data-mode="interview"]');
+  await page.click('[data-iqt="dsa"]');
+  await page.click('[data-iqv="mock"]');
+  if (await page.evaluate(() => window.LR_COACH.state.ivSetup.kind) !== 'coding') bad.push('the DSA topic did not set up a coding interview');
   await page.click('[data-opt="level"][data-val="Easy"]');
   await page.click('[data-opt="topic"][data-val="arrays"]');
   await page.click('[data-opt="mins"][data-val="20"]');
@@ -244,6 +246,8 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
     return { status: 200, body: sse(JSON.stringify({ headline: 'Arrays first', summary: 'You have not started arrays.', tasks: [
       { day: days[0], kind: 'i150', ref: ids.i, why: 'Start with arrays.' }, { day: days[1], kind: 'i150', ref: 'does-not-exist', why: 'x' } ] })) };
   };
+  await page.click('.modes [data-mode="coach"]');
+  if (await page.locator('[data-cv="interview"]').count()) bad.push('the Coach still has its own interview tab');
   await page.click('[data-cv="plan"]');
   await page.click('#cx-pgo');
   await page.waitForSelector('.cx-pres');
@@ -257,7 +261,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   for (const [w, h, theme] of [[390, 844, 'light'], [390, 844, 'dark'], [900, 800, 'dark']]) {
     await page.setViewportSize({ width: w, height: h });
     await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-    for (const v of ['ask', 'interview', 'plan']) {
+    for (const v of ['ask', 'plan']) {
       await page.click(`[data-cv="${v}"]`);
       const sw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (sw > 1) bad.push(`${v} at ${w}px scrolls sideways by ${sw}px`);
