@@ -98,5 +98,25 @@ PAGES.sql = {
 if(SQL_ORDER.length) lrTrack({ id:'sql', area:'databases', page:'sql', order:1, title:'SQL and Relational Databases',
   blurb:'Real PostgreSQL in your browser: write queries, then watch rows join, indexes get searched and transactions keep out of each other\'s way.',
   stats:()=> [[SQL_ORDER.length, 'lessons'], [SQL_DATASETS.length, 'practice databases']].concat(SQL_PROBLEMS.length ? [[SQL_PROBLEMS.length, 'problems']] : []),
-  progress:()=>{ const d = SQL_ORDER.filter(sqDone).length; return d ? `${d} of ${SQL_ORDER.length} done` : ''; } });
+  progress:()=>{ const d = SQL_ORDER.filter(sqDone).length; return d ? `${d} of ${SQL_ORDER.length} done` : ''; },
+  kb:sqlKb });
+/* Tony's passages for this module (33-tony-kb.js): each lesson's idea, steps and takeaways, and each practice problem
+   (its solution marked as a spoiler). The interview questions are indexed through the Interview section's SQL topic. */
+function sqlKb(){
+  const out = [], plain = t=> String(t || '').replace(/\*\*/g, ''), lvOf = {};
+  SQL_LEVELS.forEach(L=> L.concepts.forEach(id=> lvOf[id] = 'Level ' + L.n + ': ' + L.title));
+  SQL_ORDER.forEach(id=>{
+    const C = SQL_CONCEPTS[id], open = ()=> sqGo('learn', id), base = {title:C.title, level:lvOf[id] || '', open};
+    out.push(Object.assign({id:id + ':idea', sec:'idea', text:plain([C.what, 'Why it matters: ' + C.need, 'Analogy: ' + C.analogy].concat(C.how || []).join(' ')), code:C.sql || ''}, base));
+    const say = [...(C.steps || []).map(s=> [s.say, s.why].filter(Boolean).join(' ')), ...Object.values(C.say || {})].filter(Boolean);
+    if(say.length) out.push(Object.assign({id:id + ':steps', sec:'steps', text:plain('What the simulation shows: ' + say.join(' '))}, base));
+    out.push(Object.assign({id:id + ':recap', sec:'recap', text:plain(['Takeaways: ' + (C.takeaways || []).join(' '), C.mistake ? 'Common mistake: ' + C.mistake : '', ...(C.quiz || []).map(q=> 'Check yourself: ' + q.q + ' ' + (q.why || ''))].join(' '))}, base));
+  });
+  SQL_PROBLEMS.forEach(P=>{
+    const open = ()=>{ sqlPracticeOpen(P.id); sqGo('practice'); }, base = {title:P.title, level:P.level[0].toUpperCase() + P.level.slice(1), open};
+    out.push(Object.assign({id:'p:' + P.id, sec:'problem', text:plain('SQL practice problem on the ' + P.dataset + ' database (' + P.tables.join(', ') + '): ' + P.prompt)}, base));
+    out.push(Object.assign({id:'p:' + P.id + ':solution', sec:'approach', spoiler:true, text:plain(P.explain + ' Hints: ' + P.hints.join(' ')), code:P.solution}, base));
+  });
+  return out;
+}
 window.LR_SQL_DATA = { order: SQL_ORDER, concept: id=> SQL_CONCEPTS[id], setup: x=> sqlSetupOf(x), fmt: v=> sqlFmt(v), datasets: SQL_DATASETS.map(d=> ({id:d.id, tables:d.tables})) };

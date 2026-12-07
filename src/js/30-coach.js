@@ -101,6 +101,8 @@ function cxRef(kind, id){
   if(kind==='lesson'){ const f = coFind(id); if(f) return {t:f.l.name || f.l.title, go: ()=>{ if(lang!==f.lg) setLang(f.lg); coOpen(id); }}; }
   if(kind==='problem' && PROB_BY_ID[id]) return {t:PROB_BY_ID[id].title, go: ()=> openProblem(id)};
   if(kind==='build' && CH_BY[id]) return {t:CH_BY[id].title, go: ()=> chOpen(id)};
+  if(kind==='sql' && typeof SQL_CONCEPTS!=='undefined' && SQL_CONCEPTS[id]) return {t:SQL_CONCEPTS[id].title, go: ()=> sqGo('learn', id)};
+  if(kind==='sqlp' && typeof SQL_PROBLEMS!=='undefined'){ const p = SQL_PROBLEMS.find(x=> x.id===id); if(p) return {t:p.title, go: ()=>{ sqlPracticeOpen(id); sqGo('practice'); }}; }
   if(kind==='iq' || kind==='track') return tkOpen(kind + '/' + id);  /* interview questions and catalog modules (33-tony-kb.js) */
   return null;
 }

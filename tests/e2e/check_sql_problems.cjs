@@ -106,8 +106,8 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   ok(await page.inputValue(`[data-sqians="${qid}"]`) === 'my answer', 'the learner\'s answer stays after revealing the strong one');
   await page.click(`[data-sqitick="${qid}"]`);
   await page.click(`[data-sqirate="${qid}"][data-r="good"]`);
-  const saved = await page.evaluate(id => JSON.parse(localStorage.getItem('lr.sql.iq') || '{}')[id], qid);
-  ok(saved && saved.r === 'good' && saved.ticks.length === 1 && saved.shown, 'answer, ticks and rating are saved');
+  const saved = await page.evaluate(id => [JSON.parse(localStorage.getItem('lr.iq.rate') || '{}')[id], JSON.parse(localStorage.getItem('lr.iq.ans') || '{}')[id]], qid);
+  ok(saved[0] && saved[0].r === 'good' && saved[1] && saved[1].ticks.length === 1 && saved[1].shown && saved[1].t === 'my answer', 'answer, ticks and rating are saved in the shared interview progress');
   await page.reload(); await page.waitForSelector('.sqi-q');
   ok(/I had it/.test(await page.textContent(`#sqi-${qid} .sqi-h`)), 'the rating shows on the question after a reload');
   if (runs.length) {
@@ -122,6 +122,45 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   await page.click('.sqi-see [data-sqlearn], .sqi-see [data-sqp]');
   await page.waitForFunction(() => /\/sql\/(learn|practice)\//.test(location.hash));
   ok(true, 'a see-also link opens its lesson or problem');
+  // 5. the same questions are the SQL topic of the Interview section, with the same progress
+  await page.goto(B + '/#/interview/sql'); await page.reload();
+  await page.waitForSelector('.iq-row');
+  ok(await page.$$eval('.iq-row', r => r.length) === nq, `the Interview section's SQL topic lists all ${nq} questions`);
+  ok(await page.$('[data-iqv="mock"]') === null, 'the SQL topic has no mock-interview switch (no SQL mock round exists)');
+  ok(await page.$eval(`[data-iqq="${qid}"] .iq-dot`, d => d.classList.contains('good')), 'a rating given on the SQL page shows in the Interview section');
+  await page.click(`[data-iqq="${qid}"]`);
+  await page.waitForSelector('#iq-text');
+  ok(page.url().endsWith('/interview/sql/' + qid), 'an SQL question opens at its own address');
+  ok(await page.inputValue('#iq-text') === 'my answer', 'the answer written on the SQL page is there');
+  if (runs.length) {
+    await page.click('#iq-run');
+    await page.waitForSelector('#sp-ed');
+    ok(page.url().includes('/sql/play'), 'Run it in the SQL Playground opens the Playground');
+    await page.goBack(); await page.waitForSelector('#iq-text');
+  }
+  if (await page.$('#iq-show')) await page.click('#iq-show');
+  await page.waitForSelector('.iq-see .cx-ref');
+  await page.click('.iq-see .cx-ref');
+  await page.waitForFunction(() => /\/sql\/(learn|practice)\//.test(location.hash));
+  ok(true, 'a see-also link in the Interview section opens the SQL lesson or problem');
+  await page.goto(B + '/#/interview/sql/mock'); await page.reload(); await page.waitForSelector('.iq-row');
+  ok(true, '#/interview/sql/mock falls back to the question list');
+
+  // 6. Tony indexes the SQL lessons and problems, and an SQL question about them finds them
+  const tk = await page.evaluate(() => {
+    const K = window.LR_TONY_KB, docs = K.ready().docs;
+    const n = { lesson: docs.filter(d => d.kind === 'track' && /^sql:(?!p:)/.test(d.id)).length, prob: docs.filter(d => d.kind === 'track' && /^sql:p:/.test(d.id)).length, iq: docs.filter(d => d.kind === 'iq' && /^sqi-/.test(d.id)).length };
+    const top = q => K.search(q, { k: 3 }).map(r => r.doc.kind + '/' + r.doc.id);
+    return { n, mvcc: top('how does MVCC use xmin and xmax row versions'), dl: top('how do I avoid a deadlock between two transactions'), hash: top('when does postgres pick a hash join') };
+  });
+  ok(tk.n.lesson >= 78 * 2 && tk.n.prob === 200 && tk.n.iq === nq, `Tony indexes the SQL lessons (${tk.n.lesson} passages), problems (${tk.n.prob}) and interview questions (${tk.n.iq})`);
+  ok(tk.mvcc.some(r => /sql:mvcc|sqi-mvcc/.test(r)), 'Tony finds the MVCC lesson for an MVCC question: ' + tk.mvcc.join(', '));
+  ok(tk.dl.some(r => /sql:deadlocks|sqi-deadlock/.test(r)), 'Tony finds deadlock material: ' + tk.dl.join(', '));
+  ok(tk.hash.some(r => /sql:hash-join|sqi-join-algorithms/.test(r)), 'Tony finds the hash join lesson: ' + tk.hash.join(', '));
+  await page.evaluate(() => window.LR_TONY_KB.open('track/sql:deadlocks:idea').go());
+  await page.waitForFunction(() => /\/sql\/learn\/deadlocks/.test(location.hash));
+  ok(true, 'a Tony source for an SQL lesson opens that lesson');
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(B + '/#/sql/interview'); await page.reload(); await page.waitForSelector('.sqi-q');
   await page.click('[data-sqiopen="sqi-sharding"]'); await page.click('[data-sqishow="sqi-sharding"]');

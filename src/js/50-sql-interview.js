@@ -6,13 +6,24 @@
    follow-up. Learners think (or write) first, then reveal the answer, tick the points they covered and rate
    themselves. `see` links open the lesson or practice problem that shows the idea running on real PostgreSQL;
    questions with `code` and `ds` open that SQL in the Playground.
-   Storage: lr.sql.iq {id: {r, ticks, at}}.
+   Progress is shared with the SQL topic of the Interview section (32-interview.js, which lists these same questions):
+   lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, shown}}, both synced with the account.
    ===================================================================== */
 const sqi = { lvl:'all', area:'all', open:{} };
 const SQI_LV = ['Junior', 'Mid-level', 'Senior'];
 const SQI_RATES = [['good', 'I had it'], ['part', 'Partly'], ['miss', 'Missed it']];
-function sqiState(){ try{ return JSON.parse(store.get('lr.sql.iq') || '{}'); }catch(e){ return {}; } }
-function sqiSave(id, patch){ const s = sqiState(); s[id] = Object.assign(s[id] || {}, patch, {at:Date.now()}); store.set('lr.sql.iq', JSON.stringify(s)); }
+function sqiState(){
+  const R = iqJ(IQ_RATE), A = iqJ(IQ_ANS), out = {};
+  SQL_INTERVIEW.forEach(q=>{ if(R[q.id] || A[q.id]) out[q.id] = Object.assign({}, A[q.id], R[q.id] ? {r:R[q.id].r} : {}); });
+  return out;
+}
+function sqiSave(id, patch){
+  if(patch.r) iqSet(IQ_RATE, id, ()=> ({r:patch.r, at:Date.now()}));
+  const rest = Object.assign({}, patch); delete rest.r;
+  if(Object.keys(rest).length) iqSet(IQ_ANS, id, cur=> Object.assign({}, cur, rest));
+}
+/* open a question's example SQL in the Playground, on its dataset */
+function sqlTryCode(ds, code){ sq.ds = ds; store.set('lr.sql.ds', ds); store.set('lr.sql.ed.' + ds, code.trim() + '\n'); sqGo('play'); }
 function sqiSee(ref){
   const [kind, id] = ref.split('/');
   if(kind==='sql' && SQL_CONCEPTS[id]) return {t:SQL_CONCEPTS[id].title.split(':')[0], k:'Lesson', go:`data-sqlearn="${id}"`};
@@ -63,8 +74,7 @@ function sqlInterviewWire(box){
   box.querySelectorAll('[data-sqlearn]').forEach(b=> b.onclick = ()=> sqGo('learn', b.dataset.sqlearn));
   box.querySelectorAll('.sqi-see [data-sqp]').forEach(b=> b.onclick = ()=>{ sqlPracticeOpen(b.dataset.sqp); sqGo('practice'); });
   box.querySelectorAll('[data-sqitry]').forEach(b=> b.onclick = ()=>{
-    const q = SQL_INTERVIEW.find(x=> x.id===b.dataset.sqitry); if(!q) return;
-    sq.ds = q.ds; store.set('lr.sql.ds', q.ds); store.set('lr.sql.ed.' + q.ds, q.code.trim() + '\n'); sqGo('play');
+    const q = SQL_INTERVIEW.find(x=> x.id===b.dataset.sqitry); if(q) sqlTryCode(q.ds, q.code);
   });
 }
 /* test hook: run a question's example SQL on its dataset (real PostgreSQL); returns the first error, if any */
