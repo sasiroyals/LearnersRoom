@@ -124,20 +124,27 @@ function bsTrace(a, target){
   return F;
 }
 function bsRender(){
-  const f = hb.frames[hb.k], a = hb.a, root = $('#h-bs'); if(!root || !f) return;
+  const f = hb.frames[hb.k], a = hb.a, box = $('#h-bs'); if(!box || !f) return;
+  /* the demo redraws above the shared step bar, which stays put */
+  if(!box.querySelector('.bs-main')){ box.innerHTML = '<div class="bs-main"></div><div class="bs-ctl"></div>';
+    hb.bar = lrSteps(box.querySelector('.bs-ctl'), {
+      back(){ bsPause(); hb.k = Math.max(0, hb.k-1); bsRender(); },
+      next(){ bsPause(); hb.k = Math.min(hb.frames.length-1, hb.k+1); bsRender(); },
+      restart(){ bsPause(); hb.k = 0; bsRender(); },
+      play(){ if(hb.play) bsPause(); else { if(hb.k >= hb.frames.length-1) hb.k = 0; hb.play = setInterval(()=>{ if(mode!=='home' || hb.k >= hb.frames.length-1){ bsPause(); bsRender(); return; } hb.k++; bsRender(); }, 900); } bsRender(); },
+      jump(k){ bsPause(); hb.k = k - 1; bsRender(); }
+    }); }
+  const root = box.querySelector('.bs-main');
   const cells = a.map((v, i)=>{
     const out = i < f.lo || i > f.hi, cls = [out ? 'out' : '', i===f.mid ? 'mid' : '', f.found===i ? 'hit' : ''].join(' ');
     return `<button type="button" class="bs-c ${cls}" data-v="${v}" aria-label="Search for ${v}"><span class="bs-v">${v}</span><span class="bs-i">${i}</span></button>`; }).join('');
   const ptr = (name, i)=> i==null || i < 0 || i >= a.length ? '' : `<span class="bs-ptr p-${name}" style="--i:${i}">${name}</span>`;
-  root.innerHTML = `<div class="bs-top"><label class="bs-target">Find <input type="number" id="bs-t" value="${hb.target}" aria-label="Number to find"></label><span class="bs-hint">or click a number</span><span class="bs-step">Step ${hb.k+1} of ${hb.frames.length}</span></div>
+  root.innerHTML = `<div class="bs-top"><label class="bs-target">Find <input type="number" id="bs-t" value="${hb.target}" aria-label="Number to find"></label><span class="bs-hint">or click a number</span></div>
     <div class="bs-arr" style="--n:${a.length}">${cells}<div class="bs-ptrs">${ptr('lo', f.lo)}${ptr('mid', f.mid)}${ptr('hi', f.hi)}</div></div>
     <div class="bs-body"><pre class="bs-code">${BS_CODE.map((l, i)=>`<span class="${i===f.line?'on':''}">${esc(l)}</span>`).join('')}</pre>
       <dl class="bs-vars"><div><dt>lo</dt><dd>${f.lo}</dd></div><div><dt>hi</dt><dd>${f.hi}</dd></div><div><dt>mid</dt><dd>${f.mid==null?'–':f.mid}</dd></div><div><dt>a[mid]</dt><dd>${f.mid==null?'–':a[f.mid]}</dd></div></dl></div>
-    <p class="bs-note" aria-live="polite">${esc(f.note)}</p>
-    <div class="bs-ctl"><button type="button" class="btn" id="bs-back" ${hb.k?'':'disabled'}>Back</button><button type="button" class="btn" id="bs-play">${hb.play ? 'Pause' : 'Play'}</button><button type="button" class="btn-ink" id="bs-next" ${hb.k < hb.frames.length-1 ? '' : 'disabled'}>Step</button></div>`;
-  $('#bs-back').onclick = ()=>{ bsPause(); hb.k = Math.max(0, hb.k-1); bsRender(); };
-  $('#bs-next').onclick = ()=>{ bsPause(); hb.k = Math.min(hb.frames.length-1, hb.k+1); bsRender(); };
-  $('#bs-play').onclick = ()=>{ if(hb.play) bsPause(); else { if(hb.k >= hb.frames.length-1) hb.k = 0; hb.play = setInterval(()=>{ if(mode!=='home' || hb.k >= hb.frames.length-1){ bsPause(); return; } hb.k++; bsRender(); }, 900); } bsRender(); };
+    <p class="bs-note" aria-live="polite">${esc(f.note)}</p>`;
+  hb.bar.sync({k:hb.k + 1, n:hb.frames.length, playing:!!hb.play});
   const t = $('#bs-t'); t.onchange = ()=>{ const v = parseInt(t.value, 10); if(!isNaN(v)) bsSet(v); };
   root.querySelectorAll('.bs-c').forEach(b=> b.onclick = ()=> bsSet(+b.dataset.v));
 }

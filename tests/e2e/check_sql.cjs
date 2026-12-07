@@ -51,12 +51,12 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   for (const id of expected.filter(x => !only || only.includes(x))) {
     await page.evaluate(i => { location.hash = '#/sql/learn/' + i; }, id);
     const t0 = Date.now();
-    await page.waitForFunction(() => { const c = document.querySelector('#sq-player .al-count'); const e = document.querySelector('#sq-player .ds-err'); return (c && /\d+ \/ \d+/.test(c.textContent)) || (e && !e.hidden); }, null, { timeout: 60000 }).catch(() => {});
-    const st = await page.evaluate(() => ({ err: (() => { const e = document.querySelector('#sq-player .ds-err'); return e && !e.hidden ? e.textContent : ''; })(), count: (document.querySelector('#sq-player .al-count') || {}).textContent || '' }));
+    await page.waitForFunction(() => { const c = document.querySelector('#sq-player .lr-steps'); const e = document.querySelector('#sq-player .ds-err'); return (c && +c.dataset.n > 0) || (e && !e.hidden); }, null, { timeout: 60000 }).catch(() => {});
+    const st = await page.evaluate(() => ({ err: (() => { const e = document.querySelector('#sq-player .ds-err'); return e && !e.hidden ? e.textContent : ''; })(), count: ((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#sq-player .lr-steps'))) }));
     const n = +(st.count.split('/')[1] || 0);
     ok(!st.err && n >= 3, `${id}: ${n} steps built from real PostgreSQL in ${Date.now() - t0} ms${st.err ? ' — ' + st.err : ''}`);
     if (!n) continue;
-    await page.evaluate(() => document.querySelector('#sq-player [data-a="last"]').click());
+    await page.evaluate(() => document.querySelector('#sq-player .lr-seg').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
     await page.waitForTimeout(150);
     const watched = await page.evaluate(i => JSON.parse(localStorage.getItem('lr.sql.p.' + i) || '{}').watched === 1, id);
     ok(watched, `${id}: reaching the last step marks it watched`);
@@ -75,13 +75,13 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 
   // 3
   await page.evaluate(() => { localStorage.removeItem('lr.sql.q.where'); location.hash = '#/sql/learn/where'; });
-  await page.waitForFunction(() => /\d+ \/ \d+/.test((document.querySelector('#sq-player .al-count') || {}).textContent || ''), null, { timeout: 60000 });
-  const before = await page.textContent('#sq-player .al-count');
+  await page.waitForFunction(() => /\d+ \/ \d+/.test(((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#sq-player .lr-steps')))), null, { timeout: 60000 });
+  const before = await page.evaluate(() => ((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#sq-player .lr-steps'))));
   await page.click('#sq-player [data-a="edit"]');
   await page.fill('#sq-player .sq-form textarea', "SELECT name, price FROM plants WHERE price < 10 ORDER BY price DESC LIMIT 2");
   await page.click('#sq-player .sq-form [type="submit"]');
-  await page.waitForFunction(b => (document.querySelector('#sq-player .al-count') || {}).textContent !== b, before, { timeout: 30000 });
-  await page.evaluate(() => document.querySelector('#sq-player [data-a="last"]').click());
+  await page.waitForFunction(b => ((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#sq-player .lr-steps'))) !== b, before, { timeout: 30000 });
+  await page.evaluate(() => document.querySelector('#sq-player .lr-seg').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
   const edited = await page.$$eval('#sq-player .sq-t.res .sq-t-r:not(.hd)', rs => rs.map(r => r.querySelector('span').textContent));
   ok(JSON.stringify(edited) === JSON.stringify(['Pothos', 'Lavender']), `an edited query rebuilds the simulation from the new run: ${JSON.stringify(edited)}`);
   await page.fill('#sq-player .sq-form textarea', "SELECT kind, count(*) FROM plants GROUP BY kind");
@@ -166,7 +166,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'the Playground has no sideways scroll on a phone');
   await page.evaluate(() => { location.hash = '#/sql/learn/foreign-keys'; });
-  await page.waitForFunction(() => /\d+ \/ \d+/.test((document.querySelector('#sq-player .al-count') || {}).textContent || ''), null, { timeout: 60000 });
+  await page.waitForFunction(() => /\d+ \/ \d+/.test(((e => e ? e.dataset.k + ' / ' + e.dataset.n : '')(document.querySelector('#sq-player .lr-steps')))), null, { timeout: 60000 });
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'a lesson has no sideways scroll on a phone');
 
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

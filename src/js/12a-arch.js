@@ -36,23 +36,20 @@ function arRender(){
     <div class="lr-stagecard sd-stagecard ar-card">
       <div class="ar-flows" role="tablist" aria-label="Flow to replay"><span class="ar-flows-h">Replay</span><button role="tab" data-arflow="-1" aria-selected="${ar.flow<0}">Every flow, end to end</button>${P.sim.map((s,j)=>`<button role="tab" data-arflow="${j}" aria-selected="${ar.flow===j}">${esc(s.title)}</button>`).join('')}</div>
       <div class="sd-canvas" id="ar-canvas"></div>
-      <div class="lr-ctl sd-ctl">
-        <div class="lr-prog"><span class="sd-prog-t" id="ar-prog-t"></span><span class="sd-prog" aria-hidden="true"><i id="ar-prog-i"></i></span></div>
-        <button type="button" class="btn lr-icon" id="ar-restart" title="Back to the start (R)" aria-label="Restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-        <button type="button" class="btn" id="ar-bk" title="Previous step (Left arrow)">Previous<span class="sd-wide"> step</span></button>
-        <button type="button" class="btn" id="ar-play" title="Replay every step">Play</button>
-        <button type="button" class="btn primary" id="ar-fw" title="Next step (Right arrow)">Start</button>
-      </div>
+      <div class="sd-ctl" id="ar-ctl"></div>
     </div>
     <div class="sd-cap" id="ar-cap" aria-live="polite"></div>
     <div class="ar-tabs-wrap"><div class="seg-tabs ar-tabs" role="tablist" aria-label="About the whole design">${AR_TABS.map(([k,t],i)=>`<button role="tab" data-artab="${i}" aria-selected="${i===ar.tab}">${t}</button>`).join('')}</div></div>
     <div class="ar-body" id="ar-body"></div>`;
   box.querySelectorAll('[data-arflow]').forEach(b=> b.onclick = ()=>{ arStop(); ar.flow = +b.dataset.arflow; ar.k = 0; box.querySelectorAll('[data-arflow]').forEach(x=> x.setAttribute('aria-selected', x===b)); arGo(0, false); if(AR_TABS[ar.tab][0]==='life') arTab(); });
   box.querySelectorAll('[data-artab]').forEach(b=> b.onclick = ()=>{ ar.tab = +b.dataset.artab; arTab(); });
-  $('#ar-fw').onclick = ()=>{ arStop(); arGo(ar.k+1, true); };
-  $('#ar-bk').onclick = ()=>{ arStop(); arGo(ar.k-1, false); };
-  $('#ar-restart').onclick = ()=>{ arStop(); arGo(0, false); };
-  $('#ar-play').onclick = ()=> ar.play ? arStop() : arPlay();
+  ar.bar = lrSteps($('#ar-ctl'), { id:'ar',
+    next(){ arStop(); arGo(ar.k+1, true); },
+    back(){ arStop(); arGo(ar.k-1, false); },
+    restart(){ arStop(); arGo(0, false); },
+    play(){ ar.play ? arStop() : arPlay(); },
+    jump(k){ arStop(); arGo(k, k===ar.k+1); }
+  });
   arGo(ar.k, false); arTab();
 }
 function arPlay(){
@@ -63,7 +60,11 @@ function arPlay(){
   ar.play = setInterval(()=>{ if(ar.k >= arSeq(sdProb()).length) return arStop(); arGo(ar.k+1, true); }, RM ? 2600 : 2400);
   arSyncPlay();
 }
-function arSyncPlay(){ const b = $('#ar-play'); if(b) b.textContent = ar.play ? 'Pause' : (ar.k && ar.k >= arSeq(sdProb()).length ? 'Replay' : 'Play'); }
+function arSyncPlay(){
+  if(!ar.bar || !ar.bar.el.isConnected) return;
+  const seq = arSeq(sdProb()), n = seq.length, flows = new Set(seq.map(x=>x[0])).size;
+  ar.bar.sync({k:ar.k, n, zero:true, playing:!!ar.play, total:`${n} steps${flows>1 ? ` in ${flows} flows` : ''}`});
+}
 
 function arGo(k, animate){
   const P = sdProb(), seq = arSeq(P), n = seq.length;
@@ -73,11 +74,6 @@ function arGo(k, animate){
   const cur = k ? seq[k-1] : null;
   arDraw(cur, animate && !RM);
   arCaption(P, seq, cur);
-  $('#ar-bk').disabled = k===0; $('#ar-restart').disabled = k===0; $('#ar-fw').disabled = k===n;
-  $('#ar-fw').innerHTML = k===0 ? 'Start' : 'Next<span class="sd-wide"> step</span>';
-  const flows = new Set(seq.map(x=>x[0])).size;
-  $('#ar-prog-t').innerHTML = k ? `Step <b>${k}</b> of ${n}` : `${n} steps${flows>1 ? ` in ${flows} flows` : ''}`;
-  $('#ar-prog-i').style.width = (n ? 100*k/n : 0) + '%';
   arSyncPlay();
   document.querySelectorAll('#ar-body [data-ark]').forEach(b=> b.closest('li').className = +b.dataset.ark < k ? 'done' : +b.dataset.ark===k ? 'on' : '');
 }

@@ -21,12 +21,10 @@ const nqDone = id => !!nqP(id).watched;
 const NQ_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Practice', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
 
 /* ---------- the simulation player ---------- */
-const NQ_SPEEDS = [.5, 1, 2, 4];
 function nqDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1300, Math.min(3600, 900 + n*24)); }
 function nqPlayer(host, simId, o={}){
   const S = NQ_SIMS[simId];
-  const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, speed: +(store.get('lr.nosql.speed') || 1) || 1, err:''};
-  if(!NQ_SPEEDS.includes(P.speed)) P.speed = 1;
+  const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, err:''};
   S.controls.forEach(c=> P.p[c.k] = c.def);
   Object.assign(P.p, o.p || {});
   const q = s => host.querySelector(s);
@@ -34,8 +32,8 @@ function nqPlayer(host, simId, o={}){
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; P.syncPlay(); };
   P.kill = ()=>{ P.stop(); P.alive = false; };
   P.start = ()=>{ if(!P.alive) return; if(P.i >= P.run.steps.length - 1) P.go(0, true); P.play = true; P.syncPlay(); P.tick(); };
-  P.tick = ()=>{ clearTimeout(P.timer); if(!P.play) return; P.timer = setTimeout(()=>{ if(!P.play || !P.alive) return; if(P.i < P.run.steps.length - 1){ P.go(P.i + 1); P.tick(); } else P.stop(); }, nqDwell(P.run.steps[P.i]) / P.speed); };
-  P.syncPlay = ()=>{ const b = q('[data-a="play"]'); if(b){ b.innerHTML = P.play ? DS_ICON.pause : DS_ICON.play; b.setAttribute('aria-label', P.play ? 'Pause' : 'Play'); } };
+  P.tick = ()=>{ clearTimeout(P.timer); if(!P.play) return; P.timer = setTimeout(()=>{ if(!P.play || !P.alive) return; if(P.i < P.run.steps.length - 1){ P.go(P.i + 1); P.tick(); } else P.stop(); }, nqDwell(P.run.steps[P.i])); };
+  P.syncPlay = ()=>{ if(P.bar && P.run) P.bar.sync({k:P.i + 1, n:P.run.steps.length, playing:P.play}); };
   /* change inputs and run again: the run restarts from the first step so the learner sees the whole story */
   P.set = (patch, keepStep)=>{ Object.assign(P.p, patch); const was = P.i; P.compute(); P.drawControls(); if(keepStep) P.go(Math.min(was, P.run.steps.length - 1), true); else { P.go(0, true); if(!dsReduce()) P.start(); } if(o.onSet) o.onSet(P); };
   P.go = (i, still)=>{
@@ -44,12 +42,10 @@ function nqPlayer(host, simId, o={}){
     const cv = q('.nq-canvas');
     let html = ''; try{ html = st.view==null ? `<p class="nq-err">${esc(P.err || 'Nothing to show.')}</p>` : S.draw(st.view, P.p); }catch(e){ html = `<p class="nq-err">${esc(e.message)}</p>`; }
     if(still || dsReduce()){ cv.innerHTML = html; } else dsMorph(cv, html, 560);
-    if(!still) nqPackets(cv, st.view && st.view.msgs, 900 / Math.max(1, P.speed*.8));
+    if(!still) nqPackets(cv, st.view && st.view.msgs, 900);
     q('.nq-what').innerHTML = st.note;
     const why = q('.nq-why'); why.hidden = !st.why; why.innerHTML = st.why ? `<b>Why</b>${st.why}` : '';
-    q('.al-count').textContent = `${P.i + 1} / ${steps.length}`;
-    const sc = q('.al-scrub'); sc.max = steps.length - 1; sc.value = P.i;
-    host.querySelector('.ds-ctl').classList.toggle('held', P.i >= steps.length - 1 && !P.play);
+    P.syncPlay();
     P.side(st);
     if(o.onStep) o.onStep(P, st);
     if(P.i===steps.length - 1 && o.onEnd) o.onEnd(P);
@@ -74,7 +70,8 @@ function nqPlayer(host, simId, o={}){
       if(c.type==='range') return `<label class="nq-c nq-cr"><span class="nq-cl">${esc(c.label)} <b class="tnum">${esc(c.fmt ? c.fmt(v) : v)}</b></span><input type="range" data-c="${c.k}" min="${c.min}" max="${c.max}" step="${c.step || 1}" value="${v}"></label>`;
       if(c.type==='select') return `<label class="nq-c"><span class="nq-cl">${esc(c.label)}</span><select data-c="${c.k}">${c.opts.map(([x, t])=> `<option value="${esc(x)}"${String(v)===String(x) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
       return `<label class="nq-c nq-ct"><span class="nq-cl">${esc(c.label)}</span><span class="nq-ti"><input type="text" data-c="${c.k}" value="${esc(v)}" spellcheck="false" autocomplete="off"><button type="button" class="btn sm" data-run="${c.k}">Run</button></span></label>`;
-    }).join('');
+    }).join('') + `<button type="button" class="btn sm nq-reset" data-reset>Reset the inputs</button>`;
+    box.querySelector('[data-reset]').onclick = ()=> P.act('reset');
     box.querySelectorAll('button[data-c]').forEach(b=> b.onclick = ()=>{ const c = S.controls.find(x=> x.k===b.dataset.c); const raw = b.dataset.v; P.set({[c.k]: typeof c.def==='number' ? +raw : raw}); });
     box.querySelectorAll('input[type="range"]').forEach(r=>{ r.oninput = ()=>{ const c = S.controls.find(x=> x.k===r.dataset.c); r.previousElementSibling.querySelector('b').textContent = c.fmt ? c.fmt(+r.value) : r.value; }; r.onchange = ()=> P.set({[r.dataset.c]: +r.value}); });
     box.querySelectorAll('select').forEach(s=> s.onchange = ()=> P.set({[s.dataset.c]: s.value}));
@@ -92,17 +89,7 @@ function nqPlayer(host, simId, o={}){
         ${S.controls.length ? `<div class="nq-ctls"${o.compact ? ' hidden' : ''}></div>` : ''}
         <div class="nq-canvas ds-canvas"></div>
         <div class="ds-say"><div aria-live="polite"><p class="ds-what nq-what"></p><p class="ds-why nq-why" hidden></p></div></div>
-        <div class="ds-ctl" role="group" aria-label="Playback">
-          <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-          <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-          <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-          <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-          <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-          <button type="button" class="al-b" data-a="reset" aria-label="Reset the inputs" title="Reset the inputs and play again">${DS_ICON.restart}</button>
-          <div class="ds-time"><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
-          <span class="al-count tnum"></span>
-          <div class="al-speed" role="radiogroup" aria-label="Speed">${NQ_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.5 ? '½' : x}×</button>`).join('')}</div>
-        </div>
+        <div class="ds-ctl"></div>
       </section>
       ${o.compact ? '' : `<aside class="ds-side nq-side" aria-label="Commands and execution">
         <section class="al-panel"><div class="al-ph"><span>Commands and replies</span></div><div class="nq-log" tabindex="0" aria-label="Commands so far"></div></section>
@@ -110,8 +97,7 @@ function nqPlayer(host, simId, o={}){
       </aside>`}</div>`;
     if(o.compact){ const side = document.createElement('div'); side.hidden = true; side.innerHTML = '<div class="nq-log"></div><dl class="nq-met"></dl><div class="nq-deep"></div>'; host.appendChild(side); }
     host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a, b));
-    host.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; store.set('lr.nosql.speed', String(P.speed)); host.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); if(P.play){ P.tick(); } });
-    const sc = q('.al-scrub'); sc.oninput = e=>{ P.stop(); P.go(+e.target.value, true); };
+    P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1, true); } });
     P.drawControls(); P.syncPlay(); P.go(P.i, true);
   };
   P.act = (a, b)=>{

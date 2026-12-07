@@ -103,15 +103,8 @@ function dsMorph(el, html, ms){
 /* ---------- the simulation player (lessons and the playground) ----------
    Playback never stops by itself: once Play is pressed the run goes to the end. Questions live in the lesson's
    "Test your understanding" part and are only asked when the learner opens one (see dsTryPredict).
-   Each step stays on screen long enough to read its caption, and the timeline under the stage marks what kind of
-   thing happens at every step, taken from the run's own events. */
-const DS_SPEEDS = [.25, .5, 1, 2, 4];
-/* the kind of a step, for the timeline: compare, move (write, swap, shift, copy, pointer change), hash, stack, done */
-const DS_KIND = {cmp:'c', upd:'c', read:'c', edge:'c', write:'m', swap:'m', shift:'m', copy:'m', flip:'m', dp:'m', add:'m', mul:'m', aux:'m',
-  look:'h', put:'h', hash:'h', hit:'h', call:'s', push:'s', pop:'s', depth:'s', visit:'v'};
-const DS_KIND_NAME = {c:'compare or read', m:'write or move', h:'hash', s:'call or stack', v:'visit', f:'answer'};
-function dsStepKind(st, last){ if(last) return 'f'; for(const e of st.ev){ if(DS_KIND[e]) return DS_KIND[e]; } return ''; }
-/* how long a step stays on screen at 1×: long enough to read what it says */
+   Each step stays on screen long enough to read its caption. The bar under the stage is the shared step player
+   (lrSteps in 00a-steps.js), the same one every module uses. */
 /* how long a step stays on screen while playing: long enough to read its sentence and watch its motion. A step
    where nothing in the picture changes (only the code line moves on) passes quickly, so the scene keeps moving. */
 function dsDwell(st, prev){
@@ -122,8 +115,7 @@ function dsDwell(st, prev){
 const dsCodeHidden = ()=> store.get('lr.dsa.code')==='hide';
 function dsPlayer(host, o){
   const A = alFind(o.sim), L = o.lesson || null;
-  const P = { A, L, raw:{}, I:null, run:null, i:0, play:false, speed:o.speed || +(store.get('lr.dsa.speed') || 1) || 1, timer:0, err:'', host, o, lang:ds.lang, alive:true };
-  if(!DS_SPEEDS.includes(P.speed)) P.speed = 1;
+  const P = { A, L, raw:{}, I:null, run:null, i:0, play:false, speed:o.speed || 1, timer:0, err:'', host, o, lang:ds.lang, alive:true };
   const saved = (()=>{ try{ return JSON.parse(store.get('lr.algo.' + A.id) || 'null'); }catch(e){ return null; } })();
   P.load = raw=>{ const R = alParse(A, raw || {}); if(R.err) return R.err; P.raw = raw || {}; P.I = R.I; P.run = alTrace(A, R.I); P.i = 0; return ''; };
   if(P.load(o.raw || (saved && saved.raw))) P.load({});
@@ -140,19 +132,8 @@ function dsPlayer(host, o){
           ${compact ? '' : `<button type="button" class="ds-tb" data-a="edit" aria-expanded="false">${DS_ICON.edit}<span>Your input</span></button><button type="button" class="ds-tb" data-a="rand" title="Random input">${DS_ICON.dice}<span>Random</span></button>${o.onFocus ? `<button type="button" class="ds-tb" data-a="focus" aria-pressed="${!!o.focused}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>` : ''}<button type="button" class="ds-tb" data-a="code" aria-pressed="${!hideCode}" title="Show or hide the code panel (C)">${DS_ICON.code}<span>Code</span></button><button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button>`}</div>
         ${compact ? '' : `<form class="al-form ds-form" hidden>${fields}<div class="al-fbtn"><button type="submit" class="btn-ink sm">Run</button><button type="button" class="btn sm" data-a="example">Example</button></div></form><p class="al-err ds-err" role="alert" hidden></p>`}
         <div class="al-canvas ds-canvas"></div>
-        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p><p class="ds-ev" aria-label="Operations in this step"></p></div>${compact ? '' : '<button type="button" class="btn-ink ds-next" data-a="next"></button>'}</div>
-        <div class="ds-ctl" role="group" aria-label="Playback">
-          <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-          <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-          <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-          <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-          <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-          ${compact ? '' : `<button type="button" class="al-b" data-a="restart" aria-label="Restart" title="Play again from the start">${DS_ICON.restart}</button>`}
-          <div class="ds-time"><div class="ds-ticks" aria-hidden="true"></div><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
-          <span class="al-count tnum"></span>
-          ${compact ? '' : `<div class="al-speed" role="radiogroup" aria-label="Speed">${DS_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.25 ? '¼' : x===.5 ? '½' : x}×</button>`).join('')}</div>`}
-        </div>
-        ${compact ? '' : `<p class="ds-legend" aria-hidden="true">${['c', 'm', 'h', 's', 'v', 'f'].filter(k=> P.run.steps.some((s, j)=> dsStepKind(s, j===P.run.steps.length - 1)===k)).map(k=> `<span><i class="k-${k}"></i>${DS_KIND_NAME[k]}</span>`).join('')}</p>`}
+        <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p><p class="ds-ev" aria-label="Operations in this step"></p></div></div>
+        <div class="ds-ctl"></div>
       </section>
       ${compact ? `<p class="ds-mini-c"><span>${esc(AL_OPS[A.opk])}</span> <b class="tnum" data-c="${A.opk}">0</b></p>` : `<aside class="ds-side" aria-label="Code and execution">
         <section class="al-panel ds-codep" aria-label="Code"><div class="ds-ltabs" role="tablist" aria-label="Language">${DS_LANGS.map(([k, t])=> `<button type="button" role="tab" data-lang="${k}" aria-selected="${P.lang===k}">${t}</button>`).join('')}<span class="spacer"></span>${P.lang==='py' && !o.noEditor ? `<button type="button" class="link-btn inline ds-run" data-a="editor">Run it</button>` : ''}<button type="button" class="ds-x" data-a="code" aria-label="Hide the code panel" title="Hide the code panel (C)">${DS_ICON.close}</button></div><pre class="al-code ds-code"></pre></section>
@@ -163,16 +144,11 @@ function dsPlayer(host, o){
       </aside>`}
     </div>`;
     host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
-    host.querySelectorAll('[data-sp]').forEach(b=> b.onclick = ()=>{ P.speed = +b.dataset.sp; if(!o.compact) store.set('lr.dsa.speed', String(P.speed)); host.querySelectorAll('[data-sp]').forEach(x=> x.setAttribute('aria-checked', x===b)); if(P.play){ P.stop(); P.start(); } });
     host.querySelectorAll('[data-lang]').forEach(b=> b.onclick = ()=>{ P.lang = ds.lang = b.dataset.lang; store.set('lr.dsa.lang', ds.lang); const was = P.play; P.stop(); P.render(); if(was) P.start(); });
-    const sc = q('.al-scrub'); sc.oninput = e=>{ P.stop(); P.go(+e.target.value, true); };
+    P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1, true); } });
     const f = q('.ds-form'); if(f) f.onsubmit = e=>{ e.preventDefault(); P.apply(); };
-    P.ticks(); P.code(); P.go(P.i, true);
+    P.code(); P.go(P.i, true);
   };
-  /* the timeline: one mark per step (grouped when there are many), coloured by what happens in it */
-  P.ticks = ()=>{ const el = q('.ds-ticks'); if(!el) return; const S = P.run.steps, n = S.length, b = Math.max(1, Math.ceil(n/240)), out = [];
-    for(let j = 0; j < n; j += b){ let k = ''; for(let t = j; t < Math.min(n, j + b); t++){ const x = dsStepKind(S[t], t===n - 1); if(x && (!k || x==='f' || (k==='c' && x!=='c'))) k = x; } out.push(`<i class="k-${k || 'n'}"></i>`); }
-    el.innerHTML = out.join(''); };
   P.code = ()=>{ const pre = q('.ds-code'); if(!pre) return;
     pre.innerHTML = dsCodeLines(A, P.I, P.lang).map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, P.lang) || ' '}</span></div>`).join(''); };
   P.apply = ()=>{ const raw = {}; host.querySelectorAll('.ds-form input').forEach(x=> raw[x.name] = x.value);
@@ -229,20 +205,11 @@ function dsPlayer(host, o){
       vv.innerHTML = ks.length ? ks.map(k=> `<div class="${prev && JSON.stringify(pv[k])!==JSON.stringify(st.vars[k]) ? 'chg' : ''}"><dt>${esc(k)}</dt><dd>${esc(String(st.vars[k]))}</dd></div>`).join('') : '<p class="al-none-v">No variables yet.</p>'; }
     host.querySelectorAll('[data-c]').forEach(d=>{ const k = d.dataset.c, v = st.c[k] || 0, was = prev ? prev.c[k] || 0 : 0, before = d.textContent; d.textContent = v.toLocaleString('en-US'); const row = d.closest('[data-ck]'); if(row) row.classList.toggle('chg', v!==was);
       if(d.closest('.ds-chip') && before!==d.textContent && before!=='' && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
-    const nb = q('.ds-next');
-    if(nb){ const nx = S[P.i + 1], ln = nx && dsTagLine(A, P.lang, nx.tag), code = ln ? dsCodeLines(A, P.I, P.lang)[ln - 1].trim() : '';
-      nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : `<span>Next${code ? ':' : ' step'}</span>${code ? `<code>${esc(code.length > 46 ? code.slice(0, 44) + '…' : code)}</code>` : ''}${DS_ICON.next}`;
-      nb.title = last ? 'Back to the first step' : 'Run the next line (→)'; }
-    const sc = q('.al-scrub'); sc.max = S.length - 1; sc.value = P.i;
-    const tk = q('.ds-ticks'); if(tk) tk.style.setProperty('--at', (S.length > 1 ? P.i/(S.length - 1) : 1).toFixed(4));
-    q('.al-count').textContent = `${P.i + 1} / ${S.length}`;
-    q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
-    q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
     if(o.onStep) o.onStep(P, st);
     if(last && o.onEnd) o.onEnd(P);
     P.sync();
   };
-  P.sync = ()=>{ const b = q('[data-a="play"]'); if(!b) return; b.innerHTML = P.play ? DS_ICON.pause : DS_ICON.play; b.setAttribute('aria-label', P.play ? 'Pause' : 'Play'); };
+  P.sync = ()=>{ if(P.bar && P.run) P.bar.sync({k:P.i + 1, n:P.run.steps.length, playing:P.play}); };
   P.start = ()=>{
     if(P.i >= P.run.steps.length - 1) P.go(0, true);
     P.play = true; P.sync();
