@@ -87,6 +87,27 @@ function sqStmtCard(sql, st){
 /* the order PostgreSQL works through a SELECT, which is not the order it is written in */
 const SQ_ORDER = [['from', 'FROM'], ['where', 'WHERE'], ['group', 'GROUP BY'], ['having', 'HAVING'], ['select', 'SELECT'], ['distinct', 'DISTINCT'], ['order', 'ORDER BY'], ['limit', 'LIMIT']];
 
+/* the playback controls, kept in one place so every lesson can move to the site's shared step player at once */
+function sqCtlHtml(P){
+  return `<div class="ds-ctl" role="group" aria-label="Playback">
+          <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
+          <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
+          <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
+          <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
+          <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
+          <button type="button" class="al-b" data-a="restart" aria-label="Restart" title="Play again from the start">${DS_ICON.restart}</button>
+          <div class="ds-time"><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
+          <span class="al-count tnum"></span>
+          <div class="al-speed" role="radiogroup" aria-label="Speed">${DS_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.25 ? '¼' : x===.5 ? '½' : x}×</button>`).join('')}</div>
+        </div>`;
+}
+function sqCtlSync(P, q, S, last){
+    const nb = q('.ds-next'); nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : `<span>Next${S[P.i + 1].label ? ': ' : ' step'}</span>${S[P.i + 1].label ? `<code>${esc(S[P.i + 1].label)}</code>` : ''}${DS_ICON.next}`;
+    const sc = q('.al-scrub'); sc.max = S.length - 1; sc.value = P.i;
+    q('.al-count').textContent = `${P.i + 1} / ${S.length}`;
+    q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
+    q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
+}
 /* ---------- the player ---------- */
 function sqPlayer(host, C){
   const P = { C, sql:store.get('lr.sql.q.' + C.id) || C.sql, run:null, i:0, play:false, speed:+(store.get('lr.dsa.speed') || 1) || 1, timer:0, alive:true, busy:false, err:'' };
@@ -108,17 +129,7 @@ function sqPlayer(host, C){
         <p class="al-err ds-err" role="alert" hidden></p>
         <div class="al-canvas ds-canvas sq-canvas"><p class="sq-boot"><i class="sq-spin" aria-hidden="true"></i>${model ? 'Preparing the model…' : 'Starting PostgreSQL in your browser…'}</p></div>
         <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-why" hidden></p></div><button type="button" class="btn-ink ds-next" data-a="next"></button></div>
-        <div class="ds-ctl" role="group" aria-label="Playback">
-          <button type="button" class="al-b" data-a="first" aria-label="First step" title="First step (Home)">${DS_ICON.first}</button>
-          <button type="button" class="al-b" data-a="back" aria-label="Step back" title="Step back (←)">${DS_ICON.prev}</button>
-          <button type="button" class="al-b al-play" data-a="play" aria-label="Play" title="Play or pause (Space)"></button>
-          <button type="button" class="al-b" data-a="fwd" aria-label="Step forward" title="Step forward (→)">${DS_ICON.next}</button>
-          <button type="button" class="al-b" data-a="last" aria-label="Last step" title="Last step (End)">${DS_ICON.last}</button>
-          <button type="button" class="al-b" data-a="restart" aria-label="Restart" title="Play again from the start">${DS_ICON.restart}</button>
-          <div class="ds-time"><input type="range" class="al-scrub" min="0" value="0" aria-label="Jump to step"></div>
-          <span class="al-count tnum"></span>
-          <div class="al-speed" role="radiogroup" aria-label="Speed">${DS_SPEEDS.map(x=> `<button type="button" role="radio" data-sp="${x}" aria-checked="${P.speed===x}">${x===.25 ? '¼' : x===.5 ? '½' : x}×</button>`).join('')}</div>
-        </div>
+        ${sqCtlHtml(P)}
       </section>
       <aside class="ds-side" aria-label="SQL and what the database did">
         <section class="al-panel ds-codep" aria-label="SQL"><div class="ds-ltabs"><span class="sq-pt-h">The SQL</span><span class="spacer"></span><button type="button" class="ds-x" data-a="code" aria-label="Hide the SQL panel" title="Hide the SQL panel (C)">${DS_ICON.close}</button></div><pre class="al-code ds-code sq-code"></pre></section>
@@ -162,11 +173,7 @@ function sqPlayer(host, C){
       d.textContent = typeof v==='number' ? v.toLocaleString('en-US') : v; const row = d.closest('[data-ck]'); if(row) row.classList.toggle('chg', v!==was);
       if(before!==d.textContent && before!=='' && !dsReduce()) d.animate([{transform:'translateY(-5px)', color:'var(--ref)'}, {transform:'none'}], {duration:340, easing:DS_EASE}); });
     q('.sq-side-x').innerHTML = st.side || P.run.side || '';
-    const nb = q('.ds-next'); nb.innerHTML = last ? `${DS_ICON.first}<span>Watch it again</span>` : `<span>Next${S[P.i + 1].label ? ': ' : ' step'}</span>${S[P.i + 1].label ? `<code>${esc(S[P.i + 1].label)}</code>` : ''}${DS_ICON.next}`;
-    const sc = q('.al-scrub'); sc.max = S.length - 1; sc.value = P.i;
-    q('.al-count').textContent = `${P.i + 1} / ${S.length}`;
-    q('[data-a="first"]').disabled = q('[data-a="back"]').disabled = P.i===0;
-    q('[data-a="fwd"]').disabled = q('[data-a="last"]').disabled = last;
+    sqCtlSync(P, q, S, last);
     const now = $('#sq-now'); if(now) now.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${S.length}</span></p><p class="ds-now-w">${st.note}</p>`;
     if(last && !sqDone(C.id)) sqSave(C.id, p=>{ p.watched = 1; });
     P.sync();

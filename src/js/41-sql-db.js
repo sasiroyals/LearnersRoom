@@ -95,7 +95,7 @@ function sqlLab(setup, fn){
   const job = sqlEng.labQ.then(async()=>{
     const db = await sqlLabDb();
     if(db.isInTransaction && db.isInTransaction()) await db.exec('ROLLBACK');
-    await db.exec(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
+    await db.exec(`DISCARD TEMP; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
     for(const s of SQL_DATASETS) await db.exec(`DROP SCHEMA IF EXISTS ${s.id} CASCADE`);
     if(setup) await db.exec(setup);
     return fn(db);
