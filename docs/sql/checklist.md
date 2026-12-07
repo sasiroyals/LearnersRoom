@@ -111,7 +111,40 @@ What the automatic checks mean (all run by `tests/e2e/check_sql.cjs` in Chromium
 
 ## Practice problems
 
-0 written (target 100: 30 Easy, 40 Medium, 30 Hard).
+30 written (target 100: 30 Easy, 40 Medium, 30 Hard).
+
+| Id | Title | Level | Dataset | Solutions checked | Review |
+| --- | --- | --- | --- | --- | --- |
+| `e01-pune-customers` | Customers in Pune | easy | shop | 1 | pending |
+| `e02-out-of-stock` | Empty shelves | easy | shop | 1 | pending |
+| `e03-five-priciest` | The five most expensive products | easy | shop | 1 | pending |
+| `e04-no-city` | Customers with no city | easy | shop | 1 | pending |
+| `e05-distinct-cities` | Cities we ship to | easy | shop | 1 | pending |
+| `e06-count-orders-by-status` | Orders per status | easy | shop | 1 | pending |
+| `e07-joined-2024` | Who joined in 2024 | easy | shop | 1 | pending |
+| `e08-product-categories` | Products and their category | easy | shop | 1 | pending |
+| `e09-big-transfers` | Large transfers | easy | bank | 1 | pending |
+| `e10-savings-accounts` | Open savings accounts | easy | bank | 1 | pending |
+| `e11-total-deposits` | Cash paid in | easy | bank | 1 | pending |
+| `e12-clients-per-branch` | Clients per branch | easy | bank | 1 | pending |
+| `e13-rent-memos` | Rent payments | easy | bank | 1 | pending |
+| `e14-overdrawn` | Below zero | easy | bank | 1 | pending |
+| `e15-engineers` | The Engineering department | easy | staff | 1 | pending |
+| `e16-no-bonus` | No bonus | easy | staff | 1 | pending |
+| `e17-average-salary` | Average salary per department | easy | staff | 1 | pending |
+| `e18-open-projects` | Projects still running | easy | staff | 1 | pending |
+| `e19-hired-recently` | Newest hires | easy | staff | 1 | pending |
+| `e20-allergic` | Penicillin allergy | easy | clinic | 1 | pending |
+| `e21-no-shows` | Missed appointments | easy | clinic | 1 | pending |
+| `e22-doctor-specialties` | Specialties on offer | easy | clinic | 1 | pending |
+| `e23-long-visits` | Hour-long appointments | easy | clinic | 1 | pending |
+| `e24-low-stock-items` | Light items | easy | warehouse | 1 | pending |
+| `e25-supplier-countries` | Suppliers by lead time | easy | warehouse | 1 | pending |
+| `e26-received-count` | Deliveries received | easy | warehouse | 1 | pending |
+| `e27-verified-users` | Verified accounts | easy | social | 1 | pending |
+| `e28-replies` | Replies | easy | social | 1 | pending |
+| `e29-posts-per-tag` | Posts per tag | easy | social | 1 | pending |
+| `e30-handles-with-o` | Handles that start with a letter | easy | social | 1 | pending |
 
 ## Interview questions
 

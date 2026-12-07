@@ -83,3 +83,32 @@ def test_dataset_tables_match_sql(d):
 def test_checklist_is_current():
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "sql_checklist.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr or r.stdout
+
+
+PROBLEMS = [p for f in sorted((SQL / "problems").glob("*.toml")) for p in load(f)["problem"]]
+P_REQUIRED = ["id", "level", "title", "dataset", "tables", "topics", "prompt", "solution", "hints", "explain"]
+
+
+def test_problem_ids_unique():
+    ids = [p["id"] for p in PROBLEMS]
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize("p", PROBLEMS, ids=lambda p: p["id"])
+def test_problem_shape(p):
+    for k in P_REQUIRED:
+        assert p.get(k), f"{p['id']} has no {k}"
+    assert p["level"] in ("easy", "medium", "hard")
+    ds = next((d for d in DATASETS if d["id"] == p["dataset"]), None)
+    assert ds, f"{p['id']}: unknown dataset {p['dataset']}"
+    for t in p["tables"]:
+        assert t in ds["tables"], f"{p['id']}: {t} is not a table of {p['dataset']}"
+    for t in p["topics"]:
+        assert t in BY, f"{p['id']}: topic {t} is not a concept id"
+    if p.get("ordered"):
+        assert re.search(r"\border\s+by\b", p["solution"], re.I), f"{p['id']} is ordered but its solution has no ORDER BY"
+
+
+def test_every_dataset_has_a_tweak():
+    for d in DATASETS:
+        assert d.get("tweak", "").strip(), f"{d['id']} has no tweak (the changed copy problems are judged on)"

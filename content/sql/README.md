@@ -70,6 +70,33 @@ written from the new run instead, so they can never describe something that didn
 
 VACUUM can't run inside a lesson's `setup` (the setup runs as one transaction); put it in a variant's `pre`.
 
+## Practice problems
+
+`problems/*.toml`, one `[[problem]]` each:
+
+```toml
+[[problem]]
+id = "e01-pune-customers"    # stable: progress is stored by id
+level = "easy"               # easy | medium | hard
+title = "Customers in Pune"
+dataset = "shop"             # which practice database it runs on
+tables = ["customers"]       # shown as buttons that preview the table
+topics = ["select", "where"] # concept ids, linked as "Lessons that help"
+prompt = "…"                 # the task; paragraphs split by a blank line
+ordered = true               # optional: row order must match
+solution = "SELECT …"        # the reference answer
+hints = ["…", "…"]           # revealed one at a time
+explain = "…"                # shown with the solution
+setup = "…"                  # optional SQL run after the dataset
+check = "SELECT …"           # optional: for problems that change data, the query whose result is compared
+tweak = "…"                  # optional: replaces the dataset's own `tweak` for the second check
+```
+
+An answer is judged on real PostgreSQL next to `solution`, twice: on the dataset and on its changed copy (the
+dataset's `tweak` in `datasets.toml`). Both runs must return the same rows (column count and values; names may
+differ). `tests/e2e/check_sql_problems.cjs` checks every solution passes, a wrong answer fails, and that the changed
+copy changes the answer for at least 85% of problems.
+
 ## Checks
 
 - `tests/test_sql.py`: the files' shape, curriculum and dataset consistency, and that `docs/sql/checklist.md` is current.
