@@ -36884,7 +36884,8 @@ function sqlLab(setup, fn){
     const db = await sqlLabDb();
     if(db.isInTransaction && db.isInTransaction()) await db.exec('ROLLBACK');
     await db.exec(`DISCARD TEMP; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
-    for(const s of SQL_DATASETS) await db.exec(`DROP SCHEMA IF EXISTS ${s.id} CASCADE`);
+    /* every schema a lesson made (datasets, CREATE SCHEMA lessons, the server-model schemas) goes too */
+    await db.exec(`DO $$ DECLARE s text; BEGIN FOR s IN SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public') LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP; END $$;`);
     if(setup) await db.exec(setup);
     return fn(db);
   });
