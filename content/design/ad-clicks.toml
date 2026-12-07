@@ -1,6 +1,5 @@
 id = "ad-clicks"
-title = "Ad click aggregator"
-like = ""
+title = "Ad click counting"
 level = "Hard"
 focus = "Stream processing, deduplication, reconciliation"
 analogy = "Think of a coupon desk at a shopping centre. You hand over a coupon, the clerk drops a copy in a tray and points you to the shop straight away. Behind the desk, someone tallies the tray every minute for the shops' live dashboards, and at night an accountant recounts every coupon to make sure nobody was over-charged."
@@ -129,6 +128,21 @@ step = [
   {from="raw", to="recon", msg="yesterday's clicks", talk="Here is all of yesterday.", say="Each night, a batch job reads all of yesterday's clicks."},
   {from="recon", to="recon", msg="dedupe + recount per ad-minute", talk="Removing duplicates and fraud, recounting everything.", say="It removes duplicates and fraud, and recounts every ad-minute from scratch.", ask={q="Why recount when the stream already counted?", options=["Money depends on it, and streams can drift slightly", "The stream does not count at all"], answer=0, why="Advertisers pay per click. A nightly recount from the raw archive makes the numbers exact."}, wait="for the hourly batch job"},
   {from="recon", to="olap", msg="fix 3 differing rows", talk="Three minutes were off. Fixing them.", say="Rows that differ from the streaming count are corrected, and the differences are logged so engineers can find the cause.", data={olap="3 rows corrected"}},
+]
+
+[[sim]]
+id = "outage"
+title = "The aggregator crashes"
+intro = "The stream aggregator that turns raw clicks into per-minute counts crashes during a busy hour. Users keep clicking ads. Are clicks lost, or counted twice when it restarts?"
+outro = "Clicks waited in the stream and the aggregator resumed from its last checkpoint, where its counts and its place in the stream were saved together. Every click was counted once; the dashboard was just a few minutes behind."
+data = {agg = "checkpoint at 10:41:00", olap = "up to 10:41"}
+step = [
+  {from="agg", to="agg", msg="crash", talk="…", say="The **stream aggregator** stops.", down=["agg"]},
+  {from="browser", to="click", msg="click ad 55", talk="Click!", say="Users keep clicking. The **click service** still records each click and redirects at once."},
+  {from="click", to="stream", msg="append click", talk="Another click.", say="Clicks pile up safely in the **click stream**.", data={olap = "up to 10:41 (falling behind)"}},
+  {from="stream", to="agg", msg="resume from 10:41:00 checkpoint", talk="Start again from your last checkpoint.", say="A new aggregator restores the counts saved in its last checkpoint and re-reads the stream from the position saved with them.", up=["agg"], ask={q="The crashed aggregator had counted some clicks after its checkpoint. Are they counted twice now?", options=["No: the counts and the stream position were saved together, so it restarts as if those clicks were never seen", "Yes", "They are lost"], answer=0, why="Saving state and position in one checkpoint is what lets stream processors count each event once after a crash."}},
+  {from="agg", to="olap", msg="minutes 10:41 … 10:52", talk="Catching up.", say="It works through the backlog and writes the missing minutes.", data={olap = "up to 10:52"}},
+  {from="dash", to="olap", msg="clicks today", talk="How many clicks today?", say="The advertiser's dashboard is correct again; the nightly reconcile job will confirm it against the archive."},
 ]
 
 # ---------- playground ----------
@@ -323,38 +337,15 @@ over = "A row database"
 why = "Dashboards sum many rows over one column; columnar storage reads only that column and compresses it well."
 
 [walk.say]
+lines = [
+  "The redirect must be fast and must not lose clicks; the counting can happen a moment later, but it has to be exactly right because advertisers pay for it.",
+  "The click service only appends to a stream and redirects. A stream processor counts per ad per minute, and a nightly batch job recounts from the raw archive to make the numbers exact.",
+]
 traps = [
     "Counting clicks in the redirect path, slowing every user down.",
     "Trusting the streaming count alone when money is involved.",
     "Letting the redirect URL come from the request (an open redirect).",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Fast redirect, fresh and accurate counts."
-line = "The redirect must be fast and must not lose clicks; the counting can happen a moment later, but it has to be exactly right because advertisers pay for it."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Click, Ad, minute counts. The redirect and the query endpoint."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Click service, stream, aggregator, analytics DB, archive, reconcile job."
-line = "The click service only appends to a stream and redirects. A stream processor counts per ad per minute, and a nightly batch job recounts from the raw archive to make the numbers exact."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Scaling the counts, exactly-once and fraud, hot ads."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency, freshness and accuracy."
 
 [[walk.say.follow]]
 q = "How would you detect click fraud?"
@@ -371,18 +362,6 @@ strong = "The click service appends to Kafka and redirects in a few milliseconds
 [[walk.say.strong]]
 weak = "We stop duplicates somehow."
 strong = "Each ad impression gets a signed ID. A second click on the same impression is dropped, and a forged ID fails the signature check."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Redirect, a queue of click events, an aggregator, and a query store."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Exactly-once counting with impression IDs, stream plus batch reconcile, minute buckets in a columnar store, and partitioning by ad."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers hot ads, late events and watermarks, fraud filtering, and how corrections reach advertisers and billing."
 
 [arch]
 solves = "The click service redirects the user immediately and writes the click to a **stream**; a stream aggregator counts clicks per ad per minute into the analytics DB, and a nightly job **reconciles** those counts against the raw archive. Fast redirects, fast dashboards, and exact numbers for billing."

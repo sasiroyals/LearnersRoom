@@ -1,6 +1,5 @@
 id = "distributed-cache"
 title = "Distributed cache"
-like = ""
 level = "Hard"
 focus = "Eviction, consistent hashing, replication"
 analogy = "Think of a row of lockers in a school corridor. Your name decides which locker you use, so you always know where to look without asking anyone. When a locker is full, the thing nobody has touched for longest is thrown out. If one locker breaks, only the people who used that locker move, and a spare key copy (a replica) means their stuff is not lost."
@@ -117,7 +116,7 @@ intro = "Node B's machine fails. Its keys must not all become misses at once, an
 outro = "Only node B's slice moved, and it moved to a replica that already had the data. With plain `hash mod N`, almost every key in the whole cluster would have moved."
 data = { r2 = "copy of B: user:42 …" }
 step = [
-  {from="config", to="app", msg="B is down; replica promoted", talk="Node B stopped answering. Its replica takes over B's range.", say="The cluster config notices missed heartbeats, promotes the replica, and tells every client."},
+  {from="config", to="app", msg="B is down; replica promoted", down=["n2"], talk="Node B stopped answering. Its replica takes over B's range.", say="The cluster config notices missed heartbeats, promotes the replica, and tells every client."},
   {from="app", to="app", msg="ring: B's range → replica", talk="Updating my ring. Only B's keys move.", say="With consistent hashing, only the failed node's range changes owner. Keys on A and C stay where they are.", ask={q="With 3 nodes, about how many keys change node when B fails?", options=["About one third (B's keys)", "Almost all of them"], answer=0, why="That is the point of consistent hashing. With `hash mod N`, changing N from 3 to 2 would move most keys and empty the cache."}},
   {from="app", to="r2", msg="GET user:42", talk="Replica, do you have user:42?", say="The app now asks the promoted replica."},
   {from="r2", to="app", msg="{name: Ada}", talk="Yes, I copied it from B.", say="Still a hit, because the replica had the data."},
@@ -305,30 +304,11 @@ over = "Exact LRU or random"
 why = "Sampling a few keys and evicting the oldest is nearly as good as exact LRU, with less memory and locking. Redis does exactly this."
 
 [walk.say]
+lines = [
+  "It is a cache, so speed and availability matter more than never losing a value; the database can always refill it.",
+  "Each node is a hash map plus a linked list for LRU. Keys are placed with consistent hashing so a node change moves only its own keys.",
+]
 traps = ["Using `hash mod N`.", "Evicting by scanning.", "Treating the cache as the source of truth."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "get, set, delete, TTL, LRU, and the scale."
-line = "It is a cache, so speed and availability matter more than never losing a value; the database can always refill it."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Entry, Node, Ring. Three operations."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Single-node structure first, then consistent hashing, then replicas."
-line = "Each node is a hash map plus a linked list for LRU. Keys are placed with consistent hashing so a node change moves only its own keys."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Placement, eviction, hot keys, failure handling."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and failure behaviour."
-
 [[walk.say.follow]]
 q = "How do clients find out the ring changed?"
 a = "They watch the cluster config service, which pushes membership changes. Until they hear, a node that no longer owns a key can redirect the client."
@@ -343,18 +323,6 @@ strong = "Plain modulo hashing would move about 94% of keys when going from 16 t
 [[walk.say.strong]]
 weak = "When a node dies we use another one."
 strong = "Each shard has an async replica. The config service (etcd) notices missed heartbeats, promotes the replica and bumps the ring version; clients get a `moved` reply and refresh."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Hash map with TTL and LRU, keys spread over nodes."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Consistent hashing with numbers, replicas and failover, LRU with O(1) operations, and client-side routing."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers hot keys, thundering herds on expiry, re-sharding without downtime, memory fragmentation, and multi-region caches."
 
 [arch]
 solves = "Each cache node is a hash map with an LRU list for eviction and TTLs for expiry; **consistent hashing** spreads keys across nodes, and replicas take over when a node dies. Gets and sets stay around a millisecond as the cluster grows."

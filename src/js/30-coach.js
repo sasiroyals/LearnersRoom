@@ -526,7 +526,7 @@ Flow: brief greeting, confirm the problem and clarify (the candidate may ask abo
   if(L.kind==='system'){
     const p = SD_PROBLEMS[L.ref], w = p.walk || {}, rq = w.req || {};
     return `## Interview: system design, ${L.mins} minutes
-Problem: Design ${p.title}${p.like ? ' (like ' + p.like + ')' : ''}. Level ${p.level}. Focus: ${p.focus}.
+Problem: Design ${p.title}. Level ${p.level}. Focus: ${p.focus}.
 What to say to start: "${p.summary}"
 For your eyes only. Answers to the clarifying questions a good candidate asks (give them only when asked):
 ${(rq.questions || []).map(q=> '- Q: ' + q.q + ' A: ' + q.a).join('\n')}

@@ -10,7 +10,7 @@ kind = "function"
 story = "average(nums) crashes on an empty list. Run it, read the traceback, and fix it so an empty list gives 0.0."
 hints = ["The traceback names ZeroDivisionError: len(nums) is 0.", "Check for an empty list first and return 0.0."]
 approach = "The traceback's last line tells you which error and which line, so you know exactly what to guard."
-gfg = "python zerodivisionerror"
+keywords = "python zerodivisionerror"
 starter = '''
 def average(nums):
     return sum(nums) / len(nums)
@@ -40,7 +40,7 @@ kind = "function"
 story = "Write to_int(text, default=0) that returns int(text), or default if the text is not a whole number."
 hints = ["int(\"abc\") raises ValueError.", "Put the int() call in try and return default in except ValueError."]
 approach = "try runs the risky line; except catches only the error you expect."
-gfg = "python try except"
+keywords = "python try except"
 starter = '''
 def to_int(text, default=0):
     # Write your code here
@@ -72,7 +72,7 @@ kind = "function"
 story = "Write divide(a, b, log) that returns a / b, or None if b is 0. Whatever happens, it must append \"done\" to the list log before it finishes."
 hints = ["A finally block runs whether or not there was an error, even after return.", "try: return a / b / except ZeroDivisionError: return None / finally: log.append(\"done\")"]
 approach = "finally is the place for clean-up that must always happen."
-gfg = "python finally keyword"
+keywords = "python finally keyword"
 starter = '''
 def divide(a, b, log):
     # Write your code here
@@ -111,7 +111,7 @@ kind = "function"
 story = "Write an exception class InsufficientFunds and a function withdraw(balance, amount) that returns the new balance, or raises InsufficientFunds when amount is more than balance."
 hints = ["class InsufficientFunds(Exception): pass", "raise InsufficientFunds() when the amount is too big."]
 approach = "A custom exception lets callers catch exactly this problem and nothing else."
-gfg = "python user defined exceptions"
+keywords = "python user defined exceptions"
 starter = '''
 # Write class InsufficientFunds here
 

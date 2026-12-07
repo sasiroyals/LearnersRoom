@@ -144,7 +144,9 @@ const path = require('path');
       if (!(await page.$$('#pl-goals li')).length) bad.push(`${id} playground: no goals`);
       await page.click('[data-mode="watch"]');
     }
-    for (let k = 0; k < 5; k++) {
+    const nSec = await page.$$eval('[data-sec]', b => b.length);
+    if (nSec !== (cat === "problems" ? 10 : 5)) bad.push(`${id}: expected ${cat === "problems" ? 10 : 5} steps, got ${nSec}`);
+    for (let k = 0; k < nSec; k++) {
       await page.click(`[data-sec="${k}"]`);
       while (await page.$('#sd-body [data-o]')) await page.click('#sd-body [data-o]');
       while (await page.$('#sd-body [data-qz]')) { await page.click('#sd-body [data-qz]'); quizzed++; }

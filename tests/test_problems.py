@@ -97,7 +97,7 @@ def test_ids_unique():
 @pytest.mark.parametrize("topic,p", PROBLEMS, ids=IDS)
 def test_problem(topic, p, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # file problems write real files under CPython
-    for key in ("id", "lesson", "title", "level", "kind", "story", "hints", "approach", "gfg", "starter", "solution", "tests"):
+    for key in ("id", "lesson", "title", "level", "kind", "story", "hints", "approach", "keywords", "starter", "solution", "tests"):
         assert p.get(key), f"missing {key}"
     assert p["level"] in {"Easy", "Medium", "Hard"}
     assert p["kind"] in {"output", "function"}

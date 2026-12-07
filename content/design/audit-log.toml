@@ -1,0 +1,417 @@
+id = "audit-log"
+title = "Tamper-evident audit log"
+level = "Medium"
+focus = "Append-only writes, hash chains, cheap long retention"
+analogy = "Think of a bound ledger with numbered pages, where every new line also copies a fingerprint of the line above it. Tear out a page or change one word, and every fingerprint after it stops matching. Once a day the last fingerprint is read out and written down somewhere you cannot reach, so not even the ledger's keeper can quietly rewrite history."
+summary = "Record who did what to which data (viewed a medical record, changed a salary, exported a customer list) across every service, keep it for seven years, and be able to prove to an auditor that nobody, including our own administrators, has changed or deleted a single entry."
+edge = [["apps", "ingest"], ["ingest", "stream"], ["stream", "writer"], ["writer", "hot"], ["writer", "archive"], ["writer", "witness"], ["auditor", "query"], ["query", "hot"], ["query", "archive"], ["query", "witness"]]
+
+[[node]]
+id = "apps"
+label = "Our services"
+kind = "service"
+tools = "Every service that touches sensitive data"
+x = 90
+y = 230
+note = "Each sends 'Dr Rao viewed patient 18's record at 09:14 from ward PC 7' through a small audit library."
+
+[[node]]
+id = "ingest"
+label = "Audit intake"
+kind = "service"
+tools = "Small HTTP or gRPC service"
+x = 260
+y = 230
+note = "Checks the record's shape and the caller's identity, and only answers 'saved' once the record is safely in the stream."
+
+[[node]]
+id = "stream"
+label = "Audit stream"
+kind = "stream"
+tools = "Kafka or Kinesis, replicated 3 times"
+x = 430
+y = 230
+note = "Holds records in order, per partition, until the chain writers have handled them."
+
+[[node]]
+id = "writer"
+label = "Chain writers"
+kind = "worker"
+tools = "One writer per partition"
+x = 610
+y = 230
+note = "Give each record a sequence number and a hash that includes the previous record's hash. That link is what makes tampering visible."
+
+[[node]]
+id = "hot"
+label = "Recent records"
+kind = "db"
+tools = "Append-only table: OpenSearch, ClickHouse or PostgreSQL"
+x = 610
+y = 70
+note = "The last 90 days, indexed for search. The database user the writers use can insert but never update or delete."
+
+[[node]]
+id = "archive"
+label = "Write-once archive"
+kind = "store"
+tools = "Object storage with a compliance lock (S3 Object Lock, GCS retention)"
+x = 610
+y = 420
+note = "Hourly compressed files kept for seven years. The storage itself refuses deletes until the retention date, even for administrators."
+
+[[node]]
+id = "witness"
+label = "Outside witness"
+kind = "ext"
+tools = "A separate account run by another team, or a public timestamping service"
+x = 860
+y = 420
+note = "Each day's final hash is published here. Even someone with full control of our systems cannot change what was published."
+
+[[node]]
+id = "query"
+label = "Audit search"
+kind = "service"
+tools = "Search and verification service"
+x = 810
+y = 150
+note = "Answers 'who looked at patient 18 this year?' and checks the hash chain while it reads."
+
+[[node]]
+id = "auditor"
+label = "Auditor"
+kind = "client"
+tools = "Browser"
+x = 860
+y = 40
+note = "A compliance officer or outside auditor."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "record"
+title = "Record one action"
+intro = "Dr Rao opens patient 18's record. The hospital system must record that she did, without slowing her down and without any chance of the record being lost or changed later."
+outro = "The record is stored three ways: in the stream, in the searchable table and in the write-once archive, and its hash ties it to every record before it."
+data = {writer = "partition 4: last #1,041, hash 9f3a…", hot = "… #1,041"}
+step = [
+  {from="apps", to="ingest", msg="view patient 18 by dr.rao", talk="Dr Rao viewed patient 18 at 09:14 from ward PC 7.", say="The records app sends an audit record through the **audit intake**. It says who, what, which data, when and from where.", ms=2, took="2 ms"},
+  {from="ingest", to="stream", msg="append (wait for 3 copies)", talk="Saving it.", say="The intake writes to the **audit stream** and waits until three machines hold a copy.", ask={q="Why wait for three copies before answering?", options=["An audit record that can be lost is worth little; three copies survive a machine failure", "It is faster", "To make the hash"], answer=0, why="For audit data, 'saved' must really mean saved."}},
+  {from="ingest", to="apps", msg="saved", talk="Saved.", say="The records app carries on; Dr Rao sees no delay.", ms=4, took="4 ms"},
+  {from="stream", to="writer", msg="record", talk="Next record for partition 4.", say="The **chain writer** for partition 4 reads it. One writer per partition means one clear order."},
+  {from="writer", to="writer", msg="#1,042: hash = H(prev hash + record)", talk="Number 1,042. Linking it to 1,041.", say="The writer gives it the next sequence number and a hash of the previous hash plus this record's content.", code="h1042 = sha256(h1041 + canonical_json(record))", data={writer = "partition 4: last #1,042, hash c71e…"}, ask={q="Someone later edits record #1,000. What breaks?", options=["The hash of #1,000 and every hash after it no longer match", "Only #1,000", "Nothing"], answer=0, why="Each hash includes the one before it, so a change anywhere spreads to the end of the chain."}},
+  {from="writer", to="hot", msg="INSERT #1,042", talk="Insert only.", say="Stored in **recent records** for search. The writer's database user has no right to update or delete.", data={hot = "… #1,041, #1,042"}},
+  {from="writer", to="archive", msg="hourly file 09:00-10:00", talk="This hour's batch.", say="Each hour, records are compressed into a file in the **write-once archive**, which refuses deletes for seven years."},
+]
+
+[[sim]]
+id = "tamper"
+title = "Someone edits the past"
+intro = "An administrator with full database access quietly deletes the record showing they exported a customer list last month. Will anyone ever know?"
+outro = "The deletion was caught: the chain no longer matched the daily hash held by the outside witness, and the untouched archive copy showed exactly what was removed."
+data = {hot = "#1,000 … #1,500 (intact)"}
+step = [
+  {from="writer", to="witness", msg="day 11 final hash: 4be0…", talk="Today's last hash is 4be0….", say="Every night the writer publishes the day's final hash to an **outside witness** we cannot edit.", ms=60, took="60 ms"},
+  {from="hot", to="hot", msg="DELETE #1,217 (admin)", talk="…", say="Weeks later, an administrator uses a superuser account to delete record #1,217.", data={hot = "#1,000 … #1,216, #1,218 … #1,500"}},
+  {from="auditor", to="query", msg="verify day 11", talk="Check that day 11 is intact.", say="Auditors, or a scheduled job, ask for a verification."},
+  {from="query", to="hot", msg="read #1,000 … #1,500", talk="Reading the day's records.", say="The search service recomputes the chain record by record."},
+  {from="query", to="query", msg="#1,218: prev hash mismatch", talk="Record 1,218 says the one before it had hash 77d1…, but #1,216's hash is 02af…. Number 1,217 is missing.", say="The sequence jumps and the hashes stop matching.", ask={q="Could the administrator have hidden this by recomputing every hash after #1,217?", options=["No: the new final hash would not match the one published to the witness", "Yes, completely", "Only on weekends"], answer=0, why="The witness holds a hash we cannot change. Rewriting the chain produces a different final hash."}},
+  {from="query", to="witness", msg="day 11 final hash?", talk="What was day 11's final hash?", say="The witness confirms the original final hash."},
+  {from="query", to="archive", msg="read day 11 files", talk="Show me the original.", say="The **write-once archive** still holds the untouched hourly file, including #1,217."},
+  {from="query", to="auditor", msg="tampering found: #1,217 deleted", talk="Day 11 was altered. Here is the original record #1,217.", say="The auditor sees exactly what was removed."},
+]
+
+[[sim]]
+id = "search"
+title = "Answer an auditor's question"
+intro = "A patient asks who has looked at their record in the past three years. Recent data is in the search table; older data is only in the archive."
+outro = "Recent months came back in a second from the index; older years took longer from the archive. Cheap storage for old data is the right trade, because these questions are rare."
+step = [
+  {from="auditor", to="query", msg="who viewed patient 18 since 2023?", talk="Everyone who viewed patient 18 in the last three years.", say="A typical request under privacy law."},
+  {from="query", to="hot", msg="search last 90 days", talk="Anything recent?", say="The last 90 days are indexed by subject, actor and time."},
+  {from="hot", to="query", msg="14 records", talk="14 views in the last 90 days.", say="Answered in under a second."},
+  {from="query", to="archive", msg="scan 2023-2026 files for patient 18", talk="Search the archive files.", say="Older records live only in compressed hourly files. A query engine scans them in parallel.", ms=40000, took="about 40 s", ask={q="Why not keep all seven years in the search index?", options=["Indexed storage costs many times more than archive storage, and old data is rarely asked for", "Indexes cannot hold old data", "The law forbids it"], answer=0, why="Seven years of indexed records would cost far more than the occasional slower search."}},
+  {from="archive", to="query", msg="61 records", talk="61 more.", say="All three years found."},
+  {from="query", to="auditor", msg="75 views (chain verified)", talk="75 views, and the chain checks out for every day.", say="The answer comes with proof that the records were not altered."},
+]
+
+[[sim]]
+id = "outage"
+title = "The chain writers stop"
+intro = "A chain writer machine fails. Audit records keep coming. Is anything lost, and does the chain break?"
+outro = "Nothing was lost and the chain stayed unbroken: the stream held records in order, and the replacement writer read the last sequence number and hash before continuing."
+data = {writer = "partition 4: last #2,300", stream = "waiting: 0"}
+step = [
+  {from="writer", to="writer", msg="machine fails", talk="…", say="The writer for partition 4 stops.", down=["writer"], data={writer = "partition 4: down"}},
+  {from="apps", to="ingest", msg="more audit records", talk="More actions to record.", say="Services keep sending records.", ms=2, took="2 ms"},
+  {from="ingest", to="stream", msg="append", talk="Saved to the stream.", say="The intake still answers 'saved': records are safe in the **audit stream**.", data={stream = "waiting: 18,000"}, ask={q="Should the hospital system stop people opening records while the writer is down?", options=["No: records are safely in the stream and will be chained when the writer returns", "Yes, always", "Only for doctors"], answer=0, why="The stream is the durable promise. Chaining can catch up later."}},
+  {from="stream", to="writer", msg="resume after #2,300", talk="You stopped after record 2,300.", say="A replacement writer starts.", up=["writer"]},
+  {from="writer", to="hot", msg="read #2,300 hash", talk="What was the last hash?", say="Before writing anything, it reads the last sequence number and hash, so the chain continues without a gap."},
+  {from="writer", to="hot", msg="INSERT #2,301 …", talk="Catching up.", say="It works through the backlog in order.", data={stream = "waiting: 0", writer = "partition 4: last #20,300"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "You run the audit log for a hospital group. Every view and change of sensitive data writes a record; auditors search now and then. Writes dominate, so find out which part runs out first."
+rps = 5000
+internet = 3
+flow = [
+  {name="Audit records written", share=0.9, path=["apps", "ingest", "stream", "writer", "hot"]},
+  {name="Hourly archive files", share=0.05, path=["writer", "archive"]},
+  {name="Auditor searches", share=0.05, path=["auditor", "query", "hot"]},
+]
+node = [
+  {id="apps", cap=1e9, cost=0},
+  {id="ingest", n=2},
+  {id="writer", n=2, cap=5000},
+  {id="hot", n=2, cap=5000},
+  {id="archive", cap=20000},
+]
+goal = [
+  {text="Record **60,000** actions a second with p95 under **80 ms**.", rps=60000, p95=80, err=1, win="Append-only writes scale by adding partitions: more writers and more database nodes."},
+  {text="Push **recent records** past 100%.", overload="hot", hold=2, win="When the search table falls behind, records wait safely in the stream."},
+  {text="At **30,000** a second, **kill a server** and keep errors under **1%**.", rps=30000, killed=true, err=1},
+  {text="Record **40,000** a second with under **1%** errors for under **$12,000** a month.", rps=40000, err=1, cost=12000, win="Recent records are the bill. Keeping only 90 days there, and the rest in the archive, is what keeps it affordable."},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "Writing a log line is easy. What makes this hard is proving, years later, that nobody changed it, including the people who run the system. That leads to append-only storage, hash chains, a witness outside our control and storage that refuses deletes."
+questions = [
+  {q="How many records?", a="About 20,000 a second on average across all hospitals, 60,000 at peak."},
+  {q="How long do we keep them?", a="Seven years, by law."},
+  {q="Who might tamper?", a="Assume anyone, including database administrators with full access."},
+  {q="How fast must search be?", a="Seconds for the last 90 days; minutes are fine for older data."},
+  {q="Can an audit write ever be skipped?", a="No. If the log cannot record, the action should not happen."},
+]
+functional = [
+  "Services record who did what to which data, when and from where.",
+  "Auditors search by person, by data subject and by time.",
+  "Anyone can verify that a day's records are complete and unchanged.",
+  "Records are kept for seven years and then deleted.",
+]
+nfr = [
+  {need="Tamper evidence", target="Any change or deletion is detectable", drives="Hash chains per partition, with daily final hashes published to an outside witness."},
+  {need="Durability", target="No acknowledged record lost", drives="Acknowledge only after three replicas hold it."},
+  {need="Retention cost", target="Seven years affordably", drives="90 days indexed; older data as compressed files in write-once object storage."},
+  {need="Write latency", target="Under 10 ms added to the user's action", drives="A thin intake that only appends to a stream."},
+]
+out = [
+  "Deciding who may access what (that is the access-control system).",
+  "Alerting on suspicious behaviour (a separate consumer of the same stream).",
+]
+capacity = [
+  {q="How much data a day?", calc="20,000 records a second × 86,400 s × 500 bytes ≈ 860 GB a day.", result="Close to 1 TB a day before compression."},
+  {q="How much over seven years?", calc="860 GB × 365 × 7 ≈ 2.2 PB raw; about 10× compression in archive files gives about 220 TB.", result="Only object storage makes this affordable."},
+  {q="How much in the search index?", calc="860 GB × 90 days ≈ 77 TB, plus index overhead.", result="A sizeable cluster, which is why only 90 days live there."},
+  {q="How many hashes per second?", calc="60,000 SHA-256 hashes of 500 bytes each.", result="Trivial: one core does millions a second."},
+]
+numbers = [
+  "Close to 1 TB of records a day.",
+  "Seven years is petabytes raw; compression and object storage make it affordable.",
+  "Hashing is cheap; the cost is storage, not maths.",
+]
+
+[[walk.entities]]
+name = "Audit record"
+why = "One action on sensitive data."
+field = [
+  {name="partition", type="int", note="Chains are per partition so writers can work in parallel."},
+  {name="seq", type="bigint", note="Gap-free within a partition."},
+  {name="at", type="timestamp", note=""},
+  {name="actor", type="text", note="Who did it."},
+  {name="action", type="text", note="view, update, export …"},
+  {name="subject", type="text", note="Which data, for example patient 18."},
+  {name="prev_hash", type="bytes", note="Hash of the previous record in this partition."},
+  {name="hash", type="bytes", note="SHA-256 of prev_hash plus this record."},
+]
+
+[[walk.entities]]
+name = "Daily anchor"
+why = "The proof each day is complete."
+field = [
+  {name="day", type="date", note=""},
+  {name="partition", type="int", note=""},
+  {name="last_seq", type="bigint", note=""},
+  {name="final_hash", type="bytes", note="Also published to the outside witness."},
+]
+
+[walk.store]
+pick = "A stream, an append-only search table and write-once object storage"
+why = "The stream gives durable ordering, the search table gives fast questions on recent data, and object storage with a compliance lock gives cheap retention that even administrators cannot delete."
+code = """-- the writer's database role can only insert
+CREATE TABLE audit (
+  partition INT, seq BIGINT, at TIMESTAMPTZ,
+  actor TEXT, action TEXT, subject TEXT, detail JSONB,
+  prev_hash BYTEA, hash BYTEA,
+  PRIMARY KEY (partition, seq)
+);
+GRANT INSERT, SELECT ON audit TO chain_writer;"""
+
+[[walk.api]]
+method = "POST"
+path = "/v1/audit"
+auth = "Service identity (mutual TLS)."
+body = "{ \"actor\": \"dr.rao\", \"action\": \"view\", \"subject\": \"patient:18\", \"at\": \"2026-03-11T09:14:02Z\", \"from\": \"ward-pc-7\" }"
+returns = "201 Created"
+response = "{ \"accepted\": true }"
+errors = [
+  {code="503", when="The stream cannot confirm three copies. The caller should not complete the action."},
+]
+
+[[walk.api]]
+method = "GET"
+path = "/v1/audit?subject=patient:18&from=2023-01-01"
+auth = "Auditor role, itself audited."
+returns = "200 OK"
+response = "{ \"records\": [ … ], \"verified\": true }"
+note = "Every search is itself written to the audit log."
+
+[[walk.hld]]
+title = "Append and acknowledge"
+text = [
+  "Services send records to the **audit intake**, which answers only once the **audit stream** holds three copies.",
+]
+sim = "record"
+
+[[walk.hld]]
+title = "Chain, store, publish"
+text = [
+  "**Chain writers** link each record to the previous one by hash, store it for search, archive it hourly to **write-once** storage and publish each day's final hash to an **outside witness**.",
+]
+sim = "tamper"
+
+[[walk.hld]]
+title = "Search near, scan far"
+text = [
+  "**Audit search** reads recent records from the index and scans the archive for older years.",
+]
+sim = "search"
+
+[[walk.deep]]
+q = "How do we prove nobody changed the log?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Trust database permissions"
+text = "Administrators can change permissions, so this proves nothing to an outside auditor."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Hash chain inside our database"
+text = "Shows edits, but someone with full access could rewrite the whole chain."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Hash chain plus an outside witness plus write-once storage"
+text = "Rewriting the chain changes the final hash that someone else holds, and the locked archive keeps the original."
+sim = "tamper"
+
+[[walk.deep]]
+q = "How do many writers keep one clear order?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "One global chain"
+text = "Only one writer can work at a time; 60,000 records a second will not fit."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "One chain per partition"
+text = "Partition by service or tenant; each partition has one writer and its own chain. Daily anchors cover every partition."
+sim = "outage"
+
+[[walk.deep]]
+q = "How do we keep seven years affordably?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Keep everything in the search index"
+text = "Petabytes of indexed storage."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "90 days indexed, the rest as compressed files"
+text = "Old questions are rare and can take a minute; the archive costs a small fraction per gigabyte."
+sim = "search"
+
+[[walk.tradeoffs]]
+choice = "When to acknowledge"
+pick = "After three stream replicas"
+over = "Immediately"
+why = "A few milliseconds more, but an acknowledged record is never lost."
+
+[[walk.tradeoffs]]
+choice = "If the audit log is down"
+pick = "Block the sensitive action"
+over = "Allow it unrecorded"
+why = "For regulated data an unrecorded action is worse than a short delay. Less sensitive actions can be buffered locally instead."
+
+[[walk.tradeoffs]]
+choice = "Old data"
+pick = "Slow, cheap archive scans"
+over = "Fast, expensive index"
+why = "Most questions are about recent months."
+
+[walk.say]
+lines = [
+  "Every record carries the hash of the one before it, so a change anywhere shows.",
+  "The daily final hash lives outside our control, so not even we can rewrite history quietly.",
+  "Hot index for 90 days, locked archive for seven years.",
+]
+traps = [
+  "An ordinary table that admins can update.",
+  "One global chain that cannot scale.",
+  "Keeping seven years in an expensive search index.",
+  "Forgetting that searching the audit log must itself be audited.",
+]
+
+[[walk.say.follow]]
+q = "How do you delete records after seven years if storage refuses deletes?"
+a = "The lock has a retention date. After it passes, a lifecycle rule deletes the file, and the deletion is itself recorded."
+
+[[walk.say.follow]]
+q = "What about privacy: can people ask to be forgotten?"
+a = "Audit records are usually exempt because the law requires them, but personal details can be stored as references, not copied text."
+
+[[walk.say.strong]]
+weak = "Logs are append-only."
+strong = "Each record's hash includes the previous hash, and each day's final hash is published to a witness outside our control, so even a full administrator cannot hide a change."
+
+[[walk.say.strong]]
+weak = "We archive old logs."
+strong = "After 90 days records live only as compressed hourly files in object storage with a seven-year compliance lock, scanned in parallel when needed."
+
+[arch]
+solves = "Services send records to the **audit intake**, which acknowledges once the **audit stream** has three copies; **chain writers** hash-link each record to the previous one, store it in **recent records** for search, archive it to **write-once** storage and publish each day's final hash to an **outside witness**, so **audit search** can prove nothing was changed."
+takeaways = [
+  "Append-only plus a hash chain makes changes visible.",
+  "Publish anchors outside your own control.",
+  "Partition chains so writers scale.",
+  "Tier storage: hot index for recent, locked archive for years.",
+]
+
+[[arch.risk]]
+node = "hot"
+kind = "bottleneck"
+what = "Tens of thousands of indexed inserts a second."
+then = "Partition by time and service, batch inserts, and keep only 90 days."
+
+[[arch.risk]]
+node = "writer"
+kind = "bottleneck"
+what = "Each partition's chain has a single writer."
+then = "Add partitions; each has its own chain and its own writer."
+
+[[arch.risk]]
+node = "writer"
+kind = "failure"
+what = "A chain writer fails."
+then = "Records wait in the stream; the replacement reads the last sequence number and hash and continues without a gap."
+
+[[arch.risk]]
+node = "stream"
+kind = "failure"
+what = "The stream cannot confirm three copies."
+then = "The intake answers 503 and sensitive actions are blocked until it recovers; run the stream across three zones."

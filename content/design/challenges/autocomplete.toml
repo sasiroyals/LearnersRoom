@@ -39,7 +39,8 @@ budget = 9000
 
 [[reported]]
 company = "Google"
-as_asked = "Design a word predictor for a search engine."
+asked = "Design next-word suggestions for a search engine."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"
@@ -47,7 +48,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Amazon"
-as_asked = "How would you design Google's search autocomplete?"
+asked = "Design search-box autocomplete (the question named Google's)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"
@@ -55,7 +57,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Meta"
-as_asked = "How would you design an auto-complete service for a search engine?"
+asked = "Design an autocomplete service for a search box."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

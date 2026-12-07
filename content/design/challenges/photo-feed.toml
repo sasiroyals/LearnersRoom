@@ -1,5 +1,5 @@
 id = "photo-feed"
-title = "Design Instagram: photos and a feed"
+title = "Design a photo app: uploads and a feed"
 level = "hard"
 order = 39
 minutes = 55
@@ -42,7 +42,8 @@ budget = 16000
 
 [[reported]]
 company = "Meta"
-as_asked = "Design Instagram"
+asked = "Design a photo sharing app (the question named Instagram)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""
@@ -50,7 +51,8 @@ confidence = "high"
 
 [[reported]]
 company = "Amazon"
-as_asked = "How would you design a social network like Facebook or Instagram?"
+asked = "Design a photo-centred social network (the question named Facebook and Instagram)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

@@ -37,7 +37,7 @@ function routeApply(h){
       else if(m[2]==='editor' && !pr.sel[lang]){ prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}); }
       else { pr.view = m[2]==='editor' ? 'play' : 'list'; setMode('practice'); }
     } else if((m = h.match(/^#\/system-design(?:\/(.+))?$/))){
-      const x = m[1] || '';
+      const x = sdId(m[1] || '');
       if(mode!=='design') setMode('design');
       if(SD_CONCEPTS[x] || SD_PROBLEMS[x]){ if(!(sd.view==='prob' && sd.id===x)) sdOpen(x); }
       else { sd.cat = x==='problems' ? 'problems' : 'concepts'; sd.view = 'list'; renderDesign(); }

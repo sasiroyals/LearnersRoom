@@ -1,0 +1,406 @@
+id = "fraud-check"
+title = "Real-time fraud check"
+level = "Hard"
+focus = "Millisecond budgets, live features, fail-open or fail-closed"
+analogy = "Think of a shop assistant at a busy till who has two seconds to decide whether to accept a card. They do not phone the bank's head office; they glance at a few things they already know: has this person tried three cards already today, is this far more than they usually spend, does the address match. If their notes are missing, they still decide, using simple house rules: small sums go through, big ones need ID."
+summary = "Every card payment on our platform must be scored for fraud before it is approved, inside a budget of about 30 milliseconds. Use live facts about the card, device and shopper that are seconds old, block card-testing attacks as they happen, and decide sensibly when part of the system is down."
+edge = [["checkout", "score"], ["score", "feat"], ["score", "review"], ["score", "labels"], ["checkout", "stream"], ["stream", "agg"], ["agg", "feat"], ["analyst", "review"], ["analyst", "labels"]]
+
+[[node]]
+id = "checkout"
+label = "Payment service"
+kind = "service"
+tools = "Our payment API"
+x = 90
+y = 240
+note = "Asks 'approve, decline or check further?' before sending a payment to the card network. Will not wait longer than its budget."
+
+[[node]]
+id = "score"
+label = "Fraud scorer"
+kind = "service"
+tools = "Model server with a rules engine (Go, Java, ONNX runtime)"
+x = 320
+y = 240
+note = "Fetches live features, runs the model and the rules, and returns a decision within the budget."
+
+[[node]]
+id = "feat"
+label = "Live features"
+kind = "cache"
+tools = "Redis or an in-memory feature store"
+x = 540
+y = 90
+note = "Counts and averages per card, device, email and address: payments in the last 10 minutes, cards seen on this device today, usual spend."
+
+[[node]]
+id = "stream"
+label = "Payment events"
+kind = "stream"
+tools = "Kafka or Kinesis"
+x = 320
+y = 430
+note = "Every payment attempt and its outcome, used to keep features fresh."
+
+[[node]]
+id = "agg"
+label = "Feature builders"
+kind = "worker"
+tools = "Stream processors (Flink, Kafka Streams)"
+x = 540
+y = 430
+note = "Update sliding-window counts within a second or two of each payment."
+
+[[node]]
+id = "review"
+label = "Review queue"
+kind = "queue"
+tools = "Work queue with a case tool"
+x = 760
+y = 240
+note = "Payments the model was unsure about, held for a person to look at."
+
+[[node]]
+id = "labels"
+label = "Decisions and outcomes"
+kind = "db"
+tools = "Data warehouse table"
+x = 760
+y = 430
+note = "Every decision, the features behind it and the eventual truth (chargeback or not). Used to retrain the model."
+
+[[node]]
+id = "analyst"
+label = "Fraud analyst"
+kind = "client"
+tools = "Case review tool"
+x = 880
+y = 90
+note = "Reviews held payments and marks confirmed fraud."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "score"
+title = "Score one payment in 30 ms"
+intro = "Sam pays 80 euros for headphones. The payment service gives the fraud check 30 milliseconds. Watch where the time goes."
+outro = "The whole check took about 9 ms: two for the features, three for the model, the rest for the network. It fitted the budget with room to spare."
+data = {feat = "card …4417: 2 payments in 30 days, usual 40-90 €"}
+step = [
+  {from="checkout", to="score", msg="score: card …4417, 80 €, device d-19", talk="Approve this? You have 30 ms.", say="The **payment service** asks the **fraud scorer**, with a hard **time budget** of 30 ms.", ms=1, took="1 ms"},
+  {from="score", to="feat", msg="get features (card, device, email)", talk="What do we know about this card, device and email right now?", say="One batched read from **live features**.", ms=2, took="2 ms"},
+  {from="feat", to="score", msg="12 features", talk="Card: 2 payments this month, usual 40-90 €. Device: 1 card ever. Address matches.", say="All facts are pre-computed; nothing is counted during the request.", ask={q="Why are the counts pre-computed instead of counted from the payment history now?", options=["Counting millions of rows cannot fit in a few milliseconds", "Counting is not allowed", "The history is secret"], answer=0, why="The budget forces every expensive calculation to happen before the request arrives."}},
+  {from="score", to="score", msg="model → 0.03; rules → none", talk="Risk 0.03. No rule matched.", say="The model gives a risk between 0 and 1; hard rules (blocked cards, sanctioned countries) are checked too.", ms=3, took="3 ms", code="risk = model.predict(features)   # 0.03\naction = 'approve' if risk < 0.30 else 'review' if risk < 0.85 else 'decline'"},
+  {from="score", to="checkout", msg="approve (risk 0.03)", talk="Approve.", say="The answer comes back in about 9 ms.", ms=1, took="1 ms"},
+  {from="score", to="labels", msg="log decision + features", talk="Recording why.", say="The decision and its features are logged asynchronously, so later we can learn whether it was right."},
+]
+
+[[sim]]
+id = "attack"
+title = "A card-testing attack"
+intro = "Someone with a list of stolen card numbers starts trying them one after another from the same device, buying small gift cards to see which numbers work."
+outro = "Within a few attempts the device's counters climbed and the model began declining. Live features, updated in about a second, were what caught it."
+data = {feat = "device d-666: 0 cards seen today"}
+step = [
+  {from="checkout", to="stream", msg="attempts 1-5 from d-666 (5 cards)", talk="Five payments, five different cards, one device.", say="Every attempt is published to **payment events**.", ms=1, took="1 ms"},
+  {from="stream", to="agg", msg="events", talk="New attempts.", say="**Feature builders** update sliding windows."},
+  {from="agg", to="feat", msg="d-666: 5 cards in 3 min", talk="Device d-666 has used five cards in three minutes.", say="Counts are updated within about a second.", data={feat = "device d-666: 5 cards in 3 min, 3 declined by banks"}},
+  {from="checkout", to="score", msg="score attempt 6 (card …0021, 10 €)", talk="Approve this one?", say="The sixth attempt.", ms=1, took="1 ms"},
+  {from="score", to="feat", msg="get features", talk="What about this device?", say="The fresh count is there."},
+  {from="score", to="score", msg="model → 0.97", talk="Five cards on one device in three minutes, three bank declines. Risk 0.97.", say="The pattern is clear.", ask={q="Why do features need to be seconds old, not hours?", options=["A card-testing run lasts minutes; hourly features would see it after it is over", "They don't", "To save money"], answer=0, why="Attacks happen fast. Freshness is a fraud-catching feature in its own right."}},
+  {from="score", to="checkout", msg="decline", talk="Decline.", say="The attempt is refused, and the device is blocked for an hour.", ms=1, took="1 ms"},
+  {from="score", to="review", msg="case: device d-666", talk="Someone should look at this device.", say="A case is opened so an analyst can check the earlier attempts."},
+]
+
+[[sim]]
+id = "unsure"
+title = "A payment the model is unsure about"
+intro = "A first-time customer orders a 1,400 euro laptop to an address in another country. The model's risk is 0.55: not clearly safe, not clearly fraud."
+outro = "Instead of guessing, the system asked for more proof, then let a person look. The analyst's decision became training data for the next model."
+step = [
+  {from="checkout", to="score", msg="score: new card, 1,400 €, other country", talk="Approve this?", say="A large first purchase.", ms=1, took="1 ms"},
+  {from="score", to="feat", msg="get features", talk="What do we know?", say="Very little: a new card, a new device."},
+  {from="score", to="score", msg="model → 0.55", talk="Risk 0.55.", say="In the middle band."},
+  {from="score", to="checkout", msg="step up: ask the bank to verify", talk="Ask the card's bank to confirm it's really them.", say="The payment service asks the shopper to approve in their bank app. Most real customers pass in seconds.", ms=1, took="1 ms", ask={q="Why not simply decline in the middle band?", options=["Many good customers sit there; declining them loses real sales", "Banks forbid it", "The model is always right"], answer=0, why="Extra checks for unsure cases protect revenue and stop fraud. Declines are for high risk."}},
+  {from="score", to="review", msg="hold for review", talk="Please have a look before we ship.", say="The order is held for an analyst before it ships."},
+  {from="analyst", to="review", msg="open case", talk="Let's see.", say="An **analyst** reviews the order: the address, the email's history, the device."},
+  {from="analyst", to="labels", msg="genuine", talk="It's a real student moving abroad.", say="The label is stored with the features, ready for the next model."},
+]
+
+[[sim]]
+id = "outage"
+title = "Live features go down"
+intro = "The feature store's cluster fails during the evening rush. The scorer cannot read any features. Should payments stop?"
+outro = "Payments kept flowing. Small ones were approved on simple rules, large ones were asked for extra proof, and every decision made without features was flagged for a second look later."
+data = {feat = "up"}
+step = [
+  {from="feat", to="feat", msg="cluster fails", talk="…", say="**Live features** are down.", down=["feat"], data={feat = "down"}},
+  {from="checkout", to="score", msg="score: 25 €", talk="Approve this? 30 ms.", say="Payments keep arriving.", ms=1, took="1 ms"},
+  {from="score", to="feat", msg="get features (timeout 5 ms)", talk="Anything?", say="The scorer gives the feature read only 5 ms of its 30 ms budget.", ms=5, took="5 ms (timed out)", ask={q="With no features, what should the scorer do for a 25 € payment?", options=["Approve on simple rules (fail open) and flag it", "Decline every payment (fail closed)", "Wait until features return"], answer=0, why="Blocking every small payment would hurt far more than the little fraud that slips through for a few minutes."}},
+  {from="score", to="checkout", msg="approve (fallback rules)", talk="Approve, on fallback rules.", say="Small amounts **fail open**; large ones **fail closed** into extra verification.", ms=1, took="1 ms"},
+  {from="score", to="labels", msg="decision without features", talk="Flag for re-scoring.", say="Every fallback decision is marked so it can be re-scored once features return."},
+  {from="agg", to="feat", msg="rebuild windows from stream", talk="Rebuilding counts from the last hour of events.", say="The feature store returns and builders replay recent events to refill the windows.", up=["feat"], data={feat = "up, refilled"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "You run fraud scoring for a payment platform. Every payment is scored and also published so features stay fresh. The scorer has a strict time budget, so watch p95 closely."
+rps = 2000
+internet = 1
+flow = [
+  {name="Payments scored", share=0.5, path=["checkout", "score", "feat"]},
+  {name="Payment events (feature updates)", share=0.44, path=["checkout", "stream", "agg", "feat"]},
+  {name="Decisions logged", share=0.05, path=["score", "labels"]},
+  {name="Analyst reviews", share=0.01, path=["analyst", "review"]},
+]
+node = [
+  {id="checkout", cap=1e9, cost=0},
+  {id="score", n=2, cap=1500, ms=4},
+  {id="agg", n=1, cap=3000},
+  {id="labels", cap=20000},
+]
+goal = [
+  {text="Score **20,000** payments a second with p95 under **30 ms**.", rps=20000, p95=30, err=1, win="The model is CPU-heavy, so scorers are what you add. Keep them below about 70% busy, or queueing eats the budget."},
+  {text="Push the **fraud scorer** past 100%.", overload="score", hold=2, win="An overloaded scorer blows the budget; the payment service then falls back to rules, so keep spare capacity."},
+  {text="At **10,000** a second, **kill a server** and keep errors under **1%**.", rps=10000, killed=true, err=1},
+  {text="Score **15,000** a second with under **1%** errors for under **$3,500** a month.", rps=15000, err=1, cost=3500, win="Scorers are the bill. A faster model is the cheapest way to score more payments per server."},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "Fraud scoring sits inside the payment itself, so every millisecond is paid for by every customer. The design is shaped by the budget: everything expensive happens before the request, and every part has a plan for when it is missing."
+questions = [
+  {q="How many payments?", a="About 5,000 a second on average, 20,000 at peak."},
+  {q="How long may we take?", a="30 ms for the whole check, measured at the payment service."},
+  {q="How fresh must features be?", a="Seconds. Card-testing attacks last minutes."},
+  {q="What if we are unsure?", a="Ask the bank for extra verification, or hold for review."},
+  {q="What if the fraud system is down?", a="Payments must continue, with sensible fallbacks."},
+]
+functional = [
+  "Return approve, review or decline for every payment within the budget.",
+  "Use live counts per card, device, email and address.",
+  "Send unsure payments to extra verification or human review.",
+  "Record every decision and its features for learning.",
+]
+nfr = [
+  {need="Latency", target="p99 under 30 ms end to end", drives="Pre-computed features in memory, one batched read, a model that runs in a few ms, strict timeouts."},
+  {need="Freshness", target="Features under 2 s old", drives="Stream processing of every payment event into sliding windows."},
+  {need="Availability", target="No payment blocked by a fraud-system failure", drives="Fallback rules: fail open for small amounts, fail closed (verify) for large ones."},
+  {need="Learning", target="Every decision explainable and reusable for training", drives="Log decisions with their features; join with chargebacks weeks later."},
+]
+out = [
+  "Training the model itself.",
+  "Chargeback disputes with banks.",
+]
+capacity = [
+  {q="How many feature reads?", calc="20,000 payments × 3 keys (card, device, email) = 60,000 reads a second, batched into 20,000 requests.", result="Easy for an in-memory store cluster."},
+  {q="How much scorer CPU?", calc="20,000 payments × 3 ms of model time = 60 CPU-seconds per second.", result="About 60 cores busy; with headroom, about 100."},
+  {q="How big is the feature store?", calc="500 million cards, devices and emails × 200 bytes ≈ 100 GB.", result="A memory cluster of a few nodes."},
+  {q="How many decisions a day?", calc="5,000 × 86,400 ≈ 430 million, about 1 KB each with features.", result="About 430 GB a day into the warehouse."},
+]
+numbers = [
+  "30 ms total budget; the model gets about 3.",
+  "60,000 feature reads a second.",
+  "About 100 GB of live features.",
+]
+
+[[walk.entities]]
+name = "Feature record"
+why = "What we know right now about one card, device or email."
+field = [
+  {name="key", type="text", note="For example `device:d-19`."},
+  {name="count_10m", type="int", note="Payment attempts in the last 10 minutes."},
+  {name="cards_24h", type="int", note="Distinct cards seen in 24 hours (for devices)."},
+  {name="declines_1h", type="int", note="Bank declines in the last hour."},
+  {name="avg_amount_30d", type="decimal", note=""},
+]
+
+[[walk.entities]]
+name = "Decision"
+why = "What we decided and why."
+field = [
+  {name="payment_id", type="text", note=""},
+  {name="risk", type="float", note=""},
+  {name="action", type="enum", note="approve, verify, review, decline."},
+  {name="features", type="json", note="Exactly what the model saw."},
+  {name="fallback", type="boolean", note="True if decided without features."},
+  {name="outcome", type="enum", note="Filled in later: fine or chargeback."},
+]
+
+[walk.store]
+pick = "An in-memory key-value store for features; a warehouse for decisions"
+why = "Features are read tens of thousands of times a second by key and must answer in a millisecond or two. Decisions are written once and analysed in bulk later."
+code = """# one batched read per payment
+HMGET device:d-19 count_10m cards_24h declines_1h
+HMGET card:4417   count_10m avg_amount_30d
+HMGET email:sam   count_10m"""
+
+[[walk.api]]
+method = "POST"
+path = "/v1/score"
+auth = "Internal service identity."
+body = "{ \"payment_id\": \"pay_88\", \"amount\": 80.00, \"currency\": \"EUR\", \"card\": \"…4417\", \"device\": \"d-19\", \"email\": \"…\" }"
+returns = "200 OK"
+response = "{ \"action\": \"approve\", \"risk\": 0.03, \"fallback\": false }"
+note = "Callers set a deadline; the scorer always answers before it, using fallback rules if needed."
+
+[[walk.api]]
+method = "POST"
+path = "/v1/cases/{id}/decision"
+auth = "Fraud analyst."
+body = "{ \"label\": \"genuine\" }"
+returns = "200 OK"
+response = "{ \"case\": \"c_31\", \"label\": \"genuine\" }"
+
+[[walk.hld]]
+title = "Score inside the budget"
+text = [
+  "The **fraud scorer** reads pre-computed **live features**, runs the model and rules, and answers in single-digit milliseconds.",
+]
+sim = "score"
+
+[[walk.hld]]
+title = "Keep features seconds fresh"
+text = [
+  "Every attempt goes to **payment events**; **feature builders** update sliding windows within a second or two.",
+]
+sim = "attack"
+
+[[walk.hld]]
+title = "Have a plan for every failure"
+text = [
+  "Timeouts and fallback rules keep payments moving when parts are down; unsure cases go to verification or the **review queue**.",
+]
+sim = "outage"
+
+[[walk.deep]]
+q = "How do we fit features into a few milliseconds?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Query the payment history during the request"
+text = "Counting rows for every payment cannot fit in 30 ms at 20,000 a second."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Nightly batch features"
+text = "Fast to read, but blind to anything that happened today."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Streaming windows in memory"
+text = "Builders update counts within seconds; the scorer reads them in one batched call."
+sim = "attack"
+
+[[walk.deep]]
+q = "What happens when the fraud system cannot answer?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Wait as long as it takes"
+text = "Payments hang and checkout fails."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Always approve"
+text = "Payments flow, but an attacker who can slow us down gets free rein."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Fallback rules by amount, decided before the deadline"
+text = "Small payments pass on simple rules, large ones go to extra verification, and every fallback is re-scored later."
+sim = "outage"
+
+[[walk.deep]]
+q = "What do we do with unsure payments?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Decline everything above a low risk"
+text = "Many genuine customers are lost."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Three bands: approve, verify or review, decline"
+text = "Extra verification costs good customers a few seconds; reviews become training labels."
+sim = "unsure"
+
+[[walk.tradeoffs]]
+choice = "Model size"
+pick = "A fast model (gradient-boosted trees)"
+over = "A large deep model"
+why = "It fits in 3 ms. A bigger model can run afterwards on held orders where time allows."
+
+[[walk.tradeoffs]]
+choice = "When features are missing"
+pick = "Fail open for small, closed for large"
+over = "One rule for all"
+why = "Matches the cost of a mistake to the size of the payment."
+
+[[walk.tradeoffs]]
+choice = "Feature freshness"
+pick = "Seconds, via streaming"
+over = "Hours, via batch"
+why = "Catches fast attacks; the price is a stream processing system to run."
+
+[walk.say]
+lines = [
+  "The budget decides the design: nothing expensive happens during the request.",
+  "Features are seconds fresh because attacks last minutes.",
+  "Every part has a fallback, and every fallback is recorded.",
+]
+traps = [
+  "Querying history during the payment.",
+  "No timeout on the fraud check.",
+  "Declining everything you are unsure about.",
+  "Not logging the features behind each decision.",
+]
+
+[[walk.say.follow]]
+q = "How do you know the model still works?"
+a = "Compare decisions with chargebacks as they arrive weeks later, and watch the share of approvals, reviews and declines every hour for sudden changes."
+
+[[walk.say.follow]]
+q = "Could an attacker learn our rules?"
+a = "They can probe them, so rules change often, the model uses many weak signals, and suspected probing devices are blocked silently."
+
+[[walk.say.strong]]
+weak = "We check for fraud with machine learning."
+strong = "The scorer reads about a dozen streaming features in one 2 ms call and runs a 3 ms model, so the check fits a 30 ms budget with room for the network."
+
+[[walk.say.strong]]
+weak = "If fraud is down we approve."
+strong = "Small payments fail open on simple rules, large ones fail closed into bank verification, and every fallback decision is re-scored when features return."
+
+[arch]
+solves = "The **payment service** asks the **fraud scorer**, which reads **live features** kept fresh by **feature builders** from **payment events**, runs a fast model and rules inside a 30 ms budget, sends unsure payments to verification or the **review queue**, and logs every decision in **decisions and outcomes** for learning, with fallbacks when any part fails."
+takeaways = [
+  "A hard time budget pushes all heavy work ahead of the request.",
+  "Streaming features catch attacks that last minutes.",
+  "Three outcome bands beat a yes/no answer.",
+  "Fail open or closed by the cost of a mistake, and record it.",
+]
+
+[[arch.risk]]
+node = "score"
+kind = "bottleneck"
+what = "Model CPU time on every payment."
+then = "Scale scorers out and keep them well below full, because queueing eats the budget first."
+
+[[arch.risk]]
+node = "feat"
+kind = "bottleneck"
+what = "Tens of thousands of reads a second, all latency-critical."
+then = "Batch keys per payment, replicate, and keep the store in memory."
+
+[[arch.risk]]
+node = "feat"
+kind = "failure"
+what = "The feature store is down."
+then = "Scorers time out at 5 ms and use fallback rules by amount; builders refill windows from the stream on recovery."
+
+[[arch.risk]]
+node = "agg"
+kind = "failure"
+what = "Feature builders fall behind."
+then = "Features go stale; alert on feature age and tighten rules until they catch up."

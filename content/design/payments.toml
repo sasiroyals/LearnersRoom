@@ -1,6 +1,5 @@
 id = "payments"
 title = "Payment system"
-like = "Stripe"
 level = "Hard"
 focus = "Idempotency, ledgers, webhooks"
 analogy = "Think of a careful shop cashier with a receipt book. Every sale gets a numbered slip before the card machine is even touched, so if the machine freezes they can check slip 41 instead of charging twice. Money is never just changed in one place: every sale is written as `+40 to the shop, -40 from the customer` in a ledger that only ever grows. At the end, a runner tells the shop owner `sale 41 is done`, and keeps knocking until the owner answers."
@@ -116,9 +115,26 @@ step = [
   {from="shop", to="hooks", msg="200", talk="Got it, thanks.", say="Delivered.", data={hooks="evt_51: delivered"}},
 ]
 
+[[sim]]
+id = "unknown"
+title = "The card network times out"
+intro = "We send a charge to the card network and the connection times out. Did the customer's card get charged or not? We genuinely do not know."
+outro = "We never charged twice and never guessed. The payment stayed 'pending' until reconciliation asked the network what really happened, then it was settled and the shop was told."
+data = {db = "pay_42: created", ledger = "(nothing)"}
+step = [
+  {from="api", to="bank", msg="charge pay_42 (idempotency key)", talk="Charge 30 € to this card.", say="The charge is sent with our payment id as the idempotency key."},
+  {from="bank", to="bank", msg="timeout", talk="…", say="The **card network** does not answer within 10 seconds.", down=["bank"]},
+  {from="api", to="db", msg="pay_42: pending (unknown)", talk="Outcome unknown.", say="We record that we do **not know**.", data={db = "pay_42: pending"}, ask={q="What must the payment service NOT do now?", options=["Send a new charge with a new key, because the first may have succeeded", "Record the state", "Tell the shop it is pending"], answer=0, why="A blind retry with a fresh key can charge the customer twice. Unknown is a real state."}},
+  {from="api", to="shop", msg="202 pending", talk="Pending. We'll confirm shortly.", say="The shop is told honestly and shows 'processing'."},
+  {from="recon", to="bank", msg="status of pay_42?", talk="What happened to pay_42?", say="A minute later, **reconciliation** asks the network about pending payments.", up=["bank"]},
+  {from="bank", to="api", msg="pay_42: approved", talk="It went through.", say="The charge had succeeded."},
+  {from="api", to="ledger", msg="debit card, credit shop", talk="Recording the money movement.", say="Now the ledger records it.", data={ledger = "pay_42: 30 € settled", db = "pay_42: succeeded"}},
+  {from="hooks", to="shop", msg="payment.succeeded pay_42", talk="pay_42 succeeded.", say="The shop's webhook confirms the order."},
+]
+
 # ---------- playground ----------
 [play]
-intro = "You run a payment service like Stripe. Shops send charges; we save each payment, ask the card network (slow), write the ledger, and tell the shop by webhook. Push the traffic as Black Friday starts."
+intro = "You run a payment service that online shops call to charge cards. Shops send charges; we save each payment, ask the card network (slow), write the ledger, and tell the shop by webhook. Push the traffic as Black Friday starts."
 rps = 1000
 flow = [
   {name="Charge the card", share=0.35, path=["shop", "api", "bank"]},
@@ -142,7 +158,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is Stripe's charge API. Everything revolves around money being right: never charge twice, never lose a payment, account for every cent. Ask how the shop learns the result."
+intro = "This is the charge API of a card payment service. Everything revolves around money being right: never charge twice, never lose a payment, account for every cent. Ask how the shop learns the result."
 questions = [
   {q="Do we talk to banks directly?", a="Through card networks and processors; treat them as one slow, sometimes failing service."},
   {q="How does the shop learn the result?", a="From the API response, and from a webhook for anything later (refunds, disputes)."},
@@ -312,30 +328,11 @@ over = "Retry the charge"
 why = "A timeout may mean the charge went through. Retrying could charge twice; checking status by our reference is safe."
 
 [walk.say]
+lines = [
+  "Correctness is the main goal: I will design for networks failing at every step.",
+  "Each payment is saved first, charged with our reference, recorded in a double-entry ledger, and reported by retried webhooks.",
+]
 traps = ["Not having idempotency keys.", "Editing balances instead of keeping a ledger.", "Calling the bank before recording the payment.", "Treating webhooks as exactly-once."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Charge, refund, notify; never double charge, never lose money."
-line = "Correctness is the main goal: I will design for networks failing at every step."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Payment state machine, idempotency keys, ledger, webhook events."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Payment service, card network, ledger, webhooks, reconciliation."
-line = "Each payment is saved first, charged with our reference, recorded in a double-entry ledger, and reported by retried webhooks."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Idempotency, ledger, crash recovery."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap failure handling."
-
 [[walk.say.follow]]
 q = "How do refunds work in the ledger?"
 a = "A refund is new entries in the other direction (bookshop -$40, Eva +$40), linked to the original payment. Nothing is deleted."
@@ -350,18 +347,6 @@ strong = "Every POST requires an idempotency key, stored with a unique constrain
 [[walk.say.strong]]
 weak = "We store each merchant's balance."
 strong = "Money moves as balanced double-entry lines in an append-only ledger; a payment of $100 is three lines summing to zero. Nightly reconciliation compares our ledger with the network's settlement file."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Payment API, a payments table, calling the processor, webhooks."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Idempotency keys, pending-before-call, unknown states after timeouts, a double-entry ledger, and webhook retries."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers reconciliation, sharding money safely, PCI scope and tokenisation, multi-region failover without double charges, and disputes."
 
 [arch]
 solves = "The payment service **records the payment first**, then charges the card network, then writes the ledger; an **idempotency key** makes retries safe, webhooks tell the shop the result with retries, and reconciliation checks our records against the bank's every day."

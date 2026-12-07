@@ -10,7 +10,7 @@ kind = "function"
 story = "Date(year, month, day) is given. Add a @classmethod from_string(text) that builds a Date from text like \"2024-05-01\"."
 hints = ["A classmethod receives the class as cls.", "Split on \"-\", convert to int, then return cls(y, m, d)."]
 approach = "A classmethod is an alternative constructor: it works on the class and returns a new object."
-gfg = "python classmethod"
+keywords = "python classmethod"
 starter = '''
 class Date:
     def __init__(self, year, month, day):
@@ -52,7 +52,7 @@ kind = "function"
 story = "Duck inherits from Flyer and Swimmer, which both define move(). Ducks should swim first, so Duck().move() must return \"swim\". Change only the class line of Duck."
 hints = ["Python searches parents from left to right (the MRO).", "Put Swimmer before Flyer."]
 approach = "The method resolution order lists Duck, then its parents in the order written."
-gfg = "python method resolution order"
+keywords = "python method resolution order"
 starter = '''
 class Flyer:
     def move(self):
@@ -97,7 +97,7 @@ kind = "function"
 story = "Write a mixin PairsMixin with a method to_pairs() that returns sorted(self.__dict__.items()). Then User(name, age) should use it by inheriting from it."
 hints = ["A mixin is a small class that only adds methods.", "class User(PairsMixin):"]
 approach = "Any class can mix in to_pairs by listing PairsMixin as a parent."
-gfg = "python mixin"
+keywords = "python mixin"
 starter = '''
 # Write class PairsMixin here
 
@@ -131,7 +131,7 @@ kind = "function"
 story = "Write Item as a @dataclass with fields name, price and qty (default 1), plus a method total() that returns price * qty."
 hints = ["from dataclasses import dataclass", "Fields are written as name: str, price: float, qty: int = 1."]
 approach = "@dataclass reads the annotated fields and writes __init__ (and __repr__, __eq__) for you."
-gfg = "python dataclasses"
+keywords = "python dataclasses"
 starter = '''
 from dataclasses import dataclass
 
@@ -171,7 +171,7 @@ kind = "function"
 story = "Temp(celsius) is given. Add a fahrenheit property: reading it converts from celsius, and setting it converts back and updates celsius."
 hints = ["F = C * 9 / 5 + 32, and C = (F - 32) * 5 / 9.", "Use @property for the getter and @fahrenheit.setter for the setter."]
 approach = "Only celsius is stored. The property computes fahrenheit on demand, so the two never disagree."
-gfg = "python property setter"
+keywords = "python property setter"
 starter = '''
 class Temp:
     def __init__(self, celsius):

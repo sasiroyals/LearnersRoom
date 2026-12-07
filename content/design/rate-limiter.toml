@@ -1,6 +1,5 @@
 id = "rate-limiter"
 title = "Rate limiter"
-like = ""
 level = "Medium"
 focus = "Token buckets, shared counters, atomic updates"
 analogy = "Think of a ticket machine at a fairground ride. Everyone gets 5 tickets, and one new ticket drops into their pocket every second. Each ride costs a ticket. Run out, and you wait. The bouncer at the gate (the gateway) checks tickets before you reach the ride, and every gate shares one record of who has how many tickets."
@@ -128,7 +127,7 @@ outro = "For most products, a short period without rate limiting is better than 
 step = [
   {from="client", to="gw", msg="GET /feed", talk="Feed please.", say="A normal request arrives."},
   {from="gw", to="redis", msg="EVAL bucket user:77", talk="Counter store, are you there?", say="The gateway asks Redis, with a short timeout of about 20 ms."},
-  {from="gw", to="gw", msg="timeout: fail open", talk="No answer in 20 ms. I will let this one through and raise an alarm.", say="No answer in time. The gateway lets the request through and records an alert, so on-call engineers know limits are not being enforced.", ask={q="Redis is not answering. What should the gateway do?", options=["Let the request through (fail open)", "Block everyone until Redis is back (fail closed)"], answer=0, why="For a normal feed, a short time without limits is far better than a full outage. Fail closed only for sensitive things like login."}, ms=20, took="gave up after a 20 ms timeout"},
+  {from="gw", to="gw", msg="timeout: fail open", down=["redis"], talk="No answer in 20 ms. I will let this one through and raise an alarm.", say="No answer in time. The gateway lets the request through and records an alert, so on-call engineers know limits are not being enforced.", ask={q="Redis is not answering. What should the gateway do?", options=["Let the request through (fail open)", "Block everyone until Redis is back (fail closed)"], answer=0, why="For a normal feed, a short time without limits is far better than a full outage. Fail closed only for sensitive things like login."}, ms=20, took="gave up after a 20 ms timeout"},
   {from="gw", to="api", msg="GET /feed", talk="Request allowed. Please serve it.", say="The request is served. Users notice nothing."},
   {from="api", to="gw", msg="200 OK", talk="Here is the feed.", say="Normal response."},
   {from="gw", to="client", msg="200 OK", talk="All good from your side.", say="Done. A circuit breaker stops the gateway calling Redis for a few seconds, so it does not wait 20 ms on every request while Redis is down."},
@@ -354,40 +353,17 @@ over = "Fail closed"
 why = "Blocking all traffic because the limiter is down is worse than letting some extra through for a few minutes. Local limits per gateway stop the worst abuse."
 
 [walk.say]
+lines = [
+  "I will build a limiter that runs in our API gateway, keyed by user or IP, with per-tier rules. It must add only a millisecond or two and must hold across many gateway servers.",
+  "The gateway checks the bucket in Redis. If a token is available it takes one and forwards the request; if not, it returns 429 with Retry-After.",
+  "I would choose a token bucket: it allows short bursts, enforces the average rate, and needs only two numbers per client. The check runs as a Lua script so it is atomic.",
+]
 traps = [
     "Drawing a separate limiter service and forgetting the extra hop it adds to every request.",
     "Counting in each server's memory, so the limit multiplies by the number of servers.",
     "Reading and writing the counter in two steps, which lets concurrent requests slip through.",
     "Not saying what happens when the counter store is down.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Ask what is being limited (users, IPs, API keys), whether limits differ by tier, and whether this is for our own API or a product we sell."
-line = "I will build a limiter that runs in our API gateway, keyed by user or IP, with per-tier rules. It must add only a millisecond or two and must hold across many gateway servers."
-
-[[walk.say.plan]]
-title = "Entities and interface"
-time = "about 5 min"
-text = "Rules, client identity and buckets. The interface is one internal call, `isAllowed`, plus the 429 response clients see."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 10 min"
-text = "Client, gateway with the limiter, Redis, API servers. Trace an allowed request and a rejected one."
-line = "The gateway checks the bucket in Redis. If a token is available it takes one and forwards the request; if not, it returns 429 with Retry-After."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 20 min"
-text = "Algorithm choice, atomicity across gateways, sharding Redis, and failure behaviour. These are where the interview is won."
-line = "I would choose a token bucket: it allows short bursts, enforces the average rate, and needs only two numbers per client. The check runs as a Lua script so it is atomic."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Restate latency, correctness and availability, and mention the fail-open choice."
 
 [[walk.say.follow]]
 q = "How would you give different endpoints different limits?"
@@ -408,18 +384,6 @@ strong = "Counters live in Redis and each check is one Lua script that refills a
 [[walk.say.strong]]
 weak = "Redis is fast so it will scale."
 strong = "A million checks a second at about 100,000 per node is 10 shards, keyed by client so each client's bucket is on one shard. Memory is only about 10 GB."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Picks an algorithm, stores counters centrally, returns 429."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Compares algorithms, makes the check atomic, sizes Redis, explains fail-open and the rate-limit headers."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers hot keys (one huge client), multi-region limits, rule rollout without restarts, and limiting by cost rather than request count."
 
 [arch]
 solves = "Every gateway checks a **shared counter store** before passing a request on, so the limit holds across all servers. Rules come from config, the check is one fast atomic operation, and rejected requests get a clear 429 without touching the API servers."

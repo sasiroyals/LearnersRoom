@@ -42,7 +42,8 @@ budget = 22000
 
 [[reported]]
 company = "Meta"
-as_asked = "Design the Facebook news feed"
+asked = "Design a social network's home feed (the question named Facebook's)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""
@@ -50,7 +51,8 @@ confidence = "high"
 
 [[reported]]
 company = "Meta"
-as_asked = "Design Instagram's newsfeed"
+asked = "Design the home feed of a photo app (the question named Instagram's)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

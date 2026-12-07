@@ -1,6 +1,5 @@
 id = "photo-sharing"
 title = "Photo sharing"
-like = "Instagram"
 level = "Hard"
 focus = "Media storage, CDN, hybrid feed"
 analogy = "Think of a photo club's notice board. Members do not hand their photos to the club secretary; they pin them in a big shared archive and give the secretary a card saying `new photo, here`. The secretary slips that card into each follower's pigeonhole. Prints of popular photos are kept at every branch, so nobody waits for the archive."
@@ -124,6 +123,24 @@ step = [
   {from="cdn", to="store", msg="first time: fetch 900/640", talk="I do not have this one yet. Fetching it once.", say="On the first request in this city, the CDN fetches from storage and keeps a copy. Everyone else nearby gets the copy.", data={cdn="900/640 cached"}},
 ]
 
+[[sim]]
+id = "db-down"
+title = "The posts database fails"
+intro = "The posts database's primary fails for a minute during the evening peak. Millions are scrolling; a few thousand are posting."
+outro = "Scrolling barely noticed: feeds came from the cache and photos from the CDN. Posting paused for a minute, with photos already safe in storage, and the posts went through on retry."
+data = {db = "primary up"}
+step = [
+  {from="db", to="db", msg="primary fails", talk="…", say="The **posts DB** primary fails; a replica is being promoted.", down=["db"]},
+  {from="viewer", to="gw", msg="GET /feed", talk="What's new?", say="A viewer scrolls."},
+  {from="gw", to="feed", msg="feed", talk="Feed please.", say="The **feed service** reads the pre-built feed."},
+  {from="feed", to="fcache", msg="get feed (hit)", talk="Here's the feed.", say="It comes from the **feed cache**; the database is not needed."},
+  {from="viewer", to="cdn", msg="GET photos", talk="Images please.", say="Photos come from the **CDN**."},
+  {from="poster", to="store", msg="upload photo", talk="Here's my photo.", say="A poster uploads; the photo lands safely in **photo storage**."},
+  {from="poster", to="gw", msg="create post", talk="Post it.", say="Now the post itself must be saved."},
+  {from="gw", to="post", msg="save post (db down)", talk="Can't save right now.", say="The **post service** cannot write. The app keeps the post queued and shows 'posting…'.", ask={q="Why is the photo not lost even though the post failed?", options=["It was uploaded to storage first; only the small post record is retried", "The CDN keeps it", "It is lost"], answer=0, why="Separating the heavy upload from the small database write makes retries cheap and safe."}},
+  {from="post", to="db", msg="save post (retry)", talk="Saved.", say="A minute later the new primary is up and the app's retry succeeds.", up=["db"]},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a photo app. Most requests are phones loading photos, which the CDN serves from nearby. Some open the feed, and a few post new photos. Push the traffic, then switch the CDN off and watch photo storage."
@@ -151,7 +168,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is Instagram: a news feed plus heavy media. Say early that photo bytes never pass through our app servers: they go straight to storage and are served by a CDN."
+intro = "This is a photo sharing app: a news feed plus heavy media. Say early that photo bytes never pass through our app servers: they go straight to storage and are served by a CDN."
 questions = [
   {q="Photos only, or video too?", a="Photos only for this version."},
   {q="How big are photos?", a="Up to about 10 MB from the phone; we make smaller copies."},
@@ -309,29 +326,10 @@ over = "Build the feed when it is read"
 why = "Reads are much more common than posts, so precomputing pays. Celebrity posts are merged in at read time to avoid millions of writes."
 
 [walk.say]
+lines = [
+  "Photos are big and read far more than written, so bytes must go straight to object storage and be served from a CDN.",
+]
 traps = ["Uploading photos through the API.", "Forgetting resized copies and the CDN.", "Fanning out celebrity posts to everyone."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Post, follow, feed. Call out media size and feed latency."
-line = "Photos are big and read far more than written, so bytes must go straight to object storage and be served from a CDN."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Post, Follow, Photo, Feed."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Upload path with presigned URLs and resizing, fan-out to feed cache, feed service and CDN."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Media pipeline, celebrities, inactive users."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap latency and storage cost."
-
 [[walk.say.follow]]
 q = "How would you add likes without slowing anything down?"
 a = "Write likes to their own table and keep a count per post, updated in batches; show approximate counts for very popular posts."
@@ -346,18 +344,6 @@ strong = "The app gets a presigned S3 URL and uploads directly. An S3 event trig
 [[walk.say.strong]]
 weak = "We serve photos from storage."
 strong = "About 580,000 photo loads a second come from a CDN at roughly a 97% hit rate, so storage sees under 20,000 a second and viewers get photos from a nearby edge."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Object storage for photos, a feed, and a CDN."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Presigned uploads, resizing pipeline, CDN numbers, precomputed feeds with a celebrity exception."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers storage tiers and cost, CDN cache keys and invalidation for deleted photos, hot posts, and multi-region uploads."
 
 [arch]
 solves = "Photos go **straight to photo storage** and are served from a **CDN**; the post service saves only the caption and photo URL, and fan-out puts post IDs into followers' feed caches. The heavy bytes and the light feed logic never share a path."

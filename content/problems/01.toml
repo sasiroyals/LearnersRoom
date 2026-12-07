@@ -10,7 +10,7 @@ kind = "output"
 story = "Two numbers are stored in a and b. Swap them so that a holds b's old value and b holds a's old value. Then print a, then b, on separate lines."
 hints = ["If you write a = b first, a's old value is lost. Save it in another name first.", "Python can also swap in one line: a, b = b, a."]
 approach = "a, b = b, a works out both values on the right first, then gives them to the names on the left, so nothing is lost."
-gfg = "python swap two variables"
+keywords = "python swap two variables"
 starter = '''
 # The input is already in: a, b
 # Write your code below and print the answer.
@@ -57,7 +57,7 @@ kind = "output"
 story = "score is given. Add 10 to it, then double it, then print the final score."
 hints = ["score + 10 on its own works out a value but does not change score.", "Write score = score + 10 so the name points at the new value."]
 approach = "Each line works out a new value and points score at it. The second line uses the score from the first."
-gfg = "python variables assignment"
+keywords = "python variables assignment"
 starter = '''
 score + 10
 score * 2
@@ -99,7 +99,7 @@ kind = "output"
 story = "a and b hold digits as text, like \"3\" and \"4\". Print them joined together on the first line (34), and their sum as numbers on the second line (7)."
 hints = ["a + b on two pieces of text joins them.", "int(a) turns the text \"3\" into the number 3."]
 approach = "+ joins text and adds numbers. Converting with int() first changes which one happens."
-gfg = "python type conversion"
+keywords = "python type conversion"
 starter = '''
 # The input is already in: a, b
 # Write your code below and print the answer.
@@ -145,7 +145,7 @@ kind = "output"
 story = "age_text holds an age as text, for example \"15\". Print the age the person will be next year."
 hints = ["You cannot add 1 to text. Convert it first.", "int(age_text) + 1"]
 approach = "int() turns the text into a number, and then + 1 is normal maths."
-gfg = "python int function"
+keywords = "python int function"
 starter = '''
 print(age_text + 1)
 '''

@@ -1,5 +1,5 @@
 id = "messenger"
-title = "Design a messaging app like WhatsApp or Messenger"
+title = "Design a messaging app"
 level = "hard"
 order = 25
 minutes = 55
@@ -41,7 +41,8 @@ budget = 20000
 
 [[reported]]
 company = "Meta"
-as_asked = "Design Facebook Messenger or WhatsApp"
+asked = "Design a messaging app (the question named Facebook Messenger and WhatsApp)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""
@@ -49,7 +50,8 @@ confidence = "high"
 
 [[reported]]
 company = "Meta"
-as_asked = "Design Facebook Chat"
+asked = "Design one-to-one chat inside a social network (the question named Facebook Chat)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

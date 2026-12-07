@@ -10,7 +10,7 @@ kind = "output"
 story = "n is a whole number. Print even if it is even, otherwise print odd."
 hints = ["A number is even when dividing by 2 leaves nothing over.", "if n % 2 == 0:"]
 approach = "n % 2 is 0 for even numbers and 1 for odd ones, so one test chooses the branch."
-gfg = "python check even or odd"
+keywords = "python check even or odd"
 starter = '''
 # The input is already in: n
 # Write your code below and print the answer.
@@ -59,7 +59,7 @@ kind = "output"
 story = "score is a mark from 0 to 100. Print pass if it is 50 or more, otherwise fail."
 hints = ["\"50 or more\" includes 50 itself.", "Use >= rather than >."]
 approach = ">= includes the boundary, so exactly 50 passes."
-gfg = "python comparison operators"
+keywords = "python comparison operators"
 starter = '''
 if score > 50:
     print("pass")
@@ -110,7 +110,7 @@ kind = "output"
 story = "year is a year. Print leap if it is a leap year, otherwise print not leap. A leap year divides by 4, except years that divide by 100, which must also divide by 400."
 hints = ["Two ways to be a leap year: divisible by 400, or divisible by 4 but not by 100.", "Combine the tests with and / or, and use brackets to keep them clear."]
 approach = "The or covers the 400 rule; the and covers the 4-but-not-100 rule."
-gfg = "python program to check leap year"
+keywords = "python program to check leap year"
 starter = '''
 # The input is already in: year
 # Write your code below and print the answer.
@@ -159,7 +159,7 @@ kind = "output"
 story = "score is a mark from 0 to 100. Print A for 90 or more, B for 80 or more, C for 70 or more, and F for anything lower."
 hints = ["Only the first true branch of an if / elif chain runs.", "Check the highest grade first."]
 approach = "Checking from the top down means each elif only sees scores below the ones above it."
-gfg = "python if elif else"
+keywords = "python if elif else"
 starter = '''
 if score >= 70:
     print("C")

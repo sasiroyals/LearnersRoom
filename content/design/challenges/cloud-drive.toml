@@ -1,5 +1,5 @@
 id = "cloud-drive"
-title = "Design a cloud drive like Google Drive or Dropbox"
+title = "Design a cloud drive for files and sharing"
 level = "hard"
 order = 26
 minutes = 55
@@ -41,7 +41,8 @@ budget = 18000
 
 [[reported]]
 company = "Google"
-as_asked = "Design Google Drive."
+asked = "Design a cloud drive for storing and sharing files (the question named Google Drive)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"
@@ -49,7 +50,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Amazon"
-as_asked = "Design a service like Dropbox."
+asked = "Design a cloud file storage and sync service (the question named Dropbox)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

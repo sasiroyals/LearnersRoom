@@ -159,7 +159,7 @@ tradeoffs = [
   {choice = "Growing the app tier", pick = "many small stateless servers", over = "one very large server", why = "No ceiling, cheaper per unit of work, and survives crashes. The cost is a load balancer and moving state to shared stores."},
   {choice = "Growing the database early on", pick = "scale up first", over = "sharding from day one", why = "One big database is simple and consistent and goes a long way. Sharding adds lots of complexity; do it only when the numbers say so."},
 ]
-related = ["url-shortener", "news-feed", "flash-sale"]
+related = ["url-shortener", "news-feed", "inventory-hold"]
 
 [learn.interview]
 intro = "Every design grows. Interviewers want to hear which part becomes the bottleneck first and how you would scale it, with numbers."

@@ -1,6 +1,5 @@
 id = "web-crawler"
 title = "Web crawler"
-like = ""
 level = "Hard"
 focus = "Queues, politeness, fault tolerance"
 analogy = "Think of a team of librarians copying the internet. One person keeps the to-do list of addresses, runners fetch pages, readers pull out the text and any new addresses, and a checker crosses off addresses already done. Everyone is polite: no runner visits the same shop more than once every couple of seconds."
@@ -133,7 +132,7 @@ outro = "Retries with growing delays, then giving up, keep one broken site from 
 step = [
   {from="frontier", to="crawler", msg="slow.example/page", talk="Next: slow.example/page.", say="A fetcher takes the URL."},
   {from="crawler", to="web", msg="GET /page", talk="Hello slow.example?", say="The request is sent."},
-  {from="crawler", to="crawler", msg="timeout after 5 s", talk="No answer after 5 seconds.", say="No response.", ms=5000, took="waited 5 s for an answer"},
+  {from="crawler", to="crawler", msg="timeout after 5 s", down=["web"], talk="No answer after 5 seconds.", say="No response.", ms=5000, took="waited 5 s for an answer"},
   {from="crawler", to="frontier", msg="retry later (attempt 2)", talk="Back on the list. Try again in 30 seconds.", say="The message is returned with an exponential back-off delay: 30 s, then 2 min, then 10 min."},
   {from="crawler", to="seen", msg="mark failed after 5 attempts", talk="Five failures. Marking it failed.", say="After the last attempt, the URL goes to a dead-letter queue and is marked failed in the metadata so it is not re-discovered and re-queued.", data={seen="slow.example/page: failed"}},
 ]
@@ -150,7 +149,7 @@ flow = [
 ]
 node = [
   {id="frontier", n=1, cap=50000},
-  {id="crawler", n=4, cap=1000, ms=5},
+  {id="crawler", n=4, cap=1000, ms=5, max=60},
   {id="web", ms=400},
   {id="dns", n=1, cap=80000},
   {id="parseq", n=1, cap=50000},
@@ -349,38 +348,15 @@ over = "Fetch and parse in one worker"
 why = "Fetching is network bound, parsing is CPU bound. Separate stages scale on their own, and a parsing bug does not force refetching."
 
 [walk.say]
+lines = [
+  "Ten billion pages in five days is about 23,000 pages a second, and we have to be polite to every site while doing it.",
+  "I will split fetching and parsing into separate worker pools joined by queues, and store raw pages before parsing so nothing is downloaded twice.",
+]
 traps = [
     "Forgetting robots.txt and per-domain rate limits.",
     "Fetching and parsing in the same step, so a parse failure means downloading again.",
     "Keeping the URL queue in memory.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Purpose, number of pages, time budget, politeness."
-line = "Ten billion pages in five days is about 23,000 pages a second, and we have to be polite to every site while doing it."
-
-[[walk.say.plan]]
-title = "Entities and interface"
-time = "about 5 min"
-text = "URL, Domain, Page. Explain that the system is a pipeline, not an API."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Frontier, fetchers, page store, parse queue, parsers, URL metadata."
-line = "I will split fetching and parsing into separate worker pools joined by queues, and store raw pages before parsing so nothing is downloaded twice."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Fault tolerance, politeness, duplicates, throughput."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Check the numbers against the 5-day target."
 
 [[walk.say.follow]]
 q = "How would you re-crawl pages to keep them fresh?"
@@ -397,18 +373,6 @@ strong = "23,000 pages a second overall, but at most about one a second per doma
 [[walk.say.strong]]
 weak = "We check a database to avoid duplicate URLs."
 strong = "Each page brings about 50 links, so over a million checks a second. A 12 GB Bloom filter answers `definitely new` in memory; only `maybe seen` goes to the database."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Frontier queue, fetchers, parsers and storage; robots.txt and a duplicate check."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Per-domain politeness, retries with visibility timeouts, Bloom filters, URL normalisation, and numbers for throughput and storage."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers crawler traps, near-duplicate detection, DNS as a bottleneck, prioritising important pages, and running across regions."
 
 [arch]
 solves = "A pipeline of **queues and workers** fetches pages, stores them, and extracts links back into the frontier. Each stage scales on its own, a per-site queue keeps fetching polite, and anything that fails goes back on a queue instead of being lost."

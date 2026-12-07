@@ -1,6 +1,5 @@
 id = "notifications"
 title = "Notification system"
-like = ""
 level = "Medium"
 focus = "Fan-out, retries, user preferences"
 analogy = "Think of a post room in a big office. Any department can drop a letter in the inbox tray. A clerk checks each person's note on the wall (`email only, never after 22:00`) and puts the letter in the right outgoing bag: email, SMS or phone push. If a courier comes back saying `no one home`, the letter goes back in the bag to try again later."
@@ -131,6 +130,23 @@ step = [
   {from="w_email", to="log", msg="ship-881 email: sent", talk="Email sent on the second try.", say="Logged.", data={log="ship-881: push sent, email sent", q_email="(empty)"}},
   {from="svc", to="api", msg="notify pia (key ship-881) again", talk="Did that work? Sending it again to be safe.", say="The caller retries the same request."},
   {from="api", to="api", msg="key ship-881 seen → skip", talk="I have already handled ship-881. Ignoring.", say="The idempotency key is checked first.", ask={q="What stops Pia getting the notification twice?", options=["The caller remembers", "The notification service skips a key it has already seen"], answer=1, why="Callers retry when unsure. Deduplicating by key on our side makes that safe."}},
+]
+
+[[sim]]
+id = "provider-down"
+title = "The push platform is down"
+intro = "The push platform that delivers to phones has an outage for twenty minutes. Thousands of order updates are waiting to go out."
+outro = "Push sends backed off and waited in the queue, email kept flowing, and every push was delivered when the platform recovered, except ones that had expired and were no longer worth sending."
+data = {q_push = "0 waiting", log = "…"}
+step = [
+  {from="apns", to="apns", msg="outage", talk="…", say="The **push platform** stops accepting messages.", down=["apns"]},
+  {from="svc", to="api", msg="order 512 shipped", talk="Tell Mei her order shipped.", say="Notifications keep arriving."},
+  {from="api", to="q_push", msg="push for Mei", talk="A push for Mei.", say="Queued as usual."},
+  {from="q_push", to="w_push", msg="push for Mei", talk="Send this.", say="A **push sender** takes it."},
+  {from="w_push", to="apns", msg="send (503)", talk="…", say="The platform refuses."},
+  {from="w_push", to="log", msg="deferred, retry in 1 min", talk="Deferred.", say="The attempt is logged and the message returns to the queue with a growing delay.", data={q_push = "40,000 waiting"}, ask={q="An 'item back in stock' push has waited 6 hours. Should it still be sent?", options=["Only if still useful: each message carries an expiry, and stale ones are dropped", "Always", "Never send anything late"], answer=0, why="Late notifications can be worse than none. Expiry times let the system drop what no longer matters."}},
+  {from="api", to="q_email", msg="email for Mei", talk="And her email.", say="Email has its own queue and senders, so it is unaffected."},
+  {from="w_push", to="apns", msg="send (backlog)", talk="Here's the backlog, steadily.", say="The platform recovers and senders drain the queue at a controlled rate.", up=["apns"], data={q_push = "draining"}},
 ]
 
 # ---------- playground ----------
@@ -328,29 +344,10 @@ over = "In each calling team's code"
 why = "One place means every team respects opt-outs and quiet hours, and users change settings once."
 
 [walk.say]
+lines = [
+  "This is a platform: other services say what happened, and we decide how and whether to tell the user.",
+]
 traps = ["Every team calling providers directly.", "One queue for all channels and priorities.", "Retrying without deduplication."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Channels, preferences, bulk; latency and no duplicates."
-line = "This is a platform: other services say what happened, and we decide how and whether to tell the user."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Notification, Preference, Template; one send endpoint."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Notification service, preferences, queue and workers per channel, delivery log."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Isolation and priority, retries and dedup, campaigns."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap reliability."
-
 [[walk.say.follow]]
 q = "How do you respect quiet hours?"
 a = "If a non-urgent notification would land in the user's quiet hours, schedule it for when they end instead of queueing it now."
@@ -365,18 +362,6 @@ strong = "Each channel has its own high, normal and bulk queues with separate se
 [[walk.say.strong]]
 weak = "We retry failures."
 strong = "Retries use exponential backoff with jitter and go to a dead-letter queue after five attempts; callers' idempotency keys mean a retried request never produces a second notification."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "A notification service with queues, preferences and providers."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Per-channel and per-priority isolation, idempotency, backoff with dead-letter, and campaign handling."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers provider rate limits and failover between providers, quiet hours across time zones, analytics on opens, and multi-tenant fairness."
 
 [arch]
 solves = "Other services call one notification service, which checks preferences and puts each message on a **queue per channel**; dedicated senders deliver through push and email providers, retry failures and record every delivery. A slow email provider never blocks a push."

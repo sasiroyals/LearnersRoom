@@ -1,6 +1,5 @@
 id = "job-scheduler"
 title = "Job scheduler"
-like = ""
 level = "Hard"
 focus = "Time-based queues, at-least-once execution"
 analogy = "Think of a kitchen with a wall of order tickets sorted by the time each dish is due. A runner walks past every few seconds, pulls the tickets that are due, and hands them to free cooks. A cook who takes a ticket writes their name on it; if they faint, the ticket goes back on the wall after a while so another cook can make the dish."
@@ -106,7 +105,7 @@ outro = "No job was silently lost. The queue's visibility timeout handed it to a
 data = { queue = "e5 (charge card)" }
 step = [
   {from="queue", to="w1", msg="e5", talk="Worker 1, charge this card.", say="Worker 1 takes e5. The queue hides it for 5 minutes.", data={w1="running e5", queue="e5 hidden until 09:05"}},
-  {from="w1", to="w1", msg="crash", talk="Ugh...", say="The machine dies. No result is recorded and no heartbeat is sent.", data={w1="DEAD"}},
+  {from="w1", to="w1", msg="crash", down=["w1"], talk="Ugh...", say="The machine dies. No result is recorded and no heartbeat is sent.", data={w1="DEAD"}},
   {from="queue", to="w2", msg="e5 (timeout passed)", talk="No one finished e5 in 5 minutes. Worker 2, please try.", say="When the visibility timeout ends, the job reappears and another worker takes it.", data={w2="running e5 (attempt 2)"}, ask={q="Worker 1 may have charged the card before dying. How do we avoid charging twice?", options=["Hope it did not", "Pass an idempotency key so the payment provider ignores the repeat", "Never retry jobs"], answer=1, why="Jobs run at least once, so they must be safe to repeat. An idempotency key turns the second charge into a no-op."}, wait="for the 5-minute visibility timeout"},
   {from="w2", to="db", msg="e5 done", talk="Card charged (key e5, so no double charge). Done.", say="The result is recorded.", data={db="e5: done (attempt 2)", w2="idle"}},
 ]
@@ -294,29 +293,10 @@ over = "Retry immediately"
 why = "Spreads retries out so a struggling downstream can recover; jitter stops thousands of jobs retrying at the same instant."
 
 [walk.say]
+lines = [
+  "I will aim for at-least-once execution within a few seconds of the scheduled time, and make jobs idempotent.",
+]
 traps = ["Polling a huge table without an index on run time.", "Promising exactly-once execution.", "Marking jobs done before they finish."]
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "One-off and recurring jobs, start delay, retries, scale."
-line = "I will aim for at-least-once execution within a few seconds of the scheduled time, and make jobs idempotent."
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Job and Execution; create, list, cancel."
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "API and DB, scheduler with look-ahead, ready queue, workers."
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Timing at scale, crash recovery, retries."
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap guarantees and failure handling."
-
 [[walk.say.follow]]
 q = "How do you run two schedulers without both enqueuing the same job?"
 a = "Partition jobs by ID so each scheduler owns some partitions, or claim each execution with a conditional update (`status pending → queued`) so only one scheduler wins."
@@ -331,18 +311,6 @@ strong = "Several scheduler instances each claim due executions with `FOR UPDATE
 [[walk.say.strong]]
 weak = "We make sure jobs run exactly once."
 strong = "Exactly-once is not achievable across a crash, so we promise at-least-once and pass an execution ID that tasks use to ignore repeats."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Store jobs, find due ones, queue them for workers, retry failures."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Indexed due-job query with safe claiming, at-least-once with idempotency, heartbeats and sweepers, backoff, and worker sizing."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers partitioning schedulers with leases, very large cron bursts at the top of the hour, priorities and fairness between tenants, and job dependencies."
 
 [arch]
 solves = "Jobs are stored with their **next run time**; the scheduler repeatedly picks jobs that are due and moves them onto a **ready queue**, and workers run them and record the result. If a worker crashes, the unacknowledged job goes back on the queue."

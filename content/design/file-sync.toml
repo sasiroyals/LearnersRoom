@@ -1,6 +1,5 @@
 id = "file-sync"
 title = "File storage and sync"
-like = "Dropbox"
 level = "Medium"
 focus = "Large uploads, presigned URLs, change sync"
 analogy = "Think of a library that stores books in numbered chapters. When you hand in a new edition where only chapter 37 changed, the librarian only takes chapter 37 from you, because the other 99 chapters are already on the shelf. Every reader's copy is then updated by checking a list of `what changed since you last visited`."
@@ -120,6 +119,24 @@ step = [
   {from="laptop", to="store", msg="PUT chunk 37 (4 MB)", talk="Uploading 4 MB instead of 400 MB.", say="4 MB goes up instead of 400 MB.", ms=1000, took="uploading one 4 MB chunk"},
   {from="store", to="meta", msg="chunk stored", talk="Chunk 37 arrived.", say="Storage confirms.", data={store="101 chunks (v1 + new chunk 37)"}},
   {from="meta", to="db", msg="version 2, change #43", talk="Version 2 saved. Version 1 still exists.", say="A new version of the file is recorded with its updated chunk list. The old version still points at its old chunks, which makes version history almost free.", data={db="project: version 2\nchanges: …, #43"}},
+]
+
+[[sim]]
+id = "outage"
+title = "The file service goes down mid-upload"
+intro = "Sara saves a large video edit on her laptop. The chunks start uploading, then the file service goes down before the new version is recorded."
+outro = "Chunks that reached blob storage were kept, so when the file service returned only the small commit had to be retried. The phone then synced the new version as usual."
+data = {db = "edit.mov v7", laptop = "edit.mov v8: 12 of 12 chunks to send"}
+step = [
+  {from="meta", to="meta", msg="crash", talk="…", say="The **file service** stops.", down=["meta"]},
+  {from="laptop", to="store", msg="upload chunks (by content hash)", talk="Here are my changed chunks.", say="Chunks go straight to **blob storage**, which is still up. Each is named by the hash of its content.", data={laptop = "edit.mov v8: chunks uploaded, commit pending"}},
+  {from="laptop", to="gw", msg="commit v8 (chunk list)", talk="Version 8 is made of these chunks.", say="The laptop asks to record the new version."},
+  {from="gw", to="meta", msg="commit (fails: 503)", talk="…", say="The gateway cannot reach the file service. The laptop is told to try again later.", ask={q="Should the laptop upload all the chunks again when it retries?", options=["No: chunks are named by content hash, so the service can see they are already stored", "Yes, always", "Only the first chunk"], answer=0, why="Content-addressed chunks make retries cheap: only missing chunks are sent."}},
+  {from="laptop", to="laptop", msg="retry in 30 s, then 60 s …", talk="I'll keep version 8 queued.", say="The sync client keeps the change queued and retries with backoff. Sara keeps working."},
+  {from="laptop", to="gw", msg="commit v8 (retry)", talk="Version 8, again.", say="The file service is back.", up=["meta"]},
+  {from="gw", to="meta", msg="commit", talk="Record version 8.", say="It checks every chunk exists in blob storage."},
+  {from="meta", to="db", msg="edit.mov v8", talk="Version 8 saved.", say="The new version is recorded; the phone will be notified.", data={db = "edit.mov v8"}},
+  {from="phone", to="gw", msg="sync: what changed?", talk="Anything new?", say="The phone picks up version 8 and downloads only the chunks it lacks."},
 ]
 
 # ---------- playground ----------
@@ -407,39 +424,16 @@ over = "Last write wins, or merging"
 why = "Nobody loses work and the logic is simple. Merging is impossible for most file types; last write wins silently throws work away."
 
 [walk.say]
+lines = [
+  "Files can be up to 50 GB, so uploads must be chunked and resumable, and the bytes should never touch our application servers.",
+  "The client asks the file service for presigned URLs, uploads the chunks straight to S3, and S3 tells us when they land. Then the change is added to the user's change log.",
+]
 traps = [
     "Sending file bytes through the API servers.",
     "Ignoring resumable uploads when the interviewer said files can be gigabytes.",
     "Polling the whole folder to sync instead of keeping a change log.",
     "Forgetting that presigned URLs must expire and be scoped to one object.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Upload, download, share, sync. Ask the maximum file size and say why it matters."
-line = "Files can be up to 50 GB, so uploads must be chunked and resumable, and the bytes should never touch our application servers."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "File, Chunk, Share, Change. Show that the upload API returns URLs, not a place to send bytes."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Clients, gateway, file service, metadata database, blob storage. Trace an upload with presigned URLs, then a sync to a second device."
-line = "The client asks the file service for presigned URLs, uploads the chunks straight to S3, and S3 tells us when they land. Then the change is added to the user's change log."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Large and resumable uploads, fast sync, de-duplication, and conflicts."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap durability (object storage keeps several copies), speed, and the cost savings from de-duplication."
 
 [[walk.say.follow]]
 q = "How do you make downloads fast worldwide?"
@@ -464,18 +458,6 @@ strong = "Each device long-polls a per-user change log with a cursor. That is ab
 [[walk.say.strong]]
 weak = "We store everything in a database."
 strong = "Bytes are about 5 EB, so they go to object storage; metadata is about 50 TB, sharded by user in a database. Different sizes, different systems."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Separates metadata from file bytes, uses blob storage, and has some way for devices to find changes."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Presigned chunked uploads that resume, a change log with cursors and long polling, de-duplication by hash, and a clear conflict rule."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers chunk garbage collection with reference counts, metadata sharding and hot shared folders, storage tiers for old versions, and the cost of 5 EB."
 
 [arch]
 solves = "File bytes go **straight between devices and blob storage** using presigned URLs, while the small file service only records metadata and a change log. Devices sync by asking for changes since their last cursor, so big files and many devices never overload our servers."

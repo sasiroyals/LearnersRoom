@@ -1,12 +1,12 @@
 id = "code-judge"
-title = "Design an online coding judge like HackerRank"
+title = "Design an online coding judge"
 level = "hard"
 order = 36
 minutes = 50
 experience = ["senior"]
 topics = ["Contest bursts", "Sandboxed execution", "Result storage"]
 concepts = ["queues", "fault tolerance", "scaling"]
-lessons = ["problem:code-judge", "concept:queues", "concept:fault-tolerance", "concept:scaling"]
+lessons = ["problem:online-exam", "concept:queues", "concept:fault-tolerance", "concept:scaling"]
 brief = """An online judge runs people's code against hidden tests. It serves 5,000 requests a second normally: seven in ten are people reading problems and results, three in ten are submissions. When a big contest starts, traffic jumps five-fold for the first half minute as thousands submit at once. Running untrusted code is slow and dangerous, so it happens in sandboxes on separate judge machines. A submission may wait a little before it is judged, but it must never be lost, and the contest leaderboard must not fall over while the judges catch up."""
 functional = [
   "Read a problem and submit a solution.",
@@ -42,7 +42,8 @@ budget = 3000
 
 [[reported]]
 company = "Meta"
-as_asked = "Design HackerRank"
+asked = "Design an online coding test platform (the question named HackerRank)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""

@@ -10,7 +10,7 @@ kind = "function"
 story = "Write clamp(value: int, low: int, high: int) -> int that returns value limited to the range low to high."
 hints = ["Type hints describe the types; Python does not check them when the code runs.", "return max(low, min(value, high))"]
 approach = "min caps the value at high and max lifts it to low. The hints are documentation for people and tools."
-gfg = "python type hints"
+keywords = "python type hints"
 starter = '''
 def clamp(value: int, low: int, high: int) -> int:
     # Write your code here
@@ -39,7 +39,7 @@ kind = "function"
 story = "Describable is a Protocol with describe() -> str. Write describe_all(items) that returns \"; \" joined descriptions. Cat and Car do not inherit from Describable but still fit it."
 hints = ["A Protocol is checked by shape, not by inheritance.", "\"; \".join(i.describe() for i in items)"]
 approach = "Any object with the right method fits the Protocol, so the function works for both classes."
-gfg = "python typing protocol"
+keywords = "python typing protocol"
 starter = '''
 from typing import Protocol
 
@@ -101,7 +101,7 @@ kind = "function"
 story = "Write is_valid_password(pw): True when pw has at least 8 characters and at least one digit. Then add a few assert lines under it that test your function."
 hints = ["any(ch.isdigit() for ch in pw) checks for a digit.", "assert is_valid_password(\"abc12345\") stays silent when it passes."]
 approach = "Each assert is a tiny test: it does nothing when true and stops the program when false."
-gfg = "python assert"
+keywords = "python assert"
 starter = '''
 def is_valid_password(pw):
     # Write your code here

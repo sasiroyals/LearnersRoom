@@ -10,7 +10,7 @@ kind = "function"
 story = "Write area(width, height) that returns the area of a rectangle."
 hints = ["The area is width times height.", "Use return, not print."]
 approach = "The arguments arrive in width and height, and return hands the answer back to the caller."
-gfg = "python functions"
+keywords = "python functions"
 starter = '''
 def area(width, height):
     # Write your code here
@@ -39,7 +39,7 @@ kind = "function"
 story = "is_even(n) should return True if n is even and False otherwise. The current version prints the answer instead of returning it, so callers get None. Fix it."
 hints = ["print shows a value; return hands it back to the caller.", "return n % 2 == 0"]
 approach = "Without return, a function gives back None, however much it prints."
-gfg = "python return statement"
+keywords = "python return statement"
 starter = '''
 def is_even(n):
     print(n % 2 == 0)
@@ -67,7 +67,7 @@ kind = "function"
 story = "Write greet(name, greeting=\"Hello\") that returns text like \"Hello, Sam!\". If no greeting is given, use Hello."
 hints = ["A default value goes in the def line: greeting=\"Hello\".", "Build the text with an f-string: f\"{greeting}, {name}!\""]
 approach = "The default fills greeting only when the caller leaves it out; a keyword argument can still change it."
-gfg = "python default arguments"
+keywords = "python default arguments"
 starter = '''
 def greet(name, greeting="Hello"):
     # Write your code here
@@ -96,7 +96,7 @@ kind = "function"
 story = "count_long(words) should return how many words have more than 3 letters. The current version crashes because it changes a global count. Make the count local and return it."
 hints = ["Python treats count as local inside the function because you assign to it.", "Start count = 0 inside the function and return it at the end."]
 approach = "A local counter starts fresh on every call and is handed back with return."
-gfg = "python global and local variables"
+keywords = "python global and local variables"
 starter = '''
 count = 0
 

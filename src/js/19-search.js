@@ -16,7 +16,7 @@ function sxIndex(){
     I.push({g:'Lessons', t: l.name || l.title, s:`${coLangName(lg)} · ${c.title}`, k: lg==='py' ? '.py' : '.java', words: (l.title||'') + ' ' + c.title, go: ()=> coOpen(l.id)}))));
   Object.values(PROBLEMS).flat().forEach(p=> I.push({g:'Practice problems', t:p.title, s:`${p.level} · ${p.lesson||''}`, k:p.level, words:p.story||'', go: ()=> openProblem(p.id)}));
   Object.values(SD_CONCEPTS).forEach(c=> I.push({g:'System Design concepts', t:c.title, s:c.lede ? c.lede.slice(0, 90) : 'Concept', words:(c.focus||'') + ' ' + (c.lede||''), go: ()=>{ setMode('design'); sdOpen(c.id); }}));
-  Object.values(SD_PROBLEMS).forEach(p=> I.push({g:'System Design problems', t:p.title, s:p.like ? 'like ' + p.like : 'Interview problem', words:(p.focus||'') + ' ' + (p.lede||''), go: ()=>{ setMode('design'); sdOpen(p.id); }}));
+  Object.values(SD_PROBLEMS).forEach(p=> I.push({g:'System Design problems', t:p.title, s:'Design problem', words:(p.focus||'') + ' ' + (p.lede||''), go: ()=>{ setMode('design'); sdOpen(p.id); }}));
   I.forEach(x=> x.hay = (x.t + ' ' + (x.s||'') + ' ' + (x.words||'')).toLowerCase());
   return sx.index = I;
 }

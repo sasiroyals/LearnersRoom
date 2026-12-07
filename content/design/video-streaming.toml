@@ -1,11 +1,10 @@
 id = "video-streaming"
 title = "Video upload and streaming"
-like = "YouTube"
 level = "Hard"
 focus = "Chunked uploads, transcoding, adaptive streaming"
 analogy = "Think of a bakery that bakes one giant cake and then slices it into small portions in several sizes. Customers never carry the whole cake home; they take slice after slice, in whatever size fits their plate right now. Copies of the slices sit in corner shops all over town (the CDN), so nobody has to come back to the bakery."
 summary = "Creators upload huge video files; viewers anywhere in the world press play and the video starts in a second, at a quality that suits their connection. The work splits into a heavy upload-and-process pipeline and a read path served almost entirely by a CDN."
-edge = [["creator", "raw"], ["raw", "queue"], ["queue", "workers"], ["workers", "processed"], ["workers", "video"], ["creator", "gw"], ["viewer", "gw"], ["gw", "video"], ["video", "db"], ["viewer", "cdn"], ["cdn", "processed"]]
+edge = [["creator", "raw"], ["raw", "queue"], ["queue", "workers"], ["workers", "processed"], ["raw", "workers"], ["workers", "video"], ["creator", "gw"], ["viewer", "gw"], ["gw", "video"], ["video", "db"], ["viewer", "cdn"], ["cdn", "processed"]]
 
 [[node]]
 id = "creator"
@@ -152,6 +151,22 @@ step = [
   {from="viewer", to="cdn", msg="GET 1080p/seg2.ts", talk="Piece 2 at 1080p, please.", say="Higher quality from the next segment on. If the train enters a tunnel, it drops back down, segment by segment."},
 ]
 
+[[sim]]
+id = "crash"
+title = "A transcoder dies mid-video"
+intro = "A transcoder is halfway through converting a two-hour film when its machine is reclaimed. Does the creator have to upload again?"
+outro = "No. The raw upload was untouched in storage, the job reappeared in the queue, and the new worker skipped the segments already finished. The video went live a few minutes later than planned."
+data = {queue = "job: film-88 (taken)", processed = "film-88: 610 of 1,200 segments"}
+step = [
+  {from="workers", to="workers", msg="machine reclaimed", talk="…", say="The **transcoder** handling film-88 disappears mid-job.", down=["workers"]},
+  {from="queue", to="queue", msg="no heartbeat for 2 min → job visible again", talk="Nobody is working on film-88. Back in line.", say="The **job queue** gives the job back because its worker stopped checking in.", data={queue = "job: film-88 (waiting)"}},
+  {from="queue", to="workers", msg="film-88", talk="Your turn.", say="Another transcoder takes it.", up=["workers"]},
+  {from="workers", to="processed", msg="which segments exist?", talk="What's already done?", say="It checks which segments are already in **video segments**.", ask={q="Why can the new worker skip finished segments?", options=["The video was cut into independent segments, and each finished one was saved", "It guesses", "It cannot"], answer=0, why="Splitting work into small, saved pieces turns a crash into lost minutes instead of lost hours."}},
+  {from="workers", to="raw", msg="read source from segment 611", talk="Start from segment 611.", say="The raw upload is still in **raw uploads**; nothing is needed from the creator."},
+  {from="workers", to="processed", msg="segments 611-1,200", talk="Writing the rest.", say="The remaining segments are produced.", data={processed = "film-88: 1,200 of 1,200 segments"}},
+  {from="workers", to="video", msg="film-88 ready", talk="All renditions ready.", say="The **video service** marks the film as ready to watch."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run a video site. Nearly every request is a player fetching the next few seconds of video, which the CDN serves from near the viewer. A few are video pages and upload starts. Push the traffic, then switch the CDN off and see what reaches your storage."
@@ -177,7 +192,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is YouTube. There are two very different systems: a slow, heavy pipeline that turns uploads into streamable files, and a fast, read-heavy path that serves them. Say that early."
+intro = "This is a video platform where anyone can upload and anyone can watch. There are two very different systems: a slow, heavy pipeline that turns uploads into streamable files, and a fast, read-heavy path that serves them. Say that early."
 questions = [
   {q="How big are uploads?", a="Up to tens of GB; average about 1 GB raw."},
   {q="How fast must a video be ready after upload?", a="Minutes are fine; show `processing` meanwhile."},
@@ -371,39 +386,16 @@ over = "Every quality for every upload"
 why = "Most uploads get few views; creating 4K for them wastes CPU and storage. Missing qualities can be made later if a video becomes popular."
 
 [walk.say]
+lines = [
+  "Uploads can be tens of gigabytes and must be resumable. Playback must start fast and adapt to the viewer's network, which points to segmented, adaptive streaming.",
+  "After upload, a pipeline splits the video into segments and transcodes each at several qualities in parallel. The player streams segments from a CDN, choosing quality as it goes.",
+]
 traps = [
     "Uploading or streaming video through the application servers.",
     "Treating a video as one file instead of segments at multiple qualities.",
     "Leaving out the CDN, which carries almost all of the traffic.",
     "Spending the time on recommendations, which were out of scope.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Upload and watch. Call out large files and smooth playback as the hard parts."
-line = "Uploads can be tens of gigabytes and must be resumable. Playback must start fast and adapt to the viewer's network, which points to segmented, adaptive streaming."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "Video, Segment, User. Two endpoints; the rest is files on storage and the CDN."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Upload path, processing pipeline, playback path. Draw them as three separate flows."
-line = "After upload, a pipeline splits the video into segments and transcodes each at several qualities in parallel. The player streams segments from a CDN, choosing quality as it goes."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Adaptive streaming, parallel transcoding, resumable uploads, cost."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap how upload, processing and playback each scale on their own."
 
 [[walk.say.follow]]
 q = "How would you show view counts?"
@@ -420,18 +412,6 @@ strong = "Videos are cut into 4-second segments in about six qualities, listed i
 [[walk.say.strong]]
 weak = "We transcode the video after upload."
 strong = "The upload lands in S3, an event queues a job, and the video is split into chunks that hundreds of workers transcode in parallel. That is about 14,000 CPU cores a day at our upload volume."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Upload to object storage, transcoding with a queue, serving through a CDN."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Presigned multipart uploads, adaptive bitrate with segments and manifests, parallel chunked transcoding, and numbers for storage and bandwidth."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers CDN cost and cache tiers, codec choices, storage tiers for cold video, regional failures, and handling a sudden viral video."
 
 [arch]
 solves = "Creators upload straight to raw storage, a queue feeds **transcoders** that cut the video into short segments at several qualities, and viewers stream those segments from a **CDN**. Heavy processing happens once, offline, and playback never touches our servers."

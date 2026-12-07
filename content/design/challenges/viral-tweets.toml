@@ -1,5 +1,5 @@
 id = "viral-tweets"
-title = "Design Twitter's read path for viral posts"
+title = "Design the read path for viral posts"
 level = "hard"
 order = 22
 minutes = 50
@@ -43,7 +43,8 @@ budget = 20000
 
 [[reported]]
 company = "Google"
-as_asked = "Design Twitter."
+asked = "Design a short-post social network (the question named Twitter)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"
@@ -51,7 +52,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Meta"
-as_asked = "Design Twitter"
+asked = "Design a short-post social network (the question named Twitter)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports"
 url = "https://igotanoffer.com/blogs/tech/meta-system-design-interview"
 date = ""
@@ -59,7 +61,8 @@ confidence = "medium"
 
 [[reported]]
 company = "Amazon"
-as_asked = "Design the next Twitter."
+asked = "Design a new short-post social network (the question named Twitter)."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

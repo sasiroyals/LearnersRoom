@@ -10,7 +10,7 @@ kind = "function"
 story = "Write make_multiplier(n) that returns a function. That function takes x and returns x * n."
 hints = ["Define an inner function inside make_multiplier and return it (without calling it).", "The inner function can use n: the closure keeps it alive."]
 approach = "The inner function remembers n from the call that created it, even after that call has finished."
-gfg = "python closures"
+keywords = "python closures"
 starter = '''
 def make_multiplier(n):
     # Write your code here
@@ -38,7 +38,7 @@ kind = "function"
 story = "Write make_counter() that returns a function. Each call of that function returns the next number: 1, then 2, then 3."
 hints = ["The usual way is nonlocal count, but this site's Python does not support nonlocal yet.", "Keep the count in a one-item list (count = [0]) and change count[0]: changing an item is not assigning to the name."]
 approach = "Assigning to a name inside the inner function would make it local. Changing an item inside a list does not, so the closure keeps working."
-gfg = "python closure counter"
+keywords = "python closure counter"
 starter = '''
 def make_counter():
     # Write your code here
@@ -78,7 +78,7 @@ kind = "function"
 story = "Write a decorator shout that makes a function's returned text uppercase. greet is already decorated with it."
 hints = ["A decorator takes a function and returns a new function.", "The new function calls the original and returns result.upper()."]
 approach = "@shout replaces greet with wrapper, which calls the real greet and changes its result."
-gfg = "python decorators"
+keywords = "python decorators"
 starter = '''
 def shout(func):
     # Write your code here
@@ -116,7 +116,7 @@ kind = "function"
 story = "The decorator logged replaces add with wrapper, so add.__name__ is now \"wrapper\". Use functools.wraps so add keeps its own name, while still working."
 hints = ["from functools import wraps", "Put @wraps(func) on the line above def wrapper."]
 approach = "wraps copies the original name and docstring onto the wrapper, so tools and error messages still show add."
-gfg = "python functools wraps"
+keywords = "python functools wraps"
 starter = '''
 def logged(func):
     def wrapper(*args):

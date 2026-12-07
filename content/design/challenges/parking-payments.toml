@@ -41,7 +41,8 @@ budget = 1600
 
 [[reported]]
 company = "Amazon"
-as_asked = "How would you design a parking payment system?"
+asked = "Design a system for paying for parking."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/en/advice/amazon-system-design-interview"
 date = "2026-04-30"

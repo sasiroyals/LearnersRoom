@@ -9,18 +9,25 @@ const co = { view:'map', id:null, k:0, pending:0, answers:{}, play:null, tryIdx:
 const CO_LEVELS = [['beginner','Beginner','Start from zero: values, lists, decisions, loops and functions.'],
   ['oop','Objects and classes','Build your own types: classes, objects, inheritance and errors.'],
   ['pro','Professional','How the language really works, and how experts write it.']];
+/* Recommended reading. Learners Room's lessons, programs, pictures and simulations are its own; these books are
+   suggested for reading alongside and are referenced by title only. */
 const CO_BOOKS = {
   py: [
-    {t:'Python Crash Course', ed:'3rd edition, 2023', by:'Eric Matthes', role:'Beginner and Objects levels follow its order',
-     why:'The best-selling Python book for beginners. It teaches one idea at a time, in a sensible order, with short programs instead of theory.'},
-    {t:'Fluent Python', ed:'2nd edition, 2022', by:'Luciano Ramalho', role:'Professional level follows it',
-     why:'The book working Python developers read to go from "it works" to "I know why". It explains references, the data model and generators.'}],
+    {t:'Python Crash Course', ed:'3rd edition, 2023', by:'Eric Matthes', role:'Read alongside the Beginner and Objects levels',
+     why:'A popular beginner book that introduces one idea at a time with short programs.'},
+    {t:'Fluent Python', ed:'2nd edition, 2022', by:'Luciano Ramalho', role:'Read alongside the Professional level',
+     why:'For going from "it works" to "I know why": references, the data model and generators in depth.'},
+    {t:'Grokking Algorithms', ed:'2nd edition, 2024', by:'Aditya Y. Bhargava', role:'Read alongside the algorithms chapter',
+     why:'An illustrated introduction to searching, sorting and recursion.'}],
   java: [
-    {t:'Head First Java', ed:'3rd edition, 2022', by:'Kathy Sierra, Bert Bates and Trisha Gee', role:'Beginner and Objects levels follow its order',
-     why:'The friendliest Java book, built around pictures of objects on the heap and variables on the stack: exactly what these lessons animate.'},
-    {t:'Effective Java', ed:'3rd edition, 2018', by:'Joshua Bloch', role:'Professional level follows it',
-     why:'The standard reference for writing Java well, by one of the designers of the Java libraries.'}]
+    {t:'Head First Java', ed:'3rd edition, 2022', by:'Kathy Sierra, Bert Bates and Trisha Gee', role:'Read alongside the Beginner and Objects levels',
+     why:'A visual introduction to Java that also pictures objects on the heap and variables on the stack.'},
+    {t:'Effective Java', ed:'3rd edition, 2018', by:'Joshua Bloch', role:'Read alongside the Professional level',
+     why:'A widely used guide to writing Java well.'},
+    {t:'Core Java, Volume I', ed:'12th edition, 2022', by:'Cay S. Horstmann', role:'A reference for any level',
+     why:'A thorough reference for the language and its standard library.'}]
 };
+const CO_BOOKS_NOTE = 'Learners Room is an independent educational platform and is not affiliated with the authors or publishers of the recommended books. Our lessons, explanations, programs, pictures and simulations are written for Learners Room; book titles are mentioned only as suggestions for further reading.';
 const coLangName = lg => lg==='java' ? 'Java' : 'Python';
 function coFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 function coAll(lg){ return [].concat(...COURSE[lg].map(c=>c.lessons.map(l=>({l, c})))); }
@@ -51,10 +58,10 @@ function renderCourse(){
       return `<section class="co-level" data-level="${lv}"><div class="co-level-head"><h2>${esc(name)}</h2><p>${esc(blurb)}</p></div><div class="co-chapters">${chs.map(c=>coChapterCard(c)).join('')}</div></section>`;
     }).join('')}</div>
     <p class="co-none" id="co-none" hidden>No topic matches that. Try a shorter word.</p>
-    <section class="co-books" aria-label="The books this course follows">
-      <h2 class="co-books-h">The books behind this course</h2>
+    <section class="co-books" aria-label="Recommended reading">
+      <h2 class="co-books-h">Recommended reading</h2>
       ${books.map(b=>`<article class="co-book"><div class="co-spine" aria-hidden="true"><span>${esc(b.t)}</span></div><div><h3>${esc(b.t)}</h3><p class="co-book-by">${esc(b.by)} · ${esc(b.ed)}</p><p class="co-book-role">${esc(b.role)}</p><p>${esc(b.why)}</p></div></article>`).join('')}
-      <p class="co-books-note">Chapters follow these books' order and ideas. All text, programs and pictures here are written for Learners Room; the books are great to read alongside.</p>
+      <p class="co-books-note">${esc(CO_BOOKS_NOTE)}</p>
     </section>
   </div>`;
   const cb = $('#co-continue'); if(cb && next) cb.onclick = ()=> coOpen(next.l.id);
@@ -76,7 +83,7 @@ function coChapterCard(c){
   const byName = Object.create(null); c.lessons.forEach(l=>{ byName[l.name || l.title] = l; });
   const names = c.planned.slice(); c.lessons.forEach(l=>{ if(!names.includes(l.name || l.title)) names.push(l.name || l.title); });
   const built = c.lessons.length, doneN = c.lessons.filter(l=>coDone(l.id)).length;
-  return `<article class="co-ch" data-search="${esc((c.title+' '+c.about).toLowerCase())}"><div class="co-ch-head"><span class="co-ch-n">${esc(c.chapter)}</span><div><h3>${esc(c.title)}</h3><p class="co-ch-book">${esc(c.book)}</p></div>${built ? `<span class="co-ch-prog" title="Lessons done">${doneN}/${built}</span>` : ''}</div>
+  return `<article class="co-ch" data-search="${esc((c.title+' '+c.about).toLowerCase())}"><div class="co-ch-head"><span class="co-ch-n">${esc(c.chapter)}</span><div><h3>${esc(c.title)}</h3><p class="co-ch-book">Further reading: ${esc(c.book)}</p></div>${built ? `<span class="co-ch-prog" title="Lessons done">${doneN}/${built}</span>` : ''}</div>
     <p class="co-ch-about">${esc(c.about)}</p>
     <div class="co-topics">${names.map(nm=>{ const l = byName[nm];
       return l ? `<button type="button" class="co-topic${coDone(l.id)?' done':''}" data-lesson="${esc(l.id)}" data-search="${esc((nm+' '+l.title).toLowerCase())}" title="${esc(l.title)}">${coDone(l.id)?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>':''}${esc(nm)}</button>`
@@ -104,7 +111,7 @@ function coRenderLesson(){
   root.innerHTML = `<div class="co-lesson">
     <div class="lr-subbar">
       <button type="button" class="lr-back" id="co-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>All chapters</button>
-      <span class="lr-crumb">Chapter ${esc(c.chapter)} · ${esc(c.title)} <span class="co-crumb-book">· ${esc(c.book)}</span></span>
+      <span class="lr-crumb">Chapter ${esc(c.chapter)} · ${esc(c.title)} <span class="co-crumb-book">· Further reading: ${esc(c.book)}</span></span>
       <span class="spacer"></span>
       <div class="lr-pn">
         ${prev ? `<button type="button" class="lr-pn-b" id="co-prev" title="${esc(prev.l.title)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Previous</span></button>` : ''}

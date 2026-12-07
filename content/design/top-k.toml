@@ -1,6 +1,5 @@
 id = "top-k"
-title = "Top K most viewed videos"
-like = "YouTube Top K"
+title = "Trending top lists"
 level = "Hard"
 focus = "Stream counting, time windows, heaps"
 analogy = "Think of a busy cinema chain counting ticket sales. Each cinema keeps a tally sheet per film, per minute, and a short list of its own top 10. Head office never counts every ticket; it just merges each cinema's short list to get the national top 10."
@@ -125,6 +124,23 @@ step = [
   {from="counter", to="counts", msg="drop old minute buckets", talk="Rolling old minutes into hours.", say="Minute buckets older than an hour are rolled up into hour buckets and deleted, so storage stays small."},
 ]
 
+[[sim]]
+id = "lag"
+title = "The counter falls over"
+intro = "The stream counter crashes during a huge live event. View events keep pouring in. What does the trending page show?"
+outro = "The trending page kept showing the last good top list, labelled with its age, and caught up within a minute of the counter's restart. No views were lost because they waited in the stream."
+data = {topk = "top 10 as of 20:01", counter = "checkpoint 20:01"}
+step = [
+  {from="counter", to="counter", msg="crash", talk="…", say="The **stream counter** stops.", down=["counter"]},
+  {from="players", to="gw", msg="view events", talk="Watching!", say="Millions of views keep arriving."},
+  {from="gw", to="stream", msg="append", talk="More views.", say="They are kept in **view events**."},
+  {from="reader", to="gw", msg="GET /trending", talk="What's trending?", say="Someone opens the trending page."},
+  {from="gw", to="query", msg="top 10", talk="Top 10, please.", say="The **top K service** reads the cache."},
+  {from="query", to="topk", msg="get top 10", talk="Here's the list from 20:01.", say="It returns the last good list with its timestamp; the page shows 'updated 3 min ago'.", ask={q="Is it better to show a 3-minute-old list or an error?", options=["The old list, labelled with its age", "An error", "An empty page"], answer=0, why="For trending lists, slightly stale is far better than nothing, as long as you are honest about it."}},
+  {from="stream", to="counter", msg="resume from 20:01 checkpoint", talk="Pick up from your checkpoint.", say="The counter restarts and replays the backlog.", up=["counter"]},
+  {from="counter", to="topk", msg="new top 10 (20:05)", talk="Fresh list.", say="The cache is updated.", data={topk = "top 10 as of 20:05"}},
+]
+
 # ---------- playground ----------
 [play]
 intro = "Video players send a view event every time someone watches; a stream counter adds them up in memory. A few requests read the trending lists. Push the views up and see what needs more partitions."
@@ -149,7 +165,7 @@ goal = [
 
 # ---------- interview walkthrough ----------
 [walk.req]
-intro = "This is YouTube's trending lists. The trap is a database row per video updated on every view: hot videos would melt it. Ask about accuracy and freshness, because they decide the design."
+intro = "This is a video site's trending lists. The trap is a database row per video updated on every view: hot videos would melt it. Ask about accuracy and freshness, because they decide the design."
 questions = [
   {q="Which time windows?", a="Last hour, last day, last 30 days and all time."},
   {q="How fresh must the lists be?", a="At most about a minute behind."},
@@ -330,39 +346,16 @@ over = "Always exact at any cost"
 why = "A Count-Min Sketch uses fixed small memory and is very close for heavy hitters, which are exactly the top K. If the business accepts tiny errors, it removes most state."
 
 [walk.say]
+lines = [
+  "I will support hour, day, month and all-time windows, up to one minute behind, with exact counts.",
+  "Views go to a stream partitioned by video. Each counter instance counts its videos in memory in minute buckets and keeps a local top list. Queries merge those lists.",
+]
 traps = [
     "Writing each view to a database row.",
     "Ignoring that a single viral video makes one key extremely hot.",
     "Answering the query by scanning or sorting all videos.",
     "Forgetting to explain how the window slides.",
 ]
-
-[[walk.say.plan]]
-title = "Requirements"
-time = "about 5 min"
-text = "Which windows, how fresh, exact or approximate."
-line = "I will support hour, day, month and all-time windows, up to one minute behind, with exact counts."
-
-[[walk.say.plan]]
-title = "Entities and API"
-time = "about 5 min"
-text = "View events, counts by bucket, top lists. Two endpoints."
-
-[[walk.say.plan]]
-title = "High-level design"
-time = "about 15 min"
-text = "Stream, stream counters, counts store, top-K cache, query service."
-line = "Views go to a stream partitioned by video. Each counter instance counts its videos in memory in minute buckets and keeps a local top list. Queries merge those lists."
-
-[[walk.say.plan]]
-title = "Deep dives"
-time = "about 15 min"
-text = "Throughput, sliding windows, merging heaps, recovery after a crash, approximate counting."
-
-[[walk.say.plan]]
-title = "Wrap up"
-time = "about 5 min"
-text = "Recap freshness, latency and accuracy."
 
 [[walk.say.follow]]
 q = "A counter instance crashes. Are views lost or counted twice?"
@@ -379,18 +372,6 @@ strong = "800,000 views a second on a few hot videos would melt any database. Vi
 [[walk.say.strong]]
 weak = "We sort the videos by views to get the top K."
 strong = "Each worker keeps a heap of its own top 1,000, and a merger combines 128 small lists. Reads never sort; they return the cached list."
-
-[[walk.say.levels]]
-level = "Mid-level"
-expect = "Counts views with a queue and workers and caches a top list."
-
-[[walk.say.levels]]
-level = "Senior"
-expect = "Partitioned stream counting, time buckets for sliding windows, per-partition heaps merged into a global list, and replay without double counting."
-
-[[walk.say.levels]]
-level = "Staff"
-expect = "Also covers approximate counting (Count-Min Sketch and heavy hitters), late events, skewed partitions for viral videos, and cost of exactness."
 
 [arch]
 solves = "Views go into a **stream**, counters count them in memory per partition and per time window, and each partition's top list is merged into a **top-K cache**. Queries for the last hour, day or month are a quick merge of small lists, never a sort of every video."

@@ -179,7 +179,7 @@ tradeoffs = [
   {choice = "Frequent, two-way updates", pick = "WebSockets", over = "polling", why = "Low delay and tiny messages, at the cost of stateful servers and connection routing."},
   {choice = "Rare updates", pick = "polling", over = "push", why = "Stateless and simple; the delay is acceptable when data changes slowly."},
 ]
-related = ["chat", "live-comments", "online-chess", "collab-editor"]
+related = ["chat", "leaderboard", "feature-flags", "collab-editor"]
 
 [learn.interview]
 intro = "Pick the method from how often data changes and in which direction, then explain how a message finds the server holding the user."

@@ -6,7 +6,7 @@ minutes = 50
 experience = ["senior", "staff"]
 topics = ["Scatter-gather", "Tail latency", "Index replicas"]
 concepts = ["search", "sharding", "latency"]
-lessons = ["concept:search", "concept:latency", "concept:sharding", "concept:caching"]
+lessons = ["problem:product-search", "concept:search", "concept:latency", "concept:sharding", "concept:caching"]
 brief = """A web search engine answers 50,000 queries a second, 100,000 at the peak. Its index of billions of pages is far too large for one machine, so it is split into shards by document: each shard indexes a slice of the pages, and every query must ask every shard and merge the answers. Results must come back fast at the slowest end, not only on average, because one slow shard makes the whole query slow. Popular queries repeat a lot. Design the serving side: from the query arriving to the merged results going back."""
 functional = [
   "Answer a text query with the ten best pages, merged from every index shard.",
@@ -40,7 +40,8 @@ budget = 32000
 
 [[reported]]
 company = "Google"
-as_asked = "Design a search engine."
+asked = "Design a web search engine."
+verified = "2026-12-05"
 source = "IGotAnOffer, from candidate interview reports on Glassdoor"
 url = "https://igotanoffer.com/blogs/tech/google-system-design-interview"
 date = "2022-11-14"

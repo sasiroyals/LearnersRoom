@@ -1,0 +1,392 @@
+id = "warehouse-tracking"
+title = "Warehouse tracking"
+level = "Medium"
+focus = "Scanner events, live state, late and duplicate data"
+analogy = "Think of a large sorting office where every parcel is stamped as it passes each desk. Some desk stamps arrive at head office twice because a runner was unsure the first copy got through; some arrive an hour late because a runner was stuck in the basement. Head office keeps one card per parcel and only moves it forward when a stamp is newer than what the card already says."
+summary = "A network of warehouses scans every parcel at every step: received, shelved, picked, packed, loaded. Show the live position of every parcel to staff and customers, keep the full history, and stay correct even though handheld scanners lose Wi-Fi, resend scans and upload them out of order."
+edge = [["scanner", "intake"], ["intake", "stream"], ["stream", "builder"], ["builder", "state"], ["builder", "history"], ["dash", "api"], ["api", "state"], ["api", "history"]]
+
+[[node]]
+id = "scanner"
+label = "Handheld scanners"
+kind = "client"
+tools = "Barcode guns on warehouse Wi-Fi"
+x = 90
+y = 240
+note = "Each scan gets an id from the device (scanner id plus its own counter) and the time it happened. Scans are kept on the device until the server confirms them."
+
+[[node]]
+id = "intake"
+label = "Scan intake"
+kind = "gateway"
+tools = "Lightweight HTTP or MQTT gateway"
+x = 270
+y = 240
+note = "Checks the scanner's identity, adds the time it arrived, and writes to the stream."
+
+[[node]]
+id = "stream"
+label = "Scan stream"
+kind = "stream"
+tools = "Kafka or Kinesis, partitioned by parcel id"
+x = 450
+y = 240
+note = "All scans of one parcel land on the same partition, in arrival order."
+
+[[node]]
+id = "builder"
+label = "State builders"
+kind = "worker"
+tools = "Stream processors (Flink, Kafka Streams, plain consumers)"
+x = 630
+y = 240
+note = "Drop duplicates, append every scan to the history, and move each parcel's live state forward only for newer scans."
+
+[[node]]
+id = "state"
+label = "Live parcel state"
+kind = "cache"
+tools = "Redis or DynamoDB"
+x = 630
+y = 70
+note = "One record per parcel: where it is now, and the time of the scan that put it there."
+
+[[node]]
+id = "history"
+label = "Scan history"
+kind = "db"
+tools = "Cassandra or a time-series store"
+x = 630
+y = 420
+note = "Every scan of every parcel, ordered by when it happened. Kept 90 days."
+
+[[node]]
+id = "api"
+label = "Tracking API"
+kind = "service"
+tools = "REST service"
+x = 840
+y = 240
+note = "Answers 'where is parcel P?' and 'what happened to it?'."
+
+[[node]]
+id = "dash"
+label = "Floor dashboard"
+kind = "client"
+tools = "Browser on a big screen, or a customer's phone"
+x = 860
+y = 70
+note = "Shows staff the live state of the floor, and customers where their parcel is."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "scan"
+title = "Scan a parcel"
+intro = "Parcel P-5521 is picked from shelf B14. Follow one scan from the barcode gun to the live dashboard."
+outro = "In under a second, the scan was recorded in the history and the parcel's live state moved from 'shelved' to 'picked'. The dashboard read one small record."
+data = {state = "P-5521: shelved B14 (09:58)", history = "P-5521: 3 scans"}
+step = [
+  {from="scanner", to="intake", msg="scan s7-40112: P-5521 picked 10:02:11", talk="P-5521, picked, 10:02:11.", say="The worker scans the parcel. The scan carries its own id (`s7-40112`: scanner 7, scan 40112) and the time it happened."},
+  {from="intake", to="stream", msg="append (key P-5521)", talk="Here's a scan for P-5521.", say="The **scan intake** writes it to the **scan stream**, keyed by parcel id so all of P-5521's scans share one partition."},
+  {from="intake", to="scanner", msg="ack s7-40112", talk="Got it.", say="Only now may the scanner delete its local copy."},
+  {from="stream", to="builder", msg="scan", talk="Next scan.", say="A **state builder** reads the partition."},
+  {from="builder", to="history", msg="append scan", talk="Adding to P-5521's history.", say="Every scan goes into the **scan history**, ordered by when it happened.", data={history = "P-5521: 4 scans"}},
+  {from="builder", to="state", msg="set if 10:02:11 > 09:58", talk="This scan is newer than the current state. Move P-5521 to 'picked'.", say="The live state moves forward only if the scan is newer than what is stored.", data={state = "P-5521: picked (10:02:11)"}},
+  {from="dash", to="api", msg="where is P-5521?", talk="Where's this parcel?", say="The dashboard asks."},
+  {from="api", to="state", msg="get P-5521", talk="One record, please.", say="A single key lookup.", ask={q="Why keep a separate live-state record instead of reading the latest scan from the history?", options=["One small read per question instead of searching a growing list", "History cannot be read", "The law requires it"], answer=0, why="Dashboards ask constantly. A ready-made current state keeps every question cheap."}},
+]
+
+[[sim]]
+id = "dupe"
+title = "The same scan arrives twice"
+intro = "Scanner 7's Wi-Fi drops just as the server confirms a scan. The scanner never hears the confirmation, so it sends the scan again."
+outro = "The second copy was recognised by its scan id and ignored. Without that id, the floor count would have shown two parcels picked instead of one."
+data = {builder = "seen: … s7-40112", state = "B14 picks today: 212"}
+step = [
+  {from="intake", to="scanner", msg="ack s7-40112 (lost)", talk="Got it.", say="The confirmation is lost in a Wi-Fi gap."},
+  {from="scanner", to="intake", msg="scan s7-40112 (again)", talk="P-5521, picked, 10:02:11 (resend).", say="The scanner did not hear back, so it resends the same scan with the **same id**.", ask={q="Should the scanner give up instead of resending?", options=["No: resending is the only way to be sure a scan is not lost", "Yes", "Only on Tuesdays"], answer=0, why="The scanner cannot tell 'lost on the way there' from 'lost on the way back'. Resending is correct; the server must make repeats harmless."}},
+  {from="intake", to="stream", msg="append (duplicate)", talk="Here's a scan.", say="The intake does not check: it simply appends."},
+  {from="stream", to="builder", msg="scan s7-40112", talk="Next scan.", say="The builder reads it."},
+  {from="builder", to="builder", msg="s7-40112 already seen: skip", talk="I've handled this one already.", say="The builder keeps a set of recent scan ids per partition and skips repeats.", code="if seen.add(scan.id) is False: return   # already handled"},
+  {from="builder", to="state", msg="(no change)", talk="Nothing to change.", say="The floor count stays right.", data={state = "B14 picks today: 212"}},
+]
+
+[[sim]]
+id = "late"
+title = "Scans arrive an hour late"
+intro = "Scanner 12 spent an hour in the freezer room with no Wi-Fi. When it comes out, it uploads 300 scans at once, including an old 'picked' scan for a parcel that has since been loaded onto a truck."
+outro = "The history now has every scan in the right time order, and the live state was not dragged backwards by old news. Late data was welcome, but only where it belonged."
+data = {state = "P-6060: loaded truck 4 (11:15)", history = "P-6060: received, shelved, loaded"}
+step = [
+  {from="scanner", to="intake", msg="300 buffered scans (10:05 … 11:02)", talk="Back online. Here's everything from the last hour.", say="The scanner uploads its saved scans."},
+  {from="intake", to="stream", msg="append 300", talk="300 scans.", say="Each keeps its original scan time."},
+  {from="stream", to="builder", msg="scan s12-881: P-6060 picked 10:40", talk="P-6060 was picked at 10:40.", say="An old scan for P-6060."},
+  {from="builder", to="history", msg="insert at 10:40", talk="Placing it at 10:40 in the history.", say="The history is ordered by when scans **happened**, so the late scan slots in between 'shelved' and 'loaded'.", data={history = "P-6060: received, shelved, picked, loaded"}},
+  {from="builder", to="builder", msg="10:40 < 11:15: do not move state", talk="The parcel's state is from 11:15. This scan is older.", say="The live state already reflects a newer scan.", ask={q="What would go wrong if we always applied the latest arriving scan?", options=["P-6060 would jump back from 'loaded on truck' to 'picked' and staff would look for it on the floor", "Nothing", "The scan would be lost"], answer=0, why="Arrival order is not event order. Comparing scan times keeps the state moving only forward."}},
+  {from="builder", to="state", msg="(P-6060 unchanged)", talk="Leave P-6060 as loaded.", say="The state stays correct.", data={state = "P-6060: loaded truck 4 (11:15)"}},
+]
+
+[[sim]]
+id = "crash"
+title = "A state builder crashes"
+intro = "The builder handling a third of all parcels crashes mid-shift. Scans keep coming. Do dashboards go wrong?"
+outro = "The dashboards showed positions a minute old for one third of parcels, then caught up. No scan was lost, and duplicate handling made the replayed scans harmless."
+data = {builder = "partition 2: checkpoint 77,100", state = "fresh"}
+step = [
+  {from="builder", to="builder", msg="crash", talk="…", say="The builder for partition 2 stops. It had handled up to 77,450 but only saved a checkpoint at 77,100.", down=["builder"]},
+  {from="scanner", to="intake", msg="scans", talk="More scans.", say="Scanners keep scanning."},
+  {from="intake", to="stream", msg="append", talk="Stored.", say="Scans wait safely in the stream.", data={state = "partition 2: 1 min behind"}},
+  {from="stream", to="builder", msg="resume from 77,100", talk="Start again from your last checkpoint.", say="A new builder restarts from the checkpoint, so it re-reads 350 scans it had already handled.", up=["builder"], ask={q="Will those 350 re-read scans be counted twice?", options=["No: duplicate ids are skipped and state only moves forward", "Yes", "Only some"], answer=0, why="The same two rules that handle Wi-Fi resends also make restarts safe."}},
+  {from="builder", to="state", msg="catch up", talk="Catching up.", say="It works through the backlog quickly.", data={state = "fresh"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "You run tracking for a warehouse network on peak day. Scanners send a constant stream; dashboards and customers ask where parcels are. Find which part runs out first."
+rps = 6000
+internet = 15
+flow = [
+  {name="Scans", share=0.8, path=["scanner", "intake", "stream", "builder", "state"]},
+  {name="History writes", share=0.12, path=["builder", "history"]},
+  {name="Tracking questions", share=0.08, path=["dash", "api", "state"]},
+]
+node = [
+  {id="builder", n=2, cap=4000},
+  {id="history", n=1, cap=6000},
+]
+goal = [
+  {text="Handle **60,000** events a second with p95 under **100 ms**.", rps=60000, p95=100, err=1, win="Builders scale with stream partitions; the stream itself is rarely the limit."},
+  {text="Push the **state builders** past 100%.", overload="builder", hold=2, win="Behind builders mean stale dashboards, not lost scans."},
+  {text="At **30,000** a second, **kill a server** and keep errors under **1%**.", rps=30000, killed=true, err=1},
+  {text="Handle **40,000** a second with under **1%** errors for under **$4,000** a month.", rps=40000, err=1, cost=4000, win="Builders are most of the bill; batching state writes lets each one handle more scans."},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "Scanning is easy; trusting the result is the hard part. Devices resend, go offline and upload old scans, so the design is about event ids, event time and keeping the live state moving only forward."
+questions = [
+  {q="How many scans?", a="About 20,000 a second on peak days across all warehouses, short bursts to 60,000."},
+  {q="How fresh must the dashboard be?", a="Within a few seconds."},
+  {q="Do scanners lose connection?", a="Often: freezers, metal shelving and Wi-Fi dead spots. They buffer up to a few hours of scans."},
+  {q="What questions are asked?", a="Where is parcel P now, what happened to it, and how many parcels are at each step per area."},
+]
+functional = [
+  "Accept scans from handheld devices, including late and repeated ones.",
+  "Show every parcel's current position within seconds.",
+  "Keep every scan in time order for 90 days.",
+  "Count parcels per step and area for the floor dashboard.",
+]
+nfr = [
+  {need="No double counting", target="A resent scan never counts twice", drives="Scan ids assigned on the device; builders skip ids they have seen."},
+  {need="Correct state", target="Late scans never move a parcel backwards", drives="Compare scan time with the stored state's time before updating."},
+  {need="No lost scans", target="Every scan eventually recorded", drives="Device keeps scans until acknowledged; the stream keeps them until processed."},
+  {need="Freshness", target="Dashboard within 5 s", drives="Continuous stream processing, not nightly jobs."},
+]
+out = [
+  "Route planning for pickers.",
+  "Customs and carrier hand-offs.",
+]
+capacity = [
+  {q="How many scans a day?", calc="20,000 a second × 86,400 s ≈ 1.7 billion scans a day.", result="Too many for a single database; partition by parcel."},
+  {q="How much history?", calc="1.7 billion × 150 bytes × 90 days ≈ 23 TB.", result="A wide-column or time-series store, partitioned by parcel."},
+  {q="How big is the live state?", calc="50 million parcels in flight × 100 bytes = 5 GB.", result="Fits in memory across a small cluster."},
+  {q="How many duplicate ids to remember?", calc="One hour of scans per partition: 72 million ids × 16 bytes ≈ 1.2 GB across all builders.", result="Small enough to keep in memory; older repeats are caught by the time check."},
+]
+numbers = [
+  "1.7 billion scans a day.",
+  "Live state is only about 5 GB.",
+  "Remembering an hour of scan ids is about 1 GB.",
+]
+
+[[walk.entities]]
+name = "Scan"
+why = "One thing that happened to one parcel."
+field = [
+  {name="scan_id", type="text", note="Scanner id plus the scanner's own counter; never reused."},
+  {name="parcel_id", type="text", note="Partition key."},
+  {name="step", type="enum", note="received, shelved, picked, packed, loaded."},
+  {name="place", type="text", note="Dock, shelf or truck."},
+  {name="at", type="timestamp", note="When it happened, by the scanner's clock."},
+  {name="arrived", type="timestamp", note="When it reached us, by our clock."},
+]
+
+[[walk.entities]]
+name = "Parcel state"
+why = "Where a parcel is now."
+field = [
+  {name="parcel_id", type="text", note=""},
+  {name="step", type="enum", note=""},
+  {name="place", type="text", note=""},
+  {name="as_of", type="timestamp", note="Time of the scan that set this state."},
+]
+
+[walk.store]
+pick = "A partitioned stream, a key-value store for state, a wide-column store for history"
+why = "The stream keeps per-parcel order and replay; live state is one small record per parcel; history is billions of time-ordered rows read by parcel."
+code = """-- state only moves forward
+UPDATE parcel_state SET step = 'picked', place = 'B14', as_of = '10:02:11'
+ WHERE parcel_id = 'P-5521' AND as_of < '10:02:11';"""
+
+[[walk.api]]
+method = "POST"
+path = "/v1/scans"
+auth = "Device certificate."
+body = "{ \"scans\": [ { \"id\": \"s7-40112\", \"parcel\": \"P-5521\", \"step\": \"picked\", \"place\": \"B14\", \"at\": \"10:02:11\" } ] }"
+returns = "200 OK"
+response = "{ \"acked\": [\"s7-40112\"] }"
+note = "Scanners send batches and delete only acknowledged scans."
+
+[[walk.api]]
+method = "GET"
+path = "/v1/parcels/{id}"
+auth = "Staff, or the customer with the tracking code."
+returns = "200 OK"
+response = "{ \"step\": \"picked\", \"place\": \"B14\", \"as_of\": \"10:02:11\" }"
+
+[[walk.hld]]
+title = "Stream every scan by parcel"
+text = [
+  "The **scan intake** appends to a **scan stream** keyed by parcel; **state builders** update **live parcel state** and **scan history**.",
+]
+sim = "scan"
+
+[[walk.hld]]
+title = "Make repeats harmless"
+text = [
+  "Scan ids from the device let builders skip resends and replays.",
+]
+sim = "dupe"
+
+[[walk.hld]]
+title = "Respect event time"
+text = [
+  "History is ordered by when scans happened; live state moves only for newer scans.",
+]
+sim = "late"
+
+[[walk.deep]]
+q = "How do we avoid counting a resent scan twice?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Hope scanners never resend"
+text = "They will, every time Wi-Fi blinks."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Dedupe on parcel, step and time"
+text = "Mostly works, but two genuine scans in the same second look identical."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "A unique id made on the device"
+text = "Scanner id plus counter is unique forever; builders keep recent ids and skip repeats."
+sim = "dupe"
+
+[[walk.deep]]
+q = "How do late scans affect the live state?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Apply scans in arrival order"
+text = "Old scans drag parcels backwards."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Apply only if newer than the stored state"
+text = "Every scan joins the history in time order; state moves only forward."
+sim = "late"
+
+[[walk.deep]]
+q = "What happens when a builder restarts?"
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Checkpoint after every scan"
+text = "No repeats, but checkpointing that often slows builders badly."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Checkpoint every few seconds; rely on idempotent updates"
+text = "Restarts replay a few seconds of scans, which duplicate ids and time checks make harmless."
+sim = "crash"
+
+[[walk.tradeoffs]]
+choice = "Ordering"
+pick = "By scan time, per parcel"
+over = "Global order"
+why = "Only one parcel's scans need ordering, so partitions scale freely."
+
+[[walk.tradeoffs]]
+choice = "Clock"
+pick = "Scanner clock for event time, server clock for arrival"
+over = "Server clock only"
+why = "Late uploads keep their real times. The price: scanners need clock sync, and wildly wrong clocks are flagged."
+
+[[walk.tradeoffs]]
+choice = "Freshness vs cost"
+pick = "Seconds"
+over = "Milliseconds"
+why = "Floor staff are happy with a few seconds, which lets builders batch writes."
+
+[walk.say]
+lines = [
+  "Device-made scan ids make resends and replays harmless.",
+  "History is ordered by when things happened, not when we heard.",
+  "Live state moves only forward.",
+]
+traps = [
+  "Applying scans in arrival order.",
+  "No unique id, so duplicates double the counts.",
+  "Reading the whole history to answer 'where is it now?'.",
+]
+
+[[walk.say.follow]]
+q = "What if a scanner's clock is wrong?"
+a = "Compare it with the arrival time; if it is off by more than a few minutes, use arrival time, flag the device, and resync its clock."
+
+[[walk.say.follow]]
+q = "How do you count parcels per area?"
+a = "Builders update per-area counters as states change: minus one from the old step, plus one to the new, inside the same idempotent update."
+
+[[walk.say.strong]]
+weak = "We store scans in a database."
+strong = "Scans go into a stream keyed by parcel; builders skip repeated scan ids, append history by event time and move each parcel's state only forward."
+
+[[walk.say.strong]]
+weak = "Offline scanners sync later."
+strong = "Scanners keep scans until acknowledged and upload them with their original times; late scans fill the history without dragging live state backwards."
+
+[arch]
+solves = "**Handheld scanners** send scans with device-made ids to the **scan intake**, which appends them to the **scan stream** by parcel; **state builders** skip repeats, write the **scan history** in event-time order and move **live parcel state** only forward, so the **tracking API** shows every parcel's position correctly within seconds."
+takeaways = [
+  "Give every event an id where it is created.",
+  "Separate event time from arrival time.",
+  "Keep a ready-made current state beside the full history.",
+  "Idempotent updates make retries, resends and restarts safe.",
+]
+
+[[arch.risk]]
+node = "builder"
+kind = "bottleneck"
+what = "Every scan passes through a builder."
+then = "Add stream partitions and builders; each handles its own parcels."
+
+[[arch.risk]]
+node = "history"
+kind = "bottleneck"
+what = "Billions of rows a day."
+then = "Partition by parcel and day, batch writes, expire after 90 days."
+
+[[arch.risk]]
+node = "builder"
+kind = "failure"
+what = "A builder crashes."
+then = "It restarts from its last checkpoint; repeats are skipped and state only moves forward."
+
+[[arch.risk]]
+node = "scanner"
+kind = "failure"
+what = "A scanner is offline for hours."
+then = "It buffers scans and uploads them later; history fills in, state stays correct."

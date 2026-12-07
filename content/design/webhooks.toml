@@ -1,0 +1,424 @@
+id = "webhooks"
+title = "Webhook delivery"
+level = "Medium"
+focus = "Retries with backoff, per-customer isolation, signatures"
+analogy = "Think of a courier firm delivering parcels to thousands of shops. Most shops sign at the door. Some are closed, some are slow, a few have moved. The courier never throws a parcel away: it writes down every attempt, tries again later with longer and longer gaps, and makes sure one shop with a jammed door does not hold up the whole van."
+summary = "When something happens on our platform (an order is paid, a refund is made), we send an HTTP request to every customer who asked to hear about it. Their servers can be slow, down or wrong, and we must never lose an event, never let one bad endpoint delay everyone else, and let customers see and replay every attempt."
+edge = [["orders", "log"], ["log", "disp"], ["disp", "subs"], ["disp", "endpoint"], ["disp", "attempts"], ["disp", "retry"], ["retry", "disp"], ["portal", "api"], ["api", "subs"], ["api", "attempts"], ["api", "retry"]]
+
+[[node]]
+id = "orders"
+label = "Order service"
+kind = "service"
+tools = "Any of our own services"
+x = 100
+y = 250
+note = "Where events happen. It writes 'order 7712 was paid' to the event log and moves on; it never calls customers itself."
+
+[[node]]
+id = "log"
+label = "Event log"
+kind = "stream"
+tools = "Kafka, Kinesis, Pulsar"
+x = 290
+y = 250
+note = "Keeps every event in order for 7 days. Dispatchers read from it and remember how far they got."
+
+[[node]]
+id = "disp"
+label = "Dispatchers"
+kind = "worker"
+tools = "Async HTTP workers (Go, Node, Rust)"
+x = 500
+y = 250
+note = "For each event, find who wants it, sign the body, send it, and record what happened. Each holds hundreds of requests in flight at once."
+
+[[node]]
+id = "subs"
+label = "Subscriptions"
+kind = "cache"
+tools = "Redis or in-memory copy of a database table"
+x = 500
+y = 70
+note = "Which customer wants which event types, at which URL, with which signing secret."
+
+[[node]]
+id = "attempts"
+label = "Delivery attempts"
+kind = "db"
+tools = "Cassandra, DynamoDB or partitioned PostgreSQL"
+x = 500
+y = 430
+note = "One row per attempt: event, endpoint, status code, time taken, next retry. Kept 30 days so customers can debug."
+
+[[node]]
+id = "retry"
+label = "Retry queue"
+kind = "queue"
+tools = "Delay queue: SQS with delay, Redis sorted set"
+x = 720
+y = 430
+note = "Holds failed deliveries until their next try is due: 1 minute, 5 minutes, 30 minutes, then hours."
+
+[[node]]
+id = "endpoint"
+label = "Customer endpoints"
+kind = "ext"
+tools = "Thousands of servers we do not run"
+x = 860
+y = 250
+note = "Each customer's own HTTPS URL. Some answer in 50 ms, some in 20 seconds, some not at all."
+
+[[node]]
+id = "api"
+label = "Webhooks API"
+kind = "service"
+tools = "REST service"
+x = 720
+y = 70
+note = "Lets customers add endpoints, see every attempt and replay events."
+
+[[node]]
+id = "portal"
+label = "Developer dashboard"
+kind = "client"
+tools = "Browser"
+x = 880
+y = 70
+note = "Where a customer's developer manages endpoints and reads the delivery log."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "deliver"
+title = "Deliver one event"
+intro = "Order 7712 is paid. Two customers have asked to hear about paid orders. Follow the event from our service to their servers."
+outro = "The order service finished its work in a few milliseconds and never waited on a customer. The dispatcher did the slow part, signed every request, and wrote down every attempt."
+data = {log = "offset 88,401", attempts = "(none for this event)"}
+step = [
+  {from="orders", to="log", msg="order.paid evt_51 (order 7712)", talk="Order 7712 is paid. Noting it down.", say="The order service appends the event to the **event log** and carries on. It does not know or care who is listening.", data={log = "offset 88,402: evt_51 order.paid"}},
+  {from="log", to="disp", msg="evt_51", talk="Next event for you.", say="A **dispatcher** reads the next event from its part of the log."},
+  {from="disp", to="subs", msg="who wants order.paid?", talk="Who is listening for paid orders?", say="It looks up the **subscriptions**: which endpoints asked for this event type."},
+  {from="subs", to="disp", msg="2 endpoints", talk="Two shops: bookshop.example and bikes.example.", say="Two endpoints, each with its own signing secret."},
+  {from="disp", to="disp", msg="sign body (HMAC-SHA256)", talk="Signing with bookshop's secret.", say="The dispatcher signs the body with the endpoint's secret and adds a timestamp, so the customer can prove the request came from us and is not a replay.", code="sig = hmac_sha256(secret, f\"{ts}.{body}\")   # sent as Webhook-Signature: t=ts,v1=sig", ask={q="Why sign the request instead of just using HTTPS?", options=["HTTPS proves who the server is, not who the caller is: anyone could POST to the customer's URL", "Signing makes it faster", "HTTPS is optional"], answer=0, why="The customer's URL is often guessable. A signature with a shared secret lets them reject forged events."}},
+  {from="disp", to="endpoint", msg="POST /hooks evt_51", talk="Order 7712 was paid.", say="An HTTPS POST to the customer's URL with a 10-second timeout.", ms=180, took="180 ms"},
+  {from="endpoint", to="disp", msg="200 OK", talk="Got it, thanks.", say="Any 2xx means delivered."},
+  {from="disp", to="attempts", msg="evt_51 → bookshop: 200 in 180 ms", talk="Delivered.", say="The attempt is recorded, so the customer can see it in their dashboard.", data={attempts = "evt_51 bookshop 200 (180 ms)"}},
+  {from="disp", to="log", msg="commit offset 88,402", talk="I'm done with this one.", say="Only after every endpoint is handled does the dispatcher move its place in the log forward.", ask={q="Why move the place in the log only at the end?", options=["If the dispatcher crashes mid-way, the event is read again and nobody misses it", "It is faster", "The log requires it"], answer=0, why="Committing last gives at-least-once delivery: a crash means a repeat, never a loss."}},
+]
+
+[[sim]]
+id = "retry"
+title = "A customer's server is down"
+intro = "bikes.example is mid-deploy and answers 503. Watch how we keep the event without blocking anyone else."
+outro = "The failed delivery waited in the retry queue, not in the dispatcher. When bikes.example came back, the same event id arrived, so they could tell it apart from a new one."
+data = {attempts = "evt_51 bikes: (pending)", retry = "empty"}
+step = [
+  {from="disp", to="endpoint", msg="POST /hooks evt_51", talk="Order 7712 was paid.", say="Same event, second endpoint.", ms=40, took="40 ms"},
+  {from="endpoint", to="disp", msg="503 Service Unavailable", talk="Can't talk now.", say="bikes.example is deploying. A 5xx, a timeout or a refused connection all count as failures."},
+  {from="disp", to="attempts", msg="attempt 1: 503", talk="Attempt 1 failed.", say="The failure is recorded, with the status code and time taken.", data={attempts = "evt_51 bikes: #1 503"}},
+  {from="disp", to="retry", msg="evt_51 → bikes, due in 1 min", talk="Try again in a minute.", say="The delivery goes into the **retry queue** with a due time. The dispatcher moves straight on to other events.", data={retry = "evt_51 bikes, due 14:01"}, ask={q="The next tries are due after 1 min, 5 min, 30 min, 2 h, 6 h. Why grow the gap?", options=["A server that is down for a while gets fewer, not more, requests, and short blips still recover fast", "To save disk", "Customers asked for it"], answer=0, why="Exponential backoff with a little randomness (jitter) gives quick recovery for short blips without hammering a server that is struggling."}},
+  {from="retry", to="disp", msg="evt_51 → bikes (due)", talk="This one is due now.", say="A minute later, the retry queue hands the delivery back to a dispatcher.", data={retry = "empty"}},
+  {from="disp", to="endpoint", msg="POST /hooks evt_51 (attempt 2)", talk="Order 7712 was paid.", say="The body and the event id `evt_51` are exactly the same as the first time.", ms=95, took="95 ms"},
+  {from="endpoint", to="disp", msg="200 OK", talk="Got it.", say="bikes.example is back."},
+  {from="disp", to="attempts", msg="attempt 2: 200", talk="Delivered on the second try.", say="Both attempts stay in the log for the customer to see.", data={attempts = "evt_51 bikes: #1 503, #2 200"}, ask={q="bikes.example actually saved attempt 1 before crashing. What stops them shipping the bike twice?", options=["They skip any event id they have already processed", "We never send twice", "HTTPS"], answer=0, why="At-least-once delivery means duplicates happen. The stable event id lets the receiver ignore repeats."}},
+]
+
+[[sim]]
+id = "slow"
+title = "One endpoint is very slow"
+intro = "A customer's server starts taking 9 seconds to answer every request. Thousands of events a minute are heading their way. What happens to everyone else's webhooks?"
+outro = "The slow customer used up only their own small share of connections. Their events waited; everyone else's kept flowing at normal speed."
+data = {disp = "in flight: slow.example 0/20"}
+step = [
+  {from="log", to="disp", msg="300 events for slow.example", talk="A burst of events.", say="A flash sale on slow.example's shop creates a burst."},
+  {from="disp", to="endpoint", msg="20 × POST (to slow.example)", talk="Sending.", say="The dispatcher opens requests up to a **per-endpoint limit** of 20 in flight.", ms=9000, took="9 s each", data={disp = "in flight: slow.example 20/20"}},
+  {from="disp", to="disp", msg="slow.example at limit: hold the rest", talk="That endpoint has 20 open. The rest wait.", say="Without a per-endpoint limit, one slow customer could tie up every connection in the pool and delay every other customer's webhooks.", ask={q="What would happen without the per-endpoint limit?", options=["All dispatcher connections fill up waiting on slow.example and everyone's webhooks stall", "Nothing", "slow.example gets faster"], answer=0, why="Shared pools need fair shares. This is called isolating a noisy neighbour."}},
+  {from="disp", to="endpoint", msg="POST (to bookshop.example)", talk="Other customers carry on.", say="Other endpoints keep their full speed.", ms=120, took="120 ms"},
+  {from="endpoint", to="disp", msg="200 OK", talk="Got it.", say="Normal service for everyone else."},
+  {from="disp", to="retry", msg="slow.example backlog → retry", talk="Park these; their endpoint is struggling.", say="If slow.example keeps timing out, its backlog is parked in the retry queue and its endpoint is marked unhealthy, and we email its developer."},
+]
+
+[[sim]]
+id = "crash"
+title = "Dispatchers crash"
+intro = "A bad deploy crashes every dispatcher. Events keep arriving. Will any be lost?"
+outro = "Not one event was lost: they waited in the log, and the dispatchers picked up exactly where their last saved place was. A few were sent twice, which the event id makes safe."
+data = {log = "committed 90,100", disp = "running"}
+step = [
+  {from="orders", to="log", msg="evt_52 … evt_900", talk="More orders paid.", say="Events keep arriving."},
+  {from="disp", to="disp", msg="crash", talk="…", say="Every dispatcher stops. Some had sent events but not yet moved their place in the log.", down=["disp"], data={disp = "down"}},
+  {from="orders", to="log", msg="evt_901 … evt_5000", talk="And more.", say="The order service is unaffected: the **event log** just keeps growing. Customers' webhooks are delayed, not lost.", data={log = "committed 90,100, newest 94,900"}, ask={q="Where are the 4,800 undelivered events?", options=["Safe in the event log, after the last committed place", "Lost", "In the dispatchers' memory"], answer=0, why="The log keeps events for 7 days whether or not anyone has read them."}},
+  {from="log", to="disp", msg="resume from 90,100", talk="You stopped at 90,100. Carry on from there.", say="Fixed dispatchers start again from the last committed place.", up=["disp"], data={disp = "catching up"}},
+  {from="disp", to="endpoint", msg="POST evt_… (catch-up)", talk="Sending the backlog.", say="They work through the backlog with extra workers. A few events sent just before the crash go out a second time, with the same event id.", ms=150, took="150 ms"},
+  {from="endpoint", to="disp", msg="200 OK", talk="Got it (that one I'd seen: skipped).", say="Customers ignore the repeats by event id.", data={disp = "running"}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "You run webhook delivery for a busy commerce platform. Every event is sent to the customers who asked for it, and a share of deliveries fail and come back as retries. Customer servers are slow, so dispatchers spend most of their time waiting."
+rps = 2000
+internet = 1
+flow = [
+  {name="New events delivered", share=0.7, path=["orders", "log", "disp", "endpoint"]},
+  {name="Retries of failed deliveries", share=0.15, path=["retry", "disp", "endpoint"]},
+  {name="Attempts recorded", share=0.12, path=["disp", "attempts"]},
+  {name="Developers reading the log", share=0.03, path=["portal", "api", "attempts"]},
+]
+node = [
+  {id="disp", n=3, cap=800, max=60},
+  {id="endpoint", ms=150},
+  {id="attempts", cap=6000},
+]
+goal = [
+  {text="Deliver **20,000** events a second with p95 under **500 ms**.", rps=20000, p95=500, err=1, win="Dispatchers are the part that grows: each one spends most of its time waiting on customer servers."},
+  {text="Push the **dispatchers** past 100%.", overload="disp", hold=2, win="When dispatchers fall behind, events wait in the log: delayed, never lost."},
+  {text="At **10,000** a second, **kill a server** and keep errors under **1%**.", rps=10000, killed=true, err=1},
+  {text="Deliver **15,000** a second with under **1%** errors for under **$6,000** a month.", rps=15000, err=1, cost=6000, win="Most of the bill is dispatchers waiting on slow customers. Shorter timeouts and per-endpoint limits keep it down."},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "Webhooks look like 'just make an HTTP call'. The hard parts are everything around that call: servers you do not control fail in every possible way, and a customer must never miss an event or be confused by a repeat."
+questions = [
+  {q="How many events?", a="About 5,000 a second on average, 20,000 at peak, each sent to one or two endpoints."},
+  {q="Can we lose an event?", a="Never. Customers ship orders and issue refunds based on them."},
+  {q="Can we send one twice?", a="Occasionally, yes, if each carries a stable event id the customer can use to skip repeats."},
+  {q="Does order matter?", a="We try, but customers must not rely on it: retries can overtake newer events. Each event says when it happened."},
+  {q="How long do we keep trying?", a="For 3 days, then mark the delivery failed and tell the customer."},
+]
+functional = [
+  "Customers register HTTPS endpoints and choose event types.",
+  "Each event is delivered to every matching endpoint, signed.",
+  "Failures are retried with growing gaps for up to 3 days.",
+  "Customers see every attempt and can replay any event.",
+]
+nfr = [
+  {need="Durability", target="No event lost once our service has accepted it", drives="Write to a replicated event log first; commit the read position only after delivery is handled."},
+  {need="Isolation", target="One slow or broken endpoint never delays others", drives="Per-endpoint in-flight limits, timeouts and a separate retry queue."},
+  {need="Latency", target="Healthy endpoints get events within 2 s", drives="Async dispatchers reading the log continuously."},
+  {need="Security", target="Customers can verify that events come from us", drives="HMAC signatures with a timestamp and per-endpoint secrets."},
+  {need="Visibility", target="Every attempt visible for 30 days", drives="An attempts table partitioned by time."},
+]
+out = [
+  "Guaranteed ordering per customer.",
+  "Transforming events into custom formats.",
+]
+capacity = [
+  {q="How many HTTP requests a second at peak?", calc="20,000 events × 1.5 endpoints each + about 15% retries ≈ 34,500.", result="About 35,000 outbound requests a second."},
+  {q="How many requests are in flight at once?", calc="35,000 a second × 0.3 s average response = 10,500 open requests (Little's law: in flight = rate × time).", result="About 10,000 open connections: async workers, not one thread per request."},
+  {q="What if a big customer goes down for an hour?", calc="If they receive 10% of events: 2,000 a second × 3,600 s = 7.2 million deliveries waiting.", result="The retry queue must hold millions of items cheaply."},
+  {q="How much attempt history?", calc="35,000 attempts a second × 86,400 s × 30 days × 300 bytes ≈ 27 TB.", result="Too much for one database: partition by day and drop old days."},
+]
+numbers = [
+  "About 10,000 open requests at once, so dispatchers must be asynchronous.",
+  "One down customer can mean millions of parked deliveries.",
+  "30 days of attempts is tens of terabytes; partition by day.",
+]
+
+[[walk.entities]]
+name = "Endpoint"
+why = "Where and how to send a customer's events."
+field = [
+  {name="endpoint_id", type="text", note=""},
+  {name="customer_id", type="text", note=""},
+  {name="url", type="text", note="HTTPS only."},
+  {name="events", type="text[]", note="Types this endpoint wants, for example `order.paid`."},
+  {name="secret", type="text", note="Used to sign; shown to the customer once."},
+  {name="state", type="enum", note="active, unhealthy or disabled."},
+]
+
+[[walk.entities]]
+name = "Attempt"
+why = "One try at delivering one event to one endpoint."
+field = [
+  {name="event_id", type="text", note="Stable across retries."},
+  {name="endpoint_id", type="text", note=""},
+  {name="try", type="int", note="1, 2, 3 …"},
+  {name="status", type="int", note="HTTP status, or 0 for timeout."},
+  {name="took_ms", type="int", note=""},
+  {name="next_at", type="timestamp", note="Empty once delivered or given up."},
+]
+
+[walk.store]
+pick = "A replicated event log for events; a time-partitioned table for attempts"
+why = "Events need ordering, durability and replay from a position, which is what a log does. Attempts are written once, read rarely and dropped after 30 days, so a wide-column store or a database partitioned by day fits."
+code = """CREATE TABLE attempts (
+  day         DATE,
+  endpoint_id TEXT,
+  event_id    TEXT,
+  try         INT,
+  status      INT,
+  took_ms     INT,
+  next_at     TIMESTAMPTZ,
+  PRIMARY KEY ((day, endpoint_id), event_id, try)
+);"""
+
+[[walk.api]]
+method = "POST"
+path = "/v1/endpoints"
+auth = "The customer's API key."
+body = "{ \"url\": \"https://bookshop.example/hooks\", \"events\": [\"order.paid\", \"refund.created\"] }"
+returns = "201 Created"
+response = "{ \"id\": \"ep_31\", \"secret\": \"whsec_…\" }"
+errors = [
+  {code="400", when="The URL is not HTTPS or points at a private network address."},
+]
+note = "We send a test event before activating the endpoint."
+
+[[walk.api]]
+method = "POST"
+path = "/v1/events/{event_id}/replay"
+auth = "The customer's API key."
+returns = "202 Accepted"
+response = "{ \"event_id\": \"evt_51\", \"queued\": 1 }"
+note = "Puts the event back on the retry queue for that customer's endpoints."
+
+[[walk.hld]]
+title = "Accept fast, deliver later"
+text = [
+  "Our services append events to a durable **event log** and move on. **Dispatchers** read the log, look up **subscriptions**, sign and send.",
+]
+sim = "deliver"
+
+[[walk.hld]]
+title = "Retry without blocking"
+text = [
+  "Failures go to a **retry queue** with growing delays. Every attempt is written to **delivery attempts** for the customer's dashboard.",
+]
+sim = "retry"
+
+[[walk.hld]]
+title = "Fair shares for every customer"
+text = [
+  "Per-endpoint limits on requests in flight stop one slow customer from holding every connection.",
+]
+sim = "slow"
+
+[[walk.deep]]
+q = "How do we make sure no event is lost?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Call the customer from the order service"
+text = "A slow customer slows down our checkout, and a crash between saving the order and calling them loses the event."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Save events in a table and poll it"
+text = "Durable, but polling a busy table is slow and hard to scale across many workers."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Durable log, commit the position after handling"
+text = "The log keeps every event for days; dispatchers move their position only when an event is delivered or parked for retry. A crash causes a repeat, never a loss."
+sim = "crash"
+
+[[walk.deep]]
+q = "How do we stop one endpoint from hurting the rest?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "One shared queue, in order"
+text = "A single slow endpoint at the front blocks everything behind it."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Per-endpoint limits, timeouts and a parking lane"
+text = "Each endpoint gets at most N requests in flight and a 10-second timeout; an endpoint that keeps failing is parked in the retry queue and marked unhealthy."
+sim = "slow"
+
+[[walk.deep]]
+q = "How should retries be spaced?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Retry immediately in a loop"
+text = "Hammers a server that is already struggling and wastes our workers."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Exponential backoff with jitter, for 3 days"
+text = "1 min, 5 min, 30 min, 2 h, 6 h … with randomness so retries do not arrive all at once. Short blips recover fast; long outages cost little."
+sim = "retry"
+
+[[walk.tradeoffs]]
+choice = "Delivery guarantee"
+pick = "At least once, with stable event ids"
+over = "Exactly once"
+why = "Exactly once across a network to a server we do not control is not achievable; repeats are made harmless instead."
+
+[[walk.tradeoffs]]
+choice = "Ordering"
+pick = "Best effort, with timestamps"
+over = "Strict order per customer"
+why = "Strict order would let one failed event block all later events for that customer."
+
+[[walk.tradeoffs]]
+choice = "Where retries wait"
+pick = "A separate delay queue"
+over = "Inside the dispatcher"
+why = "Dispatchers stay free for fresh events, and a restart does not lose waiting retries."
+
+[walk.say]
+lines = [
+  "The order service writes to a log and moves on; it never waits on a customer.",
+  "Commit the log position only after an event is handled: a crash means a repeat, never a loss.",
+  "Per-endpoint limits keep one slow customer from stalling everyone.",
+]
+traps = [
+  "Calling customer servers from inside the request that created the event.",
+  "Retrying in a tight loop.",
+  "Promising exactly-once delivery.",
+  "No signature, so anyone can forge an event.",
+  "Letting customers register internal addresses like 10.0.0.1 (a server-side request forgery hole).",
+]
+
+[[walk.say.follow]]
+q = "How does a customer check the signature?"
+a = "They compute HMAC-SHA256 of the timestamp and body with their secret, compare it with ours in constant time, and reject anything older than five minutes."
+
+[[walk.say.follow]]
+q = "What if a customer's endpoint has been failing for days?"
+a = "After 3 days we give up on each event, mark the endpoint disabled, email the developer, and keep the events available to replay."
+
+[[walk.say.strong]]
+weak = "We retry failed webhooks."
+strong = "Failures go to a delay queue with exponential backoff and jitter for 3 days, so dispatchers stay free and a struggling server is not hammered."
+
+[[walk.say.strong]]
+weak = "Events are reliable."
+strong = "Events are written to a replicated log first, and dispatchers commit their position only after handling, so a crash repeats events but never loses one."
+
+[arch]
+solves = "Our services append events to the **event log**; **dispatchers** read it, find listeners in **subscriptions**, sign and send to **customer endpoints**, record every try in **delivery attempts**, and park failures in the **retry queue** with growing delays, so no event is lost and no slow customer delays the rest."
+takeaways = [
+  "Accept events into a durable log; deliver asynchronously.",
+  "At-least-once plus a stable event id beats a false promise of exactly-once.",
+  "Isolate endpoints: per-endpoint limits, timeouts and a parking lane.",
+  "Back off exponentially with jitter, and give up gracefully after days.",
+]
+
+[[arch.risk]]
+node = "disp"
+kind = "bottleneck"
+what = "Dispatchers spend most of their time waiting on slow customer servers."
+then = "Use async I/O so each worker holds hundreds of requests, keep timeouts short, and add workers as traffic grows."
+
+[[arch.risk]]
+node = "retry"
+kind = "bottleneck"
+what = "A large customer going down parks millions of deliveries at once."
+then = "Store retries cheaply, keyed by due time, and release them in batches with jitter when the endpoint recovers."
+
+[[arch.risk]]
+node = "disp"
+kind = "failure"
+what = "Every dispatcher crashes."
+then = "Events wait in the log; dispatchers resume from their last committed position. Some events repeat, which event ids make safe."
+
+[[arch.risk]]
+node = "endpoint"
+kind = "failure"
+what = "A customer's server is down for hours."
+then = "Their deliveries back off in the retry queue for up to 3 days; other customers are unaffected."

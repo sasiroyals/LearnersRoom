@@ -10,7 +10,7 @@ kind = "function"
 story = "Write a class Thermo made with Thermo(celsius). Keep the value in an internal attribute _celsius and give a method fahrenheit() that returns celsius * 9 / 5 + 32."
 hints = ["A leading underscore tells other programmers the attribute is internal.", "self._celsius = celsius"]
 approach = "The underscore is a convention: code outside the class should use fahrenheit(), not the internal value."
-gfg = "python private variables"
+keywords = "python private variables"
 starter = '''
 class Thermo:
     # Write your code here
@@ -43,7 +43,7 @@ kind = "function"
 story = "Write a class Wallet made with Wallet(amount). Store the money in a double-underscore attribute __money so it is name-mangled, and give a method balance() that returns it."
 hints = ["Inside the class you write self.__money as normal.", "From outside, wallet.__money does not exist: Python renamed it to _Wallet__money."]
 approach = "Two leading underscores make Python rename the attribute, so it is hard to touch from outside by accident."
-gfg = "python name mangling"
+keywords = "python name mangling"
 starter = '''
 class Wallet:
     def __init__(self, amount):
@@ -76,7 +76,7 @@ kind = "function"
 story = "Write a class Person made with Person(age). age must be a property: reading it gives the age, and setting it to a negative number raises ValueError and keeps the old age."
 hints = ["@property makes a method that reads like an attribute.", "Add @age.setter and raise ValueError when value < 0."]
 approach = "Every assignment to age goes through the setter, so a bad value is rejected before it is stored."
-gfg = "python property decorator"
+keywords = "python property decorator"
 starter = '''
 class Person:
     def __init__(self, age):
