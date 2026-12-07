@@ -60,7 +60,7 @@ def font_families() -> set[str]:
 
 def vendor_files() -> set[str]:
     out = set()
-    for p in (ROOT / "assets" / "vendor").iterdir():
+    for p in (ROOT / "assets" / "vendor").rglob("*"):
         if p.is_file() and p.name != "README.md" and "LICENSE" not in p.name.upper():
             out.add(p.relative_to(ROOT).as_posix())
     return out

@@ -1,0 +1,102 @@
+/* 42-sql-page.js: the SQL and Relational Databases track (#/sql), part of the Databases area of the catalog.
+
+   Tabs: Learn (the four levels of concept lessons), Playground (a real PostgreSQL workspace), and Practice and
+   Interview once their content exists. Addresses:
+     #/sql                      the curriculum            #/sql/learn/<concept id>   one lesson
+     #/sql/play                 the Playground            #/sql/play/<dataset>       the Playground on one dataset
+   A tab only appears when it has real content behind it. */
+const sq = { tab:'learn', id:null, q:'', open:{1:true}, ds:store.get('lr.sql.ds') || 'shop' };
+const SQL_ORDER = SQL_LEVELS.flatMap(l=> l.concepts.filter(id=> SQL_CONCEPTS[id]));
+function sqP(id){ try{ return JSON.parse(store.get('lr.sql.p.' + id) || '{}'); }catch(e){ return {}; } }
+function sqSave(id, f){ const p = sqP(id); f(p); p.at = Date.now(); store.set('lr.sql.p.' + id, JSON.stringify(p)); }
+const sqDone = id => !!sqP(id).watched;
+function sqLevelOf(id){ return SQL_LEVELS.find(l=> l.concepts.includes(id)); }
+function sqTabs(){
+  const T = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask]];
+  if(SQL_PROBLEMS.length) T.push(['practice', 'Practice', DS_ICON.code]);
+  if(SQL_INTERVIEW.length) T.push(['interview', 'Interview', DS_ICON.learn]);
+  return `<nav class="ds-tabs" role="tablist" aria-label="SQL sections">${T.map(([k, t, i])=>
+    `<button type="button" role="tab" class="ds-tab" data-sqtab="${k}" aria-selected="${sq.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>`;
+}
+function sqStop(){ if(typeof sqlLessonStop==='function') sqlLessonStop(); }
+function renderSql(){
+  const box = $('#sql'); if(!box) return;
+  sqStop();
+  if(sq.tab==='learn' && sq.id && SQL_CONCEPTS[sq.id]) return sqlRenderLesson();
+  if(sq.tab==='play'){ box.innerHTML = `<div class="sq-pg-wrap"><div class="lr-subbar sq-sub">${lrAreaBack('databases')}<span class="lr-crumb">SQL and Relational Databases</span><span class="spacer"></span>${sqTabs()}</div><div id="sq-play"></div></div>`; sqWireTabs(box); sqlPlayground($('#sq-play')); return; }
+  let body = '';
+  if(sq.tab==='learn') body = sqIndex();
+  else if(sq.tab==='practice' && typeof sqlPracticeList==='function') body = sqlPracticeList();
+  else if(sq.tab==='interview' && typeof sqlInterviewList==='function') body = sqlInterviewList();
+  box.innerHTML = `<div class="ds-in"><div class="sq-crumbs">${lrAreaBack('databases')}</div><header class="ds-head"><h1>SQL and Relational Databases</h1>
+    <p class="ds-lede">Write real SQL against a real PostgreSQL database running in your browser, and watch what the database does with it: rows being filtered, joined and grouped, index pages being searched, transactions being kept apart.</p></header>${sqTabs()}<div class="ds-body">${body}</div></div>`;
+  sqWireTabs(box);
+  if(sq.tab==='learn') sqWireIndex(box);
+  else if(sq.tab==='practice' && typeof sqlPracticeWire==='function') sqlPracticeWire(box);
+  else if(sq.tab==='interview' && typeof sqlInterviewWire==='function') sqlInterviewWire(box);
+}
+function sqWireTabs(box){
+  const tabs = [...box.querySelectorAll('[data-sqtab]')];
+  tabs.forEach((b, i)=>{ b.onclick = ()=> sqGo(b.dataset.sqtab); b.tabIndex = b.getAttribute('aria-selected')==='true' ? 0 : -1;
+    b.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); n.click(); }; });
+}
+function sqGo(tab, id){ sq.tab = tab; sq.id = id || null; if(mode!=='sql') setMode('sql'); else { renderSql(); routeSync(); } window.scrollTo(0, 0); }
+function sqOpen(id){ sqGo('learn', id); }
+function sqNext(){
+  const last = SQL_ORDER.map(id=> [id, sqP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
+  if(last && !sqDone(last[0])) return {id:last[0], why:'Continue where you left off'};
+  const id = SQL_ORDER.find(x=> !sqDone(x));
+  return id ? {id, why: last ? 'Next lesson' : 'Start here'} : null;
+}
+function sqRows(l, cur){
+  const qq = sq.q.trim().toLowerCase();
+  return l.concepts.filter(id=> SQL_CONCEPTS[id]).filter(id=> !qq || SQL_CONCEPTS[id].title.toLowerCase().includes(qq) || (SQL_CONCEPTS[id].keywords || []).some(k=> k.toLowerCase().includes(qq))).map(id=>{
+    const C = SQL_CONCEPTS[id], p = sqP(id), st = p.watched ? 'done' : p.at ? 'started' : '';
+    const ico = st==='done' ? `<span class="ds-st done" aria-label="Complete">${DS_ICON.check}</span>` : st==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>';
+    return `<li class="ds-t${cur===id ? ' cur' : ''}"><button type="button" data-sqles="${id}" ${cur===id ? 'aria-current="page"' : ''}>${ico}<span class="ds-tn">${esc(C.title)}</span><span class="ds-tl">${C.engine==='model' ? 'teaching model' : 'real PostgreSQL'}</span></button></li>`;
+  }).join('');
+}
+function sqIndex(){
+  const done = SQL_ORDER.filter(sqDone).length, nx = sqNext();
+  return `<div class="ds-learn">
+    <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${SQL_ORDER.length} lessons watched to the end</div><div class="ds-bar"><i style="width:${Math.round(100*done/Math.max(1, SQL_ORDER.length))}%"></i></div>
+      ${nx ? `<button type="button" class="btn-ink ds-cont" data-sqles="${nx.id}">${esc(nx.why)}: ${esc(SQL_CONCEPTS[nx.id].title)} ${DS_ICON.next}</button>` : ''}</div>
+    <label class="ds-search">${DS_ICON.search}<input type="search" id="sq-q" placeholder="Find a topic, like LEFT JOIN" value="${esc(sq.q)}" autocomplete="off"></label>
+    <ol class="ds-mods">${SQL_LEVELS.map(l=>{
+      const ids = l.concepts.filter(id=> SQL_CONCEPTS[id]); if(!ids.length) return '';
+      const rows = sqRows(l); if(sq.q && !rows) return '';
+      const open = sq.q || sq.open[l.n], d = ids.filter(sqDone).length;
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-sqlv="${l.n}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(l.n).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(l.title)}</b><span>${esc(l.blurb)}</span></span>
+        <span class="ds-mc"><span class="tnum">${d}/${ids.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
+}
+function sqWireIndex(box){
+  box.querySelectorAll('[data-sqles]').forEach(b=> b.onclick = ()=> sqOpen(b.dataset.sqles));
+  box.querySelectorAll('[data-sqlv]').forEach(b=> b.onclick = ()=>{ const n = b.dataset.sqlv; sq.open[n] = !sq.open[n]; const li = b.parentElement, ul = li.querySelector('.ds-topics'); ul.hidden = !sq.open[n]; li.classList.toggle('open', !ul.hidden); b.setAttribute('aria-expanded', !ul.hidden); });
+  const qi = box.querySelector('#sq-q'); if(qi) qi.oninput = ()=>{ sq.q = qi.value; const pos = qi.selectionStart; renderSql(); const n = $('#sq-q'); n.focus(); n.setSelectionRange(pos, pos); };
+}
+PAGES.sql = {
+  el:'#sql', tab:'databases',
+  render: renderSql,
+  stop: sqStop,
+  home(){ sqStop(); sq.id = null; sq.tab = 'learn'; renderSql(); routeSync(); },
+  route: ()=> sq.tab==='learn' ? (sq.id ? '/learn/' + sq.id : '') : sq.tab==='play' ? '/play/' + sq.ds : '/' + sq.tab + (sq.tab==='practice' && typeof sqlPracticeRoute==='function' ? sqlPracticeRoute() : ''),
+  open(rest){
+    const p = (rest || '').split('/');
+    if(p[0]==='learn' && SQL_CONCEPTS[p[1]]){ if(!(sq.tab==='learn' && sq.id===p[1] && $('#sq-guide'))){ sq.tab = 'learn'; sq.id = p[1]; renderSql(); } }
+    else if(p[0]==='play'){ if(p[1] && SQL_DATASETS.some(d=> d.id===p[1])){ sq.ds = p[1]; store.set('lr.sql.ds', sq.ds); } if(!(sq.tab==='play' && $('#sq-play'))){ sq.tab = 'play'; renderSql(); } }
+    else if(p[0]==='practice' && SQL_PROBLEMS.length){ sq.tab = 'practice'; if(typeof sqlPracticeOpen==='function') sqlPracticeOpen(p[1]); renderSql(); }
+    else if(p[0]==='interview' && SQL_INTERVIEW.length){ sq.tab = 'interview'; renderSql(); }
+    else { sq.tab = 'learn'; sq.id = null; renderSql(); }
+  },
+  search(add){
+    add('SQL and Relational Databases', 'Databases · lessons, Playground and practice', ()=> sqGo('learn'));
+    add('SQL Playground', 'Databases · a real PostgreSQL database in your browser', ()=> sqGo('play'));
+    SQL_ORDER.forEach(id=> add(SQL_CONCEPTS[id].title, 'SQL lesson · ' + sqLevelOf(id).title, ()=> sqOpen(id)));
+  },
+};
+if(SQL_ORDER.length) lrTrack({ id:'sql', area:'databases', page:'sql', order:1, title:'SQL and Relational Databases',
+  blurb:'Real PostgreSQL in your browser: write queries, then watch rows join, indexes get searched and transactions keep out of each other\'s way.',
+  stats:()=> [[SQL_ORDER.length, 'lessons'], [SQL_DATASETS.length, 'practice databases']].concat(SQL_PROBLEMS.length ? [[SQL_PROBLEMS.length, 'problems']] : []),
+  progress:()=>{ const d = SQL_ORDER.filter(sqDone).length; return d ? `${d} of ${SQL_ORDER.length} done` : ''; } });
+window.LR_SQL_DATA = { order: SQL_ORDER, concept: id=> SQL_CONCEPTS[id], setup: x=> sqlSetupOf(x), fmt: v=> sqlFmt(v), datasets: SQL_DATASETS.map(d=> ({id:d.id, tables:d.tables})) };

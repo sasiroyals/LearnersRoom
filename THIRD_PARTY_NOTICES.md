@@ -21,6 +21,29 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Modified by us:** No source changes. Bundled and minified with esbuild 0.28.2 (rebuilt on 2026-12-05 from the steps in assets/vendor/README.md: byte-identical).
 - **Obligations:** Keep a copy of the Apache-2.0 licence with the copy we serve; keep copyright notices; the package has no NOTICE file.
 
+### @electric-sql/pglite 0.6.2
+
+- **What it does:** PostgreSQL compiled to WebAssembly. The SQL lessons, Playground and practice problems run students' queries on it inside their own browser. Loaded only when a SQL page opens. Includes its pageinspect extension, which lets the indexing lessons draw real B-tree pages.
+- **Source:** https://github.com/electric-sql/pglite
+- **Licence:** Apache-2.0
+- **Copyright:** Copyright ElectricSQL contributors
+- **Licence text:** assets/licenses/pglite-0.6.2-Apache-2.0.txt
+- **Licence text taken from:** LICENSE in the npm package @electric-sql/pglite@0.6.2. PGlite is dual-licensed Apache-2.0 or PostgreSQL; we use it under Apache-2.0.
+- **Modified by us:** No. The package's dist files (index.js, its chunk files, the WebAssembly, data files and contrib/pageinspect.js) are copied as published; source maps, CommonJS and type files are left out.
+- **Obligations:** Keep a copy of the Apache-2.0 licence with the copy we serve; keep copyright notices; the package has no NOTICE file.
+
+### PostgreSQL 19.0
+
+- **What it does:** The PostgreSQL database server that PGlite compiles to WebAssembly (pglite.wasm, pglite.data, initdb.wasm, pageinspect.tar.gz).
+- **Source:** https://github.com/electric-sql/postgres-pglite
+- **Licence:** PostgreSQL
+- **Copyright:** Portions Copyright (c) 1996-2021, PostgreSQL Global Development Group; Portions Copyright (c) 1994, The Regents of the University of California
+- **Licence text:** assets/licenses/postgresql-19.0-PostgreSQL.txt
+- **Licence text taken from:** POSTGRES-LICENSE in the PGlite repository (main branch, 2026-12-07); PGlite's own changes to the Postgres source are under the same licence.
+- **Modified by us:** Not by us. Built by the PGlite project; the version string reads 'PostgreSQL 19.0 (PGlite 0.6.2)'.
+- **Inside:** @electric-sql/pglite
+- **Obligations:** Keep the copyright notice and the licence's paragraphs with the copy we serve.
+
 ### @opentelemetry/api 1.10.0
 
 - **What it does:** Tracing interface the Anthropic SDK imports. esbuild placed it inside the same bundle.
