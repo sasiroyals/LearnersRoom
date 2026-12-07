@@ -1,0 +1,45 @@
+# The practice databases. Each one is a single SQL file in datasets/ that builds its tables and fills them with
+# invented rows in a fixed pattern (no random()), so every learner gets exactly the same data and the practice
+# problems' expected answers never change. tools/sql_check.mjs loads each file into the real PostgreSQL (PGlite).
+
+[[dataset]]
+id = "shop"
+title = "Online shop"
+name = "Lumen Goods"
+blurb = "Customers, products in nested categories, orders, order lines and reviews."
+tables = ["customers", "categories", "products", "orders", "order_items", "reviews"]
+
+[[dataset]]
+id = "bank"
+title = "Bank"
+name = "Harbour Mutual"
+blurb = "Branches, clients, current, savings and loan accounts, and the transfers between them."
+tables = ["branches", "clients", "accounts", "transfers"]
+
+[[dataset]]
+id = "staff"
+title = "Employees"
+name = "Fernway Labs"
+blurb = "Departments, people and who they report to, projects, assignments and salary history."
+tables = ["departments", "employees", "projects", "assignments", "salary_history"]
+
+[[dataset]]
+id = "clinic"
+title = "Healthcare"
+name = "Brightwater Clinic"
+blurb = "Doctors, patients, appointments and the medicines prescribed at them."
+tables = ["doctors", "patients", "appointments", "medicines", "prescriptions"]
+
+[[dataset]]
+id = "warehouse"
+title = "Inventory"
+name = "Copperline Supply"
+blurb = "Suppliers, items, stock in three warehouses and every movement in and out."
+tables = ["suppliers", "warehouses", "items", "stock", "movements"]
+
+[[dataset]]
+id = "social"
+title = "Social media"
+name = "Murmur"
+blurb = "Users, who follows whom, posts and replies, likes and tags."
+tables = ["users", "follows", "posts", "likes", "tags"]

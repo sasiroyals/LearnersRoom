@@ -30,7 +30,7 @@ npx wrangler deploy                              # prints https://learnersroom-c
 ```
 
 Edit `ALLOWED_ORIGINS` and `DAILY_LIMIT` in `wrangler.toml` first if needed (the default origin is
-`https://sasiroyals.github.io`).
+`https://learners-room.com`).
 
 ## Switch the site to it
 

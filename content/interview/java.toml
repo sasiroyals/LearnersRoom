@@ -1,0 +1,342 @@
+# Interview questions: Java and object-oriented design. Written for Learners Room; every `see` link points at a
+# lesson or simulation on this site. Fields are described in python.toml.
+topic = "java"
+title = "Java"
+
+[[q]]
+id = "jq-jvm"
+level = "Junior"
+area = "How Java runs"
+q = "What happens between writing a .java file and the program running?"
+answer = "javac compiles the source into bytecode in .class files. The JVM loads those classes, checks the bytecode, and runs it, first by interpreting it and then by compiling the hot parts to machine code with the just-in-time compiler. The JDK is the kit for developers (compiler and tools); the JVM is the engine that runs bytecode. Bytecode is the same on every platform, which is why the same .class files run on Windows, macOS and Linux."
+points = ["javac produces bytecode", "The JVM loads, verifies and runs it", "JIT compiles hot code", "JDK versus JVM", "Write once, run on any JVM"]
+trap = "Saying Java is compiled straight to machine code like C, or is purely interpreted."
+follow = "Where do runtime errors such as ArrayIndexOutOfBoundsException come from, if the code compiled?"
+see = ["lesson/java-hello", "lesson/java-runtime-error"]
+
+[[q]]
+id = "jq-prim-ref"
+level = "Junior"
+area = "Types and memory"
+q = "What is the difference between a primitive type and a reference type in Java?"
+answer = "A primitive variable (int, double, boolean and the other five) holds the value itself. A reference variable holds a reference to an object that lives on the heap. Assigning a primitive copies the value; assigning a reference copies the reference, so both names now point at the same object. Primitives cannot be null and have wrapper classes such as Integer for use in collections."
+points = ["Eight primitive types hold values", "References point at heap objects", "Assignment copies the value or the reference", "null only for references", "Autoboxing to wrapper classes"]
+trap = "Saying a String is a primitive."
+follow = "What does `int[] b = a; b[0] = 9;` do to a?"
+see = ["lesson/java-prim-vs-ref", "lesson/java-primitives", "lesson/java-two-refs"]
+
+[[q]]
+id = "jq-string-equals"
+level = "Junior"
+area = "Strings"
+q = "What does this print, and which comparison should you use for strings?"
+code = '''
+String a = "core";
+String b = new String("core");
+System.out.println(a == b);
+System.out.println(a.equals(b));
+'''
+answer = "It prints false then true. == compares references: b was made with new, so it is a different object from the literal a. equals compares the characters. Always compare strings with equals (or Objects.equals when either may be null). == only seems to work sometimes because identical literals share one object in the string pool."
+points = ["== compares references", "equals compares content", "String pool for literals", "Objects.equals for null safety"]
+trap = "Saying == works for strings because it works for literals."
+follow = "What does \"core\".equals(s) protect you from compared with s.equals(\"core\")?"
+see = ["lesson/java-string-equals", "lesson/java-string-obj"]
+
+[[q]]
+id = "jq-stringbuilder"
+level = "Mid-level"
+area = "Strings"
+q = "Why is String immutable, and when should you use StringBuilder?"
+answer = "A String never changes after it is made; methods like toUpperCase return a new String. That makes strings safe to share between threads, safe as HashMap keys, and lets the JVM pool literals. Concatenating in a loop with + makes a new String every time, so building a long string costs O(n²) character copying. StringBuilder keeps one growable buffer and makes it linear."
+points = ["Immutability and its benefits", "+ in a loop creates many objects", "StringBuilder appends into one buffer", "Hash caching and safe keys"]
+trap = "Saying StringBuilder is always needed, even for a single a + b."
+follow = "StringBuilder versus StringBuffer: what is the difference?"
+see = ["lesson/java-stringbuilder", "lesson/java-string-obj", "lesson/java-concat"]
+
+[[q]]
+id = "jq-pass-by-value"
+level = "Mid-level"
+area = "Methods"
+q = "Is Java pass-by-value or pass-by-reference? What does this print?"
+code = '''
+static void reset(int[] a, int n) {
+    a[0] = 0;
+    n = 0;
+    a = new int[]{7};
+}
+// in main:
+int[] arr = {5};
+int x = 5;
+reset(arr, x);
+System.out.println(arr[0] + " " + x);
+'''
+answer = "Java is always pass-by-value. It prints 0 5. The method gets a copy of x, so setting n changes nothing outside. It also gets a copy of the reference arr, which points at the same array, so a[0] = 0 changes the caller's array. Then a = new int[]{7} only changes the local copy of the reference; the caller's arr still points at the original array."
+points = ["Always pass-by-value", "For objects, the value passed is a reference", "Mutating through the copy is visible", "Reassigning the parameter is not"]
+trap = "Saying objects are passed by reference, so the caller ends up with {7}."
+follow = "How would you write a swap(a, b) method for two Integer variables? (You cannot.)"
+see = ["lesson/java-args-copies", "lesson/java-two-refs", "dsa/references"]
+
+[[q]]
+id = "jq-equals-hashcode"
+level = "Mid-level"
+area = "The Object contract"
+q = "Why must you override hashCode whenever you override equals?"
+answer = "HashMap and HashSet first use hashCode to pick a bucket, then use equals to find the match inside it. The contract says equal objects must return equal hash codes. If you override equals but not hashCode, two equal objects usually get different hash codes from Object's default, land in different buckets, and a set will hold both or a map lookup will miss."
+points = ["Contract: equal objects, equal hash codes", "Buckets by hashCode, then equals", "Broken lookups and duplicates in sets", "Use the same fields in both", "Objects.hash or records"]
+trap = "Saying hashCode is only about performance."
+follow = "Is it legal for two unequal objects to have the same hash code?"
+see = ["lesson/java-equals", "lesson/java-hashcode", "lesson/java-hashset"]
+
+[[q]]
+id = "jq-hashmap"
+level = "Senior"
+area = "Collections"
+q = "How does HashMap store and find an entry? What happens as it fills up?"
+answer = "HashMap keeps an array of buckets. It hashes the key, spreads the bits, and masks with the table size to choose a bucket. Entries that collide share the bucket as a linked list, and since Java 8 a crowded bucket turns into a balanced tree so its lookups stay O(log n). When the number of entries passes capacity times the load factor (0.75 by default), the table doubles and every entry is redistributed. Average get and put are O(1)."
+points = ["Bucket array indexed by the hash", "Collisions chained; treeified when long", "Load factor and resizing", "Average O(1), resize cost amortised", "Mutable keys break lookups"]
+trap = "Saying HashMap keeps keys sorted, or that lookups are always O(1) whatever the keys."
+follow = "Why is HashMap not safe to use from several threads? What would you use instead?"
+see = ["lesson/java-hashmap", "dsa/hash-table", "dsa/dyn-array"]
+
+[[q]]
+id = "jq-list-choice"
+level = "Mid-level"
+area = "Collections"
+q = "Array, ArrayList or LinkedList: how do you choose?"
+answer = "An array has a fixed length and can hold primitives directly. ArrayList is a growable array: get by index is O(1), adding at the end is amortised O(1), inserting in the middle shifts elements and costs O(n). LinkedList gives O(1) insert and remove at a position you already hold, but get(i) walks the list and it is far less cache-friendly. In practice ArrayList is the right default; ArrayDeque is usually better than LinkedList for queues."
+points = ["Fixed versus growable", "Index access cost", "Insert and remove cost", "Amortised growth", "ArrayList as the default"]
+trap = "Saying LinkedList is faster for most work because inserts are O(1)."
+follow = "Why does adding to an ArrayList only cost O(1) on average if it sometimes copies everything?"
+see = ["lesson/java-list-vs-array", "lesson/java-arraylist", "dsa/dyn-array", "dsa/ll-basics"]
+
+[[q]]
+id = "jq-interface-abstract"
+level = "Mid-level"
+area = "Abstraction"
+q = "When would you use an interface instead of an abstract class?"
+answer = "An interface describes what a type can do, and a class can implement many of them; since Java 8 it can also carry default methods. An abstract class is a partial class: it can hold fields, constructors and shared code, but a class can extend only one. I use an interface for a capability that unrelated classes share, like Comparable, and an abstract class when closely related classes share state and code."
+points = ["Many interfaces, one superclass", "Abstract classes hold state and constructors", "Default methods", "Capability versus shared base", "Programming to the interface"]
+trap = "Saying interfaces cannot have any method bodies (true only before Java 8)."
+follow = "Two interfaces give the same default method. What does the compiler require?"
+see = ["lesson/java-interface", "lesson/java-abstract", "lesson/java-default-method", "lesson/java-many-interfaces"]
+
+[[q]]
+id = "jq-overload-override"
+level = "Junior"
+area = "Methods"
+q = "What is the difference between overloading and overriding?"
+answer = "Overloading is several methods in the same class with the same name and different parameter lists; the compiler picks one from the argument types. Overriding is a subclass giving its own body for a method it inherited with the same signature; the JVM picks the version from the object's real class at run time. Overloading is resolved at compile time, overriding at run time."
+points = ["Same name, different parameters", "Same signature in a subclass", "Compile time versus run time", "@Override annotation"]
+trap = "Saying a different return type alone is an overload."
+follow = "Can you override a static method? What happens if you try?"
+see = ["lesson/java-overloading", "lesson/java-override"]
+
+[[q]]
+id = "jq-dispatch"
+level = "Mid-level"
+area = "Polymorphism"
+q = "What does this print, and what is the rule behind it?"
+code = '''
+class Shape { String name() { return "shape"; } }
+class Circle extends Shape { String name() { return "circle"; } }
+
+Shape s = new Circle();
+System.out.println(s.name());
+'''
+answer = "It prints circle. The variable's type, Shape, decides which methods you may call; the object's actual class, Circle, decides which body runs. That is dynamic dispatch, and it is what lets code written against Shape work with every subclass."
+points = ["Declared type limits what you can call", "Runtime class picks the method body", "Dynamic dispatch", "Fields and static methods are not dispatched this way"]
+trap = "Saying it prints shape because s is a Shape."
+follow = "If Circle added a radius() method, could you call s.radius()?"
+see = ["lesson/java-dispatch", "lesson/java-parent-ref", "lesson/java-poly-array"]
+
+[[q]]
+id = "jq-static"
+level = "Junior"
+area = "Static and final"
+q = "What does static mean on a field and on a method?"
+answer = "A static field belongs to the class, so there is one copy shared by every object, such as a counter of how many objects were created. A static method belongs to the class too, is called as ClassName.method(), and has no this, so it cannot touch instance fields directly. Utility methods such as Math.max are static because they need no object."
+points = ["One copy per class", "Called on the class", "No this in static methods", "Good for utilities and constants"]
+trap = "Saying static means the value cannot change."
+follow = "Why is main static?"
+see = ["lesson/java-static-field", "lesson/java-static-method"]
+
+[[q]]
+id = "jq-final"
+level = "Mid-level"
+area = "Static and final"
+q = "What does final mean on a variable, a method and a class? Is a final List unchangeable?"
+answer = "A final variable can be assigned only once. A final method cannot be overridden, and a final class cannot be extended (String is one). A final reference to a List only stops the variable pointing at a different list; the list itself can still be changed with add and remove. For an unchangeable list you need List.of or an unmodifiable view."
+points = ["Assigned once", "No overriding, no subclassing", "final reference versus immutable object", "List.of and unmodifiable views"]
+trap = "Saying final makes the object immutable."
+follow = "Why might a class designer make a class final?"
+see = ["lesson/java-final", "lesson/java-final-field", "lesson/java-immutable"]
+
+[[q]]
+id = "jq-encapsulation"
+level = "Junior"
+area = "Encapsulation"
+q = "Why keep fields private and expose methods instead?"
+answer = "Private fields mean the only way to change an object's state is through its methods, so the class can enforce its rules: a setter can refuse a negative balance, for example. It also lets you change how the data is stored without breaking code that uses the class. Public fields let any code put the object into an invalid state."
+points = ["Protect invariants", "Validation in setters", "Freedom to change the internals", "Expose behaviour, not data"]
+trap = "Saying getters and setters for every field is all encapsulation means."
+follow = "Should every private field have a public setter?"
+see = ["lesson/java-private", "lesson/java-getset", "lesson/java-setter-check"]
+
+[[q]]
+id = "jq-ctor-chain"
+level = "Mid-level"
+area = "Inheritance"
+q = "In what order do constructors run when you create a subclass object?"
+answer = "The first thing every constructor does is call another constructor: this(...) in the same class or super(...) in the parent. If you write neither, the compiler inserts super(). So construction climbs to Object first and the bodies run from the top down: the parent's fields are ready before the child's constructor body runs. If the parent has no no-argument constructor, the child must call super(...) explicitly."
+points = ["this() or super() must come first", "Implicit super()", "Bodies run parent first", "Compile error when the parent has no no-arg constructor"]
+trap = "Saying the child's constructor body runs before the parent's."
+follow = "Why is calling an overridable method from a constructor risky?"
+see = ["lesson/java-ctor-chain", "lesson/java-super", "lesson/java-this"]
+
+[[q]]
+id = "jq-checked"
+level = "Mid-level"
+area = "Exceptions"
+q = "What is the difference between checked and unchecked exceptions?"
+answer = "Checked exceptions extend Exception but not RuntimeException; the compiler makes you catch them or declare them with throws. They are for conditions a caller can reasonably recover from, such as a missing file. Unchecked exceptions extend RuntimeException and usually signal a programming error, such as a null dereference or a bad index; the compiler does not force you to handle them. Errors such as OutOfMemoryError are a third kind you should not catch."
+points = ["Compiler enforces checked exceptions", "RuntimeException is unchecked", "Recoverable versus programming error", "Error is separate", "Do not swallow exceptions"]
+trap = "Catching Exception everywhere and printing nothing."
+follow = "When would you write your own exception class, and which should it extend?"
+see = ["lesson/java-throw", "lesson/java-custom-exception", "lesson/java-try-catch"]
+
+[[q]]
+id = "jq-finally"
+level = "Mid-level"
+area = "Exceptions"
+q = "When does a finally block run, and what is try-with-resources for?"
+answer = "finally runs after the try (and any catch) whether the block finished normally, threw, or returned; only something like System.exit or the JVM dying stops it. try-with-resources declares resources in the try header; any object that implements AutoCloseable is closed automatically at the end, in reverse order, even when an exception is thrown. It replaces the error-prone pattern of closing in finally by hand."
+points = ["finally runs on normal exit, exception and return", "Exceptions to that rule", "AutoCloseable", "Resources closed in reverse order", "Suppressed exceptions"]
+trap = "Saying finally is skipped if the try block returns."
+follow = "If both the try body and close() throw, which exception do you see?"
+see = ["lesson/java-finally", "lesson/java-exc-stack"]
+
+[[q]]
+id = "jq-generics"
+level = "Senior"
+area = "Generics"
+q = "What does type erasure mean for Java generics?"
+answer = "Generic type parameters are checked by the compiler and then erased: at run time a List<String> and a List<Integer> are both just List. The compiler inserts casts where needed. Because of erasure you cannot write new T(), cannot check `x instanceof List<String>`, and cannot overload two methods that differ only in their generic type argument. The benefit was compatibility with code written before generics existed."
+points = ["Compile-time checking, erased at run time", "Inserted casts", "No new T() or instanceof List<String>", "Backward compatibility", "Bounded types like <T extends Comparable<T>>"]
+trap = "Saying generics make the JVM create a separate class for each type."
+follow = "What is the difference between List<? extends Number> and List<? super Integer>?"
+see = ["lesson/java-generic-class", "lesson/java-generic-method"]
+
+[[q]]
+id = "jq-lambda"
+level = "Mid-level"
+area = "Lambdas and streams"
+q = "What is a lambda in Java, and what is a functional interface?"
+answer = "A functional interface is an interface with exactly one abstract method, such as Runnable, Comparator or Function. A lambda is a short way to write an object that implements that one method: `(a, b) -> a.length() - b.length()` is a Comparator<String>. A method reference such as String::length is an even shorter form when a method already does the job. Lambdas can only use local variables that are effectively final."
+points = ["One abstract method", "Lambda implements that method", "Method references", "Effectively final captures", "@FunctionalInterface"]
+trap = "Saying lambdas are a new kind of object unrelated to interfaces."
+follow = "Why can a lambda not change a local int from the enclosing method?"
+see = ["lesson/java-lambda", "lesson/java-method-ref", "lesson/java-comparator"]
+
+[[q]]
+id = "jq-streams"
+level = "Senior"
+area = "Lambdas and streams"
+q = "How do Java streams run? What does 'lazy' mean here?"
+answer = "A stream pipeline is a source, zero or more intermediate operations (filter, map, sorted) and one terminal operation (collect, sum, findFirst). Intermediate operations only describe the work; nothing runs until the terminal operation is called. Then each element flows through the whole chain one at a time, so findFirst can stop after the first match without processing the rest. A stream can be consumed only once."
+points = ["Source, intermediate, terminal", "Nothing runs before the terminal operation", "Elements flow one at a time", "Short-circuiting", "Single use", "Side effects in lambdas are a smell"]
+trap = "Saying each operation builds a full intermediate list."
+follow = "When would a plain for loop be the better choice?"
+see = ["lesson/java-stream", "lesson/java-lambda"]
+
+[[q]]
+id = "jq-comparable"
+level = "Mid-level"
+area = "Collections"
+q = "Comparable or Comparator: what is the difference, and when do you use each?"
+answer = "Comparable is implemented by the class itself through compareTo, and gives its one natural order, such as numbers ascending or strings alphabetically. A Comparator is a separate object that defines an order from outside, so you can have many: by price, by name, reversed. Comparator.comparing(Item::price).thenComparing(Item::name) builds them clearly."
+points = ["Natural order inside the class", "Many orders outside it", "compareTo returns negative, zero or positive", "Comparator.comparing and thenComparing", "Consistent with equals"]
+trap = "Writing compareTo as a - b on ints that can overflow."
+follow = "Why can `return a - b;` give a wrong order?"
+see = ["lesson/java-comparator", "lesson/java-sort-list"]
+
+[[q]]
+id = "jq-immutable"
+level = "Senior"
+area = "Professional Java"
+q = "How do you make a class immutable, and why would you?"
+answer = "Make the class final, make every field private and final, set them all in the constructor, provide no setters, and make defensive copies of any mutable objects passed in or handed out, such as lists or dates. Immutable objects are thread-safe without locks, safe to share and cache, and safe as map keys. A record gives you most of this for data classes, though you still need to copy mutable components."
+points = ["final class and final fields", "No setters", "Defensive copies in and out", "Thread safety and safe sharing", "Records"]
+trap = "Saying private final fields alone are enough when one of them is a List."
+follow = "How would you 'change' an immutable object, for example give a Money a new amount?"
+see = ["lesson/java-immutable", "lesson/java-record", "lesson/java-final-field"]
+
+[[q]]
+id = "jq-enum"
+level = "Mid-level"
+area = "Professional Java"
+q = "Why use an enum instead of int or String constants?"
+answer = "An enum is a type with a fixed set of named instances, so the compiler rejects any value that is not one of them, which int or String constants cannot do. Enums can have fields, constructors and methods, work in switch, and come with values() and valueOf(). EnumMap and EnumSet give fast collections keyed by them."
+points = ["Type safety", "Fields and methods on enums", "switch support", "values() and valueOf()", "EnumMap and EnumSet"]
+trap = "Saying an enum is just a list of ints."
+follow = "How would you give each enum constant its own behaviour?"
+see = ["lesson/java-enum", "lesson/java-switch"]
+
+[[q]]
+id = "jq-builder"
+level = "Senior"
+area = "Professional Java"
+q = "When would you use the Builder pattern?"
+answer = "When a class has many parameters, several of them optional, a constructor with a long list of arguments is hard to read and easy to get wrong, and telescoping constructors multiply. A builder sets each value by name, applies defaults, and checks everything once in build() before returning a finished, often immutable, object."
+points = ["Many or optional parameters", "Readable named steps", "Validation in build()", "Pairs well with immutable objects"]
+trap = "Using a builder for a class with two required fields."
+follow = "How does a builder differ from a static factory method?"
+see = ["lesson/java-builder", "lesson/java-immutable"]
+
+[[q]]
+id = "jq-composition"
+level = "Senior"
+area = "Object-oriented design"
+q = "Why do experienced Java developers say 'favour composition over inheritance'?"
+answer = "Inheritance ties a subclass to the parent's implementation, so a change in the parent can quietly break subclasses, and the subclass inherits methods that may not make sense for it. Composition holds an instance of another class and forwards only the calls it needs, behind its own interface. It keeps classes loosely coupled and lets you swap the inner part. Inheritance is still right for a true is-a relationship designed for extension."
+points = ["Fragile base class", "Unwanted inherited methods", "Forwarding through a field", "Program to an interface", "When inheritance is still right"]
+trap = "Saying inheritance is bad in general."
+follow = "Give a classic example where extending a collection class went wrong."
+see = ["lesson/java-composition", "lesson/java-extends"]
+
+[[q]]
+id = "jq-int-division"
+level = "Junior"
+area = "Operators"
+q = "What does this print?"
+code = '''
+int a = 7, b = 2;
+double avg = a / b;
+System.out.println(avg + " " + (-7 / 2) + " " + (-7 % 2));
+'''
+answer = "It prints 3.0 -3 -1. a / b is integer division because both sides are int, giving 3, and only then is it widened to 3.0. Java's integer division truncates toward zero, so -7 / 2 is -3, and the remainder takes the sign of the left side, so -7 % 2 is -1. Cast first, (double) a / b, to get 3.5."
+points = ["int / int is integer division", "Widening happens after the division", "Truncation toward zero", "Sign of %", "Cast one operand first"]
+trap = "Answering 3.5."
+follow = "What happens when an int calculation goes past Integer.MAX_VALUE?"
+see = ["lesson/java-intdiv-mod", "lesson/java-cast", "lesson/py-floordiv-mod"]
+
+[[q]]
+id = "jq-null"
+level = "Mid-level"
+area = "Classes and objects"
+q = "What causes a NullPointerException, and how do you design code to avoid them?"
+answer = "It happens when code uses a reference that is null as if it pointed at an object: calling a method, reading a field or indexing an array. To avoid them, validate arguments early (Objects.requireNonNull), return empty collections instead of null, use Optional for a return value that may be missing, and initialise fields in the constructor so an object is never half-built."
+points = ["Dereferencing null", "Fail fast at the boundary", "Empty collections over null", "Optional for missing return values", "Helpful NPE messages in modern Java"]
+trap = "Wrapping everything in try/catch for NullPointerException."
+follow = "Should Optional be used for fields and parameters?"
+see = ["lesson/java-null", "lesson/java-two-refs"]
+
+[[q]]
+id = "jq-stack-heap"
+level = "Mid-level"
+area = "Types and memory"
+q = "Where do local variables and objects live in Java memory, and when is an object garbage collected?"
+answer = "Each method call gets a frame on its thread's stack holding its local variables: primitives directly, and references for objects. The objects themselves live on the heap. When no chain of references from a live root (such as a local variable in a running frame or a static field) reaches an object any more, the garbage collector may reclaim it. You do not free memory by hand, but you can still leak it by holding references you no longer need, for example in a static map."
+points = ["Stack frames hold locals", "Objects on the heap", "Reachability from roots", "No manual free", "Leaks through forgotten references"]
+trap = "Saying objects are freed as soon as the method that made them returns."
+follow = "What causes a StackOverflowError?"
+see = ["lesson/java-two-refs", "lesson/java-recursion", "dsa/references"]
