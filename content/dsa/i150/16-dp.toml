@@ -8,12 +8,12 @@ level = "Easy"
 pattern = "1-D DP (Fibonacci shape)"
 lesson = "fib-memo"
 sim = "fib-memo"
-story = "A staircase has n steps. Each move climbs 1 step or 2 steps. In how many different orders of moves can you reach the top?"
-why = "1+1+1, 1+2 and 2+1."
+story = "A staircase has n steps. Each move climbs either one step or two. Count the different sequences of moves that end exactly at the top."
+why = "1+1+1+1, 1+1+2, 1+2+1, 2+1+1 and 2+2."
 rules = ["1 ≤ n ≤ 45"]
 sig = "int stairWays(int n)"
 tests = [
-  '[3] -> 3',
+  '[4] -> 5',
   '[1] -> 1',
   '[2] -> 2',
   '[5] -> 8',
@@ -61,14 +61,14 @@ title = "Collect without neighbours"
 level = "Medium"
 pattern = "1-D DP: take or skip"
 story = "Houses on a street each promise a donation. You may visit any houses except two that are next to each other. Return the most you can collect."
-why = "Visit houses 0, 2 and 4: 2 + 9 + 1 = 12."
+why = "Visit houses 1 and 4: 8 + 9 = 17."
 rules = ["1 ≤ n ≤ 100", "0 ≤ donation ≤ 400"]
 sig = "int noNeighbours(int[] houses)"
 tests = [
-  '[[2, 7, 9, 3, 1]] -> 12',
-  '[[1, 2, 3, 1]] -> 4',
+  '[[3, 8, 4, 2, 9]] -> 17',
+  '[[6, 2, 1, 7]] -> 13',
   '[[5]] -> 5',
-  '[[2, 1, 1, 2]] -> 4',
+  '[[4, 1, 2, 5]] -> 9',
   '[[0, 0, 0]] -> 0',
   '[[10, 1, 1, 10, 1]] -> 20',
 ]
@@ -123,13 +123,13 @@ pattern = "Unbounded knapsack (minimum)"
 lesson = "dp-coins"
 sim = "dp-coins"
 story = "Using any number of each coin value, make exactly the amount with as few coins as possible. Return that number, or −1 if the amount cannot be made."
-why = "11 = 5 + 5 + 1."
+why = "12 = 6 + 6."
 rules = ["1 ≤ len(coins) ≤ 12", "0 ≤ amount ≤ 10⁴"]
 sig = "int fewestCoins(int[] coins, int amount)"
 tests = [
-  '[[1, 2, 5], 11] -> 3',
-  '[[2], 3] -> -1',
-  '[[1], 0] -> 0',
+  '[[1, 4, 6], 12] -> 2',
+  '[[3], 7] -> -1',
+  '[[2], 0] -> 0',
   '[[1, 3, 4], 6] -> 2',
   '[[5, 10], 3] -> -1',
   '[[2, 5, 10, 1], 27] -> 4',
@@ -193,14 +193,14 @@ level = "Medium"
 pattern = "Unbounded knapsack (counting combinations)"
 lesson = "dp-coins"
 story = "Using any number of each coin value, how many different mixes of coins make exactly the amount? Mixes with the same coins in a different order count once."
-why = "5, 2+2+1, 2+1+1+1 and 1+1+1+1+1."
+why = "1+1+1+1+1+1, 3+1+1+1, 3+3 and 4+1+1."
 rules = ["1 ≤ len(coins) ≤ 300", "0 ≤ amount ≤ 5000", "The answer fits in a 32-bit integer"]
 sig = "int coinMixes(int amount, int[] coins)"
 tests = [
-  '[5, [1, 2, 5]] -> 4',
-  '[3, [2]] -> 0',
+  '[6, [1, 3, 4]] -> 4',
+  '[5, [4]] -> 0',
   '[0, [7]] -> 1',
-  '[10, [10]] -> 1',
+  '[9, [9]] -> 1',
   '[4, [1, 2, 3]] -> 4',
   '[12, [2, 3, 5]] -> 5',
 ]
@@ -257,14 +257,14 @@ title = "Longest climb"
 level = "Medium"
 pattern = "Patience piles + binary search"
 lesson = "bounds"
-story = "Return the length of the longest strictly increasing sequence you can pick from the list, keeping the original order (the values do not need to be next to each other)."
-why = "2, 3, 7, 18 (or 2, 5, 7, 101) has length 4."
+story = "Pick values from the list, left to right, so that each one is bigger than the one before. You may skip values, but you keep their original order. What is the most values you can pick?"
+why = "2, 3, 4, 12 (or 2, 8, 9, 12) has length 4."
 rules = ["1 ≤ len(nums) ≤ 2500"]
 sig = "int longestClimb(int[] nums)"
 tests = [
-  '[[10, 9, 2, 5, 3, 7, 101, 18]] -> 4',
-  '[[0, 1, 0, 3, 2, 3]] -> 4',
-  '[[7, 7, 7, 7]] -> 1',
+  '[[6, 2, 8, 3, 9, 4, 12]] -> 4',
+  '[[1, 5, 2, 4, 3, 6]] -> 4',
+  '[[4, 4, 4]] -> 1',
   '[[5]] -> 1',
   '[[1, 2, 3, 4, 5]] -> 5',
   '[[4, 10, 4, 3, 8, 9]] -> 3',
@@ -326,16 +326,16 @@ title = "The shared thread"
 level = "Medium"
 pattern = "2-D DP over two strings"
 story = "Return the length of the longest sequence of letters that appears in both texts in the same order (not necessarily next to each other)."
-why = "\"ace\" appears in both, in order."
+why = "\"chen\" appears in both, in order."
 rules = ["1 ≤ len(a), len(b) ≤ 1000", "Lowercase letters"]
 sig = "int sharedThread(String a, String b)"
 tests = [
-  '["abcde", "ace"] -> 3',
-  '["abc", "abc"] -> 3',
-  '["abc", "def"] -> 0',
+  '["kitchen", "chicken"] -> 4',
+  '["code", "code"] -> 4',
+  '["xyz", "pqr"] -> 0',
   '["a", "a"] -> 1',
   '["learner", "rental"] -> 2',
-  '["bsbininm", "jmjkbkjkv"] -> 1',
+  '["mnopq", "qrsmt"] -> 1',
 ]
 hints = ["Compare the last letters of the two prefixes.", "If they match, the answer is 1 + the answer without both; otherwise drop one letter from either side and take the better.", "A table dp[i][j] for the first i letters of a and the first j of b holds every answer."]
 natural = "Try every subsequence of a and check it in b: O(2ⁿ · m)."
@@ -393,12 +393,12 @@ title = "Fix the typo"
 level = "Medium"
 pattern = "2-D DP (edit distance)"
 story = "One edit inserts a letter, deletes a letter or replaces a letter. Return the fewest edits that turn the first word into the second."
-why = "horse → rorse (replace) → rose (delete) → ros (delete)."
+why = "flame → frame (replace l with r) → frames (insert s)."
 rules = ["0 ≤ len(a), len(b) ≤ 500", "Lowercase letters"]
 sig = "int fixTheTypo(String a, String b)"
 tests = [
-  '["horse", "ros"] -> 3',
-  '["intention", "execution"] -> 5',
+  '["flame", "frames"] -> 2',
+  '["algorithms", "logarithm"] -> 4',
   '["", "abc"] -> 3',
   '["abc", ""] -> 3',
   '["same", "same"] -> 0',
@@ -443,7 +443,7 @@ java = '''
 
 [problem.help]
 brute_time = "O(3^(n + m))"
-limit = "Plain recursion tries insert, delete and replace at every mismatch, and reaches the same pair of positions from many paths. The calls grow roughly threefold for each letter, so \"intention\" to \"execution\" (test 2) is stopped before it finishes."
+limit = "Plain recursion tries insert, delete and replace at every mismatch, and reaches the same pair of positions from many paths. The calls grow roughly threefold for each letter, so \"algorithms\" to \"logarithm\" (test 2) is stopped before it finishes."
 slow = [1]
 brute = '''
 def fix_the_typo(a, b):
@@ -467,15 +467,15 @@ title = "Split into dictionary words"
 level = "Medium"
 pattern = "1-D DP over prefixes"
 lesson = "has-dup"
-story = "Can the text be split into a sequence of one or more dictionary words, with no letters left over? Words may be used more than once."
+story = "Can you cut the text into pieces so that every piece is a word from the dictionary and nothing is left over? Words may be used more than once."
 why = "\"learners\" + \"room\"."
 rules = ["1 ≤ len(text) ≤ 300", "1 ≤ len(words) ≤ 1000, each up to 20 letters"]
 sig = "boolean splitIntoWords(String text, String[] words)"
 tests = [
   '["learnersroom", ["learners", "room"]] -> true',
-  '["applepenapple", ["apple", "pen"]] -> true',
-  '["catsandog", ["cats", "dog", "sand", "and", "cat"]] -> false',
-  '["aaaaaaa", ["aaa", "aaaa"]] -> true',
+  '["sunflowersun", ["sun", "flower"]] -> true',
+  '["bluebirds", ["blue", "bird", "blu", "ebird"]] -> false',
+  '["bbbbbbbb", ["bbb", "bbbbb"]] -> true',
   '["ab", ["a"]] -> false',
   '["a", ["a"]] -> true',
 ]
@@ -538,12 +538,12 @@ title = "Paths past the rocks"
 level = "Medium"
 pattern = "2-D grid DP"
 story = "A robot starts at the top-left cell of a grid and moves only right or down to the bottom-right cell. Cells with 1 are rocks it cannot enter. How many different paths are there?"
-why = "Around the rock in the middle: right-right-down-down or down-down-right-right."
+why = "Four routes go around the two rocks."
 rules = ["1 ≤ rows, cols ≤ 100", "The answer fits in a 32-bit integer"]
 sig = "int pathsPastRocks(int[][] grid)"
 tests = [
-  '[[[0, 0, 0], [0, 1, 0], [0, 0, 0]]] -> 2',
-  '[[[0, 1], [0, 0]]] -> 1',
+  '[[[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 0, 0]]] -> 4',
+  '[[[0, 0], [1, 0]]] -> 1',
   '[[[1]]] -> 0',
   '[[[0]]] -> 1',
   '[[[0, 0], [0, 1]]] -> 0',
@@ -608,16 +608,16 @@ title = "Read the number message"
 level = "Medium"
 pattern = "1-D DP with one- and two-digit steps"
 story = "Letters were written as numbers: A = 1, B = 2, …, Z = 26, with no separators. How many ways can the digit string be read back as letters? A number may not start with 0."
-why = "\"226\" is BZ (2 26), VF (22 6) or BBF (2 2 6)."
+why = "\"1226\" is 1 2 2 6, 12 2 6, 1 22 6, 1 2 26 or 12 26."
 rules = ["1 ≤ len(digits) ≤ 100", "Digits only; the answer fits in a 32-bit integer"]
 sig = "int numberMessages(String digits)"
 tests = [
-  '["226"] -> 3',
-  '["12"] -> 2',
-  '["06"] -> 0',
+  '["1226"] -> 5',
+  '["27"] -> 1',
+  '["05"] -> 0',
   '["10"] -> 1',
   '["2101"] -> 1',
-  '["11106"] -> 2',
+  '["12120"] -> 3',
 ]
 hints = ["Like the staircase: the last letter used one digit or two.", "One digit works if it is not 0; two digits work if they make 10 to 26.", "ways(i) = (one digit ok ? ways(i − 1) : 0) + (two digits ok ? ways(i − 2) : 0)."]
 natural = "Try every split recursively: O(2ⁿ)."
@@ -679,12 +679,12 @@ title = "Split into two equal halves"
 level = "Medium"
 pattern = "0/1 knapsack (subset sum)"
 story = "Can the numbers be divided into two groups with the same total?"
-why = "1 + 5 + 5 = 11 = 11."
+why = "4 + 2 = 6 = 3 + 1 + 2."
 rules = ["1 ≤ len(nums) ≤ 200", "1 ≤ nums[i] ≤ 100"]
 sig = "boolean evenSplit(int[] nums)"
 tests = [
-  '[[1, 5, 11, 5]] -> true',
-  '[[1, 2, 3, 5]] -> false',
+  '[[3, 1, 4, 2, 2]] -> true',
+  '[[2, 3, 7]] -> false',
   '[[2, 2]] -> true',
   '[[7]] -> false',
   '[[3, 3, 3, 4, 5]] -> true',

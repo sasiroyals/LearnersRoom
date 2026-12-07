@@ -175,6 +175,14 @@ counts the lines of both on every test. Every problem has a `[problem.help]` tab
 `ListNode` and `TreeNode` values are JSON lists (trees in level order, with `null` for gaps). A `void` function
 changes its first argument, which is then compared.
 
+**Originality.** Write examples, tests and wording of our own. Do not copy an example input, a statement or a
+storyline from LeetCode or any other site, even for a classic problem; a tiny edge case such as `[]` or `n = 1` is fine.
+`docs/i150-originality/` records how every problem was checked.
+
+**Hidden tests.** `python tools/i150_hidden.py generate --out <path outside the repo>` makes fresh tests for a
+server-side judge and `python tools/i150_hidden.py verify <file>` checks them with the Python reference, the Java
+reference and the brute force. Never commit that file or build it into the site: the repository and the site are public.
+
 `python tools/i150.py check` runs every Python and Java reference solution on every test, and `python tools/i150.py help`
 checks every walkthrough's brute force. `tests/test_i150.py`
 runs the same checks, plus starters that compile and wrong answers that must fail. `tests/e2e/check_i150.cjs` runs

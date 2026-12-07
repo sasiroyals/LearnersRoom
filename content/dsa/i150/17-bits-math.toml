@@ -8,13 +8,13 @@ level = "Easy"
 pattern = "XOR cancels pairs"
 lesson = "has-dup"
 story = "Every value in the list appears exactly twice, except one that appears once. Return that one, using O(1) extra space."
-why = "The 2s cancel out and 1 is left."
+why = "The two 6s cancel out and 3 is left."
 rules = ["1 ≤ len(nums) ≤ 3 × 10⁴", "len(nums) is odd"]
 sig = "int theLoner(int[] nums)"
 tests = [
-  '[[2, 2, 1]] -> 1',
-  '[[4, 1, 2, 1, 2]] -> 4',
-  '[[1]] -> 1',
+  '[[6, 3, 6]] -> 3',
+  '[[8, 2, 5, 2, 8]] -> 5',
+  '[[9]] -> 9',
   '[[-3, 7, 7]] -> -3',
   '[[0, 5, 5]] -> 0',
 ]
@@ -61,13 +61,13 @@ title = "Count the ones"
 level = "Easy"
 pattern = "DP on bits: i >> 1"
 story = "For every number i from 0 to n, count the 1 bits in its binary form. Return the counts as a list of length n + 1."
-why = "0 → 0, 1 → 1, 10 → 1, 11 → 2, 100 → 1, 101 → 2."
+why = "0 → 0, 1 → 1, 10 → 1, 11 → 2, 100 → 1, 101 → 2, 110 → 2."
 rules = ["0 ≤ n ≤ 10⁵"]
 sig = "int[] countTheOnes(int n)"
 tests = [
-  '[5] -> [0, 1, 1, 2, 1, 2]',
+  '[6] -> [0, 1, 1, 2, 1, 2, 2]',
   '[0] -> [0]',
-  '[2] -> [0, 1, 1]',
+  '[3] -> [0, 1, 1, 2]',
   '[8] -> [0, 1, 1, 2, 1, 2, 2, 3, 1]',
   '[16] -> [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1]',
 ]
@@ -116,14 +116,14 @@ title = "The missing ticket"
 level = "Easy"
 pattern = "Expected sum (or XOR)"
 story = "Tickets 0 to n were printed, all different, and one is missing. Given the n tickets that are left, in any order, return the missing number."
-why = "0, 1 and 3 are here; 2 is missing."
+why = "0, 1, 2 and 4 are here; 3 is missing."
 rules = ["1 ≤ n ≤ 10⁴"]
 sig = "int missingTicket(int[] tickets)"
 tests = [
-  '[[3, 0, 1]] -> 2',
-  '[[0, 1]] -> 2',
+  '[[4, 2, 0, 1]] -> 3',
+  '[[1, 2]] -> 0',
   '[[1]] -> 0',
-  '[[9, 6, 4, 2, 3, 5, 7, 0, 1]] -> 8',
+  '[[5, 7, 0, 3, 1, 6, 2]] -> 4',
   '[[0]] -> 1',
 ]
 hints = ["Sorting works in O(n log n).", "You know what 0 + 1 + … + n should add up to.", "The missing number is that total minus the sum you have."]
@@ -167,14 +167,14 @@ level = "Medium"
 pattern = "Fast exponentiation by squaring"
 lesson = "binary-search"
 story = "Compute x raised to the power n, where n may be negative or very large, in O(log |n|) multiplications."
-why = "2¹⁰ = 1024."
+why = "3⁵ = 243."
 rules = ["−100 < x < 100", "−2³¹ ≤ n ≤ 2³¹ − 1", "The answer is between −10⁴ and 10⁴"]
 sig = "double quickPower(double x, int n)"
 cmp = "float"
 tests = [
-  '[2.0, 10] -> 1024.0',
-  '[2.1, 3] -> 9.261',
-  '[2.0, -2] -> 0.25',
+  '[3.0, 5] -> 243.0',
+  '[1.5, 3] -> 3.375',
+  '[4.0, -2] -> 0.0625',
   '[5.0, 0] -> 1.0',
   '[1.0, -2147483648] -> 1.0',
   '[-2.0, 3] -> -8.0',
