@@ -149,17 +149,24 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   .app{grid-template-columns:minmax(0,1fr)}
   .modes{min-width:0;overflow-x:auto;scrollbar-width:none}.modes::-webkit-scrollbar{display:none}
   .modes .tab{padding:0 6px;font-size:13.5px}.modes .tab[aria-selected="true"]::after{left:6px;right:6px}
+  /* nine sections do not fit beside the account buttons: the sections take their own row under the brand */
+  header.top{height:auto;min-height:56px;flex-wrap:wrap;row-gap:0;padding-top:8px}
+  header.top>.modes{order:20;flex:0 0 100%;height:42px;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px}
   header.top{gap:6px}.top .tabs .tab{padding-left:9px;padding-right:9px}
   .top #acct .link-btn{padding:0 7px}.top #acct .btn-primary.sm{padding:0 11px}
 }
 /* laptops (981 to 1500 wide): with seven sections the header ran past the screen. Section icons go first,
    then the brand name, and the same containment as on tablets keeps the account buttons on screen */
-@media (min-width:981px) and (max-width:1500px){
+/* the header never pushes the page sideways at any desktop width: the section tabs shrink and scroll inside */
+@media (min-width:981px){
   .app{grid-template-columns:minmax(0,1fr)}
   .modes{min-width:0;overflow-x:auto;scrollbar-width:none}.modes::-webkit-scrollbar{display:none}
+}
+@media (min-width:981px) and (max-width:1760px){
   .modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}
 }
-@media (min-width:981px) and (max-width:1300px){.brand-name{display:none}.brand{margin-right:4px}header.top{gap:8px}}
+@media (min-width:981px) and (max-width:1120px){.modes .tab{padding:0 7px;font-size:13.5px}.modes .tab[aria-selected="true"]::after{left:7px;right:7px}header.top{gap:6px}}
+@media (min-width:981px) and (max-width:1360px){.brand-name{display:none}.brand{margin-right:4px}header.top{gap:8px}}
 /* phones: sections become a bottom tab bar */
 @media (max-width:760px){
   .app{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
@@ -169,7 +176,10 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   .brand-name{display:none}
   body[data-mode="home"] .brand-name{display:inline;font-size:15px}
   .modes{position:fixed;z-index:40;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom,0px));padding:0 0 env(safe-area-inset-bottom,0px);gap:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface);border-top:1px solid var(--line)}
-  .modes .tab{flex-direction:column;justify-content:center;gap:4px;padding:0 4px;font-size:11px}
+  .modes{grid-auto-columns:minmax(0,1fr)}
+  .modes .tab{flex-direction:column;justify-content:center;gap:4px;padding:0 1px;font-size:10.5px;min-width:0}
+  /* nine sections share a phone's width: the two long names use their short form here */
+  .modes .tab[data-short]>span{display:none}.modes .tab[data-short]::before{content:attr(data-short);order:2}
   .modes .tab .ico{display:block;width:20px;height:20px}
   .modes .tab[aria-selected="true"]::after{top:-1px;bottom:auto;left:30%;right:30%;background:var(--sig)}
   .tabs .tab{height:32px;padding:0 10px}
@@ -4744,7 +4754,7 @@ body[data-mode="interview"] .top .tabs{display:none}
 .tn-lib{display:grid;gap:10px}
 .tn-pass{border-left:2px solid var(--ref);padding:2px 0 2px 12px}
 .tn-pass p{margin:0 0 6px}
-.tn-pass b{display:block;margin-bottom:2px}
+.tn-pass>b{display:block;margin-bottom:2px}
 .tn-srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tn-srcs.col{flex-direction:column;align-items:flex-start}
 .tn-src{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 6px 4px 8px;font-size:13px;font-weight:500;color:var(--ink);text-align:left;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
@@ -5437,8 +5447,8 @@ body[data-mode="interview"] .top .tabs{display:none}
       <button class="tab" role="tab" data-mode="lesson" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Learn</span></button>
       <button class="tab" role="tab" data-mode="practice" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Practice</span></button>
       <button class="tab" role="tab" data-mode="dsa" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M10 7.2h4.5a2.5 2.5 0 0 1 2.5 2.5v3.8"/></svg><span>DSA</span></button>
-      <button class="tab" role="tab" data-mode="databases" data-area="databases" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></svg><span>Databases</span></button>
-      <button class="tab" role="tab" data-mode="design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg><span>System Design</span></button>
+      <button class="tab" role="tab" data-mode="databases" data-area="databases" data-short="Data" aria-label="Databases" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></svg><span>Databases</span></button>
+      <button class="tab" role="tab" data-mode="design" data-short="Design" aria-label="System Design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg><span>System Design</span></button>
       <button class="tab" role="tab" data-mode="interview" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17M10.5 12.5v1.5h3v-1.5"/></svg><span>Interview</span></button>
       <button class="tab" role="tab" data-mode="plan" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span>My Plan</span></button>
       <button class="tab" role="tab" data-mode="tony" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10.2h8M8 12.8h5"/></svg><span>Tony</span></button>

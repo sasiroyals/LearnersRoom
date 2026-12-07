@@ -103,17 +103,24 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   .app{grid-template-columns:minmax(0,1fr)}
   .modes{min-width:0;overflow-x:auto;scrollbar-width:none}.modes::-webkit-scrollbar{display:none}
   .modes .tab{padding:0 6px;font-size:13.5px}.modes .tab[aria-selected="true"]::after{left:6px;right:6px}
+  /* nine sections do not fit beside the account buttons: the sections take their own row under the brand */
+  header.top{height:auto;min-height:56px;flex-wrap:wrap;row-gap:0;padding-top:8px}
+  header.top>.modes{order:20;flex:0 0 100%;height:42px;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px}
   header.top{gap:6px}.top .tabs .tab{padding-left:9px;padding-right:9px}
   .top #acct .link-btn{padding:0 7px}.top #acct .btn-primary.sm{padding:0 11px}
 }
 /* laptops (981 to 1500 wide): with seven sections the header ran past the screen. Section icons go first,
    then the brand name, and the same containment as on tablets keeps the account buttons on screen */
-@media (min-width:981px) and (max-width:1500px){
+/* the header never pushes the page sideways at any desktop width: the section tabs shrink and scroll inside */
+@media (min-width:981px){
   .app{grid-template-columns:minmax(0,1fr)}
   .modes{min-width:0;overflow-x:auto;scrollbar-width:none}.modes::-webkit-scrollbar{display:none}
+}
+@media (min-width:981px) and (max-width:1760px){
   .modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}
 }
-@media (min-width:981px) and (max-width:1300px){.brand-name{display:none}.brand{margin-right:4px}header.top{gap:8px}}
+@media (min-width:981px) and (max-width:1120px){.modes .tab{padding:0 7px;font-size:13.5px}.modes .tab[aria-selected="true"]::after{left:7px;right:7px}header.top{gap:6px}}
+@media (min-width:981px) and (max-width:1360px){.brand-name{display:none}.brand{margin-right:4px}header.top{gap:8px}}
 /* phones: sections become a bottom tab bar */
 @media (max-width:760px){
   .app{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
@@ -123,7 +130,10 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   .brand-name{display:none}
   body[data-mode="home"] .brand-name{display:inline;font-size:15px}
   .modes{position:fixed;z-index:40;left:0;right:0;bottom:0;height:calc(60px + env(safe-area-inset-bottom,0px));padding:0 0 env(safe-area-inset-bottom,0px);gap:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface);border-top:1px solid var(--line)}
-  .modes .tab{flex-direction:column;justify-content:center;gap:4px;padding:0 4px;font-size:11px}
+  .modes{grid-auto-columns:minmax(0,1fr)}
+  .modes .tab{flex-direction:column;justify-content:center;gap:4px;padding:0 1px;font-size:10.5px;min-width:0}
+  /* nine sections share a phone's width: the two long names use their short form here */
+  .modes .tab[data-short]>span{display:none}.modes .tab[data-short]::before{content:attr(data-short);order:2}
   .modes .tab .ico{display:block;width:20px;height:20px}
   .modes .tab[aria-selected="true"]::after{top:-1px;bottom:auto;left:30%;right:30%;background:var(--sig)}
   .tabs .tab{height:32px;padding:0 10px}
@@ -4698,7 +4708,7 @@ body[data-mode="interview"] .top .tabs{display:none}
 .tn-lib{display:grid;gap:10px}
 .tn-pass{border-left:2px solid var(--ref);padding:2px 0 2px 12px}
 .tn-pass p{margin:0 0 6px}
-.tn-pass b{display:block;margin-bottom:2px}
+.tn-pass>b{display:block;margin-bottom:2px}
 .tn-srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tn-srcs.col{flex-direction:column;align-items:flex-start}
 .tn-src{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 6px 4px 8px;font-size:13px;font-weight:500;color:var(--ink);text-align:left;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
