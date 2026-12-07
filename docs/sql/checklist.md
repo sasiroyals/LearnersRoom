@@ -218,5 +218,112 @@ What the automatic checks mean (all run by `tests/e2e/check_sql.cjs` in Chromium
 
 ## Interview questions
 
-0 written (target 100 or more).
+104 written (target 100 or more). Runnable = its example SQL runs without error in `tests/e2e/check_sql_problems.cjs`.
+
+| Id | Level | Area | Links | Runnable | Review |
+| --- | --- | --- | --- | --- | --- |
+| `sqi-logical-order` | Junior | Query basics | 3 | – | pending |
+| `sqi-null-compare` | Junior | Query basics | 2 | shop | pending |
+| `sqi-not-in-null` | Mid-level | Query basics | 3 | – | pending |
+| `sqi-distinct-vs-group` | Junior | Query basics | 3 | – | pending |
+| `sqi-offset-paging` | Mid-level | Query basics | 3 | – | pending |
+| `sqi-delete-truncate-drop` | Junior | Query basics | 2 | – | pending |
+| `sqi-upsert` | Mid-level | Query basics | 3 | – | pending |
+| `sqi-case` | Junior | Query basics | 3 | shop | pending |
+| `sqi-inner-vs-left` | Junior | Joins | 3 | – | pending |
+| `sqi-left-join-where` | Mid-level | Joins | 2 | shop | pending |
+| `sqi-join-fanout` | Mid-level | Joins | 3 | – | pending |
+| `sqi-self-join` | Junior | Joins | 2 | staff | pending |
+| `sqi-cross-join` | Junior | Joins | 2 | – | pending |
+| `sqi-full-join` | Mid-level | Joins | 2 | – | pending |
+| `sqi-semi-join` | Mid-level | Joins | 2 | – | pending |
+| `sqi-where-having` | Junior | Aggregation | 3 | – | pending |
+| `sqi-count-variants` | Junior | Aggregation | 3 | staff | pending |
+| `sqi-group-by-rule` | Junior | Aggregation | 3 | – | pending |
+| `sqi-rollup` | Senior | Aggregation | 2 | – | pending |
+| `sqi-median` | Mid-level | Aggregation | 2 | – | pending |
+| `sqi-correlated` | Mid-level | Subqueries and CTEs | 3 | staff | pending |
+| `sqi-cte-why` | Junior | Subqueries and CTEs | 2 | – | pending |
+| `sqi-recursive` | Mid-level | Subqueries and CTEs | 3 | staff | pending |
+| `sqi-union-all` | Junior | Subqueries and CTEs | 1 | – | pending |
+| `sqi-window-vs-group` | Mid-level | Window functions | 3 | – | pending |
+| `sqi-rank-functions` | Junior | Window functions | 3 | staff | pending |
+| `sqi-running-total` | Mid-level | Window functions | 3 | – | pending |
+| `sqi-lead-lag` | Mid-level | Window functions | 3 | – | pending |
+| `sqi-gaps-islands` | Senior | Window functions | 3 | – | pending |
+| `sqi-second-highest` | Junior | Window functions | 2 | – | pending |
+| `sqi-distinct-on` | Mid-level | Window functions | 2 | – | pending |
+| `sqi-date-trunc` | Junior | Aggregation | 3 | shop | pending |
+| `sqi-except` | Junior | Subqueries and CTEs | 2 | – | pending |
+| `sqi-order-nulls` | Junior | Query basics | 2 | – | pending |
+| `sqi-string-agg` | Junior | Aggregation | 2 | – | pending |
+| `sqi-like-search` | Mid-level | Query basics | 3 | – | pending |
+| `sqi-coalesce-nullif` | Junior | Query basics | 2 | – | pending |
+| `sqi-returning` | Mid-level | Query basics | 2 | – | pending |
+| `sqi-primary-key` | Junior | Keys and constraints | 2 | – | pending |
+| `sqi-uuid-vs-serial` | Senior | Keys and constraints | 2 | – | pending |
+| `sqi-foreign-key` | Junior | Keys and constraints | 2 | – | pending |
+| `sqi-fk-index` | Mid-level | Keys and constraints | 2 | – | pending |
+| `sqi-composite-key` | Junior | Keys and constraints | 3 | – | pending |
+| `sqi-check-constraints` | Mid-level | Keys and constraints | 3 | – | pending |
+| `sqi-normal-forms` | Mid-level | Normalization and design | 2 | – | pending |
+| `sqi-denormalize` | Senior | Normalization and design | 2 | – | pending |
+| `sqi-many-to-many` | Junior | Normalization and design | 3 | – | pending |
+| `sqi-data-types` | Junior | Normalization and design | 1 | – | pending |
+| `sqi-soft-delete` | Mid-level | Normalization and design | 2 | – | pending |
+| `sqi-btree` | Mid-level | Indexes | 2 | – | pending |
+| `sqi-composite-order` | Mid-level | Indexes | 2 | – | pending |
+| `sqi-covering` | Senior | Indexes | 3 | – | pending |
+| `sqi-index-not-used` | Mid-level | Indexes | 3 | – | pending |
+| `sqi-selectivity` | Mid-level | Indexes | 3 | – | pending |
+| `sqi-index-cost` | Junior | Indexes | 2 | – | pending |
+| `sqi-hash-index` | Senior | Indexes | 2 | – | pending |
+| `sqi-pages` | Senior | Indexes | 2 | – | pending |
+| `sqi-read-explain` | Mid-level | Query plans and performance | 2 | shop | pending |
+| `sqi-explain-vs-analyze` | Junior | Query plans and performance | 2 | – | pending |
+| `sqi-planner-stats` | Senior | Query plans and performance | 3 | – | pending |
+| `sqi-join-algorithms` | Senior | Query plans and performance | 3 | – | pending |
+| `sqi-slow-query` | Senior | Query plans and performance | 2 | – | pending |
+| `sqi-n-plus-one` | Mid-level | Query plans and performance | 2 | – | pending |
+| `sqi-sargable` | Mid-level | Query plans and performance | 3 | – | pending |
+| `sqi-full-scan-ok` | Junior | Query plans and performance | 2 | – | pending |
+| `sqi-materialized-view` | Mid-level | Query plans and performance | 2 | – | pending |
+| `sqi-partial-index` | Mid-level | Indexes | 3 | – | pending |
+| `sqi-jsonb` | Mid-level | Normalization and design | 2 | – | pending |
+| `sqi-enum-vs-table` | Junior | Normalization and design | 2 | – | pending |
+| `sqi-triggers` | Senior | Normalization and design | 2 | – | pending |
+| `sqi-audit-history` | Mid-level | Normalization and design | 2 | – | pending |
+| `sqi-multi-tenant` | Senior | Normalization and design | 3 | – | pending |
+| `sqi-views` | Junior | Normalization and design | 2 | – | pending |
+| `sqi-acid` | Junior | Transactions | 3 | – | pending |
+| `sqi-money-transfer` | Mid-level | Transactions | 4 | – | pending |
+| `sqi-savepoint` | Mid-level | Transactions | 2 | – | pending |
+| `sqi-autocommit` | Junior | Transactions | 2 | – | pending |
+| `sqi-isolation-levels` | Mid-level | Isolation | 4 | – | pending |
+| `sqi-non-repeatable` | Mid-level | Isolation | 2 | – | pending |
+| `sqi-phantom` | Senior | Isolation | 2 | – | pending |
+| `sqi-dirty-read` | Junior | Isolation | 2 | – | pending |
+| `sqi-lost-update` | Mid-level | Locking | 2 | – | pending |
+| `sqi-optimistic` | Mid-level | Locking | 1 | bank | pending |
+| `sqi-for-update` | Mid-level | Locking | 2 | – | pending |
+| `sqi-deadlock` | Mid-level | Locking | 2 | – | pending |
+| `sqi-lock-levels` | Senior | Locking | 2 | – | pending |
+| `sqi-mvcc` | Mid-level | MVCC and storage | 2 | – | pending |
+| `sqi-vacuum` | Senior | MVCC and storage | 2 | – | pending |
+| `sqi-wal` | Mid-level | MVCC and storage | 3 | – | pending |
+| `sqi-hot-update` | Senior | MVCC and storage | 3 | – | pending |
+| `sqi-pooling` | Mid-level | Scaling | 1 | – | pending |
+| `sqi-read-replicas` | Mid-level | Scaling | 2 | – | pending |
+| `sqi-sync-async` | Senior | Scaling | 2 | – | pending |
+| `sqi-sharding` | Senior | Scaling | 2 | – | pending |
+| `sqi-partitioning` | Mid-level | Scaling | 2 | – | pending |
+| `sqi-failover` | Senior | Scaling | 3 | – | pending |
+| `sqi-cap` | Senior | Scaling | 2 | – | pending |
+| `sqi-backups` | Mid-level | Operations | 2 | – | pending |
+| `sqi-zero-downtime-migration` | Senior | Operations | 1 | – | pending |
+| `sqi-migration-tools` | Junior | Operations | 1 | – | pending |
+| `sqi-bulk-delete` | Mid-level | Operations | 3 | – | pending |
+| `sqi-sql-injection` | Junior | Operations | 2 | – | pending |
+| `sqi-oltp-olap` | Mid-level | Operations | 2 | – | pending |
+| `sqi-relational-why` | Junior | Operations | 2 | – | pending |
 

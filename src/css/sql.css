@@ -433,3 +433,26 @@
 .sqp-v.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent)}
 .sqp-out caption{caption-side:top;text-align:left;font:500 12px var(--f-mono);color:var(--muted);padding:0 0 6px}
 @media (max-width:900px){.sqp-cols{grid-template-columns:1fr}.sqp-r{position:static}.sqp-item{grid-template-columns:30px minmax(0,1fr) 54px}.sqp-item .d{display:none}}
+/* Interview tab (50-sql-interview.js) */
+.sqi-g{margin:0 0 22px}
+.sqi-g h2{font:600 16px var(--f-sans);margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
+.sqi-g h2 small{font:400 12px var(--f-mono);color:var(--muted)}
+.sqi-q{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:0 0 4px;transition:border-color .2s var(--ease)}
+.sqi-q:hover,.sqi-q.open{border-color:var(--line-2)}
+.sqi-h{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:9px 12px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.sqi-h .t{line-height:1.45}
+.sqi-h .r{font:400 12px var(--f-mono);color:var(--muted)}
+.sqi-b{display:grid;gap:10px;justify-items:start;padding:0 12px 14px}
+.sqi-ans{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
+.sqi-a{display:grid;gap:8px;width:100%}
+.sqi-a p{margin:0;color:var(--ink-2);line-height:1.55;max-width:80ch}
+.sqi-sub{font:600 13px var(--f-sans)!important;color:var(--ink)!important;margin-top:4px!important}
+.sqi-pts{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.sqi-pts label{display:flex;gap:8px;align-items:baseline;cursor:pointer;color:var(--ink-2)}
+.sqi-trap{padding:8px 10px;border-left:3px solid var(--bad);background:color-mix(in srgb,var(--bad) 7%,transparent);border-radius:0 6px 6px 0}
+.sqi-fu{padding:8px 10px;border-left:3px solid var(--ref);background:var(--ref-soft);border-radius:0 6px 6px 0}
+.sqi-trap b,.sqi-fu b{display:block;font:600 12px var(--f-sans);color:var(--ink);margin-bottom:2px}
+.sqi-see{display:flex!important;flex-wrap:wrap;gap:6px;align-items:center}
+.sqi-rate{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:4px;border-top:1px solid var(--line)}
+.sqi-rate::before{content:'How did you do?';font:400 12px var(--f-mono);color:var(--muted);margin-right:4px}
+.sqi-h .sqp-lv{min-width:84px;box-sizing:border-box;text-align:center;margin:0}

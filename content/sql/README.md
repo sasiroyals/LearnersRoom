@@ -9,7 +9,7 @@ Everything a learner sees in the SQL track (`#/sql`) comes from this folder. `bu
 | `concepts/*.toml` | the lessons, one `[[concept]]` per topic |
 | `datasets.toml`, `datasets/*.sql` | the six practice databases of the Playground (original, fictional data) |
 | `problems/*.toml` | practice problems (`[[problem]]`), added in later batches |
-| `interview/*.toml` | interview questions (`[[question]]`), added in later batches |
+| `interview/*.toml` | interview questions (`[[question]]`), shown on the Interview tab |
 
 ## Real PostgreSQL, not an imitation
 
@@ -96,6 +96,25 @@ An answer is judged on real PostgreSQL next to `solution`, twice: on the dataset
 dataset's `tweak` in `datasets.toml`). Both runs must return the same rows (column count and values; names may
 differ). `tests/e2e/check_sql_problems.cjs` checks every solution passes, a wrong answer fails, and that the changed
 copy changes the answer for at least 85% of problems.
+
+## Interview questions
+
+`interview/*.toml` holds `[[question]]` entries, shown on the Interview tab (`src/js/50-sql-interview.js`):
+
+| Field | Meaning |
+| --- | --- |
+| `id` | stable id, `sqi-…`; progress is stored under it (`lr.sql.iq`) |
+| `level` | `Junior`, `Mid-level` or `Senior` |
+| `area` | group heading and filter (e.g. `Indexes`) |
+| `q` | the question; backticks mark inline SQL |
+| `answer` | a strong answer, short paragraphs separated by blank lines |
+| `points` | 3 or more things a good answer covers; the learner ticks them |
+| `trap`, `follow` | a common wrong turn, and the follow-up an interviewer is likely to ask |
+| `see` | `sql/<concept id>` (lesson) or `sqlp/<problem id>` (practice problem) |
+| `code`, `ds` | optional: example SQL and the dataset it runs on; adds "Run it in the Playground" |
+
+`tests/test_sql.py` checks the shape and every `see` link; `tests/e2e/check_sql_problems.cjs` runs every `code` on its
+dataset in real PostgreSQL and drives the tab.
 
 ## Checks
 

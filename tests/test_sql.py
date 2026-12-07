@@ -117,3 +117,30 @@ def test_every_dataset_has_a_tweak():
 def test_problem_levels_match_the_brief():
     n = {lv: sum(p["level"] == lv for p in PROBLEMS) for lv in ("easy", "medium", "hard")}
     assert n == {"easy": 30, "medium": 40, "hard": 30}, n
+
+
+QUESTIONS = [q for f in sorted((SQL / "interview").glob("*.toml")) for q in load(f)["question"]]
+Q_REQUIRED = ["id", "level", "area", "q", "answer", "points", "trap", "follow", "see"]
+PROBLEM_IDS = {p["id"] for p in PROBLEMS}
+
+
+def test_interview_bank_size_and_ids():
+    ids = [q["id"] for q in QUESTIONS]
+    assert len(ids) >= 100, f"only {len(ids)} interview questions (the brief asks for 100+)"
+    assert len(ids) == len(set(ids))
+    for lv in ("Junior", "Mid-level", "Senior"):
+        assert sum(q["level"] == lv for q in QUESTIONS) >= 15, f"too few {lv} questions"
+
+
+@pytest.mark.parametrize("q", QUESTIONS, ids=lambda q: q["id"])
+def test_interview_question_shape(q):
+    for k in Q_REQUIRED:
+        assert q.get(k), f"{q['id']} has no {k}"
+    assert q["level"] in ("Junior", "Mid-level", "Senior")
+    assert len(q["points"]) >= 3, f"{q['id']}: give at least 3 points to tick"
+    for ref in q["see"]:
+        kind, _, rid = ref.partition("/")
+        assert (kind == "sql" and rid in BY) or (kind == "sqlp" and rid in PROBLEM_IDS), f"{q['id']}: unknown see ref {ref}"
+    assert bool(q.get("code")) == bool(q.get("ds")), f"{q['id']}: code and ds go together"
+    if q.get("ds"):
+        assert any(d["id"] == q["ds"] for d in DATASETS), f"{q['id']}: unknown dataset {q['ds']}"

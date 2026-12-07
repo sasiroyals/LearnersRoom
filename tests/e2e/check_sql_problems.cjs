@@ -87,6 +87,45 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   await page.click(`#sql [data-sqp="${first}"]`);
   await page.waitForSelector('#sqp-ed');
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'a problem has no sideways scroll on a phone');
+  // 4. Interview tab: every example SQL runs on its dataset; reveal, tick, rate and the Playground button work
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto(B + '/#/sql/interview');
+  await page.waitForSelector('.sqi-q');
+  const nq = await page.$$eval('.sqi-q', q => q.length);
+  ok(nq >= 100, `the Interview tab lists ${nq} questions`);
+  const runs = await page.evaluate(async () => { const out = []; for (const id of window.LR_SQL_INTERVIEW.ids()) out.push({ id, r: await window.LR_SQL_INTERVIEW.run(id) }); return out; });
+  for (const x of runs) ok(!x.r.err && x.r.rows > 0, `interview ${x.id}: its example SQL runs (${x.r.err || x.r.rows + ' rows'})`);
+  await page.click('[data-sqilv="Senior"]');
+  ok(await page.$$eval('.sqi-q .sqp-lv', l => l.every(x => x.textContent === 'Senior')), 'the level filter shows only that level');
+  await page.click('[data-sqilv="all"]');
+  const qid = runs.length ? runs[0].id : await page.$eval('[data-sqiopen]', b => b.dataset.sqiopen);
+  await page.click(`[data-sqiopen="${qid}"]`);
+  await page.fill(`[data-sqians="${qid}"]`, 'my answer');
+  await page.click(`[data-sqishow="${qid}"]`);
+  await page.waitForSelector(`#sqi-${qid} .sqi-a`);
+  ok(await page.inputValue(`[data-sqians="${qid}"]`) === 'my answer', 'the learner\'s answer stays after revealing the strong one');
+  await page.click(`[data-sqitick="${qid}"]`);
+  await page.click(`[data-sqirate="${qid}"][data-r="good"]`);
+  const saved = await page.evaluate(id => JSON.parse(localStorage.getItem('lr.sql.iq') || '{}')[id], qid);
+  ok(saved && saved.r === 'good' && saved.ticks.length === 1 && saved.shown, 'answer, ticks and rating are saved');
+  await page.reload(); await page.waitForSelector('.sqi-q');
+  ok(/I had it/.test(await page.textContent(`#sqi-${qid} .sqi-h`)), 'the rating shows on the question after a reload');
+  if (runs.length) {
+    await page.click(`[data-sqiopen="${qid}"]`);
+    await page.click(`[data-sqitry="${qid}"]`);
+    await page.waitForSelector('#sp-ed');
+    ok(page.url().includes('/sql/play'), 'Run it in the Playground opens the Playground with that SQL');
+  }
+  await page.goto(B + '/#/sql/interview'); await page.reload(); await page.waitForSelector('.sqi-q');
+  await page.click('[data-sqiopen="sqi-acid"]');
+  await page.click('[data-sqishow="sqi-acid"]');
+  await page.click('.sqi-see [data-sqlearn], .sqi-see [data-sqp]');
+  await page.waitForFunction(() => /\/sql\/(learn|practice)\//.test(location.hash));
+  ok(true, 'a see-also link opens its lesson or problem');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(B + '/#/sql/interview'); await page.reload(); await page.waitForSelector('.sqi-q');
+  await page.click('[data-sqiopen="sqi-sharding"]'); await page.click('[data-sqishow="sqi-sharding"]');
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the Interview tab has no sideways scroll on a phone');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 
   await browser.close(); server.close();
