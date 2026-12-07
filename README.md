@@ -40,6 +40,7 @@ The JavaScript files share one scope and are joined in number order:
 | `06-memory-view.js` | draws frames, objects and classes |
 | `07-practice.js` | Practice mode and the debugger panel |
 | `08-trace-lessons.js` | lesson player: predictions, variants, code and flowchart views |
+| `07a-catalog.js` | the learning catalog: subject areas (Programming, DSA, Databases, System Design, Machine Learning, LLMs, AI System Design) and the tracks that register into them with `lrTrack()`. A hub area gets its header tab and its hub page (`#/databases`) only once a track exists, and every track also joins the home page's track list |
 | `09-home.js` | home page and keyboard shortcuts |
 | `10-auth.js` | log in and sign up pages, account menu, progress sync |
 | `11-boot.js` | language switching and start-up |
