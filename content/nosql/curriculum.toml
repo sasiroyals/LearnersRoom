@@ -1,0 +1,15 @@
+# The NoSQL and Distributed Databases module: tracks in teaching order.
+# Every id listed here must have a lesson in lessons/*.toml (build.py stops the build otherwise),
+# and every lesson's `sim` must exist in NQ_SIMS (tests/test_nosql.py checks it).
+# Tracks are added here only when all of their lessons are written and verified.
+
+[[track]]
+id = "foundations"
+title = "Foundations"
+blurb = "Why NoSQL exists, the main kinds of database, and the rules every distributed database lives by"
+lessons = [
+  "why-nosql", "sql-vs-nosql",
+  "document-db", "key-value-db", "wide-column-db", "graph-db", "time-series-db", "vector-db",
+  "flexible-schema", "access-patterns",
+  "cap", "pacelc", "consistency", "quorum",
+]

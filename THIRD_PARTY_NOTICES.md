@@ -187,6 +187,15 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text taken from:** LICENSE and NOTICE in the npm package playwright@1.47.2
 - **Modified by us:** No.
 
+### mingo 7.2.8
+
+- **What it does:** Test oracle only: an independent MongoDB query implementation the NoSQL document engine is compared with (tests/nosql/doc.test.cjs). Not shipped in the site.
+- **Source:** https://github.com/kofrasa/mingo
+- **Licence:** MIT
+- **Copyright:** Copyright (c) 2013-2025 Francis Asante
+- **Licence text taken from:** LICENSE in the npm package mingo@7.2.8
+- **Modified by us:** No.
+
 ### aws-cdk-lib 2.278.0
 
 - **What it does:** Defines the accounts backend (infra/cdk).

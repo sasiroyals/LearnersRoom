@@ -1,0 +1,1010 @@
+# Foundations track. Every lesson needs: id, title, level, sim, what, analogy, problem, why, idea, watch,
+# tries (say, set, see), explore, real (title, note, code, lang), use, avoid, costs, mistakes, quiz (q, opts, a, why), tags.
+# Plain words, short sentences. A "see" line must describe what the simulation really shows for that input
+# (tests/test_nosql.py runs every try).
+
+[[lesson]]
+id = "why-nosql"
+title = "Why NoSQL exists"
+level = "Beginner"
+sim = "why-nosql"
+tags = ["scaling", "sharding", "horizontal", "nosql"]
+what = "NoSQL databases are built to spread data and traffic across many machines, so no single machine has to hold or serve everything."
+analogy = "One cashier can serve only so many shoppers. A bigger, faster cashier helps for a while. Opening more tills helps for much longer."
+problem = "Your app is a hit. Every second, tens of thousands of people save something. All of it goes to one database server, and that server has a limit."
+why = """A classic database runs on one main server. When traffic grows you buy a bigger server. That works until the biggest server you can buy is not big enough, or costs too much.
+
+Spreading the data over many cheaper servers removes that wall. But the classic database was not designed to split its tables across machines, so a new family of databases grew up around that idea."""
+idea = """Give each piece of data a home on one of many nodes. A hash of the data's key picks the node, so data spreads evenly without anyone planning it.
+
+Each node takes only its share of the writes. Add a node and you add capacity. The price: a question about lots of different keys may have to ask every node."""
+watch = [
+  "The server's busy meter as traffic rises.",
+  "How long each write waits as the server gets busier.",
+  "Writes that fail once traffic passes what one server can take.",
+  "In the spread set-up, how evenly the hash shares the work.",
+]
+explore = "Set traffic to the maximum and find the smallest number of nodes where no write fails."
+use = "Traffic or data is too big for one machine, and most requests touch one user, one order or one device at a time."
+avoid = "Your data fits comfortably on one server and you need flexible questions across all of it. A single relational database is simpler."
+costs = [
+  "Questions that span many keys must ask many nodes and merge the answers.",
+  "More machines means more things that can fail, so data must be copied.",
+  "Keeping copies in step across machines costs time (later lessons).",
+]
+mistakes = [
+  "Choosing NoSQL because it sounds modern, with traffic one server handles easily.",
+  "Splitting data without first knowing which questions the app will ask.",
+]
+
+[[lesson.tries]]
+say = "Spread the same traffic over 5 nodes instead of one."
+set = { act = "many" }
+see = "No write fails. The busiest node takes about a fifth of the writes, so each write waits only a few ms."
+
+[[lesson.tries]]
+say = "Keep one server and lower the peak to 8,000 writes a second."
+set = { act = "one", traffic = 8000 }
+see = "The server copes: at the peak it is 80% busy and a write waits about 5 ms. One server is fine at this size."
+
+[[lesson.tries]]
+say = "Push 80,000 writes a second through only 3 nodes."
+set = { act = "many", traffic = 80000, nodes = 3 }
+see = "Every node is past its limit, so writes fail. Spreading helps only when there are enough nodes for the load."
+
+[[lesson.real]]
+title = "Spreading a MongoDB collection over shards"
+note = "The shard key decides which shard holds each document. A hashed key spreads them evenly."
+lang = "mongosh"
+code = '''sh.enableSharding("shop")
+sh.shardCollection("shop.events", { userId: "hashed" })'''
+
+[[lesson.real]]
+title = "A DynamoDB table spreads itself"
+note = "DynamoDB hashes the partition key and adds partitions as traffic and data grow. You only choose the key."
+lang = "AWS CLI"
+code = '''aws dynamodb create-table --table-name events \
+  --attribute-definitions AttributeName=userId,AttributeType=S \
+  --key-schema AttributeName=userId,KeyType=HASH \
+  --billing-mode PAY_PER_REQUEST'''
+
+[[lesson.quiz]]
+q = "One server can take 10,000 writes a second. Traffic is 30,000. What happens to the extra 20,000?"
+opts = ["They wait a little longer", "They queue, time out and fail", "The server speeds up"]
+a = 1
+why = "A server cannot do more work than its limit. Past it, the queue grows without end and requests time out."
+
+[[lesson.quiz]]
+q = "Why do NoSQL systems hash the key to pick a node?"
+opts = ["To encrypt the data", "To spread data evenly without planning where each item goes", "To make keys shorter"]
+a = 1
+why = "A good hash scatters keys evenly, so each node gets a fair share without a central plan."
+
+[[lesson.quiz]]
+q = "What becomes harder once data is spread over many nodes?"
+opts = ["Reading one user by id", "A question about many users at once", "Writing one new item"]
+a = 1
+why = "One key lives on one node. A question across many keys has to ask every node and merge the results."
+
+[[lesson]]
+id = "sql-vs-nosql"
+title = "SQL and NoSQL side by side"
+level = "Beginner"
+sim = "sql-vs-nosql"
+tags = ["sql", "join", "denormalize", "embedding", "document"]
+what = "SQL stores each fact once and joins tables when you read. A document database stores what you read together in one place, and pays for it when data changes."
+analogy = "A library card catalogue sends you to three shelves for one story. A scrapbook glues the whole story on one page, but if a name changes you must fix every page it appears on."
+problem = "A blog page shows one post, its author and all its comments with their writers' names. How many lookups does one page cost?"
+why = """Relational databases split data into tables so that every fact lives in exactly one place. That keeps data correct, but a page has to gather pieces from several tables.
+
+At large scale those joins become expensive, especially when tables live on different machines. Document databases let you store the whole page together instead."""
+idea = """Store data the way the app reads it. If a page always shows a post with its comments, keep the comments inside the post document.
+
+Reads become one lookup. The trade: a fact copied into many documents must be updated in many places."""
+watch = [
+  "How many lookups the SQL version needs for one page.",
+  "How the document version answers with a single read.",
+  "What happens when a user's name, copied into many documents, changes.",
+]
+explore = "Pick each question with both storage choices and count the lookups. Which question favours which design?"
+use = "Most reads fetch one thing and its parts together, like a post with comments or an order with its items."
+avoid = "Data is shared by many parents and changes often, or you need many unplanned questions across everything."
+costs = [
+  "Copies of a fact must be kept in step by your code.",
+  "A new kind of question may need a new index or a new copy of the data.",
+  "Joins still exist ($lookup in MongoDB) but are not what the design is built around.",
+]
+mistakes = [
+  "Copying table design straight into documents, then joining everything at read time.",
+  "Embedding lists that grow forever, like every comment ever written by a user.",
+]
+
+[[lesson.tries]]
+say = "Store the blog as documents and show the same page."
+set = { q = "page", store = "doc" }
+see = "One read by _id returns the whole page. No joins."
+
+[[lesson.tries]]
+say = "With documents, rename Bo to Bea."
+set = { q = "rename", store = "doc" }
+see = "The name was copied into 5 places across 4 documents, and every copy has to change."
+
+[[lesson.tries]]
+say = "With documents, find all of Bo's comments."
+set = { q = "user", store = "doc" }
+see = "Without an index every post is read. A multikey index on comments.by.id cuts it to the 4 posts that matter."
+
+[[lesson.real]]
+title = "The page in SQL"
+lang = "SQL"
+code = '''SELECT p.title, a.name AS author, c.text, u.name AS commenter
+FROM posts p
+JOIN users a ON a.id = p.author
+LEFT JOIN comments c ON c.post = p.id
+LEFT JOIN users u ON u.id = c.by
+WHERE p.id = 'p2';'''
+
+[[lesson.real]]
+title = "The page as one document"
+lang = "mongosh"
+code = '''db.posts.findOne({ _id: "p2" })
+// { _id: "p2", title: "Caching", author: { id: "u2", name: "Bo" },
+//   comments: [ { by: { id: "u1", name: "Ada" }, text: "+1" }, ... ] }'''
+
+[[lesson.real]]
+title = "Renaming means updating every copy"
+lang = "mongosh"
+code = '''db.posts.updateMany(
+  { "comments.by.id": "u2" },
+  { $set: { "comments.$[c].by.name": "Bea" } },
+  { arrayFilters: [ { "c.by.id": "u2" } ] }
+)'''
+
+[[lesson.quiz]]
+q = "Why does the SQL page need several lookups?"
+opts = ["SQL is slow", "Each fact lives in its own table, so the page gathers pieces with joins", "The data is not indexed"]
+a = 1
+why = "Normalised tables store each fact once. A page that needs facts from three tables reads all three."
+
+[[lesson.quiz]]
+q = "What is the main cost of copying a user's name into every comment?"
+opts = ["Reads get slower", "A rename must update every copy", "The database refuses duplicates"]
+a = 1
+why = "Copies make reads fast and updates slow. That is a good deal only for data that rarely changes."
+
+[[lesson]]
+id = "document-db"
+title = "Document databases"
+level = "Beginner"
+sim = "document-db"
+tags = ["mongodb", "document", "json", "bson", "nested"]
+what = "A document database stores records as JSON-like documents. Each can hold lists and nested documents, and documents in one collection can differ."
+analogy = "A folder of forms where each person filled in only the boxes that apply to them, and could staple extra pages on."
+problem = "People have different details. Some have pets, some have two addresses, some have none. A table needs a column for everything, mostly empty."
+why = """Real records are uneven and nested. Forcing them into flat rows means many tables, many empty cells and many joins.
+
+A document keeps one record whole, in the same shape the app uses in code."""
+idea = """Insert a document as it is. Fields can hold numbers, text, lists or other documents.
+
+Query with dotted paths to reach inside, like address.city. A document that lacks the field simply does not match."""
+watch = [
+  "Each document's shape: some fields only some documents have.",
+  "The _id each document gets on insert.",
+  "How the dotted path reaches into nested documents when you query.",
+]
+explore = "Insert a document with a list of objects, then query a field inside that list, like { \"pets.kind\": \"cat\" }."
+use = "Records are naturally nested and read whole, and their shape varies or changes over time."
+avoid = "Data is highly connected across records and you join many kinds of record in most queries."
+costs = [
+  "No columns to declare also means no automatic checks, unless you add a validator.",
+  "Very large documents are slow to read and rewrite. MongoDB caps one document at 16 MB.",
+]
+mistakes = [
+  "Using different field names for the same thing in different documents.",
+  "Querying a field that is not indexed in a large collection, which reads every document.",
+]
+
+[[lesson.tries]]
+say = "Insert a document with no address at all, then look for Pune again."
+set = { doc = '{ name: "Mo", langs: ["Rust"] }' }
+see = "Mo goes in without complaint. The Pune query still finds the documents whose address.city is Pune; Mo just does not match."
+
+[[lesson.tries]]
+say = "Search inside the list of languages."
+set = { filter = '{ langs: "SQL" }' }
+see = "Matching a single value against a list finds documents whose list contains it."
+
+[[lesson.tries]]
+say = "Use a range operator on a nested number."
+set = { doc = '{ name: "Raj", address: { city: "Pune" }, age: 41 }', filter = '{ age: { $gt: 30 } }' }
+see = "Only documents with an age above 30 match. Documents without age are skipped."
+
+[[lesson.real]]
+title = "Insert and find in mongosh"
+lang = "mongosh"
+code = '''db.people.insertOne({ name: "Lin", address: { city: "Pune", zip: "411001" }, langs: ["Go", "SQL"] })
+db.people.find({ "address.city": "Pune" })
+db.people.find({ langs: "SQL" }, { name: 1, _id: 0 })'''
+
+[[lesson.real]]
+title = "The same with PyMongo"
+lang = "Python"
+code = '''from pymongo import MongoClient
+people = MongoClient()["demo"]["people"]
+people.insert_one({"name": "Lin", "address": {"city": "Pune"}, "langs": ["Go", "SQL"]})
+for p in people.find({"address.city": "Pune"}):
+    print(p["name"])'''
+
+[[lesson.quiz]]
+q = "A document has no address field. Does { \"address.city\": \"Pune\" } match it?"
+opts = ["Yes", "No, it simply does not match", "It raises an error"]
+a = 1
+why = "Missing fields are not errors in a document database. The condition is just false for that document."
+
+[[lesson.quiz]]
+q = "{ langs: \"SQL\" } where langs is a list matches when…"
+opts = ["The list is exactly [\"SQL\"]", "The list contains \"SQL\"", "Never; lists need a special operator"]
+a = 1
+why = "MongoDB matches a plain value against each element of a list, so any list containing it matches."
+
+[[lesson]]
+id = "key-value-db"
+title = "Key-value stores"
+level = "Beginner"
+sim = "key-value-db"
+tags = ["redis", "key-value", "hash", "cache", "dynamodb"]
+what = "A key-value store is a giant dictionary: give it a key, it gives back the value, in about the same time however much data there is."
+analogy = "A coat check. Hand over ticket 47 and get coat 47 back at once. Ask for \"every red coat\" and the attendant has to look at every coat."
+problem = "Your app looks up sessions, carts and settings by an id thousands of times a second. It never needs to search them any other way."
+why = """When every question is \"give me the thing with this key\", the full power of a query language is wasted.
+
+A store that only knows keys can be extremely fast and simple to spread across machines."""
+idea = """The store hashes the key to find its slot directly, so a lookup never searches.
+
+The value is opaque: the store does not look inside it. You design keys like user:7 or cart:7 to match the questions you will ask."""
+watch = [
+  "The bucket each key's hash picks.",
+  "A GET going straight to one bucket, found or not found.",
+  "KEYS user:* touching every bucket instead.",
+]
+explore = "Write your own commands. Try SET with EX 60, then TTL, to see a key with an expiry."
+use = "Every lookup is by a known key: sessions, carts, feature flags, cached pages, counters."
+avoid = "You need to search by what is inside the values, or combine records."
+costs = [
+  "No queries by value. Anything else needs another key you maintain yourself.",
+  "Scanning all keys is slow and, in Redis, blocks other clients while it runs.",
+]
+mistakes = [
+  "Running KEYS in production. Use SCAN, or keep a set of the keys you need.",
+  "Keys without a naming scheme, so nobody can tell what a key holds.",
+]
+
+[[lesson.tries]]
+say = "Count visits with a counter instead of storing text."
+set = { cmds = "INCR visits; INCR visits; INCRBY visits 10; GET visits" }
+see = "INCR adds one to the number stored under visits. The final GET returns 12."
+
+[[lesson.tries]]
+say = "Ask for a key that was never written."
+set = { cmds = "SET user:1 Ada; GET user:2" }
+see = "The hash still points to one bucket, and the reply is nil: found to be missing just as fast."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''SET user:7 Ada
+GET user:7
+SET session:abc "{...}" EX 1800
+INCR page:home:views'''
+
+[[lesson.real]]
+title = "redis-py"
+lang = "Python"
+code = '''import redis
+r = redis.Redis()
+r.set("user:7", "Ada")
+print(r.get("user:7"))          # b'Ada'
+r.set("session:abc", "...", ex=1800)'''
+
+[[lesson.quiz]]
+q = "Why is GET fast however many keys exist?"
+opts = ["The keys are sorted", "The key's hash points straight at its slot", "Redis caches every key twice"]
+a = 1
+why = "Hashing turns the key into a slot number, so there is nothing to search."
+
+[[lesson.quiz]]
+q = "Which question can a plain key-value store not answer quickly?"
+opts = ["Get user:7", "Which users are named Ada?", "Does cart:9 exist?"]
+a = 1
+why = "The store never looks inside values. Finding by value means reading every key."
+
+[[lesson]]
+id = "wide-column-db"
+title = "Wide-column stores"
+level = "Intermediate"
+sim = "wide-column-db"
+tags = ["cassandra", "partition key", "clustering", "scylla", "ring"]
+what = "A wide-column store groups rows into partitions. The partition key decides which node holds them, and rows inside a partition are kept sorted."
+analogy = "A filing room where each drawer holds one sensor's readings, already in date order. Asking for one sensor's week means opening one drawer and reading a run of pages."
+problem = "Thousands of sensors each send a reading every minute. You often ask for one sensor's readings over a time range."
+why = """Huge, steady write streams overwhelm a single database. Wide-column stores like Cassandra were built to accept writes on many nodes at once.
+
+They are fast because every query is planned around the partition key. A query that ignores it has to visit every node."""
+idea = """Choose a partition key (sensor) and a clustering column (ts). A hash of the partition key places the partition on the ring of nodes.
+
+A query that names the partition key goes to one node and reads one sorted slice. One table per question is normal."""
+watch = [
+  "Each sensor's partition landing on a node of the ring.",
+  "A range query going to a single node.",
+  "The filtering query touching every node and every partition.",
+]
+explore = "Compare the three queries. Count nodes visited and rows read for each."
+use = "Very high write rates, and every query can name the partition key: time series, events, messages per conversation."
+avoid = "You need ad-hoc questions, joins, or queries that do not know the partition key."
+costs = [
+  "Data is copied into several tables, one per question.",
+  "A partition that grows forever (one sensor, all time) becomes too big. Add a time bucket to the key.",
+]
+mistakes = [
+  "Using ALLOW FILTERING in production queries.",
+  "A partition key with few values, so a few nodes do all the work.",
+]
+
+[[lesson.tries]]
+say = "Ask for the latest reading of sensor s4."
+set = { q = "latest" }
+see = "One node, one partition, one row: the newest row sits at one end of the sorted partition."
+
+[[lesson.tries]]
+say = "Ask for every reading above 24 degrees."
+set = { q = "temp" }
+see = "Temperature is not in the key, so Cassandra refuses it unless you add ALLOW FILTERING. Then it reads every row on every node to keep 9."
+
+[[lesson.real]]
+title = "CQL table and query"
+lang = "CQL"
+code = '''CREATE TABLE readings (
+  sensor text, ts timestamp, temp float,
+  PRIMARY KEY ((sensor), ts)
+) WITH CLUSTERING ORDER BY (ts DESC);
+
+SELECT ts, temp FROM readings
+WHERE sensor = 's2' AND ts >= '2026-12-07 10:00' AND ts <= '2026-12-07 10:20';'''
+
+[[lesson.real]]
+title = "With the Python driver"
+lang = "Python"
+code = '''from cassandra.cluster import Cluster
+s = Cluster(["127.0.0.1"]).connect("iot")
+rows = s.execute("SELECT ts, temp FROM readings WHERE sensor = %s LIMIT 1", ["s4"])'''
+
+[[lesson.quiz]]
+q = "What does the partition key decide?"
+opts = ["The order of rows", "Which node stores the rows", "The column types"]
+a = 1
+why = "The partition key is hashed to a token on the ring, and the node owning that range stores the partition."
+
+[[lesson.quiz]]
+q = "What does the clustering column decide?"
+opts = ["The order of rows inside a partition", "How many copies exist", "Which node is the leader"]
+a = 0
+why = "Rows in a partition are stored sorted by the clustering column, so range reads are one contiguous slice."
+
+[[lesson]]
+id = "graph-db"
+title = "Graph databases"
+level = "Beginner"
+sim = "graph-db"
+tags = ["graph", "neo4j", "traversal", "relationships", "friends"]
+what = "A graph database stores things and the links between them. Following a link is a direct step, not a search."
+analogy = "Each person keeps a list of their friends' phone numbers. To reach a friend of a friend, call a friend and ask for their list."
+problem = "Suggest people a user might know: friends of their friends they are not yet connected to."
+why = """In tables, every hop is a join that searches an index. Three or four hops means joining a big table with itself again and again.
+
+Graph databases store each node's links next to it, so each hop only reads that node's own list."""
+idea = """Start at one person. Each hop reads the friend lists of the people found in the previous hop.
+
+The work depends on how many people you reach, not on how many people exist in total."""
+watch = [
+  "Each hop lighting up the next ring of people.",
+  "People reached by more than one path, which is how mutual friends are counted.",
+  "The suggestion list at the end, ranked by mutual friends.",
+]
+explore = "Start from someone at the edge of the network and raise the hops until everyone is reached."
+use = "The questions are about connections: recommendations, fraud rings, routes, dependencies, permissions."
+avoid = "Most queries are simple lookups or totals over many rows, with little linking."
+costs = [
+  "Highly connected nodes (a celebrity) make traversals explode.",
+  "Spreading a graph across machines is hard, because links cross machine boundaries.",
+]
+mistakes = [
+  "Using a graph database for data that is mostly a list of independent records.",
+  "Traversing without a hop limit on a large graph.",
+]
+
+[[lesson.tries]]
+say = "Start from jo and go 4 hops."
+set = { start = "jo", hops = 4 }
+see = "Each hop reaches a wider ring. jo sits at the edge, so it takes more hops to reach the far side."
+
+[[lesson.tries]]
+say = "Just 1 hop from eli."
+set = { start = "eli", hops = 1 }
+see = "Only eli's 4 direct friends light up. Suggestions still come from their friend lists, ranked by mutual friends."
+
+[[lesson.real]]
+title = "Friends of friends in Cypher"
+lang = "Cypher"
+code = '''MATCH (me:Person {name: "ana"})-[:FRIEND]-(f)-[:FRIEND]-(fof)
+WHERE fof <> me AND NOT (me)-[:FRIEND]-(fof)
+RETURN fof.name, count(f) AS mutual
+ORDER BY mutual DESC'''
+
+[[lesson.real]]
+title = "The same idea in SQL"
+note = "Each hop is a self-join on the friendships table."
+lang = "SQL"
+code = '''SELECT f2.b AS suggestion, COUNT(*) AS mutual
+FROM friends f1 JOIN friends f2 ON f2.a = f1.b
+WHERE f1.a = 'ana' AND f2.b <> 'ana'
+  AND f2.b NOT IN (SELECT b FROM friends WHERE a = 'ana')
+GROUP BY f2.b ORDER BY mutual DESC;'''
+
+[[lesson.quiz]]
+q = "Why is one hop cheap in a graph database?"
+opts = ["The graph is cached", "Each node stores its own links, so a hop reads one list", "Graphs are small"]
+a = 1
+why = "Links are stored with the node. There is no index search for each step."
+
+[[lesson.quiz]]
+q = "How are suggestions ranked in the simulation?"
+opts = ["Alphabetically", "By number of mutual friends", "At random"]
+a = 1
+why = "Someone reached through two of your friends is more likely to be someone you know."
+
+[[lesson]]
+id = "time-series-db"
+title = "Time-series databases"
+level = "Beginner"
+sim = "time-series-db"
+tags = ["time series", "metrics", "iot", "downsampling", "retention", "compression"]
+what = "A time-series database stores measurements stamped with a time, arriving in order, and is built to write, compress, summarise and expire them cheaply."
+analogy = "A weather diary: a new line every minute, always at the end. Old pages get summarised into a monthly note, and very old pages are thrown out."
+problem = "A thousand machines each report CPU and temperature every few seconds. A year of raw data is huge, and nobody charts last year at one-second detail."
+why = """Measurements never change after they are written and always arrive near the present. A general database treats them like any other rows and wastes space and effort.
+
+Time-series stores use that pattern: they write in time order, compress neighbouring values, and delete whole old blocks at once."""
+idea = """Group readings into chunks by time. Seal and compress old chunks: timestamps that arrive at a steady rhythm compress to almost nothing.
+
+Keep summaries (averages per 10 minutes) for long ranges, and drop raw chunks after a retention period."""
+watch = [
+  "Hourly chunks being sealed as time passes.",
+  "How many bits the timestamps need once compressed.",
+  "Downsampling turning many points into a few averages.",
+  "Old chunks dropped whole by the retention rule.",
+]
+explore = "Change how long raw data is kept and the downsampling interval, and watch storage change."
+use = "Metrics, sensor readings, prices and logs: append-only data queried by time range."
+avoid = "Records that are updated in place or looked up by something other than time."
+costs = [
+  "Late or out-of-order data is awkward to insert into sealed chunks.",
+  "Downsampled data has lost detail for good.",
+]
+mistakes = [
+  "Putting a unique id (like a request id) in a tag, creating millions of separate series.",
+  "Keeping raw data forever because nobody set a retention rule.",
+]
+
+[[lesson.tries]]
+say = "Keep raw data for 5 hours instead of 3."
+set = { keep = 5 }
+see = "Only the oldest chunk is dropped. More raw detail stays, at the cost of more storage."
+
+[[lesson.tries]]
+say = "Downsample to 30-minute averages."
+set = { bucket = "1800" }
+see = "360 readings become 12 points. Coarser summaries are smaller and still show the trend."
+
+[[lesson.real]]
+title = "TimescaleDB (PostgreSQL)"
+lang = "SQL"
+code = '''SELECT create_hypertable('readings', by_range('ts', INTERVAL '1 hour'));
+SELECT time_bucket('10 minutes', ts) AS t, avg(temp) FROM readings
+WHERE sensor = 's1' AND ts > now() - INTERVAL '6 hours' GROUP BY t ORDER BY t;
+SELECT add_retention_policy('readings', INTERVAL '3 hours');'''
+
+[[lesson.real]]
+title = "MongoDB time-series collection"
+lang = "mongosh"
+code = '''db.createCollection("readings", {
+  timeseries: { timeField: "ts", metaField: "sensor", granularity: "minutes" },
+  expireAfterSeconds: 10800
+})'''
+
+[[lesson.quiz]]
+q = "Why do steady timestamps compress so well?"
+opts = ["They are short numbers", "The difference between differences is 0, which fits in one bit", "They are stored as text"]
+a = 1
+why = "60, 60, 60 seconds apart means the change in the gap is 0 every time, and 0 can be stored in a single bit."
+
+[[lesson.quiz]]
+q = "Why is deleting a whole chunk cheaper than deleting rows?"
+opts = ["It is one file delete instead of many row deletes", "Chunks are smaller", "Deletes are free"]
+a = 0
+why = "A chunk holds a time range. Dropping it removes all its rows at once."
+
+[[lesson]]
+id = "vector-db"
+title = "Vector databases"
+level = "Beginner"
+sim = "vector-db"
+tags = ["vector", "embedding", "similarity", "cosine", "euclidean", "ai"]
+what = "A vector database stores lists of numbers that describe meaning, and finds the stored items whose numbers are closest to a question's."
+analogy = "Placing every dish on a map by how sweet and how filling it is. \"Something like tiramisu\" means looking at the dishes nearest to it on the map."
+problem = "A user wants \"something like tiramisu\". No other dish shares that word, so a keyword search finds nothing."
+why = """Words are not meaning. Two things can be similar without sharing a single word.
+
+Models can turn text, images or sound into vectors where similar things land close together. Then \"similar\" becomes \"nearby\", which a database can search."""
+idea = """Store each item's vector. To search, turn the question into a vector and measure its distance to the stored ones.
+
+Euclidean distance measures the straight line. Cosine compares direction only, ignoring length. The k smallest distances are the answer."""
+watch = [
+  "The query dish on the 2D map.",
+  "A line to every dish as each distance is measured.",
+  "The k nearest dishes highlighted.",
+]
+explore = "Switch between Euclidean and cosine for the same dish. Which results change, and why?"
+use = "Semantic search, recommendations, finding similar images, and giving an AI model the right documents to read."
+avoid = "Exact lookups (an order id) or filters that a normal index answers directly."
+costs = [
+  "Vectors are only as good as the model that made them.",
+  "Exact search compares with everything. Fast indexes return almost, not exactly, the best answer.",
+]
+mistakes = [
+  "Comparing vectors made by two different models.",
+  "Using cosine on vectors whose length carries meaning, or the reverse.",
+]
+
+[[lesson.tries]]
+say = "Use cosine instead of Euclidean."
+set = { metric = "cosine" }
+see = "The top results change: cosine only cares about direction from the origin, so a lighter dish in the same direction can rank higher."
+
+[[lesson.tries]]
+say = "Start from ramen and ask for 5 results."
+set = { q = "ramen", k = 5 }
+see = "Burrito, lasagne, sushi and miso soup come back, the savoury dishes near ramen. The fifth, pancakes, is already far away: k only says how many, not how similar."
+
+[[lesson.real]]
+title = "pgvector"
+lang = "SQL"
+code = '''CREATE EXTENSION vector;
+CREATE TABLE dishes (id bigserial PRIMARY KEY, name text, v vector(2));
+SELECT name FROM dishes ORDER BY v <-> '[0.15, 0.6]' LIMIT 3;   -- Euclidean
+SELECT name FROM dishes ORDER BY v <=> '[0.15, 0.6]' LIMIT 3;   -- cosine distance'''
+
+[[lesson.real]]
+title = "The maths in Python"
+lang = "Python"
+code = '''import math
+def euclid(a, b): return math.dist(a, b)
+def cosine_dist(a, b):
+    dot = sum(x*y for x, y in zip(a, b))
+    return 1 - dot / (math.hypot(*a) * math.hypot(*b))'''
+
+[[lesson.quiz]]
+q = "Why does keyword search fail for \"something like tiramisu\"?"
+opts = ["The index is missing", "No other dish shares the word", "Tiramisu is misspelled"]
+a = 1
+why = "Keyword search matches words. Similar meaning with different words needs vectors."
+
+[[lesson.quiz]]
+q = "Cosine distance ignores…"
+opts = ["Direction", "Length", "Both"]
+a = 1
+why = "Cosine compares the angle between two vectors, so scaling one does not change it."
+
+[[lesson]]
+id = "flexible-schema"
+title = "Flexible schemas"
+level = "Beginner"
+sim = "flexible-schema"
+tags = ["schema", "validation", "jsonschema", "mongodb", "migration"]
+what = "A flexible schema lets records in one collection have different fields, so the data can change without a migration. A validator can still enforce the rules that matter."
+analogy = "A shop's notebook where each product gets the notes that suit it. Handy, until someone writes \"prcie\" and nobody notices."
+problem = "A shop sells books, shirts and later gift cards. Each has different details. Adding a column for every one, and migrating every time, is slow."
+why = """In a fixed schema, a new kind of product means changing the table for everyone.
+
+A document store lets each product carry its own fields. That freedom also means a typo is stored as happily as a real field."""
+idea = """Let documents differ where they genuinely differ, and add a validator for the fields every document must have.
+
+The database then rejects bad writes at the door, instead of your code finding them months later."""
+watch = [
+  "Three product types living in one collection.",
+  "The misspelled field slipping in when there is no validator.",
+  "The price query quietly missing the broken document.",
+]
+explore = "Turn validation on and watch where the same typo is caught."
+use = "Data whose shape varies by type or changes often, with a few rules that must always hold."
+avoid = "Every record has the same fixed fields and strict relations; a relational table states that more clearly."
+costs = [
+  "Without rules, mistakes are stored silently.",
+  "Old documents keep old shapes; code must handle every version still stored.",
+]
+mistakes = [
+  "Treating \"schemaless\" as \"no schema\". The schema still exists, in your code.",
+  "Adding a validator later without checking existing documents.",
+]
+
+[[lesson.tries]]
+say = "Turn schema validation on."
+set = { val = "on" }
+see = "The document with prcie is rejected: price is required. The price query returns only real prices."
+
+[[lesson.real]]
+title = "A validator in MongoDB"
+lang = "mongosh"
+code = '''db.createCollection("products", { validator: { $jsonSchema: {
+  bsonType: "object",
+  required: ["name", "price"],
+  properties: { name: { bsonType: "string" }, price: { bsonType: ["double", "int"], minimum: 0 } }
+} } })'''
+
+[[lesson.quiz]]
+q = "Without a validator, what happens to a document with \"prcie\" instead of \"price\"?"
+opts = ["It is rejected", "It is stored without complaint", "The field is corrected"]
+a = 1
+why = "A flexible schema accepts any field name. Only a validator knows price is required."
+
+[[lesson.quiz]]
+q = "Why did the cheap mug not appear in the price query?"
+opts = ["Its price was too high", "It had no field called price", "The query was wrong"]
+a = 1
+why = "The query looked at price. The mug's price was stored under a different name."
+
+[[lesson]]
+id = "access-patterns"
+title = "Design for your access patterns"
+level = "Intermediate"
+sim = "access-patterns"
+tags = ["dynamodb", "partition key", "sort key", "gsi", "query", "scan", "access patterns"]
+what = "In NoSQL you list the questions the app will ask first, then choose keys and indexes so each question is a single cheap lookup."
+analogy = "Arranging a kitchen around the meals you cook: the pan next to the stove, the cups next to the kettle. A kitchen arranged alphabetically would be tidy and useless."
+problem = "An online shop asks two questions all day: \"the latest orders of this customer\" and \"order number o1017\". Which key makes both cheap?"
+why = """A relational database lets you ask anything later and plans each query at run time.
+
+DynamoDB and similar stores only make questions cheap if the key fits them. Anything else is a Scan that reads the whole table and is billed for all of it."""
+idea = """Write down every access pattern. Pick a partition key and sort key for the most important one (customer, then date).
+
+Add a secondary index for each other pattern (orderId). Then every question is a GetItem or a Query, never a Scan."""
+watch = [
+  "Where each order lands for each key design.",
+  "Items read and capacity units used by each question.",
+  "The Scan that reads every item to find a few.",
+]
+explore = "Try all three key designs and write down the read cost of each question."
+use = "High traffic with a known set of questions: almost every DynamoDB or Cassandra design."
+avoid = "Questions are not known in advance (reporting, exploration). Use a relational or analytics database for those."
+costs = [
+  "Each index is another copy of the data, with its own write cost.",
+  "A new question later may need a new index or a backfill.",
+]
+mistakes = [
+  "Designing tables like a relational model and Scanning to answer questions.",
+  "Choosing a key nobody queries by, like a random id, when the app asks by customer.",
+]
+
+[[lesson.tries]]
+say = "Key the table by customer, then date."
+set = { design = "cust" }
+see = "The latest orders of c3 become one Query. But finding order o1017 by its number now needs a Scan."
+
+[[lesson.tries]]
+say = "Keep customer + date, and add an index on orderId."
+set = { design = "both" }
+see = "Both questions are cheap reads. The index is kept up to date by DynamoDB on every write."
+
+[[lesson.real]]
+title = "Query a customer's latest orders"
+lang = "AWS CLI"
+code = '''aws dynamodb query --table-name orders \
+  --key-condition-expression "customer = :c" \
+  --expression-attribute-values '{":c": {"S": "c3"}}' \
+  --no-scan-index-forward --limit 3'''
+
+[[lesson.real]]
+title = "Find one order through the index (boto3)"
+lang = "Python"
+code = '''import boto3
+from boto3.dynamodb.conditions import Key
+orders = boto3.resource("dynamodb").Table("orders")
+r = orders.query(IndexName="byOrderId", KeyConditionExpression=Key("orderId").eq("o1017"))'''
+
+[[lesson.quiz]]
+q = "What does a Scan cost?"
+opts = ["Only the items it returns", "Every item it reads, even ones the filter throws away", "Nothing"]
+a = 1
+why = "DynamoDB bills for what it reads. A filter is applied after reading."
+
+[[lesson.quiz]]
+q = "What is the first step of NoSQL table design?"
+opts = ["Choose column types", "List the questions the app will ask", "Normalise the data"]
+a = 1
+why = "Keys and indexes are chosen to make those questions cheap, so the questions come first."
+
+[[lesson]]
+id = "cap"
+title = "The CAP theorem"
+level = "Intermediate"
+sim = "cap"
+tags = ["cap", "partition", "consistency", "availability", "split brain"]
+what = "When the network splits copies of your data apart, each side must choose: refuse requests to stay correct, or answer and risk disagreeing."
+analogy = "Two shop branches lose their phone line. Either they stop selling the last item in stock until the line is back, or both keep selling and may sell it twice."
+problem = "Three replicas hold the same value. The network breaks: one replica can no longer reach the other two. Clients on both sides keep sending writes."
+why = """Networks do fail, so a distributed database must decide in advance what happens during a split.
+
+It cannot both accept every write on both sides and guarantee every read is the latest: the two sides cannot see each other's writes."""
+idea = """CP: only the side with a majority accepts writes; the minority refuses. Answers are never wrong, but some clients get errors.
+
+AP: both sides keep answering. Everyone gets a reply, but the sides drift apart and must be reconciled after the network heals."""
+watch = [
+  "The cut link between C and the others.",
+  "The minority side refusing (CP) or accepting (AP) a write.",
+  "What happens to the two different values when the network heals.",
+]
+explore = "Play the AP version and work out which write is lost, and why the clock decided."
+use = "Every distributed database design, to decide what happens during failures."
+avoid = "Do not use it to label a whole product forever; most databases let you choose per operation."
+costs = [
+  "CP: some clients see errors during a split.",
+  "AP: conflicting writes must be merged, and simple rules like last-write-wins lose data.",
+]
+mistakes = [
+  "Saying a system \"gives up partition tolerance\". Splits happen whether you like it or not.",
+  "Thinking CAP describes normal operation; it only describes behaviour during a split.",
+]
+
+[[lesson.tries]]
+say = "Make the system stay available instead."
+set = { mode = "ap" }
+see = "Both sides accept a write. When the network heals, last-write-wins keeps the later timestamp and v3 is silently lost."
+
+[[lesson.real]]
+title = "MongoDB: a majority write"
+note = "A write confirmed by a majority survives a split; the minority side cannot elect a primary."
+lang = "mongosh"
+code = '''db.orders.insertOne({ _id: 1, item: "lamp" }, { writeConcern: { w: "majority" } })'''
+
+[[lesson.real]]
+title = "Cassandra: choose per query"
+lang = "CQL"
+code = '''CONSISTENCY QUORUM;   -- refuse if a majority of replicas cannot answer
+CONSISTENCY ONE;      -- answer if any one replica can'''
+
+[[lesson.quiz]]
+q = "During a split, a CP system on the minority side…"
+opts = ["Accepts writes and merges later", "Refuses requests", "Shuts down the majority"]
+a = 1
+why = "Without a majority it cannot be sure it has the latest data, so it refuses rather than risk being wrong."
+
+[[lesson.quiz]]
+q = "In the AP run, why was v3 lost?"
+opts = ["It was never written", "Last-write-wins kept the write with the later timestamp", "C deleted it"]
+a = 1
+why = "When both sides wrote, the merge rule kept only the newer timestamp and discarded the other."
+
+[[lesson]]
+id = "pacelc"
+title = "PACELC: the everyday trade-off"
+level = "Intermediate"
+sim = "pacelc"
+tags = ["pacelc", "latency", "consistency", "multi-region", "cassandra"]
+what = "PACELC adds the part CAP leaves out: even when nothing is broken, waiting for more copies makes answers more up to date but slower."
+analogy = "Before announcing a decision, you can wait for one colleague's reply or for everyone's. Waiting for everyone is safer and always slower."
+problem = "Your app runs in two regions, far apart. The far app saves a new value, then your app reads it a few ms later. Do you see it?"
+why = """CAP is about rare network splits. Most of the time the network is fine, but distance still costs time.
+
+Every write and read chooses how many replicas to wait for. Fewer means faster, and also means a reader may hit a replica the newest write has not reached yet."""
+idea = """If there is a Partition, choose Availability or Consistency. Else, choose Latency or Consistency.
+
+Waiting for ONE is fast and can be stale. Waiting for QUORUM or ALL is consistent and pays the round trip to far replicas."""
+watch = [
+  "The far app's write reaching the far replica first.",
+  "Your read asking the nearby replica before the write arrives there.",
+  "The time each write and read took for each setting.",
+]
+explore = "Raise the delay between regions and compare how long the far app's write takes with QUORUM and with ALL."
+use = "Choosing consistency levels per operation in any replicated or multi-region system."
+avoid = "Do not pick one setting for everything: a balance shown on screen may tolerate staleness that a payment cannot."
+costs = [
+  "Strong settings add the round trip to distant replicas to every operation.",
+  "Fast settings return stale data until replication catches up.",
+]
+mistakes = [
+  "Assuming \"no failure\" means \"no staleness\".",
+  "Using strong consistency across regions for data that does not need it.",
+]
+
+[[lesson.tries]]
+say = "Make reads and writes wait for a QUORUM."
+set = { cl = "2" }
+see = "Your read now sees the far app's write, but that write took twice the delay between regions instead of 2 ms."
+
+[[lesson.tries]]
+say = "Wait for ALL 3, with 150 ms between regions."
+set = { cl = "3", far = 150 }
+see = "Every read is fresh. The far app's write takes about 300 ms: two trips across the distance."
+
+[[lesson.real]]
+title = "Cassandra consistency per statement"
+lang = "Python"
+code = '''from cassandra import ConsistencyLevel
+from cassandra.query import SimpleStatement
+q = SimpleStatement("SELECT v FROM kv WHERE k = %s", consistency_level=ConsistencyLevel.LOCAL_QUORUM)
+session.execute(q, ["x"])'''
+
+[[lesson.real]]
+title = "DynamoDB strongly consistent read"
+note = "Strong reads cost twice the read capacity of eventually consistent ones, and are served in the table's own region."
+lang = "AWS CLI"
+code = '''aws dynamodb get-item --table-name kv --key '{"k": {"S": "x"}}' --consistent-read'''
+
+[[lesson.quiz]]
+q = "With no failures at all, can a read be stale?"
+opts = ["No, staleness needs a failure", "Yes, if it waits for fewer replicas than the write reached", "Only on Tuesdays"]
+a = 1
+why = "Replication takes time. A read that waits for a replica the write has not reached yet returns the old value."
+
+[[lesson.quiz]]
+q = "What does the \"ELC\" in PACELC stand for?"
+opts = ["Else, Latency or Consistency", "Every Leader Commits", "Eventually Lost Copies"]
+a = 0
+why = "Else, when there is no partition, the trade-off is between latency and consistency."
+
+[[lesson]]
+id = "consistency"
+title = "Strong and eventual consistency"
+level = "Intermediate"
+sim = "consistency"
+tags = ["consistency", "eventual", "replication lag", "read your writes", "mongodb", "replica set"]
+what = "Strong consistency means every read sees the latest write. Eventual consistency means copies catch up after a while, and a read in between can be old."
+analogy = "You change your profile photo. You see the new one at once, but a friend's phone shows the old one for a few seconds."
+problem = "You save a new bio and the page reloads from a secondary copy. It still shows the old bio. Was the save lost?"
+why = """Copies are kept on other machines for safety and to share the reading work. Copying takes time: that delay is replication lag.
+
+Reading from a copy is cheaper and spreads load, but during the lag it can return data older than what you just wrote."""
+idea = """Read from the primary, or wait for the copy, when a user must see their own write.
+
+Read from secondaries when slightly old data is fine, like a count of likes."""
+watch = [
+  "The write landing on the primary first.",
+  "The secondaries catching up after their lag.",
+  "A read from a secondary before and after it caught up.",
+]
+explore = "Find the shortest wait after the write at which reading from a secondary shows the new bio."
+use = "Choosing where each read goes and how long a user may see old data."
+avoid = "Do not read your own just-written data from a lagging copy."
+costs = [
+  "Primary-only reads put all reading work on one machine.",
+  "Secondary reads can be stale by the replication lag, which grows under load.",
+]
+mistakes = [
+  "Testing on a quiet laptop with no lag, then meeting stale reads in production.",
+  "Sending a user's read straight after their write to a secondary.",
+]
+
+[[lesson.tries]]
+say = "Read from the primary instead."
+set = { from = "primary" }
+see = "The read shows the new bio. The primary always has the latest write."
+
+[[lesson.tries]]
+say = "Read from a secondary, but 500 ms after the write."
+set = { wait = 500 }
+see = "The secondary has caught up by then, so the read shows the new bio. That is timing, not a promise."
+
+[[lesson.tries]]
+say = "Make the lag tiny: 50 ms."
+set = { lag = 50 }
+see = "With little lag, the read 100 ms later already sees the new bio."
+
+[[lesson.real]]
+title = "MongoDB read preference"
+lang = "mongosh"
+code = '''db.users.find({ _id: 7 }).readPref("primary")
+db.users.find({ _id: 7 }).readPref("secondaryPreferred")'''
+
+[[lesson.real]]
+title = "Read your own writes with a causal session"
+lang = "mongosh"
+code = '''const s = db.getMongo().startSession({ causalConsistency: true })
+const users = s.getDatabase("app").users
+users.updateOne({ _id: 7 }, { $set: { bio: "new" } }, { writeConcern: { w: "majority" } })
+users.find({ _id: 7 }).readPref("secondary").readConcern("majority")'''
+
+[[lesson.quiz]]
+q = "The read from a secondary showed the old bio. Was the write lost?"
+opts = ["Yes", "No, the secondary had not copied it yet", "The primary rejected it"]
+a = 1
+why = "The primary had the write. The secondary was behind by its replication lag."
+
+[[lesson.quiz]]
+q = "Where should a read go when a user must see what they just saved?"
+opts = ["Any secondary", "The primary, or a copy known to have caught up", "The fastest node"]
+a = 1
+why = "Only those are sure to have the latest write."
+
+[[lesson]]
+id = "quorum"
+title = "Quorum reads and writes"
+level = "Advanced"
+sim = "quorum"
+tags = ["quorum", "replication", "dynamo", "cassandra", "r+w>n"]
+what = "With N copies, a write waits for W of them and a read asks R of them. If R + W is more than N, every read hears from at least one copy that has the latest write."
+analogy = "Five people keep the same diary. If you tell any three, and later ask any three, at least one person you ask was told."
+problem = "Each key is kept on several replicas. You want reads to see the latest write, without waiting for every replica every time."
+why = """Waiting for all replicas is slow and fails if any one is down. Waiting for one is fast and can be stale.
+
+Leaderless databases such as Cassandra let you pick numbers in between, per request."""
+idea = """Choose W and R so that R + W > N. The group a write reached and the group a read asks must then share a member, and the newest timestamp among the answers wins.
+
+Lower W or R for speed and failure tolerance, knowing reads may then be stale."""
+watch = [
+  "The coordinator sending a write to all N replicas but waiting only for W.",
+  "A read waiting for the first R answers.",
+  "The overlap box: whether the two groups must meet.",
+  "Stale reads counted over 200 runs with random delays.",
+]
+explore = "Find the settings that still work with two replicas down. What did you give up?"
+use = "Tuning a leaderless database for the right mix of speed, freshness and failure tolerance."
+avoid = "Do not assume a quorum gives full transactions; two writers can still race."
+costs = [
+  "Higher W or R means waiting for slower replicas.",
+  "Higher W or R means fewer failures can be tolerated.",
+]
+mistakes = [
+  "Setting W = 1 and R = 1 and expecting reads to be up to date.",
+  "Forgetting that a node coming back may hold old data until repair.",
+]
+
+[[lesson.tries]]
+say = "Wait for just one replica on both sides."
+set = { W = 1, R = 1 }
+see = "R + W = 2 is not more than N = 3. The stage shows a run where a read was stale, and the 200 runs count how often."
+
+[[lesson.tries]]
+say = "Take one replica down with W = 2 and R = 2."
+set = { W = 2, R = 2, down = "one" }
+see = "Everything still works: 2 replicas are enough for both. The down replica just misses the write."
+
+[[lesson.tries]]
+say = "Take two replicas down with W = 2 and R = 2."
+set = { W = 2, R = 2, down = "two" }
+see = "Writes and reads fail: only one replica can answer, and each needs two."
+
+[[lesson.real]]
+title = "Cassandra"
+lang = "CQL"
+code = '''CREATE KEYSPACE shop WITH replication = { 'class': 'SimpleStrategy', 'replication_factor': 3 };
+CONSISTENCY QUORUM;   -- 2 of 3 for this session's reads and writes
+INSERT INTO carts (id, items) VALUES ('7', 3);'''
+
+[[lesson.real]]
+title = "The rule in code"
+lang = "Python"
+code = '''def overlaps(n, w, r):
+    return r + w > n
+print(overlaps(3, 2, 2))   # True: QUORUM writes + QUORUM reads
+print(overlaps(3, 1, 1))   # False: ONE + ONE can miss each other'''
+
+[[lesson.quiz]]
+q = "N = 3, W = 2, R = 2. Is every read guaranteed to see the last successful write?"
+opts = ["Yes, 2 + 2 > 3", "No", "Only if no node is down"]
+a = 0
+why = "Any 2 replicas read must include one of the 2 that confirmed the write."
+
+[[lesson.quiz]]
+q = "N = 3, W = 3. How many replicas can be down before writes fail?"
+opts = ["0", "1", "2"]
+a = 0
+why = "W = 3 needs every replica to confirm. One down replica blocks every write."
