@@ -1,0 +1,799 @@
+# Level 3: Database Engineering. Every table is invented for the lesson. The storage, index and plan lessons read
+# PostgreSQL's own pages (pageinspect) and plans (EXPLAIN ANALYZE, BUFFERS); nothing on those stages is drawn from a
+# made-up number. Tables built with generate_series are big enough to span real pages and real B-tree levels.
+
+[[concept]]
+id = "normalization"
+title = "Normalization: one fact in one place"
+sim = "script"
+links = true
+keywords = ["normalization", "normal form", "1nf", "2nf", "3nf", "anomaly", "redundancy"]
+setup = """
+CREATE TABLE orders_flat (
+  order_id        integer PRIMARY KEY,
+  customer        text NOT NULL,
+  customer_email  text NOT NULL,
+  item            text NOT NULL
+);
+INSERT INTO orders_flat VALUES
+  (1, 'Ines', 'ines@post.test', 'kettle'), (2, 'Ravi', 'ravi@post.test', 'lamp'),
+  (3, 'Ines', 'ines@post.test', 'mug'), (4, 'Ines', 'ines@post.test', 'teapot');
+"""
+sql = """
+UPDATE orders_flat SET customer_email = 'ines@mail.test' WHERE order_id = 1;
+SELECT DISTINCT customer, customer_email FROM orders_flat ORDER BY customer;
+CREATE TABLE customers (customer_id serial PRIMARY KEY, name text UNIQUE NOT NULL, email text NOT NULL);
+INSERT INTO customers (name, email) SELECT DISTINCT ON (customer) customer, customer_email FROM orders_flat ORDER BY customer, order_id DESC;
+CREATE TABLE orders (order_id integer PRIMARY KEY, customer_id integer NOT NULL REFERENCES customers, item text NOT NULL);
+INSERT INTO orders SELECT f.order_id, c.customer_id, f.item FROM orders_flat f JOIN customers c ON c.name = f.customer;
+DROP TABLE orders_flat;
+UPDATE customers SET email = 'ines@mail.test' WHERE name = 'Ines';
+"""
+intro = "One table holds everything. Ines's email is typed out on three rows: the same fact, stored three times."
+what = "Normalization means arranging tables so that each fact is stored exactly once. Repeated facts move into their own table, and rows point at them with a key."
+need = "When a fact is copied onto many rows, every copy has to change together. Miss one and the database now disagrees with itself, and no query can tell which copy is right."
+analogy = "A school keeping each pupil's address on every homework sheet. When a family moves, someone has to find and fix every sheet, and one always gets missed. Better to keep addresses on one register and write only the pupil's number on the sheets."
+how = ["Look for values that repeat because they describe something else (Ines's email describes Ines, not an order).", "Move them into their own table with a key: `customers`.", "Replace the copies with a foreign key to that table.", "Now an update changes one row, and every order sees it."]
+takeaways = ["One fact, one place: that is the whole idea.", "Repeated data causes update anomalies: copies that disagree.", "Normal forms (1NF, 2NF, 3NF) are checklists for finding those repeats.", "Normalized tables are joined back together when you query them."]
+mistake = "Splitting everything into tiny tables 'to be safe'. Normalize facts that really repeat; a value that belongs to the row itself (the item ordered) stays put."
+play = "SELECT o.order_id, c.full_name, c.email\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_id = 3;"
+play_ds = "shop"
+
+[[concept.steps]]
+pre = "Ines changes her email. The update only names order 1, so only that copy is lit."
+say = "Order 1 now says `ines@mail.test`, but orders 3 and 4 still say `ines@post.test`. The table disagrees with itself: an **update anomaly**."
+expect = "ok"
+
+[[concept.steps]]
+say = "Asking for Ines's email now gives two different answers. Nothing in the data says which one is true."
+expect = "ok"
+
+[[concept.steps]]
+say = "The fix: customers get their own table, with one row per customer."
+expect = "ok"
+
+[[concept.steps]]
+say = "Each customer is copied in once, keeping the newest email."
+expect = "ok"
+
+[[concept.steps]]
+say = "Orders get their own table too, holding a `customer_id` instead of the customer's name and email."
+expect = "ok"
+
+[[concept.steps]]
+say = "Each order now points at its customer. The lines show the links."
+expect = "ok"
+
+[[concept.steps]]
+say = "The old flat table is no longer needed."
+expect = "ok"
+
+[[concept.steps]]
+pre = "Changing Ines's email again now touches exactly one row."
+say = "One row changed, and all three of Ines's orders see the new email through the link. No copy can be left behind."
+expect = "ok"
+
+[[concept.quiz]]
+q = "In `orders_flat`, why is `customer_email` a problem but `item` is not?"
+opts = ["The email describes the customer and repeats on every one of their orders; the item belongs to the order itself", "Emails are longer than items", "Items never change"]
+a = 0
+why = "A value that depends on something other than the row's own key (the email depends on the customer) repeats wherever that thing appears. That is what normalization moves out."
+
+[[concept]]
+id = "denormalization"
+title = "Denormalization: copy on purpose for speed"
+sim = "plans"
+keywords = ["denormalization", "precomputed", "summary column", "redundancy", "read performance"]
+setup = """
+CREATE TABLE orders (order_id integer PRIMARY KEY, placed integer NOT NULL);
+CREATE TABLE order_lines (order_id integer NOT NULL REFERENCES orders, line integer NOT NULL, amount numeric(8,2) NOT NULL, PRIMARY KEY (order_id, line));
+INSERT INTO orders SELECT g, 1 + g % 28 FROM generate_series(1, 1500) g;
+INSERT INTO order_lines SELECT o, l, ((o * 7 + l * 13) % 50) + 0.99 FROM generate_series(1, 1500) o, generate_series(1, 4) l;
+ANALYZE orders; ANALYZE order_lines;
+"""
+sql = """
+SELECT o.order_id, sum(l.amount) AS total
+FROM orders o
+JOIN order_lines l ON l.order_id = o.order_id
+WHERE o.order_id BETWEEN 100 AND 104
+GROUP BY o.order_id
+ORDER BY o.order_id;
+"""
+what = "Denormalization is copying or precomputing data on purpose, so that a frequent read doesn't have to join or add things up every time. You trade extra work on every write for less work on every read."
+need = "A shop's order page shows each order's total thousands of times a day, but an order changes rarely. Adding the lines up on every page view repeats the same sum over and over."
+analogy = "Writing the total at the bottom of a shopping receipt. You could add up the lines every time you look, but writing it once saves effort, as long as you rewrite it when a line changes."
+how = ["Start from a normalized design.", "Measure a read that is slow or very frequent.", "Store the result it needs (here `orders.total`) next to the data it describes.", "Keep the copy correct on every write: in the same transaction, with a trigger, or with a materialized view you refresh."]
+takeaways = ["Denormalize only after measuring a real need.", "Every copy must be kept in step with the original, on every write.", "Good candidates: totals, counts, and values read far more often than they change.", "A materialized view is a tidy, explicit kind of denormalization."]
+mistake = "Adding a total column and forgetting the code path that edits order lines. The stored total goes stale, and nothing warns you."
+play = "SELECT o.order_id, sum(i.quantity * i.unit_price) AS total\nFROM orders o JOIN order_items i ON i.order_id = o.order_id\nGROUP BY o.order_id\nORDER BY total DESC\nLIMIT 5;"
+play_ds = "shop"
+
+[[concept.variants]]
+label = "join and add up"
+say = "Normalized: PostgreSQL joins orders to their lines and adds the amounts for each order, every time the page loads."
+
+[[concept.variants]]
+label = "stored total"
+pre = """
+ALTER TABLE orders ADD COLUMN total numeric(10,2);
+UPDATE orders o SET total = (SELECT sum(amount) FROM order_lines l WHERE l.order_id = o.order_id);
+VACUUM ANALYZE orders;
+"""
+pre_say = "We add a `total` column to orders and fill it once from the order lines. From now on the total is stored, not worked out."
+sql = "SELECT order_id, total FROM orders WHERE order_id BETWEEN 100 AND 104 ORDER BY order_id"
+say = "Denormalized: the total was worked out once and stored on the order. The read is a plain lookup, with no join and no sum. Same answers, less work."
+
+[concept.say]
+done = "Same five totals both ways. The stored total reads fewer pages and skips the join, but now every change to an order line must also update `orders.total`."
+
+[[concept.quiz]]
+q = "After adding `orders.total`, what must happen when a line's amount changes?"
+opts = ["Update orders.total in the same transaction (or with a trigger)", "Nothing: PostgreSQL keeps it in step automatically", "Run ANALYZE"]
+a = 0
+why = "A plain column is just a copy. PostgreSQL doesn't know it depends on order_lines, so your write path must keep it right."
+
+[[concept]]
+id = "functional-dependencies"
+title = "Functional dependencies: what decides what"
+sim = "query"
+keywords = ["functional dependency", "determines", "candidate key", "normal form", "data quality"]
+setup = """
+CREATE TABLE addresses (
+  address_id  integer PRIMARY KEY,
+  street      text NOT NULL,
+  postcode    text NOT NULL,
+  town        text NOT NULL
+);
+INSERT INTO addresses VALUES
+  (1, '4 Mill Lane', 'KT3 1AA', 'Fernby'), (2, '19 Quay St', 'PL7 2BD', 'Saltmouth'),
+  (3, '2 Orchard Row', 'KT3 1AA', 'Fernby'), (4, '88 High St', 'PL7 2BD', 'Saltmouth'),
+  (5, '7 Bell Yard', 'KT3 1AA', 'Fernbey'), (6, '31 Dock Rd', 'RG9 4XZ', 'Wexcombe');
+"""
+sql = """
+SELECT postcode,
+       count(DISTINCT town) AS towns,
+       string_agg(DISTINCT town, ', ') AS spellings
+FROM addresses
+GROUP BY postcode
+HAVING count(DISTINCT town) > 1;
+"""
+what = "A functional dependency `A → B` means: whenever two rows have the same A, they must have the same B. Here postcode → town: one postcode belongs to one town."
+need = "Dependencies tell you where facts repeat (town repeats for every address in a postcode), which is what normalization fixes, and they let you check data for mistakes."
+analogy = "A phone number decides whose phone it is. If one number shows up with two different owners, something was written down wrong."
+how = ["Pick the rule: postcode → town.", "Group rows by the deciding column (postcode).", "Count the distinct values of the decided column (town) in each group.", "Any group with more than one breaks the rule, and shows exactly which rows disagree."]
+takeaways = ["A → B: same A, same B.", "A key decides every other column of its table.", "A dependency on something that isn't the key (postcode → town) is a sign the decided column belongs in another table.", "`GROUP BY A HAVING count(DISTINCT B) > 1` finds rows that break A → B."]
+mistake = "Assuming a dependency from a small sample. Two rows that agree don't prove a rule; check the whole table, and ask whether the real world guarantees it."
+play = "SELECT product_id, count(DISTINCT unit_price) AS prices\nFROM order_items\nGROUP BY product_id\nHAVING count(DISTINCT unit_price) > 1;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "If postcode → town holds, where does `town` belong in a normalized design?"
+opts = ["In a postcodes table keyed by postcode", "On every address row, as now", "In its own table with no key"]
+a = 0
+why = "Town depends on the postcode, not on the address. Storing it once per postcode means a spelling can't drift, as 'Fernbey' did here."
+
+[[concept]]
+id = "pages-and-storage"
+title = "Pages: how a table sits on disk"
+sim = "scan"
+zoom = true
+keywords = ["page", "block", "heap", "8kb", "ctid", "line pointer", "storage"]
+setup = """
+CREATE TABLE readings (
+  reading_id  integer PRIMARY KEY,
+  sensor      text NOT NULL,
+  value       numeric(6,2) NOT NULL
+);
+INSERT INTO readings SELECT g, 'sensor-' || (1 + g % 12), round((g * 37 % 1000) / 10.0, 2) FROM generate_series(1, 1800) g;
+ANALYZE readings;
+"""
+sql = """
+SELECT *
+FROM readings
+WHERE sensor = 'sensor-7';
+"""
+what = "PostgreSQL stores a table as a list of fixed-size pages (8 kB each). Every row lives on one page, at one slot, and its address is its ctid: (page, slot). The database always reads and writes whole pages."
+need = "Disks and memory move data in blocks, not single values. Knowing that a query costs pages, not rows, explains why indexes help, why wide rows are slower, and what EXPLAIN's numbers mean."
+analogy = "A filing cabinet of identical folders. Each folder (page) holds as many forms (rows) as fit. To check one form you take out its whole folder."
+how = ["A page starts with a small header.", "After it come line pointers, one per row, growing forwards.", "Rows are stored from the end of the page backwards.", "The gap in the middle is free space; when it runs out, the next row goes on a new page."]
+takeaways = ["A table is pages of 8 kB; a row is addressed by (page, slot).", "Queries are charged in pages read, not rows.", "Narrow rows fit more per page, so scans read fewer pages.", "Without an index, finding rows means reading every page."]
+mistake = "Thinking that `SELECT one_column` reads less data than `SELECT *` from the table. The whole row sits on the page either way; only covering indexes avoid reading the table's pages."
+play = "SELECT ctid, order_id, status\nFROM orders\nLIMIT 12;"
+play_ds = "shop"
+
+[concept.say]
+seq = "There is no index on `sensor`, so PostgreSQL reads the table **page by page**, testing every row it finds. Green dots are rows that match."
+
+[[concept.quiz]]
+q = "The row with ctid (3,17) is where?"
+opts = ["Page 3, slot 17", "Row number 317", "Page 17, slot 3"]
+a = 0
+why = "A ctid is (page, line pointer). It is the physical address PostgreSQL uses to find a row, and an index stores exactly this to point at rows."
+
+[[concept]]
+id = "btree-indexes"
+title = "B-tree indexes: find a row in a few page reads"
+sim = "btree"
+keywords = ["b-tree", "btree", "index", "lookup", "root", "leaf", "balanced tree"]
+setup = """
+CREATE TABLE tickets (
+  ticket_no   integer PRIMARY KEY,
+  holder      text NOT NULL,
+  seat        text NOT NULL
+);
+INSERT INTO tickets SELECT g, 'holder ' || g, chr(65 + g % 20) || (1 + g % 40) FROM generate_series(1, 2400) g;
+ANALYZE tickets;
+"""
+sql = """
+SELECT *
+FROM tickets
+WHERE ticket_no = 1717;
+"""
+what = "A B-tree index keeps a column's values sorted in a tree of pages. From the root, each page says which child holds which range of keys, so PostgreSQL walks down a few pages to the leaf that holds the key, and the leaf entry gives the row's address."
+need = "Without an index, finding ticket 1717 means reading every page of the table. A B-tree finds it in a handful of page reads, and that number barely grows as the table grows."
+analogy = "A dictionary's guide words: open in the middle, see the page runs 'mango to mint', jump left or right, and within three or four jumps you are on the right page."
+how = ["The root page holds keys that split the leaves into ranges.", "PostgreSQL picks the child whose range contains the key and reads it.", "At the leaf, the entry for the key holds the row's ctid (page, slot).", "PostgreSQL reads that one table page and takes the row."]
+takeaways = ["Every primary key and UNIQUE constraint gets a B-tree automatically.", "Lookups cost about (tree depth + 1) pages; depth grows very slowly.", "Leaves are linked in order, so ranges and ORDER BY can walk them sideways.", "Every index makes writes a little slower, because it must be updated too."]
+mistake = "Indexing every column 'just in case'. Each index costs space and slows every INSERT and UPDATE. Index the columns your real queries filter, join and sort on."
+play = "SELECT order_id, status FROM orders WHERE order_id = 42;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "The table grows from 2,400 rows to 2.4 million. Roughly how does a B-tree lookup change?"
+opts = ["It reads one or two more pages", "It takes 1,000 times longer", "It stops working"]
+a = 0
+why = "Each B-tree page holds hundreds of keys, so every extra level multiplies capacity by hundreds. A thousand times more rows adds about one level."
+
+[[concept]]
+id = "hash-indexes"
+title = "Hash indexes: equality only"
+sim = "plans"
+keywords = ["hash index", "using hash", "equality", "index type"]
+setup = """
+CREATE TABLE sessions (
+  session_id  integer PRIMARY KEY,
+  token       text NOT NULL,
+  user_name   text NOT NULL
+);
+INSERT INTO sessions SELECT g, md5('session' || g), 'user' || (g % 300) FROM generate_series(1, 3000) g;
+ANALYZE sessions;
+"""
+sql = """
+SELECT session_id, user_name
+FROM sessions
+WHERE token = md5('session1234');
+"""
+what = "A hash index stores a hash of each value, grouped into buckets. It can answer only one question, \"which rows equal this value?\", and it answers it quickly."
+need = "Long values such as tokens are looked up only by exact match. A hash index stays small however long the value is, because it stores the hash, not the value."
+analogy = "A cloakroom: your coat goes on the hook matching your ticket number. Finding your coat is instant, but asking for 'all coats on hooks 40 to 60' means nothing: the hooks aren't in any useful order."
+how = ["PostgreSQL hashes the value to a 32-bit number.", "The number picks a bucket page in the index.", "The bucket holds the hashes and row addresses of matching values.", "Ranges, sorting and LIKE can't use it, because hashing throws the order away."]
+takeaways = ["`CREATE INDEX … USING hash (col)` makes one.", "Only `=` can use it.", "B-tree handles `=` too, plus ranges and ORDER BY, so it is the usual choice.", "Hash indexes help most on long values searched only by equality."]
+mistake = "Making a hash index for a column you also sort or range over. The planner can't use it for those queries at all."
+play = "CREATE INDEX customers_email_hash ON customers USING hash (email);\nEXPLAIN SELECT * FROM customers WHERE email = 'ada.okafor@example.test';"
+play_ds = "shop"
+
+[[concept.variants]]
+label = "no index"
+say = "No index on `token`: a full scan reads every page and compares every token."
+
+[[concept.variants]]
+label = "hash index"
+pre = "CREATE INDEX sessions_token_hash ON sessions USING hash (token); ANALYZE sessions;"
+pre_say = "We build a **hash index** on `token`: each token is turned into a number that says which bucket holds it."
+say = "With a hash index, PostgreSQL hashes the token, reads one bucket, and goes straight to the row."
+
+[[concept.variants]]
+label = "range, hash index"
+sql = "SELECT count(*) FROM sessions WHERE token < '1'"
+differs = true
+say = "A range test on the same column: the hash index can't help, because hashes keep no order. Back to a full scan."
+
+[concept.say]
+done = "Equality with a hash index reads a handful of pages instead of the whole table, but the moment the question is a range, the hash index is useless."
+
+[[concept.quiz]]
+q = "Which query can use a hash index on `token`?"
+opts = ["WHERE token = 'abc'", "WHERE token > 'abc'", "ORDER BY token"]
+a = 0
+why = "Hashing scrambles the order of values, so only exact equality can be answered from it."
+
+[[concept]]
+id = "composite-indexes"
+title = "Composite indexes: column order matters"
+sim = "plans"
+keywords = ["composite index", "multi-column index", "leftmost prefix", "column order"]
+setup = """
+CREATE TABLE bookings (
+  booking_id  integer PRIMARY KEY,
+  room        text NOT NULL,
+  day         integer NOT NULL,
+  guest       text NOT NULL
+);
+INSERT INTO bookings SELECT g, 'room-' || (1 + g % 40), 1 + (g / 40) % 90, 'guest ' || g FROM generate_series(1, 3600) g;
+CREATE INDEX bookings_room_day ON bookings (room, day);
+ANALYZE bookings;
+"""
+sql = """
+SELECT booking_id, guest
+FROM bookings
+WHERE room = 'room-7' AND day = 31;
+"""
+what = "A composite index sorts by several columns: first by the first column, then by the second within each value of the first. It helps queries that filter on its leading columns."
+need = "\"Who booked room 7 on day 31?\" filters two columns. One index on (room, day) answers it in a few page reads."
+analogy = "A phone book sorted by surname, then first name. Finding 'Okafor, Ada' is quick. Finding everyone called 'Ada' isn't: the Adas are scattered across every surname."
+how = ["Entries are sorted by room, then by day within each room.", "`room = … AND day = …` jumps straight to one spot.", "`room = …` alone still works: it reads one contiguous run.", "`day = …` alone can't jump anywhere, because days are scattered across every room."]
+takeaways = ["Put the column you always filter on first.", "Equality columns first, then a range column.", "(a, b) also serves queries on a alone, but not on b alone.", "Two separate indexes are usually weaker than one composite index for combined filters."]
+mistake = "Creating (day, room) when most queries filter by room only. The index then helps almost none of them."
+play = "CREATE INDEX ON orders (customer_id, ordered_at);\nEXPLAIN SELECT * FROM orders WHERE customer_id = 7 ORDER BY ordered_at;"
+play_ds = "shop"
+
+[[concept.variants]]
+label = "room and day"
+say = "Both columns of the index are given, so PostgreSQL goes straight to (room-7, day 31)."
+
+[[concept.variants]]
+label = "room only"
+sql = "SELECT booking_id, guest FROM bookings WHERE room = 'room-7'"
+differs = true
+say = "Only the first column: still a precise jump, then a short run through room-7's entries."
+
+[[concept.variants]]
+label = "day only"
+sql = "SELECT booking_id, guest FROM bookings WHERE day = 31"
+differs = true
+say = "Only the second column: day 31 appears inside every room's section, so the index can't jump to it. PostgreSQL scans the table instead."
+
+[concept.say]
+done = "The same index helps a lot when the query starts from its first column, and not at all when it starts from the second."
+
+[[concept.quiz]]
+q = "With an index on (room, day), which filter can it serve best?"
+opts = ["room = 'room-7' AND day > 20", "day > 20", "guest = 'guest 5'"]
+a = 0
+why = "The index jumps to room-7 and then reads its day range in order. Without room it has no place to start."
+
+[[concept]]
+id = "covering-indexes"
+title = "Covering indexes: answer from the index alone"
+sim = "plans"
+keywords = ["covering index", "include", "index only scan", "visibility map"]
+setup = """
+CREATE TABLE products (
+  product_id  integer PRIMARY KEY,
+  sku         text NOT NULL,
+  name        text NOT NULL,
+  notes       text NOT NULL
+);
+INSERT INTO products SELECT g, 'SKU-' || lpad(((g * 7919) % 3000 + 1)::text, 5, '0'), 'product ' || g, repeat('detail ', 12) FROM generate_series(1, 3000) g;
+"""
+sql = """
+SELECT sku, name
+FROM products
+WHERE sku BETWEEN 'SKU-01000' AND 'SKU-01060';
+"""
+what = "A covering index holds every column a query needs, so PostgreSQL can answer from the index without visiting the table. `INCLUDE` adds columns to the index's leaves without sorting by them."
+need = "An index scan normally reads the index and then a table page for every match. If the index already holds the answer, all those table visits disappear."
+analogy = "A library catalogue card that lists the book's title and shelf. If all you needed was the title, you never walk to the shelf."
+how = ["`CREATE INDEX … (sku) INCLUDE (name)` stores name next to each sku in the leaves.", "The plan becomes an **Index Only Scan**.", "PostgreSQL still checks a small visibility map to know that the rows are visible to everyone.", "VACUUM keeps that map up to date; on a busy table, some table pages may still be read."]
+takeaways = ["Covering = every column the query touches is in the index.", "INCLUDE columns ride along without affecting the sort order.", "Index Only Scan skips the table pages.", "Keep covering indexes for hot queries: every included column makes the index bigger."]
+mistake = "Adding `SELECT *` to a query you made covering. One extra column that isn't in the index sends PostgreSQL back to the table for every row."
+play = "CREATE INDEX ON products (category_id) INCLUDE (name, price);\nVACUUM ANALYZE products;\nEXPLAIN (ANALYZE, BUFFERS) SELECT name, price FROM products WHERE category_id = 3;"
+play_ds = "shop"
+
+[[concept.variants]]
+label = "index on sku"
+pre = "CREATE INDEX products_sku ON products (sku); VACUUM ANALYZE products;"
+pre_say = "We build a plain B-tree index on `sku`. VACUUM then marks the table pages as visible to everyone."
+say = "An index on `sku` finds the 61 rows quickly, but `name` lives only in the table. The rows were added in a shuffled order, so they sit on many different table pages, and PostgreSQL must read each one."
+
+[[concept.variants]]
+label = "sku INCLUDE name"
+pre = "DROP INDEX products_sku; CREATE INDEX products_sku_cov ON products (sku) INCLUDE (name); VACUUM ANALYZE products;"
+pre_say = "We swap it for an index on `sku` that also carries `name` in its leaves (`INCLUDE (name)`)."
+say = "Now the index leaves hold `name` too. PostgreSQL answers with an **Index Only Scan** and never touches the table's pages."
+
+[concept.say]
+done = "Same 61 rows. The covering index skips the table entirely, so it reads only index pages."
+
+[[concept.quiz]]
+q = "The covering index is on (sku) INCLUDE (name). Which query can still be an Index Only Scan?"
+opts = ["SELECT name FROM products WHERE sku = 'SKU-00042'", "SELECT notes FROM products WHERE sku = 'SKU-00042'", "SELECT * FROM products WHERE sku = 'SKU-00042'"]
+a = 0
+why = "Only sku and name are in the index. Asking for notes (or *) needs the table row."
+
+[[concept]]
+id = "index-selectivity"
+title = "Selectivity: when an index is worth it"
+sim = "plans"
+keywords = ["selectivity", "cardinality", "planner", "statistics", "skew", "most common values"]
+setup = """
+CREATE TABLE tasks (
+  task_id   integer PRIMARY KEY,
+  status    text NOT NULL,
+  title     text NOT NULL
+);
+INSERT INTO tasks SELECT g, CASE WHEN g % 100 = 0 THEN 'blocked' WHEN g % 10 = 0 THEN 'open' ELSE 'done' END, 'task ' || g FROM generate_series(1, 4000) g;
+CREATE INDEX tasks_status ON tasks (status);
+ANALYZE tasks;
+"""
+sql = """
+SELECT task_id, title
+FROM tasks
+WHERE status = 'blocked';
+"""
+what = "Selectivity is the share of rows a condition keeps. A very selective condition (1% of rows) makes an index worthwhile; an unselective one (90%) is cheaper as a plain scan, even when an index exists."
+need = "The same index and the same query shape can deserve opposite plans depending on the value. PostgreSQL decides per query using its statistics about how common each value is."
+analogy = "Finding the three people with green hair in a stadium: check the ticket list. Finding everyone without green hair: just let the whole stadium through the gate."
+how = ["ANALYZE records how common each value is.", "For a value, the planner estimates how many rows match.", "Few rows: read the index, then just those table pages.", "Many rows: the index would visit nearly every page anyway, in a jumpier order, so a full scan is cheaper."]
+takeaways = ["An index is not always faster.", "The planner's choice depends on the value, through its statistics.", "Out-of-date statistics lead to bad choices: run ANALYZE after big changes.", "Columns with few distinct values (true/false) rarely benefit from a plain index."]
+mistake = "Forcing an index (or blaming the planner) because 'an index should always be used'. On unselective filters the full scan really is cheaper."
+play = "EXPLAIN SELECT * FROM orders WHERE status = 'delivered';\nEXPLAIN SELECT * FROM orders WHERE status = 'returned';"
+play_ds = "shop"
+
+[[concept.variants]]
+label = "blocked (1%)"
+say = "`blocked` is 1% of tasks. PostgreSQL uses the index and reads only the pages that hold those 40 rows."
+
+[[concept.variants]]
+label = "open (9%)"
+sql = "SELECT task_id, title FROM tasks WHERE status = 'open'"
+differs = true
+say = "`open` is 9%. Matching rows are on most pages, so the index saves less."
+
+[[concept.variants]]
+label = "done (90%)"
+sql = "SELECT task_id, title FROM tasks WHERE status = 'done'"
+differs = true
+say = "`done` is 90% of the table. The index would only add work, so PostgreSQL reads the table straight through."
+
+[concept.say]
+done = "Same query shape, same index, three plans. The planner chose by how many rows it expected each value to match."
+
+[[concept.quiz]]
+q = "Why doesn't PostgreSQL use the index for status = 'done'?"
+opts = ["90% of rows match, so it would read almost every page anyway, plus the index", "The index is broken", "Indexes only work on numbers"]
+a = 0
+why = "Reading the index and then nearly every table page costs more than reading the table once, in order."
+
+[[concept]]
+id = "full-table-scan"
+title = "Full table scan: read every page"
+sim = "scan"
+keywords = ["seq scan", "sequential scan", "full scan", "table scan"]
+setup = """
+CREATE TABLE visits (
+  visit_id    integer PRIMARY KEY,
+  page        text NOT NULL,
+  seconds     integer NOT NULL
+);
+INSERT INTO visits SELECT g, '/page/' || (g % 60), (g * 31) % 300 FROM generate_series(1, 2600) g;
+ANALYZE visits;
+"""
+sql = """
+SELECT visit_id, page
+FROM visits
+WHERE seconds > 290;
+"""
+what = "A full table scan (`Seq Scan`) reads every page of a table from start to end and tests every row. It is the only way to answer a query when no index fits."
+need = "It is simple and, for big shares of a table, the fastest option, because it reads pages in order. It becomes slow when you need a few rows from a large table."
+analogy = "Reading a book from cover to cover to find every mention of a name, because the book has no index at the back."
+how = ["PostgreSQL starts at page 0.", "It reads each page and tests every row on it against WHERE.", "Matching rows are passed on; the rest are dropped.", "It always reads all pages, however few rows match."]
+takeaways = ["Cost grows with the table's size, not with the number of matches.", "It is the right plan when many rows match, or the table is small.", "It is the wrong plan for finding a few rows in a big table: add an index.", "EXPLAIN shows it as `Seq Scan`, with `Rows Removed by Filter`."]
+mistake = "Assuming a Seq Scan in EXPLAIN is always bad. On a small table, or when most rows match, it is the cheapest plan."
+play = "EXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM movements WHERE change < -40;"
+play_ds = "warehouse"
+
+[[concept.quiz]]
+q = "A table has 500 pages and only 3 rows match. How many pages does a Seq Scan read?"
+opts = ["500", "3", "1"]
+a = 0
+why = "A Seq Scan can't know where the 3 rows are, so it reads every page. That is exactly the case where an index pays off."
+
+[[concept]]
+id = "index-scan"
+title = "Index scan: jump to the right pages"
+sim = "scan"
+keywords = ["index scan", "bitmap scan", "index only scan", "random access"]
+setup = """
+CREATE TABLE visits (
+  visit_id    integer PRIMARY KEY,
+  page        text NOT NULL,
+  seconds     integer NOT NULL
+);
+INSERT INTO visits SELECT g, '/page/' || (g % 60), (g * 31) % 300 FROM generate_series(1, 2600) g;
+ANALYZE visits;
+"""
+sql = """
+SELECT *
+FROM visits
+WHERE visit_id BETWEEN 1200 AND 1240;
+"""
+what = "An index scan uses an index to find matching rows, then reads only the table pages that hold them. PostgreSQL has three kinds: Index Scan, Bitmap Heap Scan (collects addresses first, then reads pages in order) and Index Only Scan (never visits the table)."
+need = "Finding 41 visits out of 2,600 shouldn't mean reading the whole table. The index turns the search into a few page reads."
+analogy = "Using the index at the back of a book: look up the word, note the page numbers, and turn straight to those pages."
+how = ["PostgreSQL walks the B-tree to the first matching key.", "It follows the leaf entries in order, collecting row addresses.", "It reads just the table pages those addresses point at.", "A Bitmap Heap Scan sorts the addresses by page first, so each page is read once."]
+takeaways = ["Cost grows with the number of matches, not the table's size.", "Great for few rows; worse than a full scan when matches are spread over most pages.", "Index Scan, Bitmap Heap Scan and Index Only Scan are all index scans.", "EXPLAIN shows which index, and how many pages each step read."]
+mistake = "Expecting an index on a column you wrap in a function (`WHERE lower(email) = …`) to be used. The index holds `email`, not `lower(email)`; index the expression instead."
+play = "EXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM orders WHERE order_id BETWEEN 10 AND 15;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "Why does a Bitmap Heap Scan sort the row addresses before reading the table?"
+opts = ["So each table page is read once, in order", "Because the result must be sorted", "To remove duplicate rows"]
+a = 0
+why = "Several matches can sit on the same page. Sorting by page lets PostgreSQL read each page once, front to back."
+
+[[concept]]
+id = "execution-plans"
+title = "Execution plans: the steps PostgreSQL takes"
+sim = "plans"
+walk = true
+keywords = ["explain", "plan", "query plan", "node", "plan tree"]
+setup = """
+CREATE TABLE teams (team_id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE scores (score_id integer PRIMARY KEY, team_id integer NOT NULL REFERENCES teams, points integer NOT NULL);
+INSERT INTO teams SELECT g, 'team ' || g FROM generate_series(1, 40) g;
+INSERT INTO scores SELECT g, 1 + g % 40, (g * 17) % 100 FROM generate_series(1, 2000) g;
+ANALYZE teams; ANALYZE scores;
+"""
+sql = """
+SELECT t.name, sum(s.points) AS total
+FROM teams t
+JOIN scores s ON s.team_id = t.team_id
+GROUP BY t.name
+ORDER BY total DESC
+LIMIT 3;
+"""
+what = "An execution plan is the tree of steps PostgreSQL chose to run a query. Each node does one job (scan a table, join, group, sort, limit) and passes its rows up to its parent. `EXPLAIN` shows the plan; `EXPLAIN ANALYZE` also runs it and shows what really happened."
+need = "SQL says what you want, not how to get it. When a query is slow, the plan shows where the time and pages go."
+analogy = "A kitchen's order ticket broken into stations: one cook fetches ingredients, one chops, one fries, one plates. Each passes its work up the line."
+how = ["The leaves of the tree read tables.", "Their rows flow upward into joins, then grouping, then sorting.", "The top node hands the final rows to you.", "Each node shows the planner's estimated rows next to the actual rows."]
+takeaways = ["Read a plan from the bottom (leaves) up.", "Each node reports rows, loops, pages and time.", "A big gap between estimated and actual rows often explains a bad plan.", "`EXPLAIN` alone doesn't run the query; `EXPLAIN ANALYZE` does."]
+mistake = "Running `EXPLAIN ANALYZE` on an UPDATE or DELETE outside a transaction. ANALYZE really executes it. Wrap it in BEGIN … ROLLBACK."
+play = "EXPLAIN (ANALYZE, BUFFERS)\nSELECT c.city, count(*) FROM customers c JOIN orders o ON o.customer_id = c.customer_id\nGROUP BY c.city ORDER BY count(*) DESC;"
+play_ds = "shop"
+
+[[concept.variants]]
+label = "as written"
+walk = "The plan runs **bottom up**. This leaf reads the `scores` table: it has no idea what the query will do with the rows, it just hands them up."
+
+[[concept.quiz]]
+q = "In a plan, which node runs first?"
+opts = ["The deepest leaves, which read tables", "The top node", "The Sort node"]
+a = 0
+why = "Rows start at the leaves (scans) and flow up. The top node produces the final result last."
+
+[[concept]]
+id = "query-optimizer"
+title = "The query optimizer: estimates and statistics"
+sim = "plans"
+keywords = ["optimizer", "planner", "cost", "statistics", "analyze", "estimates"]
+setup = """
+CREATE TABLE events (
+  event_id  integer PRIMARY KEY,
+  kind      text NOT NULL,
+  happened  integer NOT NULL
+);
+CREATE INDEX events_kind ON events (kind);
+INSERT INTO events SELECT g, CASE WHEN g % 500 = 0 THEN 'error' ELSE 'click' END, g FROM generate_series(1, 5000) g;
+"""
+sql = """
+SELECT event_id, happened
+FROM events
+WHERE kind = 'error';
+"""
+what = "The optimizer (planner) considers many ways to run a query, estimates the cost of each from statistics about the data, and picks the cheapest. Its choice is only as good as its estimates."
+need = "Join order, index or scan, hash or nested loop: the number of possible plans explodes. The optimizer chooses for you, and knowing what it relies on lets you help it."
+analogy = "A sat-nav choosing a route from what it knows about the traffic. With last year's traffic data it can confidently send you into a jam."
+how = ["ANALYZE samples each table and stores statistics: row counts, common values, how values are spread.", "For each candidate plan, the planner estimates the rows at every step and turns them into a cost.", "It picks the plan with the lowest estimated cost.", "When statistics are missing or stale, estimates go wrong, and so can the plan."]
+takeaways = ["Plans are chosen by estimated cost, not measured speed.", "Statistics come from ANALYZE (autovacuum usually runs it for you).", "Compare 'estimated rows' with 'actual rows' in EXPLAIN ANALYZE to spot bad estimates.", "After loading or changing lots of data, run ANALYZE."]
+mistake = "Bulk-loading a table and querying it straight away. The planner still believes the table is tiny, or has the old mix of values, and may pick a poor plan."
+play = "EXPLAIN SELECT * FROM appointments WHERE status = 'no_show';\nANALYZE appointments;\nEXPLAIN SELECT * FROM appointments WHERE status = 'no_show';"
+play_ds = "clinic"
+
+[[concept.variants]]
+label = "no statistics yet"
+say = "The table was just loaded and never analysed. The planner has to guess how many rows say `error`, and its guess is far from the real 10."
+
+[[concept.variants]]
+label = "after ANALYZE"
+pre = "ANALYZE events;"
+pre_say = "We run **ANALYZE**. PostgreSQL samples the table and writes down how often each value appears."
+say = "ANALYZE counted the values. The planner now knows `error` is rare (10 of 5,000 rows) and its estimate matches reality."
+
+[concept.say]
+done = "Same query, same data, same rows. Only the statistics changed, and with them the planner's estimate and plan."
+
+[[concept.quiz]]
+q = "What does the planner use to estimate how many rows `kind = 'error'` matches?"
+opts = ["Statistics gathered by ANALYZE", "It counts the rows first", "The size of the index"]
+a = 0
+why = "Counting first would cost as much as running the query. The planner relies on the sampled statistics ANALYZE stored."
+
+[[concept]]
+id = "nested-loop-join"
+title = "Nested loop join: compare every pair"
+sim = "joinalg"
+algo = "nested"
+keywords = ["nested loop", "join algorithm", "inner loop", "outer loop"]
+setup = """
+CREATE TABLE riders (rider_id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE trips (trip_id integer PRIMARY KEY, rider_id integer NOT NULL, km integer NOT NULL);
+INSERT INTO riders VALUES (1, 'Asha'), (2, 'Bram'), (3, 'Chen'), (4, 'Dee');
+INSERT INTO trips VALUES (10, 3, 12), (11, 1, 5), (12, 3, 8), (13, 4, 20), (14, 2, 3), (15, 1, 9);
+ANALYZE riders; ANALYZE trips;
+"""
+sql = """
+SELECT r.name, t.km
+FROM trips t
+JOIN riders r ON r.rider_id = t.rider_id;
+"""
+what = "A nested loop join takes each row of one side (the outer) and, for each, runs through the other side (the inner) looking for matches. It's two loops, one inside the other."
+need = "It is the simplest join and the best one when the outer side has few rows and the inner side can be searched quickly, especially with an index on the join column."
+analogy = "Checking a short guest list against a club's members: for each guest, read down the member list looking for them."
+how = ["Read one outer row.", "Run through the inner side and compare each row's key.", "Every match becomes a joined row.", "Move to the next outer row and repeat; comparisons = outer rows × inner rows (unless an index shortens the inner search)."]
+takeaways = ["Cost grows with outer × inner, so it suits small inputs.", "With an index on the inner join column, each inner search is a quick lookup.", "It is the only algorithm that works for any join condition, not just equality.", "EXPLAIN shows it as `Nested Loop`, with the inner side's `loops` count."]
+mistake = "Letting a nested loop run on two big tables because the planner underestimated the outer side. Stale statistics are the usual cause."
+play = "SET enable_hashjoin = off; SET enable_mergejoin = off;\nEXPLAIN ANALYZE SELECT * FROM doctors d JOIN appointments a ON a.doctor_id = d.doctor_id;\nRESET ALL;"
+play_ds = "clinic"
+
+[[concept.quiz]]
+q = "Outer side 6 rows, inner side 4 rows, no index. How many key comparisons?"
+opts = ["24", "10", "6"]
+a = 0
+why = "Each of the 6 outer rows is compared with all 4 inner rows: 6 × 4 = 24."
+
+[[concept]]
+id = "hash-join"
+title = "Hash join: build a lookup table, then probe it"
+sim = "joinalg"
+algo = "hash"
+keywords = ["hash join", "hash table", "build", "probe", "buckets"]
+setup = """
+CREATE TABLE riders (rider_id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE trips (trip_id integer PRIMARY KEY, rider_id integer NOT NULL, km integer NOT NULL);
+INSERT INTO riders VALUES (1, 'Asha'), (2, 'Bram'), (3, 'Chen'), (4, 'Dee'), (5, 'Eli'), (6, 'Fern');
+INSERT INTO trips VALUES (10, 3, 12), (11, 1, 5), (12, 3, 8), (13, 4, 20), (14, 2, 3), (15, 1, 9), (16, 6, 14), (17, 9, 2);
+ANALYZE riders; ANALYZE trips;
+"""
+sql = """
+SELECT r.name, t.km
+FROM trips t
+JOIN riders r ON r.rider_id = t.rider_id;
+"""
+what = "A hash join reads the smaller side once and builds a hash table from it, keyed on the join column. Then it reads the other side and, for each row, looks only in the one bucket where a match could be."
+need = "For big joins on equality it is usually the fastest algorithm: each side is read once, and each lookup checks only a few rows instead of the whole other table."
+analogy = "Sorting a pile of letters into pigeonholes by surname initial, then handing out parcels: for a parcel to 'Okafor' you look only in the O hole."
+how = ["**Build**: read the inner (smaller) side and put each row in a bucket by hashing its key.", "**Probe**: read the outer side; hash each row's key to find its bucket.", "Compare only with the rows in that bucket.", "Equal keys always hash to the same bucket, so no match is missed."]
+takeaways = ["Works only for equality joins.", "Each side is read once: cost grows with inner + outer, not inner × outer.", "The hash table must fit in `work_mem`, or it spills to disk in batches.", "EXPLAIN shows `Hash Join` above a `Hash` node, with its bucket count."]
+mistake = "Expecting a hash join for `ON a.x < b.y`. Hashing only helps with equality; other conditions need a nested loop."
+play = "EXPLAIN (ANALYZE, BUFFERS)\nSELECT p.name, sum(i.quantity) FROM order_items i JOIN products p ON p.product_id = i.product_id\nGROUP BY p.name;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "Why can a hash join skip most comparisons?"
+opts = ["A row can only match rows in its own bucket", "It sorts both sides first", "It uses the primary key index"]
+a = 0
+why = "Equal keys produce equal hashes, so they land in the same bucket. Rows in other buckets can't match and are never looked at."
+
+[[concept]]
+id = "merge-join"
+title = "Merge join: zip two sorted lists"
+sim = "joinalg"
+algo = "merge"
+keywords = ["merge join", "sort merge", "sorted input", "zip"]
+setup = """
+CREATE TABLE riders (rider_id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE trips (trip_id integer PRIMARY KEY, rider_id integer NOT NULL, km integer NOT NULL);
+INSERT INTO riders VALUES (1, 'Asha'), (2, 'Bram'), (3, 'Chen'), (4, 'Dee'), (5, 'Eli');
+INSERT INTO trips VALUES (10, 3, 12), (11, 1, 5), (12, 3, 8), (13, 5, 20), (14, 1, 3), (15, 6, 9);
+ANALYZE riders; ANALYZE trips;
+"""
+sql = """
+SELECT r.name, t.km
+FROM riders r
+JOIN trips t ON t.rider_id = r.rider_id;
+"""
+what = "A merge join needs both inputs sorted on the join key. It walks down both lists at once with two pointers, always moving the one with the smaller key, and pairs rows when the keys are equal."
+need = "When both sides are already in order (from an index or an earlier sort), a merge join reads each side once and makes very few comparisons."
+analogy = "Two queues of people sorted by ticket number meeting at a door: whoever has the lower number steps forward; when two numbers match, they go in together."
+how = ["Sort both sides by the join key (or read them in order from an index).", "Compare the two current rows.", "If one key is smaller, move that side's pointer down.", "If the keys are equal, pair the rows, then move on."]
+takeaways = ["Needs equality and sorted input.", "Each side is read once after sorting.", "Excellent when indexes already provide the order, or for very large joins.", "EXPLAIN shows `Merge Join`, often above `Sort` nodes."]
+mistake = "Forgetting that the sort itself costs something. If neither side is already in order, sorting both may cost more than a hash join."
+play = "SET enable_hashjoin = off; SET enable_nestloop = off;\nEXPLAIN ANALYZE SELECT * FROM employees e JOIN departments d ON d.dept_id = e.dept_id;\nRESET ALL;"
+play_ds = "staff"
+
+[[concept.quiz]]
+q = "In a merge join, the left key is 4 and the right key is 6. What happens next?"
+opts = ["The left pointer moves down", "The right pointer moves down", "Both rows are joined"]
+a = 0
+why = "4 is smaller, and the right side only gets bigger from here, so nothing on the right can match 4. The left side moves on."
+
+[[concept]]
+id = "explain-analyze"
+title = "EXPLAIN ANALYZE: estimates against reality"
+sim = "plans"
+walk = true
+keywords = ["explain analyze", "buffers", "actual rows", "estimated rows", "timing"]
+setup = """
+CREATE TABLE parcels (
+  parcel_id  integer PRIMARY KEY,
+  depot      text NOT NULL,
+  weight_g   integer NOT NULL
+);
+INSERT INTO parcels SELECT g, 'depot-' || (1 + g % 8), 100 + (g * 53) % 4900 FROM generate_series(1, 3200) g;
+ANALYZE parcels;
+"""
+sql = """
+SELECT depot, count(*) AS heavy
+FROM parcels
+WHERE weight_g > 4500
+GROUP BY depot
+ORDER BY heavy DESC;
+"""
+what = "`EXPLAIN ANALYZE` runs the query and reports, for every plan node, the rows it really produced, how many times it ran, and how long it took. With `BUFFERS` it also reports the pages each node touched."
+need = "`EXPLAIN` alone shows the planner's guesses. ANALYZE shows the truth, and the gap between the two is where most slow queries are explained."
+analogy = "A recipe's 'serves 4, 30 minutes' against actually cooking it with a stopwatch and counting the plates."
+how = ["Each node shows estimated rows (from statistics) and actual rows (counted while running).", "`loops` says how many times a node ran; actual rows are per loop.", "`Buffers: shared hit/read` counts pages found in memory or read from disk.", "Times are cumulative: a parent's time includes its children's."]
+takeaways = ["Look first for nodes where estimated and actual rows differ hugely.", "Pages read (buffers) is a steadier measure than milliseconds.", "ANALYZE executes the query, including writes.", "Run it more than once: the first run may read from disk, later ones from memory."]
+mistake = "Comparing two queries by milliseconds from a single run. Times wobble; pages read and actual rows don't."
+play = "EXPLAIN (ANALYZE, BUFFERS)\nSELECT kind, count(*) FROM accounts GROUP BY kind;"
+play_ds = "bank"
+
+[[concept.variants]]
+label = "as written"
+walk = "The leaf reads `parcels`. Compare its **estimated** rows with the **actual** rows it produced: here the statistics were good, so they are close."
+
+[[concept.quiz]]
+q = "A node shows 'rows 5 (estimated 5000)'. What does that suggest?"
+opts = ["The statistics are wrong, and the plan may be built on a bad guess", "The query returned too few rows", "Nothing: estimates are always rough"]
+a = 0
+why = "A thousandfold miss can push the planner to the wrong join or scan. Running ANALYZE, or improving statistics, is the usual fix."
+
+[[concept]]
+id = "query-performance"
+title = "Query performance: find the slow part, fix it"
+sim = "plans"
+keywords = ["performance", "slow query", "tuning", "expression index", "sargable"]
+setup = """
+CREATE TABLE accounts (
+  account_id  integer PRIMARY KEY,
+  email       text NOT NULL,
+  plan        text NOT NULL
+);
+INSERT INTO accounts SELECT g, CASE WHEN g % 2 = 0 THEN 'User' ELSE 'user' END || g || '@Mail.test', CASE WHEN g % 5 = 0 THEN 'pro' ELSE 'free' END FROM generate_series(1, 4000) g;
+CREATE INDEX accounts_email ON accounts (email);
+ANALYZE accounts;
+"""
+sql = """
+SELECT account_id, plan
+FROM accounts
+WHERE lower(email) = 'user1234@mail.test';
+"""
+what = "Making a query fast means finding where its work goes (with EXPLAIN ANALYZE) and removing it: usually by letting an index do the searching, reading fewer rows, or asking a narrower question."
+need = "Here an index on `email` exists, yet the query reads the whole table. Wrapping the column in `lower()` hides it from the index."
+analogy = "A phone book sorted by surname can't help you find people by their surname spelled backwards, even though the surnames are all there."
+how = ["Run EXPLAIN (ANALYZE, BUFFERS) and find the node that reads the most pages or rows.", "Ask why: here, `lower(email)` doesn't match the index on `email`.", "Fix the cause: an index on the expression `lower(email)`.", "Measure again, and check the answer didn't change."]
+takeaways = ["Measure first; never guess.", "A function on a column blocks a plain index on it: index the expression or rewrite the test.", "Select only the rows and columns you need.", "Each fix is a trade-off: an extra index costs space and write time."]
+mistake = "Adding indexes until a query is fast without checking which one the plan actually uses. Unused indexes still slow every write."
+play = "EXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM customers WHERE lower(email) LIKE 'a%';"
+play_ds = "shop"
+
+[[concept.variants]]
+label = "index on email"
+say = "There is an index on `email`, but the query tests `lower(email)`. The index can't answer that, so PostgreSQL reads all 4,000 rows."
+
+[[concept.variants]]
+label = "index on lower(email)"
+pre = "CREATE INDEX accounts_email_lower ON accounts (lower(email)); ANALYZE accounts;"
+pre_say = "We build an index on the expression `lower(email)`, the exact thing the query tests."
+say = "An index on the expression `lower(email)` matches the query exactly. PostgreSQL now reads a few pages."
+
+[concept.say]
+done = "Same row, far fewer pages. The fix wasn't 'add an index': one already existed. It was making the index match what the query actually asks."
+
+[[concept.quiz]]
+q = "With only an index on `email`, which test can use it?"
+opts = ["email = 'User1234@Mail.test'", "lower(email) = 'user1234@mail.test'", "email LIKE '%@Mail.test'"]
+a = 0
+why = "The index holds email exactly as stored, sorted. A function on the column or a leading wildcard means the stored order can't be used."
