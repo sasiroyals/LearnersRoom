@@ -111,7 +111,7 @@ What the automatic checks mean (all run by `tests/e2e/check_sql.cjs` in Chromium
 
 ## Practice problems
 
-70 written (target 100: 30 Easy, 40 Medium, 30 Hard).
+100 written (target 100: 30 Easy, 40 Medium, 30 Hard).
 
 | Id | Title | Level | Dataset | Solutions checked | Review |
 | --- | --- | --- | --- | --- | --- |
@@ -185,6 +185,36 @@ What the automatic checks mean (all run by `tests/e2e/check_sql.cjs` in Chromium
 | `m38-most-liked-post` | Most liked posts | medium | social | 1 | pending |
 | `m39-weekend-tags` | Weekend posters | medium | social | 1 | pending |
 | `m40-delete-old-likes` | Unlike your own replies | medium | social | 1 | pending |
+| `h01-category-paths` | Category breadcrumbs | hard | shop | 1 | pending |
+| `h02-category-revenue-rollup` | Revenue including subcategories | hard | shop | 1 | pending |
+| `h03-running-revenue` | Running revenue | hard | shop | 1 | pending |
+| `h04-days-between-orders` | Gaps between a customer's orders | hard | shop | 1 | pending |
+| `h05-first-order-cohort` | Customers by first-order month | hard | shop | 1 | pending |
+| `h06-pivot-status` | Orders by status, one row per month | hard | shop | 1 | pending |
+| `h07-upsert-stock` | Restock with an upsert | hard | shop | 1 | pending |
+| `h08-balance-history` | Statement with running balance | hard | bank | 1 | pending |
+| `h09-largest-per-client` | Each client's biggest payment | hard | bank | 1 | pending |
+| `h10-quiet-months` | Months with no transfers | hard | bank | 1 | pending |
+| `h11-streaks` | Longest run of deposits | hard | bank | 1 | pending |
+| `h12-move-money` | Transfer with a record | hard | bank | 1 | pending |
+| `h13-org-depth` | Levels below the CEO | hard | staff | 1 | pending |
+| `h14-team-salary` | Cost of each manager's whole team | hard | staff | 1 | pending |
+| `h15-salary-growth` | Biggest raise | hard | staff | 1 | pending |
+| `h16-all-dept-projects` | On every project of their department | hard | staff | 1 | pending |
+| `h17-median-salary` | Median salary per department | hard | staff | 1 | pending |
+| `h18-project-overlap` | Overlapping projects | hard | staff | 1 | pending |
+| `h19-doctor-utilisation` | Busiest day for each doctor | hard | clinic | 1 | pending |
+| `h20-allergy-conflict` | Prescriptions to double-check | hard | clinic | 1 | pending |
+| `h21-return-within-week` | Back within a week | hard | clinic | 1 | pending |
+| `h22-longest-break` | Each doctor's longest break | hard | clinic | 1 | pending |
+| `h23-stock-from-movements` | Rebuild a stock level | hard | warehouse | 1 | pending |
+| `h24-busiest-hour` | Peak picking hour | hard | warehouse | 1 | pending |
+| `h25-supplier-share` | Each supplier's share per warehouse | hard | warehouse | 1 | pending |
+| `h26-transfer-stock` | Move stock between warehouses | hard | warehouse | 1 | pending |
+| `h27-reply-threads` | Longest conversation | hard | social | 1 | pending |
+| `h28-friends-of-friends` | People you may know | hard | social | 1 | pending |
+| `h29-like-velocity` | Liked within the hour | hard | social | 1 | pending |
+| `h30-daily-active` | Active days in a row | hard | social | 1 | pending |
 
 ## Interview questions
 

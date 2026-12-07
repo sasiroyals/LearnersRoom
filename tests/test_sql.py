@@ -112,3 +112,8 @@ def test_problem_shape(p):
 def test_every_dataset_has_a_tweak():
     for d in DATASETS:
         assert d.get("tweak", "").strip(), f"{d['id']} has no tweak (the changed copy problems are judged on)"
+
+
+def test_problem_levels_match_the_brief():
+    n = {lv: sum(p["level"] == lv for p in PROBLEMS) for lv in ("easy", "medium", "hard")}
+    assert n == {"easy": 30, "medium": 40, "hard": 30}, n

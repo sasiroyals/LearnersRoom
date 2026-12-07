@@ -49,7 +49,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   }, only);
   let same = [];
   for (const r of res) {
-    ok(r.j.ok && r.j.runs.every(x => x.rows > 0), `${r.id}: the reference solution passes on both copies (${r.j.runs.map(x => x.rows + ' rows').join(', ')})${r.j.ok ? '' : ' — ' + (r.j.why || r.j.runs.map(x => x.why).join(' '))}`);
+    ok(r.j.ok && (r.j.runs || []).every(x => x.rows > 0), `${r.id}: the reference solution passes on both copies (${(r.j.runs || []).map(x => x.rows + ' rows').join(', ')})${r.j.ok ? '' : ' — ' + (r.j.why || (r.j.runs || []).map(x => x.why).join(' '))}`);
     ok(!r.w.ok, `${r.id}: a wrong answer (SELECT 1) is rejected`);
     if (!r.d) same.push(r.id);
   }

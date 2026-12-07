@@ -1,0 +1,743 @@
+# Hard practice problems (30). Recursive queries, window functions over ordered data, gaps and islands, relational
+# division, pivots, and data changes that must be exactly right.
+
+[[problem]]
+id = "h01-category-paths"
+level = "hard"
+title = "Category breadcrumbs"
+dataset = "shop"
+tables = ["categories"]
+topics = ["recursive-cte"]
+prompt = "Categories nest: `parent_id` points to the parent. Show every category's id and its full path from the top, with names joined by ` > ` (for example `Home > Kitchen`). Order by path."
+ordered = true
+solution = """
+WITH RECURSIVE tree AS (
+  SELECT category_id, name::text AS path
+  FROM categories
+  WHERE parent_id IS NULL
+  UNION ALL
+  SELECT c.category_id, t.path || ' > ' || c.name
+  FROM categories c
+  JOIN tree t ON t.category_id = c.parent_id
+)
+SELECT category_id, path
+FROM tree
+ORDER BY path;
+"""
+hints = ["Start from the top-level categories (no parent).", "The recursive part joins children to the rows found so far and extends the path."]
+explain = "A recursive CTE starts with the roots, then repeatedly adds the children of what it has found, building the path as it goes. It stops when no new children appear."
+tweak = "INSERT INTO categories VALUES (11, 'Cookware', 2), (12, 'Cast iron', 11);"
+
+[[problem]]
+id = "h02-category-revenue-rollup"
+level = "hard"
+title = "Revenue including subcategories"
+dataset = "shop"
+tables = ["categories", "products", "order_items", "orders"]
+topics = ["recursive-cte", "group-by"]
+prompt = "Revenue (quantity × unit price over delivered orders) belongs to a product's category and to every category above it. For each top-level category (no parent), show its name and the revenue of everything under it. Highest first, then by name; include top-level categories that earned 0."
+ordered = true
+solution = """
+WITH RECURSIVE under AS (
+  SELECT category_id AS top_id, category_id
+  FROM categories
+  WHERE parent_id IS NULL
+  UNION ALL
+  SELECT u.top_id, c.category_id
+  FROM categories c
+  JOIN under u ON c.parent_id = u.category_id
+), sales AS (
+  SELECT p.category_id, sum(oi.quantity * oi.unit_price) AS revenue
+  FROM order_items oi
+  JOIN orders o ON o.order_id = oi.order_id AND o.status = 'delivered'
+  JOIN products p ON p.product_id = oi.product_id
+  GROUP BY p.category_id
+)
+SELECT t.name, coalesce(sum(s.revenue), 0) AS revenue
+FROM under u
+JOIN categories t ON t.category_id = u.top_id
+LEFT JOIN sales s ON s.category_id = u.category_id
+GROUP BY t.category_id, t.name
+ORDER BY revenue DESC, t.name;
+"""
+hints = ["First map every category to its top-level ancestor with a recursive CTE.", "Then add revenue per category and roll it up through that map."]
+explain = "The recursive CTE pairs each top category with itself and all its descendants. Joining sales by category and grouping by the top category sums the whole subtree."
+
+[[problem]]
+id = "h03-running-revenue"
+level = "hard"
+title = "Running revenue"
+dataset = "shop"
+tables = ["orders", "order_items"]
+topics = ["running-totals", "window-functions"]
+prompt = "For every delivered order, show the order id, the date it was placed, its total, and the running total of delivered revenue up to and including that order (in order of `ordered_at`, then order id)."
+ordered = true
+solution = """
+WITH totals AS (
+  SELECT o.order_id, o.ordered_at, sum(oi.quantity * oi.unit_price) AS total
+  FROM orders o
+  JOIN order_items oi ON oi.order_id = o.order_id
+  WHERE o.status = 'delivered'
+  GROUP BY o.order_id, o.ordered_at
+)
+SELECT order_id, ordered_at::date AS placed, total,
+       sum(total) OVER (ORDER BY ordered_at, order_id) AS running
+FROM totals
+ORDER BY ordered_at, order_id;
+"""
+hints = ["Compute each order's total first.", "`sum(total) OVER (ORDER BY …)` adds up everything up to the current row."]
+explain = "With an ORDER BY inside OVER, `sum` becomes a running sum: each row sees the rows before it in that order. Including order_id breaks ties so the order is fixed."
+
+[[problem]]
+id = "h04-days-between-orders"
+level = "hard"
+title = "Gaps between a customer's orders"
+dataset = "shop"
+tables = ["orders", "customers"]
+topics = ["lead-lag", "window-functions"]
+prompt = "For each customer, find the longest gap in whole days between two of their consecutive orders (by `ordered_at`). Show the full name and the gap. Longest first, then by name; skip customers with fewer than two orders."
+ordered = true
+solution = """
+WITH gaps AS (
+  SELECT customer_id,
+         ordered_at::date - lag(ordered_at::date) OVER (PARTITION BY customer_id ORDER BY ordered_at) AS gap
+  FROM orders
+)
+SELECT c.full_name, max(g.gap) AS longest_gap
+FROM gaps g
+JOIN customers c ON c.customer_id = g.customer_id
+WHERE g.gap IS NOT NULL
+GROUP BY c.customer_id, c.full_name
+ORDER BY longest_gap DESC, c.full_name;
+"""
+hints = ["`lag(x) OVER (PARTITION BY customer ORDER BY time)` gives the previous order's value.", "Subtracting two dates gives a number of days."]
+explain = "lag looks one row back inside each customer's ordered orders. The first order has no previous one, so its gap is NULL and is dropped."
+
+[[problem]]
+id = "h05-first-order-cohort"
+level = "hard"
+title = "Customers by first-order month"
+dataset = "shop"
+tables = ["orders"]
+topics = ["cte", "group-by"]
+prompt = "Group customers by the month of their first order (any status). For each month, show the month (first day, as a date), how many customers started then, and how many of those ever placed a second order. In month order."
+ordered = true
+solution = """
+WITH firsts AS (
+  SELECT customer_id, min(ordered_at) AS first_at, count(*) AS n
+  FROM orders
+  GROUP BY customer_id
+)
+SELECT date_trunc('month', first_at)::date AS cohort,
+       count(*) AS customers,
+       count(*) FILTER (WHERE n >= 2) AS came_back
+FROM firsts
+GROUP BY cohort
+ORDER BY cohort;
+"""
+hints = ["One row per customer: first order time and number of orders.", "Then group those rows by month."]
+explain = "Two levels of grouping: first per customer, then per cohort month. FILTER counts the returning customers inside each cohort."
+
+[[problem]]
+id = "h06-pivot-status"
+level = "hard"
+title = "Orders by status, one row per month"
+dataset = "shop"
+tables = ["orders"]
+topics = ["aggregates", "case"]
+prompt = "Make a table with one row per month of 2025 that has orders: the month (first day, as a date), then the number of delivered, cancelled and returned orders as three columns named `delivered`, `cancelled`, `returned`. In month order."
+ordered = true
+solution = """
+SELECT date_trunc('month', ordered_at)::date AS month,
+       count(*) FILTER (WHERE status = 'delivered') AS delivered,
+       count(*) FILTER (WHERE status = 'cancelled') AS cancelled,
+       count(*) FILTER (WHERE status = 'returned') AS returned
+FROM orders
+WHERE ordered_at >= '2025-01-01' AND ordered_at < '2026-01-01'
+GROUP BY month
+ORDER BY month;
+"""
+hints = ["One aggregate per output column, each counting a different status.", "`count(*) FILTER (WHERE …)` or `sum(CASE …)`."]
+explain = "A pivot turns values of one column into columns. In SQL that's one filtered aggregate per new column."
+
+[[problem]]
+id = "h07-upsert-stock"
+level = "hard"
+title = "Restock with an upsert"
+dataset = "shop"
+tables = ["products"]
+topics = ["insert", "unique-constraints"]
+prompt = "A delivery arrives: 20 more of product 4, 15 more of product 12, and a brand-new product 30 called `Enamel mug` in category 2 at price 13.50 with 40 in stock. Apply it in one statement that inserts new products and adds to the stock of existing ones."
+check = "SELECT product_id, name, stock FROM products ORDER BY product_id;"
+solution = """
+INSERT INTO products (product_id, name, category_id, price, stock)
+VALUES (4, 'Ceramic pour-over', 2, 24.00, 20),
+       (12, 'Pruning shears', 6, 23.40, 15),
+       (30, 'Enamel mug', 2, 13.50, 40)
+ON CONFLICT (product_id) DO UPDATE
+SET stock = products.stock + EXCLUDED.stock;
+"""
+hints = ["`INSERT … ON CONFLICT (key) DO UPDATE SET …`.", "`EXCLUDED` is the row you tried to insert; `products.stock` is the one already there."]
+explain = "ON CONFLICT turns a duplicate key into an UPDATE of the existing row. Adding `EXCLUDED.stock` to the current stock applies the delivery to both new and existing products in one go."
+
+[[problem]]
+id = "h08-balance-history"
+level = "hard"
+title = "Statement with running balance"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["running-totals", "union"]
+prompt = "Account 101's statement: every transfer in or out of it, in time order (then transfer id). Show the transfer id, `made_at`, the signed amount (positive in, negative out) and the running sum of those amounts."
+ordered = true
+solution = """
+WITH moves AS (
+  SELECT transfer_id, made_at, amount AS signed FROM transfers WHERE to_account = 101
+  UNION ALL
+  SELECT transfer_id, made_at, -amount FROM transfers WHERE from_account = 101
+)
+SELECT transfer_id, made_at, signed,
+       sum(signed) OVER (ORDER BY made_at, transfer_id) AS running
+FROM moves
+ORDER BY made_at, transfer_id;
+"""
+hints = ["One row per movement, with its sign.", "Running sum with `sum(...) OVER (ORDER BY made_at, transfer_id)`."]
+explain = "Signing the amounts makes the balance a plain running sum. The same ORDER BY inside and outside the window keeps them consistent."
+
+[[problem]]
+id = "h09-largest-per-client"
+level = "hard"
+title = "Each client's biggest payment"
+dataset = "bank"
+tables = ["clients", "accounts", "transfers"]
+topics = ["row-number", "window-functions"]
+prompt = "For each client who has sent money, show their full name, the transfer id and amount of the largest transfer sent from any of their accounts. If two tie, take the earlier transfer (lower id). Order by name."
+ordered = true
+solution = """
+SELECT full_name, transfer_id, amount
+FROM (
+  SELECT c.full_name, t.transfer_id, t.amount,
+         row_number() OVER (PARTITION BY c.client_id ORDER BY t.amount DESC, t.transfer_id) AS n
+  FROM transfers t
+  JOIN accounts a ON a.account_id = t.from_account
+  JOIN clients c ON c.client_id = a.client_id
+) ranked
+WHERE n = 1
+ORDER BY full_name;
+"""
+hints = ["`row_number()` per client, ordered by amount descending.", "Keep number 1."]
+explain = "row_number numbers every client's transfers from largest down, with transfer_id breaking ties. Exactly one row per client gets 1."
+
+[[problem]]
+id = "h10-quiet-months"
+level = "hard"
+title = "Months with no transfers"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["left-join", "cte"]
+prompt = "Between the month of the first transfer and the month of the last one, which calendar months had no transfer touching account 103 (on either side)? Show each such month as its first day (a date), in order."
+ordered = true
+solution = """
+WITH bounds AS (
+  SELECT date_trunc('month', min(made_at)) AS lo, date_trunc('month', max(made_at)) AS hi FROM transfers
+), months AS (
+  SELECT generate_series(lo, hi, interval '1 month') AS m FROM bounds
+), busy AS (
+  SELECT DISTINCT date_trunc('month', made_at) AS m
+  FROM transfers
+  WHERE from_account = 103 OR to_account = 103
+)
+SELECT m::date AS month
+FROM months
+WHERE m NOT IN (SELECT m FROM busy)
+ORDER BY month;
+"""
+hints = ["`generate_series(start, end, interval '1 month')` makes every month in between.", "Then remove the months where account 103 had activity."]
+explain = "To find what's missing you first need the full list of what could be there. generate_series builds it; an anti-join removes the busy months."
+
+[[problem]]
+id = "h11-streaks"
+level = "hard"
+title = "Longest run of deposits"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["row-number", "window-functions"]
+prompt = "Look at account 101's transfers in time order (then id). A run is a stretch of consecutive transfers going the same way (all into 101, or all out of it). Show the direction (`in` or `out`) and the length of the longest run in each direction."
+solution = """
+WITH moves AS (
+  SELECT transfer_id, made_at, CASE WHEN to_account = 101 THEN 'in' ELSE 'out' END AS dir
+  FROM transfers
+  WHERE to_account = 101 OR from_account = 101
+), numbered AS (
+  SELECT dir,
+         row_number() OVER (ORDER BY made_at, transfer_id)
+       - row_number() OVER (PARTITION BY dir ORDER BY made_at, transfer_id) AS island
+  FROM moves
+), runs AS (
+  SELECT dir, island, count(*) AS len FROM numbered GROUP BY dir, island
+)
+SELECT dir, max(len) AS longest
+FROM runs
+GROUP BY dir;
+"""
+hints = ["Gaps and islands: number all rows, and number rows within each direction.", "The difference between the two numbers stays the same along a run."]
+explain = "Within a run of the same direction both counters go up together, so their difference is constant; it changes when the run breaks. Grouping by (direction, difference) gives one group per run."
+
+[[problem]]
+id = "h12-move-money"
+level = "hard"
+title = "Transfer with a record"
+dataset = "bank"
+tables = ["accounts", "transfers"]
+topics = ["transactions", "cte"]
+prompt = "Move 250.00 from account 106 to account 103 at `2025-12-01 10:00` with memo `rent`: take it from 106's balance, add it to 103's, and record the transfer with the next transfer id. Do it in a single statement."
+check = "SELECT (SELECT json_agg(json_build_array(account_id, balance) ORDER BY account_id) FROM accounts) AS balances, (SELECT json_agg(json_build_array(transfer_id, from_account, to_account, amount, made_at, memo) ORDER BY transfer_id) FROM transfers) AS transfers;"
+solution = """
+WITH debit AS (
+  UPDATE accounts SET balance = balance - 250.00 WHERE account_id = 106 RETURNING account_id
+), credit AS (
+  UPDATE accounts SET balance = balance + 250.00 WHERE account_id = 103 RETURNING account_id
+)
+INSERT INTO transfers (transfer_id, from_account, to_account, amount, made_at, memo)
+SELECT max(transfer_id) + 1, 106, 103, 250.00, '2025-12-01 10:00', 'rent'
+FROM transfers;
+"""
+hints = ["Data-changing statements can live inside WITH (`WITH x AS (UPDATE … RETURNING …)`).", "All parts of one statement succeed or fail together."]
+explain = "A statement with UPDATEs inside WITH runs as one unit: both balance changes and the new transfer happen together. (Running three statements inside BEGIN … COMMIT is just as correct.)"
+
+[[problem]]
+id = "h13-org-depth"
+level = "hard"
+title = "Levels below the CEO"
+dataset = "staff"
+tables = ["employees"]
+topics = ["recursive-cte"]
+prompt = "The CEO has no manager and is level 0; people reporting to the CEO are level 1, and so on. Show each level and how many people are on it, in level order."
+ordered = true
+solution = """
+WITH RECURSIVE chain AS (
+  SELECT emp_id, 0 AS lvl FROM employees WHERE manager_id IS NULL
+  UNION ALL
+  SELECT e.emp_id, c.lvl + 1
+  FROM employees e
+  JOIN chain c ON e.manager_id = c.emp_id
+)
+SELECT lvl AS level, count(*) AS people
+FROM chain
+GROUP BY lvl
+ORDER BY lvl;
+"""
+hints = ["Start at the person with no manager.", "Each step adds the direct reports of the last level, with level + 1."]
+explain = "The recursion walks down the reporting tree one level at a time; carrying a counter in the CTE gives each person's depth."
+
+[[problem]]
+id = "h14-team-salary"
+level = "hard"
+title = "Cost of each manager's whole team"
+dataset = "staff"
+tables = ["employees"]
+topics = ["recursive-cte", "group-by"]
+prompt = "For every manager, add up the salaries of everyone below them, directly or indirectly (not their own). Show the manager's full name, the number of people below them and that total. Largest total first, then by name."
+ordered = true
+solution = """
+WITH RECURSIVE below AS (
+  SELECT manager_id AS boss, emp_id FROM employees WHERE manager_id IS NOT NULL
+  UNION ALL
+  SELECT b.boss, e.emp_id
+  FROM employees e
+  JOIN below b ON e.manager_id = b.emp_id
+)
+SELECT m.full_name, count(*) AS people, sum(e.salary) AS total
+FROM below b
+JOIN employees m ON m.emp_id = b.boss
+JOIN employees e ON e.emp_id = b.emp_id
+GROUP BY m.emp_id, m.full_name
+ORDER BY total DESC, m.full_name;
+"""
+hints = ["Build (boss, person below) pairs: direct pairs first, then extend each down one level.", "Then sum per boss."]
+explain = "Every pair (manager, report) seeds the recursion; each step pairs the same boss with the next level down. The result lists everyone under every manager, so a GROUP BY adds them up."
+
+[[problem]]
+id = "h15-salary-growth"
+level = "hard"
+title = "Biggest raise"
+dataset = "staff"
+tables = ["salary_history", "employees"]
+topics = ["lead-lag"]
+prompt = "Using salary_history, find the single largest increase between one recorded salary and the next for the same person (in date order). Show the person's full name, the date of the higher salary, and the increase. If several tie, show them all, ordered by name."
+ordered = true
+solution = """
+WITH steps AS (
+  SELECT emp_id, changed_on,
+         salary - lag(salary) OVER (PARTITION BY emp_id ORDER BY changed_on) AS increase
+  FROM salary_history
+)
+SELECT e.full_name, s.changed_on, s.increase
+FROM steps s
+JOIN employees e ON e.emp_id = s.emp_id
+WHERE s.increase = (SELECT max(increase) FROM steps)
+ORDER BY e.full_name, s.changed_on;
+"""
+hints = ["`lag(salary)` per person in date order gives the previous salary.", "Compare each increase to the maximum to keep ties."]
+explain = "lag pairs each salary with the one before it for the same person. The CTE is reused twice: once for the rows, once for the maximum."
+
+[[problem]]
+id = "h16-all-dept-projects"
+level = "hard"
+title = "On every project of their department"
+dataset = "staff"
+tables = ["employees", "projects", "assignments"]
+topics = ["exists-in", "correlated-subqueries"]
+prompt = "List the full name of every employee who is assigned to every project run by their own department (and whose department runs at least one project). Order by name."
+ordered = true
+solution = """
+SELECT e.full_name
+FROM employees e
+WHERE EXISTS (SELECT 1 FROM projects p WHERE p.dept_id = e.dept_id)
+  AND NOT EXISTS (
+    SELECT 1 FROM projects p
+    WHERE p.dept_id = e.dept_id
+      AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.emp_id = e.emp_id AND a.project_id = p.project_id)
+  )
+ORDER BY e.full_name;
+"""
+hints = ["'Every project' = there is no project they're missing.", "That's a NOT EXISTS inside a NOT EXISTS (relational division)."]
+explain = "Read it as: there is no project of my department that I'm not on. Double negation is the standard way to say 'for all' in SQL. Counting projects per person and comparing totals works too."
+
+[[problem]]
+id = "h17-median-salary"
+level = "hard"
+title = "Median salary per department"
+dataset = "staff"
+tables = ["employees", "departments"]
+topics = ["aggregates", "group-by"]
+prompt = "For each department with people, show its name and the median salary of its people. Order by name."
+ordered = true
+solution = """
+SELECT d.name, percentile_cont(0.5) WITHIN GROUP (ORDER BY e.salary) AS median_salary
+FROM employees e
+JOIN departments d ON d.dept_id = e.dept_id
+GROUP BY d.dept_id, d.name
+ORDER BY d.name;
+"""
+hints = ["`percentile_cont(0.5) WITHIN GROUP (ORDER BY x)` is the median.", "With an even count it averages the two middle values."]
+explain = "Ordered-set aggregates like percentile_cont need the values sorted, given by WITHIN GROUP. 0.5 is the middle."
+
+[[problem]]
+id = "h18-project-overlap"
+level = "hard"
+title = "Overlapping projects"
+dataset = "staff"
+tables = ["projects"]
+topics = ["self-join", "null-handling"]
+prompt = "Two projects of the same department overlap if their date ranges share at least one day. A project with no end date is still running (treat it as running for ever). List each overlapping pair once, as two project names with the lower project id first. Order by the first name, then the second."
+ordered = true
+solution = """
+SELECT a.name AS first, b.name AS second
+FROM projects a
+JOIN projects b ON b.dept_id = a.dept_id AND b.project_id > a.project_id
+WHERE a.starts_on <= coalesce(b.ends_on, 'infinity'::date)
+  AND b.starts_on <= coalesce(a.ends_on, 'infinity'::date)
+ORDER BY first, second;
+"""
+hints = ["Two ranges overlap when each one starts before the other ends.", "`coalesce(ends_on, 'infinity'::date)` turns 'no end' into a date later than all others."]
+explain = "The overlap test `a.start <= b.end AND b.start <= a.end` covers every case. `b.project_id > a.project_id` lists each pair once."
+tweak = "INSERT INTO projects VALUES (9, 'Search tuning', 1, '2025-02-03', '2025-06-27'), (10, 'Pricing page', 2, '2025-03-03', NULL);"
+
+[[problem]]
+id = "h19-doctor-utilisation"
+level = "hard"
+title = "Busiest day for each doctor"
+dataset = "clinic"
+tables = ["appointments", "doctors"]
+topics = ["rank-dense-rank", "group-by"]
+prompt = "For each doctor, find the day with the most booked minutes (all statuses count). Show the doctor's full name, the day and the minutes. If a doctor has several days tied for most, show each. Order by name, then day."
+ordered = true
+solution = """
+WITH per_day AS (
+  SELECT doctor_id, starts_at::date AS day, sum(minutes) AS minutes,
+         rank() OVER (PARTITION BY doctor_id ORDER BY sum(minutes) DESC) AS r
+  FROM appointments
+  GROUP BY doctor_id, starts_at::date
+)
+SELECT d.full_name, p.day, p.minutes
+FROM per_day p
+JOIN doctors d ON d.doctor_id = p.doctor_id
+WHERE p.r = 1
+ORDER BY d.full_name, p.day;
+"""
+hints = ["Group by doctor and day first.", "A window function can rank the grouped rows: `rank() OVER (PARTITION BY doctor_id ORDER BY sum(minutes) DESC)`."]
+explain = "Window functions run after GROUP BY, so they can rank the groups. rank keeps ties."
+
+[[problem]]
+id = "h20-allergy-conflict"
+level = "hard"
+title = "Prescriptions to double-check"
+dataset = "clinic"
+tables = ["patients", "appointments", "prescriptions", "medicines"]
+topics = ["inner-join", "exists-in"]
+prompt = "The pharmacist wants to review prescriptions given to patients who have at least one allergy on file. For each such prescription, show the patient's full name, the medicine name and the appointment's date. Order by patient name, then date, then medicine."
+ordered = true
+solution = """
+SELECT p.full_name, m.name AS medicine, a.starts_at::date AS day
+FROM prescriptions pr
+JOIN appointments a ON a.appt_id = pr.appt_id
+JOIN patients p ON p.patient_id = a.patient_id
+JOIN medicines m ON m.medicine_id = pr.medicine_id
+WHERE cardinality(p.allergies) > 0
+ORDER BY p.full_name, day, medicine;
+"""
+hints = ["prescription → appointment → patient, and prescription → medicine.", "`cardinality(array)` is the number of elements."]
+explain = "Four tables joined in a chain; the array test keeps patients with any allergy."
+
+[[problem]]
+id = "h21-return-within-week"
+level = "hard"
+title = "Back within a week"
+dataset = "clinic"
+tables = ["appointments", "patients"]
+topics = ["lead-lag", "window-functions"]
+prompt = "Find attended appointments that were followed by the same patient's next appointment (any status) within 7 days. Show the patient's full name, the attended appointment's date and the next appointment's date. Order by name, then date."
+ordered = true
+solution = """
+WITH seq AS (
+  SELECT patient_id, status, starts_at,
+         lead(starts_at) OVER (PARTITION BY patient_id ORDER BY starts_at) AS next_at
+  FROM appointments
+)
+SELECT p.full_name, s.starts_at::date AS visit, s.next_at::date AS next_visit
+FROM seq s
+JOIN patients p ON p.patient_id = s.patient_id
+WHERE s.status = 'attended'
+  AND s.next_at <= s.starts_at + interval '7 days'
+ORDER BY p.full_name, visit;
+"""
+hints = ["`lead(starts_at)` gives the patient's next appointment.", "Filter after the window function, in an outer query."]
+explain = "lead must see all the patient's appointments, so the status filter has to come after it, in the outer query. Filtering first would skip cancelled next visits."
+
+[[problem]]
+id = "h22-longest-break"
+level = "hard"
+title = "Each doctor's longest break"
+dataset = "clinic"
+tables = ["appointments", "doctors"]
+topics = ["lead-lag", "window-functions"]
+prompt = "Cancelled appointments don't count. For each doctor, find the longest break between the end of one appointment (start + minutes) and the start of their next one. Show the doctor's full name, when the break starts, and its length in hours rounded to 1 decimal. If a doctor has tied longest breaks, show each. Order by name, then start."
+ordered = true
+solution = """
+WITH visits AS (
+  SELECT doctor_id, starts_at, starts_at + minutes * interval '1 minute' AS ends_at
+  FROM appointments
+  WHERE status <> 'cancelled'
+), breaks AS (
+  SELECT doctor_id, ends_at AS break_from,
+         lead(starts_at) OVER (PARTITION BY doctor_id ORDER BY starts_at) - ends_at AS gap
+  FROM visits
+), ranked AS (
+  SELECT doctor_id, break_from, gap, rank() OVER (PARTITION BY doctor_id ORDER BY gap DESC) AS r
+  FROM breaks
+  WHERE gap IS NOT NULL
+)
+SELECT d.full_name, r.break_from, round(extract(epoch FROM r.gap) / 3600, 1) AS hours
+FROM ranked r
+JOIN doctors d ON d.doctor_id = r.doctor_id
+WHERE r.r = 1
+ORDER BY d.full_name, r.break_from;
+"""
+hints = ["End time = start + minutes × 1 minute.", "`lead(starts_at)` per doctor gives the next start; the break is next start minus this end.", "Rank the breaks per doctor and keep rank 1."]
+explain = "Pairing each appointment's end with the next start (lead) turns a break into a subtraction of two timestamps. `extract(epoch FROM interval)` gives seconds, so / 3600 gives hours."
+tweak = "UPDATE appointments SET status = 'cancelled' WHERE appt_id IN (12, 31, 55);"
+
+[[problem]]
+id = "h23-stock-from-movements"
+level = "hard"
+title = "Rebuild a stock level"
+dataset = "warehouse"
+tables = ["movements"]
+topics = ["running-totals", "window-functions"]
+prompt = "For SKU `ST-530` in warehouse 1, show every movement in time order with its `moved_at`, its change, and the running total of changes so far."
+ordered = true
+solution = """
+SELECT moved_at, change,
+       sum(change) OVER (ORDER BY moved_at, movement_id) AS running
+FROM movements
+WHERE sku = 'ST-530' AND warehouse_id = 1
+ORDER BY moved_at, movement_id;
+"""
+hints = ["A running sum over the movements in time order."]
+explain = "The running sum is the net change since the first movement: the same idea a ledger uses."
+tweak = "INSERT INTO movements SELECT max(movement_id) + 1, 1, 'ST-530', 60, 'received', '2025-05-02 09:30' FROM movements;"
+
+[[problem]]
+id = "h24-busiest-hour"
+level = "hard"
+title = "Peak picking hour"
+dataset = "warehouse"
+tables = ["movements", "warehouses"]
+topics = ["group-by", "rank-dense-rank"]
+prompt = "For each warehouse, which hour of the day (0–23) has the most `picked` movements? Show the warehouse code, the hour and the count. Show every hour that ties for most. Order by code, then hour."
+ordered = true
+solution = """
+WITH per_hour AS (
+  SELECT warehouse_id, extract(hour FROM moved_at)::int AS hour, count(*) AS picks,
+         rank() OVER (PARTITION BY warehouse_id ORDER BY count(*) DESC) AS r
+  FROM movements
+  WHERE reason = 'picked'
+  GROUP BY warehouse_id, hour
+)
+SELECT w.code, p.hour, p.picks
+FROM per_hour p
+JOIN warehouses w ON w.warehouse_id = p.warehouse_id
+WHERE p.r = 1
+ORDER BY w.code, p.hour;
+"""
+hints = ["`extract(hour FROM moved_at)`.", "Rank the grouped rows per warehouse."]
+explain = "Group per warehouse and hour, rank inside each warehouse, keep rank 1 (ties included)."
+
+[[problem]]
+id = "h25-supplier-share"
+level = "hard"
+title = "Each supplier's share per warehouse"
+dataset = "warehouse"
+tables = ["stock", "items", "suppliers", "warehouses"]
+topics = ["window-functions", "group-by"]
+prompt = "For each warehouse and supplier, show the warehouse code, supplier name, units on hand from that supplier, and that as a percentage of the warehouse's total units, rounded to 1 decimal. Order by code, then percentage (highest first), then supplier name."
+ordered = true
+solution = """
+SELECT w.code, su.name, sum(s.on_hand) AS units,
+       round(100.0 * sum(s.on_hand) / sum(sum(s.on_hand)) OVER (PARTITION BY w.warehouse_id), 1) AS pct
+FROM stock s
+JOIN items i ON i.sku = s.sku
+JOIN suppliers su ON su.supplier_id = i.supplier_id
+JOIN warehouses w ON w.warehouse_id = s.warehouse_id
+GROUP BY w.warehouse_id, w.code, su.supplier_id, su.name
+ORDER BY w.code, pct DESC, su.name;
+"""
+hints = ["Group by warehouse and supplier.", "`sum(sum(on_hand)) OVER (PARTITION BY warehouse)` is the warehouse total next to each group."]
+explain = "The inner sum is per group; the window sum adds those group sums across each warehouse."
+
+[[problem]]
+id = "h26-transfer-stock"
+level = "hard"
+title = "Move stock between warehouses"
+dataset = "warehouse"
+tables = ["stock", "movements"]
+topics = ["transactions", "cte"]
+prompt = "Move 10 units of `BP-701` from warehouse 1 to warehouse 3 at `2025-07-01 08:00`: lower warehouse 1's on_hand, raise warehouse 3's (creating its stock row if it doesn't exist), and record two `moved` movements (−10 in warehouse 1, +10 in warehouse 3) with the next two movement ids. One statement."
+check = "SELECT (SELECT json_agg(json_build_array(warehouse_id, sku, on_hand, reserved) ORDER BY warehouse_id, sku) FROM stock WHERE sku = 'BP-701') AS stock, (SELECT json_agg(json_build_array(movement_id, warehouse_id, sku, change, reason, moved_at) ORDER BY movement_id) FROM movements WHERE moved_at = '2025-07-01 08:00') AS moves;"
+solution = """
+WITH out_ AS (
+  UPDATE stock SET on_hand = on_hand - 10 WHERE warehouse_id = 1 AND sku = 'BP-701' RETURNING 1
+), in_ AS (
+  INSERT INTO stock (warehouse_id, sku, on_hand) VALUES (3, 'BP-701', 10)
+  ON CONFLICT (warehouse_id, sku) DO UPDATE SET on_hand = stock.on_hand + 10
+  RETURNING 1
+), next_id AS (
+  SELECT max(movement_id) AS m FROM movements
+)
+INSERT INTO movements (movement_id, warehouse_id, sku, change, reason, moved_at)
+SELECT m + 1, 1, 'BP-701', -10, 'moved', timestamp '2025-07-01 08:00' FROM next_id
+UNION ALL
+SELECT m + 2, 3, 'BP-701', 10, 'moved', timestamp '2025-07-01 08:00' FROM next_id;
+"""
+hints = ["Several data-changing CTEs in one statement.", "For 'create if missing', use `INSERT … ON CONFLICT … DO UPDATE`."]
+explain = "The UPDATE, the upsert and the INSERT all run as one statement, so the move happens completely or not at all."
+
+[[problem]]
+id = "h27-reply-threads"
+level = "hard"
+title = "Longest conversation"
+dataset = "social"
+tables = ["posts"]
+topics = ["recursive-cte"]
+prompt = "A thread starts at a post that isn't a reply; replies (and replies to replies) belong to the same thread. For each thread with at least one reply, show the starting post id and the number of posts in the thread (including the start). Biggest first, then by post id."
+ordered = true
+solution = """
+WITH RECURSIVE thread AS (
+  SELECT post_id AS root, post_id FROM posts WHERE reply_to IS NULL
+  UNION ALL
+  SELECT t.root, p.post_id
+  FROM posts p
+  JOIN thread t ON p.reply_to = t.post_id
+)
+SELECT root AS start_post, count(*) AS posts
+FROM thread
+GROUP BY root
+HAVING count(*) > 1
+ORDER BY posts DESC, root;
+"""
+hints = ["Carry the root id down the recursion.", "Count per root, keep those with more than one post."]
+explain = "Each step finds replies to posts already in a thread and gives them the same root, so grouping by root measures each conversation."
+
+[[problem]]
+id = "h28-friends-of-friends"
+level = "hard"
+title = "People you may know"
+dataset = "social"
+tables = ["follows", "users"]
+topics = ["self-join", "exists-in"]
+prompt = "Suggestions for `@kiteflyer`: users followed by people `@kiteflyer` follows, who `@kiteflyer` doesn't already follow (and who aren't `@kiteflyer`). Show each suggested handle and how many of `@kiteflyer`'s follows follow them. Most first, then by handle."
+ordered = true
+solution = """
+WITH me AS (SELECT user_id FROM users WHERE handle = '@kiteflyer')
+SELECT u.handle, count(*) AS via
+FROM follows f1
+JOIN follows f2 ON f2.follower_id = f1.followee_id
+JOIN users u ON u.user_id = f2.followee_id
+WHERE f1.follower_id = (SELECT user_id FROM me)
+  AND f2.followee_id <> (SELECT user_id FROM me)
+  AND NOT EXISTS (SELECT 1 FROM follows x WHERE x.follower_id = (SELECT user_id FROM me) AND x.followee_id = f2.followee_id)
+GROUP BY u.user_id, u.handle
+ORDER BY via DESC, u.handle;
+"""
+hints = ["Two hops: me → friend, friend → candidate.", "Remove me and the people I already follow."]
+explain = "Joining follows to itself walks two steps along the graph. NOT EXISTS removes existing follows; counting per candidate shows how many routes lead there."
+
+[[problem]]
+id = "h29-like-velocity"
+level = "hard"
+title = "Liked within the hour"
+dataset = "social"
+tables = ["posts", "likes"]
+topics = ["left-join", "group-by"]
+prompt = "For each post, show the post id, its total likes and how many of those came within 60 minutes of posting. Include posts with no likes. Order by likes within the hour (most first), then total likes (most first), then post id. Show only the top 5."
+ordered = true
+solution = """
+SELECT p.post_id, count(l.user_id) AS likes,
+       count(l.user_id) FILTER (WHERE l.liked_at <= p.posted_at + interval '60 minutes') AS first_hour
+FROM posts p
+LEFT JOIN likes l ON l.post_id = p.post_id
+GROUP BY p.post_id
+ORDER BY first_hour DESC, likes DESC, p.post_id
+LIMIT 5;
+"""
+hints = ["LEFT JOIN likes, then two counts with different filters.", "Compare `liked_at` to `posted_at + interval '60 minutes'`."]
+explain = "One join, two aggregates: a plain count and a FILTERed count. Sorting on three keys makes the top five fixed."
+
+[[problem]]
+id = "h30-daily-active"
+level = "hard"
+title = "Active days in a row"
+dataset = "social"
+tables = ["posts", "likes", "users"]
+topics = ["union", "row-number"]
+prompt = "A user is active on a day if they posted or liked anything that day. For each user, find their longest streak of consecutive active days. Show the handle and the streak length. Longest first, then by handle."
+ordered = true
+solution = """
+WITH days AS (
+  SELECT author_id AS user_id, posted_at::date AS d FROM posts
+  UNION
+  SELECT user_id, liked_at::date FROM likes
+), islands AS (
+  SELECT user_id, d - (row_number() OVER (PARTITION BY user_id ORDER BY d))::int AS grp
+  FROM days
+), streaks AS (
+  SELECT user_id, count(*) AS len FROM islands GROUP BY user_id, grp
+)
+SELECT u.handle, max(s.len) AS longest_streak
+FROM streaks s
+JOIN users u ON u.user_id = s.user_id
+GROUP BY u.user_id, u.handle
+ORDER BY longest_streak DESC, u.handle;
+"""
+hints = ["UNION (not UNION ALL) gives each active day once per user.", "Consecutive dates minus their row number give the same date: that's the island key."]
+explain = "For consecutive days, the date and the row number both go up by 1, so `date - row_number` is constant along a streak and jumps after a gap. Group by it to measure each streak."

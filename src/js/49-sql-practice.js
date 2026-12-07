@@ -172,4 +172,4 @@ window.LR_SQL_PRACTICE = { judge: async (id, sql)=>{ const p = sqpById(id); cons
   return {ok:out.length===2 && out.every(x=> x.ok), runs:out}; },
   solutionOf: id=> sqpById(id).solution,
   /* does the changed copy give a different reference answer? */
-  differs: async id=>{ const p = sqpById(id); const a = await sqpRunOn(p, p.solution, false), b = await sqpRunOn(p, p.solution, true); return a.res.rows.map(sqpRowKey).sort().join('\n')!==b.res.rows.map(sqpRowKey).sort().join('\n'); } };
+  differs: async id=>{ const p = sqpById(id); const a = await sqpRunOn(p, p.solution, false), b = await sqpRunOn(p, p.solution, true); if(!a.res || !b.res) return false; return a.res.rows.map(sqpRowKey).sort().join('\n')!==b.res.rows.map(sqpRowKey).sort().join('\n'); } };
