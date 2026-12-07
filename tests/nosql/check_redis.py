@@ -43,15 +43,37 @@ def norm(cmd, v):
         return sorted(out) if cmd.upper() in UNORDERED else out
     return v
 
+def start_server(*args):
+    """start a redis-server on a free port and wait until it answers; retries on a port race, fails loudly"""
+    for attempt in range(5):
+        s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+        srv = subprocess.Popen(["redis-server", "--port", str(port), "--bind", "127.0.0.1", "--save", "", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if srv.poll() is not None:
+                break   # exited early (for example the port was taken in between): try another port
+            try:
+                redis.Redis(port=port, protocol=2, socket_connect_timeout=1).ping()
+                return srv, port
+            except redis.ConnectionError:
+                time.sleep(.1)
+        out = srv.stdout.read() if srv.poll() is not None else ""
+        stop(srv)
+        print(f"redis-server attempt {attempt + 1} on port {port} did not answer; output: {out[-500:]!r}", file=sys.stderr)
+    raise SystemExit("could not start redis-server " + " ".join(args))
+
+
+def stop(srv):
+    srv.terminate()
+    try: srv.wait(10)
+    except subprocess.TimeoutExpired: srv.kill(); srv.wait()
+
+
 def main():
     if not shutil.which("redis-server"):
         print("redis-server not installed: skipped"); return
-    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
-    srv = subprocess.Popen(["redis-server", "--port", str(port), "--save", "", "--appendonly", "no"], stdout=subprocess.DEVNULL)
+    srv, port = start_server("--appendonly", "no")
     try:
-        for _ in range(50):
-            try: redis.Redis(port=port).ping(); break
-            except redis.ConnectionError: time.sleep(.1)
         rng = random.Random(20261207)
         cases = [gen(rng) for _ in range(400)]
         model = json.loads(subprocess.run(["node", str(ROOT / "tests/nosql/redis_model_run.cjs")], input=json.dumps(cases), capture_output=True, text=True, check=True).stdout)
@@ -72,20 +94,16 @@ def main():
                 n += 1
         print(f"redis model: {n} replies match redis-server {redis.Redis(port=port).info()['redis_version']}")
     finally:
-        srv.terminate()
+        stop(srv)
     keyslots()
 
 def keyslots():
     """CLUSTER KEYSLOT on a real cluster-mode server against the model's CRC16 hash slots"""
     import tempfile
-    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
     d = tempfile.mkdtemp()
-    srv = subprocess.Popen(["redis-server", "--port", str(port), "--cluster-enabled", "yes", "--cluster-config-file", d + "/n.conf", "--save", "", "--dir", d], stdout=subprocess.DEVNULL)
+    srv, port = start_server("--cluster-enabled", "yes", "--cluster-config-file", d + "/n.conf", "--dir", d)
     try:
         r = redis.Redis(port=port, protocol=2)
-        for _ in range(50):
-            try: r.ping(); break
-            except redis.ConnectionError: time.sleep(.1)
         rng = random.Random(5)
         keys = ["user:1000", "{user:1}:cart", "foo{}bar", "a{b}c{d}", "", "ünï", "session:" + "x" * 40] + ["k%d:%d" % (rng.randint(0, 9999), i) for i in range(300)]
         model = json.loads(subprocess.run(["node", "-e", "const {nqKeySlot}=require(process.argv[1]); console.log(JSON.stringify(JSON.parse(process.argv[2]).map(nqKeySlot)))", str(ROOT / "src/js/40-nosql-1-redis.js"), json.dumps(keys)], capture_output=True, text=True, check=True).stdout)
@@ -93,7 +111,7 @@ def keyslots():
         assert real == model, [(k, a, b) for k, a, b in zip(keys, real, model) if a != b][:5]
         print(f"redis cluster slots: {len(keys)} keys match CLUSTER KEYSLOT")
     finally:
-        srv.terminate()
+        stop(srv)
 
 if __name__ == "__main__":
     main()
