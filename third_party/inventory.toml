@@ -232,6 +232,18 @@ copyright = "Copyright (c) Microsoft Corporation"
 modified = "No."
 
 [[dep]]
+name = "mingo"
+version = "7.2.8"
+use = "build"
+what = "Test oracle only: an independent MongoDB query implementation the NoSQL document engine is compared with (tests/nosql/doc.test.cjs). Not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/kofrasa/mingo"
+licence = "MIT"
+licence_from = "LICENSE in the npm package mingo@7.2.8"
+copyright = "Copyright (c) 2013-2025 Francis Asante"
+modified = "No."
+
+[[dep]]
 name = "aws-cdk-lib"
 version = "2.278.0"
 use = "build"
