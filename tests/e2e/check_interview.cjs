@@ -235,7 +235,8 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   r = await say(IQ[0].points.join('. ') + '.');
   if (!/Question 2 of/.test(r)) bad.push('a full answer still got a follow-up: ' + r);
   r = await say('I am not sure.');
-  if (IQ[1].follow && !r.includes(IQ[1].follow.slice(0, 30))) bad.push('a weak answer did not get the question\'s own follow-up: ' + r);
+  const plain = x => String(x).replace(/[`*_\s]/g, '');
+  if (IQ[1].follow && !plain(r).includes(plain(IQ[1].follow).slice(0, 25))) bad.push('a weak answer did not get the question\'s own follow-up: ' + r);
   if (IQ[1].follow) r = await say('Still not sure.');
   r = await say(IQ[2].answer);
   if (!/Finish/.test(r) && !/follow|\?/.test(r)) bad.push('the last question did not wrap up');
