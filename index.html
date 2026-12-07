@@ -137,7 +137,7 @@ header.top{position:relative;z-index:30;display:flex;align-items:center;gap:8px;
 .ghost{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:background-color .15s var(--ease)}
 .ghost:hover{background:var(--raised)}
 /* the language switch only matters where code is shown */
-body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
+body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-area="databases"] .top .tabs,body[data-area="ml"] .top .tabs,body[data-area="llm"] .top .tabs,body[data-area="ai-sd"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
 @media (max-width:1180px){.search-btn{min-width:0}.search-btn .long,.search-btn .kc{display:none}.search-btn{width:34px;padding:0;justify-content:center}}
 @media (max-width:980px){.brand-name{display:none}.brand{margin-right:4px}.top #acct .link-btn,.top #acct .btn,.top #acct button{white-space:nowrap}.modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}}
 /* tablets (761 to 980 wide): the full header did not fit, so the page scrolled sideways and cut off Sign up.
@@ -4779,6 +4779,7 @@ body[data-mode="coach"] .top .tabs{display:none}
       <button class="tab" role="tab" data-mode="lesson" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Learn</span></button>
       <button class="tab" role="tab" data-mode="practice" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Practice</span></button>
       <button class="tab" role="tab" data-mode="dsa" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M10 7.2h4.5a2.5 2.5 0 0 1 2.5 2.5v3.8"/></svg><span>DSA</span></button>
+      <button class="tab" role="tab" data-mode="databases" data-area="databases" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></svg><span>Databases</span></button>
       <button class="tab" role="tab" data-mode="design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg><span>System Design</span></button>
       <button class="tab" role="tab" data-mode="plan" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span>My Plan</span></button>
       <button class="tab" role="tab" data-mode="coach" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10.2h8M8 12.8h5"/></svg><span>Coach</span></button>
@@ -5059,6 +5060,7 @@ body[data-mode="coach"] .top .tabs{display:none}
   <section class="algo plan" id="plan" hidden aria-label="My Plan"></section>
   <section class="algo coach" id="coach" hidden aria-label="AI Engineering Coach"></section>
   <section class="algo build" id="build" hidden aria-label="Architecture playground"></section>
+  <section class="algo hub" id="hub" hidden aria-label="Learning catalog"></section>
   <section class="algo credits" id="credits" hidden aria-label="Open-source credits"></section>
 </div>
 
@@ -6648,6 +6650,102 @@ document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
   if(t.dataset.mode==='design' && mode==='design'){ sd.view = 'list'; return renderDesign(); }
   setMode(t.dataset.mode);
 });
+
+/* 07a-catalog.js: the learning catalog. One list of every subject area and the tracks inside it, so new modules
+   (Databases, and later Machine Learning, LLMs and AI System Design) plug into the header, a hub page and the home
+   page without editing each other's files.
+
+   An area is a header destination. Areas that already had their own tab (Learn, DSA, System Design) keep it and are
+   listed only so the catalog knows they exist. An area marked `hub` gets a header tab and a hub page (#/<area>),
+   but only once at least one track has registered in it: nothing is ever shown as "coming soon".
+
+   A module registers itself at load time:
+     lrTrack({ id:'sql', area:'databases', page:'sql', title:'SQL and Relational Databases',
+               blurb:'One plain sentence.', order:1, stats:()=>[[60,'concepts'],[100,'problems']], progress:()=>'3 of 60 done' })
+   page    the PAGES key that opens the track (setMode(page)); that page should set tab:<area> so the header tab stays lit
+   stats   real counts read from the module's own data, never typed in by hand
+   progress optional: a short line of the learner's real progress, or '' */
+const LR_AREAS = [
+  {id:'programming', title:'Programming', tab:'lesson'},
+  {id:'dsa', title:'Data structures and algorithms', tab:'dsa'},
+  {id:'databases', title:'Databases', tab:'databases', hub:true,
+    lede:'How data is stored, found and kept safe: write real SQL against a real database in your browser, then watch the engine underneath work.'},
+  {id:'system-design', title:'System Design', tab:'design'},
+  {id:'ml', title:'Machine Learning', tab:'ml', hub:true},
+  {id:'llm', title:'LLMs and AI Engineering', tab:'llm', hub:true},
+  {id:'ai-sd', title:'AI System Design', tab:'ai-sd', hub:true},
+];
+const LR_AREA = Object.fromEntries(LR_AREAS.map(a=>[a.id, a]));
+const CATALOG = [];
+function lrTrack(t){
+  if(!LR_AREA[t.area]) throw new Error(`lrTrack ${t.id}: unknown area ${t.area}`);
+  if(CATALOG.some(x=> x.id===t.id)) throw new Error(`lrTrack ${t.id}: registered twice`);
+  CATALOG.push(t); CATALOG.sort((a, b)=> (a.order||0) - (b.order||0));
+  lrAreaTabs();
+  return t;
+}
+function lrTracks(area){ return CATALOG.filter(t=> t.area===area); }
+/* which area a page belongs to: a hub itself, or a page whose PAGES entry names an area tab */
+function lrAreaOf(m){
+  if(LR_AREA[m] && LR_AREA[m].hub) return m;
+  const tab = PAGES[m] && PAGES[m].tab || m;
+  const a = LR_AREAS.find(x=> x.tab===tab);
+  return a ? a.id : '';
+}
+/* a hub area's header tab shows only once it has a track */
+function lrAreaTabs(){
+  document.querySelectorAll('.modes .tab[data-area]').forEach(b=>{ b.hidden = !lrTracks(b.dataset.area).length; });
+}
+/* the standard back button from a track to its area's hub, for a track page's .lr-subbar */
+function lrAreaBack(area){
+  const a = LR_AREA[area];
+  return `<button type="button" class="lr-back" data-lr-hub="${esc(area)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>${esc(a.title)}</button>`;
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('[data-lr-hub]'); if(!b) return;
+  setMode(b.dataset.lrHub); window.scrollTo(0, 0);
+});
+function lrTrackRow(t, i){
+  const stats = (t.stats ? t.stats() : []).map(([n, w])=> `${n} ${w}`).join(' · ');
+  const p = t.progress ? t.progress() : '';
+  return `<li><button type="button" class="h-track" data-lr-track="${esc(t.id)}">
+      <span class="h-track-n">${String(i + 1).padStart(2, '0')}</span>
+      <span class="h-track-t">${esc(t.title)}</span>
+      <span class="h-track-s">${esc(t.blurb)}</span>
+      <span class="h-track-m">${esc(stats)}${p ? `<span class="h-track-p">${esc(p)}</span>` : ''}</span>
+      <svg class="ico h-track-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button></li>`;
+}
+function lrOpenTrack(id){
+  const t = CATALOG.find(x=> x.id===id); if(!t) return;
+  setMode(t.page); window.scrollTo(0, 0);
+}
+function lrRenderHub(area){
+  const a = LR_AREA[area], box = $('#hub');
+  const tracks = lrTracks(area);
+  if(!tracks.length){ setTimeout(()=> setMode('home')); return; }
+  box.innerHTML = `<div class="dr-in lr-hub"><header class="dr-top"><p class="al-eye">Learning catalog</p><h1>${esc(a.title)}</h1>
+      ${a.lede ? `<p class="al-lede">${esc(a.lede)}</p>` : ''}</header>
+    <ol class="h-tracks">${tracks.map(lrTrackRow).join('')}</ol></div>`;
+  box.querySelectorAll('[data-lr-track]').forEach(b=> b.onclick = ()=> lrOpenTrack(b.dataset.lrTrack));
+}
+/* every hub area is one PAGES entry sharing the #hub section */
+LR_AREAS.filter(a=> a.hub).forEach(a=>{
+  PAGES[a.id] = {
+    el:'#hub', tab:a.tab,
+    render(){ lrRenderHub(a.id); },
+    search(add){ if(lrTracks(a.id).length) add(a.title, lrTracks(a.id).map(t=> t.title).join(', '), ()=> setMode(a.id)); },
+  };
+});
+/* PAGES hides every other page's element; several hubs share #hub, so keep it visible on any hub */
+{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode); return r; }; }
+/* tracks also appear on the home page's track list, after the built-in four */
+function lrHomeTracks(start){
+  const all = LR_AREAS.flatMap(a=> lrTracks(a.id));
+  return all.map((t, i)=> lrTrackRow(t, start + i).replace('data-lr-track', 'id="home-tr-' + esc(t.id) + '" data-lr-track'));
+}
+lrAreaTabs();
+window.LR_CATALOG = { track: lrTrack, tracks: lrTracks, all: ()=> CATALOG.slice(), back: lrAreaBack, go: m=> setMode(m) };
 
 /* 08-trace-lessons.js: Trace-driven lessons: predictions, variants, recap, and the code / pseudocode / flowchart / decision views. */
 const BUILT = { py: Object.assign({'05': LISTS_ORDER}, PY_TOPIC_LESSONS), java: {'13': ['alias']} };
@@ -11745,7 +11843,10 @@ function homeTracks(){
       <span class="h-track-s">${esc(r.s)}</span>
       <span class="h-track-m">${esc(r.m)}${r.p ? `<span class="h-track-p">${esc(r.p)}</span>` : ''}</span>
       <svg class="ico h-track-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </button></li>`).join('');
+    </button></li>`).join('') + lrHomeTracks(rows.length).join('');
+  $('#h-tracks').querySelectorAll('[data-lr-track]').forEach(b=> b.onclick = ()=> lrOpenTrack(b.dataset.lrTrack));
+  const n = rows.length + CATALOG.length, words = ['Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  $('#h-tracks-h').textContent = `${words[n - 4] || n} tracks, one way of learning`;
   $('#home-py').onclick = ()=> courseMap('py');
   $('#home-java').onclick = ()=> courseMap('java');
   $('#home-practice').onclick = ()=> setMode('practice');

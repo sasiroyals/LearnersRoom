@@ -1,0 +1,95 @@
+/* 07a-catalog.js: the learning catalog. One list of every subject area and the tracks inside it, so new modules
+   (Databases, and later Machine Learning, LLMs and AI System Design) plug into the header, a hub page and the home
+   page without editing each other's files.
+
+   An area is a header destination. Areas that already had their own tab (Learn, DSA, System Design) keep it and are
+   listed only so the catalog knows they exist. An area marked `hub` gets a header tab and a hub page (#/<area>),
+   but only once at least one track has registered in it: nothing is ever shown as "coming soon".
+
+   A module registers itself at load time:
+     lrTrack({ id:'sql', area:'databases', page:'sql', title:'SQL and Relational Databases',
+               blurb:'One plain sentence.', order:1, stats:()=>[[60,'concepts'],[100,'problems']], progress:()=>'3 of 60 done' })
+   page    the PAGES key that opens the track (setMode(page)); that page should set tab:<area> so the header tab stays lit
+   stats   real counts read from the module's own data, never typed in by hand
+   progress optional: a short line of the learner's real progress, or '' */
+const LR_AREAS = [
+  {id:'programming', title:'Programming', tab:'lesson'},
+  {id:'dsa', title:'Data structures and algorithms', tab:'dsa'},
+  {id:'databases', title:'Databases', tab:'databases', hub:true,
+    lede:'How data is stored, found and kept safe: write real SQL against a real database in your browser, then watch the engine underneath work.'},
+  {id:'system-design', title:'System Design', tab:'design'},
+  {id:'ml', title:'Machine Learning', tab:'ml', hub:true},
+  {id:'llm', title:'LLMs and AI Engineering', tab:'llm', hub:true},
+  {id:'ai-sd', title:'AI System Design', tab:'ai-sd', hub:true},
+];
+const LR_AREA = Object.fromEntries(LR_AREAS.map(a=>[a.id, a]));
+const CATALOG = [];
+function lrTrack(t){
+  if(!LR_AREA[t.area]) throw new Error(`lrTrack ${t.id}: unknown area ${t.area}`);
+  if(CATALOG.some(x=> x.id===t.id)) throw new Error(`lrTrack ${t.id}: registered twice`);
+  CATALOG.push(t); CATALOG.sort((a, b)=> (a.order||0) - (b.order||0));
+  lrAreaTabs();
+  return t;
+}
+function lrTracks(area){ return CATALOG.filter(t=> t.area===area); }
+/* which area a page belongs to: a hub itself, or a page whose PAGES entry names an area tab */
+function lrAreaOf(m){
+  if(LR_AREA[m] && LR_AREA[m].hub) return m;
+  const tab = PAGES[m] && PAGES[m].tab || m;
+  const a = LR_AREAS.find(x=> x.tab===tab);
+  return a ? a.id : '';
+}
+/* a hub area's header tab shows only once it has a track */
+function lrAreaTabs(){
+  document.querySelectorAll('.modes .tab[data-area]').forEach(b=>{ b.hidden = !lrTracks(b.dataset.area).length; });
+}
+/* the standard back button from a track to its area's hub, for a track page's .lr-subbar */
+function lrAreaBack(area){
+  const a = LR_AREA[area];
+  return `<button type="button" class="lr-back" data-lr-hub="${esc(area)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>${esc(a.title)}</button>`;
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('[data-lr-hub]'); if(!b) return;
+  setMode(b.dataset.lrHub); window.scrollTo(0, 0);
+});
+function lrTrackRow(t, i){
+  const stats = (t.stats ? t.stats() : []).map(([n, w])=> `${n} ${w}`).join(' · ');
+  const p = t.progress ? t.progress() : '';
+  return `<li><button type="button" class="h-track" data-lr-track="${esc(t.id)}">
+      <span class="h-track-n">${String(i + 1).padStart(2, '0')}</span>
+      <span class="h-track-t">${esc(t.title)}</span>
+      <span class="h-track-s">${esc(t.blurb)}</span>
+      <span class="h-track-m">${esc(stats)}${p ? `<span class="h-track-p">${esc(p)}</span>` : ''}</span>
+      <svg class="ico h-track-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button></li>`;
+}
+function lrOpenTrack(id){
+  const t = CATALOG.find(x=> x.id===id); if(!t) return;
+  setMode(t.page); window.scrollTo(0, 0);
+}
+function lrRenderHub(area){
+  const a = LR_AREA[area], box = $('#hub');
+  const tracks = lrTracks(area);
+  if(!tracks.length){ setTimeout(()=> setMode('home')); return; }
+  box.innerHTML = `<div class="dr-in lr-hub"><header class="dr-top"><p class="al-eye">Learning catalog</p><h1>${esc(a.title)}</h1>
+      ${a.lede ? `<p class="al-lede">${esc(a.lede)}</p>` : ''}</header>
+    <ol class="h-tracks">${tracks.map(lrTrackRow).join('')}</ol></div>`;
+  box.querySelectorAll('[data-lr-track]').forEach(b=> b.onclick = ()=> lrOpenTrack(b.dataset.lrTrack));
+}
+/* every hub area is one PAGES entry sharing the #hub section */
+LR_AREAS.filter(a=> a.hub).forEach(a=>{
+  PAGES[a.id] = {
+    el:'#hub', tab:a.tab,
+    render(){ lrRenderHub(a.id); },
+    search(add){ if(lrTracks(a.id).length) add(a.title, lrTracks(a.id).map(t=> t.title).join(', '), ()=> setMode(a.id)); },
+  };
+});
+/* PAGES hides every other page's element; several hubs share #hub, so keep it visible on any hub */
+{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode); return r; }; }
+/* tracks also appear on the home page's track list, after the built-in four */
+function lrHomeTracks(start){
+  const all = LR_AREAS.flatMap(a=> lrTracks(a.id));
+  return all.map((t, i)=> lrTrackRow(t, start + i).replace('data-lr-track', 'id="home-tr-' + esc(t.id) + '" data-lr-track'));
+}
+lrAreaTabs();
+window.LR_CATALOG = { track: lrTrack, tracks: lrTracks, all: ()=> CATALOG.slice(), back: lrAreaBack, go: m=> setMode(m) };
