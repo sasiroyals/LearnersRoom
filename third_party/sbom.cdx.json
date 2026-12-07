@@ -258,6 +258,255 @@
     },
     {
       "type": "library",
+      "bom-ref": "@mlc-ai/web-llm@0.2.89",
+      "name": "@mlc-ai/web-llm",
+      "version": "0.2.89",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright 2023-2026 WebLLM Team",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mlc-ai/web-llm"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "shipped"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No source changes. The package's own bundle (lib/index.js) re-exported and minified with esbuild 0.28.2 on 2026-12-07; steps in assets/vendor/README.md."
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "@mlc-ai/web-runtime@0.28.0-dev2",
+      "name": "@mlc-ai/web-runtime",
+      "version": "0.28.0-dev2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "The Apache Software Foundation and TVM contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/apache/tvm/tree/main/web"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "shipped"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No. Inside WebLLM's own bundle."
+        },
+        {
+          "name": "learnersroom:inside",
+          "value": "@mlc-ai/web-llm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "@mlc-ai/web-tokenizers@0.1.6",
+      "name": "@mlc-ai/web-tokenizers",
+      "version": "0.1.6",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "MLC contributors; Hugging Face; Google (SentencePiece)",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mlc-ai/tokenizers-cpp"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "shipped"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No. Inside WebLLM's own bundle."
+        },
+        {
+          "name": "learnersroom:inside",
+          "value": "@mlc-ai/web-llm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "@mlc-ai/web-xgrammar@0.1.27",
+      "name": "@mlc-ai/web-xgrammar",
+      "version": "0.1.27",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "XGrammar contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mlc-ai/xgrammar"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "shipped"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No. Inside WebLLM's own bundle."
+        },
+        {
+          "name": "learnersroom:inside",
+          "value": "@mlc-ai/web-llm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "loglevel@1.9.2",
+      "name": "loglevel",
+      "version": "1.9.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2013 Tim Perry",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/pimterry/loglevel"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "shipped"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No. Inside WebLLM's own bundle."
+        },
+        {
+          "name": "learnersroom:inside",
+          "value": "@mlc-ai/web-llm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "Qwen3.5 0.8B, 2B and 4B (MLC q4f16_1 / q4f32_1 builds)@mlc-ai/Qwen3.5-*-MLC as listed by WebLLM 0.2.89",
+      "name": "Qwen3.5 0.8B, 2B and 4B (MLC q4f16_1 / q4f32_1 builds)",
+      "version": "mlc-ai/Qwen3.5-*-MLC as listed by WebLLM 0.2.89",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright 2026 Alibaba Cloud",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://huggingface.co/Qwen/Qwen3.5-2B"
+        },
+        {
+          "type": "distribution",
+          "url": "https://huggingface.co/mlc-ai/Qwen3.5-0.8B-q4f16_1-MLC"
+        },
+        {
+          "type": "distribution",
+          "url": "https://huggingface.co/mlc-ai/Qwen3.5-2B-q4f16_1-MLC"
+        },
+        {
+          "type": "distribution",
+          "url": "https://huggingface.co/mlc-ai/Qwen3.5-4B-q4f16_1-MLC"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "loaded"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "Quantised to 4 bits and compiled for WebGPU by the MLC project; we use their builds unchanged."
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "WebLLM model libraries (binary-mlc-llm-libs)@v0_2_87/base, as referenced by WebLLM 0.2.89",
+      "name": "WebLLM model libraries (binary-mlc-llm-libs)",
+      "version": "v0_2_87/base, as referenced by WebLLM 0.2.89",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "MLC contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/mlc-ai/binary-mlc-llm-libs"
+        },
+        {
+          "type": "distribution",
+          "url": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "loaded"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "Skulpt@1.2.0",
       "name": "Skulpt",
       "version": "1.2.0",

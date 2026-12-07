@@ -20,9 +20,9 @@ const CX_MODELS = [
   ['claude-sonnet-5-5', 'Claude Sonnet 5.5', 'Quicker replies at about half the price.'],
   ['claude-haiku-5-5', 'Claude Haiku 5.5', 'Fastest and cheapest, for quick questions.'],
 ];
-const CX_KEY = 'lr.ai.key', CX_MODEL = 'lr.ai.model', CX_CHATS = 'lr.cx.chats', CX_IVS = 'lr.coach.iv', CX_PLANS = 'lr.coach.plan', CX_LIVE = 'lr.cx.live';
+const CX_KEY = 'lr.ai.key', CX_MODEL = 'lr.ai.model', CX_CHATS = 'lr.cx.chats', CX_IVS = 'lr.coach.iv', CX_LIVE = 'lr.cx.live';
 const cxJ = (k, d)=>{ try{ const v = JSON.parse(store.get(k) || 'null'); return v==null ? d : v; }catch(e){ return d; } };
-const cx = { view:'ask', chat:null, busy:false, ctl:null, share:true, attach:null, draft:'', ivSetup:{kind:'coding', level:'Medium', topic:'all', lang:'py', mins:30, sd:'', track:''}, planOut:null, planNote:'', report:null, settingsFrom:null };
+const cx = { busy:false, ctl:null, draft:'', ivSetup:{kind:'coding', level:'Medium', topic:'all', lang:'py', mins:30, sd:'', track:''}, report:null };
 
 /* ---------- the connection ---------- */
 const cxKey = ()=> (store.get(CX_KEY) || '').trim();
@@ -35,7 +35,7 @@ async function cxSdk(){
   return cxMod;
 }
 async function cxClient(){
-  const via = cxVia(); if(!via) throw Object.assign(new Error('Add your API key in Coach settings to start.'), {cxNoKey:true});
+  const via = cxVia(); if(!via) throw Object.assign(new Error('Add your API key in Tony\'s settings to start.'), {cxNoKey:true});
   const A = (await cxSdk()).default;
   return via==='key' ? new A({apiKey:cxKey(), dangerouslyAllowBrowser:true, maxRetries:2})
     : new A({apiKey:'sent-by-proxy', baseURL:COACH_PROXY.url, dangerouslyAllowBrowser:true, maxRetries:1});
@@ -57,9 +57,9 @@ async function cxErr(e){
   let M = {}; try{ M = await cxSdk(); }catch(x){ return {msg:e.message}; }
   if(M.APIUserAbortError && e instanceof M.APIUserAbortError) return {msg:'Stopped.', stopped:true};
   const detail = e && e.error && e.error.error && e.error.error.message || e && e.message || String(e);
-  if(M.AuthenticationError && e instanceof M.AuthenticationError) return {msg:'Anthropic did not accept this API key. Check it in Coach settings.', settings:true};
+  if(M.AuthenticationError && e instanceof M.AuthenticationError) return {msg:'Anthropic did not accept this API key. Check it in Tony\'s settings.', settings:true};
   if(M.PermissionDeniedError && e instanceof M.PermissionDeniedError) return {msg:'This API key is not allowed to use ' + cxModelName(cxModel()) + '. ' + detail, settings:true};
-  if(M.NotFoundError && e instanceof M.NotFoundError) return {msg:'The model ' + cxModel() + ' was not found for this key. Pick another model in Coach settings.', settings:true};
+  if(M.NotFoundError && e instanceof M.NotFoundError) return {msg:'The model ' + cxModel() + ' was not found for this key. Pick another model in Tony\'s settings.', settings:true};
   if(M.RateLimitError && e instanceof M.RateLimitError) return {msg:(cxVia()==='proxy' ? '' : 'Your key is over its rate or spend limit right now. ') + detail};
   if(M.APIConnectionError && e instanceof M.APIConnectionError) return {msg:'Could not reach ' + (cxVia()==='proxy' ? 'the Coach proxy' : 'Anthropic') + '. Check your connection and try again.'};
   if(M.APIError && e instanceof M.APIError) return {msg:'The request failed' + (e.status ? ' (' + e.status + ')' : '') + ': ' + detail};
@@ -101,6 +101,7 @@ function cxRef(kind, id){
   if(kind==='lesson'){ const f = coFind(id); if(f) return {t:f.l.name || f.l.title, go: ()=>{ if(lang!==f.lg) setLang(f.lg); coOpen(id); }}; }
   if(kind==='problem' && PROB_BY_ID[id]) return {t:PROB_BY_ID[id].title, go: ()=> openProblem(id)};
   if(kind==='build' && CH_BY[id]) return {t:CH_BY[id].title, go: ()=> chOpen(id)};
+  if(kind==='iq' || kind==='track') return tkOpen(kind + '/' + id);  /* interview questions and catalog modules (33-tony-kb.js) */
   return null;
 }
 const cxLogs = k => cxJ(k, []);
@@ -249,83 +250,17 @@ const CX_ICON = {
   back:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   clock:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>',
 };
-const CX_VIEWS = [['ask', 'Ask', 'Ask'], ['plan', 'Study plan', 'Plan']];  /* mock interviews live on their own page, #/interview (32-interview.js) */
-function renderCoach(){
-  const box = $('#coach'); if(!box) return;
-  cxStopTimer();
-  if(cx.view==='settings') return cxRenderSettings(box);
-  const via = cxVia();
-  if(!CX_VIEWS.some(x=> x[0]===cx.view)) cx.view = 'ask';
-  box.innerHTML = `<div class="cx">
-    <div class="cx-bar"><div class="seg-tabs cx-tabs" role="tablist" aria-label="Coach">${CX_VIEWS.map(([k, t, sh])=> `<button type="button" role="tab" data-cv="${k}" aria-selected="${cx.view===k}"><span class="cx-tl">${t}</span><span class="cx-ts">${sh}</span></button>`).join('')}</div>
-      <span class="spacer"></span>
-      <button type="button" class="cx-conn ${via ? 'on' : ''}" id="cx-conn" title="Coach settings">${via ? `<span class="cx-dot" aria-hidden="true"></span>${esc(cxModelName(cxModel()))}<span class="cx-via">${via==='key' ? 'your key' : 'free'}</span>` : 'Connect the Coach'}${CX_ICON.gear}</button></div>
-    <div class="cx-view" id="cx-view"></div></div>`;
-  box.querySelectorAll('[data-cv]').forEach(b=> b.onclick = ()=>{ cx.view = b.dataset.cv; renderCoach(); routeSync(); });
-  $('#cx-conn').onclick = ()=> cxOpenSettings();
-  const v = $('#cx-view');
-  if(cx.view==='plan') cxRenderPlan(v); else cxRenderAsk(v);
-}
-function cxOpenSettings(){ cx.settingsFrom = mode==='interview' ? '@interview' : cx.view==='settings' ? cx.settingsFrom : cx.view; cx.view = 'settings'; if(mode!=='coach') setMode('coach'); else { renderCoach(); routeSync(); } }
+function cxOpenSettings(){ tnOpenSettings(); }  /* the key is an advanced option inside Tony's settings now (36-tony.js) */
 /* the mock interview is drawn on the Interview page; redraw it there */
 function cxIvRedraw(){ if(mode==='interview') renderInterview(); }
 /* shown in place of a conversation when there is no way to reach the model */
 function cxConnectCard(){
-  return `<section class="cx-connect"><h2>Connect the Coach to Claude</h2>
-    <p>The Coach is Claude, answering live. To use it, add an Anthropic API key. It is kept only in this browser and sent only to Anthropic, and usage is billed to that key.</p>
-    <button type="button" class="btn-ink" data-cxset="1">Add an API key</button></section>`;
+  return `<section class="cx-connect"><h2>The mock interview needs a model</h2>
+    <p>This interview room runs on Claude through your own Anthropic API key. Tony's on-device model does not run this room. The question bank on the other tab works without any model.</p>
+    <button type="button" class="btn-ink" data-cxset="1">Open Tony's settings</button></section>`;
 }
 
 /* ---------- Ask ---------- */
-function cxCurChat(){
-  if(!cx.chat){ const all = cxChats(); cx.chat = all[0] && !all[0].iv ? all[0] : cxNewChat(); }
-  return cx.chat;
-}
-function cxStarters(c){
-  const s = [];
-  if(c.attach && c.attach.kind==='i150' && I150_BY[c.attach.id]){
-    const p = I150_BY[c.attach.id], R = iv.res[p.id];
-    if(R && !R.running && (R.load || R.results.some(r=> !r.ok) || R.limit!=null)) s.push('Why does my code fail the tests?');
-    s.push('Give me one hint, not the answer.', 'Review my code: is it correct, and what is its complexity?', `Explain the ${p.pattern.toLowerCase()} pattern with a small trace.`);
-    return s;
-  }
-  if(c.attach && c.attach.kind==='build' && CH_BY[c.attach.id]){
-    const E = cxDesignEval(c.attach.id).E, f = E && E.checks.find(x=> !x.pass);
-    if(f) s.push(`Why does my design fail “${f.label}”?`);
-    s.push('Give me one hint for my design, not the answer.', 'Review my architecture: single points of failure, bottlenecks and cost.', 'Ask me the follow-up questions an interviewer would ask about my design.');
-    return s;
-  }
-  const dsd = DS_ORDER.filter(dsDone), solved = I150.filter(p=> ivSolved(p.id)).length;
-  s.push(dsd.length || solved ? 'Look at my progress. What are my weak spots, and what should I do next?' : 'I am just starting. Where should I begin, and why?');
-  s.push('Explain how a hash map works and why lookups are O(1) on average.');
-  s.push('Quiz me with three Big-O questions, one at a time.');
-  s.push('Walk me through designing a URL shortener, asking me questions as we go.');
-  s.push('In Java, when should I use an interface instead of an abstract class?');
-  return s;
-}
-function cxRenderAsk(v){
-  const c = cxCurChat(), chats = cxChats().filter(x=> !x.iv), via = cxVia();
-  const at = cxAtt(c.attach);
-  v.innerHTML = `<div class="cx-ask">
-    <aside class="cx-side" aria-label="Conversations"><button type="button" class="btn sm cx-new" id="cx-new">${CX_ICON.plus}New conversation</button>
-      ${chats.length ? `<ol class="cx-list">${chats.map(x=> `<li><button type="button" class="cx-li${x.id===c.id ? ' on' : ''}" data-chat="${x.id}"><b>${esc(x.title || 'New conversation')}</b><span>${esc(pd.fmt(pd.key(new Date(x.at)), {day:'numeric', month:'short'}))}${cxAtt(x.attach) ? ' · ' + esc(cxAtt(x.attach).title) : ''}</span></button><button type="button" class="cx-del" data-del="${x.id}" aria-label="Delete this conversation">${CX_ICON.x}</button></li>`).join('')}</ol>` : '<p class="cx-mini">Your conversations stay in this browser.</p>'}</aside>
-    <section class="cx-room" aria-label="Conversation">
-      <div class="cx-log" id="cx-log" aria-live="polite"></div>
-      <form class="cx-comp" id="cx-comp">
-        <div class="cx-chips">${at ? `<span class="cx-chip on">${DS_ICON.code}<span>Working on <b>${esc(at.title)}</b>: ${at.what}</span><button type="button" class="cx-chip-x" id="cx-unattach" aria-label="Stop sharing this">${CX_ICON.x}</button></span>` : ''}
-          <button type="button" class="cx-chip tog-chip" id="cx-share" aria-pressed="${cx.share}" title="Send a summary of your progress with each message"><span class="tog-k" aria-hidden="true"></span>Share my progress</button></div>
-        <div class="cx-in"><textarea id="cx-text" rows="1" placeholder="${via ? 'Ask about DSA, Python, Java or system design' : 'Add an API key in settings to ask the Coach'}" aria-label="Message the Coach"></textarea>
-          <button type="submit" class="cx-send" id="cx-send" aria-label="Send">${CX_ICON.send}</button></div>
-        <p class="cx-foot">Enter sends, Shift+Enter adds a line. Replies are written by Claude and can be wrong; check them against the simulations.</p>
-      </form></section></div>`;
-  $('#cx-new').onclick = ()=>{ cx.chat = cxNewChat(); renderCoach(); $('#cx-text').focus(); };
-  v.querySelectorAll('[data-chat]').forEach(b=> b.onclick = ()=>{ cx.chat = cxChats().find(x=> x.id===b.dataset.chat) || cxNewChat(); renderCoach(); });
-  v.querySelectorAll('[data-del]').forEach(b=> b.onclick = ()=>{ store.set(CX_CHATS, JSON.stringify(cxChats().filter(x=> x.id!==b.dataset.del))); if(cx.chat && cx.chat.id===b.dataset.del) cx.chat = null; renderCoach(); });
-  const un = $('#cx-unattach'); if(un) un.onclick = ()=>{ c.attach = null; if(c.msgs.length) cxSaveChat(c); renderCoach(); };
-  $('#cx-share').onclick = e=>{ cx.share = !cx.share; e.currentTarget.setAttribute('aria-pressed', cx.share); };
-  cxWireComposer(text=> cxAsk(text));
-  cxPaintLog();
-}
 function cxWireComposer(send){
   const ta = $('#cx-text'), form = $('#cx-comp');
   const grow = ()=>{ ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; };
@@ -347,24 +282,19 @@ function cxMsgHtml(m){
 }
 function cxPaintLog(pending, err){
   const log = $('#cx-log'); if(!log) return;
-  const c = mode==='interview' ? cx.ivChat : cx.chat;
+  const c = cx.ivChat;
   const msgs = c ? c.msgs : [];
   let html = msgs.map(cxMsgHtml).join('');
-  if(!msgs.filter(m=> !m.hide).length && mode==='coach' && cx.view==='ask'){
-    html = cxVia() ? `<div class="cx-hello"><h1>What are we working on?</h1><p>${c && cxAtt(c.attach) ? `I can see <b>${esc(cxAtt(c.attach).title)}</b>: ${cxAtt(c.attach).what}.` : 'Ask about any topic in DSA, Python, Java or system design. I can see your progress on this site when you share it, and I can open the lessons and problems I recommend.'}</p>
-      <div class="cx-starts">${cxStarters(c).map(s=> `<button type="button" class="cx-start" data-start="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>` : cxConnectCard();
-  }
   if(pending!=null) html += `<div class="cx-m ai live"><span class="cx-av" aria-hidden="true"><span class="sig"></span></span><div class="cx-b md">${pending ? cxMd(pending) : '<span class="cx-think" aria-label="Thinking"><i></i><i></i><i></i></span>'}</div></div>`;
   if(err) html += `<div class="cx-err" role="alert"><p>${esc(err.msg)}</p><div>${err.settings ? '<button type="button" class="btn sm" data-cxset="1">Open settings</button>' : ''}${err.retry ? '<button type="button" class="btn sm" id="cx-retry">Try again</button>' : ''}</div></div>`;
   const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   log.innerHTML = html;
   cxWireMd(log);
-  log.querySelectorAll('[data-start]').forEach(b=> b.onclick = ()=>{ if(cx.busy) return; cx.view==='ask' ? cxAsk(b.dataset.start) : null; });
   log.querySelectorAll('[data-cxset]').forEach(b=> b.onclick = ()=> cxOpenSettings());
   if(stick || pending==='' ) log.scrollTop = log.scrollHeight;
 }
 /* run one turn: the conversation so far plus the new user message, streamed into the log */
-const cxVisible = c => mode==='interview' ? cx.ivChat===c : mode==='coach' && cx.view==='ask' && cx.chat===c;
+const cxVisible = c => mode==='interview' && cx.ivChat===c;
 async function cxTurn(c, sys, {effort='medium', onDone}={}){
   cx.busy = true; cxBusyUi();
   const ctl = cx.ctl = new AbortController();
@@ -391,30 +321,7 @@ async function cxTurn(c, sys, {effort='medium', onDone}={}){
     return null;
   }
 }
-function cxAskSystem(c){
-  const sys = [{type:'text', text:CX_BASE + '\n\n' + cxCatalog(), cache_control:{type:'ephemeral'}}];
-  const extra = [];
-  if(cx.share) extra.push('## The learner\'s real progress on this site (shared by them)\n' + cxSnapshot());
-  if(c.attach && c.attach.kind==='i150') extra.push(cxProblemText(c.attach.id, true));
-  if(c.attach && c.attach.kind==='build') extra.push(cxDesignText(c.attach.id));
-  if(extra.length) sys.push({type:'text', text:extra.join('\n\n')});
-  return sys;
-}
-async function cxAsk(text){
-  const c = cxCurChat();
-  if(!c.title) c.title = text.length > 60 ? text.slice(0, 57).replace(/\s+\S*$/, '') + '…' : text;
-  c.msgs.push({role:'user', content:text});
-  const m = await cxTurn(c, cxAskSystem(c));
-  if(m){ cxSaveChat(c); if(cxVisible(c) && !document.querySelector(`.cx-list [data-chat="${c.id}"]`)) cxRefreshSide(); }
-}
-function cxRefreshSide(){ const ta = $('#cx-text'), d = ta ? ta.value : ''; const log = $('#cx-log'), y = log ? log.scrollTop : 0; renderCoach(); const t2 = $('#cx-text'); if(t2){ t2.value = d; } const l2 = $('#cx-log'); if(l2) l2.scrollTop = y || l2.scrollHeight; }
-/* open the Coach about one Important 150 problem */
-function cxAskAbout(id){
-  const old = cxChats().find(x=> !x.iv && x.attach && x.attach.id===id);
-  cx.chat = old || cxNewChat({kind:'i150', id});
-  cx.view = 'ask'; setMode('coach'); routeSync();
-  const ta = $('#cx-text'); if(ta) ta.focus();
-}
+function cxAskAbout(id){ tnAskAbout('i150', id); }
 
 /* ---------- the learner's architecture from the playground, for the coach ---------- */
 function cxAtt(a){
@@ -461,12 +368,7 @@ The site's hint ladder: ${C.hints.join(' / ')}
 How to help with a design: talk about the learner's own parts by name and the measured numbers above; explain why a number comes out as it does (capacity, utilisation, waiting time, failures); suggest one change at a time and say which test it should move; tell them they can check it with Run the tests and watch the failing scenario on the canvas. Never claim a design passes unless the results above say so.
 Reference design (for you, the coach; reveal it only if the learner asks for the answer): ${C.reference.summary} Why: ${C.reference.decisions.join(' ')} Trade-offs: ${C.reference.tradeoffs.join(' ')}`;
 }
-function cxAskDesign(id){
-  const old = cxChats().find(x=> !x.iv && x.attach && x.attach.kind==='build' && x.attach.id===id);
-  cx.chat = old || cxNewChat({kind:'build', id});
-  cx.view = 'ask'; setMode('coach'); routeSync();
-  const ta = $('#cx-text'); if(ta) ta.focus();
-}
+function cxAskDesign(id){ tnAskAbout('build', id); }
 
 /* ---------- Mock interview ---------- */
 const CX_IV_KINDS = [
@@ -747,84 +649,25 @@ function cxAddToPlan(items, why){
   plLayout(PL, pd.today()); plSave();
   return added;
 }
-function cxRenderPlan(v){
-  const saved = cx.planOut || cxJ(CX_PLANS, null);
-  const mins = PL ? PL.mins : 45;
-  v.innerHTML = `<div class="cx-pad"><div class="cx-plan">
-    <header class="cx-h"><h1>Study plan</h1><p>The coach reads your real progress${PL ? ' and My Plan' : ''}, finds the gaps, and proposes the next week using this site's lessons, simulations and problems. You choose what goes into My Plan.</p></header>
-    ${cxVia() ? '' : cxConnectCard()}
-    <section class="ds-card cx-pform"><label class="cx-f wide"><span>Anything the coach should know? (optional)</span><textarea id="cx-pnote" rows="2" placeholder="For example: interview at a fintech in three weeks; graphs feel hard; only 30 minutes on weekdays">${esc(cx.planNote)}</textarea></label>
-      <div class="cx-acts"><button type="button" class="btn-ink" id="cx-pgo" ${cxVia() ? '' : 'disabled'}>Plan my next 7 days</button><span class="cx-mini">${PL ? `Uses your plan's ${mins} minutes a study day.` : 'No My Plan yet: the coach assumes about 45 minutes a day.'}</span></div></section>
-    <div id="cx-pout">${saved ? cxPlanHtml(saved) : ''}</div>
-  </div></div>`;
-  $('#cx-pnote').oninput = e=>{ cx.planNote = e.target.value; };
-  v.querySelectorAll('[data-cxset]').forEach(b=> b.onclick = ()=> cxOpenSettings());
-  $('#cx-pgo').onclick = ()=> cxPlanGo();
-  if(saved) cxPlanWire(saved);
-}
-function cxPlanHtml(P){
-  const inPlan = t=> PL && PL.tasks.some(o=> o.kind===t.kind && o.ref===t.ref);
-  return `<section class="cx-pres"><header><p class="al-eye">${esc(pd.fmt(pd.key(new Date(P.at)), {day:'numeric', month:'short'}))} · by ${esc(cxModelName(P.model || ''))}</p><h2>${esc(P.headline)}</h2><div class="md">${cxMd(P.summary)}</div></header>
-    <ol class="cx-ptasks">${P.tasks.map((x, i)=>{ const t = cxTaskOf(x); if(!t) return ''; return `<li><span class="cx-pday">${esc(x.day)}</span><div><button type="button" class="cx-ref" data-ref="${esc(x.kind)}/${esc(x.ref)}">${esc(t.title)}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><span class="cx-psub">${esc(t.sub)} · ${t.mins} min${inPlan(x) ? ' · in My Plan' : ''}</span><p>${esc(x.why)}</p></div></li>`; }).join('')}</ol>
-    <div class="cx-acts">${PL ? '<button type="button" class="btn-ink" id="cx-padd">Put these at the front of My Plan</button><button type="button" class="btn" id="cx-popen">Open My Plan</button>' : '<button type="button" class="btn-ink" id="cx-psetup">Set up My Plan first</button><span class="cx-mini">Then come back here to add these days to it.</span>'}</div></section>`;
-}
-function cxPlanWire(P){
-  const box = $('#cx-pout'); cxWireMd(box);
-  const on = (id, f)=>{ const b = $(id); if(b) b.onclick = f; };
-  on('#cx-padd', ()=>{ const n = cxAddToPlan(P.tasks, 'Coach plan, ' + pd.fmt(pd.key(new Date(P.at)), {day:'numeric', month:'short'})); toast(n ? `Added ${n} task${n > 1 ? 's' : ''} to the front of My Plan; the rest moved back to make room.` : 'They were already in My Plan; they are at the front now.'); box.innerHTML = cxPlanHtml(P); cxPlanWire(P); });
-  on('#cx-popen', ()=>{ plS.view = 'week'; plS.week = null; setMode('plan'); });
-  on('#cx-psetup', ()=>{ plS.draft = plDraft(); plS.step = 0; plS.view = 'setup'; setMode('plan'); });
-}
-async function cxPlanGo(){
-  const btn = $('#cx-pgo'), out = $('#cx-pout'); if(cx.busy) return;
-  cx.busy = true; btn.disabled = true; btn.textContent = 'Planning…';
-  out.innerHTML = '<div class="cx-writing" role="status"><span class="cx-think" aria-hidden="true"><i></i><i></i><i></i></span><p>Reading your progress and the catalog.</p></div>';
-  const days = Array.from({length:7}, (_, i)=> pd.add(pd.today(), i)), studyDays = PL ? days.filter(d=> plIsStudy(PL, d)) : days;
-  const schema = {type:'object', additionalProperties:false, required:['headline', 'summary', 'tasks'], properties:{
-    headline:{type:'string'}, summary:{type:'string'},
-    tasks:{type:'array', items:{type:'object', additionalProperties:false, required:['day', 'kind', 'ref', 'why'], properties:{day:{type:'string', enum:studyDays.map(d=> pd.fmt(d))}, kind:{type:'string', enum:['lesson', 'dsa', 'i150', 'sd', 'problem', 'build']}, ref:{type:'string'}, why:{type:'string'}}}}}};
-  const sys = [{type:'text', text:CX_BASE + '\n\n' + cxCatalog(), cache_control:{type:'ephemeral'}},
-    {type:'text', text:`## Task: plan the learner's next 7 days on this site\nRead their progress below. Find their two or three most important gaps for their goals, then choose real site content (catalog IDs only) for the study days ${studyDays.map(d=> pd.fmt(d)).join(', ')}, about ${PL ? PL.mins : 45} minutes a day (lessons ~15-20 min, problems 20-45 min, system design 35-45 min). Prefer things not yet done; revisit a weak area with a related easier problem before a harder one; mix watching (DSA lessons, concept labs) with doing (problems). Each task's "why" is one sentence tied to their real progress. "headline" is a short sentence naming the focus. "summary" is two or three sentences on the gaps you found and the order you chose.\n\n## Their real progress\n` + cxSnapshot()}];
-  try{
-    const msg = await cxCall({system:sys, messages:[{role:'user', content:cx.planNote.trim() ? 'My notes: ' + cx.planNote.trim() : 'Plan my next week.'}], effort:'medium', maxTokens:16000, format:{type:'json_schema', schema}});
-    const note = cxStopNote(msg); if(note) throw new Error(note);
-    const o = JSON.parse(cxText(msg)), tasks = (o.tasks || []).filter(t=> cxRef(t.kind, t.ref));
-    if(!tasks.length) throw new Error('The reply named no content that exists on this site, so there is nothing to schedule. Try again.');
-    const P = cx.planOut = {at:Date.now(), model:msg.model, headline:o.headline, summary:o.summary, tasks, dropped:(o.tasks || []).length - tasks.length};
-    store.set(CX_PLANS, JSON.stringify(P));
-    out.innerHTML = cxPlanHtml(P); cxPlanWire(P);
-  }catch(e){
-    const E = await cxErr(e);
-    out.innerHTML = `<div class="cx-err" role="alert"><p>${esc(E.msg)}</p>${E.settings ? '<div><button type="button" class="btn sm" data-cxset="1">Open settings</button></div>' : ''}</div>`;
-    out.querySelectorAll('[data-cxset]').forEach(b=> b.onclick = ()=> cxOpenSettings());
-  }finally{ cx.busy = false; const b = $('#cx-pgo'); if(b){ b.disabled = !cxVia(); b.textContent = 'Plan my next 7 days'; } }
-}
-
 /* ---------- settings ---------- */
 function cxRenderSettings(box){
   const via = cxVia(), key = cxKey(), m = cxModel();
-  box.innerHTML = `<div class="cx"><div class="lr-subbar"><button type="button" class="lr-back" id="cx-sback">${CX_ICON.back}${cx.settingsFrom==='@interview' ? 'Interview' : 'Coach'}</button><span class="lr-crumb">Settings</span></div>
+  box.innerHTML = `<div class="cx"><div class="lr-subbar"><button type="button" class="lr-back" id="cx-sback">${CX_ICON.back}Tony's settings</button><span class="lr-crumb">Settings</span></div>
     <div class="cx-pad"><div class="cx-set">
-      <header class="cx-h"><h1>Coach settings</h1><p>The Coach is Claude, called live from your browser through Anthropic's API.</p></header>
+      <header class="cx-h"><h1>Your Anthropic key</h1><p>Optional. With a key, Tony can use Claude, called from your browser through Anthropic's API and billed to your key, and the mock interview room works.</p></header>
       <section class="ds-card"><span class="ds-kick">Your Anthropic API key</span>
-        <p>${key ? `Saved in this browser, ending in <code>${esc(key.slice(-4))}</code>.` : COACH_PROXY && COACH_PROXY.url ? 'Optional here: this site offers a free Coach with a daily limit. Add your own key to go past it.' : 'Needed to use the Coach. Create one in the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>; usage is billed to it.'}</p>
+        <p>${key ? `Saved in this browser, ending in <code>${esc(key.slice(-4))}</code>.` : 'Create one in the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>; usage is billed to it.'}</p>
         <form class="cx-keyf" id="cx-keyf" autocomplete="off"><label class="fld"><span>API key</span><span class="pw"><input id="cx-key" type="password" autocomplete="off" spellcheck="false" placeholder="${key ? 'Paste a new key to replace it' : 'sk-ant-…'}"><button type="button" class="pw-eye" id="cx-eye" aria-label="Show key">Show</button></span></label>
           <div class="cx-acts"><button type="submit" class="btn-ink sm" id="cx-ksave">Save and check</button>${key ? '<button type="button" class="btn sm" id="cx-kdel">Remove the key</button>' : ''}</div>
           <p class="cx-kres" id="cx-kres" role="status"></p></form>
         <p class="cx-mini">The key is stored only in this browser's local storage. It is never synced to your Learners Room account and is sent only to api.anthropic.com. Anyone who can use this browser profile can use it, so remove it on a shared computer.</p></section>
       <section class="ds-card"><span class="ds-kick">Model</span><div class="cx-models" role="radiogroup" aria-label="Model">${CX_MODELS.map(([id, n, d])=> `<button type="button" role="radio" class="cx-model" data-model="${id}" aria-checked="${m===id}"><b>${n}</b><span>${d}</span></button>`).join('')}</div></section>
-      <section class="ds-card"><span class="ds-kick">What the Coach sends</span><ul class="ds-goals"><li>Your messages, and the conversation so far.</li><li>When "Share my progress" is on: a summary of what you finished on this site (lesson and problem names, counts, your plan). Never your email or password.</li><li>When you ask about a problem: its statement, your code and your last test run.</li><li>In interviews: your answers, code or notes, and your real test runs.</li></ul>
-        <p class="cx-mini">Conversations are kept in this browser. Interview scorecards also sync with your account when you are logged in.</p>
-        <div class="cx-acts"><button type="button" class="btn sm" id="cx-wipe">Delete all Coach conversations</button></div></section>
     </div></div></div>`;
-  const back = ()=>{
-    if(cx.settingsFrom==='@interview'){ cx.view = 'ask'; cx.settingsFrom = null; setMode('interview'); return; }
-    cx.view = cx.settingsFrom && cx.settingsFrom!=='settings' ? cx.settingsFrom : 'ask'; renderCoach(); routeSync(); };
+  const back = ()=> tnRenderSettings(box);
   $('#cx-sback').onclick = back;
   $('#cx-eye').onclick = ()=>{ const i = $('#cx-key'), show = i.type==='password'; i.type = show ? 'text' : 'password'; $('#cx-eye').textContent = show ? 'Hide' : 'Show'; };
   box.querySelectorAll('[data-model]').forEach(b=> b.onclick = ()=>{ store.set(CX_MODEL, b.dataset.model); box.querySelectorAll('[data-model]').forEach(x=> x.setAttribute('aria-checked', x===b)); });
   const del = $('#cx-kdel'); if(del) del.onclick = ()=>{ try{ localStorage.removeItem(CX_KEY); }catch(e){} delete mem[CX_KEY]; cxRenderSettings(box); toast('Key removed from this browser.'); };
-  $('#cx-wipe').onclick = ()=>{ store.set(CX_CHATS, '[]'); cx.chat = null; toast('All Coach conversations were deleted from this browser.'); };
   $('#cx-keyf').onsubmit = async e=>{
     e.preventDefault();
     const k = $('#cx-key').value.trim(), out = $('#cx-kres');
@@ -836,7 +679,7 @@ function cxRenderSettings(box){
       const info = await client.models.retrieve(cxModel());
       store.set(CX_KEY, k);
       out.className = 'cx-kres good'; out.textContent = `Saved. The key works and can use ${info.display_name || cxModelName(cxModel())}.`;
-      setTimeout(()=>{ if(cx.view==='settings') back(); }, 900);
+      setTimeout(()=>{ if(document.contains($('#cx-keyf'))) back(); }, 900);
     }catch(err){
       const E = await cxErr(err);
       out.className = 'cx-kres bad'; out.textContent = (E.msg || 'The key could not be checked.') + ' The key was not saved.';
@@ -852,22 +695,16 @@ function cxRenderSettings(box){
     const p = I150_BY[iv.id], bar = document.querySelector('#dsa .ix-page .lr-subbar');
     if(!p || !bar || (ivTest() && ivTest().ids.includes(p.id))) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'lr-pn-b cx-askbtn'; b.id = 'cx-ask-p';
-    b.innerHTML = '<span class="sig" aria-hidden="true"></span><span>Ask the Coach</span>'; b.title = 'Ask the AI Coach about this problem, with your code and your last run';
+    b.innerHTML = '<span class="sig" aria-hidden="true"></span><span>Ask Tony</span>'; b.title = 'Ask Tony about this problem, with your code and its test runs';
     b.onclick = ()=> cxAskAbout(p.id);
     const pn = bar.querySelector('.lr-pn'); if(pn) bar.insertBefore(b, pn); else bar.appendChild(b);
   };
 }
 
+/* the old address of the Coach opens Tony; #/coach/interview still opens the mock interview */
 PAGES.coach = {
   el:'#coach',
-  render: renderCoach,
-  stop(){ cxStopTimer(); const b = $('#coach'); if(b) b.innerHTML = ''; },  /* the Interview page reuses the same element ids */
-  home(){ if(cx.view==='settings') cx.view = 'ask'; renderCoach(); routeSync(); },
-  route: ()=> cx.view==='ask' ? '' : '/' + cx.view,
-  open(rest){
-    if(rest==='interview'){ setMode('interview'); history.replaceState(null, '', routeNow()); return; }  /* the old address of the mock interview */
-    const v = ['ask', 'plan', 'settings'].includes(rest) ? rest : 'ask'; if(cx.view!==v){ if(v==='settings') cx.settingsFrom = cx.view; cx.view = v; renderCoach(); } },
-  search(add){ add('AI Coach', 'Ask about DSA, Python, Java or system design', ()=>{ cx.view = 'ask'; setMode('coach'); });
-    add('Study plan from the Coach', 'Coach · plan the next week from your progress', ()=>{ cx.view = 'plan'; setMode('coach'); }); },
+  render(){ setTimeout(()=>{ if(mode==='coach'){ tn.view = 'chat'; setMode('tony'); history.replaceState(null, '', routeNow()); } }); },
+  open(rest){ if(rest==='interview'){ setMode('interview'); history.replaceState(null, '', routeNow()); } },
 };
 window.LR_COACH = { state: cx, md: cxMd, snapshot: cxSnapshot, catalog: cxCatalog, ref: cxRef, addToPlan: cxAddToPlan, problemText: cxProblemText, settings: cxOpenSettings, planCounts: t=> plReallyDone(t) };
