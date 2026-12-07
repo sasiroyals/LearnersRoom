@@ -1,0 +1,347 @@
+# Every piece of third-party software, font or material that Learners Room ships, loads or is built with.
+#
+# tools/licenses.py reads this file to write THIRD_PARTY_NOTICES.md and third_party/sbom.cdx.json, and the site
+# shows the "shipped" and "loaded" entries on its Open-source credits page (#/credits). CI runs
+# `python tools/licenses.py --check`, which fails when the code uses something that is not listed here, when a
+# listed version differs from the one in the code, when a licence is not on the allowed list, or when a licence
+# text is missing.
+#
+# Licence texts in assets/licenses/ were copied from the files of the exact version we use (npm package,
+# release tag or the font's own repository); `licence_from` says where each one came from.
+#
+# use:
+#   shipped  - a copy is served from learners-room.com (assets/vendor)
+#   loaded   - visitors' browsers download it from a public CDN when the page needs it; we do not host a copy
+#   build    - used to build, test or deploy the site; never sent to visitors
+#   guidance - material that informed our own work; none of its text or code is shipped
+
+allowed = ["MIT", "Apache-2.0", "MPL-2.0", "OFL-1.1", "PSF-2.0", "Unlicense", "NCSA", "CC-BY-4.0"]
+
+[[dep]]
+name = "@anthropic-ai/sdk"
+version = "1.17.0"
+use = "shipped"
+what = "Official Anthropic TypeScript SDK. The AI Coach uses it to call Claude. Bundled into one browser module."
+files = ["assets/vendor/anthropic-sdk-1.17.0.mjs"]
+source = "https://github.com/anthropics/anthropic-sdk-typescript"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/anthropic-sdk-1.17.0-Apache-2.0.txt"
+licence_from = "LICENSE in the npm package @anthropic-ai/sdk@1.17.0 (identical to assets/vendor/anthropic-sdk-LICENSE.txt)"
+copyright = "Copyright 2023 Anthropic, PBC."
+modified = "No source changes. Bundled and minified with esbuild 0.28.2 (rebuilt on 2026-12-05 from the steps in assets/vendor/README.md: byte-identical)."
+obligations = "Keep a copy of the Apache-2.0 licence with the copy we serve; keep copyright notices; the package has no NOTICE file."
+
+[[dep]]
+name = "@opentelemetry/api"
+version = "1.10.0"
+use = "shipped"
+what = "Tracing interface the Anthropic SDK imports. esbuild placed it inside the same bundle."
+files = ["assets/vendor/anthropic-sdk-1.17.0.mjs"]
+parent = "@anthropic-ai/sdk"
+source = "https://github.com/open-telemetry/opentelemetry-js"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/opentelemetry-api-1.10.0-Apache-2.0.txt"
+licence_from = "LICENSE in the npm package @opentelemetry/api@1.10.0"
+copyright = "Copyright The OpenTelemetry Authors"
+modified = "No. Bundled and minified with the SDK."
+obligations = "Keep the Apache-2.0 licence with the bundle; no NOTICE file in the package."
+
+[[dep]]
+name = "standardwebhooks"
+version = "1.3.0"
+use = "shipped"
+what = "Webhook signature helper the Anthropic SDK imports; inside the same bundle."
+files = ["assets/vendor/anthropic-sdk-1.17.0.mjs"]
+parent = "@anthropic-ai/sdk"
+source = "https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript"
+licence = "MIT"
+licence_file = "assets/licenses/standardwebhooks-1.3.0-MIT.txt"
+licence_from = "The npm package (1.3.0) has no licence file and declares MIT in package.json. Text taken from libraries/javascript/LICENSE on the repository's main branch (package 1.4.2 on 2026-12-05). Note: the repository root LICENSE is Apache-2.0; the JavaScript library's own folder is MIT."
+copyright = "Copyright (c) 2023 Standard Webhooks"
+modified = "No. Bundled and minified with the SDK."
+obligations = "Include the copyright and permission notice."
+
+[[dep]]
+name = "@stablelib/base64"
+version = "1.0.1"
+use = "shipped"
+what = "Base64 helper used by standardwebhooks; inside the same bundle."
+files = ["assets/vendor/anthropic-sdk-1.17.0.mjs"]
+parent = "standardwebhooks"
+source = "https://github.com/StableLib/stablelib"
+licence = "MIT"
+licence_file = "assets/licenses/stablelib-base64-1.0.1-MIT.txt"
+licence_from = "LICENSE in the npm package @stablelib/base64@1.0.1"
+copyright = "Copyright (C) 2016 Dmitry Chestnykh"
+modified = "No. Bundled and minified with the SDK."
+obligations = "Include the copyright and permission notice."
+
+[[dep]]
+name = "fast-sha256"
+version = "1.3.0"
+use = "shipped"
+what = "SHA-256 used by standardwebhooks; inside the same bundle."
+files = ["assets/vendor/anthropic-sdk-1.17.0.mjs"]
+parent = "standardwebhooks"
+source = "https://github.com/dchest/fast-sha256-js"
+licence = "Unlicense"
+licence_file = "assets/licenses/fast-sha256-1.3.0-Unlicense.txt"
+licence_from = "LICENSE in the npm package fast-sha256@1.3.0"
+copyright = "Dedicated to the public domain by its author (Dmitry Chestnykh)"
+modified = "No. Bundled and minified with the SDK."
+obligations = "None. Credited as a courtesy."
+
+[[dep]]
+name = "Skulpt"
+version = "1.2.0"
+use = "loaded"
+what = "Python in the browser. Runs and traces lesson code and Practice problems."
+urls = ["https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js", "https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"]
+source = "https://github.com/skulpt/skulpt"
+licence = "MIT"
+licence_file = "assets/licenses/skulpt-1.2.0.txt"
+licence_from = "LICENSE in the npm package skulpt@1.2.0"
+copyright = "Copyright (c) 2009-2016 Scott Graham and contributors to the Skulpt Project"
+modified = "No. Our own Python modules in src/shims/ are given to it at run time; Skulpt itself is unchanged."
+obligations = "Include the copyright and permission notice where the software is redistributed. We link to the public CDN copy; credited here."
+
+[[dep]]
+name = "JSBI"
+version = "3.x (built into Skulpt 1.2.0, which declares ^3.1.4)"
+use = "loaded"
+what = "BigInt library compiled into skulpt.min.js."
+parent = "Skulpt"
+source = "https://github.com/GoogleChromeLabs/jsbi"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/jsbi-Apache-2.0.txt"
+licence_from = "LICENSE in the npm package jsbi@3.1.4. Skulpt's minified file does not name the exact 3.x version."
+copyright = "Copyright Google Chrome Labs (the JSBI licence file itself has no copyright line)"
+modified = "No."
+obligations = "Apache-2.0 notice where redistributed; credited here."
+
+[[dep]]
+name = "Pyodide"
+version = "0.29.5"
+use = "loaded"
+what = "CPython compiled to WebAssembly. Runs the Important 150 judge in the browser."
+urls = ["https://cdn.jsdelivr.net/npm/pyodide@0.29.5/"]
+source = "https://github.com/pyodide/pyodide"
+licence = "MPL-2.0"
+licence_file = "assets/licenses/pyodide-0.29.5-MPL-2.0.txt"
+licence_from = "LICENSE at the 0.29.5 tag of github.com/pyodide/pyodide. The npm package pyodide@0.29.5 ships no licence file; its package.json says MPL-2.0."
+copyright = "The Pyodide contributors (the MPL-2.0 licence file has no copyright line)"
+modified = "No. We load the unmodified files from jsDelivr; our judge harness (src/judge/harness.py) is our own code run inside it."
+obligations = "MPL-2.0 is file-level copyleft: if we ever changed and distributed Pyodide's own files, those files' source would have to be available under MPL-2.0. We do not modify or host them."
+
+[[dep]]
+name = "CPython"
+version = "3.13.2 (inside Pyodide 0.29.5)"
+use = "loaded"
+what = "The Python interpreter and standard library that Pyodide runs."
+parent = "Pyodide"
+source = "https://github.com/python/cpython"
+licence = "PSF-2.0"
+licence_file = "assets/licenses/cpython-3.13.2-PSF.txt"
+licence_from = "LICENSE at the v3.13.2 tag of github.com/python/cpython (version read from pyodide-lock.json)"
+copyright = "Copyright (c) 2001 Python Software Foundation; All Rights Reserved"
+modified = "Built for WebAssembly by the Pyodide project; not changed by us."
+obligations = "Keep the PSF licence and copyright notice where redistributed; credited here."
+
+[[dep]]
+name = "Emscripten runtime"
+version = "4.0.9 (inside Pyodide 0.29.5)"
+use = "loaded"
+what = "The WebAssembly toolchain whose runtime code is compiled into Pyodide."
+parent = "Pyodide"
+source = "https://github.com/emscripten-core/emscripten"
+licence = "MIT OR NCSA"
+licence_file = "assets/licenses/emscripten-4.0.9.txt"
+licence_from = "LICENSE at the 4.0.9 tag of github.com/emscripten-core/emscripten (version read from pyodide-lock.json)"
+copyright = "Copyright (c) 2010-2014 Emscripten authors"
+modified = "No."
+obligations = "Keep the notice where redistributed; credited here."
+
+[[dep]]
+name = "Geist and Geist Mono"
+version = "Google Fonts v5"
+use = "loaded"
+what = "The site's typefaces, served by Google Fonts."
+urls = ["https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"]
+source = "https://github.com/vercel/geist-font"
+licence = "OFL-1.1"
+licence_file = "assets/licenses/geist-OFL-1.1.txt"
+licence_from = "ofl/geist/OFL.txt in github.com/google/fonts (Geist Mono's OFL.txt is identical)"
+copyright = "Copyright 2024 The Geist Project Authors"
+modified = "No. Fonts are not changed, renamed or sold on their own."
+obligations = "OFL-1.1: the fonts may be used commercially; they may not be sold by themselves; keep the copyright and licence with any copy of the font files (we host none)."
+
+[[dep]]
+name = "unslop"
+version = "skill used 2026-12-01 to 2026-12-04"
+use = "guidance"
+what = "A Claude design-review skill used to plan the site's visual direction. None of its text or code is in the site."
+source = "https://github.com/heydamir/unslop"
+licence = "CC-BY-4.0"
+licence_file = "assets/licenses/unslop-CC-BY-4.0.txt"
+licence_from = "LICENSE in github.com/heydamir/unslop (main branch, 2026-12-05)"
+copyright = "Damir Sokolovsky"
+modified = "Not redistributed."
+obligations = "CC BY 4.0 asks for attribution when the material or an adaptation of it is shared. We credit it on the Open-source credits page and in docs/homepage-redesign/README.md and docs/dsa-visual-lessons/README.md."
+
+# ---------- build, test and deploy tools (never sent to visitors) ----------
+
+[[dep]]
+name = "playwright"
+version = "1.47.2"
+use = "build"
+what = "Browser tests (npm run test:e2e)."
+declared_in = "package.json"
+source = "https://github.com/microsoft/playwright"
+licence = "Apache-2.0"
+licence_from = "LICENSE and NOTICE in the npm package playwright@1.47.2"
+copyright = "Copyright (c) Microsoft Corporation"
+modified = "No."
+
+[[dep]]
+name = "aws-cdk-lib"
+version = "2.278.0"
+use = "build"
+what = "Defines the accounts backend (infra/cdk)."
+declared_in = "infra/cdk/requirements.txt"
+source = "https://github.com/aws/aws-cdk"
+licence = "Apache-2.0"
+licence_from = "PyPI metadata for aws-cdk-lib 2.278.0"
+copyright = "Copyright Amazon.com, Inc. or its affiliates"
+modified = "No."
+
+[[dep]]
+name = "constructs"
+version = ">=10.0.0,<11.0.0"
+use = "build"
+what = "Required by aws-cdk-lib."
+declared_in = "infra/cdk/requirements.txt"
+source = "https://github.com/aws/constructs"
+licence = "Apache-2.0"
+licence_from = "PyPI metadata for constructs 10.8.1"
+copyright = "Copyright Amazon.com, Inc. or its affiliates"
+modified = "No."
+
+[[dep]]
+name = "boto3"
+version = "unpinned (AWS Lambda's built-in copy at run time)"
+use = "build"
+what = "AWS SDK for Python. The progress API Lambda uses the copy AWS provides; tests use pip's copy."
+declared_in = "infra/cdk/requirements-dev.txt"
+source = "https://github.com/boto/boto3"
+licence = "Apache-2.0"
+licence_from = "PyPI metadata for boto3 1.44.19"
+copyright = "Copyright Amazon.com, Inc. or its affiliates"
+modified = "No. Not packaged with our Lambda code."
+
+[[dep]]
+name = "moto"
+version = ">=5"
+use = "build"
+what = "Local AWS stand-in for the accounts tests."
+declared_in = "infra/cdk/requirements-dev.txt"
+source = "https://github.com/getmoto/moto"
+licence = "Apache-2.0"
+licence_from = "PyPI metadata for moto 5.2.6"
+copyright = "Copyright 2012 Steve Pulec"
+modified = "No."
+
+[[dep]]
+name = "pytest"
+version = "unpinned"
+use = "build"
+what = "Runs the Python test suites."
+declared_in = "infra/cdk/requirements-dev.txt"
+source = "https://github.com/pytest-dev/pytest"
+licence = "MIT"
+licence_from = "PyPI metadata for pytest 9.2.0"
+copyright = "Copyright (c) 2004 Holger Krekel and others"
+modified = "No."
+
+[[dep]]
+name = "actions/checkout"
+version = "v4"
+use = "build"
+what = "GitHub Actions step."
+declared_in = ".github/workflows"
+source = "https://github.com/actions/checkout"
+licence = "MIT"
+licence_from = "LICENSE in github.com/actions/checkout"
+copyright = "Copyright (c) 2018 GitHub, Inc. and contributors"
+modified = "No."
+
+[[dep]]
+name = "actions/setup-node"
+version = "v4"
+use = "build"
+what = "GitHub Actions step."
+declared_in = ".github/workflows"
+source = "https://github.com/actions/setup-node"
+licence = "MIT"
+licence_from = "LICENSE in github.com/actions/setup-node"
+copyright = "Copyright (c) 2018 GitHub, Inc. and contributors"
+modified = "No."
+
+[[dep]]
+name = "actions/setup-python"
+version = "v5"
+use = "build"
+what = "GitHub Actions step."
+declared_in = ".github/workflows"
+source = "https://github.com/actions/setup-python"
+licence = "MIT"
+licence_from = "LICENSE in github.com/actions/setup-python"
+copyright = "Copyright (c) 2018 GitHub, Inc. and contributors"
+modified = "No."
+
+[[dep]]
+name = "aws-actions/configure-aws-credentials"
+version = "v5"
+use = "build"
+what = "GitHub Actions step that signs the deploy in to AWS."
+declared_in = ".github/workflows"
+source = "https://github.com/aws-actions/configure-aws-credentials"
+licence = "MIT"
+licence_from = "LICENSE in github.com/aws-actions/configure-aws-credentials"
+copyright = "Copyright (c) 2019-2022 Amazon.com, Inc. or its affiliates"
+modified = "No."
+
+[[dep]]
+name = "aws-cdk"
+version = "2"
+use = "build"
+what = "CDK command-line tool; CI runs `npx -y aws-cdk@2 synth` to check the accounts stack."
+declared_in = ".github/workflows/checks.yml"
+source = "https://github.com/aws/aws-cdk-cli"
+licence = "Apache-2.0"
+licence_from = "npm metadata for aws-cdk 2.1149.0"
+copyright = "Copyright Amazon.com, Inc. or its affiliates"
+modified = "No."
+
+[[dep]]
+name = "esbuild"
+version = "0.28.2"
+use = "build"
+what = "Bundled the Anthropic SDK into assets/vendor/anthropic-sdk-1.17.0.mjs (steps in assets/vendor/README.md)."
+declared_in = "assets/vendor/README.md"
+source = "https://github.com/evanw/esbuild"
+licence = "MIT"
+licence_from = "npm metadata for esbuild 0.28.2"
+copyright = "Copyright (c) 2020 Evan Wallace"
+modified = "No."
+
+[[dep]]
+name = "wrangler"
+version = "unpinned (run with npx when deploying the optional Coach proxy)"
+use = "build"
+what = "Cloudflare's tool for deploying tools/coach-proxy (optional; not part of the AWS deploy)."
+declared_in = "tools/coach-proxy/README.md"
+source = "https://github.com/cloudflare/workers-sdk"
+licence = "MIT OR Apache-2.0"
+licence_from = "npm metadata for wrangler 4.171.0"
+copyright = "Copyright Cloudflare, Inc."
+modified = "No."

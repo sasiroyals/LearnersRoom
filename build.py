@@ -269,6 +269,15 @@ def coach_js():
     return js_value(cfg) if cfg else "null"
 
 
+CREDITS_BEFORE = "31-credits.js"  # the Open-source credits list, from third_party/inventory.toml
+
+
+def credits_js() -> str:
+    sys.path.insert(0, str(ROOT / "tools"))
+    import licenses
+    return f"const CREDITS = {js_value(licenses.credits_data(licenses.load()))};"
+
+
 def shims_js() -> str:
     shims = {f"src/lib/{p.name}": p.read_text() for p in sorted((SRC / "shims").glob("*.py"))}
     return js_value(shims)
@@ -289,6 +298,8 @@ def build() -> str:
             parts.append(dsa_js())
         if path.name == I150_BEFORE:
             parts.append(i150_js())
+        if path.name == CREDITS_BEFORE:
+            parts.append(credits_js())
         parts.append(path.read_text())
     js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@COACH@*/null", coach_js())
     page = (SRC / "index.html").read_text()
