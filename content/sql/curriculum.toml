@@ -1,0 +1,37 @@
+# The SQL and Relational Databases curriculum: four levels, each a list of concept ids in teaching order.
+# A concept appears on the site only once its lesson exists in concepts/*.toml (tests/test_sql.py checks both ways:
+# every written concept is listed here, and the site never shows a listed id that has no lesson).
+
+[[level]]
+n = 1
+title = "Foundations"
+blurb = "What a database is, how tables hold data, and the six statements you will write every day."
+concepts = ["what-is-a-database", "relational-architecture", "tables-rows-columns", "data-types", "primary-keys",
+  "foreign-keys", "unique-constraints", "composite-keys", "relationships", "schemas", "select", "insert", "update",
+  "delete", "where", "order-by", "limit-offset", "distinct", "null-handling"]
+
+[[level]]
+n = 2
+title = "Intermediate SQL"
+blurb = "Summarise, combine and rank rows: grouping, every kind of join, subqueries, CTEs and window functions."
+concepts = ["aggregates", "group-by", "having", "inner-join", "left-join", "right-join", "full-outer-join",
+  "cross-join", "self-join", "subqueries", "correlated-subqueries", "union", "exists-in", "case", "cte",
+  "recursive-cte", "window-functions", "row-number", "rank-dense-rank", "lead-lag", "running-totals"]
+
+[[level]]
+n = 3
+title = "Database Engineering"
+blurb = "Design tables that stay correct, then look underneath: pages on disk, indexes, plans and the optimizer."
+concepts = ["normalization", "denormalization", "functional-dependencies", "pages-and-storage", "btree-indexes",
+  "hash-indexes", "composite-indexes", "covering-indexes", "index-selectivity", "full-table-scan", "index-scan",
+  "execution-plans", "query-optimizer", "nested-loop-join", "hash-join", "merge-join", "explain-analyze",
+  "query-performance"]
+
+[[level]]
+n = 4
+title = "Advanced Database Architecture"
+blurb = "Keep data safe when many people write at once, and keep it running across many machines."
+concepts = ["acid", "transactions", "commit-rollback", "isolation-levels", "dirty-reads", "non-repeatable-reads",
+  "phantom-reads", "optimistic-locking", "pessimistic-locking", "deadlocks", "mvcc", "write-ahead-logging",
+  "connection-pooling", "read-replicas", "replication", "partitioning", "sharding", "failover", "backup-recovery",
+  "migrations"]

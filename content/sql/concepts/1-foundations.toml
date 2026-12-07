@@ -1,0 +1,921 @@
+# Level 1: Foundations. Format: content/sql/README.md
+
+[[concept]]
+id = "where"
+title = "WHERE: keep only the rows you want"
+sim = "pipeline"
+keywords = ["filter", "condition", "predicate"]
+setup = """
+CREATE TABLE plants (
+  plant_id   integer PRIMARY KEY,
+  name       text NOT NULL,
+  kind       text NOT NULL,
+  price      numeric(6,2) NOT NULL,
+  in_stock   integer NOT NULL
+);
+INSERT INTO plants VALUES
+  (1, 'Snake plant', 'indoor', 18.00, 12),
+  (2, 'Lavender', 'outdoor', 7.50, 40),
+  (3, 'Fiddle-leaf fig', 'indoor', 45.00, 3),
+  (4, 'Rosemary', 'outdoor', 6.00, 0),
+  (5, 'Pothos', 'indoor', 9.90, 25),
+  (6, 'Olive tree', 'outdoor', 89.00, 2),
+  (7, 'Peace lily', 'indoor', 22.50, 0),
+  (8, 'Thyme', 'outdoor', 5.50, 31);
+"""
+sql = """
+SELECT *
+FROM plants
+WHERE kind = 'indoor' AND in_stock > 0;
+"""
+what = "`WHERE` is a test that every row of the table must pass. Rows where the test is true go on to the result; every other row is left out."
+need = "Tables hold far more rows than any one question needs. A shop with a million orders wants the five placed today, not all of them."
+analogy = "A bouncer at a door with a list of rules. Every person is checked against the rules, one at a time; only the people who pass get in."
+how = ["PostgreSQL reads the rows of the table in `FROM`.", "For each row it works out the `WHERE` test using that row's values.", "If the answer is TRUE, the row is kept. FALSE, or UNKNOWN when a NULL is involved, means the row is dropped.", "Only after filtering does `SELECT` pick the columns to show."]
+takeaways = ["`WHERE` runs once per row and keeps a row only when its test is TRUE.", "Combine tests with `AND` (both must be true) and `OR` (either may be).", "Text is compared exactly: `'Indoor'` and `'indoor'` are different values.", "`WHERE` runs before `SELECT`, so it cannot use a column alias you define in `SELECT`."]
+mistake = "Writing `WHERE kind = indoor` without quotes. PostgreSQL then looks for a column named indoor and fails. Text values always go in single quotes."
+play = "SELECT name, price\nFROM products\nWHERE price < 20 AND NOT discontinued;"
+play_ds = "shop"
+
+[concept.say]
+from = "**FROM plants**: PostgreSQL starts with every row of the table, in the order they happen to sit on disk."
+
+[[concept.quiz]]
+q = "Which rows does `WHERE price > 10 OR in_stock = 0` keep from this table?"
+opts = ["Only rows that are both over 10 and out of stock", "Rows that are over 10, plus rows that are out of stock", "Every row, because OR always passes"]
+a = 1
+why = "`OR` is TRUE when either side is TRUE. Snake plant (18.00) passes on price; Rosemary (6.00, 0 in stock) passes on stock."
+
+[[concept.quiz]]
+q = "Why can't you write `SELECT price * 2 AS doubled FROM plants WHERE doubled > 20`?"
+opts = ["Because `WHERE` runs before `SELECT` creates the alias", "Because aliases must be in capital letters", "Because you can't multiply in SELECT"]
+a = 0
+why = "PostgreSQL filters rows first and computes the `SELECT` list afterwards, so `doubled` does not exist yet when `WHERE` runs. Repeat the expression: `WHERE price * 2 > 20`."
+
+[[concept]]
+id = "primary-keys"
+title = "Primary keys: one name for every row"
+sim = "script"
+keywords = ["pk", "identity", "duplicate key"]
+setup = ""
+sql = """
+CREATE TABLE members (
+  member_id  integer PRIMARY KEY,
+  name       text NOT NULL,
+  city       text
+);
+INSERT INTO members VALUES (1, 'Ines', 'Porto');
+INSERT INTO members VALUES (2, 'Ines', 'Lyon');
+INSERT INTO members VALUES (2, 'Tomas', 'Brno');
+INSERT INTO members (name, city) VALUES ('Kofi', 'Accra');
+UPDATE members SET city = 'Lisbon' WHERE member_id = 1;
+"""
+what = "A primary key is the column (or columns) whose value is different in every row and never missing. It is the row's name: the one thing you can always use to point at exactly that row."
+need = "Two members can share a name and a city. Without a value that is guaranteed to be unique, `UPDATE … WHERE name = 'Ines'` could change the wrong person, and other tables would have nothing reliable to point at."
+analogy = "A passport number. Many people are called Ines; only one passport has number 2. Border staff check the number, not the name."
+how = ["`PRIMARY KEY` on a column means two things at once: UNIQUE and NOT NULL.", "PostgreSQL builds an index on the key, so checking for a duplicate is a quick lookup, not a scan.", "An INSERT whose key already exists is rejected with error 23505; a row with no key is rejected with 23502.", "Other tables refer to a row by its primary key (that's a foreign key, the next lessons)."]
+takeaways = ["A primary key is unique and never NULL, and a table has at most one.", "Pick a value that never changes. An id number is safer than an email address, which people do change.", "Duplicates are refused by the database itself, whatever app sends the row.", "Rows with the same name are fine: only the key must differ."]
+mistake = "Using a real-world value that can change or repeat, like a phone number, as the primary key. When it changes, every table that points at it must change too."
+play = "INSERT INTO customers (customer_id, full_name, email, joined_on)\nVALUES (1, 'Someone New', 'new@example.com', current_date);"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "`CREATE TABLE` makes an empty table. `member_id integer PRIMARY KEY` tells PostgreSQL: every row needs a member_id, and no two rows may share one."
+expect = "ok"
+
+[[concept.steps]]
+say = "The first member arrives with key 1. The table was empty, so the key is free."
+expect = "ok"
+
+[[concept.steps]]
+say = "Another Ines, also from somewhere else. The name repeats, and that is fine: only `member_id` must be unique, and 2 is free."
+expect = "ok"
+
+[[concept.steps]]
+say = "A different person tries to take key 2. PostgreSQL checks the key's index, finds 2 already there, and refuses the whole row."
+why = "If two rows shared key 2, `WHERE member_id = 2` would no longer mean one person."
+expect = "error"
+
+[[concept.steps]]
+say = "This row leaves out `member_id`. A primary key can never be NULL, so it is refused too."
+expect = "error"
+
+[[concept.steps]]
+pre = "To change exactly one member, name them by their key. `WHERE member_id = 1` can only ever match one row."
+say = "Only the first Ines moves to Lisbon. The second Ines, with key 2, is untouched."
+expect = "ok"
+
+[[concept.quiz]]
+q = "A table has `email text PRIMARY KEY`. A customer changes their email. What is the problem?"
+opts = ["None: keys can change freely", "Every other table that refers to the old email must be updated too", "PostgreSQL forbids text primary keys"]
+a = 1
+why = "A primary key is what other tables point at. A value that changes forces changes everywhere it is used, which is why stable ids are the usual choice."
+
+[[concept]]
+id = "relational-architecture"
+title = "Inside a relational database"
+sim = "arch"
+keywords = ["parser", "planner", "executor", "buffer", "pages", "wal", "architecture"]
+setup = """
+CREATE TABLE books (
+  book_id   integer PRIMARY KEY,
+  title     text NOT NULL,
+  author    text NOT NULL,
+  year      integer
+);
+INSERT INTO books
+SELECT g, 'Book ' || g, (ARRAY['Achebe','Borges','Calvino','Duras','Ellison'])[1 + g % 5], 1950 + g % 70
+FROM generate_series(1, 2000) AS g;
+ANALYZE books;
+"""
+sql = "SELECT title, year FROM books WHERE book_id = 1234;"
+what = "A relational database server is a chain of parts. Your SQL is text; the server parses it, checks the names, plans how to run it, runs the plan, and reads or writes 8 KB pages of data, logging every change before it happens."
+need = "Knowing the parts tells you where time goes and where errors come from. A typo fails in the parser, a missing table in the analyzer, a slow query is usually the plan or the pages it reads."
+analogy = "A restaurant kitchen. The waiter takes your order (the client), the chef reads it (parser), checks the pantry has everything (analyzer), decides the order to cook in (planner), cooks (executor), fetching ingredients from the fridge (buffer cache) or the storeroom (disk), and writes every stock change in a ledger first (write-ahead log)."
+how = ["The client sends the statement as plain text.", "The parser turns the text into a tree; the analyzer looks up every table and column.", "The planner estimates the cost of different ways to run it and picks the cheapest.", "The executor runs the plan and asks the buffer cache for the pages it needs.", "A change is written to the write-ahead log before the changed page is written, so a crash can be recovered."]
+takeaways = ["SQL says what you want; the planner decides how to get it.", "All data lives in fixed-size pages, 8 KB in PostgreSQL. Reading fewer pages is what makes queries fast.", "The buffer cache keeps recently used pages in memory.", "The write-ahead log is why a committed change survives a crash."]
+edit_say = "Try a statement with a typo, a missing table, a query without WHERE, or an UPDATE, and watch where it stops and what it touches."
+play = "EXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM orders WHERE order_id = 42;"
+play_ds = "shop"
+
+[concept.say]
+client = "Your app sends `SELECT title, year FROM books WHERE book_id = 1234` to the server as plain text. Nothing has been read yet."
+
+[[concept.quiz]]
+q = "You run `SELEC * FROM books`. Which part of the server reports the error?"
+opts = ["The parser", "The planner", "The executor"]
+a = 0
+why = "The grammar is checked first. `SELEC` is not a keyword, so the statement never reaches the planner. Try it with Your SQL."
+
+[[concept]]
+id = "what-is-a-database"
+title = "What is a database?"
+sim = "script"
+keywords = ["dbms", "storage", "persist", "introduction"]
+setup = ""
+intro = "An empty PostgreSQL database. Watch it do the three jobs every database does: **store** data, **protect** it with rules, and **answer** questions about it."
+sql = """
+CREATE TABLE lamps (
+  lamp_id  integer PRIMARY KEY,
+  room     text NOT NULL,
+  watts    integer NOT NULL CHECK (watts > 0)
+);
+INSERT INTO lamps VALUES (1, 'kitchen', 9), (2, 'hall', 5), (3, 'kitchen', 12);
+INSERT INTO lamps VALUES (4, 'study', -40);
+SELECT room, sum(watts) AS total_watts FROM lamps GROUP BY room ORDER BY room;
+"""
+what = "A database is a program that keeps data safe on disk, enforces the rules you give it, and answers questions about the data in a language (SQL), however many people use it at once."
+need = "A spreadsheet or a file can hold data, but nothing stops a wrong value, two people overwriting each other, or a crash halfway through a save. A database guards against all three."
+analogy = "A library with a strict librarian. Books go on shelves in a known place (storage), damaged or mislabelled books are refused at the desk (rules), and you ask the librarian a question instead of searching every shelf yourself (queries)."
+how = ["You describe the shape of your data once, as tables with columns and rules.", "Every change goes through the database, which checks it against the rules first.", "You ask questions in SQL; the database works out how to find the answer.", "Accepted changes are written so they survive a crash or a power cut."]
+takeaways = ["A database stores data, enforces rules on it and answers questions about it.", "Rules such as `CHECK (watts > 0)` are checked by the database, so no app can sneak bad data in.", "A query describes the answer you want, not the steps to find it.", "PostgreSQL is a relational database: it keeps data in tables of rows and columns."]
+play = "SELECT city, count(*) AS customers\nFROM customers\nGROUP BY city\nORDER BY customers DESC;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "**Store.** First the database is told the shape of the data: a table of lamps, each with an id, a room and its watts, and a rule that watts must be above zero."
+expect = "ok"
+
+[[concept.steps]]
+say = "Three lamps arrive in one statement. The database checks each against the rules, then stores them."
+expect = "ok"
+
+[[concept.steps]]
+say = "**Protect.** A lamp with minus 40 watts breaks the `CHECK` rule. The database refuses it, so the bad value never reaches the table."
+why = "The rule lives in the database, so it protects the data whichever app, script or person sends the row."
+expect = "error"
+
+[[concept.steps]]
+say = "**Answer.** A question in SQL: how many watts per room? The database works out the answer from the rows it holds."
+expect = "ok"
+
+[[concept]]
+id = "tables-rows-columns"
+title = "Tables, rows and columns"
+sim = "script"
+keywords = ["table", "row", "column", "record", "field", "tuple"]
+setup = ""
+sql = """
+CREATE TABLE trains (
+  train_no   integer PRIMARY KEY,
+  origin     text NOT NULL,
+  destination text NOT NULL,
+  departs    time NOT NULL
+);
+INSERT INTO trains VALUES (101, 'Porto', 'Lisbon', '07:15');
+INSERT INTO trains VALUES (205, 'Lisbon', 'Faro', '09:40');
+INSERT INTO trains VALUES (318, 'Porto', 'Braga', '10:05');
+ALTER TABLE trains ADD COLUMN platform integer;
+UPDATE trains SET platform = 4 WHERE train_no = 101;
+SELECT origin, destination FROM trains;
+"""
+what = "A table holds one kind of thing, such as trains. Each **row** is one of those things (one train). Each **column** is one fact that every row has (where it leaves from, when it departs), and every value in a column has the same type."
+need = "Giving every row the same columns is what lets the database check, sort, filter and combine data reliably. You always know that a train has a departure time, and that it is a time."
+analogy = "A timetable on a station wall. The headings across the top are the columns; each line below is one train, a row; and you can read down a column to compare every train's departure time."
+how = ["`CREATE TABLE` names the table and lists its columns with their types.", "`INSERT` adds rows; each row supplies a value for each column (or NULL where allowed).", "`ALTER TABLE … ADD COLUMN` adds a new column to every row at once; existing rows get NULL.", "`SELECT` reads rows back, with any columns you choose, in any order you ask for."]
+takeaways = ["A table is a set of rows that all have the same columns.", "A column has one type; PostgreSQL refuses values that are not of that type.", "Rows have no built-in order. Ask with `ORDER BY` when order matters.", "Adding a column changes every row: existing rows get NULL unless you give a default."]
+play = "SELECT *\nFROM products\nLIMIT 5;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "The table is created with four columns. It has a shape but no rows yet."
+expect = "ok"
+
+[[concept.steps]]
+say = "One row: one train, with a value for every column."
+expect = "ok"
+
+[[concept.steps]]
+say = "A second row. Same columns, different values."
+expect = "ok"
+
+[[concept.steps]]
+say = "A third train. The table now has three rows and four columns."
+expect = "ok"
+
+[[concept.steps]]
+say = "A new column, `platform`, is added to every row at once. Nobody has said which platform yet, so every row holds NULL there."
+expect = "ok"
+
+[[concept.steps]]
+pre = "Train 101 gets its platform. The row is found by its key."
+say = "One cell changes: train 101's platform is now 4. The other rows still have no platform."
+expect = "ok"
+
+[[concept.steps]]
+say = "`SELECT` reads the rows back with only the two columns asked for. The table itself is unchanged."
+expect = "ok"
+
+[[concept]]
+id = "data-types"
+title = "Data types"
+sim = "script"
+keywords = ["integer", "numeric", "text", "varchar", "date", "timestamp", "boolean", "type"]
+setup = """
+CREATE TABLE tickets (
+  ticket_id  integer PRIMARY KEY,
+  seat       varchar(3) NOT NULL,
+  price      numeric(6,2) NOT NULL,
+  travel_on  date NOT NULL,
+  refundable boolean NOT NULL DEFAULT false
+);
+"""
+sql = """
+INSERT INTO tickets VALUES (1, '12A', 49.999, '2026-03-14', true);
+INSERT INTO tickets VALUES (2, '7C', 'cheap', '2026-03-14', false);
+INSERT INTO tickets VALUES (3, '102B', 30, '2026-03-15', false);
+INSERT INTO tickets VALUES (4, '3F', 30, '2026-02-30', false);
+INSERT INTO tickets (ticket_id, seat, price, travel_on) VALUES (5, '9D', 12.5, '2026-03-16');
+SELECT ticket_id, price * 2 AS two_tickets, travel_on + 7 AS week_later FROM tickets;
+"""
+what = "Every column has a data type: whole numbers (`integer`), exact decimals (`numeric`), text (`text`, `varchar(n)`), dates and times (`date`, `timestamp`), true or false (`boolean`) and more. PostgreSQL checks every value against its column's type."
+need = "Types catch mistakes at the door ('cheap' is not a price, 30 February is not a date) and they make the data useful: you can add 7 days to a date or total prices exactly, which you can't do reliably with text."
+analogy = "The boxes on a paper form. The date of birth box only accepts a date, the age box only a number; a clerk hands back the form if you write 'soon' in the age box."
+how = ["PostgreSQL converts each incoming value to its column's type, or refuses the row if it can't.", "`numeric(6,2)` keeps 6 digits with 2 after the point and rounds to fit: 49.999 becomes 50.00.", "`varchar(3)` refuses text longer than 3 characters.", "Dates are checked as real calendar dates, and date arithmetic works: `date + 7` is a week later."]
+takeaways = ["Choose `numeric` for money: it is exact, unlike `real` and `double precision`.", "Use `date` or `timestamp` for dates, never text, so they sort and compare correctly.", "A value that can't be converted is refused with error 22P02 (or 22008 for an impossible date).", "`DEFAULT` fills a column you leave out of an INSERT."]
+mistake = "Storing dates as text like '03/04/2026'. Text sorts letter by letter, so '10/01' comes before '9/12', and nobody can tell whether 03/04 means March or April."
+play = "SELECT order_id, ordered_at, ordered_at::date AS day, ordered_at + interval '3 days' AS ship_by\nFROM orders\nLIMIT 5;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "Every value fits its column. The price 49.999 has three decimal places, so `numeric(6,2)` rounds it to 50.00."
+why = "numeric keeps exactly the precision you declare: money never drifts by fractions of a cent."
+expect = "ok"
+
+[[concept.steps]]
+say = "'cheap' cannot be turned into a number, so the whole row is refused."
+expect = "error"
+
+[[concept.steps]]
+say = "Seat '102B' has four characters; `varchar(3)` allows three. Refused."
+expect = "error"
+
+[[concept.steps]]
+say = "There is no 30 February. PostgreSQL checks dates against the real calendar."
+expect = "error"
+
+[[concept.steps]]
+say = "`refundable` is left out, so its `DEFAULT false` fills it in."
+expect = "ok"
+
+[[concept.steps]]
+say = "Types make arithmetic meaningful: a price doubles exactly, and adding 7 to a date gives the date a week later."
+expect = "ok"
+
+[[concept]]
+id = "foreign-keys"
+title = "Foreign keys: rows that point at rows"
+sim = "script"
+links = true
+keywords = ["fk", "references", "referential integrity", "parent", "child"]
+setup = """
+CREATE TABLE authors (
+  author_id integer PRIMARY KEY,
+  name      text NOT NULL
+);
+INSERT INTO authors VALUES (1, 'Wisława'), (2, 'Kazuo'), (3, 'Chimamanda');
+"""
+sql = """
+CREATE TABLE poems (
+  poem_id    integer PRIMARY KEY,
+  title      text NOT NULL,
+  author_id  integer NOT NULL REFERENCES authors(author_id)
+);
+INSERT INTO poems VALUES (10, 'Under one small star', 1);
+INSERT INTO poems VALUES (11, 'Clouds', 1);
+INSERT INTO poems VALUES (12, 'The remains', 2);
+INSERT INTO poems VALUES (13, 'Lost letter', 7);
+DELETE FROM authors WHERE author_id = 1;
+DELETE FROM authors WHERE author_id = 3;
+"""
+what = "A foreign key is a column whose value must match the primary key of a row in another table. `poems.author_id REFERENCES authors(author_id)` means every poem must point at an author who exists."
+need = "Without it, a poem could name author 7 when there is no author 7, or an author could be deleted while their poems still point at them. Data like that quietly breaks every report built on it."
+analogy = "A library card's member number. The library only lends a book to a member number that exists on its member list, and won't delete a member who still has books out."
+how = ["The referring table (the child) holds a copy of the other table's (the parent's) key.", "On every INSERT or UPDATE of the child, PostgreSQL checks the parent row exists.", "On every DELETE of a parent, PostgreSQL checks no child still points at it.", "`ON DELETE CASCADE` or `ON DELETE SET NULL` change that last rule when you want them to."]
+takeaways = ["A foreign key value must exist as a key in the parent table (or be NULL, if the column allows it).", "The database refuses orphans: rows pointing at nothing.", "By default a parent with children can't be deleted (error 23503).", "Foreign keys are how tables are joined back together in queries."]
+mistake = "Leaving foreign keys out to 'keep things flexible'. Orphan rows appear the first time an app has a bug, and every join over them silently loses data."
+play = "SELECT o.order_id, c.full_name\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nLIMIT 10;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "`poems` is created with `author_id REFERENCES authors(author_id)`: each poem must point at an author that exists."
+expect = "ok"
+
+[[concept.steps]]
+say = "A poem by author 1. PostgreSQL finds author 1 and accepts it. The line shows the link."
+expect = "ok"
+
+[[concept.steps]]
+say = "A second poem by the same author. Many poems can point at one author."
+expect = "ok"
+
+[[concept.steps]]
+say = "A poem by author 2."
+expect = "ok"
+
+[[concept.steps]]
+say = "This poem names author 7. There is no author 7, so the row would point at nothing. Refused."
+expect = "error"
+
+[[concept.steps]]
+pre = "Now try to delete author 1, who still has two poems."
+say = "Refused: two poems still point at author 1. Deleting the author would leave them pointing at nothing."
+expect = "error"
+
+[[concept.steps]]
+pre = "Author 3 has no poems."
+say = "Nothing points at author 3, so the delete is allowed."
+expect = "ok"
+
+[[concept]]
+id = "unique-constraints"
+title = "Unique constraints"
+sim = "script"
+keywords = ["unique", "duplicate", "constraint", "natural key"]
+setup = """
+CREATE TABLE players (
+  player_id  integer PRIMARY KEY,
+  username   text NOT NULL UNIQUE,
+  email      text UNIQUE,
+  team       text
+);
+INSERT INTO players VALUES (1, 'quietfox', 'fox@example.com', 'red'), (2, 'tidepool', NULL, 'blue');
+"""
+sql = """
+INSERT INTO players VALUES (3, 'kiteflyer', 'kite@example.com', 'red');
+INSERT INTO players VALUES (4, 'quietfox', 'other@example.com', 'blue');
+INSERT INTO players VALUES (5, 'saltmarsh', NULL, 'blue');
+UPDATE players SET email = 'fox@example.com' WHERE player_id = 3;
+ALTER TABLE players ADD CONSTRAINT one_name_per_team UNIQUE (team, player_id);
+"""
+what = "A `UNIQUE` constraint says no two rows may have the same value in a column (or the same combination in several columns). Unlike a primary key, a table can have many, and the columns may allow NULL."
+need = "Some facts must never repeat even though they aren't the row's id: a username, an email address, a seat on a flight. The database is the only place that can guarantee it, even when two sign-ups arrive in the same millisecond."
+analogy = "Seat numbers in a theatre. Each ticket has its own ticket number (the primary key), but the box office also refuses to sell seat F12 twice for the same show."
+how = ["PostgreSQL builds an index for each unique constraint.", "Before writing a value, it looks the value up in that index; if it is there, the write is refused with error 23505.", "NULL is never equal to anything, so several rows may hold NULL in a unique column.", "A unique constraint on (a, b) allows a repeat of a or of b, but not of the pair."]
+takeaways = ["`UNIQUE` stops duplicates in a column that is not the primary key.", "Several NULLs are allowed in a unique column (add `NOT NULL` if that is wrong for you).", "UPDATEs are checked too, not only INSERTs.", "A multi-column unique constraint applies to the combination."]
+mistake = "Checking for a duplicate in app code (SELECT, then INSERT if none). Two requests can both see 'none' and both insert. Only a unique constraint closes that gap."
+play = "SELECT email, count(*)\nFROM customers\nGROUP BY email\nHAVING count(*) > 1;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "A new player with a new username and email. Both unique checks pass."
+expect = "ok"
+
+[[concept.steps]]
+say = "'quietfox' is already taken. The unique index on `username` finds it, and the row is refused."
+expect = "error"
+
+[[concept.steps]]
+say = "A second player with no email. NULL means 'unknown', and two unknowns are never treated as equal, so this is allowed."
+why = "That's why a unique column can hold many NULLs. Add NOT NULL when every row must have a value."
+expect = "ok"
+
+[[concept.steps]]
+pre = "Player 3 tries to change their email to one player 1 already uses."
+say = "Refused. Unique constraints check UPDATEs as well as INSERTs."
+expect = "error"
+
+[[concept.steps]]
+say = "A constraint can cover several columns. Adding it checks every existing row; they all pass, so it is accepted."
+expect = "ok"
+
+[[concept]]
+id = "composite-keys"
+title = "Composite keys"
+sim = "script"
+links = true
+keywords = ["composite", "compound key", "multi-column", "junction"]
+setup = """
+CREATE TABLE students (student_id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE courses (course_code text PRIMARY KEY, title text NOT NULL);
+INSERT INTO students VALUES (1, 'Asha'), (2, 'Bo'), (3, 'Cyd');
+INSERT INTO courses VALUES ('DB1', 'Databases'), ('ST2', 'Statistics');
+"""
+sql = """
+CREATE TABLE enrolments (
+  student_id   integer REFERENCES students(student_id),
+  course_code  text REFERENCES courses(course_code),
+  grade        text,
+  PRIMARY KEY (student_id, course_code)
+);
+INSERT INTO enrolments VALUES (1, 'DB1', 'A'), (1, 'ST2', NULL), (2, 'DB1', 'B');
+INSERT INTO enrolments VALUES (1, 'DB1', 'C');
+INSERT INTO enrolments VALUES (3, 'ST2', NULL);
+"""
+what = "A composite key is a primary key made of two or more columns together. No single column has to be unique; the combination does."
+need = "Some rows are only identified by a pair of things. One student takes many courses and one course has many students, but a student is enrolled in a given course once."
+analogy = "A seat in a stadium is identified by row and seat number together. There are many seat 7s and many row Ks, but only one seat K7."
+how = ["`PRIMARY KEY (student_id, course_code)` declares the key over both columns.", "Each column may repeat on its own; the pair may not.", "Neither part may be NULL, because both are part of the primary key.", "Each part is often also a foreign key, pointing at its own table."]
+takeaways = ["A composite key is unique as a combination, not column by column.", "It's the natural key of a junction table, which links two tables many-to-many.", "Every column in a primary key is automatically NOT NULL.", "Order matters for the key's index: (student_id, course_code) helps lookups by student first."]
+play = "SELECT order_id, product_id, quantity\nFROM order_items\nWHERE order_id = 12;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "`enrolments` links students to courses. Its key is the pair (student, course). Each part also points at its own table."
+expect = "ok"
+
+[[concept.steps]]
+say = "Three enrolments. Student 1 appears twice and DB1 appears twice, but no pair repeats. Follow the lines: each enrolment points at one student and one course."
+expect = "ok"
+
+[[concept.steps]]
+say = "Student 1 in DB1 again. That exact pair already exists, so the row is refused, even though the grade is different."
+expect = "error"
+
+[[concept.steps]]
+say = "Cyd joins Statistics: a new pair, accepted."
+expect = "ok"
+
+[[concept]]
+id = "relationships"
+title = "Relationships: one-to-one, one-to-many, many-to-many"
+sim = "script"
+links = true
+keywords = ["one-to-many", "many-to-many", "one-to-one", "junction table", "cardinality", "er"]
+setup = """
+CREATE TABLE people (person_id integer PRIMARY KEY, name text NOT NULL);
+INSERT INTO people VALUES (1, 'Amara'), (2, 'Bastian'), (3, 'Chiara');
+"""
+sql = """
+CREATE TABLE passports (
+  passport_no  text PRIMARY KEY,
+  person_id    integer NOT NULL UNIQUE REFERENCES people(person_id)
+);
+INSERT INTO passports VALUES ('P-881', 1), ('P-302', 2);
+CREATE TABLE phones (
+  phone_id   integer PRIMARY KEY,
+  person_id  integer NOT NULL REFERENCES people(person_id),
+  number     text NOT NULL
+);
+INSERT INTO phones VALUES (1, 1, '555-0101'), (2, 1, '555-0177'), (3, 3, '555-0143');
+CREATE TABLE clubs (club_id integer PRIMARY KEY, name text NOT NULL);
+INSERT INTO clubs VALUES (10, 'Chess'), (11, 'Rowing');
+CREATE TABLE memberships (
+  person_id  integer REFERENCES people(person_id),
+  club_id    integer REFERENCES clubs(club_id),
+  PRIMARY KEY (person_id, club_id)
+);
+INSERT INTO memberships VALUES (1, 10), (2, 10), (2, 11), (3, 11);
+"""
+what = "Tables relate to each other in three ways. **One-to-one**: each person has at most one passport. **One-to-many**: a person has many phones. **Many-to-many**: people join many clubs, and clubs have many people, so a third table records each pairing."
+need = "Getting the relationship right decides where the foreign key goes. Put it in the wrong place and you either can't store real data (a second phone) or you store contradictions."
+analogy = "A family tree drawn on paper: one person has one birth certificate, one parent has many children, and cousins belong to many families at once, so you draw a separate line for every link."
+how = ["One-to-many: the foreign key goes on the 'many' side (each phone names its person).", "One-to-one: a foreign key that is also UNIQUE, so no person can have two passports.", "Many-to-many: a junction table holds one row per pair, with a foreign key to each side.", "The junction table's primary key is usually the pair itself."]
+takeaways = ["One-to-many is the most common: the child row stores the parent's key.", "UNIQUE on a foreign key turns one-to-many into one-to-one.", "Many-to-many always needs a junction table.", "Draw the lines before you create the tables."]
+mistake = "Storing many-to-many in one column, like `clubs = 'Chess,Rowing'`. The database can't check the values, join on them or count them properly."
+play = "SELECT e.full_name, p.name AS project, a.role\nFROM assignments a\nJOIN employees e ON e.emp_id = a.emp_id\nJOIN projects p ON p.project_id = a.project_id\nORDER BY p.name;"
+play_ds = "staff"
+
+[[concept.steps]]
+say = "**One-to-one.** `passports.person_id` is a foreign key and also UNIQUE: a passport belongs to one person, and a person can't have two."
+expect = "ok"
+
+[[concept.steps]]
+say = "Amara and Bastian get passports. Each line goes from one passport to one person."
+expect = "ok"
+
+[[concept.steps]]
+say = "**One-to-many.** `phones.person_id` is a foreign key without UNIQUE, so one person can own many phones."
+expect = "ok"
+
+[[concept.steps]]
+say = "Amara has two phones and Chiara one. Two lines meet at Amara: that's the 'many' side."
+expect = "ok"
+
+[[concept.steps]]
+say = "**Many-to-many** needs a third table. First the clubs."
+expect = "ok"
+
+[[concept.steps]]
+say = "The clubs exist, but nothing links them to people yet."
+expect = "ok"
+
+[[concept.steps]]
+say = "`memberships` is the junction table: one row per (person, club) pair, with a foreign key to each side."
+expect = "ok"
+
+[[concept.steps]]
+say = "Bastian is in two clubs and Chess has two members. Every pairing is its own row, with two lines out of it."
+expect = "ok"
+
+[[concept]]
+id = "schemas"
+title = "Database schemas"
+sim = "script"
+keywords = ["schema", "namespace", "search_path", "public"]
+setup = ""
+sql = """
+CREATE SCHEMA sales;
+CREATE SCHEMA support;
+CREATE TABLE sales.tickets (ticket_id integer PRIMARY KEY, amount numeric(8,2) NOT NULL);
+CREATE TABLE support.tickets (ticket_id integer PRIMARY KEY, problem text NOT NULL);
+INSERT INTO sales.tickets VALUES (1, 120.00), (2, 45.50);
+INSERT INTO support.tickets VALUES (1, 'Login fails');
+SET search_path TO support;
+SELECT * FROM tickets;
+"""
+what = "A schema is a named folder inside a database that holds tables (and other objects). Two schemas can each have a table called `tickets` without clashing. Every PostgreSQL database starts with a schema called `public`."
+need = "Large systems have hundreds of tables owned by different teams. Schemas group them, avoid name clashes, and let you grant access to one team's tables at a time."
+analogy = "Folders on a computer. Two folders can each contain a file called notes.txt; you tell them apart by the folder name, sales/notes.txt and support/notes.txt."
+how = ["`CREATE SCHEMA sales` makes a new namespace.", "`sales.tickets` names a table inside it; the schema name comes first.", "Unqualified names are looked up along the `search_path`, which starts with `public` by default.", "The word schema is also used for the overall design of a database (its tables and keys). Here it means the namespace."]
+takeaways = ["A schema is a namespace for tables inside one database.", "Fully qualified names look like `schema.table`.", "`search_path` decides which schema an unqualified name means.", "The Playground puts each practice dataset in its own schema: shop, bank, staff and more."]
+play = "SELECT table_schema, table_name\nFROM information_schema.tables\nWHERE table_schema NOT IN ('pg_catalog', 'information_schema')\nORDER BY 1, 2;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "A schema called `sales`. It is empty for now."
+expect = "ok"
+
+[[concept.steps]]
+say = "And a second schema, `support`."
+expect = "ok"
+
+[[concept.steps]]
+say = "A `tickets` table inside `sales`."
+expect = "ok"
+
+[[concept.steps]]
+say = "Another table also called `tickets`, inside `support`. No clash: their full names differ."
+expect = "ok"
+
+[[concept.steps]]
+say = "Rows go into `sales.tickets`, named in full."
+expect = "ok"
+
+[[concept.steps]]
+say = "And one row into `support.tickets`."
+expect = "ok"
+
+[[concept.steps]]
+say = "Now unqualified names are looked up in `support` first."
+expect = "ok"
+
+[[concept.steps]]
+say = "So plain `tickets` means `support.tickets`: one row, the login problem."
+expect = "ok"
+
+[[concept]]
+id = "select"
+title = "SELECT: choose the columns and compute new ones"
+sim = "pipeline"
+keywords = ["select", "columns", "alias", "expression", "projection"]
+setup = """
+CREATE TABLE trips (
+  trip_id    integer PRIMARY KEY,
+  rider      text NOT NULL,
+  km         numeric(5,1) NOT NULL,
+  minutes    integer NOT NULL,
+  fare       numeric(6,2) NOT NULL
+);
+INSERT INTO trips VALUES (1, 'Dev', 4.2, 14, 8.90), (2, 'Elif', 12.8, 31, 21.40), (3, 'Hiro', 2.1, 9, 5.10),
+  (4, 'Ines', 7.5, 22, 13.30), (5, 'Jonah', 19.0, 44, 30.80), (6, 'Kavya', 1.4, 6, 4.20);
+"""
+sql = """
+SELECT rider,
+       km,
+       round(km / (minutes / 60.0), 1) AS km_per_hour,
+       fare * 0.9 AS member_fare
+FROM trips;
+"""
+what = "`SELECT` lists what each result row should contain: some of the table's columns, and new values computed from them, each optionally renamed with `AS`."
+need = "Tables often have many columns you don't need, and the number you want (a speed, a discounted price) is usually not stored but worked out from what is."
+analogy = "A recipe card written from a full cookbook page: you copy only the lines you need, and you work out the quantities for four people instead of eight."
+how = ["`FROM` supplies the rows; `SELECT` runs for each of them.", "Each item in the list becomes one column of the result.", "Expressions use the row's values: arithmetic, functions like `round`, text joining with `||`.", "`AS name` names a result column; without it PostgreSQL makes up a name such as `?column?`."]
+takeaways = ["`SELECT` decides the columns of the result, not which rows (that's `WHERE`).", "`SELECT *` means every column, which is fine for exploring but fragile in app code.", "Computed columns are calculated per row as the query runs; nothing is stored.", "Name computed columns with `AS` so the result is readable."]
+mistake = "Dividing two integers: `minutes / 60` is 0 for 14 minutes, because integer division drops the fraction. Write `minutes / 60.0` to get a decimal."
+play = "SELECT name, price, round(price * 1.2, 2) AS price_with_tax\nFROM products;"
+play_ds = "shop"
+
+[concept.say]
+select = "**SELECT** builds each result row: the rider and distance as they are, the speed worked out from km and minutes, and the fare after a 10% member discount."
+
+[[concept.quiz]]
+q = "`SELECT minutes / 60 FROM trips` returns 0 for a 14-minute trip. Why?"
+opts = ["Both are integers, so the division drops the fraction", "PostgreSQL rounds every result down", "The column is called minutes, not hours"]
+a = 0
+why = "Integer divided by integer gives an integer in PostgreSQL. Make one side a decimal (`60.0`) or cast it: `minutes::numeric / 60`."
+
+[[concept]]
+id = "insert"
+title = "INSERT: add rows"
+sim = "script"
+keywords = ["insert", "values", "returning", "default", "add row"]
+setup = """
+CREATE TABLE notes (
+  note_id    integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title      text NOT NULL,
+  pinned     boolean NOT NULL DEFAULT false,
+  created_on date NOT NULL DEFAULT '2026-05-01'
+);
+CREATE TABLE archive (title text NOT NULL, created_on date NOT NULL);
+INSERT INTO archive VALUES ('Old idea', '2025-11-02'), ('Shopping list', '2025-12-24');
+"""
+sql = """
+INSERT INTO notes (title) VALUES ('Call the plumber');
+INSERT INTO notes (title, pinned) VALUES ('Exam dates', true), ('Bike repair', false);
+INSERT INTO notes (pinned) VALUES (true);
+INSERT INTO notes (title, created_on) SELECT title, created_on FROM archive RETURNING note_id, title;
+"""
+what = "`INSERT INTO table (columns) VALUES (…)` adds new rows. You can insert one row, many rows at once, or every row a `SELECT` returns. Columns you leave out get their default."
+need = "Every piece of data in a database arrives through an INSERT, whether it's a sign-up, an order or a sensor reading."
+analogy = "Filling in a new line of a ledger. Some boxes fill themselves (the line number, today's date); you write the rest."
+how = ["Name the columns you are giving values for, in the order your values follow.", "Each row is checked against every rule (types, NOT NULL, keys, CHECKs) before it is stored.", "If any row in the statement fails, none of the statement's rows are stored.", "`RETURNING` sends back values the database filled in, such as the new id."]
+takeaways = ["Always list the columns: the statement keeps working when someone adds a column later.", "Identity and DEFAULT columns fill themselves in.", "One INSERT can add many rows, and it's all or nothing.", "`INSERT … SELECT` copies rows from a query; `RETURNING` reports what was inserted."]
+play = "INSERT INTO categories (category_id, name, parent_id)\nVALUES (11, 'Bathroom', 1)\nRETURNING *;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "Only the title is given. The identity column numbers the note, `pinned` takes its default `false`, and `created_on` its default date."
+expect = "ok"
+
+[[concept.steps]]
+say = "Two rows in one statement, each with a title and a pinned flag. The ids keep counting."
+expect = "ok"
+
+[[concept.steps]]
+say = "This row has no title, and `title` is NOT NULL. Refused, and the identity number it took is not given back."
+why = "Identity numbers are handed out before the row is checked, so gaps in ids are normal and harmless."
+expect = "error"
+
+[[concept.steps]]
+say = "`INSERT … SELECT` copies every row of `archive` across. `RETURNING` reports the ids PostgreSQL gave them: note the gap left by the refused row."
+expect = "ok"
+
+[[concept]]
+id = "update"
+title = "UPDATE: change rows"
+sim = "script"
+keywords = ["update", "set", "modify", "change"]
+setup = """
+CREATE TABLE rooms (
+  room_no   integer PRIMARY KEY,
+  floor     integer NOT NULL,
+  beds      integer NOT NULL,
+  rate      numeric(6,2) NOT NULL CHECK (rate > 0),
+  status    text NOT NULL DEFAULT 'free'
+);
+INSERT INTO rooms VALUES (101, 1, 2, 80.00, 'free'), (102, 1, 1, 60.00, 'taken'), (201, 2, 2, 95.00, 'free'),
+  (202, 2, 3, 120.00, 'cleaning'), (301, 3, 2, 99.00, 'free');
+"""
+sql = """
+UPDATE rooms SET status = 'taken' WHERE room_no = 201;
+UPDATE rooms SET rate = rate * 1.10 WHERE floor = 1;
+UPDATE rooms SET rate = rate - 200 WHERE room_no = 301;
+UPDATE rooms SET status = 'free', beds = beds + 1 WHERE status = 'cleaning';
+"""
+what = "`UPDATE table SET column = value WHERE test` changes values in the rows that pass the test. The new value can be computed from the old one, like `rate * 1.10`."
+need = "Data changes: a room is booked, prices go up, a balance moves. UPDATE changes the existing row instead of adding a new one."
+analogy = "Correcting entries in a ledger with a pen: you find the right lines first, then write the new value over the old one in exactly those lines."
+how = ["The `WHERE` test picks the rows; without one, every row changes.", "`SET` lists each column and its new value; several columns can change at once.", "Expressions on the right use the row's old values.", "The new values are checked against every rule; if any row fails, nothing changes."]
+takeaways = ["UPDATE changes rows in place; the WHERE decides which rows.", "`SET rate = rate * 1.10` computes from the old value.", "Forgetting WHERE updates every row. Run the WHERE as a SELECT first if unsure.", "A broken rule on any row cancels the whole statement."]
+mistake = "Running `UPDATE rooms SET status = 'taken'` and meaning one room. Without WHERE it books the entire hotel."
+play = "BEGIN;\nUPDATE products SET price = price * 1.05 WHERE category_id = 2;\nSELECT name, price FROM products WHERE category_id = 2;\nROLLBACK;"
+play_ds = "shop"
+
+[[concept.steps]]
+pre = "`WHERE room_no = 201` matches exactly one room."
+say = "Room 201 is now taken. One cell changed."
+expect = "ok"
+
+[[concept.steps]]
+pre = "`WHERE floor = 1` matches both first-floor rooms."
+say = "Both rates rise by 10%, each computed from its own old rate."
+expect = "ok"
+
+[[concept.steps]]
+pre = "Room 301's rate would become 99 minus 200."
+say = "A negative rate breaks `CHECK (rate > 0)`. Refused: the rate stays as it was."
+expect = "error"
+
+[[concept.steps]]
+pre = "Rooms being cleaned get ready and gain an extra bed."
+say = "Two columns change in one statement for every matching row."
+expect = "ok"
+
+[[concept]]
+id = "delete"
+title = "DELETE: remove rows"
+sim = "script"
+links = true
+keywords = ["delete", "remove", "cascade", "truncate"]
+setup = """
+CREATE TABLE playlists (list_id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE tracks (
+  track_id  integer PRIMARY KEY,
+  list_id   integer NOT NULL REFERENCES playlists(list_id) ON DELETE CASCADE,
+  title     text NOT NULL,
+  seconds   integer NOT NULL
+);
+INSERT INTO playlists VALUES (1, 'Morning'), (2, 'Focus'), (3, 'Road trip');
+INSERT INTO tracks VALUES (10, 1, 'Sunrise', 210), (11, 1, 'Coffee', 185), (12, 2, 'Deep work', 1800),
+  (13, 2, 'Rain', 600), (14, 3, 'Highway', 240), (15, 3, 'Detour', 35);
+"""
+sql = """
+DELETE FROM tracks WHERE seconds < 60;
+DELETE FROM tracks WHERE title = 'Nothing like this';
+DELETE FROM playlists WHERE name = 'Focus';
+"""
+what = "`DELETE FROM table WHERE test` removes the rows that pass the test. Without WHERE it removes every row (the table itself stays)."
+need = "Mistakes, cancellations and expired data have to go. Deleting carefully also keeps related tables consistent."
+analogy = "Crossing lines out of a list: you decide which lines first, then remove exactly those."
+how = ["The `WHERE` test picks the rows to remove.", "PostgreSQL checks foreign keys: by default a row other rows point at can't be deleted.", "With `ON DELETE CASCADE`, deleting a parent also deletes the rows that point at it.", "A DELETE that matches nothing is not an error; it reports 0 rows."]
+takeaways = ["DELETE removes rows; `DROP TABLE` removes the table itself.", "Foreign keys decide what happens to children: refuse, cascade or set NULL.", "Check what will go with a SELECT using the same WHERE first.", "Matching nothing is fine: DELETE 0."]
+mistake = "Using ON DELETE CASCADE everywhere without thinking. Deleting one customer could silently delete years of their orders and invoices."
+play = "BEGIN;\nDELETE FROM reviews WHERE stars = 1 RETURNING *;\nROLLBACK;"
+play_ds = "shop"
+
+[[concept.steps]]
+pre = "Only one track is shorter than a minute."
+say = "The 35-second track is gone. Its playlist still has its other track."
+expect = "ok"
+
+[[concept.steps]]
+say = "No track has that title. Nothing is deleted, and that's not an error: DELETE simply reports 0 rows."
+expect = "ok"
+
+[[concept.steps]]
+pre = "Delete the Focus playlist. Two tracks point at it."
+say = "The playlist is gone, and because the foreign key says `ON DELETE CASCADE`, its two tracks went with it."
+why = "Without CASCADE, PostgreSQL would have refused, as it did in the foreign keys lesson."
+expect = "ok"
+
+[[concept]]
+id = "order-by"
+title = "ORDER BY: sort the result"
+sim = "pipeline"
+keywords = ["sort", "order", "asc", "desc", "nulls first", "nulls last"]
+setup = """
+CREATE TABLE runners (
+  bib       integer PRIMARY KEY,
+  name      text NOT NULL,
+  club      text NOT NULL,
+  minutes   numeric(5,2)
+);
+INSERT INTO runners VALUES (7, 'Asha', 'Harbour', 41.20), (12, 'Bo', 'Fell', 38.75), (3, 'Cyd', 'Harbour', NULL),
+  (21, 'Dag', 'Wyn', 44.10), (9, 'Esi', 'Fell', 38.75), (15, 'Finn', 'Wyn', 40.05), (4, 'Gaia', 'Harbour', 39.90);
+"""
+sql = """
+SELECT name, club, minutes
+FROM runners
+ORDER BY minutes ASC NULLS LAST, name;
+"""
+what = "`ORDER BY` sorts the result rows by one or more expressions, each ascending (`ASC`, the default) or descending (`DESC`). Later keys break ties left by earlier ones."
+need = "Without ORDER BY, SQL promises no order at all: rows come back however the database happened to find them, and that can change from one run to the next."
+analogy = "Sorting race results: fastest time first, and when two runners tie, alphabetically by name."
+how = ["Sorting happens after `WHERE` and `SELECT`, near the very end.", "The first key decides the order; the second only matters between rows that tie on the first.", "NULLs sort last in ascending order by default; `NULLS FIRST` or `NULLS LAST` says where you want them.", "You can sort by a column, an expression, or a `SELECT` alias."]
+takeaways = ["No ORDER BY means no guaranteed order.", "Add a second key to make ties predictable.", "`DESC` reverses one key, not the whole list.", "Say where NULLs go when it matters."]
+play = "SELECT full_name, city, joined_on\nFROM customers\nORDER BY city NULLS FIRST, joined_on DESC;"
+play_ds = "shop"
+
+[concept.say]
+order = "**ORDER BY minutes ASC NULLS LAST, name**: rows slide into order, fastest first. Bo and Esi tie on 38.75, so name breaks the tie, and Cyd, with no time, goes last."
+
+[[concept.quiz]]
+q = "`ORDER BY club, minutes DESC` sorts how?"
+opts = ["Clubs A to Z, and inside each club the slowest first", "Everything descending", "Minutes descending, then clubs"]
+a = 0
+why = "Each key has its own direction. `club` has none, so it's ascending; `DESC` applies only to minutes, which orders runners within each club."
+
+[[concept]]
+id = "limit-offset"
+title = "LIMIT and OFFSET: pages of results"
+sim = "pipeline"
+keywords = ["limit", "offset", "pagination", "top n", "paging"]
+setup = """
+CREATE TABLE posts (
+  post_id   integer PRIMARY KEY,
+  author    text NOT NULL,
+  likes     integer NOT NULL
+);
+INSERT INTO posts VALUES (1, 'ama', 14), (2, 'ben', 3), (3, 'cy', 57), (4, 'dag', 22), (5, 'eun', 9),
+  (6, 'fay', 41), (7, 'gus', 30), (8, 'hed', 5), (9, 'ivo', 18), (10, 'jia', 61);
+"""
+sql = """
+SELECT post_id, author, likes
+FROM posts
+ORDER BY likes DESC
+LIMIT 3 OFFSET 3;
+"""
+what = "`LIMIT n` keeps at most n rows of the result; `OFFSET m` skips the first m rows before that. Together they return one page of a sorted list."
+need = "A feed with ten thousand posts shows twenty at a time. LIMIT keeps the answer small; OFFSET moves to the next page."
+analogy = "Reading a ranked list in pages of three: page two means skip the first three entries, then read the next three."
+how = ["The whole result is built and sorted first.", "OFFSET skips rows from the top of the sorted result.", "LIMIT keeps the next rows, up to its number.", "Without ORDER BY the rows skipped and kept are unpredictable."]
+takeaways = ["Always pair LIMIT and OFFSET with ORDER BY.", "OFFSET still reads the rows it skips, so very deep pages get slower.", "For deep paging, 'keyset' paging (`WHERE likes < last_seen ORDER BY likes DESC LIMIT 20`) stays fast.", "`LIMIT 1` with ORDER BY is the usual way to ask for the single top row."]
+mistake = "Paging without ORDER BY. Rows can shift between pages, so users see some posts twice and others never."
+play = "SELECT product_id, name, price\nFROM products\nORDER BY price DESC\nLIMIT 5 OFFSET 5;"
+play_ds = "shop"
+
+[[concept]]
+id = "distinct"
+title = "DISTINCT: remove duplicate rows"
+sim = "pipeline"
+keywords = ["distinct", "unique values", "duplicates", "dedupe"]
+setup = """
+CREATE TABLE visits (
+  visit_id  integer PRIMARY KEY,
+  city      text NOT NULL,
+  country   text NOT NULL,
+  year      integer NOT NULL
+);
+INSERT INTO visits VALUES (1, 'Kyoto', 'Japan', 2023), (2, 'Lima', 'Peru', 2024), (3, 'Kyoto', 'Japan', 2025),
+  (4, 'Osaka', 'Japan', 2025), (5, 'Lima', 'Peru', 2024), (6, 'Cusco', 'Peru', 2024), (7, 'Osaka', 'Japan', 2025);
+"""
+sql = """
+SELECT DISTINCT city, country
+FROM visits
+ORDER BY country, city;
+"""
+what = "`SELECT DISTINCT` removes result rows that are exact copies of another result row. It compares whole rows: every selected column together."
+need = "'Which cities have we visited?' wants each city once, however many visits there were."
+analogy = "Collecting stamps from a stack of postcards: you keep one stamp of each design and put the repeats aside."
+how = ["DISTINCT runs after SELECT has built the result columns.", "Two rows are duplicates only if every selected column matches.", "NULLs count as equal to each other for DISTINCT.", "Sorting or hashing finds the duplicates, so DISTINCT costs extra work on big results."]
+takeaways = ["DISTINCT applies to the whole selected row, not one column.", "Adding a column to the SELECT list can make 'duplicates' distinct again.", "If you need a count per value, use GROUP BY instead.", "Use it when duplicates are real; don't use it to hide a join that multiplies rows."]
+mistake = "Adding DISTINCT to make a wrong join 'look right'. The extra rows are a sign the join condition is missing something."
+play = "SELECT DISTINCT city\nFROM customers\nORDER BY city;"
+play_ds = "shop"
+
+[[concept]]
+id = "null-handling"
+title = "NULL: the missing value"
+sim = "pipeline"
+keywords = ["null", "is null", "coalesce", "unknown", "three-valued logic"]
+setup = """
+CREATE TABLE guests (
+  guest_id   integer PRIMARY KEY,
+  name       text NOT NULL,
+  diet       text,
+  plus_ones  integer
+);
+INSERT INTO guests VALUES (1, 'Adele', 'vegan', 1), (2, 'Bilal', NULL, 0), (3, 'Corin', 'none', 2),
+  (4, 'Dana', NULL, NULL), (5, 'Emeka', 'gluten-free', 1), (6, 'Fern', 'vegan', NULL);
+"""
+sql = """
+SELECT name, diet, coalesce(plus_ones, 0) AS bringing
+FROM guests
+WHERE diet <> 'vegan';
+"""
+what = "NULL means 'no value known'. It isn't zero or an empty string. Any comparison with NULL, even `NULL = NULL`, gives UNKNOWN, and `WHERE` only keeps rows where the test is TRUE."
+need = "Real data has gaps: a guest who hasn't told you their diet. Treating that gap as a value would give wrong answers; SQL makes you handle it on purpose."
+analogy = "A form with a box left blank. You can't say the guest is 'not vegan' just because the box is empty; you simply don't know."
+how = ["`diet <> 'vegan'` is TRUE for 'none', FALSE for 'vegan', and UNKNOWN for NULL.", "WHERE drops UNKNOWN rows just like FALSE ones.", "Test for missing values with `IS NULL` and `IS NOT NULL`, never `= NULL`.", "`coalesce(x, fallback)` replaces NULL with a value you choose."]
+takeaways = ["NULL is unknown, not zero or empty.", "Comparisons with NULL are UNKNOWN, and WHERE keeps only TRUE.", "Use `IS NULL`, `IS NOT NULL` or `IS DISTINCT FROM` to handle NULL on purpose.", "Aggregates such as `sum` and `avg` skip NULLs; `count(*)` counts rows, `count(col)` counts non-NULL values."]
+mistake = "Writing `WHERE diet = NULL`. It never matches anything, because `= NULL` is always UNKNOWN. Write `WHERE diet IS NULL`."
+edit_say = "Try `WHERE diet <> 'vegan' OR diet IS NULL`, or `WHERE diet IS DISTINCT FROM 'vegan'`, and watch Bilal and Dana come back."
+play = "SELECT full_name, city\nFROM customers\nWHERE city IS NULL;"
+play_ds = "shop"
+
+[concept.say]
+where = "**WHERE diet <> 'vegan'**: Adele is vegan, so the test is FALSE and she stays behind."
+where_why = "Watch Bilal and Dana: they have no diet recorded, so the test is UNKNOWN, and WHERE drops them too."
+
+[[concept.quiz]]
+q = "What does `SELECT count(diet) FROM guests` return for this table?"
+opts = ["6", "4", "2"]
+a = 1
+why = "`count(column)` counts only non-NULL values. Bilal and Dana have NULL diets, so 4 of the 6 are counted. `count(*)` would return 6."
+
+[[concept.quiz]]
+q = "Which test finds the guests whose diet is unknown?"
+opts = ["`diet = NULL`", "`diet IS NULL`", "`diet = ''`"]
+a = 1
+why = "`= NULL` is always UNKNOWN, so it matches nothing. An empty string is a real value, not a missing one."

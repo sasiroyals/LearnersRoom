@@ -67,7 +67,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   for (const l of links) {
     const r = await page.request.get(B + '/' + l);
     const t = await r.text();
-    ok(r.status() === 200 && t.length > 500 && /licen[sc]e|public domain/i.test(t), `${l} is served and is a licence text`);
+    ok(r.status() === 200 && t.length > 500 && /licen[sc]e|public domain|permission to use, copy, modify/i.test(t), `${l} is served and is a licence text`);
   }
 
   // 5

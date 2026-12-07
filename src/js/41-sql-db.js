@@ -1,0 +1,139 @@
+/* 41-sql-db.js: the real PostgreSQL behind every SQL page.
+
+   PGlite (assets/vendor/pglite-0.6.2, PostgreSQL 19 compiled to WebAssembly) runs inside the learner's browser. It is
+   downloaded only when a SQL page first needs it, then kept for the visit. Nothing here imitates a database: every
+   result, error, plan and page number on the SQL pages comes back from this engine.
+
+   Two kinds of database are used:
+     sqlPlayDb()      the Playground's database, saved in this browser (IndexedDB) so tables survive a reload.
+                      Each practice dataset lives in its own schema (shop, bank, staff, clinic, warehouse, social).
+     sqlLab(setup)    a scratch database for lessons and practice problems. One engine is shared; each use wipes the
+                      public schema and runs the lesson's own setup, so lessons never see each other's tables.
+
+   What PGlite cannot do, and the SQL pages say so where it matters: it has one connection, so two truly concurrent
+   sessions (locks, isolation anomalies, deadlocks) cannot happen inside it. The two-session lessons use a teaching
+   model that is labelled as one. */
+const SQL_VENDOR = 'assets/vendor/pglite-0.6.2/';
+const sqlEng = { lib:null, play:null, lab:null, labQ:Promise.resolve() };
+function sqlVendorUrl(f){ return new URL(SQL_VENDOR + f, document.baseURI).href; }
+function sqlLib(){
+  if(!sqlEng.lib) sqlEng.lib = Promise.all([import(sqlVendorUrl('index.js')), import(sqlVendorUrl('contrib/pageinspect.js'))])
+    .then(([m, pi])=> ({PGlite:m.PGlite, pageinspect:pi.pageinspect}))
+    .catch(e=>{ sqlEng.lib = null; throw new Error('The database engine could not be downloaded (' + (e && e.message || e) + '). Check your connection and try again.'); });
+  return sqlEng.lib;
+}
+async function sqlCreate(dataDir){
+  const {PGlite, pageinspect} = await sqlLib();
+  const db = await PGlite.create(dataDir ? {dataDir, extensions:{pageinspect}} : {extensions:{pageinspect}});
+  await db.exec('CREATE EXTENSION IF NOT EXISTS pageinspect');
+  return db;
+}
+/* the error PostgreSQL raised, as the learner should see it */
+function sqlErr(e){
+  return { message: e && e.message || String(e), detail: e && e.detail || '', hint: e && e.hint || '', code: e && e.code || '',
+    position: e && e.position ? +e.position : 0 };
+}
+/* split a script into statements the way psql would: semicolons outside quotes, comments and dollar-quoted bodies */
+function sqlSplit(src){
+  const out = []; let i = 0, start = 0, n = src.length;
+  const push = end=>{ const t = src.slice(start, end); if(t.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, '').trim()) out.push({sql:t.trim(), at:start + t.length - t.trimStart().length}); };
+  while(i < n){
+    const c = src[i], d = src[i + 1];
+    if(c==='-' && d==='-'){ const e = src.indexOf('\n', i); i = e < 0 ? n : e + 1; continue; }
+    if(c==='/' && d==='*'){ const e = src.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; continue; }
+    if(c==="'" || c==='"'){ let j = i + 1; while(j < n){ if(src[j]===c){ if(src[j + 1]===c){ j += 2; continue; } break; } j++; } i = j + 1; continue; }
+    if(c==='$'){ const m = /^\$[A-Za-z_]*\$/.exec(src.slice(i)); if(m){ const e = src.indexOf(m[0], i + m[0].length); i = e < 0 ? n : e + m[0].length; continue; } }
+    if(c===';'){ push(i); start = i + 1; }
+    i++;
+  }
+  push(n);
+  return out;
+}
+/* run a script one statement at a time and report each: rows, the command tag, how long it took, or the error.
+   A failed statement stops the script, like psql with ON_ERROR_STOP. */
+async function sqlRunScript(db, src){
+  const out = [];
+  for(const st of sqlSplit(src)){
+    const t0 = performance.now();
+    try{
+      const r = await db.query(st.sql, [], {rowMode:'array'});
+      out.push({sql:st.sql, at:st.at, ms:performance.now() - t0, fields:(r.fields || []).map(f=> ({name:f.name, type:f.dataTypeID})), rows:r.rows || [],
+        affected:r.affectedRows, cmd:sqlCommand(st.sql)});
+    }catch(e){
+      out.push({sql:st.sql, at:st.at, ms:performance.now() - t0, err:sqlErr(e)});
+      break;
+    }
+  }
+  return out;
+}
+function sqlCommand(s){ const m = /^\s*(?:\(\s*)*(\w+)(?:\s+(\w+))?/i.exec(s.replace(/^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))*/, '')); if(!m) return ''; const a = m[1].toUpperCase(), b = (m[2] || '').toUpperCase();
+  return ['CREATE', 'DROP', 'ALTER'].includes(a) && b ? a + ' ' + b : a; }
+/* the Playground's database: kept in IndexedDB, with every dataset in its own schema */
+function sqlPlayDb(){
+  if(!sqlEng.play) sqlEng.play = (async()=>{
+    let db;
+    try{ db = await sqlCreate('idb://learnersroom-sql-playground'); }
+    catch(e){ console.warn('IndexedDB storage is not available, so the Playground keeps its tables only until the page closes:', e && e.message); db = await sqlCreate(); db.lrMemoryOnly = true; }
+    for(const d of SQL_DATASETS) await sqlEnsureDataset(db, d.id);
+    return db;
+  })().catch(e=>{ sqlEng.play = null; throw e; });
+  return sqlEng.play;
+}
+async function sqlEnsureDataset(db, id, fresh){
+  const d = SQL_DATASETS.find(x=> x.id===id);
+  const has = (await db.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [id])).rows.length;
+  if(has && !fresh) return;
+  await db.exec(`DROP SCHEMA IF EXISTS ${id} CASCADE; CREATE SCHEMA ${id}; SET search_path TO ${id}, public;\n${d.sql}\nRESET search_path;`);
+}
+/* a scratch database for one lesson or problem: the shared lab engine, wiped and set up again for each use */
+function sqlLabDb(){
+  if(!sqlEng.lab) sqlEng.lab = sqlCreate().catch(e=>{ sqlEng.lab = null; throw e; });
+  return sqlEng.lab;
+}
+/* uses of the lab are queued, so one lesson's setup can never interleave with another's queries */
+function sqlLab(setup, fn){
+  const job = sqlEng.labQ.then(async()=>{
+    const db = await sqlLabDb();
+    if(db.isInTransaction && db.isInTransaction()) await db.exec('ROLLBACK');
+    await db.exec(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; RESET ALL; SET search_path TO public;`);
+    for(const s of SQL_DATASETS) await db.exec(`DROP SCHEMA IF EXISTS ${s.id} CASCADE`);
+    if(setup) await db.exec(setup);
+    return fn(db);
+  });
+  sqlEng.labQ = job.catch(()=>{});
+  return job;
+}
+/* the setup text for a lesson: a dataset's tables (into public), its own SQL, or both */
+function sqlSetupOf(x){
+  const d = x.dataset ? SQL_DATASETS.find(s=> s.id===x.dataset) : null;
+  return (d ? d.sql + '\n' : '') + (x.setup || '');
+}
+/* EXPLAIN (ANALYZE, BUFFERS) of one statement, as PostgreSQL's JSON plan. A statement that writes is run inside a
+   transaction that is rolled back, so asking for its plan never changes the data. */
+async function sqlExplain(db, sql, analyze){
+  const writes = /^\s*(insert|update|delete|merge)\b/i.test(sql);
+  const opts = analyze===false ? 'FORMAT JSON' : 'ANALYZE, BUFFERS, FORMAT JSON';
+  const inTx = db.isInTransaction && db.isInTransaction();
+  if(writes && !inTx) await db.exec('BEGIN');
+  try{
+    const r = await db.query(`EXPLAIN (${opts}) ${sql.replace(/;\s*$/, '')}`);
+    const v = r.rows[0]['QUERY PLAN'];
+    return (typeof v==='string' ? JSON.parse(v) : v)[0];
+  } finally { if(writes && !inTx) await db.exec('ROLLBACK'); }
+}
+/* the numbers a learner compares: what the plan read and how long it took */
+function sqlPlanTotals(p){
+  const all = []; (function walk(n){ all.push(n); (n.Plans || []).forEach(walk); })(p.Plan);
+  const sum = k=> all.reduce((s, n)=> s + (n[k] || 0) * (k.startsWith('Rows Removed') ? n['Actual Loops'] || 1 : 1), 0);
+  return { ms: p['Execution Time'], planMs: p['Planning Time'], hit: p.Plan['Shared Hit Blocks'] || 0, read: p.Plan['Shared Read Blocks'] || 0,
+    pages: (p.Plan['Shared Hit Blocks'] || 0) + (p.Plan['Shared Read Blocks'] || 0), rows: p.Plan['Actual Rows'], removed: sum('Rows Removed by Filter'),
+    cost: p.Plan['Total Cost'], nodes: all.map(n=> n['Node Type']) };
+}
+function sqlFmt(v){
+  if(v===null || v===undefined) return null;
+  if(v instanceof Date){ const iso = v.toISOString(); return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : iso.replace('T', ' ').replace(/\.000Z$|Z$/, ''); }
+  if(Array.isArray(v)) return '{' + v.map(x=> x===null ? 'NULL' : sqlFmt(x)).join(',') + '}';
+  if(typeof v==='object') return JSON.stringify(v);
+  return String(v);
+}
+window.LR_SQL = { lib: sqlLib, play: sqlPlayDb, lab: sqlLab, run: sqlRunScript, explain: sqlExplain, totals: sqlPlanTotals, split: sqlSplit, ensure: sqlEnsureDataset };
