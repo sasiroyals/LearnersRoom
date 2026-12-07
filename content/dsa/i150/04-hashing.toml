@@ -122,6 +122,77 @@ time_why = ["One pass over the n values.", "Each value is one dictionary lookup 
 space_why = ["The dictionary keeps the last index of every different value: up to n entries, O(n)."]
 
 [[problem]]
+id = "digit-square-chain"
+title = "Does the digit-square chain reach 1?"
+level = "Easy"
+pattern = "Cycle detection"
+lesson = "has-dup"
+story = "Start with a positive whole number. Replace it with the sum of the squares of its digits, and repeat. Return true if the chain ever reaches 1, and false if it goes round in a loop that never contains 1."
+why = "7 → 49 → 16 + 81 = 97 → 81 + 49 = 130 → 1 + 9 + 0 = 10 → 1, so 7 reaches 1."
+rules = ["1 ≤ n ≤ 2³¹ − 1"]
+sig = "boolean reachesOne(int n)"
+tests = [
+  '[7] -> true',
+  '[4] -> false',
+  '[1] -> true',
+  '[3] -> false',
+  '[100] -> true',
+  '[28] -> true',
+  '[2147483646] -> false',
+]
+hints = ["Any number with many digits shrinks fast: its digit squares add up to far less than the number. So the chain soon stays small.", "A chain of small numbers must either hit 1 or repeat a number.", "Remember the numbers you have seen in a set, or run a slow and a fast pointer along the chain like a linked list."]
+natural = "Follow the chain for a fixed, large number of steps and hope a loop shows by then: it is a guess, not a proof."
+idea = "Treat the chain as a linked list where each number points to its digit-square sum. Floyd's slow and fast pointers meet inside any loop; the answer is whether they meet at 1."
+steps = ["slow = n; fast = next(n).", "While fast != 1 and slow != fast: slow = next(slow); fast = next(next(fast)).", "Return fast == 1."]
+time = "O(log n)"
+space = "O(1)"
+mistakes = ["Looping forever because no loop check is made", "Squaring the number instead of its digits"]
+py = '''
+def reaches_one(n):
+    def step(x):
+        total = 0
+        while x:
+            x, d = divmod(x, 10)
+            total += d * d
+        return total
+    slow, fast = n, step(n)
+    while fast != 1 and slow != fast:
+        slow = step(slow)
+        fast = step(step(fast))
+    return fast == 1
+'''
+java = '''
+    private int step(int x) {
+        int total = 0;
+        while (x > 0) { int d = x % 10; total += d * d; x /= 10; }
+        return total;
+    }
+
+    public boolean reachesOne(int n) {
+        int slow = n, fast = step(n);
+        while (fast != 1 && slow != fast) { slow = step(slow); fast = step(step(fast)); }
+        return fast == 1;
+    }
+'''
+
+[problem.help]
+brute_time = "O(log n) time, O(log n) extra space"
+limit = "Remembering every number of the chain in a set also finds the loop, but it stores the whole chain. Floyd's two pointers find the loop while storing only two numbers."
+brute = '''
+def reaches_one(n):
+    seen = set()
+    while n != 1 and n not in seen:
+        seen.add(n)
+        total = 0
+        for d in str(n):
+            total += int(d) * int(d)
+        n = total
+    return n == 1
+'''
+time_why = ["One step reads the digits of the number: about log₁₀ n of them.", "After the first step every number is below 1000, and from then on the chain has at most a few hundred distinct numbers before it hits 1 or repeats.", "So the work is O(log n) for the first step plus a bounded amount: O(log n)."]
+space_why = ["slow and fast only: O(1)."]
+
+[[problem]]
 id = "same-letters"
 title = "Same letters, different order"
 level = "Easy"
@@ -501,69 +572,3 @@ def longest_streak(nums):
 '''
 time_why = ["Building the set reads the n numbers once.", "A streak is only walked from its first number (x − 1 not in the set), so each number is stepped over once in total.", "n + n = O(n) expected."]
 space_why = ["The set holds up to n numbers: O(n)."]
-
-[[problem]]
-id = "stretches-summing-to"
-title = "Stretches that add up to k"
-level = "Medium"
-pattern = "Prefix sums in a hash map"
-lesson = "prefix-sum"
-story = "Count the stretches of consecutive numbers whose total is exactly k. Numbers can be negative."
-why = "[3, 1], [1, 2, 1] and [1, 3] each add up to 4."
-rules = ["1 ≤ len(nums) ≤ 2 × 10⁴", "-1000 ≤ nums[i] ≤ 1000"]
-sig = "int stretchesSummingTo(int[] nums, int k)"
-tests = [
-  '[[3, 1, 2, 1, 3], 4] -> 3',
-  '[[1, 3, 2, 4], 6] -> 2',
-  '[[1], 0] -> 0',
-  '[[0, 0, 0], 0] -> 6',
-  '[[1, -1, 1, -1], 0] -> 4',
-  '[[2, 5, -1, 4, 3, -2, 6], 6] -> 3',
-]
-hints = ["The total of a stretch is prefix[j] − prefix[i].", "So for each end j you need the number of earlier prefixes equal to prefix[j] − k.", "Count prefixes in a dictionary as you go, starting with prefix 0 seen once."]
-natural = "Add up every stretch: O(n²) with running sums. A sliding window fails because numbers can be negative."
-idea = "Stretch (i, j] sums to k exactly when prefix[i] = prefix[j] − k. Keep counts of the prefixes seen so far and add the matching count at each step."
-steps = ["seen = {0: 1}, total = 0, count = 0.", "For each x: total += x; count += seen.get(total − k, 0); seen[total] += 1.", "Return count."]
-time = "O(n)"
-space = "O(n)"
-mistakes = ["Forgetting seen[0] = 1 (stretches that start at index 0)", "Adding the current prefix before looking it up (counts empty stretches when k = 0)"]
-py = '''
-def stretches_summing_to(nums, k):
-    seen = {0: 1}
-    total = count = 0
-    for x in nums:
-        total += x
-        count += seen.get(total - k, 0)
-        seen[total] = seen.get(total, 0) + 1
-    return count
-'''
-java = '''
-    public int stretchesSummingTo(int[] nums, int k) {
-        Map<Integer, Integer> seen = new HashMap<>();
-        seen.put(0, 1);
-        int total = 0, count = 0;
-        for (int x : nums) {
-            total += x;
-            count += seen.getOrDefault(total - k, 0);
-            seen.merge(total, 1, Integer::sum);
-        }
-        return count;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n²)"
-limit = "Every start is extended to the end with a running sum: n(n + 1)/2 sums. A sliding window does not work because negative numbers can bring a sum back down."
-brute = '''
-def stretches_summing_to(nums, k):
-    count = 0
-    for start in range(len(nums)):
-        total = 0
-        for end in range(start, len(nums)):
-            total += nums[end]
-            if total == k:
-                count += 1
-    return count
-'''
-time_why = ["One pass over the n numbers.", "Each number is one addition, one dictionary lookup and one store: O(1) on average.", "So O(n)."]
-space_why = ["The dictionary holds up to one entry per different running total: O(n)."]

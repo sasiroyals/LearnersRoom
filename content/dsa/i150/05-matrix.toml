@@ -387,3 +387,78 @@ def life_step(grid):
 '''
 time_why = ["Each of the rows × cols cells looks at its 8 neighbours: 8 × rows × cols reads.", "The second pass shifts every cell once: rows × cols.", "O(rows × cols)."]
 space_why = ["The old state stays in bit 1 and the new state goes into bit 2 of the same cell: O(1) extra."]
+
+[[problem]]
+id = "quad-tree-grid"
+title = "Describe a grid with a quad tree"
+level = "Medium"
+pattern = "Divide and conquer"
+lesson = "merge-sort"
+story = "grid is an n × n square of 0s and 1s, and n is a power of two. Describe it with a quad tree: if a square is all 0 or all 1, it is a leaf holding that value. Otherwise it splits into four equal squares (top-left, top-right, bottom-left, bottom-right), each described the same way. Return the root. The answer is written with a leaf as its value and an inner node as a list of its four parts."
+why = "The whole grid is mixed, so it splits. Its top-left quarter is all 1 and its bottom-right is all 0; the top-right quarter is mixed and splits again."
+rules = ["n = 2ˣ with 0 ≤ x ≤ 6", "Each cell is 0 or 1"]
+sig = "QuadNode buildQuad(int[][] grid)"
+tests = [
+  '[[[1, 1, 0, 1], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]]] -> [1, [0, 1, 1, 1], 0, 0]',
+  '[[[0]]] -> 0',
+  '[[[1, 1], [1, 1]]] -> 1',
+  '[[[1, 0], [0, 1]]] -> [1, 0, 0, 1]',
+  '[[[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 1]]] -> [0, 0, 0, [0, 0, 0, 1]]',
+  '[[[1, 1, 1, 1, 0, 0, 0, 0], [1, 1, 1, 1, 0, 0, 0, 0], [1, 1, 1, 1, 0, 0, 1, 1], [1, 1, 1, 1, 0, 0, 1, 1], [0, 0, 0, 0, 1, 1, 1, 1], [0, 0, 0, 0, 1, 1, 1, 1], [0, 0, 0, 0, 1, 1, 1, 1], [0, 0, 0, 0, 1, 1, 1, 1]]] -> [1, [0, 0, 0, 1], 0, 1]',
+]
+hints = ["Write build(row, col, size) for the square whose top-left cell is (row, col).", "A 1 × 1 square is always a leaf.", "Build the four quarters first. If all four are leaves with the same value, merge them into one leaf; otherwise make an inner node with those four children."]
+natural = "For every square, scan all its cells to see if they are equal before splitting: cells are read again at every level, O(n² log n)."
+idea = "Build bottom-up: the four quarters are built first, and a square is a leaf exactly when its four quarters are leaves with the same value. Each cell is read once."
+steps = ["build(r, c, size): if size == 1: return a leaf with grid[r][c].", "h = size // 2; build the four quarters.", "If all four are leaves with equal values, return one leaf with that value; else return an inner node with the four quarters."]
+time = "O(n²)"
+space = "O(log n) recursion, besides the tree"
+mistakes = ["Mixing up the order of the four children", "Treating val of an inner node as meaningful"]
+py = '''
+def build_quad(grid):
+    def build(r, c, size):
+        if size == 1:
+            return QuadNode(grid[r][c], True)
+        h = size // 2
+        parts = [build(r, c, h), build(r, c + h, h), build(r + h, c, h), build(r + h, c + h, h)]
+        if all(p.is_leaf for p in parts) and len({p.val for p in parts}) == 1:
+            return QuadNode(parts[0].val, True)
+        return QuadNode(1, False, *parts)
+
+    return build(0, 0, len(grid))
+'''
+java = '''
+    public QuadNode buildQuad(int[][] grid) {
+        return build(grid, 0, 0, grid.length);
+    }
+
+    private QuadNode build(int[][] g, int r, int c, int size) {
+        if (size == 1) return new QuadNode(g[r][c] == 1, true);
+        int h = size / 2;
+        QuadNode a = build(g, r, c, h), b = build(g, r, c + h, h), d = build(g, r + h, c, h), e = build(g, r + h, c + h, h);
+        if (a.isLeaf && b.isLeaf && d.isLeaf && e.isLeaf && a.val == b.val && b.val == d.val && d.val == e.val)
+            return new QuadNode(a.val, true);
+        return new QuadNode(true, false, a, b, d, e);
+    }
+'''
+
+[problem.help]
+brute_time = "O(n² log n)"
+limit = "Checking whether a square is all one value by reading every cell, before splitting it, reads each cell again on every level of the tree. Building the quarters first lets a square decide from its four children alone."
+brute = '''
+def build_quad(grid):
+    def build(r, c, size):
+        first = grid[r][c]
+        same = True
+        for i in range(r, r + size):
+            for j in range(c, c + size):
+                if grid[i][j] != first:
+                    same = False
+        if same:
+            return QuadNode(first, True)
+        h = size // 2
+        return QuadNode(1, False, build(r, c, h), build(r, c + h, h), build(r + h, c, h), build(r + h, c + h, h))
+
+    return build(0, 0, len(grid))
+'''
+time_why = ["Each cell is read once, as a 1 × 1 leaf.", "Every merge step looks at 4 children; there are fewer inner squares than cells.", "So O(n²) for an n × n grid."]
+space_why = ["The recursion is log₂ n + 1 calls deep: O(log n), besides the tree it returns."]

@@ -59,132 +59,74 @@ time_why = ["Each of the n numbers is pushed onto the heap: O(log k), since the 
 space_why = ["The heap holds at most k + 1 numbers: O(k)."]
 
 [[problem]]
-id = "most-frequent-k"
-title = "The k most frequent"
+id = "smallest-pair-sums"
+title = "The k pairs with the smallest sums"
 level = "Medium"
-pattern = "Count, then a heap of size k"
-lesson = "freq-count"
-story = "Return the k values that appear most often, in any order. The answer is guaranteed to be unique."
-why = "4 appears 3 times and 6 appears twice."
-rules = ["1 ≤ len(nums) ≤ 10⁵", "1 ≤ k ≤ number of distinct values"]
-sig = "int[] mostFrequentK(int[] nums, int k)"
-cmp = "sorted"
+pattern = "Heap over a sorted frontier"
+lesson = "k-way-merge"
+story = "a and b are sorted from small to large. A pair takes one number from a (index i) and one from b (index j). Return the k pairs with the smallest sums as [a[i], b[j]], from smallest sum up; when sums tie, the smaller i comes first, then the smaller j."
+why = "The sums are 1 + 2 = 3, then 1 + 4 = 5 and 3 + 2 = 5 (tied, so i = 0 first), then 3 + 4 = 7."
+rules = ["1 ≤ length of a, b ≤ 10⁵", "−10⁹ ≤ values ≤ 10⁹", "1 ≤ k ≤ min(10⁴, len(a) · len(b))"]
+sig = "List<List<Integer>> smallestPairs(int[] a, int[] b, int k)"
 tests = [
-  '[[4, 6, 4, 9, 6, 4, 2], 2] -> [4, 6]',
-  '[[3], 1] -> [3]',
-  '[[4, 4, 5, 5, 5, 6], 1] -> [5]',
-  '[[7, 8, 7, 9, 9, 9, 8, 8, 8], 2] -> [8, 9]',
-  '[[-1, -1, 2], 2] -> [-1, 2]',
+  '[[1, 3, 9], [2, 4, 8], 4] -> [[1, 2], [1, 4], [3, 2], [3, 4]]',
+  '[[5], [5], 1] -> [[5, 5]]',
+  '[[1, 1, 2], [1, 2, 3], 3] -> [[1, 1], [1, 1], [1, 2]]',
+  '[[-4, 0], [-1, 10], 4] -> [[-4, -1], [0, -1], [-4, 10], [0, 10]]',
+  '[[2, 4, 6], [1], 2] -> [[2, 1], [4, 1]]',
+  '[[0, 0, 0], [0, 0], 5] -> [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]',
 ]
-hints = ["Count every value first.", "Then you need the k values with the biggest counts.", "A min-heap of (count, value) of size k keeps them; or bucket the values by count."]
-natural = "Count, then sort all values by count: O(n log n)."
-idea = "Counting is O(n); a size-k heap over the distinct values finds the top k in O(d log k)."
-steps = ["count = Counter(nums).", "Keep a min-heap of (count, value) with at most k entries.", "Return the values in the heap."]
-time = "O(n + d log k)"
-space = "O(d)"
-mistakes = ["Returning counts instead of values", "Sorting the whole list by value"]
+hints = ["The smallest pair is [a[0], b[0]].", "After taking pair (i, j), the next candidates for its row are (i, j + 1). Think of a sorted list per i, and merge them.", "Start a heap with (a[i] + b[0], i, 0) for the first k values of i. Pop k times; after popping (i, j), push (i, j + 1)."]
+natural = "Make all len(a) · len(b) pairs, sort them, and take the first k: far too many pairs."
+idea = "Each i gives a sorted row a[i] + b[0], a[i] + b[1], …. Merging the rows with a heap of (sum, i, j) pops pairs in exactly the asked order, and only k + min(k, len(a)) entries are ever pushed."
+steps = ["heap = [(a[i] + b[0], i, 0) for i < min(k, len(a))].", "Repeat k times: pop (s, i, j); output [a[i], b[j]].", "If j + 1 < len(b), push (a[i] + b[j + 1], i, j + 1)."]
+time = "O(k log k)"
+space = "O(k)"
+mistakes = ["Pushing both (i + 1, j) and (i, j + 1) without a seen set, which makes duplicates", "Breaking ties some other way than by i then j"]
 py = '''
 import heapq
-from collections import Counter
 
 
-def most_frequent_k(nums, k):
-    count = Counter(nums)
-    return [v for _, v in heapq.nlargest(k, ((c, v) for v, c in count.items()))]
+def smallest_pairs(a, b, k):
+    heap = [(a[i] + b[0], i, 0) for i in range(min(k, len(a)))]
+    heapq.heapify(heap)
+    out = []
+    while len(out) < k:
+        s, i, j = heapq.heappop(heap)
+        out.append([a[i], b[j]])
+        if j + 1 < len(b):
+            heapq.heappush(heap, (a[i] + b[j + 1], i, j + 1))
+    return out
 '''
 java = '''
-    public int[] mostFrequentK(int[] nums, int k) {
-        Map<Integer, Integer> count = new HashMap<>();
-        for (int x : nums) count.merge(x, 1, Integer::sum);
-        PriorityQueue<int[]> heap = new PriorityQueue<>((a, b) -> Integer.compare(a[0], b[0]));
-        for (Map.Entry<Integer, Integer> e : count.entrySet()) {
-            heap.add(new int[]{e.getValue(), e.getKey()});
-            if (heap.size() > k) heap.poll();
+    public List<List<Integer>> smallestPairs(int[] a, int[] b, int k) {
+        PriorityQueue<long[]> heap = new PriorityQueue<>((x, y) -> x[0] != y[0] ? Long.compare(x[0], y[0]) : x[1] != y[1] ? Long.compare(x[1], y[1]) : Long.compare(x[2], y[2]));
+        for (int i = 0; i < Math.min(k, a.length); i++) heap.add(new long[]{(long) a[i] + b[0], i, 0});
+        List<List<Integer>> out = new ArrayList<>();
+        while (out.size() < k) {
+            long[] t = heap.poll();
+            int i = (int) t[1], j = (int) t[2];
+            out.add(Arrays.asList(a[i], b[j]));
+            if (j + 1 < b.length) heap.add(new long[]{(long) a[i] + b[j + 1], i, j + 1});
         }
-        int[] out = new int[k];
-        for (int i = 0; i < k; i++) out[i] = heap.poll()[1];
         return out;
     }
 '''
 
 [problem.help]
-brute_time = "O(n + d log d)"
-limit = "Sorting all d different values by count orders the whole list when only the top k are needed."
+brute_time = "O(m · n · log(m · n))"
+limit = "Building and sorting every one of the len(a) · len(b) pairs does a lot of work for pairs that are never returned. The heap only ever holds the next candidate of each row."
 brute = '''
-def most_frequent_k(nums, k):
-    count = {}
-    for x in nums:
-        count[x] = count.get(x, 0) + 1
-    ordered = sorted(count, key=lambda v: count[v], reverse=True)
-    return ordered[:k]
+def smallest_pairs(a, b, k):
+    pairs = []
+    for i in range(len(a)):
+        for j in range(len(b)):
+            pairs.append((a[i] + b[j], i, j))
+    pairs.sort()
+    return [[a[i], b[j]] for s, i, j in pairs[:k]]
 '''
-time_why = ["Counting reads the n numbers once: O(n).", "nlargest keeps a heap of k among the d different values: O(d log k).", "O(n + d log k)."]
-space_why = ["The counts hold one entry per different value: O(d)."]
-
-[[problem]]
-id = "smash-stones"
-title = "Smash the stones"
-level = "Easy"
-pattern = "Max-heap simulation"
-story = "Each turn, smash the two heaviest stones together. If they weigh the same, both are destroyed; otherwise the lighter is destroyed and the heavier loses that much weight. When at most one stone is left, return its weight, or 0 if none."
-why = "9 and 6 leave 3; then 5 and 3 leave 2; then 3 and 2 leave 1; then 2 and 1 leave a single stone of 1."
-rules = ["1 ≤ len(stones) ≤ 30", "1 ≤ stones[i] ≤ 1000"]
-sig = "int smashStones(int[] stones)"
-tests = [
-  '[[3, 9, 5, 2, 6]] -> 1',
-  '[[4]] -> 4',
-  '[[3, 3]] -> 0',
-  '[[10, 4, 2, 10]] -> 2',
-  '[[9, 3, 2, 10]] -> 0',
-]
-hints = ["You need the two heaviest stones over and over.", "A max-heap gives the heaviest in O(log n).", "Python's heapq is a min-heap: store negative weights."]
-natural = "Sort the stones before every turn: O(n² log n)."
-idea = "A max-heap keeps the stones ordered as they change; each turn is two pops and at most one push."
-steps = ["heap = negated weights; heapify.", "While len(heap) > 1: a = −pop, b = −pop; if a != b push −(a − b).", "Return −heap[0] if heap else 0."]
-time = "O(n log n)"
-space = "O(n)"
-mistakes = ["Forgetting to negate when using heapq", "Pushing back a 0-weight stone"]
-py = '''
-import heapq
-
-
-def smash_stones(stones):
-    heap = [-s for s in stones]
-    heapq.heapify(heap)
-    while len(heap) > 1:
-        a, b = -heapq.heappop(heap), -heapq.heappop(heap)
-        if a != b:
-            heapq.heappush(heap, -(a - b))
-    return -heap[0] if heap else 0
-'''
-java = '''
-    public int smashStones(int[] stones) {
-        PriorityQueue<Integer> heap = new PriorityQueue<>(Collections.reverseOrder());
-        for (int s : stones) heap.add(s);
-        while (heap.size() > 1) {
-            int a = heap.poll(), b = heap.poll();
-            if (a != b) heap.add(a - b);
-        }
-        return heap.isEmpty() ? 0 : heap.peek();
-    }
-'''
-
-[problem.help]
-brute_time = "O(n² log n)"
-limit = "Sorting all the stones before every smash re-sorts a list that was already almost in order. With n stones there are up to n smashes, each paying n log n."
-brute = '''
-def smash_stones(stones):
-    stones = stones[:]
-    while len(stones) > 1:
-        stones.sort()
-        a = stones.pop()
-        b = stones.pop()
-        if a != b:
-            stones.append(a - b)
-    return stones[0] if stones else 0
-'''
-time_why = ["Building the heap from n stones takes O(n).", "Each turn removes at least one stone, so there are at most n turns.", "Each turn is two pops and maybe one push, O(log n) each: O(n log n)."]
-space_why = ["The heap holds the n stones: O(n)."]
+time_why = ["The heap starts with at most k entries and never holds more than k.", "There are k pops and at most k pushes, each O(log k).", "So O(k log k)."]
+space_why = ["The heap holds at most k entries: O(k), besides the output."]
 
 [[problem]]
 id = "zip-k-chains"
@@ -266,6 +208,84 @@ def zip_k_chains(lists):
 '''
 time_why = ["The heap holds at most one node per chain: k nodes.", "Each of the N nodes is pushed once and popped once, at O(log k) each.", "N × O(log k) = O(N log k)."]
 space_why = ["The heap holds at most k entries: O(k). The nodes are relinked, not copied."]
+
+[[problem]]
+id = "grow-the-capital"
+title = "Grow your capital with k projects"
+level = "Hard"
+pattern = "Two heaps: unlock by cost, take the best profit"
+lesson = "priority-queue"
+story = "You start with some capital and may finish at most k projects, one after another. Project i can only start when your capital is at least cost[i] (the cost is a threshold; it is not spent), and finishing it adds profit[i] to your capital. Return the most capital you can end with."
+why = "With 1 capital only project 0 (cost 0, profit 2) can start: capital 3. Now project 2 (cost 3) unlocks and adds 6: capital 9."
+rules = ["1 ≤ k ≤ 10⁵", "0 ≤ capital ≤ 10⁹", "1 ≤ projects ≤ 10⁵", "0 ≤ profit[i] ≤ 10⁴, 0 ≤ cost[i] ≤ 10⁹"]
+sig = "int growCapital(int k, int capital, int[] profit, int[] cost)"
+tests = [
+  '[2, 1, [2, 5, 6], [0, 5, 3]] -> 9',
+  '[1, 0, [4], [1]] -> 0',
+  '[3, 10, [1, 2, 3], [0, 0, 0]] -> 16',
+  '[5, 0, [1, 1, 1], [0, 1, 2]] -> 3',
+  '[1, 2, [10, 3, 7], [3, 2, 1]] -> 9',
+  '[2, 0, [0, 0, 9], [0, 0, 1]] -> 0',
+]
+hints = ["Each time, of the projects you can afford, which one should you do?", "The one with the biggest profit: capital only grows, so nothing you can afford now becomes unaffordable later.", "Sort projects by cost. Each round, push every newly affordable project's profit into a max-heap, then pop the biggest."]
+natural = "Each round, scan all remaining projects for the most profitable affordable one: O(k · n)."
+idea = "Greedy with a heap: projects sorted by cost are unlocked in order as capital grows; a max-heap of unlocked profits gives the best choice each round."
+steps = ["order = projects sorted by cost; i = 0; heap = [].", "Repeat k times: while i < n and cost of order[i] ≤ capital, push its profit, i += 1.", "If the heap is empty, stop; else capital += the largest profit popped."]
+time = "O(n log n + k log n)"
+space = "O(n)"
+mistakes = ["Subtracting the cost from capital", "Popping from an empty heap when no project is affordable, instead of stopping"]
+py = '''
+import heapq
+
+
+def grow_capital(k, capital, profit, cost):
+    order = sorted(range(len(profit)), key=lambda j: cost[j])
+    heap, i = [], 0
+    for _ in range(k):
+        while i < len(order) and cost[order[i]] <= capital:
+            heapq.heappush(heap, -profit[order[i]])
+            i += 1
+        if not heap:
+            break
+        capital -= heapq.heappop(heap)
+    return capital
+'''
+java = '''
+    public int growCapital(int k, int capital, int[] profit, int[] cost) {
+        int n = profit.length;
+        Integer[] order = new Integer[n];
+        for (int j = 0; j < n; j++) order[j] = j;
+        Arrays.sort(order, (a, b) -> Integer.compare(cost[a], cost[b]));
+        PriorityQueue<Integer> heap = new PriorityQueue<>(Collections.reverseOrder());
+        int i = 0;
+        for (int r = 0; r < k; r++) {
+            while (i < n && cost[order[i]] <= capital) heap.add(profit[order[i++]]);
+            if (heap.isEmpty()) break;
+            capital += heap.poll();
+        }
+        return capital;
+    }
+'''
+
+[problem.help]
+brute_time = "O(k · n)"
+limit = "Scanning every project in every round to find the best affordable one reads all n projects k times. Unlocking projects in cost order and keeping their profits in a heap makes each round a heap operation."
+brute = '''
+def grow_capital(k, capital, profit, cost):
+    done = [False] * len(profit)
+    for _ in range(k):
+        best = -1
+        for j in range(len(profit)):
+            if not done[j] and cost[j] <= capital and (best == -1 or profit[j] > profit[best]):
+                best = j
+        if best == -1:
+            break
+        done[best] = True
+        capital += profit[best]
+    return capital
+'''
+time_why = ["Sorting the n projects by cost: O(n log n).", "Each project is pushed once and popped at most once: O(n log n); the k rounds add at most k pops: O(k log n).", "So O(n log n + k log n)."]
+space_why = ["The order list and the heap hold at most n items: O(n)."]
 
 [[problem]]
 id = "running-median"

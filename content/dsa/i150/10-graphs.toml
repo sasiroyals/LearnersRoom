@@ -97,211 +97,91 @@ time_why = ["The outer loops look at each of the rows × cols cells once.", "Eac
 space_why = ["The copy of the grid is rows × cols cells.", "The stack can hold most of the cells of one big island: O(rows × cols) in the worst case."]
 
 [[problem]]
-id = "paint-bucket"
-title = "The paint bucket"
-level = "Easy"
-pattern = "Flood fill"
-lesson = "graph-bfs"
-story = "Like a paint program's bucket tool: starting at (row, col), recolour that pixel and every pixel of the same colour connected to it (up, down, left, right) with the new colour. Return the picture."
-why = "The 3s connected to (0, 1) become 5; the 1 at the bottom right is another colour and stays."
-rules = ["1 ≤ rows, cols ≤ 50", "0 ≤ colours < 2¹⁶"]
-sig = "int[][] paintBucket(int[][] image, int row, int col, int colour)"
-tests = [
-  '[[[3, 3, 0], [3, 3, 3], [0, 3, 1]], 0, 1, 5] -> [[5, 5, 0], [5, 5, 5], [0, 5, 1]]',
-  '[[[4, 4], [4, 4], [4, 4]], 1, 0, 4] -> [[4, 4], [4, 4], [4, 4]]',
-  '[[[5]], 0, 0, 9] -> [[9]]',
-  '[[[1, 2], [2, 1]], 0, 0, 3] -> [[3, 2], [2, 1]]',
-  '[[[0, 0, 1], [1, 0, 1], [1, 0, 0]], 2, 2, 7] -> [[7, 7, 1], [1, 7, 1], [1, 7, 7]]',
-]
-hints = ["Remember the starting pixel's old colour.", "Visit every connected pixel with that colour and recolour it.", "If the new colour equals the old one, return at once, or the fill never ends."]
-natural = "Repeatedly scan the whole picture recolouring pixels next to new ones until nothing changes: O((rows × cols)²)."
-idea = "A flood fill from the start pixel reaches exactly the connected region, each pixel once."
-steps = ["old = image[row][col]; if old == colour return image.", "Stack-based fill: recolour when pushed; push same-coloured neighbours.", "Return image."]
-time = "O(rows × cols)"
-space = "O(rows × cols)"
-mistakes = ["Forgetting the old == new case (endless loop)", "Recolouring pixels that only touch diagonally"]
-py = '''
-def paint_bucket(image, row, col, colour):
-    old = image[row][col]
-    if old == colour:
-        return image
-    image[row][col] = colour
-    stack = [(row, col)]
-    while stack:
-        r, c = stack.pop()
-        for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-            if 0 <= y < len(image) and 0 <= x < len(image[0]) and image[y][x] == old:
-                image[y][x] = colour
-                stack.append((y, x))
-    return image
-'''
-java = '''
-    public int[][] paintBucket(int[][] image, int row, int col, int colour) {
-        int old = image[row][col];
-        if (old == colour) return image;
-        image[row][col] = colour;
-        Deque<int[]> stack = new ArrayDeque<>();
-        stack.push(new int[]{row, col});
-        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        while (!stack.isEmpty()) {
-            int[] p = stack.pop();
-            for (int[] d : dirs) {
-                int y = p[0] + d[0], x = p[1] + d[1];
-                if (y >= 0 && y < image.length && x >= 0 && x < image[0].length && image[y][x] == old) {
-                    image[y][x] = colour;
-                    stack.push(new int[]{y, x});
-                }
-            }
-        }
-        return image;
-    }
-'''
-
-[problem.help]
-brute_time = "O((rows × cols)²)"
-limit = "Each pass over the whole picture recolours the pixels next to ones already painted, so the paint spreads only one step per pass. A winding area needs about one pass per pixel."
-brute = '''
-def paint_bucket(image, row, col, colour):
-    old = image[row][col]
-    if old == colour:
-        return image
-    rows, cols = len(image), len(image[0])
-    painted = [[False] * cols for _ in range(rows)]
-    painted[row][col] = True
-    changed = True
-    while changed:
-        changed = False
-        for r in range(rows):
-            for c in range(cols):
-                if painted[r][c] or image[r][c] != old:
-                    continue
-                for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-                    if 0 <= y < rows and 0 <= x < cols and painted[y][x]:
-                        painted[r][c] = True
-                        changed = True
-                        break
-    for r in range(rows):
-        for c in range(cols):
-            if painted[r][c]:
-                image[r][c] = colour
-    return image
-'''
-time_why = ["Each pixel of the old colour is painted once and pushed once.", "When popped it checks 4 neighbours: O(1).", "At most rows × cols pixels: O(rows × cols)."]
-space_why = ["The stack can hold most of the picture when one colour fills it: O(rows × cols)."]
-
-[[problem]]
-id = "spreading-mould"
-title = "Spreading mould"
+id = "copy-the-graph"
+title = "Copy a connected graph"
 level = "Medium"
-pattern = "Multi-source BFS"
+pattern = "Graph walk with a copy map"
 lesson = "graph-bfs"
-sim = "graph-bfs"
-story = "Cells are 0 (empty), 1 (fresh bread) or 2 (mouldy bread). Every minute, mould spreads from each mouldy cell to fresh neighbours up, down, left and right. Return the minutes until no fresh bread is left, or −1 if some can never be reached."
-why = "The mould reaches the bottom-left corner after 4 minutes."
-rules = ["1 ≤ rows, cols ≤ 10"]
-sig = "int spreadingMould(int[][] grid)"
+story = "You get one node of a connected, undirected graph. Each node has a value and a list of neighbours. Return a deep copy of the whole graph: new nodes with the same values and the same links, none shared with the original. Tests write the graph as adjacency lists: entry i lists the neighbours of node i + 1, and you get node 1."
+why = "Node 1 links to 2 and 3, and 2 links to 3: a triangle. The copy is a new triangle of three new nodes."
+rules = ["0 ≤ nodes ≤ 100", "Node values are 1 … n, each used once", "No self-loops or repeated edges; the graph is connected"]
+sig = "GraphNode copyGraph(GraphNode node)"
+size = "len(node)"
 tests = [
-  '[[[1, 1, 2], [0, 1, 1], [1, 1, 0]]] -> 4',
-  '[[[1, 0, 2], [1, 0, 1], [0, 0, 1]]] -> -1',
-  '[[[2, 0]]] -> 0',
-  '[[[0]]] -> 0',
-  '[[[1]]] -> -1',
-  '[[[2, 1, 1], [1, 1, 1], [1, 1, 2]]] -> 2',
+  '[[[2, 3], [1, 3], [1, 2]]] -> [[2, 3], [1, 3], [1, 2]]',
+  '[[]] -> []',
+  '[[[]]] -> [[]]',
+  '[[[2], [1, 3], [2, 4], [3]]] -> [[2], [1, 3], [2, 4], [3]]',
+  '[[[2, 3, 4, 5], [1], [1], [1], [1]]] -> [[2, 3, 4, 5], [1], [1], [1], [1]]',
+  '[[[2, 4], [1, 3], [2, 4], [1, 3]]] -> [[2, 4], [1, 3], [2, 4], [1, 3]]',
 ]
-hints = ["All mouldy cells spread at the same time, so start a BFS from all of them at once.", "Each BFS level is one minute.", "Count the fresh cells; when the BFS ends, any fresh cell left means −1."]
-natural = "Simulate minute by minute, scanning the whole grid each time: O((rows × cols)²)."
-idea = "Breadth-first search from every mouldy cell together. The level at which a cell is reached is the minute it goes mouldy."
-steps = ["Queue all 2s; count the 1s.", "Process the queue level by level; each fresh neighbour becomes 2, fresh −= 1, and joins the next level.", "Return the number of levels that infected something, or −1 if fresh > 0."]
-time = "O(rows × cols)"
-space = "O(rows × cols)"
-mistakes = ["Running a separate BFS from each mouldy cell", "Counting the last level, which infects nothing, as a minute"]
+hints = ["Walk the graph with BFS or DFS, as you would to visit every node.", "Graphs have cycles, so you must remember which nodes already have a copy, or you will copy them for ever.", "Keep a dictionary from old node to new node. Create a copy the first time you meet a node, and add copied neighbours to each copy's list."]
+natural = "Copy every node first by walking the graph, then walk it again and, for each link, search the copies for the matching value: slow, and it needs the values to be unique."
+idea = "BFS from the given node with a dictionary old → new. Discovering a neighbour creates its copy and queues it; every link is added to the copy's neighbour list once from each side."
+steps = ["If node is None return None. made = {node: GraphNode(node.val)}; queue = [node].", "Pop cur; for each nb of cur.neighbors: if nb not in made, made[nb] = GraphNode(nb.val) and queue nb.", "made[cur].neighbors.append(made[nb]). Return made[node]."]
+time = "O(V + E)"
+space = "O(V)"
+mistakes = ["Returning the original nodes inside the copy", "Getting stuck going round a cycle because visited nodes are not tracked"]
 py = '''
 from collections import deque
 
 
-def spreading_mould(grid):
-    grid = [row[:] for row in grid]
-    rows, cols = len(grid), len(grid[0])
-    q, fresh = deque(), 0
-    for r in range(rows):
-        for c in range(cols):
-            if grid[r][c] == 2:
-                q.append((r, c))
-            elif grid[r][c] == 1:
-                fresh += 1
-    minutes = 0
-    while q and fresh:
-        for _ in range(len(q)):
-            r, c = q.popleft()
-            for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-                if 0 <= y < rows and 0 <= x < cols and grid[y][x] == 1:
-                    grid[y][x] = 2
-                    fresh -= 1
-                    q.append((y, x))
-        minutes += 1
-    return -1 if fresh else minutes
+def copy_graph(node):
+    if node is None:
+        return None
+    made = {node: GraphNode(node.val)}
+    queue = deque([node])
+    while queue:
+        cur = queue.popleft()
+        for nb in cur.neighbors:
+            if nb not in made:
+                made[nb] = GraphNode(nb.val)
+                queue.append(nb)
+            made[cur].neighbors.append(made[nb])
+    return made[node]
 '''
 java = '''
-    public int spreadingMould(int[][] grid) {
-        int rows = grid.length, cols = grid[0].length, fresh = 0, minutes = 0;
-        int[][] g = new int[rows][];
-        Deque<int[]> q = new ArrayDeque<>();
-        for (int r = 0; r < rows; r++) {
-            g[r] = grid[r].clone();
-            for (int c = 0; c < cols; c++) {
-                if (g[r][c] == 2) q.add(new int[]{r, c});
-                else if (g[r][c] == 1) fresh++;
+    public GraphNode copyGraph(GraphNode node) {
+        if (node == null) return null;
+        Map<GraphNode, GraphNode> made = new HashMap<>();
+        made.put(node, new GraphNode(node.val));
+        Deque<GraphNode> queue = new ArrayDeque<>();
+        queue.add(node);
+        while (!queue.isEmpty()) {
+            GraphNode cur = queue.poll();
+            for (GraphNode nb : cur.neighbors) {
+                if (!made.containsKey(nb)) { made.put(nb, new GraphNode(nb.val)); queue.add(nb); }
+                made.get(cur).neighbors.add(made.get(nb));
             }
         }
-        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        while (!q.isEmpty() && fresh > 0) {
-            for (int k = q.size(); k > 0; k--) {
-                int[] p = q.poll();
-                for (int[] d : dirs) {
-                    int y = p[0] + d[0], x = p[1] + d[1];
-                    if (y >= 0 && y < rows && x >= 0 && x < cols && g[y][x] == 1) {
-                        g[y][x] = 2;
-                        fresh--;
-                        q.add(new int[]{y, x});
-                    }
-                }
-            }
-            minutes++;
-        }
-        return fresh > 0 ? -1 : minutes;
+        return made.get(node);
     }
 '''
 
 [problem.help]
-brute_time = "O((rows × cols)²)"
-limit = "Each simulated minute rescans the whole grid to find the fruit next to mould. If the mould spreads along a long path, that is one full scan per minute for up to rows × cols minutes."
+brute_time = "O(V · (V + E))"
+limit = "Keeping the copies in a plain list means every link has to search that list for the copy with the right value. The dictionary jumps from an old node to its copy at once."
 brute = '''
-def spreading_mould(grid):
-    grid = [row[:] for row in grid]
-    rows, cols = len(grid), len(grid[0])
-    minutes = 0
-    while True:
-        spread = []
-        for r in range(rows):
-            for c in range(cols):
-                if grid[r][c] != 1:
-                    continue
-                for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-                    if 0 <= y < rows and 0 <= x < cols and grid[y][x] == 2:
-                        spread.append((r, c))
-                        break
-        if not spread:
-            break
-        for r, c in spread:
-            grid[r][c] = 2
-        minutes += 1
-    for row in grid:
-        if 1 in row:
-            return -1
-    return minutes
+def copy_graph(node):
+    if node is None:
+        return None
+    old, todo = [], [node]
+    while todo:
+        cur = todo.pop()
+        if any(o is cur for o in old):
+            continue
+        old.append(cur)
+        todo += cur.neighbors
+    copies = [GraphNode(o.val) for o in old]
+    for o, c in zip(old, copies):
+        for nb in o.neighbors:
+            for cc in copies:
+                if cc.val == nb.val:
+                    c.neighbors.append(cc)
+    return copies[0]
 '''
-time_why = ["The first scan reads every cell once.", "Each fruit turns mouldy once, so it enters and leaves the queue once and checks 4 neighbours.", "O(rows × cols) in total."]
-space_why = ["The grid copy and the queue can each hold every cell: O(rows × cols)."]
+time_why = ["Each node is queued once and copied once: O(V).", "Each link is looked at once from each end, with an O(1) dictionary lookup: O(E).", "So O(V + E)."]
+space_why = ["The dictionary and the queue hold at most V nodes: O(V), besides the copy itself."]
 
 [[problem]]
 id = "can-finish-courses"
@@ -386,6 +266,217 @@ time_why = ["Building the lists reads each pair once: O(pairs), plus O(n) to set
 space_why = ["The after lists hold every pair once and wait holds n counts: O(n + pairs)."]
 
 [[problem]]
+id = "ladders-and-slides"
+title = "Fewest dice rolls on a board of ladders and slides"
+level = "Medium"
+pattern = "BFS over board squares"
+lesson = "graph-bfs"
+story = "An n × n board numbers its squares 1 to n², starting at the bottom-left and running along each row, turning back at the end of each row (left to right on the bottom row, right to left on the next, and so on). A square holds −1, or the number of the square a ladder or slide moves you to. You start on square 1. One move: roll a die (1 to 6) and go forward that many squares, not past n². If you land on a ladder or slide, you must take it, but you never take a second one in the same move. Return the fewest moves to reach n², or −1 if you cannot."
+why = "Square 2 is the middle of the bottom row, and its ladder goes to 8. So roll 1 from square 1, climb to 8, then roll 1 to reach 9, the last square: 2 moves."
+rules = ["2 ≤ n ≤ 20", "board[r][c] is −1 or a square number from 1 to n²", "Squares 1 and n² hold −1"]
+sig = "int fewestRolls(int[][] board)"
+tests = [
+  '[[[-1, -1, -1], [-1, -1, -1], [-1, 8, -1]]] -> 2',
+  '[[[-1, -1], [-1, -1]]] -> 1',
+  '[[[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]] -> 2',
+  '[[[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, 2, 2, 2], [-1, 2, 2, 2]]] -> 4',
+  '[[[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1], [-1, 15, -1, -1]]] -> 2',
+  '[[[-1, 1, 1, 1, 1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1]]] -> -1',
+]
+hints = ["Each square is a node; each roll is an edge with the same cost. The fewest moves is a shortest path in an unweighted graph.", "Work out the row and column of square s: the row from the bottom is (s − 1) // n, and every other row runs backwards.", "BFS from square 1. For each roll 1 … 6, follow a ladder or slide if there is one, then queue the square if it is new."]
+natural = "Try every sequence of rolls with recursion and keep the shortest that finishes: the number of sequences grows like 6^moves."
+idea = "Breadth-first search over square numbers. Map each number to its row and column to read the board. The first time n² is reached, the number of BFS levels is the answer."
+steps = ["cell(s): q, r = divmod(s − 1, n); row = n − 1 − q; col = r if q is even else n − 1 − r.", "dist = {1: 0}; queue = [1].", "Pop s; for d in 1 … 6: t = s + d; if t > n², stop; if board at t ≠ −1, t = that value; if t is new: dist[t] = dist[s] + 1, queue it. Return dist[n²] or −1."]
+time = "O(n²)"
+space = "O(n²)"
+mistakes = ["Forgetting that every other row runs right to left", "Taking a ladder and then another ladder from where it lands", "Marking the square you rolled to as visited instead of where the ladder or slide sends you"]
+py = '''
+from collections import deque
+
+
+def fewest_rolls(board):
+    n = len(board)
+    goal = n * n
+
+    def cell(s):
+        q, r = divmod(s - 1, n)
+        return n - 1 - q, (r if q % 2 == 0 else n - 1 - r)
+
+    dist = {1: 0}
+    queue = deque([1])
+    while queue:
+        s = queue.popleft()
+        if s == goal:
+            return dist[s]
+        for d in range(1, 7):
+            t = s + d
+            if t > goal:
+                break
+            row, col = cell(t)
+            if board[row][col] != -1:
+                t = board[row][col]
+            if t not in dist:
+                dist[t] = dist[s] + 1
+                queue.append(t)
+    return -1
+'''
+java = '''
+    public int fewestRolls(int[][] board) {
+        int n = board.length, goal = n * n;
+        int[] dist = new int[goal + 1];
+        Arrays.fill(dist, -1);
+        dist[1] = 0;
+        Deque<Integer> queue = new ArrayDeque<>();
+        queue.add(1);
+        while (!queue.isEmpty()) {
+            int s = queue.poll();
+            if (s == goal) return dist[s];
+            for (int d = 1; d <= 6 && s + d <= goal; d++) {
+                int t = s + d, q = (t - 1) / n, r = (t - 1) % n;
+                int row = n - 1 - q, col = q % 2 == 0 ? r : n - 1 - r;
+                if (board[row][col] != -1) t = board[row][col];
+                if (dist[t] == -1) { dist[t] = dist[s] + 1; queue.add(t); }
+            }
+        }
+        return -1;
+    }
+'''
+
+[problem.help]
+brute_time = "O(6^moves)"
+limit = "Trying every sequence of rolls, even with a cap on the number of moves, grows six times bigger for each extra move. On the last test the goal cannot be reached, so the search tries ever longer sequences and is stopped. BFS reaches each square once, in order of how many moves it needs."
+brute = '''
+def fewest_rolls(board):
+    n = len(board)
+    goal = n * n
+
+    def cell(s):
+        q, r = divmod(s - 1, n)
+        return n - 1 - q, (r if q % 2 == 0 else n - 1 - r)
+
+    def can(s, moves):
+        if s == goal:
+            return True
+        if moves == 0:
+            return False
+        for d in range(1, 7):
+            t = s + d
+            if t > goal:
+                break
+            row, col = cell(t)
+            if board[row][col] != -1:
+                t = board[row][col]
+            if can(t, moves - 1):
+                return True
+        return False
+
+    for moves in range(goal):
+        if can(1, moves):
+            return moves
+    return -1
+'''
+slow = [5]
+time_why = ["Each of the n² squares is queued at most once.", "Each square tries 6 rolls, each a constant amount of work.", "So O(6 · n²) = O(n²)."]
+space_why = ["dist and the queue hold at most n² squares: O(n²)."]
+
+[[problem]]
+id = "gene-edits"
+title = "Fewest single-letter gene edits"
+level = "Medium"
+pattern = "BFS over strings"
+lesson = "graph-bfs"
+story = "A gene is a string of 8 letters, each A, C, G or T. One edit changes one letter. Every gene you pass through, after the start, must be in the bank of allowed genes. Return the fewest edits that turn start into goal, or −1 if it cannot be done."
+why = "CCCCAAAA → CCCCAAAT → CCCCAATT: two edits, and both genes are in the bank."
+rules = ["start, goal and every bank gene have 8 letters from A, C, G, T", "0 ≤ bank size ≤ 10", "start need not be in the bank"]
+sig = "int fewestGeneEdits(String start, String goal, String[] bank)"
+tests = [
+  '["CCCCAAAA", "CCCCAATT", ["CCCCAAAT", "CCCCAATT", "GCCCAAAA"]] -> 2',
+  '["ACGTACGT", "ACGTACGT", []] -> 0',
+  '["AAAAAAAA", "TTTTTTTT", ["TTTTTTTT"]] -> -1',
+  '["GGGGGGGG", "GGGGGGGA", ["GGGGGGGA"]] -> 1',
+  '["AAAACCCC", "CCCCCCCC", ["CAAACCCC", "CCAACCCC", "CCCACCCC", "CCCCCCCC", "AAAACCCG"]] -> 4',
+  '["ACACACAC", "TCTCACAC", ["TCACACAC", "ACTCACAC", "GCTCACAC"]] -> -1',
+]
+hints = ["Each gene is a node; two genes are linked when they differ in exactly one letter.", "The fewest edits is a shortest path, and every edge costs the same: use BFS.", "From a gene, try all 8 positions × 3 other letters, and keep only results that are in the bank and not seen yet."]
+natural = "Try every path through the bank with depth-first search and keep the shortest: it can explore the same genes many times over."
+idea = "Breadth-first search from start. Neighbours are the bank genes one letter away; the BFS level when goal is first popped is the answer."
+steps = ["allowed = set(bank); if goal not in allowed and goal != start return −1.", "queue = [(start, 0)]; seen = {start}.", "Pop (g, d); if g == goal return d; for each position and each other letter: h = g with that letter; if h in allowed and not seen: mark and queue (h, d + 1). Return −1."]
+time = "O(B · L · 4)"
+space = "O(B)"
+mistakes = ["Allowing an edit to a gene that is not in the bank", "Forgetting the start == goal case (0 edits)"]
+py = '''
+from collections import deque
+
+
+def fewest_gene_edits(start, goal, bank):
+    allowed = set(bank)
+    queue = deque([(start, 0)])
+    seen = {start}
+    while queue:
+        gene, d = queue.popleft()
+        if gene == goal:
+            return d
+        for i in range(len(gene)):
+            for ch in "ACGT":
+                nxt = gene[:i] + ch + gene[i + 1:]
+                if nxt in allowed and nxt not in seen:
+                    seen.add(nxt)
+                    queue.append((nxt, d + 1))
+    return -1
+'''
+java = '''
+    public int fewestGeneEdits(String start, String goal, String[] bank) {
+        Set<String> allowed = new HashSet<>(Arrays.asList(bank)), seen = new HashSet<>();
+        Deque<String> queue = new ArrayDeque<>();
+        queue.add(start);
+        seen.add(start);
+        for (int d = 0; !queue.isEmpty(); d++) {
+            for (int k = queue.size(); k > 0; k--) {
+                String gene = queue.poll();
+                if (gene.equals(goal)) return d;
+                char[] g = gene.toCharArray();
+                for (int i = 0; i < g.length; i++) {
+                    char old = g[i];
+                    for (char ch : "ACGT".toCharArray()) {
+                        g[i] = ch;
+                        String nxt = new String(g);
+                        if (allowed.contains(nxt) && seen.add(nxt)) queue.add(nxt);
+                    }
+                    g[i] = old;
+                }
+            }
+        }
+        return -1;
+    }
+'''
+
+[problem.help]
+brute_time = "O(B!) in the worst case"
+limit = "A depth-first search over every path through the bank can visit the same genes again along different paths, and the number of paths grows with the factorial of the bank size. BFS meets each gene once, and the first time it meets goal is the fewest edits."
+brute = '''
+def fewest_gene_edits(start, goal, bank):
+    best = -1
+
+    def one_apart(a, b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+
+    def search(gene, used, d):
+        nonlocal best
+        if gene == goal:
+            if best == -1 or d < best:
+                best = d
+            return
+        for g in bank:
+            if g not in used and one_apart(gene, g):
+                search(g, used | {g}, d + 1)
+
+    search(start, set(), 0)
+    return best
+'''
+time_why = ["Each bank gene is queued at most once: B genes.", "For each, 8 positions × 4 letters are tried, each building an 8-letter string and checking a set.", "So O(B · L · 4) with L = 8."]
+space_why = ["The bank set, seen and the queue hold at most B + 1 genes: O(B)."]
+
+[[problem]]
 id = "course-order"
 size = "n + len(pairs)"
 title = "An order for the courses"
@@ -468,109 +559,6 @@ def course_order(n, pairs):
 '''
 time_why = ["Building the lists reads each pair once.", "Each course is pushed and popped once on the heap: O(log n) each, so O(n log n).", "Each pair lowers one count and may cause one push: O(pairs log n). In total O((n + pairs) log n)."]
 space_why = ["The after lists, the counts and the heap: O(n + pairs)."]
-
-[[problem]]
-id = "shortest-clear-path"
-title = "The shortest clear path"
-level = "Medium"
-pattern = "BFS on a grid, 8 directions"
-lesson = "graph-bfs"
-sim = "graph-bfs"
-story = "In a square grid of 0 (open) and 1 (blocked), find the shortest path from the top-left cell to the bottom-right cell, moving to any of the 8 neighbouring cells. Return the number of cells on the path, or −1 if there is none."
-why = "(0,0) → (1,1) → (2,1) → (3,2) → (3,3): a path of 5 cells."
-rules = ["1 ≤ n ≤ 100"]
-sig = "int shortestClearPath(int[][] grid)"
-tests = [
-  '[[[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 1, 0], [1, 1, 0, 0]]] -> 5',
-  '[[[0, 0], [1, 0]]] -> 2',
-  '[[[0, 0, 0], [0, 1, 0], [0, 0, 1]]] -> -1',
-  '[[[0]]] -> 1',
-  '[[[0, 0], [0, 1]]] -> -1',
-  '[[[0, 1, 1], [1, 0, 1], [1, 1, 0]]] -> 3',
-]
-hints = ["Every move costs the same, so breadth-first search finds the shortest path.", "Mark cells visited when you add them to the queue.", "Check that the start and end cells are open first."]
-natural = "Try every path with depth-first search and keep the shortest: exponential."
-idea = "BFS explores cells in order of distance, so the first time it reaches the corner is the shortest path."
-steps = ["If grid[0][0] or grid[n−1][n−1] is 1, return −1.", "Queue (0, 0) with distance 1; pop, and for each of 8 open unvisited neighbours, mark and push with distance + 1.", "Return the distance when the corner is popped, or −1."]
-time = "O(n²)"
-space = "O(n²)"
-mistakes = ["Using depth-first search (finds a path, not the shortest)", "Counting moves instead of cells"]
-py = '''
-from collections import deque
-
-
-def shortest_clear_path(grid):
-    n = len(grid)
-    if grid[0][0] or grid[n - 1][n - 1]:
-        return -1
-    seen = {(0, 0)}
-    q = deque([(0, 0, 1)])
-    while q:
-        r, c, d = q.popleft()
-        if (r, c) == (n - 1, n - 1):
-            return d
-        for dr in (-1, 0, 1):
-            for dc in (-1, 0, 1):
-                y, x = r + dr, c + dc
-                if 0 <= y < n and 0 <= x < n and not grid[y][x] and (y, x) not in seen:
-                    seen.add((y, x))
-                    q.append((y, x, d + 1))
-    return -1
-'''
-java = '''
-    public int shortestClearPath(int[][] grid) {
-        int n = grid.length;
-        if (grid[0][0] == 1 || grid[n - 1][n - 1] == 1) return -1;
-        boolean[][] seen = new boolean[n][n];
-        Deque<int[]> q = new ArrayDeque<>();
-        q.add(new int[]{0, 0, 1});
-        seen[0][0] = true;
-        while (!q.isEmpty()) {
-            int[] p = q.poll();
-            if (p[0] == n - 1 && p[1] == n - 1) return p[2];
-            for (int dr = -1; dr <= 1; dr++)
-                for (int dc = -1; dc <= 1; dc++) {
-                    int y = p[0] + dr, x = p[1] + dc;
-                    if (y >= 0 && y < n && x >= 0 && x < n && grid[y][x] == 0 && !seen[y][x]) {
-                        seen[y][x] = true;
-                        q.add(new int[]{y, x, p[2] + 1});
-                    }
-                }
-        }
-        return -1;
-    }
-'''
-
-[problem.help]
-brute_time = "exponential"
-limit = "A depth-first search tries every path that does not revisit a cell. The number of such paths grows exponentially with the grid size, while breadth-first search reaches each cell once."
-brute = '''
-def shortest_clear_path(grid):
-    n = len(grid)
-    if grid[0][0] or grid[n - 1][n - 1]:
-        return -1
-    best = -1
-    on_path = {(0, 0)}
-
-    def walk(r, c, length):
-        nonlocal best
-        if (r, c) == (n - 1, n - 1):
-            if best == -1 or length < best:
-                best = length
-            return
-        for dr in (-1, 0, 1):
-            for dc in (-1, 0, 1):
-                y, x = r + dr, c + dc
-                if 0 <= y < n and 0 <= x < n and not grid[y][x] and (y, x) not in on_path:
-                    on_path.add((y, x))
-                    walk(y, x, length + 1)
-                    on_path.remove((y, x))
-
-    walk(0, 0, 1)
-    return best
-'''
-time_why = ["Each of the n² cells is added to seen once, so it enters the queue once.", "Each cell checks its 8 neighbours: O(1).", "O(n²)."]
-space_why = ["seen and the queue can each hold every cell: O(n²)."]
 
 [[problem]]
 id = "word-steps"
@@ -683,345 +671,6 @@ def word_steps(start, end, words):
 '''
 time_why = ["Each word leaves the queue at most once, because it is removed from left when first reached.", "For each word, L positions × 26 letters are tried, and each new word costs O(L) to build and hash.", "n × L × 26 tries: O(n · L · 26), treating each try as O(1) besides the L to build it."]
 space_why = ["The set of words left and the queue hold up to n words of length L: O(n · L)."]
-
-[[problem]]
-id = "signal-delay"
-title = "How long for the signal to reach everyone?"
-level = "Medium"
-pattern = "Dijkstra's shortest paths"
-lesson = "graph-bfs"
-story = "n machines are numbered 1 to n. A link [u, v, t] sends a signal from u to v in t milliseconds (one way). A signal starts at machine k. Return how long until every machine has it, or −1 if some never will."
-why = "From 1, machine 3 gets it at 1 ms, machine 2 at 2 ms (through 3), and 4 at 4 ms."
-rules = ["1 ≤ n ≤ 100", "1 ≤ t ≤ 100"]
-sig = "int signalDelay(int[][] links, int n, int k)"
-tests = [
-  '[[[1, 2, 3], [1, 3, 1], [3, 2, 1], [2, 4, 2]], 4, 1] -> 4',
-  '[[[2, 3, 5]], 3, 3] -> -1',
-  '[[[1, 2, 6]], 2, 1] -> 6',
-  '[[], 1, 1] -> 0',
-  '[[[1, 2, 4], [1, 3, 1], [3, 2, 1]], 3, 1] -> 2',
-]
-hints = ["The answer is the longest of the shortest times from k to each machine.", "Link times differ, so plain BFS is not enough.", "Dijkstra: repeatedly settle the unsettled machine with the smallest known time, using a min-heap."]
-natural = "Explore every path from k: exponential. Bellman–Ford relaxes all links n − 1 times: O(n · links)."
-idea = "Dijkstra's algorithm settles machines in order of arrival time. Each settled time is final because all link times are positive."
-steps = ["Build adjacency lists. heap = [(0, k)], best = {}.", "Pop (t, u); skip if already settled; settle best[u] = t; push (t + w, v) for each link.", "If fewer than n settled, return −1; else the largest time."]
-time = "O(links · log links)"
-space = "O(n + links)"
-mistakes = ["Plain BFS by number of links", "Updating a machine's time after it is settled"]
-py = '''
-import heapq
-
-
-def signal_delay(links, n, k):
-    adj = {}
-    for u, v, t in links:
-        adj.setdefault(u, []).append((v, t))
-    best = {}
-    heap = [(0, k)]
-    while heap:
-        t, u = heapq.heappop(heap)
-        if u in best:
-            continue
-        best[u] = t
-        for v, w in adj.get(u, []):
-            if v not in best:
-                heapq.heappush(heap, (t + w, v))
-    return max(best.values()) if len(best) == n else -1
-'''
-java = '''
-    public int signalDelay(int[][] links, int n, int k) {
-        Map<Integer, List<int[]>> adj = new HashMap<>();
-        for (int[] l : links) adj.computeIfAbsent(l[0], x -> new ArrayList<>()).add(new int[]{l[1], l[2]});
-        Map<Integer, Integer> best = new HashMap<>();
-        PriorityQueue<int[]> heap = new PriorityQueue<>((a, b) -> Integer.compare(a[0], b[0]));
-        heap.add(new int[]{0, k});
-        while (!heap.isEmpty()) {
-            int[] p = heap.poll();
-            if (best.containsKey(p[1])) continue;
-            best.put(p[1], p[0]);
-            for (int[] e : adj.getOrDefault(p[1], List.of()))
-                if (!best.containsKey(e[0])) heap.add(new int[]{p[0] + e[1], e[0]});
-        }
-        if (best.size() < n) return -1;
-        int worst = 0;
-        for (int t : best.values()) worst = Math.max(worst, t);
-        return worst;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n · links)"
-limit = "Bellman–Ford relaxes every link n − 1 times. It handles any weights, but it repeats all the links even when most times are already final: 100 × 6,000 relaxations at the rules' limits."
-brute = '''
-def signal_delay(links, n, k):
-    inf = float("inf")
-    best = [inf] * (n + 1)
-    best[k] = 0
-    for _ in range(n - 1):
-        for u, v, t in links:
-            if best[u] + t < best[v]:
-                best[v] = best[u] + t
-    worst = max(best[1:])
-    return -1 if worst == inf else worst
-'''
-time_why = ["Each link can push one entry onto the heap: at most links entries.", "Each push and pop costs O(log links).", "So O(links · log links)."]
-space_why = ["The adjacency lists hold every link, best holds n times, and the heap up to links entries: O(n + links)."]
-
-[[problem]]
-id = "friend-groups"
-size = "n + len(pairs)"
-title = "How many friend groups?"
-level = "Medium"
-pattern = "Union–find"
-story = "n people are numbered 0 to n − 1. Each pair [a, b] means a and b are friends. Friends of friends are in the same group. How many groups are there?"
-why = "0-3-4 form one group, 1-5 another, and 2 is alone."
-rules = ["1 ≤ n ≤ 2000", "0 ≤ pairs ≤ 5000"]
-sig = "int friendGroups(int n, int[][] pairs)"
-tests = [
-  '[6, [[0, 3], [3, 4], [1, 5]]] -> 3',
-  '[4, [[0, 1], [1, 2], [2, 3]]] -> 1',
-  '[3, []] -> 3',
-  '[1, []] -> 1',
-  '[4, [[0, 1], [2, 3], [1, 0]]] -> 2',
-  '[6, [[0, 5], [4, 5], [1, 2]]] -> 3',
-]
-hints = ["Start with everyone in their own group: n groups.", "Each friendship that joins two different groups reduces the count by 1.", "Union–find tracks which group each person is in, with near-constant-time merges."]
-natural = "BFS or DFS from each unvisited person also works in O(n + pairs) and is fine; union–find is the tool when pairs arrive one by one."
-idea = "Union–find: find(x) follows parent links to the group's root (with path compression). Joining two different roots merges two groups."
-steps = ["parent = [0..n − 1], groups = n.", "For each pair: ra, rb = find(a), find(b); if ra != rb: parent[ra] = rb; groups −= 1.", "Return groups."]
-time = "O((n + pairs) · α(n)), nearly linear"
-space = "O(n)"
-mistakes = ["Linking a to b directly instead of their roots", "Decrementing the count for pairs already in the same group"]
-py = '''
-def friend_groups(n, pairs):
-    parent = list(range(n))
-
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    groups = n
-    for a, b in pairs:
-        ra, rb = find(a), find(b)
-        if ra != rb:
-            parent[ra] = rb
-            groups -= 1
-    return groups
-'''
-java = '''
-    private int[] parent;
-
-    private int find(int x) {
-        while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
-        return x;
-    }
-
-    public int friendGroups(int n, int[][] pairs) {
-        parent = new int[n];
-        for (int i = 0; i < n; i++) parent[i] = i;
-        int groups = n;
-        for (int[] p : pairs) {
-            int ra = find(p[0]), rb = find(p[1]);
-            if (ra != rb) { parent[ra] = rb; groups--; }
-        }
-        return groups;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n + pairs)"
-limit = "A walk from each unvisited person is just as fast here. Union–find earns its place when pairs arrive one at a time and the number of groups is needed after each one, without rebuilding the graph."
-brute = '''
-def friend_groups(n, pairs):
-    adj = [[] for _ in range(n)]
-    for a, b in pairs:
-        adj[a].append(b)
-        adj[b].append(a)
-    seen = [False] * n
-    groups = 0
-    for start in range(n):
-        if seen[start]:
-            continue
-        groups += 1
-        seen[start] = True
-        stack = [start]
-        while stack:
-            x = stack.pop()
-            for y in adj[x]:
-                if not seen[y]:
-                    seen[y] = True
-                    stack.append(y)
-    return groups
-'''
-time_why = ["Each pair does two finds and maybe one union.", "With path halving each find is nearly O(1): O(α(n)), the inverse Ackermann function, which stays below 5 for any real n.", "So O((n + pairs) · α(n)), nearly linear."]
-space_why = ["One parent number per person: O(n)."]
-
-[[problem]]
-id = "extra-cable"
-title = "The extra cable"
-level = "Medium"
-pattern = "Union–find detects the cycle"
-story = "A network of n computers (1 to n) was a tree, then one extra cable was added, making exactly one loop. Cables are listed in order. Return the cable that can be removed to make it a tree again; if several can, return the one that appears last."
-why = "Cables 1-3, 3-4 and 2-4 join all four computers; 1-2 closes a loop."
-rules = ["3 ≤ n ≤ 1000", "len(cables) = n"]
-sig = "int[] extraCable(int[][] cables)"
-tests = [
-  '[[[1, 3], [3, 4], [2, 4], [1, 2]]] -> [1, 2]',
-  '[[[2, 5], [1, 2], [3, 5], [4, 1], [3, 1]]] -> [3, 1]',
-  '[[[1, 2], [2, 3], [1, 3]]] -> [1, 3]',
-  '[[[3, 4], [1, 2], [2, 4], [3, 5], [2, 5]]] -> [2, 5]',
-  '[[[1, 4], [3, 4], [1, 3], [1, 2], [4, 5]]] -> [1, 3]',
-]
-hints = ["Add the cables one by one.", "A cable whose two ends are already connected closes the loop.", "Union–find answers 'already connected?' quickly. The first such cable is also the last one on the loop in the list."]
-natural = "Try removing each cable (from the end) and check whether the rest is a tree: O(n²)."
-idea = "With union–find, the first cable that joins two already-connected computers closes the only loop. Every other loop cable came earlier, so this one is the last of them in the list."
-steps = ["parent = [0..n].", "For each cable (a, b): if find(a) == find(b) return [a, b]; else union them.", "(A loop always exists.)"]
-time = "O(n · α(n))"
-space = "O(n)"
-mistakes = ["Returning the first loop cable in the list instead of the last", "Indexing computers from 0 when they are numbered from 1"]
-py = '''
-def extra_cable(cables):
-    parent = list(range(len(cables) + 1))
-
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    for a, b in cables:
-        ra, rb = find(a), find(b)
-        if ra == rb:
-            return [a, b]
-        parent[ra] = rb
-    return []
-'''
-java = '''
-    private int[] parent;
-
-    private int find(int x) {
-        while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
-        return x;
-    }
-
-    public int[] extraCable(int[][] cables) {
-        parent = new int[cables.length + 1];
-        for (int i = 0; i < parent.length; i++) parent[i] = i;
-        for (int[] c : cables) {
-            int ra = find(c[0]), rb = find(c[1]);
-            if (ra == rb) return new int[]{c[0], c[1]};
-            parent[ra] = rb;
-        }
-        return new int[0];
-    }
-'''
-
-[problem.help]
-brute_time = "O(n²)"
-limit = "For each cable, from the last one back, it removes it and checks whether the rest still connects everything. Each check walks the whole network: n checks × O(n)."
-brute = '''
-def extra_cable(cables):
-    n = len(cables)
-    for skip in range(n - 1, -1, -1):
-        adj = {i: [] for i in range(1, n + 1)}
-        for i, (a, b) in enumerate(cables):
-            if i != skip:
-                adj[a].append(b)
-                adj[b].append(a)
-        seen, stack = {1}, [1]
-        while stack:
-            x = stack.pop()
-            for y in adj[x]:
-                if y not in seen:
-                    seen.add(y)
-                    stack.append(y)
-        if len(seen) == n:
-            return cables[skip]
-    return []
-'''
-time_why = ["Each cable does two finds and maybe one union.", "With path halving each find is nearly O(1): O(α(n)).", "n cables: O(n · α(n))."]
-space_why = ["One parent number per computer: O(n)."]
-
-[[problem]]
-id = "cheap-flights"
-size = "(k + 1) * len(flights)"
-title = "Cheapest trip with few stops"
-level = "Medium"
-pattern = "Bellman–Ford limited to k + 1 rounds"
-story = "Cities are 0 to n − 1. A flight [from, to, price] is one way. Find the lowest total fare for a trip from src to dst with no more than k stops on the way (so at most k + 1 flights). Return −1 if there is no such trip."
-why = "0 → 1 → 4 costs 350 with one stop; 0 → 1 → 3 → 4 costs 160 but needs two stops."
-rules = ["1 ≤ n ≤ 100", "0 ≤ k < n"]
-sig = "int cheapFlights(int n, int[][] flights, int src, int dst, int k)"
-tests = [
-  '[5, [[0, 1, 50], [1, 4, 300], [0, 2, 80], [2, 3, 60], [3, 4, 70], [1, 3, 40]], 0, 4, 1] -> 350',
-  '[4, [[0, 1, 30], [1, 3, 30], [0, 3, 90]], 0, 3, 1] -> 60',
-  '[4, [[0, 1, 30], [1, 3, 30], [0, 3, 90]], 0, 3, 0] -> 90',
-  '[2, [], 0, 1, 1] -> -1',
-  '[3, [[0, 1, 2], [1, 2, 1], [2, 0, 10]], 1, 2, 1] -> 1',
-]
-hints = ["Dijkstra alone ignores the stop limit.", "After round r of relaxing every flight, you know the cheapest price using at most r flights.", "Run k + 1 rounds, and in each round relax from a copy of the previous round's prices so one round cannot chain two flights."]
-natural = "Try every route with at most k stops: exponential."
-idea = "Bellman–Ford counts flights by rounds. Copying the prices before each round keeps each round to exactly one more flight."
-steps = ["price = [∞] * n; price[src] = 0.", "Repeat k + 1 times: new = price copy; for each flight (u, v, p): if price[u] + p < new[v], new[v] = price[u] + p; price = new.", "Return price[dst] or −1."]
-time = "O(k · flights)"
-space = "O(n)"
-mistakes = ["Relaxing in place within a round (allows too many flights)", "Running k rounds instead of k + 1"]
-py = '''
-def cheap_flights(n, flights, src, dst, k):
-    inf = float("inf")
-    price = [inf] * n
-    price[src] = 0
-    for _ in range(k + 1):
-        new = price[:]
-        for u, v, p in flights:
-            if price[u] + p < new[v]:
-                new[v] = price[u] + p
-        price = new
-    return -1 if price[dst] == inf else price[dst]
-'''
-java = '''
-    public int cheapFlights(int n, int[][] flights, int src, int dst, int k) {
-        long inf = Long.MAX_VALUE / 4;
-        long[] price = new long[n];
-        Arrays.fill(price, inf);
-        price[src] = 0;
-        for (int r = 0; r <= k; r++) {
-            long[] nw = price.clone();
-            for (int[] f : flights) if (price[f[0]] + f[2] < nw[f[1]]) nw[f[1]] = price[f[0]] + f[2];
-            price = nw;
-        }
-        return price[dst] >= inf ? -1 : (int) price[dst];
-    }
-'''
-
-[problem.help]
-brute_time = "exponential in k"
-limit = "Trying every route with at most k stops branches at each airport. With b flights out of each airport there are about b^(k + 1) routes, which explodes as k grows."
-brute = '''
-def cheap_flights(n, flights, src, dst, k):
-    out = {}
-    for u, v, p in flights:
-        out.setdefault(u, []).append((v, p))
-    best = -1
-
-    def fly(u, cost, legs):
-        nonlocal best
-        if u == dst:
-            if best == -1 or cost < best:
-                best = cost
-            return
-        if legs == k + 1:
-            return
-        for v, p in out.get(u, []):
-            fly(v, cost + p, legs + 1)
-
-    fly(src, 0, 0)
-    return best
-'''
-time_why = ["There are k + 1 rounds, one per flight allowed.", "Each round reads every flight once: O(flights).", "(k + 1) × flights = O(k · flights)."]
-space_why = ["Two price lists of n entries: O(n)."]
 
 [[problem]]
 id = "exchange-rates"

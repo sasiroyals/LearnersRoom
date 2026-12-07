@@ -115,6 +115,64 @@ time_why = ["One pass over the n houses.", "Each house is one max over two choic
 space_why = ["Only the best totals for the last two houses: O(1)."]
 
 [[problem]]
+id = "cheapest-way-down"
+title = "The cheapest way down the number pyramid"
+level = "Medium"
+pattern = "Bottom-up DP in one row"
+lesson = "grid-dp"
+story = "A pyramid of numbers has one number in its top row, two in the next, and so on. Start at the top and step down one row at a time, each time to the number straight below or the one below and to the right (index i or i + 1 in the next row). Return the smallest possible total of the numbers you pass, from top to bottom."
+why = "4 → 1 → 2 → 3 adds up to 10, and no other way down is cheaper."
+rules = ["1 ≤ rows ≤ 200", "Row r has r + 1 numbers", "−10⁴ ≤ value ≤ 10⁴"]
+sig = "int cheapestWayDown(List<List<Integer>> pyramid)"
+tests = [
+  '[[[4], [1, 7], [5, 2, 6], [9, 3, 8, 1]]] -> 10',
+  '[[[-6]]] -> -6',
+  '[[[1], [2, 3]]] -> 3',
+  '[[[0], [-1, 5], [10, -8, 2]]] -> -9',
+  '[[[5], [5, 5], [5, 5, 5], [5, 5, 5, 5], [5, 5, 5, 5, 5]]] -> 25',
+  '[[[2], [9, 1], [1, 9, 9], [1, 9, 9, 0]]] -> 12',
+]
+hints = ["From any number, the best way down depends only on the best ways down from the two numbers below it.", "Work upwards from the bottom row: best[i] = value + min(best below at i, best below at i + 1).", "One list the size of the bottom row is enough; overwrite it row by row as you go up."]
+natural = "Try every path from the top with recursion: each step branches in two, so 2^(rows − 1) paths."
+idea = "Bottom-up DP: start with the bottom row as the cost to finish from each spot; for each row above, cost = value + the cheaper of the two spots below. The top's cost is the answer."
+steps = ["best = copy of the bottom row.", "For r from rows − 2 down to 0: for i in 0 … r: best[i] = pyramid[r][i] + min(best[i], best[i + 1]).", "Return best[0]."]
+time = "O(rows²)"
+space = "O(rows)"
+mistakes = ["Going top-down greedily (always the smaller neighbour), which misses cheaper paths later", "Letting a step go to index i − 1"]
+py = '''
+def cheapest_way_down(pyramid):
+    best = list(pyramid[-1])
+    for r in range(len(pyramid) - 2, -1, -1):
+        for i in range(r + 1):
+            best[i] = pyramid[r][i] + min(best[i], best[i + 1])
+    return best[0]
+'''
+java = '''
+    public int cheapestWayDown(List<List<Integer>> pyramid) {
+        int n = pyramid.size();
+        int[] best = new int[n + 1];
+        for (int r = n - 1; r >= 0; r--)
+            for (int i = 0; i <= r; i++)
+                best[i] = pyramid.get(r).get(i) + (r == n - 1 ? 0 : Math.min(best[i], best[i + 1]));
+        return best[0];
+    }
+'''
+
+[problem.help]
+brute_time = "O(2ⁿ) for n rows"
+limit = "Trying every path down branches in two at every row, and the same spots are reached again and again by different paths. The bottom-up table works out each spot once."
+brute = '''
+def cheapest_way_down(pyramid):
+    def walk(r, i):
+        if r == len(pyramid) - 1:
+            return pyramid[r][i]
+        return pyramid[r][i] + min(walk(r + 1, i), walk(r + 1, i + 1))
+    return walk(0, 0)
+'''
+time_why = ["Each of the n(n + 1)/2 numbers is visited once.", "Each visit does one min and one addition.", "So O(n²) for n rows."]
+space_why = ["best has one entry per number of the bottom row: O(n)."]
+
+[[problem]]
 id = "fewest-coins"
 size = "amount * len(coins)"
 title = "Fewest coins"
@@ -186,72 +244,6 @@ time_why = ["There are amount + 1 entries in dp.", "Each entry tries every coin 
 space_why = ["The dp list holds amount + 1 numbers: O(amount)."]
 
 [[problem]]
-id = "coin-mixes"
-size = "amount * len(coins)"
-title = "Count the coin mixes"
-level = "Medium"
-pattern = "Unbounded knapsack (counting combinations)"
-lesson = "dp-coins"
-story = "Using any number of each coin value, how many different mixes of coins make exactly the amount? Mixes with the same coins in a different order count once."
-why = "1+1+1+1+1+1, 3+1+1+1, 3+3 and 4+1+1."
-rules = ["1 ≤ len(coins) ≤ 300", "0 ≤ amount ≤ 5000", "The answer fits in a 32-bit integer"]
-sig = "int coinMixes(int amount, int[] coins)"
-tests = [
-  '[6, [1, 3, 4]] -> 4',
-  '[5, [4]] -> 0',
-  '[0, [7]] -> 1',
-  '[9, [9]] -> 1',
-  '[4, [1, 2, 3]] -> 4',
-  '[12, [2, 3, 5]] -> 5',
-]
-hints = ["If you loop over amounts outside and coins inside, 1+2 and 2+1 are counted twice.", "Loop over coins outside: each coin is added to the mixes after the coins before it.", "ways[0] = 1; for each coin c, for a from c up: ways[a] += ways[a − c]."]
-natural = "List every mix with recursion: exponential."
-idea = "Processing one coin value at a time fixes the order of coins inside a mix, so each mix is counted exactly once."
-steps = ["ways = [1] + [0] * amount.", "For c in coins: for a in c..amount: ways[a] += ways[a − c].", "Return ways[amount]."]
-time = "O(amount × coins)"
-space = "O(amount)"
-mistakes = ["Swapping the loops (counts orders, not mixes)", "ways[0] = 0 (the empty mix makes 0)"]
-py = '''
-def coin_mixes(amount, coins):
-    ways = [1] + [0] * amount
-    for c in coins:
-        for a in range(c, amount + 1):
-            ways[a] += ways[a - c]
-    return ways[amount]
-'''
-java = '''
-    public int coinMixes(int amount, int[] coins) {
-        int[] ways = new int[amount + 1];
-        ways[0] = 1;
-        for (int c : coins)
-            for (int a = c; a <= amount; a++) ways[a] += ways[a - c];
-        return ways[amount];
-    }
-'''
-
-[problem.help]
-brute_time = "exponential in the amount"
-limit = "Listing every mix by recursion counts each one once, but reaches the same remaining amount with the same coins from many different paths, and recounts it each time."
-brute = '''
-def coin_mixes(amount, coins):
-    def mixes(left, i):
-        if left == 0:
-            return 1
-        if i == len(coins):
-            return 0
-        total = 0
-        take = 0
-        while take * coins[i] <= left:
-            total += mixes(left - take * coins[i], i + 1)
-            take += 1
-        return total
-
-    return mixes(amount, 0)
-'''
-time_why = ["For each coin, the inner loop walks the amounts from c to amount.", "Each step is one addition: O(1).", "coins × amount = O(amount × coins)."]
-space_why = ["The ways list holds amount + 1 numbers: O(amount)."]
-
-[[problem]]
 id = "longest-climb"
 title = "Longest climb"
 level = "Medium"
@@ -321,71 +313,71 @@ time_why = ["Each of the n numbers does one binary search on tails: O(log n).", 
 space_why = ["tails holds at most n numbers: O(n)."]
 
 [[problem]]
-id = "shared-thread"
-title = "The shared thread"
+id = "longest-mirror-stretch"
+title = "The longest stretch that reads the same backwards"
 level = "Medium"
-pattern = "2-D DP over two strings"
-story = "Return the length of the longest sequence of letters that appears in both texts in the same order (not necessarily next to each other)."
-why = "\"chen\" appears in both, in order."
-rules = ["1 ≤ len(a), len(b) ≤ 1000", "Lowercase letters"]
-sig = "int sharedThread(String a, String b)"
+pattern = "Expand around each centre"
+lesson = "two-pointers"
+story = "Return the longest run of neighbouring letters in s that reads the same forwards and backwards. If several runs have that length, return the one that starts first."
+why = "\"racecar\" is the longest run of \"xracecars\" that reads the same both ways."
+rules = ["1 ≤ length of s ≤ 1000", "s holds letters and digits"]
+sig = "String longestMirror(String s)"
 tests = [
-  '["kitchen", "chicken"] -> 4',
-  '["code", "code"] -> 4',
-  '["xyz", "pqr"] -> 0',
-  '["a", "a"] -> 1',
-  '["learner", "rental"] -> 2',
-  '["mnopq", "qrsmt"] -> 1',
+  '["xracecars"] -> "racecar"',
+  '["q"] -> "q"',
+  '["abcd"] -> "a"',
+  '["noonday"] -> "noon"',
+  '["abaxyzzyxf"] -> "xyzzyx"',
+  '["aaaa"] -> "aaaa"',
+  '["banana"] -> "anana"',
 ]
-hints = ["Compare the last letters of the two prefixes.", "If they match, the answer is 1 + the answer without both; otherwise drop one letter from either side and take the better.", "A table dp[i][j] for the first i letters of a and the first j of b holds every answer."]
-natural = "Try every subsequence of a and check it in b: O(2ⁿ · m)."
-idea = "Each prefix pair has an answer built from three smaller pairs, so a (n + 1) × (m + 1) table fills in O(n·m)."
-steps = ["dp = (n + 1) × (m + 1) zeros.", "For i, j: dp[i][j] = dp[i−1][j−1] + 1 if a[i−1] == b[j−1] else max(dp[i−1][j], dp[i][j−1]).", "Return dp[n][m]."]
-time = "O(n · m)"
-space = "O(n · m), or O(m) with two rows"
-mistakes = ["Requiring the letters to be next to each other (that is a different problem)", "Off-by-one between dp indexes and string indexes"]
+hints = ["Every such run has a centre: one letter (odd length) or the gap between two letters (even length).", "From a centre, grow outwards while the two letters at the ends match.", "Try all 2n − 1 centres and keep the longest run, preferring the earlier start on a tie."]
+natural = "Check every start and end and test each run by reversing it: O(n³)."
+idea = "Expand around each of the 2n − 1 centres; each expansion stops at the first mismatch. Keep the longest, earliest run."
+steps = ["best = (0, 1) as (start, length).", "For each centre c in 0 … 2n − 2: lo = c // 2, hi = lo + c % 2; while lo ≥ 0, hi < n and s[lo] == s[hi]: widen.", "If hi − lo − 1 > best length, best = (lo + 1, hi − lo − 1). Return s[start:start + length]."]
+time = "O(n²)"
+space = "O(1)"
+mistakes = ["Forgetting the even-length centres between letters", "Replacing the best run on a tie, so a later one is returned"]
 py = '''
-def shared_thread(a, b):
-    n, m = len(a), len(b)
-    dp = [[0] * (m + 1) for _ in range(n + 1)]
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            if a[i - 1] == b[j - 1]:
-                dp[i][j] = dp[i - 1][j - 1] + 1
-            else:
-                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
-    return dp[n][m]
+def longest_mirror(s):
+    n = len(s)
+    start, length = 0, 1
+    for c in range(2 * n - 1):
+        lo, hi = c // 2, c // 2 + c % 2
+        while lo >= 0 and hi < n and s[lo] == s[hi]:
+            lo -= 1
+            hi += 1
+        if hi - lo - 1 > length:
+            start, length = lo + 1, hi - lo - 1
+    return s[start:start + length]
 '''
 java = '''
-    public int sharedThread(String a, String b) {
-        int n = a.length(), m = b.length();
-        int[][] dp = new int[n + 1][m + 1];
-        for (int i = 1; i <= n; i++)
-            for (int j = 1; j <= m; j++)
-                dp[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
-        return dp[n][m];
+    public String longestMirror(String s) {
+        int n = s.length(), start = 0, length = 1;
+        for (int c = 0; c < 2 * n - 1; c++) {
+            int lo = c / 2, hi = c / 2 + c % 2;
+            while (lo >= 0 && hi < n && s.charAt(lo) == s.charAt(hi)) { lo--; hi++; }
+            if (hi - lo - 1 > length) { start = lo + 1; length = hi - lo - 1; }
+        }
+        return s.substring(start, start + length);
     }
 '''
 
 [problem.help]
-brute_time = "O(2ⁿ · m)"
-limit = "Every subsequence of a is checked for being hidden in b: 2ⁿ subsequences, each walked along b. Two 1,000-letter texts would need 2¹⁰⁰⁰ checks."
+brute_time = "O(n³)"
+limit = "Testing all n² start and end pairs and reversing each run to compare costs up to n more steps per pair. Growing outwards from each centre reuses the match it already has."
 brute = '''
-def shared_thread(a, b):
-    n = len(a)
-    best = 0
-    for mask in range(1 << n):
-        sub = [a[i] for i in range(n) if mask >> i & 1]
-        k = 0
-        for c in b:
-            if k < len(sub) and sub[k] == c:
-                k += 1
-        if k == len(sub):
-            best = max(best, len(sub))
+def longest_mirror(s):
+    best = s[0]
+    for i in range(len(s)):
+        for j in range(i + 1, len(s) + 1):
+            part = s[i:j]
+            if part == part[::-1] and len(part) > len(best):
+                best = part
     return best
 '''
-time_why = ["The table has (n + 1) × (m + 1) cells.", "Each cell is filled once from three neighbours: O(1).", "So O(n · m)."]
-space_why = ["The full table holds (n + 1) × (m + 1) numbers: O(n · m). Only the previous row is ever read, so two rows would be enough: O(m)."]
+time_why = ["There are 2n − 1 centres.", "Each expansion grows at most n / 2 steps.", "So O(n²) in total."]
+space_why = ["Only indexes: O(1)."]
 
 [[problem]]
 id = "fix-the-typo"
@@ -462,6 +454,85 @@ time_why = ["The table has (n + 1) × (m + 1) cells.", "Each cell is filled once
 space_why = ["The table holds (n + 1) × (m + 1) numbers: O(n · m)."]
 
 [[problem]]
+id = "weave-two-strings"
+title = "Is it two strings woven together?"
+level = "Medium"
+pattern = "2-D DP over prefixes"
+lesson = "lcs"
+story = "Return whether s3 can be made by weaving s1 and s2 together: taking all the letters of both, keeping the order inside each string, but switching between them as often as you like."
+why = "\"dog\" and \"cat\" weave into \"dcoagt\": d from dog, c from cat, o from dog, a from cat, g from dog, t from cat."
+rules = ["0 ≤ length of s1, s2 ≤ 100", "0 ≤ length of s3 ≤ 200", "Lowercase letters"]
+sig = "boolean isWoven(String s1, String s2, String s3)"
+tests = [
+  '["dog", "cat", "dcoagt"] -> true',
+  '["dog", "cat", "dcogat"] -> true',
+  '["", "", ""] -> true',
+  '["abc", "", "abc"] -> true',
+  '["aab", "aac", "aacaab"] -> true',
+  '["ab", "cd", "acbd"] -> true',
+  '["ab", "cd", "adcb"] -> false',
+  '["aa", "ab", "aaba"] -> true',
+]
+hints = ["Greedy choosing fails when both strings offer the same next letter.", "ok[i][j]: can the first i letters of s1 and the first j letters of s2 weave into the first i + j letters of s3?", "ok[i][j] is true if (ok[i − 1][j] and s1[i − 1] == s3[i + j − 1]) or (ok[i][j − 1] and s2[j − 1] == s3[i + j − 1]). One row is enough."]
+natural = "Recursion that tries taking the next letter from s1 or from s2: it can branch twice at every step, so O(2^(m + n))."
+idea = "DP over how many letters of each string are used. Each cell asks whether the last letter of the s3 prefix can come from s1 or from s2, given a smaller cell that already worked."
+steps = ["If len(s1) + len(s2) != len(s3): return False.", "ok = row of len(s2) + 1; ok[0] = True; ok[j] = ok[j − 1] and s2[j − 1] == s3[j − 1].", "For each i ≥ 1: ok[0] = ok[0] and s1[i − 1] == s3[i − 1]; for j ≥ 1: ok[j] = (ok[j] and s1[i − 1] == s3[i + j − 1]) or (ok[j − 1] and s2[j − 1] == s3[i + j − 1]). Return ok[-1]."]
+time = "O(m · n)"
+space = "O(n)"
+mistakes = ["Skipping the length check", "Taking a letter greedily from whichever string matches first"]
+py = '''
+def is_woven(s1, s2, s3):
+    m, n = len(s1), len(s2)
+    if m + n != len(s3):
+        return False
+    ok = [False] * (n + 1)
+    ok[0] = True
+    for j in range(1, n + 1):
+        ok[j] = ok[j - 1] and s2[j - 1] == s3[j - 1]
+    for i in range(1, m + 1):
+        ok[0] = ok[0] and s1[i - 1] == s3[i - 1]
+        for j in range(1, n + 1):
+            ok[j] = (ok[j] and s1[i - 1] == s3[i + j - 1]) or (ok[j - 1] and s2[j - 1] == s3[i + j - 1])
+    return ok[n]
+'''
+java = '''
+    public boolean isWoven(String s1, String s2, String s3) {
+        int m = s1.length(), n = s2.length();
+        if (m + n != s3.length()) return false;
+        boolean[] ok = new boolean[n + 1];
+        ok[0] = true;
+        for (int j = 1; j <= n; j++) ok[j] = ok[j - 1] && s2.charAt(j - 1) == s3.charAt(j - 1);
+        for (int i = 1; i <= m; i++) {
+            ok[0] = ok[0] && s1.charAt(i - 1) == s3.charAt(i - 1);
+            for (int j = 1; j <= n; j++)
+                ok[j] = (ok[j] && s1.charAt(i - 1) == s3.charAt(i + j - 1)) || (ok[j - 1] && s2.charAt(j - 1) == s3.charAt(i + j - 1));
+        }
+        return ok[n];
+    }
+'''
+
+[problem.help]
+brute_time = "O(2^(m + n))"
+limit = "Trying both choices whenever both strings could give the next letter branches again and again, and reaches the same (i, j) state along many routes. The table settles each state once."
+brute = '''
+def is_woven(s1, s2, s3):
+    if len(s1) + len(s2) != len(s3):
+        return False
+
+    def go(i, j):
+        if i + j == len(s3):
+            return True
+        k = i + j
+        if i < len(s1) and s1[i] == s3[k] and go(i + 1, j):
+            return True
+        return j < len(s2) and s2[j] == s3[k] and go(i, j + 1)
+
+    return go(0, 0)
+'''
+time_why = ["The table has (m + 1) · (n + 1) cells.", "Each cell is two comparisons and an OR.", "So O(m · n)."]
+space_why = ["One row of n + 1 cells: O(n)."]
+
+[[problem]]
 id = "split-into-words"
 title = "Split into dictionary words"
 level = "Medium"
@@ -531,6 +602,152 @@ def split_into_words(text, words):
 '''
 time_why = ["There are n positions i.", "Each looks back at most L = longest word positions, and each look slices and hashes up to L letters.", "So O(n · L²), which is O(n² · L) at worst when L is close to n."]
 space_why = ["The ok list has n + 1 entries and the word set holds every word: O(n + total word letters)."]
+
+[[problem]]
+id = "two-trades"
+title = "At most two trades"
+level = "Hard"
+pattern = "State machine DP"
+lesson = "state-machine"
+story = "prices[i] is a share's price on day i. You may complete at most two trades (buy, then sell later), and you cannot hold more than one share at a time. Return the largest total profit."
+why = "Buy at 1 and sell at 6 (+5), then buy at 2 and sell at 9 (+7): 12. One trade alone earns at most 8."
+rules = ["1 ≤ days ≤ 10⁵", "0 ≤ price ≤ 10⁵"]
+sig = "int twoTrades(int[] prices)"
+tests = [
+  '[[4, 1, 6, 2, 9, 3]] -> 12',
+  '[[8, 6, 4, 2]] -> 0',
+  '[[1, 5]] -> 4',
+  '[[2, 4, 1, 7, 3, 3, 8, 0, 4]] -> 11',
+  '[[3, 3, 3, 3]] -> 0',
+  '[[1, 2, 3, 4, 5, 6, 7]] -> 6',
+  '[[6]] -> 0',
+]
+hints = ["At any day you are in one of four states: holding your first share, sold once, holding your second share, sold twice.", "For each state keep the best money you could have in it so far.", "Update in order each day: buy1 = max(buy1, −p); sell1 = max(sell1, buy1 + p); buy2 = max(buy2, sell1 − p); sell2 = max(sell2, buy2 + p)."]
+natural = "Split the days at every point, find the best single trade on each side with a scan, and add them: O(n²)."
+idea = "Four running numbers, one per state, updated each day with the best way to be in that state. sell2 at the end is the answer (it also covers doing fewer trades)."
+steps = ["buy1 = buy2 = −infinity; sell1 = sell2 = 0.", "For each price p, update buy1, sell1, buy2, sell2 in that order.", "Return sell2."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Allowing the second buy before the first sell", "Forcing exactly two trades when one is better"]
+py = '''
+def two_trades(prices):
+    buy1 = buy2 = float("-inf")
+    sell1 = sell2 = 0
+    for p in prices:
+        buy1 = max(buy1, -p)
+        sell1 = max(sell1, buy1 + p)
+        buy2 = max(buy2, sell1 - p)
+        sell2 = max(sell2, buy2 + p)
+    return sell2
+'''
+java = '''
+    public int twoTrades(int[] prices) {
+        int buy1 = Integer.MIN_VALUE, buy2 = Integer.MIN_VALUE, sell1 = 0, sell2 = 0;
+        for (int p : prices) {
+            buy1 = Math.max(buy1, -p);
+            sell1 = Math.max(sell1, buy1 + p);
+            buy2 = Math.max(buy2, sell1 - p);
+            sell2 = Math.max(sell2, buy2 + p);
+        }
+        return sell2;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "For each split day, scanning both sides for their best single trade reads all n prices again. The four states carry everything needed from day to day, so one pass is enough."
+brute = '''
+def two_trades(prices):
+    def one_trade(part):
+        best, low = 0, float("inf")
+        for p in part:
+            low = min(low, p)
+            best = max(best, p - low)
+        return best
+
+    best = 0
+    for split in range(len(prices) + 1):
+        best = max(best, one_trade(prices[:split]) + one_trade(prices[split:]))
+    return best
+'''
+time_why = ["One pass over the n prices.", "Each day does four max operations.", "So O(n)."]
+space_why = ["Four numbers: O(1)."]
+
+[[problem]]
+id = "k-trades"
+title = "At most k trades"
+level = "Hard"
+pattern = "State machine DP for k trades"
+lesson = "state-machine"
+story = "prices[i] is a share's price on day i. You may complete at most k trades (buy, then sell later) and may hold at most one share at a time. Return the largest total profit."
+why = "With k = 2: buy at 3 and sell at 8 (+5), buy at 1 and sell at 7 (+6): 11."
+rules = ["1 ≤ k ≤ 100", "1 ≤ days ≤ 1000", "0 ≤ price ≤ 1000"]
+sig = "int kTrades(int k, int[] prices)"
+size = "k * len(prices)"
+tests = [
+  '[2, [3, 8, 5, 1, 7]] -> 11',
+  '[1, [9, 4, 6, 2, 10]] -> 8',
+  '[3, [5, 4, 3, 2, 1]] -> 0',
+  '[100, [1, 3, 2, 5, 4, 6]] -> 7',
+  '[2, [1, 4, 2, 6, 3, 9]] -> 11',
+  '[1, [7]] -> 0',
+]
+hints = ["Generalise the two-trade idea: buy[t] and sell[t] for t = 1 … k.", "Each day: buy[t] = max(buy[t], sell[t − 1] − p) and sell[t] = max(sell[t], buy[t] + p).", "If k ≥ days / 2, you can take every rise, which is much faster."]
+natural = "Try every set of up to k non-overlapping buy and sell days with recursion: exponential."
+idea = "For each t from 1 to k keep the best money while holding the t-th share (buy[t]) and after selling it (sell[t]). Update them every day; sell[k] is the answer. If k is large, any number of trades is allowed, so sum all rises."
+steps = ["If 2k ≥ n: return the sum of all positive day-to-day changes.", "buy = [−infinity] · (k + 1); sell = [0] · (k + 1).", "For each p: for t in 1 … k: buy[t] = max(buy[t], sell[t − 1] − p); sell[t] = max(sell[t], buy[t] + p). Return sell[k]."]
+time = "O(n · k)"
+space = "O(k)"
+mistakes = ["Running the O(n · k) table when k is huge instead of taking every rise", "Starting buy[t] at 0, which pretends a share was bought for free"]
+py = '''
+def k_trades(k, prices):
+    n = len(prices)
+    if 2 * k >= n:
+        return sum(max(0, prices[i] - prices[i - 1]) for i in range(1, n))
+    buy = [float("-inf")] * (k + 1)
+    sell = [0] * (k + 1)
+    for p in prices:
+        for t in range(1, k + 1):
+            buy[t] = max(buy[t], sell[t - 1] - p)
+            sell[t] = max(sell[t], buy[t] + p)
+    return sell[k]
+'''
+java = '''
+    public int kTrades(int k, int[] prices) {
+        int n = prices.length;
+        if (2 * k >= n) {
+            int sum = 0;
+            for (int i = 1; i < n; i++) sum += Math.max(0, prices[i] - prices[i - 1]);
+            return sum;
+        }
+        int[] buy = new int[k + 1], sell = new int[k + 1];
+        Arrays.fill(buy, Integer.MIN_VALUE / 2);
+        for (int p : prices)
+            for (int t = 1; t <= k; t++) {
+                buy[t] = Math.max(buy[t], sell[t - 1] - p);
+                sell[t] = Math.max(sell[t], buy[t] + p);
+            }
+        return sell[k];
+    }
+'''
+
+[problem.help]
+brute_time = "O(n² · k)"
+limit = "Choosing, for each trade, the best last sell day by looking back over every earlier day costs n steps per day and per trade. Carrying the best buy value forward removes that look-back."
+brute = '''
+def k_trades(k, prices):
+    n = len(prices)
+    best = [[0] * n for _ in range(k + 1)]
+    for t in range(1, k + 1):
+        for d in range(1, n):
+            best[t][d] = best[t][d - 1]
+            for b in range(d):
+                before = best[t - 1][b - 1] if b > 0 else 0
+                best[t][d] = max(best[t][d], before + prices[d] - prices[b])
+    return best[k][n - 1]
+'''
+time_why = ["Each of the n days updates 2k numbers.", "Each update is one max and one addition.", "So O(n · k)."]
+space_why = ["buy and sell hold k + 1 numbers each: O(k)."]
 
 [[problem]]
 id = "paths-past-rocks"
@@ -603,142 +820,156 @@ time_why = ["Each of the rows × cols cells is visited once.", "Each visit is on
 space_why = ["One row of counts is kept and updated in place: O(cols)."]
 
 [[problem]]
-id = "number-messages"
-title = "Read the number message"
+id = "cheapest-grid-path"
+title = "The cheapest path across the grid"
 level = "Medium"
-pattern = "1-D DP with one- and two-digit steps"
-story = "Letters were written as numbers: A = 1, B = 2, …, Z = 26, with no separators. How many ways can the digit string be read back as letters? A number may not start with 0."
-why = "\"1226\" is 1 2 2 6, 12 2 6, 1 22 6, 1 2 26 or 12 26."
-rules = ["1 ≤ len(digits) ≤ 100", "Digits only; the answer fits in a 32-bit integer"]
-sig = "int numberMessages(String digits)"
+pattern = "Grid DP"
+lesson = "grid-dp"
+story = "Each cell of the grid holds a cost of zero or more. Start at the top-left cell and go to the bottom-right one, moving only right or down. Return the smallest total cost of the cells you pass, both ends included."
+why = "2 → 1 → 1 → 1 → 3 (right, down, down, right) costs 8, the least possible."
+rules = ["1 ≤ m, n ≤ 200", "0 ≤ grid[i][j] ≤ 200"]
+sig = "int cheapestGridPath(int[][] grid)"
 tests = [
-  '["1226"] -> 5',
-  '["27"] -> 1',
-  '["05"] -> 0',
-  '["10"] -> 1',
-  '["2101"] -> 1',
-  '["12120"] -> 3',
+  '[[[2, 1, 6], [4, 1, 5], [7, 1, 3]]] -> 8',
+  '[[[9]]] -> 9',
+  '[[[1, 2, 3, 4]]] -> 10',
+  '[[[1], [5], [1]]] -> 7',
+  '[[[0, 9, 9], [0, 0, 9], [9, 0, 0]]] -> 0',
+  '[[[3, 3], [3, 3], [3, 3]]] -> 12',
 ]
-hints = ["Like the staircase: the last letter used one digit or two.", "One digit works if it is not 0; two digits work if they make 10 to 26.", "ways(i) = (one digit ok ? ways(i − 1) : 0) + (two digits ok ? ways(i − 2) : 0)."]
-natural = "Try every split recursively: O(2ⁿ)."
-idea = "The count for a prefix depends only on the counts for the two shorter prefixes, with checks on the last one or two digits."
-steps = ["a, b = 1, 1 if digits[0] != '0' else 0.", "For i from 1: c = (b if digits[i] != '0') + (a if 10 ≤ int(digits[i−1:i+1]) ≤ 26); a, b = b, c.", "Return b."]
-time = "O(n)"
-space = "O(1)"
-mistakes = ["Reading '0' as a letter", "Allowing '05' as a two-digit letter"]
+hints = ["You can only enter a cell from the cell above it or the cell to its left.", "best[i][j] = grid[i][j] + min(best from above, best from the left).", "Fill row by row. One row of best values is enough."]
+natural = "Try every right/down path with recursion: the number of paths grows like C(m + n, m)."
+idea = "Fill the cheapest cost to reach every cell from the top-left, row by row; each cell takes the cheaper of the two ways in."
+steps = ["best = [infinity] · n; best[0] = 0.", "For each row: best[0] += row[0]; for j ≥ 1: best[j] = row[j] + min(best[j], best[j − 1]).", "Return best[n − 1]."]
+time = "O(m · n)"
+space = "O(n)"
+mistakes = ["Treating the first row and column like the rest, where only one way in exists", "Forgetting to count the starting cell"]
 py = '''
-def number_messages(digits):
-    a, b = 1, 1 if digits[0] != "0" else 0
-    for i in range(1, len(digits)):
-        c = 0
-        if digits[i] != "0":
-            c += b
-        if 10 <= int(digits[i - 1:i + 1]) <= 26:
-            c += a
-        a, b = b, c
-    return b
+def cheapest_grid_path(grid):
+    n = len(grid[0])
+    best = [float("inf")] * n
+    best[0] = 0
+    for row in grid:
+        best[0] += row[0]
+        for j in range(1, n):
+            best[j] = row[j] + min(best[j], best[j - 1])
+    return best[-1]
 '''
 java = '''
-    public int numberMessages(String digits) {
-        int a = 1, b = digits.charAt(0) != '0' ? 1 : 0;
-        for (int i = 1; i < digits.length(); i++) {
-            int c = 0;
-            if (digits.charAt(i) != '0') c += b;
-            int two = Integer.parseInt(digits.substring(i - 1, i + 1));
-            if (two >= 10 && two <= 26) c += a;
-            a = b;
-            b = c;
+    public int cheapestGridPath(int[][] grid) {
+        int n = grid[0].length;
+        int[] best = new int[n];
+        Arrays.fill(best, Integer.MAX_VALUE);
+        best[0] = 0;
+        for (int[] row : grid) {
+            best[0] += row[0];
+            for (int j = 1; j < n; j++) best[j] = row[j] + Math.min(best[j], best[j - 1]);
         }
-        return b;
+        return best[n - 1];
     }
 '''
 
 [problem.help]
-brute_time = "O(2ⁿ)"
-limit = "Plain recursion splits off one or two digits at each step, and both branches go on to solve overlapping tails. A long run of 1s doubles the calls with almost every digit."
+brute_time = "O(2^(m + n))"
+limit = "Following every right/down path re-adds the same cells along different routes, and the number of routes explodes as the grid grows. The table works out each cell's cheapest cost once."
 brute = '''
-def number_messages(digits):
-    def count(i):
-        if i == len(digits):
-            return 1
-        if digits[i] == "0":
-            return 0
-        total = count(i + 1)
-        if i + 1 < len(digits) and 10 <= int(digits[i:i + 2]) <= 26:
-            total += count(i + 2)
-        return total
+def cheapest_grid_path(grid):
+    m, n = len(grid), len(grid[0])
 
-    return count(0)
+    def go(i, j):
+        if i == m - 1 and j == n - 1:
+            return grid[i][j]
+        options = []
+        if i + 1 < m:
+            options.append(go(i + 1, j))
+        if j + 1 < n:
+            options.append(go(i, j + 1))
+        return grid[i][j] + min(options)
+
+    return go(0, 0)
 '''
-time_why = ["One pass over the n digits.", "Each digit checks a one-digit and a two-digit code: O(1).", "So O(n)."]
-space_why = ["Only the counts for the last two positions, a and b: O(1)."]
+time_why = ["Each of the m · n cells is filled once.", "Each fill is one min and one addition.", "So O(m · n)."]
+space_why = ["best holds one row: O(n)."]
 
 [[problem]]
-id = "even-split"
-title = "Split into two equal halves"
+id = "largest-solid-square"
+title = "The largest square of ones"
 level = "Medium"
-pattern = "0/1 knapsack (subset sum)"
-story = "Can the numbers be divided into two groups with the same total?"
-why = "4 + 2 = 6 = 3 + 1 + 2."
-rules = ["1 ≤ len(nums) ≤ 200", "1 ≤ nums[i] ≤ 100"]
-sig = "boolean evenSplit(int[] nums)"
+pattern = "DP on the bottom-right corner"
+lesson = "grid-dp"
+story = "grid holds the characters '0' and '1'. Return the area of the largest square made only of '1' cells."
+why = "The 3 × 3 block in the middle is all '1', so the area is 9; no 4 × 4 block is."
+rules = ["1 ≤ m, n ≤ 300", "Each cell is '0' or '1'"]
+sig = "int largestSquare(char[][] grid)"
 tests = [
-  '[[3, 1, 4, 2, 2]] -> true',
-  '[[2, 3, 7]] -> false',
-  '[[2, 2]] -> true',
-  '[[7]] -> false',
-  '[[3, 3, 3, 4, 5]] -> true',
-  '[[100, 1, 1]] -> false',
+  '[[["0", "1", "1", "1", "0"], ["1", "1", "1", "1", "0"], ["0", "1", "1", "1", "1"], ["0", "0", "1", "0", "1"]]] -> 9',
+  '[[["0"]]] -> 0',
+  '[[["1"]]] -> 1',
+  '[[["1", "1"], ["1", "1"]]] -> 4',
+  '[[["1", "0", "1"], ["0", "1", "0"], ["1", "0", "1"]]] -> 1',
+  '[[["1", "1", "1", "1"], ["1", "1", "1", "1"], ["1", "1", "1", "0"]]] -> 9',
 ]
-hints = ["An odd total cannot be split.", "Otherwise: can some of the numbers add up to exactly half?", "Keep the set of reachable sums; each number may be used once, so update it from a copy (or loop the table backwards)."]
-natural = "Try every way to choose a group: O(2ⁿ)."
-idea = "Reachable sums never exceed half the total (≤ 10⁴), so tracking which sums are possible is cheap."
-steps = ["If sum is odd: False. half = sum // 2.", "can = [True] + [False] * half. For x: for s from half down to x: can[s] |= can[s − x].", "Return can[half]."]
-time = "O(n × total)"
-space = "O(total)"
-mistakes = ["Looping upwards (uses a number twice)", "Forgetting the odd-total check"]
+hints = ["Let side[i][j] be the side of the largest all-'1' square whose bottom-right corner is (i, j).", "A square of side s ends at (i, j) only if squares of side s − 1 end at the cell above, the cell to the left and the cell up-left.", "So side[i][j] = 1 + min(above, left, up-left) when the cell is '1', else 0. Track the biggest side and return its square."]
+natural = "For every cell, try growing a square from it and check every new row and column: up to O((m · n)²)."
+idea = "DP on bottom-right corners: a cell extends the smallest of its three neighbouring squares by one. One row of values (plus the up-left value) is enough."
+steps = ["side = [0] · (n + 1); best = 0.", "For each row, keep prev = the old side[j] before overwriting (the up-left value for the next cell).", "If the cell is '1': side[j + 1] = 1 + min(side[j + 1], side[j], up_left); else 0. best = max(best, side[j + 1]). Return best²."]
+time = "O(m · n)"
+space = "O(n)"
+mistakes = ["Returning the side instead of the area", "Comparing with the character 1 as a number"]
 py = '''
-def even_split(nums):
-    total = sum(nums)
-    if total % 2:
-        return False
-    half = total // 2
-    can = [True] + [False] * half
-    for x in nums:
-        for s in range(half, x - 1, -1):
-            if can[s - x]:
-                can[s] = True
-    return can[half]
+def largest_square(grid):
+    n = len(grid[0])
+    side = [0] * (n + 1)
+    best = 0
+    for row in grid:
+        up_left = 0
+        for j in range(n):
+            above = side[j + 1]
+            if row[j] == "1":
+                side[j + 1] = 1 + min(above, side[j], up_left)
+                best = max(best, side[j + 1])
+            else:
+                side[j + 1] = 0
+            up_left = above
+    return best * best
 '''
 java = '''
-    public boolean evenSplit(int[] nums) {
-        int total = 0;
-        for (int x : nums) total += x;
-        if (total % 2 != 0) return false;
-        int half = total / 2;
-        boolean[] can = new boolean[half + 1];
-        can[0] = true;
-        for (int x : nums)
-            for (int s = half; s >= x; s--) if (can[s - x]) can[s] = true;
-        return can[half];
+    public int largestSquare(char[][] grid) {
+        int n = grid[0].length, best = 0;
+        int[] side = new int[n + 1];
+        for (char[] row : grid) {
+            int upLeft = 0;
+            for (int j = 0; j < n; j++) {
+                int above = side[j + 1];
+                if (row[j] == '1') { side[j + 1] = 1 + Math.min(above, Math.min(side[j], upLeft)); best = Math.max(best, side[j + 1]); }
+                else side[j + 1] = 0;
+                upLeft = above;
+            }
+        }
+        return best * best;
     }
 '''
 
 [problem.help]
-brute_time = "O(2ⁿ · n)"
-limit = "Every way to choose a group is added up: 2ⁿ groups. Two hundred numbers would mean 2²⁰⁰ groups."
+brute_time = "O((m · n)²)"
+limit = "Growing a square from every cell and checking its new edge each time re-reads the same cells for every corner. The corner table reuses the three smaller squares next to each cell."
 brute = '''
-def even_split(nums):
-    n = len(nums)
-    total = sum(nums)
-    for mask in range(1 << n):
-        group = 0
-        for i in range(n):
-            if mask >> i & 1:
-                group += nums[i]
-        if group * 2 == total:
-            return True
-    return False
+def largest_square(grid):
+    m, n = len(grid), len(grid[0])
+    best = 0
+    for i in range(m):
+        for j in range(n):
+            size = 0
+            while i + size < m and j + size < n:
+                ok = True
+                for k in range(size + 1):
+                    if grid[i + size][j + k] != "1" or grid[i + k][j + size] != "1":
+                        ok = False
+                if not ok:
+                    break
+                size += 1
+            best = max(best, size)
+    return best * best
 '''
-time_why = ["For each of the n numbers, the inner loop walks the sums from half down to x.", "Each step is one check and maybe one write: O(1).", "n × total/2 = O(n × total)."]
-space_why = ["The can list has half + 1 entries: O(total)."]
+time_why = ["Each of the m · n cells is filled once.", "Each fill is a min of three values.", "So O(m · n)."]
+space_why = ["One row of n + 1 values plus up_left: O(n)."]

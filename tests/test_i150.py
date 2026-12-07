@@ -43,7 +43,7 @@ def test_every_problem_is_complete():
         for f in FIELDS:
             assert p.get(f), f"{p['id']}: missing {f}"
         assert p["level"] in ("Easy", "Medium", "Hard"), p["id"]
-        assert p.get("cmp", "exact") in ("exact", "sorted", "nested", "outer", "float"), p["id"]
+        assert p.get("cmp", "exact") in ("exact", "sorted", "nested", "outer", "float", "pick"), p["id"]
         assert len(p["hints"]) == 3, f"{p['id']}: three hints, from a nudge to nearly the answer"
         assert len(p["tests"]) >= 5, f"{p['id']}: at least five tests"
         for t in p["tests"]:
@@ -83,13 +83,13 @@ def test_java_reference_solutions_pass():
 
 def test_a_wrong_answer_fails():
     """The judge must not pass everything: an empty solution fails, and an off-by-one fails."""
-    p = next(x for x in PROBLEMS if x["id"] == "running-total")
+    p = next(x for x in PROBLEMS if x["id"] == "best-trade")
     res = i150.harness.run(i150.harness.py_starter(i150.spec(p)), i150.spec(p), p["tests"])
     assert not any(r["ok"] for r in res["results"])
-    wrong = "def running_total(sales):\n    return [sum(sales[:i]) for i in range(len(sales))]\n"
+    wrong = "def best_trade(prices):\n    return max(prices) - min(prices)\n"  # ignores that the sale must come after the buy
     res = i150.harness.run(wrong, i150.spec(p), p["tests"])
     assert not all(r["ok"] for r in res["results"])
-    boom = "def running_total(sales):\n    return sales[len(sales)]\n"
+    boom = "def best_trade(prices):\n    return prices[len(prices)]\n"
     res = i150.harness.run(boom, i150.spec(p), p["tests"])
     assert res["results"][0]["err"].startswith("IndexError") and res["results"][0]["line"] == 2
 
@@ -152,8 +152,8 @@ def test_trace_shows_what_changed():
 
 
 def test_trace_draws_linked_lists_and_trees_by_node():
-    flip = next(x for x in PROBLEMS if x["id"] == "flip-the-chain")
-    r = i150.harness.trace(flip["py"], i150.spec(flip), [[1, 2, 3]], [3, 2, 1])
+    flip = next(x for x in PROBLEMS if x["id"] == "flip-in-groups")
+    r = i150.harness.trace(flip["py"], i150.spec(flip), [[1, 2, 3], 3], [3, 2, 1])
     first, last = r["steps"][0], r["steps"][-1]
     assert first["h"] == {1: [1, 2], 2: [2, 3], 3: [3, None]}
     assert last["h"][1] == [1, None] and last["h"][3] == [3, 2]
@@ -194,3 +194,41 @@ def test_every_problem_has_a_real_brute_force_walkthrough(p):
     assert not bad, "\n".join(bad)
     for i in p["help"].get("slow", []):
         assert "stopped" in p["help"]["limit"], f"{p['id']}: help.limit should say the brute force is stopped on test {i + 1}"
+
+
+def test_newer_node_kinds_round_trip_and_trace():
+    """Lists with random links, trees with next links, graphs and quad trees: built from JSON, read back, and drawn."""
+    h = i150.harness
+    by = {p["id"]: p for p in PROBLEMS}
+    # a loop list: the last node points back at node 1
+    head = h.to_loop_list({"nodes": [9, 6, 4], "tail_to": 1})
+    assert head.next.next.next is head.next
+    # a copy must not reuse the input's nodes
+    p = by["copy-with-random"]
+    res = h.run("def copy_with_random(head):\n    return head\n", i150.spec(p), p["tests"][:1])
+    assert "reuses nodes" in res["results"][0]["err"]
+    p = by["copy-the-graph"]
+    res = h.run("def copy_graph(node):\n    return node\n", i150.spec(p), p["tests"][:1])
+    assert "reuses nodes" in res["results"][0]["err"]
+    kinds = {"copy-with-random": "r", "link-each-level": "x", "copy-the-graph": "g", "quad-tree-grid": "q"}
+    for pid, k in kinds.items():
+        p = by[pid]
+        args, want = h.split_test(p["tests"][0])
+        r = h.trace(p["py"], i150.spec(p), args, want)
+        assert r["ok"], (pid, r.get("err"))
+        seen = [n for s in r["steps"] for n in (s.get("h") or {}).values() if isinstance(n, dict)]
+        assert seen and all(n["k"] == k for n in seen), pid
+        refs = [v for s in r["steps"] for v in s["v"].values() if isinstance(v, dict) and v.get("_") in ("rn", "xn", "gn", "qn")]
+        assert refs, f"{pid}: no variable points at a node"
+    # every quad tree node in a trace has four child slots
+    p = by["quad-tree-grid"]
+    r = h.trace(p["py"], i150.spec(p), *h.split_test(p["tests"][0]))
+    assert all(len(n["c"]) == 4 for s in r["steps"] for n in (s.get("h") or {}).values())
+
+
+def test_pick_accepts_any_listed_answer():
+    same = i150.harness.same
+    assert same("pick", [None, True, 5], [None, True, {"any": [3, 5]}])
+    assert not same("pick", [None, True, 4], [None, True, {"any": [3, 5]}])
+    assert same("pick", 2, {"any": [0, 2]}) and not same("pick", 1, {"any": [0, 2]})
+    assert i150.harness.short([None, {"any": [3, 5]}]) == "[null, 3 or 5]"

@@ -101,7 +101,8 @@ async function ivAsk1(msg, ms){
 
 /* ---------- formatting ---------- */
 function ivSplit(t){ const i = t.lastIndexOf(' -> '); return i < 0 ? [JSON.parse(t), undefined] : [JSON.parse(t.slice(0, i)), JSON.parse(t.slice(i + 4))]; }
-const ivJson = v => JSON.stringify(v).replace(/,(?=\S)/g, ', ');
+/* {"any":[3,7]} in an expected answer (a call that may return any of them) reads "3 or 7" */
+const ivJson = v => JSON.stringify(v).replace(/\{"any":\[([^[\]{}]*)\]\}/g, (m, a)=> a.split(',').join(' or ')).replace(/,(?=\S)/g, ', ');
 function ivInputs(p, args){
   if(p.kind==='design') return `<div class="ix-io-r"><span>calls</span><code>${esc(args[0].map((m, i)=> m + '(' + args[1][i].map(ivJson).join(', ') + ')').join(', '))}</code></div>`;
   return args.map((a, i)=> `<div class="ix-io-r"><span>${esc(p.params[i] || 'arg' + i)}</span><code>${esc(ivJson(a))}</code></div>`).join('');
@@ -209,7 +210,7 @@ function ivGProblem(p, el){
   el.innerHTML = `<div class="ds-read">
     <section class="ds-card ds-q1"><p class="ds-lead">${esc(p.story)}</p>${p.kind==='design' ? `<p class="ix-methods">${p.methods.map(m=> `<code>${esc(m)}</code>`).join(' ')}</p>` : ''}</section>
     ${ex.map(([a, w], i)=> `<section class="ds-card ix-ex"><span class="ds-kick">Example ${i + 1}</span>${ivInputs(p, a)}<div class="ix-io-r out"><span>${p.kind==='design' ? 'returns' : 'answer'}</span><code>${esc(ivJson(w))}</code></div>${i===0 ? `<p class="ix-why">${esc(p.why)}</p>` : ''}</section>`).join('')}
-    <section class="ds-card"><span class="ds-kick">Rules</span><ul class="ds-goals">${p.rules.map(r=> `<li>${esc(r)}</li>`).join('')}</ul>${p.cmp && p.cmp!=='exact' ? `<p class="ds-note">${({sorted:'Any order of the answer is accepted.', nested:'Any order is accepted, inside the groups too.', outer:'The groups may come in any order.', float:'Numbers are accepted within 0.00001.'})[p.cmp]}</p>` : ''}</section>
+    <section class="ds-card"><span class="ds-kick">Rules</span><ul class="ds-goals">${p.rules.map(r=> `<li>${esc(r)}</li>`).join('')}</ul>${p.cmp && p.cmp!=='exact' ? `<p class="ds-note">${({sorted:'Any order of the answer is accepted.', nested:'Any order is accepted, inside the groups too.', outer:'The groups may come in any order.', float:'Numbers are accepted within 0.00001.', pick:'Where a call may return any one of several values, each of them is accepted.'})[p.cmp]}</p>` : ''}</section>
     <section class="ds-card ix-mine"><span class="ds-kick">Your progress</span><p>${st.solved ? `Solved${st.slang==='py' ? ' in Python' : ''} after ${st.tries || 1} submission${(st.tries || 1)===1 ? '' : 's'}${st.stuck ? `, with ${st.stuck} step${st.stuck===1 ? '' : 's'} of help` : ' without help'}${st.saw ? ' (you had seen the solution)' : ''}.` : st.tries ? `${st.tries} submission${st.tries===1 ? '' : 's'} so far, best ${st.best || 0} of ${p.tests.length} tests.` : 'Not tried yet. Run the examples as often as you like; Submit runs every test.'}</p></section></div>`;
 }
 /* the "I'm stuck" ladder: one more step of help at a time, solution last */
