@@ -197,6 +197,7 @@ def to_graph(adj):
 
 
 def from_graph(node, limit=100000):
+    """Adjacency lists by value, each sorted, so any order of neighbours in the copy is accepted."""
     if node is None:
         return []
     seen, order = {id(node): node}, [node]
@@ -211,7 +212,7 @@ def from_graph(node, limit=100000):
     if vals != list(range(1, len(order) + 1)):
         raise ValueError(f"the returned graph's values are {vals[:20]}, not 1 to {len(order)}")
     by = {n.val: n for n in order}
-    return [[m.val for m in by[v].neighbors] for v in vals]
+    return [sorted(m.val for m in by[v].neighbors) for v in vals]  # the order of a node's neighbours does not matter
 
 
 def from_quad(node, depth=0):

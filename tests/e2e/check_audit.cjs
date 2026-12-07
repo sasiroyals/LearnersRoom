@@ -48,7 +48,7 @@ async function context(browser, viewport) {
 
   // 1. two learners on one browser
   await signUp('Asha', 'asha@example.com');
-  await page.evaluate(() => { localStorage.setItem('lr.i150.p', JSON.stringify({ 'running-total': { solved: 1, tries: 1 } })); localStorage.setItem('lr.notes.blank', 'Asha private note'); });
+  await page.evaluate(() => { localStorage.setItem('lr.i150.p', JSON.stringify({ 'best-trade': { solved: 1, tries: 1 } })); localStorage.setItem('lr.notes.blank', 'Asha private note'); });
   const asha = await progress();
   await logOut();
   if ((await progress()).length) bad.push('after logging out, the progress keys are still on the page: ' + (await progress()).join(', '));

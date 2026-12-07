@@ -37,7 +37,7 @@ function plOpenTask(t){
   else if(t.kind==='problem') openProblem(t.ref);
   else if(t.kind==='algo') alOpen(t.ref);
   else if(t.kind==='dsa') dsOpen(t.ref, 'problem');
-  else if(t.kind==='i150') ivOpen(t.ref);
+  else if(t.kind==='i150') ivOpen(I150_BY[t.ref] ? t.ref : I150_RETIRED[t.ref]);   // a finished task on a retired problem opens the one that replaced it
   else if(t.kind==='sd'){ setMode('design'); sdOpen(t.ref); }
   else if(t.kind==='drills') drStart(t.ref || 'sprint');
   else if(t.kind==='interview') interviewStart();

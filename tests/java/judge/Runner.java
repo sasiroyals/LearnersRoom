@@ -177,7 +177,7 @@ public class Runner {
             for (int i = 0; i < order.size(); i++) for (GraphNode m : order.get(i).neighbors) if (seen.add(m)) order.add(m);
             order.sort(Comparator.comparingInt(n -> n.val));
             List<Object> l = new ArrayList<>();
-            for (GraphNode n : order) { List<Object> row = new ArrayList<>(); for (GraphNode m : n.neighbors) row.add(m.val); l.add(row); }
+            for (GraphNode n : order) { List<Integer> row = new ArrayList<>(); for (GraphNode m : n.neighbors) row.add(m.val); Collections.sort(row); l.add(row); }
             return json(l);
         }
         if (v instanceof QuadNode) {

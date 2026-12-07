@@ -13,6 +13,23 @@
    (lr.i150.<id>, drafts in lr.i150.code.<id>.<lang>). */
 const I150_BY = {}; I150.forEach((p, i)=>{ p.n = i + 1; I150_BY[p.id] = p; });
 const IV_TOPIC = {}; I150_TOPICS.forEach(t=> IV_TOPIC[t.id] = t);
+/* Problems retired on 2026-12-07, when the set changed to the 150 problems interviews ask most, each with the problem
+   that took its place. Saved study plans and an unfinished interview test are moved to the new problem once; progress
+   on a retired problem stays stored but is no longer shown, because the new problem is a different question.
+   Never reuse a retired id for another problem. */
+const I150_RETIRED = {'running-total':'last-word-length', 'zeros-to-back':'drop-a-value', 'squeeze-runs':'one-of-each', 'smallest-missing':'pick-a-member', 'triangle-row':'cheapest-way-down', 'next-arrangement':'find-in-text', 'three-colour-sort':'at-most-two', 'squares-sorted':'many-trades', 'swap-vowels':'even-lines', 'closest-three':'best-ring-stretch', 'best-k-days':'all-words-in-a-row', 'repaint-k':'fewest-pins', 'scrambled-inside':'digit-square-chain', 'flip-k-zeros':'bracket-sums', 'stretches-summing-to':'keep-the-loners', 'fewest-cancellations':'sort-the-chain', 'rooms-needed':'grow-the-capital', 'warmer-day':'smallest-pair-sums', 'queue-of-two-stacks':'copy-with-random', 'biggest-poster':'bracket-sums', 'expand-repeats':'loop-in-chain', 'flip-the-chain':'flip-in-groups', 'middle-link':'keep-the-loners', 'dedupe-sorted-chain':'sort-the-chain', 'weave-ends':'link-each-level', 'widest-path':'level-averages', 'evenly-balanced':'count-a-complete-tree', 'shared-ancestor':'closest-common-ancestor', 'unbeaten-nodes':'flatten-to-a-chain', 'paint-bucket':'copy-the-graph', 'spreading-mould':'gene-edits', 'shortest-clear-path':'ladders-and-slides', 'signal-delay':'rebuild-from-in-and-post', 'friend-groups':'in-order-walker', 'extra-cable':'closest-pair-in-bst', 'cheap-flights':'quad-tree-grid', 'all-selections':'choose-k', 'mirror-pieces':'longest-mirror-stretch', 'mountain-top':'find-a-peak', 'slowest-reading-speed':'search-sorted-grid', 'most-frequent-k':'smallest-pair-sums', 'smash-stones':'grow-the-capital', 'letter-blocks':'weave-two-strings', 'coin-mixes':'k-trades', 'shared-thread':'two-trades', 'number-messages':'largest-solid-square', 'even-split':'the-one-not-in-three', 'count-the-ones':'ones-in-binary', 'missing-ticket':'mirror-the-bits'};
+(function ivMigrate(){
+  try{
+    const re = id => I150_RETIRED[id] && I150_BY[I150_RETIRED[id]] ? I150_RETIRED[id] : null;
+    const P = JSON.parse(store.get('lr.plan') || 'null'); let ch = false;
+    if(P && Array.isArray(P.tasks)) P.tasks.forEach(t=>{ const to = t && t.kind==='i150' && !t.done && re(t.ref); if(to){ const q = I150_BY[to]; t.ref = to; t.title = q.title; t.sub = 'Important 150 · ' + q.level; ch = true; } });   // finished tasks keep their record
+    if(ch) store.set('lr.plan', JSON.stringify(P));
+    const T = JSON.parse(store.get('lr.i150.test') || 'null');
+    if(T && Array.isArray(T.ids) && T.ids.some(re)){ T.ids = T.ids.map(id=> re(id) || id).filter((id, i, a)=> I150_BY[id] && a.indexOf(id)===i); T.res = Object.fromEntries(Object.entries(T.res || {}).filter(([id])=> I150_BY[id])); store.set('lr.i150.test', JSON.stringify(T)); }
+    const L = JSON.parse(store.get('lr.last') || 'null'); if(L && L.k==='i150' && !I150_BY[L.id]) store.set('lr.last', 'null');
+    const live = JSON.parse(store.get('lr.cx.live') || 'null'); if(live && live.kind==='coding' && !I150_BY[live.ref]) store.set('lr.cx.live', 'null');
+  }catch(e){}
+})();
 const IV_PYO = 'https://cdn.jsdelivr.net/npm/pyodide@0.29.5/';
 const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
 const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
@@ -211,6 +228,7 @@ function ivGProblem(p, el){
     <section class="ds-card ds-q1"><p class="ds-lead">${esc(p.story)}</p>${p.kind==='design' ? `<p class="ix-methods">${p.methods.map(m=> `<code>${esc(m)}</code>`).join(' ')}</p>` : ''}</section>
     ${ex.map(([a, w], i)=> `<section class="ds-card ix-ex"><span class="ds-kick">Example ${i + 1}</span>${ivInputs(p, a)}<div class="ix-io-r out"><span>${p.kind==='design' ? 'returns' : 'answer'}</span><code>${esc(ivJson(w))}</code></div>${i===0 ? `<p class="ix-why">${esc(p.why)}</p>` : ''}</section>`).join('')}
     <section class="ds-card"><span class="ds-kick">Rules</span><ul class="ds-goals">${p.rules.map(r=> `<li>${esc(r)}</li>`).join('')}</ul>${p.cmp && p.cmp!=='exact' ? `<p class="ds-note">${({sorted:'Any order of the answer is accepted.', nested:'Any order is accepted, inside the groups too.', outer:'The groups may come in any order.', float:'Numbers are accepted within 0.00001.', pick:'Where a call may return any one of several values, each of them is accepted.'})[p.cmp]}</p>` : ''}</section>
+    ${p.leetcode && !ivTest() ? `<p class="ix-also">The same question is <a href="https://leetcode.com/problems/${encodeURIComponent(p.leetcode)}/" target="_blank" rel="noopener noreferrer">also on LeetCode<span class="sr-only"> (opens in a new tab)</span></a>, in their own words and examples.</p>` : ''}
     <section class="ds-card ix-mine"><span class="ds-kick">Your progress</span><p>${st.solved ? `Solved${st.slang==='py' ? ' in Python' : ''} after ${st.tries || 1} submission${(st.tries || 1)===1 ? '' : 's'}${st.stuck ? `, with ${st.stuck} step${st.stuck===1 ? '' : 's'} of help` : ' without help'}${st.saw ? ' (you had seen the solution)' : ''}.` : st.tries ? `${st.tries} submission${st.tries===1 ? '' : 's'} so far, best ${st.best || 0} of ${p.tests.length} tests.` : 'Not tried yet. Run the examples as often as you like; Submit runs every test.'}</p></section></div>`;
 }
 /* the "I'm stuck" ladder: one more step of help at a time, solution last */

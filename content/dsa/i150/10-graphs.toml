@@ -5,6 +5,7 @@ topic = "graphs"
 id = "count-islands"
 title = "Count the islands"
 level = "Medium"
+leetcode = "number-of-islands"
 pattern = "Flood fill (DFS or BFS)"
 lesson = "graph-bfs"
 sim = "graph-bfs"
@@ -100,9 +101,10 @@ space_why = ["The copy of the grid is rows × cols cells.", "The stack can hold 
 id = "copy-the-graph"
 title = "Copy a connected graph"
 level = "Medium"
+leetcode = "clone-graph"
 pattern = "Graph walk with a copy map"
 lesson = "graph-bfs"
-story = "You get one node of a connected, undirected graph. Each node has a value and a list of neighbours. Return a deep copy of the whole graph: new nodes with the same values and the same links, none shared with the original. Tests write the graph as adjacency lists: entry i lists the neighbours of node i + 1, and you get node 1."
+story = "You get one node of a connected, undirected graph. Each node has a value and a list of neighbours. Return a deep copy of the whole graph: new nodes with the same values and the same links, none shared with the original. Tests write the graph as adjacency lists: entry i lists the neighbours of node i + 1, and you get node 1. The order of each node's neighbours in your copy does not matter."
 why = "Node 1 links to 2 and 3, and 2 links to 3: a triangle. The copy is a new triangle of three new nodes."
 rules = ["0 ≤ nodes ≤ 100", "Node values are 1 … n, each used once", "No self-loops or repeated edges; the graph is connected"]
 sig = "GraphNode copyGraph(GraphNode node)"
@@ -113,7 +115,8 @@ tests = [
   '[[[]]] -> [[]]',
   '[[[2], [1, 3], [2, 4], [3]]] -> [[2], [1, 3], [2, 4], [3]]',
   '[[[2, 3, 4, 5], [1], [1], [1], [1]]] -> [[2, 3, 4, 5], [1], [1], [1], [1]]',
-  '[[[2, 4], [1, 3], [2, 4], [1, 3]]] -> [[2, 4], [1, 3], [2, 4], [1, 3]]',
+  '[[[3, 4], [3, 4], [1, 2], [1, 2]]] -> [[3, 4], [3, 4], [1, 2], [1, 2]]',
+  '[[[3, 2], [4, 1], [1, 4], [3, 2]]] -> [[2, 3], [1, 4], [1, 4], [2, 3]]',
 ]
 hints = ["Walk the graph with BFS or DFS, as you would to visit every node.", "Graphs have cycles, so you must remember which nodes already have a copy, or you will copy them for ever.", "Keep a dictionary from old node to new node. Create a copy the first time you meet a node, and add copied neighbours to each copy's list."]
 natural = "Copy every node first by walking the graph, then walk it again and, for each link, search the copies for the matching value: slow, and it needs the values to be unique."
@@ -188,6 +191,7 @@ id = "can-finish-courses"
 size = "n + len(pairs)"
 title = "Can every course be finished?"
 level = "Medium"
+leetcode = "course-schedule"
 pattern = "Topological sort (Kahn's algorithm)"
 lesson = "graph-bfs"
 story = "There are n courses numbered 0 to n − 1. A pair [a, b] means b must be taken before a. Can you take every course?"
@@ -269,6 +273,7 @@ space_why = ["The after lists hold every pair once and wait holds n counts: O(n 
 id = "ladders-and-slides"
 title = "Fewest dice rolls on a board of ladders and slides"
 level = "Medium"
+leetcode = "snakes-and-ladders"
 pattern = "BFS over board squares"
 lesson = "graph-bfs"
 story = "An n × n board numbers its squares 1 to n², starting at the bottom-left and running along each row, turning back at the end of each row (left to right on the bottom row, right to left on the next, and so on). A square holds −1, or the number of the square a ladder or slide moves you to. You start on square 1. One move: roll a die (1 to 6) and go forward that many squares, not past n². If you land on a ladder or slide, you must take it, but you never take a second one in the same move. Return the fewest moves to reach n², or −1 if you cannot."
@@ -281,7 +286,7 @@ tests = [
   '[[[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]] -> 2',
   '[[[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, 2, 2, 2], [-1, 2, 2, 2]]] -> 4',
   '[[[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1], [-1, 15, -1, -1]]] -> 2',
-  '[[[-1, 1, 1, 1, 1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1]]] -> -1',
+  '[[[1, 1, 1, 1, -1], [1, 1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1]]] -> -1',
 ]
 hints = ["Each square is a node; each roll is an edge with the same cost. The fewest moves is a shortest path in an unweighted graph.", "Work out the row and column of square s: the row from the bottom is (s − 1) // n, and every other row runs backwards.", "BFS from square 1. For each roll 1 … 6, follow a ladder or slide if there is one, then queue the square if it is new."]
 natural = "Try every sequence of rolls with recursion and keep the shortest that finishes: the number of sequences grows like 6^moves."
@@ -383,6 +388,7 @@ space_why = ["dist and the queue hold at most n² squares: O(n²)."]
 id = "gene-edits"
 title = "Fewest single-letter gene edits"
 level = "Medium"
+leetcode = "minimum-genetic-mutation"
 pattern = "BFS over strings"
 lesson = "graph-bfs"
 story = "A gene is a string of 8 letters, each A, C, G or T. One edit changes one letter. Every gene you pass through, after the start, must be in the bank of allowed genes. Return the fewest edits that turn start into goal, or −1 if it cannot be done."
@@ -481,6 +487,7 @@ id = "course-order"
 size = "n + len(pairs)"
 title = "An order for the courses"
 level = "Medium"
+leetcode = "course-schedule-ii"
 pattern = "Topological sort with a min-heap"
 lesson = "graph-bfs"
 story = "As before, [a, b] means b comes before a. Return an order to take all n courses. When several courses are available, always take the smallest number first, so the answer is unique. Return an empty list if it is impossible."
@@ -564,6 +571,7 @@ space_why = ["The after lists, the counts and the heap: O(n + pairs)."]
 id = "word-steps"
 title = "One letter at a time"
 level = "Hard"
+leetcode = "word-ladder"
 pattern = "BFS over words"
 lesson = "graph-bfs"
 story = "Change the start word into the end word one letter at a time. Every word you pass through (after the start) must be in the word list. Count the words on the shortest such chain, start and end included; return 0 if no chain exists."
@@ -676,6 +684,7 @@ space_why = ["The set of words left and the queue hold up to n words of length L
 id = "exchange-rates"
 title = "Exchange rates"
 level = "Medium"
+leetcode = "evaluate-division"
 pattern = "Weighted graph search"
 story = "Each equation [a, b] with value v means a / b = v. For each query [c, d], return c / d, or −1.0 if it cannot be worked out (including when a name never appeared)."
 why = "p / q = 4 and q / r = 2.5, so p / r = 10."
@@ -778,6 +787,7 @@ space_why = ["The graph stores two links per equation, and one search holds up t
 id = "capture-regions"
 title = "Capture the surrounded regions"
 level = "Medium"
+leetcode = "surrounded-regions"
 pattern = "Flood fill from the border"
 lesson = "graph-bfs"
 story = "The board holds \"X\" and \"O\". A region of \"O\"s (connected up, down, left, right) is captured if none of its cells is on the border: turn all its cells into \"X\". Change the board in place."

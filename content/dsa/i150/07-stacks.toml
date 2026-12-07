@@ -5,6 +5,7 @@ topic = "stacks"
 id = "brackets-close"
 title = "Do the brackets close?"
 level = "Easy"
+leetcode = "valid-parentheses"
 pattern = "Stack of open brackets"
 lesson = "stack"
 sim = "stack"
@@ -72,6 +73,7 @@ space_why = ["In the worst case, all opening brackets, the stack holds n charact
 id = "stack-with-min"
 title = "A stack that knows its minimum"
 level = "Medium"
+leetcode = "min-stack"
 kind = "design"
 pattern = "Second stack of minimums"
 lesson = "stack"
@@ -162,6 +164,7 @@ space_why = ["Each of the n entries stores two numbers: O(n)."]
 id = "postfix-calculator"
 title = "A postfix calculator"
 level = "Medium"
+leetcode = "evaluate-reverse-polish-notation"
 pattern = "Operand stack"
 lesson = "stack"
 story = "Evaluate an expression written in postfix form: numbers come first and each operator (+, −, *, /) applies to the two most recent results. Division rounds toward zero."
@@ -247,6 +250,7 @@ space_why = ["The stack can hold up to about n/2 numbers before an operator arri
 id = "bracket-sums"
 title = "Work out a sum with brackets"
 level = "Hard"
+leetcode = "basic-calculator"
 pattern = "Stack of signs"
 lesson = "expr-eval"
 story = "s is a sum written with whole numbers, +, −, brackets and spaces. A minus may also stand in front of a number or a bracket to negate it. Return its value without using eval."
@@ -344,6 +348,7 @@ space_why = ["One saved pair per open bracket: up to O(n) for deeply nested sums
 id = "tidy-path"
 title = "Tidy a folder path"
 level = "Medium"
+leetcode = "simplify-path"
 pattern = "Stack of folder names"
 lesson = "stack"
 story = "Simplify an absolute folder path: \".\" means this folder, \"..\" means the parent folder (staying at / if already there), and repeated slashes count as one. Return the tidy path, starting with / and with no slash at the end."
@@ -397,7 +402,7 @@ def tidy_path(path):
         path = path.replace("//", "/").replace("/./", "/")
         parts = path.split("/")
         for i in range(1, len(parts)):
-            if parts[i] == ".." and parts[i - 1] not in ("", ".."):
+            if parts[i] == ".." and parts[i - 1] not in ("", ".", ".."):
                 parts = parts[:i - 1] + parts[i + 1:]
                 break
         path = "/".join(parts)

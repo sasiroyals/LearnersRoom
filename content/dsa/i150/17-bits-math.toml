@@ -5,6 +5,7 @@ topic = "bits-math"
 id = "the-loner"
 title = "The loner"
 level = "Easy"
+leetcode = "single-number"
 pattern = "XOR cancels pairs"
 lesson = "has-dup"
 story = "Every value in the list appears exactly twice, except one that appears once. Return that one, using O(1) extra space."
@@ -59,6 +60,7 @@ space_why = ["One number, acc: O(1)."]
 id = "ones-in-binary"
 title = "How many 1 bits?"
 level = "Easy"
+leetcode = "number-of-1-bits"
 pattern = "Clear the lowest 1 bit"
 lesson = "count-bits"
 story = "Return how many 1s there are when the whole number n is written in binary."
@@ -115,6 +117,7 @@ space_why = ["count and n: O(1)."]
 id = "mirror-the-bits"
 title = "Mirror the 32 bits"
 level = "Easy"
+leetcode = "reverse-bits"
 pattern = "Shift out, shift in"
 lesson = "bit-shift"
 story = "n is a whole number from 0 to 2³² − 1, written with exactly 32 bits (leading zeros included). Reverse the order of those 32 bits and return the number they make."
@@ -173,9 +176,10 @@ space_why = ["out and n: O(1)."]
 id = "the-one-not-in-three"
 title = "The one that is not in a three"
 level = "Medium"
+leetcode = "single-number-ii"
 pattern = "Count each bit modulo 3"
 lesson = "bitmask"
-story = "Every number in nums appears exactly three times, except one number that appears once. Return that number, in O(n) time and O(1) extra memory."
+story = "In nums, the numbers come in threes, except a single number that shows up once. Return that number, in O(n) time and O(1) extra memory."
 why = "7 appears three times and 2 appears three times; −4 appears once."
 rules = ["1 ≤ n ≤ 3 × 10⁴", "−2³¹ ≤ nums[i] ≤ 2³¹ − 1"]
 sig = "int notInThree(int[] nums)"
@@ -239,6 +243,7 @@ space_why = ["out, bit and total: O(1)."]
 id = "and-of-a-range"
 title = "AND every number in a range"
 level = "Medium"
+leetcode = "bitwise-and-of-numbers-range"
 pattern = "Common binary prefix"
 lesson = "bit-and"
 story = "Return the bitwise AND of every whole number from lo to hi, both included."
@@ -248,9 +253,9 @@ sig = "int rangeAnd(int lo, int hi)"
 size = "32"
 tests = [
   '[12, 15] -> 12',
-  '[0, 0] -> 0',
+  '[0, 1] -> 0',
   '[7, 7] -> 7',
-  '[1, 2147483647] -> 0',
+  '[2, 2147483647] -> 0',
   '[16, 17] -> 16',
   '[100, 200] -> 0',
 ]
@@ -297,6 +302,7 @@ space_why = ["lo, hi and shift: O(1)."]
 id = "number-palindrome"
 title = "Does the number read the same backwards?"
 level = "Easy"
+leetcode = "palindrome-number"
 pattern = "Reverse half the digits"
 lesson = "mod-arith"
 story = "Return true if the whole number x reads the same from left to right as from right to left, without turning it into a string."
@@ -361,6 +367,7 @@ space_why = ["x and back: O(1)."]
 id = "zeros-at-the-end"
 title = "Zeros at the end of n!"
 level = "Medium"
+leetcode = "factorial-trailing-zeroes"
 pattern = "Count factors of 5"
 lesson = "factorial"
 story = "n! is 1 × 2 × … × n. Return how many zeros it ends with, in O(log n) time."
@@ -369,7 +376,7 @@ rules = ["0 ≤ n ≤ 10⁴"]
 sig = "int factorialZeros(int n)"
 tests = [
   '[12] -> 2',
-  '[0] -> 0',
+  '[24] -> 4',
   '[4] -> 0',
   '[25] -> 6',
   '[99] -> 22',
@@ -417,6 +424,7 @@ space_why = ["count and n: O(1)."]
 id = "quick-power"
 title = "Quick power"
 level = "Medium"
+leetcode = "powx-n"
 pattern = "Fast exponentiation by squaring"
 lesson = "binary-search"
 story = "Compute x raised to the power n, where n may be negative or very large, in O(log |n|) multiplications."
@@ -485,6 +493,7 @@ space_why = ["result, x and n: O(1)."]
 id = "most-on-one-line"
 title = "The most points on one straight line"
 level = "Hard"
+leetcode = "max-points-on-a-line"
 pattern = "Slopes from each anchor"
 lesson = "gcd-lcm"
 story = "Given distinct points on a plane, return the largest number of them that lie on one straight line."

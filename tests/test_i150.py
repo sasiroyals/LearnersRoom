@@ -232,3 +232,11 @@ def test_pick_accepts_any_listed_answer():
     assert not same("pick", [None, True, 4], [None, True, {"any": [3, 5]}])
     assert same("pick", 2, {"any": [0, 2]}) and not same("pick", 1, {"any": [0, 2]})
     assert i150.harness.short([None, {"any": [3, 5]}]) == "[null, 3 or 5]"
+
+
+def test_every_problem_links_its_public_counterpart():
+    """Each problem names the public LeetCode problem that asks the same question: 150 different slugs."""
+    slugs = [p.get("leetcode") for p in PROBLEMS]
+    assert all(s and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", s) for s in slugs), "every problem needs a leetcode slug"
+    assert len(set(slugs)) == len(slugs), "two problems point at the same LeetCode problem"
+    assert "leetcode.com/problems/${encodeURIComponent(p.leetcode)}/" in JS

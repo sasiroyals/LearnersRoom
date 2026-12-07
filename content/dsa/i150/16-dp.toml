@@ -5,6 +5,7 @@ topic = "dp"
 id = "stair-ways"
 title = "Ways up the stairs"
 level = "Easy"
+leetcode = "climbing-stairs"
 pattern = "1-D DP (Fibonacci shape)"
 lesson = "fib-memo"
 sim = "fib-memo"
@@ -59,6 +60,7 @@ space_why = ["Only the last two answers, a and b: O(1)."]
 id = "no-neighbours"
 title = "Collect without neighbours"
 level = "Medium"
+leetcode = "house-robber"
 pattern = "1-D DP: take or skip"
 story = "Houses on a street each promise a donation. You may visit any houses except two that are next to each other. Return the most you can collect."
 why = "Visit houses 1 and 4: 8 + 9 = 17."
@@ -118,6 +120,7 @@ space_why = ["Only the best totals for the last two houses: O(1)."]
 id = "cheapest-way-down"
 title = "The cheapest way down the number pyramid"
 level = "Medium"
+leetcode = "triangle"
 pattern = "Bottom-up DP in one row"
 lesson = "grid-dp"
 story = "A pyramid of numbers has one number in its top row, two in the next, and so on. Start at the top and step down one row at a time, each time to the number straight below or the one below and to the right (index i or i + 1 in the next row). Return the smallest possible total of the numbers you pass, from top to bottom."
@@ -177,6 +180,7 @@ id = "fewest-coins"
 size = "amount * len(coins)"
 title = "Fewest coins"
 level = "Medium"
+leetcode = "coin-change"
 pattern = "Unbounded knapsack (minimum)"
 lesson = "dp-coins"
 sim = "dp-coins"
@@ -247,6 +251,7 @@ space_why = ["The dp list holds amount + 1 numbers: O(amount)."]
 id = "longest-climb"
 title = "Longest climb"
 level = "Medium"
+leetcode = "longest-increasing-subsequence"
 pattern = "Patience piles + binary search"
 lesson = "bounds"
 story = "Pick values from the list, left to right, so that each one is bigger than the one before. You may skip values, but you keep their original order. What is the most values you can pick?"
@@ -316,6 +321,7 @@ space_why = ["tails holds at most n numbers: O(n)."]
 id = "longest-mirror-stretch"
 title = "The longest stretch that reads the same backwards"
 level = "Medium"
+leetcode = "longest-palindromic-substring"
 pattern = "Expand around each centre"
 lesson = "two-pointers"
 story = "Return the longest run of neighbouring letters in s that reads the same forwards and backwards. If several runs have that length, return the one that starts first."
@@ -383,6 +389,7 @@ space_why = ["Only indexes: O(1)."]
 id = "fix-the-typo"
 title = "Fix the typo"
 level = "Medium"
+leetcode = "edit-distance"
 pattern = "2-D DP (edit distance)"
 story = "One edit inserts a letter, deletes a letter or replaces a letter. Return the fewest edits that turn the first word into the second."
 why = "flame → frame (replace l with r) → frames (insert s)."
@@ -457,6 +464,7 @@ space_why = ["The table holds (n + 1) × (m + 1) numbers: O(n · m)."]
 id = "weave-two-strings"
 title = "Is it two strings woven together?"
 level = "Medium"
+leetcode = "interleaving-string"
 pattern = "2-D DP over prefixes"
 lesson = "lcs"
 story = "Return whether s3 can be made by weaving s1 and s2 together: taking all the letters of both, keeping the order inside each string, but switching between them as often as you like."
@@ -466,7 +474,7 @@ sig = "boolean isWoven(String s1, String s2, String s3)"
 tests = [
   '["dog", "cat", "dcoagt"] -> true',
   '["dog", "cat", "dcogat"] -> true',
-  '["", "", ""] -> true',
+  '["", "xy", "xy"] -> true',
   '["abc", "", "abc"] -> true',
   '["aab", "aac", "aacaab"] -> true',
   '["ab", "cd", "acbd"] -> true',
@@ -536,6 +544,7 @@ space_why = ["One row of n + 1 cells: O(n)."]
 id = "split-into-words"
 title = "Split into dictionary words"
 level = "Medium"
+leetcode = "word-break"
 pattern = "1-D DP over prefixes"
 lesson = "has-dup"
 story = "Can you cut the text into pieces so that every piece is a word from the dictionary and nothing is left over? Words may be used more than once."
@@ -607,9 +616,10 @@ space_why = ["The ok list has n + 1 entries and the word set holds every word: O
 id = "two-trades"
 title = "At most two trades"
 level = "Hard"
+leetcode = "best-time-to-buy-and-sell-stock-iii"
 pattern = "State machine DP"
 lesson = "state-machine"
-story = "prices[i] is a share's price on day i. You may complete at most two trades (buy, then sell later), and you cannot hold more than one share at a time. Return the largest total profit."
+story = "prices[i] is a share's price on day i. You get to make no more than two trades (buy, then sell later), and you never hold more than one share. Return the largest total profit."
 why = "Buy at 1 and sell at 6 (+5), then buy at 2 and sell at 9 (+7): 12. One trade alone earns at most 8."
 rules = ["1 ≤ days ≤ 10⁵", "0 ≤ price ≤ 10⁵"]
 sig = "int twoTrades(int[] prices)"
@@ -677,9 +687,10 @@ space_why = ["Four numbers: O(1)."]
 id = "k-trades"
 title = "At most k trades"
 level = "Hard"
+leetcode = "best-time-to-buy-and-sell-stock-iv"
 pattern = "State machine DP for k trades"
 lesson = "state-machine"
-story = "prices[i] is a share's price on day i. You may complete at most k trades (buy, then sell later) and may hold at most one share at a time. Return the largest total profit."
+story = "prices[i] is a share's price on day i. No more than k trades (buy, then sell later) are allowed, and you never hold more than one share. Return the largest total profit."
 why = "With k = 2: buy at 3 and sell at 8 (+5), buy at 1 and sell at 7 (+6): 11."
 rules = ["1 ≤ k ≤ 100", "1 ≤ days ≤ 1000", "0 ≤ price ≤ 1000"]
 sig = "int kTrades(int k, int[] prices)"
@@ -753,6 +764,7 @@ space_why = ["buy and sell hold k + 1 numbers each: O(k)."]
 id = "paths-past-rocks"
 title = "Paths past the rocks"
 level = "Medium"
+leetcode = "unique-paths-ii"
 pattern = "2-D grid DP"
 story = "A robot starts at the top-left cell of a grid and moves only right or down to the bottom-right cell. Cells with 1 are rocks it cannot enter. How many different paths are there?"
 why = "Four routes go around the two rocks."
@@ -823,11 +835,12 @@ space_why = ["One row of counts is kept and updated in place: O(cols)."]
 id = "cheapest-grid-path"
 title = "The cheapest path across the grid"
 level = "Medium"
+leetcode = "minimum-path-sum"
 pattern = "Grid DP"
 lesson = "grid-dp"
 story = "Each cell of the grid holds a cost of zero or more. Start at the top-left cell and go to the bottom-right one, moving only right or down. Return the smallest total cost of the cells you pass, both ends included."
 why = "2 → 1 → 1 → 1 → 3 (right, down, down, right) costs 8, the least possible."
-rules = ["1 ≤ m, n ≤ 200", "0 ≤ grid[i][j] ≤ 200"]
+rules = ["The grid has 1 to 200 rows and 1 to 200 columns", "Each cost is from 0 to 200"]
 sig = "int cheapestGridPath(int[][] grid)"
 tests = [
   '[[[2, 1, 6], [4, 1, 5], [7, 1, 3]]] -> 8',
@@ -895,6 +908,7 @@ space_why = ["best holds one row: O(n)."]
 id = "largest-solid-square"
 title = "The largest square of ones"
 level = "Medium"
+leetcode = "maximal-square"
 pattern = "DP on the bottom-right corner"
 lesson = "grid-dp"
 story = "grid holds the characters '0' and '1'. Return the area of the largest square made only of '1' cells."
@@ -903,7 +917,7 @@ rules = ["1 ≤ m, n ≤ 300", "Each cell is '0' or '1'"]
 sig = "int largestSquare(char[][] grid)"
 tests = [
   '[[["0", "1", "1", "1", "0"], ["1", "1", "1", "1", "0"], ["0", "1", "1", "1", "1"], ["0", "0", "1", "0", "1"]]] -> 9',
-  '[[["0"]]] -> 0',
+  '[[["0", "0"]]] -> 0',
   '[[["1"]]] -> 1',
   '[[["1", "1"], ["1", "1"]]] -> 4',
   '[[["1", "0", "1"], ["0", "1", "0"], ["1", "0", "1"]]] -> 1',
