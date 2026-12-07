@@ -2,9 +2,71 @@
 topic = "greedy"
 
 [[problem]]
+id = "many-trades"
+title = "As many trades as you like"
+level = "Medium"
+leetcode = "best-time-to-buy-and-sell-stock-ii"
+pattern = "Greedy: take every rise"
+lesson = "greedy-choice"
+story = "prices[i] is a share's price on day i. You may hold at most one share at a time, and you may buy and sell as often as you like (even sell and buy again on the same day). Return the largest total profit."
+why = "Buy at 2 and sell at 9 (+7), then buy at 4 and sell at 8 (+4): 11 in total. Any day-to-day rise is worth taking."
+rules = ["1 ≤ days ≤ 3 × 10⁴", "0 ≤ price ≤ 10⁴"]
+sig = "int manyTrades(int[] prices)"
+tests = [
+  '[[2, 9, 4, 8]] -> 11',
+  '[[10, 8, 5, 1]] -> 0',
+  '[[3, 3, 3]] -> 0',
+  '[[1, 2, 3, 4, 5, 6]] -> 5',
+  '[[5]] -> 0',
+  '[[6, 1, 7, 2, 8, 3, 9]] -> 18',
+  '[[4, 7, 2, 2, 6, 3]] -> 7',
+]
+hints = ["Any trade from day a to day b earns the same as the sum of the day-to-day changes between them.", "A falling day can only lower that sum, so skip it.", "Add up every positive difference prices[i] − prices[i − 1]."]
+natural = "Try every set of non-overlapping buy and sell days with recursion: exponential."
+idea = "A long rise is the sum of its daily steps, and a fall can always be sat out. So the best total is simply the sum of all positive day-to-day changes."
+steps = ["profit = 0.", "For each day i ≥ 1: if prices[i] > prices[i − 1], profit += prices[i] − prices[i − 1].", "Return profit."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Looking only for the single best trade", "Holding through a fall instead of selling before it"]
+py = '''
+def many_trades(prices):
+    profit = 0
+    for i in range(1, len(prices)):
+        if prices[i] > prices[i - 1]:
+            profit += prices[i] - prices[i - 1]
+    return profit
+'''
+java = '''
+    public int manyTrades(int[] prices) {
+        int profit = 0;
+        for (int i = 1; i < prices.length; i++)
+            if (prices[i] > prices[i - 1]) profit += prices[i] - prices[i - 1];
+        return profit;
+    }
+'''
+
+[problem.help]
+brute_time = "O(2ⁿ)"
+limit = "Each day you may buy, sell or wait, so trying every choice doubles the work with every day. Adding up the rises looks at each day once."
+brute = '''
+def many_trades(prices):
+    def best(day, holding):
+        if day == len(prices):
+            return 0
+        wait = best(day + 1, holding)
+        if holding:
+            return max(wait, prices[day] + best(day + 1, False))
+        return max(wait, -prices[day] + best(day + 1, True))
+    return best(0, False)
+'''
+time_why = ["One loop over the n − 1 day-to-day changes.", "Each is one subtraction and one comparison.", "So O(n)."]
+space_why = ["Only profit: O(1)."]
+
+[[problem]]
 id = "stepping-stones"
 title = "Reach the last stone"
 level = "Medium"
+leetcode = "jump-game"
 pattern = "Greedy farthest reach"
 story = "You stand on the first stone. stones[i] is the longest jump you can make from stone i (any shorter jump is fine too). Can you reach the last stone?"
 why = "Jump 2 to stone 2, then 2 to the last stone."
@@ -67,6 +129,7 @@ space_why = ["Only reach, the farthest stone reachable so far: O(1)."]
 id = "fewest-hops"
 title = "Fewest hops to the end"
 level = "Medium"
+leetcode = "jump-game-ii"
 pattern = "Greedy by ranges (implicit BFS)"
 story = "As in 'Reach the last stone', stones[i] is your longest jump from stone i. The last stone can always be reached. Return the fewest jumps needed."
 why = "Jump 3 to stone 3 (1 jump), then 2 to the last stone (2 jumps)."
@@ -128,6 +191,7 @@ space_why = ["jumps, end and far: O(1)."]
 id = "fuel-loop"
 title = "Round the fuel loop"
 level = "Medium"
+leetcode = "gas-station"
 pattern = "Greedy restart point"
 story = "Stations stand on a circular road. At station i you can take fuel[i] litres, and driving on to station i + 1 burns cost[i] litres. Your tank starts empty. Return the index of the station where you can start and drive all the way round once, or −1 if there is none. The answer is unique when it exists."
 why = "Starting at station 2 the tank never goes below zero on the whole loop."
@@ -196,6 +260,7 @@ space_why = ["start and tank: O(1)."]
 id = "fair-stickers"
 title = "Fair stickers"
 level = "Hard"
+leetcode = "candy"
 pattern = "Two greedy passes"
 story = "Children stand in a row with scores. Give each child at least one sticker, and any child with a higher score than a neighbour must get more stickers than that neighbour. Return the fewest stickers in total."
 why = "Give 1, 3, 2, 1, 2: each child with a higher score than a neighbour has more stickers."
@@ -262,75 +327,3 @@ def fair_stickers(scores):
 '''
 time_why = ["The left-to-right pass reads n children once.", "The right-to-left pass reads them once more, and sum once more.", "3 × O(n) = O(n)."]
 space_why = ["The give list holds one number per child: O(n)."]
-
-[[problem]]
-id = "letter-blocks"
-title = "Cut into letter blocks"
-level = "Medium"
-pattern = "Greedy cut at the last occurrence"
-lesson = "freq-count"
-story = "Cut the text into consecutive blocks so that no letter shows up in two different blocks, making as many blocks as you can. Return the block lengths from left to right."
-why = "\"abab\" holds every a and b, \"cc\" every c, \"d\" the d."
-rules = ["1 ≤ len(text) ≤ 500", "Lowercase letters"]
-sig = "List<Integer> letterBlocks(String text)"
-tests = [
-  '["ababccd"] -> [4, 2, 1]',
-  '["abc"] -> [1, 1, 1]',
-  '["aaaa"] -> [4]',
-  '["abca"] -> [4]',
-  '["xyzzyxq"] -> [6, 1]',
-  '["abacdcxyx"] -> [3, 3, 3]',
-]
-hints = ["A piece that contains a letter must reach that letter's last appearance.", "Record the last index of every letter first.", "Walk the text, stretching the current piece's end to the last index of each letter you meet; when you reach that end, cut."]
-natural = "Try every set of cut points and check each piece: exponential."
-idea = "The current piece must extend at least to the last occurrence of every letter in it. When the walk reaches that point, nothing forces it further, so cutting there gives the most pieces."
-steps = ["last = {c: i for i, c in enumerate(text)}.", "start = end = 0. For i, c: end = max(end, last[c]); if i == end: record i − start + 1, start = i + 1.", "Return the lengths."]
-time = "O(n)"
-space = "O(1) (26 letters)"
-mistakes = ["Returning the pieces instead of their lengths", "Cutting at the first repeat instead of the last occurrence"]
-py = '''
-def letter_blocks(text):
-    last = {c: i for i, c in enumerate(text)}
-    out, start, end = [], 0, 0
-    for i, c in enumerate(text):
-        end = max(end, last[c])
-        if i == end:
-            out.append(i - start + 1)
-            start = i + 1
-    return out
-'''
-java = '''
-    public List<Integer> letterBlocks(String text) {
-        int[] last = new int[26];
-        for (int i = 0; i < text.length(); i++) last[text.charAt(i) - 'a'] = i;
-        List<Integer> out = new ArrayList<>();
-        int start = 0, end = 0;
-        for (int i = 0; i < text.length(); i++) {
-            end = Math.max(end, last[text.charAt(i) - 'a']);
-            if (i == end) { out.add(i - start + 1); start = i + 1; }
-        }
-        return out;
-    }
-'''
-
-[problem.help]
-brute_time = "O(2ⁿ · n)"
-limit = "There are 2^(n−1) ways to place cuts. Each way is checked piece by piece, and the one with the most pieces wins. For a 500-letter text that is 2⁴⁹⁹ ways."
-brute = '''
-def letter_blocks(text):
-    n = len(text)
-    best = [n]
-    for mask in range(1 << (n - 1)):
-        pieces, start = [], 0
-        for i in range(n - 1):
-            if mask >> i & 1:
-                pieces.append(text[start:i + 1])
-                start = i + 1
-        pieces.append(text[start:])
-        ok = all(not (set(a) & set(b)) for k, a in enumerate(pieces) for b in pieces[k + 1:])
-        if ok and len(pieces) > len(best):
-            best = [len(p) for p in pieces]
-    return best
-'''
-time_why = ["Finding each letter's last position reads the text once: O(n).", "The second pass reads it once more, each step one max: O(1).", "O(n) in total."]
-space_why = ["The last-position table holds at most 26 letters: O(1)."]

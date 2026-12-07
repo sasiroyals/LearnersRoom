@@ -5,6 +5,7 @@ topic = "trees"
 id = "tree-height"
 title = "How tall is the tree?"
 level = "Easy"
+leetcode = "maximum-depth-of-binary-tree"
 pattern = "Depth-first recursion"
 lesson = "tree"
 sim = "tree"
@@ -68,6 +69,7 @@ space_why = ["No lists are built; the only memory is the call stack.", "It holds
 id = "twin-trees"
 title = "Twin trees"
 level = "Easy"
+leetcode = "same-tree"
 pattern = "Parallel recursion"
 lesson = "tree"
 story = "Are two binary trees exactly the same shape with the same value in every position?"
@@ -130,6 +132,7 @@ space_why = ["Only the call stack, one frame per level: O(h)."]
 id = "mirror-the-tree"
 title = "Mirror the tree"
 level = "Easy"
+leetcode = "invert-binary-tree"
 pattern = "Swap children, recurse"
 lesson = "tree"
 story = "Turn the tree into its mirror image (swap left and right at every node) and return the root."
@@ -186,6 +189,7 @@ space_why = ["The tree is changed in place; the call stack holds one frame per l
 id = "mirror-image"
 title = "Is it its own mirror?"
 level = "Easy"
+leetcode = "symmetric-tree"
 pattern = "Compare outer and inner pairs"
 lesson = "tree"
 story = "Is the tree symmetric around its centre (the left side is the mirror image of the right side)?"
@@ -248,6 +252,7 @@ space_why = ["Only the call stack, one frame per level: O(h)."]
 id = "path-to-total"
 title = "A path to the total"
 level = "Easy"
+leetcode = "path-sum"
 pattern = "Carry the remaining target down"
 lesson = "tree"
 story = "Is there a path from the root down to a leaf whose values add up to the target? A path must end at a leaf (a node without children)."
@@ -312,9 +317,75 @@ time_why = ["Each node is visited at most once; the search stops as soon as a pa
 space_why = ["The call stack holds one frame per level of the path: O(h)."]
 
 [[problem]]
+id = "count-a-complete-tree"
+title = "Count the nodes of a complete tree"
+level = "Easy"
+leetcode = "count-complete-tree-nodes"
+pattern = "Compare edge heights"
+lesson = "tree-height"
+story = "A complete binary tree has every level full except maybe the last, whose nodes are packed to the left. Return how many nodes it has, faster than visiting all of them."
+why = "Levels 0 and 1 are full (3 nodes), and the last level holds 1, 4 and 8, packed to the left: 6 in all."
+rules = ["0 ≤ nodes ≤ 5 × 10⁴", "The tree is complete"]
+sig = "int countComplete(TreeNode root)"
+tests = [
+  '[[7, 3, 9, 1, 4, 8]] -> 6',
+  '[[]] -> 0',
+  '[[9]] -> 1',
+  '[[1, 2, 3, 4, 5, 6, 7]] -> 7',
+  '[[1, 2]] -> 2',
+  '[[8, 4, 12, 2, 6, 10, 14, 1, 3]] -> 9',
+]
+hints = ["A perfect tree of height h has 2ʰ − 1 nodes.", "Measure the leftmost path and the rightmost path. If they are equal, the tree is perfect.", "If not, count the two subtrees the same way and add 1. At least one of them is perfect, so the search goes down only one path."]
+natural = "Visit every node and count: O(n)."
+idea = "Compare the depth along the far-left edge with the depth along the far-right edge. Equal means perfect, so use the formula; otherwise recurse into both children, one of which is perfect and ends at once."
+steps = ["left = depth going left from root; right = depth going right.", "If left == right return 2^left − 1.", "Else return 1 + count(root.left) + count(root.right)."]
+time = "O(log² n)"
+space = "O(log n)"
+mistakes = ["Measuring both edges from the same side", "Writing 2^h with ^, which is XOR in Python and Java"]
+py = '''
+def count_complete(root):
+    if root is None:
+        return 0
+    left, node = 0, root
+    while node:
+        left += 1
+        node = node.left
+    right, node = 0, root
+    while node:
+        right += 1
+        node = node.right
+    if left == right:
+        return (1 << left) - 1
+    return 1 + count_complete(root.left) + count_complete(root.right)
+'''
+java = '''
+    public int countComplete(TreeNode root) {
+        if (root == null) return 0;
+        int left = 0, right = 0;
+        for (TreeNode n = root; n != null; n = n.left) left++;
+        for (TreeNode n = root; n != null; n = n.right) right++;
+        if (left == right) return (1 << left) - 1;
+        return 1 + countComplete(root.left) + countComplete(root.right);
+    }
+'''
+
+[problem.help]
+brute_time = "O(n)"
+limit = "Visiting every node to count it ignores that the tree is complete. Comparing the two edge depths proves a whole subtree is perfect without visiting it."
+brute = '''
+def count_complete(root):
+    if root is None:
+        return 0
+    return 1 + count_complete(root.left) + count_complete(root.right)
+'''
+time_why = ["Each call measures two edges: O(log n).", "At each level, at most one of the two child calls is not perfect, so only one call per level goes deeper: O(log n) levels.", "So O(log n · log n) = O(log² n)."]
+space_why = ["The recursion goes at most the height deep: O(log n)."]
+
+[[problem]]
 id = "floor-by-floor"
 title = "Floor by floor"
 level = "Medium"
+leetcode = "binary-tree-level-order-traversal"
 pattern = "Breadth-first search, one level at a time"
 lesson = "graph-bfs"
 story = "Return the values of the tree level by level, from the root down, each level read left to right."
@@ -398,9 +469,101 @@ time_why = ["Each node enters the queue once and leaves it once.", "Each visit a
 space_why = ["The queue holds at most one full floor: O(width), the most nodes on one level (up to about n/2)."]
 
 [[problem]]
+id = "level-averages"
+title = "The average of each level"
+level = "Easy"
+leetcode = "average-of-levels-in-binary-tree"
+pattern = "Level by level"
+lesson = "level-order"
+cmp = "float"
+story = "For every level of a binary tree, from the top down, work out the mean of the values on that level. Return the means as a list."
+why = "Level 1 holds 4 and 7, whose average is 5.5."
+rules = ["1 ≤ nodes ≤ 10⁴", "−2³¹ ≤ value ≤ 2³¹ − 1"]
+sig = "List<Double> levelAverages(TreeNode root)"
+tests = [
+  '[[2, 4, 7, null, 1, 9, 3]] -> [2.0, 5.5, 4.333333333333333]',
+  '[[5]] -> [5.0]',
+  '[[1, 2, null, 3, null, 4]] -> [1.0, 2.0, 3.0, 4.0]',
+  '[[2147483647, 2147483647, 2147483647]] -> [2147483647.0, 2147483647.0]',
+  '[[0, -6, 6, -1, 1]] -> [0.0, 0.0, 0.0]',
+  '[[10, 3, 3, 1, 2, 2, 1]] -> [10.0, 3.0, 1.5]',
+]
+hints = ["Handle the tree one level at a time.", "A queue holds the current level; its length tells how many nodes to take before the next level starts.", "Sum those nodes, divide by their count, and add their children to the queue."]
+natural = "Collect each node's value into a list for its depth with a recursive walk, then average each list. It works, but keeps every value."
+idea = "Breadth-first search one level at a time: for each level, add up its values while queueing the children, then divide by the level's size."
+steps = ["queue = [root]; out = [].", "While queue: size = len(queue); total = 0; pop size nodes, add each value and queue its children.", "out.append(total / size)."]
+time = "O(n)"
+space = "O(w), the widest level"
+mistakes = ["Integer division instead of a real average", "Overflowing a 32-bit sum when values are huge (use a long in Java)"]
+py = '''
+from collections import deque
+
+
+def level_averages(root):
+    out, queue = [], deque([root])
+    while queue:
+        size, total = len(queue), 0
+        for _ in range(size):
+            node = queue.popleft()
+            total += node.val
+            if node.left:
+                queue.append(node.left)
+            if node.right:
+                queue.append(node.right)
+        out.append(total / size)
+    return out
+'''
+java = '''
+    public List<Double> levelAverages(TreeNode root) {
+        List<Double> out = new ArrayList<>();
+        Deque<TreeNode> queue = new ArrayDeque<>();
+        queue.add(root);
+        while (!queue.isEmpty()) {
+            int size = queue.size();
+            long total = 0;
+            for (int i = 0; i < size; i++) {
+                TreeNode node = queue.poll();
+                total += node.val;
+                if (node.left != null) queue.add(node.left);
+                if (node.right != null) queue.add(node.right);
+            }
+            out.add((double) total / size);
+        }
+        return out;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n · h)"
+limit = "Working out each level separately by walking down from the root again visits the top of the tree once per level. The queue visits every node once and finishes each level as it goes."
+brute = '''
+def level_averages(root):
+    def collect(node, depth, want, out):
+        if node is None:
+            return
+        if depth == want:
+            out.append(node.val)
+            return
+        collect(node.left, depth + 1, want, out)
+        collect(node.right, depth + 1, want, out)
+
+    result, depth = [], 0
+    while True:
+        values = []
+        collect(root, 0, depth, values)
+        if not values:
+            return result
+        result.append(sum(values) / len(values))
+        depth += 1
+'''
+time_why = ["Each node enters and leaves the queue once.", "Each visit adds one value and checks two children.", "So O(n)."]
+space_why = ["The queue holds at most one level plus part of the next: O(w)."]
+
+[[problem]]
 id = "view-from-the-right"
 title = "The view from the right"
 level = "Medium"
+leetcode = "binary-tree-right-side-view"
 pattern = "Last node of each level"
 lesson = "graph-bfs"
 story = "Standing to the right of the tree, you see one node per level: the rightmost one. Return those values from top to bottom."
@@ -484,6 +647,7 @@ space_why = ["The queue holds at most one full floor: O(width)."]
 id = "snake-levels"
 title = "Snake through the levels"
 level = "Medium"
+leetcode = "binary-tree-zigzag-level-order-traversal"
 pattern = "BFS with alternating direction"
 lesson = "graph-bfs"
 story = "Return the tree's values level by level, reading the first level left to right, the next right to left, and so on, alternating."
@@ -570,155 +734,170 @@ time_why = ["Each node enters and leaves the queue once: O(n).", "Reversing ever
 space_why = ["The queue and one floor list hold at most one floor: O(width)."]
 
 [[problem]]
-id = "widest-path"
-title = "The widest path"
-level = "Easy"
-pattern = "Height recursion with a side answer"
-lesson = "tree"
-story = "Pick any two nodes and count the edges on the path that joins them. Return the biggest such count. The path does not have to pass through the root."
-why = "1 → 2 → 4 → 9 → 12 has 4 edges."
-rules = ["1 ≤ nodes ≤ 10⁴"]
-sig = "int widestPath(TreeNode root)"
+id = "link-each-level"
+title = "Link each level from left to right"
+level = "Medium"
+leetcode = "populating-next-right-pointers-in-each-node-ii"
+pattern = "Walk a level through its own links"
+lesson = "level-order"
+story = "Each node of this binary tree has an extra pointer, next. Set every node's next to the node on its right on the same level, or None if it is the last one on its level. The tree need not be full. Return the root. The answer is written as each level read by following next from its leftmost node."
+why = "Level 2 holds 6, 1 and 9: 6's next is 1, 1's next is 9 (they have different parents), and 9's next is None."
+rules = ["0 ≤ nodes ≤ 6000", "−100 ≤ value ≤ 100", "Aim for O(1) extra memory (the recursion stack of a simple traversal does not count)"]
+sig = "NextNode linkLevels(NextNode root)"
 tests = [
-  '[[9, 4, 12, 2, 6, null, null, 1]] -> 4',
-  '[[3, 8]] -> 1',
-  '[[1]] -> 0',
-  '[[1, 2, null, 3, 4, 5, null, null, 6]] -> 4',
-  '[[1, null, 2, null, 3]] -> 2',
+  '[[8, 3, 5, 6, 1, null, 9]] -> [[8], [3, 5], [6, 1, 9]]',
+  '[[]] -> []',
+  '[[6]] -> [[6]]',
+  '[[1, 2, null, 3, null, 4]] -> [[1], [2], [3], [4]]',
+  '[[10, 20, 30, null, 40, 50, null, 60, null, null, 70]] -> [[10], [20, 30], [40, 50], [60, 70]]',
+  '[[5, 3, 8, 1, 4, 7, 9]] -> [[5], [3, 8], [1, 4, 7, 9]]',
 ]
-hints = ["The longest path bends at some highest node.", "At that node it is left height + right height (in edges).", "Compute heights recursively and, at each node, update the best left + right."]
-natural = "For every node, compute both subtree heights from scratch: O(n²)."
-idea = "One post-order walk returns each subtree's height and records left + right at every node."
-steps = ["best = 0. height(node): if None return 0; l, r = height(left), height(right); best = max(best, l + r); return 1 + max(l, r).", "Call height(root); return best."]
+hints = ["A queue level by level works, but holds a whole level at once.", "Once one level is linked, you can walk it from left to right using next, with no queue.", "While walking a linked level, link the children below: keep a dummy head for the next level and a tail pointer that each child is attached to."]
+natural = "A breadth-first walk with a queue, linking each node to the one after it in its level: O(n) extra memory for the queue."
+idea = "Use the level that is already linked as a list. Walk it with next, and append its children to a new list for the level below, built with a dummy head and a tail. Then move down."
+steps = ["start = root.", "While start: dummy = NextNode(); tail = dummy; for each node along start's next chain, append its left and right children to tail.", "start = dummy.next."]
 time = "O(n)"
-space = "O(h)"
-mistakes = ["Assuming the path passes through the root", "Counting nodes instead of edges"]
+space = "O(1)"
+mistakes = ["Linking only siblings, so 5 → 7 across different parents is missed", "Assuming a perfect tree where every node has two children"]
 py = '''
-def widest_path(root):
-    best = 0
-
-    def height(node):
-        nonlocal best
-        if node is None:
-            return 0
-        l, r = height(node.left), height(node.right)
-        best = max(best, l + r)
-        return 1 + max(l, r)
-
-    height(root)
-    return best
+def link_levels(root):
+    start = root
+    while start:
+        dummy = tail = NextNode()
+        node = start
+        while node:
+            for child in (node.left, node.right):
+                if child:
+                    tail.next = child
+                    tail = child
+            node = node.next
+        start = dummy.next
+    return root
 '''
 java = '''
-    private int best;
-
-    public int widestPath(TreeNode root) {
-        best = 0;
-        height(root);
-        return best;
-    }
-
-    private int height(TreeNode n) {
-        if (n == null) return 0;
-        int l = height(n.left), r = height(n.right);
-        best = Math.max(best, l + r);
-        return 1 + Math.max(l, r);
+    public NextNode linkLevels(NextNode root) {
+        NextNode start = root;
+        while (start != null) {
+            NextNode dummy = new NextNode(), tail = dummy;
+            for (NextNode node = start; node != null; node = node.next) {
+                if (node.left != null) { tail.next = node.left; tail = tail.next; }
+                if (node.right != null) { tail.next = node.right; tail = tail.next; }
+            }
+            start = dummy.next;
+        }
+        return root;
     }
 '''
 
 [problem.help]
-brute_time = "O(n²) on a chain"
-limit = "At every node it measures both subtree heights from scratch. On a long chain each height walks the rest of the chain, so the walks add up to n + (n − 1) + … ≈ n²/2."
+brute_time = "O(n²)"
+limit = "Linking each node by searching its whole level again for the node right after it costs up to a level's width per node. Walking the linked level once links all the children below in one pass."
 brute = '''
-def widest_path(root):
-    def height(node):
-        if node is None:
-            return 0
-        return 1 + max(height(node.left), height(node.right))
+def link_levels(root):
+    levels = []
 
-    def best(node):
+    def collect(node, depth):
         if node is None:
-            return 0
-        through = height(node.left) + height(node.right)
-        return max(through, best(node.left), best(node.right))
+            return
+        if depth == len(levels):
+            levels.append([])
+        levels[depth].append(node)
+        collect(node.left, depth + 1)
+        collect(node.right, depth + 1)
 
-    return best(root)
+    collect(root, 0)
+    for level in levels:
+        for node in level:
+            node.next = None
+            for i in range(len(level) - 1):
+                if level[i] is node:
+                    node.next = level[i + 1]
+    return root
 '''
-time_why = ["height is called once per node, and each call does O(1) work besides its two calls.", "The widest path through a node is read off from the two heights it already has.", "So O(n)."]
-space_why = ["The call stack holds one frame per level: O(h)."]
+time_why = ["Every node is visited once as part of a linked level.", "Each visit looks at two children and moves tail at most twice.", "So O(n)."]
+space_why = ["start, dummy, tail and node: O(1). The dummy is one extra node per level, reused at once."]
 
 [[problem]]
-id = "evenly-balanced"
-title = "Evenly balanced?"
-level = "Easy"
-pattern = "Height recursion that can fail early"
-lesson = "tree"
-story = "Is the tree height-balanced: at every node, do the heights of the two subtrees differ by at most 1?"
-why = "Every node's subtrees differ in height by 0 or 1."
-rules = ["0 ≤ nodes ≤ 5000"]
-sig = "boolean evenlyBalanced(TreeNode root)"
+id = "flatten-to-a-chain"
+title = "Flatten the tree into a chain"
+level = "Medium"
+leetcode = "flatten-binary-tree-to-linked-list"
+pattern = "Reverse pre-order, or rewiring in place"
+lesson = "preorder"
+story = "Flatten a binary tree in place into a chain of right pointers that follows pre-order (node, left, right). Every left pointer becomes None. Nothing is returned; the root becomes the head of the chain."
+why = "Pre-order of the tree is 5, 2, 1, 3, 8, 9, so the chain is 5 → 2 → 1 → 3 → 8 → 9 down the right side."
+rules = ["0 ≤ nodes ≤ 2000", "−100 ≤ value ≤ 100", "Change the tree in place"]
+sig = "void flattenTree(TreeNode root)"
 tests = [
-  '[[8, 5, 12, null, 6, 10, 14]] -> true',
-  '[[4, 2, 6, 1, 3, null, null, 0, 2]] -> false',
-  '[[]] -> true',
-  '[[1, 2, null, 3]] -> false',
-  '[[1, 2, 3, 4, null, null, 5]] -> true',
+  '[[5, 2, 8, 1, 3, null, 9]] -> [5, null, 2, null, 1, null, 3, null, 8, null, 9]',
+  '[[]] -> []',
+  '[[4]] -> [4]',
+  '[[1, 2, null, 3]] -> [1, null, 2, null, 3]',
+  '[[1, null, 2, null, 3]] -> [1, null, 2, null, 3]',
+  '[[7, 6, 9, null, null, 8]] -> [7, null, 6, null, 9, null, 8]',
 ]
-hints = ["Checking each node with a separate height computation is O(n²).", "Return the height from the recursion, and use −1 to mean 'already unbalanced'.", "As soon as a subtree reports −1, pass −1 upward."]
-natural = "At every node, compute both heights from scratch and compare: O(n²) on a long chain."
-idea = "One post-order walk computes heights and detects imbalance at the same time."
-steps = ["check(node): None → 0; l = check(left), r = check(right); if l < 0 or r < 0 or |l − r| > 1 return −1; return 1 + max(l, r).", "Answer: check(root) ≥ 0."]
+hints = ["In the final chain, the left subtree's chain comes right after the node, and the right subtree's chain after that.", "For a node with a left child, find the rightmost node of the left subtree: the right subtree belongs after it.", "Move the right subtree there, move the left subtree to the right, set left to None, and step to the right. Repeat down the chain."]
+natural = "Record the pre-order walk in a list, then relink the nodes in that order: O(n) extra memory."
+idea = "Morris-style rewiring: walk down the right side. Whenever a node has a left subtree, hang its right subtree off the left subtree's rightmost node, then swing the left subtree to the right."
+steps = ["cur = root.", "While cur: if cur.left: p = cur.left; go right from p to its end; p.right = cur.right; cur.right = cur.left; cur.left = None.", "cur = cur.right."]
 time = "O(n)"
-space = "O(h)"
-mistakes = ["Checking balance only at the root", "Comparing node counts instead of heights"]
+space = "O(1)"
+mistakes = ["Leaving left pointers set", "Losing the right subtree when moving the left one over"]
 py = '''
-def evenly_balanced(root):
-    def check(node):
-        if node is None:
-            return 0
-        l, r = check(node.left), check(node.right)
-        if l < 0 or r < 0 or abs(l - r) > 1:
-            return -1
-        return 1 + max(l, r)
-
-    return check(root) >= 0
+def flatten_tree(root):
+    cur = root
+    while cur:
+        if cur.left:
+            p = cur.left
+            while p.right:
+                p = p.right
+            p.right = cur.right
+            cur.right = cur.left
+            cur.left = None
+        cur = cur.right
 '''
 java = '''
-    public boolean evenlyBalanced(TreeNode root) { return check(root) >= 0; }
-
-    private int check(TreeNode n) {
-        if (n == null) return 0;
-        int l = check(n.left), r = check(n.right);
-        if (l < 0 || r < 0 || Math.abs(l - r) > 1) return -1;
-        return 1 + Math.max(l, r);
+    public void flattenTree(TreeNode root) {
+        TreeNode cur = root;
+        while (cur != null) {
+            if (cur.left != null) {
+                TreeNode p = cur.left;
+                while (p.right != null) p = p.right;
+                p.right = cur.right;
+                cur.right = cur.left;
+                cur.left = null;
+            }
+            cur = cur.right;
+        }
     }
 '''
 
 [problem.help]
-brute_time = "O(n²) on a chain"
-limit = "At every node it measures both subtree heights from scratch. Deep trees measure the same lower nodes again and again: about n²/2 visits on a chain."
+brute_time = "O(n) time, O(n) extra memory"
+limit = "Saving the pre-order walk in a list and relinking is easy, but the list keeps all n nodes. Rewiring as you go needs only two pointers."
 brute = '''
-def evenly_balanced(root):
-    def height(node):
-        if node is None:
-            return 0
-        return 1 + max(height(node.left), height(node.right))
+def flatten_tree(root):
+    order = []
 
-    def ok(node):
-        if node is None:
-            return True
-        if abs(height(node.left) - height(node.right)) > 1:
-            return False
-        return ok(node.left) and ok(node.right)
+    def walk(node):
+        if node:
+            order.append(node)
+            walk(node.left)
+            walk(node.right)
 
-    return ok(root)
+    walk(root)
+    for i in range(len(order)):
+        order[i].left = None
+        order[i].right = order[i + 1] if i + 1 < len(order) else None
 '''
-time_why = ["check visits each node once and returns its height, or −1 as soon as a part is unbalanced.", "Each visit compares two numbers: O(1).", "So O(n)."]
-space_why = ["The call stack holds one frame per level: O(h)."]
+time_why = ["cur visits each node once.", "The inner walk to a left subtree's rightmost node goes over right edges that are never walked by it again, so all inner walks together are O(n).", "So O(n)."]
+space_why = ["cur and p: O(1)."]
 
 [[problem]]
 id = "really-a-search-tree"
 title = "Really a search tree?"
 level = "Medium"
+leetcode = "validate-binary-search-tree"
 pattern = "Pass down the allowed range"
 lesson = "tree"
 story = "Is the tree a valid binary search tree: for every node, all values in its left subtree are smaller and all values in its right subtree are larger?"
@@ -788,9 +967,87 @@ time_why = ["Each node is visited once with the range (low, high) its value must
 space_why = ["The call stack holds one frame per level: O(h)."]
 
 [[problem]]
+id = "closest-pair-in-bst"
+title = "The smallest gap in a search tree"
+level = "Easy"
+leetcode = "minimum-absolute-difference-in-bst"
+pattern = "In-order walk"
+lesson = "bst"
+story = "In a binary search tree, pick two different nodes so that their values are as close as possible. Return that gap."
+why = "In sorted order the values are 3, 8, 11, 20, 24. The closest neighbours are 20 and 24, so the answer is 4."
+rules = ["2 ≤ nodes ≤ 10⁴", "0 ≤ value ≤ 10⁵", "Values are distinct"]
+sig = "int smallestGap(TreeNode root)"
+tests = [
+  '[[11, 8, 20, 3, null, null, 24]] -> 3',
+  '[[50, 10]] -> 40',
+  '[[7, 2, 15, null, 6, 9, 30]] -> 1',
+  '[[100, 1, null, null, 98]] -> 2',
+  '[[40, 20, 60, 10, 30, 50, 70]] -> 10',
+  '[[1, null, 100000]] -> 99999',
+]
+hints = ["The closest two values in a set are always next to each other once the set is sorted.", "An in-order walk of a search tree visits the values in sorted order.", "Keep the previous value of the walk and compare each new value with it."]
+natural = "Compare every pair of nodes: O(n²)."
+idea = "In-order traversal gives sorted values; the smallest gap is the smallest difference between consecutive values in that order."
+steps = ["prev = None; best = infinity.", "Walk in order; at each node, if prev is set, best = min(best, node.val − prev); prev = node.val.", "Return best."]
+time = "O(n)"
+space = "O(h)"
+mistakes = ["Comparing a node only with its children: the closest value can be far away in the tree", "Forgetting to update prev"]
+py = '''
+def smallest_gap(root):
+    best, prev, stack, node = float("inf"), None, [], root
+    while stack or node:
+        while node:
+            stack.append(node)
+            node = node.left
+        node = stack.pop()
+        if prev is not None:
+            best = min(best, node.val - prev)
+        prev = node.val
+        node = node.right
+    return best
+'''
+java = '''
+    public int smallestGap(TreeNode root) {
+        int best = Integer.MAX_VALUE;
+        Integer prev = null;
+        Deque<TreeNode> stack = new ArrayDeque<>();
+        TreeNode node = root;
+        while (!stack.isEmpty() || node != null) {
+            while (node != null) { stack.push(node); node = node.left; }
+            node = stack.pop();
+            if (prev != null) best = Math.min(best, node.val - prev);
+            prev = node.val;
+            node = node.right;
+        }
+        return best;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Comparing every pair of values is n² differences. Sorted order puts the closest pair next to each other, and the in-order walk gives that order for free."
+brute = '''
+def smallest_gap(root):
+    values, todo = [], [root]
+    while todo:
+        node = todo.pop()
+        if node:
+            values.append(node.val)
+            todo += [node.left, node.right]
+    best = float("inf")
+    for i in range(len(values)):
+        for j in range(i + 1, len(values)):
+            best = min(best, abs(values[i] - values[j]))
+    return best
+'''
+time_why = ["Each node is pushed and popped once in the in-order walk.", "Each pop does one subtraction and one comparison.", "So O(n)."]
+space_why = ["The stack holds at most one path from the root: O(h)."]
+
+[[problem]]
 id = "kth-in-order"
 title = "The k-th smallest in a search tree"
 level = "Medium"
+leetcode = "kth-smallest-element-in-a-bst"
 pattern = "In-order walk with a counter"
 lesson = "tree"
 sim = "tree"
@@ -862,77 +1119,106 @@ time_why = ["Going left to the smallest value takes up to h steps.", "Then each 
 space_why = ["The stack holds at most one path from the root: O(h)."]
 
 [[problem]]
-id = "shared-ancestor"
-title = "The closest shared ancestor in a search tree"
+id = "in-order-walker"
+title = "Step through a search tree in order"
 level = "Medium"
-pattern = "Walk down while both are on one side"
-lesson = "tree"
-story = "Both values p and q are in the binary search tree. Return the value of their lowest common ancestor: the deepest node that has both in its subtree (a node counts as its own ancestor)."
-why = "10 is left of the root and 30 is right of it, so they split at the root, 20."
-rules = ["2 ≤ nodes ≤ 10⁵", "All values are different", "p != q"]
-sig = "int sharedAncestor(TreeNode root, int p, int q)"
+leetcode = "binary-search-tree-iterator"
+kind = "design"
+pattern = "Controlled in-order with a stack"
+lesson = "bst"
+story = "Build a walker over a binary search tree. next() returns the next value in sorted order (the first call returns the smallest). hasNext() says whether a next value exists. Both should be O(1) on average, and the walker may keep only as much memory as the tree is tall."
+why = "The tree holds 2, 4, 6, 9, so next() gives them in that order; after 9, hasNext() is false."
+rules = ["1 ≤ nodes ≤ 10⁵", "0 ≤ value ≤ 10⁶", "next() is only called when hasNext() is true"]
+cls = "InOrderWalker"
+methods = ["InOrderWalker(TreeNode root)", "int next()", "boolean hasNext()"]
 tests = [
-  '[[20, 10, 30, 5, 15, 25, 35, null, null, 12, 17], 10, 30] -> 20',
-  '[[20, 10, 30, 5, 15, 25, 35, null, null, 12, 17], 10, 15] -> 10',
-  '[[7, 3], 7, 3] -> 7',
-  '[[20, 10, 30, 5, 15, 25, 35, null, null, 12, 17], 12, 17] -> 15',
-  '[[20, 10, 30, 5, 15, 25, 35, null, null, 12, 17], 25, 35] -> 30',
+  '[["InOrderWalker", "next", "next", "hasNext", "next", "next", "hasNext"], [[[6, 4, 9, 2]], [], [], [], [], [], []]] -> [null, 2, 4, true, 6, 9, false]',
+  '[["InOrderWalker", "hasNext", "next", "hasNext"], [[[5]], [], [], []]] -> [null, true, 5, false]',
+  '[["InOrderWalker", "next", "next", "next", "hasNext"], [[[1, null, 2, null, 3]], [], [], [], []]] -> [null, 1, 2, 3, false]',
+  '[["InOrderWalker", "next", "hasNext", "next", "next", "next", "next", "hasNext"], [[[10, 5, 15, 3, 7, null, 20]], [], [], [], [], [], [], []]] -> [null, 3, true, 5, 7, 10, 15, true]',
+  '[["InOrderWalker", "next", "next", "next"], [[[3, 2, null, 1]], [], [], []]] -> [null, 1, 2, 3]',
 ]
-hints = ["If both values are smaller than the node, the answer is in the left subtree.", "If both are larger, it is in the right subtree.", "Otherwise they split here (or one of them is here): this node is the answer."]
-natural = "Find the root-to-node path of each value and compare the paths: two walks and extra lists."
-idea = "The search tree's order tells you which side both values are on. The first node where they part ways is the answer."
-steps = ["node = root.", "While true: if p and q < node.val, go left; elif both > node.val, go right; else return node.val."]
-time = "O(h)"
-space = "O(1)"
-mistakes = ["Treating it as a general tree and searching everywhere", "Forgetting a node can be its own ancestor"]
+hints = ["Copying every value into a sorted list makes next O(1) but uses O(n) memory.", "An in-order walk with a stack only needs the path of left turns from the current node.", "Start by pushing the root and all its left children. next() pops a node, then pushes its right child and all of that child's left children."]
+natural = "Do a full in-order walk at the start and store all n values in a list: O(n) memory."
+idea = "Keep a stack of the nodes whose left side is done but which have not been returned yet. The top is always the next smallest value."
+steps = ["push_left(node): while node: push it; node = node.left.", "Constructor: push_left(root).", "next: node = pop(); push_left(node.right); return node.val. hasNext: the stack is not empty."]
+time = "O(1) average per call"
+space = "O(h)"
+mistakes = ["Pushing the right child but not its left chain", "Storing all values up front, which breaks the O(h) memory rule"]
 py = '''
-def shared_ancestor(root, p, q):
-    node = root
-    while True:
-        if p < node.val and q < node.val:
+class InOrderWalker:
+    def __init__(self, root):
+        self.stack = []
+        self.push_left(root)
+
+    def push_left(self, node):
+        while node:
+            self.stack.append(node)
             node = node.left
-        elif p > node.val and q > node.val:
-            node = node.right
-        else:
-            return node.val
+
+    def next(self):
+        node = self.stack.pop()
+        self.push_left(node.right)
+        return node.val
+
+    def has_next(self):
+        return len(self.stack) > 0
 '''
 java = '''
-    public int sharedAncestor(TreeNode root, int p, int q) {
-        TreeNode n = root;
-        while (true) {
-            if (p < n.val && q < n.val) n = n.left;
-            else if (p > n.val && q > n.val) n = n.right;
-            else return n.val;
-        }
+class InOrderWalker {
+    private final Deque<TreeNode> stack = new ArrayDeque<>();
+
+    public InOrderWalker(TreeNode root) { pushLeft(root); }
+
+    private void pushLeft(TreeNode node) {
+        while (node != null) { stack.push(node); node = node.left; }
     }
+
+    public int next() {
+        TreeNode node = stack.pop();
+        pushLeft(node.right);
+        return node.val;
+    }
+
+    public boolean hasNext() { return !stack.isEmpty(); }
+}
 '''
 
 [problem.help]
-brute_time = "O(h) time, O(h) memory"
-limit = "Writing down the path from the root to each value and comparing the paths is correct, but walks down twice and stores both paths. In a search tree one walk can tell where the two values split."
+brute_time = "O(n) per next"
+limit = "Finding the smallest value bigger than the last one returned by searching the whole tree costs n steps for every next(). The stack remembers the path, so each node is pushed and popped once over all calls."
 brute = '''
-def shared_ancestor(root, p, q):
-    def path(value):
-        out, node = [], root
-        while node.val != value:
-            out.append(node.val)
-            node = node.left if value < node.val else node.right
-        out.append(node.val)
-        return out
+class InOrderWalker:
+    def __init__(self, root):
+        self.root = root
+        self.last = None
 
-    a, b = path(p), path(q)
-    i = 0
-    while i < len(a) and i < len(b) and a[i] == b[i]:
-        i += 1
-    return a[i - 1]
+    def bigger(self):
+        best, todo = None, [self.root]
+        while todo:
+            node = todo.pop()
+            if node is None:
+                continue
+            if (self.last is None or node.val > self.last) and (best is None or node.val < best):
+                best = node.val
+            todo += [node.left, node.right]
+        return best
+
+    def next(self):
+        self.last = self.bigger()
+        return self.last
+
+    def has_next(self):
+        return self.bigger() is not None
 '''
-time_why = ["Each step moves one level down, toward both values.", "The walk stops where p and q go different ways, at most h steps.", "So O(h)."]
-space_why = ["Only one pointer, node: O(1)."]
+time_why = ["Over all n calls of next(), each node is pushed once and popped once.", "So n calls cost O(n) in total: O(1) on average per call.", "hasNext only checks the stack's size: O(1)."]
+space_why = ["The stack holds at most one root-to-leaf path: O(h)."]
 
 [[problem]]
 id = "rebuild-the-tree"
 title = "Rebuild the tree from two walks"
 level = "Medium"
+leetcode = "construct-binary-tree-from-preorder-and-inorder-traversal"
 pattern = "Split by the root's position"
 lesson = "tree"
 story = "You have the tree's pre-order walk (node, left, right) and in-order walk (left, node, right). All values are different. Rebuild the tree."
@@ -1011,9 +1297,169 @@ time_why = ["Building the position dictionary reads the in-order list once: O(n)
 space_why = ["The dictionary holds n positions, and the call stack up to n frames for a chain: O(n)."]
 
 [[problem]]
+id = "rebuild-from-in-and-post"
+title = "Rebuild the tree from in-order and post-order"
+level = "Medium"
+leetcode = "construct-binary-tree-from-inorder-and-postorder-traversal"
+pattern = "Divide and conquer with an index map"
+lesson = "postorder"
+story = "You are given two walks of the same binary tree with distinct values: the in-order walk (left, node, right) and the post-order walk (left, right, node). Rebuild the tree and return its root."
+why = "Post-order ends with the root, 3. In the in-order walk, 3 splits the rest into the left subtree [8] and the right subtree [5, 2, 6]."
+rules = ["1 ≤ nodes ≤ 3000", "Values are distinct", "Both walks come from the same tree"]
+sig = "TreeNode rebuildFromInPost(int[] inorder, int[] postorder)"
+tests = [
+  '[[8, 3, 5, 2, 6], [8, 5, 6, 2, 3]] -> [3, 8, 2, null, null, 5, 6]',
+  '[[4], [4]] -> [4]',
+  '[[1, 2, 3], [1, 2, 3]] -> [3, 2, null, 1]',
+  '[[3, 2, 1], [3, 2, 1]] -> [1, 2, null, 3]',
+  '[[7, 10, 12, 15, 20], [7, 12, 10, 20, 15]] -> [15, 10, 20, 7, 12]',
+  '[[9, 4, 11, 1, 6], [9, 11, 4, 6, 1]] -> [1, 4, 6, 9, 11]',
+]
+hints = ["The last value of post-order is the root.", "Find the root in the in-order walk: everything to its left is the left subtree, everything to its right the right subtree.", "Read post-order from the back: root, then the whole right subtree, then the left. So build the right child before the left one, and use a dictionary to find positions in in-order fast."]
+natural = "Find each root by scanning the in-order list and slice both lists for each subtree: O(n²) time and lots of copying."
+idea = "Take roots from the back of post-order one by one. A dictionary gives each value's in-order position, which splits the current in-order range into right and left parts, built in that order."
+steps = ["where = {value: index in inorder}; k = n − 1 (next root in postorder).", "build(lo, hi): if lo > hi return None; root = postorder[k]; k −= 1; m = where[root].", "root.right = build(m + 1, hi); root.left = build(lo, m − 1); return root."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["Building the left subtree first, which takes the wrong values from post-order", "Slicing lists at every call, which makes it O(n²)"]
+py = '''
+def rebuild_from_in_post(inorder, postorder):
+    where = {v: i for i, v in enumerate(inorder)}
+    k = len(postorder) - 1
+
+    def build(lo, hi):
+        nonlocal k
+        if lo > hi:
+            return None
+        root = TreeNode(postorder[k])
+        k -= 1
+        m = where[root.val]
+        root.right = build(m + 1, hi)
+        root.left = build(lo, m - 1)
+        return root
+
+    return build(0, len(inorder) - 1)
+'''
+java = '''
+    private int k;
+    private int[] post;
+    private Map<Integer, Integer> where;
+
+    public TreeNode rebuildFromInPost(int[] inorder, int[] postorder) {
+        where = new HashMap<>();
+        for (int i = 0; i < inorder.length; i++) where.put(inorder[i], i);
+        post = postorder;
+        k = postorder.length - 1;
+        return build(0, inorder.length - 1);
+    }
+
+    private TreeNode build(int lo, int hi) {
+        if (lo > hi) return null;
+        TreeNode root = new TreeNode(post[k--]);
+        int m = where.get(root.val);
+        root.right = build(m + 1, hi);
+        root.left = build(lo, m - 1);
+        return root;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Scanning the in-order list for each root and slicing both lists for every subtree copies and reads up to n values per node. The dictionary finds the split at once, and index ranges replace the slices."
+brute = '''
+def rebuild_from_in_post(inorder, postorder):
+    if not inorder:
+        return None
+    root = TreeNode(postorder[-1])
+    m = 0
+    while inorder[m] != root.val:
+        m += 1
+    root.left = rebuild_from_in_post(inorder[:m], postorder[:m])
+    root.right = rebuild_from_in_post(inorder[m + 1:], postorder[m:-1])
+    return root
+'''
+time_why = ["Building the dictionary reads n values: O(n).", "Each call makes one node, with one dictionary lookup, so there are n useful calls plus at most n + 1 empty ones.", "So O(n)."]
+space_why = ["The dictionary holds n entries; the recursion can be n calls deep for a one-sided tree: O(n)."]
+
+[[problem]]
+id = "closest-common-ancestor"
+title = "The lowest shared ancestor"
+level = "Medium"
+leetcode = "lowest-common-ancestor-of-a-binary-tree"
+pattern = "Post-order search"
+lesson = "lca"
+story = "In a binary tree with distinct values, find the deepest node whose subtree contains p and q both (a node counts as being in its own subtree). Return that node's value. p and q are both in the tree."
+why = "5 and 6 are both under 3, and no lower node holds both, so the answer is 3."
+rules = ["2 ≤ nodes ≤ 10⁵", "Values are distinct", "p ≠ q, and both are in the tree"]
+sig = "int sharedAncestor(TreeNode root, int p, int q)"
+tests = [
+  '[[3, 8, 1, 5, 6, null, 2], 5, 6] -> 8',
+  '[[3, 8, 1, 5, 6, null, 2], 5, 2] -> 3',
+  '[[3, 8, 1, 5, 6, null, 2], 8, 6] -> 8',
+  '[[4, 9], 4, 9] -> 4',
+  '[[10, 4, 12, 3, 7, null, null, null, null, 6, 9], 6, 3] -> 4',
+  '[[0, null, 1, null, 2, null, 3], 3, 1] -> 1',
+]
+hints = ["Ask each subtree: does it contain p or q?", "If p is found in the left subtree and q in the right one (or the other way), the current node is the answer.", "Return, from each call, the node found below (p, q or the answer). If both sides return something, return the current node; else pass up the side that found something."]
+natural = "Record the path from the root to p and the path to q, then find where the two paths split. Two walks and two lists."
+idea = "One post-order walk: a call returns p or q if it finds one, or the ancestor once both are seen. The first node where both sides return something is the lowest shared ancestor."
+steps = ["find(node): if node is None or node.val is p or q, return node.", "l = find(node.left); r = find(node.right).", "If l and r: return node. Else return l or r."]
+time = "O(n)"
+space = "O(h)"
+mistakes = ["Forgetting that p can be an ancestor of q", "Assuming the tree is a search tree"]
+py = '''
+def shared_ancestor(root, p, q):
+    def find(node):
+        if node is None or node.val == p or node.val == q:
+            return node
+        left = find(node.left)
+        right = find(node.right)
+        if left and right:
+            return node
+        return left or right
+
+    return find(root).val
+'''
+java = '''
+    public int sharedAncestor(TreeNode root, int p, int q) {
+        return find(root, p, q).val;
+    }
+
+    private TreeNode find(TreeNode node, int p, int q) {
+        if (node == null || node.val == p || node.val == q) return node;
+        TreeNode left = find(node.left, p, q), right = find(node.right, p, q);
+        if (left != null && right != null) return node;
+        return left != null ? left : right;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n · h)"
+limit = "Asking, for every node from the top down, whether its subtree holds both p and q searches the same subtrees again and again. One bottom-up walk answers that question for every node at once."
+brute = '''
+def shared_ancestor(root, p, q):
+    def holds(node, v):
+        if node is None:
+            return False
+        return node.val == v or holds(node.left, v) or holds(node.right, v)
+
+    node = root
+    while True:
+        if node.left and holds(node.left, p) and holds(node.left, q):
+            node = node.left
+        elif node.right and holds(node.right, p) and holds(node.right, q):
+            node = node.right
+        else:
+            return node.val
+'''
+time_why = ["find visits each node at most once.", "Each visit does a constant amount of work after its two calls return.", "So O(n)."]
+space_why = ["The recursion is as deep as the tree: O(h)."]
+
+[[problem]]
 id = "sorted-to-search-tree"
 title = "A sorted list into a balanced search tree"
 level = "Easy"
+leetcode = "convert-sorted-array-to-binary-search-tree"
 pattern = "Middle as the root, recurse"
 lesson = "tree"
 story = "Turn the sorted list into a height-balanced binary search tree. Use the middle value of each range as its root; when a range has two middles, use the left one."
@@ -1081,6 +1527,7 @@ space_why = ["The halves are described by indexes; the call stack is as deep as 
 id = "richest-path"
 title = "The richest path"
 level = "Hard"
+leetcode = "binary-tree-maximum-path-sum"
 pattern = "Best downward gain, plus a global best"
 lesson = "tree"
 story = "A path is any sequence of connected nodes (each used once), and it may start and end anywhere. Return the largest sum of values along a non-empty path. Values can be negative."
@@ -1157,81 +1604,10 @@ time_why = ["gain is called once per node.", "Each call combines its two childre
 space_why = ["The call stack holds one frame per level: O(h)."]
 
 [[problem]]
-id = "unbeaten-nodes"
-title = "Unbeaten nodes"
-level = "Medium"
-pattern = "Carry the maximum so far down"
-lesson = "tree"
-story = "A node is unbeaten if no node on the path from the root to it has a larger value. Count the unbeaten nodes (the root always counts)."
-why = "4 (root), 4 (under 2), 6 and 7 are unbeaten."
-rules = ["1 ≤ nodes ≤ 10⁵"]
-sig = "int unbeatenNodes(TreeNode root)"
-tests = [
-  '[[4, 2, 6, 4, null, 3, 7]] -> 4',
-  '[[5, 5, null, 6, 1]] -> 3',
-  '[[1]] -> 1',
-  '[[5, 4, 3, 2, 1]] -> 1',
-  '[[1, 2, 3, 4, 5, 6, 7]] -> 7',
-]
-hints = ["Each node only needs the largest value above it.", "Pass that maximum down as you recurse.", "A node counts if its value is at least the maximum above it."]
-natural = "For each node, walk back up to the root: O(n · h) and needs parent links."
-idea = "Pre-order walk carrying the running maximum of the path."
-steps = ["count(node, high): None → 0; c = 1 if node.val ≥ high else 0; high = max(high, node.val).", "Return c + count(left, high) + count(right, high).", "Start with high = −∞."]
-time = "O(n)"
-space = "O(h)"
-mistakes = ["Using > instead of ≥ (equal values are not beaten)", "Updating the maximum before comparing"]
-py = '''
-def unbeaten_nodes(root):
-    def count(node, high):
-        if node is None:
-            return 0
-        c = 1 if node.val >= high else 0
-        high = max(high, node.val)
-        return c + count(node.left, high) + count(node.right, high)
-
-    return count(root, float("-inf"))
-'''
-java = '''
-    public int unbeatenNodes(TreeNode root) { return count(root, Integer.MIN_VALUE); }
-
-    private int count(TreeNode n, int high) {
-        if (n == null) return 0;
-        int c = n.val >= high ? 1 : 0;
-        high = Math.max(high, n.val);
-        return c + count(n.left, high) + count(n.right, high);
-    }
-'''
-
-[problem.help]
-brute_time = "O(n · h)"
-limit = "For each node it looks back over the whole path from the root to check nothing on it was larger. Every node rereads up to h values, so n × h steps."
-brute = '''
-def unbeaten_nodes(root):
-    count = 0
-
-    def walk(node, path):
-        nonlocal count
-        if node is None:
-            return
-        beaten = False
-        for v in path:
-            if v > node.val:
-                beaten = True
-        if not beaten:
-            count += 1
-        walk(node.left, path + [node.val])
-        walk(node.right, path + [node.val])
-
-    walk(root, [])
-    return count
-'''
-time_why = ["Each node is visited once, carrying the largest value above it.", "Each visit is one comparison and one max: O(1).", "So O(n)."]
-space_why = ["The call stack holds one frame per level: O(h)."]
-
-[[problem]]
 id = "digit-paths"
 title = "Numbers along the paths"
 level = "Medium"
+leetcode = "sum-root-to-leaf-numbers"
 pattern = "Build the number on the way down"
 lesson = "tree"
 story = "Every node holds a digit 0–9. Each root-to-leaf path spells a number (1 → 2 → 3 spells 123). Return the sum of all those numbers."

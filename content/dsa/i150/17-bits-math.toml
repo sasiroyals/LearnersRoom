@@ -5,6 +5,7 @@ topic = "bits-math"
 id = "the-loner"
 title = "The loner"
 level = "Easy"
+leetcode = "single-number"
 pattern = "XOR cancels pairs"
 lesson = "has-dup"
 story = "Every value in the list appears exactly twice, except one that appears once. Return that one, using O(1) extra space."
@@ -56,114 +57,374 @@ time_why = ["One pass over the n numbers.", "Each is one XOR: O(1).", "So O(n)."
 space_why = ["One number, acc: O(1)."]
 
 [[problem]]
-id = "count-the-ones"
-title = "Count the ones"
+id = "ones-in-binary"
+title = "How many 1 bits?"
 level = "Easy"
-pattern = "DP on bits: i >> 1"
-story = "For every number i from 0 to n, count the 1 bits in its binary form. Return the counts as a list of length n + 1."
-why = "0 → 0, 1 → 1, 10 → 1, 11 → 2, 100 → 1, 101 → 2, 110 → 2."
-rules = ["0 ≤ n ≤ 10⁵"]
-sig = "int[] countTheOnes(int n)"
+leetcode = "number-of-1-bits"
+pattern = "Clear the lowest 1 bit"
+lesson = "count-bits"
+story = "Return how many 1s there are when the whole number n is written in binary."
+why = "44 is 101100 in binary, which has three 1s."
+rules = ["0 ≤ n ≤ 2³¹ − 1"]
+sig = "int onesInBinary(int n)"
+size = "32"
 tests = [
-  '[6] -> [0, 1, 1, 2, 1, 2, 2]',
-  '[0] -> [0]',
-  '[3] -> [0, 1, 1, 2]',
-  '[8] -> [0, 1, 1, 2, 1, 2, 2, 3, 1]',
-  '[16] -> [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1]',
+  '[44] -> 3',
+  '[0] -> 0',
+  '[1] -> 1',
+  '[2147483647] -> 31',
+  '[1024] -> 1',
+  '[255] -> 8',
 ]
-hints = ["Counting bits one number at a time costs O(log n) each.", "i >> 1 is i without its last bit, and it is smaller than i.", "ones[i] = ones[i >> 1] + (i & 1)."]
-natural = "Count the bits of each number separately: O(n log n)."
-idea = "Every number's count is a smaller number's count plus its last bit, so the table fills in one pass."
-steps = ["ones = [0] * (n + 1).", "For i in 1..n: ones[i] = ones[i >> 1] + (i & 1).", "Return ones."]
-time = "O(n)"
-space = "O(n) for the answer"
-mistakes = ["Returning n counts instead of n + 1", "Using bin(i).count in a loop (fine, but O(n log n))"]
+hints = ["Checking the last bit and shifting right takes one step per bit.", "n & (n − 1) clears the lowest 1 bit of n.", "Count how many times you can do that before n becomes 0."]
+natural = "Check all 32 bits one by one with n >> i & 1."
+idea = "Brian Kernighan's trick: n & (n − 1) removes exactly one 1 bit, so the loop runs once per 1 bit, not once per bit."
+steps = ["count = 0.", "While n: n &= n − 1; count += 1.", "Return count."]
+time = "O(number of 1 bits)"
+space = "O(1)"
+mistakes = ["Looping for ever on negative numbers with an arithmetic shift (not a problem here, since n ≥ 0)", "Using n & 1 but forgetting to shift"]
 py = '''
-def count_the_ones(n):
-    ones = [0] * (n + 1)
-    for i in range(1, n + 1):
-        ones[i] = ones[i >> 1] + (i & 1)
-    return ones
+def ones_in_binary(n):
+    count = 0
+    while n:
+        n &= n - 1
+        count += 1
+    return count
 '''
 java = '''
-    public int[] countTheOnes(int n) {
-        int[] ones = new int[n + 1];
-        for (int i = 1; i <= n; i++) ones[i] = ones[i >> 1] + (i & 1);
-        return ones;
+    public int onesInBinary(int n) {
+        int count = 0;
+        while (n != 0) { n &= n - 1; count++; }
+        return count;
     }
 '''
 
 [problem.help]
-brute_time = "O(n log n)"
-limit = "Counting the bits of each number on its own takes about log₂ i steps for number i. Every number's count is already known from i >> 1, which has the same bits but the last one."
+brute_time = "O(32)"
+limit = "Testing every one of the 32 bit positions spends a step on every 0 bit too. Clearing the lowest 1 bit each time skips the zeros, so 1024 takes one step instead of 32."
 brute = '''
-def count_the_ones(n):
-    out = []
-    for i in range(n + 1):
-        x, c = i, 0
-        while x:
-            c += x & 1
-            x >>= 1
-        out.append(c)
-    return out
+def ones_in_binary(n):
+    count = 0
+    for i in range(32):
+        if n >> i & 1:
+            count += 1
+    return count
 '''
-time_why = ["The loop runs n times.", "Each step reads one earlier answer and adds one bit: O(1).", "So O(n)."]
-space_why = ["The ones list is the answer, n + 1 numbers; nothing else is kept."]
+time_why = ["Each round clears one 1 bit.", "So the loop runs once per 1 bit: at most 31 times here.", "O(number of 1 bits)."]
+space_why = ["count and n: O(1)."]
 
 [[problem]]
-id = "missing-ticket"
-title = "The missing ticket"
+id = "mirror-the-bits"
+title = "Mirror the 32 bits"
 level = "Easy"
-pattern = "Expected sum (or XOR)"
-story = "Tickets 0 to n were printed, all different, and one is missing. Given the n tickets that are left, in any order, return the missing number."
-why = "0, 1, 2 and 4 are here; 3 is missing."
-rules = ["1 ≤ n ≤ 10⁴"]
-sig = "int missingTicket(int[] tickets)"
+leetcode = "reverse-bits"
+pattern = "Shift out, shift in"
+lesson = "bit-shift"
+story = "n is a whole number from 0 to 2³² − 1, written with exactly 32 bits (leading zeros included). Reverse the order of those 32 bits and return the number they make."
+why = "6 is 000…0110 in 32 bits. Reversed it is 0110 000…0, which is 2²⁹ + 2³⁰ = 1610612736."
+rules = ["0 ≤ n ≤ 2³² − 1"]
+sig = "long mirrorBits(long n)"
+size = "32"
 tests = [
-  '[[4, 2, 0, 1]] -> 3',
-  '[[1, 2]] -> 0',
-  '[[1]] -> 0',
-  '[[5, 7, 0, 3, 1, 6, 2]] -> 4',
-  '[[0]] -> 1',
+  '[6] -> 1610612736',
+  '[0] -> 0',
+  '[1] -> 2147483648',
+  '[4294967295] -> 4294967295',
+  '[2147483648] -> 1',
+  '[305419896] -> 510274632',
 ]
-hints = ["Sorting works in O(n log n).", "You know what 0 + 1 + … + n should add up to.", "The missing number is that total minus the sum you have."]
-natural = "Sort and look for the first gap: O(n log n)."
-idea = "The full set has sum n(n + 1)/2; the gap between that and the actual sum is the missing ticket."
-steps = ["n = len(tickets).", "Return n * (n + 1) // 2 − sum(tickets)."]
-time = "O(n)"
+hints = ["Take bits off the right end of n one at a time: n & 1, then shift n right.", "Put each one on the right end of the answer, after shifting the answer left.", "Do this exactly 32 times, even when n becomes 0, so the leading zeros end up at the back."]
+natural = "Write n as a 32-character binary string, reverse the string and read it back as a number."
+idea = "32 rounds: answer = (answer << 1) | (n & 1); n >>= 1. The last bit of n becomes the first bit of the answer."
+steps = ["out = 0.", "Repeat 32 times: out = (out << 1) | (n & 1); n >>= 1.", "Return out."]
+time = "O(32) = O(1)"
 space = "O(1)"
-mistakes = ["Forgetting that n itself can be missing", "Using n − 1 for the top ticket"]
+mistakes = ["Stopping when n reaches 0, which drops the leading zeros", "Using a signed 32-bit int in Java, where the top bit makes the number negative"]
 py = '''
-def missing_ticket(tickets):
-    n = len(tickets)
-    return n * (n + 1) // 2 - sum(tickets)
+def mirror_bits(n):
+    out = 0
+    for _ in range(32):
+        out = (out << 1) | (n & 1)
+        n >>= 1
+    return out
 '''
 java = '''
-    public int missingTicket(int[] tickets) {
-        int n = tickets.length, sum = 0;
-        for (int t : tickets) sum += t;
-        return n * (n + 1) / 2 - sum;
+    public long mirrorBits(long n) {
+        long out = 0;
+        for (int i = 0; i < 32; i++) { out = (out << 1) | (n & 1); n >>= 1; }
+        return out;
+    }
+'''
+
+[problem.help]
+brute_time = "O(32), with a string of 32 characters"
+limit = "Turning the number into text and back works, but builds and reverses a 32-character string. Shifting bits directly does the same with two numbers."
+brute = '''
+def mirror_bits(n):
+    bits = ""
+    for i in range(32):
+        bits = bits + str(n >> (31 - i) & 1)
+    out = 0
+    for ch in reversed(bits):
+        out = out * 2 + int(ch)
+    return out
+'''
+time_why = ["The loop always runs 32 times.", "Each round is two shifts, an AND and an OR.", "So a fixed 32 steps: O(1)."]
+space_why = ["out and n: O(1)."]
+
+[[problem]]
+id = "the-one-not-in-three"
+title = "The one that is not in a three"
+level = "Medium"
+leetcode = "single-number-ii"
+pattern = "Count each bit modulo 3"
+lesson = "bitmask"
+story = "In nums, the numbers come in threes, except a single number that shows up once. Return that number, in O(n) time and O(1) extra memory."
+why = "7 appears three times and 2 appears three times; −4 appears once."
+rules = ["1 ≤ n ≤ 3 × 10⁴", "−2³¹ ≤ nums[i] ≤ 2³¹ − 1"]
+sig = "int notInThree(int[] nums)"
+tests = [
+  '[[7, 2, 7, -4, 2, 2, 7]] -> -4',
+  '[[9]] -> 9',
+  '[[5, 5, 5, 0]] -> 0',
+  '[[-1, -1, -1, 6]] -> 6',
+  '[[3, 8, 3, 8, 3, 8, -2147483648]] -> -2147483648',
+  '[[2147483647, 1, 1, 1]] -> 2147483647',
+]
+hints = ["XOR of everything works when the others appear twice, but not three times.", "Look at one bit position: the numbers that appear three times add a multiple of 3 to the count of 1s there.", "So count the 1s at each of the 32 positions modulo 3. What is left is the bits of the single number. Mind the sign bit."]
+natural = "Count every number in a dictionary and return the one with count 1: O(n) memory."
+idea = "For each of the 32 bit positions, add up that bit over all numbers and take the result modulo 3; the remainders spell out the single number in two's complement."
+steps = ["out = 0.", "For bit in 0 … 31: total = sum(x >> bit & 1 for x in nums); if total % 3, set that bit of out.", "If bit 31 is set, out −= 2³² to make it negative (Python ints have no fixed width)."]
+time = "O(32 · n)"
+space = "O(1)"
+mistakes = ["Forgetting the sign: in Python the result needs out − 2³² when bit 31 is set", "Using XOR, which only cancels pairs"]
+py = '''
+def not_in_three(nums):
+    out = 0
+    for bit in range(32):
+        total = 0
+        for x in nums:
+            total += (x >> bit) & 1
+        if total % 3:
+            out |= 1 << bit
+    if out >= 1 << 31:
+        out -= 1 << 32
+    return out
+'''
+java = '''
+    public int notInThree(int[] nums) {
+        int out = 0;
+        for (int bit = 0; bit < 32; bit++) {
+            int total = 0;
+            for (int x : nums) total += (x >> bit) & 1;
+            if (total % 3 != 0) out |= 1 << bit;
+        }
+        return out;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Counting how often each number appears by scanning the whole list again costs n reads per number. Counting 1s per bit position needs 32 passes and no table of numbers."
+brute = '''
+def not_in_three(nums):
+    for x in nums:
+        count = 0
+        for y in nums:
+            if y == x:
+                count += 1
+        if count == 1:
+            return x
+'''
+time_why = ["32 bit positions, and for each a pass over the n numbers.", "Each step is a shift and an AND.", "So O(32 · n) = O(n)."]
+space_why = ["out, bit and total: O(1)."]
+
+[[problem]]
+id = "and-of-a-range"
+title = "AND every number in a range"
+level = "Medium"
+leetcode = "bitwise-and-of-numbers-range"
+pattern = "Common binary prefix"
+lesson = "bit-and"
+story = "Return the bitwise AND of every whole number from lo to hi, both included."
+why = "12 is 1100, 13 is 1101, 14 is 1110 and 15 is 1111. Only the two leading 1s are in all of them: 1100 = 12."
+rules = ["0 ≤ lo ≤ hi ≤ 2³¹ − 1"]
+sig = "int rangeAnd(int lo, int hi)"
+size = "32"
+tests = [
+  '[12, 15] -> 12',
+  '[0, 1] -> 0',
+  '[7, 7] -> 7',
+  '[2, 2147483647] -> 0',
+  '[16, 17] -> 16',
+  '[100, 200] -> 0',
+]
+hints = ["Any bit that changes between two neighbouring numbers in the range becomes 0 in the AND.", "Counting from lo to hi changes every bit below the highest bit where lo and hi differ.", "So the answer is the common binary prefix of lo and hi, followed by zeros. Shift both right until they are equal, then shift back."]
+natural = "AND all the numbers from lo to hi one by one: up to 2³¹ steps."
+idea = "The AND keeps only the bits lo and hi share at the top; every lower bit flips somewhere in the range. Strip bits until lo == hi, then shift back."
+steps = ["shift = 0.", "While lo != hi: lo >>= 1; hi >>= 1; shift += 1.", "Return lo << shift."]
+time = "O(32) = O(1)"
+space = "O(1)"
+mistakes = ["Looping over the whole range, which can take billions of steps", "Overflowing when computing hi + 1 in a loop over the range"]
+py = '''
+def range_and(lo, hi):
+    shift = 0
+    while lo != hi:
+        lo >>= 1
+        hi >>= 1
+        shift += 1
+    return lo << shift
+'''
+java = '''
+    public int rangeAnd(int lo, int hi) {
+        int shift = 0;
+        while (lo != hi) { lo >>= 1; hi >>= 1; shift++; }
+        return lo << shift;
+    }
+'''
+
+[problem.help]
+brute_time = "O(hi − lo)"
+limit = "ANDing every number in the range takes one step per number, which is over two billion for [1, 2³¹ − 1]. The common prefix needs at most 31 shifts."
+brute = '''
+def range_and(lo, hi):
+    out = lo
+    for x in range(lo + 1, hi + 1):
+        out &= x
+        if out == 0:
+            break
+    return out
+'''
+time_why = ["Each round drops one bit from both numbers.", "They are at most 31 bits long, so at most 31 rounds.", "O(1)."]
+space_why = ["lo, hi and shift: O(1)."]
+
+[[problem]]
+id = "number-palindrome"
+title = "Does the number read the same backwards?"
+level = "Easy"
+leetcode = "palindrome-number"
+pattern = "Reverse half the digits"
+lesson = "mod-arith"
+story = "Return true if the whole number x reads the same from left to right as from right to left, without turning it into a string."
+why = "4884 reversed is 4884. Reversing only the last two digits gives 48, which equals the first half, 48."
+rules = ["−2³¹ ≤ x ≤ 2³¹ − 1"]
+sig = "boolean readsSameBackwards(int x)"
+tests = [
+  '[4884] -> true',
+  '[-77] -> false',
+  '[0] -> true',
+  '[50] -> false',
+  '[12321] -> true',
+  '[1000021] -> false',
+  '[2147447412] -> true',
+]
+hints = ["Negative numbers start with '-', so they never qualify. Numbers ending in 0 (except 0 itself) cannot either.", "Build the reverse of the number's back half with % 10 and // 10.", "Stop when the reversed half is at least as big as what is left. For an odd count of digits, drop the middle digit with // 10 before comparing."]
+natural = "Reverse the whole number digit by digit and compare: fine, but reversing all of it can overflow a 32-bit int in Java."
+idea = "Reverse only the back half of the digits. When the reversed part catches up with the remaining front, the two halves can be compared, with no overflow."
+steps = ["If x < 0, or x % 10 == 0 and x != 0: return False.", "back = 0; while x > back: back = back · 10 + x % 10; x //= 10.", "Return x == back or x == back // 10."]
+time = "O(log₁₀ x)"
+space = "O(1)"
+mistakes = ["Calling numbers ending in 0 palindromes", "Overflow when reversing the whole number in Java"]
+py = '''
+def reads_same_backwards(x):
+    if x < 0 or (x % 10 == 0 and x != 0):
+        return False
+    back = 0
+    while x > back:
+        back = back * 10 + x % 10
+        x //= 10
+    return x == back or x == back // 10
+'''
+java = '''
+    public boolean readsSameBackwards(int x) {
+        if (x < 0 || (x % 10 == 0 && x != 0)) return false;
+        int back = 0;
+        while (x > back) { back = back * 10 + x % 10; x /= 10; }
+        return x == back || x == back / 10;
+    }
+'''
+
+[problem.help]
+brute_time = "O(d) time and O(d) extra memory for d digits"
+limit = "Copying all the digits into a list and comparing its two ends works, but stores every digit. Reversing only the back half of the number needs two numbers and stops half way."
+brute = '''
+def reads_same_backwards(x):
+    if x < 0:
+        return False
+    digits = []
+    while x:
+        digits.append(x % 10)
+        x //= 10
+    for i in range(len(digits) // 2):
+        if digits[i] != digits[len(digits) - 1 - i]:
+            return False
+    return True
+'''
+time_why = ["Each round moves one digit from x to back.", "The loop stops half way through the d digits.", "So O(d) = O(log₁₀ x)."]
+space_why = ["x and back: O(1)."]
+
+[[problem]]
+id = "zeros-at-the-end"
+title = "Zeros at the end of n!"
+level = "Medium"
+leetcode = "factorial-trailing-zeroes"
+pattern = "Count factors of 5"
+lesson = "factorial"
+story = "n! is 1 × 2 × … × n. Return how many zeros it ends with, in O(log n) time."
+why = "12! = 479001600 ends in two zeros. 5 and 10 each bring one factor of 5, and there are plenty of 2s to pair with them."
+rules = ["0 ≤ n ≤ 10⁴"]
+sig = "int factorialZeros(int n)"
+tests = [
+  '[12] -> 2',
+  '[24] -> 4',
+  '[4] -> 0',
+  '[25] -> 6',
+  '[99] -> 22',
+  '[10000] -> 2499',
+]
+hints = ["A trailing zero comes from a factor 10 = 2 × 5.", "There are always more 2s than 5s among 1 … n, so count the 5s.", "Multiples of 5 give one 5 each, multiples of 25 one more, multiples of 125 one more, and so on: add n // 5 + n // 25 + …."]
+natural = "Work out n! exactly and count its trailing zeros: the number gets enormous (10000! has over 35000 digits)."
+idea = "Count factors of 5 in n!: n // 5 numbers give at least one, n // 25 give a second, n // 125 a third, …. Sum until the power of 5 exceeds n."
+steps = ["count = 0.", "While n: n //= 5; count += n.", "Return count."]
+time = "O(log₅ n)"
+space = "O(1)"
+mistakes = ["Counting only n // 5 and missing extra 5s from 25, 125, …", "Computing n! directly"]
+py = '''
+def factorial_zeros(n):
+    count = 0
+    while n:
+        n //= 5
+        count += n
+    return count
+'''
+java = '''
+    public int factorialZeros(int n) {
+        int count = 0;
+        while (n > 0) { n /= 5; count += n; }
+        return count;
     }
 '''
 
 [problem.help]
 brute_time = "O(n log n)"
-limit = "Sorting finds the gap, but costs n log n. The tickets 0..n should add up to n(n + 1)/2, and the difference from the real sum is the missing one."
+limit = "Counting the factors of 5 in each of 1 … n one number at a time takes a step per number. Dividing n by 5 repeatedly counts all of them in a few steps."
 brute = '''
-def missing_ticket(tickets):
-    ordered = sorted(tickets)
-    for i in range(len(ordered)):
-        if ordered[i] != i:
-            return i
-    return len(ordered)
+def factorial_zeros(n):
+    count = 0
+    for k in range(1, n + 1):
+        while k % 5 == 0:
+            count += 1
+            k //= 5
+    return count
 '''
-time_why = ["sum reads the n tickets once.", "The formula n(n + 1)/2 is one multiplication: O(1).", "So O(n)."]
-space_why = ["No list is built: O(1)."]
+time_why = ["n is divided by 5 each round.", "So the loop runs about log₅ n times.", "O(log n)."]
+space_why = ["count and n: O(1)."]
 
 [[problem]]
 id = "quick-power"
 title = "Quick power"
 level = "Medium"
+leetcode = "powx-n"
 pattern = "Fast exponentiation by squaring"
 lesson = "binary-search"
 story = "Compute x raised to the power n, where n may be negative or very large, in O(log |n|) multiplications."
@@ -227,3 +488,91 @@ def quick_power(x, n):
 '''
 time_why = ["Each step shifts n right by one bit.", "|n| has about log₂ |n| bits, so that many steps.", "Each step is at most two multiplications: O(log |n|)."]
 space_why = ["result, x and n: O(1)."]
+
+[[problem]]
+id = "most-on-one-line"
+title = "The most points on one straight line"
+level = "Hard"
+leetcode = "max-points-on-a-line"
+pattern = "Slopes from each anchor"
+lesson = "gcd-lcm"
+story = "Given distinct points on a plane, return the largest number of them that lie on one straight line."
+why = "(0, 0), (1, 1), (2, 2) and (4, 4) all lie on the line y = x, so 4 points; (1, 3) and (3, 0) are off it."
+rules = ["1 ≤ points ≤ 300", "−10⁴ ≤ x, y ≤ 10⁴", "All points are distinct"]
+sig = "int mostOnOneLine(int[][] points)"
+tests = [
+  '[[[0, 0], [1, 1], [1, 3], [2, 2], [3, 0], [4, 4]]] -> 4',
+  '[[[5, 5]]] -> 1',
+  '[[[0, 0], [0, 7]]] -> 2',
+  '[[[1, 2], [2, 4], [3, 6], [4, 9], [2, 2], [3, 2]]] -> 3',
+  '[[[0, 0], [2, 1], [4, 2], [6, 3], [1, 5], [1, -5], [1, 0]]] -> 4',
+  '[[[-3, -3], [0, 0], [3, 3], [3, -3], [-3, 3]]] -> 3',
+]
+hints = ["Fix one point as an anchor. Two other points are on the same line through it exactly when their slopes from it are equal.", "Floats are risky for slopes. Store the direction (dx, dy) divided by gcd(dx, dy), with a fixed sign.", "For each anchor, count points per direction in a dictionary; the best count + 1 is the best line through the anchor."]
+natural = "Try every pair of points as a line and count the points on it: O(n³)."
+idea = "For each anchor, group the later points by their reduced direction from it. Equal directions mean the same line; the biggest group plus the anchor is a candidate."
+steps = ["best = 1.", "For each i: counts = {}; for each j > i: dx, dy = reduced by g = gcd(|dx|, |dy|), with dx > 0 or (dx == 0 and dy > 0).", "counts[(dx, dy)] += 1; best = max(best, counts[(dx, dy)] + 1)."]
+time = "O(n² log C)"
+space = "O(n)"
+mistakes = ["Using float slopes, which can compare two equal slopes as different", "Not fixing the sign, so (1, −2) and (−1, 2) look different", "Dividing by zero for vertical lines"]
+py = '''
+from math import gcd
+
+
+def most_on_one_line(points):
+    best = 1
+    for i in range(len(points)):
+        counts = {}
+        for j in range(i + 1, len(points)):
+            dx = points[j][0] - points[i][0]
+            dy = points[j][1] - points[i][1]
+            g = gcd(dx, dy)
+            dx, dy = dx // g, dy // g
+            if dx < 0 or (dx == 0 and dy < 0):
+                dx, dy = -dx, -dy
+            counts[(dx, dy)] = counts.get((dx, dy), 0) + 1
+            best = max(best, counts[(dx, dy)] + 1)
+    return best
+'''
+java = '''
+    private int gcd(int a, int b) { return b == 0 ? Math.abs(a) : gcd(b, a % b); }
+
+    public int mostOnOneLine(int[][] points) {
+        int best = 1;
+        for (int i = 0; i < points.length; i++) {
+            Map<Long, Integer> counts = new HashMap<>();
+            for (int j = i + 1; j < points.length; j++) {
+                int dx = points[j][0] - points[i][0], dy = points[j][1] - points[i][1], g = gcd(dx, dy);
+                dx /= g; dy /= g;
+                if (dx < 0 || (dx == 0 && dy < 0)) { dx = -dx; dy = -dy; }
+                long key = (long) dx * 100000L + dy;
+                int c = counts.merge(key, 1, Integer::sum);
+                best = Math.max(best, c + 1);
+            }
+        }
+        return best;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n³)"
+limit = "Taking every pair of points as a line and testing every point against it is n² lines times n points. Grouping by direction from each anchor finds every line through the anchor in one pass."
+brute = '''
+def most_on_one_line(points):
+    n = len(points)
+    if n < 3:
+        return n
+    best = 2
+    for i in range(n):
+        for j in range(i + 1, n):
+            x1, y1 = points[i]
+            x2, y2 = points[j]
+            count = 0
+            for x, y in points:
+                if (x2 - x1) * (y - y1) == (y2 - y1) * (x - x1):
+                    count += 1
+            best = max(best, count)
+    return best
+'''
+time_why = ["For each of the n anchors, the later points are looked at once: about n² / 2 pairs.", "Each pair needs a gcd, O(log C) for coordinates up to C, and a dictionary update.", "So O(n² log C)."]
+space_why = ["The dictionary for one anchor has at most n entries: O(n)."]

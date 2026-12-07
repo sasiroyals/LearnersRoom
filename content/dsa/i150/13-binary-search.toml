@@ -5,6 +5,7 @@ topic = "binary-search"
 id = "where-it-goes"
 title = "Where it goes"
 level = "Easy"
+leetcode = "search-insert-position"
 pattern = "Lower bound"
 lesson = "bounds"
 sim = "lower-bound"
@@ -63,9 +64,142 @@ time_why = ["Each step halves the range lo..hi.", "Starting from n, the range is
 space_why = ["lo, hi and mid: O(1)."]
 
 [[problem]]
+id = "search-sorted-grid"
+title = "Search a grid sorted row after row"
+level = "Medium"
+leetcode = "search-a-2d-matrix"
+pattern = "Binary search on a flattened grid"
+lesson = "matrix-search"
+story = "Each row of the grid is sorted from small to large, and the first number of each row is bigger than the last number of the row above. Say whether target is somewhere in the grid. Aim for time that grows with the logarithm of the number of cells."
+why = "Read row after row, the grid is one sorted list: 2, 4, 7, 10, 13, 15, 21, 30, 33. 15 is in it."
+rules = ["1 ≤ m, n ≤ 100", "−10⁴ ≤ values, target ≤ 10⁴"]
+sig = "boolean inSortedGrid(int[][] grid, int target)"
+tests = [
+  '[[[2, 4, 7], [10, 13, 15], [21, 30, 33]], 15] -> true',
+  '[[[2, 4, 7], [10, 13, 15], [21, 30, 33]], 8] -> false',
+  '[[[5]], 5] -> true',
+  '[[[1, 3, 5, 7, 9]], 0] -> false',
+  '[[[-6], [-2], [4], [11]], 11] -> true',
+  '[[[1, 2], [3, 4]], 5] -> false',
+]
+hints = ["Reading the rows one after another gives one sorted list of m · n numbers.", "You do not need to build that list: position k is grid[k // n][k % n].", "Binary search over positions 0 … m · n − 1."]
+natural = "Check every cell: O(m · n). Or binary search the row first and then within it, which also works."
+idea = "Treat the grid as a sorted list of length m · n and binary search it, turning each middle position into a row and a column."
+steps = ["lo = 0, hi = m · n − 1.", "mid = (lo + hi) // 2; v = grid[mid // n][mid % n].", "If v == target return True; if v < target lo = mid + 1 else hi = mid − 1. Return False when lo > hi."]
+time = "O(log(m · n))"
+space = "O(1)"
+mistakes = ["Dividing by the number of rows instead of the number of columns", "Looping with lo < hi and missing a last single cell"]
+py = '''
+def in_sorted_grid(grid, target):
+    m, n = len(grid), len(grid[0])
+    lo, hi = 0, m * n - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        v = grid[mid // n][mid % n]
+        if v == target:
+            return True
+        if v < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return False
+'''
+java = '''
+    public boolean inSortedGrid(int[][] grid, int target) {
+        int m = grid.length, n = grid[0].length, lo = 0, hi = m * n - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) / 2, v = grid[mid / n][mid % n];
+            if (v == target) return true;
+            if (v < target) lo = mid + 1; else hi = mid - 1;
+        }
+        return false;
+    }
+'''
+
+[problem.help]
+brute_time = "O(m · n)"
+limit = "Reading every cell ignores the order of the grid. Halving the range of positions each step needs only about log₂(m · n) reads."
+brute = '''
+def in_sorted_grid(grid, target):
+    for row in grid:
+        for v in row:
+            if v == target:
+                return True
+    return False
+'''
+time_why = ["Each step halves the range of positions, which starts at m · n.", "So there are about log₂(m · n) steps of constant work.", "O(log(m · n))."]
+space_why = ["lo, hi and mid: O(1)."]
+
+[[problem]]
+id = "find-a-peak"
+title = "Find a peak"
+level = "Medium"
+leetcode = "find-peak-element"
+pattern = "Binary search on a slope"
+lesson = "peak-search"
+cmp = "pick"
+story = "A peak is a number bigger than both its neighbours. Imagine −infinity just outside both ends of the list, and no two neighbours equal. Return the index of any peak, in O(log n) time."
+why = "Index 3 holds 9, bigger than 4 and 6. Index 6 (8, at the end) is a peak too; either answer is accepted."
+rules = ["1 ≤ n ≤ 1000", "nums[i] ≠ nums[i + 1]", "−2³¹ ≤ nums[i] ≤ 2³¹ − 1"]
+sig = "int findPeak(int[] nums)"
+tests = [
+  '[[2, 3, 4, 9, 6, 5, 8]] -> {"any": [3, 6]}',
+  '[[7]] -> 0',
+  '[[5, 1]] -> 0',
+  '[[1, 5]] -> 1',
+  '[[1, 2, 3, 4, 5]] -> 4',
+  '[[9, 2, 6, 1, 7, 0, 3]] -> {"any": [0, 2, 4, 6]}',
+  '[[3, 1, 2]] -> {"any": [0, 2]}',
+]
+hints = ["If nums[mid] < nums[mid + 1], you are on an upward slope.", "Going right from there, the numbers must turn down somewhere, or reach the end, which counts as a drop. Either way there is a peak on the right.", "So keep the half that the slope points to: lo = mid + 1 when rising, else hi = mid."]
+natural = "Check every index against its neighbours: O(n)."
+idea = "Binary search on the slope: compare mid with mid + 1 and move towards the higher side, where a peak is guaranteed. When lo meets hi, it is a peak."
+steps = ["lo = 0, hi = n − 1.", "While lo < hi: mid = (lo + hi) // 2; if nums[mid] < nums[mid + 1]: lo = mid + 1 else hi = mid.", "Return lo."]
+time = "O(log n)"
+space = "O(1)"
+mistakes = ["Comparing with mid − 1 and stepping out of the list", "Using lo <= hi with hi = mid, which can loop for ever"]
+py = '''
+def find_peak(nums):
+    lo, hi = 0, len(nums) - 1
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if nums[mid] < nums[mid + 1]:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+'''
+java = '''
+    public int findPeak(int[] nums) {
+        int lo = 0, hi = nums.length - 1;
+        while (lo < hi) {
+            int mid = (lo + hi) / 2;
+            if (nums[mid] < nums[mid + 1]) lo = mid + 1; else hi = mid;
+        }
+        return lo;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n)"
+limit = "Checking each index against its neighbours can read the whole list. Following the slope halves the part that must still hold a peak at every step."
+brute = '''
+def find_peak(nums):
+    n = len(nums)
+    for i in range(n):
+        left = nums[i - 1] if i > 0 else float("-inf")
+        right = nums[i + 1] if i + 1 < n else float("-inf")
+        if nums[i] > left and nums[i] > right:
+            return i
+'''
+time_why = ["Each step halves the range lo … hi, which starts with n indexes.", "So about log₂ n steps of constant work.", "O(log n)."]
+space_why = ["lo, hi and mid: O(1)."]
+
+[[problem]]
 id = "first-and-last"
 title = "First and last copy"
 level = "Medium"
+leetcode = "find-first-and-last-position-of-element-in-sorted-array"
 pattern = "Lower and upper bound"
 lesson = "bounds"
 sim = "upper-bound"
@@ -142,6 +276,7 @@ space_why = ["lo, hi and mid: O(1)."]
 id = "turned-list-search"
 title = "Search a turned list"
 level = "Medium"
+leetcode = "search-in-rotated-sorted-array"
 pattern = "Binary search: find the sorted half"
 lesson = "binary-search"
 story = "A sorted list of distinct numbers was turned (rotated) at an unknown point, like [15, 18, 22, 3, 6, 9, 11]. Return the index of the target or −1, in O(log n) time."
@@ -216,6 +351,7 @@ space_why = ["lo, hi and mid: O(1)."]
 id = "turned-list-minimum"
 title = "The smallest in a turned list"
 level = "Medium"
+leetcode = "find-minimum-in-rotated-sorted-array"
 pattern = "Binary search against the right end"
 lesson = "binary-search"
 story = "A sorted list of distinct numbers was turned at an unknown point. Return its smallest value in O(log n) time."
@@ -277,6 +413,7 @@ space_why = ["lo, hi and mid: O(1)."]
 id = "whole-square-root"
 title = "The whole square root"
 level = "Easy"
+leetcode = "sqrtx"
 pattern = "Binary search on the answer"
 lesson = "binary-search"
 story = "Return the biggest whole number r with r × r ≤ x, without using a built-in power or square-root function."
@@ -335,138 +472,10 @@ time_why = ["The range lo..hi starts at 0..x.", "Each step halves it, so about l
 space_why = ["lo, hi and mid: O(1)."]
 
 [[problem]]
-id = "mountain-top"
-title = "The top of the mountain"
-level = "Medium"
-pattern = "Binary search on the slope"
-lesson = "binary-search"
-story = "The heights strictly rise and then strictly fall (at least one step each way). Return the index of the highest point in O(log n) time."
-why = "Heights rise to 9 at index 2, then fall."
-rules = ["3 ≤ len(heights) ≤ 10⁵", "Strictly up, then strictly down"]
-sig = "int mountainTop(int[] heights)"
-tests = [
-  '[[2, 6, 9, 7, 3]] -> 2',
-  '[[1, 12, 8, 4]] -> 1',
-  '[[4, 6, 5]] -> 1',
-  '[[1, 2, 3, 4, 5, 6, 0]] -> 5',
-  '[[9, 10, 8, 7, 6, 5, 4]] -> 1',
-]
-hints = ["Compare heights[mid] with heights[mid + 1].", "If the next one is higher, you are on the way up: the top is to the right.", "Otherwise you are at the top or on the way down: the top is at mid or to the left."]
-natural = "Scan for the largest value: O(n)."
-idea = "The slope at mid tells you which side of the top you are on, so half the range can be dropped."
-steps = ["lo, hi = 0, n − 1.", "While lo < hi: mid; if heights[mid] < heights[mid + 1]: lo = mid + 1 else hi = mid.", "Return lo."]
-time = "O(log n)"
-space = "O(1)"
-mistakes = ["Comparing with mid − 1 when mid can be 0", "Using lo ≤ hi with hi = mid (endless loop)"]
-py = '''
-def mountain_top(heights):
-    lo, hi = 0, len(heights) - 1
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if heights[mid] < heights[mid + 1]:
-            lo = mid + 1
-        else:
-            hi = mid
-    return lo
-'''
-java = '''
-    public int mountainTop(int[] heights) {
-        int lo = 0, hi = heights.length - 1;
-        while (lo < hi) {
-            int mid = (lo + hi) >>> 1;
-            if (heights[mid] < heights[mid + 1]) lo = mid + 1; else hi = mid;
-        }
-        return lo;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n)"
-limit = "Reading every height finds the peak, but the slope at any point already says which side the peak is on: rising means it is to the right."
-brute = '''
-def mountain_top(heights):
-    top = 0
-    for i in range(len(heights)):
-        if heights[i] > heights[top]:
-            top = i
-    return top
-'''
-time_why = ["Each step compares heights[mid] with heights[mid + 1] and keeps the side with the peak.", "The range halves each step.", "So O(log n)."]
-space_why = ["lo, hi and mid: O(1)."]
-
-[[problem]]
-id = "slowest-reading-speed"
-title = "The slowest reading speed"
-level = "Medium"
-pattern = "Binary search on the answer"
-lesson = "binary-search"
-story = "You have books with the given page counts and h hours. Each hour you read up to k pages of one book; if a book has fewer than k pages left you finish it and stop for that hour. Return the smallest whole k that lets you finish every book within h hours."
-why = "At 5 pages an hour: 1 + 2 + 1 + 3 = 7 hours. At 4 it takes 9."
-rules = ["1 ≤ len(pages) ≤ h ≤ 10⁹", "1 ≤ pages[i] ≤ 10⁹"]
-sig = "int slowestReadingSpeed(int[] pages, int h)"
-tests = [
-  '[[4, 9, 5, 12], 7] -> 5',
-  '[[25, 8, 19, 3, 14], 5] -> 25',
-  '[[25, 8, 19, 3, 14], 7] -> 14',
-  '[[1], 1] -> 1',
-  '[[1000000000], 2] -> 500000000',
-  '[[5, 5, 5], 15] -> 1',
-]
-hints = ["At speed k, a book of p pages takes ceil(p / k) hours.", "If speed k works, every faster speed works too: the answer can be binary searched.", "Search k between 1 and the largest book."]
-natural = "Try k = 1, 2, 3, … until it works: up to 10⁹ tries, each O(n)."
-idea = "Binary search the smallest speed for which the total hours fit in h. Each check is one pass over the books."
-steps = ["lo, hi = 1, max(pages).", "While lo < hi: mid; hours = sum of ceil(p / mid); if hours ≤ h: hi = mid else lo = mid + 1.", "Return lo."]
-time = "O(n log(max pages))"
-space = "O(1)"
-mistakes = ["Integer division rounding down instead of up", "Summing hours in 32-bit integers in Java"]
-py = '''
-def slowest_reading_speed(pages, h):
-    lo, hi = 1, max(pages)
-    while lo < hi:
-        mid = (lo + hi) // 2
-        hours = sum((p + mid - 1) // mid for p in pages)
-        if hours <= h:
-            hi = mid
-        else:
-            lo = mid + 1
-    return lo
-'''
-java = '''
-    public int slowestReadingSpeed(int[] pages, int h) {
-        int lo = 1, hi = 0;
-        for (int p : pages) hi = Math.max(hi, p);
-        while (lo < hi) {
-            int mid = lo + (hi - lo) / 2;
-            long hours = 0;
-            for (int p : pages) hours += (p + (long) mid - 1) / mid;
-            if (hours <= h) hi = mid; else lo = mid + 1;
-        }
-        return lo;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n · max pages)"
-limit = "Trying speeds 1, 2, 3, … until one fits can take up to max(pages) tries, 10⁹ at the limit, each adding up the hours for all n books. Test 5 needs 500 million tries, so the brute force is stopped there; halving the range of speeds needs about 30."
-slow = [4]
-brute = '''
-def slowest_reading_speed(pages, h):
-    k = 1
-    while True:
-        hours = 0
-        for p in pages:
-            hours += (p + k - 1) // k
-        if hours <= h:
-            return k
-        k += 1
-'''
-time_why = ["The speeds 1..max(pages) are searched by halving: about log₂(max pages) steps.", "Each step adds up the hours for all n books: O(n).", "So O(n log(max pages))."]
-space_why = ["lo, hi, mid and hours: O(1)."]
-
-[[problem]]
 id = "middle-of-two"
 title = "The middle of two sorted lists"
 level = "Hard"
+leetcode = "median-of-two-sorted-arrays"
 pattern = "Binary search on a partition"
 lesson = "binary-search"
 story = "Two lists are each sorted. Return the median of all their numbers together (the average of the two middle ones when the total count is even), in O(log(min(m, n))) time."

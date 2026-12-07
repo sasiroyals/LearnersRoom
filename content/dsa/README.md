@@ -143,12 +143,15 @@ are fixed in `tools/i150.py` (`TOPICS`) and add up to 150. Every problem has:
 - `id`, `title`, `level` (Easy, Medium or Hard), `pattern`, `story` (the statement), `why` (explains example 1),
   `rules`, `hints` (exactly three), `natural` (the first approach most people try), `idea`, `steps`, `time`,
   `space`, `mistakes`, and reference solutions `py` and `java`.
-- Either `sig` (a Java signature such as `int[] runningTotal(int[] sales)`; the Python name is its snake_case form)
+- `leetcode`: the slug of the public LeetCode problem that asks the same question (the page links to it as
+  "also on LeetCode"). The 150 slugs are all different.
+- Either `sig` (a Java signature such as `int bestTrade(int[] prices)`; the Python name is its snake_case form)
   or, for a design problem, `kind = "design"`, `cls` and `methods`.
 - `tests`: at least five lines like `'[args as JSON] -> expected JSON'`. Write a test without ` -> …` and
   `python tools/i150.py fill` adds the answer from the Python reference solution. It stops if a written answer
   disagrees with the solution.
-- Optional: `cmp` (`sorted`, `nested`, `outer` or `float`; exact is the default), `lesson` (a lesson id) and `sim`
+- Optional: `cmp` (`sorted`, `nested`, `outer`, `float`, or `pick`, where an expected value written
+  `{"any": [3, 7]}` accepts any one of those values; exact is the default), `lesson` (a lesson id) and `sim`
   (a simulation id) for the "I'm stuck" ladder.
 - Optional: `size`, what n means for the complexity panel when the longest list is not it, written in the
   parameter names, like `size = "amount * len(coins)"`.
@@ -173,7 +176,22 @@ counts the lines of both on every test. Every problem has a `[problem.help]` tab
   does not finish them, and passes every other test.
 
 `ListNode` and `TreeNode` values are JSON lists (trees in level order, with `null` for gaps). A `void` function
-changes its first argument, which is then compared.
+changes its first argument, which is then compared. The less common node kinds:
+
+- A list with a loop: `{"nodes": [3, 1, 4], "tail_to": 1}` (the last node points back at node 1; −1 for no loop).
+- `RandomNode` (`val`, `next`, `random`): `[[value, index random points to or null], ...]`.
+- `NextNode` (`val`, `left`, `right`, `next`): built from a level-order list; the answer is each level read by
+  following `next` from its leftmost node.
+- `GraphNode` (`val`, `neighbors`): adjacency lists, entry i holding the neighbours of node i + 1; the function gets
+  node 1. Answers sort each node's neighbours, so their order does not matter.
+- `QuadNode` (`val`, `is_leaf`, four children): the answer writes a leaf as 0 or 1 and an inner node as
+  `[top left, top right, bottom left, bottom right]`.
+
+A function that returns a `RandomNode` or `GraphNode` copy fails if the copy reuses a node of the input. The Java
+classes are in `tests/java/judge/`, and the starters name each class's fields.
+
+**Retired problems.** When a problem leaves the set, add its id to `I150_RETIRED` in `src/js/29-i150.js` with the
+problem that replaced it, and never reuse the id.
 
 **Originality.** Write examples, tests and wording of our own. Do not copy an example input, a statement or a
 storyline from LeetCode or any other site, even for a classic problem; a tiny edge case such as `[]` or `n = 1` is fine.

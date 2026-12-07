@@ -2,73 +2,77 @@
 topic = "linked-lists"
 
 [[problem]]
-id = "flip-the-chain"
-title = "Flip the chain"
+id = "loop-in-chain"
+title = "Does the chain loop back?"
 level = "Easy"
-pattern = "Three pointers"
-lesson = "linked-list"
-sim = "linked-list"
-story = "Reverse a singly linked list and return its new head."
-why = "6 → 2 → 9 → 4 → 1 becomes 1 → 4 → 9 → 2 → 6."
-rules = ["0 ≤ length ≤ 5000"]
-sig = "ListNode flipTheChain(ListNode head)"
+leetcode = "linked-list-cycle"
+pattern = "Slow and fast pointers"
+lesson = "cycle-detect"
+story = "Return true if following next from head ever comes back to a node already visited, and false if it reaches the end. Tests write the list as its values plus tail_to: the index of the node the last node points back to, or −1 when the last node points to None."
+why = "The last node, 2, points back to node 1 (the value 6), so walking the chain goes 9 → 6 → 4 → 2 → 6 → 4 → … for ever."
+rules = ["0 ≤ nodes ≤ 10⁴", "−10⁵ ≤ value ≤ 10⁵", "tail_to is −1, or the position of a node in the list", "Use O(1) extra memory"]
+sig = "boolean hasLoop(ListNode head)"
 tests = [
-  '[[6, 2, 9, 4, 1]] -> [1, 4, 9, 2, 6]',
-  '[[3, 8]] -> [8, 3]',
-  '[[]] -> []',
-  '[[7]] -> [7]',
-  '[[1, 1, 2]] -> [2, 1, 1]',
+  '[{"nodes": [9, 6, 4, 2], "tail_to": 1}] -> true',
+  '[{"nodes": [5, 5, 5], "tail_to": -1}] -> false',
+  '[{"nodes": [], "tail_to": -1}] -> false',
+  '[{"nodes": [8], "tail_to": 0}] -> true',
+  '[{"nodes": [3, 1, 4, 1, 5, 9], "tail_to": 5}] -> true',
+  '[{"nodes": [2, 7], "tail_to": -1}] -> false',
+  '[{"nodes": [0, 1, 2, 3, 4], "tail_to": 0}] -> true',
 ]
-hints = ["Walk the list once, turning each arrow around.", "Before you change cur.next, save it, or you lose the rest of the list.", "Keep prev (the reversed part) and cur (the rest)."]
-natural = "Copy the values into a list, reverse it, and build a new chain: O(n) extra memory."
-idea = "Turn each node's next pointer back toward the node before it, one node at a time."
-steps = ["prev = None, cur = head.", "While cur: nxt = cur.next; cur.next = prev; prev = cur; cur = nxt.", "Return prev."]
+hints = ["Values may repeat, so compare nodes, not values.", "A set of visited nodes works but needs O(n) memory.", "Send a slow pointer one step and a fast pointer two steps at a time. If there is a loop, the fast one catches the slow one inside it."]
+natural = "Remember every visited node in a set; a node seen twice means a loop. O(n) memory."
+idea = "Floyd's tortoise and hare: in a loop, the gap between the fast and the slow pointer shrinks by one each step, so they must meet. Without a loop, the fast pointer reaches None."
+steps = ["slow = fast = head.", "While fast and fast.next: slow = slow.next; fast = fast.next.next; if slow is fast return True.", "Return False."]
 time = "O(n)"
 space = "O(1)"
-mistakes = ["Losing the rest of the list by not saving next", "Returning head (now the last node)"]
+mistakes = ["Comparing values instead of nodes", "Checking fast.next.next without first checking fast.next"]
 py = '''
-def flip_the_chain(head):
-    prev, cur = None, head
-    while cur:
-        nxt = cur.next
-        cur.next = prev
-        prev, cur = cur, nxt
-    return prev
+def has_loop(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+        if slow is fast:
+            return True
+    return False
 '''
 java = '''
-    public ListNode flipTheChain(ListNode head) {
-        ListNode prev = null, cur = head;
-        while (cur != null) {
-            ListNode nxt = cur.next;
-            cur.next = prev;
-            prev = cur;
-            cur = nxt;
+    public boolean hasLoop(ListNode head) {
+        ListNode slow = head, fast = head;
+        while (fast != null && fast.next != null) {
+            slow = slow.next;
+            fast = fast.next.next;
+            if (slow == fast) return true;
         }
-        return prev;
+        return false;
     }
 '''
 
 [problem.help]
-brute_time = "O(n) time, O(n) memory"
-limit = "Copying the values into a list and building a new chain is linear too, but it allocates a second chain of n nodes. Turning each arrow around in place needs only three pointers."
+brute_time = "O(n²)"
+limit = "Checking each new node against every node visited before it costs up to n comparisons per node. The fast pointer finds a loop with no list of visited nodes at all."
 brute = '''
-def flip_the_chain(head):
-    values = []
-    while head:
-        values.append(head.val)
-        head = head.next
-    new_head = None
-    for v in values:
-        new_head = ListNode(v, new_head)
-    return new_head
+def has_loop(head):
+    visited = []
+    cur = head
+    while cur:
+        for old in visited:
+            if old is cur:
+                return True
+        visited.append(cur)
+        cur = cur.next
+    return False
 '''
-time_why = ["The loop visits each of the n nodes once.", "Each visit turns one arrow around: three assignments, O(1).", "So O(n)."]
-space_why = ["Only prev, cur and nxt: O(1). The nodes are reused, not copied."]
+time_why = ["Without a loop, fast reaches the end after n / 2 steps.", "With a loop, slow enters it within n steps, and then fast gains one node per step, so they meet within one more lap.", "So O(n)."]
+space_why = ["Two pointers: O(1)."]
 
 [[problem]]
 id = "zip-sorted-chains"
 title = "Zip two sorted chains"
 level = "Easy"
+leetcode = "merge-two-sorted-lists"
 pattern = "Dummy head and a tail pointer"
 lesson = "merge-sort"
 story = "Two linked lists are sorted ascending. Merge them into one sorted list by relinking their nodes, and return its head."
@@ -137,69 +141,10 @@ time_why = ["Each step links the smaller head and moves one chain forward.", "Th
 space_why = ["The existing nodes are relinked; only dummy and tail are extra: O(1)."]
 
 [[problem]]
-id = "middle-link"
-title = "The middle link"
-level = "Easy"
-pattern = "Slow and fast pointers"
-lesson = "linked-list"
-story = "Find the node halfway along the chain and return it (the judge shows the chain from that node on). If the length is even there are two halfway nodes: return the later one."
-why = "5 nodes, so the middle is the 3rd, 9. Example 2 has 6 nodes and two middles, 6 and 8; return the second, 8."
-rules = ["1 ≤ length ≤ 100"]
-sig = "ListNode middleLink(ListNode head)"
-tests = [
-  '[[3, 6, 9, 12, 15]] -> [9, 12, 15]',
-  '[[2, 4, 6, 8, 10, 12]] -> [8, 10, 12]',
-  '[[1]] -> [1]',
-  '[[1, 2]] -> [2]',
-  '[[9, 8, 7]] -> [8, 7]',
-]
-hints = ["Counting the nodes first takes two passes.", "Move one pointer one step and another two steps at a time.", "When the fast one reaches the end, the slow one is in the middle."]
-natural = "Count the nodes, then walk n // 2 steps: two passes."
-idea = "The fast pointer covers twice the distance, so when it finishes, the slow pointer has covered half."
-steps = ["slow = fast = head.", "While fast and fast.next: slow = slow.next; fast = fast.next.next.", "Return slow."]
-time = "O(n)"
-space = "O(1)"
-mistakes = ["Checking only fast.next (crashes when fast is None)", "Returning the first middle when the problem asks for the second"]
-py = '''
-def middle_link(head):
-    slow = fast = head
-    while fast and fast.next:
-        slow = slow.next
-        fast = fast.next.next
-    return slow
-'''
-java = '''
-    public ListNode middleLink(ListNode head) {
-        ListNode slow = head, fast = head;
-        while (fast != null && fast.next != null) {
-            slow = slow.next;
-            fast = fast.next.next;
-        }
-        return slow;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n), two passes"
-limit = "Counting first and walking again is linear, but it reads the chain twice. A fast pointer moving two steps for each one step of a slow pointer finds the middle in one pass."
-brute = '''
-def middle_link(head):
-    n, cur = 0, head
-    while cur:
-        n += 1
-        cur = cur.next
-    cur = head
-    for _ in range(n // 2):
-        cur = cur.next
-    return cur
-'''
-time_why = ["fast moves two nodes per step, so the loop runs about n/2 times.", "Each step is two assignments: O(1).", "So O(n)."]
-space_why = ["Two pointers, slow and fast: O(1)."]
-
-[[problem]]
 id = "drop-kth-from-end"
 title = "Drop the k-th from the end"
 level = "Medium"
+leetcode = "remove-nth-node-from-end-of-list"
 pattern = "Two pointers k apart"
 lesson = "linked-list"
 story = "Remove the k-th node counted from the end of the list (k = 1 is the last node) and return the head, in one pass."
@@ -262,73 +207,89 @@ time_why = ["lead moves k + 1 steps, then both pointers move until lead runs off
 space_why = ["dummy, lead and follow: O(1)."]
 
 [[problem]]
-id = "dedupe-sorted-chain"
-title = "Remove repeats from a sorted chain"
-level = "Easy"
-pattern = "Skip equal neighbours"
-lesson = "linked-list"
-story = "The list is sorted. Remove repeated values so each value appears once, and return the head."
-why = "The repeated 2 and the extra 7s are dropped."
-rules = ["0 ≤ length ≤ 300", "Sorted ascending"]
-sig = "ListNode dedupeSortedChain(ListNode head)"
+id = "keep-the-loners"
+title = "Keep only values that appear once"
+level = "Medium"
+leetcode = "remove-duplicates-from-sorted-list-ii"
+pattern = "Dummy node and skip runs"
+lesson = "ll-edit"
+story = "The list is sorted from small to large. Remove every node whose value appears more than once, so only values that appeared exactly once are left, and return the new head."
+why = "1 and 6 appear once; 3 appears twice and 4 three times, so every 3 and every 4 is removed."
+rules = ["0 ≤ nodes ≤ 300", "−100 ≤ value ≤ 100", "The list is sorted, smallest first"]
+sig = "ListNode keepLoners(ListNode head)"
 tests = [
-  '[[2, 2, 4, 7, 7, 7]] -> [2, 4, 7]',
-  '[[6, 6, 6]] -> [6]',
+  '[[1, 3, 3, 4, 4, 4, 6]] -> [1, 6]',
   '[[]] -> []',
-  '[[1, 2, 3]] -> [1, 2, 3]',
-  '[[-1, 0, 0, 0, 4, 4]] -> [-1, 0, 4]',
+  '[[2, 2]] -> []',
+  '[[5, 8, 9]] -> [5, 8, 9]',
+  '[[0, 0, 1, 2, 2]] -> [1]',
+  '[[-3, -3, -1, 7, 7, 7, 8]] -> [-1, 8]',
 ]
-hints = ["Sorted means repeats sit next to each other.", "If the next node has the same value, unlink it.", "Only move forward when the next value is different."]
-natural = "Collect the distinct values in a set and build a new chain: extra memory, and the set loses nothing but costs space."
-idea = "Repeats are neighbours, so skipping a next node with the same value removes them in one pass."
-steps = ["cur = head.", "While cur and cur.next: if cur.next.val == cur.val, cur.next = cur.next.next; else cur = cur.next.", "Return head."]
+hints = ["The first node itself might have to go, so start from a dummy node in front of head.", "From the node before a run, look ahead: if the next two nodes have the same value, the whole run must go.", "Skip past every node with that value and link the node before the run to the node after it."]
+natural = "Count each value in a dictionary, then build a new list from the values with count 1: O(n) extra memory."
+idea = "Keep prev at the last node that will surely stay. If prev.next starts a run of equal values, jump prev.next past the whole run; otherwise move prev forward."
+steps = ["dummy.next = head; prev = dummy.", "While prev.next: if prev.next.next has the same value, v = that value; while prev.next and prev.next.val == v: prev.next = prev.next.next.", "Else prev = prev.next. Return dummy.next."]
 time = "O(n)"
 space = "O(1)"
-mistakes = ["Moving cur forward after unlinking (misses a third copy)", "Not checking cur.next before reading its value"]
+mistakes = ["Keeping one copy of a repeated value (that is a different problem)", "Moving prev forward right after removing a run, which skips a check"]
 py = '''
-def dedupe_sorted_chain(head):
-    cur = head
-    while cur and cur.next:
-        if cur.next.val == cur.val:
-            cur.next = cur.next.next
+def keep_loners(head):
+    dummy = ListNode(0, head)
+    prev = dummy
+    while prev.next:
+        if prev.next.next and prev.next.next.val == prev.next.val:
+            v = prev.next.val
+            while prev.next and prev.next.val == v:
+                prev.next = prev.next.next
         else:
-            cur = cur.next
-    return head
+            prev = prev.next
+    return dummy.next
 '''
 java = '''
-    public ListNode dedupeSortedChain(ListNode head) {
-        ListNode cur = head;
-        while (cur != null && cur.next != null) {
-            if (cur.next.val == cur.val) cur.next = cur.next.next;
-            else cur = cur.next;
+    public ListNode keepLoners(ListNode head) {
+        ListNode dummy = new ListNode(0, head), prev = dummy;
+        while (prev.next != null) {
+            if (prev.next.next != null && prev.next.next.val == prev.next.val) {
+                int v = prev.next.val;
+                while (prev.next != null && prev.next.val == v) prev.next = prev.next.next;
+            } else prev = prev.next;
         }
-        return head;
+        return dummy.next;
     }
 '''
 
 [problem.help]
-brute_time = "O(n) time, O(n) memory"
-limit = "Collecting the values and building a new chain works, but stores up to n values and n new nodes. Because the chain is sorted, repeats are always next to each other and can be unlinked in place."
+brute_time = "O(n²)"
+limit = "Counting how often each node's value appears by reading all n values again costs n steps per node. In a sorted list the copies of a value sit together, so looking at the next node is enough."
 brute = '''
-def dedupe_sorted_chain(head):
+def keep_loners(head):
     values = []
-    while head:
-        if not values or values[-1] != head.val:
-            values.append(head.val)
-        head = head.next
-    dummy = tail = ListNode()
-    for v in values:
-        tail.next = ListNode(v)
-        tail = tail.next
+    cur = head
+    while cur:
+        values.append(cur.val)
+        cur = cur.next
+    tail = dummy = ListNode()
+    cur = head
+    while cur:
+        count = 0
+        for v in values:
+            if v == cur.val:
+                count += 1
+        if count == 1:
+            tail.next = cur
+            tail = cur
+        cur = cur.next
+    tail.next = None
     return dummy.next
 '''
-time_why = ["Each step either unlinks one repeat or moves cur forward.", "There are n nodes, so at most n steps.", "So O(n)."]
-space_why = ["Only cur: O(1)."]
+time_why = ["Every node is either stepped over by prev once or unlinked once.", "Each step is a constant amount of work.", "So O(n)."]
+space_why = ["dummy and prev: O(1)."]
 
 [[problem]]
 id = "add-digit-chains"
 title = "Add two numbers stored backwards"
 level = "Medium"
+leetcode = "add-two-numbers"
 pattern = "Carry while walking both lists"
 lesson = "linked-list"
 story = "Two non-negative numbers are stored as linked lists of digits with the ones digit first. Return their sum in the same form."
@@ -405,90 +366,87 @@ time_why = ["Each step reads one digit from each chain and writes one digit of t
 space_why = ["The new chain is the answer, max(m, n) + 1 nodes at most; besides it, carry and total: O(1)."]
 
 [[problem]]
-id = "weave-ends"
-title = "Weave the ends together"
+id = "copy-with-random"
+title = "Copy a list with random links"
 level = "Medium"
-pattern = "Middle, reverse, merge"
-lesson = "linked-list"
-story = "Reorder the list L0 → L1 → … → Ln into L0 → Ln → L1 → Ln−1 → L2 → … by relinking nodes in place. The judge reads the list from the original head."
-why = "10 20 30 40 50 60 becomes 10 60 20 50 30 40."
-rules = ["1 ≤ length ≤ 5 × 10⁴", "Change the links in place; the function returns nothing"]
-sig = "void weaveEnds(ListNode head)"
+leetcode = "copy-list-with-random-pointer"
+pattern = "Old node to new node map"
+lesson = "hash-table"
+story = "Each node of this list has next and a second pointer, random, that points to any node of the list or to None. Return a deep copy: brand-new nodes with the same values, whose next and random point to the matching new nodes. Tests write each node as [value, index random points to, or null]."
+why = "The copy has three new nodes 4, 8, 1. The first copy's random points to the new third node, just as 4's random points to 1 in the original."
+rules = ["0 ≤ nodes ≤ 1000", "−10⁴ ≤ value ≤ 10⁴", "No node of the original may appear in the copy"]
+sig = "RandomNode copyWithRandom(RandomNode head)"
+size = "len(head)"
 tests = [
-  '[[10, 20, 30, 40, 50, 60]] -> [10, 60, 20, 50, 30, 40]',
-  '[[5, 6, 7, 8, 9]] -> [5, 9, 6, 8, 7]',
-  '[[1]] -> [1]',
-  '[[1, 2]] -> [1, 2]',
-  '[[1, 2, 3]] -> [1, 3, 2]',
+  '[[[4, 2], [8, null], [1, 0]]] -> [[4, 2], [8, null], [1, 0]]',
+  '[[]] -> []',
+  '[[[5, 0]]] -> [[5, 0]]',
+  '[[[3, 1], [3, 0]]] -> [[3, 1], [3, 0]]',
+  '[[[10, null], [20, null], [30, null], [40, null]]] -> [[10, null], [20, null], [30, null], [40, null]]',
+  '[[[6, 3], [7, 3], [8, 3], [9, 3]]] -> [[6, 3], [7, 3], [8, 3], [9, 3]]',
 ]
-hints = ["The second half is needed backwards.", "Find the middle with slow and fast pointers and cut the list there.", "Reverse the second half, then alternate nodes from the two halves."]
-natural = "Put the nodes in an array and relink them by index: O(n) extra memory."
-idea = "Split at the middle, reverse the back half, and zip the halves together. Three linear passes, no extra memory."
-steps = ["Find the middle (slow ends at the last node of the first half).", "second = reverse(slow.next); slow.next = None.", "Alternate: a.next = b, b.next = old a.next, and advance both."]
+hints = ["Copying next is easy. The problem is random: its target may not have been copied yet.", "Make every new node first, and remember which new node belongs to each old node.", "Then, in a second pass, set copy.next = new[old.next] and copy.random = new[old.random]."]
+natural = "For each node, find the position of its random target by walking from the head, then walk the copy to the same position: O(n²)."
+idea = "Two passes with a dictionary from old node to new node: the first makes the nodes, the second wires next and random through the dictionary."
+steps = ["new = {None: None}.", "Pass 1: for each old node, new[old] = RandomNode(old.val).", "Pass 2: new[old].next = new[old.next]; new[old].random = new[old.random]. Return new[head]."]
 time = "O(n)"
-space = "O(1)"
-mistakes = ["Not cutting the first half, creating a cycle", "Picking the wrong middle for even lengths"]
+space = "O(n)"
+mistakes = ["Pointing a copy's random at an original node", "Forgetting that random may be None"]
 py = '''
-def weave_ends(head):
-    slow = fast = head
-    while fast.next and fast.next.next:
-        slow = slow.next
-        fast = fast.next.next
-    prev, cur = None, slow.next
-    slow.next = None
+def copy_with_random(head):
+    new = {None: None}
+    cur = head
     while cur:
-        cur.next, prev, cur = prev, cur, cur.next
-    a, b = head, prev
-    while b:
-        a_next, b_next = a.next, b.next
-        a.next = b
-        b.next = a_next
-        a, b = a_next, b_next
+        new[cur] = RandomNode(cur.val)
+        cur = cur.next
+    cur = head
+    while cur:
+        new[cur].next = new[cur.next]
+        new[cur].random = new[cur.random]
+        cur = cur.next
+    return new[head]
 '''
 java = '''
-    public void weaveEnds(ListNode head) {
-        ListNode slow = head, fast = head;
-        while (fast.next != null && fast.next.next != null) { slow = slow.next; fast = fast.next.next; }
-        ListNode prev = null, cur = slow.next;
-        slow.next = null;
-        while (cur != null) { ListNode nxt = cur.next; cur.next = prev; prev = cur; cur = nxt; }
-        ListNode a = head, b = prev;
-        while (b != null) {
-            ListNode an = a.next, bn = b.next;
-            a.next = b;
-            b.next = an;
-            a = an;
-            b = bn;
+    public RandomNode copyWithRandom(RandomNode head) {
+        Map<RandomNode, RandomNode> made = new HashMap<>();
+        for (RandomNode cur = head; cur != null; cur = cur.next) made.put(cur, new RandomNode(cur.val));
+        for (RandomNode cur = head; cur != null; cur = cur.next) {
+            made.get(cur).next = made.get(cur.next);
+            made.get(cur).random = made.get(cur.random);
         }
+        return made.get(head);
     }
 '''
 
 [problem.help]
-brute_time = "O(n) time, O(n) memory"
-limit = "Putting the nodes in a list lets you relink them by index, which is easy, but the list holds all n nodes. Splitting, reversing the second half and weaving needs only a few pointers."
+brute_time = "O(n²)"
+limit = "Finding where a random pointer goes by counting from the head, and then walking the copy to the same place, costs up to n steps for every node. The dictionary jumps straight from an old node to its copy."
 brute = '''
-def weave_ends(head):
-    nodes = []
-    while head:
-        nodes.append(head)
-        head = head.next
-    i, j = 0, len(nodes) - 1
-    while i < j:
-        nodes[i].next = nodes[j]
-        i += 1
-        if i == j:
-            break
-        nodes[j].next = nodes[i]
-        j -= 1
-    nodes[i].next = None
+def copy_with_random(head):
+    old = []
+    cur = head
+    while cur:
+        old.append(cur)
+        cur = cur.next
+    copies = [RandomNode(n.val) for n in old]
+    for i in range(len(copies) - 1):
+        copies[i].next = copies[i + 1]
+    for i, n in enumerate(old):
+        if n.random is not None:
+            j = 0
+            while old[j] is not n.random:
+                j += 1
+            copies[i].random = copies[j]
+    return copies[0] if copies else None
 '''
-time_why = ["Finding the middle walks about n/2 steps.", "Reversing the second half and weaving the halves each touch about n/2 nodes.", "Three passes over half the chain: O(n)."]
-space_why = ["Only a handful of pointers: O(1)."]
+time_why = ["Pass 1 visits each of the n nodes once and makes one new node.", "Pass 2 visits each node once and does two dictionary lookups.", "So O(n)."]
+space_why = ["The dictionary has one entry per node: O(n), besides the copy itself."]
 
 [[problem]]
 id = "turn-the-chain"
 title = "Rotate the chain"
 level = "Medium"
+leetcode = "rotate-list"
 pattern = "Close into a ring, then cut"
 lesson = "linked-list"
 story = "Move the last k nodes to the front of the chain, keeping their order (a right rotation by k). k may be larger than the length."
@@ -570,6 +528,7 @@ space_why = ["n, tail, new_tail and new_head: O(1)."]
 id = "split-around-x"
 title = "Split around a value"
 level = "Medium"
+leetcode = "partition-list"
 pattern = "Two dummy lists"
 lesson = "linked-list"
 story = "Rearrange the list so every node with a value less than x comes before every node with a value of x or more. Keep the original order inside each of the two groups."
@@ -645,6 +604,7 @@ space_why = ["Two dummy heads and two tails: O(1). The nodes themselves are reus
 id = "flip-a-section"
 title = "Flip a section of the chain"
 level = "Medium"
+leetcode = "reverse-linked-list-ii"
 pattern = "Reverse in place between two positions"
 lesson = "linked-list"
 story = "Reverse only the section of the chain between positions left and right (counting from 1, both included), in one pass, and return the head."
@@ -717,9 +677,179 @@ time_why = ["Walking to the node before the section takes left − 1 steps.", "E
 space_why = ["dummy, before, first and move: O(1)."]
 
 [[problem]]
+id = "flip-in-groups"
+title = "Flip the chain in groups of k"
+level = "Hard"
+leetcode = "reverse-nodes-in-k-group"
+pattern = "Reverse a section in place"
+lesson = "ll-edit"
+story = "Cut the list into groups of k nodes from the front. Turn each full group back to front, keep a shorter last group as it is, and return the new head. Change the links, not the values."
+why = "With k = 3: [1, 2, 3] becomes [3, 2, 1], [4, 5, 6] becomes [6, 5, 4], and the last two nodes 7, 8 stay in order."
+rules = ["1 ≤ k ≤ nodes ≤ 5000", "0 ≤ value ≤ 1000", "Use O(1) extra memory"]
+sig = "ListNode flipInGroups(ListNode head, int k)"
+tests = [
+  '[[1, 2, 3, 4, 5, 6, 7, 8], 3] -> [3, 2, 1, 6, 5, 4, 7, 8]',
+  '[[9, 8], 1] -> [9, 8]',
+  '[[4, 5, 6], 3] -> [6, 5, 4]',
+  '[[1, 2, 3, 4], 2] -> [2, 1, 4, 3]',
+  '[[7, 7, 1, 2, 3], 4] -> [2, 1, 7, 7, 3]',
+  '[[5], 1] -> [5]',
+  '[[10, 20, 30, 40, 50, 60], 6] -> [60, 50, 40, 30, 20, 10]',
+]
+hints = ["First check that k nodes are left; if not, stop.", "Reverse exactly those k nodes as you would reverse a whole list.", "Keep a pointer to the node just before the group, so you can attach the reversed group and move on. A dummy node before head makes the first group the same as the others."]
+natural = "Copy the values into a list, reverse each full block of k, and write them back: O(n) extra memory, and it moves values instead of links."
+idea = "Walk the list group by group. For each full group, reverse its k links in place, then splice it between the node before it and the node after it."
+steps = ["dummy.next = head; before = dummy.", "Check k nodes exist after before; if not, stop.", "Reverse those k nodes; before.next becomes the old last node, and the old first node (now last) points to the rest.", "before = the old first node; repeat."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Reversing a last group that has fewer than k nodes", "Losing the rest of the list when reversing a group", "Not moving before to the new end of the group"]
+py = '''
+def flip_in_groups(head, k):
+    dummy = ListNode(0, head)
+    before = dummy
+    while True:
+        check = before
+        for _ in range(k):
+            check = check.next
+            if check is None:
+                return dummy.next
+        first = before.next
+        prev, cur = check.next, first
+        for _ in range(k):
+            cur.next, prev, cur = prev, cur, cur.next
+        before.next = prev
+        before = first
+'''
+java = '''
+    public ListNode flipInGroups(ListNode head, int k) {
+        ListNode dummy = new ListNode(0, head), before = dummy;
+        while (true) {
+            ListNode check = before;
+            for (int i = 0; i < k; i++) { check = check.next; if (check == null) return dummy.next; }
+            ListNode first = before.next, prev = check.next, cur = first;
+            for (int i = 0; i < k; i++) { ListNode nx = cur.next; cur.next = prev; prev = cur; cur = nx; }
+            before.next = prev;
+            before = first;
+        }
+    }
+'''
+
+[problem.help]
+brute_time = "O(n) time, O(n) extra memory"
+limit = "Copying every node into an array and relinking them in the new order is simple, but it keeps a second copy of all n pointers. Reversing each group's links in place needs only a few pointers."
+brute = '''
+def flip_in_groups(head, k):
+    nodes = []
+    cur = head
+    while cur:
+        nodes.append(cur)
+        cur = cur.next
+    order = []
+    for start in range(0, len(nodes), k):
+        group = nodes[start:start + k]
+        if len(group) == k:
+            for i in range(k - 1, -1, -1):
+                order.append(group[i])
+        else:
+            order += group
+    for a, b in zip(order, order[1:]):
+        a.next = b
+    order[-1].next = None
+    return order[0]
+'''
+time_why = ["Each group is checked once (k steps) and reversed once (k steps).", "There are n / k groups, so 2k · (n / k) = 2n steps.", "So O(n)."]
+space_why = ["A handful of pointers: O(1)."]
+
+[[problem]]
+id = "sort-the-chain"
+title = "Sort the chain"
+level = "Medium"
+leetcode = "sort-list"
+pattern = "Merge sort on a list"
+lesson = "merge-sort"
+story = "Sort the linked list from smallest to largest value and return the new head. Aim for O(n log n) time."
+why = "Splitting [5, 2, 9, 1, 6] in half, sorting each half and merging the halves gives [1, 2, 5, 6, 9]."
+rules = ["0 ≤ nodes ≤ 5 × 10⁴", "−10⁵ ≤ value ≤ 10⁵"]
+sig = "ListNode sortChain(ListNode head)"
+tests = [
+  '[[5, 2, 9, 1, 6]] -> [1, 2, 5, 6, 9]',
+  '[[]] -> []',
+  '[[7]] -> [7]',
+  '[[3, 3, 1, 1]] -> [1, 1, 3, 3]',
+  '[[10, 9, 8, 7, 6, 5]] -> [5, 6, 7, 8, 9, 10]',
+  '[[-4, 0, 12, -8, 3, 3, 0]] -> [-8, -4, 0, 0, 3, 3, 12]',
+]
+hints = ["Merge sort suits lists: merging two sorted lists needs no extra array.", "Find the middle with a slow and a fast pointer, and cut the list in two there.", "Sort each half recursively, then merge them by repeatedly taking the smaller head."]
+natural = "Insertion sort: take nodes one by one and walk the sorted part to find each node's place: O(n²)."
+idea = "Split at the middle (slow/fast pointers), sort both halves, merge. Each level of splitting does O(n) work and there are log n levels."
+steps = ["If the list has 0 or 1 node, return it.", "slow, fast find the middle; cut after slow.", "left = sort(head), right = sort(second half); merge with a dummy node."]
+time = "O(n log n)"
+space = "O(log n) for the recursion"
+mistakes = ["Cutting at the wrong node so a two-node list never shrinks", "Forgetting to attach the leftover half after the merge loop"]
+py = '''
+def sort_chain(head):
+    if head is None or head.next is None:
+        return head
+    slow, fast = head, head.next
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+    second = slow.next
+    slow.next = None
+    left, right = sort_chain(head), sort_chain(second)
+    tail = dummy = ListNode()
+    while left and right:
+        if left.val <= right.val:
+            tail.next, left = left, left.next
+        else:
+            tail.next, right = right, right.next
+        tail = tail.next
+    tail.next = left or right
+    return dummy.next
+'''
+java = '''
+    public ListNode sortChain(ListNode head) {
+        if (head == null || head.next == null) return head;
+        ListNode slow = head, fast = head.next;
+        while (fast != null && fast.next != null) { slow = slow.next; fast = fast.next.next; }
+        ListNode second = slow.next;
+        slow.next = null;
+        ListNode left = sortChain(head), right = sortChain(second), dummy = new ListNode(), tail = dummy;
+        while (left != null && right != null) {
+            if (left.val <= right.val) { tail.next = left; left = left.next; }
+            else { tail.next = right; right = right.next; }
+            tail = tail.next;
+        }
+        tail.next = left != null ? left : right;
+        return dummy.next;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n²)"
+limit = "Insertion sort walks the sorted part to find each node's place, which is up to n steps per node. Merge sort halves the list about log n times and every level is merged in one pass."
+brute = '''
+def sort_chain(head):
+    dummy = ListNode()
+    cur = head
+    while cur:
+        nxt = cur.next
+        spot = dummy
+        while spot.next and spot.next.val <= cur.val:
+            spot = spot.next
+        cur.next = spot.next
+        spot.next = cur
+        cur = nxt
+    return dummy.next
+'''
+time_why = ["Each level of splitting cuts every list in two; there are about log₂ n levels.", "On each level, finding middles and merging touch every node a constant number of times: O(n).", "So O(n log n)."]
+space_why = ["No arrays are made; the recursion is about log₂ n calls deep: O(log n)."]
+
+[[problem]]
 id = "recent-cache"
 title = "A cache that forgets the oldest"
 level = "Medium"
+leetcode = "lru-cache"
 kind = "design"
 pattern = "Hash map plus doubly linked list"
 lesson = "linked-list"
