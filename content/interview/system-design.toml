@@ -1,0 +1,334 @@
+# Interview questions: system design. Written for Learners Room; every `see` link points at a concept lab or a
+# design problem with a live simulation on this site. Fields are described in python.toml.
+topic = "sd"
+title = "System Design"
+
+[[q]]
+id = "sq-approach"
+level = "Junior"
+area = "How to answer"
+q = "You are asked to design a system you have never built. How do you spend the first ten minutes?"
+answer = "I start by understanding the problem: who uses it and what they need, then I write down what the system must do and the few qualities that matter most, such as how fast reads must be or whether losing data is acceptable. I make a rough estimate of the workload (requests per second, data per day) because it decides whether one server is enough. Only then do I draw the simplest design that works, walk a request through it, and look for where it will strain."
+points = ["Clarify users and the core actions first", "State the key qualities: speed, availability, consistency", "Estimate the workload before choosing parts", "Start simple, then improve where it strains", "Keep checking in with the interviewer"]
+trap = "Drawing Kafka, sharding and three caches before knowing what the system does."
+follow = "Which question about the requirements would change your design the most?"
+see = ["sd/url-shortener", "sd/latency", "sd/request-lifecycle"]
+
+[[q]]
+id = "sq-request"
+level = "Junior"
+area = "Networking"
+q = "Walk through what happens when someone opens a web page, from typing the address to seeing it."
+answer = "The browser resolves the domain to an IP address through DNS, using caches along the way. It opens a TCP connection and negotiates TLS for HTTPS. It sends an HTTP request, which may be answered by a CDN edge if the content is cached there, or passed through a load balancer to an application server, which may read from a cache or a database. The response travels back, and the browser parses the HTML and fetches the scripts, styles and images it references, often in parallel."
+points = ["DNS lookup and caching", "TCP and TLS handshakes", "CDN edge", "Load balancer, app server, cache, database", "Browser fetches more resources"]
+trap = "Skipping DNS, or saying the browser talks straight to the database."
+follow = "Where would you add caching on that path, and what would each layer cache?"
+see = ["sd/request-lifecycle", "sd/dns", "sd/cdn", "sd/http-apis"]
+
+[[q]]
+id = "sq-scaling"
+level = "Junior"
+area = "Scaling"
+q = "What is the difference between vertical and horizontal scaling?"
+answer = "Vertical scaling gives one machine more CPU, memory or disk. It is simple, needs no code changes, but has a ceiling and leaves a single point of failure. Horizontal scaling adds more machines behind a load balancer. It can grow much further and survives one machine failing, but it needs servers to be stateless (sessions and files kept elsewhere) and brings coordination problems, especially for the database."
+points = ["Bigger machine versus more machines", "Ceiling and single point of failure", "Stateless servers for horizontal scaling", "Databases are the hard part", "Cost curves"]
+trap = "Saying horizontal is always better."
+follow = "What has to change in an app before you can run it on three servers?"
+see = ["sd/scaling", "sd/load-balancing"]
+
+[[q]]
+id = "sq-load-balancer"
+level = "Mid-level"
+area = "Scaling"
+q = "How does a load balancer decide where to send a request, and how does it handle a broken server?"
+answer = "Common strategies are round robin, least connections (good when requests vary in length), and hashing on something like the user ID when requests should stick to one server. The balancer runs health checks against each server and stops sending traffic to one that fails them, bringing it back once it passes again. The balancer itself is made redundant with a standby or several instances so it does not become the single point of failure."
+points = ["Round robin, least connections, hashing", "Health checks", "Removing and restoring servers", "Sticky sessions and their cost", "Redundant balancers"]
+trap = "Forgetting that a dead server keeps receiving traffic without health checks."
+follow = "Layer 4 versus layer 7 load balancing: what can each see?"
+see = ["sd/load-balancing", "sd/fault-tolerance"]
+
+[[q]]
+id = "sq-caching"
+level = "Mid-level"
+area = "Caching"
+q = "How would you add a cache in front of a database, and how do you keep it from serving stale data?"
+answer = "The usual pattern is cache-aside: the app checks the cache, and on a miss reads the database and stores the result with a time-to-live. On a write, the app updates the database and deletes the cached entry so the next read fetches fresh data. The TTL caps how stale data can get. Watch for a stampede when a popular key expires and many requests hit the database at once; a lock per key or refreshing early prevents it. Cache what is read often and changes rarely."
+points = ["Cache-aside read path", "Invalidate on write", "TTL as a staleness bound", "Stampede protection", "Hit ratio drives the benefit", "Eviction policy such as LRU"]
+trap = "Updating the cache and the database in an order that can leave old data in the cache for good."
+follow = "What hit ratio would you need for the cache to halve database load?"
+see = ["sd/caching", "sd/distributed-cache"]
+
+[[q]]
+id = "sq-cdn"
+level = "Junior"
+area = "Caching"
+q = "What is a CDN for, and what would you put on one?"
+answer = "A content delivery network keeps copies of content on servers close to users around the world, so a request travels a short distance and the origin servers see far less traffic. It suits static files such as images, video, scripts and styles, and public pages that are the same for everyone. Personal or fast-changing responses usually bypass it. Versioned file names let you cache for a long time and still release updates instantly."
+points = ["Edge servers near users", "Lower latency and origin load", "Static and shared content", "Cache headers and TTLs", "Versioned URLs for updates"]
+trap = "Putting each user's private dashboard on the CDN with a long TTL."
+follow = "How would you serve a video to millions of viewers at once?"
+see = ["sd/cdn", "sd/video-streaming"]
+
+[[q]]
+id = "sq-sql-nosql"
+level = "Mid-level"
+area = "Databases"
+q = "How do you choose between a relational database and a NoSQL store?"
+answer = "I start from the data and how it is read. A relational database fits structured data with relationships, joins, and transactions that must keep several rows consistent, such as payments or bookings. A key-value or document store fits simple lookups by key at very high volume, flexible record shapes, and easy horizontal scaling, accepting fewer joins and often weaker cross-record guarantees. Many systems use both, each for the part it suits."
+points = ["Driven by access patterns", "Transactions and joins", "Scale and simple key access", "Schema flexibility", "Using both is normal"]
+trap = "Saying NoSQL is always faster or SQL cannot scale."
+follow = "Which store would you pick for a shopping cart, and for the order history?"
+see = ["sd/databases", "sd/transactions"]
+
+[[q]]
+id = "sq-index"
+level = "Mid-level"
+area = "Databases"
+q = "Why does adding an index speed up a query, and what does it cost?"
+answer = "Without an index the database scans every row to find matches. An index, usually a B-tree, keeps the indexed column sorted with pointers to the rows, so a lookup or range query walks a few levels instead of scanning: O(log n) instead of O(n). The cost is extra storage and slower writes, because every insert, update and delete must also update each index. Index the columns you filter and sort by often, and check with the query plan."
+points = ["Full scan versus tree lookup", "B-tree and range queries", "Write cost and storage", "Composite index column order", "Use the query plan"]
+trap = "Indexing every column."
+follow = "An index on (country, city): does it help a query filtering only by city?"
+see = ["sd/indexing", "sd/databases"]
+
+[[q]]
+id = "sq-replication"
+level = "Mid-level"
+area = "Databases"
+q = "What does adding read replicas give you, and what new problem do they bring?"
+answer = "In leader-follower replication, all writes go to the leader and are copied to followers, which serve reads. That spreads read load and gives a standby if the leader fails. Copying is usually asynchronous, so a follower can be a little behind: a user who just saved a change might read from a replica and not see it. Fixes include reading your own recent writes from the leader, or waiting until the replica has caught up to the write's position."
+points = ["Writes to the leader, reads from followers", "Read scaling and failover", "Replication lag", "Read-your-writes", "Synchronous versus asynchronous"]
+trap = "Saying replicas scale writes."
+follow = "The leader dies. What happens to writes it accepted but had not copied yet?"
+see = ["sd/replication", "sd/fault-tolerance"]
+
+[[q]]
+id = "sq-sharding"
+level = "Senior"
+area = "Databases"
+q = "How do you pick a shard key, and what goes wrong with a bad one?"
+answer = "Sharding splits data across databases by a key so each holds part of the data and takes part of the writes. A good key spreads data and traffic evenly and keeps the queries you run often on one shard, for example user ID for per-user data. A bad key creates hot shards: sharding by date sends all of today's writes to one shard, and sharding by celebrity account concentrates reads. Queries that do not include the key must ask every shard, which is slow."
+points = ["Even spread of data and traffic", "Common queries stay on one shard", "Hot shards and hot keys", "Scatter-gather queries", "Resharding cost"]
+trap = "Sharding by a timestamp for a write-heavy table."
+follow = "How would you move to more shards without downtime?"
+see = ["sd/sharding", "sd/consistent-hashing", "sd/leaderboard"]
+
+[[q]]
+id = "sq-consistent-hashing"
+level = "Senior"
+area = "Databases"
+q = "Why use consistent hashing instead of hash(key) mod N?"
+answer = "With mod N, changing N from 4 to 5 servers changes the server for almost every key, which empties a cache or forces a huge data move. Consistent hashing places servers and keys on a ring and gives each key to the next server clockwise. Adding or removing a server only moves the keys in its slice, about 1/N of them. Each server gets many virtual points on the ring so the load stays even."
+points = ["mod N remaps nearly everything", "Ring of servers and keys", "Only about 1/N of keys move", "Virtual nodes for balance", "Used by caches and partitioned stores"]
+trap = "Saying consistent hashing guarantees perfectly even load without virtual nodes."
+follow = "What happens to a hot key under consistent hashing?"
+see = ["sd/consistent-hashing", "sd/distributed-cache"]
+
+[[q]]
+id = "sq-cap"
+level = "Senior"
+area = "Consistency"
+q = "Explain the CAP trade-off in practical terms."
+answer = "When a network partition splits a distributed system, each side must choose: keep answering and risk returning stale or conflicting data (availability), or refuse some requests until the partition heals (consistency). Partitions are not optional, so the real choice is what to give up while one lasts. A bank balance or ticket inventory usually chooses consistency; a like counter or feed can choose availability. Even with no partition there is a trade between latency and consistency."
+points = ["Partitions force the choice", "Consistency versus availability during a partition", "Choice depends on the feature", "Latency versus consistency normally", "Quorums"]
+trap = "Saying you pick any two of the three as if partitions were optional."
+follow = "Which parts of a ticket booking system need strong consistency?"
+see = ["sd/cap", "sd/replication", "sd/ticket-booking"]
+
+[[q]]
+id = "sq-queues"
+level = "Mid-level"
+area = "Asynchronous work"
+q = "Why put a message queue between two services?"
+answer = "A queue lets the producer hand off work and answer the user straight away, while workers process it at their own pace. It absorbs bursts, lets you add workers to drain a backlog, and keeps the producer working when the consumer is down. Most queues deliver at least once, so consumers must handle duplicates. Messages that keep failing go to a dead-letter queue to be inspected instead of blocking the rest."
+points = ["Decoupling and fast responses", "Absorbing spikes", "Scaling workers", "At-least-once delivery and duplicates", "Dead-letter queue", "Watching queue depth"]
+trap = "Claiming the queue gives exactly-once processing for free."
+follow = "What do you show the user while their job is still in the queue?"
+see = ["sd/queues", "sd/email-delivery", "sd/job-scheduler"]
+
+[[q]]
+id = "sq-idempotency"
+level = "Senior"
+area = "Asynchronous work"
+q = "A payment request times out and the client retries. How do you make sure the customer is charged only once?"
+answer = "Make the operation idempotent. The client creates an idempotency key for the payment and sends it with every attempt. The server stores the key with the result inside the same transaction as the charge. A retry with the same key finds the stored result and returns it instead of charging again. Retries should use exponential backoff with jitter, and the key needs a lifetime longer than the retry window."
+points = ["Idempotency key from the client", "Stored atomically with the effect", "Return the saved result on retry", "Backoff with jitter", "Timeouts do not mean failure"]
+trap = "Treating a timeout as a failure and charging again with a new request."
+follow = "Where does the same problem appear in a message consumer?"
+see = ["sd/idempotency", "sd/payments", "sd/webhooks"]
+
+[[q]]
+id = "sq-rate-limit"
+level = "Mid-level"
+area = "Protecting the system"
+q = "How would you limit each user to 100 requests per minute across many servers?"
+answer = "Keep the counters in a shared fast store such as Redis, keyed by user, so every server sees the same count. A token bucket refills at a steady rate and allows short bursts up to the bucket size; a sliding window counts requests over the last minute without the burst at a fixed window's edge. Update the counter with an atomic operation, reject with HTTP 429 and a Retry-After header, and decide whether to allow or block if the store is unreachable."
+points = ["Shared counter store", "Token bucket or sliding window", "Atomic updates", "429 with Retry-After", "Fail open or fail closed"]
+trap = "Keeping counters in each server's memory behind a round-robin balancer."
+follow = "Fixed window: what happens at 0:59 and 1:00?"
+see = ["sd/rate-limiting", "sd/rate-limiter", "sd/api-metering"]
+
+[[q]]
+id = "sq-unique-ids"
+level = "Mid-level"
+area = "Data"
+q = "How do you generate unique IDs across many servers without a single database counter?"
+answer = "Options include random UUIDs, which need no coordination but are long and unordered, and time-ordered IDs built from a timestamp, a machine ID and a per-machine sequence number, which fit in 64 bits and sort roughly by creation time. Each machine must have a distinct ID, and the generator must cope with the clock moving backwards. Handing each server a block of numbers from a central counter is another option."
+points = ["UUIDs: no coordination, no order", "Timestamp plus machine plus sequence", "Sortable IDs help indexes", "Clock skew", "Block allocation"]
+trap = "Using the current time in milliseconds as the ID."
+follow = "Why do sortable IDs make database inserts cheaper?"
+see = ["sd/unique-ids", "sd/id-generator"]
+
+[[q]]
+id = "sq-realtime"
+level = "Mid-level"
+area = "Real-time"
+q = "How do you push live updates to a browser? Compare polling, long polling, server-sent events and WebSockets."
+answer = "Polling asks every few seconds: simple but wasteful and slow to notice changes. Long polling holds each request open until there is news, then the client asks again. Server-sent events keep one HTTP connection open for a stream from server to client, which suits feeds and notifications. WebSockets open a two-way connection, which suits chat and collaboration. Persistent connections need servers that can hold many open sockets and a way to route a message to the server holding a given user's connection."
+points = ["Trade-offs of each", "One-way versus two-way", "Holding many connections", "Routing messages to the right server", "Reconnects and missed messages"]
+trap = "Choosing WebSockets for a page that updates once an hour."
+follow = "A user is connected to server 7. How does a message from server 2 reach them?"
+see = ["sd/realtime", "sd/chat", "sd/pubsub"]
+
+[[q]]
+id = "sq-pubsub"
+level = "Mid-level"
+area = "Asynchronous work"
+q = "What is the difference between a work queue and publish/subscribe?"
+answer = "In a work queue each message goes to one of the competing workers, so the job is done once. In publish/subscribe each message goes to every subscriber group: an order-placed event can reach billing, email and analytics independently. Log-based event streams keep messages for a period, so a new consumer can replay history and each consumer tracks its own position."
+points = ["One consumer versus every subscriber", "Fan-out of events", "Independent consumers", "Retention and replay", "Ordering within a partition"]
+trap = "Saying they are the same thing."
+follow = "How would you keep events for one user in order?"
+see = ["sd/pubsub", "sd/queues", "sd/stream-processing"]
+
+[[q]]
+id = "sq-estimates"
+level = "Junior"
+area = "Estimation"
+q = "Estimate the requests per second and storage per year for a service with 10 million daily users who each create 2 items a day."
+answer = "20 million writes a day divided by about 86,400 seconds is roughly 230 writes per second on average; I would plan for a peak two to three times higher, say 500 to 700. If each item is about 1 KB, that is 20 GB a day and roughly 7 TB a year before replication. If reads outnumber writes ten to one, reads average a few thousand per second. Those numbers say one well-indexed database can take the writes, and reads deserve a cache."
+points = ["Round numbers: about 100,000 seconds a day", "Average versus peak", "Read-to-write ratio", "Storage including replicas", "Turn the numbers into a design decision"]
+trap = "Producing numbers and never using them."
+follow = "At what write rate would you start thinking about sharding?"
+see = ["sd/latency", "sd/url-shortener"]
+
+[[q]]
+id = "sq-failover"
+level = "Senior"
+area = "Reliability"
+q = "One service your API calls becomes slow, and soon your whole API is failing. What happened, and how do you prevent it?"
+answer = "Requests waiting on the slow dependency hold threads and connections, the pool runs out, and every endpoint stalls, even ones that do not need that service. Prevent it with timeouts on every outbound call, a circuit breaker that stops calling a failing dependency for a while and returns a fallback, separate pools (bulkheads) so one dependency cannot take all the threads, and retries with backoff limited by a budget so retries do not multiply the load."
+points = ["Resource exhaustion from waiting", "Timeouts", "Circuit breaker states: closed, open, half-open", "Bulkheads", "Retry budgets and backoff", "Graceful fallbacks"]
+trap = "Adding retries everywhere, which makes the overload worse."
+follow = "What fallback would you show if the recommendations service is down?"
+see = ["sd/fault-tolerance", "sd/idempotency"]
+
+[[q]]
+id = "sq-locks"
+level = "Senior"
+area = "Consistency"
+q = "How do you make sure only one worker runs a job at a time across many machines?"
+answer = "Take a lease from a shared coordinator, such as a key in a consistent store with a time-to-live. The lease expires if the holder crashes, so the job is not stuck forever. Because a paused worker can wake after its lease expired and still think it holds it, each grant carries an increasing fencing token; the resource rejects writes carrying an older token than one it has already seen. For leader election, systems such as etcd or ZooKeeper provide this."
+points = ["Lease with expiry", "Holder crashes or pauses", "Fencing tokens", "Consensus-backed coordinators", "Idempotent jobs as a safety net"]
+trap = "Using a lock with no expiry, or trusting the lock alone without fencing."
+follow = "Why is a long garbage-collection pause dangerous for a lock holder?"
+see = ["sd/distributed-locks", "sd/job-scheduler"]
+
+[[q]]
+id = "sq-transactions"
+level = "Senior"
+area = "Consistency"
+q = "Two people try to book the last seat at the same moment. How do you make sure only one succeeds?"
+answer = "Make the check and the update one atomic step. Within one database, either lock the row while checking (SELECT ... FOR UPDATE) or use a conditional update such as 'set status to held where status is free', which succeeds for only one of them. A short hold with an expiry lets the winner pay without blocking the seat forever. Across services there is no single transaction, so a saga runs local steps with compensating actions, such as releasing the hold if payment fails."
+points = ["Atomic check-and-set", "Row locks or optimistic versioning", "Holds that expire", "Sagas and compensation across services", "Unique constraints as a backstop"]
+trap = "Reading 'is it free?' and then writing in a separate step."
+follow = "Pessimistic or optimistic locking: which fits a flash sale?"
+see = ["sd/transactions", "sd/ticket-booking", "sd/inventory-hold"]
+
+[[q]]
+id = "sq-object-storage"
+level = "Mid-level"
+area = "Storage"
+q = "Users upload photos and videos. Where do the files go, and how do they get there?"
+answer = "The files go in object storage, which is cheap, durable and scales without limit, while the database stores only metadata and the object's key. Rather than streaming large uploads through the app servers, the app hands the client a short-lived signed upload URL and the client sends the file straight to storage. Upload completion triggers processing, such as making thumbnails or transcoding video, and a CDN serves the results."
+points = ["Object storage for blobs, database for metadata", "Signed upload URLs", "Direct client upload", "Async processing after upload", "CDN for delivery"]
+trap = "Storing the files as blobs in the main relational database."
+follow = "How would you resume a large upload that broke halfway?"
+see = ["sd/object-storage", "sd/photo-sharing", "sd/file-sync"]
+
+[[q]]
+id = "sq-search"
+level = "Mid-level"
+area = "Data"
+q = "Why can't you run product search with SQL LIKE '%term%', and what do you use instead?"
+answer = "A leading wildcard cannot use a normal index, so the database scans every row, and LIKE has no idea of relevance, word forms or typos. A search engine builds an inverted index: for each word, the list of documents that contain it. A query looks up each word's list, combines them, and ranks results by relevance. The index is updated from the main database, usually through a stream of changes, so search results are slightly behind."
+points = ["Full scans with leading wildcards", "Inverted index", "Tokenising and normalising words", "Relevance ranking", "Index kept in sync from the database"]
+trap = "Adding a B-tree index and expecting LIKE '%term%' to use it."
+follow = "How would you add autocomplete as the user types?"
+see = ["sd/search", "sd/product-search"]
+
+[[q]]
+id = "sq-observability"
+level = "Mid-level"
+area = "Reliability"
+q = "Your service is live. What do you measure, and when should someone be paged?"
+answer = "Measure what users feel: request rate, error rate and latency percentiles (p50, p95, p99), plus saturation such as CPU, memory, queue depth and connection pools. Add logs and traces to explain why. Set a service level objective, for example 99.9% of requests succeed within 300 ms, and page only when the error budget is being burned fast, not on every CPU spike, so alerts stay meaningful."
+points = ["Rate, errors, latency, saturation", "Percentiles over averages", "Logs, metrics, traces", "SLOs and error budgets", "Alert on symptoms users feel"]
+trap = "Alerting on average latency or on every warning in the logs."
+follow = "Why is p99 latency more useful than the average?"
+see = ["sd/observability", "sd/metrics"]
+
+[[q]]
+id = "sq-microservices"
+level = "Senior"
+area = "Architecture"
+q = "When would you split a monolith into microservices, and what does it cost?"
+answer = "Splitting helps when teams step on each other in one codebase, when parts need to scale or deploy independently, or when one part needs a different technology. The cost is real: network calls that can fail or be slow, data spread across services with no shared transactions, harder debugging that needs tracing, and more to deploy and monitor. A well-organised monolith is often the right start; split along clear business boundaries when the pain is concrete."
+points = ["Team and deployment independence", "Independent scaling", "Network failures and latency", "Distributed data and consistency", "Operational overhead", "Split by business boundaries"]
+trap = "Saying microservices are always more scalable."
+follow = "What does an API gateway do in front of many services?"
+see = ["sd/microservices", "sd/http-apis"]
+
+[[q]]
+id = "sq-auth"
+level = "Mid-level"
+area = "Security"
+q = "Server-side sessions or signed tokens: how do you choose for keeping users logged in?"
+answer = "With sessions the server stores the login state and the browser holds a random session ID in a secure, HttpOnly cookie; every request looks the session up, and logging out or revoking access is immediate. Signed tokens carry the user's claims and a signature, so any server can verify them without a lookup, which suits many services; but a token stays valid until it expires, so lifetimes are kept short and paired with refresh tokens and a way to revoke them."
+points = ["Server state versus self-contained tokens", "Revocation", "Lookup cost", "Short lifetimes and refresh tokens", "Secure cookie flags"]
+trap = "Storing long-lived tokens in localStorage with no way to revoke them."
+follow = "How would you log a user out of every device?"
+see = ["sd/auth-sessions"]
+
+[[q]]
+id = "sq-bloom"
+level = "Senior"
+area = "Data"
+q = "What is a Bloom filter, and where would it save work?"
+answer = "A Bloom filter is a bit array plus several hash functions. Adding an item sets the bits its hashes point to; checking an item looks at those bits. If any bit is 0 the item was definitely never added; if all are 1 it probably was, with a false-positive rate you choose by sizing the array. It never gives false negatives. It saves work by skipping expensive lookups for things that are certainly absent, such as checking a database or disk for a key that does not exist, or a crawler skipping URLs it has already seen."
+points = ["Bit array and k hash functions", "No false negatives", "Tunable false positives", "Cannot delete in the basic form", "Skip expensive lookups"]
+trap = "Saying a Bloom filter can tell you for sure that an item is present."
+follow = "How would you size it for 100 million items at 1% false positives?"
+see = ["sd/bloom-filters", "sd/web-crawler"]
+
+[[q]]
+id = "sq-streams"
+level = "Senior"
+area = "Data in motion"
+q = "You need ad click counts per minute, in near real time, from billions of events a day. How do you count them?"
+answer = "Send click events into a partitioned event stream keyed by ad ID, and have stream processors aggregate them in one-minute windows, writing the totals to a store the dashboard reads. Events arrive late or out of order, so windows are based on event time with a watermark that says how long to wait for stragglers. Duplicates are removed by event ID, and the raw events are kept so a batch job can recompute exact totals for billing."
+points = ["Partitioned event stream", "Windowed aggregation", "Event time, late events and watermarks", "Deduplication", "Raw events kept for recomputation"]
+trap = "Writing one database row update per click."
+follow = "One ad suddenly gets most of the clicks. What breaks, and how do you fix it?"
+see = ["sd/stream-processing", "sd/ad-clicks", "sd/top-k"]
+
+[[q]]
+id = "sq-geo"
+level = "Senior"
+area = "Data"
+q = "How would you find drivers within 2 km of a rider quickly?"
+answer = "Index locations with a spatial scheme such as a geohash or a grid of cells, which turns a 2D position into a key where nearby points share a prefix or a cell. To search, find the rider's cell and its neighbours, collect the drivers in those cells, and filter by exact distance. Driver positions change every few seconds, so they live in an in-memory store that is updated constantly rather than in a slow-to-update database index."
+points = ["Geohash, grid or quadtree", "Search the cell and its neighbours", "Exact distance as a final filter", "Frequent location updates in memory", "Cell size trade-off"]
+trap = "Computing the distance to every driver in the city for each request."
+follow = "Why do you need to check neighbouring cells as well?"
+see = ["sd/geospatial", "sd/ride-hailing", "sd/local-reviews"]
