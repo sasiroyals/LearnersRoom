@@ -1,16 +1,15 @@
 /* 29-i150.js: Important 150, the interview problem set inside DSA (#/dsa/150).
    The problems are data (content/dsa/i150/*.toml, as I150) checked by tools/i150.py: every Python and Java reference
-   solution passes every test before the site is built.
+   solution passes every test before the site is built. They are grouped by their main idea, Easy to Hard.
 
    Python answers are judged for real, in the browser: Pyodide (CPython compiled to WebAssembly) runs in a Web Worker
    with the same harness (src/judge/harness.py, as I150_HARNESS) that checks the reference solutions. Each test gets a
-   time limit; an answer that runs past it is stopped by ending the worker, and the result says so. The tests check
-   answers, not speed, and they ship with the page, so they are not hidden. Java cannot run in the browser yet: the Java
-   editor keeps your code and shows the reference solution, and docs/java-judging.md lists the ways to add it.
+   time limit; an answer that runs past it, or that the learner stops, ends the worker, and the result says so. The
+   tests check answers, not speed, and they ship with the page, so they are not hidden. Java answers run on the Java
+   runner (tools/java-runner) when src/config/judge.json names it; until then the page says Java is not run.
 
-   The problem page follows the lesson desk: the statement, the "I'm stuck" ladder and the solution sit in the guide on
-   the left, and the live part, your code and its test results, sits in the centre. Progress lives in localStorage
-   (lr.i150.<id>, drafts in lr.i150.code.<id>.<lang>). */
+   A problem page has four modes (see "one problem" below). Progress lives in localStorage (lr.i150.<id>, drafts in
+   lr.i150.code.<id>.<lang>). */
 const I150_BY = {}; I150.forEach((p, i)=>{ p.n = i + 1; I150_BY[p.id] = p; });
 const IV_TOPIC = {}; I150_TOPICS.forEach(t=> IV_TOPIC[t.id] = t);
 /* Problems retired on 2026-12-07 (twice: when the set moved to the problems interviews ask most, then when 15 were
@@ -32,6 +31,7 @@ const I150_RETIRED = {'running-total':'last-word-length', 'squeeze-runs':'one-of
   }catch(e){}
 })();
 const IV_PYO = 'https://cdn.jsdelivr.net/npm/pyodide@0.29.5/';
+const IV_JAVA_URL = /*@JAVA@*/null;   // the Java runner (tools/java-runner), from src/config/judge.json; null while it is off
 const IV_LIMIT = 5000;           // milliseconds one test may run before it is stopped
 const IV_EXAMPLES = 3;           // "Run" checks the first tests; "Submit" checks them all
 const iv = { id:null, topic:'all', level:'all', q:'', guide:'problem', lang: store.get('lr.i150.lang')==='java' ? 'java' : 'py', res:{}, busy:false, testOpen:false };
@@ -86,6 +86,9 @@ function ivWorker(){
   return ivJ.ready;
 }
 function ivKill(){ if(ivJ.w) ivJ.w.terminate(); ivJ.w = null; ivJ.ready = null; }
+/* the Stop button: end the running job at once. The worker is thrown away (Python cannot be interrupted from outside),
+   so the next run starts a fresh one; the download is cached by the browser. */
+function ivStop(){ if(ivJ.cancel) ivJ.cancel(); }
 /* run code against tests; onOne(result) after each test. Resolves {results, load?, line?, limit?} */
 /* one job at a time: a run, a recording and a count never share the worker, so one time limit cannot stop another's job */
 let ivChain = Promise.resolve();
@@ -96,10 +99,11 @@ async function ivJudge1(p, code, tests, onOne){
   return new Promise(ok=>{
     const got = [];
     let timer = 0;
-    const arm = ()=>{ clearTimeout(timer); timer = setTimeout(()=>{ w.onmessage = null; ivKill(); ok({results:got, limit:got.length}); }, IV_LIMIT); };
+    const arm = ()=>{ clearTimeout(timer); timer = setTimeout(()=>{ w.onmessage = null; ivJ.cancel = null; ivKill(); ok({results:got, limit:got.length}); }, IV_LIMIT); };
+    ivJ.cancel = ()=>{ clearTimeout(timer); w.onmessage = null; ivJ.cancel = null; ivKill(); ok({results:got, cancelled:true}); };
     w.onmessage = e=>{ const m = e.data; if(m.id!==id) return;
       if(m.type==='one'){ got.push(m.r); if(onOne) onOne(m.r); arm(); }
-      else if(m.type==='done'){ clearTimeout(timer); w.onmessage = null; ok(m.out); } };
+      else if(m.type==='done'){ clearTimeout(timer); w.onmessage = null; ivJ.cancel = null; ok(m.out); } };
     arm();
     w.postMessage({type:'run', id, code, spec: JSON.stringify(p.spec), tests: JSON.stringify(tests)});
   });
@@ -111,8 +115,9 @@ function ivAsk(msg, ms){ return ivSerial(()=> ivAsk1(msg, ms)); }
 async function ivAsk1(msg, ms){
   const w = await ivWorker(), id = ++ivJ.seq;
   return new Promise(ok=>{
-    const timer = setTimeout(()=>{ w.onmessage = null; ivKill(); ok({limit:true}); }, ms);
-    w.onmessage = e=>{ const m = e.data; if(m.id!==id || m.type!=='done') return; clearTimeout(timer); w.onmessage = null; ok(m.out); };
+    const timer = setTimeout(()=>{ w.onmessage = null; ivJ.cancel = null; ivKill(); ok({limit:true}); }, ms);
+    ivJ.cancel = ()=>{ clearTimeout(timer); w.onmessage = null; ivJ.cancel = null; ivKill(); ok({cancelled:true}); };
+    w.onmessage = e=>{ const m = e.data; if(m.id!==id || m.type!=='done') return; clearTimeout(timer); w.onmessage = null; ivJ.cancel = null; ok(m.out); };
     w.postMessage(Object.assign({id}, msg));
   });
 }
@@ -139,7 +144,7 @@ function ivNext(){
 }
 function ivRows(){
   const q = iv.q.trim().toLowerCase();
-  return I150.filter(p=> (iv.topic==='all' || p.topic===iv.topic) && (iv.level==='all' || p.level===iv.level) && (!q || p.title.toLowerCase().includes(q) || p.story.toLowerCase().includes(q)));
+  return I150.filter(p=> (iv.topic==='all' || p.topic===iv.topic) && (iv.level==='all' || p.level===iv.level) && (!q || p.title.toLowerCase().includes(q) || (p.former || '').toLowerCase().includes(q) || p.story.toLowerCase().includes(q)));
 }
 function ivRender(){
   if(iv.testOpen || ivTest()) return ivTestHome();
@@ -160,79 +165,110 @@ function ivRender(){
       : '<p class="ds-note">No problem matches. Try another word or level.</p>'}</div>`;
 }
 function ivWire(box){
-  box.querySelectorAll('[data-iv]').forEach(b=> b.onclick = ()=> ivOpen(b.dataset.iv));
+  box.querySelectorAll('[data-iv]').forEach(b=> b.onclick = ()=> ivOpen(b.dataset.iv, ivTest() ? 'solve' : undefined));
   box.querySelectorAll('[data-top]').forEach(b=> b.onclick = ()=>{ iv.topic = b.dataset.top; renderDsa(); });
   box.querySelectorAll('[data-lev]').forEach(b=> b.onclick = ()=>{ iv.level = b.dataset.lev; renderDsa(); });
   const qi = box.querySelector('#ix-q'); if(qi) qi.oninput = ()=>{ iv.q = qi.value; const pos = qi.selectionStart; renderDsa(); const n = $('#ix-q'); n.focus(); n.setSelectionRange(pos, pos); };
   const t = box.querySelector('#ix-test'); if(t) t.onclick = ()=>{ iv.testOpen = true; renderDsa(); };
   ivWireTest(box);
 }
-function ivOpen(id){
+/* ---------- one problem: four modes ----------
+   Problem   the statement, examples, rules, ideas and the lessons to watch first. Nothing about the answer.
+   Solve     the editor (Python 3 judged in the browser; Java on the server runner when it is switched on), your own
+             input, Run, Submit, results, and debugging help when a test fails.
+   Visualize My Code   the learner's own code, run for real and traced line by line (29a-i150-watch.js). Never ours.
+   Understand Optimal  our solution: the idea first, then the steps, one large live run, the code and the cost.
+             The brute force is a closed section to read, not a second simulation. Comparing your code with ours
+             only happens when you ask for it.
+   The left panel (statement, examples, hints) folds away; the right panel of the player (code, variables, counts)
+   folds away too, and the player goes full screen. */
+const IV_MODES = [['problem', 'Problem', 'learn', 'Problem'], ['solve', 'Solve', 'code', 'Solve'], ['mine', 'Visualize My Code', 'play', 'Visualize'], ['optimal', 'Understand Optimal', 'check', 'Optimal']];
+const IV_ROUTE = {problem:'', solve:'solve', mine:'visualize', optimal:'optimal'};
+const IV_OPT = [['idea', 'Intuition'], ['algo', 'Algorithm'], ['watch', 'Watch it run'], ['code', 'Code'], ['cost', 'Complexity']];
+iv.mode = 'problem'; iv.opt = 'idea';
+iv.left = store.get('lr.i150.left') ? store.get('lr.i150.left')!=='hide' : !dsNarrow();   // on a phone the problem panel starts folded
+const ivTagT = t => I150_TAGS[t] || t;
+const ivCanSee = p => !ivTest() && (ivP(p.id).solved || ivP(p.id).saw || (ivP(p.id).stuck || 0) >= ivLadder(p).length);
+const ivInTest = p => { const T = ivTest(); return !!(T && T.ids.includes(p.id)); };
+/* the learner's code in the editor if it is on screen, else the saved draft */
+const ivMine = (p, lg='py')=> $('#ix-code') && iv.lang===lg ? $('#ix-code').value : ivCode(p, lg);
+const ivUntouched = (p, lg='py')=> ivMine(p, lg).trim()===(lg==='java' ? p.start_java : p.start_py).trim();
+
+function ivOpen(id, m){
   if(!I150_BY[id]) return;
   lrMark('i150', id);
-  ds.tab = '150'; iv.id = id; iv.guide = 'problem';
+  ds.tab = '150'; iv.id = id;
+  iv.mode = IV_ROUTE.hasOwnProperty(m) ? m : ivStatus(id)==='new' ? 'problem' : 'solve';
+  iv.opt = 'idea'; iv.compare = false;
   if(mode!=='dsa') setMode('dsa'); else { renderDsa(); routeSync(); }
   scrollTo(0, 0);
 }
+function ivSetMode(m){
+  if(!IV_ROUTE.hasOwnProperty(m) || iv.mode===m) return;
+  const p = I150_BY[iv.id]; if(!p) return;
+  if(m==='optimal' && ivInTest(p)) return;
+  iv.mode = m;
+  if(iv.P){ iv.P.kill(); iv.P = null; }
+  ivRenderProblem(); routeSync();
+  const t = $('#ix-mt-' + m); if(t) t.focus({preventScroll:true});
+}
 
-/* ---------- one problem ---------- */
-const IV_GUIDE = [['problem', 'Problem'], ['stuck', "I'm stuck"], ['solution', 'Solution']];
 function ivRenderProblem(){
-  const p = I150_BY[iv.id], box = $('#dsa'), list = I150, k = list.indexOf(p), T = ivTest();
-  const inTest = T && T.ids.includes(p.id);
-  if(inTest) iv.guide = 'problem';
-  box.innerHTML = `<div class="ds-lesson ix-page">
-    <div class="lr-subbar ds-sub"><button type="button" class="lr-back" id="ix-back">${DS_ICON.back}${inTest ? 'Test overview' : 'Important 150'}</button><span class="lr-crumb">${esc(IV_TOPIC[p.topic].title)} · problem ${p.n} of ${list.length}</span><span class="spacer"></span>
+  const p = I150_BY[iv.id], box = $('#dsa'), list = I150, k = list.indexOf(p), inTest = ivInTest(p);
+  if(inTest && iv.mode==='optimal') iv.mode = 'solve';
+  if(iw.P){ iw.P.kill(); iw.P = null; }
+  ihKill(); ih.tok++;
+  const m = iv.mode, read = m==='problem';
+  box.innerHTML = `<div class="ds-lesson ix-page ix-m-${m}${!read && iv.left ? '' : ' ix-noleft'}">
+    <div class="lr-subbar ds-sub"><button type="button" class="lr-back" id="ix-back">${DS_ICON.back}${inTest ? 'Test overview' : 'Important 150'}</button><span class="lr-crumb">${esc(IV_TOPIC[p.topic].title)} · ${p.n} of ${list.length}</span><span class="spacer"></span>
       ${inTest ? `<span class="ix-clock tnum" id="ix-clock" aria-live="off"></span><button type="button" class="btn-ink sm" id="ix-finish">Finish test</button>`
         : `<div class="lr-pn"><button type="button" class="lr-pn-b" id="ix-pp" ${k > 0 ? '' : 'disabled'}>${DS_ICON.prev}<span>Previous</span></button><button type="button" class="lr-pn-b" id="ix-np" ${k < list.length - 1 ? '' : 'disabled'}><span>Next</span>${DS_ICON.next}</button></div>`}</div>
-    <div class="ds-desk">
-      <div class="ds-guide" id="ds-guide">
-        <header class="ds-lh"><p class="ds-lv">${ivLevel(p.level)} ${p.kind==='design' ? '<span class="ix-tag">design</span>' : ''}${ivSolved(p.id) ? `<span class="ix-ok">${DS_ICON.check}Solved</span>` : ''}</p><h1>${esc(p.title)}</h1></header>
-        <div class="ds-gpart">
-          <div class="ds-gtabs ix-gtabs" role="tablist" aria-label="Problem guide">${IV_GUIDE.map(([c, t])=> `<button type="button" role="tab" id="ix-gt-${c}" class="ds-gtab" data-g="${c}" aria-selected="${c===iv.guide}" aria-controls="ix-gbody" tabindex="${c===iv.guide ? 0 : -1}" ${inTest && c!=='problem' ? 'disabled title="Locked during the test"' : ''}>${t}</button>`).join('')}</div>
-          <div class="ds-chbody" id="ix-gbody" role="tabpanel" aria-labelledby="ix-gt-${iv.guide}"></div>
-        </div>
-      </div>
-      <main class="ds-centre ix-centre" id="ds-main" aria-label="Your code, its tests and the live simulation">
-        ${iwModes(p)}
-        <section class="ix-ed" aria-label="Code editor">
-          <div class="ds-ltabs ix-ltabs" role="tablist" aria-label="Language">${[['py', 'Python'], ['java', 'Java']].map(([l, t])=> `<button type="button" role="tab" data-lg="${l}" aria-selected="${iv.lang===l}">${t}</button>`).join('')}<span class="spacer"></span><span class="ed-saved" id="ix-saved" aria-live="polite"></span><button type="button" class="link-btn inline ix-reset" id="ix-reset" title="Put the starting code back">Reset</button></div>
-          <div class="ed-body ix-body"><div class="ed-gutter" id="ix-gutter" aria-hidden="true">1</div><textarea id="ix-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your ${iv.lang==='java' ? 'Java' : 'Python'} code"></textarea></div>
-          <div class="ed-foot ix-foot" id="ix-foot"></div>
-        </section>
-        <section class="ix-res" id="ix-res" aria-live="polite"></section>
-        <section class="iw-host" id="iw-host" aria-label="Watch the code run" hidden></section>
-        <section class="ih-host" id="ih-host" aria-label="Help me understand" hidden></section>
-      </main>
+    <div class="ix-bar">
+      <button type="button" class="ds-tb ix-lefttog" id="ix-lefttog" aria-pressed="${iv.left}" aria-controls="ds-guide" title="Show or hide the problem panel" ${read ? 'hidden' : ''}>${DS_ICON.side}<span>Problem panel</span></button>
+      <div class="ix-modes" role="tablist" aria-label="Learning mode">${IV_MODES.map(([c, t, ic, sh], i)=> `<button type="button" role="tab" id="ix-mt-${c}" data-mode="${c}" aria-selected="${c===m}" aria-controls="ds-main" tabindex="${c===m ? 0 : -1}" ${inTest && c==='optimal' ? 'disabled title="Locked during the test"' : ''}><span class="ix-mn tnum" aria-hidden="true">${i + 1}</span>${DS_ICON[ic]}<span class="ix-ml">${t}</span><span class="ix-ms" aria-hidden="true">${sh}</span></button>`).join('')}</div>
+    </div>
+    <div class="ds-desk ix-desk">
+      <aside class="ds-guide ix-left" id="ds-guide" aria-label="The problem and hints" ${read || !iv.left ? 'hidden' : ''}></aside>
+      <main class="ds-centre ix-centre" id="ds-main" role="tabpanel" aria-labelledby="ix-mt-${m}"></main>
     </div></div>`;
   const on = (s, f)=>{ const b = box.querySelector(s); if(b) b.onclick = f; };
   on('#ix-back', ()=>{ iv.id = null; renderDsa(); routeSync(); scrollTo(0, 0); });
   on('#ix-pp', ()=> ivOpen(list[k - 1].id)); on('#ix-np', ()=> ivOpen(list[k + 1].id));
   on('#ix-finish', ()=> ivFinishTest());
-  box.querySelectorAll('[data-g]').forEach(b=> b.onclick = ()=>{ iv.guide = b.dataset.g; ivGuide(p); });
-  const tabs = [...box.querySelectorAll('[data-g]:not([disabled])')];
-  tabs.forEach((t, i)=> t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; iv.guide = n.dataset.g; ivGuide(p); box.querySelector('#ix-gt-' + iv.guide).focus(); });
-  box.querySelectorAll('[data-lg]').forEach(b=> b.onclick = ()=>{ iv.lang = b.dataset.lg; store.set('lr.i150.lang', iv.lang); ivRenderProblem(); });
-  ivGuide(p); ivEditor(p); ivShowRes(p); iwMount(p);
+  on('#ix-lefttog', ()=> ivToggleLeft());
+  const tabs = [...box.querySelectorAll('[data-mode]:not([disabled])')];
+  tabs.forEach((t, i)=>{ t.onclick = ()=> ivSetMode(t.dataset.mode);
+    t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); ivSetMode(tabs[(i + d + tabs.length) % tabs.length].dataset.mode); }; });
+  if(!read) ivLeft(p);
+  const main = box.querySelector('#ds-main');
+  ({problem: ivMProblem, solve: ivMSolve, mine: ivMMine, optimal: ivMOptimal})[m](p, main);
   if(inTest) ivTick();
 }
-function ivGuide(p){
-  const box = $('#dsa'), el = box.querySelector('#ix-gbody');
-  box.querySelectorAll('[data-g]').forEach(b=>{ const on = b.dataset.g===iv.guide; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
-  el.setAttribute('aria-labelledby', 'ix-gt-' + iv.guide);
-  ({problem: ivGProblem, stuck: ivGStuck, solution: ivGSolution})[iv.guide](p, el);
-  const g = box.querySelector('#ds-guide'); if(g && !dsNarrow()) g.scrollTop = 0;
+function ivToggleLeft(force){
+  iv.left = force==null ? !iv.left : !!force; store.set('lr.i150.left', iv.left ? 'show' : 'hide');
+  const page = $('#dsa .ix-page'), g = $('#ds-guide'), b = $('#ix-lefttog');
+  if(!page || !g) return;
+  page.classList.toggle('ix-noleft', !iv.left); g.hidden = !iv.left; if(b) b.setAttribute('aria-pressed', iv.left);
+  if(iv.left && !g.innerHTML) ivLeft(I150_BY[iv.id]);
 }
-function ivGProblem(p, el){
-  const ex = p.tests.slice(0, 2).map(ivSplit), st = ivP(p.id);
-  el.innerHTML = `<div class="ds-read">
-    <section class="ds-card ds-q1"><p class="ds-lead">${esc(p.story)}</p>${p.kind==='design' ? `<p class="ix-methods">${p.methods.map(m=> `<code>${esc(m)}</code>`).join(' ')}</p>` : ''}</section>
-    ${ex.map(([a, w], i)=> `<section class="ds-card ix-ex"><span class="ds-kick">Example ${i + 1}</span>${ivInputs(p, a)}<div class="ix-io-r out"><span>${p.kind==='design' ? 'returns' : 'answer'}</span><code>${esc(ivJson(w))}</code></div>${i===0 ? `<p class="ix-why">${esc(p.why)}</p>` : ''}</section>`).join('')}
-    <section class="ds-card"><span class="ds-kick">Rules</span><ul class="ds-goals">${p.rules.map(r=> `<li>${esc(r)}</li>`).join('')}</ul>${p.cmp && p.cmp!=='exact' ? `<p class="ds-note">${({sorted:'Any order of the answer is accepted.', nested:'Any order is accepted, inside the groups too.', outer:'The groups may come in any order.', float:'Numbers are accepted within 0.00001.', pick:'Where a call may return any one of several values, each of them is accepted.'})[p.cmp]}</p>` : ''}</section>
-    ${p.leetcode && !ivTest() ? `<p class="ix-also">The same question is <a href="https://leetcode.com/problems/${encodeURIComponent(p.leetcode)}/" target="_blank" rel="noopener noreferrer">also on LeetCode<span class="sr-only"> (opens in a new tab)</span></a>, in their own words and examples.</p>` : ''}
-    <section class="ds-card ix-mine"><span class="ds-kick">Your progress</span><p>${st.solved ? `Solved${st.slang==='py' ? ' in Python' : ''} after ${st.tries || 1} submission${(st.tries || 1)===1 ? '' : 's'}${st.stuck ? `, with ${st.stuck} step${st.stuck===1 ? '' : 's'} of help` : ' without help'}${st.saw ? ' (you had seen the solution)' : ''}.` : st.tries ? `${st.tries} submission${st.tries===1 ? '' : 's'} so far, best ${st.best || 0} of ${p.tests.length} tests.` : 'Not tried yet. Run the examples as often as you like; Submit runs every test.'}</p></section></div>`;
+
+/* ---------- the left panel: the problem in short, and hints one at a time ---------- */
+function ivLeft(p){
+  const el = $('#ds-guide'); if(!el) return;
+  const ex = p.tests.slice(0, 2).map(ivSplit), inTest = ivInTest(p);
+  el.innerHTML = `<header class="ds-lh"><p class="ds-lv">${ivLevel(p.level)}${ivSolved(p.id) ? `<span class="ix-ok">${DS_ICON.check}Solved</span>` : ''}</p><h1>${esc(p.title)}</h1></header>
+    <div class="ds-read ix-lread">
+      <p class="ix-story">${esc(p.story)}</p>${p.kind==='design' ? `<p class="ix-methods">${p.methods.map(x=> `<code>${esc(x)}</code>`).join(' ')}</p>` : ''}
+      ${ex.map(([a, w], i)=> `<div class="ix-ex ix-exs"><span class="ds-kick">Example ${i + 1}</span>${ivInputs(p, a)}<div class="ix-io-r out"><span>${p.kind==='design' ? 'returns' : 'answer'}</span><code>${esc(ivJson(w))}</code></div></div>`).join('')}
+      <details class="ix-rules"><summary>Rules</summary><ul class="ds-goals">${p.rules.map(r=> `<li>${esc(r)}</li>`).join('')}</ul></details>
+      <section class="ix-hints" aria-label="Hints"><h2 class="ds-kick">Hints</h2><div id="ix-ladder"></div></section>
+      <button type="button" class="link-btn inline ix-more-p" id="ix-full">Read the whole problem ${DS_ICON.next}</button>
+    </div>`;
+  el.querySelector('#ix-full').onclick = ()=> ivSetMode('problem');
+  if(inTest) el.querySelector('#ix-ladder').innerHTML = '<p class="ds-note">Hints are locked during the test.</p>';
+  else ivHints(p, el.querySelector('#ix-ladder'));
 }
-/* the "I'm stuck" ladder: one more step of help at a time, solution last */
+/* the "I'm stuck" ladder: one more step of help at a time; the solution is the last step, in Understand Optimal */
 function ivLadder(p){
   const L = p.lesson && DS_LES[p.lesson];
   return [
@@ -242,39 +278,63 @@ function ivLadder(p){
     {k:'The idea', h: `${esc(p.idea)}<ol class="ds-derive">${p.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>`},
   ];
 }
-function ivGStuck(p, el){
+function ivHints(p, el){
   const steps = ivLadder(p), n = Math.min(ivP(p.id).stuck || 0, steps.length);
-  el.innerHTML = `<div class="ds-read">
-    <p class="ds-note">Take one step of help at a time and go back to your code after each. Your progress notes how many steps you used.</p>
-    <ol class="ix-ladder">${steps.map((s, i)=> i < n ? `<li class="ds-card on"><span class="ds-kick">${i + 1}. ${s.k}</span><p>${s.h}</p></li>` : `<li class="ix-lock"><span class="tnum">${i + 1}</span>${s.k}</li>`).join('')}</ol>
-    ${n < steps.length ? `<button type="button" class="btn-ink sm" id="ix-more">Show ${n ? 'the next step' : 'the first hint'}</button>` : `<button type="button" class="btn sm" data-g2="solution">See the full solution ${DS_ICON.next}</button>`}</div>`;
-  const m = el.querySelector('#ix-more'); if(m) m.onclick = ()=>{ ivSave(p.id, s=>{ s.stuck = Math.min(steps.length, (s.stuck || 0) + 1); }); ivGStuck(p, el); const last = el.querySelectorAll('.ix-ladder .on'); if(last.length) last[last.length - 1].scrollIntoView({block:'nearest'}); const b = el.querySelector('#ix-more, [data-g2]'); if(b) b.focus({preventScroll:true}); };
-  el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=>{ if(p.sim) ds.sim = p.sim; const sim = p.sim; dsOpen(b.dataset.les, 'problem'); if(sim) ds.sim = sim; });
-  el.querySelectorAll('[data-g2]').forEach(b=> b.onclick = ()=>{ iv.guide = b.dataset.g2; ivGuide(p); });
+  el.innerHTML = `${n ? `<ol class="ix-ladder">${steps.slice(0, n).map((s, i)=> `<li class="on"><span class="ds-kick">${i + 1}. ${s.k}</span><p>${s.h}</p></li>`).join('')}</ol>` : `<p class="ds-note">${steps.length} hints, from a small nudge to the whole idea. Take one at a time and go back to your code after each.</p>`}
+    ${n < steps.length ? `<button type="button" class="btn sm" id="ix-more">Show hint ${n + 1} of ${steps.length}</button>` : `<button type="button" class="btn sm" id="ix-toopt">See the full solution ${DS_ICON.next}</button>`}`;
+  const mb = el.querySelector('#ix-more'); if(mb) mb.onclick = ()=>{ ivSave(p.id, s=>{ s.stuck = Math.min(steps.length, (s.stuck || 0) + 1); }); ivHints(p, el); const on = el.querySelectorAll('.on'); if(on.length) on[on.length - 1].scrollIntoView({block:'nearest'}); const b = el.querySelector('#ix-more, #ix-toopt'); if(b) b.focus({preventScroll:true}); };
+  const ob = el.querySelector('#ix-toopt'); if(ob) ob.onclick = ()=>{ iv.opt = 'idea'; ivSetMode('optimal'); };
+  el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> ivLesson(p, b.dataset.les));
 }
-function ivGSolution(p, el){
-  const st = ivP(p.id), open = st.solved || st.saw || (st.stuck || 0) >= ivLadder(p).length;
-  if(!open){
-    el.innerHTML = `<div class="ds-read"><section class="ds-card"><span class="ds-kick">Solution</span><p>The solution opens once you solve the problem or climb the whole “I'm stuck” ladder. Seeing it now is fine too; your progress will say you did.</p>
-      <div class="ds-links"><button type="button" class="btn sm" data-g2="stuck">Get a hint instead</button><button type="button" class="btn sm" id="ix-saw">Show the solution anyway</button></div></section></div>`;
-    el.querySelector('#ix-saw').onclick = ()=>{ ivSave(p.id, s=>{ s.saw = 1; }); ivGSolution(p, el); };
-    el.querySelector('[data-g2]').onclick = ()=>{ iv.guide = 'stuck'; ivGuide(p); };
-    return;
-  }
-  const lg = iv.solLang || 'py';
-  el.innerHTML = `<div class="ds-read">
-    <section class="ds-card"><span class="ds-kick">The approach most people try first</span><p>${esc(p.natural)}</p></section>
-    <section class="ds-card ds-q1"><span class="ds-kick">The idea · ${esc(p.pattern)}</span><p>${esc(p.idea)}</p><ol class="ds-derive">${p.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol>
-      <p class="ds-space"><b>Time</b> <code>${esc(p.time)}</code> · <b>Space</b> <code>${esc(p.space)}</code></p></section>
-    <section class="ds-card ix-solc"><div class="ds-ltabs" role="tablist" aria-label="Solution language">${[['py', 'Python'], ['java', 'Java']].map(([l, t])=> `<button type="button" role="tab" data-sl="${l}" aria-selected="${lg===l}">${t}</button>`).join('')}</div>${ivPre(lg==='py' ? p.py : p.java, lg)}</section>
-    <section class="ds-card"><span class="ds-kick">Common mistakes</span><ul class="ds-goals">${p.mistakes.map(m=> `<li>${esc(m)}</li>`).join('')}</ul>
-      ${p.lesson && DS_LES[p.lesson] ? `<button type="button" class="link-btn inline ds-watch" data-les="${p.lesson}">${DS_ICON.play}Watch the pattern in “${esc(DS_LES[p.lesson].title)}”</button>` : ''}</section></div>`;
-  el.querySelectorAll('[data-sl]').forEach(b=> b.onclick = ()=>{ iv.solLang = b.dataset.sl; ivGSolution(p, el); });
-  el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=>{ const sim = p.sim; dsOpen(b.dataset.les, 'problem'); if(sim){ ds.sim = sim; renderDsa(); } });
+function ivLesson(p, id){ const sim = id===p.lesson ? p.sim : null; dsOpen(id, 'problem'); if(sim){ ds.sim = sim; renderDsa(); } }
+
+/* ---------- 1. Problem ---------- */
+function ivMProblem(p, el){
+  const ex = p.tests.slice(0, 2).map(ivSplit), st = ivP(p.id), learn = (p.learn || []).filter(id=> DS_LES[id]), inTest = ivInTest(p);
+  el.innerHTML = `<article class="ix-doc">
+    <header class="ix-doch"><p class="ds-lv">${ivLevel(p.level)}<span class="ix-con">${esc(IV_TOPIC[p.topic].title)}</span>${ivSolved(p.id) ? `<span class="ix-ok">${DS_ICON.check}Solved</span>` : ''}</p><h1>${esc(p.title)}</h1></header>
+    <p class="ds-lead ix-story">${esc(p.story)}</p>${p.kind==='design' ? `<p class="ix-methods">${p.methods.map(x=> `<code>${esc(x)}</code>`).join(' ')}</p>` : ''}
+    <div class="ix-exg">${ex.map(([a, w], i)=> `<section class="ds-card ix-ex"><span class="ds-kick">Example ${i + 1}</span>${ivInputs(p, a)}<div class="ix-io-r out"><span>${p.kind==='design' ? 'returns' : 'answer'}</span><code>${esc(ivJson(w))}</code></div>${i===0 ? `<p class="ix-why">${esc(p.why)}</p>` : ''}</section>`).join('')}</div>
+    <div class="ix-meta">
+      <section><h2 class="ds-kick">Rules</h2><ul class="ds-goals">${p.rules.map(r=> `<li>${esc(r)}</li>`).join('')}</ul>${p.cmp && p.cmp!=='exact' ? `<p class="ds-note">${({sorted:'Any order of the answer is accepted.', nested:'Any order is accepted, inside the groups too.', outer:'The groups may come in any order.', float:'Numbers are accepted within 0.00001.', pick:'Where a call may return any one of several values, each of them is accepted.'})[p.cmp]}</p>` : ''}</section>
+      <section><h2 class="ds-kick">Ideas it uses</h2><p class="ix-tags"><span class="ix-tag ix-tagm">${esc(IV_TOPIC[p.topic].title)}</span>${(p.tags || []).map(t=> `<span class="ix-tag">${esc(ivTagT(t))}</span>`).join('')}</p></section>
+    </div>
+    ${learn.length && !inTest ? `<section class="ix-learn"><h2 class="ds-kick">Watch these lessons first</h2><div class="ix-lgrid">${learn.map(id=>{ const L = DS_LES[id], md = dsModOf(id);
+      return `<button type="button" class="ds-card ix-lcard" data-les="${id}">${dsDone(id) ? `<span class="ds-st done" aria-label="Watched">${DS_ICON.check}</span>` : `<span class="ix-lplay" aria-hidden="true">${DS_ICON.play}</span>`}<span><b>${esc(L.title)}</b><small>${md ? esc(md.title) : 'DSA lesson'}${dsDone(id) ? ' · watched' : ''}</small></span></button>`; }).join('')}</div></section>` : ''}
+    <section class="ix-start"><p>${st.solved ? `Solved${st.slang==='py' ? ' in Python' : st.slang==='java' ? ' in Java' : ''} after ${st.tries || 1} submission${(st.tries || 1)===1 ? '' : 's'}${st.stuck ? `, with ${st.stuck} hint${st.stuck===1 ? '' : 's'}` : ' without hints'}${st.saw ? ' (you had seen the solution)' : ''}.` : st.tries ? `${st.tries} submission${st.tries===1 ? '' : 's'} so far, best ${st.best || 0} of ${p.tests.length} tests.` : 'Try it yourself first. Then watch your own code run, and only after that look at our solution.'}</p>
+      <button type="button" class="btn-ink" id="ix-go">${st.tries || st.code ? 'Back to my code' : 'Start solving'} ${DS_ICON.next}</button></section>
+    ${p.leetcode && !inTest ? `<p class="ix-also">Also on LeetCode as <a href="https://leetcode.com/problems/${encodeURIComponent(p.leetcode)}/" target="_blank" rel="noopener noreferrer">${esc(p.title)}<span class="sr-only"> (opens in a new tab)</span></a>. Learners Room is independent and not affiliated with LeetCode; the wording, examples, tests and solutions here are our own.</p>` : ''}
+  </article>`;
+  el.querySelector('#ix-go').onclick = ()=> ivSetMode('solve');
+  el.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> ivLesson(p, b.dataset.les));
 }
 
-/* ---------- the editor and the results ---------- */
+/* ---------- 2. Solve ---------- */
 let ivSavedT = 0;
+function ivMSolve(p, el){
+  const fields = p.kind==='design' ? [['calls', 'Calls'], ['args', 'Arguments']] : p.params.map(n=> [n, n]);
+  const [a0] = ivSplit(p.tests[0]), v0 = p.kind==='design' ? [a0[0], a0[1]] : a0, own = iv.own && iv.own.id===p.id ? iv.own : null;
+  el.innerHTML = `<section class="ix-ed" aria-label="Code editor">
+      <div class="ds-ltabs ix-ltabs" role="tablist" aria-label="Language">${[['py', 'Python 3'], ['java', 'Java']].map(([l, t])=> `<button type="button" role="tab" data-lg="${l}" aria-selected="${iv.lang===l}">${t}</button>`).join('')}<span class="spacer"></span><span class="ed-saved" id="ix-saved" aria-live="polite"></span><button type="button" class="link-btn inline ix-reset" id="ix-reset" title="Put the starting code back">Reset</button></div>
+      <div class="ed-body ix-body"><div class="ed-gutter" id="ix-gutter" aria-hidden="true">1</div><textarea id="ix-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your ${iv.lang==='java' ? 'Java' : 'Python'} code"></textarea></div>
+      <form class="iw-form ix-own" id="ix-own" ${iv.ownOpen ? '' : 'hidden'}><p class="ds-note">Run your code on your own input. Each value is JSON, like <code>[2, 7, 11]</code>, <code>"text"</code> or <code>[[1, 0], [0, 1]]</code>. The expected answer comes from our solution.</p>${fields.map(([k, t], i)=> `<label class="al-f"><span>${esc(t)}</span><input name="${esc(k)}" value="${esc(JSON.stringify(own ? (p.kind==='design' ? own.args[i] : own.args[i]) : v0[i]))}" autocomplete="off" spellcheck="false"></label>`).join('')}
+        <div class="al-fbtn"><button type="submit" class="btn sm">Run on this input</button></div><p class="al-err" role="alert" hidden></p></form>
+      <div class="ed-foot ix-foot" id="ix-foot"></div>
+    </section>
+    <section class="ix-res" id="ix-res" aria-live="polite"></section>`;
+  el.querySelectorAll('[data-lg]').forEach(b=> b.onclick = ()=>{ iv.lang = b.dataset.lg; store.set('lr.i150.lang', iv.lang); ivMSolve(p, el); });
+  ivEditor(p); ivShowRes(p);
+  const f = el.querySelector('#ix-own');
+  f.onsubmit = e=>{ e.preventDefault(); const args = ivReadForm(p, f); if(args) ivRunOwn(p, args); };
+}
+/* parse the "your input" form; shows the problem and returns null when a value is not valid */
+function ivReadForm(p, f){
+  const err = f.querySelector('.al-err'), got = [];
+  err.hidden = true;
+  for(const inp of f.querySelectorAll('input')){ try{ got.push(JSON.parse(inp.value)); }catch(x){ err.textContent = `${inp.name} is not valid JSON. Check the brackets, commas and quotes.`; err.hidden = false; inp.focus(); return null; } }
+  if(p.kind==='design' && !(Array.isArray(got[0]) && Array.isArray(got[1]) && got[0].length===got[1].length && got[1].every(Array.isArray) && got[0][0]===p.cls)){ err.textContent = `Calls is a list of method names starting with "${p.cls}", and Arguments one list of arguments per call, the same length.`; err.hidden = false; return null; }
+  return got;
+}
 function ivEditor(p){
   const ta = $('#ix-code'), gut = $('#ix-gutter'), lg = iv.lang;
   ta.value = ivCode(p, lg);
@@ -285,58 +345,253 @@ function ivEditor(p){
   ta.onscroll = ()=>{ gut.scrollTop = ta.scrollTop; };
   ta.onkeydown = e=>{
     if(e.key==='Tab' && !e.shiftKey){ e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.oninput(); }
-    else if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); if(lg==='py') ivRun(p, e.shiftKey); }
+    else if(e.key==='Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); ivRun(p, e.shiftKey); }
     else if(e.key==='Enter'){ /* keep the indent of the line */ const s = ta.selectionStart, line = ta.value.slice(ta.value.lastIndexOf('\n', s - 1) + 1, s), ind = (line.match(/^\s*/) || [''])[0] + (/[:{]\s*$/.test(line) ? '    ' : '');
       e.preventDefault(); ta.setRangeText('\n' + ind, s, ta.selectionEnd, 'end'); ta.oninput(); }
   };
   $('#ix-reset').onclick = ()=>{ ta.value = lg==='java' ? p.start_java : p.start_py; store.set(ivDraftKey(p.id, lg), ta.value); gutter(); ta.focus(); };
-  const foot = $('#ix-foot');
-  if(lg==='py') foot.innerHTML = `<button type="button" class="btn" id="ix-run" title="Run the examples (Ctrl+Enter)">Run examples</button><button type="button" class="btn-ink" id="ix-sub" title="Run every test (Ctrl+Shift+Enter)">Submit</button><span class="spacer"></span><span class="ed-note">${p.tests.length} tests · checks answers, not speed</span>`;
-  else foot.innerHTML = `<p class="ix-java">Java answers cannot run in the browser yet, so this editor keeps your Java code without judging it. Run it with <code>javac</code> on your computer, or check the same idea in Python here. The reference solution is under Solution.</p><button type="button" class="btn sm" id="ix-copy">Copy code</button>`;
-  const r = $('#ix-run'), s = $('#ix-sub'), c = $('#ix-copy');
-  if(r) r.onclick = ()=> ivRun(p, false);
-  if(s) s.onclick = ()=> ivRun(p, true);
-  if(c) c.onclick = ()=>{ const done = ()=>{ c.textContent = 'Copied'; setTimeout(()=>{ c.textContent = 'Copy code'; }, 1500); };
-    if(navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, ()=>{ ta.select(); }); else ta.select(); };
+  ivFoot(p);
+}
+function ivFoot(p){
+  const foot = $('#ix-foot'); if(!foot) return;
+  const busy = iv.busy;
+  if(iv.lang==='java' && !ivJavaReady()){
+    foot.innerHTML = `<p class="ix-java">Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type. Switch to Python 3 to run your answer now; our Java solution is in Understand Optimal.</p><button type="button" class="btn sm" id="ix-copy">Copy code</button>`;
+    const c = foot.querySelector('#ix-copy'), ta = $('#ix-code');
+    c.onclick = ()=>{ const done = ()=>{ c.textContent = 'Copied'; setTimeout(()=>{ c.textContent = 'Copy code'; }, 1500); }; if(navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, ()=> ta.select()); else ta.select(); };
+    return;
+  }
+  foot.innerHTML = `${busy ? `<button type="button" class="btn" id="ix-stop" title="Stop the code that is running">${DS_ICON.close}Stop</button>` : `<button type="button" class="btn" id="ix-run" title="Run the examples (Ctrl+Enter)">Run examples</button><button type="button" class="btn-ink" id="ix-sub" title="Run every test (Ctrl+Shift+Enter)">Submit</button>`}
+    <button type="button" class="ds-tb" id="ix-owntog" aria-expanded="${!!iv.ownOpen}" aria-controls="ix-own" ${busy ? 'disabled' : ''}>${DS_ICON.edit}<span>Your input</span></button><span class="spacer"></span><span class="ed-note">${p.tests.length} tests · checks answers, not speed</span>`;
+  const on = (s, f)=>{ const b = foot.querySelector(s); if(b) b.onclick = f; };
+  on('#ix-run', ()=> ivRun(p, false)); on('#ix-sub', ()=> ivRun(p, true)); on('#ix-stop', ()=> ivStop());
+  on('#ix-owntog', ()=>{ iv.ownOpen = !iv.ownOpen; const f = $('#ix-own'); f.hidden = !iv.ownOpen; foot.querySelector('#ix-owntog').setAttribute('aria-expanded', iv.ownOpen); if(iv.ownOpen) f.querySelector('input').focus(); });
+}
+/* Java runs on the server runner (tools/java-runner) when src/config/judge.json names it; until then it says so */
+const ivJavaReady = ()=> typeof IV_JAVA_URL==='string' && !!IV_JAVA_URL;
+async function ivJudgeLang(p, lg, code, tests, onOne){
+  if(lg==='py') return ivJudge(p, code, tests, onOne);
+  if(!ivJavaReady()) return {fail: 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved here; Python runs in your browser now.', results:[]};
+  return ivJavaJudge(p, code, tests, onOne);
 }
 async function ivRun(p, all){
   if(iv.busy) return;
-  const code = $('#ix-code').value, tests = all ? p.tests : p.tests.slice(0, IV_EXAMPLES);
-  iv.busy = true; iv.res[p.id] = {all, tests: tests.length, results:[], loading: !ivJ.w, running:true};
-  ivShowRes(p); ivButtons(true);
+  const lg = iv.lang, code = $('#ix-code').value, tests = all ? p.tests : p.tests.slice(0, IV_EXAMPLES);
+  iv.busy = true; iv.res[p.id] = {all, lg, tests: tests.length, results:[], loading: lg==='py' && !ivJ.w, running:true};
+  ivShowRes(p); ivFoot(p);
   let out;
-  try{ out = await ivJudge(p, code, tests, r=>{ const R = iv.res[p.id]; if(R){ R.loading = false; R.results.push(r); ivShowRes(p); } }); }
+  try{ out = await ivJudgeLang(p, lg, code, tests, r=>{ const R = iv.res[p.id]; if(R){ R.loading = false; R.results.push(r); ivShowRes(p); } }); }
   catch(e){ out = {fail: e.message, results:[]}; }
-  iv.busy = false; ivButtons(false);
-  const R = iv.res[p.id] = {all, tests: tests.length, results: out.results || [], load: out.load, line: out.line, limit: out.limit, fail: out.fail};
-  const passed = R.results.filter(x=> x.ok).length, ok = !R.load && !R.fail && R.limit==null && passed===tests.length;
-  if(all && !R.fail){
-    ivSave(p.id, s=>{ s.tries = (s.tries || 0) + 1; s.best = Math.max(s.best || 0, passed); if(ok && !s.solved){ s.solved = Date.now(); s.slang = 'py'; } });
+  iv.busy = false; ivFoot(p);
+  const R = iv.res[p.id] = {all, lg, code, tests: tests.length, results: out.results || [], load: out.load, line: out.line, limit: out.limit, fail: out.fail, cancelled: out.cancelled};
+  const passed = R.results.filter(x=> x.ok).length, ok = !R.load && !R.fail && !R.cancelled && R.limit==null && passed===tests.length;
+  if(all && !R.fail && !R.cancelled){
+    ivSave(p.id, s=>{ s.tries = (s.tries || 0) + 1; s.best = Math.max(s.best || 0, passed); if(ok && !s.solved){ s.solved = Date.now(); s.slang = lg; } });
     ivTestRecord(p, passed, ok);
   }
   R.solved = all && ok;
   ivShowRes(p);
-  if(R.solved){ const h = $('#ds-guide .ds-lv'); if(h && !h.querySelector('.ix-ok')) h.insertAdjacentHTML('beforeend', `<span class="ix-ok">${DS_ICON.check}Solved</span>`); }
+  if(R.solved && lg==='py' && !ivInTest(p)) ivWaste(p, code);
 }
-function ivButtons(busy){ ['#ix-run', '#ix-sub'].forEach(s=>{ const b = $(s); if(b) b.disabled = busy; }); }
+/* run the learner's code (and our solution, for the expected answer) on their own input */
+async function ivRunOwn(p, args){
+  if(iv.busy) return;
+  if(JSON.stringify(args).length > 200000){ iv.res[p.id] = {fail:'That input is too big to run here. Keep it under about 200,000 characters.', results:[], tests:1}; ivShowRes(p); return; }
+  iv.own = {id:p.id, args};
+  const lg = iv.lang, code = $('#ix-code').value;
+  iv.busy = true; iv.res[p.id] = {own:true, lg, tests:1, results:[], loading: !ivJ.w, running:true}; ivShowRes(p); ivFoot(p);
+  let want = null, out;
+  try{
+    const ref = await ivJudge(p, p.py, [{args}]);
+    const r0 = ref.results && ref.results[0];
+    if(ref.cancelled){ out = {cancelled:true, results:[]}; }
+    else if(!r0 || r0.err){ out = {fail: 'This input breaks the problem\'s rules' + (r0 && r0.err ? ` (our solution stops with ${r0.err.replace(/ \(line \d+\)$/, '')})` : '') + '. Check the rules in the problem panel.', results:[]}; }
+    else { want = JSON.parse(r0.got); out = await ivJudgeLang(p, lg, code, [{args, expect: want}]); }
+  }catch(e){ out = {fail: e.message, results:[]}; }
+  iv.busy = false; ivFoot(p);
+  iv.res[p.id] = {own:true, args, lg, code, tests:1, results: out.results || [], load: out.load, line: out.line, limit: out.limit, fail: out.fail, cancelled: out.cancelled};
+  ivShowRes(p);
+}
 function ivShowRes(p){
   const el = $('#ix-res'); if(!el) return;
   const R = iv.res[p.id];
-  if(!R){ el.innerHTML = `<p class="ix-idle">${iv.lang==='py' ? 'Results appear here. <b>Run examples</b> checks the first ' + Math.min(IV_EXAMPLES, p.tests.length) + ' tests; <b>Submit</b> checks all ' + p.tests.length + '.' : 'Switch to Python to run your answer against the tests.'}</p>`; return; }
-  const passed = R.results.filter(x=> x.ok).length;
+  if(!R){ el.innerHTML = `<p class="ix-idle">${iv.lang==='py' || ivJavaReady() ? `Results appear here. <b>Run examples</b> checks the first ${Math.min(IV_EXAMPLES, p.tests.length)} tests; <b>Submit</b> checks all ${p.tests.length}.` : 'Java answers run on our Java runner, which is not switched on for this site yet. Your Java code is saved as you type; switch to Python 3 to run your answer now.'}</p>`; return; }
+  const passed = R.results.filter(x=> x.ok).length, what = R.own ? 'your input' : R.all ? 'tests' : 'examples';
   let head;
-  if(R.running) head = R.loading ? `<span class="ix-spin" aria-hidden="true"></span>Starting Python in your browser. The first run downloads about 12 MB, then it stays ready.` : `<span class="ix-spin" aria-hidden="true"></span>Running test ${R.results.length + 1} of ${R.tests}…`;
+  if(R.running) head = R.loading ? `<span class="ix-spin" aria-hidden="true"></span>Starting Python in your browser. The first run downloads about 12 MB, then it stays ready.` : `<span class="ix-spin" aria-hidden="true"></span>${R.own ? 'Running on your input…' : `Running test ${R.results.length + 1} of ${R.tests}…`}`;
+  else if(R.cancelled) head = `<span class="bad">Stopped.</span> You stopped the run${R.results.length ? ` after ${R.results.length} test${R.results.length===1 ? '' : 's'}` : ''}.`;
   else if(R.fail) head = `<span class="bad">Could not run.</span> ${esc(R.fail)}`;
   else if(R.load) head = `<span class="bad">Your code did not load.</span> ${esc(R.load)}`;
-  else if(R.limit!=null) head = `<span class="bad">Stopped.</span> Test ${R.limit + 1} ran for more than ${IV_LIMIT/1000} seconds, so it was stopped. Is there a loop that never ends?`;
-  else head = R.solved ? `<span class="good">Accepted.</span> All ${R.tests} tests pass.` : passed===R.tests ? `<span class="good">All ${R.tests} examples pass.</span> Submit to run every test.` : `<span class="bad">${passed} of ${R.tests} ${R.all ? 'tests' : 'examples'} pass.</span>`;
-  const rows = R.results.map(r=>{ const [a] = ivSplit(p.tests[r.i]);
-    return `<details class="ix-t ${r.ok ? 'ok' : 'no'}" ${!r.ok && R.results.findIndex(x=> !x.ok)===R.results.indexOf(r) ? 'open' : ''}><summary><span class="ix-mark" aria-hidden="true">${r.ok ? '✓' : '✗'}</span>Test ${r.i + 1}<span class="sr-only">${r.ok ? ' passed' : ' failed'}</span><span class="spacer"></span><span class="tnum">${r.ms} ms</span></summary>
-      <div class="ix-io">${ivInputs(p, a)}<div class="ix-io-r"><span>expected</span><code>${esc(r.expect)}</code></div>${r.err ? `<div class="ix-io-r bad"><span>error</span><code>${esc(r.err)}${r.line ? ` (line ${r.line})` : ''}</code></div>` : `<div class="ix-io-r ${r.ok ? '' : 'bad'}"><span>yours</span><code>${esc(r.got)}</code></div>`}${r.out ? `<div class="ix-io-r"><span>printed</span><pre>${esc(r.out)}</pre></div>` : ''}</div><button type="button" class="link-btn inline ix-wt" data-wt="${r.i}">${DS_ICON.play}Watch your code run this test</button></details>`; }).join('');
-  el.innerHTML = `<div class="ix-rh${R.solved ? ' win' : ''}"><p>${head}</p>${R.solved && !ivTest() ? `<button type="button" class="btn sm" data-g3="solution">Compare with the solution</button>` : ''}</div>${rows}${R.load && R.line ? `<p class="ds-note">The error is on line ${R.line} of your code.</p>` : ''}`;
-  const b = el.querySelector('[data-g3]'); if(b) b.onclick = ()=>{ iv.guide = 'solution'; ivGuide(p); };
-  el.querySelectorAll('[data-wt]').forEach(x=> x.onclick = ()=> iwWatchTest(p, +x.dataset.wt));
+  else if(R.limit!=null) head = `<span class="bad">Stopped.</span> ${R.own ? 'Your input' : `Test ${R.limit + 1}`} ran for more than ${IV_LIMIT/1000} seconds, so it was stopped. Is there a loop that never ends?`;
+  else if(R.own) head = passed ? `<span class="good">Your code gives the expected answer.</span>` : `<span class="bad">Your code gives a different answer from ours.</span>`;
+  else head = R.solved ? `<span class="good">Accepted.</span> All ${R.tests} tests pass.` : passed===R.tests ? `<span class="good">All ${R.tests} examples pass.</span> Submit to run every test.` : `<span class="bad">${passed} of ${R.tests} ${what} pass.</span>`;
+  const first = R.results.find(x=> !x.ok);
+  const rows = R.results.map(r=>{ const a = R.own ? R.args : ivSplit(p.tests[r.i])[0], isFirst = r===first;
+    return `<details class="ix-t ${r.ok ? 'ok' : 'no'}" ${isFirst ? 'open' : ''}><summary><span class="ix-mark" aria-hidden="true">${r.ok ? '✓' : '✗'}</span>${R.own ? 'Your input' : 'Test ' + (r.i + 1)}<span class="sr-only">${r.ok ? ' passed' : ' failed'}</span><span class="spacer"></span><span class="tnum">${r.ms} ms</span></summary>
+      <div class="ix-io">${ivInputs(p, a)}<div class="ix-io-r"><span>expected</span><code>${esc(r.expect)}</code></div>${r.err ? `<div class="ix-io-r bad"><span>error</span><code>${esc(r.err)}</code></div>` : `<div class="ix-io-r ${r.ok ? '' : 'bad'}"><span>yours</span><code>${esc(r.got)}</code></div>`}${!r.ok && !r.err ? ivFirstDiff(r) : ''}${r.out ? `<div class="ix-io-r"><span>printed</span><pre>${esc(r.out)}</pre></div>` : ''}</div>
+      ${R.lg==='py' ? `<button type="button" class="link-btn inline ix-wt" data-wt="${R.own ? 'own' : r.i}">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}</details>`; }).join('');
+  const fail = !R.running && !R.solved && !R.cancelled && !(R.own && passed) && (first || R.load || R.limit!=null);
+  el.innerHTML = `<div class="ix-rh${R.solved ? ' win' : ''}"><p>${head}</p></div>${rows}${R.load && R.line ? `<p class="ds-note">The error is on line ${R.line} of your code.</p>` : ''}
+    ${fail && !ivInTest(p) ? ivDebugBox(p, R, first) : ''}<div id="ix-waste"></div>`;
+  el.querySelectorAll('[data-wt]').forEach(x=> x.onclick = ()=> x.dataset.wt==='own' ? ivWatchOn(p, 0, {args:R.args, expect: JSON.parse(R.results[0].expect)}) : ivWatchOn(p, +x.dataset.wt));
+  if(fail && !ivInTest(p)) ivWireDebug(p, R, first);
   if(R.load && R.line){ const ta = $('#ix-code'); if(ta){ const lines = ta.value.split('\n'), at = lines.slice(0, R.line - 1).join('\n').length + (R.line > 1 ? 1 : 0); ta.setSelectionRange(at, at + (lines[R.line - 1] || '').length); } }
+}
+/* where two answers first differ: the first index of a list, or the first letter of a text */
+function ivFirstDiff(r){
+  let want, got; try{ want = JSON.parse(r.expect); got = JSON.parse(r.got); }catch(e){ return ''; }
+  if(Array.isArray(want) && Array.isArray(got)){
+    const n = Math.min(want.length, got.length);
+    for(let i = 0; i < n; i++) if(JSON.stringify(want[i])!==JSON.stringify(got[i]) && !(want[i] && want[i].any)) return `<p class="ix-diff">First difference at index ${i}: yours has <code>${esc(ivJson(got[i]))}</code>, expected <code>${esc(ivJson(want[i]))}</code>.</p>`;
+    if(want.length!==got.length) return `<p class="ix-diff">Yours has ${got.length} item${got.length===1 ? '' : 's'}; the expected answer has ${want.length}.</p>`;
+  }
+  if(typeof want==='string' && typeof got==='string'){ let i = 0; while(i < want.length && want[i]===got[i]) i++; return `<p class="ix-diff">The texts first differ at position ${i}.</p>`; }
+  return '';
+}
+
+/* ---------- when a test fails: debugging hints, one at a time, worked out from the failing input ---------- */
+function ivFacts(p, args){
+  const out = [], seen = new Set();
+  const look = (v, name)=>{
+    if(Array.isArray(v)){
+      if(!v.length) out.push(`<code>${esc(name)}</code> is empty.`);
+      else if(v.length===1) out.push(`<code>${esc(name)}</code> has just one item.`);
+      const flat = v.filter(x=> typeof x==='number' || typeof x==='string');
+      if(flat.length===v.length && v.length > 1){
+        if(new Set(flat.map(x=> JSON.stringify(x))).size < flat.length) out.push(`<code>${esc(name)}</code> has repeated values.`);
+        if(flat.every(x=> x===flat[0])) out.push(`Every value in <code>${esc(name)}</code> is the same.`);
+        if(flat.some(x=> typeof x==='number' && x < 0)) out.push(`<code>${esc(name)}</code> has negative numbers.`);
+        if(flat.some(x=> x===0)) out.push(`<code>${esc(name)}</code> has a 0 in it.`);
+        if(flat.every((x, i)=> !i || flat[i - 1] <= x)) out.push(`<code>${esc(name)}</code> is already sorted.`);
+        else if(flat.every((x, i)=> !i || flat[i - 1] >= x)) out.push(`<code>${esc(name)}</code> is sorted from largest to smallest.`);
+      }
+    } else if(typeof v==='string'){ if(!v.length) out.push(`<code>${esc(name)}</code> is an empty text.`); else if(v.length===1) out.push(`<code>${esc(name)}</code> is a single letter.`); }
+    else if(typeof v==='number'){ if(v===0) out.push(`<code>${esc(name)}</code> is 0.`); else if(v < 0) out.push(`<code>${esc(name)}</code> is negative.`); }
+    else if(v===null) out.push(`<code>${esc(name)}</code> is empty (None).`);
+  };
+  if(p.kind!=='design') args.forEach((v, i)=>{ const n = p.params[i] || 'arg' + i; if(!seen.has(n)){ seen.add(n); look(v, n); } });
+  return out;
+}
+function ivDebugSteps(p, R, r){
+  const steps = [];
+  if(R.limit!=null) steps.push({k:'Look for a loop that never ends', h:'Find each <code>while</code> loop and ask: what changes on every pass, and does it always move toward the end condition? Visualize My Code shows the first steps, so you can see which variables stop changing.'});
+  if(R.load) steps.push({k:'Read the error', h:`${esc(R.load)}. The line number points at where Python gave up; the mistake is often on that line or the one above it.`});
+  if(r && r.err) steps.push({k:'Read the error', h:`Your code stopped with <code>${esc(r.err)}</code>. ${/IndexError/.test(r.err) ? 'An index went past the end (or before the start) of a list. Check the first and last values your index takes.' : /KeyError/.test(r.err) ? 'A key was read from a dict before it was put in. Check what happens the first time you see a value.' : /TypeError|AttributeError/.test(r.err) ? 'A value was not the type you expected, often None. Check what your variables hold when the input is small or empty.' : /Recursion/.test(r.err) ? 'The recursion never reaches its base case for this input.' : 'Visualize My Code stops on the line that failed and shows the variables at that moment.'}`});
+  if(r){ const args = R.own ? R.args : ivSplit(p.tests[r.i])[0], f = ivFacts(p, args);
+    steps.push({k:'What is special about this input?', h: f.length ? `${f.join(' ')} Does your code handle that case? Try it by hand with the smallest input like this one.` : 'Work through this input by hand, writing down each variable after every line, and compare with what your code prints.'}); }
+  p.mistakes.forEach((m, i)=> steps.push({k:`A common mistake${p.mistakes.length > 1 ? ` (${i + 1} of ${p.mistakes.length})` : ''}`, h: esc(m) + '. Does your code do this?'}));
+  return steps;
+}
+function ivDebugBox(p, R, r){
+  const steps = ivDebugSteps(p, R, r), n = Math.min(iv.dbg && iv.dbg.id===p.id ? iv.dbg.n : 0, steps.length), ask = ivAskName();
+  return `<section class="ds-card ix-dbg" aria-label="Debugging help"><span class="ds-kick">Find the bug</span>
+    ${n ? `<ol class="ix-ladder">${steps.slice(0, n).map((s, i)=> `<li class="on"><span class="ds-kick">${i + 1}. ${s.k}</span><p>${s.h}</p></li>`).join('')}</ol>` : '<p>Read the failing test above first. Then take one debugging hint at a time.</p>'}
+    <div class="ds-links">${n < steps.length ? `<button type="button" class="btn sm" id="ix-dbg-more">${n ? 'Another debugging hint' : 'Give me a debugging hint'}</button>` : ''}
+      ${R.lg==='py' && (r || R.limit!=null) ? `<button type="button" class="btn sm" id="ix-dbg-watch">${DS_ICON.play}Visualize my code on this ${R.own ? 'input' : 'test'}</button>` : ''}
+      ${ask ? `<button type="button" class="btn sm" id="ix-dbg-ask">${esc(ask)}</button>` : ''}</div></section>`;
+}
+function ivWireDebug(p, R, r){
+  const el = $('#ix-res'); if(!el) return;
+  const mb = el.querySelector('#ix-dbg-more'); if(mb) mb.onclick = ()=>{ iv.dbg = {id:p.id, n: (iv.dbg && iv.dbg.id===p.id ? iv.dbg.n : 0) + 1}; ivShowRes(p); const on = $('#ix-res .ix-dbg .on:last-child'); if(on) on.scrollIntoView({block:'nearest'}); const b = $('#ix-dbg-more') || $('#ix-dbg-watch'); if(b) b.focus({preventScroll:true}); };
+  const wb = el.querySelector('#ix-dbg-watch'); if(wb) wb.onclick = ()=> R.own ? ivWatchOn(p, 0, {args:R.args, expect: r ? JSON.parse(r.expect) : null}) : ivWatchOn(p, r ? r.i : (R.limit || 0));
+  const ab = el.querySelector('#ix-dbg-ask'); if(ab) ab.onclick = ()=> ivAskAbout(p, R, r);
+}
+/* Ask Tony (the site's mentor) when it is on this site, else the AI Coach; nothing when neither is */
+function ivAskName(){ return window.LR_TONY && window.LR_TONY.askAbout ? 'Ask Tony' : typeof cxAskAbout==='function' ? 'Ask the Coach' : ''; }
+function ivAskAbout(p, R, r, step){
+  const ctx = {code: R.code || ivMine(p, R.lg || 'py'), lang: R.lg || 'py', input: r ? (R.own ? JSON.stringify(R.args) : r.args || JSON.stringify(ivSplit(p.tests[r.i])[0])) : '', expected: r ? r.expect || '' : '', actual: r ? (r.got || '') : '', error: (r && r.err) || R.load || (R.limit!=null ? `ran for more than ${IV_LIMIT/1000} seconds and was stopped` : ''), step: step || ''};
+  if(window.LR_TONY && window.LR_TONY.askAbout) return window.LR_TONY.askAbout('i150', p.id, ctx);
+  if(typeof cxAskAbout==='function') return cxAskAbout(p.id);
+}
+
+/* ---------- accepted, but doing extra work: counted, not guessed ---------- */
+async function ivWaste(p, code){
+  const el = $('#ix-waste'); if(!el) return;
+  el.innerHTML = `<p class="ds-note"><span class="ix-spin" aria-hidden="true"></span>Counting the work your code does on every test…</p>`;
+  let A, B;
+  try{ A = await LR_I150.help.measure(p, code); B = A.limit || A.load || A.cancelled ? null : await LR_I150.help.measure(p, p.py); }
+  catch(e){ el.innerHTML = ''; return; }
+  if(!el.isConnected) return;
+  if(!A || !B || A.limit || A.load || B.limit || B.load || A.cancelled || B.cancelled){ el.innerHTML = ''; return; }
+  const rows = A.rows.map((r, i)=> ({i, n:r.n, a:r.lines, b:B.rows[i].lines})).filter(r=> r.n > 0);
+  if(!rows.length){ el.innerHTML = ''; return; }
+  const big = rows.reduce((x, y)=> y.n > x.n || (y.n===x.n && y.a > x.a) ? y : x);
+  /* how fast each count grows with n across the tests: the slope of log(lines) against log(n), least squares */
+  const slope = k=>{ const pts = rows.filter(r=> r.n >= 2 && r[k] > 0); if(new Set(pts.map(r=> r.n)).size < 3) return null;
+    const X = pts.map(r=> Math.log(r.n)), Y = pts.map(r=> Math.log(r[k])), mx = X.reduce((a, b)=> a + b)/X.length, my = Y.reduce((a, b)=> a + b)/Y.length;
+    const d = X.reduce((a, x)=> a + (x - mx)**2, 0); return d ? X.reduce((a, x, i)=> a + (x - mx)*(Y[i] - my), 0)/d : null; };
+  const sa = slope('a'), sb = slope('b'), ratio = big.a/Math.max(1, big.b), grows = sa!=null && sb!=null && sa - sb >= .4;
+  if(ratio < 2.5 && !(grows && ratio > 1.3)){ el.innerHTML = `<p class="ds-note ix-eff">Counted on every test: your code ran ${big.a.toLocaleString('en-US')} lines on the largest test and our solution ${big.b.toLocaleString('en-US')}${sa!=null && sb!=null ? `, and both grow at about the same rate as n grows` : ''}.</p>`; return; }
+  el.innerHTML = `<section class="ds-card ix-eff"><span class="ds-kick">It passes, but it does extra work</span>
+    <p>On test ${big.i + 1} (n = ${big.n.toLocaleString('en-US')}), your code ran <b class="tnum">${big.a.toLocaleString('en-US')}</b> lines and our solution <b class="tnum">${big.b.toLocaleString('en-US')}</b>: about ${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)} times as many.${grows ? ` The gap widens as n grows: across the tests your count grew about like n<sup>${sa.toFixed(1)}</sup> and ours like n<sup>${sb.toFixed(1)}</sup>, so on the largest inputs the rules allow, yours would be far slower.` : ''} Both were counted in your browser while the code ran.</p>
+    <p class="ds-note" id="ix-busy"></p>
+    <div class="ds-links"><button type="button" class="btn sm" id="ix-cmp">Compare my code with the optimal solution</button></div></section>`;
+  el.querySelector('#ix-cmp').onclick = ()=> ivCompare(p);
+  /* which line of theirs does the work: count it on that test */
+  const [args, want] = ivSplit(p.tests[big.i]);
+  const R = await LR_I150.watch.trace(p, code, args, want);
+  const b = $('#ix-busy'); if(!b || !R || !R.perLine) return;
+  const top = Object.entries(R.perLine).sort((x, y)=> y[1] - x[1])[0], line = (code.split('\n')[top[0] - 1] || '').trim();
+  b.innerHTML = `The busiest line was line ${top[0]}, <code>${esc(line)}</code>, which ran ${top[1].toLocaleString('en-US')} times on that test. Where is it being repeated, and could you remember something instead?`;
+}
+/* the side-by-side comparison, only ever opened by the learner */
+function ivWatchOn(p, test, custom){ iw.pid = p.id; iw.test = test || 0; iw.custom = custom || null; iw.form = false; iw.run = null; if(iv.mode==='mine') ivMMine(p, $('#ds-main')); else ivSetMode('mine'); }
+function ivCompare(p){ iv.compare = true; if(iv.mode==='mine') ivMMine(p, $('#ds-main')); else ivSetMode('mine'); }
+
+/* ---------- 3. Visualize My Code ---------- */
+function ivMMine(p, el){
+  if(iv.compare){ iv.compare = false;
+    el.innerHTML = `<div class="ix-cmph"><button type="button" class="link-btn inline" id="ix-cmpback">${DS_ICON.back}Back to my code only</button><p>Your code and our solution on the same input, each traced line by line. You asked for this comparison; it is never shown on its own.</p></div><section class="ih-host" id="ih-host"></section>`;
+    el.querySelector('#ix-cmpback').onclick = ()=> ivMMine(p, el);
+    ihCompare(p, el.querySelector('#ih-host'), ivMine(p, 'py'));
+    return;
+  }
+  if(iv.lang==='java' && !ivJavaReady()){
+    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code · Java</span><p>Java code is traced on our Java runner, which is not switched on for this site yet, so there is no Java trace to show. Nothing is made up in its place.</p><p class="ds-note">Python 3 code is traced right here in your browser.</p><div class="ds-links"><button type="button" class="btn sm" id="ix-topy">Switch to Python 3</button></div></section>`;
+    el.querySelector('#ix-topy').onclick = ()=>{ iv.lang = 'py'; store.set('lr.i150.lang', 'py'); ivMMine(p, el); };
+    return;
+  }
+  if(ivUntouched(p, 'py')){
+    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Visualize My Code</span><p>Write your answer in Solve first. Then come back here to watch your own code run, line by line, with every variable, pointer and call it makes.</p><div class="ds-links"><button type="button" class="btn-ink sm" id="ix-tosolve">Go to Solve ${DS_ICON.next}</button></div></section>`;
+    el.querySelector('#ix-tosolve').onclick = ()=> ivSetMode('solve');
+    return;
+  }
+  el.innerHTML = `<section class="iw-host" id="iw-host" aria-label="Your code, running"></section>`;
+  iwPanel(p, el.querySelector('#iw-host'), 'mine');
+}
+
+/* ---------- 4. Understand Optimal ---------- */
+function ivMOptimal(p, el){
+  if(!ivCanSee(p)){
+    el.innerHTML = `<section class="ds-card ix-gate"><span class="ds-kick">Understand Optimal</span><p>This shows our solution: the idea behind it, a live run, the code and what it costs. It opens by itself once you solve the problem or use every hint.</p><p class="ds-note">Not ready? The hints in the problem panel give one step at a time. Looking now is fine too; your progress will note it.</p>
+      <div class="ds-links"><button type="button" class="btn sm" id="ix-hint">Get a hint instead</button><button type="button" class="btn-ink sm" id="ix-saw">Show me the solution</button></div></section>`;
+    el.querySelector('#ix-saw').onclick = ()=>{ ivSave(p.id, s=>{ s.saw = 1; }); ivMOptimal(p, el); };
+    el.querySelector('#ix-hint').onclick = ()=>{ ivSetMode('solve'); ivToggleLeft(true); const h = $('#ix-ladder'); if(h) h.scrollIntoView({block:'nearest'}); const b = $('#ix-more'); if(b) b.focus(); };
+    return;
+  }
+  const k = IV_OPT.findIndex(x=> x[0]===iv.opt), nx = IV_OPT[k + 1];
+  el.innerHTML = `<nav class="ix-steps" aria-label="Understand the optimal solution">${IV_OPT.map(([c, t], i)=> `<button type="button" data-o="${c}" aria-current="${c===iv.opt ? 'step' : 'false'}" class="${i < k ? 'done' : ''}"><span class="tnum">${i + 1}</span>${t}</button>`).join('')}</nav>
+    <div class="ix-opt" id="ix-opt"></div>
+    ${nx ? `<div class="ix-optnext"><button type="button" class="btn-ink" id="ix-onext">Next: ${nx[1]} ${DS_ICON.next}</button></div>` : ''}`;
+  el.querySelectorAll('[data-o]').forEach(b=> b.onclick = ()=>{ iv.opt = b.dataset.o; ivMOptimal(p, el); const t = el.querySelector(`[data-o="${iv.opt}"]`); if(t) t.focus({preventScroll:true}); });
+  const nb = el.querySelector('#ix-onext'); if(nb) nb.onclick = ()=>{ iv.opt = nx[0]; ivMOptimal(p, el); el.scrollIntoView({block:'start'}); };
+  const box = el.querySelector('#ix-opt'), H = p.help || {}, li = xs => `<ol class="ds-derive">${xs.map(x=> `<li>${esc(x)}</li>`).join('')}</ol>`;
+  if(iv.opt==='idea') box.innerHTML = `<section class="ix-idea"><span class="ds-kick">The idea · ${esc(p.pattern)}</span><p class="ix-big">${esc(p.idea)}</p>
+      <p class="ds-note">Why not the first thing most people try? ${esc(p.natural)}</p></section>`;
+  else if(iv.opt==='algo') box.innerHTML = `<section class="ds-card"><span class="ds-kick">The algorithm, step by step</span><ol class="ix-algo">${p.steps.map(s=> `<li>${esc(s)}</li>`).join('')}</ol></section>
+      <section class="ds-card"><span class="ds-kick">Common mistakes</span><ul class="ds-goals">${p.mistakes.map(m=> `<li>${esc(m)}</li>`).join('')}</ul>${p.lesson && DS_LES[p.lesson] ? `<button type="button" class="link-btn inline ds-watch" data-les="${p.lesson}">${DS_ICON.play}Watch the pattern in “${esc(DS_LES[p.lesson].title)}”</button>` : ''}</section>`;
+  else if(iv.opt==='watch'){ box.innerHTML = `<section class="iw-host" id="iw-host" aria-label="Our solution, running"></section>`; iwPanel(p, box.querySelector('#iw-host'), 'ref'); }
+  else if(iv.opt==='code'){ const lg = iv.solLang || 'py';
+    box.innerHTML = `<section class="ds-card ix-solc"><div class="ds-ltabs" role="tablist" aria-label="Solution language">${[['py', 'Python 3'], ['java', 'Java']].map(([l, t])=> `<button type="button" role="tab" data-sl="${l}" aria-selected="${lg===l}">${t}</button>`).join('')}</div>${ivPre(lg==='py' ? p.py : p.java, lg)}</section>
+      <p class="ds-note">Both versions pass every test, checked on every change to the site. The live run in Watch it run is the Python version.</p>`;
+    box.querySelectorAll('[data-sl]').forEach(b=> b.onclick = ()=>{ iv.solLang = b.dataset.sl; ivMOptimal(p, el); }); }
+  else if(iv.opt==='cost'){
+    box.innerHTML = `<section class="ds-card"><span class="ds-kick">Time: <code>${esc(p.time)}</code></span>${H.time_why ? li(H.time_why) : ''}<span class="ds-kick ih-k2">Space: <code>${esc(p.space)}</code></span>${H.space_why ? li(H.space_why) : ''}</section>
+      <section class="ds-card iw-cost" id="iw-cost" aria-label="How the work grows"></section>
+      ${H.brute ? `<details class="ds-card ix-brute"><summary><span class="ds-kick">The slower first idea (brute force) · <code>${esc(H.brute_time)}</code></span></summary><p>${esc(p.natural)}</p><p>${esc(H.limit)}</p>${ivPre(H.brute, 'py')}</details>` : ''}`;
+    iwCost(p, box.querySelector('#iw-cost'), p.py, null, 'ref');
+  }
+  box.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> ivLesson(p, b.dataset.les));
 }
 
 /* ---------- interview test mode ---------- */
@@ -369,7 +624,7 @@ function ivStartTest(n, mins){
   const plan = n===2 ? [['Easy', 'Medium'], ['Medium']] : [['Easy'], ['Medium'], ['Medium', 'Hard']];
   plan.forEach(l=> ids.push(ivPick(l, ids)));
   const t = {at: Date.now(), end: Date.now() + mins*60000, mins, ids, res:{}};
-  ivTestSave(t); iv.testOpen = true; ivOpen(ids[0]);
+  ivTestSave(t); iv.testOpen = true; ivOpen(ids[0], 'solve');
 }
 function ivTestRecord(p, passed, ok){
   const t = ivTest(); if(!t || !t.ids.includes(p.id)) return;

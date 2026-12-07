@@ -577,10 +577,10 @@ space_why = ["The after lists, the counts and the heap: O(n + pairs)."]
 [[problem]]
 id = "friend-groups"
 size = "n + len(pairs)"
-title = "Number of Provinces"
+title = "Number of Connected Components in an Undirected Graph"
 former = "How many friend groups?"
 level = "Medium"
-leetcode = "number-of-provinces"
+leetcode = "number-of-connected-components-in-an-undirected-graph"
 pattern = "Union–find"
 tags = ["dfs"]
 learn = ["union-find", "components"]

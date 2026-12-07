@@ -3,11 +3,14 @@
 //   2. the empty starter and a wrong answer fail, a syntax error points at its line, and an endless loop is
 //      stopped by the time limit (and the judge still works afterwards),
 //   3. the list filters by topic, level and search; solving a problem marks it solved,
-//   4. the "I'm stuck" ladder reveals one step at a time and the solution stays locked until asked for,
-//   5. the Java tab says plainly that Java is not judged in the browser,
+//   4. the hints reveal one step at a time and Understand Optimal stays locked until asked for,
+//   5. the Java tab says plainly that Java is not run while the Java runner is off,
 //   6. an interview test locks hints, runs against the clock and ends with a report,
 //   7. the phone layout does not scroll sideways, and nothing throws,
-//   8. "Watch it run" records and draws every reference solution, and its panel works (solution lock, own input, own code).
+//   8. every reference solution is recorded and drawn; Visualize My Code traces only the learner's code, and
+//      Understand Optimal runs ours (own input, counted work, the brute force only as a closed section),
+//   9. the four modes have their own addresses, a failing test gets debugging help and "where it went wrong",
+//      a slow but correct answer is counted against ours, and the Stop button ends a run at once.
 // Pyodide comes from the CDN, or from PYODIDE_DIR (an unpacked `npm pack pyodide@0.29.5`) when the CDN is blocked.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -40,6 +43,8 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (rows !== 150) bad.push(`list shows ${rows} problems, not 150`);
   await page.click('[data-top="graphs"]');
   if (await page.locator('.ix-rows li').count() !== 9) bad.push('topic filter: graphs should show 9');
+  const order = await page.evaluate(() => { const r = { Easy: 0, Medium: 1, Hard: 2 }; return [...document.querySelectorAll('.ix-rows li .ix-lv')].map(x => r[x.textContent]); });
+  if (order.join('') !== [...order].sort().join('')) bad.push('inside a group, problems should run from Easy to Hard');
   await page.click('[data-lev="Hard"]');
   const hard = await page.evaluate(() => window.LR_I150.problems.filter(p => p.topic === 'graphs' && p.level === 'Hard').length);
   if (await page.locator('.ix-rows li').count() !== hard) bad.push('level filter is wrong');
@@ -64,7 +69,13 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
 
   // 2. the editor and the results
   await page.evaluate(() => window.LR_I150.open('where-it-goes'));
+  await page.waitForSelector('.ix-doc');
+  if (!/\/dsa\/150\/where-it-goes$/.test(page.url())) bad.push('a new problem should open on its Problem mode: ' + page.url());
+  if (!(await page.locator('.ix-lcard').count())) bad.push('the Problem mode should link the lessons to watch first');
+  if (await page.locator('.ix-sol, .ih-two, .iw-canvas').count()) bad.push('the Problem mode must not show any solution or simulation');
+  await page.click('#ix-go');
   await page.waitForSelector('#ix-code');
+  if (!/\/where-it-goes\/solve$/.test(page.url())) bad.push('Solve should have its own address: ' + page.url());
   const centre = await page.locator('#ds-main').boundingBox(), guide = await page.locator('#ds-guide').boundingBox();
   if (!(guide.x + guide.width <= centre.x + 1)) bad.push('the statement should be left of the editor');
   await page.click('#ix-run');
@@ -92,28 +103,35 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (!/Accepted/.test(await page.locator('.ix-rh').innerText())) bad.push('the judge did not recover after the time limit: ' + await page.locator('.ix-rh').innerText());
   if (!(await page.evaluate(() => window.LR_I150.solved('where-it-goes')))) bad.push('solving did not record progress');
 
-  // 4. the "I'm stuck" ladder and the locked solution
-  await page.evaluate(() => window.LR_I150.open('kth-biggest'));
-  await page.click('#ix-gt-solution');
-  if (!(await page.locator('#ix-saw').count())) bad.push('the solution should be locked before solving');
-  await page.click('#ix-gt-stuck');
+  // 4. hints one at a time, and the locked solution
+  await page.evaluate(() => window.LR_I150.open('kth-biggest', 'optimal'));
+  await page.waitForSelector('#ix-saw');
+  await page.click('#ix-hint');
+  await page.waitForSelector('#ix-more');
   await page.click('#ix-more'); await page.click('#ix-more');
-  if (await page.locator('.ix-ladder .on').count() !== 2) bad.push('two clicks should reveal two steps');
-  await page.click('#ix-gt-solution');
+  if (await page.locator('#ix-ladder .ix-ladder .on').count() !== 2) bad.push('two clicks should reveal two hints');
+  await page.click('#ix-mt-optimal');
   await page.click('#ix-saw');
-  if (!(await page.locator('.ix-sol').count())) bad.push('the solution did not open');
+  await page.waitForSelector('.ix-steps');
+  if (!/Intuition/.test(await page.locator('.ix-steps [aria-current="step"]').innerText())) bad.push('Understand Optimal should start with the intuition');
+  await page.click('[data-o="code"]');
   await page.click('[data-sl="java"]');
   if (!/PriorityQueue/.test(await page.locator('.ix-sol').innerText())) bad.push('the Java solution is missing');
 
-  // 5. Java is not judged, and says so
+  // 5. Java is not run while the runner is off, and says so
+  await page.click('#ix-mt-solve');
   await page.click('[data-lg="java"]');
-  if (!/cannot run in the browser/.test(await page.locator('#ix-foot').innerText())) bad.push('the Java tab must say it is not judged');
-  if (await page.locator('#ix-sub').count()) bad.push('Java must not offer Submit');
+  if (!/Java runner/.test(await page.locator('#ix-foot').innerText())) bad.push('the Java tab must say Java is not run yet');
+  if (await page.locator('#ix-sub').count()) bad.push('Java must not offer Submit while the runner is off');
   if (!/class Solution/.test(await page.inputValue('#ix-code'))) bad.push('the Java starter is missing');
-  await page.click('[data-lg="py"]');
+  await page.click('#ix-mt-mine');
+  if (!/not switched on/.test(await page.locator('.ix-gate').innerText())) bad.push('Visualize My Code must say Java is not traced yet');
+  await page.click('#ix-topy');
+  await page.click('#ix-mt-solve');
 
   // a design problem through the page
-  await page.evaluate(() => window.LR_I150.open('stack-with-min'));
+  await page.evaluate(() => window.LR_I150.open('stack-with-min', 'solve'));
+  await page.waitForSelector('#ix-code');
   const ms = await page.evaluate(() => window.LR_I150.problems.find(p => p.id === 'stack-with-min').py);
   await page.fill('#ix-code', ms);
   await page.click('#ix-sub');
@@ -126,7 +144,9 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   await page.click('[data-tn="2"]');
   await page.waitForSelector('#ix-clock');
   if (!/left/.test(await page.locator('#ix-clock').innerText())) bad.push('the test clock is not running');
-  if (!(await page.locator('#ix-gt-stuck[disabled]').count())) bad.push('hints must be locked during a test');
+  if (!(await page.locator('#ix-mt-optimal[disabled]').count())) bad.push('Understand Optimal must be locked during a test');
+  if (!(await page.locator('#ix-mt-solve').count())) bad.push('the test should open on Solve');
+  if (await page.locator('#ix-more').count()) bad.push('hints must be locked during a test');
   await page.click('#ix-finish');
   await page.waitForSelector('.ix-report');
   if (!/of 2 solved/.test(await page.locator('.ix-report h2').innerText())) bad.push('the test report is missing');
@@ -158,7 +178,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   drawn.out.forEach(x => bad.push('watch: ' + x));
   // the less common node kinds get their own pictures: links under a list, next links per level, a graph, a quad tree
   const kinds = await page.evaluate(async () => {
-    const W = window.LR_I150.watch, want = {'copy-with-random': '.iw-rnd', 'link-each-level': '.iw-lv li', 'copy-the-graph': 'svg.al-svg line', 'quad-tree-grid': '.iw-qt .iw-q.split', 'loop-in-chain': '.al-ll'};
+    const W = window.LR_I150.watch, want = {'copy-with-random': '.iw-rnd', 'link-each-level': '.iw-lv li', 'copy-the-graph': 'svg.al-svg line', 'loop-in-chain': '.al-ll'};
     const out = [], box = document.createElement('div'); document.body.appendChild(box);
     for (const [id, sel] of Object.entries(want)) {
       const p = window.LR_I150.problems.find(x => x.id === id), t = p.tests[0], i = t.lastIndexOf(' -> ');
@@ -172,72 +192,128 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   });
   kinds.forEach(x => bad.push('watch: ' + x));
   const wsecs = ((Date.now() - t1) / 1000).toFixed(1);
-  // the panel: a problem not yet solved starts on your own code, and the solution asks first
-  await page.evaluate(() => { localStorage.removeItem('lr.i150.sort-the-chain'); window.LR_I150.open('sort-the-chain'); });
-  await page.waitForSelector('[data-m="watch"]'); await page.click('[data-m="watch"]');
-  await page.waitForSelector('.iw-canvas', { timeout: 30000 });
-  if ((await page.getAttribute('[data-src="mine"]', 'aria-checked')) !== 'true') bad.push('watch: an unsolved problem should start on your own code');
-  if (!/little to watch/.test(await page.locator('.iw-hint').innerText().catch(() => ''))) bad.push('watch: the empty starter should say there is little to watch');
-  await page.click('[data-src="ref"]');
-  if (!(await page.locator('.iw-ask:not([hidden])').count())) bad.push('watch: the solution should ask before it is shown');
-  await page.click('#iw-yes');
+  // Visualize My Code: only the learner's code, and only once there is some
+  await page.evaluate(() => { localStorage.removeItem('lr.i150.sort-the-chain'); localStorage.removeItem('lr.i150.code.sort-the-chain.py'); window.LR_I150.open('sort-the-chain', 'mine'); });
+  await page.waitForSelector('#ix-tosolve');
+  if (await page.locator('[data-src]').count()) bad.push('Visualize My Code must not offer to swap in our solution');
+  // Understand Optimal: asks first, then one large live run of our solution
+  await page.click('#ix-mt-optimal');
+  await page.click('#ix-saw');
+  if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('lr.i150.sort-the-chain') || '{}').saw))) bad.push('optimal: seeing the solution should be recorded');
+  await page.click('[data-o="watch"]');
   await page.waitForSelector('.al-node', { timeout: 30000 });
-  if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('lr.i150.sort-the-chain') || '{}').saw))) bad.push('watch: seeing the solution should be recorded');
+  if (await page.locator('.ih-two').count()) bad.push('optimal: no side-by-side comparison by default');
   await page.evaluate(() => window.LR_I150.watch.state.P.act('first'));
   const nodes0 = await page.locator('.iw-canvas .al-node').count();
-  if (nodes0 !== 5) bad.push(`watch: the first test's list should show 5 nodes, not ${nodes0}`);
+  if (nodes0 !== 5) bad.push(`optimal: the first test's list should show 5 nodes, not ${nodes0}`);
   for (let k = 0; k < 6; k++) await page.evaluate(() => window.LR_I150.watch.state.P.act('fwd'));
-  if (!(await page.locator('.ds-code .ln.active').count())) bad.push('watch: no line is highlighted');
-  if (!/node/.test(await page.locator('.ds-what').innerText())) bad.push('watch: the sentence should say which node moved: ' + await page.locator('.ds-what').innerText());
+  if (!(await page.locator('.ds-code .ln.active').count())) bad.push('optimal: no line is highlighted');
+  if (!/node/.test(await page.locator('.ds-what').innerText())) bad.push('optimal: the sentence should say which node moved: ' + await page.locator('.ds-what').innerText());
   const ran = +(await page.locator('.ds-ctr [data-c="lines"]').innerText());
-  if (!(ran > 0)) bad.push('watch: lines run is not counted');
+  if (!(ran > 0)) bad.push('optimal: lines run is not counted');
   await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
-  if (!/matches the expected answer/.test(await page.locator('.iw-end').innerText())) bad.push('watch: the end should check the answer');
-  await page.waitForSelector('.iw-tab', { timeout: 30000 });
-  if (await page.locator('.iw-tab tbody tr').count() !== 6) bad.push('watch: the work should be counted on every test');
-  // your own input
+  if (!/expected answer/.test(await page.locator('.iw-end').innerText())) bad.push('optimal: the end should check the answer');
+  await page.click('[data-a="side"]');
+  if (!(await page.locator('.ds-ws.noside').count())) bad.push('the code panel should fold away');
+  await page.click('[data-a="side"]');
+  // your own input, checked against our answer
   await page.click('[data-t="own"]');
   await page.fill('.iw-form input', '[4, 8');
   await page.click('.iw-form [type="submit"]');
-  if (!/not valid JSON/.test(await page.locator('.iw-form .al-err').innerText())) bad.push('watch: bad JSON should be explained');
+  if (!/not valid JSON/.test(await page.locator('.iw-form .al-err').innerText())) bad.push('optimal: bad JSON should be explained');
   await page.fill('.iw-form input', '[15, 4, 8]');
   await page.click('.iw-form [type="submit"]');
-  await page.waitForSelector('.iw-canvas .al-node', { timeout: 30000 });
+  await page.waitForFunction(() => window.LR_I150.watch.state.P && window.LR_I150.watch.state.custom && document.querySelector('.iw-canvas .al-node'), null, { timeout: 30000 });
   await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
-  if (!/\[4, 8, 15\]/.test(await page.locator('.iw-end').innerText())) bad.push('watch: your input should run: ' + await page.locator('.iw-end').innerText());
-  // your own code, from a test result
-  await page.click('[data-m="code"]');
+  if (!/\[4, 8, 15\][\s\S]*expected answer/.test(await page.locator('.iw-end').innerText())) bad.push('optimal: your input should run and be checked: ' + await page.locator('.iw-end').innerText());
+  await page.click('[data-o="cost"]');
+  await page.waitForSelector('.iw-tab', { timeout: 30000 });
+  if (await page.locator('.iw-tab tbody tr').count() !== 6) bad.push('optimal: the work should be counted on every test');
+  if (await page.locator('.ix-brute[open]').count() || !(await page.locator('.ix-brute').count())) bad.push('optimal: the brute force should be a closed section');
+  // a wrong answer: debugging help, then the learner's own code traced on the failing test
+  await page.click('#ix-mt-solve');
   await page.fill('#ix-code', 'def sort_chain(head):\n    return head\n');
   await page.click('#ix-run');
   await page.waitForSelector('.ix-rh:not(:has(.ix-spin))', { timeout: 30000 });
+  if (!(await page.locator('.ix-dbg').count())) bad.push('a failing test should offer debugging help');
+  await page.click('#ix-dbg-more');
+  if (await page.locator('.ix-dbg .on').count() !== 1) bad.push('one debugging hint at a time');
+  if (!(await page.locator('#ix-dbg-ask').count())) bad.push('a failing test should offer to ask for help');
   await page.click('details.ix-t[open] [data-wt]');
-  await page.waitForSelector('.iw-end', { state: 'attached', timeout: 30000 });
+  await page.waitForFunction(() => window.LR_I150.watch.state.P && document.querySelector('.iw-end'), null, { timeout: 30000 });
+  if (!/\/sort-the-chain\/visualize$/.test(page.url())) bad.push('Visualize My Code should have its own address: ' + page.url());
   await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
-  if (!/expected answer is/.test(await page.locator('.iw-end').innerText())) bad.push('watch: a wrong answer should show the expected one');
-  await page.click('[data-m="code"]');
+  const end = await page.locator('.iw-end').innerText();
+  if (!/expected answer is/.test(end)) bad.push('visualize: a wrong answer should show the expected one');
+  if (!/returned/.test(end)) bad.push('visualize: the end should say what the code returned: ' + end);
+  if (!/Your code/.test(await page.locator('.ds-codep .al-ph').innerText())) bad.push('visualize: the code shown must be the learner\'s');
+  // where it went wrong: the line that last changed the returned variable, with a step to go to
+  await page.evaluate(() => { localStorage.removeItem('lr.i150.best-trade'); window.LR_I150.open('best-trade', 'solve'); });
+  await page.waitForSelector('#ix-code');
+  await page.fill('#ix-code', 'def best_trade(prices):\n    best = 0\n    lo = min(prices)\n    for p in prices:\n        best = max(best, p - lo)\n    return best\n');
+  await page.click('#ix-sub');
+  await page.waitForSelector('.ix-rh:not(:has(.ix-spin))', { timeout: 30000 });
+  await page.click('#ix-dbg-watch');
+  await page.waitForFunction(() => window.LR_I150.watch.state.P && document.querySelector('.iw-end'), null, { timeout: 30000 });
+  await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
+  const why = await page.locator('.iw-why').innerText().catch(() => '');
+  if (!/last changed by line 5/.test(why)) bad.push('visualize: should name the line that last changed the answer: ' + why);
+  const at = await page.evaluate(() => window.LR_I150.watch.state.P.i);
+  await page.click('.iw-why [data-go]');
+  if (!(await page.evaluate(i => window.LR_I150.watch.state.P.i < i, at))) bad.push('visualize: "Go to that step" should move the player back');
+  // correct but slow: counted against ours, and the comparison opens only when asked
+  await page.click('#ix-mt-solve');
+  await page.fill('#ix-code', 'def best_trade(prices):\n    best = 0\n    for i in range(len(prices)):\n        for j in range(i + 1, len(prices)):\n            best = max(best, prices[j] - prices[i])\n    return best\n');
+  await page.click('#ix-sub');
+  await page.waitForSelector('.ix-rh.win', { timeout: 30000 });
+  await page.waitForSelector('#ix-cmp', { timeout: 60000 });
+  if (!/lines and our solution/.test(await page.locator('.ix-eff').innerText())) bad.push('slow: the extra work should be counted');
+  if (await page.locator('.ih-two').count()) bad.push('slow: the comparison must wait until asked');
+  await page.click('#ix-cmp');
+  await page.waitForSelector('.ih-two .iw-canvas', { timeout: 60000 });
+  // Stop ends a run at once, and the judge works again after it
+  await page.click('#ix-mt-solve');
+  await page.fill('#ix-code', 'def best_trade(prices):\n    while True:\n        pass\n');
+  await page.click('#ix-run');
+  await page.waitForSelector('#ix-stop'); await page.waitForTimeout(300);
+  const ts = Date.now(); await page.click('#ix-stop');
+  await page.waitForSelector('.ix-rh:not(:has(.ix-spin))');
+  if (!/You stopped the run/.test(await page.locator('.ix-rh').innerText()) || Date.now() - ts > 2000) bad.push('Stop should end the run at once');
+  // your own input in Solve, checked against our answer
+  await page.fill('#ix-code', 'def best_trade(prices):\n    return 0\n');
+  await page.click('#ix-owntog');
+  await page.fill('#ix-own input', '[1, 5]');
+  await page.click('#ix-own [type="submit"]');
+  await page.waitForSelector('.ix-rh:not(:has(.ix-spin))', { timeout: 60000 });
+  if (!/different answer/.test(await page.locator('.ix-rh').innerText()) || !/expected[\s\S]*4/.test(await page.locator('.ix-t').innerText())) bad.push('own input: the expected answer should come from our solution');
 
   // 7. phone
   const phone = await ctx.newPage();
   phone.on('pageerror', e => errors.push(e.message));
   await phone.setViewportSize({ width: 390, height: 844 });
-  await phone.goto('https://lr.test/#/dsa/150/where-it-goes');
+  await phone.goto('https://lr.test/#/dsa/150/where-it-goes/solve');
+  await phone.evaluate(() => localStorage.removeItem('lr.i150.left'));
+  await phone.reload();
   await phone.waitForSelector('#ix-code');
   const w = await phone.evaluate(() => document.documentElement.scrollWidth);
   if (w > 390) bad.push(`phone: the problem page scrolls sideways (${w}px)`);
-  const s = await phone.locator('.ds-gpart').boundingBox(), e = await phone.locator('#ds-main').boundingBox();
-  if (!(s.y < e.y)) bad.push('phone: the statement should come before the editor');
+  if (await phone.locator('#ds-guide').isVisible()) bad.push('phone: the problem panel should start folded');
+  await phone.click('#ix-lefttog');
+  const s = await phone.locator('#ds-guide').boundingBox(), e = await phone.locator('#ds-main').boundingBox();
+  if (!(s && s.y < e.y)) bad.push('phone: the opened problem panel should come before the editor');
   await phone.evaluate(() => localStorage.setItem('lr.i150.pair-for-target', JSON.stringify({ saw: 1 })));
-  await phone.goto('https://lr.test/#/dsa/150/pair-for-target');
-  await phone.waitForSelector('[data-m="watch"]'); await phone.click('[data-m="watch"]');
+  await phone.goto('https://lr.test/#/dsa/150/pair-for-target/optimal');
+  await phone.waitForSelector('[data-o="watch"]'); await phone.click('[data-o="watch"]');
   await phone.waitForSelector('.iw-canvas .al-cell', { timeout: 30000 });
   const w2 = await phone.evaluate(() => document.documentElement.scrollWidth);
   if (w2 > 390) bad.push(`phone: the live simulation scrolls sideways (${w2}px)`);
-  await phone.click('[data-m="code"]');
+  await phone.click('#ix-mt-problem');
 
   // the "also on LeetCode" link names the problem that asks the same question
   const link = await phone.evaluate(() => { const a = document.querySelector('.ix-also a'); return a && a.href; });
   const slug = await phone.evaluate(() => window.LR_I150.problems.find(p => p.id === 'pair-for-target').leetcode);
   if (link !== `https://leetcode.com/problems/${slug}/`) bad.push('the problem page should link its LeetCode counterpart: ' + link);
+  if (!/not affiliated/.test(await phone.locator('.ix-also').innerText())) bad.push('the LeetCode reference should say we are not affiliated');
 
   // retired problems: an open plan task and an unfinished interview test move to the replacement once, on load
   await phone.evaluate(() => {
@@ -251,7 +327,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   await fresh.goto('https://lr.test/#/dsa/150');
   await fresh.waitForSelector('.ds-body');
   const moved = await fresh.evaluate(() => [JSON.parse(localStorage.getItem('lr.plan')).tasks.map(t => t.ref + ':' + t.title), JSON.parse(localStorage.getItem('lr.i150.test'))]);
-  if (moved[0].join('|') !== 'last-word-length:How long is the last word?|flip-the-chain:Flip the chain') bad.push('retired: the open plan task should move to its replacement, the finished one keep its record: ' + moved[0]);
+  if (moved[0].join('|') !== 'last-word-length:Length of Last Word|flip-the-chain:Reverse Linked List') bad.push('retired: the open plan task should move to its replacement, the finished one keep its record (with today\'s name): ' + moved[0]);
   if (moved[1].ids.join(',') !== 'last-word-length,best-trade' || 'running-total' in moved[1].res) bad.push('retired: the unfinished test should move to the replacement: ' + JSON.stringify(moved[1]));
   await fresh.evaluate(() => { localStorage.removeItem('lr.plan'); localStorage.removeItem('lr.i150.test'); });
 

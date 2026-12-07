@@ -131,6 +131,8 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   if (!await page.locator('.cx-list .cx-li.on').count()) bad.push('the conversation is not listed');
   // the link opens the real problem
   await page.locator('.cx-m.ai .cx-ref').first().click();
+  await page.waitForSelector('.ix-doc');   // a problem not tried yet opens on its Problem mode
+  await page.click('#ix-go');
   await page.waitForSelector('#ix-code');
   if (!/#\/dsa\/150\/pair-for-target/.test(page.url())) bad.push('the link did not open the problem: ' + page.url());
 

@@ -305,6 +305,18 @@ def coach_js():
     return js_value(cfg) if cfg else "null"
 
 
+def judge_js():
+    """The address of the Java runner ({"java": "https://..."} in src/config/judge.json), or null while it is off."""
+    path = ROOT / "src" / "config" / "judge.json"
+    if not path.exists():
+        return "null"
+    cfg = json.loads(path.read_text(encoding="utf-8") or "null") or {}
+    url = str(cfg.get("java", "") or "")
+    if url and not url.startswith("https://"):
+        raise SystemExit("src/config/judge.json: java must be the https address of the Java runner")
+    return js_value(url) if url else "null"
+
+
 CREDITS_BEFORE = "31-credits.js"  # the Open-source credits list, from third_party/inventory.toml
 
 
@@ -379,7 +391,7 @@ def build() -> str:
         if path.name == NOSQL_BEFORE:
             parts.append(nosql_js())
         parts.append(path.read_text())
-    js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@COACH@*/null", coach_js())
+    js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@COACH@*/null", coach_js()).replace("/*@JAVA@*/null", judge_js())
     page = (SRC / "index.html").read_text()
     # app.css first, then any further stylesheets (such as dsa-lessons.css) in name order
     css = "\n".join(p.read_text() for p in [SRC / "css" / "app.css", *sorted(x for x in (SRC / "css").glob("*.css") if x.name != "app.css")])
