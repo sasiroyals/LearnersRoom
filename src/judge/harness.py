@@ -38,6 +38,56 @@ class TreeNode:
         return f"TreeNode({self.val})"
 
 
+class RandomNode:
+    """A linked-list node with a second pointer, random, that can point at any node of the list or be None."""
+    def __init__(self, val=0, next=None, random=None):
+        self.val = val
+        self.next = next
+        self.random = random
+
+    def __repr__(self):
+        return f"RandomNode({self.val})"
+
+
+class NextNode:
+    """A binary-tree node with one more pointer, next, to the node on its right on the same level."""
+    def __init__(self, val=0, left=None, right=None, next=None):
+        self.val = val
+        self.left = left
+        self.right = right
+        self.next = next
+
+    def __repr__(self):
+        return f"NextNode({self.val})"
+
+
+class GraphNode:
+    """A node of an undirected graph: a value and the list of its neighbours."""
+    def __init__(self, val=0, neighbors=None):
+        self.val = val
+        self.neighbors = neighbors if neighbors is not None else []
+
+    def __repr__(self):
+        return f"GraphNode({self.val})"
+
+
+class QuadNode:
+    """A node of a quad tree. A leaf has is_leaf True and val 0 or 1; an inner node has four children."""
+    def __init__(self, val=0, is_leaf=False, top_left=None, top_right=None, bottom_left=None, bottom_right=None):
+        self.val = val
+        self.is_leaf = is_leaf
+        self.top_left = top_left
+        self.top_right = top_right
+        self.bottom_left = bottom_left
+        self.bottom_right = bottom_right
+
+    def __repr__(self):
+        return f"QuadNode({'leaf ' + str(self.val) if self.is_leaf else 'split'})"
+
+
+NODE_TYPES = (ListNode, TreeNode, RandomNode, NextNode, GraphNode, QuadNode)
+
+
 def to_list_node(values):
     head = None
     for v in reversed(values or []):
@@ -67,6 +117,127 @@ def to_tree(values):
         node.left = next(kids, None)
         node.right = next(kids, None)
     return nodes[0]
+
+
+def to_loop_list(v):
+    """{"nodes": [3, 1, 4], "tail_to": 1}: a list whose last node points back at node 1 (-1: no loop)."""
+    head = to_list_node(v["nodes"])
+    if head is not None and v.get("tail_to", -1) >= 0:
+        nodes, cur = [], head
+        while cur:
+            nodes.append(cur)
+            cur = cur.next
+        nodes[-1].next = nodes[v["tail_to"]]
+    return head
+
+
+def to_random_list(pairs):
+    """[[7, null], [13, 0]]: each node's value and the index its random pointer points at."""
+    nodes = [RandomNode(v) for v, _ in pairs]
+    for i, (_, r) in enumerate(pairs):
+        if i + 1 < len(nodes):
+            nodes[i].next = nodes[i + 1]
+        nodes[i].random = nodes[r] if r is not None else None
+    return nodes[0] if nodes else None
+
+
+def from_random_list(head, limit=100000):
+    nodes, index, cur = [], {}, head
+    while cur is not None:
+        if not isinstance(cur, RandomNode):
+            raise TypeError(f"the list holds a {type(cur).__name__}, not a RandomNode")
+        if id(cur) in index or len(nodes) > limit:
+            raise ValueError("the list has a cycle along next")
+        index[id(cur)] = len(nodes)
+        nodes.append(cur)
+        cur = cur.next
+    out = []
+    for n in nodes:
+        if n.random is not None and id(n.random) not in index:
+            raise ValueError(f"the random pointer of node {n.val} points outside the returned list")
+        out.append([n.val, index[id(n.random)] if n.random is not None else None])
+    return out
+
+
+def to_next_tree(values):
+    if not values or values[0] is None:
+        return None
+    nodes = [None if v is None else NextNode(v) for v in values]
+    kids = iter(nodes[1:])
+    for node in nodes:
+        if node is None:
+            continue
+        node.left = next(kids, None)
+        node.right = next(kids, None)
+    return nodes[0]
+
+
+def from_next_tree(root):
+    """Each level as read by following next from its leftmost node."""
+    out, level = [], [root] if root else []
+    while level:
+        row, cur, seen = [], level[0], set()
+        while cur is not None:
+            if id(cur) in seen or len(row) > 100000:
+                raise ValueError("the next pointers go round in a loop")
+            seen.add(id(cur))
+            row.append(cur.val)
+            cur = cur.next
+        out.append(row)
+        level = [c for n in level for c in (n.left, n.right) if c is not None]
+    return out
+
+
+def to_graph(adj):
+    """[[2, 4], [1, 3], ...]: node i + 1's neighbours. Returns node 1, or None for an empty graph."""
+    nodes = [GraphNode(i + 1) for i in range(len(adj))]
+    for i, ns in enumerate(adj):
+        nodes[i].neighbors = [nodes[j - 1] for j in ns]
+    return nodes[0] if nodes else None
+
+
+def from_graph(node, limit=100000):
+    """Adjacency lists by value, each sorted, so any order of neighbours in the copy is accepted."""
+    if node is None:
+        return []
+    seen, order = {id(node): node}, [node]
+    for n in order:
+        for m in n.neighbors:
+            if id(m) not in seen:
+                seen[id(m)] = m
+                order.append(m)
+        if len(order) > limit:
+            raise ValueError("the graph is far too big")
+    vals = sorted(n.val for n in order)
+    if vals != list(range(1, len(order) + 1)):
+        raise ValueError(f"the returned graph's values are {vals[:20]}, not 1 to {len(order)}")
+    by = {n.val: n for n in order}
+    return [sorted(m.val for m in by[v].neighbors) for v in vals]  # the order of a node's neighbours does not matter
+
+
+def from_quad(node, depth=0):
+    """A leaf is its value, 0 or 1; an inner node is [top left, top right, bottom left, bottom right]."""
+    if node is None or depth > 40:
+        raise ValueError("a quad tree node is missing (or the tree is far too deep)")
+    if node.is_leaf:
+        return 1 if node.val else 0
+    return [from_quad(c, depth + 1) for c in (node.top_left, node.top_right, node.bottom_left, node.bottom_right)]
+
+
+def reachable(roots):
+    """ids of every node reachable from the arguments, to check a copy shares none of them."""
+    seen, todo = set(), [r for r in roots if isinstance(r, NODE_TYPES)]
+    while todo:
+        o = todo.pop()
+        if id(o) in seen:
+            continue
+        seen.add(id(o))
+        for k in ("next", "random", "left", "right"):
+            x = getattr(o, k, None)
+            if isinstance(x, NODE_TYPES):
+                todo.append(x)
+        todo += [m for m in getattr(o, "neighbors", []) if isinstance(m, NODE_TYPES)]
+    return seen
 
 
 def from_tree(root):
@@ -128,11 +299,40 @@ PY_TYPE = {
     "String[][]": "list[list[str]]", "List<Integer>": "list[int]", "List<String>": "list[str]",
     "List<List<Integer>>": "list[list[int]]", "List<List<String>>": "list[list[str]]",
     "ListNode": "ListNode | None", "TreeNode": "TreeNode | None", "ListNode[]": "list[ListNode | None]", "void": "None",
+    "RandomNode": "RandomNode | None", "NextNode": "NextNode | None", "GraphNode": "GraphNode | None", "QuadNode": "QuadNode",
+    "List<Double>": "list[float]", "List<List<Double>>": "list[list[float]]",
 }
+
+
+NODE_NOTES = {
+    "RandomNode": "RandomNode(val, next=None, random=None) has .val, .next and .random",
+    "NextNode": "NextNode(val, left=None, right=None, next=None) has .val, .left, .right and .next",
+    "GraphNode": "GraphNode(val, neighbors=None) has .val and .neighbors, a list of GraphNode",
+    "QuadNode": "QuadNode(val, is_leaf, top_left, top_right, bottom_left, bottom_right); a leaf has is_leaf True and val 1 or 0",
+}
+
+
+def node_notes(spec, java=False):
+    """One comment line for each of the less common node classes a problem uses, so a student knows its fields."""
+    sigs = spec["methods"] if spec.get("kind") == "design" else [spec["sig"]]
+    text = " ".join(sigs)
+    out = []
+    for k, note in NODE_NOTES.items():
+        if re.search(r"\b" + k + r"\b", text):
+            if java:
+                note = note.replace("is_leaf True", "isLeaf true").replace("val 1 or 0", "val true or false").replace("=None", "")
+                note = note.replace("is_leaf", "isLeaf").replace("top_left, top_right, bottom_left, bottom_right", "topLeft, topRight, bottomLeft, bottomRight")
+                note = re.sub(r"\.(?=[a-z])", "", note)
+            out.append(("// " if java else "# ") + note)
+    return "".join(line + "\n" for line in out)
 
 
 def py_starter(spec):
     """The empty function a student starts from."""
+    return node_notes(spec) + _py_starter(spec)
+
+
+def _py_starter(spec):
     if spec.get("kind") == "design":
         lines = [f"class {spec['cls']}:"]
         for m in spec["methods"]:
@@ -153,7 +353,13 @@ def py_starter(spec):
 
 def arg_in(t, v):
     if t == "ListNode":
-        return to_list_node(v)
+        return to_loop_list(v) if isinstance(v, dict) else to_list_node(v)
+    if t == "RandomNode":
+        return to_random_list(v)
+    if t == "NextNode":
+        return to_next_tree(v)
+    if t == "GraphNode":
+        return to_graph(v)
     if t == "TreeNode":
         return to_tree(v)
     if t == "ListNode[]":
@@ -164,6 +370,14 @@ def arg_in(t, v):
 
 
 def value_out(t, v):
+    if t == "RandomNode" or isinstance(v, RandomNode):
+        return from_random_list(v)
+    if t == "NextNode" or isinstance(v, NextNode):
+        return from_next_tree(v)
+    if t == "GraphNode" or isinstance(v, GraphNode):
+        return from_graph(v)
+    if t == "QuadNode" or isinstance(v, QuadNode):
+        return from_quad(v)
     if t == "ListNode" or isinstance(v, ListNode):
         return from_list_node(v)
     if t == "TreeNode" or isinstance(v, TreeNode):
@@ -187,6 +401,12 @@ def same(cmp, got, want):
         return isinstance(got, (int, float)) and not isinstance(got, bool) and abs(got - want) <= 1e-5 * max(1, abs(want))
     if cmp == "sorted":
         return isinstance(got, list) and sorted(got, key=json.dumps) == sorted(want, key=json.dumps)
+    if cmp == "pick":  # {"any": [...]} in the expected answer accepts any one of those values there
+        if isinstance(want, dict) and "any" in want:
+            return any(same("pick", got, w) for w in want["any"])
+        if isinstance(want, list):
+            return isinstance(got, list) and len(got) == len(want) and all(same("pick", g, w) for g, w in zip(got, want))
+        return same("exact", got, want)
     if cmp == "nested":
         def norm(x):
             return sorted((sorted(i, key=json.dumps) if isinstance(i, list) else i for i in x), key=json.dumps)
@@ -213,8 +433,11 @@ def split_test(line):
     return json.loads(line), None
 
 
+ANY = re.compile(r'\{"any": \[([^\[\]{}]*)\]\}')
+
+
 def short(v, n=400):
-    s = json.dumps(v)
+    s = ANY.sub(lambda m: m.group(1).replace(", ", " or "), json.dumps(v))  # {"any": [3, 7]} reads "3 or 7"
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
@@ -227,7 +450,8 @@ def user_error(e):
 
 
 def load(code):
-    scope = {"ListNode": ListNode, "TreeNode": TreeNode, "List": list, "Optional": None, "__name__": "solution"}
+    scope = {"ListNode": ListNode, "TreeNode": TreeNode, "RandomNode": RandomNode, "NextNode": NextNode, "GraphNode": GraphNode,
+             "QuadNode": QuadNode, "List": list, "Optional": None, "__name__": "solution"}
     exec("from typing import List, Optional\nimport collections, heapq, math, bisect, functools, itertools\n", scope)
     exec(compile(code, "solution.py", "exec"), scope)
     return scope
@@ -257,6 +481,10 @@ def run_one(scope, spec, args):
     if fn is None:
         raise NameError(f"define a function called {s['py']}")
     r = fn(*vals)
+    if s["ret"] in ("RandomNode", "GraphNode"):  # a copy must be made of new nodes
+        shared = reachable(vals) & reachable([r])
+        if shared:
+            raise ValueError("the result reuses nodes of the input: make new nodes for the copy")
     if s["ret"] == "void":  # changes its first argument in place
         return value_out(s["params"][0][0], vals[0])
     return value_out(s["ret"], r)
@@ -314,7 +542,7 @@ TRACE_STEPS = 1200        # steps recorded; the code keeps running (and is count
 TRACE_LINES = 400_000     # lines run before the code is stopped as an endless loop
 TRACE_ITEMS = 64          # items shown of one list, dict or set
 TRACE_NODES = 160         # list or tree nodes shown
-HIDDEN = {"ListNode", "TreeNode", "List", "Optional", "collections", "heapq", "math", "bisect", "functools", "itertools"}
+HIDDEN = {"ListNode", "TreeNode", "RandomNode", "NextNode", "GraphNode", "QuadNode", "List", "Optional", "collections", "heapq", "math", "bisect", "functools", "itertools"}
 
 
 class Stop(Exception):
@@ -346,6 +574,24 @@ class Snap:
                 heap[i] = [self.v(o.val, None, 2), self.nid(nx) if nx else None]
                 if nx:
                     todo.append(nx)
+            elif isinstance(o, (RandomNode, NextNode, GraphNode, QuadNode)):
+                # the newer node kinds are drawn from a small object: k says which picture to draw
+                ref = lambda c, cls=type(o): self.nid(c) if isinstance(c, cls) else None
+                val = self.v(o.val, None, 2)
+                if isinstance(o, RandomNode):
+                    heap[i] = {"k": "r", "v": val, "n": ref(o.next), "r": ref(o.random)}
+                    todo += [c for c in (o.next, o.random) if isinstance(c, RandomNode)]
+                elif isinstance(o, NextNode):
+                    heap[i] = {"k": "x", "v": val, "l": ref(o.left), "r": ref(o.right), "n": ref(o.next)}
+                    todo += [c for c in (o.left, o.right, o.next) if isinstance(c, NextNode)]
+                elif isinstance(o, GraphNode):
+                    ns = [c for c in (o.neighbors or []) if isinstance(c, GraphNode)]
+                    heap[i] = {"k": "g", "v": val, "e": [self.nid(c) for c in ns]}
+                    todo += ns
+                else:
+                    kids = [o.top_left, o.top_right, o.bottom_left, o.bottom_right]
+                    heap[i] = {"k": "q", "v": val, "leaf": bool(o.is_leaf), "c": [ref(c) for c in kids]}
+                    todo += [c for c in kids if isinstance(c, QuadNode)]
             else:
                 kids = [c if isinstance(c, TreeNode) else None for c in (o.left, o.right)]
                 heap[i] = [self.v(o.val, None, 2)] + [self.nid(c) if c else None for c in kids]
@@ -358,10 +604,11 @@ class Snap:
             return x if x == x and abs(x) != float("inf") else {"_": "num", "v": "inf" if x > 0 else "-inf" if x < 0 else "nan"}
         if isinstance(x, str):
             return x if len(x) <= 200 else x[:200] + "…"
-        if isinstance(x, (ListNode, TreeNode)):
+        if isinstance(x, NODE_TYPES):
             if heap is not None:
                 self.nodes([x], heap)
-            return {"_": "ln" if isinstance(x, ListNode) else "tn", "id": self.nid(x)}
+            kind = {ListNode: "ln", TreeNode: "tn", RandomNode: "rn", NextNode: "xn", GraphNode: "gn", QuadNode: "qn"}[type(x)]
+            return {"_": kind, "id": self.nid(x)}
         self.budget -= 1
         if depth > 12 or self.budget < 0:  # deep enough for a trie of nested dicts, small enough to send every step
             return {"_": "more", "t": type(x).__name__}
@@ -424,7 +671,9 @@ def input_size(spec, args):
     s = spec.get("_sig") or parse_sig(spec["sig"])
     if spec.get("size"):
         return eval(spec["size"], SIZE_FNS, {n: a for (_, n), a in zip(s["params"], args)})
-    args = [[x for x in a if x is not None] if t in ("TreeNode", "ListNode") and isinstance(a, list) else a for (t, _), a in zip(s["params"], args)]
+    args = [a["nodes"] if t == "ListNode" and isinstance(a, dict) else
+            [x for x in a if x is not None] if t in ("TreeNode", "ListNode", "NextNode") and isinstance(a, list) else a
+            for (t, _), a in zip(s["params"], args)]
     sizes = [_size(a) for a in args]
     lists = [s for a, s in zip(args, sizes) if isinstance(a, (list, str))]
     return max(lists) if lists else max(sizes or [0])
@@ -463,7 +712,7 @@ def trace(code, spec, args, expect=None):
         heap = {}
         s = {"e": ev, "l": f.f_lineno, "fn": f.f_code.co_name, "st": [n for n in stack], "v": snap.frame(f, heap)}
         if len(frames) > 1:  # in a helper or a recursive call, keep drawing the lists and trees the first call holds
-            snap.nodes([x for x in frames[0].f_locals.values() if isinstance(x, (ListNode, TreeNode))], heap)
+            snap.nodes([x for x in frames[0].f_locals.values() if isinstance(x, NODE_TYPES)], heap)
         if ev == "return":
             s["r"] = snap.v(ret, heap)
         if heap:

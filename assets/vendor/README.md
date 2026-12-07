@@ -18,6 +18,26 @@ echo 'export { default } from "@anthropic-ai/sdk"; export * from "@anthropic-ai/
 npx esbuild entry.mjs --bundle --format=esm --platform=browser --minify --outfile=anthropic-sdk-<version>.mjs
 ```
 
-Then copy the file here, update `CX_SDK` in `src/js/30-coach.js` and the test in `tests/e2e/check_coach.cjs`.
+Then copy the file here, update `CX_SDK` in `src/js/30-coach.js` and the test in `tests/e2e/check_tony.cjs`.
 Add `--metafile=meta.json` to the esbuild command to see which packages went into the bundle, and update their
 entries (versions and licence texts) in `third_party/inventory.toml`; `python tools/licenses.py --check` must pass.
+
+## WebLLM (Tony's on-device model runtime)
+
+`web-llm-0.2.89.mjs` is `@mlc-ai/web-llm` 0.2.89 (Apache-2.0, see `web-llm-LICENSE.txt`) bundled as one browser ES
+module. Tony (`src/js/35-tony-llm.js`) imports it only when a learner turns the on-device model on, and the worker
+`assets/tony/llm-worker.mjs` imports the same file. The bundle also contains `@mlc-ai/web-runtime`,
+`@mlc-ai/web-tokenizers`, `@mlc-ai/web-xgrammar` and `loglevel`; all are listed in `third_party/inventory.toml`.
+Model weights and compiled model libraries are not shipped: the browser downloads them from Hugging Face and the
+`mlc-ai/binary-mlc-llm-libs` repository when the learner chooses a model.
+
+To rebuild it:
+
+```bash
+mkdir /tmp/wlb && cd /tmp/wlb && npm init -y && npm i @mlc-ai/web-llm@<version> esbuild
+echo 'export * from "@mlc-ai/web-llm";' > entry.mjs
+npx esbuild entry.mjs --bundle --format=esm --platform=browser --minify --metafile=meta.json --outfile=web-llm-<version>.mjs
+```
+
+Then copy the file here and update `TL_VENDOR` in `src/js/35-tony-llm.js`, the import in
+`assets/tony/llm-worker.mjs`, and the inventory entries.

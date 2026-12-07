@@ -576,7 +576,7 @@ PAGES.dsa = {
     if(p[0]==='learn' && DS_LES[p[1]]){ const ch = dsCh(p[2]);
       if(ds.tab==='learn' && ds.id===p[1] && $('#ds-guide')){ if(ds.ch!==ch){ ds.ch = ch; dsGuide(DS_LES[p[1]]); } }
       else { ds.tab = 'learn'; ds.id = p[1]; ds.ch = ch; ds.sim = null; renderDsa(); } }
-    else if(p[0]==='150'){ ds.tab = '150'; if(typeof iv!=='undefined') iv.id = p[1] || null; renderDsa(); }
+    else if(p[0]==='150'){ ds.tab = '150'; if(typeof iv!=='undefined') iv.id = p[1] && typeof I150_BY!=='undefined' && I150_BY[p[1]] ? p[1] : null; renderDsa(); }
     else if(p[0]==='play'){ ds.tab = 'play'; if(typeof dspOpen==='function') dspOpen(p.slice(1)); renderDsa(); }
     else { ds.tab = 'learn'; ds.id = null; renderDsa(); }
   },

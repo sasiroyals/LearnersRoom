@@ -21,7 +21,15 @@ const sqIdent = s => /^[a-z_][a-z0-9_]*$/.test(s) ? s : '"' + s.replace(/"/g, '"
 /* the user tables in the scratch database, in the order they were created */
 async function sqTables(db){
   return (await db.query(`SELECT n.nspname AS s, c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND NOT c.relispartition ORDER BY c.oid`)).rows.map(r=> ({s:r.s, t:r.t, q:(r.s==='public' ? '' : sqIdent(r.s) + '.') + sqIdent(r.t), name:(r.s==='public' ? '' : r.s + '.') + r.t}));
+    WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND NOT c.relispartition ORDER BY c.oid`)).rows.map(r=>{ const temp = /^pg_temp/.test(r.s), bare = r.s==='public' || temp;
+    return {s:r.s, t:r.t, temp, q:(bare ? '' : sqIdent(r.s) + '.') + sqIdent(r.t), name:(bare ? '' : r.s + '.') + r.t}; });
+}
+/* a table by the name a query uses: a temporary table (a CTE the simulation built) hides a normal one of that name */
+async function sqResolve(db, name){
+  const n = name.replace(/"/g, ''), all = await sqTables(db);
+  const T = all.find(t=> t.temp && t.t===n) || all.find(t=> t.name===n || t.q===name);
+  if(!T) throw new Error(`There is no table called ${name} in this lesson.`);
+  return T;
 }
 async function sqMeta(db, T){
   const oid = `'${T.q.replace(/'/g, "''")}'::regclass`;
@@ -73,6 +81,35 @@ function sqLinesOfClause(sql, word){
   const start = sqLineOf(sql, h.i), end = sqLineOf(sql, h.i + word.length + (cl[word] || '').length);
   return Array.from({length:end - start + 1}, (_, i)=> start + i);
 }
+/* the index of the bracket that closes the one at i, skipping quoted text (-1 if it never closes) */
+function sqParen(s, i){
+  let depth = 0, q = '';
+  for(let j = i; j < s.length; j++){ const c = s[j];
+    if(q){ if(c===q) q = ''; continue; }
+    if(c==="'" || c==='"'){ q = c; continue; }
+    if(c==='(') depth++; else if(c===')'){ depth--; if(!depth) return j; } }
+  return -1;
+}
+/* a comma list split at its top level only, so f(a, b) stays one item */
+function sqSplitList(s){
+  const out = []; let depth = 0, q = '', start = 0;
+  for(let i = 0; i < s.length; i++){ const c = s[i];
+    if(q){ if(c===q) q = ''; continue; }
+    if(c==="'" || c==='"'){ q = c; continue; }
+    if(c==='(') depth++; else if(c===')') depth--; else if(c===',' && !depth){ out.push(s.slice(start, i).trim()); start = i + 1; } }
+  out.push(s.slice(start).trim());
+  return out.filter(Boolean);
+}
+/* the bracketed SELECTs inside an expression; corr = it names an outer table, so it runs again for every outer row */
+function sqSubs(txt, outer){
+  const out = [], re = /\(\s*select\b/gi; let m;
+  while((m = re.exec(txt))){ const e = sqParen(txt, m.index); if(e < 0) break;
+    const sql = txt.slice(m.index + 1, e).trim();
+    out.push({sql, exists:/\bexists\s*$/i.test(txt.slice(0, m.index)), corr:outer.filter(Boolean).some(n=> new RegExp(`(^|[^\\w."])${n}\\.`, 'i').test(sql))});
+    re.lastIndex = e + 1; }
+  return out;
+}
+const sqPl = (n, w)=> `${n} ${w}${n===1 ? '' : 's'}`;
 /* columns named in an expression, so a row's tag can show the values the test used */
 function sqColsIn(expr, cols){ const bare = expr.replace(/'(?:[^']|'')*'/g, ''); return cols.filter(c=> new RegExp('(^|[^A-Za-z0-9_."])' + c + '($|[^A-Za-z0-9_("])', 'i').test(bare)); }
 
@@ -206,6 +243,10 @@ SQL_SIMS.pipeline = {
   async build(C, sql){
     const s = sql.trim().replace(/;\s*$/, '');
     if(sqlSplit(s).length!==1) throw new Error('This simulation follows one SELECT statement. Run several statements in the Playground.');
+    const authored = s===C.sql.trim().replace(/;\s*$/, '') ? C.say || {} : {};
+    return sqlLab(sqlSetupOf(C), db=> SQL_SIMS.pipeline.run(db, s, authored));
+  },
+  async run(db, s, authored){
     const K = sqClauses(s, ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'HAVING', 'ORDER BY', 'LIMIT', 'OFFSET', 'FETCH', 'WINDOW', 'UNION', 'INTERSECT', 'EXCEPT']);
     if(!K.SELECT || !K.FROM || K._hits[0].w!=='SELECT') throw new Error('This simulation follows a query of the form SELECT … FROM one_table [WHERE …] [ORDER BY …] [LIMIT … OFFSET …].');
     if(K['GROUP BY'] || K.HAVING || K.UNION || K.INTERSECT || K.EXCEPT || K.WINDOW || K.FETCH) throw new Error('GROUP BY, HAVING, UNION and window clauses have their own lessons. This one follows SELECT, WHERE, DISTINCT, ORDER BY, LIMIT and OFFSET on one table.');
@@ -214,12 +255,11 @@ SQL_SIMS.pipeline = {
     let list = K.SELECT, distinct = false;
     if(/^distinct\b/i.test(list)){ if(/^distinct\s+on\b/i.test(list)) throw new Error('DISTINCT ON is not shown in this simulation; plain DISTINCT is.'); distinct = true; list = list.replace(/^distinct\s+/i, ''); }
     const where = K.WHERE, order = K['ORDER BY'], limit = K.LIMIT, offset = K.OFFSET;
-    const authored = s===C.sql.trim().replace(/;\s*$/, '') ? C.say || {} : {};
-    return sqlLab(sqlSetupOf(C), async db=>{
+    {
       let real;
       try{ real = await sqQ(db, s); }catch(e){ const x = sqlErr(e); throw new Error('PostgreSQL rejected the query: ' + x.message + (x.hint ? ' Hint: ' + x.hint : '')); }
       const tname = from.split(/\s+/)[0];
-      const T = (await sqTables(db)).find(t=> t.name===tname || t.q===tname); if(!T) throw new Error(`There is no table called ${tname} in this lesson.`);
+      const T = await sqResolve(db, tname);
       const M = await sqMeta(db, T), alias = from.split(/\s+/).slice(-1)[0];
       /* the table in the order its rows sit in storage, with the key we use to follow each row */
       const src = await sqQ(db, `SELECT ctid::text, * FROM ${T.q} ${alias!==tname ? alias : ''} ORDER BY ctid`);
@@ -239,6 +279,23 @@ SQL_SIMS.pipeline = {
       c.read = rows.length;
       /* WHERE: each row is tested; a row whose test is TRUE moves across, FALSE or UNKNOWN stays behind */
       let kept = rows.slice();
+      /* a bracketed SELECT in WHERE: one that stands alone runs once and is shown first; one that names the outer
+         table runs again for every row, and each row's own answer is shown beside it */
+      const subs = where ? sqSubs(where, [alias, tname]) : [];
+      for(const sq of subs.filter(x=> !x.corr)){
+        const r = await sqQ(db, sq.sql), n = r.rows.length, one = n===1 && r.fields.length===1;
+        steps.push({view:sqStage([srcTbl({}, {}, {}), sqArrow('inner query'), sqTbl({name:'inner query (runs once)', cap:n > 12 ? `first 12 of ${n} rows` : sqPl(n, 'row'), cols:r.fields.map(f=> f.name), rows:r.rows.slice(0, 12).map((v, i)=> ({k:'iq:' + i, v, cls:'new'})), cls:'res', empty:'no rows'})]),
+          lines:L('WHERE'), side:side('where'), label:'inner query', c:{...c},
+          note:sqSay(authored.inner, `The query in brackets does not depend on the outer row, so PostgreSQL runs it <b>once</b>. It returns ${one ? `<b>${esc(sqlFmt(r.rows[0][0]) ?? 'NULL')}</b>` : sqPl(n, 'row')}. Every row is then tested against that answer.`), why:authored.inner_why});
+      }
+      let perRow = null, inCols = [];
+      const corr = subs.find(x=> x.corr);
+      if(corr){
+        const pr = await sqQ(db, `SELECT ${keyExpr}, (SELECT json_agg(__s) FROM (${corr.sql}) __s)::text FROM ${T.q} ${alias!==tname ? alias : ''}`);
+        perRow = new Map(pr.rows.map(v=> [keyFrom(v[0]), v[1] ? JSON.parse(v[1]) : []]));
+        for(const a of perRow.values()) if(a.length){ inCols = Object.keys(a[0]); break; }
+        if(!inCols.length) inCols = ['result'];
+      }
       if(where){
         const t = await sqQ(db, `SELECT ${keyExpr}, (${where}) IS TRUE, (${where}) IS NULL FROM ${T.q} ${alias!==tname ? alias : ''}`);
         const verdict = new Map(t.rows.map(v=> [keyFrom(v[0]), v[1] ? 'true' : v[2] ? 'unknown' : 'false']));
@@ -251,9 +308,13 @@ SQL_SIMS.pipeline = {
           c.kept = moved.length;
           const curTag = {...tag}, curTagc = {...tagc};
           const res = moved.map(m=> ({k:m.k, v:m.v, cls:m===r ? 'new' : '', tag:m===r ? 'true' : '', tagc:'good'}));
-          steps.push({view:sqStage([srcTbl({...cls, [r.k]:vd==='true' ? '' : 'fail cur'}, curTag, curTagc, gone), sqArrow('WHERE'), sqTbl({name:'kept by WHERE', cap:`${moved.length} of ${i + 1} tested`, cols:head, rows:res, cls:'res', empty:'nothing yet'})]),
+          let inner = '', inSay = '';
+          if(perRow){ const a = perRow.get(r.k) || [], one = a.length===1 && inCols.length===1;
+            inner = sqTbl({name:'inner query for this row', cap:sqPl(a.length, 'row'), cols:inCols, rows:a.slice(0, 8).map((o, j)=> ({k:'ir:' + j, v:inCols.map(cn=> o[cn]), cls:'upd'})), empty:'no rows'}) + sqArrow('WHERE');
+            inSay = corr.exists ? `For this row the inner query finds <b>${a.length ? sqPl(a.length, 'row') : 'no rows'}</b>, so EXISTS is ${a.length ? 'TRUE' : 'FALSE'}. ` : `For this row the inner query returns ${one ? `<b>${esc(sqlFmt(a[0][inCols[0]]) ?? 'NULL')}</b>` : a.length ? sqPl(a.length, 'row') : '<b>no rows</b>'}. `; }
+          steps.push({view:sqStage([srcTbl({...cls, [r.k]:vd==='true' ? '' : 'fail cur'}, curTag, curTagc, gone), perRow ? sqArrow('inner query') + inner : sqArrow('WHERE'), sqTbl({name:'kept by WHERE', cap:`${moved.length} of ${i + 1} tested`, cols:head, rows:res, cls:'res', empty:'nothing yet'})]),
             lines:L('WHERE'), side:side('where'), label:'WHERE ' + where.slice(0, 30), c:{...c},
-            note: i===0 && authored.where ? sqInline(authored.where) : vd==='true' ? `Row ${i + 1}: ${vals ? `<code>${esc(vals)}</code>, so ` : ''}<code>${esc(where)}</code> is <b>TRUE</b>. The row moves into the result.`
+            note: i===0 && authored.where ? sqInline(authored.where) : perRow ? `Row ${i + 1}: ${inSay}So the test is <b>${vd==='true' ? 'TRUE' : vd==='unknown' ? 'UNKNOWN' : 'FALSE'}</b> and the row ${vd==='true' ? 'moves into the result' : 'stays behind'}.` : vd==='true' ? `Row ${i + 1}: ${vals ? `<code>${esc(vals)}</code>, so ` : ''}<code>${esc(where)}</code> is <b>TRUE</b>. The row moves into the result.`
               : vd==='unknown' ? `Row ${i + 1}: ${vals ? `<code>${esc(vals)}</code>. ` : ''}Comparing with NULL gives <b>UNKNOWN</b>, not TRUE, so WHERE drops this row.` : `Row ${i + 1}: ${vals ? `<code>${esc(vals)}</code>, so ` : ''}<code>${esc(where)}</code> is <b>FALSE</b>. The row stays behind.`,
             why: i===0 ? authored.where_why : ''});
         });
@@ -266,7 +327,7 @@ SQL_SIMS.pipeline = {
       const resTbl = (rs, o={})=> sqTbl({name:o.name || 'result', cap:o.cap || `${rs.length} row${rs.length===1 ? '' : 's'}`, cols:pcols, rows:rs, cls:'res'});
       if(list.trim()!=='*' || pcols.length!==head.length){
         steps.push({view:sqStage([srcTbl(Object.fromEntries(rows.map(r=> [r.k, 'fail'])), {}, {}, new Set(kept.map(r=> r.k))), sqArrow('SELECT'), resTbl(cur.map(r=> ({...r, cls:'upd'})))]), lines:L('SELECT'), side:side('select'), label:'SELECT ' + list.slice(0, 30), c:{...c},
-          note:sqSay(authored.select, `<b>SELECT ${esc(list)}</b>: only now does PostgreSQL work out the columns you asked for, for the ${cur.length} row${cur.length===1 ? '' : 's'} that are left.`)});
+          note:sqSay(authored.select, `<b>SELECT ${esc(list)}</b>: only now does PostgreSQL work out the columns you asked for, for the ${cur.length===1 ? 'one row that is' : cur.length + ' rows that are'} left.`)});
       }
       if(distinct){
         const seen = new Map(), cls = {}, tag = {};
@@ -280,11 +341,11 @@ SQL_SIMS.pipeline = {
       /* ORDER BY and LIMIT: the final order is the order of PostgreSQL's own answer */
       let final = cur;
       if(order || limit || offset){
-        const kq = distinct ? null : await sqQ(db, `SELECT ${keyExpr} FROM ${T.q} ${alias!==tname ? alias : ''}${where ? ' WHERE ' + where : ''}${order ? ' ORDER BY ' + order : ''}`);
+        const kq = distinct ? null : await sqQ(db, `SELECT ${list}, ${keyExpr} AS __k FROM ${T.q} ${alias!==tname ? alias : ''}${where ? ' WHERE ' + where : ''}${order ? ' ORDER BY ' + order : ''}`);
         const byKey = new Map(cur.map(r=> [r.k, r]));
         let ordered;
         if(distinct){ const all = await sqQ(db, `SELECT DISTINCT ${list} FROM ${T.q} ${alias!==tname ? alias : ''}${where ? ' WHERE ' + where : ''}${order ? ' ORDER BY ' + order : ''}`); ordered = all.rows.map(v=> byKey.get('d:' + v.map(sqlFmt).join('|')) || cur.find(r=> r.v.map(sqlFmt).join('|')===v.map(sqlFmt).join('|'))); }
-        else ordered = kq.rows.map(v=> byKey.get(keyFrom(v[0])));
+        else ordered = kq.rows.map(v=> byKey.get(keyFrom(v[v.length - 1])));
         if(order){
           const used = sqColsIn(order, [...new Set([...M.cols, ...pcols])]);
           const full = new Map(rows.map(r=> [r.k, r]));
@@ -309,7 +370,7 @@ SQL_SIMS.pipeline = {
       steps.push({view:sqStage([resTbl(final.map(r=> ({k:r.k, v:r.v, cls:'done'})), {name:'result', cap:`${final.length} row${final.length===1 ? '' : 's'} returned`})]), lines:[], side:side(''), label:'result', c:{...c},
         note:sqSay(authored.done, `That is the answer PostgreSQL returns: ${final.length} row${final.length===1 ? '' : 's'}.`)});
       return {steps, counters:[['read', 'Rows read from the table'], ['kept', 'Rows that passed WHERE'], ['out', 'Rows in the result']], sideTitle:'What the database did'};
-    });
+    }
   },
 };
 

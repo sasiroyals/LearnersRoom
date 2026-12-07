@@ -263,9 +263,10 @@ def java_starter(p) -> str:
         ret = s["ret"]
         body = "" if ret == "void" else f"        return {JAVA_ZERO.get(ret, 'null')};\n"
         return f"    public {ret} {s['name']}({params}) {{\n        // Write your code here\n{body}    }}\n"
+    notes = i150.harness.node_notes(i150.spec(p), java=True)
     if p.get("kind") == "design":
-        return f"class {p['cls']} {{\n" + "\n".join(method(m, p["cls"]) for m in p["methods"]) + "}\n"
-    return "class Solution {\n" + method(p["sig"]) + "}\n"
+        return notes + f"class {p['cls']} {{\n" + "\n".join(method(m, p["cls"]) for m in p["methods"]) + "}\n"
+    return notes + "class Solution {\n" + method(p["sig"]) + "}\n"
 
 
 def i150_js() -> str:

@@ -2,84 +2,85 @@
 topic = "backtracking"
 
 [[problem]]
-id = "all-selections"
-title = "Every possible selection"
+id = "choose-k"
+title = "Every way to choose k numbers"
 level = "Medium"
-pattern = "Include or skip each item"
-lesson = "factorial"
-story = "Return every subset of the distinct numbers, including the empty one. The order of the subsets and of the numbers inside each subset does not matter."
-why = "Three numbers give 2³ = 8 subsets."
-rules = ["1 ≤ len(nums) ≤ 10", "Numbers are distinct"]
-sig = "List<List<Integer>> allSelections(int[] nums)"
-cmp = "nested"
+leetcode = "combinations"
+pattern = "Backtracking with a start index"
+lesson = "combinations"
+cmp = "outer"
+story = "Return every way to choose k different numbers from 1 to n. Write each choice in increasing order; the choices may come in any order."
+why = "Choosing 3 of the numbers 1 to 4 is the same as leaving one out, so there are exactly 4 choices."
+rules = ["1 ≤ n ≤ 20", "1 ≤ k ≤ n"]
+sig = "List<List<Integer>> chooseK(int n, int k)"
 tests = [
-  '[[4, 7, 9]] -> [[4, 7, 9], [4, 7], [4, 9], [4], [7, 9], [7], [9], []]',
-  '[[8]] -> [[8], []]',
-  '[[5, 9]] -> [[5, 9], [5], [9], []]',
-  '[[-1, 4, 7, 2]] -> [[-1, 4, 7, 2], [-1, 4, 7], [-1, 4, 2], [-1, 4], [-1, 7, 2], [-1, 7], [-1, 2], [-1], [4, 7, 2], [4, 7], [4, 2], [4], [7, 2], [7], [2], []]',
-  '[[10, 20]] -> [[10, 20], [10], [20], []]',
+  '[4, 3] -> [[1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4]]',
+  '[2, 1] -> [[1], [2]]',
+  '[3, 3] -> [[1, 2, 3]]',
+  '[5, 1] -> [[1], [2], [3], [4], [5]]',
+  '[5, 2] -> [[1, 2], [1, 3], [1, 4], [1, 5], [2, 3], [2, 4], [2, 5], [3, 4], [3, 5], [4, 5]]',
+  '[6, 4] -> [[1, 2, 3, 4], [1, 2, 3, 5], [1, 2, 3, 6], [1, 2, 4, 5], [1, 2, 4, 6], [1, 2, 5, 6], [1, 3, 4, 5], [1, 3, 4, 6], [1, 3, 5, 6], [1, 4, 5, 6], [2, 3, 4, 5], [2, 3, 4, 6], [2, 3, 5, 6], [2, 4, 5, 6], [3, 4, 5, 6]]',
 ]
-hints = ["Each number is either in a subset or not: 2 choices per number.", "Recurse through the numbers, once including the current one and once skipping it.", "Or build up: start with [[]] and, for each number, add it to a copy of every subset so far."]
-natural = "Count from 0 to 2ⁿ − 1 and use the bits to pick numbers: also fine, and also O(n · 2ⁿ)."
-idea = "Backtracking: walk the numbers, branching on include / skip. Every leaf of the decision tree is one subset."
-steps = ["out = [], path = [].", "go(i): if i == n, append a copy of path. Else: path.append(nums[i]); go(i + 1); path.pop(); go(i + 1).", "go(0)."]
-time = "O(n · 2ⁿ)"
-space = "O(n) besides the answer"
-mistakes = ["Appending path itself instead of a copy", "Forgetting the empty subset"]
+hints = ["Build a choice one number at a time, always picking a number bigger than the last one, so each set is made exactly once.", "When the choice has k numbers, record a copy of it.", "Prune: if there are not enough numbers left to reach k, stop early."]
+natural = "Go through all 2ⁿ subsets of 1 … n and keep those of size k."
+idea = "Backtracking: choose(start) tries each number from start upwards, adds it, recurses with start = that number + 1, then removes it. Stop a branch when too few numbers remain."
+steps = ["pick = []; out = [].", "go(start): if len(pick) == k: out.append(copy); return.", "For x from start to n − (k − len(pick)) + 1: pick.append(x); go(x + 1); pick.pop()."]
+time = "O(C(n, k) · k)"
+space = "O(k) besides the output"
+mistakes = ["Recording pick itself instead of a copy, so every answer ends up empty", "Allowing smaller numbers after bigger ones, which makes the same set twice"]
 py = '''
-def all_selections(nums):
-    out, path = [], []
+def choose_k(n, k):
+    out, pick = [], []
 
-    def go(i):
-        if i == len(nums):
-            out.append(path[:])
+    def go(start):
+        if len(pick) == k:
+            out.append(pick[:])
             return
-        path.append(nums[i])
-        go(i + 1)
-        path.pop()
-        go(i + 1)
+        for x in range(start, n - (k - len(pick)) + 2):
+            pick.append(x)
+            go(x + 1)
+            pick.pop()
 
-    go(0)
+    go(1)
     return out
 '''
 java = '''
-    public List<List<Integer>> allSelections(int[] nums) {
+    public List<List<Integer>> chooseK(int n, int k) {
         List<List<Integer>> out = new ArrayList<>();
-        go(nums, 0, new ArrayList<>(), out);
+        go(1, n, k, new ArrayList<>(), out);
         return out;
     }
 
-    private void go(int[] nums, int i, List<Integer> path, List<List<Integer>> out) {
-        if (i == nums.length) { out.add(new ArrayList<>(path)); return; }
-        path.add(nums[i]);
-        go(nums, i + 1, path, out);
-        path.remove(path.size() - 1);
-        go(nums, i + 1, path, out);
+    private void go(int start, int n, int k, List<Integer> pick, List<List<Integer>> out) {
+        if (pick.size() == k) { out.add(new ArrayList<>(pick)); return; }
+        for (int x = start; x <= n - (k - pick.size()) + 1; x++) {
+            pick.add(x);
+            go(x + 1, n, k, pick, out);
+            pick.remove(pick.size() - 1);
+        }
     }
 '''
 
 [problem.help]
-brute_time = "O(n · 2ⁿ)"
-limit = "Counting from 0 to 2ⁿ − 1 and reading each number's bits as choices is just as fast: there are 2ⁿ selections and each takes up to n steps to write. It is a different view of the same tree of choices."
+brute_time = "O(2ⁿ · n)"
+limit = "Walking through all 2ⁿ subsets and throwing away those of the wrong size wastes most of the work when k is small or close to n. Backtracking only builds sets that can still reach size k."
 brute = '''
-def all_selections(nums):
-    n = len(nums)
+def choose_k(n, k):
     out = []
     for mask in range(1 << n):
-        pick = []
-        for i in range(n):
-            if mask >> i & 1:
-                pick.append(nums[i])
-        out.append(pick)
+        pick = [x + 1 for x in range(n) if mask >> x & 1]
+        if len(pick) == k:
+            out.append(pick)
     return out
 '''
-time_why = ["Each number is either taken or skipped, so there are 2ⁿ leaves in the tree of choices.", "Copying the path at each leaf takes up to n steps.", "2ⁿ × n = O(n · 2ⁿ)."]
-space_why = ["The call stack and the path are at most n deep: O(n), besides the answer, which holds 2ⁿ lists."]
+time_why = ["There are C(n, k) answers.", "Pruning means every branch of the search ends in an answer, so the search does O(k) work per answer (building it and copying it).", "So O(C(n, k) · k)."]
+space_why = ["pick and the recursion are at most k deep: O(k), besides the output."]
 
 [[problem]]
 id = "all-orderings"
 title = "Every ordering"
 level = "Medium"
+leetcode = "permutations"
 pattern = "Choose an unused item at each position"
 lesson = "factorial"
 story = "Return every ordering (permutation) of the distinct numbers. The orderings can come in any order."
@@ -162,6 +163,7 @@ space_why = ["path, used and the call stack are n long: O(n), besides the n! ans
 id = "coin-combos"
 title = "Coin combinations for an amount"
 level = "Medium"
+leetcode = "combination-sum"
 pattern = "Backtracking with a start index"
 story = "Each coin value can be used any number of times. Return every different combination of coins that adds up to the amount. A combination is a list of coins; order inside it and the order of the combinations do not matter."
 why = "3 + 5 = 8, 4 + 4 = 8 and 8 = 8."
@@ -245,6 +247,7 @@ space_why = ["The path and the call stack are at most amount / smallest coin lon
 id = "keypad-words"
 title = "Words from a phone keypad"
 level = "Medium"
+leetcode = "letter-combinations-of-a-phone-number"
 pattern = "One branch per letter on each key"
 story = "On an old phone keypad, 2 = abc, 3 = def, 4 = ghi, 5 = jkl, 6 = mno, 7 = pqrs, 8 = tuv, 9 = wxyz. Return every letter text the digits could spell, in any order. No digits means no texts."
 why = "4 then 7: each of g, h, i followed by each of p, q, r, s."
@@ -325,6 +328,7 @@ space_why = ["The call stack is n deep and the current text is n letters: O(n), 
 id = "balanced-brackets"
 title = "Every balanced bracket text"
 level = "Medium"
+leetcode = "generate-parentheses"
 pattern = "Backtracking with counts"
 lesson = "stack"
 story = "Return every text made of n pairs of round brackets that is balanced (every ( is closed by a later ) ). Any order."
@@ -402,6 +406,7 @@ space_why = ["The call stack and the text are at most 2n long: O(n)."]
 id = "peaceful-queens"
 title = "Peaceful queens"
 level = "Hard"
+leetcode = "n-queens-ii"
 pattern = "Row by row with column and diagonal sets"
 lesson = "factorial"
 story = "Place n chess queens on an n × n board so that no two attack each other (same row, column or diagonal). Return how many different placements exist."
@@ -485,6 +490,7 @@ space_why = ["Three sets of at most n entries and a call stack n deep: O(n)."]
 id = "trace-a-word"
 title = "Trace a word in the grid"
 level = "Medium"
+leetcode = "word-search"
 pattern = "Grid backtracking"
 story = "Can the word be traced in the letter grid by moving between neighbouring cells (up, down, left, right), using each cell at most once?"
 why = "L → E → A → R along the top row, then down to N traces \"LEARN\"."
@@ -565,86 +571,3 @@ def trace_a_word(board, word):
 '''
 time_why = ["A walk can start from each cell.", "The first step has 4 directions and each later step at most 3, for L steps.", "So O(cells · 4 · 3^(L−1)) in the worst case; most walks stop at the first wrong letter."]
 space_why = ["The call stack is at most L deep: O(L). The board itself marks the path."]
-
-[[problem]]
-id = "mirror-pieces"
-title = "Cut into mirror pieces"
-level = "Medium"
-pattern = "Backtracking over cut points"
-story = "Cut the text into pieces so that every piece reads the same forwards and backwards. Return every way to do it, each as the list of pieces in order. The ways can come in any order."
-why = "\"noon\" can be cut as n | o | o | n, n | oo | n, or kept whole."
-rules = ["1 ≤ len(s) ≤ 12", "Lowercase letters"]
-sig = "List<List<String>> mirrorPieces(String s)"
-cmp = "outer"
-tests = [
-  '["noon"] -> [["n", "o", "o", "n"], ["n", "oo", "n"], ["noon"]]',
-  '["z"] -> [["z"]]',
-  '["abba"] -> [["a", "b", "b", "a"], ["a", "bb", "a"], ["abba"]]',
-  '["abc"] -> [["a", "b", "c"]]',
-  '["racecar"] -> [["r", "a", "c", "e", "c", "a", "r"], ["r", "a", "cec", "a", "r"], ["r", "aceca", "r"], ["racecar"]]',
-]
-hints = ["Choose the first piece: any prefix that is a palindrome.", "Then solve the same problem for the rest of the text.", "When nothing is left, the pieces chosen so far are one answer."]
-natural = "Try all 2^(n−1) ways to place cuts and check every piece: works for n ≤ 12, with lots of repeated palindrome checks."
-idea = "Backtracking over the end of the next piece, extending only with pieces that are palindromes."
-steps = ["go(start): if start == n, record a copy of path.", "For end in start + 1..n: piece = s[start:end]; if it is a palindrome, path.append(piece); go(end); path.pop().", "go(0)."]
-time = "O(n · 2ⁿ)"
-space = "O(n) besides the answer"
-mistakes = ["Forgetting single letters are palindromes", "Recording path without copying"]
-py = '''
-def mirror_pieces(s):
-    out, path = [], []
-
-    def go(start):
-        if start == len(s):
-            out.append(path[:])
-            return
-        for end in range(start + 1, len(s) + 1):
-            piece = s[start:end]
-            if piece == piece[::-1]:
-                path.append(piece)
-                go(end)
-                path.pop()
-
-    go(0)
-    return out
-'''
-java = '''
-    public List<List<String>> mirrorPieces(String s) {
-        List<List<String>> out = new ArrayList<>();
-        go(s, 0, new ArrayList<>(), out);
-        return out;
-    }
-
-    private void go(String s, int start, List<String> path, List<List<String>> out) {
-        if (start == s.length()) { out.add(new ArrayList<>(path)); return; }
-        for (int end = start + 1; end <= s.length(); end++) {
-            String piece = s.substring(start, end);
-            if (new StringBuilder(piece).reverse().toString().equals(piece)) {
-                path.add(piece);
-                go(s, end, path, out);
-                path.remove(path.size() - 1);
-            }
-        }
-    }
-'''
-
-[problem.help]
-brute_time = "O(n · 2ⁿ)"
-limit = "Trying all 2^(n−1) ways to cut and then checking every piece works for short texts, but it builds and checks splits whose first piece is already not a palindrome."
-brute = '''
-def mirror_pieces(s):
-    n = len(s)
-    out = []
-    for mask in range(1 << (n - 1)):
-        pieces, start = [], 0
-        for i in range(n - 1):
-            if mask >> i & 1:
-                pieces.append(s[start:i + 1])
-                start = i + 1
-        pieces.append(s[start:])
-        if all(p == p[::-1] for p in pieces):
-            out.append(pieces)
-    return out
-'''
-time_why = ["There are n − 1 places to cut, so at most 2^(n−1) ways to split.", "Each split takes up to n steps to check and copy.", "So O(n · 2ⁿ) in the worst case, as with \"aaaa…\" where every split works."]
-space_why = ["The path and the call stack are at most n deep: O(n), besides the answer."]

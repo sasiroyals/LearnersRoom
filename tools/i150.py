@@ -23,11 +23,11 @@ sys.path.insert(0, str(ROOT / "src" / "judge"))
 import harness  # noqa: E402
 
 TOPICS = [
-    ("arrays", "Arrays and Strings", 22), ("two-pointers", "Two Pointers", 8), ("sliding-window", "Sliding Window", 7),
-    ("hashing", "Hashing", 9), ("matrix", "Matrix", 5), ("intervals", "Intervals", 5), ("stacks", "Stacks and Queues", 8),
-    ("linked-lists", "Linked Lists", 11), ("trees", "Binary Trees and BST", 18), ("graphs", "Graphs", 13), ("tries", "Tries", 3),
-    ("backtracking", "Backtracking", 8), ("binary-search", "Binary Search", 8), ("heaps", "Heaps", 5), ("greedy", "Greedy", 5),
-    ("dp", "Dynamic Programming", 11), ("bits-math", "Bit Manipulation and Mathematics", 4),
+    ("arrays", "Arrays and Strings", 21), ("two-pointers", "Two Pointers", 7), ("sliding-window", "Sliding Window", 4),
+    ("hashing", "Hashing", 9), ("matrix", "Matrix", 6), ("intervals", "Intervals", 4), ("stacks", "Stacks and Queues", 5),
+    ("linked-lists", "Linked Lists", 12), ("trees", "Binary Trees and BST", 22), ("graphs", "Graphs", 9), ("tries", "Tries", 3),
+    ("backtracking", "Backtracking", 7), ("binary-search", "Binary Search", 8), ("heaps", "Heaps", 5), ("greedy", "Greedy", 5),
+    ("dp", "Dynamic Programming", 14), ("bits-math", "Bit Manipulation and Mathematics", 9),
 ]
 
 

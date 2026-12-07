@@ -53,7 +53,7 @@ const ONLY = process.argv.slice(2);
   res.wrong.forEach(x => bad.push('brute force fails in the browser: ' + x));
 
   // 2-5. one problem, end to end
-  const id = ONLY.find(x => x.includes('-')) || 'running-total';
+  const id = ONLY.find(x => x.includes('-')) || 'best-trade';
   await page.evaluate(id => { localStorage.clear(); window.LR_I150.open(id); }, id).catch(() => page.evaluate(id => window.LR_I150.open(id), id));
   await page.waitForSelector('#ix-code');
   await page.click('#ds-main [data-m="help"]');
@@ -93,7 +93,7 @@ const ONLY = process.argv.slice(2);
   await inp.fill('[1, 2');
   await page.click('#ih-host .iw-form [type="submit"]');
   if (!/not valid JSON/.test(await page.locator('#ih-host .al-err').innerText())) bad.push('a bad input should be refused with a message');
-  if (id === 'running-total') {
+  if (id === 'best-trade') {
     await inp.fill('[4, 4, 4, 4, 4, 4, 4, 4]');
     await page.click('#ih-host .iw-form [type="submit"]');
     await page.waitForSelector('#ih-b .ds-stage', { timeout: 30000 });

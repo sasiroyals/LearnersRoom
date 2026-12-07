@@ -15,7 +15,10 @@ const IW_RC = [['r', 'c'], ['row', 'col'], ['i', 'j'], ['nr', 'nc'], ['x', 'y'],
 const iw = { tok:0, mode: ['watch', 'help'].includes(store.get('lr.i150.centre')) ? store.get('lr.i150.centre') : 'code', src:null, test:0, custom:null, run:null, cost:null, busy:false, P:null, form:false, ask:false };
 
 /* ---------- values ---------- */
-const iwIsNode = v => v && typeof v==='object' && (v._==='ln' || v._==='tn');
+const IW_NODE = {ln:1, tn:1, rn:1, xn:1, gn:1, qn:1};
+const iwIsNode = v => !!(v && typeof v==='object' && IW_NODE[v._]);
+/* a heap entry is [val, next] (list), [val, left, right] (tree) or {k, v, ...} for the other node kinds */
+const iwNV = x => Array.isArray(x) ? x[0] : x.k==='q' ? (x.leaf ? {_:'repr', v:'leaf ' + iwFmt(x.v)} : {_:'repr', v:'split'}) : x.v;
 const iwScalar = v => v===null || typeof v!=='object' || v._==='num';
 function iwFmt(v, h, n=0){
   if(v===null) return 'None';
@@ -23,7 +26,7 @@ function iwFmt(v, h, n=0){
   if(typeof v==='number') return String(v);
   if(typeof v==='string') return `'${v}'`;
   if(v._==='num') return v.v==='inf' ? 'inf' : v.v==='-inf' ? '-inf' : v.v;
-  if(v._==='ln' || v._==='tn'){ const x = h && h[v.id]; return x ? `node ${iwFmt(x[0])}` : 'a node'; }
+  if(IW_NODE[v._]){ const x = h && h[v.id]; return x ? `node ${iwFmt(iwNV(x))}` : 'a node'; }
   if(v._==='more') return '…';
   if(v._==='repr') return v.v;
   if(v._==='obj') return v.cls;
@@ -79,7 +82,13 @@ function iwDiffVal(name, a, b, ha, hb, out){
 function iwDiffHeap(ha, hb, out){
   if(!ha || !hb) return;
   Object.keys(hb).forEach(id=>{ const a = ha[id], b = hb[id]; if(!a || iwSame(a, b) || out.length > 4) return;
-    const nm = x=> x==null ? 'None' : hb[x] ? 'node ' + iwFmt(hb[x][0]) : 'a node';
+    const nm = x=> x==null ? 'None' : hb[x] ? 'node ' + iwFmt(iwNV(hb[x])) : 'a node';
+    if(!Array.isArray(b)){ const me = `node ${esc(iwFmt(iwNV(b)))}`;
+      [['n', 'next'], ['r', b.k==='r' ? 'random' : 'right'], ['l', 'left']].forEach(([f, word])=>{ if(f in b && a[f]!==b[f]) out.push(`${me}'s <code>${word}</code> → <b>${esc(nm(b[f]))}</b>`); });
+      if(b.e && !iwSame(a.e, b.e)) out.push(`${me} now has ${b.e.length} neighbour${b.e.length===1 ? '' : 's'}`);
+      if(b.c && !iwSame(a.c, b.c)) out.push(`${me} gets its four parts`);
+      if(!iwSame(a.v, b.v) || a.leaf!==b.leaf) out.push(`a node becomes <b>${esc(iwFmt(iwNV(b)))}</b>`);
+      return; }
     if(b.length===2 && a[1]!==b[1]) out.push(`node ${esc(iwFmt(b[0]))}'s <code>next</code> → <b>${esc(nm(b[1]))}</b>`);
     if(b.length===3){ if(a[1]!==b[1]) out.push(`node ${esc(iwFmt(b[0]))}'s <code>left</code> → <b>${esc(nm(b[1]))}</b>`); if(a[2]!==b[2]) out.push(`node ${esc(iwFmt(b[0]))}'s <code>right</code> → <b>${esc(nm(b[2]))}</b>`); }
     if(a[0]!==b[0] && !iwSame(a[0], b[0])) out.push(`a node's value ${esc(iwFmt(a[0]))} → <b>${esc(iwFmt(b[0]))}</b>`);
@@ -213,11 +222,69 @@ function iwTrees(refs, h){
     return alTreeSvg(nodes, edges, st, {w: W, h: (maxD + 1)*58 + 24, max: W, label:'Binary tree'});
   }).join('');
 }
+const iwLabels = refs => { const l = {}; refs.forEach(([nm, id])=> (l[id] = l[id] || []).push(nm)); return l; };
+/* lists whose nodes also hold a random pointer: each chain along next, and under every node where random points */
+function iwRandList(refs, h){
+  const ids = Object.keys(h).map(Number).filter(id=> h[id].k==='r'), inDeg = {}, labels = iwLabels(refs), drawn = new Set(), out = [];
+  ids.forEach(id=>{ const n = h[id].n; if(n!=null) inDeg[n] = (inDeg[n] || 0) + 1; });
+  [...ids.filter(id=> !inDeg[id]), ...refs.map(r=> r[1]), ...ids].forEach(id=>{ if(drawn.has(id) || !h[id]) return; const ch = []; let cur = id;
+    while(cur!=null && h[cur] && !drawn.has(cur)){ drawn.add(cur); ch.push(cur); cur = h[cur].n; }
+    const nm = x => x==null ? 'None' : h[x] ? iwShort(h[x].v, h, 5) : '…';
+    out.push(`<div class="al-ll" role="img" aria-label="List ${ch.map(i=> iwFmt(h[i].v)).join(' to ')}">${ch.map(i=> `<div class="al-node${labels[i] ? ' cur' : ''}" data-k="n${i}"><span class="al-v">${esc(iwShort(h[i].v, h, 6))}</span><small class="iw-rnd">random → ${esc(nm(h[i].r))}</small><span class="al-p">${(labels[i] || []).map(p=> `<i>${esc(p)}</i>`).join('')}</span></div><div class="al-ar">→</div>`).join('')}<div class="al-none">${cur==null ? 'None' : '…'}</div></div>`); });
+  return out.join('');
+}
+/* a binary tree whose nodes also point to the next node on their level: the tree, then each level read along next */
+function iwNextTree(refs, h){
+  const labels = iwLabels(refs), kids = new Set(), ids = Object.keys(h).map(Number).filter(id=> h[id].k==='x');
+  ids.forEach(id=>{ const n = h[id]; if(n.l!=null) kids.add(n.l); if(n.r!=null) kids.add(n.r); });
+  const done = new Set();
+  return [...new Set([...ids.filter(id=> !kids.has(id)), ...refs.map(r=> r[1])])].map(root=>{
+    if(done.has(root) || !h[root]) return '';
+    const nodes = [], edges = [], levels = []; let x = 0, maxD = 0;
+    const walk = (id, d)=>{ if(id==null || !h[id] || done.has(id) || nodes.length > 63) return null; done.add(id); const n = h[id];
+      (levels[d] = levels[d] || []).push(id);
+      const l = walk(n.l, d + 1); nodes.push({id, x: 28 + (x++)*44, y: 26 + d*58, t: iwShort(n.v, h, 4), sub:(labels[id] || []).join(' ')}); maxD = Math.max(maxD, d);
+      const r = walk(n.r, d + 1); if(l!=null) edges.push([id, l, '']); if(r!=null) edges.push([id, r, '']); return id; };
+    walk(root, 0);
+    const st = {}; nodes.forEach(n=>{ if(labels[n.id]) st[n.id] = 'active'; });
+    const W = Math.max(x*44 + 12, 220), dx = (W - x*44 - 12)/2; nodes.forEach(n=> n.x += dx);
+    const rows = levels.map((lv, d)=>{ const seen = new Set(), ch = []; let cur = lv[0];
+      while(cur!=null && h[cur] && !seen.has(cur) && ch.length < 64){ seen.add(cur); ch.push(cur); cur = h[cur].n; }
+      const missing = lv.length - ch.filter(i=> lv.includes(i)).length;
+      return `<li><span>level ${d}</span> ${ch.map(i=> `<b${labels[i] ? ' class="cur"' : ''}>${esc(iwShort(h[i].v, h, 5))}</b>`).join(' → ')} → ${cur==null ? 'None' : '…'}${missing ? ` <em>${missing} not linked yet</em>` : ''}</li>`; });
+    return alTreeSvg(nodes, edges, st, {w: W, h: (maxD + 1)*58 + 24, max: W, label:'Binary tree with next links'}) + `<ol class="iw-lv">${rows.join('')}</ol>`;
+  }).join('');
+}
+/* an undirected graph: nodes round a circle, an edge for every neighbour link; a copy is drawn as its own circle */
+function iwGraph(refs, h){
+  const labels = iwLabels(refs), ids = Object.keys(h).map(Number).filter(id=> h[id].k==='g'), comp = [], seen = new Set();
+  [...refs.map(r=> r[1]), ...ids].forEach(s=>{ if(seen.has(s) || !h[s]) return; const c = [s]; seen.add(s);
+    for(let i = 0; i < c.length; i++) (h[c[i]].e || []).forEach(m=>{ if(h[m] && !seen.has(m)){ seen.add(m); c.push(m); } }); comp.push(c); });
+  return comp.slice(0, 4).map(c=>{
+    c = c.slice(0, 40).sort((a, b)=> (+h[a].v || 0) - (+h[b].v || 0));
+    const n = c.length, R = n < 2 ? 0 : Math.max(46, n*13), W = 2*R + 60, nodes = c.map((id, i)=>({id, x: W/2 + R*Math.sin(2*Math.PI*i/n), y: W/2 - R*Math.cos(2*Math.PI*i/n), t: iwShort(h[id].v, h, 4), sub:(labels[id] || []).join(' ')}));
+    const inC = new Set(c), edges = [], key = new Set();
+    c.forEach(a=> (h[a].e || []).forEach(b=>{ if(!inC.has(b)) return; const k = a < b ? a + '-' + b : b + '-' + a; if(key.has(k)) return; key.add(k); edges.push([a, b, labels[a] || labels[b] ? 'on' : '']); }));
+    const st = {}; c.forEach(id=>{ if(labels[id]) st[id] = 'active'; });
+    return alTreeSvg(nodes, edges, st, {w: W, h: W + 14, max: W, label:'Graph'});
+  }).join('');
+}
+/* a quad tree drawn as the square it describes: a leaf fills its square with its value, an inner node splits it in four */
+function iwQuad(refs, h){
+  const labels = iwLabels(refs), ids = Object.keys(h).map(Number).filter(id=> h[id].k==='q'), kids = new Set();
+  ids.forEach(id=> (h[id].c || []).forEach(c=>{ if(c!=null) kids.add(c); }));
+  const box = (id, d)=>{ const n = h[id];
+    if(id==null) return '<div class="iw-q none">·</div>';
+    if(!n || d > 6) return '<div class="iw-q none">…</div>';
+    const cur = labels[id] ? ' cur' : '', tip = labels[id] ? ` title="${esc(labels[id].join(' '))}"` : '';
+    return n.leaf ? `<div class="iw-q leaf v${n.v ? 1 : 0}${cur}"${tip}><b>${n.v ? 1 : 0}</b></div>` : `<div class="iw-q split${cur}"${tip}>${(n.c || []).map(c=> box(c, d + 1)).join('')}</div>`; };
+  return [...new Set([...ids.filter(id=> !kids.has(id)), ...refs.map(r=> r[1])])].slice(0, 3).map(r=> `<div class="iw-qt" role="img" aria-label="Quad tree">${box(r, 0)}</div>`).join('');
+}
 function iwDraw(s, pv){
   const blocks = [], scal = [], v = s.v, h = s.h || {};
-  const lref = [], tref = [];
+  const R = {ln:[], tn:[], rn:[], xn:[], gn:[], qn:[]}, lref = R.ln, tref = R.tn;
   const block = (name, x)=>{
-    if(iwIsNode(x)){ (x._==='ln' ? lref : tref).push([name, x.id]); return; }
+    if(iwIsNode(x)){ R[x._].push([name, x.id]); return; }
     if(iwScalar(x)){ scal.push([name, x]); return; }
     if(x._==='obj'){ Object.keys(x.v).forEach(k=> block(name + '.' + k, x.v[k])); return; }
     if(x._==='more' || x._==='repr'){ scal.push([name, x]); return; }
@@ -225,7 +292,7 @@ function iwDraw(s, pv){
     if(x._==='list' || x._==='tuple' || x._==='deque'){
       const grid = x.v.length && x.v.every(r=> r && r._==='list' && r.v.every(iwScalar)) && x.v.some(r=> r.v.length > 1);
       const nodes = x.v.length && x.v.every(y=> y===null || iwIsNode(y));
-      if(nodes){ x.v.forEach((y, i)=>{ if(y) (y._==='ln' ? lref : tref).push([`${name}[${i}]`, y.id]); }); return; }
+      if(nodes){ x.v.forEach((y, i)=>{ if(y) R[y._].push([`${name}[${i}]`, y.id]); }); return; }
       body = grid ? iwGrid(name, x, s, pv) : iwCells(name, x, s, pv);
     }
     else if(x._==='dict' || x._==='counter') body = iwMap(name, x, s, pv);
@@ -233,7 +300,11 @@ function iwDraw(s, pv){
     blocks.push(`<figure class="iw-b"><figcaption><code>${esc(name)}</code><span>${esc(x._==='counter' ? 'Counter' : x._==='deque' ? 'deque' : x._)}${x.n!=null ? ' · ' + x.n : ''}</span></figcaption>${body}</figure>`);
   };
   Object.keys(v).forEach(k=>{ const x = v[k]; if(typeof x==='string' && x.length > 1 && x.length <= 48) blocks.push(`<figure class="iw-b"><figcaption><code>${esc(k)}</code><span>str · ${x.length}</span></figcaption>${iwStr(k, x, s)}</figure>`); else block(k, x); });
-  const hv = Object.values(h);
+  const hv = Object.values(h), kind = k => hv.some(n=> n.k===k);
+  if(R.gn.length || kind('g')) blocks.unshift(`<figure class="iw-b"><figcaption><span>Graph</span></figcaption>${iwGraph(R.gn, h)}</figure>`);
+  if(R.qn.length || kind('q')) blocks.unshift(`<figure class="iw-b"><figcaption><span>Quad tree</span></figcaption>${iwQuad(R.qn, h)}</figure>`);
+  if(R.xn.length || kind('x')) blocks.unshift(`<figure class="iw-b"><figcaption><span>Tree with next links</span></figcaption>${iwNextTree(R.xn, h)}</figure>`);
+  if(R.rn.length || kind('r')) blocks.unshift(`<figure class="iw-b"><figcaption><span>List with random links</span></figcaption>${iwRandList(R.rn, h)}</figure>`);
   if(lref.length || hv.some(n=> n.length===2)) blocks.unshift(`<figure class="iw-b"><figcaption><span>Linked list</span></figcaption>${iwChains(lref, h)}</figure>`);
   if(tref.length || hv.some(n=> n.length===3)) blocks.unshift(`<figure class="iw-b"><figcaption><span>Tree</span></figcaption>${iwTrees(tref, h)}</figure>`);
   const sc = scal.length ? `<div class="iw-sc">${scal.map(([k, x])=>{ const was = pv && pv.fn===s.fn ? iwPath(pv.v, k) : undefined, ch = pv && pv.fn===s.fn && !iwSame(was, x);

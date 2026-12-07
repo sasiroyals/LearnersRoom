@@ -49,7 +49,7 @@ function renderInterview(){
   box.innerHTML = `<div class="cx iq">
     <div class="cx-bar"><div class="seg-tabs cx-tabs iq-tabs" role="tablist" aria-label="Interview topic">${IQ_TOPICS.map(t=> `<button type="button" role="tab" data-iqt="${t.key}" aria-selected="${iq.topic===t.key}"><span class="cx-tl">${esc(t.label)}</span><span class="cx-ts">${esc(t.short || t.label)}</span>${t.key===liveKey ? '<span class="sig" aria-label="(interview in progress)"></span>' : ''}</button>`).join('')}</div>
       <span class="spacer"></span>
-      <button type="button" class="cx-conn ${via ? 'on' : ''}" id="iq-conn" title="Coach settings">${via ? `<span class="cx-dot" aria-hidden="true"></span>${esc(cxModelName(cxModel()))}<span class="cx-via">${via==='key' ? 'your key' : 'free'}</span>` : 'Connect the Coach'}${IQ_ICON.gear}</button></div>
+      <button type="button" class="tn-st" id="iq-conn" title="Tony's model and settings">${tnStatusLine()}</button></div>
     <div class="cx-view" id="cx-view"></div></div>`;
   box.querySelectorAll('[data-iqt]').forEach(b=> b.onclick = ()=>{ iqGoTopic(b.dataset.iqt, iq.view==='mock' ? 'mock' : 'list'); });
   $('#iq-conn').onclick = ()=> cxOpenSettings();
@@ -131,7 +131,7 @@ function iqRenderQ(v, Q){
       <section class="iq-mine"><label class="iq-lab" for="iq-text">Your answer</label>
         <textarea id="iq-text" rows="5" placeholder="Answer as you would out loud: what it is, why, and an example. Then compare." spellcheck="true"></textarea>
         <div class="cx-acts iq-acts">${open ? '' : '<button type="button" class="btn-ink" id="iq-show">Compare with a strong answer</button>'}
-          <button type="button" class="btn" id="iq-fb" ${busy ? 'disabled' : ''}>${busy ? 'Claude is reading your answer…' : via ? 'Get feedback from Claude' : 'Connect the Coach for feedback'}</button>
+          <button type="button" class="btn" id="iq-fb" ${busy ? 'disabled' : ''}>${busy ? 'Claude is reading your answer…' : via ? 'Get feedback from Claude' : 'Feedback from Claude (your own key)'}</button>
           <span class="cx-mini" id="iq-saved"></span></div>
         <div id="iq-fbout">${fb ? iqFbHtml(Q, fb, (A.t || '').trim()!==fb.of) : ''}</div></section>
       ${open ? `<section class="iq-reveal" aria-label="A strong answer">

@@ -39,13 +39,13 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const rows = await page.locator('.ix-rows li').count();
   if (rows !== 150) bad.push(`list shows ${rows} problems, not 150`);
   await page.click('[data-top="graphs"]');
-  if (await page.locator('.ix-rows li').count() !== 13) bad.push('topic filter: graphs should show 13');
+  if (await page.locator('.ix-rows li').count() !== 9) bad.push('topic filter: graphs should show 9');
   await page.click('[data-lev="Hard"]');
   const hard = await page.evaluate(() => window.LR_I150.problems.filter(p => p.topic === 'graphs' && p.level === 'Hard').length);
   if (await page.locator('.ix-rows li').count() !== hard) bad.push('level filter is wrong');
   await page.click('[data-lev="all"]'); await page.click('[data-top="all"]');
-  await page.fill('#ix-q', 'rooms');
-  if (await page.locator('.ix-rows li').count() < 1) bad.push('search found nothing for "rooms"');
+  await page.fill('#ix-q', 'balloon');
+  if (await page.locator('.ix-rows li').count() < 1) bad.push('search found nothing for "balloon"');
   await page.fill('#ix-q', '');
 
   // 1. every reference solution, judged in the browser
@@ -156,9 +156,24 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
     return { out, steps };
   });
   drawn.out.forEach(x => bad.push('watch: ' + x));
+  // the less common node kinds get their own pictures: links under a list, next links per level, a graph, a quad tree
+  const kinds = await page.evaluate(async () => {
+    const W = window.LR_I150.watch, want = {'copy-with-random': '.iw-rnd', 'link-each-level': '.iw-lv li', 'copy-the-graph': 'svg.al-svg line', 'quad-tree-grid': '.iw-qt .iw-q.split', 'loop-in-chain': '.al-ll'};
+    const out = [], box = document.createElement('div'); document.body.appendChild(box);
+    for (const [id, sel] of Object.entries(want)) {
+      const p = window.LR_I150.problems.find(x => x.id === id), t = p.tests[0], i = t.lastIndexOf(' -> ');
+      const R = await W.trace(p, p.py, JSON.parse(t.slice(0, i)), JSON.parse(t.slice(i + 4)));
+      const s = R.steps[R.steps.length - 1];
+      box.innerHTML = W.draw(s, null);
+      if (!box.querySelector(sel)) out.push(`${id}: the last step draws no ${sel}`);
+    }
+    box.remove();
+    return out;
+  });
+  kinds.forEach(x => bad.push('watch: ' + x));
   const wsecs = ((Date.now() - t1) / 1000).toFixed(1);
   // the panel: a problem not yet solved starts on your own code, and the solution asks first
-  await page.evaluate(() => { localStorage.removeItem('lr.i150.flip-the-chain'); window.LR_I150.open('flip-the-chain'); });
+  await page.evaluate(() => { localStorage.removeItem('lr.i150.sort-the-chain'); window.LR_I150.open('sort-the-chain'); });
   await page.waitForSelector('[data-m="watch"]'); await page.click('[data-m="watch"]');
   await page.waitForSelector('.iw-canvas', { timeout: 30000 });
   if ((await page.getAttribute('[data-src="mine"]', 'aria-checked')) !== 'true') bad.push('watch: an unsolved problem should start on your own code');
@@ -167,7 +182,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (!(await page.locator('.iw-ask:not([hidden])').count())) bad.push('watch: the solution should ask before it is shown');
   await page.click('#iw-yes');
   await page.waitForSelector('.al-node', { timeout: 30000 });
-  if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('lr.i150.flip-the-chain') || '{}').saw))) bad.push('watch: seeing the solution should be recorded');
+  if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('lr.i150.sort-the-chain') || '{}').saw))) bad.push('watch: seeing the solution should be recorded');
   await page.evaluate(() => window.LR_I150.watch.state.P.act('first'));
   const nodes0 = await page.locator('.iw-canvas .al-node').count();
   if (nodes0 !== 5) bad.push(`watch: the first test's list should show 5 nodes, not ${nodes0}`);
@@ -179,20 +194,20 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
   if (!/matches the expected answer/.test(await page.locator('.iw-end').innerText())) bad.push('watch: the end should check the answer');
   await page.waitForSelector('.iw-tab', { timeout: 30000 });
-  if (await page.locator('.iw-tab tbody tr').count() !== 5) bad.push('watch: the work should be counted on every test');
+  if (await page.locator('.iw-tab tbody tr').count() !== 6) bad.push('watch: the work should be counted on every test');
   // your own input
   await page.click('[data-t="own"]');
   await page.fill('.iw-form input', '[4, 8');
   await page.click('.iw-form [type="submit"]');
   if (!/not valid JSON/.test(await page.locator('.iw-form .al-err').innerText())) bad.push('watch: bad JSON should be explained');
-  await page.fill('.iw-form input', '[4, 8, 15]');
+  await page.fill('.iw-form input', '[15, 4, 8]');
   await page.click('.iw-form [type="submit"]');
   await page.waitForSelector('.iw-canvas .al-node', { timeout: 30000 });
   await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
-  if (!/\[15, 8, 4\]/.test(await page.locator('.iw-end').innerText())) bad.push('watch: your input should run: ' + await page.locator('.iw-end').innerText());
+  if (!/\[4, 8, 15\]/.test(await page.locator('.iw-end').innerText())) bad.push('watch: your input should run: ' + await page.locator('.iw-end').innerText());
   // your own code, from a test result
   await page.click('[data-m="code"]');
-  await page.fill('#ix-code', 'def flip_the_chain(head):\n    return head\n');
+  await page.fill('#ix-code', 'def sort_chain(head):\n    return head\n');
   await page.click('#ix-run');
   await page.waitForSelector('.ix-rh:not(:has(.ix-spin))', { timeout: 30000 });
   await page.click('details.ix-t[open] [data-wt]');
@@ -218,6 +233,27 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   const w2 = await phone.evaluate(() => document.documentElement.scrollWidth);
   if (w2 > 390) bad.push(`phone: the live simulation scrolls sideways (${w2}px)`);
   await phone.click('[data-m="code"]');
+
+  // the "also on LeetCode" link names the problem that asks the same question
+  const link = await phone.evaluate(() => { const a = document.querySelector('.ix-also a'); return a && a.href; });
+  const slug = await phone.evaluate(() => window.LR_I150.problems.find(p => p.id === 'pair-for-target').leetcode);
+  if (link !== `https://leetcode.com/problems/${slug}/`) bad.push('the problem page should link its LeetCode counterpart: ' + link);
+
+  // retired problems: an open plan task and an unfinished interview test move to the replacement once, on load
+  await phone.evaluate(() => {
+    localStorage.setItem('lr.plan', JSON.stringify({ tasks: [
+      { kind: 'i150', ref: 'running-total', title: 'Running totals', sub: 'Important 150 · Easy', mins: 20, date: '2026-12-07', done: 0 },
+      { kind: 'i150', ref: 'flip-the-chain', title: 'Flip the chain', sub: 'Important 150 · Easy', mins: 20, date: '2026-12-06', done: 1765000000000 }] }));
+    localStorage.setItem('lr.i150.test', JSON.stringify({ ids: ['running-total', 'best-trade'], res: { 'running-total': { tries: 1 } }, at: Date.now(), end: Date.now() + 3600000, mins: 45 }));
+  });
+  const fresh = await ctx.newPage();
+  fresh.on('pageerror', e => errors.push(e.message));
+  await fresh.goto('https://lr.test/#/dsa/150');
+  await fresh.waitForSelector('.ds-body');
+  const moved = await fresh.evaluate(() => [JSON.parse(localStorage.getItem('lr.plan')).tasks.map(t => t.ref + ':' + t.title), JSON.parse(localStorage.getItem('lr.i150.test'))]);
+  if (moved[0].join('|') !== 'last-word-length:How long is the last word?|flip-the-chain:Flip the chain') bad.push('retired: the open plan task should move to its replacement, the finished one keep its record: ' + moved[0]);
+  if (moved[1].ids.join(',') !== 'last-word-length,best-trade' || 'running-total' in moved[1].res) bad.push('retired: the unfinished test should move to the replacement: ' + JSON.stringify(moved[1]));
+  await fresh.evaluate(() => { localStorage.removeItem('lr.plan'); localStorage.removeItem('lr.i150.test'); });
 
   await browser.close();
   errors.forEach(x => bad.push('page error: ' + x));
