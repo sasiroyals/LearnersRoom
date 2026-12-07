@@ -92,7 +92,10 @@ function homeTracks(){
       <span class="h-track-s">${esc(r.s)}</span>
       <span class="h-track-m">${esc(r.m)}${r.p ? `<span class="h-track-p">${esc(r.p)}</span>` : ''}</span>
       <svg class="ico h-track-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </button></li>`).join('');
+    </button></li>`).join('') + lrHomeTracks(rows.length).join('');
+  $('#h-tracks').querySelectorAll('[data-lr-track]').forEach(b=> b.onclick = ()=> lrOpenTrack(b.dataset.lrTrack));
+  const n = rows.length + CATALOG.length, words = ['Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  $('#h-tracks-h').textContent = `${words[n - 4] || n} tracks, one way of learning`;
   $('#home-py').onclick = ()=> courseMap('py');
   $('#home-java').onclick = ()=> courseMap('java');
   $('#home-practice').onclick = ()=> setMode('practice');
