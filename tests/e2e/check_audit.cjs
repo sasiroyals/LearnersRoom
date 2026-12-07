@@ -12,7 +12,7 @@
 //   8. the design rule from the unslop pass holds: no uppercase, tracked labels in the stylesheet,
 //   9. every simulation's "Random" button makes an input the simulation accepts (the ring buffer's could store more
 //      values than its slots, so a later "-" found nothing and the run was refused),
-//   5. no page scrolls sideways on a tablet (820 wide) or a phone (390 wide), including the 16 DSA lessons and the
+//   5. no page scrolls sideways on laptops (1024, 1280, 1512 wide), a tablet (820 wide) or a phone (390 wide), every section tab is on screen, including the 16 DSA lessons and the
 //      tablet header that used to cut off Sign up.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -112,11 +112,11 @@ async function context(browser, viewport) {
 
   // 5. nothing scrolls sideways on tablets and phones
   const ROUTES = ['#/', '#/learn/py', '#/learn/java', '#/learn/py/py-for-loop', '#/practice/py', '#/practice/py/editor', '#/drills', '#/dsa', '#/dsa/150',
-    '#/system-design/concepts', '#/build', '#/plan', '#/coach', '#/login',
+    '#/system-design/concepts', '#/build', '#/plan', '#/coach', '#/tony', '#/interview', '#/login',
     ...['string-match', 'fast-slow', 'cycle-detect', 'k-way-merge', 'topo-sort', 'kruskal', 'frac-knapsack', 'word-search', 'decision-tree', 'climb-stairs',
       'house-robber', 'lcs', 'edit-distance', 'grid-dp', 'state-machine', 'bitmask', 'bit-and', 'bit-or'].map(id => '#/dsa/learn/' + id)];
   let checked = 0;
-  for (const [name, vp] of [['tablet', { width: 820, height: 1180 }], ['phone', { width: 390, height: 844 }]]) {
+  for (const [name, vp] of [['laptop 1512', { width: 1512, height: 900 }], ['laptop 1280', { width: 1280, height: 800 }], ['small laptop', { width: 1024, height: 768 }], ['tablet', { width: 820, height: 1180 }], ['phone', { width: 390, height: 844 }]]) {
     const c = await context(browser, vp), p = await c.newPage();
     p.on('pageerror', e => errors.push(`${name}: ${e.message}`));
     await p.goto('https://lr.test/#/'); await p.waitForTimeout(600);
@@ -129,6 +129,9 @@ async function context(browser, viewport) {
     await p.evaluate(() => { location.hash = '#/learn/py'; }); await p.waitForTimeout(400);
     const cut = await p.evaluate(() => { const b = document.querySelector('#acct .btn-primary'); return b ? b.getBoundingClientRect().right - window.innerWidth : 0; });
     if (cut > 0) bad.push(`${name}: Sign up is cut off by ${Math.round(cut)}px`);
+    // every section tab is on screen, not hidden inside a scrolling strip
+    const hid = await p.evaluate(() => [...document.querySelectorAll('.modes .tab')].filter(t => t.offsetParent).filter(t => { const r = t.getBoundingClientRect(), m = t.parentElement.getBoundingClientRect(); return r.right > m.right + 1 || r.left < m.left - 1 || r.right > window.innerWidth; }).map(t => t.textContent.trim()));
+    if (hid.length) bad.push(`${name}: section tabs off screen: ${hid.join(', ')}`);
     await c.close();
   }
 
@@ -161,6 +164,6 @@ async function context(browser, viewport) {
 
   if (errors.length) bad.push(...errors.map(e => 'page error: ' + e));
   await browser.close();
-  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, Random inputs of every simulation (200 draws each), the Coach proxy's limits, playground bars, no uppercase labels, ${checked} tablet and phone pages without sideways scrolling`);
+  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, Random inputs of every simulation (200 draws each), the Coach proxy's limits, playground bars, no uppercase labels, ${checked} laptop, tablet and phone pages without sideways scrolling`);
   if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
 })();
