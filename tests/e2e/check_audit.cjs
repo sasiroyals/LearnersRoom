@@ -48,7 +48,7 @@ async function context(browser, viewport) {
 
   // 1. two learners on one browser
   await signUp('Asha', 'asha@example.com');
-  await page.evaluate(() => { localStorage.setItem('lr.i150.p', JSON.stringify({ 'running-total': { solved: 1, tries: 1 } })); localStorage.setItem('lr.notes.blank', 'Asha private note'); });
+  await page.evaluate(() => { localStorage.setItem('lr.i150.p', JSON.stringify({ 'best-trade': { solved: 1, tries: 1 } })); localStorage.setItem('lr.notes.blank', 'Asha private note'); });
   const asha = await progress();
   await logOut();
   if ((await progress()).length) bad.push('after logging out, the progress keys are still on the page: ' + (await progress()).join(', '));
@@ -142,10 +142,10 @@ async function context(browser, viewport) {
   const workerSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'coach-proxy', 'worker.js'), 'utf8');
   const worker = (await import('data:text/javascript,' + encodeURIComponent(workerSrc))).default;
   const kv = new Map(), sent = [];
-  const env = { ANTHROPIC_API_KEY: 'sk-test', ALLOWED_ORIGINS: 'https://sasiroyals.github.io', DAILY_LIMIT: '3', COACH_KV: { get: async k => kv.get(k), put: async (k, v) => { kv.set(k, v); } } };
+  const env = { ANTHROPIC_API_KEY: 'sk-test', ALLOWED_ORIGINS: 'https://learners-room.com', DAILY_LIMIT: '3', COACH_KV: { get: async k => kv.get(k), put: async (k, v) => { kv.set(k, v); } } };
   const realFetch = global.fetch;
   global.fetch = async (url, init) => { sent.push(init.headers); return new Response('event: message_stop\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } }); };
-  const call = (body, headers = {}) => worker.fetch(new Request('https://proxy.test/v1/messages', { method: 'POST', headers: { origin: 'https://sasiroyals.github.io', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
+  const call = (body, headers = {}) => worker.fetch(new Request('https://proxy.test/v1/messages', { method: 'POST', headers: { origin: 'https://learners-room.com', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
   const ok = { model: 'claude-opus-5-5', max_tokens: 16000, stream: true, messages: [{ role: 'user', content: 'hi' }] };
   const expect = async (what, res, status) => { if (res.status !== status) bad.push(`proxy: ${what} gave ${res.status}, expected ${status}`); };
   await expect('another origin', await call(ok, { origin: 'https://evil.test' }), 403);

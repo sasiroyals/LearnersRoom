@@ -52,13 +52,15 @@ Never paste passwords or access keys into chat or into GitHub; this setup does n
 
 **5. First deploy.** GitHub → **Actions** → **deploy to AWS** → **Run workflow** → **Run workflow**.
 When it turns green, the run's summary shows the live address, the same as **SiteURL** in the stack outputs
-(`https://<something>.cloudfront.net`). From now on every merge to `main` deploys automatically.
+(`https://learners-room.com` once the domain below is set; `https://<something>.cloudfront.net` before that).
+From now on every merge to `main` deploys automatically.
 
 ## Good to know
 
-* **Progress does not jump between addresses.** Accounts are browser-only today, so progress saved on
-  `sasiroyals.github.io` is not visible on the CloudFront address (browsers keep each address separate).
-  Use **Save progress file** on the old address and **Load progress file** on the new one.
+* **One address.** Browsers keep saved progress per address. The old GitHub Pages address carries a learner's
+  progress to `learners-room.com` when it forwards them. The `cloudfront.net` name forwards at the edge and does not
+  carry progress; it was only public for about an hour on 2026-12-05, before the domain existed.
+  **Save progress file** / **Load progress file** still move progress by hand.
 * **Roll back a bad deploy:** revert the commit on `main`; the deploy runs again. The bucket also keeps old file
   versions for 30 days.
 * **Turn it all off:** CloudFormation → `learnersroom-hosting` → **Delete**. The bucket is kept on purpose so nothing
@@ -80,7 +82,10 @@ When it turns green, the run's summary shows the live address, the same as **Sit
 3. Set **DomainName** = `learners-room.com` and **HostedZoneId** = the ID → **Next** → **Next** → tick the IAM box → **Submit**.
 4. This takes 5–30 minutes: AWS issues a free HTTPS certificate for `learners-room.com` and `www.learners-room.com`,
    attaches both names to CloudFront, and adds the DNS records. `www.` always forwards to `learners-room.com`.
-5. When it says **UPDATE_COMPLETE**, open <https://learners-room.com>. The cloudfront.net address keeps working too.
+5. When it says **UPDATE_COMPLETE**, open <https://learners-room.com>. From then on it is the only address:
+   `www.learners-room.com` and the `<something>.cloudfront.net` name answer with a permanent redirect (301) to it,
+   and the old GitHub Pages address forwards there too (with the learner's progress; see the first script in `src/index.html`).
+   Keep GitHub Pages switched on: it is what does that forwarding.
 
 ## Updating the stack after the template changes
 

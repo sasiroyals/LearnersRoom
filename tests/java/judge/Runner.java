@@ -62,7 +62,7 @@ public class Runner {
             Object r = m.invoke(sol, vals);
             Class<?> rt = m.getReturnType() == void.class ? m.getParameterTypes()[0] : m.getReturnType();
             Object v = m.getReturnType() == void.class ? vals[0] : r;
-            if (v == null && (rt == ListNode.class || rt == TreeNode.class)) return "{\"got\":[]}";  // an empty list or tree
+            if (v == null && (rt == ListNode.class || rt == TreeNode.class || rt == RandomNode.class || rt == NextNode.class || rt == GraphNode.class)) return "{\"got\":[]}";  // an empty list, tree or graph
             return "{\"got\":" + json(v) + "}";
         } catch (InvocationTargetException e) {
             Throwable t = e.getCause();
@@ -98,6 +98,34 @@ public class Runner {
         if (k == boolean.class || k == Boolean.class) return v;
         if (k == char.class || k == Character.class) return ((String) v).charAt(0);
         if (k == String.class) return v;
+        if (k == ListNode.class && v instanceof Map) {   // {"nodes": [...], "tail_to": i}: the last node points back at node i
+            Map<?, ?> m = (Map<?, ?>) v; List<?> l = (List<?>) m.get("nodes"); ListNode[] ns = new ListNode[l.size()];
+            for (int i = 0; i < ns.length; i++) ns[i] = new ListNode(((Number) l.get(i)).intValue());
+            for (int i = 0; i + 1 < ns.length; i++) ns[i].next = ns[i + 1];
+            int to = m.get("tail_to") == null ? -1 : ((Number) m.get("tail_to")).intValue();
+            if (ns.length > 0 && to >= 0) ns[ns.length - 1].next = ns[to];
+            return ns.length == 0 ? null : ns[0];
+        }
+        if (k == RandomNode.class) {
+            List<?> l = (List<?>) v; RandomNode[] ns = new RandomNode[l.size()];
+            for (int i = 0; i < ns.length; i++) ns[i] = new RandomNode(((Number) ((List<?>) l.get(i)).get(0)).intValue());
+            for (int i = 0; i < ns.length; i++) { if (i + 1 < ns.length) ns[i].next = ns[i + 1]; Object r = ((List<?>) l.get(i)).get(1); ns[i].random = r == null ? null : ns[((Number) r).intValue()]; }
+            return ns.length == 0 ? null : ns[0];
+        }
+        if (k == NextNode.class) {
+            List<?> l = (List<?>) v; if (l.isEmpty() || l.get(0) == null) return null;
+            NextNode[] ns = new NextNode[l.size()];
+            for (int i = 0; i < l.size(); i++) if (l.get(i) != null) ns[i] = new NextNode(((Number) l.get(i)).intValue());
+            int kid = 1;
+            for (NextNode n : ns) { if (n == null) continue; if (kid < ns.length) n.left = ns[kid++]; if (kid < ns.length) n.right = ns[kid++]; }
+            return ns[0];
+        }
+        if (k == GraphNode.class) {
+            List<?> l = (List<?>) v; GraphNode[] ns = new GraphNode[l.size()];
+            for (int i = 0; i < ns.length; i++) ns[i] = new GraphNode(i + 1);
+            for (int i = 0; i < ns.length; i++) for (Object j : (List<?>) l.get(i)) ns[i].neighbors.add(ns[((Number) j).intValue() - 1]);
+            return ns.length == 0 ? null : ns[0];
+        }
         if (k == ListNode.class) { ListNode head = null; List<?> l = (List<?>) v; for (int i = l.size() - 1; i >= 0; i--) head = new ListNode(((Number) l.get(i)).intValue(), head); return head; }
         if (k == TreeNode.class) return tree((List<?>) v);
         if (k.isArray()) {
@@ -127,6 +155,36 @@ public class Runner {
         if (v instanceof Character) return quote(String.valueOf(v));
         if (v instanceof Double || v instanceof Float) { double d = ((Number) v).doubleValue(); return Double.isFinite(d) ? Double.toString(d) : "null"; }
         if (v instanceof Number || v instanceof Boolean) return v.toString();
+        if (v instanceof RandomNode) {
+            List<RandomNode> ns = new ArrayList<>(); Map<RandomNode, Integer> at = new IdentityHashMap<>();
+            for (RandomNode n = (RandomNode) v; n != null && ns.size() < 100001; n = n.next) { at.put(n, ns.size()); ns.add(n); }
+            List<Object> l = new ArrayList<>();
+            for (RandomNode n : ns) l.add(Arrays.asList(n.val, n.random == null ? null : at.get(n.random)));
+            return json(l);
+        }
+        if (v instanceof NextNode) {
+            List<Object> out = new ArrayList<>(); List<NextNode> level = new ArrayList<>(List.of((NextNode) v));
+            while (!level.isEmpty()) {
+                List<Object> row = new ArrayList<>(); for (NextNode n = level.get(0); n != null && row.size() < 100001; n = n.next) row.add(n.val);
+                out.add(row); List<NextNode> nx = new ArrayList<>();
+                for (NextNode n : level) { if (n.left != null) nx.add(n.left); if (n.right != null) nx.add(n.right); }
+                level = nx;
+            }
+            return json(out);
+        }
+        if (v instanceof GraphNode) {
+            List<GraphNode> order = new ArrayList<>(List.of((GraphNode) v)); Set<GraphNode> seen = Collections.newSetFromMap(new IdentityHashMap<>()); seen.add((GraphNode) v);
+            for (int i = 0; i < order.size(); i++) for (GraphNode m : order.get(i).neighbors) if (seen.add(m)) order.add(m);
+            order.sort(Comparator.comparingInt(n -> n.val));
+            List<Object> l = new ArrayList<>();
+            for (GraphNode n : order) { List<Integer> row = new ArrayList<>(); for (GraphNode m : n.neighbors) row.add(m.val); Collections.sort(row); l.add(row); }
+            return json(l);
+        }
+        if (v instanceof QuadNode) {
+            QuadNode q = (QuadNode) v;
+            if (q.isLeaf) return q.val ? "1" : "0";
+            return "[" + json(q.topLeft) + "," + json(q.topRight) + "," + json(q.bottomLeft) + "," + json(q.bottomRight) + "]";
+        }
         if (v instanceof ListNode) { List<Object> l = new ArrayList<>(); for (ListNode n = (ListNode) v; n != null && l.size() < 100001; n = n.next) l.add(n.val); return json(l); }
         if (v instanceof TreeNode) {
             List<Object> l = new ArrayList<>(); Deque<TreeNode> q = new ArrayDeque<>(); List<TreeNode> all = new ArrayList<>(); all.add((TreeNode) v);

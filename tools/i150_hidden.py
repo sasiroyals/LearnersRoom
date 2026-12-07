@@ -115,20 +115,6 @@ def height(nodes, i=0):
     return 1 + max(height(nodes, nodes[i][0]), height(nodes, nodes[i][1]))
 
 
-def balanced_from_sorted(vals):
-    nodes, out = [], []
-
-    def build(lo, hi):
-        if lo > hi:
-            return None
-        mid = (lo + hi) // 2
-        idx = len(nodes); nodes.append([None, None]); out.append(vals[mid])
-        nodes[idx][0] = build(lo, mid - 1); nodes[idx][1] = build(mid + 1, hi)
-        return idx
-    build(0, len(vals) - 1)
-    return level_order(nodes, out)
-
-
 def roman(n):
     out = ""
     for v, s in [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]:
@@ -189,41 +175,6 @@ def unique_pair(r, n, sorted_list, lo, hi):
             return a, t
 
 
-def closest_unique(r, n):
-    while True:
-        a = ints(r, n, -1000 if n > 10 else -20, 1000 if n > 10 else 20)
-        t = r.randint(-3000, 3000) if n > 10 else r.randint(-40, 40)
-        s = sorted(a)
-        best = None
-        for i in range(n - 2):
-            lo, hi = i + 1, n - 1
-            while lo < hi:
-                v = s[i] + s[lo] + s[hi]
-                if best is None or abs(v - t) < abs(best - t):
-                    best = v
-                if v < t:
-                    lo += 1
-                elif v > t:
-                    hi -= 1
-                else:
-                    break
-        d = abs(best - t)
-        if d == 0:
-            return a, t
-
-        def exists(target):
-            for i in range(n - 2):
-                lo, hi = i + 1, n - 1
-                while lo < hi:
-                    v = s[i] + s[lo] + s[hi]
-                    if v == target:
-                        return True
-                    lo, hi = (lo + 1, hi) if v < target else (lo, hi - 1)
-            return False
-        if not (exists(t - d) and exists(t + d)):
-            return a, t
-
-
 def postfix(r, depth):
     def expr(d):
         if d == 0 or r.random() < 0.3:
@@ -245,21 +196,6 @@ def postfix(r, depth):
             continue
 
 
-def encoded(r, budget):
-    def piece(d):
-        parts = []
-        for _ in range(r.randint(1, 2)):
-            if d > 0 and r.random() < 0.5:
-                parts.append(f"{r.randint(1, 4)}[{piece(d - 1)}]")
-            else:
-                parts.append(word(r, r.randint(1, 3), "abcxyz"))
-        return "".join(parts)
-    while True:
-        s = piece(3)
-        if len(s) <= budget:
-            return s
-
-
 def design_ops(r, n, make):
     ops, args = [], []
     state = {}
@@ -277,16 +213,6 @@ def gen_minstack(r, n):
         return o, [r.randint(-50, 50)] if o == "push" else []
     ops, args = design_ops(r, n, mk)
     return [["MinStack"] + ops, [[]] + args]
-
-
-def gen_queue(r, n):
-    def mk(r, st):
-        size = st.get("n", 0)
-        o = r.choice(["push", "push", "pop", "peek", "empty"]) if size else r.choice(["push", "push", "empty"])
-        st["n"] = size + (1 if o == "push" else -1 if o == "pop" else 0)
-        return o, [r.randint(0, 99)] if o == "push" else []
-    ops, args = design_ops(r, n, mk)
-    return [["StackQueue"] + ops, [[]] + args]
 
 
 def gen_cache(r, n, cap):
@@ -367,18 +293,6 @@ def dag(r, n, m, cyclic):
     return pairs
 
 
-def extra_cable(r, n):
-    perm = list(range(1, n + 1)); r.shuffle(perm)
-    edges = [sorted([perm[i], perm[r.randrange(i)]]) for i in range(1, n)]
-    have = {tuple(e) for e in edges}
-    while True:
-        a, b = sorted(r.sample(range(1, n + 1), 2))
-        if (a, b) not in have:
-            edges.append([a, b]); break
-    r.shuffle(edges)
-    return [edges]
-
-
 def exchange(r, big):
     names = [word(r, r.randint(1, 3), "abcdefgh") for _ in range(12 if big else 6)]
     names = list(dict.fromkeys(names))
@@ -398,30 +312,6 @@ def exchange(r, big):
 
 def grid(r, rows, cols, vals, weights=None):
     return [[r.choices(vals, weights)[0] for _ in range(cols)] for _ in range(rows)]
-
-
-def flights(r, n, m):
-    seen, out = set(), []
-    while len(out) < m:
-        a, b = r.sample(range(n), 2)
-        if (a, b) not in seen:
-            seen.add((a, b)); out.append([a, b, r.randint(1, 500)])
-    return out
-
-
-def frequent(r, n, k):
-    while True:
-        distinct = r.randint(k, k + 5)
-        vals = r.sample(range(-50, 50), distinct)
-        freq = sorted(r.sample(range(1, 3 * n), distinct), reverse=True)
-        nums = [v for v, f in zip(vals, freq) for _ in range(max(1, f * n // sum(freq)))]
-        c = {}
-        for x in nums:
-            c[x] = c.get(x, 0) + 1
-        fs = sorted(c.values(), reverse=True)
-        if len(fs) >= k and (len(fs) == k or fs[k - 1] != fs[k]):
-            r.shuffle(nums)
-            return [nums, k]
 
 
 def fuel(r, n):
@@ -478,22 +368,6 @@ def gen_power(r):
             return [x, n]
 
 
-def count_mixes(amount, coins):
-    ways = [1] + [0] * amount
-    for c in coins:
-        for a in range(c, amount + 1):
-            ways[a] += ways[a - c]
-    return ways[amount]
-
-
-def decode_count(s):
-    a, b = 1, 0 if s[0] == "0" else 1
-    for i in range(1, len(s)):
-        c = (b if s[i] != "0" else 0) + (a if 10 <= int(s[i - 1:i + 1]) <= 26 else 0)
-        a, b = b, c
-    return b
-
-
 def rock_paths(g):
     rows, cols = len(g), len(g[0])
     w = [[0] * cols for _ in range(rows)]
@@ -505,11 +379,166 @@ def rock_paths(g):
     return w[-1][-1]
 
 
+def postorder_inorder(nodes, vals):
+    post, ino = [], []
+
+    def walk(i):
+        if i is None:
+            return
+        walk(nodes[i][0]); ino.append(vals[i]); walk(nodes[i][1]); post.append(vals[i])
+    walk(0)
+    return ino, post
+
+
+def spaced_words(r, count, length, alpha=string.ascii_lowercase):
+    """Words split by one or more spaces, maybe with spaces at both ends."""
+    gap = lambda lo: " " * r.choice([lo, lo, lo, lo + 1, lo + 2])
+    return gap(0) + "".join(word(r, r.randint(1, length), alpha) + (gap(1) if i < count - 1 else "") for i in range(count)) + gap(0)
+
+
+def gen_pickset(r, n):
+    ops, args, live = ["RandomPickSet"], [[]], set()
+    for _ in range(n):
+        o = r.choice(["add", "add", "drop", "pickAny"]) if live else r.choice(["add", "add", "drop"])
+        v = r.choice(sorted(live)) if o == "drop" and live and r.random() < 0.7 else r.randint(-9, 9)
+        if o == "add": live.add(v)
+        if o == "drop": live.discard(v)
+        ops.append(o); args.append([] if o == "pickAny" else [v])
+    return [ops, args]
+
+
+def pickset_answer(args):
+    """The expected answers of a RandomPickSet run: pickAny may return any current member."""
+    live, out = set(), []
+    for o, a in zip(*args):
+        if o == "RandomPickSet": out.append(None)
+        elif o == "add": out.append(a[0] not in live); live.add(a[0])
+        elif o == "drop": out.append(a[0] in live); live.discard(a[0])
+        else:
+            m = sorted(live); out.append(m[0] if len(m) == 1 else {"any": m})
+    return out
+
+
+def peaks(a):
+    ext = [float("-inf")] + a + [float("-inf")]
+    ps = [i for i in range(len(a)) if ext[i + 1] > ext[i] and ext[i + 1] > ext[i + 2]]
+    return ps[0] if len(ps) == 1 else {"any": ps}
+
+
+# answers for problems where more than one answer is right (cmp "pick"): worked out from the rules, not from the solution
+PICK_ANSWER = {"pick-a-member": pickset_answer, "find-a-peak": lambda a: peaks(a[0])}
+
+
+def gen_sum(r, budget, depth=0):
+    """A valid sum of whole numbers, + and -, brackets and spaces. A minus only negates the first term of a sum."""
+    sp = lambda: " " * r.choice([0, 0, 1, 1, 2])
+    terms = []
+    for k in range(r.randint(1, 4)):
+        t = str(r.randint(0, 99))
+        if depth < 4 and budget > 0 and r.random() < 0.35:
+            t = "(" + sp() + gen_sum(r, budget - 1, depth + 1) + sp() + ")"
+        if k == 0 and r.random() < 0.25:
+            t = "-" + sp() + t
+        terms.append(t)
+    out = terms[0]
+    for t in terms[1:]:
+        out += sp() + r.choice("+-") + sp() + t
+    return out
+
+
+def gen_walker(r, m, big):
+    vals = r.sample(range(0, 10**6 if big else 50), m)
+    ops, args, left = ["InOrderWalker"], [[bst_level(vals)]], m
+    for _ in range(m + r.randint(0, 3) if not big else 2 * m):
+        o = r.choice(["next", "next", "hasNext"]) if left else "hasNext"
+        left -= o == "next"
+        ops.append(o); args.append([])
+    return [ops, args]
+
+
+def connected_graph(r, m, extra):
+    adj = [set() for _ in range(m)]
+    for v in range(1, m):
+        u = r.randrange(v); adj[u].add(v); adj[v].add(u)
+    for _ in range(extra):
+        u, v = r.sample(range(m), 2) if m > 1 else (0, 0)
+        if u != v: adj[u].add(v); adj[v].add(u)
+    return [[x + 1 for x in r.sample(sorted(s), len(s))] for s in adj]
+
+
+def gen_board(r, m):
+    cells = m * m
+    board = [[-1] * m for _ in range(m)]
+    for s in range(2, cells):
+        if r.random() < 0.2:
+            q, c = divmod(s - 1, m); row, col = m - 1 - q, (c if q % 2 == 0 else m - 1 - c)
+            board[row][col] = r.randint(1, cells)
+    return board
+
+
+def gen_genes(r, big):
+    alpha = "ACGT"
+    mutate = lambda g: (lambda i: g[:i] + r.choice([c for c in alpha if c != g[i]]) + g[i + 1:])(r.randrange(8))
+    start = word(r, 8, alpha); chain = [start]
+    for _ in range(r.randint(0, 5)):
+        chain.append(mutate(chain[-1]))
+    bank = set(chain[1:])
+    while len(bank) < r.randint(len(bank), 10):
+        bank.add(mutate(r.choice(sorted(bank) or [start])) if r.random() < 0.6 else word(r, 8, alpha))
+    goal = r.choice(chain[1:] if len(chain) > 1 and r.random() < 0.7 else sorted(bank | {start, word(r, 8, alpha)}))
+    bank = sorted(bank)[:10]; r.shuffle(bank)
+    return [start, goal, bank]
+
+
+def quad_grid(r, size, p_split):
+    g = [[0] * size for _ in range(size)]
+
+    def fill(top, left, s):
+        if s > 1 and r.random() < p_split:
+            h = s // 2
+            for dr, dc in ((0, 0), (0, h), (h, 0), (h, h)): fill(top + dr, left + dc, h)
+        else:
+            v = r.randint(0, 1)
+            for i in range(top, top + s):
+                for j in range(left, left + s): g[i][j] = v
+    fill(0, 0, size)
+    return g
+
+
+def no_equal_neighbours(r, m, lo, hi):
+    a = [r.randint(lo, hi)]
+    while len(a) < m:
+        v = r.randint(lo, hi)
+        if v != a[-1]: a.append(v)
+    return a
+
+
+def points_on_lines(r, m, span):
+    pts = set()
+    while len(pts) < m:
+        if pts and r.random() < 0.6:
+            (x0, y0), (x1, y1) = r.sample(sorted(pts), 2) if len(pts) > 1 else (next(iter(pts)), (r.randint(-span, span), r.randint(-span, span)))
+            dx, dy = x1 - x0, y1 - y0
+            k = r.randint(-3, 3)
+            x, y = x0 + k * dx, y0 + k * dy
+            if -span <= x <= span and -span <= y <= span: pts.add((x, y))
+        else:
+            pts.add((r.randint(-span, span), r.randint(-span, span)))
+    out = [list(p) for p in pts]; r.shuffle(out)
+    return out
+
+
+def weave(r, a, b):
+    i = j = 0; out = ""
+    while i < len(a) or j < len(b):
+        if j == len(b) or (i < len(a) and r.random() < 0.5): out += a[i]; i += 1
+        else: out += b[j]; j += 1
+    return out
+
+
 def G(pid, r, big):
     n = (lambda a, b: r.randint(a, b))
-    if pid == "running-total": return [ints(r, n(1, 8) if not big else n(500, 3000), -10**4, 10**4)]
     if pid == "best-trade": return [ints(r, n(1, 8) if not big else n(1000, 5000), 0, 10**4)]
-    if pid == "zeros-to-back": return [ints(r, n(1, 8) if not big else 2000, -3, 3)]
     if pid == "majority-vote":
         m = n(1, 9) if not big else n(1000, 5000)
         w = r.randint(-100, 100); c = m // 2 + 1
@@ -541,14 +570,10 @@ def G(pid, r, big):
     if pid == "reverse-words":
         ws = [word(r, n(1, 6)) for _ in range(n(1, 5) if not big else 800)]
         return ["".join(" " * n(0 if i else 0, 3) + w for i, w in enumerate(ws)) + " " * n(0, 3)]
-    if pid == "squeeze-runs": return ["".join(c * r.randint(1, 4 if not big else 30) for c in word(r, n(0, 5) if not big else 400, "abc"))]
     if pid == "roman-to-number": return [roman(n(1, 3999))]
     if pid == "number-to-roman": return [n(1, 3999)]
     if pid == "zigzag-rows": return [word(r, n(1, 12) if not big else 1000, string.ascii_uppercase), n(1, 5) if not big else n(1, 1000)]
     if pid == "impact-score": return [ints(r, n(1, 8) if not big else 5000, 0, 10 if not big else 1000)]
-    if pid == "smallest-missing":
-        m = n(1, 9) if not big else 5000
-        return [[r.choice([r.randint(-5, m + 2), r.randint(-INT_MAX - 1, INT_MAX)]) if r.random() < 0.2 else r.randint(1, m + 1) for _ in range(m)]]
     if pid == "rain-between-walls": return [ints(r, n(1, 10) if not big else 5000, 0, 9 if not big else 10**5)]
     if pid == "add-one-digit":
         m = n(1, 6) if not big else 100
@@ -558,8 +583,6 @@ def G(pid, r, big):
     if pid == "add-binary":
         def b(m): return "0" if m == 0 else "1" + word(r, m - 1, "01")
         return [b(n(0, 6) if not big else n(500, 3000)), b(n(0, 6) if not big else n(500, 3000))]
-    if pid == "triangle-row": return [n(0, 10) if not big else n(20, 33)]
-    if pid == "next-arrangement": return [ints(r, n(1, 6) if not big else 100, 0, 4 if not big else 100)]
     if pid == "pair-in-sorted":
         a, t = unique_pair(r, n(2, 8) if not big else 300, True, -50 if not big else -10**4, 50 if not big else 10**4); return [a, t]
     if pid == "hidden-in-order":
@@ -570,24 +593,9 @@ def G(pid, r, big):
         return [word(r, n(0, 4) if not big else 100, "abc"), long]
     if pid == "three-to-zero": return [ints(r, n(3, 8), -5, 5) if not big else ints(r, 200, -60, 60)]
     if pid == "widest-tank": return [ints(r, n(2, 9) if not big else 5000, 0, 10**4)]
-    if pid == "three-colour-sort": return [ints(r, n(1, 9) if not big else 300, 0, 2)]
-    if pid == "squares-sorted": return [sorted(ints(r, n(1, 8) if not big else 5000, -10**4, 10**4))]
-    if pid == "swap-vowels": return ["".join(r.choice("aeiouAEIObcdxyz .!") for _ in range(n(1, 10) if not big else 5000))]
-    if pid == "closest-three": a, t = closest_unique(r, n(3, 7) if not big else 150); return [a, t]
-    if pid == "best-k-days":
-        a = ints(r, n(1, 8) if not big else 5000, -10**4, 10**4); return [a, n(1, len(a))]
     if pid == "no-repeat-run": return [word(r, n(0, 10) if not big else 5000, "abcdef !" if not big else string.printable[:90])]
     if pid == "shortest-to-reach":
         a = ints(r, n(1, 8) if not big else 5000, 1, 10 if not big else 10**4); return [n(1, sum(a) + 5), a]
-    if pid == "repaint-k":
-        s = word(r, n(1, 9) if not big else 5000, "ABC"); return [s, n(0, len(s))]
-    if pid == "scrambled-inside":
-        long = word(r, n(1, 10) if not big else 5000, "abc")
-        if r.random() < 0.5:
-            i = r.randrange(len(long)); j = r.randint(i + 1, min(len(long), i + 5)); s = list(long[i:j]); r.shuffle(s); return ["".join(s), long]
-        return [word(r, n(1, 4) if not big else 30, "abc"), long]
-    if pid == "flip-k-zeros":
-        a = ints(r, n(1, 10) if not big else 5000, 0, 1); return [a, n(0, len(a))]
     if pid == "smallest-cover":
         text = word(r, n(1, 12) if not big else 5000, "abcAB")
         return [text, word(r, n(1, 3) if not big else 20, "abcAB")]
@@ -613,7 +621,6 @@ def G(pid, r, big):
             m = dict(zip("abc", r.sample(["red", "sun", "map", "owl"], 3))); return [pat, " ".join(m[c] for c in pat)]
         return [pat, " ".join(r.choice(["red", "sun", "map"]) for _ in range(len(pat) + r.choice([0, 0, 1, -1]) or 1))]
     if pid == "longest-streak": return [ints(r, n(0, 9) if not big else 5000, -15 if not big else -10**9, 15 if not big else 10**9) if not big else ints(r, 5000, -3000, 3000)]
-    if pid == "stretches-summing-to": return [ints(r, n(1, 9) if not big else 3000, -5 if not big else -1000, 5 if not big else 1000), n(-5, 8) if not big else n(-50, 50)]
     if pid == "spiral-read":
         rows, cols = (n(1, 4), n(1, 4)) if not big else (n(5, 10), n(5, 10))
         return [[ints(r, cols, -99, 99) for _ in range(rows)]]
@@ -634,11 +641,6 @@ def G(pid, r, big):
         pts = sorted(r.sample(range(0, 60 if not big else 10**5), 2 * (n(0, 4) if not big else 2000)))
         bk = [[pts[i], pts[i + 1]] for i in range(0, len(pts), 2)]
         s = r.randint(0, 60 if not big else 10**5); return [bk, [s, s + r.randint(0, 15 if not big else 5000)]]
-    if pid in ("fewest-cancellations", "rooms-needed"):
-        out = []
-        for _ in range(n(1, 6) if not big else 3000):
-            s = r.randint(0, 20 if not big else 10**6 - 1000); out.append([s, s + r.randint(1, 8 if not big else 1000)])
-        return [out]
     if pid == "summarise-runs":
         return [sorted(r.sample(range(-10, 15), n(0, 8) if not big else 20))]
     if pid == "brackets-close":
@@ -653,26 +655,18 @@ def G(pid, r, big):
         return ["".join(r.choice("()[]{}") for _ in range(n(1, 8) if not big else 2000))]
     if pid == "stack-with-min": return gen_minstack(r, n(3, 10) if not big else 3000)
     if pid == "postfix-calculator": return [postfix(r, 2 if not big else 9)]
-    if pid == "warmer-day": return [ints(r, n(1, 9) if not big else 5000, 30, 100)]
     if pid == "tidy-path":
         segs = [r.choice(["a", "bb", ".", "..", "", "...", "x.y"]) for _ in range(n(1, 6) if not big else 400)]
         return ["/" + "/".join(segs) + r.choice(["", "/"])]
-    if pid == "queue-of-two-stacks": return gen_queue(r, n(3, 10) if not big else 99)
-    if pid == "biggest-poster": return [ints(r, n(1, 9) if not big else 5000, 0, 9 if not big else 10**4)]
-    if pid == "expand-repeats": return [encoded(r, 30)]
-    if pid == "flip-the-chain": return [ints(r, n(0, 7) if not big else 5000, -99, 99)]
     if pid == "zip-sorted-chains": return [sorted(ints(r, n(0, 5) if not big else 50, -50, 50)), sorted(ints(r, n(0, 5) if not big else 50, -50, 50))]
-    if pid == "middle-link": return [ints(r, n(1, 9) if not big else 100, -99, 99)]
     if pid == "drop-kth-from-end":
         a = ints(r, n(1, 8) if not big else 30, 0, 99); return [a, n(1, len(a))]
-    if pid == "dedupe-sorted-chain": return [sorted(ints(r, n(0, 9) if not big else 300, -5 if not big else -50, 5 if not big else 50))]
     if pid == "add-digit-chains":
         def num(m):
             d = ints(r, m, 0, 9)
             if m > 1 and d[-1] == 0: d[-1] = r.randint(1, 9)
             return d
         return [num(n(1, 4) if not big else 100), num(n(1, 4) if not big else n(1, 100))]
-    if pid == "weave-ends": return [ints(r, n(1, 8) if not big else 5000, -99, 99)]
     if pid == "turn-the-chain": return [ints(r, n(0, 7) if not big else 500, -99, 99), n(0, 15) if not big else n(0, 2 * 10**9)]
     if pid == "split-around-x": return [ints(r, n(0, 8) if not big else 200, -9, 9), n(-10, 10)]
     if pid == "flip-a-section":
@@ -708,12 +702,6 @@ def G(pid, r, big):
         return [t]
     if pid == "path-to-total":
         m = n(0, 8) if not big else 3000; t = rand_tree(r, m, ints(r, m, -20, 20)); return [t, n(-30, 30)]
-    if pid == "widest-path":
-        m = n(1, 9) if not big else 5000; return [rand_tree(r, m, ints(r, m, -99, 99))]
-    if pid == "evenly-balanced":
-        m = n(0, 9) if not big else 3000
-        if r.random() < 0.5: return [balanced_from_sorted(sorted(ints(r, m, -99, 99)))]
-        return [rand_tree(r, m, ints(r, m, -99, 99))]
     if pid == "really-a-search-tree":
         m = n(1, 8) if not big else 3000
         vals = r.sample(range(-INT_MAX - 1, INT_MAX) if big else range(-20, 20), m)
@@ -724,46 +712,23 @@ def G(pid, r, big):
         return [t]
     if pid == "kth-in-order":
         m = n(1, 9) if not big else 3000; vals = r.sample(range(-5000, 5000), m); return [bst_level(vals), n(1, m)]
-    if pid == "shared-ancestor":
-        m = n(2, 9) if not big else 3000; vals = r.sample(range(-5000, 5000), m); p, q = r.sample(vals, 2); return [bst_level(vals), p, q]
     if pid == "rebuild-the-tree":
         m = n(1, 8) if not big else 2000; shape = tree_shape(r, m); vals = r.sample(range(-5000, 5000), m)
         return list(preorder_inorder(shape, vals))
     if pid == "sorted-to-search-tree": return [sorted(r.sample(range(-10**4, 10**4), n(1, 9) if not big else 3000))]
     if pid == "richest-path":
         m = n(1, 9) if not big else 5000; return [rand_tree(r, m, ints(r, m, -1000, 1000))]
-    if pid == "unbeaten-nodes":
-        m = n(1, 9) if not big else 5000; return [rand_tree(r, m, ints(r, m, -9, 9))]
     if pid == "digit-paths":
         while True:
             m = n(1, 9) if not big else n(60, 300); shape = tree_shape(r, m)
             if height(shape) <= 10: return [level_order(shape, ints(r, m, 0, 9))]
     if pid == "count-islands":
         rows, cols = (n(1, 5), n(1, 5)) if not big else (n(50, 120), n(50, 120)); return [grid(r, rows, cols, ["1", "0"])]
-    if pid == "paint-bucket":
-        rows, cols = (n(1, 4), n(1, 4)) if not big else (n(20, 50), n(20, 50))
-        img = grid(r, rows, cols, [0, 1, 2]); return [img, r.randrange(rows), r.randrange(cols), n(0, 3)]
-    if pid == "spreading-mould":
-        rows, cols = (n(1, 4), n(1, 4)) if not big else (10, 10); return [grid(r, rows, cols, [0, 1, 2], [2, 5, 1])]
     if pid == "can-finish-courses":
         m = n(1, 6) if not big else 1000; return [m, dag(r, m, min(m * (m - 1) // 2, n(0, 6) if not big else 3000), r.random() < 0.4)]
     if pid == "course-order":
         m = n(1, 6) if not big else 1000; return [m, dag(r, m, min(m * (m - 1) // 2, n(0, 6) if not big else 3000), r.random() < 0.3)]
-    if pid == "shortest-clear-path":
-        m = n(1, 4) if not big else n(30, 100); return [grid(r, m, m, [0, 1], [3, 1])]
     if pid == "word-steps": return word_ladder(r, big)
-    if pid == "signal-delay":
-        m = n(1, 5) if not big else 100
-        links = [[a + 1, b + 1, t] for a, b, t in flights(r, m, min(m * (m - 1), n(0, 8) if not big else 1500))] if m > 1 else []
-        for e in links: e[2] = r.randint(1, 100)
-        return [links, m, n(1, m)]
-    if pid == "friend-groups":
-        m = n(1, 7) if not big else 2000; k = 0 if m < 2 else (n(0, 6) if not big else 1500)
-        return [m, [r.sample(range(m), 2) for _ in range(k)]]
-    if pid == "extra-cable": return extra_cable(r, n(3, 6) if not big else 1000)
-    if pid == "cheap-flights":
-        m = n(2, 5) if not big else 100; f = flights(r, m, min(m * (m - 1), n(1, 8) if not big else 2000)); s, d = r.sample(range(m), 2)
-        return [m, f, s, d, n(0, m - 1)]
     if pid == "exchange-rates": return exchange(r, big)
     if pid == "capture-regions":
         rows, cols = (n(1, 5), n(1, 5)) if not big else (n(50, 150), n(50, 150)); return [grid(r, rows, cols, ["X", "O"], [3, 2])]
@@ -773,7 +738,6 @@ def G(pid, r, big):
         rows, cols = (n(1, 3), n(1, 3)) if not big else (n(6, 12), n(6, 12)); g = grid(r, rows, cols, list("abcde"))
         ws = {grid_path_word(r, g, n(1, min(6, rows * cols))) for _ in range(3 if not big else 300)} | {word(r, n(1, 5), "abcde") for _ in range(3 if not big else 300)}
         return [g, sorted(ws)]
-    if pid == "all-selections": return [r.sample(range(-20, 20), n(1, 4) if not big else 10)]
     if pid == "all-orderings": return [r.sample(range(-20, 20), n(1, 4) if not big else 7)]
     if pid == "coin-combos": return [r.sample(range(2, 41), n(1, 4) if not big else n(5, 30)), n(1, 15) if not big else n(20, 40)]
     if pid == "keypad-words": return ["".join(r.choice("23456789") for _ in range(n(0, 2) if not big else 4))]
@@ -783,7 +747,6 @@ def G(pid, r, big):
         rows, cols = (n(1, 3), n(1, 3)) if not big else (n(4, 6), n(4, 6)); g = grid(r, rows, cols, list("ABCD"))
         w = grid_path_word(r, g, n(1, min(rows * cols, 15))) if r.random() < 0.5 else word(r, n(1, 6 if not big else 15), "ABCD")
         return [g, w]
-    if pid == "mirror-pieces": return [word(r, n(1, 6) if not big else 12, "ab")]
     if pid == "where-it-goes":
         a = sorted(r.sample(range(-50, 50) if not big else range(-10**5, 10**5), n(1, 8) if not big else 5000)); return [a, r.choice(a + [r.randint(-60, 60)])]
     if pid == "first-and-last":
@@ -794,35 +757,22 @@ def G(pid, r, big):
     if pid == "turned-list-minimum":
         a = sorted(r.sample(range(-100, 100) if not big else range(-10**4, 10**4), n(1, 8) if not big else 5000)); k = r.randrange(len(a)); return [a[k:] + a[:k]]
     if pid == "whole-square-root": return [n(0, 200) if not big else n(0, INT_MAX)]
-    if pid == "mountain-top":
-        up, down = n(1, 4) if not big else n(100, 3000), n(1, 4) if not big else n(100, 3000)
-        a = sorted(r.sample(range(0, 10**5), up + 1)); b = sorted(r.sample(range(0, a[-1]), down), reverse=True); return [a + b]
-    if pid == "slowest-reading-speed":
-        a = ints(r, n(1, 5) if not big else 3000, 1, 30 if not big else 10**9); return [a, r.randint(len(a), len(a) * 4 if not big else 10**9)]
     if pid == "middle-of-two":
         m, k = (n(0, 4), n(0, 4)) if not big else (n(0, 1000), n(1, 1000))
         if m + k == 0: k = 1
         return [sorted(ints(r, m, -50, 50)), sorted(ints(r, k, -50, 50))]
     if pid == "kth-biggest":
         a = ints(r, n(1, 9) if not big else 5000, -99, 99); return [a, n(1, len(a))]
-    if pid == "most-frequent-k": return frequent(r, n(3, 9) if not big else 3000, n(1, 2) if not big else n(1, 5))
-    if pid == "smash-stones": return [ints(r, n(1, 7) if not big else 30, 1, 20 if not big else 1000)]
     if pid == "zip-k-chains": return [[sorted(ints(r, n(0, 4) if not big else n(0, 200), -50, 50)) for _ in range(n(0, 4) if not big else 40)]]
     if pid == "running-median": return gen_median(r, n(2, 9) if not big else 3000)
     if pid == "stepping-stones": return [ints(r, n(1, 8) if not big else 5000, 0, 3)]
     if pid == "fewest-hops": return reachable_jumps(r, n(1, 8) if not big else 3000)
     if pid == "fuel-loop": return fuel(r, n(1, 6) if not big else 1000)
     if pid == "fair-stickers": return [ints(r, n(1, 8) if not big else 5000, 0, 5 if not big else 2 * 10**4)]
-    if pid == "letter-blocks": return [word(r, n(1, 12) if not big else 500, "abcdefg" if not big else string.ascii_lowercase)]
     if pid == "stair-ways": return [n(1, 12) if not big else n(30, 45)]
     if pid == "no-neighbours": return [ints(r, n(1, 9) if not big else 100, 0, 400)]
     if pid == "fewest-coins": return [r.sample(range(1, 30 if not big else 500), n(1, 3) if not big else n(3, 12)), n(0, 20) if not big else n(1000, 10**4)]
-    if pid == "coin-mixes":
-        while True:
-            c = r.sample(range(1, 20 if not big else 300), n(1, 3) if not big else n(5, 40)); a = n(0, 12) if not big else n(100, 5000)
-            if fits(count_mixes(a, c)): return [a, c]
     if pid == "longest-climb": return [ints(r, n(1, 9) if not big else 2500, -20, 20) if not big else ints(r, 2500, -10**4, 10**4)]
-    if pid == "shared-thread": return [word(r, n(1, 7) if not big else 1000, "abc"), word(r, n(1, 7) if not big else 1000, "abc")]
     if pid == "fix-the-typo": return [word(r, n(0, 5) if not big else 500, "abc"), word(r, n(0, 5) if not big else 500, "abc")]
     if pid == "split-into-words":
         ws = list({word(r, n(1, 3), "ab") for _ in range(n(1, 4) if not big else 30)})
@@ -834,17 +784,112 @@ def G(pid, r, big):
             rows, cols = (n(1, 4), n(1, 4)) if not big else (n(10, 30), n(10, 30))
             g = grid(r, rows, cols, [0, 1], [5, 1])
             if fits(rock_paths(g)): return [g]
-    if pid == "number-messages":
-        while True:
-            s = "".join(r.choice("1122333456789000"[:16] if not big else "1212126") for _ in range(n(1, 8) if not big else n(30, 100)))
-            if fits(decode_count(s)): return [s]
-    if pid == "even-split": return [ints(r, n(1, 7) if not big else 200, 1, 10 if not big else 100)]
     if pid == "the-loner":
         m = n(0, 4) if not big else 5000; vals = r.sample(range(-10**4, 10**4), m + 1); a = vals[:m] * 2 + [vals[m]]; r.shuffle(a); return [a]
-    if pid == "count-the-ones": return [n(0, 20) if not big else n(1000, 5000)]
-    if pid == "missing-ticket":
-        m = n(1, 8) if not big else 5000; a = list(range(m + 1)); a.remove(r.randint(0, m)); r.shuffle(a); return [a]
     if pid == "quick-power": return gen_power(r)
+    if pid == "last-word-length": return [spaced_words(r, n(1, 4) if not big else n(500, 2000), 5)]
+    if pid == "find-in-text":
+        t = word(r, n(1, 12) if not big else 10**4, "ab " if not big else "ab")
+        w = t[(i := r.randrange(len(t))):i + n(1, 4 if not big else 60)] if r.random() < 0.6 else word(r, n(1, 4 if not big else 60), "ab")
+        return [t, w]
+    if pid == "even-lines":
+        width = n(3, 16) if not big else n(30, 100)
+        ws = [word(r, n(1, width), string.ascii_lowercase + ".,!") for _ in range(n(1, 8) if not big else 300)]
+        return [ws, width]
+    if pid == "best-ring-stretch": return [ints(r, n(1, 9) if not big else 3 * 10**4, -20 if not big else -3 * 10**4, 20 if not big else 3 * 10**4)]
+    if pid == "pick-a-member": return gen_pickset(r, n(3, 10) if not big else 3000)
+    if pid == "drop-a-value": return [ints(r, n(0, 9) if not big else 100, 0, 4 if not big else 100), n(0, 4) if not big else n(0, 100)]
+    if pid == "one-of-each": return [sorted(ints(r, n(1, 9) if not big else 3 * 10**4, -5 if not big else -100, 5 if not big else 100))]
+    if pid == "at-most-two": return [sorted(ints(r, n(1, 9) if not big else 3 * 10**4, -4 if not big else -10**4, 4 if not big else 10**4))]
+    if pid == "many-trades": return [ints(r, n(1, 9) if not big else 3 * 10**4, 0, 20 if not big else 10**4)]
+    if pid == "all-words-in-a-row":
+        w = n(1, 3) if not big else n(2, 5); k = n(1, 3) if not big else n(2, 40); alpha = "ab" if not big else "abc"
+        ws = [word(r, w, alpha) for _ in range(k)]
+        s = word(r, n(0, 4), alpha)
+        for _ in range(n(1, 2) if not big else n(20, 100)):
+            part = ws[:]; r.shuffle(part); s += "".join(part) if r.random() < 0.7 else word(r, w * k, alpha)
+            s += word(r, n(0, 3), alpha)
+        return [s[:10**4], ws]
+    if pid == "digit-square-chain": return [n(1, 1000) if not big else n(1, INT_MAX)]
+    if pid == "fewest-pins":
+        m = n(1, 7) if not big else 2 * 10**4; span = 20 if not big else INT_MAX
+        out = []
+        for _ in range(m):
+            a = r.randint(-span - (0 if not big else 1), span); out.append([a, min(span, a + r.randint(0, 6 if not big else 10**8))])
+        return [out]
+    if pid == "bracket-sums": return [gen_sum(r, 3 if not big else 40)]
+    if pid == "loop-in-chain":
+        m = n(0, 8) if not big else 10**4
+        return [{"nodes": ints(r, m, -9, 9), "tail_to": r.choice([-1, r.randrange(m)]) if m else -1}]
+    if pid == "copy-with-random":
+        m = n(0, 6) if not big else 1000; return [[[r.randint(-50, 50), r.choice([None, r.randrange(m)])] for _ in range(m)]]
+    if pid == "flip-in-groups":
+        m = n(1, 9) if not big else 5000; return [ints(r, m, 0, 20), n(1, m) if not big else r.choice([1, 2, 3, 7, n(1, m)])]
+    if pid == "keep-the-loners": return [sorted(ints(r, n(0, 9) if not big else 300, -4 if not big else -100, 4 if not big else 100))]
+    if pid == "sort-the-chain": return [ints(r, n(0, 9) if not big else 2 * 10**4, -20 if not big else -10**5, 20 if not big else 10**5)]
+    if pid == "rebuild-from-in-and-post":
+        m = n(1, 8) if not big else 2000; shape = tree_shape(r, m); vals = r.sample(range(-5000, 5000), m)
+        return list(postorder_inorder(shape, vals))
+    if pid in ("link-each-level", "flatten-to-a-chain", "level-averages"):
+        m = n(0 if pid != "level-averages" else 1, 8) if not big else 2000
+        lo, hi = (-INT_MAX - 1, INT_MAX) if pid == "level-averages" and r.random() < 0.3 else (-100, 100)
+        return [rand_tree(r, m, ints(r, m, lo, hi))]
+    if pid == "in-order-walker": return gen_walker(r, n(1, 7) if not big else 3000, big)
+    if pid == "count-a-complete-tree": return [list(range(1, (n(0, 15) if not big else n(1000, 5 * 10**4)) + 1))]
+    if pid == "closest-common-ancestor":
+        m = n(2, 9) if not big else 2000; vals = r.sample(range(-10**4, 10**4), m); p, q = r.sample(vals, 2)
+        return [rand_tree(r, m, vals), p, q]
+    if pid == "closest-pair-in-bst":
+        m = n(2, 9) if not big else 10**4; return [bst_level(r.sample(range(0, 60 if not big else 10**5 + 1), m))]
+    if pid == "copy-the-graph":
+        m = n(0, 6) if not big else 100; return [connected_graph(r, m, n(0, m) if not big else n(0, 300)) if m else []]
+    if pid == "ladders-and-slides": return [gen_board(r, n(2, 3) if not big else n(8, 20))]
+    if pid == "gene-edits": return gen_genes(r, big)
+    if pid == "choose-k":
+        m = n(1, 8) if not big else n(9, 12); return [m, n(1, m)]
+    if pid == "quad-tree-grid": return [quad_grid(r, 2 ** (n(0, 2) if not big else n(4, 6)), 0.6)]
+    if pid == "search-sorted-grid":
+        rows, cols = (n(1, 4), n(1, 4)) if not big else (n(30, 100), n(30, 100))
+        flat = sorted(r.sample(range(-10**4, 10**4 + 1), rows * cols))
+        return [[flat[i * cols:(i + 1) * cols] for i in range(rows)], r.choice(flat + [r.randint(-10**4, 10**4)])]
+    if pid == "find-a-peak": return [no_equal_neighbours(r, n(1, 9) if not big else 1000, -9 if not big else -INT_MAX - 1, 9 if not big else INT_MAX)]
+    if pid == "grow-the-capital":
+        m = n(1, 6) if not big else 10**4
+        return [n(1, 4) if not big else n(1, 10**4), n(0, 6) if not big else n(0, 1000), ints(r, m, 0, 9 if not big else 10**4), ints(r, m, 0, 12 if not big else 10**6)]
+    if pid == "smallest-pair-sums":
+        a = sorted(ints(r, n(1, 5) if not big else 2000, -20 if not big else -10**9, 20 if not big else 10**9))
+        b = sorted(ints(r, n(1, 5) if not big else 2000, -20 if not big else -10**9, 20 if not big else 10**9))
+        return [a, b, n(1, min(10**4, len(a) * len(b)))]
+    if pid == "mirror-the-bits": return [r.choice([n(0, 255), n(0, 2**32 - 1), (n(0, 255) << 24)])]
+    if pid == "ones-in-binary": return [r.choice([n(0, 1000), n(0, INT_MAX)])]
+    if pid == "the-one-not-in-three":
+        m = n(0, 3) if not big else 9999; vals = r.sample(range(-INT_MAX - 1, INT_MAX) if big else range(-50, 50), m + 1)
+        a = vals[:m] * 3 + [vals[m]]; r.shuffle(a); return [a]
+    if pid == "and-of-a-range":
+        lo = n(0, 200) if not big else n(0, INT_MAX); return [lo, min(INT_MAX, lo + (n(0, 40) if not big else r.choice([n(0, 10), n(0, 10**6), INT_MAX])))]
+    if pid == "number-palindrome":
+        if r.random() < 0.5:
+            h = str(n(1, 99999)); v = int(h + h[::-1][r.randint(0, 1):])
+            return [v if v <= INT_MAX else n(0, 10**6)]
+        return [n(-10**6, 10**6) if not big else n(-INT_MAX - 1, INT_MAX)]
+    if pid == "zeros-at-the-end": return [n(0, 200) if not big else n(0, 10**4)]
+    if pid == "most-on-one-line": return [points_on_lines(r, n(1, 7) if not big else 300, 6 if not big else 10**4)]
+    if pid == "cheapest-way-down":
+        rows = n(1, 7) if not big else 200; return [[ints(r, k + 1, -9 if not big else -10**4, 9 if not big else 10**4) for k in range(rows)]]
+    if pid == "cheapest-grid-path":
+        rows, cols = (n(1, 4), n(1, 4)) if not big else (n(100, 200), n(100, 200)); return [[ints(r, cols, 0, 9 if not big else 200) for _ in range(rows)]]
+    if pid == "longest-mirror-stretch": return [word(r, n(1, 10) if not big else 1000, "ab" if r.random() < 0.6 else "abc1")]
+    if pid == "weave-two-strings":
+        a, b = word(r, n(0, 4) if not big else n(50, 100), "ab"), word(r, n(0, 4) if not big else n(50, 100), "ab")
+        c = weave(r, a, b)
+        if c and r.random() < 0.4:
+            i = r.randrange(len(c)); c = c[:i] + ("b" if c[i] == "a" else "a") + c[i + 1:]
+        return [a, b, c]
+    if pid == "two-trades": return [ints(r, n(1, 9) if not big else 2 * 10**4, 0, 20 if not big else 10**5)]
+    if pid == "k-trades": return [n(1, 3) if not big else n(1, 100), ints(r, n(1, 8) if not big else 1000, 0, 20 if not big else 1000)]
+    if pid == "largest-solid-square":
+        rows, cols = (n(1, 4), n(1, 4)) if not big else (n(50, 120), n(50, 120))
+        return [grid(r, rows, cols, ["0", "1"], [1, 4])]
     raise KeyError(pid)
 
 
@@ -857,20 +902,12 @@ def rules_ok(pid, a):
         x, t = a; return sum(1 for i, j in itertools.combinations(range(len(x)), 2) if x[i] + x[j] == t) == 1
     if pid == "majority-vote":
         x = a[0]; return max(x.count(v) for v in set(x)) * 2 > len(x)
-    if pid in ("squares-sorted", "sorted-to-search-tree", "where-it-goes"):
+    if pid in ("sorted-to-search-tree", "where-it-goes"):
         return a[0] == sorted(a[0])
     if pid == "check-number-grid":
         return len(a[0]) == 9 and all(len(row) == 9 and all(c == "." or c in "123456789" for c in row) for row in a[0])
-    if pid == "most-frequent-k":
-        x, k = a; c = {}
-        for v in x: c[v] = c.get(v, 0) + 1
-        fs = sorted(c.values(), reverse=True); return len(fs) == k or fs[k - 1] != fs[k]
-    if pid == "extra-cable":
-        e = a[0]; nodes = {v for p in e for v in p}; return len(nodes) == len(e) and nodes == set(range(1, len(e) + 1))
     if pid in ("turned-list-search", "turned-list-minimum"):
         x = a[0]; return len(set(x)) == len(x)
-    if pid == "mountain-top":
-        x = a[0]; p = x.index(max(x)); return 0 < p < len(x) - 1 and all(x[i] < x[i + 1] for i in range(p)) and all(x[i] > x[i + 1] for i in range(p, len(x) - 1))
     if pid == "fewest-hops":
         far = 0
         for i, v in enumerate(a[0]):
@@ -881,8 +918,28 @@ def rules_ok(pid, a):
         c = {}
         for v in a[0]: c[v] = c.get(v, 0) + 1
         return sorted(c.values()).count(1) == 1 and all(k in (1, 2) for k in c.values())
-    if pid == "missing-ticket":
-        x = a[0]; return len(set(x)) == len(x) and all(0 <= v <= len(x) for v in x)
+    if pid == "find-a-peak":
+        x = a[0]; return all(x[i] != x[i + 1] for i in range(len(x) - 1))
+    if pid == "all-words-in-a-row":
+        return len({len(w) for w in a[1]}) == 1 and len(a[0]) <= 10**4
+    if pid == "fewest-pins":
+        return all(-INT_MAX - 1 <= s <= e <= INT_MAX for s, e in a[0])
+    if pid == "choose-k":
+        return 1 <= a[1] <= a[0] <= 20
+    if pid == "even-lines":
+        return all(1 <= len(w) <= a[1] for w in a[0])
+    if pid == "quad-tree-grid":
+        m = len(a[0]); return m & (m - 1) == 0 and all(len(row) == m for row in a[0])
+    if pid == "copy-the-graph":
+        g = a[0]
+        return all(1 <= v <= len(g) and v != i + 1 and (i + 1) in g[v - 1] for i, ns in enumerate(g) for v in ns) and all(len(set(ns)) == len(ns) for ns in g)
+    if pid == "ladders-and-slides":
+        b = a[0]; m = len(b); last = b[0][0] if m % 2 == 0 else b[0][m - 1]   # square m² is top-left or top-right
+        return b[m - 1][0] == -1 and last == -1 and all(v == -1 or 1 <= v <= m * m for row in b for v in row)
+    if pid == "the-one-not-in-three":
+        c = {}
+        for v in a[0]: c[v] = c.get(v, 0) + 1
+        return sorted(c.values()).count(1) == 1 and all(k in (1, 3) for k in c.values())
     if pid == "coin-combos":
         c, amt = a; return len(set(c)) == len(c) and all(2 <= v <= 40 for v in c) and 1 <= amt <= 40
     return True
@@ -906,7 +963,11 @@ def make(problems, small, large, seed):
                 if key in seen or not rules_ok(p["id"], args):
                     continue
                 got = H.run_one(scope, sp, json.loads(key))
-                if sp["kind"] != "design" and sp["sig"].split()[0] == "int" and not -INT_MAX - 1 <= got <= INT_MAX:
+                if p.get("cmp") == "pick":   # several answers are right: list them all, and check the solution's is one
+                    ref, got = got, PICK_ANSWER[p["id"]](args)
+                    if not H.same("pick", ref, got):
+                        raise SystemExit(f"{p['id']}: the reference answer {ref} is not among {got}")
+                if sp["kind"] != "design" and sp["sig"].split()[0] == "int" and isinstance(got, int) and not -INT_MAX - 1 <= got <= INT_MAX:
                     continue   # the Java signature returns int: an answer past 32 bits breaks the problem's promise
                 seen.add(key)
                 tests.append(key + " -> " + json.dumps(got, ensure_ascii=False))

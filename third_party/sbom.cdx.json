@@ -52,6 +52,72 @@
     },
     {
       "type": "library",
+      "bom-ref": "@electric-sql/pglite@0.6.2",
+      "name": "@electric-sql/pglite",
+      "version": "0.6.2",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "copyright": "Copyright ElectricSQL contributors",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/electric-sql/pglite"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "shipped"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No. The package's dist files (index.js, its chunk files, the WebAssembly, data files and contrib/pageinspect.js) are copied as published; source maps, CommonJS and type files are left out."
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "PostgreSQL@19.0",
+      "name": "PostgreSQL",
+      "version": "19.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "PostgreSQL"
+          }
+        }
+      ],
+      "copyright": "Portions Copyright (c) 1996-2021, PostgreSQL Global Development Group; Portions Copyright (c) 1994, The Regents of the University of California",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/electric-sql/postgres-pglite"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "shipped"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "Not by us. Built by the PGlite project; the version string reads 'PostgreSQL 19.0 (PGlite 0.6.2)'."
+        },
+        {
+          "name": "learnersroom:inside",
+          "value": "@electric-sql/pglite"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "@opentelemetry/api@1.10.0",
       "name": "@opentelemetry/api",
       "version": "1.10.0",
@@ -700,6 +766,37 @@
         {
           "type": "vcs",
           "url": "https://github.com/microsoft/playwright"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "build"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "mingo@7.2.8",
+      "name": "mingo",
+      "version": "7.2.8",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) 2013-2025 Francis Asante",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/kofrasa/mingo"
         }
       ],
       "properties": [

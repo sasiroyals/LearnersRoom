@@ -15,7 +15,7 @@
 #   build    - used to build, test or deploy the site; never sent to visitors
 #   guidance - material that informed our own work; none of its text or code is shipped
 
-allowed = ["MIT", "Apache-2.0", "MPL-2.0", "OFL-1.1", "PSF-2.0", "Unlicense", "NCSA", "CC-BY-4.0"]
+allowed = ["MIT", "Apache-2.0", "MPL-2.0", "OFL-1.1", "PSF-2.0", "Unlicense", "NCSA", "CC-BY-4.0", "PostgreSQL"]
 
 [[dep]]
 name = "@anthropic-ai/sdk"
@@ -30,6 +30,35 @@ licence_from = "LICENSE in the npm package @anthropic-ai/sdk@1.17.0 (identical t
 copyright = "Copyright 2023 Anthropic, PBC."
 modified = "No source changes. Bundled and minified with esbuild 0.28.2 (rebuilt on 2026-12-05 from the steps in assets/vendor/README.md: byte-identical)."
 obligations = "Keep a copy of the Apache-2.0 licence with the copy we serve; keep copyright notices; the package has no NOTICE file."
+
+[[dep]]
+name = "@electric-sql/pglite"
+version = "0.6.2"
+use = "shipped"
+what = "PostgreSQL compiled to WebAssembly. The SQL lessons, Playground and practice problems run students' queries on it inside their own browser. Loaded only when a SQL page opens. Includes its pageinspect extension, which lets the indexing lessons draw real B-tree pages."
+files = ["assets/vendor/pglite-0.6.2/chunk-5PTOP5DE.js", "assets/vendor/pglite-0.6.2/chunk-AU4IILKL.js", "assets/vendor/pglite-0.6.2/chunk-BZXAP3ON.js", "assets/vendor/pglite-0.6.2/chunk-CCS3ETKO.js", "assets/vendor/pglite-0.6.2/chunk-HBCPSGEM.js", "assets/vendor/pglite-0.6.2/chunk-JMYYSFPJ.js", "assets/vendor/pglite-0.6.2/chunk-OANWZUZO.js", "assets/vendor/pglite-0.6.2/chunk-TIX26EQW.js", "assets/vendor/pglite-0.6.2/chunk-TJQEADO5.js", "assets/vendor/pglite-0.6.2/contrib/pageinspect.js", "assets/vendor/pglite-0.6.2/index.js", "assets/vendor/pglite-0.6.2/initdb.js", "assets/vendor/pglite-0.6.2/initdb.wasm", "assets/vendor/pglite-0.6.2/pageinspect.tar.gz", "assets/vendor/pglite-0.6.2/pglite.data", "assets/vendor/pglite-0.6.2/pglite.wasm"]
+source = "https://github.com/electric-sql/pglite"
+licence = "Apache-2.0"
+licence_file = "assets/licenses/pglite-0.6.2-Apache-2.0.txt"
+licence_from = "LICENSE in the npm package @electric-sql/pglite@0.6.2. PGlite is dual-licensed Apache-2.0 or PostgreSQL; we use it under Apache-2.0."
+copyright = "Copyright ElectricSQL contributors"
+modified = "No. The package's dist files (index.js, its chunk files, the WebAssembly, data files and contrib/pageinspect.js) are copied as published; source maps, CommonJS and type files are left out."
+obligations = "Keep a copy of the Apache-2.0 licence with the copy we serve; keep copyright notices; the package has no NOTICE file."
+
+[[dep]]
+name = "PostgreSQL"
+version = "19.0"
+use = "shipped"
+what = "The PostgreSQL database server that PGlite compiles to WebAssembly (pglite.wasm, pglite.data, initdb.wasm, pageinspect.tar.gz)."
+files = ["assets/vendor/pglite-0.6.2/pglite.wasm", "assets/vendor/pglite-0.6.2/pglite.data", "assets/vendor/pglite-0.6.2/initdb.wasm", "assets/vendor/pglite-0.6.2/pageinspect.tar.gz"]
+parent = "@electric-sql/pglite"
+source = "https://github.com/electric-sql/postgres-pglite"
+licence = "PostgreSQL"
+licence_file = "assets/licenses/postgresql-19.0-PostgreSQL.txt"
+licence_from = "POSTGRES-LICENSE in the PGlite repository (main branch, 2026-12-07); PGlite's own changes to the Postgres source are under the same licence."
+copyright = "Portions Copyright (c) 1996-2021, PostgreSQL Global Development Group; Portions Copyright (c) 1994, The Regents of the University of California"
+modified = "Not by us. Built by the PGlite project; the version string reads 'PostgreSQL 19.0 (PGlite 0.6.2)'."
+obligations = "Keep the copyright notice and the licence's paragraphs with the copy we serve."
 
 [[dep]]
 name = "@opentelemetry/api"
@@ -302,6 +331,18 @@ source = "https://github.com/microsoft/playwright"
 licence = "Apache-2.0"
 licence_from = "LICENSE and NOTICE in the npm package playwright@1.47.2"
 copyright = "Copyright (c) Microsoft Corporation"
+modified = "No."
+
+[[dep]]
+name = "mingo"
+version = "7.2.8"
+use = "build"
+what = "Test oracle only: an independent MongoDB query implementation the NoSQL document engine is compared with (tests/nosql/doc.test.cjs). Not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/kofrasa/mingo"
+licence = "MIT"
+licence_from = "LICENSE in the npm package mingo@7.2.8"
+copyright = "Copyright (c) 2013-2025 Francis Asante"
 modified = "No."
 
 [[dep]]

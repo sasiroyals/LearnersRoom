@@ -46,7 +46,7 @@ def test_generate_then_verify_all_150(tmp_path):
 
 
 def test_refuses_to_write_inside_the_repository():
-    r = run("generate", "--out", str(ROOT / "content" / "hidden.json"), "running-total")
+    r = run("generate", "--out", str(ROOT / "content" / "hidden.json"), "best-trade")
     assert r.returncode != 0 and "refusing" in (r.stdout + r.stderr)
     assert not (ROOT / "content" / "hidden.json").exists()
 

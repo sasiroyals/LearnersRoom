@@ -23,7 +23,7 @@ answer = "An array stores items side by side, so reading item i is O(1) and scan
 points = ["O(1) index access versus O(n) walk", "O(n) shifting versus O(1) relinking", "Memory layout and cache behaviour", "Extra memory for pointers", "A real use case for each"]
 trap = "Saying linked lists are faster in general because inserts are O(1)."
 follow = "How would you find the middle of a linked list in one pass?"
-see = ["dsa/array-edit", "dsa/ll-basics", "dsa/ll-edit", "i150/middle-link"]
+see = ["dsa/array-edit", "dsa/ll-basics", "dsa/ll-edit", "i150/loop-in-chain"]
 
 [[q]]
 id = "dq-amortized"
@@ -78,7 +78,7 @@ answer = "Build an array where prefix[i] is the sum of the first i items, which 
 points = ["One pass to build", "Range sum by subtraction", "Off-by-one with the leading zero", "Prefix sums plus a hash map", "Works with negatives"]
 trap = "Summing each range in a loop for every query."
 follow = "How would you extend it to sums over rectangles in a grid?"
-see = ["dsa/prefix-sum", "i150/stretches-summing-to"]
+see = ["dsa/prefix-sum", "i150/product-of-others"]
 
 [[q]]
 id = "dq-binary-search"
@@ -144,7 +144,7 @@ answer = "Walk the list with three references: prev (starting at null), cur (sta
 points = ["Three pointers", "Save next before relinking", "Return prev as the new head", "O(n) time, O(1) space", "The recursive version uses O(n) stack"]
 trap = "Losing the rest of the list by overwriting cur.next before saving it."
 follow = "Reverse only the nodes from position m to n."
-see = ["dsa/linked-list", "i150/flip-the-chain", "i150/flip-a-section"]
+see = ["dsa/linked-list", "i150/flip-a-section", "i150/flip-in-groups"]
 
 [[q]]
 id = "dq-cycle"
@@ -166,7 +166,7 @@ answer = "A stack is last-in, first-out: push and pop happen at the same end. It
 points = ["LIFO versus FIFO", "O(1) push/pop and enqueue/dequeue", "Bracket matching or undo", "BFS or job queues", "A deque does both"]
 trap = "Implementing a queue with list.pop(0), which is O(n)."
 follow = "How would you build a queue out of two stacks?"
-see = ["dsa/stack-ops", "dsa/queue-ops", "dsa/stack", "i150/brackets-close", "i150/queue-of-two-stacks"]
+see = ["dsa/stack-ops", "dsa/queue-ops", "dsa/stack", "i150/brackets-close", "i150/stack-with-min"]
 
 [[q]]
 id = "dq-mono-stack"
@@ -177,7 +177,7 @@ answer = "It is a stack kept in increasing or decreasing order: before pushing a
 points = ["Keep the stack ordered by popping", "Popped items meet their answer", "Each item pushed and popped once: O(n)", "Store indexes to measure distances"]
 trap = "Scanning forward from every element, which is O(n²)."
 follow = "How does the histogram rectangle use the popped bar's neighbours?"
-see = ["dsa/mono-stack", "i150/warmer-day", "i150/biggest-poster"]
+see = ["dsa/mono-stack", "i150/rain-between-walls"]
 
 [[q]]
 id = "dq-bst"
@@ -232,7 +232,7 @@ answer = "BFS explores in rings using a queue, so the first time it reaches a no
 points = ["Queue versus stack or recursion", "BFS gives fewest edges", "DFS for cycles, ordering, exhaustive search", "Both O(V + E)", "Memory: frontier versus path"]
 trap = "Saying BFS finds shortest paths in weighted graphs."
 follow = "Count the islands in a grid of land and water."
-see = ["dsa/graph-bfs", "dsa/dfs", "i150/count-islands", "i150/shortest-clear-path"]
+see = ["dsa/graph-bfs", "dsa/dfs", "i150/count-islands", "i150/word-steps"]
 
 [[q]]
 id = "dq-graph-rep"
@@ -265,7 +265,7 @@ answer = "It keeps the best known distance to every node and a min-heap of nodes
 points = ["Greedy: closest unfinished node first", "Relaxing edges", "Min-heap", "Why negatives break the final mark", "Bellman-Ford as the alternative"]
 trap = "Saying Dijkstra finds longest paths if you negate weights."
 follow = "How would you limit the path to at most k stops?"
-see = ["dsa/dijkstra", "dsa/bellman-ford", "i150/signal-delay", "i150/cheap-flights"]
+see = ["dsa/dijkstra", "dsa/bellman-ford"]
 
 [[q]]
 id = "dq-union-find"
@@ -276,7 +276,7 @@ answer = "Union-find (disjoint set union) tracks which items are in the same gro
 points = ["Parent array and roots", "find and union", "Path compression", "Union by rank or size", "Connected components, cycle detection, Kruskal"]
 trap = "Using it without either optimisation and claiming O(1)."
 follow = "Use it to find the one extra cable that creates a loop in a network."
-see = ["dsa/union-find", "dsa/kruskal", "i150/friend-groups", "i150/extra-cable"]
+see = ["dsa/union-find", "dsa/kruskal", "i150/count-islands"]
 
 [[q]]
 id = "dq-greedy-dp"
@@ -309,7 +309,7 @@ answer = "Backtracking builds a solution one choice at a time: choose, recurse t
 points = ["Choose, explore, undo", "State restored after each branch", "Pruning dead branches", "Exponential worst case", "Subsets, permutations, N-Queens"]
 trap = "Copying the whole state at every step instead of undoing."
 follow = "Generate every subset of [1, 2, 3]. How many are there for n items?"
-see = ["dsa/subsets", "dsa/n-queens", "dsa/decision-tree", "i150/all-selections"]
+see = ["dsa/subsets", "dsa/n-queens", "dsa/decision-tree", "i150/choose-k"]
 
 [[q]]
 id = "dq-trie"
