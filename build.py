@@ -292,17 +292,6 @@ def i150_js() -> str:
     )
 
 
-def coach_js():
-    """The Coach proxy settings ({"url": "https://..."}), or null when learners bring their own API key."""
-    path = ROOT / "src" / "config" / "coach.json"
-    if not path.exists():
-        return "null"
-    cfg = json.loads(path.read_text(encoding="utf-8") or "null")
-    if cfg and not str(cfg.get("url", "")).startswith("https://"):
-        raise SystemExit("src/config/coach.json: url must be the https address of the Coach proxy")
-    return js_value(cfg) if cfg else "null"
-
-
 CREDITS_BEFORE = "31-credits.js"  # the Open-source credits list, from third_party/inventory.toml
 
 
@@ -377,7 +366,7 @@ def build() -> str:
         if path.name == NOSQL_BEFORE:
             parts.append(nosql_js())
         parts.append(path.read_text())
-    js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js()).replace("/*@COACH@*/null", coach_js())
+    js = "\n".join(parts).replace("/*@SHIMS@*/null", shims_js())
     page = (SRC / "index.html").read_text()
     # app.css first, then any further stylesheets (such as dsa-lessons.css) in name order
     css = "\n".join(p.read_text() for p in [SRC / "css" / "app.css", *sorted(x for x in (SRC / "css").glob("*.css") if x.name != "app.css")])

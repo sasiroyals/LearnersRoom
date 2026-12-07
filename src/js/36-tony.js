@@ -3,15 +3,17 @@
    One conversation surface with six ways in, matching how students arrive:
      Teach me            a concept from the library: the plain idea, how it works, the live simulation, one check question
      Coding mentor       an Important 150 problem with the student's real code; runs it on the real judge, gives the
-                         site's own hint ladder one step at a time, reviews code with the model when it is on
+                         site's own hint ladder one step at a time, and the problem's known mistakes
      Interview me        the Interview page (#/interview), where Tony runs the mock interview
      Review my design    a playground challenge: the simulator's real test results, then a review of the design
      Test my knowledge   the site's own checked multiple-choice questions on a topic; misses become weak spots
      My learning plan    a week built from real progress and weak spots, added to My Plan only after "Add"
-   Typing a question goes through 34-tony-brain.js: library answers need no model; explanations, code review and
-   design review use the model the student turned on (35-tony-llm.js). Each Tony message says which it is. */
+   Typing a question goes through 34-tony-brain.js: intent rules, then the library (33-tony-kb.js) and the site's own
+   tools. No language model is used: every answer is the site's own text or a real tool result, and says which. */
 
 const TN_CHATS = 'lr.tony.chats';
+/* left over from the Coach and the on-device model, which are gone: an API key must not stay in the browser */
+try{ ['lr.ai.key', 'lr.ai.model', 'lr.tony.cache', 'lr.tony.model', 'lr.tony.engine', 'lr.tony.eval', 'lr.tony.stats'].forEach(k=> localStorage.removeItem(k)); }catch(e){}
 const tn = {view:'chat', chat:null, busy:false, ctl:null, draft:'', from:null, runBusy:false};
 const TN_ICON = {
   book:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/></svg>',
@@ -42,23 +44,15 @@ function tnCur(){ if(!tn.chat) tn.chat = tnNew(); return tn.chat; }
 function tnSay(c, m){ c.msgs.push(Object.assign({role:'tony', at:Date.now()}, m)); if(c.msgs.some(x=> x.role==='user') || c.attach) tnSave(c); tnPaint(); }
 
 /* ---------- the page ---------- */
-function tnStatusLine(){
-  const e = tlEngine(), m = tlPref();
-  if(e==='local' && m) return `<span class="tn-dot on" aria-hidden="true"></span>${esc(m.name)} on this device`;
-  if(e==='claude') return `<span class="tn-dot on" aria-hidden="true"></span>${esc(cxModelName(cxModel()))} with your key`;
-  return '<span class="tn-dot" aria-hidden="true"></span>Library answers only';
-}
 function renderTony(){
   const box = $('#coach'); if(!box) return;
   if(tn.view==='settings') return tnRenderSettings(box);
-  if(tn.view==='eval') return teRender(box);
   const c = tnCur(), chats = tnChats();
   box.innerHTML = `<div class="cx tn">
     <div class="tn-head">${tnFace}<div class="tn-name"><b>Tony</b><span>Your engineering mentor</span></div><span class="spacer"></span>
-      <button type="button" class="tn-st" id="tn-st" title="Tony's model and settings">${tnStatusLine()}</button>
       <button type="button" class="tn-ib" id="tn-hist" aria-label="Past conversations" aria-expanded="false" title="Past conversations"${chats.length ? '' : ' hidden'}>${TN_ICON.hist}</button>
       <button type="button" class="tn-ib" id="tn-new" aria-label="New conversation" title="New conversation"${c.msgs.length ? '' : ' hidden'}>${CX_ICON.plus}</button>
-      <button type="button" class="tn-ib" id="tn-set" aria-label="Tony's settings" title="Settings">${CX_ICON.gear}</button></div>
+      <button type="button" class="tn-ib" id="tn-set" aria-label="Tony's data and privacy" title="Your data">${CX_ICON.gear}</button></div>
     <div class="tn-histp" id="tn-histp" hidden></div>
     <section class="tn-room" aria-label="Conversation with Tony">
       <div class="cx-log tn-log" id="cx-log" aria-live="polite"></div>
@@ -67,7 +61,7 @@ function renderTony(){
         <div class="cx-in tn-in"><textarea id="cx-text" rows="1" placeholder="Ask Tony anything about engineering…" aria-label="Message Tony"></textarea>
           <button type="submit" class="cx-send" id="cx-send" aria-label="Send">${CX_ICON.send}</button></div>
       </form></section></div>`;
-  $('#tn-set').onclick = $('#tn-st').onclick = ()=> tnOpenSettings();
+  $('#tn-set').onclick = ()=> tnOpenSettings();
   $('#tn-new').onclick = ()=>{ tn.chat = tnNew(); renderTony(); $('#cx-text').focus(); };
   $('#tn-hist').onclick = ()=> tnHistory($('#tn-hist'));
   const un = $('#tn-unattach'); if(un) un.onclick = ()=>{ c.attach = null; renderTony(); };
@@ -108,7 +102,6 @@ function tnBusy(){ const b = $('#cx-send'); if(!b) return; b.innerHTML = tn.busy
 const tnSrcChip = ref=>{ const o = tkOpen(ref); if(!o) return ''; const k = ref.split('/')[0]; return `<button type="button" class="tn-src" data-ref="${esc(ref)}"><span>${esc(TK_KIND_NAME[k] || 'Lesson')}</span>${esc(o.t)}${TN_ICON.go}</button>`; };
 function tnProv(m){
   if(m.prov==='library') return '<p class="tn-prov">From the Learners Room library</p>';
-  if(m.prov==='generated') return `<p class="tn-prov gen">Tony's explanation · written by ${esc(m.model || 'the model')}${m.used && m.used.length ? ', from the lessons below' : ', not from a lesson'}${m.cached ? ' · saved answer' : ''}</p>`;
   if(m.prov==='tool') return `<p class="tn-prov tool">${esc(m.tool || 'Result')}</p>`;
   return '';
 }
@@ -163,6 +156,8 @@ function tnAct(a){
   else if(a.do==='quiz') tnQuiz(a.topic || '');
   else if(a.do==='teach') tnTeach(a.topic);
   else if(a.do==='plan') tnPlan();
+  else if(a.do==='mistakes') tnMistakes();
+  else if(a.do==='aim') tnAim();
 }
 
 /* ---------- the six ways in ---------- */
@@ -190,7 +185,7 @@ function tnLearnStart(c){
   ['py', 'java'].forEach(lg=>{ const n = coAll(lg).find(x=> !coDone(x.l.id)); if(n) next.push(n.l.name || n.l.title); });
   tnSay(c, {text:'What would you like to understand? Name any concept, or start where you left off.', card:{type:'actions', quiet:1, items:next.concat(['Hash tables', 'Load balancing']).slice(0, 5).map(t=> ({label:t, do:'teach', topic:t}))}});
 }
-/* teach: the library's own explanation, the simulation, a check question; then the model's take if it is on */
+/* teach: the library's own explanation, the simulation, a check question */
 async function tnTeach(topic){
   const c = tnCur();
   c.msgs.push({role:'user', text:'Teach me: ' + topic}); if(!c.title) c.title = 'Learn ' + topic;
@@ -202,7 +197,6 @@ async function tnTeach(topic){
   if(tbQuizPick(main.title, 1).length) acts.push({label:'Check my understanding', do:'quiz', topic:main.title});
   tnSay(c, {prov:'library', card:{type:'library', parts:[{ref:main.ref, title:main.title, module:main.module, text:tbExcerpt(idea, 700), code:main.kind==='lesson' ? main.code : ''}].concat(how ? [{ref:main.ref, title:main.title, module:main.module, text:tbExcerpt(how, 700), term:false}] : [])}});
   tnSay(c, {card:{type:'actions', items:acts}});
-  if(tlEngine()) await tnGenerate(c, `Teach me ${topic} as a mentor would: the core idea in plain words, one tiny example, and what to watch for in the simulation. Under 180 words.`, hits.slice(0, 4), {personal:false, q:'teach ' + topic});
 }
 /* coding mentor */
 function tnCodeStart(c){
@@ -220,7 +214,7 @@ function tnFailOf(r){ return {code:tnClip(r.code, 8000), lang:r.lang==='java' ? 
 function tnAfterAttach(c){
   if(c.attach.kind==='i150'){
     const p = I150_BY[c.attach.id];
-    tnSay(c, {text:`I can see **${p.title}**, your current code and your test runs. What do you need?`, card:{type:'actions', quiet:1, items:[{label:'Run my code on the tests', do:'run'}, {label:'Give me one hint', do:'hint'}, {label:'Review my code', do:'send', text:'Review my code: is it correct, and what is its complexity?'}, {label:'Open the problem', do:'ref', ref:'i150/' + p.id}]}});
+    tnSay(c, {text:`I can see **${p.title}**, your current code and your test runs. What do you need?`, card:{type:'actions', quiet:1, items:[{label:'Run my code on the tests', do:'run'}, {label:'Give me one hint', do:'hint'}, {label:'Common mistakes here', do:'mistakes'}, {label:'What complexity to aim for', do:'aim'}, {label:'Open the problem', do:'ref', ref:'i150/' + p.id}]}});
   } else if(c.attach.kind==='build') tnDesignReview(c);
 }
 /* the real judge, on the learner's saved code */
@@ -236,14 +230,25 @@ async function tnRun(){
   const bad = res.filter(x=> !x.ok).slice(0, 2).map(x=> ({i:x.i, input:ivJson(ivSplit(p.tests[x.i])[0]), expect:x.expect, got:x.got, err:x.err}));
   c.lastRun = {at:Date.now(), line, bad};
   tnSay(c, {prov:'tool', tool:'Run on the site\'s judge, in your browser', card:{type:'run', ok:!r.fail && !r.load && r.limit==null && passed===p.tests.length, line, bad}});
-  if(bad.length || r.load) tnSay(c, {card:{type:'actions', quiet:1, items:[{label:'Why does it fail?', do:'send', text:'Why does my code fail that test?'}, {label:'Give me one hint', do:'hint'}]}});
+  if(bad.length || r.load) tnSay(c, {card:{type:'actions', quiet:1, items:[{label:'Common mistakes here', do:'mistakes'}, {label:'Give me one hint', do:'hint'}]}});
+}
+/* the problem's own list of known mistakes: the usual reasons a submission fails */
+function tnMistakes(typed){
+  const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
+  const p = I150_BY[c.attach.id]; if(!typed) c.msgs.push({role:'user', text:'What are the common mistakes here?'});
+  tnSay(c, {prov:'library', text:`The usual reasons an answer to **${p.title}** fails:\n\n${p.mistakes.map(m=> '- ' + m).join('\n')}\n\nCheck your code against each one, starting with the failing input.`, card:{type:'actions', quiet:1, items:[{label:'Give me one hint', do:'hint'}, {label:'Run my code', do:'run'}]}});
+}
+function tnAim(){
+  const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
+  const p = I150_BY[c.attach.id]; c.msgs.push({role:'user', text:'What complexity should I aim for?'});
+  tnSay(c, {prov:'library', text:`Aim for **${p.time}** time and **${p.space}** extra space. A first attempt usually looks like this: ${p.natural}`, card:{type:'actions', quiet:1, items:[{label:'Give me one hint', do:'hint'}, {label:'Watch the idea run', do:'ref', ref:'dsa/' + p.lesson}].filter(x=> x.do!=='ref' || (p.lesson && tkOpen('dsa/' + p.lesson)))}});
 }
 /* the site's own hint ladder, one rung at a time; each rung is recorded as help on that problem */
 function tnHint(){
   const c = tnCur(); if(!c.attach || c.attach.kind!=='i150') return;
   const p = I150_BY[c.attach.id]; c.hint = (c.hint || 0);
   c.msgs.push({role:'user', text:'Give me one hint.'});
-  if(c.hint >= p.hints.length) return tnSay(c, {text:'That was the last hint on the ladder. Ask me about the part you are stuck on, or ask for the solution if you want to see it.'});
+  if(c.hint >= p.hints.length) return tnSay(c, {text:'That was the last hint on the ladder. The problem page shows the full solution when you want it.', card:{type:'actions', quiet:1, items:[{label:'Open the problem', do:'ref', ref:'i150/' + p.id}, {label:'Common mistakes here', do:'mistakes'}]}});
   const h = p.hints[c.hint++]; ivSave(p.id, s=>{ s.stuck = (s.stuck || 0) + 1; });
   tnSay(c, {prov:'library', text:`Hint ${c.hint} of ${p.hints.length}: ${h}`, card:{type:'actions', quiet:1, items:c.hint < p.hints.length ? [{label:'Next hint', do:'hint'}, {label:'Run my code', do:'run'}] : [{label:'Run my code', do:'run'}]}});
 }
@@ -251,7 +256,9 @@ function tnDesignReview(c){
   const {C, D, E} = cxDesignEval(c.attach.id); if(!C) return;
   if(!E) return tnSay(c, {text:`Your design for **${C.title}** has nothing beyond Users yet. Build it in the playground, then ask me again.`, card:{type:'actions', items:[{label:'Open the challenge', do:'ref', ref:'build/' + C.id}]}});
   tnSay(c, {prov:'tool', tool:`The simulator ran your design: ${E.passed} of ${E.total} tests pass`, card:{type:'design', checks:E.checks.map(x=> ({pass:x.pass, label:x.label, measured:chFmt(x.metric, x.measured), target:chFmtTarget(x)}))}});
-  tnSay(c, {card:{type:'actions', quiet:1, items:[{label:'Review my architecture', do:'send', text:'Review my architecture: bottlenecks, single points of failure and cost.'}, {label:E.passed < E.total ? 'Why does the first test fail?' : 'What would an interviewer ask next?', do:'send', text:E.passed < E.total ? 'Why does my design fail "' + E.checks.find(x=> !x.pass).label + '"?' : 'Ask me the follow-up questions an interviewer would ask about this design.'}]}});
+  const cs = (C.concepts || []).map(id=> 'sd/' + id).filter(r=> tkOpen(r)).slice(0, 3);
+  tnSay(c, {text:E.passed < E.total ? `Start with the first failing test, **${E.checks.find(x=> !x.pass).label}**: change one part, run it again in the playground, and watch the number move.${cs.length ? ' These lessons explain what it tests:' : ''}` : `Every test passes. Try the failure scenarios in the playground next, and compare with the reference design there.${cs.length ? ' The ideas it tests:' : ''}`,
+    card:{type:'actions', quiet:1, items:[{label:'Open the challenge', do:'ref', ref:'build/' + C.id}].concat(cs.map(r=> ({label:tkOpen(r).t, do:'ref', ref:r})))}});
 }
 
 /* ---------- typed messages ---------- */
@@ -264,71 +271,18 @@ async function tnSend(text){
   if(intent==='plan') return tnPlan(true);
   if(intent==='interview') return tnStart('interview');
   if(intent==='open'){ const o = tbOpen(text); return tnSay(c, o ? {prov:'library', text:'Here is what I found:', card:{type:'open', items:o.items}} : {text:'I could not find that on the site. Try another name for it.'}); }
-  if(intent==='complexity' && !c.attach){ const a = tbComplexity(text); if(a && (!tlEngine() || tbShort(text))) return tnLibraryAnswer(c, text, a); }
-  if(intent==='define' && !c.attach && tbShort(text)){ const a = tbLibrary(text); if(a) return tnLibraryAnswer(c, text, a); }
-  if(intent==='review-code' && !c.attach && !/```|\bdef |\bclass |public /.test(text)) return tnCodeStart(c);
+  if(c.attach && c.attach.kind==='i150' && (intent==='review-code' || /\b(fail|fails|failing|wrong|bug|error|broken|why)\b/i.test(text))) return tnMistakes(true);
+  if(c.attach && c.attach.kind==='build' && (intent==='review-design' || /\b(fail|wrong|review|bottleneck|why)\b/i.test(text))) return tnDesignReview(c);
+  if(intent==='complexity' && !c.attach){ const a = tbComplexity(text); if(a) return tnLibraryAnswer(c, text, a); }
+  if(intent==='review-code' && !c.attach) return tnCodeStart(c);
   if(intent==='review-design' && !c.attach) return tnDesignStart(c);
-  /* everything else wants an explanation written for this question */
-  const hits = tkSearch(text, {k:5, spoilers:!c.attach || /\b(solution|answer|full code|reference)\b/i.test(text), near:c.attach ? (c.attach.kind + '/' + c.attach.id) : null});
-  if(!tlEngine()){
-    const a = tbLibrary(text);
-    if(a) return tnLibraryAnswer(c, text, a, true);
-    return tnSay(c, {text:'I did not find this in the Learners Room library, and Tony\'s model is off, so I cannot write an explanation for it.', card:{type:'actions', items:[{label:'Turn on Tony\'s model', do:'settings'}]}});
-  }
-  await tnGenerate(c, text, hits, {personal:!!c.attach, q:text});
+  const a = tbLibrary(text);
+  if(a) return tnLibraryAnswer(c, text, a);
+  return tnSay(c, {text:'I did not find that in the Learners Room library. Try other words for it, or pick a topic:', card:{type:'actions', quiet:1, items:tnTopicSuggest().map(t=> ({label:t, do:'teach', topic:t}))}});
 }
-function tnLibraryAnswer(c, q, a, needModel){
+function tnLibraryAnswer(c, q, a){
   tnSay(c, {prov:'library', card:{type:'library', parts:a.parts}});
-  if(needModel && !tlEngine()) tnSay(c, {note:'These are the closest passages in the library. With Tony\'s model on, I can write an answer to your exact question from them.', card:{type:'actions', quiet:1, items:[{label:'Turn on Tony\'s model', do:'settings'}]}});
-  else if(tlEngine()) tnSay(c, {card:{type:'actions', quiet:1, items:[{label:'Explain it more simply', do:'send', text:'Explain that more simply, with a small example: ' + q}]}});
 }
-/* context Tony may see for the current attachment: the learner's code and runs, or design and results */
-function tnContext(c, text){
-  if(!c.attach) return '';
-  if(c.attach.kind==='i150'){
-    const want = /\b(solution|answer|full code|reference)\b/i.test(text);
-    let t = cxProblemText(c.attach.id, want).replace(/```(python|java)\n([\s\S]*?)```/, (m, lg, code)=> `STUDENT_CODE (${lg}):\n<<<\n${code}>>>`);
-    if(c.failed){ const f = c.failed; if(f.code) t = t.replace(/STUDENT_CODE \([a-z]+\):\n<<<\n[\s\S]*?>>>/, '') + `\nSTUDENT_CODE (${f.lang==='java' ? 'java' : 'python'}, the version that failed):\n<<<\n${f.code}\n>>>`;
-      t += `\nThe problem page ran it and it failed: input ${f.input}, expected ${f.expected}, ${f.error ? 'error ' + f.error : 'got ' + f.actual}${f.step ? `; the trace first differs at ${f.step}` : ''}.`; }
-    if(c.lastRun) t += `\nTony just ran it on the judge: ${c.lastRun.line}.` + c.lastRun.bad.map(b=> ` Test ${b.i + 1}: input ${b.input}, expected ${b.expect}, ${b.err ? 'error ' + b.err : 'got ' + b.got}.`).join('');
-    return t + `\nAs the coding mentor: find the actual mistake in STUDENT_CODE, point to the line, and guide with a question or one hint. ${want ? 'The student asked for the solution, so you may show it.' : 'Do not write the full solution.'}`;
-  }
-  if(c.attach.kind==='build'){
-    const want = /\b(answer|reference|solution)\b/i.test(text);
-    let t = cxDesignText(c.attach.id); if(!want) t = t.replace(/\nReference design \(for you[\s\S]*$/, '');
-    return 'STUDENT_DESIGN and its simulator results:\n' + t;
-  }
-  return '';
-}
-async function tnGenerate(c, text, hits, {personal, q}){
-  const cached = !personal && tbCacheGet(q);
-  if(cached){ tnSay(c, {prov:'generated', text:cached.text, used:cached.used, model:cached.model, cached:1}); return; }
-  const history = c.msgs.slice(0, -1).filter(m=> m.text && (m.role==='user' || m.prov==='generated')).slice(-6).map(m=> ({role:m.role==='user' ? 'user' : 'assistant', content:m.text}));
-  const ctx = {engine:tlEngine(), contextText:tnContext(c, text), history};
-  const P = tbPrompt(text, ctx, hits);
-  tn.busy = true; tnBusy(); const ctl = tn.ctl = new AbortController();
-  let acc = '', raf = 0;
-  const pend = {prov:'generated', model:'', text:'', status: ctx.engine==='local' && !tlm.engine ? 'Starting Tony\'s model on this device…' : ''};
-  tnPaint(pend);
-  const unprog = ctx.engine==='local' && !tlm.engine ? setInterval(()=>{ if(tlm.progress){ pend.status = tlm.progress.text.replace(/\s+/g, ' ').slice(0, 120); if(!acc) tnPaint(pend); } }, 400) : 0;
-  try{
-    const r = await tbGenerate({messages:P.messages, maxTokens:ctx.engine==='local' ? 650 : 2000, signal:ctl.signal,
-      onText:d=>{ acc += d; pend.text = acc; if(!raf) raf = requestAnimationFrame(()=>{ raf = 0; if(tn.ctl===ctl) tnPaint(pend); }); }});
-    cancelAnimationFrame(raf);
-    const used = P.used.map(d=> d.ref), text2 = tbCite(r.text.trim(), P.used);
-    const m = {prov:'generated', text:text2 || '(Tony stopped before writing anything.)', used:[...new Set(used.filter((ref, i)=> text2.includes(`[${i + 1}]`)))], model:r.model, note:r.stopped ? 'Stopped.' : ''};
-    if(!m.used.length) m.used = [];
-    tnSay(c, m);
-    if(!personal && !r.stopped && text2) tbCachePut(q, {text:text2, used:m.used, model:r.model});
-  }catch(e){
-    cancelAnimationFrame(raf);
-    let msg = e && e.message || String(e);
-    if(ctx.engine==='claude'){ const E = await cxErr(e); msg = E.msg; }
-    tnSay(c, e && e.tlOff ? {text:'Tony\'s model is off.', card:{type:'actions', items:[{label:'Turn it on', do:'settings'}]}} : {note:msg, card:{type:'actions', quiet:1, items:[{label:'Tony\'s settings', do:'settings'}]}});
-  }finally{ clearInterval(unprog); tn.busy = false; tn.ctl = null; tnBusy(); }
-}
-
-/* ---------- Test my knowledge ---------- */
 function tnQuiz(topic, typed){
   const c = tnCur(); c.mode = 'quiz';
   if(!typed) c.msgs.push({role:'user', text:'Test my knowledge' + (topic ? ': ' + topic : '')});
@@ -393,49 +347,15 @@ function tnWirePlan(log, c){
 
 /* ---------- settings ---------- */
 function tnOpenSettings(){ tn.from = mode; tn.view = 'settings'; if(mode!=='tony') setMode('tony'); else { renderTony(); routeSync(); } }
-async function tnRenderSettings(box){
-  const cap = await tlCapability(), pref = tlPref(), sug = tlSuggest(cap), key = cxKey(), eng = store.get(TL_ENGINE) || '';
-  box.innerHTML = `<div class="cx"><div class="lr-subbar"><button type="button" class="lr-back" id="tn-sback">${CX_ICON.back}Tony</button><span class="lr-crumb">Settings</span></div>
+function tnRenderSettings(box){
+  box.innerHTML = `<div class="cx"><div class="lr-subbar"><button type="button" class="lr-back" id="tn-sback">${CX_ICON.back}Tony</button><span class="lr-crumb">Your data</span></div>
     <div class="cx-pad"><div class="cx-set">
-      <header class="cx-h"><h1>Tony's model</h1><p>Tony answers from the Learners Room library on any device. To write explanations, review code and designs, and run interviews, Tony uses a language model that runs on your own device, in this browser. Nothing you type leaves this device, and it costs nothing per question.</p></header>
-      <section class="ds-card"><span class="ds-kick">This device</span>
-        <p>${cap.gpu ? `WebGPU is available${cap.f16 ? '' : ' (without 16-bit shaders, so the larger 32-bit builds are used)'}${cap.mem ? `; the browser reports about ${cap.mem} GB of memory` : ''}.` : esc(cap.reason)}</p>
-        ${cap.gpu ? '' : '<p class="cx-mini">Tony still answers from the library here, and quizzes, hints, test runs, design results and plans all work. Only the written explanations need the model.</p>'}</section>
-      ${cap.gpu ? `<section class="ds-card"><span class="ds-kick">On-device model</span><div class="cx-models tn-models" role="radiogroup" aria-label="Model">${TL_MODELS.map(m=> `<button type="button" role="radio" class="cx-model" data-tlm="${m.key}" aria-checked="${pref && pref.key===m.key}"><b>${esc(m.name)}${sug && sug.key===m.key ? ' <span class="tn-rec">suggested here</span>' : ''}</b><span>${esc(m.note)}</span><span class="tn-size" data-size="${m.key}">${esc(m.licence)} · by ${esc(m.by)} · size: checking…</span></button>`).join('')}</div>
-        <div class="cx-acts"><button type="button" class="btn-ink" id="tn-mgo" ${pref ? '' : 'disabled'}>${pref ? 'Download and start ' + esc(pref.name) : 'Pick a model'}</button>${pref ? '<button type="button" class="btn" id="tn-moff">Turn the model off</button>' : ''}</div>
-        <div class="tn-prog" id="tn-prog" role="status"></div>
-        <p class="cx-mini">The model is downloaded once from Hugging Face and kept in this browser's storage. Loading it uses a lot of graphics memory, so close heavy tabs on smaller laptops. You can delete it here at any time.</p>
-        <div class="cx-acts" id="tn-cached"></div>
-        <div class="cx-acts"><button type="button" class="btn sm" id="tn-eval">Compare the models on this device</button></div></section>` : ''}
-      <section class="ds-card"><span class="ds-kick">Advanced: your own Anthropic key</span>
-        <p>${key ? `A key ending in <code>${esc(key.slice(-4))}</code> is saved in this browser.` : 'Not needed. If you already have an Anthropic API key, Tony can use Claude through it instead of the on-device model. Usage is billed to your key.'}</p>
-        <label class="tn-tog"><input type="checkbox" id="tn-useclaude" ${eng==='claude' && key ? 'checked' : ''} ${key ? '' : 'disabled'}> Use Claude through my key instead of the on-device model</label>
-        <div class="cx-acts"><button type="button" class="btn sm" id="tn-key">${key ? 'Change or remove the key' : 'Add a key'}</button></div></section>
-      <section class="ds-card"><span class="ds-kick">Privacy</span><ul class="ds-goals"><li>Conversations, quiz results and Tony's saved answers stay in this browser.</li><li>With the on-device model, your messages, code and designs never leave this device.</li><li>With your own key, the message, the passages Tony found, and your code or design go to Anthropic.</li></ul>
+      <header class="cx-h"><h1>How Tony works</h1><p>Tony answers from the Learners Room library and the site's own tools: lessons, simulations, problems, the code judge and the architecture simulator. It does not use an AI model, so there is nothing to download, no key to add, and nothing you type leaves this browser.</p></header>
+      <section class="ds-card"><span class="ds-kick">Privacy</span><ul class="ds-goals"><li>Conversations and quiz results stay in this browser.</li><li>Your code runs in this browser, on the same judge as the problem pages.</li><li>Nothing is sent to any server or AI service.</li></ul>
         <div class="cx-acts"><button type="button" class="btn sm" id="tn-wipe">Delete all Tony conversations</button></div></section>
     </div></div></div>`;
   $('#tn-sback').onclick = ()=>{ tn.view = 'chat'; if(tn.from && tn.from!=='tony' && PAGES[tn.from]){ setMode(tn.from); tn.from = null; return; } renderTony(); routeSync(); };
-  $('#tn-key').onclick = ()=> cxRenderSettings(box);
-  const uc = $('#tn-useclaude'); uc.onchange = ()=>{ store.set(TL_ENGINE, uc.checked ? 'claude' : 'local'); toast(uc.checked ? 'Tony will use Claude through your key.' : 'Tony will use the on-device model.'); };
-  $('#tn-wipe').onclick = ()=>{ store.set(TN_CHATS, '[]'); store.set(TB_CACHE, '{}'); tn.chat = null; toast('All Tony conversations were deleted from this browser.'); };
-  if(!cap.gpu) return;
-  $('#tn-eval').onclick = ()=>{ tn.view = 'eval'; renderTony(); routeSync(); };
-  box.querySelectorAll('[data-tlm]').forEach(b=> b.onclick = ()=>{ store.set(TL_PREF, b.dataset.tlm); if(store.get(TL_ENGINE)!=='claude') store.set(TL_ENGINE, 'local'); tnRenderSettings(box); });
-  const off = $('#tn-moff'); if(off) off.onclick = async()=>{ try{ localStorage.removeItem(TL_PREF); }catch(e){} delete mem[TL_PREF]; if(tlm.engine){ try{ await tlm.engine.unload(); }catch(e){} tlm.engine = null; tlm.loaded = ''; } tnRenderSettings(box); toast('Tony\'s model is off. Library answers still work.'); };
-  const go = $('#tn-mgo'); if(go && pref) go.onclick = async()=>{
-    const pr = $('#tn-prog'); go.disabled = true;
-    try{ await tlLoad(pref, r=>{ pr.innerHTML = `<div class="tn-bar"><i style="width:${Math.round((r.progress || 0)*100)}%"></i></div><span>${esc(r.text.replace(/\s+/g, ' ').slice(0, 140))}</span>`; });
-      pr.innerHTML = `<span class="good">${esc(pref.name)} is running on this device. Loaded in ${(tlm.loadMs/1000).toFixed(1)} s.</span>`; go.textContent = 'Running'; tnCachedRow(); }
-    catch(e){ pr.innerHTML = `<span class="bad">${esc(e.message)}</span>`; go.disabled = false; }
-  };
-  TL_MODELS.forEach(async m=>{ const el = box.querySelector(`[data-size="${m.key}"]`); try{ const n = await tlSize(m); if(el) el.textContent = `${m.licence} · by ${m.by} · ${tlGB(n)} download`; }catch(e){ if(el) el.textContent = `${m.licence} · by ${m.by} · size unavailable (${e.message})`; } });
-  tnCachedRow();
-}
-async function tnCachedRow(){
-  const row = $('#tn-cached'); if(!row) return;
-  const have = []; for(const m of TL_MODELS) if(await tlCached(m)) have.push(m);
-  row.innerHTML = have.map(m=> `<button type="button" class="btn sm" data-tldel="${m.key}">Delete ${esc(m.name)} from this browser</button>`).join('');
-  row.querySelectorAll('[data-tldel]').forEach(b=> b.onclick = async()=>{ b.disabled = true; try{ await tlDelete(tlModel(b.dataset.tldel)); toast('Deleted.'); }catch(e){ toast('Could not delete: ' + e.message); } tnCachedRow(); });
+  $('#tn-wipe').onclick = ()=>{ store.set(TN_CHATS, '[]'); tn.chat = null; toast('All Tony conversations were deleted from this browser.'); };
 }
 
 /* ---------- Ask Tony from anywhere ---------- */
@@ -447,7 +367,7 @@ function tnAskAbout(kind, id, run){
   const f = kind==='i150' && run && typeof run==='object' ? tnFailOf(run) : null;
   if(f) tn.chat.failed = f;
   setMode('tony'); routeSync();
-  if(f){ const c = tn.chat; tnSay(c, {text:`I can see your failed run on **${I150_BY[id] ? I150_BY[id].title : id}**: input \`${f.input}\`, expected \`${f.expected}\`, ${f.error ? 'error \`' + f.error + '\`' : 'got \`' + f.actual + '\`'}${f.step ? `, first different at ${f.step}` : ''}. What do you think happens on that input?`, card:{type:'actions', quiet:1, items:[{label:'Explain why it fails', do:'send', text:'Why does my code fail on that input? Guide me, do not give the solution.'}, {label:'Give me one hint', do:'hint'}, {label:'Open the problem', do:'ref', ref:'i150/' + id}]}}); }
+  if(f){ const c = tn.chat; tnSay(c, {text:`I can see your failed run on **${I150_BY[id] ? I150_BY[id].title : id}**: input \`${f.input}\`, expected \`${f.expected}\`, ${f.error ? 'error \`' + f.error + '\`' : 'got \`' + f.actual + '\`'}${f.step ? `, first different at ${f.step}` : ''}. What do you think happens on that input?`, card:{type:'actions', quiet:1, items:[{label:'Common mistakes here', do:'mistakes'}, {label:'Give me one hint', do:'hint'}, {label:'Open the problem', do:'ref', ref:'i150/' + id}]}}); }
   else if(!old) tnAfterAttach(tn.chat);
   const ta = $('#cx-text'); if(ta) ta.focus();
 }
@@ -457,8 +377,8 @@ PAGES.tony = {
   render: renderTony,
   stop(){ const b = $('#coach'); if(b) b.innerHTML = ''; },
   home(){ tn.view = 'chat'; renderTony(); routeSync(); },
-  route: ()=> tn.view==='settings' ? '/settings' : tn.view==='eval' ? '/eval' : '',
-  open(rest){ const v = rest==='settings' || rest==='eval' ? rest : 'chat'; if(tn.view!==v){ tn.view = v; renderTony(); } },
+  route: ()=> tn.view==='settings' ? '/settings' : '',
+  open(rest){ const v = rest==='settings' ? rest : 'chat'; if(tn.view!==v){ tn.view = v; renderTony(); } },
   search(add){ add('Tony', 'Your engineering mentor: ask, learn, code, design, quiz, plan', ()=>{ tn.view = 'chat'; setMode('tony'); });
     add('Test my knowledge', 'Tony · questions from the lessons, scored', ()=>{ setMode('tony'); tnStart('quiz'); });
     add('My learning plan', 'Tony · a week from your progress', ()=>{ setMode('tony'); tnStart('plan'); }); },

@@ -1,57 +1,46 @@
-// Checks the Interview page (#/interview, src/js/32-interview.js) in a real browser. The Anthropic API is replaced by a
-// scripted stand-in for THIS TEST ONLY (the page always calls the real API through the official SDK). It checks:
+// Checks the Interview page (#/interview, src/js/32-interview.js and the rule-based mock interview in 31-interviewer.js)
+// in a real browser. No AI model is used and no request leaves the page. It checks:
 //   1. Interview is its own section tab; the topic tabs are Python, Java, DSA and System Design, each listing exactly
 //      the questions in content/interview/, and the level filter narrows the list,
 //   2. a question keeps the learner's written answer, shows the strong answer only on request, and the ticks and the
 //      self-rating persist in lr.iq.ans / lr.iq.rate and show in the list; every "See it run" link opens real content,
 //   3. "Practise 5 in a row" walks five questions, never-tried and missed ones first, and ends back at the list,
-//   4. the Mock interview switch sets the Coach's interview kind from the topic, needs a key to start, and the old
+//   4. every bank point and problem mistake can be matched when said word for word; "Check my key points" matches the question's own points in the learner's answer, ticks the ones found, and
+//      says plainly that it is term matching,
+//   5. the Mock interview switch sets the interview kind from the topic and starts with no key; the old
 //      #/coach/interview address lands on the Interview page,
-//   5. "Get feedback from Claude" sends the question, its points as an enum and the learner's own answer, shows the
-//      structured reply, and an API error is shown as an error, never as feedback,
-//   6. the header fits on laptop widths with seven sections, phone and dark layouts do not scroll sideways, nothing throws.
+//   6. a coding interview: clarifying questions are answered from the problem's rules, a non-optimal complexity gets
+//      one push, hints come from the problem's ladder and are counted, "done" needs a full test run (real Pyodide from
+//      PYODIDE_DIR or, in CI, the CDN), edge cases come from the problem's known mistakes, and the scorecard's
+//      six scores carry evidence from what happened; My Plan counts it,
+//   7. a system design interview walks requirements to trade-off, answering questions from the problem's own Q&A,
+//      and a Python interview asks the bank's questions with their follow-ups; both write a scorecard,
+//   8. the header fits on laptop widths, phone and dark layouts do not scroll sideways, nothing throws.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const SDK = fs.readFileSync(path.join(ROOT, 'assets', 'vendor', 'anthropic-sdk-1.17.0.mjs'));
-const KEY = 'sk-ant-test-0000000000000000wxyz';
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-function sse(text) {
-  const ev = (type, data) => `event: ${type}\ndata: ${JSON.stringify(Object.assign({ type }, data))}\n\n`;
-  let out = ev('message_start', { message: { id: 'msg_t', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } });
-  out += ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
-  for (let i = 0; i < text.length; i += 40) out += ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: text.slice(i, i + 40) } });
-  out += ev('content_block_stop', { index: 0 });
-  out += ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 20 } });
-  out += ev('message_stop', {});
-  return out;
-}
-
+const PYO = process.env.PYODIDE_DIR;
+const JUDGE = !!(PYO || process.env.CI);
+const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.zip': 'application/zip' };
 (async () => {
   const browser = await chromium.launch();
-  const bad = [], errors = [], calls = [];
-  let reply = () => ({ status: 200, body: sse('{}') });
+  const bad = [], errors = [], outside = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.route('https://lr.test/**', r => {
-    const p = new URL(r.request().url()).pathname;
-    if (p.endsWith('.mjs')) return r.fulfill({ body: SDK, contentType: 'text/javascript' });
-    r.fulfill({ body: html, contentType: 'text/html' });
-  });
+  await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
-  await ctx.route(/cdn\.jsdelivr\.net/, r => r.abort());
-  await ctx.route('https://api.anthropic.com/**', async r => {
-    const req = r.request();
-    if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
-    const body = JSON.parse(req.postData());
-    calls.push(body);
-    const R = reply(body);
-    r.fulfill({ status: R.status, headers: CORS, contentType: R.status === 200 ? 'text/event-stream' : 'application/json', body: R.body });
+  await ctx.route(/cdn\.jsdelivr\.net\/npm\/(?!pyodide)/, r => r.abort());
+  if (PYO) await ctx.route('https://cdn.jsdelivr.net/npm/pyodide@0.29.5/**', r => {
+    const f = path.join(PYO, new URL(r.request().url()).pathname.split('/').pop());
+    if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
+    r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' } });
   });
+  else if (!JUDGE) await ctx.route(/cdn\.jsdelivr\.net\/npm\/pyodide/, r => r.abort());
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => { const u = r.url(); if (!/^https:\/\/lr\.test\/|^data:|^blob:|fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net\/npm\/pyodide/.test(u)) outside.push(u); });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errors.push('console: ' + m.text()); });
   await page.goto('https://lr.test/#/');
   await page.waitForSelector('.modes [data-mode="interview"]');
@@ -114,42 +103,149 @@ function sse(text) {
   for (let i = 0; i < 5; i++) await page.click('#iq-next');
   await page.waitForSelector('.iq-list');
 
-  // 4. mock interview, set by the topic
-  await page.click('[data-iqt="java"]'); await page.click('[data-iqv="mock"]');
+  // 4. Check my key points, by term matching. First: every point the interviewer listens for can be matched at all
+  //    when it is said word for word (a point with no usable terms could never be credited)
+  const unmatchable = await page.evaluate(() => {
+    const C = window.LR_COACH, out = [];
+    window.LR_IQ.data.forEach(t => t.q.forEach(q => q.points.forEach(p => { if (!C.covers(p, p)) out.push(q.id + ': ' + p); })));
+    window.LR_I150.problems.forEach(p => p.mistakes.forEach(m => { if (!C.covers(m, m)) out.push(p.id + ': ' + m); }));
+    return out;
+  });
+  if (unmatchable.length) bad.push('points that can never be matched: ' + unmatchable.slice(0, 5).join(' | '));
+  /* every problem rule, asked about word for word, is the interviewer's answer */
+  const misRules = await page.evaluate(() => { const out = []; window.LR_I150.problems.forEach(p => p.rules.forEach(r => { const a = window.LR_COACH.rule('Is it true that ' + r.replace(/\.$/, '') + '?', p.rules); if (a !== r) out.push(`${p.id}: ${r} -> ${a}`); })); return out; });
+  if (misRules.length) bad.push('clarifying questions answered with the wrong rule: ' + misRules.slice(0, 3).join(' | '));
+  await page.goto('https://lr.test/#/interview/dsa/dq-cycle'); await page.waitForSelector('.iq-ask');
+  const Q = await page.evaluate(() => window.LR_IQ.data.find(t => t.key === 'dsa').q.find(q => q.id === 'dq-cycle'));
+  await page.fill('#iq-text', '');
+  await page.click('#iq-fb');
+  if (await page.locator('.iq-fbc').count()) bad.push('key points were checked with no answer written');
+  await page.fill('#iq-text', Q.points[0] + '. That is the whole idea.');
+  await page.click('#iq-fb');
+  await page.waitForSelector('.iq-fbc');
+  const fbText = await page.locator('.iq-fbc').innerText();
+  const fbs = await page.evaluate(() => window.LR_IQ.answer('dq-cycle'));
+  if (!fbs.fb || !fbs.fb.cov[0]) bad.push('the first point, written word for word, was not found');
+  if (fbs.fb && fbs.fb.cov.filter(Boolean).length === Q.points.length && Q.points.length > 2) bad.push('every point was found in an answer that states only one');
+  if (!(fbs.ticks || []).includes(0)) bad.push('a found point was not ticked');
+  if (!new RegExp(`\\d of ${Q.points.length}`).test(fbText) || !/matching/.test(fbText)) bad.push('the key-point check does not show the count or say it is term matching: ' + fbText);
+
+  // 5. mock interview, set by the topic, no key
+  await page.goto('https://lr.test/#/interview/java'); await page.waitForSelector('.iq-list');
+  await page.click('[data-iqv="mock"]');
   if (await page.evaluate(() => window.LR_COACH.state.ivSetup.kind) !== 'java') bad.push('the Java topic did not set a Java interview');
-  if (!await page.locator('#cx-start[disabled]').count() || !await page.locator('.cx-connect').count()) bad.push('without a key the interview should explain and not start');
+  if (await page.locator('#cx-start[disabled]').count() || await page.locator('.cx-connect').count()) bad.push('the interview still asks for a key or a model');
+  if (/API key|Anthropic|Claude/.test(await page.locator('#iq-mock').innerText())) bad.push('the mock interview still mentions a key or Claude');
   await page.click('[data-iqt="sd"]');
   if (await page.evaluate(() => window.LR_COACH.state.ivSetup.kind) !== 'system') bad.push('the System Design topic did not set a design interview');
   if (await page.evaluate(() => location.hash) !== '#/interview/sd/mock') bad.push('the mock interview has no address of its own');
   await page.goto('https://lr.test/#/coach/interview'); await page.waitForTimeout(800);
   if (await page.evaluate(() => document.body.dataset.mode) !== 'interview') bad.push('#/coach/interview did not land on the Interview page');
 
-  // 5. Claude's feedback on one written answer
-  await page.evaluate(k => localStorage.setItem('lr.ai.key', k), KEY);
-  await page.goto('https://lr.test/#/interview/dsa/dq-cycle'); await page.waitForSelector('.iq-ask');
-  const Q = await page.evaluate(() => window.LR_IQ.data.find(t => t.key === 'dsa').q.find(q => q.id === 'dq-cycle'));
-  await page.click('#iq-fb');
-  if (calls.length) bad.push('feedback was asked for with no answer written');
-  await page.fill('#iq-text', 'Use a fast and a slow pointer; if they meet there is a loop. It needs no extra memory.');
-  let fmt = null;
-  reply = body => { fmt = body.output_config; return { status: 200, body: sse(JSON.stringify({ verdict: 'Good, with gaps', covered: [Q.points[0], 'not a real point'], missing: [Q.points[3]], wrong: [], tip: 'Say how to find where the loop starts.' })) }; };
-  await page.click('#iq-fb');
-  await page.waitForSelector('.iq-fbc');
-  const sent = calls[calls.length - 1];
-  const enumPts = fmt && fmt.format && fmt.format.schema.properties.covered.items.enum;
-  if (!enumPts || enumPts.join() !== Q.points.join()) bad.push('the points were not sent as the enum for covered');
-  if (!sent.messages[0].content.includes('fast and a slow pointer')) bad.push('the learner answer was not sent');
-  if (!sent.system.map(b => b.text).join().includes(Q.answer)) bad.push('the reference answer was not given to Claude');
-  const fbText = await page.locator('.iq-fbc').innerText();
-  if (!fbText.includes('Good, with gaps') || !fbText.includes(Q.points[0]) || fbText.includes('not a real point')) bad.push('feedback not shown, or an invented point kept: ' + fbText);
-  if (!(await page.evaluate(() => window.LR_IQ.answer('dq-cycle').fb || null))) bad.push('the feedback was not saved with the answer');
-  reply = () => ({ status: 429, body: JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'Number of requests has exceeded your rate limit' } }) });
-  await page.fill('#iq-text', 'Use a fast and a slow pointer; when they meet, reset one to the head.');
-  await page.click('#iq-fb');
-  await page.waitForSelector('#iq-fbout .cx-err', { timeout: 20000 });
-  if (await page.locator('.iq-fbc').count()) bad.push('an API error was shown next to feedback as if it were feedback');
+  const ai = () => page.locator('.cx-m.ai').last().innerText();
+  const say = async t => { const n = await page.locator('.cx-m.ai').count(); await page.fill('#cx-text', t); await page.press('#cx-text', 'Enter'); await page.waitForFunction(n => document.querySelectorAll('.cx-m.ai').length > n, n); return ai(); };
+  const live = () => page.evaluate(() => JSON.parse(localStorage.getItem('lr.cx.live')));
 
-  // 6. layouts
+  // 6. a coding interview
+  await page.goto('https://lr.test/#/interview/dsa/mock'); await page.waitForSelector('#cx-start');
+  if (await page.evaluate(() => window.LR_COACH.state.ivSetup.kind) !== 'coding') bad.push('the DSA topic did not set up a coding interview');
+  await page.click('[data-opt="level"][data-val="Easy"]');
+  await page.click('[data-opt="topic"][data-val="arrays"]');
+  await page.click('[data-opt="mins"][data-val="20"]');
+  await page.click('#cx-start');
+  await page.waitForSelector('.cx-m.ai:has-text("in your own words")');
+  const L0 = await live();
+  const prob = await page.evaluate(id => window.LR_I150.problems.find(p => p.id === id), L0.ref);
+  if (!prob || prob.level !== 'Easy' || prob.topic !== 'arrays') bad.push('the interview problem does not match the choices: ' + L0.ref);
+  if (!(await page.locator('.cx-brief').innerText()).includes(prob.story.slice(0, 40))) bad.push('the problem is not shown in the room');
+  let r = await say('Is it true that ' + prob.rules[0].replace(/\.$/, '') + '?');
+  if (!r.includes(prob.rules[0])) bad.push('a clarifying question was not answered from the problem\'s rules: ' + r);
+  r = await say('So I am given the input described on the left and I need to return the answer for it, handling every case in the rules.');
+  if (!/approach/.test(r)) bad.push('restating the problem did not move on to the approach');
+  r = await say('A brute force with two nested loops, O(n^2) time and O(1) space.');
+  const optimal = (await page.evaluate(s => window.LR_COACH.bigO(s)[0], prob.time)) === 'o(n^2)';
+  if (!optimal && !/do better/.test(r)) bad.push('a non-optimal approach was not pushed once: ' + r);
+  if (!optimal) r = await say(`One pass, keeping what I need as I go: ${prob.time} time and ${prob.space} space.`);
+  if (!/code it|Go ahead/.test(r)) bad.push('the optimal approach did not move on to coding: ' + r);
+  r = await say('hint');
+  if (!r.includes(prob.hints[0])) bad.push('the hint is not the problem\'s first hint');
+  r = await say('done');
+  if (!/run it on all the tests/i.test(r)) bad.push('"done" was accepted with no test run: ' + r);
+  await page.fill('#cx-code', prob.py); await page.dispatchEvent('#cx-code', 'input');
+  if (JUDGE) {
+    await page.click('#cx-runall');
+    await page.waitForFunction(() => /pass/.test(document.querySelector('#cx-runout').textContent), null, { timeout: 120000 });
+    const ro = await page.locator('#cx-runout').innerText();
+    if (!new RegExp(`${prob.tests.length} of ${prob.tests.length} tests pass`).test(ro)) bad.push('the reference solution did not pass in the interview: ' + ro);
+    await page.waitForSelector('.cx-m.ai:has-text("edge cases")');
+    r = await say('An empty input, a single element, and duplicates.');
+    if (!/common slip|covers the ones/.test(r)) bad.push('edge cases did not come from the known mistakes: ' + r);
+    if (/common slip/.test(r) && !prob.mistakes.some(m => r.includes(m.slice(0, 25)))) bad.push('the edge case asked about is not one of the problem\'s mistakes');
+    if (/common slip/.test(r)) r = await say('Yes, my code handles that because it checks every index once before returning.');
+    r = await say(`${prob.time} time and ${prob.space} space.`);
+    if (!/Finish/.test(r)) bad.push('the interview did not wrap up after the complexity answer: ' + r);
+  }
+  await page.click('#cx-finish');
+  await page.waitForSelector('.cx-rep');
+  const dims = await page.locator('.cx-dim b').allInnerTexts();
+  if (dims.join('|') !== 'Problem understanding|Approach and algorithm|Code correctness|Complexity analysis|Testing and edge cases|Communication') bad.push('coding dimensions: ' + dims.join('|'));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('lr.coach.iv') || '[]'));
+  const R1 = saved[saved.length - 1];
+  if (!R1 || R1.method !== 'rules' || R1.ref !== prob.id || (R1.help || {}).hints !== 1) bad.push('the scorecard was not saved with its method and the hint count: ' + JSON.stringify(R1 && { m: R1.method, h: R1.help }));
+  if (R1 && !R1.dims.every(d => d.score >= 0 && d.score <= 4 && d.evidence)) bad.push('a score has no evidence');
+  if (R1 && R1.dims.find(d => d.name === 'Problem understanding').score < 3) bad.push('asking and restating did not count for problem understanding');
+  if (JUDGE && R1 && R1.dims.find(d => d.name === 'Code correctness').score !== 4) bad.push('passing every test did not give full marks for correctness');
+  if (R1 && R1.dims.find(d => d.name === 'Approach and algorithm').evidence.indexOf('1 hint') < 0) bad.push('the hint was not counted against the approach');
+  if (!/Assisted: 1 hint/.test(await page.locator('.cx-rep').innerText())) bad.push('the report does not show the hint');
+  const nextRefs = await page.locator('.cx-next .cx-ref').count();
+  if (R1 && nextRefs !== R1.next.length) bad.push('next steps should all open real content');
+  if (await page.evaluate(() => JSON.parse(localStorage.getItem('lr.cx.live') || 'null'))) bad.push('the live interview was not cleared');
+  if (!await page.evaluate(() => window.LR_COACH.planCounts({ kind: 'interview', date: window.LR_PLAN.pd.today() }))) bad.push('My Plan did not count the mock interview');
+
+  // 7. system design, then Python
+  await page.goto('https://lr.test/#/interview/sd/mock'); await page.waitForSelector('#cx-start');
+  await page.click('#cx-start');
+  await page.waitForSelector('.cx-m.ai:has-text("Let\'s design")');
+  const rq = await page.evaluate(() => { const L = JSON.parse(localStorage.getItem('lr.cx.live')); return window.LR_COACH.sdReq(L.ref); });
+  if (rq && rq.questions && rq.questions.length) {
+    r = await say(rq.questions[0].q);
+    if (!r.includes(rq.questions[0].a.slice(0, 30))) bad.push('a design clarifying question was not answered from the problem\'s Q&A: ' + r);
+  }
+  r = await say((rq && rq.functional || []).join('. ') + '. ' + (rq && rq.nonfunctional || []).join('. '));
+  if (!/rough numbers/.test(r)) bad.push('requirements did not move on to estimates: ' + r);
+  r = await say('About 10k requests a second at peak, 100 million items, 5 TB of data a year, reads 100 times writes.');
+  if (!/entities/.test(r)) bad.push('estimates did not move on to the data model');
+  r = await say('A users table and an items table, with POST /items and GET /items/{id}.');
+  if (!/high-level/.test(r)) bad.push('the data model did not move on to the design');
+  r = await say('Clients go through a load balancer to stateless app servers, which read through a cache in front of a sharded database.');
+  for (let i = 0; i < 4 && !/Finish/.test(r); i++) r = await say('I would use a cache with a short time to live because it cuts reads on the database, but stale data is the cost; replicas help too.');
+  if (!/Finish/.test(r)) bad.push('the design interview did not reach the wrap-up');
+  await page.click('#cx-finish'); await page.waitForSelector('.cx-rep');
+  const sdDims = await page.locator('.cx-dim').count();
+  const R2 = await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('lr.coach.iv')); return a[a.length - 1]; });
+  if (R2.kind !== 'system' || sdDims !== R2.dims.length || !R2.dims.find(d => d.name === 'Estimates and constraints' && d.score >= 3)) bad.push('the design scorecard is missing, or four numbers with units did not score: ' + JSON.stringify(R2.dims.map(d => d.name + ':' + d.score)));
+
+  await page.goto('https://lr.test/#/interview/py/mock'); await page.waitForSelector('#cx-start');
+  await page.click('[data-opt="mins"][data-val="20"]');
+  await page.click('#cx-start');
+  await page.waitForSelector('.cx-m.ai:has-text("Question 1 of")');
+  const PL = await live();
+  if (PL.kind !== 'python' || PL.qs.length !== 3) bad.push('a 20 minute Python interview should ask 3 questions: ' + PL.qs.length);
+  const IQ = await page.evaluate(ids => ids.map(id => window.LR_IQ.data.find(t => t.key === 'py').q.find(q => q.id === id)), PL.qs);
+  r = await say(IQ[0].points.join('. ') + '.');
+  if (!/Question 2 of/.test(r)) bad.push('a full answer still got a follow-up: ' + r);
+  r = await say('I am not sure.');
+  if (IQ[1].follow && !r.includes(IQ[1].follow.slice(0, 30))) bad.push('a weak answer did not get the question\'s own follow-up: ' + r);
+  if (IQ[1].follow) r = await say('Still not sure.');
+  r = await say(IQ[2].answer);
+  if (!/Finish/.test(r) && !/follow|\?/.test(r)) bad.push('the last question did not wrap up');
+  if (!/Finish/.test(r)) r = await say('That is all I know.');
+  await page.click('#cx-finish'); await page.waitForSelector('.cx-rep');
+  const R3 = await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('lr.coach.iv')); return a[a.length - 1]; });
+  if (R3.kind !== 'python' || !R3.strengths.some(x => x.includes(IQ[0].q.slice(0, 20)))) bad.push('a fully covered question is not listed as a strength');
+  if (!R3.improve.some(x => x.includes(IQ[1].q.slice(0, 20)))) bad.push('a missed question is not listed to work on');
+
+  // 8. layouts
   for (const w of [1024, 1180, 1280, 1366, 1440]) {
     await page.setViewportSize({ width: w, height: 800 });
     for (const h of ['#/learn/py', '#/interview/py']) {
@@ -170,9 +266,10 @@ function sse(text) {
     }
   }
 
+  if (outside.length) bad.push('requests left the page: ' + [...new Set(outside)].slice(0, 3).join(', '));
   errors.forEach(e => bad.push('page error: ' + e));
   await browser.close();
   if (bad.length) { console.log(bad.map(b => 'FAIL ' + b).join('\n')); process.exit(1); }
   const n = data.reduce((s, t) => s + t.ids.length, 0);
-  console.log(`interview: ${n} questions in ${data.length} topics, ${calls.length} API calls checked; all checks pass`);
+  console.log(`interview: ${n} questions in ${data.length} topics, coding, design and Python interviews scored by rules${JUDGE ? ' with real Pyodide runs' : ' (set PYODIDE_DIR, or run in CI, to also judge code)'}; no request left the page; all checks pass`);
 })();
