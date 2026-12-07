@@ -16,6 +16,8 @@ jobs:
       - run: pip install pytest
       - name: index.html matches the sources
         run: python build.py --check
+      - name: third-party licences are listed, allowed and credited
+        run: python tools/licenses.py --check
       - name: lesson files are well formed
         run: python -m pytest -q
 

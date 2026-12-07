@@ -1,0 +1,56 @@
+DRAFT - awaiting confirmation of ownership and review by a qualified lawyer. Not final legal terms.
+Items in [square brackets] are blanks for the owner to fill in; nothing in them has been decided.
+
+Learners Room - Proprietary Licence
+
+Copyright (c) 2026 [OWNER: the individual or registered business that owns Learners Room - to be confirmed].
+All rights reserved.
+
+1. What this covers
+
+"Learners Room Materials" means the original software, source code, lesson and course content, problem
+statements, explanations, hints, solutions, tests, simulations, animations, diagrams, illustrations, page designs,
+text and other material created for Learners Room, in this repository and on the Learners Room website
+(https://learners-room.com), except the third-party materials described in section 4.
+
+2. No licence is granted
+
+The Learners Room Materials are proprietary. Being able to see them - in this repository, in the website's files
+or in a browser - does not give anyone a licence to use them. Except as allowed by the Learners Room Terms of
+Use for learners using the website, or by a separate written agreement with the owner, no one may copy,
+modify, publish, distribute, sublicense, sell, host, mirror, scrape, or create derivative works from any Learners
+Room Materials, in whole or in part.
+
+Nothing in this licence limits anything the law allows without permission (for example fair use or fair dealing
+where it applies).
+
+3. Contributions
+
+Anyone who contributes to this repository agrees that their contribution may be used by the owner as part of
+Learners Room under these terms. [Whether contributors assign copyright or grant a licence, and whether a
+contributor agreement is needed, is to be decided with a lawyer.]
+
+4. Third-party materials keep their own licences
+
+Learners Room uses open-source software, fonts and other materials that belong to their own authors. They are
+listed in THIRD_PARTY_NOTICES.md, in third_party/inventory.toml and on the site's Open-source credits page
+(#/credits), with their licence texts in assets/licenses/ and assets/vendor/. Those materials are licensed under
+their own terms (for example Apache-2.0, MIT, MPL-2.0 and the SIL Open Font License). This licence does not
+apply to them and does not change, replace or restrict the rights their licences give anyone.
+
+Company names, product names and trademarks mentioned in Learners Room belong to their respective owners.
+Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by
+those companies. Books listed as recommended reading belong to their authors and publishers, who are not
+affiliated with Learners Room.
+
+5. No warranty
+
+THE LEARNERS ROOM MATERIALS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE OWNER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM OR IN CONNECTION WITH
+THE LEARNERS ROOM MATERIALS.
+
+6. Contact
+
+Permission requests and copyright questions: [CONTACT EMAIL - to be provided by the owner].
+Governing law: [JURISDICTION - to be decided with a lawyer].
