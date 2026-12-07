@@ -10,7 +10,7 @@
 //   8. the design rule from the unslop pass holds: no uppercase, tracked labels in the stylesheet,
 //   9. every simulation's "Random" button makes an input the simulation accepts (the ring buffer's could store more
 //      values than its slots, so a later "-" found nothing and the run was refused),
-//   5. no page scrolls sideways on laptops (1024, 1280, 1512 wide), a tablet (820 wide) or a phone (390 wide), every section tab is on screen, including the 16 DSA lessons and the
+//   5. no page scrolls sideways on laptops (1024, 1200, 1280, 1512 wide), a tablet (820 wide) or a phone (390 wide), every section tab is on screen, including the 16 DSA lessons and the
 //      tablet header that used to cut off Sign up.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -114,7 +114,7 @@ async function context(browser, viewport) {
     ...['string-match', 'fast-slow', 'cycle-detect', 'k-way-merge', 'topo-sort', 'kruskal', 'frac-knapsack', 'word-search', 'decision-tree', 'climb-stairs',
       'house-robber', 'lcs', 'edit-distance', 'grid-dp', 'state-machine', 'bitmask', 'bit-and', 'bit-or'].map(id => '#/dsa/learn/' + id)];
   let checked = 0;
-  for (const [name, vp] of [['laptop 1512', { width: 1512, height: 900 }], ['laptop 1280', { width: 1280, height: 800 }], ['small laptop', { width: 1024, height: 768 }], ['tablet', { width: 820, height: 1180 }], ['phone', { width: 390, height: 844 }]]) {
+  for (const [name, vp] of [['laptop 1512', { width: 1512, height: 900 }], ['laptop 1280', { width: 1280, height: 800 }], ['laptop 1200', { width: 1200, height: 800 }], ['small laptop', { width: 1024, height: 768 }], ['tablet', { width: 820, height: 1180 }], ['phone', { width: 390, height: 844 }]]) {
     const c = await context(browser, vp), p = await c.newPage();
     p.on('pageerror', e => errors.push(`${name}: ${e.message}`));
     await p.goto('https://lr.test/#/'); await p.waitForTimeout(600);
