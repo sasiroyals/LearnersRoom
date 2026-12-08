@@ -5,7 +5,9 @@
 //   4. every dataset and every model button retrains; a model's settings appear for that model only; Reset restores its defaults,
 //   5. New sample draws new points; a finished run joins "Your runs" and clicking it restores its settings,
 //   6. the lesson index tab still works, the site search finds the Playground,
-//   7. phone: no sideways scroll; no page errors.
+//   7. Exercises: the list shows every challenge; one opens at #/learnml/practice/<id> with its goal and locked settings; the starting
+//      setup fails; applying the solution passes on this sample and on the second one, and the solved mark is stored,
+//   8. phone: no sideways scroll; no page errors.
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
@@ -32,7 +34,7 @@ const settle = async page => { for (let i = 0; i < 80; i++) { const s = await st
   // 1
   await page.goto('http://lr.test/#/learnml');
   await page.waitForSelector('#learnml .ds-tabs [data-tab="play"]');
-  ok(await page.$$eval('#learnml .ds-tabs [data-tab]', b => b.map(x => x.dataset.tab).join()) === 'learn,play', 'the page has Learn and Playground tabs');
+  ok(await page.$$eval('#learnml .ds-tabs [data-tab]', b => b.map(x => x.dataset.tab).join()) === 'learn,play,practice', 'the page has Learn, Playground and Exercises tabs');
   await page.click('#learnml [data-tab="play"]');
   await page.waitForSelector('#learnml .ml-play .mlpl-canvas .ml-svg');
   ok(page.url().endsWith('#/learnml/play'), 'the Playground tab opens #/learnml/play');
@@ -90,6 +92,31 @@ const settle = async page => { for (let i = 0; i < 80; i++) { const s = await st
   ok((await page.textContent('body')).includes('train any model on any dataset'), 'the site search finds the ML Playground');
   await page.keyboard.press('Escape');
   // 7
+  await page.click('#learnml [data-tab="practice"]');
+  await page.waitForSelector('#learnml .mlch-list .mlch-card');
+  const nCh = await page.evaluate(() => LR_ML_PRACTICE.list.length);
+  ok(page.url().endsWith('#/learnml/practice'), 'the Exercises tab opens #/learnml/practice');
+  ok(await page.$$eval('.mlch-card', c => c.length) === nCh && nCh >= 25, `the list shows all ${nCh} exercises`);
+  await page.click('.mlch-card[data-ch="circles-logistic"]');
+  await page.waitForSelector('#mlch-play .mlpl-goal .mlch-gl');
+  ok(page.url().endsWith('#/learnml/practice/circles-logistic'), 'an exercise has its own address');
+  const lockedOk = await page.$$eval('#mlch-play [data-c="model"]', b => b.filter(x => x.dataset.v !== 'logistic').every(x => x.disabled));
+  ok(lockedOk, 'the model buttons other than logistic regression are locked');
+  ok(await page.$('#mlch-play [data-new]') === null, 'New sample is hidden in an exercise');
+  let cs = await settle(page);
+  ok(cs.model === 'logistic' && cs.set === 'circles' && cs.s.feat === 'raw', 'it opens on the starting setup');
+  ok((await page.$$eval('.mlch-gl li', l => l.map(x => x.className).join())) === 'no', 'the starting setup misses the goal');
+  const sol = await page.evaluate(() => LR_ML_PRACTICE.list.find(c => c.id === 'circles-logistic').solution);
+  for (const [k, v] of Object.entries(sol)) await page.click(`#mlch-play [data-c="s.${k}"][data-v="${v}"]`);
+  cs = await settle(page);
+  ok(cs.s.feat === 'poly' && cs.te >= 0.95, `the solution reaches ${pct(cs.te)} on new points`);
+  await page.waitForSelector('.mlch-win', { timeout: 15000 }).catch(() => {});
+  ok(await page.$('.mlch-win') !== null, 'it is then judged on the second sample and marked Solved');
+  ok(await page.evaluate(() => LR_ML_PRACTICE.done('circles-logistic')), 'the solved mark is stored');
+  await page.click('.mlch-back');
+  await page.waitForSelector('.mlch-card[data-ch="circles-logistic"].done');
+  ok(true, 'the list shows the exercise as solved');
+  // 8
   const phone = await site(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
   await phone.page.goto('http://lr.test/#/learnml/play');
   await phone.page.waitForSelector('.ml-play .mlpl-canvas .ml-svg');

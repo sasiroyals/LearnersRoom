@@ -98,8 +98,19 @@ function mlplVerdict(tr, te){
   return {kind:'good', tone:'ok', text:`A good fit: ${mlPctS(tr, 0)} on the training points and ${mlPctS(te, 0)} on new ones.`};
 }
 
+/* ---------- challenges: goals on the finished run, checked on the sample shown and on a second sample ---------- */
+const MLPL_SAMPLE2 = 101;
+const mlplMetrics = cp => ({te:cp.te.acc, tr:cp.tr.acc, gap:Math.round((cp.tr.acc - cp.te.acc)*1000)/10});
+const mlplMeets = (m, g)=> g.map(([k, op, v])=> op==='>=' ? m[k] >= v - 1e-9 : m[k] <= v + 1e-9);
+const mlplGoalText = ([k, op, v])=> k==='gap' ? `gap ${op==='>=' ? 'at least' : 'at most'} ${v} points` : `${k==='te' ? 'new points' : 'training points'} ${op==='>=' ? 'at least' : 'at most'} ${mlPctS(v, 0)}`;
+/* the settings a challenge starts from: the model's defaults, then the challenge's start */
+function mlplChStart(ch){ const model = (ch.start && ch.start.model) || ch.model || ch.models[0], s = mlplDefaults(model);
+  Object.entries(ch.start || {}).forEach(([k, v])=>{ if(k!=='model' && k in s) s[k] = String(v); }); return {model, s, n:String(ch.data.n)}; }
+/* the second sample, trained to the end in small slices so the page stays responsive; done(metrics) */
+function mlplSecond(cfg, done){ const r = mlplRun({...cfg, seed:MLPL_SAMPLE2}), step = ()=>{ if(r.done) return done(mlplMetrics(r.cps[r.cps.length - 1])); r.advance(); setTimeout(step, 0); }; step(); return r; }
+
 /* ---------- the page ---------- */
-const mlpl = { set:'moons', noise:'mid', n:'150', seed:1, model:'nn', s:{}, run:null, k:0, timer:0, playing:false, hist:[], bar:null, host:null };
+const mlpl = { ch:null, chState:null, set:'moons', noise:'mid', n:'150', seed:1, model:'nn', s:{}, run:null, k:0, timer:0, playing:false, hist:[], bar:null, host:null };
 Object.keys(MLPL_MODELS).forEach(m=> mlpl.s[m] = mlplDefaults(m));
 function mlPlayStop(){ clearTimeout(mlpl.timer); mlpl.playing = false; }
 function mlplCfg(){ return {set:mlpl.set, noise:mlpl.noise, n:+mlpl.n, seed:mlpl.seed, model:mlpl.model, s:{...mlpl.s[mlpl.model]}}; }
@@ -113,7 +124,7 @@ function mlPlayRender(host){
       <div class="ds-say"><div aria-live="polite"><p class="ds-what ml-what mlpl-what"></p><p class="ds-why ml-why mlpl-why" hidden></p></div></div>
       <div class="ds-ctl"></div>
     </section>
-    <aside class="ds-side ml-side" aria-label="The scores">
+    <aside class="ds-side ml-side" aria-label="The scores">${mlpl.ch ? '<section class="al-panel mlpl-goal" aria-live="polite"></section>' : ''}
       <section class="al-panel"><div class="al-ph"><span>The calculation</span></div><div class="ml-calc mlpl-calc" tabindex="0" aria-label="How the scores are worked out"></div></section>
       <section class="al-panel"><div class="al-ph"><span>Scores</span></div><dl class="ds-ctr nq-met ml-met mlpl-met"></dl></section>
       <section class="al-panel"><div class="al-ph"><span>Your runs</span></div><div class="mlpl-hist"></div></section>
@@ -123,18 +134,26 @@ function mlPlayRender(host){
     name:k=>{ const r = mlpl.run; return r && r.cps[k - 1] ? r.cps[k - 1].label : r && r.axis ? `${r.axis}: not trained yet` : ''; }, id:'mlpl'});
   mlplControls(); mlplHist(); mlplNew();
 }
-function mlplSeg(k, label, opts, v){ return `<div class="nq-c"><span class="nq-cl">${esc(label)}</span><div class="seg nq-seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([x, t])=> `<button type="button" role="radio" data-c="${k}" data-v="${esc(x)}" aria-checked="${String(v)===String(x)}">${esc(t)}</button>`).join('')}</div></div>`; }
+/* in a challenge some inputs are locked: the data always, the model unless several are allowed, and the listed settings */
+function mlplLocked(k, x){ const ch = mlpl.ch; if(!ch) return false;
+  if(k==='set' || k==='noise') return true;
+  if(k==='n') return !ch.free_n;
+  if(k==='model') return ch.models ? !ch.models.includes(x) : true;
+  return (ch.fixed || []).includes(k.slice(2)); }
+function mlplSeg(k, label, opts, v){ const all = opts.every(([x])=> mlplLocked(k, x));
+  return `<div class="nq-c${all ? ' mlpl-lock' : ''}"><span class="nq-cl">${esc(label)}${all ? ' <span class="mlpl-lk">fixed</span>' : ''}</span><div class="seg nq-seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([x, t])=>{ const lk = mlplLocked(k, x);
+    return `<button type="button" role="radio" data-c="${k}" data-v="${esc(x)}" aria-checked="${String(v)===String(x)}"${lk ? ' disabled' : ''}>${esc(t)}</button>`; }).join('')}</div></div>`; }
 function mlplControls(){
   const box = mlpl.host.querySelector('.mlpl-ctls'), M = MLPL_MODELS[mlpl.model];
   box.innerHTML = `<div class="mlpl-row">${mlplSeg('set', 'Data', Object.entries(MLPL_SETS).map(([k, d])=> [k, d.name]), mlpl.set)}${mlplSeg('noise', 'Noise', [['low', 'Low'], ['mid', 'Medium'], ['high', 'High']], mlpl.noise)}${mlplSeg('n', 'Training points', [['40', '40'], ['150', '150'], ['300', '300']], mlpl.n)}
-      <div class="nq-c"><span class="nq-cl">Sample</span><button type="button" class="btn sm" data-new>New sample <span class="tnum">#${mlpl.seed}</span></button></div></div>
+      ${mlpl.ch ? '' : `<div class="nq-c"><span class="nq-cl">Sample</span><button type="button" class="btn sm" data-new>New sample <span class="tnum">#${mlpl.seed}</span></button></div>`}</div>
     <div class="mlpl-row">${mlplSeg('model', 'Model', Object.entries(MLPL_MODELS).map(([k, d])=> [k, d.name.replace(' (RBF)', '')]), mlpl.model)}</div>
-    <div class="mlpl-row">${M.ctl.map(c=> mlplSeg('s.' + c.k, c.label, c.opts, mlpl.s[mlpl.model][c.k])).join('')}<div class="nq-c"><span class="nq-cl">&nbsp;</span><button type="button" class="btn sm nq-reset" data-reset>Reset the settings</button></div></div>`;
+    <div class="mlpl-row">${M.ctl.map(c=> mlplSeg('s.' + c.k, c.label, c.opts, mlpl.s[mlpl.model][c.k])).join('')}<div class="nq-c"><span class="nq-cl">&nbsp;</span><button type="button" class="btn sm nq-reset" data-reset>${mlpl.ch ? 'Back to the starting setup' : 'Reset the settings'}</button></div></div>`;
   box.querySelectorAll('button[data-c]').forEach(b=> b.onclick = ()=>{ const c = b.dataset.c, v = b.dataset.v;
     if(c.startsWith('s.')) mlpl.s[mlpl.model][c.slice(2)] = v; else mlpl[c] = v;
     mlplControls(); mlplNew(); });
-  box.querySelector('[data-new]').onclick = ()=>{ mlpl.seed++; mlplControls(); mlplNew(); };
-  box.querySelector('[data-reset]').onclick = ()=>{ mlpl.s[mlpl.model] = mlplDefaults(mlpl.model); mlplControls(); mlplNew(); };
+  const nb = box.querySelector('[data-new]'); if(nb) nb.onclick = ()=>{ mlpl.seed++; mlplControls(); mlplNew(); };
+  box.querySelector('[data-reset]').onclick = ()=>{ if(mlpl.ch){ const st = mlplChStart(mlpl.ch); mlpl.model = st.model; mlpl.n = st.n; mlpl.s[st.model] = st.s; } else mlpl.s[mlpl.model] = mlplDefaults(mlpl.model); mlplControls(); mlplNew(); };
 }
 /* new settings: build the run, show the untrained (or only) checkpoint, then train live */
 function mlplNew(){
@@ -188,6 +207,7 @@ function mlplSide(r, cp){
   M.innerHTML = [['Training points', mlPctS(cp.tr.acc, 0)], ['New points', mlPctS(cp.te.acc, 0), V.tone], ['Gap', `${mlNum((cp.tr.acc - cp.te.acc)*100, 1)} points`, V.kind==='over' ? 'bad' : '']]
     .map(([k, v, t])=> `<div class="${t ? 't-' + t : ''}"><dt>${esc(k)}</dt><dd class="tnum">${esc(v)}</dd></div>`).join('');
   if(typeof dbBump==='function') dbBump(M);
+  if(mlpl.ch && typeof mlChGoal==='function') mlChGoal(r, cp);
 }
 function mlplDraw(r, k){
   const cp = r.cps[k], b = MLPL_SETS[r.cfg.set].box, P = mlPlot({W:440, H:420, x:[b[0], b[1]], y:[b[2], b[3]], clip:true, pad:[14, 14, 30, 36]});
@@ -209,6 +229,7 @@ function mlplDraw(r, k){
 /* every finished run goes into the table, newest first, so settings can be compared */
 function mlplRecord(){
   const r = mlpl.run; if(!r || r.recorded) return; r.recorded = true;
+  if(mlpl.ch && typeof mlChJudge==='function') mlChJudge(r);
   const cp = r.cps[r.cps.length - 1], M = MLPL_MODELS[r.cfg.model];
   const set = M.ctl.map(c=> `${c.label.replace(/ \(.*\)/, '')} ${c.opts.find(o=> o[0]===String(r.cfg.s[c.k]))[1]}`).join(', ');
   mlpl.hist.unshift({cfg:JSON.parse(JSON.stringify(r.cfg)), data:`${MLPL_SETS[r.cfg.set].name}, ${r.cfg.noise==='mid' ? 'medium' : r.cfg.noise} noise, ${r.cfg.n} points, #${r.cfg.seed}`, model:M.name, set, tr:cp.tr.acc, te:cp.te.acc});
@@ -223,4 +244,4 @@ function mlplHist(){
   box.querySelectorAll('[data-run]').forEach(b=> b.onclick = ()=>{ const h = mlpl.hist[+b.dataset.run].cfg; Object.assign(mlpl, {set:h.set, noise:h.noise, n:String(h.n), seed:h.seed, model:h.model}); mlpl.s[h.model] = {...h.s}; mlplControls(); mlplNew(); });
   box.querySelector('[data-clear]').onclick = ()=>{ mlpl.hist = []; mlplHist(); };
 }
-window.LR_ML_PLAY = { state:mlpl, run:mlplRun, data:mlplData, verdict:mlplVerdict, models:MLPL_MODELS, sets:MLPL_SETS };
+window.LR_ML_PLAY = { state:mlpl, run:mlplRun, data:mlplData, verdict:mlplVerdict, models:MLPL_MODELS, sets:MLPL_SETS, metrics:mlplMetrics, meets:mlplMeets, start:mlplChStart };

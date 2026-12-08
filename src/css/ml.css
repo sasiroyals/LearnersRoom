@@ -297,3 +297,35 @@ path.ml-fit{fill:none}
 .mlpl-rm{font-weight:650;font-size:13px;color:var(--ink)}
 .mlpl-rn{color:var(--ink-2)}.mlpl-rn b.best{color:var(--good)}
 .mlpl-hist>.btn{justify-self:start}
+
+/* ML exercises */
+.mlch-intro{max-width:760px;color:var(--ink-2);line-height:1.55;margin:0 0 18px}
+.mlch-lv h2{font-size:17px;margin:22px 0 10px;display:flex;gap:10px;align-items:baseline}
+.mlch-lv h2 .tnum{font-size:13px;color:var(--muted);font-weight:600}
+.mlch-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.mlch-card{all:unset;box-sizing:border-box;display:grid;gap:8px;width:100%;height:100%;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer;transition:border-color .2s,transform .2s}
+.mlch-card:hover{border-color:var(--line-2);transform:translateY(-1px)}
+.mlch-card:focus-visible{outline:2px solid var(--ref);outline-offset:2px}
+.mlch-card.done{border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
+.mlch-t{display:flex;gap:8px;align-items:center;font-weight:650;color:var(--ink);font-size:15px}
+.mlch-m{font-size:12.5px;color:var(--muted)}
+.mlch-goals{display:flex;flex-wrap:wrap;gap:6px}
+.mlch-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--ref) 10%,transparent);color:var(--ink-2);font-weight:600}
+.mlch-chip.soft{background:var(--raised);color:var(--muted)}
+.mlch-head{display:grid;gap:10px;margin:0 0 16px;max-width:860px}
+.mlch-head h2{margin:0;font-size:22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mlch-lvl{font-size:12px;font-weight:650;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.mlch-solved{font-size:12px;font-weight:650;color:var(--good);border:1px solid color-mix(in srgb,var(--good) 45%,transparent);border-radius:999px;padding:2px 9px}
+.mlch-story{margin:0;color:var(--ink-2);line-height:1.55}
+.mlch-back{justify-self:start}
+.mlch-tools{display:flex;flex-wrap:wrap;gap:8px}
+.mlch-hints{margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:4px}
+.mlpl-goal .mlch-gl{list-style:none;margin:0;padding:10px 14px 4px;display:grid;gap:6px}
+.mlch-gl li{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-2)}
+.mlch-gl li.ok b{color:var(--good)}.mlch-gl li.no b{color:var(--bad)}
+.mlch-s2{margin:6px 14px 12px;font-size:13px;color:var(--muted);line-height:1.5}
+.mlch-s2.ok{color:var(--good)}.mlch-s2.bad{color:var(--bad)}
+.mlch-win{margin:0 14px 14px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--good) 12%,transparent);color:var(--ink);font-size:13.5px;line-height:1.5}
+.mlpl-lk{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px}
+.ml-play .nq-seg button:disabled{opacity:.42;cursor:not-allowed}
+.ml-play .nq-seg button[aria-checked="true"]:disabled{opacity:.8}

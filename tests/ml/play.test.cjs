@@ -3,7 +3,9 @@
      2. every option of every model setting runs,
      3. the same settings replay exactly the same run (all randomness is seeded), and a new sample changes the data,
      4. the scores shown are recomputed here from the raw predictions and the labels,
-     5. each model's answers match the engine function it wraps, called directly.
+     5. each model's answers match the engine function it wraps, called directly,
+     6. every exercise (content/ml/challenges.toml) names real settings, its starting setup misses the goal, and its
+        solution meets every goal on the sample shown and on the second sample the judge also uses.
    Run: node tests/ml/play.test.cjs */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const JS = path.join(__dirname, '..', '..', 'src', 'js');
@@ -11,8 +13,8 @@ const files = fs.readdirSync(JS).filter(f => /^52-ml-[0-8]/.test(f) || f === '52
 const ctx = { console, esc: s => String(s), dsReduce: () => true, window: {} };
 vm.createContext(ctx);
 vm.runInContext(files.map(f => fs.readFileSync(path.join(JS, f), 'utf8')).join('\n') +
-  '\nthis.P = {run:mlplRun, data:mlplData, verdict:mlplVerdict, defaults:mlplDefaults, MODELS:MLPL_MODELS, SETS:MLPL_SETS, ML};', ctx);
-const { run, data, verdict, defaults, MODELS, SETS, ML } = ctx.P;
+  '\nthis.P = {run:mlplRun, data:mlplData, verdict:mlplVerdict, defaults:mlplDefaults, MODELS:MLPL_MODELS, SETS:MLPL_SETS, ML, metrics:mlplMetrics, meets:mlplMeets, chStart:mlplChStart, S2:MLPL_SAMPLE2};', ctx);
+const { run, data, verdict, defaults, MODELS, SETS, ML, metrics, meets, chStart, S2 } = ctx.P;
 let checks = 0, fails = 0;
 const ok = (good, what) => { checks++; if (!good) { fails++; console.log('FAIL ' + what); } };
 const full = cfg => { const r = run(cfg); while (!r.done) r.advance(); return r; };
@@ -62,6 +64,34 @@ for (const set of Object.keys(SETS)) {
 { const r = full(cfg('moons', 'nn', { epochs: '50' })), last = r.cps[r.cps.length - 1], net = r.net();
   ok(last.pte.every((p, i) => Math.abs(p - ML.mlpPredict(net, [r.T.X[i]])[0][0]) < 1e-12), 'network answers = ML.mlpPredict of the trained network');
   ok(r.cps.map(c => c.at).join() === [0, 4, 8, 13, 17, 21, 25, 29, 33, 38, 42, 46, 50].join(), 'network checkpoints spread over the epochs'); }
+/* 6: the exercises */
+{
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8'), m = html.match(/const ML_DATA = (\{.*?\});\n/s);
+  const CH = m ? JSON.parse(m[1]).challenges || [] : [];
+  ok(CH.length >= 25, `at least 25 exercises (${CH.length})`);
+  const lv = l => CH.filter(c => c.level === l).length;
+  ok(lv('Easy') >= 5 && lv('Medium') >= 5 && lv('Hard') >= 5, `every level has exercises (${lv('Easy')}/${lv('Medium')}/${lv('Hard')})`);
+  const valid = (model, k, v) => MODELS[model].ctl.some(c => c.k === k && c.opts.some(o => o[0] === String(v)));
+  for (const c of CH) {
+    const models = c.models || [c.model];
+    ok(SETS[c.data.set] && ['low', 'mid', 'high'].includes(c.data.noise) && ['40', '150', '300'].includes(String(c.data.n)), `${c.id}: the data exists`);
+    ok(models.every(x => MODELS[x]) && (!c.start || !c.start.model || models.includes(c.start.model)), `${c.id}: the models exist`);
+    ok(c.goal.length && c.goal.every(([k, op, v]) => ['te', 'tr', 'gap'].includes(k) && ['>=', '<='].includes(op) && typeof v === 'number'), `${c.id}: the goals are well formed`);
+    ok(c.hint.length >= 1 && c.why.length > 20 && c.story.length > 20, `${c.id}: story, hints and explanation are written`);
+    const st = chStart(c);
+    ok(Object.entries(c.start || {}).every(([k, v]) => k === 'model' || valid(st.model, k, v)) && (c.fixed || []).every(k => k in defaults(st.model)), `${c.id}: the starting settings exist`);
+    const r0 = full({ set: c.data.set, noise: c.data.noise, n: +st.n, seed: 1, model: st.model, s: st.s });
+    ok(!meets(metrics(r0.cps[r0.cps.length - 1]), c.goal).every(Boolean), `${c.id}: the starting setup misses the goal`);
+    const sol = c.solution, model = sol.model || st.model, s = { ...(model === st.model ? st.s : defaults(model)) };
+    Object.entries(sol).forEach(([k, v]) => { if (k !== 'model' && k !== 'n') s[k] = String(v); });
+    ok(models.includes(model) && Object.entries(sol).every(([k, v]) => k === 'model' || k === 'n' || valid(model, k, v)), `${c.id}: the solution uses allowed settings`);
+    ok((c.fixed || []).every(k => s[k] === st.s[k]) && (!sol.n || c.free_n), `${c.id}: the solution leaves the fixed settings alone`);
+    for (const seed of [1, S2]) {
+      const r = full({ set: c.data.set, noise: c.data.noise, n: +(sol.n || st.n), seed, model, s });
+      ok(meets(metrics(r.cps[r.cps.length - 1]), c.goal).every(Boolean), `${c.id}: the solution meets the goal on sample #${seed}`);
+    }
+  }
+}
 /* verdict rules */
 ok(verdict(.7, .68).kind === 'under' && verdict(1, .85).kind === 'over' && verdict(.96, .94).kind === 'good' && verdict(.9, .83).kind === 'good' && verdict(.9, .82).kind === 'over', 'verdict thresholds');
 console.log(`${checks} checks, ${fails} failed`);

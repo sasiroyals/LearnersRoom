@@ -424,7 +424,15 @@ def load_ml() -> dict:
     if missing:
         raise SystemExit(f"content/ml/curriculum.toml lists lessons that have no lesson file: {missing}")
     tracks = [{"id": t["id"], "title": t["title"], "blurb": t["blurb"], "lessons": list(t["lessons"])} for t in cur["track"]]
-    return {"tracks": tracks, "lessons": [lessons[x] for x in order]}
+    ch_path = folder / "challenges.toml"
+    challenges = load_toml(ch_path)["challenge"] if ch_path.exists() else []
+    ids = [c["id"] for c in challenges]
+    if len(ids) != len(set(ids)):
+        raise SystemExit("content/ml/challenges.toml: duplicate challenge id")
+    bad = [c["id"] for c in challenges if c["lesson"] not in lessons]
+    if bad:
+        raise SystemExit(f"content/ml/challenges.toml: challenges point at missing lessons: {bad}")
+    return {"tracks": tracks, "lessons": [lessons[x] for x in order], "challenges": challenges}
 
 
 def ml_js() -> str:

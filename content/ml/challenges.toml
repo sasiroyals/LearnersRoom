@@ -1,0 +1,366 @@
+# ML Playground challenges. Each opens the Playground with some settings locked and a starting setup that misses the
+# goal. A challenge is solved when the finished run meets every goal on the sample shown AND on a second sample of the
+# same data (seed 101), so a lucky draw cannot pass it. tests/ml/play.test.cjs checks that every starting setup fails,
+# that `solution` passes on both samples, and that every value named here exists in the Playground.
+#
+# Fields: id, title, level (Easy|Medium|Hard), story, data {set, noise, n}, model (or models = list of allowed models),
+# start {setting = value}, fixed = settings that cannot be changed, free_n = the learner may change the training points,
+# goal = [[metric, op, value]] with metric te (new points), tr (training points) or gap (points), op ">=" or "<=",
+# hint (list), why (shown once solved), lesson (the lesson to review), solution {model?, n?, setting = value}.
+
+[[challenge]]
+id = "circles-logistic"
+title = "Bend a straight line into a circle"
+level = "Easy"
+story = "Logistic regression can only draw a straight line, and these classes sit in two rings. Get at least 95% on new points without changing the model."
+data = { set = "circles", noise = "mid", n = "150" }
+model = "logistic"
+start = { feat = "raw" }
+goal = [["te", ">=", 0.95]]
+hint = ["The model is fine; its inputs are the problem.", "With x₁², x₂² as inputs, a circle is a straight line in the new space."]
+why = "Adding squares turns the straight line in the bigger feature space into an ellipse in the plane. That is feature engineering: make the problem linear, then use a linear model."
+lesson = "feature-engineering"
+solution = { feat = "poly", lr = "0.5", steps = "300" }
+
+[[challenge]]
+id = "xor-logistic"
+title = "Teach a line XOR"
+level = "Easy"
+story = "XOR puts one class in opposite corners. A straight line cannot separate them. Reach 95% on new points with logistic regression."
+data = { set = "xor", noise = "mid", n = "150" }
+model = "logistic"
+start = { feat = "raw" }
+goal = [["te", ">=", 0.95]]
+hint = ["Which extra input is positive in two opposite corners and negative in the other two?", "x₁ × x₂ is exactly that."]
+why = "The product x₁x₂ is positive in one pair of corners and negative in the other, so one weight on it separates XOR."
+lesson = "feature-engineering"
+solution = { feat = "poly", lr = "0.1", steps = "300" }
+
+[[challenge]]
+id = "logistic-steps"
+title = "Finish the descent"
+level = "Easy"
+story = "The features are right but training stops too early. Reach 98% on new points by changing only the learning rate and the number of steps."
+data = { set = "circles", noise = "mid", n = "150" }
+model = "logistic"
+start = { feat = "poly", lr = "0.1", steps = "50" }
+fixed = ["feat"]
+goal = [["te", ">=", 0.98]]
+hint = ["Watch the accuracy chart: is it still rising at the last step?", "More steps, or bigger steps."]
+why = "Gradient descent was still on its way down. More steps or a larger learning rate let it reach the bottom of the loss."
+lesson = "gradient-descent"
+solution = { lr = "0.5", steps = "300" }
+
+[[challenge]]
+id = "knn-fix-overfit"
+title = "One neighbour is too few"
+level = "Easy"
+story = "With k = 1 every noisy point gets its own island. Reach 85% on new points."
+data = { set = "moons", noise = "high", n = "150" }
+model = "knn"
+start = { k = "1" }
+goal = [["te", ">=", 0.85]]
+hint = ["Let more neighbours vote.", "A vote of 5 or 15 outvotes a single noisy point."]
+why = "A bigger k averages away noise: one mislabelled point can no longer win its neighbourhood."
+lesson = "k-nearest-neighbours"
+solution = { k = "5" }
+
+[[challenge]]
+id = "knn-blobs"
+title = "Smooth out heavy noise"
+level = "Medium"
+story = "Two blobs overlap heavily. Starting from k = 1, reach 85% on new points."
+data = { set = "blobs", noise = "high", n = "150" }
+model = "knn"
+start = { k = "1" }
+goal = [["te", ">=", 0.85]]
+hint = ["The true boundary here is a straight line; small k chases noise.", "Try the largest k."]
+why = "When classes overlap a lot, the best boundary is simple. A large k gives a smooth, nearly straight boundary."
+lesson = "k-nearest-neighbours"
+solution = { k = "51" }
+
+[[challenge]]
+id = "knn-make-overfit"
+title = "Make k-NN overfit on purpose"
+level = "Easy"
+story = "See overfitting with your own eyes: make the training score beat the new-point score by at least 10 points."
+data = { set = "moons", noise = "high", n = "150" }
+model = "knn"
+start = { k = "51" }
+goal = [["gap", ">=", 10]]
+hint = ["Which k gets every training point right, noise included?"]
+why = "With k = 1 each training point is its own nearest neighbour, so the training score is near 100% while new points suffer."
+lesson = "overfitting"
+solution = { k = "1" }
+
+[[challenge]]
+id = "knn-spiral"
+title = "Follow the spiral arms"
+level = "Medium"
+story = "The arms of a spiral are thin. With k = 51 the vote reaches across arms. Reach 90% on new points."
+data = { set = "spiral", noise = "mid", n = "150" }
+model = "knn"
+start = { k = "51" }
+goal = [["te", ">=", 0.9]]
+hint = ["Here the data is clean and the shape is detailed.", "Small neighbourhoods follow thin shapes."]
+why = "Unlike the noisy blobs, the spirals are clean and twisty: a small k follows each arm, a large one blurs them together."
+lesson = "k-nearest-neighbours"
+solution = { k = "1" }
+
+[[challenge]]
+id = "tree-circles"
+title = "Box in a circle"
+level = "Easy"
+story = "A tree of depth 1 makes a single cut. Reach 90% on new points on the circles."
+data = { set = "circles", noise = "mid", n = "150" }
+model = "tree"
+start = { depth = "1" }
+goal = [["te", ">=", 0.9]]
+hint = ["Each level adds more straight, axis-parallel cuts.", "A circle needs several boxes."]
+why = "A tree approximates a curve with a staircase of boxes; deeper trees make finer staircases."
+lesson = "decision-trees"
+solution = { depth = "6" }
+
+[[challenge]]
+id = "tree-xor"
+title = "A puzzle for greedy trees"
+level = "Hard"
+story = "XOR is hard for a tree: the first cut alone gains almost nothing. Reach 90% on new points on both samples."
+data = { set = "xor", noise = "mid", n = "150" }
+model = "tree"
+start = { depth = "1" }
+goal = [["te", ">=", 0.9]]
+hint = ["A tree chooses each cut greedily, without looking ahead.", "On the second sample, medium depths go wrong. Give it room to recover."]
+why = "Greedy splitting picks the best single cut, and on XOR every first cut looks useless. A deep tree can still fix a poor first cut further down."
+lesson = "decision-trees"
+solution = { depth = "12" }
+
+[[challenge]]
+id = "tree-honest"
+title = "An honest tree"
+level = "Hard"
+story = "A deep tree on overlapping blobs memorises noise. Get at least 82% on new points with a gap of at most 4 points. You may also change the number of training points."
+data = { set = "blobs", noise = "high", n = "150" }
+model = "tree"
+start = { depth = "12" }
+free_n = true
+goal = [["te", ">=", 0.82], ["gap", "<=", 4]]
+hint = ["Limit the depth to stop memorising.", "More data makes each leaf's vote more reliable."]
+why = "A shallow tree cannot memorise, and more points make every leaf's majority closer to the truth. Both shrink the gap."
+lesson = "overfitting"
+solution = { depth = "3", n = "300" }
+
+[[challenge]]
+id = "forest-spiral"
+title = "A forest for the spirals"
+level = "Medium"
+story = "Five shallow trees cannot follow the spiral. Reach 90% on new points."
+data = { set = "spiral", noise = "mid", n = "150" }
+model = "forest"
+start = { trees = "5", depth = "3" }
+goal = [["te", ">=", 0.9]]
+hint = ["Each tree must be able to bend.", "Deep trees overfit alone, but their average does not."]
+why = "Deep trees have low bias but high variance; averaging many of them, each on its own sample, cuts the variance."
+lesson = "random-forests"
+solution = { trees = "25", depth = "12" }
+
+[[challenge]]
+id = "forest-noisy"
+title = "Calm a noisy forest"
+level = "Medium"
+story = "Deep trees on noisy moons leave a big gap. Bring the gap down to 8 points or less, keeping at least 83% on new points."
+data = { set = "moons", noise = "high", n = "150" }
+model = "forest"
+start = { trees = "75", depth = "12" }
+goal = [["gap", "<=", 8], ["te", ">=", 0.83]]
+hint = ["More trees average the votes, but each deep tree still memorises.", "Limit how deep each tree grows."]
+why = "Averaging reduces variance but not the memorising of each tree. Shallower trees fit the training points less tightly."
+lesson = "random-forests"
+solution = { trees = "75", depth = "3" }
+
+[[challenge]]
+id = "svm-spiral"
+title = "Give the kernel more reach control"
+level = "Medium"
+story = "With γ = 0.2 every point influences a huge area and the boundary cannot twist. Reach 95% on new points."
+data = { set = "spiral", noise = "mid", n = "150" }
+model = "svm"
+start = { gamma = "0.2" }
+goal = [["te", ">=", 0.95]]
+hint = ["γ sets how far each point's influence reaches.", "Twisty shapes need shorter reach."]
+why = "A larger γ makes each support vector's bump narrower, so the boundary can follow the arms."
+lesson = "kernel-trick"
+solution = { C = "1", gamma = "5" }
+
+[[challenge]]
+id = "svm-overfit"
+title = "Wrap the boundary around single points"
+level = "Easy"
+story = "Make the SVM overfit: a training score at least 25 points above the new-point score."
+data = { set = "blobs", noise = "high", n = "150" }
+model = "svm"
+goal = [["gap", ">=", 25]]
+hint = ["Which setting makes each point's influence tiny?"]
+why = "With a huge γ each training point gets its own small bubble: perfect on training points, guessing elsewhere."
+lesson = "kernel-trick"
+solution = { C = "1", gamma = "25" }
+
+[[challenge]]
+id = "svm-circles"
+title = "Noisy rings"
+level = "Medium"
+story = "The rings are noisy and γ = 25 chases every point. Reach 86% on new points."
+data = { set = "circles", noise = "high", n = "150" }
+model = "svm"
+start = { gamma = "25" }
+goal = [["te", ">=", 0.86]]
+hint = ["Smoother is better when the data is noisy.", "Then let C push the boundary to fit the rings."]
+why = "A small γ gives a smooth ring-shaped boundary, and a larger C stops the SVM from giving up on the points near it."
+lesson = "svm"
+solution = { C = "10", gamma = "0.2" }
+
+[[challenge]]
+id = "svm-tame"
+title = "Tame a wild SVM"
+level = "Hard"
+story = "C = 100 and γ = 25 memorise the noisy moons. Get the gap down to 5 points or less while keeping at least 85% on new points."
+data = { set = "moons", noise = "high", n = "150" }
+model = "svm"
+start = { C = "100", gamma = "25" }
+goal = [["gap", "<=", 5], ["te", ">=", 0.85]]
+hint = ["Both settings push towards memorising.", "Lower γ smooths the shape; C trades mistakes against margin."]
+why = "C and γ both control complexity. Several pairs work, as long as neither lets the boundary hug single points."
+lesson = "svm"
+solution = { C = "1", gamma = "1" }
+
+[[challenge]]
+id = "any-noisy-moons"
+title = "Best model for tiny, noisy data"
+level = "Hard"
+story = "Only 40 noisy points. Use any model except the neural network and reach 85% on new points."
+data = { set = "moons", noise = "high", n = "40" }
+models = ["logistic", "knn", "tree", "forest", "svm"]
+start = { model = "tree" }
+goal = [["te", ">=", 0.85]]
+hint = ["With few points, flexible models memorise.", "A smooth kernel with a firm C held up best in testing."]
+why = "With 40 points the winner is a model that is smooth but still curved. An RBF SVM with small γ fits that."
+lesson = "bias-variance"
+solution = { model = "svm", C = "100", gamma = "0.2" }
+
+[[challenge]]
+id = "any-spiral-high"
+title = "Noisy spirals"
+level = "Hard"
+story = "The spirals are now noisy. With k-NN, a tree, a forest or an SVM, reach 82% on new points."
+data = { set = "spiral", noise = "high", n = "150" }
+models = ["knn", "tree", "forest", "svm"]
+start = { model = "tree" }
+goal = [["te", ">=", 0.82]]
+hint = ["The shape is twisty and the points are noisy: you need both reach and smoothing.", "Look at the SVM's γ."]
+why = "A medium-to-large γ follows the arms while C keeps the boundary from chasing every noisy point."
+lesson = "kernel-trick"
+solution = { model = "svm", C = "1", gamma = "5" }
+
+[[challenge]]
+id = "blobs-ceiling"
+title = "Find the ceiling"
+level = "Medium"
+story = "The blobs overlap so much that some points are on the wrong side whatever you do. Using any model except the network, reach 85% on new points."
+data = { set = "blobs", noise = "high", n = "150" }
+models = ["logistic", "knn", "tree", "forest", "svm"]
+start = { model = "tree" }
+goal = [["te", ">=", 0.85]]
+hint = ["The best possible boundary here is simple.", "Simple models win; very flexible ones lose points."]
+why = "When classes overlap, no model can be perfect: the best ones draw a simple boundary and accept the overlap. That limit is the irreducible error."
+lesson = "bias-variance"
+solution = { model = "knn", k = "51" }
+
+[[challenge]]
+id = "nn-xor"
+title = "Enough neurons for XOR"
+level = "Medium"
+story = "One hidden layer of 2 neurons with a small learning rate gets stuck. Reach 95% on new XOR points."
+data = { set = "xor", noise = "mid", n = "150" }
+model = "nn"
+start = { layers = "1", width = "2", act = "tanh", lr = "0.003", epochs = "200", drop = "0" }
+fixed = ["layers", "act", "drop", "epochs"]
+goal = [["te", ">=", 0.95]]
+hint = ["Two neurons can solve XOR in theory, but training often gets stuck.", "More neurons give training more ways to succeed."]
+why = "Extra neurons make the loss surface easier to descend: there are many good solutions instead of one narrow one."
+lesson = "neural-networks"
+solution = { width = "8", lr = "0.03" }
+
+[[challenge]]
+id = "nn-underfit"
+title = "Train it properly"
+level = "Easy"
+story = "The network is big enough, but it stops at 85%. Reach 95% on new points by changing only the learning rate and the epochs."
+data = { set = "circles", noise = "mid", n = "150" }
+model = "nn"
+start = { layers = "2", width = "8", act = "tanh", lr = "0.003", epochs = "50", drop = "0" }
+fixed = ["layers", "width", "act", "drop"]
+goal = [["te", ">=", 0.95]]
+hint = ["Is the accuracy chart still rising at the end?"]
+why = "The network was underfitting from too little training, not too little capacity."
+lesson = "training-a-network"
+solution = { lr = "0.01", epochs = "50" }
+
+[[challenge]]
+id = "nn-make-overfit"
+title = "Make a network memorise"
+level = "Medium"
+story = "Only 40 noisy points and a big network. Make it overfit: a gap of at least 15 points."
+data = { set = "moons", noise = "high", n = "40" }
+model = "nn"
+start = { layers = "3", width = "16", act = "tanh", lr = "0.01", epochs = "50", drop = "0.3" }
+fixed = ["layers", "width", "act"]
+goal = [["gap", ">=", 15]]
+hint = ["Train longer.", "Dropout fights memorising; switch it off."]
+why = "Many weights, few points and long training without dropout let the network fit every noisy point."
+lesson = "overfitting"
+solution = { lr = "0.01", epochs = "500", drop = "0" }
+
+[[challenge]]
+id = "nn-dropout"
+title = "Dropout to the rescue"
+level = "Medium"
+story = "The same big network, trained for 500 epochs on 40 noisy points. Reach 80% on new points."
+data = { set = "moons", noise = "high", n = "40" }
+model = "nn"
+start = { layers = "3", width = "16", act = "tanh", lr = "0.01", epochs = "500", drop = "0" }
+fixed = ["layers", "width", "act", "lr", "epochs"]
+goal = [["te", ">=", 0.8]]
+hint = ["Only one setting is free."]
+why = "Dropout switches neurons off at random during training, so no neuron can memorise a single point."
+lesson = "dropout"
+solution = { drop = "0.3" }
+
+[[challenge]]
+id = "nn-spiral"
+title = "Deep enough for spirals"
+level = "Hard"
+story = "One layer of 2 neurons cannot draw spirals. Reach 90% on new points (tanh, 500 epochs, no dropout)."
+data = { set = "spiral", noise = "mid", n = "150" }
+model = "nn"
+start = { layers = "1", width = "2", act = "tanh", lr = "0.01", epochs = "500", drop = "0" }
+fixed = ["act", "drop", "epochs"]
+goal = [["te", ">=", 0.9]]
+hint = ["Spirals need many bends.", "Both depth and width add bends; in testing only the largest network passed on both samples."]
+why = "Each layer bends the space the next layer sees. Deep and wide enough, the network unrolls the spirals."
+lesson = "neural-networks"
+solution = { layers = "3", width = "16", lr = "0.01" }
+
+[[challenge]]
+id = "nn-relu-circles"
+title = "Enough hinges for a ring"
+level = "Easy"
+story = "A ReLU network with 2 hidden neurons draws only two hinged lines. Reach 90% on new points by changing the number of neurons."
+data = { set = "circles", noise = "mid", n = "150" }
+model = "nn"
+start = { layers = "1", width = "2", act = "relu", lr = "0.01", epochs = "200", drop = "0" }
+fixed = ["layers", "act", "lr", "epochs", "drop"]
+goal = [["te", ">=", 0.9]]
+hint = ["How many straight pieces do you need to go around a ring?"]
+why = "Each ReLU neuron adds one hinge. Eight or more hinges approximate the ring closely."
+lesson = "activation-functions"
+solution = { width = "8" }
