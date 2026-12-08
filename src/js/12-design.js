@@ -66,13 +66,8 @@ const SD_ART_S = 66;   /* drawn size of the object, in canvas units (the old 3D 
 /* Lesson canvases use the same flat parts as the home page's live system (17-rig.js): one rig glyph per kind,
    its name underneath. */
 const SD_RIG = {client:'client', dns:'dns', lb:'lb', gateway:'gateway', service:'app', worker:'worker', cache:'cache', db:'sql', queue:'queue', stream:'kafka', store:'blob', cdn:'cdn', search:'search', ext:'ext'};
-const SD_RIG_EXTRA = {
-  search:{tint:'#6D4FC2', g:`<rect class="b" x="-27" y="-22" width="50" height="44" rx="5"/><path class="l" d="M-21 -12h14M-21 -4h10M-21 4h12M-21 12h8"/><circle class="k" cx="8" cy="-3" r="12"/><circle class="sc" cx="8" cy="-3" r="7"/><path class="k" d="M15 6l4-3 10 10-4 3z"/>`},
-  ext:{tint:'#5B6B82', g:`<path class="b" d="M-22 16H20a11 11 0 0 0 3-21.5A15 15 0 0 0-5-12a11 11 0 0 0-17 8A10 10 0 0 0-22 16z"/><path class="k2" d="M-14 10H14a6 6 0 0 0 1-11.5A9 9 0 0 0-3-5a7 7 0 0 0-11 5A5 5 0 0 0-14 10z"/><path class="l w" d="M-6 8l10-10M-1-2h5v5"/>`},
-};
-function sdRigTint(kind){ const r = SD_RIG[kind] || 'app'; return SD_RIG_EXTRA[r] ? SD_RIG_EXTRA[r].tint : RIG_KINDS[r].tint; }
+function sdRigTint(kind){ const r = SD_RIG[kind] || 'app'; return RIG_KINDS[r].tint; }
 function sdGlyph(kind){ const r = SD_RIG[kind] || 'app';
-  if(SD_RIG_EXTRA[r]) return SD_RIG_EXTRA[r].g;
   if(r==='queue') return RIG_GLYPH.queue.replace('<g class="slots"></g>', '<g class="slots">' + Array.from({length:7}, (_, i)=>`<rect class="${i<4?'k':'sc'}" x="${-24+i*6.4}" y="-8" width="5" height="16" rx="1.2"/>`).join('') + '</g>');
   return RIG_GLYPH[r]; }
 /* a small picture of a kind of part, for lists */
