@@ -34,6 +34,13 @@ title = "Semantic product search"
 level = "Medium"
 focus = "Embeddings, hybrid search, reranking, freshness"
 
+[[problem]]
+id = "doc-indexing"
+stage = "retrieval"
+title = "Document indexing at billions scale"
+level = "Hard"
+focus = "Vector memory maths, sharding, incremental updates, re-embedding without downtime"
+
 [[stage]]
 id = "traffic"
 title = "Traffic control and cost"
@@ -85,13 +92,6 @@ stage = "safe"
 title = "Real-time fraud check"
 level = "Hard"
 focus = "Millisecond budgets, live features, fail-open or fail-closed"
-
-[[problem]]
-id = "doc-indexing"
-stage = "retrieval"
-title = "Document indexing at billions scale"
-level = "Hard"
-focus = "Vector memory maths, sharding, incremental updates, re-embedding without downtime"
 
 [[problem]]
 id = "rec-feed"
