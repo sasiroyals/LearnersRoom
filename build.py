@@ -443,7 +443,8 @@ def load_llm() -> dict:
     corpus = [x for x in (folder / "corpus.txt").read_text().split("\n") if x]
     gather = lambda sub, key: [x for path in sorted((folder / sub).glob("*.toml")) for x in load_toml(path).get(key, [])] if (folder / sub).is_dir() else []
     return {"tracks": tracks, "lessons": [lessons[x] for x in order], "model": model, "corpus": corpus,
-            "tokText": (folder / "tokenizer-text.txt").read_text(), "problems": gather("problems", "problem"), "interview": gather("interview", "question")}
+            "tokText": (folder / "tokenizer-text.txt").read_text(), "problems": gather("problems", "problem"), "interview": gather("interview", "question"),
+            "kb": load_toml(folder / "kb.toml") if (folder / "kb.toml").exists() else None}
 
 
 def llm_js() -> str:

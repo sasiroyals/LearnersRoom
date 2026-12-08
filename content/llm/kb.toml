@@ -1,0 +1,351 @@
+# The knowledge base for track 5 (RAG): the help centre of Larkfield Bike Hire, a made-up bike rental shop in a
+# made-up town. Every word was written for Learners Room. The search engine in src/js/60-llm-8-rag.js indexes these
+# documents in the browser; `questions` are the test questions with the document(s) that answer each one, used to
+# measure retrieval (recall@k, MRR) and in the lessons.
+#
+# Fields: id, title, section, updated (YYYY-MM-DD), text. A document can be marked `replaced_by` when a newer one
+# supersedes it (the metadata and index-update lessons use this).
+
+[[doc]]
+id = "prices"
+title = "Rental prices"
+section = "Prices"
+updated = "2026-03-01"
+text = """A city bike costs 18 pounds for a full day and 6 pounds per hour. An electric bike costs 32 pounds per day or 10 pounds per hour. A day runs from opening time until closing time on the same day.
+
+Weekly hire is cheaper: seven days on a city bike cost 85 pounds, and seven days on an electric bike cost 150 pounds. Children's bikes are half the adult rate. Prices include a helmet, a lock and lights."""
+
+[[doc]]
+id = "deposit"
+title = "Security deposit"
+section = "Prices"
+updated = "2026-03-01"
+text = """We take a refundable security deposit when you collect a bike: 50 pounds for a city bike and 150 pounds for an electric bike. The deposit is held on your card, not charged.
+
+The hold is released within three working days after the bike comes back undamaged. If there is damage, we take the repair cost from the deposit and send you a receipt."""
+
+[[doc]]
+id = "late-2025"
+title = "Late returns (2025 rules)"
+section = "Prices"
+updated = "2025-01-15"
+replaced_by = "late-2026"
+text = """If you bring a bike back after closing time, a late fee of 5 pounds per hour applies, up to the price of one extra day. Please phone the shop if you will be late."""
+
+[[doc]]
+id = "late-2026"
+title = "Late returns"
+section = "Prices"
+updated = "2026-04-01"
+text = """Bringing a bike back after closing time costs a flat late fee of 12 pounds, charged once, however late you are on the same evening. Bikes still out the next morning are charged a full extra day.
+
+You can return a bike late through the overnight drop box beside the front door. Lock it to the rail inside and post the key through the slot."""
+
+[[doc]]
+id = "hours"
+title = "Opening hours"
+section = "Visiting"
+updated = "2026-03-01"
+text = """From April to September we are open every day from 8 in the morning until 7 in the evening. From October to March we open at 9 and close at 5, and we are closed on Tuesdays.
+
+On public holidays we keep normal hours. The shop is closed on 25 and 26 December."""
+
+[[doc]]
+id = "location"
+title = "Finding the shop"
+section = "Visiting"
+updated = "2025-11-20"
+text = """Larkfield Bike Hire is at 4 Mill Lane, next to the old station and opposite the river footbridge. The number 12 bus stops outside.
+
+There is a pay-and-display car park behind the station with spaces for vans and bike racks. Free parking is limited to two spaces for customers loading bikes."""
+
+[[doc]]
+id = "booking"
+title = "Booking a bike"
+section = "Bookings"
+updated = "2026-02-10"
+text = """You can book online through the Larkfield Ride app or at the counter. Online bookings open 60 days ahead. We keep a few bikes for walk-in customers each morning, but on sunny weekends they are usually gone by 10.
+
+To change a booking, open it in the app and choose a new date or bike. Changes are free up to 24 hours before collection."""
+
+[[doc]]
+id = "cancel"
+title = "Cancellations and refunds"
+section = "Bookings"
+updated = "2026-02-10"
+text = """Cancel at least 24 hours before your collection time for a full refund. Cancel later than that and we keep 50 percent of the price. If you do not turn up at all, the booking is not refunded.
+
+If we cancel because of a storm warning, you get a full refund or a free new date, whichever you prefer. Refunds reach your card within five working days."""
+
+[[doc]]
+id = "weather"
+title = "Bad weather"
+section = "Bookings"
+updated = "2025-10-05"
+text = """We ride in light rain and lend waterproof ponchos free of charge. When the national weather service issues an amber or red wind warning for Larkfield, we close the shop and cancel that day's hire.
+
+We message you through the app by 7 in the morning on the day if your hire is cancelled because of the weather."""
+
+[[doc]]
+id = "id-age"
+title = "What to bring, and age limits"
+section = "Before you ride"
+updated = "2026-01-08"
+text = """Bring photo ID, such as a passport or driving licence, and the card you booked with. Riders must be 16 or older to hire a bike on their own. Younger riders need an adult who hires at the same time and rides with them.
+
+Electric bikes are for riders aged 18 and over. Children's bikes fit riders from about 1.2 metres tall."""
+
+[[doc]]
+id = "kids"
+title = "Children's seats and trailers"
+section = "Before you ride"
+updated = "2025-09-14"
+text = """We fit child seats for children aged 1 to 5 who weigh up to 22 kilograms, free with any adult bike. Two-seat trailers cost 8 pounds per day and carry up to 40 kilograms.
+
+A tag-along half bike for children aged 5 to 9 costs 6 pounds per day. Please mention children's equipment when you book so we can keep one for you."""
+
+[[doc]]
+id = "helmets"
+title = "Helmets and safety kit"
+section = "Before you ride"
+updated = "2025-09-14"
+text = """Every hire includes a helmet in your size, front and rear lights, and a bell. Helmets are cleaned and checked after each ride.
+
+You are not required by law to wear a helmet here, but we strongly advise it. High-visibility vests are free to borrow at the counter."""
+
+[[doc]]
+id = "safety-brief"
+title = "The safety briefing"
+section = "Before you ride"
+updated = "2025-09-14"
+text = """Before your first ride, a member of staff spends five minutes with you: adjusting the saddle height, checking the brakes, and showing how the gears change. On an electric bike we also show the assistance levels and how to switch the motor off.
+
+Ask us to repeat anything. If you have not cycled for a long time, try a lap of the quiet yard behind the shop first."""
+
+[[doc]]
+id = "ebike-range"
+title = "Electric bike range and charging"
+section = "Electric bikes"
+updated = "2026-03-20"
+text = """A full battery gives about 60 kilometres on the lowest assistance level and about 35 kilometres on the highest. Cold weather and steep hills reduce the range.
+
+You can recharge for free at the shop and at the Riverside Cafe, which has a charging point for our bikes. A full charge takes about four hours. Never charge the battery with a charger that is not ours."""
+
+[[doc]]
+id = "app-errors"
+title = "App error codes"
+section = "The app"
+updated = "2026-02-28"
+text = """Error E42 means your card was declined; try another card or call us. Error E17 means the booking time has passed and the booking can no longer be changed in the app.
+
+Error E09 appears when the app cannot reach our server; check your connection and try again in a minute. If an error keeps coming back, sign out and sign in again."""
+
+[[doc]]
+id = "unlock"
+title = "Locks and keys"
+section = "The app"
+updated = "2026-01-30"
+text = """Each bike has a D-lock with a numbered key on a red fob. Lock the frame, not only the wheel, to something solid.
+
+Electric bikes also have a battery key. Keep both keys on the fob. A lost key costs 15 pounds to replace, and a lost lock costs 40 pounds."""
+
+[[doc]]
+id = "damage"
+title = "Damage, punctures and breakdowns"
+section = "On the road"
+updated = "2025-12-02"
+text = """Normal wear is free: worn brakes, a loose chain or a puncture are on us. If the bike breaks down within 10 kilometres of the shop, phone us and we will bring a replacement.
+
+Damage from a crash or careless use is charged at repair cost, taken from your deposit. We show you the damage and the price before we charge anything."""
+
+[[doc]]
+id = "theft"
+title = "If the bike is stolen"
+section = "On the road"
+updated = "2025-12-02"
+text = """Report a stolen bike to the police straight away and ask for a crime reference number, then phone us. If the bike was locked properly with our lock and you return both keys, you pay only the deposit.
+
+Without the keys or a crime reference number, you pay the full replacement value: 450 pounds for a city bike or 1,800 pounds for an electric bike."""
+
+[[doc]]
+id = "routes"
+title = "Suggested routes"
+section = "On the road"
+updated = "2025-06-18"
+text = """The River Loop is 14 kilometres, flat and mostly traffic-free, and suits families. The Beacon Climb is 32 kilometres with one long hill and the best view in the county; we suggest an electric bike for it.
+
+Printed maps are free at the counter, and every route is in the Larkfield Ride app with turn-by-turn directions."""
+
+[[doc]]
+id = "tours"
+title = "Guided group tours"
+section = "Groups"
+updated = "2026-03-05"
+text = """Guided tours leave at 10 every Saturday and Sunday from April to September. A tour lasts three hours, includes a bike and a coffee stop, and costs 38 pounds per person.
+
+Groups of 8 or more can book a private tour on any day; ask at the counter or email tours@larkfield-bikes.example. Groups of 10 or more get 10 percent off hire."""
+
+[[doc]]
+id = "accessibility"
+title = "Accessible cycles"
+section = "Groups"
+updated = "2026-01-12"
+text = """We have two hand-cycles, one side-by-side tandem and a tricycle with a low step-through frame. They cost the same as a city bike.
+
+Please book accessible cycles at least two days ahead so we can set them up. The shop, the yard and the toilet are all step-free."""
+
+[[doc]]
+id = "pets"
+title = "Dogs and pets"
+section = "Groups"
+updated = "2025-08-01"
+text = """Well-behaved dogs are welcome in the shop. We lend a front basket for small dogs up to 8 kilograms, free of charge.
+
+For bigger dogs, a dog trailer costs 10 pounds per day. Dogs must never be tied to a moving bike."""
+
+[[doc]]
+id = "payment"
+title = "Paying"
+section = "Prices"
+updated = "2026-02-10"
+text = """We take debit and credit cards, and phone payments. We do not take cash. The hire is charged when you book online, or when you collect for walk-in hire.
+
+Gift vouchers can be used for any hire or tour and are valid for two years from the date they were bought."""
+
+[[doc]]
+id = "membership"
+title = "Larkfield Riders membership"
+section = "Prices"
+updated = "2026-03-01"
+text = """Membership costs 60 pounds a year and gives 20 percent off every hire, free child seats and trailers, and early booking 90 days ahead instead of 60.
+
+Members also get one free guided tour each year. Membership is for one named person and cannot be shared."""
+
+[[doc]]
+id = "lost-property"
+title = "Lost property"
+section = "Visiting"
+updated = "2025-07-22"
+text = """Anything left in the shop or on a returned bike is kept for 30 days. Phone us or send a message in the app with a description, and we will check.
+
+After 30 days, unclaimed items are given to the Larkfield charity shop, except phones and wallets, which go to the police."""
+
+[[question]]
+id = "q1"
+q = "How much does an electric bike cost for one day?"
+gold = ["prices"]
+
+[[question]]
+id = "q2"
+q = "When will I get my deposit back?"
+gold = ["deposit"]
+
+[[question]]
+id = "q3"
+q = "What is the fee if I return the bike after closing?"
+gold = ["late-2026"]
+
+[[question]]
+id = "q4"
+q = "Are you open on Tuesday in winter?"
+gold = ["hours"]
+
+[[question]]
+id = "q5"
+q = "What does error E42 mean in the app?"
+gold = ["app-errors"]
+
+[[question]]
+id = "q6"
+q = "Can my 14 year old rent a bike alone?"
+gold = ["id-age"]
+
+[[question]]
+id = "q7"
+q = "How far can the e-bike go on one charge?"
+gold = ["ebike-range"]
+
+[[question]]
+id = "q8"
+q = "Do I get my money back if a storm stops the ride?"
+gold = ["cancel", "weather"]
+
+[[question]]
+id = "q9"
+q = "What happens if someone steals the bike?"
+gold = ["theft"]
+
+[[question]]
+id = "q10"
+q = "Can I bring my dog along?"
+gold = ["pets"]
+
+[[question]]
+id = "q11"
+q = "Is there a seat for a toddler?"
+gold = ["kids"]
+
+[[question]]
+id = "q12"
+q = "Do you accept cash?"
+gold = ["payment"]
+
+[[question]]
+id = "q13"
+q = "Where can I park my car?"
+gold = ["location"]
+
+[[question]]
+id = "q14"
+q = "What happens if I get a flat tyre?"
+gold = ["damage"]
+
+[[question]]
+id = "q15"
+q = "How long is the River Loop?"
+gold = ["routes"]
+
+[[question]]
+id = "q16"
+q = "Do you have bikes for wheelchair users?"
+gold = ["accessibility"]
+
+[[question]]
+id = "q17"
+q = "How much does it cost to replace a lost key?"
+gold = ["unlock"]
+
+[[question]]
+id = "q18"
+q = "What time do guided tours start?"
+gold = ["tours"]
+
+[[question]]
+id = "q19"
+q = "Is a yearly membership worth it?"
+gold = ["membership"]
+
+[[question]]
+id = "q20"
+q = "I left my sunglasses on the bike, what now?"
+gold = ["lost-property"]
+
+[[question]]
+id = "q21"
+q = "Do I have to wear a helmet?"
+gold = ["helmets"]
+
+[[question]]
+id = "q22"
+q = "Can I move my booking to another day?"
+gold = ["booking"]
+
+[[question]]
+id = "q23"
+q = "Where can I charge the battery during my ride?"
+gold = ["ebike-range"]
+
+[[question]]
+id = "q24"
+q = "Will someone show me how the gears work?"
+gold = ["safety-brief"]
