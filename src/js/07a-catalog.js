@@ -11,12 +11,13 @@
                blurb:'One plain sentence.', order:1, stats:()=>[[60,'concepts'],[100,'problems']], progress:()=>'3 of 60 done' })
    page    the PAGES key that opens the track (setMode(page)); that page should set tab:<area> so the header tab stays lit
    stats   real counts read from the module's own data, never typed in by hand
-   progress optional: a short line of the learner's real progress, or '' */
+   progress optional: a short line of the learner's real progress, or ''
+   visual, next, pct  optional: a live picture for the hub card, the next lesson's name, the share done (see lrTrackCard) */
 const LR_AREAS = [
   {id:'programming', title:'Programming', tab:'lesson'},
   {id:'dsa', title:'Data structures and algorithms', tab:'dsa'},
   {id:'databases', title:'Databases', tab:'databases', hub:true,
-    lede:'How data is stored, found and kept safe: write real SQL against a real database in your browser, then watch the engine underneath work.'},
+    lede:'How data is stored, found and kept safe. Each course runs live: push traffic through it, switch parts off, and watch every row and key move.'},
   {id:'system-design', title:'System Design', tab:'design'},
   {id:'ml', title:'Machine Learning', tab:'ml', hub:true},
   {id:'llm', title:'LLMs and AI Engineering', tab:'llm', hub:true},
@@ -63,6 +64,16 @@ function lrTrackRow(t, i){
       <svg class="ico h-track-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button></li>`;
 }
+/* a hub card: the track's live picture, then its title, real counts, the learner's progress and where to go next.
+   visual(el) draws the picture; next() names the lesson to open next ('' when there is none); pct() is 0..1 done */
+function lrTrackCard(t){
+  const stats = t.stats ? t.stats() : [], p = t.progress ? t.progress() : '', nx = t.next ? t.next() : '', pct = t.pct ? t.pct() : 0;
+  return `<article class="lr-card">${t.visual ? `<div class="lr-card-v" data-lr-vis="${esc(t.id)}"></div>` : ''}
+    <button type="button" class="lr-card-b" data-lr-track="${esc(t.id)}"><b class="lr-card-t">${esc(t.title)}</b><span class="lr-card-s">${esc(t.blurb)}</span>
+      <span class="lr-card-n">${stats.map(([n, w])=> `<span><b class="tnum">${esc(n)}</b> ${esc(w)}</span>`).join('')}</span>
+      <span class="lr-card-bar" aria-hidden="true"><i style="width:${Math.round(100*pct)}%"></i></span>
+      <span class="lr-card-f">${p ? `<span class="lr-card-p">${esc(p)}</span>` : '<span></span>'}<span class="lr-card-go">${esc(nx || 'Open')}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span></button></article>`;
+}
 function lrOpenTrack(id){
   const t = CATALOG.find(x=> x.id===id); if(!t) return;
   setMode(t.page); window.scrollTo(0, 0);
@@ -71,10 +82,13 @@ function lrRenderHub(area){
   const a = LR_AREA[area], box = $('#hub');
   const tracks = lrTracks(area);
   if(!tracks.length){ setTimeout(()=> setMode('home')); return; }
-  box.innerHTML = `<div class="dr-in lr-hub"><header class="dr-top"><p class="al-eye">Learning catalog</p><h1>${esc(a.title)}</h1>
+  /* an area whose tracks bring a live picture (visual) shows them as cards, picture on top; otherwise as rows */
+  const cards = tracks.some(t=> t.visual);
+  box.innerHTML = `<div class="dr-in lr-hub${cards ? ' cards' : ''}"><header class="dr-top"><p class="al-eye">Learning catalog</p><h1>${esc(a.title)}</h1>
       ${a.lede ? `<p class="al-lede">${esc(a.lede)}</p>` : ''}</header>
-    <ol class="h-tracks">${tracks.map(lrTrackRow).join('')}</ol></div>`;
+    ${cards ? `<div class="lr-cards">${tracks.map(lrTrackCard).join('')}</div>` : `<ol class="h-tracks">${tracks.map(lrTrackRow).join('')}</ol>`}</div>`;
   box.querySelectorAll('[data-lr-track]').forEach(b=> b.onclick = ()=> lrOpenTrack(b.dataset.lrTrack));
+  if(cards) tracks.forEach(t=>{ const v = box.querySelector(`[data-lr-vis="${t.id}"]`); if(v && t.visual) t.visual(v); });
 }
 /* every hub area is one PAGES entry sharing the #hub section */
 LR_AREAS.filter(a=> a.hub).forEach(a=>{

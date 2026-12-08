@@ -194,7 +194,7 @@
 .sq-row>.sq-arw svg{transform:rotate(90deg)}
 .sq-arw{grid-auto-flow:column;align-items:center;gap:8px}
 .sq-arw svg{width:40px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.sq-arw span{font:500 11px var(--f-mono);color:var(--ref)}
+.sq-arw span{font:500 11px var(--f-mono);color:var(--ref);border:1px solid color-mix(in srgb,currentColor 40%,var(--line));border-radius:99px;padding:2px 8px;background:var(--surface);transition:color .3s var(--ease)}
 .sq-t{background:var(--surface);border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow-sm);min-width:0;max-width:100%}
 .sq-t.lit{border-color:var(--ref);box-shadow:0 0 0 3px var(--ref-soft)}
 .sq-t.res{border-style:solid;border-color:color-mix(in srgb,var(--ink) 35%,transparent)}
