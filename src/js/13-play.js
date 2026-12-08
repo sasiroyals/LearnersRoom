@@ -15,6 +15,16 @@ function plSet(id){ const c = plCfg(), o = (c.node||[]).find(x=>x.id===id) || {}
      the serving maths in 70-aisd-0-model.js, not from a typed-in number */
   const S = o.serve && typeof aiServe==='function' ? aiServe(o.serve) : null;
   if(S) return {cap: S.rps, ms: S.ttft*1000, cost: S.usdHour*730, n0: o.n ?? 1, max: o.max ?? 40, fixed:false, serve:S};
+  /* vec = {n, dims, bits, ef}: one copy of a vector index (all its shards), from aiVector; embed = {model}: an
+     embedding service answering short questions, from aiEmbed (70-aisd-1-retrieval.js) */
+  const V = o.vec && typeof aiVector==='function' ? aiVector(o.vec) : null;
+  if(V) return {cap: V.qps, ms: V.ms, cost: V.usdMonth, n0: o.n ?? 1, max: o.max ?? 40, fixed:false, vec:V};
+  /* rerank = {top, chunk}: a cross-encoder scoring top candidates per question (aiRerank) */
+  const RR = o.rerank && typeof aiRerank==='function' ? aiRerank(o.rerank) : null;
+  if(RR) return {cap: RR.qps, ms: RR.ms, cost: RR.usdHour*730, n0: o.n ?? 1, max: o.max ?? 40, fixed:false, rerank:RR};
+  const E = o.embed && typeof aiEmbed==='function' ? aiEmbed(o.embed) : null;
+  /* with a chunk size it is embedding documents (chunks a second), else short questions */
+  if(E) return {cap: o.embed.chunk ? E.chunkS : E.queryS, ms: o.embed.chunk ? 1000*(AI_ENC_WAIT + E.chunk/E.tokS) : E.queryMs, cost: E.usdHour*730, n0: o.n ?? 1, max: o.max ?? 40, fixed:false, embed:E};
   return {cap: o.cap ?? PL_CAP[k], ms: o.ms ?? PL_MS[k], cost: o.cost ?? PL_COST[k], n0: o.n ?? 1, max: o.max ?? 40, fixed: k==='client' || k==='ext'}; }
 function plReset(){
   const c = plCfg(); pl.rps = c.rps || 1000; pl.cache = true; pl.killed = false; pl.hist = []; pl.hold = {}; pl.log = []; pl.warned = {}; pl.sel = null;

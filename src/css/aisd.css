@@ -31,3 +31,27 @@
 .ai-day .cap{fill:none;stroke:var(--good);stroke-width:2;stroke-dasharray:5 3}
 .ai-day .lost{fill:color-mix(in srgb,var(--bad) 55%,transparent)}
 @media (prefers-reduced-motion:reduce){.ai-screen i,.ai-cut{animation-duration:0s}.ai-slots .sweep{animation:none}}
+.k-embed{--k:#B5651D}
+
+/* retrieval labs (15n-labs-retrieval.js) */
+.ai-chunks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:14px}
+.ai-chunk{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:12px;line-height:1.45;color:var(--ink-2);animation:ai-tok .3s var(--ease) both}
+.ai-chunk b{display:block;font:500 11.5px var(--f-mono);color:var(--muted);margin-bottom:3px}
+.ai-chunk p{margin:0}
+.ai-chunk.whole{border-color:var(--good)}.ai-chunk.cut{border-color:var(--bad)}
+.ai-chunk mark{border-radius:3px;padding:0 2px;color:var(--ink)}
+.ai-chunk mark.whole{background:var(--good-soft)}.ai-chunk mark.cut{background:var(--bad-soft)}
+.ai-stack{display:flex;height:26px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,var(--line) 45%,transparent);margin-bottom:6px}
+.ai-stack i{display:block;height:100%;transition:width .35s var(--ease)}
+.ai-s0{background:color-mix(in srgb,#B5651D 70%,transparent)}.ai-s1{background:color-mix(in srgb,#C2417A 70%,transparent)}
+.ai-s2{background:color-mix(in srgb,#B8860B 65%,transparent)}.ai-s3{background:color-mix(in srgb,#7B4FD6 70%,transparent)}
+.ai-ranks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.ai-rank{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);min-width:0}
+.ai-rank.on{border-color:var(--ref);box-shadow:0 0 0 1px var(--ref)}
+.ai-rank ol{margin:0;padding-left:18px;display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.ai-rank li{animation:ai-tok .25s var(--ease) both}
+.ai-rank li.top{color:var(--ink-2)}
+.ai-rank li.rel span{background:var(--good-soft);color:var(--ink);border-radius:3px;padding:0 3px}
+.ai-rank li.none{list-style:none;margin-left:-18px}
+@media (max-width:760px){.ai-ranks{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.ai-chunk,.ai-rank li{animation:none}}

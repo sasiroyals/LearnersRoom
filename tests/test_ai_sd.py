@@ -10,10 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from aisd_serve import serve
+from aisd_serve import embed, serve, vector
 from test_concepts import CONCEPT_KINDS, check_concept
 from test_concepts import CAT as SD_CCAT
 from test_design import CATALOG as SD_PROBLEMS
+from test_design import check_problem
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "content" / "ai-sd"
@@ -21,7 +22,7 @@ CAT = tomllib.loads((FOLDER / "catalog.toml").read_text())
 CCAT = tomllib.loads((FOLDER / "concepts" / "catalog.toml").read_text())
 CFILES = sorted(p for p in (FOLDER / "concepts").glob("*.toml") if p.name != "catalog.toml")
 PFILES = sorted(p for p in FOLDER.glob("*.toml") if p.name != "catalog.toml")
-KINDS = CONCEPT_KINDS | {"gpu", "vector"}
+KINDS = CONCEPT_KINDS | {"gpu", "vector", "embed"}
 PROBLEM_IDS = {p["id"] for p in CAT["problem"]} | {p["id"] for p in SD_PROBLEMS}
 
 
@@ -59,6 +60,11 @@ def test_needs_and_inside_links():
 @pytest.mark.parametrize("path", CFILES, ids=lambda p: p.stem)
 def test_concept(path):
     check_concept(path, CCAT, PROBLEM_IDS, KINDS)
+
+
+@pytest.mark.parametrize("path", PFILES, ids=lambda p: p.stem)
+def test_problem(path):
+    check_problem(path, CAT["problem"], KINDS)
 
 
 def test_problem_catalog():
@@ -119,3 +125,38 @@ def test_lab_keys_unique():
     keys = [m for p in sorted((ROOT / "src" / "js").glob("15*.js")) for m in re.findall(r"^([a-zA-Z]+): \{$", p.read_text(), re.M)]
     dupes = sorted({k for k in keys if keys.count(k) > 1})
     assert not dupes, f"lab keys defined twice: {dupes}"
+
+
+# ---------- the retrieval maths ----------
+VCASES = [{}, {"n": 1e8}, {"n": 1e8, "bits": 8}, {"n": 1e9}, {"dims": 1536, "ef": 96}, {"ef": 32}, {"dims": 384, "n": 5e7},
+          {"n": 1e6, "exact": True}, {"n": 3e7, "exact": True, "dims": 1536}]
+ECASES = [{}, {"model": "small"}, {"model": "large", "chunk": 800}, {"gpu": "h100"}]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node to run the JavaScript model")
+def test_js_and_python_retrieval_agree():
+    a = (ROOT / "src" / "js" / "70-aisd-0-model.js").read_text()
+    b = (ROOT / "src" / "js" / "70-aisd-1-retrieval.js").read_text()
+    prog = (a[: a.index("/* ---------- the lessons")] + b[: b.index("/* ---------- the retrieval parts")]
+            + f"\nconsole.log(JSON.stringify([{json.dumps(VCASES)}.map(o=>{{ const V = aiVector(o); return [V.shards, V.comps, V.qps, V.ms, V.usdMonth]; }}),"
+            + f" {json.dumps(ECASES)}.map(o=>{{ const E = aiEmbed(o); return [E.tokS, E.chunkS, E.queryS, E.queryMs]; }})]));")
+    jv, je = json.loads(subprocess.run(["node", "-e", prog], capture_output=True, text=True, check=True).stdout)
+    for o, j in zip(VCASES, jv):
+        p = vector(**o)
+        assert [j[0], j[1]] == [p["shards"], p["comps"]], o
+        for x, y in zip(j[2:], (p["qps"], p["ms"], p["usd_month"])):
+            assert math.isclose(x, y, rel_tol=1e-9), (o, x, y)
+    for o, j in zip(ECASES, je):
+        p = embed(**o)
+        for x, y in zip(j, (p["tok_s"], p["chunk_s"], p["query_s"], p["query_ms"])):
+            assert math.isclose(x, y, rel_tol=1e-9), (o, x, y)
+
+
+def test_retrieval_behaves_like_its_calibration():
+    # Weaviate's published DBPedia OpenAI run: 1M × 1,536, M 16, ef 96, about 5,600 queries/s on 16 vCPUs
+    one = vector(dims=1536, ef=96)
+    on16 = one["qps"] / 0.7 * 16 / 8
+    assert 4500 < on16 < 6500, on16
+    assert vector(n=1e8)["shards"] > vector(n=1e8, bits=8)["shards"] * 2, "int8 cuts memory per vector about 3×"
+    assert vector(n=1e6, exact=True)["qps"] * 500 < vector()["qps"], "exact search compares the query with every vector"
+    assert embed(model="small")["tok_s"] > embed(model="large")["tok_s"] * 9
