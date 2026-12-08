@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SQL = ROOT / "content" / "sql"
-SIMS = {"script", "pipeline", "arch", "query", "scan", "btree", "plans", "joinalg"}
+SIMS = {"script", "pipeline", "arch", "query", "scan", "btree", "plans", "joinalg", "versions", "sessions", "nodes", "pool"}
 REQUIRED = ["id", "title", "sim", "sql", "what", "need", "analogy", "how", "takeaways", "play", "play_ds"]
 
 
@@ -83,3 +83,64 @@ def test_dataset_tables_match_sql(d):
 def test_checklist_is_current():
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "sql_checklist.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr or r.stdout
+
+
+PROBLEMS = [p for f in sorted((SQL / "problems").glob("*.toml")) for p in load(f)["problem"]]
+P_REQUIRED = ["id", "level", "title", "dataset", "tables", "topics", "prompt", "solution", "hints", "explain"]
+
+
+def test_problem_ids_unique():
+    ids = [p["id"] for p in PROBLEMS]
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize("p", PROBLEMS, ids=lambda p: p["id"])
+def test_problem_shape(p):
+    for k in P_REQUIRED:
+        assert p.get(k), f"{p['id']} has no {k}"
+    assert p["level"] in ("easy", "medium", "hard")
+    ds = next((d for d in DATASETS if d["id"] == p["dataset"]), None)
+    assert ds, f"{p['id']}: unknown dataset {p['dataset']}"
+    for t in p["tables"]:
+        assert t in ds["tables"], f"{p['id']}: {t} is not a table of {p['dataset']}"
+    for t in p["topics"]:
+        assert t in BY, f"{p['id']}: topic {t} is not a concept id"
+    if p.get("ordered"):
+        assert re.search(r"\border\s+by\b", p["solution"], re.I), f"{p['id']} is ordered but its solution has no ORDER BY"
+
+
+def test_every_dataset_has_a_tweak():
+    for d in DATASETS:
+        assert d.get("tweak", "").strip(), f"{d['id']} has no tweak (the changed copy problems are judged on)"
+
+
+def test_problem_levels_match_the_brief():
+    n = {lv: sum(p["level"] == lv for p in PROBLEMS) for lv in ("easy", "medium", "hard")}
+    assert n == {"easy": 30, "medium": 40, "hard": 30}, n
+
+
+QUESTIONS = [q for f in sorted((SQL / "interview").glob("*.toml")) for q in load(f)["question"]]
+Q_REQUIRED = ["id", "level", "area", "q", "answer", "points", "trap", "follow", "see"]
+PROBLEM_IDS = {p["id"] for p in PROBLEMS}
+
+
+def test_interview_bank_size_and_ids():
+    ids = [q["id"] for q in QUESTIONS]
+    assert len(ids) >= 100, f"only {len(ids)} interview questions (the brief asks for 100+)"
+    assert len(ids) == len(set(ids))
+    for lv in ("Junior", "Mid-level", "Senior"):
+        assert sum(q["level"] == lv for q in QUESTIONS) >= 15, f"too few {lv} questions"
+
+
+@pytest.mark.parametrize("q", QUESTIONS, ids=lambda q: q["id"])
+def test_interview_question_shape(q):
+    for k in Q_REQUIRED:
+        assert q.get(k), f"{q['id']} has no {k}"
+    assert q["level"] in ("Junior", "Mid-level", "Senior")
+    assert len(q["points"]) >= 3, f"{q['id']}: give at least 3 points to tick"
+    for ref in q["see"]:
+        kind, _, rid = ref.partition("/")
+        assert (kind == "sql" and rid in BY) or (kind == "sqlp" and rid in PROBLEM_IDS), f"{q['id']}: unknown see ref {ref}"
+    assert bool(q.get("code")) == bool(q.get("ds")), f"{q['id']}: code and ds go together"
+    if q.get("ds"):
+        assert any(d["id"] == q["ds"] for d in DATASETS), f"{q['id']}: unknown dataset {q['ds']}"

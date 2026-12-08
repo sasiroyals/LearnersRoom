@@ -76,7 +76,11 @@ def render() -> str:
         lines += ["| Id | Title | Level | Dataset | Solutions checked | Review |", "| --- | --- | --- | --- | --- | --- |"]
         lines += [f"| `{p['id']}` | {p['title']} | {p['level']} | {p['dataset']} | {1 + len(p.get('alternatives', []))} | {p.get('review', 'pending')} |" for p in probs]
         lines.append("")
-    lines += ["## Interview questions", "", f"{len(qs)} written (target 100 or more).", ""]
+    lines += ["## Interview questions", "", f"{len(qs)} written (target 100 or more). Runnable = its example SQL runs without error in `tests/e2e/check_sql_problems.cjs`.", ""]
+    if qs:
+        lines += ["| Id | Level | Area | Links | Runnable | Review |", "| --- | --- | --- | --- | --- | --- |"]
+        lines += [f"| `{q['id']}` | {q['level']} | {q['area']} | {len(q.get('see', []))} | {q['ds'] if q.get('code') else '–'} | {q.get('review', 'pending')} |" for q in qs]
+        lines.append("")
     return "\n".join(lines) + "\n"
 
 

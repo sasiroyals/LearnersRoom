@@ -1,0 +1,511 @@
+# Easy practice problems (30). Original problems on the six practice databases in ../datasets/.
+# Each answer is judged on real PostgreSQL against `solution`, on the data and on the dataset's changed copy (`tweak`).
+# Format: content/sql/README.md ("Practice problems").
+
+[[problem]]
+id = "e01-pune-customers"
+level = "easy"
+title = "Customers in Pune"
+dataset = "shop"
+tables = ["customers"]
+topics = ["select", "where"]
+prompt = "The shop is planning a pop-up stall in Pune. List the full name and email of every customer whose city is Pune."
+solution = """
+SELECT full_name, email
+FROM customers
+WHERE city = 'Pune';
+"""
+hints = ["Filter rows with `WHERE`.", "Text values go in single quotes: `'Pune'`."]
+explain = "`WHERE city = 'Pune'` keeps only the rows whose city is exactly Pune. The SELECT list picks the two columns asked for."
+
+[[problem]]
+id = "e02-out-of-stock"
+level = "easy"
+title = "Empty shelves"
+dataset = "shop"
+tables = ["products"]
+topics = ["where", "order-by"]
+prompt = "Find every product that has no stock left (stock is 0). Show the product id and name, ordered by product id."
+ordered = true
+solution = """
+SELECT product_id, name
+FROM products
+WHERE stock = 0
+ORDER BY product_id;
+"""
+hints = ["Compare `stock` with 0.", "Finish with `ORDER BY product_id`."]
+explain = "A plain comparison in WHERE, then ORDER BY so the rows come back in a fixed order."
+
+[[problem]]
+id = "e03-five-priciest"
+level = "easy"
+title = "The five most expensive products"
+dataset = "shop"
+tables = ["products"]
+topics = ["order-by", "limit-offset"]
+prompt = "Show the name and price of the five most expensive products, most expensive first. If two products cost the same, list them by name."
+ordered = true
+solution = """
+SELECT name, price
+FROM products
+ORDER BY price DESC, name
+LIMIT 5;
+"""
+hints = ["Sort with `ORDER BY price DESC`.", "`LIMIT 5` keeps the first five rows after sorting."]
+explain = "Sort first, then cut: `ORDER BY price DESC, name` decides the order (name breaks ties), and `LIMIT 5` keeps the top five."
+
+[[problem]]
+id = "e04-no-city"
+level = "easy"
+title = "Customers with no city"
+dataset = "shop"
+tables = ["customers"]
+topics = ["null-handling", "where"]
+prompt = "Some customers never told us their city. List the customer id and full name of those customers."
+solution = """
+SELECT customer_id, full_name
+FROM customers
+WHERE city IS NULL;
+"""
+hints = ["A missing value is NULL.", "`city = NULL` never matches anything. Use `IS NULL`."]
+explain = "NULL means 'unknown', so `= NULL` is never true. `IS NULL` is the test for a missing value."
+
+[[problem]]
+id = "e05-distinct-cities"
+level = "easy"
+title = "Cities we ship to"
+dataset = "shop"
+tables = ["customers"]
+topics = ["distinct", "order-by"]
+prompt = "List each city that at least one customer lives in, once each, in alphabetical order. Leave out customers with no city."
+ordered = true
+solution = """
+SELECT DISTINCT city
+FROM customers
+WHERE city IS NOT NULL
+ORDER BY city;
+"""
+hints = ["`DISTINCT` removes repeated rows.", "Filter out NULL cities with `IS NOT NULL`."]
+explain = "`DISTINCT` keeps one copy of each city. The WHERE removes the customers with no city before that."
+
+[[problem]]
+id = "e06-count-orders-by-status"
+level = "easy"
+title = "Orders per status"
+dataset = "shop"
+tables = ["orders"]
+topics = ["group-by", "aggregates"]
+prompt = "How many orders are there in each status? Show the status and the number of orders."
+solution = """
+SELECT status, count(*) AS orders
+FROM orders
+GROUP BY status;
+"""
+hints = ["`GROUP BY status` makes one group per status.", "`count(*)` counts the rows in each group."]
+explain = "GROUP BY collapses the orders into one row per status, and `count(*)` counts how many orders fell into each."
+
+[[problem]]
+id = "e07-joined-2024"
+level = "easy"
+title = "Who joined in 2024"
+dataset = "shop"
+tables = ["customers"]
+topics = ["where", "data-types"]
+prompt = "List the full name and join date of every customer who joined during 2024, earliest first."
+ordered = true
+solution = """
+SELECT full_name, joined_on
+FROM customers
+WHERE joined_on >= '2024-01-01' AND joined_on < '2025-01-01'
+ORDER BY joined_on;
+"""
+hints = ["Dates compare like numbers: earlier is smaller.", "A year is everything from 1 January up to, but not including, the next 1 January."]
+explain = "A half-open range (`>= start` and `< next start`) catches every date in 2024 and nothing else, whatever the column's type."
+
+[[problem]]
+id = "e08-product-categories"
+level = "easy"
+title = "Products and their category"
+dataset = "shop"
+tables = ["products", "categories"]
+topics = ["inner-join"]
+prompt = "List every product's name next to the name of its category. Call the columns `product` and `category`."
+solution = """
+SELECT p.name AS product, c.name AS category
+FROM products p
+JOIN categories c ON c.category_id = p.category_id;
+"""
+hints = ["Each product row has a `category_id`.", "Join `categories` on that id."]
+explain = "The join matches each product to the category row with the same `category_id`, so both names sit on one row."
+
+[[problem]]
+id = "e09-big-transfers"
+level = "easy"
+title = "Large transfers"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["where", "order-by"]
+prompt = "Find all transfers of more than 800. Show the transfer id and amount, largest first; for equal amounts, lower transfer id first."
+ordered = true
+solution = """
+SELECT transfer_id, amount
+FROM transfers
+WHERE amount > 800
+ORDER BY amount DESC, transfer_id;
+"""
+hints = ["`WHERE amount > 800`.", "Two sort keys: amount descending, then transfer_id."]
+explain = "The filter keeps big transfers; the second sort key makes the order fixed when amounts tie."
+
+[[problem]]
+id = "e10-savings-accounts"
+level = "easy"
+title = "Open savings accounts"
+dataset = "bank"
+tables = ["accounts"]
+topics = ["where", "null-handling"]
+prompt = "List the account id and balance of every savings account that is still open (it has no closing date)."
+solution = """
+SELECT account_id, balance
+FROM accounts
+WHERE kind = 'savings' AND closed_on IS NULL;
+"""
+hints = ["Two conditions joined with `AND`.", "An open account has `closed_on IS NULL`."]
+explain = "Both tests must hold: the kind is savings, and there's no closing date."
+
+[[problem]]
+id = "e11-total-deposits"
+level = "easy"
+title = "Cash paid in"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["aggregates", "null-handling"]
+prompt = "A cash deposit is a transfer with no `from_account`. What is the total amount of all cash deposits? Return one number."
+solution = """
+SELECT sum(amount) AS deposited
+FROM transfers
+WHERE from_account IS NULL;
+"""
+hints = ["Filter to rows where `from_account IS NULL`.", "`sum(amount)` adds them up."]
+explain = "WHERE keeps only deposits, then `sum` adds their amounts into one row."
+
+[[problem]]
+id = "e12-clients-per-branch"
+level = "easy"
+title = "Clients per branch"
+dataset = "bank"
+tables = ["clients", "branches"]
+topics = ["inner-join", "group-by"]
+prompt = "For each branch, show the branch name and how many clients have it as their home branch."
+solution = """
+SELECT b.name, count(*) AS clients
+FROM clients c
+JOIN branches b ON b.branch_id = c.home_branch
+GROUP BY b.name;
+"""
+hints = ["Join clients to branches on `home_branch`.", "Group by the branch name and count."]
+explain = "The join gives each client their branch's name; grouping by that name and counting gives clients per branch."
+
+[[problem]]
+id = "e13-rent-memos"
+level = "easy"
+title = "Rent payments"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["where", "aggregates"]
+prompt = "How many transfers have the memo `rent`? Return one number."
+solution = """
+SELECT count(*) AS rent_payments
+FROM transfers
+WHERE memo = 'rent';
+"""
+hints = ["`count(*)` with a WHERE."]
+explain = "Filter to the rent memos, then count the rows left."
+
+[[problem]]
+id = "e14-overdrawn"
+level = "easy"
+title = "Below zero"
+dataset = "bank"
+tables = ["accounts"]
+topics = ["where"]
+prompt = "List the account id, kind and balance of every account with a negative balance."
+solution = """
+SELECT account_id, kind, balance
+FROM accounts
+WHERE balance < 0;
+"""
+hints = ["`balance < 0`."]
+explain = "A single comparison. Loans are stored as negative balances, so they show up here."
+
+[[problem]]
+id = "e15-engineers"
+level = "easy"
+title = "The Engineering department"
+dataset = "staff"
+tables = ["employees", "departments"]
+topics = ["inner-join", "where"]
+prompt = "List the full name and title of everyone in the department called Engineering."
+solution = """
+SELECT e.full_name, e.title
+FROM employees e
+JOIN departments d ON d.dept_id = e.dept_id
+WHERE d.name = 'Engineering';
+"""
+hints = ["Employees store a `dept_id`, not the department's name.", "Join departments and filter on its name."]
+explain = "Joining lets you filter employees by a column that lives in another table, the department's name."
+
+[[problem]]
+id = "e16-no-bonus"
+level = "easy"
+title = "No bonus"
+dataset = "staff"
+tables = ["employees"]
+topics = ["null-handling"]
+prompt = "How many employees have no bonus recorded? Return one number."
+solution = """
+SELECT count(*) AS without_bonus
+FROM employees
+WHERE bonus IS NULL;
+"""
+hints = ["No bonus recorded means `bonus` is NULL."]
+explain = "`IS NULL` finds the missing bonuses; `count(*)` counts those rows. Note `count(bonus)` would count the opposite: only non-NULL values."
+
+[[problem]]
+id = "e17-average-salary"
+level = "easy"
+title = "Average salary per department"
+dataset = "staff"
+tables = ["employees"]
+topics = ["group-by", "aggregates"]
+prompt = "Show each `dept_id` and the average salary of the people in it, rounded to whole numbers. Leave out people with no department."
+solution = """
+SELECT dept_id, round(avg(salary)) AS avg_salary
+FROM employees
+WHERE dept_id IS NOT NULL
+GROUP BY dept_id;
+"""
+hints = ["`avg(salary)` per `GROUP BY dept_id`.", "`round(x)` rounds to a whole number."]
+explain = "WHERE removes the people without a department before grouping; `round(avg(...))` gives one whole number per department."
+
+[[problem]]
+id = "e18-open-projects"
+level = "easy"
+title = "Projects still running"
+dataset = "staff"
+tables = ["projects"]
+topics = ["null-handling", "order-by"]
+prompt = "List the names of projects that have no end date yet, ordered by start date (earliest first)."
+ordered = true
+solution = """
+SELECT name
+FROM projects
+WHERE ends_on IS NULL
+ORDER BY starts_on, name;
+"""
+hints = ["No end date means `ends_on IS NULL`.", "You can sort by a column you don't select."]
+explain = "ORDER BY can use any column of the table, even one that isn't in the SELECT list."
+
+[[problem]]
+id = "e19-hired-recently"
+level = "easy"
+title = "Newest hires"
+dataset = "staff"
+tables = ["employees"]
+topics = ["order-by", "limit-offset"]
+prompt = "Show the full name and hire date of the three most recently hired people, newest first. Break ties by name."
+ordered = true
+solution = """
+SELECT full_name, hired_on
+FROM employees
+ORDER BY hired_on DESC, full_name
+LIMIT 3;
+"""
+hints = ["Newest first means `DESC`.", "`LIMIT 3`."]
+explain = "Sort by hire date descending, then keep three rows."
+
+[[problem]]
+id = "e20-allergic"
+level = "easy"
+title = "Penicillin allergy"
+dataset = "clinic"
+tables = ["patients"]
+topics = ["where", "data-types"]
+prompt = "`allergies` is a list (an array of text). List the full name of every patient whose list includes `penicillin`."
+solution = """
+SELECT full_name
+FROM patients
+WHERE 'penicillin' = ANY (allergies);
+"""
+hints = ["`value = ANY (array)` is true when the array contains the value.", "You could also use `allergies @> '{penicillin}'`."]
+explain = "`= ANY (array)` checks every element of the array. It's the array version of IN."
+
+[[problem]]
+id = "e21-no-shows"
+level = "easy"
+title = "Missed appointments"
+dataset = "clinic"
+tables = ["appointments"]
+topics = ["where", "aggregates"]
+prompt = "How many appointments have the status `no_show`? Return one number."
+solution = """
+SELECT count(*) AS no_shows
+FROM appointments
+WHERE status = 'no_show';
+"""
+hints = ["Filter by status, then count."]
+explain = "WHERE then `count(*)`."
+
+[[problem]]
+id = "e22-doctor-specialties"
+level = "easy"
+title = "Specialties on offer"
+dataset = "clinic"
+tables = ["doctors"]
+topics = ["distinct", "order-by"]
+prompt = "List the clinic's specialties, once each, alphabetically."
+ordered = true
+solution = """
+SELECT DISTINCT specialty
+FROM doctors
+ORDER BY specialty;
+"""
+hints = ["Two doctors can share a specialty: remove repeats with DISTINCT."]
+explain = "`DISTINCT` gives one row per specialty; ORDER BY sorts them."
+
+[[problem]]
+id = "e23-long-visits"
+level = "easy"
+title = "Hour-long appointments"
+dataset = "clinic"
+tables = ["appointments", "patients"]
+topics = ["inner-join", "where"]
+prompt = "List the appointment id and patient's full name for every 60-minute appointment. Order by appointment id."
+ordered = true
+solution = """
+SELECT a.appt_id, p.full_name
+FROM appointments a
+JOIN patients p ON p.patient_id = a.patient_id
+WHERE a.minutes = 60
+ORDER BY a.appt_id;
+"""
+hints = ["Join patients on `patient_id`.", "Filter `minutes = 60`."]
+explain = "Join for the name, filter on the length, sort by id."
+
+[[problem]]
+id = "e24-low-stock-items"
+level = "easy"
+title = "Light items"
+dataset = "warehouse"
+tables = ["items"]
+topics = ["where", "order-by"]
+prompt = "List the SKU, name and weight of items that weigh less than 1 kg, lightest first. Break ties by SKU."
+ordered = true
+solution = """
+SELECT sku, name, weight_kg
+FROM items
+WHERE weight_kg < 1
+ORDER BY weight_kg, sku;
+"""
+hints = ["`weight_kg < 1`.", "Sort by weight, then SKU."]
+explain = "A comparison and a two-key sort."
+
+[[problem]]
+id = "e25-supplier-countries"
+level = "easy"
+title = "Suppliers by lead time"
+dataset = "warehouse"
+tables = ["suppliers"]
+topics = ["select", "order-by"]
+prompt = "Show each supplier's name, country and lead time in days, quickest supplier first. Break ties by name."
+ordered = true
+solution = """
+SELECT name, country, lead_days
+FROM suppliers
+ORDER BY lead_days, name;
+"""
+hints = ["The quickest supplier has the smallest `lead_days`."]
+explain = "Ascending sort on lead time puts the quickest first."
+
+[[problem]]
+id = "e26-received-count"
+level = "easy"
+title = "Deliveries received"
+dataset = "warehouse"
+tables = ["movements"]
+topics = ["where", "aggregates"]
+prompt = "How many units were received in total? Add up `change` over the movements whose reason is `received`. Return one number."
+solution = """
+SELECT sum(change) AS units_received
+FROM movements
+WHERE reason = 'received';
+"""
+hints = ["`sum(change)` with a WHERE on `reason`."]
+explain = "Received movements have positive changes; adding them gives the units that came in."
+
+[[problem]]
+id = "e27-verified-users"
+level = "easy"
+title = "Verified accounts"
+dataset = "social"
+tables = ["users"]
+topics = ["where", "order-by"]
+prompt = "List the handle and display name of every verified user, ordered by handle."
+ordered = true
+solution = """
+SELECT handle, display_name
+FROM users
+WHERE verified
+ORDER BY handle;
+"""
+hints = ["`verified` is a boolean: `WHERE verified` is enough."]
+explain = "A boolean column can be the whole condition. `WHERE verified = true` works too."
+
+[[problem]]
+id = "e28-replies"
+level = "easy"
+title = "Replies"
+dataset = "social"
+tables = ["posts"]
+topics = ["null-handling", "aggregates"]
+prompt = "A reply is a post whose `reply_to` is set. How many posts are replies? Return one number."
+solution = """
+SELECT count(*) AS replies
+FROM posts
+WHERE reply_to IS NOT NULL;
+"""
+hints = ["Set means not NULL."]
+explain = "`IS NOT NULL` keeps replies; `count(*)` counts them. `count(reply_to)` would give the same number, since it skips NULLs."
+
+[[problem]]
+id = "e29-posts-per-tag"
+level = "easy"
+title = "Posts per tag"
+dataset = "social"
+tables = ["tags"]
+topics = ["group-by", "order-by"]
+prompt = "Show each tag and how many posts carry it, most used first. Break ties alphabetically by tag."
+ordered = true
+solution = """
+SELECT tag, count(*) AS posts
+FROM tags
+GROUP BY tag
+ORDER BY posts DESC, tag;
+"""
+hints = ["Group by tag and count.", "You can ORDER BY the alias of the count."]
+explain = "GROUP BY then ORDER BY the count. ORDER BY may use a column alias from the SELECT list."
+
+[[problem]]
+id = "e30-handles-with-o"
+level = "easy"
+title = "Handles that start with a letter"
+dataset = "social"
+tables = ["users"]
+topics = ["where"]
+prompt = "Every handle starts with `@`. List the handles whose first letter after the `@` is `s` or `t`."
+solution = """
+SELECT handle
+FROM users
+WHERE handle LIKE '@s%' OR handle LIKE '@t%';
+"""
+hints = ["`LIKE` matches patterns: `%` stands for any text.", "Two patterns joined with OR."]
+explain = "`'@s%'` means: starts with @s, then anything. The OR accepts either letter."

@@ -1,0 +1,772 @@
+# Medium practice problems (40). Joins of several tables, grouping with HAVING, subqueries, CASE, CTEs, first window
+# functions, and a few that change data (judged with `check`).
+
+[[problem]]
+id = "m01-never-ordered"
+level = "medium"
+title = "Customers who never wrote a review"
+dataset = "shop"
+tables = ["customers", "reviews"]
+topics = ["left-join", "null-handling"]
+prompt = "List the full name of every customer who has never written a review."
+solution = """
+SELECT c.full_name
+FROM customers c
+LEFT JOIN reviews r ON r.customer_id = c.customer_id
+WHERE r.review_id IS NULL;
+"""
+hints = ["A LEFT JOIN keeps customers even when no review matches.", "Where nothing matched, the review columns are NULL."]
+explain = "LEFT JOIN keeps every customer; for customers with no reviews, `r.review_id` comes back NULL, and the WHERE keeps exactly those. `NOT EXISTS` works too."
+
+[[problem]]
+id = "m02-order-totals"
+level = "medium"
+title = "Order totals"
+dataset = "shop"
+tables = ["order_items"]
+topics = ["group-by", "aggregates"]
+prompt = "For each order, work out its total: the sum of quantity × unit price over its lines. Show the order id and the total, largest total first, then by order id."
+ordered = true
+solution = """
+SELECT order_id, sum(quantity * unit_price) AS total
+FROM order_items
+GROUP BY order_id
+ORDER BY total DESC, order_id;
+"""
+hints = ["Multiply inside the sum: `sum(quantity * unit_price)`.", "Group by order_id."]
+explain = "The expression is worked out per line, then summed per order."
+
+[[problem]]
+id = "m03-repeat-customers"
+level = "medium"
+title = "Regulars"
+dataset = "shop"
+tables = ["customers", "orders"]
+topics = ["group-by", "having", "inner-join"]
+prompt = "List the full name and number of delivered orders of every customer with at least 3 delivered orders. Most first, then by name."
+ordered = true
+solution = """
+SELECT c.full_name, count(*) AS orders
+FROM customers c
+JOIN orders o ON o.customer_id = c.customer_id
+WHERE o.status = 'delivered'
+GROUP BY c.customer_id, c.full_name
+HAVING count(*) >= 3
+ORDER BY orders DESC, c.full_name;
+"""
+hints = ["WHERE keeps the delivered orders; GROUP BY counts them per customer.", "Filter the groups with HAVING, not WHERE."]
+explain = "WHERE filters rows before grouping; HAVING filters the groups after counting. Grouping by the id as well as the name keeps two customers with the same name apart."
+
+[[problem]]
+id = "m04-best-rated"
+level = "medium"
+title = "Best-rated products"
+dataset = "shop"
+tables = ["products", "reviews"]
+topics = ["aggregates", "having", "inner-join"]
+prompt = "For products with at least 2 reviews, show the product name, the number of reviews and the average stars rounded to 2 decimals. Highest average first, then by name."
+ordered = true
+solution = """
+SELECT p.name, count(*) AS reviews, round(avg(r.stars), 2) AS avg_stars
+FROM products p
+JOIN reviews r ON r.product_id = p.product_id
+GROUP BY p.product_id, p.name
+HAVING count(*) >= 2
+ORDER BY avg_stars DESC, p.name;
+"""
+hints = ["Join reviews to products, group per product.", "`round(avg(stars), 2)`; `HAVING count(*) >= 2`."]
+explain = "Group per product, keep groups with enough reviews, and sort by the rounded average."
+
+[[problem]]
+id = "m05-category-revenue"
+level = "medium"
+title = "Revenue by category"
+dataset = "shop"
+tables = ["order_items", "products", "categories", "orders"]
+topics = ["inner-join", "group-by"]
+prompt = "Revenue counts only lines of orders that were `delivered`. For each category that earned anything, show the category name and its revenue (quantity × unit price), highest first, then by name."
+ordered = true
+solution = """
+SELECT c.name, sum(oi.quantity * oi.unit_price) AS revenue
+FROM order_items oi
+JOIN orders o ON o.order_id = oi.order_id
+JOIN products p ON p.product_id = oi.product_id
+JOIN categories c ON c.category_id = p.category_id
+WHERE o.status = 'delivered'
+GROUP BY c.name
+ORDER BY revenue DESC, c.name;
+"""
+hints = ["Four tables: lines → orders (for status) and lines → products → categories.", "Filter on status before grouping."]
+explain = "Each join adds one fact: the order's status, the line's product, the product's category. Then a normal GROUP BY."
+
+[[problem]]
+id = "m06-referrers"
+level = "medium"
+title = "Who referred whom"
+dataset = "shop"
+tables = ["customers"]
+topics = ["self-join"]
+prompt = "Some customers were referred by another customer (`referred_by`). List each referred customer's full name next to the full name of the customer who referred them. Call the columns `customer` and `referred_by`."
+solution = """
+SELECT c.full_name AS customer, r.full_name AS referred_by
+FROM customers c
+JOIN customers r ON r.customer_id = c.referred_by;
+"""
+hints = ["Join the customers table to itself.", "Give the two copies different aliases."]
+explain = "A self-join: one copy plays the customer, the other the referrer, matched on `referred_by`."
+
+[[problem]]
+id = "m07-above-average-price"
+level = "medium"
+title = "Pricier than average"
+dataset = "shop"
+tables = ["products"]
+topics = ["subqueries"]
+prompt = "List the name and price of products that cost more than the average price of all products."
+solution = """
+SELECT name, price
+FROM products
+WHERE price > (SELECT avg(price) FROM products);
+"""
+hints = ["Work out the average in a subquery.", "A subquery that returns one value can be compared like a number."]
+explain = "The inner query runs once and returns a single number, which the outer WHERE compares against."
+
+[[problem]]
+id = "m08-price-band"
+level = "medium"
+title = "Price bands"
+dataset = "shop"
+tables = ["products"]
+topics = ["case", "group-by"]
+prompt = "Put each product in a price band: `budget` under 15, `mid` from 15 up to (not including) 50, `premium` from 50. Show each band and how many products are in it."
+solution = """
+SELECT CASE WHEN price < 15 THEN 'budget'
+            WHEN price < 50 THEN 'mid'
+            ELSE 'premium' END AS band,
+       count(*) AS products
+FROM products
+GROUP BY band;
+"""
+hints = ["CASE WHEN … THEN … ELSE … END picks a label per row.", "You can GROUP BY the CASE expression (or its alias)."]
+explain = "CASE tests the conditions in order and returns the first that matches. Grouping by it counts each band."
+
+[[problem]]
+id = "m09-monthly-orders"
+level = "medium"
+title = "Orders per month"
+dataset = "shop"
+tables = ["orders"]
+topics = ["group-by", "data-types"]
+prompt = "Count the orders placed in each month of 2025. Show the month as the first day of that month (a date) and the count, in date order."
+ordered = true
+solution = """
+SELECT date_trunc('month', ordered_at)::date AS month, count(*) AS orders
+FROM orders
+WHERE ordered_at >= '2025-01-01' AND ordered_at < '2026-01-01'
+GROUP BY month
+ORDER BY month;
+"""
+hints = ["`date_trunc('month', ts)` rounds a timestamp down to the start of its month.", "Cast it with `::date`."]
+explain = "`date_trunc` turns every timestamp in a month into the same value, so grouping by it groups by month."
+
+[[problem]]
+id = "m10-coupon-share"
+level = "medium"
+title = "Coupon use"
+dataset = "shop"
+tables = ["orders"]
+topics = ["aggregates", "case"]
+prompt = "What percentage of orders used a coupon? Return one number rounded to 1 decimal place."
+solution = """
+SELECT round(100.0 * count(coupon) / count(*), 1) AS pct_with_coupon
+FROM orders;
+"""
+hints = ["`count(coupon)` counts only non-NULL coupons.", "Multiply by 100.0 so the division isn't whole-number division."]
+explain = "`count(column)` skips NULLs, `count(*)` doesn't. Using `100.0` makes the division decimal."
+
+[[problem]]
+id = "m11-top-product-per-category"
+level = "medium"
+title = "Most expensive in each category"
+dataset = "shop"
+tables = ["products", "categories"]
+topics = ["window-functions", "rank-dense-rank"]
+prompt = "For each category that has products, show the category name, the name and price of its most expensive product. If two products tie for top price in a category, show both."
+solution = """
+SELECT category, name, price
+FROM (
+  SELECT c.name AS category, p.name, p.price,
+         rank() OVER (PARTITION BY p.category_id ORDER BY p.price DESC) AS r
+  FROM products p
+  JOIN categories c ON c.category_id = p.category_id
+) ranked
+WHERE r = 1;
+"""
+hints = ["`rank() OVER (PARTITION BY category ORDER BY price DESC)` numbers products within each category.", "You can't filter on a window function in the same SELECT: wrap it in a subquery."]
+explain = "The window function ranks inside each category; `rank` gives ties the same number, so both tied products get 1. The outer query keeps rank 1."
+
+[[problem]]
+id = "m12-account-totals"
+level = "medium"
+title = "Money per client"
+dataset = "bank"
+tables = ["clients", "accounts"]
+topics = ["inner-join", "group-by"]
+prompt = "For each client, show their full name and the total balance across their open accounts that are not loans. Leave out clients with no such account. Order by total, highest first, then by name."
+ordered = true
+solution = """
+SELECT c.full_name, sum(a.balance) AS total
+FROM clients c
+JOIN accounts a ON a.client_id = c.client_id
+WHERE a.kind <> 'loan' AND a.closed_on IS NULL
+GROUP BY c.client_id, c.full_name
+ORDER BY total DESC, c.full_name;
+"""
+hints = ["Filter the accounts first: not a loan, not closed.", "Then group per client."]
+explain = "The WHERE removes loans and closed accounts before summing."
+
+[[problem]]
+id = "m13-busiest-account"
+level = "medium"
+title = "Most active account"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["union", "group-by"]
+prompt = "An account takes part in a transfer if it is either side of it. Which account takes part in the most transfers? Show the account id and the number. If several tie, show all of them."
+solution = """
+WITH sides AS (
+  SELECT from_account AS account_id FROM transfers WHERE from_account IS NOT NULL
+  UNION ALL
+  SELECT to_account FROM transfers WHERE to_account IS NOT NULL
+), counts AS (
+  SELECT account_id, count(*) AS n FROM sides GROUP BY account_id
+)
+SELECT account_id, n
+FROM counts
+WHERE n = (SELECT max(n) FROM counts);
+"""
+hints = ["Stack both sides into one column with UNION ALL.", "Count per account, then keep the rows equal to the maximum."]
+explain = "UNION ALL (not UNION) keeps every appearance. Comparing to `max(n)` keeps ties, which `LIMIT 1` would drop."
+
+[[problem]]
+id = "m14-net-flow"
+level = "medium"
+title = "Net flow per account"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["case", "union", "group-by"]
+prompt = "For every account that appears in any transfer, show the account id and its net flow: money received minus money sent. Order by account id."
+ordered = true
+solution = """
+SELECT account_id, sum(amount) AS net
+FROM (
+  SELECT to_account AS account_id, amount FROM transfers WHERE to_account IS NOT NULL
+  UNION ALL
+  SELECT from_account, -amount FROM transfers WHERE from_account IS NOT NULL
+) flows
+GROUP BY account_id
+ORDER BY account_id;
+"""
+hints = ["Received money is positive, sent money is negative.", "Make one list of (account, signed amount) and sum it."]
+explain = "Turning each transfer into a + row for the receiver and a − row for the sender makes the net a plain sum."
+
+[[problem]]
+id = "m15-no-transfers"
+level = "medium"
+title = "Never paid into"
+dataset = "bank"
+tables = ["accounts", "transfers"]
+topics = ["exists-in"]
+prompt = "List the account id of every account that has never received money: it is never the `to_account` of a transfer."
+solution = """
+SELECT a.account_id
+FROM accounts a
+WHERE NOT EXISTS (
+  SELECT 1 FROM transfers t
+  WHERE t.to_account = a.account_id
+);
+"""
+hints = ["`NOT EXISTS (subquery)` is true when the subquery finds nothing.", "Be careful with `NOT IN` when the list can contain NULL."]
+explain = "NOT EXISTS checks, for each account, whether any transfer pays into it. `NOT IN (SELECT to_account FROM transfers)` would return nothing at all, because that list contains NULLs (the withdrawals)."
+
+[[problem]]
+id = "m16-age-groups"
+level = "medium"
+title = "Clients by decade of birth"
+dataset = "bank"
+tables = ["clients"]
+topics = ["group-by", "data-types"]
+prompt = "Group clients by the decade they were born in (1960, 1970, …). Show the decade and the number of clients, in decade order."
+ordered = true
+solution = """
+SELECT (extract(year FROM born_on)::int / 10) * 10 AS decade, count(*) AS clients
+FROM clients
+GROUP BY decade
+ORDER BY decade;
+"""
+hints = ["`extract(year FROM born_on)` gives the year.", "Integer division by 10, times 10, rounds down to the decade."]
+explain = "1988 / 10 = 198 in integer arithmetic; × 10 gives 1980."
+
+[[problem]]
+id = "m17-monthly-transfer-volume"
+level = "medium"
+title = "Largest transfer each month"
+dataset = "bank"
+tables = ["transfers"]
+topics = ["group-by", "aggregates"]
+prompt = "For each calendar month that has transfers, show the month (first day, as a date), the number of transfers and the largest amount. In month order."
+ordered = true
+solution = """
+SELECT date_trunc('month', made_at)::date AS month, count(*) AS transfers, max(amount) AS largest
+FROM transfers
+GROUP BY month
+ORDER BY month;
+"""
+hints = ["Group by `date_trunc('month', made_at)`.", "Two aggregates in one SELECT."]
+explain = "One GROUP BY can feed several aggregates at once."
+
+[[problem]]
+id = "m18-deactivate-small"
+level = "medium"
+title = "Close the empty accounts"
+dataset = "bank"
+tables = ["accounts"]
+topics = ["update", "where"]
+prompt = "Close every open current account whose balance is under 50: set its `closed_on` to `2025-12-31`. Don't touch accounts that are already closed."
+check = "SELECT account_id, closed_on FROM accounts ORDER BY account_id;"
+solution = """
+UPDATE accounts
+SET closed_on = '2025-12-31'
+WHERE kind = 'current' AND balance < 50 AND closed_on IS NULL;
+"""
+hints = ["UPDATE … SET … WHERE.", "Three conditions: kind, balance, still open."]
+explain = "The WHERE picks exactly the rows to change. Without `closed_on IS NULL`, an account closed earlier would get its date overwritten. The answer is checked by reading the whole table afterwards."
+
+[[problem]]
+id = "m19-managers-team-size"
+level = "medium"
+title = "Team sizes"
+dataset = "staff"
+tables = ["employees"]
+topics = ["self-join", "group-by"]
+prompt = "For every manager (anyone someone reports to), show the manager's full name and how many people report directly to them. Most reports first, then by name."
+ordered = true
+solution = """
+SELECT m.full_name, count(*) AS reports
+FROM employees e
+JOIN employees m ON m.emp_id = e.manager_id
+GROUP BY m.emp_id, m.full_name
+ORDER BY reports DESC, m.full_name;
+"""
+hints = ["Join employees to employees on `manager_id`.", "Group by the manager side."]
+explain = "Each employee row is joined to its manager's row, so counting per manager counts direct reports."
+
+[[problem]]
+id = "m20-earns-more-than-boss"
+level = "medium"
+title = "Close to the boss"
+dataset = "staff"
+tables = ["employees"]
+topics = ["self-join"]
+prompt = "List the full name, salary and manager's salary of anyone who earns at least 85% of what their own manager earns."
+solution = """
+SELECT e.full_name, e.salary, m.salary AS manager_salary
+FROM employees e
+JOIN employees m ON m.emp_id = e.manager_id
+WHERE e.salary >= 0.85 * m.salary;
+"""
+hints = ["Self-join employee to manager.", "Compare the two salaries in WHERE."]
+explain = "With both rows side by side, comparing their salaries is an ordinary WHERE."
+
+[[problem]]
+id = "m21-busiest-people"
+level = "medium"
+title = "Over-committed"
+dataset = "staff"
+tables = ["employees", "assignments"]
+topics = ["group-by", "having", "inner-join"]
+prompt = "Some people are assigned to more than one project. List the full name and total weekly hours of anyone whose assignments add up to more than 40 hours. Order by hours, most first, then by name."
+ordered = true
+solution = """
+SELECT e.full_name, sum(a.hours_week) AS hours
+FROM employees e
+JOIN assignments a ON a.emp_id = e.emp_id
+GROUP BY e.emp_id, e.full_name
+HAVING sum(a.hours_week) > 40
+ORDER BY hours DESC, e.full_name;
+"""
+hints = ["Sum hours per person.", "HAVING for the > 40 test."]
+explain = "Group per person, sum the hours, keep the groups over 40."
+
+[[problem]]
+id = "m22-unassigned"
+level = "medium"
+title = "Not on any project"
+dataset = "staff"
+tables = ["employees", "assignments"]
+topics = ["exists-in", "left-join"]
+prompt = "List the full name of every employee who has no project assignment, ordered by name."
+ordered = true
+solution = """
+SELECT full_name
+FROM employees e
+WHERE NOT EXISTS (SELECT 1 FROM assignments a WHERE a.emp_id = e.emp_id)
+ORDER BY full_name;
+"""
+hints = ["NOT EXISTS or LEFT JOIN … IS NULL."]
+explain = "For each employee, the subquery looks for any assignment; NOT EXISTS keeps those with none."
+
+[[problem]]
+id = "m23-dept-payroll-share"
+level = "medium"
+title = "Share of payroll"
+dataset = "staff"
+tables = ["employees", "departments"]
+topics = ["window-functions", "aggregates"]
+prompt = "For each department, show its name, its total salary, and that total as a percentage of the whole company's salaries, rounded to 1 decimal. Leave out people with no department from both. Highest share first."
+ordered = true
+solution = """
+SELECT d.name, sum(e.salary) AS payroll,
+       round(100 * sum(e.salary) / sum(sum(e.salary)) OVER (), 1) AS pct
+FROM employees e
+JOIN departments d ON d.dept_id = e.dept_id
+GROUP BY d.dept_id, d.name
+ORDER BY pct DESC, d.name;
+"""
+hints = ["A window function can run over the grouped rows: `sum(sum(salary)) OVER ()`.", "Or divide by a subquery that sums all salaries."]
+explain = "`OVER ()` with no partition means 'over all rows of the result', so `sum(sum(salary)) OVER ()` is the company total, next to each department's own sum."
+
+[[problem]]
+id = "m24-salary-rank-in-dept"
+level = "medium"
+title = "Rank within the department"
+dataset = "staff"
+tables = ["employees"]
+topics = ["rank-dense-rank", "window-functions"]
+prompt = "For every employee with a department, show full name, dept_id, salary and their salary rank inside their department (1 = highest; equal salaries share a rank and the next rank is not skipped). Order by dept_id, then rank, then name."
+ordered = true
+solution = """
+SELECT full_name, dept_id, salary,
+       dense_rank() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS salary_rank
+FROM employees
+WHERE dept_id IS NOT NULL
+ORDER BY dept_id, salary_rank, full_name;
+"""
+hints = ["'Not skipped' means `dense_rank`, not `rank`.", "PARTITION BY dept_id."]
+explain = "`dense_rank` gives 1, 1, 2 for a tie; `rank` would give 1, 1, 3."
+
+[[problem]]
+id = "m25-give-raise"
+level = "medium"
+title = "Raise for Support"
+dataset = "staff"
+tables = ["employees", "departments"]
+topics = ["update", "subqueries"]
+prompt = "Give everyone in the department named Support a 5% raise, rounded to 2 decimals."
+check = "SELECT emp_id, salary FROM employees ORDER BY emp_id;"
+solution = """
+UPDATE employees
+SET salary = round(salary * 1.05, 2)
+WHERE dept_id = (SELECT dept_id FROM departments WHERE name = 'Support');
+"""
+hints = ["Find Support's dept_id with a subquery.", "`round(salary * 1.05, 2)`."]
+explain = "The subquery turns the department's name into its id, so the UPDATE needs no join. Checked by reading every salary afterwards."
+
+[[problem]]
+id = "m26-busiest-doctor"
+level = "medium"
+title = "Appointments per doctor"
+dataset = "clinic"
+tables = ["doctors", "appointments"]
+topics = ["left-join", "group-by"]
+prompt = "For every doctor, show their full name and how many appointments they had that were attended. Include doctors with none (count 0). Most first, then by name."
+ordered = true
+solution = """
+SELECT d.full_name, count(a.appt_id) AS attended
+FROM doctors d
+LEFT JOIN appointments a ON a.doctor_id = d.doctor_id AND a.status = 'attended'
+GROUP BY d.doctor_id, d.full_name
+ORDER BY attended DESC, d.full_name;
+"""
+hints = ["Put the status test in the ON clause, not WHERE, or doctors with none disappear.", "`count(a.appt_id)` counts 0 for no match."]
+explain = "With LEFT JOIN, a condition in WHERE would remove the doctors whose appointment columns are NULL. In ON, it only limits which appointments match."
+
+[[problem]]
+id = "m27-patient-ages"
+level = "medium"
+title = "Children seen"
+dataset = "clinic"
+tables = ["patients", "appointments"]
+topics = ["exists-in", "data-types"]
+prompt = "List the full name of every patient who was under 18 on 1 March 2025 and has at least one appointment. Order by name."
+ordered = true
+solution = """
+SELECT p.full_name
+FROM patients p
+WHERE age(date '2025-03-01', p.born_on) < interval '18 years'
+  AND EXISTS (SELECT 1 FROM appointments a WHERE a.patient_id = p.patient_id)
+ORDER BY p.full_name;
+"""
+hints = ["`age(date1, date2)` gives an interval.", "EXISTS for 'has at least one appointment'."]
+explain = "`age()` returns years, months and days between two dates; comparing it to `interval '18 years'` tests the age."
+
+[[problem]]
+id = "m28-prescription-days"
+level = "medium"
+title = "Most prescribed medicine"
+dataset = "clinic"
+tables = ["medicines", "prescriptions"]
+topics = ["inner-join", "group-by"]
+prompt = "For each medicine that has been prescribed, show its name and the total number of doses prescribed (daily doses × days, added up). Most doses first, then by name."
+ordered = true
+solution = """
+SELECT m.name, sum(p.daily_doses * p.days) AS doses
+FROM prescriptions p
+JOIN medicines m ON m.medicine_id = p.medicine_id
+GROUP BY m.medicine_id, m.name
+ORDER BY doses DESC, m.name;
+"""
+hints = ["Doses per prescription = daily_doses * days."]
+explain = "Compute per row, sum per medicine."
+
+[[problem]]
+id = "m29-no-show-rate"
+level = "medium"
+title = "No-show rate by weekday"
+dataset = "clinic"
+tables = ["appointments"]
+topics = ["case", "group-by"]
+prompt = "For each day of the week that has appointments, show the weekday number (`extract(isodow …)`, 1 = Monday) and the percentage of its appointments that were no-shows, rounded to 1 decimal. Order by weekday."
+ordered = true
+solution = """
+SELECT extract(isodow FROM starts_at)::int AS weekday,
+       round(100.0 * count(*) FILTER (WHERE status = 'no_show') / count(*), 1) AS no_show_pct
+FROM appointments
+GROUP BY weekday
+ORDER BY weekday;
+"""
+hints = ["`count(*) FILTER (WHERE …)` counts only some rows of the group.", "Or `sum(CASE WHEN status = 'no_show' THEN 1 ELSE 0 END)`."]
+explain = "FILTER lets one aggregate count a subset of the group while `count(*)` counts it all."
+
+[[problem]]
+id = "m30-double-booked-patients"
+level = "medium"
+title = "Each patient's latest visit"
+dataset = "clinic"
+tables = ["appointments", "patients"]
+topics = ["order-by", "window-functions"]
+prompt = "For each patient with appointments, show their full name, the start time and the status of their most recent appointment. Order by name."
+ordered = true
+solution = """
+SELECT full_name, starts_at, status
+FROM (
+  SELECT DISTINCT ON (p.patient_id) p.full_name, a.starts_at, a.status
+  FROM appointments a
+  JOIN patients p ON p.patient_id = a.patient_id
+  ORDER BY p.patient_id, a.starts_at DESC
+) latest
+ORDER BY full_name;
+"""
+hints = ["PostgreSQL's `DISTINCT ON (x)` keeps the first row of each x, in ORDER BY order.", "Or number each patient's appointments with `row_number()` and keep number 1."]
+explain = "DISTINCT ON keeps one row per patient: the first after sorting that patient's appointments newest first. Its ORDER BY must start with the DISTINCT ON columns, so a second, outer query sorts the result by name."
+
+[[problem]]
+id = "m31-cancel-future"
+level = "medium"
+title = "Dr. Price is away"
+dataset = "clinic"
+tables = ["appointments", "doctors"]
+topics = ["update", "subqueries"]
+prompt = "Dr. Owen Price is away. Mark all of his appointments that are still `booked` as `cancelled`."
+check = "SELECT appt_id, status FROM appointments ORDER BY appt_id;"
+solution = """
+UPDATE appointments
+SET status = 'cancelled'
+WHERE status = 'booked'
+  AND doctor_id = (SELECT doctor_id FROM doctors WHERE full_name = 'Dr. Owen Price');
+"""
+hints = ["Only `booked` ones change.", "Find his doctor_id with a subquery."]
+explain = "The WHERE combines the doctor and the status, so attended appointments keep their history."
+
+[[problem]]
+id = "m32-stock-value"
+level = "medium"
+title = "Stock value per warehouse"
+dataset = "warehouse"
+tables = ["stock", "items", "warehouses"]
+topics = ["inner-join", "group-by"]
+prompt = "For each warehouse, show its code and the value of the stock it holds (on hand × unit cost, added up), highest first."
+ordered = true
+solution = """
+SELECT w.code, sum(s.on_hand * i.unit_cost) AS value
+FROM stock s
+JOIN items i ON i.sku = s.sku
+JOIN warehouses w ON w.warehouse_id = s.warehouse_id
+GROUP BY w.warehouse_id, w.code
+ORDER BY value DESC, w.code;
+"""
+hints = ["The cost lives in `items`, the quantity in `stock`."]
+explain = "Join quantity to cost, multiply per row, sum per warehouse."
+
+[[problem]]
+id = "m33-reorder-list"
+level = "medium"
+title = "Time to reorder"
+dataset = "warehouse"
+tables = ["stock", "items"]
+topics = ["group-by", "having"]
+prompt = "Buyers want a safety margin: an item needs reordering when the stock available across all warehouses (on hand minus reserved, added up) is below 2.5 times its `reorder_at` level. List the SKU, name and available quantity of those items, by SKU."
+ordered = true
+solution = """
+SELECT i.sku, i.name, sum(s.on_hand - s.reserved) AS available
+FROM items i
+JOIN stock s ON s.sku = i.sku
+GROUP BY i.sku, i.name, i.reorder_at
+HAVING sum(s.on_hand - s.reserved) < 2.5 * i.reorder_at
+ORDER BY i.sku;
+"""
+hints = ["Sum available stock per item.", "HAVING can compare to a grouped column like `reorder_at`."]
+explain = "`reorder_at` is in the GROUP BY, so HAVING may use it next to the aggregate."
+
+[[problem]]
+id = "m34-items-not-everywhere"
+level = "medium"
+title = "Missing from a warehouse"
+dataset = "warehouse"
+tables = ["items", "warehouses", "stock"]
+topics = ["cross-join", "exists-in"]
+prompt = "List every (warehouse code, SKU) pair where that warehouse has no stock row at all for that item. Order by code, then SKU."
+ordered = true
+solution = """
+SELECT w.code, i.sku
+FROM warehouses w
+CROSS JOIN items i
+WHERE NOT EXISTS (
+  SELECT 1 FROM stock s WHERE s.warehouse_id = w.warehouse_id AND s.sku = i.sku
+)
+ORDER BY w.code, i.sku;
+"""
+hints = ["CROSS JOIN makes every warehouse–item pair.", "Then keep the pairs with no stock row."]
+explain = "Generate every possible pair, then remove the ones that exist: a common way to find gaps."
+
+[[problem]]
+id = "m35-damage-by-supplier"
+level = "medium"
+title = "Damaged goods by supplier"
+dataset = "warehouse"
+tables = ["movements", "items", "suppliers"]
+topics = ["inner-join", "group-by"]
+prompt = "For each supplier whose items have been damaged, show the supplier name and the number of units damaged (as a positive number). Most first, then by name."
+ordered = true
+solution = """
+SELECT su.name, -sum(m.change) AS damaged
+FROM movements m
+JOIN items i ON i.sku = m.sku
+JOIN suppliers su ON su.supplier_id = i.supplier_id
+WHERE m.reason = 'damaged'
+GROUP BY su.supplier_id, su.name
+ORDER BY damaged DESC, su.name;
+"""
+hints = ["Damage movements have negative `change`.", "Negate the sum to make it positive."]
+explain = "Filter to damage, follow item → supplier, sum and flip the sign."
+
+[[problem]]
+id = "m36-followers-count"
+level = "medium"
+title = "Most followed"
+dataset = "social"
+tables = ["users", "follows"]
+topics = ["left-join", "group-by"]
+prompt = "Show every user's handle and their number of followers, including users with none. Most followers first, then by handle."
+ordered = true
+solution = """
+SELECT u.handle, count(f.follower_id) AS followers
+FROM users u
+LEFT JOIN follows f ON f.followee_id = u.user_id
+GROUP BY u.user_id, u.handle
+ORDER BY followers DESC, u.handle;
+"""
+hints = ["Followers of X are rows where `followee_id = X`.", "LEFT JOIN so nobody is dropped."]
+explain = "Count the matched follower ids; for users with no followers the LEFT JOIN gives NULL, which `count` skips, so 0."
+
+[[problem]]
+id = "m37-mutual-follows"
+level = "medium"
+title = "Mutual follows"
+dataset = "social"
+tables = ["follows", "users"]
+topics = ["self-join"]
+prompt = "Two users are friends if each follows the other. List each friendly pair once, as two handles with the alphabetically smaller handle first. Order by the first handle, then the second."
+ordered = true
+solution = """
+SELECT ua.handle AS a, ub.handle AS b
+FROM follows f1
+JOIN follows f2 ON f2.follower_id = f1.followee_id AND f2.followee_id = f1.follower_id
+JOIN users ua ON ua.user_id = f1.follower_id
+JOIN users ub ON ub.user_id = f1.followee_id
+WHERE ua.handle < ub.handle
+ORDER BY a, b;
+"""
+hints = ["Join follows to itself with the two ids swapped.", "Each pair appears twice; keep the one where the first handle sorts first."]
+explain = "The swapped self-join finds both directions. `ua.handle < ub.handle` keeps exactly one of the two rows per pair."
+
+[[problem]]
+id = "m38-most-liked-post"
+level = "medium"
+title = "Most liked posts"
+dataset = "social"
+tables = ["posts", "likes", "users"]
+topics = ["inner-join", "group-by", "limit-offset"]
+prompt = "Show the post id, the author's handle and the number of likes for the 3 most liked posts. Ties broken by lower post id."
+ordered = true
+solution = """
+SELECT p.post_id, u.handle, count(*) AS likes
+FROM likes l
+JOIN posts p ON p.post_id = l.post_id
+JOIN users u ON u.user_id = p.author_id
+GROUP BY p.post_id, u.handle
+ORDER BY likes DESC, p.post_id
+LIMIT 3;
+"""
+hints = ["Count likes per post, then join the author.", "ORDER BY then LIMIT 3."]
+explain = "Group per post, sort by count with a tie-breaker, keep three."
+
+[[problem]]
+id = "m39-weekend-tags"
+level = "medium"
+title = "Weekend posters"
+dataset = "social"
+tables = ["tags", "posts", "users"]
+topics = ["inner-join", "distinct"]
+prompt = "List the handles of users who wrote at least one post tagged `weekend`, once each, alphabetically."
+ordered = true
+solution = """
+SELECT DISTINCT u.handle
+FROM tags t
+JOIN posts p ON p.post_id = t.post_id
+JOIN users u ON u.user_id = p.author_id
+WHERE t.tag = 'weekend'
+ORDER BY u.handle;
+"""
+hints = ["tag → post → author.", "DISTINCT because one user may have several such posts."]
+explain = "The join can produce the same user several times; DISTINCT keeps one."
+
+[[problem]]
+id = "m40-delete-old-likes"
+level = "medium"
+title = "Unlike your own replies"
+dataset = "social"
+tables = ["likes", "posts"]
+topics = ["delete", "exists-in"]
+prompt = "Remove every like that a user gave to a reply (a post with `reply_to` set) that they wrote themselves. If there are none, nothing changes."
+check = "SELECT user_id, post_id FROM likes ORDER BY user_id, post_id;"
+setup = "INSERT INTO likes SELECT p.author_id, p.post_id, p.posted_at + interval '1 hour' FROM posts p WHERE p.reply_to IS NOT NULL AND p.post_id % 2 = 0 ON CONFLICT DO NOTHING;"
+solution = """
+DELETE FROM likes l
+USING posts p
+WHERE p.post_id = l.post_id
+  AND p.reply_to IS NOT NULL
+  AND p.author_id = l.user_id;
+"""
+hints = ["`DELETE … USING other_table WHERE …` joins in a DELETE.", "The like's user must be the post's author."]
+explain = "DELETE … USING lets the WHERE look at the post a like belongs to. A subquery with EXISTS works as well."

@@ -1,0 +1,608 @@
+# SQL interview questions, part 1: writing queries (basics, joins, aggregation, subqueries and CTEs, window functions).
+# Format: content/sql/README.md ("Interview questions"). Written for Learners Room; original wording.
+
+[[question]]
+id = "sqi-logical-order"
+level = "Junior"
+area = "Query basics"
+q = "In what order does the database logically process the clauses of a SELECT?"
+answer = """
+FROM and JOIN first (build the rows), then WHERE (filter rows), GROUP BY (form groups), HAVING (filter groups), SELECT (compute the output columns), DISTINCT, ORDER BY, and finally LIMIT/OFFSET.
+
+That is why a column alias made in SELECT can be used in ORDER BY but not in WHERE: WHERE runs before the alias exists. The planner may execute things in a different physical order, but the result must match this logical order.
+"""
+points = ["FROM/JOIN, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT", "Explains why a SELECT alias fails in WHERE but works in ORDER BY", "Logical order is not the physical execution order"]
+trap = "Reading the query top to bottom and assuming SELECT runs first."
+follow = "Why can you use an aggregate in HAVING but not in WHERE?"
+see = ["sql/select", "sql/where", "sql/order-by"]
+
+[[question]]
+id = "sqi-null-compare"
+level = "Junior"
+area = "Query basics"
+q = "Why does `WHERE city = NULL` return no rows, and what should you write instead?"
+answer = """
+NULL means "unknown", so any comparison with it (`=`, `<>`, `<`) gives UNKNOWN, not true. WHERE keeps only rows where the condition is true, so every row is dropped.
+
+Use `city IS NULL` or `city IS NOT NULL`. To compare two columns where either may be NULL, use `a IS DISTINCT FROM b`.
+"""
+points = ["Three-valued logic: true, false, unknown", "WHERE keeps only true", "IS NULL / IS NOT NULL", "IS DISTINCT FROM for null-safe comparison"]
+trap = "Thinking `NOT (city = 'Pune')` returns customers with no city. It does not: NULL stays unknown."
+follow = "What does `COUNT(city)` return compared with `COUNT(*)` when some cities are NULL?"
+see = ["sql/null-handling", "sqlp/e04-no-city"]
+code = """
+SELECT count(*) AS all_rows, count(city) AS with_city,
+       count(*) FILTER (WHERE city = NULL) AS equals_null,
+       count(*) FILTER (WHERE city IS NULL) AS is_null
+FROM customers;
+"""
+ds = "shop"
+
+[[question]]
+id = "sqi-not-in-null"
+level = "Mid-level"
+area = "Query basics"
+q = "A `NOT IN (subquery)` suddenly returns zero rows after a data change. What is the likely cause?"
+answer = """
+The subquery started returning a NULL. `x NOT IN (1, 2, NULL)` means `x <> 1 AND x <> 2 AND x <> NULL`; the last part is unknown, so the whole condition is never true and every row is filtered out.
+
+Use `NOT EXISTS` with a correlated subquery instead (it ignores NULLs correctly), or filter NULLs out of the subquery.
+"""
+points = ["NOT IN with a NULL in the list is never true", "NOT EXISTS is the safe anti-join", "Or add WHERE col IS NOT NULL in the subquery"]
+trap = "Blaming the planner or a missing index; the result is correct by SQL rules."
+follow = "Does `IN` have the same problem? (No: a match still returns true.)"
+see = ["sql/exists-in", "sql/null-handling", "sqlp/m01-never-ordered"]
+
+[[question]]
+id = "sqi-distinct-vs-group"
+level = "Junior"
+area = "Query basics"
+q = "What is the difference between SELECT DISTINCT and GROUP BY?"
+answer = """
+Both remove duplicates over the listed columns, and for a plain list of columns they produce the same rows (often the same plan).
+
+GROUP BY exists to compute aggregates per group (counts, sums). DISTINCT just de-duplicates output rows. If you find yourself adding DISTINCT to hide duplicates from a join, the join is probably wrong.
+"""
+points = ["Same result for plain columns", "GROUP BY is for aggregates per group", "DISTINCT used to hide join fan-out is a smell"]
+trap = "Sprinkling DISTINCT to fix duplicate rows instead of fixing the join."
+follow = "What does `COUNT(DISTINCT customer_id)` do differently from `COUNT(customer_id)`?"
+see = ["sql/distinct", "sql/group-by", "sqlp/e05-distinct-cities"]
+
+[[question]]
+id = "sqi-offset-paging"
+level = "Mid-level"
+area = "Query basics"
+q = "Why does `LIMIT 20 OFFSET 100000` get slow, and what is the alternative?"
+answer = """
+OFFSET does not jump: the database must produce and throw away the first 100,000 rows, so deep pages cost more and more. Rows inserted between page loads also shift items between pages.
+
+Keyset (seek) pagination remembers the last key seen: `WHERE (created_at, id) < ($1, $2) ORDER BY created_at DESC, id DESC LIMIT 20`. With an index on those columns each page is a short index range scan, no matter how deep.
+"""
+points = ["OFFSET reads and discards skipped rows", "Keyset pagination with WHERE on the last seen key", "Needs a unique, indexed sort order (add id as tiebreaker)", "Stable pages when rows are inserted"]
+trap = "LIMIT without ORDER BY: the order, and therefore the pages, are not guaranteed."
+follow = "How do you offer 'jump to page 50' with keyset pagination?"
+see = ["sql/limit-offset", "sql/order-by", "sql/index-scan"]
+
+[[question]]
+id = "sqi-delete-truncate-drop"
+level = "Junior"
+area = "Query basics"
+q = "Compare DELETE, TRUNCATE and DROP TABLE."
+answer = """
+DELETE removes rows that match a WHERE, one by one: it fires row triggers, can be rolled back, and leaves dead row versions for VACUUM. TRUNCATE empties the whole table at once by swapping in new empty files; it is very fast and in PostgreSQL it is transactional too, but it takes a strong lock and skips row triggers. DROP TABLE removes the table itself, its definition, indexes and data.
+"""
+points = ["DELETE is row by row and can have WHERE", "TRUNCATE empties everything, fast, strong lock", "DROP removes the table definition", "Foreign keys: TRUNCATE needs CASCADE when referenced"]
+trap = "Saying TRUNCATE can never be rolled back. In PostgreSQL it can, inside a transaction."
+follow = "How would you delete 50 million old rows without locking the table for an hour?"
+see = ["sql/delete", "sqlp/m40-delete-old-likes"]
+
+[[question]]
+id = "sqi-upsert"
+level = "Mid-level"
+area = "Query basics"
+q = "How do you insert a row or update it if it already exists, safely under concurrency?"
+answer = """
+Use `INSERT ... ON CONFLICT (key) DO UPDATE SET col = EXCLUDED.col` (PostgreSQL) or MERGE. The conflict target must be backed by a unique index or constraint.
+
+A "SELECT, then INSERT or UPDATE" in application code is a race: two requests can both see no row and both insert. ON CONFLICT does the check and the write atomically using the unique index.
+"""
+points = ["ON CONFLICT ... DO UPDATE / DO NOTHING", "Needs a unique constraint on the conflict target", "EXCLUDED holds the proposed row", "Check-then-insert in the app is a race"]
+trap = "Doing an existence check first and assuming it holds until the insert."
+follow = "How would you make the upsert add to the existing quantity instead of replacing it?"
+see = ["sql/insert", "sql/unique-constraints", "sqlp/h07-upsert-stock"]
+
+[[question]]
+id = "sqi-case"
+level = "Junior"
+area = "Query basics"
+q = "How would you count orders per status in a single row, one column per status?"
+answer = """
+Conditional aggregation: `count(*) FILTER (WHERE status = 'shipped')` in PostgreSQL, or the portable `sum(CASE WHEN status = 'shipped' THEN 1 ELSE 0 END)`. One pass over the table, one output row, no self-joins.
+"""
+points = ["Conditional aggregation with CASE or FILTER", "Single scan instead of one query per status", "CASE without ELSE gives NULL"]
+trap = "Running one query per status, or joining the table to itself several times."
+follow = "How would you do the same per customer?"
+see = ["sql/case", "sql/aggregates", "sqlp/h06-pivot-status"]
+code = """
+SELECT count(*) FILTER (WHERE status = 'placed')    AS placed,
+       count(*) FILTER (WHERE status = 'shipped')   AS shipped,
+       count(*) FILTER (WHERE status = 'delivered') AS delivered,
+       sum(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled
+FROM orders;
+"""
+ds = "shop"
+
+[[question]]
+id = "sqi-inner-vs-left"
+level = "Junior"
+area = "Joins"
+q = "Explain INNER JOIN versus LEFT JOIN with an example."
+answer = """
+INNER JOIN keeps only pairs of rows that match the ON condition. LEFT JOIN keeps every row of the left table; when there is no match the right side columns are NULL.
+
+Customers INNER JOIN orders lists only customers who ordered. Customers LEFT JOIN orders lists every customer, with NULL order columns for those who never ordered, which is how you find them (`WHERE o.order_id IS NULL`).
+"""
+points = ["INNER keeps matches only", "LEFT keeps all left rows, NULL-fills the right", "Anti-join pattern: LEFT JOIN ... WHERE right.key IS NULL"]
+trap = "Not knowing that one customer with three orders appears three times in either join."
+follow = "When would you use a FULL OUTER JOIN?"
+see = ["sql/inner-join", "sql/left-join", "sqlp/m01-never-ordered"]
+
+[[question]]
+id = "sqi-left-join-where"
+level = "Mid-level"
+area = "Joins"
+q = "A LEFT JOIN is behaving like an INNER JOIN. What is a common cause?"
+answer = """
+A filter on the right table placed in WHERE. For unmatched rows the right columns are NULL, and `WHERE o.status = 'shipped'` is unknown for NULL, so those rows are removed and the outer join is undone.
+
+Move the condition into the ON clause (`LEFT JOIN orders o ON o.customer_id = c.customer_id AND o.status = 'shipped'`) to keep all left rows while only matching shipped orders.
+"""
+points = ["WHERE on right-table columns removes the NULL rows", "Put right-side filters in ON", "ON decides matching, WHERE filters the result"]
+trap = "Adding `OR o.order_id IS NULL` to WHERE: it keeps customers with no orders at all but still drops customers whose orders are all unshipped."
+follow = "Is there any difference between ON and WHERE for an INNER JOIN?"
+see = ["sql/left-join", "sql/where"]
+code = """
+-- filter in WHERE: customers without shipped orders vanish
+SELECT count(DISTINCT c.customer_id) FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.customer_id WHERE o.status = 'shipped';
+-- filter in ON: every customer stays
+SELECT count(DISTINCT c.customer_id) FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.customer_id AND o.status = 'shipped';
+"""
+ds = "shop"
+
+[[question]]
+id = "sqi-join-fanout"
+level = "Mid-level"
+area = "Joins"
+q = "Your revenue total doubled after you joined orders to reviews. Why?"
+answer = """
+Join fan-out. Each order row is repeated once per matching review row, so summing an order-level amount over the joined rows counts it several times. Joining two independent one-to-many children (items and reviews) to the same parent multiplies them together.
+
+Aggregate each child separately first (in a subquery or CTE), then join the one-row-per-key results. Or use EXISTS when you only need to test for a match.
+"""
+points = ["One-to-many joins repeat parent rows", "Two child tables multiply (row count = items x reviews)", "Pre-aggregate each side, then join", "Check row counts before and after a join"]
+trap = "Fixing it with DISTINCT inside SUM, which also drops genuinely equal amounts."
+follow = "How would you catch this in a code review?"
+see = ["sql/inner-join", "sql/aggregates", "sqlp/m02-order-totals"]
+
+[[question]]
+id = "sqi-self-join"
+level = "Junior"
+area = "Joins"
+q = "How do you list each employee next to their manager's name?"
+answer = """
+Join the employees table to itself with two aliases: `FROM employees e LEFT JOIN employees m ON m.emp_id = e.manager_id`. LEFT JOIN keeps the person at the top who has no manager.
+"""
+points = ["Self-join with two aliases", "Join the foreign key to the primary key", "LEFT JOIN keeps rows with no manager"]
+trap = "Using INNER JOIN and silently losing the CEO."
+follow = "How would you list everyone under a manager at any depth?"
+see = ["sql/self-join", "sqlp/m20-earns-more-than-boss"]
+code = """
+SELECT e.full_name, e.title, m.full_name AS manager
+FROM employees e LEFT JOIN employees m ON m.emp_id = e.manager_id
+ORDER BY e.emp_id LIMIT 8;
+"""
+ds = "staff"
+
+[[question]]
+id = "sqi-cross-join"
+level = "Junior"
+area = "Joins"
+q = "What is a CROSS JOIN, and when is it actually useful?"
+answer = """
+It pairs every row of one table with every row of the other: 10 x 20 gives 200 rows. It is useful for generating combinations, for example every product with every month (from generate_series) so that a report shows zero-sales months, which you then LEFT JOIN to the real data.
+
+An accidental cross join (a forgotten join condition) is a classic cause of huge, slow results.
+"""
+points = ["Cartesian product, rows multiply", "Generate a calendar or grid, then LEFT JOIN facts", "Missing ON condition creates one by accident"]
+trap = "Not recognising `FROM a, b` without a WHERE link as a cross join."
+follow = "How would you show months with zero orders in a monthly report?"
+see = ["sql/cross-join", "sqlp/h10-quiet-months"]
+
+[[question]]
+id = "sqi-full-join"
+level = "Mid-level"
+area = "Joins"
+q = "Two systems each export a list of account ids and balances. How do you find all differences in one query?"
+answer = """
+FULL OUTER JOIN on the id. Rows only on the left have NULLs on the right (missing in system B), rows only on the right are missing in system A, and matched rows can be compared with `IS DISTINCT FROM` on the balance.
+"""
+points = ["FULL OUTER JOIN keeps unmatched rows from both sides", "COALESCE the key for output", "IS DISTINCT FROM handles NULL balances"]
+trap = "Using two LEFT JOINs with UNION and forgetting the matched-but-different rows."
+follow = "How would you do this when each list has 200 million rows?"
+see = ["sql/full-outer-join", "sql/null-handling"]
+
+[[question]]
+id = "sqi-semi-join"
+level = "Mid-level"
+area = "Joins"
+q = "EXISTS, IN or JOIN: which do you use to find customers who placed at least one order?"
+answer = """
+EXISTS (or IN) expresses a semi-join: each customer appears once, however many orders match, and the database may stop at the first match. A plain JOIN returns one row per order and needs DISTINCT to undo the duplication.
+
+Modern planners turn EXISTS and IN into the same semi-join plan, so pick the one that reads clearly; for the negative case prefer NOT EXISTS because of the NOT IN NULL problem.
+"""
+points = ["Semi-join returns each left row once", "JOIN repeats rows per match", "Planner usually treats EXISTS and IN the same", "NOT EXISTS over NOT IN"]
+trap = "Claiming IN is always slow; that was true of old optimisers, not of PostgreSQL."
+follow = "What plan node would you expect to see in EXPLAIN?"
+see = ["sql/exists-in", "sqlp/m03-repeat-customers"]
+
+[[question]]
+id = "sqi-where-having"
+level = "Junior"
+area = "Aggregation"
+q = "What is the difference between WHERE and HAVING?"
+answer = """
+WHERE filters individual rows before grouping; HAVING filters groups after the aggregates are computed. "Orders placed in 2024" is WHERE; "customers with more than 3 orders" is HAVING count(*) > 3.
+
+Put row conditions in WHERE even when the query groups: fewer rows reach the grouping step.
+"""
+points = ["WHERE runs before GROUP BY, HAVING after", "Aggregates are only allowed in HAVING", "Prefer WHERE for row filters (less work)"]
+trap = "Putting a plain row filter in HAVING; it works but groups rows that will be thrown away."
+follow = "Can HAVING be used without GROUP BY?"
+see = ["sql/having", "sql/group-by", "sqlp/m03-repeat-customers"]
+
+[[question]]
+id = "sqi-count-variants"
+level = "Junior"
+area = "Aggregation"
+q = "What do COUNT(*), COUNT(col) and COUNT(DISTINCT col) each count?"
+answer = """
+COUNT(*) counts rows. COUNT(col) counts rows where col is not NULL. COUNT(DISTINCT col) counts the different non-NULL values. Other aggregates (SUM, AVG, MIN, MAX) also skip NULLs, and SUM over zero rows returns NULL, not 0.
+"""
+points = ["COUNT(*) counts rows", "COUNT(col) skips NULLs", "COUNT(DISTINCT col) counts unique non-NULL values", "SUM of no rows is NULL; use COALESCE"]
+trap = "Assuming AVG(bonus) treats a NULL bonus as zero."
+follow = "How would you compute an average where NULL should count as 0?"
+see = ["sql/aggregates", "sql/null-handling", "sqlp/e16-no-bonus"]
+code = """
+SELECT count(*) AS employees, count(bonus) AS with_bonus,
+       round(avg(bonus), 2) AS avg_of_bonuses,
+       round(avg(coalesce(bonus, 0)), 2) AS avg_null_as_zero
+FROM employees;
+"""
+ds = "staff"
+
+[[question]]
+id = "sqi-group-by-rule"
+level = "Junior"
+area = "Aggregation"
+q = "Why does `SELECT dept_id, full_name, max(salary) FROM employees GROUP BY dept_id` fail?"
+answer = """
+Each output row is one group, and a group has many names. Every selected column must be grouped or aggregated (or functionally dependent on the grouped primary key), otherwise the database would have to pick a name at random.
+
+To get the top earner per department, rank rows with a window function or use DISTINCT ON, not GROUP BY.
+"""
+points = ["Non-aggregated columns must be in GROUP BY", "One row per group", "Grouping by a primary key lets you select its other columns", "Top-N per group needs a window function"]
+trap = "Expecting max(salary) to bring 'its' name along with it."
+follow = "Write the top earner per department."
+see = ["sql/group-by", "sql/row-number", "sqlp/m11-top-product-per-category"]
+
+[[question]]
+id = "sqi-rollup"
+level = "Senior"
+area = "Aggregation"
+q = "How would you produce subtotals per category and a grand total in one query?"
+answer = """
+GROUP BY ROLLUP (category, product) or GROUPING SETS. ROLLUP adds a subtotal row per category and a grand-total row; the rolled-up columns are NULL there, and `GROUPING(col)` tells a real NULL from a subtotal row.
+"""
+points = ["ROLLUP / CUBE / GROUPING SETS", "Subtotal rows have NULL in rolled-up columns", "GROUPING() distinguishes them", "One scan instead of a UNION of several queries"]
+trap = "Writing three GROUP BY queries glued with UNION ALL, scanning the data three times."
+follow = "What does CUBE add that ROLLUP does not?"
+see = ["sql/group-by", "sqlp/h02-category-revenue-rollup"]
+
+[[question]]
+id = "sqi-median"
+level = "Mid-level"
+area = "Aggregation"
+q = "How do you compute a median salary per department?"
+answer = """
+Use the ordered-set aggregate `percentile_cont(0.5) WITHIN GROUP (ORDER BY salary)` grouped by department. percentile_cont interpolates between the two middle values; percentile_disc returns an actual row value.
+
+Without it you can rank with row_number and count, then average the middle one or two rows.
+"""
+points = ["percentile_cont(0.5) WITHIN GROUP (ORDER BY ...)", "cont interpolates, disc picks a real value", "Window-function fallback"]
+trap = "Using AVG, which is pulled by a few very high salaries."
+follow = "How would you find the 90th percentile response time?"
+see = ["sql/aggregates", "sqlp/h17-median-salary"]
+
+[[question]]
+id = "sqi-correlated"
+level = "Mid-level"
+area = "Subqueries and CTEs"
+q = "What is a correlated subquery, and what is its cost?"
+answer = """
+A subquery that refers to a column of the outer row, for example the average salary of `e.dept_id` compared with each employee. Logically it runs once per outer row.
+
+The planner can often turn it into a join (for EXISTS/IN), but a correlated scalar subquery in SELECT may truly run per row. Rewriting it as a join to a pre-aggregated subquery or a window function (`avg(salary) OVER (PARTITION BY dept_id)`) usually does one pass.
+"""
+points = ["References the outer query", "Logically evaluated per outer row", "Rewrite as join to an aggregate or a window function", "Check EXPLAIN for SubPlan"]
+trap = "Saying correlated subqueries are always slow; for EXISTS they become fast semi-joins."
+follow = "What does 'SubPlan' mean in an EXPLAIN output?"
+see = ["sql/correlated-subqueries", "sql/subqueries", "sqlp/m07-above-average-price"]
+code = """
+SELECT e.full_name, e.salary, d.avg_salary
+FROM employees e
+JOIN (SELECT dept_id, round(avg(salary), 2) AS avg_salary FROM employees GROUP BY dept_id) d USING (dept_id)
+WHERE e.salary > d.avg_salary
+ORDER BY e.salary DESC LIMIT 5;
+"""
+ds = "staff"
+
+[[question]]
+id = "sqi-cte-why"
+level = "Junior"
+area = "Subqueries and CTEs"
+q = "Why use a CTE (WITH clause) instead of a nested subquery?"
+answer = """
+Readability: each step gets a name and reads top to bottom. A CTE can be referenced more than once, and only CTEs can be recursive or contain data-modifying statements (WITH ... DELETE ... RETURNING).
+
+In PostgreSQL 12+ a plain CTE used once is inlined, so it costs the same as a subquery. Add MATERIALIZED to force it to be computed once and kept, or NOT MATERIALIZED to force inlining.
+"""
+points = ["Named, readable steps", "Reusable within the query", "Recursive and data-modifying CTEs", "Inlined by default since PG 12; MATERIALIZED controls it"]
+trap = "Claiming CTEs are always an optimisation fence; that changed in PostgreSQL 12."
+follow = "When would you deliberately write MATERIALIZED?"
+see = ["sql/cte", "sqlp/h05-first-order-cohort"]
+
+[[question]]
+id = "sqi-recursive"
+level = "Mid-level"
+area = "Subqueries and CTEs"
+q = "How do you walk a hierarchy of unknown depth, such as categories or an org chart?"
+answer = """
+A recursive CTE: an anchor query picks the starting rows (the roots), UNION ALL a recursive part joins the table to the rows found so far, and it repeats until no new rows appear. Carry a depth or path column along to sort and indent the tree.
+
+Guard against cycles with a path array check or PostgreSQL's CYCLE clause, otherwise bad data loops forever.
+"""
+points = ["Anchor + UNION ALL + recursive member", "Stops when an iteration adds no rows", "Track depth / path", "Cycle protection"]
+trap = "Forgetting cycle protection on data users can edit (A follows B follows A)."
+follow = "How would you store a tree if you need subtree queries very often?"
+see = ["sql/recursive-cte", "sqlp/h01-category-paths", "sqlp/h13-org-depth"]
+code = """
+WITH RECURSIVE chain AS (
+  SELECT emp_id, full_name, manager_id, 0 AS depth FROM employees WHERE manager_id IS NULL
+  UNION ALL
+  SELECT e.emp_id, e.full_name, e.manager_id, c.depth + 1
+  FROM employees e JOIN chain c ON e.manager_id = c.emp_id
+)
+SELECT depth, count(*) AS people FROM chain GROUP BY depth ORDER BY depth;
+"""
+ds = "staff"
+
+[[question]]
+id = "sqi-union-all"
+level = "Junior"
+area = "Subqueries and CTEs"
+q = "UNION or UNION ALL: what is the difference and which is the default choice?"
+answer = """
+UNION removes duplicate rows across the combined result, which needs a sort or hash of everything. UNION ALL just appends. Use UNION ALL unless you really need de-duplication; it is faster and does not hide duplicates that may signal a bug.
+"""
+points = ["UNION de-duplicates, UNION ALL does not", "De-duplication costs a sort/hash", "Columns match by position and type"]
+trap = "Using UNION out of habit and losing legitimate repeated rows (two equal payments)."
+follow = "What do INTERSECT and EXCEPT do?"
+see = ["sql/union"]
+
+[[question]]
+id = "sqi-window-vs-group"
+level = "Mid-level"
+area = "Window functions"
+q = "How is a window function different from GROUP BY?"
+answer = """
+GROUP BY collapses each group into one row. A window function computes over a set of related rows but keeps every row, so you can show each employee's salary next to the department average, their rank, or a running total.
+
+The window is defined by OVER (PARTITION BY ... ORDER BY ... frame). Window functions run after WHERE/GROUP BY/HAVING, so to filter on them you wrap the query in a subquery or CTE.
+"""
+points = ["Keeps every row", "PARTITION BY = groups, ORDER BY = order within", "Evaluated after WHERE and GROUP BY", "Filter on a window result in an outer query"]
+trap = "Trying `WHERE row_number() OVER (...) = 1` directly."
+follow = "Write the top two earners in each department."
+see = ["sql/window-functions", "sql/group-by", "sqlp/m24-salary-rank-in-dept"]
+
+[[question]]
+id = "sqi-rank-functions"
+level = "Junior"
+area = "Window functions"
+q = "What is the difference between ROW_NUMBER, RANK and DENSE_RANK?"
+answer = """
+With salaries 100, 90, 90, 80: ROW_NUMBER gives 1, 2, 3, 4 (ties broken arbitrarily), RANK gives 1, 2, 2, 4 (gap after a tie), DENSE_RANK gives 1, 2, 2, 3 (no gap).
+
+"Top 3 per group exactly" uses ROW_NUMBER; "everyone with one of the 3 highest salaries" uses DENSE_RANK.
+"""
+points = ["ROW_NUMBER is always unique", "RANK leaves gaps after ties", "DENSE_RANK has no gaps", "Add a tiebreaker for deterministic ROW_NUMBER"]
+trap = "Using ROW_NUMBER without a tiebreaker and getting different winners on each run."
+follow = "Which one would you use for 'second highest salary' and why?"
+see = ["sql/rank-dense-rank", "sql/row-number", "sqlp/m11-top-product-per-category"]
+code = """
+SELECT full_name, dept_id, salary,
+       row_number() OVER w AS row_no, rank() OVER w AS rnk, dense_rank() OVER w AS dense
+FROM employees
+WINDOW w AS (PARTITION BY dept_id ORDER BY salary DESC)
+ORDER BY dept_id, salary DESC LIMIT 10;
+"""
+ds = "staff"
+
+[[question]]
+id = "sqi-running-total"
+level = "Mid-level"
+area = "Window functions"
+q = "How do you compute a running total, and what is the 'frame' gotcha?"
+answer = """
+`sum(amount) OVER (ORDER BY day)`. With ORDER BY and no explicit frame, the default frame is RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, which includes all peers: rows with the same day get the same total, jumping in one step.
+
+Write `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` with a unique order (day, id) for a per-row running total, and `ROWS BETWEEN 6 PRECEDING AND CURRENT ROW` for a 7-row moving average.
+"""
+points = ["SUM() OVER (ORDER BY ...)", "Default frame is RANGE, peers share a value", "ROWS frame for strictly per-row totals", "Moving windows with N PRECEDING"]
+trap = "Surprised that two orders at the same time show the same running total."
+follow = "How would you restart the running total each month?"
+see = ["sql/running-totals", "sqlp/h03-running-revenue", "sqlp/h08-balance-history"]
+
+[[question]]
+id = "sqi-lead-lag"
+level = "Mid-level"
+area = "Window functions"
+q = "How do you find the number of days between each customer's consecutive orders?"
+answer = """
+`lag(ordered_at) OVER (PARTITION BY customer_id ORDER BY ordered_at)` gives the previous order time on each row; subtract it. The first order of each customer has NULL, since there is no previous one. LEAD looks forward instead.
+"""
+points = ["LAG / LEAD with PARTITION BY and ORDER BY", "First row of each partition is NULL (or a default argument)", "No self-join needed"]
+trap = "Self-joining on 'the max earlier date', which is slower and harder to read."
+follow = "How would you find streaks of consecutive active days?"
+see = ["sql/lead-lag", "sqlp/h04-days-between-orders", "sqlp/h11-streaks"]
+
+[[question]]
+id = "sqi-gaps-islands"
+level = "Senior"
+area = "Window functions"
+q = "Describe the 'gaps and islands' technique for finding streaks of consecutive days."
+answer = """
+Number each user's active days with row_number in date order, then subtract that number (as days) from the date. Consecutive days give the same result, because both go up by one together; a gap changes it. Group by user and that value: each group is one streak, with min and max dates and a count.
+"""
+points = ["date - row_number() is constant within a streak", "GROUP BY that key gives islands", "De-duplicate days first", "LAG-based alternative: mark starts, running sum of starts"]
+trap = "Forgetting duplicate events on the same day, which break the arithmetic."
+follow = "How would you allow one missed day inside a streak?"
+see = ["sql/row-number", "sql/lead-lag", "sqlp/h11-streaks"]
+
+[[question]]
+id = "sqi-second-highest"
+level = "Junior"
+area = "Window functions"
+q = "Write a query for the second highest distinct salary. What if there is none?"
+answer = """
+`SELECT salary FROM (SELECT salary, dense_rank() OVER (ORDER BY salary DESC) AS r FROM employees) t WHERE r = 2 LIMIT 1`, or `SELECT DISTINCT salary ... ORDER BY salary DESC OFFSET 1 LIMIT 1`.
+
+If there is no second salary these return no rows. Wrapping it as a scalar subquery, `SELECT (SELECT ...) AS second`, returns one row with NULL, which some callers expect.
+"""
+points = ["dense_rank or DISTINCT + OFFSET", "Handle ties (distinct salaries)", "Empty result versus a NULL row"]
+trap = "Using max(salary) WHERE salary < max(salary) without thinking about ties or empty tables."
+follow = "Generalise to the Nth highest per department."
+see = ["sql/rank-dense-rank", "sql/limit-offset"]
+
+[[question]]
+id = "sqi-distinct-on"
+level = "Mid-level"
+area = "Window functions"
+q = "What does PostgreSQL's DISTINCT ON do, and how does it compare with ROW_NUMBER?"
+answer = """
+`SELECT DISTINCT ON (customer_id) * FROM orders ORDER BY customer_id, ordered_at DESC` keeps the first row of each customer according to the ORDER BY: their latest order. The ORDER BY must start with the DISTINCT ON columns.
+
+It is concise and fast for "one row per group". ROW_NUMBER in a subquery is portable and handles "top N per group" for N > 1.
+"""
+points = ["Keeps the first row per key", "ORDER BY decides which row is first", "PostgreSQL-specific", "ROW_NUMBER for top N"]
+trap = "Omitting the second ORDER BY column, so 'latest' is arbitrary."
+follow = "Which index would make this query fast on a big table?"
+see = ["sql/distinct", "sql/row-number"]
+
+[[question]]
+id = "sqi-date-trunc"
+level = "Junior"
+area = "Aggregation"
+q = "How do you count orders per month?"
+answer = """
+Group by the month the timestamp falls in: `date_trunc('month', ordered_at)`, which rounds every timestamp down to the first moment of its month. Months with no orders do not appear; to show them as zero, generate the months with generate_series and LEFT JOIN the counts.
+"""
+points = ["date_trunc('month', ts)", "GROUP BY the truncated value", "Missing months need generate_series + LEFT JOIN"]
+trap = "Grouping by `extract(month ...)` alone and merging March 2023 with March 2024."
+follow = "How would you report by week starting on Monday in the user's time zone?"
+see = ["sql/group-by", "sqlp/m09-monthly-orders", "sqlp/h10-quiet-months"]
+code = """
+SELECT date_trunc('month', ordered_at)::date AS month, count(*) AS orders
+FROM orders GROUP BY 1 ORDER BY 1;
+"""
+ds = "shop"
+
+[[question]]
+id = "sqi-except"
+level = "Junior"
+area = "Subqueries and CTEs"
+q = "What do EXCEPT and INTERSECT return?"
+answer = """
+EXCEPT returns rows of the first query that are not in the second; INTERSECT returns rows found in both. Like UNION they remove duplicates unless you write ALL, and both sides must have matching columns. They compare NULLs as equal, unlike `=`.
+"""
+points = ["EXCEPT = in first, not in second", "INTERSECT = in both", "Duplicates removed unless ALL", "NULLs compare as equal in set operations"]
+trap = "Expecting EXCEPT to work on one column when the queries return several (it compares whole rows)."
+follow = "Rewrite an EXCEPT as NOT EXISTS. When would you prefer each?"
+see = ["sql/union", "sql/exists-in"]
+
+[[question]]
+id = "sqi-order-nulls"
+level = "Junior"
+area = "Query basics"
+q = "Where do NULLs go when you ORDER BY a column, and how do you control it?"
+answer = """
+In PostgreSQL NULLs sort as larger than every value: last in ascending order, first in descending order. Write `ORDER BY bonus DESC NULLS LAST` to choose. Other databases differ (MySQL puts them first in ascending order), so be explicit when it matters.
+"""
+points = ["PostgreSQL: NULLs largest by default", "NULLS FIRST / NULLS LAST", "Behaviour differs between databases"]
+trap = "A 'top earners by bonus' list that starts with everyone who has no bonus."
+follow = "Can an index help an ORDER BY ... NULLS LAST query?"
+see = ["sql/order-by", "sql/null-handling"]
+
+[[question]]
+id = "sqi-string-agg"
+level = "Junior"
+area = "Aggregation"
+q = "How do you return each post with a comma-separated list of its tags?"
+answer = """
+Group by the post and use `string_agg(tag, ', ' ORDER BY tag)`; array_agg builds an array instead. The ORDER BY inside the aggregate makes the list order predictable.
+"""
+points = ["string_agg / array_agg", "ORDER BY inside the aggregate", "Group by the parent row"]
+trap = "Doing this in a loop in application code with one query per post."
+follow = "How would you go the other way: split a stored list back into rows?"
+see = ["sql/aggregates", "sqlp/e29-posts-per-tag"]
+
+[[question]]
+id = "sqi-like-search"
+level = "Mid-level"
+area = "Query basics"
+q = "How do you search for products whose name contains a word, and why can it be slow?"
+answer = """
+`name ILIKE '%lamp%'` works but cannot use a normal B-tree index because of the leading wildcard, so it scans the whole table. For real search use full-text search (to_tsvector / to_tsquery with a GIN index) or a trigram index (pg_trgm) that speeds up ILIKE '%...%'. A prefix search, `LIKE 'lamp%'`, can use a B-tree (with text_pattern_ops or the C collation).
+"""
+points = ["Leading wildcard defeats B-tree", "ILIKE for case-insensitive", "Trigram GIN index or full-text search", "Prefix LIKE can use a B-tree"]
+trap = "Adding a plain B-tree on name and expecting '%word%' to use it."
+follow = "What does full-text search give you that ILIKE does not (stemming, ranking)?"
+see = ["sql/where", "sql/index-scan", "sqlp/e30-handles-with-o"]
+
+[[question]]
+id = "sqi-coalesce-nullif"
+level = "Junior"
+area = "Query basics"
+q = "What do COALESCE and NULLIF do? Give a use for each."
+answer = """
+COALESCE(a, b, c) returns the first argument that is not NULL: `coalesce(bonus, 0)` treats a missing bonus as zero. NULLIF(a, b) returns NULL when a equals b, otherwise a: `total / nullif(count, 0)` turns a division-by-zero error into a NULL result.
+"""
+points = ["COALESCE: first non-NULL", "NULLIF: NULL when equal", "Safe division with NULLIF(x, 0)"]
+trap = "Using COALESCE to hide NULLs that actually signal missing data the report should show."
+follow = "What does `NULL + 5` return, and why?"
+see = ["sql/null-handling", "sql/case"]
+
+[[question]]
+id = "sqi-returning"
+level = "Mid-level"
+area = "Query basics"
+q = "How do you get the generated id back after an INSERT without a second query?"
+answer = """
+`INSERT ... RETURNING order_id` (also works for UPDATE and DELETE) returns the affected rows' columns in the same round trip. Avoid `SELECT max(id)` afterwards: another session may have inserted in between.
+"""
+points = ["RETURNING on INSERT / UPDATE / DELETE", "One round trip", "max(id) after insert is a race"]
+trap = "Reading max(id) or the sequence's current value from a different connection."
+follow = "How would you insert an order and its items in one statement using CTEs?"
+see = ["sql/insert", "sql/update"]
