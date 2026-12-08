@@ -68,3 +68,14 @@ function lmCheck(text){
   return P;
 }
 const LM_WORD_OPTS = ()=> LM_MAPW.map(w=> [w, w]);
+/* a line chart: series = [{pts:[[x, y]…], cls}], with an optional marker at [x, y] and axis captions */
+function lmCurve(series, o={}){
+  const all = series.flatMap(s=> s.pts), xs = all.map(p=> p[0]), ys = all.map(p=> p[1]).concat(o.y0!=null ? [o.y0] : []);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const X = x => 6 + 88*(x - x0)/((x1 - x0) || 1), Y = y => 10 + 78*(1 - (y - y0)/((y1 - y0) || 1));
+  return `<div class="lm-chart" role="img" aria-label="${lmSafe(o.label || 'chart')}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    ${series.map(s=> `<polyline class="${s.cls || ''}" points="${s.pts.map(p=> `${X(p[0]).toFixed(2)},${Y(p[1]).toFixed(2)}`).join(' ')}"/>`).join('')}</svg>
+    ${o.at ? `<span class="lm-dot" data-k="dot" style="left:${X(o.at[0])}%;top:${Y(o.at[1])}%"></span><span class="lm-lab" style="left:${X(o.at[0])}%;top:${Math.max(3, Y(o.at[1]) - 13)}%">${lmSafe(o.atLabel || '')}</span>` : ''}
+    ${series.filter(s=> s.name).map((s, i)=> `<span class="lm-key ${s.cls || ''}" style="top:${8 + i*7}%">${lmSafe(s.name)}</span>`).join('')}
+    <span class="lm-ax y">${lmSafe(o.y || '')}</span><span class="lm-ax x">${lmSafe(o.x || '')}</span></div>`;
+}

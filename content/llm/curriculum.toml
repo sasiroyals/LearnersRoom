@@ -14,3 +14,9 @@ id = "transformer"
 title = "Inside a transformer"
 blurb = "Attention, query, key and value, the transformer block, and writing one token at a time"
 lessons = ["attention", "self-attention", "qkv", "multi-head-attention", "transformer-block", "encoder-decoder", "next-token-prediction", "autoregressive-generation"]
+
+[[track]]
+id = "training"
+title = "Training"
+blurb = "How a model learns: data, pretraining, fine-tuning, preferences, LoRA, quantization, distillation and evaluation"
+lessons = ["training-data", "pretraining", "supervised-fine-tuning", "instruction-tuning", "rlhf", "dpo", "transfer-learning", "lora", "quantization", "distillation", "model-evaluation", "training-vs-inference"]
