@@ -1,0 +1,352 @@
+id = "doc-indexing"
+title = "Document indexing at billions scale"
+level = "Hard"
+focus = "Vector memory maths, sharding, incremental updates, re-embedding without downtime"
+analogy = "A national library's catalogue. Cards are kept small so the drawers fit in one building, a returned book updates one card rather than the whole catalogue, and when the classification system changes, a second catalogue is built alongside the first and readers switch over on a set day."
+summary = "A search and AI-answer service indexes the documents of thousands of companies: 200 million documents, about 2 billion chunks, 2% of them changing every day, 2,000 searches a second. Make it fit in memory at a sensible price, keep it fresh, and change embedding models without going dark."
+edge = [["sources", "cdc"], ["cdc", "chunk"], ["chunk", "objs"], ["chunk", "embed"], ["chunk", "vec"], ["chunk", "meta"], ["users", "api"], ["api", "embed"], ["api", "vec"], ["api", "meta"]]
+
+[[node]]
+id = "sources"
+label = "Document sources"
+kind = "client"
+tools = "Connectors to drives, wikis, ticket systems, mail"
+x = 80
+y = 100
+note = "200 million documents; about 4 million change a day."
+
+[[node]]
+id = "cdc"
+label = "Change feed"
+kind = "queue"
+tools = "Kafka topic of created, changed and deleted documents"
+x = 280
+y = 100
+note = "One event per document change."
+
+[[node]]
+id = "chunk"
+label = "Chunkers"
+kind = "worker"
+tools = "Workers that split, hash and route chunks"
+x = 500
+y = 100
+note = "Only changed chunks go on to be embedded."
+
+[[node]]
+id = "objs"
+label = "Raw documents"
+kind = "store"
+tools = "Object storage"
+x = 760
+y = 60
+note = "Source text, kept for re-embedding."
+
+[[node]]
+id = "embed"
+label = "Embedding fleet"
+kind = "embed"
+tools = "Small encoder (384 numbers) on L4s"
+x = 500
+y = 290
+note = "About 1,150 chunks or 15,000 queries a second per L4."
+
+[[node]]
+id = "vec"
+label = "Vector index"
+kind = "vector"
+tools = "HNSW index, 384 dims at 8 bits, 26 shards of 64 GB"
+x = 760
+y = 220
+note = "One copy holds all 2 billion vectors."
+
+[[node]]
+id = "meta"
+label = "Chunk metadata"
+kind = "db"
+tools = "Wide-column store keyed by chunk id (Cassandra or DynamoDB)"
+x = 760
+y = 400
+note = "Text, document, tenant, access rules, content hash."
+
+[[node]]
+id = "users"
+label = "Apps"
+kind = "client"
+tools = "Search boxes and RAG assistants of each customer"
+x = 80
+y = 400
+note = "2,000 searches a second."
+
+[[node]]
+id = "api"
+label = "Search API"
+kind = "service"
+tools = "Search service: embed, search, filter, fetch"
+x = 280
+y = 400
+note = "Filters by tenant and access rules on every search."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "sizing"
+title = "Will it fit?"
+intro = "2 billion chunks. Numbers come from this module's vector store model: HNSW links (16 neighbours) and metadata per vector, 64 GB machines at $0.43 an hour."
+outro = "768 numbers at 32 bits need about 3.3 KB per vector and 138 machines (about $43,000 a month). 384 numbers at 8 bits need about 0.6 KB and 26 machines (about $8,100). Check recall on your own queries before shrinking: that is what you trade."
+stats = {"Machines" = "138"}
+step = [
+  {from = "chunk", to = "embed", msg = "a 400-token chunk", talk = "Turn this into numbers.", say = "A base encoder gives 768 numbers; a small one gives 384."},
+  {from = "chunk", to = "vec", msg = "768 × 4 bytes + links", talk = "Store it.", say = "3,072 bytes of numbers, 128 bytes of graph links, and metadata: about **3.3 KB**. 2 billion of them need **138** machines.", data = {vec = "138 shards"}, ask = {q = "Which change shrinks the index most?", options = ["Fewer graph links", "Fewer numbers per vector, stored in fewer bits", "Bigger machines"], answer = 1, why = "The numbers themselves are most of each vector's bytes."}},
+  {from = "chunk", to = "vec", msg = "384 × 1 byte + links", talk = "Store it smaller.", say = "384 numbers at 8 bits: about **0.6 KB** per vector, **26** machines, about $8,100 a month.", data = {vec = "26 shards"}, stats = {"Machines" = "26"}},
+  {from = "api", to = "vec", msg = "search all 26 shards", talk = "Nearest 20?", say = "Each search asks every shard and merges: about **1.3 ms**, and one copy handles about 17,000 searches a second."},
+]
+
+[[sim]]
+id = "update"
+title = "A document changes"
+intro = "Someone edits a 40-page policy document: one paragraph changes."
+outro = "Hashing chunks meant one chunk was re-embedded instead of forty, and the old vector was removed so searches never return the stale paragraph. About 4 million documents change a day; re-embedding only what changed is about 40 million chunks, about $8 of L4 time."
+step = [
+  {from = "sources", to = "cdc", msg = "doc d-551 changed", talk = "Policy v7 saved.", say = "An event per change, not a nightly crawl."},
+  {from = "cdc", to = "chunk", msg = "re-chunk d-551", talk = "Split it again.", say = "40 chunks. Each chunk's text is hashed."},
+  {from = "chunk", to = "meta", msg = "compare hashes", talk = "Which chunks are new?", say = "39 hashes match what is stored. **One** is new.", ask = {q = "Why hash each chunk?", options = ["Security", "To re-embed only the chunks whose text changed", "To compress them"], answer = 1, why = "Re-embedding whole documents would multiply the embedding bill."}},
+  {from = "chunk", to = "embed", msg = "embed 1 chunk", talk = "Just this paragraph.", say = "A small encoder on an L4 embeds about **1,150** chunks a second."},
+  {from = "chunk", to = "vec", msg = "upsert new, delete old", talk = "Replace chunk 17.", say = "The new vector is added and the old one marked deleted; deleted vectors are dropped when shards are compacted."},
+]
+
+[[sim]]
+id = "reembed"
+title = "A new embedding model"
+intro = "A better encoder comes out. Vectors from different models cannot be compared, so every chunk must be embedded again."
+outro = "A second index was built from the raw documents while the first kept serving, then the search API switched over and the old index was removed. About 485 L4-hours (about $390) of embedding, about 5 hours on 100 L4s, plus a second index for a few days."
+step = [
+  {from = "chunk", to = "objs", msg = "read all raw text", talk = "Every document again.", say = "This is why the raw text is kept."},
+  {from = "chunk", to = "embed", msg = "2 billion chunks, new model", talk = "Embed everything with v2.", say = "About **1,150** chunks a second per L4: 2 billion take about **485 L4-hours**. With 100 L4s, about 5 hours.", ask = {q = "Can v1 and v2 vectors share one index during the move?", options = ["Yes", "No: their numbers mean different things, so distances between them are meaningless", "Only at 8 bits"], answer = 1, why = "Each model has its own space; a v2 query against v1 vectors returns nonsense."}},
+  {from = "chunk", to = "vec", msg = "write to index v2", talk = "Fill the new index.", say = "The old index keeps serving every search. Changes during the backfill are written to both."},
+  {from = "api", to = "vec", msg = "switch alias to v2", talk = "Search v2 from now on.", say = "After recall on a test set of real queries is checked, an alias flips. Rollback is flipping it back."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "The search path at 2,000 searches a second: embed the query, search one copy of the 26-shard index, fetch text and access rules. Capacities come from this module's models: one index copy handles about 17,000 searches a second and costs about $8,100 a month."
+rps = 2000
+flow = [
+  {name = "Searches", share = 1.0, path = ["users", "api", "embed", "vec", "meta"]},
+]
+node = [
+  {id = "api", n = 1},
+  {id = "embed", n = 1, embed = {model = "small"}},
+  {id = "vec", n = 1, max = 6, vec = {n = 2000000000, dims = 384, bits = 8}},
+  {id = "meta", n = 1},
+]
+goal = [
+  {text = "Push traffic until the **search API** goes past 100%.", overload = "api", hold = 2},
+  {text = "Serve **20,000** searches a second with under **1%** errors.", rps = 20000, err = 1, win = "2 index copies (52 machines), 2 L4 encoders, about 9 API servers and about 7 metadata nodes."},
+  {text = "At **15,000** a second, **kill a server** and keep errors under **1%**.", rps = 15000, killed = true, err = 1},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "At billions of vectors, memory is the bill. Every decision (dimensions, bits, shards, copies) is a line in the memory sum, and freshness depends on embedding only what changed."
+questions = [
+  {q = "How much data?", a = "200 million documents, about 10 chunks each: about 2 billion chunks."},
+  {q = "How fresh?", a = "Changes searchable within minutes; deletes within minutes too (people delete things for a reason)."},
+  {q = "How many searches?", a = "About 2,000 a second, growing to 20,000."},
+  {q = "Who may see what?", a = "Every chunk carries its tenant and access rules; every search is filtered by them."},
+  {q = "How often do models change?", a = "A new embedding model about once a year."},
+]
+functional = [
+  "Index created, changed and deleted documents within minutes.",
+  "Return the nearest chunks a user may see.",
+  "Re-embed everything with a new model without downtime.",
+]
+nfr = [
+  {need = "Cost", target = "Index memory in the thousands of dollars a month, not tens of thousands", drives = "384 dimensions at 8 bits; 26 shards instead of 138."},
+  {need = "Freshness", target = "Minutes", drives = "Change feed, chunk hashes, upserts and deletes."},
+  {need = "Latency", target = "Search in a few milliseconds", drives = "HNSW on every shard in parallel, about 1.3 ms."},
+  {need = "Availability", target = "Survive losing a machine", drives = "At least two copies of every shard."},
+]
+out = [
+  "The answer-writing model.",
+  "Connectors to each source system.",
+]
+capacity = [
+  {q = "Bytes per vector?", calc = "384 × 1 byte + 16 × 2 × 4 bytes of links + metadata (this module's vector model).", result = "About 612 bytes; 3,300 at 768 dims and 32 bits."},
+  {q = "Machines per copy?", calc = "2 billion × 612 bytes ÷ the usable part of a 64 GB machine.", result = "26 machines, about $8,100 a month (138 and about $43,000 at full size)."},
+  {q = "Daily embedding?", calc = "2% of 2 billion = 40 million chunks ÷ 1,146 a second per L4.", result = "About 10 L4-hours, about $8 a day."},
+  {q = "Full re-embed?", calc = "2 billion ÷ 1,146 a second.", result = "About 485 L4-hours, about $390; 5 hours on 100 L4s."},
+]
+numbers = [
+  "2 billion chunks; 612 bytes each at 384 dims and 8 bits.",
+  "26 machines a copy, about $8,100 a month.",
+  "About 1.3 ms a search; about 17,000 searches a second per copy.",
+  "About $8 a day to keep fresh, about $390 to re-embed everything.",
+]
+
+[[walk.entities]]
+name = "Chunk"
+why = "The unit that is embedded and searched."
+field = [
+  {name = "chunk_id", type = "text", note = "Document id + position."},
+  {name = "tenant_id", type = "text", note = "Filtered on every search."},
+  {name = "acl", type = "list", note = "Groups allowed to see it."},
+  {name = "hash", type = "text", note = "Of the text: skip re-embedding when unchanged."},
+  {name = "text", type = "text", note = "Returned with results."},
+  {name = "model", type = "text", note = "Which embedding model made its vector."},
+]
+
+[[walk.entities]]
+name = "Index version"
+why = "Lets a new model's index be built beside the old one."
+field = [
+  {name = "name", type = "text", note = "docs-v1, docs-v2."},
+  {name = "model", type = "text", note = ""},
+  {name = "state", type = "building, live, retired", note = ""},
+]
+
+[walk.store]
+pick = "A sharded HNSW vector index in memory, a wide-column store for chunk metadata, object storage for raw text"
+why = "Vectors must be in memory to search in milliseconds; everything else (text, rules, hashes) is fetched by id for the top results only. Raw text makes re-embedding possible."
+code = """{ "chunk_id": "d-551#17", "tenant_id": "t-88", "acl": ["finance"],
+  "hash": "9f2c…", "model": "small-384-v1", "text": "Refunds over £500 need…" }"""
+
+[[walk.api]]
+method = "POST"
+path = "/v1/search"
+auth = "Tenant API key plus the end user's groups."
+returns = "200 OK"
+response = "{ \"results\": [ { \"chunk_id\": \"d-551#17\", \"score\": 0.83, \"text\": \"Refunds over £500 need…\" } ] }"
+errors = [{code = "403", when = "Unknown tenant or user."}]
+
+[[walk.api]]
+method = "POST"
+path = "/v1/documents/{id} (from connectors)"
+auth = "Connector credentials."
+returns = "202 Accepted"
+response = "{ \"document_id\": \"d-551\", \"state\": \"queued\" }"
+note = "DELETE on the same path removes every chunk of the document."
+
+[[walk.hld]]
+title = "Fit it in memory"
+text = [
+  "Chunks are embedded by the **embedding fleet** into a sharded **vector index**; dimensions and bits decide how many machines one copy needs.",
+]
+sim = "sizing"
+
+[[walk.hld]]
+title = "Stay fresh"
+text = [
+  "The **change feed** drives the **chunkers**, which hash chunks against **chunk metadata** and re-embed only what changed.",
+]
+sim = "update"
+
+[[walk.hld]]
+title = "Change models"
+text = [
+  "A new model means a new index, filled from **raw documents** beside the old one, then switched by alias.",
+]
+sim = "reembed"
+
+[[walk.deep]]
+q = "How do you make 2 billion vectors affordable?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Buy enough memory for 768-dim 32-bit vectors"
+text = "138 machines a copy, about $43,000 a month, before any spare copy."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "384 dimensions at 8 bits, after checking recall on real queries"
+text = "26 machines a copy, about $8,100 a month."
+sim = "sizing"
+
+[[walk.deep]]
+q = "How do you switch embedding models?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Re-embed in place, chunk by chunk"
+text = "For hours the index mixes two models and searches return nonsense."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Build a second index from raw text, dual-write changes, flip an alias"
+text = "No downtime, and rollback is one switch."
+sim = "reembed"
+
+[[walk.tradeoffs]]
+choice = "Vector size"
+pick = "384 dims at 8 bits"
+over = "768 dims at 32 bits"
+why = "About a fifth of the memory; check recall first."
+
+[[walk.tradeoffs]]
+choice = "Updates"
+pick = "Change feed with chunk hashes"
+over = "Nightly full rebuild"
+why = "Minutes instead of a day, and $8 instead of $390."
+
+[[walk.tradeoffs]]
+choice = "Text storage"
+pick = "Outside the index, fetched for top results"
+over = "Inside every vector"
+why = "Keeps the in-memory index small."
+
+[walk.say]
+lines = [
+  "Memory is the bill: bytes per vector × count ÷ usable RAM.",
+  "Re-embed only changed chunks, found by hashing.",
+  "Deletes must reach the index within minutes.",
+  "New model, new index, alias switch.",
+]
+traps = [
+  "Sizing without the graph links and metadata.",
+  "Mixing two embedding models in one index.",
+  "Throwing away the raw text.",
+  "Filtering access after the top-k, so users get too few results or see others' data.",
+]
+
+[[walk.say.follow]]
+q = "One tenant has half of all chunks. What changes?"
+a = "Give large tenants their own shards or index, so their filters do not slow everyone and their deletes and re-embeds can be scheduled separately."
+
+[[walk.say.follow]]
+q = "How do you check 8 bits did not hurt quality?"
+a = "Measure recall@20 against exact search on a sample of real queries, before and after; ship only if the drop is within the budget the product agreed."
+
+[[walk.say.strong]]
+weak = "We store embeddings in a vector database."
+strong = "2 billion chunks at 384 dims and 8 bits is about 612 bytes each: 26 machines of 64 GB a copy, about $8,100 a month, searched in about 1.3 ms."
+
+[[walk.say.strong]]
+weak = "We re-index nightly."
+strong = "A change feed and chunk hashes re-embed only the 40 million changed chunks a day, about $8 of L4 time, and deletes reach the index within minutes."
+
+[arch]
+solves = "**Document sources** publish every change to the **change feed**; **chunkers** split and hash documents, keep **raw documents** for re-embedding, compare hashes in **chunk metadata**, and send only new chunks through the **embedding fleet** into a 26-shard **vector index**; the **search API** embeds each query, searches every shard, filters by tenant and access rules, and fetches the text."
+takeaways = [
+  "Size the index from bytes per vector, including links and metadata.",
+  "Fewer dimensions and fewer bits, checked against recall.",
+  "Hash chunks to re-embed only what changed.",
+  "New embedding model means a new index and an alias switch.",
+]
+
+[[arch.risk]]
+node = "vec"
+kind = "bottleneck"
+what = "Memory grows with every new customer; one copy is 26 machines."
+then = "Plan shards from the memory sum; split large tenants out; add copies only for search load and failures."
+
+[[arch.risk]]
+node = "embed"
+kind = "bottleneck"
+what = "A full re-embed is 2 billion chunks."
+then = "A temporary fleet of about 100 L4s for 5 hours, while the old index serves."
+
+[[arch.risk]]
+node = "vec"
+kind = "failure"
+what = "A shard machine dies, and with one copy every search misses a slice of the data."
+then = "At least two copies of every shard; searches go to the healthy copy."

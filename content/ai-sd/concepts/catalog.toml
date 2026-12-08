@@ -30,6 +30,11 @@ id = "cost"
 title = "Faster and cheaper"
 blurb = "Answer repeated questions without the model, reuse what every prompt shares, move work to quiet hours, and price a request."
 
+[[stage]]
+id = "safe"
+title = "Safe, reliable and measurable"
+blurb = "Checks around the model, agents that call real tools, release gates, watching quality in production, and the platform behind ML models."
+
 # ---------- The AI request path ----------
 [[concept]]
 id = "ai-request-path"
@@ -220,3 +225,44 @@ title = "Cost per request"
 focus = "Self-hosted GPUs or a per-token API, and where the lines cross"
 needs = ["tokens-cost", "cost"]
 inside = ["llm/token-throughput"]
+
+# ---------- Safe, reliable and measurable ----------
+[[concept]]
+id = "guardrails"
+stage = "safe"
+title = "Guardrails"
+focus = "Check what goes into the model and what comes out, and decide how to fail"
+needs = ["ai-request-path", "fault-tolerance"]
+inside = ["llm/guardrails", "llm/prompt-injection", "ml/decision-threshold"]
+
+[[concept]]
+id = "ai-agents"
+stage = "safe"
+title = "Agents and tool calls"
+focus = "A model that acts: timeouts, retries, idempotency keys and step budgets"
+needs = ["guardrails", "idempotency", "ai-fallbacks"]
+inside = ["llm/function-calling", "llm/agents", "llm/human-in-the-loop"]
+
+[[concept]]
+id = "ai-evals"
+stage = "safe"
+title = "Evaluation pipelines and release gates"
+focus = "Prove a new model or prompt is not worse before customers see it"
+needs = ["model-routing", "deployments"]
+inside = ["llm/eval-frameworks", "llm/model-evaluation"]
+
+[[concept]]
+id = "ai-observability"
+stage = "safe"
+title = "AI observability"
+focus = "Counters for every request, sampled traces for quality, and what to keep"
+needs = ["observability", "slos", "tokens-cost"]
+inside = ["llm/observability", "llm/token-throughput"]
+
+[[concept]]
+id = "ml-platforms"
+stage = "safe"
+title = "ML platforms: features, serving and rollout"
+focus = "Fresh features in milliseconds, shadow rollouts, and catching a broken model before labels arrive"
+needs = ["stream-processing", "caching", "ai-evals"]
+inside = ["ml/feature-engineering", "ml/data-leakage", "ml/anomaly-detection"]
