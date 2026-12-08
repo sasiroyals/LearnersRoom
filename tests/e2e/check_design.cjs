@@ -127,6 +127,11 @@ const path = require('path');
       'prefix-reuse': () => { set('cache', true); set('sys', 4000); set('order', 'user'); },
       'batch-inference': () => { set('how', 'idle'); set('docs', 100000000); set('docs', 10000000); set('how', 'own'); },
       'ai-cost': () => { set('day', 10000); set('day', 1000000); set('model', '70b'); set('day', 10000000); },
+      'guardrails': () => { set('th', 0.3); set('th', 0.7); set('out', 'chunk'); set('down', 'open'); },
+      'ai-agents': () => { set('pay', 'slow'); set('T', 2); set('retry', 'key'); set('loop', true); },
+      'ai-evals': () => { set('gate', 'avg'); set('gate', 'cat'); set('n', 250); set('n', 1000); },
+      'ai-observability': () => { set('content', 'none'); set('content', 'full'); set('rate', 0.01); set('inc', 'tokens'); set('rate', 0.0001); },
+      'ml-platforms': () => { set('src', 'online'); set('roll', 'all'); set('roll', 'shadow'); set('mon', 'dist'); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };

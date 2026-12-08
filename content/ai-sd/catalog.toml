@@ -34,6 +34,13 @@ title = "Semantic product search"
 level = "Medium"
 focus = "Embeddings, hybrid search, reranking, freshness"
 
+[[problem]]
+id = "doc-indexing"
+stage = "retrieval"
+title = "Document indexing at billions scale"
+level = "Hard"
+focus = "Vector memory maths, sharding, incremental updates, re-embedding without downtime"
+
 [[stage]]
 id = "traffic"
 title = "Traffic control and cost"
@@ -52,3 +59,50 @@ stage = "traffic"
 title = "Many fine-tuned models on shared GPUs"
 level = "Hard"
 focus = "LoRA adapters, multi-tenancy, fair scheduling"
+
+[[stage]]
+id = "safe"
+title = "Safe and measurable AI"
+blurb = "Agents that act, checks around models, release gates, and the platforms behind real-time ML."
+
+[[problem]]
+id = "support-agent"
+stage = "safe"
+title = "Customer support agent with tools"
+level = "Hard"
+focus = "Tool calls with side effects, idempotency, guardrails, step budgets, hand-off to people"
+
+[[problem]]
+id = "content-moderation"
+stage = "safe"
+title = "Content moderation pipeline"
+level = "Medium"
+focus = "Classifier thresholds, an LLM for the borderline, human review, appeals"
+
+[[problem]]
+id = "eval-platform"
+stage = "safe"
+title = "AI evaluation and release platform"
+level = "Hard"
+focus = "Versioned test sets, batch runs on GPUs, graders you can trust, per-category gates, canaries"
+
+[[problem]]
+id = "fraud-check"
+stage = "safe"
+title = "Real-time fraud check"
+level = "Hard"
+focus = "Millisecond budgets, live features, fail-open or fail-closed"
+
+[[problem]]
+id = "rec-feed"
+stage = "safe"
+title = "Recommendation feed"
+level = "Hard"
+focus = "Two-stage retrieval and ranking, embeddings, fresh features, cold start"
+
+[[problem]]
+id = "meeting-transcription"
+stage = "safe"
+title = "Meeting transcription and summaries"
+level = "Medium"
+focus = "Streaming speech to text, live captions, queued summaries, consent and retention"
