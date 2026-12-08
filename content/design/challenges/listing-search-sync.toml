@@ -1,0 +1,173 @@
+id = "listing-search-sync"
+title = "Design keeping a search index in step with the database"
+level = "medium"
+order = 53
+minutes = 35
+experience = ["mid", "senior"]
+topics = ["Change data capture", "Dual writes", "Search indexing"]
+concepts = ["change data capture", "outbox pattern", "search index"]
+lessons = ["concept:outbox-cdc", "concept:search", "concept:delivery-guarantees", "concept:queues"]
+brief = """A second-hand marketplace has 3,000 requests a second: 1,800 searches and 1,200 sellers creating or editing listings. Listings live in a database; searches go to a search index. Today every edit is written to the database and then to the index inside the seller's request. When the index went down for twenty seconds last month, sellers could not save anything, and some edits reached the database but never the index. Design it so the database is the one place an edit has to reach, and the index catches up on its own."""
+functional = [
+  "Sellers create and edit listings; every saved edit shows up in search.",
+  "Buyers search listings.",
+]
+nonfunctional = [
+  "99.9% of requests succeed on a normal day, p95 under 250 ms.",
+  "While the index is down, only searches fail: every edit is still saved.",
+  "Within 35 seconds of the index coming back, it has caught up with every edit.",
+  "Losing a server of every group, or an availability zone, costs almost nothing.",
+]
+limits = "In the outage test the index is down from 5 s to 25 s and the test runs to 60 s. Searches fail while it is down in every design; what differs is whether edits fail with it and how fast the index catches up. A part wired to a database that has change data capture leaves the indexing to the change feed instead of writing to the index itself. Consumers of a queue or log pause while the index they write to is down, so changes wait there. Exactly-once indexing is not modelled; the reference explains why replaying an edit twice is harmless."
+hints = [
+  "If the seller's request writes to the database and then to the index, what happens to the request when the index is down? And if the second write fails after the first succeeded?",
+  "The database already records every committed change in its log. Who could read that log and pass each change on?",
+  "Where do changes wait while the index is down, so none is lost?",
+  "After twenty seconds down, how many edits are waiting? How fast must the indexers work to clear them within 35 seconds while new edits keep coming?",
+]
+
+[traffic]
+rps = 3000
+peak = 4500
+spike = 6000
+reads = 0.6
+storage = "About 100 million edits a day at 2 KB: 200 GB a day; 300 million live listings."
+p95 = 250
+p99 = 600
+availability = "99.9%"
+budget = 6000
+
+[[check]]
+id = "normal"
+label = "99.9% of requests succeed"
+scen = "normal"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Size the API, database and index for 3,000 requests a second."
+
+[[check]]
+id = "fast"
+label = "p95 under 250 ms"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 250
+fix = "Keep every group well under full use."
+
+[[check]]
+id = "edits"
+label = "Only searches fail while the index is down (79% of all requests succeed)"
+scen = "indexfail"
+metric = "avail"
+op = ">="
+value = 79
+fix = "Searches (60% of traffic) fail for 20 of the 60 seconds whatever you do; that is 20%. If edits fail too, the seller's request is writing to the index. Write only to the database and let change data capture feed the index."
+
+[[check]]
+id = "catchup"
+label = "Every held-back edit is indexed within 35 s of the index returning"
+scen = "indexfail"
+metric = "drain_s"
+op = "<="
+value = 0
+fix = "Twenty seconds of edits (about 24,000) wait in the log, and only the indexers' spare speed above the 1,200 new edits a second clears them. Add indexers."
+
+[[check]]
+id = "zone"
+label = "97% of requests succeed when an availability zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 97
+fix = "Every group needs instances in more than one zone, the index included."
+
+[[check]]
+id = "server"
+label = "99.9% succeed when a server of every group dies"
+scen = "appfail"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Leave room for one server less in every group."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $6,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 6000
+fix = "The change feed, a log and a few indexers are small; the index and database are the big costs."
+
+[reference]
+summary = "The listings API writes each edit only to the database. Change data capture reads the database's commit log and publishes every committed edit to Kafka; indexers apply them to the search index. When the index is down, edits wait in Kafka and are applied when it returns."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260, label = "Buyers and sellers"},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 6, label = "Listings API"},
+  {id = "db", kind = "nosql", x = 560, y = 420, n = 3, label = "Listings"},
+  {id = "cdc", kind = "cdc", x = 720, y = 420, n = 2, label = "Change feed"},
+  {id = "log", kind = "kafka", x = 860, y = 420, n = 2, label = "Listing changes"},
+  {id = "ix", kind = "worker", x = 860, y = 260, n = 8, label = "Indexers"},
+  {id = "idx", kind = "search", x = 600, y = 120, n = 3, shards = 2, label = "Listing search"},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "db"], ["app", "idx"], ["db", "cdc"], ["cdc", "log"], ["log", "ix"], ["ix", "idx"]]
+decisions = [
+  "The seller's request writes to one place, the database. It cannot half-succeed, and an index outage does not touch it.",
+  "Change data capture reads the commit log, so every committed edit is published exactly in commit order, and nothing that was rolled back is.",
+  "Kafka keeps the changes while the index is down: twenty seconds of edits is about 24,000 events.",
+  "Eight indexers handle 2,400 edits a second, twice the edit rate, so the backlog clears in about 20 seconds.",
+]
+tradeoffs = [
+  "Search is a second or so behind the database. A seller who edits and searches at once may see the old text; showing their own edit from the database covers that.",
+  "Indexing an edit twice must be harmless (the index stores the latest version by listing id and version number), because a crashed indexer replays from its last checkpoint.",
+  "The outbox pattern does the same without reading the commit log: the request writes the edit and an outbox row in one transaction, and a relay publishes the outbox.",
+]
+flow = [
+  {node = "users", say = "A seller changes a listing's price."},
+  {node = "app", say = "The API writes the change to the database and answers."},
+  {node = "cdc", say = "The change feed reads the committed write from the commit log."},
+  {node = "log", say = "The change waits in Kafka until an indexer takes it."},
+  {node = "ix", say = "An indexer updates the listing in the search index."},
+  {node = "idx", say = "Buyers' searches now show the new price."},
+]
+
+[[alt]]
+name = "Change feed into a queue"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 6},
+  {id = "db", kind = "nosql", x = 560, y = 420, n = 3},
+  {id = "cdc", kind = "cdc", x = 720, y = 420, n = 2},
+  {id = "q", kind = "queue", x = 860, y = 420, n = 2},
+  {id = "ix", kind = "worker", x = 860, y = 260, n = 9},
+  {id = "idx", kind = "search", x = 600, y = 120, n = 3, shards = 2},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "db"], ["app", "idx"], ["db", "cdc"], ["cdc", "q"], ["q", "ix"], ["ix", "idx"]]
+
+[[bad]]
+name = "Dual write in the request"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 6},
+  {id = "db", kind = "nosql", x = 560, y = 420, n = 3},
+  {id = "idx", kind = "search", x = 600, y = 120, n = 3, shards = 2},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "db"], ["app", "idx"]]
+
+[[bad]]
+name = "Too few indexers"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 6},
+  {id = "db", kind = "nosql", x = 560, y = 420, n = 3},
+  {id = "cdc", kind = "cdc", x = 720, y = 420, n = 2},
+  {id = "log", kind = "kafka", x = 860, y = 420, n = 2},
+  {id = "ix", kind = "worker", x = 860, y = 260, n = 5},
+  {id = "idx", kind = "search", x = 600, y = 120, n = 3, shards = 2},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "db"], ["app", "idx"], ["db", "cdc"], ["cdc", "log"], ["log", "ix"], ["ix", "idx"]]

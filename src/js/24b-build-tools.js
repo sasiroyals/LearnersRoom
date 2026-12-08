@@ -204,6 +204,12 @@ function bdCheckDesign(d){
     if(n.kind==='ws' && n.poll) c.poll = Math.max(1, Math.min(60, Math.round(+n.poll) || 5));
     if(n.kind==='stream'){ if(n.win) c.win = Math.max(1, Math.min(60, Math.round(+n.win) || 10)); if(BD_KEYS.includes(+n.keys)) c.keys = +n.keys; }
     if(n.kind==='auth' && n.mode==='token') c.mode = 'token';
+    const ix = (v, list)=> list.includes(+v) ? +v : null, clampI = (v, a, b)=> Math.max(a, Math.min(b, Math.round(+v) || a));
+    if(n.kind==='cron'){ if(ix(n.jobs, BD_JOBS)!=null) c.jobs = +n.jobs; if(n.spread) c.spread = true; }
+    if(n.kind==='breaker' && n.fallback) c.fallback = true;
+    if(n.kind==='registry' && n.ttl) c.ttl = clampI(n.ttl, 1, 30);
+    if(n.kind==='geo'){ if(n.cell!=null) c.cell = clampI(n.cell, 0, RIG_GEO_CELLS.length - 1); if(n.radius) c.radius = clampI(n.radius, 1, 20); if(ix(n.density, BD_DENS)!=null) c.density = +n.density; }
+    if(n.kind==='dwh'){ if(n.part) c.part = true; if(ix(n.olap, BD_OLAP)!=null) c.olap = +n.olap; }
     if(typeof n.label==='string') c.label = n.label.slice(0, 40);
     nodes.push(c);
   }

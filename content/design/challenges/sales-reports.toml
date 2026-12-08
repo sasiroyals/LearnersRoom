@@ -1,0 +1,205 @@
+id = "sales-reports"
+title = "Design sales dashboards that don't slow the shop"
+level = "medium"
+order = 55
+minutes = 35
+experience = ["mid", "senior"]
+topics = ["Data warehouse", "OLTP and OLAP", "Partitioning"]
+concepts = ["data warehouse", "partitioning", "change data capture"]
+lessons = ["concept:databases", "concept:outbox-cdc", "concept:replication", "problem:ad-clicks"]
+brief = """A shop serves 5,000 requests a second from its production database. The business team has built sales dashboards on the same database: about 1.6 dashboard queries a second at busy times, each adding up a week of orders. The orders table holds a year of history, 400 GB, and the dashboards' queries read all of it to find the week they want. Since the dashboards went live, checkouts time out every afternoon. Keep the dashboards fresh to within a minute and the shop fast."""
+functional = [
+  "The shop takes and shows orders.",
+  "Dashboards add up sales over the last seven days, fresh to within a minute.",
+]
+nonfunctional = [
+  "99.9% of shop requests succeed, p95 under 200 ms, with the dashboards running.",
+  "The dashboards are answered with room to spare (whatever answers them under 80% busy).",
+  "A server of every group can die without losing requests.",
+]
+limits = "A dashboard query on the production database reads the whole 400 GB table on one instance at 0.5 GB a second (rows, not columns: assumed), so each one holds an instance for over 13 minutes. A warehouse scans columns on all its nodes in parallel at 4 GB a second each (assumed); partitioned by day, a seven-day query reads only those seven days. The simulator does not model query plans, indexes on dates or pre-aggregated tables; the reference discusses them."
+hints = [
+  "How long does one instance take to read 400 GB at 0.5 GB a second? How many of those can run each second?",
+  "Would a read replica help, given that every dashboard query still reads 400 GB?",
+  "A warehouse with six nodes reads 24 GB a second. How long is one dashboard query if it reads everything? And if it reads only the last seven days?",
+  "How do new orders get into the warehouse within a minute, without the shop writing to two places?",
+]
+
+[traffic]
+rps = 5000
+peak = 7500
+spike = 10000
+reads = 0.8
+olap = 0.0004
+scan = 400
+days = 7
+keep = 365
+storage = "About 100 million orders a day at 4 KB: 400 GB a year in the orders table."
+p95 = 200
+p99 = 500
+availability = "99.9%"
+budget = 12000
+
+[[check]]
+id = "shop"
+label = "99.9% of requests succeed with the dashboards running"
+scen = "normal"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Each dashboard query holds a database instance for over 13 minutes. Move the dashboards off the production database."
+
+[[check]]
+id = "fast"
+label = "Shop p95 under 200 ms"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 200
+fix = "Long scans make every other query wait. Keep the production database for the shop's own queries."
+
+[[check]]
+id = "dash"
+label = "The warehouse answers the dashboards under 80% busy"
+scen = "normal"
+metric = "util:dwh"
+op = "<="
+value = 0.8
+fix = "A query that reads the whole year is 52 times more work than one that reads a week. Partition the warehouse by day, then size it."
+
+[[check]]
+id = "fresh"
+label = "Every new order reaches the warehouse (1,000 a second)"
+scen = "normal"
+metric = "reach:dwh"
+op = ">="
+value = 1000
+fix = "A warehouse nobody loads only shows old data. Feed it every committed order: change data capture into Kafka, and loaders that append to it."
+
+[[check]]
+id = "peak"
+label = "99.9% succeed at the daily peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Size the shop for 7,500 requests a second."
+
+[[check]]
+id = "server"
+label = "99.9% succeed when a server of every group dies"
+scen = "appfail"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Leave room for one server less in every group."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $12,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 12000
+fix = "Warehouse nodes are expensive. Reading less data per query is far cheaper than adding nodes to read everything faster."
+
+[reference]
+summary = "The shop writes orders only to its production database. Change data capture streams every committed order through Kafka to loaders that append it to a warehouse partitioned by day. Dashboards query the warehouse through the API, so a seven-day query reads about 8 GB on six nodes in a third of a second."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260, label = "Shoppers and analysts"},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 8, label = "Shop API"},
+  {id = "cache", kind = "cache", x = 560, y = 120, n = 2, hit = 0.8, label = "Products"},
+  {id = "db", kind = "sql", x = 560, y = 400, replicas = 2, shards = 2, label = "Orders"},
+  {id = "cdc", kind = "cdc", x = 720, y = 400, n = 2, label = "Change feed"},
+  {id = "log", kind = "kafka", x = 860, y = 400, n = 2, label = "Order events"},
+  {id = "ld", kind = "worker", x = 860, y = 240, n = 4, label = "Loaders"},
+  {id = "dwh", kind = "dwh", x = 760, y = 100, n = 6, part = true, label = "Sales warehouse"},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"], ["app", "dwh"], ["db", "cdc"], ["cdc", "log"], ["log", "ld"], ["ld", "dwh"]]
+decisions = [
+  "Dashboards never touch the production database: the shop's queries keep its full capacity.",
+  "The warehouse is split by day, so a seven-day dashboard reads 7/365 of the table, about 8 GB, instead of 400 GB.",
+  "Six nodes read 24 GB a second together: a dashboard takes a third of a second, and three a second keep them under 80% busy.",
+  "Change data capture feeds the warehouse from the commit log in seconds; the shop writes to one place only.",
+]
+tradeoffs = [
+  "The warehouse is a few seconds behind the shop. Fine for sales dashboards; not for showing a customer their own order.",
+  "Pre-aggregated tables (sales per product per hour) make dashboards even cheaper, at the cost of a pipeline that maintains them.",
+  "A nightly batch export is simpler than a change feed but leaves the dashboards a day old.",
+]
+flow = [
+  {node = "users", say = "An analyst opens the sales dashboard."},
+  {node = "app", say = "The API sends the dashboard's query to the warehouse, not the shop's database."},
+  {node = "dwh", say = "Each of the six nodes reads its part of the last seven days' columns, in parallel."},
+  {node = "db", say = "Meanwhile every new order is committed in the shop's database."},
+  {node = "cdc", say = "The change feed publishes the order, and loaders append it to today's partition."},
+]
+
+[[alt]]
+name = "Eight-node warehouse fed through a queue"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 8},
+  {id = "cache", kind = "cache", x = 560, y = 120, n = 2, hit = 0.8},
+  {id = "db", kind = "sql", x = 560, y = 400, replicas = 2, shards = 2},
+  {id = "cdc", kind = "cdc", x = 720, y = 400, n = 2},
+  {id = "q", kind = "queue", x = 860, y = 400, n = 2},
+  {id = "ld", kind = "worker", x = 860, y = 240, n = 4},
+  {id = "dwh", kind = "dwh", x = 760, y = 100, n = 8, part = true},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"], ["app", "dwh"], ["db", "cdc"], ["cdc", "q"], ["q", "ld"], ["ld", "dwh"]]
+
+[[bad]]
+name = "Dashboards on the production database"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 8},
+  {id = "cache", kind = "cache", x = 560, y = 120, n = 2, hit = 0.8},
+  {id = "db", kind = "sql", x = 560, y = 400, replicas = 6, shards = 2},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+
+[[bad]]
+name = "Warehouse with nothing loading it"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 8},
+  {id = "cache", kind = "cache", x = 560, y = 120, n = 2, hit = 0.8},
+  {id = "db", kind = "sql", x = 560, y = 400, replicas = 2, shards = 2},
+  {id = "dwh", kind = "dwh", x = 760, y = 100, n = 6, part = true},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"], ["app", "dwh"]]
+
+[[bad]]
+name = "Warehouse not partitioned"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 8},
+  {id = "cache", kind = "cache", x = 560, y = 120, n = 2, hit = 0.8},
+  {id = "db", kind = "sql", x = 560, y = 400, replicas = 2, shards = 2},
+  {id = "cdc", kind = "cdc", x = 720, y = 400, n = 2},
+  {id = "log", kind = "kafka", x = 860, y = 400, n = 2},
+  {id = "ld", kind = "worker", x = 860, y = 240, n = 4},
+  {id = "dwh", kind = "dwh", x = 760, y = 100, n = 6},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"], ["app", "dwh"], ["db", "cdc"], ["cdc", "log"], ["log", "ld"], ["ld", "dwh"]]
+
+[[bad]]
+name = "Partitioned, but too few nodes"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 260},
+  {id = "lb", kind = "lb", x = 210, y = 260, n = 2},
+  {id = "app", kind = "app", x = 370, y = 260, n = 8},
+  {id = "cache", kind = "cache", x = 560, y = 120, n = 2, hit = 0.8},
+  {id = "db", kind = "sql", x = 560, y = 400, replicas = 2, shards = 2},
+  {id = "cdc", kind = "cdc", x = 720, y = 400, n = 2},
+  {id = "log", kind = "kafka", x = 860, y = 400, n = 2},
+  {id = "ld", kind = "worker", x = 860, y = 240, n = 4},
+  {id = "dwh", kind = "dwh", x = 760, y = 100, n = 2, part = true},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"], ["app", "dwh"], ["db", "cdc"], ["cdc", "log"], ["log", "ld"], ["ld", "dwh"]]
