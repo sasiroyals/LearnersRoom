@@ -1,7 +1,7 @@
 """The Machine Learning module's maths (src/js/52-ml-0-engine.js) against NumPy and scikit-learn, and every lesson's
 code sample against what it really prints.
 
-    pip install numpy scikit-learn && python tests/ml/check_ml.py
+    pip install numpy scikit-learn pandas && python tests/ml/check_ml.py
 
 The engine runs in Node on fixed inputs and prints JSON; the same quantities are computed here with NumPy (and
 scikit-learn's LinearRegression for the least-squares line). Named check_*.py so pytest does not collect it."""
