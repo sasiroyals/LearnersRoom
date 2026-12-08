@@ -139,7 +139,7 @@ header.top{position:relative;z-index:30;display:flex;align-items:center;gap:8px;
 .ghost{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:background-color .15s var(--ease)}
 .ghost:hover{background:var(--raised)}
 /* the language switch only matters where code is shown */
-body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-area="databases"] .top .tabs,body[data-area="ml"] .top .tabs,body[data-area="llm"] .top .tabs,body[data-area="ai-sd"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
+body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mode="design"] .top .tabs,body[data-mode="plan"] .top .tabs,body[data-mode="build"] .top .tabs,body[data-mode="dsa"] .top .tabs,body[data-area="databases"] .top .tabs,body[data-area="ai"] .top .tabs,body[data-area="ml"] .top .tabs,body[data-area="llm"] .top .tabs,body[data-area="ai-sd"] .top .tabs,body[data-mode="auth"] .modes,body[data-mode="auth"] .search-btn{display:none}
 @media (max-width:1440px){.search-btn{min-width:0}.search-btn .long,.search-btn .kc{display:none}.search-btn{width:34px;padding:0;justify-content:center}}
 @media (max-width:980px){.brand-name{display:none}.brand{margin-right:4px}.top #acct .link-btn,.top #acct .btn,.top #acct button{white-space:nowrap}.modes .tab .ico{display:none}.modes .tab{padding:0 10px}.modes .tab[aria-selected="true"]::after{left:10px;right:10px}}
 /* tablets (761 to 980 wide): the full header did not fit, so the page scrolled sideways and cut off Sign up.
@@ -181,6 +181,8 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   .modes .tab{flex-direction:column;justify-content:center;gap:4px;padding:0 1px;font-size:10.5px;min-width:0}
   /* nine sections share a phone's width: the two long names use their short form here */
   .modes .tab[data-short]>span{display:none}.modes .tab[data-short]::before{content:attr(data-short);order:2}
+  /* with the AI tab there are nine on a phone: a touch smaller and tighter so "Interview" still fits */
+  .modes:has(.tab[data-area="ai"]:not([hidden])) .tab{font-size:10px;letter-spacing:-.2px}
   .modes .tab .ico{display:block;width:20px;height:20px}
   .modes .tab[aria-selected="true"]::after{top:-1px;bottom:auto;left:30%;right:30%;background:var(--sig)}
   .tabs .tab{height:32px;padding:0 10px}
@@ -5149,6 +5151,133 @@ body[data-mode="interview"] .top .tabs{display:none}
 .lx-node.stair .lx-blk{border-radius:calc(var(--u)*6)}
 .sc-bit.dim{opacity:.35}
 
+/* ml.css: the Machine Learning module (#/learnml). Built on the site's lesson desk (.ds-*) and the NoSQL stage
+   controls (.nq-ctls, .nq-model); only the plots and pictures are new. Colours come from the theme: ember (--ref)
+   is the thing that learns or the first vector, violet (--kw) the second, green (--good) a result. */
+.ml-canvas{position:relative;container-type:inline-size;display:flex;flex-direction:column;justify-content:center;background:var(--canvas);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px;padding:18px 16px 14px;overflow-x:auto}
+.ml-sc{display:flex;gap:14px;align-items:center;min-width:0}
+.ml-sc.col{flex-direction:column;align-items:stretch}
+.ml-pane{min-width:0}
+.ml-sc.col > .ml-pane{flex:none!important}
+.ml-narrow{width:min(100%,560px);align-self:center}
+.ml-pane-html{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ml-svg{display:block;width:100%;height:auto;overflow:visible;font-family:var(--f-body)}
+.ml-stack{display:grid;gap:4px}
+.ml-cap{margin:0;font-size:12px;font-weight:600;color:var(--muted)}
+.ml-hint{margin:0;color:var(--muted);font-size:13px;text-align:center}
+.ml-big{margin:10px 0 0;text-align:center;font-size:clamp(18px,3cqw,24px);font-weight:650;color:var(--ink)}
+@container (max-width:520px){ .ml-sc{flex-direction:column;align-items:stretch} .ml-sc > .ml-pane{flex:none!important} }
+
+/* axes */
+.ml-grid{stroke:var(--line);stroke-width:1}
+.ml-grid.zero{stroke:var(--line-2);stroke-width:1.4}
+.ml-tick{fill:var(--muted);font-size:13px}
+.ml-axl{fill:var(--muted);font-size:13px;font-weight:600}
+.ml-lab{fill:var(--ink-2);font-size:15px;font-weight:600;paint-order:stroke;stroke:var(--canvas);stroke-width:4px;stroke-linejoin:round}
+.ml-lab.a{fill:var(--ref)}.ml-lab.b{fill:var(--kw)}.ml-lab.c{fill:var(--good)}
+
+/* marks */
+.ml-pt{fill:var(--surface);stroke:var(--ink-2);stroke-width:2}
+.ml-pt.a{fill:var(--ref);stroke:var(--surface)}
+.ml-pt.b{fill:var(--kw);stroke:var(--surface)}
+.ml-pt.dim{fill:var(--ref);stroke:none;opacity:.45}
+.ml-curve{fill:none;stroke:var(--ink-2);stroke-width:2.4;stroke-linejoin:round}
+.ml-curve.a{stroke:var(--ref)}
+.ml-fit{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+.ml-fit.a{stroke:var(--ref)}.ml-fit.b{stroke:var(--kw);stroke-dasharray:6 5}
+.ml-res{stroke:var(--muted);stroke-width:1.6;stroke-dasharray:4 4}
+.ml-res.bad{stroke:var(--bad);opacity:.75}
+.ml-res.thick{stroke:var(--kw);stroke-width:4;stroke-dasharray:none;opacity:.7}
+.ml-arrow{fill:none;stroke:var(--ink-2);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ml-arrow.a{stroke:var(--ref);fill:var(--ref)}.ml-arrow.b{stroke:var(--kw);fill:var(--kw)}.ml-arrow.c{stroke:var(--good);fill:var(--good)}
+.ml-arrow.dim{opacity:.35}
+.ml-arrow.field{stroke:var(--ink-2);fill:var(--ink-2);stroke-width:1.6;opacity:.7}
+.ml-true{stroke:var(--good);stroke-width:2;stroke-dasharray:7 5}
+.ml-mark{stroke-width:2.4}.ml-mark.a{stroke:var(--ref)}.ml-mark.b{stroke:var(--kw);stroke-dasharray:5 4}
+.ml-span{stroke-width:3;stroke-linecap:round}.ml-span.a{stroke:var(--ref)}.ml-span.b{stroke:var(--kw)}
+.ml-band{opacity:.13}.ml-band.a{fill:var(--ref)}.ml-band.b{fill:var(--kw)}
+.ml-bar{fill:var(--line-2)}
+.ml-bar.on{fill:var(--ref)}
+.ml-sq{fill:var(--kw);fill-opacity:.12;stroke:var(--kw);stroke-opacity:.55}
+.ml-sq.late{fill:var(--bad);stroke:var(--bad)}
+.ml-fulcrum{fill:var(--ref)}
+.ml-shadow{stroke:var(--good);stroke-width:7;stroke-linecap:round;opacity:.75}
+.ml-shadow.neg{stroke:var(--bad)}
+.ml-warp{stroke:var(--line-2);stroke-width:1}
+.ml-area{fill:var(--ref);fill-opacity:.12;stroke:var(--ref);stroke-opacity:.5}
+.ml-shape{fill:var(--kw);fill-opacity:.18;stroke:var(--kw);stroke-width:2}
+.ml-heat{fill:var(--ref)}
+.ml-cut{stroke:var(--kw);stroke-width:3;stroke-dasharray:8 5}
+.ml-path{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;opacity:.75}
+.ml-star{fill:var(--good);stroke:var(--surface);stroke-width:2}
+
+/* counted things: days, people, outcomes */
+.ml-day{fill:var(--raised);stroke:var(--line-2)}
+.ml-day.cloud{fill:var(--ink-2);stroke:var(--ink-2)}
+.ml-day.gone{opacity:.35}
+.ml-day.hit{stroke:var(--ref);stroke-width:3}
+.ml-drop{fill:#3B82F6}
+:root[data-theme="dark"] .ml-drop{fill:#7FB2FF}
+.ml-person{fill:var(--line-2)}
+.ml-person.ill{fill:var(--bad)}
+.ml-person.pos{stroke:var(--ink);stroke-width:1.6}
+.ml-person.gone{opacity:.35}
+.ml-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin-top:8px;font-size:12px;color:var(--ink-2)}
+.ml-legend span{display:inline-flex;align-items:center;gap:6px}
+.ml-sw{width:12px;height:12px;border-radius:3px;display:inline-block;background:var(--line-2)}
+.ml-sw.cloud{background:var(--ink-2)}.ml-sw.clear{background:var(--raised);border:1px solid var(--line-2)}.ml-sw.drop{background:#3B82F6;border-radius:50% 50% 50% 0}
+.ml-sw.hit{background:transparent;border:3px solid var(--ref)}.ml-sw.ill{background:var(--bad)}.ml-sw.well{background:var(--line-2)}.ml-sw.pos{background:transparent;border:2px solid var(--ink)}
+.ml-tiles{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:620px;margin:0 auto}
+.ml-tile{min-width:30px;height:26px;padding:0 4px;display:inline-grid;place-items:center;border-radius:6px;border:1px solid var(--line);background:var(--surface);font:600 11.5px var(--f-mono);color:var(--muted)}
+.ml-tile.hit{background:var(--ref);border-color:var(--ref);color:var(--on-ref)}
+
+/* matrices */
+.ml-mat{display:inline-flex;flex-direction:column;align-items:center;gap:4px}
+.ml-mat-n{font-size:12px;font-weight:650;color:var(--muted)}
+.ml-mat-g{display:grid;grid-template-columns:repeat(var(--cols),minmax(38px,auto));gap:3px;padding:6px 8px;border-left:2px solid var(--ink-2);border-right:2px solid var(--ink-2);border-radius:6px}
+.ml-cell{min-width:38px;height:32px;padding:0 6px;display:grid;place-items:center;border-radius:6px;background:var(--surface);border:1px solid var(--line);font:600 13px var(--f-mono);color:var(--ink);transition:background .25s,border-color .25s,color .25s}
+.ml-cell.row{background:var(--ref-soft);border-color:var(--ref);color:var(--ref)}
+.ml-cell.col{background:color-mix(in srgb,var(--kw) 12%,var(--surface));border-color:var(--kw);color:var(--kw)}
+.ml-cell.on{background:var(--good);border-color:var(--good);color:var(--surface)}
+.ml-cell.empty{background:transparent;border-style:dashed}
+.ml-mat.hot .ml-cell{background:color-mix(in srgb,var(--kw) 12%,var(--surface));border-color:var(--kw);color:var(--kw)}
+.ml-mat.bad .ml-mat-g{border-color:var(--bad)}
+.ml-mat.ghost{min-width:90px;min-height:90px;justify-content:center;border:1.5px dashed var(--line-2);border-radius:10px}
+.ml-op{font-size:22px;font-weight:600;color:var(--muted);padding:0 4px}
+.ml-mm{display:grid;gap:18px;justify-items:center;padding:8px 0}
+.ml-mm-row,.ml-la{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
+.ml-la-names{display:grid;gap:3px;padding-top:20px;font-size:12px;color:var(--muted);text-align:right}
+.ml-la-names span{height:32px;display:flex;align-items:center;justify-content:flex-end}
+.ml-la-names span.on{color:var(--ref);font-weight:650}
+.ml-side-mat{display:flex;justify-content:center}
+.ml-pairs{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+.ml-pair{display:inline-flex;align-items:center;gap:3px;padding:6px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font:600 13px var(--f-mono);color:var(--ink-2);animation:ml-pop .45s var(--ease) both}
+.ml-pair b:first-child{color:var(--ref)}.ml-pair b:nth-child(2){color:var(--kw)}
+.ml-pair i{font-style:normal;margin-left:6px;color:var(--ink)}
+.ml-pair.sum{background:var(--good);border-color:var(--good)}.ml-pair.sum i{color:var(--surface);margin:0}
+.ml-pairs.bad .ml-pair{border-color:var(--bad)}
+.ml-plus{color:var(--muted);font-weight:600}
+.ml-pair:nth-child(3){animation-delay:.08s}.ml-pair:nth-child(5){animation-delay:.16s}.ml-pair:nth-child(7){animation-delay:.24s}
+@keyframes ml-pop{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
+
+/* the right panel's arithmetic */
+.ml-calc{display:grid;gap:6px;padding:10px 12px 12px;max-height:260px;overflow:auto}
+.ml-calc code{display:block;padding:6px 8px;border-radius:6px;background:var(--code-bg);border:1px solid var(--line);font:12.5px/1.5 var(--f-mono);color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.ml-out code{color:var(--ink-2)}
+
+/* the live picture in the module header and the catalog card */
+.ml-live{display:grid;gap:4px;align-content:center;padding:10px 12px;background:var(--canvas);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px;border-radius:12px;container-type:inline-size}
+.ml-live .ml-sc{gap:8px}
+.ml-live .ml-svg{max-height:300px}
+.lr-card-v .ml-live .ml-svg{max-height:190px}
+.ml-live-t{margin:0;font-size:12px;font-weight:650;color:var(--muted)}
+.ml-live-n{margin:0;font-size:12px;color:var(--ref);font-weight:600}
+.ml-live .ml-cap{display:none}
+.ml-thumb .ml-sc{pointer-events:none}
+.ml-thumb .ml-legend,.ml-thumb .ml-big{display:none}
+
+@media (prefers-reduced-motion:reduce){ .ml-pair{animation:none} .ml-cell{transition:none} }
+
 /* nosql.css: the NoSQL and Distributed Databases module (#/nosql). Extends the DSA lesson desk; existing tokens only. */
 
 /* ---------- the model badge: what computes this simulation, said plainly ---------- */
@@ -5814,6 +5943,7 @@ body[data-mode="interview"] .top .tabs{display:none}
       <button class="tab" role="tab" data-mode="practice" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg><span>Practice</span></button>
       <button class="tab" role="tab" data-mode="dsa" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M10 7.2h4.5a2.5 2.5 0 0 1 2.5 2.5v3.8"/></svg><span>DSA</span></button>
       <button class="tab" role="tab" data-mode="databases" data-area="databases" data-short="Data" aria-label="Databases" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></svg><span>Databases</span></button>
+      <button class="tab" role="tab" data-mode="ai" data-area="ai" data-short="AI" aria-label="AI and Machine Learning" aria-selected="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="19" cy="17" r="2"/><path d="M7 7.8l3.2 3M7 16.2l3.2-3M13.8 11l3.4-3M13.8 13l3.4 3"/></svg><span>AI and ML</span></button>
       <button class="tab" role="tab" data-mode="design" data-short="Design" aria-label="System Design" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg><span>System Design</span></button>
       <button class="tab" role="tab" data-mode="interview" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17M10.5 12.5v1.5h3v-1.5"/></svg><span>Interview</span></button>
       <button class="tab" role="tab" data-mode="plan" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span>My Plan</span></button>
@@ -6099,6 +6229,7 @@ body[data-mode="interview"] .top .tabs{display:none}
   <section class="algo sql" id="sql" hidden aria-label="SQL and Relational Databases"></section>
   <section class="algo hub" id="hub" hidden aria-label="Learning catalog"></section>
   <section class="algo dsa nosql" id="nosql" hidden aria-label="NoSQL and distributed databases"></section>
+  <section class="algo dsa nosql ml" id="learnml" hidden aria-label="Machine Learning"></section>
   <section class="algo credits" id="credits" hidden aria-label="Open-source credits"></section>
 </div>
 
@@ -7794,15 +7925,20 @@ const LR_AREAS = [
   {id:'databases', title:'Databases', tab:'databases', hub:true,
     lede:'How data is stored, found and kept safe. Each course runs live: push traffic through it, switch parts off, and watch every row and key move.'},
   {id:'system-design', title:'System Design', tab:'design'},
-  {id:'ml', title:'Machine Learning', tab:'ml', hub:true},
-  {id:'llm', title:'LLMs and AI Engineering', tab:'llm', hub:true},
-  {id:'ai-sd', title:'AI System Design', tab:'ai-sd', hub:true},
+  /* the three AI subjects share one header tab and one hub, so the header (and the phone tab bar) does not grow by
+     three tabs. A track may still register under 'ml', 'llm' or 'ai-sd': `under` files it in the AI hub */
+  {id:'ai', title:'AI and Machine Learning', tab:'ai', hub:true,
+    lede:'How machines learn, how language models work and how AI systems are built. Every course runs for real in your browser: change the data and watch the model change.'},
+  {id:'ml', title:'Machine Learning', tab:'ai', under:'ai'},
+  {id:'llm', title:'LLMs and AI Engineering', tab:'ai', under:'ai'},
+  {id:'ai-sd', title:'AI System Design', tab:'ai', under:'ai'},
 ];
 const LR_AREA = Object.fromEntries(LR_AREAS.map(a=>[a.id, a]));
 const CATALOG = [];
 function lrTrack(t){
   if(!LR_AREA[t.area]) throw new Error(`lrTrack ${t.id}: unknown area ${t.area}`);
   if(CATALOG.some(x=> x.id===t.id)) throw new Error(`lrTrack ${t.id}: registered twice`);
+  if(LR_AREA[t.area].under) t.area = LR_AREA[t.area].under;
   CATALOG.push(t); CATALOG.sort((a, b)=> (a.order||0) - (b.order||0));
   lrAreaTabs();
   return t;
@@ -7812,8 +7948,8 @@ function lrTracks(area){ return CATALOG.filter(t=> t.area===area); }
 function lrAreaOf(m){
   if(LR_AREA[m] && LR_AREA[m].hub) return m;
   const tab = PAGES[m] && PAGES[m].tab || m;
-  const a = LR_AREAS.find(x=> x.tab===tab);
-  return a ? a.id : '';
+  const a = LR_AREAS.find(x=> x.tab===tab) || LR_AREA[tab];
+  return a ? a.under || a.id : '';
 }
 /* a hub area's header tab shows only once it has a track */
 function lrAreaTabs(){
@@ -7821,6 +7957,7 @@ function lrAreaTabs(){
 }
 /* the standard back button from a track to its area's hub, for a track page's .lr-subbar */
 function lrAreaBack(area){
+  if(LR_AREA[area] && LR_AREA[area].under) area = LR_AREA[area].under;
   const a = LR_AREA[area];
   return `<button type="button" class="lr-back" data-lr-hub="${esc(area)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>${esc(a.title)}</button>`;
 }
@@ -7874,7 +8011,11 @@ LR_AREAS.filter(a=> a.hub).forEach(a=>{
   };
 });
 /* PAGES hides every other page's element; several hubs share #hub, so keep it visible on any hub */
-{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode); return r; }; }
+{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode);
+  /* a page that names a grouped area ('llm') as its tab lights the group's tab ('ai') */
+  const t = PAGES[mode] && PAGES[mode].tab, g = t && LR_AREA[t] && LR_AREA[t].under;
+  if(g) document.querySelectorAll('.modes .tab').forEach(b=>{ b.setAttribute('aria-selected', b.dataset.mode===g); b.tabIndex = b.dataset.mode===g ? 0 : -1; });
+  return r; }; }
 /* tracks also appear on the home page's track list, after the built-in four */
 function lrHomeTracks(start){
   const all = LR_AREAS.flatMap(a=> lrTracks(a.id));
@@ -42500,6 +42641,1229 @@ function sqlInterviewWire(box){
 window.LR_SQL_INTERVIEW = { ids: ()=> SQL_INTERVIEW.filter(q=> q.code).map(q=> q.id),
   run: id=>{ const q = SQL_INTERVIEW.find(x=> x.id===id), d = SQL_DATASETS.find(x=> x.id===q.ds);
     return sqlLab(d.sql, async db=>{ const rs = await sqlRunScript(db, q.code); const bad = rs.find(r=> r.err); return {err:bad ? bad.err.message : null, rows:Math.max(0, ...rs.map(r=> r.rows ? r.rows.length : 0))}; }); } };
+
+/* generated by build.py from content/ml/: do not edit here */
+const ML_DATA = {"tracks":[{"id":"maths","title":"The maths you need","blurb":"Vectors, matrices, chance, averages, slopes and the downhill walk that trains every model. No maths background needed.","lessons":["linear-algebra","vectors","matrices","matrix-multiplication","dot-product","probability","conditional-probability","bayes","mean-median-variance","standard-deviation","normal-distribution","derivatives","partial-derivatives","gradients","loss-functions","gradient-descent"]}],"lessons":[{"id":"linear-algebra","title":"What linear algebra is for","level":"Beginner","sim":"linear-algebra","tags":["linear algebra","vector","matrix","features","weights"],"what":"Linear algebra is the maths of lists and tables of numbers. Machine learning stores all its data, and does almost all its work, in that form.","analogy":"A shopping receipt: each line is quantity times price, and the total is all those lines added up. A model's prediction is the same sum.","problem":"You want a computer to guess house prices. It cannot read \"a cosy cottage near the station\". What can it read?","why":"Computers only work with numbers. So every example has to become a list of numbers first, and a whole dataset becomes a table of them.\n\nOnce data is a table, one operation, multiplying the table by a list of weights, turns every example into a prediction at once.","idea":"A list of numbers is a vector. A table of numbers is a matrix: one row per example, one column per feature.\n\nA simple model keeps one weight per feature. Its prediction for one house is each feature times its weight, all added up. Doing that for every row is \"matrix times vector\".","watch":["Each house becoming a row of three numbers.","The weights column lighting up against each row in turn.","Each price bar growing as its row is multiplied out."],"explore":"Find weights where the smallest house, Quay Loft, is not the cheapest.","uses":["Every dataset: rows are examples, columns are features.","Linear regression, logistic regression and every neural network layer start with \"data times weights\".","GPUs exist to multiply big matrices fast."],"mistakes":["Mixing up rows and columns: a model expects one row per example.","Forgetting that every feature must be a number first (words and categories need encoding)."],"tries":[{"say":"Stop age from mattering: set its weight to 0.","set":{"wg":0},"see":"Every older house gets dearer: Lane End now costs 168 thousand, and Hill House tops the list at 228."},{"say":"Make floor area the only thing that counts.","set":{"wr":0,"wa":20,"wg":0},"see":"Price now follows size alone: Hill House reaches 320 thousand and Quay Loft 80."},{"say":"Punish age hard: 12 thousand off per decade.","set":{"wg":-12},"see":"Fern Cottage, 80 years old, gets a price of −8 thousand. A straight-line model can give silly answers outside what it was meant for."}],"real":[{"title":"The same houses in NumPy","note":"X @ w multiplies every row by the weights in one go.","lang":"Python · NumPy","code":"import numpy as np\nX = np.array([[2, 6, 8], [3, 8, 1], [5, 16, 3], [4, 11, 5], [1, 4, 0]])\nw = np.array([20, 8, -5])\nprint(X @ w)","out":"[ 48 119 213 143  52]"}],"quiz":[{"q":"A dataset has 1,000 customers and 12 facts about each. What shape is its matrix?","opts":["12 rows × 1,000 columns","1,000 rows × 12 columns","1,012 numbers in one list"],"a":1,"why":"One row per example (customer) and one column per feature (fact)."},{"q":"A model has the weights [2, 3]. What does it predict for the example [4, 1]?","opts":["11","7","24"],"a":0,"why":"4 × 2 + 1 × 3 = 11: multiply matching numbers and add."}]},{"id":"vectors","title":"Scalars and vectors","level":"Beginner","sim":"vectors","tags":["vector","scalar","addition","length"],"what":"A scalar is a single number. A vector is an ordered list of numbers, which you can picture as an arrow.","analogy":"Directions to a café: \"3 blocks east, 1 block north\" is a vector. \"Walk twice as far\" is a scalar.","problem":"A delivery robot needs to know where it is, where it is going and how to combine moves. One number cannot say \"3 east and 1 north\".","why":"Lots of things need more than one number: a position, a colour, a customer, a word's meaning. Vectors keep those numbers together.\n\nTwo operations do most of the work: adding vectors (one move after another) and multiplying a vector by a scalar (going further or turning back).","idea":"Add two vectors by adding matching numbers: [3, 1] + [1, 3] = [4, 4]. On paper, put the second arrow at the tip of the first.\n\nMultiply by a scalar by multiplying every number: 2 · [3, 1] = [6, 2]. The arrow stretches; a negative scalar also turns it round. The length of [a, b] is √(a² + b²).","watch":["Arrow b sliding to start at the tip of a.","The new arrow a + b from the start to where you landed.","Arrow a stretching, shrinking or flipping as it is multiplied."],"explore":"Pick a and b so that a + b lands exactly on the up-down axis.","uses":["Each example in a dataset is a vector of its features.","Training updates weights with \"weights minus a scalar times a vector\".","Word and image embeddings are vectors; similar meanings sit close together."],"mistakes":["Adding vectors of different lengths: [1, 2] + [1, 2, 3] has no meaning.","Treating the length of a vector as the sum of its numbers instead of √(sum of squares)."],"tries":[{"say":"Use the scalar −1.","set":{"k":-1},"see":"a turns round to [−3, −1]. Its length stays 3.16, only its direction flips."},{"say":"Add [2, 3] and [−2, 2].","set":{"a":"2,3","b":"-2,2"},"see":"The sideways parts cancel: a + b = [0, 5], straight up, with length 5."},{"say":"Multiply by 0.","set":{"k":0},"see":"a shrinks to nothing: [0, 0], with length 0."}],"real":[{"title":"Vectors in NumPy","lang":"Python · NumPy","code":"import numpy as np\na = np.array([3, 1])\nb = np.array([1, 3])\nprint(a + b, 2 * a, round(float(np.linalg.norm(a)), 2))","out":"[4 4] [6 2] 3.16"}],"quiz":[{"q":"What is [2, 5] + [1, −1]?","opts":["[3, 4]","[2, −5]","[3, 6]"],"a":0,"why":"Add matching numbers: 2 + 1 = 3 and 5 + (−1) = 4."},{"q":"What is the length of [3, 4]?","opts":["7","5","12"],"a":1,"why":"√(3² + 4²) = √25 = 5."}]},{"id":"matrices","title":"Matrices","level":"Beginner","sim":"matrices","tags":["matrix","transformation","determinant","linear map"],"what":"A matrix is a grid of numbers. Multiplying a point by it moves the point, so a matrix can stretch, turn, lean or flatten a whole picture.","analogy":"A funhouse mirror: every point of you appears somewhere new, but straight lines stay straight.","problem":"A model needs to rearrange its data so different kinds of examples end up apart. How do you move thousands of points in one consistent way?","why":"A matrix is a recipe for moving every point at once. The same few numbers decide where every point lands.\n\nEach layer of a neural network is a matrix like this (followed by a bend). Stacking them lets a network reshape data until the answer becomes easy to read off.","idea":"For a 2×2 matrix, its first column is where the arrow [1, 0] lands and its second column is where [0, 1] lands. Every other point follows: [x, y] goes to x times the first column plus y times the second.\n\nThe determinant says how much areas grow. If it is 0, the matrix flattens everything onto a line and information is lost.","watch":["The arrow i landing on the matrix's first column.","The arrow j landing on the second column.","The whole letter F and the grid moving together.","The shaded square changing area: that is the determinant."],"explore":"Which matrix keeps every area the same but mirrors the picture?","uses":["Every layer of a neural network multiplies by a weight matrix.","Image augmentation turns and stretches pictures with matrices.","A determinant of 0 warns that some features are copies of others."],"mistakes":["Thinking a matrix only stores data. It also describes a movement.","Ignoring a zero determinant: such a matrix cannot be undone (it has no inverse)."],"tries":[{"say":"Turn the picture by 30°.","set":{"m":"rotate"},"see":"The F turns without changing size: the determinant is 1."},{"say":"Mirror it.","set":{"m":"flip"},"see":"The F flips left to right. The area is still 1, but the determinant is −1 because the picture is flipped over."},{"say":"Flatten it onto a line.","set":{"m":"squash"},"see":"The whole picture collapses onto one slanted line. The determinant is 0: no area left."}],"real":[{"title":"Moving points with a matrix","lang":"Python · NumPy","code":"import numpy as np\nM = np.array([[1.0, 0.8], [0.0, 1.0]])\nprint(M @ np.array([2, 3]), round(float(np.linalg.det(M)), 2))","out":"[4.4 3. ] 1.0"}],"quiz":[{"q":"Where does the matrix [[2, 0], [0, 3]] send the point [1, 1]?","opts":["[2, 3]","[3, 2]","[1, 1]"],"a":0,"why":"x goes to 2·1 = 2 and y goes to 3·1 = 3."},{"q":"A matrix has determinant 0. What does that mean?","opts":["It moves nothing","It squashes space flat, so it cannot be undone","It is a rotation"],"a":1,"why":"Area becomes 0, so different points can land on the same spot."}]},{"id":"matrix-multiplication","title":"Matrix multiplication","level":"Beginner","sim":"matrix-multiplication","tags":["matrix multiplication","matmul","shapes","dot product"],"what":"To multiply two matrices, every row of the first meets every column of the second: multiply the pairs, add them up, and that is one cell of the answer.","analogy":"A price list times an order list: each shop's row of prices meets each customer's column of quantities to give one bill.","problem":"A network layer must turn 1,000 images, each with 784 numbers, into 1,000 rows of 128 numbers. That is a lot of sums. What is the rule?","why":"Matrix multiplication is how one layer of a model is applied to a whole batch of examples at once.\n\nIt is also the most common source of bugs: if the sizes do not line up, nothing can be multiplied.","idea":"For A · B, cell (row i, column j) of the answer is row i of A dotted with column j of B.\n\nA row of A must be as long as a column of B. So an (m × n) times an (n × p) gives an (m × p): the inner sizes must match, and they disappear.","watch":["The highlighted row of A and column of B.","The pairs multiplying, then adding into one green cell.","The answer's size: the outer two numbers of the shapes."],"explore":"Try 3×2 · 2×3. Is the answer bigger or smaller than either matrix?","uses":["A layer computes outputs = inputs @ weights for a whole batch.","Attention in language models multiplies queries by keys.","Shape errors (\"mat1 and mat2 shapes cannot be multiplied\") are the most common deep learning bug."],"mistakes":["Assuming A · B equals B · A. Usually it does not, or one of them is not even allowed.","Multiplying cell by cell (that is a different operation, written A * B in NumPy)."],"tries":[{"say":"Try sizes that do not fit: 2×3 times 2×2.","set":{"shape":"2x3.2x2"},"see":"No answer: a row of A has 3 numbers but a column of B has only 2, so the shapes do not match."},{"say":"Swap the order: 3×2 times 2×3.","set":{"shape":"3x2.2x3"},"see":"The answer is 3×3, bigger than either matrix, and needs 18 multiplications."},{"say":"Use new numbers.","set":{"seed":7},"see":"Different numbers, same pattern: each cell is still one row times one column."}],"real":[{"title":"@ is matrix multiplication, * is not","lang":"Python · NumPy","code":"import numpy as np\nA = np.array([[1, 2, 3], [4, 5, 6]])\nB = np.array([[1, 0], [0, 1], [1, 1]])\nprint(A @ B)\nprint((A @ B).shape)","out":"[[ 4  5]\n [10 11]]\n(2, 2)"}],"quiz":[{"q":"A is 4×3 and B is 3×5. What shape is A · B?","opts":["4×5","3×3","It cannot be multiplied"],"a":0,"why":"The inner 3s match and disappear; the outer 4 and 5 stay."},{"q":"How many multiplications does a 2×3 times a 3×2 need?","opts":["6","12","36"],"a":1,"why":"4 answer cells, each a row of 3 times a column of 3: 4 × 3 = 12."}]},{"id":"dot-product","title":"The dot product","level":"Beginner","sim":"dot-product","tags":["dot product","similarity","angle","cosine","projection"],"what":"The dot product multiplies two vectors' matching numbers and adds them up. The result says how much the two point the same way.","analogy":"Pushing a sledge with a rope: pulling straight ahead moves it most, pulling sideways moves it not at all.","problem":"A music app wants to know which songs are alike. If each song is a vector of numbers, how do you score how alike two vectors are?","why":"The dot product turns two whole vectors into one score. It is large when they agree, zero when they are unrelated and negative when they disagree.\n\nIt is also the unit of work inside every prediction: a weighted sum is a dot product.","idea":"Arithmetic: [a₁, a₂] · [b₁, b₂] = a₁b₁ + a₂b₂.\n\nPicture: drop b's shadow onto a. The dot product is the shadow's length times a's length, which equals |a| × |b| × cos(angle).","watch":["The two products being added into one number.","The green shadow of b on a.","The number changing sign as b swings past 90°."],"explore":"At which angle is the dot product exactly half of its biggest value?","uses":["Every neuron computes a dot product of its inputs and weights.","Search and recommendations rank items by dot product or cosine similarity.","Attention scores in transformers are dot products of queries and keys."],"mistakes":["Comparing dot products of vectors with very different lengths: longer vectors win by size alone. Cosine similarity divides that out.","Reading a dot product of 0 as \"the same\": it means unrelated (at right angles)."],"tries":[{"say":"Put b at a right angle to a.","set":{"ang":90},"see":"The shadow disappears and a · b is 0."},{"say":"Point b mostly backwards: 150°.","set":{"ang":150},"see":"The shadow falls behind the start and a · b is −10.39."},{"say":"Make b short and pointing the same way.","set":{"ang":0,"lb":1},"see":"a · b = 4: they agree completely, but b is short, so the score is small."}],"real":[{"title":"Dot product and cosine similarity","lang":"Python · NumPy","code":"import numpy as np\na = np.array([4.0, 0.0])\nb = np.array([3.0, 3.0])\nprint(a @ b, round(float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b))), 3))","out":"12.0 0.707"}],"quiz":[{"q":"What is [1, 2] · [3, 4]?","opts":["10","11","[3, 8]"],"a":1,"why":"1 × 3 + 2 × 4 = 3 + 8 = 11, a single number."},{"q":"Two vectors have a dot product of 0. What does that tell you?","opts":["They are identical","They are at right angles","One of them is longer"],"a":1,"why":"cos(90°) = 0, so perpendicular vectors always give 0."}]},{"id":"probability","title":"Probability","level":"Beginner","sim":"probability","tags":["probability","chance","law of large numbers","frequency"],"what":"A probability is how often something happens if you could repeat the situation forever, written as a number from 0 (never) to 1 (always).","analogy":"A weather forecast of \"30% rain\" means: on days like this one, it rains about 3 times in 10.","problem":"A model says \"80% chance this email is spam\". What does 80% even mean for one email?","why":"Machine learning almost never knows for sure. Models output probabilities, and we judge them by how often those probabilities come true.\n\nProbability is also how we think about data: a dataset is a sample of what could happen, not everything.","idea":"Repeat an experiment many times and count: probability ≈ hits ÷ tries.\n\nWith few tries the share jumps about. With many it settles near the true value. This is the law of large numbers.","watch":["The share jumping about in the first few tries.","The orange line settling towards the green \"true chance\" line.","How the gap shrinks slowly: ten times the tries only makes it about three times smaller."],"explore":"With 100 tries, try several seeds. How far from 1/6 can the share land?","uses":["Classifiers output a probability for each class.","Accuracy measured on a small test set is itself uncertain.","Random sampling picks training batches and splits data."],"mistakes":["Trusting a share measured on very few cases.","Thinking a streak makes the next outcome less likely (the dice have no memory)."],"tries":[{"say":"Flip a coin 5,000 times.","set":{"ev":"heads","n":"5000"},"see":"After 5,000 tries the share of heads is 49.4%, within 1% of a half."},{"say":"Roll a die only 100 times.","set":{"ev":"six","n":"100"},"see":"After 100 rolls the share of sixes is 20%, more than three points away from 16.7%."},{"say":"Roll two dice and look for a total of 7.","set":{"ev":"seven","n":"1000"},"see":"The share hovers near 16.7%: six of the 36 ways two dice can land add up to 7."}],"real":[{"title":"Estimating a chance by simulation","note":"NumPy's generator with a fixed seed gives the same rolls every time (its numbers differ from the browser's generator).","lang":"Python · NumPy","code":"import numpy as np\nrng = np.random.default_rng(4)\nrolls = rng.integers(1, 7, size=100_000)\nprint(round(float((rolls == 6).mean()), 2))","out":"0.17"}],"quiz":[{"q":"A coin lands heads 7 times in 10 flips. Is it unfair?","opts":["Yes, 70% is far from 50%","Not necessarily: 10 flips is too few to tell","Yes, unless the next 10 are tails"],"a":1,"why":"Small samples wobble a lot. Fair coins give 7 or more heads in 10 flips about 17% of the time."},{"q":"What is the probability of rolling a 6 on a fair die?","opts":["1/6","1/2","6"],"a":0,"why":"One face out of six equally likely faces."}]},{"id":"conditional-probability","title":"Conditional probability","level":"Beginner","sim":"conditional-probability","tags":["conditional probability","given","independence"],"what":"A conditional probability is the chance of something once you know something else has happened, written P(A | B): \"the chance of A, given B\".","analogy":"The chance a stranger is a doctor is small. The chance someone in a hospital corridor wearing scrubs is a doctor is much bigger.","problem":"It rains on about a third of days. You wake up and it is cloudy. Is the chance of rain still a third?","why":"Knowing one thing changes the chances of another. Models are built on this: given these features, how likely is this label?\n\nMixing up P(A | B) with P(B | A) is one of the most common reasoning errors, in medicine, law and machine learning.","idea":"To find P(A | B): throw away every case where B did not happen, then count how often A happens in what is left.\n\nAs a formula: P(A | B) = P(A and B) ÷ P(B). If knowing B does not change the chance of A, the two are independent.","watch":["The clear days moving aside: the world shrinks to cloudy days.","The count of rainy days among the ones that are left.","How P(cloudy | rain) and P(rain | cloudy) come out different."],"explore":"Make the two conditional chances equal. What has to be true about the number of cloudy and rainy days?","uses":["A classifier estimates P(label | features).","Naive Bayes multiplies conditional probabilities of each word given spam.","Language models predict P(next word | the words so far)."],"mistakes":["Swapping P(A | B) and P(B | A).","Assuming two things are independent without checking."],"tries":[{"say":"Make rain just as likely on clear days as on cloudy ones.","set":{"rc":20,"rs":20},"see":"Clouds stop mattering. In this sample P(rain | cloudy) is 17% against 23% overall: close, with the difference due to chance alone."},{"say":"Stop rain on clear days altogether.","set":{"rs":0},"see":"Every rainy day began cloudy, so P(cloudy | rain) is 100%, while P(rain | cloudy) stays at 58%."},{"say":"Make most mornings cloudy.","set":{"cloud":90},"see":"Almost every day is in the \"given cloudy\" group, so P(rain | cloudy) moves close to the overall chance of rain."}],"real":[{"title":"Counting a conditional probability","lang":"Python · NumPy","code":"import numpy as np\ncloudy = np.array([1, 1, 0, 1, 0, 0, 1, 0, 0, 0], dtype=bool)\nrain   = np.array([1, 0, 0, 1, 0, 0, 1, 1, 0, 0], dtype=bool)\nprint(rain[cloudy].mean(), cloudy[rain].mean())","out":"0.75 0.75"}],"quiz":[{"q":"Of 40 cloudy days, 24 were rainy. What is P(rain | cloudy)?","opts":["24%","60%","40%"],"a":1,"why":"Count only the cloudy days: 24 ÷ 40 = 0.6."},{"q":"Most people with a cough do not have flu, but most people with flu have a cough. Which is P(cough | flu)?","opts":["The large one","The small one","They are always equal"],"a":0,"why":"Given flu, a cough is very likely. The other direction, P(flu | cough), is small."}]},{"id":"bayes","title":"Bayes' theorem","level":"Intermediate","sim":"bayes","tags":["bayes","prior","posterior","false positive","base rate"],"what":"Bayes' theorem turns P(evidence | cause) into P(cause | evidence), taking into account how common the cause was to begin with.","analogy":"A smoke alarm that goes off when you make toast: most alarms are toast, not fire, simply because toast happens far more often.","problem":"A test for a rare illness is 95% accurate. It comes back positive for you. What is the chance you are ill?","why":"Most people answer 95%. The real answer is often far lower, because the illness is rare and the test's false alarms on healthy people outnumber the real cases.\n\nEvery classifier faces the same trap: if the thing you look for is rare, many of your \"yes\" answers will be wrong.","idea":"Count a whole population: how many are ill, how many of them test positive, and how many healthy people test positive too. Your chance is real positives ÷ all positives.\n\nAs a formula: P(ill | +) = P(+ | ill) × P(ill) ÷ P(+). P(ill) is the prior; P(ill | +) is the posterior.","watch":["How few people are ill to begin with.","The crowd of healthy people who are wrongly flagged.","The flagged group gathering on the right: how many of them are really ill?"],"explore":"With 2% ill and a 95% catch rate, how low must the false-alarm rate be before a positive means \"more likely ill than not\"?","uses":["Naive Bayes spam filters.","Why accuracy misleads on rare events like fraud (see Imbalanced data later).","Updating a belief as new evidence arrives."],"mistakes":["Ignoring the base rate (how common the cause is).","Treating the test's accuracy as the chance you are ill."],"tries":[{"say":"Make the illness common: 20% of people.","set":{"prev":20},"see":"Now a positive is strong evidence: 190 of the 230 flagged people are ill, 82.6%."},{"say":"Make the test much cleaner: only 0.5% false alarms.","set":{"fp":0.5},"see":"Only 5 healthy people are flagged, so a positive means a 79.2% chance of being ill."},{"say":"Make the test catch every ill person.","set":{"sens":100},"see":"It barely helps: 20 of 69 flagged people are ill, 29%. The false alarms were the problem, not the misses."}],"real":[{"title":"Bayes' theorem in three lines","lang":"Python","code":"prior, catch, false_alarm = 0.02, 0.95, 0.05\np_positive = catch * prior + false_alarm * (1 - prior)\nprint(round(catch * prior / p_positive, 3))","out":"0.279"}],"quiz":[{"q":"Why can a 95% accurate test give mostly false positives?","opts":["Because the test is broken","Because healthy people vastly outnumber ill ones, so 5% of them is a big crowd","Because of rounding"],"a":1,"why":"A small error rate on a huge group can outnumber the real cases."},{"q":"In Bayes' theorem, what is the prior?","opts":["How common the cause is before seeing the evidence","The chance after the evidence","The test's accuracy"],"a":0,"why":"The prior is what you believed before; the posterior is what you believe after."}]},{"id":"mean-median-variance","title":"Mean, median and variance","level":"Beginner","sim":"mean-median-variance","tags":["mean","median","variance","average","outlier"],"what":"The mean and median say where the middle of the data is. The variance says how spread out it is.","analogy":"A bus with nine commuters and one billionaire: the mean income is huge, the median income is an ordinary salary.","problem":"Your deliveries usually take about half an hour, but one took 75 minutes. What is the \"typical\" delivery time now?","why":"Before training anything you need to describe your data. The middle and the spread are the first two questions.\n\nOutliers pull the mean but barely move the median. Picking the wrong summary hides problems in your data.","idea":"Mean: add everything and divide by how many. Median: sort and take the middle.\n\nVariance: measure each value's distance from the mean, square it, and average the squares. Squaring keeps distances positive and makes big ones count much more.","watch":["The see-saw point (the mean) sliding towards the late delivery.","The dots lining up in order to find the median.","The late delivery's square dwarfing all the others."],"explore":"Which late time makes the mean and median differ by exactly 10 minutes?","uses":["Filling missing values with the median when data has outliers.","Standardizing features uses the mean and spread.","Mean squared error is a variance of the model's misses."],"mistakes":["Reporting only the mean of skewed data (incomes, waiting times, prices).","Forgetting that variance is in squared units."],"tries":[{"say":"Remove the tenth delivery.","set":{"late":"0"},"see":"The mean (29.9) and median (30) almost agree, and the variance falls to 22.3."},{"say":"Make the late delivery 140 minutes.","set":{"late":"140"},"see":"The mean jumps to 40.9 but the median stays at 30.5. The variance explodes to 1,111.3."},{"say":"Make it only a little late: 40 minutes.","set":{"late":"40"},"see":"A mild outlier: the mean and median move only a little."}],"real":[{"title":"The summaries in NumPy","lang":"Python · NumPy","code":"import numpy as np\nt = np.array([22, 25, 27, 28, 75, 30, 31, 33, 35, 38])\nprint(t.mean(), np.median(t), round(float(t.var()), 1))","out":"34.4 30.5 203.2"}],"quiz":[{"q":"Which summary barely moves when you add one huge value?","opts":["The mean","The median","The variance"],"a":1,"why":"The median only cares about order, so one extreme value shifts it by at most one position."},{"q":"Why square the distances when computing variance?","opts":["To keep them positive and make big distances count more","To make the numbers smaller","Because the mean is squared"],"a":0,"why":"Positive and negative distances would cancel otherwise, and squaring weights big misses more."}]},{"id":"standard-deviation","title":"Standard deviation","level":"Beginner","sim":"standard-deviation","tags":["standard deviation","spread","sample","variance"],"what":"The standard deviation is the square root of the variance: roughly the typical distance of a value from the mean, in the data's own units.","analogy":"Two bus routes both average 10 minutes. On one the bus comes every 9 to 11 minutes; on the other, anywhere from 2 to 20. Same mean, very different standard deviation.","problem":"Two cafés have the same average waiting time, but customers say one is \"unreliable\". How do you put a number on that?","why":"The mean alone hides how unpredictable things are. The standard deviation measures it in the same units as the data, so you can say \"about 6 minutes, give or take 1\".\n\nMachine learning uses it to scale features and to judge whether a difference is real or just noise.","idea":"Take the variance and square-root it. For bell-shaped data about two thirds of values fall within one standard deviation of the mean.\n\nWhen your data is a sample, divide by n − 1 instead of n. That small correction stops you underestimating the spread.","watch":["Café B's dots spreading much wider than café A's.","The σ bars: one standard deviation each side of the mean.","The shaded bands and how many orders land inside them."],"explore":"Set café B's spread to 1. Do the two cafés still look different?","uses":["Standardization: (x − mean) ÷ standard deviation puts features on the same scale.","Error bars on accuracy across cross-validation folds.","Anomaly detection flags values many standard deviations from the mean."],"mistakes":["Comparing standard deviations of data measured in different units.","Mixing up NumPy's default (divide by n) with pandas' default (divide by n − 1)."],"tries":[{"say":"Make café B very steady.","set":{"sb":0.5},"see":"Now B is the reliable one: its standard deviation is 0.33 minutes against A's 0.69, and its band is the narrower."},{"say":"Take 40 orders from each café.","set":{"n":"40"},"see":"With more orders, dividing by n − 1 instead of n barely matters: 2.22 against 2.19."},{"say":"Make café B as unpredictable as it goes.","set":{"sb":3.5},"see":"B's dots spread across most of the ruler: its standard deviation is 2.43 minutes, more than three times A's 0.69."}],"real":[{"title":"Two kinds of standard deviation","lang":"Python · NumPy","code":"import numpy as np\nx = np.array([4.0, 6.0, 5.0, 9.0, 6.0])\nprint(round(float(x.std()), 3), round(float(x.std(ddof=1)), 3))","out":"1.673 1.871"}],"quiz":[{"q":"Waiting times have mean 6 minutes and standard deviation 1. Roughly where do most waits fall?","opts":["5 to 7 minutes","0 to 12 minutes","Exactly 6 minutes"],"a":0,"why":"For bell-shaped data about two thirds land within one standard deviation of the mean."},{"q":"Why divide by n − 1 for a sample?","opts":["To make the number smaller","Because a sample's own mean sits closer to its points than the true mean, which would underestimate the spread","It is just a convention with no reason"],"a":1,"why":"Dividing by n − 1 corrects that bias."}]},{"id":"normal-distribution","title":"The normal distribution","level":"Beginner","sim":"normal-distribution","tags":["normal distribution","gaussian","bell curve","68-95-99.7"],"what":"The normal distribution is the bell-shaped pile you get when many small random effects add up. Its mean and standard deviation describe it completely.","analogy":"Pour sand through a funnel: most grains land under the spout, fewer further out, and the heap forms a smooth bell.","problem":"Heights, measurement errors and test scores all pile up in the same shape. Why, and what can you do with it?","why":"Many quantities are the sum of lots of small independent causes, and such sums tend towards this one shape.\n\nKnowing the shape lets you say how rare a value is. Models assume it for noise, and many weights start out drawn from it.","idea":"Draw a histogram of many values. As the count grows the bars approach a smooth bell centred on the mean.\n\nAbout 68% of values fall within 1 standard deviation, 95% within 2 and 99.7% within 3.","watch":["The histogram's bars growing as more people are measured.","The lumpy pile smoothing into the bell curve.","The shaded bands and the share of people inside each."],"explore":"With only 500 people, how close does the 2σ share get to 95.4% across a few seeds?","uses":["Neural network weights are often initialised from a normal distribution.","Linear regression assumes the misses are roughly normal.","Z-scores and anomaly detection use the 68-95-99.7 rule."],"mistakes":["Assuming everything is normal: incomes, waiting times and web traffic are usually skewed.","Reading a few dozen values as a clean bell."],"tries":[{"say":"Measure 10,000 people.","set":{"n":"10000"},"see":"The bars hug the curve closely, and the 2σ share lands at 95.4%, exactly the bell's value."},{"say":"Make everyone much more alike: standard deviation 3 cm.","set":{"sd":3},"see":"A tall, narrow bell. The bands now span only a few centimetres, but still hold about 68%, 95% and 99.7%."},{"say":"Measure only 500 people.","set":{"n":"500"},"see":"Lumpier bars. Within 3σ the count reaches 100%, slightly off the bell's 99.7%."}],"real":[{"title":"The 68-95-99.7 rule from the bell's formula","lang":"Python","code":"from math import erf, sqrt\nwithin = lambda k: erf(k / sqrt(2))\nprint([round(within(k), 4) for k in (1, 2, 3)])","out":"[0.6827, 0.9545, 0.9973]"}],"quiz":[{"q":"Roughly what share of a normal distribution is within 2 standard deviations of the mean?","opts":["68%","95%","99.7%"],"a":1,"why":"68% within 1, 95% within 2, 99.7% within 3."},{"q":"Two numbers describe a normal distribution completely. Which?","opts":["Mean and standard deviation","Median and maximum","Count and sum"],"a":0,"why":"The mean sets the centre and the standard deviation sets the width."}]},{"id":"derivatives","title":"Derivatives","level":"Beginner","sim":"derivatives","tags":["derivative","slope","tangent","calculus"],"what":"A derivative is the slope of a curve at one exact point: how fast the output changes when you nudge the input.","analogy":"A car's speedometer: not your average speed for the trip, but how fast you are going right now.","problem":"A model's error goes up and down as you change one of its numbers. Which way should you change it to make the error smaller?","why":"The slope tells you. If it is positive, decreasing the input lowers the output. If it is negative, increase the input. If it is zero, you are at a bottom (or a top).\n\nEvery model learns by following slopes like this, millions of times.","idea":"Draw a straight line between two nearby points on the curve and measure its slope: rise ÷ run. Shrink the gap and that slope settles on one number. That number is the derivative.\n\nFor simple curves there are rules: the derivative of x² is 2x, so at x = 3 the slope is 6.","watch":["The dashed line swinging as the second point slides closer.","The slope numbers settling on the exact value.","The tangent tilting as the point slides along the curve."],"explore":"Find a point on x³ − 3x where the slope is 0. Is it a top or a bottom?","uses":["Gradient descent follows derivatives downhill.","Backpropagation computes the derivative of the loss for every weight.","Learning-rate choice depends on how steep the loss is."],"mistakes":["Confusing the slope between two far-apart points with the slope at one point.","Thinking a slope of 0 always means the lowest point: it can also be a top or a flat bend."],"tries":[{"say":"Measure the slope of x² at x = 2.","set":{"fn":"square","x":2},"see":"The lines settle on a slope of 4, which matches the rule 2x."},{"say":"Try x³ − 3x at x = 1.","set":{"fn":"cube","x":1},"see":"The slope is 0: the curve is at the bottom of a dip there."},{"say":"Try sin x at x = 0.","set":{"fn":"sine","x":0},"see":"The slope is 1, the steepest point of the wave: cos 0 = 1."}],"real":[{"title":"A slope from two close points","lang":"Python","code":"f = lambda x: x ** 2\nfor h in (1, 0.1, 0.001):\n    print(h, round((f(3 + h) - f(3)) / h, 3))","out":"1 7.0\n0.1 6.1\n0.001 6.001"}],"quiz":[{"q":"The derivative at a point is −2. If you increase the input a little, the output…","opts":["goes up","goes down","stays the same"],"a":1,"why":"A negative slope means the curve falls as you move right."},{"q":"What is the derivative of x² at x = 5?","opts":["25","10","5"],"a":1,"why":"The rule is 2x, and 2 × 5 = 10."}]},{"id":"partial-derivatives","title":"Partial derivatives","level":"Intermediate","sim":"partial-derivatives","tags":["partial derivative","multivariable","slice","gradient check"],"what":"When a function has several inputs, a partial derivative is its slope in one input's direction, with every other input held still.","analogy":"Standing on a hillside: the slope if you step east is one number, the slope if you step north is another.","problem":"A model's error depends on two numbers at once. How do you measure the slope when there are two directions to move?","why":"Real models have thousands or billions of weights. You need the slope for each one separately to know how to change it.\n\nA partial derivative answers \"what if I change only this one?\", which is exactly what an update to one weight does.","idea":"Freeze every input except one. The surface becomes an ordinary curve, and its slope is the partial derivative, written ∂f/∂x.\n\nRepeat for every input. You can check any of them by nudging that input a tiny amount and measuring the change.","watch":["The violet slice cutting the surface along one direction.","The curve of that slice on the right, and its tangent.","How the two partial slopes differ at the same point."],"explore":"Find a point where ∂f/∂x is 0 but ∂f/∂y is not. Is that the bottom?","uses":["Backpropagation computes a partial derivative of the loss for every weight.","Gradient checks compare those derivatives with tiny nudges.","Feature importance can be read from how the output changes with each input."],"mistakes":["Moving two inputs at once and calling the change a partial derivative.","Assuming a zero partial in one direction means you are at the bottom."],"tries":[{"say":"Stand at (1, 0).","set":{"x":1,"y":0},"see":"∂f/∂x is 0, flat in the x direction, but ∂f/∂y is 1, so you are not yet at the bottom."},{"say":"Stand at (−1, 1).","set":{"x":-1,"y":1},"see":"The slopes are −3 along x and 3 along y: downhill one way, uphill the other."}],"real":[{"title":"Partial derivatives by tiny nudges","lang":"Python","code":"f = lambda x, y: x**2 + 2*y**2 + x*y - 2*x\nh = 1e-5\nx, y = 2.0, 1.0\nprint(round((f(x + h, y) - f(x - h, y)) / (2 * h), 4), round((f(x, y + h) - f(x, y - h)) / (2 * h), 4))","out":"3.0 6.0"}],"quiz":[{"q":"f(x, y) = 3x + 5y. What is ∂f/∂y?","opts":["3","5","8"],"a":1,"why":"Holding x still, f changes by 5 for every 1 that y changes."},{"q":"A model has 1,000 weights. How many partial derivatives of its loss are there?","opts":["1","1,000","2"],"a":1,"why":"One for each weight."}]},{"id":"gradients","title":"Gradients","level":"Intermediate","sim":"gradients","tags":["gradient","steepest ascent","direction","descent"],"what":"The gradient is the list of all partial derivatives. As an arrow, it points in the direction where the function rises fastest.","analogy":"Lost on a foggy hill, you feel the ground with your feet: the gradient is the direction it rises most steeply. Walk the other way to get down.","problem":"Knowing the slope east and the slope north separately, which single direction should you walk to get down fastest?","why":"The gradient combines all the partial slopes into one arrow. Its opposite, the negative gradient, is the fastest way down.\n\nTraining a model is walking down the loss surface, so the gradient is the most important direction in machine learning.","idea":"Gradient = [∂f/∂x, ∂f/∂y, …]. It points uphill, its length says how steep, and it is zero at a flat spot.\n\nStep against it, measure it again, step again: that is gradient descent.","watch":["The violet arrow at the point: straight uphill.","The field of arrows: long on steep ground, short near the bottom.","The path walking downhill, its steps shrinking near the bottom."],"explore":"On the hilly surface, find two starting points that end in different valleys.","uses":["Every training step uses the gradient of the loss.","Vanishing gradients (very short arrows) make deep networks hard to train.","Exploding gradients (very long arrows) make training unstable."],"mistakes":["Stepping along the gradient instead of against it (that climbs).","Expecting the nearest valley to be the lowest one."],"tries":[{"say":"Switch to hills and valleys.","set":{"surf":"hill"},"see":"The walk settles in the valley nearest the start, at a height of −0.7."},{"say":"Start close to the bottom of the bowl.","set":{"x":1,"y":0},"see":"The gradient is short because the ground is nearly flat, so the steps are tiny. After 12 steps the arrow has shrunk to 0.048."},{"say":"Start high on the far side.","set":{"x":2.5,"y":-1.5},"see":"A long arrow at the start: steep ground means big first steps."}],"real":[{"title":"A few steps against the gradient","lang":"Python · NumPy","code":"import numpy as np\ngrad = lambda p: np.array([2*p[0] + p[1] - 2, 4*p[1] + p[0]])\np = np.array([-1.5, 1.5])\nfor _ in range(100):\n    p = p - 0.1 * grad(p)\nprint(np.round(p, 3))","out":"[ 1.143 -0.286]"}],"quiz":[{"q":"Which way should you step to make a loss smaller?","opts":["Along the gradient","Against the gradient","At right angles to it"],"a":1,"why":"The gradient points uphill, so its opposite points downhill."},{"q":"The gradient at a point is [0, 0]. What does that mean?","opts":["The ground is flat there","You are at the highest point","The surface has no slope anywhere"],"a":0,"why":"All partial slopes are zero: a flat spot, which could be a bottom, a top or a saddle."}]},{"id":"loss-functions","title":"Loss functions","level":"Beginner","sim":"loss-functions","tags":["loss","mse","mae","error","outlier","residual"],"what":"A loss function turns all of a model's mistakes into one number: how wrong it is. Training means making that number small.","analogy":"A darts score that counts how far each dart landed from the bullseye, added up for the whole round.","problem":"Your line misses each point by a different amount, some above and some below. How do you score it with one number?","why":"A model cannot improve without a single score to push down. Which score you choose changes which model you get.\n\nMean squared error punishes big misses heavily. Mean absolute error treats every unit of miss the same, so it shrugs off odd points.","idea":"Residual = real value − prediction. MSE averages the squared residuals; MAE averages their sizes.\n\nThe best line is the one with the lowest loss. For MSE there is an exact formula (least squares); for MAE you search.","watch":["The dashed residuals from each point to the line.","The violet squares (MSE) or thick bars (MAE).","Your line sliding to the best line for that loss."],"explore":"With the wild point on, find a line by hand whose MAE is below 1.5.","uses":["MSE trains most regression models.","MAE or Huber loss when data has outliers.","Log loss (cross-entropy) trains classifiers."],"mistakes":["Using MSE on data full of outliers and wondering why the model chases them.","Comparing losses of different kinds (an MSE and an MAE) as if they were the same unit."],"tries":[{"say":"Add one wild point and keep mean squared error.","set":{"out":"1","loss":"mse"},"see":"The best line tilts up towards the wild point: y = 1.6x − 0.42."},{"say":"Same wild point, but score with mean absolute error.","set":{"out":"1","loss":"mae"},"see":"The best line stays with the other seven points: y = 1x + 1.1."},{"say":"Draw a good line by hand: slope 1, height 1.","set":{"out":"0","w":1,"b":1},"see":"The misses almost vanish: the MSE is 0.025, nearly the best possible 0.024."}],"real":[{"title":"Two losses for the same line","lang":"Python · NumPy","code":"import numpy as np\nx = np.arange(1, 9)\ny = np.array([2.1, 2.9, 4.2, 4.8, 6.1, 7.2, 7.8, 9.1])\npred = 0.5 * x + 3\nprint(round(float(((y - pred) ** 2).mean()), 3), round(float(np.abs(y - pred).mean()), 3))","out":"1.4 1.025"}],"quiz":[{"q":"One miss is 3 and another is 1. How many times bigger is the first one's squared error?","opts":["3 times","9 times","The same"],"a":1,"why":"3² = 9 and 1² = 1."},{"q":"Your data has a few extreme values you do not trust. Which loss is less affected by them?","opts":["Mean squared error","Mean absolute error","Both equally"],"a":1,"why":"MAE grows linearly with a miss, so one huge miss cannot dominate."}]},{"id":"gradient-descent","title":"Gradient descent","level":"Intermediate","sim":"gradient-descent","tags":["gradient descent","learning rate","training","convergence","divergence"],"what":"Gradient descent trains a model by repeatedly measuring which way the loss goes down and taking a small step that way.","analogy":"Walking down a misty valley: feel the slope, take a step downhill, feel again. Step too timidly and it takes all day; leap and you overshoot onto the other side.","problem":"A line has a slope and a height. There are endless possible pairs. How does a computer find the pair with the lowest loss?","why":"Trying every pair is impossible for a line and hopeless for a network with millions of weights.\n\nThe gradient tells you which way is downhill from where you are, so you only ever need local information. This one idea trains almost every model in use today.","idea":"Start anywhere. Compute the loss and its gradient. Update each weight: w ← w − learning rate × ∂loss/∂w. Repeat.\n\nThe learning rate sets the step size. Too small: slow. Too big: each step overshoots the bottom and the loss grows instead of shrinking.","watch":["The orange line tilting and lifting towards the points.","The red misses shrinking.","The dot walking down the loss bowl to the green star.","The loss curve falling steeply, then flattening."],"explore":"Find the largest learning rate that still gets close to the best loss within 200 steps.","uses":["Training linear models, neural networks and language models.","Variants like momentum and Adam (in the Deep learning track).","Learning-rate schedules that start big and shrink."],"mistakes":["Choosing a learning rate without watching the loss curve.","Stopping too early because the loss is still falling slowly.","Not scaling features first: unscaled data makes the bowl a long narrow valley."],"tries":[{"say":"Use a tiny learning rate.","set":{"rate":"0.005"},"see":"Every step is safe but small. After 200 steps the loss is still 6.862, far from the best 1.479."},{"say":"Use a bold learning rate.","set":{"rate":"0.1"},"see":"The path zig-zags across the bowl but reaches the best loss of 1.479 well before step 200."},{"say":"Push the learning rate too far.","set":{"rate":"0.12"},"see":"Each step overshoots more than the last. The loss climbs past a trillion and training diverges."},{"say":"Start from a very different line.","set":{"rate":"0.04","w0":5,"b0":-5},"see":"A different path down the bowl, but it reaches nearly the same line: a loss of 1.485."}],"real":[{"title":"Gradient descent for a line, by hand","lang":"Python · NumPy","code":"import numpy as np\nx = np.array([0.0, 1.0, 2.0, 3.0, 4.0])\ny = np.array([2.0, 5.1, 7.9, 11.2, 13.8])\nw, b, rate = 0.0, 0.0, 0.04\nfor step in range(2000):\n    error = w * x + b - y\n    w -= rate * 2 * (error * x).mean()\n    b -= rate * 2 * error.mean()\nprint(round(w, 2), round(b, 2))","out":"2.97 2.06"}],"quiz":[{"q":"The loss gets bigger every step. What is the most likely cause?","opts":["The learning rate is too big","The learning rate is too small","There are too many points"],"a":0,"why":"Big steps overshoot the bottom and land higher on the other side, again and again."},{"q":"In w ← w − rate × gradient, why the minus sign?","opts":["The gradient points uphill, so we step the opposite way","To keep w positive","It is a typo for plus"],"a":0,"why":"Descent means going down, against the gradient."}]}]};
+
+/* 52-ml-0-engine.js: the Machine Learning module's maths. Plain functions with no page code, so the same file runs in
+   the browser and in Node, where tests/ml/check_ml.py compares every result with NumPy and scikit-learn.
+
+   Everything a lesson shows is computed here from its inputs: no number on an ML stage is typed in by hand. Random
+   data always comes from a seeded generator, so the same inputs replay the same way. */
+const ML = (()=>{
+  /* ---------- seeded randomness ---------- */
+  /* mulberry32: a small, well-mixed 32-bit generator. Same seed, same numbers, on every browser */
+  function rng(seed){ let a = seed >>> 0; return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  /* Box-Muller: two uniform numbers become one normally distributed number */
+  function gauss(r){ let u = 0; while(u===0) u = r(); const v = r(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+
+  /* ---------- vectors and matrices ---------- */
+  const dot = (a, b)=> a.reduce((s, x, i)=> s + x*b[i], 0);
+  const add = (a, b)=> a.map((x, i)=> x + b[i]);
+  const sub = (a, b)=> a.map((x, i)=> x - b[i]);
+  const scale = (a, k)=> a.map(x=> x*k);
+  const norm = a => Math.sqrt(dot(a, a));
+  const cosine = (a, b)=>{ const d = norm(a)*norm(b); return d ? dot(a, b)/d : 0; };
+  const angleDeg = (a, b)=> Math.acos(Math.max(-1, Math.min(1, cosine(a, b))))*180/Math.PI;
+  const transpose = A => A[0].map((_, j)=> A.map(r=> r[j]));
+  function matmul(A, B){
+    if(A[0].length!==B.length) throw new Error(`cannot multiply a ${A.length}×${A[0].length} matrix by a ${B.length}×${B[0].length} one: the inner sizes ${A[0].length} and ${B.length} differ`);
+    return A.map(r=> B[0].map((_, j)=> r.reduce((s, x, k)=> s + x*B[k][j], 0)));
+  }
+  const matvec = (A, v)=> A.map(r=> dot(r, v));
+  const det2 = M => M[0][0]*M[1][1] - M[0][1]*M[1][0];
+
+  /* ---------- describing data ---------- */
+  const sum = a => a.reduce((s, x)=> s + x, 0);
+  const mean = a => sum(a)/a.length;
+  function median(a){ const s = [...a].sort((x, y)=> x - y), n = s.length; return n % 2 ? s[(n - 1)/2] : (s[n/2 - 1] + s[n/2])/2; }
+  /* ddof 0 = divide by n (the whole population), 1 = divide by n-1 (a sample), as NumPy's var(ddof=...) */
+  function variance(a, ddof=0){ const m = mean(a); return sum(a.map(x=> (x - m)**2))/(a.length - ddof); }
+  const std = (a, ddof=0)=> Math.sqrt(variance(a, ddof));
+  /* the error function (Abramowitz and Stegun 7.1.26, error below 1.5e-7), for the normal curve's areas */
+  function erf(x){ const s = Math.sign(x), t = 1/(1 + .3275911*Math.abs(x)); const y = 1 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - .284496736)*t + .254829592)*t*Math.exp(-x*x); return s*y; }
+  const normPdf = (x, mu=0, sd=1)=> Math.exp(-((x - mu)**2)/(2*sd*sd))/(sd*Math.sqrt(2*Math.PI));
+  const normCdf = (x, mu=0, sd=1)=> .5*(1 + erf((x - mu)/(sd*Math.SQRT2)));
+  function normalSample(n, mu, sd, seed){ const r = rng(seed); return Array.from({length:n}, ()=> mu + sd*gauss(r)); }
+  /* counts in equal-width bins from lo to hi; values outside are clipped into the end bins */
+  function histogram(a, lo, hi, bins){ const c = new Array(bins).fill(0), w = (hi - lo)/bins; a.forEach(x=>{ c[Math.max(0, Math.min(bins - 1, Math.floor((x - lo)/w)))]++; }); return c; }
+
+  /* ---------- probability by counting ---------- */
+  /* a run of a simple experiment: every trial's outcome, and whether it counted as the event */
+  const EXPERIMENTS = {
+    heads: {name:'a coin lands heads', p:1/2, roll:r=> r() < .5 ? 'H' : 'T', hit:o=> o==='H'},
+    six: {name:'a die shows 6', p:1/6, roll:r=> 1 + Math.floor(r()*6), hit:o=> o===6},
+    seven: {name:'two dice add up to 7', p:6/36, roll:r=>{ const a = 1 + Math.floor(r()*6), b = 1 + Math.floor(r()*6); return a + '+' + b; }, hit:o=>{ const [a, b] = o.split('+').map(Number); return a + b===7; }},
+  };
+  function experiment(kind, n, seed){ const E = EXPERIMENTS[kind], r = rng(seed); let hits = 0; return Array.from({length:n}, (_, i)=>{ const o = E.roll(r), h = E.hit(o); hits += h; return {o, h, freq:hits/(i + 1)}; }); }
+  /* Bayes on a whole population of people, counted rather than looked up: how many are ill, how many test positive */
+  function bayesCounts(pop, prevalence, sensitivity, falsePos){
+    const ill = Math.round(pop*prevalence), well = pop - ill;
+    const tp = Math.round(ill*sensitivity), fn = ill - tp, fp = Math.round(well*falsePos), tn = well - fp;
+    return {pop, ill, well, tp, fn, fp, tn, pos:tp + fp, posterior: tp + fp ? tp/(tp + fp) : 0,
+      formula: (prevalence*sensitivity)/(prevalence*sensitivity + (1 - prevalence)*falsePos)};
+  }
+
+  /* ---------- slopes ---------- */
+  const FUNCS = {
+    square: {name:'x²', tex:'x²', f:x=> x*x, d:x=> 2*x, dtex:'2x', lo:-3, hi:3},
+    cube: {name:'x³ − 3x', tex:'x³ − 3x', f:x=> x**3 - 3*x, d:x=> 3*x*x - 3, dtex:'3x² − 3', lo:-2.4, hi:2.4},
+    sine: {name:'sin x', tex:'sin x', f:Math.sin, d:Math.cos, dtex:'cos x', lo:-3.2, hi:3.2},
+  };
+  /* the slope of the straight line through (x, f(x)) and (x+h, f(x+h)) */
+  const secant = (f, x, h)=> (f(x + h) - f(x))/h;
+  /* a bowl with a tilt, f(x, y) = x² + 2y² + xy − 2x: its partial slopes are 2x + y − 2 and 4y + x */
+  const BOWL = {f:(x, y)=> x*x + 2*y*y + x*y - 2*x, dx:(x, y)=> 2*x + y - 2, dy:(x, y)=> 4*y + x, tex:'x² + 2y² + xy − 2x', dxtex:'2x + y − 2', dytex:'4y + x'};
+  const HILL = {f:(x, y)=> Math.sin(x)*Math.cos(y) + .1*(x*x + y*y), dx:(x, y)=> Math.cos(x)*Math.cos(y) + .2*x, dy:(x, y)=> -Math.sin(x)*Math.sin(y) + .2*y, tex:'sin x · cos y + 0.1(x² + y²)', dxtex:'cos x · cos y + 0.2x', dytex:'−sin x · sin y + 0.2y'};
+  /* walk downhill on a surface: p ← p − rate · gradient */
+  function descend2(S, x, y, rate, steps){ const path = [[x, y, S.f(x, y)]]; for(let i = 0; i < steps; i++){ const gx = S.dx(x, y), gy = S.dy(x, y); x -= rate*gx; y -= rate*gy; path.push([x, y, S.f(x, y)]); if(!isFinite(x) || Math.abs(x) > 1e6) break; } return path; }
+
+  /* ---------- losses and the line that learns ---------- */
+  const predictLine = (w, b, xs)=> xs.map(x=> w*x + b);
+  const mse = (y, p)=> mean(y.map((v, i)=> (v - p[i])**2));
+  const mae = (y, p)=> mean(y.map((v, i)=> Math.abs(v - p[i])));
+  /* the gradient of the mean squared error of y ≈ w·x + b, with respect to w and to b */
+  function lineGrad(xs, ys, w, b){ const n = xs.length; let gw = 0, gb = 0; xs.forEach((x, i)=>{ const e = w*x + b - ys[i]; gw += 2*e*x/n; gb += 2*e/n; }); return [gw, gb]; }
+  /* full-batch gradient descent on a straight line. Each record is the state before that update */
+  function fitLine(xs, ys, w, b, rate, steps){
+    const out = [];
+    for(let i = 0; i <= steps; i++){
+      const p = predictLine(w, b, xs), loss = mse(ys, p), [gw, gb] = lineGrad(xs, ys, w, b);
+      out.push({i, w, b, loss, gw, gb});
+      if(i===steps || !isFinite(loss) || loss > 1e12) break;
+      w -= rate*gw; b -= rate*gb;
+    }
+    return out;
+  }
+  /* the exact best line (least squares), to compare with what descent reaches */
+  function leastSquares(xs, ys){ const mx = mean(xs), my = mean(ys); const sxx = sum(xs.map(x=> (x - mx)**2)), sxy = sum(xs.map((x, i)=> (x - mx)*(ys[i] - my))); const w = sxy/sxx; return {w, b: my - w*mx}; }
+  /* a small seeded dataset that roughly follows y = w·x + b */
+  function lineData(n, w, b, noise, seed, lo=0, hi=10){ const r = rng(seed); const xs = Array.from({length:n}, (_, i)=> +(lo + (hi - lo)*(i + .5)/n + (r() - .5)*(hi - lo)/n*.8).toFixed(2)); return {xs, ys: xs.map(x=> +(w*x + b + noise*gauss(r)).toFixed(2))}; }
+  /* binary cross-entropy (log loss) for probabilities p of the true class being 1 */
+  const logLoss = (y, p)=> mean(y.map((v, i)=>{ const q = Math.min(1 - 1e-15, Math.max(1e-15, p[i])); return -(v*Math.log(q) + (1 - v)*Math.log(1 - q)); }));
+  const huber = (y, p, d=1)=> mean(y.map((v, i)=>{ const a = Math.abs(v - p[i]); return a <= d ? .5*a*a : d*(a - .5*d); }));
+
+  return {rng, gauss, dot, add, sub, scale, norm, cosine, angleDeg, transpose, matmul, matvec, det2,
+    sum, mean, median, variance, std, erf, normPdf, normCdf, normalSample, histogram,
+    EXPERIMENTS, experiment, bayesCounts, FUNCS, secant, BOWL, HILL, descend2,
+    predictLine, mse, mae, lineGrad, fitLine, leastSquares, lineData, logLoss, huber};
+})();
+if(typeof module!=='undefined' && module.exports) module.exports = ML;
+
+/* 52-ml-1-kit.js: the Machine Learning module's simulation registry, its plot kit and the tween that makes every
+   change on a stage move instead of jump.
+
+   A simulation is data plus two functions, like the NoSQL ones:
+     ML_SIMS[id] = {
+       title, engine:'maths'|'stats'|'train',   what computes it, said plainly on the stage (ML_ENGINES)
+       controls:[{k, type:'seg'|'range'|'select', label, opts|min|max|step, def, fmt}],
+       run(p) -> {steps:[{note, why?, view, calc?:[lines of real arithmetic], metrics?:[[label, value, tone]], deep?}]}
+       draw(view, p) -> the stage's HTML for one step (usually SVG built with mlPlot)
+     }
+   run() does the work with ML (52-ml-0-engine.js) and records one step for every moment worth seeing; draw() turns a
+   step into a picture. Shapes carry data-k: when the next step draws a shape with the same key, mlTween slides its
+   position, size and path there, so a line visibly tilts, a centroid glides and a bar grows. */
+const ML_SIMS = {};
+const ML_ENGINES = {
+  maths:{name:'Live maths', real:'Every number is calculated in your browser from the inputs above, the same way NumPy would (Learners Room tests these calculations against NumPy).'},
+  stats:{name:'Seeded data', real:'The data is drawn by a seeded random generator, so the same seed always gives the same data. Every statistic is calculated from those exact values and tested against NumPy.'},
+  train:{name:'Real training', real:'The model really trains in your browser: each step is one real update of its numbers, calculated from the data shown. Results are tested against NumPy and scikit-learn.'},
+};
+
+/* ---------- number formatting ---------- */
+function mlNum(x, d=2){ if(x==null || Number.isNaN(x)) return '—'; if(!isFinite(x)) return x > 0 ? '∞' : '−∞'; const a = Math.abs(x);
+  if(a >= 1e6 || (a > 0 && a < 1e-3)) return x.toExponential(2).replace('-', '−');
+  return (+x.toFixed(d)).toLocaleString('en-US', {maximumFractionDigits:d}).replace('-', '−'); }
+/* "y = 1.6x − 0.42": a line written with its sign, not "+ −0.42" */
+const mlLineTxt = (w, b, d=2)=> `y = ${mlNum(w, d)}x ${b < 0 ? '−' : '+'} ${mlNum(Math.abs(b), d)}`;
+const mlPctS = (x, d=1)=> mlNum(100*x, d) + '%';
+const mlE = s => esc(String(s));
+
+/* ---------- a plot: data units to stage units ----------
+   mlPlot({W, H, x:[lo, hi], y:[lo, hi], pad:[top, right, bottom, left], xl, yl}) */
+function mlPlot(o){
+  const W = o.W || 640, H = o.H || 400, [pt, pr, pb, pl] = o.pad || [18, 18, 34, 44];
+  const [x0, x1] = o.x, [y0, y1] = o.y;
+  const P = {W, H, x0, x1, y0, y1, l:pl, r:W - pr, t:pt, b:H - pb};
+  P.X = v => pl + (v - x0)/(x1 - x0)*(W - pl - pr);
+  P.Y = v => H - pb - (v - y0)/(y1 - y0)*(H - pt - pb);
+  P.ix = px => x0 + (px - pl)/(W - pl - pr)*(x1 - x0);
+  P.iy = py => y0 + (H - pb - py)/(H - pt - pb)*(y1 - y0);
+  const f = v => +v.toFixed(2);
+  P.clampY = v => Math.max(P.t - 40, Math.min(P.b + 40, v));
+  /* grid lines and labelled ticks at "nice" steps */
+  P.axes = (opt={})=>{
+    const tick = (lo, hi, n)=>{ const raw = (hi - lo)/n, m = 10**Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].map(k=> k*m).find(k=> k >= raw); const out = []; for(let v = Math.ceil(lo/s)*s; v <= hi + 1e-9; v += s) out.push(+v.toFixed(10)); return out; };
+    const xs = tick(x0, x1, opt.nx || 6), ys = tick(y0, y1, opt.ny || 5);
+    let g = `<g class="ml-axes" aria-hidden="true">`;
+    if(opt.nox) xs.length = 0;
+    if(opt.noy) ys.length = 0;
+    xs.forEach(v=>{ g += `<line class="ml-grid${v===0 ? ' zero' : ''}" x1="${f(P.X(v))}" y1="${P.t}" x2="${f(P.X(v))}" y2="${P.b}"/><text class="ml-tick" x="${f(P.X(v))}" y="${P.b + 16}" text-anchor="middle">${mlNum(v, 2)}</text>`; });
+    ys.forEach(v=>{ g += `<line class="ml-grid${v===0 ? ' zero' : ''}" x1="${P.l}" y1="${f(P.Y(v))}" x2="${P.r}" y2="${f(P.Y(v))}"/><text class="ml-tick" x="${P.l - 7}" y="${f(P.Y(v)) + 4}" text-anchor="end">${mlNum(v, 2)}</text>`; });
+    if(opt.xl) g += `<text class="ml-axl" x="${P.r}" y="${H - 4}" text-anchor="end">${mlE(opt.xl)}</text>`;
+    if(opt.yl) g += `<text class="ml-axl" x="${P.l}" y="${P.t - 6}" text-anchor="start">${mlE(opt.yl)}</text>`;
+    return g + '</g>';
+  };
+  /* a smooth curve as one path with a fixed number of points, so two curves can morph into each other */
+  P.curve = (fn, k, cls, n=80, lo=x0, hi=x1)=>{ let d = ''; for(let i = 0; i <= n; i++){ const x = lo + (hi - lo)*i/n, y = fn(x); d += (i ? 'L' : 'M') + f(P.X(x)) + ' ' + f(P.clampY(P.Y(isFinite(y) ? y : 0))); } return `<path data-k="${k}" class="${cls || 'ml-curve'}" d="${d}"/>`; };
+  P.line = (k, ax, ay, bx, by, cls)=> `<line data-k="${k}" class="${cls || ''}" x1="${f(P.X(ax))}" y1="${f(P.clampY(P.Y(ay)))}" x2="${f(P.X(bx))}" y2="${f(P.clampY(P.Y(by)))}"/>`;
+  P.dot = (k, x, y, cls, r=6)=> `<circle data-k="${k}" class="${cls || 'ml-pt'}" cx="${f(P.X(x))}" cy="${f(P.Y(y))}" r="${r}"/>`;
+  P.text = (k, x, y, s, cls, anchor='middle')=> `<text data-k="${k}" class="${cls || 'ml-lab'}" x="${f(P.X(x))}" y="${f(P.Y(y))}" text-anchor="${anchor}">${s}</text>`;
+  /* an arrow from (ax, ay) to (bx, by) in data units */
+  P.arrow = (k, ax, ay, bx, by, cls)=>{ const X1 = P.X(ax), Y1 = P.Y(ay), X2 = P.X(bx), Y2 = P.Y(by), L = Math.hypot(X2 - X1, Y2 - Y1) || 1, ux = (X2 - X1)/L, uy = (Y2 - Y1)/L, h = Math.min(12, L*.45);
+    const hx = X2 - ux*h, hy = Y2 - uy*h; return `<path data-k="${k}" class="ml-arrow ${cls || ''}" d="M${f(X1)} ${f(Y1)}L${f(hx)} ${f(hy)}M${f(X2)} ${f(Y2)}L${f(hx - uy*h*.5)} ${f(hy + ux*h*.5)}L${f(hx + uy*h*.5)} ${f(hy - ux*h*.5)}Z"/>`; };
+  /* o.clip: keep lines that run past the plot (a bent grid, a long tangent) inside its frame */
+  const cid = 'mlc' + (++mlPlot.n);
+  P.svg = (inner, label, cls)=> `<svg class="ml-svg ${cls || ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${mlE(label || '')}">${o.clip ? `<defs><clipPath id="${cid}"><rect x="${pl}" y="${pt}" width="${W - pl - pr}" height="${H - pt - pb}"/></clipPath></defs><g clip-path="url(#${cid})">${inner}</g>` : inner}</svg>`;
+  return P;
+}
+mlPlot.n = 0;
+/* a stage of one or more panels side by side; each panel is [html, flex] */
+const mlStage = (panels, cls)=> `<div class="ml-sc ${cls || ''}">${panels.map(([h, fl, c])=> `<div class="ml-pane ${c || ''}" style="flex:${fl || 1}">${h}</div>`).join('')}</div>`;
+/* a small labelled readout drawn over a plot: [[label, value, tone]] */
+const mlChips = (rows, k)=> `<div class="ml-chips">${rows.map(([a, b, t], i)=> `<span class="ml-chip${t ? ' t-' + t : ''}"><span>${mlE(a)}</span><b class="tnum" data-k="${k || 'c'}-${i}">${b}</b></span>`).join('')}</div>`;
+/* a matrix as a grid of cells; hi marks cells: {r:[rows], c:[cols], cell:[[r,c]], cls} */
+function mlMatrix(M, k, o={}){
+  const cell = (r, c)=> (o.cell || []).some(([a, b])=> a===r && b===c), row = r => (o.r || []).includes(r), col = c => (o.c || []).includes(c);
+  return `<div class="ml-mat${o.cls ? ' ' + o.cls : ''}" style="--cols:${M[0].length}" data-k="${k}">${o.name ? `<span class="ml-mat-n">${o.name}</span>` : ''}<div class="ml-mat-g">${M.map((rw, r)=> rw.map((v, c)=>
+    `<span class="ml-cell${cell(r, c) ? ' on' : row(r) ? ' row' : col(c) ? ' col' : ''}${v==null ? ' empty' : ''}" data-k="${k}-${r}-${c}">${v==null ? '' : mlNum(v, o.d==null ? 2 : o.d)}</span>`).join('')).join('')}</div></div>`;
+}
+
+/* ---------- motion: glide shapes that share a data-k from the last step to this one ---------- */
+const ML_TWEEN = ['cx', 'cy', 'r', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'd', 'points', 'opacity', 'stroke-width'];
+const mlNums = s => (String(s).match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
+function mlTween(el, html, ms){
+  ms = ms || 650;
+  if(el._mlRaf){ cancelAnimationFrame(el._mlRaf); el._mlRaf = 0; }
+  if(dsReduce() || !el.firstElementChild){ el.innerHTML = html; return; }
+  const old = {};
+  el.querySelectorAll('svg [data-k]').forEach(n=>{ const a = {}; ML_TWEEN.forEach(t=>{ const v = n.getAttribute(t); if(v!=null) a[t] = v; }); old[n.dataset.k] = {tag:n.tagName, a, txt:n.tagName==='text' ? n.textContent : null}; });
+  const oldCells = {}; el.querySelectorAll('.ml-cell[data-k], .ml-chip b[data-k], [data-num][data-k]').forEach(n=>{ oldCells[n.dataset.k] = n.textContent; });
+  el.innerHTML = html;
+  const jobs = [];
+  el.querySelectorAll('svg [data-k]').forEach(n=>{
+    const o = old[n.dataset.k];
+    if(!o || o.tag!==n.tagName){ n.animate([{opacity:0}, {opacity:getComputedStyle(n).opacity || 1}], {duration:Math.min(420, ms), easing:'ease-out'}); return; }
+    ML_TWEEN.forEach(t=>{ const to = n.getAttribute(t), from = o.a[t]; if(to==null || from==null || to===from) return;
+      if(t==='d' || t==='points'){ const A = mlNums(from), B = mlNums(to); if(A.length!==B.length || !A.length) return;
+        const parts = to.split(/-?\d*\.?\d+(?:e[-+]?\d+)?/i); jobs.push({n, t, set:k=> parts.map((s, i)=> i < B.length ? s + +(A[i] + (B[i] - A[i])*k).toFixed(2) : s).join('')}); }
+      else { const a = +from, b = +to; if(!isFinite(a) || !isFinite(b)) return; jobs.push({n, t, set:k=> +(a + (b - a)*k).toFixed(2)}); } });
+  });
+  /* numbers that changed count up or down to their new value and flash once */
+  el.querySelectorAll('.ml-cell[data-k], .ml-chip b[data-k], [data-num][data-k]').forEach(n=>{ const was = oldCells[n.dataset.k]; if(was==null || was===n.textContent) return;
+    n.animate([{color:'var(--ref)', transform:'scale(1.18)'}, {transform:'none'}], {duration:520, easing:'ease-out'}); });
+  if(!jobs.length) return;
+  const t0 = performance.now(), ease = k => 1 - Math.pow(1 - k, 3);
+  jobs.forEach(j=> j.n.setAttribute(j.t, j.set(0)));
+  const tick = now=>{ const k = Math.min(1, (now - t0)/ms), e = ease(k); jobs.forEach(j=> j.n.setAttribute(j.t, j.set(e))); el._mlRaf = k < 1 ? requestAnimationFrame(tick) : 0; };
+  el._mlRaf = requestAnimationFrame(tick);
+}
+
+/* 52-ml-2-maths.js: simulations for the "Maths you need" track. Each one calculates every number it shows with ML
+   (52-ml-0-engine.js) from the inputs on the stage; nothing is typed in by hand except the small datasets, which are
+   invented and listed in the code. */
+
+/* ---------- 1. What linear algebra is for: houses as vectors, a model as a dot product ---------- */
+const ML_HOUSES = [  /* invented houses: rooms, floor area in tens of m², age in decades */
+  {name:'Fern Cottage', v:[2, 6, 8]}, {name:'Mill Flat', v:[3, 8, 1]}, {name:'Hill House', v:[5, 16, 3]},
+  {name:'Lane End', v:[4, 11, 5]}, {name:'Quay Loft', v:[1, 4, 0]},
+];
+ML_SIMS['linear-algebra'] = {
+  title:'Houses as numbers, prices as one multiplication', engine:'maths',
+  controls:[
+    {k:'wr', type:'range', label:'Price per room (thousands)', min:0, max:40, step:5, def:20},
+    {k:'wa', type:'range', label:'Price per 10 m² (thousands)', min:0, max:20, step:1, def:8},
+    {k:'wg', type:'range', label:'Price per decade of age (thousands)', min:-12, max:4, step:1, def:-5},
+  ],
+  run(p){
+    const w = [p.wr, p.wa, p.wg], X = ML_HOUSES.map(h=> h.v), y = ML.matvec(X, w), steps = [];
+    const feat = ['rooms', 'area (10 m²)', 'age (decades)'];
+    steps.push({note:`One house is a short list of numbers: ${ML_HOUSES[0].name} has ${X[0][0]} rooms, ${X[0][1]*10} m² and is ${X[0][2]*10} years old. A list like that is a <b>vector</b>.`,
+      why:'A computer cannot read "a cosy cottage". It can read numbers, so every example a model learns from becomes a vector first.',
+      view:{rows:1, hi:0, w:null, y:[]}, calc:[`${ML_HOUSES[0].name} = [${X[0].join(', ')}]`], metrics:[['Numbers per house', 3]]});
+    steps.push({note:`Stack every house's vector as one row and you get a table of numbers: a <b>matrix</b>, ${X.length} rows by 3 columns.`,
+      why:'Rows are examples, columns are features. Every dataset in machine learning is stored this way.',
+      view:{rows:X.length, hi:-1, w:null, y:[]}, calc:[`X has ${X.length} rows × 3 columns`], metrics:[['Houses (rows)', X.length], ['Features (columns)', 3]]});
+    steps.push({note:`A simple price model is one number per feature: ${p.wr} thousand per room, ${p.wa} per 10 m² and ${mlNum(p.wg)} per decade of age. These are the model's <b>weights</b>, another vector.`,
+      why:'Training a model means finding good weights. Here you set them by hand with the sliders.',
+      view:{rows:X.length, hi:-1, w, y:[]}, calc:[`w = [${w.join(', ')}]`], metrics:[['Weights', 3]]});
+    const ys = [];
+    X.forEach((r, i)=>{
+      ys.push(y[i]);
+      const parts = r.map((x, j)=> `${x}×${mlNum(w[j], 0)}`).join(' + ');
+      steps.push({note:`${ML_HOUSES[i].name}: multiply each feature by its weight and add them up. ${parts} = <b>${mlNum(y[i], 0)}</b> thousand.`,
+        why: i===0 ? 'Multiply matching numbers and add: that is a dot product, the most used operation in all of machine learning.' : i===X.length - 1 ? '' : 'The same weights are used for every house. Only the row changes.',
+        view:{rows:X.length, hi:i, w, y:ys.slice()}, calc:[`row ${i + 1} · w = ${parts}`, `= ${r.map((x, j)=> mlNum(x*w[j], 0)).join(' + ')} = ${mlNum(y[i], 0)}`],
+        metrics:[['House', ML_HOUSES[i].name], ...feat.map((f, j)=> [f + ' × weight', mlNum(r[j]*w[j], 0)]), ['Predicted price', mlNum(y[i], 0) + 'k']]});
+    });
+    const best = y.indexOf(Math.max(...y));
+    steps.push({note:`Doing every row at once is a <b>matrix times a vector</b>: X · w gives all ${X.length} prices in one go. With these weights ${ML_HOUSES[best].name} is the most expensive at ${mlNum(y[best], 0)} thousand.`,
+      why:'Graphics cards are built to do exactly this, millions of rows at once. That is why models train on GPUs.',
+      view:{rows:X.length, hi:-1, w, y, all:true}, calc:['X · w = [' + y.map(v=> mlNum(v, 0)).join(', ') + ']'],
+      metrics:[['Multiplications', X.length*3], ['Additions', X.length*2], ['Most expensive', ML_HOUSES[best].name]],
+      deep:'In NumPy this whole step is one line: <code>X @ w</code>. A real model has thousands of columns and millions of rows, but the operation is the same.'});
+    return {steps};
+  },
+  draw(v){
+    const X = ML_HOUSES.map(h=> h.v).slice(0, v.rows), lo = Math.min(0, ...v.y), hi = Math.max(10, ...v.y.map(x=> x*1.1));
+    const mats = `<div class="ml-la">
+      <div class="ml-la-names">${ML_HOUSES.slice(0, v.rows).map((h, i)=> `<span class="${i===v.hi ? 'on' : ''}">${mlE(h.name)}</span>`).join('')}</div>
+      ${mlMatrix(X, 'X', {name:'X', r: v.hi >= 0 ? [v.hi] : [], d:0})}
+      ${v.w ? `<span class="ml-op">·</span>${mlMatrix(v.w.map(x=> [x]), 'w', {name:'w', d:0, cls: v.hi >= 0 ? 'hot' : ''})}<span class="ml-op">=</span>${mlMatrix(ML_HOUSES.slice(0, v.rows).map((_, i)=> [v.y[i]==null ? null : v.y[i]]), 'y', {name:'price', d:0, cell: v.hi >= 0 ? [[v.hi, 0]] : []})}` : ''}</div>`;
+    const P = mlPlot({W:560, H:240, x:[-.5, ML_HOUSES.length - .5], y:[lo, hi], pad:[22, 12, 28, 46]});
+    let g = P.axes({nx:1, ny:4, nox:true});
+    ML_HOUSES.forEach((h, i)=>{ const val = v.y[i] || 0, top = P.Y(Math.max(0, val)), bot = P.Y(Math.min(0, val));
+      g += `<rect data-k="bar${i}" class="ml-bar${i===v.hi ? ' on' : ''}" x="${(P.X(i) - 26).toFixed(1)}" y="${top.toFixed(1)}" width="52" height="${Math.max(0, bot - top).toFixed(1)}"/>`;
+      g += `<text class="ml-tick" x="${P.X(i).toFixed(1)}" y="${P.b + 18}" text-anchor="middle">${mlE(h.name)}</text>`;
+      if(v.y[i]!=null) g += `<text data-k="bl${i}" class="ml-lab" x="${P.X(i).toFixed(1)}" y="${(top - 6).toFixed(1)}" text-anchor="middle">${mlNum(val, 0)}</text>`; });
+    return mlStage([[mats, 0, 'ml-pane-html'], [P.svg(g, 'Predicted prices'), 0, 'ml-narrow']], 'col');
+  },
+};
+
+/* ---------- 2. Scalars and vectors: arrows you can add and stretch ---------- */
+ML_SIMS['vectors'] = {
+  title:'Adding and stretching arrows', engine:'maths',
+  controls:[
+    {k:'a', type:'select', label:'Vector a', opts:[['3,1', '[3, 1]'], ['2,3', '[2, 3]'], ['4,-1', '[4, −1]'], ['1,2', '[1, 2]']], def:'3,1'},
+    {k:'b', type:'select', label:'Vector b', opts:[['1,3', '[1, 3]'], ['-2,2', '[−2, 2]'], ['2,-2', '[2, −2]'], ['3,0', '[3, 0]']], def:'1,3'},
+    {k:'k', type:'range', label:'Scalar k', min:-2, max:3, step:.5, def:2},
+  ],
+  run(p){
+    const a = p.a.split(',').map(Number), b = p.b.split(',').map(Number), k = p.k, s = ML.add(a, b), ka = ML.scale(a, k), steps = [];
+    const v = (o)=> Object.assign({a, b, s, ka, k, showB:false, moveB:false, showS:false, showK:false}, o);
+    const L = x => mlNum(ML.norm(x), 2);
+    steps.push({note:`A <b>scalar</b> is one number, like ${k}. A <b>vector</b> is a list of numbers, like a = [${a.join(', ')}]. Drawn as an arrow it means "go ${a[0]} right and ${a[1]} ${a[1] < 0 ? 'down' : 'up'}".`,
+      why:'Two numbers make an arrow on a flat page. Three make an arrow in space. A model\'s data can have thousands, and the rules stay the same.',
+      view:v({}), calc:[`a = [${a.join(', ')}]`, `length of a = √(${a[0]}² + ${a[1]}²) = ${L(a)}`], metrics:[['a', `[${a.join(', ')}]`], ['Length of a', L(a)]]});
+    steps.push({note:`Here is a second vector, b = [${b.join(', ')}].`, view:v({showB:true}), calc:[`b = [${b.join(', ')}]`, `length of b = ${L(b)}`], metrics:[['b', `[${b.join(', ')}]`], ['Length of b', L(b)]]});
+    steps.push({note:'To add them, slide b so it starts where a ends. Walking a then b lands you somewhere new.', why:'Adding vectors means doing one move after the other.', view:v({showB:true, moveB:true}), calc:['place b at the tip of a']});
+    steps.push({note:`The arrow from the start to where you landed is a + b = [${s.join(', ')}]: add the matching numbers.`, why:'Order does not matter: b then a lands in the same place.',
+      view:v({showB:true, moveB:true, showS:true}), calc:[`a + b = [${a[0]} + ${b[0]}, ${a[1]} + ${b[1]}] = [${s.join(', ')}]`], metrics:[['a + b', `[${s.join(', ')}]`], ['Its length', L(s)]]});
+    const size = Math.abs(k) > 1 ? 'stretches it' : Math.abs(k) < 1 ? 'shrinks it' : 'keeps its length';
+    steps.push({note: k===0 ? 'Multiplying by the scalar 0 shrinks a to nothing: [0, 0].' : k < 0 ? `Multiplying by the scalar ${mlNum(k)} turns a around and ${size}: ${mlNum(k)} · a = [${ka.map(x=> mlNum(x)).join(', ')}].` : `Multiplying by the scalar ${mlNum(k)} ${size} without turning it: ${mlNum(k)} · a = [${ka.map(x=> mlNum(x)).join(', ')}].`,
+      why:'A scalar "scales" a vector, which is where the name comes from. In training, the learning rate is a scalar that scales each step.',
+      view:v({showK:true}), calc:[`${k} · a = [${k}×${a[0]}, ${k}×${a[1]}] = [${ka.map(x=> mlNum(x)).join(', ')}]`, `length = |${k}| × ${L(a)} = ${L(ka)}`], metrics:[['k · a', `[${ka.map(x=> mlNum(x)).join(', ')}]`], ['Its length', L(ka)]]});
+    return {steps};
+  },
+  draw(v){
+    const pts = [[0, 0], v.a, v.b, v.s, v.ka, ML.add(v.a, v.b)], xs = pts.map(q=> q[0]), ys = pts.map(q=> q[1]);
+    const lo = Math.min(-1, ...xs, ...ys) - .5, hi = Math.max(4, ...xs, ...ys) + .5;
+    const P = mlPlot({W:560, H:420, x:[lo, hi], y:[lo, hi]});
+    let g = P.axes({nx:8, ny:8});
+    const bs = v.moveB ? v.a : [0, 0];
+    if(v.showK) g += P.arrow('ka', 0, 0, v.ka[0], v.ka[1], 'c');
+    g += P.arrow('a', 0, 0, v.showK ? v.a[0] : v.a[0], v.showK ? v.a[1] : v.a[1], 'a' + (v.showK ? ' dim' : ''));
+    g += P.text('al', v.a[0]/2, v.a[1]/2 + .35, 'a', 'ml-lab a');
+    if(v.showB){ g += P.arrow('b', bs[0], bs[1], bs[0] + v.b[0], bs[1] + v.b[1], 'b'); g += P.text('bl', bs[0] + v.b[0]/2 + .3, bs[1] + v.b[1]/2, 'b', 'ml-lab b'); }
+    if(v.showS){ g += P.arrow('s', 0, 0, v.s[0], v.s[1], 'c'); g += P.text('sl', v.s[0]/2 - .5, v.s[1]/2 + .3, 'a + b', 'ml-lab c'); }
+    if(v.showK) g += P.text('kl', v.ka[0]/2 + .3, v.ka[1]/2 - .4, `${v.k} · a`, 'ml-lab c');
+    return mlStage([[P.svg(g, 'Vectors as arrows'), 1]]);
+  },
+};
+
+/* ---------- 3. Matrices: a matrix moves every point of a picture ---------- */
+const ML_SHAPE = [[0, 0], [0, 3], [2, 3], [2, 2.4], [.6, 2.4], [.6, 1.7], [1.6, 1.7], [1.6, 1.1], [.6, 1.1], [.6, 0]];  /* the letter F */
+const ML_MATS = {
+  stretch:{name:'Stretch sideways', m:[[2, 0], [0, 1]]}, rotate:{name:'Turn 30°', m:[[Math.cos(Math.PI/6), -Math.sin(Math.PI/6)], [Math.sin(Math.PI/6), Math.cos(Math.PI/6)]]},
+  shear:{name:'Lean (shear)', m:[[1, .8], [0, 1]]}, flip:{name:'Mirror', m:[[-1, 0], [0, 1]]}, squash:{name:'Flatten onto a line', m:[[1, .5], [2, 1]]},
+};
+ML_SIMS['matrices'] = {
+  title:'A matrix moves every point', engine:'maths',
+  controls:[{k:'m', type:'seg', label:'Matrix', opts:Object.entries(ML_MATS).map(([k, x])=> [k, x.name]), def:'shear'}],
+  run(p){
+    const M = ML_MATS[p.m].m, steps = [], moved = ML_SHAPE.map(q=> ML.matvec(M, q)), det = ML.det2(M), c1 = [M[0][0], M[1][0]], c2 = [M[0][1], M[1][1]];
+    const mm = M.map(r=> r.map(x=> +x.toFixed(3)));
+    steps.push({note:'A matrix is a grid of numbers, and it can be read as a machine that moves points. Here is a picture made of points, plus the two unit arrows <b>i</b> = [1, 0] and <b>j</b> = [0, 1].',
+      view:{k:0, M:mm}, calc:[`M = [[${mm[0].join(', ')}], [${mm[1].join(', ')}]]`], metrics:[['Points in the picture', ML_SHAPE.length]]});
+    steps.push({note:`Where does <b>i</b> go? Multiply: M · [1, 0] is the first column of M, [${c1.map(x=> mlNum(x)).join(', ')}].`, why:'The first column of a matrix is simply where the arrow [1, 0] lands.',
+      view:{k:1, M:mm}, calc:[`M · [1, 0] = [${mlNum(c1[0])}, ${mlNum(c1[1])}]`]});
+    steps.push({note:`And <b>j</b> lands on the second column, [${c2.map(x=> mlNum(x)).join(', ')}].`, view:{k:2, M:mm}, calc:[`M · [0, 1] = [${mlNum(c2[0])}, ${mlNum(c2[1])}]`]});
+    const q = ML_SHAPE[2], mq = moved[2];
+    steps.push({note:`Every other point follows. The corner at [${q.join(', ')}] goes to ${q[0]}·i + ${q[1]}·j = [${mq.map(x=> mlNum(x)).join(', ')}]. Watch the whole picture move.`,
+      why:'A matrix keeps straight lines straight and keeps the origin fixed. That is why it is called a linear map.',
+      view:{k:3, M:mm}, calc:[`M · [${q.join(', ')}] = [${mlNum(M[0][0])}×${q[0]} + ${mlNum(M[0][1])}×${q[1]}, ${mlNum(M[1][0])}×${q[0]} + ${mlNum(M[1][1])}×${q[1]}] = [${mq.map(x=> mlNum(x)).join(', ')}]`], metrics:[['Points moved', ML_SHAPE.length]]});
+    steps.push({note: Math.abs(det) < 1e-9 ? 'This matrix flattens everything onto one line. The area becomes 0 and you cannot undo it: two different points can land on the same spot.' : `The square made by i and j had area 1. Now it has area ${mlNum(Math.abs(det))}${det < 0 ? ', and it is flipped over' : ''}. That number is the matrix's <b>determinant</b>.`,
+      why: Math.abs(det) < 1e-9 ? 'A determinant of 0 means information is lost. In data, it means one column is a copy of another in disguise.' : 'The determinant says how much a matrix grows or shrinks areas.',
+      view:{k:4, M:mm}, calc:[`det M = ${mlNum(M[0][0])}×${mlNum(M[1][1])} − ${mlNum(M[0][1])}×${mlNum(M[1][0])} = ${mlNum(det)}`], metrics:[['Determinant', mlNum(det)], ['Area of the unit square', mlNum(Math.abs(det))]],
+      deep:'In a neural network every layer starts with a matrix like this one, only much bigger. It moves the data into a new space where the next layer can separate it more easily.'});
+    return {steps};
+  },
+  draw(v){
+    const M = v.M, P = mlPlot({W:560, H:420, x:[-4, 5], y:[-2.5, 4.5], clip:true});
+    const T = q => v.k >= 3 ? ML.matvec(M, q) : q;
+    let g = P.axes({nx:9, ny:7});
+    /* the grid lines themselves bend with the matrix once it applies */
+    for(let i = -3; i <= 4; i++){ const A = T([i, -2]), B = T([i, 4]), C = T([-3, i]), D = T([4, i]); g += P.line('gx' + i, A[0], A[1], B[0], B[1], 'ml-warp') + P.line('gy' + i, C[0], C[1], D[0], D[1], 'ml-warp'); }
+    const sq = [[0, 0], [1, 0], [1, 1], [0, 1]].map(T);
+    g += `<path data-k="sq" class="ml-area" d="M${sq.map(q=> P.X(q[0]).toFixed(2) + ' ' + P.Y(q[1]).toFixed(2)).join('L')}Z"/>`;
+    const sh = ML_SHAPE.map(T);
+    g += `<path data-k="shape" class="ml-shape" d="M${sh.map(q=> P.X(q[0]).toFixed(2) + ' ' + P.Y(q[1]).toFixed(2)).join('L')}Z"/>`;
+    sh.forEach((q, i)=> g += P.dot('p' + i, q[0], q[1], 'ml-pt' + (i===2 && v.k===3 ? ' a' : ''), i===2 && v.k===3 ? 7 : 4));
+    const i1 = v.k >= 1 ? [M[0][0], M[1][0]] : [1, 0], j1 = v.k >= 2 ? [M[0][1], M[1][1]] : [0, 1];
+    g += P.arrow('i', 0, 0, i1[0], i1[1], 'a') + P.arrow('j', 0, 0, j1[0], j1[1], 'b');
+    g += P.text('il', i1[0] + .25, i1[1] - .3, 'i', 'ml-lab a') + P.text('jl', j1[0] - .3, j1[1] + .2, 'j', 'ml-lab b');
+    const mat = mlMatrix(M, 'M', {name:'M', c: v.k===1 ? [0] : v.k===2 ? [1] : []});
+    return mlStage([[P.svg(g, 'A picture moved by a matrix'), 3], [`<div class="ml-side-mat">${mat}</div>`, 1, 'ml-pane-html']]);
+  },
+};
+
+/* ---------- 4. Matrix multiplication: row meets column ---------- */
+const ML_MM = { '2x3.3x2':[2, 3, 2], '3x2.2x3':[3, 2, 3], '2x2.2x2':[2, 2, 2], '2x3.2x2':[2, 3, 2, 2] };
+ML_SIMS['matrix-multiplication'] = {
+  title:'Row meets column', engine:'maths',
+  controls:[
+    {k:'shape', type:'seg', label:'Sizes', opts:[['2x3.3x2', '2×3 · 3×2'], ['3x2.2x3', '3×2 · 2×3'], ['2x2.2x2', '2×2 · 2×2'], ['2x3.2x2', '2×3 · 2×2']], def:'2x3.3x2'},
+    {k:'seed', type:'range', label:'Numbers (seed)', min:1, max:9, def:3},
+  ],
+  run(p){
+    const sz = ML_MM[p.shape], r = ML.rng(p.seed*7919), int = ()=> 1 + Math.floor(r()*6);
+    const A = Array.from({length:sz[0]}, ()=> Array.from({length:sz[1]}, int));
+    const brows = sz.length===4 ? sz[2] : sz[1], bcols = sz.length===4 ? sz[3] : sz[2];
+    const B = Array.from({length:brows}, ()=> Array.from({length:bcols}, int)), steps = [];
+    steps.push({note:`A is ${A.length}×${A[0].length} (rows × columns) and B is ${B.length}×${B[0].length}. To multiply, each <b>row of A</b> meets each <b>column of B</b>.`,
+      why:'The row and the column must be the same length, so A\'s column count must equal B\'s row count.',
+      view:{A, B, C:null, i:-1, j:-1}, calc:[`A: ${A.length}×${A[0].length}`, `B: ${B.length}×${B[0].length}`], metrics:[['A', `${A.length}×${A[0].length}`], ['B', `${B.length}×${B[0].length}`]]});
+    if(A[0].length!==B.length){
+      steps.push({note:`They cannot be multiplied: a row of A has ${A[0].length} numbers but a column of B has ${B.length}. There is nothing to pair the last number with.`,
+        why:'This "shapes don\'t match" error is the most common bug in machine learning code. NumPy refuses in the same way.',
+        view:{A, B, C:null, i:0, j:0, bad:true}, calc:[`inner sizes: ${A[0].length} ≠ ${B.length}`], metrics:[['Result', 'none'], ['Error', 'shapes do not match', 'bad']],
+        deep:'NumPy says: <code>matmul: Input operand 1 has a mismatch in its core dimension 0 … (size 2 is different from 3)</code>. Transposing one matrix or reshaping the data fixes it.'});
+      return {steps};
+    }
+    const C = A.map(rw=> B[0].map(()=> null)), full = ML.matmul(A, B);
+    for(let i = 0; i < A.length; i++) for(let j = 0; j < B[0].length; j++){
+      C[i][j] = full[i][j];
+      const pairs = A[i].map((x, k)=> `${x}×${B[k][j]}`).join(' + ');
+      steps.push({note:`Row ${i + 1} of A meets column ${j + 1} of B: multiply the pairs and add. ${pairs} = <b>${full[i][j]}</b>, which goes in row ${i + 1}, column ${j + 1}.`,
+        why: i===0 && j===0 ? 'Each answer cell is one dot product of a row and a column.' : '',
+        view:{A, B, C:C.map(x=> x.slice()), i, j}, calc:[`C[${i + 1},${j + 1}] = ${pairs}`, `= ${A[i].map((x, k)=> x*B[k][j]).join(' + ')} = ${full[i][j]}`],
+        metrics:[['Cell', `row ${i + 1}, column ${j + 1}`], ['Multiplications so far', (i*B[0].length + j + 1)*A[0].length]]});
+    }
+    steps.push({note:`Done: a ${A.length}×${A[0].length} times a ${B.length}×${B[0].length} gives a ${C.length}×${C[0].length}. The inner sizes disappear and the outer ones stay.`,
+      why:'Order matters: B · A is usually a different size, or not allowed at all.',
+      view:{A, B, C:full, i:-1, j:-1}, calc:[`(${A.length}×${A[0].length}) · (${B.length}×${B[0].length}) → ${C.length}×${C[0].length}`, `${C.length*C[0].length*A[0].length} multiplications in total`],
+      metrics:[['Result', `${C.length}×${C[0].length}`], ['Multiplications', C.length*C[0].length*A[0].length]],
+      deep:'Multiplying an n×n matrix by an n×n matrix takes n³ multiplications. A layer of a language model does this with n in the thousands, billions of times a day.'});
+    return {steps};
+  },
+  draw(v){
+    const A = mlMatrix(v.A, 'A', {name:'A', d:0, r: v.i >= 0 ? [v.i] : [], cls: v.bad ? 'bad' : ''});
+    const B = mlMatrix(v.B, 'B', {name:'B', d:0, c: v.j >= 0 ? [v.j] : [], cls: v.bad ? 'bad' : ''});
+    const C = v.C ? mlMatrix(v.C, 'C', {name:'A · B', d:0, cell: v.i >= 0 ? [[v.i, v.j]] : []}) : `<div class="ml-mat ghost"><span class="ml-mat-n">${v.bad ? 'no result' : 'A · B'}</span></div>`;
+    let pairs = '';
+    if(v.i >= 0 && !v.bad) pairs = `<div class="ml-pairs">${v.A[v.i].map((x, k)=> `<span class="ml-pair" data-k="pr${k}"><b>${x}</b>×<b>${v.B[k][v.j]}</b><i>${x*v.B[k][v.j]}</i></span>`).join('<span class="ml-plus">+</span>')}<span class="ml-plus">=</span><span class="ml-pair sum"><i>${v.C[v.i][v.j]}</i></span></div>`;
+    if(v.bad) pairs = `<div class="ml-pairs bad">${v.A[0].map((x, k)=> `<span class="ml-pair"><b>${x}</b>×<b>${v.B[k] ? v.B[k][0] : '?'}</b></span>`).join('<span class="ml-plus">+</span>')}</div>`;
+    return mlStage([[`<div class="ml-mm"><div class="ml-mm-row">${A}<span class="ml-op">·</span>${B}<span class="ml-op">=</span>${C}</div>${pairs}</div>`, 1, 'ml-pane-html']]);
+  },
+};
+
+/* ---------- 5. The dot product: one number that says how much two arrows agree ---------- */
+ML_SIMS['dot-product'] = {
+  title:'How much two arrows agree', engine:'maths',
+  controls:[
+    {k:'ang', type:'range', label:'Angle of b (degrees)', min:0, max:180, step:15, def:45},
+    {k:'lb', type:'range', label:'Length of b', min:1, max:4, step:.5, def:3},
+  ],
+  run(p){
+    const a = [4, 0], th = p.ang*Math.PI/180, b = [p.lb*Math.cos(th), p.lb*Math.sin(th)].map(x=> +x.toFixed(4)), d = ML.dot(a, b), steps = [];
+    const V = o => Object.assign({a, b, stage:0}, o), f = x => mlNum(x, 2);
+    steps.push({note:`Two vectors: a = [${a.join(', ')}] and b = [${f(b[0])}, ${f(b[1])}]. Their <b>dot product</b> is one number that says how much they point the same way.`, view:V({}), calc:['a · b = a₁×b₁ + a₂×b₂']});
+    steps.push({note:`Multiply the first numbers: ${a[0]} × ${f(b[0])} = ${f(a[0]*b[0])}.`, view:V({stage:1}), calc:[`${a[0]} × ${f(b[0])} = ${f(a[0]*b[0])}`]});
+    steps.push({note:`Multiply the second numbers: ${a[1]} × ${f(b[1])} = ${f(a[1]*b[1])}. Then add: a · b = <b>${f(d)}</b>.`, view:V({stage:2}), calc:[`${a[1]} × ${f(b[1])} = ${f(a[1]*b[1])}`, `a · b = ${f(a[0]*b[0])} + ${f(a[1]*b[1])} = ${f(d)}`], metrics:[['a · b', f(d)]]});
+    steps.push({note:`The same number has a picture: drop b's shadow onto a. The shadow is ${f(d/ML.norm(a))} long, and ${f(d/ML.norm(a))} × the length of a (${ML.norm(a)}) = ${f(d)}.`,
+      why:'So a · b = |a| × |b| × cos(angle). When the arrows agree it is big, at a right angle it is 0, and when they disagree it is negative.',
+      view:V({stage:3}), calc:[`|a| × |b| × cos ${p.ang}° = ${ML.norm(a)} × ${p.lb} × ${f(Math.cos(th))} = ${f(ML.norm(a)*p.lb*Math.cos(th))}`], metrics:[['a · b', f(d)], ['cos(angle)', f(ML.cosine(a, b)), '']]});
+    [0, 45, 90, 135, 180].forEach(deg=>{ const t = deg*Math.PI/180, bb = [p.lb*Math.cos(t), p.lb*Math.sin(t)].map(x=> +x.toFixed(4)), dd = ML.dot(a, bb);
+      steps.push({note: deg===0 ? `Swing b round. Pointing the same way (0°): a · b = ${f(dd)}, the biggest it can be.` : deg===90 ? `At 90° the shadow vanishes: a · b = ${f(Math.abs(dd) < 1e-9 ? 0 : dd)}. The arrows are unrelated.` : deg===180 ? `Pointing opposite ways (180°): a · b = ${f(dd)}, as negative as it gets.` : `At ${deg}°: a · b = ${f(dd)}.`,
+        why: deg===180 ? 'Search engines and recommenders use exactly this: two things are "similar" when their vectors have a large dot product.' : '',
+        view:V({b:bb, stage:3, sweep:deg}), calc:[`${a[0]} × ${f(bb[0])} + ${a[1]} × ${f(bb[1])} = ${f(Math.abs(dd) < 1e-9 ? 0 : dd)}`], metrics:[['Angle', deg + '°'], ['a · b', f(Math.abs(dd) < 1e-9 ? 0 : dd), dd > 1e-9 ? 'ok' : dd < -1e-9 ? 'bad' : '']]}); });
+    return {steps};
+  },
+  draw(v){
+    const P = mlPlot({W:560, H:380, x:[-4.5, 5], y:[-1.2, 4.4]});
+    let g = P.axes({nx:9, ny:5});
+    const sh = ML.dot(v.a, v.b)/ML.norm(v.a);
+    if(v.stage >= 3){ g += P.line('drop', v.b[0], v.b[1], sh, 0, 'ml-res') + `<line data-k="shadow" class="ml-shadow${sh < 0 ? ' neg' : ''}" x1="${P.X(0)}" y1="${P.Y(0)}" x2="${P.X(sh).toFixed(2)}" y2="${P.Y(0)}"/>`; }
+    g += P.arrow('a', 0, 0, v.a[0], v.a[1], 'a') + P.arrow('b', 0, 0, v.b[0], v.b[1], 'b');
+    g += P.text('al', v.a[0] - .2, -.45, 'a', 'ml-lab a') + P.text('bl', v.b[0]*1.1, v.b[1]*1.1 + .2, 'b', 'ml-lab b');
+    if(v.stage===1) g += P.text('h1', v.b[0], -.75, `${v.a[0]} × ${mlNum(v.b[0])}`, 'ml-lab c');
+    if(v.stage===2) g += P.text('h1', v.b[0]/2 + 1, v.b[1] + .3, `+ ${v.a[1]} × ${mlNum(v.b[1])}`, 'ml-lab c');
+    const d = ML.dot(v.a, v.b);
+    return mlStage([[P.svg(g, 'Dot product'), 1]]) + `<p class="ml-big tnum" data-num="1" data-k="dotv">a · b = ${mlNum(Math.abs(d) < 1e-9 ? 0 : d)}</p>`;
+  },
+};
+
+/* ---------- 6. Probability: how often, in the long run ---------- */
+ML_SIMS['probability'] = {
+  title:'Run the experiment many times', engine:'stats',
+  controls:[
+    {k:'ev', type:'seg', label:'Experiment', opts:[['heads', 'Coin: heads'], ['six', 'Die: a six'], ['seven', 'Two dice: total 7']], def:'six'},
+    {k:'n', type:'select', label:'Trials', opts:[['100', '100'], ['1000', '1,000'], ['5000', '5,000']], def:'1000'},
+    {k:'seed', type:'range', label:'Seed', min:1, max:20, def:4},
+  ],
+  run(p){
+    const n = +p.n, E = ML.EXPERIMENTS[p.ev], runs = ML.experiment(p.ev, n, p.seed), steps = [];
+    const marks = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(m=> m <= n);
+    const exact = p.ev==='heads' ? '1/2' : p.ev==='six' ? '1/6' : '6/36 = 1/6';
+    marks.forEach((m, i)=>{ const r = runs[m - 1], hits = runs.slice(0, m).filter(x=> x.h).length, gap = Math.abs(r.freq - E.p);
+      steps.push({note: i===0 ? `The question: how likely is it that ${E.name}? Try it once: ${runs[0].o}. ${runs[0].h ? 'A hit.' : 'Not a hit.'} One try says almost nothing.` : m < 20 ? `After ${m} tries: ${hits} hits, so a share of ${mlPctS(r.freq)}. It still jumps about.` : `After ${nqFmtSafe(m)} tries: ${nqFmtSafe(hits)} hits, a share of ${mlPctS(r.freq)}. The true chance is ${exact} ≈ ${mlPctS(E.p)}.`,
+        why: i===0 ? 'Probability is the share of times something happens if you could repeat it forever.' : m===n ? 'The share settles near the true chance as tries pile up: the law of large numbers. It never stops wobbling completely.' : m===100 ? 'The gap between the share and the true chance shrinks roughly like 1 ÷ √(tries).' : '',
+        view:{m, n, p:E.p, runs:runs.slice(Math.max(0, m - 40), m), path: runs.slice(0, m).map(x=> x.freq), ev:p.ev},
+        calc:[`share = hits ÷ tries = ${hits} ÷ ${m} = ${mlNum(r.freq, 4)}`, `true chance = ${exact} = ${mlNum(E.p, 4)}`], metrics:[['Tries', nqFmtSafe(m)], ['Hits', nqFmtSafe(hits)], ['Share', mlPctS(r.freq)], ['True chance', mlPctS(E.p)], ['Gap', mlPctS(gap), gap > .05 ? 'warn' : 'ok']]}); });
+    return {steps};
+  },
+  draw(v){
+    const tiles = `<div class="ml-tiles">${v.runs.map((x, i)=> `<span class="ml-tile${x.h ? ' hit' : ''}">${mlE(x.o)}</span>`).join('')}</div>`;
+    const P = mlPlot({W:560, H:300, x:[1, Math.max(10, v.n)], y:[0, 1], pad:[16, 16, 34, 44]});
+    const LX = x => P.l + Math.log(x)/Math.log(Math.max(10, v.n))*(P.r - P.l);
+    let g = `<g class="ml-axes">${[0, .25, .5, .75, 1].map(y=> `<line class="ml-grid" x1="${P.l}" x2="${P.r}" y1="${P.Y(y)}" y2="${P.Y(y)}"/><text class="ml-tick" x="${P.l - 6}" y="${P.Y(y) + 4}" text-anchor="end">${y*100}%</text>`).join('')}
+      ${[1, 10, 100, 1000, 5000].filter(x=> x <= v.n).map(x=> `<text class="ml-tick" x="${LX(x)}" y="${P.b + 16}" text-anchor="middle">${x.toLocaleString('en-US')}</text>`).join('')}<text class="ml-axl" x="${P.r}" y="${P.H - 2}" text-anchor="end">tries (log scale)</text></g>`;
+    g += `<line class="ml-true" x1="${P.l}" x2="${P.r}" y1="${P.Y(v.p)}" y2="${P.Y(v.p)}"/><text class="ml-lab c" x="${P.r - 4}" y="${P.Y(v.p) - 6}" text-anchor="end">true chance</text>`;
+    const step = Math.max(1, Math.floor(v.path.length/300)); let d = '';
+    v.path.forEach((f, i)=>{ if(i % step && i!==v.path.length - 1) return; d += (d ? 'L' : 'M') + LX(i + 1).toFixed(1) + ' ' + P.Y(f).toFixed(1); });
+    g += `<path class="ml-curve a" d="${d}"/>` + `<circle data-k="head" class="ml-pt a" cx="${LX(v.m).toFixed(1)}" cy="${P.Y(v.path[v.m - 1]).toFixed(1)}" r="6"/>`;
+    return mlStage([[tiles, 1, 'ml-pane-html'], [P.svg(g, 'Running share of hits'), 1.6]], 'col');
+  },
+};
+function nqFmtSafe(x){ return Math.round(x).toLocaleString('en-US'); }
+
+/* ---------- 7. Conditional probability: shrink the world, then count ---------- */
+function mlDays(p){
+  const r = ML.rng(p.seed*104729);
+  return Array.from({length:100}, ()=>{ const cloud = r() < p.cloud/100; const rain = r() < (cloud ? p.rc : p.rs)/100; return {cloud, rain}; });
+}
+function mlGridPos(i, cols, x0, y0, gap){ return [x0 + (i % cols)*gap, y0 + Math.floor(i/cols)*gap]; }
+ML_SIMS['conditional-probability'] = {
+  title:'Rain, given clouds', engine:'stats',
+  controls:[
+    {k:'cloud', type:'range', label:'Cloudy mornings (%)', min:10, max:90, step:5, def:40},
+    {k:'rc', type:'range', label:'Rain on cloudy days (%)', min:0, max:100, step:5, def:60},
+    {k:'rs', type:'range', label:'Rain on clear days (%)', min:0, max:100, step:5, def:10},
+    {k:'seed', type:'range', label:'Seed', min:1, max:20, def:2},
+  ],
+  run(p){
+    const days = mlDays(p), steps = [], N = days.length;
+    const rain = days.filter(d=> d.rain).length, cloud = days.filter(d=> d.cloud).length, both = days.filter(d=> d.cloud && d.rain).length;
+    const pr = rain/N, prc = cloud ? both/cloud : 0, pcr = rain ? both/rain : 0;
+    steps.push({note:`A hundred days of weather. Dark tiles had a cloudy morning: ${cloud} of them.`, view:{days, mode:'all'}, calc:[`cloudy mornings: ${cloud} of ${N}`], metrics:[['Days', N], ['Cloudy mornings', cloud]]});
+    steps.push({note:`Drops mark the days it rained: ${rain} of 100. So the chance of rain on a random day is P(rain) = ${rain}/100 = ${mlPctS(pr, 0)}.`, view:{days, mode:'rain'}, calc:[`P(rain) = ${rain} ÷ ${N} = ${mlNum(pr, 2)}`], metrics:[['Rainy days', rain], ['P(rain)', mlPctS(pr, 0)]]});
+    steps.push({note:`Now you look outside and see clouds. Throw away every clear day: only the ${cloud} cloudy days are left to count.`, why:'"Given clouds" means: shrink the world to the cases where clouds happened, then count again.', view:{days, mode:'given-cloud'}, calc:[`new world: ${cloud} cloudy days`]});
+    steps.push({note:`Among those ${cloud} cloudy days, ${both} had rain. So P(rain | cloudy) = ${both}/${cloud} = <b>${mlPctS(prc, 0)}</b>, against ${mlPctS(pr, 0)} on a random day.`, why:'The bar "|" is read "given". Knowing something changes the chances.',
+      view:{days, mode:'given-cloud', count:true}, calc:[`P(rain | cloudy) = ${both} ÷ ${cloud} = ${mlNum(prc, 2)}`], metrics:[['Cloudy days', cloud], ['…that rained', both], ['P(rain | cloudy)', mlPctS(prc, 0)]]});
+    steps.push({note:`Flip it round: of the ${rain} rainy days, ${both} began cloudy, so P(cloudy | rain) = ${both}/${rain} = <b>${mlPctS(pcr, 0)}</b>. Not the same number.`, why:'P(A | B) and P(B | A) are different questions. Mixing them up is one of the most common mistakes with chances.',
+      view:{days, mode:'given-rain', count:true}, calc:[`P(cloudy | rain) = ${both} ÷ ${rain} = ${mlNum(pcr, 2)}`, `P(rain | cloudy) = ${mlNum(prc, 2)}`], metrics:[['P(cloudy | rain)', mlPctS(pcr, 0)], ['P(rain | cloudy)', mlPctS(prc, 0)]],
+      deep:'Both come from the same count of days with clouds and rain: P(A | B) = P(A and B) ÷ P(B). Bayes\' theorem, next lesson, turns one into the other.'});
+    return {steps};
+  },
+  draw(v){
+    const W = 600, H = 380, gap = 34;
+    const keep = d => v.mode==='given-cloud' ? d.cloud : v.mode==='given-rain' ? d.rain : true;
+    let ki = 0, oi = 0, g = '';
+    const kept = v.days.filter(keep).length;
+    v.days.forEach((d, i)=>{
+      const k = keep(d); let x, y;
+      if(v.mode==='all' || v.mode==='rain'){ [x, y] = mlGridPos(i, 10, 40, 30, gap); }
+      else if(k){ [x, y] = mlGridPos(ki++, 10, 40, 30, gap); }
+      else { [x, y] = mlGridPos(oi++, 20, 400, 250, 9); }
+      const hl = v.count && k && ((v.mode==='given-cloud' && d.rain) || (v.mode==='given-rain' && d.cloud));
+      const cls = `ml-day${d.cloud ? ' cloud' : ''}${!k ? ' gone' : ''}${hl ? ' hit' : ''}`;
+      const sz = k ? 26 : 7;
+      g += `<rect data-k="d${i}" class="${cls}" x="${x}" y="${y}" width="${sz}" height="${sz}" rx="${k ? 5 : 2}"/>`;
+      if(d.rain && v.mode!=='all' && k) g += `<path data-k="r${i}" class="ml-drop" d="M${x + 13} ${y + 6}C${x + 13} ${y + 6} ${x + 7} ${y + 14} ${x + 7} ${y + 17}A6 6 0 0 0 ${x + 19} ${y + 17}C${x + 19} ${y + 14} ${x + 13} ${y + 6} ${x + 13} ${y + 6}Z"/>`;
+    });
+    if(v.mode!=='all' && v.mode!=='rain') g += `<text class="ml-lab" x="400" y="238" text-anchor="start">set aside (${100 - kept} days)</text>`;
+    const legend = `<div class="ml-legend"><span><i class="ml-sw cloud"></i>cloudy morning</span><span><i class="ml-sw clear"></i>clear morning</span><span><i class="ml-sw drop"></i>rained</span>${v.count ? '<span><i class="ml-sw hit"></i>counted</span>' : ''}</div>`;
+    return mlStage([[`<svg class="ml-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="100 days">${g}</svg>${legend}`, 1, 'ml-pane-html']]);
+  },
+};
+
+/* ---------- 8. Bayes' theorem: a positive test on a whole town ---------- */
+ML_SIMS['bayes'] = {
+  title:'A positive test, counted on 1,000 people', engine:'maths',
+  controls:[
+    {k:'prev', type:'range', label:'People who have the illness (%)', min:.5, max:30, step:.5, def:2, fmt:x=> x + '%'},
+    {k:'sens', type:'range', label:'Test catches the illness (%)', min:50, max:100, step:1, def:95, fmt:x=> x + '%'},
+    {k:'fp', type:'range', label:'Healthy people wrongly flagged (%)', min:0, max:20, step:.5, def:5, fmt:x=> x + '%'},
+  ],
+  run(p){
+    const B = ML.bayesCounts(1000, p.prev/100, p.sens/100, p.fp/100), steps = [];
+    steps.push({note:'A town of 1,000 people. A test for an illness comes back <b>positive</b> for you. How worried should you be?', why:'Most people guess "the test is 95% accurate, so 95%". Counting shows why that is wrong.', view:{B, stage:0}, metrics:[['People', '1,000']]});
+    steps.push({note:`${p.prev}% have the illness: ${B.ill} people.`, view:{B, stage:1}, calc:[`1,000 × ${p.prev}% = ${B.ill}`], metrics:[['Ill', B.ill], ['Healthy', B.well]]});
+    steps.push({note:`Test everyone. It catches ${p.sens}% of the ill (${B.tp} people), but it also wrongly flags ${p.fp}% of the healthy: <b>${B.fp}</b> people.`, why:'There are far more healthy people, so even a small false-alarm rate makes a big crowd.',
+      view:{B, stage:2}, calc:[`true positives: ${B.ill} × ${p.sens}% = ${B.tp}`, `false positives: ${B.well} × ${p.fp}% = ${B.fp}`], metrics:[['Ill and flagged', B.tp, 'ok'], ['Healthy but flagged', B.fp, 'bad']]});
+    steps.push({note:`You are one of the ${B.pos} flagged people. Of them only ${B.tp} are ill. So the chance you are ill is ${B.tp}/${B.pos} = <b>${mlPctS(B.posterior)}</b>.`,
+      why: B.posterior < .5 ? 'When an illness is rare, most positives are false alarms. A second, independent test is the usual fix.' : 'With a common illness or a very clean test, a positive is strong evidence.',
+      view:{B, stage:3}, calc:[`P(ill | positive) = ${B.tp} ÷ (${B.tp} + ${B.fp}) = ${mlNum(B.posterior, 3)}`], metrics:[['Flagged', B.pos], ['Really ill', B.tp], ['P(ill | positive)', mlPctS(B.posterior), B.posterior < .5 ? 'warn' : 'ok']]});
+    steps.push({note:`Bayes' theorem is the same count written as a formula: P(ill | +) = P(+ | ill) × P(ill) ÷ P(+). It gives ${mlPctS(B.formula)}${Math.abs(B.formula - B.posterior) > .0005 ? ' (counting whole people rounds it slightly)' : ''}.`,
+      why:'A spam filter does this for every word in an email: how likely is spam, given that this word appeared?',
+      view:{B, stage:3, formula:true}, calc:[`= ${p.sens/100} × ${p.prev/100} ÷ (${p.sens/100} × ${p.prev/100} + ${p.fp/100} × ${mlNum(1 - p.prev/100, 3)})`, `= ${mlNum(B.formula, 4)}`], metrics:[['Bayes formula', mlPctS(B.formula)], ['Counted', mlPctS(B.posterior)]],
+      deep:'P(ill) is called the prior (what you believed before the test), P(+ | ill) the likelihood, and P(ill | +) the posterior. Naive Bayes classifiers in the Algorithms track are built on this one formula.'});
+    return {steps};
+  },
+  draw(v){
+    const {B, stage} = v, W = 640, H = 330, cols = 40, s = 7.4;
+    let g = '', iPos = 0, iNeg = 0;
+    for(let i = 0; i < B.pop; i++){
+      const ill = i < B.ill, pos = ill ? i < B.tp : i - B.ill < B.fp;
+      let x, y, sz = s;
+      if(stage < 3){ x = 12 + (i % cols)*(s + 1.4); y = 14 + Math.floor(i/cols)*(s + 1.4); }
+      else if(pos){ const j = iPos++, cols = B.pos > 150 ? 16 : 10, big = B.pos > 150 ? 9 : 15; x = 410 + (j % cols)*(big + 3); y = 14 + Math.floor(j/cols)*(big + 3); sz = big; }
+      else { const j = iNeg++; x = 12 + (j % cols)*(s + .6); y = 14 + Math.floor(j/cols)*(s + .6); }
+      const cls = 'ml-person' + (stage >= 1 && ill ? ' ill' : '') + (stage >= 2 && pos ? ' pos' : '') + (stage >= 3 && !pos ? ' gone' : '');
+      g += `<rect data-k="h${i}" class="${cls}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${sz}" height="${sz}" rx="${sz > 10 ? 3 : 2}"/>`;
+    }
+    if(stage >= 3) g += `<text class="ml-lab" x="410" y="${H - 8}" text-anchor="start">flagged: ${B.pos} people</text>`;
+    const legend = `<div class="ml-legend"><span><i class="ml-sw ill"></i>ill</span><span><i class="ml-sw well"></i>healthy</span>${stage >= 2 ? '<span><i class="ml-sw pos"></i>test says positive</span>' : ''}</div>`;
+    return mlStage([[`<svg class="ml-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="1,000 people">${g}</svg>${legend}`, 1, 'ml-pane-html']]) + (v.formula ? `<p class="ml-big tnum">P(ill | +) = ${mlPctS(B.formula)}</p>` : '');
+  },
+};
+
+/* ---------- 9. Mean, median and variance: delivery times ---------- */
+const ML_DELIVERY = [22, 25, 27, 28, 30, 31, 33, 35, 38];  /* minutes: nine invented deliveries */
+ML_SIMS['mean-median-variance'] = {
+  title:'Nine deliveries and one late one', engine:'maths',
+  controls:[{k:'late', type:'seg', label:'A tenth delivery', opts:[['0', 'None'], ['40', '40 min'], ['75', '75 min'], ['140', '140 min']], def:'75'}],
+  run(p){
+    const late = +p.late, xs = late ? [...ML_DELIVERY.slice(0, 4), late, ...ML_DELIVERY.slice(4)] : ML_DELIVERY.slice(), steps = [];
+    const m = ML.mean(xs), md = ML.median(xs), vr = ML.variance(xs), base = ML.mean(ML_DELIVERY), bmd = ML.median(ML_DELIVERY);
+    const sorted = [...xs].sort((a, b)=> a - b), n = xs.length;
+    steps.push({note:`${n} deliveries, in the order they happened (minutes): ${xs.join(', ')}.`, view:{xs, stage:0}, calc:[`n = ${n}`]});
+    steps.push({note:`The <b>mean</b> (the average) adds them up and divides: ${ML.sum(xs)} ÷ ${n} = <b>${mlNum(m, 1)}</b> minutes. It is the point where the dots would balance on a see-saw.`,
+      why: late ? `Without the ${late}-minute delivery the mean was ${mlNum(base, 1)}. One value dragged it.` : 'The mean uses every value, so every value pulls on it.',
+      view:{xs, stage:1, m}, calc:[`mean = (${xs.join(' + ')}) ÷ ${n} = ${mlNum(m, 2)}`], metrics:[['Mean', mlNum(m, 1) + ' min']]});
+    steps.push({note:`The <b>median</b> lines them up in order and takes the middle${n % 2 ? '' : ' (the average of the two middle values)'}: <b>${mlNum(md, 1)}</b> minutes.`,
+      why: late ? `It was ${mlNum(bmd, 1)} without the late delivery. The median barely moves, because the late one only counts as "one more on the right".` : 'Half the deliveries were quicker than the median and half slower.',
+      view:{xs, stage:2, m, md, sorted:true}, calc:[`sorted: ${sorted.join(', ')}`, `middle → ${mlNum(md, 1)}`], metrics:[['Mean', mlNum(m, 1) + ' min'], ['Median', mlNum(md, 1) + ' min']]});
+    steps.push({note:'How spread out are they? Measure how far each delivery is from the mean.', view:{xs, stage:3, m, md, sorted:true}, calc: sorted.slice(0, 4).map(x=> `${x} − ${mlNum(m, 1)} = ${mlNum(x - m, 1)}`).concat(['…'])});
+    steps.push({note:`Square each distance (so minus signs don't cancel) and average the squares: the <b>variance</b> is ${mlNum(vr, 1)} minutes².`,
+      why: late >= 75 ? 'Squaring makes far-away values count much more: the late delivery\'s square is bigger than all the others together.' : 'Big distances count more than small ones because they are squared.',
+      view:{xs, stage:4, m, md, sorted:true}, calc:[`variance = average of (x − mean)² = ${mlNum(vr, 2)}`, `biggest square: ${mlNum(Math.max(...xs.map(x=> (x - m)**2)), 1)}`], metrics:[['Mean', mlNum(m, 1)], ['Median', mlNum(md, 1)], ['Variance', mlNum(vr, 1)]],
+      deep:'The units of variance are "minutes squared", which is hard to picture. The next lesson takes the square root to get back to minutes: the standard deviation.'});
+    return {steps};
+  },
+  draw(v){
+    const lo = 15, hi = Math.max(45, ...v.xs) + 5, P = mlPlot({W:640, H:330, x:[lo, hi], y:[0, 10], pad:[20, 20, 36, 20]});
+    let g = `<g class="ml-axes"><line class="ml-grid zero" x1="${P.l}" x2="${P.r}" y1="${P.Y(2)}" y2="${P.Y(2)}"/>`;
+    for(let t = Math.ceil(lo/10)*10; t <= hi; t += hi > 100 ? 20 : 10) g += `<text class="ml-tick" x="${P.X(t)}" y="${P.Y(2) + 18}" text-anchor="middle">${t}</text>`;
+    g += `<text class="ml-axl" x="${P.r}" y="${P.Y(2) + 34}" text-anchor="end">minutes</text></g>`;
+    const order = v.sorted ? [...v.xs.keys()].sort((a, b)=> v.xs[a] - v.xs[b]) : [...v.xs.keys()];
+    const rank = {}; order.forEach((ix, r)=> rank[ix] = r);
+    v.xs.forEach((x, i)=>{
+      const cy = v.sorted ? 2.6 + (rank[i] % 2)*.0 : 2.6;
+      const isLate = !ML_DELIVERY.includes(x) || (v.xs.length > 9 && i===4);
+      if(v.stage >= 4){ const real = Math.abs(P.X(x) - P.X(v.m)), side = Math.min(real, 230), x0 = x < v.m ? P.X(v.m) - side : P.X(v.m);
+        g += `<rect data-k="sq${i}" class="ml-sq${isLate ? ' late' : ''}" x="${x0.toFixed(1)}" y="${(P.Y(cy) - side).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`;
+        if(real > 230) g += `<text class="ml-lab b" x="${(x0 + side/2).toFixed(1)}" y="${(P.Y(cy) - side + 22).toFixed(1)}" text-anchor="middle">${mlNum((x - v.m)**2, 0)} min²: too big to draw</text>`; }
+      if(v.stage >= 3) g += P.line('dv' + i, x, cy + .25*(rank[i] % 3), v.m, cy + .25*(rank[i] % 3), 'ml-res');
+      g += P.dot('x' + i, x, cy, 'ml-pt' + (isLate ? ' b' : ''), 7);
+      if(v.stage===0 || (v.sorted && v.stage===2)) g += `<text data-k="xl${i}" class="ml-tick" x="${P.X(x).toFixed(1)}" y="${(P.Y(cy) - 12 - (v.sorted ? (rank[i] % 2)*12 : (i % 2)*12)).toFixed(1)}" text-anchor="middle">${x}</text>`;
+    });
+    if(v.stage >= 1){ g += `<path data-k="fulcrum" class="ml-fulcrum" d="M${P.X(v.m).toFixed(1)} ${P.Y(2)}l-9 14h18z"/>` + P.text('ml', v.m, 8.4, `mean ${mlNum(v.m, 1)}`, 'ml-lab a'); g += P.line('mline', v.m, 2, v.m, 8, 'ml-mark a'); }
+    if(v.stage >= 2){ g += P.line('mdline', v.md, 2, v.md, 7.2, 'ml-mark b') + P.text('mdl', v.md, 7.5, `median ${mlNum(v.md, 1)}`, 'ml-lab b'); }
+    return mlStage([[P.svg(g, 'Delivery times'), 1]]);
+  },
+};
+
+/* ---------- 10. Standard deviation: the typical distance from the mean ---------- */
+ML_SIMS['standard-deviation'] = {
+  title:'Two cafés, same average, different spread', engine:'stats',
+  controls:[
+    {k:'sb', type:'range', label:'Spread of café B (minutes)', min:.5, max:3.5, step:.5, def:2.5},
+    {k:'n', type:'seg', label:'Orders each', opts:[['12', '12'], ['40', '40']], def:'12'},
+    {k:'seed', type:'range', label:'Seed', min:1, max:20, def:5},
+  ],
+  run(p){
+    /* waiting times cannot be negative: anything drawn below half a minute is counted as half a minute */
+    const wait = (sd, seed)=> ML.normalSample(n, 8, sd, seed).map(x=> +Math.max(.5, x).toFixed(1));
+    const n = +p.n, A = wait(.8, p.seed), Bv = wait(p.sb, p.seed + 100), steps = [];
+    const S = xs => ({m:ML.mean(xs), v:ML.variance(xs), s:ML.std(xs), s1:ML.std(xs, 1), in1:xs.filter(x=> Math.abs(x - ML.mean(xs)) <= ML.std(xs)).length});
+    const a = S(A), b = S(Bv);
+    steps.push({note:`Two cafés, ${n} coffee orders each, waiting times in minutes. Café A averages ${mlNum(a.m, 1)} min, café B ${mlNum(b.m, 1)} min. ${Math.abs(a.m - b.m) < .75 ? 'Nearly the same average.' : 'Close averages.'} ${b.s > a.s*1.5 ? 'Yet B feels much less predictable.' : b.s < a.s/1.5 ? 'Yet B feels even steadier than A.' : 'Do their waits feel different?'}`, view:{A, Bv, a, b, stage:0}, metrics:[['Mean A', mlNum(a.m, 1)], ['Mean B', mlNum(b.m, 1)]]});
+    steps.push({note:`Variance (last lesson) measures that: average squared distance from the mean. A: ${mlNum(a.v, 2)} min², B: ${mlNum(b.v, 2)} min².`, view:{A, Bv, a, b, stage:1}, calc:[`var A = ${mlNum(a.v, 3)}`, `var B = ${mlNum(b.v, 3)}`]});
+    steps.push({note:`Take the square root to get back to minutes: the <b>standard deviation</b>. A: <b>${mlNum(a.s, 2)}</b> min, B: <b>${mlNum(b.s, 2)}</b> min. Read it as "a typical order is about this far from the average".`,
+      why:'Standard deviation has the same units as the data, so you can draw it on the same ruler.', view:{A, Bv, a, b, stage:2}, calc:[`σ A = √${mlNum(a.v, 3)} = ${mlNum(a.s, 3)}`, `σ B = √${mlNum(b.v, 3)} = ${mlNum(b.s, 3)}`], metrics:[['σ A', mlNum(a.s, 2) + ' min'], ['σ B', mlNum(b.s, 2) + ' min']]});
+    steps.push({note:`Shade one standard deviation either side of each mean. ${a.in1} of A's ${n} orders fall inside, and ${b.in1} of B's.`, why:'For bell-shaped data about two thirds land within one standard deviation. The next lesson shows why.',
+      view:{A, Bv, a, b, stage:3}, calc:[`A within ±1σ: ${a.in1}/${n} = ${mlPctS(a.in1/n, 0)}`, `B within ±1σ: ${b.in1}/${n} = ${mlPctS(b.in1/n, 0)}`], metrics:[['A within 1σ', mlPctS(a.in1/n, 0)], ['B within 1σ', mlPctS(b.in1/n, 0)]]});
+    steps.push({note:`One detail: these ${n} orders are a <b>sample</b>, not every order ever. Dividing by n − 1 instead of n corrects for that: B's sample standard deviation is ${mlNum(b.s1, 2)} instead of ${mlNum(b.s, 2)}.`,
+      why:'A sample\'s own mean sits closer to its points than the true mean does, so dividing by n slightly underestimates the spread.', view:{A, Bv, a, b, stage:3},
+      calc:[`B: √(Σ(x − mean)² ÷ ${n}) = ${mlNum(b.s, 3)}`, `B: √(Σ(x − mean)² ÷ ${n - 1}) = ${mlNum(b.s1, 3)}`], metrics:[['σ B (÷ n)', mlNum(b.s, 3)], ['s B (÷ n − 1)', mlNum(b.s1, 3)]],
+      deep:'NumPy\'s <code>np.std(x)</code> divides by n; pandas\' <code>Series.std()</code> divides by n − 1. The same data gives two different answers, and both are documented.'});
+    return {steps};
+  },
+  draw(v){
+    const all = [...v.A, ...v.Bv], lo = Math.min(0, ...all) - 1, hi = Math.max(12, ...all) + 1, P = mlPlot({W:640, H:320, x:[lo, hi], y:[0, 4], pad:[14, 20, 34, 64]});
+    let g = P.axes({nx:8, ny:1, xl:'minutes', noy:true});
+    [['A', v.A, v.a, 2.9, 'a'], ['B', v.Bv, v.b, 1.1, 'b']].forEach(([nm, xs, s, y, c])=>{
+      if(v.stage >= 3) g += `<rect data-k="band${nm}" class="ml-band ${c}" x="${P.X(s.m - s.s).toFixed(1)}" y="${P.Y(y + .6).toFixed(1)}" width="${(P.X(s.m + s.s) - P.X(s.m - s.s)).toFixed(1)}" height="${(P.Y(y - .6) - P.Y(y + .6)).toFixed(1)}"/>`;
+      g += `<text class="ml-lab ${c}" x="${P.l - 10}" y="${P.Y(y) + 4}" text-anchor="end">café ${nm}</text>`;
+      xs.forEach((x, i)=>{ g += P.dot(nm + i, x, y + ((i*7) % 5 - 2)*.09, 'ml-pt ' + c, 5); if(v.stage >= 1 && v.stage < 3) g += P.line(nm + 'd' + i, x, y + ((i*7) % 5 - 2)*.09, s.m, y + ((i*7) % 5 - 2)*.09, 'ml-res'); });
+      g += P.line(nm + 'm', s.m, y - .7, s.m, y + .7, 'ml-mark ' + c);
+      if(v.stage >= 2){ g += P.line(nm + 'sL', s.m - s.s, y + .75, s.m + s.s, y + .75, 'ml-span ' + c) + P.text(nm + 'st', s.m, y + .88, `σ = ${mlNum(s.s, 2)}`, 'ml-lab ' + c); }
+    });
+    return mlStage([[P.svg(g, 'Two spreads'), 1]]);
+  },
+};
+
+/* ---------- 11. The normal distribution: a histogram that grows into a bell ---------- */
+ML_SIMS['normal-distribution'] = {
+  title:'Heights pile up into a bell', engine:'stats',
+  controls:[
+    {k:'mu', type:'range', label:'Average height (cm)', min:150, max:185, step:1, def:170},
+    {k:'sd', type:'range', label:'Standard deviation (cm)', min:3, max:12, step:1, def:7},
+    {k:'n', type:'select', label:'People', opts:[['500', '500'], ['2000', '2,000'], ['10000', '10,000']], def:'2000'},
+    {k:'seed', type:'range', label:'Seed', min:1, max:20, def:1},
+  ],
+  run(p){
+    const n = +p.n, xs = ML.normalSample(n, p.mu, p.sd, p.seed), lo = p.mu - 4*p.sd, hi = p.mu + 4*p.sd, bins = 32, w = (hi - lo)/bins, steps = [];
+    const marks = [10, 50, 200, 1000, n].filter((m, i, a)=> m <= n && a.indexOf(m)===i);
+    marks.forEach((m, i)=>{ const part = xs.slice(0, m), h = ML.histogram(part, lo, hi, bins), mm = ML.mean(part), ss = ML.std(part);
+      steps.push({note: i===0 ? `Measure people one by one and drop each height into a bin ${mlNum(w, 1)} cm wide. After ${m} people the pile is lumpy.` : m===n ? `All ${nqFmtSafe(n)} people. The pile has taken the famous <b>bell shape</b>, centred on the average.` : `${nqFmtSafe(m)} people. A shape is appearing: most heights sit near the middle, few at the edges.`,
+        why: i===0 ? 'Many small, independent causes added together (genes, food, sleep…) tend to make this bell shape.' : m===n ? 'That bell is the normal distribution. Two numbers describe it fully: its mean and its standard deviation.' : '',
+        view:{h, m, lo, hi, w, mu:p.mu, sd:p.sd, stage:m===n ? 1 : 0}, calc:[`mean so far = ${mlNum(mm, 2)} cm`, `standard deviation so far = ${mlNum(ss, 2)} cm`], metrics:[['People', nqFmtSafe(m)], ['Mean', mlNum(mm, 1) + ' cm'], ['Std dev', mlNum(ss, 1) + ' cm']]}); });
+    const within = k => xs.filter(x=> Math.abs(x - p.mu) <= k*p.sd).length/n;
+    [1, 2, 3].forEach(k=>{ const share = within(k), exact = ML.normCdf(k) - ML.normCdf(-k);
+      steps.push({note:`Within ${k} standard deviation${k > 1 ? 's' : ''} of the average (${p.mu - k*p.sd} to ${p.mu + k*p.sd} cm): <b>${mlPctS(share)}</b> of these people. The perfect bell says ${mlPctS(exact)}.`,
+        why: k===1 ? 'About 68% within one, 95% within two, 99.7% within three: the 68-95-99.7 rule.' : k===3 ? 'So a value more than three standard deviations away is rare. Anomaly detectors use exactly this test.' : '',
+        view:{h:ML.histogram(xs, lo, hi, bins), m:n, lo, hi, w, mu:p.mu, sd:p.sd, stage:1, band:k}, calc:[`counted: ${nqFmtSafe(Math.round(share*n))} ÷ ${nqFmtSafe(n)} = ${mlNum(share, 4)}`, `normal curve: ${mlNum(exact, 4)}`], metrics:[[`Within ${k}σ (counted)`, mlPctS(share)], [`Within ${k}σ (bell)`, mlPctS(exact)]]}); });
+    return {steps};
+  },
+  draw(v){
+    const ymax = Math.max(...v.h, 1, v.m*v.w*ML.normPdf(v.mu, v.mu, v.sd))*1.1, P = mlPlot({W:640, H:340, x:[v.lo, v.hi], y:[0, ymax], pad:[16, 16, 36, 50]});
+    let g = P.axes({nx:8, ny:4, xl:'height (cm)', yl:'people'});
+    if(v.band) g += `<rect data-k="band" class="ml-band a" x="${P.X(v.mu - v.band*v.sd).toFixed(1)}" y="${P.t}" width="${(P.X(v.mu + v.band*v.sd) - P.X(v.mu - v.band*v.sd)).toFixed(1)}" height="${P.b - P.t}"/>`;
+    v.h.forEach((c, i)=>{ const x0 = v.lo + i*v.w, mid = x0 + v.w/2, inBand = v.band && Math.abs(mid - v.mu) <= v.band*v.sd;
+      g += `<rect data-k="b${i}" class="ml-bar${inBand ? ' on' : ''}" x="${(P.X(x0) + 1).toFixed(1)}" y="${P.Y(c).toFixed(1)}" width="${(P.X(x0 + v.w) - P.X(x0) - 2).toFixed(1)}" height="${(P.b - P.Y(c)).toFixed(1)}"/>`; });
+    if(v.stage >= 1) g += P.curve(x=> v.m*v.w*ML.normPdf(x, v.mu, v.sd), 'bell', 'ml-curve a', 120);
+    return mlStage([[P.svg(g, 'Histogram of heights'), 1]]);
+  },
+};
+
+/* ---------- 12. Derivatives: the slope at one point ---------- */
+ML_SIMS['derivatives'] = {
+  title:'Zoom in until the curve is straight', engine:'maths',
+  controls:[
+    {k:'fn', type:'seg', label:'Curve', opts:Object.entries(ML.FUNCS).map(([k, F])=> [k, F.name]), def:'square'},
+    {k:'x', type:'range', label:'Point x', min:-2, max:2, step:.25, def:1},
+  ],
+  run(p){
+    const F = ML.FUNCS[p.fn], x = p.x, d = F.d(x), steps = [];
+    steps.push({note:`The curve y = ${F.tex}. At x = ${x} it is at height ${mlNum(F.f(x), 3)}. How steep is it right there?`, why:'A straight line has one slope everywhere. A curve has a different steepness at every point.', view:{x, h:null, fn:p.fn}, metrics:[['x', x], ['y', mlNum(F.f(x), 3)]]});
+    [2, 1, .5, .1, .01].forEach((h, i)=>{ const s = ML.secant(F.f, x, h);
+      steps.push({note:`Draw a straight line to a second point ${h} further along. Its slope is rise ÷ run = ${mlNum(F.f(x + h) - F.f(x), 4)} ÷ ${h} = <b>${mlNum(s, 4)}</b>.`,
+        why: i===0 ? 'Two points far apart give only the average steepness between them.' : i===4 ? 'As the gap shrinks, the slope stops changing: it settles on one number.' : '',
+        view:{x, h, fn:p.fn}, calc:[`slope = (f(${mlNum(x + h, 3)}) − f(${x})) ÷ ${h}`, `= (${mlNum(F.f(x + h), 4)} − ${mlNum(F.f(x), 4)}) ÷ ${h} = ${mlNum(s, 4)}`], metrics:[['Gap h', h], ['Slope of the line', mlNum(s, 4)], ['Exact slope', mlNum(d, 4)], ['Difference', mlNum(Math.abs(s - d), 4)]]}); });
+    steps.push({note:`That number is the <b>derivative</b>: the slope at exactly x = ${x}. For y = ${F.tex} the rule is ${F.dtex}, which gives <b>${mlNum(d, 4)}</b> here.`,
+      why: Math.abs(d) < 1e-9 ? 'A slope of 0 means flat: a top or a bottom. Training a model is a hunt for the flat bottom of a curve.' : d > 0 ? 'Positive: going right, the curve climbs.' : 'Negative: going right, the curve falls.',
+      view:{x, h:0, fn:p.fn}, calc:[`f'(x) = ${F.dtex}`, `f'(${x}) = ${mlNum(d, 4)}`], metrics:[['Derivative', mlNum(d, 4)]]});
+    const xs = [F.lo*.8, F.lo*.4, 0, F.hi*.4, F.hi*.8].map(t=> +t.toFixed(2));
+    xs.forEach(t=>{ const dd = F.d(t); steps.push({note:`Slide along the curve. At x = ${t} the slope is ${mlNum(dd, 3)}: ${Math.abs(dd) < .05 ? 'flat' : dd > 0 ? 'uphill' : 'downhill'}.`, view:{x:t, h:0, fn:p.fn}, calc:[`f'(${t}) = ${mlNum(dd, 4)}`], metrics:[['x', t], ['Slope', mlNum(dd, 3), Math.abs(dd) < .05 ? 'ok' : '']]}); });
+    return {steps};
+  },
+  draw(v){
+    const F = ML.FUNCS[v.fn], ys = []; for(let i = 0; i <= 60; i++) ys.push(F.f(F.lo + (F.hi - F.lo)*i/60));
+    const P = mlPlot({W:600, H:380, x:[F.lo, F.hi], y:[Math.min(...ys) - .8, Math.max(...ys) + .8], clip:true});
+    let g = P.axes({nx:7, ny:6}) + P.curve(F.f, 'f', 'ml-curve');
+    const x = v.x, y = F.f(x);
+    if(v.h){ const x2 = x + v.h, y2 = F.f(x2), s = (y2 - y)/v.h, span = (F.hi - F.lo);
+      g += P.line('sec', x - span, y - span*s, x + span, y + span*s, 'ml-fit b') + P.dot('q', x2, y2, 'ml-pt b', 6) + P.line('run', x, y, x2, y, 'ml-res') + P.line('rise', x2, y, x2, y2, 'ml-res'); }
+    else { const s = F.d(x), span = (F.hi - F.lo); g += P.line('sec', x - span, y - span*s, x + span, y + span*s, 'ml-fit a') + P.dot('q', x, y, 'ml-pt b', 0); g += P.line('run', x, y, x, y, 'ml-res') + P.line('rise', x, y, x, y, 'ml-res'); }
+    g += P.dot('p', x, y, 'ml-pt a', 7);
+    return mlStage([[P.svg(g, 'A curve and a slope'), 1]]);
+  },
+};
+
+/* a surface drawn as a heat map seen from above: the deeper the colour, the lower the ground */
+function mlHeat(P, S, k, n=36){
+  let g = '', lo = Infinity, hi = -Infinity; const v = [];
+  for(let i = 0; i < n; i++) for(let j = 0; j < n; j++){ const x = P.x0 + (i + .5)*(P.x1 - P.x0)/n, y = P.y0 + (j + .5)*(P.y1 - P.y0)/n, z = S.f(x, y); v.push([i, j, z]); lo = Math.min(lo, z); hi = Math.max(hi, z); }
+  const cw = (P.r - P.l)/n, ch = (P.b - P.t)/n, sorted = v.map(x=> x[2]).sort((a, b)=> a - b), rank = z => { let a = 0, b = sorted.length; while(a < b){ const m = (a + b) >> 1; if(sorted[m] < z) a = m + 1; else b = m; } return a/sorted.length; };
+  /* colour by rank, not by raw height, so a steep corner does not wash out the valley floor */
+  v.forEach(([i, j, z])=>{ const t = rank(z); g += `<rect class="ml-heat" x="${(P.l + i*cw).toFixed(1)}" y="${(P.b - (j + 1)*ch).toFixed(1)}" width="${(cw + .4).toFixed(1)}" height="${(ch + .4).toFixed(1)}" style="opacity:${(.04 + .5*(1 - t)**1.6).toFixed(3)}"/>`; });
+  return `<g data-k="${k}" class="ml-heatmap">${g}</g>`;
+}
+
+/* ---------- 13. Partial derivatives: slice the surface one way, then the other ---------- */
+ML_SIMS['partial-derivatives'] = {
+  title:'One slope per direction', engine:'maths',
+  controls:[
+    {k:'x', type:'range', label:'Point x', min:-1.5, max:2.5, step:.5, def:2},
+    {k:'y', type:'range', label:'Point y', min:-1.5, max:1.5, step:.5, def:1},
+  ],
+  run(p){
+    const S = ML.BOWL, x = p.x, y = p.y, fx = S.dx(x, y), fy = S.dy(x, y), h = 1e-4, nx = (S.f(x + h, y) - S.f(x - h, y))/(2*h), ny = (S.f(x, y + h) - S.f(x, y - h))/(2*h), steps = [];
+    steps.push({note:`A surface with two inputs: f(x, y) = ${S.tex}. Seen from above, darker means lower. We stand at (${mlNum(x)}, ${mlNum(y)}), height ${mlNum(S.f(x, y), 3)}.`, why:'A model\'s error depends on many numbers at once, so its "curve" is really a surface like this one, in many directions.', view:{x, y, cut:null}, metrics:[['Height', mlNum(S.f(x, y), 3)]]});
+    steps.push({note:`Freeze y at ${mlNum(y)} and walk only in the x direction. The surface becomes an ordinary curve, f(x, ${mlNum(y)}).`, view:{x, y, cut:'x'}, calc:[`f(x, ${y}) = x² + ${mlNum(2*y*y)} + ${y}x − 2x`]});
+    steps.push({note:`Its slope at x = ${mlNum(x)} is the <b>partial derivative</b> ∂f/∂x = ${S.dxtex} = <b>${mlNum(fx, 3)}</b>.`, why:'"Partial" because only one input moves; the others are held still.',
+      view:{x, y, cut:'x', tan:true}, calc:[`∂f/∂x = ${S.dxtex} = 2×${x} + ${y} − 2 = ${mlNum(fx, 4)}`, `check, tiny step: ${mlNum(nx, 4)}`], metrics:[['∂f/∂x', mlNum(fx, 3)]]});
+    steps.push({note:`Now freeze x at ${mlNum(x)} and walk in the y direction: another curve, f(${mlNum(x)}, y).`, view:{x, y, cut:'y'}, calc:[`f(${x}, y) = ${mlNum(x*x - 2*x)} + 2y² + ${x}y`]});
+    steps.push({note:`Its slope is ∂f/∂y = ${S.dytex} = <b>${mlNum(fy, 3)}</b>.`, why:'One partial derivative per input. A model with a million weights has a million of them, and backpropagation computes them all in one pass.',
+      view:{x, y, cut:'y', tan:true}, calc:[`∂f/∂y = ${S.dytex} = 4×${y} + ${x} = ${mlNum(fy, 4)}`, `check, tiny step: ${mlNum(ny, 4)}`], metrics:[['∂f/∂x', mlNum(fx, 3)], ['∂f/∂y', mlNum(fy, 3)]],
+      deep:'"Check, tiny step" nudges x (or y) by 0.0001 each way and measures the change. It matches the rule, which is how libraries test their derivative code (a "gradient check").'});
+    return {steps};
+  },
+  draw(v){
+    const S = ML.BOWL, P = mlPlot({W:400, H:380, x:[-2.5, 3], y:[-2, 2], clip:true});
+    let g = mlHeat(P, S, 'heat') + P.axes({nx:5, ny:4, xl:'x', yl:'y'});
+    if(v.cut==='x') g += P.line('cut', -2.5, v.y, 3, v.y, 'ml-cut');
+    else if(v.cut==='y') g += P.line('cut', v.x, -2, v.x, 2, 'ml-cut');
+    else g += P.line('cut', v.x, v.y, v.x, v.y, 'ml-cut');
+    g += P.dot('p', v.x, v.y, 'ml-pt a', 7);
+    let side = '';
+    if(v.cut){ const along = v.cut==='x', fn = t => along ? S.f(t, v.y) : S.f(v.x, t), lo = along ? -2.5 : -2, hi = along ? 3 : 2, at = along ? v.x : v.y;
+      const ys = []; for(let i = 0; i <= 40; i++) ys.push(fn(lo + (hi - lo)*i/40));
+      const Q = mlPlot({W:360, H:380, x:[lo, hi], y:[Math.min(...ys) - 1, Math.max(...ys) + 1], clip:true});
+      let q = Q.axes({nx:5, ny:5, xl:along ? 'x' : 'y', yl:'f'}) + Q.curve(fn, 'slice', 'ml-curve');
+      const s = along ? S.dx(v.x, v.y) : S.dy(v.x, v.y), y0 = fn(at), span = hi - lo;
+      if(v.tan) q += Q.line('tan', at - span, y0 - span*s, at + span, y0 + span*s, 'ml-fit a');
+      q += Q.dot('sp', at, y0, 'ml-pt a', 7);
+      side = Q.svg(q, along ? 'Slice along x' : 'Slice along y');
+    }
+    return mlStage([[P.svg(g, 'Surface from above'), 1], [side || '<p class="ml-hint">Pick a direction to slice.</p>', 1]]);
+  },
+};
+
+/* ---------- 14. Gradients: the arrow that points uphill ---------- */
+ML_SIMS['gradients'] = {
+  title:'The arrow that points uphill', engine:'maths',
+  controls:[
+    {k:'surf', type:'seg', label:'Surface', opts:[['bowl', 'A bowl'], ['hill', 'Hills and valleys']], def:'bowl'},
+    {k:'x', type:'range', label:'Point x', min:-2, max:2.5, step:.5, def:-1.5},
+    {k:'y', type:'range', label:'Point y', min:-1.5, max:1.5, step:.5, def:1.5},
+  ],
+  run(p){
+    const S = p.surf==='bowl' ? ML.BOWL : ML.HILL, x = p.x, y = p.y, gx = S.dx(x, y), gy = S.dy(x, y), L = Math.hypot(gx, gy), steps = [];
+    steps.push({note:`Standing at (${mlNum(x)}, ${mlNum(y)}) on f = ${S.tex}. Which way is steepest?`, view:{surf:p.surf, x, y, stage:0}, metrics:[['Height here', mlNum(S.f(x, y), 3)]]});
+    steps.push({note:`Put the two partial derivatives side by side: [∂f/∂x, ∂f/∂y] = [${mlNum(gx, 2)}, ${mlNum(gy, 2)}]. That vector is the <b>gradient</b>, and as an arrow it points straight uphill.`,
+      why:'No other direction climbs faster. Its length says how steep the climb is.', view:{surf:p.surf, x, y, stage:1}, calc:[`∂f/∂x = ${S.dxtex} = ${mlNum(gx, 3)}`, `∂f/∂y = ${S.dytex} = ${mlNum(gy, 3)}`, `steepness = √(${mlNum(gx, 2)}² + ${mlNum(gy, 2)}²) = ${mlNum(L, 3)}`], metrics:[['Gradient', `[${mlNum(gx, 2)}, ${mlNum(gy, 2)}]`], ['Steepness', mlNum(L, 3)]]});
+    steps.push({note:'Every point has its own gradient. Here are the arrows across the whole map: long where it is steep, tiny near the flat bottom.', view:{surf:p.surf, x, y, stage:2}, calc:['arrows drawn at a 7 × 7 grid, each scaled by the same factor']});
+    steps.push({note:`To go <b>down</b>, walk the opposite way: −gradient = [${mlNum(-gx, 2)}, ${mlNum(-gy, 2)}].`, why:'Downhill is what training wants: the height is the model\'s error, and lower is better.', view:{surf:p.surf, x, y, stage:3}, calc:[`−∇f = [${mlNum(-gx, 3)}, ${mlNum(-gy, 3)}]`]});
+    const path = ML.descend2(S, x, y, .1, 12);
+    [1, 3, 6, 12].forEach(k=>{ const q = path[Math.min(k, path.length - 1)];
+      steps.push({note:`Take small steps against the gradient, measuring a fresh gradient each time. After ${k} step${k > 1 ? 's' : ''} you are at (${mlNum(q[0], 2)}, ${mlNum(q[1], 2)}), height ${mlNum(q[2], 3)}.`,
+        why: k===12 ? (p.surf==='hill' ? 'On a hilly surface you reach the bottom of the nearest valley, which may not be the lowest one. Start somewhere else and see.' : 'The steps shrink by themselves near the bottom, because the slope gets gentler. This is gradient descent, the next lessons.') : '',
+        view:{surf:p.surf, x, y, stage:4, path:path.slice(0, k + 1)}, calc:[`step: (x, y) ← (x, y) − 0.1 × gradient`, `height ${mlNum(path[0][2], 3)} → ${mlNum(q[2], 3)}`], metrics:[['Steps', k], ['Height', mlNum(q[2], 3)], ['Gradient length', mlNum(Math.hypot(S.dx(q[0], q[1]), S.dy(q[0], q[1])), 3)]]}); });
+    return {steps};
+  },
+  draw(v){
+    const S = v.surf==='bowl' ? ML.BOWL : ML.HILL, P = mlPlot({W:560, H:420, x:[-2.5, 3], y:[-2, 2], clip:true});
+    let g = mlHeat(P, S, 'heat') + P.axes({nx:5, ny:4, xl:'x', yl:'y'});
+    /* the field: every arrow points along its gradient; its length grows with steepness (scaled to the steepest arrow shown) */
+    if(v.stage >= 2){ const pts = []; for(let i = 0; i < 7; i++) for(let j = 0; j < 7; j++){ const x = -2.15 + i*.82, y = -1.7 + j*.57; pts.push([i, j, x, y, S.dx(x, y), S.dy(x, y)]); }
+      const top = Math.max(...pts.map(q=> Math.hypot(q[4], q[5])));
+      pts.forEach(([i, j, x, y, gx, gy])=>{ const L = Math.hypot(gx, gy) || 1, len = .08 + .3*L/top; g += P.arrow('f' + i + j, x, y, x + gx/L*len, y + gy/L*len, 'field'); }); }
+    const gx = S.dx(v.x, v.y), gy = S.dy(v.x, v.y), L = Math.hypot(gx, gy) || 1, k = .9/Math.max(1, L)*Math.min(L, 1.6);
+    if(v.stage >= 1 && v.stage < 4) g += P.arrow('g', v.x, v.y, v.x + gx/L*k, v.y + gy/L*k, v.stage===3 ? 'b dim' : 'b');
+    if(v.stage===3) g += P.arrow('ng', v.x, v.y, v.x - gx/L*k, v.y - gy/L*k, 'a');
+    if(v.path){ g += `<path class="ml-path" d="M${v.path.map(q=> P.X(q[0]).toFixed(1) + ' ' + P.Y(q[1]).toFixed(1)).join('L')}"/>`; v.path.forEach((q, i)=> g += `<circle class="ml-pt dim" cx="${P.X(q[0]).toFixed(1)}" cy="${P.Y(q[1]).toFixed(1)}" r="3"/>`); const q = v.path[v.path.length - 1]; g += P.dot('p', q[0], q[1], 'ml-pt a', 7); }
+    else g += P.dot('p', v.x, v.y, 'ml-pt a', 7);
+    return mlStage([[P.svg(g, 'Gradient arrows'), 1]]);
+  },
+};
+
+/* ---------- 15. Loss functions: one number for "how wrong" ---------- */
+const ML_LOSS_PTS = {xs:[1, 2, 3, 4, 5, 6, 7, 8], ys:[2.1, 2.9, 4.2, 4.8, 6.1, 7.2, 7.8, 9.1]};
+ML_SIMS['loss-functions'] = {
+  title:'Scoring a line: squares or distances', engine:'maths',
+  controls:[
+    {k:'loss', type:'seg', label:'Loss', opts:[['mse', 'Mean squared error'], ['mae', 'Mean absolute error']], def:'mse'},
+    {k:'out', type:'seg', label:'Outlier', opts:[['0', 'None'], ['1', 'One wild point']], def:'0'},
+    {k:'w', type:'range', label:'Your line: slope', min:0, max:2, step:.1, def:.5},
+    {k:'b', type:'range', label:'Your line: start height', min:-2, max:5, step:.5, def:3},
+  ],
+  run(p){
+    const xs = ML_LOSS_PTS.xs.slice(), ys = ML_LOSS_PTS.ys.slice(); if(p.out==='1') ys[6] = 18;
+    const L = p.loss==='mse' ? ML.mse : ML.mae, nm = p.loss==='mse' ? 'mean squared error' : 'mean absolute error', steps = [];
+    const pred = ML.predictLine(p.w, p.b, xs), res = ys.map((y, i)=> y - pred[i]), loss = L(ys, pred);
+    steps.push({note:`Eight measurements and your guess at a line through them: ${mlLineTxt(p.w, p.b)}. How wrong is it, as one number?`, why:'Training needs a single score to push down. That score is the loss.', view:{xs, ys, w:p.w, b:p.b, stage:0, loss:p.loss}});
+    steps.push({note:'For each point, the miss (the <b>residual</b>) is the gap between the real value and the line.', view:{xs, ys, w:p.w, b:p.b, stage:1, loss:p.loss}, calc: res.slice(0, 4).map((r, i)=> `point ${i + 1}: ${ys[i]} − ${mlNum(pred[i], 2)} = ${mlNum(r, 2)}`).concat(['…'])});
+    steps.push({note: p.loss==='mse' ? `Mean squared error squares every miss (draw each as a square) and averages the areas: <b>${mlNum(loss, 3)}</b>.` : `Mean absolute error ignores the sign and averages the distances: <b>${mlNum(loss, 3)}</b>.`,
+      why: p.loss==='mse' ? 'A miss twice as big costs four times as much, so MSE hates big misses.' : 'Every unit of miss costs the same, so one big miss cannot dominate.',
+      view:{xs, ys, w:p.w, b:p.b, stage:2, loss:p.loss}, calc:[p.loss==='mse' ? `MSE = (${res.map(r=> mlNum(r, 1) + '²').join(' + ')}) ÷ 8` : `MAE = (${res.map(r=> '|' + mlNum(r, 1) + '|').join(' + ')}) ÷ 8`, `= ${mlNum(loss, 4)}`], metrics:[['Your line', mlLineTxt(p.w, p.b)], [nm, mlNum(loss, 3)]]});
+    /* the best line for this loss: exact least squares for MSE; for MAE a fine grid search (MAE has no simple formula) */
+    let best;
+    if(p.loss==='mse') best = ML.leastSquares(xs, ys);
+    else { best = {w:0, b:0, l:Infinity}; for(let w = 0; w <= 3.0001; w += .01) for(let b = -4; b <= 6.0001; b += .02){ const l = ML.mae(ys, ML.predictLine(w, b, xs)); if(l < best.l - 1e-12) best = {w:+w.toFixed(2), b:+b.toFixed(2), l}; } }
+    const bl = L(ys, ML.predictLine(best.w, best.b, xs));
+    steps.push({note:`The line with the lowest ${nm} is ${mlLineTxt(best.w, best.b)}, with a loss of <b>${mlNum(bl, 3)}</b>. Watch your line move there.`,
+      why: p.out==='1' ? (p.loss==='mse' ? 'With MSE the one wild point drags the whole line up towards it, because its square is huge.' : 'With MAE the line stays with the crowd and mostly ignores the wild point.') : 'Without odd points, both losses pick nearly the same line.',
+      view:{xs, ys, w:best.w, b:best.b, stage:2, loss:p.loss}, calc:[p.loss==='mse' ? 'best line = least squares (exact formula)' : 'best line = searched over slopes 0 to 3 and heights −4 to 6', `loss ${mlNum(loss, 3)} → ${mlNum(bl, 3)}`], metrics:[['Best line', mlLineTxt(best.w, best.b)], [nm, mlNum(bl, 3), 'ok']],
+      deep:'For yes/no answers the usual loss is log loss (cross-entropy): it punishes a confident wrong answer hardest. It appears in the logistic regression lesson.'});
+    return {steps};
+  },
+  draw(v){
+    const P = mlPlot({W:600, H:400, x:[0, 9], y:[-1, Math.max(...v.ys) + 2], clip:true});
+    let g = P.axes({nx:9, ny:5});
+    const pred = ML.predictLine(v.w, v.b, v.xs);
+    v.xs.forEach((x, i)=>{ const y = v.ys[i], q = pred[i];
+      if(v.stage >= 2 && v.loss==='mse'){ const side = Math.abs(P.Y(y) - P.Y(q)); g += `<rect data-k="sq${i}" class="ml-sq" x="${P.X(x).toFixed(1)}" y="${Math.min(P.Y(y), P.Y(q)).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`; }
+      if(v.stage >= 1) g += P.line('r' + i, x, y, x, q, 'ml-res' + (v.stage >= 2 && v.loss==='mae' ? ' thick' : '')); });
+    g += P.line('fit', 0, v.b, 9, v.w*9 + v.b, 'ml-fit a');
+    v.xs.forEach((x, i)=> g += P.dot('p' + i, x, v.ys[i], 'ml-pt' + (v.ys[i] > 15 ? ' b' : ''), 6));
+    return mlStage([[P.svg(g, 'Points, a line and its misses'), 1]]);
+  },
+};
+
+/* ---------- 16. Gradient descent: watch a line learn ---------- */
+const ML_GD_RATES = [['0.005', 'Tiny (0.005)'], ['0.04', 'Good (0.04)'], ['0.1', 'Bold (0.1)'], ['0.12', 'Too big (0.12)']];
+ML_SIMS['gradient-descent'] = {
+  title:'Watch a line learn', engine:'train',
+  controls:[
+    {k:'rate', type:'seg', label:'Learning rate', opts:ML_GD_RATES, def:'0.04'},
+    {k:'w0', type:'range', label:'Starting slope', min:-2, max:5, step:.5, def:-1},
+    {k:'b0', type:'range', label:'Starting height', min:-5, max:12, step:1, def:8},
+    {k:'seed', type:'range', label:'Data (seed)', min:1, max:12, def:7},
+  ],
+  run(p){
+    const D = ML.lineData(12, 3, 2, 1.2, p.seed, 0, 5), rate = +p.rate, N = 200, hist = ML.fitLine(D.xs, D.ys, p.w0, p.b0, rate, N), best = ML.leastSquares(D.xs, D.ys), bestL = ML.mse(D.ys, ML.predictLine(best.w, best.b, D.xs)), steps = [];
+    const blew = hist.some(h=> !isFinite(h.loss) || h.loss > 1e6) || hist[hist.length - 1].loss > hist[0].loss;
+    const picks = [0, 1, 2, 3, 5, 8, 12, 20, 35, 60, 100, 150, 200].filter(i=> i < hist.length);
+    if(!picks.includes(hist.length - 1)) picks.push(hist.length - 1);
+    picks.forEach((i, k)=>{ const h = hist[i], nx = hist[i + 1];
+      const upd = nx ? [`gradient: ∂loss/∂w = ${mlNum(h.gw, 3)}, ∂loss/∂b = ${mlNum(h.gb, 3)}`, `w ← ${mlNum(h.w, 3)} − ${rate} × ${mlNum(h.gw, 3)} = ${mlNum(nx.w, 3)}`, `b ← ${mlNum(h.b, 3)} − ${rate} × ${mlNum(h.gb, 3)} = ${mlNum(nx.b, 3)}`] : [];
+      let note;
+      if(k===0) note = `Twelve points and a first guess: ${mlLineTxt(h.w, h.b)}. Its mean squared error is <b>${mlNum(h.loss, 2)}</b>. The red lines are the misses.`;
+      else if(k===1) note = `Step 1. Measure the gradient of the loss, then nudge the slope and the height a little <b>against</b> it. The line tilts and the loss drops to ${mlNum(h.loss, 2)}.`;
+      else if(blew && h.loss > hist[0].loss && i!==hist.length - 1) note = `Step ${i}: the loss is ${mlNum(h.loss, 2)} and growing. Each step jumps right over the bottom and lands higher up the other side.`;
+      else if(i===hist.length - 1) note = blew ? `Step ${i}: the line has flown off. The learning rate is too big, so training <b>diverged</b>.` : `Step ${i}: ${mlLineTxt(h.w, h.b)}, loss ${mlNum(h.loss, 3)}. The exact best line has loss ${mlNum(bestL, 3)}${h.loss - bestL < .01 ? ': descent found it.' : ', so a few more steps would still help.'}`;
+      else note = `Step ${i}: ${mlLineTxt(h.w, h.b)}, loss ${mlNum(h.loss, 3)}.`;
+      const why = k===0 ? 'The loss depends on two numbers, w and b. The right-hand map shows that loss for every possible pair: the bottom of the bowl is the best line.'
+        : k===1 ? 'The gradient points uphill on the loss bowl, so stepping against it goes downhill. The learning rate sets the step size.'
+        : k===4 && !blew ? (rate < .01 ? 'With a tiny learning rate every step is safe but small, so it takes many of them.' : rate > .07 ? 'With a bold learning rate the path zig-zags across the narrow valley of the bowl.' : 'The steps shrink on their own as the bowl flattens near the bottom.') : '';
+      steps.push({note, why, view:{D, w:h.w, b:h.b, i, path:hist.slice(0, i + 1).map(x=> [x.w, x.b]), losses:hist.slice(0, i + 1).map(x=> x.loss), best, N:Math.max(...picks)},
+        calc:[`loss = mean of (y − (w·x + b))² = ${mlNum(h.loss, 4)}`, ...upd], metrics:[['Step', i], ['Slope w', mlNum(h.w, 3)], ['Height b', mlNum(h.b, 3)], ['Loss (MSE)', mlNum(h.loss, 3), blew && i > 0 ? 'bad' : ''], ['Best possible', mlNum(bestL, 3)]],
+        deep: k===0 ? `The data was made from y = 3x + 2 plus seeded noise, so the best line found by least squares is ${mlLineTxt(best.w, best.b, 3)}, not exactly 3 and 2.` : ''});
+    });
+    return {steps};
+  },
+  draw(v){
+    const P = mlPlot({W:520, H:400, x:[0, 5.5], y:[-4, 22]});
+    let g = P.axes({nx:5, ny:7, xl:'x', yl:'y'});
+    const pred = ML.predictLine(v.w, v.b, v.D.xs);
+    v.D.xs.forEach((x, i)=> g += P.line('r' + i, x, v.D.ys[i], x, pred[i], 'ml-res bad'));
+    g += P.line('fit', 0, v.b, 5.5, v.w*5.5 + v.b, 'ml-fit a');
+    v.D.xs.forEach((x, i)=> g += P.dot('p' + i, x, v.D.ys[i], 'ml-pt', 6));
+    /* the loss bowl over (w, b), with the path walked so far */
+    const Q = mlPlot({W:360, H:250, x:[-2.5, 6], y:[-6, 13], pad:[16, 12, 30, 36]});
+    const S = {f:(w, b)=> Math.log1p(ML.mse(v.D.ys, ML.predictLine(w, b, v.D.xs)))};
+    let q = mlHeat(Q, S, 'bowl', 24) + Q.axes({nx:4, ny:4, xl:'slope w', yl:'height b'});
+    q += `<circle class="ml-star" cx="${Q.X(v.best.w).toFixed(1)}" cy="${Q.Y(v.best.b).toFixed(1)}" r="5"/>`;
+    const cl = ([w, b])=> [Math.max(-2.5, Math.min(6, w)), Math.max(-6, Math.min(13, b))];
+    q += `<path class="ml-path" d="M${v.path.map(cl).map(([w, b])=> Q.X(w).toFixed(1) + ' ' + Q.Y(b).toFixed(1)).join('L')}"/>`;
+    const [cw, cb] = cl([v.w, v.b]); q += Q.dot('wb', cw, cb, 'ml-pt a', 6);
+    /* the loss curve so far */
+    const top = Math.max(...v.losses.filter(isFinite).slice(0, 1), 1), R = mlPlot({W:360, H:150, x:[0, Math.max(10, v.N)], y:[0, top*1.05], pad:[12, 12, 26, 36]});
+    let r = R.axes({nx:4, ny:2, xl:'step'});
+    r += `<path class="ml-curve a" d="M${v.losses.map((l, i)=> R.X(i).toFixed(1) + ' ' + R.clampY(R.Y(Math.min(l, top*1.05))).toFixed(1)).join('L')}"/>`;
+    r += R.dot('lh', v.i, Math.min(v.losses[v.losses.length - 1], top*1.05), 'ml-pt a', 5);
+    if(v.mini) return mlStage([[P.svg(g, 'The data and the line'), 1]]);
+    return mlStage([[P.svg(g, 'The data and the line'), 1.45], [`<div class="ml-stack"><p class="ml-cap">Loss for every slope and height</p>${Q.svg(q, 'Loss bowl')}<p class="ml-cap">Loss so far</p>${R.svg(r, 'Loss curve')}</div>`, 1]]);
+  },
+};
+
+/* 52-ml-9-page.js: the Machine Learning module (#/learnml).
+
+   Content is data: content/ml/curriculum.toml (tracks in teaching order) and content/ml/lessons/*.toml, built into
+   ML_DATA. A lesson uses the site's three-column desk. Left: the guide (the problem, why it matters, the idea, what to
+   watch, then experiments, the Python, where ML uses it and optional questions). Centre: the live simulation, which
+   starts stepping on its own. Right: the real arithmetic behind the step on screen, its numbers and a deeper note.
+
+   Progress lives in localStorage like the rest of the site (lr.ml.<lesson id>): parts seen, whether the simulation
+   reached its last step, quiz answers. */
+const MLD = ML_DATA;
+const ML_LES = {}; MLD.lessons.forEach(L=> ML_LES[L.id] = L);
+const ML_ORDER = MLD.tracks.flatMap(t=> t.lessons);
+const mlTrackOf = id => MLD.tracks.find(t=> t.lessons.includes(id));
+const ml = { id:null, ch:'story', focus:false, open:{}, q:'', player:null, quiz:null };
+const mlP = id => { try{ return JSON.parse(store.get('lr.ml.' + id) || 'null') || {}; }catch(e){ return {}; } };
+const mlSave = (id, f)=>{ const p = mlP(id); f(p); p.at = Date.now(); store.set('lr.ml.' + id, JSON.stringify(p)); };
+const mlDone = id => !!mlP(id).watched;
+
+/* ---------- the simulation player ---------- */
+function mlDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1500, Math.min(4200, 1000 + n*26)); }
+function mlPlayer(host, simId, o={}){
+  const S = ML_SIMS[simId];
+  const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, err:''};
+  S.controls.forEach(c=> P.p[c.k] = c.def);
+  Object.assign(P.p, o.p || {});
+  const q = s => host.querySelector(s);
+  P.compute = ()=>{ try{ P.run = S.run(P.p); P.err = ''; }catch(e){ P.err = e.message; P.run = {steps:[{note:'These inputs could not run: ' + esc(e.message), view:null}]}; } P.i = Math.min(P.i, P.run.steps.length - 1); };
+  P.stop = ()=>{ clearTimeout(P.timer); P.play = false; P.syncPlay(); };
+  P.kill = ()=>{ P.stop(); P.alive = false; };
+  P.start = ()=>{ if(!P.alive) return; if(P.i >= P.run.steps.length - 1) P.go(0, true); P.play = true; P.syncPlay(); P.tick(); };
+  P.tick = ()=>{ clearTimeout(P.timer); if(!P.play) return; P.timer = setTimeout(()=>{ if(!P.play || !P.alive) return; if(P.i < P.run.steps.length - 1){ P.go(P.i + 1); P.tick(); } else P.stop(); }, mlDwell(P.run.steps[P.i])); };
+  P.syncPlay = ()=>{ if(P.bar && P.run) P.bar.sync({k:P.i + 1, n:P.run.steps.length, playing:P.play, title:esc(String(P.run.steps[P.i].note || '').replace(/<[^>]+>/g, '').split(/(?<=[.!?])\s/)[0].replace(/^(.{64}\S*)\s.+$/, '$1 …'))}); };
+  /* new inputs: run again from the first step so the learner sees the whole story with them */
+  P.set = patch=>{ Object.assign(P.p, patch); P.compute(); P.drawControls(); P.go(0, true); if(!dsReduce()) P.start(); if(o.onSet) o.onSet(P); };
+  P.go = (i, still)=>{
+    if(!P.alive) return;
+    const steps = P.run.steps; P.i = Math.max(0, Math.min(steps.length - 1, i)); const st = steps[P.i];
+    const cv = q('.ml-canvas');
+    let html = ''; try{ html = st.view==null ? `<p class="nq-err">${esc(P.err || 'Nothing to show.')}</p>` : S.draw(st.view, P.p); }catch(e){ html = `<p class="nq-err">${esc(e.message)}</p>`; }
+    if(still){ if(cv._mlRaf) cancelAnimationFrame(cv._mlRaf); cv._mlRaf = 0; cv.innerHTML = html; } else mlTween(cv, html, 700);
+    q('.ml-what').innerHTML = st.note;
+    const why = q('.ml-why'); why.hidden = !st.why; why.innerHTML = st.why ? `<b>Why</b>${st.why}` : '';
+    P.syncPlay(); P.side(st);
+    if(o.onStep) o.onStep(P, st);
+    if(P.i===steps.length - 1 && o.onEnd) o.onEnd(P);
+  };
+  P.side = st=>{
+    const C = q('.ml-calc'), M = q('.ml-met'), D = q('.ml-deep');
+    if(!C) return;
+    C.innerHTML = (st.calc || []).length ? st.calc.map(x=> `<code>${esc(x)}</code>`).join('') : '<p class="nq-none">Nothing to calculate in this step.</p>';
+    const mets = st.metrics || [];
+    M.innerHTML = mets.length ? mets.map(([k, v, tone])=> `<div class="${tone ? 't-' + tone : ''}"><dt>${esc(k)}</dt><dd class="tnum">${esc(v)}</dd></div>`).join('') : '<p class="nq-none">No numbers for this step.</p>';
+    if(typeof dbBump==='function') dbBump(M);
+    D.hidden = !st.deep; D.innerHTML = st.deep ? `<div class="al-ph"><span>Under the hood</span></div><p>${st.deep}</p>` : '';
+  };
+  P.drawControls = ()=>{
+    const box = q('.nq-ctls'); if(!box) return;
+    box.innerHTML = S.controls.map(c=>{
+      const v = P.p[c.k];
+      if(c.type==='seg') return `<div class="nq-c"><span class="nq-cl">${esc(c.label)}</span><div class="seg nq-seg" role="radiogroup" aria-label="${esc(c.label)}">${c.opts.map(([x, t])=> `<button type="button" role="radio" data-c="${c.k}" data-v="${esc(x)}" aria-checked="${String(v)===String(x)}">${esc(t)}</button>`).join('')}</div></div>`;
+      if(c.type==='range') return `<label class="nq-c nq-cr"><span class="nq-cl">${esc(c.label)} <b class="tnum">${esc(c.fmt ? c.fmt(v) : v)}</b></span><input type="range" data-c="${c.k}" min="${c.min}" max="${c.max}" step="${c.step || 1}" value="${v}"></label>`;
+      return `<label class="nq-c"><span class="nq-cl">${esc(c.label)}</span><select data-c="${c.k}">${c.opts.map(([x, t])=> `<option value="${esc(x)}"${String(v)===String(x) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+    }).join('') + `<button type="button" class="btn sm nq-reset" data-reset>Reset the inputs</button>`;
+    box.querySelector('[data-reset]').onclick = ()=> P.act('reset');
+    box.querySelectorAll('button[data-c]').forEach(b=> b.onclick = ()=>{ const c = S.controls.find(x=> x.k===b.dataset.c); P.set({[c.k]: typeof c.def==='number' ? +b.dataset.v : b.dataset.v}); });
+    box.querySelectorAll('input[type="range"]').forEach(r=>{ r.oninput = ()=>{ const c = S.controls.find(x=> x.k===r.dataset.c); r.previousElementSibling.querySelector('b').textContent = c.fmt ? c.fmt(+r.value) : r.value; }; r.onchange = ()=> P.set({[r.dataset.c]: +r.value}); });
+    box.querySelectorAll('select').forEach(s=> s.onchange = ()=>{ const c = S.controls.find(x=> x.k===s.dataset.c); P.set({[c.k]: typeof c.def==='number' ? +s.value : s.value}); });
+  };
+  P.render = ()=>{
+    const E = ML_ENGINES[S.engine];
+    host.innerHTML = `<div class="ds-ws nq-ws ml-ws${o.compact ? ' compact' : ''}">
+      <section class="ds-stage nq-stage ml-stage" aria-label="${esc(S.title)} simulation">
+        <div class="ds-stage-top"><span class="nq-model" tabindex="0" aria-describedby="ml-model-${esc(simId)}">${esc(E.name)}<span class="nq-model-tip" role="tooltip" id="ml-model-${esc(simId)}">${esc(E.real)}</span></span><span class="ds-inp">${esc(S.title)}</span><span class="spacer"></span>
+          ${S.controls.length ? `<button type="button" class="ds-tb" data-a="inputs" aria-expanded="${!o.compact}">${DS_ICON.edit}<span>Inputs</span></button>` : ''}
+          ${o.onFocus ? `<button type="button" class="ds-tb" data-a="focus" aria-pressed="${!!o.focused}" title="Hide everything but the simulation (F)">${DS_ICON.focus}<span>Focus</span></button>` : ''}
+          <button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button></div>
+        ${S.controls.length ? `<div class="nq-ctls"${o.compact ? ' hidden' : ''}></div>` : ''}
+        <div class="ml-canvas ds-canvas"></div>
+        <div class="ds-say"><div aria-live="polite"><p class="ds-what ml-what"></p><p class="ds-why ml-why" hidden></p></div></div>
+        <div class="ds-ctl"></div>
+      </section>
+      ${o.compact ? '' : `<aside class="ds-side ml-side" aria-label="The maths of this step">
+        <section class="al-panel"><div class="al-ph"><span>The calculation</span></div><div class="ml-calc" tabindex="0" aria-label="The arithmetic of this step"></div></section>
+        <section class="al-panel"><div class="al-ph"><span>This step in numbers</span></div><dl class="ds-ctr nq-met ml-met"></dl><div class="nq-deep ml-deep" hidden></div></section>
+      </aside>`}</div>`;
+    host.querySelectorAll('[data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a, b));
+    P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1); },
+      name:k=> P.run && P.run.steps[k - 1] ? String(P.run.steps[k - 1].note || '').replace(/<[^>]+>/g, '').slice(0, 60) : '' });
+    P.drawControls(); P.go(P.i, true);
+  };
+  P.act = (a, b)=>{
+    if(a==='play'){ if(P.play) P.stop(); else P.start(); }
+    else if(a==='fwd'){ P.stop(); P.go(P.i + 1); }
+    else if(a==='back'){ P.stop(); P.go(P.i - 1); }
+    else if(a==='first'){ P.stop(); P.go(0); }
+    else if(a==='last'){ P.stop(); P.go(P.run.steps.length - 1); }
+    else if(a==='reset'){ P.stop(); S.controls.forEach(c=> P.p[c.k] = c.def); Object.assign(P.p, o.p || {}); P.compute(); P.drawControls(); P.go(0, true); if(!dsReduce()) P.start(); }
+    else if(a==='inputs'){ const box = q('.nq-ctls'); box.hidden = !box.hidden; b.setAttribute('aria-expanded', !box.hidden); }
+    else if(a==='focus'){ if(o.onFocus) o.onFocus(); }
+    else if(a==='full'){ const st = q('.ml-stage'); if(document.fullscreenElement) document.exitFullscreen(); else if(st.requestFullscreen) st.requestFullscreen().catch(()=>{}); }
+  };
+  P.compute(); P.render();
+  return P;
+}
+document.addEventListener('keydown', e=>{
+  const P = ml.player; if(!P || !P.alive || mode!=='learnml' || !document.querySelector('#learnml .ml-stage')) return;
+  if(e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"],.cm-editor,.lr-seg')) return;
+  if(e.key===' '){ e.preventDefault(); P.act('play'); }
+  else if(e.key==='ArrowRight'){ e.preventDefault(); P.act('fwd'); }
+  else if(e.key==='ArrowLeft'){ e.preventDefault(); P.act('back'); }
+  else if(e.key==='Home'){ e.preventDefault(); P.act('first'); }
+  else if(e.key==='End'){ e.preventDefault(); P.act('last'); }
+  else if((e.key==='f' || e.key==='F') && ml.id){ e.preventDefault(); mlFocus(!ml.focus); }
+});
+
+/* ---------- a live picture for the module's header and its catalog card: a line really learning ---------- */
+function mlLive(el, o={}){
+  if(!el) return;
+  const S = ML_SIMS['gradient-descent'];
+  let seed = 3, run = null, i = 0;
+  const fresh = ()=>{ const p = {}; S.controls.forEach(c=> p[c.k] = c.def); p.seed = seed; p.w0 = [-1, 4, -2, 0][seed % 4]; p.b0 = [10, -4, 12, 6][seed % 4]; run = S.run(p); i = 0; seed = seed % 12 + 1; return p; };
+  let p = fresh();
+  const paint = still=>{ const st = run.steps[i]; const h = `${o.title ? `<p class="ml-live-t">${esc(o.title)}</p>` : ''}${S.draw(Object.assign({}, st.view, {mini:!o.full}), p)}<p class="ml-live-n tnum">step ${st.view.i} · loss ${mlNum(st.view.losses[st.view.losses.length - 1], 2)}</p>`; if(still) el.innerHTML = h; else mlTween(el, h, 700); };
+  el.classList.add('ml-live'); paint(true);
+  if(dsReduce()) return;
+  const tick = ()=>{ if(!document.contains(el)) return; i++; if(i >= run.steps.length){ p = fresh(); paint(true); } else paint(false); setTimeout(tick, i >= run.steps.length - 1 ? 2400 : 1100); };
+  setTimeout(tick, 1100);
+}
+
+/* ---------- the curriculum ---------- */
+function mlCounts(){ return {all:ML_ORDER.length, done:ML_ORDER.filter(mlDone).length}; }
+function mlNext(){
+  const last = ML_ORDER.map(id=> [id, mlP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
+  if(last && !mlDone(last[0])) return {id:last[0], why:'Continue where you left off'};
+  const id = ML_ORDER.find(x=> !mlDone(x)); return id ? {id, why: last ? 'Next lesson' : 'Start here'} : null;
+}
+function mlRows(t){
+  const qq = ml.q.trim().toLowerCase();
+  return t.lessons.map(id=> ML_LES[id]).filter(L=> !qq || L.title.toLowerCase().includes(qq) || (L.tags || []).some(x=> x.includes(qq))).map(L=>{
+    const st = mlDone(L.id) ? 'done' : mlP(L.id).ch ? 'started' : 'new';
+    const ico = st==='done' ? `<span class="ds-st done" aria-label="Complete">${DS_ICON.check}</span>` : st==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>';
+    return `<li class="ds-t db-tile"><button type="button" data-les="${L.id}"><span class="db-thumb" data-thumb="${L.id}"></span><span class="db-tile-f">${ico}<span class="ds-tn">${esc(L.title)}</span><span class="ds-tl">${esc(L.level)}</span></span></button></li>`;
+  }).join('');
+}
+function mlIndex(){
+  return `<div class="ds-learn db-learn">
+    <label class="ds-search">${DS_ICON.search}<input type="search" id="ml-q" placeholder="Find a topic, like gradient or Bayes" value="${esc(ml.q)}" autocomplete="off"></label>
+    <ol class="ds-mods">${MLD.tracks.map((t, i)=>{
+      const rows = mlRows(t); if(ml.q && !rows) return '';
+      const open = ml.q || ml.open[t.id] || (ml.open[t.id]===undefined && i===0), done = t.lessons.filter(mlDone).length;
+      return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(i + 1).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
+        <span class="ds-mc"><span class="tnum">${done}/${t.lessons.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
+}
+/* each tile's picture is that lesson's own simulation, run with its default inputs and frozen two thirds through */
+const ML_THUMB = {};
+function mlThumbs(box){
+  const els = [...box.querySelectorAll('[data-thumb]')];
+  const one = ()=>{ const el = els.shift(); if(!el) return; if(!document.contains(el)) return;
+    const id = el.dataset.thumb, L = ML_LES[id], S = L && ML_SIMS[L.sim];
+    if(S){ if(!(id in ML_THUMB)){ try{ const p = {}; S.controls.forEach(c=> p[c.k] = c.def); const r = S.run(p); const st = r.steps[Math.floor((r.steps.length - 1)*2/3)]; ML_THUMB[id] = S.draw(st.view, p); }catch(e){ ML_THUMB[id] = ''; } }
+      if(ML_THUMB[id]) el.innerHTML = `<div class="db-thumb-in ml-thumb" aria-hidden="true" inert>${ML_THUMB[id]}</div>`; }
+    setTimeout(one, 0); };
+  setTimeout(one, 30);
+}
+function mlWireIndex(box){
+  box.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> mlOpen(b.dataset.les));
+  box.querySelectorAll('[data-mod]').forEach(b=> b.onclick = ()=>{ const li = b.parentElement, ul = li.querySelector('.ds-topics'); ml.open[b.dataset.mod] = ul.hidden; ul.hidden = !ml.open[b.dataset.mod]; li.classList.toggle('open', !ul.hidden); b.setAttribute('aria-expanded', !ul.hidden); if(!ul.hidden) mlThumbs(li); });
+  const qi = box.querySelector('#ml-q'); if(qi) qi.oninput = ()=>{ ml.q = qi.value; const pos = qi.selectionStart; renderMl(); const n = $('#ml-q'); n.focus(); n.setSelectionRange(pos, pos); };
+}
+
+/* ---------- one lesson ---------- */
+const ML_GUIDE = [['story', 'Story'], ['try', 'Try it'], ['real', 'Code'], ['uses', 'In ML'], ['test', 'Quiz']];
+function mlOpen(id, ch){
+  if(!ML_LES[id]) return;
+  if(typeof lrMark==='function') lrMark('learnml', id);
+  ml.id = id; ml.ch = ML_GUIDE.some(c=> c[0]===ch) ? ch : 'story';
+  if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); }
+  scrollTo(0, 0);
+}
+function mlRenderLesson(){
+  const L = ML_LES[ml.id], t = mlTrackOf(L.id), k = ML_ORDER.indexOf(L.id), box = $('#learnml');
+  box.innerHTML = `<div class="ds-lesson nq-lesson ml-lesson${ml.focus ? ' focus' : ''}">
+    <div class="lr-subbar ds-sub"><button type="button" class="lr-back" id="ml-back">${DS_ICON.back}All Machine Learning lessons</button><span class="lr-crumb">${esc(t.title)} · ${t.lessons.indexOf(L.id) + 1} of ${t.lessons.length}</span><span class="spacer"></span>
+      <div class="lr-pn"><button type="button" class="lr-pn-b" id="ml-pl" ${k > 0 ? '' : 'disabled'}>${DS_ICON.prev}<span>Previous lesson</span></button><button type="button" class="lr-pn-b" id="ml-nl" ${k < ML_ORDER.length - 1 ? '' : 'disabled'}><span>Next lesson</span>${DS_ICON.next}</button></div></div>
+    <div class="ds-desk">
+      <div class="ds-guide" id="ml-guide" aria-label="Understand the concept">
+        <header class="ds-lh"><p class="ds-lv">${esc(L.level)} · ${esc(t.title)}</p><h1>${esc(L.title)}</h1></header>
+        <div class="ds-basics"><section><h2>In one sentence</h2><p>${esc(L.what)}</p></section><section><h2>In everyday terms</h2><p>${esc(L.analogy)}</p></section></div>
+        <section class="ds-now" id="ml-now" aria-label="Right now" aria-live="polite"></section>
+        <div class="ds-gpart"><div class="ds-gtabs" role="tablist" aria-label="Lesson guide"></div><div class="ds-chbody" id="ml-chbody" role="tabpanel"></div><div class="ds-chnav" id="ml-chnav"></div></div>
+      </div>
+      <main class="ds-centre" id="ml-main" aria-label="Live simulation"><div class="ds-ctop"><button type="button" class="ds-tb ds-unfocus" id="ml-unfocus" ${ml.focus ? '' : 'hidden'}>${DS_ICON.side}<span>Show the guide</span></button></div><div id="ml-player"></div></main>
+    </div></div>`;
+  const on = (s, f)=>{ const b = box.querySelector(s); if(b) b.onclick = f; };
+  on('#ml-back', ()=> mlGo());
+  on('#ml-pl', ()=> mlOpen(ML_ORDER[k - 1]));
+  on('#ml-nl', ()=> mlOpen(ML_ORDER[k + 1]));
+  on('#ml-unfocus', ()=> mlFocus(false));
+  mlCentre(L);
+  mlGuide(L);
+}
+function mlFocus(on){ ml.focus = on; const les = $('#learnml .ml-lesson'); if(!les) return; les.classList.toggle('focus', on); const u = $('#ml-unfocus'); if(u) u.hidden = !on; const b = $('#ml-player [data-a="focus"]'); if(b) b.setAttribute('aria-pressed', on); }
+function mlCentre(L){
+  if(ml.player) ml.player.kill();
+  ml.player = mlPlayer($('#ml-player'), L.sim, {focused:ml.focus, onFocus:()=> mlFocus(!ml.focus),
+    onStep:(P, st)=>{ const el = $('#ml-now'); if(el) el.innerHTML = `<p class="ds-now-h"><span>Right now</span><span class="tnum">${P.i + 1} of ${P.run.steps.length}</span></p><p class="ds-now-w">${st.note}</p>${st.why ? `<p class="ds-now-y">${st.why}</p>` : ''}`; },
+    onEnd:()=>{ if(!mlP(L.id).watched) mlSave(L.id, p=>{ p.watched = 1; }); }});
+  if(!dsReduce()) ml.player.start();
+}
+function mlGuide(L){
+  const box = $('#learnml'), ci = ML_GUIDE.findIndex(c=> c[0]===ml.ch), k = ML_ORDER.indexOf(L.id);
+  mlSave(L.id, p=>{ p.ch = p.ch || {}; p.ch[ml.ch] = 1; });
+  const seen = mlP(L.id).ch || {};
+  const tabs = box.querySelector('.ds-gtabs');
+  tabs.innerHTML = ML_GUIDE.map(([c, t])=> `<button type="button" role="tab" id="ml-gt-${c}" class="ds-gtab${seen[c] ? ' seen' : ''}" data-ch="${c}" aria-selected="${c===ml.ch}" aria-controls="ml-chbody" tabindex="${c===ml.ch ? 0 : -1}">${t}</button>`).join('');
+  box.querySelector('#ml-chbody').setAttribute('aria-labelledby', 'ml-gt-' + ml.ch);
+  box.querySelector('#ml-chnav').innerHTML = `${ci > 0 ? `<button type="button" class="btn sm" data-ch="${ML_GUIDE[ci - 1][0]}">${DS_ICON.prev}${ML_GUIDE[ci - 1][1]}</button>` : '<span></span>'}
+    ${ci < ML_GUIDE.length - 1 ? `<button type="button" class="btn sm" data-ch="${ML_GUIDE[ci + 1][0]}">${ML_GUIDE[ci + 1][1]} ${DS_ICON.next}</button>` : k < ML_ORDER.length - 1 ? `<button type="button" class="btn sm" id="ml-nl2">Next lesson ${DS_ICON.next}</button>` : ''}`;
+  const go = c=>{ ml.ch = c; mlGuide(L); routeSync(); const g = box.querySelector('#ml-guide'), part = box.querySelector('.ds-gpart'); if(g && !dsNarrow()) g.scrollTop = Math.min(g.scrollTop, part.offsetTop - 8); else { const t = box.querySelector('.ds-gtabs'); if(t && t.getBoundingClientRect().top < 48) t.scrollIntoView({block:'start'}); } };
+  box.querySelectorAll('.ds-gpart [data-ch]').forEach(b=> b.onclick = ()=>{ go(b.dataset.ch); if(b.getAttribute('role')==='tab') box.querySelector('#ml-gt-' + ml.ch).focus(); });
+  const nl = box.querySelector('#ml-nl2'); if(nl) nl.onclick = ()=> mlOpen(ML_ORDER[k + 1]);
+  const T = [...tabs.querySelectorAll('[role="tab"]')];
+  T.forEach((t, i)=> t.onkeydown = e=>{ const d = e.key==='ArrowRight' ? 1 : e.key==='ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); e.stopPropagation(); go(T[(i + d + T.length) % T.length].dataset.ch); box.querySelector('#ml-gt-' + ml.ch).focus(); });
+  ML_CHAPTER[ml.ch](L, box.querySelector('#ml-chbody'));
+}
+const mlPara = s => String(s).split(/\n\s*\n/).map(x=> `<p>${esc(x.trim())}</p>`).join('');
+const ML_CHAPTER = {
+  story(L, el){
+    const n = (i, t)=> `<span class="ds-kick"><span class="ds-sn tnum">${i}</span>${t}</span>`;
+    el.innerHTML = `<div class="ds-read ds-story">
+      <section class="ds-card ds-q1">${n(1, 'The problem')}<p class="ds-lead">${esc(L.problem)}</p></section>
+      <section class="ds-card ds-limit">${n(2, 'Why it matters')}${mlPara(L.why)}</section>
+      <section class="ds-card">${n(3, 'The idea')}${mlPara(L.idea)}</section>
+      <section class="ds-card">${n(4, 'What to watch in the simulation')}<ul class="ds-goals">${L.watch.map(w=> `<li>${esc(w)}</li>`).join('')}</ul></section></div>`;
+  },
+  try(L, el){
+    el.innerHTML = `<div class="ds-read"><section class="ds-card"><span class="ds-kick">Change the inputs and watch what changes</span><p class="ds-note">Each button sets the simulation's inputs and plays it again from the start.</p>
+      <ol class="nq-tries">${L.tries.map((x, i)=> `<li><p>${esc(x.say)}</p><button type="button" class="btn sm" data-try="${i}">${DS_ICON.play}Try it</button>${x.see ? `<p class="nq-see"><b>What you should see.</b> ${esc(x.see)}</p>` : ''}</li>`).join('')}</ol></section>
+      <section class="ds-card"><span class="ds-kick">On your own</span><p>${esc(L.explore)}</p></section></div>`;
+    el.querySelectorAll('[data-try]').forEach(b=> b.onclick = ()=>{ const x = L.tries[+b.dataset.try]; if(ml.player && ml.player.alive){ ml.player.set(x.set); const c = $('#ml-main'); if(c && dsNarrow()) c.scrollIntoView({block:'start', behavior:'smooth'}); } });
+  },
+  real(L, el){
+    el.innerHTML = `<div class="ds-read">${L.real.map(r=> `<section class="ds-card"><span class="ds-kick">${esc(r.title)}</span>${r.note ? `<p>${esc(r.note)}</p>` : ''}<pre class="nq-code"><code>${esc(r.code)}</code></pre>${r.out ? `<p class="nq-lang">Prints</p><pre class="nq-code ml-out"><code>${esc(r.out)}</code></pre>` : ''}<p class="nq-lang">${esc(r.lang)}</p></section>`).join('')}
+      <p class="ds-note">This is how you would write it with Python's numerical libraries. The simulation calculates the same thing in your browser, and the tests check that both give the same numbers.</p></div>`;
+  },
+  uses(L, el){
+    el.innerHTML = `<div class="ds-read"><section class="ds-card ds-cheat"><span class="ds-kick">Where machine learning uses this</span><dl>
+      <div><dt>You will meet it in</dt><dd><ul>${L.uses.map(x=> `<li>${esc(x)}</li>`).join('')}</ul></dd></div>
+      <div><dt>Common mistakes</dt><dd><ul>${L.mistakes.map(x=> `<li>${esc(x)}</li>`).join('')}</ul></dd></div></dl></section></div>`;
+  },
+  test(L, el){
+    const st = ml.quiz && ml.quiz.id===L.id ? ml.quiz : (ml.quiz = {id:L.id, ans:{}});
+    el.innerHTML = `<div class="ds-read"><section class="ds-card"><span class="ds-kick">Questions (optional)</span><ol class="ds-quiz">${L.quiz.map((x, i)=>{ const a = st.ans[i];
+      return `<li><p class="ds-qq">${esc(x.q)}</p><div class="ds-qo" role="group" aria-label="Answers">${x.opts.map((o, j)=> `<button type="button" class="ds-qb${a!=null && j===x.a ? ' ok' : ''}${a===j && j!==x.a ? ' no' : ''}" data-q="${i}" data-o="${j}" ${a!=null ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>
+        ${a!=null ? `<p class="ds-qr"><span class="${a===x.a ? 'good' : 'bad'}">${a===x.a ? 'Right.' : 'Not quite.'}</span> ${esc(x.why)}</p>` : ''}</li>`; }).join('')}</ol></section></div>`;
+    el.querySelectorAll('[data-q]').forEach(b=> b.onclick = ()=>{ st.ans[+b.dataset.q] = +b.dataset.o; if(Object.keys(st.ans).length===L.quiz.length && !mlP(L.id).quiz) mlSave(L.id, s=>{ s.quiz = {right:L.quiz.filter((x, i)=> st.ans[i]===x.a).length, of:L.quiz.length}; }); ML_CHAPTER.test(L, el); });
+  },
+};
+
+/* ---------- the page ---------- */
+function mlStop(){ if(ml.player) ml.player.kill(); ml.player = null; }
+function mlGo(){ ml.id = null; if(mode!=='learnml') setMode('learnml'); else { renderMl(); routeSync(); } scrollTo(0, 0); }
+function renderMl(){
+  const box = $('#learnml'); if(!box) return;
+  mlStop();
+  if(ml.id && ML_LES[ml.id]) return mlRenderLesson();
+  const c = mlCounts(), nx = mlNext();
+  const lede = 'From the maths you need to models that learn. Every lesson trains or calculates for real in your browser: change the data, the settings or the starting point and watch what happens.';
+  const facts = [[MLD.lessons.length, 'lessons'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']];
+  box.innerHTML = `<div class="lr-subbar nq-hubbar">${lrAreaBack('ai')}</div><div class="ds-in db-mod ml-mod">${dbHero({id:'ml-hero-v', kick:'Course 1 · Machine Learning', title:'Machine Learning, from the maths up', lede, facts, done:c.done, all:c.all,
+      next: nx ? {attr:`data-les="${nx.id}"`, text:`${nx.why}: ${ML_LES[nx.id].title}`} : null})}
+    <div class="ds-body">${mlIndex()}</div></div>`;
+  mlWireIndex(box);
+  const hb = box.querySelector('.db-hero [data-les]'); if(hb) hb.onclick = ()=> mlOpen(hb.dataset.les);
+  mlLive($('#ml-hero-v'), {title:'Live: a line learning from twelve points'});
+  mlThumbs(box);
+}
+PAGES.learnml = {
+  el:'#learnml', tab:'ai',
+  render: renderMl,
+  stop: mlStop,
+  home(){ mlStop(); ml.id = null; renderMl(); routeSync(); },
+  route: ()=> ml.id ? '/' + ml.id + (ml.ch!=='story' ? '/' + ml.ch : '') : '',
+  open(rest){
+    const p = (rest || '').split('/');
+    if(ML_LES[p[0]]){ const ch = ML_GUIDE.some(c=> c[0]===p[1]) ? p[1] : 'story';
+      if(ml.id===p[0] && $('#ml-guide')){ if(ml.ch!==ch){ ml.ch = ch; mlGuide(ML_LES[p[0]]); } }
+      else { ml.id = p[0]; ml.ch = ch; renderMl(); } }
+    else { ml.id = null; renderMl(); }
+  },
+  search(add){
+    add('Machine Learning', 'The curriculum, from the maths to deep learning', ()=> mlGo());
+    MLD.lessons.forEach(L=> add(L.title, 'Machine Learning lesson · ' + mlTrackOf(L.id).title, ()=> mlOpen(L.id)));
+  },
+};
+lrTrack({id:'ml-course', area:'ml', page:'learnml', title:'Machine Learning',
+  blurb:'The maths you need, then models that learn: every lesson trains or calculates for real in your browser.', order:1,
+  stats:()=> [[MLD.lessons.length, 'lessons'], [MLD.tracks.length, MLD.tracks.length===1 ? 'track' : 'tracks']],
+  progress:()=>{ const c = mlCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
+  pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
+  next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },
+  visual:el=> mlLive(el)});
+window.LR_ML = { data:MLD, sims:ML_SIMS, engine:ML, state:ml, open:mlOpen, player:()=> ml.player };
 
 /* 99-start.js: start-up. It runs last, so every page's code (including the files after the router) is ready
    before the first page is drawn. */

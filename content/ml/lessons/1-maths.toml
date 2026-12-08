@@ -1,0 +1,1089 @@
+# The maths you need. Every lesson needs: id, title, level, sim, tags, what, analogy, problem, why, idea, watch,
+# tries (say, set, see), explore, real (title, note, lang, code, optional out), uses, mistakes, quiz (q, opts, a, why).
+# Plain words and short sentences: no maths background is assumed. A "see" line must say what the simulation really
+# shows for that input (tests/e2e/check_ml.cjs runs every try), and a code sample's `out` must be exactly what the code
+# prints (tests/ml/check_ml.py runs it with NumPy).
+
+[[lesson]]
+id = "linear-algebra"
+title = "What linear algebra is for"
+level = "Beginner"
+sim = "linear-algebra"
+tags = ["linear algebra", "vector", "matrix", "features", "weights"]
+what = "Linear algebra is the maths of lists and tables of numbers. Machine learning stores all its data, and does almost all its work, in that form."
+analogy = "A shopping receipt: each line is quantity times price, and the total is all those lines added up. A model's prediction is the same sum."
+problem = "You want a computer to guess house prices. It cannot read \"a cosy cottage near the station\". What can it read?"
+why = """Computers only work with numbers. So every example has to become a list of numbers first, and a whole dataset becomes a table of them.
+
+Once data is a table, one operation, multiplying the table by a list of weights, turns every example into a prediction at once."""
+idea = """A list of numbers is a vector. A table of numbers is a matrix: one row per example, one column per feature.
+
+A simple model keeps one weight per feature. Its prediction for one house is each feature times its weight, all added up. Doing that for every row is "matrix times vector"."""
+watch = [
+  "Each house becoming a row of three numbers.",
+  "The weights column lighting up against each row in turn.",
+  "Each price bar growing as its row is multiplied out.",
+]
+explore = "Find weights where the smallest house, Quay Loft, is not the cheapest."
+uses = [
+  "Every dataset: rows are examples, columns are features.",
+  "Linear regression, logistic regression and every neural network layer start with \"data times weights\".",
+  "GPUs exist to multiply big matrices fast.",
+]
+mistakes = [
+  "Mixing up rows and columns: a model expects one row per example.",
+  "Forgetting that every feature must be a number first (words and categories need encoding).",
+]
+
+[[lesson.tries]]
+say = "Stop age from mattering: set its weight to 0."
+set = { wg = 0 }
+see = "Every older house gets dearer: Lane End now costs 168 thousand, and Hill House tops the list at 228."
+
+[[lesson.tries]]
+say = "Make floor area the only thing that counts."
+set = { wr = 0, wa = 20, wg = 0 }
+see = "Price now follows size alone: Hill House reaches 320 thousand and Quay Loft 80."
+
+[[lesson.tries]]
+say = "Punish age hard: 12 thousand off per decade."
+set = { wg = -12 }
+see = "Fern Cottage, 80 years old, gets a price of −8 thousand. A straight-line model can give silly answers outside what it was meant for."
+
+[[lesson.real]]
+title = "The same houses in NumPy"
+note = "X @ w multiplies every row by the weights in one go."
+lang = "Python · NumPy"
+code = '''import numpy as np
+X = np.array([[2, 6, 8], [3, 8, 1], [5, 16, 3], [4, 11, 5], [1, 4, 0]])
+w = np.array([20, 8, -5])
+print(X @ w)'''
+out = "[ 48 119 213 143  52]"
+
+[[lesson.quiz]]
+q = "A dataset has 1,000 customers and 12 facts about each. What shape is its matrix?"
+opts = ["12 rows × 1,000 columns", "1,000 rows × 12 columns", "1,012 numbers in one list"]
+a = 1
+why = "One row per example (customer) and one column per feature (fact)."
+
+[[lesson.quiz]]
+q = "A model has the weights [2, 3]. What does it predict for the example [4, 1]?"
+opts = ["11", "7", "24"]
+a = 0
+why = "4 × 2 + 1 × 3 = 11: multiply matching numbers and add."
+
+[[lesson]]
+id = "vectors"
+title = "Scalars and vectors"
+level = "Beginner"
+sim = "vectors"
+tags = ["vector", "scalar", "addition", "length"]
+what = "A scalar is a single number. A vector is an ordered list of numbers, which you can picture as an arrow."
+analogy = "Directions to a café: \"3 blocks east, 1 block north\" is a vector. \"Walk twice as far\" is a scalar."
+problem = "A delivery robot needs to know where it is, where it is going and how to combine moves. One number cannot say \"3 east and 1 north\"."
+why = """Lots of things need more than one number: a position, a colour, a customer, a word's meaning. Vectors keep those numbers together.
+
+Two operations do most of the work: adding vectors (one move after another) and multiplying a vector by a scalar (going further or turning back)."""
+idea = """Add two vectors by adding matching numbers: [3, 1] + [1, 3] = [4, 4]. On paper, put the second arrow at the tip of the first.
+
+Multiply by a scalar by multiplying every number: 2 · [3, 1] = [6, 2]. The arrow stretches; a negative scalar also turns it round. The length of [a, b] is √(a² + b²)."""
+watch = [
+  "Arrow b sliding to start at the tip of a.",
+  "The new arrow a + b from the start to where you landed.",
+  "Arrow a stretching, shrinking or flipping as it is multiplied.",
+]
+explore = "Pick a and b so that a + b lands exactly on the up-down axis."
+uses = [
+  "Each example in a dataset is a vector of its features.",
+  "Training updates weights with \"weights minus a scalar times a vector\".",
+  "Word and image embeddings are vectors; similar meanings sit close together.",
+]
+mistakes = [
+  "Adding vectors of different lengths: [1, 2] + [1, 2, 3] has no meaning.",
+  "Treating the length of a vector as the sum of its numbers instead of √(sum of squares).",
+]
+
+[[lesson.tries]]
+say = "Use the scalar −1."
+set = { k = -1 }
+see = "a turns round to [−3, −1]. Its length stays 3.16, only its direction flips."
+
+[[lesson.tries]]
+say = "Add [2, 3] and [−2, 2]."
+set = { a = "2,3", b = "-2,2" }
+see = "The sideways parts cancel: a + b = [0, 5], straight up, with length 5."
+
+[[lesson.tries]]
+say = "Multiply by 0."
+set = { k = 0 }
+see = "a shrinks to nothing: [0, 0], with length 0."
+
+[[lesson.real]]
+title = "Vectors in NumPy"
+lang = "Python · NumPy"
+code = '''import numpy as np
+a = np.array([3, 1])
+b = np.array([1, 3])
+print(a + b, 2 * a, round(float(np.linalg.norm(a)), 2))'''
+out = "[4 4] [6 2] 3.16"
+
+[[lesson.quiz]]
+q = "What is [2, 5] + [1, −1]?"
+opts = ["[3, 4]", "[2, −5]", "[3, 6]"]
+a = 0
+why = "Add matching numbers: 2 + 1 = 3 and 5 + (−1) = 4."
+
+[[lesson.quiz]]
+q = "What is the length of [3, 4]?"
+opts = ["7", "5", "12"]
+a = 1
+why = "√(3² + 4²) = √25 = 5."
+
+[[lesson]]
+id = "matrices"
+title = "Matrices"
+level = "Beginner"
+sim = "matrices"
+tags = ["matrix", "transformation", "determinant", "linear map"]
+what = "A matrix is a grid of numbers. Multiplying a point by it moves the point, so a matrix can stretch, turn, lean or flatten a whole picture."
+analogy = "A funhouse mirror: every point of you appears somewhere new, but straight lines stay straight."
+problem = "A model needs to rearrange its data so different kinds of examples end up apart. How do you move thousands of points in one consistent way?"
+why = """A matrix is a recipe for moving every point at once. The same few numbers decide where every point lands.
+
+Each layer of a neural network is a matrix like this (followed by a bend). Stacking them lets a network reshape data until the answer becomes easy to read off."""
+idea = """For a 2×2 matrix, its first column is where the arrow [1, 0] lands and its second column is where [0, 1] lands. Every other point follows: [x, y] goes to x times the first column plus y times the second.
+
+The determinant says how much areas grow. If it is 0, the matrix flattens everything onto a line and information is lost."""
+watch = [
+  "The arrow i landing on the matrix's first column.",
+  "The arrow j landing on the second column.",
+  "The whole letter F and the grid moving together.",
+  "The shaded square changing area: that is the determinant.",
+]
+explore = "Which matrix keeps every area the same but mirrors the picture?"
+uses = [
+  "Every layer of a neural network multiplies by a weight matrix.",
+  "Image augmentation turns and stretches pictures with matrices.",
+  "A determinant of 0 warns that some features are copies of others.",
+]
+mistakes = [
+  "Thinking a matrix only stores data. It also describes a movement.",
+  "Ignoring a zero determinant: such a matrix cannot be undone (it has no inverse).",
+]
+
+[[lesson.tries]]
+say = "Turn the picture by 30°."
+set = { m = "rotate" }
+see = "The F turns without changing size: the determinant is 1."
+
+[[lesson.tries]]
+say = "Mirror it."
+set = { m = "flip" }
+see = "The F flips left to right. The area is still 1, but the determinant is −1 because the picture is flipped over."
+
+[[lesson.tries]]
+say = "Flatten it onto a line."
+set = { m = "squash" }
+see = "The whole picture collapses onto one slanted line. The determinant is 0: no area left."
+
+[[lesson.real]]
+title = "Moving points with a matrix"
+lang = "Python · NumPy"
+code = '''import numpy as np
+M = np.array([[1.0, 0.8], [0.0, 1.0]])
+print(M @ np.array([2, 3]), round(float(np.linalg.det(M)), 2))'''
+out = "[4.4 3. ] 1.0"
+
+[[lesson.quiz]]
+q = "Where does the matrix [[2, 0], [0, 3]] send the point [1, 1]?"
+opts = ["[2, 3]", "[3, 2]", "[1, 1]"]
+a = 0
+why = "x goes to 2·1 = 2 and y goes to 3·1 = 3."
+
+[[lesson.quiz]]
+q = "A matrix has determinant 0. What does that mean?"
+opts = ["It moves nothing", "It squashes space flat, so it cannot be undone", "It is a rotation"]
+a = 1
+why = "Area becomes 0, so different points can land on the same spot."
+
+[[lesson]]
+id = "matrix-multiplication"
+title = "Matrix multiplication"
+level = "Beginner"
+sim = "matrix-multiplication"
+tags = ["matrix multiplication", "matmul", "shapes", "dot product"]
+what = "To multiply two matrices, every row of the first meets every column of the second: multiply the pairs, add them up, and that is one cell of the answer."
+analogy = "A price list times an order list: each shop's row of prices meets each customer's column of quantities to give one bill."
+problem = "A network layer must turn 1,000 images, each with 784 numbers, into 1,000 rows of 128 numbers. That is a lot of sums. What is the rule?"
+why = """Matrix multiplication is how one layer of a model is applied to a whole batch of examples at once.
+
+It is also the most common source of bugs: if the sizes do not line up, nothing can be multiplied."""
+idea = """For A · B, cell (row i, column j) of the answer is row i of A dotted with column j of B.
+
+A row of A must be as long as a column of B. So an (m × n) times an (n × p) gives an (m × p): the inner sizes must match, and they disappear."""
+watch = [
+  "The highlighted row of A and column of B.",
+  "The pairs multiplying, then adding into one green cell.",
+  "The answer's size: the outer two numbers of the shapes.",
+]
+explore = "Try 3×2 · 2×3. Is the answer bigger or smaller than either matrix?"
+uses = [
+  "A layer computes outputs = inputs @ weights for a whole batch.",
+  "Attention in language models multiplies queries by keys.",
+  "Shape errors (\"mat1 and mat2 shapes cannot be multiplied\") are the most common deep learning bug.",
+]
+mistakes = [
+  "Assuming A · B equals B · A. Usually it does not, or one of them is not even allowed.",
+  "Multiplying cell by cell (that is a different operation, written A * B in NumPy).",
+]
+
+[[lesson.tries]]
+say = "Try sizes that do not fit: 2×3 times 2×2."
+set = { shape = "2x3.2x2" }
+see = "No answer: a row of A has 3 numbers but a column of B has only 2, so the shapes do not match."
+
+[[lesson.tries]]
+say = "Swap the order: 3×2 times 2×3."
+set = { shape = "3x2.2x3" }
+see = "The answer is 3×3, bigger than either matrix, and needs 18 multiplications."
+
+[[lesson.tries]]
+say = "Use new numbers."
+set = { seed = 7 }
+see = "Different numbers, same pattern: each cell is still one row times one column."
+
+[[lesson.real]]
+title = "@ is matrix multiplication, * is not"
+lang = "Python · NumPy"
+code = '''import numpy as np
+A = np.array([[1, 2, 3], [4, 5, 6]])
+B = np.array([[1, 0], [0, 1], [1, 1]])
+print(A @ B)
+print((A @ B).shape)'''
+out = """[[ 4  5]
+ [10 11]]
+(2, 2)"""
+
+[[lesson.quiz]]
+q = "A is 4×3 and B is 3×5. What shape is A · B?"
+opts = ["4×5", "3×3", "It cannot be multiplied"]
+a = 0
+why = "The inner 3s match and disappear; the outer 4 and 5 stay."
+
+[[lesson.quiz]]
+q = "How many multiplications does a 2×3 times a 3×2 need?"
+opts = ["6", "12", "36"]
+a = 1
+why = "4 answer cells, each a row of 3 times a column of 3: 4 × 3 = 12."
+
+[[lesson]]
+id = "dot-product"
+title = "The dot product"
+level = "Beginner"
+sim = "dot-product"
+tags = ["dot product", "similarity", "angle", "cosine", "projection"]
+what = "The dot product multiplies two vectors' matching numbers and adds them up. The result says how much the two point the same way."
+analogy = "Pushing a sledge with a rope: pulling straight ahead moves it most, pulling sideways moves it not at all."
+problem = "A music app wants to know which songs are alike. If each song is a vector of numbers, how do you score how alike two vectors are?"
+why = """The dot product turns two whole vectors into one score. It is large when they agree, zero when they are unrelated and negative when they disagree.
+
+It is also the unit of work inside every prediction: a weighted sum is a dot product."""
+idea = """Arithmetic: [a₁, a₂] · [b₁, b₂] = a₁b₁ + a₂b₂.
+
+Picture: drop b's shadow onto a. The dot product is the shadow's length times a's length, which equals |a| × |b| × cos(angle)."""
+watch = [
+  "The two products being added into one number.",
+  "The green shadow of b on a.",
+  "The number changing sign as b swings past 90°.",
+]
+explore = "At which angle is the dot product exactly half of its biggest value?"
+uses = [
+  "Every neuron computes a dot product of its inputs and weights.",
+  "Search and recommendations rank items by dot product or cosine similarity.",
+  "Attention scores in transformers are dot products of queries and keys.",
+]
+mistakes = [
+  "Comparing dot products of vectors with very different lengths: longer vectors win by size alone. Cosine similarity divides that out.",
+  "Reading a dot product of 0 as \"the same\": it means unrelated (at right angles).",
+]
+
+[[lesson.tries]]
+say = "Put b at a right angle to a."
+set = { ang = 90 }
+see = "The shadow disappears and a · b is 0."
+
+[[lesson.tries]]
+say = "Point b mostly backwards: 150°."
+set = { ang = 150 }
+see = "The shadow falls behind the start and a · b is −10.39."
+
+[[lesson.tries]]
+say = "Make b short and pointing the same way."
+set = { ang = 0, lb = 1 }
+see = "a · b = 4: they agree completely, but b is short, so the score is small."
+
+[[lesson.real]]
+title = "Dot product and cosine similarity"
+lang = "Python · NumPy"
+code = '''import numpy as np
+a = np.array([4.0, 0.0])
+b = np.array([3.0, 3.0])
+print(a @ b, round(float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b))), 3))'''
+out = "12.0 0.707"
+
+[[lesson.quiz]]
+q = "What is [1, 2] · [3, 4]?"
+opts = ["10", "11", "[3, 8]"]
+a = 1
+why = "1 × 3 + 2 × 4 = 3 + 8 = 11, a single number."
+
+[[lesson.quiz]]
+q = "Two vectors have a dot product of 0. What does that tell you?"
+opts = ["They are identical", "They are at right angles", "One of them is longer"]
+a = 1
+why = "cos(90°) = 0, so perpendicular vectors always give 0."
+
+[[lesson]]
+id = "probability"
+title = "Probability"
+level = "Beginner"
+sim = "probability"
+tags = ["probability", "chance", "law of large numbers", "frequency"]
+what = "A probability is how often something happens if you could repeat the situation forever, written as a number from 0 (never) to 1 (always)."
+analogy = "A weather forecast of \"30% rain\" means: on days like this one, it rains about 3 times in 10."
+problem = "A model says \"80% chance this email is spam\". What does 80% even mean for one email?"
+why = """Machine learning almost never knows for sure. Models output probabilities, and we judge them by how often those probabilities come true.
+
+Probability is also how we think about data: a dataset is a sample of what could happen, not everything."""
+idea = """Repeat an experiment many times and count: probability ≈ hits ÷ tries.
+
+With few tries the share jumps about. With many it settles near the true value. This is the law of large numbers."""
+watch = [
+  "The share jumping about in the first few tries.",
+  "The orange line settling towards the green \"true chance\" line.",
+  "How the gap shrinks slowly: ten times the tries only makes it about three times smaller.",
+]
+explore = "With 100 tries, try several seeds. How far from 1/6 can the share land?"
+uses = [
+  "Classifiers output a probability for each class.",
+  "Accuracy measured on a small test set is itself uncertain.",
+  "Random sampling picks training batches and splits data.",
+]
+mistakes = [
+  "Trusting a share measured on very few cases.",
+  "Thinking a streak makes the next outcome less likely (the dice have no memory).",
+]
+
+[[lesson.tries]]
+say = "Flip a coin 5,000 times."
+set = { ev = "heads", n = "5000" }
+see = "After 5,000 tries the share of heads is 49.4%, within 1% of a half."
+
+[[lesson.tries]]
+say = "Roll a die only 100 times."
+set = { ev = "six", n = "100" }
+see = "After 100 rolls the share of sixes is 20%, more than three points away from 16.7%."
+
+[[lesson.tries]]
+say = "Roll two dice and look for a total of 7."
+set = { ev = "seven", n = "1000" }
+see = "The share hovers near 16.7%: six of the 36 ways two dice can land add up to 7."
+
+[[lesson.real]]
+title = "Estimating a chance by simulation"
+note = "NumPy's generator with a fixed seed gives the same rolls every time (its numbers differ from the browser's generator)."
+lang = "Python · NumPy"
+code = '''import numpy as np
+rng = np.random.default_rng(4)
+rolls = rng.integers(1, 7, size=100_000)
+print(round(float((rolls == 6).mean()), 2))'''
+out = "0.17"
+
+[[lesson.quiz]]
+q = "A coin lands heads 7 times in 10 flips. Is it unfair?"
+opts = ["Yes, 70% is far from 50%", "Not necessarily: 10 flips is too few to tell", "Yes, unless the next 10 are tails"]
+a = 1
+why = "Small samples wobble a lot. Fair coins give 7 or more heads in 10 flips about 17% of the time."
+
+[[lesson.quiz]]
+q = "What is the probability of rolling a 6 on a fair die?"
+opts = ["1/6", "1/2", "6"]
+a = 0
+why = "One face out of six equally likely faces."
+
+[[lesson]]
+id = "conditional-probability"
+title = "Conditional probability"
+level = "Beginner"
+sim = "conditional-probability"
+tags = ["conditional probability", "given", "independence"]
+what = "A conditional probability is the chance of something once you know something else has happened, written P(A | B): \"the chance of A, given B\"."
+analogy = "The chance a stranger is a doctor is small. The chance someone in a hospital corridor wearing scrubs is a doctor is much bigger."
+problem = "It rains on about a third of days. You wake up and it is cloudy. Is the chance of rain still a third?"
+why = """Knowing one thing changes the chances of another. Models are built on this: given these features, how likely is this label?
+
+Mixing up P(A | B) with P(B | A) is one of the most common reasoning errors, in medicine, law and machine learning."""
+idea = """To find P(A | B): throw away every case where B did not happen, then count how often A happens in what is left.
+
+As a formula: P(A | B) = P(A and B) ÷ P(B). If knowing B does not change the chance of A, the two are independent."""
+watch = [
+  "The clear days moving aside: the world shrinks to cloudy days.",
+  "The count of rainy days among the ones that are left.",
+  "How P(cloudy | rain) and P(rain | cloudy) come out different.",
+]
+explore = "Make the two conditional chances equal. What has to be true about the number of cloudy and rainy days?"
+uses = [
+  "A classifier estimates P(label | features).",
+  "Naive Bayes multiplies conditional probabilities of each word given spam.",
+  "Language models predict P(next word | the words so far).",
+]
+mistakes = [
+  "Swapping P(A | B) and P(B | A).",
+  "Assuming two things are independent without checking.",
+]
+
+[[lesson.tries]]
+say = "Make rain just as likely on clear days as on cloudy ones."
+set = { rc = 20, rs = 20 }
+see = "Clouds stop mattering. In this sample P(rain | cloudy) is 17% against 23% overall: close, with the difference due to chance alone."
+
+[[lesson.tries]]
+say = "Stop rain on clear days altogether."
+set = { rs = 0 }
+see = "Every rainy day began cloudy, so P(cloudy | rain) is 100%, while P(rain | cloudy) stays at 58%."
+
+[[lesson.tries]]
+say = "Make most mornings cloudy."
+set = { cloud = 90 }
+see = "Almost every day is in the \"given cloudy\" group, so P(rain | cloudy) moves close to the overall chance of rain."
+
+[[lesson.real]]
+title = "Counting a conditional probability"
+lang = "Python · NumPy"
+code = '''import numpy as np
+cloudy = np.array([1, 1, 0, 1, 0, 0, 1, 0, 0, 0], dtype=bool)
+rain   = np.array([1, 0, 0, 1, 0, 0, 1, 1, 0, 0], dtype=bool)
+print(rain[cloudy].mean(), cloudy[rain].mean())'''
+out = "0.75 0.75"
+
+[[lesson.quiz]]
+q = "Of 40 cloudy days, 24 were rainy. What is P(rain | cloudy)?"
+opts = ["24%", "60%", "40%"]
+a = 1
+why = "Count only the cloudy days: 24 ÷ 40 = 0.6."
+
+[[lesson.quiz]]
+q = "Most people with a cough do not have flu, but most people with flu have a cough. Which is P(cough | flu)?"
+opts = ["The large one", "The small one", "They are always equal"]
+a = 0
+why = "Given flu, a cough is very likely. The other direction, P(flu | cough), is small."
+
+[[lesson]]
+id = "bayes"
+title = "Bayes' theorem"
+level = "Intermediate"
+sim = "bayes"
+tags = ["bayes", "prior", "posterior", "false positive", "base rate"]
+what = "Bayes' theorem turns P(evidence | cause) into P(cause | evidence), taking into account how common the cause was to begin with."
+analogy = "A smoke alarm that goes off when you make toast: most alarms are toast, not fire, simply because toast happens far more often."
+problem = "A test for a rare illness is 95% accurate. It comes back positive for you. What is the chance you are ill?"
+why = """Most people answer 95%. The real answer is often far lower, because the illness is rare and the test's false alarms on healthy people outnumber the real cases.
+
+Every classifier faces the same trap: if the thing you look for is rare, many of your "yes" answers will be wrong."""
+idea = """Count a whole population: how many are ill, how many of them test positive, and how many healthy people test positive too. Your chance is real positives ÷ all positives.
+
+As a formula: P(ill | +) = P(+ | ill) × P(ill) ÷ P(+). P(ill) is the prior; P(ill | +) is the posterior."""
+watch = [
+  "How few people are ill to begin with.",
+  "The crowd of healthy people who are wrongly flagged.",
+  "The flagged group gathering on the right: how many of them are really ill?",
+]
+explore = "With 2% ill and a 95% catch rate, how low must the false-alarm rate be before a positive means \"more likely ill than not\"?"
+uses = [
+  "Naive Bayes spam filters.",
+  "Why accuracy misleads on rare events like fraud (see Imbalanced data later).",
+  "Updating a belief as new evidence arrives.",
+]
+mistakes = [
+  "Ignoring the base rate (how common the cause is).",
+  "Treating the test's accuracy as the chance you are ill.",
+]
+
+[[lesson.tries]]
+say = "Make the illness common: 20% of people."
+set = { prev = 20 }
+see = "Now a positive is strong evidence: 190 of the 230 flagged people are ill, 82.6%."
+
+[[lesson.tries]]
+say = "Make the test much cleaner: only 0.5% false alarms."
+set = { fp = 0.5 }
+see = "Only 5 healthy people are flagged, so a positive means a 79.2% chance of being ill."
+
+[[lesson.tries]]
+say = "Make the test catch every ill person."
+set = { sens = 100 }
+see = "It barely helps: 20 of 69 flagged people are ill, 29%. The false alarms were the problem, not the misses."
+
+[[lesson.real]]
+title = "Bayes' theorem in three lines"
+lang = "Python"
+code = '''prior, catch, false_alarm = 0.02, 0.95, 0.05
+p_positive = catch * prior + false_alarm * (1 - prior)
+print(round(catch * prior / p_positive, 3))'''
+out = "0.279"
+
+[[lesson.quiz]]
+q = "Why can a 95% accurate test give mostly false positives?"
+opts = ["Because the test is broken", "Because healthy people vastly outnumber ill ones, so 5% of them is a big crowd", "Because of rounding"]
+a = 1
+why = "A small error rate on a huge group can outnumber the real cases."
+
+[[lesson.quiz]]
+q = "In Bayes' theorem, what is the prior?"
+opts = ["How common the cause is before seeing the evidence", "The chance after the evidence", "The test's accuracy"]
+a = 0
+why = "The prior is what you believed before; the posterior is what you believe after."
+
+[[lesson]]
+id = "mean-median-variance"
+title = "Mean, median and variance"
+level = "Beginner"
+sim = "mean-median-variance"
+tags = ["mean", "median", "variance", "average", "outlier"]
+what = "The mean and median say where the middle of the data is. The variance says how spread out it is."
+analogy = "A bus with nine commuters and one billionaire: the mean income is huge, the median income is an ordinary salary."
+problem = "Your deliveries usually take about half an hour, but one took 75 minutes. What is the \"typical\" delivery time now?"
+why = """Before training anything you need to describe your data. The middle and the spread are the first two questions.
+
+Outliers pull the mean but barely move the median. Picking the wrong summary hides problems in your data."""
+idea = """Mean: add everything and divide by how many. Median: sort and take the middle.
+
+Variance: measure each value's distance from the mean, square it, and average the squares. Squaring keeps distances positive and makes big ones count much more."""
+watch = [
+  "The see-saw point (the mean) sliding towards the late delivery.",
+  "The dots lining up in order to find the median.",
+  "The late delivery's square dwarfing all the others.",
+]
+explore = "Which late time makes the mean and median differ by exactly 10 minutes?"
+uses = [
+  "Filling missing values with the median when data has outliers.",
+  "Standardizing features uses the mean and spread.",
+  "Mean squared error is a variance of the model's misses.",
+]
+mistakes = [
+  "Reporting only the mean of skewed data (incomes, waiting times, prices).",
+  "Forgetting that variance is in squared units.",
+]
+
+[[lesson.tries]]
+say = "Remove the tenth delivery."
+set = { late = "0" }
+see = "The mean (29.9) and median (30) almost agree, and the variance falls to 22.3."
+
+[[lesson.tries]]
+say = "Make the late delivery 140 minutes."
+set = { late = "140" }
+see = "The mean jumps to 40.9 but the median stays at 30.5. The variance explodes to 1,111.3."
+
+[[lesson.tries]]
+say = "Make it only a little late: 40 minutes."
+set = { late = "40" }
+see = "A mild outlier: the mean and median move only a little."
+
+[[lesson.real]]
+title = "The summaries in NumPy"
+lang = "Python · NumPy"
+code = '''import numpy as np
+t = np.array([22, 25, 27, 28, 75, 30, 31, 33, 35, 38])
+print(t.mean(), np.median(t), round(float(t.var()), 1))'''
+out = "34.4 30.5 203.2"
+
+[[lesson.quiz]]
+q = "Which summary barely moves when you add one huge value?"
+opts = ["The mean", "The median", "The variance"]
+a = 1
+why = "The median only cares about order, so one extreme value shifts it by at most one position."
+
+[[lesson.quiz]]
+q = "Why square the distances when computing variance?"
+opts = ["To keep them positive and make big distances count more", "To make the numbers smaller", "Because the mean is squared"]
+a = 0
+why = "Positive and negative distances would cancel otherwise, and squaring weights big misses more."
+
+[[lesson]]
+id = "standard-deviation"
+title = "Standard deviation"
+level = "Beginner"
+sim = "standard-deviation"
+tags = ["standard deviation", "spread", "sample", "variance"]
+what = "The standard deviation is the square root of the variance: roughly the typical distance of a value from the mean, in the data's own units."
+analogy = "Two bus routes both average 10 minutes. On one the bus comes every 9 to 11 minutes; on the other, anywhere from 2 to 20. Same mean, very different standard deviation."
+problem = "Two cafés have the same average waiting time, but customers say one is \"unreliable\". How do you put a number on that?"
+why = """The mean alone hides how unpredictable things are. The standard deviation measures it in the same units as the data, so you can say "about 6 minutes, give or take 1".
+
+Machine learning uses it to scale features and to judge whether a difference is real or just noise."""
+idea = """Take the variance and square-root it. For bell-shaped data about two thirds of values fall within one standard deviation of the mean.
+
+When your data is a sample, divide by n − 1 instead of n. That small correction stops you underestimating the spread."""
+watch = [
+  "Café B's dots spreading much wider than café A's.",
+  "The σ bars: one standard deviation each side of the mean.",
+  "The shaded bands and how many orders land inside them.",
+]
+explore = "Set café B's spread to 1. Do the two cafés still look different?"
+uses = [
+  "Standardization: (x − mean) ÷ standard deviation puts features on the same scale.",
+  "Error bars on accuracy across cross-validation folds.",
+  "Anomaly detection flags values many standard deviations from the mean.",
+]
+mistakes = [
+  "Comparing standard deviations of data measured in different units.",
+  "Mixing up NumPy's default (divide by n) with pandas' default (divide by n − 1).",
+]
+
+[[lesson.tries]]
+say = "Make café B very steady."
+set = { sb = 0.5 }
+see = "Now B is the reliable one: its standard deviation is 0.33 minutes against A's 0.69, and its band is the narrower."
+
+[[lesson.tries]]
+say = "Take 40 orders from each café."
+set = { n = "40" }
+see = "With more orders, dividing by n − 1 instead of n barely matters: 2.22 against 2.19."
+
+[[lesson.tries]]
+say = "Make café B as unpredictable as it goes."
+set = { sb = 3.5 }
+see = "B's dots spread across most of the ruler: its standard deviation is 2.43 minutes, more than three times A's 0.69."
+
+[[lesson.real]]
+title = "Two kinds of standard deviation"
+lang = "Python · NumPy"
+code = '''import numpy as np
+x = np.array([4.0, 6.0, 5.0, 9.0, 6.0])
+print(round(float(x.std()), 3), round(float(x.std(ddof=1)), 3))'''
+out = "1.673 1.871"
+
+[[lesson.quiz]]
+q = "Waiting times have mean 6 minutes and standard deviation 1. Roughly where do most waits fall?"
+opts = ["5 to 7 minutes", "0 to 12 minutes", "Exactly 6 minutes"]
+a = 0
+why = "For bell-shaped data about two thirds land within one standard deviation of the mean."
+
+[[lesson.quiz]]
+q = "Why divide by n − 1 for a sample?"
+opts = ["To make the number smaller", "Because a sample's own mean sits closer to its points than the true mean, which would underestimate the spread", "It is just a convention with no reason"]
+a = 1
+why = "Dividing by n − 1 corrects that bias."
+
+[[lesson]]
+id = "normal-distribution"
+title = "The normal distribution"
+level = "Beginner"
+sim = "normal-distribution"
+tags = ["normal distribution", "gaussian", "bell curve", "68-95-99.7"]
+what = "The normal distribution is the bell-shaped pile you get when many small random effects add up. Its mean and standard deviation describe it completely."
+analogy = "Pour sand through a funnel: most grains land under the spout, fewer further out, and the heap forms a smooth bell."
+problem = "Heights, measurement errors and test scores all pile up in the same shape. Why, and what can you do with it?"
+why = """Many quantities are the sum of lots of small independent causes, and such sums tend towards this one shape.
+
+Knowing the shape lets you say how rare a value is. Models assume it for noise, and many weights start out drawn from it."""
+idea = """Draw a histogram of many values. As the count grows the bars approach a smooth bell centred on the mean.
+
+About 68% of values fall within 1 standard deviation, 95% within 2 and 99.7% within 3."""
+watch = [
+  "The histogram's bars growing as more people are measured.",
+  "The lumpy pile smoothing into the bell curve.",
+  "The shaded bands and the share of people inside each.",
+]
+explore = "With only 500 people, how close does the 2σ share get to 95.4% across a few seeds?"
+uses = [
+  "Neural network weights are often initialised from a normal distribution.",
+  "Linear regression assumes the misses are roughly normal.",
+  "Z-scores and anomaly detection use the 68-95-99.7 rule.",
+]
+mistakes = [
+  "Assuming everything is normal: incomes, waiting times and web traffic are usually skewed.",
+  "Reading a few dozen values as a clean bell.",
+]
+
+[[lesson.tries]]
+say = "Measure 10,000 people."
+set = { n = "10000" }
+see = "The bars hug the curve closely, and the 2σ share lands at 95.4%, exactly the bell's value."
+
+[[lesson.tries]]
+say = "Make everyone much more alike: standard deviation 3 cm."
+set = { sd = 3 }
+see = "A tall, narrow bell. The bands now span only a few centimetres, but still hold about 68%, 95% and 99.7%."
+
+[[lesson.tries]]
+say = "Measure only 500 people."
+set = { n = "500" }
+see = "Lumpier bars. Within 3σ the count reaches 100%, slightly off the bell's 99.7%."
+
+[[lesson.real]]
+title = "The 68-95-99.7 rule from the bell's formula"
+lang = "Python"
+code = '''from math import erf, sqrt
+within = lambda k: erf(k / sqrt(2))
+print([round(within(k), 4) for k in (1, 2, 3)])'''
+out = "[0.6827, 0.9545, 0.9973]"
+
+[[lesson.quiz]]
+q = "Roughly what share of a normal distribution is within 2 standard deviations of the mean?"
+opts = ["68%", "95%", "99.7%"]
+a = 1
+why = "68% within 1, 95% within 2, 99.7% within 3."
+
+[[lesson.quiz]]
+q = "Two numbers describe a normal distribution completely. Which?"
+opts = ["Mean and standard deviation", "Median and maximum", "Count and sum"]
+a = 0
+why = "The mean sets the centre and the standard deviation sets the width."
+
+[[lesson]]
+id = "derivatives"
+title = "Derivatives"
+level = "Beginner"
+sim = "derivatives"
+tags = ["derivative", "slope", "tangent", "calculus"]
+what = "A derivative is the slope of a curve at one exact point: how fast the output changes when you nudge the input."
+analogy = "A car's speedometer: not your average speed for the trip, but how fast you are going right now."
+problem = "A model's error goes up and down as you change one of its numbers. Which way should you change it to make the error smaller?"
+why = """The slope tells you. If it is positive, decreasing the input lowers the output. If it is negative, increase the input. If it is zero, you are at a bottom (or a top).
+
+Every model learns by following slopes like this, millions of times."""
+idea = """Draw a straight line between two nearby points on the curve and measure its slope: rise ÷ run. Shrink the gap and that slope settles on one number. That number is the derivative.
+
+For simple curves there are rules: the derivative of x² is 2x, so at x = 3 the slope is 6."""
+watch = [
+  "The dashed line swinging as the second point slides closer.",
+  "The slope numbers settling on the exact value.",
+  "The tangent tilting as the point slides along the curve.",
+]
+explore = "Find a point on x³ − 3x where the slope is 0. Is it a top or a bottom?"
+uses = [
+  "Gradient descent follows derivatives downhill.",
+  "Backpropagation computes the derivative of the loss for every weight.",
+  "Learning-rate choice depends on how steep the loss is.",
+]
+mistakes = [
+  "Confusing the slope between two far-apart points with the slope at one point.",
+  "Thinking a slope of 0 always means the lowest point: it can also be a top or a flat bend.",
+]
+
+[[lesson.tries]]
+say = "Measure the slope of x² at x = 2."
+set = { fn = "square", x = 2 }
+see = "The lines settle on a slope of 4, which matches the rule 2x."
+
+[[lesson.tries]]
+say = "Try x³ − 3x at x = 1."
+set = { fn = "cube", x = 1 }
+see = "The slope is 0: the curve is at the bottom of a dip there."
+
+[[lesson.tries]]
+say = "Try sin x at x = 0."
+set = { fn = "sine", x = 0 }
+see = "The slope is 1, the steepest point of the wave: cos 0 = 1."
+
+[[lesson.real]]
+title = "A slope from two close points"
+lang = "Python"
+code = '''f = lambda x: x ** 2
+for h in (1, 0.1, 0.001):
+    print(h, round((f(3 + h) - f(3)) / h, 3))'''
+out = """1 7.0
+0.1 6.1
+0.001 6.001"""
+
+[[lesson.quiz]]
+q = "The derivative at a point is −2. If you increase the input a little, the output…"
+opts = ["goes up", "goes down", "stays the same"]
+a = 1
+why = "A negative slope means the curve falls as you move right."
+
+[[lesson.quiz]]
+q = "What is the derivative of x² at x = 5?"
+opts = ["25", "10", "5"]
+a = 1
+why = "The rule is 2x, and 2 × 5 = 10."
+
+[[lesson]]
+id = "partial-derivatives"
+title = "Partial derivatives"
+level = "Intermediate"
+sim = "partial-derivatives"
+tags = ["partial derivative", "multivariable", "slice", "gradient check"]
+what = "When a function has several inputs, a partial derivative is its slope in one input's direction, with every other input held still."
+analogy = "Standing on a hillside: the slope if you step east is one number, the slope if you step north is another."
+problem = "A model's error depends on two numbers at once. How do you measure the slope when there are two directions to move?"
+why = """Real models have thousands or billions of weights. You need the slope for each one separately to know how to change it.
+
+A partial derivative answers "what if I change only this one?", which is exactly what an update to one weight does."""
+idea = """Freeze every input except one. The surface becomes an ordinary curve, and its slope is the partial derivative, written ∂f/∂x.
+
+Repeat for every input. You can check any of them by nudging that input a tiny amount and measuring the change."""
+watch = [
+  "The violet slice cutting the surface along one direction.",
+  "The curve of that slice on the right, and its tangent.",
+  "How the two partial slopes differ at the same point.",
+]
+explore = "Find a point where ∂f/∂x is 0 but ∂f/∂y is not. Is that the bottom?"
+uses = [
+  "Backpropagation computes a partial derivative of the loss for every weight.",
+  "Gradient checks compare those derivatives with tiny nudges.",
+  "Feature importance can be read from how the output changes with each input.",
+]
+mistakes = [
+  "Moving two inputs at once and calling the change a partial derivative.",
+  "Assuming a zero partial in one direction means you are at the bottom.",
+]
+
+[[lesson.tries]]
+say = "Stand at (1, 0)."
+set = { x = 1, y = 0 }
+see = "∂f/∂x is 0, flat in the x direction, but ∂f/∂y is 1, so you are not yet at the bottom."
+
+[[lesson.tries]]
+say = "Stand at (−1, 1)."
+set = { x = -1, y = 1 }
+see = "The slopes are −3 along x and 3 along y: downhill one way, uphill the other."
+
+[[lesson.real]]
+title = "Partial derivatives by tiny nudges"
+lang = "Python"
+code = '''f = lambda x, y: x**2 + 2*y**2 + x*y - 2*x
+h = 1e-5
+x, y = 2.0, 1.0
+print(round((f(x + h, y) - f(x - h, y)) / (2 * h), 4), round((f(x, y + h) - f(x, y - h)) / (2 * h), 4))'''
+out = "3.0 6.0"
+
+[[lesson.quiz]]
+q = "f(x, y) = 3x + 5y. What is ∂f/∂y?"
+opts = ["3", "5", "8"]
+a = 1
+why = "Holding x still, f changes by 5 for every 1 that y changes."
+
+[[lesson.quiz]]
+q = "A model has 1,000 weights. How many partial derivatives of its loss are there?"
+opts = ["1", "1,000", "2"]
+a = 1
+why = "One for each weight."
+
+[[lesson]]
+id = "gradients"
+title = "Gradients"
+level = "Intermediate"
+sim = "gradients"
+tags = ["gradient", "steepest ascent", "direction", "descent"]
+what = "The gradient is the list of all partial derivatives. As an arrow, it points in the direction where the function rises fastest."
+analogy = "Lost on a foggy hill, you feel the ground with your feet: the gradient is the direction it rises most steeply. Walk the other way to get down."
+problem = "Knowing the slope east and the slope north separately, which single direction should you walk to get down fastest?"
+why = """The gradient combines all the partial slopes into one arrow. Its opposite, the negative gradient, is the fastest way down.
+
+Training a model is walking down the loss surface, so the gradient is the most important direction in machine learning."""
+idea = """Gradient = [∂f/∂x, ∂f/∂y, …]. It points uphill, its length says how steep, and it is zero at a flat spot.
+
+Step against it, measure it again, step again: that is gradient descent."""
+watch = [
+  "The violet arrow at the point: straight uphill.",
+  "The field of arrows: long on steep ground, short near the bottom.",
+  "The path walking downhill, its steps shrinking near the bottom.",
+]
+explore = "On the hilly surface, find two starting points that end in different valleys."
+uses = [
+  "Every training step uses the gradient of the loss.",
+  "Vanishing gradients (very short arrows) make deep networks hard to train.",
+  "Exploding gradients (very long arrows) make training unstable.",
+]
+mistakes = [
+  "Stepping along the gradient instead of against it (that climbs).",
+  "Expecting the nearest valley to be the lowest one.",
+]
+
+[[lesson.tries]]
+say = "Switch to hills and valleys."
+set = { surf = "hill" }
+see = "The walk settles in the valley nearest the start, at a height of −0.7."
+
+[[lesson.tries]]
+say = "Start close to the bottom of the bowl."
+set = { x = 1, y = 0 }
+see = "The gradient is short because the ground is nearly flat, so the steps are tiny. After 12 steps the arrow has shrunk to 0.048."
+
+[[lesson.tries]]
+say = "Start high on the far side."
+set = { x = 2.5, y = -1.5 }
+see = "A long arrow at the start: steep ground means big first steps."
+
+[[lesson.real]]
+title = "A few steps against the gradient"
+lang = "Python · NumPy"
+code = '''import numpy as np
+grad = lambda p: np.array([2*p[0] + p[1] - 2, 4*p[1] + p[0]])
+p = np.array([-1.5, 1.5])
+for _ in range(100):
+    p = p - 0.1 * grad(p)
+print(np.round(p, 3))'''
+out = "[ 1.143 -0.286]"
+
+[[lesson.quiz]]
+q = "Which way should you step to make a loss smaller?"
+opts = ["Along the gradient", "Against the gradient", "At right angles to it"]
+a = 1
+why = "The gradient points uphill, so its opposite points downhill."
+
+[[lesson.quiz]]
+q = "The gradient at a point is [0, 0]. What does that mean?"
+opts = ["The ground is flat there", "You are at the highest point", "The surface has no slope anywhere"]
+a = 0
+why = "All partial slopes are zero: a flat spot, which could be a bottom, a top or a saddle."
+
+[[lesson]]
+id = "loss-functions"
+title = "Loss functions"
+level = "Beginner"
+sim = "loss-functions"
+tags = ["loss", "mse", "mae", "error", "outlier", "residual"]
+what = "A loss function turns all of a model's mistakes into one number: how wrong it is. Training means making that number small."
+analogy = "A darts score that counts how far each dart landed from the bullseye, added up for the whole round."
+problem = "Your line misses each point by a different amount, some above and some below. How do you score it with one number?"
+why = """A model cannot improve without a single score to push down. Which score you choose changes which model you get.
+
+Mean squared error punishes big misses heavily. Mean absolute error treats every unit of miss the same, so it shrugs off odd points."""
+idea = """Residual = real value − prediction. MSE averages the squared residuals; MAE averages their sizes.
+
+The best line is the one with the lowest loss. For MSE there is an exact formula (least squares); for MAE you search."""
+watch = [
+  "The dashed residuals from each point to the line.",
+  "The violet squares (MSE) or thick bars (MAE).",
+  "Your line sliding to the best line for that loss.",
+]
+explore = "With the wild point on, find a line by hand whose MAE is below 1.5."
+uses = [
+  "MSE trains most regression models.",
+  "MAE or Huber loss when data has outliers.",
+  "Log loss (cross-entropy) trains classifiers.",
+]
+mistakes = [
+  "Using MSE on data full of outliers and wondering why the model chases them.",
+  "Comparing losses of different kinds (an MSE and an MAE) as if they were the same unit.",
+]
+
+[[lesson.tries]]
+say = "Add one wild point and keep mean squared error."
+set = { out = "1", loss = "mse" }
+see = "The best line tilts up towards the wild point: y = 1.6x − 0.42."
+
+[[lesson.tries]]
+say = "Same wild point, but score with mean absolute error."
+set = { out = "1", loss = "mae" }
+see = "The best line stays with the other seven points: y = 1x + 1.1."
+
+[[lesson.tries]]
+say = "Draw a good line by hand: slope 1, height 1."
+set = { out = "0", w = 1, b = 1 }
+see = "The misses almost vanish: the MSE is 0.025, nearly the best possible 0.024."
+
+[[lesson.real]]
+title = "Two losses for the same line"
+lang = "Python · NumPy"
+code = '''import numpy as np
+x = np.arange(1, 9)
+y = np.array([2.1, 2.9, 4.2, 4.8, 6.1, 7.2, 7.8, 9.1])
+pred = 0.5 * x + 3
+print(round(float(((y - pred) ** 2).mean()), 3), round(float(np.abs(y - pred).mean()), 3))'''
+out = "1.4 1.025"
+
+[[lesson.quiz]]
+q = "One miss is 3 and another is 1. How many times bigger is the first one's squared error?"
+opts = ["3 times", "9 times", "The same"]
+a = 1
+why = "3² = 9 and 1² = 1."
+
+[[lesson.quiz]]
+q = "Your data has a few extreme values you do not trust. Which loss is less affected by them?"
+opts = ["Mean squared error", "Mean absolute error", "Both equally"]
+a = 1
+why = "MAE grows linearly with a miss, so one huge miss cannot dominate."
+
+[[lesson]]
+id = "gradient-descent"
+title = "Gradient descent"
+level = "Intermediate"
+sim = "gradient-descent"
+tags = ["gradient descent", "learning rate", "training", "convergence", "divergence"]
+what = "Gradient descent trains a model by repeatedly measuring which way the loss goes down and taking a small step that way."
+analogy = "Walking down a misty valley: feel the slope, take a step downhill, feel again. Step too timidly and it takes all day; leap and you overshoot onto the other side."
+problem = "A line has a slope and a height. There are endless possible pairs. How does a computer find the pair with the lowest loss?"
+why = """Trying every pair is impossible for a line and hopeless for a network with millions of weights.
+
+The gradient tells you which way is downhill from where you are, so you only ever need local information. This one idea trains almost every model in use today."""
+idea = """Start anywhere. Compute the loss and its gradient. Update each weight: w ← w − learning rate × ∂loss/∂w. Repeat.
+
+The learning rate sets the step size. Too small: slow. Too big: each step overshoots the bottom and the loss grows instead of shrinking."""
+watch = [
+  "The orange line tilting and lifting towards the points.",
+  "The red misses shrinking.",
+  "The dot walking down the loss bowl to the green star.",
+  "The loss curve falling steeply, then flattening.",
+]
+explore = "Find the largest learning rate that still gets close to the best loss within 200 steps."
+uses = [
+  "Training linear models, neural networks and language models.",
+  "Variants like momentum and Adam (in the Deep learning track).",
+  "Learning-rate schedules that start big and shrink.",
+]
+mistakes = [
+  "Choosing a learning rate without watching the loss curve.",
+  "Stopping too early because the loss is still falling slowly.",
+  "Not scaling features first: unscaled data makes the bowl a long narrow valley.",
+]
+
+[[lesson.tries]]
+say = "Use a tiny learning rate."
+set = { rate = "0.005" }
+see = "Every step is safe but small. After 200 steps the loss is still 6.862, far from the best 1.479."
+
+[[lesson.tries]]
+say = "Use a bold learning rate."
+set = { rate = "0.1" }
+see = "The path zig-zags across the bowl but reaches the best loss of 1.479 well before step 200."
+
+[[lesson.tries]]
+say = "Push the learning rate too far."
+set = { rate = "0.12" }
+see = "Each step overshoots more than the last. The loss climbs past a trillion and training diverges."
+
+[[lesson.tries]]
+say = "Start from a very different line."
+set = { rate = "0.04", w0 = 5, b0 = -5 }
+see = "A different path down the bowl, but it reaches nearly the same line: a loss of 1.485."
+
+[[lesson.real]]
+title = "Gradient descent for a line, by hand"
+lang = "Python · NumPy"
+code = '''import numpy as np
+x = np.array([0.0, 1.0, 2.0, 3.0, 4.0])
+y = np.array([2.0, 5.1, 7.9, 11.2, 13.8])
+w, b, rate = 0.0, 0.0, 0.04
+for step in range(2000):
+    error = w * x + b - y
+    w -= rate * 2 * (error * x).mean()
+    b -= rate * 2 * error.mean()
+print(round(w, 2), round(b, 2))'''
+out = "2.97 2.06"
+
+[[lesson.quiz]]
+q = "The loss gets bigger every step. What is the most likely cause?"
+opts = ["The learning rate is too big", "The learning rate is too small", "There are too many points"]
+a = 0
+why = "Big steps overshoot the bottom and land higher on the other side, again and again."
+
+[[lesson.quiz]]
+q = "In w ← w − rate × gradient, why the minus sign?"
+opts = ["The gradient points uphill, so we step the opposite way", "To keep w positive", "It is a typo for plus"]
+a = 0
+why = "Descent means going down, against the gradient."

@@ -59,6 +59,24 @@ jobs:
       - name: every prediction is right and every lesson finishes
         run: npm run test:e2e
 
+  ml-oracles:
+    # The Machine Learning module's maths against NumPy and scikit-learn, every lesson's code sample against what it
+    # prints, and every simulation input and "Try it" line against what the simulation shows.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy scikit-learn
+      - name: maths engine and code samples match NumPy and scikit-learn
+        run: python tests/ml/check_ml.py
+      - name: every simulation input and every "Try it" line
+        run: node tests/ml/sims.test.cjs
+
   nosql-oracles:
     # The NoSQL module's engines against real or independent implementations: mingo (MongoDB queries), PyMongo's
     # bson (BSON bytes), a real redis-server, moto (DynamoDB) and the DataStax Cassandra driver (Murmur3 tokens).
