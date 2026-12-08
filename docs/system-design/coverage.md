@@ -61,7 +61,8 @@ problem.
 | 2 | Server and networking foundations: 10 new concepts with labs, load-balancing chapters, 36 interview questions | Done |
 | 3 | Five request journeys: one concept with five two-way chapters, optional parts marked on the diagram, a journey lab, 4 interview questions | Done |
 | 4 | Distributed systems, async flows and application architecture: 12 new concepts with labs (consistency models, Raft, service discovery, 2PC, sagas, outbox and CDC, delivery guarantees, backpressure, job scheduling, resharding, CQRS, event sourcing), new chapters on cache stampedes, consumer-group rebalancing and rate-limiting algorithms, modular monolith, 36 interview questions | Done |
-| 5 | Reliability, security and cloud | Next |
+| 5 | Reliability, security and cloud: 13 new concepts with labs (SLOs, disaster recovery, network security, authorization, multi-tenancy, zones and regions, multi-region, containers, Kubernetes, autoscaling, serverless, deployments, cost; serverless prices are AWS us-east-1 list prices checked 2026-12-08), 39 interview questions | Done |
+| 6 | From One Server to Millions of Users track | Next |
 
 ## Coverage matrix
 
