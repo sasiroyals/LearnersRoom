@@ -1,0 +1,218 @@
+id = "ai-request-path"
+title = "Anatomy of a model call"
+stage = "path"
+focus = "From an app's prompt to streamed tokens, hop by hop"
+icon = "gpu"
+summary = "An app sends a prompt; a gateway checks who is calling and how many tokens they may use; a router picks a GPU server; the server reads the prompt, then writes the answer one token at a time and streams each one back. It looks like an ordinary API call, but it is slower, far more expensive per request, and priced in tokens."
+analogy = "Ordering at a restaurant with one famous chef. The host checks your booking and your budget, the waiter takes your order to the kitchen, the chef reads the whole order first, then sends each dish out as soon as it is ready instead of making you wait for the full meal."
+edge = [["app", "gw"], ["gw", "router"], ["router", "gpu"], ["router", "usage"]]
+
+[[node]]
+id = "app"
+label = "Chat app"
+kind = "client"
+tools = "A web or phone app calling an AI API"
+x = 90
+y = 250
+note = "Sends the conversation so far plus the new question, and reads the answer as it streams."
+
+[[node]]
+id = "gw"
+label = "API gateway"
+kind = "gateway"
+tools = "Envoy, Kong or a cloud API gateway"
+x = 290
+y = 250
+note = "Checks the API key and the caller's **token budget** (tokens per minute), then keeps the streaming connection open."
+
+[[node]]
+id = "router"
+label = "Model router"
+kind = "service"
+tools = "A Go or Rust service; open-source gateways such as LiteLLM do the same job"
+x = 500
+y = 250
+note = "Knows which GPU servers run which model, picks the least busy one, and relays tokens back."
+
+[[node]]
+id = "gpu"
+label = "GPU model server"
+kind = "gpu"
+tools = "An H100 running an inference engine such as vLLM, TensorRT-LLM or TGI"
+x = 760
+y = 150
+note = "Holds the model's weights in GPU memory. Reads the prompt (prefill), then generates one token per step for every request in its batch."
+
+[[node]]
+id = "usage"
+label = "Token usage log"
+kind = "stream"
+tools = "Kafka, then a billing database"
+x = 760
+y = 390
+note = "Input and output token counts for every call: the basis of billing, budgets and capacity planning."
+
+# ---------- chapters ----------
+[[sim]]
+id = "call"
+title = "One call, end to end"
+intro = "Mia asks a chat app to explain a confusing paragraph from a contract. The app sends her question to a hosted model. Follow it hop by hop."
+outro = "The first words reached Mia about a tenth of a second after the GPU started, and the rest streamed in at about 50 tokens a second. Every hop before the GPU was ordinary web plumbing; the GPU did the expensive part."
+data = {gpu = "8B model, batch 255 of 256"}
+stats = {"Tokens in" = "0", "Tokens out" = "0"}
+step = [
+  {from = "app", to = "gw", msg = "POST /v1/chat (stream: true)", talk = "Explain this paragraph in plain words, please.", say = "The app sends the **prompt**: the system instructions, the conversation so far and Mia's new question, about 1,000 **tokens** (word pieces).", stats = {"Tokens in" = "1,000"}},
+  {from = "gw", to = "gw", msg = "key ok; 41k of 50k tokens this minute", talk = "Valid key. Room in this minute's budget.", say = "The gateway checks the key and the caller's **tokens-per-minute budget**. Budgets are counted in tokens, not requests, because a long prompt costs far more than a short one.", ms = 2, took = "a key check and a counter in memory"},
+  {from = "gw", to = "router", msg = "model: 8b-chat", talk = "This one is for the 8B chat model.", say = "The **model router** knows every GPU server and what it is running."},
+  {from = "router", to = "gpu", msg = "join batch on server g-3", talk = "Server g-3 has a free slot. Taking it.", say = "The router sends the request to a server with room in its **batch**. The server is already generating answers for 255 other people.", data = {gpu = "8B model, batch 256 of 256"}, ask = {q = "The GPU server is already busy with 255 other requests. What happens to Mia's?", options = ["It waits until all 255 have finished", "It joins the batch and is worked on alongside them", "The server refuses it"], answer = 1, why = "Modern inference engines add new requests to the running batch at the next step. One GPU step produces a token for every request in the batch at once."}},
+  {from = "gpu", to = "gpu", msg = "prefill: read 1,000 tokens", talk = "Reading the whole prompt first.", say = "**Prefill**: the model reads all 1,000 prompt tokens in one pass. On an H100 this takes about 32 ms of arithmetic for an 8-billion-parameter model.", ms = 32, took = "prefill of 1,000 tokens"},
+  {from = "gpu", to = "router", msg = "token 1: \"This\"", talk = "\"This\"", say = "The first **token** is ready. Time to first token is the number users feel most.", ms = 20, took = "one decode step", stats = {"Tokens out" = "1"}, ask = {q = "Why send the first token now instead of waiting for the whole answer?", options = ["Tokens are cheaper one at a time", "The full answer takes about 5 seconds; streaming lets Mia start reading after a tenth of a second", "The GPU cannot hold a whole answer"], answer = 1, why = "Generating 250 tokens at 50 a second takes 5 seconds. Streaming turns a 5-second wait into an answer that starts almost at once."}},
+  {from = "gw", to = "app", msg = "stream: \"This clause means…\"", talk = "\"This clause means the landlord must…\"", say = "Tokens flow back over the open connection as **server-sent events**, one small message per token or few tokens.", stats = {"Tokens out" = "120"}},
+  {from = "gpu", to = "router", msg = "token 250, stop", talk = "\"…before the end of the month.\" Done.", say = "Each decode step takes about 20 ms because the GPU must read all 16 GB of weights from memory once per step. 250 tokens take about 5 seconds.", ms = 5000, took = "250 decode steps at about 20 ms each", stats = {"Tokens out" = "250"}},
+  {from = "router", to = "usage", msg = "1,000 in, 250 out", talk = "Log it: 1,000 tokens in, 250 out.", say = "The router records the token counts. They drive the bill, the budget check on the next call and capacity planning."},
+]
+
+[[sim]]
+id = "different"
+title = "Why a model call is not a normal API call"
+intro = "Compare Mia's chat request with an ordinary request to the same company's web API, such as loading her profile."
+outro = "Thousands of times slower, priced per token, and dependent on scarce GPUs: everything else in AI system design (budgets, batching, caching, routing, streaming) exists because of these three differences."
+stats = {"Profile request" = "8 ms", "Chat request" = "-"}
+step = [
+  {from = "app", to = "gw", msg = "GET /profile vs POST /chat", talk = "Two requests leave the app.", say = "Both pass the same gateway, but they are very different kinds of work."},
+  {from = "gw", to = "router", msg = "route the chat call", talk = "The chat call goes to the model router.", say = "A normal request touches a few servers and a database for a few milliseconds."},
+  {from = "router", to = "gpu", msg = "generate 250 tokens", talk = "Generate an answer of about 250 tokens.", say = "A chat request holds a slot on a GPU for the whole answer: here about 5 seconds.", stats = {"Chat request" = "5.1 s"}, ask = {q = "A profile load costs a fraction of a cent of server time. Roughly what share of an H100 does Mia's answer use for its 5 seconds?", options = ["All of it", "About 1/256 of it, because 256 requests share each step", "Nothing, the model is pre-computed"], answer = 1, why = "Batching is what makes it affordable: the 5 seconds are shared with up to 255 other requests."}},
+  {from = "gpu", to = "router", msg = "cost: 250 output tokens", talk = "That answer used 250 output tokens.", say = "Work grows with tokens, so prices and budgets are per token. A 2,000-token answer costs eight times a 250-token one."},
+  {from = "router", to = "usage", msg = "count tokens", talk = "Count every token.", say = "The usage log is as important here as the request log is for a web API."},
+  {from = "gw", to = "app", msg = "stream the answer", talk = "Streaming the answer.", say = "And the answer must stream, or users would stare at a spinner for seconds."},
+]
+
+[[sim]]
+id = "busy"
+title = "When every GPU is full"
+intro = "Evening peak: every GPU server's batch is full. A new request arrives. GPUs cannot be added in seconds, so the router has to decide what to do with it."
+outro = "The request waited about a second in a short queue, then took a freed slot. When the queue is longer than a request can sensibly wait, the right answer is a quick, honest refusal (429 with a retry time), not a two-minute wait."
+data = {gpu = "batch 256 of 256 (full)"}
+stats = {"Waiting" = "0"}
+step = [
+  {from = "app", to = "gw", msg = "POST /v1/chat", talk = "Summarise my notes, please.", say = "A new request at the busiest time of day."},
+  {from = "gw", to = "router", msg = "route", talk = "For the chat model.", say = "The budget check passes."},
+  {from = "router", to = "router", msg = "no free slot; queue it (3 waiting)", talk = "Every batch is full. Joining the queue, 3 ahead.", say = "The router holds a short **queue** and estimates the wait from how fast slots are freeing up.", stats = {"Waiting" = "4"}, ask = {q = "Answers finish at about 19 a second per server. With 3 requests ahead and one server, roughly how long is the wait?", options = ["Under a quarter of a second", "About 5 seconds", "About a minute"], answer = 0, why = "A full server finishes about 19 answers a second, so a slot frees every 50 ms or so; 3 ahead means about 0.2 s."}},
+  {from = "gpu", to = "router", msg = "request 81 finished", talk = "One answer is done; a slot is free.", say = "Requests finish at different times, so slots free up continuously.", data = {gpu = "batch 255 of 256"}},
+  {from = "router", to = "gpu", msg = "join batch", talk = "Taking that slot.", say = "The queued request joins the batch.", data = {gpu = "batch 256 of 256 (full)"}, stats = {"Waiting" = "3"}},
+  {from = "gpu", to = "router", msg = "first token", talk = "\"Here is a summary…\"", say = "It started after a short wait instead of a failure.", ms = 52, took = "prefill and the first decode step"},
+  {from = "gw", to = "app", msg = "stream", talk = "Streaming.", say = "If the queue had been minutes long, the router should have answered **429 Too Many Requests** with a retry time at once."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "You run a chat API on GPU servers that each run one copy of an 8-billion-parameter model on an H100. Each request reads about 1,000 tokens and writes about 250. A server's capacity is worked out from its memory and bandwidth (open it to see how), not typed in. Push the traffic and keep the GPUs, not the plumbing, as the only thing you have to scale."
+rps = 100
+flow = [
+  {name = "Chat request", share = 1.0, path = ["app", "gw", "router", "gpu"]},
+]
+node = [
+  {id = "gw", n = 1},
+  {id = "router", n = 1},
+  {id = "gpu", n = 6, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
+]
+goal = [
+  {text = "Push traffic until the **GPU servers** go past 100%.", overload = "gpu", hold = 2, win = "Each server finishes about 19 answers a second. The gateway and router barely notice the same traffic."},
+  {text = "Serve **300** requests a second with under **1%** errors.", rps = 300, err = 1, win = "About 16 GPU servers: at roughly $5,000 a month each, the GPUs are almost the whole bill."},
+  {text = "At **200** a second, **kill a server** and keep errors under **1%**.", rps = 200, killed = true, err = 1, win = "One spare GPU server is the cheapest insurance you can buy against a GPU failure."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A **model call** is an API request whose real work happens on a **GPU server** that holds a language model in its memory. The app sends a **prompt** (instructions, conversation history and the question, measured in **tokens**, pieces of words about 4 characters long). The server first reads the whole prompt in one pass (**prefill**), then writes the answer one token per step (**decode**), and the answer **streams** back as it is written.",
+  "Around the GPU sits ordinary web plumbing: an **API gateway** that checks the key and a **token budget**, a **model router** that picks a server with room, and a **usage log** that counts tokens for billing. Each of those hops takes milliseconds; the GPU part takes seconds.",
+  "Three things make AI systems different: requests are thousands of times slower than a normal API call, they cost money in proportion to tokens, and the hardware is scarce and expensive. **Batching** (many requests sharing each GPU step) is what makes the economics work, and it is the thread through the rest of this module.",
+]
+flow_title = "A model call in five moves"
+flow = [
+  {t = "Check", d = "key and tokens-per-minute budget at the gateway"},
+  {t = "Route", d = "pick a GPU server with a free batch slot"},
+  {t = "Prefill", d = "read the whole prompt in one pass"},
+  {t = "Decode and stream", d = "one token per step, sent as soon as it exists"},
+  {t = "Count", d = "log tokens in and out for billing and budgets"},
+]
+key = [
+  {term = "Token", means = "The unit a language model reads and writes: a word or part of a word. English averages about 4 characters, or three quarters of a word, per token."},
+  {term = "Prompt", means = "Everything sent to the model for one call: instructions, retrieved documents, the conversation so far and the question."},
+  {term = "Prefill", means = "The model reading the prompt. All prompt tokens are processed together, so it is limited by arithmetic."},
+  {term = "Decode", means = "Writing the answer, one token per step. Each step reads every weight from GPU memory, so it is limited by memory bandwidth."},
+  {term = "Batch", means = "The requests a GPU server works on together. One decode step produces one token for each of them."},
+  {term = "Time to first token (TTFT)", means = "How long until the first word of the answer appears: queueing, routing and prefill."},
+  {term = "Token budget", means = "A limit on tokens per minute per customer, checked at the gateway, because tokens (not requests) measure the work."},
+]
+numbers = [
+  "An 8-billion-parameter model in 16-bit numbers is **16 GB** of weights; one H100 has **80 GB** of memory and reads it at **3.35 TB/s**.",
+  "One decode step for a full batch of 256 on that setup: about **20 ms**, so each user sees about **50 tokens a second**.",
+  "A server with continuous batching finishes about **19** answers of 250 tokens a second (with 1,000-token prompts), about **4,800 tokens a second**.",
+  "An H100 rents for about **$6.88 an hour** on AWS on demand (checked December 2026), about **$5,000 a month**.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "The path of one call", text = ["Gateway, router, GPU, stream, usage log. Only the GPU step is slow; the rest is the same plumbing as any web API.", "Prefill reads the prompt once; decode then writes one token per step, and every token is streamed the moment it exists."], sim = "call"},
+  {title = "What makes it different", text = ["Seconds instead of milliseconds, a price per token, and hardware you cannot add in a hurry.", "That is why budgets are in tokens, why answers stream, and why GPU servers batch hundreds of requests at once."], sim = "different"},
+  {title = "When the GPUs are full", text = ["A short queue in the router absorbs bursts: slots free up every few tens of milliseconds as answers finish.", "When the expected wait is longer than a user would accept, refuse quickly with 429 and a retry time instead of letting requests pile up and time out."], sim = "busy"},
+]
+choose = [
+  {q = "Where should the per-customer limit be enforced, and in what unit?", option = [
+    {name = "Requests per minute, at the GPU server", grade = "Weak", text = "A request can be 50 tokens or 50,000. Counting requests lets one customer with huge prompts use a hundred times their share, and by the time the GPU sees it the work is already queued."},
+    {name = "Tokens per minute, at the gateway", grade = "Strong", text = "Tokens measure the real work. Checking at the gateway refuses over-budget calls before they use any GPU time.", sim = "call"},
+    {name = "No limits: let the queue sort it out", grade = "Weak", text = "One heavy customer would fill every batch and every queue, and everyone else would wait."},
+  ]},
+  {q = "Answers take about 5 seconds to generate. How should they reach the user?", option = [
+    {name = "Return the full answer when it is done", grade = "Weak", text = "A 5-second blank screen feels broken, and a dropped connection near the end loses all the work."},
+    {name = "Stream each token as soon as it is generated", grade = "Strong", text = "The user starts reading after about a tenth of a second, and the total time is the same.", sim = "call"},
+    {name = "Ask the model for shorter answers", grade = "Good", text = "Shorter answers do help latency and cost, but some questions need long answers; you still want them to stream."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Limit unit", pick = "tokens per minute", over = "requests per minute", why = "Work and cost grow with tokens. A request limit is easy to explain but lets long prompts take far more than their share."},
+  {choice = "Full GPUs", pick = "a short queue, then a fast 429", over = "an unbounded queue", why = "Users will wait a second, not a minute. A request that will time out anyway should be refused before it takes a slot."},
+]
+related = ["inference-router"]
+
+[learn.interview]
+intro = "Almost every AI design question starts here. Interviewers want to hear that you know where the time and money go in one call before you draw a fleet."
+when = [
+  "At the start of any design that calls a language model: draw this path first.",
+  "When asked about limits or pricing: tokens, not requests.",
+  "When asked about latency: separate time to first token from the time to write the whole answer.",
+]
+say = [
+  {weak = "The app calls the model and gets an answer.", strong = "The gateway checks a token budget, the router picks a GPU server with a free batch slot, prefill reads the 1,000-token prompt in about 30 ms, then decode streams about 50 tokens a second, and the token counts go to a usage log for billing."},
+  {weak = "We rate-limit requests.", strong = "We limit tokens per minute per customer at the gateway, because a 50,000-token prompt is a thousand times the work of a 50-token one."},
+]
+traps = [
+  "Treating a model call like a 10 ms API call and forgetting it holds a GPU slot for seconds.",
+  "Waiting for the full answer before replying instead of streaming.",
+  "Limiting requests instead of tokens.",
+]
+
+[[learn.check]]
+q = "Which step of a model call is usually limited by GPU memory bandwidth?"
+options = ["Prefill, reading the prompt", "Decode, writing one token per step", "The gateway's key check"]
+answer = 1
+why = "Every decode step reads all the weights from memory to produce just one token per request."
+
+[[learn.check]]
+q = "Why do AI APIs count tokens rather than requests for budgets?"
+options = ["Tokens are easier to count", "The work and cost of a call grow with its tokens", "Requests cannot be counted when streaming"]
+answer = 1
+why = "A long prompt or long answer is many times the GPU work of a short one."
+
+[[learn.check]]
+q = "A user waits 0.1 s for the first word and 5 s for the last. What should the latency target focus on first?"
+options = ["Time to first token, because the answer streams", "Only the total time", "Neither, users do not mind waiting"]
+answer = 0
+why = "With streaming, the user starts reading after the first token; time per output token then decides whether reading keeps up."
+
+[[learn.check]]
+q = "All GPU batches are full and the estimated wait is 90 seconds. What should the router do with a new request?"
+options = ["Queue it anyway", "Answer 429 with a retry time, or send it to a smaller model if allowed", "Add a GPU server in the next second"]
+answer = 1
+why = "A request that will time out should be refused early and honestly. New GPU servers take minutes to start."

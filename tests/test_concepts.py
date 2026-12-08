@@ -29,18 +29,23 @@ def test_catalog():
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
 def test_concept(path):
+    check_concept(path, CAT, {p["id"] for p in PROBLEMS})
+
+
+def check_concept(path, cat, problem_ids, kinds=CONCEPT_KINDS):
+    """One concept file against its catalog. AI System Design (tests/test_ai_sd.py) checks its concepts with this too."""
     d = tomllib.loads(path.read_text())
     assert d["id"] == path.stem, "file name must match id"
-    entry = next((c for c in CAT["concept"] if c["id"] == d["id"]), None)
+    entry = next((c for c in cat["concept"] if c["id"] == d["id"]), None)
     assert entry, "concept must be listed in concepts/catalog.toml"
     for k in ("title", "stage", "focus"):
         assert d[k] == entry[k], f"{k} differs from the catalog"
     assert d.get("summary") and d.get("analogy"), "needs a summary and an everyday comparison"
     nodes = {n["id"]: n for n in d["node"]}
     assert len(nodes) == len(d["node"]), "duplicate node id"
-    assert d.get("icon", "service") in CONCEPT_KINDS
+    assert d.get("icon", "service") in kinds
     for n in d["node"]:
-        assert n["kind"] in CONCEPT_KINDS, n
+        assert n["kind"] in kinds, n
         assert 70 <= n["x"] <= 930 and 30 <= n["y"] <= 490, f"{n['id']} is off the canvas"
         assert n.get("note") and n.get("tools"), f"{n['id']} needs a note and real tools"
     edges = set()
@@ -109,7 +114,6 @@ def test_concept(path):
     assert I["when"] and I.get("say") and I.get("traps"), "In interviews needs when, say and traps"
     for x in I["say"]:
         assert x["weak"] and x["strong"], x
-    problem_ids = {p["id"] for p in PROBLEMS}
     for r in L.get("related", []):
         assert r in problem_ids, f"related problem {r} does not exist"
     assert len(L["check"]) >= 4, "at least four Check yourself questions"

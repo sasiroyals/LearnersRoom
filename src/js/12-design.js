@@ -2,7 +2,7 @@
    and Design problems (a live step-through simulation of requests moving through the architecture, next to an
    interview walkthrough). Both are data: content/design/*.toml become SD_CATALOG and SD_PROBLEMS, and
    content/design/concepts/*.toml become SD_STAGES, SD_CONCEPT_CATALOG and SD_CONCEPTS (injected by build.py). */
-const sd = { seen:{}, quiz:{}, cat: store.get('lr.sd.cat')==='problems' ? 'problems' : 'concepts', view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false, full:false, mode:'watch', run:'live' };
+const sd = { deck:'sd', seen:{}, quiz:{}, cat: store.get('lr.sd.cat')==='problems' ? 'problems' : 'concepts', view:'list', id:null, sim:0, k:0, sec:0, play:null, anim:null, sel:null, pending:0, answers:{}, deepPick:{}, keepScroll:false, full:false, mode:'watch', run:'live' };
 const SD_GRADE = {Weak:0, Good:1, Strong:2};
 /* Problems retired in the December 2026 rebuild, each mapped to the closest problem that replaced it, so old links,
    bookmarks, My Plan tasks, Coach history and "continue where you left off" still open something sensible. The aliases
@@ -25,7 +25,27 @@ const sdId = id=> SD_MOVED[id] && SD_PROBLEMS[SD_MOVED[id]] ? SD_MOVED[id] : id;
 const SD_CSECTIONS = [['idea','The idea'],['how','How it works'],['choose','Choices'],['use','In interviews'],['check','Check yourself']];
 const sdIsC = ()=> sd.cat==='concepts';
 const sdSections = ()=> sdIsC() ? SD_CSECTIONS : SD_JOURNEY;   /* problems follow our ten-step journey (12c-journey.js) */
-const sdCatalog = ()=> sdIsC() ? SD_CONCEPT_CATALOG : SD_CATALOG;
+/* Two decks share this player. System Design (sd) and AI System Design (ai: content/ai-sd/, the same format). Each deck
+   has its own lists; the lessons themselves all live in SD_CONCEPTS and SD_PROBLEMS, so every feature works on both. */
+const SD_DECKS = {
+  sd:{title:'System design', cc:SD_CONCEPT_CATALOG, st:SD_STAGES, pc:SD_CATALOG, ps:SD_PSTAGES},
+  ai:{title:'AI system design', cc:AI_CONCEPT_CATALOG, st:AI_STAGES, pc:AI_CATALOG, ps:AI_PSTAGES},
+};
+const sdD = ()=> SD_DECKS[sd.deck] || SD_DECKS.sd;
+/* the deck a lesson belongs to: the current one when it lists the id (a problem can be in both), else the one that does */
+function sdDeckOf(id){
+  const has = k=> SD_DECKS[k].cc.some(c=> c.id===id) || SD_DECKS[k].pc.some(c=> c.id===id);
+  return has(sd.deck) ? sd.deck : has('ai') ? 'ai' : 'sd';
+}
+/* the header tab and page area follow the deck */
+function sdDeckTab(){
+  if(mode!=='design') return;
+  /* the AI deck lights the shared "AI and ML" tab once it exists, else System Design */
+  const tab = sd.deck==='ai' && document.querySelector('.modes .tab[data-mode="ai"]') ? 'ai' : 'design';
+  document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tab); t.tabIndex = t.dataset.mode===tab ? 0 : -1; });
+  document.body.dataset.area = sd.deck==='ai' ? 'ai-sd' : 'system-design';
+}
+const sdCatalog = ()=> sdIsC() ? sdD().cc : sdD().pc;
 const sdStore = ()=> sdIsC() ? SD_CONCEPTS : SD_PROBLEMS;
 const SD_KIND = {dns:'DNS server', client:'client', lb:'load balancer', gateway:'API gateway', service:'service', cache:'cache', db:'database', queue:'queue', store:'object storage', cdn:'CDN', worker:'worker', search:'search index', ext:'external', stream:'stream'};
 const SD_W = 1000, SD_H = 536, NW = 160, NH = 70, SD_DEPTH = 9;
@@ -103,47 +123,58 @@ function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='
 
 function renderDesign(){
   sdStop();
+  if(sd.deck==='ai' && sd.view==='evo') sd.view = 'list';   /* the evolution track belongs to System Design */
+  sdDeckTab();
   const root = $('#sd');
   if(sd.view==='prob' && sdStore()[sd.id]) return sdRenderProb();
   if(sd.view==='evo') return evOpen();
   sd.view = 'list';
-  root.className = 'sd view-list';
-  const nC = SD_CONCEPT_CATALOG.filter(c=>SD_CONCEPTS[c.id]).length, nP = SD_CATALOG.filter(c=>SD_PROBLEMS[c.id]).length;
-  const tabs = `<div class="seg-tabs sd-cats" role="tablist" aria-label="System design">`
+  root.className = 'sd view-list' + (sd.deck==='ai' ? ' sd-deck-ai' : '');
+  const D = sdD(), ai = sd.deck==='ai';
+  const nC = D.cc.filter(c=>SD_CONCEPTS[c.id]).length, nP = D.pc.filter(c=>SD_PROBLEMS[c.id]).length;
+  const tabs = `<div class="seg-tabs sd-cats" role="tablist" aria-label="${esc(D.title)}">`
     + `<button role="tab" data-cat="concepts" aria-selected="${sdIsC()}">Concepts <span class="sd-cat-n">${nC}</span></button>`
     + `<button role="tab" data-cat="problems" aria-selected="${!sdIsC()}">Design problems <span class="sd-cat-n">${nP}</span></button></div>`;
-  root.innerHTML = `<div class="pset-in"><div class="pset-top"><div><h1>System design</h1>
-    <p class="pset-sub">${sdIsC()
+  const ways = ai ? `<div class="pset-ways"><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build an AI system from GPU servers, vector stores and caches, then send it traffic</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-tosd"><span><b>System Design basics</b><span>Load balancers, caches, queues and databases: the parts every AI system is built on</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`
+    : `<div class="pset-ways"><button type="button" class="pset-algo" id="sd-evo"><span><b>From one server to millions</b><span>Grow one design in ${EVO_STAGES.length} steps and see what breaks at each</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build your own system, send it traffic, run a flash sale</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-drills"><span><b>Architecture challenge</b><span>Choose designs, estimate capacity, find the bottleneck</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>${AI_CONCEPT_CATALOG.length ? `<button type="button" class="pset-algo" id="sd-toai"><span><b>AI System Design</b><span>Model calls, GPU servers, batching and cost: the same ideas for AI products</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>` : ''}</div>`;
+  const sub = ai ? (sdIsC()
+      ? 'How AI products run at scale: the path of a model call, GPU servers, retrieval, caching and cost. Each concept is a short lesson in chapters: watch tokens and requests move, guess what happens next, then push live traffic through it yourself.'
+      : 'AI design problems, each worked through in the same ten steps around a live simulation, from requirements and token maths to GPU fleets, failures and cost.')
+    : null;
+  root.innerHTML = `<div class="pset-in"><div class="pset-top"><div><h1>${esc(D.title.charAt(0).toUpperCase() + D.title.slice(1))}</h1>
+    <p class="pset-sub">${sub ? sub : sdIsC()
       ? 'Start with the basics. Each concept is a short lesson in chapters: watch requests move through the parts one step at a time, guess what happens next, then check yourself.'
       : 'Design problems, each worked through in ten steps around a live simulation: understand the problem, estimate the load, build a first design, watch requests flow, push the traffic, improve it, break it, weigh the cost, then defend the final design.'}</p></div>
-    ${tabs}</div><div class="pset-ways"><button type="button" class="pset-algo" id="sd-evo"><span><b>From one server to millions</b><span>Grow one design in ${EVO_STAGES.length} steps and see what breaks at each</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build your own system, send it traffic, run a flash sale</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-drills"><span><b>Architecture challenge</b><span>Choose designs, estimate capacity, find the bottleneck</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
+    ${tabs}</div>${ways}` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
   root.querySelectorAll('[data-cat]').forEach(b=> b.onclick = ()=>{ sd.cat = b.dataset.cat; store.set('lr.sd.cat', sd.cat); renderDesign(); });
   root.querySelectorAll('[data-sd]:not([disabled])').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.sd));
-  $('#sd-evo').onclick = ()=>{ sd.view = 'evo'; renderDesign(); };
+  if($('#sd-evo')) $('#sd-evo').onclick = ()=>{ sd.view = 'evo'; renderDesign(); };
   $('#sd-build').onclick = ()=> setMode('build');
-  $('#sd-drills').onclick = ()=> drStart('arch');
+  if($('#sd-drills')) $('#sd-drills').onclick = ()=> drStart('arch');
+  if($('#sd-toai')) $('#sd-toai').onclick = ()=>{ sd.deck = 'ai'; sd.cat = 'concepts'; renderDesign(); window.scrollTo(0, 0); };
+  if($('#sd-tosd')) $('#sd-tosd').onclick = ()=>{ sd.deck = 'sd'; sd.cat = 'concepts'; renderDesign(); window.scrollTo(0, 0); };
 }
 function sdProblemList(){
-  const built = SD_CATALOG.filter(c=>SD_PROBLEMS[c.id]).length;
-  return `<div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any part to read what it does. Then follow the ten numbered steps beside it, in order: they are how an engineer takes a system from a blank page to a design they can defend.${SD_CONCEPT_CATALOG.some(c=>SD_CONCEPTS[c.id]) ? ' New to system design? <button type="button" class="link-btn inline" data-cat="concepts">Start with the concepts</button>.' : ''}</div>
-    <p class="sd-ready">${built} of ${SD_CATALOG.length} problems ready</p>`
-    + SD_PSTAGES.map((st,si)=>{
-      const cs = SD_CATALOG.filter(c=>c.stage===st.id); if(!cs.length) return '';
+  const D = sdD(), built = D.pc.filter(c=>SD_PROBLEMS[c.id]).length;
+  return `<div class="sd-how"><b>How to use it.</b> Open a problem and press <b>Next</b> to send a request through the design one hop at a time. Click any part to read what it does. Then follow the ten numbered steps beside it, in order: they are how an engineer takes a system from a blank page to a design they can defend.${D.cc.some(c=>SD_CONCEPTS[c.id]) ? ' New to ' + esc(D.title) + '? <button type="button" class="link-btn inline" data-cat="concepts">Start with the concepts</button>.' : ''}</div>
+    <p class="sd-ready">${built} of ${D.pc.length} problems ready</p>`
+    + D.ps.map((st,si)=>{
+      const cs = D.pc.filter(c=>c.stage===st.id); if(!cs.length) return '';
       return `<div class="sd-stage-h"><span class="sd-stage-n">${si+1}</span><div><h2>${esc(st.title)}</h2><p>${esc(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
-        const ready = !!SD_PROBLEMS[c.id], num = SD_CATALOG.indexOf(c)+1;
+        const ready = !!SD_PROBLEMS[c.id], num = D.pc.indexOf(c)+1;
         return `<li><button class="pset-row sd-row" data-sd="${c.id}" ${ready?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${ready ? 'lvl-'+esc(c.level.toLowerCase()) : 'soon'}">${ready ? esc(c.level) : 'Soon'}</span></button></li>`;
       }).join('') + `</ul></div>`;
     }).join('') + `<p class="sd-tm">Problems are named for what they do, not after any company's product. Where a company or product is mentioned in a lesson, its name and trademarks belong to its owner; Learners Room is an independent educational platform and is not affiliated with, sponsored by or endorsed by these companies.</p>`;
 }
 /* Concepts are a path: stages in order, each a numbered list. A small drawing of the part each concept is about sits at the start of its row. */
 function sdConceptList(){
-  const built = SD_CONCEPT_CATALOG.filter(c=>SD_CONCEPTS[c.id]).length, first = SD_CONCEPT_CATALOG.find(c=>SD_CONCEPTS[c.id]);
+  const D = sdD(), built = D.cc.filter(c=>SD_CONCEPTS[c.id]).length, first = D.cc.find(c=>SD_CONCEPTS[c.id]);
   return `<div class="sd-how"><b>How to use it.</b> Go in order: each concept uses the ones before it. Inside a concept, press <b>Next</b> to move one step, answer the guesses, and read the lesson beside it. Every interview problem is built from these parts.${first ? ` <button type="button" class="link-btn inline" data-sd="${first.id}">Start with ${esc(first.title.toLowerCase())}</button>.` : ''}</div>
-    <p class="sd-ready">${built} of ${SD_CONCEPT_CATALOG.length} concepts ready</p>`
-    + SD_STAGES.map((st,si)=>{
-      const cs = SD_CONCEPT_CATALOG.filter(c=>c.stage===st.id); if(!cs.length) return '';
+    <p class="sd-ready">${built} of ${D.cc.length} concepts ready</p>`
+    + D.st.map((st,si)=>{
+      const cs = D.cc.filter(c=>c.stage===st.id); if(!cs.length) return '';
       return `<div class="sd-stage-h"><span class="sd-stage-n">${si+1}</span><div><h2>${esc(st.title)}</h2><p>${esc(st.blurb)}</p></div></div><div class="pset-topic"><ul class="pset-rows">` + cs.map(c=>{
-        const C = SD_CONCEPTS[c.id], num = SD_CONCEPT_CATALOG.indexOf(c)+1, kind = C && C.icon || (C && C.node && C.node[1] ? C.node[1].kind : 'service');
+        const C = SD_CONCEPTS[c.id], num = D.cc.indexOf(c)+1, kind = C && C.icon || (C && C.node && C.node[1] ? C.node[1].kind : 'service');
         return `<li><button class="pset-row sd-row sd-crow" data-sd="${c.id}" ${C?'':'disabled'}><span class="sd-i" aria-hidden="true">${num}</span><span class="sd-cico k-${esc(kind)}" aria-hidden="true">${C ? sdIcon(kind) : ''}</span><span class="pt">${esc(c.title)}</span><span class="ps">${esc(c.focus)}</span><span class="lvl ${C?'':'soon'}">${C ? `${C.sim.length} chapters` : 'Soon'}</span></button></li>`;
       }).join('') + `</ul></div>`;
     }).join('');
@@ -151,6 +182,7 @@ function sdConceptList(){
 
 function sdOpen(id, sim=0, cat){
   id = sdId(id);
+  sd.deck = sdDeckOf(id);
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
   sd.view = 'prob'; sd.id = id; sd.sim = sim; arReset(); sdTopics(false);
   if(typeof OPS!=='undefined' && OPS[id]) sd.mode = 'op'; else if(sd.mode==='op') sd.mode = 'watch'; sd.k = 0; sd.sec = 0; sd.sel = null; sd.pending = 0; sd.answers = {};
@@ -165,11 +197,11 @@ function sdRenderProb(){
   root.className = 'sd view-prob' + (sd.mode==='op' ? ' sd-opmode' : '');
   const isC = sdIsC(), ready = sdCatalog().filter(c=>sdStore()[c.id]);
   const ri = ready.findIndex(c=>c.id===sd.id), num = sdCatalog().findIndex(c=>c.id===sd.id)+1;
-  const stage = isC ? SD_STAGES.find(s=>s.id===P.stage) : null;
+  const stage = isC ? sdD().st.find(s=>s.id===P.stage) : null;
   const chips = isC
     ? `<ol class="sd-chapters" role="tablist" aria-label="Chapters">${P.sim.map((s,j)=>`<li><button role="tab" class="${sd.seen[sd.id+'|'+j]?'done':''}" data-scen="${j}" aria-pressed="${j===sd.sim}" aria-selected="${j===sd.sim}"><span class="sd-ch-n">${j+1}</span><span class="sd-ch-t">${esc(s.title)}</span></button></li>`).join('')}</ol>`
     : `<div class="sd-scen" role="tablist" aria-label="Scenario">${P.sim.map((s,j)=>`<button role="tab" class="chip" data-scen="${j}" aria-pressed="${j===sd.sim && !ar.on}" aria-selected="${j===sd.sim && !ar.on}">${esc(s.title)}</button>`).join('')}<button role="tab" class="chip sd-arch-chip" id="sd-arch-chip" aria-pressed="${ar.on}" aria-selected="${ar.on}" title="The final step: the whole design and how every request flows through it"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v2h11v-2M12 12v2"/></svg>Overall architecture &amp; flow</button></div>`;
-  const crumb = isC ? `Concept ${num} of ${SD_CONCEPT_CATALOG.length} · ${esc(stage ? stage.title : '')}` : `Design problem ${num} of ${SD_CATALOG.length}`;
+  const crumb = (sd.deck==='ai' ? 'AI · ' : '') + (isC ? `Concept ${num} of ${sdD().cc.length} · ${esc(stage ? stage.title : '')}` : `Design problem ${num} of ${sdD().pc.length}`);
   const facts = isC ? `<span>${P.sim.length} chapters</span>` : `<span class="sd-lv sd-lv-${esc((P.level||'').toLowerCase())}">${esc(P.level)}</span><span>${esc(P.focus)}</span>`;
   root.innerHTML = `
   <div class="lr-subbar sd-sub">
@@ -328,7 +360,7 @@ function sdNextUp(){
   if(!sdIsC()) return sd.sim < P.sim.length-1 ? `<button type="button" class="btn sd-nextup" id="sd-nextup" data-ch="${sd.sim+1}">Next scenario: ${esc(P.sim[sd.sim+1].title)} →</button>`
     : `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-arch="1">Final step: Overall architecture &amp; flow →</button>`;
   if(sd.sim < P.sim.length-1) return `<button type="button" class="btn primary sd-nextup" id="sd-nextup" data-ch="${sd.sim+1}">Next chapter: ${esc(P.sim[sd.sim+1].title)} →</button>`;
-  const ready = SD_CONCEPT_CATALOG.filter(c=>SD_CONCEPTS[c.id]), i = ready.findIndex(c=>c.id===sd.id), nx = ready[i+1];
+  const ready = sdD().cc.filter(c=>SD_CONCEPTS[c.id]), i = ready.findIndex(c=>c.id===sd.id), nx = ready[i+1];
   return `<div class="sd-nextrow"><button type="button" class="btn sd-nextup" id="sd-nextup" data-lesson="1">Read the lesson</button>${nx ? `<button type="button" class="btn primary" id="sd-nextc" data-go="${nx.id}">Next concept: ${esc(nx.title)} →</button>` : ''}</div>${chLessonCta('concept', sd.id)}`;
 }
 /* Two facts under every step: how long it takes, and which real products do this job. */
@@ -572,7 +604,7 @@ function sdDeeper(ref){
   return null;
 }
 function sdLinks(id){
-  const c = SD_CONCEPT_CATALOG.find(x=> x.id===id); if(!c) return '';
+  const c = SD_CONCEPT_CATALOG.find(x=> x.id===id) || AI_CONCEPT_CATALOG.find(x=> x.id===id); if(!c) return '';
   let h = '';
   const nd = (c.needs || []).filter(n=> SD_CONCEPTS[n]);
   if(nd.length) h += `<h3 class="desc-h">Builds on</h3><p class="sd-mini">This lesson uses ideas from these concepts. Open one first if a word here is new.</p><div class="sd-rel">${nd.map(n=>`<button type="button" class="sd-watch" data-rel="${n}">${esc(SD_CONCEPTS[n].title)}</button>`).join('')}</div>`;
