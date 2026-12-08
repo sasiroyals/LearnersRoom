@@ -12,13 +12,14 @@ ROOT = Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "content" / "design" / "challenges"
 FILES = sorted(FOLDER.glob("*.toml"))
 KINDS = {"client", "dns", "cdn", "lb", "gateway", "web", "app", "worker", "cache", "sql", "nosql", "blob",
-         "queue", "kafka", "firewall", "ratelimit", "monitor", "search", "ws", "stream", "ext", "auth"}
-SCENS = {"normal", "peak", "spike", "cold", "appfail", "dbfail", "zone", "backlog", "slowdep", "viral", "authfail"}
+         "queue", "kafka", "firewall", "ratelimit", "monitor", "search", "ws", "stream", "ext", "auth",
+         "cron", "breaker", "registry", "cdc", "geo", "dwh"}
+SCENS = {"normal", "peak", "spike", "cold", "appfail", "dbfail", "zone", "backlog", "slowdep", "viral", "authfail", "extfail", "indexfail"}
 METRICS = {"avail", "p95", "p99", "err", "cost", "depth_max", "drain_s", "writes_stored", "writes_queued",
            "reads_cached", "guarded", "telemetry", "stream_lag"}
 LEVELS = {"easy", "medium", "hard"}
 # wires a design may not contain; the same rules as bdCanLink in src/js/24a-build-edit.js
-NEVER_SEND = {"sql", "nosql", "blob", "monitor", "search", "ext"}
+NEVER_SEND = {"blob", "monitor", "search", "ext", "registry", "geo", "dwh"}
 
 
 def lesson_ids():
@@ -41,16 +42,31 @@ def check_design(d, where):
         seen.add((a, b))
         assert kind[a] not in NEVER_SEND, f"{where}: {kind[a]} cannot send requests ({a}>{b})"
         assert kind[b] != "client", f"{where}: nothing sends to Users ({a}>{b})"
+        if kind[a] in ("sql", "nosql"):
+            assert kind[b] in ("cdc", "monitor"), f"{where}: a database only feeds change data capture ({a}>{b})"
+        if kind[b] == "cdc":
+            assert kind[a] in ("sql", "nosql"), f"{where}: change data capture reads a database ({a}>{b})"
+        if kind[a] == "cdc":
+            assert kind[b] in ("kafka", "queue", "monitor"), f"{where}: change data capture publishes to a log ({a}>{b})"
+        assert kind[b] != "cron", f"{where}: nothing sends to a scheduler ({a}>{b})"
+        if kind[a] == "cron":
+            assert kind[b] in ("queue", "kafka", "web", "app", "worker"), f"{where}: a scheduler hands jobs to a queue or servers ({a}>{b})"
+        if kind[b] in ("registry", "breaker"):
+            assert kind[a] in ("web", "app", "worker"), f"{where}: only services use a {kind[b]} ({a}>{b})"
+        if kind[a] == "breaker":
+            assert kind[b] in ("ext", "web", "app", "worker", "monitor"), f"{where}: a breaker guards a service or an outside API ({a}>{b})"
+        if kind[b] == "dwh":
+            assert kind[a] in ("web", "app", "worker", "stream"), f"{where}: a warehouse is fed by servers, workers or streams ({a}>{b})"
         if kind[a] in ("queue", "kafka"):
             assert kind[b] in ("worker", "app", "web", "stream", "monitor"), f"{where}: a queue only feeds compute ({a}>{b})"
         if kind[a] == "cache":
-            assert kind[b] in ("sql", "nosql", "blob", "search", "monitor"), f"{where}: a cache only falls through to storage ({a}>{b})"
+            assert kind[b] in ("sql", "nosql", "blob", "search", "geo", "monitor"), f"{where}: a cache only falls through to storage ({a}>{b})"
         if kind[a] == "stream":
-            assert kind[b] in ("sql", "nosql", "blob", "search", "cache", "queue", "kafka", "monitor"), f"{where}: a stream processor only writes results ({a}>{b})"
+            assert kind[b] in ("sql", "nosql", "blob", "search", "geo", "dwh", "cache", "queue", "kafka", "monitor"), f"{where}: a stream processor only writes results ({a}>{b})"
         if kind[b] == "stream":
             assert kind[a] in ("queue", "kafka"), f"{where}: a stream processor reads a log or queue ({a}>{b})"
         if kind[b] == "ext":
-            assert kind[a] in ("web", "app", "worker"), f"{where}: only servers and workers call an outside API ({a}>{b})"
+            assert kind[a] in ("web", "app", "worker", "breaker"), f"{where}: only servers and workers call an outside API ({a}>{b})"
     # every design must be buildable with the editor's controls (src/js/24-build.js: BD_MAX_N and the sliders)
     for n in d["nodes"]:
         assert 1 <= n.get("n", 1) <= 250, f"{where}: {n['id']} has more instances than the editor allows"
@@ -112,6 +128,9 @@ def test_challenge(path):
     assert T.get("fanout", 1) >= 1 and isinstance(T.get("scatter", False), bool)
     # facts a challenge fixes for the newer parts (RigModel spec.poll, spec.keys, spec.quota)
     assert all(T.get(k, 1) > 0 for k in ("poll", "keys", "quota")) and T.get("poll", 1) <= 60
+    # ... and for the second batch (scheduler jobs, geo radius and density, report scans)
+    assert all(T.get(k, 1) > 0 for k in ("jobs", "radius", "density", "scan", "days", "keep"))
+    assert 0 <= T.get("olap", 0) <= 0.5 and T.get("days", 1) <= T.get("keep", 365) and T.get("radius", 1) <= 20
     if any(c["scen"] == "viral" for c in d["check"]):
         assert T.get("viral", 0) > T.get("hot", 0), "a viral test needs a viral share above the normal hot share"
     if T.get("hot") or T.get("fanout", 1) > 1 or T.get("scatter"):
