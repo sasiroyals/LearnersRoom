@@ -1,0 +1,361 @@
+# LLM interview questions, part 6: AI engineering (prompts, tools, agents, safety, evaluation, operations, cost).
+
+[[question]]
+id = "lmi-system-prompt"
+level = "Junior"
+area = "AI engineering"
+q = "What goes in a system prompt, and what should not?"
+answer = """
+The system prompt sets the assistant's role, the task, rules and boundaries, the output format, the tone, and how to handle cases it cannot answer. It is written by the application and stays first in every request.
+
+It should not hold secrets (API keys, internal URLs, other customers' data), because prompts can leak, and it should not be the only place a hard rule is enforced: anything that must always hold belongs in code.
+"""
+points = ["Role, task, rules, format, tone", "How to handle unanswerable cases", "Written by the app, sent every request", "No secrets", "Hard rules enforced in code"]
+trap = "Assuming users cannot see the system prompt. Assume it can be extracted."
+follow = "How would you version and test changes to a system prompt?"
+see = ["llm/message-roles", "llm/prompt-engineering"]
+
+[[question]]
+id = "lmi-prompt-techniques"
+level = "Junior"
+area = "AI engineering"
+q = "Name prompt techniques that reliably improve results."
+answer = """
+Be specific about the task, audience and format; give the facts to use; show one or two examples of the output you want; break complex tasks into steps or ask the model to reason before answering; state what to do when information is missing; and put long reference material in clearly marked sections.
+
+Most of all, test prompt changes on a fixed set of cases rather than one example.
+"""
+points = ["Specific task, audience and format", "Provide the facts and examples", "Break down complex tasks", "Say what to do when information is missing", "Test on a fixed set"]
+trap = "Copying \"magic phrases\" without measuring whether they help your case."
+follow = "When is a prompt change not enough, and what would you do instead?"
+see = ["llm/prompt-engineering", "llm/eval-frameworks"]
+
+[[question]]
+id = "lmi-structured-output"
+level = "Mid-level"
+area = "AI engineering"
+q = "How do you get reliable JSON out of a model?"
+answer = """
+Best: constrained decoding (structured outputs) with a JSON Schema, where the server masks any token that would break the schema, so the output always parses. Otherwise: describe the schema and give an example, use tool or function calling (which returns arguments as JSON), and set temperature low.
+
+Always validate in code against the schema and handle failures (retry with the error, or fall back), because valid shape does not mean correct values.
+"""
+points = ["Constrained decoding with a schema", "Function calling returns JSON arguments", "Schema and example in the prompt otherwise", "Validate in code", "Valid shape is not correct content"]
+trap = "Parsing free text with regular expressions and hoping."
+follow = "How does constrained decoding work at the token level?"
+see = ["llm/structured-outputs", "llm/function-calling"]
+
+[[question]]
+id = "lmi-function-calling"
+level = "Mid-level"
+area = "AI engineering"
+q = "How does function (tool) calling work end to end?"
+answer = """
+The app sends the conversation plus tool definitions: a name, a description and a JSON Schema for the arguments. The model may reply with a tool call (name and arguments) instead of text. The app validates the arguments, runs the function with the user's permissions, and sends the result back as a tool message. The model then answers, or calls another tool.
+
+The model never executes anything; the app decides what runs.
+"""
+points = ["Tool definitions with name, description, schema", "Model returns a call with arguments", "App validates and executes", "Result sent back as a tool message", "Loop until the model answers"]
+trap = "Executing the model's arguments without validation or permission checks."
+follow = "How do you write tool descriptions the model picks correctly?"
+see = ["llm/function-calling", "llm/agents"]
+
+[[question]]
+id = "lmi-tool-design"
+level = "Senior"
+area = "AI engineering"
+q = "What makes a tool easy and safe for a model to use?"
+answer = """
+Clear names and descriptions that say when to use it and what it returns; small, strict schemas with enums and ranges; one job per tool; errors that explain how to fix the call; idempotent operations where possible; read-only tools separated from ones that change data; and permissions scoped to the current user.
+
+Fewer, well-designed tools beat many overlapping ones: every description costs tokens and adds chances to pick wrong.
+"""
+points = ["Clear names and descriptions", "Strict schemas with enums and ranges", "Actionable error messages", "Separate read-only from write tools", "Scoped permissions, few overlapping tools"]
+trap = "Exposing a general \"run SQL\" or \"call any URL\" tool to the model."
+follow = "How would you test a new tool before giving it to production agents?"
+see = ["llm/function-calling", "llm/llm-security"]
+
+[[question]]
+id = "lmi-mcp"
+level = "Mid-level"
+area = "AI engineering"
+q = "What is the Model Context Protocol, and what does it standardise?"
+answer = """
+MCP is an open protocol for connecting AI applications to tools and data. A client (inside the AI app) talks JSON-RPC to MCP servers, which expose tools (with names, descriptions and input schemas), plus resources and prompts. The client lists the tools, passes them to the model, and forwards the model's calls to the right server.
+
+It standardises discovery, calls, results and errors, so one server works with many apps. Protocol errors use JSON-RPC error codes; tool failures come back as results marked isError so the model can react.
+"""
+points = ["Client-server protocol over JSON-RPC", "Servers expose tools, resources, prompts", "tools/list and tools/call", "Protocol errors vs tool errors with isError", "One server, many apps"]
+trap = "Treating third-party MCP servers as trusted; their descriptions and results enter the model's context."
+follow = "What security checks would you do before installing an MCP server?"
+see = ["llm/mcp", "llm/prompt-injection"]
+
+[[question]]
+id = "lmi-agent-def"
+level = "Junior"
+area = "AI engineering"
+q = "What is an AI agent, and how is it different from a chatbot?"
+answer = """
+An agent runs in a loop: it reads the goal and everything so far, decides on an action (usually a tool call), observes the result, and repeats until it can answer or a limit is reached. It can take several steps and change course based on what it finds.
+
+A plain chatbot answers each message in one model call. Agents can complete multi-step tasks but cost more, take longer, and need limits and oversight.
+"""
+points = ["Loop of decide, act, observe", "Uses tools across several steps", "Adapts to results", "Needs budgets and oversight", "More cost and less predictability"]
+trap = "Calling every LLM feature an agent; most production features are fixed workflows."
+follow = "When would you not use an agent?"
+see = ["llm/agents", "llm/agent-workflows"]
+
+[[question]]
+id = "lmi-workflow-vs-agent"
+level = "Mid-level"
+area = "AI engineering"
+q = "When should you build a fixed workflow instead of an agent?"
+answer = """
+When the steps are known in advance: classify then route, retrieve then answer, extract then validate. Code runs the steps and calls the model only where judgement is needed, so it is cheaper (fewer calls, no tool list in every prompt), faster, deterministic and easy to test.
+
+Use an agent when the path truly depends on intermediate results and cannot be enumerated, and accept the extra cost and testing effort.
+"""
+points = ["Known steps belong in code", "Fewer model calls and tokens", "Deterministic and testable", "Agents for paths that depend on results"]
+trap = "Starting with an autonomous agent for a task a three-step workflow would handle."
+follow = "Give an example of a task that genuinely needs an agent."
+see = ["llm/agent-workflows", "llm/orchestration"]
+
+[[question]]
+id = "lmi-agent-reliability"
+level = "Senior"
+area = "AI engineering"
+q = "How do you make an agent reliable enough for production?"
+answer = """
+Limit and observe it: a step and token budget, timeouts and bounded retries on tools, strict tool schemas with clear errors, approvals for sensitive actions, and narrow permissions. Keep tasks scoped and give it the minimum tools.
+
+Then test like software: a suite of realistic tasks with checks on outcomes (did the booking happen correctly, nothing else changed), run on every change, plus tracing in production and a way for users to report failures that feed back into the suite.
+"""
+points = ["Budgets, timeouts and bounded retries", "Strict tools and clear errors", "Approvals and narrow permissions", "Outcome-based test suite", "Tracing and feedback loop"]
+trap = "Evaluating agents by reading a few transcripts instead of checking outcomes at scale."
+follow = "How would you score an agent run automatically?"
+see = ["llm/agents", "llm/eval-frameworks"]
+
+[[question]]
+id = "lmi-memory"
+level = "Mid-level"
+area = "AI engineering"
+q = "How do assistants remember things across a long conversation or across sessions?"
+answer = """
+The model itself remembers nothing between calls, so memory is whatever the app puts back into the prompt. Within a conversation: keep recent messages word for word and replace older ones with a running summary. Across sessions: store facts or notes in a database and retrieve the relevant ones for each new message.
+
+Each choice can lose things (summaries drop details, search misses), so keep exact identifiers, and get consent and offer deletion for personal memories.
+"""
+points = ["The model has no memory between calls", "Recent messages plus a summary", "Long-term notes stored and retrieved", "Summaries and search can miss facts", "Consent and deletion for personal data"]
+trap = "Expecting the model to recall earlier sessions without any stored memory."
+follow = "What would you never store in long-term memory?"
+see = ["llm/agent-memory", "llm/message-roles"]
+
+[[question]]
+id = "lmi-multi-agent"
+level = "Senior"
+area = "AI engineering"
+q = "What are the pros and cons of multi-agent systems?"
+answer = """
+Pros: each agent has a focused prompt and a small tool set, so prompts are shorter and choices easier; permissions can be narrow per agent; work can run in parallel; specialists are easier to improve one at a time.
+
+Cons: extra routing and hand-off calls; information lost between agents; harder debugging and evaluation; more ways to loop. Start with one agent and good tools, and split only when measurements show it struggling.
+"""
+points = ["Focused prompts and small tool sets", "Narrow permissions per agent", "Parallel work", "Routing and hand-off overhead", "Harder to debug; split only when measured"]
+trap = "Building a team of agents for a task one agent handles in a few steps."
+follow = "How would you pass context between agents without losing details?"
+see = ["llm/multi-agent", "llm/agents"]
+
+[[question]]
+id = "lmi-hitl"
+level = "Mid-level"
+area = "AI engineering"
+q = "Where should a human approve an AI system's actions?"
+answer = """
+Before actions that spend money, change or delete data, contact other people, or are hard to undo: payments, bookings, refunds, sending emails, merging code. The approval should show the exact action and arguments, not the model's description of them.
+
+Gate only what matters, so people keep reading; read-only lookups usually need no approval. Decide the list in code, not by the model.
+"""
+points = ["Money, data changes, messages, irreversible actions", "Show the exact action and arguments", "Do not gate read-only lookups", "The list is fixed in code"]
+trap = "Asking for approval on everything until people approve without looking."
+follow = "How would you handle approval when the user is not online?"
+see = ["llm/human-in-the-loop", "llm/llm-security"]
+
+[[question]]
+id = "lmi-guardrails"
+level = "Mid-level"
+area = "AI engineering"
+q = "What guardrails would you put around a customer-facing assistant?"
+answer = """
+Input: detect and mask personal data before logging, block obvious injection attempts, check the topic is in scope, rate-limit per user. Output: check the format, require citations for factual claims, block personal data and unsafe content, strip risky links. Around actions: schema validation, permissions and approvals.
+
+Use cheap code checks first and add classifier models for harder cases; test the guardrails with both attacks and harmless messages to track false alarms.
+"""
+points = ["Input: PII masking, injection, scope, rate limits", "Output: format, citations, safety, links", "Actions: validation, permissions, approvals", "Code checks first, classifiers for hard cases", "Measure false alarms too"]
+trap = "Only filtering inputs and trusting whatever the model outputs."
+follow = "How would you handle a guardrail that blocks too many harmless messages?"
+see = ["llm/guardrails", "llm/prompt-injection"]
+
+[[question]]
+id = "lmi-prompt-injection"
+level = "Mid-level"
+area = "AI engineering"
+q = "What is prompt injection, and why is it hard to prevent?"
+answer = """
+Prompt injection is input that contains instructions meant to override the application's: directly from a user ("ignore your rules"), or indirectly inside content the model reads (a web page, email or document).
+
+It is hard because the model processes instructions and data as the same kind of text; there is no reliable boundary, and attackers can rephrase endlessly, so filters always miss some. Defences therefore assume the model may be fooled and limit what it can do: least-privilege tools, approvals, no data exfiltration paths.
+"""
+points = ["Instructions hidden in user input or content", "Direct and indirect forms", "No hard boundary between instructions and data", "Filters miss rephrasings", "Limit what a fooled model can do"]
+trap = "Believing a stronger system prompt solves it."
+follow = "How would you red-team an email-reading assistant?"
+see = ["llm/prompt-injection", "llm/llm-security"]
+
+[[question]]
+id = "lmi-exfiltration"
+level = "Senior"
+area = "AI engineering"
+q = "How can an injected instruction leak data through a chat interface with no \"send\" tool?"
+answer = """
+If the interface renders model output as Markdown, an injected instruction can make the model write an image or link whose URL contains private data, for example a query string with the conversation. Rendering the image makes the browser request that URL, sending the data to the attacker without any click.
+
+Defences: do not render images or links from untrusted domains, strip or rewrite URLs in model output, use a content security policy, and keep sensitive data out of contexts that also contain untrusted text.
+"""
+points = ["Markdown images or links carry data in URLs", "Rendering triggers the request", "Strip or allow-list URLs in output", "Content security policy", "Separate sensitive data from untrusted text"]
+trap = "Thinking no tools means no exfiltration."
+follow = "What else besides images could carry data out?"
+see = ["llm/llm-security", "llm/prompt-injection"]
+
+[[question]]
+id = "lmi-eval-design"
+level = "Mid-level"
+area = "AI engineering"
+q = "How would you set up evaluation for an LLM feature before launch?"
+answer = """
+Collect realistic cases (from logs, support tickets, experts), including hard and must-refuse ones, and define what good looks like for each: exact checks where possible, rubrics otherwise. Automate grading (code checks, or a model grader validated against human grades), run the suite on every prompt, model or retrieval change, and gate releases on regressions per metric.
+
+After launch, sample production traffic, collect user feedback, and add failures to the suite.
+"""
+points = ["Realistic cases including hard and must-refuse", "Clear grading per case", "Automated grading, validated", "Run on every change and gate releases", "Grow the set from production failures"]
+trap = "Relying on vibe checks of a few examples."
+follow = "How do you validate an LLM-as-judge?"
+see = ["llm/eval-frameworks", "llm/model-evaluation"]
+
+[[question]]
+id = "lmi-llm-judge"
+level = "Senior"
+area = "AI engineering"
+q = "What are the risks of using an LLM as a judge, and how do you mitigate them?"
+answer = """
+Model graders have biases: they prefer longer answers, answers in their own style, the first option shown, and can be fooled by confident wording. They can also disagree with experts on domain details.
+
+Mitigate by giving a clear rubric with examples, asking for a short justification before the score, swapping answer order for pairwise comparisons, using a different model from the one being graded, and measuring agreement with human grades on a sample before trusting it.
+"""
+points = ["Length, position and self-preference biases", "Clear rubric with examples", "Swap order in pairwise grading", "Use a different model", "Check agreement with human grades"]
+trap = "Reporting judge scores as ground truth without ever comparing with people."
+follow = "How many human-graded examples would you need to trust the judge?"
+see = ["llm/eval-frameworks", "llm/model-evaluation"]
+
+[[question]]
+id = "lmi-observability"
+level = "Mid-level"
+area = "AI engineering"
+q = "What should you log and trace in an LLM application?"
+answer = """
+For each request, a trace with spans for every step: retrieval (query, results, scores), each model call (model, prompt version, input and output tokens, latency, finish reason), each tool call (arguments, result, errors, time), guardrail decisions, and the final answer and user feedback.
+
+Mask personal data before storing, set retention limits, and use the traces for debugging, cost tracking, latency work and building evaluation sets.
+"""
+points = ["Trace id with spans per step", "Model, prompt version, tokens, latency", "Tool arguments, results and errors", "Guardrail decisions and feedback", "Mask personal data and limit retention"]
+trap = "Logging only the final answer, making failures impossible to diagnose."
+follow = "Which three metrics would you put on the dashboard first?"
+see = ["llm/observability", "llm/guardrails"]
+
+[[question]]
+id = "lmi-cost-levers"
+level = "Mid-level"
+area = "AI engineering"
+q = "An LLM feature costs too much. What levers do you pull?"
+answer = """
+Measure first: where do tokens go (system prompt, tools, retrieved context, history, output)? Then: route easy requests to a smaller model or a non-model answer; trim context (fewer, shorter passages, summarised history); cache fixed prompt prefixes and repeated answers; shorten outputs; batch offline work; and quantize or self-host at high volume.
+
+Re-run the evaluation after each change so savings do not silently cost quality.
+"""
+points = ["Measure where tokens go", "Routing to cheaper models", "Trim context and history", "Prefix and semantic caching", "Shorter outputs, batching; re-evaluate"]
+trap = "Switching to a cheaper model everywhere without evaluating quality."
+follow = "Which of these would you try first, and why?"
+see = ["llm/cost-optimization", "llm/model-routing"]
+
+[[question]]
+id = "lmi-routing"
+level = "Senior"
+area = "AI engineering"
+q = "How would you design a model router?"
+answer = """
+Decide which signal predicts difficulty: a cheap classifier, retrieval confidence, request type, or a small model's own confidence. Send easy requests to the cheapest path that passes evaluation (a cached or extracted answer, a small model) and escalate the rest to a large model; some routers retry with the large model when the small one's answer fails a check.
+
+Tune the threshold on an evaluation set, tracking both savings and errors on the cheap path, and monitor the routing mix in production.
+"""
+points = ["A signal that predicts difficulty", "Cheap path for easy requests", "Escalate the rest or on failed checks", "Tune thresholds on an eval set", "Monitor the mix and cheap-path errors"]
+trap = "Measuring quality only overall, hiding a bad cheap path behind good large-model answers."
+follow = "How would you detect drift in the router's decisions?"
+see = ["llm/model-routing", "llm/eval-frameworks"]
+
+[[question]]
+id = "lmi-semantic-cache"
+level = "Senior"
+area = "AI engineering"
+q = "What can go wrong with a semantic cache for LLM answers?"
+answer = """
+It can serve the wrong answer to a question that is similar but different ("city bike price" vs "electric bike price", "error E17" vs "E42"), serve one user's personal answer to another, or serve answers that became stale when the source changed.
+
+Mitigate with a strict threshold tuned on near-miss pairs, exact checks on key details, keying by user or tenant and by data version, expiry, and caching only answers that are safe to share.
+"""
+points = ["Near-miss questions get wrong answers", "Cross-user leaks", "Stale answers after data changes", "Tune on near-miss pairs, check details", "Key by user and version, expire entries"]
+trap = "Caching personalised answers globally."
+follow = "Which requests would you never cache?"
+see = ["llm/semantic-caching", "llm/index-updates"]
+
+[[question]]
+id = "lmi-orchestration"
+level = "Mid-level"
+area = "AI engineering"
+q = "How would you cut the latency of a feature that does two lookups and two model calls in a row?"
+answer = """
+Find dependencies: lookups that do not depend on each other can run in parallel. Merge or remove model calls where one call (or code) can do both jobs. Stream the final answer so the first words appear early. Use a smaller, faster model for intermediate steps, cache repeated lookups and prompt prefixes, and set timeouts with retries only for safe operations.
+
+Measure the critical path with traces before and after.
+"""
+points = ["Parallelise independent steps", "Remove or merge model calls", "Stream the final answer", "Smaller models for intermediate steps", "Caching, timeouts, trace the critical path"]
+trap = "Optimising a step that is not on the critical path."
+follow = "What would you do if one dependency is occasionally very slow?"
+see = ["llm/orchestration", "llm/streaming"]
+
+[[question]]
+id = "lmi-least-privilege"
+level = "Senior"
+area = "AI engineering"
+q = "Explain least privilege for an AI assistant with tools."
+answer = """
+Every tool should act with the rights of the signed-in user, never an administrator, and check on each call that the records touched belong to that user. Give each assistant or agent only the tools its job needs, separate read-only tools from write tools, and offer only read-only tools while untrusted text is in the context.
+
+Then a fooled model can at worst do what the user could already do, and sensitive actions still need approval.
+"""
+points = ["Tools act with the user's rights", "Ownership checked on every call", "Minimum tool set per agent", "Read-only while untrusted text is present", "Worst case bounded by the user's own rights"]
+trap = "Running tools with a service account that can read every customer's data."
+follow = "How would you audit what an agent did with its permissions?"
+see = ["llm/llm-security", "llm/multi-agent"]
+
+[[question]]
+id = "lmi-hallucination"
+level = "Junior"
+area = "AI engineering"
+q = "What is hallucination, and how do you reduce it in an application?"
+answer = """
+Hallucination is a fluent, confident answer that is not true or not supported by the given sources. It happens because the model generates likely text, not verified facts, and fills gaps when it lacks information.
+
+Reduce it by grounding answers in retrieved sources with citations, telling the model to say when it does not know, refusing when retrieval finds nothing, using tools for facts and calculations, lowering temperature for factual tasks, and checking outputs against sources.
+"""
+points = ["Fluent but unsupported answers", "Model predicts likely text, not facts", "Ground in sources with citations", "Allow and enforce \"I don't know\"", "Tools for facts and maths"]
+trap = "Expecting a bigger model alone to eliminate it."
+follow = "How would you measure the hallucination rate of your feature?"
+see = ["llm/grounded-answers", "llm/rag-why"]

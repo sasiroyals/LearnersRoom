@@ -204,3 +204,19 @@
 .ap-cell.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--surface));color:var(--ink)}
 .ap-cell.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--surface));color:var(--ink)}
 .ap-cell.big{border-color:var(--ref);color:var(--ink)}
+
+/* LLM practice (63-llm-practice.js): reuses the NoSQL practice layout (.nqp-*) */
+.lmp-nav{margin-bottom:4px}
+.lmp-k{border-color:color-mix(in srgb,var(--ref) 45%,var(--line))}
+.lmp-rules{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.lmp-ex{font-size:13px}.lmp-ex summary{cursor:pointer}.lmp-ex p{margin:8px 0 4px}.lmp-ex ul{margin:0;padding-left:18px}
+.lmp-ex pre{margin:0;padding:8px;border-radius:8px;background:var(--code-bg);font:12px/1.5 var(--f-mono);white-space:pre-wrap}
+.lmp-ed{min-height:0}
+.lmp-checks{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.lmp-checks li.ok span{color:var(--good);font-weight:700}.lmp-checks li.no span{color:var(--bad);font-weight:700}
+.lmp-vis{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.lmp-toks{display:flex;flex-wrap:wrap;gap:6px}
+.lmp-docs{margin:0;padding:10px 12px 10px 32px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13.5px;display:flex;flex-direction:column;gap:4px}
+.lmp-docs li.hi{color:var(--ref);font-weight:600}
+.lmp-log{margin:0;padding:10px 12px;border-radius:10px;background:var(--code-bg);font:12.5px/1.55 var(--f-mono);white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto}
+.lmp-checks li{color:var(--ink)}

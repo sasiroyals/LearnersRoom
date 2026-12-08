@@ -19,6 +19,7 @@ function cxRef(kind, id){
   if(kind==='sqlp' && typeof SQL_PROBLEMS!=='undefined'){ const p = SQL_PROBLEMS.find(x=> x.id===id); if(p) return {t:p.title, go: ()=>{ sqlPracticeOpen(id); sqGo('practice'); }}; }
   if(kind==='nosql' && typeof NQ_LES!=='undefined' && NQ_LES[id]) return {t:NQ_LES[id].title, go: ()=> nqOpen(id)};
   if(kind==='nqp' && typeof nqpById==='function' && nqpById(id)) return {t:nqpById(id).title, go: ()=> nqOpenProblem(id)};
+  if(kind==='llm' && typeof LM_LES!=='undefined' && LM_LES[id]) return {t:LM_LES[id].title, go: ()=> lmOpen(id)};
   if(kind==='iq' || kind==='track') return tkOpen(kind + '/' + id);  /* interview questions and catalog modules (33-tony-kb.js) */
   return null;
 }

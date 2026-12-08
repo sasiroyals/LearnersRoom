@@ -5,7 +5,7 @@
        idea running. "Check my key points" matches the answer's terms against the question's key points (rules, no model).
      - Mock interview: the scripted interview room (31-interviewer.js), with the interview kind set by the topic tab:
        Python deep dive, Java deep dive, a DSA coding round, or a system design round.
-   SQL and NoSQL have no mock round (their topics set mock:false). Routes: #/interview/<py|java|dsa|sd|sql|nosql>, #/interview/<topic>/mock, #/interview/<topic>/<question id>.
+   SQL, NoSQL and LLMs have no mock round (their topics set mock:false). Routes: #/interview/<py|java|dsa|sd|sql|nosql|llm>, #/interview/<topic>/mock, #/interview/<topic>/<question id>.
    Storage: lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, fb:{cov, of, at}}}; both sync with the account. */
 
 const IQ_TOPICS = [
@@ -15,11 +15,14 @@ const IQ_TOPICS = [
   {key:'sd', kind:'system', label:'System Design', short:'Design'},
   {key:'sql', kind:'sql', label:'SQL', mock:false},
   {key:'nosql', kind:'nosql', label:'NoSQL', mock:false},
+  {key:'llm', kind:'llm', label:'LLMs', mock:false},
 ];
 /* SQL questions come from the SQL module (content/sql/interview/); its own Interview tab shares this progress */
 IQ_DATA.push({topic:'sql', title:'SQL', q:SQL_INTERVIEW});
 /* NoSQL questions come from the NoSQL module (content/nosql/interview/); its Interview prep tab shares this progress */
 IQ_DATA.push({topic:'nosql', title:'NoSQL', q:NOSQL_INTERVIEW});
+/* LLM questions come from the LLM module (content/llm/interview/); its own Interview tab shares this progress */
+IQ_DATA.push({topic:'llm', title:'LLMs and AI Engineering', q:LLM_INTERVIEW});
 IQ_DATA.forEach((T, i)=>{ T.key = IQ_TOPICS[i].key; });
 const IQ_BY = {}; IQ_DATA.forEach(T=> T.q.forEach(Q=>{ Q.topic = T.key; IQ_BY[Q.id] = Q; }));
 const IQ_LEVELS = ['Junior', 'Mid-level', 'Senior'];
