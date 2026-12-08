@@ -28,7 +28,7 @@
 
   /* forward pass for a batch (rows of inputs). train = use batch statistics for batch norm and apply dropout masks */
   function mlpForward(net, X, o={}){ let A = X.map(r=> r.slice()); const cache = [];
-    net.L.forEach((Ly, l)=>{ const Z = A.map(a=> Ly.W.map((w, j)=> Ly.b[j] + w.reduce((s, v, i)=> s + v*a[i], 0)));
+    net.L.forEach((Ly, l)=>{ const m = Ly.W.length, Z = A.map(a=>{ const z = new Array(m); for(let j = 0; j < m; j++){ const w = Ly.W[j]; let t = Ly.b[j]; for(let i = 0; i < w.length; i++) t += w[i]*a[i]; z[j] = t; } return z; });
       let H = Z, bnc = null;
       if(Ly.bn){ const m = Z.length, mu = Ly.b.map((_, j)=> o.train ? Z.reduce((s, z)=> s + z[j], 0)/m : Ly.rm[j]), va = Ly.b.map((_, j)=> o.train ? Z.reduce((s, z)=> s + (z[j] - mu[j])**2, 0)/m : Ly.rv[j]);
         const Zh = Z.map(z=> z.map((v, j)=> (v - mu[j])/Math.sqrt(va[j] + 1e-5))); H = Zh.map(z=> z.map((v, j)=> Ly.g[j]*v + Ly.be[j])); bnc = {mu, va, Zh}; }
@@ -54,8 +54,8 @@
         const sdj = va.map(v=> Math.sqrt(v + 1e-5)), Dh = D.map(d=> d.map((v, j)=> v*Ly.g[j]));
         const s1 = Ly.b.map((_, j)=> Dh.reduce((s, d)=> s + d[j], 0)), s2 = Ly.b.map((_, j)=> Dh.reduce((s, d, i)=> s + d[j]*Zh[i][j], 0));
         D = Dh.map((d, i)=> d.map((v, j)=> (m*v - s1[j] - Zh[i][j]*s2[j])/(m*sdj[j]))); }
-      D.forEach((d, i)=> d.forEach((v, j)=>{ G[l].b[j] += v; const a = C.A[i]; for(let k = 0; k < a.length; k++) G[l].W[j][k] += v*a[k]; }));
-      if(l > 0) D = D.map(d=> net.L[l].W[0].map((_, k)=> d.reduce((s, v, j)=> s + v*Ly.W[j][k], 0))); }
+      D.forEach((d, i)=>{ const a = C.A[i]; for(let j = 0; j < d.length; j++){ const v = d[j]; if(v===0) continue; G[l].b[j] += v; const gw = G[l].W[j]; for(let k = 0; k < a.length; k++) gw[k] += v*a[k]; } });
+      if(l > 0){ const nin = Ly.W[0].length; D = D.map(d=>{ const o = new Array(nin).fill(0); for(let j = 0; j < d.length; j++){ const v = d[j]; if(v===0) continue; const w = Ly.W[j]; for(let k = 0; k < nin; k++) o[k] += v*w[k]; } return o; }); } }
     return G; }
 
   /* ---------- optimisers (the formulas PyTorch documents for SGD, SGD with momentum and Adam) ---------- */

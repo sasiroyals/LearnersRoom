@@ -280,3 +280,20 @@ path.ml-fit{fill:none}
 .ml-gridsvg{max-width:100%;height:auto}
 .ml-cthumbs-t{margin:0 0 6px;font-size:12px;font-weight:650;color:var(--muted);text-align:center}
 .ml-bar.d{fill:var(--ink)}
+
+/* ML Playground */
+.ml-play .mlpl-ctls{flex-direction:column;gap:10px}
+.mlpl-row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:end}
+.mlpl-right{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+.mlpl-cm td{text-align:center;min-width:64px;font-weight:650}
+.mlpl-cm td.ok{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+.mlpl-cm td.no{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
+.mlpl-cm th{text-align:center}
+.mlpl-hist{padding:10px 12px;display:grid;gap:10px}
+.mlpl-runs{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:360px;overflow:auto}
+.mlpl-runs button{all:unset;box-sizing:border-box;display:grid;gap:2px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:12px;color:var(--muted);background:var(--surface)}
+.mlpl-runs button:hover,.mlpl-runs button:focus-visible{border-color:var(--line-2);background:var(--raised)}
+.mlpl-runs button:focus-visible{outline:2px solid var(--ref);outline-offset:2px}
+.mlpl-rm{font-weight:650;font-size:13px;color:var(--ink)}
+.mlpl-rn{color:var(--ink-2)}.mlpl-rn b.best{color:var(--good)}
+.mlpl-hist>.btn{justify-self:start}
