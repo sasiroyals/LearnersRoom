@@ -81,7 +81,9 @@ function sdIcon(kind){ return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-
 function sdFace(n){
   return sdShape(n)
     + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g">${sdGlyph(n.kind)}</g></g>`
-    + `<text class="sd-lbl" x="${n.x}" y="${n.y+47}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`;
+    + `<text class="sd-lbl" x="${n.x}" y="${n.y+47}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`
+    /* a part many designs leave out (a CDN, a cache): marked so learners know the path works without it */
+    + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+63}" text-anchor="middle">optional</text>` : '');
 }
 /* Squeeze any line that is still wider than the space beside the object. */
 function sdFit(root){
@@ -427,7 +429,7 @@ function sdDraw(S, st, animate){
     if(!shown.has(n.id) && !ghost) return;
     const isNew = !sd.full && st && !prev.has(n.id);
     const cls = [shown.has(n.id)?'':'faint', hot.has(n.id)?'hot':'', down.has(n.id)?'down':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
-    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}${down.has(n.id)?', down':''}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id)?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
+    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}${n.optional?', optional':''}${down.has(n.id)?', down':''}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id)?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
   });
   /* what each box is holding right now: a counter value, a row, a cache entry */
   P.node.forEach(n=>{
@@ -461,7 +463,7 @@ function sdDraw(S, st, animate){
     c.scrollTo({left: Math.max(0, mid - c.clientWidth/2), behavior: animate ? 'smooth' : 'auto'}); }
   c.querySelectorAll('[data-node]').forEach(g=>{ const f = ()=>{ sd.sel = sd.sel===g.dataset.node ? null : g.dataset.node; sdDraw(S, st, false); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
-  if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>${n.tools?`<p class="sd-note-tools"><b>Real tools:</b> ${esc(n.tools)}</p>`:''}`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
+  if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}${n.optional?' · optional':''}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>${n.tools?`<p class="sd-note-tools"><b>Real tools:</b> ${esc(n.tools)}</p>`:''}`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
 }
 /* Concepts carry their own live numbers (round trips, hit rate, load...): a step sets them with `stats`, and they stay until changed. */
 function sdStatsHtml(stats, st){

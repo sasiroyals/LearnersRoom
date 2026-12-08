@@ -59,7 +59,8 @@ problem.
 | --- | --- | --- |
 | 1 | Audit, corrections, ten-stage flow, prerequisites, links to SQL and NoSQL | Done |
 | 2 | Server and networking foundations: 10 new concepts with labs, load-balancing chapters, 36 interview questions | Done |
-| 3 | Request journeys | Next |
+| 3 | Five request journeys: one concept with five two-way chapters, optional parts marked on the diagram, a journey lab, 4 interview questions | Done |
+| 4 | Distributed systems and application architecture | Next |
 
 ## Coverage matrix
 
@@ -125,13 +126,17 @@ problem.
 
 ### Request lifecycle simulations
 
+`request-journeys` sits at the end of stage 7 (Asynchronous and real-time), after caching, queues and real-time, so every
+part on its paths has been taught; "The life of a request" stays the first-stage overview. Optional parts (CDN, cache)
+carry an "optional" mark on the diagram (`optional = true` on a node).
+
 | Journey | Status | Where |
 | --- | --- | --- |
-| Read request | New | `request-journeys` |
-| Write request (with outbox) | New | `request-journeys` |
-| Asynchronous request | New | `request-journeys` |
-| Real-time request | New | `request-journeys` |
-| Failed request | New | `request-journeys` |
+| Read request | Done | `request-journeys` |
+| Write request (with outbox) | Done | `request-journeys` |
+| Asynchronous request | Done | `request-journeys` |
+| Real-time request | Done | `request-journeys` |
+| Failed request | Done | `request-journeys` |
 
 ### Existing concepts to deepen
 

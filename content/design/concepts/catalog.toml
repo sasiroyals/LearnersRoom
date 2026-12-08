@@ -329,6 +329,13 @@ stage = "async"
 focus = "Polling, long polling, server-sent events, WebSockets"
 needs = ["load-balancing", "pubsub"]
 
+[[concept]]
+id = "request-journeys"
+title = "Five request journeys"
+stage = "async"
+focus = "Read, write with an outbox, async, real-time and failed, both ways"
+needs = ["caching", "queues", "realtime"]
+
 # ---------- Application architecture ----------
 [[concept]]
 id = "microservices"

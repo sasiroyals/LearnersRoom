@@ -77,6 +77,8 @@ const path = require('path');
       'api-styles': () => { set('way', 'bff'); set('way', 'gql'); set('loader', true); set('way', 'grpc'); },
       'sync-async': () => { set('emailDown', true); set('m_email', 'async'); set('m_stats', 'async'); set('par', true); set('m_pay', 'async'); },
       'capacity': () => { set('rate', 400); set('rate', 150); set('rate', 300); set('c', 20); },
+      'request-journeys': () => { set('hit', 0.95); set('j', 'write'); set('pub', 'outbox'); set('relay', 'cdc'); set('j', 'async'); set('mode', 'accept'); set('notify', 'push');
+        set('j', 'realtime'); set('rt', 'ws'); set('j', 'failed'); set('to', 1000); set('retry', 2); set('key', true); set('prov', 'down'); set('breaker', true); },
       'connection-pooling': () => { set('rate', 8000); set('mode', 'pool'); set('rate', 2000); set('apps', 20); set('mode', 'bouncer'); set('rate', 4000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;

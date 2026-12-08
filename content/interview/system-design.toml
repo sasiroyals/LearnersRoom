@@ -719,3 +719,49 @@ points = ["Total connections = servers × pool size", "Autoscaling multiplies co
 trap = "Raising max_connections to 2,000, which costs the database memory and contention."
 follow = "How would you set the autoscaling maximum so this cannot happen again?"
 see = ["sd/connection-pooling", "sd/scaling", "sd/replication"]
+
+# ---------- Request journeys ----------
+
+[[q]]
+id = "sq-journey-read"
+level = "Junior"
+area = "How to answer"
+q = "Trace a read request for a product page through a typical backend, in both directions."
+answer = "The phone sends GET /products/42. It crosses the internet to our load balancer, which ends HTTPS and picks a healthy API server. The API checks the cache; on a hit it has the product at once, on a miss it queries the database and writes the answer into the cache for the next reader. The response then retraces the path: API to load balancer to phone. Static files such as scripts and images come separately from a CDN edge near the user. The CDN and the cache are optional: the read still works without them, only slower and with more load on the database."
+points = ["Load balancer picks a healthy API server", "Cache first, database on a miss", "Write the answer back to the cache", "The response retraces the path", "CDN and cache are optional for correctness"]
+trap = "Describing only the request and stopping at the database."
+follow = "Where on this path would you look first if the p99 doubled?"
+see = ["sd/request-journeys", "sd/caching", "sd/request-lifecycle"]
+
+[[q]]
+id = "sq-outbox"
+level = "Mid-level"
+area = "Data in motion"
+q = "An order must be saved and an OrderPlaced event published. Why is \"commit, then publish\" not reliable, and what do you do instead?"
+answer = "The database and the message broker are separate systems, so the two writes cannot be atomic. If the process crashes, is deployed or the broker times out after the commit and before the publish, the order exists but nobody hears about it; reversing the order announces orders that may never commit. The transactional outbox fixes it: write the order and an outbox row in the same transaction, return to the user, and let a relay publish outbox rows and mark them sent, or use change data capture on the database log. Delivery becomes at least once, so consumers must be idempotent."
+points = ["Two systems cannot be written atomically", "A crash between commit and publish loses the event", "Write an outbox row in the same transaction", "A relay or CDC publishes it", "At least once: consumers must dedupe"]
+trap = "Claiming a retry loop around the publish solves it; the process can die before the retry."
+follow = "How would a consumer detect that it has already handled an OrderPlaced event?"
+see = ["sd/request-journeys", "sd/transactions", "sd/idempotency", "sd/queues"]
+
+[[q]]
+id = "sq-journey-realtime"
+level = "Mid-level"
+area = "Real-time"
+q = "Walk through how a chat message from Asha reaches Ben, whose phone is connected to a different server."
+answer = "Both phones keep a WebSocket open to a real-time gateway. Asha's frame reaches her gateway, which passes it to the chat service. The service saves the message first, so an offline Ben can catch up later, then publishes it on the chat's channel in a pub/sub layer such as Redis or Kafka. Every gateway subscribes to the channels of the users it holds, so Ben's gateway receives it and pushes it down his open connection. Ben's phone acknowledges, which drives the delivered tick. The response direction is a push, not a reply to a request."
+points = ["Phones hold WebSockets to gateways", "Save the message before delivering", "Publish on a channel through pub/sub", "The gateway holding Ben's connection pushes it", "An acknowledgement confirms delivery"]
+trap = "Assuming every user is on the same server, or that the load balancer routes messages between gateways."
+follow = "How does Ben get the messages he missed while his phone was off?"
+see = ["sd/request-journeys", "sd/realtime", "sd/pubsub"]
+
+[[q]]
+id = "sq-journey-failed"
+level = "Senior"
+area = "Reliability"
+q = "Your checkout calls a third-party payment API that sometimes hangs. Describe exactly what happens on the request path when it does."
+answer = "Each call has a short timeout, about one second, so a hang costs one second, not the 30 seconds before a phone gives up. On timeout we retry once or twice with backoff and jitter, always sending the same idempotency key, because the hung call may have charged the card; the provider then returns the original result instead of charging again. If failures continue, a circuit breaker opens and later calls fail in milliseconds with a clear message, while the order is saved as unpaid so the user can retry. Every step is measured: timeouts, retries and breaker state are on the dashboard."
+points = ["Short timeout bounds the wait", "Retry with backoff and jitter", "Same idempotency key on every retry", "Circuit breaker fails fast when it is down", "Save the order as unpaid and tell the user"]
+trap = "Retrying without an idempotency key and double charging customers."
+follow = "How do you choose the timeout value for that call?"
+see = ["sd/request-journeys", "sd/fault-tolerance", "sd/idempotency", "sd/payments"]
