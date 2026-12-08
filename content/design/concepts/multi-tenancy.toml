@@ -1,0 +1,217 @@
+id = "multi-tenancy"
+title = "Multi-tenant architecture"
+stage = "apparch"
+focus = "Serving many customer companies from one system: pooled, siloed or both"
+lab = "tenancy"
+icon = "db"
+summary = "Business software (SaaS) serves many customer organisations, **tenants**, from one system. The core choice is how much they share. **Pooled**: shared tables with a tenant_id column, cheapest and easiest to run, but one forgotten filter leaks data and one heavy tenant slows the rest. **Siloed**: a schema or database per tenant, strong isolation, but thousands of databases to operate. Most products end up **hybrid**, with a tenant catalog that routes each tenant to its home, **per-tenant limits**, and tenant context enforced everywhere."
+analogy = "Offices for small companies. A co-working floor (pooled) is cheap and easy to run, but you need locked drawers so nobody reads another company's papers, and one loud team on a call disturbs everyone. A private office per company (siloed) is quiet and secure, but a building of ten thousand private offices is a nightmare to maintain. So the building offers both: hot desks for small firms, private suites for the big ones."
+edge = [["small", "api"], ["big", "api"], ["api", "catalog"], ["api", "limit"], ["api", "pool"], ["api", "silo"]]
+
+[[node]]
+id = "small"
+label = "Small tenants (99%)"
+kind = "client"
+tools = "Thousands of small companies' users"
+x = 90
+y = 150
+note = "Each company is small; together they are most of the customers."
+
+[[node]]
+id = "big"
+label = "Enterprise tenant"
+kind = "client"
+tools = "One large company's users"
+x = 90
+y = 390
+note = "Much more data and traffic than a typical tenant; may require its own database by contract."
+
+[[node]]
+id = "api"
+label = "App servers"
+kind = "service"
+tools = "Any API server, shared by every tenant"
+x = 320
+y = 270
+note = "Learn the tenant from the token (never from a URL parameter the user controls), then carry that tenant context through every query and call."
+
+[[node]]
+id = "catalog"
+label = "Tenant catalog"
+kind = "cache"
+tools = "A small table cached in Redis or memory"
+x = 560
+y = 80
+note = "Maps each tenant to its plan, limits and home: which database or shard holds its data."
+
+[[node]]
+id = "limit"
+label = "Per-tenant limits"
+kind = "service"
+tools = "Rate limiter keyed by tenant, query timeouts, connection quotas"
+x = 560
+y = 460
+note = "Caps how much of the shared capacity one tenant can use at once."
+
+[[node]]
+id = "pool"
+label = "Pooled database"
+kind = "db"
+tools = "PostgreSQL with row-level security, MySQL, DynamoDB keyed by tenant"
+x = 800
+y = 200
+note = "Shared tables; every row has tenant_id. Row-level security makes the database itself filter by the current tenant."
+
+[[node]]
+id = "silo"
+label = "Dedicated database"
+kind = "db"
+tools = "A separate database or cluster for one tenant"
+x = 800
+y = 380
+optional = true
+note = "For tenants that need isolation, their own region, or their own scale."
+
+[[sim]]
+id = "leak"
+title = "Pooled tables, and the forgotten WHERE"
+intro = "All tenants share one projects table with a tenant_id column. A developer adds a new search endpoint."
+outro = "The query forgot the tenant filter, so one customer saw another company's projects: a cross-tenant leak, the worst bug a SaaS product can have. Making the database enforce the filter with row-level security, keyed by a tenant setting the app sets once per request from the authenticated token, means a forgotten WHERE returns nothing instead of everything."
+data = {pool = "projects: 3 tenants"}
+stats = {"Rows from other tenants shown" = "0"}
+step = [
+  {from = "small", to = "api", msg = "search \"roadmap\"", talk = "Find our roadmap.", say = "A user from Acme searches."},
+  {from = "api", to = "pool", msg = "WHERE name LIKE '%roadmap%'", talk = "Search the projects table.", say = "The new endpoint's query has no tenant filter.", ask = {q = "What does it return?", options = ["Acme's roadmap only", "Every tenant's projects named roadmap"], answer = 1, why = "In pooled tables, only the tenant_id filter separates customers."}},
+  {from = "pool", to = "api", msg = "3 roadmaps, 3 companies", talk = "Here are all the roadmaps.", say = "Acme's user sees two other companies' roadmaps.", stats = {"Rows from other tenants shown" = "2"}},
+  {from = "api", to = "pool", msg = "SET app.tenant = 'acme'", talk = "This request is Acme's.", say = "The fix: at the start of each request, the app sets the tenant from the token, and a **row-level security** policy on the table only shows rows where tenant_id matches.", ask = {q = "Where must the app get the tenant from?", options = ["A ?tenant= parameter in the URL", "The authenticated token", "Whatever the browser sends in a header"], answer = 1, why = "Anything the user can change can be set to another tenant. Only the authenticated identity is trustworthy."}},
+  {from = "api", to = "pool", msg = "same query, no WHERE", talk = "Search again.", say = "The same careless query now returns only Acme's project.", stats = {"Rows from other tenants shown" = "0"}},
+]
+
+[[sim]]
+id = "noisy"
+title = "The noisy neighbour"
+intro = "At 09:00 the enterprise tenant runs a year-end export over its 40 million rows, on the shared database."
+outro = "Shared capacity means one tenant's heavy work becomes everyone's slow page. Per-tenant limits (request rates, query timeouts, a cap on concurrent heavy jobs and connections) contain it. Tenants that regularly need far more than the rest are candidates for their own database, which also simplifies their compliance demands."
+data = {pool = "CPU 35%"}
+stats = {"Small tenants' p95" = "120 ms"}
+step = [
+  {from = "big", to = "api", msg = "export 40M rows ×8", talk = "Year-end exports, all departments!", say = "The enterprise tenant starts eight huge exports at once."},
+  {from = "api", to = "pool", msg = "8 heavy scans", talk = "Scanning 40 million rows…", say = "They run on the shared database.", data = {pool = "CPU 98%"}, stats = {"Small tenants' p95" = "1.8 s"}},
+  {from = "small", to = "api", msg = "open dashboard", talk = "Why is this so slow?", say = "Thousands of small tenants' pages slow to a crawl.", ask = {q = "What contains this without moving anyone?", options = ["A bigger database, forever", "Per-tenant limits: concurrent heavy jobs, query time and rate", "Asking the tenant to stop"], answer = 1, why = "Limits keep any one tenant's share of shared capacity bounded."}},
+  {from = "api", to = "limit", msg = "acme-corp: 2 exports at a time", talk = "Two at a time, the rest queue.", say = "A per-tenant limit lets two exports run; the rest queue.", data = {pool = "CPU 55%"}, stats = {"Small tenants' p95" = "140 ms"}},
+]
+
+[[sim]]
+id = "hybrid"
+title = "A tenant catalog: pooled for most, dedicated for some"
+intro = "The enterprise tenant's contract requires its data in its own database in the EU. Everyone else stays pooled."
+outro = "The tenant catalog made placement a lookup: each request finds its tenant's home and goes there, so the same code serves pooled and dedicated tenants. Moving a tenant was a data migration plus one catalog change. That's how most SaaS products grow: pool by default for cost, silo where size, compliance or price justifies it."
+data = {catalog = "acme-corp → pool"}
+stats = {"Tenants on dedicated DBs" = "0"}
+step = [
+  {from = "big", to = "api", msg = "GET /projects", talk = "Our projects.", say = "A request from the enterprise tenant arrives."},
+  {from = "api", to = "catalog", msg = "where is acme-corp?", talk = "Home of acme-corp?", say = "The app looks up the tenant in the catalog (cached in memory)."},
+  {from = "api", to = "silo", msg = "copy acme-corp's rows", talk = "Migrating one tenant.", say = "The tenant's rows are copied to a new dedicated EU database, kept in sync, verified.", ms = 1800000, took = "copying one tenant"},
+  {from = "api", to = "catalog", msg = "acme-corp → silo-eu-1", talk = "Update the home.", say = "One catalog change switches its home.", data = {catalog = "acme-corp → silo-eu-1"}, stats = {"Tenants on dedicated DBs" = "1"}, ask = {q = "Does the application code need a different version for dedicated tenants?", options = ["Yes, a fork per tenant", "No: the same code, routed by the catalog"], answer = 1, why = "One codebase, one schema; only placement differs."}},
+  {from = "api", to = "silo", msg = "GET /projects", talk = "Now from your own database.", say = "Its requests now go to its own database; everyone else stays pooled."},
+]
+
+[play]
+intro = "Small tenants and one enterprise tenant share the app servers and the pooled database. Push traffic and see what fills."
+rps = 2000
+flow = [
+  {name = "Small tenants", share = 0.8, path = ["small", "api", "pool"]},
+  {name = "Enterprise tenant", share = 0.2, path = ["big", "api", "pool"]},
+]
+goal = [
+  {text = "Push traffic until the **pooled database** goes past 100%.", overload = "pool", hold = 2, win = "Shared capacity: one tenant's surge is everyone's problem unless limited."},
+  {text = "Handle **6,000** requests a second with p95 under **200 ms** and under **1%** errors.", rps = 6000, p95 = 200, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A **tenant** is a customer organisation in a shared system. Isolation can be **pooled** (shared tables with tenant_id), **bridged** (a schema per tenant) or **siloed** (a database, or a whole stack, per tenant). More isolation costs more and means more to operate: every schema change runs once per schema or database.",
+  "Pooled systems must make tenant context unavoidable: take the tenant from the authenticated token, carry it through every call, and let the database enforce it with **row-level security**. Add **per-tenant limits** so a noisy neighbour can't starve others, and per-tenant metrics so you can see who uses what.",
+  "Most products go **hybrid**: pooled for the many small tenants, dedicated for the few that need it for size, compliance or data residency. A **tenant catalog** maps each tenant to its plan, limits and home, so moving a tenant is a migration plus one catalog update.",
+]
+flow_title = "Serving a tenant's request"
+flow = [
+  {t = "Identify", d = "tenant from the token"},
+  {t = "Look up", d = "home, plan, limits in the catalog"},
+  {t = "Limit", d = "per-tenant rates and quotas"},
+  {t = "Query", d = "with enforced tenant filter"},
+]
+key = [
+  {term = "Tenant", means = "One customer organisation using a shared system."},
+  {term = "Pooled / siloed", means = "Shared resources for many tenants, versus dedicated resources per tenant."},
+  {term = "Row-level security", means = "A database feature that filters rows by a policy, such as tenant_id = current tenant."},
+  {term = "Noisy neighbour", means = "A tenant whose load degrades others on shared resources."},
+  {term = "Tenant catalog", means = "The mapping from tenant to plan, limits and where its data lives."},
+  {term = "Data residency", means = "A requirement that a tenant's data stays in a given country or region."},
+]
+numbers = [
+  "One pooled database can hold **tens of thousands** of small tenants.",
+  "A database per tenant at 100,000 tenants means **100,000** schema migrations per release.",
+  "Per-tenant limits cost one counter lookup per request: about **a millisecond** in Redis.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Enforce the tenant filter", text = ["In pooled tables, one forgotten WHERE leaks data.", "Row-level security makes the database apply it on every query."], sim = "leak"},
+  {title = "Contain noisy neighbours", text = ["Shared capacity means one tenant's surge slows all.", "Per-tenant limits and quotas keep shares fair."], sim = "noisy"},
+  {title = "Pooled and dedicated, one codebase", text = ["A tenant catalog says where each tenant lives.", "Move big or regulated tenants to dedicated databases without forking the code."], sim = "hybrid"},
+]
+choose = [
+  {q = "A new SaaS product expects 50,000 small business customers. How do you store their data?", option = [
+    {name = "A database per tenant", grade = "Weak", text = "50,000 databases to patch, back up and migrate.", sim = "hybrid"},
+    {name = "Pooled tables with tenant_id, row-level security and per-tenant limits", grade = "Strong", text = "Cheap, one migration per release, isolation enforced by the database.", sim = "leak"},
+  ]},
+  {q = "A bank wants to become a customer but requires its data in its own database in Germany. What do you do?", option = [
+    {name = "Fork the codebase for them", grade = "Weak", text = "Two products to maintain forever.", sim = "hybrid"},
+    {name = "Place them on a dedicated database in an EU region via the tenant catalog, same code", grade = "Strong", text = "Isolation where it's needed, one product.", sim = "hybrid"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Isolation model", pick = "pooled by default, dedicated where justified", over = "one model for all", why = "Cost and operations stay low for most, isolation for those who need it."},
+  {choice = "Tenant filtering", pick = "enforced by the database (row-level security)", over = "remembered in every query", why = "A forgotten filter returns nothing instead of leaking."},
+]
+related = ["api-metering", "feature-flags", "audit-log"]
+
+[learn.interview]
+when = [
+  "Whenever the product is B2B software serving many organisations.",
+  "When asked about data isolation, noisy neighbours or per-customer limits.",
+]
+say = [
+  {weak = "Each customer gets their own database.", strong = "Pooled Postgres tables keyed by tenant_id with row-level security set from the token, per-tenant rate limits and query timeouts, and a tenant catalog so enterprise or data-residency customers can be placed on dedicated databases with the same code."},
+  {weak = "We filter by tenant in the queries.", strong = "The tenant comes only from the authenticated token, and the database enforces it, so a missed filter can't leak data."},
+]
+traps = [
+  "Taking the tenant ID from a request parameter the user can change.",
+  "A database per tenant at huge tenant counts.",
+  "No per-tenant limits on shared resources.",
+]
+
+[[learn.check]]
+q = "What does row-level security give a pooled database?"
+options = ["Encryption", "Automatic filtering of rows to the current tenant", "Faster queries"]
+answer = 1
+why = "A forgotten WHERE no longer leaks other tenants' rows."
+
+[[learn.check]]
+q = "One tenant's heavy export slows everyone. What is this called and what contains it?"
+options = ["Split brain; consensus", "A noisy neighbour; per-tenant limits", "A cache stampede; jitter"]
+answer = 1
+why = "Limits bound any tenant's share of shared capacity."
+
+[[learn.check]]
+q = "Where should the app get the tenant from?"
+options = ["A URL parameter", "The authenticated token", "A cookie the user can edit"]
+answer = 1
+why = "Only the authenticated identity can be trusted."
+
+[[learn.check]]
+q = "What does a tenant catalog store?"
+options = ["Product images", "Each tenant's plan, limits and where its data lives", "Passwords"]
+answer = 1
+why = "It makes placement a lookup."
