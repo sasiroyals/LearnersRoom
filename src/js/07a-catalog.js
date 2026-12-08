@@ -19,15 +19,20 @@ const LR_AREAS = [
   {id:'databases', title:'Databases', tab:'databases', hub:true,
     lede:'How data is stored, found and kept safe. Each course runs live: push traffic through it, switch parts off, and watch every row and key move.'},
   {id:'system-design', title:'System Design', tab:'design'},
-  {id:'ml', title:'Machine Learning', tab:'ml', hub:true},
-  {id:'llm', title:'LLMs and AI Engineering', tab:'llm', hub:true},
-  {id:'ai-sd', title:'AI System Design', tab:'ai-sd', hub:true},
+  /* the three AI subjects share one header tab and one hub, so the header (and the phone tab bar) does not grow by
+     three tabs. A track may still register under 'ml', 'llm' or 'ai-sd': `under` files it in the AI hub */
+  {id:'ai', title:'AI and Machine Learning', tab:'ai', hub:true,
+    lede:'How machines learn, how language models work and how AI systems are built. Every course runs for real in your browser: change the data and watch the model change.'},
+  {id:'ml', title:'Machine Learning', tab:'ai', under:'ai'},
+  {id:'llm', title:'LLMs and AI Engineering', tab:'ai', under:'ai'},
+  {id:'ai-sd', title:'AI System Design', tab:'ai', under:'ai'},
 ];
 const LR_AREA = Object.fromEntries(LR_AREAS.map(a=>[a.id, a]));
 const CATALOG = [];
 function lrTrack(t){
   if(!LR_AREA[t.area]) throw new Error(`lrTrack ${t.id}: unknown area ${t.area}`);
   if(CATALOG.some(x=> x.id===t.id)) throw new Error(`lrTrack ${t.id}: registered twice`);
+  if(LR_AREA[t.area].under) t.area = LR_AREA[t.area].under;
   CATALOG.push(t); CATALOG.sort((a, b)=> (a.order||0) - (b.order||0));
   lrAreaTabs();
   return t;
@@ -37,8 +42,8 @@ function lrTracks(area){ return CATALOG.filter(t=> t.area===area); }
 function lrAreaOf(m){
   if(LR_AREA[m] && LR_AREA[m].hub) return m;
   const tab = PAGES[m] && PAGES[m].tab || m;
-  const a = LR_AREAS.find(x=> x.tab===tab);
-  return a ? a.id : '';
+  const a = LR_AREAS.find(x=> x.tab===tab) || LR_AREA[tab];
+  return a ? a.under || a.id : '';
 }
 /* a hub area's header tab shows only once it has a track */
 function lrAreaTabs(){
@@ -46,6 +51,7 @@ function lrAreaTabs(){
 }
 /* the standard back button from a track to its area's hub, for a track page's .lr-subbar */
 function lrAreaBack(area){
+  if(LR_AREA[area] && LR_AREA[area].under) area = LR_AREA[area].under;
   const a = LR_AREA[area];
   return `<button type="button" class="lr-back" data-lr-hub="${esc(area)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>${esc(a.title)}</button>`;
 }
@@ -98,8 +104,14 @@ LR_AREAS.filter(a=> a.hub).forEach(a=>{
     search(add){ if(lrTracks(a.id).length) add(a.title, lrTracks(a.id).map(t=> t.title).join(', '), ()=> setMode(a.id)); },
   };
 });
+/* the grouped areas have no hub of their own any more: an old link such as #/llm opens the group's hub (#/ai) */
+LR_AREAS.filter(a=> a.under).forEach(a=>{ PAGES[a.id] = {el:'#hub', tab:a.under, render(){ setTimeout(()=> setMode(a.under)); }}; });
 /* PAGES hides every other page's element; several hubs share #hub, so keep it visible on any hub */
-{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode); return r; }; }
+{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode);
+  /* a page that names a grouped area ('llm') as its tab lights the group's tab ('ai') */
+  const t = PAGES[mode] && PAGES[mode].tab, g = t && LR_AREA[t] && LR_AREA[t].under;
+  if(g) document.querySelectorAll('.modes .tab').forEach(b=>{ b.setAttribute('aria-selected', b.dataset.mode===g); b.tabIndex = b.dataset.mode===g ? 0 : -1; });
+  return r; }; }
 /* tracks also appear on the home page's track list, after the built-in four */
 function lrHomeTracks(start){
   const all = LR_AREAS.flatMap(a=> lrTracks(a.id));
