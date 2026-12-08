@@ -10,6 +10,7 @@ const cx = { busy:false, ctl:null, draft:'', ivSetup:{kind:'coding', level:'Medi
 function cxRef(kind, id){
   if(kind==='i150' && I150_BY[id]) return {t:I150_BY[id].title, go: ()=> ivOpen(id)};
   if(kind==='dsa' && DS_LES[id]) return {t:DS_LES[id].title, go: ()=> dsOpen(id)};
+  if(kind==='sd' && id==='evolution') return {t:'From one server to millions of users', go: ()=>{ setMode('design'); sd.view = 'evo'; renderDesign(); }};
   if(kind==='sd' && (SD_CONCEPTS[id] || SD_PROBLEMS[id])) return {t:(SD_CONCEPTS[id] || SD_PROBLEMS[id]).title, go: ()=>{ setMode('design'); sdOpen(id); }};
   if(kind==='lesson'){ const f = coFind(id); if(f) return {t:f.l.name || f.l.title, go: ()=>{ if(lang!==f.lg) setLang(f.lg); coOpen(id); }}; }
   if(kind==='problem' && PROB_BY_ID[id]) return {t:PROB_BY_ID[id].title, go: ()=> openProblem(id)};
@@ -238,4 +239,4 @@ PAGES.coach = {
   render(){ setTimeout(()=>{ if(mode==='coach'){ tn.view = 'chat'; setMode('tony'); history.replaceState(null, '', routeNow()); } }); },
   open(rest){ if(rest==='interview'){ setMode('interview'); history.replaceState(null, '', routeNow()); } },
 };
-window.LR_COACH = { state: cx, md: cxMd, ref: cxRef, addToPlan: cxAddToPlan, planCounts: t=> plReallyDone(t), score: L=> ivScore(L), bigO: ivBigO, sdReq: id=> ((SD_PROBLEMS[id] || {}).walk || {}).req || null, covers: (text, point)=> ivCovers(ivToks(text), point, text), rule: (text, rules)=> ivRule(text, rules) };
+window.LR_COACH = { state: cx, md: cxMd, ref: cxRef, conceptsOf: pid=> ivSdConcepts(pid), probe: (id, text)=>{ const q = IQ_BY[id], T = ivToks(text); return ivProbe(q, q.points.map(pt=> ivCovers(T, pt, text)), T); }, addToPlan: cxAddToPlan, planCounts: t=> plReallyDone(t), score: L=> ivScore(L), bigO: ivBigO, sdReq: id=> ((SD_PROBLEMS[id] || {}).walk || {}).req || null, covers: (text, point)=> ivCovers(ivToks(text), point, text), rule: (text, rules)=> ivRule(text, rules) };

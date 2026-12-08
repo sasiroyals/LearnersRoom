@@ -39,7 +39,11 @@ A script built from the site's content, one question at a time, on the clock:
   of the hint ladder and is counted; "done" needs a passing run of all tests; failing runs are raised by the
   interviewer; edge cases come from the problem's known mistakes; then final complexity.
 - **System design**: questions answered from the problem's own Q&A, then numbers, data model and API, high-level
-  design, two deep dives graded against the problem's options, and one of its trade-offs.
+  design, two deep dives graded against the problem's options, one of its trade-offs, then a concept round: one
+  bank question on a concept the design leans on (the concept lessons that list the problem as related). When the
+  answer misses key points, the follow-up is chosen from the missed points: the question's own follow-up if it is
+  about one of them, otherwise a pointer to the missed idea by a few of its words, never the point read out. The
+  scorecard adds "Concept knowledge" and links the question.
 - **Python / Java**: questions from the bank by level and area, with the question's own follow-up when key points
   are missing.
 

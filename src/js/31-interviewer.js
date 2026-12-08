@@ -6,7 +6,10 @@
                     optimal, hints come from the problem's hint ladder (and are counted as help), every test run is
                     real (Pyodide), and edge cases come from the problem's known mistakes.
      system         a System Design problem. Clarifying questions are answered from the problem's own Q&A, then
-                    requirements, numbers, data model, high-level design, two deep dives and a trade-off.
+                    requirements, numbers, data model, high-level design, two deep dives, a trade-off, then one
+                    concept question from the bank on a concept the design leans on. When that answer misses key
+                    points, the follow-up is chosen from the missed points (the question's own follow-up when it is
+                    about one of them, else a pointer to the missed idea's own words).
      python, java   questions from the interview bank, one at a time, with the question's own follow-up when key
                     points are missing.
    The scorecard is computed by rules from that evidence: key points are matched by their terms (so an idea put in
@@ -15,7 +18,7 @@
 
 const IV_STEP_NAMES = {
   coding: {clarify:'Understand the problem', approach:'Approach', code:'Code and test', edge:'Edge cases', edge2:'Edge cases', complexity:'Complexity', done:'Wrap-up'},
-  system: {req:'Requirements', est:'Numbers', data:'Data model and API', hld:'High-level design', deep:'Deep dives', trade:'Trade-off', done:'Wrap-up'},
+  system: {req:'Requirements', est:'Numbers', data:'Data model and API', hld:'High-level design', deep:'Deep dives', trade:'Trade-off', concept:'Concept check', done:'Wrap-up'},
   python: {q:'Questions', follow:'Questions', done:'Wrap-up'},
   java: {q:'Questions', follow:'Questions', done:'Wrap-up'},
 };
@@ -175,13 +178,14 @@ function ivRespond(L, text){
   } else if(L.kind==='system'){
     const p = SD_PROBLEMS[L.ref], w = p.walk || {}, rq = w.req || {};
     const next = ()=>{
-      const order = ['req', 'est', 'data', 'hld', 'deep', 'trade', 'done'];
+      const order = ['req', 'est', 'data', 'hld', 'deep', 'trade', 'concept', 'done'];
       L.step = order[order.indexOf(L.step) + 1];
       if(L.step==='est') return 'Good. Before the design, give me some rough numbers: requests a second, how much data, and anything else that drives the design.';
       if(L.step==='data') return 'Thanks. What are the main entities you would store, and what API would you expose?';
       if(L.step==='hld') return 'Now walk me through the high-level design: the components, and how a request flows through them. Use the notes on the left as your whiteboard.';
       if(L.step==='deep'){ L.di = 0; return (w.deep || []).length ? `Let's go deeper. ${w.deep[0].q}` : (L.step = 'trade', ivTradeQ(L)); }
       if(L.step==='trade') return ivTradeQ(L);
+      if(L.step==='concept') return ivConceptQ(L);
       return 'Thanks, that is everything I wanted to cover. Press **Finish** for your scorecard.';
     };
     if(L.step==='req'){
@@ -206,6 +210,19 @@ function ivRespond(L, text){
       const t = L.trade, T = ivToks(text), a = ivKey(t.pick).filter(x=> T.has(x)).length, b = ivKey(t.over).filter(x=> T.has(x)).length;
       E.trade = {choice:t.choice, pick:t.pick, over:t.over, chose:a > b ? 'pick' : b > a ? 'over' : '', why:ivWords(text) >= 15 && /\b(because|since|so|cost|trade|but)\b/i.test(text)};
       say.push(next());
+    } else if(L.step==='concept'){
+      const q = IQ_BY[L.cq], C = E.concept;
+      if(!C){
+        const T = ivToks(text), cov = q.points.map(pt=> ivCovers(T, pt, text));
+        E.concept = {id:q.id, t:text, cov, words:ivWords(text)};
+        const probe = cov.some(c=> !c) ? ivProbe(q, cov, T) : '';
+        if(probe){ E.concept.probe = probe; say.push('Okay. ' + probe); }
+        else say.push(next());
+      } else {
+        const all = C.t + ' ' + text, T = ivToks(all);
+        C.f = text; C.cov2 = q.points.map(pt=> ivCovers(T, pt, all));
+        say.push(next());
+      }
     } else say.push('We are done. Press **Finish** for your scorecard.');
   } else {
     const q = ivQ(L); E.ans = E.ans || {};
@@ -230,10 +247,39 @@ function ivNextQ(L, say){
 }
 function ivTradeQ(L){
   const w = SD_PROBLEMS[L.ref].walk || {}, ts = w.tradeoffs || [];
-  if(!ts.length){ L.step = 'done'; return 'Thanks, that is everything I wanted to cover. Press **Finish** for your scorecard.'; }
+  if(!ts.length){ L.step = 'concept'; return ivConceptQ(L); }
   const t = ts[Math.floor(Math.random() * ts.length)]; L.trade = t;
   const [a, b] = Math.random() < .5 ? [t.pick, t.over] : [t.over, t.pick];
-  return `Last one, a trade-off. For ${t.choice.toLowerCase()}: would you pick ${a} or ${b} here, and why?`;
+  return `Now a trade-off. For ${t.choice.toLowerCase()}: would you pick ${a} or ${b} here, and why?`;
+}
+/* the concepts a design problem leans on: the concept lessons that list it as related */
+function ivSdConcepts(pid){ return Object.values(SD_CONCEPTS).filter(c=> ((c.learn || {}).related || []).includes(pid)).map(c=> c.id); }
+/* the concept round: one bank question about a concept this design uses, near the problem's level, not asked in a
+   recent interview when another is left. Falls back to questions that point at the problem itself, then to any. */
+function ivConceptQ(L){
+  const p = SD_PROBLEMS[L.ref], cs = ivSdConcepts(p.id).map(c=> 'sd/' + c);
+  const can = id=> typeof lrCanSee!=='function' || lrCanSee('iq', id);
+  const T = IQ_DATA.find(x=> x.key==='sd'), bank = T ? T.q.filter(q=> can(q.id)) : [];
+  let pool = bank.filter(q=> (q.see || []).some(s=> cs.includes(s)));
+  if(!pool.length) pool = bank.filter(q=> (q.see || []).includes('sd/' + p.id));
+  if(!pool.length) pool = bank;
+  if(!pool.length){ L.step = 'done'; return 'Thanks, that is everything I wanted to cover. Press **Finish** for your scorecard.'; }
+  const lv = {Easy:'Junior', Medium:'Mid-level', Hard:'Senior'}[p.level], near = pool.filter(q=> q.level===lv); if(near.length) pool = near;
+  const seen = new Set(cxLogs(CX_IVS).map(x=> x.concept && x.concept.id).filter(Boolean)), fresh = pool.filter(q=> !seen.has(q.id)); if(fresh.length) pool = fresh;
+  const q = pool[Math.floor(Math.random() * pool.length)]; L.cq = q.id;
+  return `Before we finish, one concept question. ${q.q}`;
+}
+const IV_PROBE_SKIP = /^(before|after|then|than|with|without|that|this|these|those|when|where|which|while|from|into|onto|each|every|only|more|most|less|also|them|they|their|there|your|have|does|will|would|should|could|must|just|over|under|about|other|same|still|even|much|many|some|very|keeps?|makes?|gets?|uses?|needs?)$/i;
+/* the follow-up, chosen from what the answer missed: the missed point with the most key terms the candidate did not
+   say. If the question's own follow-up is about that point (they share a key term), ask it; otherwise point at the
+   missed idea by its own words, without reading the point out. */
+function ivProbe(q, cov, T){
+  const miss = q.points.filter((pt, i)=> !cov[i]); if(!miss.length) return '';
+  const left = pt=> ivKey(pt).filter(w=> !T.has(w));
+  const pt = miss.slice().sort((a, b)=> left(b).length - left(a).length)[0];
+  if(q.follow && ivKey(q.follow).some(w=> ivKey(pt).includes(w))) return q.follow;
+  const words = String(pt).split(/[^A-Za-z0-9'-]+/).filter(w=> w.length > 3 && !IV_PROBE_SKIP.test(w) && tkTokens(w).length && !T.has(tkTokens(w)[0])).slice(0, 3).map(w=> w.toLowerCase());
+  return words.length ? `One part I was listening for is missing. What would you add about ${words.length > 1 ? words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1] : words[0]}?` : (q.follow || '');
 }
 
 /* ---------- the room ---------- */
@@ -372,6 +418,12 @@ function ivScore(L){
     let ds = dg.length ? dg.reduce((a, b)=> a + b, 0) / dg.length : 0; const tr = E.trade;
     if(tr) ds = (ds * dg.length + (tr.chose==='pick' ? (tr.why ? 4 : 3) : tr.chose==='over' ? 2 : 1)) / (dg.length + 1);
     dim('Deep dives and trade-offs', !dd.length && !tr ? 0 : Math.max(1, Math.round(ds)), dd.map(d=> `"${d.q}": ${d.option ? `your answer matched "${d.option}" (${d.grade.toLowerCase()})` : 'your answer did not match a known approach'}.`).join(' ') + (tr ? ` On ${tr.choice.toLowerCase()} you ${tr.chose==='pick' ? 'chose ' + tr.pick + ', the usual pick' : tr.chose==='over' ? 'chose ' + tr.over + '; most designs pick ' + tr.pick : 'did not name a clear choice'}${tr.why ? ', with a reason' : ''}.` : ''));
+    const C = E.concept, cq = C && IQ_BY[C.id];
+    if(cq){ const n0 = C.cov.filter(Boolean).length, n1 = C.cov2 ? C.cov2.filter(Boolean).length : n0, np = cq.points.length, miss = cq.points.filter((x, i)=> !(C.cov2 || C.cov)[i]);
+      dim('Concept knowledge', ivFrac(n1 / Math.max(1, np)), `On "${cq.q}" you covered ${n0} of ${np} key points${C.cov2 ? `, and ${n1} after the follow-up` : ''}.${miss[0] ? ' Missing, for example: ' + miss[0] : ''}`);
+      if(n1 / np >= .6) S.push('Your concept answer covered most of its key points.'); else I.push('Review the concept question\'s key points: answer what it is, why it matters and its cost.');
+      next.push({kind:'iq', ref:cq.id, why:'The concept question from this interview, with a strong answer.'}); }
+    else if(L.step==='concept') dim('Concept knowledge', 0, 'You did not answer the concept question.');
     comm();
     if(rh / Math.max(1, rn) >= .5) S.push('Your requirements covered most of what the design needs.');
     if(nums.length >= 2) S.push('You put numbers on the load.');
@@ -381,7 +433,7 @@ function ivScore(L){
     if(hh / Math.max(1, hn) < .5) I.push('Name each component and trace one request through it.');
     if(dg.some(g=> g < 3)) I.push('In deep dives, name the option you pick and the trade-off it costs.');
     next.push({kind:'sd', ref:p.id, why:'The full walkthrough of this design, with the simulator.'});
-    (p.concepts || []).slice(0, 2).forEach(c=> next.push({kind:'sd', ref:c, why:'A concept this design leans on.'}));
+    ivSdConcepts(p.id).slice(0, 2).forEach(c=> next.push({kind:'sd', ref:c, why:'A concept this design leans on.'}));
   } else {
     const qs = L.qs.map(id=> IQ_BY[id]), A = E.ans || {}, done = qs.filter(q=> A[q.id]);
     const frac = qs2 => { const xs = qs2.filter(q=> A[q.id]); if(!xs.length) return null; const s = xs.reduce((a, q)=> a + A[q.id].cov.filter(Boolean).length / Math.max(1, q.points.length), 0); return s / xs.length; };
@@ -409,6 +461,7 @@ function cxIvFinish(L){
   cxStopTimer();
   const secs = Math.min(cxIvElapsed(L), L.mins*60*2), R = ivScore(L), last = L.runs.filter(r=> r.all).slice(-1)[0] || L.runs.slice(-1)[0];
   const rec = Object.assign({id:L.id, at:Date.now(), kind:L.kind, ref:L.ref, title:L.title, level:L.level, lang:L.lang, mins:L.mins, secs, method:'rules',
+    concept:L.ev && L.ev.concept ? {id:L.ev.concept.id} : null,
     help:L.kind==='coding' ? {hints:L.ev.hints || 0, sawSolution:!!L.ev.sawBefore, solvedBefore:!!L.ev.solvedBefore} : null,
     runs:last ? {passed:last.passed, total:last.total, all:last.all} : null, transcript:L.msgs.map(m=> ({r:m.r, t:m.t}))}, R);
   const log = cxLogs(CX_IVS); log.push(rec); store.set(CX_IVS, JSON.stringify(log.slice(-30)));

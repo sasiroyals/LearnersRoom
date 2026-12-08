@@ -63,7 +63,7 @@ problem.
 | 4 | Distributed systems, async flows and application architecture: 12 new concepts with labs (consistency models, Raft, service discovery, 2PC, sagas, outbox and CDC, delivery guarantees, backpressure, job scheduling, resharding, CQRS, event sourcing), new chapters on cache stampedes, consumer-group rebalancing and rate-limiting algorithms, modular monolith, 36 interview questions | Done |
 | 5 | Reliability, security and cloud: 13 new concepts with labs (SLOs, disaster recovery, network security, authorization, multi-tenancy, zones and regions, multi-region, containers, Kubernetes, autoscaling, serverless, deployments, cost; serverless prices are AWS us-east-1 list prices checked 2026-12-08), 39 interview questions | Done |
 | 6 | From One Server to Millions of Users: 17 stages at `#/system-design/evolution` on the playground's traffic model, each with a live ceiling and bottleneck found by bisection, a traffic slider, five break-it switches (server, app server, cache, zone, region) and links to the concepts | Done |
-| 7 | Concept round in the mock interview, completion report | Next |
+| 7 | Concept round in the System Design mock interview (a bank question on a concept the design leans on, follow-up chosen from the missed points, scored as "Concept knowledge"); Tony indexes the 17 evolution stages; completion report | Done |
 
 ## Coverage matrix
 

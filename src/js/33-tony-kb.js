@@ -64,6 +64,9 @@ function tkCollect(){
     if(L.choose || L.tradeoffs) tkAdd(out, Object.assign({sec:'tradeoffs', text:tkJoin(L.choose, L.tradeoffs)}, base));
     if(L.interview) tkAdd(out, Object.assign({sec:'interview', text:tkJoin('In an interview:', L.interview)}, base));
   });
+  /* From one server to millions of users: one passage per stage (12d-evolution.js) */
+  if(typeof EVO_STAGES!=='undefined') EVO_STAGES.forEach((S, i)=> tkAdd(out, {kind:'sd', id:'evolution', sec:'stage-' + S.id, title:`From one server to millions of users, step ${i + 1}: ${S.title}`,
+    area:'system-design', module:'System Design · evolution track', level:'', text:tkJoin(`What changed: ${S.change}`, `Why: ${S.why}`, `What it buys: ${S.buys}.`, `What breaks next: ${S.next}`)}));
   Object.values(SD_PROBLEMS).forEach(P=>{
     const base = {kind:'sd', id:P.id, title:P.title, area:'system-design', module:'System Design · problem', level:P.level}, W = P.walk || {}, A = P.arch || {};
     tkAdd(out, Object.assign({sec:'idea', text:tkJoin(P.focus, P.summary, P.analogy ? 'Analogy: ' + P.analogy : '', W.req)}, base));
