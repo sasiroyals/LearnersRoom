@@ -30,8 +30,9 @@ const RIG_KINDS = {
   blob:    {name:'Object storage', short:'S3',          cap:80000,    ms:25,  cost:30,  tint:'#A65A1C', help:'Cheap, durable storage for files and images, read by URL.'},
   ratelimit:{name:'Rate limiter',  short:'Limiter',     cap:10000,    ms:0.3, cost:40,  tint:'#6B7A1F', help:'Lets through up to a set number of requests a second per instance and rejects the rest at once (HTTP 429), so a surge cannot reach what is behind it.'},
   monitor: {name:'Metrics and logs', short:'Telemetry', cap:50000,    ms:1,   cost:150, tint:'#556B8D', help:'Collects a log line and metrics for every request a part serves. It sits beside the request path: if it falls behind, telemetry is lost but users are not affected.'},
-  /* search: cap is queries a second one machine (one copy of one shard) can answer. Instances are copies of every shard. */
-  search:  {name:'Search index',   short:'Search',      cap:2000,     ms:10,  cost:250, tint:'#6D4FC2', help:'An inverted index split into shards. Every query asks one copy of every shard and waits for the slowest, so copies add query capacity and more shards make the slow end slower. Every new document is indexed on each copy of its shard, so copies do not add indexing capacity. New documents become searchable at the next refresh, every 1 s by default.'},
+  /* search: cap is queries a second one machine (one copy of one shard) can answer; wcap is documents a second it can
+     index (adding a short document to an inverted index is cheaper than answering a query). Instances are copies of every shard. */
+  search:  {name:'Search index',   short:'Search',      cap:2000,     ms:10,  cost:250, tint:'#6D4FC2', wcap:10000, help:'An inverted index split into shards. Every query asks one copy of every shard and waits for the slowest, so copies add query capacity and more shards make the slow end slower. Every new document is indexed on each copy of its shard, so copies do not add indexing capacity. One machine answers about 2,000 queries or indexes about 10,000 short documents a second (assumed). New documents become searchable at the next refresh, every 1 s by default.'},
   /* ws: cap is messages a second one instance relays; conns is open connections one instance holds (memory bound). */
   ws:      {name:'WebSocket gateway', short:'WebSocket', cap:20000,   ms:1,   cost:70,  tint:'#7A3E9D', conns:100000, help:'Keeps one open connection to every online user and pushes new messages down it. The "anything new?" checks users would otherwise poll for are answered over that connection and go no further, so only real messages reach the servers behind it. Its limit is open connections: users online = check rate × poll interval.'},
   /* stream: cap is events a second one instance processes. */
@@ -82,6 +83,8 @@ const RigModel = {
      Settings of the newer parts: poll (ws: seconds between the checks users would otherwise poll with, default 5);
      win, keys (stream: window in seconds, default 10, and distinct keys being counted, default 1,000);
      mode (auth: 'session', the default, or 'token').
+     A challenge can fix the facts of its world that a part's settings would otherwise choose: spec.poll (how often users
+     would poll), spec.keys (distinct keys a stream processor counts) and spec.quota (an outside API's quota).
      Returns per node: offered, served, failed, util, wait, and `facts` ([label, value] rows the tooltip shows);
      per edge: rate, fail; totals: ok, failed, p50, p95, p99, cost. */
   solve(spec){
@@ -93,7 +96,7 @@ const RigModel = {
     const hotF = units=> hot > 0 && units > 1 ? 1/(units*hot + 1 - hot) : 1;
     const info = id=>{ const n = N[id], K = RIG_KINDS[n.kind], pre = K.prep ? K.prep(n) : null;
       const inst = Math.max(0, (n.n||1) - (n.down||0));
-      let cap = (n.cap || (pre ? pre.cap : K.cap)) * inst;
+      let cap = (n.kind==='ext' && spec.quota ? spec.quota : n.cap || (pre ? pre.cap : K.cap)) * inst;
       return {n, K, inst, cap, pre, ms: n.ms!=null ? n.ms : pre ? pre.ms : K.ms}; };
     spec.nodes.forEach(n=>{ R[n.id] = {offered:0, served:0, failed:0, reads:0, writes:0, copies:0, util:0, wait:0, inst:[]}; });
     const E = {}; spec.edges.forEach(([a,b])=> E[a+'>'+b] = {rate:0, fail:0});
@@ -123,14 +126,14 @@ const RigModel = {
       if(k==='search'){
         /* a query uses one machine of every shard: query capacity is per copy, not per shard. An indexed document
            uses one machine on every copy of its shard: indexing capacity is per shard, not per copy. */
-        const per = I.n.cap || I.K.cap, qCap = per*I.inst, wCap = I.inst > 0 ? per*sh : 0;
+        const per = I.n.cap || I.K.cap, qCap = per*I.inst, wCap = I.inst > 0 ? I.K.wcap*sh : 0;
         const use = (qCap ? inR/qCap : (inR ? 9 : 0)) + (wCap ? inW/wCap : (inW ? 9 : 0));
         const f = I.inst <= 0 ? 0 : use > 1 ? 1/use : 1;
         servedR = inR*f; servedW = inW*f; r.util = use;
         r.facts.push(['Query capacity', `${rigFmt.rps(qCap)}/s (one copy of each of ${sh} shard${sh > 1 ? 's' : ''} per query)`], ['Indexing capacity', `${rigFmt.rps(wCap)}/s (each document on all ${I.inst} cop${I.inst===1 ? 'y' : 'ies'})`], ['Machines', String((I.n.n || 1)*sh)]);
       } else if(k==='ws'){
         /* users online, by Little's law: they would each check every `poll` seconds, so online = check rate × poll */
-        const poll = I.n.poll || 5, online = inR*poll, connCap = (I.K.conns)*I.inst, msgCap = I.cap;
+        const poll = spec.poll || I.n.poll || 5, online = inR*poll, connCap = (I.K.conns)*I.inst, msgCap = I.cap;
         const okConn = online <= 0 ? 1 : I.inst <= 0 ? 0 : Math.min(1, connCap/online);
         const uM = msgCap ? inW/msgCap : (inW ? 9 : 0);
         servedR = inR*okConn; servedW = inW*(I.inst <= 0 ? 0 : uM > 1 ? 1/uM : 1);
@@ -188,7 +191,7 @@ const RigModel = {
         ch.forEach(c=> send(c, servedR*(1-hit)/ch.length, servedW/ch.length));
       } else if(k==='stream'){
         /* windowed aggregation: one result per key that changed in the window, at most one per event */
-        const win = I.n.win || 10, keys = I.n.keys || 1000, out = Math.min(r.served, keys/win);
+        const win = I.n.win || 10, keys = spec.keys || I.n.keys || 1000, out = Math.min(r.served, keys/win);
         r.facts.push(['Writes out', `${rigFmt.rps(out)}/s for ${rigFmt.rps(r.served)} events/s`], ['Results behind by', `up to ${win} s (the window)`]);
         ch.forEach(c=> send(c, 0, out/ch.length, 0));
       } else if(k==='app' || k==='web' || k==='worker'){
