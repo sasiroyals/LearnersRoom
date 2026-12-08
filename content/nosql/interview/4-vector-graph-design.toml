@@ -1,0 +1,362 @@
+# NoSQL interview questions, part 4: vector search, graph databases and design scenarios.
+# Format: content/nosql/README.md ("Interview questions"). Written for Learners Room; original wording.
+
+[[question]]
+id = "nqi-vec-what"
+level = "Junior"
+area = "Vector search"
+q = "What does a vector database do, and where does it fit in an AI app?"
+answer = """
+It stores embeddings (lists of numbers a model produces for text, images or audio, where similar meaning gives nearby vectors) and answers \"which stored vectors are closest to this one?\" quickly.
+
+In retrieval-augmented generation, documents are chunked and embedded ahead of time; at question time the question is embedded, the nearest chunks are fetched and given to the language model as context. It also powers similar-item recommendations and semantic search.
+"""
+points = ["Stores embeddings", "Nearest-neighbour search", "RAG retrieval step", "Other uses: recommendations, semantic search"]
+trap = "Saying the vector database understands meaning; the embedding model does that."
+follow = "What happens to search quality if you switch embedding models?"
+see = ["nosql/vector-db", "nosql/vec-knn"]
+
+[[question]]
+id = "nqi-vec-distance"
+level = "Junior"
+area = "Vector search"
+q = "Cosine similarity, dot product and Euclidean distance: how do they differ?"
+answer = """
+Euclidean distance is the straight-line distance between points. Cosine similarity compares only direction, ignoring length. Dot product grows with both direction agreement and length.
+
+For vectors normalised to length 1, all three give the same ranking. Use the metric the embedding model was trained with; many text models expect cosine.
+"""
+points = ["Euclidean: straight-line distance", "Cosine: angle only", "Dot product: angle and length", "Equal rankings for unit vectors"]
+trap = "Picking a metric at random and mixing it with a model trained for another."
+follow = "Why do many systems normalise vectors on insert?"
+see = ["nosql/vec-distance"]
+
+[[question]]
+id = "nqi-vec-ann"
+level = "Mid-level"
+area = "Vector search"
+q = "Why use approximate nearest-neighbour search instead of exact search?"
+answer = """
+Exact search compares the query with every vector: with 100 million vectors of 768 numbers that is tens of billions of multiplications per query. Approximate indexes (HNSW, IVF) look at a small fraction and return most of the true nearest neighbours.
+
+The trade is recall: the share of the true top-k you get back. Settings like efSearch or nprobe let you buy more recall with more work.
+"""
+points = ["Exact search is linear in the data", "ANN reads a fraction", "Recall as the quality measure", "Tunable recall vs latency"]
+trap = "Assuming ANN results are the exact top-k."
+follow = "How would you measure recall for your own data?"
+see = ["nosql/vec-knn", "nosql/vec-tradeoff"]
+
+[[question]]
+id = "nqi-vec-hnsw"
+level = "Mid-level"
+area = "Vector search"
+q = "How does an HNSW index find neighbours?"
+answer = """
+It builds a layered graph: every vector is in the bottom layer, linked to its close neighbours; fewer and fewer vectors appear in higher layers, linked over longer distances, like express lanes. A search starts at the top, greedily moves to the neighbour closest to the query, drops a layer, and repeats, then explores a candidate list (size efSearch) at the bottom.
+
+It gives high recall at low latency, but the graph lives in memory and inserts are fairly expensive; deletes are usually handled by marking.
+"""
+points = ["Layered proximity graph", "Greedy descent from the top", "efSearch controls the candidate list", "Memory-heavy; costly inserts"]
+trap = "Describing HNSW as a tree that partitions space."
+follow = "What do M and efConstruction control?"
+see = ["nosql/vec-hnsw-build", "nosql/vec-hnsw-search"]
+
+[[question]]
+id = "nqi-vec-ivf"
+level = "Mid-level"
+area = "Vector search"
+q = "How does an IVF index work, and what is nprobe?"
+answer = """
+Vectors are grouped into clusters by k-means; each cluster has a centroid. A query compares itself with the centroids, then searches only the nprobe nearest clusters.
+
+If a true neighbour sits in a cluster just past the cut, it is missed, so recall rises with nprobe and so does the work. IVF uses less memory than HNSW and pairs well with quantization.
+"""
+points = ["k-means clusters with centroids", "Search only nprobe clusters", "Misses near cluster borders", "Less memory; works with quantization"]
+trap = "Saying IVF searches only the single nearest cluster."
+follow = "What happens to IVF quality when the data drifts after training the clusters?"
+see = ["nosql/vec-ivf", "nosql/vec-tradeoff"]
+
+[[question]]
+id = "nqi-vec-filter"
+level = "Senior"
+area = "Vector search"
+q = "You need the 10 nearest documents that also belong to tenant 42. What can go wrong, and how do you handle it?"
+answer = """
+Post-filtering (find the top 10, then drop other tenants) can return far fewer than 10, or none, when tenant 42 is a small share of the data. Pre-filtering (restrict to tenant 42, then search) is exact but can fall back to brute force or walk a graph whose links lead outside the allowed set.
+
+Fixes: over-fetch then filter, use an engine that filters during the graph walk, or give each large tenant its own index or partition.
+"""
+points = ["Post-filter can return too few", "Pre-filter is exact but can be slow", "Filtered traversal in the index", "Per-tenant partitions"]
+trap = "Assuming a filter after ANN still returns k results."
+follow = "How would you keep tenants from ever seeing each other's data?"
+see = ["nosql/vec-filter"]
+
+[[question]]
+id = "nqi-vec-hybrid"
+level = "Mid-level"
+area = "Vector search"
+q = "Why combine keyword search with vector search?"
+answer = """
+Embeddings capture meaning but can miss exact terms: product codes, names, error numbers. Keyword search (BM25) nails exact terms but misses synonyms and paraphrases.
+
+Hybrid search runs both and merges the rankings, commonly with reciprocal rank fusion (score = sum of 1/(k + rank) across lists), so a document that ranks well in either or both rises.
+"""
+points = ["Vectors: meaning and paraphrase", "Keywords: exact terms and IDs", "Run both", "Merge with reciprocal rank fusion"]
+trap = "Adding raw BM25 and cosine scores together; they are on different scales."
+follow = "Where would a re-ranker fit after the merge?"
+see = ["nosql/vec-hybrid"]
+
+[[question]]
+id = "nqi-vec-quant"
+level = "Senior"
+area = "Vector search"
+q = "What is vector quantization, and what does it cost?"
+answer = """
+Storing each number in fewer bits: scalar quantization turns 32-bit floats into 8-bit integers (4x smaller); product quantization splits a vector into pieces and stores a short code per piece from a learned codebook (often 10–30x smaller); binary quantization keeps one bit per dimension.
+
+Smaller vectors fit in memory and compare faster, but distances become approximate and recall drops; a common fix is to re-rank the top candidates with the full vectors.
+"""
+points = ["Scalar quantization", "Product quantization with codebooks", "Memory and speed gains", "Recall loss; re-rank with full vectors"]
+trap = "Quantizing without measuring recall on your own data."
+follow = "Where would you keep the full-precision vectors?"
+see = ["nosql/vec-quant"]
+
+[[question]]
+id = "nqi-vec-chunk"
+level = "Mid-level"
+area = "Vector search"
+q = "How does chunk size affect retrieval quality in a RAG system?"
+answer = """
+Each chunk becomes one vector. Chunks that are too big blend several topics into one vector, so they match vaguely and fill the model's context with noise. Chunks that are too small lose the surrounding context needed to answer, such as which product a sentence refers to.
+
+Split along natural boundaries (headings, paragraphs), add a little overlap, and keep metadata like the title with each chunk; then test with real questions.
+"""
+points = ["One vector per chunk", "Too big: blurred meaning", "Too small: lost context", "Natural boundaries, overlap, metadata, evaluation"]
+trap = "Splitting every N characters mid-sentence and never measuring."
+follow = "How would you build a small evaluation set for retrieval?"
+see = ["nosql/vec-chunk"]
+
+[[question]]
+id = "nqi-gr-when"
+level = "Junior"
+area = "Graph databases"
+q = "When is a graph database a better fit than a relational one?"
+answer = """
+When the questions are about connections several steps deep or of unknown depth: friends of friends, shortest routes, who is linked to this fraud ring, what depends on this service. A graph database follows stored links from node to node, so the cost depends on the part of the graph visited, not on the size of whole tables.
+
+For flat records, totals and reports, a relational database is simpler and better.
+"""
+points = ["Multi-hop or variable-depth questions", "Traversal cost depends on the neighbourhood", "Examples: social, routes, fraud, dependencies", "Relational is better for flat reporting"]
+trap = "Saying graphs are needed whenever data has relationships; most data does."
+follow = "How would you write friends-of-friends in SQL, and why does it get slow?"
+see = ["nosql/graph-db", "nosql/gr-model"]
+
+[[question]]
+id = "nqi-gr-model"
+level = "Junior"
+area = "Graph databases"
+q = "What is the property graph model?"
+answer = """
+Nodes (things) with labels such as Person or Product, relationships (connections) with a type and a direction such as BOUGHT, and properties (key-value pairs) on both. A relationship can carry its own data, like a purchase date or a road's length.
+
+Queries describe a pattern of nodes and relationships, and the database returns every place the pattern matches.
+"""
+points = ["Nodes with labels", "Typed, directed relationships", "Properties on both", "Queries match patterns"]
+trap = "Storing relationship data, like a date, on one of the nodes."
+follow = "Should \"address\" be a property or a node? It depends on what?"
+see = ["nosql/gr-model", "nosql/gr-match"]
+
+[[question]]
+id = "nqi-gr-paths"
+level = "Mid-level"
+area = "Graph databases"
+q = "Why must variable-length path queries be bounded?"
+answer = """
+The number of paths grows roughly as (average links per node) to the power of the depth. With 50 friends each, 4 hops is 6 million paths even though the network may have far fewer people, because the same people are reached many ways.
+
+Bound the depth, stop at the first match for shortest paths, and return distinct nodes rather than every path.
+"""
+points = ["Paths grow exponentially with depth", "Paths vs distinct nodes", "Set a maximum depth", "Shortest-path or DISTINCT instead of all paths"]
+trap = "Writing an unbounded path pattern on a production graph."
+follow = "How do graph databases detect cycles during traversal?"
+see = ["nosql/gr-trails"]
+
+[[question]]
+id = "nqi-gr-shortest"
+level = "Mid-level"
+area = "Graph databases"
+q = "Fewest hops or lowest total weight: which algorithm finds each?"
+answer = """
+Fewest hops: breadth-first search, exploring all nodes one step away, then two, and so on; the first time you reach the target is a shortest path.
+
+Lowest total weight (minutes, cost): Dijkstra's algorithm, always expanding the closest unexplored node, valid when weights are not negative. The two answers can differ: a route with more stops can be faster.
+"""
+points = ["BFS for hop count", "Dijkstra for weights", "Non-negative weights", "The two can give different routes"]
+trap = "Using BFS when the edges have travel times."
+follow = "What changes when some weights can be negative?"
+see = ["nosql/gr-path"]
+
+[[question]]
+id = "nqi-gr-recommend"
+level = "Mid-level"
+area = "Graph databases"
+q = "How would you build \"customers who bought this also bought\" with a graph?"
+answer = """
+From the product, follow BOUGHT relationships back to its buyers, then forward to the other products they bought, counting how many buyers lead to each. Exclude the starting product and things this customer already owns, and rank by the count (often normalised so best-sellers don't win everywhere).
+
+It is a two-hop traversal, cheap in a graph store and close to a self-join on a big table in SQL.
+"""
+points = ["Product -> buyers -> their products", "Count co-purchases", "Exclude owned items", "Normalise for popularity"]
+trap = "Recommending the overall best-sellers for every product."
+follow = "How would you handle a product bought by millions?"
+see = ["nosql/gr-recommend"]
+
+[[question]]
+id = "nqi-gr-fraud"
+level = "Senior"
+area = "Graph databases"
+q = "How do graphs help find fraud rings?"
+answer = """
+Accounts that look normal one by one are often linked by shared details: the same phone, device, card or address. Model accounts and details as nodes, link them, and look for connected components that are unusually large or dense: many accounts sharing a handful of identifiers.
+
+The signal is in the structure, which row-by-row rules miss.
+"""
+points = ["Shared identifiers as nodes", "Connected components", "Size and density as signals", "Structure that per-record rules miss"]
+trap = "Linking accounts on details everyone shares, like a city, and flagging everybody."
+follow = "How would you keep this up to date as new sign-ups arrive?"
+see = ["nosql/gr-fraud"]
+
+[[question]]
+id = "nqi-gr-supernode"
+level = "Senior"
+area = "Graph databases"
+q = "What is a supernode, and how do you stop it from slowing queries?"
+answer = """
+A node with a huge number of relationships: a celebrity account, a default category, a shared office address. Any traversal passing through it suddenly fans out to millions of neighbours.
+
+Fixes: filter by relationship type and direction so the query touches only the edges it needs, add intermediate nodes (group followers by month), stop traversals at known supernodes, or model the very common link as a property instead.
+"""
+points = ["Huge-degree nodes", "Traversals fan out through them", "Type and direction filters", "Intermediate grouping nodes or remodelling"]
+trap = "Not noticing that one node accounts for most of the traversal cost."
+follow = "How would you find supernodes in an existing graph?"
+see = ["nosql/gr-supernode"]
+
+[[question]]
+id = "nqi-gr-shard"
+level = "Senior"
+area = "Graph databases"
+q = "Why is a graph hard to split over several machines?"
+answer = """
+Every relationship whose two ends land on different machines turns a cheap pointer hop into a network call. Hash partitioning spreads nodes evenly but cuts a large share of edges; partitioning by community (keeping clusters together) cuts fewer but is harder to compute and to keep balanced as the graph changes.
+
+That is why many graph workloads scale up one big machine, replicate it for reads, or shard by a natural boundary such as tenant.
+"""
+points = ["Cut edges become network hops", "Hash partitioning cuts many edges", "Community-based partitioning", "Scale up, replicate, or shard by tenant"]
+trap = "Assuming a graph shards like a key-value table."
+follow = "How would you measure how good a partitioning is?"
+see = ["nosql/gr-shard"]
+
+[[question]]
+id = "nqi-sd-feed"
+level = "Senior"
+area = "Design scenarios"
+q = "Design storage for a social feed: users follow others and see recent posts from everyone they follow."
+answer = """
+Two classic approaches. Fan-out on write: when someone posts, push the post ID into each follower's feed (a Redis sorted set or a Cassandra table keyed by follower, ordered by time); reading a feed is one fast range read. Fan-out on read: at read time, gather recent posts from each followed account and merge.
+
+Write fan-out is cheap for normal accounts and terrible for accounts with millions of followers, so real designs mix them: push for most, pull for the very large accounts at read time.
+"""
+points = ["Fan-out on write vs on read", "Feed store keyed by follower, ordered by time", "Celebrity problem", "Hybrid approach"]
+trap = "Pushing every celebrity post to millions of feeds synchronously."
+follow = "How do you cap feed size and handle unfollows?"
+see = ["nosql/redis-zsets", "nosql/cass-denorm", "nosql/gr-supernode"]
+
+[[question]]
+id = "nqi-sd-cart"
+level = "Mid-level"
+area = "Design scenarios"
+q = "Where would you store shopping carts for a busy shop, and why?"
+answer = """
+Carts are read and written by key (the user or session), change often, are small, and losing one is annoying rather than catastrophic. A key-value or document store fits: a DynamoDB item or a MongoDB document per cart, or a Redis hash with a TTL for anonymous carts.
+
+Checkout moves the cart into the order system, which needs stronger guarantees (stock, payment), often a relational database or transactions.
+"""
+points = ["Access by key, small, write-heavy", "Key-value or document store", "TTL for abandoned carts", "Checkout handled with stronger guarantees"]
+trap = "Putting carts and payments on the same weak guarantees."
+follow = "How would you merge an anonymous cart into the user's cart at login?"
+see = ["nosql/key-value-db", "nosql/redis-hashes", "nosql/ddb-ttl"]
+
+[[question]]
+id = "nqi-sd-metrics"
+level = "Senior"
+area = "Design scenarios"
+q = "Design storage for 1 million IoT sensors sending a reading every 10 seconds."
+answer = """
+That is 100,000 writes per second, append-only, read mostly as \"recent range for one sensor\" and as rollups. Use a write-optimised store partitioned by sensor and time bucket, such as Cassandra `((sensor, day), ts)` or a time-series database, with TTLs or retention rules for raw data.
+
+Pre-aggregate minute and hour rollups (stream processing or scheduled jobs) so dashboards don't read raw points, and keep the latest value per sensor in a cache for live views.
+"""
+points = ["Estimate the write rate", "Partition by sensor and time bucket", "Retention and rollups", "Cache for the latest value"]
+trap = "Using one partition per sensor forever, or one table with a global timestamp index."
+follow = "How would you detect a sensor that has gone silent?"
+see = ["nosql/time-series-db", "nosql/cass-buckets", "nosql/cass-write"]
+
+[[question]]
+id = "nqi-sd-sessions"
+level = "Junior"
+area = "Design scenarios"
+q = "Where should a web app keep login sessions, and why not in the server's memory?"
+answer = """
+With several app servers behind a load balancer, a session in one server's memory is lost when the next request lands on another server, or when the server restarts. A shared store fixes that: Redis with a TTL is the common choice because reads are sub-millisecond and expiry is built in.
+
+Refresh the TTL on activity (sliding expiry) and delete the key on logout.
+"""
+points = ["Many servers need shared state", "Redis with TTL", "Sliding expiry", "Delete on logout"]
+trap = "Relying on sticky sessions as the only solution."
+follow = "What happens to logged-in users if the Redis node fails?"
+see = ["nosql/redis-expire", "nosql/redis-hashes"]
+
+[[question]]
+id = "nqi-sd-counter"
+level = "Senior"
+area = "Design scenarios"
+q = "Design a like counter for posts that can go viral."
+answer = """
+Record who liked what (for \"did I like this\" and to stop double likes): a set or table keyed by post, or by user. For the count, an atomic increment works until one post gets thousands of likes per second; then that one key becomes a hot spot.
+
+Spread it: N sub-counters per post (random suffix) summed on read, or buffer increments in memory or a stream and apply them in batches. Show an approximate count that is cached for a second or two; exactness rarely matters on the screen.
+"""
+points = ["Store who liked, not just the count", "Atomic increments", "Sharded counters for hot posts", "Batching and slightly stale display"]
+trap = "One counter row updated by every like, under a transaction."
+follow = "How would you keep the count correct if a user unlikes during a batch?"
+see = ["nosql/ddb-hot", "nosql/redis-strings", "nosql/ddb-update"]
+
+[[question]]
+id = "nqi-sd-migrate"
+level = "Senior"
+area = "Design scenarios"
+q = "How would you move a live service from one database to another without downtime?"
+answer = """
+Copy existing data in bulk, then keep it in sync with change data capture or dual writes while the old store remains the source of truth. Compare the two (shadow reads: read both, serve the old, log differences) until they agree. Then switch reads gradually, switch writes, and keep the old store in sync for a while so you can roll back.
+
+Each step is reversible, and nothing switches until the data has been checked.
+"""
+points = ["Bulk copy plus ongoing sync", "Shadow reads and comparison", "Gradual cut-over of reads, then writes", "Rollback path"]
+trap = "A big-bang switch at night with no comparison."
+follow = "What are the risks of dual writes from the application?"
+see = ["nosql/ddb-streams", "nosql/access-patterns"]
+
+[[question]]
+id = "nqi-sd-choose"
+level = "Mid-level"
+area = "Design scenarios"
+q = "An interviewer asks: \"Which database would you use?\" How do you answer well?"
+answer = """
+Ask about the data and the questions first: the main reads and writes, their rates, record shapes, how fresh reads must be, and what may never go wrong (for example, double payment). Then pick per need: relational for transactions and ad-hoc queries, a document or key-value store for high-volume access by key, Redis for caching and counters, a search engine for text, and so on.
+
+State the trade-off you're accepting, and how you'd change course if the assumptions change.
+"""
+points = ["Start from access patterns and numbers", "Consistency needs", "Map each need to a store", "State the trade-offs"]
+trap = "Naming a favourite database before hearing the requirements."
+follow = "What numbers would make you move from one database to a sharded setup?"
+see = ["nosql/sql-vs-nosql", "nosql/access-patterns", "nosql/cap"]

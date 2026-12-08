@@ -134,6 +134,31 @@ def test_practice_problems_are_complete():
             assert not BANNED.search(p[f]), p["id"]
 
 
+IQ_FIELDS = ["id", "level", "area", "q", "answer", "points", "trap", "follow", "see"]
+
+
+def test_over_100_interview_questions_with_every_part():
+    _, lessons = load()
+    problems = {p["id"] for p in load_problems()}
+    qs = [q for path in sorted((NOSQL / "interview").glob("*.toml")) for q in tomllib.loads(path.read_text())["question"]]
+    assert len(qs) >= 100, f"only {len(qs)} interview questions (the brief asks for 100+)"
+    assert len({q["id"] for q in qs}) == len(qs), "duplicate question id"
+    for lv in ("Junior", "Mid-level", "Senior"):
+        assert sum(q["level"] == lv for q in qs) >= 15, f"too few {lv} questions"
+    for q in qs:
+        for f in IQ_FIELDS:
+            assert q.get(f), f"{q.get('id')}: {f} is missing or empty"
+        assert q["id"].startswith("nqi-") and q["level"] in ("Junior", "Mid-level", "Senior"), q["id"]
+        assert len(q["points"]) >= 3, f"{q['id']}: give at least 3 points to tick"
+        for ref in q["see"]:
+            kind, _, rid = ref.partition("/")
+            assert (kind == "nosql" and rid in lessons) or (kind == "nqp" and rid in problems), f"{q['id']}: unknown see ref {ref}"
+        assert bool(q.get("code")) == bool(q.get("engine")), f"{q['id']}: code and engine go together"
+        assert q.get("engine", "mongo") in ("mongo", "redis", "ddb"), q["id"]
+        for f in ("q", "answer", "trap", "follow"):
+            assert not BANNED.search(q[f]), q["id"]
+
+
 def test_verification_checklist_is_current():
     import subprocess, sys
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "nosql_checklist.py"), "--check"], capture_output=True, text=True)

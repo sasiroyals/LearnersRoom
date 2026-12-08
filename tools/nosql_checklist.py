@@ -51,7 +51,16 @@ def build() -> str:
         n = {e: sum(1 for q in probs if q["level"] == lv and q["engine"] == e) for e in ("mongo", "redis", "ddb")}
         lines.append(f"| {lv.title()} | {n['mongo']} | {n['redis']} | {n['ddb']} | {sum(n.values())} |")
     lines += ["", "Every solution passes, every listed wrong answer fails, and at least 85% of answers change on the changed copy: `tests/e2e/check_nosql_problems.cjs`.", ""]
-    lines += ["## Not built yet", "", "Interview questions. They appear here as they ship.", ""]
+    qs = [q for p in sorted((ROOT / "content" / "nosql" / "interview").glob("*.toml")) for q in tomllib.loads(p.read_text())["question"]]
+    areas = {}
+    for q in qs:
+        areas.setdefault(q["area"], []).append(q)
+    lines += ["## Interview questions", "", f"{len(qs)} questions in `content/nosql/interview/`, shown at `#/nosql/interview` (`src/js/42c-nosql-interview.js`) and as the NoSQL topic of the Interview section (`#/interview/nosql`), with shared progress.", "",
+              "| Area | Junior | Mid-level | Senior | Runnable examples |", "|---|---|---|---|---|"]
+    for a, aq in areas.items():
+        n = lambda lv: sum(1 for q in aq if q["level"] == lv)
+        lines.append(f"| {a} | {n('Junior')} | {n('Mid-level')} | {n('Senior')} | {sum(1 for q in aq if q.get('code'))} |")
+    lines += ["", "Every link opens a real lesson or problem and every example runs in the Playground: `tests/e2e/check_nosql_interview.cjs`; content shape: `tests/test_nosql.py`.", ""]
     return "\n".join(lines)
 
 
