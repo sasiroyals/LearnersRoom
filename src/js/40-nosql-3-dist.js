@@ -170,7 +170,7 @@ function nqLeaderSim(cfg, script){
       const sends = ids.filter(n=> n!==primary).map(n=> ({from:primary, to:n, at:clock + lagOf(n), entry:e}));
       sends.forEach(s=> pending.push(s));
       const w = cfg.w==='majority' ? maj : (cfg.w || 1);
-      if(w===1){ results.push({op:'write', ok:true, took:2, key:op.key}); snap(`Write ${op.key} = ${op.val}. The primary stores it and answers at once (write concern w: 1). The secondaries get it later, ${ids.slice(1).map(n=> `${n} after ${lagOf(n)} ms`).join(', ')}.`, {msgs:[{id:++mid, from:'client', to:primary, kind:'write', label:`${op.key}=${op.val}`}], client:{op:'write', state:'ok', key:op.key, val:op.val, took:2}, kind:'ok'}); }
+      if(w===1){ results.push({op:'write', ok:true, took:2, key:op.key}); snap(`Write ${op.key} = ${op.val}. The primary stores it and answers at once (write concern w: 1). The secondaries get it later, ${ids.filter(n=> n!==primary && st[n].up).map(n=> `${n} after ${lagOf(n)} ms`).join(', ')}.`, {msgs:[{id:++mid, from:'client', to:primary, kind:'write', label:`${op.key}=${op.val}`}], client:{op:'write', state:'ok', key:op.key, val:op.val, took:2}, kind:'ok'}); }
       else {
         const ups = sends.filter(s=> st[s.to].up).sort((a, b)=> a.at - b.at);
         if(ups.length + 1 < w){ results.push({op:'write', ok:false, key:op.key}); snap(`Write ${op.key} = ${op.val} with w: "majority". Only ${ups.length + 1} of ${ids.length} members are up, so the majority acknowledgement never comes: the write times out (it may still be applied on the primary).`, {msgs:[{id:++mid, from:'client', to:primary, kind:'write', label:`${op.key}=${op.val}`}], client:{op:'write', state:'fail', key:op.key, val:op.val}, kind:'fail'}); continue; }

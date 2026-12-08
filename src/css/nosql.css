@@ -193,3 +193,59 @@
   .nq-doc.fresh{animation:none}
   .nq-m,.nq-doc,.nq-gn,.nq-gauge i,.nq-wires line,.nq-fld,.nq-bk,.nq-item,.nq-chunk,.nq-pt,.nq-pt i,.nq-model-tip{transition:none}
 }
+
+/* ---------- MongoDB track (41-nosql-2-mongo.js): the flow, index and shard pictures ---------- */
+.mg-flow{display:flex;align-items:flex-start;justify-content:center;gap:14px;padding:18px 16px 22px;min-width:560px}
+.mg-flow.piles{flex-wrap:wrap}
+.mg-col{flex:1 1 0;min-width:0;max-width:440px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-sm);transition:box-shadow .3s var(--ease)}
+.mg-col>header,.mg-ixl>header,.mg-grid>header,.mg-shard>header,.mg-router>header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.mg-col>header small,.mg-ixl>header small,.mg-grid>header small,.mg-shard>header small,.mg-router>header small{font:400 11px var(--f-mono);color:var(--muted)}
+.mg-col-b{display:grid;gap:6px;padding:10px}
+.mg-col-b>.nq-doc{max-width:none;min-width:0}
+.mg-gate{align-self:center;flex:none;margin-top:40px}
+.mg-none{margin:4px 0;font:italic 12px var(--f-mono);color:var(--muted)}
+.mg-chip{display:flex;flex-wrap:wrap;gap:2px 10px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);font:12px/1.5 var(--f-mono);transition:opacity .3s var(--ease),background-color .3s var(--ease),border-color .3s var(--ease)}
+.mg-f{white-space:nowrap}.mg-f i{font-style:normal;color:var(--muted);margin-right:4px}
+.mg-f.hi{background:var(--hl);border-radius:4px;padding:0 3px}
+.mg-f.new{background:var(--good-soft);color:var(--good);border-radius:4px;padding:0 3px}
+.mg-chip.cur,.nq-doc.cur{border-color:var(--ref);box-shadow:0 0 0 3px var(--ref-soft)}
+.mg-chip.new,.nq-doc.new{border-color:var(--good);background:var(--good-soft)}
+.mg-chip.fresh{border-color:var(--good);box-shadow:0 0 0 3px var(--good-soft)}
+.mg-chip.fail.cur,.nq-doc.fail.cur{border-color:var(--bad);background:var(--bad-soft);box-shadow:none}
+.mg-chip.dim,.nq-doc.dim{opacity:.4}
+/* embed or reference */
+.mg-model{display:flex;align-items:flex-start;justify-content:center;gap:22px;padding:22px 16px;min-width:560px}
+.mg-big{flex:0 1 360px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-sm);font:12.5px/1.6 var(--f-mono);display:grid;gap:4px}
+.mg-big>header{font:500 13px var(--f-body);margin-bottom:4px}.mg-big>header b{font-weight:600}
+.mg-big.cur{border-color:var(--ref);box-shadow:0 0 0 3px var(--ref-soft)}
+.mg-big.fail.cur{border-color:var(--bad);background:var(--bad-soft)}
+.mg-nest{display:grid;gap:5px;margin-left:12px;padding-left:10px;border-left:2px solid var(--line)}
+.mg-model .mg-gate{margin-top:30px}
+.mg-model .mg-col{flex:0 1 320px}
+.mg-gauge{flex:0 0 200px;display:grid;gap:6px;align-self:center;font-size:13px;color:var(--muted)}
+.mg-gauge b{font:600 22px var(--f-mono);color:var(--ink)}
+.mg-gauge i{display:block;height:10px;border-radius:5px;background:var(--raised);overflow:hidden}
+.mg-gauge em{display:block;height:100%;background:var(--good);transition:width .5s var(--ease)}
+.mg-gauge i.warn em{background:var(--warn)}.mg-gauge i.bad em{background:var(--bad)}
+/* index pictures */
+.mg-ix{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:16px;padding:16px;min-width:560px;align-items:start}
+.mg-ixl,.mg-grid{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.mg-ixl ol{list-style:none;margin:0;padding:6px;max-height:330px;overflow:auto;font:11.5px/1.45 var(--f-mono)}
+.mg-ixl li{display:flex;justify-content:space-between;gap:8px;padding:1px 6px;border-radius:4px;transition:background-color .3s var(--ease)}
+.mg-ixl li i{font-style:normal;color:var(--muted)}
+.mg-ixl li.on{background:var(--ref-soft);color:var(--ink);box-shadow:inset 3px 0 0 var(--ref)}
+.mg-ixl.none p{padding:10px 12px}
+.mg-grid>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:4px;padding:10px}
+.mg-cell{height:24px;display:grid;place-items:center;border-radius:5px;background:var(--raised);font:10.5px var(--f-mono);color:var(--muted);transition:background-color .35s var(--ease),color .35s var(--ease),transform .35s var(--ease)}
+.mg-cell.look{background:color-mix(in srgb,var(--warn) 22%,var(--raised));color:var(--ink)}
+.mg-cell.hit{background:var(--good);color:var(--on-ref);transform:scale(1.08)}
+/* shards */
+.mg-shards{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:12px;padding:16px;min-width:620px;align-items:start}
+.mg-router,.mg-shard{border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-sm);transition:border-color .3s var(--ease),box-shadow .3s var(--ease)}
+.mg-router>div,.mg-shard>div{display:flex;flex-wrap:wrap;gap:4px;padding:10px;min-height:44px}
+.mg-shard>footer{padding:6px 12px;border-top:1px solid var(--line);font:11px var(--f-mono);color:var(--muted)}
+.mg-shard.hot{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}
+.mg-shard.asked{border-color:var(--ref);box-shadow:0 0 0 3px var(--ref-soft)}
+.mg-dot{padding:1px 6px;border-radius:999px;background:var(--raised);font:10.5px/1.6 var(--f-mono);color:var(--ink-2)}
+.mg-dot.new{background:var(--ref);color:var(--on-ref)}
+@media (prefers-reduced-motion:reduce){.mg-chip,.mg-cell,.mg-ixl li,.mg-shard,.mg-gauge em{transition:none}}
