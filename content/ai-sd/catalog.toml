@@ -33,3 +33,22 @@ stage = "retrieval"
 title = "Semantic product search"
 level = "Medium"
 focus = "Embeddings, hybrid search, reranking, freshness"
+
+[[stage]]
+id = "traffic"
+title = "Traffic control and cost"
+blurb = "Small fast models, cancelled work, reused prompts and many fine-tunes on shared GPUs."
+
+[[problem]]
+id = "code-assistant"
+stage = "traffic"
+title = "Code completion assistant"
+level = "Hard"
+focus = "Tight latency, small models, cancelling stale requests, prefix caching"
+
+[[problem]]
+id = "finetuned-models"
+stage = "traffic"
+title = "Many fine-tuned models on shared GPUs"
+level = "Hard"
+focus = "LoRA adapters, multi-tenancy, fair scheduling"

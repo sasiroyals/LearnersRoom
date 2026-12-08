@@ -55,3 +55,11 @@
 .ai-rank li.none{list-style:none;margin-left:-18px}
 @media (max-width:760px){.ai-ranks{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.ai-chunk,.ai-rank li{animation:none}}
+.k-semcache{--k:#13808A}.k-guard{--k:#9E3A52}
+/* semantic cache lab: one row per question */
+.ai-sc{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:4px;font-size:13.5px}
+.ai-sc li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);animation:ai-tok .3s var(--ease) both}
+.ai-sc li.hit{border-color:color-mix(in srgb,var(--good) 45%,var(--line));background:color-mix(in srgb,var(--good) 9%,var(--surface))}
+.ai-sc li.bad{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
+.ai-sc-q{font-weight:600}.ai-sc-r{color:var(--muted);font-size:12.5px}
+.ai-pfx{height:22px}

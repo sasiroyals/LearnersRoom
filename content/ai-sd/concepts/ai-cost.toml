@@ -1,0 +1,188 @@
+id = "ai-cost"
+title = "Cost per request"
+stage = "cost"
+focus = "Self-hosted GPUs or a per-token API, and where the lines cross"
+lab = "selfhost"
+icon = "gpu"
+summary = "A per-token API costs the same for every request, however few you send. Your own GPUs cost the same every hour, however few requests arrive: at low volume they mostly wait, and each request carries a large share of an idle machine. The two lines cross at a volume you can work out on a whiteboard: GPU cost a day ÷ API price per request. Below it, rent tokens; well above it, with busy GPUs, own them."
+analogy = "Taxis or a company car. A few trips a month: taxis win, because the car costs money parked. Driving all day, every day: the car wins. The answer depends on how often the car would be moving."
+edge = [["users", "app"], ["app", "gpu"], ["app", "api"]]
+
+[[node]]
+id = "users"
+label = "Users"
+kind = "client"
+tools = "A product feature that calls a model"
+x = 80
+y = 250
+note = "1,000 prompt tokens and 250 output tokens per request."
+
+[[node]]
+id = "app"
+label = "Feature service"
+kind = "service"
+tools = "Backend that builds prompts and records token use"
+x = 320
+y = 250
+note = "Logs tokens in and out per request: the numbers every cost estimate starts from."
+
+[[node]]
+id = "gpu"
+label = "Own GPUs"
+kind = "gpu"
+tools = "8B model on H100s at $6.88 per GPU an hour"
+x = 640
+y = 120
+note = "Paid every hour, busy or not; at least 2 copies so one can fail."
+
+[[node]]
+id = "api"
+label = "Model API"
+kind = "ext"
+tools = "A hosted model priced per million tokens"
+x = 640
+y = 400
+note = "Paid per token; no idle cost, no capacity to manage."
+
+# ---------- chapters ----------
+[[sim]]
+id = "api"
+title = "Pay per token"
+intro = "A new feature sends 10,000 requests a day. Prices: an example middle tier of $1 per million input tokens and $4 per million output tokens (not any provider's list price)."
+outro = "Each request costs 1,000 × $1 + 250 × $4 per million: $0.002. 10,000 a day is $20, whatever the hour and however spiky."
+stats = {"Per request" = "-"}
+step = [
+  {from = "users", to = "app", msg = "a request", talk = "Summarise this ticket.", say = "1,000 tokens in, 250 out."},
+  {from = "app", to = "api", msg = "1,000 in + 250 out", talk = "Here is the prompt.", say = "$0.001 for input + $0.001 for output: **$0.002** a request.", stats = {"Per request" = "$0.002"}, ask = {q = "Which tokens usually cost more per token on an API?", options = ["Input", "Output", "Both the same"], answer = 1, why = "Output is generated one step at a time; input is read in one pass. Prices usually reflect that."}},
+  {from = "api", to = "app", msg = "answer", talk = "Here is the summary.", say = "No GPUs to run, no idle time, no capacity planning."},
+]
+
+[[sim]]
+id = "own"
+title = "Run your own GPUs"
+intro = "The same 10,000 requests a day on two copies of an 8B model on H100s (two, so one can fail)."
+outro = "Two H100s cost about $330 a day. At 10,000 requests that is $0.033 a request, 16 times the API, because the GPUs are busy well under 1% of the time. At 1 million a day the same arithmetic gives $0.0005, four times cheaper than the API."
+stats = {"Per request" = "-", "Busy" = "-"}
+step = [
+  {from = "app", to = "gpu", msg = "10,000 a day", talk = "Here are today's requests.", say = "One H100 finishes about 19 answers a second: 10,000 a day is a few minutes of work.", stats = {"Busy" = "under 1%"}},
+  {from = "gpu", to = "app", msg = "$330 a day, busy or not", talk = "I cost the same while waiting.", say = "2 × $6.88 × 24 h ≈ **$330** a day: **$0.033** a request.", stats = {"Per request" = "$0.033"}, ask = {q = "At what volume do two GPUs match the $0.002 API?", options = ["About 16,500 a day", "About 165,000 a day", "About 16 million a day"], answer = 1, why = "$330 ÷ $0.002 ≈ 165,000 requests a day."}},
+  {from = "users", to = "app", msg = "1 million a day", talk = "The feature is a hit.", say = "Peak is 3 times the average: 35 a second needs 3 copies at 70% busy, about $495 a day: **$0.0005** a request.", ask = {q = "What else does self-hosting cost that this sum leaves out?", options = ["Nothing", "Engineers, monitoring, upgrades and spare capacity", "Tokens"], answer = 1, why = "The GPU bill is the floor, not the total."}},
+]
+
+[[sim]]
+id = "mix"
+title = "Mix them"
+intro = "A product with steady daytime traffic and rare spikes."
+outro = "Own GPUs for the steady base, sized to stay busy, and send overflow and rare spikes to the API. Log tokens per request either way: every cost decision starts from them."
+step = [
+  {from = "app", to = "gpu", msg = "the steady base", talk = "Everyday traffic.", say = "Sized for the usual daily peak, so the GPUs stay busy."},
+  {from = "app", to = "api", msg = "the spike", talk = "A launch-day surge.", say = "Extra requests go to the API instead of buying GPUs for one day a month.", ask = {q = "Why not size your own GPUs for the rare spike?", options = ["You cannot", "They would sit idle almost all month, raising the cost of every request", "Spikes are free"], answer = 1, why = "Idle GPUs are the main cost of self-hosting."}},
+  {from = "app", to = "users", msg = "same answers", talk = "Here you go.", say = "Users cannot tell which path answered, if the models match."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Steady traffic on your own 8B copies, with a share going to a per-token API. Capacities and GPU prices come from this module's GPU model; the API has no capacity limit here."
+rps = 40
+flow = [
+  {name = "Own GPUs", share = 0.8, path = ["users", "app", "gpu"]},
+  {name = "API overflow", share = 0.2, path = ["users", "app", "api"]},
+]
+node = [
+  {id = "app", n = 2},
+  {id = "gpu", n = 3, max = 60, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
+]
+goal = [
+  {text = "Push traffic until **your GPUs** go past 100%.", overload = "gpu", hold = 2},
+  {text = "Carry **200** requests a second with under **1%** errors.", rps = 200, err = 1, win = "About 11 copies of your own for 80% of the traffic; the API takes the rest with no capacity to plan."},
+  {text = "At **150** a second, **kill a server** and keep errors under **1%**.", rps = 150, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A per-token API has a **flat price per request**: tokens in × input price + tokens out × output price. Your own GPUs have a **flat price per hour**: whatever arrives shares it. Cost per request on your own GPUs = GPU cost a day ÷ requests a day, so it falls as the GPUs get busier.",
+  "The lines cross where GPU cost a day ÷ API price per request = requests a day. For two H100s ($330 a day) against $0.002 a request that is about **165,000** a day. Below it the API is cheaper; well above it, with GPUs kept busy, owning them is.",
+  "The GPU bill is a floor: people, monitoring, upgrades and spare copies come on top, and a bigger model moves the line. Many products own the steady base and send spikes to an API. Either way, **log tokens per request**: every estimate starts from them.",
+]
+flow_title = "Price a request"
+flow = [
+  {t = "Tokens", d = "log in and out per request"},
+  {t = "API", d = "tokens × price per million"},
+  {t = "Own", d = "GPU cost a day ÷ requests a day"},
+  {t = "Cross", d = "GPU cost ÷ API price"},
+]
+key = [
+  {term = "Cost per request", means = "What one request costs, all in."},
+  {term = "Utilisation", means = "The share of paid GPU time doing useful work."},
+  {term = "Break-even volume", means = "The daily volume where both options cost the same."},
+  {term = "Per-token pricing", means = "Paying an API per million input and output tokens."},
+]
+numbers = [
+  "Example tier $1 / $4 per million: 1,000 + 250 tokens = **$0.002** a request.",
+  "Two H100s: about **$330** a day. 10,000 a day: **$0.033** each; 1 million: about **$0.0005**.",
+  "Break-even for the 8B model against $0.002: about **165,000** requests a day.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Per token", text = ["Flat price per request.", "Nothing to run."], sim = "api"},
+  {title = "Own GPUs", text = ["Flat price per hour.", "Cheap only when busy."], sim = "own"},
+  {title = "Mix", text = ["Own the base, rent the spikes.", "Log tokens always."], sim = "mix"},
+]
+choose = [
+  {q = "A new feature will start at about 5,000 requests a day. Where do you run the model?", option = [
+    {name = "A per-token API, logging tokens, revisiting at higher volume", grade = "Strong", text = "Two idle GPUs would cost many times more per request.", sim = "api"},
+    {name = "Your own GPUs from day one", grade = "Weak", text = "Busy well under 1% of the time."},
+  ]},
+  {q = "Traffic is now 2 million a day, steady, with rare spikes. What do you do?", option = [
+    {name = "Own GPUs sized for the daily peak, API for rare spikes", grade = "Strong", text = "Busy GPUs, no idle copies for one day a month.", sim = "mix"},
+    {name = "Own GPUs sized for the biggest spike", grade = "Weak", text = "Idle most of the month."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Low volume", pick = "Per-token API", over = "Own GPUs", why = "Idle GPUs make every request expensive."},
+  {choice = "High, steady volume", pick = "Own GPUs, kept busy", over = "API", why = "Past break-even each extra request is nearly free."},
+  {choice = "Spikes", pick = "Overflow to an API", over = "GPUs for the spike", why = "Capacity bought for one day a month waits the rest."},
+]
+related = []
+
+[learn.interview]
+intro = "Price a request both ways out loud, then name the break-even and what the sum leaves out."
+when = [
+  "Build or buy for an AI feature.",
+  "Asked for the cost of a model-backed product.",
+  "Asked when to move off a hosted API.",
+]
+say = [
+  {weak = "Self-hosting is cheaper.", strong = "Two H100s are $330 a day; against $0.002 a request the break-even is about 165,000 requests a day, and only with the GPUs kept busy."},
+  {weak = "APIs are expensive.", strong = "At 10,000 a day an API costs $0.002 a request against $0.033 on two mostly idle GPUs."},
+]
+traps = [
+  "Comparing a busy GPU's cost per token with an API price.",
+  "Forgetting the minimum fleet for failures.",
+  "Leaving out people and operations.",
+]
+
+[[learn.check]]
+q = "Why are own GPUs expensive per request at low volume?"
+options = ["GPUs are slow", "They cost the same every hour, busy or not", "Tokens cost more"]
+answer = 1
+why = "Few requests share the whole bill."
+
+[[learn.check]]
+q = "How do you find the break-even volume?"
+options = ["GPU cost a day ÷ API price per request", "API price × GPUs", "Tokens ÷ seconds"]
+answer = 0
+why = "That is where both cost the same."
+
+[[learn.check]]
+q = "What is the best use of an API alongside your own GPUs?"
+options = ["Nothing", "Taking spikes and overflow", "Only testing"]
+answer = 1
+why = "Own the steady base, rent the peaks."
+
+[[learn.check]]
+q = "What does the GPU bill leave out of self-hosting cost?"
+options = ["Nothing", "People, monitoring, upgrades and spare capacity", "Electricity is always extra"]
+answer = 1
+why = "The GPU bill is the floor."

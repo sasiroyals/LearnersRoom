@@ -77,6 +77,17 @@ Object.assign(RIG_KINDS, {
     prep(n){ if(typeof aiEmbed!=='function') return null;
       const E = aiEmbed({model:n.model});
       return {cap:E.queryS, ms:E.queryMs, cost:E.usdHour*730, facts:[['Model', `${E.E.name}: ${E.E.dims} numbers per vector, on 1 × ${E.G.name}`], ['Throughput', `${aiFmt.n(E.tokS)} tokens/s: ${aiFmt.n(E.queryS)} questions or ${aiFmt.n(E.chunkS)} 400-token chunks a second`]]}; }},
+  /* semcache: a semantic cache, one vector-store machine holding the embeddings of answered prompts (aiVector);
+     the hit rate belongs to the traffic, set on the flow, not to the part */
+  semcache:{name:'Semantic cache', short:'Sem cache',   cap:8560,     ms:1.7, cost:313, tint:'#13808A', help:'Keeps answers to earlier prompts with the embedding of each prompt. A new prompt whose embedding is close enough to a stored one gets the stored answer without calling the model. Set the closeness threshold too low and people get answers to a different question.',
+    prep(n){ if(typeof aiVector!=='function') return null;
+      const V = aiVector({n:n.entries || 1e6, dims:n.dims || 384});
+      return {cap:V.qps, ms:V.ms + 1, cost:V.usdMonth, facts:[['Cached prompts', `${rigFmt.rps(V.n)} embeddings × ${V.dims} numbers: ${aiFmt.gb(V.bytes)} on ${V.shards} × ${AI_SHARD.name}`], ['Each lookup', `nearest stored prompt in ${V.ms.toFixed(1)} ms, plus 1 ms to fetch the answer`]]}; }},
+  /* guard: a guardrail classifier (a small encoder on one L4) reading each request's text once (aiGuard) */
+  guard:   {name:'Guardrail', short:'Guard',            cap:917,      ms:6.1, cost:588, tint:'#9E3A52', help:'Checks text going into the model, or coming out of it, with a small classifier model: prompt attacks, private data, unsafe content. It adds a few milliseconds and must decide what happens when it fails: block everything (fail closed) or let everything through (fail open).',
+    prep(n){ if(typeof aiGuard!=='function') return null;
+      const Gd = aiGuard({model:n.model, tokens:n.tokens});
+      return {cap:Gd.qps, ms:Gd.ms, cost:Gd.usdHour*730, facts:[['Classifier', `${Gd.E.name} on 1 × ${Gd.G.name}: ${aiFmt.n(Gd.tokS)} tokens/s`], ['Each check', `${Gd.tokens.toLocaleString('en')} tokens read, ${Gd.ms.toFixed(1)} ms`]]}; }},
 });
 const RIG_AUTH_LOGINS = .01;   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
 const RIG_POOL = 200;           /* requests one web, app or worker instance can have in flight at once (assumed) */
@@ -461,6 +472,8 @@ const RIG_GLYPH = {
   auth:`<path class="b" d="M0 -26l22 8v14c0 15-9 25-22 30-13-5-22-15-22-30v-14z"/><path class="k" d="M0 -20l16 6v10c0 11-6 18-16 22-10-4-16-11-16-22v-10z"/><circle class="w" cx="0" cy="-3" r="4.5"/><path class="w" d="M-2 0h4l1.5 10h-7z"/>`,
   gpu:`<rect class="b" x="-28" y="-22" width="56" height="44" rx="5"/><rect class="k" x="-21" y="-15" width="26" height="30" rx="3"/><rect class="sc" x="-15" y="-9" width="14" height="18" rx="1.5"/><path class="d" d="M-25 -19v-5M-17 -19v-5M-9 -19v-5M-1 -19v-5M-25 19v5M-17 19v5M-9 19v5M-1 19v5"/><path class="l" style="stroke:var(--k);stroke-width:2.2" d="M10 -12h12M10 -4h12M10 4h12M10 12h12"/><circle class="led" cx="22" cy="-17" r="2.2"/>`,
   vector:`<rect class="b" x="-27" y="-23" width="54" height="46" rx="6"/><path class="l" d="M-19 15L-19 -15M-19 15L19 15"/><circle class="k" cx="-7" cy="-5" r="3.4"/><circle class="k" cx="1" cy="-11" r="3.4"/><circle class="k" cx="9" cy="2" r="3.4"/><circle class="sc" cx="-9" cy="7" r="3"/><circle class="sc" cx="14" cy="-9" r="3"/><path class="l" style="stroke:var(--k);stroke-width:1.8" d="M-7 -5L1 -11M-7 -5L9 2"/>`,
+  semcache:`<path class="b" d="M-26 6l26 13 26-13v8L0 27l-26-13z"/><path class="k" d="M-26 6L0 -7l26 13L0 19z"/><path class="b" d="M-26 -6l26 13 26-13v6L0 13l-26-13z" opacity=".9"/><circle class="sc" cx="-6" cy="-14" r="3"/><circle class="sc" cx="6" cy="-18" r="3"/><circle class="k" cx="0" cy="-22" r="2.6"/><path class="l" style="stroke:var(--k);stroke-width:1.6" d="M-6 -14L6 -18L0 -22"/>`,
+  guard:`<path class="b" d="M0 -25l22 8v12c0 15-10 24-22 30C-12 19-22 10-22 -5v-12z"/><path class="k" d="M0 -18l15 5.5v8.5c0 10-7 16.5-15 21C-8 12.5-15 6-15 -4v-8.5z"/><path class="l" style="stroke:#fff;stroke-width:2.6;fill:none" d="M-7 0l5 5 9-10"/>`,
   embed:`<rect class="b" x="-27" y="-22" width="54" height="44" rx="6"/><path class="l" d="M-18 -10h14M-18 -3h10M-18 4h14M-18 11h8"/><path class="d" d="M0 0h6"/><path class="d" d="M3 -4l4 4-4 4"/><rect class="k" x="10" y="-15" width="9" height="30" rx="2"/><path class="sc" d="M12 -10h5M12 -4h5M12 2h5M12 8h5"/>`,
   blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
 };

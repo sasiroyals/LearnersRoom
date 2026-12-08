@@ -136,7 +136,7 @@ def check_play(play, nodes):
         assert f["name"] and len(f["path"]) >= 2, f
         assert all(p in nodes for p in f["path"]), f
         if "cache" in f:
-            assert f["cache"] in f["path"] and nodes[f["cache"]]["kind"] in ("cache", "cdn"), f
+            assert f["cache"] in f["path"] and nodes[f["cache"]]["kind"] in ("cache", "cdn", "semcache"), f
             assert 0 < f.get("hit", 0.9) < 1, f
     for o in play.get("node", []):
         assert o["id"] in nodes, o
