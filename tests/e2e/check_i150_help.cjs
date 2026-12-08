@@ -1,10 +1,10 @@
-// Checks "Help me understand" on the Important 150 in a real browser, with the real Python tracer (Pyodide):
-//   1. every problem has a walkthrough, and every brute force gives the right answer on every test when counted
-//      in the page (harness.measure), so the side-by-side numbers come from real runs,
-//   2. the walkthrough asks before showing the solution, then runs both programs on the same input and draws both,
-//   3. the comparison sentence and the counted table use the measured line counts,
-//   4. a custom input runs both programs, a bad input is refused with a message, the code tabs switch language,
-//   5. "Now write it yourself" goes back to the editor, light and dark both render, the phone layout fits, nothing throws.
+// Checks the on-request comparison on the Important 150 in a real browser, with the real Python tracer (Pyodide):
+//   1. every problem's brute force (shown as a closed section in Understand Optimal) gives the right answer on every
+//      test when counted in the page (harness.measure),
+//   2. no mode shows a side-by-side comparison by default,
+//   3. a correct but slower answer is counted against ours, and the comparison opens only when the learner asks:
+//      both programs run on the same input, and the sentence and the table use the measured line counts,
+//   4. the brute force is a closed section with its code, not a simulation; light and dark render; the phone stacks.
 // Pyodide comes from the CDN, or from PYODIDE_DIR (an unpacked `npm pack pyodide@0.29.5`) when the CDN is blocked.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -52,20 +52,35 @@ const ONLY = process.argv.slice(2);
   res.missing.forEach(id => bad.push(`${id}: no Help me understand walkthrough`));
   res.wrong.forEach(x => bad.push('brute force fails in the browser: ' + x));
 
-  // 2-5. one problem, end to end
+  // 2-5. one problem, end to end: no comparison until the learner asks for it
   const id = ONLY.find(x => x.includes('-')) || 'best-trade';
-  await page.evaluate(id => { localStorage.clear(); window.LR_I150.open(id); }, id).catch(() => page.evaluate(id => window.LR_I150.open(id), id));
+  await page.evaluate(id => { localStorage.clear(); window.LR_I150.open(id, 'solve'); }, id);
   await page.waitForSelector('#ix-code');
-  await page.click('#ds-main [data-m="help"]');
-  await page.waitForSelector('#ih-host:not([hidden])');
-  const gate = await page.locator('#ih-host').innerText();
-  if (!/saw the solution/.test(gate) || !(await page.locator('#ih-yes').count())) bad.push('the walkthrough should ask before showing the solution');
-  await page.click('#ih-yes');
+  for (const m of ['problem', 'solve', 'mine', 'optimal']) {
+    await page.click('#ix-mt-' + m);
+    await page.waitForTimeout(300);
+    if (await page.locator('.ih-two, #ih-host').count()) bad.push(`${m}: the side-by-side comparison must not show by default`);
+  }
+  const p = await page.evaluate(id => window.LR_I150.problems.find(p => p.id === id), id);
+  // a correct answer that does more work than ours: the brute force, written by the learner
+  await page.click('#ix-mt-solve');
+  await page.fill('#ix-code', p.help.brute);
+  await page.click('#ix-sub');
+  await page.waitForSelector('.ix-rh:not(:has(.ix-spin))', { timeout: 60000 });
+  await page.waitForSelector('#ix-waste .ix-eff', { timeout: 60000 });
+  if (await page.locator('#ix-cmp').count()) {
+    await page.click('#ix-cmp');
+  } else {   // the work was close enough that no comparison was suggested; it can still be asked for from Visualize My Code
+    await page.click('#ix-mt-mine');
+    await page.waitForFunction(() => window.LR_I150.watch.state.P, null, { timeout: 60000 });
+    await page.evaluate(() => window.LR_I150.watch.state.P.act('last'));
+    await page.click('.iw-end [data-cmp]');
+  }
   await page.waitForSelector('#ih-a .ds-stage', { timeout: 120000 });
   await page.waitForSelector('#ih-b .ds-stage');
   await page.waitForSelector('#ih-grow table', { timeout: 60000 });
+  if (!(await page.evaluate(id => JSON.parse(localStorage.getItem('lr.i150.' + id) || '{}').saw, id))) bad.push('opening the comparison should be noted in progress');
   const vs = await page.locator('#ih-vs').innerText();
-  const p = await page.evaluate(id => window.LR_I150.problems.find(p => p.id === id), id);
   const counts = await page.evaluate(async p => {
     const [a, w] = p.tests[0].split(' -> ').map(s => JSON.parse(s));
     const ra = await window.LR_I150.watch.trace(p, p.help.brute, a, w), rb = await window.LR_I150.watch.trace(p, p.py, a, w);
@@ -78,56 +93,44 @@ const ONLY = process.argv.slice(2);
   if (await page.locator('#ih-grow .bad').count()) bad.push('the counted table marks a wrong answer');
   if (!(await page.evaluate(() => window.LR_I150.problems.length) === 150)) bad.push('not 150 problems');
   const both = await page.evaluate(() => [...document.querySelectorAll('#ih-host .ih-colh b')].map(b => b.textContent));
-  if (both.join('|') !== 'Brute force|The solution') bad.push('the two columns should be the brute force and the solution: ' + both);
+  if (both.join('|') !== 'Your code|Our solution') bad.push('the two columns should be your code and our solution: ' + both);
   const ab = await page.locator('#ih-a').boundingBox(), bb = await page.locator('#ih-b').boundingBox();
   if (!(ab.x + ab.width <= bb.x + 1)) bad.push('on a wide screen the two runs should sit side by side');
-  // both players play on their own and can be stepped
   await page.waitForTimeout(1500);
   const moved = await page.evaluate(() => [...document.querySelectorAll('#ih-host .lr-steps')].map(e => +e.dataset.k));
   if (!moved.every(x => x > 1)) bad.push('both runs should play by themselves: ' + moved);
-  if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'help-light.png') }); }
+  if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'compare-light.png') }); }
+  await page.click('#ix-cmpback');
+  await page.waitForFunction(() => document.querySelector('#iw-host') && !document.querySelector('#ih-host'), null, { timeout: 30000 });
 
-  // 4. own input, a bad input, language tabs
-  await page.click('#ih-host [data-t="own"]');
-  const inp = page.locator('#ih-host .iw-form input').first();
-  await inp.fill('[1, 2');
-  await page.click('#ih-host .iw-form [type="submit"]');
-  if (!/not valid JSON/.test(await page.locator('#ih-host .al-err').innerText())) bad.push('a bad input should be refused with a message');
-  if (id === 'best-trade') {
-    await inp.fill('[4, 4, 4, 4, 4, 4, 4, 4]');
-    await page.click('#ih-host .iw-form [type="submit"]');
-    await page.waitForSelector('#ih-b .ds-stage', { timeout: 30000 });
-    await page.waitForFunction(() => /your input/.test(document.querySelector('#ih-vs').textContent), null, { timeout: 30000 });
-    const own = await page.locator('#ih-b .ds-inp').innerText();
-    if (!/\[4,4,4,4,4,4,4,4\]/.test(own.replace(/\s/g, ""))) bad.push('the own input should run: ' + own);
-  }
-  await page.click('#ih-host [data-hl="java"]');
-  if (!/public/.test(await page.locator('#ih-host .ih-code').innerText())) bad.push('the Java tab should show the Java solution');
-  await page.click('#ih-host [data-hl="py"]');
+  // the brute force in Understand Optimal: a closed section with its code, never a second simulation
+  await page.click('#ix-mt-optimal');
+  await page.click('[data-o="cost"]');
+  await page.waitForSelector('.ix-brute');
+  if (await page.locator('.ix-brute[open]').count()) bad.push('the brute force section should start closed');
+  await page.click('.ix-brute summary');
+  if (!(await page.locator('.ix-brute .ix-sol').count())) bad.push('the brute force section should show its code');
+  if (await page.locator('.ix-opt .ds-stage').count() > 0 && await page.locator('.ix-brute .ds-stage').count()) bad.push('the brute force must not be a simulation');
 
   // dark
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await page.waitForTimeout(300);
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'help-dark.png') });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'optimal-dark.png') });
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
 
-  // 5. back to the editor
-  await page.click('#ih-code');
-  if (!(await page.locator('#ih-host').isHidden()) || await page.locator('.ix-ed').isHidden()) bad.push('"Now write it yourself" should open the editor');
-
-  // phone
+  // phone: the comparison stacks
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.click('#ds-main [data-m="help"]');
+  await page.evaluate(() => { window.LR_I150.state.compare = true; });
+  await page.click('#ix-mt-mine');
   await page.waitForSelector('#ih-b .ds-stage', { timeout: 60000 });
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  if (wide > 1) console.log(await page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && ![...e.children].some(c => c.getBoundingClientRect().right > innerWidth + 1)).slice(0, 8).map(e => e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join('\n')));
   if (wide > 1) bad.push(`the phone layout scrolls sideways by ${wide}px`);
   const ab2 = await page.locator('#ih-a').boundingBox(), bb2 = await page.locator('#ih-b').boundingBox();
   if (!(bb2.y >= ab2.y + ab2.height - 1)) bad.push('on a phone the two runs should stack');
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'help-phone.png'), fullPage: false });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'compare-phone.png'), fullPage: false });
 
   errors.forEach(e => bad.push('page error: ' + e));
   await browser.close();
   if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
-  console.log(`help: ${res.n} walkthroughs, every brute force right on every test it can finish in the browser (${res.slower} do more work than the solution on the largest test); side-by-side run, counts, own input, code tabs, editor link, phone: ok`);
+  console.log(`compare: ${res.n} brute-force answers right on every test they can finish in the browser (${res.slower} do more work than ours on the largest test); no comparison by default, the comparison on request with measured counts, the closed brute-force section and the phone layout: ok`);
 })().catch(e => { console.error(e); process.exit(1); });

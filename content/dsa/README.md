@@ -137,14 +137,21 @@ output with what the simulation shows.
 
 ## Important 150 (`i150/`)
 
-One file per topic (`01-arrays.toml` … `17-bits-math.toml`), each a list of `[[problem]]` tables. The topic counts
-are fixed in `tools/i150.py` (`TOPICS`) and add up to 150. Every problem has:
+One file per idea (`01-arrays.toml` … `20-math.toml`), each a list of `[[problem]]` tables ordered Easy, then
+Medium, then Hard. The page shows the ideas in file order, and that order is ours, not any other site's. The
+counts per idea are fixed in `tools/i150.py` (`TOPICS`) and add up to 150. Every problem has:
 
-- `id`, `title`, `level` (Easy, Medium or Hard), `pattern`, `story` (the statement), `why` (explains example 1),
+- `id`, `title` (the familiar name the problem is known by in interviews, like "Two Sum"), `level` (Easy, Medium or Hard), `pattern`, `story` (the statement), `why` (explains example 1),
   `rules`, `hints` (exactly three), `natural` (the first approach most people try), `idea`, `steps`, `time`,
   `space`, `mistakes`, and reference solutions `py` and `java`.
 - `leetcode`: the slug of the public LeetCode problem that asks the same question (the page links to it as
-  "also on LeetCode"). The 150 slugs are all different.
+  "also on LeetCode", hidden in an interview test). The 150 slugs are all different. The page says the site is
+  not affiliated with LeetCode.
+- `tags`: other ideas the problem uses, shown under the title (a topic id from `TOPICS` or one of `TAG_EXTRA`).
+- `learn`: DSA lesson ids to study first, shown as "Learn first" links; each must be a real lesson.
+- `former` (optional): the title we used before, so search still finds it.
+- `free = true` on exactly the four Easy problems of the free tier (`FREE` in `tools/i150.py`). The lock for the
+  other 146 is not built yet; it needs a server-side check.
 - Either `sig` (a Java signature such as `int bestTrade(int[] prices)`; the Python name is its snake_case form)
   or, for a design problem, `kind = "design"`, `cls` and `methods`.
 - `tests`: at least five lines like `'[args as JSON] -> expected JSON'`. Write a test without ` -> …` and
@@ -156,14 +163,21 @@ are fixed in `tools/i150.py` (`TOPICS`) and add up to 150. Every problem has:
 - Optional: `size`, what n means for the complexity panel when the longest list is not it, written in the
   parameter names, like `size = "amount * len(coins)"`.
 
+**Four modes.** Every problem opens in Problem (statement, examples, rules, tags, what to learn first; no
+solution), with Solve (editor, own input, Run, Submit, hints one at a time, debugging help on a failure),
+Visualize my code (a real trace of the student's own code, never ours) and Understand the solution (one large
+simulation of our solution; the brute force stays in a closed section and the side-by-side comparison only opens
+when the student asks). The route is `#/dsa/150/<id>[/solve|/visualize|/optimal]`.
+
 **Watch it run.** Every problem page has a live simulation drawn from a real run, not an animation made by hand:
 `harness.trace` runs one test under `sys.settrace` and records each line of the code, the call stack and the
 variables (lists, dicts, sets, linked lists and trees by node, objects by field), and `harness.measure` counts the
 lines run on every test for "How the work grows". `src/js/29a-i150-watch.js` draws the steps. Nothing has to be
 written per problem: a new problem gets its simulation from its solution and tests.
 
-**Help me understand.** The third centre tab, for a learner who cannot solve the problem yet. It runs the first idea
-most people write and the reference solution side by side on the same input, both traced like "Watch it run", then
+**Brute force and comparison.** A closed section in Understand the solution, and "Compare with ours" after the
+student's code passes. It runs the brute force (or the student's code) and the reference solution side by side on
+the same input, both traced like "Watch it run", then
 counts the lines of both on every test. Every problem has a `[problem.help]` table:
 
 - `brute`: the brute-force Python solution, same function name and signature as `py`. It must be real code that

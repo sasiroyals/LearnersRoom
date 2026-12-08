@@ -1,12 +1,18 @@
-# Important 150: Greedy Algorithms.
+# Important 150: Greedy. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
 topic = "greedy"
 
 [[problem]]
 id = "many-trades"
-title = "As many trades as you like"
+title = "Best Time to Buy and Sell Stock II"
+former = "As many trades as you like"
 level = "Medium"
 leetcode = "best-time-to-buy-and-sell-stock-ii"
 pattern = "Greedy: take every rise"
+tags = ["arrays", "dp"]
+learn = ["greedy-choice"]
 lesson = "greedy-choice"
 story = "prices[i] is a share's price on day i. You may hold at most one share at a time, and you may buy and sell as often as you like (even sell and buy again on the same day). Return the largest total profit."
 why = "Buy at 2 and sell at 9 (+7), then buy at 4 and sell at 8 (+4): 11 in total. Any day-to-day rise is worth taking."
@@ -64,10 +70,13 @@ space_why = ["Only profit: O(1)."]
 
 [[problem]]
 id = "stepping-stones"
-title = "Reach the last stone"
+title = "Jump Game"
+former = "Reach the last stone"
 level = "Medium"
 leetcode = "jump-game"
 pattern = "Greedy farthest reach"
+tags = ["arrays", "dp"]
+learn = ["jump-game"]
 story = "You stand on the first stone. stones[i] is the longest jump you can make from stone i (any shorter jump is fine too). Can you reach the last stone?"
 why = "Jump 2 to stone 2, then 2 to the last stone."
 rules = ["1 ≤ len(stones) ≤ 10⁴", "0 ≤ stones[i] ≤ 10⁵"]
@@ -127,10 +136,13 @@ space_why = ["Only reach, the farthest stone reachable so far: O(1)."]
 
 [[problem]]
 id = "fewest-hops"
-title = "Fewest hops to the end"
+title = "Jump Game II"
+former = "Fewest hops to the end"
 level = "Medium"
 leetcode = "jump-game-ii"
 pattern = "Greedy by ranges (implicit BFS)"
+tags = ["arrays", "bfs"]
+learn = ["jump-game"]
 story = "As in 'Reach the last stone', stones[i] is your longest jump from stone i. The last stone can always be reached. Return the fewest jumps needed."
 why = "Jump 3 to stone 3 (1 jump), then 2 to the last stone (2 jumps)."
 rules = ["1 ≤ len(stones) ≤ 10⁴", "The end is always reachable"]
@@ -189,10 +201,13 @@ space_why = ["jumps, end and far: O(1)."]
 
 [[problem]]
 id = "fuel-loop"
-title = "Round the fuel loop"
+title = "Gas Station"
+former = "Round the fuel loop"
 level = "Medium"
 leetcode = "gas-station"
 pattern = "Greedy restart point"
+tags = ["arrays"]
+learn = ["greedy-choice"]
 story = "Stations stand on a circular road. At station i you can take fuel[i] litres, and driving on to station i + 1 burns cost[i] litres. Your tank starts empty. Return the index of the station where you can start and drive all the way round once, or −1 if there is none. The answer is unique when it exists."
 why = "Starting at station 2 the tank never goes below zero on the whole loop."
 rules = ["1 ≤ n ≤ 10⁵", "0 ≤ fuel[i], cost[i] ≤ 10⁴"]
@@ -255,75 +270,3 @@ def fuel_loop(fuel, cost):
 '''
 time_why = ["The two sums read both lists once: O(n).", "The loop visits each station once, updating tank and maybe start: O(1) each.", "O(n) in total."]
 space_why = ["start and tank: O(1)."]
-
-[[problem]]
-id = "fair-stickers"
-title = "Fair stickers"
-level = "Hard"
-leetcode = "candy"
-pattern = "Two greedy passes"
-story = "Children stand in a row with scores. Give each child at least one sticker, and any child with a higher score than a neighbour must get more stickers than that neighbour. Return the fewest stickers in total."
-why = "Give 1, 3, 2, 1, 2: each child with a higher score than a neighbour has more stickers."
-rules = ["1 ≤ n ≤ 2 × 10⁴", "0 ≤ score ≤ 2 × 10⁴"]
-sig = "int fairStickers(int[] scores)"
-tests = [
-  '[[2, 4, 3, 1, 5]] -> 9',
-  '[[3, 3, 1]] -> 4',
-  '[[5]] -> 1',
-  '[[1, 2, 3, 4]] -> 10',
-  '[[4, 3, 2, 1]] -> 10',
-  '[[1, 3, 2, 2, 1]] -> 7',
-]
-hints = ["Handle the two neighbours separately.", "Left to right: if a child beats the left neighbour, give one more than that neighbour.", "Right to left: if a child beats the right neighbour, make sure they have more than that neighbour too, keeping the bigger of the two counts."]
-natural = "Repeat passes, bumping any child who breaks the rule, until nothing changes: O(n²)."
-idea = "The left rule and the right rule each have a simple one-pass answer; taking the bigger of the two at each child satisfies both with as few stickers as possible."
-steps = ["give = [1] * n.", "For i from 1: if scores[i] > scores[i − 1]: give[i] = give[i − 1] + 1.", "For i from n − 2 down: if scores[i] > scores[i + 1]: give[i] = max(give[i], give[i + 1] + 1). Return sum(give)."]
-time = "O(n)"
-space = "O(n)"
-mistakes = ["Giving more stickers for an equal score", "Overwriting the left-pass count instead of taking the max"]
-py = '''
-def fair_stickers(scores):
-    n = len(scores)
-    give = [1] * n
-    for i in range(1, n):
-        if scores[i] > scores[i - 1]:
-            give[i] = give[i - 1] + 1
-    for i in range(n - 2, -1, -1):
-        if scores[i] > scores[i + 1]:
-            give[i] = max(give[i], give[i + 1] + 1)
-    return sum(give)
-'''
-java = '''
-    public int fairStickers(int[] scores) {
-        int n = scores.length;
-        int[] give = new int[n];
-        Arrays.fill(give, 1);
-        for (int i = 1; i < n; i++) if (scores[i] > scores[i - 1]) give[i] = give[i - 1] + 1;
-        for (int i = n - 2; i >= 0; i--) if (scores[i] > scores[i + 1]) give[i] = Math.max(give[i], give[i + 1] + 1);
-        int total = 0;
-        for (int g : give) total += g;
-        return total;
-    }
-'''
-
-[problem.help]
-brute_time = "O(n²)"
-limit = "Each pass fixes the children who break the rule against a neighbour, but a fix can break the rule further along. On falling scores the extra stickers travel one place per pass, so it needs about n passes of n children."
-brute = '''
-def fair_stickers(scores):
-    n = len(scores)
-    give = [1] * n
-    changed = True
-    while changed:
-        changed = False
-        for i in range(n):
-            if i > 0 and scores[i] > scores[i - 1] and give[i] <= give[i - 1]:
-                give[i] = give[i - 1] + 1
-                changed = True
-            if i < n - 1 and scores[i] > scores[i + 1] and give[i] <= give[i + 1]:
-                give[i] = give[i + 1] + 1
-                changed = True
-    return sum(give)
-'''
-time_why = ["The left-to-right pass reads n children once.", "The right-to-left pass reads them once more, and sum once more.", "3 × O(n) = O(n)."]
-space_why = ["The give list holds one number per child: O(n)."]

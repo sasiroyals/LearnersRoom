@@ -32,11 +32,11 @@ Every lesson plays its simulation from start to end without stopping; prediction
 | Big-O: how work grows | bigo-lab | lab | yes | 1 | 3 | 0 |
 | Recursion and the call stack | factorial | py·java·pseudo | yes | 2 | 2 | 3 |
 | Amortized cost: the growing array | dyn-array | py·java·pseudo | yes | 2 | 2 | 0 |
-| Divide and conquer: merge sort | merge-sort (vs insertion-sort) | py·java·pseudo | yes | 1 | 2 | 4 |
+| Divide and conquer: merge sort | merge-sort (vs insertion-sort) | py·java·pseudo | yes | 1 | 2 | 3 |
 | Memory and references | references | lab | yes | 1 | 2 | 0 |
 | Array traversal | array-max | py·java·pseudo | yes | 1 | 2 | 1 |
 | Inserting and deleting in an array | array-insert, array-delete | lab; lab | yes | 1 | 2 | 0 |
-| Two pointers | two-pointers (vs pair-brute) | py·java·pseudo | yes | 1 | 2 | 9 |
+| Two pointers | two-pointers (vs pair-brute) | py·java·pseudo | yes | 1 | 2 | 10 |
 | Sliding window (fixed size) | sliding-window | py·java·pseudo | yes | 1 | 2 | 0 |
 | Sliding window that grows and shrinks | window-shrink | py·java·pseudo | yes | 1 | 2 | 4 |
 | Prefix sums | prefix-sum | py·java·pseudo | yes | 1 | 2 | 1 |
@@ -44,13 +44,13 @@ Every lesson plays its simulation from start to end without stopping; prediction
 | Suffix sums | pivot-suffix | lab | yes | 1 | 2 | 0 |
 | Matrix traversal | spiral | lab | yes | 1 | 2 | 0 |
 | Dutch National Flag algorithm | dutch-flag | lab | yes | 1 | 2 | 0 |
-| String manipulation | rle | lab | yes | 1 | 2 | 2 |
+| String manipulation | rle | lab | yes | 1 | 2 | 1 |
 | String matching | naive-match | lab | yes | 1 | 2 | 1 |
 | KMP algorithm | kmp (vs naive-match) | lab | yes | 1 | 2 | 0 |
-| Inside a hash table | hash-table | py·java·pseudo | yes | 1 | 2 | 2 |
+| Inside a hash table | hash-table | py·java·pseudo | yes | 1 | 2 | 1 |
 | Hash maps: complement lookup | two-sum (vs pair-brute) | py·java·pseudo | yes | 1 | 2 | 1 |
 | Hash sets | has-dup | py·java·pseudo | yes | 1 | 2 | 4 |
-| Frequency counting | freq-count | py·java·pseudo | yes | 1 | 2 | 2 |
+| Frequency counting | freq-count | py·java·pseudo | yes | 1 | 2 | 3 |
 | Grouping patterns | group-words | lab | yes | 1 | 2 | 0 |
 | Linear search | linear-search | py·java·pseudo | yes | 1 | 2 | 0 |
 | Binary search | binary-search (vs linear-search) | py·java·pseudo | yes | 2 | 3 | 5 |
@@ -69,7 +69,7 @@ Every lesson plays its simulation from start to end without stopping; prediction
 | Bucket sort | bucket-sort | lab | yes | 1 | 2 | 0 |
 | Stable and unstable sorting | cards-insertion, cards-selection | lab; lab | yes | 1 | 2 | 0 |
 | In-place sorting | heap-sort (vs counting-sort) | lab | yes | 1 | 2 | 0 |
-| Reversing a linked list | linked-list | py·java·pseudo | yes | 1 | 2 | 7 |
+| Reversing a linked list | linked-list | py·java·pseudo | yes | 1 | 2 | 8 |
 | Singly linked lists | ll-build | lab | yes | 1 | 2 | 0 |
 | Walking a linked list | ll-walk | lab | yes | 1 | 2 | 0 |
 | Inserting and deleting nodes | ll-insert, ll-delete | lab; lab | yes | 1 | 2 | 2 |
@@ -79,7 +79,7 @@ Every lesson plays its simulation from start to end without stopping; prediction
 | Cycle detection | floyd-cycle (vs cycle-set) | lab | yes | 1 | 2 | 1 |
 | Merging two sorted lists | merge-lists | lab | yes | 1 | 2 | 0 |
 | Where two lists meet | ll-intersect | lab | yes | 1 | 2 | 0 |
-| Stacks: balanced brackets | stack | py·java·pseudo | yes | 2 | 2 | 5 |
+| Stacks: balanced brackets | stack | py·java·pseudo | yes | 2 | 2 | 6 |
 | Stack operations | stack-ops | lab | yes | 1 | 2 | 0 |
 | Queue operations | queue-ops (vs queue-shift) | lab | yes | 1 | 2 | 0 |
 | Deques | deque-ring | lab | yes | 1 | 2 | 0 |
@@ -87,7 +87,7 @@ Every lesson plays its simulation from start to end without stopping; prediction
 | Monotonic stacks | mono-stack (vs warmer-brute) | lab | yes | 1 | 2 | 0 |
 | Monotonic queues | window-max | lab | yes | 1 | 2 | 0 |
 | Evaluating expressions | expr-eval | lab | yes | 1 | 2 | 1 |
-| In-order traversal | tree | py·java·pseudo | yes | 1 | 2 | 11 |
+| In-order traversal | tree | py·java·pseudo | yes | 1 | 2 | 12 |
 | Binary trees | bt-build | lab | yes | 1 | 2 | 0 |
 | Binary search trees | bst-search | lab | yes | 1 | 2 | 2 |
 | Preorder traversal | preorder | lab | yes | 1 | 2 | 1 |
@@ -100,12 +100,12 @@ Every lesson plays its simulation from start to end without stopping; prediction
 | Tries | trie | lab | yes | 1 | 2 | 0 |
 | Min heaps | min-heap | lab | yes | 1 | 2 | 0 |
 | Max heaps | max-heap-ops | lab | yes | 1 | 2 | 0 |
-| Priority queues | pq-tasks | lab | yes | 1 | 2 | 1 |
+| Priority queues | pq-tasks | lab | yes | 1 | 2 | 0 |
 | Heapify | heapify (vs heap-push) | lab | yes | 1 | 2 | 0 |
 | Heap insertion | heap-push | lab | yes | 1 | 2 | 0 |
 | Heap deletion | heap-pop | lab | yes | 1 | 2 | 0 |
 | Top-K problems | top-k | lab | yes | 1 | 2 | 0 |
-| K-way merging | k-merge | lab | yes | 1 | 2 | 1 |
+| K-way merging | k-merge | lab | yes | 1 | 2 | 0 |
 | Running median | running-median | lab | yes | 1 | 2 | 0 |
 | Breadth-first search | graph-bfs | py·java·pseudo | yes | 1 | 2 | 11 |
 | Graph representations | edge-scan | lab | yes | 1 | 2 | 0 |
@@ -147,7 +147,7 @@ Every lesson plays its simulation from start to end without stopping; prediction
 | Grid-based dynamic programming | grid-path | lab | yes | 1 | 2 | 3 |
 | State transitions | stock-states | lab | yes | 1 | 2 | 2 |
 | Space optimization | rob-two | lab | yes | 1 | 2 | 0 |
-| AND | bit-and | lab | yes | 1 | 2 | 1 |
+| AND | bit-and | lab | yes | 1 | 2 | 0 |
 | OR | bit-or | lab | yes | 1 | 2 | 0 |
 | XOR | bit-xor | lab | yes | 1 | 2 | 0 |
 | NOT | bit-not | lab | yes | 1 | 2 | 0 |
@@ -156,7 +156,7 @@ Every lesson plays its simulation from start to end without stopping; prediction
 | Powers of two | pow-two | lab | yes | 1 | 2 | 0 |
 | Bit masks | bitmask | lab | yes | 1 | 2 | 1 |
 | Finding unique elements | xor-single | lab | yes | 1 | 2 | 0 |
-| GCD and LCM | gcd-lcm | lab | yes | 1 | 2 | 1 |
+| GCD and LCM | gcd-lcm | lab | yes | 1 | 2 | 0 |
 | Prime numbers | is-prime | lab | yes | 1 | 2 | 0 |
 | Sieve of Eratosthenes | sieve | lab | yes | 1 | 2 | 0 |
 | Modular arithmetic | power-mod | lab | yes | 1 | 2 | 1 |
@@ -168,153 +168,153 @@ Every lesson plays its simulation from start to end without stopping; prediction
 
 | # | Problem | Level | Pattern | Lesson | Help me understand |
 | --- | --- | --- | --- | --- | --- |
-| 1 | One good trade | Easy | Running minimum | array-max | yes |
-| 2 | The majority vote | Easy | Boyer–Moore voting | – | yes |
-| 3 | How long is the last word? | Easy | Scan from the end | string-edit | yes |
-| 4 | Where does the word first appear? | Easy | String matching | string-match | yes |
-| 5 | Rotate the playlist | Medium | Reversal trick | – | yes |
-| 6 | Product of the others | Medium | Prefix and suffix products | prefix-sum | yes |
-| 7 | A set that can pick at random | Medium | Array plus index map | hash-table | yes |
-| 8 | The best stretch | Medium | Kadane's algorithm | kadane | yes |
-| 9 | The best stretch on a ring | Medium | Kadane, twice | kadane | yes |
-| 10 | Merge into the bigger list | Easy | Two pointers from the back | merge-sort | yes |
-| 11 | The shared beginning | Easy | Vertical scan | – | yes |
-| 12 | A palindrome once cleaned | Easy | Two pointers from both ends | two-pointers | yes |
-| 13 | Words in reverse order | Medium | Split and join | – | yes |
-| 14 | Read a Roman numeral | Easy | Look ahead one symbol | – | yes |
-| 15 | Write a Roman numeral | Medium | Greedy with a value table | – | yes |
-| 16 | Zigzag rows | Medium | Simulate the walk | – | yes |
-| 17 | Spread words evenly across lines | Hard | Greedy line filling | string-edit | yes |
-| 18 | Impact score | Medium | Sort then scan | – | yes |
-| 19 | Rain between the walls | Hard | Two pointers with running maxima | two-pointers | yes |
-| 20 | Add one to the digits | Easy | Carry from the right | – | yes |
-| 21 | Add two binary numbers | Easy | Carry from the right | – | yes |
-| 22 | Drop every copy of a value | Easy | Read and write pointers | two-pointers | yes |
-| 23 | One of each from a sorted list | Easy | Read and write pointers | two-pointers | yes |
-| 24 | At most two of each | Medium | Read and write pointers | two-pointers | yes |
-| 25 | A pair in a sorted list | Medium | Two pointers from both ends | two-pointers | yes |
-| 26 | Hidden in order | Easy | Two pointers on two texts | – | yes |
-| 27 | Three that cancel out | Medium | Sort, then two pointers | two-pointers | yes |
-| 28 | The widest tank | Medium | Two pointers, move the shorter side | two-pointers | yes |
-| 29 | Longest run without a repeat | Medium | Variable window with last-seen positions | window-shrink | yes |
-| 30 | Shortest stretch to reach the goal | Medium | Variable window, shrink while valid | window-shrink | yes |
-| 31 | The smallest covering stretch | Hard | Variable window with a missing count | window-shrink | yes |
-| 32 | All the words, back to back | Hard | Sliding window of word counts | window-shrink | yes |
-| 33 | Two prices for the gift card | Easy | Hash map of what you have seen | two-sum | yes |
-| 34 | A repeat close by | Easy | Hash map of last positions | has-dup | yes |
-| 35 | Does the digit-square chain reach 1? | Easy | Cycle detection | has-dup | yes |
-| 36 | Same letters, different order | Easy | Letter counts | freq-count | yes |
-| 37 | Group words by their letters | Medium | Hash map with a canonical key | – | yes |
-| 38 | Cut-out letters | Easy | Letter counts | freq-count | yes |
-| 39 | A letter-for-letter code | Easy | Two hash maps (both directions) | – | yes |
-| 40 | Words follow the pattern | Easy | Two hash maps (both directions) | – | yes |
-| 41 | The longest streak of numbers | Medium | Hash set, start only at streak beginnings | – | yes |
-| 42 | Read in a spiral | Medium | Shrinking boundaries | – | yes |
-| 43 | Turn the picture | Medium | Transpose, then reverse each row | – | yes |
-| 44 | Zero out the lines | Medium | Use the first row and column as markers | – | yes |
-| 45 | Check a number puzzle | Medium | Hash sets per row, column and box | – | yes |
-| 46 | One step of the life game | Medium | Encode old and new state in one cell | – | yes |
-| 47 | Describe a grid with a quad tree | Medium | Divide and conquer | merge-sort | yes |
-| 48 | Join overlapping bookings | Medium | Sort by start, then merge | – | yes |
-| 49 | Add a booking to the calendar | Medium | Three phases: before, overlapping, after | – | yes |
-| 50 | Fewest pins to pop every balloon | Medium | Greedy by end point | activity-sel | yes |
-| 51 | Summarise the runs | Easy | Scan for breaks | – | yes |
-| 52 | Do the brackets close? | Easy | Stack of open brackets | stack | yes |
-| 53 | A stack that knows its minimum | Medium | Second stack of minimums | stack | yes |
-| 54 | A postfix calculator | Medium | Operand stack | stack | yes |
-| 55 | Work out a sum with brackets | Hard | Stack of signs | expr-eval | yes |
-| 56 | Tidy a folder path | Medium | Stack of folder names | stack | yes |
-| 57 | Does the chain loop back? | Easy | Slow and fast pointers | cycle-detect | yes |
-| 58 | Zip two sorted chains | Easy | Dummy head and a tail pointer | merge-sort | yes |
-| 59 | Drop the k-th from the end | Medium | Two pointers k apart | linked-list | yes |
-| 60 | Keep only values that appear once | Medium | Dummy node and skip runs | ll-edit | yes |
-| 61 | Add two numbers stored backwards | Medium | Carry while walking both lists | linked-list | yes |
-| 62 | Copy a list with random links | Medium | Old node to new node map | hash-table | yes |
-| 63 | Rotate the chain | Medium | Close into a ring, then cut | linked-list | yes |
-| 64 | Split around a value | Medium | Two dummy lists | linked-list | yes |
-| 65 | Flip a section of the chain | Medium | Reverse in place between two positions | linked-list | yes |
-| 66 | Flip the chain in groups of k | Hard | Reverse a section in place | ll-edit | yes |
-| 67 | Sort the chain | Medium | Merge sort on a list | merge-sort | yes |
-| 68 | A cache that forgets the oldest | Medium | Hash map plus doubly linked list | linked-list | yes |
-| 69 | How tall is the tree? | Easy | Depth-first recursion | tree | yes |
-| 70 | Twin trees | Easy | Parallel recursion | tree | yes |
-| 71 | Mirror the tree | Easy | Swap children, recurse | tree | yes |
-| 72 | Is it its own mirror? | Easy | Compare outer and inner pairs | tree | yes |
-| 73 | A path to the total | Easy | Carry the remaining target down | tree | yes |
-| 74 | Count the nodes of a complete tree | Easy | Compare edge heights | tree-height | yes |
-| 75 | Floor by floor | Medium | Breadth-first search, one level at a time | graph-bfs | yes |
-| 76 | The average of each level | Easy | Level by level | level-order | yes |
-| 77 | The view from the right | Medium | Last node of each level | graph-bfs | yes |
-| 78 | Snake through the levels | Medium | BFS with alternating direction | graph-bfs | yes |
-| 79 | Link each level from left to right | Medium | Walk a level through its own links | level-order | yes |
-| 80 | Flatten the tree into a chain | Medium | Reverse pre-order, or rewiring in place | preorder | yes |
-| 81 | Really a search tree? | Medium | Pass down the allowed range | tree | yes |
-| 82 | The smallest gap in a search tree | Easy | In-order walk | bst | yes |
-| 83 | The k-th smallest in a search tree | Medium | In-order walk with a counter | tree | yes |
-| 84 | Step through a search tree in order | Medium | Controlled in-order with a stack | bst | yes |
-| 85 | Rebuild the tree from two walks | Medium | Split by the root's position | tree | yes |
-| 86 | Rebuild the tree from in-order and post-order | Medium | Divide and conquer with an index map | postorder | yes |
-| 87 | The lowest shared ancestor | Medium | Post-order search | lca | yes |
-| 88 | A sorted list into a balanced search tree | Easy | Middle as the root, recurse | tree | yes |
-| 89 | The richest path | Hard | Best downward gain, plus a global best | tree | yes |
-| 90 | Numbers along the paths | Medium | Build the number on the way down | tree | yes |
-| 91 | Count the islands | Medium | Flood fill (DFS or BFS) | graph-bfs | yes |
-| 92 | Copy a connected graph | Medium | Graph walk with a copy map | graph-bfs | yes |
-| 93 | Can every course be finished? | Medium | Topological sort (Kahn's algorithm) | graph-bfs | yes |
-| 94 | Fewest dice rolls on a board of ladders and slides | Medium | BFS over board squares | graph-bfs | yes |
-| 95 | Fewest single-letter gene edits | Medium | BFS over strings | graph-bfs | yes |
-| 96 | An order for the courses | Medium | Topological sort with a min-heap | graph-bfs | yes |
-| 97 | One letter at a time | Hard | BFS over words | graph-bfs | yes |
-| 98 | Exchange rates | Medium | Weighted graph search | – | yes |
-| 99 | Capture the surrounded regions | Medium | Flood fill from the border | graph-bfs | yes |
-| 100 | Build a prefix tree | Medium | Trie of child maps | – | yes |
-| 101 | Words with wildcards | Medium | Trie with branching search | – | yes |
-| 102 | Find the words in the letter grid | Hard | Trie-guided backtracking | – | yes |
-| 103 | Every way to choose k numbers | Medium | Backtracking with a start index | combinations | yes |
-| 104 | Every ordering | Medium | Choose an unused item at each position | factorial | yes |
-| 105 | Coin combinations for an amount | Medium | Backtracking with a start index | – | yes |
-| 106 | Words from a phone keypad | Medium | One branch per letter on each key | – | yes |
-| 107 | Every balanced bracket text | Medium | Backtracking with counts | stack | yes |
-| 108 | Peaceful queens | Hard | Row by row with column and diagonal sets | factorial | yes |
-| 109 | Trace a word in the grid | Medium | Grid backtracking | – | yes |
-| 110 | Where it goes | Easy | Lower bound | bounds | yes |
-| 111 | Search a grid sorted row after row | Medium | Binary search on a flattened grid | matrix-search | yes |
-| 112 | Find a peak | Medium | Binary search on a slope | peak-search | yes |
-| 113 | First and last copy | Medium | Lower and upper bound | bounds | yes |
-| 114 | Search a turned list | Medium | Binary search: find the sorted half | binary-search | yes |
-| 115 | The smallest in a turned list | Medium | Binary search against the right end | binary-search | yes |
-| 116 | The whole square root | Easy | Binary search on the answer | binary-search | yes |
-| 117 | The middle of two sorted lists | Hard | Binary search on a partition | binary-search | yes |
-| 118 | The k-th biggest | Medium | Min-heap of size k | – | yes |
-| 119 | The k pairs with the smallest sums | Medium | Heap over a sorted frontier | k-way-merge | yes |
-| 120 | Zip k sorted chains | Hard | Min-heap of the k fronts | linked-list | yes |
-| 121 | Grow your capital with k projects | Hard | Two heaps: unlock by cost, take the best profit | priority-queue | yes |
-| 122 | The running median | Hard | Two heaps (low half and high half) | – | yes |
-| 123 | As many trades as you like | Medium | Greedy: take every rise | greedy-choice | yes |
-| 124 | Reach the last stone | Medium | Greedy farthest reach | – | yes |
-| 125 | Fewest hops to the end | Medium | Greedy by ranges (implicit BFS) | – | yes |
-| 126 | Round the fuel loop | Medium | Greedy restart point | – | yes |
-| 127 | Fair stickers | Hard | Two greedy passes | – | yes |
-| 128 | Ways up the stairs | Easy | 1-D DP (Fibonacci shape) | fib-memo | yes |
-| 129 | Collect without neighbours | Medium | 1-D DP: take or skip | – | yes |
-| 130 | The cheapest way down the number pyramid | Medium | Bottom-up DP in one row | grid-dp | yes |
-| 131 | Fewest coins | Medium | Unbounded knapsack (minimum) | dp-coins | yes |
-| 132 | Longest climb | Medium | Patience piles + binary search | bounds | yes |
-| 133 | The longest stretch that reads the same backwards | Medium | Expand around each centre | two-pointers | yes |
-| 134 | Fix the typo | Medium | 2-D DP (edit distance) | – | yes |
-| 135 | Is it two strings woven together? | Medium | 2-D DP over prefixes | lcs | yes |
-| 136 | Split into dictionary words | Medium | 1-D DP over prefixes | has-dup | yes |
-| 137 | At most two trades | Hard | State machine DP | state-machine | yes |
-| 138 | At most k trades | Hard | State machine DP for k trades | state-machine | yes |
-| 139 | Paths past the rocks | Medium | 2-D grid DP | – | yes |
-| 140 | The cheapest path across the grid | Medium | Grid DP | grid-dp | yes |
-| 141 | The largest square of ones | Medium | DP on the bottom-right corner | grid-dp | yes |
-| 142 | The loner | Easy | XOR cancels pairs | has-dup | yes |
-| 143 | How many 1 bits? | Easy | Clear the lowest 1 bit | count-bits | yes |
-| 144 | Mirror the 32 bits | Easy | Shift out, shift in | bit-shift | yes |
-| 145 | The one that is not in a three | Medium | Count each bit modulo 3 | bitmask | yes |
-| 146 | AND every number in a range | Medium | Common binary prefix | bit-and | yes |
-| 147 | Does the number read the same backwards? | Easy | Reverse half the digits | mod-arith | yes |
-| 148 | Zeros at the end of n! | Medium | Count factors of 5 | factorial | yes |
-| 149 | Quick power | Medium | Fast exponentiation by squaring | binary-search | yes |
-| 150 | The most points on one straight line | Hard | Slopes from each anchor | gcd-lcm | yes |
+| 1 | Best Time to Buy and Sell Stock | Easy | Running minimum | array-max | yes |
+| 2 | Majority Element | Easy | Boyer–Moore voting | – | yes |
+| 3 | Plus One | Easy | Carry from the right | – | yes |
+| 4 | Rotate Array | Medium | Reversal trick | – | yes |
+| 5 | Maximum Subarray | Medium | Kadane's algorithm | kadane | yes |
+| 6 | Maximum Sum Circular Subarray | Medium | Kadane, twice | kadane | yes |
+| 7 | Length of Last Word | Easy | Scan from the end | string-edit | yes |
+| 8 | Find the Index of the First Occurrence in a String | Easy | String matching | string-match | yes |
+| 9 | Longest Common Prefix | Easy | Vertical scan | – | yes |
+| 10 | Roman to Integer | Easy | Look ahead one symbol | – | yes |
+| 11 | Add Binary | Easy | Carry from the right | – | yes |
+| 12 | Reverse Words in a String | Medium | Split and join | – | yes |
+| 13 | Integer to Roman | Medium | Greedy with a value table | – | yes |
+| 14 | Two Sum | Easy | Hash map of what you have seen | two-sum | yes |
+| 15 | Contains Duplicate II | Easy | Hash map of last positions | has-dup | yes |
+| 16 | Happy Number | Easy | Cycle detection | has-dup | yes |
+| 17 | Valid Anagram | Easy | Letter counts | freq-count | yes |
+| 18 | Ransom Note | Easy | Letter counts | freq-count | yes |
+| 19 | Isomorphic Strings | Easy | Two hash maps (both directions) | – | yes |
+| 20 | Word Pattern | Easy | Two hash maps (both directions) | – | yes |
+| 21 | Group Anagrams | Medium | Hash map with a canonical key | – | yes |
+| 22 | Longest Consecutive Sequence | Medium | Hash set, start only at streak beginnings | – | yes |
+| 23 | Move Zeroes | Easy | Two pointers (read and write) | two-pointers | yes |
+| 24 | Merge Sorted Array | Easy | Two pointers from the back | merge-sort | yes |
+| 25 | Valid Palindrome | Easy | Two pointers from both ends | two-pointers | yes |
+| 26 | Remove Element | Easy | Read and write pointers | two-pointers | yes |
+| 27 | Remove Duplicates from Sorted Array | Easy | Read and write pointers | two-pointers | yes |
+| 28 | Is Subsequence | Easy | Two pointers on two texts | – | yes |
+| 29 | Remove Duplicates from Sorted Array II | Medium | Read and write pointers | two-pointers | yes |
+| 30 | Two Sum II - Input Array Is Sorted | Medium | Two pointers from both ends | two-pointers | yes |
+| 31 | 3Sum | Medium | Sort, then two pointers | two-pointers | yes |
+| 32 | Container With Most Water | Medium | Two pointers, move the shorter side | two-pointers | yes |
+| 33 | Sort Colors | Medium | Three-way partition | – | yes |
+| 34 | Trapping Rain Water | Hard | Two pointers with running maxima | two-pointers | yes |
+| 35 | Longest Substring Without Repeating Characters | Medium | Variable window with last-seen positions | window-shrink | yes |
+| 36 | Minimum Size Subarray Sum | Medium | Variable window, shrink while valid | window-shrink | yes |
+| 37 | Max Consecutive Ones III | Medium | Variable window with a budget | window-shrink | yes |
+| 38 | Minimum Window Substring | Hard | Variable window with a missing count | window-shrink | yes |
+| 39 | Product of Array Except Self | Medium | Prefix and suffix products | prefix-sum | yes |
+| 40 | Spiral Matrix | Medium | Shrinking boundaries | – | yes |
+| 41 | Rotate Image | Medium | Transpose, then reverse each row | – | yes |
+| 42 | Set Matrix Zeroes | Medium | Use the first row and column as markers | – | yes |
+| 43 | Valid Sudoku | Medium | Hash sets per row, column and box | – | yes |
+| 44 | Game of Life | Medium | Encode old and new state in one cell | – | yes |
+| 45 | Summary Ranges | Easy | Scan for breaks | – | yes |
+| 46 | Merge Intervals | Medium | Sort by start, then merge | – | yes |
+| 47 | Insert Interval | Medium | Three phases: before, overlapping, after | – | yes |
+| 48 | Minimum Number of Arrows to Burst Balloons | Medium | Greedy by end point | activity-sel | yes |
+| 49 | Valid Parentheses | Easy | Stack of open brackets | stack | yes |
+| 50 | Daily Temperatures | Medium | Monotonic stack | stack | yes |
+| 51 | Min Stack | Medium | Second stack of minimums | stack | yes |
+| 52 | Evaluate Reverse Polish Notation | Medium | Operand stack | stack | yes |
+| 53 | Simplify Path | Medium | Stack of folder names | stack | yes |
+| 54 | Basic Calculator | Hard | Stack of signs | expr-eval | yes |
+| 55 | Reverse Linked List | Easy | Three pointers | linked-list | yes |
+| 56 | Linked List Cycle | Easy | Slow and fast pointers | cycle-detect | yes |
+| 57 | Merge Two Sorted Lists | Easy | Dummy head and a tail pointer | merge-sort | yes |
+| 58 | Remove Nth Node From End of List | Medium | Two pointers k apart | linked-list | yes |
+| 59 | Remove Duplicates from Sorted List II | Medium | Dummy node and skip runs | ll-edit | yes |
+| 60 | Add Two Numbers | Medium | Carry while walking both lists | linked-list | yes |
+| 61 | Copy List with Random Pointer | Medium | Old node to new node map | hash-table | yes |
+| 62 | Rotate List | Medium | Close into a ring, then cut | linked-list | yes |
+| 63 | Partition List | Medium | Two dummy lists | linked-list | yes |
+| 64 | Reverse Linked List II | Medium | Reverse in place between two positions | linked-list | yes |
+| 65 | LRU Cache | Medium | Hash map plus doubly linked list | linked-list | yes |
+| 66 | Sort List | Medium | Merge sort on a list | merge-sort | yes |
+| 67 | Reverse Nodes in k-Group | Hard | Reverse a section in place | ll-edit | yes |
+| 68 | Search Insert Position | Easy | Lower bound | bounds | yes |
+| 69 | Sqrt(x) | Easy | Binary search on the answer | binary-search | yes |
+| 70 | Search a 2D Matrix | Medium | Binary search on a flattened grid | matrix-search | yes |
+| 71 | Find Peak Element | Medium | Binary search on a slope | peak-search | yes |
+| 72 | Find First and Last Position of Element in Sorted Array | Medium | Lower and upper bound | bounds | yes |
+| 73 | Search in Rotated Sorted Array | Medium | Binary search: find the sorted half | binary-search | yes |
+| 74 | Find Minimum in Rotated Sorted Array | Medium | Binary search against the right end | binary-search | yes |
+| 75 | Median of Two Sorted Arrays | Hard | Binary search on a partition | binary-search | yes |
+| 76 | Maximum Depth of Binary Tree | Easy | Depth-first recursion | tree | yes |
+| 77 | Same Tree | Easy | Parallel recursion | tree | yes |
+| 78 | Invert Binary Tree | Easy | Swap children, recurse | tree | yes |
+| 79 | Symmetric Tree | Easy | Compare outer and inner pairs | tree | yes |
+| 80 | Path Sum | Easy | Carry the remaining target down | tree | yes |
+| 81 | Count Complete Tree Nodes | Easy | Compare edge heights | tree-height | yes |
+| 82 | Average of Levels in Binary Tree | Easy | Level by level | level-order | yes |
+| 83 | Minimum Absolute Difference in BST | Easy | In-order walk | bst | yes |
+| 84 | Convert Sorted Array to Binary Search Tree | Easy | Middle as the root, recurse | tree | yes |
+| 85 | Balanced Binary Tree | Easy | Height recursion that can fail early | tree | yes |
+| 86 | Binary Tree Level Order Traversal | Medium | Breadth-first search, one level at a time | graph-bfs | yes |
+| 87 | Binary Tree Right Side View | Medium | Last node of each level | graph-bfs | yes |
+| 88 | Binary Tree Zigzag Level Order Traversal | Medium | BFS with alternating direction | graph-bfs | yes |
+| 89 | Populating Next Right Pointers in Each Node II | Medium | Walk a level through its own links | level-order | yes |
+| 90 | Flatten Binary Tree to Linked List | Medium | Reverse pre-order, or rewiring in place | preorder | yes |
+| 91 | Validate Binary Search Tree | Medium | Pass down the allowed range | tree | yes |
+| 92 | Kth Smallest Element in a BST | Medium | In-order walk with a counter | tree | yes |
+| 93 | Binary Search Tree Iterator | Medium | Controlled in-order with a stack | bst | yes |
+| 94 | Construct Binary Tree from Preorder and Inorder Traversal | Medium | Split by the root's position | tree | yes |
+| 95 | Construct Binary Tree from Inorder and Postorder Traversal | Medium | Divide and conquer with an index map | postorder | yes |
+| 96 | Lowest Common Ancestor of a Binary Tree | Medium | Post-order search | lca | yes |
+| 97 | Sum Root to Leaf Numbers | Medium | Build the number on the way down | tree | yes |
+| 98 | Binary Tree Maximum Path Sum | Hard | Best downward gain, plus a global best | tree | yes |
+| 99 | Number of Islands | Medium | Flood fill (DFS or BFS) | graph-bfs | yes |
+| 100 | Clone Graph | Medium | Graph walk with a copy map | graph-bfs | yes |
+| 101 | Course Schedule | Medium | Topological sort (Kahn's algorithm) | graph-bfs | yes |
+| 102 | Rotting Oranges | Medium | Multi-source BFS | graph-bfs | yes |
+| 103 | Network Delay Time | Medium | Dijkstra's shortest paths | graph-bfs | yes |
+| 104 | Course Schedule II | Medium | Topological sort with a min-heap | graph-bfs | yes |
+| 105 | Number of Connected Components in an Undirected Graph | Medium | Union–find | – | yes |
+| 106 | Surrounded Regions | Medium | Flood fill from the border | graph-bfs | yes |
+| 107 | Word Ladder | Hard | BFS over words | graph-bfs | yes |
+| 108 | Implement Trie (Prefix Tree) | Medium | Trie of child maps | – | yes |
+| 109 | Design Add and Search Words Data Structure | Medium | Trie with branching search | – | yes |
+| 110 | Word Search II | Hard | Trie-guided backtracking | – | yes |
+| 111 | Last Stone Weight | Easy | Max-heap simulation | – | yes |
+| 112 | Kth Largest Element in an Array | Medium | Min-heap of size k | – | yes |
+| 113 | Top K Frequent Elements | Medium | Count, then a heap of size k | freq-count | yes |
+| 114 | Merge k Sorted Lists | Hard | Min-heap of the k fronts | linked-list | yes |
+| 115 | Find Median from Data Stream | Hard | Two heaps (low half and high half) | – | yes |
+| 116 | Subsets | Medium | Include or skip each item | factorial | yes |
+| 117 | Combinations | Medium | Backtracking with a start index | combinations | yes |
+| 118 | Permutations | Medium | Choose an unused item at each position | factorial | yes |
+| 119 | Combination Sum | Medium | Backtracking with a start index | – | yes |
+| 120 | Letter Combinations of a Phone Number | Medium | One branch per letter on each key | – | yes |
+| 121 | Generate Parentheses | Medium | Backtracking with counts | stack | yes |
+| 122 | Word Search | Medium | Grid backtracking | – | yes |
+| 123 | N-Queens II | Hard | Row by row with column and diagonal sets | factorial | yes |
+| 124 | Best Time to Buy and Sell Stock II | Medium | Greedy: take every rise | greedy-choice | yes |
+| 125 | Jump Game | Medium | Greedy farthest reach | – | yes |
+| 126 | Jump Game II | Medium | Greedy by ranges (implicit BFS) | – | yes |
+| 127 | Gas Station | Medium | Greedy restart point | – | yes |
+| 128 | Climbing Stairs | Easy | 1-D DP (Fibonacci shape) | fib-memo | yes |
+| 129 | Longest Common Subsequence | Medium | 2-D DP over two strings | – | yes |
+| 130 | House Robber | Medium | 1-D DP: take or skip | – | yes |
+| 131 | Triangle | Medium | Bottom-up DP in one row | grid-dp | yes |
+| 132 | Coin Change | Medium | Unbounded knapsack (minimum) | dp-coins | yes |
+| 133 | Longest Increasing Subsequence | Medium | Patience piles + binary search | bounds | yes |
+| 134 | Longest Palindromic Substring | Medium | Expand around each centre | two-pointers | yes |
+| 135 | Edit Distance | Medium | 2-D DP (edit distance) | – | yes |
+| 136 | Interleaving String | Medium | 2-D DP over prefixes | lcs | yes |
+| 137 | Word Break | Medium | 1-D DP over prefixes | has-dup | yes |
+| 138 | Unique Paths II | Medium | 2-D grid DP | – | yes |
+| 139 | Minimum Path Sum | Medium | Grid DP | grid-dp | yes |
+| 140 | Maximal Square | Medium | DP on the bottom-right corner | grid-dp | yes |
+| 141 | Best Time to Buy and Sell Stock III | Hard | State machine DP | state-machine | yes |
+| 142 | Best Time to Buy and Sell Stock IV | Hard | State machine DP for k trades | state-machine | yes |
+| 143 | Single Number | Easy | XOR cancels pairs | has-dup | yes |
+| 144 | Number of 1 Bits | Easy | Clear the lowest 1 bit | count-bits | yes |
+| 145 | Reverse Bits | Easy | Shift out, shift in | bit-shift | yes |
+| 146 | Counting Bits | Easy | DP on bits: i >> 1 | – | yes |
+| 147 | Single Number II | Medium | Count each bit modulo 3 | bitmask | yes |
+| 148 | Palindrome Number | Easy | Reverse half the digits | mod-arith | yes |
+| 149 | Missing Number | Easy | Expected sum (or XOR) | – | yes |
+| 150 | Pow(x, n) | Medium | Fast exponentiation by squaring | binary-search | yes |

@@ -11,24 +11,39 @@ import java.util.concurrent.*;
  * Reads one JSON case per line from stdin:
  *   {"pkg":"p_two_sum","kind":"fn","name":"twoSum","args":[[2,7,11,15],9]}
  *   {"pkg":"p_lru","kind":"design","cls":"RecentCache","args":[["RecentCache","put","get"],[[2],[1,1],[1]]]}
- * and prints one JSON line per case: {"got":...} or {"err":"..."}.
+ * and prints one JSON line per case: {"got":...} or {"err":"...","line":N}, with "ms" and anything it printed ("out").
  * Comparing with the expected answer happens in Python, with the same rules the browser uses.
+ * -Dlr.limit=<ms> sets the time limit of one case (10 s by default); with -Dlr.stop=true the first case past it ends
+ * the run (the Java runner, infra/java-runner, uses both).
+ * A case's line numbers are those of its own file: the runner puts "package ...; import ...;" on the first line.
  */
 public class Runner {
+    static final ByteArrayOutputStream CAUGHT = new ByteArrayOutputStream() {
+        @Override public synchronized void write(byte[] b, int off, int len) { if (count < 4000) super.write(b, off, Math.min(len, 4000 - count)); }
+        @Override public synchronized void write(int b) { if (count < 4000) super.write(b); }
+    };
+
     public static void main(String[] a) throws Exception {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, "UTF-8");
-        System.setOut(new PrintStream(OutputStream.nullOutputStream()));  // a solution's prints are not results
+        System.setOut(new PrintStream(CAUGHT, true, "UTF-8"));  // a solution's prints are not results; each case keeps its own
+        long limit = Long.getLong("lr.limit", 10_000L);
         ExecutorService ex = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(null, r, "case", 1L << 28); t.setDaemon(true); return t; });
         String line;
         while ((line = in.readLine()) != null) {
             if (line.isBlank()) continue;
             Map<?, ?> c = (Map<?, ?>) new Json(line).value();
+            CAUGHT.reset();
+            long t0 = System.nanoTime();
             Future<String> f = ex.submit(() -> run(c));
             String res;
-            try { res = f.get(10, TimeUnit.SECONDS); }
-            catch (TimeoutException e) { f.cancel(true); res = "{\"err\":\"time limit (10 s)\"}"; ex.shutdownNow(); ex = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(null, r, "case", 1L << 28); t.setDaemon(true); return t; }); }
-            out.println(res);
+            try { res = f.get(limit, TimeUnit.MILLISECONDS); }
+            catch (TimeoutException e) { f.cancel(true); res = "{\"err\":" + json("time limit (" + (limit % 1000 == 0 ? limit / 1000 + " s" : limit + " ms") + ")") + "}"; ex.shutdownNow(); ex = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(null, r, "case", 1L << 28); t.setDaemon(true); return t; }); }
+            String printed = CAUGHT.toString(StandardCharsets.UTF_8);
+            if (printed.length() > 2000) printed = printed.substring(0, 2000);
+            boolean late = res.startsWith("{\"err\":\"time limit");
+            out.println(res.substring(0, res.length() - 1) + ",\"ms\":" + Math.round((System.nanoTime() - t0) / 1e4) / 100.0 + (printed.isEmpty() ? "" : ",\"out\":" + json(printed)) + "}");
+            if (late && Boolean.getBoolean("lr.stop")) Runtime.getRuntime().halt(0);  // the runner: a case that will not stop ends the run
         }
         System.exit(0);
     }
@@ -66,7 +81,12 @@ public class Runner {
             return "{\"got\":" + json(v) + "}";
         } catch (InvocationTargetException e) {
             Throwable t = e.getCause();
-            return "{\"err\":" + json(t.getClass().getSimpleName() + ": " + t.getMessage()) + "}";
+            String pkg = c.get("pkg") + ".";
+            int line = -1;
+            for (StackTraceElement el : t.getStackTrace()) if (el.getClassName().startsWith(pkg) && el.getLineNumber() > 0) { line = el.getLineNumber(); break; }
+            String msg = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+            if (t instanceof StackOverflowError) msg = "StackOverflowError: too many nested calls (does the recursion ever stop?)";
+            return "{\"err\":" + json(msg + (line > 0 ? " (line " + line + ")" : "")) + (line > 0 ? ",\"line\":" + line : "") + "}";
         } catch (Throwable t) {
             return "{\"err\":" + json("harness: " + t) + "}";
         }

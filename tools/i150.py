@@ -22,13 +22,22 @@ DIR = ROOT / "content" / "dsa" / "i150"
 sys.path.insert(0, str(ROOT / "src" / "judge"))
 import harness  # noqa: E402
 
+# Problems are grouped by their main idea (the file and `topic`), Easy to Medium to Hard inside a group.
 TOPICS = [
-    ("arrays", "Arrays and Strings", 21), ("two-pointers", "Two Pointers", 7), ("sliding-window", "Sliding Window", 4),
-    ("hashing", "Hashing", 9), ("matrix", "Matrix", 6), ("intervals", "Intervals", 4), ("stacks", "Stacks and Queues", 5),
-    ("linked-lists", "Linked Lists", 12), ("trees", "Binary Trees and BST", 22), ("graphs", "Graphs", 9), ("tries", "Tries", 3),
-    ("backtracking", "Backtracking", 7), ("binary-search", "Binary Search", 8), ("heaps", "Heaps", 5), ("greedy", "Greedy", 5),
-    ("dp", "Dynamic Programming", 14), ("bits-math", "Bit Manipulation and Mathematics", 9),
+    ("arrays", "Arrays", 6), ("strings", "Strings", 7), ("hash-maps", "Hash Maps and Sets", 9),
+    ("two-pointers", "Two Pointers", 12), ("sliding-window", "Sliding Window", 4), ("prefix-sum", "Prefix Sum", 1),
+    ("matrix", "Matrix", 5), ("intervals", "Intervals", 4), ("stack", "Stack", 6),
+    ("linked-lists", "Linked Lists", 13), ("binary-search", "Binary Search", 8), ("trees", "Trees", 23),
+    ("graphs", "Graphs", 9), ("tries", "Tries", 3), ("heaps", "Heaps", 5), ("backtracking", "Backtracking", 8),
+    ("greedy", "Greedy", 4), ("dp", "Dynamic Programming", 15), ("bits", "Bit Manipulation", 5), ("math", "Math", 3),
 ]
+# Secondary ideas a problem also uses (`tags`): any topic id, or one of these.
+TAG_EXTRA = [
+    ("divide-conquer", "Divide and Conquer"), ("queue", "Queue"), ("recursion", "Recursion"), ("sorting", "Sorting"),
+    ("design", "Design"), ("bfs", "Breadth-first search"), ("dfs", "Depth-first search"), ("simulation", "Simulation"), ("counting", "Counting"),
+]
+# The problems anyone can open without buying Full Access.
+FREE = ["best-trade", "majority-vote", "last-word-length", "find-in-text"]
 
 
 def files():

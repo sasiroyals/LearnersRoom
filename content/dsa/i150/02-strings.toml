@@ -1,0 +1,494 @@
+# Important 150: Strings. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
+topic = "strings"
+
+[[problem]]
+id = "last-word-length"
+title = "Length of Last Word"
+former = "How long is the last word?"
+level = "Easy"
+leetcode = "length-of-last-word"
+pattern = "Scan from the end"
+tags = []
+learn = ["string-edit"]
+free = true
+lesson = "string-edit"
+story = "A line of text holds words split by spaces. There may be extra spaces at the start, at the end, or between words. Return how many letters the last word has."
+why = "The last word of \"the train leaves at nine\" is \"nine\", which has 4 letters."
+rules = ["1 ≤ length of s ≤ 10⁴", "s holds English letters and spaces", "s has at least one word"]
+sig = "int lastWordLength(String s)"
+tests = [
+  '["the train leaves at nine"] -> 4',
+  '["  hold on   "] -> 2',
+  '["z"] -> 1',
+  '["pack  light  "] -> 5',
+  '["one two three   "] -> 5',
+  '["   whitespace"] -> 10',
+  '["a b c d e f"] -> 1',
+]
+hints = ["The answer only depends on the end of the line.", "Start at the last character and step left past any spaces.", "Then count letters until you meet a space or the start of the line."]
+natural = "Split the line into words and take the length of the last one."
+idea = "Walk backwards: first skip the trailing spaces, then count letters until the next space. Only the tail of the line is read."
+steps = ["i = last index; while s[i] is a space, i -= 1.", "count = 0; while i ≥ 0 and s[i] is a letter: count += 1, i -= 1.", "Return count."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Counting the trailing spaces as part of the word", "Returning 0 when the line ends with spaces"]
+py = '''
+def last_word_length(s):
+    i = len(s) - 1
+    while s[i] == " ":
+        i -= 1
+    count = 0
+    while i >= 0 and s[i] != " ":
+        count += 1
+        i -= 1
+    return count
+'''
+java = '''
+    public int lastWordLength(String s) {
+        int i = s.length() - 1;
+        while (s.charAt(i) == ' ') i--;
+        int count = 0;
+        while (i >= 0 && s.charAt(i) != ' ') { count++; i--; }
+        return count;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n) time and O(n) extra space"
+limit = "Splitting builds every word of the line as a new string just to look at the last one. Walking back from the end reads only the trailing spaces and the last word, and stores nothing."
+brute = '''
+def last_word_length(s):
+    words = s.split()
+    return len(words[-1])
+'''
+time_why = ["i first moves left over the trailing spaces, then over the letters of the last word.", "Each character is read at most once, and only the tail of the line is read.", "In the worst case that is the whole line: O(n)."]
+space_why = ["Only i and count are kept: O(1)."]
+
+[[problem]]
+id = "find-in-text"
+title = "Find the Index of the First Occurrence in a String"
+former = "Where does the word first appear?"
+level = "Easy"
+leetcode = "find-the-index-of-the-first-occurrence-in-a-string"
+pattern = "String matching"
+tags = ["two-pointers"]
+learn = ["string-match"]
+free = true
+lesson = "string-match"
+story = "Given a text and a shorter word, return the index where the word first appears inside the text, or −1 if it never does."
+why = "\"bread\" starts at index 7 of \"banana bread\": b-a-n-a-n-a and a space take indexes 0 to 6."
+rules = ["1 ≤ length of text, word ≤ 10⁴", "Both hold lowercase English letters and spaces"]
+sig = "int firstIndexOf(String text, String word)"
+tests = [
+  '["banana bread", "bread"] -> 7',
+  '["mississippi", "ssip"] -> 5',
+  '["abc", "d"] -> -1',
+  '["aaaa", "aaaa"] -> 0',
+  '["ab", "abc"] -> -1',
+  '["xyzxyz", "zx"] -> 2',
+  '["aaab", "aab"] -> 1',
+]
+hints = ["Try lining the word up at every start position.", "When a comparison fails half way, you already know some letters of the text. Can that knowledge be reused?", "Precompute, for each prefix of the word, the longest proper prefix that is also a suffix (the KMP table). On a mismatch, fall back to that length instead of starting over."]
+natural = "Try every start position and compare the word letter by letter: O(n · m) in the worst case."
+idea = "Knuth–Morris–Pratt: a table tells how much of the word still matches after a mismatch, so the text is never read backwards and each letter is handled a constant number of times on average."
+steps = ["Build fall[j]: the length of the longest proper prefix of word[:j + 1] that is also its suffix.", "Walk the text with j = letters of the word matched so far; on a mismatch set j = fall[j − 1] until it fits or j = 0.", "When j reaches len(word), return i − len(word) + 1."]
+time = "O(n + m)"
+space = "O(m)"
+mistakes = ["Restarting from the next text position after a partial match and missing overlaps like \"aab\" inside \"aaab\"", "Off-by-one in the returned start index"]
+py = '''
+def first_index_of(text, word):
+    m = len(word)
+    fall = [0] * m
+    k = 0
+    for j in range(1, m):
+        while k and word[j] != word[k]:
+            k = fall[k - 1]
+        if word[j] == word[k]:
+            k += 1
+        fall[j] = k
+    j = 0
+    for i, ch in enumerate(text):
+        while j and ch != word[j]:
+            j = fall[j - 1]
+        if ch == word[j]:
+            j += 1
+        if j == m:
+            return i - m + 1
+    return -1
+'''
+java = '''
+    public int firstIndexOf(String text, String word) {
+        int m = word.length();
+        int[] fall = new int[m];
+        for (int j = 1, k = 0; j < m; j++) {
+            while (k > 0 && word.charAt(j) != word.charAt(k)) k = fall[k - 1];
+            if (word.charAt(j) == word.charAt(k)) k++;
+            fall[j] = k;
+        }
+        for (int i = 0, j = 0; i < text.length(); i++) {
+            while (j > 0 && text.charAt(i) != word.charAt(j)) j = fall[j - 1];
+            if (text.charAt(i) == word.charAt(j)) j++;
+            if (j == m) return i - m + 1;
+        }
+        return -1;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n · m)"
+limit = "Lining the word up at every start and comparing letter by letter can redo almost the whole word at each start, as with \"aaa…ab\" in a text of a's. The fall-back table means no text letter is compared again after a mismatch."
+brute = '''
+def first_index_of(text, word):
+    for start in range(len(text) - len(word) + 1):
+        k = 0
+        while k < len(word) and text[start + k] == word[k]:
+            k += 1
+        if k == len(word):
+            return start
+    return -1
+'''
+time_why = ["Building the table: k goes up at most m times in total, so its while loop also runs at most m times: O(m).", "Matching: j goes up at most once per text letter, so its fall-backs add at most n steps: O(n).", "Together O(n + m)."]
+space_why = ["The fall table has one number per letter of the word: O(m)."]
+
+[[problem]]
+id = "common-start"
+title = "Longest Common Prefix"
+former = "The shared beginning"
+level = "Easy"
+leetcode = "longest-common-prefix"
+pattern = "Vertical scan"
+tags = []
+learn = ["string-edit"]
+story = "Return the longest text that every word in the list starts with. If they share nothing, return an empty string."
+why = "All three words start with \"str\"; the fourth letters (e, e, o) are not all the same."
+rules = ["1 ≤ len(words) ≤ 200", "0 ≤ len(words[i]) ≤ 200", "Lowercase letters only"]
+sig = "String commonStart(String[] words)"
+tests = [
+  '[["stream", "street", "strong"]] -> "str"',
+  '[["kite", "lamp", "kettle"]] -> ""',
+  '[["alone"]] -> "alone"',
+  '[["", "abc"]] -> ""',
+  '[["same", "same", "same"]] -> "same"',
+  '[["prefix", "pre", "prepare"]] -> "pre"',
+]
+hints = ["The answer can be no longer than the shortest word.", "Check position 0 in every word, then position 1, and so on.", "Stop at the first position where a word ends or a letter differs."]
+natural = "Try every prefix of the first word, longest first, and check it against all words: O(L² · n) for word length L."
+idea = "Scan column by column: the shared beginning grows by one letter each time every word agrees on the next letter."
+steps = ["For i from 0 to len(words[0]) − 1: let c = words[0][i].", "If any word is too short or has a different letter at i, return words[0][:i].", "If the loop finishes, the whole first word is shared."]
+time = "O(total letters)"
+space = "O(1) besides the answer"
+mistakes = ["Reading past the end of a shorter word", "Comparing only the first two words"]
+py = '''
+def common_start(words):
+    first = words[0]
+    for i, c in enumerate(first):
+        for w in words[1:]:
+            if i >= len(w) or w[i] != c:
+                return first[:i]
+    return first
+'''
+java = '''
+    public String commonStart(String[] words) {
+        String first = words[0];
+        for (int i = 0; i < first.length(); i++) {
+            char c = first.charAt(i);
+            for (String w : words)
+                if (i >= w.length() || w.charAt(i) != c) return first.substring(0, i);
+        }
+        return first;
+    }
+'''
+
+[problem.help]
+brute_time = "O(L² · n)"
+limit = "It tries prefixes of the first word from the longest down, and checks each one against every word. With n words of length L that is up to L prefixes × n words × L letters per comparison."
+brute = '''
+def common_start(words):
+    first = words[0]
+    for size in range(len(first), -1, -1):
+        prefix = first[:size]
+        if all(w.startswith(prefix) for w in words):
+            return prefix
+    return ""
+'''
+time_why = ["Column by column, each letter of each word is compared at most once with the first word's letter.", "The scan stops at the first mismatch, so it reads at most the total number of letters.", "So O(total letters)."]
+space_why = ["Only the index i and the letter c are kept: O(1). The slice returned is the answer itself."]
+
+[[problem]]
+id = "roman-to-number"
+title = "Roman to Integer"
+former = "Read a Roman numeral"
+level = "Easy"
+leetcode = "roman-to-integer"
+pattern = "Look ahead one symbol"
+tags = ["hash-maps", "math"]
+learn = ["string-edit", "hash-table"]
+story = "Convert a Roman numeral to a number. I = 1, V = 5, X = 10, L = 50, C = 100, D = 500, M = 1000. A smaller symbol before a larger one is subtracted (IV = 4, XC = 90)."
+why = "M + M + X + X + V + I = 2026. No smaller symbol comes before a larger one, so nothing is subtracted."
+rules = ["1 ≤ len(s) ≤ 15", "s is a valid numeral from 1 to 3999"]
+sig = "int romanToNumber(String s)"
+tests = [
+  '["MMXXVI"] -> 2026',
+  '["CDXLIV"] -> 444',
+  '["VII"] -> 7',
+  '["IV"] -> 4',
+  '["IX"] -> 9',
+  '["MMMCMXCIX"] -> 3999',
+  '["XLII"] -> 42',
+]
+hints = ["Usually you just add each symbol's value.", "A symbol is subtracted exactly when the next symbol is larger.", "Compare each symbol with the one after it."]
+natural = "List every two-letter case (IV, IX, XL, …) and handle each by hand. It works but is long."
+idea = "Add each value, except subtract it when the following symbol is bigger. One comparison per symbol covers every case."
+steps = ["Map each symbol to its value.", "For each i: if s[i + 1] exists and is bigger, subtract value(s[i]); otherwise add it.", "Return the total."]
+time = "O(n)"
+space = "O(1)"
+mistakes = ["Reading past the last symbol", "Subtracting when the next symbol is equal"]
+py = '''
+def roman_to_number(s):
+    v = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+    total = 0
+    for i, c in enumerate(s):
+        if i + 1 < len(s) and v[s[i + 1]] > v[c]:
+            total -= v[c]
+        else:
+            total += v[c]
+    return total
+'''
+java = '''
+    public int romanToNumber(String s) {
+        int total = 0;
+        for (int i = 0; i < s.length(); i++) {
+            int cur = val(s.charAt(i));
+            if (i + 1 < s.length() && val(s.charAt(i + 1)) > cur) total -= cur;
+            else total += cur;
+        }
+        return total;
+    }
+
+    private int val(char c) {
+        switch (c) {
+            case 'I': return 1; case 'V': return 5; case 'X': return 10; case 'L': return 50;
+            case 'C': return 100; case 'D': return 500; default: return 1000;
+        }
+    }
+'''
+
+[problem.help]
+brute_time = "O(n)"
+limit = "Listing the six two-letter cases by hand is as fast, but it is longer and easy to get wrong. The rule \"a smaller value before a larger one is subtracted\" covers all six at once."
+brute = '''
+def roman_to_number(s):
+    single = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+    pairs = {"IV": 4, "IX": 9, "XL": 40, "XC": 90, "CD": 400, "CM": 900}
+    total, i = 0, 0
+    while i < len(s):
+        if s[i:i + 2] in pairs:
+            total += pairs[s[i:i + 2]]
+            i += 2
+        else:
+            total += single[s[i]]
+            i += 1
+    return total
+'''
+time_why = ["One pass over the n letters.", "Each letter does one dictionary lookup and one comparison with the next letter: O(1).", "n × O(1) = O(n)."]
+space_why = ["The table always has 7 entries and total is one number: O(1)."]
+
+[[problem]]
+id = "add-binary"
+title = "Add Binary"
+former = "Add two binary numbers"
+level = "Easy"
+leetcode = "add-binary"
+pattern = "Carry from the right"
+tags = ["bits", "math"]
+learn = ["string-edit"]
+story = "Two binary numbers are given as texts of 0s and 1s. Return their sum as a binary text, without converting the whole texts to integers."
+why = "101 (5) + 11 (3) = 1000 (8)."
+rules = ["1 ≤ len(a), len(b) ≤ 10⁴", "No leading zeros except \"0\" itself"]
+sig = "String addBinary(String a, String b)"
+tests = [
+  '["101", "11"] -> "1000"',
+  '["1101", "1001"] -> "10110"',
+  '["0", "0"] -> "0"',
+  '["1", "0"] -> "1"',
+  '["1111", "1111"] -> "11110"',
+  '["100", "110010"] -> "110110"',
+]
+hints = ["Add from the right, like adding by hand.", "At each position, the digit is (bitA + bitB + carry) % 2 and the new carry is that sum // 2.", "Keep going while either text has digits left or there is a carry."]
+natural = "Convert both to integers and add. In Java a 10⁴-digit binary number does not fit in a long."
+idea = "Column addition with a carry, from the last character of each text."
+steps = ["i, j = last indexes, carry = 0.", "While i ≥ 0 or j ≥ 0 or carry: total = carry + the digits at i and j if present; append total % 2; carry = total // 2; move i and j left.", "Reverse the appended digits."]
+time = "O(max(len(a), len(b)))"
+space = "O(max(len(a), len(b)))"
+mistakes = ["Forgetting the final carry", "Building the answer in the wrong order"]
+py = '''
+def add_binary(a, b):
+    i, j, carry, out = len(a) - 1, len(b) - 1, 0, []
+    while i >= 0 or j >= 0 or carry:
+        total = carry
+        if i >= 0:
+            total += int(a[i])
+            i -= 1
+        if j >= 0:
+            total += int(b[j])
+            j -= 1
+        out.append(str(total % 2))
+        carry = total // 2
+    return "".join(reversed(out))
+'''
+java = '''
+    public String addBinary(String a, String b) {
+        StringBuilder sb = new StringBuilder();
+        int i = a.length() - 1, j = b.length() - 1, carry = 0;
+        while (i >= 0 || j >= 0 || carry > 0) {
+            int total = carry;
+            if (i >= 0) total += a.charAt(i--) - '0';
+            if (j >= 0) total += b.charAt(j--) - '0';
+            sb.append(total % 2);
+            carry = total / 2;
+        }
+        return sb.reverse().toString();
+    }
+'''
+
+[problem.help]
+brute_time = "O(n), but needs big numbers"
+limit = "Python's integers grow as needed, so this is short and runs few lines here: the real work happens inside Python. In Java a 10⁴-bit number does not fit in a long. Adding bit by bit with a carry works in any language."
+brute = '''
+def add_binary(a, b):
+    return bin(int(a, 2) + int(b, 2))[2:]
+'''
+time_why = ["Each loop step reads one bit of a and one of b from the right.", "There are max(len(a), len(b)) steps, plus one if a carry is left.", "Each step is O(1), so O(max(len(a), len(b)))."]
+space_why = ["The out list holds one bit per step, which is the answer: O(max(len(a), len(b)))."]
+
+[[problem]]
+id = "reverse-words"
+title = "Reverse Words in a String"
+former = "Words in reverse order"
+level = "Medium"
+leetcode = "reverse-words-in-a-string"
+pattern = "Split and join"
+tags = ["two-pointers"]
+learn = ["string-edit"]
+story = "Return the words of the sentence in reverse order, separated by single spaces. The input may have extra spaces at the start, the end, or between words."
+why = "The words are \"sunrise\", \"over\", \"the\", \"hills\"; reversed and joined with single spaces."
+rules = ["1 ≤ len(s) ≤ 10⁴", "At least one word"]
+sig = "String reverseWords(String s)"
+tests = [
+  '["sunrise over the hills"] -> "hills the over sunrise"',
+  '["   quiet   morning "] -> "morning quiet"',
+  '["fast  cars   go"] -> "go cars fast"',
+  '["single"] -> "single"',
+  '["  x  "] -> "x"',
+  '["one two"] -> "two one"',
+]
+hints = ["First find the words; extra spaces are not words.", "split() with no argument drops every run of spaces.", "Reverse the list of words and join them with one space."]
+natural = "Walk the sentence backwards collecting characters, then fix up the spaces by hand. It works but is easy to get wrong."
+idea = "Splitting on runs of whitespace gives exactly the words. Reverse that list and join with single spaces."
+steps = ["words = s.split().", "Reverse words.", "Return ' '.join(words)."]
+time = "O(n)"
+space = "O(n)"
+mistakes = ["split(' ') keeps empty strings between double spaces", "Reversing the characters instead of the words"]
+py = '''
+def reverse_words(s):
+    return " ".join(reversed(s.split()))
+'''
+java = '''
+    public String reverseWords(String s) {
+        String[] words = s.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (int i = words.length - 1; i >= 0; i--) {
+            sb.append(words[i]);
+            if (i > 0) sb.append(' ');
+        }
+        return sb.toString();
+    }
+'''
+
+[problem.help]
+brute_time = "O(n)"
+limit = "Done by hand, walking backwards letter by letter, it is still linear, but every space case (leading, trailing, repeated) needs its own code. That is where bugs hide."
+brute = '''
+def reverse_words(s):
+    words, word = [], ""
+    for i in range(len(s) - 1, -1, -1):
+        if s[i] == " ":
+            if word:
+                words.append(word)
+                word = ""
+        else:
+            word = s[i] + word
+    if word:
+        words.append(word)
+    return " ".join(words)
+'''
+time_why = ["split reads the n characters once.", "reversed walks the list of words once, and join writes each character once.", "O(n) + O(n) + O(n) = O(n)."]
+space_why = ["The list of words holds every letter once: O(n).", "The answer is another n characters."]
+
+[[problem]]
+id = "number-to-roman"
+title = "Integer to Roman"
+former = "Write a Roman numeral"
+level = "Medium"
+leetcode = "integer-to-roman"
+pattern = "Greedy with a value table"
+tags = ["greedy", "math"]
+learn = ["string-edit", "greedy-choice"]
+story = "Write a number from 1 to 3999 as a Roman numeral, using the subtractive forms IV, IX, XL, XC, CD and CM where they apply."
+why = "2468 = 2000 (MM) + 400 (CD) + 60 (LX) + 8 (VIII)."
+rules = ["1 ≤ n ≤ 3999"]
+sig = "String numberToRoman(int n)"
+tests = [
+  '[2468] -> "MMCDLXVIII"',
+  '[76] -> "LXXVI"',
+  '[8] -> "VIII"',
+  '[14] -> "XIV"',
+  '[3999] -> "MMMCMXCIX"',
+  '[40] -> "XL"',
+  '[444] -> "CDXLIV"',
+]
+hints = ["Treat the subtractive forms (900, 400, 90, 40, 9, 4) as symbols of their own.", "Then always take the biggest symbol that still fits.", "Keep a table of the 13 values from 1000 down to 1."]
+natural = "Handle thousands, hundreds, tens and units separately with a case for each digit 0–9: correct but repetitive."
+idea = "With the subtractive pairs added to the table, the greedy choice (largest value that fits) is always right."
+steps = ["Table: 1000 M, 900 CM, 500 D, 400 CD, 100 C, 90 XC, 50 L, 40 XL, 10 X, 9 IX, 5 V, 4 IV, 1 I.", "For each (value, symbol): while n ≥ value, append symbol and subtract value.", "Return the text."]
+time = "O(1) (at most about 15 symbols)"
+space = "O(1)"
+mistakes = ["Leaving out the subtractive pairs, giving IIII for 4", "Table out of order"]
+py = '''
+def number_to_roman(n):
+    table = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
+             (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+    out = []
+    for value, sym in table:
+        while n >= value:
+            out.append(sym)
+            n -= value
+    return "".join(out)
+'''
+java = '''
+    public String numberToRoman(int n) {
+        int[] vals = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+        String[] syms = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < vals.length; i++)
+            while (n >= vals[i]) { sb.append(syms[i]); n -= vals[i]; }
+        return sb.toString();
+    }
+'''
+
+[problem.help]
+brute_time = "O(1)"
+limit = "One table per place value (thousands, hundreds, tens, units) with ten entries each is correct, but it is 40 hand-written strings where 13 symbol values would do."
+brute = '''
+def number_to_roman(n):
+    thousands = ["", "M", "MM", "MMM"]
+    hundreds = ["", "C", "CC", "CCC", "CD", "D", "DC", "DCC", "DCCC", "CM"]
+    tens = ["", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC"]
+    units = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
+    return thousands[n // 1000] + hundreds[n // 100 % 10] + tens[n // 10 % 10] + units[n % 10]
+'''
+time_why = ["The table has 13 entries, so the outer loop runs 13 times.", "n is at most 3999, so at most 15 symbols are written in total (MMMDCCCLXXXVIII).", "The work has a fixed upper bound: O(1)."]
+space_why = ["The table is fixed and the answer is at most 15 letters: O(1)."]

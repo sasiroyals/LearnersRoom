@@ -147,7 +147,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   if (!inPlan) bad.push('"Add to My Plan" did not put the first task into the stored plan');
 
   // 5. Ask Tony on a problem: hint ladder and a real judge run
-  await page.evaluate(() => { location.hash = '#/dsa/150/pair-for-target'; });
+  await page.evaluate(() => { location.hash = '#/dsa/150/pair-for-target/solve'; });
   await page.waitForSelector('#ix-code');
   const P150 = await page.evaluate(() => window.LR_I150.problems.find(p => p.id === 'pair-for-target'));
   await page.fill('#ix-code', 'def pair_sum(nums, target):\n    return [-1, -1]  # my attempt\n');

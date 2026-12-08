@@ -5,8 +5,8 @@ from aws_cdk.assertions import Match, Template
 from learnersroom_backend.stack import AccountsStack
 
 
-def template():
-    app = cdk.App(context={
+def template(**extra):
+    app = cdk.App(context={**extra, 
         "domain": "learners-room.com", "authSubdomain": "auth", "googleSecretName": "learnersroom/google-oauth",
         "deployRoleName": "learnersroom-github-deploy", "alertTopicName": "learnersroom-alerts",
         "hosted-zone:account=123456789012:domainName=learners-room.com:region=us-east-1":
@@ -46,3 +46,31 @@ def test_learner_data_survives_stack_deletion():
     t.has_resource("AWS::DynamoDB::Table", {"DeletionPolicy": "Retain"})
     t.has_resource("AWS::Cognito::UserPool", {"DeletionPolicy": "Retain"})
     t.has_resource_properties("AWS::Cognito::UserPool", {"UserPoolTier": "LITE", "DeletionProtection": "ACTIVE"})
+
+
+def test_java_runner_is_off_unless_switched_on():
+    t = template()
+    assert not t.find_resources("AWS::Lambda::Function", {"Properties": {"PackageType": "Image"}})
+    assert not t.find_resources("AWS::EC2::VPC")
+
+
+def test_java_runner_has_no_way_out_and_only_signed_in_learners_reach_it():
+    t = template(javaRunner="on")
+    fns = t.find_resources("AWS::Lambda::Function", {"Properties": {"PackageType": "Image"}})
+    assert len(fns) == 1
+    fn = next(iter(fns.values()))["Properties"]
+    assert fn["ReservedConcurrentExecutions"] == 3
+    assert fn["Timeout"] == 30 and fn["VpcConfig"]
+    assert not t.find_resources("AWS::EC2::NatGateway") and not t.find_resources("AWS::EC2::InternetGateway")
+    for sg in t.find_resources("AWS::EC2::SecurityGroup").values():
+        assert "SecurityGroupIngress" not in sg["Properties"]
+        assert all(e.get("CidrIp") == "255.255.255.255/32" for e in sg["Properties"].get("SecurityGroupEgress", []))  # CDK's "no egress" rule
+    routes = t.find_resources("AWS::ApiGatewayV2::Route")
+    keys = {r["Properties"]["RouteKey"] for r in routes.values()}
+    assert {"POST /v1/java/judge", "POST /v1/java/trace"} <= keys
+    assert all(r["Properties"]["AuthorizationType"] == "JWT" for r in routes.values())
+    # its role may only write logs and attach to its isolated subnets: two AWS managed policies, nothing of ours
+    role = [k for k in t.find_resources("AWS::IAM::Role") if k.startswith("JavaRunnerServiceRole")][0]
+    managed = str(t.find_resources("AWS::IAM::Role")[role]["Properties"]["ManagedPolicyArns"])
+    assert "AWSLambdaBasicExecutionRole" in managed and "AWSLambdaVPCAccessExecutionRole" in managed
+    assert not any(role in str(p["Properties"]["Roles"]) for p in t.find_resources("AWS::IAM::Policy").values())

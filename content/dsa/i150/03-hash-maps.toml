@@ -1,12 +1,18 @@
-# Important 150: Hashing.
-topic = "hashing"
+# Important 150: Hash Maps and Sets. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
+topic = "hash-maps"
 
 [[problem]]
 id = "pair-for-target"
-title = "Two prices for the gift card"
+title = "Two Sum"
+former = "Two prices for the gift card"
 level = "Easy"
 leetcode = "two-sum"
 pattern = "Hash map of what you have seen"
+tags = ["arrays"]
+learn = ["two-sum"]
 lesson = "two-sum"
 sim = "two-sum"
 story = "Prices are in no particular order. Exactly one pair of different positions adds up to the gift card's value. Return their indexes [i, j] with i < j."
@@ -65,10 +71,13 @@ space_why = ["The dictionary may hold every price before the pair is found: O(n)
 
 [[problem]]
 id = "repeat-within-k"
-title = "A repeat close by"
+title = "Contains Duplicate II"
+former = "A repeat close by"
 level = "Easy"
 leetcode = "contains-duplicate-ii"
 pattern = "Hash map of last positions"
+tags = ["sliding-window"]
+learn = ["has-dup", "hash-table"]
 lesson = "has-dup"
 story = "Is there a value that appears at two positions i and j with |i − j| ≤ k?"
 why = "The two 5s are at positions 0 and 3, which are 3 apart."
@@ -125,10 +134,13 @@ space_why = ["The dictionary keeps the last index of every different value: up t
 
 [[problem]]
 id = "digit-square-chain"
-title = "Does the digit-square chain reach 1?"
+title = "Happy Number"
+former = "Does the digit-square chain reach 1?"
 level = "Easy"
 leetcode = "happy-number"
 pattern = "Cycle detection"
+tags = ["math", "two-pointers"]
+learn = ["has-dup", "fast-slow"]
 lesson = "has-dup"
 story = "Start with a positive whole number. Square each of its digits, add those squares up to get the next number, and repeat. Return true if the chain ever reaches 1, and false if it goes round in a loop that never contains 1."
 why = "7 → 49 → 16 + 81 = 97 → 81 + 49 = 130 → 1 + 9 + 0 = 10 → 1, so 7 reaches 1."
@@ -197,10 +209,13 @@ space_why = ["slow and fast only: O(1)."]
 
 [[problem]]
 id = "same-letters"
-title = "Same letters, different order"
+title = "Valid Anagram"
+former = "Same letters, different order"
 level = "Easy"
 leetcode = "valid-anagram"
 pattern = "Letter counts"
+tags = ["strings", "counting"]
+learn = ["freq-count"]
 lesson = "freq-count"
 sim = "freq-count"
 story = "Are the two words made of exactly the same letters, the same number of times each?"
@@ -253,73 +268,14 @@ time_why = ["One pass over the n letter pairs, each changing two counts: O(n).",
 space_why = ["One list of 26 counts, whatever the length of the words: O(26)."]
 
 [[problem]]
-id = "group-by-letters"
-title = "Group words by their letters"
-level = "Medium"
-leetcode = "group-anagrams"
-pattern = "Hash map with a canonical key"
-story = "Group the words so that words made of the same letters (any order) are together. Inside each group keep the words in their original order; the order of the groups does not matter."
-why = "pots, stop, tops and opts share the letters o, p, s, t."
-rules = ["1 ≤ len(words) ≤ 10⁴", "0 ≤ len(words[i]) ≤ 100", "Lowercase letters"]
-sig = "List<List<String>> groupByLetters(String[] words)"
-cmp = "outer"
-tests = [
-  '[["pots", "stop", "tops", "opts", "pans", "snap", "zeal"]] -> [["pots", "stop", "tops", "opts"], ["pans", "snap"], ["zeal"]]',
-  '[[""]] -> [[""]]',
-  '[["q"]] -> [["q"]]',
-  '[["ab", "ba", "abc", "cab", "bca", "x"]] -> [["ab", "ba"], ["abc", "cab", "bca"], ["x"]]',
-  '[["aa", "a", "aa"]] -> [["aa", "aa"], ["a"]]',
-]
-hints = ["Words in the same group have the same letters once sorted.", "Use the sorted word as a dictionary key.", "Append each word to the list for its key."]
-natural = "Compare every pair of words to decide whether they belong together: O(n²·L log L)."
-idea = "Give every word a canonical key (its letters sorted, or its 26 letter counts). Words with equal keys form a group."
-steps = ["groups = {} (dictionaries keep insertion order).", "For each word: groups.setdefault(''.join(sorted(word)), []).append(word).", "Return the lists."]
-time = "O(n · L log L)"
-space = "O(n · L)"
-mistakes = ["Using a set as the key (loses repeated letters)", "Sorting the words inside a group when the order should be kept"]
-py = '''
-def group_by_letters(words):
-    groups = {}
-    for w in words:
-        groups.setdefault("".join(sorted(w)), []).append(w)
-    return list(groups.values())
-'''
-java = '''
-    public List<List<String>> groupByLetters(String[] words) {
-        Map<String, List<String>> groups = new LinkedHashMap<>();
-        for (String w : words) {
-            char[] c = w.toCharArray();
-            Arrays.sort(c);
-            groups.computeIfAbsent(new String(c), k -> new ArrayList<>()).add(w);
-        }
-        return new ArrayList<>(groups.values());
-    }
-'''
-
-[problem.help]
-brute_time = "O(n² · L log L)"
-limit = "Each word is compared with the first word of every group so far, and each comparison sorts two words. With n words of length L in many groups that is about n² sorted comparisons."
-brute = '''
-def group_by_letters(words):
-    groups = []
-    for w in words:
-        for g in groups:
-            if sorted(g[0]) == sorted(w):
-                g.append(w)
-                break
-        else:
-            groups.append([w])
-    return groups
-'''
-time_why = ["Each of the n words is sorted once: O(L log L) for a word of length L.", "Looking up its key in the dictionary is O(L) on average, to hash L letters.", "n × O(L log L) = O(n · L log L)."]
-space_why = ["The dictionary stores every word once and one key per group: O(n · L)."]
-
-[[problem]]
 id = "cut-out-letters"
-title = "Cut-out letters"
+title = "Ransom Note"
+former = "Cut-out letters"
 level = "Easy"
 leetcode = "ransom-note"
 pattern = "Letter counts"
+tags = ["strings", "counting"]
+learn = ["freq-count"]
 lesson = "freq-count"
 story = "You want to write a note by cutting letters out of a magazine. Each magazine letter can be used once. Can you write the note?"
 why = "The note needs one b and two e's, and the magazine has enough of both."
@@ -380,10 +336,13 @@ space_why = ["The counts hold at most one entry per different letter, 26 for low
 
 [[problem]]
 id = "letter-code"
-title = "A letter-for-letter code"
+title = "Isomorphic Strings"
+former = "A letter-for-letter code"
 level = "Easy"
 leetcode = "isomorphic-strings"
 pattern = "Two hash maps (both directions)"
+tags = ["strings"]
+learn = ["hash-table"]
 story = "Can the first word be turned into the second by replacing letters, where each letter always becomes the same letter and no two letters become the same one?"
 why = "m → b, o → e and n → r works for every position."
 rules = ["1 ≤ len(a) = len(b) ≤ 5 × 10⁴", "Printable ASCII"]
@@ -442,10 +401,13 @@ space_why = ["Each dictionary holds at most one entry per different letter: O(al
 
 [[problem]]
 id = "pattern-words"
-title = "Words follow the pattern"
+title = "Word Pattern"
+former = "Words follow the pattern"
 level = "Easy"
 leetcode = "word-pattern"
 pattern = "Two hash maps (both directions)"
+tags = ["strings"]
+learn = ["hash-table"]
 story = "Each letter of the pattern stands for one word, and different letters stand for different words. Does the sentence follow the pattern?"
 why = "x = sun and y = moon fits \"sun moon moon sun\"."
 rules = ["1 ≤ len(pattern) ≤ 300", "Words are lowercase and separated by single spaces"]
@@ -513,11 +475,79 @@ time_why = ["Splitting the sentence reads it once.", "One pass over the n letter
 space_why = ["The list of words and the two dictionaries each hold up to n entries: O(n)."]
 
 [[problem]]
+id = "group-by-letters"
+title = "Group Anagrams"
+former = "Group words by their letters"
+level = "Medium"
+leetcode = "group-anagrams"
+pattern = "Hash map with a canonical key"
+tags = ["strings", "sorting"]
+learn = ["group-anagrams"]
+story = "Group the words so that words made of the same letters (any order) are together. Inside each group keep the words in their original order; the order of the groups does not matter."
+why = "pots, stop, tops and opts share the letters o, p, s, t."
+rules = ["1 ≤ len(words) ≤ 10⁴", "0 ≤ len(words[i]) ≤ 100", "Lowercase letters"]
+sig = "List<List<String>> groupByLetters(String[] words)"
+cmp = "outer"
+tests = [
+  '[["pots", "stop", "tops", "opts", "pans", "snap", "zeal"]] -> [["pots", "stop", "tops", "opts"], ["pans", "snap"], ["zeal"]]',
+  '[[""]] -> [[""]]',
+  '[["q"]] -> [["q"]]',
+  '[["ab", "ba", "abc", "cab", "bca", "x"]] -> [["ab", "ba"], ["abc", "cab", "bca"], ["x"]]',
+  '[["aa", "a", "aa"]] -> [["aa", "aa"], ["a"]]',
+]
+hints = ["Words in the same group have the same letters once sorted.", "Use the sorted word as a dictionary key.", "Append each word to the list for its key."]
+natural = "Compare every pair of words to decide whether they belong together: O(n²·L log L)."
+idea = "Give every word a canonical key (its letters sorted, or its 26 letter counts). Words with equal keys form a group."
+steps = ["groups = {} (dictionaries keep insertion order).", "For each word: groups.setdefault(''.join(sorted(word)), []).append(word).", "Return the lists."]
+time = "O(n · L log L)"
+space = "O(n · L)"
+mistakes = ["Using a set as the key (loses repeated letters)", "Sorting the words inside a group when the order should be kept"]
+py = '''
+def group_by_letters(words):
+    groups = {}
+    for w in words:
+        groups.setdefault("".join(sorted(w)), []).append(w)
+    return list(groups.values())
+'''
+java = '''
+    public List<List<String>> groupByLetters(String[] words) {
+        Map<String, List<String>> groups = new LinkedHashMap<>();
+        for (String w : words) {
+            char[] c = w.toCharArray();
+            Arrays.sort(c);
+            groups.computeIfAbsent(new String(c), k -> new ArrayList<>()).add(w);
+        }
+        return new ArrayList<>(groups.values());
+    }
+'''
+
+[problem.help]
+brute_time = "O(n² · L log L)"
+limit = "Each word is compared with the first word of every group so far, and each comparison sorts two words. With n words of length L in many groups that is about n² sorted comparisons."
+brute = '''
+def group_by_letters(words):
+    groups = []
+    for w in words:
+        for g in groups:
+            if sorted(g[0]) == sorted(w):
+                g.append(w)
+                break
+        else:
+            groups.append([w])
+    return groups
+'''
+time_why = ["Each of the n words is sorted once: O(L log L) for a word of length L.", "Looking up its key in the dictionary is O(L) on average, to hash L letters.", "n × O(L log L) = O(n · L log L)."]
+space_why = ["The dictionary stores every word once and one key per group: O(n · L)."]
+
+[[problem]]
 id = "longest-streak"
-title = "The longest streak of numbers"
+title = "Longest Consecutive Sequence"
+former = "The longest streak of numbers"
 level = "Medium"
 leetcode = "longest-consecutive-sequence"
 pattern = "Hash set, start only at streak beginnings"
+tags = ["arrays"]
+learn = ["has-dup"]
 story = "The numbers are unsorted. Return the length of the longest run of consecutive integers (like 4, 5, 6, 7) that are all in the list, in O(n) time."
 why = "6, 7, 8, 9 are all present."
 rules = ["0 ≤ len(nums) ≤ 10⁵", "-10⁹ ≤ nums[i] ≤ 10⁹"]

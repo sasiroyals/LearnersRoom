@@ -1,12 +1,18 @@
-# Important 150: Graphs.
+# Important 150: Graphs. Fields are described in content/dsa/README.md.
+# Tests are '...' literal strings: "JSON arguments -> JSON answer". `python tools/i150.py fill` adds a missing answer
+# from the Python solution; `python tools/i150.py check` runs the Python and Java solutions on every test.
+# Problems run from Easy to Medium to Hard.
 topic = "graphs"
 
 [[problem]]
 id = "count-islands"
-title = "Count the islands"
+title = "Number of Islands"
+former = "Count the islands"
 level = "Medium"
 leetcode = "number-of-islands"
 pattern = "Flood fill (DFS or BFS)"
+tags = ["matrix", "dfs", "bfs"]
+learn = ["components", "dfs"]
 lesson = "graph-bfs"
 sim = "graph-bfs"
 story = "The map is a grid of \"1\" (land) and \"0\" (water). An island is land connected up, down, left or right. Count the islands."
@@ -99,10 +105,13 @@ space_why = ["The copy of the grid is rows × cols cells.", "The stack can hold 
 
 [[problem]]
 id = "copy-the-graph"
-title = "Copy a connected graph"
+title = "Clone Graph"
+former = "Copy a connected graph"
 level = "Medium"
 leetcode = "clone-graph"
 pattern = "Graph walk with a copy map"
+tags = ["hash-maps", "bfs"]
+learn = ["graph-bfs", "adj-lists"]
 lesson = "graph-bfs"
 story = "You get one node of a connected, undirected graph. Each node has a value and a list of neighbours. Return a deep copy of the whole graph: new nodes with the same values and the same links, none shared with the original. Tests write the graph as adjacency lists: entry i lists the neighbours of node i + 1, and you get node 1. The order of each node's neighbours in your copy does not matter."
 why = "Node 1 links to 2 and 3, and 2 links to 3: a triangle. The copy is a new triangle of three new nodes."
@@ -189,10 +198,13 @@ space_why = ["The dictionary and the queue hold at most V nodes: O(V), besides t
 [[problem]]
 id = "can-finish-courses"
 size = "n + len(pairs)"
-title = "Can every course be finished?"
+title = "Course Schedule"
+former = "Can every course be finished?"
 level = "Medium"
 leetcode = "course-schedule"
 pattern = "Topological sort (Kahn's algorithm)"
+tags = ["bfs", "queue"]
+learn = ["topo-sort"]
 lesson = "graph-bfs"
 story = "There are n courses numbered 0 to n − 1. A pair [a, b] means b must be taken before a. Can you take every course?"
 why = "Take 0, then 2, then 3, then 1: no course waits on itself."
@@ -270,225 +282,220 @@ time_why = ["Building the lists reads each pair once: O(pairs), plus O(n) to set
 space_why = ["The after lists hold every pair once and wait holds n counts: O(n + pairs)."]
 
 [[problem]]
-id = "ladders-and-slides"
-title = "Fewest dice rolls on a board of ladders and slides"
+id = "spreading-mould"
+title = "Rotting Oranges"
+former = "Spreading mould"
 level = "Medium"
-leetcode = "snakes-and-ladders"
-pattern = "BFS over board squares"
+leetcode = "rotting-oranges"
+pattern = "Multi-source BFS"
+tags = ["bfs", "queue", "matrix"]
+learn = ["graph-bfs"]
 lesson = "graph-bfs"
-story = "An n × n board numbers its squares 1 to n², starting at the bottom-left and running along each row, turning back at the end of each row (left to right on the bottom row, right to left on the next, and so on). A square holds −1, or the number of the square a ladder or slide moves you to. You start on square 1. One move: roll a die (1 to 6) and go forward that many squares, not past n². If you land on a ladder or slide, you must take it, but you never take a second one in the same move. Return the fewest moves to reach n², or −1 if you cannot."
-why = "Square 2 is the middle of the bottom row, and its ladder goes to 8. So roll 1 from square 1, climb to 8, then roll 1 to reach 9, the last square: 2 moves."
-rules = ["2 ≤ n ≤ 20", "board[r][c] is −1 or a square number from 1 to n²", "Squares 1 and n² hold −1"]
-sig = "int fewestRolls(int[][] board)"
+sim = "graph-bfs"
+story = "Cells are 0 (empty), 1 (fresh bread) or 2 (mouldy bread). Every minute, mould spreads from each mouldy cell to fresh neighbours up, down, left and right. Return the minutes until no fresh bread is left, or −1 if some can never be reached."
+why = "The mould reaches the bottom-left corner after 4 minutes."
+rules = ["1 ≤ rows, cols ≤ 10"]
+sig = "int spreadingMould(int[][] grid)"
 tests = [
-  '[[[-1, -1, -1], [-1, -1, -1], [-1, 8, -1]]] -> 2',
-  '[[[-1, -1], [-1, -1]]] -> 1',
-  '[[[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]]] -> 2',
-  '[[[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, 2, 2, 2], [-1, 2, 2, 2]]] -> 4',
-  '[[[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1], [-1, 15, -1, -1]]] -> 2',
-  '[[[1, 1, 1, 1, -1], [1, 1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1], [-1, -1, -1, -1, -1]]] -> -1',
+  '[[[1, 1, 2], [0, 1, 1], [1, 1, 0]]] -> 4',
+  '[[[1, 0, 2], [1, 0, 1], [0, 0, 1]]] -> -1',
+  '[[[2, 0]]] -> 0',
+  '[[[0]]] -> 0',
+  '[[[1]]] -> -1',
+  '[[[2, 1, 1], [1, 1, 1], [1, 1, 2]]] -> 2',
 ]
-hints = ["Each square is a node; each roll is an edge with the same cost. The fewest moves is a shortest path in an unweighted graph.", "Work out the row and column of square s: the row from the bottom is (s − 1) // n, and every other row runs backwards.", "BFS from square 1. For each roll 1 … 6, follow a ladder or slide if there is one, then queue the square if it is new."]
-natural = "Try every sequence of rolls with recursion and keep the shortest that finishes: the number of sequences grows like 6^moves."
-idea = "Breadth-first search over square numbers. Map each number to its row and column to read the board. The first time n² is reached, the number of BFS levels is the answer."
-steps = ["cell(s): q, r = divmod(s − 1, n); row = n − 1 − q; col = r if q is even else n − 1 − r.", "dist = {1: 0}; queue = [1].", "Pop s; for d in 1 … 6: t = s + d; if t > n², stop; if board at t ≠ −1, t = that value; if t is new: dist[t] = dist[s] + 1, queue it. Return dist[n²] or −1."]
-time = "O(n²)"
-space = "O(n²)"
-mistakes = ["Forgetting that every other row runs right to left", "Taking a ladder and then another ladder from where it lands", "Marking the square you rolled to as visited instead of where the ladder or slide sends you"]
+hints = ["All mouldy cells spread at the same time, so start a BFS from all of them at once.", "Each BFS level is one minute.", "Count the fresh cells; when the BFS ends, any fresh cell left means −1."]
+natural = "Simulate minute by minute, scanning the whole grid each time: O((rows × cols)²)."
+idea = "Breadth-first search from every mouldy cell together. The level at which a cell is reached is the minute it goes mouldy."
+steps = ["Queue all 2s; count the 1s.", "Process the queue level by level; each fresh neighbour becomes 2, fresh −= 1, and joins the next level.", "Return the number of levels that infected something, or −1 if fresh > 0."]
+time = "O(rows × cols)"
+space = "O(rows × cols)"
+mistakes = ["Running a separate BFS from each mouldy cell", "Counting the last level, which infects nothing, as a minute"]
 py = '''
 from collections import deque
 
 
-def fewest_rolls(board):
-    n = len(board)
-    goal = n * n
-
-    def cell(s):
-        q, r = divmod(s - 1, n)
-        return n - 1 - q, (r if q % 2 == 0 else n - 1 - r)
-
-    dist = {1: 0}
-    queue = deque([1])
-    while queue:
-        s = queue.popleft()
-        if s == goal:
-            return dist[s]
-        for d in range(1, 7):
-            t = s + d
-            if t > goal:
-                break
-            row, col = cell(t)
-            if board[row][col] != -1:
-                t = board[row][col]
-            if t not in dist:
-                dist[t] = dist[s] + 1
-                queue.append(t)
-    return -1
+def spreading_mould(grid):
+    grid = [row[:] for row in grid]
+    rows, cols = len(grid), len(grid[0])
+    q, fresh = deque(), 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == 2:
+                q.append((r, c))
+            elif grid[r][c] == 1:
+                fresh += 1
+    minutes = 0
+    while q and fresh:
+        for _ in range(len(q)):
+            r, c = q.popleft()
+            for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if 0 <= y < rows and 0 <= x < cols and grid[y][x] == 1:
+                    grid[y][x] = 2
+                    fresh -= 1
+                    q.append((y, x))
+        minutes += 1
+    return -1 if fresh else minutes
 '''
 java = '''
-    public int fewestRolls(int[][] board) {
-        int n = board.length, goal = n * n;
-        int[] dist = new int[goal + 1];
-        Arrays.fill(dist, -1);
-        dist[1] = 0;
-        Deque<Integer> queue = new ArrayDeque<>();
-        queue.add(1);
-        while (!queue.isEmpty()) {
-            int s = queue.poll();
-            if (s == goal) return dist[s];
-            for (int d = 1; d <= 6 && s + d <= goal; d++) {
-                int t = s + d, q = (t - 1) / n, r = (t - 1) % n;
-                int row = n - 1 - q, col = q % 2 == 0 ? r : n - 1 - r;
-                if (board[row][col] != -1) t = board[row][col];
-                if (dist[t] == -1) { dist[t] = dist[s] + 1; queue.add(t); }
+    public int spreadingMould(int[][] grid) {
+        int rows = grid.length, cols = grid[0].length, fresh = 0, minutes = 0;
+        int[][] g = new int[rows][];
+        Deque<int[]> q = new ArrayDeque<>();
+        for (int r = 0; r < rows; r++) {
+            g[r] = grid[r].clone();
+            for (int c = 0; c < cols; c++) {
+                if (g[r][c] == 2) q.add(new int[]{r, c});
+                else if (g[r][c] == 1) fresh++;
             }
         }
-        return -1;
-    }
-'''
-
-[problem.help]
-brute_time = "O(6^moves)"
-limit = "Trying every sequence of rolls, even with a cap on the number of moves, grows six times bigger for each extra move. On the last test the goal cannot be reached, so the search tries ever longer sequences and is stopped. BFS reaches each square once, in order of how many moves it needs."
-brute = '''
-def fewest_rolls(board):
-    n = len(board)
-    goal = n * n
-
-    def cell(s):
-        q, r = divmod(s - 1, n)
-        return n - 1 - q, (r if q % 2 == 0 else n - 1 - r)
-
-    def can(s, moves):
-        if s == goal:
-            return True
-        if moves == 0:
-            return False
-        for d in range(1, 7):
-            t = s + d
-            if t > goal:
-                break
-            row, col = cell(t)
-            if board[row][col] != -1:
-                t = board[row][col]
-            if can(t, moves - 1):
-                return True
-        return False
-
-    for moves in range(goal):
-        if can(1, moves):
-            return moves
-    return -1
-'''
-slow = [5]
-time_why = ["Each of the n² squares is queued at most once.", "Each square tries 6 rolls, each a constant amount of work.", "So O(6 · n²) = O(n²)."]
-space_why = ["dist and the queue hold at most n² squares: O(n²)."]
-
-[[problem]]
-id = "gene-edits"
-title = "Fewest single-letter gene edits"
-level = "Medium"
-leetcode = "minimum-genetic-mutation"
-pattern = "BFS over strings"
-lesson = "graph-bfs"
-story = "A gene is a string of 8 letters, each A, C, G or T. One edit changes one letter. Every gene you pass through, after the start, must be in the bank of allowed genes. Return the fewest edits that turn start into goal, or −1 if it cannot be done."
-why = "CCCCAAAA → CCCCAAAT → CCCCAATT: two edits, and both genes are in the bank."
-rules = ["start, goal and every bank gene have 8 letters from A, C, G, T", "0 ≤ bank size ≤ 10", "start need not be in the bank"]
-sig = "int fewestGeneEdits(String start, String goal, String[] bank)"
-tests = [
-  '["CCCCAAAA", "CCCCAATT", ["CCCCAAAT", "CCCCAATT", "GCCCAAAA"]] -> 2',
-  '["ACGTACGT", "ACGTACGT", []] -> 0',
-  '["AAAAAAAA", "TTTTTTTT", ["TTTTTTTT"]] -> -1',
-  '["GGGGGGGG", "GGGGGGGA", ["GGGGGGGA"]] -> 1',
-  '["AAAACCCC", "CCCCCCCC", ["CAAACCCC", "CCAACCCC", "CCCACCCC", "CCCCCCCC", "AAAACCCG"]] -> 4',
-  '["ACACACAC", "TCTCACAC", ["TCACACAC", "ACTCACAC", "GCTCACAC"]] -> -1',
-]
-hints = ["Each gene is a node; two genes are linked when they differ in exactly one letter.", "The fewest edits is a shortest path, and every edge costs the same: use BFS.", "From a gene, try all 8 positions × 3 other letters, and keep only results that are in the bank and not seen yet."]
-natural = "Try every path through the bank with depth-first search and keep the shortest: it can explore the same genes many times over."
-idea = "Breadth-first search from start. Neighbours are the bank genes one letter away; the BFS level when goal is first popped is the answer."
-steps = ["allowed = set(bank); if goal not in allowed and goal != start return −1.", "queue = [(start, 0)]; seen = {start}.", "Pop (g, d); if g == goal return d; for each position and each other letter: h = g with that letter; if h in allowed and not seen: mark and queue (h, d + 1). Return −1."]
-time = "O(B · L · 4)"
-space = "O(B)"
-mistakes = ["Allowing an edit to a gene that is not in the bank", "Forgetting the start == goal case (0 edits)"]
-py = '''
-from collections import deque
-
-
-def fewest_gene_edits(start, goal, bank):
-    allowed = set(bank)
-    queue = deque([(start, 0)])
-    seen = {start}
-    while queue:
-        gene, d = queue.popleft()
-        if gene == goal:
-            return d
-        for i in range(len(gene)):
-            for ch in "ACGT":
-                nxt = gene[:i] + ch + gene[i + 1:]
-                if nxt in allowed and nxt not in seen:
-                    seen.add(nxt)
-                    queue.append((nxt, d + 1))
-    return -1
-'''
-java = '''
-    public int fewestGeneEdits(String start, String goal, String[] bank) {
-        Set<String> allowed = new HashSet<>(Arrays.asList(bank)), seen = new HashSet<>();
-        Deque<String> queue = new ArrayDeque<>();
-        queue.add(start);
-        seen.add(start);
-        for (int d = 0; !queue.isEmpty(); d++) {
-            for (int k = queue.size(); k > 0; k--) {
-                String gene = queue.poll();
-                if (gene.equals(goal)) return d;
-                char[] g = gene.toCharArray();
-                for (int i = 0; i < g.length; i++) {
-                    char old = g[i];
-                    for (char ch : "ACGT".toCharArray()) {
-                        g[i] = ch;
-                        String nxt = new String(g);
-                        if (allowed.contains(nxt) && seen.add(nxt)) queue.add(nxt);
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!q.isEmpty() && fresh > 0) {
+            for (int k = q.size(); k > 0; k--) {
+                int[] p = q.poll();
+                for (int[] d : dirs) {
+                    int y = p[0] + d[0], x = p[1] + d[1];
+                    if (y >= 0 && y < rows && x >= 0 && x < cols && g[y][x] == 1) {
+                        g[y][x] = 2;
+                        fresh--;
+                        q.add(new int[]{y, x});
                     }
-                    g[i] = old;
                 }
             }
+            minutes++;
         }
-        return -1;
+        return fresh > 0 ? -1 : minutes;
     }
 '''
 
 [problem.help]
-brute_time = "O(B!) in the worst case"
-limit = "A depth-first search over every path through the bank can visit the same genes again along different paths, and the number of paths grows with the factorial of the bank size. BFS meets each gene once, and the first time it meets goal is the fewest edits."
+brute_time = "O((rows × cols)²)"
+limit = "Each simulated minute rescans the whole grid to find the fruit next to mould. If the mould spreads along a long path, that is one full scan per minute for up to rows × cols minutes."
 brute = '''
-def fewest_gene_edits(start, goal, bank):
-    best = -1
-
-    def one_apart(a, b):
-        return sum(x != y for x, y in zip(a, b)) == 1
-
-    def search(gene, used, d):
-        nonlocal best
-        if gene == goal:
-            if best == -1 or d < best:
-                best = d
-            return
-        for g in bank:
-            if g not in used and one_apart(gene, g):
-                search(g, used | {g}, d + 1)
-
-    search(start, set(), 0)
-    return best
+def spreading_mould(grid):
+    grid = [row[:] for row in grid]
+    rows, cols = len(grid), len(grid[0])
+    minutes = 0
+    while True:
+        spread = []
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] != 1:
+                    continue
+                for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= y < rows and 0 <= x < cols and grid[y][x] == 2:
+                        spread.append((r, c))
+                        break
+        if not spread:
+            break
+        for r, c in spread:
+            grid[r][c] = 2
+        minutes += 1
+    for row in grid:
+        if 1 in row:
+            return -1
+    return minutes
 '''
-time_why = ["Each bank gene is queued at most once: B genes.", "For each, 8 positions × 4 letters are tried, each building an 8-letter string and checking a set.", "So O(B · L · 4) with L = 8."]
-space_why = ["The bank set, seen and the queue hold at most B + 1 genes: O(B)."]
+time_why = ["The first scan reads every cell once.", "Each fruit turns mouldy once, so it enters and leaves the queue once and checks 4 neighbours.", "O(rows × cols) in total."]
+space_why = ["The grid copy and the queue can each hold every cell: O(rows × cols)."]
+
+[[problem]]
+id = "signal-delay"
+title = "Network Delay Time"
+former = "How long for the signal to reach everyone?"
+level = "Medium"
+leetcode = "network-delay-time"
+pattern = "Dijkstra's shortest paths"
+tags = ["heaps"]
+learn = ["dijkstra"]
+lesson = "graph-bfs"
+story = "n machines are numbered 1 to n. A link [u, v, t] sends a signal from u to v in t milliseconds (one way). A signal starts at machine k. Return how long until every machine has it, or −1 if some never will."
+why = "From 1, machine 3 gets it at 1 ms, machine 2 at 2 ms (through 3), and 4 at 4 ms."
+rules = ["1 ≤ n ≤ 100", "1 ≤ t ≤ 100"]
+sig = "int signalDelay(int[][] links, int n, int k)"
+tests = [
+  '[[[1, 2, 3], [1, 3, 1], [3, 2, 1], [2, 4, 2]], 4, 1] -> 4',
+  '[[[2, 3, 5]], 3, 3] -> -1',
+  '[[[1, 2, 6]], 2, 1] -> 6',
+  '[[], 1, 1] -> 0',
+  '[[[1, 2, 4], [1, 3, 1], [3, 2, 1]], 3, 1] -> 2',
+]
+hints = ["The answer is the longest of the shortest times from k to each machine.", "Link times differ, so plain BFS is not enough.", "Dijkstra: repeatedly settle the unsettled machine with the smallest known time, using a min-heap."]
+natural = "Explore every path from k: exponential. Bellman–Ford relaxes all links n − 1 times: O(n · links)."
+idea = "Dijkstra's algorithm settles machines in order of arrival time. Each settled time is final because all link times are positive."
+steps = ["Build adjacency lists. heap = [(0, k)], best = {}.", "Pop (t, u); skip if already settled; settle best[u] = t; push (t + w, v) for each link.", "If fewer than n settled, return −1; else the largest time."]
+time = "O(links · log links)"
+space = "O(n + links)"
+mistakes = ["Plain BFS by number of links", "Updating a machine's time after it is settled"]
+py = '''
+import heapq
+
+
+def signal_delay(links, n, k):
+    adj = {}
+    for u, v, t in links:
+        adj.setdefault(u, []).append((v, t))
+    best = {}
+    heap = [(0, k)]
+    while heap:
+        t, u = heapq.heappop(heap)
+        if u in best:
+            continue
+        best[u] = t
+        for v, w in adj.get(u, []):
+            if v not in best:
+                heapq.heappush(heap, (t + w, v))
+    return max(best.values()) if len(best) == n else -1
+'''
+java = '''
+    public int signalDelay(int[][] links, int n, int k) {
+        Map<Integer, List<int[]>> adj = new HashMap<>();
+        for (int[] l : links) adj.computeIfAbsent(l[0], x -> new ArrayList<>()).add(new int[]{l[1], l[2]});
+        Map<Integer, Integer> best = new HashMap<>();
+        PriorityQueue<int[]> heap = new PriorityQueue<>((a, b) -> Integer.compare(a[0], b[0]));
+        heap.add(new int[]{0, k});
+        while (!heap.isEmpty()) {
+            int[] p = heap.poll();
+            if (best.containsKey(p[1])) continue;
+            best.put(p[1], p[0]);
+            for (int[] e : adj.getOrDefault(p[1], List.of()))
+                if (!best.containsKey(e[0])) heap.add(new int[]{p[0] + e[1], e[0]});
+        }
+        if (best.size() < n) return -1;
+        int worst = 0;
+        for (int t : best.values()) worst = Math.max(worst, t);
+        return worst;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n · links)"
+limit = "Bellman–Ford relaxes every link n − 1 times. It handles any weights, but it repeats all the links even when most times are already final: 100 × 6,000 relaxations at the rules' limits."
+brute = '''
+def signal_delay(links, n, k):
+    inf = float("inf")
+    best = [inf] * (n + 1)
+    best[k] = 0
+    for _ in range(n - 1):
+        for u, v, t in links:
+            if best[u] + t < best[v]:
+                best[v] = best[u] + t
+    worst = max(best[1:])
+    return -1 if worst == inf else worst
+'''
+time_why = ["Each link can push one entry onto the heap: at most links entries.", "Each push and pop costs O(log links).", "So O(links · log links)."]
+space_why = ["The adjacency lists hold every link, best holds n times, and the heap up to links entries: O(n + links)."]
 
 [[problem]]
 id = "course-order"
 size = "n + len(pairs)"
-title = "An order for the courses"
+title = "Course Schedule II"
+former = "An order for the courses"
 level = "Medium"
 leetcode = "course-schedule-ii"
 pattern = "Topological sort with a min-heap"
+tags = ["heaps", "bfs"]
+learn = ["topo-sort"]
 lesson = "graph-bfs"
 story = "As before, [a, b] means b comes before a. Return an order to take all n courses. When several courses are available, always take the smallest number first, so the answer is unique. Return an empty list if it is impossible."
 why = "0 first; then 1 and 3 are both available, so 1, then 3; then 4; then 2."
@@ -568,11 +575,206 @@ time_why = ["Building the lists reads each pair once.", "Each course is pushed a
 space_why = ["The after lists, the counts and the heap: O(n + pairs)."]
 
 [[problem]]
+id = "friend-groups"
+size = "n + len(pairs)"
+title = "Number of Connected Components in an Undirected Graph"
+former = "How many friend groups?"
+level = "Medium"
+leetcode = "number-of-connected-components-in-an-undirected-graph"
+pattern = "Union–find"
+tags = ["dfs"]
+learn = ["union-find", "components"]
+story = "n people are numbered 0 to n − 1. Each pair [a, b] means a and b are friends. Friends of friends are in the same group. How many groups are there?"
+why = "0-3-4 form one group, 1-5 another, and 2 is alone."
+rules = ["1 ≤ n ≤ 2000", "0 ≤ pairs ≤ 5000"]
+sig = "int friendGroups(int n, int[][] pairs)"
+tests = [
+  '[6, [[0, 3], [3, 4], [1, 5]]] -> 3',
+  '[4, [[0, 1], [1, 2], [2, 3]]] -> 1',
+  '[3, []] -> 3',
+  '[1, []] -> 1',
+  '[4, [[0, 1], [2, 3], [1, 0]]] -> 2',
+  '[6, [[0, 5], [4, 5], [1, 2]]] -> 3',
+]
+hints = ["Start with everyone in their own group: n groups.", "Each friendship that joins two different groups reduces the count by 1.", "Union–find tracks which group each person is in, with near-constant-time merges."]
+natural = "BFS or DFS from each unvisited person also works in O(n + pairs) and is fine; union–find is the tool when pairs arrive one by one."
+idea = "Union–find: find(x) follows parent links to the group's root (with path compression). Joining two different roots merges two groups."
+steps = ["parent = [0..n − 1], groups = n.", "For each pair: ra, rb = find(a), find(b); if ra != rb: parent[ra] = rb; groups −= 1.", "Return groups."]
+time = "O((n + pairs) · α(n)), nearly linear"
+space = "O(n)"
+mistakes = ["Linking a to b directly instead of their roots", "Decrementing the count for pairs already in the same group"]
+py = '''
+def friend_groups(n, pairs):
+    parent = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    groups = n
+    for a, b in pairs:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+            groups -= 1
+    return groups
+'''
+java = '''
+    private int[] parent;
+
+    private int find(int x) {
+        while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+        return x;
+    }
+
+    public int friendGroups(int n, int[][] pairs) {
+        parent = new int[n];
+        for (int i = 0; i < n; i++) parent[i] = i;
+        int groups = n;
+        for (int[] p : pairs) {
+            int ra = find(p[0]), rb = find(p[1]);
+            if (ra != rb) { parent[ra] = rb; groups--; }
+        }
+        return groups;
+    }
+'''
+
+[problem.help]
+brute_time = "O(n + pairs)"
+limit = "A walk from each unvisited person is just as fast here. Union–find earns its place when pairs arrive one at a time and the number of groups is needed after each one, without rebuilding the graph."
+brute = '''
+def friend_groups(n, pairs):
+    adj = [[] for _ in range(n)]
+    for a, b in pairs:
+        adj[a].append(b)
+        adj[b].append(a)
+    seen = [False] * n
+    groups = 0
+    for start in range(n):
+        if seen[start]:
+            continue
+        groups += 1
+        seen[start] = True
+        stack = [start]
+        while stack:
+            x = stack.pop()
+            for y in adj[x]:
+                if not seen[y]:
+                    seen[y] = True
+                    stack.append(y)
+    return groups
+'''
+time_why = ["Each pair does two finds and maybe one union.", "With path halving each find is nearly O(1): O(α(n)), the inverse Ackermann function, which stays below 5 for any real n.", "So O((n + pairs) · α(n)), nearly linear."]
+space_why = ["One parent number per person: O(n)."]
+
+[[problem]]
+id = "capture-regions"
+title = "Surrounded Regions"
+former = "Capture the surrounded regions"
+level = "Medium"
+leetcode = "surrounded-regions"
+pattern = "Flood fill from the border"
+tags = ["matrix", "dfs"]
+learn = ["dfs", "components"]
+lesson = "graph-bfs"
+story = "The board holds \"X\" and \"O\". A region of \"O\"s (connected up, down, left, right) is captured if none of its cells is on the border: turn all its cells into \"X\". Change the board in place."
+why = "The Os in the middle are surrounded and get captured; the Os touching the bottom edge stay."
+rules = ["1 ≤ rows, cols ≤ 200"]
+sig = "void captureRegions(char[][] board)"
+tests = [
+  '[[["X","X","X","X","X"],["X","O","X","O","X"],["X","O","O","X","X"],["X","X","X","O","X"],["X","X","X","O","X"]]] -> [["X", "X", "X", "X", "X"], ["X", "X", "X", "X", "X"], ["X", "X", "X", "X", "X"], ["X", "X", "X", "O", "X"], ["X", "X", "X", "O", "X"]]',
+  '[[["O"]]] -> [["O"]]',
+  '[[["O","O"],["O","O"]]] -> [["O", "O"], ["O", "O"]]',
+  '[[["X","X","X"],["X","O","X"],["X","X","X"]]] -> [["X", "X", "X"], ["X", "X", "X"], ["X", "X", "X"]]',
+  '[[["X","O","X"],["X","O","X"],["X","X","X"]]] -> [["X", "O", "X"], ["X", "O", "X"], ["X", "X", "X"]]',
+]
+hints = ["It is easier to find the regions that are NOT captured.", "Any O connected to a border O is safe.", "Flood fill from every border O, marking safe cells; then capture every O that is not marked."]
+natural = "For each region, flood fill it and check whether it touches the border: works, but needs care to avoid re-filling."
+idea = "Mark everything reachable from the border as safe; whatever O is left must be surrounded."
+steps = ["Flood fill from each border O, changing it to a marker \"S\".", "Then every remaining O becomes X, and every S becomes O again."]
+time = "O(rows × cols)"
+space = "O(rows × cols) for the fill stack"
+mistakes = ["Capturing regions that touch the border diagonally only through corners (they count as surrounded)", "Forgetting to restore the safe marker"]
+py = '''
+def capture_regions(board):
+    rows, cols = len(board), len(board[0])
+    stack = [(r, c) for r in range(rows) for c in range(cols)
+             if (r in (0, rows - 1) or c in (0, cols - 1)) and board[r][c] == "O"]
+    for r, c in stack:
+        board[r][c] = "S"
+    while stack:
+        r, c = stack.pop()
+        for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= y < rows and 0 <= x < cols and board[y][x] == "O":
+                board[y][x] = "S"
+                stack.append((y, x))
+    for r in range(rows):
+        for c in range(cols):
+            board[r][c] = "O" if board[r][c] == "S" else "X"
+'''
+java = '''
+    public void captureRegions(char[][] board) {
+        int rows = board.length, cols = board[0].length;
+        Deque<int[]> stack = new ArrayDeque<>();
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+                if ((r == 0 || r == rows - 1 || c == 0 || c == cols - 1) && board[r][c] == 'O') {
+                    board[r][c] = 'S';
+                    stack.push(new int[]{r, c});
+                }
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!stack.isEmpty()) {
+            int[] p = stack.pop();
+            for (int[] d : dirs) {
+                int y = p[0] + d[0], x = p[1] + d[1];
+                if (y >= 0 && y < rows && x >= 0 && x < cols && board[y][x] == 'O') {
+                    board[y][x] = 'S';
+                    stack.push(new int[]{y, x});
+                }
+            }
+        }
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++) board[r][c] = board[r][c] == 'S' ? 'O' : 'X';
+    }
+'''
+
+[problem.help]
+brute_time = "O((rows × cols)²) without care"
+limit = "Filling each region separately and asking whether it touches the border works, but a region that touches the border is filled from each of its cells unless every visited cell is remembered. Starting from the border finds the safe cells in one fill."
+brute = '''
+def capture_regions(board):
+    rows, cols = len(board), len(board[0])
+    for r in range(rows):
+        for c in range(cols):
+            if board[r][c] != "O":
+                continue
+            seen, stack, edge = {(r, c)}, [(r, c)], False
+            while stack:
+                y, x = stack.pop()
+                if y in (0, rows - 1) or x in (0, cols - 1):
+                    edge = True
+                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= ny < rows and 0 <= nx < cols and board[ny][nx] == "O" and (ny, nx) not in seen:
+                        seen.add((ny, nx))
+                        stack.append((ny, nx))
+            if not edge:
+                for y, x in seen:
+                    board[y][x] = "X"
+'''
+time_why = ["Collecting the border cells reads the grid once.", "Each safe cell is marked once and checks 4 neighbours.", "The final pass reads every cell once. O(rows × cols)."]
+space_why = ["The fill stack can hold most of the board when one region covers it: O(rows × cols)."]
+
+[[problem]]
 id = "word-steps"
-title = "One letter at a time"
+title = "Word Ladder"
+former = "One letter at a time"
 level = "Hard"
 leetcode = "word-ladder"
 pattern = "BFS over words"
+tags = ["bfs", "queue", "strings"]
+learn = ["graph-bfs"]
 lesson = "graph-bfs"
 story = "Change the start word into the end word one letter at a time. Every word you pass through (after the start) must be in the word list. Count the words on the shortest such chain, start and end included; return 0 if no chain exists."
 why = "lead → load → goad → gold: 4 words."
@@ -679,200 +881,3 @@ def word_steps(start, end, words):
 '''
 time_why = ["Each word leaves the queue at most once, because it is removed from left when first reached.", "For each word, L positions × 26 letters are tried, and each new word costs O(L) to build and hash.", "n × L × 26 tries: O(n · L · 26), treating each try as O(1) besides the L to build it."]
 space_why = ["The set of words left and the queue hold up to n words of length L: O(n · L)."]
-
-[[problem]]
-id = "exchange-rates"
-title = "Exchange rates"
-level = "Medium"
-leetcode = "evaluate-division"
-pattern = "Weighted graph search"
-story = "Each equation [a, b] with value v means a / b = v. For each query [c, d], return c / d, or −1.0 if it cannot be worked out (including when a name never appeared)."
-why = "p / q = 4 and q / r = 2.5, so p / r = 10."
-rules = ["1 ≤ equations ≤ 20", "Values are positive", "Answers are checked to within 10⁻⁵"]
-sig = "double[] exchangeRates(List<List<String>> equations, double[] values, List<List<String>> queries)"
-cmp = "float"
-tests = [
-  '[[["p", "q"], ["q", "r"]], [4.0, 2.5], [["p", "r"], ["r", "q"], ["p", "z"], ["q", "q"], ["z", "z"]]] -> [10.0, 0.4, -1.0, 1.0, -1.0]',
-  '[[["m", "n"], ["n", "o"], ["xy", "yz"]], [2.0, 0.5, 3.0], [["m", "o"], ["o", "n"], ["xy", "yz"], ["yz", "xy"]]] -> [1.0, 2.0, 3.0, 0.3333333333333333]',
-  '[[["x", "y"]], [4.0], [["y", "x"], ["x", "z"]]] -> [0.25, -1.0]',
-  '[[["usd", "eur"], ["eur", "gbp"], ["gbp", "inr"]], [0.9, 0.85, 105.0], [["usd", "inr"], ["inr", "usd"]]] -> [80.325, 0.0124494242141301]',
-  '[[["m", "km"]], [0.001], [["km", "m"], ["m", "m"], ["cm", "cm"]]] -> [1000.0, 1.0, -1.0]',
-]
-hints = ["Names are nodes; a / b = v is an edge a → b with weight v and b → a with weight 1 / v.", "c / d is the product of the weights along any path from c to d.", "Search (DFS or BFS) from c, multiplying as you go."]
-natural = "Repeatedly derive new equations from pairs of known ones until nothing changes: slow and messy."
-idea = "Model the equations as a weighted graph; each query is a path search that multiplies edge weights."
-steps = ["Build adj with both directions.", "For each query: if either name is unknown, −1. Else BFS from c carrying the product; return it on reaching d, or −1.", "Collect the answers."]
-time = "O(queries · (names + equations))"
-space = "O(names + equations)"
-mistakes = ["Forgetting the reverse edge 1 / v", "Answering 1.0 for x / x when x never appeared"]
-py = '''
-from collections import deque
-
-
-def exchange_rates(equations, values, queries):
-    adj = {}
-    for (a, b), v in zip(equations, values):
-        adj.setdefault(a, []).append((b, v))
-        adj.setdefault(b, []).append((a, 1 / v))
-    out = []
-    for c, d in queries:
-        if c not in adj or d not in adj:
-            out.append(-1.0)
-            continue
-        seen, q, ans = {c}, deque([(c, 1.0)]), -1.0
-        while q:
-            x, prod = q.popleft()
-            if x == d:
-                ans = prod
-                break
-            for y, w in adj[x]:
-                if y not in seen:
-                    seen.add(y)
-                    q.append((y, prod * w))
-        out.append(ans)
-    return out
-'''
-java = '''
-    public double[] exchangeRates(List<List<String>> equations, double[] values, List<List<String>> queries) {
-        Map<String, List<Object[]>> adj = new HashMap<>();
-        for (int i = 0; i < equations.size(); i++) {
-            String a = equations.get(i).get(0), b = equations.get(i).get(1);
-            adj.computeIfAbsent(a, x -> new ArrayList<>()).add(new Object[]{b, values[i]});
-            adj.computeIfAbsent(b, x -> new ArrayList<>()).add(new Object[]{a, 1 / values[i]});
-        }
-        double[] out = new double[queries.size()];
-        for (int i = 0; i < queries.size(); i++) {
-            String c = queries.get(i).get(0), d = queries.get(i).get(1);
-            out[i] = -1.0;
-            if (!adj.containsKey(c) || !adj.containsKey(d)) continue;
-            Set<String> seen = new HashSet<>(List.of(c));
-            Deque<Object[]> q = new ArrayDeque<>();
-            q.add(new Object[]{c, 1.0});
-            while (!q.isEmpty()) {
-                Object[] p = q.poll();
-                if (p[0].equals(d)) { out[i] = (double) p[1]; break; }
-                for (Object[] e : adj.get((String) p[0]))
-                    if (seen.add((String) e[0])) q.add(new Object[]{e[0], (double) p[1] * (double) e[1]});
-            }
-        }
-        return out;
-    }
-'''
-
-[problem.help]
-brute_time = "O(names³) or worse"
-limit = "It keeps deriving new rates from pairs of known ones until nothing new appears. Each round compares every pair of known rates, and the table can grow to names² entries."
-brute = '''
-def exchange_rates(equations, values, queries):
-    rate = {}
-    for (a, b), v in zip(equations, values):
-        rate[(a, b)] = v
-        rate[(b, a)] = 1 / v
-        rate[(a, a)] = rate[(b, b)] = 1.0
-    changed = True
-    while changed:
-        changed = False
-        known = list(rate.items())
-        for (a, b), x in known:
-            for (c, d), y in known:
-                if b == c and (a, d) not in rate:
-                    rate[(a, d)] = x * y
-                    changed = True
-    return [rate.get((c, d), -1.0) for c, d in queries]
-'''
-time_why = ["Building the graph reads each equation once.", "Each query runs one breadth-first search, which visits each name and each equation at most once.", "So O(queries · (names + equations))."]
-space_why = ["The graph stores two links per equation, and one search holds up to every name: O(names + equations)."]
-
-[[problem]]
-id = "capture-regions"
-title = "Capture the surrounded regions"
-level = "Medium"
-leetcode = "surrounded-regions"
-pattern = "Flood fill from the border"
-lesson = "graph-bfs"
-story = "The board holds \"X\" and \"O\". A region of \"O\"s (connected up, down, left, right) is captured if none of its cells is on the border: turn all its cells into \"X\". Change the board in place."
-why = "The Os in the middle are surrounded and get captured; the Os touching the bottom edge stay."
-rules = ["1 ≤ rows, cols ≤ 200"]
-sig = "void captureRegions(char[][] board)"
-tests = [
-  '[[["X","X","X","X","X"],["X","O","X","O","X"],["X","O","O","X","X"],["X","X","X","O","X"],["X","X","X","O","X"]]] -> [["X", "X", "X", "X", "X"], ["X", "X", "X", "X", "X"], ["X", "X", "X", "X", "X"], ["X", "X", "X", "O", "X"], ["X", "X", "X", "O", "X"]]',
-  '[[["O"]]] -> [["O"]]',
-  '[[["O","O"],["O","O"]]] -> [["O", "O"], ["O", "O"]]',
-  '[[["X","X","X"],["X","O","X"],["X","X","X"]]] -> [["X", "X", "X"], ["X", "X", "X"], ["X", "X", "X"]]',
-  '[[["X","O","X"],["X","O","X"],["X","X","X"]]] -> [["X", "O", "X"], ["X", "O", "X"], ["X", "X", "X"]]',
-]
-hints = ["It is easier to find the regions that are NOT captured.", "Any O connected to a border O is safe.", "Flood fill from every border O, marking safe cells; then capture every O that is not marked."]
-natural = "For each region, flood fill it and check whether it touches the border: works, but needs care to avoid re-filling."
-idea = "Mark everything reachable from the border as safe; whatever O is left must be surrounded."
-steps = ["Flood fill from each border O, changing it to a marker \"S\".", "Then every remaining O becomes X, and every S becomes O again."]
-time = "O(rows × cols)"
-space = "O(rows × cols) for the fill stack"
-mistakes = ["Capturing regions that touch the border diagonally only through corners (they count as surrounded)", "Forgetting to restore the safe marker"]
-py = '''
-def capture_regions(board):
-    rows, cols = len(board), len(board[0])
-    stack = [(r, c) for r in range(rows) for c in range(cols)
-             if (r in (0, rows - 1) or c in (0, cols - 1)) and board[r][c] == "O"]
-    for r, c in stack:
-        board[r][c] = "S"
-    while stack:
-        r, c = stack.pop()
-        for y, x in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-            if 0 <= y < rows and 0 <= x < cols and board[y][x] == "O":
-                board[y][x] = "S"
-                stack.append((y, x))
-    for r in range(rows):
-        for c in range(cols):
-            board[r][c] = "O" if board[r][c] == "S" else "X"
-'''
-java = '''
-    public void captureRegions(char[][] board) {
-        int rows = board.length, cols = board[0].length;
-        Deque<int[]> stack = new ArrayDeque<>();
-        for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++)
-                if ((r == 0 || r == rows - 1 || c == 0 || c == cols - 1) && board[r][c] == 'O') {
-                    board[r][c] = 'S';
-                    stack.push(new int[]{r, c});
-                }
-        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        while (!stack.isEmpty()) {
-            int[] p = stack.pop();
-            for (int[] d : dirs) {
-                int y = p[0] + d[0], x = p[1] + d[1];
-                if (y >= 0 && y < rows && x >= 0 && x < cols && board[y][x] == 'O') {
-                    board[y][x] = 'S';
-                    stack.push(new int[]{y, x});
-                }
-            }
-        }
-        for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++) board[r][c] = board[r][c] == 'S' ? 'O' : 'X';
-    }
-'''
-
-[problem.help]
-brute_time = "O((rows × cols)²) without care"
-limit = "Filling each region separately and asking whether it touches the border works, but a region that touches the border is filled from each of its cells unless every visited cell is remembered. Starting from the border finds the safe cells in one fill."
-brute = '''
-def capture_regions(board):
-    rows, cols = len(board), len(board[0])
-    for r in range(rows):
-        for c in range(cols):
-            if board[r][c] != "O":
-                continue
-            seen, stack, edge = {(r, c)}, [(r, c)], False
-            while stack:
-                y, x = stack.pop()
-                if y in (0, rows - 1) or x in (0, cols - 1):
-                    edge = True
-                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                    if 0 <= ny < rows and 0 <= nx < cols and board[ny][nx] == "O" and (ny, nx) not in seen:
-                        seen.add((ny, nx))
-                        stack.append((ny, nx))
-            if not edge:
-                for y, x in seen:
-                    board[y][x] = "X"
-'''
-time_why = ["Collecting the border cells reads the grid once.", "Each safe cell is marked once and checks 4 neighbours.", "The final pass reads every cell once. O(rows × cols)."]
-space_why = ["The fill stack can hold most of the board when one region covers it: O(rows × cols)."]

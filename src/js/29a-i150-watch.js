@@ -1,4 +1,5 @@
-/* 29a-i150-watch.js: "Watch it run", the live simulation on every Important 150 problem page.
+/* 29a-i150-watch.js: the live simulation on every Important 150 problem page: Visualize My Code (the learner's own
+   code) and the Watch it run step of Understand Optimal (our solution).
 
    Nothing here is hand-animated. The Python judge (Pyodide in the worker from 29-i150.js) runs the code with
    sys.settrace (harness.py, trace) and records each line of solution.py that runs: the line, the call stack and the
@@ -12,7 +13,7 @@ const IW_STEPS_MS = 10000;      // time limit for recording one run
 const IW_MEASURE_MS = 20000;    // time limit for counting the work on every test
 const IW_IDX = /^(i|j|k|l|r|lo|hi|low|high|left|right|mid|start|end|slow|fast|read|write|idx|index|pos|head|tail|p|q|p1|p2|i1|i2|a|b|x|y|col|row|top|bottom|first|last|cur|w|best_i)$/;
 const IW_RC = [['r', 'c'], ['row', 'col'], ['i', 'j'], ['nr', 'nc'], ['x', 'y'], ['y', 'x']];
-const iw = { tok:0, mode: ['watch', 'help'].includes(store.get('lr.i150.centre')) ? store.get('lr.i150.centre') : 'code', src:null, test:0, custom:null, run:null, cost:null, busy:false, P:null, form:false, ask:false };
+const iw = { tok:0, src:null, lg:'py', test:0, custom:null, run:null, P:null, form:false, pid:null };
 
 /* ---------- values ---------- */
 const IW_NODE = {ln:1, tn:1, rn:1, xn:1, gn:1, qn:1};
@@ -105,7 +106,7 @@ function iwBranch(lines, from, to){
 }
 function iwSay(R, i, lines){
   const S = R.steps, s = S[i], pv = S[i - 1];
-  const args = v => Object.keys(v).filter(k=> k!=='self').map(k=> `${k}=${iwShort(v[k], s.h, 22)}`).join(', ');
+  const args = v => Object.keys(v).filter(k=> k!=='self' && k!=='this').map(k=> `${k}=${iwShort(v[k], s.h, 22)}`).join(', ');
   if(s.e==='call'){
     const back = s.st.length > 1 ? ` <code>${esc(s.st[s.st.length - 2])}</code> waits for it; the stack is ${s.st.length} calls deep.` : '';
     return `Call <code>${esc(s.fn)}(${esc(args(s.v))})</code>.${back}`;
@@ -314,80 +315,79 @@ function iwDraw(s, pv){
 }
 
 /* ---------- the panel ---------- */
-function iwCanSeeSolution(p){ const st = ivP(p.id); return !ivTest() && (st.solved || st.saw || (st.stuck || 0) >= ivLadder(p).length); }
+function iwCanSeeSolution(p){ return ivCanSee(p); }
 function iwArgs(p){
   if(iw.custom) return iw.custom;
   const [a, w] = ivSplit(p.tests[Math.min(iw.test, p.tests.length - 1)]);
   return {args:a, expect:w};
 }
-function iwPanel(p, host){
-  if(iw.src==null) iw.src = iwCanSeeSolution(p) ? 'ref' : 'mine';
-  if(iw.src==='ref' && !iwCanSeeSolution(p) && !ivTest()) iw.src = 'mine';
-  const inTest = !!ivTest();
+/* src 'mine': the learner's own code (Visualize My Code); 'ref': our solution (Understand Optimal). One or the other,
+   never swapped behind the learner's back. */
+function iwPanel(p, host, src){
+  if(iw.pid!==p.id){ iw.pid = p.id; iw.test = 0; iw.custom = null; iw.run = null; iw.form = false; }
+  if(iw.src!==src){ iw.src = src; iw.run = null; }
+  iw.lg = src==='mine' && iv.lang==='java' && ivJavaReady() ? 'java' : 'py';   /* the learner's Java runs on our Java runner */
   const fields = p.kind==='design' ? [['calls', 'Calls'], ['args', 'Arguments']] : p.params.map(n=> [n, n]);
   const cur = iwArgs(p), vals = p.kind==='design' ? [cur.args[0], cur.args[1]] : cur.args;
+  const R = iv.res[p.id], failed = src==='mine' && R && !R.own && R.lg===iw.lg ? new Set(R.results.filter(x=> !x.ok).map(x=> x.i)) : new Set();
   host.innerHTML = `<div class="iw">
     <div class="iw-bar">
-      <div class="seg iw-src" role="radiogroup" aria-label="Whose code to watch"><button type="button" role="radio" data-src="mine" aria-checked="${iw.src==='mine'}">Your code</button><button type="button" role="radio" data-src="ref" aria-checked="${iw.src==='ref'}" ${inTest ? 'disabled title="Locked during the test"' : ''}>The solution</button></div>
-      <div class="iw-tests" role="radiogroup" aria-label="Input">${p.tests.map((t, i)=> `<button type="button" role="radio" data-t="${i}" aria-checked="${!iw.custom && iw.test===i}">Test ${i + 1}</button>`).join('')}<button type="button" role="radio" data-t="own" aria-checked="${!!iw.custom}" aria-expanded="${iw.form}">${DS_ICON.edit}Your input</button></div>
+      <div class="iw-tests" role="radiogroup" aria-label="Input">${p.tests.map((t, i)=> `<button type="button" role="radio" data-t="${i}" aria-checked="${!iw.custom && iw.test===i}"${failed.has(i) ? ' class="no" title="Your code failed this test"' : ''}>${failed.has(i) ? '<span aria-hidden="true">✗ </span>' : ''}Test ${i + 1}${failed.has(i) ? '<span class="sr-only"> (failed)</span>' : ''}</button>`).join('')}<button type="button" role="radio" data-t="own" aria-checked="${!!iw.custom}" aria-expanded="${iw.form}">${DS_ICON.edit}Your input</button></div>
     </div>
-    <div class="iw-ask" ${iw.ask ? '' : 'hidden'}><p>Watching the solution shows the answer. Your progress will note that you saw it.</p><button type="button" class="btn-ink sm" id="iw-yes">Watch the solution</button><button type="button" class="btn sm" id="iw-no">Keep watching my code</button></div>
-    <form class="iw-form" ${iw.form ? '' : 'hidden'}><p class="ds-note">Each value is written as JSON, like <code>[2, 7, 11]</code>, <code>"text"</code> or <code>[[1, 0], [0, 1]]</code>.</p>${fields.map(([k, t], i)=> `<label class="al-f"><span>${esc(t)}</span><input name="${esc(k)}" value="${esc(JSON.stringify(vals[i]))}" autocomplete="off" spellcheck="false"></label>`).join('')}
+    <form class="iw-form" ${iw.form ? '' : 'hidden'}><p class="ds-note">Each value is written as JSON, like <code>[2, 7, 11]</code>, <code>"text"</code> or <code>[[1, 0], [0, 1]]</code>. Keep it small: every step is drawn.</p>${fields.map(([k, t], i)=> `<label class="al-f"><span>${esc(t)}</span><input name="${esc(k)}" value="${esc(JSON.stringify(vals[i]))}" autocomplete="off" spellcheck="false"></label>`).join('')}
       <div class="al-fbtn"><button type="submit" class="btn-ink sm">Watch with this input</button></div><p class="al-err" role="alert" hidden></p></form>
     <div id="iw-player"></div>
-    <section class="ds-card iw-cost" id="iw-cost" aria-label="How the work grows"></section>
+    ${src==='mine' && iw.lg==='py' ? `<details class="ds-card iw-cost" id="iw-costd"><summary><span class="ds-kick">Count my code's work on every test</span></summary><div id="iw-cost"></div></details>` : ''}
   </div>`;
-  host.querySelectorAll('[data-src]').forEach(b=> b.onclick = ()=>{
-    if(b.dataset.src==='ref' && !iwCanSeeSolution(p)){ iw.ask = true; host.querySelector('.iw-ask').hidden = false; host.querySelector('#iw-yes').focus(); return; }
-    iw.src = b.dataset.src; iw.ask = false; iwPanel(p, host); });
-  const yes = host.querySelector('#iw-yes'); if(yes) yes.onclick = ()=>{ ivSave(p.id, s=>{ s.saw = 1; }); iw.src = 'ref'; iw.ask = false; iwPanel(p, host); };
-  const no = host.querySelector('#iw-no'); if(no) no.onclick = ()=>{ iw.ask = false; host.querySelector('.iw-ask').hidden = true; };
   host.querySelectorAll('[data-t]').forEach(b=> b.onclick = ()=>{
-    if(b.dataset.t==='own'){ iw.form = !iw.form; iwPanel(p, host); if(iw.form) host.querySelector('.iw-form input').focus(); return; }
-    iw.test = +b.dataset.t; iw.custom = null; iw.form = false; iwPanel(p, host); });
+    if(b.dataset.t==='own'){ iw.form = !iw.form; iwPanel(p, host, src); if(iw.form) host.querySelector('.iw-form input').focus(); return; }
+    iw.test = +b.dataset.t; iw.custom = null; iw.form = false; iwPanel(p, host, src); });
   const f = host.querySelector('.iw-form');
-  f.onsubmit = e=>{ e.preventDefault();
-    const err = f.querySelector('.al-err'), got = [];
-    for(const inp of f.querySelectorAll('input')){ try{ got.push(JSON.parse(inp.value)); }catch(x){ err.textContent = `${inp.name} is not valid JSON. Check the brackets, commas and quotes.`; err.hidden = false; inp.focus(); return; } }
-    if(p.kind==='design' && !(Array.isArray(got[0]) && Array.isArray(got[1]) && got[0].length===got[1].length && got[1].every(Array.isArray))){ err.textContent = 'Calls is a list of method names and Arguments a list with one list of arguments per call, the same length.'; err.hidden = false; return; }
-    if(p.kind==='design' && got[0][0]!==p.cls){ err.textContent = `The first call must create the object: "${p.cls}".`; err.hidden = false; return; }
-    const args = p.kind==='design' ? [got[0], got[1]] : got;
-    if(JSON.stringify(args).length > 4000){ err.textContent = 'That input is too big to watch step by step. Keep it under about 4,000 characters.'; err.hidden = false; return; }
-    iw.custom = {args, expect:null}; iw.form = false; iwPanel(p, host); };
+  f.onsubmit = async e=>{ e.preventDefault();
+    const got = ivReadForm(p, f); if(!got) return;
+    const err = f.querySelector('.al-err');
+    if(JSON.stringify(got).length > 4000){ err.textContent = 'That input is too big to watch step by step. Keep it under about 4,000 characters; Solve can run bigger inputs.'; err.hidden = false; return; }
+    /* the expected answer comes from our solution, so the end of the run can say whether the code got it right */
+    let expect = null;
+    try{ const r = await ivJudge(p, p.py, [{args:got}]), r0 = r.results && r.results[0]; if(r0 && !r0.err) expect = JSON.parse(r0.got); else if(r0 && r0.err){ err.textContent = 'This input breaks the problem\'s rules (our solution stops with ' + r0.err.replace(/ \(line \d+\)$/, '') + '). Check the rules in the problem panel.'; err.hidden = false; return; } }catch(x){}
+    iw.custom = {args:got, expect}; iw.form = false; iwPanel(p, host, src); };
+  const cd = host.querySelector('#iw-costd'); if(cd) cd.ontoggle = ()=>{ if(cd.open && !cd.dataset.done){ cd.dataset.done = 1; iwCost(p, host.querySelector('#iw-cost'), ivMine(p, 'py'), iw.run, 'mine'); } };
   iwRecord(p, host);
 }
 async function iwRecord(p, host){
-  const ph = host.querySelector('#iw-player'), code = iw.src==='ref' ? p.py : ($('#ix-code') && iv.lang==='py' ? $('#ix-code').value : ivCode(p, 'py'));
-  const {args, expect} = iwArgs(p), key = JSON.stringify([iw.src, code, args]), tok = ++iw.tok;
+  const ph = host.querySelector('#iw-player'), lg = iw.src==='ref' ? 'py' : iw.lg, code = iw.src==='ref' ? p.py : ivMine(p, lg);
+  const {args, expect} = iwArgs(p), key = JSON.stringify([iw.src, lg, code, args]), tok = ++iw.tok;
   if(iw.P){ iw.P.kill(); iw.P = null; }
-  if(iw.run && iw.run.key===key){ iwPlay(p, ph, iw.run, code); iwCost(p, host.querySelector('#iw-cost'), code, iw.run); return; }
-  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${ivJ.w ? 'Running the code line by line…' : 'Starting Python in your browser. The first time downloads about 12 MB, then it stays ready.'}</p>`;
+  if(iw.run && iw.run.key===key){ iwPlay(p, ph, iw.run, code); return; }
+  ph.innerHTML = `<p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>${lg==='java' ? 'Compiling your Java and running it line by line on our Java runner…' : ivJ.w ? 'Running the code line by line…' : 'Starting Python in your browser. The first time downloads about 12 MB, then it stays ready.'} <button type="button" class="link-btn inline" id="iw-stop">Stop</button></p>`;
+  const sb = ph.querySelector('#iw-stop'); if(sb) sb.onclick = ()=> ivStop();
   let R;
-  try{ R = await ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS); }
+  try{ R = lg==='java' ? await ivJavaTrace(p, code, args, expect) : await ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS); }
   catch(e){ ph.innerHTML = `<p class="iw-wait bad">${esc(e.message)}</p>`; return; }
   if(!host.isConnected || tok!==iw.tok) return;
-  R.key = key; R.args = args; R.expect = expect; R.src = iw.src;
+  if(R.cancelled){ ph.innerHTML = `<p class="iw-wait">Stopped. <button type="button" class="link-btn inline" id="iw-again">Run it again</button></p>`; ph.querySelector('#iw-again').onclick = ()=> iwRecord(p, host); return; }
+  if(R.fail){ ph.innerHTML = `<p class="iw-wait bad">${esc(R.fail)} <button type="button" class="link-btn inline" id="iw-again">Try again</button></p>`; ph.querySelector('#iw-again').onclick = ()=> iwRecord(p, host); return; }
+  R.key = key; R.args = args; R.expect = expect; R.src = iw.src; R.lang = lg;
   iw.run = R; iwPlay(p, ph, R, code);
-  iwCost(p, host.querySelector('#iw-cost'), code, R);
 }
 /* o.compact: stage above code, for two players side by side; o.own: the caller keeps the player (not the page's) */
 function iwPlay(p, ph, R, code, o={}){
   if(R.limit){ ph.innerHTML = `<p class="iw-wait bad">The code ran for more than ${IW_STEPS_MS/1000} seconds, so it was stopped. Is there a loop that never ends?</p>`; return; }
-  if(R.load){ ph.innerHTML = `<p class="iw-wait bad">The code did not load: ${esc(R.load)}</p>`; return; }
-  const lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
+  if(R.load){ ph.innerHTML = `<p class="iw-wait bad">${R.lang==='java' ? 'The code did not compile' : 'The code did not load'}: ${esc(R.load)}</p>`; return; }
+  const lg = R.lang==='java' ? 'java' : 'py', lines = code.replace(/\n$/, '').split('\n'), S = R.steps;
   if(!S.length){ ph.innerHTML = `<p class="iw-wait bad">${R.err ? esc(R.err) : 'No line of the code ran.'}</p>`; return; }
-  const empty = R.src==='mine' && !R.err && (code.trim()===p.start_py.trim() || S.filter(s=> s.e==='line').length <= 1);
+  const empty = R.src==='mine' && !R.err && (code.trim()===(lg==='java' ? p.start_java : p.start_py).trim() || S.filter(s=> s.e==='line').length <= 1);
   const P = { i:0, play:false, timer:0, alive:true, host:ph };
-  ph.innerHTML = `${empty ? `<p class="ds-note iw-hint">Your function does no work yet, so there is little to watch. Write some code in the Code tab${iwCanSeeSolution(p) ? ', or watch the solution' : ''}.</p>` : ''}<div class="ds-ws${o.compact ? ' compact iw-two' : ''}">
+  ph.innerHTML = `${empty ? `<p class="ds-note iw-hint">Your function does no work yet, so there is little to watch. Write some code in the Code tab${iwCanSeeSolution(p) ? ', or watch the solution' : ''}.</p>` : ''}<div class="ds-ws${o.compact ? ' compact iw-two' : dsCodeHidden() ? ' noside' : ''}">
     <section class="ds-stage" aria-label="Your code running, line by line">
-      <div class="ds-stage-top"><span class="ds-inp">${esc(p.kind==='design' ? R.args[0].join(', ') : p.params.map((n, i)=> `${n} = ${JSON.stringify(R.args[i])}`).join('   ·   ')).slice(0, 160)}</span><span class="spacer"></span><span class="ds-chip" title="Lines of code run so far, counted as the code runs"><span>Lines run</span><b class="tnum" data-c="lines">0</b></span></div>
+      <div class="ds-stage-top"><span class="ds-inp">${esc(p.kind==='design' ? R.args[0].join(', ') : p.params.map((n, i)=> `${n} = ${JSON.stringify(R.args[i])}`).join('   ·   ')).slice(0, 160)}</span><span class="spacer"></span><span class="ds-chip" title="Lines of code run so far, counted as the code runs"><span>Lines run</span><b class="tnum" data-c="lines">0</b></span>${o.compact ? '' : `<button type="button" class="ds-tb" data-a="side" aria-pressed="${!dsCodeHidden()}" title="Show or hide the code and variables panel">${DS_ICON.code}<span>Code panel</span></button><button type="button" class="ds-tb" data-a="full" aria-label="Full screen" title="Full screen">${DS_ICON.full}</button>`}</div>
       <div class="al-canvas ds-canvas iw-canvas"></div>
       <div class="ds-say"><div aria-live="polite" class="ds-said"><p class="ds-what"></p><p class="ds-ev iw-stack" aria-label="Call stack"></p></div></div>
       <div class="ds-ctl"></div>
       <div class="iw-end" hidden></div>
     </section>
     <aside class="ds-side">
-      <section class="al-panel ds-codep" aria-label="Code"><div class="al-ph"><span>${o.name || (R.src==='ref' ? 'The solution' : 'Your code')} · Python</span><span class="iw-hits-k">runs per line</span></div><pre class="al-code ds-code">${lines.map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, 'py') || ' '}</span><span class="iw-hit tnum"></span></div>`).join('')}</pre></section>
+      <section class="al-panel ds-codep" aria-label="Code"><div class="al-ph"><span>${o.name || (R.src==='ref' ? 'Our solution' : 'Your code')} · ${lg==='java' ? 'Java' : 'Python'}</span><span class="iw-hits-k">runs per line</span></div><pre class="al-code ds-code">${lines.map((t, j)=> `<div class="ln" data-ln="${j + 1}"><span class="n">${j + 1}</span><span>${dsHl(t, lg) || ' '}</span><span class="iw-hit tnum"></span></div>`).join('')}</pre></section>
       <section class="al-panel" aria-label="State"><div class="al-ph"><span>Variables</span><span class="iw-fn"></span></div><dl class="al-vars ds-vars"></dl>
         <div class="al-ph ds-cph"><span>Counted as it runs</span></div><dl class="ds-ctr"><div><dt>Lines run</dt><dd class="tnum" data-c="lines">0</dd></div><div><dt>Function calls</dt><dd class="tnum" data-c="calls">0</dd></div><div><dt>Call stack depth</dt><dd class="tnum" data-c="depth">0</dd></div></dl></section>
     </aside></div>`;
@@ -419,7 +419,8 @@ function iwPlay(p, ph, R, code, o={}){
       if(d.closest('.ds-chip') && before!==d.textContent && !dsReduce()) d.animate([{transform:'translateY(-6px)', color:'var(--ref)'}, {transform:'none'}], {duration:360, easing:DS_EASE}); });
     P.sync();
     const end = q('.iw-end'); end.hidden = !last;
-    if(last) end.innerHTML = iwEnd(p, R);
+    if(last && !end.dataset.on){ end.dataset.on = 1; end.innerHTML = iwEnd(p, R, lines); end.querySelectorAll('[data-go]').forEach(b=> b.onclick = ()=> P.go(+b.dataset.go)); const ab = end.querySelector('[data-ask]'); if(ab) ab.onclick = ()=> ivAskAbout(p, {code, lg, own: !!iw.custom, args:R.args}, {args: JSON.stringify(R.args), expect: JSON.stringify(R.expect), got: R.err ? '' : JSON.stringify(R.result), err: R.err || ''}, ab.dataset.ask); const cb = end.querySelector('[data-cmp]'); if(cb) cb.onclick = ()=> ivCompare(p); }
+    if(!last) end.dataset.on = '';
   };
   P.act = a=>{
     if(a==='first'){ P.stop(); P.go(0); }
@@ -428,6 +429,8 @@ function iwPlay(p, ph, R, code, o={}){
     else if(a==='next'){ P.stop(); P.go(P.i >= S.length - 1 ? 0 : P.i + 1); }
     else if(a==='last'){ P.stop(); P.go(S.length - 1); }
     else if(a==='play'){ if(P.play) return P.stop(); P.start(); }
+    else if(a==='side'){ const hide = !dsCodeHidden(); store.set('lr.dsa.code', hide ? 'hide' : 'show'); q('.ds-ws').classList.toggle('noside', hide); q('[data-a="side"]').setAttribute('aria-pressed', !hide); }
+    else if(a==='full'){ const el = q('.ds-ws'); if(document.fullscreenElement) document.exitFullscreen(); else if(el.requestFullscreen) el.requestFullscreen().catch(e=> console.warn('Full screen was refused:', e && e.message)); }
   };
   P.start = ()=>{
     if(P.i >= S.length - 1) P.go(0);
@@ -436,20 +439,54 @@ function iwPlay(p, ph, R, code, o={}){
     P.timer = setTimeout(tick, 850);
   };
   P.bar = lrSteps(q('.ds-ctl'), { restart:()=> P.act('first'), back:()=> P.act('back'), next:()=> P.act('fwd'), play:()=> P.act('play'), jump:k=>{ P.stop(); P.go(k - 1); } });
+  ph.querySelectorAll('.ds-stage-top [data-a]').forEach(b=> b.onclick = ()=> P.act(b.dataset.a));
   if(!o.own) iw.P = ds.player = P;
   P.go(0); P.sync();
   if(!dsReduce() && !empty && !o.still) P.start();
   return P;
 }
-function iwEnd(p, R){
-  const res = R.err ? `<span class="bad">Error.</span> ${esc(R.err)}` : `Result <code>${esc(ivJson(R.result))}</code>`;
-  const chk = R.err || R.expect==null ? (R.expect==null && !R.err ? ' <span class="ds-note">Your own input has no expected answer to check against.</span>' : '') : R.ok ? ` <span class="good">matches the expected answer.</span>` : ` <span class="bad">The expected answer is <code>${esc(ivJson(R.expect))}</code>.</span>`;
+function iwEnd(p, R, lines){
+  const mine = R.src==='mine', res = R.err ? `<span class="bad">Error.</span> ${esc(R.err)}` : `${mine ? 'Your code returned' : 'Result'} <code>${esc(ivJson(R.result))}</code>`;
+  const chk = R.err || R.expect==null ? (R.expect==null && !R.err ? ' <span class="ds-note">This input has no expected answer to check against.</span>' : '') : R.ok ? ` <span class="good">That is the expected answer.</span>` : ` <span class="bad">The expected answer is <code>${esc(ivJson(R.expect))}</code>.</span>`;
   const tr = R.truncated ? `<p class="ds-note">The first ${R.steps.length.toLocaleString('en-US')} steps are shown. The code went on to the end: ${R.counts.lines.toLocaleString('en-US')} lines and ${R.counts.calls.toLocaleString('en-US')} calls in all. A smaller input shows every step.</p>` : '';
-  return `<p>${res}${chk}</p>${R.print ? `<pre class="iw-print">${esc(R.print)}</pre>` : ''}${tr}`;
+  const why = mine && !R.ok && R.expect!=null ? iwWhy(p, R, lines) : null;
+  const ask = mine && !R.ok && R.expect!=null ? ivAskName() : '';
+  return `<p>${res}${chk}</p>${R.print ? `<pre class="iw-print">${esc(R.print)}</pre>` : ''}${tr}${why ? `<div class="iw-why">${why.html}</div>` : ''}
+    ${ask || (mine && R.ok) ? `<div class="ds-links">${ask ? `<button type="button" class="btn sm" data-ask="${esc(why && why.step || '')}">${esc(ask)}</button>` : ''}${mine && R.ok && !ivTest() && R.lang!=='java' ? '<button type="button" class="btn sm" data-cmp>Compare with the optimal solution</button>' : ''}</div>` : ''}`;
+}
+/* where a wrong answer came from, read off the recorded steps: the line that returned it and the line that last
+   changed the returned variable. Only what the trace shows; nothing is guessed. */
+function iwWhy(p, R, lines){
+  const S = R.steps, out = [];
+  let step = '';
+  if(R.err){
+    const at = S.length - 1;
+    out.push(`<p>The error happened on line ${R.line || S[at].l}, <code>${esc((lines[(R.line || S[at].l) - 1] || '').trim())}</code>. The last step shows the variables at that moment. <button type="button" class="link-btn inline" data-go="${at}">Go to that step</button></p>`);
+    return {html: out.join(''), step: `step ${at + 1}: line ${R.line || S[at].l}`};
+  }
+  if(R.truncated || p.kind==='design') return null;
+  if(Array.isArray(R.expect) && Array.isArray(R.result)){
+    const n = Math.min(R.expect.length, R.result.length); let i = 0;
+    while(i < n && JSON.stringify(R.expect[i])===JSON.stringify(R.result[i])) i++;
+    if(i < n) out.push(`<p>The first wrong item is at index ${i}: <code>${esc(ivJson(R.result[i]))}</code> where <code>${esc(ivJson(R.expect[i]))}</code> was expected.</p>`);
+    else if(R.expect.length!==R.result.length) out.push(`<p>The answer has ${R.result.length} item${R.result.length===1 ? '' : 's'}; ${R.expect.length} were expected.</p>`);
+  }
+  let ri = -1; for(let k = S.length - 1; k >= 0; k--) if(S[k].e==='return' && S[k].st.length===1){ ri = k; break; }
+  if(ri < 0) return out.length ? {html: out.join(''), step} : null;
+  const src = (lines[S[ri].l - 1] || '').trim(), m = src.match(/^return\s+([A-Za-z_]\w*)\s*$/);
+  if(!m){ out.push(`<p>The answer was returned on line ${S[ri].l}, <code>${esc(src)}</code>. <button type="button" class="link-btn inline" data-go="${ri}">Go to that step</button></p>`); step = `step ${ri + 1}: return on line ${S[ri].l}`; return {html: out.join(''), step}; }
+  const name = m[1], fn = S[ri].fn;
+  let j = -1; for(let k = ri; k > 0; k--){ const a = S[k], b = S[k - 1]; if(a.st.length!==1 || a.fn!==fn || b.st.length!==1) continue; if(JSON.stringify(a.v[name])!==JSON.stringify(b.v[name])){ j = k; break; } }
+  if(j > 0){ const L = S[j - 1].l;
+    const loop = S.slice(0, j).filter(x=> x.e==='line' && x.l===L).length;
+    out.push(`<p>Your function returned <code>${esc(name)}</code>. It was last changed by line ${L}, <code>${esc((lines[L - 1] || '').trim())}</code>${loop > 1 ? ` (the ${loop}${['th', 'st', 'nd', 'rd'][(loop % 100 > 10 && loop % 100 < 14) || loop % 10 > 3 ? 0 : loop % 10]} time that line ran)` : ''}, which set it to <code>${esc(iwShort(S[j].v[name], S[j].h, 60))}</code>. Was that the right moment to change it? <button type="button" class="link-btn inline" data-go="${j}">Go to that step</button></p>`);
+    step = `step ${j + 1}: line ${L} set ${name} = ${iwShort(S[j].v[name], S[j].h, 40)}`;
+  } else out.push(`<p>Your function returned <code>${esc(name)}</code>, which never changed after it was first set. <button type="button" class="link-btn inline" data-go="${ri}">Go to the return</button></p>`);
+  return {html: out.join(''), step};
 }
 
 /* ---------- how the work grows: every test, counted ---------- */
-async function iwCost(p, el, code, R){
+async function iwCost(p, el, code, R, src){
   if(!el) return;
   el.innerHTML = `<span class="ds-kick">How the work grows</span><p class="iw-wait"><span class="ix-spin" aria-hidden="true"></span>Counting the lines run on all ${p.tests.length} tests…</p>`;
   let M;
@@ -460,13 +497,13 @@ async function iwCost(p, el, code, R){
   const rows = M.rows.map((r, i)=> Object.assign({i}, r)), byN = [...rows].sort((a, b)=> a.n - b.n || a.lines - b.lines);
   const busy = R && R.perLine ? Object.entries(R.perLine).sort((a, b)=> b[1] - a[1])[0] : null;
   const lines = code.split('\n');
-  const showSpace = iw.src==='ref' || iwCanSeeSolution(p);
+  const showSpace = src==='ref';
   el.innerHTML = `<span class="ds-kick">How the work grows</span>
     ${showSpace ? `<p class="ds-space"><b>Time</b> <code>${esc(p.time)}</code> · <b>Space</b> <code>${esc(p.space)}</code> <span class="ds-note">for the solution</span></p>` : ''}
     ${busy && R.n ? `<p>On this input (n = ${R.n.toLocaleString('en-US')}), the busiest line was line ${busy[0]}, <code>${esc((lines[busy[0] - 1] || '').trim())}</code>, which ran <b>${busy[1].toLocaleString('en-US')}</b> time${busy[1]==1 ? '' : 's'}: ${iwRatio(busy[1], R.n, p)}.${R.counts.depth > 1 ? ` The call stack went ${R.counts.depth} calls deep, and each waiting call keeps its own variables, which is extra memory.` : ''}</p>` : ''}
     ${iwChart(byN)}
     <table class="iw-tab"><thead><tr><th>Test</th><th>n${p.spec.size ? ' = ' + esc(p.spec.size.replace(/\*/g, '×')) : ''}</th><th>Lines run</th><th>Calls</th><th>Deepest stack</th><th>Lines ÷ n</th></tr></thead><tbody>${byN.map(r=> `<tr><td>${r.i + 1}${r.err ? ` <span class="bad">${esc(r.err)}</span>` : r.ok===false ? ' <span class="bad">wrong</span>' : ''}</td><td class="tnum">${r.n.toLocaleString('en-US')}</td><td class="tnum">${r.lines.toLocaleString('en-US')}</td><td class="tnum">${r.calls.toLocaleString('en-US')}</td><td class="tnum">${r.depth}</td><td class="tnum">${r.n ? (r.lines/r.n).toFixed(1) : '–'}</td></tr>`).join('')}</tbody></table>
-    <p class="ds-note">n is the size of the input: ${p.spec.size ? `here <code>${esc(p.spec.size.replace(/\*/g, '×'))}</code>, the quantity the time bound is written in` : p.kind==='design' ? 'the number of calls' : 'the length of the longest list or string, the number of nodes, or the number when there is no list'}. Every number here was counted while ${iw.src==='ref' ? 'the solution' : 'your code'} ran these tests in your browser. If lines ÷ n stays about the same as n grows, the work grows like n; if it grows in step with n, the work grows like n².</p>`;
+    <p class="ds-note">n is the size of the input: ${p.spec.size ? `here <code>${esc(p.spec.size.replace(/\*/g, '×'))}</code>, the quantity the time bound is written in` : p.kind==='design' ? 'the number of calls' : 'the length of the longest list or string, the number of nodes, or the number when there is no list'}. Every number here was counted while ${src==='ref' ? 'our solution' : 'your code'} ran these tests in your browser. If lines ÷ n stays about the same as n grows, the work grows like n; if it grows in step with n, the work grows like n².</p>`;
 }
 /* what the count of the busiest line means, said only when the numbers show it */
 function iwRatio(k, n, p){
@@ -488,26 +525,4 @@ function iwChart(rows){
     <polyline class="ln" points="${pts.map(r=> `${X(r.n).toFixed(1)},${Y(r.lines).toFixed(1)}`).join(' ')}"/>${pts.map(r=> `<circle cx="${X(r.n).toFixed(1)}" cy="${Y(r.lines).toFixed(1)}" r="4"><title>Test ${r.i + 1}: n = ${r.n}, ${r.lines} lines</title></circle>`).join('')}</svg>`;
 }
 
-/* ---------- the centre switch: Code | Watch it run ---------- */
-function iwModes(p){
-  return `<div class="iw-modes" role="tablist" aria-label="Centre"><button type="button" role="tab" data-m="code" aria-selected="${iw.mode==='code'}">${DS_ICON.code}Code</button><button type="button" role="tab" data-m="watch" aria-selected="${iw.mode==='watch'}">${DS_ICON.play}Watch it run</button><button type="button" role="tab" data-m="help" aria-selected="${iw.mode==='help'}">${DS_ICON.learn}Help me understand</button></div>`;
-}
-function iwMount(p){
-  const box = $('#ds-main'); if(!box) return;
-  if(iw.pid!==p.id){ iw.pid = p.id; iw.src = null; iw.test = 0; iw.custom = null; iw.run = null; iw.form = false; iw.ask = false; }
-  const set = m=>{
-    iw.mode = m; store.set('lr.i150.centre', m);
-    box.querySelectorAll('[data-m]').forEach(b=> b.setAttribute('aria-selected', b.dataset.m===m));
-    box.querySelector('.ix-ed').hidden = box.querySelector('#ix-res').hidden = m!=='code';
-    const w = box.querySelector('#iw-host'), h = box.querySelector('#ih-host'); w.hidden = m!=='watch'; h.hidden = m!=='help';
-    if(iw.P){ iw.P.kill(); iw.P = null; }
-    ihKill(); ih.tok++;
-    if(m==='watch') iwPanel(p, w);
-    if(m==='help') ihPanel(p, h);
-  };
-  box.querySelectorAll('[data-m]').forEach(b=> b.onclick = ()=> set(b.dataset.m));
-  set(iw.mode);
-}
-/* "Watch this test" from a result row */
-function iwWatchTest(p, i){ iw.test = i; iw.custom = null; iw.src = 'mine'; iw.run = null; const b = $('#ds-main [data-m="watch"]'); if(b) b.click(); }
 window.LR_I150.watch = { trace:(p, code, args, expect)=> ivAsk({type:'trace', code, spec: JSON.stringify(p.spec), args: JSON.stringify(args), expect: JSON.stringify(expect===undefined ? null : expect)}, IW_STEPS_MS), draw: iwDraw, say: iwSay, state: iw };

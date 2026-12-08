@@ -570,13 +570,13 @@ PAGES.dsa = {
   render: renderDsa,
   stop: dsStop,
   home(){ dsStop(); ds.id = null; ds.tab = 'learn'; renderDsa(); routeSync(); },
-  route: ()=> ds.tab==='learn' ? (ds.id ? '/learn/' + ds.id + (ds.ch!=='story' ? '/' + ds.ch : '') : '') : ds.tab==='150' ? '/150' + (typeof iv!=='undefined' && iv.id ? '/' + iv.id : '') : '/play' + (typeof dsp!=='undefined' && dsp.route ? dsp.route() : ''),
+  route: ()=> ds.tab==='learn' ? (ds.id ? '/learn/' + ds.id + (ds.ch!=='story' ? '/' + ds.ch : '') : '') : ds.tab==='150' ? '/150' + (typeof iv!=='undefined' && iv.id ? '/' + iv.id + (IV_ROUTE[iv.mode] ? '/' + IV_ROUTE[iv.mode] : '') : '') : '/play' + (typeof dsp!=='undefined' && dsp.route ? dsp.route() : ''),
   open(rest){
     const p = (rest || '').split('/');
     if(p[0]==='learn' && DS_LES[p[1]]){ const ch = dsCh(p[2]);
       if(ds.tab==='learn' && ds.id===p[1] && $('#ds-guide')){ if(ds.ch!==ch){ ds.ch = ch; dsGuide(DS_LES[p[1]]); } }
       else { ds.tab = 'learn'; ds.id = p[1]; ds.ch = ch; ds.sim = null; renderDsa(); } }
-    else if(p[0]==='150'){ ds.tab = '150'; if(typeof iv!=='undefined') iv.id = p[1] && typeof I150_BY!=='undefined' && I150_BY[p[1]] ? p[1] : null; renderDsa(); }
+    else if(p[0]==='150'){ ds.tab = '150'; if(typeof iv!=='undefined'){ const id = p[1] && typeof I150_BY!=='undefined' && I150_BY[p[1]] ? p[1] : null, m = Object.keys(IV_ROUTE).find(k=> IV_ROUTE[k]===(p[2] || '')) || 'problem'; if(id && iv.id===id && iv.mode===m && $('#dsa .ix-page')) return; iv.mode = m; iv.id = id; } renderDsa(); }
     else if(p[0]==='play'){ ds.tab = 'play'; if(typeof dspOpen==='function') dspOpen(p.slice(1)); renderDsa(); }
     else { ds.tab = 'learn'; ds.id = null; renderDsa(); }
   },

@@ -34,6 +34,38 @@ def test_topics_match_the_planned_distribution():
         assert counts == planned
 
 
+def test_problems_are_grouped_by_idea_from_easy_to_hard():
+    """One file per main idea, in teaching order; inside a group Easy comes before Medium before Hard."""
+    order = [t for t, _, _ in i150.TOPICS]
+    files = [f for f in i150.files()]
+    assert [tomllib.loads(f.read_text())["topic"] for f in files] == order, "files must follow TOPICS order"
+    rank = {"Easy": 0, "Medium": 1, "Hard": 2}
+    for f in files:
+        levels = [rank[p["level"]] for p in tomllib.loads(f.read_text())["problem"]]
+        assert levels == sorted(levels), f"{f.name}: problems must run from Easy to Medium to Hard"
+
+
+def test_tags_and_prerequisite_lessons():
+    known = {t for t, _, _ in i150.TOPICS} | {t for t, _ in i150.TAG_EXTRA}
+    for p in PROBLEMS:
+        tags = p.get("tags")
+        assert isinstance(tags, list), f"{p['id']}: tags (secondary ideas) must be a list"
+        assert len(set(tags)) == len(tags), f"{p['id']}: repeated tag"
+        for t in tags:
+            assert t in known, f"{p['id']}: unknown tag {t}"
+            assert t != p["topic"], f"{p['id']}: the main idea is not repeated as a tag"
+        learn = p.get("learn")
+        assert learn, f"{p['id']}: link at least one lesson to learn first (learn = [...])"
+        for les in learn:
+            assert les in LESSONS, f"{p['id']}: no lesson {les}"
+
+
+def test_free_problems_are_the_four_easy_ones_we_promised():
+    free = [p["id"] for p in PROBLEMS if p.get("free")]
+    assert sorted(free) == sorted(i150.FREE) and len(free) == 4
+    assert all(p["level"] == "Easy" for p in PROBLEMS if p.get("free"))
+
+
 def test_every_problem_is_complete():
     ids = set()
     for p in PROBLEMS:
@@ -196,6 +228,17 @@ def test_every_problem_has_a_real_brute_force_walkthrough(p):
         assert "stopped" in p["help"]["limit"], f"{p['id']}: help.limit should say the brute force is stopped on test {i + 1}"
 
 
+QUAD_PY = """def build(grid):
+    def make(top, left, size):
+        vals = {grid[i][j] for i in range(top, top + size) for j in range(left, left + size)}
+        if len(vals) == 1:
+            return QuadNode(vals.pop(), True)
+        h = size // 2
+        return QuadNode(0, False, make(top, left, h), make(top, left + h, h), make(top + h, left, h), make(top + h, left + h, h))
+    return make(0, 0, len(grid))
+"""
+
+
 def test_newer_node_kinds_round_trip_and_trace():
     """Lists with random links, trees with next links, graphs and quad trees: built from JSON, read back, and drawn."""
     h = i150.harness
@@ -210,7 +253,7 @@ def test_newer_node_kinds_round_trip_and_trace():
     p = by["copy-the-graph"]
     res = h.run("def copy_graph(node):\n    return node\n", i150.spec(p), p["tests"][:1])
     assert "reuses nodes" in res["results"][0]["err"]
-    kinds = {"copy-with-random": "r", "link-each-level": "x", "copy-the-graph": "g", "quad-tree-grid": "q"}
+    kinds = {"copy-with-random": "r", "link-each-level": "x", "copy-the-graph": "g"}
     for pid, k in kinds.items():
         p = by[pid]
         args, want = h.split_test(p["tests"][0])
@@ -220,10 +263,13 @@ def test_newer_node_kinds_round_trip_and_trace():
         assert seen and all(n["k"] == k for n in seen), pid
         refs = [v for s in r["steps"] for v in s["v"].values() if isinstance(v, dict) and v.get("_") in ("rn", "xn", "gn", "qn")]
         assert refs, f"{pid}: no variable points at a node"
-    # every quad tree node in a trace has four child slots
-    p = by["quad-tree-grid"]
-    r = h.trace(p["py"], i150.spec(p), *h.split_test(p["tests"][0]))
+    # quad trees: no problem in the set returns one today, but the judge still reads and draws them
+    p = {"id": "quad", "sig": "QuadNode build(int[][] grid)", "py": QUAD_PY}
+    args, want = [[[1, 1], [0, 1]]], [1, 1, 0, 1]
+    r = h.trace(p["py"], i150.spec(p), args, want)
+    assert r["ok"], r.get("err")
     assert all(len(n["c"]) == 4 for s in r["steps"] for n in (s.get("h") or {}).values())
+    assert h.run(p["py"], i150.spec(p), ["[[[0, 0], [0, 0]]] -> 0"])["results"][0]["ok"]
 
 
 def test_pick_accepts_any_listed_answer():
