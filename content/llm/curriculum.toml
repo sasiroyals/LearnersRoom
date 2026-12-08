@@ -32,3 +32,9 @@ id = "rag"
 title = "Retrieval-augmented generation"
 blurb = "Find the right passages, then answer only from them: chunking, embeddings, vector and keyword search, reranking and evaluation"
 lessons = ["rag-why", "knowledge-base", "chunking", "text-embeddings", "vector-search", "vector-index", "keyword-search", "hybrid-search", "metadata-filtering", "reranking", "query-rewriting", "context-assembly", "grounded-answers", "retrieval-evaluation", "index-updates"]
+
+[[track]]
+id = "engineering"
+title = "AI engineering"
+blurb = "Building real features around a model: prompts, structured outputs, tools, MCP, agents, guardrails, security, evaluation, routing and cost"
+lessons = ["prompt-engineering", "message-roles", "structured-outputs", "function-calling", "mcp", "agents", "agent-workflows", "agent-memory", "multi-agent", "human-in-the-loop", "orchestration", "guardrails", "prompt-injection", "llm-security", "eval-frameworks", "observability", "model-routing", "semantic-caching", "cost-optimization"]

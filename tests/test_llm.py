@@ -228,6 +228,59 @@ def test_rag_search_matches_independent_numpy_maths():
         assert np.abs(E @ emb(tfidf(q)) - np.array(row)).max() < 1e-6
 
 
+APP_CASES = [
+    ("price_quote", {"bike": "city", "hours": 3}),
+    ("price_quote", {"bike": "city", "hours": "3"}),
+    ("price_quote", {"bike": "scooter", "hours": 3}),
+    ("price_quote", {"bike": "city", "hours": 0}),
+    ("price_quote", {"bike": "city", "hours": 13}),
+    ("price_quote", {"bike": "city", "hours": 2.5}),
+    ("price_quote", {"bike": "electric", "hours": 3, "count": 2, "member": True}),
+    ("price_quote", {"bike": "electric", "hours": 3, "member": "yes"}),
+    ("price_quote", {"hours": 3}),
+    ("price_quote", {"bike": "city", "hours": 3, "colour": "red"}),
+    ("search_help", {"query": "dog"}),
+    ("search_help", {"query": "do"}),
+    ("search_help", {}),
+    ("check_availability", {"bike": "electric", "date": "2027-05-02"}),
+    ("check_availability", {"bike": "electric", "date": "2027-05-09"}),
+    ("check_availability", {"bike": "electric", "date": "2 May"}),
+    ("book_bike", {"bike": "city", "count": 2, "date": "2027-05-01", "time": "10:00"}),
+    ("book_bike", {"bike": "city", "count": 2, "date": "2027-05-01", "time": "07:30"}),
+    ("book_bike", {"bike": "city", "count": 11, "date": "2027-05-01", "time": "10:00"}),
+    ("cancel_booking", {"booking_id": "B-1001", "hours_before": 10}),
+    ("cancel_booking", {"booking_id": "B-1001", "hours_before": -1}),
+    ("cancel_booking", {"booking_id": "1001", "hours_before": 30}),
+    ("cancel_booking", {"booking_id": "B-1001", "hours_before": 2.5}),
+]
+APP_QUOTES = [
+    {"bike": "city", "hours": 1}, {"bike": "city", "hours": 3}, {"bike": "city", "hours": 8},
+    {"bike": "electric", "hours": 2}, {"bike": "electric", "hours": 4, "count": 3}, {"bike": "electric", "hours": 3, "count": 2, "member": True},
+]
+
+
+def test_app_schema_checker_agrees_with_jsonschema_and_prices_follow_the_help_centre():
+    import jsonschema
+    r = run({"app": {"cases": APP_CASES, "quotes": APP_QUOTES}})["app"]
+    schemas = {t["name"]: t["schema"] for t in r["tools"]}
+    for (name, args), errs in zip(APP_CASES, r["checks"]):
+        want = sorted(e.message for e in jsonschema.Draft202012Validator(schemas[name]).iter_errors(args))
+        assert bool(errs) == bool(want), f"{name} {args}: ours {errs}, jsonschema {want}"
+        assert len(errs) == len(want), f"{name} {args}: ours {errs}, jsonschema {want}"
+    # prices from the help centre's own words (content/llm/kb.toml, "prices" and "membership")
+    kb = tomllib.loads((LLM / "kb.toml").read_text())
+    prices = next(d["text"] for d in kb["doc"] if d["id"] == "prices")
+    member = next(d["text"] for d in kb["doc"] if d["id"] == "membership")
+    city_day, city_hour = map(int, re.search(r"city bike costs (\d+) pounds for a full day and (\d+) pounds per hour", prices).groups())
+    e_day, e_hour = map(int, re.search(r"electric bike costs (\d+) pounds per day or (\d+) pounds per hour", prices).groups())
+    off = int(re.search(r"(\d+) percent off", member).group(1)) / 100
+    rate = {"city": (city_hour, city_day), "electric": (e_hour, e_day)}
+    for q, got in zip(APP_QUOTES, r["quotes"]):
+        hour, day = rate[q["bike"]]
+        want = min(q["hours"] * hour, day) * q.get("count", 1) * ((1 - off) if q.get("member") else 1)
+        assert abs(got - want) < 1e-9, (q, got, want)
+
+
 def test_every_try_runs_and_its_numbers_are_on_screen():
     _, lessons = load()
     jobs = [(L["id"], t) for L in lessons.values() for t in L["tries"]]
