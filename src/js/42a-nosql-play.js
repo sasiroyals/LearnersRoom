@@ -21,16 +21,27 @@ const NP_ORDERS = [
   [104, 'ana', [[7, 1]], 'pending', '2025-02-28'], [105, 'sam', [[8, 3], [1, 1]], 'shipped', '2025-03-02'], [106, 'cy', [[3, 4]], 'paid', '2025-03-15'],
   [107, 'ben', [[6, 1], [8, 1]], 'pending', '2025-03-22'], [108, 'sam', [[4, 2]], 'paid', '2025-03-30'],
 ];
-function npMongo(){
-  const products = new NqCollection('products'); products.insertMany(MG_PRODUCTS.map(nqClone));
-  const orders = new NqCollection('orders'), price = Object.fromEntries(MG_PRODUCTS.map(p=> [p._id, p.price]));
-  NP_ORDERS.forEach(([id, user, items, status, day])=> orders.insertOne({_id:id, user, items:items.map(([product, qty])=> ({product, qty})), total:items.reduce((s, [p, q])=> s + price[p]*q, 0), status, placed:new Date(day + 'T10:00:00Z')}));
+/* tw: the changed copy practice answers are also judged on (other prices, stock and statuses, one more product,
+   customer and order), so an answer that copies values from the data it saw can't pass */
+function npMongo(tw){
+  const P = MG_PRODUCTS.map(nqClone), O = NP_ORDERS.map(o=> o.slice());
+  if(tw){ P[0].price = 7; P[2].stock = 0; P[3].price = 39; P[5].cat = 'herb'; P[6].stock = 11; P[7].tags = ['kitchen'];
+    P.push({_id:9, name:'Lavender', cat:'herb', price:8, stock:15, tags:['outdoor', 'pet-safe'], ratings:[{user:'dee', stars:4}, {user:'ben', stars:5}]});
+    O[1][3] = 'paid'; O[3][3] = 'shipped'; O[5][2] = [[3, 1], [9, 2]]; O.push([109, 'dee', [[9, 1], [5, 2]], 'pending', '2025-04-02']); }
+  const products = new NqCollection('products'); products.insertMany(P);
+  const orders = new NqCollection('orders'), price = Object.fromEntries(P.map(p=> [p._id, p.price]));
+  O.forEach(([id, user, items, status, day])=> orders.insertOne({_id:id, user, items:items.map(([product, qty])=> ({product, qty})), total:items.reduce((s, [p, q])=> s + price[p]*q, 0), status, placed:new Date(day + 'T10:00:00Z')}));
   return {colls:new Map([['products', products], ['orders', orders]])};
 }
-const NP_REDIS_SEED = ['SET page:home:views 120', 'HSET user:ana name Ana plan pro city Leeds', 'RPUSH cart:ana basil mint', 'ZADD leaderboard 320 ana 280 ben 410 cy 150 sam', 'SADD tags:basil kitchen pet-safe', 'SET session:ana t-93f2 EX 600'];
-function npRedis(){ const r = new NqRedis(); NP_REDIS_SEED.forEach(l=> r.run(nqRSplit(l))); r.stats = {hits:0, misses:0, evicted:0, expired:0, cmds:0}; r.events = []; return {r}; }
-function npDdb(){ return {t:ddOrders({gsi:[{name:'by-status', pk:'status', sk:'placed'}]})}; }
-function npDb(e){ if(!np.db[e]) np.db[e] = e==='mongo' ? npMongo() : e==='redis' ? npRedis() : npDdb(); return np.db[e]; }
+const NP_REDIS_SEED = ['SET page:home:views 120', 'HSET user:ana name Ana plan pro city Leeds logins 4', 'RPUSH cart:ana basil mint', 'ZADD leaderboard 320 ana 280 ben 410 cy 150 sam', 'SADD tags:basil kitchen pet-safe', 'SADD tags:mint kitchen', 'SET session:ana t-93f2 EX 600'];
+const NP_REDIS_TWEAK = ['SET page:home:views 77', 'HSET user:ana plan free logins 11', 'HSET user:ben name Ben plan pro city York', 'RPUSH cart:ana fern', 'ZADD leaderboard 500 dee 90 ana', 'SADD tags:basil outdoor', 'SADD tags:mint pet-safe outdoor'];
+function npRedis(tw){ const r = new NqRedis(); [...NP_REDIS_SEED, ...(tw ? NP_REDIS_TWEAK : [])].forEach(l=> r.run(nqRSplit(l))); r.stats = {hits:0, misses:0, evicted:0, expired:0, cmds:0}; r.events = []; return {r}; }
+const NP_DDB_TWEAK = [{customer:'dee', placed:'2025-01-30#o105', total:55, status:'shipped'}, {customer:'dee', placed:'2025-03-11#o112b', total:240, status:'pending'}, {customer:'ana', placed:'2025-03-28#o118', total:66, status:'paid'}];
+function npDdb(tw){ const t = ddOrders({gsi:[{name:'by-status', pk:'status', sk:'placed'}]});
+  if(tw){ NP_DDB_TWEAK.forEach(x=> t.put(nqDdbClone(x))); const it = t.items.get(t.key({customer:'cy', placed:'2025-02-11#o108'})); it.total = 95; it.status = 'shipped'; t.used = {rcu:0, wcu:0}; }
+  return {t}; }
+const NP_FRESH = {mongo:npMongo, redis:npRedis, ddb:npDdb};
+function npDb(e){ if(!np.db[e]) np.db[e] = NP_FRESH[e](); return np.db[e]; }
 
 /* ---------- examples to load into the editor ---------- */
 const NP_EX = {
@@ -46,21 +57,21 @@ const NP_EX = {
     ['Leaderboard', 'ZINCRBY leaderboard 200 sam\nZREVRANGE leaderboard 0 2 WITHSCORES\nZREVRANK leaderboard sam'],
     ['Expiry', 'SET otp:ana 482913 EX 30\nTTL otp:ana\nsleep 31\nGET otp:ana'],
     ['Hash', 'HGET user:ana plan\nHINCRBY user:ana logins 1\nHGETALL user:ana'],
-    ['Sets', 'SADD tags:mint kitchen\nSINTER tags:basil tags:mint\nSMEMBERS tags:basil'],
+    ['Sets', 'SADD tags:thyme kitchen outdoor\nSINTER tags:basil tags:mint tags:thyme\nSMEMBERS tags:basil'],
   ],
   ddb:[
     ['Query a partition', `query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "cy" } })`],
     ['Key range', `query({\n  KeyConditionExpression: "customer = :c AND begins_with(placed, :m)",\n  ExpressionAttributeValues: { ":c": "cy", ":m": "2025-03" }\n})`],
     ['Scan vs query', `scan({ FilterExpression: "#s = :p", ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":p": "pending" } })\nquery({ IndexName: "by-status", KeyConditionExpression: "#s = :p", ExpressionAttributeNames: { "#s": "status" }, ExpressionAttributeValues: { ":p": "pending" } })`],
     ['Conditional write', `put({ Item: { customer: "ana", placed: "2025-04-01#o120", total: 22, status: "paid" }, ConditionExpression: "attribute_not_exists(placed)" })\nput({ Item: { customer: "ana", placed: "2025-04-01#o120", total: 99, status: "paid" }, ConditionExpression: "attribute_not_exists(placed)" })`],
-    ['Update', `update({\n  Key: { customer: "ben", placed: "2025-03-02#o111" },\n  UpdateExpression: "SET #s = :s ADD total :x",\n  ExpressionAttributeNames: { "#s": "status" },\n  ExpressionAttributeValues: { ":s": "shipped", ":x": 5 },\n  ReturnValues: "ALL_NEW"\n})`],
+    ['Update', `update({\n  Key: { customer: "ben", placed: "2025-03-02#o111" },\n  UpdateExpression: "SET #s = :s ADD #t :x",\n  ExpressionAttributeNames: { "#s": "status", "#t": "total" },\n  ExpressionAttributeValues: { ":s": "shipped", ":x": 5 },\n  ReturnValues: "ALL_NEW"\n})`],
   ],
 };
 const NP_START = {mongo:NP_EX.mongo[0][1], redis:'GET page:home:views\nHGETALL user:ana\nZREVRANGE leaderboard 0 -1 WITHSCORES', ddb:NP_EX.ddb[0][1]};
 const NP_HELP = {
   mongo:'mongosh syntax: db.<collection>.find / findOne / insertOne / insertMany / updateOne / updateMany / replaceOne / deleteOne / deleteMany / countDocuments / distinct / aggregate / createIndex / getIndexes / dropIndex / drop, with .sort() .limit() .skip() .count() .explain() after find. Also show collections.',
   redis:'One command per line, as in redis-cli. Strings, lists, sets, hashes, sorted sets, expiry and KEYS/DBSIZE/TYPE. "sleep 30" moves the clock 30 seconds (not a Redis command).',
-  ddb:'One table, Orders: partition key customer, sort key placed, and a global secondary index by-status (status, placed). Calls take the AWS SDK DocumentClient input: put({Item}), get({Key}), query({...}), scan({...}), update({Key, UpdateExpression}), delete({Key}), plus describe().',
+  ddb:'One table, Orders: partition key customer, sort key placed, and a global secondary index by-status (status, placed). Calls take the AWS SDK DocumentClient input: put({Item}), get({Key}), query({...}), scan({...}), update({Key, UpdateExpression}), delete({Key}), plus describe(). As in DynamoDB, reserved words such as status and total must be written through names like #s.',
 };
 
 /* ---------- splitting a script into statements: newlines and ; end a statement unless inside brackets or quotes ---------- */
@@ -130,15 +141,16 @@ function npMongoRun(db, st){
       const met = [['Plan', plan.stage==='IXSCAN' ? `IXSCAN ${plan.index}` : 'COLLSCAN', plan.stage==='IXSCAN' ? 'ok' : ''], ['Docs examined', plan.docsExamined], ['Keys examined', plan.keysExamined], ['Returned', full.length]];
       if(ex){ const e = c.explain(f, o);
         const out = {queryPlanner:{namespace:'shop.' + name, winningPlan:e.winningPlan}}; if(ex!=='queryPlanner') out.executionStats = e.executionStats;
-        return {reply:nqShow(out), say:`${esc(e.why)} ${e.inMemorySort ? 'The results are sorted in memory afterwards.' : ''}`, met, H}; }
-      if(count) return {reply:String(full.length), say:`${full.length} document${full.length===1 ? '' : 's'} match.`, met, H};
-      return {reply:npShowDocs(full.map(d=> nqProject(d, o.projection))), say:`${full.length} of ${c.docs.length} document${c.docs.length===1 ? '' : 's'} match${plan.stage==='COLLSCAN' ? ', found by reading every document' : `, found through the index ${esc(plan.index)}`}.`, met, H}; }
+        return {reply:nqShow(out), say:`${esc(e.why)} ${e.inMemorySort ? 'The results are sorted in memory afterwards.' : ''}`, met, H, stats:{stage:plan.stage, docs:plan.docsExamined, keys:plan.keysExamined, sort:e.inMemorySort}, val:out}; }
+      const stats = {stage:plan.stage, docs:plan.docsExamined, keys:plan.keysExamined, read:true, ordered:!!o.sort, sort:!!o.sort && c.explain(f, o).inMemorySort};
+      if(count) return {reply:String(full.length), say:`${full.length} document${full.length===1 ? '' : 's'} match.`, met, H, stats, val:full.length};
+      return {stats, val:full.map(d=> nqProject(d, o.projection)), reply:npShowDocs(full.map(d=> nqProject(d, o.projection))), say:`${full.length} of ${c.docs.length} document${c.docs.length===1 ? '' : 's'} match${plan.stage==='COLLSCAN' ? ', found by reading every document' : `, found through the index ${esc(plan.index)}`}.`, met, H}; }
     case 'findOne': { const f = filt(args[0]), d = c.findOne(f); H.hit = d ? npIds([d]) : new Set();
-      return {reply:d ? nqShow(nqProject(d, args[1])) : 'null', say: d ? 'The first matching document.' : 'Nothing matches, so findOne returns null.', H}; }
-    case 'countDocuments': { const n = c.countDocuments(filt(args[0])); return {reply:String(n), say:`${n} matching document${n===1 ? '' : 's'}.`, H}; }
+      return {val:d ? nqProject(d, args[1]) : null, stats:{read:true, ordered:true}, reply:d ? nqShow(nqProject(d, args[1])) : 'null', say: d ? 'The first matching document.' : 'Nothing matches, so findOne returns null.', H}; }
+    case 'countDocuments': { const n = c.countDocuments(filt(args[0])); return {val:n, stats:{read:true, ordered:true}, reply:String(n), say:`${n} matching document${n===1 ? '' : 's'}.`, H}; }
     case 'distinct': { if(typeof args[0]!=='string') throw new NqError('BadValue', 'distinct takes a field name, like distinct("cat")');
       const vals = []; c.find(filt(args[1])).forEach(d=>{ const v = nqGet(d, args[0]); (Array.isArray(v) ? v : v===undefined ? [] : [v]).forEach(x=>{ if(!vals.some(y=> nqEq(x, y))) vals.push(x); }); });
-      vals.sort(nqCmp); return {reply:nqShow(vals), say:`${vals.length} different value${vals.length===1 ? '' : 's'} of ${esc(args[0])}.`, H}; }
+      vals.sort(nqCmp); return {val:vals, stats:{read:true, ordered:false}, reply:nqShow(vals), say:`${vals.length} different value${vals.length===1 ? '' : 's'} of ${esc(args[0])}.`, H}; }
     case 'insertOne': { const r = c.insertOne(doc(args[0])); H.fresh = npIds([{_id:r.insertedId}]);
       return {reply:nqShow(r), say:`Inserted into ${esc(name)}${args[0]._id===undefined ? ' with a new ObjectId' : ''}. Its shape did not have to match the others.`, H}; }
     case 'insertMany': { if(!Array.isArray(args[0])) throw new NqError('BadValue', 'insertMany takes an array of documents'); const r = c.insertMany(args[0].map(doc)); H.fresh = npIds(r.insertedIds.map(_id=> ({_id})));
@@ -152,7 +164,7 @@ function npMongoRun(db, st){
     case 'deleteOne': case 'deleteMany': { const f = filt(args[0]); const r = c[meth](f); return {reply:nqShow(r), say:`${r.deletedCount} document${r.deletedCount===1 ? '' : 's'} deleted.`, H}; }
     case 'aggregate': { if(!Array.isArray(args[0])) throw new NqError('BadValue', 'aggregate takes an array of stages');
       const all = Object.fromEntries([...db.colls.entries()]), rows = c.aggregate(args[0], all);
-      return {reply:npShowDocs(rows), say:`${args[0].length} stage${args[0].length===1 ? '' : 's'}, ${rows.length} result${rows.length===1 ? '' : 's'}. Aggregation builds new documents; the collection itself is unchanged.`, met:[['Stages', args[0].length], ['Results', rows.length]], H}; }
+      return {val:rows, stats:{read:true, ordered:args[0].some(x=> x && (x.$sort || x.$sortByCount))}, reply:npShowDocs(rows), say:`${args[0].length} stage${args[0].length===1 ? '' : 's'}, ${rows.length} result${rows.length===1 ? '' : 's'}. Aggregation builds new documents; the collection itself is unchanged.`, met:[['Stages', args[0].length], ['Results', rows.length]], H}; }
     case 'createIndex': { const n = c.createIndex(doc(args[0]), args[1] || {}); return {reply:`'${n}'`, say:`Index ${esc(n)} built on ${esc(name)}. Run the same find with .explain() to see it chosen.`, H}; }
     case 'getIndexes': return {reply:nqShow(c.indexes.map(ix=> ({v:2, key:Object.fromEntries(ix.key), name:ix.name, ...(ix.unique && ix.name!=='_id_' ? {unique:true} : {})}))), say:`${c.indexes.length} index${c.indexes.length===1 ? '' : 'es'} on ${esc(name)}.`, H};
     case 'dropIndex': { c.dropIndex(String(args[0])); return {reply:'{ nIndexesWas: ' + (c.indexes.length + 1) + ', ok: 1 }', say:`Index ${esc(args[0])} dropped.`, H}; }
@@ -160,8 +172,8 @@ function npMongoRun(db, st){
     default: throw new NqError('Syntax', `${meth}() is not supported in this playground`);
   }
 }
-function npMongoView(db){
-  const H = np.hl || {}, cols = [...db.colls.entries()].map(([name, c])=>{ const F = Object.entries(c.docs[0] || {_id:1}).filter(([, v])=> v===null || typeof v!=='object' || v instanceof Date).map(([k])=> k).slice(0, 4), mine = H.coll===name;
+function npMongoView(db, hl){
+  const H = hl || {}, cols = [...db.colls.entries()].map(([name, c])=>{ const F = Object.entries(c.docs[0] || {_id:1}).filter(([, v])=> v===null || typeof v!=='object' || v instanceof Date).map(([k])=> k).slice(0, 4), mine = H.coll===name;
     const cls = d =>{ const k = JSON.stringify(d._id); if(!mine) return ''; if(H.fresh && H.fresh.has(k)) return 'fresh'; if(H.hit && H.hit.has(k)) return 'cur'; if(H.read && H.read.has(k)) return 'look'; return H.hit || H.read ? 'dim' : ''; };
     return {id:'c-' + name, title:name, cap:`${c.docs.length} doc${c.docs.length===1 ? '' : 's'} · ${c.indexes.length} index${c.indexes.length===1 ? '' : 'es'}`, empty:'empty', docs:c.docs.map(d=> ({d, k:'np-' + name + JSON.stringify(d._id), fields:F, cls:cls(d)}))}; });
   return mgFlow(cols, {cls:'np-flow'}) + (H.hit || H.read ? `<p class="np-key"><span class="cur">returned</span><span class="look">read, not returned</span><span class="fresh">written</span></p>` : '');
@@ -175,9 +187,9 @@ function npRedisRun(db, st){
   const argv = nqRSplit(st); r.events = []; const out = r.run(argv), C = (argv[0] || '').toUpperCase();
   const keys = new Set(['MSET'].includes(C) ? argv.slice(1).filter((_, i)=> i % 2===0) : ['SINTER', 'SUNION', 'SDIFF', 'DEL', 'EXISTS', 'MGET'].includes(C) ? argv.slice(1) : argv[1]!==undefined ? [argv[1]] : []);
   const wr = NQ_R_CMDS[C] && NQ_R_CMDS[C].write;
-  return {reply: out.ok ? nqRShow(out.v) : '(error) ' + out.err, err:!out.ok, say:rdSay(argv, out, r, r.events), met:[['Keys', r.db.size]], H: out.ok ? (wr ? {fresh:keys, hot:keys} : {hot:keys}) : {bad:keys}};
+  return {val:out.ok ? out.v : undefined, stats:{read:true, ordered:!['SMEMBERS', 'SINTER', 'SUNION', 'SDIFF', 'KEYS', 'HGETALL'].includes(C)}, reply: out.ok ? nqRShow(out.v) : '(error) ' + out.err, err:!out.ok, say:rdSay(argv, out, r, r.events), met:[['Keys', r.db.size]], H: out.ok ? (wr ? {fresh:keys, hot:keys} : {hot:keys}) : {bad:keys}};
 }
-const npRedisView = db => rdKeys(db.r, Object.assign({cap:`model clock: ${(db.r.now/1000).toFixed(0)} s`}, np.hl || {}));
+const npRedisView = (db, hl)=> rdKeys(db.r, Object.assign({cap:`model clock: ${(db.r.now/1000).toFixed(0)} s`}, hl || {}));
 
 /* ---------- DynamoDB ---------- */
 function npPlain(v){ if(v instanceof Set) return [...v]; if(Array.isArray(v)) return v.map(npPlain); if(v && typeof v==='object'){ const o = {}; for(const [k, x] of Object.entries(v)) if(x!==undefined) o[k] = npPlain(x); return o; } return v; }
@@ -188,7 +200,7 @@ function npDdbRun(db, st){
   if(a.TableName && a.TableName!==t.name) throw new NqDdbError('ResourceNotFoundException', `Requested resource not found: Table: ${a.TableName} not found`);
   const keyOf = it => ddK(t, it), H = {};
   const cu = r => r.ConsumedCapacity ? (r.ConsumedCapacity.ReadCapacityUnits!=null ? ['Read units', r.ConsumedCapacity.ReadCapacityUnits] : ['Write units', r.ConsumedCapacity.WriteCapacityUnits]) : null;
-  const out = (r, say, extra)=> ({reply:nqShow(npPlain(Object.fromEntries(Object.entries(r).filter(([k])=> !['bytesRead', 'op'].includes(k))))), say, met:[cu(r), ...(extra || [])].filter(Boolean), H});
+  const out = (r, say, extra)=> ({val:npPlain(r.Items || r.Item || r.Attributes || null), stats:{read:true, ordered:m[1]==='query', op:m[1], scanned:r.ScannedCount}, reply:nqShow(npPlain(Object.fromEntries(Object.entries(r).filter(([k])=> !['bytesRead', 'op'].includes(k))))), say, met:[cu(r), ...(extra || [])].filter(Boolean), H});
   switch(m[1]){
     case 'describe': return {reply:nqShow({TableName:t.name, KeySchema:[{AttributeName:t.pk, KeyType:'HASH'}, {AttributeName:t.sk, KeyType:'RANGE'}], GlobalSecondaryIndexes:t.gsi.map(g=> ({IndexName:g.name, KeySchema:[{AttributeName:g.pk, KeyType:'HASH'}, {AttributeName:g.sk, KeyType:'RANGE'}], Projection:{ProjectionType:g.projection}})), ItemCount:t.items.size, BillingMode:'PAY_PER_REQUEST'}),
       say:`Partition key ${t.pk}, sort key ${t.sk}, ${t.items.size} items. Only the key attributes are declared; every other attribute is free-form.`, H};
@@ -204,44 +216,48 @@ function npDdbRun(db, st){
       return out(r, say + (r.LastEvaluatedKey ? ' There are more: pass LastEvaluatedKey as ExclusiveStartKey for the next page.' : ''), [['Scanned', r.ScannedCount], ['Returned', r.Count]]); }
   }
 }
-function npDdbView(db){
-  const t = db.t, H = np.hl || {}, any = H.hot && H.hot.size;
+function npDdbView(db, hl){
+  const t = db.t, H = hl || {}, any = H.hot && H.hot.size;
   const v = ddParts(t, {P:3, fields:['customer', 'placed', 'total', 'status'], cls:it=>{ const k = ddK(t, it); return H.fresh && H.fresh.has(k) ? 'fresh' : H.hot && H.hot.has(k) ? 'cur' : any ? 'dim' : ''; }});
   return ddDraw(v);
 }
 
 /* ---------- running a script ---------- */
 const NP_RUN = {mongo:npMongoRun, redis:npRedisRun, ddb:npDdbRun}, NP_VIEW = {mongo:npMongoView, redis:npRedisView, ddb:npDdbView};
-function npRun(){
-  const ed = $('#np-ed'); if(!ed) return;
-  const src = ed.selectionEnd > ed.selectionStart ? ed.value.slice(ed.selectionStart, ed.selectionEnd) : ed.value;
-  const e = np.eng, db = npDb(e), sts = npSplit(src, e==='redis').slice(0, 40);
-  np.out = []; np.hl = null;
-  for(const st of sts){
+/* run a script on a database: one result per statement, stopping at the first error */
+function npExec(e, db, src){
+  const outs = [];
+  for(const st of npSplit(src, e==='redis').slice(0, 40)){
     const t0 = performance.now(); let r;
     try{ r = NP_RUN[e](db, st); }
     catch(x){ const msg = x instanceof NqError || x instanceof NqDdbError ? x.message : 'Error: ' + x.message;
       const why = x.code==='ConditionalCheckFailedException' ? 'The condition was false, so DynamoDB refused the write. ' : x.code==='Syntax' ? 'The line could not be read. ' : '';
       r = {reply:e==='mongo' ? (x instanceof NqError && x.code==='Syntax' ? 'SyntaxError: ' + x.message.replace(/^Syntax: /, '') : 'MongoServerError: ' + msg) : msg, err:true, say:why + 'Nothing was changed by this line.', H:{}}; }
-    r.ms = performance.now() - t0; r.st = st; np.out.push(r); if(r.H) np.hl = r.H;
+    r.ms = performance.now() - t0; r.st = st; outs.push(r);
     if(r.err) break;
   }
-  if(!sts.length) np.out.push({st:'', reply:'', say:'Nothing to run: type a command, or pick an example above.', err:true});
-  npDrawOut(); npDrawState(true);
+  return outs;
 }
-function npDrawOut(){
-  const box = $('#np-out'); if(!box) return;
-  box.innerHTML = np.out.length ? np.out.map((r, i)=> `<article class="np-res${r.err ? ' bad' : ''}">
-      ${r.st ? `<pre class="np-cmd"><span>${np.eng==='redis' ? '&gt;' : np.eng==='mongo' ? 'shop&gt;' : '&gt;'}</span> ${esc(r.st)}</pre>` : ''}
+function npOutHtml(outs, e){
+  return outs.length ? outs.map(r=> `<article class="np-res${r.err ? ' bad' : ''}">
+      ${r.st ? `<pre class="np-cmd"><span>${e==='mongo' ? 'shop&gt;' : '&gt;'}</span> ${esc(r.st)}</pre>` : ''}
       ${r.reply ? `<pre class="np-reply">${esc(r.reply)}</pre>` : ''}
       ${r.say ? `<p class="np-say">${r.say}</p>` : ''}
       ${r.met && r.met.length ? `<p class="np-met">${r.met.map(([k, v, tone])=> `<span class="${tone || ''}"><i>${esc(k)}</i>${esc(String(v))}</span>`).join('')}</p>` : ''}
-    </article>`).join('') + (np.out.some(r=> r.err) && np.out.length > 1 ? '<p class="np-stop">Stopped at the first error; the lines before it ran.</p>' : '')
+    </article>`).join('') + (outs.some(r=> r.err) && outs.length > 1 ? '<p class="np-stop">Stopped at the first error; the lines before it ran.</p>' : '')
     : `<p class="np-empty">Press Run (Ctrl+Enter) to run every line, or select some lines to run only those.</p>`;
 }
+function npRun(){
+  const ed = $('#np-ed'); if(!ed) return;
+  const src = ed.selectionEnd > ed.selectionStart ? ed.value.slice(ed.selectionStart, ed.selectionEnd) : ed.value;
+  np.out = npExec(np.eng, npDb(np.eng), src); np.hl = null; np.out.forEach(r=>{ if(r.H) np.hl = r.H; });
+  if(!np.out.length) np.out.push({st:'', reply:'', say:'Nothing to run: type a command, or pick an example above.', err:true});
+  npDrawOut(); npDrawState(true);
+}
+function npDrawOut(){ const box = $('#np-out'); if(box) box.innerHTML = npOutHtml(np.out, np.eng); }
 function npDrawState(anim){
   const el = $('#np-state'); if(!el) return;
-  const html = NP_VIEW[np.eng](npDb(np.eng));
+  const html = NP_VIEW[np.eng](npDb(np.eng), np.hl);
   if(anim && typeof dbMorph==='function') dbMorph(el, html); else el.innerHTML = html;
 }
 function nqPlayRender(host){

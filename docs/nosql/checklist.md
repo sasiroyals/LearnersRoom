@@ -140,6 +140,18 @@ Checks that apply to every row:
 
 Every example and the answers it must give: `tests/e2e/check_nosql_play.cjs`.
 
+## Practice problems
+
+`#/nosql/practice`, `src/js/42b-nosql-practice.js`, content in `content/nosql/problems/`. Answers run on the Playground models and are judged against the problem's solution on the shop data and on a changed copy of it.
+
+| Level | MongoDB | Redis | DynamoDB | Total |
+|---|---|---|---|---|
+| Easy | 7 | 4 | 4 | 15 |
+| Medium | 10 | 7 | 8 | 25 |
+| Hard | 8 | 5 | 7 | 20 |
+
+Every solution passes, every listed wrong answer fails, and at least 85% of answers change on the changed copy: `tests/e2e/check_nosql_problems.cjs`.
+
 ## Not built yet
 
-Practice problems; interview questions. They appear here as they ship.
+Interview questions. They appear here as they ship.

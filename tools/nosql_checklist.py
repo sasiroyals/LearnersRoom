@@ -44,7 +44,14 @@ def build() -> str:
               f"| Redis | redis-cli commands, plus `sleep N` for the model clock | redis | {ORACLE['redis']} |",
               f"| DynamoDB | DocumentClient calls (put, get, query, scan, update, delete, describe) | ddb | {ORACLE['ddb']} |", "",
               "Every example and the answers it must give: `tests/e2e/check_nosql_play.cjs`.", ""]
-    lines += ["## Not built yet", "", "Practice problems; interview questions. They appear here as they ship.", ""]
+    probs = [q for p in sorted((ROOT / "content" / "nosql" / "problems").glob("*.toml")) for q in tomllib.loads(p.read_text())["problem"]]
+    lines += ["## Practice problems", "", "`#/nosql/practice`, `src/js/42b-nosql-practice.js`, content in `content/nosql/problems/`. Answers run on the Playground models and are judged against the problem's solution on the shop data and on a changed copy of it.", "",
+              "| Level | MongoDB | Redis | DynamoDB | Total |", "|---|---|---|---|---|"]
+    for lv in ("easy", "medium", "hard"):
+        n = {e: sum(1 for q in probs if q["level"] == lv and q["engine"] == e) for e in ("mongo", "redis", "ddb")}
+        lines.append(f"| {lv.title()} | {n['mongo']} | {n['redis']} | {n['ddb']} | {sum(n.values())} |")
+    lines += ["", "Every solution passes, every listed wrong answer fails, and at least 85% of answers change on the changed copy: `tests/e2e/check_nosql_problems.cjs`.", ""]
+    lines += ["## Not built yet", "", "Interview questions. They appear here as they ship.", ""]
     return "\n".join(lines)
 
 
