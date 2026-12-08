@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest
+      - run: pip install pytest numpy   # numpy: tests/test_llm.py checks the LLM teaching model against its trainer
       - name: index.html matches the sources
         run: python build.py --check
       - name: third-party licences are listed, allowed and credited

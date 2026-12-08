@@ -104,6 +104,8 @@ LR_AREAS.filter(a=> a.hub).forEach(a=>{
     search(add){ if(lrTracks(a.id).length) add(a.title, lrTracks(a.id).map(t=> t.title).join(', '), ()=> setMode(a.id)); },
   };
 });
+/* the grouped areas have no hub of their own any more: an old link such as #/llm opens the group's hub (#/ai) */
+LR_AREAS.filter(a=> a.under).forEach(a=>{ PAGES[a.id] = {el:'#hub', tab:a.under, render(){ setTimeout(()=> setMode(a.under)); }}; });
 /* PAGES hides every other page's element; several hubs share #hub, so keep it visible on any hub */
 { const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode);
   /* a page that names a grouped area ('llm') as its tab lights the group's tab ('ai') */
