@@ -267,7 +267,7 @@ wrong = '''get({
   ProjectionExpression: "total, status"
 })'''
 hints = ["ProjectionExpression lists the attributes to return.", "total and status are both reserved words: give each a #name."]
-explain = "A projection trims what comes back (not what you pay for). Both names are reserved, so both need placeholders."
+explain = "A projection trims what comes back (not what you pay for). Both names are reserved, so both need #names."
 
 [[problem]]
 id = "nq-h16-next-page"

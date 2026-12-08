@@ -152,6 +152,22 @@ Every example and the answers it must give: `tests/e2e/check_nosql_play.cjs`.
 
 Every solution passes, every listed wrong answer fails, and at least 85% of answers change on the changed copy: `tests/e2e/check_nosql_problems.cjs`.
 
-## Not built yet
+## Interview questions
 
-Interview questions. They appear here as they ship.
+103 questions in `content/nosql/interview/`, shown at `#/nosql/interview` (`src/js/42c-nosql-interview.js`) and as the NoSQL topic of the Interview section (`#/interview/nosql`), with shared progress.
+
+| Area | Junior | Mid-level | Senior | Runnable examples |
+|---|---|---|---|---|
+| Foundations | 5 | 0 | 0 | 0 |
+| Data modelling | 1 | 4 | 0 | 0 |
+| Consistency | 2 | 2 | 1 | 0 |
+| Scaling and replication | 0 | 3 | 2 | 0 |
+| Design scenarios | 1 | 2 | 5 | 0 |
+| MongoDB | 6 | 7 | 3 | 4 |
+| Redis | 6 | 6 | 3 | 5 |
+| DynamoDB | 7 | 7 | 2 | 3 |
+| Cassandra | 1 | 6 | 4 | 0 |
+| Vector search | 2 | 5 | 2 | 0 |
+| Graph databases | 2 | 3 | 3 | 0 |
+
+Every link opens a real lesson or problem and every example runs in the Playground: `tests/e2e/check_nosql_interview.cjs`; content shape: `tests/test_nosql.py`.
