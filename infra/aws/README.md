@@ -249,6 +249,12 @@ and only signed-in learners can run Java.
   bill cannot pass about **$260 a month**; set `javaConcurrency` to 1 for a cap of about $90. An alarm emails you when
   runs are being turned away because all 3 are busy.
 
+**Before you switch it on: ask AWS for more Lambda runs (free, once).** A new AWS account may run only 10 Lambda
+functions at once, and the runner needs room for 3 of its own. In the AWS console (us-east-1): **Service Quotas** →
+**AWS services** → **AWS Lambda** → **Concurrent executions** → **Request increase at account level** → **1000** →
+**Request**. AWS usually approves within a day and emails you. Until then the deploy below leaves the Java runner
+off by itself and prints a note saying so; Google sign-in deploys as usual.
+
 **Switch it on** (`cdk.json` already says `"javaRunner": "on"`). Use CloudShell; it takes about 15 minutes, mostly building the image, and CloudShell has Docker:
 
 ```bash
