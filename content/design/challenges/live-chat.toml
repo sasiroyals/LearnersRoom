@@ -1,0 +1,151 @@
+id = "live-chat"
+title = "Design live message delivery for a chat app"
+level = "hard"
+order = 46
+minutes = 45
+experience = ["mid", "senior"]
+topics = ["WebSockets", "Push vs polling", "Connection capacity"]
+concepts = ["real-time updates", "load balancing", "fault tolerance"]
+lessons = ["concept:realtime", "problem:chat", "concept:capacity", "concept:regions-zones"]
+brief = """A chat app has about 1.5 million people online at once, 2.2 million in the evening. Today every open app asks the servers \"anything new for me?\" every 5 seconds, which is 294,000 requests a second, and almost every answer is \"no\". About 6,000 messages a second are actually sent. A new message should appear on the recipient's screen at once, not up to 5 seconds later, and the servers should stop drowning in empty checks. Design how messages reach online phones."""
+functional = [
+  "An online user receives a new message the moment it is sent.",
+  "Sending a message stores it and delivers it to the recipient's open connection.",
+]
+nonfunctional = [
+  "Everyone online can stay connected, 2.2 million at the evening peak.",
+  "The app servers only handle real messages, not empty checks.",
+  "Sends and checks answer in 150 ms or less at p95.",
+  "Losing an availability zone disconnects at most 1% of users or requests.",
+]
+limits = "The simulator counts users online as the check rate times the 5 second poll interval (Little's law) and gives each gateway instance 100,000 open connections. It does not model the reconnect storm when a gateway dies (every user on it reconnects at once), presence, typing indicators or delivery to offline phones; the reference explains how jittered reconnects and a push notification for offline users handle them."
+hints = [
+  "1.5 million people each checking every 5 seconds: how many requests a second is that, and how many of them carry a message?",
+  "What if each phone kept one connection open and the server pushed messages down it? What would the app servers still see?",
+  "A WebSocket gateway's limit is open connections, not requests. How many instances hold 2.2 million, and how many after losing a third of them in a zone?",
+  "The checks never reach the app servers any more. Size those for the 6,000 messages a second, with peak headroom.",
+]
+
+[traffic]
+rps = 300000
+peak = 450000
+spike = 540000
+reads = 0.98
+poll = 5
+storage = "About 520 million messages a day at 200 bytes: roughly 100 GB a day of message history."
+p95 = 150
+p99 = 400
+availability = "99.9%"
+budget = 6000
+
+[[check]]
+id = "online"
+label = "99.9% of requests succeed with 1.5 million people online"
+scen = "normal"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Every online user holds a connection. Users online = checks a second × 5 s; give the gateways enough instances for all of them."
+
+[[check]]
+id = "evening"
+label = "99.9% succeed at the evening peak, 2.2 million online"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "At the peak 450,000 checks a second means about 2.2 million open connections. Size the gateways for the peak."
+
+[[check]]
+id = "servers"
+label = "The app servers see 15,000 requests a second or fewer at the peak"
+scen = "peak"
+metric = "reach:app"
+op = "<="
+value = 15000
+fix = "Polling sends every empty check to the servers. Hold an open connection at a WebSocket gateway and push messages instead; only sends then reach the app servers."
+
+[[check]]
+id = "fast"
+label = "Sends and checks answer in 150 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 150
+fix = "Keep every tier well below its limit; a part near 100% makes everything behind it wait."
+
+[[check]]
+id = "zone"
+label = "99% still succeed when an availability zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 99
+fix = "A third of the gateways go with the zone. The other two thirds must hold everyone online, so size for that."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $6,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 6000
+fix = "Serving 300,000 empty checks a second with app servers is expensive. An open connection costs a little memory and no work while nothing happens."
+
+[reference]
+summary = "Phones keep one WebSocket open to a gateway. Messages go up that connection to the app servers, which store them and push them down the recipient's connection. Empty checks disappear: the gateways answer them by simply holding the connection."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Phones"},
+  {id = "ws", kind = "ws", x = 300, y = 280, n = 34, label = "Gateways"},
+  {id = "app", kind = "app", x = 520, y = 280, n = 12, label = "Chat servers"},
+  {id = "store", kind = "nosql", x = 760, y = 280, n = 3, label = "Messages"},
+]
+edges = [["users", "ws"], ["ws", "app"], ["app", "store"]]
+decisions = [
+  "34 gateway instances hold 3.4 million connections: 2.2 million at the evening peak, and still 2.2 million after a zone takes a third of them (12 instances).",
+  "Only the 6,000 messages a second (9,000 at the peak) reach the chat servers, so 12 of them are enough instead of hundreds.",
+  "A message appears at once: it is pushed down the open connection, instead of waiting for the next check, 2.5 seconds later on average.",
+  "Phones connect to the gateways directly by DNS name; each gateway keeps a map of which users it holds, so the chat servers know where to push.",
+]
+tradeoffs = [
+  "Open connections tie a user to one gateway. When it dies, everyone on it reconnects at once; jittered backoff spreads that storm out.",
+  "Long polling works through every proxy and is simpler to run, but each delivered message costs a new request and a new connection setup.",
+  "Gateways need a lookup from user to gateway (often in Redis). Keeping it accurate as users move between networks is the hard part.",
+]
+flow = [
+  {node = "users", say = "Ana's phone opens one WebSocket when the app starts, and keeps it open."},
+  {node = "ws", say = "The gateway holds the connection. While nothing happens, nothing is sent and no server does any work."},
+  {node = "app", say = "Ben sends a message; a chat server stores it and asks Ana's gateway to push it."},
+  {node = "store", say = "The message is kept for history and for Ana's other devices."},
+]
+
+[[alt]]
+name = "More gateways, smaller chat tier"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "ws", kind = "ws", x = 300, y = 280, n = 40},
+  {id = "app", kind = "app", x = 520, y = 280, n = 10},
+  {id = "store", kind = "nosql", x = 760, y = 280, n = 3},
+]
+edges = [["users", "ws"], ["ws", "app"], ["app", "store"]]
+
+[[bad]]
+name = "Keep polling, add app servers"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "lb", kind = "lb", x = 260, y = 280, n = 8},
+  {id = "app", kind = "app", x = 480, y = 280, n = 250},
+  {id = "cache", kind = "cache", x = 660, y = 160, n = 4, hit = 0.95},
+  {id = "store", kind = "nosql", x = 800, y = 300, n = 3},
+]
+edges = [["users", "lb"], ["lb", "app"], ["app", "cache"], ["cache", "store"], ["app", "store"]]
+
+[[bad]]
+name = "Gateways sized for today, not the evening"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "ws", kind = "ws", x = 300, y = 280, n = 16},
+  {id = "app", kind = "app", x = 520, y = 280, n = 12},
+  {id = "store", kind = "nosql", x = 760, y = 280, n = 3},
+]
+edges = [["users", "ws"], ["ws", "app"], ["app", "store"]]

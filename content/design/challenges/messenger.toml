@@ -19,7 +19,7 @@ nonfunctional = [
   "A slow inbox store for 30 seconds delays delivery but loses nothing, and catches up within a minute.",
   "Losing an app server, a database node or a whole zone costs almost nothing.",
 ]
-limits = "The simulator multiplies each message by four inbox writes and checks capacity, buffering and failures. It does not model the live connection that pushes a message to an online phone (WebSockets or long polling), message order within a conversation, or end-to-end encryption; the reference explains each, and they belong in the interview answer."
+limits = "The simulator multiplies each message by four inbox writes and checks capacity, buffering and failures. The live connection that pushes a message to an online phone is the subject of the live message delivery challenge, which uses the WebSocket gateway. This one does not model message order within a conversation or end-to-end encryption; the reference explains both, and they belong in the interview answer."
 hints = [
   "Half the traffic is sends, and each send becomes four inbox writes. How many writes a second does the inbox store take at the evening peak?",
   "What must be true before the sender sees the tick? Where is the message safe at that moment?",
