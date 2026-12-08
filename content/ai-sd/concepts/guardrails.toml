@@ -159,7 +159,7 @@ tradeoffs = [
   {choice = "Answer check", pick = "In small pieces as it streams", over = "The whole answer first", why = "About 0.9 s instead of 10 s before the first words."},
   {choice = "When the check fails", pick = "Per action: closed for money, open for answers", over = "One rule for everything", why = "The cost of a missed attack depends on what the model can do."},
 ]
-related = []
+related = ["support-agent", "content-moderation"]
 
 [learn.interview]
 intro = "Show that guardrails are a system around the model: two checks, a measured threshold, and a failure plan."

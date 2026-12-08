@@ -187,7 +187,7 @@ tradeoffs = [
   {choice = "Quality signal", pick = "Graded samples with an alert", over = "Errors and latency", why = "Wrong answers return status 200."},
   {choice = "Personal data", pick = "Masked in the service", over = "Masked later", why = "What never leaves cannot leak."},
 ]
-related = []
+related = ["eval-platform"]
 
 [learn.interview]
 intro = "Explain how you would know an AI feature got worse, cheaper or slower, without storing everything."

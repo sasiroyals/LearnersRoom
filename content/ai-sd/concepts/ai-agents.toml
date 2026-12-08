@@ -181,7 +181,7 @@ tradeoffs = [
   {choice = "Timeout", pick = "Short, with a safe retry", over = "Long, hoping it finishes", why = "With the key, a short timeout costs nothing extra."},
   {choice = "Limits", pick = "Step budget in code", over = "Instructions in the prompt", why = "The service always enforces it; the model may not."},
 ]
-related = []
+related = ["support-agent"]
 
 [learn.interview]
 intro = "Treat the agent as a distributed system whose planner is a model: tools, timeouts, retries and budgets."

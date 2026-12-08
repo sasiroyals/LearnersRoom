@@ -195,7 +195,7 @@ tradeoffs = [
   {choice = "Test set size", pick = "Enough per category to see the drop you care about", over = "A handful of examples", why = "10 per category cannot see anything smaller than 32 points."},
   {choice = "Rollout", pick = "Canary, then everyone", over = "Everyone", why = "3,456 affected instead of 69,120."},
 ]
-related = []
+related = ["eval-platform"]
 
 [learn.interview]
 intro = "Show how you know a change is safe: a fixed test set, per-category gates with margins, and a canary."

@@ -185,7 +185,7 @@ tradeoffs = [
   {choice = "Feature code", pick = "One definition for both stores", over = "Separate training and serving code", why = "Two copies drift: amounts in pounds and in pence."},
   {choice = "Rollout", pick = "Shadow, canary, everyone", over = "Everyone", why = "Labels are 30 days late."},
 ]
-related = []
+related = ["fraud-check"]
 
 [learn.interview]
 intro = "Show that serving a model is a data platform problem: fresh features, one definition, and safe rollout without labels."
