@@ -46,3 +46,14 @@ lessons = [
   "redis-strings", "redis-expire", "redis-lists", "redis-sets", "redis-hashes", "redis-zsets",
   "redis-cache", "redis-ratelimit", "redis-lock", "redis-evict", "redis-cluster",
 ]
+
+[[track]]
+id = "cassandra"
+title = "Cassandra"
+blurb = "Primary keys, the token ring, replication, consistency levels and repair, then the storage engine: commit log, memtable, SSTables, Bloom filters, tombstones and compaction"
+lessons = [
+  "cass-keys", "cass-ring", "cass-rf", "cass-scale",
+  "cass-query", "cass-denorm", "cass-buckets",
+  "cass-cl", "cass-repair",
+  "cass-write", "cass-read", "cass-tombstone", "cass-compact",
+]
