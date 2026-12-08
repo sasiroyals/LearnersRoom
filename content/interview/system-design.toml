@@ -1330,3 +1330,170 @@ points = ["Per-tenant rate limits", "Fair scheduling of jobs per tenant", "State
 trap = "Just scaling up the shared database every time."
 follow = "How would you make the job queue fair between tenants?"
 see = ["sd/multi-tenancy", "sd/rate-limiting", "sd/backpressure"]
+
+# ---------- Cloud infrastructure (batch 5b) ----------
+
+[[q]]
+id = "sq-az-basics"
+level = "Junior"
+area = "Cloud"
+q = "What are regions and availability zones, and how do you use them for high availability?"
+answer = "A region is a geographic area such as us-east-1; it contains several availability zones, separate data centres with independent power and networking, about a millisecond apart. Zones fail independently, so you run servers in at least two, usually three zones behind a load balancer that spans them, and use a database with a synchronous standby in another zone (such as RDS Multi-AZ). Each zone must have spare capacity for a lost zone's share: with three zones, run at about two-thirds busy. Regions are far apart, so surviving a whole region failing is a separate, costlier multi-region design."
+points = ["A region contains several availability zones", "Zones fail independently", "Spread servers across two or three zones", "A synchronous standby database in another zone", "Spare capacity to absorb a lost zone"]
+trap = "Spreading across zones without the capacity to lose one."
+follow = "Why is three zones more common than two?"
+see = ["sd/regions-zones", "sd/fault-tolerance"]
+
+[[q]]
+id = "sq-active-active"
+level = "Senior"
+area = "Cloud"
+q = "Design active-active across US and EU regions for a SaaS product. How do you handle writes?"
+answer = "Give each tenant a home region, chosen at sign-up (also satisfying EU data residency). Geo routing sends users to the nearest region; requests for a tenant are served by its home region, which is the only one that writes that tenant's data, so there are no write conflicts. Data is replicated asynchronously to the other region for disaster recovery and, where useful, local reads. If a region fails, its tenants are failed over to the other, accepting seconds of lost writes and a runbook-driven promotion. Global data such as user accounts that span tenants either lives in a small globally consistent store (Spanner, CockroachDB, DynamoDB global tables with care) or has its own home. Avoid write-anywhere with last-writer-wins for anything that must add up."
+points = ["A home region per tenant", "Only the home region writes the tenant's data", "Geo routing to the nearest region", "Asynchronous replication for disaster recovery", "Avoid last-writer-wins for data that must add up"]
+trap = "Letting both regions write the same records and hoping conflicts are rare."
+follow = "What happens to a US user who travels to Europe?"
+see = ["sd/multi-region", "sd/multi-tenancy", "sd/consistency-models"]
+
+[[q]]
+id = "sq-region-down"
+level = "Mid-level"
+area = "Cloud"
+q = "Active-passive or active-active: which would you choose to survive a region outage, and why?"
+answer = "It depends on what the region outage must cost and whether distant users need lower latency. Active-passive (a replicated standby region) is much simpler and cheaper: failover takes minutes with a few seconds of data lost, and it does nothing for latency. Active-active serves users from several regions, recovers in about a minute and cuts latency for distant users, but costs roughly one full stack per region and forces you to solve multi-region writes. For most products whose users are in one area, active-passive (or even backups plus a tested rebuild) meets the RTO; choose active-active when latency for global users or an RTO of about a minute justifies the cost."
+points = ["Active-passive: simpler and cheaper", "Failover in minutes, seconds of data lost", "Active-active: lower latency, fast recovery", "Active-active must solve multi-region writes", "Choose by RTO and where users are"]
+trap = "Picking active-active by default."
+follow = "How would you test the failover?"
+see = ["sd/multi-region", "sd/disaster-recovery"]
+
+[[q]]
+id = "sq-containers-basics"
+level = "Junior"
+area = "Cloud"
+q = "What is a container, and how is it different from a virtual machine?"
+answer = "A container is an isolated process running from an image that bundles the app with its runtime and libraries. It shares the host's operating system kernel, using kernel features (namespaces and cgroups) to isolate what it sees and limit its CPU and memory. A virtual machine runs a whole guest operating system on virtualised hardware. So containers start in about a second rather than a minute, use less memory and pack densely onto machines, while VMs give stronger isolation. The image built in CI runs unchanged in every environment, which ends \"works on my machine\" problems."
+points = ["An image bundles the app and its dependencies", "Containers share the host kernel", "VMs run a whole guest operating system", "Containers start in seconds and pack densely", "VMs isolate more strongly"]
+trap = "Saying containers are lightweight VMs with their own kernel."
+follow = "Where should a containerised app keep its data?"
+see = ["sd/containers", "sd/inside-a-server"]
+
+[[q]]
+id = "sq-image-pipeline"
+level = "Mid-level"
+area = "Cloud"
+q = "Describe a good pipeline from a code change to a container running in production."
+answer = "On each merge, CI builds the image from the Dockerfile (pinned base image and dependencies), runs unit and integration tests inside it, scans it for known vulnerabilities, and pushes it to a registry tagged with the commit. The same image (never rebuilt) is deployed to staging, tested, and then promoted to production through a gradual rollout such as a canary. Configuration and secrets come from the environment or a secrets manager, not baked into the image. Rollback means deploying the previous tag. Images are kept small, rebuilt regularly to pick up base-image patches, and run as a non-root user."
+points = ["Build once per commit and tag it", "Test and scan the image in CI", "Promote the same image through environments", "Config and secrets injected, not baked in", "Roll back by deploying the previous tag"]
+trap = "Rebuilding the image separately for each environment."
+follow = "How do you patch a vulnerability in the base image across 50 services?"
+see = ["sd/containers", "sd/deployments"]
+
+[[q]]
+id = "sq-k8s-basics"
+level = "Junior"
+area = "Cloud"
+q = "What does Kubernetes do for you? Explain pods, Deployments and Services."
+answer = "Kubernetes runs containers across a cluster of machines and keeps them in the state you declare. A pod is the smallest unit it runs: one or more containers sharing a network address. A Deployment declares the desired state for a set of identical pods: which image, how many replicas, how much CPU and memory each requests, and how to roll out new versions; controllers keep that number running, replacing pods that die and scheduling them onto nodes with room. A Service gives those changing pods one stable name and load-balances across the ones that are ready, as reported by their readiness probes."
+points = ["Runs containers across a cluster", "Pod: the smallest unit, one or more containers", "Deployment: desired replicas, image and resources", "Controllers replace pods that die", "Service: a stable name over ready pods"]
+trap = "Describing Kubernetes as a container runtime."
+follow = "What's the difference between readiness and liveness probes?"
+see = ["sd/kubernetes", "sd/containers"]
+
+[[q]]
+id = "sq-k8s-outage"
+level = "Senior"
+area = "Cloud"
+q = "A Kubernetes node failed and a service was down for six minutes even though it had three replicas. Explain and fix."
+answer = "All three replicas were probably scheduled on the same node, because nothing told the scheduler to spread them. When the node stopped responding, it was marked NotReady after about 40 seconds and its pods were only evicted and rescheduled after the default five-minute toleration, so for roughly six minutes no replica was serving. Fixes: topology spread constraints or pod anti-affinity to place replicas on different nodes and zones; a PodDisruptionBudget so maintenance never takes too many at once; enough cluster capacity to absorb a lost node; optionally shorter not-ready tolerations for this service; and readiness probes so the Service routes only to healthy pods."
+points = ["Replicas were on the same node", "NotReady after about 40 seconds", "Rescheduling after a 5-minute toleration", "Topology spread or anti-affinity across nodes and zones", "Capacity to absorb a lost node"]
+trap = "Adding more replicas without spreading them."
+follow = "How would you make sure the cluster has room to reschedule?"
+see = ["sd/kubernetes", "sd/regions-zones", "sd/fault-tolerance"]
+
+[[q]]
+id = "sq-autoscale-basics"
+level = "Junior"
+area = "Cloud"
+q = "How does autoscaling work, and why do you keep CPU targets around 60% rather than 90%?"
+answer = "An autoscaler watches a metric (average CPU, requests per server, or queue depth for workers) and changes the number of servers between a minimum and maximum to keep it near a target. With target tracking, if CPU is 72% against a 60% target, it adds about 20% more servers. Scaling takes time: metrics are a minute or so old and new servers take seconds to minutes to start and pass health checks. A 60% target leaves headroom so existing servers can absorb growth while new ones arrive; at 90%, any rise overloads them before help comes. Scale in slowly with a cooldown to avoid flapping."
+points = ["Keep a metric near a target", "Between a minimum and a maximum", "Metrics and start-up make scaling lag", "Headroom absorbs growth while scaling", "Scale in slowly with a cooldown"]
+trap = "Assuming new capacity arrives instantly."
+follow = "What metric would you use for queue workers?"
+see = ["sd/autoscaling", "sd/capacity"]
+
+[[q]]
+id = "sq-flash-sale"
+level = "Senior"
+area = "Cloud"
+q = "A flash sale will bring 10× traffic at exactly 12:00. Autoscaling usually takes 4 minutes to react. Plan it."
+answer = "Don't rely on reactive scaling for a step change you know about. Before the sale: load test at 10× to find the real bottleneck; schedule a scale-up (raise the minimum) of app servers and workers a few minutes before 12:00; check every downstream limit, especially database connections and CPU, read replicas, caches (pre-warm hot product pages), and third-party rate limits such as the payment provider. During it: a waiting room or queue for checkout, rate limits per user, and load shedding of non-essential features (recommendations) to protect checkout. Use idempotent order creation so retries are safe. Afterwards, let target tracking scale back down gradually."
+points = ["Load test to find the bottleneck", "Scheduled scale-up before 12:00", "Check database and third-party limits", "Pre-warm caches", "Waiting room, rate limits and load shedding"]
+trap = "Raising the autoscaler's maximum and calling it done."
+follow = "How would a virtual waiting room work?"
+see = ["sd/autoscaling", "sd/backpressure", "sd/caching"]
+
+[[q]]
+id = "sq-serverless-fit"
+level = "Junior"
+area = "Cloud"
+q = "When is a serverless function a good fit, and when is it not?"
+answer = "Good fits: event-driven work and uneven traffic, such as reacting to file uploads, webhooks, queue messages, scheduled jobs, or an API with occasional use, because functions scale from zero, scale out quickly and you pay only per request and compute time, with no servers to manage. Poor fits: steady high-volume traffic, where always-on containers cost less per request; latency-critical paths where cold starts hurt; long-running jobs beyond the platform's limit (15 minutes on Lambda); and workloads holding lots of in-memory state or many database connections, unless you add a pooler or a queue."
+points = ["Event-driven and uneven traffic", "Scales from zero, pay per use", "Steady high volume is cheaper on containers", "Cold starts hurt latency-critical paths", "Run-time limits and connection bursts"]
+trap = "Saying serverless is always cheaper."
+follow = "How would you protect a relational database from a burst of function instances?"
+see = ["sd/serverless", "sd/connection-pooling"]
+
+[[q]]
+id = "sq-serverless-cost"
+level = "Mid-level"
+area = "Cloud"
+q = "Estimate the monthly cost of an API handler (100 ms, 512 MB) on AWS Lambda at 1 million and at 1 billion requests a month, and compare with containers."
+answer = "Lambda's us-east-1 list price is $0.20 per million requests plus about $0.0000166667 per GB-second. Each request uses 0.1 s × 0.5 GB = 0.05 GB-seconds. At 1 million requests: $0.20 + 50,000 GB-s × $0.0000166667 ≈ $0.83, about $1.03 before the free tier. At 1 billion: $200 + 50 million GB-s ≈ $833, about $1,033 a month. Two always-on Fargate tasks of 0.5 vCPU and 1 GB cost about $36 a month and, at around 100 requests a second each, four tasks (about $72) handle the 380 a second that a billion a month averages. So functions win massively at low volume and lose at steady high volume; real traffic peaks and engineering time shift the crossover."
+points = ["$0.20 per million requests", "GB-seconds = duration × memory", "About $1 at a million requests", "About $1,033 at a billion", "Always-on containers win at steady high volume"]
+trap = "Comparing only the per-request fee and forgetting compute time."
+follow = "How do peaks, rather than averages, change the container estimate?"
+see = ["sd/serverless", "sd/cost", "sd/capacity"]
+
+[[q]]
+id = "sq-deploy-strategies"
+level = "Junior"
+area = "Cloud"
+q = "Compare rolling, blue-green and canary deployments."
+answer = "Rolling replaces servers in batches: no downtime and little extra capacity, but a bad version spreads batch by batch and rolling back is another rollout. Blue-green starts a complete second environment with the new version and switches traffic in one step: rollback is an instant switch back, at the cost of double capacity during the deploy, and a bug reaches everyone at once. Canary sends a small share of traffic, say 5%, to the new version, compares its errors and latency with the old version, and widens in steps or rolls back automatically: it limits how many users a bad release affects. They combine well, for example a canary step inside a blue-green switch."
+points = ["Rolling: batches, no downtime, slower rollback", "Blue-green: two environments, instant switch back", "Blue-green needs double capacity", "Canary: a small share first, compare metrics", "Canary limits the blast radius"]
+trap = "Treating canary as just a slower rolling deploy without metric checks."
+follow = "What metrics would gate a canary?"
+see = ["sd/deployments", "sd/load-balancing"]
+
+[[q]]
+id = "sq-schema-deploy"
+level = "Mid-level"
+area = "Cloud"
+q = "You need to rename a database column used by a service that deploys with rolling updates. How do you do it without downtime?"
+answer = "During a rolling update old and new versions run at the same time against the same database, so each step must work with both. Expand-contract: first add the new column (expand) and deploy code that writes both columns while still reading the old; backfill existing rows into the new column; deploy code that reads the new column; deploy code that stops writing the old column; finally, once no running version uses it, drop the old column (contract). Each release is backward compatible and can be rolled back. Large backfills run in batches to avoid locking or overloading the database."
+points = ["Old and new versions share the database", "Add the new column first", "Write both, then backfill", "Switch reads, then stop writing the old", "Drop the old column last"]
+trap = "Renaming the column in the same release as the code change."
+follow = "How would you backfill 500 million rows safely?"
+see = ["sd/deployments", "sd/transactions"]
+
+[[q]]
+id = "sq-cost-cut"
+level = "Mid-level"
+area = "Cloud"
+q = "Your cloud bill doubled this year. How do you approach cutting it?"
+answer = "Measure first: tag resources by service and team, break the bill down, and track unit cost (per order or per thousand requests), since growth in usage isn't waste. Then remove waste: idle or forgotten environments, unattached disks, old snapshots, oversized instances (fleets at 15% CPU). Rightsize and autoscale so capacity follows demand. Only then commit, with savings plans or reserved capacity for the steady baseline. Move interruptible work such as batch jobs and CI to spot capacity. Look at architecture costs: data transfer (serve static files via a CDN, avoid chatty cross-zone traffic), storage classes with lifecycle rules, and caching to shrink database size. Keep the spare capacity that reliability needs."
+points = ["Tag and measure cost per service", "Track unit cost", "Remove idle and oversized resources first", "Commit to the baseline after rightsizing", "Spot for interruptible work; CDN and storage classes"]
+trap = "Buying three-year reservations before rightsizing."
+follow = "Which costs grow with traffic, and which don't?"
+see = ["sd/cost", "sd/autoscaling", "sd/cdn"]
+
+[[q]]
+id = "sq-cost-design"
+level = "Senior"
+area = "Cloud"
+q = "In a design interview you're asked what your video platform will cost. How do you answer?"
+answer = "Estimate the big drivers from the usage numbers rather than listing services. For video the dominant cost is usually delivery: bytes served per month (views × minutes × bitrate) times the CDN's per-GB price, so caching hit rates, adaptive bitrates and efficient codecs matter most. Next, storage: hours uploaded × renditions × size per hour, with lifecycle rules moving rarely watched videos to cheaper classes. Then transcoding compute, which suits spot capacity because it's interruptible and retryable. Databases and API servers are usually small by comparison. State assumptions, give an order of magnitude, and name the levers: CDN egress negotiation, storage tiers, codec choice and spot transcoding."
+points = ["Estimate the dominant drivers from usage", "Delivery bytes times CDN price dominates", "Storage times renditions with lifecycle tiers", "Transcoding on spot capacity", "State assumptions and name the levers"]
+trap = "Listing services without numbers, or pricing every server but ignoring egress."
+follow = "How would a better codec change the bill?"
+see = ["sd/cost", "sd/cdn", "sd/object-storage"]
