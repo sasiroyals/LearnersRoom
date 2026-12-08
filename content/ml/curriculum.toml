@@ -23,3 +23,13 @@ lessons = [
   "training-loop", "linear-regression", "learning-rate", "batch-size", "feature-scaling", "feature-engineering",
   "train-test-split", "overfitting", "bias-variance", "regularization", "logistic-regression", "decision-boundary",
 ]
+
+[[track]]
+id = "algorithms"
+title = "The classic algorithms"
+blurb = "Neighbours, naive Bayes, trees, forests, boosting, SVMs and kernels, then clustering, PCA, lasso, anomaly detection and recommenders, each trained live."
+lessons = [
+  "k-nearest-neighbours", "naive-bayes", "decision-trees", "split-quality", "random-forests", "gradient-boosting",
+  "svm", "kernel-trick",
+  "k-means", "hierarchical-clustering", "dbscan", "pca", "lasso", "anomaly-detection", "recommender-systems",
+]
