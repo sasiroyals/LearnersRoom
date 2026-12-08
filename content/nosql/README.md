@@ -32,3 +32,19 @@ Each answer is judged twice: on the data the learner sees, and on a changed copy
 `npDdb(true)`), so an answer that copies values from the screen fails. `tests/e2e/check_nosql_problems.cjs` checks
 that every solution passes, every `wrong` fails, and at least 85% of the problems give a different answer on the
 changed copy.
+
+## Interview questions: `interview/*.toml`, key `[[question]]`
+
+| Field | Meaning |
+|---|---|
+| `id` | `nqi-<words>` |
+| `level` | `Junior`, `Mid-level` or `Senior` (at least 15 of each) |
+| `area` | the group heading on the list, such as `MongoDB` or `Design scenarios` |
+| `q`, `answer` | the question and a strong answer (paragraphs split by a blank line; `backticks` for code) |
+| `points` | at least 3 things the interviewer listens for; learners tick them |
+| `trap`, `follow` | an answer that loses marks, and a likely follow-up |
+| `see` | `nosql/<lesson id>` or `nqp/<problem id>`; the lesson page lists the question under "In interviews" |
+| `code`, `engine` | optional, together: commands for the Playground console `mongo`, `redis` or `ddb`, run on its starting data. If they end in an error, the answer must name that error |
+
+The questions are built into `NOSQL_INTERVIEW` (next to the main Interview bank), so the NoSQL page and the
+Interview section's NoSQL topic share them and their progress.
