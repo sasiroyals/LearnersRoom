@@ -47,6 +47,24 @@ Checks that apply to every row:
 | Replica sets and write concern | A primary fails mid-write | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
 | Sharding and the shard key | Where new orders land | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
 
+## DynamoDB
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Tables, items and the primary key | Where items land, and what the key means | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Conditional writes | Writes that check first | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Item size and capacity units | What a read and a write cost | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
+| Query: one partition, a slice of the sort key | Query reads one partition, in order | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
+| Filters run after the read | A filter after the read | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
+| Scan and pagination | Scan reads everything, a page at a time | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Update expressions and atomic counters | Change an item in place | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Global secondary indexes | A second way in: a global secondary index | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Single-table design | One table, one request | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Transactions | All or nothing: TransactWriteItems | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Time to live | Items that expire | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| DynamoDB Streams | Every change, as a stream of records | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Hot partitions and write sharding | One busy key, one busy partition | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
+
 ## Not built yet
 
 MongoDB, DynamoDB, Redis, Cassandra and graph, and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.

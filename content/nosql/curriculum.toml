@@ -26,3 +26,14 @@ lessons = [
   "mongo-agg", "mongo-lookup",
   "mongo-replica", "mongo-shard",
 ]
+
+[[track]]
+id = "dynamodb"
+title = "DynamoDB"
+blurb = "Keys, queries, capacity, indexes, single-table design, transactions, TTL, streams and hot partitions, on a labelled DynamoDB model"
+lessons = [
+  "ddb-table", "ddb-cond", "ddb-capacity",
+  "ddb-query", "ddb-filter", "ddb-scan",
+  "ddb-update", "ddb-gsi", "ddb-single",
+  "ddb-transact", "ddb-ttl", "ddb-streams", "ddb-hot",
+]

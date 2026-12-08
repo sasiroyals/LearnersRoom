@@ -32,6 +32,7 @@ const mgOne = (d, keep)=> nqShow(keep ? nqProject(d, keep) : d, 0);
 /* ---------- the flow picture ---------- */
 /* cols: [{id, title, cap, gate, gateCls, docs:[{d, cls, hi, full}]}]; a doc shows as a one-line chip unless full */
 function mgChip(d, o={}){
+  if(o.text!==undefined) return `<div class="mg-chip mg-t${o.cls ? ' ' + o.cls : ''}" data-k="${nqEsc(o.k || mgKey(d))}">${o.text}</div>`;   /* compact one-line chip (DynamoDB track) */
   const show = o.fields ? nqProject(d, Object.fromEntries(o.fields.map(f=> [f, 1]))) : d;
   return `<div class="mg-chip${o.cls ? ' ' + o.cls : ''}" data-k="${nqEsc(o.k || mgKey(d))}">${Object.entries(show).map(([k, v])=> `<span class="mg-f${(o.hi || []).some(h=> h===k || h.startsWith(k + '.')) ? ' hi' : ''}${(o.fresh || []).includes(k) ? ' new' : ''}"><i>${nqEsc(k)}</i>${nqEsc(nqShow(v, 0))}</span>`).join('')}</div>`;
 }
