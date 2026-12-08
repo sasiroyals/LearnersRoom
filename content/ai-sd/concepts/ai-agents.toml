@@ -1,0 +1,225 @@
+id = "ai-agents"
+title = "Agents and tool calls"
+stage = "safe"
+focus = "A model that acts: timeouts, retries, idempotency keys and step budgets"
+lab = "agentloop"
+icon = "gpu"
+summary = "An agent is a loop: the model reads the conversation, asks for a tool, the service runs the tool, the result is added to the conversation, and the model reads it all again. Once a tool moves money or sends email, every distributed-systems problem comes back: a timeout does not mean the action failed, a blind retry can do it twice, and a model that loops costs more on every turn. The model chooses the steps; the system around it makes them safe."
+analogy = "A new assistant phoning suppliers from a checklist. If a call drops mid-order, they must not just order again: they quote the order number and ask whether it went through. And if they have phoned the same supplier six times, a manager takes over."
+edge = [["users", "agent"], ["agent", "gpu"], ["agent", "orders"], ["agent", "pay"], ["agent", "email"], ["agent", "staff"]]
+
+[[node]]
+id = "users"
+label = "Customer"
+kind = "client"
+tools = "Support chat"
+x = 80
+y = 250
+note = "\"My blender arrived broken. I want a refund.\""
+
+[[node]]
+id = "agent"
+label = "Agent service"
+kind = "service"
+tools = "The loop: call the model, run the tool it asks for, add the result, repeat"
+x = 330
+y = 250
+note = "Owns timeouts, retries, idempotency keys and the step budget."
+
+[[node]]
+id = "gpu"
+label = "Model"
+kind = "gpu"
+tools = "8B model on H100s, with tool descriptions in the prompt"
+x = 330
+y = 440
+note = "Reads the whole conversation on every call."
+
+[[node]]
+id = "orders"
+label = "Orders and policy"
+kind = "service"
+tools = "Internal read-only APIs: get_order, get_policy"
+x = 600
+y = 80
+note = "About 0.1 s each. Safe to retry."
+
+[[node]]
+id = "pay"
+label = "Payments API"
+kind = "ext"
+tools = "A payment provider's refund endpoint, which accepts an idempotency key"
+x = 840
+y = 200
+note = "0.4 s normally; sometimes 12 s."
+
+[[node]]
+id = "email"
+label = "Email queue"
+kind = "queue"
+tools = "A queue in front of the email sender"
+x = 840
+y = 360
+note = "send_email: about 0.15 s to enqueue."
+
+[[node]]
+id = "staff"
+label = "Support team"
+kind = "client"
+tools = "A human hand-off queue in the help-desk tool"
+x = 600
+y = 440
+note = "Takes over when the agent gives up."
+
+# ---------- chapters ----------
+[[sim]]
+id = "loop"
+title = "One refund, five model calls"
+intro = "The plan: look up the order, read the refund policy, issue the refund, email the customer, answer. Times come from the lab: the 8B model at batches of 32, and the tool times it states."
+outro = "Five model calls and four tools in about 13 s. The prompt grew from 1,550 to 2,790 tokens, and the five calls read 10,850 prompt tokens in total: an agent pays to re-read the conversation at every step."
+stats = {"Model calls" = "5", "Prompt tokens" = "10,850"}
+step = [
+  {from = "users", to = "agent", msg = "broken blender, refund please", talk = "My blender arrived broken. I want a refund.", say = "The agent service starts a conversation: 1,500 tokens of instructions and tool descriptions plus the message."},
+  {from = "agent", to = "gpu", msg = "what next?", talk = "Here is everything so far. What next?", say = "The model answers with a tool call: `get_order`. About **1.7 s** for 60 tokens at a batch of 32.", ms = 1700, took = "model call"},
+  {from = "agent", to = "orders", msg = "get_order, get_policy", talk = "Order 4417? Refund policy?", say = "Two read-only tools, about 0.1 s each, each with a model call before it. Each result adds about 250 tokens to the conversation.", ms = 200, took = "tools"},
+  {from = "agent", to = "pay", msg = "issue_refund £89", talk = "Refund £89 on order 4417.", say = "The first tool with a side effect. Money moves.", ms = 400, took = "refund", ask = {q = "Which tool needs the most care if its call times out?", options = ["get_order", "issue_refund", "get_policy"], answer = 1, why = "Reading twice is harmless. Refunding twice is not."}},
+  {from = "agent", to = "email", msg = "send_email", talk = "Tell the customer the refund is on its way.", say = "Queued for the email sender.", ms = 150, took = "email"},
+  {from = "agent", to = "users", msg = "refund issued", talk = "Done: £89 is on its way back to your card.", say = "The fifth model call writes the answer. About **13 s** in all, almost all of it model calls."},
+]
+
+[[sim]]
+id = "double"
+title = "A timeout is not a failure"
+intro = "The payments API is slow today: a refund takes 12 s. The agent's tool timeout is 10 s, and it retries once."
+outro = "Two refunds for one blender. The first call timed out on the agent's side but finished on the payments side, and the retry was a new request. With an idempotency key, the retry asks for the result of the first refund instead of making a second."
+step = [
+  {from = "agent", to = "pay", msg = "issue_refund £89", talk = "Refund £89 on order 4417.", say = "The payments API is working, just slowly: **12 s**.", wait = "10 s, then the agent gives up"},
+  {from = "pay", to = "agent", msg = "timed out (refund still happens)", talk = "...", say = "The agent sees a timeout. On the far side, the refund completes 2 s later.", data = {pay = "refund 1 done"}, ask = {q = "Did the refund fail?", options = ["Yes, it timed out", "Unknown: a timeout only means the answer did not arrive in time", "No, it was never sent"], answer = 1, why = "In the lab, the refund still goes through after the agent's timeout."}},
+  {from = "agent", to = "pay", msg = "retry: issue_refund £89", talk = "Refund £89 on order 4417.", say = "A blind retry is a brand-new refund request.", data = {pay = "refund 2 done"}},
+  {from = "agent", to = "pay", msg = "retry, key r-4417-1", talk = "Refund with key r-4417-1, please.", say = "The fix: the agent service (not the model) attaches an **idempotency key** made from the order and the step. The provider sees the key again and returns the first refund's result.", ask = {q = "Who should create the idempotency key?", options = ["The model, in its tool call", "The agent service, from the order and step", "The customer"], answer = 1, why = "The model might write a different key on the retry; the service makes the same one every time."}},
+  {from = "agent", to = "users", msg = "one refund", talk = "Done: £89 is on its way back.", say = "With a 2 s timeout and the same key: exactly **one** refund, finished in about 25 s."},
+]
+
+[[sim]]
+id = "budget"
+title = "A model that loops"
+intro = "The model keeps calling get_policy instead of moving on. Each call re-reads the whole conversation, now 250 tokens longer."
+outro = "A step budget of 6 model calls stopped it after about 14,000 prompt tokens and handed the case to a person. Without a budget, 12 calls read 39,060 prompt tokens and still refunded nothing."
+step = [
+  {from = "agent", to = "gpu", msg = "what next?", talk = "Here is everything so far.", say = "\"Call get_policy.\" Again. Each call is slower than the last: the prompt is longer.", ms = 2400, took = "model call"},
+  {from = "agent", to = "orders", msg = "get_policy (again)", talk = "Refund policy?", say = "The same answer, 250 more tokens in the conversation.", ask = {q = "Why does each loop cost more than the one before?", options = ["Tools get slower", "Every model call re-reads the whole conversation, which keeps growing", "Prices change"], answer = 1, why = "In the lab, 6 calls read 13,950 prompt tokens and 12 calls read 39,060."}},
+  {from = "agent", to = "staff", msg = "hand off after 6 calls", talk = "I couldn't finish this. Passing it to a colleague with the full conversation.", say = "The **step budget** is in the agent service, not in the prompt. A person picks it up with everything the agent saw."},
+  {from = "agent", to = "users", msg = "a person will help", talk = "A colleague is taking over your refund.", say = "Better than an agent that loops for minutes or guesses."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Traffic here is agent steps a second. Each refund conversation takes 9 steps: 5 model calls (5/9 of the traffic), 2 lookups, 1 refund and 1 email. A model call averages 2,170 prompt tokens and 78 answer tokens, so one H100 serves about 14 calls a second (this module's GPU model). Which part needs the servers?"
+rps = 100
+flow = [
+  {name = "Model calls", share = 0.5556, path = ["users", "agent", "gpu"]},
+  {name = "Lookups", share = 0.2222, path = ["users", "agent", "orders"]},
+  {name = "Refunds", share = 0.1111, path = ["users", "agent", "pay"]},
+  {name = "Emails", share = 0.1111, path = ["users", "agent", "email"]},
+]
+node = [
+  {id = "agent", n = 2},
+  {id = "gpu", n = 5, max = 80, serve = {gpu = "h100", model = "8b", prompt = 2170, output = 78}},
+  {id = "orders", n = 1},
+  {id = "email", n = 1},
+]
+goal = [
+  {text = "Push traffic until the **model** goes past 100%.", overload = "gpu", hold = 2},
+  {text = "Run **50** refund conversations a second (**450** steps) with under **1%** errors.", rps = 450, err = 1, win = "About 23 H100s for 250 model calls a second. The tools barely notice."},
+  {text = "At **300** steps a second, **kill a server** and keep errors under **1%**.", rps = 300, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "An **agent** is a loop around a model: the model reads the conversation and asks for a **tool call**, the service runs it and appends the result, and the model reads everything again. A five-step refund is five model calls, and the last one reads the longest prompt.",
+  "Tools with side effects bring back distributed-systems rules. A **timeout** means the answer did not arrive, not that the action failed: in the lab, a slow refund times out and still happens, and a blind retry refunds twice. The agent service attaches an **idempotency key** made from the order and step, so a retry returns the first result.",
+  "The model can loop, and every turn costs more than the last because the conversation keeps growing. A **step budget** in the service, plus a hand-off to a person with the full conversation, bounds both cost and time.",
+]
+flow_title = "One step"
+flow = [
+  {t = "Model call", d = "reads the whole conversation, asks for a tool"},
+  {t = "Check", d = "allowed tool? within budget?"},
+  {t = "Run the tool", d = "timeout; retry with the same key"},
+  {t = "Append the result", d = "and loop, or answer"},
+]
+key = [
+  {term = "Agent", means = "A loop in which a model chooses tool calls and reads their results until it can answer."},
+  {term = "Tool call", means = "A structured request from the model (name and arguments) that the service runs."},
+  {term = "Idempotency key", means = "An id sent with a request so that repeating it returns the first result instead of acting twice."},
+  {term = "Step budget", means = "The most model calls the service allows for one task before handing it off."},
+  {term = "Hand-off", means = "Passing the task, with the conversation, to a person."},
+]
+numbers = [
+  "The refund plan in the lab: **5** model calls, **10,850** prompt tokens, about **13 s**, about **$0.0007** of GPU time.",
+  "Payments slow (12 s) with a 10 s timeout and a blind retry: **2** refunds. A 2 s timeout with the same key: **1** refund, about **25 s**.",
+  "A looping model: **13,950** prompt tokens by call 6, **39,060** by call 12.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "The loop", text = ["Model, tool, result, repeat.", "Each call re-reads everything."], sim = "loop"},
+  {title = "Timeouts and retries", text = ["A timeout is not a failure.", "Retry with the same idempotency key."], sim = "double"},
+  {title = "Budgets", text = ["Cap the model calls.", "Hand off with the conversation."], sim = "budget"},
+]
+choose = [
+  {q = "The refund tool timed out. What does the agent service do?", option = [
+    {name = "Retry with the same idempotency key, made by the service", grade = "Strong", text = "The provider returns the first refund instead of making a second.", sim = "double"},
+    {name = "Let the model decide whether to call issue_refund again", grade = "Weak", text = "A new call is a new refund."},
+  ]},
+  {q = "How do you stop an agent that loops?", option = [
+    {name = "A step budget in the service, then a hand-off to a person", grade = "Strong", text = "Bounded cost, and the customer still gets help.", sim = "budget"},
+    {name = "Tell the model in the prompt not to repeat itself", grade = "Weak", text = "The model already ignored its plan once."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Retries on side effects", pick = "Same idempotency key", over = "Blind retry", why = "A blind retry refunded twice in the lab."},
+  {choice = "Timeout", pick = "Short, with a safe retry", over = "Long, hoping it finishes", why = "With the key, a short timeout costs nothing extra."},
+  {choice = "Limits", pick = "Step budget in code", over = "Instructions in the prompt", why = "The service always enforces it; the model may not."},
+]
+related = []
+
+[learn.interview]
+intro = "Treat the agent as a distributed system whose planner is a model: tools, timeouts, retries and budgets."
+when = [
+  "Designing an assistant that takes actions: refunds, bookings, emails.",
+  "Asked how an agent stays reliable.",
+  "Asked about the cost of multi-step agents.",
+]
+say = [
+  {weak = "The model calls the refund API and we retry on errors.", strong = "The agent service runs every tool with a timeout and retries side effects with an idempotency key it creates from the order and step, so a slow refund is never issued twice."},
+  {weak = "We prompt the model to stop when it is stuck.", strong = "The service enforces a step budget and hands the conversation to a person; each model call re-reads the growing conversation, so loops get more expensive every turn."},
+]
+traps = [
+  "Treating a timeout as a failure.",
+  "Letting the model generate the idempotency key.",
+  "No step budget, so a loop runs up the bill.",
+]
+
+[[learn.check]]
+q = "A refund call timed out. What do you know?"
+options = ["The refund failed", "Nothing about the refund: only that the answer did not arrive in time", "The refund succeeded"]
+answer = 1
+why = "In the lab it completed 2 s after the timeout."
+
+[[learn.check]]
+q = "What makes a retry of issue_refund safe?"
+options = ["A longer timeout", "Sending the same idempotency key", "Asking the model first"]
+answer = 1
+why = "The provider recognises the key and returns the first result."
+
+[[learn.check]]
+q = "Why does the fifth model call cost more than the first?"
+options = ["The model gets tired", "It reads a longer conversation: every tool result was added", "GPUs slow down"]
+answer = 1
+why = "From 1,550 prompt tokens on the first call to 2,790 on the fifth."
+
+[[learn.check]]
+q = "Where does the step budget belong?"
+options = ["In the system prompt", "In the agent service's code", "In the payments API"]
+answer = 1
+why = "Code always enforces it."

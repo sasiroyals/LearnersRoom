@@ -1,0 +1,231 @@
+id = "ai-observability"
+title = "AI observability"
+stage = "safe"
+focus = "Counters for every request, sampled traces for quality, and what to keep"
+lab = "aiobs"
+icon = "stream"
+summary = "An AI service can get worse without a single error: answers come back on time, with status 200, and are wrong. Watching it takes two layers. Counters on every request (tokens, time to first token, errors, cost) catch load and cost problems in minutes. A small sample of full traces, graded automatically, catches quality problems. Keeping every prompt and answer costs storage, grading and privacy, and does not make the alert much faster."
+analogy = "A restaurant. The till counts every order and every minute of waiting, so a kitchen that slows down shows up at once. Whether the food got worse, only tasting tells you, and the manager tastes a few plates an hour rather than every plate."
+edge = [["users", "app"], ["app", "gpu"], ["app", "pipe"], ["pipe", "metrics"], ["pipe", "traces"], ["traces", "judge"], ["judge", "metrics"], ["metrics", "oncall"]]
+
+[[node]]
+id = "users"
+label = "Users"
+kind = "client"
+tools = "A chat assistant"
+x = 80
+y = 250
+note = "100 requests a second."
+
+[[node]]
+id = "app"
+label = "Chat service"
+kind = "service"
+tools = "Service with OpenTelemetry tracing"
+x = 300
+y = 250
+note = "Records counters for every request; keeps the full text for a sample."
+
+[[node]]
+id = "gpu"
+label = "Model"
+kind = "gpu"
+tools = "8B model on H100s"
+x = 300
+y = 440
+note = "1,000 prompt tokens, 250 answer tokens on a normal day."
+
+[[node]]
+id = "pipe"
+label = "Telemetry pipeline"
+kind = "stream"
+tools = "OpenTelemetry collector into a log stream"
+x = 520
+y = 250
+note = "Counters from everyone, text from the sample."
+
+[[node]]
+id = "metrics"
+label = "Metrics and alerts"
+kind = "db"
+tools = "Time-series database with alert rules (Prometheus-style)"
+x = 740
+y = 120
+note = "Tokens per request, time to first token, errors, cost, quality score."
+
+[[node]]
+id = "traces"
+label = "Trace store"
+kind = "store"
+tools = "Object storage, personal details masked, kept 30 days"
+x = 740
+y = 380
+note = "About 6 KB per trace with text."
+
+[[node]]
+id = "judge"
+label = "Grader"
+kind = "gpu"
+tools = "8B grader model with a rubric"
+x = 880
+y = 250
+note = "Grades each kept trace: good answer or not."
+
+[[node]]
+id = "oncall"
+label = "On-call engineer"
+kind = "client"
+tools = "Paging tool"
+x = 880
+y = 60
+note = "Woken by an alert, not by customers."
+
+# ---------- chapters ----------
+[[sim]]
+id = "tokens"
+title = "A bug that only counters see"
+intro = "A prompt-template change accidentally includes the conversation history twice. Every prompt grows from 1,000 to 2,000 tokens. Nothing fails."
+outro = "Every request reports its token count, so the alert fired after one 5-minute window, whatever share of traces was kept. Until the fix, each answer cost 80% more GPU time (this module's GPU model)."
+step = [
+  {from = "users", to = "app", msg = "a normal question", talk = "How do I reset my password?", say = "Answers still look fine to users."},
+  {from = "app", to = "gpu", msg = "prompt: 2,000 tokens", talk = "...the history, and the history again...", say = "Double the prompt: the GPU does more work for the same answer."},
+  {from = "app", to = "pipe", msg = "tokens_in = 2,000", talk = "Counters for this request.", say = "Counters are a few bytes and cover **every** request: tokens in and out, time to first token, errors, model, cost."},
+  {from = "pipe", to = "metrics", msg = "tokens per request ×2", talk = "Average prompt: 2,000.", say = "The alert rule compares the 5-minute average with last week's.", ask = {q = "Would keeping more full traces catch this faster?", options = ["Yes", "No: the token counter already covers every request", "Only at 100%"], answer = 1, why = "In the lab, the token alert fires in 5 minutes even at 0.01% sampling."}},
+  {from = "metrics", to = "oncall", msg = "page: prompt size doubled", talk = "Prompts doubled after the 14:02 deploy.", say = "Found in **5 minutes**, rolled back before the bill noticed.", ask = {q = "Users saw normal answers. What did the bug cost?", options = ["Nothing", "About 80% more GPU time per answer until the fix", "Only storage"], answer = 1, why = "Prompt tokens are model work: 2,000 instead of 1,000 per answer in this module's GPU model."}},
+]
+
+[[sim]]
+id = "quality"
+title = "Worse answers, no errors"
+intro = "The retrieval index is rebuilt with a bug: half the documents are missing. Answers come back fast, with status 200, and more of them are wrong."
+outro = "With 1% of traces kept, 60 graded answers a minute were enough to see good answers fall from 85% to 70% within a minute (43 samples were needed). With timings only, nothing could ever be graded: customers would notice first."
+step = [
+  {from = "app", to = "pipe", msg = "1% of requests: full text", talk = "Prompt, retrieved chunks, answer.", say = "1 request in 100 keeps its text, with personal details masked: **60 a minute** at 100 a second."},
+  {from = "pipe", to = "traces", msg = "store the trace", talk = "Keep for 30 days.", say = "About 6 KB each: **15.5 GB** over 30 days at 1%, **1,555 GB** at 100%."},
+  {from = "traces", to = "judge", msg = "grade this answer", talk = "Does it answer from the documents?", say = "The grader marks each answer good or not. About **$7.78** a day at 1%; **$778** a day if every answer were graded.", ask = {q = "How many graded answers does it take to see good answers fall from 85% to 70%?", options = ["About 5", "About 43", "About 10,000"], answer = 1, why = "A one-sided test at 95% confidence with 80% power, worked out in the lab."}},
+  {from = "judge", to = "metrics", msg = "quality 70% (was 85%)", talk = "Good answers: 70%.", say = "A **quality score** is just another metric, with its own alert."},
+  {from = "metrics", to = "oncall", msg = "page: quality dropped", talk = "Answer quality fell after the index rebuild.", say = "Alerted within about a minute. At 0.01% sampling the same alert would take 72 minutes."},
+]
+
+[[sim]]
+id = "privacy"
+title = "What a trace may keep"
+intro = "Full traces hold what people typed: names, addresses, order numbers, sometimes health or money details."
+outro = "Mask personal details before the trace is stored, keep traces for a fixed time, limit who can read them, and keep only the share you need. 1% answered every question this lab asks of quality; 100% only added storage, grading and risk."
+step = [
+  {from = "users", to = "app", msg = "My address is 12 High Street...", talk = "My address is 12 High Street, my card ends 4417...", say = "Real conversations carry personal data."},
+  {from = "app", to = "pipe", msg = "masked: [ADDRESS], [CARD]", talk = "My address is [ADDRESS], my card ends [CARD]...", say = "Masking happens before the text leaves the service. The answer can still be graded.", ask = {q = "Where should personal details be masked?", options = ["In the trace store, later", "In the service, before the trace is sent", "Never: engineers need everything"], answer = 1, why = "Data that never leaves cannot leak from the pipeline or the store."}},
+  {from = "pipe", to = "traces", msg = "kept 30 days, access logged", talk = "Store, expire after 30 days.", say = "A fixed retention and audited access: traces are customer data."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Every request reaches the model and sends counters down the telemetry pipeline; 1% also keep their text and are graded. Capacities come from this module's models: one H100 grader handles about 21 grades a second. Does the grader ever need a second server?"
+rps = 100
+flow = [
+  {name = "Answers", share = 0.99, path = ["users", "app", "gpu", "pipe"]},
+  {name = "Graded samples", share = 0.01, path = ["users", "app", "gpu", "pipe", "traces", "judge"]},
+]
+node = [
+  {id = "app", n = 2},
+  {id = "gpu", n = 6, max = 60, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
+  {id = "pipe", n = 1},
+  {id = "traces", n = 1},
+  {id = "judge", n = 1, max = 10, serve = {gpu = "h100", model = "8b", prompt = 1400, output = 50}},
+]
+goal = [
+  {text = "Push traffic until the **model** goes past 100%.", overload = "gpu", hold = 2},
+  {text = "Answer **500** requests a second with under **1%** errors.", rps = 500, err = 1, win = "About 26 H100s answer; one grader handles the 5 graded samples a second."},
+  {text = "At **400** a second, **kill a server** and keep errors under **1%**.", rps = 400, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "AI services fail quietly: the answer arrives on time with status 200 and is wrong, or costs twice as much. Watch two layers. **Counters** on every request (tokens in and out, time to first token, errors, model, cost) are tiny and catch load and cost problems in minutes.",
+  "Quality needs the text. Keep a **sample** of full traces (prompt, retrieved chunks, answer), **grade** them automatically, and treat the quality score as a metric with an alert. In the lab, 43 graded answers show a fall from 85% to 70%; at 1% sampling that takes about a minute, and keeping 100% only multiplies storage by 100.",
+  "Traces are customer data. Mask personal details before they leave the service, keep them for a fixed time, and log who reads them.",
+]
+flow_title = "Every request"
+flow = [
+  {t = "Counters", d = "every request: tokens, time, errors, cost"},
+  {t = "Sample", d = "1% keep text, personal details masked"},
+  {t = "Grade", d = "a grader marks each kept answer"},
+  {t = "Alert", d = "on counters and on the quality score"},
+]
+key = [
+  {term = "Counter", means = "A number recorded for every request: tokens, time to first token, errors, cost."},
+  {term = "Trace", means = "The full record of one request: prompt, retrieved chunks, tool calls, answer, timings."},
+  {term = "Sampling", means = "Keeping full traces for only a share of requests."},
+  {term = "Quality score", means = "The share of sampled answers a grader marks good, tracked like any metric."},
+  {term = "Redaction", means = "Masking personal details before a trace is stored."},
+]
+numbers = [
+  "100 requests a second, 6 KB per full trace, 30 days: **1,555 GB** at 100%, **15.5 GB** at 1%, **155 MB** at 0.01%.",
+  "Grading every answer with an 8B grader: about **$778** a day; 1%: about **$7.78**.",
+  "43 graded answers show 85% → 70%: about **1 minute** at 1%, **72 minutes** at 0.01%, **never** with timings only.",
+  "Doubled prompts: caught by the token counter in **5 minutes**; each answer costs **80%** more meanwhile.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Counters", text = ["Every request, a few bytes.", "Catch cost and load bugs."], sim = "tokens"},
+  {title = "Graded samples", text = ["Quality needs the text.", "A small sample is enough."], sim = "quality"},
+  {title = "Privacy", text = ["Mask before storing.", "Fixed retention, logged access."], sim = "privacy"},
+]
+choose = [
+  {q = "How much of the text do you keep?", option = [
+    {name = "A small sample, masked and graded; counters for everything", grade = "Strong", text = "Fast quality alerts for a hundredth of the storage.", sim = "quality"},
+    {name = "Every prompt and answer, forever", grade = "Weak", text = "1,555 GB a month and every customer's words at risk."},
+  ]},
+  {q = "Prompts suddenly double in size. What catches it?", option = [
+    {name = "A tokens-per-request counter with an alert", grade = "Strong", text = "Covers every request; fires in one window.", sim = "tokens"},
+    {name = "Reading sampled traces by hand", grade = "Weak", text = "Someone has to happen to look."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Text kept", pick = "A sample", over = "Everything", why = "1% alerted as fast as 100% in the lab, for 1% of the storage and grading."},
+  {choice = "Quality signal", pick = "Graded samples with an alert", over = "Errors and latency", why = "Wrong answers return status 200."},
+  {choice = "Personal data", pick = "Masked in the service", over = "Masked later", why = "What never leaves cannot leak."},
+]
+related = []
+
+[learn.interview]
+intro = "Explain how you would know an AI feature got worse, cheaper or slower, without storing everything."
+when = [
+  "Any production LLM feature.",
+  "Asked how you monitor model quality.",
+  "Asked about logging prompts and privacy.",
+]
+say = [
+  {weak = "We log all prompts and responses.", strong = "Counters for every request, and a 1% sample of masked traces graded automatically; the quality score has its own alert. That alerts on an 85% to 70% drop in about a minute at 100 requests a second."},
+  {weak = "We alert on errors and latency.", strong = "Errors and latency miss quiet failures: a broken index still returns 200 on time. We alert on tokens per request, cost and a graded quality score too."},
+]
+traps = [
+  "Only errors and latency.",
+  "Storing every prompt and answer without masking.",
+  "No baseline, so a doubled prompt looks normal.",
+]
+
+[[learn.check]]
+q = "Retrieval breaks and answers get worse. Which signal shows it?"
+options = ["The error rate", "A graded quality score from sampled traces", "Time to first token"]
+answer = 1
+why = "Nothing errors and the timings are normal."
+
+[[learn.check]]
+q = "Why keep only 1% of full traces?"
+options = ["The law requires it", "It answers the quality question almost as fast, for 1% of the storage, grading and risk", "Traces are useless"]
+answer = 1
+why = "43 graded answers are enough to see the drop in the lab."
+
+[[learn.check]]
+q = "Which incident is caught the same way at any sampling rate?"
+options = ["Worse answers", "Prompts doubling in size", "A grader bug"]
+answer = 1
+why = "Token counters cover every request."
+
+[[learn.check]]
+q = "Where are personal details masked?"
+options = ["In the trace store", "In the service, before the trace is sent", "In the dashboard"]
+answer = 1
+why = "Then the pipeline and store never hold them."

@@ -203,7 +203,7 @@ def test_traffic_numbers_are_sane():
 
 def test_ai_files_do_not_redeclare_globals():
     """All src/js files share one script scope: a second top-level `const aiCos` stops the whole page."""
-    files = [p for p in sorted((ROOT / "src" / "js").glob("*.js")) if re.match(r"(70-aisd|15[mno]-)", p.name)]
+    files = [p for p in sorted((ROOT / "src" / "js").glob("*.js")) if re.match(r"(70-aisd|15[mnop]-)", p.name)]
     names = [m for p in files for m in re.findall(r"^(?:const|let|function)\s+([A-Za-z_$][\w$]*)", p.read_text(), re.M)]
     dupes = sorted({n for n in names if names.count(n) > 1})
     assert not dupes, f"declared twice: {dupes}"

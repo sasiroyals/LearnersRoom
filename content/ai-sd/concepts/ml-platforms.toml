@@ -1,0 +1,229 @@
+id = "ml-platforms"
+title = "ML platforms: features, serving and rollout"
+stage = "safe"
+focus = "Fresh features in milliseconds, shadow rollouts, and catching a broken model before labels arrive"
+lab = "mlplat"
+icon = "stream"
+summary = "Most production models are not chatbots: they score payments, rank feeds and predict demand, thousands of times a second, inside someone else's latency budget. The model is a few milliseconds of the work. The platform around it computes features once as events stream in, serves them in milliseconds, uses the same feature definitions for training and serving, and tries each new model in shadow before it decides anything, because the true labels can take a month to arrive."
+analogy = "A bank clerk approving card payments. They cannot phone around for the customer's last hour of spending on every payment; a running tally is kept for them as payments happen. And a new clerk first works beside the old one, writing down what they would decide, before anyone acts on their decisions."
+edge = [["card", "auth"], ["auth", "scorer"], ["scorer", "fstore"], ["auth", "events"], ["events", "agg"], ["agg", "fstore"], ["events", "offline"], ["offline", "train"], ["train", "scorer"]]
+
+[[node]]
+id = "card"
+label = "Card network"
+kind = "client"
+tools = "Authorisation requests from card terminals and websites"
+x = 80
+y = 250
+note = "2,000 payments a second; the whole authorisation has a strict time limit."
+
+[[node]]
+id = "auth"
+label = "Payments service"
+kind = "service"
+tools = "Authorisation service"
+x = 290
+y = 250
+note = "Gives the fraud score 100 ms."
+
+[[node]]
+id = "scorer"
+label = "Fraud scorer"
+kind = "service"
+tools = "A gradient-boosted tree model served on CPUs (v1 live, v2 in shadow)"
+x = 520
+y = 100
+note = "About 2 ms to score 30 features."
+
+[[node]]
+id = "fstore"
+label = "Online feature store"
+kind = "cache"
+tools = "Key-value store (Redis or DynamoDB) of each card's latest features"
+x = 820
+y = 100
+note = "Read in about 3 ms."
+
+[[node]]
+id = "events"
+label = "Payment events"
+kind = "queue"
+tools = "Kafka topic of every payment"
+x = 290
+y = 430
+note = "One event per payment."
+
+[[node]]
+id = "agg"
+label = "Stream processor"
+kind = "stream"
+tools = "Flink job computing spending per card over 1 hour, 1 day, 30 days"
+x = 560
+y = 300
+note = "Updates the 10 aggregates as each payment arrives."
+
+[[node]]
+id = "offline"
+label = "Offline store"
+kind = "store"
+tools = "Data warehouse tables, built from the same feature definitions"
+x = 560
+y = 450
+note = "History for training, with chargeback labels joined later."
+
+[[node]]
+id = "train"
+label = "Training"
+kind = "worker"
+tools = "Scheduled training job and model registry"
+x = 840
+y = 400
+note = "Produces v2, with its feature definitions pinned."
+
+# ---------- chapters ----------
+[[sim]]
+id = "features"
+title = "Features in milliseconds"
+intro = "To score a payment, the model needs 30 features, 10 of them recent spending: how much this card spent in the last hour, day and month. Numbers are the lab's stated assumptions."
+outro = "Computing the aggregates per payment from the database took about 40 ms and 20,000 queries a second, four times what the database handles. Computing them once as events stream in, and reading them from a key-value store, makes the score about 7 ms."
+stats = {"Payments a second" = "2,000"}
+step = [
+  {from = "card", to = "auth", msg = "authorise £64", talk = "Card 4417, £64, online electronics.", say = "The payments service gives the fraud score **100 ms**."},
+  {from = "auth", to = "scorer", msg = "score this payment", talk = "How risky?", say = "The model needs the card's recent spending."},
+  {from = "scorer", to = "fstore", msg = "features for card 4417", talk = "Latest features?", say = "One read, about **3 ms**. The 10 aggregates are already computed.", ms = 3, took = "feature read", ask = {q = "Why not compute the 10 aggregates from the payments database on each payment?", options = ["It would be wrong", "10 queries × 2,000 payments a second is 20,000 queries a second: 4 times what the database handles", "Databases cannot sum"], answer = 1, why = "And each takes about 40 ms at p99."}},
+  {from = "auth", to = "events", msg = "payment event", talk = "Card 4417 paid £64.", say = "Every payment is also an event."},
+  {from = "events", to = "agg", msg = "update card 4417", talk = "Add £64 to the last hour.", say = "The stream processor keeps running totals per card, computed **once** per payment instead of on every read."},
+  {from = "agg", to = "fstore", msg = "1h: £412, 1d: £530", talk = "New totals for card 4417.", say = "Fresh within seconds. A nightly table would be up to a day old: a stolen card used 40 times in the last hour would look quiet."},
+]
+
+[[sim]]
+id = "skew"
+title = "Same features for training and serving"
+intro = "v2 is trained from the offline store. Its training pipeline converts amounts to pounds; the online feature code sends them in pence."
+outro = "Every amount looks a hundred times bigger to v2 in production than in training: a training-serving skew. One feature definition, used to build both the offline tables and the online store, removes the second copy of the logic where the bug lived."
+step = [
+  {from = "events", to = "offline", msg = "payments with chargebacks", talk = "History, with labels joined later.", say = "Chargebacks arrive weeks after the payment, so labels are about **30 days** behind."},
+  {from = "offline", to = "train", msg = "amount_1h in pounds", talk = "Train v2.", say = "v2 learns that £400 in an hour is a lot for this kind of card."},
+  {from = "train", to = "scorer", msg = "deploy v2", talk = "v2 is ready.", say = "Offline tests pass: they use the offline features too.", ask = {q = "Fraud labels come from chargebacks. When does a training example get its label?", options = ["At once", "About 30 days after the payment", "Never"], answer = 1, why = "Which is why a new model cannot be judged on labels in its first month."}},
+  {from = "scorer", to = "fstore", msg = "amount_1h = 41,200", talk = "Latest features?", say = "The online feature is in **pence**. To v2, every card just spent £41,200.", ask = {q = "Why did the offline tests miss this?", options = ["The tests were too small", "They used the offline features, which were correct", "Trees cannot handle money"], answer = 1, why = "The bug is in the difference between two pipelines, which offline tests never see."}},
+]
+
+[[sim]]
+id = "shadow"
+title = "Shadow first, because labels are late"
+intro = "Fraud labels arrive about 30 days after a payment. A broken model rolled out to everyone would decide 30 days of payments before the labels showed it."
+outro = "In shadow, v2 scored every payment and decided none. Its scores were compared with v1's on the same payments, and the gap was obvious within an hour. No customer was affected; rolled out to everyone and caught by labels, it would have decided about 5 billion payments."
+step = [
+  {from = "auth", to = "scorer", msg = "score this payment", talk = "How risky?", say = "v1 decides. v2 also scores the same payment, and its score is only logged.", data = {scorer = "v1 live, v2 shadow"}},
+  {from = "scorer", to = "fstore", msg = "features", talk = "Latest features?", say = "Both versions read the same features, so they can be compared payment by payment."},
+  {from = "scorer", to = "auth", msg = "v1's decision", talk = "Approve.", say = "Only v1's answer is used. v2 adds a few CPU milliseconds and no risk.", ask = {q = "How do you notice a broken v2 without waiting for labels?", options = ["You cannot", "Compare its score distribution with v1's on the same payments", "Ask customers"], answer = 1, why = "In the lab, an hour of shadow scores shows it; labels take about 30 days."}},
+  {from = "scorer", to = "train", msg = "v2 scores look wrong: block", talk = "On the same payments, v2's scores are far higher than v1's.", say = "Blocked in the registry. After a fix, v2 goes to a canary, then everyone."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "The scoring path at 2,000 card payments a second. Each scorer CPU instance handles about 2,000 scores a second (an assumption, like the lab's); feature reads hit the online store. Grow the traffic toward a holiday peak: what runs out first?"
+rps = 2000
+flow = [
+  {name = "Payments", share = 1.0, path = ["card", "auth", "scorer", "fstore"]},
+]
+node = [
+  {id = "auth", n = 1},
+  {id = "scorer", n = 2, cap = 2000, ms = 2},
+  {id = "fstore", n = 1},
+]
+goal = [
+  {text = "Push traffic until the **scorer** goes past 100%.", overload = "scorer", hold = 2},
+  {text = "Score a holiday peak of **10,000** payments a second with under **1%** errors.", rps = 10000, err = 1, win = "About 7 scorer instances and 5 payment-service instances; one feature store instance is still mostly idle."},
+  {text = "At **8,000** a second, **kill a server** and keep errors under **1%**.", rps = 8000, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Real-time models live inside someone else's latency budget. The model itself is a few milliseconds; the **features** are the hard part. Compute aggregates once, as events stream in, and serve them from an **online feature store** in milliseconds, instead of querying a database on every request.",
+  "Training reads features from an offline store; serving reads them online. If the two are built by different code, they drift apart: **training-serving skew**. One feature definition feeding both stores removes the second copy of the logic.",
+  "Labels can take weeks (chargebacks take about 30 days). So a new model runs in **shadow** first: it scores live traffic, decides nothing, and its score distribution is compared with the current model's. Then a canary, then everyone, with the model registry recording which version decided what.",
+]
+flow_title = "One payment"
+flow = [
+  {t = "Event", d = "every payment updates the running totals"},
+  {t = "Features", d = "one read from the online store, about 3 ms"},
+  {t = "Score", d = "live model decides; candidate scores in shadow"},
+  {t = "Compare", d = "score distributions now, labels in 30 days"},
+]
+key = [
+  {term = "Feature", means = "A number the model uses, such as the card's spending in the last hour."},
+  {term = "Online feature store", means = "A fast key-value store holding each entity's latest features for serving."},
+  {term = "Offline store", means = "Historical feature tables, joined with labels, used for training."},
+  {term = "Training-serving skew", means = "Features computed differently in training and in production."},
+  {term = "Shadow mode", means = "A new model scores live traffic, but its decisions are only logged."},
+]
+numbers = [
+  "Features from the database: p99 about **44 ms** and **20,000** queries a second against a database that handles **5,000**. From the online store: about **7 ms**.",
+  "A broken model found by labels after 30 days: about **5.2 billion** payments decided if rolled out to everyone, **259 million** as a 5% canary.",
+  "Found by comparing score distributions: about **360,000** payments as a 5% canary, **none** in shadow.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Feature store", text = ["Compute once, as events arrive.", "Read in milliseconds."], sim = "features"},
+  {title = "Skew", text = ["One feature definition.", "Both stores built from it."], sim = "skew"},
+  {title = "Shadow", text = ["Score, decide nothing.", "Compare distributions before labels arrive."], sim = "shadow"},
+]
+choose = [
+  {q = "The fraud model needs last-hour spending per card. Where does it come from?", option = [
+    {name = "A stream processor updates it per payment into an online feature store", grade = "Strong", text = "Fresh within seconds, one read at score time.", sim = "features"},
+    {name = "Query the payments database on every score", grade = "Weak", text = "Four times what the database handles in the lab."},
+  ]},
+  {q = "v2 passed offline tests. How does it go live?", option = [
+    {name = "Shadow, compare score distributions with v1, then a canary", grade = "Strong", text = "Problems show within an hour, before anyone is affected.", sim = "shadow"},
+    {name = "To everyone, then watch fraud labels", grade = "Weak", text = "Labels arrive in about 30 days."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Aggregates", pick = "Computed on the stream", over = "Computed per request", why = "Once per payment instead of 10 queries per score."},
+  {choice = "Feature code", pick = "One definition for both stores", over = "Separate training and serving code", why = "Two copies drift: amounts in pounds and in pence."},
+  {choice = "Rollout", pick = "Shadow, canary, everyone", over = "Everyone", why = "Labels are 30 days late."},
+]
+related = []
+
+[learn.interview]
+intro = "Show that serving a model is a data platform problem: fresh features, one definition, and safe rollout without labels."
+when = [
+  "Fraud, ranking, pricing or recommendation systems.",
+  "Asked to design an ML platform or a feature store.",
+  "Asked how to deploy a new model version safely.",
+]
+say = [
+  {weak = "The model service queries the database for the features it needs.", strong = "A stream processor computes the aggregates per event into an online feature store; scoring is one 3 ms read plus a 2 ms model, well inside the 100 ms budget."},
+  {weak = "We A/B test the new model and check fraud rates.", strong = "Fraud labels take a month, so v2 runs in shadow first and we compare its score distribution with v1's on the same payments; then a canary."},
+]
+traps = [
+  "Computing features per request from the source database.",
+  "Separate feature code for training and serving.",
+  "Waiting for labels to find a broken model.",
+]
+
+[[learn.check]]
+q = "Why compute spending aggregates on the event stream?"
+options = ["It is more accurate", "Once per payment instead of 10 database queries per score", "Streams are cheaper than databases"]
+answer = 1
+why = "20,000 queries a second overloaded the lab's database."
+
+[[learn.check]]
+q = "What causes training-serving skew?"
+options = ["Too little data", "Features computed by different code in training and serving", "A slow model"]
+answer = 1
+why = "Pounds in training, pence in serving."
+
+[[learn.check]]
+q = "Fraud labels arrive after about 30 days. How do you catch a broken model sooner?"
+options = ["Wait", "Run it in shadow and compare its scores with the current model's", "Retrain daily"]
+answer = 1
+why = "Within about an hour in the lab, with no payment decided by it."
+
+[[learn.check]]
+q = "In shadow mode, what does the new model do?"
+options = ["Decides 5% of payments", "Scores every payment, decides none", "Only runs offline"]
+answer = 1
+why = "Its scores are logged and compared."
