@@ -23,3 +23,22 @@ lessons = [
   "training-loop", "linear-regression", "learning-rate", "batch-size", "feature-scaling", "feature-engineering",
   "train-test-split", "overfitting", "bias-variance", "regularization", "logistic-regression", "decision-boundary",
 ]
+
+[[track]]
+id = "algorithms"
+title = "The classic algorithms"
+blurb = "Neighbours, naive Bayes, trees, forests, boosting, SVMs and kernels, then clustering, PCA, lasso, anomaly detection and recommenders, each trained live."
+lessons = [
+  "k-nearest-neighbours", "naive-bayes", "decision-trees", "split-quality", "random-forests", "gradient-boosting",
+  "svm", "kernel-trick",
+  "k-means", "hierarchical-clustering", "dbscan", "pca", "lasso", "anomaly-detection", "recommender-systems",
+]
+
+[[track]]
+id = "evaluation"
+title = "Is the model any good?"
+blurb = "Why accuracy lies, the confusion matrix, precision, recall, F1, thresholds, ROC and AUC, regression errors, cross-validation, learning curves, tuning and data leakage."
+lessons = [
+  "accuracy-paradox", "confusion-matrix", "precision-recall", "f1-score", "decision-threshold", "roc-auc",
+  "regression-metrics", "cross-validation", "learning-curves", "hyperparameter-tuning", "data-leakage",
+]

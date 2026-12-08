@@ -19,7 +19,7 @@ ENGINE = {
 }
 
 # the tracks still to come, in teaching order (a track leaves this list once curriculum.toml has it)
-PLANNED = ["Algorithms", "Is the model any good?", "Deep learning"]
+PLANNED = ["Deep learning"]
 
 
 def build() -> str:

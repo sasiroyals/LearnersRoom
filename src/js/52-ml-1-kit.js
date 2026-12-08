@@ -54,7 +54,11 @@ function mlPlot(o){
   };
   /* a smooth curve as one path with a fixed number of points, so two curves can morph into each other */
   P.curve = (fn, k, cls, n=80, lo=x0, hi=x1)=>{ let d = ''; for(let i = 0; i <= n; i++){ const x = lo + (hi - lo)*i/n, y = fn(x); d += (i ? 'L' : 'M') + f(P.X(x)) + ' ' + f(P.clampY(P.Y(isFinite(y) ? y : 0))); } return `<path data-k="${k}" class="${cls || 'ml-curve'}" d="${d}"/>`; };
-  P.line = (k, ax, ay, bx, by, cls)=> `<line data-k="${k}" class="${cls || ''}" x1="${f(P.X(ax))}" y1="${f(P.clampY(P.Y(ay)))}" x2="${f(P.X(bx))}" y2="${f(P.clampY(P.Y(by)))}"/>`;
+  /* a line that leaves the plot is cut where it crosses the band above/below, so its slope stays true */
+  P.line = (k, ax, ay, bx, by, cls)=>{ let x1 = P.X(ax), y1 = P.Y(ay), x2 = P.X(bx), y2 = P.Y(by); const lo = P.t - 40, hi = P.b + 40;
+    const cut = (xa, ya, xb, yb)=>{ const lim = ya < lo ? lo : ya > hi ? hi : null; if(lim===null || yb===ya || (yb - lim)*(ya - lim) > 0 && (yb < lo || yb > hi)) return [xa, P.clampY(ya)]; const t = (lim - ya)/(yb - ya); return [xa + t*(xb - xa), lim]; };
+    [x1, y1] = cut(x1, y1, x2, y2); [x2, y2] = cut(x2, y2, x1, y1);
+    return `<line data-k="${k}" class="${cls || ''}" x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}"/>`; };
   P.dot = (k, x, y, cls, r=6)=> `<circle data-k="${k}" class="${cls || 'ml-pt'}" cx="${f(P.X(x))}" cy="${f(P.Y(y))}" r="${r}"/>`;
   P.text = (k, x, y, s, cls, anchor='middle')=> `<text data-k="${k}" class="${cls || 'ml-lab'}" x="${f(P.X(x))}" y="${f(P.Y(y))}" text-anchor="${anchor}">${s}</text>`;
   /* an arrow from (ax, ay) to (bx, by) in data units */

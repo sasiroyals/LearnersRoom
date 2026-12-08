@@ -57,7 +57,7 @@ async function site(browser, opts) {
     const badge = await page.textContent('#lm-player .nq-model');
     const err = await page.$('#lm-player .nq-err');
     ok(i1 > i0 && !err, `${L.id}: the simulation plays on its own (step ${i0 + 1} → ${i1 + 1})`);
-    const want = await page.evaluate(sim => { const E = { model: 'Teaching model', bpe: 'BPE tokenizer', text: 'Text maths', serve: 'Serving model', search: 'Search engine' }; return E[LR_LLM.sims[sim].engine]; }, L.sim);
+    const want = await page.evaluate(sim => { const E = { model: 'Teaching model', bpe: 'BPE tokenizer', text: 'Text maths', serve: 'Serving model', search: 'Search engine', app: 'App runtime' }; return E[LR_LLM.sims[sim].engine]; }, L.sim);
     ok(!!want && badge.startsWith(want), `${L.id}: the stage says what computes it ("${want}")`);
     for (const ch of ['story', 'try', 'real', 'trade', 'test']) {
       await page.click(`#lm-gt-${ch}`);

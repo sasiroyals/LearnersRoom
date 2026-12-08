@@ -52,6 +52,42 @@ Checks that apply to every row:
 | Logistic regression | A straight line that gives chances | a real model trained on seeded data | 2 | 1 (1) | 2 |
 | Decision boundaries | Where a model changes its mind | a real model trained on seeded data | 4 | 1 (1) | 2 |
 
+## The classic algorithms
+
+| Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |
+|---|---|---|---|---|---|
+| k-nearest neighbours | Ask the neighbours | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Naive Bayes | Multiply the clues | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Decision trees | Twenty questions, learned | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Gini impurity and entropy | Which cut is best? | live arithmetic on the inputs | 2 | 1 (1) | 2 |
+| Random forests | A crowd of trees | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Gradient boosting | Fix the leftovers, one small tree at a time | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Support vector machines | The widest street between the classes | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The kernel trick | Curved boundaries from the same machine | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| k-means clustering | Centres that walk to their groups | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Hierarchical clustering | Merge the closest, again and again | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| DBSCAN | Crowds grow, loners stay out | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Principal component analysis | Find the direction that matters | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Lasso and feature selection | A fine that switches features off | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Anomaly detection | Spot the odd one out | statistics of seeded data | 2 | 1 (1) | 2 |
+| Recommender systems | Fill in the missing ratings | a real model trained on seeded data | 3 | 1 (1) | 2 |
+
+## Is the model any good?
+
+| Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |
+|---|---|---|---|---|---|
+| Why accuracy can lie | Highly accurate, and useless | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The confusion matrix | Sort every answer into four boxes | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Precision and recall | Two questions about every alarm | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The F1 score | One score that needs both | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Choosing the decision threshold | Set the threshold by what mistakes cost | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| ROC curves and AUC | Every threshold at once | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| MAE, RMSE and R² | How far off, on average? | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Cross-validation | Every point gets a turn as the test | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Learning curves | Would more data help? | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Hyperparameter tuning | Search the settings, test once | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Data leakage | A perfect score on pure noise | a real model trained on seeded data | 2 | 1 (1) | 2 |
+
 ## Still to build
 
-33 of the planned 73 lessons are written. Next: Algorithms, Is the model any good?, Deep learning; then the ML Playground, 50 exercises and 100+ interview questions.
+59 of the planned 73 lessons are written. Next: Deep learning; then the ML Playground, 50 exercises and 100+ interview questions.

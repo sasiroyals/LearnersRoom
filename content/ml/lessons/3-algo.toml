@@ -1,0 +1,1120 @@
+# Track 3: the classic algorithms. Every "see" line was read off the simulation's real output, and every code
+# sample's `out` is what it really prints (tests/ml/check_ml.py runs them).
+
+[[lesson]]
+id = "k-nearest-neighbours"
+title = "k-nearest neighbours"
+level = "Beginner"
+sim = "k-nearest-neighbours"
+tags = ["knn", "k-nearest neighbours", "distance", "vote", "lazy learning"]
+what = "k-nearest neighbours labels a new point by asking the k training points closest to it and taking a vote."
+analogy = "Guessing a stranger's football team by looking at the scarves of the five people standing nearest to them."
+problem = "How can a model classify without learning any formula at all?"
+why = """kNN is the simplest classifier that really works, so it shows what every classifier is doing: turning a map of examples into a map of answers.
+
+It also makes the trade-off of one setting, k, easy to see: small k hugs single points, large k blurs the boundary."""
+idea = """Store every training point. For a new point, measure its distance to all of them, keep the k nearest and let them vote.
+
+There is no training step; all the work happens at prediction time. That is why it is called a lazy learner."""
+watch = [
+  "The circle growing around the new point until it holds k neighbours.",
+  "The votes being counted and the new point taking the winning colour.",
+  "The coloured map: jagged islands for small k, smooth regions for large k.",
+]
+explore = "Set k to 1 and then to 25. Which one does better on new points, and which one on the training points? Why do they disagree?"
+uses = [
+  "Recommending items similar to ones a person liked.",
+  "Filling a missing value from the most similar rows.",
+  "A quick baseline before trying anything heavier.",
+]
+mistakes = [
+  "Forgetting to scale features, so the widest feature decides every distance.",
+  "Using an even k with two classes and getting ties.",
+  "Running it on millions of points without an index: every prediction scans everything.",
+]
+
+[[lesson.tries]]
+say = "Ask the five nearest neighbours."
+set = { k = 5 }
+see = "The circle holds 2 orange and 3 violet points, so the new point is violet. Training accuracy 98%, new points 92%."
+
+[[lesson.tries]]
+say = "Trust only the single nearest point."
+set = { k = 1 }
+see = "Training accuracy jumps to 100% (every point is its own neighbour), but new points drop to 91%. The map gets islands."
+
+[[lesson.tries]]
+say = "Ask 25 neighbours."
+set = { k = 25 }
+see = "The vote is 9 orange to 16 violet. The map is very smooth, and accuracy falls to 87% on training and 85% on new points."
+
+[[lesson.real]]
+title = "kNN in scikit-learn, for three values of k"
+lang = "Python"
+code = '''from sklearn.datasets import make_moons
+from sklearn.neighbors import KNeighborsClassifier
+
+X, y = make_moons(200, noise=0.3, random_state=0)
+Xt, yt = make_moons(500, noise=0.3, random_state=1)
+for k in [1, 15, 101]:
+    m = KNeighborsClassifier(n_neighbors=k).fit(X, y)
+    print(k, round(m.score(X, y), 2), round(m.score(Xt, yt), 2))'''
+out = """1 1.0 0.85
+15 0.93 0.91
+101 0.82 0.84"""
+
+[[lesson.quiz]]
+q = "With k = 1, what is the training accuracy (no repeated points)?"
+opts = ["100%, because each point is its own nearest neighbour", "About 50%", "It depends only on the test data"]
+a = 0
+why = "Each training point votes for itself, so it is always right on the data it memorised."
+
+[[lesson.quiz]]
+q = "Why must features be scaled before kNN?"
+opts = ["Distances are dominated by the feature with the biggest numbers", "kNN only accepts numbers between 0 and 1", "Scaling makes kNN train faster"]
+a = 0
+why = "A feature measured in thousands swamps one measured in fractions unless both are put on a similar scale."
+
+[[lesson]]
+id = "naive-bayes"
+title = "Naive Bayes"
+level = "Intermediate"
+sim = "naive-bayes"
+tags = ["naive bayes", "bayes", "spam", "independence", "probability"]
+what = "Naive Bayes picks the class that makes the observed features most likely, assuming each feature is independent of the others given the class."
+analogy = "A doctor who multiplies how typical each symptom is for each illness, without worrying about how the symptoms relate to each other."
+problem = "How do you turn Bayes' rule into a fast classifier when there are many features?"
+why = """Naive Bayes trains in one pass, works with very little data and was the classic spam filter.
+
+It shows how a probability model turns into a decision, which is the idea behind many later models."""
+idea = """For each class, learn how each feature is spread (here: a bell curve per feature).
+
+For a new example, multiply the class's share of the data by the height of each feature's curve at its value. Scale the products so they add up to 1: those are the class probabilities."""
+watch = [
+  "The two bell curves for each clue, one per class.",
+  "The new email's values dropping onto the curves and the heights being read.",
+  "The products being scaled into a chance of spam, then the whole map being coloured.",
+]
+explore = "Give the email 0 links and no shouting, then 7 and 7. How sure does the model become, and is that certainty believable?"
+uses = [
+  "Spam and topic filters on text.",
+  "A quick first model when there are few examples.",
+  "Medical screening scores built from independent tests.",
+]
+mistakes = [
+  "Trusting its probabilities: the independence assumption makes them far too confident.",
+  "Letting a word never seen in one class make that class's probability exactly zero (use smoothing).",
+  "Feeding it strongly correlated features, which count the same evidence twice.",
+]
+
+[[lesson.tries]]
+say = "An email with 3 links and some shouting."
+set = { links = 3, caps = 3.5 }
+see = "Normal scores 0.01488, spam 0.03931. Scaled to add up to 1, that is 73% spam."
+
+[[lesson.tries]]
+say = "An email with 7 links and lots of shouting."
+set = { links = 7, caps = 7 }
+see = "Spam scores 9.57e−6 against 2.84e−12 for normal: the model says 100% spam."
+
+[[lesson.real]]
+title = "Gaussian naive Bayes in scikit-learn"
+lang = "Python"
+code = '''from sklearn.naive_bayes import GaussianNB
+
+# links, shouting score; 0 = normal, 1 = spam
+X = [[0, 1], [1, 0.5], [0, 2], [1, 1.5], [2, 1], [4, 5], [5, 4], [3, 6], [6, 5], [4, 6]]
+y = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]
+m = GaussianNB().fit(X, y)
+print(m.predict([[1, 1], [4, 4]]))
+print(m.predict_proba([[2.5, 3]]).round(3))'''
+out = """[0 1]
+[[0.113 0.887]]"""
+
+[[lesson.quiz]]
+q = "What is 'naive' about naive Bayes?"
+opts = ["It assumes the features are independent once the class is known", "It ignores the class shares", "It only works with two classes"]
+a = 0
+why = "That assumption lets it multiply one curve per feature instead of modelling how features move together."
+
+[[lesson.quiz]]
+q = "Naive Bayes says 99.99% spam. How far should you trust that number?"
+opts = ["Not much: its probabilities are usually overconfident", "Completely: it comes from Bayes' rule", "It is always exactly right on test data"]
+a = 0
+why = "Counting correlated clues as independent multiplies the same evidence again and again."
+
+[[lesson]]
+id = "decision-trees"
+title = "Decision trees"
+level = "Beginner"
+sim = "decision-trees"
+tags = ["decision tree", "split", "depth", "if-else", "interpretable"]
+what = "A decision tree classifies by asking a chain of yes/no questions about single features, learned from the data."
+analogy = "A game of twenty questions where the questions were chosen by studying thousands of earlier games."
+problem = "How can a model learn rules a person can read, like 'if size ≤ 3 and colour > 5 then apple'?"
+why = """Trees are easy to explain, need no feature scaling and handle mixed kinds of data.
+
+They are also the building block of random forests and gradient boosting, the strongest models for tables."""
+idea = """Start with all the points. Try every feature and every cut, and keep the one that leaves the two sides purest.
+
+Repeat inside each side until a depth limit is reached or a region is pure. Each final region (leaf) answers with its majority class."""
+watch = [
+  "Each split as a straight line, across or up, cutting one region in two.",
+  "The tree diagram growing a new question at the same moment.",
+  "Training and new-point accuracy at the end: deeper is not always better.",
+]
+explore = "Compare depth 3 with depth 6. Which reaches 100% on the training points, and which does better on new ones?"
+uses = [
+  "Credit and medical rules that must be explained to people.",
+  "The trees inside random forests and boosted models.",
+  "Finding which features matter most in a table.",
+]
+mistakes = [
+  "Growing the tree without a depth limit, so it memorises noise.",
+  "Reading a deep tree's exact thresholds as meaningful when small data changes would move them.",
+  "Expecting a smooth diagonal boundary: a tree can only make staircase steps.",
+]
+
+[[lesson.tries]]
+say = "Allow just one question."
+set = { depth = 1 }
+see = "One split, x₂ ≤ 0.07, lowers the impurity by 0.269. Training accuracy 87%, new points 81%."
+
+[[lesson.tries]]
+say = "Allow three levels."
+set = { depth = 3 }
+see = "The tree asks 5 questions. Training accuracy 92%, new points 91%."
+
+[[lesson.tries]]
+say = "Allow six levels."
+set = { depth = 6 }
+see = "10 questions and 100% on training points, but only 90% on new ones: the extra questions learned noise."
+
+[[lesson.real]]
+title = "A small tree, printed as rules"
+lang = "Python"
+code = '''from sklearn.tree import DecisionTreeClassifier, export_text
+
+X = [[1, 1], [2, 1], [4, 1], [5, 2], [1, 3], [1, 5], [3, 4], [4, 4], [5, 5], [2, 5]]
+y = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+t = DecisionTreeClassifier(max_depth=2, random_state=0).fit(X, y)
+print(export_text(t, feature_names=["size", "colour"]))'''
+out = """|--- colour <= 3.50
+|   |--- class: 0
+|--- colour >  3.50
+|   |--- size <= 1.50
+|   |   |--- class: 0
+|   |--- size >  1.50
+|   |   |--- class: 1"""
+
+[[lesson.quiz]]
+q = "What shape are a single decision tree's boundaries?"
+opts = ["Straight cuts along the axes, like a staircase", "Smooth curves", "Circles around each point"]
+a = 0
+why = "Each question tests one feature against one number, which is a cut parallel to an axis."
+
+[[lesson.quiz]]
+q = "A tree scores 100% on training data and much lower on new data. What helps?"
+opts = ["Limit its depth or require more points per leaf", "Grow it deeper", "Remove the test set"]
+a = 0
+why = "A shallower tree cannot carve out a region for every noisy point."
+
+[[lesson]]
+id = "split-quality"
+title = "Gini impurity and entropy"
+level = "Intermediate"
+sim = "split-quality"
+tags = ["gini", "entropy", "information gain", "impurity", "split"]
+what = "Gini impurity and entropy score how mixed a group of labels is. A tree picks the cut that lowers that score the most."
+analogy = "Sorting a bag of mixed sweets: the best first move is the one that leaves two bags that are each as close to one flavour as possible."
+problem = "Among all the possible cuts, how does a tree decide which one is best?"
+why = """Every tree-based model makes this choice thousands of times, so understanding it explains what trees are good and bad at.
+
+It also shows that 'best' needs a number before a computer can find it."""
+idea = """Gini of a group = 1 − sum of (share of each class)². A pure group scores 0; a 50/50 group scores 0.5.
+
+Entropy = −sum of share × log₂(share): 0 when pure, 1 at 50/50.
+
+For a cut, weight each side's score by its size. The gain is the parent's score minus that weighted score; the tree keeps the cut with the biggest gain."""
+watch = [
+  "The cut line sliding along the readings, one candidate at a time.",
+  "The two sides' counts and the weighted impurity changing with it.",
+  "The impurity curve dipping lowest at the best cut.",
+]
+explore = "Switch from Gini to entropy. Does the best cut move? What happens to the size of the gain?"
+uses = [
+  "Choosing every split in decision trees, forests and boosting.",
+  "Ranking features by how much impurity they remove (feature importance).",
+]
+mistakes = [
+  "Comparing a Gini number with an entropy number: they are on different scales.",
+  "Forgetting to weight each side by its size, which favours tiny pure slivers.",
+  "Treating high impurity-based importance as proof that a feature causes the label.",
+]
+
+[[lesson.tries]]
+say = "Score cuts with Gini impurity."
+set = { crit = "gini" }
+see = "A cut at 0.74 scores 0.467 and one at 4.96 scores 0.297. Of all 15 cuts, 6.25 is best: 0.112, a gain of 0.38."
+
+[[lesson.tries]]
+say = "Score cuts with entropy."
+set = { crit = "entropy" }
+see = "Same best cut, 6.25, with weighted entropy 0.293 and a gain of 0.696. The numbers differ; the choice does not."
+
+[[lesson.real]]
+title = "Gini and entropy by hand"
+lang = "Python"
+code = '''from math import log2
+
+def gini(c):
+    n = sum(c); return 1 - sum((k / n) ** 2 for k in c)
+
+def entropy(c):
+    n = sum(c); return sum(k / n * log2(n / k) for k in c if k)
+
+for counts in [[10, 0], [8, 2], [5, 5]]:
+    print(counts, round(gini(counts), 3), round(entropy(counts), 3))
+left, right = [7, 1], [2, 6]
+w = (8 * gini(left) + 8 * gini(right)) / 16
+print("weighted gini", round(w, 3), "gain", round(gini([9, 7]) - w, 3))'''
+out = """[10, 0] 0.0 0.0
+[8, 2] 0.32 0.722
+[5, 5] 0.5 1.0
+weighted gini 0.297 gain 0.195"""
+
+[[lesson.quiz]]
+q = "What is the Gini impurity of a group with 5 of class A and 5 of class B?"
+opts = ["0.5", "0", "1"]
+a = 0
+why = "1 − (0.5² + 0.5²) = 0.5, the most mixed two classes can be."
+
+[[lesson.quiz]]
+q = "Why is each side's impurity weighted by its size?"
+opts = ["So a tiny pure side cannot make a poor cut look good", "Because impurity is undefined for small groups", "To make Gini equal entropy"]
+a = 0
+why = "A cut that peels off one point is pure on that side but hardly helps the rest."
+
+[[lesson]]
+id = "random-forests"
+title = "Random forests"
+level = "Intermediate"
+sim = "random-forests"
+tags = ["random forest", "bagging", "bootstrap", "ensemble", "voting"]
+what = "A random forest trains many deep trees, each on a different random sample of the data, and lets them vote."
+analogy = "Asking a crowd to guess the number of sweets in a jar: individuals are way off, the average of many is close."
+problem = "Deep trees fit well but each one memorises noise. How do you keep the fit and lose the noise?"
+why = """Random forests are one of the most reliable models for tables: little tuning, hard to break, and good out of the box.
+
+They show the most important trick in ensembles: averaging models whose mistakes differ."""
+idea = """Bootstrap: for each tree, draw as many points as the data has, with replacement. About a third are left out each time.
+
+Train a deep tree on each sample (real forests also try a random subset of features at each split). To predict, every tree votes and the majority wins.
+
+Each tree's quirks land in different places, so they cancel in the vote."""
+watch = [
+  "Faded points: the ones left out of this tree's sample.",
+  "Each tree's map with its own odd islands.",
+  "The forest's map, where islands that only one tree drew disappear.",
+]
+explore = "Compare 1, 5 and 25 trees. How much does the forest gain over one tree, and does the gain keep growing?"
+uses = [
+  "Tabular prediction: churn, fraud, prices, medical risk.",
+  "A strong baseline that needs little tuning.",
+  "Feature importance and out-of-bag error estimates for free.",
+]
+mistakes = [
+  "Expecting a forest to extrapolate beyond the training range: trees cannot.",
+  "Using too few trees and getting noisy results between runs.",
+  "Treating out-of-bag score as a test score after tuning on it.",
+]
+
+[[lesson.tries]]
+say = "A forest of one tree."
+set = { trees = 1 }
+see = "36 of the 80 points are left out of the sample. One tree and the forest of 1 both score 84% on new points."
+
+[[lesson.tries]]
+say = "Five trees."
+set = { trees = 5 }
+see = "The vote of 5 trees scores 86% against 84% for one tree."
+
+[[lesson.tries]]
+say = "Twenty-five trees."
+set = { trees = 25 }
+see = "The forest of 25 reaches 87%: islands drawn by one tree are outvoted."
+
+[[lesson.real]]
+title = "One tree against a forest"
+lang = "Python"
+code = '''from sklearn.datasets import make_moons
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+
+X, y = make_moons(300, noise=0.35, random_state=0)
+Xt, yt = make_moons(2000, noise=0.35, random_state=1)
+tree = DecisionTreeClassifier(random_state=0).fit(X, y)
+forest = RandomForestClassifier(200, random_state=0).fit(X, y)
+print("tree  ", round(tree.score(Xt, yt), 3))
+print("forest", round(forest.score(Xt, yt), 3))'''
+out = """tree   0.84
+forest 0.866"""
+
+[[lesson.quiz]]
+q = "Why does each tree get a different bootstrap sample?"
+opts = ["So the trees make different mistakes that cancel in the vote", "To make each tree faster", "So no point is ever used twice"]
+a = 0
+why = "Identical trees would make identical mistakes, and voting would fix nothing."
+
+[[lesson.quiz]]
+q = "Roughly what share of points does a bootstrap sample leave out?"
+opts = ["About a third", "None", "Half exactly"]
+a = 0
+why = "The chance a point is never picked in n draws is (1 − 1/n)ⁿ, close to 1/e ≈ 0.37."
+
+[[lesson]]
+id = "gradient-boosting"
+title = "Gradient boosting"
+level = "Advanced"
+sim = "gradient-boosting"
+tags = ["boosting", "gradient boosting", "residuals", "xgboost", "ensemble"]
+what = "Gradient boosting builds a model one small tree at a time, each new tree trained to fix the errors the model still makes."
+analogy = "A sculptor who chips a little off wherever the statue still differs from the plan, pass after pass."
+problem = "How can many weak, tiny trees add up to one very accurate model?"
+why = """Gradient boosting (XGBoost, LightGBM, CatBoost) wins most competitions on tabular data and runs much of the industry's ranking and risk scoring.
+
+It also connects trees with gradient descent: each tree is one step downhill on the loss."""
+idea = """Start with a flat guess (the average). Compute the leftovers: target minus current prediction.
+
+Fit a small tree to the leftovers, and add a fraction of it (the learning rate) to the model. Repeat.
+
+For squared error, the leftovers are exactly the negative gradient, which is where the name comes from."""
+watch = [
+  "The leftover bars shrinking as rounds go by.",
+  "Each new small tree as a step shape added to the curve.",
+  "Training error falling and new-point error flattening.",
+]
+explore = "Try rate 1 against 0.3. Which falls faster early on, and which ends lower on new points?"
+uses = [
+  "Search ranking and recommendations.",
+  "Fraud, credit and insurance risk scores.",
+  "Forecasting with many tabular features.",
+]
+mistakes = [
+  "A high learning rate with many rounds: it overfits quickly.",
+  "Not using early stopping on a validation set.",
+  "Tuning only the number of trees while leaving depth and rate at defaults.",
+]
+
+[[lesson.tries]]
+say = "Small steps with stumps (depth 1)."
+set = { rate = "0.3", depth = 1 }
+see = "Training error falls from 0.1432 at round 3 to 0.0293 at round 60, and new-point error to 0.05."
+
+[[lesson.tries]]
+say = "Full steps, rate 1."
+set = { rate = "1", depth = 1 }
+see = "Faster early (0.0827 at round 3), lower on training at round 60 (0.0187), but worse on new points: 0.0548."
+
+[[lesson.tries]]
+say = "Tiny steps with deeper trees."
+set = { rate = "0.1", depth = 2 }
+see = "Slow start (0.3203 at round 3), then 0.0145 on training and 0.055 on new points at round 60."
+
+[[lesson.real]]
+title = "Boosting by hand: trees fitted to leftovers"
+lang = "Python"
+code = '''import numpy as np
+from sklearn.tree import DecisionTreeRegressor
+
+rng = np.random.default_rng(0)
+x = np.sort(rng.uniform(0, 6, 80)).reshape(-1, 1)
+y = np.sin(x[:, 0]) + rng.normal(0, 0.2, 80)
+pred = np.full(80, y.mean())
+for round_ in range(1, 51):
+    tree = DecisionTreeRegressor(max_depth=1).fit(x, y - pred)
+    pred += 0.3 * tree.predict(x)
+    if round_ in (1, 10, 50):
+        print(round_, round(float(np.mean((y - pred) ** 2)), 4))'''
+out = """1 0.301
+10 0.0559
+50 0.0219"""
+
+[[lesson.quiz]]
+q = "What does each new tree in gradient boosting learn to predict?"
+opts = ["The leftover errors of the model so far", "The original labels from scratch", "A random subset of the labels"]
+a = 0
+why = "Each tree is a correction added to the current model."
+
+[[lesson.quiz]]
+q = "How does boosting differ from a random forest?"
+opts = ["Boosting builds trees in sequence to fix errors; a forest builds them independently and votes", "Boosting uses deeper trees", "A forest uses a learning rate"]
+a = 0
+why = "Forests reduce variance by averaging; boosting reduces bias by correcting."
+
+[[lesson]]
+id = "svm"
+title = "Support vector machines"
+level = "Intermediate"
+sim = "svm"
+tags = ["svm", "margin", "support vectors", "hinge loss", "c parameter"]
+what = "A support vector machine separates two classes with the line that leaves the widest possible street between them."
+analogy = "Laying a road between two villages so that it stays as far from both sets of houses as it can."
+problem = "Many lines separate the classes. Which one will hold up best on new points?"
+why = """A wide margin is a safety buffer: new points can wander a little and still land on the right side.
+
+SVMs were the top classifier for a decade and the margin idea still shapes how we think about generalisation."""
+idea = """Find the line w·x + b = 0 that maximises the gap to the nearest points. Only the points on or inside the street, the support vectors, decide where it goes.
+
+When the classes overlap, C sets the price for points inside the street or on the wrong side. Small C: wide, forgiving street. Large C: narrow street that avoids every mistake it can."""
+watch = [
+  "Several possible separating lines, then the one with the widest street.",
+  "The ringed support vectors on the street's edges.",
+  "The street narrowing or widening as C changes.",
+]
+explore = "Move C from 0.01 to 100. What happens to the street width, the number of support vectors and the mistakes?"
+uses = [
+  "Text classification with many features.",
+  "Small or medium datasets where a clear margin exists.",
+  "Image and bioinformatics tasks before deep learning.",
+]
+mistakes = [
+  "Forgetting to scale features: the margin is measured in raw units.",
+  "Setting C very high on noisy data, which bends the street around outliers.",
+  "Using it on millions of points: training time grows quickly with data size.",
+]
+
+[[lesson.tries]]
+say = "Use C = 1."
+set = { C = "1" }
+see = "The street is 1.31 wide and held by 5 support vectors; 3 points sit in the street and 0 are misclassified."
+
+[[lesson.tries]]
+say = "A cheap penalty, C = 0.01."
+set = { C = "0.01" }
+see = "A wide street of 4.89 with 30 support vectors. 2 points end up misclassified."
+
+[[lesson.tries]]
+say = "An expensive penalty, C = 100."
+set = { C = "100" }
+see = "The street shrinks to 0.67, held by just 2 support vectors, with 0 points inside it."
+
+[[lesson.real]]
+title = "A linear SVM and its support vectors"
+lang = "Python"
+code = '''from sklearn.svm import SVC
+
+X = [[1, 1], [2, 1], [1, 2], [2, 2.5], [4, 4], [5, 4], [4, 5], [3.5, 3.2]]
+y = [0, 0, 0, 0, 1, 1, 1, 1]
+for C in [0.1, 100]:
+    m = SVC(kernel="linear", C=C).fit(X, y)
+    w = m.coef_[0]
+    print(C, "support vectors:", len(m.support_), "street width:", round(2 / (w @ w) ** 0.5, 3))'''
+out = """0.1 support vectors: 5 street width: 3.928
+100 support vectors: 2 street width: 1.655"""
+
+[[lesson.quiz]]
+q = "Which training points decide where an SVM's line goes?"
+opts = ["Only the support vectors on or inside the street", "Every point equally", "Only the points furthest from the line"]
+a = 0
+why = "Moving any other point (without crossing the street) leaves the answer unchanged."
+
+[[lesson.quiz]]
+q = "Raising C makes the street..."
+opts = ["Narrower, with fewer points allowed inside", "Wider", "Curved"]
+a = 0
+why = "A higher price for margin violations pushes the model to avoid them, at the cost of width."
+
+[[lesson]]
+id = "kernel-trick"
+title = "The kernel trick"
+level = "Advanced"
+sim = "kernel-trick"
+tags = ["kernel", "rbf", "gamma", "svm", "non-linear"]
+what = "The kernel trick lets a linear method draw curved boundaries by replacing dot products with a similarity function."
+analogy = "Two tangled threads on a table cannot be cut apart with one straight knife stroke, but lift one thread up and a flat sheet slides between them."
+problem = "Two moons cannot be split by a straight line. How can an SVM separate them without inventing features by hand?"
+why = """Kernels turned SVMs into flexible, curved classifiers and are still used in Gaussian processes and similarity search.
+
+They show a deep idea: a model that only needs similarities between points can work in huge feature spaces at low cost."""
+idea = """An SVM's answer only uses dot products between points. Swap the dot product for a kernel, such as RBF: k(a, b) = e^(−γ·|a − b|²).
+
+The boundary becomes a weighted sum of bumps centred on the support vectors. γ sets how wide each bump is: small γ gives broad, smooth shapes; large γ gives narrow bumps that hug each point."""
+watch = [
+  "The straight street failing on the moons.",
+  "The curved boundary built from bumps around the ringed points.",
+  "Islands forming when γ is large.",
+]
+explore = "Try γ = 0.3, 2 and 20. Which one is too simple, which is right, and which overfits?"
+uses = [
+  "Curved classifiers on small and medium datasets.",
+  "Gaussian process regression, which uses the same kernels.",
+  "Measuring similarity between texts, graphs or molecules.",
+]
+mistakes = [
+  "Leaving γ at a default without trying a range on validation data.",
+  "Forgetting to scale features: γ assumes distances on a sensible scale.",
+  "Expecting kernel SVMs to scale to millions of points.",
+]
+
+[[lesson.tries]]
+say = "A straight kernel."
+set = { kernel = "linear" }
+see = "22 support vectors and a straight boundary: 88% on training points and 87% on new ones."
+
+[[lesson.tries]]
+say = "A curved RBF kernel, γ = 2."
+set = { kernel = "rbf", gamma = "2" }
+see = "Two points 1 apart have similarity e^(−2). 20 support vectors; 97% on training, 95% on new points."
+
+[[lesson.tries]]
+say = "Very narrow bumps, γ = 20."
+set = { kernel = "rbf", gamma = "20" }
+see = "49 of the 60 points become support vectors. 100% on training, but new points drop to 92%."
+
+[[lesson.real]]
+title = "Linear against RBF on two moons"
+lang = "Python"
+code = '''from sklearn.datasets import make_moons
+from sklearn.svm import SVC
+
+X, y = make_moons(100, noise=0.2, random_state=0)
+Xt, yt = make_moons(1000, noise=0.2, random_state=1)
+for name, m in [("linear", SVC(kernel="linear")), ("rbf 1", SVC(gamma=1)), ("rbf 100", SVC(gamma=100))]:
+    m.fit(X, y)
+    print(name, round(m.score(X, y), 2), round(m.score(Xt, yt), 2))'''
+out = """linear 0.88 0.86
+rbf 1 0.96 0.95
+rbf 100 1.0 0.91"""
+
+[[lesson.quiz]]
+q = "What does a large γ in an RBF kernel do?"
+opts = ["Makes each bump narrow, so the boundary hugs single points", "Makes the boundary straight", "Removes all support vectors"]
+a = 0
+why = "Narrow bumps let the model carve a region around each training point: overfitting."
+
+[[lesson.quiz]]
+q = "Why is it called a 'trick'?"
+opts = ["The model works as if in a huge feature space without ever computing those features", "It hides the training data", "It skips training"]
+a = 0
+why = "Only similarities are computed; the high-dimensional features stay implicit."
+
+[[lesson]]
+id = "k-means"
+title = "k-means clustering"
+level = "Beginner"
+sim = "k-means"
+tags = ["k-means", "clustering", "centroids", "elbow", "unsupervised"]
+what = "k-means splits unlabelled data into k groups by moving k centres until each sits in the middle of the points closest to it."
+analogy = "Placing k ice-cream vans on a beach: each one keeps moving to the middle of the people who walk to it."
+problem = "Given customers with no labels, how do you find natural groups among them?"
+why = """k-means is the most used clustering method: fast, simple, and a building block for compression and vector search.
+
+It also shows the core weakness of unsupervised learning: you must choose how many groups there are."""
+idea = """Pick k starting centres. Assign every point to its nearest centre. Move each centre to the average of its points. Repeat until nothing changes.
+
+The result depends on the start, so run it several times and keep the lowest total squared distance. Plot that distance against k and look for the bend (the elbow)."""
+watch = [
+  "Points changing colour as they join their nearest centre.",
+  "The centres sliding to the middle of their groups.",
+  "The elbow curve flattening after the true number of groups.",
+]
+explore = "Try k = 2, 4 and 7. Where does the elbow say to stop, and does it match what your eye sees?"
+uses = [
+  "Customer segments for marketing.",
+  "Compressing colours in an image.",
+  "Grouping vectors so a search only scans the nearest group.",
+]
+mistakes = [
+  "Choosing k without looking at the elbow or another check.",
+  "Clustering unscaled features, so one feature decides everything.",
+  "Using it on long, curved or very unequal clusters: it assumes round blobs.",
+]
+
+[[lesson.tries]]
+say = "Four groups."
+set = { k = 4 }
+see = "After the best of 10 starts the total squared distance is 31.86. The drops along the elbow are 176, 85, 62, 5, 4, 3."
+
+[[lesson.tries]]
+say = "Two groups."
+set = { k = 2 }
+see = "The distance is still 178.64: two centres cannot reach four crowds."
+
+[[lesson.tries]]
+say = "Seven groups."
+set = { k = 7 }
+see = "The distance drops only to 19.41: the extra centres split real groups for little gain."
+
+[[lesson.real]]
+title = "k-means and the elbow"
+lang = "Python"
+code = '''from sklearn.datasets import make_blobs
+from sklearn.cluster import KMeans
+
+X, _ = make_blobs(300, centers=4, cluster_std=0.8, random_state=3)
+for k in range(1, 7):
+    m = KMeans(k, n_init=10, random_state=0).fit(X)
+    print(k, round(m.inertia_))'''
+out = """1 18200
+2 4627
+3 1875
+4 398
+5 356
+6 318"""
+
+[[lesson.quiz]]
+q = "Why does k-means' total squared distance always fall as k grows?"
+opts = ["More centres can always sit closer to the points", "Because the data changes", "It does not; it always rises"]
+a = 0
+why = "With k equal to the number of points, the distance is zero. That is why it cannot choose k by itself."
+
+[[lesson.quiz]]
+q = "Which shape of cluster does k-means handle badly?"
+opts = ["Long curved shapes like two interlocking moons", "Round, similar-sized blobs", "Well-separated blobs"]
+a = 0
+why = "It assigns points to the nearest centre, which carves space into straight-edged cells."
+
+[[lesson]]
+id = "hierarchical-clustering"
+title = "Hierarchical clustering"
+level = "Intermediate"
+sim = "hierarchical-clustering"
+tags = ["hierarchical clustering", "dendrogram", "linkage", "agglomerative"]
+what = "Hierarchical clustering starts with every point as its own group and keeps merging the two closest groups, recording a tree of merges."
+analogy = "A family tree drawn backwards: siblings join first, then cousins, then whole branches."
+problem = "How do you see groups at every scale at once, without choosing k up front?"
+why = """The dendrogram shows the whole structure, so you can pick the number of groups after seeing it.
+
+It works with any distance and is common in biology, document grouping and customer analysis."""
+idea = """Repeat: find the two closest groups and merge them, noting the distance at which they joined.
+
+How 'closest' is measured is the linkage: single (nearest members), complete (furthest members) or average (all pairs).
+
+Cut the tree with a horizontal line: every branch crossing it is one group."""
+watch = [
+  "Groups merging on the map, closest first.",
+  "The dendrogram building up at the same time, each bar at its merge height.",
+  "The cut line and the groups it gives.",
+]
+explore = "Compare single, complete and average linkage. Which merges chains of points early, and which keeps groups compact?"
+uses = [
+  "Gene expression and species trees in biology.",
+  "Grouping documents or products into a browsable hierarchy.",
+]
+mistakes = [
+  "Running it on a very large dataset: it compares all pairs.",
+  "Using single linkage on noisy data, which chains distant groups together.",
+  "Forgetting that a different linkage gives a different tree.",
+]
+
+[[lesson.tries]]
+say = "Average linkage, cut into 3 groups."
+set = { link = "average", k = 3 }
+see = "The last two merges happen at 3.31 and 3.99. Cutting below 3.31 leaves 3 groups."
+
+[[lesson.tries]]
+say = "Single linkage."
+set = { link = "single", k = 3 }
+see = "Merges happen at smaller heights: the last two at 1.84 and 2.42, because single linkage uses the nearest members."
+
+[[lesson.tries]]
+say = "Complete linkage, 2 groups."
+set = { link = "complete", k = 2 }
+see = "Complete linkage uses the furthest members, so the final merges sit at 5.02 and 5.72. Cutting below 5.72 gives 2 groups."
+
+[[lesson.real]]
+title = "Building and cutting the tree with SciPy"
+lang = "Python"
+code = '''from scipy.cluster.hierarchy import linkage, fcluster
+
+X = [[1, 1], [1.2, 1.1], [0.9, 1.3], [5, 5], [5.2, 4.8], [9, 1], [9.1, 1.3]]
+Z = linkage(X, method="average")
+print(Z[:, 2].round(2))
+print(fcluster(Z, t=3, criterion="maxclust"))'''
+out = """[0.22 0.28 0.32 0.34 5.45 6.78]
+[1 1 1 2 2 3 3]"""
+
+[[lesson.quiz]]
+q = "What does the height of a bar in a dendrogram show?"
+opts = ["The distance at which those two groups were merged", "How many points are in the group", "The order the points were read in"]
+a = 0
+why = "Tall bars join groups that were far apart; that is where to cut."
+
+[[lesson.quiz]]
+q = "Which linkage tends to produce long chains?"
+opts = ["Single linkage", "Complete linkage", "Average linkage"]
+a = 0
+why = "If any two members are close, the groups merge, so points can link up one by one."
+
+[[lesson]]
+id = "dbscan"
+title = "DBSCAN"
+level = "Intermediate"
+sim = "dbscan"
+tags = ["dbscan", "density", "clustering", "noise", "outliers"]
+what = "DBSCAN groups points that sit in dense crowds and marks lonely points as noise, finding clusters of any shape."
+analogy = "At a festival, a crowd is wherever people stand close together; someone alone at the edge belongs to no crowd."
+problem = "k-means needs k and cuts curved shapes badly. How do you find curved clusters and leave outliers out?"
+why = """Real data has odd shapes and stray points. DBSCAN handles both and does not need the number of clusters.
+
+It is widely used on map data, sensor readings and as an outlier filter."""
+idea = """Two settings: a reach eps and a count min. A point with at least min points within eps (itself included) is a core.
+
+Start at a core and spread to everything within its reach; every core reached spreads further. Points no core reaches are noise."""
+watch = [
+  "The reach circle around one point and the count inside it.",
+  "A cluster spreading from core to core through the moon.",
+  "Crossed-out noise points that no cluster reached.",
+]
+explore = "Try reach 0.2, 0.3 and 0.5. When do the moons break apart, and when do they merge into one?"
+uses = [
+  "Finding hotspots on maps from GPS points.",
+  "Removing outliers before training another model.",
+  "Grouping sensor events of irregular shape.",
+]
+mistakes = [
+  "Choosing eps by guessing instead of looking at nearest-neighbour distances.",
+  "Using it when clusters have very different densities: one eps cannot fit all.",
+  "Forgetting to scale features before measuring reach.",
+]
+
+[[lesson.tries]]
+say = "Reach 0.3, 3 neighbours to be a core."
+set = { eps = "0.3", min = 3 }
+see = "2 clusters, one per moon, found without being told how many. 5 points are noise."
+
+[[lesson.tries]]
+say = "A smaller reach and a stricter core rule."
+set = { eps = "0.2", min = 5 }
+see = "The moons break into 6 clusters and 19 points become noise."
+
+[[lesson.tries]]
+say = "A wide reach."
+set = { eps = "0.5", min = 3 }
+see = "The moons touch and merge into 1 cluster; only 1 point is noise."
+
+[[lesson.real]]
+title = "DBSCAN against k-means on two moons"
+lang = "Python"
+code = '''from sklearn.datasets import make_moons
+from sklearn.cluster import DBSCAN, KMeans
+from sklearn.metrics import adjusted_rand_score
+
+X, y = make_moons(200, noise=0.05, random_state=0)
+db = DBSCAN(eps=0.3, min_samples=5).fit(X)
+km = KMeans(2, n_init=10, random_state=0).fit(X)
+print("dbscan clusters:", len(set(db.labels_) - {-1}), "agreement:", round(adjusted_rand_score(y, db.labels_), 2))
+print("k-means agreement:", round(adjusted_rand_score(y, km.labels_), 2))'''
+out = """dbscan clusters: 2 agreement: 1.0
+k-means agreement: 0.26"""
+
+[[lesson.quiz]]
+q = "What happens to a point that no core can reach?"
+opts = ["It is labelled noise and joins no cluster", "It joins the nearest cluster", "It becomes a new cluster"]
+a = 0
+why = "DBSCAN refuses to force outliers into a group."
+
+[[lesson.quiz]]
+q = "What do you NOT have to give DBSCAN?"
+opts = ["The number of clusters", "A reach (eps)", "A minimum number of neighbours"]
+a = 0
+why = "The number of clusters falls out of the density."
+
+[[lesson]]
+id = "pca"
+title = "Principal component analysis"
+level = "Intermediate"
+sim = "pca"
+tags = ["pca", "dimensionality reduction", "variance", "eigenvectors", "components"]
+what = "PCA finds the directions along which data spreads the most, so you can describe each point with fewer numbers."
+analogy = "Photographing a long loaf of bread from the side, not from the end: one view shows most of its shape."
+problem = "With dozens of correlated measurements, which few combinations carry most of the information?"
+why = """PCA is used to plot high-dimensional data, compress it, remove noise and speed up other models.
+
+It links straight back to the maths track: the components are eigenvectors of the covariance matrix."""
+idea = """Centre the data. Find the unit direction with the largest variance: the first component. The next is the largest-variance direction at right angles to it, and so on.
+
+Each component's share of the total variance says how much spread it keeps. Projecting onto the first few keeps most of the information with fewer numbers."""
+watch = [
+  "The arrows of the two components growing from the centre.",
+  "Every point sliding onto the first component's line.",
+  "The share of spread kept, compared with how tightly the two measurements move together.",
+]
+explore = "Set the measurements to move loosely together and then almost exactly. How much spread does one number keep each time?"
+uses = [
+  "Plotting data with many features in 2D.",
+  "Compressing images or sensor data.",
+  "Removing correlated features before regression.",
+]
+mistakes = [
+  "Running PCA on unscaled features, so the widest unit wins.",
+  "Reading components as real-world causes: they are just directions of spread.",
+  "Fitting PCA on all data before the train/test split.",
+]
+
+[[lesson.tries]]
+say = "Closely related measurements."
+set = { corr = "0.8" }
+see = "The first component points along (0.739, 0.674) and keeps 89.9% of the spread."
+
+[[lesson.tries]]
+say = "Almost exactly related."
+set = { corr = "0.97" }
+see = "One number keeps 98.6% of the spread; the second direction carries only 1.4%."
+
+[[lesson.tries]]
+say = "Loosely related."
+set = { corr = "0.3" }
+see = "The first component keeps only 62%: dropping the second throws away 38%."
+
+[[lesson.real]]
+title = "PCA in scikit-learn"
+lang = "Python"
+code = '''import numpy as np
+from sklearn.decomposition import PCA
+
+rng = np.random.default_rng(0)
+a = rng.normal(size=200)
+X = np.column_stack([a, 0.9 * a + 0.3 * rng.normal(size=200), rng.normal(size=200)])
+p = PCA().fit(X)
+print(p.explained_variance_ratio_.round(3))
+print(p.components_[0].round(2))'''
+out = """[0.62  0.362 0.019]
+[0.73 0.68 0.13]"""
+
+[[lesson.quiz]]
+q = "What does the first principal component maximise?"
+opts = ["The variance of the data projected onto it", "The number of features", "The accuracy of a classifier"]
+a = 0
+why = "It is the direction along which the points are most spread out."
+
+[[lesson.quiz]]
+q = "Two features are perfectly correlated. How much spread does the first component keep?"
+opts = ["All of it", "Half", "None"]
+a = 0
+why = "All the points lie on one line, so one direction describes them fully."
+
+[[lesson]]
+id = "lasso"
+title = "Lasso and feature selection"
+level = "Advanced"
+sim = "lasso"
+tags = ["lasso", "l1", "regularisation", "feature selection", "sparsity"]
+what = "Lasso is linear regression with a fine on the sum of the weights' sizes, which drives some weights to exactly zero."
+analogy = "A packing rule that charges for every item in the suitcase, so you leave behind the things you never use."
+problem = "With many features, most of them useless, how can a model find and keep only the ones that matter?"
+why = """Fewer features make a model easier to explain, cheaper to run and less likely to fit noise.
+
+Lasso does the choosing automatically, during training."""
+idea = """Minimise squared error + alpha × (|w₁| + |w₂| + …).
+
+The absolute value has a sharp corner at zero, so small weights get pinned exactly there. Ridge's squared fine has no corner and only shrinks them.
+
+Alpha trades fit for simplicity. Too large, and real features are switched off too."""
+watch = [
+  "Plain least squares giving every noise feature a little weight.",
+  "Bars snapping to zero as alpha is applied.",
+  "The lasso path: each feature's weight shrinking as alpha grows.",
+]
+explore = "Step alpha from 0 to 2. When do the noise features switch off, and when do the real ones start to go?"
+uses = [
+  "Picking the few important columns in wide tables.",
+  "Sparse models for genetics, finance and text.",
+  "Making a model cheaper to compute in production.",
+]
+mistakes = [
+  "Not scaling features: the fine then punishes small-unit features more.",
+  "Assuming the kept features are the true causes; with correlated features lasso picks one at random.",
+  "Choosing alpha on the test set instead of with cross-validation.",
+]
+
+[[lesson.tries]]
+say = "A light fine."
+set = { alpha = "0.05" }
+see = "3 of 8 weights become exactly zero. New-data error is 1.605, better than 1.637 with no penalty."
+
+[[lesson.tries]]
+say = "No fine at all."
+set = { alpha = "0" }
+see = "0 weights are zero; the largest weight given to a noise feature is 0.432."
+
+[[lesson.tries]]
+say = "A heavy fine."
+set = { alpha = "1" }
+see = "5 weights are zero, but the real ones are shrunk too: new-data error climbs to 6.183."
+
+[[lesson.real]]
+title = "Lasso keeps the useful features"
+lang = "Python"
+code = '''import numpy as np
+from sklearn.linear_model import Lasso, LinearRegression
+
+rng = np.random.default_rng(1)
+X = rng.normal(size=(60, 6))
+y = 4 * X[:, 0] - 3 * X[:, 1] + rng.normal(0, 0.5, 60)
+print(LinearRegression().fit(X, y).coef_.round(2))
+print(Lasso(alpha=0.1).fit(X, y).coef_.round(2) + 0.0)'''
+out = """[ 4.07 -2.9   0.01  0.08 -0.1   0.1 ]
+[ 3.95 -2.77  0.    0.    0.    0.  ]"""
+
+[[lesson.quiz]]
+q = "Why does lasso set weights to exactly zero while ridge only shrinks them?"
+opts = ["The absolute-value fine has a sharp corner at zero", "Lasso uses a bigger alpha", "Ridge has no fine"]
+a = 0
+why = "At the corner, a small weight costs more than it helps, so the best value is exactly zero."
+
+[[lesson.quiz]]
+q = "Alpha is set very high. What happens?"
+opts = ["Most or all weights become zero and the model underfits", "The model fits the noise perfectly", "Nothing changes"]
+a = 0
+why = "The fine outweighs any gain from using the features."
+
+[[lesson]]
+id = "anomaly-detection"
+title = "Anomaly detection"
+level = "Intermediate"
+sim = "anomaly-detection"
+tags = ["anomaly detection", "outliers", "mahalanobis", "fraud", "gaussian"]
+what = "Anomaly detection learns what normal data looks like and flags new points that do not fit it."
+analogy = "A bank teller who knows a customer's usual habits and notices the one withdrawal that is out of character."
+problem = "Fraud and faults are rare and keep changing. How do you catch them without many labelled examples?"
+why = """Most anomalies have no label when they first appear. Modelling normal behaviour catches new kinds of trouble.
+
+It also shows why checking one feature at a time can miss points that are only odd in combination."""
+idea = """Fit a shape to normal data: here a Gaussian with an average and a covariance (the leaning ellipse).
+
+The Mahalanobis distance measures how many 'ellipse widths' a point is from the centre, taking correlation into account. Flag anything beyond a chosen cut."""
+watch = [
+  "The new payments as diamonds, most of them inside each feature's normal range.",
+  "The ellipses of distance 1, 2, 3 leaning with the data.",
+  "Diamonds turning red when they fall outside the cut.",
+]
+explore = "Lower the cut to 2. How many normal payments become false alarms?"
+uses = [
+  "Card fraud and account takeover alerts.",
+  "Machine and network fault monitoring.",
+  "Finding data-entry errors before training.",
+]
+mistakes = [
+  "Checking each feature alone and missing odd combinations.",
+  "Fitting the normal model on data that already contains anomalies.",
+  "Setting the cut without counting false alarms on normal data.",
+]
+
+[[lesson.tries]]
+say = "Cut at 3."
+set = { cut = "3" }
+see = "Checking each feature alone flags 1 of the 4 new payments. The Mahalanobis distance flags 3 of the 4 with 0 false alarms."
+
+[[lesson.tries]]
+say = "Cut at 2."
+set = { cut = "2" }
+see = "Still 3 of 4 flagged, but now 7 of the 60 normal payments are false alarms."
+
+[[lesson.real]]
+title = "Mahalanobis distance with NumPy"
+lang = "Python"
+code = '''import numpy as np
+
+rng = np.random.default_rng(0)
+a = rng.normal(size=300)
+normal = np.column_stack([a, a + 0.3 * rng.normal(size=300)])
+mu, inv = normal.mean(0), np.linalg.inv(np.cov(normal.T))
+for p in [[1, 1], [1, -1], [3, 3]]:
+    d = np.array(p) - mu
+    print(p, round(float(np.sqrt(d @ inv @ d)), 2))'''
+out = """[1, 1] 1.02
+[1, -1] 6.94
+[3, 3] 2.98"""
+
+[[lesson.quiz]]
+q = "Why can a point be normal on each feature but still be an anomaly?"
+opts = ["Its combination of values breaks the usual relationship between features", "Anomalies are random", "Because of rounding"]
+a = 0
+why = "Mahalanobis distance accounts for how features move together."
+
+[[lesson.quiz]]
+q = "Lowering the cut does what?"
+opts = ["Catches more anomalies but raises false alarms", "Removes false alarms", "Changes the normal data"]
+a = 0
+why = "A tighter cut flags more of everything, including normal points in the tails."
+
+[[lesson]]
+id = "recommender-systems"
+title = "Recommender systems"
+level = "Advanced"
+sim = "recommender-systems"
+tags = ["recommender", "matrix factorisation", "collaborative filtering", "als", "embeddings"]
+what = "A recommender fills in the blanks of a ratings table by learning a few hidden 'taste' numbers for each person and each item."
+analogy = "Describing every film by how much action and romance it has, every viewer by how much they like each, and predicting a rating from the match."
+problem = "Most people have rated only a few items. How do you guess how they would rate the rest?"
+why = """Recommendations drive what people watch, buy and read on most large platforms.
+
+Matrix factorisation is also an early form of embeddings: learned vectors where similar things end up close together."""
+idea = """Give each person a short vector u and each film a short vector v. Predicted rating = u · v.
+
+Alternating least squares: fix the films and solve the best vector for each person (a small ridge regression), then fix the people and solve the films. Repeat; the error on known ratings falls each round."""
+watch = [
+  "The ratings table with its blanks.",
+  "Each round, the error on known ratings falling.",
+  "The blanks filling with predictions, and the top suggestion highlighted.",
+]
+explore = "Try 1, 2 and 3 tastes. Which fits the known ratings best, and which suggestion changes?"
+uses = [
+  "Film, music and product recommendations.",
+  "Ranking items in a feed or a shop.",
+  "Learning item embeddings for search and similarity.",
+]
+mistakes = [
+  "Judging the model by its error on the ratings it was trained on.",
+  "Ignoring new users and items with no ratings (the cold-start problem).",
+  "Using so many tastes that the model memorises every rating.",
+]
+
+[[lesson.tries]]
+say = "Two tastes, suggest for Ben."
+set = { f = 2, who = "1" }
+see = "Error on known ratings settles at 0.326. Ben's top suggestion is Star quest, predicted 4.1."
+
+[[lesson.tries]]
+say = "One taste."
+set = { f = 1, who = "1" }
+see = "One number per person is too few: the error stays at 1.697 and Star quest is predicted only 2.3."
+
+[[lesson.tries]]
+say = "Three tastes."
+set = { f = 3, who = "1" }
+see = "The error drops to 0.083 by round 20: with 3 tastes the model nearly memorises the table. Star quest is predicted 3.1."
+
+[[lesson.real]]
+title = "Alternating least squares with NumPy"
+lang = "Python"
+code = '''import numpy as np
+
+R = np.array([[5, 4, 0, 1], [4, 0, 1, 1], [1, 1, 0, 5], [0, 1, 5, 4]], float)
+known = R > 0
+rng = np.random.default_rng(0)
+U, V = rng.normal(size=(4, 2)), rng.normal(size=(4, 2))
+for _ in range(30):
+    for i in range(4):
+        m = known[i]; U[i] = np.linalg.solve(V[m].T @ V[m] + 0.1 * np.eye(2), V[m].T @ R[i, m])
+    for j in range(4):
+        m = known[:, j]; V[j] = np.linalg.solve(U[m].T @ U[m] + 0.1 * np.eye(2), U[m].T @ R[m, j])
+P = U @ V.T
+print(round(float(np.sqrt(np.mean((P - R)[known] ** 2))), 3))
+print(P[~known].round(1))'''
+out = """0.059
+[1.  3.1 5.9 1. ]"""
+
+[[lesson.quiz]]
+q = "In matrix factorisation, how is a rating predicted?"
+opts = ["The dot product of the person's and the item's taste vectors", "The item's average rating", "The most common rating overall"]
+a = 0
+why = "Each number in the vectors is a hidden taste; matching tastes give high ratings."
+
+[[lesson.quiz]]
+q = "What is the cold-start problem?"
+opts = ["A new person or item has no ratings, so it has no learned taste vector", "Training is slow on the first run", "The first round has high error"]
+a = 0
+why = "The model learns from ratings; with none, it has nothing to go on."
