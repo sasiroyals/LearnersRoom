@@ -88,6 +88,25 @@ Checks that apply to every row:
 | Hyperparameter tuning | Search the settings, test once | a real model trained on seeded data | 2 | 1 (1) | 2 |
 | Data leakage | A perfect score on pure noise | a real model trained on seeded data | 2 | 1 (1) | 2 |
 
+## Deep learning
+
+| Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |
+|---|---|---|---|---|---|
+| The perceptron: one neuron | One neuron draws one line | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Activation functions | The bend that makes networks powerful | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Layers of neurons | Hidden neurons draw several lines | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Backpropagation | Blame flows backwards | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Training a network | Watch the boundary bend into shape | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Optimisers: SGD, momentum and Adam | Three ways down the same valley | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Weight initialisation | Start the weights the right size | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Dropout | Switch neurons off at random to stop memorising | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Batch normalisation | Re-centre every layer, every batch | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Convolution | Slide a small window over the picture | live arithmetic on the inputs | 3 | 1 (1) | 2 |
+| Convolutional networks | Filters that learn what to look for | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Recurrent networks | A loop that carries memory | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| LSTMs: memory with gates | A memory cell with gates | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Attention | Look back at the words that matter | live arithmetic on the inputs | 4 | 1 (1) | 2 |
+
 ## Still to build
 
-59 of the planned 73 lessons are written. Next: Deep learning; then the ML Playground, 50 exercises and 100+ interview questions.
+73 of the planned 73 lessons are written. Next: the ML Playground, 50 exercises and 100+ interview questions.

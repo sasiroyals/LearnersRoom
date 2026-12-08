@@ -268,6 +268,118 @@ fo=ev["folds"]; close("folds partition", sorted(i for x in fo for i in x["test"]
 X,yy=np.array(ev["NX"]),np.array(ev["Ny"]); sk=SelectKBest(f_classif,k=5).fit(X,yy); close("top features = SelectKBest(f_classif)",ev["top"],np.sort(sk.get_support(indices=True)))
 nc=NearestCentroid().fit(X[:,ev["top"]],yy); close("nearest centroid",ev["nc"],nc.predict(X[:,ev["top"]]))
 
+# track 5: deep learning (52-ml-0d-deep.js). No PyTorch here, so every forward pass is rewritten in NumPy/SciPy from the
+# textbook formulas and every gradient is compared with central finite differences of that NumPy version.
+from scipy.signal import correlate2d  # noqa: E402
+DEEP = ROOT / "src" / "js" / "52-ml-0d-deep.js"
+DEEP_JS = r"""
+{
+const ML = require(process.argv[1]);
+const X = [[.5, -1], [1.2, .3], [-.7, .8], [.1, .1], [.9, -.4]], Y = [[1], [0], [1], [0], [1]];
+const nets = [{act:'tanh'}, {act:'relu', bn:true}, {act:'sigmoid', bn:true, out:'linear'}].map(o=>{ const net = ML.mlpInit([2, 3, 3, 1], {...o, seed:3}); net.L.forEach(L=> L.b = L.b.map((_, i)=> .1*i - .05)); net.L.forEach(L=> L.g = L.g.map((_, i)=> 1 + .2*i));
+  const F = ML.mlpForward(net, X, {train:true}); return {o, net, out:F.out, loss:ML.mlpLoss(net, F.out, Y), G:ML.mlpBackward(net, F, Y)}; });
+const xs = [[1, 0], [0, 1], [.5, .5], [1, 1], [-.3, .2]];
+const rnns = ['rnn', 'lstm'].map(k=>{ const P = ML.rnnInit(2, 3, 5, k, 1.5); const g = ML.rnnGrad(P, xs, 1); return {P, p:g.p, loss:g.loss, G:g.G}; });
+const C = ML.cnnInit(2, 4); C.fb = [.1, -.2]; const imgs = [0, 1, 2].map(s=> Array.from({length:6}, (_, i)=> Array.from({length:6}, (_, j)=> +Math.sin(i*3 + j*s + 1).toFixed(4)))), ys = [1, 0, 1];
+const cg = ML.cnnGrad(C, imgs, ys);
+const img = Array.from({length:7}, (_, i)=> Array.from({length:8}, (_, j)=> ((i*5 + j*3) % 7) - 3)), k = [[1, 0, -1], [2, 1, 0], [0, -1, 1]];
+const grads = [[.5, -1, .2], [.4, -.8, .1], [-.3, .9, .05], [.2, .2, -.4], [1, -1, 1]], opt = {};
+['sgd', 'momentum', 'adam'].forEach(kind=>{ const w = [1, -2, .5], O = ML.optimiser(kind, .1); grads.forEach(g=> O.step([['w', w, g]])); opt[kind] = w; });
+const q = [1.2, -.4, .7], K = [[1, 0, .5], [.2, .9, -.3], [-1, .4, .8], [.6, .6, .6]], V = [[1, 2], [0, -1], [3, .5], [-2, 1]];
+console.log(JSON.stringify({X, Y, nets, xs, rnns, C, imgs, ys, cnn:{loss:cg.loss, G:cg.G, p:imgs.map(g=> ML.cnnForward(C, g).p)},
+  img, k, conv:ML.conv2d(img, k), conv2:ML.conv2d(img, k, 2, 1), pool:ML.maxPool(img, 2).out, grads, opt, q, K, V, att:[1, .5].map(t=> ML.attend(q, K, V, t))}));
+}
+"""
+dp = json.loads(subprocess.run(["node", "-e", DEEP_JS, str(DEEP)], capture_output=True, text=True, check=True).stdout)
+ACTS = {"tanh": np.tanh, "relu": lambda z: np.maximum(z, 0), "sigmoid": lambda z: 1 / (1 + np.exp(-z)), "linear": lambda z: z}
+
+
+def fd(f, params, eps=1e-6):
+    """central finite differences of f() for every entry of every array in params (edited in place and restored)"""
+    out = []
+    for a in params:
+        g = np.zeros_like(a)
+        for i in np.ndindex(a.shape):
+            v = a[i]; a[i] = v + eps; up = f(); a[i] = v - eps; dn = f(); a[i] = v; g[i] = (up - dn) / (2 * eps)
+        out.append(g)
+    return out
+
+
+DX, DY = np.array(dp["X"]), np.array(dp["Y"])
+for case in dp["nets"]:
+    Ls = [{k: np.array(v, dtype=float) for k, v in L.items() if k in ("W", "b", "g", "be")} | {"act": L["act"], "bn": L["bn"]} for L in case["net"]["L"]]
+
+    def mlp_out(Ls=Ls):
+        A = DX
+        for L in Ls:
+            Z = A @ L["W"].T + L["b"]
+            if L["bn"]:
+                Z = L["g"] * (Z - Z.mean(0)) / np.sqrt(Z.var(0) + 1e-5) + L["be"]
+            A = ACTS[L["act"]](Z)
+        return A
+
+    def mlp_loss(Ls=Ls):
+        P = mlp_out()
+        if Ls[-1]["act"] == "sigmoid":
+            return float(-(DY * np.log(P) + (1 - DY) * np.log(1 - P)).mean())
+        return float((0.5 * (P - DY) ** 2).sum(1).mean())
+    name = "+".join(f"{k}={v}" for k, v in case["o"].items())
+    close(f"network forward pass ({name}) = NumPy", case["out"], mlp_out())
+    close(f"network loss ({name}) = NumPy", case["loss"], mlp_loss())
+    arrays = [L[k] for L in Ls for k in (("W", "b", "g", "be") if L["bn"] else ("W", "b"))]
+    mine = [np.array(G[k]) for G, L in zip(case["G"], Ls) for k in (("W", "b", "g", "be") if L["bn"] else ("W", "b"))]
+    close(f"backpropagation ({name}) = finite differences", np.concatenate([m.ravel() for m in mine]), np.concatenate([g.ravel() for g in fd(mlp_loss, arrays)]), 1e-7)
+
+sg = lambda z: 1 / (1 + np.exp(-z))  # noqa: E731
+XS = np.array(dp["xs"])
+for R in dp["rnns"]:
+    P = {k: np.array(v, dtype=float) for k, v in R["P"].items() if isinstance(v, list)}; c0 = R["P"]["c"]; kind = R["P"]["kind"]; H = R["P"]["h"]
+
+    def rnn_p(P=P, kind=kind, H=H, c0=c0):
+        h, c = np.zeros(H), np.zeros(H)
+        for x in XS:
+            if kind == "lstm":
+                z = P["W"] @ np.concatenate([x, h]) + P["b"]
+                i, f, g, o = sg(z[:H]), sg(z[H:2 * H]), np.tanh(z[2 * H:3 * H]), sg(z[3 * H:])
+                c = f * c + i * g; h = o * np.tanh(c)
+            else:
+                h = np.tanh(P["Wx"] @ x + P["Wh"] @ h + P["b"])
+        return sg(P["V"] @ h + c0)
+    close(f"{kind.upper()} forward pass = NumPy", R["p"], rnn_p())
+    keys = ["W", "b", "V"] if kind == "lstm" else ["Wx", "Wh", "b", "V"]
+    close(f"{kind.upper()} backpropagation through time = finite differences", np.concatenate([np.ravel(R["G"][k]) for k in keys]),
+          np.concatenate([g.ravel() for g in fd(lambda: float(-np.log(rnn_p())), [P[k] for k in keys])]), 1e-7)
+
+CF, Cfb, Cw = np.array(dp["C"]["F"]), np.array(dp["C"]["fb"]), np.array(dp["C"]["w"]); IM, CY = [np.array(g) for g in dp["imgs"]], np.array(dp["ys"])
+
+
+def cnn_p():
+    return np.array([sg(dp["C"]["b"] + sum(Cw[k] * max(0.0, (correlate2d(g, CF[k], mode="valid") + Cfb[k]).max()) for k in range(len(CF)))) for g in IM])
+
+
+close("tiny CNN forward pass = SciPy correlate2d + max", dp["cnn"]["p"], cnn_p())
+close("tiny CNN gradients = finite differences", np.concatenate([np.ravel(dp["cnn"]["G"]["F"]), dp["cnn"]["G"]["fb"], dp["cnn"]["G"]["w"]]),
+      np.concatenate([g.ravel() for g in fd(lambda: float(-(CY * np.log(cnn_p()) + (1 - CY) * np.log(1 - cnn_p())).mean()), [CF, Cfb, Cw])]), 1e-7)
+IMG, KK = np.array(dp["img"], dtype=float), np.array(dp["k"], dtype=float)
+close("convolution = SciPy correlate2d", dp["conv"], correlate2d(IMG, KK, mode="valid"))
+close("convolution with stride 2 and padding 1 = SciPy", dp["conv2"], correlate2d(np.pad(IMG, 1), KK, mode="valid")[::2, ::2])
+close("2 × 2 max pooling = NumPy", dp["pool"], IMG[:6, :8].reshape(3, 2, 4, 2).max(axis=(1, 3)))
+for kind in ("sgd", "momentum", "adam"):
+    w, v, m, t = np.array([1, -2, .5]), np.zeros(3), np.zeros(3), 0
+    for g in map(np.array, dp["grads"]):
+        t += 1
+        if kind == "sgd":
+            w = w - .1 * g
+        elif kind == "momentum":
+            v = .9 * v + g; w = w - .1 * v
+        else:
+            m = .9 * m + .1 * g; v = .999 * v + .001 * g * g; w = w - .1 * (m / (1 - .9 ** t)) / (np.sqrt(v / (1 - .999 ** t)) + 1e-8)
+    close(f"{kind} optimiser, 5 steps = NumPy replay of the PyTorch formulas", dp["opt"][kind], w, 1e-12)
+Q, KA, VA = np.array(dp["q"]), np.array(dp["K"]), np.array(dp["V"])
+for t, A in zip((1, .5), dp["att"]):
+    sc = KA @ Q / np.sqrt(3); w = np.exp(sc / t - (sc / t).max()); w /= w.sum()
+    close(f"attention (temperature {t}) = NumPy softmax(q·K/√d)·V", [*A["scores"], *A["w"], *A["out"]], [*sc, *w, *(w @ VA)])
+
 # every code sample prints exactly what its lesson says
 for path in sorted((ROOT / "content" / "ml" / "lessons").glob("*.toml")):
     for lesson in tomllib.loads(path.read_text())["lesson"]:
