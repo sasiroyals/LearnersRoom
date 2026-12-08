@@ -96,6 +96,14 @@ const path = require('path');
       'network-security': () => { set('subnet', 'private'); set('waf', true); set('sg', 'least'); set('sql', 'params'); },
       'authorization': () => { set('how', 'role'); set('how', 'policy'); set('scope', 'scoped'); },
       'multi-tenancy': () => { set('n', 100000); set('how', 'db'); set('how', 'shared'); set('limits', true); set('how', 'hybrid'); },
+      'regions-zones': () => { set('fail', true); set('z', 3); set('z', 2); set('util', 0.5); },
+      'multi-region': () => { set('mode', 'home'); set('mode', 'one'); },
+      'containers': () => { set('apps', 200); set('how', 'ctr'); },
+      'kubernetes': () => { set('rep', 3); set('spread', true); set('ev', 'node'); set('probe', true); set('ev', 'update'); },
+      'autoscaling': () => { set('policy', 'target'); set('p', 'spike'); set('policy', 'avg'); set('policy', 'sched'); },
+      'serverless': () => { set('n', 100000); set('n', 1000000000); },
+      'deployments': () => { set('how', 'canary'); set('bad', true); set('how', 'bluegreen'); set('how', 'all'); set('bad', false); },
+      'cost': () => { set('right', true); set('plan', true); set('spot', true); set('cdn', true); set('life', true); },
       'connection-pooling': () => { set('rate', 8000); set('mode', 'pool'); set('rate', 2000); set('apps', 20); set('mode', 'bouncer'); set('rate', 4000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;

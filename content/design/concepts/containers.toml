@@ -1,0 +1,202 @@
+id = "containers"
+title = "Containers and Docker"
+stage = "cloud"
+focus = "Packaging an app with everything it needs, and packing many onto a machine"
+lab = "pack"
+icon = "service"
+summary = "A **container** packages an app with its runtime and libraries into an **image** that runs the same on a laptop, in CI and in production. Unlike a virtual machine, a container shares the host's operating system kernel, so it starts in about a second and many fit on one machine. Docker made the workflow popular: a Dockerfile describes the image, a **registry** stores it, and any machine can pull and run it. Once you have many containers on many machines, something must decide where each runs and restart it when it dies: an **orchestrator**."
+analogy = "Shipping containers. Before them, every cargo was loaded differently and ships waited days in port. A standard box with everything inside can go on any ship, train or truck without being repacked, and a ship can stack hundreds. The box doesn't care what's inside; the crane doesn't care either."
+edge = [["dev", "ci"], ["ci", "reg"], ["reg", "h1"], ["reg", "h2"], ["lb", "h1"], ["lb", "h2"]]
+
+[[node]]
+id = "dev"
+label = "Developer laptop"
+kind = "client"
+tools = "Docker Desktop, Podman"
+x = 90
+y = 120
+note = "Builds and runs the same image locally that production will run."
+
+[[node]]
+id = "ci"
+label = "CI pipeline"
+kind = "worker"
+tools = "GitHub Actions, GitLab CI, Jenkins"
+x = 300
+y = 120
+note = "Builds the image from the Dockerfile on every merge, runs the tests inside it, tags it with the commit."
+
+[[node]]
+id = "reg"
+label = "Image registry"
+kind = "store"
+tools = "Amazon ECR, Docker Hub, GitHub Container Registry, Google Artifact Registry"
+x = 520
+y = 120
+note = "Stores versioned images. Machines pull from here."
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+tools = "AWS ALB, NGINX"
+x = 300
+y = 380
+note = "Sends traffic to whichever containers are running the service."
+
+[[node]]
+id = "h1"
+label = "Machine 1 (12 containers)"
+kind = "service"
+tools = "A VM running containerd or Docker"
+x = 620
+y = 330
+note = "One operating system, many isolated containers sharing its kernel."
+
+[[node]]
+id = "h2"
+label = "Machine 2 (12 containers)"
+kind = "service"
+tools = "A VM running containerd or Docker"
+x = 820
+y = 430
+note = "Another host. Any image can run on either."
+
+[[sim]]
+id = "image"
+title = "Build once, run anywhere"
+intro = "The app needs Python 3.12, specific library versions and an image-processing system library. Production servers had Python 3.10 and a different library version, and \"it works on my machine\" kept happening."
+outro = "The image carries the exact runtime and libraries, so the thing tested in CI is byte-for-byte the thing that runs in production. Images are built once per commit, tagged and stored, never patched by hand on a server. Rolling back means running the previous tag."
+data = {reg = "app:7f3a1c"}
+stats = {"Environments that differ" = "3"}
+step = [
+  {from = "dev", to = "ci", msg = "git push", talk = "Here's my change.", say = "A developer pushes code with a Dockerfile: FROM python:3.12-slim, install dependencies, copy the app."},
+  {from = "ci", to = "ci", msg = "docker build + test", talk = "Build the image, run tests inside it.", say = "CI builds the image and runs the tests inside it."},
+  {from = "ci", to = "reg", msg = "push app:7f3a1c", talk = "Store it, tagged by commit.", say = "The image is pushed to the registry, tagged with the commit.", ask = {q = "Production needs the same app. What does it run?", options = ["It rebuilds from source", "The exact image CI tested, pulled from the registry"], answer = 1, why = "Build once, promote the same artefact: no drift between environments."}},
+  {from = "reg", to = "h1", msg = "pull app:7f3a1c", talk = "Running it.", say = "Production pulls and runs that image.", stats = {"Environments that differ" = "0"}},
+]
+
+[[sim]]
+id = "vmvsctr"
+title = "Containers versus virtual machines"
+intro = "50 small services each need half a CPU. Option one: a small VM each. Option two: containers on shared 8-CPU machines."
+outro = "A VM carries a whole operating system and takes about a minute to boot; the smallest that fits was mostly idle. Containers share one kernel, start in a second or two, and pack densely: 50 services on 4 machines instead of 50. The isolation is weaker than a VM's, which is why untrusted multi-tenant code often runs in micro-VMs such as Firecracker."
+data = {h1 = "VM each: 50 machines"}
+stats = {"Machines" = "50"}
+step = [
+  {from = "reg", to = "h1", msg = "50 VMs × 2 vCPU", talk = "One service per VM.", say = "One small VM per service: 100 vCPUs paid for, about 25 used.", ask = {q = "Why do containers start in seconds while VMs take a minute?", options = ["Containers are smaller files", "A container shares the host's running kernel; a VM boots a whole operating system", "VMs are older technology"], answer = 1, why = "There's no OS to boot, just a process started with isolation."}},
+  {from = "reg", to = "h2", msg = "50 containers, 4 hosts", talk = "Pack them in.", say = "As containers on 8-vCPU hosts, packed to 80%: 4 machines.", data = {h1 = "12-13 containers each"}, stats = {"Machines" = "4"}},
+  {from = "lb", to = "h1", msg = "route to containers", talk = "Service A is on host 1 and 2.", say = "The load balancer sends each service's traffic to wherever its containers run.", ask = {q = "Two containers of the same service land on one machine. What risk does that create?", options = ["None", "That machine failing takes both copies at once", "They share memory"], answer = 1, why = "Placement matters: copies should be spread across machines and zones, another orchestrator job."}},
+]
+
+[[sim]]
+id = "crash"
+title = "Who restarts a dead container?"
+intro = "Machine 2 fails at night. Its 12 containers die with it."
+outro = "Docker on one machine can restart a crashed container, but nothing on machine 1 knows that machine 2's containers should now run there. Placing containers, keeping the right number running, replacing them when hosts die and telling the load balancer where they are is orchestration: Kubernetes, Amazon ECS or Nomad."
+data = {h2 = "12 containers"}
+stats = {"Containers running" = "24 of 24"}
+step = [
+  {from = "lb", to = "h2", msg = "health checks fail", talk = "Host 2?", say = "Machine 2 dies.", down = ["h2"], stats = {"Containers running" = "12 of 24"}},
+  {from = "lb", to = "h1", msg = "all traffic to host 1", talk = "You'll have to do.", say = "Traffic shifts to machine 1, which now runs half the copies.", ask = {q = "Without an orchestrator, who starts replacements on another machine?", options = ["Docker does it automatically", "Someone, manually, at night", "The load balancer"], answer = 1, why = "Docker manages containers on one host. Across hosts you need an orchestrator."}},
+  {from = "reg", to = "h1", msg = "(orchestrator) reschedule 12", talk = "Run them elsewhere.", say = "An orchestrator would notice and start the 12 elsewhere within a minute or so.", stats = {"Containers running" = "24 of 24"}},
+]
+
+[play]
+intro = "The load balancer spreads traffic over containers on two machines. Push the traffic and see what fills."
+rps = 1500
+flow = [
+  {name = "Host 1", share = 0.5, path = ["lb", "h1"]},
+  {name = "Host 2", share = 0.5, path = ["lb", "h2"]},
+]
+goal = [
+  {text = "Push traffic until **machine 1** goes past 100%.", overload = "h1", hold = 2, win = "Containers start fast, so adding copies is quick."},
+  {text = "Handle **5,000** requests a second with p95 under **200 ms** and under **1%** errors.", rps = 5000, p95 = 200, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A **container image** bundles an app with its runtime and libraries, defined in a Dockerfile. Running it gives a **container**: an ordinary process isolated with kernel features (namespaces for what it can see, cgroups for how much CPU and memory it can use).",
+  "Compared with a **virtual machine**, which boots its own operating system on virtual hardware, a container shares the host's kernel: it starts in about a second, uses less memory, and many pack onto one machine. The trade-off is weaker isolation, so untrusted code often runs in lightweight VMs (Firecracker, gVisor).",
+  "The workflow: build the image once per commit in CI, test it, push it to a **registry**, and run that exact image everywhere. Keep images small and patched, don't store data inside containers (they're disposable), and use an **orchestrator** once you have more than a handful of machines.",
+]
+flow_title = "From code to running container"
+flow = [
+  {t = "Dockerfile", d = "base image, dependencies, app"},
+  {t = "Build + test", d = "in CI, once per commit"},
+  {t = "Registry", d = "tagged, versioned images"},
+  {t = "Run", d = "the same image everywhere"},
+]
+key = [
+  {term = "Image", means = "A read-only package of an app and its dependencies, in layers."},
+  {term = "Container", means = "A running instance of an image: an isolated process on a shared kernel."},
+  {term = "Dockerfile", means = "The recipe for building an image."},
+  {term = "Registry", means = "A store of versioned images that machines pull from."},
+  {term = "Namespaces and cgroups", means = "Linux features that limit what a process sees and how many resources it uses."},
+  {term = "Orchestrator", means = "Software that places containers on machines and keeps them running: Kubernetes, ECS, Nomad."},
+]
+numbers = [
+  "A container starts in about **1-2 seconds**; a VM boots in about **a minute**.",
+  "A slim base image is tens of **MB**; a full OS image can be **hundreds of MB to GBs**.",
+  "50 services needing half a CPU each fit on **4** eight-CPU machines packed to 80%.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Build once, run anywhere", text = ["The image carries its runtime, so CI and production match.", "Deploy and roll back by image tag."], sim = "image"},
+  {title = "Containers versus VMs", text = ["Shared kernel: fast start, dense packing, weaker isolation."], sim = "vmvsctr"},
+  {title = "Why orchestration", text = ["Across many machines, something must place and replace containers."], sim = "crash"},
+]
+choose = [
+  {q = "A team keeps hitting \"works on my machine\" bugs between laptops, CI and servers. What helps most?", option = [
+    {name = "A wiki page listing the versions to install", grade = "Weak", text = "Drifts the moment someone upgrades.", sim = "image"},
+    {name = "A container image built in CI and run unchanged everywhere", grade = "Strong", text = "One artefact, identical environments.", sim = "image"},
+  ]},
+  {q = "An app writes uploaded files to /data inside its container. What happens on the next deploy?", option = [
+    {name = "Nothing, files persist", grade = "Weak", text = "The new container starts from the image: the uploads are gone.", sim = "crash"},
+    {name = "Store uploads in object storage (or a mounted volume) instead", grade = "Strong", text = "Containers stay disposable; data survives them.", sim = "image"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Packaging", pick = "containers", over = "one VM per service", why = "Faster starts and denser packing, with weaker isolation than VMs."},
+  {choice = "State", pick = "outside the container (databases, object storage, volumes)", over = "inside it", why = "Containers are replaced all the time; their local files go with them."},
+]
+related = ["url-shortener", "webhooks", "inference-router"]
+
+[learn.interview]
+when = [
+  "When describing how services are deployed.",
+  "When asked how to start capacity quickly.",
+]
+say = [
+  {weak = "We use Docker.", strong = "Each service is a container image built and tested in CI, pushed to ECR tagged by commit, and run unchanged in staging and production; rollbacks redeploy the previous tag."},
+]
+traps = [
+  "Keeping data in a container's filesystem.",
+  "Building different images per environment.",
+  "Treating containers as a strong security boundary for untrusted code.",
+]
+
+[[learn.check]]
+q = "Why does a container start faster than a VM?"
+options = ["It's compressed", "It shares the host kernel instead of booting an OS", "It skips the network"]
+answer = 1
+why = "It's an isolated process, not a virtual computer."
+
+[[learn.check]]
+q = "What does production run?"
+options = ["A fresh build from source", "The exact image CI built and tested", "Whatever is on the server"]
+answer = 1
+why = "One artefact, everywhere."
+
+[[learn.check]]
+q = "Where should a container's important data live?"
+options = ["In the container", "In a database, object storage or a mounted volume", "In the image"]
+answer = 1
+why = "Containers are disposable."
+
+[[learn.check]]
+q = "What does an orchestrator add?"
+options = ["Image builds", "Placing containers across machines and replacing them when they die", "Faster CPUs"]
+answer = 1
+why = "That's the job of Kubernetes, ECS or Nomad."

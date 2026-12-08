@@ -499,3 +499,64 @@ title = "Network security, firewalls and WAF"
 stage = "reliable"
 focus = "Private subnets, security groups, a WAF at the edge, and defence in depth"
 needs = ["networking", "proxies", "rate-limiting"]
+
+# ---------- Cloud infrastructure ----------
+[[concept]]
+id = "regions-zones"
+title = "Availability zones and regions"
+stage = "cloud"
+focus = "Where servers physically run, and surviving the loss of a building"
+needs = ["load-balancing", "replication", "fault-tolerance"]
+deeper = ["sql/failover"]
+
+[[concept]]
+id = "multi-region"
+title = "Multi-region: active-passive and active-active"
+stage = "cloud"
+focus = "Serving users worldwide and surviving the loss of a whole region"
+needs = ["regions-zones", "consistency-models", "disaster-recovery"]
+deeper = ["nosql/consistency"]
+
+[[concept]]
+id = "containers"
+title = "Containers and Docker"
+stage = "cloud"
+focus = "Packaging an app with everything it needs, and packing many onto a machine"
+needs = ["inside-a-server"]
+
+[[concept]]
+id = "kubernetes"
+title = "Kubernetes fundamentals"
+stage = "cloud"
+focus = "Declaring what should run, and letting controllers keep it that way"
+needs = ["containers", "service-discovery", "load-balancing"]
+
+[[concept]]
+id = "autoscaling"
+title = "Autoscaling"
+stage = "cloud"
+focus = "Adding and removing servers as demand changes, and why it always lags"
+needs = ["scaling", "capacity", "backpressure"]
+
+[[concept]]
+id = "serverless"
+title = "Serverless functions"
+stage = "cloud"
+focus = "Paying per request, scaling to zero, and the price of cold starts"
+needs = ["autoscaling", "connection-pooling", "queues"]
+deeper = ["sql/connection-pooling"]
+
+[[concept]]
+id = "deployments"
+title = "Rolling, blue-green and canary deployments"
+stage = "cloud"
+focus = "Shipping new versions without downtime, and limiting the damage of a bad one"
+needs = ["load-balancing", "slos", "containers"]
+deeper = ["sql/migrations"]
+
+[[concept]]
+id = "cost"
+title = "Infrastructure cost optimisation"
+stage = "cloud"
+focus = "Where the cloud bill goes, and the changes that cut it"
+needs = ["autoscaling", "cdn", "object-storage"]
