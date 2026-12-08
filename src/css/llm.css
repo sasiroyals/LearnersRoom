@@ -1,0 +1,114 @@
+/* llm.css: the LLMs and AI Engineering module (#/llms). Builds on the NoSQL lesson desk (nosql.css); existing colour
+   tokens only. Token colours cycle through five existing accents; in vectors and grids, positive numbers are the
+   accent colour and negative ones the violet used for code keywords. */
+.llm .lm-pad{padding:clamp(14px,2.4cqw,26px);display:grid;gap:14px;min-width:0}
+.llm .nq-canvas{min-height:340px}
+.lm-cap{margin:0;font-size:12.5px;color:var(--muted);font-weight:500}
+
+/* ---------- rows of pieces ---------- */
+.lm-row{display:grid;grid-template-columns:minmax(90px,150px) 1fr;gap:10px 14px;align-items:center;min-width:0}
+.lm-rl{font-size:12.5px;font-weight:600;color:var(--ink-2);line-height:1.3}.lm-rl small{display:block;font-weight:500;color:var(--muted)}
+.lm-rc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.lm-row.wrap .lm-rc{gap:4px}
+@container (max-width:560px){.lm-row{grid-template-columns:1fr}}
+.lm-text{font:15px/1.5 var(--f-mono);color:var(--ink);padding:8px 12px;border:1px dashed var(--line-2);border-radius:8px;background:var(--surface)}
+.lm-wait{color:var(--muted)}
+.lm-eq{font-size:12.5px;color:var(--good);font-weight:600}
+.lm-bag{display:flex;flex-wrap:wrap;gap:6px}.lm-bag span{padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:13px var(--f-mono)}
+
+/* ---------- token chips ---------- */
+.lm-tok{--c:var(--ref);display:inline-flex;flex-direction:column;align-items:center;gap:1px;min-width:1.9em;padding:4px 8px 3px;border-radius:7px;border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--ink);line-height:1.2;white-space:nowrap}
+.lm-tok b{font:600 14px var(--f-mono)}
+.lm-tok small{font:11px var(--f-mono);color:var(--muted)}
+.lm-tok.c0{--c:var(--ref)}.lm-tok.c1{--c:var(--good)}.lm-tok.c2{--c:var(--kw)}.lm-tok.c3{--c:var(--val-stroke)}.lm-tok.c4{--c:var(--ink-2)}
+.lm-tok.sp{--c:var(--line-2);color:var(--muted)}
+.lm-tok.unk{--c:var(--bad);border-style:dashed}
+.lm-tok.q{--c:var(--line-2);border-style:dashed;color:var(--muted)}
+.lm-tok.cur{box-shadow:0 0 0 2px var(--ref)}
+.lm-tok.new{box-shadow:0 0 0 2px var(--ref);background:color-mix(in srgb,var(--ref) 26%,var(--surface))}
+.lm-tok.gen{border-style:solid;box-shadow:inset 0 -2px 0 var(--ref)}
+.lm-tok.out{opacity:.32;filter:grayscale(1);text-decoration:line-through}
+.lm-tok.in{box-shadow:0 0 0 1.5px var(--ref)}
+.lm-ids{font:14px/1.7 var(--f-mono);color:var(--ink);word-break:break-word}.lm-ids span{display:inline-block}
+
+/* ---------- vectors and heat grids ---------- */
+.lm-vec{display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(12px,1fr);gap:2px;min-width:0;max-width:100%}
+.lm-vec i{display:block;height:22px;min-width:12px;border-radius:3px;font:10px/22px var(--f-mono);font-style:normal;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--ref) var(--a),var(--surface));border:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+.lm-vec i.n{background:color-mix(in srgb,var(--kw) var(--a),var(--surface))}
+.lm-vec.lit{box-shadow:0 0 0 2px var(--ref);border-radius:4px}
+.lm-qkv .lm-vec i{min-width:26px}
+.lm-score{margin-left:8px;font:600 13px var(--f-mono);color:var(--ink)}
+.lm-heat{display:grid;grid-template-columns:auto repeat(var(--cols),minmax(30px,1fr));gap:2px;font:12px var(--f-mono);max-width:100%;overflow-x:auto}
+.lm-heat.wide{grid-template-columns:auto repeat(var(--cols),minmax(10px,1fr))}
+.lm-hc0{font:11px var(--f-body);color:var(--muted);align-self:end}
+.lm-hch{text-align:center;color:var(--ink-2);padding:2px 0;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-hrh{padding:0 8px 0 0;color:var(--ink-2);text-align:right;align-self:center;white-space:nowrap}
+.lm-hch.hi,.lm-hrh.hi{color:var(--ref);font-weight:700}
+.lm-hx{min-height:28px;display:grid;place-items:center;border-radius:4px;color:var(--ink);font-size:11px;background:color-mix(in srgb,var(--ref) var(--a),var(--surface));border:1px solid color-mix(in srgb,var(--ink) 7%,transparent);transition:background-color .35s var(--ease),opacity .3s var(--ease)}
+.lm-hx.n{background:color-mix(in srgb,var(--kw) var(--a),var(--surface))}
+.lm-hx.m{background:repeating-linear-gradient(135deg,var(--canvas) 0 4px,var(--line) 4px 5px)}
+.lm-hx.on{box-shadow:inset 0 0 0 1.5px var(--ref)}
+.lm-hx.dim{opacity:.45}
+.lm-heat.wide .lm-hx{min-height:16px}
+
+/* ---------- odds bars ---------- */
+.lm-odds{display:grid;gap:5px;min-width:min(100%,280px)}
+.lm-odd{display:grid;grid-template-columns:minmax(60px,110px) 1fr 56px;gap:10px;align-items:center}
+.lm-ow{font:600 13px var(--f-mono);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-ot{height:14px;border-radius:999px;background:var(--line);overflow:hidden}
+.lm-ot i{display:block;height:100%;border-radius:999px;background:color-mix(in srgb,var(--ref) 60%,var(--surface));transition:width .45s var(--ease)}
+.lm-odd.hi .lm-ot i{background:var(--ref)}.lm-odd.hi .lm-ow{color:var(--ref)}
+.lm-odd.cut{opacity:.4}.lm-odd.cut .lm-ot i{background:var(--line-2)}
+.lm-ov{font:12.5px var(--f-mono);color:var(--ink-2);text-align:right}
+
+/* ---------- attention arcs: a bar above each word, as tall as its weight ---------- */
+.lm-arcs{display:grid;grid-template-columns:repeat(var(--n),minmax(54px,1fr));gap:8px;align-items:end}
+.lm-arc-c{display:grid;justify-items:center;gap:6px}
+.lm-arc-w{position:relative;width:70%;height:120px;border-radius:6px 6px 0 0;background:linear-gradient(to top,var(--ref) var(--a),color-mix(in srgb,var(--line) 50%,transparent) var(--a));transition:background .5s var(--ease)}
+.lm-arc-w i{position:absolute;left:50%;top:-20px;transform:translateX(-50%);font:600 12px var(--f-mono);font-style:normal;color:var(--ink)}
+.lm-arc-c.me .lm-arc-w{background:linear-gradient(to top,var(--warn) var(--a),color-mix(in srgb,var(--line) 50%,transparent) var(--a))}
+
+/* ---------- the embedding map ---------- */
+.lm-map{position:relative;width:100%;aspect-ratio:16/9;min-height:260px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.lm-map svg{position:absolute;inset:0;width:100%;height:100%}
+.lm-map line{stroke:var(--ref);stroke-width:1.5;vector-effect:non-scaling-stroke;opacity:.6}
+.lm-pt{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;font:12px var(--f-mono);color:var(--ink-2);white-space:nowrap;transition:opacity .3s var(--ease)}
+.lm-pt i{width:7px;height:7px;border-radius:50%;background:var(--ink-2)}
+.lm-pt.dim{opacity:.38}
+.lm-pt.hi{color:var(--ink);font-weight:700;z-index:2}.lm-pt.hi i{width:11px;height:11px;background:var(--ref);box-shadow:0 0 0 4px var(--ref-soft)}
+.lm-pt.near{opacity:1;color:var(--ink)}.lm-pt.near i{background:var(--good)}
+.lm-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;align-items:start}
+
+/* ---------- small charts, gauges and diagrams ---------- */
+.lm-gauge{display:flex;align-items:center;gap:10px;font:12px var(--f-mono);color:var(--muted)}
+.lm-gt{position:relative;flex:1;height:10px;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--warn) 45%,var(--surface)),var(--line) 50%,color-mix(in srgb,var(--good) 55%,var(--surface)))}
+.lm-gt i{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:var(--ref);border:2px solid var(--surface);transform:translate(-50%,-50%);transition:left .5s var(--ease)}
+.lm-gauge b{font-size:15px;color:var(--ink)}
+.lm-chart{position:relative;height:240px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.lm-chart svg{position:absolute;inset:0;width:100%;height:100%}
+.lm-chart polyline{fill:none;stroke:var(--ref);stroke-width:2;vector-effect:non-scaling-stroke}
+.lm-chart line.now{stroke:var(--line-2);stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.lm-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--ref);box-shadow:0 0 0 4px var(--ref-soft);transform:translate(-50%,-50%)}
+.lm-lab{position:absolute;transform:translateX(-50%);font:600 12px var(--f-mono);color:var(--ink);background:var(--surface);padding:2px 6px;border-radius:6px;white-space:nowrap}
+.lm-ax{position:absolute;font-size:11.5px;color:var(--muted)}.lm-ax.y{left:8px;top:6px}.lm-ax.x{right:10px;bottom:6px}
+.lm-table{display:grid;grid-template-columns:repeat(6,14px);gap:2px}
+.lm-table i{height:8px;border-radius:2px;background:var(--line)}
+.lm-table i.hi{background:color-mix(in srgb,var(--ref) 45%,var(--surface))}.lm-table i.now{background:var(--ref)}
+.lm-embed{grid-template-columns:auto 1fr;align-items:start}.lm-embed-r{display:grid;gap:12px;min-width:0}
+.lm-bpe{grid-template-columns:minmax(0,1.3fr) minmax(220px,1fr);align-items:start}.lm-bpe-w{display:grid;gap:8px}
+@container (max-width:640px){.lm-bpe,.lm-embed{grid-template-columns:1fr}}
+.lm-grid{display:grid;grid-template-columns:repeat(var(--n),14px);gap:2px}.lm-grid i{height:14px;border-radius:2px;background:var(--line)}.lm-grid i.on{background:color-mix(in srgb,var(--ref) 55%,var(--surface))}
+.lm-block{gap:8px}
+.lm-stage{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:12px;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid transparent;transition:background-color .3s var(--ease),border-color .3s var(--ease)}
+.lm-stage.now{border-color:var(--ref);background:color-mix(in srgb,var(--ref) 8%,transparent)}
+.lm-st-t{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.lm-flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lm-box{padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px;color:var(--ink)}
+.lm-ar{width:22px;height:2px;background:var(--line-2);position:relative}.lm-ar::after{content:"";position:absolute;right:-1px;top:-3px;border:4px solid transparent;border-left-color:var(--line-2)}
+
+/* ---------- the live picture on the hub card and the module header ---------- */
+.lm-live{display:grid;gap:12px;padding:14px 16px;min-height:190px;align-content:start}
+.lm-live-t{display:flex;flex-wrap:wrap;gap:6px;min-height:44px}
+.lm-pt.r{flex-direction:row-reverse;transform:translate(calc(-100% + 5px),-50%)}.lm-pt.r>span{text-align:right}
+.lm-pt>span{max-width:22ch;white-space:normal;line-height:1.25}.lm-pt b{color:var(--ink);font-weight:700}
+.lm-vec.tight{grid-auto-columns:minmax(5px,1fr);gap:1px}.lm-vec.tight i{min-width:5px}
