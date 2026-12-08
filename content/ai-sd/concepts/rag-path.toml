@@ -67,14 +67,14 @@ note = "Reads instructions, question and 5 chunks, and writes a cited answer."
 id = "path"
 title = "One question, hop by hop"
 intro = "Follow one question through the RAG service, with each hop's time from the models in this module."
-outro = "About 5 ms to embed, 1 ms to search, 161 ms to rerank and 103 ms to the generator's first token: about 270 ms of work before the first word, then the answer streams."
+outro = "About 5 ms to embed, 1 ms to search, 161 ms to rerank and 125 ms to the generator's first token: about 290 ms of work before the first word, then the answer streams."
 stats = {"Time so far" = "0 ms"}
 step = [
   {from = "users", to = "app", msg = "hotel limit in London?", talk = "How much can I spend on a hotel in London?", say = "The RAG service owns the whole path."},
   {from = "app", to = "embed", msg = "embed the question", talk = "Turn the question into a vector.", say = "30 tokens through the base encoder, plus a short wait for a batch: about **5 ms**.", ms = 5, took = "embed", stats = {"Time so far" = "5 ms"}},
   {from = "app", to = "vector", msg = "50 nearest, user may read", talk = "Find the closest chunks I may see.", say = "HNSW search with a **permission filter** on each chunk's access list: about **1 ms**.", ms = 1, took = "search", stats = {"Time so far" = "6 ms"}, ask = {q = "Why filter by permission inside the search, not after the answer?", options = ["It is faster", "A chunk the user may not read must never reach the prompt, or the answer can leak it", "Filters improve recall"], answer = 1, why = "Once text is in the prompt, the model may repeat it. Filter at retrieval."}},
   {from = "app", to = "rerank", msg = "score 50 chunks", talk = "Which of these really answer it?", say = "A cross-encoder reads 50 × (30 + 400) = 21,500 tokens: about **161 ms** on an L4.", ms = 161, took = "rerank", stats = {"Time so far" = "167 ms"}},
-  {from = "app", to = "gpu", msg = "instructions + question + top 5", talk = "Answer from these 5 chunks only, and cite them.", say = "Prompt: 300 tokens of instructions, the question, 5 × 400 tokens of chunks: **2,330 tokens**. Prefill and the first step: about **103 ms**.", ms = 103, took = "first token", stats = {"Time so far" = "270 ms"}, ask = {q = "Where should the fixed 300 tokens of instructions go in the prompt?", options = ["At the end", "First, so the server's prefix cache can reuse them for every question", "It does not matter"], answer = 1, why = "Prefix caching only reuses an identical start of the prompt."}},
+  {from = "app", to = "gpu", msg = "instructions + question + top 5", talk = "Answer from these 5 chunks only, and cite them.", say = "Prompt: 300 tokens of instructions, the question, 5 × 400 tokens of chunks: **2,330 tokens**. Prefill and the first step: about **125 ms**.", ms = 125, took = "first token", stats = {"Time so far" = "290 ms"}, ask = {q = "Where should the fixed 300 tokens of instructions go in the prompt?", options = ["At the end", "First, so the server's prefix cache can reuse them for every question", "It does not matter"], answer = 1, why = "Prefix caching only reuses an identical start of the prompt."}},
   {from = "gpu", to = "app", msg = "£180 a night [travel-policy §5]", talk = "Up to £180 a night, including breakfast [1].", say = "The answer streams, with numbered citations linking to the chunks' sources."},
 ]
 
@@ -82,11 +82,11 @@ step = [
 id = "budget"
 title = "The context budget"
 intro = "More chunks in the prompt make it more likely the answer is in there, but every chunk is prefill work and cache memory on the GPU, for every question."
-outro = "Going from 5 to 20 chunks of 400 tokens multiplies the prompt by 3.6, the time to first token by about 3, and the GPU cost per answer by about 3.6. Rerank well and send few chunks."
+outro = "Going from 5 to 20 chunks of 400 tokens multiplies the prompt by 3.6, the time to first token by about 2.5, and the GPU cost per answer by about 3.3. Rerank well and send few chunks."
 stats = {"Prompt" = "-", "First token" = "-", "GPU cost per answer" = "-"}
 step = [
-  {from = "app", to = "gpu", msg = "5 chunks: 2,330 tokens", talk = "Five chunks.", say = "8B on an H100: about 8.2 answers a second per GPU.", stats = {"Prompt" = "2,330", "First token" = "103 ms", "GPU cost per answer" = "$0.00023"}},
-  {from = "app", to = "gpu", msg = "20 chunks: 8,330 tokens", talk = "Twenty chunks, to be safe.", say = "Longer prefill, and each request's KV cache is bigger, so only 50 fit in a batch: about 2.3 answers a second.", stats = {"Prompt" = "8,330", "First token" = "297 ms", "GPU cost per answer" = "$0.00082"}, ask = {q = "The bill went up 3.6×. What usually recovers most of the quality of 20 chunks with 5?", options = ["A bigger model", "A reranker that puts the truly relevant chunks in the top 5", "Longer answers"], answer = 1, why = "Vector distance is a rough filter; a reranker reads each chunk with the question and orders them far better."}},
+  {from = "app", to = "gpu", msg = "5 chunks: 2,330 tokens", talk = "Five chunks.", say = "8B on an H100: about 11.7 answers a second per GPU.", stats = {"Prompt" = "2,330", "First token" = "125 ms", "GPU cost per answer" = "$0.00016"}},
+  {from = "app", to = "gpu", msg = "20 chunks: 8,330 tokens", talk = "Twenty chunks, to be safe.", say = "Longer prefill, and each request's KV cache is bigger, so only 50 fit in a batch: about 3.6 answers a second.", stats = {"Prompt" = "8,330", "First token" = "317 ms", "GPU cost per answer" = "$0.00054"}, ask = {q = "The bill went up 3.3×. What usually recovers most of the quality of 20 chunks with 5?", options = ["A bigger model", "A reranker that puts the truly relevant chunks in the top 5", "Longer answers"], answer = 1, why = "Vector distance is a rough filter; a reranker reads each chunk with the question and orders them far better."}},
   {from = "app", to = "rerank", msg = "rerank 50 → keep 5", talk = "Pick the five best.", say = "The reranker costs about 161 ms of an L4 per question, far less than three times the generator's work."},
   {from = "app", to = "gpu", msg = "shared instructions cached", talk = "The same 300-token instructions every time.", say = "Put the fixed instructions first so **prefix caching** reuses them; put chunks and question after."},
 ]
@@ -119,7 +119,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **reranker** goes past 100%.", overload = "rerank", hold = 2},
-  {text = "Answer **200** questions a second with under **1%** errors.", rps = 200, err = 1, win = "About 32 L4 rerankers and 30 H100 generators: the GPUs are the system; search is a rounding error."},
+  {text = "Answer **200** questions a second with under **1%** errors.", rps = 200, err = 1, win = "About 32 L4 rerankers and 22 H100 generators: the GPUs are the system; search is a rounding error."},
   {text = "At **150** a second, **kill a server** and keep errors under **1%**.", rps = 150, killed = true, err = 1},
 ]
 
@@ -127,7 +127,7 @@ goal = [
 [learn]
 idea = [
   "A RAG answer runs: **embed** the question, **search** the nearest chunks (filtered to what the user may read), **rerank** them with a model that reads each chunk with the question, **build a prompt** with instructions and the best few, and **generate** a cited answer, streaming it back.",
-  "Every chunk in the prompt is prefill work and KV cache on the generator for every question. The **context budget** (how many chunks of what size) is therefore a latency and cost decision: 20 chunks instead of 5 costs about 3.6 times as much. A good reranker lets you send few chunks.",
+  "Every chunk in the prompt is prefill work and KV cache on the generator for every question. The **context budget** (how many chunks of what size) is therefore a latency and cost decision: 20 chunks instead of 5 costs about 3.3 times as much. A good reranker lets you send few chunks.",
   "Trust comes from the design: filter by permission before the prompt, require numbered citations the app can verify, and say \"I could not find this\" when retrieval scores are low.",
 ]
 flow_title = "One RAG answer"
@@ -147,7 +147,7 @@ key = [
 numbers = [
   "Embed a question: about **5 ms**. Search: about **1 ms**.",
   "Rerank 50 chunks of 400 tokens: about **21,500** tokens, **161 ms**, about **6.4** questions a second per L4.",
-  "8B on an H100 with 5 chunks (2,330 prompt tokens): first token about **103 ms**, about **8.2** answers a second, about **$0.00023** each.",
+  "8B on an H100 with 5 chunks (2,330 prompt tokens): first token about **125 ms**, about **11.7** answers a second, about **$0.00016** each.",
   "With 20 chunks (8,330 tokens): about **297 ms** and **$0.00082** per answer.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
@@ -159,7 +159,7 @@ how = [
 choose = [
   {q = "Answers sometimes miss facts that were in the 6th to 20th nearest chunks. What do you do?", option = [
     {name = "Retrieve 50, rerank, and keep the best 5", grade = "Strong", text = "Better ordering, same short prompt.", sim = "budget"},
-    {name = "Put all 20 chunks into every prompt", grade = "Weak", text = "About 3.6 times the GPU cost and 3 times the wait, for every question."},
+    {name = "Put all 20 chunks into every prompt", grade = "Weak", text = "About 3.3 times the GPU cost and 2.5 times the wait, for every question."},
   ]},
   {q = "Where do you enforce who may see which document?", option = [
     {name = "As a filter in the vector search, from each chunk's access list", grade = "Strong", text = "Forbidden text never reaches the prompt.", sim = "path"},
@@ -181,7 +181,7 @@ when = [
   "Asked how to stop hallucinations or data leaks.",
 ]
 say = [
-  {weak = "We find relevant documents and give them to the LLM.", strong = "Embed (5 ms), HNSW search with an access filter (1 ms), rerank 50 to 5 on an L4 (about 160 ms), then the 8B model reads 2,330 tokens and streams: first token at about 270 ms."},
+  {weak = "We find relevant documents and give them to the LLM.", strong = "Embed (5 ms), HNSW search with an access filter (1 ms), rerank 50 to 5 on an L4 (about 160 ms), then the 8B model reads 2,330 tokens and streams: first token at about 290 ms."},
   {weak = "We tell the model not to make things up.", strong = "It answers only from numbered sources, the app checks each citation, and a low rerank score returns \"not found\" instead of a guess."},
 ]
 traps = [

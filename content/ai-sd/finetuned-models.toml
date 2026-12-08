@@ -84,7 +84,7 @@ note = "A new version goes live only if it beats the old one and passes the chec
 id = "call"
 title = "A customer calls their model"
 intro = "Acme's app sends a support question to \"acme-support-v7\". Numbers come from this module's GPU and adapter models (8B, rank 16, 1,000 + 250 tokens)."
-outro = "The gateway looked up Acme's live adapter in its cached registry and sent the request to a server that already holds it. The answer used the shared base weights plus Acme's 27 MB adapter: first token in about 55 ms."
+outro = "The gateway looked up Acme's live adapter in its cached registry and sent the request to a server that already holds it. The answer used the shared base weights plus Acme's 27 MB adapter: first token in about 75 ms."
 step = [
   {from = "cust", to = "gw", msg = "model: acme-support-v7", talk = "Answer this ticket with our model.", say = "The API key says this is Acme."},
   {from = "gw", to = "reg", msg = "acme → live adapter?", talk = "Which adapter is live for Acme?", say = "**v7**, cached in the gateway for a minute so the registry is not on every request."},
@@ -144,7 +144,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **shared GPU servers** go past 100%.", overload = "gpu", hold = 2},
-  {text = "Serve **150** requests a second with under **1%** errors.", rps = 150, err = 1, win = "About 10 shared GPUs for 500 customers; dedicated copies would need 500."},
+  {text = "Serve **150** requests a second with under **1%** errors.", rps = 150, err = 1, win = "About 8 shared GPUs for 500 customers; dedicated copies would need 500."},
   {text = "At **120** a second, **kill a server** and keep errors under **1%**.", rps = 120, killed = true, err = 1},
 ]
 
@@ -177,13 +177,13 @@ out = [
 capacity = [
   {q = "How big are adapters?", calc = "Rank 16 on the query, key, value and output matrices of 32 layers: about 13.6 million numbers × 2 bytes.", result = "About 27 MB each; 500 of them: 13.6 GB."},
   {q = "How many on a GPU?", calc = "200 hot adapters: 5.5 GB beside 16 GB of base weights.", result = "Enough room left for a full batch of 256."},
-  {q = "How many GPUs?", calc = "About 19 answers a second per GPU, about 17.5 with the 10% mixing cost; 120 ÷ (17.5 × 0.7).", result = "About 10 H100s, about $49,000 a month."},
+  {q = "How many GPUs?", calc = "About 25 answers a second per GPU, about 22 with the 10% mixing cost; 120 ÷ (22 × 0.7).", result = "About 8 H100s, about $40,000 a month."},
   {q = "And with a full model per customer?", calc = "500 customers × 1 GPU × $6.88 × 730 hours.", result = "About $2.5 million a month, mostly idle."},
 ]
 numbers = [
   "27 MB per adapter, 13.6 GB for all 500.",
-  "About 10 shared GPUs against 500 dedicated.",
-  "First token about 55 ms when the adapter is hot.",
+  "About 8 shared GPUs against 500 dedicated.",
+  "First token about 75 ms when the adapter is hot.",
 ]
 
 [[walk.entities]]
@@ -262,7 +262,7 @@ text = "500 GPUs, almost all idle."
 [[walk.deep.option]]
 grade = "Strong"
 name = "One base model, a LoRA adapter per customer, mixed batches"
-text = "About 10 GPUs, sized by total traffic."
+text = "About 8 GPUs, sized by total traffic."
 sim = "call"
 
 [[walk.deep]]
@@ -335,7 +335,7 @@ a = "Each adapter is trained only on its own customer's dataset, stored and name
 
 [[walk.say.strong]]
 weak = "Each customer gets their own fine-tuned model."
-strong = "Each customer gets a 27 MB rank-16 adapter on a shared 8B base; about 10 H100s serve 500 customers at 120 a second, with hot adapters on the GPU and cold ones loaded on demand."
+strong = "Each customer gets a 27 MB rank-16 adapter on a shared 8B base; about 8 H100s serve 500 customers at 120 a second, with hot adapters on the GPU and cold ones loaded on demand."
 
 [[walk.say.strong]]
 weak = "We retrain when customers upload data."

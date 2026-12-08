@@ -116,14 +116,15 @@ def test_js_and_python_models_agree():
 
 def test_model_behaves_like_the_physics():
     base = serve()
-    assert base["batch"] == 256 and 15 < base["rps"] < 25, base               # an 8B model on one H100: about 19 answers/s
+    assert base["batch"] == 256 and 20 < base["rps"] < 30, base               # an 8B model on one H100: about 25 answers/s
     assert serve(batching=False)["rps"] * 20 < base["rps"], "batching must multiply throughput"
     assert serve(paged=False)["batch"] < base["batch"], "a static cache reserves the whole window, so fewer requests fit"
     assert not serve(model="70b")["fits"], "140 GB of 16-bit weights cannot fit in one 80 GB GPU"
     assert serve(model="70b", bits=4)["fits"], "4-bit weights (35 GB) fit"
     assert serve(model="70b", tp=4)["rps"] > serve(model="70b", tp=2)["rps"], "more GPUs per copy leave room for a bigger batch"
     assert serve(prompt=8000)["rps"] < base["rps"] / 4, "long prompts cost prefill time and cache memory"
-    assert serve(gpu="l4")["step"] > base["step"] * 4, "an L4 has about a tenth of the H100's memory bandwidth"
+    assert serve(gpu="l4", batching=False)["step"] > serve(batching=False)["step"] * 4, "an L4 has about a tenth of the H100's memory bandwidth"
+    assert base["step"] > serve(batch=32)["step"] * 3, "a full batch also reads 256 prompts in chunks, so the step is compute-bound"
     assert serve(batch=32)["batch"] == 32 and serve(batch=32)["step"] < base["step"], "a smaller batch steps faster but finishes fewer answers"
     assert serve(shared=500)["rps"] > base["rps"] and serve(shared=500)["mem_batch"] > base["mem_batch"], "a shared prefix saves prefill and cache"
 

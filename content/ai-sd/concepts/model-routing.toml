@@ -33,7 +33,7 @@ kind = "gpu"
 tools = "8B model on H100s"
 x = 560
 y = 120
-note = "About 19 answers a second per GPU: $0.10 per 1,000 answers."
+note = "About 25 answers a second per GPU: $0.08 per 1,000 answers."
 
 [[node]]
 id = "big"
@@ -42,7 +42,7 @@ kind = "gpu"
 tools = "70B model on 4 H100s per copy"
 x = 820
 y = 250
-note = "About 11 answers a second per copy of 4 GPUs: $0.71 per 1,000."
+note = "About 11 answers a second per copy of 4 GPUs: $0.68 per 1,000."
 
 [[node]]
 id = "check"
@@ -62,21 +62,21 @@ outro = "The router spent about 6 ms per question and sent each to the cheapest 
 stats = {"Cost per 1,000" = "-"}
 step = [
   {from = "users", to = "router", msg = "What are your opening hours?", talk = "What are your opening hours?", say = "The **router** is a small classifier: it reads the question, not the answer."},
-  {from = "router", to = "small", msg = "easy: small model", talk = "This one is simple.", say = "About 6 ms to decide. The 8B model answers well for **$0.10 per 1,000**.", ms = 6, took = "route", stats = {"Cost per 1,000" = "$0.10"}, ask = {q = "Why must the router itself be small?", options = ["Small models are more accurate", "It runs on every request, so its own cost and delay are paid every time", "Big models cannot classify"], answer = 1, why = "A router that costs as much as the big model saves nothing."}},
+  {from = "router", to = "small", msg = "easy: small model", talk = "This one is simple.", say = "About 6 ms to decide. The 8B model answers well for **$0.08 per 1,000**.", ms = 6, took = "route", stats = {"Cost per 1,000" = "$0.08"}, ask = {q = "Why must the router itself be small?", options = ["Small models are more accurate", "It runs on every request, so its own cost and delay are paid every time", "Big models cannot classify"], answer = 1, why = "A router that costs as much as the big model saves nothing."}},
   {from = "users", to = "router", msg = "compare these 3 contract clauses", talk = "Which of these three clauses conflict?", say = "A question that needs careful reasoning over a long text."},
-  {from = "router", to = "big", msg = "hard: big model", talk = "This one needs the big model.", say = "The 70B model on 4 H100s: **$0.71 per 1,000**, about 7 times the small one.", stats = {"Cost per 1,000" = "$0.71"}, ask = {q = "The router is 95% accurate. What does a mistake cost?", options = ["Nothing; both models answer everything", "An easy question sent big wastes money; a hard question sent small comes back wrong", "Only latency"], answer = 1, why = "Both directions cost something; the second one costs trust."}},
+  {from = "router", to = "big", msg = "hard: big model", talk = "This one needs the big model.", say = "The 70B model on 4 H100s: **$0.68 per 1,000**, about 9 times the small one.", stats = {"Cost per 1,000" = "$0.68"}, ask = {q = "The router is 95% accurate. What does a mistake cost?", options = ["Nothing; both models answer everything", "An easy question sent big wastes money; a hard question sent small comes back wrong", "Only latency"], answer = 1, why = "Both directions cost something; the second one costs trust."}},
 ]
 
 [[sim]]
 id = "cascade"
 title = "A cascade: small first, then escalate"
 intro = "No router: every question goes to the small model first, and a check decides whether its answer is good enough."
-outro = "Most questions stop at the small model. The ones that escalate pay for both models and wait about 5 s: the whole small answer, the check, then the big model's first token. Cascades suit work where a few slow answers are fine."
+outro = "Most questions stop at the small model. The ones that escalate pay for both models and wait about 11 s: the whole small answer, the check, then the big model's first token. Cascades suit work where a few slow answers are fine."
 step = [
   {from = "users", to = "router", msg = "hard question", talk = "Which of these three clauses conflict?", say = "Every question takes the same first step."},
   {from = "router", to = "small", msg = "try the small model", talk = "Try the cheap one first.", say = "The 8B model writes all 250 tokens: about **5 s** at full load."},
   {from = "small", to = "check", msg = "is this good enough?", talk = "Check this answer.", say = "Rules (does it cite the clauses?) and a small grader score it. Assumed: 90% of bad answers are caught.", ask = {q = "Where does a cascade lose to a router?", options = ["Cost", "Latency for escalated questions: they wait for a whole small answer first", "Accuracy on easy questions"], answer = 1, why = "The escalated path is small model + check + big model, one after another."}},
-  {from = "check", to = "big", msg = "escalate", talk = "Not good enough: ask the big model.", say = "The big model answers. This question paid for both models and waited about 5.1 s for the first word of the good answer.", ms = 5100, took = "escalate"},
+  {from = "check", to = "big", msg = "escalate", talk = "Not good enough: ask the big model.", say = "The big model answers. This question paid for both models and waited about 11 s for the first word of the good answer.", ms = 10700, took = "escalate"},
 ]
 
 [[sim]]
@@ -105,7 +105,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **big model** goes past 100%.", overload = "big", hold = 2},
-  {text = "Answer **200** questions a second with under **1%** errors.", rps = 200, err = 1, win = "About 9 small and 4 big copies: the big pool takes a fifth of the traffic and most of the bill."},
+  {text = "Answer **200** questions a second with under **1%** errors.", rps = 200, err = 1, win = "About 7 small and 4 big copies: the big pool takes a fifth of the traffic and most of the bill."},
   {text = "At **150** a second, **kill a server** and keep errors under **1%**.", rps = 150, killed = true, err = 1},
 ]
 
@@ -119,8 +119,8 @@ idea = [
 flow_title = "One routed request"
 flow = [
   {t = "Classify", d = "small model, rules: about 6 ms"},
-  {t = "Small model", d = "most requests, $0.10 per 1,000"},
-  {t = "Big model", d = "hard ones, $0.71 per 1,000"},
+  {t = "Small model", d = "most requests, $0.08 per 1,000"},
+  {t = "Big model", d = "hard ones, $0.68 per 1,000"},
   {t = "Check", d = "a sample of both, every day"},
 ]
 key = [
@@ -131,10 +131,10 @@ key = [
   {term = "Shadow comparison", means = "Sending a sample of requests to both models to keep measuring the router."},
 ]
 numbers = [
-  "8B on one H100: about **19** answers a second, **$0.10** per 1,000 (1,000 + 250 tokens).",
-  "70B on four H100s: about **11** answers a second per copy, **$0.71** per 1,000: about **7×**.",
-  "20% hard, router 95% accurate: about **99%** good answers for **$0.24** per 1,000.",
-  "Cascade, 90% of bad answers caught: **98%** good, **$0.23** per 1,000, escalated wait about **5 s**.",
+  "8B on one H100: about **25** answers a second, **$0.08** per 1,000 (1,000 + 250 tokens).",
+  "70B on four H100s: about **11** answers a second per copy, **$0.68** per 1,000: about **9×**.",
+  "20% hard, router 95% accurate: about **99%** good answers for **$0.22** per 1,000.",
+  "Cascade, 90% of bad answers caught: **98%** good, **$0.20** per 1,000, escalated wait about **11 s**.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
@@ -145,7 +145,7 @@ how = [
 choose = [
   {q = "An interactive chat assistant needs answers to start within a second. Router or cascade?", option = [
     {name = "A router that decides up front", grade = "Strong", text = "Adds about 6 ms; no request waits for two models.", sim = "route"},
-    {name = "A cascade", grade = "Weak", text = "Escalated questions wait for a whole small answer first: about 5 s."},
+    {name = "A cascade", grade = "Weak", text = "Escalated questions wait for a whole small answer first: about 11 s."},
   ]},
   {q = "How do you decide which requests the small model may answer?", option = [
     {name = "Replay labelled real traffic and keep checking a live sample against both", grade = "Strong", text = "Decisions follow measured quality, and drift is caught.", sim = "measure"},
@@ -167,8 +167,8 @@ when = [
   "A platform serving several models.",
 ]
 say = [
-  {weak = "We use the best model for everything.", strong = "The 70B model costs about 7 times the 8B per answer; a router sends the 20% hard questions big and keeps 99% of answers good for about a third of the bill."},
-  {weak = "We try a small model first.", strong = "A cascade is cheap but escalated questions wait for the whole small answer, about 5 s, so I use it for background work and a router for chat."},
+  {weak = "We use the best model for everything.", strong = "The 70B model costs about 9 times the 8B per answer; a router sends the 20% hard questions big and keeps 99% of answers good for about a third of the bill."},
+  {weak = "We try a small model first.", strong = "A cascade is cheap but escalated questions wait for the whole small answer, about 11 s, so I use it for background work and a router for chat."},
 ]
 traps = [
   "Routing by prompt length or keywords without measuring.",

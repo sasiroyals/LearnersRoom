@@ -24,7 +24,7 @@ kind = "gpu"
 tools = "4 × H100, tensor parallel"
 x = 520
 y = 120
-note = "141 GB of weights spread over four GPUs: about 10.8 answers a second per copy."
+note = "141 GB of weights spread over four GPUs: about 11.2 answers a second per copy."
 
 [[node]]
 id = "q4"
@@ -62,12 +62,12 @@ step = [
 id = "where"
 title = "Where it saves money, and where it does not"
 intro = "Compare cost per million output tokens before and after quantizing, in three situations. (This model keeps arithmetic at 16-bit speed and counts only memory savings; 8-bit floating-point maths on H100s can speed up prefill as well.)"
-outro = "Quantizing helps most where memory is the limit: the small L4 (about 40% cheaper per token in 8 bits) and big models on fewer GPUs. For the 8B model on an H100, memory was not the limit, so 4 bits saves under 10%."
+outro = "Quantizing helps most where memory is the limit: the small L4 (about 45% cheaper per token in 8 bits) and big models on fewer GPUs. For the 8B model on an H100, memory was not the limit, so 4 bits saves nothing."
 stats = {"8B on L4" = "-", "8B on H100" = "-", "70B" = "-"}
 step = [
-  {from = "router", to = "q16", msg = "8B on an L4: 16-bit → 8-bit", talk = "The small GPU first.", say = "16-bit: about 5.5 GB left for cache, batch 37, about $0.78 per million tokens. 8-bit: 8 GB of weights, batch 92, about **$0.46**.", stats = {"8B on L4" = "$0.78 → $0.46"}},
-  {from = "router", to = "q16", msg = "8B on an H100: 16-bit → 4-bit", talk = "Now the big GPU.", say = "16-bit already allows the full batch of 256. 4-bit only makes each step's weight read smaller: about $0.40 → **$0.37**.", stats = {"8B on H100" = "$0.40 → $0.37"}, ask = {q = "Why does 4-bit help so little here?", options = ["4-bit is broken", "Memory was not the limit: the batch was already full, and the prompt's prefill arithmetic is unchanged", "H100s cannot read 4-bit numbers"], answer = 1, why = "Quantization saves memory and bandwidth. When neither is the bottleneck, it cannot save much."}},
-  {from = "router", to = "q4", msg = "70B: 4 GPUs 16-bit vs 1 GPU 4-bit", talk = "And the big model.", say = "16-bit on 4 GPUs: about $2.84 per million. 4-bit on 1 GPU: about **$2.73**, and four times as many independent copies for the same GPUs.", stats = {"70B" = "$2.84 → $2.73"}},
+  {from = "router", to = "q16", msg = "8B on an L4: 16-bit → 8-bit", talk = "The small GPU first.", say = "16-bit: about 5.5 GB left for cache, batch 37, about $0.54 per million tokens. 8-bit: 8 GB of weights, batch 92, about **$0.30**.", stats = {"8B on L4" = "$0.54 → $0.30"}},
+  {from = "router", to = "q16", msg = "8B on an H100: 16-bit → 4-bit", talk = "Now the big GPU.", say = "16-bit already allows the full batch of 256, and its steps are limited by arithmetic, not by reading the weights. 4-bit makes the read smaller but leaves the arithmetic the same: about $0.31 → **$0.31**.", stats = {"8B on H100" = "$0.31 → $0.31"}, ask = {q = "Why does 4-bit not help here?", options = ["4-bit is broken", "Memory was not the limit: the batch was already full, and the prompt's prefill arithmetic is unchanged", "H100s cannot read 4-bit numbers"], answer = 1, why = "Quantization saves memory and bandwidth. When neither is the bottleneck, it cannot save much."}},
+  {from = "router", to = "q4", msg = "70B: 4 GPUs 16-bit vs 1 GPU 4-bit", talk = "And the big model.", say = "16-bit on 4 GPUs: about $2.73 per million. 4-bit on 1 GPU: also about **$2.73**, because both are limited by arithmetic, but with four times as many independent copies for the same GPUs.", stats = {"70B" = "$2.73 → $2.73"}},
 ]
 
 [[sim]]
@@ -123,9 +123,9 @@ key = [
 ]
 numbers = [
   "70B weights: **141 GB** in 16-bit, **71 GB** in 8-bit, **35 GB** in 4-bit.",
-  "8B on an L4: about **$0.78** per million output tokens in 16-bit, **$0.46** in 8-bit.",
-  "8B on an H100: about **$0.40** in 16-bit, **$0.37** in 4-bit (memory was not the limit).",
-  "70B: about **$2.84** on 4 GPUs in 16-bit, **$2.73** on 1 GPU in 4-bit.",
+  "8B on an L4: about **$0.54** per million output tokens in 16-bit, **$0.30** in 8-bit.",
+  "8B on an H100: about **$0.31** in 16-bit and in 4-bit (memory was not the limit; arithmetic was).",
+  "70B: about **$2.73** on 4 GPUs in 16-bit and on 1 GPU in 4-bit.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
@@ -135,8 +135,8 @@ how = [
 ]
 choose = [
   {q = "Your 8B chat model on H100s already runs full batches. Someone proposes 4-bit to halve the GPU bill. What do you say?", option = [
-    {name = "Agree: 4 bits is a quarter of 16, so the bill falls a lot", grade = "Weak", text = "Memory was not the limit here; the saving is under 10%, and some quality risk comes with it."},
-    {name = "Work out the saving first: here it is under 10%, so it may not be worth the quality risk", grade = "Strong", text = "Quantize where memory is the bottleneck. Here, a smaller batch target or prefix caching may save more.", sim = "where"},
+    {name = "Agree: 4 bits is a quarter of 16, so the bill falls a lot", grade = "Weak", text = "Memory was not the limit here; this model shows no saving, and some quality risk comes with it."},
+    {name = "Work out the saving first: here it is close to nothing, so it is not worth the quality risk", grade = "Strong", text = "Quantize where memory is the bottleneck. Here, a smaller batch target or prefix caching may save more.", sim = "where"},
   ]},
   {q = "The 4-bit model scores 1% lower overall. How do you decide whether to ship it?", option = [
     {name = "Look at scores per task category and at what the product needs", grade = "Strong", text = "A 1% average can hide a 10% drop in one category. Route that category to the full-precision model.", sim = "quality"},
@@ -157,8 +157,8 @@ when = [
   "Cutting cost when memory limits the batch.",
 ]
 say = [
-  {weak = "We will quantize to save money.", strong = "On L4s memory limits the batch to 37, so 8-bit weights raise it to 92 and cut cost per token by about 40%; we check quality on our eval set per category first."},
-  {weak = "4-bit is always better.", strong = "On H100s with full batches it saves under 10%, so we only use it where it lets the 70B model run on one GPU."},
+  {weak = "We will quantize to save money.", strong = "On L4s memory limits the batch to 37, so 8-bit weights raise it to 92 and cut cost per token by about 45%; we check quality on our eval set per category first."},
+  {weak = "4-bit is always better.", strong = "On H100s with full batches it saves almost nothing, so we only use it where it lets the 70B model run on one GPU."},
 ]
 traps = [
   "Assuming quantization always cuts cost in proportion to bits.",

@@ -58,11 +58,11 @@ note = "Writes a new adapter version; nothing changes on the servers until it is
 id = "dedicated"
 title = "A full model per customer"
 intro = "Each of 100 customers has a fully fine-tuned 8B model: 16 GB of weights each."
-outro = "100 customers need 100 GPUs, each about 3% busy, for about $502,000 a month. The GPUs hold copies of nearly identical weights and mostly wait."
+outro = "100 customers need 100 GPUs, each about 2% busy, for about $502,000 a month. The GPUs hold copies of nearly identical weights and mostly wait."
 stats = {"GPUs" = "0"}
 step = [
   {from = "tenants", to = "gw", msg = "customer 17's question", talk = "Answer in our house style.", say = "Customer 17 sends about one request every 2 seconds."},
-  {from = "gw", to = "gpu", msg = "to customer 17's GPU", talk = "Your own model is on GPU 17.", say = "A whole H100 holds customer 17's 16 GB model.", stats = {"GPUs" = "100"}, ask = {q = "One GPU finishes about 19 answers a second. How busy is customer 17's GPU at 0.5 a second?", options = ["About 50%", "About 3%", "About 90%"], answer = 1, why = "0.5 ÷ 19 ≈ 3%. The model has to sit in memory whether or not anyone asks."}},
+  {from = "gw", to = "gpu", msg = "to customer 17's GPU", talk = "Your own model is on GPU 17.", say = "A whole H100 holds customer 17's 16 GB model.", stats = {"GPUs" = "100"}, ask = {q = "One GPU finishes about 25 answers a second. How busy is customer 17's GPU at 0.5 a second?", options = ["About 50%", "About 2%", "About 90%"], answer = 1, why = "0.5 ÷ 25 ≈ 2%. The model has to sit in memory whether or not anyone asks."}},
   {from = "gpu", to = "gw", msg = "answer", talk = "Here is your answer.", say = "Good answers, at **$5,022 a month per customer**."},
 ]
 
@@ -70,12 +70,12 @@ step = [
 id = "shared"
 title = "One base model, many adapters"
 intro = "The same customers, each with a rank-16 LoRA adapter instead of a full model."
-outro = "Each adapter is about 27 MB, 0.17% of the model. 100 of them take 2.7 GB of the GPU's 72 GB. Five shared GPUs carry all 50 requests a second for about $25,000 a month."
+outro = "Each adapter is about 27 MB, 0.17% of the model. 100 of them take 2.7 GB of the GPU's 72 GB. Four shared GPUs carry all 50 requests a second for about $20,000 a month."
 step = [
   {from = "train", to = "store", msg = "adapter v3 for customer 17", talk = "Here is customer 17's new adapter.", say = "Fine-tuning trained only the two thin matrices beside each attention matrix: **27 MB**."},
   {from = "tenants", to = "gw", msg = "customer 17's question", talk = "Answer in our house style.", say = "The gateway maps the API key to **adapter 17**."},
   {from = "gw", to = "gpu", msg = "base model + adapter 17", talk = "Use adapter 17 for this one.", say = "One batch can hold requests for customers 17, 3 and 88: each token goes through the shared base weights plus its own adapter.", ask = {q = "Why can requests for different customers share a batch?", options = ["They cannot", "The big base weights are read once per step for everyone; each request adds its own small adapter", "Adapters are merged into one"], answer = 1, why = "The expensive part, reading 16 GB of weights, is shared."}},
-  {from = "gpu", to = "store", msg = "load adapter 88", talk = "I need adapter 88.", say = "Adapters not in GPU memory are fetched and kept while busy.", ask = {q = "Mixing adapters in a batch costs a little extra per step. Assumed here: 10%. Is it worth it?", options = ["No", "Yes: 5 GPUs instead of 100 is far more than 10%", "Only for large models"], answer = 1, why = "A small slowdown on a shared GPU beats many idle GPUs."}},
+  {from = "gpu", to = "store", msg = "load adapter 88", talk = "I need adapter 88.", say = "Adapters not in GPU memory are fetched and kept while busy.", ask = {q = "Mixing adapters in a batch costs a little extra per step. Assumed here: 10%. Is it worth it?", options = ["No", "Yes: 4 GPUs instead of 100 is far more than 10%", "Only for large models"], answer = 1, why = "A small slowdown on a shared GPU beats many idle GPUs."}},
 ]
 
 [[sim]]
@@ -102,7 +102,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **GPU servers** go past 100%.", overload = "gpu", hold = 2},
-  {text = "Serve all customers at **100** a second with under **1%** errors.", rps = 100, err = 1, win = "About 7 shared GPUs, against 100 dedicated ones."},
+  {text = "Serve all customers at **100** a second with under **1%** errors.", rps = 100, err = 1, win = "About 6 shared GPUs, against 100 dedicated ones."},
   {text = "At **80** a second, **kill a server** and keep errors under **1%**.", rps = 80, killed = true, err = 1},
 ]
 
@@ -129,7 +129,7 @@ key = [
 ]
 numbers = [
   "Rank-16 adapter for an 8B model: about **13.6 million** numbers, **27 MB**.",
-  "100 customers × 0.5 a second: **100** dedicated GPUs (about **$502,000** a month) or **5** shared (about **$25,000**).",
+  "100 customers × 0.5 a second: **100** dedicated GPUs (about **$502,000** a month) or **4** shared (about **$20,000**).",
   "1,000 rank-64 adapters: about **109 GB**: more than a GPU should hold.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
@@ -163,7 +163,7 @@ when = [
   "Multi-tenant AI products.",
 ]
 say = [
-  {weak = "Each customer gets their own model server.", strong = "100 quiet customers on dedicated GPUs are 100 GPUs at 3% busy; with 27 MB LoRA adapters on a shared base, 5 GPUs carry them."},
+  {weak = "Each customer gets their own model server.", strong = "100 quiet customers on dedicated GPUs are 100 GPUs at 2% busy; with 27 MB LoRA adapters on a shared base, 4 GPUs carry them."},
   {weak = "We put all customers on one fleet.", strong = "With fair scheduling by tokens per customer and adapters loaded on demand, so one customer cannot slow everyone and adapters do not eat the KV cache."},
 ]
 traps = [

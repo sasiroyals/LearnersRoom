@@ -34,9 +34,9 @@ const AI_LENS = [50, 70, 90, 110, 130, 150, 170, 190, 210, 230, 250, 270, 290, 3
 function aiBatch(S){
   const B = S.how==='one' ? 1 : S.cap, sv = aiServe({batch:B});
   if(S.how!=='static') return {B, sv, rps: sv.rps, step: sv.step, useful: 1, perM: sv.usdPerM, perUser: 1/sv.step};
-  /* a static batch starts full and ends with its longest answer, here the 1,000-token limit */
-  const rps = B / (1000*sv.step + B*sv.prefill), useful = 250/1000;
-  return {B, sv, rps, step: sv.step, useful, perM: sv.usdHour / (rps*250*3600) * 1e6, perUser: 1/sv.step};
+  /* a static batch starts full, reads its prompts, then decodes until its longest answer ends (the 1,000-token limit) */
+  const rps = B / (1000*sv.decode + B*sv.prefill), useful = 250/1000;
+  return {B, sv, rps, step: sv.decode, useful, perM: sv.usdHour / (rps*250*3600) * 1e6, perUser: 1/sv.decode};
 }
 function aiSlots(S){
   const W = 560, rows = S.how==='one' ? 1 : 16, H = rows*12, steps = 1000, x = s=> s/steps*W;
@@ -88,7 +88,7 @@ Object.assign(LABS, {
 /* ---------- Tokens: the unit of load and cost ---------- */
 tokens: {
   intro: 'Change the prompt, the answer and the model, and see what one answer costs in GPU time. The chat answer (1,000 tokens in, 250 out, 8B model) is the yardstick.',
-  note: 'Model: one copy of the model (8B on one H100 at $6.88 an hour, or 70B on four), working out how many answers a second it finishes from its memory and bandwidth (aiServe, stated in the System Design module code). Cost of one answer = GPU price a second ÷ answers a second. Reading the prompt (prefill) costs 2 × parameters operations per token; writing each answer token costs one decode step shared with the rest of the batch.',
+  note: 'Model: one copy of the model (8B on one H100 at $6.88 an hour, or 70B on four), working out how many answers a second it finishes from its memory and bandwidth (aiServe, stated in the System Design module code). Cost of one answer = GPU price a second ÷ answers a second. Reading the prompt (prefill) costs 2 × parameters operations per token; writing each answer token costs one step shared with the rest of the batch. The server reads new prompts in pieces inside those same steps, so once the arithmetic, not the memory read, sets the step time, longer prompts slow every step.',
   init: ()=>({prompt:1000, output:250, model:'8b'}),
   controls: S=> labSeg('prompt','Prompt',[[250,'Short question (250)'],[1000,'Chat (1,000)'],[4000,'With documents (4,000)'],[8000,'Long document (8,000)']],S.prompt)
     + labSeg('output','Answer',[[100,'100 tokens'],[250,'250 tokens'],[1000,'1,000 tokens']],S.output)
@@ -102,8 +102,8 @@ tokens: {
     const sv = M.sv;
     return labSheet([
       ['Prompt read once', `2 × ${labBig(sv.M.params)} × ${labBig(S.prompt)} tokens`, aiFmt.ms(sv.prefill) + ' of GPU'],
-      ['Answer written', `${S.output} steps × ${aiFmt.ms(sv.step)}, shared by ${sv.batch}`, aiFmt.ms(sv.gen) + ' to finish'],
-      ['One copy finishes', `${sv.batch} ÷ (${S.output} × ${aiFmt.ms(sv.step)} + ${sv.batch} × ${aiFmt.ms(sv.prefill)})`, labBig(sv.rps) + ' answers/s'],
+      ['Answer written', `${S.output} steps × ${aiFmt.ms(sv.step)}, shared by ${sv.batch}${sv.batch > 1 ? ', new prompts read in pieces inside the steps' : ''}`, aiFmt.ms(sv.gen) + ' to finish'],
+      ['One copy finishes', sv.batch > 1 ? `${sv.batch} ÷ (${S.output} × ${aiFmt.ms(sv.step)})` : `1 ÷ (${aiFmt.ms(sv.prefill)} + ${S.output} × ${aiFmt.ms(sv.step)})`, labBig(sv.rps) + ' answers/s'],
       ['One answer costs', `${aiUsd(sv.usdHour)}/h ÷ 3,600 ÷ ${labBig(sv.rps)}`, '$' + M.each.toFixed(5), 'lx-key'],
     ], 'The work in one answer')
       + labBars([['Chat answer, 8B', M.baseEach, Math.max(M.each, M.baseEach), 'ref', '$' + M.baseEach.toFixed(5)], ['This answer', M.each, Math.max(M.each, M.baseEach), M.ratio > 1.5 ? 'bad' : 'good', '$' + M.each.toFixed(5) + ` (${M.ratio.toFixed(1)}×)`]], 'GPU time per answer')
@@ -118,14 +118,14 @@ tokens: {
   goals: [
     {text:'Make one answer cost at least **5×** the chat answer by changing only the **prompt**.', test:(S,M)=> S.model==='8b' && S.output===250 && M.ratio >= 5, win:'An 8,000-token prompt costs about 7× as much as a 1,000-token one: trimming history and documents is the first cost lever.'},
     {text:'Find a prompt and answer that cost under **half** the chat answer.', test:(S,M)=> S.model==='8b' && M.ratio < .5},
-    {text:'Price the plain chat answer on the **70B** model.', test:(S,M)=> S.model==='70b' && S.prompt===1000 && S.output===250, win:'About 7× the 8B model for the same tokens: model size multiplies everything.'},
+    {text:'Price the plain chat answer on the **70B** model.', test:(S,M)=> S.model==='70b' && S.prompt===1000 && S.output===250, win:'About 9× the 8B model for the same tokens: model size multiplies everything.'},
   ],
 },
 
 /* ---------- Streaming answers ---------- */
 aistream: {
   intro: 'One answer leaves the GPU a token at a time. Choose whether the app waits for the whole answer or streams it, then add a slow tool call in the middle and see if the connection survives the proxy.',
-  note: 'Model: the 8B model on one H100; time per token is one decode step at the chosen batch (aiServe). The network adds 50 ms. People read about 5 tokens (4 words) a second. A proxy or load balancer closes a connection that sends nothing for longer than its idle timeout; with heartbeats the server sends an SSE comment line (": ping") every 15 s while it waits. The tool call pauses generation for 90 s after half the answer.',
+  note: 'Model: the 8B model on one H100; time per token is one step at the chosen batch, which also reads newly arrived prompts in pieces (aiServe). The network adds 50 ms. People read about 5 tokens (4 words) a second. A proxy or load balancer closes a connection that sends nothing for longer than its idle timeout; with heartbeats the server sends an SSE comment line (": ping") every 15 s while it waits. The tool call pauses generation for 90 s after half the answer.',
   init: ()=>({stream:false, out:250, batch:256, tool:false, timeout:60, beat:false}),
   controls: S=> labSeg('stream','Delivery',[[false,'Wait for the whole answer'],[true,'Stream tokens (SSE)']],S.stream)
     + labSeg('out','Answer length',[[100,'100 tokens'],[250,'250 tokens'],[1000,'1,000 tokens']],S.out)
@@ -197,7 +197,7 @@ aicap: {
     return `**${labBig(M.peak)}** requests a second at the peak need **${labBig(M.gpus)}** GPUs: about **${aiUsd(M.month)}** a month, **$${M.perUser.toFixed(3)}** per user.`;
   },
   goals: [
-    {text:'Size the writing assistant: **2 million** users, **8** messages each, 1,500 in and 300 out, the 8B model at **80%** busy.', test:S=> S.dau===2e6 && S.per===8 && S.size==='chat' && S.model==='8b' && S.util===.8, win:'About 56 GPUs and $281,000 a month for the peak fleet.'},
+    {text:'Size the writing assistant: **2 million** users, **8** messages each, 1,500 in and 300 out, the 8B model at **80%** busy.', test:S=> S.dau===2e6 && S.per===8 && S.size==='chat' && S.model==='8b' && S.util===.8, win:'About 41 GPUs and $206,000 a month for the peak fleet.'},
     {text:'Keep **2 million** users and **8** messages, but bring GPU cost under **$0.05** per user a month (still at 80% busy or less).', test:(S,M)=> S.dau===2e6 && S.per===8 && S.util <= .8 && M.perUser < .05, win:'Shorter prompts and answers cut the fleet to a third: tokens, not users, set the bill.'},
     {text:'Find a product that would need more than **1,000** GPUs.', test:(S,M)=> M.gpus > 1000},
   ],
@@ -241,27 +241,28 @@ gpumem: {
 /* ---------- Batching on GPU servers ---------- */
 batching: {
   intro: 'One H100 serves an 8B model. Choose how requests share it: one at a time, static batches that wait for their slowest answer, or continuous batching that refills every free slot before each step.',
-  note: 'Model: aiServe for the 8B model on one H100, 1,000 tokens in and 250 out on average. A decode step reads the weights and every running request\'s cache once, so it grows slowly with the batch. Static batches start full and end with their longest answer; answers range from 50 tokens to the 1,000-token limit, so a batch runs 1,000 steps for 250 useful ones per slot. Continuous batching admits a waiting request into any free slot before each step. The picture shows 16 of the slots.',
+  note: 'Model: aiServe for the 8B model on one H100, 1,000 tokens in and 250 out on average. A step reads the weights and every running request\'s cache once, so it grows slowly with the batch, until the arithmetic for the batch\'s tokens and the new prompts read inside the step takes longer than that read. Static batches start full and end with their longest answer; answers range from 50 tokens to the 1,000-token limit, so a batch runs 1,000 steps for 250 useful ones per slot. Continuous batching admits a waiting request into any free slot before each step. The picture shows 16 of the slots.',
   init: ()=>({how:'one', cap:32}),
   controls: S=> labSeg('how','Scheduling',[['one','One request at a time'],['static','Static batches'],['cont','Continuous batching']],S.how)
     + (S.how==='one' ? '' : labSeg('cap','Batch size',[[8,'8'],[32,'32'],[64,'64'],[128,'128'],[256,'256']],S.cap)),
   model: S=> aiBatch(S),
   view(S, M){
     return `<div class="lx-h">Slots over 1,000 decode steps: coloured = writing a token, grey = empty</div>` + aiSlots(S)
-      + labBars([['Step time', M.step, .025, 'ref', aiFmt.ms(M.step)], ['Answers a second', M.rps, 20, M.rps > 10 ? 'good' : 'bad', labBig(M.rps)], ['Slot-steps doing work', M.useful, 1, M.useful < .5 ? 'bad' : 'good', labPct(M.useful*100)]])
+      + labBars([['Step time', M.step, .045, 'ref', aiFmt.ms(M.step)], ['Answers a second', M.rps, 25, M.rps > 10 ? 'good' : 'bad', labBig(M.rps)], ['Slot-steps doing work', M.useful, 1, M.useful < .5 ? 'bad' : 'good', labPct(M.useful*100)]])
       + labNote(this.note);
   },
   nums: (S, M)=>[['Answers/s', labBig(M.rps)], ['Tokens/s per user', String(Math.round(M.perUser)), M.perUser >= 100 ? 'good' : ''], ['Per 1M output tokens', aiUsd(M.perM), M.perM > 2 ? 'bad' : 'good']],
   say(S, M){
     if(S.how==='one') return `Each step reads all 16 GB of weights to write **one** token. The user gets ${Math.round(M.perUser)} tokens a second, and the GPU costs **${aiUsd(M.perM)}** per million tokens.`;
     if(S.how==='static') return `Short answers finish early, but their slots stay empty until the longest one ends: only **${labPct(M.useful*100)}** of slot-steps do work, and new requests wait outside.`;
+    if(!M.sv.memBound) return `${M.B} requests: the arithmetic in each step (their tokens, plus new prompts read in pieces) now takes longer than reading memory, so more requests add no answers (**${labBig(M.rps)}** a second). They only slow each user to ${Math.round(M.perUser)} tokens a second.`;
     return `${M.B} requests share every weight read: **${labBig(M.rps)}** answers a second at **${aiUsd(M.perM)}** per million tokens, ${Math.round(M.perUser)} tokens a second for each user.`;
   },
   goals: [
     {text:'Run **one request at a time** and see the cost per million tokens.', test:(S,M)=> S.how==='one' && M.perM > 10},
     {text:'Run **static batches of 32** and see how much of each batch sits empty.', test:(S,M)=> S.how==='static' && S.cap===32, win:'Three quarters of the slot-steps wait for the slowest answer.'},
-    {text:'Reach about **19** answers a second.', test:(S,M)=> M.rps >= 19},
-    {text:'Keep every user above **100** tokens a second while serving at least **14** answers a second.', test:(S,M)=> M.perUser >= 100 && M.rps >= 14, win:'Batch 64: a small step-time cost for each user buys most of the throughput.'},
+    {text:'Reach about **24** answers a second.', test:(S,M)=> M.rps >= 24},
+    {text:'Keep those **24** answers a second while every user still gets at least **90** tokens a second.', test:(S,M)=> M.perUser >= 90 && M.rps >= 24, win:'Batch 64: past about 64 requests the GPU\'s arithmetic is full, so a bigger batch only slows each user.'},
   ],
 },
 
@@ -327,12 +328,12 @@ quant: {
     const sv = M.sv;
     if(!sv.fits || !sv.batch) return `**${aiFmt.gb(sv.weights)}** of weights leave no room in ${aiFmt.gb(sv.mem)}. Fewer bits, or more GPUs per copy.`;
     if(S.bits===16) return `The 16-bit starting point: ${sv.batch} requests at once, ${aiUsd(sv.usdPerM)} per million tokens.`;
-    if(M.change > -.1) return `Only **${Math.round(-M.change*100)}%** cheaper: memory was not what limited this set-up, so smaller weights save little. Is it worth the quality risk?`;
+    if(M.change > -.1) return `${Math.round(-M.change*100) < 1 ? '**No** cheaper' : `Only **${Math.round(-M.change*100)}%** cheaper`}: memory was not what limited this set-up${sv.memBound ? '' : ' (the arithmetic was)'}, so smaller weights save little. Is it worth the quality risk?`;
     return `**${Math.round(-M.change*100)}%** cheaper per token: the smaller weights free memory for **${sv.batch}** requests at once and read fewer bytes per step. Now check quality on your own tasks.`;
   },
   goals: [
     {text:'Cut the **L4**\'s cost per million tokens by more than **35%**.', test:(S,M)=> S.setup==='l4' && M.change < -.35, win:'Memory limited the small GPU, so smaller weights mean a much bigger batch.'},
-    {text:'On the **H100**, see that 4-bit weights save less than **10%**.', test:(S,M)=> S.setup==='h100' && S.bits===4 && M.change > -.1},
+    {text:'On the **H100**, see that 4-bit weights save almost **nothing**.', test:(S,M)=> S.setup==='h100' && S.bits===4 && M.change > -.1},
     {text:'Run the **70B** model on **one** GPU with room for at least **50** requests.', test:(S,M)=> S.setup==='big' && S.tp===1 && M.sv.batch >= 50, win:'4-bit weights: 35 GB on one H100, with about 37 GB left for the cache.'},
   ],
 },
@@ -340,7 +341,7 @@ quant: {
 /* ---------- GPU autoscaling and cold starts ---------- */
 gpuscale: {
   intro: 'One day of chat traffic, minute by minute, with an optional product launch at noon. Choose the model and the scaling policy, and see what is dropped and what the GPUs cost.',
-  note: 'Model: demand rises from 100 requests a second at 08:00 to 500 at 20:00 and back; the launch adds 600 a second from 12:00 to 14:00, reached in two minutes. One copy answers the number aiServe gives (8B on one H100 about 19 a second; 70B on four about 10.8). The autoscaler targets 70% busy using a metric one minute old, starts servers that arrive after the cold start, and removes servers after 10 minutes without scaling out. Cold start times are stated assumptions typical of cloud GPU instances. Warm pool instances are stopped, so they pay only for their disks (left out here). The scheduled action raises the minimum to the launch\'s need at 11:45. A request above ready capacity is dropped. Cost = GPU-hours × $6.88.',
+  note: 'Model: demand rises from 100 requests a second at 08:00 to 500 at 20:00 and back; the launch adds 600 a second from 12:00 to 14:00, reached in two minutes. One copy answers the number aiServe gives (8B on one H100 about 25 a second; 70B on four about 11). The autoscaler targets 70% busy using a metric one minute old, starts servers that arrive after the cold start, and removes servers after 10 minutes without scaling out. Cold start times are stated assumptions typical of cloud GPU instances. Warm pool instances are stopped, so they pay only for their disks (left out here). The scheduled action raises the minimum to the launch\'s need at 11:45. A request above ready capacity is dropped. Cost = GPU-hours × $6.88.',
   init: ()=>({p:'launch', model:'8b', policy:'peak'}),
   controls: S=> labSeg('p','Traffic',[['daily','An ordinary day'],['launch','Launch at noon']],S.p)
     + labSeg('model','Model',[['8b','8B on 1 H100'],['70b','70B on 4 H100s']],S.model)

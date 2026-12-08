@@ -103,12 +103,12 @@ route: {
 /* ---------- Admission control and priority tiers ---------- */
 admit: {
   intro: 'A fixed GPU fleet, three kinds of traffic and a sudden surge of free users. Decide who gets in when demand is bigger than the fleet.',
-  note: 'Model: 10 copies of an 8B model on H100s, each finishing about 19 answers a second (aiServe, 1,000-token prompts, 250-token answers): about 192 a second in all. Normal demand: paying users 80, free users 60 and a batch API 40 answers a second; the surge multiplies the free users. With no control everyone joins one queue: when demand is above capacity the queue grows every second, so the wait after one minute = 60 s × (demand − capacity) ÷ capacity, for everyone. A token budget caps free users at their normal 60 a second and answers the rest "429, try later". Priority serves paying users first, then free users, and holds batch work in a queue for quiet hours.',
+  note: 'Model: 8 copies of an 8B model on H100s, each finishing about 25 answers a second (aiServe, 1,000-token prompts, 250-token answers): about 197 a second in all. Normal demand: paying users 80, free users 60 and a batch API 40 answers a second; the surge multiplies the free users. With no control everyone joins one queue: when demand is above capacity the queue grows every second, so the wait after one minute = 60 s × (demand − capacity) ÷ capacity, for everyone. A token budget caps free users at their normal 60 a second and answers the rest "429, try later". Priority serves paying users first, then free users, and holds batch work in a queue for quiet hours.',
   init: ()=>({surge:1, how:'fifo'}),
   controls: S=> labSeg('surge','Free-user surge',[[1,'None'],[2,'2×'],[3,'3×']],S.surge)
     + labSeg('how','Admission control',[['fifo','None: one queue'],['budget','Token budget per tier'],['priority','Priority tiers']],S.how),
   model(S){
-    const one = aiServe(Object.assign({model:'8b', tp:1}, AI_SHAPE)), cap = one.rps * 10;
+    const one = aiServe(Object.assign({model:'8b', tp:1}, AI_SHAPE)), cap = one.rps * 8;
     const T = [{n:'Paying users', d:80}, {n:'Free users', d:60*S.surge}, {n:'Batch API', d:40}], D = T.reduce((s, t)=> s + t.d, 0);
     let wait = 0;
     if(S.how==='fifo'){ const f = Math.min(1, cap/D); T.forEach(t=>{ t.ok = t.d*f; t.out = D > cap ? 'waits, then times out' : ''; }); wait = D > cap ? 60*(D - cap)/cap : 0; }
@@ -217,7 +217,7 @@ lora: {
 /* ---------- Semantic caching ---------- */
 semcache: {
   intro: 'Seventeen support questions arrive one after another. A miss goes to the model and is stored; a later question close enough to a stored one gets its answer. Move the threshold and count right and wrong hits.',
-  note: 'Model: each question has a hand-made vector with one number per theme (refund, returns, shipping abroad, Canada, Mexico, delivery time, password, something broken, cancel, subscription, order); real embeddings have hundreds of unnamed numbers. Similarity is the real cosine of the two vectors. A hit is wrong when the stored question needs a different answer. "Exact" matches the text after lower-casing and dropping punctuation. "Same named things" lets a hit through only if both questions name the same country. Each hit saves one model call: about $0.0001 for an 8B answer (aiServe, 1,000 + 250 tokens).',
+  note: 'Model: each question has a hand-made vector with one number per theme (refund, returns, shipping abroad, Canada, Mexico, delivery time, password, something broken, cancel, subscription, order); real embeddings have hundreds of unnamed numbers. Similarity is the real cosine of the two vectors. A hit is wrong when the stored question needs a different answer. "Exact" matches the text after lower-casing and dropping punctuation. "Same named things" lets a hit through only if both questions name the same country. Each hit saves one model call: about $0.00008 for an 8B answer (aiServe, 1,000 + 250 tokens).',
   init: ()=>({mode:'semantic', th:.8, ent:false}),
   controls: S=> labSeg('mode','Cache key',[['exact','Exact text'],['semantic','Meaning (embedding)']],S.mode)
     + (S.mode==='semantic' ? labSeg('th','Similarity threshold',[[.8,'0.80'],[.85,'0.85'],[.9,'0.90'],[.95,'0.95'],[.98,'0.98']],S.th) + labSeg('ent','Also require',[[false,'Nothing more'],[true,'Same named things']],S.ent) : ''),
@@ -281,12 +281,12 @@ prefix: {
 /* ---------- Batch versus online inference ---------- */
 offline: {
   intro: 'A nightly job: summarise a pile of documents. Push them through the live API, rent GPUs just for the job, or run them in the hours when the live fleet is idle.',
-  note: 'Model: 8B on H100s (aiServe), 2,000-token documents and 200-token summaries. The live fleet keeps batches at 64 so each user gets fast tokens, and is sized for its busiest hour of 400 answers a second at 70% busy; through the day it follows an assumed office-hours shape (1.0 at the busiest hour, 0.15 at night). Its idle capacity is the spare answers in the quiet hours, when traffic is under half the busiest hour: (copies × answers a second − traffic) over those hours. Batch jobs run with full batches of 256. GPUs for the job alone are rented by the hour at $6.88; the idle hours are already paid for.',
+  note: 'Model: 8B on H100s (aiServe), 2,000-token documents and 200-token summaries. The live fleet keeps batches at 16 so each user gets fast tokens (about 130 a second), and is sized for its busiest hour of 400 answers a second at 70% busy; through the day it follows an assumed office-hours shape (1.0 at the busiest hour, 0.15 at night). Its idle capacity is the spare answers in the quiet hours, when traffic is under half the busiest hour: (copies × answers a second − traffic) over those hours. Batch jobs run with batches as full as memory allows (203 of these requests). GPUs for the job alone are rented by the hour at $6.88; the idle hours are already paid for.',
   init: ()=>({docs:1e6, how:'live'}),
   controls: S=> labSeg('docs','Documents',[[1e6,'1 million'],[1e7,'10 million'],[1e8,'100 million']],S.docs)
     + labSeg('how','Run it',[['live','Through the live API now'],['own','On GPUs rented for 8 hours'],['idle','In the live fleet\'s idle hours']],S.how),
   model(S){
-    const on = aiServe({model:'8b', prompt:2000, output:200, batch:64}), off = aiServe({model:'8b', prompt:2000, output:200});
+    const on = aiServe({model:'8b', prompt:2000, output:200, batch:16}), off = aiServe({model:'8b', prompt:2000, output:200});
     const copies = Math.ceil(400 / (on.rps*.7)), idle = AI_DAY.reduce((s, f)=> s + (f <= .5 ? Math.max(0, copies*on.rps - 400*f)*3600 : 0), 0) / on.rps * off.rps;
     const gpuH = S.docs / off.rps / 3600, liveH = S.docs / on.rps / 3600;
     const usd = S.how==='idle' ? (S.docs <= idle ? 0 : (S.docs - idle)/off.rps/3600 * AI_GPUS.h100.usd) : (S.how==='live' ? liveH : gpuH) * AI_GPUS.h100.usd;
@@ -296,8 +296,8 @@ offline: {
   view(S, M){
     return labBars([['Through the live API', M.liveH*AI_GPUS.h100.usd, M.liveH*AI_GPUS.h100.usd, 'ref', aiUsd(M.liveH*AI_GPUS.h100.usd)], ['Rented, full batches', M.gpuH*AI_GPUS.h100.usd, M.liveH*AI_GPUS.h100.usd, 'ref', aiUsd(M.gpuH*AI_GPUS.h100.usd)], ['Idle hours', M.fits ? 0 : (S.docs - M.idle)/M.off.rps/3600*AI_GPUS.h100.usd, M.liveH*AI_GPUS.h100.usd, 'good', M.fits ? '$0 extra' : aiUsd((S.docs - M.idle)/M.off.rps/3600*AI_GPUS.h100.usd) + ' for the overflow']], `GPU cost for ${aiFmt.n(S.docs)} summaries`)
       + labSheet([
-        ['Live fleet', `${M.copies} copies, batch 64: ${M.on.rps.toFixed(1)} answers/s each`, `${Math.round(1/M.on.step)} tokens/s per user`],
-        ['Batch job', 'full batches of 256', `${M.off.rps.toFixed(1)} answers/s per GPU`],
+        ['Live fleet', `${M.copies} copies, batch ${M.on.batch}: ${M.on.rps.toFixed(1)} answers/s each`, `${Math.round(1/M.on.step)} tokens/s per user`],
+        ['Batch job', `full batches of ${M.off.batch}`, `${M.off.rps.toFixed(1)} answers/s per GPU`],
         ['Idle capacity a night', 'the quiet hours the live fleet is not using', `about ${aiFmt.n(M.idle)} summaries`, M.fits ? '' : 'lx-key'],
         ['This plan', S.how==='own' ? `${M.rent} GPUs for 8 hours` : S.how==='live' ? `about ${aiFmt.ms(M.hours*3600)} using 30% of the fleet` : M.fits ? 'fits in tonight\'s idle hours' : 'more than one night of idle hours', M.usd===0 ? '$0' : aiUsd(M.usd)],
       ])

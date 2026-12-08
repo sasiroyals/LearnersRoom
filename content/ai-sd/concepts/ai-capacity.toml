@@ -42,7 +42,7 @@ kind = "gpu"
 tools = "H100 servers running an 8B model with vLLM"
 x = 820
 y = 250
-note = "Each server finishes about **12.5** answers a second at 1,500 tokens in and 300 out (worked out from memory and bandwidth in the next stage)."
+note = "Each server finishes about **17** answers a second at 1,500 tokens in and 300 out (worked out from memory and bandwidth in the next stage)."
 
 # ---------- chapters ----------
 [[sim]]
@@ -61,15 +61,15 @@ step = [
 [[sim]]
 id = "fleet"
 title = "From tokens to GPU servers"
-intro = "Now divide the work by what one server can do. One H100 running an 8B model, with these prompt and answer sizes, finishes about 12.5 answers a second."
-outro = "45 servers would run flat out; about 56 keep them at 80% so queues stay short. At about $5,000 a month each, keeping the peak fleet all day costs about $280,000 a month. The same maths with a 70B model needs about 384 GPUs and nearly $2 million."
+intro = "Now divide the work by what one server can do. One H100 running an 8B model, with these prompt and answer sizes, finishes about 17 answers a second."
+outro = "33 servers would run flat out; about 41 keep them at 80% so queues stay short. At about $5,000 a month each, keeping the peak fleet all day costs about $206,000 a month. The same maths with a 70B model needs about 360 GPUs and about $1.8 million."
 stats = {"Servers" = "-", "Monthly bill" = "-"}
 step = [
-  {from = "router", to = "gpu", msg = "555 ÷ 12.5 ≈ 45 servers at 100%", talk = "45 servers would be completely full.", say = "Running at 100% means every burst queues. Plan for about **80%**."},
-  {from = "gpu", to = "gpu", msg = "45 ÷ 0.8 ≈ 56 servers", talk = "56 servers at 80% busy.", say = "Headroom absorbs bursts and one or two failed servers.", stats = {"Servers" = "56"}},
-  {from = "gpu", to = "router", msg = "56 × $5,022 ≈ $281k/month", talk = "About $281,000 a month if they all run all day.", say = "An H100 costs about $6.88 an hour on demand, about $5,022 a month.", stats = {"Monthly bill" = "≈ $281k"}, ask = {q = "Traffic averages 185 a second, a third of the peak. What would cut the bill most?", options = ["Use more servers at the peak", "Scale the fleet with the traffic, so nights run about 19 servers", "Use slower network cards"], answer = 1, why = "A fleet sized for the evening peak is mostly idle at night. Scaling with demand can save a large share, though GPU servers take minutes to start (a later lesson)."}},
-  {from = "router", to = "gpu", msg = "70B model: 7.3 answers/s per 4 GPUs", talk = "What if we used the 70B model?", say = "A 70B model needs 4 H100s per copy, and each copy finishes about 7.3 answers a second.", ask = {q = "Roughly how many H100s would the 70B model need at the peak, at 80% busy?", options = ["About 56", "About 100", "About 380"], answer = 2, why = "555 ÷ 7.3 ÷ 0.8 ≈ 96 copies × 4 GPUs ≈ 384 GPUs: about seven times the 8B fleet."}},
-  {from = "gpu", to = "router", msg = "384 GPUs ≈ $1.9M/month", talk = "Nearly $2 million a month.", say = "Model size is often the biggest decision in an AI design. Use the smallest model that is good enough, and route only hard requests to a big one.", stats = {"Servers" = "96 × 4 GPUs", "Monthly bill" = "≈ $1.9M"}},
+  {from = "router", to = "gpu", msg = "555 ÷ 17.1 ≈ 33 servers at 100%", talk = "33 servers would be completely full.", say = "Running at 100% means every burst queues. Plan for about **80%**."},
+  {from = "gpu", to = "gpu", msg = "32.5 ÷ 0.8 ≈ 41 servers", talk = "41 servers at 80% busy.", say = "Headroom absorbs bursts and one or two failed servers.", stats = {"Servers" = "41"}},
+  {from = "gpu", to = "router", msg = "41 × $5,022 ≈ $206k/month", talk = "About $206,000 a month if they all run all day.", say = "An H100 costs about $6.88 an hour on demand, about $5,022 a month.", stats = {"Monthly bill" = "≈ $206k"}, ask = {q = "Traffic averages 185 a second, a third of the peak. What would cut the bill most?", options = ["Use more servers at the peak", "Scale the fleet with the traffic, so nights run about 14 servers", "Use slower network cards"], answer = 1, why = "A fleet sized for the evening peak is mostly idle at night. Scaling with demand can save a large share, though GPU servers take minutes to start (a later lesson)."}},
+  {from = "router", to = "gpu", msg = "70B model: 7.8 answers/s per 4 GPUs", talk = "What if we used the 70B model?", say = "A 70B model needs 4 H100s per copy, and each copy finishes about 7.8 answers a second.", ask = {q = "Roughly how many H100s would the 70B model need at the peak, at 80% busy?", options = ["About 41", "About 100", "About 360"], answer = 2, why = "555 ÷ 7.8 ÷ 0.8 ≈ 90 copies × 4 GPUs ≈ 360 GPUs: almost nine times the 8B fleet."}},
+  {from = "gpu", to = "router", msg = "360 GPUs ≈ $1.8M/month", talk = "About $1.8 million a month.", say = "Model size is often the biggest decision in an AI design. Use the smallest model that is good enough, and route only hard requests to a big one.", stats = {"Servers" = "90 × 4 GPUs", "Monthly bill" = "≈ $1.8M"}},
 ]
 
 # ---------- playground ----------
@@ -84,9 +84,9 @@ node = [
   {id = "gpu", n = 20, max = 80, serve = {gpu = "h100", model = "8b", prompt = 1500, output = 300}},
 ]
 goal = [
-  {text = "At the average of about **185** a second, keep errors under **1%**.", rps = 185, err = 1, win = "About 15 servers are enough at the average: the peak needs three times as many."},
+  {text = "At the average of about **185** a second, keep errors under **1%**.", rps = 185, err = 1, win = "About 11 servers are enough at the average: the peak needs three times as many."},
   {text = "Push traffic until the **GPU fleet** goes past 100%.", overload = "gpu", hold = 2},
-  {text = "Survive the peak: **555** a second with under **1%** errors and p95 under **400 ms**.", rps = 555, err = 1, p95 = 400, win = "About 56 servers at 80% busy: roughly $281,000 a month if they all run all day."},
+  {text = "Survive the peak: **555** a second with under **1%** errors and p95 under **400 ms**.", rps = 555, err = 1, p95 = 400, win = "About 52 servers: at 80% busy (41) the queue still pushes p95 past 400 ms. Roughly $260,000 a month if they all run all day."},
   {text = "At **400** a second, **kill a server** and keep errors under **1%**.", rps = 400, killed = true, err = 1},
 ]
 
@@ -114,8 +114,8 @@ key = [
 ]
 numbers = [
   "A day has **86,400** seconds; 1 million requests a day is about **12** a second.",
-  "8B model on one H100, 1,500 tokens in and 300 out: about **12.5** answers a second.",
-  "70B model on four H100s, same sizes: about **7.3** answers a second per copy.",
+  "8B model on one H100, 1,500 tokens in and 300 out: about **17** answers a second.",
+  "70B model on four H100s, same sizes: about **7.8** answers a second per copy.",
   "One H100 on demand: about **$6.88** an hour, **$5,022** a month (AWS us-east-1, December 2026).",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
@@ -124,7 +124,7 @@ how = [
   {title = "Tokens to a fleet and a bill", text = ["Divide the peak by one server's answers a second, then by 0.8 for headroom.", "Model size multiplies everything: compare the 8B and 70B fleets for the same users."], sim = "fleet"},
 ]
 choose = [
-  {q = "The 70B model's answers are a little better, but the fleet costs nearly seven times as much. What would you propose?", option = [
+  {q = "The 70B model's answers are a little better, but the fleet costs almost nine times as much. What would you propose?", option = [
     {name = "Use the 70B model for everything", grade = "Weak", text = "Most requests do not need it, and the product may not survive the bill."},
     {name = "Use the 8B model by default and send only hard requests to the 70B model", grade = "Strong", text = "If one request in ten needs the big model, the fleet costs a fraction of the all-70B one. The routing lesson shows how.", sim = "fleet"},
     {name = "Use the 8B model for everything", grade = "Good", text = "Cheapest, and often good enough; measure quality on real tasks before deciding."},
@@ -135,7 +135,7 @@ choose = [
   ]},
 ]
 tradeoffs = [
-  {choice = "Model size", pick = "the smallest model that passes your quality checks", over = "the biggest model available", why = "GPUs per answer grow with model size; a 70B model needs about seven times the 8B fleet here."},
+  {choice = "Model size", pick = "the smallest model that passes your quality checks", over = "the biggest model available", why = "GPUs per answer grow with model size; a 70B model needs almost nine times the 8B fleet here."},
   {choice = "Utilisation target", pick = "about 80% at peak", over = "100%", why = "A fully busy fleet queues every burst; the cost is about 25% more servers."},
 ]
 related = ["inference-router"]
@@ -148,8 +148,8 @@ when = [
   "When asked whether the product is affordable.",
 ]
 say = [
-  {weak = "We will need a lot of GPUs.", strong = "2 million users × 8 messages is 185 a second, 555 at peak; at 1,500 tokens in and 300 out an 8B model does about 12.5 answers a second per H100, so about 56 servers at 80% busy, roughly $280k a month at the peak size."},
-  {weak = "We will use the best model.", strong = "The 70B model would need about 384 GPUs for the same load, so we default to the 8B model and route only hard requests up."},
+  {weak = "We will need a lot of GPUs.", strong = "2 million users × 8 messages is 185 a second, 555 at peak; at 1,500 tokens in and 300 out an 8B model does about 17 answers a second per H100, so about 41 servers at 80% busy, roughly $206k a month at the peak size."},
+  {weak = "We will use the best model.", strong = "The 70B model would need about 360 GPUs for the same load, so we default to the 8B model and route only hard requests up."},
 ]
 traps = [
   "Stopping at requests a second and never converting to tokens.",

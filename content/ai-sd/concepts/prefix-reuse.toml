@@ -49,11 +49,11 @@ note = "The fixed prefix's keys and values, stored once."
 id = "again"
 title = "Reading the same 2,000 tokens again"
 intro = "Every request starts with the same 2,000 tokens of instructions and examples, then 300 tokens of the user's question. Times come from this module's GPU model."
-outro = "Without reuse, every request prefills 2,300 tokens and stores all of them: about 101 ms to the first token, 175 requests per batch, about 8.9 answers a second per GPU, $0.00022 an answer."
+outro = "Without reuse, every request prefills 2,300 tokens and stores all of them: about 133 ms to the first token, 175 requests per batch, about 12 answers a second per GPU, $0.00016 an answer."
 stats = {"Prefill" = "-", "Per answer" = "-"}
 step = [
   {from = "users", to = "app", msg = "why does my loop never end?", talk = "Why does my loop never end?", say = "300 tokens of the user's own question."},
-  {from = "app", to = "gpu", msg = "2,000 fixed + 300 user", talk = "Here are the rules and examples, then the question.", say = "The server reads all **2,300 tokens**: about 101 ms to the first token.", stats = {"Prefill" = "2,300 tokens", "Per answer" = "$0.00022"}, ask = {q = "What does the server redo for every request?", options = ["Nothing", "Prefill and store the same 2,000 tokens that every other request also has", "Load the model"], answer = 1, why = "The fixed block is identical; only the last 300 tokens are new."}},
+  {from = "app", to = "gpu", msg = "2,000 fixed + 300 user", talk = "Here are the rules and examples, then the question.", say = "The server reads all **2,300 tokens**: about 133 ms to the first token.", stats = {"Prefill" = "2,300 tokens", "Per answer" = "$0.00016"}, ask = {q = "What does the server redo for every request?", options = ["Nothing", "Prefill and store the same 2,000 tokens that every other request also has", "Load the model"], answer = 1, why = "The fixed block is identical; only the last 300 tokens are new."}},
   {from = "gpu", to = "kv", msg = "store 2,300 tokens' KV", talk = "Keep this request's keys and values.", say = "Every request holds its own copy of the fixed block's cache: only 175 fit in a batch.", ask = {q = "Why does the batch shrink?", options = ["Prompts are longer", "Each request stores a private copy of 2,000 identical tokens of KV cache", "The GPU is slower"], answer = 1, why = "Memory per request sets how many fit."}},
 ]
 
@@ -61,20 +61,20 @@ step = [
 id = "reuse"
 title = "Prefix caching"
 intro = "The server turns on prefix caching. The fixed 2,000 tokens are prefilled once and their KV blocks kept."
-outro = "Now each request prefills only its own 300 tokens and stores only those. First token in about 21 ms, a full batch of 256, about 48 answers a second per GPU: about 5.4 times cheaper per answer."
+outro = "Now each request prefills only its own 300 tokens and stores only those. First token in about 28 ms, a full batch of 256, about 56 answers a second per GPU: about 4.6 times cheaper per answer."
 stats = {"Prefill" = "-", "Per answer" = "-"}
 step = [
   {from = "app", to = "gpu", msg = "first request", talk = "Rules, examples, then question 1.", say = "The fixed block is prefilled once."},
   {from = "gpu", to = "kv", msg = "keep the prefix blocks", talk = "Keep these 2,000 tokens for everyone.", say = "Blocks are keyed by their exact tokens, so any prompt starting the same way can reuse them."},
   {from = "users", to = "app", msg = "how do I read a file?", talk = "How do I read a file?", say = "The next user."},
-  {from = "app", to = "gpu", msg = "same 2,000 + new 300", talk = "Same rules, new question.", say = "The server finds the 2,000-token prefix in its blocks and prefills only **300 tokens**: about **21 ms** to the first token.", stats = {"Prefill" = "300 tokens", "Per answer" = "$0.00004"}, ask = {q = "What breaks the reuse?", options = ["A longer answer", "Anything that changes the start of the prompt: a timestamp, the user's name, a reordered rule", "More users"], answer = 1, why = "Reuse needs exactly the same leading tokens."}},
+  {from = "app", to = "gpu", msg = "same 2,000 + new 300", talk = "Same rules, new question.", say = "The server finds the 2,000-token prefix in its blocks and prefills only **300 tokens**: about **28 ms** to the first token.", stats = {"Prefill" = "300 tokens", "Per answer" = "$0.00003"}, ask = {q = "What breaks the reuse?", options = ["A longer answer", "Anything that changes the start of the prompt: a timestamp, the user's name, a reordered rule", "More users"], answer = 1, why = "Reuse needs exactly the same leading tokens."}},
 ]
 
 [[sim]]
 id = "order"
 title = "Order decides everything"
 intro = "A developer adds \"Today is 14 March, the user is Priya\" at the top of the prompt."
-outro = "One changing line at the top made every prompt unique, and the cost went back to $0.00022 an answer. Keep everything fixed at the top, and everything that changes at the bottom."
+outro = "One changing line at the top made every prompt unique, and the cost went back to $0.00016 an answer. Keep everything fixed at the top, and everything that changes at the bottom."
 step = [
   {from = "app", to = "gpu", msg = "date + name, then 2,000 fixed", talk = "Today is 14 March, the user is Priya. Rules...", say = "The first tokens now differ for every user and every day."},
   {from = "gpu", to = "kv", msg = "no match", talk = "I have no block that starts like this.", say = "No shared prefix: every request prefills **2,300 tokens** again.", ask = {q = "Where should the date and the user's name go?", options = ["At the very top", "After the fixed instructions, with the user's question", "Nowhere"], answer = 1, why = "Fixed first, changing last: then the long fixed part is shared."}},
@@ -94,7 +94,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **model server** goes past 100%.", overload = "gpu", hold = 2},
-  {text = "Answer **1,000** questions a second with under **1%** errors.", rps = 1000, err = 1, win = "About 27 GPUs with reuse; without it, about 140."},
+  {text = "Answer **1,000** questions a second with under **1%** errors.", rps = 1000, err = 1, win = "About 22 GPUs with reuse; without it, about 103."},
   {text = "At **800** a second, **kill a server** and keep errors under **1%**.", rps = 800, killed = true, err = 1},
 ]
 
@@ -102,7 +102,7 @@ goal = [
 [learn]
 idea = [
   "Product prompts usually start with a long fixed block: instructions, rules, examples, tool descriptions. Without reuse the GPU **prefills** that block for every request and stores a private copy of its **KV cache** per request, which costs time to the first token and shrinks the batch.",
-  "**Prefix caching** keeps the KV blocks of a prompt's beginning, keyed by its exact tokens. A request that starts with the same tokens skips straight to its own part. With 2,000 shared tokens and 300 new ones, answers get about **5.4 times** cheaper and the first token comes in about 21 ms instead of 101.",
+  "**Prefix caching** keeps the KV blocks of a prompt's beginning, keyed by its exact tokens. A request that starts with the same tokens skips straight to its own part. With 2,000 shared tokens and 300 new ones, answers get about **4.6 times** cheaper and the first token comes in about 28 ms instead of 133.",
   "It only works if the shared part is **identical and first**. A timestamp, a name or a reordered rule at the top makes every prompt unique. Fixed first, changing last.",
 ]
 flow_title = "Building a reusable prompt"
@@ -119,9 +119,9 @@ key = [
   {term = "KV block", means = "A fixed-size piece of KV cache, shareable when its tokens match."},
 ]
 numbers = [
-  "2,300-token prompt, no reuse: about **101 ms** to first token, **8.9** answers a second per H100, **$0.00022** an answer.",
-  "With 2,000 tokens reused: about **21 ms**, **48** a second, **$0.00004**: about **5.4×** cheaper.",
-  "4,000 shared tokens: about **10×** cheaper per answer.",
+  "2,300-token prompt, no reuse: about **133 ms** to first token, **12** answers a second per H100, **$0.00016** an answer.",
+  "With 2,000 tokens reused: about **28 ms**, **56** a second, **$0.00003**: about **4.6×** cheaper.",
+  "4,000 shared tokens: about **8×** cheaper per answer.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
@@ -153,7 +153,7 @@ when = [
   "RAG prompts with fixed instructions.",
 ]
 say = [
-  {weak = "We keep prompts short.", strong = "The 2,000-token fixed block goes first with prefix caching on, so each request prefills only its 300 tokens: about 5 times cheaper and a 21 ms first token."},
+  {weak = "We keep prompts short.", strong = "The 2,000-token fixed block goes first with prefix caching on, so each request prefills only its 300 tokens: about 4.6 times cheaper and a 28 ms first token."},
   {weak = "We add the user's name at the top for personalisation.", strong = "Personal details go last; anything changing at the top breaks prefix reuse."},
 ]
 traps = [

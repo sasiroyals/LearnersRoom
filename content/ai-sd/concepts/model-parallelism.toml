@@ -48,25 +48,25 @@ note = "Carries the partial results the GPUs exchange after every layer."
 id = "tensor"
 title = "Split every layer: tensor parallelism"
 intro = "The 70B model's 141 GB of weights cannot fit on one H100. Split each layer's weight matrices four ways across the four GPUs of one server."
-outro = "Each GPU holds and reads a quarter of the weights, so a step reads four GPUs' worth of bandwidth at once. After each layer the GPUs combine their partial results over NVLink. This copy finishes about 10.8 answers a second at about $2.84 per million output tokens."
+outro = "Each GPU holds and reads a quarter of the weights, so a step reads four GPUs' worth of bandwidth at once. After each layer the GPUs combine their partial results over NVLink. This copy finishes about 11 answers a second at about $2.73 per million output tokens."
 data = {tp4 = "4 × 35 GB of weights"}
 step = [
   {from = "router", to = "tp4", msg = "request: 1,000 in, 250 out", talk = "A request for the 70B model.", say = "The router sees one server; behind it are four GPUs working as one."},
   {from = "tp4", to = "tp4", msg = "each GPU: ¼ of every layer", talk = "Each GPU multiplies its quarter of the layer.", say = "**Tensor parallelism**: every matrix is cut into slices, one per GPU, so each GPU stores and reads 35 GB."},
   {from = "tp4", to = "nvlink", msg = "combine partial results", talk = "Share partial results after each layer.", say = "An **all-reduce** after every layer adds up the slices. This needs very fast links, so tensor parallelism stays inside one server.", ask = {q = "Why keep tensor parallelism inside one server?", options = ["Licences forbid more", "The GPUs exchange data after every layer, which needs NVLink speeds (hundreds of GB/s)", "Servers cannot share memory"], answer = 1, why = "Dozens of exchanges per token over a slower network between servers would make every step much slower."}},
-  {from = "tp4", to = "router", msg = "batch 256, 46 tokens/s per user", talk = "About 10.8 answers a second.", say = "With 4 × 80 GB, about 147 GB is free for cache: room for the full batch of 256."},
+  {from = "tp4", to = "router", msg = "batch 256, 11 tokens/s per user", talk = "About 11 answers a second.", say = "With 4 × 80 GB, about 147 GB is free for cache: room for the full batch of 256."},
 ]
 
 [[sim]]
 id = "barely"
 title = "Just fitting is not enough"
 intro = "Could we save money with two GPUs per copy instead of four? The 141 GB of weights does fit in 2 × 80 GB."
-outro = "Two GPUs fit the weights but leave only about 2.8 GB for cache: room for 7 requests. The copy finishes under one answer a second, about $16.80 per million tokens, six times the cost of the four-GPU copy. Fewer GPUs per copy cost more per answer."
+outro = "Two GPUs fit the weights but leave only about 2.8 GB for cache: room for 7 requests. The copy finishes about one answer a second, about $14.60 per million tokens, five times the cost of the four-GPU copy. Fewer GPUs per copy cost more per answer."
 data = {tp2 = "141 GB weights, 2.8 GB free"}
 step = [
   {from = "router", to = "tp2", msg = "request", talk = "Same request, two-GPU copy.", say = "Usable memory is 2 × 72 GB = 144 GB; the weights take 141 GB."},
   {from = "tp2", to = "tp2", msg = "2.8 GB ÷ 369 MB per request", talk = "Room for only 7 requests.", say = "The 70B shape needs 328 KB of cache per token, about **369 MB** per chat request.", ask = {q = "With a batch of only 7, what happens to the cost per answer?", options = ["It falls, because there are fewer GPUs", "It rises sharply: each step reads 141 GB of weights to make only 7 tokens", "It stays the same"], answer = 1, why = "The weight read is paid every step. Spread over 7 requests instead of 256, each token costs far more."}},
-  {from = "tp2", to = "router", msg = "0.91 answers/s, $16.80 per 1M", talk = "Under one answer a second.", say = "Half the GPUs, about a twelfth of the answers."},
+  {from = "tp2", to = "router", msg = "1.04 answers/s, $14.60 per 1M", talk = "About one answer a second.", say = "Half the GPUs, about a tenth of the answers."},
   {from = "router", to = "tp4", msg = "use 4-GPU copies", talk = "Back to four GPUs per copy.", say = "Pick GPUs per copy so the batch can grow: weights plus a healthy cache."},
 ]
 
@@ -83,7 +83,7 @@ step = [
 
 # ---------- playground ----------
 [play]
-intro = "Your premium tier runs a 70B model. Each server here is one copy on four H100s (tensor parallel), sized from the memory and bandwidth maths: about 10.8 answers a second for about $20,000 a month. Grow the fleet in whole copies."
+intro = "Your premium tier runs a 70B model. Each server here is one copy on four H100s (tensor parallel), sized from the memory and bandwidth maths: about 11 answers a second for about $20,000 a month. Grow the fleet in whole copies."
 rps = 100
 flow = [
   {name = "Premium request (70B)", share = 1.0, path = ["router", "tp4"]},
@@ -93,7 +93,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **70B copies** go past 100%.", overload = "tp4", hold = 2},
-  {text = "Serve **200** requests a second with under **1%** errors.", rps = 200, err = 1, win = "About 19 copies, 76 H100s: roughly $380,000 a month. The 8B model would need about 11 GPUs."},
+  {text = "Serve **200** requests a second with under **1%** errors.", rps = 200, err = 1, win = "About 18 copies, 72 H100s: roughly $360,000 a month. The 8B model would need about 9 GPUs."},
   {text = "At **150** a second, **kill a server** and keep errors under **1%**.", rps = 150, killed = true, err = 1, win = "Losing one GPU takes out the whole four-GPU copy, so spare capacity comes in copies too."},
 ]
 
@@ -120,8 +120,8 @@ key = [
 ]
 numbers = [
   "70B model in 16-bit: **141 GB**; its cache is **328 KB per token**, about **369 MB** per chat request.",
-  "On 2 × H100: weights fit with about **2.8 GB** to spare: **7** requests, **0.91** answers a second, about **$16.80** per million output tokens.",
-  "On 4 × H100: full batch of **256**, about **10.8** answers a second, about **$2.84** per million (this model ignores communication time, so real gains from more GPUs are a little smaller).",
+  "On 2 × H100: weights fit with about **2.8 GB** to spare: **7** requests, about **1** answer a second, about **$14.60** per million output tokens.",
+  "On 4 × H100: full batch of **256**, about **11** answers a second, about **$2.73** per million (this model ignores communication time, so real gains from more GPUs are a little smaller).",
   "NVLink on H100: **900 GB/s**; network links between servers are typically 50 to 400 Gb/s per port, several times slower.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."

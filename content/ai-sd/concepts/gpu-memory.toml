@@ -82,7 +82,7 @@ data = {h100 = "256 chats running"}
 step = [
   {from = "router", to = "h100", msg = "request: 8,000 in, 250 out", talk = "Summarise this 8,000-token document.", say = "8,125 tokens on average × 131 KB."},
   {from = "h100", to = "h100", msg = "≈ 1.1 GB of KV cache", talk = "This one needs 1.1 GB.", say = "The same as about seven chat requests.", ask = {q = "If every request were this long, how many would fit in 56 GB?", options = ["About 52", "About 256", "About 380"], answer = 0, why = "56 GB ÷ 1.1 GB ≈ 52: one fifth of the batch, so far fewer answers a second."}},
-  {from = "h100", to = "router", msg = "batch 52, 2.6 answers/s", talk = "Batch of 52, about 2.6 answers a second.", say = "Fewer requests per step, longer prefills: answers a second drop from about 19 to 2.6.", data = {h100 = "52 long requests: full"}},
+  {from = "h100", to = "router", msg = "batch 52, 3.7 answers/s", talk = "Batch of 52, about 3.7 answers a second.", say = "Fewer requests per step, longer prefills: answers a second drop from about 25 to 3.7.", data = {h100 = "52 long requests: full"}},
   {from = "router", to = "router", msg = "send long prompts to 2-GPU copies", talk = "Long documents go to copies spread over two GPUs.", say = "Two H100s per copy leave about 128 GB for cache: about 120 long requests per copy."},
 ]
 
@@ -100,8 +100,8 @@ node = [
   {id = "l4", n = 20, max = 80, serve = {gpu = "l4", model = "8b", prompt = 1000, output = 250}},
 ]
 goal = [
-  {text = "Push traffic until the **L4 server** pool goes past 100%.", overload = "l4", hold = 2, win = "Each L4 finishes only about 1.2 answers a second: little free memory means small batches, and low bandwidth means slow steps."},
-  {text = "Serve **100** requests a second with under **1%** errors.", rps = 100, err = 1, win = "3 H100s ($15,000 a month) carry their half; the L4 half needs about 44 servers (about $26,000). Cheaper chips, more expensive answers."},
+  {text = "Push traffic until the **L4 server** pool goes past 100%.", overload = "l4", hold = 2, win = "Each L4 finishes only about 1.7 answers a second: little free memory means small batches, and low bandwidth means slow steps."},
+  {text = "Serve **100** requests a second with under **1%** errors.", rps = 100, err = 1, win = "About 3 H100s ($15,000 a month) carry their half with room to spare; the L4 half needs about 31 servers (about $18,000). Cheaper chips, more expensive answers."},
   {text = "At **100** a second, **kill a server** and keep errors under **1%**.", rps = 100, killed = true, err = 1},
 ]
 
@@ -141,7 +141,7 @@ how = [
 ]
 choose = [
   {q = "L4 GPUs cost about an eighth of an H100 per hour. Should you serve the 8B chat model on L4s to save money?", option = [
-    {name = "Yes, cheaper GPUs mean cheaper answers", grade = "Weak", text = "Each L4 has room for only 37 requests and a tenth of the bandwidth, so it finishes about 1.2 answers a second against 19: per answer it costs about twice as much here."},
+    {name = "Yes, cheaper GPUs mean cheaper answers", grade = "Weak", text = "Each L4 has room for only 37 requests and a tenth of the bandwidth, so it finishes about 1.7 answers a second against 25: per answer it costs about 1.7 times as much here."},
     {name = "Work out answers a second per dollar for each GPU at your prompt sizes, then choose", grade = "Strong", text = "Per answer, the H100 wins for this workload. L4s can win for small models, short prompts or low traffic where a whole H100 would sit idle.", sim = "kv"},
   ]},
   {q = "One customer's 8,000-token prompts are slowing down everyone's chats on shared servers. What helps most?", option = [

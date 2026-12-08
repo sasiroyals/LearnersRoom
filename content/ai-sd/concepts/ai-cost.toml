@@ -64,7 +64,7 @@ intro = "The same 10,000 requests a day on two copies of an 8B model on H100s (t
 outro = "Two H100s cost about $330 a day. At 10,000 requests that is $0.033 a request, 16 times the API, because the GPUs are busy well under 1% of the time. At 1 million a day the same arithmetic gives $0.0005, four times cheaper than the API."
 stats = {"Per request" = "-", "Busy" = "-"}
 step = [
-  {from = "app", to = "gpu", msg = "10,000 a day", talk = "Here are today's requests.", say = "One H100 finishes about 19 answers a second: 10,000 a day is a few minutes of work.", stats = {"Busy" = "under 1%"}},
+  {from = "app", to = "gpu", msg = "10,000 a day", talk = "Here are today's requests.", say = "One H100 finishes about 25 answers a second: 10,000 a day is a few minutes of work.", stats = {"Busy" = "under 1%"}},
   {from = "gpu", to = "app", msg = "$330 a day, busy or not", talk = "I cost the same while waiting.", say = "2 × $6.88 × 24 h ≈ **$330** a day: **$0.033** a request.", stats = {"Per request" = "$0.033"}, ask = {q = "At what volume do two GPUs match the $0.002 API?", options = ["About 16,500 a day", "About 165,000 a day", "About 16 million a day"], answer = 1, why = "$330 ÷ $0.002 ≈ 165,000 requests a day."}},
   {from = "users", to = "app", msg = "1 million a day", talk = "The feature is a hit.", say = "Peak is 3 times the average: 35 a second needs 3 copies at 70% busy, about $495 a day: **$0.0005** a request.", ask = {q = "What else does self-hosting cost that this sum leaves out?", options = ["Nothing", "Engineers, monitoring, upgrades and spare capacity", "Tokens"], answer = 1, why = "The GPU bill is the floor, not the total."}},
 ]
@@ -94,7 +94,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until **your GPUs** go past 100%.", overload = "gpu", hold = 2},
-  {text = "Carry **200** requests a second with under **1%** errors.", rps = 200, err = 1, win = "About 11 copies of your own for 80% of the traffic; the API takes the rest with no capacity to plan."},
+  {text = "Carry **200** requests a second with under **1%** errors.", rps = 200, err = 1, win = "About 8 copies of your own for 80% of the traffic; the API takes the rest with no capacity to plan."},
   {text = "At **150** a second, **kill a server** and keep errors under **1%**.", rps = 150, killed = true, err = 1},
 ]
 

@@ -102,13 +102,13 @@ note = "Replace a document's chunks by document id, carrying its access groups o
 id = "ask"
 title = "A question with a cited answer"
 intro = "Priya asks: \"How much can I spend on a hotel in London?\" Follow her question to a streamed, cited answer. Times come from this module's GPU, vector and reranker models."
-outro = "About 270 ms of work before the first word, then the answer streams for several seconds. Search was about 1 ms; the reranker and the generator took the rest, and the answer links to the exact policy section."
+outro = "About 290 ms of work before the first word, then the answer streams for several seconds. Search was about 1 ms; the reranker and the generator took the rest, and the answer links to the exact policy section."
 step = [
   {from = "user", to = "api", msg = "hotel limit in London?", talk = "How much can I spend on a hotel in London?", say = "The **chat service** opens an SSE stream for the answer."},
   {from = "api", to = "embed", msg = "embed the question", talk = "Turn it into a vector.", say = "About 5 ms on the base encoder, the same model that embedded the chunks.", ms = 5, took = "5 ms"},
   {from = "api", to = "vector", msg = "50 nearest, groups ∋ Priya's", talk = "Closest chunks she may read.", say = "HNSW search filtered by Priya's **access groups**: about 1 ms.", ms = 1, took = "1 ms"},
   {from = "api", to = "rerank", msg = "score 50 chunks", talk = "Which really answer it?", say = "The cross-encoder reads 50 × 430 tokens: about **161 ms** on an L4.", ms = 161, took = "161 ms", ask = {q = "Search took 1 ms and reranking 161 ms. Why keep the reranker?", options = ["It is required by vector stores", "It puts the chunk that actually answers in the top 5, so the prompt can stay short", "It makes search faster"], answer = 1, why = "Vector distance is a rough filter. A good top 5 means fewer chunks, a cheaper prompt and better answers."}},
-  {from = "api", to = "gpu", msg = "instructions + question + [1]-[5]", talk = "Answer only from these numbered sources, and cite them.", say = "2,330 prompt tokens: first token after about **103 ms**.", ms = 103, took = "103 ms"},
+  {from = "api", to = "gpu", msg = "instructions + question + [1]-[5]", talk = "Answer only from these numbered sources, and cite them.", say = "2,330 prompt tokens: first token after about **125 ms**.", ms = 125, took = "125 ms"},
   {from = "gpu", to = "api", msg = "\"Up to £180 a night [1]\"", talk = "Up to £180 a night, including breakfast and taxes [1].", say = "Tokens stream through the chat service, which checks that [1] is one of the chunks it sent."},
   {from = "api", to = "user", msg = "answer + link to policy §5", talk = "Here is the answer, and the policy it came from.", say = "Priya sees the answer build up, with a link to the exact section."},
 ]
@@ -117,11 +117,11 @@ step = [
 id = "followup"
 title = "A follow-up question"
 intro = "Priya continues: \"And in Paris?\" On its own, that question matches nothing useful."
-outro = "A small, fast rewrite call turned the follow-up into a standalone question before retrieval: about 0.4 s and $0.00004 of GPU time. The conversation store holds only the last few turns."
+outro = "A small, fast rewrite call turned the follow-up into a standalone question before retrieval: about 0.35 s and $0.00004 of GPU time. The conversation store holds only the last few turns."
 step = [
   {from = "user", to = "api", msg = "and in Paris?", talk = "And in Paris?", say = "Three words with no subject."},
   {from = "api", to = "history", msg = "last 3 turns", talk = "What were we talking about?", say = "The service loads the last few turns of this conversation."},
-  {from = "api", to = "gpu", msg = "rewrite as a standalone question", talk = "Rewrite: \"And in Paris?\" given the conversation.", say = "A short call (about 600 tokens in, 30 out) returns \"What is the hotel limit in Paris?\": about **0.4 s**.", ms = 430, took = "rewrite", ask = {q = "Why rewrite instead of embedding the whole conversation?", options = ["It is cheaper to store", "A focused standalone question retrieves the right chunks; a long conversation's vector blurs every topic in it", "Embeddings cannot read conversations"], answer = 1, why = "Retrieval works best on one clear question."}},
+  {from = "api", to = "gpu", msg = "rewrite as a standalone question", talk = "Rewrite: \"And in Paris?\" given the conversation.", say = "A short call (about 600 tokens in, 30 out) returns \"What is the hotel limit in Paris?\". Rewrites run in small batches of 16 so they stay quick: about **0.35 s**.", ms = 350, took = "rewrite", ask = {q = "Why rewrite instead of embedding the whole conversation?", options = ["It is cheaper to store", "A focused standalone question retrieves the right chunks; a long conversation's vector blurs every topic in it", "Embeddings cannot read conversations"], answer = 1, why = "Retrieval works best on one clear question."}},
   {from = "api", to = "vector", msg = "hotel limit in Paris", talk = "Search with the rewritten question.", say = "The policy's \"other cities: £130\" chunk comes back."},
   {from = "api", to = "user", msg = "\"£130 a night [1]\"", talk = "Paris falls under other cities: up to £130 a night [1].", say = "The answer cites the same policy."},
 ]
@@ -169,7 +169,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **generator** goes past 100%.", overload = "gpu", hold = 2},
-  {text = "Answer **25** questions a second with under **1%** errors.", rps = 25, err = 1, win = "About 4 H100s and 5 L4s. The vector store, which sounds like the hard part, needs the fewest machines."},
+  {text = "Answer **25** questions a second with under **1%** errors.", rps = 25, err = 1, win = "About 3 H100s and 5 L4s. The vector store, which sounds like the hard part, needs the fewest machines."},
   {text = "At **20** a second, **kill a server** and keep errors under **1%**.", rps = 20, killed = true, err = 1},
 ]
 
@@ -201,14 +201,14 @@ out = [
 ]
 capacity = [
   {q = "How many questions a second?", calc = "20,000 × 10 = 200,000 a day, in about 8 working hours: about 7 a second, about 21 in the busiest hour (3×).", result = "Size GPUs for about 25 a second."},
-  {q = "How many GPUs?", calc = "8B on an H100 with 2,330-token prompts and 300-token answers: about 8.2 answers a second. Reranking 50 × 430 tokens: about 6.4 a second per L4.", result = "About 4 H100s and 5 L4s at 75 to 80% busy."},
+  {q = "How many GPUs?", calc = "8B on an H100 with 2,330-token prompts and 300-token answers: about 11.7 answers a second. Reranking 50 × 430 tokens: about 6.4 a second per L4.", result = "About 3 H100s and 5 L4s at 70 to 80% busy."},
   {q = "How big is the index?", calc = "200,000 × 3,000 tokens ÷ 350 new tokens per chunk ≈ 1.7 million chunks × 3.3 KB ≈ 5.7 GB.", result = "One machine per copy; two copies."},
-  {q = "What does it cost?", calc = "4 H100s × $5,022 + 5 L4s × $588 + 2 × $313 a month if they run all the time.", result = "About $23,700 a month; scaling GPUs down outside working hours cuts most of it."},
+  {q = "What does it cost?", calc = "3 H100s × $5,022 + 5 L4s × $588 + 2 × $313 a month if they run all the time.", result = "About $18,600 a month; scaling GPUs down outside working hours cuts most of it."},
 ]
 numbers = [
   "About 21 questions a second at the busiest hour.",
-  "About 270 ms of work before the first word.",
-  "About $0.00027 of GPU time per answer at full use.",
+  "About 290 ms of work before the first word.",
+  "About $0.0002 of GPU time per answer at full use.",
   "1.7 million chunks, 5.7 GB of index.",
 ]
 
@@ -310,7 +310,7 @@ text = "Tens of thousands of prompt tokens per question: slow first token and ma
 [[walk.deep.option]]
 grade = "Strong"
 name = "Retrieve 50, rerank, keep the best 5"
-text = "About 2,330 prompt tokens and a first token in about a quarter of a second of GPU work."
+text = "About 2,330 prompt tokens and a first token after about 0.3 s of GPU work."
 sim = "ask"
 
 [[walk.deep]]
@@ -343,7 +343,7 @@ why = "About a third of the GPU cost and wait for similar answer quality."
 choice = "Follow-ups"
 pick = "Rewrite into a standalone question"
 over = "Embed the whole conversation"
-why = "One clear question retrieves the right chunks; the rewrite costs about 0.4 s."
+why = "One clear question retrieves the right chunks; the rewrite costs about 0.35 s."
 
 [walk.say]
 lines = [
@@ -369,11 +369,11 @@ a = "Scale the GPUs to office hours, cache the fixed instructions as a shared pr
 
 [[walk.say.strong]]
 weak = "We put the documents in a vector database and ask the LLM."
-strong = "Changes stream into 400-token chunks with access groups; questions are embedded, searched with a group filter, reranked from 50 to 5, and an 8B model writes a cited answer: about 270 ms to the first word."
+strong = "Changes stream into 400-token chunks with access groups; questions are embedded, searched with a group filter, reranked from 50 to 5, and an 8B model writes a cited answer: about 290 ms to the first word."
 
 [[walk.say.strong]]
 weak = "We will need some GPUs."
-strong = "21 questions a second at the busiest hour, 8.2 answers a second per H100 with 2,330-token prompts, so 4 H100s, plus 5 L4s for reranking."
+strong = "21 questions a second at the busiest hour, 11.7 answers a second per H100 with 2,330-token prompts, so 3 H100s, plus 5 L4s for reranking."
 
 [arch]
 solves = "The **chat service** rewrites follow-ups, embeds the question with the **embedding service**, searches the **vector store** filtered by the user's access groups, **reranks** to the best five chunks and streams a cited answer from the **generator**; **ingestion workers** keep chunks, vectors and access groups in step with the **document sources** through a **change queue**."
