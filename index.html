@@ -10767,7 +10767,7 @@ const EVO_STAGES = [
   {id:'events', title:'An event log between services', buys:'Loose coupling',
    design:()=> evServices(true),
    change:'The queue becomes an event log (Kafka style): a service records what happened, and any number of consumers read it at their own pace and can replay it.',
-   why:'A new feature (search, analytics, notifications) subscribes to events without changing the service that produced them.',
+   why:'A new feature (search, analytics, notifications) subscribes to events without changing the service that produced them. The picture shows one consumer group, the database writers; other groups read the same log at their own pace and are left out of the numbers.',
    next:'Everything still lives in one region. A regional outage takes the whole product down, and users far away wait on every round trip.',
    concepts:['pubsub', 'stream-processing', 'outbox-cdc']},
   {id:'regions', title:'A second region', buys:'Survives a region, closer to users',
