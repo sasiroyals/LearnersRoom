@@ -1,0 +1,803 @@
+# Track 3, "Training". Same fields as 1-text.toml. Each simulation really trains something in the browser (a bigram
+# model from zero, or the teaching model's output layer on top of its frozen transformer) or measures the teaching
+# model; "see" lines quote what the simulation shows for that input.
+
+[[lesson]]
+id = "training-data"
+title = "Training data"
+level = "Beginner"
+sim = "data"
+tags = ["dataset", "corpus", "duplicates", "data quality", "pretraining data"]
+what = "Training data is all the text a model learns from. Everything it can do, and everything it gets wrong, starts there."
+analogy = "A student who only ever read cookbooks can talk about food all day and knows nothing about trains."
+problem = "Our teaching model has never been told a single fact. It only saw 111 short sentences. So what can it know, and what can it never know?"
+why = """A language model has no other source of knowledge. Words it never saw, it cannot read. Facts it saw once, it barely learns. Text it saw many times, it may repeat word for word.
+
+So the choice and cleaning of the data shapes the model more than almost anything else."""
+idea = """Count what is in the data: how many sentences, which words are common or rare, and what repeats.
+
+Then look up any word and see exactly which sentences taught the model about it."""
+watch = [
+  "The total: 111 sentences, 665 words.",
+  "The most common words towering over the rare ones.",
+  "Sentences that appear more than once.",
+  "Every sentence that contains the word you look up.",
+]
+explore = "Look up \"blue\", \"bone\" and a word that is not in the stories. How much did the model have to learn from in each case?"
+use = "Before any training run: measure the data, remove duplicates and junk, and check it covers what the model must do."
+avoid = "Assuming more data is always better. Low-quality or repeated text can make a model worse, and private or copyrighted text can make it unusable."
+costs = [
+  "Collecting, licensing and cleaning data is a large share of the cost of a real model.",
+  "Removing duplicates and filtering junk takes heavy compute on trillions of tokens.",
+  "What is missing from the data is missing from the model, and no later step fully fixes it.",
+]
+mistakes = [
+  "Leaving test questions inside the training data, so later scores are falsely high.",
+  "Ignoring duplicates: the model memorises them and may repeat them word for word.",
+  "Forgetting that rare words get few examples, so the model is weak on them.",
+]
+
+[[lesson.tries]]
+say = "Look up a word that only a few stories use."
+set = { look = "bone" }
+see = "\"bone\" appears in 3 sentences: all the model knows about bones."
+
+[[lesson.tries]]
+say = "Look up a word that is not in the stories at all."
+set = { look = "zebra" }
+see = "\"zebra\" never appears, so the model cannot even read it: it has no token for that word."
+
+[[lesson.real]]
+title = "Loading text and dropping exact duplicates"
+lang = "Python"
+code = '''from datasets import load_dataset
+ds = load_dataset("text", data_files="stories.txt")["train"]
+seen = set()
+def first_time(row):
+    key = row["text"].strip().lower()
+    if key in seen:
+        return False
+    seen.add(key)
+    return True
+ds = ds.filter(first_time)
+print(len(ds), "unique lines")'''
+
+[[lesson.quiz]]
+q = "The teaching model never saw the word \"zebra\". What happens if you ask it about zebras?"
+opts = ["It guesses from similar animals", "It cannot read the word at all", "It looks it up online"]
+a = 1
+why = "A word that is not in its vocabulary cannot even be turned into a token ID."
+
+[[lesson.quiz]]
+q = "Why do training pipelines remove duplicate text?"
+opts = ["To save disk space only", "Repeated text gets memorised and distorts what the model learns", "Duplicates break the tokenizer"]
+a = 1
+why = "Text seen many times is learned too firmly and can be repeated word for word."
+
+[[lesson]]
+id = "pretraining"
+title = "Pretraining"
+level = "Beginner"
+sim = "pretrain"
+tags = ["pretraining", "loss", "gradient descent", "learning rate", "next-token prediction"]
+what = "Pretraining teaches a model to predict the next word over a huge amount of text, by nudging its numbers a little after every guess."
+analogy = "Reading thousands of books and constantly guessing the next word. Every wrong guess teaches you a little."
+problem = "A model starts as random numbers and knows nothing. How do we get from there to a model that knows \"blue\" comes after \"the sky is\"?"
+why = """Nobody can write down the right numbers by hand. There are far too many.
+
+But we can measure how wrong the model is at predicting each next word, and calculate which way to move every number to be a little less wrong."""
+idea = """Show the model text. For every position, it gives odds for the next word. The loss is how surprised it was by the real next word.
+
+Gradient descent moves every number slightly in the direction that lowers the loss. Repeat many times. Here a small bigram model (it sees one previous word) is trained from zero, for real, in your browser."""
+watch = [
+  "The loss curve falling as training goes on.",
+  "The odds after one word, starting flat and becoming sharp.",
+  "How the learning rate changes the speed.",
+  "The bigram's limit compared with the teaching transformer.",
+]
+explore = "Try each learning rate and watch the curve. Which one reaches a low loss in 40 steps?"
+use = "The first and most expensive stage of building any language model."
+avoid = "Expecting pretraining alone to give a helpful assistant. A pretrained model continues text; it does not follow instructions yet."
+costs = [
+  "Real pretraining runs for weeks on thousands of GPUs and costs millions.",
+  "A learning rate too small wastes compute; too large makes training unstable.",
+  "The model can only be as good as its design allows: a bigram can never use context it does not see.",
+]
+mistakes = [
+  "Thinking the loss should reach zero. Language is uncertain, so some surprise always remains.",
+  "Comparing loss numbers between models with different vocabularies or data.",
+]
+
+[[lesson.tries]]
+say = "A small learning rate."
+set = { lr = "5" }
+see = "After 40 steps the loss is only down to 2.48, and \"blue\" has just 11% after \"is\"."
+
+[[lesson.tries]]
+say = "A big learning rate."
+set = { lr = "60" }
+see = "The loss reaches 1.37 in 40 steps, close to 1.18, the best a bigram can ever do on these stories."
+
+[[lesson.tries]]
+say = "Watch the odds after \"ate\" instead."
+set = { after = "ate" }
+see = "\"the\" rises from 3.0% after one step to 95% after 40: in the stories, \"ate\" is always followed by \"the\"."
+
+[[lesson.real]]
+title = "One pretraining step in PyTorch"
+lang = "Python"
+code = '''import torch.nn.functional as F
+# ids: a batch of token IDs, shape (batch, length)
+logits = model(ids[:, :-1])                      # odds for every next token
+loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), ids[:, 1:].reshape(-1))
+loss.backward()                                  # how each weight affected the loss
+optimizer.step()                                 # nudge every weight
+optimizer.zero_grad()'''
+
+[[lesson.quiz]]
+q = "What does the loss measure during pretraining?"
+opts = ["How many words the model knows", "How surprised the model was by the real next word", "How long training took"]
+a = 1
+why = "The loss is the average −log of the odds the model gave the word that really came next."
+
+[[lesson.quiz]]
+q = "Why can the bigram model never reach the teaching transformer's loss?"
+opts = ["It was trained for fewer steps", "It only sees one previous word, so it cannot use the rest of the sentence", "Its learning rate is wrong"]
+a = 1
+why = "Even trained perfectly, a one-word-back table cannot tell \"the dog found its\" from \"the cat found its\"."
+
+[[lesson]]
+id = "supervised-fine-tuning"
+title = "Supervised fine-tuning"
+level = "Intermediate"
+sim = "finetune"
+tags = ["fine-tuning", "SFT", "catastrophic forgetting", "spillover", "data mix"]
+what = "Supervised fine-tuning (SFT) keeps training an already trained model on a small set of chosen examples, so it learns something specific."
+analogy = "A trained cook spending a week in a sushi kitchen: they keep their skills and pick up the new dishes."
+problem = "Our model says \"the sky is blue\". Suppose we want it to answer \"green\" instead. Training from zero would throw away everything it knows."
+why = """Starting from a trained model is far cheaper: it already knows the language, so a few examples are enough to change one behaviour.
+
+But the weights are shared by everything the model knows, so changing them for one example can change other answers too."""
+idea = """Take the trained model and run the same gradient descent, but only on the new example (or the new example mixed with old data).
+
+Here the teaching model's last layer is trained for real on top of its frozen transformer, and we watch four prompts as it changes."""
+watch = [
+  "The odds of the new answer climbing step by step.",
+  "Other prompts that change by accident.",
+  "What happens when the new example is mixed into the old stories.",
+]
+explore = "Train on only the new example, then on the new example plus the old stories. Which one learns, and which one keeps everything else the same?"
+use = "Teaching a trained model a style, a format, a domain, or a task from a few hundred to a few thousand examples."
+avoid = "Fine-tuning to add fresh facts that change often. Retrieval (RAG) is usually cheaper and easier to update."
+costs = [
+  "Can damage what the model already knew (forgetting) or change related answers (spillover).",
+  "One example drowned in a large mix may not be learned at all.",
+  "Needs good examples, usually written or checked by people.",
+]
+mistakes = [
+  "Testing only the new example, and not checking what else changed.",
+  "Training too long on a tiny set, so the model only parrots it.",
+]
+
+[[lesson.tries]]
+say = "Mix the new example into the old stories."
+set = { mix = "mix" }
+see = "Among 111 old sentences, one new example barely moves the model: \"green\" only goes from 0.5% to 0.6%."
+
+[[lesson.tries]]
+say = "Teach that snow is dark."
+set = { fact = "the snow is dark ." }
+see = "\"dark\" goes from 3.8% to 98% after 20 steps, and no other prompt changes its answer."
+
+[[lesson.tries]]
+say = "Teach that the dog found its toy."
+set = { fact = "the dog found its toy ." }
+see = "\"toy\" starts under 0.1%, stays low for two steps, then jumps to 67% at step 4 and 97% at step 20."
+
+[[lesson.real]]
+title = "Supervised fine-tuning with TRL"
+lang = "Python"
+code = '''from datasets import load_dataset
+from trl import SFTConfig, SFTTrainer
+ds = load_dataset("json", data_files="examples.jsonl")["train"]   # {"messages": [...]} per line
+trainer = SFTTrainer(model="Qwen/Qwen2.5-0.5B", train_dataset=ds,
+                     args=SFTConfig(output_dir="sft-out", num_train_epochs=2))
+trainer.train()'''
+
+[[lesson.quiz]]
+q = "After fine-tuning on \"the sky is green\", \"the sea is\" also says green. Why?"
+opts = ["A bug in the training code", "The two prompts look alike inside the model, so the same weight change affects both", "The sea data was deleted"]
+a = 1
+why = "Fine-tuning changes shared weights; prompts with similar internal vectors move together."
+
+[[lesson.quiz]]
+q = "Why might one new example mixed into a big dataset not be learned?"
+opts = ["It is too small a share of the loss to move the weights much", "Mixed data is ignored by the optimizer", "The model refuses new facts"]
+a = 0
+why = "Each step averages over all examples, so one example among many only nudges the weights slightly."
+
+[[lesson]]
+id = "instruction-tuning"
+title = "Instruction tuning"
+level = "Intermediate"
+sim = "instruct"
+tags = ["instruction tuning", "chat format", "stop token", "assistant"]
+what = "Instruction tuning fine-tunes a model on requests paired with good replies, so it learns to answer in the right format and stop."
+analogy = "A chatty storyteller trained to answer a question in one sentence and then wait."
+problem = "Ask our model to count from \"one\" and it keeps going: \"one two three four five six\". It continues text; it does not know when an answer is complete."
+why = """A pretrained model only continues text in the most likely way. It has no idea of a request, an answer, or when to stop.
+
+To be useful as an assistant it must learn the shape of a good reply."""
+idea = """Show it many examples in one format: here, three numbers and then a full stop. Train on those (mixed with the old stories, so nothing else is lost).
+
+Afterwards it writes the format it was shown, including the stop."""
+watch = [
+  "The four training examples, all the same shape.",
+  "The untuned model running on to six.",
+  "The tuned model stopping after three numbers.",
+]
+explore = "Start from \"two\" and from \"three\". Does the tuned model stop after three numbers every time?"
+use = "Turning a base model into a chat assistant, or teaching a fixed output format (a label, JSON, a short answer)."
+avoid = "Expecting tuning to add knowledge. It mostly teaches how to answer, using what the model already knows."
+costs = [
+  "Needs many good examples; their quality matters more than their number.",
+  "The model copies the style of the examples, including their flaws.",
+]
+mistakes = [
+  "Training on examples in one format and then prompting in another.",
+  "Forgetting to include the end-of-answer token, so the model never learns to stop.",
+]
+
+[[lesson.tries]]
+say = "Start from \"two\"."
+set = { start = "two" }
+see = "Before tuning it writes \"two three four five six .\"; after tuning, \"two three four .\"."
+
+[[lesson.tries]]
+say = "Start from \"three\"."
+set = { start = "three" }
+see = "Untuned: \"three four five six .\". Tuned: \"three four five .\", three numbers and a stop."
+
+[[lesson.real]]
+title = "A chat example as the model actually sees it"
+lang = "Python"
+code = '''from transformers import AutoTokenizer
+tok = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
+messages = [
+    {"role": "system", "content": "Answer briefly."},
+    {"role": "user", "content": "Count from one to three."},
+    {"role": "assistant", "content": "one two three."},
+]
+print(tok.apply_chat_template(messages, tokenize=False))   # role markers and an end-of-turn token'''
+
+[[lesson.quiz]]
+q = "What does instruction tuning mostly teach?"
+opts = ["New facts about the world", "How to answer: format, length and when to stop", "A new vocabulary"]
+a = 1
+why = "The knowledge comes from pretraining; instruction tuning shapes the replies."
+
+[[lesson.quiz]]
+q = "Why are the old stories mixed into the tuning data here?"
+opts = ["To make training slower", "So the model keeps what it knew while learning the new format", "Because the examples are too long"]
+a = 1
+why = "Training only on the new examples can pull the shared weights away from everything else."
+
+[[lesson]]
+id = "rlhf"
+title = "RLHF: learning from human feedback"
+level = "Advanced"
+sim = "rlhf"
+tags = ["RLHF", "reward model", "preferences", "KL penalty", "Bradley-Terry", "alignment"]
+what = "RLHF fits a reward model to people's choices between answers, then trains the language model to earn more reward without drifting too far from where it started."
+analogy = "A chef who cannot ask diners for a score, but learns from which of two dishes they keep choosing, and adjusts without changing their whole cuisine."
+problem = "People find it hard to write the perfect answer, but easy to say which of two answers is better. How do we train on that?"
+why = """\"Better\" is hard to define with rules: helpful, polite, correct, safe.
+
+Comparisons capture it, but a model cannot learn directly from \"A beat B\". First turn the comparisons into a score (a reward), then train the model to get a high score."""
+idea = """Fit a reward for each ending so that preferred endings score higher (the Bradley-Terry rule).
+
+Then push the model's odds towards high-reward endings, with a penalty (β × KL) for drifting away from the original model, so it does not forget everything else or game the reward."""
+watch = [
+  "The eight comparisons people made.",
+  "The fitted rewards: fresh highest, big lowest.",
+  "Expected reward rising while the drift (KL) grows.",
+  "How β changes where the odds settle.",
+]
+explore = "Try β = 0.2 and β = 5. Which one follows the reward almost completely, and which one barely moves?"
+use = "Making chat models more helpful and less harmful after instruction tuning."
+avoid = "Trusting the reward model blindly. The policy will find and exploit its mistakes (reward hacking) unless the KL penalty holds it back."
+costs = [
+  "Needs many human comparisons, which are slow and expensive.",
+  "Training a separate reward model, then a reinforcement learning loop (usually PPO): complex and unstable.",
+  "Too little KL penalty: the model drifts and games the reward. Too much: it barely improves.",
+]
+mistakes = [
+  "Setting β so low that the model collapses onto one answer.",
+  "Forgetting that the reward model is itself a learned guess with errors.",
+]
+
+[[lesson.tries]]
+say = "Let it drift far (small β)."
+set = { beta = "0.2" }
+see = "With β = 0.2 \"fresh\" ends at 97%, but the drift (KL) reaches 1.667."
+
+[[lesson.tries]]
+say = "Keep it close (large β)."
+set = { beta = "5" }
+see = "With β = 5 the odds barely move: fresh 21%, sweet 71%, and the drift is only 0.013."
+
+[[lesson.real]]
+title = "The two losses behind RLHF"
+lang = "Python"
+code = '''import torch.nn.functional as F
+# 1. reward model: the preferred answer should score higher than the rejected one
+reward_loss = -F.logsigmoid(r_chosen - r_rejected).mean()
+# 2. policy: earn reward, but pay for drifting from the reference model
+kl = (logp_policy - logp_reference).sum(-1)
+objective = (reward - beta * kl).mean()           # maximised with PPO in practice'''
+
+[[lesson.quiz]]
+q = "What is the KL penalty for in RLHF?"
+opts = ["To make training faster", "To stop the model drifting too far from the original and gaming the reward", "To measure accuracy"]
+a = 1
+why = "Without it the model can over-optimise a flawed reward and forget what it knew."
+
+[[lesson.quiz]]
+q = "What data does the reward model learn from?"
+opts = ["People's choices between two answers", "The pretraining text", "The model's own loss"]
+a = 0
+why = "Comparisons of the form \"A is better than B\" are turned into a score with the Bradley-Terry rule."
+
+[[lesson]]
+id = "dpo"
+title = "DPO: direct preference optimization"
+level = "Advanced"
+sim = "dpo"
+tags = ["DPO", "preferences", "alignment", "reference model", "beta"]
+what = "DPO trains the model directly on preferred and rejected answers, with no separate reward model and no reinforcement learning loop."
+analogy = "Instead of building a scoring machine first, the chef just adjusts each recipe so the dish diners chose becomes more likely than the one they passed on."
+problem = "RLHF needs a reward model, sampling and a fragile training loop. Can we learn from the same comparisons more simply?"
+why = """The RLHF objective with a KL penalty has a known best answer. Rearranging it gives a loss that only needs the model's own odds and the original model's odds.
+
+So one ordinary training loop can do the job."""
+idea = """For each pair, compare how much more the model now likes the preferred answer than the original model did, against the same for the rejected answer.
+
+The loss is −log sigmoid(β × that difference). Gradient descent lowers it, on the same preference pairs as the RLHF lesson."""
+watch = [
+  "The loss starting at 0.693 (log 2: no preference yet).",
+  "Preferred endings gaining odds step by step.",
+  "β deciding how much gain counts as enough.",
+]
+explore = "Compare β = 0.2, 1 and 5. With which β does the ending people preferred most end up on top?"
+use = "A common, simpler alternative to RLHF for preference tuning open models."
+avoid = "Using a very large β with few steps and assuming the job is done: the loss can be tiny while the ranking barely changed."
+costs = [
+  "Still needs preference pairs collected from people or a strong model.",
+  "Learns only from the pairs it sees; it never explores new answers as RLHF sampling does.",
+  "β needs tuning, as the β = 5 try shows.",
+]
+mistakes = [
+  "Reading a near-zero DPO loss as proof the model now prefers the right answers.",
+  "Forgetting the reference model: DPO measures every change against it.",
+]
+
+[[lesson.tries]]
+say = "A small β."
+set = { beta = "0.2" }
+see = "The loss falls slowly to 0.255, and \"fresh\" ends on top at 77%."
+
+[[lesson.tries]]
+say = "A large β."
+set = { beta = "5" }
+see = "The loss drops below 0.001 by step 5, yet \"sweet\" stays on top at 51% with \"fresh\" at 47%."
+
+[[lesson.real]]
+title = "The DPO loss in a few lines"
+lang = "Python"
+code = '''import torch.nn.functional as F
+def dpo_loss(pi_chosen, pi_rejected, ref_chosen, ref_rejected, beta=0.1):
+    # each argument: the summed log-probability of an answer under the model or the frozen reference
+    margin = (pi_chosen - ref_chosen) - (pi_rejected - ref_rejected)
+    return -F.logsigmoid(beta * margin).mean()'''
+
+[[lesson.quiz]]
+q = "What does DPO not need that RLHF does?"
+opts = ["Preference pairs", "A separate reward model and a reinforcement learning loop", "A reference model"]
+a = 1
+why = "DPO reads the pairs directly; RLHF first fits a reward model and then runs RL against it."
+
+[[lesson.quiz]]
+q = "Why does the DPO loss start at 0.693?"
+opts = ["It is a random starting value", "Before training the model equals the reference, so the margin is 0 and −log sigmoid(0) = log 2", "It is the learning rate"]
+a = 1
+why = "With no change from the reference, every margin is zero, and −log(0.5) ≈ 0.693."
+
+[[lesson]]
+id = "transfer-learning"
+title = "Transfer learning"
+level = "Intermediate"
+sim = "transfer"
+tags = ["transfer learning", "features", "few-shot", "classifier", "frozen model"]
+what = "Transfer learning reuses what a model learned on one job (predicting words) to do a different job with very little new data."
+analogy = "Someone who speaks Spanish picks up Italian far faster than someone starting from nothing."
+problem = "We want to sort sentences into topics (animals, food, colours, numbers), but we only have one labelled example per topic."
+why = """With so few examples, a classifier built from scratch only knows the exact words it saw. A new sentence with new words leaves it guessing.
+
+A pretrained model already groups words that behave alike, so its vectors carry that knowledge for free."""
+idea = """Freeze the teaching model. Turn each sentence into the average of its final vectors. Train only a tiny new layer on top.
+
+Compare against a classifier that only sees which words appear, trained on the same examples."""
+watch = [
+  "The labelled examples per topic.",
+  "The word-list classifier's score on 12 new sentences.",
+  "The transfer classifier's score on the same sentences.",
+]
+explore = "Change the number of examples per topic. When does reuse help most, and when does the plain word list catch up?"
+use = "Most real AI work: start from a pretrained model and adapt it (features, fine-tuning, LoRA, embeddings for search)."
+avoid = "Assuming transfer always wins. A tiny or mismatched pretrained model can do worse than a simple method with enough data."
+costs = [
+  "You inherit the pretrained model's gaps and biases.",
+  "Running a big model to get features costs more than a word count.",
+]
+mistakes = [
+  "Judging on the training examples instead of new sentences.",
+  "Ignoring a simple baseline: always compare against one.",
+]
+
+[[lesson.tries]]
+say = "Two examples per topic."
+set = { n = "2" }
+see = "The word list gets 9 of 12; transfer still wins with 10."
+
+[[lesson.tries]]
+say = "Four examples per topic."
+set = { n = "4" }
+see = "Now the word list gets 12 of 12 and beats transfer's 10: with enough examples, the tiny model's rough vectors stop being an advantage."
+
+[[lesson.real]]
+title = "A classifier on top of a pretrained encoder"
+lang = "Python"
+code = '''from sentence_transformers import SentenceTransformer
+from sklearn.linear_model import LogisticRegression
+enc = SentenceTransformer("all-MiniLM-L6-v2")            # frozen, pretrained
+X = enc.encode(train_texts, normalize_embeddings=True)
+clf = LogisticRegression(max_iter=1000).fit(X, train_labels)
+print(clf.predict(enc.encode(["the night is dark"], normalize_embeddings=True)))'''
+
+[[lesson.quiz]]
+q = "When does transfer learning help most?"
+opts = ["When there are very few labelled examples", "When there are millions of labelled examples", "Only for images"]
+a = 0
+why = "The pretrained knowledge fills the gap that a handful of examples cannot."
+
+[[lesson.quiz]]
+q = "In this lesson, which part is trained?"
+opts = ["The whole teaching model", "Only a tiny new layer on top of the frozen model", "Nothing; it is a lookup"]
+a = 1
+why = "The transformer is frozen; only the small classifier learns."
+
+[[lesson]]
+id = "lora"
+title = "LoRA: low-rank fine-tuning"
+level = "Advanced"
+sim = "lora"
+tags = ["LoRA", "PEFT", "adapters", "low rank", "fine-tuning"]
+what = "LoRA fine-tunes a model by freezing its weights and learning two thin matrices whose product is added to them."
+analogy = "Instead of reprinting a whole textbook, you clip in a thin booklet of corrections that you can take out again."
+problem = "Fine-tuning every weight of a big model needs huge memory, and storing a full copy per task is wasteful."
+why = """The change a new task needs is usually simple: a few directions in a huge space.
+
+A full weight matrix can describe any change, but a thin A·B (rank r) can describe the simple ones with far fewer numbers."""
+idea = """Keep W frozen. Add A (24 × r) times B (r × 60) to it. Start B at zero so nothing changes at first. Train only A and B.
+
+Here LoRA and full fine-tuning both teach the output layer \"the sky is green\", and we compare."""
+watch = [
+  "The shapes: a frozen 24 × 60 layer and two thin matrices.",
+  "The loss falling as LoRA trains.",
+  "The answer flipping from blue to green.",
+  "The count of trained numbers against full fine-tuning.",
+]
+explore = "Try rank 1 and rank 8. How many numbers does each train, and how fast does each learn?"
+use = "Fine-tuning large models on one GPU, and serving many small task adapters on one shared base model."
+avoid = "Expecting LoRA to match full fine-tuning on big changes (new languages, lots of new knowledge). Low rank limits how much it can change."
+costs = [
+  "Rank r is a trade-off: too small cannot learn the change, too big loses the savings.",
+  "Adds a little work per token unless the adapter is merged into the weights.",
+]
+mistakes = [
+  "Starting both A and B at random, so the model changes before any training.",
+  "Applying LoRA to the wrong layers and wondering why nothing is learned.",
+]
+
+[[lesson.tries]]
+say = "Rank 1."
+set = { r = "1" }
+see = "Only 84 numbers (5.6%) are trained. The answer is still blue at step 5, then green 88% at step 10."
+
+[[lesson.tries]]
+say = "Rank 8."
+set = { r = "8" }
+see = "672 numbers (45%) learn faster: green 85% already at step 5."
+
+[[lesson.real]]
+title = "LoRA with PEFT"
+lang = "Python"
+code = '''from peft import LoraConfig, get_peft_model
+config = LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05,
+                    target_modules=["q_proj", "v_proj"], task_type="CAUSAL_LM")
+model = get_peft_model(model, config)
+model.print_trainable_parameters()    # a small share of the total'''
+
+[[lesson.quiz]]
+q = "Why is B started at zero in LoRA?"
+opts = ["So A·B is zero and the model is unchanged before training", "To save memory", "Because zero is the best value"]
+a = 0
+why = "With B = 0 the added update is zero, so training starts exactly from the original model."
+
+[[lesson.quiz]]
+q = "What does the rank r control?"
+opts = ["The learning rate", "How many numbers the update has, and how complex a change it can make", "How many layers the model has"]
+a = 1
+why = "A and B together hold r × (rows + columns) numbers."
+
+[[lesson]]
+id = "quantization"
+title = "Quantization"
+level = "Intermediate"
+sim = "quant"
+tags = ["quantization", "int8", "int4", "model size", "inference"]
+what = "Quantization stores each weight in fewer bits (8, 4 or fewer instead of 32), so the model takes less memory and often runs faster."
+analogy = "Rounding prices to the nearest pound: the total is nearly right and much quicker to write down."
+problem = "A model's weights must fit in memory to run. Big models do not fit on ordinary GPUs at 32 bits per weight."
+why = """Most weights do not need full precision: small rounding errors mostly cancel out.
+
+But each bit removed halves the number of values a weight can take, and at some point the answers break."""
+idea = """For each row of a weight matrix keep one scale. Divide by it and round every weight to a whole number between −(2^(b−1)−1) and 2^(b−1)−1.
+
+Then run the same prompts through the rounded model and compare."""
+watch = [
+  "One row of weights before and after rounding.",
+  "The memory shrinking.",
+  "The same four prompts with rounded weights.",
+  "How often the top word stays the same over all the stories.",
+]
+explore = "Step down from 8 bits to 2. At which point do answers start to change?"
+use = "Serving models on smaller GPUs, laptops and phones; cutting serving cost."
+avoid = "Quantizing to very few bits without checking quality on your own tasks."
+costs = [
+  "Some quality loss, small at 8 bits, larger at 4, severe at 2.",
+  "Better schemes (per-group scales, outlier handling) add complexity.",
+  "Not all hardware runs every format faster.",
+]
+mistakes = [
+  "Judging a quantized model on one prompt instead of a whole evaluation set.",
+  "Quantizing one scale for a whole matrix, so a few large weights crush the precision of the rest.",
+]
+
+[[lesson.tries]]
+say = "8 bits."
+set = { bits = "8" }
+see = "29.3 KB becomes 7.8 KB and the top word stays the same 99% of the time."
+
+[[lesson.tries]]
+say = "3 bits."
+set = { bits = "3" }
+see = "Only 7 levels per weight: the top word now stays the same 84% of the time."
+
+[[lesson.tries]]
+say = "2 bits."
+set = { bits = "2" }
+see = "Each weight is −1, 0 or +1 times its scale: \"the sky is\" now says green, and the top word stays the same only 27% of the time."
+
+[[lesson.real]]
+title = "Per-row quantization, and loading a 4-bit model"
+lang = "Python"
+code = '''import numpy as np
+def quantize_rows(W, bits=4):
+    q = 2 ** (bits - 1) - 1
+    scale = np.abs(W).max(axis=1, keepdims=True) / q
+    return np.round(W / scale).astype(np.int8), scale     # W ≈ ints * scale
+
+from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen2.5-0.5B",
+    quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4"))'''
+
+[[lesson.quiz]]
+q = "Going from 32 bits to 4 bits per weight makes the weights about how much smaller?"
+opts = ["2 times", "8 times", "32 times"]
+a = 1
+why = "32 ÷ 4 = 8, plus a little for the scales."
+
+[[lesson.quiz]]
+q = "Why keep one scale per row rather than one for the whole matrix?"
+opts = ["It is required by GPUs", "Rows have different ranges, so a shared scale wastes precision on small rows", "It makes the file larger on purpose"]
+a = 1
+why = "A row of small weights would round to almost all zeros under a scale set by another row's large weights."
+
+[[lesson]]
+id = "distillation"
+title = "Distillation"
+level = "Intermediate"
+sim = "distill"
+tags = ["distillation", "teacher", "student", "soft targets", "small models"]
+what = "Distillation trains a small student model to copy a large teacher model's odds, not just the right answers."
+analogy = "An apprentice who watches how sure the master is about each option, not only which one the master picks."
+problem = "The teaching transformer is good but costs more to run than a tiny model. Can a much smaller model learn to behave like it?"
+why = """The text alone says only which word came next. The teacher's odds also say which other words were nearly right, and how sure it was.
+
+That extra information helps a small student learn more from the same text."""
+idea = """The student here only looks at the previous word (a bigram). Train it twice: once on the real next words, once on the teacher's full odds.
+
+Measure how often each student picks the same top word as the teacher."""
+watch = [
+  "Teacher and student side by side.",
+  "The teacher's odds after \"ate\".",
+  "How often each student agrees with the teacher.",
+]
+explore = "Switch between learning from the text and learning from the teacher's odds. Which student agrees with the teacher more?"
+use = "Making small, fast, cheap models (for phones or high-volume jobs) from large ones."
+avoid = "Expecting the student to match the teacher everywhere: it cannot use information its design does not see."
+costs = [
+  "The teacher must be run over all the training text to get its odds.",
+  "The student's size and design cap how close it can get.",
+]
+mistakes = [
+  "Comparing the student only on the training text.",
+  "Throwing away the real labels completely; most recipes mix soft and hard targets.",
+]
+
+[[lesson.tries]]
+say = "Learn from the text alone."
+set = { from = "hard" }
+see = "This student agrees with the teacher 73% of the time; the one trained on the teacher's odds agrees 76%."
+
+[[lesson.real]]
+title = "A distillation loss in PyTorch"
+lang = "Python"
+code = '''import torch.nn.functional as F
+T = 2.0   # temperature softens both distributions
+soft = F.kl_div(F.log_softmax(student_logits / T, -1),
+                F.softmax(teacher_logits / T, -1), reduction="batchmean") * T * T
+hard = F.cross_entropy(student_logits, labels)
+loss = 0.5 * soft + 0.5 * hard'''
+
+[[lesson.quiz]]
+q = "What extra information do soft targets carry?"
+opts = ["The teacher's whole spread of odds, including which wrong answers were nearly right", "Nothing more than the labels", "The teacher's weights"]
+a = 0
+why = "A one-hot label says only which word came next; the teacher's odds rank all of them."
+
+[[lesson.quiz]]
+q = "Why can this student never fully match the teacher?"
+opts = ["It trains for too few steps", "It only sees one previous word, while the teacher sees the whole sentence", "The teacher hides its odds"]
+a = 1
+why = "No training fixes missing context: the student cannot use words it does not see."
+
+[[lesson]]
+id = "model-evaluation"
+title = "Evaluating a model"
+level = "Intermediate"
+sim = "evaluate"
+tags = ["evaluation", "perplexity", "held-out data", "benchmark", "overfitting"]
+what = "Evaluation measures how good a model is, on text and questions it did not train on."
+analogy = "A fair exam uses new questions, not the exact ones from the homework."
+problem = "The teaching model's training loss looks good. Does it actually work on new sentences, or did it just memorise its stories?"
+why = """A model can score well on its training text by memorising it. That says little about new text.
+
+Only data held out from training shows how it will really behave."""
+idea = """Measure loss, perplexity (e^loss) and top-word accuracy on training sentences and on new held-out sentences, then compare.
+
+Also run a tiny multiple-choice benchmark: the model picks the option it gives the highest odds."""
+watch = [
+  "The held-out sentences, none of them in the training text.",
+  "Perplexity on new text compared with training text.",
+  "The benchmark questions and the option picked for each.",
+]
+explore = "Measure on the training sentences, then on the new ones. How big is the gap?"
+use = "Every stage: choosing checkpoints, comparing models, catching regressions after fine-tuning or quantization."
+avoid = "Trusting one number. Loss, benchmarks and real-use checks can disagree."
+costs = [
+  "Good test sets take effort to build and must be kept out of training data.",
+  "Public benchmarks leak into training data over time and stop being fair.",
+]
+mistakes = [
+  "Evaluating on the training data.",
+  "Comparing perplexity between models with different tokenizers.",
+  "Letting benchmark questions slip into the training set.",
+]
+
+[[lesson.tries]]
+say = "Measure on the training sentences."
+set = { set = "train" }
+see = "Training text: loss 0.781, perplexity 2.18 and 72% top-word accuracy, against perplexity 8.35 on new sentences."
+
+[[lesson.real]]
+title = "Perplexity of a sentence with a real model"
+lang = "Python"
+code = '''import math, torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+tok = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2").eval()
+ids = tok("the cat played in the river.", return_tensors="pt").input_ids
+with torch.no_grad():
+    loss = model(ids, labels=ids).loss
+print("perplexity", math.exp(loss.item()))'''
+
+[[lesson.quiz]]
+q = "What does a perplexity of about 8 mean?"
+opts = ["The model is right 8% of the time", "On average it is about as unsure as choosing among 8 words", "It made 8 mistakes"]
+a = 1
+why = "Perplexity is e^loss: the effective number of choices the model is torn between."
+
+[[lesson.quiz]]
+q = "Training perplexity is 2.18 and new-text perplexity is 8.35. What does that suggest?"
+opts = ["The model generalises perfectly", "It partly memorised its training text", "The test set is broken"]
+a = 1
+why = "A big gap between training and held-out scores is the classic sign of memorising."
+
+[[lesson]]
+id = "training-vs-inference"
+title = "Training versus inference"
+level = "Beginner"
+sim = "train-infer"
+tags = ["training", "inference", "compute", "memory", "FLOPs", "cost"]
+what = "Training changes the weights and is done once (and is expensive); inference uses the fixed weights to answer, and happens for every request."
+analogy = "Writing a cookbook takes years; cooking one recipe from it takes an evening, but happens every night."
+problem = "Why does training need racks of GPUs, while the same model can answer on a single one?"
+why = """Inference only runs the model forward. Training runs it forward, then backward to compute how every weight affected the loss, then updates every weight.
+
+It also has to remember much more while doing so."""
+idea = """Count the multiply-adds of one forward pass of the teaching model from its shapes. Training needs about three times that per example.
+
+Then compare the memory each needs: weights alone, against weights plus gradients plus optimizer state."""
+watch = [
+  "The forward pass split into its parts.",
+  "Training's backward pass adding about twice the forward cost.",
+  "Memory for inference against memory for training.",
+]
+explore = "Change the number of tokens. Which part of the forward pass grows fastest?"
+use = "Budgeting: sizing GPUs for training runs and for serving traffic."
+avoid = "Assuming the hardware that serves a model can also train it."
+costs = [
+  "Training: about 6 × weights × tokens operations, plus optimizer memory.",
+  "Inference: about 2 × weights per token, but paid on every request, forever.",
+]
+mistakes = [
+  "Forgetting optimizer state when sizing training memory.",
+  "Ignoring that inference cost grows with traffic while training is one-off.",
+]
+
+[[lesson.tries]]
+say = "Two tokens."
+set = { tokens = 2 }
+see = "A forward pass on 2 tokens takes 12,240 multiply-adds; training on them about 36,720."
+
+[[lesson.tries]]
+say = "The full window of ten tokens."
+set = { tokens = 10 }
+see = "10 tokens: 63,120 for a forward pass, about 189,360 to train on them."
+
+[[lesson.real]]
+title = "Inference mode against a training step"
+lang = "Python"
+code = '''import torch
+model.eval()
+with torch.no_grad():                    # inference: no gradients kept
+    logits = model(ids)
+
+model.train()
+loss = loss_fn(model(ids), targets)      # training: forward ...
+loss.backward()                          # ... backward ...
+optimizer.step(); optimizer.zero_grad()  # ... and update'''
+
+[[lesson.quiz]]
+q = "Roughly how much more compute does one training step on an example take than one forward pass?"
+opts = ["The same", "About 3 times", "About 100 times"]
+a = 1
+why = "Forward once, plus a backward pass costing about twice the forward."
+
+[[lesson.quiz]]
+q = "Why does training need more memory than inference?"
+opts = ["It keeps gradients, optimizer state and the forward pass's intermediate results", "It loads the data twice", "It uses a bigger vocabulary"]
+a = 0
+why = "Adam keeps two extra numbers per weight, plus one gradient per weight, plus activations for the backward pass."
