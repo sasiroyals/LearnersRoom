@@ -91,6 +91,11 @@ const path = require('path');
       'resharding': () => { set('to', 5); set('scheme', 'ring'); set('size', 10000); set('online', true); },
       'cqrs': () => { set('reads', 20000); set('mode', 'views'); set('mode', 'separate'); },
       'event-sourcing': () => { set('n', 1000000); set('snap', 100); set('snap', 0); },
+      'slos': () => { set('slo', 0.9999); set('out', 60); set('slo', 0.995); set('slo', 0.999); set('deps', 2); },
+      'disaster-recovery': () => { set('size', 10000); set('how', 'pilot'); set('how', 'active'); },
+      'network-security': () => { set('subnet', 'private'); set('waf', true); set('sg', 'least'); set('sql', 'params'); },
+      'authorization': () => { set('how', 'role'); set('how', 'policy'); set('scope', 'scoped'); },
+      'multi-tenancy': () => { set('n', 100000); set('how', 'db'); set('how', 'shared'); set('limits', true); set('how', 'hybrid'); },
       'connection-pooling': () => { set('rate', 8000); set('mode', 'pool'); set('rate', 2000); set('apps', 20); set('mode', 'bouncer'); set('rate', 4000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;

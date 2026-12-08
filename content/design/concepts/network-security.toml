@@ -1,0 +1,237 @@
+id = "network-security"
+title = "Network security, firewalls and WAF"
+stage = "reliable"
+focus = "Private subnets, security groups, a WAF at the edge, and defence in depth"
+lab = "netsec"
+icon = "gateway"
+summary = "Every server with a public address is scanned within minutes of going online. Network security decides **what can reach what**: public traffic only reaches the load balancer, servers and databases live in **private subnets** with no route from the internet, **security groups** (stateful firewalls) allow each tier to reach only the next on its port, and a **WAF** at the edge filters floods and common attacks. No single layer is enough, so they are stacked: **defence in depth**, with secure code as the last layer."
+analogy = "An office building. The public can enter the lobby (the load balancer) and talk to reception. Staff badges open only the floors you work on (security groups). The server room has no outside door at all (private subnet). A guard at the entrance turns away anyone pushing a trolley of junk mail (the WAF). And staff are still trained not to hand files to strangers (secure code)."
+edge = [["users", "edge"], ["attacker", "edge"], ["edge", "lb"], ["lb", "web"], ["web", "db"], ["web", "paydb"], ["admin", "bastion"], ["bastion", "web"], ["attacker", "db"], ["attacker", "web"]]
+
+[[node]]
+id = "users"
+label = "Customers"
+kind = "client"
+tools = "Browsers, mobile apps"
+x = 80
+y = 120
+note = "Legitimate traffic, arriving over HTTPS."
+
+[[node]]
+id = "attacker"
+label = "Attacker"
+kind = "client"
+tools = "Port scanners, botnets, injection toolkits"
+x = 80
+y = 400
+note = "Scans every public address for open ports, floods endpoints and tries injection."
+
+[[node]]
+id = "edge"
+label = "CDN + WAF"
+kind = "cdn"
+tools = "AWS WAF + CloudFront, Cloudflare, Akamai, Fastly"
+x = 270
+y = 260
+note = "Absorbs floods across many locations, rate-limits, and blocks common attack patterns before they reach you."
+
+[[node]]
+id = "lb"
+label = "Load balancer (public subnet)"
+kind = "lb"
+tools = "AWS ALB, NGINX, Envoy"
+x = 450
+y = 260
+note = "The only thing with a public address. Its security group accepts 443 from anywhere (or only from the CDN)."
+
+[[node]]
+id = "web"
+label = "App servers (private subnet)"
+kind = "service"
+tools = "EC2, ECS, Kubernetes pods"
+x = 640
+y = 260
+note = "No public IP. Accept traffic only from the load balancer's security group, on the app port."
+
+[[node]]
+id = "db"
+label = "Orders DB (private subnet)"
+kind = "db"
+tools = "PostgreSQL, MySQL"
+x = 860
+y = 140
+note = "Accepts connections only from the app servers' security group, on 5432."
+
+[[node]]
+id = "paydb"
+label = "Payments DB (isolated)"
+kind = "db"
+tools = "PostgreSQL in its own subnet or account"
+x = 860
+y = 400
+note = "Reachable only from the payments service, not from every app server."
+
+[[node]]
+id = "admin"
+label = "Engineer"
+kind = "client"
+tools = "Laptop with SSO and MFA"
+x = 450
+y = 460
+optional = true
+note = "Needs occasional access to servers for debugging."
+
+[[node]]
+id = "bastion"
+label = "Session manager / bastion"
+kind = "gateway"
+tools = "AWS Systems Manager Session Manager, Teleport, a hardened bastion host"
+x = 640
+y = 460
+optional = true
+note = "The one audited way in for humans, with SSO and MFA. No SSH port open to the internet."
+
+[[sim]]
+id = "scan"
+title = "A database with a public address"
+intro = "To \"make debugging easier\", the orders database was given a public IP and a security group open to 0.0.0.0/0 on 5432."
+outro = "Automated scanners found the open port within hours and started guessing passwords; leaked or weak credentials would have meant a breach. The fix was structural, not a stronger password: move the database into a private subnet (no route from the internet at all) and allow 5432 only from the app servers' security group. Engineers reach it through an audited session manager instead."
+data = {db = "public IP, 5432 open"}
+stats = {"Login attempts per hour" = "0"}
+step = [
+  {from = "attacker", to = "db", msg = "scan :5432", talk = "Anyone listening on 5432?", say = "Bots scan every public IPv4 address for common database ports, continuously."},
+  {from = "attacker", to = "db", msg = "postgres / admin123", talk = "Let's guess passwords.", say = "They found it and start guessing credentials.", stats = {"Login attempts per hour" = "3,000"}, ask = {q = "What is the strongest fix?", options = ["A longer password", "Remove the public route: private subnet, and allow 5432 only from the app servers' security group", "Change the port to 5433"], answer = 1, why = "If the internet can't reach the port, there's nothing to guess. Obscure ports are found by scanners anyway."}},
+  {from = "web", to = "db", msg = "SG: allow app-sg → 5432", talk = "Only app servers may connect.", say = "The database moves to a private subnet, and its security group allows only the app servers' group on 5432.", data = {db = "private, app-sg only"}, stats = {"Login attempts per hour" = "0"}},
+  {from = "admin", to = "bastion", msg = "SSO + MFA session", talk = "I need to look at a query.", say = "Engineers connect through a session manager with SSO and MFA, every session logged."},
+  {from = "bastion", to = "web", msg = "audited session", talk = "Session recorded.", say = "From there, through the app tier, as any app server would."},
+]
+
+[[sim]]
+id = "waf"
+title = "The edge: floods and injection attempts"
+intro = "A botnet sends 200,000 requests a second at the login endpoint, mixed with SQL injection attempts in the username field."
+outro = "The CDN spread the flood across hundreds of edge locations and its rate rules dropped most of it before it reached the load balancer. The WAF's managed rules blocked the textbook injection strings. But WAF rules match patterns, and attackers rephrase: the injection that got through failed only because the code used parameterised queries. The WAF buys time and absorbs noise; the code is the real fix."
+data = {edge = "rate rules on"}
+stats = {"Reaching the app" = "-"}
+step = [
+  {from = "attacker", to = "edge", msg = "200,000 req/s /login", talk = "Flood!", say = "A layer 7 flood hits the login endpoint."},
+  {from = "edge", to = "edge", msg = "rate limit by IP: 100/min", talk = "You, and you, and you: blocked.", say = "Rate rules at the edge drop clients far above normal rates.", stats = {"Reaching the app" = "about 2,000/s"}},
+  {from = "attacker", to = "edge", msg = "user=' OR 1=1 --", talk = "Classic injection.", say = "An injection attempt in the username.", ask = {q = "The WAF blocks this one. Is the application now safe from SQL injection?", options = ["Yes", "No: rule-based filters can be evaded; the code must use parameterised queries"], answer = 1, why = "A WAF is a filter in front of the bug, not a fix for it."}},
+  {from = "attacker", to = "edge", msg = "user=%27%09oR%091=1--", talk = "Same attack, disguised.", say = "A disguised variant slips past the rules."},
+  {from = "edge", to = "lb", msg = "forwarded", talk = "Looks fine to me.", say = "It's forwarded."},
+  {from = "lb", to = "web", msg = "login attempt", talk = "Check this user.", say = "The app receives it…"},
+  {from = "web", to = "db", msg = "WHERE user = $1", talk = "Look for a user literally named that.", say = "…but builds the query with a parameter, so the input is treated as data, never as SQL. No user found; attack fails."},
+]
+
+[[sim]]
+id = "lateral"
+title = "One server is hacked: limit what it can reach"
+intro = "A vulnerable image library lets an attacker run code on one app server. What can they reach from there?"
+outro = "With one flat network where every server could reach every database, the attacker would have gone straight for payments. Because security groups allowed each tier only what it needs, the app server could reach the orders database and nothing else, and payments lived in an isolated network reachable only by the payments service. Least privilege between tiers limits the blast radius of the breach you didn't prevent."
+data = {web = "compromised"}
+stats = {"Systems reachable" = "-"}
+step = [
+  {from = "attacker", to = "web", msg = "exploit image upload", talk = "I'm in.", say = "An unpatched library lets the attacker run code on one app server.", down = ["web"]},
+  {from = "web", to = "paydb", msg = "connect :5432", talk = "Let's try the payments database.", say = "They try to reach the payments database.", ask = {q = "With least-privilege security groups, what happens?", options = ["It connects: they're inside the network now", "The connection is refused: only the payments service's group may connect"], answer = 1, why = "Inside is not trusted by default. Each resource accepts only the specific callers that need it."}},
+  {from = "paydb", to = "web", msg = "refused", talk = "You're not on my list.", say = "Refused, and the attempt is logged and alerted on.", stats = {"Systems reachable" = "orders DB only"}},
+  {from = "web", to = "db", msg = "(rotate keys, rebuild host)", talk = "Contain and clean.", say = "The team isolates the host, rotates its credentials and rebuilds it from a clean image.", ask = {q = "Why rebuild the server from a clean image instead of removing the attacker's files?", options = ["It is faster", "You can't be sure you found everything they changed", "Images are cheaper"], answer = 1, why = "A compromised host can hide changes. Replace it, and rotate every credential it held."}},
+]
+
+[play]
+intro = "Customer traffic flows through the edge and the load balancer to the app servers and the database. Push the load and see what fills first."
+rps = 2000
+flow = [
+  {name = "Customers", share = 1.0, path = ["users", "edge", "lb", "web", "db"]},
+]
+goal = [
+  {text = "Push traffic until the **app servers** go past 100%.", overload = "web", hold = 2, win = "Without rate rules at the edge, a flood fills this just as fast."},
+  {text = "Handle **6,000** requests a second with p95 under **200 ms** and under **1%** errors.", rps = 6000, p95 = 200, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Decide **what can reach what**. Only the edge and the load balancer face the internet. App servers and databases sit in **private subnets**, which have no route from the internet; they reach out (for updates or APIs) through a NAT gateway.",
+  "**Security groups** are stateful firewalls on each resource. Allow by role, not by address: the database accepts 5432 only from the app servers' group; the app servers accept traffic only from the load balancer. Humans come in through an audited **session manager** or bastion with SSO and MFA, never SSH open to the world.",
+  "A **WAF** and CDN at the edge absorb floods and filter common attacks, but filters can be evaded, so the code must still be safe (parameterised queries, validated input). Assume one layer will fail and make sure another catches it: **defence in depth**, with least privilege limiting how far a breach can spread.",
+]
+flow_title = "Layers of defence"
+flow = [
+  {t = "Edge", d = "CDN, WAF, rate rules"},
+  {t = "Network", d = "private subnets, no public IPs"},
+  {t = "Firewalls", d = "security groups by role"},
+  {t = "Code", d = "parameterised queries, validation"},
+]
+key = [
+  {term = "Private subnet", means = "A network segment with no route from the internet."},
+  {term = "Security group", means = "A stateful firewall attached to a resource, allowing specific ports from specific sources."},
+  {term = "WAF", means = "Web application firewall: filters HTTP requests by rules (rates, known attack patterns)."},
+  {term = "Bastion / session manager", means = "The single, audited entry point for humans into private networks."},
+  {term = "Least privilege", means = "Give each component only the access it needs, nothing more."},
+  {term = "Blast radius", means = "How much an attacker or a failure can reach from one compromised point."},
+]
+numbers = [
+  "A new public IP address is typically **scanned within minutes to hours**.",
+  "A database needs exactly **one** inbound rule: its port, from the app tier.",
+  "Large layer 7 floods reach **millions** of requests a second; only a distributed edge absorbs them.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Nothing private gets a public address", text = ["Scanners find open ports fast.", "Private subnets and role-based security groups remove the route entirely."], sim = "scan"},
+  {title = "The edge filters, the code defends", text = ["A WAF and rate rules absorb floods and common attacks.", "Rules can be evaded; parameterised queries can't."], sim = "waf"},
+  {title = "Limit the blast radius", text = ["Assume a server will be compromised.", "Least privilege between tiers stops one breach becoming all of them."], sim = "lateral"},
+]
+choose = [
+  {q = "Engineers need to run queries on the production database occasionally. How?", option = [
+    {name = "Give the database a public IP, restricted by a strong password", grade = "Weak", text = "Exposed to every scanner on the internet.", sim = "scan"},
+    {name = "Private subnet; engineers connect through a session manager with SSO and MFA", grade = "Strong", text = "No public route, and every session is audited.", sim = "scan"},
+  ]},
+  {q = "A security review finds SQL injection in the search endpoint. Quickest safe plan?", option = [
+    {name = "Turn on the WAF and close the ticket", grade = "Weak", text = "Filters can be evaded; the bug is still there.", sim = "waf"},
+    {name = "Add a WAF rule now as a stopgap, and fix the code with parameterised queries", grade = "Strong", text = "Immediate cover plus the real fix.", sim = "waf"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Firewall rules", pick = "by security group (role)", over = "by IP address ranges", why = "Rules keep working as servers are replaced and scaled."},
+  {choice = "WAF", pick = "a layer in front of secure code", over = "a replacement for it", why = "Patterns can be evaded; code-level fixes can't."},
+]
+related = ["payments", "rate-limiter", "url-shortener"]
+
+[learn.interview]
+when = [
+  "When asked how the system is protected, or in any design that holds personal or payment data.",
+  "When drawing the network: which parts are public.",
+]
+say = [
+  {weak = "It's secure, we use HTTPS.", strong = "Only CloudFront and the ALB are public. App servers and databases are in private subnets; security groups allow ALB→app on 8080 and app→DB on 5432 only; payments is in its own VPC. WAF rate rules at the edge, parameterised queries in code, and engineers use Session Manager with SSO."},
+  {weak = "We have a firewall.", strong = "Least-privilege security groups per tier, so a compromised app server can reach the orders DB but not payments."},
+]
+traps = [
+  "Databases with public IPs.",
+  "SSH open to 0.0.0.0/0.",
+  "Relying on a WAF to fix injection.",
+]
+
+[[learn.check]]
+q = "What does a private subnet guarantee?"
+options = ["Encryption", "No route from the internet to its resources", "Faster networking"]
+answer = 1
+why = "Things in it can't be reached from outside directly."
+
+[[learn.check]]
+q = "The best rule for the database's security group?"
+options = ["Allow 5432 from 0.0.0.0/0", "Allow 5432 from the app servers' security group", "Allow all ports from the VPC"]
+answer = 1
+why = "Only the tier that needs it, on the one port."
+
+[[learn.check]]
+q = "Why isn't a WAF enough to stop SQL injection?"
+options = ["It's too slow", "Its pattern rules can be evaded; only parameterised queries remove the bug", "It only works on GET"]
+answer = 1
+why = "Filters are a layer, not the fix."
+
+[[learn.check]]
+q = "What does least privilege between tiers limit?"
+options = ["Cost", "The blast radius of a compromise", "Latency"]
+answer = 1
+why = "A breached server can reach only what it needs."

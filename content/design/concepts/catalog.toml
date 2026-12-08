@@ -434,6 +434,14 @@ focus = "Storing every change as an event, and rebuilding state from history"
 needs = ["cqrs", "stream-processing"]
 deeper = ["sql/optimistic-locking"]
 
+[[concept]]
+id = "multi-tenancy"
+title = "Multi-tenant architecture"
+stage = "apparch"
+focus = "Serving many customer companies from one system: pooled, siloed or both"
+needs = ["sharding", "rate-limiting", "microservices"]
+deeper = ["sql/schemas"]
+
 # ---------- Reliability and security ----------
 [[concept]]
 id = "idempotency"
@@ -450,6 +458,14 @@ focus = "Timeouts, fallbacks and failing gracefully"
 needs = ["load-balancing", "latency"]
 
 [[concept]]
+id = "disaster-recovery"
+title = "Disaster recovery: backups, RPO and RTO"
+stage = "reliable"
+focus = "How much data you can lose, how long you can be down, and proving it"
+needs = ["replication", "fault-tolerance"]
+deeper = ["sql/backup-recovery", "sql/failover"]
+
+[[concept]]
 id = "observability"
 title = "Monitoring and alerts"
 stage = "reliable"
@@ -457,8 +473,29 @@ focus = "Metrics, traces, logs and alerts that page for the right reasons"
 needs = ["fault-tolerance"]
 
 [[concept]]
+id = "slos"
+title = "SLIs, SLOs and error budgets"
+stage = "reliable"
+focus = "Deciding how reliable is reliable enough, and spending the rest"
+needs = ["observability", "latency"]
+
+[[concept]]
 id = "auth-sessions"
 title = "Authentication and sessions"
 stage = "reliable"
 focus = "Passwords, session cookies, JWTs and signing in with Google"
 needs = ["http-apis", "load-balancing"]
+
+[[concept]]
+id = "authorization"
+title = "Authorization, roles and service identities"
+stage = "reliable"
+focus = "Who may do what to which record: roles, ownership, policies and least-privilege services"
+needs = ["auth-sessions"]
+
+[[concept]]
+id = "network-security"
+title = "Network security, firewalls and WAF"
+stage = "reliable"
+focus = "Private subnets, security groups, a WAF at the edge, and defence in depth"
+needs = ["networking", "proxies", "rate-limiting"]

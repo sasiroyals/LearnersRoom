@@ -1,0 +1,216 @@
+id = "slos"
+title = "SLIs, SLOs and error budgets"
+stage = "reliable"
+focus = "Deciding how reliable is reliable enough, and spending the rest"
+lab = "budget"
+icon = "service"
+summary = "\"As reliable as possible\" is not a target: every extra nine costs more and slows change. Teams instead pick an **SLI** (what to measure, such as the share of checkout requests that succeed in under 500 ms), set an **SLO** (the target, such as 99.9% over 30 days) and treat the gap to 100% as an **error budget**: room for releases, experiments and maintenance. When the budget runs out, the team slows down and fixes reliability. An **SLA** is the contract with customers, set looser than the SLO."
+analogy = "A train company promising 99% of trains arrive within five minutes. That figure is honest about late trains, and it tells the engineers how much lateness they can spend on track works this month. Promise 100% and no maintenance can ever be scheduled."
+edge = [["users", "lb"], ["lb", "api"], ["api", "db"], ["api", "pay"], ["lb", "mon"], ["mon", "team"], ["team", "api"]]
+
+[[node]]
+id = "users"
+label = "Customers"
+kind = "client"
+tools = "Browsers, mobile apps"
+x = 90
+y = 260
+note = "What they experience is what an SLI should measure: did my request work, and was it fast enough?"
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+tools = "AWS ALB, NGINX, Envoy"
+x = 290
+y = 260
+note = "Sees every request and its status and latency: a good place to measure the SLI from, close to the user."
+
+[[node]]
+id = "api"
+label = "Checkout API"
+kind = "service"
+tools = "Any API server"
+x = 500
+y = 160
+note = "The service the SLO is about."
+
+[[node]]
+id = "db"
+label = "Database"
+kind = "db"
+tools = "PostgreSQL, MySQL"
+x = 720
+y = 90
+note = "A dependency. If it is 99.95% available, the checkout API can't be more than that."
+
+[[node]]
+id = "pay"
+label = "Payment provider"
+kind = "ext"
+tools = "Stripe, Adyen, a bank gateway"
+x = 720
+y = 260
+note = "Another dependency in the same path. Availabilities in a row multiply."
+
+[[node]]
+id = "mon"
+label = "Monitoring"
+kind = "service"
+tools = "Prometheus, Grafana, Datadog, CloudWatch, Google Cloud Monitoring"
+x = 500
+y = 420
+note = "Counts good and total requests, computes the SLI over the window, and alerts when the budget burns too fast."
+
+[[node]]
+id = "team"
+label = "On-call team"
+kind = "client"
+tools = "PagerDuty, Opsgenie"
+x = 820
+y = 420
+note = "Gets paged when the error budget is burning fast enough to matter, not for every blip."
+
+[[sim]]
+id = "measure"
+title = "What to measure: an SLI users would recognise"
+intro = "Checkout handles 10 million requests a month. The team wants a number that says how reliable it is, as a customer experiences it."
+outro = "CPU and server uptime said everything was fine while customers were failing. A good SLI counts what users feel, good requests divided by all requests, measured close to them: here, checkout requests answered successfully in under 500 ms, at the load balancer. The SLO is a target for that ratio over a window, such as 99.9% over 30 days."
+data = {mon = "CPU 40%, all servers up"}
+stats = {"SLI (good ÷ total)" = "-"}
+step = [
+  {from = "users", to = "lb", msg = "POST /checkout", talk = "Buy!", say = "A customer checks out."},
+  {from = "lb", to = "api", msg = "forward", talk = "Here you go.", say = "The load balancer forwards it."},
+  {from = "api", to = "pay", msg = "charge card", talk = "Charge, please.", say = "The API calls the payment provider…"},
+  {from = "pay", to = "api", msg = "timeout after 3 s", talk = "…", say = "…which is having a bad day and times out.", ms = 3000, took = "waiting for the provider"},
+  {from = "api", to = "lb", msg = "502", talk = "Sorry, failed.", say = "The customer gets an error. Yet every server is up and CPU is at 40%.", ask = {q = "Which number would have shown the problem?", options = ["Server uptime", "CPU usage", "The share of checkout requests that succeed quickly"], answer = 2, why = "Measure what the user experiences. Machine health can look perfect while requests fail."}},
+  {from = "lb", to = "mon", msg = "count good / total", talk = "This one: bad.", say = "The SLI: count requests that returned success within 500 ms, divide by all requests. Measured at the load balancer, it sees what users see.", data = {mon = "SLI: 99.82% this month"}, stats = {"SLI (good ÷ total)" = "99.82%"}},
+]
+
+[[sim]]
+id = "budget"
+title = "The error budget: room to change things"
+intro = "The SLO is 99.9% of checkout requests good, over 30 days. That leaves 0.1%: about 10,000 bad requests out of 10 million, or about 43 minutes of full outage."
+outro = "The budget turned an argument (\"ship faster\" against \"be careful\") into arithmetic. While budget remained, the team shipped. A bad release spent most of it, so for the rest of the month risky launches waited and reliability work came first. The SLO had to be achievable too: with dependencies at 99.95% each, a 99.99% promise would have been broken from the start."
+data = {mon = "budget: 43 min"}
+stats = {"Budget left" = "100%"}
+step = [
+  {from = "mon", to = "team", msg = "budget: 43 min / month", talk = "You can afford 43 minutes of outage.", say = "(1 − 0.999) × 43,200 minutes in 30 days = **43.2 minutes**."},
+  {from = "team", to = "api", msg = "release v2.3", talk = "Ship the new checkout!", say = "The team ships a release."},
+  {from = "api", to = "lb", msg = "errors for 30 min", talk = "Oops, a bad migration.", say = "It breaks checkout for 30 minutes before it is rolled back.", data = {mon = "budget: 13 min left"}, stats = {"Budget left" = "30%"}, ask = {q = "70% of the budget is gone with two weeks to go. What does an error budget policy say to do?", options = ["Nothing, it's fine until 100%", "Slow down: pause risky releases and spend time on reliability until the budget recovers", "Raise the SLO"], answer = 1, why = "The budget is how much risk you may take. Nearly spent means take less."}},
+  {from = "team", to = "api", msg = "freeze risky launches", talk = "Reliability work first.", say = "The team pauses risky launches, adds a canary step to deploys and a test for the migration."},
+  {from = "api", to = "db", msg = "depends on: 99.95%", talk = "My database is 99.95%.", say = "When setting the SLO they also checked the path: database 99.95% × payment provider 99.95% ≈ **99.90%**. A 99.99% SLO would have been impossible.", ask = {q = "Three services in a row, each 99.95%. Best possible availability?", options = ["99.95%", "About 99.85%", "99.99%"], answer = 1, why = "0.9995³ ≈ 0.9985. Availabilities in series multiply, so each dependency lowers the ceiling."}},
+]
+
+[[sim]]
+id = "sla"
+title = "SLA, SLO and the gap between them"
+intro = "Enterprise customers sign a contract: if monthly availability falls below 99.5%, they get service credits. Internally, the team's SLO is 99.9%."
+outro = "Two promises, deliberately different. The SLO is the team's own, stricter target: missing it triggers internal action long before customers are owed anything. The SLA is the contract, set looser so that a bad month costs a review rather than refunds. A team whose SLO equals its SLA has no warning before the money starts flowing out."
+data = {mon = "this month: 100%"}
+stats = {"SLO (99.9%)" = "met", "SLA (99.5%)" = "met"}
+step = [
+  {from = "api", to = "db", msg = "database failover", talk = "Primary lost, failing over.", say = "Mid-month, a database failure and a slow failover cause 2 hours of errors.", ms = 7200000, took = "2 hours of errors"},
+  {from = "lb", to = "mon", msg = "120 bad minutes", talk = "Availability this month: 99.72%.", say = "(43,200 − 120) ÷ 43,200 ≈ **99.72%** for the month.", data = {mon = "this month: 99.72%"}, stats = {"SLO (99.9%)" = "missed"}, ask = {q = "Are customers owed service credits under the 99.5% SLA?", options = ["Yes", "No: 99.72% is above the SLA, though below the internal SLO"], answer = 1, why = "The SLA is looser on purpose. The SLO miss is the team's warning, not a bill."}},
+  {from = "mon", to = "team", msg = "SLO missed: review", talk = "We missed our own target.", say = "The SLO miss triggers the error budget policy: a review of the failover, and reliability work before new features."},
+  {from = "team", to = "api", msg = "faster failover", talk = "Automate the failover.", say = "They automate the failover so the next one takes minutes. The SLA was never breached.", stats = {"SLA (99.5%)" = "met"}},
+]
+
+[play]
+intro = "Requests pass the load balancer to the checkout API and its database. Push the traffic and see which part limits the success rate."
+rps = 1500
+flow = [
+  {name = "Checkout", share = 1.0, path = ["users", "lb", "api", "db"]},
+]
+goal = [
+  {text = "Push traffic until the **database** goes past 100%.", overload = "db", hold = 2, win = "Overload spends error budget as fast as an outage does."},
+  {text = "Handle **5,000** requests a second with p95 under **200 ms** and under **0.1%** errors: a 99.9% SLO.", rps = 5000, p95 = 200, err = 0.1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "An **SLI** (service level indicator) measures reliability as users feel it: good events ÷ all events, such as checkout requests answered successfully within 500 ms. An **SLO** (objective) is the target for it over a window: 99.9% over 30 days. An **SLA** (agreement) is a contract with consequences such as refunds, set looser than the SLO so you notice trouble before you owe money.",
+  "100% is the wrong target: users can't tell 99.99% from 100% through their own Wi-Fi, and every nine costs far more. The gap between the SLO and 100% is the **error budget**, 43 minutes a month at 99.9%. Spend it on releases and experiments; when it's gone, slow down and fix reliability.",
+  "Your SLO can't beat your dependencies: services in a row multiply, so three at 99.95% give about 99.85%. Alert on **burn rate**, how fast the budget is being spent, so people are paged for problems that threaten the SLO and not for blips: the Observability concept shows how.",
+]
+flow_title = "From measurement to decisions"
+flow = [
+  {t = "SLI", d = "good ÷ total, as users feel it"},
+  {t = "SLO", d = "a target over a window"},
+  {t = "Error budget", d = "1 − SLO: room for change"},
+  {t = "Policy", d = "budget gone: slow down, fix"},
+]
+key = [
+  {term = "SLI", means = "A measured ratio of good events to all events, such as successful fast requests."},
+  {term = "SLO", means = "The target for an SLI over a time window, such as 99.9% over 30 days."},
+  {term = "SLA", means = "A contract with customers, with penalties; looser than the internal SLO."},
+  {term = "Error budget", means = "The allowed unreliability, 1 − SLO, spent on change and accidents."},
+  {term = "Burn rate", means = "How fast the budget is being used; 1 means exactly on budget for the window."},
+  {term = "Nines", means = "Shorthand for availability: three nines is 99.9%, about 43 minutes a month of downtime."},
+]
+numbers = [
+  "Per 30 days: **99%** allows 7.2 hours, **99.9%** 43 minutes, **99.95%** 22 minutes, **99.99%** 4.3 minutes.",
+  "Three dependencies at 99.95% in a row: about **99.85%** at best.",
+  "120 minutes of outage in 30 days is about **99.72%**: below a 99.9% SLO, above a 99.5% SLA.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Measure what users feel", text = ["Machine health can look perfect while requests fail.", "Count good requests over total, close to the user."], sim = "measure"},
+  {title = "Spend the error budget", text = ["The gap to 100% is room for change. When it's nearly gone, slow down.", "Check that dependencies allow the SLO at all."], sim = "budget"},
+  {title = "SLA versus SLO", text = ["The contract (SLA) is looser than the team's own target (SLO).", "Missing the SLO triggers action before customers are owed anything."], sim = "sla"},
+]
+choose = [
+  {q = "What should the checkout SLI be?", option = [
+    {name = "Average CPU across servers", grade = "Weak", text = "Says nothing about whether customers succeed.", sim = "measure"},
+    {name = "Share of checkout requests that succeed within 500 ms, at the load balancer", grade = "Strong", text = "What customers feel, measured close to them.", sim = "measure"},
+  ]},
+  {q = "The product manager asks for a 99.999% SLO. Checkout depends on a database and a payment provider at 99.95% each. What do you say?", option = [
+    {name = "Agree: higher is better", grade = "Weak", text = "Impossible with these dependencies, and it would freeze all releases.", sim = "budget"},
+    {name = "Propose 99.9%, explain the dependency ceiling and what the budget buys", grade = "Strong", text = "An honest target that leaves room to ship.", sim = "budget"},
+  ]},
+]
+tradeoffs = [
+  {choice = "SLO level", pick = "what users need and dependencies allow", over = "as many nines as possible", why = "Each nine costs far more and leaves less room for change."},
+  {choice = "Alerting", pick = "burn-rate alerts on the SLO", over = "alerts on every error or resource metric", why = "Pages that matter, fewer false alarms."},
+]
+related = ["payments", "api-metering", "metrics"]
+
+[learn.interview]
+when = [
+  "When asked about availability targets, or \"how reliable does this need to be?\"",
+  "In non-functional requirements at the start of any design.",
+]
+say = [
+  {weak = "It should be highly available, like 100%.", strong = "Checkout SLO: 99.9% of requests succeed within 500 ms over 30 days, measured at the load balancer. That's a 43-minute monthly error budget, and with two 99.95% dependencies in the path it's about the highest we can honestly promise."},
+  {weak = "Our SLA and SLO are both 99.9%.", strong = "The SLA in contracts is 99.5% with service credits; our internal SLO is 99.9%, so we act on a missed SLO long before customers are owed anything."},
+]
+traps = [
+  "Promising 100% or five nines without checking dependencies.",
+  "Measuring server uptime instead of user requests.",
+  "Making the SLA equal to the SLO.",
+]
+
+[[learn.check]]
+q = "About how much outage does a 99.9% SLO allow per 30 days?"
+options = ["4 minutes", "43 minutes", "7 hours"]
+answer = 1
+why = "0.1% of 43,200 minutes."
+
+[[learn.check]]
+q = "Which is the best SLI for a checkout API?"
+options = ["CPU usage", "Share of checkout requests succeeding within 500 ms", "Number of servers up"]
+answer = 1
+why = "It measures what users experience."
+
+[[learn.check]]
+q = "What should a team do when the error budget is nearly spent?"
+options = ["Ship faster", "Slow risky releases and prioritise reliability", "Lower the SLI"]
+answer = 1
+why = "The budget is the amount of risk you may take."
+
+[[learn.check]]
+q = "Two dependencies in a row are 99.95% each. The best availability you can promise is about…"
+options = ["99.95%", "99.9%", "99.99%"]
+answer = 1
+why = "0.9995² ≈ 0.999."
