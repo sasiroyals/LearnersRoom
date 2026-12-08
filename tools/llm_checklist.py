@@ -14,6 +14,7 @@ ORACLE = {
     "model": "logits equal the Python trainer's forward pass on the same weights (test_browser_forward_pass_matches_the_python_trainer); trainer gradients checked by finite differences (tools/llm/train_tiny.py --check)",
     "bpe": "merges and encodings equal an independent Python BPE (test_browser_bpe_matches_an_independent_python_bpe)",
     "text": "plain UTF-8 and counting (no external oracle needed)",
+    "serve": "stated cost model (operations and bytes from the model shape over stated accelerator numbers), labelled on the stage; no measurement claimed",
 }
 
 

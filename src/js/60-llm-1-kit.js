@@ -8,6 +8,7 @@ const LM_SIMS = {};
 const LM_ENGINES = {
   model:{name:'Teaching model', real:'Real maths on Learners Room\'s own tiny transformer: one layer, two attention heads, 7,764 weights, trained on 111 short sentences we wrote (content/llm/corpus.txt). It reads whole words and knows only those 60. Production models work the same way with billions of weights; their internal numbers are not shown here.'},
   bpe:{name:'BPE tokenizer', real:'A real byte-level BPE tokenizer (the algorithm GPT-2 introduced), trained in your browser on a short text we wrote about a bakery. Production tokenizers are trained the same way on far more text, so their pieces and ids differ.'},
+  serve:{name:'Serving model', real:'A worked cost model, not a measurement: it counts the operations and bytes a request needs from the model\'s shape, then divides by stated round numbers for one accelerator (300 trillion operations a second, 2 TB/s of memory bandwidth, 80 GB of memory, 16-bit weights). Real servers reach a fraction of these peaks; the shapes of the curves, not the exact times, are the lesson.'},
   text:{name:'Text maths', real:'Plain counting and UTF-8 encoding of the text you type. Nothing is estimated.'},
 };
 const lmF = (x, d)=>{ const t = Math.abs(x).toFixed(d==null ? 2 : d); return (x < 0 && +t ? '−' : '') + t; };

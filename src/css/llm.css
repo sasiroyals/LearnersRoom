@@ -121,3 +121,13 @@
 .lm-big{font:600 22px var(--f-mono);color:var(--ink)}
 .lm-sent{font:13px var(--f-mono);color:var(--ink-2);display:grid;gap:3px}
 .lm-sent .hit{color:var(--ink);background:var(--hl);border-radius:4px;padding:0 4px}
+/* track 4: timelines (time or memory laid end to end) and cached key/value cells */
+.lm-tl{display:flex;width:100%;min-height:54px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.lm-tlp{display:grid;align-content:center;gap:2px;padding:6px 8px;min-width:0;overflow:hidden;white-space:nowrap;border-right:1px solid var(--line);transition:width .5s ease}
+.lm-tlp:last-child{border-right:0}
+.lm-tlp b{font-size:12px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.lm-tlp small{font:500 11.5px var(--f-mono);color:var(--ink-2);overflow:hidden;text-overflow:ellipsis}
+.lm-tlp.a{background:color-mix(in srgb,var(--ref) 22%,var(--surface))}
+.lm-tlp.b{background:color-mix(in srgb,var(--good) 22%,var(--surface))}
+.lm-tlp.w{background:repeating-linear-gradient(135deg,var(--surface) 0 6px,color-mix(in srgb,var(--line) 70%,var(--surface)) 6px 12px)}
+.lm-kv{display:inline-flex;align-items:center;justify-content:center;min-width:38px;padding:4px 6px;border:1px solid var(--ref);border-radius:8px;font:600 11px var(--f-mono);color:var(--ref);background:color-mix(in srgb,var(--ref) 10%,var(--surface))}
