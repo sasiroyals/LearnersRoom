@@ -3,6 +3,12 @@
 Date: 2026-12-05. Scope: everything Learners Room serves, loads or is built with, at commit time of this report.
 This is an engineering review, not legal advice. Items marked **Legal review** need a lawyer's opinion.
 
+> **Update 2026-12-07.** The site no longer uses any AI model. The Anthropic SDK bundle (with `@opentelemetry/api`,
+> `standardwebhooks`, `@stablelib/base64` and `fast-sha256` inside it), WebLLM and its `loglevel` dependency, the
+> Qwen3.5 weights and WebLLM model libraries, the Coach proxy (`tools/coach-proxy/`) and the build tools used only for
+> them (esbuild, wrangler) were removed, with their licence texts and inventory entries. The rows below for those
+> packages are historical. The current list is `third_party/inventory.toml` (21 entries) and `THIRD_PARTY_NOTICES.md`.
+
 ## How the inventory was built
 
 - **Served from our site.** `assets/vendor/anthropic-sdk-1.17.0.mjs` was rebuilt from `@anthropic-ai/sdk@1.17.0`

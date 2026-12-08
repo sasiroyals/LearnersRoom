@@ -6,13 +6,11 @@
 //   3. a part with no live instance answers no requests at all (a dead database used to serve 1 in 18),
 //   4. the complexity labels fixed in the audit stay right (Kruskal keeps a sorted copy of the edges; counting sort
 //      returns a new list),
-//   6. the optional Coach proxy (tools/coach-proxy/worker.js) refuses other origins, oversize max_tokens, tools and
-//      beta features the Coach does not use, and counts a request only once it is valid,
 //   7. the playground's "Each part" bars are not rebuilt on every tick, so clicking one selects that part,
 //   8. the design rule from the unslop pass holds: no uppercase, tracked labels in the stylesheet,
 //   9. every simulation's "Random" button makes an input the simulation accepts (the ring buffer's could store more
 //      values than its slots, so a later "-" found nothing and the run was refused),
-//   5. no page scrolls sideways on laptops (1024, 1280, 1512 wide), a tablet (820 wide) or a phone (390 wide), every section tab is on screen, including the 16 DSA lessons and the
+//   5. no page scrolls sideways on laptops (1024, 1200, 1280, 1512 wide), a tablet (820 wide) or a phone (390 wide), every section tab is on screen, including the 16 DSA lessons and the
 //      tablet header that used to cut off Sign up.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -116,7 +114,7 @@ async function context(browser, viewport) {
     ...['string-match', 'fast-slow', 'cycle-detect', 'k-way-merge', 'topo-sort', 'kruskal', 'frac-knapsack', 'word-search', 'decision-tree', 'climb-stairs',
       'house-robber', 'lcs', 'edit-distance', 'grid-dp', 'state-machine', 'bitmask', 'bit-and', 'bit-or'].map(id => '#/dsa/learn/' + id)];
   let checked = 0;
-  for (const [name, vp] of [['laptop 1512', { width: 1512, height: 900 }], ['laptop 1280', { width: 1280, height: 800 }], ['small laptop', { width: 1024, height: 768 }], ['tablet', { width: 820, height: 1180 }], ['phone', { width: 390, height: 844 }]]) {
+  for (const [name, vp] of [['laptop 1512', { width: 1512, height: 900 }], ['laptop 1280', { width: 1280, height: 800 }], ['laptop 1200', { width: 1200, height: 800 }], ['small laptop', { width: 1024, height: 768 }], ['tablet', { width: 820, height: 1180 }], ['phone', { width: 390, height: 844 }]]) {
     const c = await context(browser, vp), p = await c.newPage();
     p.on('pageerror', e => errors.push(`${name}: ${e.message}`));
     await p.goto('https://lr.test/#/'); await p.waitForTimeout(600);
@@ -140,30 +138,9 @@ async function context(browser, viewport) {
   const upper = (css.match(/[^{}]*\{[^{}]*text-transform:\s*uppercase/g) || []).map(r => r.split('{')[0].trim());
   if (upper.length) bad.push('uppercase labels are back: ' + upper.join(', '));
 
-  // 6. the Coach proxy, with a stand-in KV and upstream (no request leaves this machine)
-  /* loaded as a module from its text, so it works on Node 20 without "type": "module" */
-  const workerSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'coach-proxy', 'worker.js'), 'utf8');
-  const worker = (await import('data:text/javascript,' + encodeURIComponent(workerSrc))).default;
-  const kv = new Map(), sent = [];
-  const env = { ANTHROPIC_API_KEY: 'sk-test', ALLOWED_ORIGINS: 'https://learners-room.com', DAILY_LIMIT: '3', COACH_KV: { get: async k => kv.get(k), put: async (k, v) => { kv.set(k, v); } } };
-  const realFetch = global.fetch;
-  global.fetch = async (url, init) => { sent.push(init.headers); return new Response('event: message_stop\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } }); };
-  const call = (body, headers = {}) => worker.fetch(new Request('https://proxy.test/v1/messages', { method: 'POST', headers: { origin: 'https://learners-room.com', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
-  const ok = { model: 'claude-opus-5-5', max_tokens: 16000, stream: true, messages: [{ role: 'user', content: 'hi' }] };
-  const expect = async (what, res, status) => { if (res.status !== status) bad.push(`proxy: ${what} gave ${res.status}, expected ${status}`); };
-  await expect('another origin', await call(ok, { origin: 'https://evil.test' }), 403);
-  await expect('max_tokens 64000', await call({ ...ok, max_tokens: 64000 }), 400);
-  await expect('tools', await call({ ...ok, tools: [{ name: 'x' }] }), 400);
-  await expect('another beta', await call(ok, { 'anthropic-beta': 'server-side-fallback-2026-07-01, code-execution-2025-08-25' }), 400);
-  if (kv.size) bad.push('proxy: refused requests were counted against the daily limit');
-  await expect('a Coach request', await call(ok, { 'anthropic-beta': 'server-side-fallback-2026-07-01' }), 200);
-  if (!sent.length || sent[0].authorization !== 'Bearer sk-test' || sent[0]['anthropic-beta'] !== 'server-side-fallback-2026-07-01') bad.push('proxy: the forwarded request does not carry the key and the Coach\'s beta');
-  await call(ok); await call(ok);
-  await expect('the fourth request of the day (limit 3)', await call(ok), 429);
-  global.fetch = realFetch;
 
   if (errors.length) bad.push(...errors.map(e => 'page error: ' + e));
   await browser.close();
-  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, Random inputs of every simulation (200 draws each), the Coach proxy's limits, playground bars, no uppercase labels, ${checked} laptop, tablet and phone pages without sideways scrolling`);
+  console.log(`Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, Random inputs of every simulation (200 draws each), playground bars, no uppercase labels, ${checked} laptop, tablet and phone pages without sideways scrolling`);
   if (bad.length) { console.log(bad.join('\n')); process.exit(1); }
 })();

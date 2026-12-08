@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 const inv = fs.readFileSync(path.join(ROOT, 'third_party', 'inventory.toml'), 'utf8');
-const entries = inv.split('[[dep]]').slice(1).map(b => ({ name: /name = "([^"]+)"/.exec(b)[1], use: /use = "([^"]+)"/.exec(b)[1] }));
+const entries = inv.split('[[dep]]').slice(1).map(b => ({ name: /name = "([^"]+)"/.exec(b)[1], use: /use = "([^"]+)"/.exec(b)[1], file: (/licence_file = "([^"]+)"/.exec(b) || [])[1] }));
 let fails = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
 
@@ -63,7 +63,8 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
 
   // 4
   const links = await page.$$eval('#credits .oc-meta a[href^="assets/licenses/"]', as => [...new Set(as.map(a => a.getAttribute('href')))]);
-  ok(links.length >= 10, `${links.length} licence texts linked`);
+  const wantLinks = new Set(entries.filter(e => e.use !== 'build' && e.file).map(e => e.file)).size;
+  ok(links.length === wantLinks, `${links.length} licence texts linked (inventory lists ${wantLinks})`);
   for (const l of links) {
     const r = await page.request.get(B + '/' + l);
     const t = await r.text();

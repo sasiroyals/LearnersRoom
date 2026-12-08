@@ -40,4 +40,4 @@ def test_check_catches_an_unlisted_build_tool():
 
 def test_credits_page_shows_no_build_tools():
     names = {d["name"] for d in licenses.credits_data(licenses.load())}
-    assert "playwright" not in names and "Pyodide" in names and "@anthropic-ai/sdk" in names
+    assert "playwright" not in names and "Pyodide" in names and "@anthropic-ai/sdk" not in names

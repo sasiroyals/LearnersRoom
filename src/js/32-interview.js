@@ -2,11 +2,11 @@
    Design, SQL) and get that topic's interview questions, written for this site (content/interview/*.toml):
      - Questions: answer one in your own words, then compare with a strong answer, tick the points you covered,
        and rate yourself. Every question links to the lessons, simulations and problems on this site that show the
-       idea running. With the Coach connected, Claude can read your written answer and say what it covered and missed.
-     - Mock interview: the live interview room from the AI Coach (30-coach.js), with the interview kind set by the
-       topic tab: Python deep dive, Java deep dive, a DSA coding round, or a system design round.
+       idea running. "Check my key points" matches the answer's terms against the question's key points (rules, no model).
+     - Mock interview: the scripted interview room (31-interviewer.js), with the interview kind set by the topic tab:
+       Python deep dive, Java deep dive, a DSA coding round, or a system design round.
    SQL has no mock round (its topic sets mock:false). Routes: #/interview/<py|java|dsa|sd|sql>, #/interview/<topic>/mock, #/interview/<topic>/<question id>.
-   Storage: lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, fb}}; both sync with the account. */
+   Storage: lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, fb:{cov, of, at}}}; both sync with the account. */
 
 const IQ_TOPICS = [
   {key:'py', kind:'python', label:'Python'},
@@ -48,14 +48,11 @@ function renderInterview(){
   cxStopTimer();
   const live = cxJ(CX_LIVE, null);
   const liveKey = live ? (IQ_TOPICS.find(t=> t.kind===live.kind) || {}).key : null;
-  const via = cxVia();
   box.innerHTML = `<div class="cx iq">
     <div class="cx-bar"><div class="seg-tabs cx-tabs iq-tabs" role="tablist" aria-label="Interview topic">${IQ_TOPICS.map(t=> `<button type="button" role="tab" data-iqt="${t.key}" aria-selected="${iq.topic===t.key}"><span class="cx-tl">${esc(t.label)}</span><span class="cx-ts">${esc(t.short || t.label)}</span>${t.key===liveKey ? '<span class="sig" aria-label="(interview in progress)"></span>' : ''}</button>`).join('')}</div>
-      <span class="spacer"></span>
-      <button type="button" class="tn-st" id="iq-conn" title="Tony's model and settings">${tnStatusLine()}</button></div>
+</div>
     <div class="cx-view" id="cx-view"></div></div>`;
   box.querySelectorAll('[data-iqt]').forEach(b=> b.onclick = ()=>{ iqGoTopic(b.dataset.iqt, iq.view==='mock' ? 'mock' : 'list'); });
-  $('#iq-conn').onclick = ()=> cxOpenSettings();
   const v = $('#cx-view');
   if(iq.view==='mock' && iqMeta(iq.topic).mock!==false) return iqRenderMock(v);
   if(iq.view==='q' && IQ_BY[iq.id] && IQ_BY[iq.id].topic===iq.topic) return iqRenderQ(v, IQ_BY[iq.id]);
@@ -121,9 +118,9 @@ function iqSee(Q){
 function iqRenderQ(v, Q){
   const T = iqTopic(), list = iq.round ? iq.round.ids : iqList().map(x=> x.id), at = list.indexOf(Q.id);
   const prev = at > 0 ? list[at - 1] : null, next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
-  const A = iqAns(Q.id), R = iqRate(Q.id), open = !!iq.open[Q.id], see = iqSee(Q), via = cxVia();
+  const A = iqAns(Q.id), R = iqRate(Q.id), open = !!iq.open[Q.id], see = iqSee(Q);
   const ticks = A.ticks || [];
-  const fb = A.fb, busy = iq.fbBusy===Q.id;
+  const fb = A.fb && A.fb.cov ? A.fb : null;
   v.innerHTML = `<div class="lr-subbar"><button type="button" class="lr-back" id="iq-back">${IQ_ICON.back}${iq.round ? 'End the round' : 'Questions'}</button>
       <span class="lr-crumb">${iq.round ? `Question ${at + 1} of ${list.length}` : `${esc(T.title)} · ${esc(Q.area)}`}</span><span class="spacer"></span>
       <div class="lr-pn"><button type="button" class="lr-pn-b" id="iq-prev" ${prev ? '' : 'disabled'} aria-label="Previous question">${IQ_ICON.back}</button><button type="button" class="lr-pn-b" id="iq-next" ${next || iq.round ? '' : 'disabled'} aria-label="${next || !iq.round ? 'Next question' : 'Finish the round'}"><span>${next || !iq.round ? 'Next' : 'Finish'}</span>${IQ_ICON.next}</button></div></div>
@@ -134,7 +131,7 @@ function iqRenderQ(v, Q){
       <section class="iq-mine"><label class="iq-lab" for="iq-text">Your answer</label>
         <textarea id="iq-text" rows="5" placeholder="Answer as you would out loud: what it is, why, and an example. Then compare." spellcheck="true"></textarea>
         <div class="cx-acts iq-acts">${open ? '' : '<button type="button" class="btn-ink" id="iq-show">Compare with a strong answer</button>'}
-          <button type="button" class="btn" id="iq-fb" ${busy ? 'disabled' : ''}>${busy ? 'Claude is reading your answer…' : via ? 'Get feedback from Claude' : 'Feedback from Claude (your own key)'}</button>
+          <button type="button" class="btn" id="iq-fb">Check my key points</button>
           <span class="cx-mini" id="iq-saved"></span></div>
         <div id="iq-fbout">${fb ? iqFbHtml(Q, fb, (A.t || '').trim()!==fb.of) : ''}</div></section>
       ${open ? `<section class="iq-reveal" aria-label="A strong answer">
@@ -156,7 +153,7 @@ function iqRenderQ(v, Q){
   $('#iq-next').onclick = ()=>{ if(next){ if(iq.round) iq.round.at = at + 1; iqOpen(next); } else if(iq.round) iqEndRound(); };
   const sh = $('#iq-show'); if(sh) sh.onclick = ()=>{ iq.open[Q.id] = true; renderInterview(); const r = $('.iq-reveal'); if(r) r.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'}); };
   const run = $('#iq-run'); if(run) run.onclick = Q.ds ? ()=> sqlTryCode(Q.ds, Q.code) : ()=>{ if(lang!=='py') setLang('py'); prOpenCode(Q.code.replace(/^\n+/, ''), 'Interview: ' + Q.area); };
-  $('#iq-fb').onclick = ()=>{ if(!cxVia()) return cxOpenSettings(); iqFeedback(Q); };
+  $('#iq-fb').onclick = ()=> iqCheck(Q);
   v.querySelectorAll('[data-pt]').forEach(b=> b.onclick = ()=>{ const i = +b.dataset.pt; const on = b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed', on);
     iqSet(IQ_ANS, Q.id, a=>{ const t = new Set(a.ticks || []); on ? t.add(i) : t.delete(i); a.ticks = [...t].sort((x, y)=> x - y); return a; }); });
   v.querySelectorAll('[data-rate]').forEach(b=> b.onclick = ()=>{ iqSet(IQ_RATE, Q.id, r=> Object.assign(r, {r:b.dataset.rate, at:Date.now()})); renderInterview(); });
@@ -168,49 +165,22 @@ function iqEndRound(){
   toast(`Round done: ${c('good')} had, ${c('part')} partly, ${c('miss')} missed${ids.some(id=> !R[id]) ? ', the rest not rated' : ''}.`);
 }
 
-/* ---------- Claude reads one written answer ---------- */
-const IQ_VERDICTS = ['Interview ready', 'Good, with gaps', 'Needs work', 'Off track'];
+/* ---------- which key points a written answer mentions, by rule ---------- */
 function iqFbHtml(Q, fb, stale){
-  const cls = {'Interview ready':'good', 'Good, with gaps':'mid', 'Needs work':'bad', 'Off track':'bad'}[fb.verdict] || 'none';
-  return `<div class="ds-card iq-fbc" role="status"><div class="iq-fbh"><span class="ds-kick">Claude's feedback on your answer</span><em class="cx-vd ${cls}">${esc(fb.verdict)}</em></div>
-    ${fb.covered.length ? `<p><b>You covered:</b> ${fb.covered.map(esc).join('; ')}.</p>` : ''}
-    ${fb.missing.length ? `<p><b>Missing:</b> ${fb.missing.map(esc).join('; ')}.</p>` : ''}
-    ${fb.wrong.length ? `<p><b>Not right:</b> ${fb.wrong.map(esc).join(' ')}</p>` : ''}
-    <p><b>To make it stronger:</b> ${esc(fb.tip)}</p>
-    <p class="cx-mini">Written by ${esc(cxModelName(fb.model || '') || 'Claude')} from the answer you typed${stale ? '. You have changed your answer since; ask again to check the new one' : ''}. It can be wrong; compare with the strong answer.</p></div>`;
+  const got = Q.points.filter((_, i)=> fb.cov[i]), miss = Q.points.filter((_, i)=> !fb.cov[i]);
+  const cls = !miss.length ? 'good' : got.length * 2 >= Q.points.length ? 'mid' : 'bad';
+  return `<div class="ds-card iq-fbc" role="status"><div class="iq-fbh"><span class="ds-kick">Key points in your answer</span><em class="cx-vd ${cls}">${got.length} of ${Q.points.length}</em></div>
+    ${got.length ? `<p><b>Mentioned:</b> ${got.map(iqT).join('; ')}.</p>` : ''}
+    ${miss.length ? `<p><b>Not found:</b> ${miss.map(iqT).join('; ')}.</p>` : ''}
+    <p class="cx-mini">Checked by matching each point's key terms in what you typed${stale ? '. You have changed your answer since; check again' : ''}. A point made in very different words can be missed, so compare with the strong answer and tick what you really covered.</p></div>`;
 }
-async function iqFeedback(Q){
+function iqCheck(Q){
   const ta = $('#iq-text'), text = (ta ? ta.value : '').trim();
-  if(text.length < 15){ toast('Write your answer first: a couple of sentences is enough.'); if(ta) ta.focus(); return; }
-  if(iq.fbBusy) return;
-  iqSet(IQ_ANS, Q.id, a=> Object.assign(a, {t:ta.value}));
-  iq.fbBusy = Q.id; renderInterview();
-  const schema = {type:'object', additionalProperties:false, required:['verdict', 'covered', 'missing', 'wrong', 'tip'], properties:{
-    verdict:{type:'string', enum:IQ_VERDICTS},
-    covered:{type:'array', items:{type:'string', enum:Q.points}},
-    missing:{type:'array', items:{type:'string', enum:Q.points}},
-    wrong:{type:'array', items:{type:'string'}},
-    tip:{type:'string'},
-  }};
-  const sys = [{type:'text', text:`You are a fair senior interviewer at a software company, giving quick written feedback on one candidate answer from a practice question in Learners Room. Judge only what the candidate wrote. "covered" lists the listed points the answer really makes (paraphrase counts); "missing" lists the rest that matter for this question. "wrong" lists any statements in the answer that are incorrect, each as one short sentence that says what is wrong; leave it empty when nothing is wrong. "tip" is one or two sentences on the single change that would most improve the answer. Verdict: "Interview ready" when the answer is correct and makes the important points clearly, "Good, with gaps" when correct but missing something an interviewer would want, "Needs work" when thin or partly wrong, "Off track" when it misses the question or is mostly wrong.`},
-    {type:'text', text:`Question (${Q.level}, ${Q.area}): ${Q.q}${Q.code ? '\nCode shown with the question:\n```\n' + Q.code.trim() + '\n```' : ''}\nReference answer (not shown to the candidate before they answered): ${Q.answer}\nPoints an interviewer listens for: ${Q.points.map(p=> '- ' + p).join('\n')}\nA weak answer that loses marks: ${Q.trap}`}];
-  let fb = null, err = null;
-  try{
-    const msg = await cxCall({system:sys, messages:[{role:'user', content:'Candidate answer:\n' + text}], effort:'low', maxTokens:4000, format:{type:'json_schema', schema}});
-    const note = cxStopNote(msg); if(note) throw new Error(note);
-    const o = JSON.parse(cxText(msg));
-    const ok = a=> Array.isArray(a) ? a.filter(p=> typeof p==='string') : [];
-    fb = {verdict:IQ_VERDICTS.includes(o.verdict) ? o.verdict : 'Needs work', covered:ok(o.covered).filter(p=> Q.points.includes(p)), missing:ok(o.missing).filter(p=> Q.points.includes(p)), wrong:ok(o.wrong), tip:String(o.tip || ''), model:msg.model, at:Date.now(), of:text};
-    iqSet(IQ_ANS, Q.id, a=> Object.assign(a, {fb}));
-  }catch(e){ err = await cxErr(e); }
-  iq.fbBusy = null;
-  if(mode==='interview' && iq.view==='q' && iq.id===Q.id){
-    renderInterview();
-    const out = $('#iq-fbout');
-    if(err && out) out.innerHTML = `<div class="cx-err" role="alert"><p>No feedback was written: ${esc(err.msg)}</p>${err.settings ? '<div><button type="button" class="btn sm" data-cxset="1">Open settings</button></div>' : ''}</div>`;
-    if(out) out.querySelectorAll('[data-cxset]').forEach(b=> b.onclick = ()=> cxOpenSettings());
-    if(out && fb) out.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'nearest'});
-  }
+  if(ivWords(text) < 4){ toast('Write your answer first: a couple of sentences is enough.'); if(ta) ta.focus(); return; }
+  const T = ivToks(text), cov = Q.points.map(p=> ivCovers(T, p, text));
+  iqSet(IQ_ANS, Q.id, a=>{ const t = new Set(a.ticks || []); cov.forEach((c, i)=>{ if(c) t.add(i); }); return Object.assign(a, {t:ta.value, ticks:[...t].sort((x, y)=> x - y), fb:{cov, of:text, at:Date.now()}}); });
+  iq.open[Q.id] = true; renderInterview();
+  const out = $('#iq-fbout'); if(out) out.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'nearest'});
 }
 
 /* ---------- the mock interview: the Coach's interview room, kind set by the topic ---------- */
