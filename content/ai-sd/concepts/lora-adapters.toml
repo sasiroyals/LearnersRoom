@@ -1,0 +1,197 @@
+id = "lora-adapters"
+title = "Many fine-tuned models on shared GPUs"
+stage = "traffic"
+focus = "LoRA adapters: one base model, a small adapter per customer"
+lab = "lora"
+icon = "gpu"
+summary = "Customers want models tuned on their own data. A full fine-tuned copy of an 8B model is 16 GB and needs a GPU of its own, so 100 quiet customers need 100 mostly idle GPUs. A LoRA fine-tune changes only two thin matrices beside each attention matrix: about 27 MB. One server keeps the base model once, loads many adapters, and mixes requests for different customers in the same batch."
+analogy = "A print shop. Printing each customer's brochure on a dedicated press would need a hundred presses standing idle. Instead one press runs all day, and each job swaps in a thin custom plate."
+edge = [["tenants", "gw"], ["gw", "gpu"], ["gpu", "store"], ["train", "store"]]
+
+[[node]]
+id = "tenants"
+label = "Customers"
+kind = "client"
+tools = "100 business customers, each with its own tuned assistant"
+x = 80
+y = 250
+note = "About 0.5 requests a second each, in their own style and vocabulary."
+
+[[node]]
+id = "gw"
+label = "Gateway"
+kind = "gateway"
+tools = "API gateway: API key → customer → adapter id"
+x = 320
+y = 250
+note = "Tags every request with its customer's adapter, and schedules fairly between customers."
+
+[[node]]
+id = "gpu"
+label = "Shared GPU servers"
+kind = "gpu"
+tools = "8B base model on H100s with multi-adapter serving (vLLM or LoRAX style)"
+x = 620
+y = 250
+note = "One copy of the base weights, many adapters in GPU memory, mixed batches."
+
+[[node]]
+id = "store"
+label = "Adapter store"
+kind = "store"
+tools = "Object storage (S3) with versioned adapter files"
+x = 860
+y = 120
+note = "About 27 MB per rank-16 adapter; loaded on demand."
+
+[[node]]
+id = "train"
+label = "Fine-tuning jobs"
+kind = "worker"
+tools = "Batch GPU jobs training LoRA adapters on customer data"
+x = 860
+y = 400
+note = "Writes a new adapter version; nothing changes on the servers until it is promoted."
+
+# ---------- chapters ----------
+[[sim]]
+id = "dedicated"
+title = "A full model per customer"
+intro = "Each of 100 customers has a fully fine-tuned 8B model: 16 GB of weights each."
+outro = "100 customers need 100 GPUs, each about 2% busy, for about $502,000 a month. The GPUs hold copies of nearly identical weights and mostly wait."
+stats = {"GPUs" = "0"}
+step = [
+  {from = "tenants", to = "gw", msg = "customer 17's question", talk = "Answer in our house style.", say = "Customer 17 sends about one request every 2 seconds."},
+  {from = "gw", to = "gpu", msg = "to customer 17's GPU", talk = "Your own model is on GPU 17.", say = "A whole H100 holds customer 17's 16 GB model.", stats = {"GPUs" = "100"}, ask = {q = "One GPU finishes about 25 answers a second. How busy is customer 17's GPU at 0.5 a second?", options = ["About 50%", "About 2%", "About 90%"], answer = 1, why = "0.5 ÷ 25 ≈ 2%. The model has to sit in memory whether or not anyone asks."}},
+  {from = "gpu", to = "gw", msg = "answer", talk = "Here is your answer.", say = "Good answers, at **$5,022 a month per customer**."},
+]
+
+[[sim]]
+id = "shared"
+title = "One base model, many adapters"
+intro = "The same customers, each with a rank-16 LoRA adapter instead of a full model."
+outro = "Each adapter is about 27 MB, 0.17% of the model. 100 of them take 2.7 GB of the GPU's 72 GB. Four shared GPUs carry all 50 requests a second for about $20,000 a month."
+step = [
+  {from = "train", to = "store", msg = "adapter v3 for customer 17", talk = "Here is customer 17's new adapter.", say = "Fine-tuning trained only the two thin matrices beside each attention matrix: **27 MB**."},
+  {from = "tenants", to = "gw", msg = "customer 17's question", talk = "Answer in our house style.", say = "The gateway maps the API key to **adapter 17**."},
+  {from = "gw", to = "gpu", msg = "base model + adapter 17", talk = "Use adapter 17 for this one.", say = "One batch can hold requests for customers 17, 3 and 88: each token goes through the shared base weights plus its own adapter.", ask = {q = "Why can requests for different customers share a batch?", options = ["They cannot", "The big base weights are read once per step for everyone; each request adds its own small adapter", "Adapters are merged into one"], answer = 1, why = "The expensive part, reading 16 GB of weights, is shared."}},
+  {from = "gpu", to = "store", msg = "load adapter 88", talk = "I need adapter 88.", say = "Adapters not in GPU memory are fetched and kept while busy.", ask = {q = "Mixing adapters in a batch costs a little extra per step. Assumed here: 10%. Is it worth it?", options = ["No", "Yes: 4 GPUs instead of 100 is far more than 10%", "Only for large models"], answer = 1, why = "A small slowdown on a shared GPU beats many idle GPUs."}},
+]
+
+[[sim]]
+id = "fair"
+title = "Fair share between customers"
+intro = "Customer 3 starts a huge bulk job on the shared fleet."
+outro = "The gateway gives each customer a fair share of tokens per second, so one customer's bulk job fills the spare capacity without slowing anyone else's chat."
+step = [
+  {from = "tenants", to = "gw", msg = "customer 3: 5,000 requests", talk = "Process all of these now.", say = "One customer suddenly wants 10 times the whole fleet."},
+  {from = "gw", to = "gpu", msg = "fair share per customer", talk = "Take turns.", say = "Each customer gets a fair share of tokens per second; customer 3 uses whatever others leave.", ask = {q = "What happens without fair scheduling?", options = ["Nothing", "Customer 3's job fills the queue and everyone else's chat slows to a crawl", "The job is rejected"], answer = 1, why = "A shared fleet needs per-customer fairness, or the noisiest customer sets everyone's latency."}},
+  {from = "gpu", to = "gw", msg = "chat answers on time", talk = "Your answers, on time.", say = "Interactive customers keep their speed; customer 3's job finishes in the gaps."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "100 customers on shared 8B servers, each holding the base model and 100 rank-16 adapters (2.7 GB). Capacities come from this module's GPU model with that memory taken from the KV cache; the 10% cost of mixing adapters is in the lab, not here."
+rps = 50
+flow = [
+  {name = "Customer requests", share = 1.0, path = ["tenants", "gw", "gpu"]},
+]
+node = [
+  {id = "gw", n = 1},
+  {id = "gpu", n = 4, max = 60, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250, extra = 2726297600}},
+]
+goal = [
+  {text = "Push traffic until the **GPU servers** go past 100%.", overload = "gpu", hold = 2},
+  {text = "Serve all customers at **100** a second with under **1%** errors.", rps = 100, err = 1, win = "About 6 shared GPUs, against 100 dedicated ones."},
+  {text = "At **80** a second, **kill a server** and keep errors under **1%**.", rps = 80, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A fully fine-tuned model is a full copy of the weights: 16 GB for an 8B model. Serving many quiet customers that way means many mostly idle GPUs, because a model must sit in memory whether or not anyone is asking.",
+  "**LoRA** trains two thin matrices (rank r) beside each attention matrix instead of changing the weights. A rank-16 adapter for an 8B model is about **27 MB**, 0.17% of the model. A server keeps the **base weights once** and many adapters, and one batch can mix requests for different customers.",
+  "Sharing a fleet needs **fair scheduling** per customer (so one bulk job does not slow everyone), adapter versioning in a store, and a cap on adapters held in GPU memory, because they take room from the KV cache.",
+]
+flow_title = "One customer's request"
+flow = [
+  {t = "Gateway", d = "API key → adapter id"},
+  {t = "Batch", d = "mixed customers, shared base"},
+  {t = "Adapter", d = "27 MB, loaded on demand"},
+  {t = "Fair share", d = "tokens per customer"},
+]
+key = [
+  {term = "Fine-tuning", means = "Training a model further on your own examples."},
+  {term = "LoRA", means = "Low-rank adaptation: a fine-tune stored as small extra matrices."},
+  {term = "Adapter", means = "One customer's LoRA matrices, loaded beside the base model."},
+  {term = "Rank", means = "How thin the adapter's matrices are; higher rank, bigger adapter."},
+  {term = "Multi-adapter serving", means = "One server running many adapters in the same batch."},
+]
+numbers = [
+  "Rank-16 adapter for an 8B model: about **13.6 million** numbers, **27 MB**.",
+  "100 customers × 0.5 a second: **100** dedicated GPUs (about **$502,000** a month) or **4** shared (about **$20,000**).",
+  "1,000 rank-64 adapters: about **109 GB**: more than a GPU should hold.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Dedicated", text = ["A full copy per customer.", "Mostly idle GPUs."], sim = "dedicated"},
+  {title = "Shared", text = ["Base weights once, small adapters.", "Mixed batches."], sim = "shared"},
+  {title = "Fairness", text = ["Fair share of tokens per customer.", "Bulk jobs fill the gaps."], sim = "fair"},
+]
+choose = [
+  {q = "300 customers each want a tuned model, each with light traffic. How do you serve them?", option = [
+    {name = "A shared base model with one LoRA adapter per customer", grade = "Strong", text = "GPUs sized by total traffic, not by customer count.", sim = "shared"},
+    {name = "One fully fine-tuned model per customer", grade = "Weak", text = "300 GPUs, each a few percent busy.", sim = "dedicated"},
+  ]},
+  {q = "One customer floods the shared fleet. What protects the others?", option = [
+    {name = "Fair scheduling by tokens per customer", grade = "Strong", text = "The flood uses only spare capacity.", sim = "fair"},
+    {name = "First come, first served", grade = "Weak", text = "The flood sets everyone's latency."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Fine-tune", pick = "LoRA adapter", over = "Full fine-tune", why = "27 MB instead of 16 GB, and it can share a GPU."},
+  {choice = "Adapters in memory", pick = "Busy ones, loaded on demand", over = "All of them", why = "Adapters take room from the KV cache, which sets the batch."},
+  {choice = "Scheduling", pick = "Fair share per customer", over = "First come, first served", why = "One customer must not slow all the others."},
+]
+related = ["finetuned-models"]
+
+[learn.interview]
+intro = "Explain why per-customer full models waste GPUs and how adapters share one fleet fairly."
+when = [
+  "A platform where customers bring their own fine-tunes.",
+  "Asked to serve many models cheaply.",
+  "Multi-tenant AI products.",
+]
+say = [
+  {weak = "Each customer gets their own model server.", strong = "100 quiet customers on dedicated GPUs are 100 GPUs at 2% busy; with 27 MB LoRA adapters on a shared base, 4 GPUs carry them."},
+  {weak = "We put all customers on one fleet.", strong = "With fair scheduling by tokens per customer and adapters loaded on demand, so one customer cannot slow everyone and adapters do not eat the KV cache."},
+]
+traps = [
+  "A GPU per customer for light traffic.",
+  "Forgetting adapters take memory from the KV cache.",
+  "No per-customer fairness on a shared fleet.",
+]
+
+[[learn.check]]
+q = "Why is one GPU per fine-tuned customer wasteful?"
+options = ["GPUs are slow", "Each GPU must hold a full 16 GB copy even when the customer is quiet", "Fine-tuned models are bigger"]
+answer = 1
+why = "Memory is held whether or not anyone asks."
+
+[[learn.check]]
+q = "About how big is a rank-16 LoRA adapter for an 8B model?"
+options = ["16 GB", "About 27 MB", "About 1 KB"]
+answer = 1
+why = "Two thin matrices beside each attention matrix."
+
+[[learn.check]]
+q = "What stops one customer's bulk job from slowing the others?"
+options = ["More adapters", "Fair scheduling per customer", "Bigger batches"]
+answer = 1
+why = "Shared fleets need fairness."
+
+[[learn.check]]
+q = "Why cap how many adapters a GPU holds?"
+options = ["Licences", "Adapters take memory from the KV cache, which sets the batch size", "They slow loading"]
+answer = 1
+why = "Memory is shared between weights, adapters and cache."

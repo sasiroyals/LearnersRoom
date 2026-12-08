@@ -114,6 +114,19 @@ const path = require('path');
       'kv-paging': () => { set('cache', 'paged'); set('shared', 500); set('gpu', 'h100'); },
       'quantization': () => { set('bits', 8); set('setup', 'h100'); set('bits', 4); set('setup', 'big'); set('tp', 1); },
       'gpu-autoscaling': () => { set('policy', 'target'); set('policy', 'sched'); set('model', '70b'); },
+      'chunking-embeddings': () => { set('size', 200); set('ov', 0.25); set('docs', 5000000); set('gpus', 16); set('model', 'small'); },
+      'vector-stores': () => { set('n', 10000000); set('exact', true); set('exact', false); set('n', 1000000000); set('bits', 8); set('n', 100000000); set('qps', 50000); },
+      'rag-path': () => { set('k', 20); set('k', 5); set('size', 200); },
+      'hybrid-search': () => { set('qi', 0); set('method', 'vector'); set('qi', 1); set('method', 'hybrid'); set('qi', 0); set('qi', 2); set('qi', 3); set('method', 'keyword'); },
+      'index-freshness': () => { set('how', 'stream'); set('event', 'import'); set('gpus', 16); set('event', 'upgrade'); set('model', 'large'); },
+      'model-routing': () => { set('how', 'small'); set('how', 'router'); set('how', 'cascade'); },
+      'admission-control': () => { set('surge', 3); set('how', 'budget'); set('how', 'priority'); },
+      'ai-fallbacks': () => { set('fb', 'other'); set('timeout', 2); set('retries', 1); set('retries', 3); },
+      'lora-adapters': () => { set('how', 'shared'); set('n', 1000); set('rank', 64); set('how', 'dedicated'); },
+      'semantic-caching': () => { set('mode', 'exact'); set('mode', 'semantic'); set('th', 0.95); set('ent', true); },
+      'prefix-reuse': () => { set('cache', true); set('sys', 4000); set('order', 'user'); },
+      'batch-inference': () => { set('how', 'idle'); set('docs', 100000000); set('docs', 10000000); set('how', 'own'); },
+      'ai-cost': () => { set('day', 10000); set('day', 1000000); set('model', '70b'); set('day', 10000000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };

@@ -11,7 +11,9 @@
      GPU memory once per step, so a step takes (weights + cache) ÷ memory bandwidth, unless the arithmetic
      (2 × parameters FLOPs per token) takes longer. Each request gets one token per step.
    - Prefill (reading the prompt) is arithmetic-bound: 2 × parameters × prompt tokens FLOPs, done once per request.
-   - A replica finishes batch ÷ (output tokens × step + batch × prefill) requests a second.
+     Servers read new prompts in chunks inside the same steps (chunked prefill), so a step must also do the arithmetic
+     for the prompts arriving while it runs: B ÷ output tokens new requests a step.
+   - A replica finishes batch ÷ (output tokens × step) requests a second; each user gets one token per step.
    Stated assumptions: 90% of GPU memory is usable, memory runs at 80% of its peak bandwidth and arithmetic at 50% of
    peak (dense, no sparsity), tensor-parallel communication is ignored, one scheduler admits at most 256 requests at once.
    These give the right shape and order of magnitude; real engines differ by tens of percent. No AI model runs here. */
@@ -23,22 +25,24 @@ const AI_GPUS = {
   h100:{name:'H100', mem:80e9, bw:3.35e12, flops:989e12, usd:6.88, note:'H100 SXM: 80 GB, 3.35 TB/s, 989 dense TFLOPS; $6.88 an hour (one of the 8 GPUs in an AWS p5.48xlarge at $55.04/h)'},
   l4:  {name:'L4',   mem:24e9, bw:300e9,  flops:121e12, usd:0.8048, note:'L4: 24 GB, 300 GB/s, 121 dense TFLOPS; $0.80 an hour (AWS g6.xlarge)'},
 };
-/* model shapes: parameters, layers, KV heads and head size, as published for the Llama 3 8B and 70B architectures */
+/* model shapes: parameters, layers, KV heads, head size and hidden width, as published for the Llama 3.2 1B and Llama 3 8B and 70B architectures */
 const AI_MODELS = {
-  '8b': {name:'8B model',  params:8.03e9,  layers:32, kvHeads:8, headDim:128},
-  '70b':{name:'70B model', params:70.6e9,  layers:80, kvHeads:8, headDim:128},
+  '1b': {name:'1B model',  params:1.24e9,  layers:16, kvHeads:8, headDim:64,  hidden:2048},
+  '8b': {name:'8B model',  params:8.03e9,  layers:32, kvHeads:8, headDim:128, hidden:4096},
+  '70b':{name:'70B model', params:70.6e9,  layers:80, kvHeads:8, headDim:128, hidden:8192},
 };
 const AI_MEM_USE = .9, AI_BW_EFF = .8, AI_MFU = .5, AI_MAX_BATCH = 256, AI_STATIC_CTX = 4096;
 const aiKvPerToken = M=> 2 * M.layers * M.kvHeads * M.headDim * 2;      /* bytes: K and V, every layer, 16-bit */
 
 /* o: {gpu, model, bits (16|8|4), tp (GPUs per copy), prompt, output (tokens), batching (true|false), paged (true|false),
-       batch (run at most this many at once), shared (prompt tokens every request shares, cached once: prefix caching)} */
+       batch (run at most this many at once), shared (prompt tokens every request shares, cached once: prefix caching),
+       extra (bytes of GPU memory held by something else, such as LoRA adapters)} */
 function aiServe(o){
   const G = AI_GPUS[o.gpu || 'h100'], M = AI_MODELS[o.model || '8b'];
   const tp = Math.max(1, o.tp || 1), P = Math.max(1, o.prompt || 1000), O = Math.max(1, o.output || 250), bits = o.bits || 16;
   const paged = o.paged!==false, sh = paged ? Math.max(0, Math.min(o.shared || 0, P - 1)) : 0;
   const weights = M.params * bits/8, mem = tp * G.mem * AI_MEM_USE, kvTok = aiKvPerToken(M);
-  const kvFree = mem - weights - sh * kvTok, fits = mem - weights > 0;
+  const kvFree = mem - weights - (o.extra || 0) - sh * kvTok, fits = mem - weights - (o.extra || 0) > 0;
   /* paged cache keeps only the tokens a request really has (on average its own prompt and half its answer; a shared
      prefix is kept once for everyone); a static cache reserves the whole context window for every request */
   const own = P - sh + O/2, ctx = paged ? own : Math.max(AI_STATIC_CTX, P + O), kvSeq = kvTok * ctx;
@@ -46,14 +50,21 @@ function aiServe(o){
   const cap = o.batch ? Math.max(1, Math.round(o.batch)) : o.batching===false ? 1 : AI_MAX_BATCH;
   const batch = memBatch < 1 ? 0 : Math.min(cap, AI_MAX_BATCH, memBatch);
   const bw = tp * G.bw * AI_BW_EFF, fl = tp * G.flops * AI_MFU;
-  const read = B=> weights + sh * kvTok + B * kvTok * own;           /* bytes one decode step reads */
-  const stepAt = B=> Math.max(read(B) / bw, B * 2 * M.params / fl);
-  const step = batch ? stepAt(batch) : 0, memBound = batch ? read(batch)/bw >= batch*2*M.params/fl : true;
-  const prefill = 2 * M.params * (P - sh) / fl;
-  const rps = batch ? batch / (O*step + batch*prefill) : 0;
+  /* chunked prefill: in steady state every step writes one token for each of the B running requests and also reads the
+     prompts of the requests that replace finished ones (B ÷ O new requests a step, P − shared tokens each). The step is
+     as slow as the larger of reading memory and doing that arithmetic, so reading prompts is free while a step is
+     memory-bound and slows everyone once it is not. A server running one request at a time has nothing to hide a
+     prompt behind, so it reads each prompt on its own before decoding. */
+  const read = B=> weights + sh * kvTok + B * kvTok * own;           /* bytes one step reads */
+  const work = B=> B * (1 + (B > 1 ? (P - sh)/O : 0)) * 2 * M.params; /* operations one step does */
+  const stepAt = B=> Math.max(read(B) / bw, work(B) / fl);
+  const step = batch ? stepAt(batch) : 0, memBound = batch ? read(batch)/bw >= work(batch)/fl : true;
+  const decode = batch ? Math.max(read(batch) / bw, batch * 2 * M.params / fl) : 0;   /* a step with no prompts in it */
+  const prefill = 2 * M.params * (P - sh) / fl;                       /* one prompt read on its own */
+  const rps = !batch ? 0 : batch === 1 ? 1 / (O*step + prefill) : batch / (O*step);
   const usd = tp * G.usd;
   return {
-    G, M, tp, P, O, bits, sh, weights, mem, fits, kvTok, kvSeq, kvFree: Math.max(0, kvFree), memBatch, batch, step, stepAt, memBound, prefill,
+    G, M, tp, P, O, bits, sh, weights, mem, fits, kvTok, kvSeq, kvFree: Math.max(0, kvFree), memBatch, batch, step, stepAt, decode, memBound, prefill,
     rps, tokS: rps * O, perUser: step ? 1/step : 0, ttft: batch ? prefill + step : 0, gen: batch ? prefill + O*step : 0,
     kvUsed: batch * kvSeq + sh * kvTok, usdHour: usd, usdPerM: rps ? usd / (rps * O * 3600) * 1e6 : Infinity,
   };

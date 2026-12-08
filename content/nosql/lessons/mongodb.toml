@@ -1,0 +1,1070 @@
+# The MongoDB track. Every simulation runs on the document engine (src/js/40-nosql-0-doc.js), the leader model or
+# the cluster model (40-nosql-3-dist.js); see src/js/41-nosql-2-mongo.js. "see" lines describe what the simulation
+# really shows for those inputs.
+
+[[lesson]]
+id = "mongo-insert"
+title = "Documents, collections and _id"
+level = "Beginner"
+sim = "mongo-insert"
+tags = ["mongodb", "insert", "objectid", "_id", "collection"]
+what = "MongoDB stores documents in collections. Every document has an _id that is unique in its collection; leave it out and MongoDB makes one for you."
+analogy = "A drawer of index cards. Each card can say different things, but each has a unique number stamped in the corner so you can always find it again."
+problem = "You need to save products quickly, without first agreeing on every column, and still be able to point at one exact product later."
+why = """A database needs a way to tell two records apart, even when they look the same.
+
+MongoDB uses the _id field for this, and keeps a unique index on it in every collection."""
+idea = """insertOne adds one document; insertMany adds several. The collection is created the first time you insert.
+
+If you give no _id, the driver makes an ObjectId: 12 bytes that start with the time it was made. If you give your own, it must be unique."""
+watch = [
+  "The ObjectId each document gets, and how its first digits grow with time.",
+  "Documents of different shapes sitting in the same collection.",
+  "What happens when a second document reuses an _id.",
+]
+explore = "Insert a document whose _id is itself a small document, like { _id: { shop: 1, sku: 7 }, name: \"Pot\" }. It works, as long as it is unique."
+use = "Always: every MongoDB document has an _id. Use your own when you already have a natural unique key, such as a SKU or an email."
+avoid = "Do not use a value that can change, like a product name, as _id. An _id cannot be updated; you would have to delete and re-insert."
+costs = [
+  "An ObjectId is 12 bytes, larger than a 4-byte number. Small in one document, noticeable in large indexes.",
+  "Your own _id must be truly unique, or inserts start failing with duplicate key errors.",
+]
+mistakes = [
+  "Comparing an ObjectId with its text form: \"6934…\" is a string, ObjectId(\"6934…\") is not the same value.",
+  "Assuming ObjectIds are strictly in insert order across many servers. They are roughly time-ordered, not exactly.",
+]
+
+[[lesson.tries]]
+say = "Give your document your own text _id."
+set = { id = "own" }
+see = "It goes in with _id 'fern-01'. No ObjectId is made for it."
+
+[[lesson.tries]]
+say = "Reuse an _id that Mint already has."
+set = { id = "dup" }
+see = "The insert is rejected with E11000 duplicate key error, and the collection still has 2 documents."
+
+[[lesson.tries]]
+say = "Insert a document with nested fields and a list."
+set = { doc = '{ name: "Pot", size: { cm: 20 }, colours: ["red", "blue"] }', id = "auto" }
+see = "It goes in with the next ObjectId. Its shape is nothing like Basil's or Mint's, and that is allowed."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.insertOne({ name: "Basil", price: 4 })
+db.products.insertMany([{ _id: 2, name: "Mint", price: 3 }, { _id: "fern-01", name: "Fern" }])
+db.products.find()'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''from pymongo import MongoClient
+products = MongoClient()["shop"]["products"]
+result = products.insert_one({"name": "Basil", "price": 4})
+print(result.inserted_id)          # an ObjectId
+print(result.inserted_id.generation_time)   # when it was made'''
+
+[[lesson.quiz]]
+q = "You insert a document with no _id. What happens?"
+opts = ["It is rejected", "MongoDB adds an ObjectId as its _id", "It is stored with _id: null"]
+a = 1
+why = "Every document needs an _id, so the driver generates an ObjectId before sending it."
+
+[[lesson.quiz]]
+q = "Two documents in one collection have different fields. Is that allowed?"
+opts = ["Yes, unless a validator says otherwise", "No, the first document fixes the shape", "Only if both have the same _id type"]
+a = 0
+why = "A collection has no fixed columns. Shape rules only exist if you add a validator."
+
+[[lesson]]
+id = "mongo-find"
+title = "Finding documents with filters"
+level = "Beginner"
+sim = "mongo-find"
+tags = ["mongodb", "find", "filter", "query", "operators"]
+what = "find() returns the documents that match a filter. A filter is a document of conditions, and all of them must be true."
+analogy = "A bouncer with a checklist. Every guest is checked against every line; only those who pass all of them get in."
+problem = "The shop has thousands of products. The page needs only cheap ones that are in stock."
+why = """Reading everything and filtering in your app wastes time and network.
+
+The database can test each document where it lives and send back only the matches."""
+idea = """Write the conditions as a document: { price: { $lt: 20 }, stock: { $gt: 0 } }.
+
+Operators start with $: $eq, $ne, $gt, $gte, $lt, $lte, $in, $nin. Several fields in one filter mean AND; use $or for OR."""
+watch = [
+  "Each document being tested, one at a time.",
+  "Which condition makes a document fail.",
+  "Matching documents flying into the result.",
+]
+explore = "Try { $or: [ { cat: \"tree\" }, { price: { $lt: 5 } } ] } and watch documents that pass for different reasons."
+use = "Any time you want some documents, not all. Filter on the server, never in your app."
+avoid = "Do not run an unfiltered find() on a big collection to search it in code. Push the condition into the query."
+costs = [
+  "Without an index on the filtered fields, every document is read and tested (a collection scan).",
+  "$ne and $nin cannot use an index well: they still read most entries.",
+]
+mistakes = [
+  "Writing { price: { \"$lt\": \"20\" } } with a string: \"20\" is text, and text never equals a number.",
+  "Expecting { cat: \"herb\", cat: \"tree\" } to mean either one. A field can appear only once; use $in.",
+]
+
+[[lesson.tries]]
+say = "Find one category."
+set = { filter = '{ cat: "herb" }' }
+see = "Basil, Mint, Rosemary and Thyme match. Four of eight."
+
+[[lesson.tries]]
+say = "Use $in for several values."
+set = { filter = '{ cat: { $in: ["tree", "plant"] } }' }
+see = "Fern, Monstera, Cactus and Olive tree match: each one's cat is in the list."
+
+[[lesson.tries]]
+say = "Use $or so a document can pass for either reason."
+set = { filter = '{ $or: [ { cat: "tree" }, { price: { $lt: 5 } } ] }' }
+see = "Basil and Mint pass because they are cheap, Olive tree because it is a tree. Three match."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.find({ price: { $lt: 20 }, stock: { $gt: 0 } })
+db.products.find({ cat: { $in: ["tree", "plant"] } })
+db.products.countDocuments({ stock: 0 })'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''cheap = products.find({"price": {"$lt": 20}, "stock": {"$gt": 0}})
+for p in cheap:
+    print(p["name"], p["price"])'''
+
+[[lesson.quiz]]
+q = "{ price: { $lt: 20 }, stock: { $gt: 0 } } matches a document when…"
+opts = ["either condition is true", "both conditions are true", "the first condition is true"]
+a = 1
+why = "Fields listed together in one filter are combined with AND."
+
+[[lesson.quiz]]
+q = "A product has no stock field. Does { stock: { $gt: 0 } } match it?"
+opts = ["Yes", "No", "It raises an error"]
+a = 1
+why = "A missing field is not greater than 0, so the condition is false and the document is skipped."
+
+[[lesson]]
+id = "mongo-arrays"
+title = "Querying lists and nested documents"
+level = "Intermediate"
+sim = "mongo-arrays"
+tags = ["mongodb", "arrays", "elemMatch", "all", "dot notation"]
+what = "Queries can reach inside lists and nested documents. A condition on a list matches if any element satisfies it."
+analogy = "Asking \"does anyone in this family have a bike?\" instead of \"does the family have a bike?\". One member is enough."
+problem = "Each product has a list of ratings. You want products that ana rated 5 stars, and a simple query also finds ones she rated badly."
+why = """Lists are where documents shine, but the rules are surprising.
+
+Two separate conditions on a list can each be met by a different element. Most of the time that is not what you meant."""
+idea = """A plain value matches if any element equals it: { tags: "outdoor" }.
+
+Dot paths reach into lists of documents: "ratings.stars". $elemMatch demands that one single element pass every condition. $all needs every value present; $size counts elements."""
+watch = [
+  "Which rating satisfies each condition, highlighted inside the document.",
+  "Documents that match the plain query but fail $elemMatch.",
+  "How $all and $size look at the whole list.",
+]
+explore = "Compare the two ratings queries and note Mint: ana gave it 2 stars, and cy gave it 5."
+use = "Any time your documents have lists: tags, line items, ratings, addresses."
+avoid = "Do not use two dotted conditions on the same list when you mean \"one element with both\". Use $elemMatch."
+costs = [
+  "$size cannot use an index. To query list lengths often, store the count in its own field.",
+  "Indexes on lists grow with the number of elements, not the number of documents.",
+]
+mistakes = [
+  "Using { \"ratings.user\": \"ana\", \"ratings.stars\": 5 } and getting products where ana gave 2 stars.",
+  "Writing { tags: [\"indoor\"] }, which matches only a list exactly equal to [\"indoor\"], not lists that contain it.",
+]
+
+[[lesson.tries]]
+say = "Switch to $elemMatch."
+set = { q = "elem" }
+see = "Only Basil and Cactus match: their 5-star rating is ana's. Mint, Monstera and Olive tree drop out."
+
+[[lesson.tries]]
+say = "Ask for products tagged both indoor and pet-safe."
+set = { q = "all" }
+see = "Fern and Cactus match. Basil is pet-safe but not indoor, so it fails."
+
+[[lesson.tries]]
+say = "Ask for lists with exactly one tag."
+set = { q = "size" }
+see = "Mint, Monstera and Olive tree match: each has a single tag."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.find({ ratings: { $elemMatch: { user: "ana", stars: 5 } } })
+db.products.find({ tags: { $all: ["indoor", "pet-safe"] } })
+db.products.find({ "ratings.stars": { $gte: 4 } })'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''q = {"ratings": {"$elemMatch": {"user": "ana", "stars": 5}}}
+names = [p["name"] for p in products.find(q, {"name": 1, "_id": 0})]'''
+
+[[lesson.quiz]]
+q = "{ tags: \"indoor\" } where tags is a list matches when…"
+opts = ["the list is exactly [\"indoor\"]", "the list contains \"indoor\"", "never"]
+a = 1
+why = "A plain value is compared with each element; one equal element is enough."
+
+[[lesson.quiz]]
+q = "Why use $elemMatch?"
+opts = ["It is faster", "So one element must pass all the conditions", "Plain conditions cannot reach into lists"]
+a = 1
+why = "Without it, each condition may be satisfied by a different element of the list."
+
+[[lesson]]
+id = "mongo-shape"
+title = "Sort, skip, limit and projection"
+level = "Beginner"
+sim = "mongo-shape"
+tags = ["mongodb", "sort", "limit", "skip", "projection", "pagination"]
+what = "A cursor can sort the results, skip some, limit how many come back, and keep only the fields you need."
+analogy = "A librarian who puts the books in order, skips the first shelf, hands you three, and tears off the covers you did not ask for."
+problem = "A product page shows three items at a time, cheapest first, and only needs the name and price."
+why = """Sending every field of every document is slow and wasteful.
+
+Paging and projection keep the answer small, so the page loads fast."""
+idea = """sort({ price: 1 }) orders ascending, -1 descending. skip(n) passes over n, limit(n) keeps n.
+
+The server always applies them in that order: sort, skip, limit. A projection like { name: 1, price: 1, _id: 0 } keeps only those fields."""
+watch = [
+  "Documents sliding into sorted order.",
+  "Which documents skip passes over for the page you chose.",
+  "Fields disappearing when the projection is applied.",
+]
+explore = "Go to page 3 and note that only 2 products are left. Then sort by name instead."
+use = "Lists, search results, feeds: anything shown a page at a time."
+avoid = "Avoid big skip values on large collections. Page by remembering the last value you showed instead."
+costs = [
+  "skip(n) still walks past n documents, so deep pages get slower.",
+  "Sorting without an index means sorting in memory, which costs time and memory on big results.",
+]
+mistakes = [
+  "Paging without a sort: the order is not guaranteed, so items repeat or vanish between pages.",
+  "Mixing 1 and 0 in one projection (except for _id): MongoDB rejects it.",
+]
+
+[[lesson.tries]]
+say = "Show the first page."
+set = { page = 1 }
+see = "No skip step: limit keeps the three cheapest, Mint, Basil and Thyme."
+
+[[lesson.tries]]
+say = "Sort dearest first."
+set = { sort = "-price" }
+see = "Olive tree, Monstera and Fern lead; page 2 shows Cactus, Rosemary and Thyme."
+
+[[lesson.tries]]
+say = "Keep every field."
+set = { proj = "all" }
+see = "The last step sends whole documents, _id and stock included."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.find({}, { name: 1, price: 1, _id: 0 }).sort({ price: 1 }).skip(3).limit(3)
+// faster deep pages: continue after the last price you showed
+db.products.find({ price: { $gt: 5 } }).sort({ price: 1 }).limit(3)'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''page = (products.find({}, {"name": 1, "price": 1, "_id": 0})
+        .sort("price", 1).skip(3).limit(3))
+print(list(page))'''
+
+[[lesson.quiz]]
+q = "You write .limit(3).sort({ price: 1 }). What comes back?"
+opts = ["Three random documents, then sorted", "The three cheapest", "An error"]
+a = 1
+why = "The server always sorts before it limits, whatever order you chain the calls in."
+
+[[lesson.quiz]]
+q = "Why is skip(100000) slow?"
+opts = ["It sorts twice", "It still walks past 100,000 documents", "It reads every field"]
+a = 1
+why = "Skipped documents are not free; the server has to step over each one."
+
+[[lesson]]
+id = "mongo-update"
+title = "Update operators"
+level = "Beginner"
+sim = "mongo-update"
+tags = ["mongodb", "update", "$set", "$inc", "$push", "$addToSet"]
+what = "updateOne and updateMany change fields in place with operators such as $set, $inc, $push and $addToSet."
+analogy = "Correcting one line on a form with a pen, instead of filling out the whole form again."
+problem = "One sale ends: every herb's stock goes down by one and gets a \"sale\" tag. Rewriting each whole document from the app is slow and can overwrite someone else's change."
+why = """Read-change-write from the app leaves a gap where another request can change the same document.
+
+Update operators run on the server, on one document at a time, so each change is applied safely."""
+idea = """$set sets a field, $unset removes it, $inc adds to a number, $push appends to a list, $addToSet appends only if missing, $pull removes from a list.
+
+The reply says how many documents matched and how many were actually modified."""
+watch = [
+  "Which documents the filter picks.",
+  "The changed fields lighting up in each document.",
+  "matchedCount and modifiedCount after running the same update twice.",
+]
+explore = "Use { $set: { cat: \"herb\" } } on the herbs: it matches 4 and modifies 0, because nothing changed."
+use = "Any change to existing documents: counters, status changes, adding to lists."
+avoid = "Do not send a plain document as the update; that replaces the whole document. Use operators."
+costs = [
+  "updateMany touches every match. On a large collection, filter on an indexed field.",
+  "$push on a list that keeps growing makes the document grow toward the 16 MB limit.",
+]
+mistakes = [
+  "Retrying an $inc after a timeout and counting twice.",
+  "Using updateOne and expecting every match to change.",
+]
+
+[[lesson.tries]]
+say = "Change only the first match."
+set = { many = "one" }
+see = "updateOne finds 4 herbs but changes only Basil. matchedCount 1, modifiedCount 1."
+
+[[lesson.tries]]
+say = "Set a value the documents already have."
+set = { upd = '{ $set: { cat: "herb" } }' }
+see = "matchedCount 4, modifiedCount 0: nothing needed changing, so nothing was written."
+
+[[lesson.tries]]
+say = "Remove a tag from every product."
+set = { filter = '{}', upd = '{ $pull: { tags: "kitchen" } }' }
+see = "Basil, Mint, Rosemary and Thyme lose their kitchen tag. Running it again modifies 0."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.updateMany({ cat: "herb" }, { $inc: { stock: -1 }, $addToSet: { tags: "sale" } })
+db.products.updateOne({ _id: 7 }, { $set: { price: 79 } })
+db.products.updateOne({ _id: 7 }, { $pull: { tags: "outdoor" } })'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''r = products.update_many({"cat": "herb"},
+                         {"$inc": {"stock": -1}, "$addToSet": {"tags": "sale"}})
+print(r.matched_count, r.modified_count)'''
+
+[[lesson.quiz]]
+q = "Which operator is safe to retry without changing the result?"
+opts = ["$inc", "$push", "$addToSet"]
+a = 2
+why = "$addToSet adds a value only if it is missing, so a second run changes nothing."
+
+[[lesson.quiz]]
+q = "matchedCount is 4 and modifiedCount is 0. What happened?"
+opts = ["The update failed", "Four matched but already had those values", "Nothing matched"]
+a = 1
+why = "MongoDB skips writing documents that the update would leave unchanged."
+
+[[lesson]]
+id = "mongo-upsert-delete"
+title = "Upserts and deletes"
+level = "Beginner"
+sim = "mongo-upsert-delete"
+tags = ["mongodb", "upsert", "delete", "deleteMany"]
+what = "An upsert updates a matching document or inserts a new one if none matches. deleteOne and deleteMany remove documents."
+analogy = "\"Change Sage's price, or add Sage to the list if it is not there yet\", said in one sentence."
+problem = "Prices arrive from a supplier feed. Some products are new and some already exist, and you do not want two calls for each."
+why = """Checking first and then inserting takes two round trips, and another request can sneak in between.
+
+Upsert does both in one operation. Deletes need the same care: they are permanent."""
+idea = """Add { upsert: true } to an update. If nothing matches, MongoDB builds a document from the filter's equality fields plus the update.
+
+deleteOne removes the first match; deleteMany removes all matches."""
+watch = [
+  "A new document appearing when the filter finds nothing.",
+  "An existing document being updated instead when it does match.",
+  "Matched documents falling away on delete.",
+]
+explore = "Compare the two upserts: the same call either inserts or updates, depending on the data."
+use = "Syncing from a feed, counters keyed by date, \"save\" buttons that work for new and old records."
+avoid = "Avoid deleteMany with a filter you have not run as a find() first."
+costs = [
+  "Two upserts racing on a field without a unique index can both insert.",
+  "Deletes leave space that is reused later; the files on disk do not shrink right away.",
+]
+mistakes = [
+  "deleteMany({}) on the wrong collection: it removes every document.",
+  "Upserting with a range filter like { price: { $gt: 5 } }; only equality fields are copied into the new document.",
+]
+
+[[lesson.tries]]
+say = "Upsert a product that already exists."
+set = { op = "old" }
+see = "Mint is found and its price becomes 7. Still 8 documents, upsertedId null."
+
+[[lesson.tries]]
+say = "Delete every product that is out of stock."
+set = { op = "many" }
+see = "Fern and Rosemary have stock 0. Both fall away; deletedCount 2."
+
+[[lesson.tries]]
+say = "Delete just one herb."
+set = { op = "one" }
+see = "Four herbs match but only Basil is deleted; deletedCount 1."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.updateOne({ name: "Sage" }, { $set: { cat: "herb", price: 7 } }, { upsert: true })
+db.products.deleteMany({ stock: 0 })'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''products.update_one({"name": "Sage"}, {"$set": {"cat": "herb", "price": 7}}, upsert=True)
+print(products.delete_many({"stock": 0}).deleted_count)'''
+
+[[lesson.quiz]]
+q = "An upsert's filter matches nothing. What happens?"
+opts = ["Nothing", "A new document is inserted", "An error"]
+a = 1
+why = "That is what upsert means: update if found, insert if not."
+
+[[lesson.quiz]]
+q = "How do you stop two concurrent upserts from inserting twice?"
+opts = ["Use deleteMany first", "Add a unique index on the upsert field", "Use updateMany"]
+a = 1
+why = "With a unique index the second insert fails, and the driver can retry it as an update."
+
+[[lesson]]
+id = "mongo-model"
+title = "Embed or reference?"
+level = "Intermediate"
+sim = "mongo-model"
+tags = ["mongodb", "data modeling", "embedding", "references", "16MB"]
+what = "Related data can live inside one document (embedded) or in separate documents that point at each other (referenced)."
+analogy = "A recipe card with the ingredient list written on it, or a card that says \"see the ingredients binder, page 12\"."
+problem = "A blog post and its comments. Most posts get a few comments; a viral one gets hundreds of thousands."
+why = """Embedding makes the common read one fast lookup. But a document can only hold 16 MB, and every change rewrites it.
+
+The right choice depends on how the data is read and how big it can grow."""
+idea = """Embed what is read together and stays small: an order's lines, a user's addresses.
+
+Reference what grows without limit or is shared by many: comments on a popular post, a product used in many orders."""
+watch = [
+  "The document's size, computed exactly from BSON rules, against the 16 MB line.",
+  "How many documents and bytes each design reads to show the latest comments.",
+  "What adding one comment costs in each design.",
+]
+explore = "Drag the comment count to 300,000 with embedding and watch the update get refused."
+use = "Embed one-to-few. Reference one-to-many-thousands and many-to-many."
+avoid = "Never embed a list that can grow forever, like all events, logs or comments."
+costs = [
+  "Embedded data is duplicated if it appears in many places, and every copy must be updated.",
+  "References need a second query or $lookup on every read that wants both sides.",
+]
+mistakes = [
+  "Embedding all comments in the post because it is easy at first.",
+  "Splitting data that is always read together into many collections, then joining it on every request.",
+]
+
+[[lesson.tries]]
+say = "Store comments in their own collection."
+set = { design = "ref" }
+see = "The latest 10 comments cost 2 queries and 11 small documents, however many comments exist."
+
+[[lesson.tries]]
+say = "Make the post go viral with embedding."
+set = { design = "embed", n = 300000 }
+see = "The document is over 16 MB, so adding one more comment is refused with BSONObjectTooLarge."
+
+[[lesson.real]]
+title = "Embedded"
+lang = "mongosh"
+code = '''db.posts.insertOne({ _id: 1, title: "Our spring garden",
+  comments: [{ by: "ana", text: "Lovely!" }] })
+db.posts.updateOne({ _id: 1 }, { $push: { comments: { by: "ben", text: "Wow" } } })'''
+
+[[lesson.real]]
+title = "Referenced"
+lang = "mongosh"
+code = '''db.comments.createIndex({ postId: 1, at: -1 })
+db.comments.insertOne({ postId: 1, by: "ben", text: "Wow", at: new Date() })
+db.comments.find({ postId: 1 }).sort({ at: -1 }).limit(10)'''
+
+[[lesson.quiz]]
+q = "What is the largest a single MongoDB document can be?"
+opts = ["1 MB", "16 MB", "No limit"]
+a = 1
+why = "BSON documents are capped at 16 MB, so unbounded lists must live elsewhere."
+
+[[lesson.quiz]]
+q = "An order and its 3 line items, always shown together. Embed or reference?"
+opts = ["Embed", "Reference", "Neither"]
+a = 0
+why = "They are read together and the list is small and bounded."
+
+[[lesson]]
+id = "mongo-validate"
+title = "Schema validation"
+level = "Intermediate"
+sim = "mongo-validate"
+tags = ["mongodb", "validation", "jsonSchema", "data quality"]
+what = "A collection can have a validator, a $jsonSchema rulebook that every insert and update must pass."
+analogy = "A form that will not submit until the required boxes are filled and the numbers make sense."
+problem = "A bug sends a product with a negative price. Nothing stops it, and the sales report quietly goes wrong."
+why = """Flexible documents do not mean any document is fine.
+
+A validator keeps the flexibility you want and blocks the shapes you never want."""
+idea = """Create the collection with validator: { $jsonSchema: { required: [...], properties: { ... } } }.
+
+Each property can set bsonType, minimum, maximum, enum and minLength. A failing write is rejected with a reason."""
+watch = [
+  "The rules the validator checks.",
+  "Your document bouncing off with the exact rule it broke.",
+  "How a bad document skews a simple average when nothing guards the door.",
+]
+explore = "Insert { name: \"X\", price: 5 } and see which rule a one-letter name breaks."
+use = "Fields every reader relies on: prices, required ids, status values from a fixed list."
+avoid = "Do not try to encode every business rule. Keep the validator to shape and range checks."
+costs = [
+  "Every write is checked, which adds a little work per insert and update.",
+  "Turning a validator on over old, messy data rejects updates to those documents until they are fixed.",
+]
+mistakes = [
+  "Adding a validator and forgetting old documents already break it.",
+  "Using bsonType \"int\" for prices that are sent as decimals.",
+]
+
+[[lesson.tries]]
+say = "Remove the validator."
+set = { guard = "none" }
+see = "The negative price is accepted, and the average price drops to 19.89."
+
+[[lesson.tries]]
+say = "Leave out the price."
+set = { doc = '{ name: "Sage" }' }
+see = "Rejected: price is required."
+
+[[lesson.tries]]
+say = "Insert a valid product."
+set = { doc = '{ name: "Sage", price: 7, tags: ["kitchen"] }' }
+see = "Accepted: it passes every rule, and the average price becomes 21."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.createCollection("products", { validator: { $jsonSchema: {
+  bsonType: "object", required: ["name", "price"],
+  properties: { name: { bsonType: "string", minLength: 2 },
+                price: { bsonType: "number", minimum: 0 } } } } })'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''from pymongo.errors import WriteError
+try:
+    products.insert_one({"name": "Sage", "price": -3})
+except WriteError as e:
+    print(e.details["errInfo"])   # which rule failed'''
+
+[[lesson.quiz]]
+q = "What does a validator do with a document that breaks a rule?"
+opts = ["Fixes it", "Rejects the write", "Stores it in another collection"]
+a = 1
+why = "With the default validationAction \"error\", the insert or update is refused."
+
+[[lesson.quiz]]
+q = "Does a validator make MongoDB need a fixed set of columns?"
+opts = ["Yes", "No, documents can still have extra fields unless you forbid them"]
+a = 1
+why = "Rules apply only to what you list; other fields are allowed unless additionalProperties is false."
+
+[[lesson]]
+id = "mongo-index"
+title = "Indexes: COLLSCAN and IXSCAN"
+level = "Intermediate"
+sim = "mongo-index"
+tags = ["mongodb", "index", "explain", "collscan", "ixscan", "performance"]
+what = "An index is a sorted list of one field's values, each pointing at its document. With one, a query reads only the documents it needs."
+analogy = "The index at the back of a book. Instead of reading every page for \"Pune\", you look up P and turn straight to pages 12 and 87."
+problem = "Searching 120 products by price reads all 120 to return 14. At a million products, every search reads a million documents."
+why = """A collection scan grows with the whole collection. Users wait, and the server works for nothing.
+
+An index makes the work grow with the size of the answer instead."""
+idea = """createIndex({ price: 1 }) builds the sorted list. The planner then walks only the range of entries that match, and fetches those documents.
+
+explain(\"executionStats\") shows the plan (COLLSCAN or IXSCAN), keys examined and documents examined."""
+watch = [
+  "Every document lighting up during a COLLSCAN.",
+  "The narrow slice of index entries an IXSCAN walks.",
+  "Documents examined compared with documents returned.",
+]
+explore = "Build the index on cat but query by price: the index is there, yet it cannot help."
+use = "Fields you filter or sort on often, in collections that are more than a few thousand documents."
+avoid = "Do not index every field. Each index slows every insert and takes memory."
+costs = [
+  "Every insert, update and delete must also update each index.",
+  "Indexes take memory; ones that do not fit in RAM are much slower.",
+]
+mistakes = [
+  "Adding an index and never checking explain() to see if it is used.",
+  "Indexing a field with only two values, like a true/false flag, which barely narrows anything.",
+]
+
+[[lesson.tries]]
+say = "Add an index on price."
+set = { ix = "price" }
+see = "IXSCAN: 15 keys walked, 14 documents examined, 14 returned. The other 106 are never touched."
+
+[[lesson.tries]]
+say = "Index cat but keep the price query."
+set = { ix = "cat" }
+see = "Still a COLLSCAN of all 120: an index on cat cannot answer a question about price."
+
+[[lesson.tries]]
+say = "Grow the collection without an index."
+set = { n = 400 }
+see = "The COLLSCAN now examines 400 documents for the same kind of answer."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.createIndex({ price: 1 })
+db.products.find({ price: { $gte: 90 } }).explain("executionStats")
+db.products.getIndexes()'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''products.create_index("price")
+plan = products.find({"price": {"$gte": 90}}).explain()
+print(plan["executionStats"]["totalDocsExamined"])'''
+
+[[lesson.quiz]]
+q = "explain() shows COLLSCAN. What does that mean?"
+opts = ["The query used an index", "Every document was read", "The query failed"]
+a = 1
+why = "COLLSCAN is a full collection scan: no index helped."
+
+[[lesson.quiz]]
+q = "What does an index cost?"
+opts = ["Nothing", "Slower writes and more memory", "Slower reads"]
+a = 1
+why = "Each write must also update every index, and indexes live in memory."
+
+[[lesson]]
+id = "mongo-esr"
+title = "Compound indexes and the ESR rule"
+level = "Advanced"
+sim = "mongo-esr"
+tags = ["mongodb", "compound index", "ESR", "sort", "explain"]
+what = "A compound index sorts by several fields in order. The order of those fields decides which queries it serves well."
+analogy = "A phone book sorted by city, then surname, then first name. Great for \"Smiths in Pune\", useless for \"everyone called Ana\"."
+problem = "Show herbs with at least 20 in stock, cheapest first. Three different indexes give three very different costs."
+why = """A query mixes kinds of conditions: exact matches, a sort order and ranges.
+
+Put them in the wrong order and the database either reads too much or has to sort everything in memory."""
+idea = """The ESR rule: Equality fields first, then Sort fields, then Range fields.
+
+With { cat: 1, price: 1, stock: 1 }, the herb slice is already in price order, so no sort is needed."""
+watch = [
+  "The slice of index entries each order walks.",
+  "Keys examined under each index.",
+  "Whether a sort in memory is needed.",
+]
+explore = "Compare ESR and ERS: ERS reads fewer keys but must sort in memory."
+use = "Queries that combine an exact match, a sort and a range: lists, feeds, dashboards."
+avoid = "Do not start an index with a range field when other fields are exact matches."
+costs = [
+  "ESR may read a few extra keys to avoid the sort.",
+  "Each compound index is its own structure; many of them slow writes down.",
+]
+mistakes = [
+  "Ordering index fields by how often they appear instead of by Equality, Sort, Range.",
+  "Expecting { a: 1, b: 1 } to help a query on b alone. It does not: b is sorted only within each a.",
+]
+
+[[lesson.tries]]
+say = "Put the range before the sort (E, R, S)."
+set = { ix = "ers" }
+see = "Only 9 keys are walked, but the 8 results must be sorted in memory."
+
+[[lesson.tries]]
+say = "Start with the range field."
+set = { ix = "rse" }
+see = "33 keys walked across every category, and still a sort in memory."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.createIndex({ cat: 1, price: 1, stock: 1 })
+db.products.find({ cat: "herb", stock: { $gte: 20 } })
+  .sort({ price: 1 }).explain("executionStats")'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''products.create_index([("cat", 1), ("price", 1), ("stock", 1)])
+cur = products.find({"cat": "herb", "stock": {"$gte": 20}}).sort("price", 1)'''
+
+[[lesson.quiz]]
+q = "In the ESR rule, which fields go first?"
+opts = ["Range", "Sort", "Equality"]
+a = 2
+why = "Exact matches narrow the slice the most, so they lead."
+
+[[lesson.quiz]]
+q = "Why prefer ESR over ERS when both work?"
+opts = ["It reads fewer keys", "It avoids sorting in memory", "It uses less disk"]
+a = 1
+why = "ERS can read fewer keys, but the in-memory sort blocks until every match is collected."
+
+[[lesson]]
+id = "mongo-multikey"
+title = "Multikey and unique indexes"
+level = "Intermediate"
+sim = "mongo-multikey"
+tags = ["mongodb", "multikey", "unique", "index", "duplicates"]
+what = "An index on a list field holds one entry per element (multikey). A unique index refuses two documents with the same key."
+analogy = "A recipe index that lists a recipe under every ingredient it uses; and a coat check that refuses a second ticket with the same number."
+problem = "You search products by tag, and you must never sell two products with the same name."
+why = """Lists need special indexing so any one element can be found quickly.
+
+Uniqueness checked in your app has a race: two requests can both see \"no Mint yet\" and both insert one."""
+idea = """createIndex({ tags: 1 }) becomes multikey automatically when tags holds lists.
+
+createIndex({ name: 1 }, { unique: true }) makes the database itself reject duplicates, even when requests arrive together."""
+watch = [
+  "Entry counts: more index entries than documents for a list field.",
+  "The duplicate insert bouncing off the unique index.",
+  "A unique index that cannot be built because duplicates already exist.",
+]
+explore = "Count the entries for the tags index and compare with the number of tags in all documents."
+use = "Multikey: tags, categories, lists of ids. Unique: emails, usernames, SKUs."
+avoid = "Avoid multikey indexes on lists that can hold thousands of elements."
+costs = [
+  "Each element is an index entry, so long lists make big indexes and slow writes.",
+  "A unique index must check for an existing key on every insert.",
+]
+mistakes = [
+  "Adding a unique index after duplicates exist, and being surprised that it fails.",
+  "Putting two list fields in one compound index; MongoDB refuses documents where both are lists.",
+]
+
+[[lesson.tries]]
+say = "Make the name unique and insert a second Mint."
+set = { case = "unique" }
+see = "The insert fails with E11000 duplicate key error. Sage, a new name, goes in."
+
+[[lesson.tries]]
+say = "Try to add the unique index after a duplicate exists."
+set = { case = "late" }
+see = "Building the index fails because there are already two Basils."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.products.createIndex({ tags: 1 })
+db.products.createIndex({ name: 1 }, { unique: true })
+db.products.find({ tags: "pet-safe" }).explain("executionStats")'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''from pymongo.errors import DuplicateKeyError
+products.create_index("name", unique=True)
+try:
+    products.insert_one({"name": "Mint"})
+except DuplicateKeyError:
+    print("already have Mint")'''
+
+[[lesson.quiz]]
+q = "8 products with 13 tags between them. How many entries in a { tags: 1 } index?"
+opts = ["8", "13", "1"]
+a = 1
+why = "A multikey index has one entry per element."
+
+[[lesson.quiz]]
+q = "Why use a unique index instead of checking in your app?"
+opts = ["It is the only way to sort", "It closes the race between two inserts", "It makes reads faster"]
+a = 1
+why = "Two app servers can check at the same moment; the index rejects the second write."
+
+[[lesson]]
+id = "mongo-agg"
+title = "The aggregation pipeline"
+level = "Intermediate"
+sim = "mongo-agg"
+tags = ["mongodb", "aggregation", "$group", "$match", "pipeline"]
+what = "aggregate() sends documents through a list of stages. Each stage filters, groups, sorts or reshapes them and passes the result on."
+analogy = "A conveyor belt in a sorting office: one station throws out junk mail, the next sorts letters into piles by city, the last counts each pile."
+problem = "The owner wants paid revenue per city, biggest first. find() can filter, but it cannot add up."
+why = """Reports need sums, averages and counts across many documents.
+
+Doing it in the database sends back three numbers instead of thousands of orders."""
+idea = """Stages run in order: $match filters, $group collects documents into piles by an _id expression and computes accumulators ($sum, $avg, $max), $sort orders the result.
+
+Put $match first so later stages see fewer documents."""
+watch = [
+  "Documents failing $match and dropping out.",
+  "Documents flying into piles by city in $group.",
+  "Each pile collapsing into one result document.",
+]
+explore = "Remove the $match stage and see refunded and pending orders count towards the totals."
+use = "Reports, dashboards, counts per category, reshaping data for an API."
+avoid = "Avoid putting $group or $sort before $match on big collections; they then work on everything."
+costs = [
+  "$group and $sort hold their input in memory; big ones spill to disk and slow down.",
+  "Only an early $match or $sort can use an index.",
+]
+mistakes = [
+  "Writing \"$amount\" without the dollar sign: \"amount\" is the text amount, not the field.",
+  "Expecting $group to keep the order of its input.",
+]
+
+[[lesson.tries]]
+say = "Count orders per status instead."
+set = { pipe = '[ { $group: { _id: "$status", n: { $sum: 1 } } }, { $sort: { n: -1 } } ]' }
+see = "Three piles: paid with 6, refunded with 1, pending with 1."
+
+[[lesson.tries]]
+say = "Average paid order per city."
+set = { pipe = '[ { $match: { status: "paid" } }, { $group: { _id: "$city", avg: { $avg: "$amount" } } } ]' }
+see = "Pune averages 27.5, Lagos 23.33…, Oslo 90."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.orders.aggregate([
+  { $match: { status: "paid" } },
+  { $group: { _id: "$city", total: { $sum: "$amount" }, orders: { $sum: 1 } } },
+  { $sort: { total: -1 } }
+])'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''pipeline = [{"$match": {"status": "paid"}},
+            {"$group": {"_id": "$city", "total": {"$sum": "$amount"}}},
+            {"$sort": {"total": -1}}]
+for row in orders.aggregate(pipeline):
+    print(row["_id"], row["total"])'''
+
+[[lesson.quiz]]
+q = "Which stage should usually come first?"
+opts = ["$group", "$sort", "$match"]
+a = 2
+why = "$match shrinks the input for every later stage and can use an index."
+
+[[lesson.quiz]]
+q = "In $group, what does _id decide?"
+opts = ["The output order", "Which pile each document joins", "Which documents are dropped"]
+a = 1
+why = "Documents with the same _id expression value end up in the same group."
+
+[[lesson]]
+id = "mongo-lookup"
+title = "Joining with $lookup and $unwind"
+level = "Intermediate"
+sim = "mongo-lookup"
+tags = ["mongodb", "$lookup", "$unwind", "join", "aggregation"]
+what = "$lookup copies matching documents from another collection into each document as a list. $unwind turns that list into separate documents."
+analogy = "Clipping each customer's contact card to their order slip, then making one slip per card."
+problem = "Orders store only customerId. The invoice page needs the customer's name and city too."
+why = """Referenced data has to be brought together at read time.
+
+$lookup does it inside the database, in one request, instead of one extra query per order."""
+idea = """{ $lookup: { from: \"customers\", localField: \"customerId\", foreignField: \"_id\", as: \"customer\" } } adds a list called customer.
+
+{ $unwind: \"$customer\" } makes it a plain sub-document. With preserveNullAndEmptyArrays, orders with no match are kept."""
+watch = [
+  "The customer each order finds, highlighted on the right.",
+  "An order with no customer getting an empty list.",
+  "What plain $unwind does to that order.",
+]
+explore = "Delete customer c3, then compare plain $unwind with the version that keeps unmatched orders."
+use = "Occasional joins in reports and admin pages, or to combine referenced data for one response."
+avoid = "If every page view needs the join, consider embedding the few fields you show instead."
+costs = [
+  "One search in the other collection per input document; index foreignField.",
+  "Large joined lists can push a document past 16 MB inside the pipeline.",
+]
+mistakes = [
+  "Forgetting that $lookup always returns a list, even for one match.",
+  "Using plain $unwind and silently losing orders with no customer.",
+]
+
+[[lesson.tries]]
+say = "Delete customer c3."
+set = { data = "gone" }
+see = "Order 204 gets an empty customer list, and plain $unwind drops it: 3 orders come out."
+
+[[lesson.tries]]
+say = "Keep unmatched orders."
+set = { data = "gone", unwind = "keep" }
+see = "All 4 orders come out; order 204 simply has no customer field, like a left join."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''db.orders.aggregate([
+  { $lookup: { from: "customers", localField: "customerId", foreignField: "_id", as: "customer" } },
+  { $unwind: { path: "$customer", preserveNullAndEmptyArrays: true } }
+])'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''rows = orders.aggregate([
+    {"$lookup": {"from": "customers", "localField": "customerId",
+                 "foreignField": "_id", "as": "customer"}},
+    {"$unwind": "$customer"}])'''
+
+[[lesson.quiz]]
+q = "What does $lookup put into each document?"
+opts = ["One matching document", "A list of matching documents", "Only the matching _id"]
+a = 1
+why = "The as field is always a list, empty if nothing matched."
+
+[[lesson.quiz]]
+q = "Plain $unwind on an empty list does what?"
+opts = ["Keeps the document", "Drops the document", "Raises an error"]
+a = 1
+why = "No elements means no output documents, unless preserveNullAndEmptyArrays is true."
+
+[[lesson]]
+id = "mongo-replica"
+title = "Replica sets and write concern"
+level = "Advanced"
+sim = "mongo-replica"
+tags = ["mongodb", "replica set", "election", "write concern", "rollback"]
+what = "A replica set keeps copies of the data on several servers. One primary takes writes; secondaries copy its log and elect a new primary if it fails."
+analogy = "A teacher writing on the board while two students copy it into notebooks. If the teacher leaves, the student with the most complete notes takes over."
+problem = "The server holding your data crashes. You need the shop to keep running, and you must not lose orders customers were told were saved."
+why = """One server is one failure away from downtime.
+
+But copying takes time, so what \"saved\" means depends on how many copies exist when the app is told ok."""
+idea = """Secondaries apply the primary's oplog a little behind. If the primary goes silent, a majority elects the most up-to-date member.
+
+Write concern w: 1 answers after the primary alone has the write; w: \"majority\" waits until most members do."""
+watch = [
+  "The write that only the crashing primary had.",
+  "The election and the new primary.",
+  "The old primary coming back and rolling back its lost write.",
+]
+explore = "Raise the lag and watch the w: \"majority\" acknowledgement take longer."
+use = "Every production MongoDB deployment: three members is the usual minimum."
+avoid = "Do not use w: 1 for writes you cannot afford to lose, like payments."
+costs = [
+  "w: \"majority\" adds the time for a secondary to copy each write.",
+  "Reading from secondaries can return slightly old data.",
+]
+mistakes = [
+  "Running two members only: if one fails, the other cannot reach a majority to elect itself.",
+  "Treating an acknowledged w: 1 write as durable across failover.",
+]
+
+[[lesson.tries]]
+say = "Use w: \"majority\"."
+set = { w = "majority" }
+see = "Each write waits for a secondary. Nothing is rolled back, and the final stock is 23 on every member."
+
+[[lesson.tries]]
+say = "Make replication slow."
+set = { lag = 400 }
+see = "With w: 1 the stock = 24 write is still lost, and the old primary rolls it back when it returns."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''rs.status()
+db.orders.insertOne({ item: "Basil" }, { writeConcern: { w: "majority", wtimeout: 5000 } })'''
+
+[[lesson.real]]
+title = "PyMongo"
+lang = "Python"
+code = '''from pymongo import WriteConcern
+safe = db.get_collection("orders", write_concern=WriteConcern(w="majority"))
+safe.insert_one({"item": "Basil"})'''
+
+[[lesson.quiz]]
+q = "With w: 1, the app gets \"ok\" when…"
+opts = ["every member has the write", "a majority has it", "the primary alone has it"]
+a = 2
+why = "w: 1 waits only for the primary, so a failover can lose the write."
+
+[[lesson.quiz]]
+q = "Why do replica sets usually have three members?"
+opts = ["For faster writes", "So two can still form a majority if one fails", "MongoDB requires exactly three"]
+a = 1
+why = "An election needs a majority; two of three still have one."
+
+[[lesson]]
+id = "mongo-shard"
+title = "Sharding and the shard key"
+level = "Advanced"
+sim = "mongo-shard"
+tags = ["mongodb", "sharding", "shard key", "hot shard", "mongos"]
+what = "Sharding splits one collection across several replica sets (shards) by a shard key. A router, mongos, sends each request to the right shard."
+analogy = "A post office split into counters by surname: A to H, I to P, Q to Z. Fine for names, terrible if every letter that day is for \"Zhang\"."
+problem = "Orders outgrow one server. You split them over three shards, but the new shards sit idle while one is overwhelmed."
+why = """The shard key decides where every new document goes and which shards each query must ask.
+
+A key that only grows, like a date, sends every insert to the last range."""
+idea = """Ranged keys keep nearby values together, good for range queries. Hashed keys spread inserts evenly but scatter ranges.
+
+Queries that include the shard key are targeted to one shard; others ask every shard (scatter-gather)."""
+watch = [
+  "Each new order flying from the router to its shard.",
+  "One shard turning red when every insert lands there.",
+  "How many shards a query has to ask.",
+]
+explore = "Compare the ranged date key with the hashed one, then query by a field that is not the shard key."
+use = "When one replica set cannot hold the data or take the write load any more."
+avoid = "Do not shard early. It adds servers, a router and harder operations."
+costs = [
+  "Queries without the shard key ask every shard and wait for the slowest.",
+  "Changing a shard key later means moving data; choose carefully.",
+]
+mistakes = [
+  "Sharding on a timestamp or auto-increment id and getting one hot shard.",
+  "Choosing a key with few values, like country, so chunks cannot be split.",
+]
+
+[[lesson.tries]]
+say = "Hash the date instead."
+set = { key = "hash" }
+see = "The six new orders spread 2, 2, 2 across the shards."
+
+[[lesson.tries]]
+say = "Query by a field that is not the shard key."
+set = { q = "other" }
+see = "The router asks all three shards and merges the answers: a scatter-gather query."
+
+[[lesson.real]]
+title = "mongosh"
+lang = "mongosh"
+code = '''sh.enableSharding("shop")
+sh.shardCollection("shop.orders", { customerId: 1, orderDate: 1 })
+db.orders.find({ customerId: "c34" }).explain()   // which shards were asked'''
+
+[[lesson.real]]
+title = "Hashed key"
+lang = "mongosh"
+code = '''sh.shardCollection("shop.events", { deviceId: "hashed" })'''
+
+[[lesson.quiz]]
+q = "Sharding by an ever-increasing date sends new inserts…"
+opts = ["evenly to all shards", "to the shard with the newest range", "to a random shard"]
+a = 1
+why = "Every new date is above all existing ones, so it falls in the last chunk."
+
+[[lesson.quiz]]
+q = "A query does not include the shard key. What does mongos do?"
+opts = ["Rejects it", "Asks every shard", "Asks the primary shard only"]
+a = 1
+why = "Without the key it cannot know where matches live, so it scatters and gathers."

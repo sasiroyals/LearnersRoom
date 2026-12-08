@@ -71,10 +71,10 @@ function nqRand(seed){ let s = (seed >>> 0) || 1; return ()=>{ s ^= s << 13; s ^
 
 /* ---------- leaderless replication with quorums (Dynamo-style, as in Cassandra) ----------
    cfg: {nodes:['n1',…], N, W, R, lat:{n1:ms,…} (one-way delay coordinator to node), seed, readRepair:true, hinted:true}
-   script: [{at, op:'write', key, val} | {at, op:'read', key} | {at, op:'down', node} | {at, op:'up', node}]
+   script: [{at, op:'write', key, val, W?} | {at, op:'read', key, R?} | {at, op:'down', node} | {at, op:'up', node}]
    Every write carries a timestamp; a read returns the newest version among the replies it waited for. */
 function nqQuorumSim(cfg, script){
-  const rnd = nqRand(cfg.seed || 1), N = cfg.N || 3, W = cfg.W || 2, R = cfg.R || 2;
+  const rnd = nqRand(cfg.seed || 1), N = cfg.N || 3, W0 = cfg.W || 2, R0 = cfg.R || 2, W = W0, R = R0;
   /* every node keeps the versions it has received, each with the time it arrived, so "what node X holds at time t"
      is the newest version that had arrived by t: a write is on its way to slow replicas for a while */
   const nodes = {}; cfg.nodes.forEach(n=> nodes[n] = {id:n, up:true, vers:{}, hints:[]});
@@ -104,6 +104,7 @@ function nqQuorumSim(cfg, script){
     }
     const reps = ring.owners(op.key, N);
     if(op.op==='write'){
+      const W = op.W || W0;
       ts += 1; const stamp = op.ts || ts;
       const sends = reps.map(n=> ({n, d:lat(n, op.lat), up:nodes[n].up}));
       snap(t0, `Write ${op.key} = ${op.val} (timestamp ${stamp}). The coordinator sends it to the ${N} replicas: ${reps.join(', ')}.`, {msgs:sends.map(s=> ({id:++mid, from:'client', to:s.n, kind:s.up ? 'write' : 'lost', label:`${op.key}=${op.val}`})), client:{op:'write', key:op.key, val:op.val, state:'sending'}, kind:'send', via:op.via});
@@ -122,6 +123,7 @@ function nqQuorumSim(cfg, script){
         : `Only ${acks.length} replica${acks.length===1 ? '' : 's'} answered but W = ${W}. The write fails with an "unavailable" error (the replicas that did store it keep the value).`,
         {msgs: acks.slice(0, Math.max(W, 1)).map(s=> ({id:++mid, from:s.n, to:'client', kind:'ack', label:'ok'})), client:{op:'write', key:op.key, val:op.val, state: ok ? 'ok' : 'fail', took}, kind: ok ? 'ok' : 'fail', via:op.via});
     } else {
+      const R = op.R || R0;
       const sends = reps.map(n=> ({n, d:lat(n, op.lat), up:nodes[n].up}));
       const asked = sends.filter(s=> s.up).sort((a, b)=> a.d - b.d);
       snap(t0, `Read ${op.key}. The coordinator asks the replicas and waits for the first R = ${R} answers.`, {msgs: sends.map(s=> ({id:++mid, from:'client', to:s.n, kind:s.up ? 'read' : 'lost', label:op.key})), client:{op:'read', key:op.key, state:'sending'}, kind:'send', via:op.via});
@@ -170,7 +172,7 @@ function nqLeaderSim(cfg, script){
       const sends = ids.filter(n=> n!==primary).map(n=> ({from:primary, to:n, at:clock + lagOf(n), entry:e}));
       sends.forEach(s=> pending.push(s));
       const w = cfg.w==='majority' ? maj : (cfg.w || 1);
-      if(w===1){ results.push({op:'write', ok:true, took:2, key:op.key}); snap(`Write ${op.key} = ${op.val}. The primary stores it and answers at once (write concern w: 1). The secondaries get it later, ${ids.slice(1).map(n=> `${n} after ${lagOf(n)} ms`).join(', ')}.`, {msgs:[{id:++mid, from:'client', to:primary, kind:'write', label:`${op.key}=${op.val}`}], client:{op:'write', state:'ok', key:op.key, val:op.val, took:2}, kind:'ok'}); }
+      if(w===1){ results.push({op:'write', ok:true, took:2, key:op.key}); snap(`Write ${op.key} = ${op.val}. The primary stores it and answers at once (write concern w: 1). The secondaries get it later, ${ids.filter(n=> n!==primary && st[n].up).map(n=> `${n} after ${lagOf(n)} ms`).join(', ')}.`, {msgs:[{id:++mid, from:'client', to:primary, kind:'write', label:`${op.key}=${op.val}`}], client:{op:'write', state:'ok', key:op.key, val:op.val, took:2}, kind:'ok'}); }
       else {
         const ups = sends.filter(s=> st[s.to].up).sort((a, b)=> a.at - b.at);
         if(ups.length + 1 < w){ results.push({op:'write', ok:false, key:op.key}); snap(`Write ${op.key} = ${op.val} with w: "majority". Only ${ups.length + 1} of ${ids.length} members are up, so the majority acknowledgement never comes: the write times out (it may still be applied on the primary).`, {msgs:[{id:++mid, from:'client', to:primary, kind:'write', label:`${op.key}=${op.val}`}], client:{op:'write', state:'fail', key:op.key, val:op.val}, kind:'fail'}); continue; }

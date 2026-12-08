@@ -13,3 +13,42 @@ stage = "serving"
 title = "AI inference router"
 level = "Hard"
 focus = "GPU pools, batching, admission control, streaming"
+
+[[stage]]
+id = "retrieval"
+title = "Retrieval and RAG"
+blurb = "Chunking, embeddings, vector stores, hybrid search and reranking behind answers grounded in your own data."
+
+[[problem]]
+id = "rag-chat"
+stage = "retrieval"
+title = "Chat over company documents"
+level = "Medium"
+focus = "Ingestion, vector store, retrieval, context budget, citations"
+free = true
+
+[[problem]]
+id = "semantic-search"
+stage = "retrieval"
+title = "Semantic product search"
+level = "Medium"
+focus = "Embeddings, hybrid search, reranking, freshness"
+
+[[stage]]
+id = "traffic"
+title = "Traffic control and cost"
+blurb = "Small fast models, cancelled work, reused prompts and many fine-tunes on shared GPUs."
+
+[[problem]]
+id = "code-assistant"
+stage = "traffic"
+title = "Code completion assistant"
+level = "Hard"
+focus = "Tight latency, small models, cancelling stale requests, prefix caching"
+
+[[problem]]
+id = "finetuned-models"
+stage = "traffic"
+title = "Many fine-tuned models on shared GPUs"
+level = "Hard"
+focus = "LoRA adapters, multi-tenancy, fair scheduling"

@@ -1,0 +1,201 @@
+id = "semantic-caching"
+title = "Semantic caching"
+stage = "cost"
+focus = "Reuse answers to questions that mean the same thing, and only those"
+lab = "semcache"
+icon = "semcache"
+summary = "People rarely type the same words twice, so an ordinary cache keyed on the exact text almost never hits. A semantic cache embeds each question and reuses a stored answer when a new question is close enough in meaning. It can skip the model for a large share of repeated questions, and it can also hand someone the answer to a different question. The threshold, and what else must match, are the design."
+analogy = "A help desk that keeps a folder of answered questions. \"How long is delivery?\" and \"How many days until my parcel arrives?\" get the same printed answer. But \"Do you ship to Mexico?\" must not get the Canada page, however similar the wording."
+edge = [["users", "app"], ["app", "embed"], ["app", "cache"], ["app", "gpu"]]
+
+[[node]]
+id = "users"
+label = "Customers"
+kind = "client"
+tools = "Support chat on a shop's website"
+x = 80
+y = 250
+note = "Ask the same few dozen things in endless wordings."
+
+[[node]]
+id = "app"
+label = "Support service"
+kind = "service"
+tools = "Python or Go service"
+x = 320
+y = 250
+note = "Embeds the question, checks the cache, calls the model on a miss."
+
+[[node]]
+id = "embed"
+label = "Embedding service"
+kind = "embed"
+tools = "A small encoder (384 numbers) on an L4"
+x = 560
+y = 90
+note = "About 5 ms per question."
+
+[[node]]
+id = "cache"
+label = "Semantic cache"
+kind = "semcache"
+tools = "Redis or a vector index of answered questions, with answers and expiry"
+x = 820
+y = 180
+note = "Nearest stored question in about 1.7 ms."
+
+[[node]]
+id = "gpu"
+label = "Model"
+kind = "gpu"
+tools = "8B model on H100s"
+x = 600
+y = 420
+note = "About $0.00008 an answer (1,000 + 250 tokens)."
+
+# ---------- chapters ----------
+[[sim]]
+id = "hit"
+title = "Same meaning, different words"
+intro = "\"How long does delivery take?\" was answered an hour ago. Now someone asks \"How long is delivery?\". Similarities are real cosines between the lab's hand-made vectors."
+outro = "An exact-text cache would have missed: the words differ. The semantic cache found a stored question with similarity 1.000 and answered in about 7 ms, without the GPU."
+stats = {"Model calls" = "1"}
+data = {cache = "1 answer stored"}
+step = [
+  {from = "users", to = "app", msg = "How long is delivery?", talk = "How long is delivery?", say = "Different words from the stored question."},
+  {from = "app", to = "embed", msg = "embed", talk = "Turn it into a vector.", say = "About **5 ms** on the small encoder.", ms = 5, took = "embed"},
+  {from = "app", to = "cache", msg = "nearest stored question", talk = "Anything close?", say = "Nearest: \"How long does delivery take?\", similarity **1.000** in the lab's vectors. Above the 0.95 threshold: a **hit**.", ms = 2, took = "lookup", ask = {q = "Why does an exact-text cache miss here?", options = ["It is too slow", "The words differ, even though the question is the same", "It was expired"], answer = 1, why = "In the lab, exact text catches 1 question in 17; meaning catches up to 12."}},
+  {from = "cache", to = "app", msg = "stored answer", talk = "3 to 5 working days...", say = "About 7 ms in all. No model call."},
+]
+
+[[sim]]
+id = "wrong"
+title = "Close is not the same"
+intro = "The cache holds the answer to \"Do you ship to Canada?\". Now someone asks \"Do you ship to Mexico?\"."
+outro = "The two questions differ in one word, and the vectors are 0.962 similar: above a 0.95 threshold. Raising the threshold to 0.98 stops it, and also stops good hits. Checking that the named country matches stops it without losing them."
+step = [
+  {from = "users", to = "app", msg = "Do you ship to Mexico?", talk = "Do you ship to Mexico?", say = "A different answer: say we do not ship there."},
+  {from = "app", to = "cache", msg = "nearest stored question", talk = "Anything close?", say = "\"Do you ship to Canada?\": similarity **0.962**. Above 0.95.", ask = {q = "What happens if this counts as a hit?", options = ["A slightly worse answer", "The customer is told the Canada policy: a confidently wrong answer", "Nothing; the model checks it"], answer = 1, why = "A cache hit skips the model entirely; nothing checks it."}},
+  {from = "app", to = "cache", msg = "same named things? Mexico ≠ Canada", talk = "Do both mention the same country?", say = "The service also stores the **named things** (countries, products, plans) of each question. They differ, so this is a miss."},
+  {from = "app", to = "gpu", msg = "ask the model", talk = "Do we ship to Mexico?", say = "The model answers, and the answer is stored for the next Mexico question."},
+]
+
+[[sim]]
+id = "safe"
+title = "What may be cached at all"
+intro = "\"Where is my order?\" is a common question too."
+outro = "Answers that depend on who is asking, on live data, or on private details are never shared through the cache. Cache general answers, partition by anything that changes the answer, and expire them when the facts behind them change."
+step = [
+  {from = "users", to = "app", msg = "Where is my order?", talk = "Where is my order?", say = "Thousands of customers ask this every day, in the same words."},
+  {from = "app", to = "cache", msg = "skip the cache", talk = "Not for this one.", say = "The answer depends on **who asks**: one customer's tracking details must never reach another.", ask = {q = "Which question is safe to cache across customers?", options = ["Where is my order?", "What is your refund policy?", "What is my account balance?"], answer = 1, why = "Only answers that are the same for everyone."}},
+  {from = "app", to = "gpu", msg = "answer with this customer's data", talk = "Look up order 4417 for this customer.", say = "The model, with this customer's own data."},
+  {from = "app", to = "cache", msg = "refund policy changed: clear", talk = "Forget the refund answers.", say = "When a policy changes, its cached answers are deleted, or they are expired after hours anyway.", ask = {q = "How long should cached answers live?", options = ["Forever", "Until the facts behind them change, with a time limit as a backstop", "One second"], answer = 1, why = "Stale policy answers are wrong answers."}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Support chat at its busiest. Every question is embedded and looked up; 35% hit (the lab's rate at 0.95 with named things checked) and skip the model. Capacities come from this module's models. Turn the cache off to see what it was saving."
+rps = 100
+flow = [
+  {name = "Questions", share = 1.0, path = ["users", "app", "embed", "cache", "gpu"], cache = "cache", hit = 0.35},
+]
+node = [
+  {id = "app", n = 2},
+  {id = "embed", n = 1, embed = {model = "small"}},
+  {id = "cache", n = 1, vec = {n = 1000000, dims = 384}},
+  {id = "gpu", n = 6, max = 60, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
+]
+goal = [
+  {text = "Push traffic until the **model** goes past 100%.", overload = "gpu", hold = 2},
+  {text = "Answer **300** questions a second with under **1%** errors.", rps = 300, err = 1, win = "About 10 GPUs with the cache; about 15 without it."},
+  {text = "Turn the **cache** off at **300** a second and watch the **model** pass 100%.", rps = 300, cache = false, overload = "gpu", hold = 2},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Exact-text caches rarely hit on natural language: people word the same question differently. A **semantic cache** stores the embedding of each answered question and reuses the answer when a new question's embedding is close enough (cosine similarity at or above a **threshold**).",
+  "Similar wording is not the same question. \"Ship to Canada?\" and \"Ship to Mexico?\" are 0.962 similar in the lab and need different answers. A low threshold gives wrong answers; a high one gives few hits. Requiring the **named things** (country, product, plan) to match lets a lower threshold through safely.",
+  "Cache only answers that are the same for everyone, partition by anything that changes the answer, and expire entries when the facts behind them change. A hit skips the model, so nothing checks it.",
+]
+flow_title = "One question"
+flow = [
+  {t = "Embed", d = "small encoder, about 5 ms"},
+  {t = "Look up", d = "nearest stored question, about 2 ms"},
+  {t = "Check", d = "threshold and named things"},
+  {t = "Hit or miss", d = "stored answer, or model + store"},
+]
+key = [
+  {term = "Semantic cache", means = "A cache keyed by meaning (an embedding) instead of exact text."},
+  {term = "Similarity threshold", means = "How close a stored question must be to count as a hit."},
+  {term = "False hit", means = "A hit that returns the answer to a different question."},
+  {term = "Partitioning", means = "Separate caches or keys for anything that changes the answer."},
+  {term = "Invalidation", means = "Deleting cached answers when their facts change."},
+]
+numbers = [
+  "In the lab's 17 questions: exact text **1** hit; meaning at 0.80 **12** hits with **4** wrong; at 0.95 with named things **6** hits, none wrong.",
+  "A hit costs about **7 ms** and no GPU; a miss about **$0.00008** of GPU time (8B, 1,000 + 250 tokens).",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Hit", text = ["Different words, same meaning.", "No model call."], sim = "hit"},
+  {title = "False hit", text = ["Similar is not the same.", "Check the named things."], sim = "wrong"},
+  {title = "Safe to cache", text = ["Only answers that are the same for everyone.", "Expire when facts change."], sim = "safe"},
+]
+choose = [
+  {q = "Your semantic cache gave a customer the wrong shipping policy. What do you change?", option = [
+    {name = "Require named things (country, product) to match, keep a high threshold", grade = "Strong", text = "Stops near-identical questions with different answers.", sim = "wrong"},
+    {name = "Lower the threshold for more hits", grade = "Weak", text = "More wrong answers."},
+  ]},
+  {q = "Which answers do you cache?", option = [
+    {name = "General answers that are the same for everyone, expired when their facts change", grade = "Strong", text = "Safe and fresh.", sim = "safe"},
+    {name = "Everything, including account questions", grade = "Weak", text = "One customer's details could reach another."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Threshold", pick = "High, plus named-thing checks", over = "Low for more hits", why = "A wrong cached answer costs more than a model call."},
+  {choice = "Scope", pick = "General answers only", over = "Everything", why = "Personal answers must never cross users."},
+  {choice = "Key", pick = "Meaning", over = "Exact text", why = "Exact text hit 1 in 17 in the lab."},
+]
+related = []
+
+[learn.interview]
+intro = "Show both sides of a semantic cache: the GPU it saves and the wrong answers it can give."
+when = [
+  "High-volume assistants with repetitive questions.",
+  "Asked to cut model cost.",
+  "FAQ-style support bots.",
+]
+say = [
+  {weak = "We cache LLM responses.", strong = "We cache by meaning with a high similarity threshold and require named things like the country to match, only for answers that are the same for everyone, expired when the policy changes."},
+  {weak = "Semantic caching saves money.", strong = "Each hit skips about $0.00008 of GPU work and answers in about 7 ms, but a hit is never checked, so a false hit is a confidently wrong answer."},
+]
+traps = [
+  "A low threshold chasing hit rate.",
+  "Caching answers that depend on who is asking.",
+  "No invalidation when the facts change.",
+]
+
+[[learn.check]]
+q = "Why does an exact-text cache rarely hit on chat questions?"
+options = ["It is too small", "People word the same question differently", "Hashes collide"]
+answer = 1
+why = "That is why the key is an embedding."
+
+[[learn.check]]
+q = "\"Ship to Canada?\" and \"Ship to Mexico?\" are very similar. What prevents a wrong hit?"
+options = ["A lower threshold", "Requiring the named country to match", "A bigger cache"]
+answer = 1
+why = "Meaning is close; the answer depends on one word."
+
+[[learn.check]]
+q = "Which answer should never be served from a shared cache?"
+options = ["Your refund policy", "A customer's order status", "Opening hours"]
+answer = 1
+why = "It depends on who asks."
+
+[[learn.check]]
+q = "Raising the threshold from 0.80 to 0.98 does what?"
+options = ["More hits", "Fewer wrong answers and fewer hits", "Nothing"]
+answer = 1
+why = "In the lab: 12 hits with 4 wrong at 0.80, 5 hits with none wrong at 0.98."

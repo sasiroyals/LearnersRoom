@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from aisd_serve import serve
+from aisd_serve import embed, guard, rerank, serve, vector
 
 DESIGN = Path(__file__).resolve().parent.parent / "content" / "design"
 FILES = sorted(p for p in DESIGN.glob("*.toml") if p.name not in ("catalog.toml", "glossary.toml"))
@@ -19,11 +19,11 @@ FILES += sorted(p for p in (DESIGN / "concepts").glob("*.toml")
 AISD = DESIGN.parent / "ai-sd"
 FILES += sorted(p for p in [*AISD.glob("*.toml"), *(AISD / "concepts").glob("*.toml")]
                 if p.name != "catalog.toml" and "play" in tomllib.loads(p.read_text()))
-CAP = {"gpu": 20, "vector": 1500, "client": 1e9, "ext": 1e9, "cdn": 1e6, "lb": 50000, "gateway": 20000, "service": 3000, "worker": 1000, "cache": 80000,
+CAP = {"semcache": round(vector(n=1e6, dims=384)["qps"]), "guard": round(guard()["qps"]), "gpu": 20, "vector": round(vector()["qps"]), "embed": round(embed()["query_s"]), "client": 1e9, "ext": 1e9, "cdn": 1e6, "lb": 50000, "gateway": 20000, "service": 3000, "worker": 1000, "cache": 80000,
        "db": 4000, "queue": 20000, "stream": 50000, "store": 5000, "search": 3000, "dns": 50000}
-MS = {"gpu": 300, "vector": 8, "client": 0, "ext": 60, "cdn": 1, "lb": 1, "gateway": 1, "service": 2, "worker": 5, "cache": 1, "db": 5, "queue": 3,
+MS = {"semcache": vector(n=1e6, dims=384)["ms"] + 1, "guard": guard()["ms"], "gpu": 300, "vector": vector()["ms"], "embed": embed()["query_ms"], "client": 0, "ext": 60, "cdn": 1, "lb": 1, "gateway": 1, "service": 2, "worker": 5, "cache": 1, "db": 5, "queue": 3,
       "stream": 3, "store": 30, "search": 20, "dns": 2}
-COST = {"gpu": 5000, "vector": 700, "client": 0, "ext": 0, "cdn": 400, "lb": 200, "gateway": 150, "service": 120, "worker": 120, "cache": 300, "db": 900,
+COST = {"semcache": round(vector(n=1e6, dims=384)["usd_month"]), "guard": round(guard()["usd_hour"] * 730), "gpu": 5000, "vector": round(vector()["usd_month"]), "embed": round(embed()["usd_hour"] * 730), "client": 0, "ext": 0, "cdn": 400, "lb": 200, "gateway": 150, "service": 120, "worker": 120, "cache": 300, "db": 900,
         "queue": 150, "stream": 400, "store": 100, "search": 600, "dns": 100}
 SLIDER = sorted({round(10 ** (2 + v / 1000 * 3.3)) for v in range(1001)})
 
@@ -40,6 +40,22 @@ class Model:
                 S = serve(**o["serve"])
                 self.set[i] = dict(cap=S["rps"], ms=S["ttft"] * 1000, cost=S["usd_hour"] * 730, n0=o.get("n", 1),
                                    max=o.get("max", 40), fixed=False)
+                continue
+            if "guard" in o:  # a guardrail classifier: aiGuard
+                Gd = guard(**o["guard"])
+                self.set[i] = dict(cap=Gd["qps"], ms=Gd["ms"], cost=Gd["usd_hour"] * 730, n0=o.get("n", 1), max=o.get("max", 40), fixed=False)
+                continue
+            if "rerank" in o:  # a cross-encoder reranker: aiRerank
+                R = rerank(**o["rerank"])
+                self.set[i] = dict(cap=R["qps"], ms=R["ms"], cost=R["usd_hour"] * 730, n0=o.get("n", 1), max=o.get("max", 40), fixed=False)
+                continue
+            if "vec" in o or "embed" in o:  # a vector store copy or an embedding service: aiVector / aiEmbed
+                V = vector(**o["vec"]) if "vec" in o else None
+                E = embed(**o["embed"]) if "embed" in o else None
+                chunks = E and "chunk" in o["embed"]  # embedding documents: chunks a second
+                self.set[i] = dict(cap=V["qps"] if V else E["chunk_s"] if chunks else E["query_s"],
+                                   ms=V["ms"] if V else 1000 * (0.005 + o["embed"]["chunk"] / E["tok_s"]) if chunks else E["query_ms"],
+                                   cost=V["usd_month"] if V else E["usd_hour"] * 730, n0=o.get("n", 1), max=o.get("max", 40), fixed=False)
                 continue
             self.set[i] = dict(cap=o.get("cap", CAP[k]), ms=o.get("ms", MS[k]), cost=o.get("cost", COST[k]), n0=o.get("n", 1),
                                max=o.get("max", 40), fixed=k in ("client", "ext"))

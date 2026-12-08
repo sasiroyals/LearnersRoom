@@ -141,12 +141,20 @@ function nqRows(t, cur){
     return `<li class="ds-t db-tile${cur===L.id ? ' cur' : ''}"><button type="button" data-les="${L.id}" ${cur===L.id ? 'aria-current="page"' : ''}><span class="db-thumb" data-thumb="${L.id}"></span><span class="db-tile-f">${ico}<span class="ds-tn">${esc(L.title)}</span><span class="ds-tl">${esc(L.level)}</span></span></button></li>`;
   }).join('');
 }
+/* The track a learner is working in starts open: the one holding the lesson they touched last, else the next lesson. */
+function nqHotTrack(){
+  const last = NQ_ORDER.map(id=> [id, nqP(id).at || 0]).filter(x=> x[1]).sort((a, b)=> b[1] - a[1])[0];
+  const id = last ? last[0] : (nqNext() || {}).id;
+  const t = NQ.tracks.find(t=> t.lessons.includes(id)) || NQ.tracks[0];
+  return t && t.id;
+}
 function nqIndex(){
+  const hot = nqHotTrack();
   return `<div class="ds-learn db-learn">
     <label class="ds-search">${DS_ICON.search}<input type="search" id="nq-q" placeholder="Find a topic, like quorum or sort key" value="${esc(nq.q)}" autocomplete="off"></label>
     <ol class="ds-mods">${NQ.tracks.map((t, i)=>{
       const rows = nqRows(t); if(nq.q && !rows) return '';
-      const open = nq.q || nq.open[t.id] || (nq.open[t.id]===undefined && NQ.tracks.length===1), done = t.lessons.filter(nqDone).length;
+      const open = nq.q || nq.open[t.id] || (nq.open[t.id]===undefined && t.id===hot), done = t.lessons.filter(nqDone).length;
       return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(i + 1).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${done}/${t.lessons.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;

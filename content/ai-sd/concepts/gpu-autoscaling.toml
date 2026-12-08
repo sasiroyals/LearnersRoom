@@ -33,7 +33,7 @@ kind = "gpu"
 tools = "H100 servers running an 8B model with vLLM"
 x = 520
 y = 250
-note = "Each server answers about **19** chat requests a second; the autoscaler aims to keep them about 70% busy."
+note = "Each server answers about **25** chat requests a second; the autoscaler aims to keep them about 70% busy."
 
 [[node]]
 id = "metrics"
@@ -95,28 +95,28 @@ outro = "Over the two-hour launch, about 3% of requests were dropped, almost all
 stats = {"Servers ready" = "15", "Dropped" = "0%"}
 step = [
   {from = "users", to = "router", msg = "12:00 → 800 requests/s", talk = "The launch is live.", say = "Four times the traffic in two minutes."},
-  {from = "router", to = "fleet", msg = "15 servers: about 290/s max", talk = "We can only answer about 290 a second.", say = "Each server finishes about 19 a second at full batch; the rest are rejected or time out.", stats = {"Dropped" = "rising"}},
+  {from = "router", to = "fleet", msg = "15 servers: about 370/s max", talk = "We can only answer about 370 a second.", say = "Each server finishes about 25 a second at full batch; the rest are rejected or time out.", stats = {"Dropped" = "rising"}},
   {from = "fleet", to = "metrics", msg = "queue and batch full", talk = "Requests are waiting everywhere.", say = "The signal is **requests waiting and running per server**, not CPU or GPU percent.", ask = {q = "Why is GPU utilisation a poor scaling signal for model servers?", options = ["GPUs do not report it", "It reads near 100% whenever anything runs, so it cannot tell a half-full batch from an overloaded one", "It is too expensive to read"], answer = 1, why = "The batch can grow a lot before each step slows down. Queue length and batch occupancy show real pressure."}},
-  {from = "metrics", to = "scaler", msg = "want 60 servers", talk = "We need 60 servers.", say = "800 ÷ (19 × 0.7) ≈ 60."},
-  {from = "scaler", to = "fleet", msg = "launch 45 instances", talk = "Starting 45 more.", say = "They arrive about **5.4 minutes** later. Until then, most of the extra traffic is dropped.", stats = {"Servers ready" = "15 → 60 at 12:07", "Dropped" = "3% of the launch"}},
+  {from = "metrics", to = "scaler", msg = "want 47 servers", talk = "We need 47 servers.", say = "800 ÷ (24.6 × 0.7) ≈ 47."},
+  {from = "scaler", to = "fleet", msg = "launch 32 instances", talk = "Starting 32 more.", say = "They arrive about **5.4 minutes** later. Until then, most of the extra traffic is dropped.", stats = {"Servers ready" = "15 → 47 at 12:07", "Dropped" = "3% of the launch"}},
 ]
 
 [[sim]]
 id = "ready"
 title = "Warm pools and scheduled scaling"
 intro = "Two fixes. A warm pool keeps stopped machines that already have the image and weights on their local disk. And because the launch is in the calendar, a scheduled action can grow the fleet before it starts."
-outro = "With a scheduled scale-up at 11:45 nothing was dropped, and the day cost about $4,450 in GPU time instead of $11,060 for a fleet sized for the launch all day. A warm pool alone cuts the launch's dropped requests to about 1%."
+outro = "With a scheduled scale-up at 11:45 nothing was dropped, and the day cost about $3,510 in GPU time instead of $8,750 for a fleet sized for the launch all day. A warm pool alone cuts the launch's dropped requests to about 1%."
 stats = {"Dropped in the launch" = "-", "GPU cost for the day" = "-"}
 step = [
-  {from = "scaler", to = "pool", msg = "wake 45 stopped instances", talk = "Wake the warm pool.", say = "Start the machine **60 s**, weights from local disk at about 5 GB/s **3 s**, warm-up **30 s**: about **1.5 minutes**.", ms = 93000, took = "warm start"},
+  {from = "scaler", to = "pool", msg = "wake 32 stopped instances", talk = "Wake the warm pool.", say = "Start the machine **60 s**, weights from local disk at about 5 GB/s **3 s**, warm-up **30 s**: about **1.5 minutes**.", ms = 93000, took = "warm start"},
   {from = "pool", to = "fleet", msg = "ready in 1.5 min, not 5.4", talk = "We are serving.", say = "Stopped machines pay only for their disks. The gap is shorter, but still there.", stats = {"Dropped in the launch" = "≈ 1%"}},
-  {from = "scaler", to = "fleet", msg = "11:45 scheduled: at least 60", talk = "The launch is at noon; get ready now.", say = "A **scheduled action** raises the minimum before a known event, and lowers it again afterwards.", stats = {"Dropped in the launch" = "0%"}, ask = {q = "What should decide how far ahead to scale before a known event?", options = ["Always one hour", "The time a new server takes to become ready, plus a safety margin", "It does not matter"], answer = 1, why = "Ready capacity must exist when traffic arrives: start them at least one cold start earlier."}},
-  {from = "metrics", to = "scaler", msg = "14:10: quiet for 10 min → scale in", talk = "Traffic is back to normal.", say = "Scale in slowly; adding back costs minutes each time.", stats = {"GPU cost for the day" = "$4,450 vs $11,060 fixed"}, ask = {q = "Traffic falls at 14:00. Why wait 10 minutes before removing servers?", options = ["Clouds bill by the hour anyway", "If traffic comes back, every server removed costs another 5-minute cold start", "Removing servers is slow"], answer = 1, why = "A cooldown avoids flapping: removing and re-adding servers drops requests each time."}},
+  {from = "scaler", to = "fleet", msg = "11:45 scheduled: at least 47", talk = "The launch is at noon; get ready now.", say = "A **scheduled action** raises the minimum before a known event, and lowers it again afterwards.", stats = {"Dropped in the launch" = "0%"}, ask = {q = "What should decide how far ahead to scale before a known event?", options = ["Always one hour", "The time a new server takes to become ready, plus a safety margin", "It does not matter"], answer = 1, why = "Ready capacity must exist when traffic arrives: start them at least one cold start earlier."}},
+  {from = "metrics", to = "scaler", msg = "14:10: quiet for 10 min → scale in", talk = "Traffic is back to normal.", say = "Scale in slowly; adding back costs minutes each time.", stats = {"GPU cost for the day" = "$3,510 vs $8,750 fixed"}, ask = {q = "Traffic falls at 14:00. Why wait 10 minutes before removing servers?", options = ["Clouds bill by the hour anyway", "If traffic comes back, every server removed costs another 5-minute cold start", "Removing servers is slow"], answer = 1, why = "A cooldown avoids flapping: removing and re-adding servers drops requests each time."}},
 ]
 
 # ---------- playground ----------
 [play]
-intro = "You are the autoscaler. The fleet runs an 8B model on H100s, about 19 answers a second per server. Find the fleet size for an ordinary evening, then for the launch, and see what one lost server does."
+intro = "You are the autoscaler. The fleet runs an 8B model on H100s, about 25 answers a second per server. Find the fleet size for an ordinary evening, then for the launch, and see what one lost server does."
 rps = 300
 flow = [
   {name = "Chat request", share = 1.0, path = ["users", "router", "fleet"]},
@@ -126,7 +126,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **GPU fleet** goes past 100%.", overload = "fleet", hold = 2},
-  {text = "Survive the launch: **800** a second with under **1%** errors.", rps = 800, err = 1, win = "About 60 servers at 70% busy. A reactive autoscaler needs more than 5 minutes to get there; a scheduled one starts at 11:45."},
+  {text = "Survive the launch: **800** a second with under **1%** errors.", rps = 800, err = 1, win = "About 47 servers at 70% busy. A reactive autoscaler needs more than 5 minutes to get there; a scheduled one starts at 11:45."},
   {text = "At **500** a second, **kill a server** and keep errors under **1%**.", rps = 500, killed = true, err = 1},
 ]
 
@@ -154,8 +154,8 @@ key = [
 numbers = [
   "Cold start for the 8B model: about **5.4 min** (4 min boot, 40 s image, 16 s weights, 30 s warm-up); for the 70B model about **7.5 min**.",
   "Warm pool start: about **1.5 min** for the 8B model, **2 min** for the 70B model.",
-  "Launch day, 8B model: fixed for the launch peak about **$11,060** of GPU time; target tracking about **$4,330** but **3%** of launch requests dropped; scheduled scale-up about **$4,450** with none dropped.",
-  "One H100 serves about **19** chat answers a second; at 70% busy, 800 a second needs about **60**.",
+  "Launch day, 8B model: fixed for the launch peak about **$8,750** of GPU time; target tracking about **$3,420** but **3%** of launch requests dropped; scheduled scale-up about **$3,510** with none dropped.",
+  "One H100 serves about **25** chat answers a second; at 70% busy, 800 a second needs about **47**.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [

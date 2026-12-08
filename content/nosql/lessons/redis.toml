@@ -1,0 +1,775 @@
+# The Redis track. Every simulation runs on the Redis model (src/js/40-nosql-1-redis.js), whose replies are tested
+# against a real redis-server; see src/js/41-nosql-4-redis.js. "sleep N" in a script moves the model's clock and is
+# not a Redis command. "see" lines describe what the simulation really shows for those inputs.
+
+[[lesson]]
+id = "redis-strings"
+title = "Strings, SET options and counters"
+level = "Beginner"
+sim = "redis-strings"
+tags = ["redis", "strings", "set", "incr", "counters"]
+what = "Redis keeps keys in memory. The simplest value is a string, which can be text or a number you add to with INCR."
+analogy = "A wall of labelled pigeonholes. Each label is a key; whatever is in the hole is its value, and you can grab it instantly."
+problem = "Your site needs a page-view counter and a few settings, read thousands of times a second, faster than any disk database can answer."
+why = """Redis answers from memory in well under a millisecond, and runs each command on its own, one after another.
+
+So a command like INCR is never half done: two clients adding at once both count."""
+idea = """SET key value stores; GET key reads. SET has options: NX (only if new), XX (only if it exists) and EX seconds (expire).
+
+INCR and INCRBY add to a number stored as a string, inside Redis, and reply with the new value."""
+watch = [
+  "Each key card appearing as it is set.",
+  "SET with NX doing nothing because the key exists.",
+  "The counter growing with INCR and INCRBY.",
+]
+explore = "Try INCR on a key holding text, like a name. Redis refuses, because the value is not a number."
+use = "Counters, feature flags, small settings, cached pages and anything you read by an exact key."
+avoid = "Do not use Redis as the only copy of data you cannot lose unless you have set up persistence and replication for it."
+costs = [
+  "Everything lives in memory, which costs far more per gigabyte than disk.",
+  "You can only find a value by its key; there is no query by value.",
+]
+mistakes = [
+  "Reading a counter, adding 1 in your app and writing it back. Two clients do that at once and one update is lost; use INCR.",
+  "Using KEYS * to find keys on a busy server. It walks every key and blocks other clients while it does.",
+]
+
+[[lesson.tries]]
+say = "Count up and down."
+set = { script = "SET views 10; INCR views; INCR views; DECRBY views 4" }
+see = "views goes 10, 11, 12, then 8."
+
+[[lesson.tries]]
+say = "Use XX, which only overwrites."
+set = { script = "SET user:1:name Ana; SET user:1:name Bo XX; SET user:2:name Cy XX; GET user:1:name" }
+see = "XX replaces Ana with Bo, refuses to create user:2:name (nil), and the last GET reads Bo."
+
+[[lesson.tries]]
+say = "Add 1 to a name."
+set = { script = "SET name Ana; INCR name" }
+see = "Redis refuses: the value is not an integer."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''SET user:1:name "Ana"
+SET user:1:name "Bo" NX      # (nil): it already exists
+INCR views
+INCRBY views 5'''
+
+[[lesson.real]]
+title = "redis-py"
+lang = "Python"
+code = '''import redis
+r = redis.Redis(decode_responses=True)
+r.set("user:1:name", "Ana")
+created = r.set("user:1:name", "Bo", nx=True)   # None: not set
+views = r.incr("views")'''
+
+[[lesson.quiz]]
+q = "Two clients run INCR views at the same moment, starting from 10. What is views afterwards?"
+opts = ["12", "11", "It depends on timing"]
+a = 0
+why = "Redis runs commands one at a time and INCR happens inside Redis, so both increments count."
+
+[[lesson.quiz]]
+q = "What does SET key value NX do when key already exists?"
+opts = ["Replaces the value", "Nothing, and replies nil", "Returns an error"]
+a = 1
+why = "NX means only if the key does not exist; otherwise the write is skipped."
+
+[[lesson]]
+id = "redis-expire"
+title = "Keys that expire"
+level = "Beginner"
+sim = "redis-expire"
+tags = ["redis", "ttl", "expire", "sessions", "otp"]
+what = "Any Redis key can have a time to live. When it runs out, Redis deletes the key by itself."
+analogy = "A parking ticket that is valid for 30 minutes. After that it is worthless, whether or not anyone checks it."
+problem = "One-time codes, sessions and cached pages must disappear after a while, and you do not want a cleanup job for each."
+why = """Temporary data is everywhere, and forgetting to delete it fills memory.
+
+With a TTL the key carries its own expiry, and Redis enforces it."""
+idea = """SET key value EX 30 sets a value and its expiry together; EXPIRE key 30 adds one to an existing key. TTL key shows the seconds left: -1 means no expiry, -2 means the key is gone.
+
+Redis deletes expired keys when they are touched, and with a background sweep that samples keys with a TTL."""
+watch = [
+  "The time left shrinking as the clock moves.",
+  "A key disappearing once its time is up.",
+  "TTL answering -2 for a key that no longer exists.",
+]
+explore = "Set a code with EX 30, wait 10 seconds, then PERSIST it. It survives any wait after that."
+use = "Login codes, sessions, cache entries, rate-limit counters and locks."
+avoid = "Do not use expiry for exact timing, like ending an auction on the second; expired keys may linger briefly in memory until removed."
+costs = [
+  "Writing a key again with plain SET removes its TTL unless you pass a new EX or KEEPTTL.",
+  "Many keys expiring at the same second can cause a burst of misses on whatever they were caching.",
+]
+mistakes = [
+  "Setting the value and the expiry in two commands; if the app dies between them the key never expires. Use SET … EX.",
+  "Forgetting that SET without EX clears an existing TTL.",
+]
+
+[[lesson.tries]]
+say = "Keep a code alive with PERSIST."
+set = { script = "SET otp:ana 4821 EX 30; sleep 10; TTL otp:ana; PERSIST otp:ana; sleep 60; GET otp:ana" }
+see = "TTL shows 20 seconds left; after PERSIST the code survives another 60 seconds and GET still reads 4821."
+
+[[lesson.tries]]
+say = "Let a 5-second code run out."
+set = { script = "SET code 77 EX 5; sleep 6; GET code" }
+see = "After 6 seconds GET code replies nil: the key has expired."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''SET otp:ana 4821 EX 30
+TTL otp:ana          # (integer) 30
+EXPIRE session:ana 3600
+PERSIST session:ana'''
+
+[[lesson.real]]
+title = "redis-py"
+lang = "Python"
+code = '''r.set("otp:ana", "4821", ex=30)
+left = r.ttl("otp:ana")        # seconds, -1 no expiry, -2 gone
+r.expire("session:ana", 3600)'''
+
+[[lesson.quiz]]
+q = "TTL replies -2. What does that mean?"
+opts = ["The key does not exist", "The key never expires", "It expires in 2 seconds"]
+a = 0
+why = "-2 means no such key; -1 means the key exists without an expiry."
+
+[[lesson.quiz]]
+q = "Why prefer SET key value EX 30 over SET then EXPIRE?"
+opts = ["It is faster to type", "EXPIRE is deprecated", "Value and expiry are set in one step, so the key can never be left without one"]
+a = 2
+why = "If the app stops between two commands, the key would live forever."
+
+[[lesson]]
+id = "redis-lists"
+title = "Lists: queues and recent items"
+level = "Beginner"
+sim = "redis-lists"
+tags = ["redis", "lists", "queue", "lpush", "ltrim"]
+what = "A Redis list is an ordered sequence of strings. Pushing and popping at either end is instant, however long it is."
+analogy = "A line at a bakery: new people join at the back, the person at the front is served next."
+problem = "Background jobs must be handed out in order, and each user's \"recently viewed\" needs only the latest few items."
+why = """A database table makes a poor queue: workers fight over the same rows and old rows pile up.
+
+A list gives first-in, first-out with one command at each end, and LTRIM keeps it short."""
+idea = """RPUSH adds to the right, LPUSH to the left; LPOP and RPOP take from the ends. Push on one side and pop on the other for a queue; the same side for a stack.
+
+LTRIM key 0 9 keeps the first ten and drops the rest, so a list can act as a capped log."""
+watch = [
+  "Items sliding into the list at the end they were pushed.",
+  "Popped items leaving from the other end.",
+  "LTRIM cutting the list down to three.",
+]
+explore = "Push p1 to p6 to the left, then LTRIM to 0 2. Only the three newest stay."
+use = "Simple job queues, recent activity, latest-N feeds and logs you cap at a size."
+avoid = "Do not look items up by position in a long list, or search it; that walks the list. Use a hash or a set for lookups."
+costs = [
+  "A popped job is gone: if the worker crashes before finishing, the job is lost unless you move it to a processing list first.",
+  "Reading or inserting in the middle of a long list is slow.",
+]
+mistakes = [
+  "Letting a log list grow without LTRIM until it eats all memory.",
+  "Polling an empty list in a tight loop instead of using a blocking pop (BLPOP).",
+]
+
+[[lesson.tries]]
+say = "Make a first-in, first-out queue."
+set = { script = "LPUSH q a; LPUSH q b; LPUSH q c; RPOP q; RPOP q" }
+see = "The pops return a, then b: push on the left and pop on the right, and the oldest comes out first."
+
+[[lesson.tries]]
+say = "Make a stack."
+set = { script = "RPUSH stack a b c; RPOP stack; RPOP stack" }
+see = "c then b come off: pushing and popping at the same end gives the newest first."
+
+[[lesson.tries]]
+say = "Keep only the newest three."
+set = { script = "LPUSH recent p1 p2 p3 p4 p5 p6; LTRIM recent 0 2; LRANGE recent 0 -1" }
+see = "Only p6, p5 and p4 remain."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''RPUSH jobs email:1 email:2
+LPOP jobs
+LPUSH recent:ana p2
+LTRIM recent:ana 0 9'''
+
+[[lesson.real]]
+title = "redis-py worker"
+lang = "Python"
+code = '''while True:
+    _, job = r.blpop("jobs")     # waits until a job arrives
+    handle(job)'''
+
+[[lesson.quiz]]
+q = "You LPUSH a, b, c and then RPOP. What comes out?"
+opts = ["c", "a", "b"]
+a = 1
+why = "LPUSH puts each new item at the left, so a ends up at the right end, where RPOP takes from."
+
+[[lesson.quiz]]
+q = "What does LTRIM recent 0 9 do?"
+opts = ["Deletes items 0 to 9", "Reads items 0 to 9", "Keeps items 0 to 9 and drops the rest"]
+a = 2
+why = "LTRIM keeps the given range, which caps the list at ten items."
+
+[[lesson]]
+id = "redis-sets"
+title = "Sets: membership and overlap"
+level = "Beginner"
+sim = "redis-sets"
+tags = ["redis", "sets", "sadd", "sinter", "unique"]
+what = "A Redis set holds unique strings with no order. It answers \"is this in it?\" instantly and can combine sets on the server."
+analogy = "A guest list: a name is on it or not, writing it twice changes nothing, and two lists can be compared to find shared guests."
+problem = "You need unique visitors per day, tags per post and \"plants you both like\", without duplicates and without pulling everything into your app."
+why = """Checking membership in a list means walking it. A set checks in one step.
+
+And intersection, union and difference run inside Redis, so only the answer crosses the network."""
+idea = """SADD adds members (duplicates are ignored), SISMEMBER checks one, SCARD counts them.
+
+SINTER gives members in all sets, SUNION in any, SDIFF in the first but not the others."""
+watch = [
+  "A duplicate member being ignored.",
+  "The yes-or-no answer from SISMEMBER.",
+  "The overlap of two people's likes.",
+]
+explore = "Add the same visitor several times to seen:today and compare SCARD with the number of SADD calls."
+use = "Tags, followers, unique visitors, permissions and any \"who is in this group\" question."
+avoid = "Do not use a set when you need order or counts per member; use a list or a sorted set."
+costs = [
+  "SMEMBERS on a huge set sends every member at once and can block other clients.",
+  "Set operations on very large sets take time proportional to their size.",
+]
+mistakes = [
+  "Expecting SMEMBERS to return members in insertion order. Sets have no order.",
+  "Counting unique visitors with a counter, which counts repeat visits twice.",
+]
+
+[[lesson.tries]]
+say = "Combine two posts' tags."
+set = { script = "SADD tags:post1 redis cache db; SADD tags:post2 db sql; SUNION tags:post1 tags:post2; SINTER tags:post1 tags:post2" }
+see = "The union has 4 tags, and the only shared tag is db."
+
+[[lesson.tries]]
+say = "Count unique visitors."
+set = { script = "SADD seen:today ana bo ana cy bo; SCARD seen:today" }
+see = "Five visits, but only 3 new members are added and SCARD says 3."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''SADD likes:ana basil mint fern
+SISMEMBER likes:ana fern
+SINTER likes:ana likes:bo'''
+
+[[lesson.real]]
+title = "redis-py"
+lang = "Python"
+code = '''r.sadd("seen:2025-03-30", user_id)
+unique_today = r.scard("seen:2025-03-30")
+both = r.sinter("likes:ana", "likes:bo")'''
+
+[[lesson.quiz]]
+q = "SADD s a b a. How many members does s have?"
+opts = ["3", "2", "1"]
+a = 1
+why = "Sets keep each member once; the second a is ignored."
+
+[[lesson.quiz]]
+q = "Which command finds members in both likes:ana and likes:bo?"
+opts = ["SUNION", "SINTER", "SDIFF"]
+a = 1
+why = "SINTER is the intersection: members present in every set named."
+
+[[lesson]]
+id = "redis-hashes"
+title = "Hashes: one object, many fields"
+level = "Beginner"
+sim = "redis-hashes"
+tags = ["redis", "hashes", "hset", "hincrby", "objects"]
+what = "A Redis hash stores one object as field-value pairs under one key, so you can read or change single fields."
+analogy = "A form with labelled boxes. You can fill in or read one box without rewriting the whole form."
+problem = "A product has a name, price and stock. Stock changes all the time; rewriting the whole product as JSON each time is wasteful and risky."
+why = """A JSON string can only be replaced whole. Two apps updating different fields at once overwrite each other.
+
+A hash updates one field in place, and HINCRBY changes a number field atomically."""
+idea = """HSET key field value [field value …] sets fields; HGET reads one; HGETALL reads all; HINCRBY adds to a number field; HDEL removes a field.
+
+Keep one hash per object, like product:7."""
+watch = [
+  "The product's fields appearing in one card.",
+  "Stock changing in place with HINCRBY.",
+  "The JSON string next to it, which can only change whole.",
+]
+explore = "Try HSET on a key that already holds a string. Redis refuses with WRONGTYPE."
+use = "Objects with fields read or changed separately: user profiles, product stock, session data."
+avoid = "Do not nest objects inside a field; a hash is one level deep. Use separate keys or JSON for deep structures."
+costs = [
+  "A field cannot have its own expiry in older Redis versions; the TTL applies to the whole key.",
+  "HGETALL on a hash with thousands of fields is slow; read only the fields you need.",
+]
+mistakes = [
+  "Storing a whole object as one JSON string and then rewriting it to change one field.",
+  "Using one huge hash for all users instead of one hash per user.",
+]
+
+[[lesson.tries]]
+say = "Count visits in a field."
+set = { script = "HSET user:9 name Ana visits 1; HINCRBY user:9 visits 1; HINCRBY user:9 visits 1; HGET user:9 visits" }
+see = "visits goes to 3, and the last HGET reads \"3\", without reading the whole hash first."
+
+[[lesson.tries]]
+say = "Use a hash command on a string."
+set = { script = "SET user:9 Ana; HSET user:9 name Bo" }
+see = "HSET fails with WRONGTYPE: user:9 holds a string, not a hash."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''HSET product:7 name Basil price 4 stock 25
+HINCRBY product:7 stock -3
+HGET product:7 stock'''
+
+[[lesson.real]]
+title = "redis-py"
+lang = "Python"
+code = '''r.hset("product:7", mapping={"name": "Basil", "price": 4, "stock": 25})
+r.hincrby("product:7", "stock", -3)
+product = r.hgetall("product:7")'''
+
+[[lesson.quiz]]
+q = "Why use a hash rather than one JSON string for a product?"
+opts = ["You can change one field without rewriting the others", "Hashes use no memory", "JSON cannot be stored in Redis"]
+a = 0
+why = "Single-field updates avoid overwriting other fields changed at the same time."
+
+[[lesson.quiz]]
+q = "What happens if you HSET a key that holds a list?"
+opts = ["The list is converted", "A new key is created", "WRONGTYPE error"]
+a = 2
+why = "Each key has one type; commands for another type are refused."
+
+[[lesson]]
+id = "redis-zsets"
+title = "Sorted sets: a live leaderboard"
+level = "Intermediate"
+sim = "redis-zsets"
+tags = ["redis", "sorted sets", "leaderboard", "zadd", "zrank"]
+what = "A sorted set is a set where each member has a score. Redis keeps it ordered by score at all times."
+analogy = "A sports league table that reorders itself the moment any result comes in."
+problem = "A game with a million players needs the top 10 and each player's rank, updated on every point scored."
+why = """Sorting a million rows on every request is too slow.
+
+A sorted set pays a small cost on each update to stay sorted, so reading the top or a rank is instant."""
+idea = """ZADD sets scores, ZINCRBY adds to one. ZREVRANGE 0 9 WITHSCORES gives the top ten; ZREVRANK gives a member's place from the top, counting from 0.
+
+Scores can be times too: a sorted set of timestamps is a time-ordered feed or a sliding-window rate limiter."""
+watch = [
+  "The board reordering when bo's score jumps.",
+  "The top three read without any sorting step.",
+  "A rank answered directly.",
+]
+explore = "Give the last player a big ZINCRBY and watch them climb past everyone."
+use = "Leaderboards, priority queues, \"most popular\" lists, time-ordered feeds and rate limiters."
+avoid = "Do not use a sorted set when you only need membership; a plain set is smaller."
+costs = [
+  "Each member costs more memory than in a plain set, because of the score and the ordering structure.",
+  "Updates take a little longer than a set's, growing slowly (logarithmically) with size.",
+]
+mistakes = [
+  "Forgetting that ranks count from 0, so ZREVRANK 0 is first place.",
+  "Using ZRANGE when you wanted the highest scores first; use ZREVRANGE or ZRANGE … REV.",
+]
+
+[[lesson.tries]]
+say = "Let the last player overtake."
+set = { script = "ZADD board 10 ana 20 bo 30 cy; ZINCRBY board 25 ana; ZREVRANGE board 0 -1 WITHSCORES" }
+see = "ana jumps from last to first with 35, ahead of cy's 30."
+
+[[lesson.tries]]
+say = "Ask for a rank both ways."
+set = { script = "ZADD board 10 ana 20 bo 30 cy; ZRANK board ana; ZREVRANK board ana" }
+see = "ana is in place 1 from the bottom and place 3 from the top."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''ZADD board 120 ana 95 bo 140 cy
+ZINCRBY board 50 bo
+ZREVRANGE board 0 2 WITHSCORES
+ZREVRANK board bo'''
+
+[[lesson.real]]
+title = "redis-py"
+lang = "Python"
+code = '''r.zincrby("board", 50, "bo")
+top3 = r.zrevrange("board", 0, 2, withscores=True)
+place = r.zrevrank("board", "bo") + 1'''
+
+[[lesson.quiz]]
+q = "ZREVRANK board cy replies 0. Where is cy?"
+opts = ["Last", "First", "Not in the set"]
+a = 1
+why = "Ranks count from 0, and ZREVRANK counts from the highest score."
+
+[[lesson.quiz]]
+q = "Why is \"top 10\" instant on a sorted set?"
+opts = ["Redis caches it", "It reads only 10 random members", "The set is always kept in score order"]
+a = 2
+why = "Order is maintained on every write, so reading the top is just reading the start."
+
+[[lesson]]
+id = "redis-lock"
+title = "A lock with SET NX and a timeout"
+level = "Intermediate"
+sim = "redis-lock"
+tags = ["redis", "lock", "set nx", "mutex", "distributed"]
+what = "SET key value NX EX seconds creates a key only if it does not exist, with an expiry. That makes a simple lock that frees itself."
+analogy = "A single meeting-room key on a hook. Whoever takes it has the room; it has a timer that returns it to the hook if they forget."
+problem = "Two servers run the nightly report job. Both must not run it at the same time."
+why = """Checking "is anyone running it?" and then starting leaves a gap where both see "no".
+
+SET NX takes the lock in one atomic step, and the expiry stops a crashed holder from blocking everyone forever."""
+idea = """Each worker tries SET lock:report <its id> NX EX 10. OK means it holds the lock; nil means someone else does.
+
+Release with "delete only if the value is still mine", done in one step (a short Lua script), so you never delete someone else's lock."""
+watch = [
+  "A's SET succeeding and B's returning nil.",
+  "The lock's time left.",
+  "B getting the lock once A lets go.",
+]
+explore = "Make A take the lock and never release it, then wait 11 seconds: the lock expires and B gets in."
+use = "Making sure only one worker runs a job, or one process updates a shared thing, at a time."
+avoid = "Do not rely on a single Redis lock where two holders at once would corrupt money or data; use the database's own transactions or a fencing token."
+costs = [
+  "If the work takes longer than the expiry, the lock frees itself mid-job and a second worker can start.",
+  "A single Redis server is a single point of failure for the lock.",
+]
+mistakes = [
+  "Releasing with plain DEL, which can delete a lock another worker took after yours expired.",
+  "Taking the lock with SETNX and EXPIRE as two commands; a crash between them leaves a lock that never expires.",
+]
+
+[[lesson.tries]]
+say = "Let A crash while holding the lock."
+set = { script = "A> SET lock:report A NX EX 10; sleep 11; B> SET lock:report B NX EX 10" }
+see = "A never releases the lock, but after 11 seconds it has expired and B takes it."
+
+[[lesson.tries]]
+say = "Have B keep trying while A holds it."
+set = { script = "A> SET lock:report A NX EX 10; B> SET lock:report B NX EX 10; B> SET lock:report B NX EX 10" }
+see = "B is refused twice with nil while A holds the lock."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''SET lock:report worker-7 NX EX 30   # OK or (nil)'''
+
+[[lesson.real]]
+title = "redis-py, safe release"
+lang = "Python"
+code = '''import uuid
+me = str(uuid.uuid4())
+if r.set("lock:report", me, nx=True, ex=30):
+    try: build_report()
+    finally:
+        r.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0",
+               1, "lock:report", me)'''
+
+[[lesson.quiz]]
+q = "Why give the lock an expiry?"
+opts = ["So a crashed holder cannot block everyone forever", "To save memory", "Redis requires it"]
+a = 0
+why = "Without one, a holder that dies never releases the lock."
+
+[[lesson.quiz]]
+q = "Why not release with plain DEL?"
+opts = ["DEL is slow", "It may delete a lock another worker took after yours expired", "DEL cannot delete strings"]
+a = 1
+why = "Check that the value is still yours, in the same atomic step, before deleting."
+
+[[lesson]]
+id = "redis-cache"
+title = "Cache-aside"
+level = "Intermediate"
+sim = "redis-cache"
+tags = ["redis", "cache", "cache-aside", "ttl", "invalidation"]
+what = "Cache-aside: the app looks in Redis first; on a miss it reads the database and stores the answer in Redis with a TTL."
+analogy = "Keeping today's prices on a whiteboard by the till, and checking the stockroom ledger only when the board has nothing."
+problem = "Product pages hit the database thousands of times a second for the same few products."
+why = """Most reads ask for the same popular things. Answering them from memory spares the database.
+
+But a copy can go stale. The TTL and what you do on writes decide how stale."""
+idea = """Read: GET; if nil, query the database, then SET key value EX ttl.
+
+Write: update the database, then delete the cached copy so the next read fetches the new value."""
+watch = [
+  "Misses going to the database and filling the cache.",
+  "Hits answered without the database.",
+  "A stale price served after the database changes.",
+]
+explore = "Switch to deleting the cached copy on change, and compare the stale answers with the 60-second TTL."
+use = "Read-heavy data that changes rarely: product details, profiles, settings, rendered pages."
+avoid = "Do not cache data that must always be exact at read time, like a bank balance, without invalidating on every write."
+costs = [
+  "Every miss pays for both Redis and the database.",
+  "Stale data for up to the TTL unless you invalidate on writes.",
+]
+mistakes = [
+  "Updating the cache instead of deleting it on writes, which can race with a concurrent read and store an old value.",
+  "Giving every key the same TTL, so they all expire at once and the database gets a burst of misses.",
+]
+
+[[lesson.tries]]
+say = "Use a 10-second TTL."
+set = { ttl = "10", inval = "none" }
+see = "1 answer is stale; at 15 s the copy has expired, so it is fetched again with the new price."
+
+[[lesson.tries]]
+say = "Delete the cached copy when the price changes."
+set = { ttl = "60", inval = "del" }
+see = "No stale answers: the read at 6 s misses and fetches price 5."
+
+[[lesson.real]]
+title = "redis-py"
+lang = "Python"
+code = '''def get_product(pid):
+    key = f"product:{pid}"
+    hit = r.get(key)
+    if hit: return json.loads(hit)
+    row = db.fetch_product(pid)
+    r.set(key, json.dumps(row), ex=60)
+    return row
+
+def set_price(pid, price):
+    db.update_price(pid, price)
+    r.delete(f"product:{pid}")'''
+
+[[lesson.quiz]]
+q = "On a cache miss in cache-aside, who fills the cache?"
+opts = ["The app, after reading the database", "Redis, automatically", "The database"]
+a = 0
+why = "The app reads the source of truth and writes the answer to Redis itself."
+
+[[lesson.quiz]]
+q = "The price changes in the database. How do you stop stale reads?"
+opts = ["Wait for the TTL", "Restart Redis", "Delete the cached key when you write"]
+a = 2
+why = "Deleting the copy makes the next read fetch the new value."
+
+[[lesson]]
+id = "redis-ratelimit"
+title = "Rate limiting"
+level = "Intermediate"
+sim = "redis-ratelimit"
+tags = ["redis", "rate limiting", "incr", "sorted sets", "sliding window"]
+what = "A rate limiter counts each user's recent requests in Redis and rejects them past a limit. Fixed windows use a counter; sliding windows use a sorted set of times."
+analogy = "A turnstile that lets five people through per minute. A fixed clock resets it on the minute; a sliding one looks at the last 60 seconds."
+problem = "One user's script sends hundreds of requests a second and slows the site for everyone."
+why = """Every app server must agree on the count, so it lives in a shared, fast place: Redis.
+
+How you count decides how fair the limit is at the edges of each window."""
+idea = """Fixed window: INCR rl:user:<window start>, EXPIRE it with the window. Allow while the count is within the limit.
+
+Sliding window: remove entries older than the window from a sorted set (ZREMRANGEBYSCORE), count the rest (ZCARD), and add the new request if there is room."""
+watch = [
+  "The counter resetting to 1 at the 10-second mark.",
+  "Requests landing in allowed or rejected.",
+  "How many slip through within 10 seconds with each method.",
+]
+explore = "Compare the fixed and sliding windows at the same limit and count how many get through across the 10-second edge."
+use = "APIs, login attempts, message sending, anything one client could abuse."
+avoid = "Do not rely on a fixed window when bursts across the window edge would hurt; use a sliding window or a token bucket."
+costs = [
+  "A sliding window stores one entry per allowed request, so it uses more memory.",
+  "Each check is a few Redis commands; group them in one pipeline or script.",
+]
+mistakes = [
+  "Calling INCR and EXPIRE separately and losing the EXPIRE, leaving a counter that never resets.",
+  "Keying the limit by IP alone, which punishes everyone behind one office router.",
+]
+
+[[lesson.tries]]
+say = "Use a sliding window."
+set = { algo = "sliding", limit = 5 }
+see = "Only 5 are allowed; every request from 9.8 s on is rejected because 5 already happened in the last 10 seconds."
+
+[[lesson.tries]]
+say = "Use a fixed window with a limit of 3."
+set = { algo = "fixed", limit = 3 }
+see = "6 are allowed: 3 before and 3 just after the 10-second mark, all within 2.6 seconds."
+
+[[lesson.real]]
+title = "redis-py, fixed window"
+lang = "Python"
+code = '''window = int(time.time()) // 10 * 10
+key = f"rl:{user}:{window}"
+n = r.incr(key)
+if n == 1: r.expire(key, 10)
+allowed = n <= 5'''
+
+[[lesson.real]]
+title = "redis-py, sliding window"
+lang = "Python"
+code = '''now = int(time.time() * 1000)
+p = r.pipeline()
+p.zremrangebyscore(f"rl:{user}", "-inf", now - 10_000)
+p.zcard(f"rl:{user}")
+_, count = p.execute()
+if count < 5:
+    r.zadd(f"rl:{user}", {str(uuid.uuid4()): now}); r.expire(f"rl:{user}", 10)'''
+
+[[lesson.quiz]]
+q = "With a fixed 10-second window and a limit of 5, how many requests can pass within 1 second?"
+opts = ["5", "Up to 10, across a window edge", "1"]
+a = 1
+why = "5 at the end of one window and 5 at the start of the next can arrive within a second."
+
+[[lesson.quiz]]
+q = "What does the sliding window store?"
+opts = ["One counter", "The user's last request only", "The time of each allowed request"]
+a = 2
+why = "It keeps timestamps in a sorted set and counts those within the window."
+
+[[lesson]]
+id = "redis-evict"
+title = "Eviction policies"
+level = "Advanced"
+sim = "redis-evict"
+tags = ["redis", "maxmemory", "eviction", "lru", "lfu"]
+what = "When Redis reaches maxmemory, its eviction policy decides what to delete to make room, or refuses writes."
+analogy = "A fridge with a fixed size. When it is full you throw out what you used longest ago, what you use least, or what goes off soonest; or you stop buying."
+problem = "Your cache keeps growing until the server runs out of memory, and you must choose what gets dropped."
+why = """Memory is finite and expensive. A cache must forget something.
+
+The right policy keeps the data you will ask for again."""
+idea = """allkeys-lru drops the key idle the longest; allkeys-lfu the key used least often (a counter that decays over time); volatile-ttl the key closest to expiring; noeviction refuses writes with an OOM error.
+
+Real Redis picks by sampling a few keys (maxmemory-samples, default 5), so its choice is close to, not exactly, the best."""
+watch = [
+  "The memory bar filling up.",
+  "Which page each policy removes.",
+  "The OOM error under noeviction.",
+]
+explore = "Run the same traffic under allkeys-lru and allkeys-lfu and see which keeps the home page."
+use = "allkeys-lru or allkeys-lfu for caches; noeviction for data you must not lose silently; volatile-* when only some keys are disposable."
+avoid = "Do not run a cache with noeviction: once full, every write fails."
+costs = [
+  "LFU needs time to learn: a new key starts with a low count and can be evicted early.",
+  "Sampling means an evicted key is not always the very best choice.",
+]
+mistakes = [
+  "Leaving maxmemory unset on a cache, so Redis grows until the operating system kills it.",
+  "Using a volatile policy when few keys have a TTL, so there is nothing it may evict.",
+]
+
+[[lesson.tries]]
+say = "Switch to allkeys-lfu."
+set = { policy = "allkeys-lfu" }
+see = "page:b goes: it was used once, long ago. The home page, page:a, stays."
+
+[[lesson.tries]]
+say = "Switch to noeviction."
+set = { policy = "noeviction" }
+see = "page:f is accepted and memory goes over the limit; page:g is then refused with an OOM error."
+
+[[lesson.tries]]
+say = "Switch to volatile-ttl."
+set = { policy = "volatile-ttl" }
+see = "page:d goes: of the keys with a TTL, it is the one closest to expiring."
+
+[[lesson.real]]
+title = "redis.conf"
+lang = "config"
+code = '''maxmemory 2gb
+maxmemory-policy allkeys-lfu
+maxmemory-samples 5'''
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''CONFIG SET maxmemory-policy allkeys-lru
+INFO stats      # evicted_keys, keyspace_hits, keyspace_misses'''
+
+[[lesson.quiz]]
+q = "Which policy keeps a page read 30 times an hour ago over pages read once a minute ago?"
+opts = ["allkeys-lfu", "allkeys-lru", "noeviction"]
+a = 0
+why = "LFU ranks by how often a key is used; LRU only by how recently."
+
+[[lesson.quiz]]
+q = "What does a write get under noeviction when memory is full?"
+opts = ["It evicts the oldest key", "An OOM error", "It is queued"]
+a = 1
+why = "noeviction never deletes data; writes that need memory are refused."
+
+[[lesson]]
+id = "redis-cluster"
+title = "Redis Cluster and hash slots"
+level = "Advanced"
+sim = "redis-cluster"
+tags = ["redis", "cluster", "hash slots", "hash tags", "crossslot"]
+what = "Redis Cluster spreads keys over several primaries using 16,384 hash slots. A key's slot is the CRC16 of its name modulo 16,384."
+analogy = "A post office with 16,384 numbered boxes split between three counters. Your name decides the box, and the box decides the counter."
+problem = "Your data and traffic outgrow one Redis server, so keys must be spread across several, and every client must know where each key lives."
+why = """Slots make the split fixed and cheap to compute. Moving data between servers means moving slots, not rehashing every key.
+
+But commands that touch several keys only work when those keys share a slot."""
+idea = """slot = CRC16(key) mod 16384, and each primary owns ranges of slots.
+
+If a key contains {…}, only the part inside the braces is hashed. {user:1}:name and {user:1}:cart share a slot, so MSET and transactions can use both."""
+watch = [
+  "Each key's slot and the node that owns it.",
+  "The MSET refused with CROSSSLOT.",
+  "Hash tags putting related keys on one node.",
+]
+explore = "Switch the key names to hash tags and watch all three land on the same node."
+use = "Data or traffic too big for one Redis server, with keys you can group by something small like a user."
+avoid = "Do not put a huge group under one hash tag; it all lands on one node and makes it hot."
+costs = [
+  "Multi-key commands, transactions and scripts must stay within one slot.",
+  "Clients must follow MOVED redirects when slots move between nodes.",
+]
+mistakes = [
+  "Using MGET or MSET across unrelated keys in a cluster and getting CROSSSLOT errors.",
+  "Hash-tagging everything with the same tag, which puts all data on one node.",
+]
+
+[[lesson.tries]]
+say = "Use hash tags."
+set = { keys = "tags" }
+see = "All three keys land in slot 10778 on node B, and the MSET succeeds."
+
+[[lesson.real]]
+title = "redis-cli"
+lang = "redis-cli"
+code = '''CLUSTER KEYSLOT user:1:name        # (integer) 12440
+CLUSTER KEYSLOT {user:1}:name      # (integer) 10778
+MSET {user:1}:name Ana {user:1}:cart 3'''
+
+[[lesson.real]]
+title = "redis-py cluster"
+lang = "Python"
+code = '''from redis.cluster import RedisCluster
+rc = RedisCluster(host="localhost", port=7000)
+rc.mset({"{user:1}:name": "Ana", "{user:1}:cart": "3"})'''
+
+[[lesson.quiz]]
+q = "How many hash slots does Redis Cluster have?"
+opts = ["1,024", "16,384", "65,536"]
+a = 1
+why = "Every key maps to one of 16,384 slots."
+
+[[lesson.quiz]]
+q = "Which keys share a slot?"
+opts = ["user:1:name and user:1:cart", "Any keys starting with user", "{user:1}:name and {user:1}:cart"]
+a = 2
+why = "Only the part inside braces is hashed, so the same tag gives the same slot."

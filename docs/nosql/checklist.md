@@ -27,6 +27,78 @@ Checks that apply to every row:
 | Strong and eventual consistency | Read your own write | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 3 | 2 |
 | Quorum reads and writes | Quorum reads and writes | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 3 | 2 |
 
+## MongoDB
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Documents, collections and _id | Inserting documents | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Finding documents with filters | find() checks every document | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Querying lists and nested documents | Queries that reach into lists | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Sort, skip, limit and projection | Sort, then skip, then limit, then project | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Update operators | Changing fields in place | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Upserts and deletes | Upsert, deleteOne and deleteMany | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Embed or reference? | Comments inside the post, or beside it | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| Schema validation | A validator guards the door | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Indexes: COLLSCAN and IXSCAN | Reading everything, or walking an index | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Compound indexes and the ESR rule | Equality, Sort, Range | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| Multikey and unique indexes | Indexes on lists, and unique indexes | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| The aggregation pipeline | Documents flowing through stages | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| Joining with $lookup and $unwind | Joining with $lookup | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| Replica sets and write concern | A primary fails mid-write | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Sharding and the shard key | Where new orders land | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+
+## DynamoDB
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Tables, items and the primary key | Where items land, and what the key means | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Conditional writes | Writes that check first | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Item size and capacity units | What a read and a write cost | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
+| Query: one partition, a slice of the sort key | Query reads one partition, in order | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
+| Filters run after the read | A filter after the read | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
+| Scan and pagination | Scan reads everything, a page at a time | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Update expressions and atomic counters | Change an item in place | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Global secondary indexes | A second way in: a global secondary index | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Single-table design | One table, one request | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Transactions | All or nothing: TransactWriteItems | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Time to live | Items that expire | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| DynamoDB Streams | Every change, as a stream of records | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
+| Hot partitions and write sharding | One busy key, one busy partition | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
+
+## Redis
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Strings, SET options and counters | Strings, SET options and counters | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 3 | 2 |
+| Keys that expire | Keys that expire | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Lists: queues and recent items | Lists: queues and recent items | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 3 | 2 |
+| Sets: membership and overlap | Sets: membership and overlap | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Hashes: one object, many fields | Hashes: one object, many fields | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Sorted sets: a live leaderboard | Sorted sets: a live leaderboard | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Cache-aside | Cache-aside: Redis in front of a database | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Rate limiting | Rate limiting at the window edge | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| A lock with SET NX and a timeout | A lock with SET NX and a timeout | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Eviction policies | When memory is full: eviction policies | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 3 | 2 |
+| Redis Cluster and hash slots | Redis Cluster: 16,384 hash slots | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 1 | 2 |
+
+## Cassandra
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Choosing the primary key | Choosing the primary key | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| The token ring and virtual nodes | The token ring and virtual nodes | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Replication factor and failures | Replication factor and failures | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Adding a node: who moves? | Adding a node: who moves? | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| What a query may ask | What a query may ask | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| One table per query | One table per query | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
+| Keep partitions bounded: time buckets | Keep partitions bounded: time buckets | calc | arithmetic from the assumptions printed under the stage (no external oracle) | 2 | 2 |
+| Consistency levels: ONE, QUORUM, ALL | Consistency levels: ONE, QUORUM, ALL | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Hinted handoff and read repair | Hinted handoff and read repair | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| The write path: commit log, memtable, SSTable | The write path: commit log, memtable, SSTable | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
+| The read path and Bloom filters | The read path and Bloom filters | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Deletes are writes: tombstones | Deletes are writes: tombstones | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
+| Compaction | Compaction | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
+
 ## Not built yet
 
-MongoDB, DynamoDB, Redis, Cassandra and graph, and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.
+Graph and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.

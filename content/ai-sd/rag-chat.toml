@@ -1,0 +1,409 @@
+id = "rag-chat"
+title = "Chat over company documents"
+level = "Medium"
+focus = "Ingestion, vector store, retrieval, context budget, citations"
+analogy = "A new colleague who has read every company handbook. Ask them anything and they flip to the right page, read you the answer and show you where it is written. They only open folders you are allowed to see, they say so when the handbooks do not cover it, and someone keeps their copies up to date."
+summary = "Employees ask questions in plain language and get answers drawn from the company's own documents, with links to the sources. 20,000 employees, 200,000 documents that change every day, and strict rules about who may read what."
+edge = [["user", "api"], ["api", "history"], ["api", "embed"], ["api", "vector"], ["api", "rerank"], ["api", "gpu"], ["docs", "queue"], ["queue", "pipe"], ["pipe", "embed"], ["pipe", "vector"]]
+
+[[node]]
+id = "user"
+label = "Employee"
+kind = "client"
+tools = "Chat in the intranet, or a chat app bot"
+x = 80
+y = 120
+note = "Asks questions in plain language; follow-ups refer to earlier turns."
+
+[[node]]
+id = "api"
+label = "Chat service"
+kind = "service"
+tools = "Stateless service (Python or Go) streaming over SSE"
+x = 300
+y = 120
+note = "Runs the RAG steps in order, checks citations and streams the answer."
+
+[[node]]
+id = "history"
+label = "Conversations"
+kind = "db"
+tools = "PostgreSQL or DynamoDB"
+x = 300
+y = 330
+note = "The last few turns of each conversation, kept 30 days."
+
+[[node]]
+id = "embed"
+label = "Embedding service"
+kind = "embed"
+tools = "A base encoder on L4 GPUs"
+x = 560
+y = 60
+note = "Embeds questions and, for the pipeline, document chunks: the same model for both."
+
+[[node]]
+id = "vector"
+label = "Vector store"
+kind = "vector"
+tools = "OpenSearch or pgvector with metadata filters"
+x = 820
+y = 120
+note = "1.7 million chunks with text, source link and access groups: one machine per copy, two copies."
+
+[[node]]
+id = "rerank"
+label = "Reranker"
+kind = "embed"
+tools = "A cross-encoder on L4 GPUs"
+x = 820
+y = 290
+note = "Scores the 50 nearest chunks against the question; the best 5 go into the prompt."
+
+[[node]]
+id = "gpu"
+label = "Generator"
+kind = "gpu"
+tools = "An open 8B model on H100s with vLLM"
+x = 560
+y = 220
+note = "Reads instructions, question and 5 chunks (about 2,330 tokens) and writes a cited answer."
+
+[[node]]
+id = "docs"
+label = "Document sources"
+kind = "store"
+tools = "Wiki, shared drives, policy system"
+x = 90
+y = 440
+note = "200,000 documents, about 2,000 changed a day."
+
+[[node]]
+id = "queue"
+label = "Change queue"
+kind = "queue"
+tools = "SQS or Kafka, fed by change events"
+x = 330
+y = 440
+note = "Every added, changed or deleted document, with its access list."
+
+[[node]]
+id = "pipe"
+label = "Ingestion workers"
+kind = "worker"
+tools = "Parse, chunk, embed, upsert"
+x = 600
+y = 440
+note = "Replace a document's chunks by document id, carrying its access groups onto every chunk."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "ask"
+title = "A question with a cited answer"
+intro = "Priya asks: \"How much can I spend on a hotel in London?\" Follow her question to a streamed, cited answer. Times come from this module's GPU, vector and reranker models."
+outro = "About 290 ms of work before the first word, then the answer streams for several seconds. Search was about 1 ms; the reranker and the generator took the rest, and the answer links to the exact policy section."
+step = [
+  {from = "user", to = "api", msg = "hotel limit in London?", talk = "How much can I spend on a hotel in London?", say = "The **chat service** opens an SSE stream for the answer."},
+  {from = "api", to = "embed", msg = "embed the question", talk = "Turn it into a vector.", say = "About 5 ms on the base encoder, the same model that embedded the chunks.", ms = 5, took = "5 ms"},
+  {from = "api", to = "vector", msg = "50 nearest, groups ∋ Priya's", talk = "Closest chunks she may read.", say = "HNSW search filtered by Priya's **access groups**: about 1 ms.", ms = 1, took = "1 ms"},
+  {from = "api", to = "rerank", msg = "score 50 chunks", talk = "Which really answer it?", say = "The cross-encoder reads 50 × 430 tokens: about **161 ms** on an L4.", ms = 161, took = "161 ms", ask = {q = "Search took 1 ms and reranking 161 ms. Why keep the reranker?", options = ["It is required by vector stores", "It puts the chunk that actually answers in the top 5, so the prompt can stay short", "It makes search faster"], answer = 1, why = "Vector distance is a rough filter. A good top 5 means fewer chunks, a cheaper prompt and better answers."}},
+  {from = "api", to = "gpu", msg = "instructions + question + [1]-[5]", talk = "Answer only from these numbered sources, and cite them.", say = "2,330 prompt tokens: first token after about **125 ms**.", ms = 125, took = "125 ms"},
+  {from = "gpu", to = "api", msg = "\"Up to £180 a night [1]\"", talk = "Up to £180 a night, including breakfast and taxes [1].", say = "Tokens stream through the chat service, which checks that [1] is one of the chunks it sent."},
+  {from = "api", to = "user", msg = "answer + link to policy §5", talk = "Here is the answer, and the policy it came from.", say = "Priya sees the answer build up, with a link to the exact section."},
+]
+
+[[sim]]
+id = "followup"
+title = "A follow-up question"
+intro = "Priya continues: \"And in Paris?\" On its own, that question matches nothing useful."
+outro = "A small, fast rewrite call turned the follow-up into a standalone question before retrieval: about 0.35 s and $0.00004 of GPU time. The conversation store holds only the last few turns."
+step = [
+  {from = "user", to = "api", msg = "and in Paris?", talk = "And in Paris?", say = "Three words with no subject."},
+  {from = "api", to = "history", msg = "last 3 turns", talk = "What were we talking about?", say = "The service loads the last few turns of this conversation."},
+  {from = "api", to = "gpu", msg = "rewrite as a standalone question", talk = "Rewrite: \"And in Paris?\" given the conversation.", say = "A short call (about 600 tokens in, 30 out) returns \"What is the hotel limit in Paris?\". Rewrites run in small batches of 16 so they stay quick: about **0.35 s**.", ms = 350, took = "rewrite", ask = {q = "Why rewrite instead of embedding the whole conversation?", options = ["It is cheaper to store", "A focused standalone question retrieves the right chunks; a long conversation's vector blurs every topic in it", "Embeddings cannot read conversations"], answer = 1, why = "Retrieval works best on one clear question."}},
+  {from = "api", to = "vector", msg = "hotel limit in Paris", talk = "Search with the rewritten question.", say = "The policy's \"other cities: £130\" chunk comes back."},
+  {from = "api", to = "user", msg = "\"£130 a night [1]\"", talk = "Paris falls under other cities: up to £130 a night [1].", say = "The answer cites the same policy."},
+]
+
+[[sim]]
+id = "access"
+title = "Only what you may read"
+intro = "Tom in Sales asks: \"What is the salary band for a senior engineer?\" The answer is in an HR document only HR may read."
+outro = "The HR chunks never left the vector store for Tom, so the model could not leak them. Access groups ride on every chunk from ingestion, and the filter is part of the search."
+step = [
+  {from = "user", to = "api", msg = "senior engineer salary band?", talk = "What is the salary band for a senior engineer?", say = "Tom is in the Sales group."},
+  {from = "api", to = "vector", msg = "50 nearest, groups ∋ Sales", talk = "Closest chunks Tom may read.", say = "The HR pay document's chunks carry `groups = [hr]`, so the **filter** excludes them inside the search.", ask = {q = "What would go wrong if the filter ran after generation instead?", options = ["Nothing", "The model would already have read the HR text and could repeat it", "Answers would be slower"], answer = 1, why = "Access control must stop forbidden text reaching the prompt at all."}},
+  {from = "vector", to = "api", msg = "public careers page only", talk = "Only the public careers page matches.", say = "Low rerank scores: no source answers the question."},
+  {from = "api", to = "user", msg = "\"not in documents you can see\"", talk = "I can't find that in documents you have access to. HR can help.", say = "An honest \"not found\" instead of a guess."},
+]
+
+[[sim]]
+id = "ingest"
+title = "A policy changes"
+intro = "HR raises the London limit to £200 at 10:00. When do answers change?"
+outro = "About 9 chunks re-embedded and replaced within seconds of the change. 2,000 changed documents a day is a trickle for one L4; bulk imports are what size the pipeline."
+data = {vector = "§5: £180"}
+step = [
+  {from = "docs", to = "queue", msg = "travel-policy updated", talk = "This document changed.", say = "A change event carries the document id and its access groups."},
+  {from = "queue", to = "pipe", msg = "re-ingest doc 81231", talk = "Rebuild this document.", say = "Parse, cut into 400-token chunks at sentences with overlap."},
+  {from = "pipe", to = "embed", msg = "9 chunks", talk = "Embed these.", say = "About 26 ms of one L4."},
+  {from = "pipe", to = "vector", msg = "replace chunks of doc 81231", talk = "Swap the old chunks for the new.", say = "Delete by document id, insert the new chunks with the same access groups.", data = {vector = "§5: £200"}, ask = {q = "A document's access list changes but its text does not. What must happen?", options = ["Nothing", "Update the groups on all its chunks at once, or people keep or lose access wrongly", "Re-embed it"], answer = 1, why = "Permissions live on chunks; they must follow the source exactly."}},
+  {from = "user", to = "api", msg = "hotel limit in London?", talk = "Ask again.", say = "Answers say £200 seconds after HR saved the change."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "The company's chat at its busiest hour. Each question is embedded, searched, reranked and answered by the 8B model; a small share of traffic is document changes flowing in. Capacities come from this module's models."
+rps = 10
+flow = [
+  {name = "Questions", share = 0.97, path = ["user", "api", "embed", "vector", "rerank", "gpu"]},
+  {name = "Document changes", share = 0.03, path = ["docs", "queue", "pipe", "vector"]},
+]
+node = [
+  {id = "api", n = 2},
+  {id = "embed", n = 1, embed = {model = "base"}},
+  {id = "vector", n = 2, vec = {n = 1714286, dims = 768}},
+  {id = "rerank", n = 3, max = 40, rerank = {top = 50, chunk = 400}},
+  {id = "gpu", n = 3, max = 40, serve = {gpu = "h100", model = "8b", prompt = 2330, output = 300}},
+]
+goal = [
+  {text = "Push traffic until the **generator** goes past 100%.", overload = "gpu", hold = 2},
+  {text = "Answer **25** questions a second with under **1%** errors.", rps = 25, err = 1, win = "About 3 H100s and 5 L4s. The vector store, which sounds like the hard part, needs the fewest machines."},
+  {text = "At **20** a second, **kill a server** and keep errors under **1%**.", rps = 20, killed = true, err = 1},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "The hard parts are not the model call: they are getting the right chunk into a short prompt, never showing people what they may not read, and keeping 200,000 changing documents current."
+questions = [
+  {q = "How many users and questions?", a = "20,000 employees, about 10 questions each on a working day."},
+  {q = "How many documents?", a = "About 200,000, averaging 3,000 tokens; about 2,000 change every day."},
+  {q = "Who may read what?", a = "Every document has access groups; answers must respect them exactly."},
+  {q = "What if the documents do not say?", a = "Say so, and point to the team that owns the topic."},
+  {q = "Any model or provider constraints?", a = "Documents must not leave our cloud account, so models are self-hosted."},
+]
+functional = [
+  "Answer questions from company documents, streaming, with links to sources.",
+  "Handle follow-up questions in a conversation.",
+  "Only use documents the asking user may read.",
+  "Reflect document changes and deletions within minutes.",
+]
+nfr = [
+  {need = "Time to first word", target = "Under 1 s at p95", drives = "Short prompts (rerank to 5 chunks), streaming, GPUs sized for the busiest hour."},
+  {need = "Permission safety", target = "Zero leaks", drives = "Access groups on every chunk; filter inside the vector search."},
+  {need = "Freshness", target = "Changes searchable within 5 minutes", drives = "Change events into a queue; ingestion workers replace chunks by document id."},
+  {need = "Groundedness", target = "Every answer cites, or says not found", drives = "Numbered sources, citation checks, a rerank score threshold."},
+]
+out = [
+  "Training or fine-tuning a model.",
+  "Answering from the public internet.",
+]
+capacity = [
+  {q = "How many questions a second?", calc = "20,000 × 10 = 200,000 a day, in about 8 working hours: about 7 a second, about 21 in the busiest hour (3×).", result = "Size GPUs for about 25 a second."},
+  {q = "How many GPUs?", calc = "8B on an H100 with 2,330-token prompts and 300-token answers: about 11.7 answers a second. Reranking 50 × 430 tokens: about 6.4 a second per L4.", result = "About 3 H100s and 5 L4s at 70 to 80% busy."},
+  {q = "How big is the index?", calc = "200,000 × 3,000 tokens ÷ 350 new tokens per chunk ≈ 1.7 million chunks × 3.3 KB ≈ 5.7 GB.", result = "One machine per copy; two copies."},
+  {q = "What does it cost?", calc = "3 H100s × $5,022 + 5 L4s × $588 + 2 × $313 a month if they run all the time.", result = "About $18,600 a month; scaling GPUs down outside working hours cuts most of it."},
+]
+numbers = [
+  "About 21 questions a second at the busiest hour.",
+  "About 290 ms of work before the first word.",
+  "About $0.0002 of GPU time per answer at full use.",
+  "1.7 million chunks, 5.7 GB of index.",
+]
+
+[[walk.entities]]
+name = "Chunk"
+why = "What retrieval stores and returns."
+field = [
+  {name = "chunk_id", type = "text", note = "doc_id + position."},
+  {name = "doc_id", type = "text", note = "Replace or delete a document's chunks together."},
+  {name = "text", type = "text", note = "About 400 tokens, pasted into the prompt."},
+  {name = "embedding", type = "vector(768)", note = "From the same model that embeds questions."},
+  {name = "title, url, section", type = "text", note = "For citations."},
+  {name = "groups", type = "list of text", note = "Who may read it; filtered inside the search."},
+  {name = "updated_at", type = "timestamp", note = "For freshness checks."},
+]
+
+[[walk.entities]]
+name = "Conversation turn"
+why = "Context for follow-up questions."
+field = [
+  {name = "conversation_id", type = "text", note = ""},
+  {name = "role", type = "user or assistant", note = ""},
+  {name = "text", type = "text", note = ""},
+  {name = "cited_chunks", type = "list of chunk_id", note = "What the answer was based on, for feedback and audits."},
+]
+
+[walk.store]
+pick = "A vector index with metadata filters (OpenSearch or pgvector), fed from the document systems by change events"
+why = "The documents stay in their own systems; the index is a derived copy holding chunks, vectors, source links and access groups, rebuilt from the sources when needed."
+code = """{ "chunk_id": "81231#5", "doc_id": "81231",
+  "text": "Hotel stays in London are reimbursed up to £180 a night...",
+  "embedding": [0.012, -0.044, ...768 numbers],
+  "url": "https://intranet/policies/travel#hotels", "groups": ["all-staff"] }"""
+
+[[walk.api]]
+method = "POST"
+path = "/v1/conversations/{id}/messages"
+auth = "Employee single sign-on token; the service reads the user's groups from it."
+returns = "200 OK, text/event-stream"
+response = "event: token\\ndata: {\"text\": \"Up to £180\"}\\n\\nevent: done\\ndata: {\"citations\": [{\"n\": 1, \"title\": \"Travel policy\", \"url\": \"https://intranet/policies/travel#hotels\"}]}"
+note = "Tokens stream as they are written; citations arrive at the end."
+
+[[walk.api]]
+method = "POST"
+path = "/v1/messages/{id}/feedback"
+auth = "Same token."
+returns = "204 No Content"
+response = "{ \"helpful\": false, \"reason\": \"wrong amount\" }"
+note = "Feedback with the cited chunks becomes evaluation data."
+
+[[walk.hld]]
+title = "The answer path"
+text = [
+  "The **chat service** embeds the question, searches the **vector store** with the user's groups as a filter, **reranks** 50 chunks to 5 and asks the **generator** for a cited answer, streamed back.",
+]
+sim = "ask"
+
+[[walk.hld]]
+title = "Conversations"
+text = [
+  "Follow-ups are rewritten into standalone questions using the last turns from **conversations**.",
+]
+sim = "followup"
+
+[[walk.hld]]
+title = "Keeping documents current"
+text = [
+  "Document changes flow through the **change queue** to **ingestion workers**, which replace a document's chunks with fresh text, vectors and access groups.",
+]
+sim = "ingest"
+
+[[walk.deep]]
+q = "How do we make sure people only get answers from documents they may read?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Tell the model in its instructions"
+text = "Instructions are not access control: whatever is in the prompt can come out."
+
+[[walk.deep.option]]
+grade = "Good"
+name = "Filter the retrieved chunks before building the prompt"
+text = "Safe, but filtering after a top-50 search can leave too few allowed chunks."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Access groups on every chunk, filtered inside the vector search"
+text = "Forbidden chunks never come back, and the top 50 are all ones the user may read."
+sim = "access"
+
+[[walk.deep]]
+q = "How many chunks go into the prompt?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "As many as fit in the context window"
+text = "Tens of thousands of prompt tokens per question: slow first token and many times the GPU cost."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Retrieve 50, rerank, keep the best 5"
+text = "About 2,330 prompt tokens and a first token after about 0.3 s of GPU work."
+sim = "ask"
+
+[[walk.deep]]
+q = "What happens when the documents do not answer the question?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "The model answers from general knowledge"
+text = "Confident, unsourced and often wrong about company rules."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "A rerank score threshold returns \"not found\" with a pointer to the owning team"
+text = "Users learn to trust the answers that do come back."
+sim = "access"
+
+[[walk.tradeoffs]]
+choice = "Hosting"
+pick = "Self-hosted models in our account"
+over = "A hosted model API"
+why = "The requirement is that documents stay in our account; the price is running GPUs and paying for them when idle."
+
+[[walk.tradeoffs]]
+choice = "Context"
+pick = "5 reranked chunks"
+over = "20 unranked chunks"
+why = "About a third of the GPU cost and wait for similar answer quality."
+
+[[walk.tradeoffs]]
+choice = "Follow-ups"
+pick = "Rewrite into a standalone question"
+over = "Embed the whole conversation"
+why = "One clear question retrieves the right chunks; the rewrite costs about 0.35 s."
+
+[walk.say]
+lines = [
+  "Search is milliseconds; the GPUs are the system and the bill.",
+  "Permissions ride on every chunk and filter inside the search.",
+  "Rerank to a few chunks: the prompt is a cost and latency budget.",
+  "Cite every answer, and say \"not found\" when retrieval is weak.",
+]
+traps = [
+  "Access control in the prompt instead of the index.",
+  "Pasting many unranked chunks into every prompt.",
+  "Nightly re-indexing of documents that change all day.",
+  "Sizing the vector store carefully and the GPUs by guesswork.",
+]
+
+[[walk.say.follow]]
+q = "How would you know whether answers are good?"
+a = "Keep a labelled set of real questions with the chunks and answers that are right, run it on every change to chunking, models or prompts, and track feedback with the cited chunks in production."
+
+[[walk.say.follow]]
+q = "How would you cut the GPU bill?"
+a = "Scale the GPUs to office hours, cache the fixed instructions as a shared prefix, keep the prompt to a few reranked chunks, and route simple questions to a smaller model."
+
+[[walk.say.strong]]
+weak = "We put the documents in a vector database and ask the LLM."
+strong = "Changes stream into 400-token chunks with access groups; questions are embedded, searched with a group filter, reranked from 50 to 5, and an 8B model writes a cited answer: about 290 ms to the first word."
+
+[[walk.say.strong]]
+weak = "We will need some GPUs."
+strong = "21 questions a second at the busiest hour, 11.7 answers a second per H100 with 2,330-token prompts, so 3 H100s, plus 5 L4s for reranking."
+
+[arch]
+solves = "The **chat service** rewrites follow-ups, embeds the question with the **embedding service**, searches the **vector store** filtered by the user's access groups, **reranks** to the best five chunks and streams a cited answer from the **generator**; **ingestion workers** keep chunks, vectors and access groups in step with the **document sources** through a **change queue**."
+takeaways = [
+  "RAG cost and latency live in the reranker and the generator; search is cheap.",
+  "Enforce permissions in retrieval, never in the prompt.",
+  "Rerank and send few chunks: the prompt is a budget.",
+  "Stream changes into the index and replace chunks by document id.",
+]
+
+[[arch.risk]]
+node = "gpu"
+kind = "bottleneck"
+what = "Every question needs generator time; the busiest hour is three times the average."
+then = "Size for the peak, scale down outside working hours, keep prompts short with reranking."
+
+[[arch.risk]]
+node = "rerank"
+kind = "bottleneck"
+what = "Reranking 50 chunks costs more L4 time than any other step but the generator."
+then = "Rerank fewer candidates or shorter chunks, or a smaller cross-encoder; measure the effect on answers."
+
+[[arch.risk]]
+node = "vector"
+kind = "failure"
+what = "The vector store copy fails."
+then = "A second copy answers; without retrieval the service says it cannot answer rather than guessing."
+
+[[arch.risk]]
+node = "pipe"
+kind = "failure"
+what = "Ingestion stops."
+then = "Answers continue from slightly stale chunks; changes wait in the queue and are applied on restart. Deletions get an alert."

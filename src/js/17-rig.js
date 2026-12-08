@@ -66,9 +66,28 @@ Object.assign(RIG_KINDS, {
       const S = aiServe({gpu:n.gpu, model:n.model, bits:n.bits, tp:n.tp, prompt:n.prompt, output:n.output, batching:n.batching, paged:n.paged});
       if(!S.batch) return {cap:0, ms:0, cost:S.usdHour*730, facts:[['Does not fit', S.fits ? 'no room left for even one request\'s KV cache' : `weights ${aiFmt.gb(S.weights)} > usable memory ${aiFmt.gb(S.mem)}`]]};
       return {cap:S.rps, ms:S.ttft*1000, cost:S.usdHour*730, facts:[['Model', `${S.M.name}, ${S.bits}-bit, on ${S.tp} × ${S.G.name}`], ['Batch', `${S.batch} requests (KV cache room for ${S.memBatch})`], ['Each request', `${S.P} tokens in, ${S.O} out: first token ${aiFmt.ms(S.ttft)}, then ${Math.round(S.perUser)} tokens/s`], ['Throughput', `${aiFmt.n(S.tokS)} output tokens/s per copy`]]}; }},
-  /* vector: cap is queries a second one machine answers on an HNSW index of about a million 768-number vectors
-     (assumed; AI System Design's vector store lessons work it out from the index). */
-  vector:  {name:'Vector store',   short:'Vectors',     cap:1500,     ms:8,   cost:700, tint:'#C2417A', help:'Stores embeddings (lists of numbers that stand for the meaning of text or images) and finds the nearest ones to a query with an approximate index such as HNSW. Copies add query capacity; shards split vectors that do not fit in one machine\'s memory.'},
+  /* vector: one instance is one full copy of an HNSW index (all its shards); cap is queries a second, ms the search
+     time, cost every shard machine. aiVector (70-aisd-1-retrieval.js) works them out from the vectors, size and ef. */
+  vector:  {name:'Vector store',   short:'Vectors',     cap:5000,     ms:1.1, cost:313, tint:'#C2417A', help:'Stores embeddings (lists of numbers that stand for the meaning of text or images) and finds the nearest ones to a query with an approximate index such as HNSW. Copies add query capacity; shards split vectors that do not fit in one machine\'s memory.',
+    prep(n){ if(typeof aiVector!=='function') return null;
+      const V = aiVector({n:n.vectors, dims:n.dims, bits:n.bits, ef:n.ef});
+      return {cap:V.qps, ms:V.ms, cost:V.usdMonth, facts:[['Index', `${rigFmt.rps(V.n)} vectors × ${V.dims} numbers (${V.bits===8 ? 'int8' : 'float32'}): ${aiFmt.gb(V.bytes)}`], ['Shards per copy', `${V.shards} × ${AI_SHARD.name} (${rigFmt.rps(V.perShard)} vectors each)`], ['Each query', `about ${V.comps.toLocaleString('en')} distances per shard, ${V.ms.toFixed(1)} ms`]]}; }},
+  /* embed: an encoder model on one L4 GPU turning text into vectors; cap is short queries a second (aiEmbed). */
+  embed:   {name:'Embedding service', short:'Embed',    cap:4600,     ms:5.2, cost:588, tint:'#B5651D', help:'Runs an encoder model on a GPU that turns a piece of text into a vector, its embedding. The same model must embed the documents and the questions, or their vectors cannot be compared.',
+    prep(n){ if(typeof aiEmbed!=='function') return null;
+      const E = aiEmbed({model:n.model});
+      return {cap:E.queryS, ms:E.queryMs, cost:E.usdHour*730, facts:[['Model', `${E.E.name}: ${E.E.dims} numbers per vector, on 1 × ${E.G.name}`], ['Throughput', `${aiFmt.n(E.tokS)} tokens/s: ${aiFmt.n(E.queryS)} questions or ${aiFmt.n(E.chunkS)} 400-token chunks a second`]]}; }},
+  /* semcache: a semantic cache, one vector-store machine holding the embeddings of answered prompts (aiVector);
+     the hit rate belongs to the traffic, set on the flow, not to the part */
+  semcache:{name:'Semantic cache', short:'Sem cache',   cap:8560,     ms:1.7, cost:313, tint:'#13808A', help:'Keeps answers to earlier prompts with the embedding of each prompt. A new prompt whose embedding is close enough to a stored one gets the stored answer without calling the model. Set the closeness threshold too low and people get answers to a different question.',
+    prep(n){ if(typeof aiVector!=='function') return null;
+      const V = aiVector({n:n.entries || 1e6, dims:n.dims || 384});
+      return {cap:V.qps, ms:V.ms + 1, cost:V.usdMonth, facts:[['Cached prompts', `${rigFmt.rps(V.n)} embeddings × ${V.dims} numbers: ${aiFmt.gb(V.bytes)} on ${V.shards} × ${AI_SHARD.name}`], ['Each lookup', `nearest stored prompt in ${V.ms.toFixed(1)} ms, plus 1 ms to fetch the answer`]]}; }},
+  /* guard: a guardrail classifier (a small encoder on one L4) reading each request's text once (aiGuard) */
+  guard:   {name:'Guardrail', short:'Guard',            cap:917,      ms:6.1, cost:588, tint:'#9E3A52', help:'Checks text going into the model, or coming out of it, with a small classifier model: prompt attacks, private data, unsafe content. It adds a few milliseconds and must decide what happens when it fails: block everything (fail closed) or let everything through (fail open).',
+    prep(n){ if(typeof aiGuard!=='function') return null;
+      const Gd = aiGuard({model:n.model, tokens:n.tokens});
+      return {cap:Gd.qps, ms:Gd.ms, cost:Gd.usdHour*730, facts:[['Classifier', `${Gd.E.name} on 1 × ${Gd.G.name}: ${aiFmt.n(Gd.tokS)} tokens/s`], ['Each check', `${Gd.tokens.toLocaleString('en')} tokens read, ${Gd.ms.toFixed(1)} ms`]]}; }},
 });
 const RIG_AUTH_LOGINS = .01;   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
 const RIG_POOL = 200;           /* requests one web, app or worker instance can have in flight at once (assumed) */
@@ -453,6 +472,9 @@ const RIG_GLYPH = {
   auth:`<path class="b" d="M0 -26l22 8v14c0 15-9 25-22 30-13-5-22-15-22-30v-14z"/><path class="k" d="M0 -20l16 6v10c0 11-6 18-16 22-10-4-16-11-16-22v-10z"/><circle class="w" cx="0" cy="-3" r="4.5"/><path class="w" d="M-2 0h4l1.5 10h-7z"/>`,
   gpu:`<rect class="b" x="-28" y="-22" width="56" height="44" rx="5"/><rect class="k" x="-21" y="-15" width="26" height="30" rx="3"/><rect class="sc" x="-15" y="-9" width="14" height="18" rx="1.5"/><path class="d" d="M-25 -19v-5M-17 -19v-5M-9 -19v-5M-1 -19v-5M-25 19v5M-17 19v5M-9 19v5M-1 19v5"/><path class="l" style="stroke:var(--k);stroke-width:2.2" d="M10 -12h12M10 -4h12M10 4h12M10 12h12"/><circle class="led" cx="22" cy="-17" r="2.2"/>`,
   vector:`<rect class="b" x="-27" y="-23" width="54" height="46" rx="6"/><path class="l" d="M-19 15L-19 -15M-19 15L19 15"/><circle class="k" cx="-7" cy="-5" r="3.4"/><circle class="k" cx="1" cy="-11" r="3.4"/><circle class="k" cx="9" cy="2" r="3.4"/><circle class="sc" cx="-9" cy="7" r="3"/><circle class="sc" cx="14" cy="-9" r="3"/><path class="l" style="stroke:var(--k);stroke-width:1.8" d="M-7 -5L1 -11M-7 -5L9 2"/>`,
+  semcache:`<path class="b" d="M-26 6l26 13 26-13v8L0 27l-26-13z"/><path class="k" d="M-26 6L0 -7l26 13L0 19z"/><path class="b" d="M-26 -6l26 13 26-13v6L0 13l-26-13z" opacity=".9"/><circle class="sc" cx="-6" cy="-14" r="3"/><circle class="sc" cx="6" cy="-18" r="3"/><circle class="k" cx="0" cy="-22" r="2.6"/><path class="l" style="stroke:var(--k);stroke-width:1.6" d="M-6 -14L6 -18L0 -22"/>`,
+  guard:`<path class="b" d="M0 -25l22 8v12c0 15-10 24-22 30C-12 19-22 10-22 -5v-12z"/><path class="k" d="M0 -18l15 5.5v8.5c0 10-7 16.5-15 21C-8 12.5-15 6-15 -4v-8.5z"/><path class="l" style="stroke:#fff;stroke-width:2.6;fill:none" d="M-7 0l5 5 9-10"/>`,
+  embed:`<rect class="b" x="-27" y="-22" width="54" height="44" rx="6"/><path class="l" d="M-18 -10h14M-18 -3h10M-18 4h14M-18 11h8"/><path class="d" d="M0 0h6"/><path class="d" d="M3 -4l4 4-4 4"/><rect class="k" x="10" y="-15" width="9" height="30" rx="2"/><path class="sc" d="M12 -10h5M12 -4h5M12 2h5M12 8h5"/>`,
   blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
 };
 function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }

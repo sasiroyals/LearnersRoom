@@ -23,17 +23,22 @@ def test_catalog_ids_unique():
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
 def test_problem(path):
+    check_problem(path, CATALOG, KINDS)
+
+
+def check_problem(path, catalog, kinds):
+    """One problem file against its catalog. AI System Design (tests/test_ai_sd.py) checks its problems with this too."""
     d = tomllib.loads(path.read_text())
     assert d["id"] == path.stem, "file name must match id"
     assert "like" not in d, "problems are not labelled with a company's product"
-    entry = next((c for c in CATALOG if c["id"] == d["id"]), None)
+    entry = next((c for c in catalog if c["id"] == d["id"]), None)
     assert entry, "problem must be listed in catalog.toml"
     for k in ("title", "level", "focus"):
         assert d[k] == entry[k], f"{k} differs from catalog.toml"
     nodes = {n["id"]: n for n in d["node"]}
     assert len(nodes) == len(d["node"]), "duplicate node id"
     for n in d["node"]:
-        assert n["kind"] in KINDS, n
+        assert n["kind"] in kinds, n
         assert 70 <= n["x"] <= 930 and 30 <= n["y"] <= 490, f"{n['id']} is off the canvas"
         assert n.get("note"), f"{n['id']} needs a note"
         assert n.get("tools"), f"{n['id']} needs real-world tool examples"
@@ -131,7 +136,7 @@ def check_play(play, nodes):
         assert f["name"] and len(f["path"]) >= 2, f
         assert all(p in nodes for p in f["path"]), f
         if "cache" in f:
-            assert f["cache"] in f["path"] and nodes[f["cache"]]["kind"] in ("cache", "cdn"), f
+            assert f["cache"] in f["path"] and nodes[f["cache"]]["kind"] in ("cache", "cdn", "semcache"), f
             assert 0 < f.get("hit", 0.9) < 1, f
     for o in play.get("node", []):
         assert o["id"] in nodes, o
