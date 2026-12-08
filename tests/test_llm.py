@@ -1,0 +1,216 @@
+"""Checks the LLMs and AI Engineering module (content/llm/, src/js/60-llm-*.js).
+
+1. Content: every listed lesson exists with every part filled in, and every lesson's simulation exists.
+2. Numbers: the browser's forward pass gives the same logits as the Python trainer (tools/llm/train_tiny.py); the
+   browser's BPE learns the same merges and cuts text the same way as an independent Python BPE; the embedding map
+   matches NumPy's principal components.
+3. Every "Try it" input runs without an error, and every number its "see" line quotes is in what the simulation shows.
+The pages themselves are driven in a browser by tests/e2e/check_llm.cjs."""
+import json
+import re
+import subprocess
+import sys
+import tomllib
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+LLM = ROOT / "content" / "llm"
+JS = "\n".join(p.read_text() for p in sorted((ROOT / "src" / "js").glob("6*-llm-*.js")))
+SIMS = set(re.findall(r"LM_SIMS\['([\w-]+)'\] = \{", JS))
+TEXT = ["what", "analogy", "problem", "why", "idea", "explore", "use", "avoid"]
+LISTS = {"watch": 3, "costs": 2, "mistakes": 2, "tries": 1, "real": 1, "quiz": 2, "tags": 2}
+BANNED = re.compile(r"\b(todo|fixme|tbd|lorem|coming soon|placeholder)\b", re.I)
+sys.path.insert(0, str(ROOT / "tools" / "llm"))
+import train_tiny  # noqa: E402
+
+
+def load():
+    cur = tomllib.loads((LLM / "curriculum.toml").read_text())["track"]
+    lessons = {}
+    for path in sorted((LLM / "lessons").glob("*.toml")):
+        for lesson in tomllib.loads(path.read_text())["lesson"]:
+            assert lesson["id"] not in lessons, f"duplicate lesson {lesson['id']}"
+            lessons[lesson["id"]] = lesson
+    return cur, lessons
+
+
+def run(job):
+    res = subprocess.run(["node", str(ROOT / "tests" / "llm" / "run.cjs")], input=json.dumps(job), capture_output=True, text=True, cwd=ROOT, check=True)
+    return json.loads(res.stdout)
+
+
+def test_every_listed_lesson_exists_once_and_every_lesson_is_listed():
+    cur, lessons = load()
+    listed = [x for t in cur for x in t["lessons"]]
+    assert len(listed) == len(set(listed)), "a lesson is listed twice"
+    assert set(listed) == set(lessons), set(listed) ^ set(lessons)
+
+
+def test_lessons_have_every_part_filled_in():
+    _, lessons = load()
+    for L in lessons.values():
+        for f in TEXT:
+            assert isinstance(L.get(f), str) and len(L[f].strip()) > 20, f"{L['id']}: {f} missing or too short"
+        for f, n in LISTS.items():
+            assert isinstance(L.get(f), list) and len(L[f]) >= n, f"{L['id']}: needs at least {n} {f}"
+        assert L["level"] in ("Beginner", "Intermediate", "Advanced"), L["id"]
+        assert L["sim"] in SIMS, f"{L['id']}: no simulation {L['sim']}"
+        for q in L["quiz"]:
+            assert q["q"] and len(q["opts"]) >= 2 and 0 <= q["a"] < len(q["opts"]) and q["why"], f"{L['id']}: bad quiz item"
+            assert len(set(q["opts"])) == len(q["opts"]), f"{L['id']}: repeated option in {q['q']}"
+        for r in L["real"]:
+            assert r["title"] and r["code"].strip() and r["lang"], f"{L['id']}: incomplete code sample"
+        for t in L["tries"]:
+            assert t["say"] and t["see"] and isinstance(t["set"], dict) and t["set"], f"{L['id']}: incomplete try"
+        blob = json.dumps(L)
+        assert not BANNED.search(blob), f"{L['id']}: placeholder wording"
+
+
+def test_try_inputs_name_real_controls():
+    _, lessons = load()
+    for L in lessons.values():
+        start = JS.index(f"LM_SIMS['{L['sim']}'] = {{")
+        block = JS[start:JS.index("run(p)", start)]
+        keys = set(re.findall(r"\{k:'(\w+)'", block))
+        for t in L["tries"]:
+            assert set(t["set"]) <= keys, f"{L['id']}: try sets {set(t['set']) - keys}, not a control of {L['sim']}"
+
+
+def test_browser_forward_pass_matches_the_python_trainer():
+    M = json.loads((LLM / "tiny-model.json").read_text())
+    W = {k: np.array(v) for k, v in M["w"].items()}
+    ix = {w: i for i, w in enumerate(M["vocab"])}
+    prompts = ["the dog found its", "the sky is", "anna ate the sweet", "one two three four five", "maya", "the bee lost its hive ."]
+    ids = [[ix["<s>"]] + [ix[w] for w in p.split()] for p in prompts]
+    js = run({"forward": ids})["forward"]
+    P = train_tiny.positions()
+    for seq, got in zip(ids, js):
+        want = train_tiny.forward(W, np.array([seq]), P)[0]
+        assert np.abs(np.array(got) - want).max() < 1e-9, f"logits differ for {seq}"
+
+
+def test_the_model_file_is_what_the_trainer_makes():
+    M = json.loads((LLM / "tiny-model.json").read_text())
+    assert M["vocab"] == train_tiny.vocab_of([x for x in (LLM / "corpus.txt").read_text().split("\n") if x])
+    assert M["params"] == sum(np.array(v).size for v in M["w"].values())
+    assert (M["d"], M["heads"], M["hidden"], M["ctx"]) == (train_tiny.D, train_tiny.HEADS, train_tiny.HIDDEN, train_tiny.CTX)
+
+
+def py_bpe(text, merges):
+    """an independent byte-level BPE with the same rules: GPT-2 style pieces, most frequent pair, ties to the pair
+    whose text sorts first"""
+    pieces = re.findall(r" ?[A-Za-z]+| ?[0-9]| ?[^\sA-Za-z0-9]+|\s+(?!\S)|\s+", text)
+    words = {tuple(p.encode()): n for p, n in Counter(pieces).items()}
+    vocab = {i: bytes([i]) for i in range(256)}
+
+    def show(b):
+        return "".join("␣" if c == 32 else "↵" if c == 10 else chr(c) if 32 < c < 127 else f"<0x{c:02X}>" for c in b)
+    out = []
+    for _ in range(merges):
+        pairs = Counter()
+        for w, n in words.items():
+            for a, b in zip(w, w[1:]):
+                pairs[a, b] += n
+        if not pairs:
+            break
+        (a, b), _n = min(pairs.items(), key=lambda kv: (-kv[1], show(vocab[kv[0][0]]) + show(vocab[kv[0][1]]), kv[0][0]))
+        new = len(vocab)
+        vocab[new] = vocab[a] + vocab[b]
+        out.append([a, b])
+        nw = {}
+        for w, n in words.items():
+            s, i = [], 0
+            while i < len(w):
+                if i + 1 < len(w) and w[i] == a and w[i + 1] == b:
+                    s.append(new)
+                    i += 2
+                else:
+                    s.append(w[i])
+                    i += 1
+            nw[tuple(s)] = nw.get(tuple(s), 0) + n
+        words = nw
+    return out
+
+
+def py_encode(merges, text):
+    rank = {tuple(m): i for i, m in enumerate(merges)}
+    ids = []
+    for p in re.findall(r" ?[A-Za-z]+| ?[0-9]| ?[^\sA-Za-z0-9]+|\s+(?!\S)|\s+", text):
+        s = list(p.encode())
+        while True:
+            cand = [(rank[(x, y)], i) for i, (x, y) in enumerate(zip(s, s[1:])) if (x, y) in rank]
+            if not cand:
+                break
+            r = min(cand)[0]
+            a, b = merges[r]
+            n, i = [], 0
+            while i < len(s):
+                if i + 1 < len(s) and s[i] == a and s[i + 1] == b:
+                    n.append(256 + r)
+                    i += 2
+                else:
+                    n.append(s[i])
+                    i += 1
+            s = n
+        ids += s
+    return ids
+
+
+def test_browser_bpe_matches_an_independent_python_bpe():
+    texts = ["The bakers rebaked unbelievably fresh loaves.", "café 🎂  the The", "rebaking 288 rolls"]
+    js = run({"bpe": {"merges": 400, "texts": texts}})["bpe"]
+    merges = py_bpe((LLM / "tokenizer-text.txt").read_text(), 400)
+    assert js["merges"] == merges
+    for t, got in zip(texts, js["enc"]):
+        assert got == py_encode(merges, t), t
+
+
+def test_embedding_map_matches_numpy_pca():
+    M = json.loads((LLM / "tiny-model.json").read_text())
+    words = [w for w in M["vocab"] if w not in ("<s>", ".")]
+    E = np.array([M["w"]["emb"][M["vocab"].index(w)] for w in words])
+    X = E - E.mean(0)
+    vals, vecs = np.linalg.eigh(X.T @ X / len(X))
+    got = run({"pca": True})["pca"]
+    for c in range(2):
+        v = vecs[:, -1 - c]
+        v = v if v[np.argmax(np.abs(v))] > 0 else -v
+        assert np.abs(np.array(got["comps"][c]) - v).max() < 1e-6
+    for i, w in enumerate(words[:10]):
+        assert abs(got["at"][w][0] - X[i] @ vecs[:, -1] * np.sign(vecs[np.argmax(np.abs(vecs[:, -1])), -1])) < 1e-6
+
+
+def test_every_try_runs_and_its_numbers_are_on_screen():
+    _, lessons = load()
+    jobs = [(L["id"], t) for L in lessons.values() for t in L["tries"]]
+    got = run({"tries": [[lessons[i]["sim"], t["set"]] for i, t in jobs]})["tries"]
+    for (lid, t), r in zip(jobs, got):
+        if "error" in r:
+            # a try may show a refusal on purpose (an unknown word); its "see" line must then name the problem
+            assert "not in" in t["see"].lower(), f"{lid}: {t['say']} -> {r['error']}"
+            continue
+        for num in re.findall(r"\d+(?:\.\d+)?%?", t["see"]):
+            assert num in r["text"], f"{lid}: '{t['say']}' quotes {num}, which the simulation does not show"
+
+
+def test_defaults_run_for_every_simulation():
+    got = run({"tries": [[s, {}] for s in sorted(SIMS)]})["tries"]
+    for s, r in zip(sorted(SIMS), got):
+        assert "error" not in r and r["steps"] >= 3, f"{s}: {r}"
+
+
+def test_corpus_is_what_the_corpus_script_writes():
+    sys.path.insert(0, str(ROOT / "tools" / "llm"))
+    import random
+
+    import make_corpus
+    assert "\n".join(make_corpus.sentences(random.Random(7))) + "\n" == (LLM / "corpus.txt").read_text()
+
+
+def test_checklist_is_up_to_date():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import llm_checklist
+    assert (ROOT / "docs" / "llm" / "checklist.md").read_text() == llm_checklist.build(), "run python tools/llm_checklist.py"
