@@ -19,7 +19,8 @@
      a database or object storage), writes_queued (share of user writes that pass through a queue or log),
      reads_cached (share of user reads answered by a cache or CDN), guarded (share of traffic reaching app or
      web servers that passed a rate limiter), telemetry (share of busy compute parts that report to a metrics
-     collector), reach:<kind> (requests a second arriving at parts of that kind). */
+     collector), reach:<kind> (requests a second arriving at parts of that kind), stream_lag (seconds the slowest
+     stream processor's results can be behind: its window). */
 
 const CH_COMPUTE = ['web', 'app', 'worker'];
 const CH_STORE = ['sql', 'nosql', 'blob'];
@@ -53,6 +54,8 @@ const CH_SCEN = {
       D.nodes.forEach(n=>{ if(cons.has(n.id)) n.cap = (n._cap0 || RIG_KINDS[n.kind].cap)*.5; }); }},
   viral:{name:'Viral moment', secs:40, line:T=> `At 5 s one item goes viral: for 30 seconds ${Math.round((T.viral || 0)*100)}% of all traffic to sharded stores and cache clusters is for that one key (normally ${Math.round((T.hot || 0)*100)}%), at ${rigFmt.rps(T.rps)} a second.`,
     at(t, D, T){ D.rps = T.rps; D.hot = t >= 5 && t < 35 ? (T.viral || 0) : (T.hot || 0); }},
+  authfail:{name:'Auth service outage', secs:40, line:T=> `Every auth service is down from 5 s to 25 s, at ${rigFmt.rps(T.rps)} a second. Requests that must be checked there fail; requests carrying a signed token do not need it.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(n.kind==='auth' && t >= 5 && t < 25) n.down = n.n || 1; }); }},
   slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database, search index, object store and outside API takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
     at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_SLOW.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
 };
@@ -87,7 +90,7 @@ function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach((
 
 /* the RigModel input for one second of a challenge: the design, the traffic and the challenge's traffic shape
    (hot key share, write fan-out, scatter reads; see RigModel.solve) */
-function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter}; }
+function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter, poll:T.poll, keys:T.keys, quota:T.quota}; }
 
 /* a consumer whose every database is down takes no jobs (RigModel.solve, queue branch), so it drains nothing */
 function chPaused(D, c){
@@ -158,10 +161,11 @@ function chFlows(design, T, M){
 function chMetric(res, flows, metric){
   if(metric.startsWith('util:')) return res.kindU[metric.slice(5)] || 0;
   if(metric.startsWith('reach:')) return flows.reach[metric.slice(6)] || 0;
+  if(metric==='stream_lag') return Math.max(0, ...res.D.nodes.filter(n=> n.kind==='stream').map(n=> n.win || 10));   /* results are up to one window behind */
   if(metric in flows) return flows[metric];
   return res[metric];
 }
-const CH_UNITS = {avail:v=> v >= 99.995 ? '100%' : (Math.floor(v*100)/100) + '%', p95:v=> rigFmt.ms(v), p99:v=> rigFmt.ms(v), err:v=> rigFmt.pct(v), cost:v=> rigFmt.usd(v) + '/mo', depth_max:v=> Math.round(v).toLocaleString('en-US') + ' jobs', drain_s:v=> v===Infinity ? 'never' : Math.round(v) + ' s'};
+const CH_UNITS = {avail:v=> v >= 99.995 ? '100%' : (Math.floor(v*100)/100) + '%', p95:v=> rigFmt.ms(v), p99:v=> rigFmt.ms(v), err:v=> rigFmt.pct(v), cost:v=> rigFmt.usd(v) + '/mo', depth_max:v=> Math.round(v).toLocaleString('en-US') + ' jobs', drain_s:v=> v===Infinity ? 'never' : Math.round(v) + ' s', stream_lag:v=> Math.round(v) + ' s'};
 function chFmt(metric, v){
   if(CH_UNITS[metric]) return CH_UNITS[metric](v);
   if(metric.startsWith('util:')) return v >= 9 ? 'down' : Math.round(v*100) + '%';

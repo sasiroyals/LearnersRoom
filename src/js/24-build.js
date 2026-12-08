@@ -205,16 +205,18 @@ function bdSide(){
     if(n.kind==='cache' || n.kind==='cdn') f += range('hit', 'Hit rate for reads', 0, 99, Math.round((n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit)*100), v=> v + '%');
     if(n.kind==='sql') f += range('replicas', 'Read replicas', 0, 6, n.replicas || 0, v=> String(v));
     if(n.kind==='sql' || n.kind==='nosql' || n.kind==='search') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));
-    if(n.kind==='ext') f += range('cap', 'Your quota (calls a second)', 1, 200, Math.round((n.cap || K.cap)/100), v=> rigFmt.rps(v*100));
-    if(n.kind==='ws') f += range('poll', 'Users would otherwise poll every', 1, 60, n.poll || 5, v=> v + ' s');
+    /* a challenge fixes the facts of its world (how often users poll, how many keys, the provider's quota) */
+    const CT = bd.ch ? bd.ch.traffic : {}, fixed = (label, val)=> `<div class="bd-f"><span>${esc(label)}</span><b class="ch-fixed">${esc(val)} <em>set by the challenge</em></b></div>`;
+    if(n.kind==='ext') f += CT.quota ? fixed('Your quota', rigFmt.rps(CT.quota) + ' calls a second') : range('cap', 'Your quota (calls a second)', 1, 200, Math.round((n.cap || K.cap)/100), v=> rigFmt.rps(v*100));
+    if(n.kind==='ws') f += CT.poll ? fixed('Users would otherwise poll every', CT.poll + ' s') : range('poll', 'Users would otherwise poll every', 1, 60, n.poll || 5, v=> v + ' s');
     if(n.kind==='stream'){ f += range('win', 'Window', 1, 60, n.win || 10, v=> v + ' s');
-      f += range('keys', 'Distinct keys counted', 0, BD_KEYS.length - 1, Math.max(0, BD_KEYS.indexOf(n.keys || 1000)), v=> rigFmt.rps(BD_KEYS[v])); }
+      f += CT.keys ? fixed('Distinct keys counted', rigFmt.rps(CT.keys)) : range('keys', 'Distinct keys counted', 0, BD_KEYS.length - 1, Math.max(0, BD_KEYS.indexOf(n.keys || 1000)), v=> rigFmt.rps(BD_KEYS[v])); }
     if(n.kind==='auth') f += `<div class="bd-f"><span id="bd-am-l">How requests are checked</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-am-l">${[['session', 'Session lookup'], ['token', 'Signed tokens']].map(([m, l])=> `<button type="button" role="radio" data-amode="${m}" aria-checked="${(n.mode || 'session')===m}" aria-selected="${(n.mode || 'session')===m}">${l}</button>`).join('')}</div></div>`;
     if(n.kind==='ratelimit') f += range('cap', 'Allowed per instance (requests a second)', 1, 200, Math.round((n.cap || K.cap)/250), v=> rigFmt.rps(v*250));
   }
   box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH[n.kind]}</svg><div><h2>${esc(n.label || K.name)}</h2><span>${esc(K.name)}</span></div></div>
     <p class="bd-help">${esc(K.help)}</p>
-    ${n.kind!=='client' ? `<dl class="bd-facts"><div><dt>${n.kind==='ext' ? 'Quota' : n.kind==='search' ? 'Each machine' : 'Each instance'}</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s${K.conns ? `, ${rigFmt.rps(K.conns)} connections` : ''}</dd></div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
+    ${n.kind!=='client' ? `<dl class="bd-facts"><div><dt>${n.kind==='ext' ? 'Quota' : n.kind==='search' ? 'Each machine' : 'Each instance'}</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s${K.conns ? `, ${rigFmt.rps(K.conns)} connections` : ''}${K.wcap ? ` queries, ${rigFmt.rps(K.wcap)}/s indexing` : ''}</dd></div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
     ${f}
     <div class="bd-wires">${bdSends(n) || outs.length ? `<h3>Sends requests to</h3>` : ''}${outs.length ? `<ul>${outs.map(([a, b])=> `<li>${esc(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(b))}">×</button></li>`).join('')}</ul>` : bdSends(n) ? '<p class="bd-muted">Nothing yet. Drag from one of its dots to the part its requests go to.</p>' : ''}
       ${bdSends(n) ? `<label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && x.kind!=='client' && bdCanLink(n.id, x.id).ok).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>` : `<p class="bd-muted">${esc(bdSendsWhy(n))}</p>`}
