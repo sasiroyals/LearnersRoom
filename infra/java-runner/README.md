@@ -31,4 +31,4 @@ Only signed-in learners reach it (the Cognito JWT authorizer of the accounts API
 
 ## Switching it on
 
-It is off. `infra/aws/README.md`, "Java answers", has the steps and the cost; it needs the owner's yes first.
+Approved by the owner on 2026-12-08 (`"javaRunner": "on"` in `infra/cdk/cdk.json`). `infra/aws/README.md`, "Java answers", has the deploy steps and the cost.

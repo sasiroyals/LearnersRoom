@@ -249,15 +249,15 @@ and only signed-in learners can run Java.
   bill cannot pass about **$260 a month**; set `javaConcurrency` to 1 for a cap of about $90. An alarm emails you when
   runs are being turned away because all 3 are busy.
 
-**Switch it on** (CloudShell, about 15 minutes, mostly building the image; CloudShell has Docker):
+**Switch it on** (`cdk.json` already says `"javaRunner": "on"`). Use CloudShell; it takes about 15 minutes, mostly building the image, and CloudShell has Docker:
 
 ```bash
 cd LearnersRoom && git pull -q && cd infra/cdk && . .venv/bin/activate && pip install -q -r requirements.txt
-npx -y aws-cdk@2 deploy -c javaRunner=on --require-approval never
+npx -y aws-cdk@2 deploy --require-approval never
 ```
 
-Then run the **deploy to AWS** workflow once, so the site's `config/accounts.json` says `"java": "on"`. To keep it on,
-add `"javaRunner": "on"` to `infra/cdk/cdk.json` in a pull request (otherwise the next plain deploy removes it).
+Then run the **deploy to AWS** workflow once, so that the site's `config/accounts.json` says `"java": "on"`.
+If CloudShell was reset since part D, run part D step 2 again instead; it does the same.
 
-**Switch it off:** deploy once without `-c javaRunner=on`, then run the **deploy to AWS** workflow. The page goes back
+**Switch it off:** set `"javaRunner": "off"` in `infra/cdk/cdk.json`, deploy as above, then run the **deploy to AWS** workflow. The page goes back
 to saying Java is not run.

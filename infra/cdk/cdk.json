@@ -5,6 +5,7 @@
     "authSubdomain": "auth",
     "googleSecretName": "learnersroom/google-oauth",
     "deployRoleName": "learnersroom-github-deploy",
-    "alertTopicName": "learnersroom-alerts"
+    "alertTopicName": "learnersroom-alerts",
+    "javaRunner": "on"
   }
 }

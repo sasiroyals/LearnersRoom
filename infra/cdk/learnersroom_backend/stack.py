@@ -37,6 +37,11 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 class AccountsStack(cdk.Stack):
+    @property
+    def availability_zones(self):
+        # the Java runner's VPC uses two named zones, so synth needs no AWS lookup (and no credentials in CI)
+        return [f"{self.region}a", f"{self.region}b"]
+
     def __init__(self, scope: Construct, cid: str, **kw) -> None:
         super().__init__(scope, cid, **kw)
         ctx = self.node.try_get_context
