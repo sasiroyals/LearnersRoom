@@ -1,0 +1,818 @@
+# Track 4: is the model any good? Every "see" line was read off the simulation's real output, and every code
+# sample's `out` is what it really prints (tests/ml/check_ml.py runs them).
+
+[[lesson]]
+id = "accuracy-paradox"
+title = "Why accuracy can lie"
+level = "Beginner"
+sim = "accuracy-paradox"
+tags = ["accuracy", "imbalanced data", "baseline", "rare events", "fraud"]
+what = "Accuracy is the share of answers a model gets right. When one class is rare, a model can score high accuracy while never finding the rare class."
+analogy = "A smoke alarm that never goes off is right on every day without a fire, which is almost every day."
+problem = "A fraud model reports 99% accuracy. Is it any good?"
+why = """Most problems worth solving are imbalanced: fraud, disease, faults, churn. Accuracy hides failure on exactly the cases that matter.
+
+Spotting this is the first step in judging any model."""
+idea = """Always compare with the lazy baseline: a model that predicts the most common class every time. Its accuracy equals that class's share.
+
+Then count the rare cases directly: how many were caught, and how many alarms were false."""
+watch = [
+  "The grid of payments, with the rare frauds in violet.",
+  "The lazy model flagging nothing and still scoring high.",
+  "The real model's flags appearing, and the two scores side by side.",
+]
+explore = "Set fraud to 50%. Does accuracy now tell the lazy and the real model apart?"
+uses = [
+  "Sanity-checking any classifier against a majority-class baseline.",
+  "Spotting why a high-accuracy model fails in production.",
+]
+mistakes = [
+  "Reporting accuracy alone on imbalanced data.",
+  "Forgetting to compute the baseline before celebrating a score.",
+  "Balancing the test set artificially and then quoting that accuracy as real-world performance.",
+]
+
+[[lesson.tries]]
+say = "5% fraud."
+set = { share = "0.05" }
+see = "The lazy model scores 95% and catches 0 of the 10 frauds. The real model scores 97% and catches 6 of 10."
+
+[[lesson.tries]]
+say = "1% fraud."
+set = { share = "0.01" }
+see = "Both score 99%, and neither catches either of the 2 frauds: accuracy cannot tell you anything here."
+
+[[lesson.tries]]
+say = "Half the payments are fraud."
+set = { share = "0.5" }
+see = "Now the lazy model scores only 50%, and the real model's 88% is clearly better."
+
+[[lesson.real]]
+title = "The lazy baseline in scikit-learn"
+lang = "Python"
+code = '''from sklearn.dummy import DummyClassifier
+from sklearn.metrics import accuracy_score, recall_score
+
+y = [0] * 98 + [1] * 2
+X = [[i] for i in range(100)]
+lazy = DummyClassifier(strategy="most_frequent").fit(X, y)
+p = lazy.predict(X)
+print("accuracy", accuracy_score(y, p))
+print("frauds caught", recall_score(y, p))'''
+out = """accuracy 0.98
+frauds caught 0.0"""
+
+[[lesson.quiz]]
+q = "2% of emails are spam. A filter that lets everything through scores what accuracy?"
+opts = ["98%", "2%", "50%"]
+a = 0
+why = "It is right on every normal email, which is 98% of them."
+
+[[lesson.quiz]]
+q = "What should you always compute before trusting a classifier's accuracy?"
+opts = ["The accuracy of always predicting the most common class", "The training time", "The number of features"]
+a = 0
+why = "If the model barely beats that baseline, it may have learned nothing useful."
+
+[[lesson]]
+id = "confusion-matrix"
+title = "The confusion matrix"
+level = "Beginner"
+sim = "confusion-matrix"
+tags = ["confusion matrix", "true positive", "false positive", "false negative", "errors"]
+what = "A confusion matrix counts a classifier's answers in four boxes: true positives, false negatives, false positives and true negatives."
+analogy = "A goalkeeper's record: shots saved, goals let in, dives at shots that went wide, and shots rightly left alone."
+problem = "Accuracy is one number. How do you see which kinds of mistakes a model makes?"
+why = """Different mistakes cost different amounts. A missed fraud and a false alarm are not equal.
+
+Every classification metric (precision, recall, F1, specificity) is built from these four counts."""
+idea = """Positive = the class you hunt (fraud). For each case, compare truth and prediction:
+
+- true positive: fraud, flagged
+- false negative: fraud, missed
+- false positive: normal, flagged
+- true negative: normal, passed
+
+Changing the threshold moves cases between the boxes."""
+watch = [
+  "Each payment flying from the scatter into its box.",
+  "The boxes filling one kind at a time.",
+  "The counts changing when the threshold moves.",
+]
+explore = "Compare threshold 0.2 and 0.8. Which box grows, and which shrinks?"
+uses = [
+  "Reporting any classifier's results honestly.",
+  "Finding which classes a multi-class model confuses.",
+  "Working out the cost of a model's mistakes.",
+]
+mistakes = [
+  "Mixing up which axis is the truth and which the prediction.",
+  "Forgetting which class is 'positive' when reading the counts.",
+  "Looking only at the diagonal and ignoring which errors dominate.",
+]
+
+[[lesson.tries]]
+say = "Threshold 0.5."
+set = { t = "0.5" }
+see = "7 true positives, 5 false negatives, 3 false positives and 105 true negatives: accuracy 93.3%."
+
+[[lesson.tries]]
+say = "A low threshold, 0.2."
+set = { t = "0.2" }
+see = "10 frauds caught and only 2 missed, but false alarms rise to 8. Accuracy 91.7%."
+
+[[lesson.tries]]
+say = "A high threshold, 0.8."
+set = { t = "0.8" }
+see = "0 false alarms, but only 4 of 12 frauds caught. Accuracy is 93.3% again, with a very different model."
+
+[[lesson.real]]
+title = "Confusion matrix in scikit-learn"
+lang = "Python"
+code = '''from sklearn.metrics import confusion_matrix
+
+truth = [1, 1, 1, 0, 0, 0, 0, 0, 0, 1]
+pred  = [1, 0, 1, 0, 1, 0, 0, 0, 0, 1]
+tn, fp, fn, tp = confusion_matrix(truth, pred).ravel()
+print("TP", tp, "FN", fn, "FP", fp, "TN", tn)'''
+out = "TP 3 FN 1 FP 1 TN 5"
+
+[[lesson.quiz]]
+q = "A sick patient is told they are healthy. Which box is that?"
+opts = ["False negative", "False positive", "True negative"]
+a = 0
+why = "The truth is positive (sick) and the prediction is negative (healthy): a miss."
+
+[[lesson.quiz]]
+q = "Two models have the same accuracy. Can they still be very different?"
+opts = ["Yes: one can miss more cases while the other raises more false alarms", "No: same accuracy means same mistakes", "Only if they use different features"]
+a = 0
+why = "Accuracy adds the two kinds of error together and hides the split."
+
+[[lesson]]
+id = "precision-recall"
+title = "Precision and recall"
+level = "Intermediate"
+sim = "precision-recall"
+tags = ["precision", "recall", "sensitivity", "threshold", "trade-off"]
+what = "Precision is the share of a model's alarms that were right. Recall is the share of real cases the model caught."
+analogy = "Fishing with a net: recall is how many of the fish in the lake you caught, precision is how much of your catch is fish rather than old boots."
+problem = "How do you describe a fraud model's quality in two numbers that match what a business cares about?"
+why = """Precision answers "can I trust an alarm?" and recall answers "how much slips through?".
+
+Almost every real classifier is tuned by trading one against the other."""
+idea = """Precision = TP ÷ (TP + FP). Recall = TP ÷ (TP + FN).
+
+Lowering the threshold flags more cases: recall rises, precision usually falls. Raising it does the opposite."""
+watch = [
+  "Payments lined up by score, frauds on the lower lane.",
+  "The threshold line, with flagged payments solid and passed ones faded.",
+  "The precision and recall bars moving in opposite directions.",
+]
+explore = "Drag the threshold from 0.2 to 0.8. At which point does precision reach 100%, and what does recall pay for it?"
+uses = [
+  "Fraud and spam filters, where false alarms annoy customers.",
+  "Medical screening, where recall matters most.",
+  "Search engines, judged by the relevance of results and how many relevant pages they find.",
+]
+mistakes = [
+  "Quoting precision without recall, or the other way round.",
+  "Assuming a lower threshold always lowers precision: it usually does, but not at every step.",
+  "Comparing precision across datasets with different shares of positives.",
+]
+
+[[lesson.tries]]
+say = "Threshold 0.5."
+set = { t = 0.5 }
+see = "14 alarms. Precision 11 ÷ 14 = 79%, recall 11 ÷ 20 = 55%."
+
+[[lesson.tries]]
+say = "A lower threshold, 0.2."
+set = { t = 0.2 }
+see = "Recall rises to 70% (14 of 20 caught), and precision drops to 56%: 14 right out of 25 alarms."
+
+[[lesson.tries]]
+say = "A high threshold, 0.8."
+set = { t = 0.8 }
+see = "All 8 alarms are fraud, so precision is 100%, but recall falls to 40%."
+
+[[lesson.real]]
+title = "Precision and recall in scikit-learn"
+lang = "Python"
+code = '''from sklearn.metrics import precision_score, recall_score
+
+truth  = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0]
+scores = [0.9, 0.7, 0.4, 0.2, 0.6, 0.3, 0.1, 0.1, 0.05, 0.5]
+for t in [0.3, 0.5, 0.8]:
+    pred = [int(s >= t) for s in scores]
+    print(t, round(precision_score(truth, pred), 2), round(recall_score(truth, pred), 2))'''
+out = """0.3 0.5 0.75
+0.5 0.5 0.5
+0.8 1.0 0.25"""
+
+[[lesson.quiz]]
+q = "A cancer screening test must miss as few patients as possible. Which metric matters most?"
+opts = ["Recall", "Precision", "Accuracy"]
+a = 0
+why = "Recall is the share of real cases the test catches."
+
+[[lesson.quiz]]
+q = "A model raises 10 alarms; 8 are real. There were 40 real cases in total. What are precision and recall?"
+opts = ["80% and 20%", "20% and 80%", "80% and 80%"]
+a = 0
+why = "Precision = 8 ÷ 10; recall = 8 ÷ 40."
+
+[[lesson]]
+id = "f1-score"
+title = "The F1 score"
+level = "Intermediate"
+sim = "f1-score"
+tags = ["f1", "harmonic mean", "precision", "recall", "model selection"]
+what = "F1 combines precision and recall into one number using the harmonic mean, which is only high when both are high."
+analogy = "A relay team's speed is limited by its slowest runner: a superstar cannot make up for one who walks."
+problem = "You need one number to compare models. Why not just average precision and recall?"
+why = """A plain average lets a model that flags everything look half decent.
+
+F1 is the standard single score for imbalanced classification, used in competitions and research papers."""
+idea = """F1 = 2 × precision × recall ÷ (precision + recall).
+
+If either is near zero, F1 is near zero. Sweeping the threshold and picking the best F1 is a common default when misses and false alarms matter about equally."""
+watch = [
+  "The precision and recall bars for the chosen model.",
+  "The plain average bar, then the F1 bar beside it.",
+  "The F1 curve over every threshold, with its peak marked.",
+]
+explore = "Pick 'Flag everything'. How far apart are the plain average and F1?"
+uses = [
+  "Comparing classifiers on imbalanced data.",
+  "Choosing a threshold when both kinds of error matter.",
+  "Scoring information extraction and named-entity tasks.",
+]
+mistakes = [
+  "Using F1 when the costs of misses and false alarms are very different.",
+  "Averaging F1 over classes without saying whether it is macro or micro.",
+  "Tuning the threshold for best F1 on the test set.",
+]
+
+[[lesson.tries]]
+say = "The real model at threshold 0.5."
+set = { m = "half" }
+see = "Precision 79% and recall 55% give a plain average of 66.8% and an F1 of 0.647."
+
+[[lesson.tries]]
+say = "A model that flags everything."
+set = { m = "all" }
+see = "Recall is 100%, so the plain average is 55%, but F1 is only 0.182."
+
+[[lesson.tries]]
+say = "The real model at its best threshold."
+set = { m = "best" }
+see = "At threshold 0.6, F1 peaks at 0.71."
+
+[[lesson.real]]
+title = "F1 against the plain average"
+lang = "Python"
+code = '''from sklearn.metrics import f1_score, precision_score, recall_score
+
+truth = [1] * 10 + [0] * 90
+for name, pred in [("flag all", [1] * 100), ("decent", [1] * 7 + [0] * 3 + [1] * 4 + [0] * 86)]:
+    p, r = precision_score(truth, pred), recall_score(truth, pred)
+    print(name, round((p + r) / 2, 3), round(f1_score(truth, pred), 3))'''
+out = """flag all 0.55 0.182
+decent 0.668 0.667"""
+
+[[lesson.quiz]]
+q = "Precision is 1.0 and recall is 0.01. What is F1, roughly?"
+opts = ["About 0.02", "About 0.5", "1.0"]
+a = 0
+why = "2 × 1 × 0.01 ÷ 1.01 ≈ 0.0198: the weak number dominates."
+
+[[lesson.quiz]]
+q = "When is F1 a poor choice?"
+opts = ["When a miss costs far more than a false alarm", "When classes are imbalanced", "When there are two classes"]
+a = 0
+why = "F1 weighs precision and recall equally; use F-beta or a cost instead."
+
+[[lesson]]
+id = "decision-threshold"
+title = "Choosing the decision threshold"
+level = "Intermediate"
+sim = "decision-threshold"
+tags = ["threshold", "cost", "business metric", "calibration", "decision"]
+what = "A classifier outputs scores; the threshold turns them into decisions. The best threshold depends on what each kind of mistake costs."
+analogy = "A bouncer deciding how strictly to check IDs: stricter for a concert with heavy fines, looser for a quiet pub."
+problem = "Why flag at 0.5? What if a missed fraud costs 20 times more than a false alarm?"
+why = """The default 0.5 is almost never the right business choice.
+
+Moving the threshold is free, needs no retraining, and can change a model's value more than a better algorithm."""
+idea = """Write down the cost of each mistake. Total cost = (false alarms × their cost) + (misses × their cost).
+
+Try every threshold on validation data and keep the cheapest. Expensive misses push the threshold down; expensive false alarms push it up."""
+watch = [
+  "The threshold line sliding along the payments.",
+  "The total-cost curve, with the current threshold marked.",
+  "How far the cheapest point is from 0.5.",
+]
+explore = "Set a missed fraud to cost 1 false alarm, then 100. Where does the threshold go?"
+uses = [
+  "Fraud, credit and insurance decisions.",
+  "Medical triage, where a miss is far worse than a recheck.",
+  "Content moderation queues with limited reviewer time.",
+]
+mistakes = [
+  "Leaving the threshold at 0.5 without asking what mistakes cost.",
+  "Choosing the threshold on the test set.",
+  "Forgetting to revisit the threshold when the share of fraud changes.",
+]
+
+[[lesson.tries]]
+say = "A miss costs as much as 20 false alarms."
+set = { miss = "20" }
+see = "At 0.5 the cost is 2 + 20 × 7 = 142. The cheapest threshold is 0.06: cost 67, with 18 caught and 27 false alarms."
+
+[[lesson.tries]]
+say = "Both mistakes cost the same."
+set = { miss = "1" }
+see = "The best threshold is 0.55, with cost 7: no false alarms and 7 misses."
+
+[[lesson.tries]]
+say = "A miss costs as much as 100 false alarms."
+set = { miss = "100" }
+see = "The threshold drops to 0.01: all 20 frauds caught at the price of 83 false alarms, cost 83 instead of 702."
+
+[[lesson.real]]
+title = "The cheapest threshold"
+lang = "Python"
+code = '''truth  = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+scores = [0.9, 0.6, 0.35, 0.15, 0.7, 0.4, 0.3, 0.2, 0.1, 0.1, 0.05, 0.02]
+for miss_cost in [1, 10]:
+    best = None
+    for t in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]:
+        fa = sum(s >= t and y == 0 for s, y in zip(scores, truth))
+        missed = sum(s < t and y == 1 for s, y in zip(scores, truth))
+        cost = fa + miss_cost * missed
+        if best is None or cost < best[1]:
+            best = (t, cost)
+    print(miss_cost, best)'''
+out = """1 (0.5, 3)
+10 (0.1, 6)"""
+
+[[lesson.quiz]]
+q = "Missed frauds become much more expensive. Which way should the threshold move?"
+opts = ["Down, to flag more payments", "Up, to flag fewer", "It should stay at 0.5"]
+a = 0
+why = "A lower threshold catches more fraud at the price of more false alarms."
+
+[[lesson.quiz]]
+q = "Which data should you use to choose the threshold?"
+opts = ["Validation data", "The test set", "The training data the model memorised"]
+a = 0
+why = "The test set must stay untouched for the final honest estimate."
+
+[[lesson]]
+id = "roc-auc"
+title = "ROC curves and AUC"
+level = "Advanced"
+sim = "roc-auc"
+tags = ["roc", "auc", "true positive rate", "false positive rate", "precision-recall curve"]
+what = "An ROC curve plots the share of positives caught against the share of negatives falsely flagged, for every threshold. AUC is the area under it."
+analogy = "Rating a sniffer dog over every level of eagerness at once, instead of one setting."
+problem = "How do you compare two models without first choosing a threshold?"
+why = """AUC is the most common single score for ranking models, from credit scoring to medical tests.
+
+Knowing its blind spot on rare classes, and when to use the precision-recall curve instead, avoids a classic trap."""
+idea = """For each threshold, compute the true positive rate (recall) and the false positive rate (false alarms ÷ all negatives). Plot them all.
+
+A useless model follows the diagonal (AUC 0.5); a perfect one hugs the top-left corner (AUC 1). AUC equals the chance that a random positive scores above a random negative."""
+watch = [
+  "Three thresholds placed as points on the ROC chart.",
+  "The full curve drawn through every threshold and its area filled.",
+  "The precision-recall curve against the baseline of a random model.",
+]
+explore = "Try 'Barely' and 'Clearly'. How do AUC and average precision change?"
+uses = [
+  "Comparing credit and fraud scorecards.",
+  "Evaluating diagnostic tests in medicine.",
+  "Picking between models before setting a threshold.",
+]
+mistakes = [
+  "Trusting a high AUC on very imbalanced data without checking precision.",
+  "Thinking AUC tells you which threshold to deploy.",
+  "Comparing AUCs from different test sets.",
+]
+
+[[lesson.tries]]
+say = "Frauds behave somewhat differently."
+set = { sep = "1.2" }
+see = "At threshold 0.1 it catches 80% of frauds with 31% false alarms. AUC is 0.844; average precision 0.469."
+
+[[lesson.tries]]
+say = "Frauds barely behave differently."
+set = { sep = "0.4" }
+see = "AUC falls to 0.58, close to coin-flipping, and average precision 0.119 is barely above the 0.1 of a random model."
+
+[[lesson.tries]]
+say = "Frauds behave clearly differently."
+set = { sep = "2.4" }
+see = "AUC reaches 0.985 and average precision 0.912."
+
+[[lesson.real]]
+title = "AUC and average precision in scikit-learn"
+lang = "Python"
+code = '''from sklearn.metrics import roc_auc_score, average_precision_score
+
+truth  = [1, 1, 1, 0, 0, 0, 0, 0, 0, 0]
+scores = [0.9, 0.6, 0.3, 0.7, 0.4, 0.2, 0.2, 0.1, 0.1, 0.05]
+print(round(roc_auc_score(truth, scores), 3))
+print(round(average_precision_score(truth, scores), 3))'''
+out = """0.857
+0.756"""
+
+[[lesson.quiz]]
+q = "What AUC does a model that guesses at random get?"
+opts = ["About 0.5", "0", "1"]
+a = 0
+why = "Its ROC curve follows the diagonal, which covers half the square."
+
+[[lesson.quiz]]
+q = "Fraud is 0.1% of payments. Why can AUC look great while alarms are mostly false?"
+opts = ["The false positive rate divides by a huge number of normal payments", "AUC ignores the true positive rate", "AUC only works on balanced data"]
+a = 0
+why = "A tiny false positive rate can still mean many more false alarms than real frauds."
+
+[[lesson]]
+id = "regression-metrics"
+title = "MAE, RMSE and R²"
+level = "Beginner"
+sim = "regression-metrics"
+tags = ["mae", "rmse", "r squared", "regression", "error"]
+what = "MAE, RMSE and R² measure how far a regression model's predictions are from the real values."
+analogy = "Grading darts: MAE is the average distance from the bullseye, RMSE punishes the wild throws more, R² compares you with someone aiming at the middle every time."
+problem = "A price model is off by different amounts on different flats. How do you sum that up honestly?"
+why = """Every regression model is chosen and tuned with one of these numbers.
+
+They react differently to big misses, so picking the right one changes which model wins."""
+idea = """MAE = average of |error|. RMSE = √(average of error²): always at least the MAE, and much bigger when a few errors are large.
+
+R² = 1 − (squared errors of the model ÷ squared errors of always predicting the average). 1 is perfect, 0 is no better than the average, below 0 is worse."""
+watch = [
+  "The error bars between each flat and the prediction.",
+  "The bars turning red when RMSE is explained, so big ones stand out.",
+  "The flat average line that R² compares against.",
+]
+explore = "Add the flat priced far off. Which metric jumps the most?"
+uses = [
+  "Judging price, demand and time forecasts.",
+  "Reporting an error in units people understand (MAE).",
+  "Penalising large misses in safety-critical estimates (RMSE).",
+]
+mistakes = [
+  "Comparing RMSE across targets measured in different units.",
+  "Reading a high R² as proof the model is useful for decisions.",
+  "Forgetting that R² can be negative on new data.",
+]
+
+[[lesson.tries]]
+say = "The fitted line."
+set = { model = "line", odd = "0" }
+see = "MAE 15.8, RMSE 18.6 and R² 0.905."
+
+[[lesson.tries]]
+say = "Add one flat priced far off."
+set = { model = "line", odd = "1" }
+see = "MAE rises to 25.4 but RMSE jumps to 37.7, and R² drops to 0.743."
+
+[[lesson.tries]]
+say = "Always predict the average."
+set = { model = "mean", odd = "0" }
+see = "MAE 51.7, RMSE 60.4, and R² is exactly 0."
+
+[[lesson.real]]
+title = "The three metrics in scikit-learn"
+lang = "Python"
+code = '''from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+real = [200, 250, 310, 180, 400]
+pred = [210, 240, 300, 200, 330]
+print(mean_absolute_error(real, pred))
+print(round(mean_squared_error(real, pred) ** 0.5, 2))
+print(round(r2_score(real, pred), 3))'''
+out = """24.0
+33.47
+0.824"""
+
+[[lesson.quiz]]
+q = "One prediction is off by 100 and the rest are perfect. Which metric grows the most?"
+opts = ["RMSE", "MAE", "They grow equally"]
+a = 0
+why = "Squaring makes the single big error dominate."
+
+[[lesson.quiz]]
+q = "A model's R² on new data is −0.2. What does that mean?"
+opts = ["It does worse than always predicting the average", "It is 20% accurate", "The calculation is broken"]
+a = 0
+why = "R² below zero means its squared errors exceed those of the average."
+
+[[lesson]]
+id = "cross-validation"
+title = "Cross-validation"
+level = "Intermediate"
+sim = "cross-validation"
+tags = ["cross-validation", "k-fold", "validation", "variance", "model selection"]
+what = "Cross-validation splits the data into k folds, trains k times with a different fold held out each time, and averages the scores."
+analogy = "Judging a cook by five meals, not one: any single meal can be lucky or unlucky."
+problem = "One train/test split gives one noisy score. How do you get a more reliable estimate from a small dataset?"
+why = """With small data, which points land in the test set changes the score a lot.
+
+Cross-validation uses every point for testing once, and its spread shows how much to trust the average."""
+idea = """Shuffle once, cut into k folds. For each fold: train on the other k − 1, test on this one.
+
+Report the mean and the spread of the k scores. k = 5 or 10 is the usual choice."""
+watch = [
+  "Points coloured by fold.",
+  "Each round: one fold ringed and tested, the curve refitted on the rest.",
+  "The fold strip filling with each fold's error.",
+]
+explore = "Compare degree 3 and degree 9 with 10 folds. Which has the bigger spread between folds?"
+uses = [
+  "Comparing models on small datasets.",
+  "Choosing hyperparameters without touching the test set.",
+  "Estimating how much a score would vary on new data.",
+]
+mistakes = [
+  "Shuffling time-series data, so the future trains the past.",
+  "Doing feature selection or scaling before the split (data leakage).",
+  "Reporting the cross-validated score of the model chosen by that same score as unbiased.",
+]
+
+[[lesson.tries]]
+say = "5 folds, degree 3."
+set = { k = "5", deg = "3" }
+see = "The 5 fold errors average 0.117 with a spread of ± 0.041. Single 80/20 splits ranged from 0.06 to 0.173."
+
+[[lesson.tries]]
+say = "10 folds, degree 9."
+set = { k = "10", deg = "9" }
+see = "The average error is 0.156 with a large spread of ± 0.146: the wiggly curve does badly on some folds."
+
+[[lesson.tries]]
+say = "5 folds, a straight line."
+set = { k = "5", deg = "1" }
+see = "Every fold sees a large error: the average is 0.297."
+
+[[lesson.real]]
+title = "Cross-validation in scikit-learn"
+lang = "Python"
+code = '''import numpy as np
+from sklearn.model_selection import KFold, cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+
+rng = np.random.default_rng(0)
+x = rng.uniform(-1, 1, 40).reshape(-1, 1)
+y = np.sin(3 * x[:, 0]) + rng.normal(0, 0.3, 40)
+for deg in [1, 3, 12]:
+    model = make_pipeline(PolynomialFeatures(deg), LinearRegression())
+    s = -cross_val_score(model, x, y, cv=KFold(5, shuffle=True, random_state=0), scoring="neg_mean_squared_error")
+    print(deg, round(s.mean(), 3), round(s.std(), 3))'''
+out = """1 0.273 0.105
+3 0.136 0.039
+12 0.184 0.073"""
+
+[[lesson.quiz]]
+q = "With 5-fold cross-validation, how many times is each point used for testing?"
+opts = ["Once", "Five times", "Never"]
+a = 0
+why = "The folds do not overlap, so each point sits in exactly one test fold."
+
+[[lesson.quiz]]
+q = "Why not shuffle when cross-validating sales over time?"
+opts = ["Future data would help predict the past, making scores too good", "Shuffling is slow", "Time series cannot be split"]
+a = 0
+why = "Use time-ordered folds that always test on later data."
+
+[[lesson]]
+id = "learning-curves"
+title = "Learning curves"
+level = "Intermediate"
+sim = "learning-curves"
+tags = ["learning curve", "bias", "variance", "more data", "diagnosis"]
+what = "A learning curve plots training error and error on fresh data as the training set grows."
+analogy = "Practising a speech in front of a mirror and then a real audience, with more rehearsals each time: the gap shows whether you are learning or memorising."
+problem = "Your model is not good enough. Should you collect more data or use a different model?"
+why = """Collecting data is expensive. Learning curves tell you whether it will help before you spend the money.
+
+They are the clearest picture of bias and variance in action."""
+idea = """Train on growing subsets and plot both errors.
+
+- Both high and close together: high bias. More data will not help; use a richer model.
+- A large gap that closes as data grows: high variance. More data helps.
+- Both low and close to the noise level: the model fits about right."""
+watch = [
+  "The fitted curve changing as more points are used.",
+  "The training and fresh-data error curves being drawn point by point.",
+  "The dashed line at the noise level that no model can beat.",
+]
+explore = "Compare degree 1 and degree 9. Which one gains from more data?"
+uses = [
+  "Deciding whether to label more data.",
+  "Diagnosing underfitting and overfitting.",
+  "Estimating how much data a new project needs.",
+]
+mistakes = [
+  "Plotting only training error.",
+  "Expecting the error to fall below the noise in the data.",
+  "Reading a learning curve from one random subset without repeats on tiny data.",
+]
+
+[[lesson.tries]]
+say = "Degree 4."
+set = { deg = "4" }
+see = "With 45 points the errors are 0.107 and 0.111; with 160 they meet near the noise level at 0.101."
+
+[[lesson.tries]]
+say = "A straight line (degree 1)."
+set = { deg = "1" }
+see = "Both errors settle high and close together, 0.279 and 0.23: more data will not help."
+
+[[lesson.tries]]
+say = "A very flexible curve (degree 9)."
+set = { deg = "9" }
+see = "Overfit with few points (fresh-data error 0.183 at 45 points), then within 0.002 of the training error at 160."
+
+[[lesson.real]]
+title = "learning_curve in scikit-learn"
+lang = "Python"
+code = '''import numpy as np
+from sklearn.model_selection import learning_curve
+from sklearn.tree import DecisionTreeRegressor
+
+rng = np.random.default_rng(1)
+x = rng.uniform(-1, 1, 400).reshape(-1, 1)
+y = np.sin(3 * x[:, 0]) + rng.normal(0, 0.3, 400)
+sizes, tr, va = learning_curve(DecisionTreeRegressor(max_depth=8, random_state=0), x, y,
+                               train_sizes=[0.1, 0.4, 1.0], cv=5, scoring="neg_mean_squared_error")
+for n, a, b in zip(sizes, -tr.mean(1), -va.mean(1)):
+    print(n, round(a, 3), round(b, 3))'''
+out = """32 0.001 0.207
+128 0.017 0.192
+320 0.033 0.167"""
+
+[[lesson.quiz]]
+q = "Training and validation errors are both high and almost equal. What helps?"
+opts = ["A more flexible model or better features", "More of the same data", "Removing the validation set"]
+a = 0
+why = "That pattern is high bias: the model cannot represent the pattern."
+
+[[lesson.quiz]]
+q = "Training error is tiny but validation error is much higher, and the gap shrinks as data grows. What helps?"
+opts = ["More data or more regularisation", "A more complex model", "Nothing"]
+a = 0
+why = "That is high variance: the model memorises, and more data reins it in."
+
+[[lesson]]
+id = "hyperparameter-tuning"
+title = "Hyperparameter tuning"
+level = "Advanced"
+sim = "hyperparameter-tuning"
+tags = ["hyperparameters", "grid search", "cross-validation", "ridge", "test set"]
+what = "Hyperparameter tuning tries different settings chosen before training (like degree or penalty), judges each by cross-validation, and keeps the best."
+analogy = "Adjusting an oven's temperature and time by baking test batches, then serving the guests only the final cake."
+problem = "Which degree and penalty should the model use, and how do you choose without fooling yourself?"
+why = """Good hyperparameters often matter more than the choice of algorithm.
+
+Tuning them on the test set is one of the most common ways results get overstated."""
+idea = """List candidate values for each hyperparameter: a grid. Score every combination by cross-validation on the training data only.
+
+Refit the best combination on all training data, then evaluate once on the untouched test set."""
+watch = [
+  "The grid filling row by row with cross-validated errors.",
+  "The darkest cell, the best setting, outlined.",
+  "The chosen model drawn against test points it has never seen.",
+]
+explore = "Switch from 5 folds to 3. Does the best cell change?"
+uses = [
+  "Choosing tree depth, learning rate, regularisation strength, number of neighbours.",
+  "Automated machine learning tools, which search much bigger grids.",
+]
+mistakes = [
+  "Choosing settings by test-set score.",
+  "Searching a grid that does not include the best region.",
+  "Ignoring the spread: two cells within noise of each other are a tie.",
+]
+
+[[lesson.tries]]
+say = "5-fold search."
+set = { k = "5" }
+see = "The best of 30 cells is degree 5 with λ = 0.001, cross-validated error 0.107. On the test set: 0.126."
+
+[[lesson.tries]]
+say = "3-fold search."
+set = { k = "3" }
+see = "With 3 folds the winner is degree 3 with λ = 0.001 (error 0.114), and its test error is 0.122."
+
+[[lesson.real]]
+title = "GridSearchCV"
+lang = "Python"
+code = '''import numpy as np
+from sklearn.model_selection import GridSearchCV
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import Ridge
+
+rng = np.random.default_rng(2)
+x = rng.uniform(-1, 1, 60).reshape(-1, 1)
+y = np.sin(3 * x[:, 0]) + rng.normal(0, 0.3, 60)
+model = make_pipeline(PolynomialFeatures(), Ridge())
+grid = {"polynomialfeatures__degree": [1, 3, 5, 9], "ridge__alpha": [0.001, 0.1, 10]}
+search = GridSearchCV(model, grid, cv=5, scoring="neg_mean_squared_error").fit(x, y)
+print(search.best_params_)
+print(round(-search.best_score_, 3))'''
+out = """{'polynomialfeatures__degree': 5, 'ridge__alpha': 0.001}
+0.09"""
+
+[[lesson.quiz]]
+q = "Which data should decide the hyperparameters?"
+opts = ["Cross-validation on the training data", "The test set", "Whatever gives the best training score"]
+a = 0
+why = "The test set is for one final, honest estimate."
+
+[[lesson.quiz]]
+q = "Why is the best cross-validated score slightly optimistic?"
+opts = ["It is the maximum of many noisy scores", "Cross-validation always overestimates", "Because the grid is small"]
+a = 0
+why = "Picking the luckiest of many candidates favours ones that got lucky folds."
+
+[[lesson]]
+id = "data-leakage"
+title = "Data leakage"
+level = "Advanced"
+sim = "data-leakage"
+tags = ["data leakage", "feature selection", "pipeline", "validation", "overfitting"]
+what = "Data leakage is when information from the test data, or from the future, sneaks into training and makes a model look better than it is."
+analogy = "A student who saw the exam paper the night before: a perfect score that tells you nothing about what they know."
+problem = "A model scores 93% in testing and fails completely in production. What went wrong?"
+why = """Leakage is the most common reason great offline results collapse in the real world.
+
+It is easy to commit by accident, in steps that look harmless, like choosing features or scaling."""
+idea = """Every step that learns from data (choosing features, scaling, filling gaps, encoding) must be fitted on the training part only.
+
+Here: choosing the columns most correlated with the label using all rows lets the test rows' labels guide the choice. On pure noise, that alone produces high accuracy."""
+watch = [
+  "A grid of random numbers with coin-flip labels.",
+  "The 10 'best' columns lighting up when chosen with every row.",
+  "The leaky accuracy bar towering over the coin-flip line, then the honest one beside it.",
+]
+explore = "Try 100 and 2000 noise columns. How does the leaky score grow with the number of columns to pick from?"
+uses = [
+  "Auditing any pipeline before trusting its scores.",
+  "Kaggle-style competitions, where leaks are hunted.",
+  "Medical and financial models, where leaks cause dangerous over-confidence.",
+]
+mistakes = [
+  "Scaling or selecting features on the whole dataset before splitting.",
+  "Using a column filled in after the outcome (like 'refund issued' to predict fraud).",
+  "Letting the same person, customer or day appear in both training and test data.",
+]
+
+[[lesson.tries]]
+say = "500 noise columns."
+set = { d = "500" }
+see = "Choosing columns with all rows gives 93% accuracy on pure noise. Choosing inside each fold gives 53%."
+
+[[lesson.tries]]
+say = "2000 noise columns."
+set = { d = "2000" }
+see = "More columns to pick from, a bigger leak: 95%. The honest score is 63%, near the coin flip."
+
+[[lesson.real]]
+title = "The leak and the fix with a Pipeline"
+lang = "Python"
+code = '''import numpy as np
+from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.model_selection import cross_val_score, KFold
+from sklearn.neighbors import NearestCentroid
+from sklearn.pipeline import make_pipeline
+
+rng = np.random.default_rng(0)
+X, y = rng.normal(size=(60, 1000)), np.arange(60) % 2
+cv = KFold(5, shuffle=True, random_state=0)
+leaky_X = SelectKBest(f_classif, k=10).fit_transform(X, y)
+print("leaky ", round(cross_val_score(NearestCentroid(), leaky_X, y, cv=cv).mean(), 2))
+honest = make_pipeline(SelectKBest(f_classif, k=10), NearestCentroid())
+print("honest", round(cross_val_score(honest, X, y, cv=cv).mean(), 2))'''
+out = """leaky  0.83
+honest 0.33"""
+
+[[lesson.quiz]]
+q = "You scale features using the mean of the whole dataset, then split. What is wrong?"
+opts = ["The test rows influenced training: a (small) leak", "Nothing", "Scaling must happen after training"]
+a = 0
+why = "Fit the scaler on the training rows only; a Pipeline does this for you."
+
+[[lesson.quiz]]
+q = "A churn model uses 'account closed date' as a feature. What is the problem?"
+opts = ["That column is only known after the customer has churned", "Dates cannot be features", "It is too slow"]
+a = 0
+why = "It leaks the answer from the future, so the model fails when used before churn happens."
