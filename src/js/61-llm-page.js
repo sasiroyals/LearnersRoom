@@ -195,10 +195,10 @@ PAGES.llms = {
   render: renderLlm,
   stop: lmStop,
   home(){ lmStop(); lmS.id = null; lmS.tab = 'learn'; renderLlm(); routeSync(); },
-  route: ()=> lmS.tab!=='learn' ? '/' + lmS.tab + (LM_TAB_HOOK.lmTabRoute ? LM_TAB_HOOK.lmTabRoute(lmS.tab) : '') : lmS.id ? '/' + lmS.id + (lmS.ch!=='story' ? '/' + lmS.ch : '') : '',
+  route: ()=> lmS.tab!=='learn' ? '/' + lmS.tab + (LM_TAB_HOOK['route:' + lmS.tab] ? LM_TAB_HOOK['route:' + lmS.tab]() : '') : lmS.id ? '/' + lmS.id + (lmS.ch!=='story' ? '/' + lmS.ch : '') : '',
   open(rest){
     const p = (rest || '').split('/');
-    if(LM_TAB_FN[p[0]] && lmTabReady(p[0])){ lmS.tab = p[0]; lmS.id = null; if(LM_TAB_HOOK.lmTabOpen) LM_TAB_HOOK.lmTabOpen(p[0], p.slice(1)); renderLlm(); return; }
+    if(LM_TAB_FN[p[0]] && lmTabReady(p[0])){ lmS.tab = p[0]; lmS.id = null; if(LM_TAB_HOOK['open:' + p[0]]) LM_TAB_HOOK['open:' + p[0]](p.slice(1)); renderLlm(); return; }
     lmS.tab = 'learn';
     if(LM_LES[p[0]]){ const ch = LM_GUIDE.some(c=> c[0]===p[1]) ? p[1] : 'story';
       if(lmS.id===p[0] && $('#lm-guide')){ if(lmS.ch!==ch){ lmS.ch = ch; lmGuide(LM_LES[p[0]]); } }

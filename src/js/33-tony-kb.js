@@ -198,6 +198,9 @@ function tkSearch(q, opts={}){
     if(near && d.ref===near) s *= 1.5;
     /* glossary entries are one line, which BM25 favours; they lead only when the question names the term itself */
     if(d.kind==='term' && !tkTermAsked(ql, tl)) s *= 0.55;
+    /* interview answers are summaries of what the lessons teach, and every new module adds a bank of them; the
+       teaching passage should lead and the answer follow (within interview-only searches the order is unchanged) */
+    if(d.kind==='iq') s *= 0.85;
     if(secBoost && secBoost[d.sec]) s *= secBoost[d.sec];
     scored.push({doc:d, score:s});
   });
