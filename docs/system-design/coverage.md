@@ -60,7 +60,8 @@ problem.
 | 1 | Audit, corrections, ten-stage flow, prerequisites, links to SQL and NoSQL | Done |
 | 2 | Server and networking foundations: 10 new concepts with labs, load-balancing chapters, 36 interview questions | Done |
 | 3 | Five request journeys: one concept with five two-way chapters, optional parts marked on the diagram, a journey lab, 4 interview questions | Done |
-| 4 | Distributed systems and application architecture | Next |
+| 4 | Distributed systems, async flows and application architecture: 12 new concepts with labs (consistency models, Raft, service discovery, 2PC, sagas, outbox and CDC, delivery guarantees, backpressure, job scheduling, resharding, CQRS, event sourcing), new chapters on cache stampedes, consumer-group rebalancing and rate-limiting algorithms, modular monolith, 36 interview questions | Done |
+| 5 | Reliability, security and cloud | Next |
 
 ## Coverage matrix
 

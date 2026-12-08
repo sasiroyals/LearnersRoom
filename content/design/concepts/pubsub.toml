@@ -97,6 +97,22 @@ step = [
   {from = "analytics", to = "analytics", msg = "recompute revenue", talk = "Fixed numbers.", say = "The report is correct again.", wait = "a few minutes", stats = {"Revenue report" = "fixed"}},
 ]
 
+[[sim]]
+id = "rebalance"
+title = "Inside a consumer group: partitions, a crash and a rebalance"
+intro = "The orders topic has 6 partitions, keyed by order ID. The stock service runs 3 instances in one consumer group, so each instance reads 2 partitions."
+outro = "Each partition was read by exactly one instance, so events for one order stayed in order. When an instance died, the group paused briefly and handed its partitions to the survivors, who resumed from the last committed offsets: a few events were processed twice, which is why consumers are idempotent. A seventh instance would sit idle, because a group can use at most one consumer per partition."
+data = {topic = "6 partitions", stock = "3 instances × 2"}
+stats = {"Instances working" = "3"}
+step = [
+  {from = "orders", to = "topic", msg = "Order 88: Placed", talk = "Key 88 → partition 4.", say = "Events are keyed by order ID, so every event for order 88 goes to the same partition, in order."},
+  {from = "topic", to = "stock", msg = "partition 4 → instance B", talk = "Instance B reads partitions 3 and 4.", say = "Within the stock group, instance B owns partitions 3 and 4. Nobody else in the group reads them."},
+  {from = "stock", to = "stock", msg = "instance B crashes", talk = "B stops sending heartbeats.", say = "Instance B crashes after processing a few events but before committing its offset.", stats = {"Instances working" = "2"}},
+  {from = "stock", to = "topic", msg = "rebalance", talk = "B is gone: reassign 3 and 4.", say = "After the session timeout, the group **rebalances**: partitions 3 and 4 are reassigned, so A and C now own 3 each. Consumption pauses briefly while this happens.", data = {stock = "2 instances × 3"}, ask = {q = "Instance A takes partition 4 from B's last committed offset. What happens to the events B processed but hadn't committed?", options = ["They are lost", "They are processed again by A", "Kafka skips them"], answer = 1, why = "Offsets are committed after processing, so work since the last commit is redone. At-least-once: make the handler idempotent."}},
+  {from = "topic", to = "stock", msg = "partition 4 from offset 1,200", talk = "Resuming at 1,200.", say = "Instance A resumes partition 4. Order 88's events still arrive in order, because one partition still has one reader."},
+  {from = "stock", to = "stock", msg = "scale to 7 instances?", talk = "More instances, more speed?", say = "Only up to the partition count: with 6 partitions, a 7th instance gets nothing to read. Choose enough partitions up front for the parallelism you will need.", ask = {q = "The group is behind and has 6 instances on 6 partitions. What adds parallelism?", options = ["A 7th instance", "More partitions (planned, since keys will move), or faster processing per event", "A second topic"], answer = 1, why = "Partitions cap a group's parallelism. Adding partitions changes which partition a key maps to, so plan it."}},
+]
+
 [play]
 intro = "The order service publishes events to a topic; email, stock and analytics each read them at their own pace. Push the traffic and find the slow reader."
 rps = 2000
@@ -138,6 +154,7 @@ key = [
   {term = "Consumer group", means = "A set of consumers that share a topic's partitions; each group gets every event."},
   {term = "Lag", means = "How many events a group has not processed yet."},
   {term = "Retention", means = "How long the log keeps events, such as 7 days."},
+  {term = "Rebalance", means = "Reassigning a group's partitions when a consumer joins, leaves or dies; the group pauses briefly."},
   {term = "Fan-out", means = "One event delivered to many subscribers."},
 ]
 numbers = [
@@ -151,6 +168,7 @@ how = [
   {title = "Lag and partitions", text = ["Each group reads at its own pace; lag measures how far behind it is. Within a group one consumer reads each partition, so more partitions allow more parallel consumers."], sim = "lag"},
   {title = "Replay", text = ["Events stay in the log after they are read. A group can move its offset back to reprocess after a bug, or a new service can read history from the start."], sim = "replay"},
   {title = "Ordering", text = ["Order is guaranteed only within a partition. Key events by the thing whose order matters (order ID, user ID), so all events for it land in one partition in order."]},
+  {title = "Consumer groups and rebalancing", text = ["Within a group each partition has one reader, so partitions cap parallelism.", "When a consumer dies the group rebalances and survivors resume from committed offsets, so some events are processed twice."], sim = "rebalance"},
 ]
 choose = [
   {q = "When an order is placed, email, stock, analytics and loyalty points must all react. How should the order service tell them?", option = [
@@ -210,3 +228,9 @@ q = "Why can a stream replay events but a classic work queue usually cannot?"
 options = ["Streams keep events after they are read", "Queues are slower"]
 answer = 0
 why = "Queues delete a message once it is acknowledged."
+
+[[learn.check]]
+q = "A topic has 6 partitions. How many consumers in one group can be reading at the same time?"
+options = ["Any number", "At most 6", "Exactly 1"]
+answer = 1
+why = "Each partition is read by one consumer in the group, so extra consumers sit idle."

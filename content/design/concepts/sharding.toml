@@ -138,6 +138,7 @@ key = [
   {term = "Shard (partition)", means = "One piece of the data, on its own machine."},
   {term = "Shard key", means = "The field used to decide which shard a row goes to."},
   {term = "Hash sharding", means = "hash(key) picks the shard. Even spread, no range scans."},
+  {term = "Resharding", means = "Adding or splitting shards and moving data to match. How much moves depends on how keys map to shards: see Resharding and data migration."},
   {term = "Range sharding", means = "Key ranges per shard. Good for scans, prone to hot ranges."},
   {term = "Scatter-gather", means = "Sending a query to every shard and merging the results."},
   {term = "Hot key / hot shard", means = "One key or shard getting far more traffic than the rest."},
