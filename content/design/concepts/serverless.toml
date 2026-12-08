@@ -1,0 +1,203 @@
+id = "serverless"
+title = "Serverless functions"
+stage = "cloud"
+focus = "Paying per request, scaling to zero, and the price of cold starts"
+lab = "fn"
+icon = "worker"
+summary = "With **serverless functions** (AWS Lambda, Google Cloud Run functions, Azure Functions) you upload code and the platform runs it per request or event, scaling from zero to thousands of copies and billing per request and per millisecond of compute. No servers to patch or size. The trade-offs: **cold starts** when a new instance has to start, limits on run time and memory, more care with database connections, and a price per unit of work that beats always-on servers at **low or spiky** traffic but loses at **steady, high** traffic."
+analogy = "Taxis versus owning a car. For a few trips a month a taxi is far cheaper: you pay per ride and nothing when you stay home. If you drive all day every day, owning the car wins. And when you call a taxi in a quiet village, you wait for one to come out."
+edge = [["client", "gw"], ["gw", "fn"], ["fn", "db"], ["queue", "fn"], ["fn", "proxy"], ["proxy", "db"]]
+
+[[node]]
+id = "client"
+label = "Clients"
+kind = "client"
+tools = "Browsers, apps, webhooks"
+x = 90
+y = 200
+note = "Make requests that trigger the function."
+
+[[node]]
+id = "gw"
+label = "API gateway / function URL"
+kind = "gateway"
+tools = "Amazon API Gateway, Lambda function URLs, Google Cloud Run"
+x = 300
+y = 200
+note = "Receives HTTP requests and invokes the function."
+
+[[node]]
+id = "queue"
+label = "Events (queue, uploads, schedule)"
+kind = "queue"
+tools = "SQS, S3 events, EventBridge schedules, Pub/Sub"
+x = 300
+y = 420
+note = "Functions also run on events: a message, a new file, a timer."
+
+[[node]]
+id = "fn"
+label = "Function instances (0-1000s)"
+kind = "worker"
+tools = "AWS Lambda, Azure Functions, Google Cloud Run functions"
+x = 530
+y = 300
+note = "Each instance handles one request at a time (on Lambda). The platform starts more as needed and removes idle ones."
+
+[[node]]
+id = "proxy"
+label = "Connection pooler"
+kind = "service"
+tools = "Amazon RDS Proxy, PgBouncer"
+x = 720
+y = 420
+optional = true
+note = "Lets thousands of short-lived function instances share a few database connections."
+
+[[node]]
+id = "db"
+label = "Database"
+kind = "db"
+tools = "DynamoDB, PostgreSQL, Aurora Serverless"
+x = 760
+y = 200
+note = "Must cope with however many function instances the platform starts."
+
+[[sim]]
+id = "cold"
+title = "Scale from zero, and cold starts"
+intro = "An internal API gets a few hundred requests a day. Nothing is running between them."
+outro = "Paying nothing while idle is the big win. The cost is the cold start: the first request after a quiet spell waited for an instance to be created and the code initialised, hundreds of milliseconds or more depending on runtime and package size. Busy functions stay warm; latency-critical ones can keep instances provisioned (paying for them), or use smaller packages and lighter runtimes."
+data = {fn = "0 instances"}
+stats = {"Latency" = "-"}
+step = [
+  {from = "client", to = "gw", msg = "GET /report", talk = "Morning report, please.", say = "The first request in an hour arrives."},
+  {from = "gw", to = "fn", msg = "invoke (no warm instance)", talk = "Anyone there?", say = "No instance is running, so the platform creates one: download code, start the runtime, run initialisation.", ms = 400, took = "a cold start", data = {fn = "1 instance"}, stats = {"Latency" = "about 450 ms"}},
+  {from = "fn", to = "db", msg = "query", talk = "The numbers, please.", say = "Then the handler runs as usual.", ask = {q = "Where should a function keep its database connection?", options = ["Open a new one per request", "Create it during initialisation, outside the handler, so warm invocations reuse it", "In a file"], answer = 1, why = "Work done at initialisation is reused by every warm invocation."}},
+  {from = "client", to = "gw", msg = "GET /report (again)", talk = "Refresh.", say = "A second request a moment later…"},
+  {from = "gw", to = "fn", msg = "invoke (warm)", talk = "Still here.", say = "…reuses the warm instance: no start-up.", stats = {"Latency" = "about 50 ms"}, ask = {q = "After about ten minutes of no traffic, what happens to the instance?", options = ["It stays forever", "The platform typically recycles it, so the next request is cold again", "It's billed hourly"], answer = 1, why = "Idle instances are reclaimed; that's how you pay nothing when idle."}},
+]
+
+[[sim]]
+id = "burst"
+title = "A burst: a thousand instances, and the database"
+intro = "A marketing email goes out; 1,000 requests arrive in the same second. Each function instance handles one request at a time."
+outro = "The platform scaled out in seconds, far faster than servers could. But every new instance opened its own database connection: a thousand connections hit a database that allows a few hundred. Serverless moves the bottleneck to whatever it calls. A connection pooler (RDS Proxy, PgBouncer), a database built for many connections (DynamoDB), a concurrency limit on the function, or a queue in between keeps the burst from flattening what's behind it."
+data = {fn = "5 instances", db = "connections: 5"}
+stats = {"Database connections" = "5"}
+step = [
+  {from = "client", to = "gw", msg = "1,000 requests/s", talk = "Everyone clicked the email!", say = "A burst of 1,000 requests in one second."},
+  {from = "gw", to = "fn", msg = "scale to ~1,000 instances", talk = "Starting instances!", say = "The platform starts instances until each request has one.", data = {fn = "~1,000 instances"}},
+  {from = "fn", to = "db", msg = "1,000 new connections", talk = "Connect! Connect! Connect!", say = "Each instance opens its own database connection.", data = {db = "connections: 1,000"}, stats = {"Database connections" = "1,000 (limit 500)"}, ask = {q = "What protects the database?", options = ["More function memory", "A connection pooler, a function concurrency limit, or a queue in front", "Nothing is needed"], answer = 1, why = "Functions scale faster than most databases can accept connections."}},
+  {from = "fn", to = "proxy", msg = "via RDS Proxy", talk = "Share connections.", say = "With a pooler, instances borrow from a small shared set of connections."},
+  {from = "proxy", to = "db", msg = "50 pooled connections", talk = "Fifty is plenty.", say = "The database sees 50 connections.", data = {db = "connections: 50"}, stats = {"Database connections" = "50"}},
+]
+
+[[sim]]
+id = "price"
+title = "When pay-per-request stops being cheaper"
+intro = "The same handler (100 ms, 512 MB) as Lambda, or on two always-on Fargate containers (0.5 vCPU, 1 GB each), at us-east-1 list prices checked 2026-12-08."
+outro = "At a million requests a month, Lambda cost about a dollar against about 36 for two idle-most-of-the-time containers. At a billion a month, about 380 requests every second, the always-on containers were kept busy and cost around $72 against about $1,033 for Lambda. The crossover depends on traffic shape: spiky and low favours functions, steady and high favours containers or servers. Engineering and operations time count too."
+data = {fn = "100 ms, 512 MB"}
+stats = {"Cheaper" = "-"}
+step = [
+  {from = "queue", to = "fn", msg = "1M requests/month", talk = "A million a month.", say = "Lambda: 1M × $0.20/M + 1M × 0.1 s × 0.5 GB × $0.0000166667 ≈ **$1.03** (before the free tier). Two containers: 2 × 730 h × (0.5 × $0.04048 + 1 × $0.004445) ≈ **$36**.", stats = {"Cheaper" = "functions"}},
+  {from = "queue", to = "fn", msg = "1B requests/month", talk = "A billion a month.", say = "Lambda: ≈ **$1,033**. Containers: about 380 a second needs 4 tasks ≈ **$72**.", stats = {"Cheaper" = "containers"}, ask = {q = "What drives the crossover?", options = ["The programming language", "How steadily the capacity is used: idle time favours functions, constant load favours always-on", "The region only"], answer = 1, why = "Functions charge per use; containers charge per hour whether used or not."}},
+]
+
+[play]
+intro = "Requests pass the gateway to function instances, which call the database. Push the traffic and see what fills."
+rps = 1000
+flow = [
+  {name = "Requests", share = 1.0, path = ["client", "gw", "fn", "db"]},
+]
+goal = [
+  {text = "Push traffic until the **database** goes past 100%.", overload = "db", hold = 2, win = "Functions scale out easily; what they call usually doesn't."},
+  {text = "Handle **5,000** requests a second with p95 under **200 ms** and under **1%** errors.", rps = 5000, p95 = 200, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Serverless functions run your code in response to requests or events; the platform creates instances as needed, **scales to zero** when idle and bills per request and per unit of compute time. No servers to size, patch or keep running, which makes them excellent for glue code, event handlers, scheduled jobs and APIs with uneven traffic.",
+  "Trade-offs: **cold starts** after idle periods (mitigated by small packages, light runtimes or provisioned instances), limits on run time (Lambda: 15 minutes) and memory, statelessness between invocations, and bursts that can overwhelm databases unless you pool connections, cap concurrency or put a queue in between.",
+  "Cost is per unit of work. At low or spiky volume it's very cheap; at steady high volume, always-on containers or servers usually cost less. Compare with your real traffic shape, and include the operational time saved.",
+]
+flow_title = "A function invocation"
+flow = [
+  {t = "Event", d = "HTTP request, message, file, timer"},
+  {t = "Instance", d = "warm, or a cold start"},
+  {t = "Handler", d = "runs, calls dependencies"},
+  {t = "Bill", d = "per request + per GB-second"},
+]
+key = [
+  {term = "Function as a service", means = "Running code per event without managing servers; billed per use."},
+  {term = "Cold start", means = "The delay when a new instance must be created and initialised."},
+  {term = "Scale to zero", means = "No instances, and no compute cost, when there's no traffic."},
+  {term = "Provisioned concurrency", means = "Instances kept initialised in advance to avoid cold starts, paid for while kept."},
+  {term = "GB-second", means = "Memory allocated × seconds run: the unit of function compute billing."},
+]
+numbers = [
+  "Lambda (us-east-1, x86, checked 2026-12-08): **$0.20** per million requests + **$0.0000166667** per GB-second.",
+  "Fargate (us-east-1, Linux x86): **$0.04048** per vCPU-hour + **$0.004445** per GB-hour.",
+  "A Lambda invocation can run for at most **15 minutes**.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Scale to zero, and cold starts", text = ["Nothing runs when idle; the next request pays to start an instance."], sim = "cold"},
+  {title = "Bursts and the database", text = ["Functions scale faster than databases accept connections.", "Pool connections, cap concurrency, or queue."], sim = "burst"},
+  {title = "The price crossover", text = ["Cheap at low or spiky volume; always-on wins at steady high volume."], sim = "price"},
+]
+choose = [
+  {q = "A webhook receiver gets a few thousand calls a day, in bursts. How do you run it?", option = [
+    {name = "Two always-on servers", grade = "Weak", text = "Paying for idle machines most of the day.", sim = "price"},
+    {name = "A function behind a queue, so bursts are absorbed", grade = "Strong", text = "Pennies a month, scales with bursts, nothing to patch.", sim = "burst"},
+  ]},
+  {q = "A core API serves a steady 2,000 requests a second with a p99 target of 50 ms. Functions?", option = [
+    {name = "Yes, functions for everything", grade = "Weak", text = "Expensive at steady volume and cold starts threaten the p99.", sim = "price"},
+    {name = "Containers or servers, autoscaled; functions for the event-driven edges", grade = "Strong", text = "Cheaper and steadier for constant load.", sim = "price"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Low or spiky traffic", pick = "functions", over = "always-on servers", why = "Pay only for use, scale from zero."},
+  {choice = "Steady high traffic, tight latency", pick = "containers or servers", over = "functions", why = "Lower cost per request and no cold starts."},
+]
+related = ["webhooks", "notifications", "photo-sharing"]
+
+[learn.interview]
+when = [
+  "For event-driven pieces: uploads, webhooks, scheduled jobs.",
+  "When asked about cost at low traffic, or operational simplicity.",
+]
+say = [
+  {weak = "Everything will be serverless.", strong = "Thumbnail generation runs as Lambda on S3 events with a concurrency cap; the main API runs on autoscaled containers because its steady 2,000 rps would cost several times more as functions and cold starts would hurt the p99."},
+]
+traps = [
+  "Ignoring cold starts for latency-critical paths.",
+  "Letting thousands of instances connect straight to a relational database.",
+  "Assuming serverless is always cheaper.",
+]
+
+[[learn.check]]
+q = "What is a cold start?"
+options = ["A server reboot", "The delay creating and initialising a new function instance", "A failed request"]
+answer = 1
+why = "It happens after idle periods or when scaling out."
+
+[[learn.check]]
+q = "When are functions usually cheaper than always-on containers?"
+options = ["Steady high traffic", "Low or spiky traffic", "Never"]
+answer = 1
+why = "You pay nothing while idle."
+
+[[learn.check]]
+q = "A burst starts 1,000 function instances against a database allowing 500 connections. A fix?"
+options = ["Bigger function memory", "A connection pooler or a concurrency cap", "More regions"]
+answer = 1
+why = "Protect the database from the burst."
+
+[[learn.check]]
+q = "What's Lambda billed on?"
+options = ["Per hour per server", "Per request plus GB-seconds of compute", "Per user"]
+answer = 1
+why = "Pay per use."

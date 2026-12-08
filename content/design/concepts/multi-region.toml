@@ -1,0 +1,220 @@
+id = "multi-region"
+title = "Multi-region: active-passive and active-active"
+stage = "cloud"
+focus = "Serving users worldwide and surviving the loss of a whole region"
+lab = "regions"
+icon = "dns"
+summary = "One region can't be close to everyone, and a whole region can fail. Going **multi-region** has two flavours. **Active-passive**: one region serves, another holds a replicated standby that takes over after a failover; it protects availability but doesn't make distant users faster. **Active-active**: several regions serve at once, so users are served nearby and a lost region just shifts traffic. The hard part is writes: either each record has a **home region** that alone writes it, or regions accept writes anywhere and must resolve **conflicts**."
+analogy = "A company with offices in New York, London and Singapore. Active-passive is keeping a fully stocked spare office in London that opens only if New York closes. Active-active is all three open for business; the trick is not having two offices change the same customer's order at the same time, so each customer has a home office that owns their file."
+edge = [["na", "geo"], ["eu", "geo"], ["as", "geo"], ["geo", "rna"], ["geo", "reu"], ["geo", "ras"], ["rna", "reu"], ["reu", "ras"], ["rna", "ras"]]
+
+[[node]]
+id = "na"
+label = "Users in N. America"
+kind = "client"
+tools = "Browsers, apps"
+x = 90
+y = 90
+note = "About 20 ms from a North American region."
+
+[[node]]
+id = "eu"
+label = "Users in Europe"
+kind = "client"
+tools = "Browsers, apps"
+x = 90
+y = 270
+note = "About 80 ms from North America, 20 ms from a European region."
+
+[[node]]
+id = "as"
+label = "Users in Asia"
+kind = "client"
+tools = "Browsers, apps"
+x = 90
+y = 450
+note = "About 150 ms from North America."
+
+[[node]]
+id = "geo"
+label = "Geo DNS / anycast"
+kind = "dns"
+tools = "Route 53 latency or geolocation routing, Cloudflare, Global Accelerator, Google global load balancer"
+x = 320
+y = 270
+note = "Sends each user to the nearest healthy region."
+
+[[node]]
+id = "rna"
+label = "Region: us-east"
+kind = "service"
+tools = "App servers and database in three zones"
+x = 600
+y = 90
+note = "A full stack in North America."
+
+[[node]]
+id = "reu"
+label = "Region: eu-west"
+kind = "service"
+tools = "App servers and database in three zones"
+x = 760
+y = 270
+note = "A full stack in Europe."
+
+[[node]]
+id = "ras"
+label = "Region: ap-southeast"
+kind = "service"
+tools = "App servers and database in three zones"
+x = 600
+y = 450
+optional = true
+note = "A full stack in Asia."
+
+[[sim]]
+id = "passive"
+title = "Active-passive: a standby region"
+intro = "All traffic goes to us-east. eu-west holds an asynchronous replica of the database and a scaled-down copy of the servers. us-east fails."
+outro = "The standby turned a region-wide outage into about ten minutes of downtime and a few seconds of lost writes (asynchronous replication). But on a normal day it did nothing for users: Europeans and Asians still crossed oceans for every request. Active-passive is disaster recovery, not performance."
+data = {reu = "standby (5 s behind)"}
+stats = {"Asian user's round trip" = "170 ms"}
+step = [
+  {from = "as", to = "geo", msg = "GET /home", talk = "Home page, please.", say = "An Asian user's request…"},
+  {from = "geo", to = "rna", msg = "→ us-east", talk = "There's only one active region.", say = "…crosses the Pacific to us-east: about 170 ms round trip before any work is done."},
+  {from = "rna", to = "reu", msg = "replicate (async)", talk = "Changes, a few seconds late.", say = "us-east ships its changes to the standby in eu-west continuously."},
+  {from = "rna", to = "rna", msg = "(region outage)", talk = "…", say = "us-east suffers a region-wide outage.", down = ["rna"]},
+  {from = "reu", to = "reu", msg = "promote + scale up", talk = "I'm the primary now.", say = "The runbook promotes eu-west's database and scales its servers. Writes from the last few seconds are lost.", data = {reu = "active"}, ask = {q = "Why lose a few seconds of writes?", options = ["Bad luck", "Replication across regions is asynchronous", "DNS caching"], answer = 1, why = "Waiting for another continent on every write would be too slow, so the replica lags slightly."}},
+  {from = "geo", to = "reu", msg = "fail over", talk = "Everyone to eu-west.", say = "DNS sends everyone to eu-west. Downtime: about ten minutes.", ask = {q = "On a normal day, how fast is the site for Asian users with this design?", options = ["Fast: there are two regions", "Unchanged: all traffic still goes to us-east"], answer = 1, why = "Active-passive is about surviving a region loss, not latency."}},
+]
+
+[[sim]]
+id = "home"
+title = "Active-active with home regions"
+intro = "Now three regions serve users. Each user's account has a home region, chosen at sign-up; only that region writes their data."
+outro = "Reads and writes were local for almost every request, and because only one region ever writes a given user's data there were no conflicts to merge. Data that truly spans regions (a message from a European to an Asian user) is written in the sender's home and delivered to the other region asynchronously. Losing a region moved its users elsewhere, at the cost of reading their replicated data a few seconds stale until it returned."
+data = {ras = "home of Mei's data"}
+stats = {"Mei's round trip" = "20 ms"}
+step = [
+  {from = "as", to = "geo", msg = "Mei: update profile", talk = "New photo!", say = "Mei, in Singapore, updates her profile."},
+  {from = "geo", to = "ras", msg = "→ ap-southeast", talk = "Nearest region.", say = "Geo DNS sends her to ap-southeast, which is also her home region: the write is local, about 20 ms."},
+  {from = "ras", to = "rna", msg = "replicate Mei's profile", talk = "FYI, Mei changed her photo.", say = "Her change is copied to other regions asynchronously, for anyone there reading her profile."},
+  {from = "eu", to = "geo", msg = "Lena views Mei's profile", talk = "Who's Mei?", say = "Lena in Europe views Mei's profile…"},
+  {from = "geo", to = "reu", msg = "read local copy", talk = "Here's Mei, from my copy.", say = "…from eu-west's copy, possibly a second or two behind.", ask = {q = "Lena wants to edit a shared document Mei owns. Which region writes it?", options = ["eu-west, Lena's nearest", "ap-southeast, the document's home", "Both, and merge later"], answer = 1, why = "One writer region per record avoids conflicts; Lena's edit is forwarded to the record's home."}},
+]
+
+[[sim]]
+id = "conflict"
+title = "Write anywhere: conflicts"
+intro = "To make every write local, the team lets any region write any record and replicates asynchronously. A shared to-do item is edited in two regions at the same moment."
+outro = "Both regions accepted their write and replicated it; when the copies met, they disagreed. Last-writer-wins by timestamp kept one and silently dropped the other. For some data that's acceptable (a profile photo), for some a merge works (CRDTs for counters, sets and collaborative text), and for some, such as money or stock, it's unacceptable: those need a single home region or a globally consistent database such as Spanner or CockroachDB, paying cross-region latency on those writes."
+data = {rna = "item: \"Buy milk\"", reu = "item: \"Buy milk\""}
+stats = {"Edits lost" = "0"}
+step = [
+  {from = "na", to = "geo", msg = "rename → \"Buy oat milk\"", talk = "Oat milk!", say = "In New York, Sam renames the item."},
+  {from = "geo", to = "rna", msg = "write locally", talk = "Saved.", say = "us-east accepts it.", data = {rna = "\"Buy oat milk\""}},
+  {from = "geo", to = "reu", msg = "rename → \"Buy bread\"", talk = "Bread instead!", say = "At the same moment, in London, Ana renames it differently. eu-west accepts too.", data = {reu = "\"Buy bread\""}},
+  {from = "rna", to = "reu", msg = "replicate both ways", talk = "My version… your version…", say = "Replication brings the two versions together.", ask = {q = "With last-writer-wins, what happens?", options = ["Both edits are kept", "The later timestamp wins and the other edit is silently lost", "The system refuses both"], answer = 1, why = "LWW resolves conflicts by discarding one. Acceptable for some data, not for anything that must add up."}},
+  {from = "reu", to = "rna", msg = "LWW: \"Buy bread\" wins", talk = "Mine was 4 ms later.", say = "Ana's edit was 4 ms later, so Sam's disappears.", data = {rna = "\"Buy bread\""}, stats = {"Edits lost" = "1"}},
+]
+
+[play]
+intro = "Geo routing sends users to their nearest region. Push the traffic and see which region fills first."
+rps = 3000
+flow = [
+  {name = "N. America", share = 0.4, path = ["na", "geo", "rna"]},
+  {name = "Europe", share = 0.35, path = ["eu", "geo", "reu"]},
+  {name = "Asia", share = 0.25, path = ["as", "geo", "ras"]},
+]
+goal = [
+  {text = "Push traffic until **us-east** goes past 100%.", overload = "rna", hold = 2, win = "Each region is sized for its own users, plus what it must absorb if a neighbour fails."},
+  {text = "Handle **8,000** requests a second with p95 under **200 ms** and under **1%** errors.", rps = 8000, p95 = 200, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Two reasons to go multi-region: **latency** (users far from your one region wait 100-200 ms per round trip) and **surviving a region failure**. They lead to different designs, and both cost a lot, so be clear which you need.",
+  "**Active-passive**: one region serves; another holds asynchronously replicated data and a standby stack. Failover takes minutes and loses seconds of writes. It's disaster recovery. **Active-active**: every region serves its nearby users, and losing one shifts traffic in about a minute.",
+  "Active-active's hard problem is **writes**. Give each record a **home region** that alone writes it (partition by user or tenant), merge conflicts with **CRDTs** where the data allows, or use a globally consistent database (Spanner, CockroachDB) and pay cross-region latency on those writes. Last-writer-wins silently loses data.",
+]
+flow_title = "Choosing a multi-region design"
+flow = [
+  {t = "Why?", d = "latency, or region failure"},
+  {t = "Active-passive", d = "DR: minutes, seconds lost"},
+  {t = "Active-active", d = "local serving, fast failover"},
+  {t = "Writes", d = "home region, CRDTs, or global consensus"},
+]
+key = [
+  {term = "Active-passive", means = "One region serves; a standby region takes over after a failover."},
+  {term = "Active-active", means = "Several regions serve traffic at the same time."},
+  {term = "Home region", means = "The single region allowed to write a given record, usually chosen per user or tenant."},
+  {term = "Write conflict", means = "Two regions changing the same record before seeing each other's change."},
+  {term = "Last-writer-wins", means = "Resolving conflicts by keeping the change with the later timestamp, discarding the other."},
+  {term = "CRDT", means = "A data type whose concurrent changes always merge without conflict, such as counters and sets."},
+]
+numbers = [
+  "Round trips between continents: **80-200 ms**; within a continent: about **20 ms**.",
+  "Cross-region replication is typically **seconds** behind.",
+  "Active-active in three regions costs roughly **three** times one region's infrastructure.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Active-passive", text = ["A standby region takes over after a failover.", "Protects availability, not distant users' latency."], sim = "passive"},
+  {title = "Active-active with home regions", text = ["Users are served nearby; each record has one writer region.", "No conflicts; cross-region data is copied asynchronously."], sim = "home"},
+  {title = "Conflicts when anyone can write", text = ["Two regions can change the same record at once.", "Last-writer-wins loses data; use CRDTs, home regions or global consensus."], sim = "conflict"},
+]
+choose = [
+  {q = "A B2B app has customers in the US and Europe, and European customers need their data in the EU. Design?", option = [
+    {name = "One US region for everyone", grade = "Weak", text = "Slow for Europeans and breaks the residency requirement.", sim = "passive"},
+    {name = "Active-active with each tenant homed in its region", grade = "Strong", text = "Local latency, residency by design, no write conflicts.", sim = "home"},
+  ]},
+  {q = "A global e-commerce site wants writes anywhere to cut latency. Which data can use last-writer-wins?", option = [
+    {name = "Stock levels and payments", grade = "Weak", text = "Lost updates mean overselling or wrong balances.", sim = "conflict"},
+    {name = "Profile settings and preferences; keep stock and payments on a home region or a consensus database", grade = "Strong", text = "Accept merges where harmless, avoid them where money is involved.", sim = "conflict"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Goal: survive region loss", pick = "active-passive", over = "active-active", why = "Much simpler and cheaper if latency for distant users is acceptable."},
+  {choice = "Writes in active-active", pick = "a home region per record", over = "write anywhere with last-writer-wins", why = "No silent data loss, at the cost of routing some writes further."},
+]
+related = ["chat", "collab-editor", "news-feed"]
+
+[learn.interview]
+when = [
+  "When users are global, or the interviewer asks about a region failing.",
+  "When data residency (GDPR, local laws) comes up.",
+]
+say = [
+  {weak = "We'll deploy to multiple regions for availability.", strong = "Active-active in us-east and eu-west, each tenant homed in one region so only that region writes its data; geo DNS routes users; cross-region copies are async for reads and DR. Losing a region moves its tenants' traffic to the other with their data a few seconds stale."},
+  {weak = "Conflicts are resolved automatically.", strong = "Profiles use last-writer-wins, carts are CRDT sets, and inventory and payments stay single-homed, because silently losing a stock decrement means overselling."},
+]
+traps = [
+  "Thinking active-passive makes distant users faster.",
+  "Write-anywhere without a conflict strategy.",
+  "Ignoring the cost: roughly one full stack per region.",
+]
+
+[[learn.check]]
+q = "What does active-passive multi-region mainly provide?"
+options = ["Lower latency for distant users", "Recovery from a region failure", "No data loss ever"]
+answer = 1
+why = "Only one region serves; the other is a standby."
+
+[[learn.check]]
+q = "How do home regions avoid write conflicts?"
+options = ["Locks across regions", "Only one region ever writes a given record", "They don't"]
+answer = 1
+why = "One writer per record, so nothing to merge."
+
+[[learn.check]]
+q = "What's the risk of last-writer-wins?"
+options = ["Slow writes", "One of two concurrent edits is silently lost", "It needs consensus"]
+answer = 1
+why = "It resolves a conflict by discarding a change."
+
+[[learn.check]]
+q = "Which data most needs a single home region or a consensus database?"
+options = ["User display names", "Account balances", "Theme preferences"]
+answer = 1
+why = "Lost or merged updates to money are unacceptable."
