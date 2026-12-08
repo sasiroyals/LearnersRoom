@@ -13,3 +13,16 @@ lessons = [
   "flexible-schema", "access-patterns",
   "cap", "pacelc", "consistency", "quorum",
 ]
+
+[[track]]
+id = "mongodb"
+title = "MongoDB"
+blurb = "Documents, queries, updates, modelling, indexes, the aggregation pipeline, replica sets and sharding, step by step"
+lessons = [
+  "mongo-insert", "mongo-find", "mongo-arrays", "mongo-shape",
+  "mongo-update", "mongo-upsert-delete",
+  "mongo-model", "mongo-validate",
+  "mongo-index", "mongo-esr", "mongo-multikey",
+  "mongo-agg", "mongo-lookup",
+  "mongo-replica", "mongo-shard",
+]

@@ -135,4 +135,16 @@ for(const [f, u, af] of [[{}, {$set:{'items.$[x].n':9}}, [{'x.sku':'A1'}]], [{},
 /* the parser reads mongosh syntax */
 assert.deepStrictEqual(E.nqParse(`{ price: { $gte: 10 }, "a.b": [1, 'x', true, null], d: ISODate("2025-01-02T00:00:00Z") }`), {price:{$gte:10}, 'a.b':[1, 'x', true, null], d:new Date('2025-01-02T00:00:00Z')});
 assert.throws(()=> E.nqParse('{a: }'), /Syntax/);
+/* The MongoDB track's "Comments inside the post" sim sizes a post with n embedded comments by arithmetic
+   (300,000 comments is too many to encode on every step). It must equal encoding the whole document. */
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../src/js/41-nosql-2-mongo.js'), 'utf8');
+  const grab = re => { const m = src.match(re); assert(m, 'missing ' + re); return m[0]; };
+  const code = grab(/const MG_COMMENT = [^\n]+/) + '\n' + grab(/function mgPostSize\(n\)\{[\s\S]*?\n\}/) + '\nreturn {MG_COMMENT, mgPostSize};';
+  const {MG_COMMENT, mgPostSize} = new Function('nqBson', code)(E.nqBson);
+  for(const k of [0, 1, 9, 10, 99, 100, 1234]){
+    const doc = {_id:1, title:'Our spring garden', author:'ana', comments:Array.from({length:k}, (_, i)=> MG_COMMENT(i))};
+    assert.strictEqual(mgPostSize(k), E.nqBson(doc).size, 'mgPostSize(' + k + ')');
+  }
+}
 console.log(`doc engine: ${n} checks match mingo`);

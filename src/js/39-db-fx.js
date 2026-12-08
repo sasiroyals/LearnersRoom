@@ -53,9 +53,11 @@ function dbMorph(el, html, ms){
     if(/\bfail\b/.test(n.className) && /\bcur\b/.test(n.className)) n.animate([{transform:'translateX(0)'}, {transform:'translateX(-7px)'}, {transform:'translateX(6px)'}, {transform:'translateX(-4px)'}, {transform:'translateX(2px)'}, {transform:'translateX(0)'}], {duration:460, delay:120, composite:'add'});
     if(/\bnew\b/.test(n.className) && !/\bnew\b/.test(was.cls)) n.animate([{filter:'brightness(1.6)'}, {filter:'none'}], {duration:700, delay:ms*.7, easing:'ease-out'});
   });
-  /* pieces that left the picture fall away where they were */
+  /* pieces that left the picture fall away where they were, unless the step merged them into something new
+     (the picture marks that with data-nofall, as when $group turns piles into one document each) */
+  const merged = !!el.querySelector('[data-nofall]');
   Object.entries(before).forEach(([k, was])=>{
-    if(seen.has(k) || /^m-/.test(k)) return;
+    if(merged || seen.has(k) || /^m-/.test(k)) return;
     const g = document.createElement('div'); g.className = 'db-ghost'; g.setAttribute('aria-hidden', 'true');
     g.innerHTML = was.html; const inner = g.firstElementChild; if(!inner) return;
     inner.removeAttribute('data-k');

@@ -27,6 +27,26 @@ Checks that apply to every row:
 | Strong and eventual consistency | Read your own write | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 3 | 2 |
 | Quorum reads and writes | Quorum reads and writes | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 3 | 2 |
 
+## MongoDB
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Documents, collections and _id | Inserting documents | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Finding documents with filters | find() checks every document | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Querying lists and nested documents | Queries that reach into lists | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Sort, skip, limit and projection | Sort, then skip, then limit, then project | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Update operators | Changing fields in place | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Upserts and deletes | Upsert, deleteOne and deleteMany | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Embed or reference? | Comments inside the post, or beside it | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| Schema validation | A validator guards the door | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Indexes: COLLSCAN and IXSCAN | Reading everything, or walking an index | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
+| Compound indexes and the ESR rule | Equality, Sort, Range | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| Multikey and unique indexes | Indexes on lists, and unique indexes | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| The aggregation pipeline | Documents flowing through stages | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| Joining with $lookup and $unwind | Joining with $lookup | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 2 | 2 |
+| Replica sets and write concern | A primary fails mid-write | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Sharding and the shard key | Where new orders land | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+
 ## Not built yet
 
 MongoDB, DynamoDB, Redis, Cassandra and graph, and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.
