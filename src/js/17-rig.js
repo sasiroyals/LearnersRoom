@@ -41,6 +41,19 @@ const RIG_KINDS = {
   ext:     {name:'External API',   short:'Provider',    cap:1000,     ms:120, cost:0,   tint:'#5B6B82', help:'A service someone else runs: a card network, an email, SMS or push provider. It is called once for every write the part sends (a payment, an email, a push); reads do not call it. You cannot add servers to it: calls above your quota are refused, and every call crosses the internet, so a user waiting on it waits about 120 ms more. Its fees are per call and not in the cost here.'},
   /* auth: cap is session checks a second per instance. */
   auth:    {name:'Auth service',   short:'Auth',        cap:5000,     ms:3,   cost:70,  tint:'#B5476B', help:'Checks who is calling before a request reaches the services. With session lookups every request is checked here, so it carries all traffic and if it fails everything fails. With signed tokens the caller checks the signature itself, and only sign-ins and token refreshes (assumed 1 request in 100) reach it.'},
+  /* --- the second batch: time, failure isolation, discovery, change capture, location and analytics --- */
+  /* cron: a source of work, not a server; instances are the leader and its standbys (one fires, the rest wait). */
+  cron:    {name:'Scheduler',      short:'Cron',        cap:Infinity, ms:0,   cost:40,  tint:'#8C5A2B', help:'Starts jobs on a timetable, without any user asking: reminders, reports, renewals. If every job is due at the top of the minute, they all start in the same second; spreading them over the minute (jitter) turns that spike into a steady trickle. One instance fires at a time; standbys take over when it dies, and with none left, jobs are missed.'},
+  /* breaker: a small piece of logic in the caller, drawn as a part so you can see where it sits. */
+  breaker: {name:'Circuit breaker', short:'Breaker',    cap:200000,   ms:0.1, cost:0,   tint:'#B8433A', help:'Watches the calls to the part behind it. When more than half of them fail, it opens: calls are answered at once (with a fallback answer, or a fast error) instead of waiting 2 s for a timeout, so the caller does not run out of connections and the failing part gets room to recover.'},
+  /* registry: a side part like telemetry; services that call other services directly look instances up in it. */
+  registry:{name:'Service registry', short:'Registry',  cap:20000,    ms:1,   cost:60,  tint:'#4A7C59', help:'Keeps the list of healthy instances of every service, from their heartbeats. A service wired to it calls other services only on instances that are alive, once a dead one has missed its health check. Without it, a service calling another directly uses a fixed list of addresses and keeps sending dead instances their share.'},
+  /* cdc: reads a database's commit log; adds no load to the user's request. */
+  cdc:     {name:'Change data capture', short:'CDC',      cap:50000,    ms:1,   cost:80,  tint:'#3F6FA0', help:'Reads the database\'s commit log and publishes every committed write as an event, to Kafka or a queue. The app writes once, to the database; search indexes, caches and warehouses are updated from the events. If something downstream is slow or down, events wait and users are not affected.'},
+  /* geo: cap is units of work a second per instance: one unit per cell read, one per 100 points scanned. */
+  geo:     {name:'Geo index',      short:'Geo',         cap:20000,    ms:1,   cost:200, tint:'#2E8B57', help:'Finds things near a point by splitting the map into cells (geohash). A nearby search reads every cell that overlaps the circle and scans the points in them. Small cells mean many cells per search; big cells mean many points to scan. The best cell size depends on the search radius and how crowded the map is.'},
+  /* dwh: scans columns in parallel on every node; cap is not used (see the scan maths in solve). */
+  dwh:     {name:'Data warehouse', short:'Warehouse',   cap:50000,    ms:0,   cost:900, tint:'#5D4A8A', help:'A columnar store for reports. A report scans data in parallel on every node, so its time is data scanned ÷ (4 GB/s × nodes) (assumed). Splitting the data by day (partitioning) lets a report of the last week read only that week. Running the same reports on the production database steals its capacity from users.'},
 };
 /* ---------- AI parts (AI System Design, 70-aisd-0-model.js) ----------
    A kind with prep(node) works its capacity, service time and price out from the node's own settings instead of the
@@ -58,6 +71,15 @@ Object.assign(RIG_KINDS, {
   vector:  {name:'Vector store',   short:'Vectors',     cap:1500,     ms:8,   cost:700, tint:'#C2417A', help:'Stores embeddings (lists of numbers that stand for the meaning of text or images) and finds the nearest ones to a query with an approximate index such as HNSW. Copies add query capacity; shards split vectors that do not fit in one machine\'s memory.'},
 });
 const RIG_AUTH_LOGINS = .01;   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
+const RIG_POOL = 200;           /* requests one web, app or worker instance can have in flight at once (assumed) */
+const RIG_ROW_SCAN = 0.5;       /* GB a second one production SQL or NoSQL instance scans for a report: row storage, no column pruning (assumed) */
+const RIG_DWH_SCAN = 4;         /* GB a second one warehouse node scans (assumed) */
+/* geohash precision levels and the approximate width of one cell */
+const RIG_GEO_CELLS = [{p:4, km:39}, {p:5, km:4.9}, {p:6, km:1.2}, {p:7, km:0.15}, {p:8, km:0.038}];
+function rigGeoCost(cellKm, radiusKm, density){
+  const side = Math.ceil(2*radiusKm/cellKm) + 1, cells = side*side, points = cells*cellKm*cellKm*density;
+  return {cells, points, units: cells + points/100};
+}
 const RIG_NET_MS = 35;    /* one trip over the internet, client to our first part */
 const RIG_DC_MS = 0.5;    /* one hop between our own machines */
 const RIG_TIMEOUT = 2000; /* a request slower than this counts as failed */
@@ -85,9 +107,44 @@ const RigModel = {
      mode (auth: 'session', the default, or 'token').
      A challenge can fix the facts of its world that a part's settings would otherwise choose: spec.poll (how often users
      would poll), spec.keys (distinct keys a stream processor counts) and spec.quota (an outside API's quota).
+     Second batch: jobs, spread (cron: jobs a minute, default 6,000; spread over the minute or all at :00 when spec.t,
+     the current second, is given); fallback (breaker); ttl (registry: seconds before a dead instance is noticed;
+     nodes carry downFor, seconds since their instances died); cell (geo: index into RIG_GEO_CELLS, default 2) with
+     spec.radius (km, default 2) and spec.density (points per km², default 100); part (dwh: partitioned by day) with
+     spec.scan (GB a report reads without partitions, default 200), spec.days (days a report needs, default 7) and
+     spec.keep (days kept, default 365); spec.olap (share of reads that are reports, else the warehouse's olap setting; without a warehouse they scan the
+     production store at RIG_ROW_SCAN).
+     Two passes: the first finds failing dependencies; the second opens circuit breakers on them and limits callers
+     of outside APIs and other services to RIG_POOL requests in flight per instance (a call to a failing part holds
+     one for the 2 s timeout).
      Returns per node: offered, served, failed, util, wait, and `facts` ([label, value] rows the tooltip shows);
      per edge: rate, fail; totals: ok, failed, p50, p95, p99, cost. */
   solve(spec){
+    const one = RigModel.pass(spec, {cap:{}, open:{}});
+    /* second pass: what the first one showed about failing dependencies */
+    const X = {cap:{}, open:{}}; let again = false;
+    const N = {}; spec.nodes.forEach(n=> N[n.id] = n);
+    const outs = id=> spec.edges.filter(e=> e[0]===id && N[e[1]]).map(e=> e[1]);
+    const failing = id=>{ const r = one.node[id]; return r && r.offered > 0 && r.failed/r.offered > .5; };
+    spec.nodes.forEach(n=>{ if(n.kind==='breaker' && outs(n.id).some(failing)){ X.open[n.id] = true; again = true; } });
+    const resp = (id, seen)=>{ const n = N[id], r = one.node[id]; if(!r) return 0;
+      if(n.kind==='breaker') return X.open[id] ? RIG_KINDS.breaker.ms : Math.max(0, ...outs(id).map(c=> resp(c)));
+      if(r.offered > 0 && (n.n || 1) - (n.down || 0) <= 0) return RIG_TIMEOUT;   /* nobody answers: the call waits out the timeout */
+      if(n.kind==='ext') return r.ms || 0;                                         /* above the quota the provider refuses at once (429) */
+      if(failing(id)) return RIG_TIMEOUT;
+      return Math.min(RIG_TIMEOUT, r.wait || 0); };
+    spec.nodes.forEach(n=>{ if(!['web', 'app', 'worker'].includes(n.kind)) return;
+      const r = one.node[n.id], deps = outs(n.id).filter(c=> ['ext', 'breaker', 'web', 'app', 'worker'].includes(N[c].kind));
+      if(!deps.length || !r.served) return;
+      const t = (r.ms || 0) + deps.reduce((s, c)=> s + (one.edge[n.id+'>'+c].rate/r.served)*resp(c), 0);
+      const per = RIG_POOL*1000/t, base = n.cap || RIG_KINDS[n.kind].cap;
+      if(per < base){ X.cap[n.id] = per; again = true; } });
+    if(!again) return one;
+    const two = RigModel.pass(spec, X);
+    Object.keys(X.cap).forEach(id=> two.node[id].facts.push(['Held by slow calls', `${rigFmt.rps(X.cap[id])}/s per instance (${RIG_POOL} in flight)`]));
+    return two;
+  },
+  pass(spec, X){
     const N = {}, kids = {}, R = {};
     spec.nodes.forEach(n=>{ N[n.id] = n; kids[n.id] = []; });
     spec.edges.forEach(([a,b])=>{ if(N[a] && N[b]) kids[a].push(b); });
@@ -96,20 +153,50 @@ const RigModel = {
     const hotF = units=> hot > 0 && units > 1 ? 1/(units*hot + 1 - hot) : 1;
     const info = id=>{ const n = N[id], K = RIG_KINDS[n.kind], pre = K.prep ? K.prep(n) : null;
       const inst = Math.max(0, (n.n||1) - (n.down||0));
-      let cap = (n.kind==='ext' && spec.quota ? spec.quota : n.cap || (pre ? pre.cap : K.cap)) * inst;
+      let per = n.kind==='ext' && spec.quota ? spec.quota : n.cap || (pre ? pre.cap : K.cap);
+      if(X.cap[id]!=null) per = Math.min(per, X.cap[id]);
+      let cap = n.kind==='cron' ? (inst > 0 ? Infinity : 0) : per * inst;
       return {n, K, inst, cap, pre, ms: n.ms!=null ? n.ms : pre ? pre.ms : K.ms}; };
     spec.nodes.forEach(n=>{ R[n.id] = {offered:0, served:0, failed:0, reads:0, writes:0, copies:0, util:0, wait:0, inst:[]}; });
     const E = {}; spec.edges.forEach(([a,b])=> E[a+'>'+b] = {rate:0, fail:0});
     /* traffic arrives in topological order; graphs here are small, so relax a few times */
     const order = rigTopo(spec.nodes.map(n=>n.id), kids);
-    const roots = spec.nodes.filter(n=>n.kind==='client');
-    roots.forEach(n=>{ R[n.id].reads += spec.rps*reads; R[n.id].writes += spec.rps*(1-reads); });
+    const roots = spec.nodes.filter(n=>n.kind==='client' || n.kind==='cron');
+    roots.forEach(n=>{ if(n.kind==='client'){ R[n.id].reads += spec.rps*reads; R[n.id].writes += spec.rps*(1-reads); return; }
+      /* a scheduler: every job of the minute in one second unless spread; the average when no clock is given */
+      const jobs = spec.jobs || n.jobs || 6000;
+      R[n.id].writes += n.spread || spec.t==null ? jobs/60 : (Math.floor(spec.t) % 60===0 ? jobs : 0); });
+    /* parts that only receive copies through change data capture: their trouble is lag, not a failed user request */
+    const userReach = new Set(), stk = roots.map(n=> n.id);
+    while(stk.length){ const x = stk.pop(); if(userReach.has(x)) continue; userReach.add(x); if(N[x].kind==='cdc') continue; kids[x].forEach(c=> stk.push(c)); }
+    /* registry heartbeats: one a second from every instance of the services wired to it and of the services they call */
+    spec.nodes.filter(n=> n.kind==='registry').forEach(g=>{ const seen = new Set();
+      spec.edges.filter(e=> e[1]===g.id).forEach(([a])=>{ seen.add(a); kids[a].forEach(c=>{ if(['web', 'app', 'worker'].includes(N[c].kind)) seen.add(c); }); });
+      seen.forEach(id=>{ R[g.id].writes += N[id].n || 1; }); });
+    /* does a caller find live instances through a registry? */
+    const knows = (caller, callee)=>{ const regs = kids[caller].filter(c=> N[c].kind==='registry' && info(c).inst > 0);
+      if(!regs.length) return false; const ttl = Math.min(...regs.map(c=> N[c].ttl || 10)); return (N[callee].downFor || 0) >= ttl; };
     for(const id of order){
       const r = R[id], I = info(id), k = I.n.kind, chAll = kids[id];
       /* telemetry collectors are taps beside the path: they get a copy of what this part served, and are not a route */
-      const mons = chAll.filter(c=> N[c].kind==='monitor'), ch = mons.length ? chAll.filter(c=> !mons.includes(c)) : chAll;
-      const inR = r.reads, inW = r.writes, offered = inR + inW;
-      r.offered = offered;
+      const mons = chAll.filter(c=> N[c].kind==='monitor' || N[c].kind==='registry'), ch = mons.length ? chAll.filter(c=> !mons.includes(c)) : chAll;
+      let inR = r.reads, inW = r.writes; const offered0 = inR + inW;
+      r.offered = offered0;
+      /* a service called straight from other services, by a fixed list of addresses: its dead instances still get
+         their share until the caller learns from a registry that they are gone */
+      let blindLost = 0;
+      if(['web', 'app', 'worker'].includes(k) && I.n.down > 0 && offered0 > 0){
+        const callers = spec.edges.filter(e=> e[1]===id && N[e[0]] && ['web', 'app', 'worker', 'breaker'].includes(N[e[0]].kind));
+        const blind = callers.reduce((s, [a])=>{ const via = N[a].kind==='breaker' ? spec.edges.filter(e=> e[1]===a).map(e=> e[0]) : [a];
+          return s + (via.some(c=> knows(c, id)) ? 0 : E[a+'>'+id].rate); }, 0);
+        blindLost = Math.min(offered0, blind*Math.min(1, I.n.down/(I.n.n || 1)));
+        if(blindLost > 0){ const f = 1 - blindLost/offered0; inR *= f; inW *= f; r.facts = [['Sent to dead instances', `${rigFmt.rps(blindLost)}/s (no registry, or not noticed yet)`]]; }
+      }
+      const offered = inR + inW;
+      /* a report sent to a production store scans the whole table on one instance: scan ÷ RIG_ROW_SCAN seconds of
+         its time, which would otherwise have answered that many seconds' worth of normal reads */
+      const repCost = (spec.scan || 200)/RIG_ROW_SCAN*(I.n.cap || I.K.cap);
+      const inRc = (k==='sql' || k==='nosql') && r.heavy ? inR + r.heavy*(repCost - 1) : inR;
       /* a database with read replicas: writes on the primary, reads spread over every copy */
       let capR = I.cap, capW = I.cap;
       if(k==='sql' && I.n.replicas){ capR = I.cap * (1 + I.n.replicas); }
@@ -122,8 +209,30 @@ const RigModel = {
       }
       if(k==='cache') I.cap *= hotF(I.inst);
       let servedR, servedW;
-      r.facts = I.pre && I.pre.facts ? I.pre.facts.slice() : [];
-      if(k==='search'){
+      r.facts = r.facts && blindLost > 0 ? r.facts : (I.pre && I.pre.facts ? I.pre.facts.slice() : []);
+      if(r.heavy) r.facts.push(['Reports', `${r.heavy < 10 ? r.heavy.toFixed(2) : rigFmt.rps(r.heavy)}/s, each scanning ${spec.scan || 200} GB: ${rigFmt.ms(1000*(spec.scan || 200)/RIG_ROW_SCAN)} of one instance`]);
+      if(k==='cron'){
+        servedR = 0; servedW = I.inst > 0 ? inW : 0; r.util = 0;
+        r.facts.push(['Jobs', `${rigFmt.rps(spec.jobs || I.n.jobs || 6000)} a minute, ${I.n.spread ? 'spread over the minute' : 'all due at :00'}`]);
+        if(I.inst <= 0) r.facts.push(['Missed', 'every job: no scheduler instance is alive']);
+      } else if(k==='breaker'){
+        const open = !!X.open[id];
+        servedR = open && !I.n.fallback ? 0 : inR; servedW = open && !I.n.fallback ? 0 : inW; r.util = 0; r.open = open;
+        r.facts.push(['State', open ? (I.n.fallback ? 'Open: answering with the fallback' : 'Open: failing fast') : 'Closed: calls pass through']);
+      } else if(k==='geo'){
+        const cell = RIG_GEO_CELLS[I.n.cell==null ? 2 : I.n.cell] || RIG_GEO_CELLS[2], rad = spec.radius || I.n.radius || 2, dens = spec.density || I.n.density || 100;
+        const g = rigGeoCost(cell.km, rad, dens), capU = I.cap;
+        const use = capU ? (inR*g.units + inW)/capU : (offered ? 9 : 0), f = I.inst <= 0 ? 0 : use > 1 ? 1/use : 1;
+        servedR = inR*f; servedW = inW*f; r.util = use; I.ms = 1 + g.units*.05;
+        r.facts.push(['Cells', `${cell.km >= 1 ? cell.km + ' km' : Math.round(cell.km*1000) + ' m'} wide (geohash ${cell.p}); a ${rad} km search reads ${g.cells}`], ['Points scanned', `${rigFmt.rps(g.points)} a search (${rigFmt.rps(dens)} per km²)`], ['Searches each instance', `${rigFmt.rps((I.n.cap || I.K.cap)/g.units)}/s`]);
+      } else if(k==='dwh'){
+        const scan = (spec.scan || I.n.scan || 200)*(I.n.part ? (spec.days || 7)/(spec.keep || 365) : 1), rate = RIG_DWH_SCAN*I.inst;
+        const capQ = rate > 0 ? rate/scan : 0, capL = I.cap;
+        /* reports and loads are counted apart: appending new rows does not wait behind a long scan */
+        const useQ = capQ ? inR/capQ : (inR ? 9 : 0), useL = capL ? inW/capL : (inW ? 9 : 0), up = I.inst > 0 ? 1 : 0;
+        servedR = inR*up*(useQ > 1 ? 1/useQ : 1); servedW = inW*up*(useL > 1 ? 1/useL : 1); r.util = Math.max(useQ, useL); I.ms = rate > 0 ? 1000*scan/rate : 0;
+        r.facts.push(['Each report reads', `${scan >= 10 ? Math.round(scan) : scan.toFixed(1)} GB${I.n.part ? ' (only the days it needs)' : ' (everything: not partitioned)'}`], ['Report time', rigFmt.ms(I.ms)], ['Reports a second', rigFmt.rps(capQ)]);
+      } else if(k==='search'){
         /* a query uses one machine of every shard: query capacity is per copy, not per shard. An indexed document
            uses one machine on every copy of its shard: indexing capacity is per shard, not per copy. */
         const per = I.n.cap || I.K.cap, qCap = per*I.inst, wCap = I.inst > 0 ? I.K.wcap*sh : 0;
@@ -149,14 +258,14 @@ const RigModel = {
         servedR = inR*f; servedW = inW*f; r.util = use; r.checked = chk;
         r.facts.push(['Checked here', `${rigFmt.rps(chk)}/s (${tok ? 'sign-ins and refreshes only: callers verify signed tokens' : 'every request: session lookup'})`]);
       } else if(k==='sql' && I.n.replicas){
-        servedW = Math.min(inW, capW); servedR = Math.min(inR, capR);
-        r.utilW = capW ? inW/capW : (inW ? 9 : 0); r.utilR = capR ? inR/capR : (inR ? 9 : 0);
+        servedW = Math.min(inW, capW); servedR = inRc > capR ? inR*capR/inRc : inR;
+        r.utilW = capW ? inW/capW : (inW ? 9 : 0); r.utilR = capR ? inRc/capR : (inRc ? 9 : 0);
         r.util = Math.max(r.utilW, r.utilR);
       } else {
         /* reads and writes can cost a store different amounts (hot keys, scatter reads): add up the share of
            capacity each uses */
         const st = k==='sql' || k==='nosql';
-        const use = st ? (capR ? inR/capR : (inR ? 9 : 0)) + (capW ? inW/capW : (inW ? 9 : 0)) : (I.cap ? offered/I.cap : (offered ? 9 : 0));
+        const use = st ? (capR ? inRc/capR : (inRc ? 9 : 0)) + (capW ? inW/capW : (inW ? 9 : 0)) : (I.cap ? offered/I.cap : (offered ? 9 : 0));
         /* a part with no live instance answers nothing: the sentinel 9 above only marks it as far past its limit */
         const f = I.cap <= 0 ? 0 : use > 1 ? 1/use : 1;
         servedR = inR*f; servedW = inW*f; r.util = use;
@@ -171,17 +280,20 @@ const RigModel = {
         servedR = inR*f; servedW = inW*f;
         r.util = Math.max(...r.inst.map(x=>x.util));
       }
-      r.served = servedR + servedW; r.failed = offered - r.served;
+      r.served = servedR + servedW; r.failed = offered0 - r.served;
       /* fan-out copies among the writes: a lost copy is one follower missing a post, 1/fanout of a request */
       const cpS = inW ? Math.min(1, r.copies/inW) : 0;
       r.failedCopies = (inW - servedW)*cpS;
       r.reads = inR; r.writes = inW;
       const u = Math.min(r.util, .97);
-      r.wait = I.ms / (1 - u);
+      r.ms = I.ms; r.wait = k==='ext' ? I.ms : I.ms / (1 - u);   /* a provider's own latency does not grow with our use of the quota */
       /* where the served traffic goes next */
-      const send = (to, rr, ww, cp)=>{ R[to].reads += rr; R[to].writes += ww; R[to].copies += cp==null ? ww*cpS : cp; E[id+'>'+to].rate += rr+ww; };
+      const send = (to, rr, ww, cp, hv)=>{ R[to].reads += rr; R[to].writes += ww; R[to].copies += cp==null ? ww*cpS : cp; if(hv) R[to].heavy = (R[to].heavy || 0) + hv; E[id+'>'+to].rate += rr+ww; };
       const sendFan = (to, ww)=> send(to, 0, ww*fan, ww*(fan - 1) + ww*cpS);
-      mons.forEach(c=> send(c, 0, r.served));
+      mons.forEach(c=> send(c, 0, N[c].kind==='registry' ? 0 : r.served));
+      /* change data capture: a store hands every committed write to its capture process */
+      if(k==='sql' || k==='nosql'){ chAll.filter(c=> N[c].kind==='cdc').forEach(c=> send(c, 0, servedW, 0)); continue; }
+      if(k==='breaker' && r.open) continue;              /* an open breaker answers itself; nothing reaches the part behind it */
       if(k==='ws'){ r.hits = servedR; servedR = 0; }   /* checks are answered over the open connection: only messages go on */
       if(!ch.length) continue;
       const by = kd=> ch.filter(c=> kd.includes(N[c].kind));
@@ -195,13 +307,26 @@ const RigModel = {
         r.facts.push(['Writes out', `${rigFmt.rps(out)}/s for ${rigFmt.rps(r.served)} events/s`], ['Results behind by', `up to ${win} s (the window)`]);
         ch.forEach(c=> send(c, 0, out/ch.length, 0));
       } else if(k==='app' || k==='web' || k==='worker'){
-        const exts = by(['ext']), searches = by(['search']);
-        const caches = by(['cache']), dbs = by(['sql','nosql']), qs = by(['queue','kafka']), blobs = by(['blob']), rest = ch.filter(c=>!caches.includes(c) && !dbs.includes(c) && !qs.includes(c) && !blobs.includes(c) && !exts.includes(c) && !searches.includes(c));
+        /* a breaker in front of an outside API is called like the API itself: once per write */
+        const extLike = c=> N[c].kind==='ext' || (N[c].kind==='breaker' && kids[c].length > 0 && kids[c].every(x=> N[x].kind==='ext'));
+        const exts = ch.filter(extLike), searches = by(['search', 'geo']), whs = by(['dwh']);
+        const caches = by(['cache']), dbs = by(['sql','nosql']), qs = by(['queue','kafka']), blobs = by(['blob']), rest = ch.filter(c=>!caches.includes(c) && !dbs.includes(c) && !qs.includes(c) && !blobs.includes(c) && !exts.includes(c) && !searches.includes(c) && !whs.includes(c));
+        /* reports: a share of the reads (spec.olap, else the warehouse's setting) go to a warehouse when there is
+           one; without one they run on the production database, scanning it row by row */
+        const olap = Math.max(0, Math.min(.5, spec.olap!=null ? spec.olap : whs.length ? (N[whs[0]].olap!=null ? N[whs[0]].olap : .01) : 0));
+        const reports = servedR*olap;
+        if(reports > 0){ servedR -= reports;
+          if(whs.length) whs.forEach(c=> send(c, reports/whs.length, 0));
+          else if(dbs.length) dbs.forEach(c=> send(c, reports/dbs.length, 0, 0, reports/dbs.length));
+          else servedR += reports; }
+        /* a loader (a part with a warehouse but no database or queue of its own) appends its writes to the warehouse */
+        if(whs.length && !dbs.length && !qs.length) whs.forEach(c=> send(c, 0, servedW/whs.length));
         /* an outside provider is called once per write this part does itself (a payment, an email, a push) */
         exts.forEach(c=> send(c, 0, servedW/exts.length, 0));
-        /* a search index answers the reads (behind a cache when there is one); writes this part does itself are
-           indexed there as well as stored */
-        searches.forEach(c=> send(c, caches.length ? 0 : servedR/searches.length, (qs.length ? 0 : servedW)/searches.length));
+        /* a search or geo index answers the reads (behind a cache when there is one); writes this part does itself
+           are indexed there as well as stored, unless a queue takes them or a database's change feed (CDC) does the indexing */
+        const fed = dbs.some(d=> kids[d].some(x=> N[x].kind==='cdc'));
+        searches.forEach(c=> send(c, caches.length ? 0 : servedR/searches.length, (qs.length || fed ? 0 : servedW)/searches.length));
         /* reads: cache first when there is one, else the search index, else the database;
            writes: a queue when there is one, else the database */
         if(caches.length) caches.forEach(c=> send(c, servedR/caches.length, 0));
@@ -231,7 +356,8 @@ const RigModel = {
     spec.edges.forEach(([a,b])=>{ const e = E[a+'>'+b], rb = R[b]; e.fail = rb.offered ? e.rate * rb.failed/rb.offered : 0; });
     /* totals: a request fails if any part on its path fails it */
     const entry = roots.reduce((s,n)=> s + R[n.id].offered, 0) || 0;
-    let failed = 0; spec.nodes.forEach(n=>{ if(n.kind!=='monitor'){ const r = R[n.id]; failed += r.failed - (r.failedCopies || 0)*(1 - 1/fan); } });   /* lost telemetry is not a failed user request */
+    let failed = 0; spec.nodes.forEach(n=>{ if(n.kind!=='monitor' && n.kind!=='registry' && userReach.has(n.id)){ const r = R[n.id]; failed += r.failed - (r.failedCopies || 0)*(1 - 1/fan); } });   /* lost telemetry, heartbeats and change events are not failed user requests */
+    spec.nodes.forEach(n=>{ if(!userReach.has(n.id)) R[n.id].async = true; });
     failed = Math.min(entry, failed);
     /* latency: sample requests through the graph; each part adds a wait drawn from an exponential distribution */
     const lat = rigSampleLatency(spec, N, kids, R, E, 2000);
@@ -258,12 +384,13 @@ function rigSampleLatency(spec, N, kids, R, E, count){
       const n = N[id], r = R[id], K = RIG_KINDS[n.kind];
       /* with signed tokens, only sign-ins and refreshes stop at the auth service; the rest go straight past */
       const skip = n.kind==='auth' && n.mode==='token' && rnd() >= RIG_AUTH_LOGINS;
-      if(n.kind!=='client' && !skip){ const pre = K.prep ? K.prep(n) : null, ms = n.ms!=null ? n.ms : pre ? pre.ms : K.ms;
+      if(n.kind!=='client' && n.kind!=='cron' && !skip){ const pre = K.prep ? K.prep(n) : null, ms = r.ms!=null ? r.ms : n.ms!=null ? n.ms : pre ? pre.ms : K.ms;
         /* a scattered read waits for the slowest shard; a search index always scatters its queries */
         let w = expo(r.wait - ms); if(read && ((spec.scatter && (n.kind==='sql' || n.kind==='nosql')) || n.kind==='search')) for(let s = 1; s < (n.shards || 1); s++) w = Math.max(w, expo(r.wait - ms));
         t += ms + w; t += first ? RIG_NET_MS : RIG_DC_MS; first = false; }
       if(n.kind==='ws' && read) break;                       /* answered over the open connection */
-      const ch = kids[id].filter(c=> N[c].kind!=='monitor'); if(!ch.length) break;
+      const ch = kids[id].filter(c=> !['monitor', 'registry', 'cdc'].includes(N[c].kind)); if(!ch.length) break;
+      if(n.kind==='breaker' && r.open) break;                /* answered at once by the open breaker */
       if((n.kind==='cache' || n.kind==='cdn') && read){ const hit = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit; if(rnd() < hit) break; }
       if(n.kind==='queue' || n.kind==='kafka') break;       /* the caller gets "accepted" once the job is queued */
       /* follow a wire in proportion to the traffic it carries */
@@ -271,9 +398,13 @@ function rigSampleLatency(spec, N, kids, R, E, count){
       let next;
       if(n.kind==='app' || n.kind==='web' || n.kind==='worker'){
         const caches = ch.filter(c=>N[c].kind==='cache'), dbs = ch.filter(c=>N[c].kind==='sql'||N[c].kind==='nosql'), qs = ch.filter(c=>N[c].kind==='queue'||N[c].kind==='kafka');
-        const srch = ch.filter(c=>N[c].kind==='search'), exts = ch.filter(c=>N[c].kind==='ext');
-        /* a write waits for the outside provider's answer before going on */
-        if(!read && exts.length){ const x = exts[Math.floor(rnd()*exts.length)], ex = N[x], ms = ex.ms!=null ? ex.ms : RIG_KINDS.ext.ms; t += ms + expo(R[x].wait - ms); }
+        const srch = ch.filter(c=>N[c].kind==='search' || N[c].kind==='geo'), exts = ch.filter(c=>N[c].kind==='ext' || (N[c].kind==='breaker' && kids[c].some(x=> N[x].kind==='ext')));
+        /* a write waits for the outside provider's answer before going on; a failing provider holds it for the
+           whole timeout, unless an open breaker answers at once */
+        if(!read && exts.length){ let x = exts[Math.floor(rnd()*exts.length)];
+          if(N[x].kind==='breaker'){ if(R[x].open) x = null; else x = kids[x].find(y=> N[y].kind==='ext'); }
+          if(x){ const ex = N[x], ms = ex.ms!=null ? ex.ms : RIG_KINDS.ext.ms, dead = (ex.n || 1) - (ex.down || 0) <= 0;
+            t += dead ? RIG_TIMEOUT : ms + expo(R[x].wait - ms); } }
         if(read) next = caches.length ? caches[Math.floor(rnd()*caches.length)] : srch.length ? srch[Math.floor(rnd()*srch.length)] : dbs.length ? dbs[Math.floor(rnd()*dbs.length)] : ch[Math.floor(rnd()*ch.length)];
         else { const oth = ch.filter(c=> !exts.includes(c)); next = qs.length ? qs[0] : dbs.length ? dbs[0] : oth.length ? oth[Math.floor(rnd()*oth.length)] : null; }
       } else next = pick(ch, live);

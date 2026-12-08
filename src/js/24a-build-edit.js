@@ -17,11 +17,13 @@ const BD_HISTORY = 100;
 function bdNewId(kind){ let id; do id = kind + '-' + Math.random().toString(36).slice(2, 6); while(bd.B.nodes.some(n=> n.id===id)); return id; }
 function bdName(id){ const n = typeof id==='string' ? bd.B.nodes.find(x=> x.id===id) : id; return n ? (n.label || RIG_KINDS[n.kind].name) : String(id); }
 /* can this part send requests on at all? */
-function bdSends(n){ return !BD_STORE.includes(n.kind) && !['monitor', 'search', 'ext'].includes(n.kind); }
+/* stores send only to a change data capture process; the rest of these never send */
+function bdSends(n){ return !['monitor', 'search', 'ext', 'blob', 'geo', 'dwh', 'registry'].includes(n.kind); }
+const BD_COMPUTE = ['web', 'app', 'worker'];
 /* where a cache's misses can go, and what a stream processor can write its results to */
-const BD_DATA = ['sql', 'nosql', 'blob', 'search'];
-const BD_STREAM_TO = ['sql', 'nosql', 'blob', 'search', 'cache', 'queue', 'kafka'];
-function bdSendsWhy(n){ return n.kind==='search' ? 'A search index answers queries. It does not send requests on; whatever writes documents to it (an app server or an indexing worker) keeps it up to date.' : n.kind==='ext' ? 'This is someone else\'s service. It answers your calls; it does not send requests into your system.' : n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
+const BD_DATA = ['sql', 'nosql', 'blob', 'search', 'geo'];
+const BD_STREAM_TO = ['sql', 'nosql', 'blob', 'search', 'geo', 'dwh', 'cache', 'queue', 'kafka'];
+function bdSendsWhy(n){ return n.kind==='geo' ? 'A geo index answers nearby searches. Whatever updates locations (an app server or a worker) writes to it.' : n.kind==='dwh' ? 'A warehouse answers reports. Loads arrive from a stream processor or a worker; it does not send requests on.' : n.kind==='registry' ? 'The registry only receives heartbeats and lookups. Wire services to it; nothing is routed through it.' : n.kind==='search' ? 'A search index answers queries. It does not send requests on; whatever writes documents to it (an app server or an indexing worker) keeps it up to date.' : n.kind==='ext' ? 'This is someone else\'s service. It answers your calls; it does not send requests into your system.' : n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
 /* the routing rules, with the reason a learner sees when a wire is refused */
 function bdCanLink(a, b, edges){
   const B = bd.B, E = edges || B.edges, na = B.nodes.find(x=> x.id===a), nb = B.nodes.find(x=> x.id===b);
@@ -30,11 +32,21 @@ function bdCanLink(a, b, edges){
   if(nb.kind==='client') return {ok:false, why:'Requests start at the users; nothing sends requests to them.'};
   if(!bdSends(na)) return {ok:false, why:bdSendsWhy(na)};
   if(nb.kind==='monitor'){ /* any part can report telemetry */ }
+  else if((na.kind==='sql' || na.kind==='nosql') && nb.kind!=='cdc') return {ok:false, why:`A database answers queries; it does not send requests on. To publish its changes, connect it to a Change data capture part.`};
+  else if(nb.kind==='cdc' && !['sql', 'nosql'].includes(na.kind)) return {ok:false, why:`${bdName(nb)} reads a database's commit log. Connect it from a SQL or NoSQL database.`};
+  else if(na.kind==='cdc' && !['kafka', 'queue'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} publishes change events to a log or queue. Connect it to Kafka or a queue.`};
+  else if(nb.kind==='cron') return {ok:false, why:`${bdName(nb)} starts work on its own timetable; nothing sends requests to it.`};
+  else if(na.kind==='cron' && !['queue', 'kafka', 'web', 'app', 'worker'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} hands its jobs to a queue or to the servers that run them.`};
+  else if(nb.kind==='registry' && !BD_COMPUTE.includes(na.kind)) return {ok:false, why:`Services use ${bdName(nb)}: connect it from the app servers, web servers or workers that call other services.`};
+  else if(nb.kind==='breaker' && !BD_COMPUTE.includes(na.kind)) return {ok:false, why:`A circuit breaker lives in the caller: connect it from the app server, web server or worker that makes the calls.`};
+  else if(na.kind==='breaker' && !['ext', ...BD_COMPUTE].includes(nb.kind)) return {ok:false, why:`${bdName(na)} guards calls to another service or an outside API. Connect it to that.`};
+  else if(na.kind==='breaker' && E.some(([x, y])=> x===a && y!==b)) return {ok:false, why:`${bdName(na)} already guards one dependency. Use one breaker per dependency.`};
+  else if(nb.kind==='dwh' && ![...BD_COMPUTE, 'stream'].includes(na.kind)) return {ok:false, why:`Reports reach ${bdName(nb)} from a reports server, and loads from a worker or stream processor.`};
   else if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web', 'stream'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker, an app server or a stream processor, which then writes where it needs to.`};
   else if(na.kind==='cache' && !BD_DATA.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database, a search index or object storage.`};
   else if(na.kind==='stream' && !BD_STREAM_TO.includes(nb.kind)) return {ok:false, why:`${bdName(na)} writes its results to a store, a cache, a search index or another log. It does not call services.`};
   else if(nb.kind==='stream' && !['queue', 'kafka'].includes(na.kind)) return {ok:false, why:`${bdName(nb)} reads events from a log or queue. Send them to Kafka or a queue first, and connect that to it.`};
-  else if(nb.kind==='ext' && !['web', 'app', 'worker'].includes(na.kind)) return {ok:false, why:`Only your servers and workers call ${bdName(nb)}: connect it from an app server, a web server or a worker.`};
+  else if(nb.kind==='ext' && !['web', 'app', 'worker', 'breaker'].includes(na.kind)) return {ok:false, why:`Only your servers and workers call ${bdName(nb)}: connect it from an app server, a web server or a worker.`};
   if(E.some(([x, y])=> x===a && y===b)) return {ok:false, why:'Those two are already connected.'};
   if(E.some(([x, y])=> x===b && y===a)) return {ok:false, why:`${bdName(nb)} already sends requests to ${bdName(na)}. Reverse that wire instead if the direction is wrong.`};
   const seen = new Set(), st = [b];
@@ -135,6 +147,13 @@ function bdEdgeSide(box){
 /* what RigModel does with this wire, in words (see 17-rig.js solve) */
 function bdEdgeRule(na, nb){
   const k = na.kind, t = nb.kind, sibs = bd.B.edges.filter(e=> e[0]===na.id && bd.B.nodes.find(x=> x.id===e[1]).kind!=='monitor').length;
+  if(t==='registry') return `${bdName(na)} sends a heartbeat every second and looks up live instances of the services it calls, so it stops calling dead ones after the registry's health-check interval.`;
+  if(k==='cdc') return `Every committed write in the database becomes an event on this wire. Nothing here is on a user's path: if it backs up, data downstream lags.`;
+  if(t==='cdc') return `The capture process reads the commit log: each committed write, once. It adds no work to the user's request.`;
+  if(k==='cron') return `Jobs leave ${bdName(na)} ${na.spread ? 'spread evenly over each minute' : 'all at the top of each minute, in one burst'}.`;
+  if(k==='breaker') return `Calls pass through while ${bdName(nb)} is healthy. When more than half fail, the breaker opens and ${na.fallback ? 'answers with a fallback' : 'fails them at once'}, and nothing travels this wire.`;
+  if(t==='dwh') return k==='stream' || k==='worker' ? `Rows are loaded into the warehouse here.` : `The share of reads that are reports goes to the warehouse instead of the production database.`;
+  if(t==='geo') return `Reads are nearby searches${bd.B.edges.some(e=> e[0]===na.id && bd.B.nodes.find(x=> x.id===e[1]).kind==='cache') ? ' that the cache misses' : ''}; writes are location updates.`;
   if(t==='monitor') return `A copy of every request ${bdName(na)} serves arrives here as a log line and metrics. It is not on the users' path: if the collector falls behind, telemetry is lost and users are not affected.`;
   if(k==='cache' || k==='cdn') return `${bdName(na)} answers its hit rate of reads itself. Only misses and writes travel this wire${sibs > 1 ? `, split evenly over its ${sibs} wires` : ''}.`;
   if(k==='app' || k==='web' || k==='worker'){
@@ -300,8 +319,8 @@ function bdPartMenu(cx, cy, at){
   q.focus();
 }
 /* is a part of this kind a valid destination for `from`? (same rules as bdCanLink, before the part exists) */
-function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web', 'stream'].includes(k); if(from.kind==='cache') return BD_DATA.includes(k); if(from.kind==='stream') return BD_STREAM_TO.includes(k); if(k==='stream') return false; if(k==='ext') return ['web', 'app', 'worker'].includes(from.kind); return true; }
-function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream', search:'storage search elasticsearch index', ws:'networking realtime websocket push chat', stream:'messaging stream flink aggregate window', auth:'security login session token jwt', ext:'external third party provider payment email push sms'}[k] || ''; }
+function bdKindOk(from, k){ if(k==='client' || k==='cron' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='sql' || from.kind==='nosql') return k==='cdc'; if(k==='cdc') return false; if(from.kind==='cdc') return ['kafka', 'queue'].includes(k); if(from.kind==='cron') return ['queue', 'kafka', ...BD_COMPUTE].includes(k); if(k==='registry' || k==='breaker') return BD_COMPUTE.includes(from.kind); if(from.kind==='breaker') return ['ext', ...BD_COMPUTE].includes(k); if(k==='dwh') return [...BD_COMPUTE, 'stream'].includes(from.kind); if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web', 'stream'].includes(k); if(from.kind==='cache') return BD_DATA.includes(k); if(from.kind==='stream') return BD_STREAM_TO.includes(k); if(k==='stream') return false; if(k==='ext') return ['web', 'app', 'worker', 'breaker'].includes(from.kind); return true; }
+function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream', search:'storage search elasticsearch index', ws:'networking realtime websocket push chat', stream:'messaging stream flink aggregate window', auth:'security login session token jwt', ext:'external third party provider payment email push sms', cron:'compute scheduler cron timer jobs', breaker:'reliability circuit breaker fallback resilience', registry:'networking service discovery registry consul', cdc:'messaging change data capture debezium outbox', geo:'storage geo location nearby geohash quadtree', dwh:'storage data warehouse analytics reports olap bigquery'}[k] || ''; }
 function bdNodeMenu(id, cx, cy){
   const n = bd.B.nodes.find(x=> x.id===id); if(!n) return;
   if(!bd.multi.includes(id)) bd.multi = [];

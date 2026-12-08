@@ -56,6 +56,10 @@ const CH_SCEN = {
     at(t, D, T){ D.rps = T.rps; D.hot = t >= 5 && t < 35 ? (T.viral || 0) : (T.hot || 0); }},
   authfail:{name:'Auth service outage', secs:40, line:T=> `Every auth service is down from 5 s to 25 s, at ${rigFmt.rps(T.rps)} a second. Requests that must be checked there fail; requests carrying a signed token do not need it.`,
     at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(n.kind==='auth' && t >= 5 && t < 25) n.down = n.n || 1; }); }},
+  extfail:{name:'Outside API outage', secs:40, line:T=> `Every outside API stops answering from 5 s to 25 s, at ${rigFmt.rps(T.rps)} a second: calls to it hang until the 2 s timeout unless a circuit breaker answers first.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(n.kind==='ext' && t >= 5 && t < 25) n.down = n.n || 1; }); }},
+  indexfail:{name:'Search index outage', secs:60, line:T=> `Every search index is down from 5 s to 25 s, at ${rigFmt.rps(T.rps)} a second. Then it comes back and must catch up.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(n.kind==='search' && t >= 5 && t < 25) n.down = n.n || 1; }); }},
   slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database, search index, object store and outside API takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
     at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_SLOW.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
 };
@@ -66,13 +70,14 @@ const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model ha
    metrics collector) never gets an answer. RigModel treats the end of a path as answered, which suits the free
    playground's picture; a test must not, or an unconnected design would pass. Those requests count as failed and,
    having no answer, as timed out for the latency percentiles. */
-const CH_PASS = ['client', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit', 'auth'];
+const CH_PASS = ['client', 'cron', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit', 'auth', 'breaker', 'cdc'];
 function chDeadEnds(D, M){
   const kind = {}; D.nodes.forEach(n=> kind[n.id] = n.kind);
   let lost = 0;
   D.nodes.forEach(n=>{ if(!CH_PASS.includes(n.kind) && n.kind!=='ws') return;
     if(D.edges.some(([a, b])=> a===n.id && kind[b] && kind[b]!=='monitor')) return;
     /* a WebSocket gateway answers the checks itself; only the messages it accepted need somewhere to go */
+    if(M.node[n.id].async) return;   /* change events with nowhere to go are lag, not failed user requests */
     const r = M.node[n.id], l = n.kind==='ws' ? Math.max(0, r.served - (r.answered || 0)) : Math.max(0, r.offered - r.failed); if(l <= 0) return;
     r.lost = l; lost += l; });
   if(!lost || !M.rps) return M;
@@ -90,7 +95,8 @@ function chMarkLost(R, M){ if(!R || !M) return; Object.entries(M.node).forEach((
 
 /* the RigModel input for one second of a challenge: the design, the traffic and the challenge's traffic shape
    (hot key share, write fan-out, scatter reads; see RigModel.solve) */
-function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter, poll:T.poll, keys:T.keys, quota:T.quota}; }
+function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.reads, hot:D.hot!=null ? D.hot : T.hot || 0, fanout:T.fanout || 1, scatter:!!T.scatter, poll:T.poll, keys:T.keys, quota:T.quota,
+  t:D.t, jobs:T.jobs, radius:T.radius, density:T.density, scan:T.scan, days:T.days, keep:T.keep, olap:T.olap}; }
 
 /* a consumer whose every database is down takes no jobs (RigModel.solve, queue branch), so it drains nothing */
 function chPaused(D, c){
@@ -104,12 +110,14 @@ function chClone(design){ return {nodes:design.nodes.map(n=> Object.assign({}, n
 function chRun(design, T, scen){
   const S = CH_SCEN[scen]; if(!S) throw new Error('Unknown scenario ' + scen);
   const D = chClone(design); D.reads = T.reads;
-  const line = [], q = {};
+  const line = [], q = {}, since = {};
   let sent = 0, ok = 0, worstP95 = 0, worstP99 = 0, worstErr = 0, depthMax = 0, last = null; const peakU = {};
   D.nodes.forEach(n=>{ n._cap0 = n.cap; });
   for(let t = 0; t < S.secs; t++){
     D.nodes.forEach(n=>{ n.down = 0; n.cap = n._cap0; }); D.hot = null;
-    S.at(t, D, T);
+    S.at(t, D, T); D.t = t;
+    /* how long each part's instances have been dead: a registry notices only after its health-check interval */
+    D.nodes.forEach(n=>{ if((n.down || 0) > 0){ if(since[n.id]==null) since[n.id] = t; n.downFor = t - since[n.id]; } else { delete since[n.id]; n.downFor = 0; } });
     /* queues carry their backlog into this second; RigModel forwards at most what the consumers can take */
     D.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = q[n.id] || 0; });
     const M = chDeadEnds(D, RigModel.solve(chSpec(D, T)));

@@ -8,9 +8,13 @@
 const BD_W = 1000, BD_H = 560;
 /* the most instances one part can have: large enough for the hard interview challenges' reference designs */
 const BD_MAX_N = 250;
-const BD_PALETTE = ['dns','cdn','lb','gateway','ws','web','app','worker','cache','sql','nosql','blob','search','queue','kafka','stream','firewall','ratelimit','auth','monitor','ext'];
+const BD_PALETTE = ['dns','cdn','lb','gateway','ws','registry','web','app','worker','cron','cache','sql','nosql','blob','search','geo','dwh','queue','kafka','stream','cdc','firewall','ratelimit','auth','breaker','monitor','ext'];
 /* the library, grouped the way engineers talk about infrastructure; a part sits in one group */
-const BD_CATS = [['Networking', ['dns','cdn','lb','gateway','ws']], ['Compute', ['web','app','worker']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob','search']], ['Messaging', ['queue','kafka','stream']], ['Security', ['firewall','ratelimit','auth']], ['Observability', ['monitor']], ['Outside services', ['ext']]];
+const BD_CATS = [['Networking', ['dns','cdn','lb','gateway','ws','registry']], ['Compute', ['web','app','worker','cron']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob','search','geo','dwh']], ['Messaging', ['queue','kafka','stream','cdc']], ['Security', ['firewall','ratelimit','auth']], ['Reliability', ['breaker']], ['Observability', ['monitor']], ['Outside services', ['ext']]];
+/* scheduler: jobs a minute; warehouse: share of reads that are reports */
+const BD_JOBS = [600, 6000, 60000, 600000, 6000000];
+const BD_OLAP = [0, .0001, .001, .01];
+const BD_DENS = [10, 100, 1000, 10000];
 /* stream processor: the distinct-keys slider steps */
 const BD_KEYS = [100, 300, 1000, 3000, 10000, 30000, 100000, 300000, 1000000];
 const BD_PRESETS = {
@@ -40,10 +44,10 @@ const BD_SCENARIOS = {
     at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client' || n.kind==='ext') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
     end(B){ B.nodes.forEach(n=> n.down = 0); }},
 };
-const bd = { R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
+const bd = { clock:0, R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
 function bdLoad(){ try{ const s = JSON.parse(store.get('lr.build') || 'null'); if(s && s.nodes && s.nodes.some(n=> n.kind==='client')) return s; }catch(e){} return null; }
 function bdPreset(k){ const P = BD_PRESETS[k]; return {nodes:P.nodes.map(n=> Object.assign({}, n)), edges:P.edges.map(e=> [...e]), rps:P.rps, reads:P.reads==null ? .9 : P.reads, preset:k}; }
-function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; delete c._r0; delete c.backlog; return c; }
+function bdClean(n){ const c = Object.assign({}, n); delete c.depth; delete c.down; delete c._hit; delete c._promoted; delete c._r0; delete c.backlog; delete c._downAt; delete c.downFor; return c; }
 function bdSave(){ const B = bd.B; if(bd.ch){ chSaveB(B); return; } store.set('lr.build', JSON.stringify({nodes:B.nodes.map(bdClean), edges:B.edges, rps:B.rpsBase || B.rps, reads:B.reads})); }
 function bdStop(){ clearInterval(bd.timer); bd.timer = 0; bd.chPlay = null; if(bd.R) Rig.stop(bd.R); bd.R = null; if(bd.chR){ Rig.stop(bd.chR); bd.chR = null; } }
 
@@ -53,7 +57,10 @@ function bdSolve(){
   B.nodes.forEach(n=>{ if(n.kind==='queue' || n.kind==='kafka') n.backlog = n.depth || 0; });   /* consumers also drain what is already waiting */
   /* requests that stop at a part which only passes them on get no answer (24c-challenge-engine.js) */
   /* on a challenge's canvas the live picture uses that challenge's traffic shape too */
-  const M = chDeadEnds(B, RigModel.solve(bd.ch ? chSpec(B, bd.ch.traffic) : {nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads}));
+  /* a running clock: schedulers fire on it, and a registry notices dead instances some seconds after they die */
+  B.nodes.forEach(n=>{ if((n.down || 0) > 0){ if(n._downAt==null) n._downAt = bd.clock; n.downFor = bd.clock - n._downAt; } else { delete n._downAt; n.downFor = 0; } });
+  B.t = bd.clock;
+  const M = chDeadEnds(B, RigModel.solve(bd.ch ? chSpec(B, bd.ch.traffic) : {nodes:B.nodes, edges:B.edges, rps:B.rps, reads:B.reads, t:bd.clock}));
   /* queues: what arrives faster than the consumers can take piles up; the depth is kept between ticks */
   B.nodes.filter(n=> n.kind==='queue' || n.kind==='kafka').forEach(q=>{
     const inflow = M.node[q.id].offered, cons = B.edges.filter(e=> e[0]===q.id).map(e=> B.nodes.find(n=> n.id===e[1])).filter(Boolean);
@@ -67,7 +74,7 @@ function bdSolve(){
 }
 function bdTick(){
   if(bd.chPlay){ chPlayTick(); return; }
-  const B = bd.B;
+  const B = bd.B; bd.clock += .25 * bd.speed;
   if(bd.scen){ const S = BD_SCENARIOS[bd.scen]; bd.t += .25 * bd.speed; S.at(bd.t, B); if(bd.t >= S.secs){ if(S.end) S.end(B); B.rps = B.rpsBase; bd.scen = null; bdControls(); toast(`${S.name} finished. The review below covers what happened.`); } }
   const M = bdSolve();
   bd.hist.push({t:bd.t, rps:B.rps, err:M.errPct, p95:M.p95}); if(bd.hist.length > 400) bd.hist.shift();
@@ -99,7 +106,7 @@ function renderBuild(){
       <div class="bd-nums" id="bd-nums"></div>
       <div class="bd-two"><div class="bd-panel"><h3>Over time</h3><div id="bd-chart" class="bd-chart"></div></div><div class="bd-panel"><h3>Each part</h3><div id="bd-bars" class="bd-bars"></div></div></div>
       ${bd.ch ? chTestsPanel() : ''}<div class="bd-panel bd-review"${bd.ch ? ' hidden' : ''}><div class="bd-rh"><h3>Review</h3><button type="button" class="btn sm" id="bd-review">Review my design</button></div><div id="bd-rev"><p class="bd-muted">Press Review for a check of single points of failure, overloaded parts, latency, wasted capacity and cost, at the current traffic.</p></div></div>
-      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. A request that stops at a part which only passes traffic on (a load balancer or gateway with nothing behind it, say) gets no answer and counts as failed. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. A search index sends every query to one copy of every shard and waits for the slowest. A WebSocket gateway answers the "anything new?" reads over open connections (users online = read rate × poll interval) and passes only writes on. A stream processor writes one result per key per window. An outside API is called once per write and refuses calls above its quota. An auth service checks every request (session lookup) or only sign-ins (signed tokens, assumed 1 request in 100). Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
+      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. A request that stops at a part which only passes traffic on (a load balancer or gateway with nothing behind it, say) gets no answer and counts as failed. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. A search index sends every query to one copy of every shard and waits for the slowest. A WebSocket gateway answers the "anything new?" reads over open connections (users online = read rate × poll interval) and passes only writes on. A stream processor writes one result per key per window. An outside API is called once per write and refuses calls above its quota. An auth service checks every request (session lookup) or only sign-ins (signed tokens, assumed 1 request in 100). A scheduler starts a minute's jobs in its first second unless they are spread over the minute. Each web, app or worker instance holds up to 200 requests in flight (assumed), so calls that hang until the 2 s timeout use them up; a circuit breaker opens when more than half the calls behind it fail and answers at once. A service wired to a registry stops calling a dead instance after its health check; one without keeps sending it its share. Change data capture turns committed writes into events, off the user's path. A geo index reads every cell a search circle touches and checks every point in them. A report scans its data at 4 GB/s per warehouse node, or 0.5 GB/s on one production database instance (assumed). Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
     </section></div>`;
   bdMount(); bdControls(); bdSide(); bdTick();
   if(bd.ch) chBind(); else chTabsBind();
@@ -201,7 +208,7 @@ function bdSide(){
   const range = (k, label, min, max, val, fmt)=> `<label class="bd-f"><span>${esc(label)}<b id="bd-v-${k}">${esc(fmt(val))}</b></span><input type="range" data-set="${k}" min="${min}" max="${max}" value="${val}"></label>`;
   let f = '';
   if(n.kind!=='client'){
-    if(n.kind!=='ext') f += range('n', n.kind==='search' ? 'Copies of each shard' : 'Instances', 1, BD_MAX_N, n.n || 1, v=> String(v));
+    if(n.kind!=='ext' && n.kind!=='breaker') f += range('n', n.kind==='search' ? 'Copies of each shard' : 'Instances', 1, BD_MAX_N, n.n || 1, v=> String(v));
     if(n.kind==='cache' || n.kind==='cdn') f += range('hit', 'Hit rate for reads', 0, 99, Math.round((n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit)*100), v=> v + '%');
     if(n.kind==='sql') f += range('replicas', 'Read replicas', 0, 6, n.replicas || 0, v=> String(v));
     if(n.kind==='sql' || n.kind==='nosql' || n.kind==='search') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));
@@ -211,28 +218,40 @@ function bdSide(){
     if(n.kind==='ws') f += CT.poll ? fixed('Users would otherwise poll every', CT.poll + ' s') : range('poll', 'Users would otherwise poll every', 1, 60, n.poll || 5, v=> v + ' s');
     if(n.kind==='stream'){ f += range('win', 'Window', 1, 60, n.win || 10, v=> v + ' s');
       f += CT.keys ? fixed('Distinct keys counted', rigFmt.rps(CT.keys)) : range('keys', 'Distinct keys counted', 0, BD_KEYS.length - 1, Math.max(0, BD_KEYS.indexOf(n.keys || 1000)), v=> rigFmt.rps(BD_KEYS[v])); }
+    const seg = (key, label, opts, cur)=> `<div class="bd-f"><span id="bd-sg-${key}">${esc(label)}</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-sg-${key}">${opts.map(([v, l])=> `<button type="button" role="radio" data-seg="${key}" data-v="${v}" aria-checked="${String(cur)===String(v)}" aria-selected="${String(cur)===String(v)}">${esc(l)}</button>`).join('')}</div></div>`;
+    if(n.kind==='cron'){ f += CT.jobs ? fixed('Jobs', rigFmt.rps(CT.jobs) + ' a minute') : range('jobs', 'Jobs a minute', 0, BD_JOBS.length - 1, Math.max(0, BD_JOBS.indexOf(n.jobs || 6000)), v=> rigFmt.rps(BD_JOBS[v]));
+      f += seg('spread', 'When they start', [['', 'All at :00'], ['1', 'Spread over the minute']], n.spread ? '1' : ''); }
+    if(n.kind==='breaker') f += seg('fallback', 'When open', [['', 'Fail fast'], ['1', 'Answer with a fallback']], n.fallback ? '1' : '');
+    if(n.kind==='registry') f += range('ttl', 'Health check: dead after', 1, 30, n.ttl || 10, v=> v + ' s');
+    if(n.kind==='geo'){ f += range('cell', 'Cell size', 0, RIG_GEO_CELLS.length - 1, n.cell==null ? 2 : n.cell, v=> bdCellLabel(v));
+      f += CT.radius ? fixed('Search radius', CT.radius + ' km') : range('radius', 'Search radius', 1, 20, n.radius || 2, v=> v + ' km');
+      f += CT.density ? fixed('Points per km²', rigFmt.rps(CT.density)) : range('density', 'Points per km²', 0, BD_DENS.length - 1, Math.max(0, BD_DENS.indexOf(n.density || 100)), v=> rigFmt.rps(BD_DENS[v])); }
+    if(n.kind==='dwh'){ f += seg('part', 'Data split by day', [['', 'No'], ['1', 'Yes (partitioned)']], n.part ? '1' : '');
+      f += CT.olap!=null ? fixed('Reads that are reports', (CT.olap*100) + '%') : range('olap', 'Reads that are reports', 0, BD_OLAP.length - 1, Math.max(0, BD_OLAP.indexOf(n.olap==null ? .01 : n.olap)), v=> (BD_OLAP[v]*100) + '%'); }
     if(n.kind==='auth') f += `<div class="bd-f"><span id="bd-am-l">How requests are checked</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-am-l">${[['session', 'Session lookup'], ['token', 'Signed tokens']].map(([m, l])=> `<button type="button" role="radio" data-amode="${m}" aria-checked="${(n.mode || 'session')===m}" aria-selected="${(n.mode || 'session')===m}">${l}</button>`).join('')}</div></div>`;
     if(n.kind==='ratelimit') f += range('cap', 'Allowed per instance (requests a second)', 1, 200, Math.round((n.cap || K.cap)/250), v=> rigFmt.rps(v*250));
   }
   box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH[n.kind]}</svg><div><h2>${esc(n.label || K.name)}</h2><span>${esc(K.name)}</span></div></div>
     <p class="bd-help">${esc(K.help)}</p>
-    ${n.kind!=='client' ? `<dl class="bd-facts"><div><dt>${n.kind==='ext' ? 'Quota' : n.kind==='search' ? 'Each machine' : 'Each instance'}</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s${K.conns ? `, ${rigFmt.rps(K.conns)} connections` : ''}${K.wcap ? ` queries, ${rigFmt.rps(K.wcap)}/s indexing` : ''}</dd></div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
+    ${n.kind!=='client' ? `<dl class="bd-facts"><div>${({cron:'<dt>Instances</dt><dd>one fires, the rest stand by</dd>', breaker:'<dt>Adds</dt><dd>0.1 ms a call</dd>', dwh:`<dt>Each node</dt><dd>scans ${RIG_DWH_SCAN} GB/s</dd>`, geo:`<dt>Each instance</dt><dd>${rigFmt.rps(K.cap)} units/s: 1 a cell, 1 per 100 points</dd>`})[n.kind] || `<dt>${n.kind==='ext' ? 'Quota' : n.kind==='search' ? 'Each machine' : 'Each instance'}</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s${K.conns ? `, ${rigFmt.rps(K.conns)} connections` : ''}${K.wcap ? ` queries, ${rigFmt.rps(K.wcap)}/s indexing` : ''}</dd>`}</div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
     ${f}
     <div class="bd-wires">${bdSends(n) || outs.length ? `<h3>Sends requests to</h3>` : ''}${outs.length ? `<ul>${outs.map(([a, b])=> `<li>${esc(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(b))}">×</button></li>`).join('')}</ul>` : bdSends(n) ? '<p class="bd-muted">Nothing yet. Drag from one of its dots to the part its requests go to.</p>' : ''}
       ${bdSends(n) ? `<label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && x.kind!=='client' && bdCanLink(n.id, x.id).ok).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>` : `<p class="bd-muted">${esc(bdSendsWhy(n))}</p>`}
       ${n.kind==='client' ? '' : `<h3>Gets requests from</h3>${ins.length ? `<ul>${ins.map(([a, b])=> `<li>${esc(nm(a))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(a))}">×</button></li>`).join('')}</ul>` : '<p class="bd-warn">Nothing sends requests here yet.</p>'}
       <label class="bd-f"><span>Receive from</span><select id="bd-from"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && bdCanLink(x.id, n.id).ok).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>`}</div>
-    ${n.kind!=='client' ? `<div class="bd-act"><button type="button" class="btn sm" id="bd-kill">${(n.down || 0) >= (n.n || 1) ? 'Bring it back' : n.kind==='ext' ? 'Provider outage' : 'Kill one instance'}</button><button type="button" class="btn sm" id="bd-dup">Duplicate</button><button type="button" class="btn sm bd-del" id="bd-del">Remove</button></div>` : ''}`;
+    ${n.kind!=='client' && n.kind!=='breaker' ? `<div class="bd-act"><button type="button" class="btn sm" id="bd-kill">${(n.down || 0) >= (n.n || 1) ? 'Bring it back' : n.kind==='ext' ? 'Provider outage' : 'Kill one instance'}</button><button type="button" class="btn sm" id="bd-dup">Duplicate</button><button type="button" class="btn sm bd-del" id="bd-del">Remove</button></div>` : ''}`;
   box.querySelectorAll('[data-set]').forEach(r=> r.oninput = ()=>{
     const k = r.dataset.set, v = +r.value;
     if(!r._armed){ bdCommit(); r._armed = true; }
     const capStep = n.kind==='ext' ? 100 : 250;
-    if(k==='hit') n.hit = v/100; else if(k==='cap') n.cap = v*capStep; else if(k==='keys') n.keys = BD_KEYS[v]; else n[k] = v;
+    const LIST = {keys:BD_KEYS, jobs:BD_JOBS, olap:BD_OLAP, density:BD_DENS};
+    if(k==='hit') n.hit = v/100; else if(k==='cap') n.cap = v*capStep; else if(LIST[k]) n[k] = LIST[k][v]; else n[k] = v;
     if(k==='n') bdRedrawSoon();
-    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : k==='cap' ? rigFmt.rps(v*capStep) : k==='keys' ? rigFmt.rps(BD_KEYS[v]) : k==='poll' || k==='win' ? v + ' s' : String(v); bdSave(); bdTick();
+    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : k==='cap' ? rigFmt.rps(v*capStep) : k==='olap' ? (BD_OLAP[v]*100) + '%' : LIST[k] ? rigFmt.rps(LIST[k][v]) : k==='cell' ? bdCellLabel(v) : k==='radius' ? v + ' km' : ['poll', 'win', 'ttl'].includes(k) ? v + ' s' : String(v); bdSave(); bdTick();
   });
   box.querySelectorAll('[data-set]').forEach(r=> r.onchange = ()=>{ r._armed = false; });
   box.querySelectorAll('[data-unlink]').forEach(b=> b.onclick = ()=> bdUnlink(b.dataset.unlink));
+  box.querySelectorAll('[data-seg]').forEach(b=> b.onclick = ()=>{ const k = b.dataset.seg, v = !!b.dataset.v; if(!!n[k]===v) return; bdCommit(); if(v) n[k] = true; else delete n[k]; bdSave(); bdTick(); bdSide(); });
   box.querySelectorAll('[data-amode]').forEach(b=> b.onclick = ()=>{ if((n.mode || 'session')===b.dataset.amode) return; bdCommit(); n.mode = b.dataset.amode; bdSave(); bdTick(); bdSide(); });
   const to = $('#bd-to'); if(to) to.onchange = ()=>{ if(to.value) bdLink(n.id, to.value); };
   const fr = $('#bd-from'); if(fr) fr.onchange = ()=>{ if(fr.value) bdLink(fr.value, n.id); };
@@ -304,6 +323,7 @@ function bdNodeBars(M){
 }
 /* ---------- the review: rules over the solved model, each with the reason ---------- */
 /* what to do about an overloaded part, by kind */
+function bdCellLabel(i){ const c = RIG_GEO_CELLS[i]; return c ? `${c.km >= 1 ? c.km + ' km' : Math.round(c.km*1000) + ' m'} (geohash ${c.p})` : ''; }
 function bdOverAdvice(n, B){
   const from = B.edges.filter(e=> e[1]===n.id).map(e=> B.nodes.find(x=> x.id===e[0])).filter(Boolean);
   if(n.kind==='sql') return 'Add a cache in front for reads, read replicas, or shards for writes.';
@@ -312,16 +332,20 @@ function bdOverAdvice(n, B){
   if(n.kind==='ext') return from.some(x=> x.kind==='app' || x.kind==='web') ? 'You cannot add servers to someone else\'s API. Put a queue and workers in front so calls above the quota wait instead of failing, and size the workers to the quota.' : 'You cannot add servers to someone else\'s API. Size the workers to the quota (or buy a bigger one), so the queue holds the excess instead of the provider refusing it.';
   if(n.kind==='auth') return n.mode==='token' ? 'Add instances: sign-ins and refreshes are all that reach it.' : 'Every request is checked here. Switch to signed tokens, which callers check themselves, or add instances.';
   if(n.kind==='stream') return 'Add instances: each one processes a share of the log\'s partitions.';
+  if(n.kind==='geo') return 'Check the cell size first: too small and every search reads hundreds of cells, too big and it scans thousands of points. Then add instances.';
+  if(n.kind==='dwh') return n.part ? 'Add nodes: every report is split across all of them.' : 'Every report reads all the data. Split it by day (partitioning) so a report of last week reads only last week, then add nodes if needed.';
+  if(n.kind==='registry') return 'Add instances: every service instance sends it a heartbeat each second.';
+  if(n.kind==='cdc') return 'Add instances: change events wait in the database log until it catches up, so search and caches fall behind.';
   return 'Add instances, or put a cache or CDN in front so less reaches it.';
 }
 function bdReview(){
   const B = bd.B, M = bdSolve(), out = [], nm = n=> n.label || RIG_KINDS[n.kind].name;
   const fed = new Set(B.edges.map(e=> e[1]));
-  B.nodes.filter(n=> n.kind!=='client' && !fed.has(n.id)).forEach(n=> out.push(['warn', `${nm(n)} gets no traffic`, 'Nothing sends requests to it, so it costs money and does nothing. Connect it or remove it.']));
+  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='cron' && !fed.has(n.id)).forEach(n=> out.push(['warn', `${nm(n)} gets no traffic`, 'Nothing sends requests to it, so it costs money and does nothing. Connect it or remove it.']));
   const users = B.nodes.find(n=> n.kind==='client');
   if(!B.edges.some(e=> e[0]===users.id)) out.push(['bad', 'Users are not connected', 'Connect Users to the first part requests reach, such as a CDN, load balancer or API gateway.']);
   B.nodes.filter(n=> n.kind!=='client' && (M.node[n.id].lost || 0) > .5).forEach(n=> out.push(['bad', `${nm(n)} has nothing behind it`, `A ${RIG_KINDS[n.kind].name.toLowerCase()} only passes requests on. About ${rigFmt.rps(M.node[n.id].lost)} a second stop here and nobody answers them. Wire it to the part that does the work.`]));
-  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && n.kind!=='monitor' && n.kind!=='ext' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
+  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && n.kind!=='monitor' && n.kind!=='ext' && n.kind!=='breaker' && (fed.has(n.id) || n.kind==='cron') && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
     out.push(['warn', `${nm(n)} is a single point of failure`, n.kind==='sql' ? 'One database with no replica: if it dies, every write and read fails until it is restored. Add a read replica so one can be promoted.' : `Only one instance. If it dies, everything behind it is cut off. Run at least two${n.kind==='lb' ? ' (managed load balancers do this for you)' : ''}.`]));
   B.nodes.filter(n=> n.kind!=='client').forEach(n=>{ const u = M.node[n.id].util || 0;
     if(u > 1) out.push(['bad', `${nm(n)} is overloaded (${Math.round(u*100)}%)`, `It gets ${rigFmt.rps(M.node[n.id].offered)}/s and can serve ${rigFmt.rps(M.node[n.id].offered/u)}/s, so it drops the rest. ${bdOverAdvice(n, B)}`]);

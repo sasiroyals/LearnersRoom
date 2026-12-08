@@ -13,3 +13,13 @@ lessons = [
   "mean-median-variance", "standard-deviation", "normal-distribution",
   "derivatives", "partial-derivatives", "gradients", "loss-functions", "gradient-descent",
 ]
+
+[[track]]
+id = "how"
+title = "How machine learning works"
+blurb = "Examples in, rule out: features and labels, the training loop, learning rates, scaling, train and test, overfitting and its cures, and the first classifiers."
+lessons = [
+  "what-is-ml", "features-and-labels", "supervised-learning", "unsupervised-learning", "regression-vs-classification",
+  "training-loop", "linear-regression", "learning-rate", "batch-size", "feature-scaling", "feature-engineering",
+  "train-test-split", "overfitting", "bias-variance", "regularization", "logistic-regression", "decision-boundary",
+]
