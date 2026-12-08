@@ -3,6 +3,7 @@
    {forward:[[id, …], …]}   -> the teaching model's logits for each prompt
    {bpe:{merges:n, texts:[…]}} -> the learned merges and the encoding of each text
    {pca:true}                -> the 2-D map's coordinates and component directions
+   {app:{cases, quotes}}     -> schema errors for each tool-argument case, and price quotes
    {rag:true}                -> the help centre's chunk terms, question terms, BM25 scores, LSA singular values and embedding cosines */
 const H = require('./harness.cjs');
 const job = JSON.parse(require('fs').readFileSync(0, 'utf8'));
@@ -24,5 +25,11 @@ if (job.rag) {
   const R = H.rag, I = R.ragIndex({}), qs = H.RAG.question.map(q => q.q);
   out.rag = { chunks: I.chunks.map(c => c.terms), qterms: qs.map(q => R.ragTerms(q)), sv: I.eig.map(e => Math.sqrt(e.val)),
     bm25: qs.map(q => I.chunks.map(c => R.ragBm25(I, R.ragTerms(q), c))), cos: qs.map(q => { const e = R.ragQ(I, q); return I.E.map(x => R.ragCos(e, x)); }) };
+}
+if (job.app) {
+  const A = H.app;
+  out.app = { tools: A.APP_TOOLS.map(t => ({ name: t.name, schema: t.inputSchema })),
+    checks: job.app.cases.map(([name, args]) => A.appCheck(A.APP_TOOLS.find(t => t.name === name).inputSchema, args, '')),
+    quotes: job.app.quotes.map(q => A.appQuote(q).total) };
 }
 process.stdout.write(JSON.stringify(out));
