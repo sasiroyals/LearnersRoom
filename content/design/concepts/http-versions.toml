@@ -1,0 +1,187 @@
+id = "http-versions"
+title = "HTTP/1.1, HTTP/2 and HTTP/3"
+stage = "lifecycle"
+focus = "Many files over one connection, and why a lost packet matters"
+lab = "httpver"
+icon = "lb"
+summary = "A page is not one request: it is the HTML plus dozens of scripts, styles and images. **HTTP/1.1** sends one request at a time per connection, so browsers open about six connections and queue the rest. **HTTP/2** sends them all at once over one connection, but on top of TCP, where a single lost packet stalls every file. **HTTP/3** keeps the many-at-once idea and moves to QUIC, so a loss stalls only the file it hit."
+analogy = "Six checkout lanes where each cashier serves one customer at a time (HTTP/1.1); one super-cashier who scans everyone's items interleaved, but stops completely if one item will not scan (HTTP/2); the same super-cashier who sets a problem item aside and keeps scanning everyone else's (HTTP/3)."
+edge = [["browser", "cdn"], ["cdn", "origin"]]
+
+[[node]]
+id = "browser"
+label = "Browser"
+kind = "client"
+tools = "Chrome, Firefox, Safari: all speak HTTP/1.1, HTTP/2 and HTTP/3"
+x = 120
+y = 260
+note = "Needs 60 files for one page. Which HTTP version it uses is agreed with the server during the TLS handshake (ALPN), or advertised for HTTP/3."
+
+[[node]]
+id = "cdn"
+label = "CDN edge"
+kind = "cdn"
+tools = "Cloudflare, Amazon CloudFront, Fastly, Akamai"
+x = 470
+y = 260
+note = "Speaks HTTP/2 and HTTP/3 to browsers, whatever the origin speaks. Most sites get HTTP/3 this way without changing their servers."
+
+[[node]]
+id = "origin"
+label = "Origin server"
+kind = "service"
+tools = "NGINX, Envoy, any app server"
+x = 820
+y = 260
+note = "Our own server. Inside the data centre the link is short and clean, so HTTP/1.1 with keep-alive is often fine here."
+
+# ---------- chapters ----------
+[[sim]]
+id = "h1"
+title = "HTTP/1.1: six lanes, one at a time"
+intro = "The page needs 60 small files. HTTP/1.1 sends a request and must wait for its reply before the next one on the same connection."
+outro = "60 files over 6 connections took 10 rounds of request and reply. On a 100 ms phone link, that is a full second of waiting in line, even though each file is tiny."
+data = {browser = "needs 60 files"}
+stats = {"Connections" = "0", "Rounds" = "0"}
+step = [
+  {from = "browser", to = "cdn", msg = "open 6 connections", talk = "I'll open six lines to this site.", say = "Browsers open up to **six** connections per site for HTTP/1.1. Each costs a TCP and TLS handshake.", ms = 200, took = "2 round trips of handshakes", stats = {"Connections" = "6"}},
+  {from = "browser", to = "cdn", msg = "6 requests", talk = "Six files, one on each line.", say = "One request per connection. The other 54 wait in the browser.", stats = {"Rounds" = "1"}, ask = {q = "How many rounds of request and reply for 60 files?", options = ["1", "10", "60"], answer = 1, why = "60 files ÷ 6 connections, one at a time on each = 10 rounds."}},
+  {from = "cdn", to = "browser", msg = "6 replies", talk = "Here are those six.", say = "Each reply frees its connection for the next request.", ms = 100, took = "one round trip"},
+  {from = "browser", to = "cdn", msg = "next 6 … (×9)", talk = "Next six, please. And again.", say = "Nine more rounds like that. Old tricks to dodge this: bundling files, image sprites, spreading files over several domains.", ms = 900, took = "nine more round trips", stats = {"Rounds" = "10"}},
+]
+
+[[sim]]
+id = "h2"
+title = "HTTP/2: everything at once on one line"
+intro = "HTTP/2 sends every request on one connection as interleaved **streams**. Then a packet gets lost."
+outro = "All 60 requests left together and most replies arrived in one round trip. But one lost TCP packet paused all 60 streams for a round trip, because TCP only knows about one stream of bytes."
+stats = {"Connections" = "0", "Streams waiting" = "0"}
+step = [
+  {from = "browser", to = "cdn", msg = "1 connection", talk = "One line is enough now.", say = "One TCP + TLS connection. The browser and edge agree on HTTP/2 inside the TLS handshake.", ms = 200, took = "2 round trips", stats = {"Connections" = "1"}},
+  {from = "browser", to = "cdn", msg = "60 requests, 60 streams", talk = "All sixty, right now.", say = "Each request is a **stream** with its own number; frames from different streams interleave. Headers are compressed (HPACK), so repeated cookies cost little."},
+  {from = "cdn", to = "browser", msg = "frames of 60 replies", talk = "Here they all come, interleaved.", say = "Replies stream back together. On a clean link, the whole page arrives in about one round trip plus download time.", ms = 100, took = "one round trip"},
+  {from = "cdn", to = "browser", msg = "one TCP packet lost", talk = "Oops, a packet carrying bits of three files.", say = "A packet is lost. TCP holds back every byte after it until it is resent.", stats = {"Streams waiting" = "60"}, ask = {q = "How many of the 60 files are delayed by that one loss?", options = ["Only the one in the lost packet", "All of them: TCP holds every byte after the gap"], answer = 1, why = "HTTP/2 streams are separate to HTTP but share one TCP byte stream underneath. That is TCP head-of-line blocking."}},
+  {from = "cdn", to = "browser", msg = "resend", talk = "Here's that packet again.", say = "One round trip later everything flows again. On lossy mobile links this can make HTTP/2 slower than HTTP/1.1's six connections.", ms = 100, took = "one round trip of stall", stats = {"Streams waiting" = "0"}},
+]
+
+[[sim]]
+id = "h3"
+title = "HTTP/3: streams that do not wait for each other"
+intro = "HTTP/3 keeps HTTP/2's many streams but runs them over **QUIC**, which knows about streams. Same lost packet."
+outro = "Only the file in the lost packet waited. The other 59 kept arriving. Setup was one round trip instead of two, and a phone moving to another network keeps the connection."
+stats = {"Setup round trips" = "0", "Streams waiting" = "0"}
+step = [
+  {from = "browser", to = "cdn", msg = "QUIC + TLS 1.3", talk = "Connection and encryption in one go.", say = "QUIC sets up transport and encryption together: **one** round trip.", ms = 100, took = "one round trip", stats = {"Setup round trips" = "1"}},
+  {from = "browser", to = "cdn", msg = "60 streams", talk = "All sixty again.", say = "Requests go out as independent QUIC streams. Headers use QPACK compression."},
+  {from = "cdn", to = "browser", msg = "packet for logo.png lost", talk = "Lost a piece of the logo.", say = "A packet carrying part of the logo is lost.", stats = {"Streams waiting" = "1"}, ask = {q = "What happens to the other 59 files?", options = ["They wait, as with HTTP/2", "They keep being delivered; only the logo's stream waits"], answer = 1, why = "QUIC tracks loss per stream, so one gap only blocks its own stream."}},
+  {from = "cdn", to = "browser", msg = "logo resent", talk = "Logo piece again.", say = "The logo finishes a round trip later. Everyone else was already done.", ms = 100, took = "one round trip, for one file only", stats = {"Streams waiting" = "0"}},
+  {from = "cdn", to = "origin", msg = "HTTP/1.1 keep-alive", talk = "Origin, a cache miss for app.js.", say = "Behind the edge, the short, clean data-centre link to the origin can stay on HTTP/1.1 or HTTP/2. The version is per hop.", ask = {q = "The phone used HTTP/3 to the edge. Must the edge use HTTP/3 to the origin too?", options = ["Yes, every hop must match", "No: each hop negotiates its own version"], answer = 1, why = "The edge ends the client's connection and opens its own to the origin. On a clean, close link, long-lived HTTP/1.1 or HTTP/2 connections work well."}},
+]
+
+[play]
+intro = "Browsers fetch page files from the CDN edge, which fetches misses from the origin. Raise the traffic and turn the cache off."
+rps = 5000
+flow = [
+  {name = "Page files", share = 1.0, path = ["browser", "cdn", "origin"], cache = "cdn", hit = 0.95},
+]
+node = [
+  {id = "cdn", cap = 1e6, cost = 400},
+  {id = "origin", cap = 3000},
+]
+goal = [
+  {text = "Turn the edge cache **off** and push until the **Origin server** passes 100%.", overload = "origin", hold = 2, cache = false, win = "Without the edge, every file hits the origin."},
+  {text = "Serve **100,000** requests a second with p95 under **100 ms** and under **1%** errors.", rps = 100000, p95 = 100, err = 1, win = "The edge answers 95% of files and speaks HTTP/2 and HTTP/3 to browsers."},
+  {text = "At **20,000** a second, **kill a server** and keep errors under **1%**.", rps = 20000, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "**HTTP/1.1** (1997) is text, one request at a time per connection. Keep-alive reuses connections, but a slow reply blocks the requests behind it on that connection, so browsers open about six connections per site. Sites used to bundle and sprite files to work around it.",
+  "**HTTP/2** (2015) is binary and **multiplexes** many requests as streams over one connection, with compressed headers. It removes HTTP-level waiting in line, but everything still shares one TCP byte stream, so a lost packet stalls all streams (TCP head-of-line blocking).",
+  "**HTTP/3** (2022) runs HTTP over **QUIC**. Streams are independent at the transport level, setup takes one round trip including TLS, and connections survive network changes. It helps most on long, lossy mobile links. Each hop can use a different version: browsers often speak HTTP/3 to a CDN, which speaks HTTP/1.1 or 2 to your origin.",
+]
+flow_title = "What changed each time"
+flow = [
+  {t = "HTTP/1.1", d = "one at a time per connection; ~6 connections"},
+  {t = "HTTP/2", d = "many streams on one TCP connection"},
+  {t = "HTTP/3", d = "many streams on QUIC; loss stays local"},
+  {t = "Per hop", d = "browser to edge and edge to origin can differ"},
+]
+key = [
+  {term = "Keep-alive", means = "Reusing one connection for many requests instead of opening a new one each time."},
+  {term = "Multiplexing", means = "Sending many requests and replies interleaved over one connection."},
+  {term = "Stream", means = "One request and its reply inside a multiplexed connection."},
+  {term = "Header compression", means = "HPACK (HTTP/2) and QPACK (HTTP/3) avoid resending the same headers, such as cookies, in full."},
+  {term = "Head-of-line blocking", means = "Later data waiting behind earlier data: at the HTTP level in 1.1, at the TCP level in 2."},
+  {term = "ALPN", means = "The part of the TLS handshake where client and server agree on HTTP/1.1 or HTTP/2."},
+]
+numbers = [
+  "Browsers open up to **6** HTTP/1.1 connections per host.",
+  "HTTP/2 and HTTP/3 carry **100 or more** concurrent streams on one connection by default.",
+  "QUIC sets up in **1** round trip (0 when resuming); TCP + TLS 1.3 needs **2**.",
+  "A typical page loads **50 to 100** separate files.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "HTTP/1.1: waiting in line", text = ["One request at a time per connection means 60 files take about 10 round trips over 6 connections. On high-latency links that dominates load time.", "Bundling and spriting were workarounds; with HTTP/2 and 3 they matter much less."], sim = "h1"},
+  {title = "HTTP/2: one connection, many streams", text = ["Every request goes at once, so a page costs about one round trip plus download time. Header compression saves bandwidth on repeated cookies.", "The catch is TCP: one lost packet stalls every stream until it is resent."], sim = "h2"},
+  {title = "HTTP/3: independent streams on QUIC", text = ["QUIC knows which stream each packet belongs to, so a loss only delays that stream. Setup is one round trip including encryption.", "Turn it on at the CDN or edge load balancer; the origin does not need to change."], sim = "h3"},
+]
+choose = [
+  {q = "Mobile users in places with weak signal report slow pages. You already use HTTP/2. What do you try?", option = [
+    {name = "Enable HTTP/3 at the CDN", grade = "Strong", text = "Lossy links are exactly where QUIC's per-stream recovery and faster setup help.", sim = "h3"},
+    {name = "Go back to HTTP/1.1", grade = "Good", text = "On very lossy links it can beat HTTP/2, but HTTP/3 beats both."},
+    {name = "Add more origin servers", grade = "Weak", text = "The time is lost on the last mile, not at the origin."},
+  ]},
+  {q = "A team still bundles 200 small icons into one sprite image for HTTP/1.1. After moving to HTTP/2, should they keep it?", option = [
+    {name = "Yes, always bundle everything", grade = "Good", text = "Fewer requests still helps a little, but a change to one icon invalidates the whole bundle in every cache."},
+    {name = "Mostly drop it: small separate files cache and update independently, and HTTP/2 makes extra requests cheap", grade = "Strong", text = "Keep modest bundling where it helps compression; stop the hacks that only existed for six connections.", sim = "h2"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Version towards browsers", pick = "HTTP/2 and HTTP/3 at the edge", over = "HTTP/1.1 only", why = "Fewer round trips and connections for many-file pages. The cost is newer infrastructure, which CDNs provide."},
+  {choice = "Version towards the origin", pick = "HTTP/1.1 keep-alive or HTTP/2", over = "HTTP/3 everywhere", why = "Inside a data centre links are short and clean, so QUIC's advantages are small."},
+]
+related = ["video-streaming", "photo-sharing"]
+
+[learn.interview]
+intro = "HTTP versions come up in front-end performance, CDN design, gRPC (which needs HTTP/2) and mobile clients."
+when = [
+  "When explaining page-load latency: count round trips and connections per version.",
+  "When choosing gRPC: it runs on HTTP/2 streams.",
+  "When users are on mobile or far away: HTTP/3 at the edge.",
+]
+say = [
+  {weak = "HTTP/2 is faster.", strong = "HTTP/2 multiplexes all requests on one connection, so a 60-file page needs about one round trip instead of ten; on lossy links TCP head-of-line blocking hurts it, which HTTP/3 over QUIC fixes."},
+  {weak = "We'll use HTTP/3 everywhere.", strong = "I'd enable HTTP/3 at the CDN for browsers and keep HTTP/1.1 keep-alive or HTTP/2 to the origin, where the link is short and clean."},
+]
+traps = [
+  "Thinking HTTP/2 removed all head-of-line blocking (TCP's remains).",
+  "Assuming the whole path must use one version.",
+  "Keeping HTTP/1.1-era hacks that now hurt caching.",
+]
+
+[[learn.check]]
+q = "Why do browsers open several connections per site with HTTP/1.1?"
+options = ["To encrypt better", "Each connection carries one request at a time", "Servers require it"]
+answer = 1
+why = "Parallel connections are the only way to have several requests in flight."
+
+[[learn.check]]
+q = "One TCP packet is lost on an HTTP/2 connection carrying 40 streams. How many streams stall?"
+options = ["1", "All 40", "None"]
+answer = 1
+why = "They share one TCP byte stream."
+
+[[learn.check]]
+q = "What does HTTP/3 run on?"
+options = ["QUIC over UDP", "TCP with TLS 1.2", "WebSockets"]
+answer = 0
+why = "QUIC provides the independent streams and built-in encryption."
+
+[[learn.check]]
+q = "Must the origin speak HTTP/3 for browsers to use it?"
+options = ["Yes", "No, the CDN or edge can speak HTTP/3 to browsers and another version to the origin"]
+answer = 1
+why = "Each hop negotiates its own version."

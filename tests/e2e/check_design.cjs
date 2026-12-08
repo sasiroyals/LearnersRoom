@@ -67,6 +67,17 @@ const path = require('path');
         act('tamper'); set('how', 'jwt24'); set('how', 'session'); set('how', 'jwt15'); },
       'bloom-filters': () => { set('m', 128); set('n', 120); set('m', 2048); set('k', 6); set('m', 512); set('k', 10);
         set('m', 128); set('n', 40); set('k', 3); for (let i = 0; i < 300 && !S().foundFP; i++) act('next'); },
+      'client-server': () => { set('rps', 20000); set('files', 'web'); set('stat', 90); set('rps', 1000); set('stat', 60); set('layout', 'split'); set('apps', 16);
+        set('rps', 4000); set('rps', 20000); },
+      'inside-a-server': () => { set('T', 10); set('T', 200); set('T', 8000); set('model', 'loop'); set('procs', 4); set('io', 300); set('cpu', 20); },
+      'networking': () => { set('size', 200); set('size', 5e6); set('loss', 0.05); set('conns', 40000); set('reuse', true); },
+      'transport': () => { set('proto', 'quic'); set('proto', 'tcp13'); set('loss', 0.03); set('rtt', 250); set('proto', 'quic0'); },
+      'http-versions': () => { set('rtt', 150); set('files', 150); set('loss', 0.02); },
+      'proxies': () => { set('buffer', true); set('cache', 0.9); set('tls', true); set('mode', 'forward'); },
+      'api-styles': () => { set('way', 'bff'); set('way', 'gql'); set('loader', true); set('way', 'grpc'); },
+      'sync-async': () => { set('emailDown', true); set('m_email', 'async'); set('m_stats', 'async'); set('par', true); set('m_pay', 'async'); },
+      'capacity': () => { set('rate', 400); set('rate', 150); set('rate', 300); set('c', 20); },
+      'connection-pooling': () => { set('rate', 8000); set('mode', 'pool'); set('rate', 2000); set('apps', 20); set('mode', 'bouncer'); set('rate', 4000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };

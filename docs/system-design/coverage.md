@@ -53,6 +53,14 @@ and it is part of the free preview. Lesson ids and URLs do not change, so progre
 The free preview stays exactly: the life of a request, DNS, HTTP and APIs, latency and estimates, and the URL shortener
 problem.
 
+## Progress
+
+| Batch | What | State |
+| --- | --- | --- |
+| 1 | Audit, corrections, ten-stage flow, prerequisites, links to SQL and NoSQL | Done |
+| 2 | Server and networking foundations: 10 new concepts with labs, load-balancing chapters, 36 interview questions | Done |
+| 3 | Request journeys | Next |
+
 ## Coverage matrix
 
 ### Server and networking foundations
@@ -67,11 +75,11 @@ problem.
 | TCP, UDP, QUIC and TLS | New | `transport` |
 | HTTP/1.1, HTTP/2, HTTP/3 | New | `http-versions` |
 | Forward and reverse proxies | New | `proxies` |
-| Layer 4 and layer 7 load balancing | Improve | `load-balancing` (new chapter and lab setting) |
+| Layer 4 and layer 7 load balancing | Improve | `load-balancing`: new chapters "Layer 4 or layer 7" and "Deploy without dropping a request" (connection draining) |
 | Throughput, concurrency, utilisation | New | `capacity` (Little's law) |
 | Capacity management and resource saturation | New | `capacity` |
 | Connection pooling | New + Link | `connection-pooling`; database side in SQL `connection-pooling` |
-| Stateful and stateless architecture | Improve | `scaling` (new chapter: where state can live) |
+| Stateful and stateless architecture | Complete | `scaling` chapter "Scale out" and `load-balancing` chapter "Who remembers the login?" already teach it; `client-server` and `inside-a-server` add where state lives on one machine. A further chapter would repeat them. |
 | Synchronous and asynchronous communication | New | `sync-async` |
 | REST, gRPC and GraphQL | New | `api-styles` (REST basics stay in `http-apis`) |
 

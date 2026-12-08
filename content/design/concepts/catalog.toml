@@ -65,6 +65,34 @@ focus = "DNS, connection, server, database and back, timed"
 free = true
 
 [[concept]]
+id = "client-server"
+title = "Clients, servers and tiers"
+stage = "foundations"
+focus = "Who asks, who answers: web, application and database servers"
+needs = ["request-lifecycle"]
+
+[[concept]]
+id = "inside-a-server"
+title = "Inside a server: CPU, memory, disk, threads"
+stage = "foundations"
+focus = "Cores, RAM, disk, processes and threads, and how one machine serves many requests at once"
+needs = ["client-server"]
+
+[[concept]]
+id = "networking"
+title = "Networks: IP addresses, ports and packets"
+stage = "foundations"
+focus = "How data finds a machine and a program: addresses, ports, sockets, packets"
+needs = ["client-server"]
+
+[[concept]]
+id = "transport"
+title = "TCP, UDP, QUIC and TLS"
+stage = "foundations"
+focus = "Reliable or fast, encrypted or not: what each handshake costs"
+needs = ["networking"]
+
+[[concept]]
 id = "dns"
 title = "DNS"
 stage = "foundations"
@@ -81,6 +109,34 @@ focus = "Methods, status codes, REST and what a good API looks like"
 free = true
 needs = ["request-lifecycle"]
 
+[[concept]]
+id = "http-versions"
+title = "HTTP/1.1, HTTP/2 and HTTP/3"
+stage = "lifecycle"
+focus = "Many files over one connection, and why a lost packet matters"
+needs = ["http-apis", "transport"]
+
+[[concept]]
+id = "proxies"
+title = "Forward and reverse proxies"
+stage = "lifecycle"
+focus = "The middlemen: who they act for, and what they take off your servers"
+needs = ["client-server", "http-apis"]
+
+[[concept]]
+id = "api-styles"
+title = "REST, GraphQL and gRPC"
+stage = "lifecycle"
+focus = "Three ways to shape an API, measured on the same screen"
+needs = ["http-apis"]
+
+[[concept]]
+id = "sync-async"
+title = "Synchronous and asynchronous calls"
+stage = "lifecycle"
+focus = "Wait for the answer, or hand the work off: speed, coupling and failure"
+needs = ["http-apis"]
+
 # ---------- Capacity and performance ----------
 [[concept]]
 id = "latency"
@@ -90,6 +146,21 @@ focus = "Numbers every engineer should know, and quick maths"
 free = true
 needs = ["request-lifecycle"]
 deeper = ["sql/query-performance"]
+
+[[concept]]
+id = "capacity"
+title = "Throughput, concurrency and saturation"
+stage = "capacity"
+focus = "Little's law, utilisation and why queues explode near 100%"
+needs = ["latency", "inside-a-server"]
+
+[[concept]]
+id = "connection-pooling"
+title = "Connection pooling"
+stage = "capacity"
+focus = "Reusing database connections, sizing pools, and the 100-connection wall"
+needs = ["capacity"]
+deeper = ["sql/connection-pooling"]
 
 # ---------- Scaling and traffic ----------
 [[concept]]
@@ -103,7 +174,7 @@ needs = ["latency"]
 id = "load-balancing"
 title = "Load balancing"
 stage = "scale"
-focus = "Spreading requests, health checks, sticky sessions"
+focus = "Spreading requests, health checks, layer 4 and 7, draining"
 needs = ["scaling"]
 
 [[concept]]

@@ -1,4 +1,4 @@
-"""Every "Run it yourself" goal of every System Design problem must be reachable in the live model.
+"""Every "Run it yourself" goal of every System Design problem and concept must be reachable in the live model.
 
 This mirrors plModel / plGoalMet / plChaos in src/js/13-play.js and searches for a server count per part that meets
 each goal. A goal no learner can reach would be a fake goal, so this fails the build instead."""
@@ -10,6 +10,9 @@ import pytest
 
 DESIGN = Path(__file__).resolve().parent.parent / "content" / "design"
 FILES = sorted(p for p in DESIGN.glob("*.toml") if p.name not in ("catalog.toml", "glossary.toml"))
+# concepts share the same live-traffic model; a concept without a [play] section has only a lab
+FILES += sorted(p for p in (DESIGN / "concepts").glob("*.toml")
+                if p.name != "catalog.toml" and "play" in tomllib.loads(p.read_text()))
 CAP = {"client": 1e9, "ext": 1e9, "cdn": 1e6, "lb": 50000, "gateway": 20000, "service": 3000, "worker": 1000, "cache": 80000,
        "db": 4000, "queue": 20000, "stream": 50000, "store": 5000, "search": 3000, "dns": 50000}
 MS = {"client": 0, "ext": 60, "cdn": 1, "lb": 1, "gateway": 1, "service": 2, "worker": 5, "cache": 1, "db": 5, "queue": 3,
