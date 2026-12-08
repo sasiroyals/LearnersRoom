@@ -76,6 +76,8 @@ jobs:
         run: python tests/ml/check_ml.py
       - name: every simulation input and every "Try it" line
         run: node tests/ml/sims.test.cjs
+      - name: every ML Playground model and setting
+        run: node tests/ml/play.test.cjs
 
   nosql-oracles:
     # The NoSQL module's engines against real or independent implementations: mingo (MongoDB queries), PyMongo's
