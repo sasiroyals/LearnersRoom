@@ -153,6 +153,88 @@ close("accuracy", hw["acc"], 0.5)
 for name, d in (("rings", hw["R"]), ("moons", hw["M"])):
     close(f"{name}: two balanced classes", np.bincount(d["y"]), [30, 30])
 
+
+# track 3: the classic algorithms (52-ml-0b-algo.js) against scikit-learn, SciPy and NumPy
+from sklearn.naive_bayes import GaussianNB  # noqa: E402
+from sklearn.tree import DecisionTreeClassifier  # noqa: E402
+from sklearn.ensemble import GradientBoostingRegressor  # noqa: E402
+from sklearn.svm import SVC  # noqa: E402
+from sklearn.cluster import DBSCAN  # noqa: E402
+from sklearn.decomposition import PCA  # noqa: E402
+from sklearn.linear_model import Lasso  # noqa: E402
+from scipy.cluster.hierarchy import linkage  # noqa: E402
+from scipy.spatial.distance import mahalanobis  # noqa: E402
+ALGO = ROOT / "src" / "js" / "52-ml-0b-algo.js"
+ALGO_JS = r"""
+{ /* a block keeps this ML out of the global scope, where the algorithms file looks for the page's ML */
+const ML = require(process.argv[1]);
+const B = ML.blobs([[2, 2], [3.5, 3.2]], 25, 1, 4), Mo = ML.moons(30, .2, 6);
+const grid = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) grid.push([-1.5 + 4.5 * i / 8, -1.2 + 3 * j / 8]);
+const nb = ML.nbFit(B.X, B.y);
+const T = ML.treeFit(Mo.X, Mo.y, {depth: 3}), Te = ML.treeFit(Mo.X, Mo.y, {depth: 4, crit: 'entropy'});
+const xs = Array.from({length: 40}, (_, i) => -1 + 2 * i / 39), ys = xs.map((x, i) => Math.sin(3 * x) + 0.2 * Math.cos(7 * i));
+const G = ML.boost(xs.map(x => [x]), ys, 20, 0.3, 2);
+const F = ML.forestFit(Mo.X, Mo.y, 7, 4, 3);
+const S = ML.svmFit(B.X, B.y, 1, 'linear'), Sr = ML.svmFit(Mo.X, Mo.y, 3, 'rbf', 2);
+const C3 = ML.blobs([[0, 0], [4, 1], [1, 4]], 10, .8, 9).X;
+const D = ML.dbscan(Mo.X, .35, 4);
+const P = ML.pca(ML.blobs([[0, 0]], 30, 1, 2).X.map(([a, b], i) => [a, 0.8 * a + 0.4 * b, (i % 5) * 0.1]));
+const LX = Array.from({length: 30}, (_, i) => [Math.sin(i), Math.cos(1.3 * i), (i % 7) / 3, Math.sin(i * 0.7) * 2]), Ly = LX.map(r => 3 * r[0] - 2 * r[3] + 0.1 * Math.sin(5 * r[1]));
+const Ga = ML.gaussFit(B.X.slice(0, 25));
+const R = [[5, 3, null, 1], [4, null, null, 1], [1, 1, null, 5], [1, null, null, 4], [null, 1, 5, 4]];
+const A = ML.als(R, 2, 0.1, 15, 1);
+console.log(JSON.stringify({B, Mo, grid,
+  nb: grid.map(g => ML.nbProba(nb, g)[1]), tree: grid.map(g => ML.treePredict(T, g)), treeE: grid.map(g => ML.treePredict(Te, g)),
+  xs, ys, boost: xs.map(x => G.at([x])), forest: F.trees.map(t => ({pick: t.pick, gain: t.T.nodes[0].gain, pred: grid.map(g => ML.treePredict(t.T, g))})), fvote: grid.map(g => ML.forestPredict(F, g)),
+  svm: {w: S.w, b: S.b, sv: S.sv}, rbf: grid.map(g => Sr.f(g)), rbfsv: Sr.sv,
+  C3, single: ML.agglomerate(C3, 'single').map(m => m.d), complete: ML.agglomerate(C3, 'complete').map(m => m.d), average: ML.agglomerate(C3, 'average').map(m => m.d),
+  cut: ML.cutTree(C3.length, ML.agglomerate(C3, 'average'), 3), db: D.lab,
+  pcaX: P, pca: (() => { const X = ML.blobs([[0, 0]], 30, 1, 2).X.map(([a, b], i) => [a, 0.8 * a + 0.4 * b, (i % 5) * 0.1]); const p = ML.pca(X); return {X, comps: p.comps, vars: p.vars}; })(),
+  LX, Ly, lasso: [0.01, 0.1, 0.5].map(a => ML.lasso(LX, Ly, a)), gauss: {X: B.X.slice(0, 25), d: [[2, 2], [5, 5], [3, 1]].map(Ga.dist)},
+  R, als: {U0: A.U0, V0: A.V0, U: A.U, V: A.V, rmse: A.hist.map(h => h.rmse)},
+}));
+}
+"""
+al = json.loads(subprocess.run(["node", "-e", ALGO_JS, str(ALGO)], capture_output=True, text=True, check=True).stdout)
+BX, By = np.array(al["B"]["X"]), np.array(al["B"]["y"]); MX, My = np.array(al["Mo"]["X"]), np.array(al["Mo"]["y"]); g = np.array(al["grid"])
+close("naive Bayes chances = GaussianNB", al["nb"], GaussianNB().fit(BX, By).predict_proba(g)[:, 1], 1e-9)
+close("decision tree (gini, depth 3) = DecisionTreeClassifier", al["tree"], DecisionTreeClassifier(max_depth=3, random_state=0).fit(MX, My).predict(g))
+close("decision tree (entropy, depth 4)", al["treeE"], DecisionTreeClassifier(max_depth=4, criterion="entropy", random_state=0).fit(MX, My).predict(g))
+xs, ys = np.array(al["xs"]).reshape(-1, 1), np.array(al["ys"])
+close("gradient boosting = GradientBoostingRegressor", al["boost"], GradientBoostingRegressor(n_estimators=20, learning_rate=0.3, max_depth=2, random_state=0).fit(xs, ys).predict(xs), 1e-9)
+for t, tr in enumerate(al["forest"]):
+    p = np.array(tr["pick"])
+    sk = DecisionTreeClassifier(max_depth=4, random_state=0).fit(MX[p], My[p]).tree_
+    n0, l, r = sk.weighted_n_node_samples[0], sk.children_left[0], sk.children_right[0]
+    gain = sk.impurity[0] - (sk.weighted_n_node_samples[l] * sk.impurity[l] + sk.weighted_n_node_samples[r] * sk.impurity[r]) / n0
+    close(f"forest tree {t + 1}: its first split on its bootstrap sample is as good as scikit-learn's", tr["gain"], gain)
+votes = np.array([tr["pred"] for tr in al["forest"]]); close("forest = majority vote", al["fvote"], (votes.mean(axis=0) > 0.5).astype(int))
+sv = SVC(kernel="linear", C=1, tol=1e-8).fit(BX, By)
+close("linear SVM weights and offset = SVC", [*al["svm"]["w"], al["svm"]["b"]], [*sv.coef_[0], sv.intercept_[0]], 1e-4)
+close("linear SVM support vectors", sorted(al["svm"]["sv"]), sorted(sv.support_))
+sr = SVC(kernel="rbf", C=3, gamma=2, tol=1e-8).fit(MX, My)
+close("RBF SVM decision values = SVC", al["rbf"], sr.decision_function(g), 1e-4)
+C3 = np.array(al["C3"])
+for m in ("single", "complete", "average"):
+    close(f"hierarchical clustering ({m}) merge heights = SciPy linkage", al[m], linkage(C3, m)[:, 2], 1e-9)
+close("DBSCAN labels = scikit-learn", al["db"], DBSCAN(eps=0.35, min_samples=4).fit(MX).labels_)
+px = np.array(al["pca"]["X"]); pc = PCA().fit(px)
+close("PCA variances = scikit-learn", al["pca"]["vars"], pc.explained_variance_, 1e-9)
+close("PCA directions (up to sign)", np.abs(np.sum(np.array(al["pca"]["comps"]) * pc.components_, axis=1)), [1, 1, 1], 1e-9)
+LX, Ly = np.array(al["LX"]), np.array(al["Ly"])
+for a, l in zip([0.01, 0.1, 0.5], al["lasso"]):
+    sk = Lasso(alpha=a, tol=1e-14, max_iter=1000000).fit(LX, Ly)
+    close(f"lasso alpha {a} = scikit-learn Lasso", [*l["w"], l["b"]], [*sk.coef_, sk.intercept_], 1e-7)
+GX = np.array(al["gauss"]["X"]); VI = np.linalg.inv(np.cov(GX.T))
+close("Mahalanobis distance = SciPy", al["gauss"]["d"], [mahalanobis(p, GX.mean(axis=0), VI) for p in ([2, 2], [5, 5], [3, 1])])
+R = np.array([[np.nan if v is None else v for v in row] for row in al["R"]]); U, V = np.array(al["als"]["U0"]), np.array(al["als"]["V0"]); lam = 0.1
+for _ in range(15):
+    for u in range(len(U)):
+        m = ~np.isnan(R[u]); U[u] = np.linalg.solve(V[m].T @ V[m] + lam * np.eye(2), V[m].T @ R[u, m])
+    for i in range(len(V)):
+        m = ~np.isnan(R[:, i]); V[i] = np.linalg.solve(U[m].T @ U[m] + lam * np.eye(2), U[m].T @ R[m, i])
+close("matrix factorisation (ALS) = NumPy replay", [*np.ravel(al["als"]["U"]), *np.ravel(al["als"]["V"])], [*np.ravel(U), *np.ravel(V)], 1e-9)
+
 # every code sample prints exactly what its lesson says
 for path in sorted((ROOT / "content" / "ml" / "lessons").glob("*.toml")):
     for lesson in tomllib.loads(path.read_text())["lesson"]:

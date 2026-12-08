@@ -179,3 +179,35 @@
 .ml-pt.k{fill:var(--ink-2);stroke:var(--surface)}
 .ml-sw.k{background:var(--ink-2);border-radius:50%}
 .ml-true{fill:none}
+/* Algorithms track */
+.ml-reach{fill:color-mix(in srgb,var(--ref) 8%,transparent);stroke:var(--ref);stroke-width:1.6;stroke-dasharray:5 4}
+.ml-reach.soft{fill-opacity:1;stroke:none}
+.ml-reach.soft.a{fill:color-mix(in srgb,var(--ref) 10%,transparent)}.ml-reach.soft.b{fill:color-mix(in srgb,var(--kw) 10%,transparent)}
+.ml-reach.soft.c{fill:color-mix(in srgb,var(--good) 10%,transparent)}.ml-reach.soft.d{fill:color-mix(in srgb,var(--ink) 8%,transparent)}
+.ml-edge{stroke:var(--line-2);stroke-width:2}
+.ml-node-box{fill:var(--raised);stroke:var(--line-2);stroke-width:1.4}
+.ml-node-box.a{fill:color-mix(in srgb,var(--ref) 18%,var(--surface));stroke:var(--ref)}
+.ml-node-box.b{fill:color-mix(in srgb,var(--kw) 18%,var(--surface));stroke:var(--kw)}
+.ml-node-t{fill:var(--ink);font-size:12.5px;font-weight:600}
+.ml-street{fill:color-mix(in srgb,var(--ink) 7%,transparent);stroke:var(--muted);stroke-width:1.2;stroke-dasharray:6 5}
+.ml-ring.k{stroke:var(--ink);stroke-width:2.4}
+.ml-pt.out{opacity:.22}
+.ml-pt.alt{stroke:var(--ink);stroke-width:2}
+.ml-pt.edge{fill-opacity:.45}
+.ml-merge{stroke:var(--muted);stroke-width:1.6;stroke-dasharray:4 4}
+.ml-dendro{fill:none;stroke:var(--line-2);stroke-width:2}
+.ml-dendro.on{stroke:var(--ref);stroke-width:2.6}
+.ml-noise{stroke:var(--muted);stroke-width:2.4;stroke-linecap:round}
+.ml-ell{fill:none;stroke:var(--line-2);stroke-width:1.4;stroke-dasharray:5 4}
+.ml-ell.on{stroke:var(--kw);stroke-width:2.4;stroke-dasharray:none}
+.ml-diamond{fill:var(--surface);stroke:var(--ink);stroke-width:2.2}
+.ml-diamond.hot{fill:var(--bad);stroke:var(--surface)}
+.ml-sw.noise{background:none;position:relative}.ml-sw.noise::before,.ml-sw.noise::after{content:"";position:absolute;left:5px;top:-1px;width:2.4px;height:14px;background:var(--muted);transform:rotate(45deg)}.ml-sw.noise::after{transform:rotate(-45deg)}
+.ml-sw.dia{background:var(--surface);border:2px solid var(--ink);border-radius:1px;transform:rotate(45deg) scale(.8)}
+.ml-sw.out{background:var(--ref);opacity:.25;border-radius:50%}
+.ml-sw.ring.k{border:2.4px solid var(--ink)}
+.ml-tab td.blank{color:var(--muted)}
+.ml-ratings td,.ml-ratings th{text-align:center}
+.ml-sw.dia.hot{background:var(--bad);border-color:var(--surface)}
+.ml-curve.c{stroke:var(--good)}
+.ml-mark.k{stroke:var(--muted);stroke-dasharray:4 4}
