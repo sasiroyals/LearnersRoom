@@ -1,0 +1,929 @@
+# The DynamoDB track. Every simulation runs on the DynamoDB model (src/js/40-nosql-2-dynamo.js, checked against moto);
+# see src/js/41-nosql-3-dynamo.js. Which partition an item lands on is the model's own hash, and says so on screen.
+# "see" lines describe what the simulation really shows for those inputs.
+
+[[lesson]]
+id = "ddb-table"
+title = "Tables, items and the primary key"
+level = "Beginner"
+sim = "ddb-table"
+tags = ["dynamodb", "partition key", "sort key", "primary key", "putitem"]
+what = "A DynamoDB table holds items. Each item is found by its primary key: a partition key alone, or a partition key plus a sort key."
+analogy = "A row of filing cabinets. The partition key picks the cabinet; the sort key is the order of the folders inside it."
+problem = "You must store millions of orders and fetch any one, or one customer's, in a few milliseconds, at any size."
+why = """DynamoDB spreads a table over many partitions by hashing the partition key. That is how it stays fast at any size.
+
+But it means every lookup starts from the key. The key is the most important design decision you make."""
+idea = """Declare only the key when you create the table. Every other attribute is free-form, item by item.
+
+With a sort key, many items can share one partition key: they are stored together, sorted. Without one, the partition key alone must be unique."""
+watch = [
+  "Which partition each customer's orders land in.",
+  "A second order for ana: a new item, or a replacement?",
+  "What GetItem does when you give it only part of the key.",
+]
+explore = "Switch the key to customer only and count how many orders survive. Then switch back and see the same 12 orders kept."
+use = "Every table. Pick a partition key with many distinct values that your app always knows when it reads."
+avoid = "Do not pick a partition key that is not unique per item unless you also have a sort key. PutItem will replace items silently."
+costs = [
+  "The key cannot be changed after the table is created. A new key means a new table and a copy.",
+  "Questions that do not start from the key need an index or a Scan.",
+]
+mistakes = [
+  "Thinking PutItem fails when the key already exists. It replaces the item unless you add a condition.",
+  "Choosing a partition key with few values, like a status. A few keys means a few busy partitions.",
+]
+
+[[lesson.tries]]
+say = "Make the primary key just customer."
+set = { key = "pk" }
+see = "ana's February order replaces her January one with no error, and only 4 items survive out of 12 orders."
+
+[[lesson.tries]]
+say = "Use customer + placed, and watch the last GetItem."
+set = { key = "pksk" }
+see = "All 12 orders are kept, and GetItem with only customer is rejected because placed is missing."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb create-table --table-name Orders \
+  --attribute-definitions AttributeName=customer,AttributeType=S AttributeName=placed,AttributeType=S \
+  --key-schema AttributeName=customer,KeyType=HASH AttributeName=placed,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST
+aws dynamodb put-item --table-name Orders \
+  --item '{"customer":{"S":"ana"},"placed":{"S":"2025-01-14#o101"},"total":{"N":"40"}}' '''
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''import boto3
+orders = boto3.resource("dynamodb").Table("Orders")
+orders.put_item(Item={"customer": "ana", "placed": "2025-01-14#o101", "total": 40})
+item = orders.get_item(Key={"customer": "ana", "placed": "2025-01-14#o101"}).get("Item")'''
+
+[[lesson.quiz]]
+q = "A table's key is customer only. You put a second item for the same customer. What happens?"
+opts = ["It replaces the first item", "It fails with a duplicate key error", "Both items are kept"]
+a = 0
+why = "PutItem writes the whole item at that key. Without a condition it replaces whatever was there."
+
+[[lesson.quiz]]
+q = "What does the sort key decide?"
+opts = ["Which partition an item goes to", "The order of items that share a partition key", "Which attributes an item may have"]
+a = 1
+why = "The partition key picks the partition; the sort key orders and distinguishes the items under one partition key."
+
+[[lesson]]
+id = "ddb-cond"
+title = "Conditional writes"
+level = "Beginner"
+sim = "ddb-cond"
+tags = ["dynamodb", "condition expression", "attribute_not_exists", "optimistic locking", "version"]
+what = "A condition expression makes a write happen only if the item, as it is right now, passes a check. Otherwise the write fails and nothing changes."
+analogy = "A locker that opens only if it is still empty. If someone got there first, your key does not turn."
+problem = "Two people sign up with the same username at once, or two servers sell the last item at once. One of them must lose, cleanly."
+why = """Read, then write, leaves a gap: someone else can write in between.
+
+A condition is checked inside DynamoDB at the moment of the write, so there is no gap."""
+idea = """attribute_not_exists(username) means "only create, never replace".
+
+For updates, keep a version number. Write with "version = what I read", and add 1. If someone else wrote first, your write fails and you read again."""
+watch = [
+  "The second sign-up: replaced, or refused?",
+  "Server B's write bouncing off the version check.",
+  "The retry that makes both sales count.",
+]
+explore = "Try the sign-up with and without attribute_not_exists, and look at the email left on the account each time."
+use = "Creating items that must be unique, and any update where another writer could change the item between your read and your write."
+avoid = "Do not use a version check on a value many writers change every second, like a view counter. Most writes would fail and retry; use ADD instead."
+costs = [
+  "A failed condition still uses a write unit.",
+  "Optimistic locking needs retry code, and retries add latency when writers collide often.",
+]
+mistakes = [
+  "Checking with a GetItem first and then writing. Another writer can slip in between; the check must be part of the write.",
+  "Forgetting to increase the version on every update, so the check never catches anything.",
+]
+
+[[lesson.tries]]
+say = "Add attribute_not_exists to the sign-up."
+set = { case = "guard" }
+see = "The second sign-up fails with ConditionalCheckFailedException and the account keeps the email sam.a@example.com."
+
+[[lesson.tries]]
+say = "Two servers sell mint with a version check."
+set = { case = "version" }
+see = "Server B's first write is refused at version 4; it reads again, retries, and the stock ends at 8 with both sales counted."
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''from botocore.exceptions import ClientError
+try:
+    users.put_item(Item={"username": "sam", "email": email},
+                   ConditionExpression="attribute_not_exists(username)")
+except ClientError as e:
+    if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+        print("That name is taken")'''
+
+[[lesson.real]]
+title = "Optimistic locking"
+lang = "Python"
+code = '''item = stock.get_item(Key={"sku": "mint"}, ConsistentRead=True)["Item"]
+stock.update_item(Key={"sku": "mint"},
+    UpdateExpression="SET stock = :s, version = :n",
+    ConditionExpression="version = :v",
+    ExpressionAttributeValues={":s": item["stock"] - 1, ":n": item["version"] + 1, ":v": item["version"]})'''
+
+[[lesson.quiz]]
+q = "Why not GetItem first, and only PutItem if nothing was found?"
+opts = ["Another writer can create the item between the two calls", "GetItem is too slow", "PutItem cannot follow a GetItem"]
+a = 0
+why = "The check and the write must be one step. A condition expression does exactly that."
+
+[[lesson.quiz]]
+q = "With optimistic locking, what does a failed write mean?"
+opts = ["The table is broken", "You ran out of capacity", "Someone changed the item since you read it"]
+a = 2
+why = "The version no longer matches, so you read the new item and try again."
+
+[[lesson]]
+id = "ddb-capacity"
+title = "Item size and capacity units"
+level = "Beginner"
+sim = "ddb-capacity"
+tags = ["dynamodb", "rcu", "wcu", "capacity", "item size", "consistency"]
+what = "DynamoDB counts work in capacity units: a write unit per 1 KB written, a read unit per 4 KB read, rounded up. Item size drives both cost and speed."
+analogy = "A post office that charges by weight, rounded up to the next stamp. Two small letters in one envelope can be cheaper than two envelopes."
+problem = "Your bill and your throughput limits depend on how much data each request touches, not on how many rows you think you have."
+why = """With provisioned capacity you buy units a second; with on-demand you pay per unit used. Either way the unit count is the price.
+
+Knowing the rounding rules lets you shape items and requests to use fewer of them."""
+idea = """A write costs ceil(size / 1 KB) units. A strongly consistent read costs ceil(size / 4 KB); an eventually consistent read costs half that.
+
+GetItem rounds each item up. A Query adds up all the bytes it reads and rounds once. An item can be at most 400 KB."""
+watch = [
+  "The units for one write and one read of the same item.",
+  "Ten GetItems against one Query of the same ten items.",
+  "The 400 KB item being refused.",
+]
+explore = "Set the size to 4 KB and then to 5 KB. One extra kilobyte doubles the cost of each GetItem."
+use = "When choosing what goes in an item, sizing provisioned capacity, or estimating an on-demand bill."
+avoid = "Do not store large blobs, like images, in items. Put them in object storage and keep the address in the item."
+costs = [
+  "Strongly consistent reads cost twice as much, and are not available on global secondary indexes.",
+  "Every attribute name is stored in every item, so long names add bytes to every read and write.",
+]
+mistakes = [
+  "Fetching items one by one with GetItem when a Query could read them together for less.",
+  "Using strongly consistent reads everywhere \"to be safe\" and paying double for reads that did not need it.",
+]
+
+[[lesson.tries]]
+say = "Make the item 5 KB."
+set = { kb = 5, read = "eventual" }
+see = "Each GetItem costs 1 unit, so ten cost 10 units, while one Query of the same ten notes costs 6.5."
+
+[[lesson.tries]]
+say = "Make it 40 KB and read it strongly consistent."
+set = { kb = 40, read = "strong" }
+see = "The write costs 40 units and the read 10 units."
+
+[[lesson.tries]]
+say = "Make the item exactly 4 KB, strongly consistent."
+set = { kb = 4, read = "strong" }
+see = "One read costs 1 unit, and ten GetItems cost the same 10 units as one Query: nothing to round up."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb get-item --table-name Notes \
+  --key '{"user":{"S":"cy"},"id":{"S":"n00"}}' \
+  --consistent-read --return-consumed-capacity TOTAL'''
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''r = notes.query(KeyConditionExpression=Key("user").eq("cy"),
+                ReturnConsumedCapacity="TOTAL")
+print(r["ConsumedCapacity"]["CapacityUnits"])'''
+
+[[lesson.quiz]]
+q = "An item is 6 KB. How many read units does an eventually consistent GetItem use?"
+opts = ["0.5", "1", "1.5", "2"]
+a = 1
+why = "6 KB rounds up to 8 KB, which is 2 strongly consistent units; eventually consistent is half: 1."
+
+[[lesson.quiz]]
+q = "How big can one item be?"
+opts = ["4 KB", "16 MB", "400 KB"]
+a = 2
+why = "DynamoDB's item size limit is 400 KB, attribute names included."
+
+[[lesson]]
+id = "ddb-query"
+title = "Query: one partition, a slice of the sort key"
+level = "Beginner"
+sim = "ddb-query"
+tags = ["dynamodb", "query", "key condition", "begins_with", "between"]
+what = "Query reads the items of one partition key value, optionally only a slice of their sort key, in sort order or reversed."
+analogy = "Opening one cabinet drawer and flipping from the first folder for February to the last one, without touching any other drawer."
+problem = "The order history page needs one customer's orders for a month, newest first, quickly, however many customers there are."
+why = """A Scan would read the whole table. A Query reads only one partition key's items, and because they are stored sorted, only the slice you ask for.
+
+Its cost depends on the answer, not on the size of the table."""
+idea = """The key condition names the partition key with =, and may add one condition on the sort key: =, <, <=, >, >=, BETWEEN or begins_with.
+
+ScanIndexForward = false reads backwards, and Limit stops early. Design sort keys so your slices are prefixes or ranges, like date#orderId."""
+watch = [
+  "Only one partition lighting up.",
+  "The slice of cy's orders that matches the sort key condition.",
+  "What happens when the condition names an attribute that is not a key.",
+]
+explore = "Ask for the newest 2: the order is reversed and Limit stops after two, leaving a LastEvaluatedKey for the next page."
+use = "Every read of related items: a customer's orders, a chat's messages, a device's readings in a time range."
+avoid = "Do not try to Query by an attribute that is not the key. Use a filter for a small narrowing, or an index for a real access pattern."
+costs = [
+  "A Query reads at most 1 MB per request; bigger answers come in pages.",
+  "Sort key conditions work on the stored order only, so the sort key format must be chosen up front.",
+]
+mistakes = [
+  "Storing dates in a format that does not sort as text, like 3/9/2025. Use 2025-03-09.",
+  "Forgetting that every request must give the exact partition key value; there is no \"customer begins with c\".",
+]
+
+[[lesson.tries]]
+say = "Ask for orders BETWEEN two dates."
+set = { q = "range" }
+see = "Partition 2 alone is read, and o110 and o113 come back: the orders from 15 February to 20 March."
+
+[[lesson.tries]]
+say = "Ask for the newest 2."
+set = { q = "latest" }
+see = "o116 then o113 come back, newest first, with a LastEvaluatedKey because Limit stopped the read."
+
+[[lesson.tries]]
+say = "Put total > 100 in the key condition."
+set = { q = "bad" }
+see = "Rejected with a ValidationException: total is not part of the key."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb query --table-name Orders \
+  --key-condition-expression "customer = :c AND begins_with(placed, :m)" \
+  --expression-attribute-values '{":c":{"S":"cy"},":m":{"S":"2025-02"}}' '''
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''from boto3.dynamodb.conditions import Key
+r = orders.query(
+    KeyConditionExpression=Key("customer").eq("cy") & Key("placed").between("2025-02-15", "2025-03-20"),
+    ScanIndexForward=False, Limit=10)'''
+
+[[lesson.quiz]]
+q = "Which of these can a key condition do?"
+opts = ["placed begins_with \"2025-02\" for one customer", "customer begins_with \"c\"", "total > 100 for one customer"]
+a = 0
+why = "The partition key needs =; the sort key can use begins_with; other attributes cannot appear."
+
+[[lesson.quiz]]
+q = "Why are cy's orders already in date order?"
+opts = ["Query sorts them after reading", "Items sharing a partition key are stored sorted by sort key", "DynamoDB sorts every table by date"]
+a = 1
+why = "The sort key decides the stored order within a partition key, so reading in order is free."
+
+[[lesson]]
+id = "ddb-filter"
+title = "Filters run after the read"
+level = "Intermediate"
+sim = "ddb-filter"
+tags = ["dynamodb", "filter expression", "limit", "pagination", "reserved words"]
+what = "A FilterExpression drops items after DynamoDB has read them. It shrinks the response, but you pay for everything that was read."
+analogy = "Paying a courier by the kilo for a whole box, and then throwing away the things you did not want once it arrives."
+problem = "You want cy's big orders. total is not in the key, so the Query cannot narrow on it, only filter."
+why = """A filter is handy for small trims. But it is easy to think it makes a read cheap, and it never does.
+
+And Limit counts items read, not items returned, which surprises people."""
+idea = """Read, then filter, then return. Count is what came back; ScannedCount is what was read and billed.
+
+Words like total and status are reserved in expressions, so name them with #t and ExpressionAttributeNames."""
+watch = [
+  "cy's items lighting up as they are read.",
+  "The ones that fail the filter falling away.",
+  "Read units staying the same with or without the filter.",
+]
+explore = "Set Limit 3 with total >= 100: three are read, one comes back, and you must ask again for the rest."
+use = "Trimming a small, already-narrow read, like one customer's orders by status."
+avoid = "Do not use a filter as your main way to find items in a big set. Make the condition part of a key or an index."
+costs = [
+  "Filtered-out items still cost read units and count toward the 1 MB page limit.",
+  "A page can come back with zero items and a LastEvaluatedKey, so your code must keep paging.",
+]
+mistakes = [
+  "Treating an empty page as \"no more results\". Check LastEvaluatedKey instead.",
+  "Writing status or total directly in an expression and getting a reserved word error.",
+]
+
+[[lesson.tries]]
+say = "Filter for paid orders."
+set = { f = "paid", limit = "none" }
+see = "2 of 5 read items come back, o108 and o116, for 0.5 units."
+
+[[lesson.tries]]
+say = "Use total >= 100 with Limit 3."
+set = { f = "big", limit = "3" }
+see = "Three items are read, only o108 comes back, and a LastEvaluatedKey says there is more to read."
+
+[[lesson.tries]]
+say = "Take the filter away."
+set = { f = "none", limit = "none" }
+see = "All 5 come back for the same 0.5 units."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb query --table-name Orders \
+  --key-condition-expression "customer = :c" \
+  --filter-expression "#t >= :min" \
+  --expression-attribute-names '{"#t":"total"}' \
+  --expression-attribute-values '{":c":{"S":"cy"},":min":{"N":"100"}}' '''
+
+[[lesson.real]]
+title = "boto3 (every page)"
+lang = "Python"
+code = '''from boto3.dynamodb.conditions import Key, Attr
+kw = dict(KeyConditionExpression=Key("customer").eq("cy"), FilterExpression=Attr("total").gte(100))
+while True:
+    r = orders.query(**kw)
+    handle(r["Items"])
+    if "LastEvaluatedKey" not in r: break
+    kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]'''
+
+[[lesson.quiz]]
+q = "A Query reads 5 items and the filter keeps 2. What do you pay for?"
+opts = ["5 items", "2 items", "Nothing for the dropped 3, a little for the 2"]
+a = 0
+why = "Capacity is charged for what is read, before the filter runs."
+
+[[lesson.quiz]]
+q = "With Limit 3 and a filter, how many items can come back?"
+opts = ["Always 3", "More than 3 if many match", "Up to 3, possibly 0"]
+a = 2
+why = "Limit stops the read after 3 items; the filter then drops some of those."
+
+[[lesson]]
+id = "ddb-scan"
+title = "Scan and pagination"
+level = "Intermediate"
+sim = "ddb-scan"
+tags = ["dynamodb", "scan", "pagination", "lastevaluatedkey", "cost"]
+what = "Scan reads every item in the table, 1 MB at a time, and can filter what it returns. Each page hands back a LastEvaluatedKey to continue from."
+analogy = "Reading every page of a phone book to find everyone on one street, a chapter per trip to the library."
+problem = "You need one customer's orders but only have a Scan: the whole table is read to find a few items."
+why = """Some jobs really do need every item: a nightly export, a one-off fix. Scan is for those.
+
+For anything a user waits for, Scan's cost grows with the table, not with the answer."""
+idea = """Each Scan request reads up to 1 MB, then returns a LastEvaluatedKey. Pass it as ExclusiveStartKey to get the next page.
+
+A Query on the key reads only the matching items, in one or a few pages, whatever the table size."""
+watch = [
+  "Pages of the table lighting up, one request at a time.",
+  "How few of the read items are actually c7's.",
+  "The total read units for Scan against Query.",
+]
+explore = "Double the number of orders. The Scan's pages and units double; the Query stays the same."
+use = "Exports, backfills, one-off maintenance, and tables small enough that the cost does not matter."
+avoid = "Do not Scan to answer a question a page view asks. Change the key or add an index."
+costs = [
+  "A Scan uses read units for the whole table, which can starve other requests of capacity.",
+  "Parallel scan (Segment and TotalSegments) finishes faster but uses capacity even faster.",
+]
+mistakes = [
+  "Reading only the first page and missing the rest.",
+  "Assuming Scan returns items in insert or key order. It returns them in storage order.",
+]
+
+[[lesson.tries]]
+say = "Find c7's orders with a Query instead."
+set = { op = "query", n = 120 }
+see = "One request reads only c7's 15 orders and returns all 15."
+
+[[lesson.tries]]
+say = "Scan a table of 240 orders."
+set = { op = "scan", n = 240 }
+see = "10 requests read all 240 orders to return c7's 23."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb scan --table-name Orders \
+  --filter-expression "customer = :c" \
+  --expression-attribute-values '{":c":{"S":"c7"}}'
+# the CLI follows LastEvaluatedKey for you unless you pass --max-items'''
+
+[[lesson.real]]
+title = "boto3 paginator"
+lang = "Python"
+code = '''client = boto3.client("dynamodb")
+for page in client.get_paginator("scan").paginate(TableName="Orders"):
+    for item in page["Items"]:
+        export(item)'''
+
+[[lesson.quiz]]
+q = "How much does one Scan request read at most?"
+opts = ["100 items", "1 MB", "The whole table"]
+a = 1
+why = "Each request stops at 1 MB (or Limit) and returns a LastEvaluatedKey to continue."
+
+[[lesson.quiz]]
+q = "The table doubles in size. What happens to a Scan for one customer's orders?"
+opts = ["It stays the same", "It gets faster", "It reads about twice as much"]
+a = 2
+why = "Scan reads everything, so its cost follows the table size."
+
+[[lesson]]
+id = "ddb-update"
+title = "Update expressions and atomic counters"
+level = "Intermediate"
+sim = "ddb-update"
+tags = ["dynamodb", "updateitem", "update expression", "atomic counter", "add"]
+what = "UpdateItem changes named attributes of one item on the server: SET, REMOVE, ADD and DELETE, without sending the whole item."
+analogy = "Telling the bank \"add 10 to my balance\" instead of reading the balance, adding 10 yourself, and telling them the new number."
+problem = "A post gets likes from many readers at once. If each server reads the count and writes back count + 1, likes get lost."
+why = """Read, change in your app, write back is a race: two servers read the same old value and one write overwrites the other.
+
+An update expression is applied to the stored value inside DynamoDB, one update after another, so nothing is lost."""
+idea = """SET likes = likes + :one, or ADD likes :one, increments on the server. list_append adds to a list; if_not_exists sets only when missing; REMOVE deletes an attribute.
+
+One UpdateItem can do all of these at once, and only touches the attributes it names."""
+watch = [
+  "Two servers holding the same old copy.",
+  "The second write overwriting the first, and the lost like.",
+  "ADD making both likes count.",
+]
+explore = "Try \"One update, many actions\" and see five changes made by one request, leaving the other attributes alone."
+use = "Counters, appending to lists, partial edits, and setting \"first seen\" values with if_not_exists."
+avoid = "Do not use ADD for amounts that must be exact under retries, like money. A retried ADD counts twice; use a condition or a transaction with a token."
+costs = [
+  "An update is billed on the larger of the item's size before and after, not just the changed bytes.",
+  "Every update to one item goes to the same partition, so one very hot counter can be throttled.",
+]
+mistakes = [
+  "Using PutItem with a whole item you read earlier, wiping out changes made in between.",
+  "Trying to change a key attribute with UpdateItem. Keys cannot be updated; delete and put instead.",
+]
+
+[[lesson.tries]]
+say = "Send ADD likes 1 from both servers."
+set = { mode = "add" }
+see = "The likes go 41, 42, 43: both likes count and none is lost."
+
+[[lesson.tries]]
+say = "Run one update with many actions."
+set = { mode = "many" }
+see = "likes becomes 42, tags gains herbs, published is set and draft is removed, all in one request; running if_not_exists again leaves published at 2025-03-30."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb update-item --table-name Posts --key '{"id":{"S":"p1"}}' \
+  --update-expression "ADD likes :one" \
+  --expression-attribute-values '{":one":{"N":"1"}}' --return-values UPDATED_NEW'''
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''posts.update_item(Key={"id": "p1"},
+    UpdateExpression="SET likes = likes + :one, tags = list_append(tags, :t) REMOVE draft",
+    ExpressionAttributeValues={":one": 1, ":t": ["herbs"]})'''
+
+[[lesson.quiz]]
+q = "Two servers read likes = 41 and each write back 42. What is the count?"
+opts = ["42", "43", "It fails"]
+a = 0
+why = "The second write overwrites the first with the same value: one like is lost."
+
+[[lesson.quiz]]
+q = "What does if_not_exists(published, :now) do on an item that already has published?"
+opts = ["Overwrites it with :now", "Keeps the existing value", "Fails the update"]
+a = 1
+why = "It returns the existing value when there is one, so the SET writes it back unchanged."
+
+[[lesson]]
+id = "ddb-gsi"
+title = "Global secondary indexes"
+level = "Intermediate"
+sim = "ddb-gsi"
+tags = ["dynamodb", "gsi", "secondary index", "projection", "eventual consistency"]
+what = "A global secondary index is a second copy of your items, kept by DynamoDB, with a different key. You Query it like a table."
+analogy = "A library that shelves books by author, and keeps a second catalogue by subject that the librarians update for you."
+problem = "The packing team needs every pending order, but the table is keyed by customer. Without help that is a Scan of everything."
+why = """One key answers one family of questions. Real apps have several.
+
+An index lets you add another key without changing the table, and DynamoDB keeps it in sync on every write."""
+idea = """Define the index's key (here status, sorted by placed) and its projection: which attributes are copied. Query with IndexName.
+
+Index reads are eventually consistent: a change shows up in the index a moment after the table write."""
+watch = [
+  "The index's copies, grouped by status.",
+  "The Query reading only the pending group.",
+  "Ben's order moving between groups after an update to the table.",
+]
+explore = "Switch the index to keys only and see the extra GetItems needed to fetch each order's total."
+use = "Each extra access pattern your app needs that the table's key cannot answer."
+avoid = "Do not add an index for a question asked once a month. A Scan then is cheaper than paying for the index on every write."
+costs = [
+  "Every table write that touches indexed attributes also writes to the index, costing write units.",
+  "The index stores its own copy of projected attributes, so storage grows.",
+]
+mistakes = [
+  "Reading from an index right after a write and expecting to see it. Index reads are eventually consistent.",
+  "Projecting keys only, then doing a GetItem for every result. Project what the query needs.",
+]
+
+[[lesson.tries]]
+say = "Remove the index."
+set = { ix = "none", proj = "all" }
+see = "A Scan reads all 12 orders to return 2 pending ones."
+
+[[lesson.tries]]
+say = "Keep the index but project keys only."
+set = { ix = "gsi", proj = "keys" }
+see = "The Query returns 2 orders without totals, and fetching the totals takes 2 more GetItems."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb update-table --table-name Orders \
+  --attribute-definitions AttributeName=status,AttributeType=S AttributeName=placed,AttributeType=S \
+  --global-secondary-index-updates '[{"Create":{"IndexName":"byStatus",
+    "KeySchema":[{"AttributeName":"status","KeyType":"HASH"},{"AttributeName":"placed","KeyType":"RANGE"}],
+    "Projection":{"ProjectionType":"ALL"}}}]'
+aws dynamodb query --table-name Orders --index-name byStatus \
+  --key-condition-expression "#s = :p" --expression-attribute-names '{"#s":"status"}' \
+  --expression-attribute-values '{":p":{"S":"pending"}}' '''
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''r = orders.query(IndexName="byStatus",
+                 KeyConditionExpression=Key("status").eq("pending"))'''
+
+[[lesson.quiz]]
+q = "Can you read a global secondary index with ConsistentRead=True?"
+opts = ["No, GSI reads are always eventually consistent", "Yes", "Only for keys-only indexes"]
+a = 0
+why = "GSIs are updated asynchronously, so DynamoDB does not offer strongly consistent reads on them."
+
+[[lesson.quiz]]
+q = "Who writes to the index when an order's status changes?"
+opts = ["Your app, with a second write", "Nobody until you rebuild the index", "DynamoDB, automatically"]
+a = 2
+why = "DynamoDB maintains the index for you on every table write."
+
+[[lesson]]
+id = "ddb-single"
+title = "Single-table design"
+level = "Advanced"
+sim = "ddb-single"
+tags = ["dynamodb", "single-table design", "item collection", "pk sk", "modelling"]
+what = "Single-table design stores different kinds of items in one table, with generic keys like PK and SK, so related items can be read in one Query."
+analogy = "A folder per customer holding their profile sheet and every receipt, instead of one cabinet for profiles and another for receipts."
+problem = "The customer page needs the profile and the orders. With two tables that is two round trips and code to stitch them together."
+why = """DynamoDB has no joins. Data you read together should be stored together.
+
+Giving related items the same partition key puts them in one item collection, sorted, readable in one request."""
+idea = """Name keys by role: PK = CUST#cy for everything about cy; SK = PROFILE or ORDER#date#id.
+
+Query PK = CUST#cy for everything, or add begins_with(SK, "ORDER#") for just the orders."""
+watch = [
+  "Profile and orders sitting together under one partition key.",
+  "One Query bringing back both kinds of item.",
+  "The two-table version needing two requests.",
+]
+explore = "Compare \"Orders only\" in both designs. When a page needs one kind of item, separate tables cost nothing extra."
+use = "When your app has a few well-known pages or API calls that read related items together, at scale."
+avoid = "Do not force it when access patterns are unknown or change often, or when analysts must read the data by eye. Separate tables are simpler."
+costs = [
+  "The table is harder to read and to query in ad hoc ways.",
+  "New access patterns can need new indexes or reshaped keys, and a data migration.",
+]
+mistakes = [
+  "Putting everything under one partition key, like PK = SHOP. That partition becomes the bottleneck.",
+  "Copying relational tables one to one into DynamoDB and then needing many requests per page.",
+]
+
+[[lesson.tries]]
+say = "Use two tables."
+set = { design = "multi", q = "all" }
+see = "The page needs 2 requests: a GetItem on Customers and a Query on Orders."
+
+[[lesson.tries]]
+say = "Ask the single table for orders only."
+set = { design = "single", q = "orders" }
+see = "One Query with begins_with(SK, \"ORDER#\") returns just cy's 5 orders."
+
+[[lesson.real]]
+title = "Items in one table"
+lang = "JSON"
+code = '''{"PK": "CUST#cy", "SK": "PROFILE", "name": "Cy Okafor", "city": "Lagos"}
+{"PK": "CUST#cy", "SK": "ORDER#2025-02-11#o108", "total": 310}
+{"PK": "CUST#cy", "SK": "ORDER#2025-03-30#o116", "total": 9}'''
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''everything = shop.query(KeyConditionExpression=Key("PK").eq("CUST#cy"))["Items"]
+orders_only = shop.query(KeyConditionExpression=Key("PK").eq("CUST#cy") & Key("SK").begins_with("ORDER#"))["Items"]'''
+
+[[lesson.quiz]]
+q = "Why can one Query return a profile and orders?"
+opts = ["DynamoDB joins them", "They share a partition key, so they are one item collection", "Query reads two tables at once"]
+a = 1
+why = "Items with the same partition key are stored together and read together."
+
+[[lesson.quiz]]
+q = "When is single-table design a poor fit?"
+opts = ["Access patterns are known and fixed", "The app reads related items together", "Access patterns are unknown and change often"]
+a = 2
+why = "The keys are designed around known questions; unknown ones are hard to serve without reshaping."
+
+[[lesson]]
+id = "ddb-transact"
+title = "Transactions"
+level = "Advanced"
+sim = "ddb-transact"
+tags = ["dynamodb", "transactions", "transactwriteitems", "atomic", "consistency"]
+what = "TransactWriteItems groups up to 100 writes, across items and tables, so that all happen or none do."
+analogy = "A bank transfer: money leaves one account and arrives in the other, or neither. Never just one half."
+problem = "Placing an order must take the stock and create the order together. Two separate writes can leave an order with no stock behind it."
+why = """Separate writes can fail between each other: a condition fails, the app crashes, the network drops.
+
+A transaction checks every condition first and applies every write together, or cancels the whole thing."""
+idea = """List the actions: Put, Update, Delete, or ConditionCheck, each with its own condition.
+
+If any condition fails, you get TransactionCanceledException with a reason for each action, and nothing was written."""
+watch = [
+  "The order created by the first separate write, left behind when the second fails.",
+  "The transaction cancelled as a whole.",
+  "The doubled write units when it succeeds.",
+]
+explore = "Order 3 mints with a transaction, then 7. See the stock and order appear together, or neither."
+use = "Money, stock, uniqueness across several items, and any group of writes where half done is wrong."
+avoid = "Do not wrap every write in a transaction. Single-item writes are already atomic, and transactions cost twice as much."
+costs = [
+  "Transactional writes cost two write units per unit of a normal write.",
+  "A transaction is cancelled if another request is changing one of its items at the same moment, so busy items need retries.",
+]
+mistakes = [
+  "Expecting a transaction to read and then decide in the middle. All conditions are fixed up front.",
+  "Putting two actions on the same item in one transaction, which is not allowed.",
+]
+
+[[lesson.tries]]
+say = "Order 3 mints in one transaction."
+set = { qty = 3, mode = "tx" }
+see = "Stock drops to 2 and order o117 is created together, for 4 write units, twice a normal write."
+
+[[lesson.tries]]
+say = "Order 7 mints with two separate writes."
+set = { qty = 7, mode = "separate" }
+see = "The order is created, then the stock update fails: an order for 7 mints exists with the stock still 5."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb transact-write-items --transact-items '[
+  {"Update": {"TableName": "Shop", "Key": {"PK":{"S":"PRODUCT#mint"},"SK":{"S":"STOCK"}},
+    "UpdateExpression": "SET stock = stock - :q", "ConditionExpression": "stock >= :q",
+    "ExpressionAttributeValues": {":q":{"N":"3"}}}},
+  {"Put": {"TableName": "Shop", "Item": {"PK":{"S":"CUST#cy"},"SK":{"S":"ORDER#o117"},"qty":{"N":"3"}},
+    "ConditionExpression": "attribute_not_exists(PK)"}}]' '''
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''client.transact_write_items(TransactItems=[
+    {"Update": {...}},   # stock - :q if stock >= :q
+    {"Put": {...}},      # the order, if it does not exist yet
+])  # raises TransactionCanceledException if any condition fails'''
+
+[[lesson.quiz]]
+q = "The second action's condition fails. What happens to the first action?"
+opts = ["It is never written", "It stays written", "It is written, then undone later"]
+a = 0
+why = "All conditions are checked before anything is written, so nothing from a cancelled transaction is applied."
+
+[[lesson.quiz]]
+q = "How do transactional writes compare in cost with normal writes?"
+opts = ["The same", "Twice as much", "Ten times as much"]
+a = 1
+why = "DynamoDB charges two write units for each unit a transactional write would use as a normal write."
+
+[[lesson]]
+id = "ddb-ttl"
+title = "Time to live"
+level = "Intermediate"
+sim = "ddb-ttl"
+tags = ["dynamodb", "ttl", "expiry", "sessions", "streams"]
+what = "Time to live deletes items for you some time after the moment stored in one of their attributes, at no write cost."
+analogy = "Milk with a best-before date. After the date it is still in the fridge until someone clears it out, so you check the date before you drink."
+problem = "Login sessions, carts and temporary codes pile up forever unless something deletes them."
+why = """Writing your own cleanup job costs capacity and code.
+
+TTL does it in the background for free, but not at the exact second, so reads must still check the time."""
+idea = """Pick a Number attribute holding a Unix time in seconds, like expiresAt, and switch TTL on for it.
+
+After that time the item is expired; DynamoDB deletes it later, usually within days, and writes a REMOVE to the stream marked as made by the service."""
+watch = [
+  "Sessions turning dim as the clock passes their expiry.",
+  "An expired session still being returned by a plain read.",
+  "The sweep deleting them, with no write units used.",
+]
+explore = "Move the clock to 60 minutes and read without the filter: every session is expired, and every one comes back."
+use = "Sessions, caches, one-time codes, temporary carts, and old event data you are allowed to forget."
+avoid = "Do not rely on TTL for exact timing, like ending an auction on the second. Check the time in your reads and writes."
+costs = [
+  "Expired items stay readable and keep using storage until the sweep reaches them.",
+  "The TTL attribute must be a Number in seconds; milliseconds or text dates are ignored.",
+]
+mistakes = [
+  "Storing expiresAt in milliseconds, so items look 1,000 times further in the future and never expire.",
+  "Assuming expired means gone and skipping the time check in reads.",
+]
+
+[[lesson.tries]]
+say = "Filter out expired sessions."
+set = { filter = "on", now = 30 }
+see = "Only s3 and s4 come back, the two sessions still live at 12:30."
+
+[[lesson.tries]]
+say = "Move the clock to 60 and read without a filter."
+set = { now = 60, filter = "off" }
+see = "All 5 sessions have expired, all 5 come back, and then the sweep deletes all 5."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb update-time-to-live --table-name Sessions \
+  --time-to-live-specification "Enabled=true, AttributeName=expiresAt"'''
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''import time
+sessions.put_item(Item={"sid": sid, "user": user, "expiresAt": int(time.time()) + 3600})
+live = sessions.get_item(Key={"sid": sid}).get("Item")
+if live and live["expiresAt"] <= time.time():
+    live = None   # expired but not yet deleted'''
+
+[[lesson.quiz]]
+q = "An item's expiresAt passed a minute ago. Can a read still return it?"
+opts = ["Yes, until the background sweep deletes it", "No, it is deleted at once", "Only with a strongly consistent read"]
+a = 0
+why = "TTL deletes in the background, usually within days, so expired items can still be read."
+
+[[lesson.quiz]]
+q = "What do TTL deletes cost?"
+opts = ["One write unit each", "Twice a normal delete", "Nothing in write units"]
+a = 2
+why = "Deletes made by TTL do not use write capacity."
+
+[[lesson]]
+id = "ddb-streams"
+title = "DynamoDB Streams"
+level = "Advanced"
+sim = "ddb-streams"
+tags = ["dynamodb", "streams", "change data capture", "events", "lambda"]
+what = "A stream is an ordered log of every change to a table's items: INSERT, MODIFY and REMOVE, kept for 24 hours for your code to read."
+analogy = "A shop's till roll. Every sale and refund is printed in order, and the accountant reads the roll instead of recounting the stock."
+problem = "When an order changes you also want to update a revenue total, send an email and refresh a search index, without slowing the write."
+why = """Doing all of that inside the write request makes it slow and fragile.
+
+A stream lets other code react to changes afterwards, in order, and retry if it fails."""
+idea = """Choose a view type: KEYS_ONLY, NEW_IMAGE, OLD_IMAGE or NEW_AND_OLD_IMAGES. It decides what each record carries.
+
+Records for the same item arrive in the order the writes happened. A consumer, often a Lambda function, processes them in batches."""
+watch = [
+  "Each write adding a record to the stream.",
+  "The consumer's revenue changing with each record.",
+  "The MODIFY and REMOVE records the consumer cannot use without the old image.",
+]
+explore = "Switch the view type to NEW_AND_OLD_IMAGES and watch the consumer's revenue match the table at every step."
+use = "Keeping aggregates, search indexes and caches in sync, sending notifications, and copying changes to other systems."
+avoid = "Do not use a stream for something the writer must know succeeded before replying to the user. Stream processing happens afterwards."
+costs = [
+  "Records are kept for 24 hours; a consumer that falls further behind loses changes.",
+  "Consumers can see the same record more than once after a failure, so their work must be safe to repeat.",
+]
+mistakes = [
+  "Choosing NEW_IMAGE and then needing the old value to compute a difference.",
+  "Assuming records for different items arrive in write order. Ordering is guaranteed per item only.",
+]
+
+[[lesson.tries]]
+say = "Switch to NEW_AND_OLD_IMAGES."
+set = { view = "both" }
+see = "The consumer subtracts 20 on the discount and 40 on the cancellation, ending at 70, the same as the table."
+
+[[lesson.tries]]
+say = "Stay on NEW_IMAGE and watch the last steps."
+set = { view = "new" }
+see = "The consumer ends at 130 while the true revenue is 70, because it never saw the old totals."
+
+[[lesson.real]]
+title = "AWS CLI"
+lang = "AWS CLI"
+code = '''aws dynamodb update-table --table-name Orders \
+  --stream-specification StreamEnabled=true,StreamViewType=NEW_AND_OLD_IMAGES'''
+
+[[lesson.real]]
+title = "A Lambda consumer"
+lang = "Python"
+code = '''def handler(event, context):
+    for rec in event["Records"]:
+        new = rec["dynamodb"].get("NewImage")
+        old = rec["dynamodb"].get("OldImage")
+        delta = (int(new["total"]["N"]) if new else 0) - (int(old["total"]["N"]) if old else 0)
+        add_to_revenue(delta)'''
+
+[[lesson.quiz]]
+q = "What does a REMOVE record carry with view type NEW_IMAGE?"
+opts = ["The deleted item", "Only the key", "Nothing at all"]
+a = 1
+why = "There is no new image after a delete, and NEW_IMAGE does not include the old one, so only the keys remain."
+
+[[lesson.quiz]]
+q = "How long are stream records kept?"
+opts = ["1 hour", "Forever", "24 hours"]
+a = 2
+why = "DynamoDB Streams keeps records for 24 hours."
+
+[[lesson]]
+id = "ddb-hot"
+title = "Hot partitions and write sharding"
+level = "Advanced"
+sim = "ddb-hot"
+tags = ["dynamodb", "hot partition", "throttling", "write sharding", "partition key"]
+what = "All writes to one partition key value go to one partition, and a partition has a limit. A key that gets too much traffic is throttled, however big the table."
+analogy = "One checkout open at a supermarket with a hundred trolleys waiting, while nine other tills stand empty."
+problem = "A live poll writes every vote with the day as its key. At peak, most votes are refused with throttling errors."
+why = """DynamoDB scales by spreading keys over partitions. A single busy key cannot be spread.
+
+AWS documents a partition's limit as 1,000 write units and 3,000 read units a second."""
+idea = """Spread one logical key over several: add a suffix, day#0 to day#9, chosen at random or from the item's id.
+
+Writes spread over the suffixes. Reads now need one Query per suffix, merged in your code."""
+watch = [
+  "Every vote landing on one partition.",
+  "The load bars, and the limit line.",
+  "The same rate spread over 10 suffixes.",
+]
+explore = "With 10 suffixes, raise the rate to 4,000. The hash puts 3 suffixes on one partition, and it hits the limit first."
+use = "Any key that a lot of traffic shares: today's date, a popular product, a global counter."
+avoid = "Do not shard keys that are not hot. It multiplies the reads for no gain."
+costs = [
+  "Reading the whole logical key means one request per suffix.",
+  "Too few suffixes still leaves a hot partition; too many makes reads slow.",
+]
+mistakes = [
+  "Using a timestamp or date as the partition key for high-volume writes.",
+  "Expecting on-demand mode to fix a hot key. On-demand raises the table's capacity, not one key's limit.",
+]
+
+[[lesson.tries]]
+say = "Spread the key over 10 suffixes."
+set = { key = "shard", rate = 2400 }
+see = "The busiest partition takes 720 writes a second, under the limit, and nothing is throttled; reading the day takes 10 Queries."
+
+[[lesson.tries]]
+say = "Push 10 suffixes to 4,000 votes a second."
+set = { key = "shard", rate = 4000 }
+see = "Two partitions reach 1,200 a second and 400 writes a second are throttled."
+
+[[lesson.tries]]
+say = "Lower one key to 800 votes a second."
+set = { key = "day", rate = 800 }
+see = "One partition takes all 800 a second, under the limit, so nothing is throttled."
+
+[[lesson.real]]
+title = "boto3"
+lang = "Python"
+code = '''import random
+votes.put_item(Item={"pk": f"2025-03-30#{random.randrange(10)}", "sk": vote_id, "choice": choice})
+total = sum(len(votes.query(KeyConditionExpression=Key("pk").eq(f"2025-03-30#{i}"))["Items"]) for i in range(10))'''
+
+[[lesson.quiz]]
+q = "Why does one busy partition key get throttled even in a huge table?"
+opts = ["All its writes go to one partition, which has a limit", "The table is too small", "On-demand tables cannot scale"]
+a = 0
+why = "A partition key value always maps to one partition, and AWS documents a per-partition limit."
+
+[[lesson.quiz]]
+q = "What is the cost of adding suffixes #0 to #9 to a key?"
+opts = ["Writes get slower", "Reading the whole key needs 10 Queries", "Items get bigger than 400 KB"]
+a = 1
+why = "The data for one logical key now lives under 10 keys, so reading it all means asking each."

@@ -249,3 +249,33 @@
 .mg-dot{padding:1px 6px;border-radius:999px;background:var(--raised);font:10.5px/1.6 var(--f-mono);color:var(--ink-2)}
 .mg-dot.new{background:var(--ref);color:var(--on-ref)}
 @media (prefers-reduced-motion:reduce){.mg-chip,.mg-cell,.mg-ixl li,.mg-shard,.mg-gauge em{transition:none}}
+
+/* ---------- DynamoDB track (41-nosql-3-dynamo.js) ---------- */
+.mg-col.cur{border-color:var(--ref);box-shadow:0 0 0 3px var(--ref-soft)}
+.mg-col.dim{opacity:.45}
+.mg-col.dd-ix{border-style:dashed}
+.mg-col.dd-out{border-color:var(--good)}
+.mg-chip.look{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--canvas))}
+.dd-units .dd-us{display:flex;flex-wrap:wrap;gap:4px;min-height:18px}
+.dd-u{width:14px;height:14px;border-radius:4px;background:var(--ref);transition:transform .3s var(--ease)}
+.dd-u.w{background:var(--warn)}.dd-u.r{background:var(--good)}
+.dd-u.half{clip-path:inset(0 50% 0 0)}
+.dd-c.done{background:color-mix(in srgb,var(--warn) 10%,var(--raised))}
+.dd-scan{grid-template-columns:minmax(0,1fr)}
+.dd-hot{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dd-bar{position:relative;display:block;height:8px;margin-bottom:4px;border-radius:4px;background:var(--raised);overflow:hidden}
+.dd-bar em{display:block;height:100%;background:var(--good);transition:width .5s var(--ease)}
+.dd-bar em.bad{background:var(--bad)}
+.dd-bar b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink-2)}
+@media (prefers-reduced-motion:reduce){.dd-u,.dd-bar em{transition:none}}
+.mg-chip.mg-t{flex-wrap:nowrap;gap:6px;padding:4px 6px;font-size:10.5px;white-space:nowrap}
+.mg-t .dd-v{color:var(--ink-2)}.mg-t .dd-v.k{color:var(--ink);font-weight:600}
+.dd-legend{margin:10px 16px 0;font:11.5px var(--f-mono);color:var(--muted);text-align:center}
+.dd-flow{gap:12px 8px;padding-left:8px;padding-right:8px;flex-wrap:wrap;min-width:0}
+.dd-flow>.mg-col{flex:0 1 auto;min-width:max-content;max-width:none}
+.dd-flow.dd-p3>.mg-col:not(.dd-out){flex:1 1 30%}
+.dd-flow.dd-p2>.mg-col:not(.dd-out){flex:1 1 calc(50% - 10px)}
+.dd-flow .mg-gate{margin-top:0}
+.dd-flow .mg-col-b{padding:8px}
+.dd-flow.dd-row{flex-wrap:nowrap}
+.dd-flow.dd-row>.mg-col{min-width:0;flex:0 1 auto}.dd-flow.dd-row .mg-gate{flex:0 1 auto;min-width:0}
