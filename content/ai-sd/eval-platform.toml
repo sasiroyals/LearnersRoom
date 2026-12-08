@@ -1,0 +1,363 @@
+id = "eval-platform"
+title = "AI evaluation and release platform"
+level = "Hard"
+focus = "Versioned test sets, batch runs on GPUs, graders you can trust, per-category gates, canaries"
+analogy = "An exam board for a whole school. Every new textbook or teaching method sits the same papers, marked by examiners whose marking is itself spot-checked, and results are read subject by subject. Only then does one class try it for a term."
+summary = "Forty product teams change prompts, models and retrieval every day. Build the shared platform that runs each candidate on versioned test sets, grades the answers, blocks releases that are worse in any category, and runs canaries, without each team building its own."
+edge = [["dev", "api"], ["api", "sets"], ["api", "runner"], ["runner", "sets"], ["runner", "cand"], ["runner", "judge"], ["runner", "results"], ["api", "results"], ["results", "gate"], ["gate", "api"], ["gate", "gw"], ["users", "gw"]]
+
+[[node]]
+id = "dev"
+label = "Product teams"
+kind = "client"
+tools = "CI pipelines and a web dashboard"
+x = 80
+y = 120
+note = "About 400 candidate changes a day across 40 teams."
+
+[[node]]
+id = "api"
+label = "Eval service"
+kind = "service"
+tools = "API and scheduler for evaluation runs"
+x = 290
+y = 120
+note = "Queues runs, picks test sets by version, reports results."
+
+[[node]]
+id = "sets"
+label = "Test sets"
+kind = "store"
+tools = "Object storage, versioned, with access control"
+x = 290
+y = 320
+note = "Labelled conversations per product and category; never used for tuning."
+
+[[node]]
+id = "runner"
+label = "Runners"
+kind = "worker"
+tools = "Batch workers that send test conversations to models"
+x = 520
+y = 220
+note = "Run in quiet hours unless a team asks now."
+
+[[node]]
+id = "cand"
+label = "Candidate models"
+kind = "gpu"
+tools = "8B models on H100s, loaded with each candidate's version"
+x = 760
+y = 80
+note = "About 25 answers a second per H100."
+
+[[node]]
+id = "judge"
+label = "Graders"
+kind = "gpu"
+tools = "Exact checks, plus an 8B grader model with a rubric per category"
+x = 760
+y = 240
+note = "About 21 grades a second per H100."
+
+[[node]]
+id = "results"
+label = "Results"
+kind = "db"
+tools = "PostgreSQL: one row per run, category and metric"
+x = 520
+y = 420
+note = "Pass counts, margins, grader version."
+
+[[node]]
+id = "gate"
+label = "Release gate"
+kind = "service"
+tools = "CI check: ship, block or more examples"
+x = 760
+y = 420
+note = "Per category, with margins."
+
+[[node]]
+id = "gw"
+label = "Traffic split"
+kind = "gateway"
+tools = "Gateway rules per product"
+x = 900
+y = 320
+note = "Canary share and instant rollback."
+
+[[node]]
+id = "users"
+label = "Customers"
+kind = "client"
+tools = "Every AI feature"
+x = 900
+y = 470
+note = "See a candidate only after the gate."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "run"
+title = "One evaluation run"
+intro = "The support team changes its prompt and opens a pull request. CI asks the platform to evaluate it. Throughputs come from this module's GPU model."
+outro = "5,000 test conversations answered and graded in about 2 minutes on 4 candidate and 4 grader H100s. Results are stored per category with the test set and grader versions, so any number can be traced back."
+step = [
+  {from = "dev", to = "api", msg = "evaluate prompt v31", talk = "Evaluate support prompt v31 against v30.", say = "The request names the product, the candidate and the baseline."},
+  {from = "api", to = "sets", msg = "support test set v12", talk = "Which test set?", say = "**5,000** labelled conversations in five categories, versioned. Pinning the version means v30 and v31 are compared on the same questions."},
+  {from = "api", to = "runner", msg = "run job", talk = "Run it.", say = "A team waiting on a pull request gets a run now; nightly sweeps use spare GPUs."},
+  {from = "runner", to = "cand", msg = "5,000 test conversations", talk = "Answer these as v31.", say = "Each H100 answers about **25** a second (1,000 + 250 tokens): 4 GPUs take about 51 s.", ms = 51000, took = "answers"},
+  {from = "runner", to = "judge", msg = "grade 5,000 answers", talk = "Pass or fail, by the rubric?", say = "About **21** grades a second per H100 (1,400 tokens in, 50 out): 4 GPUs take about 59 s.", ms = 59000, took = "grading", ask = {q = "Why grade with exact checks wherever possible?", options = ["They are cheaper only", "They are never wrong about what they check, and a grader model can be", "Models cannot grade"], answer = 1, why = "Check the order number, the refund amount, the cited document exactly; use a grader model only for what needs judgement."}},
+  {from = "runner", to = "results", msg = "per-category results", talk = "Orders 940/1000, Refunds 800/1000...", say = "Stored with the test set version and the grader version."},
+]
+
+[[sim]]
+id = "gate"
+title = "The gate reads every category"
+intro = "v31 is better on average. The lab's numbers: refunds fall from 88% to 80%; the others rise."
+outro = "With 1,000 conversations per category the refunds margin is about ±3.2 points, so an 8-point drop is plainly real. The gate blocks, and the pull request shows which category failed and links its worst examples."
+step = [
+  {from = "results", to = "gate", msg = "refunds 88% → 80% ± 3.2", talk = "Refunds worse, beyond the margin.", say = "Margin = 1.96 × √(0.88 × 0.12 / 1,000 + 0.80 × 0.20 / 1,000) ≈ **3.2 points**.", ask = {q = "Why does the gate need 1,000 per category for refunds, not 50?", options = ["Bigger is always better", "At 50 per category the margin is ±14 points: an 8-point drop could be chance", "The grader needs it"], answer = 1, why = "From the evaluation lesson: ±14 at 50, ±7.1 at 200, ±3.2 at 1,000."}},
+  {from = "gate", to = "api", msg = "blocked", talk = "Blocked: refunds −8 points.", say = "The result goes back to the pull request with the 20 worst refund conversations."},
+  {from = "api", to = "dev", msg = "failing category + examples", talk = "Refunds regressed. See examples.", say = "The team fixes the prompt and runs again. Nothing reached a customer."},
+]
+
+[[sim]]
+id = "grader"
+title = "Who grades the grader?"
+intro = "The gate is only as good as the grader. A new grader prompt is proposed."
+outro = "Graders are versioned like anything else and checked against human labels before use. A run records its grader version, so a change in scores can be told apart from a change in grading."
+step = [
+  {from = "api", to = "sets", msg = "human-labelled grading set", talk = "The answers people have already marked.", say = "A few hundred answers per category that people graded by hand."},
+  {from = "runner", to = "judge", msg = "grade the graded", talk = "Grade these with grader v4.", say = "Same answers, the new grader."},
+  {from = "runner", to = "results", msg = "agreement with people", talk = "Grader v4 vs human marks.", say = "Agreement is stored per category. If v4 agrees less with people on refunds than v3, it is not used for refund gates.", ask = {q = "Scores jump 5 points overnight and nobody changed the model. What first?", options = ["Celebrate", "Check whether the grader or the test set version changed", "Ship everything"], answer = 1, why = "Every result records both versions for exactly this question."}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "The nightly sweep: every candidate of the day on its test sets. Traffic is model calls a second, half answers and half grades. Capacities come from this module's GPU model. 2 million answers and 2 million grades in 8 hours is about 140 calls a second."
+rps = 60
+flow = [
+  {name = "Candidate answers", share = 0.5, path = ["dev", "api", "runner", "cand"]},
+  {name = "Grades", share = 0.5, path = ["dev", "api", "runner", "judge"]},
+]
+node = [
+  {id = "api", n = 1},
+  {id = "runner", n = 2},
+  {id = "cand", n = 2, max = 60, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
+  {id = "judge", n = 2, max = 60, serve = {gpu = "h100", model = "8b", prompt = 1400, output = 50}},
+]
+goal = [
+  {text = "Push traffic until the **graders** go past 100%.", overload = "judge", hold = 2},
+  {text = "Finish the nightly sweep at **140** calls a second with under **1%** errors.", rps = 140, err = 1, win = "About 4 candidate and 5 grader H100s for 8 hours: about 72 GPU-hours, about $500 a night."},
+  {text = "At **100** a second, **kill a server** and keep errors under **1%**.", rps = 100, killed = true, err = 1},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "The platform's job is to make \"is this change better?\" a cheap, trusted, automatic question for every team, so nobody ships on a hunch."
+questions = [
+  {q = "How many changes?", a = "About 400 candidates a day across 40 teams: prompts, models, retrieval settings."},
+  {q = "How big are the test sets?", a = "About 5,000 labelled conversations per product, in categories that matter to that product."},
+  {q = "How fast?", a = "A pull-request run within about 10 minutes; nightly sweeps of everything by morning."},
+  {q = "Who writes the test sets?", a = "Each team, from real conversations with personal details removed, reviewed by people."},
+  {q = "What does a release need?", a = "No category worse beyond its margin, then a canary with live signals."},
+]
+functional = [
+  "Run any candidate on a pinned test set version.",
+  "Grade with exact checks and versioned grader models.",
+  "Gate releases per category with margins.",
+  "Run canaries and roll back.",
+]
+nfr = [
+  {need = "Trust", target = "Every number traceable to test set, candidate and grader versions", drives = "Versioned test sets and graders; results store keeps all three."},
+  {need = "Speed", target = "Pull-request runs in about 10 minutes", drives = "A reserved pool for interactive runs; nightly sweeps on spare GPUs."},
+  {need = "Cost", target = "Hundreds of dollars a night, not thousands", drives = "8B graders, exact checks first, batch runs at full load."},
+  {need = "Isolation", target = "Test sets never leak into tuning", drives = "Access control on test sets; teams see scores and examples, not the whole set."},
+]
+out = [
+  "Training models.",
+  "Writing each team's test sets.",
+]
+capacity = [
+  {q = "Answers a day?", calc = "400 candidates × 5,000 conversations.", result = "About 2 million answers and 2 million grades."},
+  {q = "GPU time?", calc = "2 M ÷ 24.6 a second + 2 M ÷ 21.2 a second (this module's GPU model).", result = "About 23 + 26 = 49 H100-hours at full load."},
+  {q = "Overnight?", calc = "4 million calls in 8 hours.", result = "About 140 calls a second: about 4 candidate and 5 grader H100s."},
+  {q = "Cost?", calc = "About 72 GPU-hours at 80% busy × $6.88.", result = "About $500 a night, about $1.20 per candidate."},
+]
+numbers = [
+  "About 400 candidates and 4 million model calls a day.",
+  "A 5,000-conversation run: about a minute of answers and a minute of grading on 4 + 4 H100s.",
+  "Refunds margin: ±14 points at 50 per category, ±3.2 at 1,000.",
+  "About $500 a night of GPU time.",
+]
+
+[[walk.entities]]
+name = "Run"
+why = "One candidate against one test set."
+field = [
+  {name = "run_id", type = "text", note = ""},
+  {name = "candidate", type = "text", note = "Model, prompt and retrieval versions."},
+  {name = "baseline", type = "text", note = "What it is compared with."},
+  {name = "test_set_version", type = "text", note = "Pinned."},
+  {name = "grader_version", type = "text", note = "Pinned."},
+  {name = "state", type = "queued, running, done", note = ""},
+]
+
+[[walk.entities]]
+name = "Category result"
+why = "What the gate reads."
+field = [
+  {name = "run_id", type = "text", note = ""},
+  {name = "category", type = "text", note = ""},
+  {name = "passed", type = "integer", note = ""},
+  {name = "total", type = "integer", note = ""},
+  {name = "margin", type = "number", note = "Against the baseline."},
+]
+
+[walk.store]
+pick = "Versioned object storage for test sets; PostgreSQL for runs and category results"
+why = "Test sets are files that must never change once used; results are small rows that dashboards and gates query by product, category and version."
+code = """{ "run_id": "r-9921", "category": "refunds", "passed": 800, "total": 1000,
+  "baseline_passed": 880, "margin": 0.032, "verdict": "worse",
+  "test_set_version": "support-v12", "grader_version": "grader-v3" }"""
+
+[[walk.api]]
+method = "POST"
+path = "/v1/runs"
+auth = "Team service account from CI."
+returns = "202 Accepted"
+response = "{ \"run_id\": \"r-9921\", \"state\": \"queued\" }"
+note = "Body: product, candidate, baseline, priority (now or nightly)."
+
+[[walk.api]]
+method = "GET"
+path = "/v1/runs/{id}/gate"
+auth = "Team service account."
+returns = "200 OK"
+response = "{ \"decision\": \"block\", \"failing\": [\"refunds\"], \"examples\": \"/v1/runs/r-9921/worst?category=refunds\" }"
+errors = [{code = "409", when = "The run has not finished."}]
+
+[[walk.hld]]
+title = "Runs"
+text = [
+  "Teams submit candidates to the **eval service**, which pins a **test set** version; **runners** send each conversation to the **candidate model** and the **graders**, and store **results**.",
+]
+sim = "run"
+
+[[walk.hld]]
+title = "Gates"
+text = [
+  "The **release gate** reads results per category with margins; what passes goes to a canary through the **traffic split**.",
+]
+sim = "gate"
+
+[[walk.hld]]
+title = "Trusting graders"
+text = [
+  "Graders are versioned and checked against human labels; every result records which grader made it.",
+]
+sim = "grader"
+
+[[walk.deep]]
+q = "How do you grade open-ended answers?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "A grader model for everything, unversioned"
+text = "Scores move when the grader changes and nobody can tell why."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Exact checks first, a versioned grader model checked against human labels for the rest"
+text = "Trustworthy numbers, and changes in grading are visible."
+sim = "grader"
+
+[[walk.deep]]
+q = "What does the gate check?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "The average score must not drop"
+text = "An 8-point refund regression hides inside a better average."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Every category against its margin, then a canary"
+text = "Real regressions block; noise asks for more examples."
+sim = "gate"
+
+[[walk.tradeoffs]]
+choice = "Grader"
+pick = "8B with a rubric, checked against people"
+over = "The largest model available"
+why = "Grading is most of the GPU time; a checked smaller grader is cheaper and its errors are known."
+
+[[walk.tradeoffs]]
+choice = "When to run"
+pick = "Pull requests now, sweeps at night"
+over = "Everything immediately"
+why = "Night sweeps run at full batches on spare GPUs."
+
+[[walk.tradeoffs]]
+choice = "Test set access"
+pick = "Scores and worst examples only"
+over = "Full download"
+why = "A set people tune against stops measuring anything."
+
+[walk.say]
+lines = [
+  "Pin test set and grader versions on every run.",
+  "Exact checks first; graders are versioned and checked against people.",
+  "Gate per category with margins, then canary.",
+  "Grading costs as much GPU as answering: plan for it.",
+]
+traps = [
+  "One average score.",
+  "Unversioned graders.",
+  "Teams tuning on the test set.",
+]
+
+[[walk.say.follow]]
+q = "A team's product changes and the test set is stale. What then?"
+a = "Add new conversations from canary failures and recent traffic as a new version; compare old releases on the new version before trusting the trend."
+
+[[walk.say.follow]]
+q = "How do you keep the GPU bill down?"
+a = "Exact checks before grader calls, full batches at night, and sampling categories that have been stable for many releases."
+
+[[walk.say.strong]]
+weak = "We have an LLM-as-judge pipeline."
+strong = "Each run pins the test set and grader versions; exact checks go first, an 8B grader checked against human labels does the rest, and the gate blocks any category that drops beyond its margin."
+
+[[walk.say.strong]]
+weak = "Evaluation needs some GPUs."
+strong = "400 candidates × 5,000 conversations is 4 million calls a day, about 49 H100-hours at full load: about 4 candidate and 5 grader H100s overnight, about $500."
+
+[arch]
+solves = "**Product teams** submit candidates to the **eval service**, which pins a **test set** version and queues **runners**; runners send every conversation to the **candidate models** and the **graders** and write per-category **results**; the **release gate** blocks any category worse beyond its margin, and what passes goes to a canary through the **traffic split** before **customers** see it."
+takeaways = [
+  "Every result traceable to candidate, test set and grader.",
+  "Per-category gates with margins.",
+  "Grading needs as much GPU as answering.",
+  "Canary after the gate.",
+]
+
+[[arch.risk]]
+node = "judge"
+kind = "bottleneck"
+what = "Grading 2 million answers a night is about half the GPU time."
+then = "Exact checks first, full batches at night, a reserved slice for pull-request runs."
+
+[[arch.risk]]
+node = "sets"
+kind = "failure"
+what = "A test set leaks into prompt tuning and stops measuring anything."
+then = "Access control; teams see scores and worst examples; refresh sets from canary failures."
+
+[[arch.risk]]
+node = "judge"
+kind = "failure"
+what = "A grader change shifts every score."
+then = "Version graders, check them against human labels, record the version on every run."

@@ -1,0 +1,254 @@
+# LLM interview questions, part 4: decoding and serving (sampling, KV cache, prefill and decode, batching, latency).
+
+[[question]]
+id = "lmi-temperature"
+level = "Junior"
+area = "Inference and serving"
+q = "What does temperature do?"
+answer = """
+Temperature divides the logits before softmax. Below 1 it sharpens the distribution, so the top token becomes even more likely and output is more predictable. Above 1 it flattens it, giving unlikely tokens more chance and making output more varied and more error-prone. Temperature 0 is treated as always taking the top token.
+
+It changes how the model picks, not what it knows.
+"""
+points = ["Divides logits before softmax", "Low: sharper, more predictable", "High: flatter, more varied", "Zero means greedy", "Does not add knowledge"]
+trap = "Using high temperature to get \"more creative\" factual answers; it mostly adds errors."
+follow = "Why can temperature 0 still give different outputs on some APIs?"
+see = ["llm/temperature", "llm/softmax"]
+
+[[question]]
+id = "lmi-topk-topp"
+level = "Mid-level"
+area = "Inference and serving"
+q = "Compare top-k and top-p (nucleus) sampling."
+answer = """
+Top-k keeps the k most likely tokens and samples among them after renormalising. Top-p keeps the smallest set of most likely tokens whose probabilities add up to at least p.
+
+Top-k uses a fixed count, so it keeps too many options when the model is sure and too few when many tokens are plausible. Top-p adapts: one or two tokens when the model is confident, many when it is not. They are often combined with temperature.
+"""
+points = ["Top-k: fixed number of tokens", "Top-p: smallest set reaching probability p", "Both renormalise before sampling", "Top-p adapts to the model's confidence", "Often used with temperature"]
+trap = "Saying top-p=1 and top-k=1 are similar. Top-p=1 keeps everything; top-k=1 is greedy."
+follow = "What settings would you use for code generation, and why?"
+see = ["llm/top-k", "llm/top-p"]
+
+[[question]]
+id = "lmi-greedy-beam"
+level = "Mid-level"
+area = "Inference and serving"
+q = "When would you use greedy decoding, beam search or sampling?"
+answer = """
+Greedy takes the top token each step: fast, deterministic, good for short factual or structured outputs, but it can repeat itself and miss better sequences. Beam search keeps the best few partial sequences and returns the most likely full one: useful for translation or short outputs with a clear right answer, but it tends to produce bland, repetitive text in open-ended writing. Sampling (with temperature and top-p) gives natural, varied text for chat and creative tasks.
+"""
+points = ["Greedy: fast and deterministic", "Beam: keeps several candidates, highest total probability", "Beam suits short, well-defined outputs", "Sampling suits open-ended text", "Greedy and beam can repeat"]
+trap = "Assuming the most probable sequence is the best text; for open-ended writing it is often dull."
+follow = "Why does beam search cost more memory and compute?"
+see = ["llm/greedy-decoding", "llm/beam-search"]
+
+[[question]]
+id = "lmi-kv-cache"
+level = "Mid-level"
+area = "Inference and serving"
+q = "What is the KV cache, and why does it matter?"
+answer = """
+During generation, each new token attends to all earlier tokens' keys and values. Those never change, so instead of recomputing them every step, the server stores them: the KV cache. Each step then computes keys and values only for the new token.
+
+It turns generation from repeated full recomputation into one small step per token. The price is memory: two vectors per layer per token (fewer with grouped-query attention), which limits context length and how many requests fit on an accelerator.
+"""
+points = ["Stores keys and values of past tokens", "Each step only computes the new token", "Saves recomputation", "Memory grows per token and layer", "Limits batch size and context"]
+trap = "Thinking the cache removes attention cost. Each step still reads all cached keys and values."
+follow = "How do grouped-query attention and paged attention reduce cache pressure?"
+see = ["llm/kv-cache", "llm/context-processing"]
+
+[[question]]
+id = "lmi-prefill-decode"
+level = "Mid-level"
+area = "Inference and serving"
+q = "What are the prefill and decode phases, and why do they behave differently?"
+answer = """
+Prefill processes the whole prompt in one pass, all positions in parallel, and fills the KV cache. Lots of arithmetic per weight read, so it is usually compute-bound; it sets the time to first token.
+
+Decode generates one token per pass. Each pass reads all the weights (and the cache) to do a little arithmetic for one token, so it is memory-bandwidth-bound; it sets the time per output token. That is why batching helps decode so much and why long prompts mainly hurt time to first token.
+"""
+points = ["Prefill: whole prompt in parallel", "Prefill is compute-bound, sets time to first token", "Decode: one token per pass", "Decode is memory-bound, sets time per token", "Batching helps decode"]
+trap = "Measuring only total latency and not separating time to first token from time per token."
+follow = "How would you serve prefill and decode on separate machines?"
+see = ["llm/prefill-decode", "llm/inference-latency"]
+
+[[question]]
+id = "lmi-batching"
+level = "Mid-level"
+area = "Inference and serving"
+q = "Why does batching increase throughput so much for LLM serving?"
+answer = """
+In decode, each step reads all model weights from memory to produce one token. With a batch of B requests, the same weight read produces B tokens, so throughput rises almost linearly until the step becomes compute-bound or memory runs out for the KV caches.
+
+Continuous (in-flight) batching adds and removes requests at every step rather than waiting for a whole batch to finish, which keeps the accelerator busy with uneven request lengths.
+"""
+points = ["Weights are read once per step for the whole batch", "Throughput rises with batch size", "Limit: compute-bound or KV memory full", "Continuous batching swaps requests each step"]
+trap = "Ignoring latency: bigger batches raise throughput but can slow each user's tokens."
+follow = "How would you choose the maximum batch size?"
+see = ["llm/batching", "llm/token-throughput"]
+
+[[question]]
+id = "lmi-latency-metrics"
+level = "Junior"
+area = "Inference and serving"
+q = "Which latency numbers matter for a chat product?"
+answer = """
+Time to first token (TTFT): how long until text starts appearing, driven by queueing and prefill. Time per output token (or tokens per second): how fast the text streams, driven by decode. End-to-end latency: TTFT plus output length times time per token.
+
+Track percentiles (p50, p95, p99), not averages, because users notice the slow tail.
+"""
+points = ["Time to first token", "Time per output token", "End-to-end latency", "Use percentiles, not averages"]
+trap = "Optimising total latency while the user mostly feels time to first token."
+follow = "How does streaming change what users perceive?"
+see = ["llm/inference-latency", "llm/streaming"]
+
+[[question]]
+id = "lmi-streaming"
+level = "Junior"
+area = "Inference and serving"
+q = "Why do chat apps stream tokens, and what complications does it bring?"
+answer = """
+Generation is token by token anyway, so sending each token as it is produced lets users start reading after the first token instead of waiting for the whole answer. Perceived speed improves a lot with no change in total time.
+
+Complications: output checks must work on partial text or hold back a little; structured outputs cannot be parsed until complete; errors can occur mid-stream; and the client must handle reconnections and cancellation.
+"""
+points = ["Shows text as it is generated", "Improves perceived latency, not total time", "Guardrails on partial text", "Structured output parsed only at the end", "Handle mid-stream errors and cancel"]
+trap = "Running a moderation check only on the final text after the user already saw it."
+follow = "How would you stream a JSON response safely?"
+see = ["llm/streaming", "llm/guardrails"]
+
+[[question]]
+id = "lmi-throughput-vs-latency"
+level = "Senior"
+area = "Inference and serving"
+q = "How do you trade throughput against latency when serving an LLM?"
+answer = """
+Larger batches share each weight read across more requests, raising tokens per second per accelerator and lowering cost, but each request's step takes longer and waits in queue. Smaller batches give faster tokens and lower cost-efficiency.
+
+Set targets per product (for example p95 time to first token under 1 s and at least 20 tokens per second per user), then choose batch limits, replicas, model size, quantization and routing to meet them at the lowest cost. Interactive and offline traffic often get separate pools.
+"""
+points = ["Bigger batches: more throughput, slower per user", "Set latency targets per product", "Tune batch size, replicas, model size", "Separate interactive and batch traffic", "Measure cost per token at the target"]
+trap = "Quoting peak tokens per second measured at a batch size users would never tolerate."
+follow = "How would you serve a nightly summarisation job differently from chat?"
+see = ["llm/token-throughput", "llm/batching"]
+
+[[question]]
+id = "lmi-memory-bound"
+level = "Senior"
+area = "Inference and serving"
+q = "Estimate the decode speed of an 8-billion-parameter model in 16-bit on one accelerator with 2 TB/s of memory bandwidth, at batch size 1."
+answer = """
+Each decode step reads every weight once: 8 billion parameters at 2 bytes is 16 GB. At 2 TB/s that takes about 8 ms, so roughly 125 tokens per second at best, before the KV cache reads and overheads.
+
+The arithmetic (about 2 operations per parameter, 16 billion per token) takes a fraction of that on a modern accelerator, so at batch 1 decode is memory-bound. Quantizing to 8 bits roughly halves the bytes and the step time; batching shares the same read across requests.
+"""
+points = ["Bytes per step equal the weight size", "16 GB at 2 TB/s is about 8 ms", "Roughly 125 tokens per second upper bound", "Arithmetic is small: memory-bound", "Quantization and batching help"]
+trap = "Estimating from FLOPs alone and predicting thousands of tokens per second."
+follow = "At what batch size does decode become compute-bound?"
+see = ["llm/inference-latency", "llm/batching"]
+
+[[question]]
+id = "lmi-speculative"
+level = "Senior"
+area = "Inference and serving"
+q = "What is speculative decoding?"
+answer = """
+A small, fast draft model proposes several next tokens; the large model then checks them all in one forward pass (like a short prefill). Tokens the large model agrees with are kept; at the first disagreement, the large model's own token is used and drafting restarts. With a proper acceptance rule, the output distribution is exactly the large model's.
+
+Because decode is memory-bound, verifying several tokens costs about the same as generating one, so when the draft is often right, speed rises 2 to 3 times.
+"""
+points = ["Draft model proposes several tokens", "Large model verifies them in one pass", "Keeps tokens until the first disagreement", "Output matches the large model", "Works because decode is memory-bound"]
+trap = "Thinking it lowers quality; done correctly it does not change the output distribution."
+follow = "When does speculative decoding stop helping?"
+see = ["llm/prefill-decode", "llm/inference-latency"]
+
+[[question]]
+id = "lmi-prompt-caching"
+level = "Mid-level"
+area = "Inference and serving"
+q = "What is prompt (prefix) caching, and how do you design prompts to benefit from it?"
+answer = """
+If many requests start with the same tokens (system prompt, tool definitions, a long document), the server can keep the KV cache for that prefix and skip recomputing it. Prefill for the shared part becomes almost free, cutting time to first token and, on many APIs, input cost.
+
+To benefit, put fixed content first and changing content (user question, date, user name) last, and keep the prefix byte-for-byte identical, including tool order.
+"""
+points = ["Reuses the KV cache for an identical prefix", "Cuts prefill time and often price", "Fixed content first, variable content last", "Prefix must match exactly"]
+trap = "Putting a timestamp or user id at the top of the system prompt, which breaks every cache hit."
+follow = "Why must tool definitions be returned in a stable order?"
+see = ["llm/cost-optimization", "llm/prefill-decode"]
+
+[[question]]
+id = "lmi-logits-meaning"
+level = "Junior"
+area = "Inference and serving"
+q = "What are logits, and how do they become a choice of token?"
+answer = """
+Logits are the raw scores the model outputs, one per vocabulary token, before normalisation; they can be any real number. Softmax turns them into probabilities that sum to 1.
+
+The decoder then picks: the top one (greedy), or a random draw after temperature, top-k or top-p reshape the distribution. Applications can also adjust logits directly, for example masking tokens a grammar forbids.
+"""
+points = ["One raw score per token", "Softmax makes probabilities", "Greedy or sampling picks a token", "Logits can be masked or biased"]
+trap = "Reading a logit's size as a probability; only differences between logits matter after softmax."
+follow = "How does constrained decoding use logits?"
+see = ["llm/logits", "llm/structured-outputs"]
+
+[[question]]
+id = "lmi-repetition"
+level = "Mid-level"
+area = "Inference and serving"
+q = "A model keeps repeating the same phrase. What causes it and how do you reduce it?"
+answer = """
+Greedy decoding and low temperature can fall into loops: once a phrase appears, repeating it becomes the most likely continuation, which reinforces itself. Very small or poorly tuned models are especially prone.
+
+Fixes: sample with moderate temperature and top-p; add repetition or frequency penalties that lower logits of recently used tokens; set a sensible maximum length and stop sequences; and check the prompt is not inviting repetition.
+"""
+points = ["Greedy and low temperature can loop", "Repetition reinforces itself", "Moderate sampling helps", "Repetition or frequency penalties", "Max length and stop sequences"]
+trap = "Turning temperature very high to escape loops and getting nonsense instead."
+follow = "How do frequency and presence penalties differ?"
+see = ["llm/greedy-decoding", "llm/temperature"]
+
+[[question]]
+id = "lmi-context-cost-serving"
+level = "Senior"
+area = "Inference and serving"
+q = "A product sends a 40,000-token document with every question. What are the serving costs, and what would you change?"
+answer = """
+Every request pays a large prefill (time to first token and input cost), and holds a 40,000-token KV cache in memory during decode, so far fewer requests fit per accelerator and each decode step reads a big cache.
+
+Options: retrieve only the relevant passages (RAG) instead of the whole document; cache the document's prefix if it is shared by many questions; summarise or chunk it once offline; and route simple questions to a smaller model.
+"""
+points = ["Large prefill per request", "Large KV cache cuts batch size", "Each decode step reads the cache", "Retrieve relevant passages instead", "Prefix caching if the document is shared"]
+trap = "Assuming a long context window means long prompts are free to use."
+follow = "How would you check that retrieval does not lose answer quality?"
+see = ["llm/context-processing", "llm/rag-why"]
+
+[[question]]
+id = "lmi-paged-attention"
+level = "Senior"
+area = "Inference and serving"
+q = "What problem does paged KV cache memory (as in vLLM) solve?"
+answer = """
+Requests have unpredictable lengths. Reserving one contiguous block of KV memory per request for its maximum length wastes most of it and fragments memory, so fewer requests fit.
+
+Paged allocation splits the cache into small fixed-size blocks, allocated on demand like virtual memory pages, with a table mapping each sequence to its blocks. Waste drops to the last partial block, more requests fit in a batch, and shared prefixes can point to the same blocks.
+"""
+points = ["Variable lengths waste reserved memory", "Fragmentation limits batch size", "Fixed-size blocks allocated on demand", "Block table per sequence", "Prefix blocks can be shared"]
+trap = "Thinking it makes each token faster; its main win is fitting more requests at once."
+follow = "How does this interact with continuous batching?"
+see = ["llm/kv-cache", "llm/batching"]
+
+[[question]]
+id = "lmi-self-host-vs-api"
+level = "Senior"
+area = "Inference and serving"
+q = "When would you self-host an open-weight model instead of calling a hosted API?"
+answer = """
+Self-hosting makes sense with steady high volume (accelerators stay busy, so cost per token can beat API prices), strict data residency or privacy needs, a need for fine-tuned or custom models, or latency requirements close to your systems.
+
+APIs win for spiky or low volume, for access to the strongest models, and when you do not want to run GPU infrastructure, upgrades and on-call. Compare total cost including engineering time, at realistic utilisation.
+"""
+points = ["High steady volume favours self-hosting", "Privacy and data residency", "Custom or fine-tuned models", "APIs for spiky volume and top models", "Compare total cost at real utilisation"]
+trap = "Comparing API price with GPU rental at 100% utilisation that you will never reach."
+follow = "How would you estimate the utilisation you would actually get?"
+see = ["llm/token-throughput", "llm/cost-optimization"]

@@ -4,6 +4,7 @@
    {bpe:{merges:n, texts:[…]}} -> the learned merges and the encoding of each text
    {pca:true}                -> the 2-D map's coordinates and component directions
    {app:{cases, quotes}}     -> schema errors for each tool-argument case, and price quotes
+   {judge:true}              -> every practice exercise's verdict on its reference answer and on its common mistake
    {rag:true}                -> the help centre's chunk terms, question terms, BM25 scores, LSA singular values and embedding cosines */
 const H = require('./harness.cjs');
 const job = JSON.parse(require('fs').readFileSync(0, 'utf8'));
@@ -32,4 +33,6 @@ if (job.app) {
     checks: job.app.cases.map(([name, args]) => A.appCheck(A.APP_TOOLS.find(t => t.name === name).inputSchema, args, '')),
     quotes: job.app.quotes.map(q => A.appQuote(q).total) };
 }
+if (job.judge) out.judge = H.judge.problems.map(P => { const a = H.judge.lmpJudge(P, P.solution), b = H.judge.lmpJudge(P, P.wrong);
+  return { id: P.id, sol: a.ok, solWhy: a.err || a.checks.filter(c => !c.ok).map(c => c.t).join('; '), wrong: b.ok, rules: a.checks.length }; });
 process.stdout.write(JSON.stringify(out));

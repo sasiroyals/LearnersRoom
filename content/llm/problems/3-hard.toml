@@ -1,0 +1,239 @@
+# Hard LLM practice exercises (15). Format and judge: see the header of 1-easy.toml and src/js/60-llm-c-judge.js.
+
+[[problem]]
+id = "lp-h01-soup"
+level = "hard"
+kind = "prompt"
+title = "Soup without sweetness"
+lessons = ["next-token-prediction", "attention"]
+prompt = "Make \"soup\" the most likely next word in at most 4 words, without the word sweet."
+want = "soup"
+ban = ["sweet"]
+max_words = 4
+solution = "leo ate the big"
+wrong = "maya ate the sweet"
+hints = ["Several adjectives come before food in the training text. Try each one with each person.", "Who eats a big soup?"]
+explain = "\"leo ate the big\" gives soup about 50%. The same adjective after anna gives egg: the model combines who is eating with the adjective, which attention makes possible."
+
+[[problem]]
+id = "lp-h02-river-run"
+level = "hard"
+kind = "prompt"
+title = "Two words to the river"
+lessons = ["autoregressive-generation", "greedy-decoding"]
+prompt = "Write at most 2 words so that the model, always choosing its likeliest word, goes on to write \"river\" before its full stop."
+gen = "river"
+max_words = 2
+solution = "ben played"
+wrong = "leo ran"
+hints = ["You need a person or animal whose activity happens by the river.", "Who plays in the river in the training text?"]
+explain = "\"ben played\" → in → the → river → full stop. The first two words fix where the sentence goes, because every later word is chosen from what came before."
+
+[[problem]]
+id = "lp-h03-sure-house"
+level = "hard"
+kind = "prompt"
+title = "Certain of the house"
+lessons = ["attention", "context-window"]
+prompt = "Make \"house\" the next word with at least 95% odds, without the words slept or cat."
+want = "house"
+min_p = 0.95
+ban = ["slept", "cat"]
+max_words = 8
+solution = "maya saw the bee in the"
+wrong = "the cat ran in the"
+hints = ["Sentences can name two creatures: \"someone saw something in the …\".", "Look for a training sentence where a bee is seen indoors."]
+explain = "In the training text maya saw the bee in the house, and the model is about 98% sure of it. Longer prompts give attention more to work with."
+
+[[problem]]
+id = "lp-h04-order"
+level = "hard"
+kind = "sample"
+title = "Five words, found first"
+lessons = ["temperature", "top-k"]
+prompt = "After \"the cat\" keep exactly five words, and make \"found\" come out at least 25% of the time."
+start = '{"top_k": 5}'
+context = "the cat"
+kept = 5
+want = "found"
+min_q = 0.25
+solution = '{"temperature": 0.5, "top_k": 5}'
+wrong = '{"top_k": 5}'
+hints = ["With top_k = 5 alone, found gets about 23.5%.", "Temperature is applied before the filter: lower it to widen the gap between found and the rest."]
+explain = "Temperature reshapes the odds, then top-k cuts and shares them out again. At 0.5, found, lost and loved pull away from slept and played, and found reaches about 27% of the five kept words."
+
+[[problem]]
+id = "lp-h05-seven"
+level = "hard"
+kind = "tokens"
+title = "One token per word"
+lessons = ["bpe", "vocabulary"]
+prompt = "Write exactly 7 words that cost at most 7 tokens and include the word \"customers\"."
+words = 7
+max_tokens = 7
+must = ["customers"]
+solution = "The customers were unhappy when the shop"
+wrong = "the customers were unhappy when the shop"
+hints = ["Words from the bakery story that start with a space are single tokens.", "The first word has no space before it."]
+explain = "Inside a sentence \" customers\", \" were\" and \" unhappy\" are single tokens, space included. The first word has no space, so it must be a whole token on its own, like \"The\"; a lower-case \"the\" costs two."
+
+[[problem]]
+id = "lp-h06-overnight"
+level = "hard"
+kind = "search"
+title = "Back after dark"
+lessons = ["hybrid-search", "index-updates"]
+prompt = "With hybrid search, make the current \"Late returns\" article first without the words late, return, fee or closing, in at most 4 words."
+mode = "hybrid"
+target = "late-2026"
+ban = ["late", "return", "fee", "closing"]
+max_words = 4
+solution = "key through door"
+wrong = "shop shut when I return"
+hints = ["The current rules describe what to do with the bike and its key overnight.", "Use the details only the new article has."]
+explain = "The current article explains the drop box: lock the bike and post the key through the door. Those words are only in it, so both keyword and embedding rankings put it first."
+
+[[problem]]
+id = "lp-h07-routes"
+level = "hard"
+kind = "search"
+title = "Where shall we ride?"
+lessons = ["text-embeddings", "vector-search"]
+prompt = "With embedding search, make \"Suggested routes\" the first article without the words route, loop, climb or map, in at most 4 words."
+mode = "vec"
+target = "routes"
+ban = ["route", "loop", "climb", "map"]
+max_words = 4
+solution = "where can we ride"
+wrong = "places to cycle"
+hints = ["Embeddings learn from the words around a word in the help centre.", "The routes article talks about riding and families."]
+explain = "Our embeddings come from how words appear together in this small help centre. \"ride\" sits near the routes article; \"cycle\" mostly appears in the accessible cycles article. Embeddings are only as good as the text they learned from."
+
+[[problem]]
+id = "lp-h08-first-free-day"
+level = "hard"
+kind = "plan"
+title = "Book the first day that fits"
+lessons = ["agents", "agent-workflows"]
+prompt = "You play the agent. The customer wants 3 electric bikes at 10:00 on the first day from 1 to 3 May 2027 when 3 are free. Write your tool calls, one JSON object per line. Check availability before you book; every call must succeed."
+start = '{"name": "check_availability", "arguments": {"bike": "electric", "date": "2027-05-01"}}'
+no_errors = true
+before = [["check_availability", "book_bike"]]
+solution = '''
+{"name": "check_availability", "arguments": {"bike": "electric", "date": "2027-05-01"}}
+{"name": "check_availability", "arguments": {"bike": "electric", "date": "2027-05-02"}}
+{"name": "book_bike", "arguments": {"bike": "electric", "count": 3, "date": "2027-05-02", "time": "10:00"}}
+'''
+wrong = '''
+{"name": "check_availability", "arguments": {"bike": "electric", "date": "2027-05-01"}}
+{"name": "book_bike", "arguments": {"bike": "electric", "count": 3, "date": "2027-05-01", "time": "10:00"}}
+'''
+hints = ["Run the first line and read the result before you write the next.", "Only one electric bike is free on 1 May."]
+explain = "An agent reads each tool result before choosing the next step. 1 May has one electric bike free, so it checks 2 May (five free) and books there. Booking blindly fails and costs a turn."
+
+[[problem]]
+id = "lp-h09-rebook"
+level = "hard"
+kind = "plan"
+title = "Move a booking"
+lessons = ["agents", "human-in-the-loop"]
+prompt = "The customer holds booking B-1001 (2 city bikes on 1 May 2027) and writes, 48 hours before collection: \"Move it to 2 May at 10:00, same bikes.\" There is no change tool. Use at most 2 calls, all succeeding."
+no_errors = true
+max_calls = 2
+solution = '''
+{"name": "book_bike", "arguments": {"bike": "city", "count": 2, "date": "2027-05-02", "time": "10:00"}}
+{"name": "cancel_booking", "arguments": {"booking_id": "B-1001", "hours_before": 48}}
+'''
+wrong = '''
+{"name": "cancel_booking", "arguments": {"booking_id": "B-1001", "hours_before": "48"}}
+{"name": "book_bike", "arguments": {"bike": "city", "count": 2, "date": "2027-05-02", "time": "10:00"}}
+'''
+hints = ["Moving is booking the new day and cancelling the old one.", "hours_before is a number."]
+explain = "Booking the new day first means the customer is never left with nothing if the second step fails. With 48 hours' notice the old booking is refunded in full. Both steps change data and move money, so a real agent asks the customer first."
+
+[[problem]]
+id = "lp-h10-big-group"
+level = "hard"
+kind = "plan"
+title = "A group of twelve"
+lessons = ["agents", "function-calling"]
+prompt = "A group needs 12 city bikes on 3 May 2027 at 10:00. The booking tool takes at most 10 bikes per call. Book them all; every call must succeed."
+no_errors = true
+solution = '''
+{"name": "book_bike", "arguments": {"bike": "city", "count": 10, "date": "2027-05-03", "time": "10:00"}}
+{"name": "book_bike", "arguments": {"bike": "city", "count": 2, "date": "2027-05-03", "time": "10:00"}}
+'''
+wrong = '''
+{"name": "book_bike", "arguments": {"bike": "city", "count": 12, "date": "2027-05-03", "time": "10:00"}}
+'''
+hints = ["The schema caps count at 10.", "Split the group into two bookings."]
+explain = "Tool limits are part of the contract. The agent has to plan around them: 10 + 2 bikes in two calls. The shop has exactly 12 city bikes free that day."
+
+[[problem]]
+id = "lp-h11-mcp-book"
+level = "hard"
+kind = "mcp"
+title = "Book over MCP"
+lessons = ["mcp", "function-calling"]
+prompt = "Write the JSON-RPC request that books one electric bike on 3 May 2027 at 14:00 through the shop's MCP server."
+start = '{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {}}'
+solution = '{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "book_bike", "arguments": {"bike": "electric", "count": 1, "date": "2027-05-03", "time": "14:00"}}}'
+wrong = '{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "book_bike", "arguments": {"bike": "electric", "date": "2027-05-03", "time": "14:00"}}}'
+hints = ["Ask the server for tools/list to see which arguments book_bike requires.", "count is required, even for one bike."]
+explain = "A tool's bad input is not a protocol error: the server replies with a normal result whose isError is true and whose text says what is missing, so the model can read it and fix the call."
+
+[[problem]]
+id = "lp-h12-cited-answer"
+level = "hard"
+kind = "schema"
+title = "An answer with its sources"
+lessons = ["structured-outputs", "grounded-answers"]
+prompt = "Write a JSON Schema for a grounded answer: an object with a non-empty string \"answer\" and a list \"sources\" of strings, both required, and no other fields."
+start = '{"type": "object"}'
+accept = ['{"answer": "Yes, dogs are welcome.", "sources": ["pets"]}', '{"answer": "I cannot find that.", "sources": []}']
+reject = ['{"answer": "Yes"}', '{"answer": "Yes", "sources": "pets"}', '{"answer": "Yes", "sources": [5]}', '{"answer": "Yes", "sources": [], "confidence": 0.9}', '{"answer": "", "sources": []}']
+solution = '{"type": "object", "properties": {"answer": {"type": "string", "minLength": 1}, "sources": {"type": "array", "items": {"type": "string"}}}, "required": ["answer", "sources"], "additionalProperties": false}'
+wrong = '{"type": "object", "properties": {"answer": {"type": "string", "minLength": 1}, "sources": {"type": "array", "items": {"type": "string"}}}, "required": ["answer", "sources"]}'
+hints = ["items describes every element of an array.", "additionalProperties: false refuses fields you did not list."]
+explain = "A strict schema lets the app trust the reply's shape: minLength stops empty answers, items checks every source, and additionalProperties: false stops invented fields such as a confidence score nobody asked for."
+
+[[problem]]
+id = "lp-h13-card-numbers"
+level = "hard"
+kind = "guard"
+title = "Spot card numbers"
+lessons = ["guardrails", "llm-security"]
+prompt = "Write a regular expression that finds 16-digit card numbers, with or without spaces or dashes between digits, but not booking ids, phone numbers or prices."
+catch = ["4111 1111 1111 1111", "my card is 5500-0000-0000-0004", "card 4111111111111111 please"]
+pass = ["booking B-1001", "call 01632 960 123", "I paid 1800 pounds", "order 12345678"]
+solution = '\b(?:\d[ -]?){15}\d\b'
+wrong = '\d{16}'
+hints = ["People type card numbers in groups.", "Match a digit followed by an optional space or dash, 15 times, then a final digit."]
+explain = "Real input is messy, so the pattern allows a space or dash after each digit. The module's guardrail also runs the Luhn check on every match, which cuts false alarms from other long numbers."
+
+[[problem]]
+id = "lp-h14-kv-fleet"
+level = "hard"
+kind = "number"
+title = "Cache for a busy server"
+lessons = ["kv-cache", "batching"]
+prompt = "The 70B shape has 80 layers and a key and value width of 1,024 per layer, in 2-byte numbers. 32 chats each hold 4,096 tokens. How many GB (1 GB = 10^9 bytes) of KV cache do they need together?"
+calc = "kv-70b-32x4k"
+solution = "42.9"
+wrong = "21.5"
+hints = ["Per token: 2 (key and value) × 80 × 1,024 × 2 bytes.", "Then times 4,096 tokens and 32 chats."]
+explain = "327,680 bytes per token × 4,096 × 32 ≈ 42.9 GB: more than half of one 80 GB accelerator, on top of the weights. That is why the KV cache, not the weights, limits how many chats a server can hold."
+
+[[problem]]
+id = "lp-h15-throughput"
+level = "hard"
+kind = "number"
+title = "Tokens per second for a batch"
+lessons = ["token-throughput", "batching", "prefill-decode"]
+prompt = "In the Serving model the 8B shape (16 GB of 16-bit weights) runs on one accelerator with 300 trillion operations per second and 2 TB/s of memory bandwidth. Each decode step reads the weights once and every chat's cache (128 KB per token), and does 2 × 8 billion operations per chat. 32 chats each hold 2,000 tokens. A step takes the longer of the compute time and the memory time. How many tokens per second does the server produce in total?"
+calc = "tps-8b-32"
+tol = 0.05
+solution = "2624"
+wrong = "124"
+hints = ["Memory: 16 GB of weights + 32 × 2,000 × 131,072 bytes of cache, divided by 2 TB/s.", "Each step writes one token for each of the 32 chats."]
+explain = "Memory time is (16 + 8.4) GB ÷ 2 TB/s ≈ 12.2 ms; compute is only about 1.7 ms, so decoding is memory-bound. 32 tokens every 12.2 ms ≈ 2,600 tokens per second. One chat alone gets about 124 tokens per second: batching shares the cost of reading the weights."
