@@ -15,6 +15,7 @@ ORACLE = {
     "bpe": "merges and encodings equal an independent Python BPE (test_browser_bpe_matches_an_independent_python_bpe)",
     "text": "plain UTF-8 and counting (no external oracle needed)",
     "serve": "stated cost model (operations and bytes from the model shape over stated accelerator numbers), labelled on the stage; no measurement claimed",
+    "app": "real application code (JSON Schema checks, tools with the help centre's rules, MCP JSON-RPC messages, agent loop, guardrails) with fixed rules or the learner standing in for the model's choices, labelled on the stage",
     "search": "real search code run on a fictional knowledge base in the page (BM25, TF-IDF, LSA from an exact eigen-decomposition, extractive answers); scores and recall are measured, not invented",
 }
 
