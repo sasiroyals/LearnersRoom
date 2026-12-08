@@ -37,3 +37,12 @@ lessons = [
   "ddb-update", "ddb-gsi", "ddb-single",
   "ddb-transact", "ddb-ttl", "ddb-streams", "ddb-hot",
 ]
+
+[[track]]
+id = "redis"
+title = "Redis"
+blurb = "Strings, expiry, lists, sets, hashes and sorted sets, then caching, rate limits, locks, eviction and cluster slots, on a Redis model tested against a real server"
+lessons = [
+  "redis-strings", "redis-expire", "redis-lists", "redis-sets", "redis-hashes", "redis-zsets",
+  "redis-cache", "redis-ratelimit", "redis-lock", "redis-evict", "redis-cluster",
+]
