@@ -104,12 +104,13 @@ window.addEventListener('resize', ()=>{ clearTimeout(sdResizeT); sdResizeT = set
 /* `code` and **bold** inside content strings */
 function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
 function sdProb(){ return sdStore()[sd.id]; }
-function sdStop(){ if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
+function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
 
 function renderDesign(){
   sdStop();
   const root = $('#sd');
   if(sd.view==='prob' && sdStore()[sd.id]) return sdRenderProb();
+  if(sd.view==='evo') return evOpen();
   sd.view = 'list';
   root.className = 'sd view-list';
   const nC = SD_CONCEPT_CATALOG.filter(c=>SD_CONCEPTS[c.id]).length, nP = SD_CATALOG.filter(c=>SD_PROBLEMS[c.id]).length;
@@ -120,9 +121,10 @@ function renderDesign(){
     <p class="pset-sub">${sdIsC()
       ? 'Start with the basics. Each concept is a short lesson in chapters: watch requests move through the parts one step at a time, guess what happens next, then check yourself.'
       : 'Design problems, each worked through in ten steps around a live simulation: understand the problem, estimate the load, build a first design, watch requests flow, push the traffic, improve it, break it, weigh the cost, then defend the final design.'}</p></div>
-    ${tabs}</div><div class="pset-ways"><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build your own system, send it traffic, run a flash sale</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-drills"><span><b>Architecture challenge</b><span>Choose designs, estimate capacity, find the bottleneck</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
+    ${tabs}</div><div class="pset-ways"><button type="button" class="pset-algo" id="sd-evo"><span><b>From one server to millions</b><span>Grow one design in ${EVO_STAGES.length} steps and see what breaks at each</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-build"><span><b>Architecture playground</b><span>Build your own system, send it traffic, run a flash sale</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button type="button" class="pset-algo" id="sd-drills"><span><b>Architecture challenge</b><span>Choose designs, estimate capacity, find the bottleneck</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>` + (sdIsC() ? sdConceptList() : sdProblemList()) + `</div>`;
   root.querySelectorAll('[data-cat]').forEach(b=> b.onclick = ()=>{ sd.cat = b.dataset.cat; store.set('lr.sd.cat', sd.cat); renderDesign(); });
   root.querySelectorAll('[data-sd]:not([disabled])').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.sd));
+  $('#sd-evo').onclick = ()=>{ sd.view = 'evo'; renderDesign(); };
   $('#sd-build').onclick = ()=> setMode('build');
   $('#sd-drills').onclick = ()=> drStart('arch');
 }

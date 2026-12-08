@@ -4,7 +4,7 @@
      #/practice/py               the problem list           #/practice/py/<id>        one problem
      #/practice/py/editor        the free editor
      #/system-design/concepts    the concepts list          #/system-design/problems  the interview problems
-     #/system-design/<id>        one concept or problem
+     #/system-design/<id>        one concept or problem    #/system-design/evolution  one server to millions
    #/login and #/signup stay with 10-auth.js. The router wraps the render functions, so nothing else needs to know about it. */
 let routing = false;
 function routeNow(){
@@ -16,6 +16,7 @@ function routeNow(){
     if(pr.view==='play') return '#/practice/' + lang + '/editor';
     const s = curSel(); return '#/practice/' + lang + (s && s.kind==='problem' ? '/' + s.id : '');
   }
+  if(mode==='design' && sd.view==='evo') return '#/system-design/evolution';
   if(mode==='design') return sd.view==='prob' && sd.id ? '#/system-design/' + sd.id : '#/system-design/' + (sd.cat==='problems' ? 'problems' : 'concepts');
   return null;
 }
@@ -39,7 +40,8 @@ function routeApply(h){
     } else if((m = h.match(/^#\/system-design(?:\/(.+))?$/))){
       const x = sdId(m[1] || '');
       if(mode!=='design') setMode('design');
-      if(SD_CONCEPTS[x] || SD_PROBLEMS[x]){ if(!(sd.view==='prob' && sd.id===x)) sdOpen(x); }
+      if(x==='evolution'){ if(sd.view!=='evo' || !$('#evo')) evOpen(); }
+      else if(SD_CONCEPTS[x] || SD_PROBLEMS[x]){ if(!(sd.view==='prob' && sd.id===x)) sdOpen(x); }
       else { sd.cat = x==='problems' ? 'problems' : 'concepts'; sd.view = 'list'; renderDesign(); }
     } else if((m = h.match(/^#\/([a-z]+)(?:\/(.+))?$/)) && PAGES[m[1]]){
       if(mode!==m[1]) setMode(m[1]);
