@@ -211,7 +211,7 @@
 .lmp-rules{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
 .lmp-ex{font-size:13px}.lmp-ex summary{cursor:pointer}.lmp-ex p{margin:8px 0 4px}.lmp-ex ul{margin:0;padding-left:18px}
 .lmp-ex pre{margin:0;padding:8px;border-radius:8px;background:var(--code-bg);font:12px/1.5 var(--f-mono);white-space:pre-wrap}
-.lmp-ed{min-height:0}
+.sq-ed.lmp-ed{min-height:84px}
 .lmp-checks{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .lmp-checks li.ok span{color:var(--good);font-weight:700}.lmp-checks li.no span{color:var(--bad);font-weight:700}
 .lmp-vis{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
@@ -220,3 +220,31 @@
 .lmp-docs li.hi{color:var(--ref);font-weight:600}
 .lmp-log{margin:0;padding:10px 12px;border-radius:10px;background:var(--code-bg);font:12.5px/1.55 var(--f-mono);white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto}
 .lmp-checks li{color:var(--ink)}
+
+/* LLM playground (64-llm-play.js): reuses the NoSQL playground layout (.np-*) */
+.lpl-l{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.lpl-in{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--ink);font:400 15px/1.5 var(--f-mono)}
+.sq-ed.lpl-ta{min-height:84px;height:96px}
+.lpl-ctl{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:13px;color:var(--ink-2)}
+.lpl-ctl label{display:flex;flex-direction:column;gap:4px;min-width:150px}
+.lpl-ctl b{color:var(--ink);font-weight:600}
+.lpl-seed{width:90px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:13px var(--f-mono)}
+.lpl-toks{display:flex;flex-wrap:wrap;gap:6px}
+.lpl-toks .lpl-new{outline:2px solid var(--ref);outline-offset:1px}
+.lpl-warn{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--warn);background:var(--warn-soft);border-radius:4px;font-size:13px}
+.lpl-vw{display:flex;flex-wrap:wrap;gap:4px}
+.lpl-w{padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:12px var(--f-mono);cursor:pointer}
+.lpl-w:hover{border-color:var(--ref);color:var(--ink)}
+.lpl-side>header{flex-wrap:wrap}
+.lpl-heads{margin-left:auto}.lpl-heads button{padding:4px 10px;font-size:12px}
+.lpl-vis{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.lpl-hit{padding:8px 4px 10px;border-bottom:1px solid var(--line)}.lpl-hit:last-child{border-bottom:0}
+.lpl-hit header{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}.lpl-hit small{color:var(--muted);font:12px var(--f-mono)}
+.lpl-hit p{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+.lpl-bar{display:block;height:6px;margin-top:6px;border-radius:3px;background:var(--line)}.lpl-bar i{display:block;height:100%;border-radius:3px;background:var(--ref);transition:width .4s var(--ease)}
+.lpl-a p{margin:6px 0}.lpl-a small{color:var(--ink-2)}
+.lpl-cal{width:100%;border-collapse:collapse;font-size:13px}.lpl-cal th,.lpl-cal td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}.lpl-cal th{font-weight:600;color:var(--ink-2)}
+.lpl-bk{margin:4px 0 0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.lpl-chg{animation:lpl-chg 1.6s var(--ease)}
+@keyframes lpl-chg{0%{background:var(--ref-soft)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.lpl-chg{animation:none}}

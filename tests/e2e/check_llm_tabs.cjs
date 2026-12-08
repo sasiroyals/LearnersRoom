@@ -1,4 +1,4 @@
-// The LLM page's extra tabs (#/llms/practice, #/llms/interview, later Playground). Checks:
+// The LLM page's extra tabs (#/llms/play, #/llms/practice, #/llms/interview). Checks:
 //   1. the tab bar shows only tabs whose code exists, and each tab has its own address that reloads to it,
 //   2. Interview prep lists every question, filters by level and area, reveals a strong answer, keeps the learner's
 //      answer, ticks and rating, and a lesson link opens that lesson,
@@ -6,7 +6,10 @@
 //   4. Practice lists all 50 exercises by level, filters by kind, opens one at its own address, shows the rules, fails a
 //      common mistake with the rule it missed, passes the reference answer and keeps it solved; in the browser every
 //      exercise's reference answer passes and its common mistake fails,
-//   5. phone width: nothing overflows sideways.
+//   5. Playground: the teaching model's odds follow the prompt and the sampling settings, attention is drawn, the model
+//      writes on and stops at a full stop; the tokenizer cuts text and falls back to bytes with no merges; search ranks
+//      passages and refuses an off-topic question; the MCP console's bookings change the shop until it is reset,
+//   6. phone width: nothing overflows sideways.
 // Set SHOTS=dir to save screenshots.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -34,7 +37,7 @@ async function site(browser, opts) {
 
   // 1
   const tabs = await page.$$eval('#llms [data-lmtab]', b => b.map(x => x.dataset.lmtab));
-  ok(tabs[0] === 'learn' && tabs.includes('interview'), `the tab bar shows Learn and Interview prep (${tabs.join(', ')})`);
+  ok(tabs.join() === 'learn,play,practice,interview', `the tab bar shows Learn, Playground, Practice and Interview prep (${tabs.join(', ')})`);
   await page.click('#llms [data-lmtab="interview"]');
   await page.waitForSelector('#lm-root .sqi-q');
   ok(await page.evaluate(() => location.hash === '#/llms/interview'), 'Interview prep has its own address');
@@ -127,6 +130,66 @@ async function site(browser, opts) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'llm-practice.png') });
 
   // 5
+  await page.evaluate(() => { location.hash = '#/llms/play'; });
+  await page.waitForSelector('#lpl-odds .lm-odd');
+  ok(await page.evaluate(() => location.hash.startsWith('#/llms/play') && LR_LLM_PLAY.state.c === 'model'), 'the Playground opens on the teaching model');
+  await page.fill('#lpl-text', 'the dog found its');
+  const firstW = await page.$eval('#lpl-odds .lm-odd .lm-ow', e => e.textContent);
+  ok(firstW === 'bone', `"the dog found its" puts bone first (${firstW})`);
+  await page.$eval('#lpl-k', e => { e.value = 1; e.dispatchEvent(new Event('input')); });
+  const cut = await page.$$eval('#lpl-odds .lm-odd.cut', x => x.length), live = await page.$$eval('#lpl-odds .lm-odd:not(.cut)', x => x.length);
+  ok(live === 1 && cut >= 5, `top-k 1 leaves one word that can be drawn (${live} kept, ${cut} greyed)`);
+  await page.$eval('#lpl-k', e => { e.value = 0; e.dispatchEvent(new Event('input')); });
+  ok((await page.$$('#lpl-att .lm-hx')).length > 0, 'the attention grid is drawn');
+  await page.click('[data-lplh="1"]');
+  ok(await page.$eval('[data-lplh="1"]', b => b.getAttribute('aria-checked') === 'true'), 'head 2 can be picked');
+  await page.fill('#lpl-text', 'the bird');
+  await page.click('#lpl-greedy');
+  await page.waitForFunction(() => /full stop|context is full/.test(document.querySelector('#lpl-genst').textContent), null, { timeout: 8000 });
+  const wrote = await page.$$eval('#lpl-words .lm-tok b', x => x.map(e => e.textContent).join(' '));
+  ok(/the bird found its nest \.$/.test(wrote), `Likeliest word only writes on to the full stop (${wrote})`);
+  await page.fill('#lpl-text', 'the pizza is');
+  ok((await page.textContent('#lpl-words')).includes('does not know'), 'a word the model does not know is named, not guessed');
+  if (SHOTS) { await page.fill('#lpl-text', 'maya ate the'); await page.screenshot({ path: path.join(SHOTS, 'llm-play-model.png') }); }
+  await page.click('[data-lplc="tokens"]');
+  await page.waitForSelector('#lpl-tok');
+  ok(await page.evaluate(() => location.hash === '#/llms/play/tokens'), 'the tokenizer console has its own address');
+  await page.fill('#lpl-tok', 'The baker baked bread before');
+  ok(await page.$$eval('#lpl-tokout .lm-tok', x => x.length) === 5, '"The baker baked bread before" is 5 tokens');
+  await page.$eval('#lpl-m', e => { e.value = 0; e.dispatchEvent(new Event('input')); });
+  ok(await page.$$eval('#lpl-tokout .lm-tok', x => x.length) === 28, 'with no merges every byte is its own token (28)');
+  if (SHOTS) { await page.$eval('#lpl-m', e => { e.value = 120; e.dispatchEvent(new Event('input')); }); await page.screenshot({ path: path.join(SHOTS, 'llm-play-tokens.png') }); }
+  await page.click('[data-lplc="search"]');
+  await page.waitForSelector('#lpl-q');
+  await page.click('[data-lplm="bm25"]');
+  await page.fill('#lpl-q', 'puncture');
+  ok((await page.textContent('#lpl-hits .lpl-hit b')).includes('Damage'), 'keyword search finds the damage article for "puncture"');
+  await page.fill('#lpl-q', 'Can I bring my dog on the bike?');
+  ok(await page.isVisible('#lpl-ans .lpl-a.ok') && (await page.textContent('#lpl-ans')).includes('Dogs and pets'), 'a help-centre question gets an answer with its source');
+  await page.fill('#lpl-q', 'Who won the football?');
+  ok(await page.isVisible('#lpl-ans .lpl-a.bad'), 'an off-topic question is refused');
+  if (SHOTS) { await page.fill('#lpl-q', 'How late can I bring the bike back?'); await page.click('[data-lplm="hybrid"]'); await page.screenshot({ path: path.join(SHOTS, 'llm-play-search.png') }); }
+  await page.click('[data-lplc="tools"]');
+  await page.waitForSelector('#lpl-req');
+  const free = () => page.$eval('#lpl-shop [data-k="2027-05-01-city"]', e => e.textContent);
+  ok(await free() === '2 of 12', 'the shop starts with 2 city bikes free on 1 May');
+  await page.click('[data-lplr="3"]');
+  await page.click('#lpl-send');
+  ok((await page.textContent('#lpl-log .np-say')).startsWith('Booked B-1002') && await free() === '0 of 12', 'booking through MCP takes the bikes off the calendar');
+  await page.click('#lpl-send');
+  ok(await page.isVisible('#lpl-log .np-res.bad') && (await page.textContent('#lpl-log .np-say')).includes('Only 0'), 'booking again is refused as a tool error');
+  await page.fill('#lpl-req', '{"jsonrpc": "2.0", "id": 9, "method": "bikes/list"}');
+  await page.click('#lpl-send');
+  ok((await page.textContent('#lpl-log .np-say')).includes('-32601'), 'an unknown method is a protocol error');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'llm-play-tools.png') });
+  await page.click('#lpl-reset');
+  ok(await free() === '2 of 12', 'Reset puts the shop back');
+  await page.click('[data-lplc="model"]');
+  await page.click('#lpl-gen');
+  await page.click('#llms [data-lmtab="learn"]');
+  await page.waitForTimeout(1200);
+
+  // 6
   const s = await site(browser, { viewport: { width: 375, height: 800 }, isMobile: true });
   await s.page.goto('http://lr.test/#/llms/interview');
   await s.page.waitForSelector('#lm-root .sqi-q');
@@ -139,6 +202,12 @@ async function site(browser, opts) {
   await s.page.click('#lmp-check');
   over = await s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok(over <= 1, `phone: an exercise does not overflow sideways (${over}px)`);
+  for (const c of ['model', 'tokens', 'search', 'tools']) {
+    await s.page.goto('http://lr.test/#/llms/play/' + c);
+    await s.page.waitForSelector('#lpl-body .np-main');
+    over = await s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    ok(over <= 1, `phone: the ${c} console does not overflow sideways (${over}px)`);
+  }
   if (SHOTS) await s.page.screenshot({ path: path.join(SHOTS, 'llm-interview-phone.png') });
   ok(!errors.length && !s.errors.length, 'no page errors' + (errors.length || s.errors.length ? ': ' + [...errors, ...s.errors].join(' | ') : ''));
   await browser.close();

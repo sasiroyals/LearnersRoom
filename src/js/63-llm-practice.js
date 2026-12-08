@@ -143,6 +143,6 @@ function lmpDraw(p){
     ${r.out.length ? `<pre class="lmp-log">${esc(r.out.join('\n'))}</pre>` : ''}`;
 }
 LM_TAB_HOOK.lmPracticeRender = lmPracticeRender;
-LM_TAB_HOOK.lmTabRoute = tab => tab==='practice' && lmp.id ? '/' + lmp.id : '';
-LM_TAB_HOOK.lmTabOpen = (tab, rest)=>{ if(tab==='practice'){ lmp.id = lmpById(rest[0]) ? rest[0] : null; if(lmp.id){ lmp.res = null; lmp.hints = 0; lmp.show = false; } } };
+LM_TAB_HOOK['route:practice'] = ()=> lmp.id ? '/' + lmp.id : '';
+LM_TAB_HOOK['open:practice'] = rest=>{ lmp.id = lmpById(rest[0]) ? rest[0] : null; if(lmp.id){ lmp.res = null; lmp.hints = 0; lmp.show = false; } };
 window.LR_LLM_PRACTICE = { problems:LM.problems || [], judge:lmpJudge, state:lmp, open:lmOpenProblem };
