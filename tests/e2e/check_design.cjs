@@ -119,6 +119,14 @@ const path = require('path');
       'rag-path': () => { set('k', 20); set('k', 5); set('size', 200); },
       'hybrid-search': () => { set('qi', 0); set('method', 'vector'); set('qi', 1); set('method', 'hybrid'); set('qi', 0); set('qi', 2); set('qi', 3); set('method', 'keyword'); },
       'index-freshness': () => { set('how', 'stream'); set('event', 'import'); set('gpus', 16); set('event', 'upgrade'); set('model', 'large'); },
+      'model-routing': () => { set('how', 'small'); set('how', 'router'); set('how', 'cascade'); },
+      'admission-control': () => { set('surge', 3); set('how', 'budget'); set('how', 'priority'); },
+      'ai-fallbacks': () => { set('fb', 'other'); set('timeout', 2); set('retries', 1); set('retries', 3); },
+      'lora-adapters': () => { set('how', 'shared'); set('n', 1000); set('rank', 64); set('how', 'dedicated'); },
+      'semantic-caching': () => { set('mode', 'exact'); set('mode', 'semantic'); set('th', 0.95); set('ent', true); },
+      'prefix-reuse': () => { set('cache', true); set('sys', 4000); set('order', 'user'); },
+      'batch-inference': () => { set('how', 'idle'); set('docs', 100000000); set('docs', 10000000); set('how', 'own'); },
+      'ai-cost': () => { set('day', 10000); set('day', 1000000); set('model', '70b'); set('day', 10000000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };

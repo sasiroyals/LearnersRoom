@@ -1,0 +1,200 @@
+id = "ai-fallbacks"
+title = "Fallbacks and failover"
+stage = "traffic"
+focus = "Timeouts on the first token, retries, a second model or provider"
+lab = "fallback"
+icon = "gateway"
+summary = "Model servers fail in a special way: they rarely refuse, they get slow. A request can hang for half a minute before anything comes back. A good fallback needs three things: a short timeout on the first token (not on the whole answer), few retries so a struggling fleet is not buried, and somewhere else to go: a smaller model of your own, another region, or another provider, ideally sharing nothing with the first."
+analogy = "Calling a taxi company that does not pick up. You let it ring a few times, not a whole minute, and you do not redial ten times in a row; you call the second company whose number you saved for exactly this."
+edge = [["users", "gw"], ["gw", "main"], ["gw", "small"], ["gw", "other"]]
+
+[[node]]
+id = "users"
+label = "App"
+kind = "client"
+tools = "Writing assistant in a web app"
+x = 80
+y = 250
+note = "Users see a spinner until the first token arrives."
+
+[[node]]
+id = "gw"
+label = "Model gateway"
+kind = "gateway"
+tools = "Gateway with per-backend timeouts, retry limits and health checks"
+x = 330
+y = 250
+note = "Watches the time to first token of every backend."
+
+[[node]]
+id = "main"
+label = "Main fleet"
+kind = "gpu"
+tools = "70B model on 4 H100s per copy, region A"
+x = 640
+y = 100
+note = "Best answers; about 99.5% available in this lesson."
+
+[[node]]
+id = "small"
+label = "Smaller model"
+kind = "gpu"
+tools = "8B model on H100s, region A"
+x = 640
+y = 400
+note = "Plainer answers; shares the region with the main fleet."
+
+[[node]]
+id = "other"
+label = "Second provider"
+kind = "ext"
+tools = "Another region or a hosted model API"
+x = 880
+y = 250
+note = "Same quality, different price; shares no machines with region A."
+
+# ---------- chapters ----------
+[[sim]]
+id = "hang"
+title = "The fleet gets slow, not dead"
+intro = "A bad deploy makes the main fleet stall. Requests are accepted and then nothing comes back."
+outro = "A 30-second timeout and 3 retries mean users stare at a spinner for 2 minutes, and the struggling fleet gets 4 times its normal load from retries. Slow failures need short timeouts and retry limits."
+stats = {"Waiting" = "0 s", "Load on main" = "1×"}
+step = [
+  {from = "users", to = "gw", msg = "rewrite this paragraph", talk = "Make this paragraph clearer.", say = "A normal request."},
+  {from = "gw", to = "main", msg = "try 1 (timeout 30 s)", talk = "Main fleet, please.", say = "The fleet accepts it, then stalls. The gateway waits for **30 s**.", stats = {"Waiting" = "30 s"}},
+  {from = "gw", to = "main", msg = "try 2, 3, 4", talk = "Again. And again.", say = "Three retries, 30 s each: the user has waited **2 minutes**, and every user now sends **4 requests** to a fleet that is already failing.", stats = {"Waiting" = "2 min", "Load on main" = "4×"}, ask = {q = "What do the retries do to the struggling fleet?", options = ["Help it recover", "Multiply its load by 4 just when it can least cope", "Nothing"], answer = 1, why = "Retries are extra requests. On a sick fleet they make a slowdown into an outage."}},
+  {from = "gw", to = "users", msg = "error", talk = "Sorry, something went wrong.", say = "Two minutes of waiting, then an error."},
+]
+
+[[sim]]
+id = "fast"
+title = "Fail fast, fall back fast"
+intro = "The same stall, with a 2-second timeout on the first token, one retry, and a second provider."
+outro = "Users wait about 4 s, then get a good answer from the second provider. The main fleet sees at most 2 requests per user. With independent failures, 99.5% and 99.9% together are up about 99.9995% of the time."
+step = [
+  {from = "users", to = "gw", msg = "rewrite this paragraph", talk = "Make this paragraph clearer.", say = "The same request."},
+  {from = "gw", to = "main", msg = "first token within 2 s?", talk = "Main fleet, first token in 2 s please.", say = "A timeout on the **first token**, not the whole answer: a healthy fleet starts in well under a second.", ask = {q = "Why time the first token, not the whole answer?", options = ["It is easier", "A long answer legitimately streams for 20 s; a healthy server starts in under a second", "Users do not read whole answers"], answer = 1, why = "The first token tells you whether the server is working; the full length depends on the answer."}},
+  {from = "gw", to = "main", msg = "one retry", talk = "One more try.", say = "One retry: 4 s so far."},
+  {from = "gw", to = "other", msg = "fall back", talk = "Second provider, please.", say = "A backend that shares no machines, region or deploy with the first.", ask = {q = "Why not fall back to the smaller model in the same region?", options = ["It is slower", "A region-wide or shared-deploy failure takes both down at once", "Small models cannot fall back"], answer = 1, why = "A fallback only helps if it fails independently."}},
+  {from = "other", to = "gw", msg = "answer streams", talk = "Here is a clearer version...", say = "Tokens stream back through the gateway: about **4 s** of extra wait, then a full answer."},
+]
+
+[[sim]]
+id = "degrade"
+title = "Degrade on purpose"
+intro = "The whole region is struggling. The gateway's health checks have marked the main fleet unhealthy."
+outro = "While the main fleet is unhealthy, the gateway stops trying it at all (a circuit breaker) and sends requests straight to the fallback, testing the main fleet with a trickle until it recovers."
+step = [
+  {from = "gw", to = "main", msg = "health check: slow", talk = "Are you OK?", say = "First-token times are above the limit for 30 s: the **circuit opens**."},
+  {from = "users", to = "gw", msg = "new request", talk = "Summarise this email.", say = "No time is wasted on the main fleet."},
+  {from = "gw", to = "small", msg = "straight to the fallback", talk = "Smaller model, please.", say = "Users get a plainer answer at once, and the app can say \"quality reduced\".", ask = {q = "When does traffic go back to the main fleet?", options = ["Immediately", "When a trickle of test requests shows healthy first-token times again", "Never"], answer = 1, why = "A half-open breaker lets a few requests test recovery before the flood returns."}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "The main 70B fleet carries almost everything; a small share already goes to the second provider. Capacities come from this module's GPU model. Kill a server and watch what is left carry the load."
+rps = 30
+flow = [
+  {name = "Main answers", share = 0.95, path = ["users", "gw", "main"]},
+  {name = "Fallback answers", share = 0.05, path = ["users", "gw", "other"]},
+]
+node = [
+  {id = "gw", n = 2},
+  {id = "main", n = 4, max = 40, serve = {gpu = "h100", model = "70b", tp = 4, prompt = 1000, output = 250}},
+]
+goal = [
+  {text = "Push traffic until the **main fleet** goes past 100%.", overload = "main", hold = 2},
+  {text = "Answer **80** requests a second with under **1%** errors.", rps = 80, err = 1, win = "About 9 copies of 4 H100s: 36 GPUs."},
+  {text = "At **60** a second, **kill a server** and keep errors under **1%**.", rps = 60, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Model servers usually fail **slowly**: overloaded or stuck, they accept requests and stall. So the most important number is a timeout on the **first token**, a little above a healthy server's normal time, not a timeout on the whole answer.",
+  "**Retries** multiply load on a fleet that is already struggling: 3 retries is 4 times the load. Keep them few, with backoff, and stop sending to a fleet that is clearly sick (a **circuit breaker**).",
+  "A **fallback** only helps if it fails independently: another region or another provider shares no machines, deploys or quotas. A smaller model of your own is a good way to **degrade on purpose** when quality can drop for a while.",
+]
+flow_title = "When the main fleet stalls"
+flow = [
+  {t = "Timeout", d = "on the first token, about 2 s"},
+  {t = "Retry", d = "at most once, with backoff"},
+  {t = "Fall back", d = "independent region or provider"},
+  {t = "Breaker", d = "stop trying until it is healthy"},
+]
+key = [
+  {term = "Time to first token timeout", means = "Giving up when no token arrives within a short limit."},
+  {term = "Retry amplification", means = "Each retry adds load: retries + 1 requests per user request."},
+  {term = "Fallback", means = "A second backend that answers when the first fails."},
+  {term = "Independent failure", means = "Two backends that share nothing that can break both."},
+  {term = "Graceful degradation", means = "Answering with less quality instead of not at all."},
+]
+numbers = [
+  "30 s timeout × 4 tries: **2 minutes** of waiting, **4×** the load.",
+  "2 s timeout × 2 tries: about **4 s** before the fallback answers.",
+  "99.5% and 99.9%, independent: about **99.9995%**, about 0.2 minutes down a month.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Slow failure", text = ["Long timeouts and retries bury a sick fleet.", "Users wait minutes for an error."], sim = "hang"},
+  {title = "Fail fast", text = ["Short first-token timeout, one retry.", "An independent fallback."], sim = "fast"},
+  {title = "Degrade", text = ["Circuit breaker on a sick fleet.", "A smaller model, on purpose."], sim = "degrade"},
+]
+choose = [
+  {q = "What timeout do you put on a streaming model call?", option = [
+    {name = "About 2 s to the first token, and a generous one for the whole stream", grade = "Strong", text = "Detects a stuck server fast without cutting off long answers.", sim = "fast"},
+    {name = "30 s for the whole answer", grade = "Weak", text = "Long answers get cut; stuck servers hold users for 30 s.", sim = "hang"},
+  ]},
+  {q = "Where should the fallback live?", option = [
+    {name = "Another region or provider", grade = "Strong", text = "Fails independently of the main fleet.", sim = "fast"},
+    {name = "More copies in the same region and deploy", grade = "Weak", text = "A regional failure or a bad deploy takes both."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Retries", pick = "At most one, with backoff", over = "Three quick retries", why = "Retries quadruple load on a struggling fleet."},
+  {choice = "Fallback", pick = "Independent provider or region", over = "Same region", why = "Only independent failures add up to higher availability."},
+  {choice = "Bad times", pick = "Smaller model, said openly", over = "Errors", why = "A plainer answer beats none."},
+]
+related = ["inference-router"]
+
+[learn.interview]
+intro = "Talk about slow failures, first-token timeouts, retry amplification and independent fallbacks."
+when = [
+  "Any product that depends on a model API.",
+  "Asked about availability targets for an AI feature.",
+  "Asked what happens when the provider goes down.",
+]
+say = [
+  {weak = "We retry if the model fails.", strong = "A 2 s timeout on the first token, one retry with backoff, then an independent provider; a breaker stops sending to a sick fleet so retries do not multiply its load."},
+  {weak = "We have two models for redundancy.", strong = "Redundancy only counts if failures are independent: 99.5% and 99.9% in different providers gives about 99.9995%, in the same region it does not."},
+]
+traps = [
+  "One long timeout for the whole streamed answer.",
+  "Unlimited quick retries.",
+  "A fallback that shares a region, deploy or quota with the main fleet.",
+]
+
+[[learn.check]]
+q = "How do model servers usually fail?"
+options = ["They refuse at once", "They get slow and stall", "They return wrong answers"]
+answer = 1
+why = "Overloaded or stuck servers accept and hang."
+
+[[learn.check]]
+q = "What do 3 retries do to a struggling fleet?"
+options = ["Nothing", "Up to 4 times the load", "Halve the load"]
+answer = 1
+why = "Every retry is another request."
+
+[[learn.check]]
+q = "When does a fallback raise availability?"
+options = ["Always", "When it fails independently of the main backend", "When it is the same model"]
+answer = 1
+why = "1 − (1 − a) × (1 − b) assumes independence."
+
+[[learn.check]]
+q = "What does a circuit breaker do for a sick fleet?"
+options = ["Restarts it", "Stops sending it traffic until test requests show it is healthy", "Doubles its retries"]
+answer = 1
+why = "No time is wasted waiting on it, and it gets room to recover."

@@ -22,6 +22,9 @@ function plSet(id){ const c = plCfg(), o = (c.node||[]).find(x=>x.id===id) || {}
   /* rerank = {top, chunk}: a cross-encoder scoring top candidates per question (aiRerank) */
   const RR = o.rerank && typeof aiRerank==='function' ? aiRerank(o.rerank) : null;
   if(RR) return {cap: RR.qps, ms: RR.ms, cost: RR.usdHour*730, n0: o.n ?? 1, max: o.max ?? 40, fixed:false, rerank:RR};
+  /* guard = {model, tokens}: a guardrail classifier reading each request's text (aiGuard, 70-aisd-2-traffic.js) */
+  const GD = o.guard && typeof aiGuard==='function' ? aiGuard(o.guard) : null;
+  if(GD) return {cap: GD.qps, ms: GD.ms, cost: GD.usdHour*730, n0: o.n ?? 1, max: o.max ?? 40, fixed:false, guard:GD};
   const E = o.embed && typeof aiEmbed==='function' ? aiEmbed(o.embed) : null;
   /* with a chunk size it is embedding documents (chunks a second), else short questions */
   if(E) return {cap: o.embed.chunk ? E.chunkS : E.queryS, ms: o.embed.chunk ? 1000*(AI_ENC_WAIT + E.chunk/E.tokS) : E.queryMs, cost: E.usdHour*730, n0: o.n ?? 1, max: o.max ?? 40, fixed:false, embed:E};

@@ -16,9 +16,19 @@ title = "Serving models on GPUs"
 blurb = "What fits in GPU memory, how batching turns one expensive chip into hundreds of answers, and how fleets grow."
 
 [[stage]]
+id = "traffic"
+title = "Traffic control for models"
+blurb = "Which model answers, who gets in when the fleet is full, what happens when it fails, and many fine-tunes on one fleet."
+
+[[stage]]
 id = "retrieval"
 title = "Retrieval at scale (RAG)"
 blurb = "Turning documents into vectors, finding the right pieces fast, and answering from them with sources."
+
+[[stage]]
+id = "cost"
+title = "Faster and cheaper"
+blurb = "Answer repeated questions without the model, reuse what every prompt shares, move work to quiet hours, and price a request."
 
 # ---------- The AI request path ----------
 [[concept]]
@@ -27,6 +37,7 @@ stage = "path"
 title = "Anatomy of a model call"
 focus = "From an app's prompt to streamed tokens, hop by hop"
 needs = ["request-lifecycle"]
+inside = ["llm/next-token-prediction", "llm/autoregressive-generation"]
 free = true
 
 [[concept]]
@@ -35,6 +46,7 @@ stage = "path"
 title = "Tokens: the unit of load and cost"
 focus = "Why prompt length, history and answer length set the bill"
 needs = ["ai-request-path"]
+inside = ["llm/tokenization", "llm/bpe"]
 free = true
 
 [[concept]]
@@ -43,6 +55,7 @@ stage = "path"
 title = "Streaming answers"
 focus = "Time to first token, time per token, and keeping a stream alive"
 needs = ["tokens-cost"]
+inside = ["llm/streaming"]
 free = true
 
 [[concept]]
@@ -51,6 +64,7 @@ stage = "path"
 title = "Estimating AI capacity"
 focus = "From daily users to tokens a second, GPU servers and a monthly bill"
 needs = ["tokens-cost"]
+inside = ["llm/token-throughput", "llm/inference-latency"]
 free = true
 
 # ---------- Serving models on GPUs ----------
@@ -60,6 +74,7 @@ stage = "gpu"
 title = "What fits on a GPU"
 focus = "Weights plus KV cache: the memory sum behind every serving decision"
 needs = ["ai-capacity"]
+inside = ["llm/kv-cache"]
 
 [[concept]]
 id = "continuous-batching"
@@ -67,6 +82,7 @@ stage = "gpu"
 title = "Batching on GPU servers"
 focus = "Why one GPU serves hundreds of requests at once, and what it costs each one"
 needs = ["gpu-memory"]
+inside = ["llm/batching", "llm/prefill-decode"]
 
 [[concept]]
 id = "kv-paging"
@@ -74,6 +90,7 @@ stage = "gpu"
 title = "Paged KV cache and prefix reuse"
 focus = "Stop reserving memory nobody uses, and stop re-reading the same instructions"
 needs = ["continuous-batching"]
+inside = ["llm/kv-cache"]
 
 [[concept]]
 id = "model-parallelism"
@@ -81,6 +98,7 @@ stage = "gpu"
 title = "Models bigger than one GPU"
 focus = "Tensor parallelism, pipeline parallelism and more copies"
 needs = ["gpu-memory"]
+inside = ["llm/transformer-block"]
 
 [[concept]]
 id = "quantization"
@@ -88,6 +106,7 @@ stage = "gpu"
 title = "Quantization: fewer bytes per number"
 focus = "8-bit and 4-bit weights: when they save GPUs, and what to check first"
 needs = ["gpu-memory"]
+inside = ["llm/quantization"]
 
 [[concept]]
 id = "gpu-autoscaling"
@@ -96,6 +115,39 @@ title = "GPU autoscaling and cold starts"
 focus = "Why a new GPU server takes minutes, and how warm pools and scheduled scaling hide it"
 needs = ["ai-capacity", "autoscaling"]
 
+# ---------- Traffic control for models ----------
+[[concept]]
+id = "model-routing"
+stage = "traffic"
+title = "Model routing and cascades"
+focus = "Send each request to the cheapest model that answers it well"
+needs = ["ai-capacity", "load-balancing"]
+inside = ["llm/model-evaluation", "llm/distillation"]
+
+[[concept]]
+id = "admission-control"
+stage = "traffic"
+title = "Admission control and priority tiers"
+focus = "Token budgets, tiers and shedding when demand is bigger than the GPUs"
+needs = ["gpu-autoscaling", "rate-limiting", "backpressure"]
+inside = ["llm/token-throughput"]
+
+[[concept]]
+id = "ai-fallbacks"
+stage = "traffic"
+title = "Fallbacks and failover"
+focus = "Timeouts on the first token, retries, a second model or provider"
+needs = ["model-routing", "fault-tolerance"]
+inside = ["llm/inference-latency"]
+
+[[concept]]
+id = "lora-adapters"
+stage = "traffic"
+title = "Many fine-tuned models on shared GPUs"
+focus = "LoRA adapters: one base model, a small adapter per customer"
+needs = ["gpu-memory", "multi-tenancy"]
+inside = ["llm/lora", "llm/supervised-fine-tuning"]
+
 # ---------- Retrieval at scale ----------
 [[concept]]
 id = "chunking-embeddings"
@@ -103,6 +155,7 @@ stage = "retrieval"
 title = "Chunking and the embedding pipeline"
 focus = "Cut documents into pieces, turn each into a vector, and keep up with changes"
 needs = ["ai-capacity", "queues"]
+inside = ["llm/embeddings", "llm/context-window"]
 
 [[concept]]
 id = "vector-stores"
@@ -110,6 +163,7 @@ stage = "retrieval"
 title = "Vector stores at scale"
 focus = "Approximate search, memory per vector, shards and copies"
 needs = ["chunking-embeddings", "sharding", "replication"]
+inside = ["llm/semantic-similarity"]
 
 [[concept]]
 id = "rag-path"
@@ -117,6 +171,7 @@ stage = "retrieval"
 title = "The RAG request path"
 focus = "Embed, search, filter, rerank, build the prompt, generate: and the context budget"
 needs = ["vector-stores", "kv-paging"]
+inside = ["llm/context-processing"]
 
 [[concept]]
 id = "hybrid-search"
@@ -124,6 +179,7 @@ stage = "retrieval"
 title = "Hybrid search and reranking"
 focus = "Keyword and vector search together, merged by rank, then reranked"
 needs = ["vector-stores", "search"]
+inside = ["llm/semantic-similarity"]
 
 [[concept]]
 id = "index-freshness"
@@ -131,3 +187,36 @@ stage = "retrieval"
 title = "Keeping the index fresh"
 focus = "Streaming updates, deletes, and re-embedding everything when the model changes"
 needs = ["chunking-embeddings", "outbox-cdc"]
+
+# ---------- Faster and cheaper ----------
+[[concept]]
+id = "semantic-caching"
+stage = "cost"
+title = "Semantic caching"
+focus = "Reuse answers to questions that mean the same thing, and only those"
+needs = ["vector-stores", "caching"]
+inside = ["llm/semantic-similarity", "llm/embeddings"]
+
+[[concept]]
+id = "prefix-reuse"
+stage = "cost"
+title = "Prompt prefix reuse"
+focus = "Read the shared start of every prompt once"
+needs = ["kv-paging", "rag-path"]
+inside = ["llm/kv-cache", "llm/prefill-decode"]
+
+[[concept]]
+id = "batch-inference"
+stage = "cost"
+title = "Batch versus online inference"
+focus = "Full batches in quiet hours for work nobody is waiting for"
+needs = ["continuous-batching", "job-scheduling"]
+inside = ["llm/batching"]
+
+[[concept]]
+id = "ai-cost"
+stage = "cost"
+title = "Cost per request"
+focus = "Self-hosted GPUs or a per-token API, and where the lines cross"
+needs = ["tokens-cost", "cost"]
+inside = ["llm/token-throughput"]

@@ -601,6 +601,9 @@ function sdDeeper(ref){
   const [k, id] = ref.split('/');
   if(k==='sql' && typeof SQL_CONCEPTS!=='undefined' && SQL_CONCEPTS[id]) return {t:SQL_CONCEPTS[id].title, track:'SQL', go:()=> sqOpen(id)};
   if(k==='nosql' && typeof NQ_LES!=='undefined' && NQ_LES[id]) return {t:NQ_LES[id].title, track:'NoSQL', go:()=> nqOpen(id)};
+  /* `inside` (AI concepts): the LLM and ML lessons that show the mechanism inside one model */
+  if(k==='llm' && typeof LM_LES!=='undefined' && LM_LES[id]) return {t:LM_LES[id].title, track:'LLMs', go:()=> lmOpen(id)};
+  if(k==='ml' && typeof ML_LES!=='undefined' && ML_LES[id]) return {t:ML_LES[id].title, track:'Machine Learning', go:()=> mlOpen(id)};
   return null;
 }
 function sdLinks(id){
@@ -610,6 +613,8 @@ function sdLinks(id){
   if(nd.length) h += `<h3 class="desc-h">Builds on</h3><p class="sd-mini">This lesson uses ideas from these concepts. Open one first if a word here is new.</p><div class="sd-rel">${nd.map(n=>`<button type="button" class="sd-watch" data-rel="${n}">${esc(SD_CONCEPTS[n].title)}</button>`).join('')}</div>`;
   const dp = (c.deeper || []).map(r=> [r, sdDeeper(r)]).filter(x=> x[1]);
   if(dp.length) h += `<h3 class="desc-h">Go deeper in Databases</h3><p class="sd-mini">The database tracks show what happens inside the database itself, on a real engine.</p><div class="sd-rel">${dp.map(([r, d])=>`<button type="button" class="sd-watch" data-deeper="${esc(r)}">${esc(d.t)} <span>${d.track}</span></button>`).join('')}</div>`;
+  const ins = (c.inside || []).map(r=> [r, sdDeeper(r)]).filter(x=> x[1]);
+  if(ins.length) h += `<h3 class="desc-h">How it works inside the model</h3><p class="sd-mini">This lesson is the fleet view. These lessons show the same idea inside one model, step by step.</p><div class="sd-rel">${ins.map(([r, d])=>`<button type="button" class="sd-watch" data-deeper="${esc(r)}">${esc(d.t)} <span>${d.track}</span></button>`).join('')}</div>`;
   return h;
 }
 function sdLesson(P, key){

@@ -23,22 +23,24 @@ const AI_GPUS = {
   h100:{name:'H100', mem:80e9, bw:3.35e12, flops:989e12, usd:6.88, note:'H100 SXM: 80 GB, 3.35 TB/s, 989 dense TFLOPS; $6.88 an hour (one of the 8 GPUs in an AWS p5.48xlarge at $55.04/h)'},
   l4:  {name:'L4',   mem:24e9, bw:300e9,  flops:121e12, usd:0.8048, note:'L4: 24 GB, 300 GB/s, 121 dense TFLOPS; $0.80 an hour (AWS g6.xlarge)'},
 };
-/* model shapes: parameters, layers, KV heads and head size, as published for the Llama 3 8B and 70B architectures */
+/* model shapes: parameters, layers, KV heads, head size and hidden width, as published for the Llama 3.2 1B and Llama 3 8B and 70B architectures */
 const AI_MODELS = {
-  '8b': {name:'8B model',  params:8.03e9,  layers:32, kvHeads:8, headDim:128},
-  '70b':{name:'70B model', params:70.6e9,  layers:80, kvHeads:8, headDim:128},
+  '1b': {name:'1B model',  params:1.24e9,  layers:16, kvHeads:8, headDim:64,  hidden:2048},
+  '8b': {name:'8B model',  params:8.03e9,  layers:32, kvHeads:8, headDim:128, hidden:4096},
+  '70b':{name:'70B model', params:70.6e9,  layers:80, kvHeads:8, headDim:128, hidden:8192},
 };
 const AI_MEM_USE = .9, AI_BW_EFF = .8, AI_MFU = .5, AI_MAX_BATCH = 256, AI_STATIC_CTX = 4096;
 const aiKvPerToken = M=> 2 * M.layers * M.kvHeads * M.headDim * 2;      /* bytes: K and V, every layer, 16-bit */
 
 /* o: {gpu, model, bits (16|8|4), tp (GPUs per copy), prompt, output (tokens), batching (true|false), paged (true|false),
-       batch (run at most this many at once), shared (prompt tokens every request shares, cached once: prefix caching)} */
+       batch (run at most this many at once), shared (prompt tokens every request shares, cached once: prefix caching),
+       extra (bytes of GPU memory held by something else, such as LoRA adapters)} */
 function aiServe(o){
   const G = AI_GPUS[o.gpu || 'h100'], M = AI_MODELS[o.model || '8b'];
   const tp = Math.max(1, o.tp || 1), P = Math.max(1, o.prompt || 1000), O = Math.max(1, o.output || 250), bits = o.bits || 16;
   const paged = o.paged!==false, sh = paged ? Math.max(0, Math.min(o.shared || 0, P - 1)) : 0;
   const weights = M.params * bits/8, mem = tp * G.mem * AI_MEM_USE, kvTok = aiKvPerToken(M);
-  const kvFree = mem - weights - sh * kvTok, fits = mem - weights > 0;
+  const kvFree = mem - weights - (o.extra || 0) - sh * kvTok, fits = mem - weights - (o.extra || 0) > 0;
   /* paged cache keeps only the tokens a request really has (on average its own prompt and half its answer; a shared
      prefix is kept once for everyone); a static cache reserves the whole context window for every request */
   const own = P - sh + O/2, ctx = paged ? own : Math.max(AI_STATIC_CTX, P + O), kvSeq = kvTok * ctx;
