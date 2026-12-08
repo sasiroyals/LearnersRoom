@@ -99,6 +99,21 @@ Checks that apply to every row:
 | Deletes are writes: tombstones | Deletes are writes: tombstones | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
 | Compaction | Compaction | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
 
+## Vector databases
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Three ways to measure "close" | Three ways to measure "close" | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Exact search compares with every vector | Exact search compares with every vector | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 1 | 2 |
+| HNSW: a graph with express lanes | HNSW: a graph with express lanes | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 1 | 2 |
+| HNSW search: zoom in layer by layer | HNSW search: zoom in layer by layer | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 1 | 2 |
+| IVF: search only the nearest clusters | IVF: search only the nearest clusters | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Recall versus work | Recall versus work | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 1 | 2 |
+| Filters: before or after the search? | Filters: before or after the search? | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Hybrid search: keywords and meaning | Hybrid search: keywords and meaning | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Quantization: smaller vectors | Quantization: smaller vectors | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Chunking: what retrieval can find | Chunking: what retrieval can find | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+
 ## Not built yet
 
-Graph and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.
+Graph track; the playground; practice problems; interview questions. They appear here as they ship.

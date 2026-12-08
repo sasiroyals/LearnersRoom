@@ -57,3 +57,13 @@ lessons = [
   "cass-cl", "cass-repair",
   "cass-write", "cass-read", "cass-tombstone", "cass-compact",
 ]
+
+[[track]]
+id = "vector"
+title = "Vector databases"
+blurb = "Distance measures, exact search, HNSW and IVF indexes, recall versus work, filters, hybrid search, quantization and chunking for retrieval, all computed on the points you see"
+lessons = [
+  "vec-distance", "vec-knn",
+  "vec-hnsw-build", "vec-hnsw-search", "vec-ivf", "vec-tradeoff",
+  "vec-filter", "vec-hybrid", "vec-quant", "vec-chunk",
+]

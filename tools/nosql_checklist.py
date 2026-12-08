@@ -38,7 +38,7 @@ def build() -> str:
             title, eng = m.group(1), m.group(2)
             lines.append(f"| {L['title']} | {title} | {eng} | {ORACLE[eng]} | {len(L['tries'])} | {len(L['quiz'])} |")
         lines.append("")
-    lines += ["## Not built yet", "", "Graph and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.", ""]
+    lines += ["## Not built yet", "", "Graph track; the playground; practice problems; interview questions. They appear here as they ship.", ""]
     return "\n".join(lines)
 
 
