@@ -151,6 +151,68 @@ class NqGraph{
     for(const f of mine) for(const g of this.nbrs(f, type, 'both')){ if(g===id || mine.has(g)) continue; score.set(g, (score.get(g) || []).concat(f)); }
     return [...score.entries()].map(([n, via])=> ({n, via, mutual:via.length})).sort((a, b)=> b.mutual - a.mutual || (a.n < b.n ? -1 : 1));
   }
+  degree(id){ return this.out.get(id).length + this.inn.get(id).length; }
+  /* edges leaving a node in a direction: [{e, to}] */
+  hop(id, type, dir){ const o = dir==='in' ? [] : this.out.get(id).filter(e=> !type || e.type===type).map(e=> ({e, to:e.b}));
+    const i = dir==='out' ? [] : this.inn.get(id).filter(e=> !type || e.type===type).map(e=> ({e, to:e.a})); return [...o, ...i]; }
+  /* pattern matching as in Cypher: pattern = {vars:{p:'Person', m:'Movie'}, edges:[['p', 'ACTED_IN', 'm'], …]}.
+     Binds the first variable by scanning its label, then follows edges from bound nodes. A relationship is used at most
+     once per match (Cypher's relationship uniqueness). Returns the rows and, per start node, how many edges it read. */
+  match(pat){
+    const vars = Object.keys(pat.vars), rows = [], starts = [];
+    const ok = (v, id)=> !pat.vars[v] || this.nodes.get(id).label===pat.vars[v];
+    const order = [vars[0]], todo = pat.edges.slice(), plan = [];
+    while(todo.length){ const i = todo.findIndex(([a, , b])=> order.includes(a) || order.includes(b)); const [a, t, b] = todo.splice(i, 1)[0];
+      const fwd = order.includes(a); plan.push({from: fwd ? a : b, to: fwd ? b : a, type:t, dir: fwd ? 'out' : 'in'}); [a, b].forEach(v=>{ if(!order.includes(v)) order.push(v); }); }
+    for(const id of this.nodes.keys()){ if(!ok(vars[0], id)) continue; const st = {id, read:0, rows:[]}; starts.push(st);
+      const go = (k, bind, used)=>{
+        if(k===plan.length){ const r = Object.assign({}, bind); r.$e = used.slice(); rows.push(r); st.rows.push(r); return; }
+        const s = plan[k]; for(const {e, to} of this.hop(bind[s.from], s.type, s.dir)){ st.read++;
+          if(used.includes(e) || !ok(s.to, to) || (bind[s.to]!=null && bind[s.to]!==to)) continue;
+          const was = bind[s.to]; bind[s.to] = to; used.push(e); go(k + 1, bind, used); used.pop(); if(was==null) delete bind[s.to]; }
+      };
+      go(0, {[vars[0]]:id}, []);
+    }
+    return {rows, starts};
+  }
+  /* variable-length traversal with relationship uniqueness: every trail of 1..maxHops edges from start.
+     Per hop: how many trails end there and how many distinct nodes they reach. */
+  trails(start, type, maxHops, dir){
+    const per = Array.from({length:maxHops}, ()=> ({paths:0, ends:new Set(), first:null})); let read = 0;
+    const go = (at, used, nodes)=>{ if(used.length===maxHops) return;
+      for(const {e, to} of this.hop(at, type, dir || 'both')){ read++; if(used.includes(e)) continue;
+        const h = per[used.length]; h.paths++; if(to!==start) h.ends.add(to); if(!h.first) h.first = nodes.concat(to);
+        used.push(e); go(to, used, nodes.concat(to)); used.pop(); } };
+    go(start, [], [start]);
+    return {per:per.map(h=> ({paths:h.paths, ends:[...h.ends], first:h.first})), read};
+  }
+  /* Dijkstra on a numeric edge property, both directions (roads). Returns the order nodes were settled in. */
+  dijkstra(a, prop, type){
+    const dist = new Map([[a, 0]]), parent = new Map(), done = new Set(), order = []; let read = 0;
+    while(true){ let u = null; for(const [n, d] of dist) if(!done.has(n) && (u===null || d < dist.get(u) || (d===dist.get(u) && n < u))) u = n;
+      if(u===null) break; done.add(u); const front = [];
+      for(const {e, to} of this.hop(u, type, 'both')){ read++; const nd = dist.get(u) + e.props[prop];
+        if(!done.has(to) && (!dist.has(to) || nd < dist.get(to))){ dist.set(to, nd); parent.set(to, u); front.push(to); } }
+      order.push({n:u, d:dist.get(u), relaxed:front}); }
+    return {order, dist, parent, read, path:b=>{ if(!dist.has(b)) return null; const p = [b]; while(p[0]!==a) p.unshift(parent.get(p[0])); return p; }};
+  }
+  /* connected components, ignoring direction, over the given relationship types */
+  components(types){
+    const seen = new Set(), out = [];
+    for(const id of this.nodes.keys()){ if(seen.has(id)) continue; const comp = [id]; seen.add(id);
+      for(let i=0; i<comp.length; i++) for(const {e, to} of this.hop(comp[i], null, 'both')){ if(types && !types.includes(e.type)) continue; if(!seen.has(to)){ seen.add(to); comp.push(to); } }
+      out.push(comp); }
+    return out;
+  }
+  /* PageRank by power iteration on out-edges. Pages without out-links share their rank with every page (as NetworkX
+     does). Returns the rank after each iteration, starting with the uniform guess. */
+  pagerank(d, iters, type){
+    const ids = [...this.nodes.keys()], N = ids.length; let r = new Map(ids.map(x=> [x, 1/N])); const hist = [r];
+    for(let it=0; it<iters; it++){ const nx = new Map(ids.map(x=> [x, (1 - d)/N])); let dang = 0;
+      for(const u of ids){ const outs = this.nbrs(u, type, 'out'); if(!outs.length){ dang += r.get(u); continue; } for(const v of outs) nx.set(v, nx.get(v) + d*r.get(u)/outs.length); }
+      ids.forEach(x=> nx.set(x, nx.get(x) + d*dang/N)); r = nx; hist.push(r); }
+    return hist;
+  }
 }
 
 /* ---------- time series: points bucketed into time chunks; downsampling and retention work on whole chunks ---------- */
