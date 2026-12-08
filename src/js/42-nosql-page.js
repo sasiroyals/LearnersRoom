@@ -23,12 +23,12 @@ const NQ_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_IC
 /* ---------- the simulation player ---------- */
 function nqDwell(st){ const n = String(st.note || '').replace(/<[^>]+>/g, '').length; return Math.max(1300, Math.min(3600, 900 + n*24)); }
 function nqPlayer(host, simId, o={}){
-  const S = NQ_SIMS[simId];
+  const S = (o.sims || NQ_SIMS)[simId];   /* another module (LLMs) passes its own registry and engine labels */
   const P = {S, id:simId, p:{}, run:null, i:0, play:false, timer:0, alive:true, err:''};
   S.controls.forEach(c=> P.p[c.k] = c.def);
   Object.assign(P.p, o.p || {});
   const q = s => host.querySelector(s);
-  P.compute = ()=>{ try{ P.run = S.run(P.p); P.err = ''; }catch(e){ P.err = e.message; P.run = P.run || {steps:[{note:'This input could not run: ' + esc(e.message), view:null}]}; } P.i = Math.min(P.i, P.run.steps.length - 1); };
+  P.compute = ()=>{ try{ P.run = S.run(P.p); P.err = ''; }catch(e){ P.err = e.message; P.run = {steps:[{note:'This input could not run: ' + esc(e.message), view:null}]}; }   /* show why, never the previous run's picture */ P.i = Math.min(P.i, P.run.steps.length - 1); };
   P.stop = ()=>{ clearTimeout(P.timer); P.play = false; P.syncPlay(); };
   P.kill = ()=>{ P.stop(); P.alive = false; };
   P.start = ()=>{ if(!P.alive) return; if(P.i >= P.run.steps.length - 1) P.go(0, true); P.play = true; P.syncPlay(); P.tick(); };
@@ -80,7 +80,7 @@ function nqPlayer(host, simId, o={}){
     box.querySelectorAll('[data-run]').forEach(b=> b.onclick = ()=>{ const t = box.querySelector(`input[data-c="${b.dataset.run}"]`); P.set({[t.dataset.c]: t.value}); });
   };
   P.render = ()=>{
-    const E = NQ_ENGINES[S.engine];
+    const E = (o.engines || NQ_ENGINES)[S.engine];
     host.innerHTML = `<div class="ds-ws nq-ws${o.compact ? ' compact' : ''}">
       <section class="ds-stage nq-stage" aria-label="${esc(S.title)} simulation">
         <div class="ds-stage-top"><span class="nq-model" tabindex="0" aria-describedby="nq-model-${esc(simId)}">${esc(E.name)}<span class="nq-model-tip" role="tooltip" id="nq-model-${esc(simId)}">${esc(E.real)}</span></span><span class="ds-inp">${esc(S.title)}</span><span class="spacer"></span>

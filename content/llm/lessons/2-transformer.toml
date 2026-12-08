@@ -1,0 +1,542 @@
+# Track 2, "Inside a transformer". Same fields as 1-text.toml. Every number in these lessons comes from the teaching
+# model's real forward pass; "see" lines quote what the simulation shows for that input.
+
+[[lesson]]
+id = "attention"
+title = "Attention"
+level = "Intermediate"
+sim = "attention"
+tags = ["attention", "context", "weights", "transformer"]
+what = "Attention lets each token decide how much to take from every earlier token, using weights that add up to 100%."
+analogy = "In a noisy room you hear everyone, but you tune in to the one person who said your name."
+problem = "To finish \"the dog found its …\", the word that matters is \"dog\", three words back. The next word \"bone\" depends on it. How does the model know to look there?"
+why = """Older models read one word at a time and squeezed everything so far into one memory vector. Facts from far back faded.
+
+The model needs a way to reach back directly to whichever earlier word is useful, whatever the distance."""
+idea = """For each token, give every earlier token a score for how useful it is right now. Softmax turns the scores into weights that add up to 100%.
+
+Blend the earlier tokens' information by those weights. The model learns how to score during training."""
+watch = [
+  "The bars over each word: how much attention the last word gives it.",
+  "The animal word getting almost all of it.",
+  "The next-word guess matching that animal's home.",
+]
+explore = "Change the animal and the verb. Does the head still find the animal?"
+use = "Every modern language model, and many models for images, audio and proteins."
+avoid = "Reading attention weights as a full explanation of a decision. They show where information flowed in one head, not why the final answer came out."
+costs = [
+  "Every token scores every earlier token: work grows with the square of the length.",
+  "The scores must be kept in memory while generating, which limits long contexts (see the KV cache lesson).",
+]
+mistakes = [
+  "Thinking attention is hand-written rules. The model learned where to look.",
+  "Assuming every head attends to something meaningful. Some do; many do subtle or no obvious things.",
+]
+
+[[lesson.tries]]
+say = "Another animal."
+set = { text = "the bee found its" }
+see = "Head 2 puts 94% of its attention on \"bee\", and the model expects \"hive\" (95%)."
+
+[[lesson.tries]]
+say = "A colour fact."
+set = { text = "the sky is" }
+see = "Head 1 puts 96% on \"sky\", and the model expects \"blue\" (99%)."
+
+[[lesson.tries]]
+say = "Counting."
+set = { text = "one two three" }
+see = "Head 1 puts 67% on \"three\" itself, the newest number, and the model expects \"four\" (90%). For counting, the last word is what matters."
+
+[[lesson.real]]
+title = "Attention in a few lines"
+lang = "Python"
+code = '''import torch, torch.nn.functional as F
+def attention(q, k, v, causal=True):
+    scores = q @ k.transpose(-2, -1) / q.shape[-1] ** 0.5
+    if causal:
+        T = scores.shape[-1]
+        scores = scores.masked_fill(torch.ones(T, T).triu(1).bool(), float("-inf"))
+    return F.softmax(scores, dim=-1) @ v'''
+
+[[lesson.real]]
+title = "Asking a real model for its attention"
+note = "Open models can return their attention weights. Closed models served by an API do not expose them."
+lang = "Python"
+code = '''from transformers import AutoModel, AutoTokenizer
+tok = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModel.from_pretrained("gpt2", output_attentions=True)
+out = model(**tok("the dog found its", return_tensors="pt"))
+print(out.attentions[0].shape)   # (batch, heads, tokens, tokens)'''
+
+[[lesson.quiz]]
+q = "What do a token's attention weights add up to?"
+opts = ["The number of tokens", "100%", "It depends on the sentence"]
+a = 1
+why = "Softmax makes them a share: they always add up to one."
+
+[[lesson.quiz]]
+q = "Who decides where a head should look?"
+opts = ["Engineers write the rules", "The model learns it during training", "It always looks at the previous word"]
+a = 1
+why = "Attention patterns are learned because they help predict the next token."
+
+[[lesson]]
+id = "self-attention"
+title = "Self-attention and the causal mask"
+level = "Intermediate"
+sim = "self-attention"
+tags = ["self-attention", "causal mask", "attention matrix", "softmax"]
+what = "In self-attention every token in the text attends to the tokens of the same text, all at once, filling a whole table of weights."
+analogy = "Everyone in a meeting writes down how much each earlier speaker matters to them. The table of all those notes is the attention matrix."
+problem = "Attention for one word is useful, but a model must build a picture of every word in context, and do it fast."
+why = """Working one word at a time is slow. The table for all words can be computed in one go with matrix maths, which GPUs do extremely fast.
+
+But a model that writes text must not peek at words that come later, or it would learn to cheat during training."""
+idea = """Compute a score for every pair of tokens, then hide (mask) every pair where the column word comes after the row word.
+
+Softmax each row. Each token's output is the weighted blend of the words it may see."""
+watch = [
+  "The full table of scores, with the hidden upper corner.",
+  "Each row turning into weights, one row at a time.",
+  "Which word each row looks at most.",
+]
+explore = "Switch heads on the same sentence. Which head looks back at the animal, and which looks at the word itself or the start?"
+use = "Inside every transformer layer, for every head."
+avoid = "Removing the mask in a model that writes text: it learns to copy the answer instead of predicting it."
+costs = [
+  "A table of tokens × tokens per head per layer: big for long texts.",
+  "All rows at once is fast for training; when generating, rows are added one at a time (the KV cache helps).",
+]
+mistakes = [
+  "Forgetting the mask when writing your own decoder.",
+  "Thinking the start marker is useless. Models often park attention there when nothing else is useful.",
+]
+
+[[lesson.tries]]
+say = "Use head 1 on the same sentence."
+set = { head = "0" }
+see = "Head 1 also locks onto \"bee\": \"lost\" gives it 78%, \"its\" 88% and \"hive\" 64%."
+
+[[lesson.tries]]
+say = "Counting with head 2."
+set = { text = "two three four five", head = "1" }
+see = "Every row of this head looks mostly at \"two\", the first number: 57%, 47%, 43% and 54%."
+
+[[lesson.real]]
+title = "The mask"
+lang = "Python"
+code = '''import torch
+T = 5
+mask = torch.triu(torch.ones(T, T), diagonal=1).bool()   # True = hidden
+print(mask.int())'''
+
+[[lesson.quiz]]
+q = "Why are later words hidden in a model that writes text?"
+opts = ["To save memory", "When writing, later words do not exist yet, so training must not let the model see them", "Later words are less important"]
+a = 1
+why = "Without the mask, training would teach the model to look at the answer."
+
+[[lesson.quiz]]
+q = "Why can transformers train so fast?"
+opts = ["They read one word at a time", "The whole attention table is computed at once with matrix maths", "They skip attention"]
+a = 1
+why = "All positions are processed in parallel, which suits GPUs."
+
+[[lesson]]
+id = "qkv"
+title = "Query, key and value"
+level = "Intermediate"
+sim = "qkv"
+tags = ["query", "key", "value", "qkv", "scaled dot product"]
+what = "Each token is turned into three vectors: a query (what it looks for), a key (what it offers) and a value (what it hands over); attention scores are query · key."
+analogy = "A library: your question is the query, the labels on the books are the keys, and the books' contents are the values you take home."
+problem = "We said attention gives each earlier word a score. But how is that score computed, from just numbers?"
+why = """Comparing the raw embeddings would mean a word can only look for words like itself.
+
+A word like \"its\" needs to find an animal, which looks nothing like \"its\". It must be able to ask for something different from what it is."""
+idea = """Multiply each token's vector by three learned matrices to get its query, key and value.
+
+Score = query · key ÷ √(size). Softmax the scores. Output = sum of weight × value."""
+watch = [
+  "The query of the last word.",
+  "Each key, and the score it gets: one dot product each.",
+  "Softmax turning scores into weights, and the weighted values adding up.",
+]
+explore = "Compare the scores of head 1 and head 2 for the same word. Which head is more certain?"
+use = "This is the attention formula in every transformer."
+avoid = "Skipping the division by √size in your own code: scores grow with vector size and softmax becomes all-or-nothing."
+costs = [
+  "Three matrices per head per layer: a large share of a model's weights.",
+  "Keys and values of every earlier token must be kept while generating (the KV cache).",
+]
+mistakes = [
+  "Mixing up key and value. Keys decide where to look; values decide what is taken.",
+  "Forgetting that each head has its own three matrices.",
+]
+
+[[lesson.tries]]
+say = "Another animal, head 2."
+set = { text = "the fox loved its", head = "1" }
+see = "\"fox\" gets 79% of the weight; the start marker only 3.0%."
+
+[[lesson.tries]]
+say = "The same sentence, head 1."
+set = { text = "the fox loved its", head = "0" }
+see = "Head 1 is even more focused: \"fox\" 86%, \"loved\" 11%."
+
+[[lesson.real]]
+title = "Q, K and V as layers"
+lang = "Python"
+code = '''import torch
+d, d_head = 24, 12
+Wq, Wk, Wv = (torch.nn.Linear(d, d_head, bias=False) for _ in range(3))
+x = torch.randn(5, d)                 # 5 tokens
+q, k, v = Wq(x), Wk(x), Wv(x)
+w = torch.softmax(q @ k.T / d_head ** 0.5, dim=-1)
+out = w @ v'''
+
+[[lesson.quiz]]
+q = "The score between two tokens is:"
+opts = ["value · value", "query of one · key of the other, divided by √size", "the distance between their IDs"]
+a = 1
+why = "Scaled dot product: query · key / √d."
+
+[[lesson.quiz]]
+q = "What does a token pass on to whoever attends to it?"
+opts = ["Its query", "Its key", "Its value"]
+a = 2
+why = "Keys decide the weights; values are what gets blended."
+
+[[lesson]]
+id = "multi-head-attention"
+title = "Multi-head attention"
+level = "Intermediate"
+sim = "multi-head"
+tags = ["multi-head attention", "heads", "concatenate", "output projection"]
+what = "Multi-head attention runs several attention heads side by side, each with its own Q, K and V, so one layer can track several relationships at once."
+analogy = "A team reading a contract: one person checks names, another dates, another amounts. Together they catch more than one person reading for everything."
+problem = "In \"anna ate the sweet …\", the next word depends on several things at once: that this is about eating, and who is eating. One set of weights must pick one focus."
+why = """One head blends words by one set of weights, so it tends to settle on one kind of relationship.
+
+Language has many at the same time: grammar, who did what, what came just before."""
+idea = """Split the vector into parts and give each part its own head. Each head attends in its own way.
+
+Join (concatenate) the heads' outputs and mix them with one more matrix. Add the result back to the token's vector."""
+watch = [
+  "The two heads' tables side by side.",
+  "Rows where the heads look at different words.",
+  "The joined output being mixed and added back.",
+]
+explore = "Find a word where the two heads agree, and one where they disagree."
+use = "Every transformer layer has several heads: GPT-2 small has 12 per layer."
+avoid = "Assuming more heads is always better: each head gets a smaller slice of the vector."
+costs = [
+  "More heads: more patterns, but each works with fewer numbers.",
+  "The same total maths as one big head of the full size, roughly.",
+]
+mistakes = [
+  "Thinking heads are assigned topics by people. They specialise during training, often in ways that are hard to name.",
+  "Forgetting the output matrix (Wo) that mixes the heads together.",
+]
+
+[[lesson.tries]]
+say = "The animal sentence."
+set = { text = "the dog found its" }
+see = "On \"its\", head 1 looks most at \"found\" and head 2 at \"dog\": two different relationships at once."
+
+[[lesson.tries]]
+say = "Counting."
+set = { text = "one two three four" }
+see = "On \"four\", head 1 looks at \"three\" (the word just before) and head 2 at \"two\"."
+
+[[lesson.real]]
+title = "PyTorch's built-in layer"
+lang = "Python"
+code = '''import torch
+mha = torch.nn.MultiheadAttention(embed_dim=24, num_heads=2, batch_first=True)
+x = torch.randn(1, 5, 24)
+mask = torch.triu(torch.ones(5, 5), 1).bool()
+out, weights = mha(x, x, x, attn_mask=mask)
+print(weights.shape)   # (1, 5, 5), averaged over heads'''
+
+[[lesson.quiz]]
+q = "Why use several heads?"
+opts = ["To use less memory", "So one layer can attend to several relationships at once", "Because one head cannot use softmax"]
+a = 1
+why = "Each head has its own Q, K and V, so each can look for something different."
+
+[[lesson.quiz]]
+q = "What happens to the heads' outputs?"
+opts = ["The best one is kept", "They are joined and mixed by an output matrix", "They are averaged and thrown away"]
+a = 1
+why = "Concatenate, then multiply by Wo."
+
+[[lesson]]
+id = "transformer-block"
+title = "The transformer block"
+level = "Intermediate"
+sim = "block"
+tags = ["transformer", "layer norm", "residual", "feed-forward", "mlp", "logits"]
+what = "A transformer block is attention followed by a small feed-forward network, each wrapped with layer norm and a residual (add-back) connection."
+analogy = "An assembly line where each station adds a part to the car instead of building a new car: the car keeps everything it already had."
+problem = "Attention moves information between words. But the model must also work on that information, and stacking many layers must not destroy what earlier layers found."
+why = """Very deep networks are hard to train: signals fade or blow up as they pass many layers.
+
+And attention only mixes; it does not compute much on its own."""
+idea = """Normalise, attend, add the result back. Normalise, run a small two-layer network on each token, add back.
+
+The add-back (residual) means each part only adds a correction. Stack the same block many times."""
+watch = [
+  "The vector changing at each station.",
+  "How few of the 48 hidden units switch on.",
+  "The final vector turning into odds for the next word.",
+]
+explore = "Compare how many hidden units switch on for different sentences."
+use = "This block, repeated, is the body of every GPT-style model."
+avoid = "Removing residual connections or normalisation in deep models: training becomes unstable."
+costs = [
+  "The feed-forward network holds about two thirds of a large model's weights.",
+  "More blocks: better models, more memory and slower answers.",
+]
+mistakes = [
+  "Thinking attention does all the work. The feed-forward part is where much knowledge is stored.",
+  "Forgetting that the vector size stays the same from block to block.",
+]
+
+[[lesson.tries]]
+say = "The animal sentence."
+set = { text = "the dog found its" }
+see = "Attention takes mostly from \"dog\", no hidden unit switches on here (0 of 48), and the result is \"bone\" 99%."
+
+[[lesson.tries]]
+say = "Counting."
+set = { text = "one two three" }
+see = "3 of 48 hidden units switch on, and the model expects \"four\" 90%."
+
+[[lesson.real]]
+title = "One block in PyTorch"
+lang = "Python"
+code = '''import torch.nn as nn
+class Block(nn.Module):
+    def __init__(self, d=24, heads=2, hidden=48):
+        super().__init__()
+        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.attn = nn.MultiheadAttention(d, heads, batch_first=True)
+        self.mlp = nn.Sequential(nn.Linear(d, hidden), nn.ReLU(), nn.Linear(hidden, d))
+    def forward(self, x, mask):
+        a = self.ln1(x)
+        x = x + self.attn(a, a, a, attn_mask=mask)[0]
+        return x + self.mlp(self.ln2(x))'''
+
+[[lesson.quiz]]
+q = "What does the residual connection do?"
+opts = ["Replaces the vector with the layer's output", "Adds the layer's output to the vector it got", "Removes noise"]
+a = 1
+why = "Add-back keeps what the token had, so each layer only adds a correction."
+
+[[lesson.quiz]]
+q = "Attention moves information between tokens. What does the feed-forward network do?"
+opts = ["It also mixes tokens", "It processes each token on its own", "It picks the next word"]
+a = 1
+why = "The feed-forward network works on one token at a time."
+
+[[lesson]]
+id = "encoder-decoder"
+title = "Encoders and decoders"
+level = "Intermediate"
+sim = "enc-dec"
+tags = ["encoder", "decoder", "bert", "gpt", "t5", "cross-attention"]
+what = "A decoder lets each token see only earlier tokens and can write text; an encoder lets every token see every token and is built for understanding."
+analogy = "Reading a whole paragraph before marking it (encoder) versus writing a story word by word without knowing what comes next (decoder)."
+problem = "Some jobs need to understand a whole text at once (is this email spam?). Others need to produce text (reply to it). Should one model do both the same way?"
+why = """Looking both ways gives each word the full context, which helps understanding.
+
+But a model that writes cannot look at words it has not written yet."""
+idea = """Decoder-only (GPT, Claude, Llama): masked attention, trained to predict the next token.
+
+Encoder-only (BERT): full attention, trained to fill in hidden words. Encoder-decoder (T5, the original transformer): an encoder reads the input, a decoder writes while also attending to the encoder."""
+watch = [
+  "The hidden upper corner in the decoder.",
+  "The same table with nothing hidden in the encoder.",
+  "How much attention early words give to later ones once they can.",
+]
+explore = "Switch between decoder and encoder. Which rows change most?"
+use = "Decoders for chat and writing; encoders for search, classification and embeddings; encoder-decoders for translation and summaries."
+avoid = "Using an encoder model to write text; it was not trained to generate."
+costs = [
+  "Encoders see more context but cannot generate.",
+  "Decoders can generate but each word sees only one side.",
+]
+mistakes = [
+  "Thinking modern chat models are encoder-decoders. Most are decoder-only.",
+  "Reading meaning into this teaching model's encoder numbers: it was trained only as a decoder.",
+]
+
+[[lesson.tries]]
+say = "Show the encoder view."
+set = { mode = "enc" }
+see = "With the mask gone, \"the\" puts 100% of its attention on later words."
+
+[[lesson.real]]
+title = "An encoder and a decoder"
+lang = "Python"
+code = '''from transformers import pipeline
+fill = pipeline("fill-mask", model="bert-base-uncased")          # encoder
+print(fill("the dog found its [MASK]."))
+gen = pipeline("text-generation", model="gpt2")                   # decoder
+print(gen("the dog found its", max_new_tokens=3))'''
+
+[[lesson.quiz]]
+q = "Which kind of model can write text one token at a time?"
+opts = ["Encoder-only", "Decoder", "Neither"]
+a = 1
+why = "Decoders are trained to predict the next token from earlier ones."
+
+[[lesson.quiz]]
+q = "What is cross-attention?"
+opts = ["A decoder attending to the encoder's vectors", "Attention between two heads", "Attention across two GPUs"]
+a = 0
+why = "In encoder-decoder models, the decoder's queries look at the encoder's keys and values."
+
+[[lesson]]
+id = "next-token-prediction"
+title = "Next-token prediction"
+level = "Intermediate"
+sim = "next-token"
+tags = ["next token", "logits", "softmax", "probabilities", "language modelling"]
+what = "At the end of the model, the last token's vector is turned into a score (logit) for every token in the vocabulary, and softmax turns the scores into odds."
+analogy = "A weather forecast: not \"it will rain\" but \"70% rain, 20% cloud, 10% sun\"."
+problem = "After all the layers, we have a vector of numbers for the last token. We need an answer: which word comes next?"
+why = """The model is never certain. Many words can fit. A single answer would hide that.
+
+Odds also make training possible: the model is told the real next word and nudged to give it higher odds."""
+idea = """Multiply the final vector by the output matrix: one score per vocabulary token.
+
+Softmax: e to the power of each score, divided by the total. Scores become odds that add up to 100%."""
+watch = [
+  "The scores: they can be negative and do not add up to anything.",
+  "Softmax turning them into odds.",
+  "How a small gap in score becomes a big gap in odds.",
+]
+explore = "Find a prompt where the odds are spread over many words."
+use = "Every generation step of every language model ends this way."
+avoid = "Treating odds as truth. A model can be very sure and wrong."
+costs = [
+  "The output layer has one row per vocabulary token: big vocabularies make it slow.",
+  "Odds reflect the training text, including its errors.",
+]
+mistakes = [
+  "Confusing logits with probabilities.",
+  "Thinking the model picks the word. It gives odds; a sampling rule picks.",
+]
+
+[[lesson.tries]]
+say = "Another colour fact."
+set = { text = "the snow is" }
+see = "\"white\" is the top choice at 95%."
+
+[[lesson.tries]]
+say = "Just \"the\"."
+set = { text = "the" }
+see = "The top choice, \"bird\", has only 13%: many animals and things can follow \"the\"."
+
+[[lesson.tries]]
+say = "A name."
+set = { text = "leo" }
+see = "\"ate\" leads with 49%: in the stories, people eat more often than they do anything else."
+
+[[lesson.real]]
+title = "Next-token odds from an open model"
+lang = "Python"
+code = '''import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+tok = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2")
+logits = model(**tok("the sky is", return_tensors="pt")).logits[0, -1]
+p = torch.softmax(logits, -1)
+print([(tok.decode(i), round(p[i].item(), 3)) for i in p.topk(5).indices])'''
+
+[[lesson.quiz]]
+q = "What does softmax do to the scores?"
+opts = ["Sorts them", "Turns them into odds that add up to 100%", "Removes the negative ones"]
+a = 1
+why = "e^score / sum of e^scores."
+
+[[lesson.quiz]]
+q = "During training, what is the model pushed to do?"
+opts = ["Give higher odds to the token that really came next", "Use more words", "Make scores positive"]
+a = 0
+why = "Training lowers −log(odds of the real next token)."
+
+[[lesson]]
+id = "autoregressive-generation"
+title = "Autoregressive generation"
+level = "Intermediate"
+sim = "generate"
+tags = ["generation", "autoregressive", "greedy", "sampling", "decoding"]
+what = "Autoregressive generation writes text one token at a time, feeding each new token back in to predict the next."
+analogy = "A game of consequences played alone: write a word, read the whole line again, write the next."
+problem = "The model only predicts one next token. How do we get a whole sentence or answer out of it?"
+why = """There is no shortcut: each token depends on the ones before it, including the ones the model just wrote.
+
+So generation is a loop, and every loop is a full pass through the model."""
+idea = """Predict odds, pick a token, add it to the text, repeat until a stop token or a length limit.
+
+Picking the top token every time (greedy) is predictable. Drawing by the odds gives variety."""
+watch = [
+  "The odds at each step and which word is picked.",
+  "Each new word joining the text and being read back in.",
+  "The stop at the full stop.",
+]
+explore = "Keep \"Draw by the odds\" and try seeds 1 to 10. How many different sentences does the model write?"
+use = "Every chat answer, every completion and every agent step."
+avoid = "Expecting the same answer twice when sampling, unless you fix the seed and the provider supports it."
+costs = [
+  "One full model pass per token: long answers are slow.",
+  "An early wrong word is built upon by every later word.",
+]
+mistakes = [
+  "Thinking the model plans the whole answer first. Each token is chosen with only the text so far.",
+  "Forgetting to set a length limit.",
+]
+
+[[lesson.tries]]
+say = "Draw by the odds with seed 7."
+set = { how = "sample", seed = 7 }
+see = "\"maya ate the big egg .\": at the adjective step the draw picks \"big\", not the favourite \"sweet\"."
+
+[[lesson.tries]]
+say = "Start with \"the bee\" and always take the top word."
+set = { text = "the bee", how = "greedy" }
+see = "\"the bee loved its hive .\": once \"bee\" is written, attention keeps it in view until \"hive\"."
+
+[[lesson.tries]]
+say = "Start counting."
+set = { text = "one", how = "greedy" }
+see = "\"one two three four five six .\": every step above 90% sure."
+
+[[lesson.real]]
+title = "The loop, written out"
+lang = "Python"
+code = '''import torch
+def generate(model, ids, max_new=20, stop_id=None):
+    for _ in range(max_new):
+        logits = model(ids).logits[:, -1]
+        next_id = logits.argmax(-1, keepdim=True)   # greedy
+        ids = torch.cat([ids, next_id], dim=1)
+        if stop_id is not None and next_id.item() == stop_id:
+            break
+    return ids'''
+
+[[lesson.quiz]]
+q = "Why does a long answer take longer to generate?"
+opts = ["Each token needs its own pass through the model", "The model reads slower", "Long answers use bigger models"]
+a = 0
+why = "Generation is a loop: one pass per new token."
+
+[[lesson.quiz]]
+q = "With greedy picking and the same prompt, the output is:"
+opts = ["Different each time", "The same each time", "Random"]
+a = 1
+why = "Greedy always takes the top token, so it is deterministic."
