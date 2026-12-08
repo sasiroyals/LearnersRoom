@@ -1,0 +1,911 @@
+# Track 4, "Inference". Same fields as 1-text.toml. Lessons on logits, sampling and search run the teaching model for
+# real. Lessons on speed and cost use the Serving model: a stated cost model (operations and bytes counted from a
+# model's shape, divided by round numbers for one accelerator), labelled on the stage. "see" lines quote the simulation.
+
+[[lesson]]
+id = "logits"
+title = "Logits"
+level = "Beginner"
+sim = "logits"
+tags = ["logits", "scores", "output layer", "log-odds"]
+what = "Logits are the raw scores a model gives every word in its vocabulary before they are turned into odds."
+analogy = "Judges give each contestant a score. The scores only mean something when compared with each other."
+problem = "The model has read \"the sky is\". How does one vector of numbers become a preference for \"blue\" over 59 other words?"
+why = """The model needs one number per possible next word, so it can compare them all.
+
+A single matrix multiply turns the last vector into exactly that: one score per word."""
+idea = """Each word owns a column of weights in the output layer. Its score is the last vector times that column, plus a bias.
+
+Only the gaps between scores matter: a gap of d means e^d times as likely."""
+watch = [
+  "The last vector, the only input to the scores.",
+  "One word's score built from the vector and its column.",
+  "Scores for all words, positive and negative.",
+  "The gap between the top two turned into an odds ratio.",
+]
+explore = "Try a prompt where the model is sure and one where it is not. How big is the gap between the top two scores?"
+use = "APIs can return log-probabilities for each token; they are logits after softmax, used for confidence checks and classification."
+avoid = "Comparing raw logits between different prompts or models. Only gaps within one prediction mean something."
+costs = [
+  "The output layer has one column per vocabulary word, so big vocabularies make it a large share of the weights.",
+  "Every word is scored at every step, even though only one is chosen.",
+]
+mistakes = [
+  "Treating a logit as a probability.",
+  "Thinking a negative logit means the word is impossible. It is only less likely than the others.",
+]
+
+[[lesson.tries]]
+say = "A sure prompt."
+set = { text = "the dog found its" }
+see = "\"bone\" scores 12.51 and beats \"nest\" by 5.48: 239.5 times as likely."
+
+[[lesson.tries]]
+say = "Counting."
+set = { text = "one two three" }
+see = "\"four\" leads \".\" by only 2.24, so it is just 9.4 times as likely."
+
+[[lesson.real]]
+title = "Getting the logits from a real model"
+lang = "Python"
+code = '''import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+tok = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2").eval()
+ids = tok("The sky is", return_tensors="pt").input_ids
+with torch.no_grad():
+    logits = model(ids).logits[0, -1]          # one score per vocabulary token
+top = torch.topk(logits, 5)
+print([(tok.decode(i), round(s.item(), 2)) for s, i in zip(top.values, top.indices)])'''
+
+[[lesson.quiz]]
+q = "Two words' logits differ by 2. How much more likely is the higher one?"
+opts = ["2 times", "About 7.4 times (e²)", "It depends on the other words"]
+a = 1
+why = "After softmax, the ratio of two words' odds is e to the gap between their logits."
+
+[[lesson.quiz]]
+q = "What happens to the odds if you add 10 to every logit?"
+opts = ["Nothing changes", "The top word gets more likely", "All odds rise"]
+a = 0
+why = "Softmax only depends on differences between scores."
+
+[[lesson]]
+id = "softmax"
+title = "Softmax"
+level = "Beginner"
+sim = "softmax"
+tags = ["softmax", "probabilities", "numerical stability", "exponent"]
+what = "Softmax turns any list of scores into odds that are all positive and add up to 100%."
+analogy = "Sharing a prize: everyone gets a share that grows fast with their score, and the shares always add up to the whole prize."
+problem = "Scores can be negative, huge or tiny. To pick a word we need proper odds."
+why = """We need every word to get a positive share, higher scores to get more, and the shares to add up to one.
+
+The exponential does the first two; dividing by the total does the third."""
+idea = """Subtract the largest score from all of them (for safety), raise e to each, then divide each by their sum.
+
+Done naively with large scores, e to the score is too big for a computer, so real code always subtracts first."""
+watch = [
+  "The top scores.",
+  "The top score shifted to 0.",
+  "Each score turned into e^score.",
+  "Dividing by the sum: odds that add up to 100%.",
+  "What goes wrong without the subtraction.",
+]
+explore = "Try a sure prompt and an open one. How much of the total does the top word take in each?"
+use = "The last step of every language model's prediction, inside attention, and in most classifiers."
+avoid = "Writing softmax as exp(x) / sum(exp(x)) without subtracting the maximum."
+costs = [
+  "Needs every score first: the whole vocabulary must be scored even if you only want the top word.",
+  "Exponentials are slower than additions; fast kernels fuse softmax with the steps around it.",
+]
+mistakes = [
+  "Forgetting the subtraction and getting infinities or NaN.",
+  "Reading softmax odds as calibrated confidence; models can be confidently wrong.",
+]
+
+[[lesson.tries]]
+say = "A very sure prompt."
+set = { text = "the sky is" }
+see = "\"blue\" scores 12.89, far above \"green\" at 7.54, and takes 99% of the odds."
+
+[[lesson.real]]
+title = "A safe softmax"
+lang = "Python"
+code = '''import numpy as np
+def softmax(z):
+    z = np.asarray(z, dtype=float)
+    e = np.exp(z - z.max())      # the largest becomes e^0 = 1: no overflow
+    return e / e.sum()
+print(softmax([1000, 999]))      # [0.731 0.269]'''
+
+[[lesson.quiz]]
+q = "Why subtract the largest score before taking exponents?"
+opts = ["To change the answer", "To keep the numbers from overflowing; the result is the same", "To make the odds add up to 100%"]
+a = 1
+why = "Subtracting a constant from every score leaves softmax unchanged but keeps e^x in range."
+
+[[lesson.quiz]]
+q = "Can softmax give a word exactly 0%?"
+opts = ["Yes, for negative scores", "No, every word gets a positive share, though it can be tiny", "Only for the start marker"]
+a = 1
+why = "e to any finite number is positive."
+
+[[lesson]]
+id = "temperature"
+title = "Temperature"
+level = "Beginner"
+sim = "temperature"
+tags = ["temperature", "sampling", "creativity", "entropy", "randomness"]
+what = "Temperature divides the scores before softmax: below 1 it sharpens the odds, above 1 it flattens them."
+analogy = "A volume knob for surprise: turn it down for the safe answer every time, up for more variety."
+problem = "Always picking the top word gives the same answer every time. Drawing by the odds sometimes picks oddities. How do we control the balance?"
+why = """Different jobs need different amounts of variety: code and facts want the likely word; brainstorming wants options.
+
+One number that reshapes the odds gives that control."""
+idea = """Divide every score by the temperature T, then softmax. Small T widens the gaps, so the top word takes almost everything. Large T shrinks the gaps, so unlikely words get real odds.
+
+Then draw words by the new odds with a seeded random generator, so the same seed repeats."""
+watch = [
+  "The odds at temperature 1.",
+  "The same odds after dividing by T.",
+  "How many different words 20 draws produce.",
+]
+explore = "Compare 0.3 and 3. How many different words appear in 20 draws?"
+use = "A setting on nearly every model API. Low for extraction, code and factual answers; higher for creative writing."
+avoid = "High temperature for anything that must be correct or follow a format."
+costs = [
+  "Higher temperature means more variety and more mistakes.",
+  "Results differ run to run unless the seed is fixed.",
+]
+mistakes = [
+  "Thinking temperature adds knowledge or creativity; it only reshapes the same odds.",
+  "Tuning temperature and top-p at the same time and not knowing which helped.",
+]
+
+[[lesson.tries]]
+say = "Low temperature."
+set = { T = "0.3" }
+see = "At 0.3 \"sweet\" takes 99%, and all 20 draws are \"sweet\"."
+
+[[lesson.tries]]
+say = "High temperature."
+set = { T = "3" }
+see = "At 3 the effective choices grow from 2.3 to 20.4, and 20 draws give 8 different words, including \"den\" and \"garden\"."
+
+[[lesson.real]]
+title = "Temperature in an API call"
+lang = "Python"
+code = '''import numpy as np
+def sample(logits, temperature=1.0, rng=np.random.default_rng(0)):
+    if temperature == 0:
+        return int(np.argmax(logits))            # greedy
+    z = np.asarray(logits) / temperature
+    p = np.exp(z - z.max()); p /= p.sum()
+    return int(rng.choice(len(p), p=p))'''
+
+[[lesson.quiz]]
+q = "What does a temperature below 1 do?"
+opts = ["Flattens the odds", "Sharpens the odds towards the top word", "Removes words from the vocabulary"]
+a = 1
+why = "Dividing by a number below 1 makes the gaps between scores bigger."
+
+[[lesson.quiz]]
+q = "Which job suits a low temperature?"
+opts = ["Brainstorming names", "Extracting a date from an invoice", "Writing a poem"]
+a = 1
+why = "Extraction has one right answer; variety only adds errors."
+
+[[lesson]]
+id = "top-k"
+title = "Top-k sampling"
+level = "Intermediate"
+sim = "top-k"
+tags = ["top-k", "sampling", "truncation", "decoding"]
+what = "Top-k sampling keeps only the k most likely words, shares their odds out again, and draws from those."
+analogy = "Only the top k finalists go through to the vote."
+problem = "Even when most odds sit on a few sensible words, there is a long tail of unlikely ones. Drawn often enough, one of them will be picked and derail the text."
+why = """Each tail word is unlikely, but together the tail can hold a real share of the odds.
+
+Cutting it off removes the risk of nonsense while keeping some variety."""
+idea = """Sort by odds, keep the first k, divide each kept word's odds by their total so they add to 100%, then draw.
+
+k = 1 is greedy decoding; k = everything is plain sampling."""
+watch = [
+  "The full odds with their long tail.",
+  "The words cut off and the share of odds they held.",
+  "The kept words' new odds.",
+  "Twenty draws from the kept words only.",
+]
+explore = "Try k = 1, 3 and all 60. Which words can still be drawn in each case?"
+use = "Offered by many open-model servers and some APIs, often together with temperature."
+avoid = "One fixed k for every situation: too many words when the model is sure, too few when it is not."
+costs = [
+  "Removes variety along with nonsense.",
+  "k needs tuning per task.",
+]
+mistakes = [
+  "Forgetting to share the odds out again after cutting.",
+  "Setting k = 1 and expecting varied answers.",
+]
+
+[[lesson.tries]]
+say = "Keep only one word."
+set = { k = "1" }
+see = "k = 1 drops 44% of the odds, \"sweet\" gets 100%, and all 20 draws are the same: greedy."
+
+[[lesson.tries]]
+say = "Keep all 60."
+set = { k = "60" }
+see = "Nothing is cut, and 20 draws include \"park\" twice: a word from the tail that makes no sense after \"maya ate the\"."
+
+[[lesson.real]]
+title = "Top-k in a few lines"
+lang = "Python"
+code = '''import numpy as np
+def top_k_sample(p, k, rng=np.random.default_rng(0)):
+    keep = np.argsort(p)[::-1][:k]          # the k most likely tokens
+    q = p[keep] / p[keep].sum()             # share the odds out again
+    return int(keep[rng.choice(len(keep), p=q)])'''
+
+[[lesson.quiz]]
+q = "What is top-k with k = 1?"
+opts = ["Greedy decoding", "Beam search", "Plain sampling"]
+a = 0
+why = "Only the top word is kept, so it is always chosen."
+
+[[lesson.quiz]]
+q = "What is the main weakness of top-k?"
+opts = ["It is slow", "The same k is wrong for both sure and unsure predictions", "It cannot be combined with temperature"]
+a = 1
+why = "A sure prediction needs few words, an open one needs more; k does not adapt."
+
+[[lesson]]
+id = "top-p"
+title = "Top-p (nucleus) sampling"
+level = "Intermediate"
+sim = "top-p"
+tags = ["top-p", "nucleus sampling", "sampling", "decoding"]
+what = "Top-p sampling keeps the smallest set of most likely words whose odds add up to at least p, then draws from them."
+analogy = "Invite the most popular guests until you have reached 90% of the votes, however many guests that takes."
+problem = "Top-k keeps the same number of words whether the model is sure or torn. We want fewer words when it is sure and more when it is not."
+why = """The odds themselves say how sure the model is.
+
+Cutting where the running total reaches p adapts automatically: one word if it holds 92%, several if the odds are spread out."""
+idea = """Sort by odds and add them up from the top. Stop as soon as the total reaches p. Keep those words, share their odds out again, and draw.
+
+The same p is tried on a sure prompt and an open one."""
+watch = [
+  "The running total climbing word by word.",
+  "Where it crosses p.",
+  "How many words each prompt keeps with the same p.",
+]
+explore = "Set p to 0.5 and then 0.95. How many words does each prompt keep?"
+use = "The most common sampling cut-off in chat APIs, usually with p between 0.9 and 1."
+avoid = "Combining a very low p with a very low temperature: you get greedy decoding with extra steps."
+costs = [
+  "Still needs every word's odds, sorted.",
+  "A high p lets in more of the tail; a low p removes variety.",
+]
+mistakes = [
+  "Thinking p is a number of words.",
+  "Changing p and temperature together when debugging output quality.",
+]
+
+[[lesson.tries]]
+say = "A low p."
+set = { p = "0.5" }
+see = "With p = 0.5 both prompts keep just 1 word: \"bone\" covers 92% on its own, \"sweet\" 56%."
+
+[[lesson.tries]]
+say = "A high p."
+set = { p = "0.95" }
+see = "With p = 0.95 the sure prompt keeps 3 words and the open one keeps 6."
+
+[[lesson.real]]
+title = "Top-p in a few lines"
+lang = "Python"
+code = '''import numpy as np
+def top_p_sample(p, top_p=0.9, rng=np.random.default_rng(0)):
+    order = np.argsort(p)[::-1]
+    total = np.cumsum(p[order])
+    keep = order[: int(np.searchsorted(total, top_p)) + 1]   # smallest set reaching top_p
+    q = p[keep] / p[keep].sum()
+    return int(keep[rng.choice(len(keep), p=q)])'''
+
+[[lesson.quiz]]
+q = "With the same p, why does a sure prompt keep fewer words?"
+opts = ["Its top word alone already covers most of the odds", "p depends on the prompt length", "Sure prompts have fewer words in the vocabulary"]
+a = 0
+why = "When one word holds 92%, the running total passes 0.9 after that word."
+
+[[lesson.quiz]]
+q = "What is another name for top-p sampling?"
+opts = ["Beam search", "Nucleus sampling", "Greedy decoding"]
+a = 1
+why = "The kept set is called the nucleus."
+
+[[lesson]]
+id = "greedy-decoding"
+title = "Greedy decoding"
+level = "Beginner"
+sim = "greedy"
+tags = ["greedy decoding", "argmax", "deterministic", "decoding"]
+what = "Greedy decoding always picks the single most likely next word, so the same prompt always gives the same text."
+analogy = "Always taking the road that looks best at each junction, without looking at the map."
+problem = "We want one dependable answer, with no randomness. Is taking the best word each time enough to get the best sentence?"
+why = """Picking the top word is fast and repeatable.
+
+But a sentence's odds are the product of all its words. A slightly worse word now can lead to much better words later."""
+idea = """At every step take the top word, add it, and repeat until a full stop.
+
+Multiply the chosen words' odds to get the whole sentence's odds, then compare with a wider search."""
+watch = [
+  "Each step's top word and its odds.",
+  "The finished sentence and its odds as a whole.",
+  "A wider search finding a more likely sentence.",
+]
+explore = "Start from \"the\", \"ben\" and \"maya\". When does greedy miss the most likely sentence?"
+use = "Short factual answers, classification by generation, and tests that need repeatable output (temperature 0)."
+avoid = "Long creative text: greedy output tends to be bland and can loop."
+costs = [
+  "Can miss better sentences that start with a less likely word.",
+  "No variety at all.",
+]
+mistakes = [
+  "Assuming temperature 0 is perfectly repeatable on every server; batching and hardware can still cause tiny differences.",
+  "Confusing the best word at each step with the best sentence.",
+]
+
+[[lesson.tries]]
+say = "Start from \"the\"."
+set = { text = "the" }
+see = "Greedy picks \"bird\" at only 13% and ends with a sentence at 2.3%; a wider search finds \"the snow is white .\" at 7.6%."
+
+[[lesson.tries]]
+say = "Start from \"maya\"."
+set = { text = "maya" }
+see = "Here greedy's \"maya ate the sweet soup .\" (15.9%) is also the best whole sentence."
+
+[[lesson.real]]
+title = "Greedy generation with transformers"
+lang = "Python"
+code = '''from transformers import AutoModelForCausalLM, AutoTokenizer
+tok = AutoTokenizer.from_pretrained("gpt2")
+model = AutoModelForCausalLM.from_pretrained("gpt2")
+ids = tok("The cat", return_tensors="pt").input_ids
+out = model.generate(ids, max_new_tokens=20, do_sample=False)   # greedy
+print(tok.decode(out[0]))'''
+
+[[lesson.quiz]]
+q = "Why can greedy decoding miss the most likely sentence?"
+opts = ["It skips words", "A less likely first word can lead to much more likely words after it", "It uses the wrong vocabulary"]
+a = 1
+why = "A sentence's odds multiply over all its words; the best first step is not always on the best path."
+
+[[lesson.quiz]]
+q = "Which setting usually means greedy decoding in APIs?"
+opts = ["Temperature 0", "Top-p 0.9", "Temperature 2"]
+a = 0
+why = "At temperature 0 the top word is always taken."
+
+[[lesson]]
+id = "beam-search"
+title = "Beam search"
+level = "Intermediate"
+sim = "beam"
+tags = ["beam search", "decoding", "search", "sequence probability"]
+what = "Beam search keeps several of the most likely partial sentences at each step, so it can find a whole sentence greedy decoding misses."
+analogy = "Exploring a few promising roads at once and dropping the worst at every junction."
+problem = "Greedy commits to one word at a time. Checking every possible sentence is impossible: 60 words, 8 steps, over 160 trillion paths."
+why = """Keeping a handful of good candidates is a middle way: far cheaper than trying everything, far less short-sighted than greedy.
+
+Each candidate is scored by the odds of all its words multiplied."""
+idea = """Start with the prompt. At each step extend every kept candidate with its most likely next words, score them all, and keep the best few (the beam width).
+
+Finished sentences stay in the race. At the end the best-scoring sentence wins."""
+watch = [
+  "Several candidates growing side by side.",
+  "A candidate that was behind overtaking the leader.",
+  "The final sentence compared with greedy's.",
+  "How many model passes the search used.",
+]
+explore = "Widen the beam from 1 to 5. When does the answer change, and what does it cost?"
+use = "Translation, speech recognition and other jobs with one best answer."
+avoid = "Open-ended chat and stories: the most likely text tends to be dull and repetitive."
+costs = [
+  "About width times as many model passes as greedy.",
+  "Favours short outputs unless scores are adjusted for length.",
+]
+mistakes = [
+  "Expecting a bigger beam to always give better text; past a point it gives blander text.",
+  "Forgetting length normalisation.",
+]
+
+[[lesson.tries]]
+say = "Width 1."
+set = { width = "1" }
+see = "A beam of 1 is greedy: \"ben ate the fresh bread .\" at 10.5%, using 5 model passes."
+
+[[lesson.tries]]
+say = "Width 5."
+set = { width = "5" }
+see = "Beam 5 finds \"ben ate the big cake .\" at 11.2%, but uses 35 model passes instead of 5."
+
+[[lesson.tries]]
+say = "Start from \"the\"."
+set = { text = "the" }
+see = "With width 3 the beam still ends on \"the bird found its nest .\" at 2.3%; only a wider beam finds the snow sentence."
+
+[[lesson.real]]
+title = "Beam search with transformers"
+lang = "Python"
+code = '''out = model.generate(ids, max_new_tokens=20, num_beams=5,
+                     length_penalty=1.0, early_stopping=True, do_sample=False)
+print(tok.decode(out[0]))'''
+
+[[lesson.quiz]]
+q = "What does the beam width control?"
+opts = ["How many candidate sentences are kept at each step", "The temperature", "How long the answer is"]
+a = 0
+why = "Width k keeps the k best partial sentences."
+
+[[lesson.quiz]]
+q = "Why do chat models rarely use beam search?"
+opts = ["It is not possible with transformers", "The most likely text is often bland and repetitive", "It needs a GPU"]
+a = 1
+why = "For open-ended writing, sampling gives more natural text."
+
+[[lesson]]
+id = "kv-cache"
+title = "The KV cache"
+level = "Intermediate"
+sim = "kv-cache"
+tags = ["KV cache", "keys", "values", "decoding", "memory", "inference speed"]
+what = "The KV cache stores every earlier token's key and value vectors, so each new token is computed without redoing the whole text."
+analogy = "Keeping your notes from earlier pages instead of rereading the whole book before writing each new word."
+problem = "Generating means one model pass per new token. Naively, every pass reruns the entire text so far, so the work grows and grows."
+why = """In a decoder, a token's key and value depend only on that token and the ones before it. Once computed, they never change.
+
+So they can be stored and reused, and only the newest token needs to be computed."""
+idea = """Run the prompt once, keeping each token's key and value. For every new token compute only its own query, key and value, attend over the stored keys and values, and add its key and value to the store.
+
+Here the cached path and the full pass are both run, and their scores are compared."""
+watch = [
+  "The cache growing by one key and value per token.",
+  "The work per word with and without the cache.",
+  "Total work saved, with identical scores.",
+]
+explore = "Start from a shorter and a longer prompt. How does the saving change as the text gets longer?"
+use = "Every production language model server. Cache size is a main limit on how many users a server can handle."
+avoid = "Thinking the cache is free: for big models and long chats it takes gigabytes of memory per conversation."
+costs = [
+  "Memory: two vectors per token per layer, for every conversation.",
+  "Reading the whole cache at each step takes time on long contexts.",
+]
+mistakes = [
+  "Believing the cache changes the model's answers; it only avoids repeated work.",
+  "Forgetting the cache when estimating how many users fit in memory.",
+]
+
+[[lesson.tries]]
+say = "Start from \"the dog\"."
+set = { text = "the dog" }
+see = "\"the dog found its bone .\" costs 155,040 multiply-adds without a cache and 43,680 with it, a 72% saving, and the scores are identical."
+
+[[lesson.real]]
+title = "Using the cache explicitly"
+lang = "Python"
+code = '''import torch
+out = model(prompt_ids, use_cache=True)
+past = out.past_key_values                       # the keys and values of every prompt token
+next_id = out.logits[:, -1].argmax(-1, keepdim=True)
+for _ in range(20):
+    out = model(next_id, past_key_values=past, use_cache=True)   # only the new token
+    past = out.past_key_values
+    next_id = out.logits[:, -1].argmax(-1, keepdim=True)'''
+
+[[lesson.quiz]]
+q = "Why can keys and values be cached but not reused forever across different prompts?"
+opts = ["They depend on the token and all tokens before it", "They expire after a minute", "They are random"]
+a = 0
+why = "A key or value is computed from the text up to that point; a different prefix gives different vectors."
+
+[[lesson.quiz]]
+q = "What does the KV cache trade?"
+opts = ["Accuracy for speed", "Memory for compute", "Compute for accuracy"]
+a = 1
+why = "It stores vectors so they are never recomputed; the answers are identical."
+
+[[lesson]]
+id = "context-processing"
+title = "Processing the prompt"
+level = "Intermediate"
+sim = "context-processing"
+tags = ["prompt processing", "context", "attention cost", "parallelism"]
+what = "Before writing anything, the model reads the whole prompt in one pass, all positions at once, and keeps every position's key and value."
+analogy = "Reading the whole question before starting the answer, and doing it in one glance rather than word by word."
+problem = "A prompt can be thousands of tokens. How does the model take it all in, and why do long prompts cost so much?"
+why = """All prompt tokens are known in advance, so they can be processed side by side as one big matrix, which hardware does fast.
+
+But attention compares every token with every earlier one, so that part grows with the square of the length."""
+idea = """Run the prompt through the model in one pass. Along the way, every position also predicts the next prompt word, which shows how surprising each word was.
+
+Count the work: the parts that grow in step with length, and attention, which grows with length squared."""
+watch = [
+  "All prompt tokens entering at once.",
+  "How likely the model found each prompt word.",
+  "The work split into per-token parts and attention.",
+  "Attention's share at 4,096 tokens.",
+]
+explore = "Try a short and a long prompt. How does the attention share change?"
+use = "Every request. Prompt length drives cost and time to first token; prompt caching reuses a shared prefix."
+avoid = "Stuffing every possible document into the prompt \"just in case\"; it costs time and money and can bury the useful parts."
+costs = [
+  "Attention work grows with the square of the prompt length.",
+  "Every prompt token adds to the KV cache.",
+]
+mistakes = [
+  "Thinking only the last word of the prompt matters to the cost.",
+  "Ignoring that providers charge for input tokens too.",
+]
+
+[[lesson.tries]]
+say = "A short fact."
+set = { text = "the sky is blue" }
+see = "5 tokens: \"is\" was 100% expected after \"sky\", attention is only 2.3% of the work, but at 4,096 tokens it would be 94%."
+
+[[lesson.real]]
+title = "Reusing a processed prompt prefix"
+lang = "Python"
+code = '''# a long shared system prompt is processed once; each user turn continues from its cache
+prefix = model(system_ids, use_cache=True)
+cache = prefix.past_key_values
+answer = model.generate(user_ids_after_prefix, past_key_values=cache, max_new_tokens=100)'''
+
+[[lesson.quiz]]
+q = "Why is the prompt processed faster per token than the answer is generated?"
+opts = ["All prompt tokens are known, so they are processed side by side in one pass", "Prompts use a smaller model", "The prompt is not processed at all"]
+a = 0
+why = "Generation must wait for each token before the next; the prompt has no such wait."
+
+[[lesson.quiz]]
+q = "Which part of the work grows with the square of the prompt length?"
+opts = ["The output layer", "Attention", "The embeddings"]
+a = 1
+why = "Each token compares itself with every earlier token."
+
+[[lesson]]
+id = "prefill-decode"
+title = "Prefill and decode"
+level = "Intermediate"
+sim = "prefill-decode"
+tags = ["prefill", "decode", "memory bandwidth", "compute bound", "memory bound"]
+what = "Serving a request has two phases: prefill reads the whole prompt in one pass; decode writes one token per pass."
+analogy = "Prefill is a librarian reading a whole stack of pages at once. Decode is fetching the whole library from the basement for every single word written."
+problem = "Why does a model read a 1,000-token prompt in a fraction of a second but take seconds to write 300 tokens?"
+why = """Every pass must read all the weights from memory. In prefill, that one read serves thousands of prompt tokens, so the arithmetic units are the limit.
+
+In decode, the same full read serves just one new token, so waiting on memory is the limit."""
+idea = """Count the work from the model's size: about 2 operations per weight per token, and 2 bytes per weight to read.
+
+Divide by the accelerator's stated speed (300 trillion operations a second) and memory bandwidth (2 TB/s). Whichever takes longer sets the time."""
+watch = [
+  "The model's weights and how many accelerators they need.",
+  "Prefill: compute against reading the weights.",
+  "Decode: the same weight read for just one token.",
+  "The whole request on one timeline.",
+]
+explore = "Try 70B, then a long prompt, then a short answer. Which phase dominates each time?"
+use = "Capacity planning, pricing (output tokens usually cost more), and choosing hardware."
+avoid = "Judging a model's speed only by prompt-processing benchmarks; users mostly wait on decode."
+costs = [
+  "Decode leaves most arithmetic units idle unless requests are batched.",
+  "Prefill of long prompts delays every other request waiting behind it.",
+]
+mistakes = [
+  "Assuming a faster chip in operations always means faster decode; memory bandwidth matters more there.",
+  "Forgetting the KV cache read, which grows with context.",
+]
+
+[[lesson.tries]]
+say = "A 70B model."
+set = { shape = "70b" }
+see = "140 GB of weights need 2 accelerators; each token takes about 35.1 ms and 300 tokens take 10.53 s."
+
+[[lesson.tries]]
+say = "A long prompt."
+set = { prompt = "8000" }
+see = "8,000 prompt tokens take 427 ms of prefill; the 300-token answer still takes 2.56 s."
+
+[[lesson.tries]]
+say = "A short answer."
+set = { answer = "50" }
+see = "With 50 answer tokens decode drops to 403 ms, and the whole request to 457 ms."
+
+[[lesson.real]]
+title = "Back-of-the-envelope serving maths"
+lang = "Python"
+code = '''params, bytes_per_weight = 8e9, 2
+ops_per_s, mem_bw = 300e12, 2e12                   # stated accelerator numbers
+prefill_s = max(2 * params * prompt_tokens / ops_per_s, params * bytes_per_weight / mem_bw)
+decode_s_per_token = params * bytes_per_weight / mem_bw   # memory bound, ignoring the KV cache
+print(prefill_s, decode_s_per_token * answer_tokens)'''
+
+[[lesson.quiz]]
+q = "What usually limits decode speed for one user?"
+opts = ["Arithmetic speed", "Reading the weights from memory for every token", "The tokenizer"]
+a = 1
+why = "Each token needs a full read of the weights but very little arithmetic."
+
+[[lesson.quiz]]
+q = "Why is prefill fast per token?"
+opts = ["One read of the weights serves every prompt token", "It skips attention", "It uses a smaller model"]
+a = 0
+why = "Many tokens share the same weight read, so the chip's arithmetic is put to full use."
+
+[[lesson]]
+id = "streaming"
+title = "Streaming"
+level = "Beginner"
+sim = "streaming"
+tags = ["streaming", "time to first token", "user experience", "server-sent events"]
+what = "Streaming sends each token to the reader as soon as it is written, instead of waiting for the whole answer."
+analogy = "Watching someone type a message rather than waiting for it to arrive all at once."
+problem = "A long answer takes seconds to write. Staring at a blank screen for that long feels broken."
+why = """The model writes one token at a time anyway. Holding them back until the end only adds waiting.
+
+Sending them as they come lets the reader start reading almost at once."""
+idea = """Using the Serving model, lay out the request on a timeline: prefill, then one token after another.
+
+With streaming the first words appear after prefill and one token; without it, nothing appears until the last token."""
+watch = [
+  "Prefill, then a long run of tokens.",
+  "When the first word reaches the screen, with and without streaming.",
+  "A real sentence from the teaching model arriving word by word.",
+]
+explore = "Turn streaming off, then make the answer longer. How long does the reader wait for the first word?"
+use = "Every chat interface. APIs stream through server-sent events or websockets."
+avoid = "Streaming output that must be checked as a whole first (valid JSON, safety review) straight to users."
+costs = [
+  "More complex client code: partial text, errors mid-stream, cancellation.",
+  "Checks on the full answer must wait or run on partial text.",
+]
+mistakes = [
+  "Thinking streaming makes generation faster; the total time is the same.",
+  "Parsing streamed JSON before it is complete.",
+]
+
+[[lesson.tries]]
+say = "Turn streaming off."
+set = { stream = "off" }
+see = "Without streaming the first word appears only when all 300 tokens are done: 2.48 s."
+
+[[lesson.tries]]
+say = "A long answer."
+set = { answer = "1000" }
+see = "With streaming the first word still shows after 61.4 ms, though the last arrives at 8.15 s."
+
+[[lesson.real]]
+title = "Streaming tokens from a local model"
+lang = "Python"
+code = '''from threading import Thread
+from transformers import TextIteratorStreamer
+streamer = TextIteratorStreamer(tok, skip_prompt=True)
+Thread(target=model.generate, kwargs=dict(input_ids=ids, max_new_tokens=200, streamer=streamer)).start()
+for piece in streamer:
+    print(piece, end="", flush=True)      # text appears as it is generated'''
+
+[[lesson.quiz]]
+q = "What does streaming improve?"
+opts = ["Total generation time", "How soon the reader sees the first words", "The answer's quality"]
+a = 1
+why = "The same tokens take the same time; streaming just shows them as they come."
+
+[[lesson.quiz]]
+q = "When should you not stream raw output to users?"
+opts = ["When the answer must be checked or parsed as a whole first", "When the answer is short", "Never"]
+a = 0
+why = "A safety check or JSON parse needs the complete text."
+
+[[lesson]]
+id = "batching"
+title = "Batching"
+level = "Intermediate"
+sim = "batching"
+tags = ["batching", "continuous batching", "throughput", "memory bound"]
+what = "Batching runs many requests' next tokens in the same model pass, so one read of the weights serves them all."
+analogy = "A bus instead of a taxi: the trip costs about the same, and it carries many people."
+problem = "In decode, a server reads gigabytes of weights to make one token for one user, and its arithmetic sits mostly idle."
+why = """The expensive part, reading the weights, is the same whether it serves one request or a hundred.
+
+Sharing it multiplies the total output for little extra time."""
+idea = """Step time is the longer of: compute for all requests in the batch, and reading the weights once plus every request's KV cache.
+
+Compare one request at a time with a batch."""
+watch = [
+  "One request: the weight read dominates.",
+  "A batch: compute and cache reads grow, the weight read does not.",
+  "Total tokens per second against batch size.",
+]
+explore = "Try batches of 8 and 512, then switch to 70B. Where does compute become the limit?"
+use = "Every production model server, usually with continuous batching that adds and removes requests at every step."
+avoid = "Huge batches when each user needs fast replies: each step gets slower as the batch grows."
+costs = [
+  "Each user's tokens arrive a little slower as the batch grows.",
+  "Every request in the batch needs its own KV cache in memory.",
+]
+mistakes = [
+  "Measuring a server with one request and calling that its capacity.",
+  "Forgetting that KV cache reads grow with batch size and context.",
+]
+
+[[lesson.tries]]
+say = "A big batch."
+set = { batch = "512" }
+see = "512 requests per step give 12,321 tokens a second in total, 99.4 times one at a time, but each user gets only 24."
+
+[[lesson.tries]]
+say = "A 70B model."
+set = { shape = "70b" }
+see = "For 70B a batch of 32 gives 851 tokens a second while each user still gets 27; compute becomes the limit at about 231 requests."
+
+[[lesson.real]]
+title = "Serving with continuous batching"
+lang = "Python"
+code = '''# vLLM batches requests continuously and pages the KV cache
+from vllm import LLM, SamplingParams
+llm = LLM(model="Qwen/Qwen2.5-0.5B-Instruct")
+outs = llm.generate(["Explain caching.", "Name three colours.", "Count to five."],
+                    SamplingParams(max_tokens=100, temperature=0.2))
+for o in outs:
+    print(o.outputs[0].text)'''
+
+[[lesson.quiz]]
+q = "Why does batching raise throughput so much during decode?"
+opts = ["The weights are read once for all requests in the step", "It skips the KV cache", "It lowers the temperature"]
+a = 0
+why = "Decode is limited by reading memory; sharing the read is nearly free output."
+
+[[lesson.quiz]]
+q = "What is the cost of a bigger batch for each user?"
+opts = ["Nothing", "Each step takes a little longer, so their tokens come slower", "Their answers get worse"]
+a = 1
+why = "More compute and more cache reads per step."
+
+[[lesson]]
+id = "inference-latency"
+title = "Latency: TTFT and TPOT"
+level = "Intermediate"
+sim = "inference-latency"
+tags = ["latency", "TTFT", "TPOT", "time to first token", "queueing"]
+what = "Latency is how long a reader waits: time to first token (TTFT), then time per output token (TPOT) for the rest."
+analogy = "How long until the waiter brings the first dish, then how quickly the rest of the courses follow."
+problem = "Users say \"it's slow\". Is it the prompt, the answer, the model size or the server being busy?"
+why = """Each part has a different fix: shorter prompts, shorter answers, a smaller model, more servers.
+
+Splitting the wait into its parts shows which lever matters."""
+idea = """Total = TTFT + (answer tokens − 1) × TPOT. TTFT is any queueing plus prefill and the first token; TPOT is one decode step, shared with whatever else is in the batch.
+
+All times come from the Serving model."""
+watch = [
+  "TTFT with and without a queue.",
+  "TPOT and the reading speed it gives.",
+  "Which part dominates the total.",
+]
+explore = "Make the server busy, then try a 32,000-token prompt and a 20-token answer. What dominates each time?"
+use = "Setting targets (for example TTFT under 500 ms), sizing servers, and choosing model size per feature."
+avoid = "Reporting only average latency; the slowest few percent are what users remember."
+costs = [
+  "Lower latency usually means smaller batches, so more servers and higher cost per token.",
+  "Long prompts raise TTFT for everyone queued behind them.",
+]
+mistakes = [
+  "Blaming the model when the time goes on retrieval, tools or the network.",
+  "Forgetting that long answers dominate total time.",
+]
+
+[[lesson.tries]]
+say = "A busy server."
+set = { busy = "busy" }
+see = "Busy: TTFT rises to 452 ms and TPOT to 25.5 ms, so the request takes 5.52 s."
+
+[[lesson.tries]]
+say = "A very long prompt."
+set = { prompt = "32000" }
+see = "A 32,000-token prompt makes TTFT 1.72 s; total 3.73 s."
+
+[[lesson.tries]]
+say = "A short answer."
+set = { answer = "20" }
+see = "With a short answer the total is 379 ms, and reading the prompt is the bigger part: writing is only 41%."
+
+[[lesson.real]]
+title = "Measuring TTFT and TPOT from a stream"
+lang = "Python"
+code = '''import time
+start = time.perf_counter(); first = None; n = 0
+for piece in stream:                         # any streaming client
+    if first is None:
+        first = time.perf_counter() - start
+    n += 1
+total = time.perf_counter() - start
+print(f"TTFT {first*1000:.0f} ms, TPOT {(total - first) / max(1, n - 1) * 1000:.1f} ms")'''
+
+[[lesson.quiz]]
+q = "What is TTFT?"
+opts = ["Total time for the full answer", "Time until the first token arrives", "Tokens per second"]
+a = 1
+why = "Time to first token: queueing plus reading the prompt and writing one token."
+
+[[lesson.quiz]]
+q = "A 1,000-token answer is slow. What usually helps most?"
+opts = ["A shorter prompt", "A shorter answer or a faster decode", "A higher temperature"]
+a = 1
+why = "Long answers are mostly decode time: tokens × TPOT."
+
+[[lesson]]
+id = "token-throughput"
+title = "Throughput"
+level = "Advanced"
+sim = "token-throughput"
+tags = ["throughput", "tokens per second", "KV cache memory", "capacity", "cost per token"]
+what = "Throughput is how many tokens a whole server produces per second, across all its users."
+analogy = "A restaurant's meals per hour, not how fast one table is served."
+problem = "How many users can one server handle, and what decides it?"
+why = """Total output rises with the number of conversations served together, but each needs its own KV cache.
+
+Memory left after the weights decides how many fit, and the batch size decides the balance between total output and each reader's speed."""
+idea = """Subtract the weights from memory. Divide what is left by one conversation's cache size. Serve that many together and compute the tokens per second from the Serving model."""
+watch = [
+  "Memory split between weights and caches.",
+  "How many conversations fit.",
+  "Total tokens per second against each reader's speed.",
+]
+explore = "Try longer conversations, then 70B, then 1B. How many conversations fit each time?"
+use = "Capacity planning and cost per token: cost per hour divided by tokens per hour."
+avoid = "Promising long context windows without checking how many users still fit."
+costs = [
+  "High throughput means slower tokens for each reader.",
+  "Long contexts cut how many conversations fit.",
+]
+mistakes = [
+  "Quoting throughput without saying the context length and batch size.",
+  "Forgetting the weights take memory before any user arrives.",
+]
+
+[[lesson.tries]]
+say = "Long conversations."
+set = { ctx = "32000" }
+see = "At 32,000 tokens each conversation needs 4.2 GB, so only 15 fit, for 380 tokens a second in total."
+
+[[lesson.tries]]
+say = "A 70B model."
+set = { shape = "70b" }
+see = "70B leaves just 20 GB for caches: 7 conversations, 177 tokens a second."
+
+[[lesson.tries]]
+say = "A 1B model."
+set = { shape = "1b" }
+see = "1B leaves 78 GB: 296 conversations fit, about 7,400 tokens a second in total."
+
+[[lesson.real]]
+title = "Estimating how many conversations fit"
+lang = "Python"
+code = '''layers, kv_width, bytes_per_number = 32, 1024, 2
+kv_per_token = 2 * layers * kv_width * bytes_per_number     # a key and a value per layer
+free = 80e9 - 16e9                                          # memory left after the weights
+fits = int(free // (kv_per_token * 8000))                   # conversations of 8,000 tokens
+print(kv_per_token / 1024, "KB per token,", fits, "conversations")'''
+
+[[lesson.quiz]]
+q = "What usually limits how many conversations one server can serve at once?"
+opts = ["The tokenizer", "Memory for KV caches after the weights", "The temperature setting"]
+a = 1
+why = "Every conversation's cache must stay in memory while it is being served."
+
+[[lesson.quiz]]
+q = "Raising the batch size raises throughput. What gets worse?"
+opts = ["Each reader's tokens per second", "Answer quality", "The vocabulary"]
+a = 0
+why = "Each step does more work, so each reader's tokens come slower."
