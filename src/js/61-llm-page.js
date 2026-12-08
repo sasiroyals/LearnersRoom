@@ -9,7 +9,13 @@
 const LM_LES = {}; LM.lessons.forEach(L=> LM_LES[L.id] = L);
 const LM_ORDER = LM.tracks.flatMap(t=> t.lessons);
 const lmTrackOf = id => LM.tracks.find(t=> t.lessons.includes(id));
-const lmS = { id:null, ch:'story', focus:false, open:{}, q:'', player:null, quiz:null, live:null };
+const lmS = { id:null, ch:'story', focus:false, open:{}, q:'', player:null, quiz:null, live:null, tab:'learn' };
+/* sections: each tab appears only once its part of the module is built (62-llm-*.js), so there is never an empty tab */
+const LM_TABS = [['learn', 'Learn', DS_ICON.learn], ['play', 'Playground', DS_ICON.flask], ['practice', 'Practice', DS_ICON.code], ['interview', 'Interview prep', DS_ICON.check]];
+const LM_TAB_FN = {play:'lmPlayRender', practice:'lmPracticeRender', interview:'lmInterviewRender'};
+const lmTabFn = k => LM_TAB_FN[k] && LM_TAB_HOOK[LM_TAB_FN[k]];
+const LM_TAB_HOOK = {};
+function lmTabReady(k){ return k==='learn' || !!lmTabFn(k); }
 const lmP = id => { try{ return JSON.parse(store.get('lr.llm.' + id) || 'null') || {}; }catch(e){ return {}; } };
 const lmSave = (id, f)=>{ const p = lmP(id); f(p); p.at = Date.now(); store.set('lr.llm.' + id, JSON.stringify(p)); };
 const lmDone = id => !!lmP(id).watched;
@@ -80,7 +86,7 @@ const LM_GUIDE = [['story', 'Story'], ['try', 'Try it'], ['real', 'Code'], ['tra
 function lmOpen(id, ch){
   if(!LM_LES[id]) return;
   if(typeof lrMark==='function') lrMark('llms', id);
-  lmS.id = id; lmS.ch = LM_GUIDE.some(c=> c[0]===ch) ? ch : 'story';
+  lmS.tab = 'learn'; lmS.id = id; lmS.ch = LM_GUIDE.some(c=> c[0]===ch) ? ch : 'story';
   if(mode!=='llms') setMode('llms'); else { renderLlm(); routeSync(); }
   scrollTo(0, 0);
 }
@@ -163,29 +169,37 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ---------- the page ---------- */
-function lmStop(){ if(lmS.player) lmS.player.kill(); lmS.player = null; }
-function lmGo(){ lmS.id = null; if(mode!=='llms') setMode('llms'); else { renderLlm(); routeSync(); } scrollTo(0, 0); }
+function lmStop(){ if(lmS.player) lmS.player.kill(); lmS.player = null; if(LM_TAB_HOOK.lmPlayStop) LM_TAB_HOOK.lmPlayStop(); }
+function lmGo(tab){ lmS.id = null; lmS.tab = tab || 'learn'; if(mode!=='llms') setMode('llms'); else { renderLlm(); routeSync(); } scrollTo(0, 0); }
 function renderLlm(){
   const box = $('#llms'); if(!box) return;
   lmStop();
-  if(lmS.id && LM_LES[lmS.id]) return lmRenderLesson();
-  const c = lmCounts(), nx = lmNextLesson();
+  if(!lmTabReady(lmS.tab)) lmS.tab = 'learn';
+  if(lmS.tab==='learn' && lmS.id && LM_LES[lmS.id]) return lmRenderLesson();
+  const c = lmCounts(), nx = lmNextLesson(), tabs = LM_TABS.filter(t=> lmTabReady(t[0]));
   const lede = 'How a language model turns text into numbers, pays attention, learns and writes, and how to build real applications on one. Every lesson runs real maths on a tiny model you can open up.';
-  const facts = [[LM.lessons.length, 'lessons'], [LM.tracks.length, LM.tracks.length===1 ? 'track' : 'tracks'], [LMM.params.toLocaleString('en-US'), 'weights you can inspect']];
-  box.innerHTML = `<div class="lr-subbar nq-hubbar">${lrAreaBack('llm')}</div><div class="ds-in db-mod">${dbHero({id:'lm-mach', kick:'Course 1 · LLMs and AI Engineering', title:'How LLMs Work', lede, facts, done:c.done, all:c.all,
-      next: nx ? {attr:`data-lmles="${nx.id}"`, text:`${nx.why}: ${LM_LES[nx.id].title}`} : null})}<div class="ds-body">${lmIndex()}</div></div>`;
-  lmWireIndex(box);
-  lmLive($('#lm-mach'));
-  lmThumbs(box);
+  const facts = [[LM.lessons.length, 'lessons'], [LM.tracks.length, LM.tracks.length===1 ? 'track' : 'tracks'], [(LM.problems || []).length, 'exercises'], [LLM_INTERVIEW.length, 'interview questions'], [LMM.params.toLocaleString('en-US'), 'weights you can inspect']].filter(x=> x[0]);
+  const head = lmS.tab==='learn' ? dbHero({id:'lm-mach', kick:'Course 1 · LLMs and AI Engineering', title:'How LLMs Work', lede, facts, done:c.done, all:c.all,
+      next: nx ? {attr:`data-lmles="${nx.id}"`, text:`${nx.why}: ${LM_LES[nx.id].title}`} : null})
+    : `<header class="ds-head"><h1>How LLMs Work</h1><p class="ds-lede">${esc(lede)}</p></header>`;
+  box.innerHTML = `<div class="lr-subbar nq-hubbar">${lrAreaBack('llm')}</div><div class="ds-in db-mod">${head}
+    ${tabs.length > 1 ? `<nav class="ds-tabs" role="tablist" aria-label="LLM sections">${tabs.map(([k, t, i])=> `<button type="button" role="tab" class="ds-tab" data-lmtab="${k}" aria-selected="${lmS.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>` : ''}
+    <div class="ds-body">${lmS.tab==='learn' ? lmIndex() : '<div id="lm-root"></div>'}</div></div>`;
+  box.querySelectorAll('[data-lmtab]').forEach(b=> b.onclick = ()=> lmGo(b.dataset.lmtab));
+  if(typeof dsTabKeys==='function') dsTabKeys(box);
+  if(lmS.tab==='learn'){ lmWireIndex(box); lmLive($('#lm-mach')); lmThumbs(box); }
+  else lmTabFn(lmS.tab)($('#lm-root'));
 }
 PAGES.llms = {
   el:'#llms', tab:'llm',
   render: renderLlm,
   stop: lmStop,
-  home(){ lmStop(); lmS.id = null; renderLlm(); routeSync(); },
-  route: ()=> lmS.id ? '/' + lmS.id + (lmS.ch!=='story' ? '/' + lmS.ch : '') : '',
+  home(){ lmStop(); lmS.id = null; lmS.tab = 'learn'; renderLlm(); routeSync(); },
+  route: ()=> lmS.tab!=='learn' ? '/' + lmS.tab + (LM_TAB_HOOK.lmTabRoute ? LM_TAB_HOOK.lmTabRoute(lmS.tab) : '') : lmS.id ? '/' + lmS.id + (lmS.ch!=='story' ? '/' + lmS.ch : '') : '',
   open(rest){
     const p = (rest || '').split('/');
+    if(LM_TAB_FN[p[0]] && lmTabReady(p[0])){ lmS.tab = p[0]; lmS.id = null; if(LM_TAB_HOOK.lmTabOpen) LM_TAB_HOOK.lmTabOpen(p[0], p.slice(1)); renderLlm(); return; }
+    lmS.tab = 'learn';
     if(LM_LES[p[0]]){ const ch = LM_GUIDE.some(c=> c[0]===p[1]) ? p[1] : 'story';
       if(lmS.id===p[0] && $('#lm-guide')){ if(lmS.ch!==ch){ lmS.ch = ch; lmGuide(LM_LES[p[0]]); } }
       else { lmS.id = p[0]; lmS.ch = ch; renderLlm(); } }
@@ -193,6 +207,7 @@ PAGES.llms = {
   },
   search(add){
     add('How LLMs work', 'LLMs and AI Engineering · the curriculum', ()=> lmGo());
+    LM_TABS.filter(t=> t[0]!=='learn' && lmTabReady(t[0])).forEach(t=> add('LLM ' + t[1].toLowerCase(), 'LLMs and AI Engineering · ' + t[1], ()=> lmGo(t[0])));
     LM.lessons.forEach(L=> add(L.title, 'LLM lesson · ' + lmTrackOf(L.id).title, ()=> lmOpen(L.id)));
   },
 };

@@ -1,0 +1,271 @@
+# LLM interview questions, part 3: training, fine-tuning, alignment, compression and evaluation of models.
+
+[[question]]
+id = "lmi-pretraining"
+level = "Junior"
+area = "Training"
+q = "What happens during pretraining?"
+answer = """
+The model reads a huge amount of text and, at every position, predicts the next token. The loss is cross-entropy: how surprised the model was by the real next token. Gradient descent nudges all the weights to lower that loss, batch after batch.
+
+No labels are needed: the text supplies its own targets. The result is a base model that continues text well but does not yet follow instructions reliably.
+"""
+points = ["Next-token prediction over huge text", "Cross-entropy loss", "Gradient descent updates every weight", "Self-supervised: text is its own label", "Produces a base model, not an assistant"]
+trap = "Expecting a base model to behave like a chat assistant. It continues text; it may answer a question with more questions."
+follow = "What turns a base model into an assistant?"
+see = ["llm/pretraining", "llm/training-data"]
+
+[[question]]
+id = "lmi-loss"
+level = "Mid-level"
+area = "Training"
+q = "What does the training loss of a language model measure, and what is perplexity?"
+answer = """
+The loss is the average negative log probability the model gave to each real next token. A loss of 0 would mean always certain and right; higher means more surprised.
+
+Perplexity is e raised to the loss: roughly the number of equally likely choices the model is torn between at each step. A perplexity of 10 is like picking among 10 tokens. Loss on held-out text, not on training text, shows whether the model generalises.
+"""
+points = ["Average negative log probability of the real token", "Lower is better", "Perplexity is e to the loss", "Measure on held-out text"]
+trap = "Comparing perplexities between models with different tokenizers; per-token numbers are not comparable."
+follow = "Why can a model's loss stop improving even with more training?"
+see = ["llm/pretraining", "llm/model-evaluation"]
+
+[[question]]
+id = "lmi-data-quality"
+level = "Mid-level"
+area = "Training"
+q = "Why does training data quality matter so much, and what goes into a pretraining data pipeline?"
+answer = """
+A model learns whatever patterns its data contains, including errors, spam, bias and duplicated text. Better data gives better models at the same compute.
+
+Typical pipeline steps: collect sources with clear rights, extract text, filter low-quality and unsafe content, remove personal data, deduplicate (exact and near-duplicates), balance the mix of domains and languages, and hold out evaluation data so it never leaks into training.
+"""
+points = ["Models learn the data's errors and biases", "Filter quality and safety", "Deduplicate", "Remove personal data and respect rights", "Keep evaluation data out of training"]
+trap = "Ignoring contamination: if test questions appear in training data, benchmark scores are meaningless."
+follow = "How would you detect benchmark contamination?"
+see = ["llm/training-data", "llm/model-evaluation"]
+
+[[question]]
+id = "lmi-sft"
+level = "Junior"
+area = "Training"
+q = "What is supervised fine-tuning (SFT)?"
+answer = """
+SFT continues training a pretrained model on examples of the behaviour you want: input and ideal output pairs, such as a question and a good answer. The loss is usually computed only on the output tokens.
+
+It teaches format, style and task behaviour with far less data than pretraining, because the model already knows language.
+"""
+points = ["Continue training on input and ideal output pairs", "Loss on the response tokens", "Teaches format, style and tasks", "Needs far less data than pretraining"]
+trap = "Using SFT to add lots of new facts. It mostly shapes behaviour; facts that change belong in retrieval."
+follow = "What can go wrong if the SFT data is narrow?"
+see = ["llm/supervised-fine-tuning", "llm/instruction-tuning"]
+
+[[question]]
+id = "lmi-instruction-tuning"
+level = "Junior"
+area = "Training"
+q = "What is instruction tuning, and why does it make models easier to use?"
+answer = """
+Instruction tuning is fine-tuning on many varied tasks written as instructions with good responses ("summarise this", "translate that", "answer politely"). The model learns the general habit of following an instruction rather than continuing the text.
+
+After it, users can ask in plain language instead of crafting prompts that look like documents, and the model generalises to instructions it never saw.
+"""
+points = ["Fine-tuning on many instruction and response pairs", "Learns to follow, not continue", "Generalises to new instructions", "Usually done in a chat format"]
+trap = "Thinking instruction tuning adds new skills. It mostly unlocks and formats what pretraining learned."
+follow = "What does preference training add on top?"
+see = ["llm/instruction-tuning", "llm/rlhf"]
+
+[[question]]
+id = "lmi-rlhf"
+level = "Mid-level"
+area = "Training"
+q = "Explain RLHF at a high level."
+answer = """
+Reinforcement learning from human feedback has three parts. First, people compare pairs of model answers and pick the better one. Second, a reward model is trained to predict those preferences. Third, the language model is optimised with reinforcement learning (often PPO) to produce answers the reward model scores highly, with a penalty (a KL term) for drifting too far from the starting model.
+
+It shapes qualities that are hard to write as single correct answers: helpfulness, tone, refusing harmful requests.
+"""
+points = ["Humans compare pairs of answers", "Reward model learns the preferences", "RL optimises the policy against the reward", "KL penalty keeps it close to the original", "Targets qualities without one right answer"]
+trap = "Forgetting reward hacking: the policy can exploit flaws in the reward model, such as being long or flattering."
+follow = "How does DPO avoid the separate reward model?"
+see = ["llm/rlhf", "llm/dpo"]
+
+[[question]]
+id = "lmi-dpo"
+level = "Senior"
+area = "Training"
+q = "What is DPO, and how does it differ from RLHF with PPO?"
+answer = """
+Direct preference optimisation trains on the same pairs of preferred and rejected answers, but skips the reward model and reinforcement learning. Its loss raises the probability of the preferred answer relative to the rejected one, measured against a frozen reference model, with a parameter β controlling how far it may move.
+
+It is simpler and more stable to run (an ordinary supervised-style loss), but it learns only from the fixed pairs, while online RL can explore and get new feedback on fresh samples.
+"""
+points = ["Uses preference pairs directly", "No reward model or RL loop", "Loss compares preferred vs rejected against a reference", "β controls drift from the reference", "Offline: no fresh samples"]
+trap = "Setting β badly and assuming DPO always helps: the teaching sim shows a setting that barely moves."
+follow = "When would you still choose online RL?"
+see = ["llm/dpo", "llm/rlhf"]
+
+[[question]]
+id = "lmi-lora"
+level = "Mid-level"
+area = "Training"
+q = "What is LoRA, and why is it popular?"
+answer = """
+Low-rank adaptation freezes the original weights and learns a small update for chosen matrices, written as the product of two thin matrices (rank r, often 4 to 64). Only those small matrices are trained.
+
+It cuts trainable parameters and optimizer memory by orders of magnitude, adapters are tiny files, and one base model can serve many adapters. The update can be merged into the weights for zero extra inference cost.
+"""
+points = ["Freezes the base weights", "Learns a low-rank update B·A", "Far fewer trainable parameters and memory", "Many small adapters share one base", "Can be merged for no inference cost"]
+trap = "Expecting LoRA to match full fine-tuning on very different domains with a tiny rank."
+follow = "What does QLoRA add?"
+see = ["llm/lora", "llm/supervised-fine-tuning"]
+
+[[question]]
+id = "lmi-finetune-vs-rag"
+level = "Mid-level"
+area = "Training"
+q = "A company wants its assistant to know its product documentation. Fine-tune or RAG?"
+answer = """
+Usually RAG. Documentation changes, needs citations and may differ per customer; retrieval puts the current text in the prompt at question time, and updating it is just re-indexing.
+
+Fine-tuning is better at teaching behaviour, style, formats and domain language, not at reliably storing facts that change. Many systems combine them: fine-tune for tone and format, retrieve for facts.
+"""
+points = ["RAG for facts that change and need citations", "Updating RAG is re-indexing", "Fine-tuning shapes behaviour and format", "Fine-tuned facts go stale and are hard to verify", "They can be combined"]
+trap = "Fine-tuning on the docs and expecting accurate, up-to-date answers with sources."
+follow = "How would you measure which approach answers better?"
+see = ["llm/rag-why", "llm/supervised-fine-tuning"]
+
+[[question]]
+id = "lmi-catastrophic-forgetting"
+level = "Senior"
+area = "Training"
+q = "What is catastrophic forgetting in fine-tuning, and how do you limit it?"
+answer = """
+Training hard on a narrow dataset can overwrite general abilities: the model gets better at your task and worse at others, or its answers drift for inputs near the training data.
+
+Limit it with a lower learning rate and fewer steps, parameter-efficient methods like LoRA that leave base weights frozen, mixing some general data into the fine-tuning set, and evaluating both the target task and a broad regression set before shipping.
+"""
+points = ["Narrow training overwrites general skills", "Lower learning rate and fewer steps", "Freeze the base with adapters", "Mix in general data", "Evaluate a broad regression set too"]
+trap = "Only evaluating the fine-tuned task and missing the regressions elsewhere."
+follow = "What does a regression set for this look like?"
+see = ["llm/supervised-fine-tuning", "llm/model-evaluation"]
+
+[[question]]
+id = "lmi-quantization"
+level = "Mid-level"
+area = "Training"
+q = "What is quantization, and what does it cost?"
+answer = """
+Quantization stores weights (and sometimes activations or the KV cache) with fewer bits: 8 or 4 bits instead of 16. Each group of weights shares a scale so the small integers map back to real values.
+
+It cuts memory and memory traffic, so models fit on smaller hardware and decode faster. The cost is rounding error, which can reduce quality, more so at 4 bits and below and for outlier-heavy layers; per-channel or per-group scales and careful calibration reduce it.
+"""
+points = ["Fewer bits per weight", "Scales map integers back to values", "Less memory and faster memory-bound decoding", "Rounding error can cost quality", "Per-row or per-group scales help"]
+trap = "Assuming quantization speeds up everything. Compute-bound prefill gains less than memory-bound decoding."
+follow = "Why does one scale per row lose less quality than one scale per matrix?"
+see = ["llm/quantization", "llm/inference-latency"]
+
+[[question]]
+id = "lmi-distillation"
+level = "Mid-level"
+area = "Training"
+q = "What is knowledge distillation?"
+answer = """
+A small student model is trained to match a large teacher's outputs. Instead of only the single right token, the student learns from the teacher's full probability distribution (soft targets), which carries extra information such as which wrong answers are nearly right.
+
+It produces smaller, cheaper models that keep much of the teacher's quality on the target tasks. Distillation from generated text (training on the teacher's answers) is a simpler, common variant.
+"""
+points = ["Student imitates a teacher", "Soft targets carry more than one label", "Smaller, cheaper model", "Training on teacher-generated text is a variant"]
+trap = "Ignoring licence terms: some model providers forbid using their outputs to train competing models."
+follow = "Compare distillation, quantization and pruning for cutting cost."
+see = ["llm/distillation", "llm/quantization"]
+
+[[question]]
+id = "lmi-transfer"
+level = "Junior"
+area = "Training"
+q = "What is transfer learning, and why does it make LLMs useful with little data?"
+answer = """
+Transfer learning reuses what a model learned on one task for another. A pretrained LLM already represents grammar, facts and patterns, so a new task needs only a small adapter, a little fine-tuning, or just a prompt.
+
+With very few examples, though, simple methods (keyword rules, a small classifier on embeddings) can still win, so measure rather than assume.
+"""
+points = ["Reuse learned representations for a new task", "Pretraining provides general knowledge", "New tasks need little data", "Measure against simple baselines"]
+trap = "Assuming transfer always beats a simple rule; with four examples it may not."
+follow = "How would you build a strong baseline for a classification task?"
+see = ["llm/transfer-learning", "llm/model-evaluation"]
+
+[[question]]
+id = "lmi-train-vs-infer"
+level = "Junior"
+area = "Training"
+q = "How do training and inference differ in cost and hardware needs?"
+answer = """
+Training runs a forward and a backward pass over huge amounts of data, stores activations for the backward pass, and keeps optimizer state (often two extra numbers per weight), so it needs many accelerators for weeks and lots of memory. It happens once per model version.
+
+Inference only runs forward passes, needs only the weights plus a KV cache, and happens for every request, forever. Over a product's life, inference usually costs more in total.
+"""
+points = ["Training: forward, backward and optimizer state", "Training happens once per version", "Inference: forward only, weights plus KV cache", "Inference runs for every request", "Lifetime inference cost often dominates"]
+trap = "Budgeting only for training and being surprised by serving costs."
+follow = "Which inference optimisations would you try first?"
+see = ["llm/training-vs-inference", "llm/token-throughput"]
+
+[[question]]
+id = "lmi-evaluate-model"
+level = "Mid-level"
+area = "Training"
+q = "How would you evaluate a new model version before switching to it?"
+answer = """
+Run it on a fixed, held-out evaluation set built from your real use cases, with clear grading: exact checks where possible, rubrics or a validated model grader for free text. Compare with the current version on every metric you care about (quality, refusals, format errors, latency, cost), look at the cases that changed, and check public benchmarks only as a secondary signal.
+
+Then roll out gradually and watch production metrics.
+"""
+points = ["Held-out set from real use cases", "Clear grading per case", "Compare every metric, not one total", "Inspect the cases that changed", "Gradual rollout with monitoring"]
+trap = "Choosing a model because of a leaderboard score on tasks unlike yours."
+follow = "How would you validate an LLM-as-judge grader?"
+see = ["llm/model-evaluation", "llm/eval-frameworks"]
+
+[[question]]
+id = "lmi-overfit-small"
+level = "Senior"
+area = "Training"
+q = "You fine-tuned on 2,000 support replies and training loss is near zero, but real answers got worse. What happened and what do you do?"
+answer = """
+The model overfit: it memorised the training replies instead of learning the general behaviour, and possibly copied their quirks or outdated facts. Near-zero training loss with worse real behaviour is the classic sign.
+
+Hold out a validation set and stop when its loss stops improving; lower the learning rate or number of epochs; use LoRA; clean and diversify the data; and evaluate on realistic held-out questions, not on training examples.
+"""
+points = ["Overfitting: memorising, not generalising", "Watch validation loss and stop early", "Fewer epochs or lower learning rate", "Cleaner, more varied data", "Evaluate on realistic held-out cases"]
+trap = "Reading falling training loss as success."
+follow = "How much data would you expect to need for this task?"
+see = ["llm/supervised-fine-tuning", "llm/model-evaluation"]
+
+[[question]]
+id = "lmi-scaling-laws"
+level = "Senior"
+area = "Training"
+q = "What do scaling laws say about model size, data and compute?"
+answer = """
+Empirically, a language model's loss falls smoothly and predictably as you increase parameters, training tokens and compute, following roughly power laws. For a fixed compute budget there is a best split between model size and data; the widely cited "compute-optimal" result suggested training on about 20 tokens per parameter, far more data than earlier large models used.
+
+In practice, teams often train smaller models on even more data than compute-optimal, because a smaller model is cheaper to serve for its whole life.
+"""
+points = ["Loss falls predictably with scale", "Parameters, data and compute all matter", "A compute-optimal size and data split exists", "Serving cost favours smaller models trained longer"]
+trap = "Assuming bigger is always better; an undertrained large model can lose to a well-trained smaller one."
+follow = "Why might a company train far past the compute-optimal point?"
+see = ["llm/pretraining", "llm/training-vs-inference"]
+
+[[question]]
+id = "lmi-alignment-tax"
+level = "Senior"
+area = "Training"
+q = "Preference training made your model safer but also more verbose and evasive. Why, and how would you fix it?"
+answer = """
+The reward signal reflects what raters liked, and raters often favour long, cautious answers; the policy then over-optimises those traits (reward hacking). A weak KL penalty lets it drift far from the original model.
+
+Fixes: add rater guidelines and data that reward concise, direct answers and penalise needless refusals; include length controls or penalties; tune the KL strength or DPO β; and evaluate helpfulness and refusal rates on borderline-but-acceptable requests alongside safety.
+"""
+points = ["Reward reflects rater biases like length", "Over-optimisation exploits the reward", "Better data and guidelines", "Length control and KL or β tuning", "Measure false refusals too"]
+trap = "Only measuring harmful-request refusals and missing the rise in refusing harmless ones."
+follow = "How would you build a test set for over-refusal?"
+see = ["llm/rlhf", "llm/dpo"]

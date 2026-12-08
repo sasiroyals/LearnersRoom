@@ -312,3 +312,38 @@ def test_checklist_is_up_to_date():
     sys.path.insert(0, str(ROOT / "tools"))
     import llm_checklist
     assert (ROOT / "docs" / "llm" / "checklist.md").read_text() == llm_checklist.build(), "run python tools/llm_checklist.py"
+
+
+def load_interview():
+    out = []
+    for path in sorted((LLM / "interview").glob("*.toml")):
+        out += tomllib.loads(path.read_text())["question"]
+    return out
+
+
+def test_interview_bank_is_complete_and_links_real_lessons():
+    """The LLM interview questions (content/llm/interview/): the LLM page's Interview prep tab and the "LLMs" topic
+    of the Interview section. Same rules as the main bank (tests/test_interview.py), and every `see` opens a lesson."""
+    sys.path.insert(0, str(ROOT))
+    import build
+    qs = load_interview()
+    assert len(qs) >= 100, f"only {len(qs)} questions"
+    _, lessons = load()
+    other = {q["id"] for t in build.load_interview() for q in t["q"]} | {q["id"] for q in build.load_sql_interview()}
+    ids = [q["id"] for q in qs]
+    assert len(set(ids)) == len(ids), "duplicate ids"
+    assert not set(ids) & other, "id clashes with another question bank"
+    assert {q["level"] for q in qs} == {"Junior", "Mid-level", "Senior"}
+    required = {"id", "level", "area", "q", "answer", "points", "trap", "follow", "see"}
+    for q in qs:
+        assert re.fullmatch(r"[a-z][a-z0-9-]+", q["id"]), q["id"]
+        assert required <= set(q) <= required | {"code"}, (q["id"], set(q) ^ required)
+        for f in ("q", "trap", "follow"):
+            assert len(q[f].strip()) >= 12, (q["id"], f)
+        assert len(q["answer"]) >= 120, q["id"]
+        assert 3 <= len(q["points"]) <= 6 and len(set(q["points"])) == len(q["points"]), q["id"]
+        assert not BANNED.search(str(q)), q["id"]
+        assert q["see"], f"{q['id']}: nothing to open"
+        for ref in q["see"]:
+            kind, _, ident = ref.partition("/")
+            assert kind == "llm" and ident in lessons, f"{q['id']}: {ref} is no lesson"

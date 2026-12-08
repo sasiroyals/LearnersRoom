@@ -1,0 +1,228 @@
+# LLM interview questions, part 1: text to numbers (tokens, vocabulary, embeddings, positions, context).
+# Fields as in content/sql/README.md ("Interview questions"); `see` names lessons as llm/<lesson id>.
+# Written for Learners Room; original wording.
+
+[[question]]
+id = "lmi-what-is-token"
+level = "Junior"
+area = "Tokens and embeddings"
+q = "What is a token, and why don't language models just read characters or whole words?"
+answer = """
+A token is the unit of text a model reads and writes: often a whole common word, a piece of a rarer word, a space plus a word, or a single byte. Text is split into tokens by a tokenizer and each token becomes an integer id.
+
+Characters make sequences very long, so attention costs more and the model must learn spelling from scratch. Whole words need an enormous vocabulary and still fail on new words, names and typos. Subword tokens are the compromise: common words stay whole, rare words split into known pieces, and nothing is ever "unknown".
+"""
+points = ["A tokenizer maps text to integer ids", "Characters make sequences long and expensive", "Whole-word vocabularies are huge and miss new words", "Subwords: common words whole, rare words in pieces"]
+trap = "Saying one token equals one word. In English a token averages a bit under one word, and other languages often need more tokens per word."
+follow = "Why can a model be bad at counting the letters in a word?"
+see = ["llm/tokenization", "llm/vocabulary"]
+
+[[question]]
+id = "lmi-bpe"
+level = "Mid-level"
+area = "Tokens and embeddings"
+q = "How does byte-pair encoding (BPE) build a vocabulary?"
+answer = """
+Start from single bytes (or characters), so any text can be written. Count every adjacent pair in the training text, merge the most frequent pair into a new token, and repeat until the vocabulary reaches its target size. The list of merges, in order, is the tokenizer.
+
+To encode new text, split it into bytes and apply the learned merges in the same order. Frequent words end up as one token; rare words fall back to pieces and, at worst, bytes, so there is no unknown-word token.
+"""
+points = ["Starts from bytes so any text is covered", "Repeatedly merges the most frequent adjacent pair", "The ordered merge list is the tokenizer", "Encoding replays merges in order", "No unknown token: worst case is bytes"]
+trap = "Thinking the tokenizer is learned together with the model. It is trained first, separately, and then frozen."
+follow = "What happens to token counts for a language that was rare in the tokenizer's training text?"
+see = ["llm/bpe", "llm/tokenization"]
+
+[[question]]
+id = "lmi-vocab-size"
+level = "Mid-level"
+area = "Tokens and embeddings"
+q = "What are the trade-offs in choosing a vocabulary size?"
+answer = """
+A bigger vocabulary means fewer tokens per text: shorter sequences, cheaper attention, more text in the context window and faster generation per word. But the embedding table and output layer grow with the vocabulary, and rare tokens see few training examples, so their embeddings are poorly learned.
+
+A smaller vocabulary means longer sequences and more work per sentence, but a smaller, better-trained table. Modern models typically pick tens of thousands to a few hundred thousand tokens, often larger when they must cover many languages and code.
+"""
+points = ["Bigger vocabulary: fewer tokens per text", "Embedding and output matrices grow with vocabulary size", "Rare tokens get few training examples", "Multilingual and code coverage push sizes up"]
+trap = "Assuming a larger vocabulary is always better. The output softmax over every token gets more expensive and rare tokens stay undertrained."
+follow = "Why does the output layer's cost grow with the vocabulary?"
+see = ["llm/vocabulary", "llm/token-ids"]
+
+[[question]]
+id = "lmi-token-cost"
+level = "Junior"
+area = "Tokens and embeddings"
+q = "Why do API prices, context limits and speeds all talk about tokens rather than words?"
+answer = """
+Because tokens are what the model actually processes. Each input token is read in the prefill pass and each output token needs its own forward pass, so compute, memory for the KV cache and time all scale with token counts.
+
+The same text can be a different number of tokens in different tokenizers and languages, so words are not a stable unit. Measuring in tokens makes limits and prices exact.
+"""
+points = ["The model processes tokens, not words", "Each output token needs a forward pass", "KV cache memory grows per token", "Token count per word varies by tokenizer and language"]
+trap = "Estimating cost from word counts for non-English or code-heavy text, where tokens per word can be much higher."
+follow = "Why are output tokens usually priced higher than input tokens?"
+see = ["llm/tokenization", "llm/inference-latency"]
+
+[[question]]
+id = "lmi-embedding"
+level = "Junior"
+area = "Tokens and embeddings"
+q = "What is an embedding?"
+answer = """
+An embedding is a list of numbers (a vector) that stands for a token, word or text. In a model, each token id picks a row of a learned embedding table; that row is the token's starting representation.
+
+Training moves the vectors so that tokens used in similar ways end up near each other, so direction and distance carry meaning. Separate embedding models turn whole sentences or documents into single vectors for search.
+"""
+points = ["A vector of numbers for a token or text", "Token id selects a row of a learned table", "Training places similar usage close together", "Sentence embeddings are used for search"]
+trap = "Thinking each dimension has a clear human meaning like \"animal-ness\". Meaning is spread across many dimensions."
+follow = "How would you measure whether two embeddings are similar?"
+see = ["llm/embeddings", "llm/semantic-similarity"]
+
+[[question]]
+id = "lmi-cosine"
+level = "Junior"
+area = "Tokens and embeddings"
+q = "Why is cosine similarity the usual way to compare embeddings?"
+answer = """
+Cosine similarity compares the directions of two vectors and ignores their lengths: 1 means the same direction, 0 unrelated, -1 opposite. For embeddings, direction carries the meaning, while length often reflects things like frequency or text length.
+
+If vectors are normalised to length 1, cosine similarity equals the dot product, which is cheap and what vector indexes compute.
+"""
+points = ["Measures angle, ignores length", "Range from -1 to 1", "Length can reflect frequency, not meaning", "On unit vectors it equals the dot product"]
+trap = "Using Euclidean distance on unnormalised vectors and getting rankings driven by vector length."
+follow = "When would you prefer the plain dot product over cosine?"
+see = ["llm/semantic-similarity", "llm/text-embeddings"]
+
+[[question]]
+id = "lmi-positions"
+level = "Mid-level"
+area = "Tokens and embeddings"
+q = "Why does a transformer need positional information, and how is it added?"
+answer = """
+Attention on its own treats the input as a set: shuffle the tokens and each one gets the same weighted mix. Without positions, "dog bites man" and "man bites dog" would look the same.
+
+The original transformer added a fixed sinusoidal vector for each position to the token embeddings. Others learn a position embedding per slot. Many current models use rotary position embedding (RoPE), which rotates queries and keys by an angle that depends on position, so attention scores depend on relative distance.
+"""
+points = ["Attention alone ignores order", "Sinusoidal positions added to embeddings", "Learned absolute position embeddings", "Rotary embeddings encode relative position in attention"]
+trap = "Saying the causal mask gives order. It hides future tokens but does not tell the model how far apart tokens are."
+follow = "Why do relative schemes help models handle contexts longer than they were trained on?"
+see = ["llm/positional-encoding", "llm/self-attention"]
+
+[[question]]
+id = "lmi-context-window"
+level = "Junior"
+area = "Tokens and embeddings"
+q = "What is a context window, and what happens when you exceed it?"
+answer = """
+The context window is the maximum number of tokens the model can attend to at once: the prompt plus everything it has generated. It is fixed by how the model was trained and served.
+
+If the input is too long, something has to give: the API rejects it, or the application truncates it, usually dropping the oldest parts. Dropped text is simply invisible to the model, which then answers as if it never existed.
+"""
+points = ["Maximum tokens attended to at once", "Covers the prompt and the generated tokens", "Over the limit: rejected or truncated", "Truncated text is invisible to the model"]
+trap = "Assuming a model uses everything in a long context equally well. Accuracy often drops for facts buried in the middle."
+follow = "How would you fit a 300-page manual into a question-answering app?"
+see = ["llm/context-window", "llm/message-roles"]
+
+[[question]]
+id = "lmi-long-context-cost"
+level = "Senior"
+area = "Tokens and embeddings"
+q = "Why is a long context expensive, and which parts grow fastest?"
+answer = """
+Prefill attention compares every token with every earlier token, so its work grows with the square of the prompt length. The KV cache stores keys and values for every token in every layer, so memory grows linearly with context and limits how many requests fit on an accelerator. Each decoding step also reads the whole cache, so long contexts make every generated token slower.
+
+The weights' cost per token stays the same; it is the attention and the cache that grow.
+"""
+points = ["Prefill attention grows with the square of length", "KV cache grows linearly per token and layer", "Cache size limits batch size", "Each decode step reads the whole cache"]
+trap = "Thinking only input pricing matters. Long contexts also cut throughput because fewer requests fit in memory."
+follow = "What techniques reduce KV cache size?"
+see = ["llm/context-processing", "llm/kv-cache"]
+
+[[question]]
+id = "lmi-unknown-words"
+level = "Junior"
+area = "Tokens and embeddings"
+q = "How does a modern LLM handle a word it has never seen, such as a new product name?"
+answer = """
+The tokenizer splits it into smaller known pieces, down to single bytes if needed, so the model always gets valid tokens. The model then reads the name as a sequence of pieces and can copy or use it from context.
+
+What it lacks is knowledge: the pieces have embeddings, but the model knows nothing about the product unless the prompt says so.
+"""
+points = ["Byte-level tokenizers always fall back to pieces", "No unknown-word token", "The model can copy the pieces from context", "It has no facts about the new thing"]
+trap = "Confusing tokenization with knowledge: being able to spell a name is not knowing what it is."
+follow = "How would you give the model facts about the new product?"
+see = ["llm/bpe", "llm/rag-why"]
+
+[[question]]
+id = "lmi-tokens-languages"
+level = "Mid-level"
+area = "Tokens and embeddings"
+q = "Why can the same sentence cost several times more tokens in one language than another?"
+answer = """
+A BPE tokenizer learns merges from its training text. Languages that were common there get long, efficient tokens; languages that were rare are split into short pieces or bytes. Scripts outside ASCII also use several bytes per character in UTF-8, which byte-level tokenizers start from.
+
+So the same meaning costs more tokens, more money and more context space, and can be slower to generate.
+"""
+points = ["Merges reflect the tokenizer's training mix", "Rare languages split into small pieces", "UTF-8 uses several bytes for many scripts", "More tokens means more cost and less context"]
+trap = "Comparing model prices across languages per word or per character without measuring tokens."
+follow = "How would you check this for your own users' languages?"
+see = ["llm/tokenization", "llm/bpe"]
+
+[[question]]
+id = "lmi-embedding-table"
+level = "Mid-level"
+area = "Tokens and embeddings"
+q = "How is a token id turned into the first input of the transformer?"
+answer = """
+The id indexes a row of the embedding matrix, which has one row per vocabulary token and one column per model dimension. That row is the token's vector. Positional information is then added (or applied inside attention with rotary embeddings), and the result enters the first layer.
+
+It is a lookup, not a calculation, but the table is learned by gradient descent like every other weight. Many models tie the same matrix to the output layer.
+"""
+points = ["Row lookup in a vocabulary-by-dimension matrix", "Position information is added or applied in attention", "The table is learned in training", "Often shared with the output layer"]
+trap = "Treating the token id itself as a number with meaning. Id 500 is not \"bigger\" than id 20; it is just a row index."
+follow = "What is weight tying and why does it save parameters?"
+see = ["llm/token-ids", "llm/embeddings"]
+
+[[question]]
+id = "lmi-what-is-nlp"
+level = "Junior"
+area = "Tokens and embeddings"
+q = "What changed in natural language processing when large pretrained models arrived?"
+answer = """
+Earlier systems were built task by task: hand-made features or a separate model for classification, translation or named entities, each trained on labelled data.
+
+Large pretrained models learn general language from huge amounts of unlabelled text by predicting the next token. One model can then do many tasks from a prompt, or be fine-tuned with little labelled data. The work shifted from building models to adapting and instructing them.
+"""
+points = ["Before: separate models per task with labelled data", "Pretraining on unlabelled text by next-token prediction", "One model, many tasks from prompts", "Fine-tuning needs much less labelled data"]
+trap = "Saying older techniques are useless. Small classifiers are still cheaper and more predictable for narrow tasks."
+follow = "When would you still train a small task-specific model?"
+see = ["llm/what-is-nlp", "llm/pretraining"]
+
+[[question]]
+id = "lmi-similarity-vs-meaning"
+level = "Senior"
+area = "Tokens and embeddings"
+q = "Two support questions have an embedding similarity of 0.98 but need different answers. How can that happen, and what do you do about it?"
+answer = """
+Embeddings capture topic and phrasing far better than exact details. "Error E17" and "error E42", or "city bike" and "electric bike", share almost every word and context, so their vectors nearly coincide even though the answers differ.
+
+Mitigations: compare key details (codes, numbers, product names) exactly as well as by meaning; use a reranker that reads both texts together; key caches by such details; and measure on an evaluation set with near-miss pairs, not just paraphrases.
+"""
+points = ["Embeddings capture topic more than details", "Codes and numbers barely move the vector", "Check exact details alongside similarity", "Rerankers read both texts together", "Test with near-miss pairs"]
+trap = "Raising the similarity threshold and assuming the problem is gone: near-identical vectors still pass."
+follow = "How would you build an evaluation set that catches this?"
+see = ["llm/semantic-caching", "llm/text-embeddings"]
+
+[[question]]
+id = "lmi-subword-arithmetic"
+level = "Mid-level"
+area = "Tokens and embeddings"
+q = "Why do LLMs often make mistakes with arithmetic or letter counting, and how do applications work around it?"
+answer = """
+Numbers and words are split into tokens that do not line up with digits or letters: "12345" may be two tokens, and "strawberry" a few pieces. The model never sees individual characters or digits as separate units, so counting and digit-by-digit arithmetic are learned only indirectly.
+
+Applications hand such work to tools: a calculator or code runner for maths, plain string functions for counting, and the model only decides when to call them.
+"""
+points = ["Tokens do not align with digits or letters", "Counting and arithmetic are learned indirectly", "Use a calculator or code tool", "The model decides when to call the tool"]
+trap = "Trying to fix it with prompt wording alone; reliability needs a tool."
+follow = "How does the app make sure the tool's answer, not the model's guess, reaches the user?"
+see = ["llm/tokenization", "llm/function-calling"]

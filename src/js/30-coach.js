@@ -17,6 +17,7 @@ function cxRef(kind, id){
   if(kind==='build' && CH_BY[id]) return {t:CH_BY[id].title, go: ()=> chOpen(id)};
   if(kind==='sql' && typeof SQL_CONCEPTS!=='undefined' && SQL_CONCEPTS[id]) return {t:SQL_CONCEPTS[id].title, go: ()=> sqGo('learn', id)};
   if(kind==='sqlp' && typeof SQL_PROBLEMS!=='undefined'){ const p = SQL_PROBLEMS.find(x=> x.id===id); if(p) return {t:p.title, go: ()=>{ sqlPracticeOpen(id); sqGo('practice'); }}; }
+  if(kind==='llm' && typeof LM_LES!=='undefined' && LM_LES[id]) return {t:LM_LES[id].title, go: ()=> lmOpen(id)};
   if(kind==='iq' || kind==='track') return tkOpen(kind + '/' + id);  /* interview questions and catalog modules (33-tony-kb.js) */
   return null;
 }

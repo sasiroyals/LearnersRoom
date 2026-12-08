@@ -1,0 +1,228 @@
+# LLM interview questions, part 2: inside a transformer (attention, Q/K/V, heads, blocks, generation).
+
+[[question]]
+id = "lmi-attention-plain"
+level = "Junior"
+area = "Transformers"
+q = "Explain attention in plain words."
+answer = """
+For each token, attention decides how much to look at every other token, then builds a new vector for it as a weighted mix of what those tokens carry. In "the dog found its bone", the token "its" can put most of its weight on "dog" and pick up that information.
+
+The weights come from comparing tokens (query against key), are turned into percentages with softmax, and are recomputed for every input, so the model can connect any two positions directly.
+"""
+points = ["Each token looks at other tokens", "Weights say how much to look at each", "New vector is a weighted mix", "Weights are computed from the input each time"]
+trap = "Describing attention as a fixed lookup. The weights change with every sentence."
+follow = "Where do the weights come from?"
+see = ["llm/attention", "llm/self-attention"]
+
+[[question]]
+id = "lmi-qkv"
+level = "Mid-level"
+area = "Transformers"
+q = "What are queries, keys and values, and how is an attention output computed?"
+answer = """
+Each token's vector is multiplied by three learned matrices to make a query (what am I looking for?), a key (what do I offer to be found by?) and a value (what do I pass on if chosen?).
+
+Scores are the dot products of one token's query with every key, divided by the square root of the key size. Softmax turns the scores into weights that sum to 1, and the output is the weighted sum of the values. In matrix form: softmax(QKᵀ/√d)·V, with a mask that hides future tokens in a decoder.
+"""
+points = ["Three learned projections: query, key, value", "Score is query dot key", "Scaled by √d before softmax", "Output is the weighted sum of values", "Causal mask hides future tokens"]
+trap = "Forgetting the scaling: without √d, large dot products push softmax to near one-hot and gradients vanish."
+follow = "Why separate keys and values instead of using one vector?"
+see = ["llm/qkv", "llm/self-attention"]
+
+[[question]]
+id = "lmi-scaling"
+level = "Mid-level"
+area = "Transformers"
+q = "Why are attention scores divided by the square root of the key dimension?"
+answer = """
+The dot product of two random vectors with d components has a spread that grows like √d. With large d, some scores become very large, softmax gives almost all weight to one token, and gradients for the others become tiny, which slows or destabilises training.
+
+Dividing by √d keeps the scores' spread roughly constant whatever the dimension, so softmax stays in a useful range.
+"""
+points = ["Dot products grow with dimension", "Large scores saturate softmax", "Saturated softmax gives tiny gradients", "Dividing by √d keeps the spread stable"]
+trap = "Saying it is for speed. It changes no cost; it is about the scale of the numbers."
+follow = "What does temperature do to softmax, and how is that related?"
+see = ["llm/qkv", "llm/softmax"]
+
+[[question]]
+id = "lmi-causal-mask"
+level = "Junior"
+area = "Transformers"
+q = "What is the causal mask in a decoder, and why is it needed?"
+answer = """
+The causal mask stops each position from attending to later positions: their scores are set to minus infinity before softmax, so their weights are zero.
+
+In training, the model predicts every next token of a sentence in parallel. Without the mask, position 3 could simply read token 4 and copy the answer. The mask makes training match generation, where future tokens do not exist yet.
+"""
+points = ["Hides later positions", "Scores set to minus infinity before softmax", "Allows parallel training on all positions", "Matches how generation works"]
+trap = "Thinking the mask is only needed at inference. It matters most during training."
+follow = "Which models do not use a causal mask, and why?"
+see = ["llm/self-attention", "llm/next-token-prediction"]
+
+[[question]]
+id = "lmi-multihead"
+level = "Mid-level"
+area = "Transformers"
+q = "Why use several attention heads instead of one big one?"
+answer = """
+Each head has its own query, key and value projections into a smaller space, so each can learn a different pattern: one may track the previous token, another the subject of the sentence, another matching brackets. One head with one softmax can only form one weighting per token.
+
+The heads run in parallel, their outputs are concatenated and mixed by an output matrix. Total cost is about the same as a single head of the full width.
+"""
+points = ["Each head has its own projections", "Different heads learn different patterns", "One softmax gives only one weighting", "Outputs concatenated and projected", "Similar cost to one full-width head"]
+trap = "Assuming each head has a neat, human-readable job. Many heads are mixed or hard to interpret."
+follow = "What are grouped-query attention and multi-query attention, and why do they help serving?"
+see = ["llm/multi-head-attention", "llm/kv-cache"]
+
+[[question]]
+id = "lmi-block"
+level = "Mid-level"
+area = "Transformers"
+q = "Walk through one transformer block."
+answer = """
+A decoder block has two sub-layers. First, layer normalisation, then multi-head self-attention, whose output is added back to the input (a residual connection). Second, another normalisation, then a feed-forward network applied to each position separately (expand, non-linearity, project back), again added back to its input.
+
+Attention moves information between positions; the feed-forward network transforms each position's vector. Residual connections keep a direct path for information and gradients through many stacked blocks.
+"""
+points = ["Norm, attention, residual add", "Norm, feed-forward, residual add", "Attention mixes across positions", "Feed-forward works per position", "Residuals let deep stacks train"]
+trap = "Leaving out the residual connections, which are what make dozens of layers trainable."
+follow = "Why do most modern models put normalisation before each sub-layer rather than after?"
+see = ["llm/transformer-block", "llm/attention"]
+
+[[question]]
+id = "lmi-encoder-decoder"
+level = "Mid-level"
+area = "Transformers"
+q = "Compare encoder-only, decoder-only and encoder-decoder transformers."
+answer = """
+Encoder-only models (BERT-style) let every token see every other token. They are good at understanding tasks: classification, tagging, and producing embeddings for search.
+
+Decoder-only models (most chat LLMs) use a causal mask and generate one token at a time; with enough scale and instruction tuning they handle almost any task as text in, text out.
+
+Encoder-decoder models (the original transformer, T5-style) encode the input fully, then a decoder generates while attending to it through cross-attention. They suit tasks with a clear input and output, such as translation or summarisation.
+"""
+points = ["Encoder: bidirectional, understanding and embeddings", "Decoder: causal, generation", "Encoder-decoder: cross-attention from output to input", "Decoder-only dominates general chat models"]
+trap = "Claiming encoder models cannot be useful today. Embedding and reranking models are often encoders."
+follow = "Which kind would you use to embed documents for search, and why?"
+see = ["llm/encoder-decoder", "llm/text-embeddings"]
+
+[[question]]
+id = "lmi-next-token"
+level = "Junior"
+area = "Transformers"
+q = "What does it mean that an LLM is a next-token predictor?"
+answer = """
+Given the tokens so far, the model outputs a probability for every token in its vocabulary to come next. Training adjusts the weights so the real next token gets high probability across a huge amount of text.
+
+Everything else, from answering questions to writing code, is built on that one ability: generate by repeatedly picking a next token and appending it.
+"""
+points = ["Outputs a probability for every vocabulary token", "Trained so the real next token is likely", "Generation repeats predict, pick, append", "All tasks are framed as continuing text"]
+trap = "Concluding it \"just predicts words\" so it cannot do anything useful. Predicting well requires modelling a lot about the text."
+follow = "How does the model choose one token from the probabilities?"
+see = ["llm/next-token-prediction", "llm/autoregressive-generation"]
+
+[[question]]
+id = "lmi-autoregressive"
+level = "Junior"
+area = "Transformers"
+q = "Why does generation happen one token at a time?"
+answer = """
+Each new token depends on all the tokens before it, including the ones the model just wrote. So the model must produce token 1, append it, then compute token 2 from the longer sequence, and so on.
+
+Reading the prompt can be done in parallel, but writing cannot. That is why long answers take longer and why serving systems optimise the per-token step.
+"""
+points = ["Each token depends on the previous ones", "The output is fed back as input", "Prompt reading is parallel, writing is sequential", "Long outputs take proportionally longer"]
+trap = "Assuming a bigger accelerator makes the sequential loop disappear. It makes each step faster, not parallel."
+follow = "What does the KV cache save in this loop?"
+see = ["llm/autoregressive-generation", "llm/prefill-decode"]
+
+[[question]]
+id = "lmi-why-transformers-won"
+level = "Mid-level"
+area = "Transformers"
+q = "Why did transformers replace recurrent networks for language?"
+answer = """
+Recurrent networks process tokens one after another during training, so they cannot use parallel hardware well, and information from far back has to survive many steps, which makes long-range links hard to learn.
+
+Transformers process all positions of a training sequence at once and connect any two positions in a single attention step. That made it practical to train on far more data with far bigger models, and quality kept improving with scale.
+"""
+points = ["RNNs are sequential in training", "Long-range links fade through many steps", "Attention links any two positions directly", "Parallel training scales to huge data and models"]
+trap = "Saying transformers are cheaper in every way. Attention grows with the square of the sequence length, which RNNs avoid."
+follow = "What do newer architectures try to fix about attention's cost?"
+see = ["llm/attention", "llm/transformer-block"]
+
+[[question]]
+id = "lmi-ffn-role"
+level = "Senior"
+area = "Transformers"
+q = "What role does the feed-forward layer play, and where are most of a model's parameters?"
+answer = """
+The feed-forward network expands each position's vector (often to about four times the width), applies a non-linearity and projects it back. It works on each token separately and is where much of the model's stored knowledge and feature transformation is believed to live.
+
+In a standard dense transformer, the feed-forward layers hold about two thirds of the parameters of each block; attention projections hold most of the rest. Mixture-of-experts models replace one feed-forward network with many experts and route each token to a few of them.
+"""
+points = ["Expand, non-linearity, project back", "Works on each position separately", "Holds most of each block's parameters", "Mixture-of-experts routes tokens to a few expert networks"]
+trap = "Assuming attention holds most of the weights. In dense models it is usually the feed-forward layers."
+follow = "What is the serving trade-off of mixture-of-experts models?"
+see = ["llm/transformer-block", "llm/inference-latency"]
+
+[[question]]
+id = "lmi-attention-interpret"
+level = "Senior"
+area = "Transformers"
+q = "Can you explain a model's answer by looking at its attention weights?"
+answer = """
+Only partly. Attention weights show where each head looked in one layer, which can reveal patterns such as a pronoun attending to its noun. But the output depends on values, many heads, many layers, residual paths and feed-forward layers; high weight does not prove a token mattered, and low weight does not prove it did not.
+
+For real explanations, use stronger methods (ablating inputs, attribution methods, probing) and, in applications, design for traceability, such as citing retrieved sources.
+"""
+points = ["Weights show where one head looked", "Output also depends on values, layers and MLPs", "Weight is not the same as importance", "Use ablation or attribution for evidence", "Applications should cite sources instead"]
+trap = "Presenting an attention heatmap to users as the reason for an answer."
+follow = "How would you show users why a RAG answer says what it says?"
+see = ["llm/multi-head-attention", "llm/grounded-answers"]
+
+[[question]]
+id = "lmi-logits-output"
+level = "Mid-level"
+area = "Transformers"
+q = "How does the final hidden vector become a probability for each token?"
+answer = """
+The last layer's vector for the final position is normalised, then multiplied by an output matrix with one column per vocabulary token, plus a bias. That gives one score (a logit) per token. Softmax turns the logits into probabilities that sum to 1.
+
+The output matrix is often the transpose of the embedding table, so a token is likely when the hidden vector points in the same direction as that token's embedding.
+"""
+points = ["Normalise the final vector", "Multiply by the output matrix to get logits", "One logit per vocabulary token", "Softmax gives probabilities", "Often tied to the embedding table"]
+trap = "Calling logits probabilities; they are unbounded scores until softmax."
+follow = "How do temperature and top-p act on these numbers?"
+see = ["llm/logits", "llm/softmax"]
+
+[[question]]
+id = "lmi-context-learning"
+level = "Senior"
+area = "Transformers"
+q = "What is in-context learning, and why does it work only with some prompts?"
+answer = """
+In-context learning is a model doing a task from examples or instructions in the prompt, with no weight updates: show three translations and it translates the fourth. Large models learn this ability because their training text is full of patterns that continue from earlier examples.
+
+It works when the prompt looks like text the model has learned to continue in that way: the right format, clear examples, consistent labels. A model never trained on such patterns, or a prompt in an unfamiliar format, gets little benefit, as the tiny teaching model shows when given two sentences instead of one.
+"""
+points = ["Task learned from the prompt, no weight changes", "Emerges from patterns in training text", "Depends on prompt format and example quality", "Small or differently trained models benefit less"]
+trap = "Treating few-shot examples as training. Nothing is stored; the next request starts fresh."
+follow = "When would you fine-tune instead of adding examples to the prompt?"
+see = ["llm/prompt-engineering", "llm/supervised-fine-tuning"]
+
+[[question]]
+id = "lmi-layernorm"
+level = "Senior"
+area = "Transformers"
+q = "What does layer normalisation do in a transformer, and why is it needed?"
+answer = """
+Layer normalisation rescales each token's vector to zero mean and unit variance across its dimensions, then applies a learned scale and shift. Many modern models use RMSNorm, which only rescales by the root-mean-square.
+
+Through dozens of residual additions, vector sizes can drift and grow; normalising the input of each sub-layer keeps activations in a stable range, which makes deep models train reliably with higher learning rates.
+"""
+points = ["Normalises each token's vector across dimensions", "Learned scale and shift", "Keeps activations stable through many layers", "RMSNorm is a cheaper variant", "Enables stable training of deep stacks"]
+trap = "Confusing it with batch normalisation, which normalises across examples and works poorly for variable-length sequences."
+follow = "Why is pre-norm more stable than post-norm?"
+see = ["llm/transformer-block"]

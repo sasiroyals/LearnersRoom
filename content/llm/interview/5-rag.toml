@@ -1,0 +1,273 @@
+# LLM interview questions, part 5: retrieval-augmented generation.
+
+[[question]]
+id = "lmi-rag-what"
+level = "Junior"
+area = "RAG"
+q = "What is retrieval-augmented generation, and what problem does it solve?"
+answer = """
+RAG retrieves passages relevant to a question from your own documents and puts them in the prompt, telling the model to answer from them and cite them.
+
+It solves the model not knowing private, recent or fast-changing information, without retraining. Answers can be checked against their sources, and updating knowledge is as simple as updating the index.
+"""
+points = ["Retrieve relevant passages", "Add them to the prompt", "Answer from them with citations", "Private and fresh knowledge without retraining", "Update by re-indexing"]
+trap = "Assuming RAG removes hallucination. If retrieval misses or the model ignores the passages, answers can still be wrong."
+follow = "How would you know whether a wrong answer came from retrieval or from generation?"
+see = ["llm/rag-why", "llm/grounded-answers"]
+
+[[question]]
+id = "lmi-rag-pipeline"
+level = "Mid-level"
+area = "RAG"
+q = "Describe the parts of a production RAG pipeline."
+answer = """
+Offline: collect documents with metadata (source, date, access rights), clean them, chunk them, embed the chunks and build indexes (vector and keyword). Keep the index updated as documents change.
+
+Online: optionally rewrite the question, retrieve candidates (often hybrid), filter by metadata and permissions, rerank, assemble a prompt within a token budget with clear source markers, generate with instructions to answer only from sources and to say when they are silent, then check the answer and log the trace for evaluation.
+"""
+points = ["Ingest, clean, chunk, embed, index", "Keep the index fresh", "Query rewrite and hybrid retrieval", "Filter, rerank, assemble within a budget", "Grounded generation, checks and tracing"]
+trap = "Skipping access control: retrieval happily returns documents the user should not see."
+follow = "Where would you enforce document permissions?"
+see = ["llm/knowledge-base", "llm/context-assembly"]
+
+[[question]]
+id = "lmi-chunking"
+level = "Mid-level"
+area = "RAG"
+q = "How do you choose a chunking strategy?"
+answer = """
+Chunks must hold a complete answer but not much else. Too small and the answer is split across chunks or loses its context; too big and each chunk mixes topics, embeds vaguely and wastes prompt space.
+
+Prefer the document's own structure (headings, paragraphs, list items), cap chunk size in tokens, add a small overlap for prose, and carry the title and section into each chunk. Then measure retrieval quality on real questions for a few candidate settings.
+"""
+points = ["Complete answer, little else", "Small chunks split answers", "Large chunks blur topics and waste tokens", "Follow document structure with a token cap", "Measure on real questions"]
+trap = "Picking a fixed size from a blog post without measuring on your documents."
+follow = "Why include the document title in each chunk's text?"
+see = ["llm/chunking", "llm/retrieval-evaluation"]
+
+[[question]]
+id = "lmi-keyword-vs-vector"
+level = "Mid-level"
+area = "RAG"
+q = "Compare keyword search (BM25) and embedding search. Why combine them?"
+answer = """
+BM25 scores exact term matches, weighting rare terms more and adjusting for document length. It is excellent for codes, names and exact phrases, but misses paraphrases ("hire" vs "rent").
+
+Embedding search compares meaning vectors, catching paraphrases and synonyms, but can blur exact details (error codes, numbers) and struggle with rare terms.
+
+Hybrid search runs both and fuses their rankings, often with reciprocal rank fusion, so each covers the other's blind spots.
+"""
+points = ["BM25: exact terms, rare terms weigh more", "Strong for codes and names, weak on paraphrase", "Embeddings: meaning and paraphrase", "Embeddings blur exact details", "Hybrid fuses rankings (e.g. RRF)"]
+trap = "Adding raw BM25 and cosine scores, which are on different scales."
+follow = "How does reciprocal rank fusion work?"
+see = ["llm/hybrid-search", "llm/keyword-search"]
+
+[[question]]
+id = "lmi-rrf"
+level = "Mid-level"
+area = "RAG"
+q = "How does reciprocal rank fusion combine two ranked lists?"
+answer = """
+Each document gets, from each list it appears in, 1 / (k + rank), with k a constant such as 60. The scores are summed and documents are sorted by the total.
+
+It only uses ranks, so it does not care that BM25 and cosine scores are on different scales, and the constant k stops the top position from dominating. A document ranked well in both lists rises to the top.
+"""
+points = ["Score per list is 1 / (k + rank)", "Sum across lists", "Uses ranks, not raw scores", "k (often 60) softens the top-rank advantage"]
+trap = "Normalising raw scores instead and letting one retriever's scale dominate."
+follow = "When would weighted fusion beat plain RRF?"
+see = ["llm/hybrid-search"]
+
+[[question]]
+id = "lmi-vector-index"
+level = "Mid-level"
+area = "RAG"
+q = "Why do vector databases use approximate nearest neighbour indexes, and what do you give up?"
+answer = """
+Exact search compares the query with every vector, which is too slow at millions of vectors. Approximate indexes such as IVF (cluster vectors, search only the nearest clusters) or HNSW (a navigable graph) compare against a small fraction.
+
+You give up a little recall: sometimes the true nearest neighbours are missed. Parameters like the number of clusters probed or the search breadth trade speed against recall, and you should measure recall against exact search.
+"""
+points = ["Exact search compares with every vector", "IVF clusters, HNSW graphs", "Compare with a small fraction", "Trade recall for speed", "Tune and measure recall"]
+trap = "Reporting the index's speed without its recall at those settings."
+follow = "Which IVF parameter would you raise if recall is too low?"
+see = ["llm/vector-index", "llm/vector-search"]
+
+[[question]]
+id = "lmi-reranking"
+level = "Mid-level"
+area = "RAG"
+q = "What is a reranker, and why use one after retrieval?"
+answer = """
+A reranker rescores a short list of retrieved candidates with a more expensive model, usually a cross-encoder that reads the question and each passage together. It judges relevance more precisely than comparing two separate embeddings.
+
+Retrieval is cheap and broad (high recall over thousands of chunks); reranking is costly and precise (better order for the top few). Together they put the best passages first within the prompt budget.
+"""
+points = ["Rescores a short candidate list", "Reads question and passage together", "More precise than separate embeddings", "Retrieve broad, rerank precise", "Costs more per candidate"]
+trap = "Reranking only the top 3: if the answer is at rank 10, the reranker never sees it."
+follow = "How many candidates would you rerank, and how do you decide?"
+see = ["llm/reranking", "llm/retrieval-evaluation"]
+
+[[question]]
+id = "lmi-query-rewrite"
+level = "Mid-level"
+area = "RAG"
+q = "Why rewrite or expand a user's query before retrieval?"
+answer = """
+User questions are often short, vague, use different words from the documents, or depend on earlier conversation ("and for kids?"). Rewriting turns them into a standalone, explicit query; expansion adds related terms or generates several variants; some systems write a hypothetical answer and search with that.
+
+It raises recall for mismatched wording, but can drift from the user's intent, so measure it on real questions.
+"""
+points = ["Questions are short, vague or depend on history", "Rewrite into a standalone query", "Expand with related terms or variants", "Can drift from intent", "Measure the effect"]
+trap = "Adding expansion everywhere; it can push the right document down for already-precise queries."
+follow = "How would you rewrite a follow-up question in a chat?"
+see = ["llm/query-rewriting", "llm/agent-memory"]
+
+[[question]]
+id = "lmi-metadata-filter"
+level = "Mid-level"
+area = "RAG"
+q = "When should you filter retrieval by metadata, and should you filter before or after the vector search?"
+answer = """
+Filter when the question or the user implies a constraint: a product, a date range, a language, a region, and always the user's access rights. Filtering removes passages that may look similar but are not allowed or not relevant.
+
+Filtering before (or during) the search guarantees you get k results that pass the filter. Filtering after the search can leave you with too few results if most top hits fail the filter. Many vector stores support filtered search natively.
+"""
+points = ["Use for product, date, language and permissions", "Pre-filtering guarantees k valid results", "Post-filtering can leave too few results", "Permissions must always be enforced"]
+trap = "Relying on the model to ignore documents the user is not allowed to see."
+follow = "How would you handle a document that is updated and replaces an older one?"
+see = ["llm/metadata-filtering", "llm/index-updates"]
+
+[[question]]
+id = "lmi-context-assembly"
+level = "Mid-level"
+area = "RAG"
+q = "How do you assemble retrieved passages into a prompt?"
+answer = """
+Within a token budget: put fixed instructions first, then the best passages in rank order, each marked with an id and source so the answer can cite them, then the question. Drop or trim lower-ranked passages when the budget runs out, and remove duplicates.
+
+Instructions should say to answer only from the sources, cite them, and say clearly when they do not contain the answer.
+"""
+points = ["Token budget for passages", "Rank order with source markers", "Deduplicate and trim", "Instructions: answer from sources, cite, admit gaps", "Fixed parts first for caching"]
+trap = "Stuffing in as many passages as fit; irrelevant passages distract the model and cost tokens."
+follow = "Does the position of a passage in the prompt matter?"
+see = ["llm/context-assembly", "llm/grounded-answers"]
+
+[[question]]
+id = "lmi-grounding"
+level = "Mid-level"
+area = "RAG"
+q = "How do you make a RAG system say \"I don't know\" instead of guessing?"
+answer = """
+Use several layers. Retrieval threshold: if no passage scores high enough, do not call the model; reply with a fixed message. Prompt: instruct the model to answer only from the sources and to say when they are silent. Output check: require citations and verify each cited passage supports the claim, or reject the answer.
+
+Then measure: include unanswerable questions in the evaluation set and track how often the system answers them.
+"""
+points = ["Retrieval score threshold", "Instructions to stay within sources", "Require and verify citations", "Unanswerable questions in the test set"]
+trap = "Relying on the prompt alone; models still fill gaps from memory."
+follow = "How would you choose the retrieval threshold?"
+see = ["llm/grounded-answers", "llm/eval-frameworks"]
+
+[[question]]
+id = "lmi-rag-eval"
+level = "Mid-level"
+area = "RAG"
+q = "How do you evaluate a RAG system?"
+answer = """
+Evaluate retrieval and generation separately. Retrieval: for questions with known source documents, measure recall at k (is the right document in the top k?) and MRR (how high it ranks). Generation: is the answer correct, supported by the cited passages (faithfulness), and does it refuse unanswerable questions?
+
+Separating them tells you where to fix: a retrieval miss cannot be fixed with a better prompt.
+"""
+points = ["Labelled questions with source documents", "Recall at k and MRR for retrieval", "Correctness and faithfulness for answers", "Unanswerable cases", "Separate scores show where to fix"]
+trap = "Only grading final answers and tuning prompts when the real problem is retrieval."
+follow = "How would you build the labelled set quickly?"
+see = ["llm/retrieval-evaluation", "llm/eval-frameworks"]
+
+[[question]]
+id = "lmi-stale-index"
+level = "Mid-level"
+area = "RAG"
+q = "A policy changed last week but the assistant still quotes the old one. What went wrong and how do you prevent it?"
+answer = """
+The index still holds the old document, or holds both versions and retrieval prefers the old one. Common causes: re-indexing is manual or batched, deletes are not propagated, or replaced documents are not marked.
+
+Prevent it with incremental updates triggered by document changes, deleting or flagging superseded versions (with a replaced-by field filtered at query time), storing update dates, and monitoring index freshness.
+"""
+points = ["Old version still in the index", "Deletes and replacements not propagated", "Incremental updates on change", "Mark and filter superseded versions", "Monitor freshness"]
+trap = "Adding the new document without removing the old one, so both are retrieved."
+follow = "How would you re-embed everything when you change embedding models?"
+see = ["llm/index-updates", "llm/metadata-filtering"]
+
+[[question]]
+id = "lmi-embedding-model-change"
+level = "Senior"
+area = "RAG"
+q = "You want to switch to a better embedding model. What does the migration involve?"
+answer = """
+Vectors from different models live in different spaces, so you cannot mix them: every document must be re-embedded with the new model, and queries must use the same model as the index.
+
+Plan: build a new index in parallel, evaluate retrieval on your labelled set against the old one, switch reads atomically (or by percentage), keep the old index for rollback, and then retire it. Budget for the embedding compute and the storage of two indexes during the move.
+"""
+points = ["Vector spaces are not compatible", "Re-embed every document", "Query and index must use the same model", "Build in parallel, evaluate, switch, keep rollback", "Cost of re-embedding and double storage"]
+trap = "Embedding new documents with the new model while old ones keep the old vectors."
+follow = "How would you make this migration cheaper next time?"
+see = ["llm/text-embeddings", "llm/index-updates"]
+
+[[question]]
+id = "lmi-rag-wrong-answer-debug"
+level = "Senior"
+area = "RAG"
+q = "A user reports a wrong answer from your RAG assistant. Walk through how you debug it."
+answer = """
+Pull the trace: the original and rewritten query, retrieved candidates with scores, filters applied, the reranked list, the final prompt, and the answer with citations.
+
+Then locate the failure: was the right document in the index at all and up to date? Was it retrieved in the candidates? Did reranking or the budget drop it? Was it in the prompt but ignored or misread? Fix at that layer and add the question to the evaluation set so it stays fixed.
+"""
+points = ["Start from the trace", "Is the document indexed and current?", "Was it retrieved, reranked, included?", "Was it in the prompt but misused?", "Add the case to the eval set"]
+trap = "Changing the prompt first without checking whether the right passage was even retrieved."
+follow = "What would you log to make this possible?"
+see = ["llm/observability", "llm/retrieval-evaluation"]
+
+[[question]]
+id = "lmi-rag-vs-long-context"
+level = "Senior"
+area = "RAG"
+q = "Models now accept very long contexts. Is RAG still needed?"
+answer = """
+Often yes. Putting everything in the prompt costs prefill time and money on every request, holds a huge KV cache, and models can miss details buried in long contexts. Collections are usually far larger than any window anyway, and permissions differ per user.
+
+Long contexts are great for one long document or a small fixed set. A common pattern is retrieval to select a moderate amount of relevant material, then a long-context model to read it carefully.
+"""
+points = ["Long prompts cost time and money per request", "Large KV cache per request", "Details in the middle can be missed", "Collections exceed any window", "Combine: retrieve, then read with long context"]
+trap = "Treating the context window as free storage."
+follow = "How would you test whether a model really uses information in the middle of a long prompt?"
+see = ["llm/context-processing", "llm/rag-why"]
+
+[[question]]
+id = "lmi-rag-security"
+level = "Senior"
+area = "RAG"
+q = "What security risks does RAG add, and how do you handle them?"
+answer = """
+Retrieved text is untrusted input: a document, web page or ticket can contain instructions (indirect prompt injection), and the model may follow them. Retrieval can leak documents the user should not see if permissions are not enforced. Citations and links in answers can carry data out.
+
+Handle it by enforcing access control in retrieval, treating retrieved text as data (clear delimiters, but never relying on them alone), limiting tools while untrusted text is in context, requiring approval for actions, and stripping or checking links in output.
+"""
+points = ["Indirect prompt injection via documents", "Permission leaks through retrieval", "Exfiltration via links", "Enforce access control in retrieval", "Limit tools and require approvals"]
+trap = "Trusting internal documents: anyone who can edit a wiki page can inject instructions."
+follow = "How would you test your system against indirect prompt injection?"
+see = ["llm/prompt-injection", "llm/metadata-filtering"]
+
+[[question]]
+id = "lmi-tfidf-lsa"
+level = "Senior"
+area = "RAG"
+q = "How do classic methods like TF-IDF and latent semantic analysis relate to modern embeddings?"
+answer = """
+TF-IDF represents a text as a sparse vector of term weights (frequent in this text, rare overall). Latent semantic analysis factorises the term-document matrix (for example with an SVD) into a few dense dimensions, so terms that occur in similar documents get similar directions: an early form of learned embeddings.
+
+Neural embeddings do the same job far better, learning from huge data and context-dependent meaning. The classic methods are still useful as transparent baselines and, like BM25, as the keyword half of hybrid search.
+"""
+points = ["TF-IDF: sparse term weights", "LSA: SVD to dense dimensions", "Co-occurrence makes related terms close", "Neural embeddings learn richer, contextual meaning", "Classic methods remain baselines and hybrid parts"]
+trap = "Dismissing classic methods; BM25 still beats embeddings on exact-match queries."
+follow = "What limits LSA compared with neural embeddings?"
+see = ["llm/text-embeddings", "llm/keyword-search"]
