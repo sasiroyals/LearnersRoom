@@ -62,7 +62,9 @@ function mlPlot(o){
     const hx = X2 - ux*h, hy = Y2 - uy*h; return `<path data-k="${k}" class="ml-arrow ${cls || ''}" d="M${f(X1)} ${f(Y1)}L${f(hx)} ${f(hy)}M${f(X2)} ${f(Y2)}L${f(hx - uy*h*.5)} ${f(hy + ux*h*.5)}L${f(hx + uy*h*.5)} ${f(hy - ux*h*.5)}Z"/>`; };
   /* o.clip: keep lines that run past the plot (a bent grid, a long tangent) inside its frame */
   const cid = 'mlc' + (++mlPlot.n);
-  P.svg = (inner, label, cls)=> `<svg class="ml-svg ${cls || ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${mlE(label || '')}">${o.clip ? `<defs><clipPath id="${cid}"><rect x="${pl}" y="${pt}" width="${W - pl - pr}" height="${H - pt - pb}"/></clipPath></defs><g clip-path="url(#${cid})">${inner}</g>` : inner}</svg>`;
+  /* the axes (ticks and labels sit outside the frame) are lifted out of the clipped group so they stay visible */
+  P.svg = (inner, label, cls)=>{ let ax = ''; if(o.clip) inner = inner.replace(/<g class="ml-axes"[^]*?<\/g>/g, m=>{ ax += m; return ''; });
+    return `<svg class="ml-svg ${cls || ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${mlE(label || '')}">${o.clip ? `<defs><clipPath id="${cid}"><rect x="${pl}" y="${pt}" width="${W - pl - pr}" height="${H - pt - pb}"/></clipPath></defs>${ax}<g clip-path="url(#${cid})">${inner}</g>` : inner}</svg>`; };
   return P;
 }
 mlPlot.n = 0;

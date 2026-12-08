@@ -28,8 +28,30 @@ Checks that apply to every row:
 | Partial derivatives | One slope per direction | live arithmetic on the inputs | 2 | 1 (1) | 2 |
 | Gradients | The arrow that points uphill | live arithmetic on the inputs | 3 | 1 (1) | 2 |
 | Loss functions | Scoring a line: squares or distances | live arithmetic on the inputs | 3 | 1 (1) | 2 |
-| Gradient descent | Watch a line learn | real gradient-descent training | 4 | 1 (1) | 2 |
+| Gradient descent | Watch a line learn | a real model trained on seeded data | 4 | 1 (1) | 2 |
+
+## How machine learning works
+
+| Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |
+|---|---|---|---|---|---|
+| What machine learning is | Write the rule, or learn it | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Features and labels | Columns in, one column out | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Supervised learning | Learning from labelled examples | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Unsupervised learning | Finding groups nobody named | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Regression and classification | How much, or which one? | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The training loop | The loop every model trains with | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Linear regression | The best straight line, worked out exactly | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The learning rate | Four step sizes, one valley | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Batch, mini-batch and stochastic gradient descent | All at once, or a few at a time | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Feature scaling | Same data, different shape of valley | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Feature engineering | Add the right column | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Training and test data | Hold some data back | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Underfitting and overfitting | Too simple, just right, too wiggly | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Bias and variance | Wrong on average, or different every time | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Regularisation | Calm a wiggly model down | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Logistic regression | A straight line that gives chances | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Decision boundaries | Where a model changes its mind | a real model trained on seeded data | 4 | 1 (1) | 2 |
 
 ## Still to build
 
-16 of the planned 73 lessons are written. Next: How ML works, Algorithms, Is the model any good?, Deep learning; then the ML Playground, 50 exercises and 100+ interview questions.
+33 of the planned 73 lessons are written. Next: Algorithms, Is the model any good?, Deep learning; then the ML Playground, 50 exercises and 100+ interview questions.

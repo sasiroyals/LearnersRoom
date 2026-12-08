@@ -15,8 +15,11 @@ OUT = ROOT / "docs" / "ml" / "checklist.md"
 ENGINE = {
     "maths": "live arithmetic on the inputs",
     "stats": "statistics of seeded data",
-    "train": "real gradient-descent training",
+    "train": "a real model trained on seeded data",
 }
+
+# the tracks still to come, in teaching order (a track leaves this list once curriculum.toml has it)
+PLANNED = ["Algorithms", "Is the model any good?", "Deep learning"]
 
 
 def build() -> str:
@@ -40,7 +43,7 @@ def build() -> str:
         lines.append("")
     n = sum(len(t["lessons"]) for t in cur)
     lines += ["## Still to build", "",
-              f"{n} of the planned 73 lessons are written. Next: How ML works, Algorithms, Is the model any good?, Deep learning; then the ML Playground, 50 exercises and 100+ interview questions.", ""]
+              f"{n} of the planned 73 lessons are written. Next: " + ", ".join(x for x in PLANNED if x not in {t['title'] for t in cur}) + "; then the ML Playground, 50 exercises and 100+ interview questions.", ""]
     return "\n".join(lines)
 
 

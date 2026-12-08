@@ -1,0 +1,1220 @@
+# Track 2: How machine learning works. Format as in 1-maths.toml. Every "see" number is checked against the
+# simulation by tests/ml/sims.test.cjs, and every code sample's `out` by tests/ml/check_ml.py.
+
+[[lesson]]
+id = "what-is-ml"
+title = "What machine learning is"
+level = "Beginner"
+sim = "what-is-ml"
+tags = ["machine learning", "rules", "examples", "generalisation"]
+what = "Machine learning is getting a computer to find a rule from examples, instead of a person writing the rule by hand."
+analogy = "A new cook can follow a recipe someone wrote, or taste a hundred good dishes and work out the recipe. Machine learning is the second cook."
+problem = "A bakery wants to tell customers how long a delivery will take. Nobody knows the exact rule: traffic, distance and loading all play a part."
+why = """For many problems the rule is unknown, too complicated to write, or keeps changing. Spotting spam, reading handwriting and predicting demand are like that.
+
+Examples are often easy to collect. If the computer can turn examples into a rule, the hard part is done for us."""
+idea = """Collect examples where the answer is known. Pick a kind of rule with adjustable numbers (here a straight line). Let the computer choose the numbers that fit the examples best.
+
+Then judge the rule on new examples it has never seen. Doing well there is the whole point."""
+watch = [
+  "Your hand-written rule (dashed violet) and its average miss.",
+  "The learned rule (orange) sliding into place through the examples.",
+  "The hollow dots: new deliveries that decide which rule is really better.",
+]
+explore = "Can you set the two sliders so that your rule beats the learned one on the new deliveries? How close can you get?"
+uses = [
+  "Delivery and travel time estimates.",
+  "Spam filters, which learn from emails people marked as spam.",
+  "Recommendations, which learn from what people watched or bought.",
+]
+mistakes = [
+  "Judging a rule only on the examples it learned from.",
+  "Thinking a learned rule is magic: it can only be as good as its examples.",
+  "Using machine learning when a simple, known rule already works.",
+]
+
+[[lesson.tries]]
+say = "Learn from only 3 past deliveries."
+set = { n = "3" }
+see = "The learned rule is 8.8 minutes plus 2.42 per km. On new deliveries it misses by 5.4 minutes, worse than with more examples."
+
+[[lesson.tries]]
+say = "Learn from 40 past deliveries."
+set = { n = "40" }
+see = "The learned rule becomes 7.4 minutes plus 3.35 per km and misses new deliveries by only 3.2 minutes."
+
+[[lesson.tries]]
+say = "Write a better rule yourself: 10 minutes plus 3 per km."
+set = { perkm = 3, base = 10 }
+see = "Your rule now misses new deliveries by 3.5 minutes, close to the learned rule's 3 minutes."
+
+[[lesson.real]]
+title = "Learn a delivery rule with scikit-learn"
+lang = "Python · scikit-learn"
+code = '''from sklearn.linear_model import LinearRegression
+km = [[1.0], [2.5], [4.0], [6.0], [8.5], [11.0]]
+minutes = [12, 18, 22, 29, 36, 45]
+model = LinearRegression().fit(km, minutes)
+print(round(model.intercept_, 1), round(model.coef_[0], 2))
+print(round(model.predict([[5.0]])[0], 1))'''
+out = "9.3 3.23\n25.4"
+
+[[lesson.quiz]]
+q = "What does a machine learning model need most to find its rule?"
+opts = ["Examples with known answers", "A person to write the rule first", "A very fast computer"]
+a = 0
+why = "The rule comes out of the examples. Without good examples there is nothing to learn from."
+
+[[lesson.quiz]]
+q = "Where should you judge a learned rule?"
+opts = ["On new examples it never saw", "On the examples it learned from", "Nowhere: learned rules are always right"]
+a = 0
+why = "A rule can fit its own examples well and still fail on new ones. New examples show how it will really do."
+
+[[lesson]]
+id = "features-and-labels"
+title = "Features and labels"
+level = "Beginner"
+sim = "features-and-labels"
+tags = ["features", "labels", "dataset", "correlation"]
+what = "Features are the facts a model reads about each example. The label is the answer it must predict."
+analogy = "An estate agent pricing a house looks at rooms, size, age and location (features) and names a price (the label)."
+problem = "We have a table of houses that sold. Which columns should a model read, and which column is it trying to predict?"
+why = """Every supervised model needs this split. It decides what question is asked and what information is allowed to answer it.
+
+Good features carry the answer; weak ones add noise. Seeing each feature against the label is the first look anyone takes at a new dataset."""
+idea = """A dataset is a table: one row per example, one column per feature, plus the label column.
+
+Plot one feature against the label. Points that hug a line mean a strong link (correlation near +1 or −1). A shapeless cloud means the feature barely helps on its own."""
+watch = [
+  "The label column turning violet, the feature columns staying plain.",
+  "The chosen column lighting up, then its houses landing as points.",
+  "The average miss falling when all four features are used together.",
+]
+explore = "Which single feature predicts the price best? Which one is nearly useless on its own?"
+uses = [
+  "Choosing inputs for a price, risk or demand model.",
+  "Spotting useless or misleading columns early.",
+  "Naming the label precisely before collecting data.",
+]
+mistakes = [
+  "Including a feature that secretly contains the answer (like the final price in another currency).",
+  "Using a feature that will not be known when the prediction is needed.",
+  "Dropping a feature only because it looks weak alone: it may help in combination.",
+]
+
+[[lesson.tries]]
+say = "Plot rooms against price."
+set = { f = "rooms" }
+see = "A correlation of 0.96: rooms alone predicts price with an average miss of 22.5 thousand."
+
+[[lesson.tries]]
+say = "Plot age against price."
+set = { f = "age" }
+see = "A weak, negative link: correlation −0.46 and an average miss of 61.1 thousand."
+
+[[lesson.tries]]
+say = "Plot distance to the centre."
+set = { f = "dist" }
+see = "Correlation only 0.27. On its own it misses by 67.7 thousand, yet all four features together miss by just 10.4 thousand."
+
+[[lesson.real]]
+title = "Features and a label in pandas"
+lang = "Python · pandas"
+code = '''import pandas as pd
+houses = pd.DataFrame({
+    "rooms": [2, 3, 4, 3, 5],
+    "area": [55, 78, 105, 70, 140],
+    "price": [168, 262, 281, 251, 389],
+})
+X = houses[["rooms", "area"]]   # features
+y = houses["price"]             # label
+print(X.shape, y.shape)
+print(round(houses["area"].corr(houses["price"]), 2))'''
+out = "(5, 2) (5,)\n0.96"
+
+[[lesson.quiz]]
+q = "In a model that predicts whether a loan is repaid, what is the label?"
+opts = ["Whether the loan was repaid", "The borrower's income", "The loan amount"]
+a = 0
+why = "The label is the answer to predict. Income and amount are features."
+
+[[lesson.quiz]]
+q = "A feature has a correlation of −0.9 with the label. What does that mean?"
+opts = ["A strong link: as it rises, the label falls", "No link at all", "A weak link"]
+a = 0
+why = "The sign gives the direction and the size gives the strength. −0.9 is strong."
+
+[[lesson]]
+id = "supervised-learning"
+title = "Supervised learning"
+level = "Beginner"
+sim = "supervised-learning"
+tags = ["supervised learning", "labels", "nearest neighbours", "classification"]
+what = "Supervised learning trains a model on examples that come with the right answer, so it can give answers for new examples."
+analogy = "Learning to tell birds apart from a guidebook: every picture comes with its name, and afterwards you can name birds you meet yourself."
+problem = "A fruit sorter must say apple or lemon for each new fruit. It can measure size and yellowness, and it has a box of fruit that a person already labelled."
+why = """Most machine learning in use today is supervised: spam filters, image recognition, price estimates, medical scans.
+
+It works whenever you can collect enough examples with correct answers."""
+idea = """Show the model many (features, label) pairs. It builds something that maps features to labels.
+
+The simplest version keeps every example and, for a new one, looks up the closest labelled examples and copies their answer by vote (k-nearest neighbours)."""
+watch = [
+  "Lines from the new fruit to every labelled fruit.",
+  "The three nearest lines staying bold: those fruits vote.",
+  "The new fruit taking the colour of the winning vote.",
+]
+explore = "Move the new fruit towards the middle of the plot. Where does the vote flip from apple to lemon?"
+uses = [
+  "Email spam filters.",
+  "Recognising digits, faces and objects in photos.",
+  "Predicting whether a customer will cancel a subscription.",
+]
+mistakes = [
+  "Labels that are wrong or inconsistent: the model learns the mistakes too.",
+  "Too few examples of one class, so the model rarely predicts it.",
+  "Testing on the labelled examples the model already has.",
+]
+
+[[lesson.tries]]
+say = "Measure a big, red fruit."
+set = { size = 8.5, yel = 2 }
+see = "All 3 nearest examples are apples, so the vote is 3 to 0: apple."
+
+[[lesson.tries]]
+say = "Give it 20 labelled fruits of each kind."
+set = { n = "20" }
+see = "With more examples nearby, the vote for the same new fruit flips to 2 lemons against 1 apple. On new fruit it is right 97% of the time."
+
+[[lesson.real]]
+title = "k-nearest neighbours in scikit-learn"
+lang = "Python · scikit-learn"
+code = '''from sklearn.neighbors import KNeighborsClassifier
+X = [[7.5, 3], [8.0, 2], [7.0, 4], [6.0, 8], [5.5, 7], [6.2, 9]]   # size, yellowness
+y = ["apple", "apple", "apple", "lemon", "lemon", "lemon"]
+model = KNeighborsClassifier(n_neighbors=3).fit(X, y)
+print(model.predict([[6.5, 5], [6.0, 7.5]]))'''
+out = "['apple' 'lemon']"
+
+[[lesson.quiz]]
+q = "What makes learning \"supervised\"?"
+opts = ["Every training example has its correct answer", "A person watches the training", "The model is checked every second"]
+a = 0
+why = "The labels supervise the learning: they say what the right output is."
+
+[[lesson.quiz]]
+q = "In k-nearest neighbours with k = 3, what decides the answer?"
+opts = ["A vote among the 3 closest labelled examples", "The 3 most recent examples", "The average of all examples"]
+a = 0
+why = "The 3 nearest examples vote, and the most common label wins."
+
+[[lesson]]
+id = "unsupervised-learning"
+title = "Unsupervised learning"
+level = "Beginner"
+sim = "unsupervised-learning"
+tags = ["unsupervised learning", "clustering", "k-means", "no labels"]
+what = "Unsupervised learning finds structure, such as groups, in data that has no answers attached."
+analogy = "Sorting a drawer of mixed buttons by size and colour without anyone telling you what the button types are called."
+problem = "We measured lots of fruit but nobody labelled them. Are there natural groups in the measurements?"
+why = """Labels cost time and money. Raw data is everywhere.
+
+Finding groups helps to explore data, segment customers, compress information and spot the odd one out."""
+idea = """k-means is the classic method. Choose how many groups (k). Put k centres somewhere, then repeat two moves:
+
+1. Give each point to its nearest centre.
+2. Move each centre to the middle of its points.
+
+Stop when no point changes group."""
+watch = [
+  "The grey points taking colours as they join the nearest centre.",
+  "The centres gliding to the middle of their groups.",
+  "The total squared distance shrinking every round.",
+]
+explore = "Try several starting guesses with 3 groups. Do they always find the same groups?"
+uses = [
+  "Customer segments for marketing.",
+  "Grouping news articles by topic.",
+  "Compressing images by grouping similar colours.",
+]
+mistakes = [
+  "Assuming the computer knows the right number of groups: you choose k.",
+  "Trusting one run: a bad start can get stuck, so run from several starts.",
+  "Clustering features with very different scales (see Feature scaling).",
+]
+
+[[lesson.tries]]
+say = "Ask for only 2 groups."
+set = { k = "2" }
+see = "Two real kinds get merged: only 67% of fruits share a group with their own kind."
+
+[[lesson.tries]]
+say = "Ask for 4 groups."
+set = { k = "4" }
+see = "One real kind is split in two. The squared distance falls to 21.89, but more groups always lower it."
+
+[[lesson.tries]]
+say = "Try starting guess 5 with 3 groups."
+set = { start = 5 }
+see = "This start gets stuck with a squared distance of 72.6 and only 67% purity: a worse answer than the default start."
+
+[[lesson.real]]
+title = "k-means in scikit-learn"
+lang = "Python · scikit-learn"
+code = '''from sklearn.cluster import KMeans
+X = [[7.5, 3], [7.9, 2.6], [6.1, 7.8], [5.8, 7.4], [4.5, 2.2], [4.8, 2.6]]
+km = KMeans(n_clusters=3, n_init=10, random_state=0).fit(X)
+labels = km.labels_
+print(labels[0] == labels[1], labels[2] == labels[3], labels[4] == labels[5])
+print(len(set(labels)))'''
+out = "True True True\n3"
+
+[[lesson.quiz]]
+q = "What does unsupervised learning work with?"
+opts = ["Data with no answers attached", "Data with a label for every example", "Only images"]
+a = 0
+why = "No labels: the method looks for structure in the features alone."
+
+[[lesson.quiz]]
+q = "In k-means, what happens after every point joins its nearest centre?"
+opts = ["Each centre moves to the middle of its points", "The points move to the centres", "k goes up by one"]
+a = 0
+why = "The two moves alternate: assign points, then move centres to the mean."
+
+[[lesson]]
+id = "regression-vs-classification"
+title = "Regression and classification"
+level = "Beginner"
+sim = "regression-vs-classification"
+tags = ["regression", "classification", "task types", "sigmoid"]
+what = "Regression predicts a number. Classification predicts a category."
+analogy = "\"How many minutes late will the train be?\" is regression. \"Will the train be late, yes or no?\" is classification."
+problem = "From hours of revision we can ask two things: what score will a student get, and will they pass?"
+why = """The kind of answer decides the kind of model, the loss used to train it, and how it is judged.
+
+Mixing them up gives odd results, such as a \"probability\" of 1.4."""
+idea = """Regression: the output is any number on a scale; judge it by how far off it is.
+
+Classification: the output is one of a few categories, usually via a chance for each; judge it by how often it is right."""
+watch = [
+  "The same students as points, then as a line for scores.",
+  "Switching to pass or fail: every point drops to 0 or rises to 1.",
+  "The S-curve giving a chance of passing for any number of hours.",
+]
+explore = "Switch to pass or fail. Find the number of hours where the chance of passing is close to 50%."
+uses = [
+  "Regression: prices, temperatures, demand, delivery times.",
+  "Classification: spam, fraud, diagnosis, which object is in a photo.",
+]
+mistakes = [
+  "Treating category numbers (1 = cat, 2 = dog) as quantities to average.",
+  "Judging a classifier only by accuracy when one class is rare.",
+  "Using a straight line for yes/no answers: it predicts values outside 0 and 1.",
+]
+
+[[lesson.tries]]
+say = "Ask: what score for 4 hours?"
+set = { task = "reg", h = 4 }
+see = "The line predicts a score of 40.2. On average the line misses real scores by 10.8 marks."
+
+[[lesson.tries]]
+say = "Ask: pass or fail for 4 hours?"
+set = { task = "cls", h = 4 }
+see = "A 13% chance of passing, so the answer is fail. The model is right for 88% of these students."
+
+[[lesson.tries]]
+say = "Ask about 7 hours of revision."
+set = { task = "cls", h = 7 }
+see = "A 92% chance of passing: the answer is pass."
+
+[[lesson.real]]
+title = "The same data, two models"
+lang = "Python · scikit-learn"
+code = '''from sklearn.linear_model import LinearRegression, LogisticRegression
+hours = [[1], [2], [3], [4], [5], [6], [7], [8]]
+score = [22, 30, 35, 44, 52, 57, 66, 71]
+passed = [s >= 50 for s in score]
+reg = LinearRegression().fit(hours, score)
+cls = LogisticRegression().fit(hours, passed)
+print(round(reg.predict([[6]])[0], 1))
+print(cls.predict([[6]])[0], round(cls.predict_proba([[6]])[0][1], 2))'''
+out = "57.8\nTrue 0.85"
+
+[[lesson.quiz]]
+q = "Predicting tomorrow's maximum temperature in °C is:"
+opts = ["Regression", "Classification", "Clustering"]
+a = 0
+why = "The answer is a number on a scale."
+
+[[lesson.quiz]]
+q = "Why do classifiers usually output a chance rather than a raw score?"
+opts = ["A chance between 0 and 1 can be turned into a decision and tells you how sure it is", "Chances are faster to compute", "Scores cannot be stored"]
+a = 0
+why = "A chance can be thresholded (say at 50%) and also shows confidence."
+
+[[lesson]]
+id = "training-loop"
+title = "The training loop"
+level = "Beginner"
+sim = "training-loop"
+tags = ["training", "loss", "gradient", "update", "epochs"]
+what = "Training is a loop of four moves: predict, measure the loss, find the gradient, update the weights. Repeat."
+analogy = "Practising darts: throw, see how far you missed, work out which way to adjust, adjust, throw again."
+problem = "A model starts with arbitrary numbers. What exactly happens, step by step, to turn it into a useful one?"
+why = """Every model trained by gradient descent, from a straight line to a large language model, runs this same loop.
+
+Knowing the four moves makes training logs, learning curves and code like optimizer.step() easy to read."""
+idea = """1. Predict: run the examples through the model.
+2. Measure: compare predictions with the answers to get one loss number.
+3. Gradient: work out how the loss changes with each weight.
+4. Update: move each weight a little against its gradient.
+
+Stop when the loss stops improving."""
+watch = [
+  "The token travelling round the loop, one station per step.",
+  "The misses (red) shrinking after each update.",
+  "The loss getting close to the best possible after only a few rounds.",
+]
+explore = "Compare learning rates 0.02 and 0.05. How many rounds does each need to reach the best loss?"
+uses = [
+  "Every neural network training script.",
+  "Fitting linear and logistic regression with gradient descent.",
+  "Fine-tuning large models on new data.",
+]
+mistakes = [
+  "Forgetting to reset gradients between rounds in libraries that add them up.",
+  "Not watching the loss: training can silently fail.",
+  "Stopping after a fixed number of rounds without checking it is enough.",
+]
+
+[[lesson.tries]]
+say = "Run the default loop."
+set = { rate = "0.05" }
+see = "After round 1 the line is already y = 1.952x + 0.599. By round 10 the loss is 0.446, the best possible."
+
+[[lesson.tries]]
+say = "Use the smaller learning rate."
+set = { rate = "0.02" }
+see = "Slower: at round 10 the loss is still 0.451, reaching 0.446 by round 50."
+
+[[lesson.real]]
+title = "The four moves in NumPy"
+lang = "Python · NumPy"
+code = '''import numpy as np
+x = np.array([0.5, 1.5, 2.5, 3.5, 4.5])
+y = np.array([2.1, 4.0, 6.2, 7.9, 10.1])
+w, b, rate = 0.0, 0.0, 0.05
+for step in range(500):
+    pred = w * x + b                     # 1 predict
+    loss = ((pred - y) ** 2).mean()      # 2 measure
+    gw = 2 * ((pred - y) * x).mean()     # 3 gradient
+    gb = 2 * (pred - y).mean()
+    w, b = w - rate * gw, b - rate * gb  # 4 update
+print(round(w, 2), round(b, 2), round(loss, 4))'''
+out = "1.99 1.08 0.0102"
+
+[[lesson.quiz]]
+q = "What is the order of the four moves?"
+opts = ["Predict, measure the loss, find the gradient, update", "Update, predict, measure, find the gradient", "Measure, update, predict, find the gradient"]
+a = 0
+why = "You need predictions to measure a loss, the loss to get a gradient, and the gradient to update."
+
+[[lesson.quiz]]
+q = "When should training stop?"
+opts = ["When the loss stops improving (or the budget runs out)", "After exactly one round", "When the loss reaches zero"]
+a = 0
+why = "Real data has noise, so the loss rarely reaches zero. Stop when it levels off."
+
+[[lesson]]
+id = "linear-regression"
+title = "Linear regression"
+level = "Beginner"
+sim = "linear-regression"
+tags = ["linear regression", "least squares", "slope", "intercept", "covariance"]
+what = "Linear regression fits the straight line (or flat plane) that makes the squared misses as small as possible."
+analogy = "Balancing a ruler on a scatter of pins so that, overall, it sits as close to all of them as it can."
+problem = "Gradient descent finds the best line step by step. For a straight line there is also an exact answer: where does it come from?"
+why = """Linear regression is fast, needs little data and is easy to explain: each weight says how much the prediction moves per unit of a feature.
+
+It is the baseline every fancier model has to beat."""
+idea = """The best line passes through the middle of the data (x̄, ȳ).
+
+Its slope is Σ(x − x̄)(y − ȳ) ÷ Σ(x − x̄)²: how much x and y move together, divided by how much x moves on its own. Then b = ȳ − slope × x̄."""
+watch = [
+  "The star at the middle of the data.",
+  "Green boxes (rising together) and red boxes (moving opposite) growing from it.",
+  "The line pivoting through the star at the computed slope.",
+]
+explore = "Turn the noise up to 3 and compare 6 points with 24 points. Which gets closer to the true 1.5 and 2?"
+uses = [
+  "Price and demand estimates.",
+  "Measuring the effect of one factor while holding others fixed.",
+  "A quick baseline before trying complex models.",
+]
+mistakes = [
+  "Assuming the relationship is a straight line without plotting it.",
+  "Letting one extreme point drag the line (squared misses weigh it heavily).",
+  "Reading a weight as cause and effect: it only describes the data.",
+]
+
+[[lesson.tries]]
+say = "Remove the noise."
+set = { noise = 0 }
+see = "Every box is green and the slope comes out at 1.5, exactly the true slope."
+
+[[lesson.tries]]
+say = "Lots of noise, only 6 points."
+set = { noise = 3, n = "6" }
+see = "Only 5 of 6 boxes are green and the slope comes out at 1.663, well off the true 1.5."
+
+[[lesson.tries]]
+say = "Lots of noise, 24 points."
+set = { noise = 3, n = "24" }
+see = "More points pull the answer back: the slope is 1.559."
+
+[[lesson.real]]
+title = "The formula and scikit-learn agree"
+lang = "Python · scikit-learn"
+code = '''import numpy as np
+from sklearn.linear_model import LinearRegression
+x = np.array([0.5, 1.7, 2.9, 4.2, 5.6, 7.1])
+y = np.array([2.9, 4.4, 6.6, 8.1, 10.7, 12.4])
+w = ((x - x.mean()) * (y - y.mean())).sum() / ((x - x.mean()) ** 2).sum()
+b = y.mean() - w * x.mean()
+lr = LinearRegression().fit(x.reshape(-1, 1), y)
+print(round(w, 3), round(b, 3))
+print(round(lr.coef_[0], 3), round(lr.intercept_, 3))'''
+out = "1.475 2.108\n1.475 2.108"
+
+[[lesson.quiz]]
+q = "Which point does the least-squares line always pass through?"
+opts = ["The average x and average y", "The first point", "The origin (0, 0)"]
+a = 0
+why = "The intercept is set to b = ȳ − w·x̄, which puts (x̄, ȳ) on the line."
+
+[[lesson.quiz]]
+q = "A weight of 1,200 for \"bedrooms\" in a price model means:"
+opts = ["Each extra bedroom adds 1,200 to the prediction, other features fixed", "Houses have 1,200 bedrooms", "Bedrooms cause prices to rise by 1,200"]
+a = 0
+why = "A weight is how much the prediction moves per unit of the feature. It describes, it does not prove cause."
+
+[[lesson]]
+id = "learning-rate"
+title = "The learning rate"
+level = "Intermediate"
+sim = "learning-rate"
+tags = ["learning rate", "step size", "convergence", "divergence", "oscillation"]
+what = "The learning rate is the size of each step gradient descent takes. It is the most important setting in training."
+analogy = "Adjusting a shower's temperature: tiny turns take forever, big turns swing from freezing to scalding."
+problem = "Why do some training runs crawl, some zig-zag and some explode, with nothing changed but one number?"
+why = """Choosing the learning rate badly is the most common reason training fails.
+
+Seeing four learners side by side on one valley makes the three behaviours obvious."""
+idea = """For a valley shaped like a parabola, each step multiplies the distance to the floor by (1 − 2 × steepness × rate).
+
+Between 0 and 1: creeps in. Between −1 and 0: zig-zags in. Below −1: every jump is bigger than the last and training diverges."""
+watch = [
+  "The four balls hopping along the same valley.",
+  "The orange ball creeping, the violet one landing almost at once.",
+  "The gold ball jumping further each time until it leaves the picture.",
+]
+explore = "Start at weight 6 instead. Does the order of the learners change?"
+uses = [
+  "Tuning any neural network: the learning rate is tried first.",
+  "Learning-rate schedules that start high and shrink.",
+  "Optimisers like Adam that adapt the step for each weight.",
+]
+mistakes = [
+  "Raising the rate to go faster and getting a loss of NaN.",
+  "Using a rate so small that training looks stuck.",
+  "Keeping the same rate after changing the data scale or batch size.",
+]
+
+[[lesson.tries]]
+say = "Use the default start."
+set = { w0 = -1.5 }
+see = "After 40 steps rate 0.01 is still at 2.097, rates 0.05 and 0.15 sit on the floor at 2.138, and rate 0.2 has diverged to −391.87."
+
+[[lesson.tries]]
+say = "Start on the other side, at 6."
+set = { w0 = 6 }
+see = "The same story from the right: rate 0.01 reaches 2.181 after 40 steps, and rate 0.2 flies off to 420.46."
+
+[[lesson.real]]
+title = "One step factor decides everything"
+lang = "Python"
+code = '''a, w_best = 5.0, 2.0          # steepness of the valley and its floor
+for rate in [0.01, 0.05, 0.15, 0.25]:
+    w = -1.5
+    for step in range(40):
+        w -= rate * 2 * a * (w - w_best)
+    print(rate, round(1 - 2 * a * rate, 2), round(w, 3))'''
+out = "0.01 0.9 1.948\n0.05 0.5 2.0\n0.15 -0.5 2.0\n0.25 -1.5 -38700661.123"
+
+[[lesson.quiz]]
+q = "The loss jumps up and down and grows every step. What should you try first?"
+opts = ["A smaller learning rate", "A bigger learning rate", "More data"]
+a = 0
+why = "Growing, bouncing loss is the sign of steps that overshoot."
+
+[[lesson.quiz]]
+q = "The loss falls, but extremely slowly and steadily. What is likely?"
+opts = ["The learning rate is too small", "The learning rate is too big", "The model has diverged"]
+a = 0
+why = "Tiny safe steps make steady but slow progress."
+
+[[lesson]]
+id = "batch-size"
+title = "Batch, mini-batch and stochastic gradient descent"
+level = "Intermediate"
+sim = "batch-size"
+tags = ["batch size", "mini-batch", "stochastic gradient descent", "epochs", "SGD"]
+what = "Each update can use all the examples (batch), a small group (mini-batch) or just one (stochastic)."
+analogy = "Asking every customer before changing the menu, asking a few each day and adjusting often, or changing it after every single comment."
+problem = "Our dataset has millions of rows. Computing the exact gradient over all of them for every single step is far too slow."
+why = """Smaller batches mean more updates for the same amount of work, so models learn faster per pass through the data.
+
+The price is noise: each small batch gives a rough gradient, so the path wobbles."""
+idea = """One epoch is one pass through all the data. With n examples and batch size B there are n ÷ B updates per epoch.
+
+Shuffle the data each epoch, cut it into batches, and update once per batch."""
+watch = [
+  "The violet points: the batch used for the current update.",
+  "The path across the loss bowl: smooth for big batches, jittery for small.",
+  "The number of updates after the same number of epochs.",
+]
+explore = "After 10 epochs, which batch size has the lowest loss? Which path looks smoothest?"
+uses = [
+  "Training every neural network (mini-batches of 32 to 1,024 are common).",
+  "Learning from data that arrives in a stream, one example at a time.",
+  "Fitting the batch to GPU memory.",
+]
+mistakes = [
+  "Forgetting to shuffle, so batches are not representative.",
+  "Changing the batch size without retuning the learning rate.",
+  "Expecting stochastic training to settle perfectly still.",
+]
+
+[[lesson.tries]]
+say = "Use all 24 points per update."
+set = { batch = "24" }
+see = "Only 10 updates in 10 epochs. The loss is still 8.919, far from the best 1.444."
+
+[[lesson.tries]]
+say = "Use mini-batches of 6."
+set = { batch = "6" }
+see = "40 updates in 10 epochs bring the loss down to 4.672."
+
+[[lesson.tries]]
+say = "Use one point per update."
+set = { batch = "1" }
+see = "240 wobbly updates reach a loss of 2.071, the lowest of the three after the same 10 epochs."
+
+[[lesson.real]]
+title = "Mini-batches by hand"
+lang = "Python · NumPy"
+code = '''import numpy as np
+rng = np.random.default_rng(0)
+x = np.linspace(0, 5, 24)
+y = 3 * x + 2
+w, b, rate, batch = 0.0, 0.0, 0.03, 6
+updates = 0
+for epoch in range(200):
+    order = rng.permutation(24)
+    for start in range(0, 24, batch):
+        i = order[start:start + batch]
+        err = w * x[i] + b - y[i]
+        w -= rate * 2 * (err * x[i]).mean()
+        b -= rate * 2 * err.mean()
+        updates += 1
+print(updates, round(w, 2), round(b, 2))'''
+out = "800 3.0 2.0"
+
+[[lesson.quiz]]
+q = "1,000 examples, batch size 50. How many updates in one epoch?"
+opts = ["20", "50", "1,000"]
+a = 0
+why = "1,000 ÷ 50 = 20 batches, one update each."
+
+[[lesson.quiz]]
+q = "Why does stochastic gradient descent wobble?"
+opts = ["Each step's gradient comes from one example, a rough estimate", "Its learning rate changes randomly", "It skips examples"]
+a = 0
+why = "One example points roughly downhill, not exactly, so the path jitters."
+
+[[lesson]]
+id = "feature-scaling"
+title = "Feature scaling"
+level = "Intermediate"
+sim = "feature-scaling"
+tags = ["feature scaling", "standardisation", "normalisation", "conditioning"]
+what = "Feature scaling puts features on comparable scales, usually by subtracting the average and dividing by the spread."
+analogy = "Comparing a sprinter's time in seconds with a marathon runner's in hours: convert to the same units before judging."
+problem = "A house model reads floor area (tens to hundreds of m²) and rooms (1 to 6). Gradient descent crawls and nobody changed the data."
+why = """When one feature has much bigger numbers, the loss becomes a long thin valley. The safe step size is set by the steep side, so progress along the gentle side is painfully slow.
+
+Scaling makes the valley round, and the same algorithm suddenly converges quickly."""
+idea = """Standardise each feature: z = (value − average) ÷ spread. Every feature then has average 0 and spread 1.
+
+Compute the average and spread on the training data only, and reuse them for new data."""
+watch = [
+  "The shape of the loss: a thin diagonal valley, or a round bowl.",
+  "The path: dropping into the valley, then crawling along it.",
+  "How many steps it takes to get within 1% of the best loss.",
+]
+explore = "Switch between the two modes. How many times steeper is the raw valley across than along?"
+uses = [
+  "Before gradient descent, k-nearest neighbours, SVMs and neural networks.",
+  "Before clustering, so one feature does not dominate distances.",
+  "Before regularisation, so the penalty treats features fairly.",
+]
+mistakes = [
+  "Scaling with the average and spread of all the data, test set included.",
+  "Forgetting to apply the same scaling to new data at prediction time.",
+  "Bothering to scale for decision trees, which do not need it.",
+]
+
+[[lesson.tries]]
+say = "Train on the raw features."
+set = { mode = "raw" }
+see = "The valley is 3,055 times steeper across than along. After 100 steps the loss is still 395.7, against a best of 184."
+
+[[lesson.tries]]
+say = "Standardise the features first."
+set = { mode = "scaled" }
+see = "A rounder bowl: within 1% of the best loss at step 20, and exactly 184 by step 100."
+
+[[lesson.real]]
+title = "StandardScaler"
+lang = "Python · scikit-learn"
+code = '''import numpy as np
+from sklearn.preprocessing import StandardScaler
+X = np.array([[55, 2], [78, 3], [105, 4], [70, 3], [140, 5]], dtype=float)
+scaler = StandardScaler().fit(X)
+Z = scaler.transform(X)
+print(np.round(scaler.mean_, 1), np.round(scaler.scale_, 2))
+print(np.round(Z.mean(axis=0), 6) + 0, np.round(Z.std(axis=0), 6))'''
+out = "[89.6  3.4] [29.98  1.02]\n[0. 0.] [1. 1.]"
+
+[[lesson.quiz]]
+q = "Why does gradient descent slow down on unscaled features?"
+opts = ["The loss becomes a long thin valley, so the safe step is tiny in one direction", "Big numbers take longer to multiply", "Scaling adds more data"]
+a = 0
+why = "The steep direction limits the learning rate; the gentle direction then barely moves."
+
+[[lesson.quiz]]
+q = "Where should the average and spread used for scaling come from?"
+opts = ["The training data only", "The test data", "All the data together"]
+a = 0
+why = "Using test data would leak information about it into training."
+
+[[lesson]]
+id = "feature-engineering"
+title = "Feature engineering"
+level = "Intermediate"
+sim = "feature-engineering"
+tags = ["feature engineering", "new features", "one-hot encoding", "linear models"]
+what = "Feature engineering creates new, more useful inputs from the ones you have."
+analogy = "A doctor does not just note height and weight: dividing one by the other squared gives a single, more telling number."
+problem = "One class sits in a small ring, the other around it. A straight boundary can never separate them. Do we need a fancier model?"
+why = """A simple model with the right features often beats a complex model with raw ones, and stays easy to explain.
+
+Knowing the problem lets you hand the model the shape it needs."""
+idea = """Here the useful fact is the distance from the centre. Add x² + y² as a column.
+
+The model is still linear, but linear in the new column, and a straight cut on x² + y² is a circle on the original map."""
+watch = [
+  "The straight boundary failing to split the rings.",
+  "The two classes separating on the new x² + y² column.",
+  "The boundary curling into a circle when the new column is used.",
+]
+explore = "Change the seed. Does the extra column still give near-perfect accuracy?"
+uses = [
+  "One-hot columns for categories (colour = red becomes is_red = 1).",
+  "Ratios like price per m², or day of week from a date.",
+  "Logs of skewed amounts such as income.",
+]
+mistakes = [
+  "Building a feature from information not available at prediction time.",
+  "Adding hundreds of features blindly and overfitting.",
+  "Encoding categories as 1, 2, 3 for a linear model, which implies an order.",
+]
+
+[[lesson.tries]]
+say = "Use x and y only."
+set = { feat = "xy" }
+see = "The best straight line gets only 55% right, and 53% on new points: barely better than guessing."
+
+[[lesson.tries]]
+say = "Add the x² + y² column."
+set = { feat = "r" }
+see = "99% right after only 20 steps, 100% after 2,000, and 100% on new points too."
+
+[[lesson.real]]
+title = "One new column fixes a linear model"
+lang = "Python · scikit-learn"
+code = '''import numpy as np
+from sklearn.datasets import make_circles
+from sklearn.linear_model import LogisticRegression
+X, y = make_circles(n_samples=200, factor=0.4, noise=0.05, random_state=0)
+plain = LogisticRegression().fit(X, y).score(X, y)
+X2 = np.column_stack([X, (X ** 2).sum(axis=1)])
+better = LogisticRegression().fit(X2, y).score(X2, y)
+print(round(plain, 2), round(better, 2))'''
+out = "0.5 1.0"
+
+[[lesson.quiz]]
+q = "Why can logistic regression draw a circle after adding x² + y²?"
+opts = ["It is linear in the new column, and a straight cut on x² + y² is a circle on the map", "It switches to a different model", "The new column adds more data points"]
+a = 0
+why = "The boundary is straight in feature space; mapped back, it curves."
+
+[[lesson.quiz]]
+q = "A \"city\" column has values London, Paris, Rome. For a linear model, encode it as:"
+opts = ["Three 0/1 columns (one-hot)", "1, 2 and 3", "The number of letters in the name"]
+a = 0
+why = "1, 2, 3 would imply Rome is \"three times\" London. One-hot columns carry no false order."
+
+[[lesson]]
+id = "train-test-split"
+title = "Training and test data"
+level = "Beginner"
+sim = "train-test-split"
+tags = ["train test split", "test set", "generalisation", "evaluation"]
+what = "Keep part of the data aside, train on the rest, and measure the model on the part it never saw."
+analogy = "A teacher keeps the exam questions secret. Practising on the exam itself would prove nothing."
+problem = "A model scores brilliantly on its training data. Will it do as well on next month's data?"
+why = """A flexible model can memorise its training data, so its training score flatters it.
+
+The test score estimates performance on new data, which is what actually matters."""
+idea = """Shuffle the data, set a share aside (often 20 to 30%) as the test set, and never train on it.
+
+Fit on the training part only. Report the score on the test part."""
+watch = [
+  "The points splitting into training (orange) and test (violet).",
+  "The model fitted only to the orange points.",
+  "The test error, compared with the training error.",
+]
+explore = "Compare the straight line with the degree-9 curve. Which has the bigger gap between training and test error?"
+uses = [
+  "Every honest report of model performance.",
+  "Comparing two models fairly.",
+  "Spotting overfitting early.",
+]
+mistakes = [
+  "Tuning settings again and again on the test set, until it is no longer unseen.",
+  "Splitting time-ordered data randomly, so the model peeks at the future.",
+  "Very small test sets, whose score swings with luck.",
+]
+
+[[lesson.tries]]
+say = "Use the wiggly degree-9 curve."
+set = { model = "9" }
+see = "Training error 0.043, test error 0.61: 14.1 times worse on unseen points."
+
+[[lesson.tries]]
+say = "Use the gentle degree-3 curve."
+set = { model = "3" }
+see = "Training error 0.073 and test error 0.203: the best test score of the three models."
+
+[[lesson.tries]]
+say = "Keep only 10% for testing."
+set = { test = 0.1 }
+see = "Only 3 test points. The test error of 0.263 rests on so few points that luck decides much of it."
+
+[[lesson.real]]
+title = "train_test_split"
+lang = "Python · scikit-learn"
+code = '''import numpy as np
+from sklearn.model_selection import train_test_split
+X = np.arange(30).reshape(-1, 1)
+y = np.arange(30) % 2
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+print(len(X_train), len(X_test))
+print(len(set(X_train.ravel()) & set(X_test.ravel())))'''
+out = "21 9\n0"
+
+[[lesson.quiz]]
+q = "Why is the training score not enough?"
+opts = ["A model can memorise its training data, so the score flatters it", "Training data is always wrong", "The training score is always lower"]
+a = 0
+why = "The test score is the honest estimate of performance on new data."
+
+[[lesson.quiz]]
+q = "You have sales by day for two years. How should you split?"
+opts = ["Train on the earlier months, test on the latest", "A random shuffle", "Train and test on the same days"]
+a = 0
+why = "In real use you predict the future from the past; the split should do the same."
+
+[[lesson]]
+id = "overfitting"
+title = "Underfitting and overfitting"
+level = "Intermediate"
+sim = "overfitting"
+tags = ["overfitting", "underfitting", "model complexity", "generalisation"]
+what = "Underfitting is a model too simple to capture the pattern. Overfitting is a model so flexible it learns the noise too."
+analogy = "A student who only learns \"the answer is usually C\" underfits. One who memorises last year's paper word for word overfits."
+problem = "Making a model more flexible always lowers the training error. Why does the test error eventually go up?"
+why = """The goal is new data, not the training data. Recognising both failures, and the sweet spot between them, is central to all of machine learning."""
+idea = """Too simple: high error on training and test alike.
+Just right: low errors on both, close together.
+Too flexible: tiny training error, large test error.
+
+Choose the complexity whose test (or validation) error is lowest."""
+watch = [
+  "The curve morphing as the degree changes.",
+  "The hollow test points landing far from a wild curve.",
+  "The two error lines: training always falling, test making a U.",
+]
+explore = "Slide through every degree. Where does the test error bottom out?"
+uses = [
+  "Picking the depth of a tree or the size of a network.",
+  "Deciding when to stop training (early stopping).",
+  "Explaining why more data helps flexible models.",
+]
+mistakes = [
+  "Celebrating a near-zero training error.",
+  "Adding complexity to fix a model that is actually short of data.",
+  "Choosing complexity with the test set and then reporting the same test score.",
+]
+
+[[lesson.tries]]
+say = "Use degree 0, a flat line."
+set = { deg = 0 }
+see = "Underfitting: training error 0.729 and test error 0.532, both bad."
+
+[[lesson.tries]]
+say = "Use degree 9."
+set = { deg = 9 }
+see = "Overfitting: training error 0.005 but test error 0.479. The best degree is 4."
+
+[[lesson.tries]]
+say = "Use degree 3."
+set = { deg = 3 }
+see = "Training error 0.042, test error 0.093: close together, near the sweet spot."
+
+[[lesson.real]]
+title = "Training and test error by degree"
+lang = "Python · NumPy"
+code = '''import numpy as np
+import warnings
+warnings.simplefilter("ignore")      # degree 11 on 12 points is a badly conditioned fit
+rng = np.random.default_rng(4)
+x = np.linspace(-1, 1, 12)
+y = np.sin(3 * x) + rng.normal(0, 0.25, 12)
+xt = rng.uniform(-1, 1, 50)
+yt = np.sin(3 * xt) + rng.normal(0, 0.25, 50)
+for deg in [1, 4, 11]:
+    c = np.polyfit(x, y, deg)
+    train = ((np.polyval(c, x) - y) ** 2).mean()
+    test = ((np.polyval(c, xt) - yt) ** 2).mean()
+    print(deg, round(train, 3), round(test, 3))'''
+out = "1 0.165 0.208\n4 0.045 0.081\n11 0.0 6.73"
+
+[[lesson.quiz]]
+q = "Training error 0.01, test error 0.9. This model is:"
+opts = ["Overfitting", "Underfitting", "Just right"]
+a = 0
+why = "A big gap between training and test error is the signature of overfitting."
+
+[[lesson.quiz]]
+q = "Training error 0.8, test error 0.85. What would most likely help?"
+opts = ["A more flexible model or better features", "Less data", "Stopping training earlier"]
+a = 0
+why = "Both errors are high: the model is too simple to capture the pattern."
+
+[[lesson]]
+id = "bias-variance"
+title = "Bias and variance"
+level = "Intermediate"
+sim = "bias-variance"
+tags = ["bias", "variance", "bias-variance trade-off", "generalisation"]
+what = "Bias is how wrong a model is on average. Variance is how much it changes when trained on different data."
+analogy = "Darts again: bias is how far the centre of your throws is from the bullseye; variance is how scattered your throws are."
+problem = "If we could collect the training data again and again, would the model come out the same each time, and would it be right on average?"
+why = """These two ideas explain underfitting (high bias) and overfitting (high variance) with numbers.
+
+They also say what to do: more data cuts variance, a richer model cuts bias."""
+idea = """Train the same kind of model on many fresh datasets. Average the fitted curves.
+
+Bias² = how far the average curve is from the truth.
+Variance = how far the individual curves scatter around their average.
+Expected error = bias² + variance + unavoidable noise."""
+watch = [
+  "A new curve appearing for each fresh dataset.",
+  "Straight lines staying together but all missing the wave.",
+  "Degree-9 curves flailing in different directions.",
+]
+explore = "Compare the three models. Which has the lowest bias² + variance?"
+uses = [
+  "Choosing model complexity.",
+  "Understanding why averaging many models (bagging, random forests) helps.",
+  "Deciding whether to collect more data or build a richer model.",
+]
+mistakes = [
+  "Thinking bias and variance can always both be pushed to zero.",
+  "Fighting high bias with more data (it mostly lowers variance).",
+  "Confusing this bias with unfairness bias (a different, also important idea).",
+]
+
+[[lesson.tries]]
+say = "Use straight lines."
+set = { deg = "1" }
+see = "High bias: 0.1479. Low variance: 0.0082. The lines agree with each other but all miss the wave."
+
+[[lesson.tries]]
+say = "Use degree 9."
+set = { deg = "9" }
+see = "Low bias, 0.0174, but huge variance, 0.4673: every dataset gives a different wild curve."
+
+[[lesson.tries]]
+say = "Use degree 3."
+set = { deg = "3" }
+see = "Bias 0.0043 and variance 0.0123: the lowest total, 0.0166."
+
+[[lesson.real]]
+title = "Measuring bias and variance by resampling"
+lang = "Python · NumPy"
+code = '''import numpy as np
+grid = np.linspace(-0.9, 0.9, 41)
+truth = np.sin(3 * grid)
+for deg in [1, 3, 6]:
+    fits = []
+    for seed in range(200):
+        rng = np.random.default_rng(seed)
+        x = np.linspace(-1, 1, 12)
+        y = np.sin(3 * x) + rng.normal(0, 0.25, 12)
+        fits.append(np.polyval(np.polyfit(x, y, deg), grid))
+    fits = np.array(fits)
+    bias2 = ((fits.mean(axis=0) - truth) ** 2).mean()
+    print(deg, round(bias2, 4), round(fits.var(axis=0).mean(), 4))'''
+out = "1 0.1709 0.0093\n3 0.0045 0.0161\n6 0.0001 0.031"
+
+[[lesson.quiz]]
+q = "A model gives very different answers each time it is retrained on new samples. It has:"
+opts = ["High variance", "High bias", "No noise"]
+a = 0
+why = "Variance measures how much the fit changes with the data."
+
+[[lesson.quiz]]
+q = "Which usually lowers variance without raising bias much?"
+opts = ["More training data", "A simpler model", "Fewer training examples"]
+a = 0
+why = "More data steadies the fit. A simpler model lowers variance but raises bias."
+
+[[lesson]]
+id = "regularization"
+title = "Regularisation"
+level = "Intermediate"
+sim = "regularization"
+tags = ["regularisation", "ridge", "L2", "weight decay", "overfitting"]
+what = "Regularisation adds a penalty for large weights to the loss, so the model prefers simpler, calmer fits."
+analogy = "A tailor told \"fit the customer, but every extra stitch costs you\" makes a neat suit instead of following every wrinkle."
+problem = "A flexible model overfits, but we do not want to throw away its flexibility. Can we keep it and still tame it?"
+why = """Wild, overfitted curves need huge weights that pull against each other. Charging for big weights removes them.
+
+One setting, λ, slides smoothly between overfitting and underfitting."""
+idea = """Ridge (L2): loss = mean squared error + λ × Σ w².
+
+λ = 0 is no penalty. Bigger λ shrinks the weights and smooths the curve. Too big flattens it into underfitting. Choose λ on validation data."""
+watch = [
+  "The weight bars shrinking as λ grows.",
+  "The curve losing its wild swings.",
+  "The test error falling, then rising again for very large λ.",
+]
+explore = "Step through every λ. Which one gives the lowest test error, and what happens at λ = 1?"
+uses = [
+  "Ridge and lasso regression.",
+  "Weight decay in neural networks.",
+  "Logistic regression in scikit-learn (regularised by default).",
+]
+mistakes = [
+  "Penalising unscaled features, so the penalty hits them unequally.",
+  "Choosing λ with the test set.",
+  "Penalising the intercept, which only shifts the curve up or down.",
+]
+
+[[lesson.tries]]
+say = "No penalty at all."
+set = { lam = "0" }
+see = "The biggest weight is 197.61, the curve swings wildly, and the test error is 0.479."
+
+[[lesson.tries]]
+say = "A gentle penalty."
+set = { lam = "0.0001" }
+see = "The biggest weight drops to 5.45 and the test error falls to 0.09, the best of every λ."
+
+[[lesson.tries]]
+say = "A very strong penalty."
+set = { lam = "1" }
+see = "Weights shrink to at most 0.3. The curve is too flat: the training error rises to 0.452 and the test error is 0.344."
+
+[[lesson.real]]
+title = "Ridge shrinks the weights"
+lang = "Python · scikit-learn"
+code = '''import numpy as np
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.preprocessing import PolynomialFeatures
+rng = np.random.default_rng(2)
+x = np.linspace(-1, 1, 12).reshape(-1, 1)
+y = np.sin(3 * x).ravel() + rng.normal(0, 0.25, 12)
+X = PolynomialFeatures(9, include_bias=False).fit_transform(x)
+plain = LinearRegression().fit(X, y)
+ridge = Ridge(alpha=0.01).fit(X, y)
+print(np.abs(plain.coef_).max() > 50, np.abs(ridge.coef_).max() < 5)'''
+out = "True True"
+
+[[lesson.quiz]]
+q = "What does a larger λ do?"
+opts = ["Shrinks the weights more, giving a smoother model", "Makes the weights bigger", "Adds more training data"]
+a = 0
+why = "λ is the price of big weights. A higher price buys smaller weights."
+
+[[lesson.quiz]]
+q = "λ is so large the model predicts nearly the same value everywhere. It is now:"
+opts = ["Underfitting", "Overfitting", "Perfectly fitted"]
+a = 0
+why = "Too much penalty flattens the model: high bias."
+
+[[lesson]]
+id = "logistic-regression"
+title = "Logistic regression"
+level = "Intermediate"
+sim = "logistic-regression"
+tags = ["logistic regression", "sigmoid", "log loss", "classification", "probability"]
+what = "Logistic regression turns a weighted sum of features into a probability with the sigmoid curve, and trains on log loss."
+analogy = "A judge scores the evidence on a scale, then converts the score into \"how sure am I\", which never goes above certain or below impossible."
+problem = "We want the chance an email is spam, from a couple of scores. Linear regression can predict 1.3 or −0.2, which are not chances."
+why = """It is the standard first classifier: fast, interpretable and gives calibrated probabilities.
+
+Its pieces (the sigmoid and log loss) reappear in every neural network that classifies."""
+idea = """Score: z = w·x + b. Chance: σ(z) = 1 ÷ (1 + e^−z).
+
+Train with gradient descent on log loss. The gradient is simply (chance − truth) × features, averaged. The boundary where the chance is 50% is the straight line z = 0."""
+watch = [
+  "The shading: deep where it is sure, pale near the boundary.",
+  "The boundary line swinging into place.",
+  "Every email sliding along the sigmoid to its chance.",
+]
+explore = "Compare learning rates 0.05, 0.5 and 2. Which reaches the lowest log loss in 1,000 steps?"
+uses = [
+  "Spam, fraud and churn prediction.",
+  "Medical risk scores.",
+  "The last layer of classification neural networks.",
+]
+mistakes = [
+  "Reading σ(z) as a perfect probability on data unlike the training data.",
+  "Forgetting it can only draw straight boundaries in the given features.",
+  "Ignoring class imbalance (99% \"not spam\" makes 99% accuracy easy).",
+]
+
+[[lesson.tries]]
+say = "Use a small learning rate."
+set = { rate = "0.05" }
+see = "Slow: after 100 steps only 68% correct; after 1,000 steps log loss 0.257 and 90% correct."
+
+[[lesson.tries]]
+say = "Use learning rate 2."
+set = { rate = "2" }
+see = "The first steps overshoot (log loss 1.688 at step 10) but by step 1,000 it reaches 0.113 and 95% correct."
+
+[[lesson.real]]
+title = "Chances from scikit-learn"
+lang = "Python · scikit-learn"
+code = '''from sklearn.linear_model import LogisticRegression
+X = [[1, 1], [2, 1.5], [1.5, 3], [4, 4], [5, 3.5], [4.5, 5]]
+y = [0, 0, 0, 1, 1, 1]
+model = LogisticRegression().fit(X, y)
+print(model.predict([[2, 2], [4, 4]]))
+print(round(model.predict_proba([[1, 1]])[0][1], 3), round(model.predict_proba([[5, 5]])[0][1], 3))'''
+out = "[0 1]\n0.038 0.958"
+
+[[lesson.quiz]]
+q = "What is σ(0)?"
+opts = ["0.5", "0", "1"]
+a = 0
+why = "1 ÷ (1 + e⁰) = 1 ÷ 2. A score of zero means a 50% chance."
+
+[[lesson.quiz]]
+q = "What shape is a logistic regression decision boundary in its input features?"
+opts = ["A straight line (a flat plane in more dimensions)", "A circle", "Any curve"]
+a = 0
+why = "The boundary is where w·x + b = 0, which is linear."
+
+[[lesson]]
+id = "decision-boundary"
+title = "Decision boundaries"
+level = "Intermediate"
+sim = "decision-boundary"
+tags = ["decision boundary", "classification", "k-nearest neighbours", "model choice"]
+what = "A decision boundary is where a classifier switches from one answer to another. Drawing it shows what the model has learned."
+analogy = "A map of a country's regions: every spot belongs to one, and the borders tell you how the land was divided."
+problem = "Two models score similarly on training data. How can we see which has learned a sensible rule?"
+why = """The boundary makes a model's behaviour visible: too straight means underfitting, jagged islands mean overfitting.
+
+Matching the model's boundary shapes to the data is choosing the right model."""
+idea = """Ask the trained model about every spot on a grid and colour the spot by its answer.
+
+Logistic regression draws one straight cut. 1 nearest neighbour copies its closest point, so its boundary follows every point. 15 neighbours vote, so it is smoother."""
+watch = [
+  "The coloured regions appearing across the map.",
+  "Red rings round training points the model gets wrong.",
+  "New hollow points falling into the right or wrong region.",
+]
+explore = "For each dataset, find the model with the best accuracy on new points."
+uses = [
+  "Comparing classifiers visually.",
+  "Explaining model behaviour to people who do not read code.",
+  "Spotting overfitting before measuring it.",
+]
+mistakes = [
+  "Trusting 100% training accuracy (1 nearest neighbour always gets it).",
+  "Judging models only on 2-D pictures: real data has many dimensions.",
+  "Picking a straight-boundary model for clearly curved classes.",
+]
+
+[[lesson.tries]]
+say = "Logistic regression on two clouds."
+set = { data = "blobs", model = "lin" }
+see = "A straight cut suits two clouds: 92% on training points and 95% on new ones."
+
+[[lesson.tries]]
+say = "1 nearest neighbour on the moons."
+set = { data = "moons", model = "k1" }
+see = "100% on its own training points, as always, and 96% on new points."
+
+[[lesson.tries]]
+say = "15 neighbours on the rings."
+set = { data = "rings", model = "k15" }
+see = "Too smooth for the small inner ring: 77% on training points and 76% on new ones."
+
+[[lesson.tries]]
+say = "Logistic regression on the rings."
+set = { data = "rings", model = "lin" }
+see = "A straight cut through rings: only 55% on new points, barely better than a coin."
+
+[[lesson.real]]
+title = "Training and test accuracy of three models"
+lang = "Python · scikit-learn"
+code = '''from sklearn.datasets import make_moons
+from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import KNeighborsClassifier
+X, y = make_moons(200, noise=0.2, random_state=0)
+Xt, yt = make_moons(500, noise=0.2, random_state=1)
+for name, model in [("logistic", LogisticRegression()), ("1-NN", KNeighborsClassifier(1)), ("15-NN", KNeighborsClassifier(15))]:
+    model.fit(X, y)
+    print(name, round(model.score(X, y), 2), round(model.score(Xt, yt), 2))'''
+out = "logistic 0.84 0.88\n1-NN 1.0 0.94\n15-NN 0.98 0.97"
+
+[[lesson.quiz]]
+q = "1 nearest neighbour scores 100% on training data. Why is that not impressive?"
+opts = ["Each training point is its own nearest neighbour", "The data must be easy", "It used the test set"]
+a = 0
+why = "It is guaranteed, whatever the data, so it says nothing about new points."
+
+[[lesson.quiz]]
+q = "The boundary is full of tiny islands around single points. That suggests:"
+opts = ["Overfitting", "Underfitting", "A perfect model"]
+a = 0
+why = "Islands follow individual noisy points rather than the overall pattern."
