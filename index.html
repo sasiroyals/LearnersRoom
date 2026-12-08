@@ -9568,13 +9568,8 @@ const SD_ART_S = 66;   /* drawn size of the object, in canvas units (the old 3D 
 /* Lesson canvases use the same flat parts as the home page's live system (17-rig.js): one rig glyph per kind,
    its name underneath. */
 const SD_RIG = {client:'client', dns:'dns', lb:'lb', gateway:'gateway', service:'app', worker:'worker', cache:'cache', db:'sql', queue:'queue', stream:'kafka', store:'blob', cdn:'cdn', search:'search', ext:'ext'};
-const SD_RIG_EXTRA = {
-  search:{tint:'#6D4FC2', g:`<rect class="b" x="-27" y="-22" width="50" height="44" rx="5"/><path class="l" d="M-21 -12h14M-21 -4h10M-21 4h12M-21 12h8"/><circle class="k" cx="8" cy="-3" r="12"/><circle class="sc" cx="8" cy="-3" r="7"/><path class="k" d="M15 6l4-3 10 10-4 3z"/>`},
-  ext:{tint:'#5B6B82', g:`<path class="b" d="M-22 16H20a11 11 0 0 0 3-21.5A15 15 0 0 0-5-12a11 11 0 0 0-17 8A10 10 0 0 0-22 16z"/><path class="k2" d="M-14 10H14a6 6 0 0 0 1-11.5A9 9 0 0 0-3-5a7 7 0 0 0-11 5A5 5 0 0 0-14 10z"/><path class="l w" d="M-6 8l10-10M-1-2h5v5"/>`},
-};
-function sdRigTint(kind){ const r = SD_RIG[kind] || 'app'; return SD_RIG_EXTRA[r] ? SD_RIG_EXTRA[r].tint : RIG_KINDS[r].tint; }
+function sdRigTint(kind){ const r = SD_RIG[kind] || 'app'; return RIG_KINDS[r].tint; }
 function sdGlyph(kind){ const r = SD_RIG[kind] || 'app';
-  if(SD_RIG_EXTRA[r]) return SD_RIG_EXTRA[r].g;
   if(r==='queue') return RIG_GLYPH.queue.replace('<g class="slots"></g>', '<g class="slots">' + Array.from({length:7}, (_, i)=>`<rect class="${i<4?'k':'sc'}" x="${-24+i*6.4}" y="-8" width="5" height="16" rx="1.2"/>`).join('') + '</g>');
   return RIG_GLYPH[r]; }
 /* a small picture of a kind of part, for lists */
@@ -14412,7 +14407,18 @@ const RIG_KINDS = {
   blob:    {name:'Object storage', short:'S3',          cap:80000,    ms:25,  cost:30,  tint:'#A65A1C', help:'Cheap, durable storage for files and images, read by URL.'},
   ratelimit:{name:'Rate limiter',  short:'Limiter',     cap:10000,    ms:0.3, cost:40,  tint:'#6B7A1F', help:'Lets through up to a set number of requests a second per instance and rejects the rest at once (HTTP 429), so a surge cannot reach what is behind it.'},
   monitor: {name:'Metrics and logs', short:'Telemetry', cap:50000,    ms:1,   cost:150, tint:'#556B8D', help:'Collects a log line and metrics for every request a part serves. It sits beside the request path: if it falls behind, telemetry is lost but users are not affected.'},
+  /* search: cap is queries a second one machine (one copy of one shard) can answer. Instances are copies of every shard. */
+  search:  {name:'Search index',   short:'Search',      cap:2000,     ms:10,  cost:250, tint:'#6D4FC2', help:'An inverted index split into shards. Every query asks one copy of every shard and waits for the slowest, so copies add query capacity and more shards make the slow end slower. Every new document is indexed on each copy of its shard, so copies do not add indexing capacity. New documents become searchable at the next refresh, every 1 s by default.'},
+  /* ws: cap is messages a second one instance relays; conns is open connections one instance holds (memory bound). */
+  ws:      {name:'WebSocket gateway', short:'WebSocket', cap:20000,   ms:1,   cost:70,  tint:'#7A3E9D', conns:100000, help:'Keeps one open connection to every online user and pushes new messages down it. The "anything new?" checks users would otherwise poll for are answered over that connection and go no further, so only real messages reach the servers behind it. Its limit is open connections: users online = check rate × poll interval.'},
+  /* stream: cap is events a second one instance processes. */
+  stream:  {name:'Stream processor', short:'Flink',     cap:20000,    ms:2,   cost:150, tint:'#2C7A7B', help:'Reads events from a log or queue and keeps running totals per key in memory. At the end of each time window it writes one result per key that changed, instead of one write per event, so the store behind it sees far fewer writes. Results are up to one window behind.'},
+  /* ext: cap is the whole quota the provider gives you, not per instance; you cannot add servers to it. */
+  ext:     {name:'External API',   short:'Provider',    cap:1000,     ms:120, cost:0,   tint:'#5B6B82', help:'A service someone else runs: a card network, an email, SMS or push provider. It is called once for every write the part sends (a payment, an email, a push); reads do not call it. You cannot add servers to it: calls above your quota are refused, and every call crosses the internet, so a user waiting on it waits about 120 ms more. Its fees are per call and not in the cost here.'},
+  /* auth: cap is session checks a second per instance. */
+  auth:    {name:'Auth service',   short:'Auth',        cap:5000,     ms:3,   cost:70,  tint:'#B5476B', help:'Checks who is calling before a request reaches the services. With session lookups every request is checked here, so it carries all traffic and if it fails everything fails. With signed tokens the caller checks the signature itself, and only sign-ins and token refreshes (assumed 1 request in 100) reach it.'},
 };
+const RIG_AUTH_LOGINS = .01;   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
 const RIG_NET_MS = 35;    /* one trip over the internet, client to our first part */
 const RIG_DC_MS = 0.5;    /* one hop between our own machines */
 const RIG_TIMEOUT = 2000; /* a request slower than this counts as failed */
@@ -14435,7 +14441,11 @@ const RigModel = {
      scatter (true/false): the data is split by document, not by key, so every read asks every shard of a database
        and waits for the slowest. Read capacity then does not grow with shards, and each read's time at the store
        is the slowest of one wait per shard.
-     Returns per node: offered, served, failed, util, wait; per edge: rate, fail; totals: ok, failed, p50, p95, p99, cost. */
+     Settings of the newer parts: poll (ws: seconds between the checks users would otherwise poll with, default 5);
+     win, keys (stream: window in seconds, default 10, and distinct keys being counted, default 1,000);
+     mode (auth: 'session', the default, or 'token').
+     Returns per node: offered, served, failed, util, wait, and `facts` ([label, value] rows the tooltip shows);
+     per edge: rate, fail; totals: ok, failed, p50, p95, p99, cost. */
   solve(spec){
     const N = {}, kids = {}, R = {};
     spec.nodes.forEach(n=>{ N[n.id] = n; kids[n.id] = []; });
@@ -14471,7 +14481,33 @@ const RigModel = {
       }
       if(k==='cache') I.cap *= hotF(I.inst);
       let servedR, servedW;
-      if(k==='sql' && I.n.replicas){
+      r.facts = [];
+      if(k==='search'){
+        /* a query uses one machine of every shard: query capacity is per copy, not per shard. An indexed document
+           uses one machine on every copy of its shard: indexing capacity is per shard, not per copy. */
+        const per = I.n.cap || I.K.cap, qCap = per*I.inst, wCap = I.inst > 0 ? per*sh : 0;
+        const use = (qCap ? inR/qCap : (inR ? 9 : 0)) + (wCap ? inW/wCap : (inW ? 9 : 0));
+        const f = I.inst <= 0 ? 0 : use > 1 ? 1/use : 1;
+        servedR = inR*f; servedW = inW*f; r.util = use;
+        r.facts.push(['Query capacity', `${rigFmt.rps(qCap)}/s (one copy of each of ${sh} shard${sh > 1 ? 's' : ''} per query)`], ['Indexing capacity', `${rigFmt.rps(wCap)}/s (each document on all ${I.inst} cop${I.inst===1 ? 'y' : 'ies'})`], ['Machines', String((I.n.n || 1)*sh)]);
+      } else if(k==='ws'){
+        /* users online, by Little's law: they would each check every `poll` seconds, so online = check rate × poll */
+        const poll = I.n.poll || 5, online = inR*poll, connCap = (I.K.conns)*I.inst, msgCap = I.cap;
+        const okConn = online <= 0 ? 1 : I.inst <= 0 ? 0 : Math.min(1, connCap/online);
+        const uM = msgCap ? inW/msgCap : (inW ? 9 : 0);
+        servedR = inR*okConn; servedW = inW*(I.inst <= 0 ? 0 : uM > 1 ? 1/uM : 1);
+        r.util = Math.max(connCap ? online/connCap : (online ? 9 : 0), uM);
+        r.online = online; r.connCap = connCap; r.answered = servedR;
+        r.facts.push(['Users online', `${rigFmt.rps(online)} (${rigFmt.rps(inR)} checks/s × ${poll} s)`], ['Open connections', `${rigFmt.rps(Math.min(online, connCap))} of ${rigFmt.rps(connCap)}`], ['New message seen', `at once, not ${(poll/2).toFixed(1).replace(/\.0$/, '')} s later on average`]);
+        if(online > connCap) r.facts.push(['Cannot connect', `${rigFmt.rps(online - connCap)} users`]);
+      } else if(k==='auth'){
+        /* every request passes; only the share that must be checked here uses capacity */
+        const tok = I.n.mode==='token', chk = offered*(tok ? RIG_AUTH_LOGINS : 1);
+        const use = I.cap ? chk/I.cap : (chk ? 9 : 0), lost = I.cap <= 0 ? chk : use > 1 ? chk*(1 - 1/use) : 0;
+        const f = offered ? 1 - lost/offered : 1;
+        servedR = inR*f; servedW = inW*f; r.util = use; r.checked = chk;
+        r.facts.push(['Checked here', `${rigFmt.rps(chk)}/s (${tok ? 'sign-ins and refreshes only: callers verify signed tokens' : 'every request: session lookup'})`]);
+      } else if(k==='sql' && I.n.replicas){
         servedW = Math.min(inW, capW); servedR = Math.min(inR, capR);
         r.utilW = capW ? inW/capW : (inW ? 9 : 0); r.utilR = capR ? inR/capR : (inR ? 9 : 0);
         r.util = Math.max(r.utilW, r.utilR);
@@ -14505,20 +14541,33 @@ const RigModel = {
       const send = (to, rr, ww, cp)=>{ R[to].reads += rr; R[to].writes += ww; R[to].copies += cp==null ? ww*cpS : cp; E[id+'>'+to].rate += rr+ww; };
       const sendFan = (to, ww)=> send(to, 0, ww*fan, ww*(fan - 1) + ww*cpS);
       mons.forEach(c=> send(c, 0, r.served));
+      if(k==='ws'){ r.hits = servedR; servedR = 0; }   /* checks are answered over the open connection: only messages go on */
       if(!ch.length) continue;
       const by = kd=> ch.filter(c=> kd.includes(N[c].kind));
       if(k==='cache' || k==='cdn'){
         const hit = I.n.hit==null ? (k==='cdn' ? .8 : .9) : I.n.hit;
         r.hits = servedR*hit;
         ch.forEach(c=> send(c, servedR*(1-hit)/ch.length, servedW/ch.length));
+      } else if(k==='stream'){
+        /* windowed aggregation: one result per key that changed in the window, at most one per event */
+        const win = I.n.win || 10, keys = I.n.keys || 1000, out = Math.min(r.served, keys/win);
+        r.facts.push(['Writes out', `${rigFmt.rps(out)}/s for ${rigFmt.rps(r.served)} events/s`], ['Results behind by', `up to ${win} s (the window)`]);
+        ch.forEach(c=> send(c, 0, out/ch.length, 0));
       } else if(k==='app' || k==='web' || k==='worker'){
-        const caches = by(['cache']), dbs = by(['sql','nosql']), qs = by(['queue','kafka']), blobs = by(['blob']), rest = ch.filter(c=>!caches.includes(c) && !dbs.includes(c) && !qs.includes(c) && !blobs.includes(c));
-        /* reads: cache first when there is one, else the database; writes: a queue when there is one, else the database */
+        const exts = by(['ext']), searches = by(['search']);
+        const caches = by(['cache']), dbs = by(['sql','nosql']), qs = by(['queue','kafka']), blobs = by(['blob']), rest = ch.filter(c=>!caches.includes(c) && !dbs.includes(c) && !qs.includes(c) && !blobs.includes(c) && !exts.includes(c) && !searches.includes(c));
+        /* an outside provider is called once per write this part does itself (a payment, an email, a push) */
+        exts.forEach(c=> send(c, 0, servedW/exts.length, 0));
+        /* a search index answers the reads (behind a cache when there is one); writes this part does itself are
+           indexed there as well as stored */
+        searches.forEach(c=> send(c, caches.length ? 0 : servedR/searches.length, (qs.length ? 0 : servedW)/searches.length));
+        /* reads: cache first when there is one, else the search index, else the database;
+           writes: a queue when there is one, else the database */
         if(caches.length) caches.forEach(c=> send(c, servedR/caches.length, 0));
-        else if(dbs.length) dbs.forEach(c=> send(c, servedR/dbs.length, 0));
+        else if(dbs.length && !searches.length) dbs.forEach(c=> send(c, servedR/dbs.length, 0));
         if(qs.length) qs.forEach(c=> send(c, 0, servedW/qs.length));
         else if(dbs.length) dbs.forEach(c=> sendFan(c, servedW/dbs.length));
-        else if(caches.length) caches.forEach(c=> sendFan(c, servedW/caches.length));
+        else if(caches.length && !searches.length) caches.forEach(c=> sendFan(c, servedW/caches.length));
         blobs.forEach(c=> send(c, servedR*.05/blobs.length, 0));
         rest.forEach(c=> send(c, servedR/rest.length, servedW/rest.length));
       } else if(k==='queue' || k==='kafka'){
@@ -14526,7 +14575,7 @@ const RigModel = {
            waits in the queue (r.held) instead of failing. `backlog` (jobs already waiting) lets a caller that steps
            through time drain an existing pile. The backlog itself is a time effect owned by that caller. */
         /* a consumer whose every database is down stops taking jobs (it would only fail them), so they wait here */
-        const storeDown = c=>{ const st = kids[c].filter(x=> N[x].kind==='sql' || N[x].kind==='nosql'); return st.length > 0 && st.every(x=> info(x).inst===0); };
+        const storeDown = c=>{ const st = kids[c].filter(x=> N[x].kind==='sql' || N[x].kind==='nosql' || N[x].kind==='search'); return st.length > 0 && st.every(x=> info(x).inst===0); };
         const capOf = c=> storeDown(c) ? 0 : info(c).cap, capC = ch.reduce((s, c)=> s + capOf(c), 0);
         const want = r.served + (I.n.backlog || 0), fwd = Math.min(want, capC);
         const fr = r.served ? servedR/r.served : 0;
@@ -14566,10 +14615,13 @@ function rigSampleLatency(spec, N, kids, R, E, count){
     let id = roots[0], t = 0, guard = 0, read = isRead(), first = true;
     while(id && guard++ < 24){
       const n = N[id], r = R[id], K = RIG_KINDS[n.kind];
-      if(n.kind!=='client'){ const ms = n.ms!=null ? n.ms : K.ms;
-        /* a scattered read waits for the slowest shard */
-        let w = expo(r.wait - ms); if(spec.scatter && read && (n.kind==='sql' || n.kind==='nosql')) for(let s = 1; s < (n.shards || 1); s++) w = Math.max(w, expo(r.wait - ms));
+      /* with signed tokens, only sign-ins and refreshes stop at the auth service; the rest go straight past */
+      const skip = n.kind==='auth' && n.mode==='token' && rnd() >= RIG_AUTH_LOGINS;
+      if(n.kind!=='client' && !skip){ const ms = n.ms!=null ? n.ms : K.ms;
+        /* a scattered read waits for the slowest shard; a search index always scatters its queries */
+        let w = expo(r.wait - ms); if(read && ((spec.scatter && (n.kind==='sql' || n.kind==='nosql')) || n.kind==='search')) for(let s = 1; s < (n.shards || 1); s++) w = Math.max(w, expo(r.wait - ms));
         t += ms + w; t += first ? RIG_NET_MS : RIG_DC_MS; first = false; }
+      if(n.kind==='ws' && read) break;                       /* answered over the open connection */
       const ch = kids[id].filter(c=> N[c].kind!=='monitor'); if(!ch.length) break;
       if((n.kind==='cache' || n.kind==='cdn') && read){ const hit = n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit; if(rnd() < hit) break; }
       if(n.kind==='queue' || n.kind==='kafka') break;       /* the caller gets "accepted" once the job is queued */
@@ -14578,8 +14630,11 @@ function rigSampleLatency(spec, N, kids, R, E, count){
       let next;
       if(n.kind==='app' || n.kind==='web' || n.kind==='worker'){
         const caches = ch.filter(c=>N[c].kind==='cache'), dbs = ch.filter(c=>N[c].kind==='sql'||N[c].kind==='nosql'), qs = ch.filter(c=>N[c].kind==='queue'||N[c].kind==='kafka');
-        if(read) next = caches.length ? caches[Math.floor(rnd()*caches.length)] : dbs.length ? dbs[Math.floor(rnd()*dbs.length)] : ch[Math.floor(rnd()*ch.length)];
-        else next = qs.length ? qs[0] : dbs.length ? dbs[0] : ch[Math.floor(rnd()*ch.length)];
+        const srch = ch.filter(c=>N[c].kind==='search'), exts = ch.filter(c=>N[c].kind==='ext');
+        /* a write waits for the outside provider's answer before going on */
+        if(!read && exts.length){ const x = exts[Math.floor(rnd()*exts.length)], ex = N[x], ms = ex.ms!=null ? ex.ms : RIG_KINDS.ext.ms; t += ms + expo(R[x].wait - ms); }
+        if(read) next = caches.length ? caches[Math.floor(rnd()*caches.length)] : srch.length ? srch[Math.floor(rnd()*srch.length)] : dbs.length ? dbs[Math.floor(rnd()*dbs.length)] : ch[Math.floor(rnd()*ch.length)];
+        else { const oth = ch.filter(c=> !exts.includes(c)); next = qs.length ? qs[0] : dbs.length ? dbs[0] : oth.length ? oth[Math.floor(rnd()*oth.length)] : null; }
       } else next = pick(ch, live);
       id = next;
     }
@@ -14619,6 +14674,11 @@ const RIG_GLYPH = {
   kafka:`<rect class="b" x="-28" y="-24" width="56" height="48" rx="5"/><path class="k" d="M-22 -16h10v32h-10z"/><path class="k2" d="M-9 -16h10v32H-9z"/><path class="k" d="M4 -16h10v32H4z"/><path class="sc" d="M17 -16h5v32h-5z"/>`,
   ratelimit:`<rect class="b" x="-26" y="-24" width="52" height="48" rx="6"/><path class="k" d="M-18 -16h36l-13 15v13l-10 7v-20z"/><path class="d" d="M-14 -20h28"/>`,
   monitor:`<rect class="b" x="-28" y="-23" width="56" height="40" rx="5"/><rect class="sc" x="-23" y="-18" width="46" height="29" rx="2"/><path class="l" style="stroke:var(--k);stroke-width:2.2" d="M-19 5l8-8 6 5 8-12 8 6 7-4"/><path class="d" d="M-10 24h20"/>`,
+  search:`<rect class="b" x="-27" y="-22" width="50" height="44" rx="5"/><path class="l" d="M-21 -12h14M-21 -4h10M-21 4h12M-21 12h8"/><circle class="k" cx="8" cy="-3" r="12"/><circle class="sc" cx="8" cy="-3" r="7"/><path class="k" d="M15 6l4-3 10 10-4 3z"/>`,
+  ext:`<path class="b" d="M-22 16H20a11 11 0 0 0 3-21.5A15 15 0 0 0-5-12a11 11 0 0 0-17 8A10 10 0 0 0-22 16z"/><path class="k2" d="M-14 10H14a6 6 0 0 0 1-11.5A9 9 0 0 0-3-5a7 7 0 0 0-11 5A5 5 0 0 0-14 10z"/><path class="l w" d="M-6 8l10-10M-1-2h5v5"/>`,
+  ws:`<rect class="b" x="-27" y="-24" width="54" height="48" rx="6"/><path class="k" d="M-21 -18h42v8h-42z"/><path class="l" d="M-12 -4v20M-17 1l5-5 5 5M12 16v-20M7 11l5 5 5-5"/><circle class="led" cx="0" cy="6" r="2.4"/>`,
+  stream:`<rect class="b" x="-28" y="-22" width="56" height="44" rx="5"/><path class="k" d="M-22 -14h12v28h-12z" opacity=".35"/><path class="l" style="stroke:var(--k);stroke-width:2.2" d="M-22 -6c5-5 9 5 14 0s9-5 14 0 9 5 14 0"/><path class="l" d="M-22 6c5-5 9 5 14 0s9-5 14 0 9 5 14 0"/><path class="k" d="M18 -12l6 6-6 6z"/>`,
+  auth:`<path class="b" d="M0 -26l22 8v14c0 15-9 25-22 30-13-5-22-15-22-30v-14z"/><path class="k" d="M0 -20l16 6v10c0 11-6 18-16 22-10-4-16-11-16-22v-10z"/><circle class="w" cx="0" cy="-3" r="4.5"/><path class="w" d="M-2 0h4l1.5 10h-7z"/>`,
   blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
 };
 function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }
@@ -14749,10 +14809,12 @@ const Rig = {
       const capI = n.cap || K.cap, alive = (n.n||1) - (n.down||0);
       rows.push(['State', RIG_STATE_WORD[rigState(r.util, alive<=0)]]);
       rows.push(['Incoming', rigFmt.rps(r.offered)+'/s']);
-      rows.push(['Capacity', capI===Infinity ? 'unlimited' : `${rigFmt.rps(capI*(n.kind==='sql' ? 1+(n.replicas||0) : 1)*Math.max(0,alive)*(n.shards||1))}/s (${alive} of ${n.n||1} up)`]);
+      if(n.kind==='ext') rows.push(['Quota', alive > 0 ? `${rigFmt.rps(capI)}/s` : 'outage']);
+      else if(n.kind!=='search') rows.push(['Capacity', capI===Infinity ? 'unlimited' : `${rigFmt.rps(capI*(n.kind==='sql' ? 1+(n.replicas||0) : 1)*Math.max(0,alive)*(n.shards||1))}/s (${alive} of ${n.n||1} up)`]);
       rows.push(['Busy', rigFmt.pct(Math.min(999, 100*r.util))]);
       if(r.failed > .5) rows.push(['Dropped', rigFmt.rps(r.failed)+'/s']);
-      if(r.hits!=null) rows.push(['Hits', rigFmt.rps(r.hits)+'/s']);
+      if(r.hits!=null) rows.push([n.kind==='ws' ? 'Checks answered' : 'Hits', rigFmt.rps(r.hits)+'/s']);
+      (r.facts || []).forEach(f=> rows.push(f));
       rows.push(['Time inside', rigFmt.ms(r.wait||0)]);
       if(n.depth!=null) rows.push(['Waiting', Math.round(n.depth).toLocaleString('en-US')+' jobs']);
     }
@@ -17719,9 +17781,11 @@ window.LR_PLAN = { get plan(){ return PL; }, set plan(v){ PL = v; }, build: plBu
 const BD_W = 1000, BD_H = 560;
 /* the most instances one part can have: large enough for the hard interview challenges' reference designs */
 const BD_MAX_N = 250;
-const BD_PALETTE = ['dns','cdn','lb','gateway','web','app','worker','cache','sql','nosql','blob','queue','kafka','firewall','ratelimit','monitor'];
+const BD_PALETTE = ['dns','cdn','lb','gateway','ws','web','app','worker','cache','sql','nosql','blob','search','queue','kafka','stream','firewall','ratelimit','auth','monitor','ext'];
 /* the library, grouped the way engineers talk about infrastructure; a part sits in one group */
-const BD_CATS = [['Networking', ['dns','cdn','lb','gateway']], ['Compute', ['web','app','worker']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob']], ['Messaging', ['queue','kafka']], ['Security', ['firewall','ratelimit']], ['Observability', ['monitor']]];
+const BD_CATS = [['Networking', ['dns','cdn','lb','gateway','ws']], ['Compute', ['web','app','worker']], ['Caching', ['cache']], ['Storage', ['sql','nosql','blob','search']], ['Messaging', ['queue','kafka','stream']], ['Security', ['firewall','ratelimit','auth']], ['Observability', ['monitor']], ['Outside services', ['ext']]];
+/* stream processor: the distinct-keys slider steps */
+const BD_KEYS = [100, 300, 1000, 3000, 10000, 30000, 100000, 300000, 1000000];
 const BD_PRESETS = {
   starter:{name:'Three tiers', note:'Users, a load balancer, app servers and one database.', nodes:[
     {id:'users', kind:'client', x:80, y:280, label:'Users'}, {id:'lb', kind:'lb', x:270, y:280}, {id:'app', kind:'app', x:470, y:280, n:3}, {id:'db', kind:'sql', x:700, y:280}],
@@ -17746,7 +17810,7 @@ const BD_SCENARIOS = {
     at(t, B){ const db = B.nodes.find(n=> n.kind==='sql'); if(!db) return; if(db._r0==null) db._r0 = db.replicas || 0; const back = db._r0 ? 20 : 35;   /* remember the replicas at the start: promotion uses one up */ db.down = t >= 5 && t < back ? (db.n || 1) : 0; if(t >= back && db.replicas && !db._promoted){ db._promoted = 1; db.replicas -= 1; } },
     end(B){ B.nodes.forEach(n=>{ if(n.kind==='sql'){ n.down = 0; if(n._promoted){ n.replicas = (n.replicas || 0) + 1; delete n._promoted; } delete n._r0; } }); }},
   zone:{name:'Lose a zone', line:'At 5 s, a third of every server group goes down for 25 seconds. Parts with a single instance are lost entirely if they were in that zone.', secs:40,
-    at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
+    at(t, B){ B.nodes.forEach(n=>{ if(n.kind==='client' || n.kind==='ext') return; const k = n.n || 1; n.down = t >= 5 && t < 30 ? (k >= 3 ? Math.floor(k/3) : (B.nodes.indexOf(n) % 3===0 ? k : 0)) : 0; }); },
     end(B){ B.nodes.forEach(n=> n.down = 0); }},
 };
 const bd = { R:null, sel:null, esel:null, multi:[], link:null, undo:[], redo:[], B:null, M:null, timer:0, t:0, scen:null, hist:[], drag:null, speed:1 };
@@ -17808,7 +17872,7 @@ function renderBuild(){
       <div class="bd-nums" id="bd-nums"></div>
       <div class="bd-two"><div class="bd-panel"><h3>Over time</h3><div id="bd-chart" class="bd-chart"></div></div><div class="bd-panel"><h3>Each part</h3><div id="bd-bars" class="bd-bars"></div></div></div>
       ${bd.ch ? chTestsPanel() : ''}<div class="bd-panel bd-review"${bd.ch ? ' hidden' : ''}><div class="bd-rh"><h3>Review</h3><button type="button" class="btn sm" id="bd-review">Review my design</button></div><div id="bd-rev"><p class="bd-muted">Press Review for a check of single points of failure, overloaded parts, latency, wasted capacity and cost, at the current traffic.</p></div></div>
-      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. A request that stops at a part which only passes traffic on (a load balancer or gateway with nothing behind it, say) gets no answer and counts as failed. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
+      <details class="op-model"><summary>How the numbers are worked out</summary><p>Each part has a capacity per instance and a time per request (hover a part to see them). Traffic flows along the wires: caches and CDNs answer their hit rate of reads and pass misses on; app servers send reads to a cache when there is one, writes to a queue when there is one, otherwise to the database. Waiting time at a part grows as 1 ÷ (1 − utilisation); p50, p95 and p99 come from sampling 2,000 requests through those waits, plus 35 ms of internet on the first hop. A request that stops at a part which only passes traffic on (a load balancer or gateway with nothing behind it, say) gets no answer and counts as failed. Queue depth is what arrives minus what the consumers can take, added up over time. Database connections use Little's law: queries in flight = rate × time inside, against a pool of 100 per instance. A search index sends every query to one copy of every shard and waits for the slowest. A WebSocket gateway answers the "anything new?" reads over open connections (users online = read rate × poll interval) and passes only writes on. A stream processor writes one result per key per window. An outside API is called once per write and refuses calls above its quota. An auth service checks every request (session lookup) or only sign-ins (signed tokens, assumed 1 request in 100). Cost is an assumed monthly list price per instance, for comparing designs, not a quote.</p></details>
     </section></div>`;
   bdMount(); bdControls(); bdSide(); bdTick();
   if(bd.ch) chBind(); else chTabsBind();
@@ -17910,30 +17974,37 @@ function bdSide(){
   const range = (k, label, min, max, val, fmt)=> `<label class="bd-f"><span>${esc(label)}<b id="bd-v-${k}">${esc(fmt(val))}</b></span><input type="range" data-set="${k}" min="${min}" max="${max}" value="${val}"></label>`;
   let f = '';
   if(n.kind!=='client'){
-    f += range('n', 'Instances', 1, BD_MAX_N, n.n || 1, v=> String(v));
+    if(n.kind!=='ext') f += range('n', n.kind==='search' ? 'Copies of each shard' : 'Instances', 1, BD_MAX_N, n.n || 1, v=> String(v));
     if(n.kind==='cache' || n.kind==='cdn') f += range('hit', 'Hit rate for reads', 0, 99, Math.round((n.hit==null ? (n.kind==='cdn' ? .8 : .9) : n.hit)*100), v=> v + '%');
     if(n.kind==='sql') f += range('replicas', 'Read replicas', 0, 6, n.replicas || 0, v=> String(v));
-    if(n.kind==='sql' || n.kind==='nosql') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));
+    if(n.kind==='sql' || n.kind==='nosql' || n.kind==='search') f += range('shards', 'Shards', 1, 16, n.shards || 1, v=> String(v));
+    if(n.kind==='ext') f += range('cap', 'Your quota (calls a second)', 1, 200, Math.round((n.cap || K.cap)/100), v=> rigFmt.rps(v*100));
+    if(n.kind==='ws') f += range('poll', 'Users would otherwise poll every', 1, 60, n.poll || 5, v=> v + ' s');
+    if(n.kind==='stream'){ f += range('win', 'Window', 1, 60, n.win || 10, v=> v + ' s');
+      f += range('keys', 'Distinct keys counted', 0, BD_KEYS.length - 1, Math.max(0, BD_KEYS.indexOf(n.keys || 1000)), v=> rigFmt.rps(BD_KEYS[v])); }
+    if(n.kind==='auth') f += `<div class="bd-f"><span id="bd-am-l">How requests are checked</span><div class="seg-tabs sm" role="radiogroup" aria-labelledby="bd-am-l">${[['session', 'Session lookup'], ['token', 'Signed tokens']].map(([m, l])=> `<button type="button" role="radio" data-amode="${m}" aria-checked="${(n.mode || 'session')===m}" aria-selected="${(n.mode || 'session')===m}">${l}</button>`).join('')}</div></div>`;
     if(n.kind==='ratelimit') f += range('cap', 'Allowed per instance (requests a second)', 1, 200, Math.round((n.cap || K.cap)/250), v=> rigFmt.rps(v*250));
   }
   box.innerHTML = `<div class="bd-sh"><svg viewBox="-36 -30 72 60" aria-hidden="true" style="--k:${K.tint}" class="bd-glyph rig-n">${RIG_GLYPH[n.kind]}</svg><div><h2>${esc(n.label || K.name)}</h2><span>${esc(K.name)}</span></div></div>
     <p class="bd-help">${esc(K.help)}</p>
-    ${n.kind!=='client' ? `<dl class="bd-facts"><div><dt>Each instance</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s</dd></div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
+    ${n.kind!=='client' ? `<dl class="bd-facts"><div><dt>${n.kind==='ext' ? 'Quota' : n.kind==='search' ? 'Each machine' : 'Each instance'}</dt><dd>${rigFmt.rps(n.cap || K.cap)}/s${K.conns ? `, ${rigFmt.rps(K.conns)} connections` : ''}</dd></div><div><dt>Time inside</dt><dd>${rigFmt.ms(K.ms)}</dd></div><div><dt>Cost</dt><dd>${rigFmt.usd(K.cost)}/mo each</dd></div></dl>` : ''}
     ${f}
     <div class="bd-wires">${bdSends(n) || outs.length ? `<h3>Sends requests to</h3>` : ''}${outs.length ? `<ul>${outs.map(([a, b])=> `<li>${esc(nm(b))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(b))}">×</button></li>`).join('')}</ul>` : bdSends(n) ? '<p class="bd-muted">Nothing yet. Drag from one of its dots to the part its requests go to.</p>' : ''}
       ${bdSends(n) ? `<label class="bd-f"><span>Connect to</span><select id="bd-to"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && x.kind!=='client' && bdCanLink(n.id, x.id).ok).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>` : `<p class="bd-muted">${esc(bdSendsWhy(n))}</p>`}
       ${n.kind==='client' ? '' : `<h3>Gets requests from</h3>${ins.length ? `<ul>${ins.map(([a, b])=> `<li>${esc(nm(a))}<button type="button" data-unlink="${a}>${b}" aria-label="Disconnect ${esc(nm(a))}">×</button></li>`).join('')}</ul>` : '<p class="bd-warn">Nothing sends requests here yet.</p>'}
       <label class="bd-f"><span>Receive from</span><select id="bd-from"><option value="">Choose a part…</option>${B.nodes.filter(x=> x.id!==n.id && bdCanLink(x.id, n.id).ok).map(x=> `<option value="${x.id}">${esc(x.label || RIG_KINDS[x.kind].name)}</option>`).join('')}</select></label>`}</div>
-    ${n.kind!=='client' ? `<div class="bd-act"><button type="button" class="btn sm" id="bd-kill">${(n.down || 0) >= (n.n || 1) ? 'Bring it back' : 'Kill one instance'}</button><button type="button" class="btn sm" id="bd-dup">Duplicate</button><button type="button" class="btn sm bd-del" id="bd-del">Remove</button></div>` : ''}`;
+    ${n.kind!=='client' ? `<div class="bd-act"><button type="button" class="btn sm" id="bd-kill">${(n.down || 0) >= (n.n || 1) ? 'Bring it back' : n.kind==='ext' ? 'Provider outage' : 'Kill one instance'}</button><button type="button" class="btn sm" id="bd-dup">Duplicate</button><button type="button" class="btn sm bd-del" id="bd-del">Remove</button></div>` : ''}`;
   box.querySelectorAll('[data-set]').forEach(r=> r.oninput = ()=>{
     const k = r.dataset.set, v = +r.value;
     if(!r._armed){ bdCommit(); r._armed = true; }
-    if(k==='hit') n.hit = v/100; else if(k==='cap') n.cap = v*250; else n[k] = v;
+    const capStep = n.kind==='ext' ? 100 : 250;
+    if(k==='hit') n.hit = v/100; else if(k==='cap') n.cap = v*capStep; else if(k==='keys') n.keys = BD_KEYS[v]; else n[k] = v;
     if(k==='n') bdRedrawSoon();
-    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : k==='cap' ? rigFmt.rps(v*250) : String(v); bdSave(); bdTick();
+    $('#bd-v-' + k).textContent = k==='hit' ? v + '%' : k==='cap' ? rigFmt.rps(v*capStep) : k==='keys' ? rigFmt.rps(BD_KEYS[v]) : k==='poll' || k==='win' ? v + ' s' : String(v); bdSave(); bdTick();
   });
   box.querySelectorAll('[data-set]').forEach(r=> r.onchange = ()=>{ r._armed = false; });
   box.querySelectorAll('[data-unlink]').forEach(b=> b.onclick = ()=> bdUnlink(b.dataset.unlink));
+  box.querySelectorAll('[data-amode]').forEach(b=> b.onclick = ()=>{ if((n.mode || 'session')===b.dataset.amode) return; bdCommit(); n.mode = b.dataset.amode; bdSave(); bdTick(); bdSide(); });
   const to = $('#bd-to'); if(to) to.onchange = ()=>{ if(to.value) bdLink(n.id, to.value); };
   const fr = $('#bd-from'); if(fr) fr.onchange = ()=>{ if(fr.value) bdLink(fr.value, n.id); };
   const k = $('#bd-kill'); if(k) k.onclick = ()=>{ n.down = (n.down || 0) >= (n.n || 1) ? 0 : (n.down || 0) + 1; bdTick(); bdSide(); };
@@ -18003,6 +18074,17 @@ function bdNodeBars(M){
   el.querySelectorAll('[data-pick]').forEach(b=> b.onclick = ()=>{ bd.sel = b.dataset.pick; bd.esel = null; bdMarkSel(); bdSide(); });
 }
 /* ---------- the review: rules over the solved model, each with the reason ---------- */
+/* what to do about an overloaded part, by kind */
+function bdOverAdvice(n, B){
+  const from = B.edges.filter(e=> e[1]===n.id).map(e=> B.nodes.find(x=> x.id===e[0])).filter(Boolean);
+  if(n.kind==='sql') return 'Add a cache in front for reads, read replicas, or shards for writes.';
+  if(n.kind==='search') return 'Every query asks every shard, so more shards do not add query capacity: add copies of each shard, or a results cache in front. If indexing is the problem, more shards spread it.';
+  if(n.kind==='ws') return 'Its limit is open connections (users online), not requests. Add instances so every online user has a connection.';
+  if(n.kind==='ext') return from.some(x=> x.kind==='app' || x.kind==='web') ? 'You cannot add servers to someone else\'s API. Put a queue and workers in front so calls above the quota wait instead of failing, and size the workers to the quota.' : 'You cannot add servers to someone else\'s API. Size the workers to the quota (or buy a bigger one), so the queue holds the excess instead of the provider refusing it.';
+  if(n.kind==='auth') return n.mode==='token' ? 'Add instances: sign-ins and refreshes are all that reach it.' : 'Every request is checked here. Switch to signed tokens, which callers check themselves, or add instances.';
+  if(n.kind==='stream') return 'Add instances: each one processes a share of the log\'s partitions.';
+  return 'Add instances, or put a cache or CDN in front so less reaches it.';
+}
 function bdReview(){
   const B = bd.B, M = bdSolve(), out = [], nm = n=> n.label || RIG_KINDS[n.kind].name;
   const fed = new Set(B.edges.map(e=> e[1]));
@@ -18010,15 +18092,17 @@ function bdReview(){
   const users = B.nodes.find(n=> n.kind==='client');
   if(!B.edges.some(e=> e[0]===users.id)) out.push(['bad', 'Users are not connected', 'Connect Users to the first part requests reach, such as a CDN, load balancer or API gateway.']);
   B.nodes.filter(n=> n.kind!=='client' && (M.node[n.id].lost || 0) > .5).forEach(n=> out.push(['bad', `${nm(n)} has nothing behind it`, `A ${RIG_KINDS[n.kind].name.toLowerCase()} only passes requests on. About ${rigFmt.rps(M.node[n.id].lost)} a second stop here and nobody answers them. Wire it to the part that does the work.`]));
-  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && n.kind!=='monitor' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
+  B.nodes.filter(n=> n.kind!=='client' && n.kind!=='dns' && n.kind!=='blob' && n.kind!=='monitor' && n.kind!=='ext' && fed.has(n.id) && (n.n || 1)===1 && !(n.kind==='sql' && n.replicas)).forEach(n=>
     out.push(['warn', `${nm(n)} is a single point of failure`, n.kind==='sql' ? 'One database with no replica: if it dies, every write and read fails until it is restored. Add a read replica so one can be promoted.' : `Only one instance. If it dies, everything behind it is cut off. Run at least two${n.kind==='lb' ? ' (managed load balancers do this for you)' : ''}.`]));
   B.nodes.filter(n=> n.kind!=='client').forEach(n=>{ const u = M.node[n.id].util || 0;
-    if(u > 1) out.push(['bad', `${nm(n)} is overloaded (${Math.round(u*100)}%)`, `It gets ${rigFmt.rps(M.node[n.id].offered)}/s and can serve ${rigFmt.rps(M.node[n.id].offered/u)}/s, so it drops the rest. ${n.kind==='sql' ? 'Add a cache in front for reads, read replicas, or shards for writes.' : 'Add instances, or put a cache or CDN in front so less reaches it.'}`]);
+    if(u > 1) out.push(['bad', `${nm(n)} is overloaded (${Math.round(u*100)}%)`, `It gets ${rigFmt.rps(M.node[n.id].offered)}/s and can serve ${rigFmt.rps(M.node[n.id].offered/u)}/s, so it drops the rest. ${bdOverAdvice(n, B)}`]);
     else if(u > .85) out.push(['warn', `${nm(n)} is near its limit (${Math.round(u*100)}%)`, 'Waiting time grows fast near 100%: at 90% a request waits about ten times its work. Leave headroom for spikes.']);
     else if(u < .15 && (n.n || 1) > 2 && M.rps > 0) out.push(['info', `${nm(n)} is mostly idle (${Math.round(u*100)}%)`, `${n.n} instances for this traffic. Fewer would cost ${rigFmt.usd(RIG_KINDS[n.kind].cost*((n.n || 1) - Math.max(2, Math.ceil((n.n || 1)*u/.6))))} a month less, if you keep two for safety.`]); });
   const dbs = B.nodes.filter(n=> (n.kind==='sql' || n.kind==='nosql') && fed.has(n.id));
   if(dbs.length && B.reads >= .9 && !B.nodes.some(n=> n.kind==='cache') && M.rps > 3000) out.push(['warn', 'No cache for a read-heavy load', `${Math.round(B.reads*100)}% of requests are reads, and every one reaches the database. A cache in front usually answers most of them in under a millisecond.`]);
   dbs.forEach(d=>{ const r = M.node[d.id]; if(r.conns > r.pool) out.push(['bad', `${nm(d)} has run out of connections`, `About ${Math.round(r.conns)} queries are in flight at once (rate × time inside) against a pool of ${r.pool}. Slow queries hold connections longer, so this goes with high latency.`]); });
+  B.edges.forEach(([a, b])=>{ const na = B.nodes.find(x=> x.id===a), nb = B.nodes.find(x=> x.id===b);
+    if(na && nb && nb.kind==='ext' && (na.kind==='app' || na.kind==='web') && (M.node[b].util || 0) <= 1) out.push(['info', `Users wait on ${nm(nb)}`, `${nm(na)} calls it while the user waits, so every write takes about ${rigFmt.ms(RIG_KINDS.ext.ms)} longer, and a surge above the quota fails. A queue and workers in front let the user get an answer at once.`]); });
   B.nodes.filter(n=> (n.kind==='queue' || n.kind==='kafka')).forEach(q=>{ const r = M.node[q.id]; if(!B.edges.some(e=> e[0]===q.id)) out.push(['bad', `${nm(q)} has no consumers`, 'Jobs go in and nothing takes them out. Connect workers to it.']); else if(r.offered > (r.drain || 0)) out.push(['warn', `${nm(q)} is growing`, `${rigFmt.rps(r.offered)} jobs a second arrive and the consumers take ${rigFmt.rps(r.drain || 0)}. The backlog grows without limit. Add workers.`]); });
   if(M.p95 > 500) out.push(['bad', `p95 is ${rigFmt.ms(M.p95)}`, 'One request in twenty takes this long or longer. Look for the busiest part on the path: queueing there is usually the cause.']);
   else if(M.p95 > 200) out.push(['warn', `p95 is ${rigFmt.ms(M.p95)}`, 'Fine for many pages, slow for an API that other calls wait on.']);
@@ -18056,8 +18140,11 @@ const BD_HISTORY = 100;
 function bdNewId(kind){ let id; do id = kind + '-' + Math.random().toString(36).slice(2, 6); while(bd.B.nodes.some(n=> n.id===id)); return id; }
 function bdName(id){ const n = typeof id==='string' ? bd.B.nodes.find(x=> x.id===id) : id; return n ? (n.label || RIG_KINDS[n.kind].name) : String(id); }
 /* can this part send requests on at all? */
-function bdSends(n){ return !BD_STORE.includes(n.kind) && n.kind!=='monitor'; }
-function bdSendsWhy(n){ return n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
+function bdSends(n){ return !BD_STORE.includes(n.kind) && !['monitor', 'search', 'ext'].includes(n.kind); }
+/* where a cache's misses can go, and what a stream processor can write its results to */
+const BD_DATA = ['sql', 'nosql', 'blob', 'search'];
+const BD_STREAM_TO = ['sql', 'nosql', 'blob', 'search', 'cache', 'queue', 'kafka'];
+function bdSendsWhy(n){ return n.kind==='search' ? 'A search index answers queries. It does not send requests on; whatever writes documents to it (an app server or an indexing worker) keeps it up to date.' : n.kind==='ext' ? 'This is someone else\'s service. It answers your calls; it does not send requests into your system.' : n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
 /* the routing rules, with the reason a learner sees when a wire is refused */
 function bdCanLink(a, b, edges){
   const B = bd.B, E = edges || B.edges, na = B.nodes.find(x=> x.id===a), nb = B.nodes.find(x=> x.id===b);
@@ -18066,8 +18153,11 @@ function bdCanLink(a, b, edges){
   if(nb.kind==='client') return {ok:false, why:'Requests start at the users; nothing sends requests to them.'};
   if(!bdSends(na)) return {ok:false, why:bdSendsWhy(na)};
   if(nb.kind==='monitor'){ /* any part can report telemetry */ }
-  else if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker or an app server, which then writes where it needs to.`};
-  else if(na.kind==='cache' && !BD_STORE.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database or object storage.`};
+  else if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web', 'stream'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker, an app server or a stream processor, which then writes where it needs to.`};
+  else if(na.kind==='cache' && !BD_DATA.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database, a search index or object storage.`};
+  else if(na.kind==='stream' && !BD_STREAM_TO.includes(nb.kind)) return {ok:false, why:`${bdName(na)} writes its results to a store, a cache, a search index or another log. It does not call services.`};
+  else if(nb.kind==='stream' && !['queue', 'kafka'].includes(na.kind)) return {ok:false, why:`${bdName(nb)} reads events from a log or queue. Send them to Kafka or a queue first, and connect that to it.`};
+  else if(nb.kind==='ext' && !['web', 'app', 'worker'].includes(na.kind)) return {ok:false, why:`Only your servers and workers call ${bdName(nb)}: connect it from an app server, a web server or a worker.`};
   if(E.some(([x, y])=> x===a && y===b)) return {ok:false, why:'Those two are already connected.'};
   if(E.some(([x, y])=> x===b && y===a)) return {ok:false, why:`${bdName(nb)} already sends requests to ${bdName(na)}. Reverse that wire instead if the direction is wrong.`};
   const seen = new Set(), st = [b];
@@ -18175,8 +18265,13 @@ function bdEdgeRule(na, nb){
     if(t==='sql' || t==='nosql') return `Writes land here${bd.B.edges.some(e=> e[0]===na.id && ['queue', 'kafka'].includes(bd.B.nodes.find(x=> x.id===e[1]).kind)) ? ' only if there is no queue; this app has one, so writes go there' : ' unless a queue is wired up'}. Reads come here only when there is no cache.`;
     if(t==='queue' || t==='kafka') return `Every write becomes a job on this queue, so the caller gets an answer as soon as it is queued.`;
     if(t==='blob') return `About 5% of reads fetch a file from object storage.`;
+    if(t==='search') return `Reads are queries to the index${bd.B.edges.some(e=> e[0]===na.id && bd.B.nodes.find(x=> x.id===e[1]).kind==='cache') ? ' when the cache misses' : ''}. Writes are indexed here too, unless they go to a queue first.`;
+    if(t==='ext') return `Every write ${bdName(na)} does calls this provider once, and waits for its answer. Reads do not call it.`;
     return `Requests are split evenly over this part's other wires.`;
   }
+  if(k==='ws') return `Reads are "anything new?" checks, answered over the open connections, so none travel this wire. Only messages (writes) go on.`;
+  if(k==='auth') return na.mode==='token' ? `Every request passes on. Callers check the signed tokens themselves; only sign-ins and refreshes are handled by ${bdName(na)}.` : `Every request passes on once ${bdName(na)} has looked up its session.`;
+  if(k==='stream') return `One result per key that changed in each ${na.win || 10} s window travels this wire, not one write per event.`;
   if(k==='queue' || k==='kafka') return `Consumers pull jobs at their own pace. When jobs arrive faster than they can take them, the backlog grows.`;
   return sibs > 1 ? `Requests are split evenly over the ${sibs} wires leaving ${bdName(na)}.` : `Everything ${bdName(na)} serves goes down this wire.`;
 }
@@ -18328,8 +18423,8 @@ function bdPartMenu(cx, cy, at){
   q.focus();
 }
 /* is a part of this kind a valid destination for `from`? (same rules as bdCanLink, before the part exists) */
-function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web'].includes(k); if(from.kind==='cache') return BD_STORE.includes(k); return true; }
-function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream'}[k] || ''; }
+function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web', 'stream'].includes(k); if(from.kind==='cache') return BD_DATA.includes(k); if(from.kind==='stream') return BD_STREAM_TO.includes(k); if(k==='stream') return false; if(k==='ext') return ['web', 'app', 'worker'].includes(from.kind); return true; }
+function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream', search:'storage search elasticsearch index', ws:'networking realtime websocket push chat', stream:'messaging stream flink aggregate window', auth:'security login session token jwt', ext:'external third party provider payment email push sms'}[k] || ''; }
 function bdNodeMenu(id, cx, cy){
   const n = bd.B.nodes.find(x=> x.id===id); if(!n) return;
   if(!bd.multi.includes(id)) bd.multi = [];
@@ -18633,6 +18728,10 @@ function bdCheckDesign(d){
     ['n', 'replicas', 'shards'].forEach(k=>{ if(n[k]!=null) c[k] = Math.max(k==='replicas' ? 0 : 1, Math.min(k==='n' ? BD_MAX_N : 16, Math.round(+n[k] || 1))); });
     if(n.hit!=null) c.hit = Math.max(0, Math.min(.99, +n.hit || 0));
     if(n.kind==='ratelimit' && n.cap) c.cap = Math.max(250, Math.min(50000, Math.round(+n.cap/250)*250));
+    if(n.kind==='ext' && n.cap) c.cap = Math.max(100, Math.min(20000, Math.round(+n.cap/100)*100));
+    if(n.kind==='ws' && n.poll) c.poll = Math.max(1, Math.min(60, Math.round(+n.poll) || 5));
+    if(n.kind==='stream'){ if(n.win) c.win = Math.max(1, Math.min(60, Math.round(+n.win) || 10)); if(BD_KEYS.includes(+n.keys)) c.keys = +n.keys; }
+    if(n.kind==='auth' && n.mode==='token') c.mode = 'token';
     if(typeof n.label==='string') c.label = n.label.slice(0, 40);
     nodes.push(c);
   }
@@ -18742,7 +18841,8 @@ const CH_DATA = [{"id":"url-shortener","title":"Design a URL shortening service"
 
 const CH_COMPUTE = ['web', 'app', 'worker'];
 const CH_STORE = ['sql', 'nosql', 'blob'];
-const CH_MANAGED = ['dns', 'cdn', 'blob'];   /* run by the provider across zones: a zone loss does not take them down */
+const CH_MANAGED = ['dns', 'cdn', 'blob', 'ext'];   /* run by the provider across zones (or by someone else entirely): a zone loss does not take them down */
+const CH_SLOW = ['sql', 'nosql', 'blob', 'search', 'ext'];   /* what the slow-dependency scenario slows down */
 
 /* scenarios: name, the story in one line, length in seconds, and what each second does to the design */
 const CH_SCEN = {
@@ -18758,7 +18858,7 @@ const CH_SCEN = {
     at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{
       if(n.kind==='sql'){ if(n._r0==null) n._r0 = n.replicas || 0; const back = n._r0 ? 20 : Infinity; n.down = t >= 5 && t < back ? (n.n || 1) : 0; if(t >= back && n.replicas && !n._p){ n._p = 1; n.replicas -= 1; } }
       if(n.kind==='nosql' && t >= 5) n.down = (n.n || 1) >= 3 ? 1 : (n.n || 1); }); }},
-  zone:{name:'Availability zone failure', secs:40, line:T=> `One of three zones fails at 5 s. Instances are spread round-robin, so a group of n loses ⌈n÷3⌉; a part with one instance is lost. DNS, CDN and object storage are managed across zones. A SQL primary in that zone fails over to a replica after 15 s.`,
+  zone:{name:'Availability zone failure', secs:40, line:T=> `One of three zones fails at 5 s. Instances are spread round-robin, so a group of n loses ⌈n÷3⌉; a part with one instance is lost. DNS, CDN, object storage and outside APIs are managed across zones. A SQL primary in that zone fails over to a replica after 15 s.`,
     at(t, D, T){ D.rps = T.rps; if(t < 5) return; D.nodes.forEach(n=>{
       if(n.kind==='client' || n.kind==='monitor' || CH_MANAGED.includes(n.kind)) return;
       const k = n.n || 1;
@@ -18771,8 +18871,8 @@ const CH_SCEN = {
       D.nodes.forEach(n=>{ if(cons.has(n.id)) n.cap = (n._cap0 || RIG_KINDS[n.kind].cap)*.5; }); }},
   viral:{name:'Viral moment', secs:40, line:T=> `At 5 s one item goes viral: for 30 seconds ${Math.round((T.viral || 0)*100)}% of all traffic to sharded stores and cache clusters is for that one key (normally ${Math.round((T.hot || 0)*100)}%), at ${rigFmt.rps(T.rps)} a second.`,
     at(t, D, T){ D.rps = T.rps; D.hot = t >= 5 && t < 35 ? (T.viral || 0) : (T.hot || 0); }},
-  slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database and object store takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
-    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_STORE.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
+  slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database, search index, object store and outside API takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_SLOW.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
 };
 /* scenarios the simulator cannot run yet, said plainly wherever a challenge would want them */
 const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model has no notion of regions or cross-region replication yet. Challenges that need it explain the multi-region design in the reference and the interview questions instead.'};
@@ -18781,13 +18881,14 @@ const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model ha
    metrics collector) never gets an answer. RigModel treats the end of a path as answered, which suits the free
    playground's picture; a test must not, or an unconnected design would pass. Those requests count as failed and,
    having no answer, as timed out for the latency percentiles. */
-const CH_PASS = ['client', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit'];
+const CH_PASS = ['client', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit', 'auth'];
 function chDeadEnds(D, M){
   const kind = {}; D.nodes.forEach(n=> kind[n.id] = n.kind);
   let lost = 0;
-  D.nodes.forEach(n=>{ if(!CH_PASS.includes(n.kind)) return;
+  D.nodes.forEach(n=>{ if(!CH_PASS.includes(n.kind) && n.kind!=='ws') return;
     if(D.edges.some(([a, b])=> a===n.id && kind[b] && kind[b]!=='monitor')) return;
-    const r = M.node[n.id], l = Math.max(0, r.offered - r.failed); if(l <= 0) return;
+    /* a WebSocket gateway answers the checks itself; only the messages it accepted need somewhere to go */
+    const r = M.node[n.id], l = n.kind==='ws' ? Math.max(0, r.served - (r.answered || 0)) : Math.max(0, r.offered - r.failed); if(l <= 0) return;
     r.lost = l; lost += l; });
   if(!lost || !M.rps) return M;
   lost = Math.min(lost, M.ok);
@@ -18808,7 +18909,7 @@ function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.
 
 /* a consumer whose every database is down takes no jobs (RigModel.solve, queue branch), so it drains nothing */
 function chPaused(D, c){
-  const st = D.edges.filter(([a])=> a===c.id).map(([, b])=> D.nodes.find(n=> n.id===b)).filter(n=> n && (n.kind==='sql' || n.kind==='nosql'));
+  const st = D.edges.filter(([a])=> a===c.id).map(([, b])=> D.nodes.find(n=> n.id===b)).filter(n=> n && (n.kind==='sql' || n.kind==='nosql' || n.kind==='search'));
   return st.length > 0 && st.every(n=> (n.down || 0) >= (n.n || 1));
 }
 

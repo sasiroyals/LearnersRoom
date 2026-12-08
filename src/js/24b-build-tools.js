@@ -200,6 +200,10 @@ function bdCheckDesign(d){
     ['n', 'replicas', 'shards'].forEach(k=>{ if(n[k]!=null) c[k] = Math.max(k==='replicas' ? 0 : 1, Math.min(k==='n' ? BD_MAX_N : 16, Math.round(+n[k] || 1))); });
     if(n.hit!=null) c.hit = Math.max(0, Math.min(.99, +n.hit || 0));
     if(n.kind==='ratelimit' && n.cap) c.cap = Math.max(250, Math.min(50000, Math.round(+n.cap/250)*250));
+    if(n.kind==='ext' && n.cap) c.cap = Math.max(100, Math.min(20000, Math.round(+n.cap/100)*100));
+    if(n.kind==='ws' && n.poll) c.poll = Math.max(1, Math.min(60, Math.round(+n.poll) || 5));
+    if(n.kind==='stream'){ if(n.win) c.win = Math.max(1, Math.min(60, Math.round(+n.win) || 10)); if(BD_KEYS.includes(+n.keys)) c.keys = +n.keys; }
+    if(n.kind==='auth' && n.mode==='token') c.mode = 'token';
     if(typeof n.label==='string') c.label = n.label.slice(0, 40);
     nodes.push(c);
   }

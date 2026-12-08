@@ -17,8 +17,11 @@ const BD_HISTORY = 100;
 function bdNewId(kind){ let id; do id = kind + '-' + Math.random().toString(36).slice(2, 6); while(bd.B.nodes.some(n=> n.id===id)); return id; }
 function bdName(id){ const n = typeof id==='string' ? bd.B.nodes.find(x=> x.id===id) : id; return n ? (n.label || RIG_KINDS[n.kind].name) : String(id); }
 /* can this part send requests on at all? */
-function bdSends(n){ return !BD_STORE.includes(n.kind) && n.kind!=='monitor'; }
-function bdSendsWhy(n){ return n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
+function bdSends(n){ return !BD_STORE.includes(n.kind) && !['monitor', 'search', 'ext'].includes(n.kind); }
+/* where a cache's misses can go, and what a stream processor can write its results to */
+const BD_DATA = ['sql', 'nosql', 'blob', 'search'];
+const BD_STREAM_TO = ['sql', 'nosql', 'blob', 'search', 'cache', 'queue', 'kafka'];
+function bdSendsWhy(n){ return n.kind==='search' ? 'A search index answers queries. It does not send requests on; whatever writes documents to it (an app server or an indexing worker) keeps it up to date.' : n.kind==='ext' ? 'This is someone else\'s service. It answers your calls; it does not send requests into your system.' : n.kind==='monitor' ? 'The metrics and logs collector only receives telemetry. Nothing is routed through it.' : n.kind==='blob' ? 'Object storage answers reads by URL. It does not send requests anywhere.' : `A database answers queries; it does not send requests on. To react to new writes, have an app server or worker publish to a queue.`; }
 /* the routing rules, with the reason a learner sees when a wire is refused */
 function bdCanLink(a, b, edges){
   const B = bd.B, E = edges || B.edges, na = B.nodes.find(x=> x.id===a), nb = B.nodes.find(x=> x.id===b);
@@ -27,8 +30,11 @@ function bdCanLink(a, b, edges){
   if(nb.kind==='client') return {ok:false, why:'Requests start at the users; nothing sends requests to them.'};
   if(!bdSends(na)) return {ok:false, why:bdSendsWhy(na)};
   if(nb.kind==='monitor'){ /* any part can report telemetry */ }
-  else if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker or an app server, which then writes where it needs to.`};
-  else if(na.kind==='cache' && !BD_STORE.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database or object storage.`};
+  else if((na.kind==='queue' || na.kind==='kafka') && !['worker', 'app', 'web', 'stream'].includes(nb.kind)) return {ok:false, why:`${bdName(na)} is read by consumers. Connect it to a worker, an app server or a stream processor, which then writes where it needs to.`};
+  else if(na.kind==='cache' && !BD_DATA.includes(nb.kind)) return {ok:false, why:`${bdName(na)} passes its misses to the place the data really lives: a database, a search index or object storage.`};
+  else if(na.kind==='stream' && !BD_STREAM_TO.includes(nb.kind)) return {ok:false, why:`${bdName(na)} writes its results to a store, a cache, a search index or another log. It does not call services.`};
+  else if(nb.kind==='stream' && !['queue', 'kafka'].includes(na.kind)) return {ok:false, why:`${bdName(nb)} reads events from a log or queue. Send them to Kafka or a queue first, and connect that to it.`};
+  else if(nb.kind==='ext' && !['web', 'app', 'worker'].includes(na.kind)) return {ok:false, why:`Only your servers and workers call ${bdName(nb)}: connect it from an app server, a web server or a worker.`};
   if(E.some(([x, y])=> x===a && y===b)) return {ok:false, why:'Those two are already connected.'};
   if(E.some(([x, y])=> x===b && y===a)) return {ok:false, why:`${bdName(nb)} already sends requests to ${bdName(na)}. Reverse that wire instead if the direction is wrong.`};
   const seen = new Set(), st = [b];
@@ -136,8 +142,13 @@ function bdEdgeRule(na, nb){
     if(t==='sql' || t==='nosql') return `Writes land here${bd.B.edges.some(e=> e[0]===na.id && ['queue', 'kafka'].includes(bd.B.nodes.find(x=> x.id===e[1]).kind)) ? ' only if there is no queue; this app has one, so writes go there' : ' unless a queue is wired up'}. Reads come here only when there is no cache.`;
     if(t==='queue' || t==='kafka') return `Every write becomes a job on this queue, so the caller gets an answer as soon as it is queued.`;
     if(t==='blob') return `About 5% of reads fetch a file from object storage.`;
+    if(t==='search') return `Reads are queries to the index${bd.B.edges.some(e=> e[0]===na.id && bd.B.nodes.find(x=> x.id===e[1]).kind==='cache') ? ' when the cache misses' : ''}. Writes are indexed here too, unless they go to a queue first.`;
+    if(t==='ext') return `Every write ${bdName(na)} does calls this provider once, and waits for its answer. Reads do not call it.`;
     return `Requests are split evenly over this part's other wires.`;
   }
+  if(k==='ws') return `Reads are "anything new?" checks, answered over the open connections, so none travel this wire. Only messages (writes) go on.`;
+  if(k==='auth') return na.mode==='token' ? `Every request passes on. Callers check the signed tokens themselves; only sign-ins and refreshes are handled by ${bdName(na)}.` : `Every request passes on once ${bdName(na)} has looked up its session.`;
+  if(k==='stream') return `One result per key that changed in each ${na.win || 10} s window travels this wire, not one write per event.`;
   if(k==='queue' || k==='kafka') return `Consumers pull jobs at their own pace. When jobs arrive faster than they can take them, the backlog grows.`;
   return sibs > 1 ? `Requests are split evenly over the ${sibs} wires leaving ${bdName(na)}.` : `Everything ${bdName(na)} serves goes down this wire.`;
 }
@@ -289,8 +300,8 @@ function bdPartMenu(cx, cy, at){
   q.focus();
 }
 /* is a part of this kind a valid destination for `from`? (same rules as bdCanLink, before the part exists) */
-function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web'].includes(k); if(from.kind==='cache') return BD_STORE.includes(k); return true; }
-function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream'}[k] || ''; }
+function bdKindOk(from, k){ if(k==='client' || !bdSends(from)) return false; if(k==='monitor') return true; if(from.kind==='queue' || from.kind==='kafka') return ['worker', 'app', 'web', 'stream'].includes(k); if(from.kind==='cache') return BD_DATA.includes(k); if(from.kind==='stream') return BD_STREAM_TO.includes(k); if(k==='stream') return false; if(k==='ext') return ['web', 'app', 'worker'].includes(from.kind); return true; }
+function bdCat(k){ return {dns:'networking', cdn:'networking caching', lb:'networking', gateway:'networking security', firewall:'security', web:'compute', app:'compute', worker:'compute', cache:'caching', sql:'storage database', nosql:'storage database', blob:'storage', queue:'messaging', kafka:'messaging stream', search:'storage search elasticsearch index', ws:'networking realtime websocket push chat', stream:'messaging stream flink aggregate window', auth:'security login session token jwt', ext:'external third party provider payment email push sms'}[k] || ''; }
 function bdNodeMenu(id, cx, cy){
   const n = bd.B.nodes.find(x=> x.id===id); if(!n) return;
   if(!bd.multi.includes(id)) bd.multi = [];

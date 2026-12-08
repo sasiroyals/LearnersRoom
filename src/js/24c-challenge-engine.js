@@ -23,7 +23,8 @@
 
 const CH_COMPUTE = ['web', 'app', 'worker'];
 const CH_STORE = ['sql', 'nosql', 'blob'];
-const CH_MANAGED = ['dns', 'cdn', 'blob'];   /* run by the provider across zones: a zone loss does not take them down */
+const CH_MANAGED = ['dns', 'cdn', 'blob', 'ext'];   /* run by the provider across zones (or by someone else entirely): a zone loss does not take them down */
+const CH_SLOW = ['sql', 'nosql', 'blob', 'search', 'ext'];   /* what the slow-dependency scenario slows down */
 
 /* scenarios: name, the story in one line, length in seconds, and what each second does to the design */
 const CH_SCEN = {
@@ -39,7 +40,7 @@ const CH_SCEN = {
     at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{
       if(n.kind==='sql'){ if(n._r0==null) n._r0 = n.replicas || 0; const back = n._r0 ? 20 : Infinity; n.down = t >= 5 && t < back ? (n.n || 1) : 0; if(t >= back && n.replicas && !n._p){ n._p = 1; n.replicas -= 1; } }
       if(n.kind==='nosql' && t >= 5) n.down = (n.n || 1) >= 3 ? 1 : (n.n || 1); }); }},
-  zone:{name:'Availability zone failure', secs:40, line:T=> `One of three zones fails at 5 s. Instances are spread round-robin, so a group of n loses ⌈n÷3⌉; a part with one instance is lost. DNS, CDN and object storage are managed across zones. A SQL primary in that zone fails over to a replica after 15 s.`,
+  zone:{name:'Availability zone failure', secs:40, line:T=> `One of three zones fails at 5 s. Instances are spread round-robin, so a group of n loses ⌈n÷3⌉; a part with one instance is lost. DNS, CDN, object storage and outside APIs are managed across zones. A SQL primary in that zone fails over to a replica after 15 s.`,
     at(t, D, T){ D.rps = T.rps; if(t < 5) return; D.nodes.forEach(n=>{
       if(n.kind==='client' || n.kind==='monitor' || CH_MANAGED.includes(n.kind)) return;
       const k = n.n || 1;
@@ -52,8 +53,8 @@ const CH_SCEN = {
       D.nodes.forEach(n=>{ if(cons.has(n.id)) n.cap = (n._cap0 || RIG_KINDS[n.kind].cap)*.5; }); }},
   viral:{name:'Viral moment', secs:40, line:T=> `At 5 s one item goes viral: for 30 seconds ${Math.round((T.viral || 0)*100)}% of all traffic to sharded stores and cache clusters is for that one key (normally ${Math.round((T.hot || 0)*100)}%), at ${rigFmt.rps(T.rps)} a second.`,
     at(t, D, T){ D.rps = T.rps; D.hot = t >= 5 && t < 35 ? (T.viral || 0) : (T.hot || 0); }},
-  slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database and object store takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
-    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_STORE.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
+  slowdep:{name:'Slow downstream dependency', secs:20, line:T=> `Every database, search index, object store and outside API takes five times longer per request, at ${rigFmt.rps(T.rps)} a second.`,
+    at(t, D, T){ D.rps = T.rps; D.nodes.forEach(n=>{ if(CH_SLOW.includes(n.kind)) n.ms = RIG_KINDS[n.kind].ms*5; }); }},
 };
 /* scenarios the simulator cannot run yet, said plainly wherever a challenge would want them */
 const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model has no notion of regions or cross-region replication yet. Challenges that need it explain the multi-region design in the reference and the interview questions instead.'};
@@ -62,13 +63,14 @@ const CH_UNSUPPORTED = {region:'Regional outages are not simulated: the model ha
    metrics collector) never gets an answer. RigModel treats the end of a path as answered, which suits the free
    playground's picture; a test must not, or an unconnected design would pass. Those requests count as failed and,
    having no answer, as timed out for the latency percentiles. */
-const CH_PASS = ['client', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit'];
+const CH_PASS = ['client', 'dns', 'lb', 'gateway', 'firewall', 'ratelimit', 'auth'];
 function chDeadEnds(D, M){
   const kind = {}; D.nodes.forEach(n=> kind[n.id] = n.kind);
   let lost = 0;
-  D.nodes.forEach(n=>{ if(!CH_PASS.includes(n.kind)) return;
+  D.nodes.forEach(n=>{ if(!CH_PASS.includes(n.kind) && n.kind!=='ws') return;
     if(D.edges.some(([a, b])=> a===n.id && kind[b] && kind[b]!=='monitor')) return;
-    const r = M.node[n.id], l = Math.max(0, r.offered - r.failed); if(l <= 0) return;
+    /* a WebSocket gateway answers the checks itself; only the messages it accepted need somewhere to go */
+    const r = M.node[n.id], l = n.kind==='ws' ? Math.max(0, r.served - (r.answered || 0)) : Math.max(0, r.offered - r.failed); if(l <= 0) return;
     r.lost = l; lost += l; });
   if(!lost || !M.rps) return M;
   lost = Math.min(lost, M.ok);
@@ -89,7 +91,7 @@ function chSpec(D, T){ return {nodes:D.nodes, edges:D.edges, rps:D.rps, reads:D.
 
 /* a consumer whose every database is down takes no jobs (RigModel.solve, queue branch), so it drains nothing */
 function chPaused(D, c){
-  const st = D.edges.filter(([a])=> a===c.id).map(([, b])=> D.nodes.find(n=> n.id===b)).filter(n=> n && (n.kind==='sql' || n.kind==='nosql'));
+  const st = D.edges.filter(([a])=> a===c.id).map(([, b])=> D.nodes.find(n=> n.id===b)).filter(n=> n && (n.kind==='sql' || n.kind==='nosql' || n.kind==='search'));
   return st.length > 0 && st.every(n=> (n.down || 0) >= (n.n || 1));
 }
 
