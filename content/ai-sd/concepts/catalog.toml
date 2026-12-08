@@ -15,6 +15,11 @@ id = "gpu"
 title = "Serving models on GPUs"
 blurb = "What fits in GPU memory, how batching turns one expensive chip into hundreds of answers, and how fleets grow."
 
+[[stage]]
+id = "retrieval"
+title = "Retrieval at scale (RAG)"
+blurb = "Turning documents into vectors, finding the right pieces fast, and answering from them with sources."
+
 # ---------- The AI request path ----------
 [[concept]]
 id = "ai-request-path"
@@ -90,3 +95,39 @@ stage = "gpu"
 title = "GPU autoscaling and cold starts"
 focus = "Why a new GPU server takes minutes, and how warm pools and scheduled scaling hide it"
 needs = ["ai-capacity", "autoscaling"]
+
+# ---------- Retrieval at scale ----------
+[[concept]]
+id = "chunking-embeddings"
+stage = "retrieval"
+title = "Chunking and the embedding pipeline"
+focus = "Cut documents into pieces, turn each into a vector, and keep up with changes"
+needs = ["ai-capacity", "queues"]
+
+[[concept]]
+id = "vector-stores"
+stage = "retrieval"
+title = "Vector stores at scale"
+focus = "Approximate search, memory per vector, shards and copies"
+needs = ["chunking-embeddings", "sharding", "replication"]
+
+[[concept]]
+id = "rag-path"
+stage = "retrieval"
+title = "The RAG request path"
+focus = "Embed, search, filter, rerank, build the prompt, generate: and the context budget"
+needs = ["vector-stores", "kv-paging"]
+
+[[concept]]
+id = "hybrid-search"
+stage = "retrieval"
+title = "Hybrid search and reranking"
+focus = "Keyword and vector search together, merged by rank, then reranked"
+needs = ["vector-stores", "search"]
+
+[[concept]]
+id = "index-freshness"
+stage = "retrieval"
+title = "Keeping the index fresh"
+focus = "Streaming updates, deletes, and re-embedding everything when the model changes"
+needs = ["chunking-embeddings", "outbox-cdc"]
