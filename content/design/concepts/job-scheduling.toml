@@ -1,0 +1,222 @@
+id = "job-scheduling"
+title = "Distributed job scheduling"
+stage = "async"
+focus = "Running scheduled work once, on time, across many machines"
+lab = "sched"
+icon = "worker"
+summary = "Billing every hour, reports every night, reminders at 9 a.m.: scheduled jobs are everywhere. On one machine, cron does it. Across a fleet, two problems appear: a job must run **exactly once** per schedule even though several machines could run it, and it must still run when a machine is down. Distributed schedulers solve this with a **single decision per run**, from an elected scheduler, a lock or a lease, and by handing runs to **workers through a queue**, with retries and idempotent jobs."
+analogy = "An office where someone must lock up every evening. If it is always Sam's job, the office stays open the night Sam is off sick. If everyone does it, the alarm is set five times and someone gets locked in. The fix is a sign-out board: whoever signs it first tonight locks up, and if nobody has signed by seven, the manager is called."
+edge = [["sched", "lease"], ["sched2", "lease"], ["sched", "queue"], ["sched2", "queue"], ["queue", "w1"], ["queue", "w2"], ["w1", "db"], ["w2", "db"], ["sched", "db"], ["sched2", "db"]]
+
+[[node]]
+id = "sched"
+label = "Scheduler A"
+kind = "service"
+tools = "Quartz (clustered), Kubernetes CronJob controller, Temporal schedules, Airflow scheduler, a home-made scheduler"
+x = 130
+y = 150
+note = "Knows the schedule of every job. Only the instance holding the lease may enqueue runs."
+
+[[node]]
+id = "sched2"
+label = "Scheduler B (standby)"
+kind = "service"
+tools = "A second instance of the same scheduler"
+x = 130
+y = 390
+note = "Waits. If Scheduler A stops renewing its lease, B takes the lease and carries on."
+
+[[node]]
+id = "lease"
+label = "Lease store"
+kind = "db"
+tools = "etcd, ZooKeeper, Consul, a database row with an expiry"
+x = 380
+y = 270
+note = "Grants a time-limited lease to one scheduler. Built on consensus or a database lock, so two cannot hold it at once."
+
+[[node]]
+id = "queue"
+label = "Job queue"
+kind = "queue"
+tools = "SQS, RabbitMQ, Redis-backed queues, Kafka"
+x = 560
+y = 150
+note = "Holds runs to be done. Workers pull them; failed runs return for retry."
+
+[[node]]
+id = "w1"
+label = "Worker 1"
+kind = "worker"
+tools = "Celery, Sidekiq, a Kubernetes Job pod"
+x = 790
+y = 110
+note = "Runs jobs it pulls from the queue. Jobs must be idempotent: a crash mid-run means the job runs again."
+
+[[node]]
+id = "w2"
+label = "Worker 2"
+kind = "worker"
+tools = "Celery, Sidekiq, a Kubernetes Job pod"
+x = 790
+y = 300
+note = "Another worker. More workers, more parallel runs."
+
+[[node]]
+id = "db"
+label = "Jobs database"
+kind = "db"
+tools = "PostgreSQL, MySQL"
+x = 560
+y = 430
+note = "Records each run: scheduled time, status, attempts. A unique key on (job, scheduled time) stops a run being recorded twice."
+
+[[sim]]
+id = "naive"
+title = "Cron everywhere: billing runs three times"
+intro = "The billing job is in the crontab of every app server, \"for redundancy\". At 10:00, three servers each start it."
+outro = "Each machine's cron knows nothing about the others, so the job ran three times and customers were charged three times. The opposite mistake, cron on one machine, silently skips runs whenever that machine is down. Both come from the same gap: nothing decides, once per run, who runs it."
+data = {db = "10:00 billing: none"}
+stats = {"Billing runs at 10:00" = "0"}
+step = [
+  {from = "sched", to = "db", msg = "10:00 run billing", talk = "It's 10:00. Billing!", say = "Server A's cron starts billing.", stats = {"Billing runs at 10:00" = "1"}},
+  {from = "sched2", to = "db", msg = "10:00 run billing", talk = "10:00. Billing!", say = "Server B's cron does the same.", stats = {"Billing runs at 10:00" = "2"}, ask = {q = "What prevents duplicate charges here?", options = ["Cron detects the other runs", "Nothing: each cron runs independently", "The database refuses the second run"], answer = 1, why = "Cron is a single-machine tool. Without a shared decision, every machine runs every job."}},
+  {from = "w1", to = "db", msg = "10:00 run billing", talk = "Billing, third copy.", say = "A third server (drawn here as Worker 1) has the same crontab line, and runs it too.", stats = {"Billing runs at 10:00" = "3"}, data = {db = "10:00 billing: 3 runs"}},
+  {from = "sched", to = "db", msg = "(server A is patched at 11:00)", talk = "…", say = "Now imagine moving cron to server A only. When it is down for patching at 11:00, nobody runs billing at all.", down = ["sched"], data = {db = "11:00 billing: missed"}},
+]
+
+[[sim]]
+id = "lease"
+title = "One leader enqueues each run once"
+intro = "Now two scheduler instances share a lease. Only the holder enqueues runs. Workers pull runs from a queue. Each run has a unique key: the job and its scheduled time."
+outro = "One decision per run, made by whoever held the lease, and recorded under a unique key, so even a confused second scheduler could not create a duplicate. When the leader died, the standby took the lease and nothing was missed. Workers retried a failed run, safely, because the job is idempotent."
+data = {lease = "holder: A (10 s)"}
+stats = {"Billing runs at 11:00" = "0"}
+step = [
+  {from = "sched", to = "lease", msg = "renew lease", talk = "Still me, renew for 10 seconds.", say = "Scheduler A renews its lease every few seconds."},
+  {from = "sched", to = "db", msg = "INSERT run (billing, 11:00)", talk = "Record run billing@11:00.", say = "At 11:00 it records the run. A **unique key** on (job, scheduled time) means the same run can never be inserted twice."},
+  {from = "sched", to = "queue", msg = "billing@11:00", talk = "Queue: billing for 11:00.", say = "And enqueues it once.", stats = {"Billing runs at 11:00" = "1"}},
+  {from = "queue", to = "w2", msg = "billing@11:00", talk = "Worker 2, this one is yours.", say = "One worker pulls it."},
+  {from = "w2", to = "db", msg = "crash mid-run", talk = "Charging… (crash)", say = "Worker 2 crashes halfway. The message was not acknowledged, so it returns to the queue.", down = ["w2"], ask = {q = "Worker 1 now runs billing@11:00 again. How are customers not charged twice?", options = ["They are", "The job is idempotent: each charge uses the key (customer, 11:00), so already-charged customers are skipped", "The queue deletes duplicates"], answer = 1, why = "Retries make every job at-least-once. Idempotent steps make the retry safe."}},
+  {from = "queue", to = "w1", msg = "billing@11:00 (retry)", talk = "Retrying billing@11:00.", say = "Worker 1 finishes the run, skipping customers already charged."},
+  {from = "sched", to = "lease", msg = "(Scheduler A dies)", talk = "…", say = "Later, Scheduler A crashes and stops renewing.", down = ["sched"]},
+  {from = "sched2", to = "lease", msg = "acquire lease", talk = "Lease expired. I'll take it.", say = "After at most 10 seconds the lease expires and Scheduler B takes over. The 12:00 run is enqueued on time.", data = {lease = "holder: B (10 s)"}, ask = {q = "Scheduler A was only paused for 15 seconds (a long garbage collection), not dead. It wakes up thinking it still leads. What stops it enqueuing runs too?", options = ["Nothing", "It checks the lease before acting, and the lease store's fencing token marks its token as old", "Scheduler B shuts it down"], answer = 1, why = "A paused leader can wake after its lease has expired. Checking the lease and fencing tokens stop it acting on stale authority."}},
+]
+
+[[sim]]
+id = "herd"
+title = "Everything at midnight: add jitter"
+intro = "10,000 users each have a nightly report \"at midnight\". Workers can start 200 reports a second."
+outro = "Scheduling everything at exactly the same moment created a self-inflicted spike on the database every night. Spreading start times (jitter, or a per-user offset) turned it into a gentle stream, with no change in total work."
+data = {db = "load: normal"}
+stats = {"Reports started at 00:00:00" = "0"}
+step = [
+  {from = "sched", to = "queue", msg = "10,000 reports @ 00:00", talk = "All 10,000, now!", say = "At midnight the scheduler enqueues every user's report at once.", stats = {"Reports started at 00:00:00" = "10,000"}},
+  {from = "queue", to = "w1", msg = "200/s for 50 s", talk = "Go, go, go.", say = "Workers take 200 a second, flat out, for 50 seconds.", ms = 50000, took = "draining the burst"},
+  {from = "w1", to = "db", msg = "10,000 heavy queries", talk = "Everyone's report, all at once!", say = "The database gets every report query in the same minute, slowing the live site too.", data = {db = "load: spike"}, ask = {q = "Does it matter to a user whether their report is built at 00:00 or 00:37?", options = ["Yes, it must be exactly midnight", "Usually not: it only has to be ready by morning"], answer = 1, why = "Most scheduled work has a deadline, not a precise start time. Spreading starts costs nothing and removes the spike."}},
+  {from = "sched", to = "queue", msg = "user's offset: 0-59 min", talk = "Asha's report at 00:07, Ben's at 00:42…", say = "Each user gets a stable offset in the hour (from a hash of the user ID).", stats = {"Reports started at 00:00:00" = "about 3"}},
+  {from = "w2", to = "db", msg = "about 3 a second", talk = "A steady trickle.", say = "The database sees about 3 report queries a second all hour.", data = {db = "load: normal"}},
+]
+
+[play]
+intro = "The scheduler enqueues runs; workers pull them and write to the jobs database. Push the number of runs a second and see what fills."
+rps = 200
+flow = [
+  {name = "Runs", share = 1.0, path = ["sched", "queue", "w1", "db"]},
+]
+node = [
+  {id = "w1", cap = 300},
+]
+goal = [
+  {text = "Push runs until **Worker 1** goes past 100%.", overload = "w1", hold = 2, win = "Workers scale out; the scheduler only decides when."},
+  {text = "Handle **3,000** runs a second with p95 under **200 ms** and under **1%** errors.", rps = 3000, p95 = 200, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Cron is a single-machine tool. Put a job in one machine's crontab and it stops when that machine does; put it in every machine's crontab and it runs once per machine. A distributed scheduler needs **one decision per run**, made somewhere every machine agrees on.",
+  "Common designs: a **leader** scheduler chosen by a lease in a consensus store (etcd, ZooKeeper) or a database lock decides what runs; or every instance tries and a **lock per run** (a row lock, `SELECT … FOR UPDATE SKIP LOCKED`, or a unique key on job and scheduled time) lets only one succeed. The decision becomes a message on a **queue**, and **workers** execute it with retries.",
+  "Retries mean at-least-once execution, so jobs must be **idempotent**. A lease holder can pause and lose its lease without knowing, so long jobs use fencing tokens. And schedule with **jitter**: thousands of jobs \"at midnight\" are a spike you create yourself.",
+]
+flow_title = "A distributed scheduler"
+flow = [
+  {t = "Decide once", d = "a leader with a lease, or a lock per run"},
+  {t = "Record", d = "unique key on (job, scheduled time)"},
+  {t = "Enqueue", d = "workers pull and retry"},
+  {t = "Execute idempotently", d = "a retry changes nothing twice"},
+]
+key = [
+  {term = "Lease", means = "A lock with an expiry. The holder must renew it; if it dies, the lease expires and another can take it."},
+  {term = "Leader election", means = "Choosing one instance to act, usually through a lease in a consensus store."},
+  {term = "Missed run", means = "A scheduled run that never happened because the only machine that would run it was down."},
+  {term = "Jitter", means = "A small random or per-key offset added to scheduled times to spread load."},
+  {term = "Fencing token", means = "A number that increases with each lease; the resource rejects work from an older token."},
+  {term = "Catch-up (misfire) policy", means = "What to do with runs missed during an outage: run once, run all, or skip."},
+]
+numbers = [
+  "A lease is typically **10 to 30 seconds**, renewed every few seconds.",
+  "An hourly job runs **720** times a month; even rare failures add up.",
+  "Workers starting 200 jobs a second take **50 seconds** to start 10,000.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Why cron is not enough", text = ["Cron on every machine duplicates every run; cron on one machine misses runs while it is down.", "The missing piece is a shared decision per run."], sim = "naive"},
+  {title = "Leases, unique runs and retries", text = ["Only the lease holder enqueues runs; a standby takes over when the lease expires. A unique key on job and time makes double-enqueueing impossible.", "Workers retry failed runs, so jobs are written to be idempotent."], sim = "lease"},
+  {title = "Thundering herds", text = ["Jobs scheduled for the same instant all hit the database together.", "Add jitter or a stable per-entity offset: the same work, spread out."], sim = "herd"},
+]
+choose = [
+  {q = "A daily invoicing job must run once a day even if machines fail. What do you build?", option = [
+    {name = "Cron on one dedicated machine", grade = "Weak", text = "Simple, but invoicing silently skips days when that machine is down.", sim = "naive"},
+    {name = "Cron on every machine", grade = "Weak", text = "Every machine invoices: customers billed several times.", sim = "naive"},
+    {name = "A leader-elected scheduler or per-run lock, enqueueing to workers, with idempotent jobs", grade = "Strong", text = "Runs once, survives failures, retries safely.", sim = "lease"},
+  ]},
+  {q = "Each of 2 million users gets a daily digest email. When do you schedule them?", option = [
+    {name = "All at 08:00 sharp", grade = "Weak", text = "A two-million-job spike every morning on the database and the email provider.", sim = "herd"},
+    {name = "Spread across a window, with a stable per-user offset", grade = "Strong", text = "The same emails, a smooth load, and each user still gets theirs at a consistent time.", sim = "herd"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Deciding who runs", pick = "a lease or per-run lock in a shared store", over = "cron on each machine", why = "Exactly one decision per run, and failover when a machine dies."},
+  {choice = "Execution", pick = "at-least-once with idempotent jobs", over = "trying for exactly-once", why = "Retries are unavoidable; making them harmless is simpler than preventing them."},
+]
+related = ["job-scheduler", "email-delivery", "notifications"]
+
+[learn.interview]
+when = [
+  "When a design includes anything periodic: billing, reports, cleanup, reminders.",
+  "In the job scheduler problem, as the core of the answer.",
+]
+say = [
+  {weak = "We use cron for that.", strong = "A scheduler instance holding a lease in etcd enqueues each run once, keyed by (job, scheduled time); workers pull from SQS with retries, jobs are idempotent, and a standby scheduler takes over within the 10-second lease."},
+  {weak = "Reports run at midnight.", strong = "Reports are spread over the night with a per-user offset from a hash of the user ID, so the database sees a steady trickle instead of a spike."},
+]
+traps = [
+  "Cron on every instance.",
+  "Assuming a job runs exactly once without idempotency.",
+  "Scheduling large batches at the same instant.",
+]
+
+[[learn.check]]
+q = "What goes wrong with a job in every server's crontab?"
+options = ["Nothing, it's redundant", "It runs once per server", "It never runs"]
+answer = 1
+why = "Each cron runs independently."
+
+[[learn.check]]
+q = "What happens when the scheduler holding the lease crashes?"
+options = ["Jobs stop forever", "The lease expires and a standby takes it", "Both schedulers run jobs"]
+answer = 1
+why = "A lease must be renewed; an expired lease can be taken by another instance."
+
+[[learn.check]]
+q = "Why must scheduled jobs be idempotent?"
+options = ["For speed", "Retries after a crash run them again", "Queues require it"]
+answer = 1
+why = "Execution is at least once."
+
+[[learn.check]]
+q = "What is jitter for?"
+options = ["Security", "Spreading jobs scheduled for the same time to avoid a load spike", "Making runs random"]
+answer = 1
+why = "It removes self-inflicted thundering herds."

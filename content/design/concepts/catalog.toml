@@ -241,6 +241,14 @@ needs = ["sharding"]
 deeper = ["nosql/wide-column-db"]
 
 [[concept]]
+id = "resharding"
+title = "Resharding and data migration"
+stage = "data"
+focus = "Adding shards without moving everything or stopping writes"
+needs = ["consistent-hashing"]
+deeper = ["sql/sharding", "sql/migrations"]
+
+[[concept]]
 id = "transactions"
 title = "Transactions and locks"
 stage = "data"
@@ -346,6 +354,13 @@ focus = "Do slow work later, absorb spikes, retry safely"
 needs = ["http-apis", "scaling"]
 
 [[concept]]
+id = "backpressure"
+title = "Backpressure and load shedding"
+stage = "async"
+focus = "Saying no early: bounded queues, 429s, priorities and slowing producers"
+needs = ["queues", "rate-limiting"]
+
+[[concept]]
 id = "pubsub"
 title = "Pub/sub and event streams"
 stage = "async"
@@ -366,6 +381,13 @@ title = "Delivery guarantees, duplicates and ordering"
 stage = "async"
 focus = "At most once, at least once, effectively once, and out-of-order events"
 needs = ["outbox-cdc", "pubsub"]
+
+[[concept]]
+id = "job-scheduling"
+title = "Distributed job scheduling"
+stage = "async"
+focus = "Running scheduled work once, on time, across many machines"
+needs = ["queues", "distributed-locks"]
 
 [[concept]]
 id = "stream-processing"
@@ -395,6 +417,22 @@ title = "Microservices and API gateways"
 stage = "apparch"
 focus = "Splitting a system into services, and the front door"
 needs = ["load-balancing", "queues"]
+
+[[concept]]
+id = "cqrs"
+title = "CQRS: separate reads from writes"
+stage = "apparch"
+focus = "Read models shaped for queries, kept up to date from writes"
+needs = ["outbox-cdc", "caching"]
+deeper = ["sql/denormalization", "sql/normalization"]
+
+[[concept]]
+id = "event-sourcing"
+title = "Event sourcing"
+stage = "apparch"
+focus = "Storing every change as an event, and rebuilding state from history"
+needs = ["cqrs", "stream-processing"]
+deeper = ["sql/optimistic-locking"]
 
 # ---------- Reliability and security ----------
 [[concept]]

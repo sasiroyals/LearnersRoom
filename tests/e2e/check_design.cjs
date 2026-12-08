@@ -86,6 +86,11 @@ const path = require('path');
       'saga': () => { set('fail', 'pay'); set('comp', false); set('comp', true); set('fail', 'courier'); set('seq', 'pivot'); set('style', 'choreo'); },
       'outbox-cdc': () => { set('how', 'cdc'); set('down', 21600); set('how', 'poll'); set('relays', 3); },
       'delivery-guarantees': () => { set('ack', 'before'); set('ack', 'after'); set('dedupe', true); set('part', 'random'); set('version', true); },
+      'backpressure': () => { set('over', 1.5); set('how', 'bounded'); set('how', 'none'); set('over', 3); set('how', 'prio'); },
+      'job-scheduling': () => { set('how', 'every'); set('how', 'lock'); set('jitter', true); },
+      'resharding': () => { set('to', 5); set('scheme', 'ring'); set('size', 10000); set('online', true); },
+      'cqrs': () => { set('reads', 20000); set('mode', 'views'); set('mode', 'separate'); },
+      'event-sourcing': () => { set('n', 1000000); set('snap', 100); set('snap', 0); },
       'connection-pooling': () => { set('rate', 8000); set('mode', 'pool'); set('rate', 2000); set('apps', 20); set('mode', 'bouncer'); set('rate', 4000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
@@ -155,8 +160,13 @@ const path = require('path');
       if (!(busy.err > calm.err && busy.p95 > calm.p95)) bad.push(`${id} playground: more traffic did not hurt ${JSON.stringify([calm, busy])}`);
       await page.click(`[data-pn="${busy.busy}"]`);
       const before = await model();
-      for (let i = 0; i < 5; i++) await page.click('#pl-plus');
-      if (!((await model()).err < before.err)) bad.push(`${id} playground: adding servers to ${busy.busy} did not help`);
+      /* a node that is single by design (a Raft leader) cannot be scaled out: its button must say so by being disabled */
+      const single = { raft: 's1' }[id] === busy.busy;
+      if (single) { if (!(await page.$eval('#pl-plus', b => b.disabled))) bad.push(`${id} playground: ${busy.busy} should not scale out`); }
+      else {
+        for (let i = 0; i < 5; i++) await page.click('#pl-plus');
+        if (!((await model()).err < before.err)) bad.push(`${id} playground: adding servers to ${busy.busy} did not help`);
+      }
       if (await page.$('#pl-cache')) await page.click('#pl-cache');
       await page.click('#pl-chaos');
       await page.waitForTimeout(600);
