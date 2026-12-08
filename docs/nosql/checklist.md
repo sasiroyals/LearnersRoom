@@ -65,6 +65,22 @@ Checks that apply to every row:
 | DynamoDB Streams | Every change, as a stream of records | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 2 | 2 |
 | Hot partitions and write sharding | One busy key, one busy partition | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) | 3 | 2 |
 
+## Redis
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Strings, SET options and counters | Strings, SET options and counters | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 3 | 2 |
+| Keys that expire | Keys that expire | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Lists: queues and recent items | Lists: queues and recent items | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 3 | 2 |
+| Sets: membership and overlap | Sets: membership and overlap | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Hashes: one object, many fields | Hashes: one object, many fields | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Sorted sets: a live leaderboard | Sorted sets: a live leaderboard | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Cache-aside | Cache-aside: Redis in front of a database | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Rate limiting | Rate limiting at the window edge | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| A lock with SET NX and a timeout | A lock with SET NX and a timeout | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
+| Eviction policies | When memory is full: eviction policies | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 3 | 2 |
+| Redis Cluster and hash slots | Redis Cluster: 16,384 hash slots | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 1 | 2 |
+
 ## Not built yet
 
-MongoDB, DynamoDB, Redis, Cassandra and graph, and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.
+Cassandra and graph, and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.
