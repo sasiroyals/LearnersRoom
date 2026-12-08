@@ -85,3 +85,24 @@ stage = "safe"
 title = "Real-time fraud check"
 level = "Hard"
 focus = "Millisecond budgets, live features, fail-open or fail-closed"
+
+[[problem]]
+id = "doc-indexing"
+stage = "retrieval"
+title = "Document indexing at billions scale"
+level = "Hard"
+focus = "Vector memory maths, sharding, incremental updates, re-embedding without downtime"
+
+[[problem]]
+id = "rec-feed"
+stage = "safe"
+title = "Recommendation feed"
+level = "Hard"
+focus = "Two-stage retrieval and ranking, embeddings, fresh features, cold start"
+
+[[problem]]
+id = "meeting-transcription"
+stage = "safe"
+title = "Meeting transcription and summaries"
+level = "Medium"
+focus = "Streaming speech to text, live captions, queued summaries, consent and retention"

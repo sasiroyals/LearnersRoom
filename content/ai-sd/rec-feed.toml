@@ -1,0 +1,349 @@
+id = "rec-feed"
+title = "Recommendation feed"
+level = "Hard"
+focus = "Two-stage retrieval and ranking, embeddings, fresh features, cold start"
+analogy = "A bookshop assistant. From a million books they first pull a trolley of a few hundred that fit you, without reading each one; then they read those carefully and hand you the best thirty, not all by the same author. What you bought this morning changes this afternoon's trolley."
+summary = "A video app shows each person a feed picked from 50 million videos. 20 million people a day open it about 10 times each. Pick a few hundred candidates in milliseconds, rank them with fresh signals, keep the feed varied, and give new videos a chance."
+edge = [["users", "api"], ["api", "ann"], ["api", "fstore"], ["api", "ranker"], ["users", "events"], ["events", "agg"], ["agg", "fstore"], ["events", "train"], ["train", "ann"], ["uploads", "ann"]]
+
+[[node]]
+id = "users"
+label = "Viewers"
+kind = "client"
+tools = "Mobile app"
+x = 80
+y = 220
+note = "20 million a day, about 10 feed loads each."
+
+[[node]]
+id = "api"
+label = "Feed service"
+kind = "service"
+tools = "Feed service: retrieve, rank, mix"
+x = 300
+y = 220
+note = "Builds a page of 30 videos in under 200 ms."
+
+[[node]]
+id = "ann"
+label = "Candidate index"
+kind = "vector"
+tools = "HNSW index of 50 million video embeddings, 128 numbers each"
+x = 560
+y = 80
+note = "Nearest 500 videos to the viewer's embedding in about 0.4 ms."
+
+[[node]]
+id = "fstore"
+label = "Feature store"
+kind = "cache"
+tools = "Key-value store of viewer and video features (Redis or DynamoDB)"
+x = 560
+y = 230
+note = "Recent watches, likes, video freshness and popularity."
+
+[[node]]
+id = "ranker"
+label = "Ranking model"
+kind = "service"
+tools = "A ranking network on CPU servers"
+x = 560
+y = 380
+note = "Scores 500 candidates per request; assume about 100 requests a second per server."
+
+[[node]]
+id = "events"
+label = "Watch events"
+kind = "queue"
+tools = "Kafka: impressions, watches, likes, skips"
+x = 300
+y = 440
+note = "Millions a minute."
+
+[[node]]
+id = "agg"
+label = "Stream processor"
+kind = "stream"
+tools = "Flink job updating viewer features"
+x = 820
+y = 260
+note = "Seconds from a like to a changed feature."
+
+[[node]]
+id = "train"
+label = "Training"
+kind = "worker"
+tools = "Daily training of the two-tower and ranking models"
+x = 820
+y = 440
+note = "Refreshes every video's embedding nightly."
+
+[[node]]
+id = "uploads"
+label = "New videos"
+kind = "client"
+tools = "Upload pipeline"
+x = 840
+y = 70
+note = "Embedded from their content at upload, before anyone has watched them."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "feed"
+title = "From 50 million to 30"
+intro = "Lee opens the app. Times come from this module's vector store model for the index; the ranker's speed is a stated assumption."
+outro = "Retrieval cut 50 million videos to 500 in under a millisecond; the ranker scored those 500 with fresh features; the mixer picked 30, no more than 3 from one channel. Scoring all 50 million would take one ranking server about 1,000 seconds."
+step = [
+  {from = "users", to = "api", msg = "open feed", talk = "Show me something.", say = "The feed service has about **200 ms**."},
+  {from = "api", to = "fstore", msg = "Lee's embedding + features", talk = "Who is Lee lately?", say = "Lee's embedding (128 numbers, from the viewer tower) and recent activity, in a few milliseconds."},
+  {from = "api", to = "ann", msg = "nearest 500 videos", talk = "Videos near Lee's tastes?", say = "Approximate nearest neighbours over **50 million** video embeddings: about **0.4 ms**.", ms = 1, took = "retrieval", ask = {q = "Why not score every video with the ranking model?", options = ["It is not accurate enough", "50 million scores per feed load is about 100,000 times the work of 500", "Videos change"], answer = 1, why = "Two stages: cheap retrieval for recall, an expensive ranker for the few hundred left."}},
+  {from = "api", to = "ranker", msg = "score 500 candidates", talk = "How likely is Lee to watch each one?", say = "The ranker uses features retrieval cannot: Lee's last hour, each video's freshness, time of day.", ms = 25, took = "ranking (assumed)"},
+  {from = "api", to = "users", msg = "30 videos, varied", talk = "Here you go.", say = "The mixer takes the top scores but at most **3 per channel**, plus 2 slots for new videos."},
+]
+
+[[sim]]
+id = "fresh"
+title = "Tastes change by the minute"
+intro = "Lee watches three cooking videos in a row and likes one."
+outro = "The stream processor updated Lee's recent-activity features within seconds, so the next feed load leans to cooking. The embeddings themselves are retrained nightly; fresh features cover the gap."
+step = [
+  {from = "users", to = "events", msg = "watched 3 cooking, liked 1", talk = "Watch, watch, watch, like.", say = "Every impression, watch and skip is an event."},
+  {from = "events", to = "agg", msg = "update Lee", talk = "Lee: cooking ×3 in 10 minutes.", say = "Running counts per viewer and topic."},
+  {from = "agg", to = "fstore", msg = "recent topics: cooking", talk = "New features for Lee.", say = "Seconds after the like.", ask = {q = "Why not retrain the model on every like?", options = ["Models cannot learn", "Training takes hours; a feature the ranker already uses changes in seconds", "Likes are noise"], answer = 1, why = "Fresh features, slow models: each does what it is fast at."}},
+  {from = "users", to = "api", msg = "pull to refresh", talk = "More.", say = "The ranker sees Lee's new recent topics and moves cooking up."},
+]
+
+[[sim]]
+id = "cold"
+title = "A brand-new video"
+intro = "Mia uploads her first video. Nobody has watched it, so the model knows nothing about how people react to it."
+outro = "Its content embedding put it in the index at once, near similar videos, and the feed's exploration slots showed it to a few thousand likely viewers. Their reactions decide whether it spreads."
+step = [
+  {from = "uploads", to = "ann", msg = "content embedding", talk = "A pasta recipe, 4 minutes.", say = "The video tower embeds it from its title, captions and frames: searchable immediately."},
+  {from = "api", to = "ann", msg = "nearest 500 for a cooking fan", talk = "Videos near this viewer?", say = "Mia's video is among the candidates for people who like cooking."},
+  {from = "api", to = "ranker", msg = "score, no history", talk = "How likely?", say = "With no watch history the ranker is unsure.", ask = {q = "How does a new video get a fair chance?", options = ["It doesn't", "A few exploration slots per feed show new videos to likely viewers", "Put it at the top for everyone"], answer = 1, why = "A small, measured share of feeds, so good videos are found and bad ones cost little."}},
+  {from = "users", to = "events", msg = "watched to the end", talk = "Loved it.", say = "Early reactions flow back as features within seconds."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Feed loads at an ordinary hour: about 2,300 a second. Each one reads features, searches the candidate index and ranks 500 videos. The index's capacity comes from this module's vector store model (about 16,000 searches a second per machine); the ranker's 100 requests a second per server is an assumption."
+rps = 2300
+flow = [
+  {name = "Feed loads", share = 1.0, path = ["users", "api", "fstore", "ann", "ranker"]},
+]
+node = [
+  {id = "api", n = 2},
+  {id = "ann", n = 1, max = 10, vec = {n = 50000000, dims = 128}},
+  {id = "fstore", n = 1},
+  {id = "ranker", n = 30, max = 150, cap = 100, ms = 25},
+]
+goal = [
+  {text = "Push traffic until the **ranking model** goes past 100%.", overload = "ranker", hold = 2},
+  {text = "Handle the evening peak of **7,000** feed loads a second with under **1%** errors.", rps = 7000, err = 1, win = "About 88 ranking servers and 1 index machine: ranking is the system; retrieval is almost free."},
+  {text = "At **5,000** a second, **kill a server** and keep errors under **1%**.", rps = 5000, killed = true, err = 1},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "Two stages make it possible: retrieval narrows millions to hundreds cheaply, ranking spends the real effort on those few. Freshness comes from features, not from retraining."
+questions = [
+  {q = "How many viewers?", a = "20 million a day, about 10 feed loads each: 200 million a day."},
+  {q = "How big is the catalogue?", a = "50 million videos; about 500,000 new a day."},
+  {q = "How fast?", a = "A page of 30 in under 200 ms."},
+  {q = "What counts as success?", a = "Watch time and return visits, without one channel or topic taking over."},
+  {q = "How fast must tastes show?", a = "Within the same session."},
+]
+functional = [
+  "Show each viewer 30 videos per page, personal and varied.",
+  "Reflect what they did minutes ago.",
+  "Give new videos a chance.",
+]
+nfr = [
+  {need = "Latency", target = "Under 200 ms a page", drives = "Retrieval in under a millisecond; ranking only 500 candidates."},
+  {need = "Throughput", target = "About 7,000 feed loads a second at the peak", drives = "About 88 ranking servers; one index machine."},
+  {need = "Freshness", target = "Within the session", drives = "Stream-updated features; nightly retraining."},
+  {need = "Variety", target = "At most 3 videos per channel per page", drives = "A mixing step after ranking."},
+]
+out = [
+  "Video storage and streaming.",
+  "Ads.",
+]
+capacity = [
+  {q = "Feed loads a second?", calc = "200 million ÷ 86,400 × 3 for the evening.", result = "About 2,300 on average, 7,000 at the peak."},
+  {q = "Candidate index?", calc = "50 million × (128 × 4 bytes + links + metadata) ≈ 740 bytes each (this module's vector model).", result = "About 37 GB: one 64 GB machine, about 16,000 searches a second, 0.4 ms each."},
+  {q = "Ranking?", calc = "7,000 ÷ (100 per server × 0.8), assuming 100 requests of 500 candidates per server a second.", result = "About 88 ranking servers."},
+  {q = "Why two stages?", calc = "500 candidates instead of 50 million.", result = "100,000 times less ranking work."},
+]
+numbers = [
+  "About 7,000 feed loads a second at the peak.",
+  "50 million videos in one 37 GB index; 0.4 ms to get 500 candidates.",
+  "About 88 ranking servers (assumed 100 requests a second each).",
+  "30 per page, at most 3 per channel.",
+]
+
+[[walk.entities]]
+name = "Viewer features"
+why = "What the ranker knows about someone right now."
+field = [
+  {name = "viewer_id", type = "text", note = ""},
+  {name = "embedding", type = "128 numbers", note = "From the viewer tower, nightly."},
+  {name = "recent_topics", type = "map", note = "Counts over the last hour, from the stream."},
+  {name = "seen", type = "list", note = "Recently shown videos, so they are not repeated."},
+]
+
+[[walk.entities]]
+name = "Video"
+why = "What can be recommended."
+field = [
+  {name = "video_id", type = "text", note = ""},
+  {name = "embedding", type = "128 numbers", note = "From content at upload; from behaviour after training."},
+  {name = "channel_id", type = "text", note = "For the variety rule."},
+  {name = "age_hours", type = "number", note = "Freshness feature."},
+  {name = "views_1h", type = "integer", note = "From the stream."},
+]
+
+[walk.store]
+pick = "An in-memory vector index for candidates; a key-value feature store fed by the event stream"
+why = "Retrieval needs nearest neighbours over 50 million vectors in under a millisecond; ranking needs a few dozen numbers per viewer and video, fresh to the second."
+code = """{ "viewer_id": "v-31", "recent_topics": {"cooking": 3, "football": 1},
+  "seen": ["vid-88", "vid-91"], "embedding_version": "2026-12-07" }"""
+
+[[walk.api]]
+method = "GET"
+path = "/v1/feed?cursor=..."
+auth = "Viewer session."
+returns = "200 OK"
+response = "{ \"items\": [ { \"video_id\": \"vid-120\", \"reason\": \"cooking\" } ], \"cursor\": \"c-2\" }"
+
+[[walk.api]]
+method = "POST"
+path = "/v1/events"
+auth = "Viewer session."
+returns = "202 Accepted"
+response = "{ \"accepted\": 12 }"
+note = "Batched impressions, watches, likes and skips."
+
+[[walk.hld]]
+title = "Two stages"
+text = [
+  "The **feed service** reads the viewer's features from the **feature store**, gets 500 candidates from the **candidate index**, and the **ranking model** scores them.",
+]
+sim = "feed"
+
+[[walk.hld]]
+title = "Fresh signals"
+text = [
+  "**Watch events** flow through the **stream processor** into the **feature store** in seconds; **training** refreshes embeddings nightly.",
+]
+sim = "fresh"
+
+[[walk.hld]]
+title = "New videos"
+text = [
+  "**New videos** are embedded from their content at upload, and exploration slots give them a measured chance.",
+]
+sim = "cold"
+
+[[walk.deep]]
+q = "How do you pick 30 from 50 million in 200 ms?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Score every video with the ranking model"
+text = "100,000 times the work of ranking 500."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Nearest-neighbour retrieval of 500 by embedding, then a ranking model, then a mixing step"
+text = "Under a millisecond for retrieval; the ranker's effort goes where it matters."
+sim = "feed"
+
+[[walk.deep]]
+q = "How does the feed react to what someone just did?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Retrain the model more often"
+text = "Training takes hours and costs the most."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "Stream events into features the ranker already reads"
+text = "Seconds from a like to a changed feed."
+sim = "fresh"
+
+[[walk.tradeoffs]]
+choice = "Retrieval"
+pick = "Embeddings and approximate nearest neighbours"
+over = "Rules like \"same channel\""
+why = "Finds related videos the rules never would, in under a millisecond."
+
+[[walk.tradeoffs]]
+choice = "Freshness"
+pick = "Stream-updated features, nightly training"
+over = "Constant retraining"
+why = "Fast where it is cheap, slow where it is expensive."
+
+[[walk.tradeoffs]]
+choice = "Page"
+pick = "Mixed for variety, with exploration slots"
+over = "Pure top scores"
+why = "Pure top scores repeat one channel and never try new videos."
+
+[walk.say]
+lines = [
+  "Retrieve hundreds cheaply, rank them expensively.",
+  "Freshness from streamed features, not retraining.",
+  "Mix for variety and explore new items.",
+  "The ranker is the fleet; the index fits on one machine.",
+]
+traps = [
+  "Ranking the whole catalogue.",
+  "Waiting for nightly training to react to a session.",
+  "Measuring clicks only, and filling the feed with clickbait.",
+]
+
+[[walk.say.follow]]
+q = "How do you test a new ranking model?"
+a = "Offline on held-out days first, then a share of viewers with watch time and return visits compared against the current model, per country and device."
+
+[[walk.say.follow]]
+q = "The catalogue grows to a billion videos. What changes?"
+a = "The index outgrows one machine: shard it, or keep only recent and popular videos in the fast index and older ones in a second index."
+
+[[walk.say.strong]]
+weak = "We use machine learning to recommend videos."
+strong = "Nearest-neighbour search pulls 500 candidates from 50 million in about 0.4 ms; a ranking model scores those with streamed features; a mixer caps each channel at 3 and keeps 2 exploration slots."
+
+[[walk.say.strong]]
+weak = "The model is updated regularly."
+strong = "Embeddings retrain nightly; viewer features update from the event stream within seconds, so a session changes the next page."
+
+[arch]
+solves = "**Viewers** load the feed from the **feed service**, which reads their features from the **feature store**, pulls 500 candidates from the **candidate index**, scores them with the **ranking model** and mixes 30 for variety; **watch events** update features through the **stream processor** within seconds; **training** refreshes embeddings nightly; **new videos** are embedded from their content at upload."
+takeaways = [
+  "Two stages: cheap retrieval, careful ranking.",
+  "Streamed features for freshness.",
+  "Variety and exploration are part of the design.",
+  "Most of the fleet is the ranker.",
+]
+
+[[arch.risk]]
+node = "ranker"
+kind = "bottleneck"
+what = "Every feed load ranks 500 candidates; evenings triple the load."
+then = "Scale ranking servers on feed loads a second; cut candidates to 300 under pressure; cache pages for a minute."
+
+[[arch.risk]]
+node = "fstore"
+kind = "failure"
+what = "The feature store is unreachable."
+then = "Rank with the last cached features, or fall back to popular videos in the viewer's language."
+
+[[arch.risk]]
+node = "train"
+kind = "failure"
+what = "A nightly training run produces bad embeddings."
+then = "Compare the new embeddings' retrieval on held-out days before swapping the index; keep yesterday's to roll back."

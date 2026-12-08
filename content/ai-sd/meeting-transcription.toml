@@ -1,0 +1,323 @@
+id = "meeting-transcription"
+title = "Meeting transcription and summaries"
+level = "Medium"
+focus = "Streaming speech to text, live captions, queued summaries, consent and retention"
+analogy = "A court stenographer and a clerk. The stenographer types as people speak, a moment behind, correcting as sentences finish. After the hearing, the clerk reads the full record and writes the one-page summary with the decisions and who must do what. Only the people in the room get a copy, and it is shredded on schedule."
+summary = "A video-meeting app offers live captions and, when the meeting ends, a summary with action items. 500,000 meetings a day, captions a second behind the speaker, summaries within a minute of the end, and recordings that only participants may see."
+edge = [["users", "gw"], ["gw", "asr"], ["asr", "tstore"], ["gw", "queue"], ["queue", "llm"], ["llm", "tstore"], ["users", "tstore"]]
+
+[[node]]
+id = "users"
+label = "Meeting app"
+kind = "client"
+tools = "Desktop, web and mobile meeting clients"
+x = 80
+y = 250
+note = "Sends audio in 1-second chunks when captions are on."
+
+[[node]]
+id = "gw"
+label = "Media gateway"
+kind = "gateway"
+tools = "WebSocket gateway for audio and captions"
+x = 300
+y = 250
+note = "Keeps each meeting's stream on one speech server."
+
+[[node]]
+id = "asr"
+label = "Speech model"
+kind = "gpu"
+tools = "Streaming speech-to-text model on L4s"
+x = 540
+y = 100
+note = "Assumed about 50 live streams per L4: measure on your own model."
+
+[[node]]
+id = "tstore"
+label = "Transcripts"
+kind = "store"
+tools = "Object storage, encrypted, per-meeting access rules"
+x = 820
+y = 250
+note = "Text and timestamps; deleted after the retention period."
+
+[[node]]
+id = "queue"
+label = "Meeting-ended queue"
+kind = "queue"
+tools = "SQS or Kafka"
+x = 300
+y = 440
+note = "One job per finished meeting."
+
+[[node]]
+id = "llm"
+label = "Summary model"
+kind = "gpu"
+tools = "8B model on H100s"
+x = 560
+y = 400
+note = "About 4 summaries a second per H100 for a 40-minute meeting."
+
+# ---------- simulations ----------
+
+[[sim]]
+id = "live"
+title = "Captions a second behind"
+intro = "Ravi says: \"Let's move the launch to the fourteenth.\" Captions are on. The speech model's speed is an assumption; the chunking is how streaming recognisers work."
+outro = "Audio went in 1-second chunks; a partial caption appeared after about a second and was corrected once the sentence ended. The meeting's stream stayed on one speech server, which keeps the context of the last few seconds."
+step = [
+  {from = "users", to = "gw", msg = "1 s of audio", talk = "\"Let's move the...\"", say = "About **1 second** of audio per chunk, over a kept-open WebSocket."},
+  {from = "gw", to = "asr", msg = "chunk 1", talk = "Transcribe.", say = "The same server handles every chunk of this meeting, so it remembers the last few seconds.", ask = {q = "Why send audio every second instead of the whole sentence?", options = ["It is cheaper", "Captions would lag by a whole sentence", "Servers cannot take long audio"], answer = 1, why = "A partial caption now, corrected later, beats a perfect one ten seconds late."}},
+  {from = "asr", to = "gw", msg = "partial: Let's move the lunch", talk = "Let's move the lunch", say = "A **partial** result: fast, sometimes wrong."},
+  {from = "gw", to = "asr", msg = "chunk 2", talk = "\"...launch to the fourteenth.\"", say = "More audio; the sentence ends."},
+  {from = "asr", to = "tstore", msg = "final + timestamps", talk = "Let's move the launch to the fourteenth. [12:41]", say = "The **final** text replaces the partial and is saved with speaker and time."},
+]
+
+[[sim]]
+id = "summary"
+title = "The summary after the meeting"
+intro = "The 40-minute meeting ends. Its transcript is about 7,000 tokens. Times come from this module's GPU model."
+outro = "A queued job read the transcript and wrote a 400-token summary with decisions and action items, about 14 s of generation at full load, well within the one-minute target. Queuing lets the summary fleet run at full batches instead of being sized for the moment everyone's 3 pm meeting ends."
+step = [
+  {from = "users", to = "gw", msg = "meeting ended", talk = "Bye all!", say = "The gateway publishes one job."},
+  {from = "gw", to = "queue", msg = "summarise m-7731", talk = "Meeting m-7731 is done.", say = "Thousands of meetings end on the hour; the queue spreads them over the next minute."},
+  {from = "queue", to = "llm", msg = "7,000-token transcript", talk = "Summarise: decisions, action items with owners.", say = "One H100 writes about **4** such summaries a second at full batch; each takes about **14 s**.", ms = 14400, took = "summary", ask = {q = "Why a queue instead of calling the model the moment a meeting ends?", options = ["Queues are faster", "Meetings end in bursts on the hour; a queue lets a smaller fleet catch up at full batches", "The model needs a queue"], answer = 1, why = "Size the fleet for the average over a minute, not the spike at :00."}},
+  {from = "llm", to = "tstore", msg = "summary + action items", talk = "Launch moves to the 14th. Ravi: update the plan by Friday.", say = "Each action item links to the moment in the transcript where it was said."},
+]
+
+[[sim]]
+id = "consent"
+title = "Who may read it"
+intro = "A transcript holds everything people said, including things never meant to be written down."
+outro = "Everyone saw that captions and transcription were on. Only participants (and their admins, by policy) can read the result, every read is logged, and transcripts are deleted after the retention period."
+step = [
+  {from = "users", to = "gw", msg = "turn on transcription", talk = "Start transcribing.", say = "Every participant sees a banner, and joining later shows it again.", ask = {q = "Who should be able to read a meeting's transcript?", options = ["Anyone in the company", "The meeting's participants, and admins only under the company's policy", "Only the organiser"], answer = 1, why = "Access follows who was there, not who could find the link."}},
+  {from = "users", to = "tstore", msg = "open transcript", talk = "Show me Tuesday's meeting.", say = "Checked against the meeting's participant list; the read is logged."},
+  {from = "llm", to = "tstore", msg = "retention: 90 days", talk = "Expire after 90 days.", say = "The company sets the period; deletion removes text, summary and any copies used for search."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Traffic is 1-second audio chunks a second, one per captioned meeting, plus a summary job for each meeting that ends (about 1 for every 1,000 chunks). The speech model's 50 streams per L4 is an assumption; summary capacity comes from this module's GPU model."
+rps = 5000
+flow = [
+  {name = "Audio chunks", share = 0.999, path = ["users", "gw", "asr", "tstore"]},
+  {name = "Summaries", share = 0.001, path = ["users", "gw", "queue", "llm", "tstore"]},
+]
+node = [
+  {id = "gw", n = 2},
+  {id = "asr", n = 120, max = 700, cap = 50, ms = 300, cost = 588},
+  {id = "queue", n = 1},
+  {id = "llm", n = 2, max = 20, serve = {gpu = "h100", model = "8b", prompt = 7000, output = 400}},
+  {id = "tstore", n = 2},
+]
+goal = [
+  {text = "Push traffic until the **speech model** goes past 100%.", overload = "asr", hold = 2},
+  {text = "Caption **20,000** meetings at once with under **1%** errors.", rps = 20000, err = 1, win = "About 500 L4s for speech and 7 H100s for summaries: live audio is the fleet."},
+  {text = "At **15,000** a second, **kill a server** and keep errors under **1%**.", rps = 15000, killed = true, err = 1},
+]
+
+# ---------- the ten steps draw on these ----------
+[walk.req]
+intro = "Two very different workloads share one feature: live speech recognition, which is continuous and latency-bound, and summaries, which are bursty and can wait a minute."
+questions = [
+  {q = "How many meetings?", a = "About 500,000 a day, 40 minutes on average."},
+  {q = "How many at once?", a = "About 50,000 at the busiest hour; 40% have captions on: about 20,000 streams."},
+  {q = "How fast?", a = "Captions about a second behind; summaries within a minute of the end."},
+  {q = "What is kept?", a = "Transcripts and summaries for the company's retention period, 90 days by default; no audio after transcription."},
+  {q = "Who sees it?", a = "Participants, and admins under the company's policy."},
+]
+functional = [
+  "Live captions while people speak.",
+  "A summary with decisions and action items after the meeting.",
+  "Search and read past transcripts, for participants only.",
+]
+nfr = [
+  {need = "Latency", target = "Captions about 1 s behind", drives = "1-second chunks, streaming model, sticky streams."},
+  {need = "Burst handling", target = "Summaries within a minute even on the hour", drives = "A queue in front of the summary fleet."},
+  {need = "Privacy", target = "Participants only; deleted on schedule", drives = "Per-meeting access rules, read logs, retention jobs."},
+  {need = "Cost", target = "GPU time only while captions are on", drives = "Captions off by default; scale speech servers with live streams."},
+]
+out = [
+  "Recording video.",
+  "Translation.",
+]
+capacity = [
+  {q = "Live streams?", calc = "50,000 meetings at the peak × 40% with captions.", result = "About 20,000 streams."},
+  {q = "Speech servers?", calc = "20,000 ÷ (50 streams per L4 × 0.8), with 50 an assumption to measure.", result = "About 500 L4s, about $400 an hour at the peak."},
+  {q = "Summaries?", calc = "500,000 a day over about 10 working hours, × 1.5 on the hour = about 21 a second; one H100 writes about 4.2 (7,000 tokens in, 400 out).", result = "About 7 H100s."},
+  {q = "Cost per summary?", calc = "$6.88 an hour ÷ (4.16 × 3,600).", result = "About $0.0005."},
+]
+numbers = [
+  "About 20,000 live caption streams at the peak.",
+  "About 500 L4s for speech (assumed 50 streams each).",
+  "About 7 H100s for summaries; about 14 s and $0.0005 each.",
+  "Transcripts kept 90 days by default.",
+]
+
+[[walk.entities]]
+name = "Transcript segment"
+why = "A finished sentence with who said it and when."
+field = [
+  {name = "meeting_id", type = "text", note = ""},
+  {name = "speaker", type = "text", note = "Participant id."},
+  {name = "start_ms", type = "integer", note = "For links from action items."},
+  {name = "text", type = "text", note = "Final text only."},
+]
+
+[[walk.entities]]
+name = "Summary"
+why = "What most people read."
+field = [
+  {name = "meeting_id", type = "text", note = ""},
+  {name = "decisions", type = "list", note = ""},
+  {name = "actions", type = "list", note = "Owner, task, due date, link to the moment."},
+  {name = "model_version", type = "text", note = ""},
+  {name = "expires_at", type = "timestamp", note = "From the retention policy."},
+]
+
+[walk.store]
+pick = "Encrypted object storage per meeting, with an access list from the participant roster"
+why = "Transcripts are written once and read rarely, by a small known group; deletion by meeting is simple when each meeting is its own object."
+code = """{ "meeting_id": "m-7731", "speaker": "u-ravi", "start_ms": 761000,
+  "text": "Let's move the launch to the fourteenth." }"""
+
+[[walk.api]]
+method = "WS"
+path = "/v1/meetings/{id}/captions"
+auth = "Participant session."
+returns = "101 Switching Protocols, then caption messages"
+response = "{ \"type\": \"partial\", \"text\": \"Let's move the lunch\" }\\n{ \"type\": \"final\", \"text\": \"Let's move the launch to the fourteenth.\", \"start_ms\": 761000 }"
+
+[[walk.api]]
+method = "GET"
+path = "/v1/meetings/{id}/summary"
+auth = "Participant session."
+returns = "200 OK, or 202 while it is being written"
+response = "{ \"decisions\": [\"Launch moves to the 14th\"], \"actions\": [ { \"owner\": \"Ravi\", \"task\": \"Update the plan\", \"due\": \"Friday\", \"at_ms\": 761000 } ] }"
+errors = [{code = "403", when = "Not a participant."}]
+
+[[walk.hld]]
+title = "Live captions"
+text = [
+  "The **meeting app** streams audio through the **media gateway** to a **speech model** server that keeps the meeting's context; final text goes to **transcripts**.",
+]
+sim = "live"
+
+[[walk.hld]]
+title = "Summaries"
+text = [
+  "A finished meeting puts a job on the **meeting-ended queue**; the **summary model** reads the transcript and writes decisions and actions.",
+]
+sim = "summary"
+
+[[walk.hld]]
+title = "Access and deletion"
+text = [
+  "Everyone sees transcription is on; only participants read the result; transcripts expire on schedule.",
+]
+sim = "consent"
+
+[[walk.deep]]
+q = "How do you keep captions about a second behind?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Send each sentence when it ends"
+text = "Captions lag by a whole sentence."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "1-second chunks to a sticky streaming server, partial results corrected when the sentence ends"
+text = "Fast first, right shortly after."
+sim = "live"
+
+[[walk.deep]]
+q = "Everyone's 3 pm meeting ends at 4 pm. What happens to summaries?"
+
+[[walk.deep.option]]
+grade = "Weak"
+name = "Size the summary fleet for that spike"
+text = "Idle GPUs for 59 minutes of every hour."
+
+[[walk.deep.option]]
+grade = "Strong"
+name = "A queue in front of the summary model, a fleet sized for the minute's average"
+text = "Summaries within a minute, about 7 H100s."
+sim = "summary"
+
+[[walk.tradeoffs]]
+choice = "Captions"
+pick = "Partial then final"
+over = "Final only"
+why = "A second behind instead of a sentence behind."
+
+[[walk.tradeoffs]]
+choice = "Summaries"
+pick = "Queued"
+over = "Immediate"
+why = "Bursts on the hour; a minute of delay is fine."
+
+[[walk.tradeoffs]]
+choice = "Audio"
+pick = "Deleted after transcription"
+over = "Kept"
+why = "Less to protect; the text is what people use."
+
+[walk.say]
+lines = [
+  "Live speech is continuous and latency-bound; summaries are bursty and can queue.",
+  "Sticky streams keep the speech model's context.",
+  "Most of the GPU fleet is live captions.",
+  "Consent banner, participant-only access, retention.",
+]
+traps = [
+  "Summarising synchronously at meeting end.",
+  "Load-balancing each audio chunk to a different server.",
+  "Transcripts readable by anyone with the link.",
+]
+
+[[walk.say.follow]]
+q = "A speech server dies mid-meeting. What then?"
+a = "The gateway moves the stream to another server; a second or two of captions may repeat or be missed, and the final transcript is unaffected for later sentences."
+
+[[walk.say.follow]]
+q = "How do you know summaries are good?"
+a = "A test set of meetings with human-written summaries, graded per release, plus thumbs up or down and edits to action items in production."
+
+[[walk.say.strong]]
+weak = "We use an AI model to transcribe meetings."
+strong = "Audio goes in 1-second chunks to a sticky streaming speech server, partial captions are corrected as sentences end, and about 20,000 live streams need about 500 L4s at an assumed 50 streams each."
+
+[[walk.say.strong]]
+weak = "Summaries are generated after the meeting."
+strong = "A queued job sends the 7,000-token transcript to an 8B model, about 14 s per summary and about 4 a second per H100, so about 7 H100s absorb the bursts on the hour."
+
+[arch]
+solves = "The **meeting app** streams audio through the **media gateway** to a sticky **speech model** server, which returns partial and final captions and writes final text to **transcripts**; when the meeting ends, a job on the **meeting-ended queue** has the **summary model** write decisions and action items, stored beside the transcript with participant-only access and a retention date."
+takeaways = [
+  "Split continuous, latency-bound work from bursty, queueable work.",
+  "Sticky streams for speech.",
+  "A queue flattens the end-of-hour burst.",
+  "Consent, access and retention are part of the design.",
+]
+
+[[arch.risk]]
+node = "asr"
+kind = "bottleneck"
+what = "Live streams peak with working hours; each needs a server slot for the whole meeting."
+then = "Scale speech servers on live streams; captions off by default; a smaller model under pressure."
+
+[[arch.risk]]
+node = "llm"
+kind = "bottleneck"
+what = "Thousands of meetings end on the hour."
+then = "The queue absorbs the burst; the fleet runs full batches; summaries arrive within a minute."
+
+[[arch.risk]]
+node = "gw"
+kind = "failure"
+what = "A gateway instance dies and its WebSockets drop."
+then = "Clients reconnect to another instance, which reattaches the meeting's stream to its speech server."
