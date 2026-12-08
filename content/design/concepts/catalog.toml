@@ -294,13 +294,6 @@ needs = ["replication"]
 deeper = ["nosql/cap", "nosql/pacelc", "nosql/consistency", "nosql/quorum"]
 
 [[concept]]
-id = "distributed-locks"
-title = "Distributed locks and leader election"
-stage = "distributed"
-focus = "One writer at a time: leases, fencing tokens, leaders"
-needs = ["cap", "transactions"]
-
-[[concept]]
 id = "consistency-models"
 title = "Consistency models"
 stage = "distributed"
@@ -316,11 +309,33 @@ focus = "Majorities, terms, elections and why split brain cannot commit"
 needs = ["cap", "replication"]
 
 [[concept]]
+id = "distributed-locks"
+title = "Distributed locks and leader election"
+stage = "distributed"
+focus = "One writer at a time: leases, fencing tokens, leaders"
+needs = ["cap", "transactions"]
+
+[[concept]]
 id = "service-discovery"
 title = "Service discovery"
 stage = "distributed"
 focus = "Registries, heartbeats, DNS and finding healthy instances"
 needs = ["load-balancing", "dns", "raft"]
+
+[[concept]]
+id = "distributed-transactions"
+title = "Distributed transactions and two-phase commit"
+stage = "distributed"
+focus = "All or nothing across databases, and why 2PC blocks"
+needs = ["transactions", "raft"]
+deeper = ["sql/transactions", "sql/acid"]
+
+[[concept]]
+id = "saga"
+title = "Sagas and compensation"
+stage = "distributed"
+focus = "Local transactions, undo steps, orchestration and choreography"
+needs = ["distributed-transactions"]
 
 # ---------- Asynchronous and real-time ----------
 [[concept]]
@@ -336,6 +351,21 @@ title = "Pub/sub and event streams"
 stage = "async"
 focus = "One event, many listeners, replayable logs"
 needs = ["queues"]
+
+[[concept]]
+id = "outbox-cdc"
+title = "Transactional outbox and change data capture"
+stage = "async"
+focus = "Publishing events exactly when data changes: polling relays and CDC"
+needs = ["pubsub", "transactions"]
+deeper = ["sql/write-ahead-logging", "sql/replication"]
+
+[[concept]]
+id = "delivery-guarantees"
+title = "Delivery guarantees, duplicates and ordering"
+stage = "async"
+focus = "At most once, at least once, effectively once, and out-of-order events"
+needs = ["outbox-cdc", "pubsub"]
 
 [[concept]]
 id = "stream-processing"

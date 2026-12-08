@@ -82,6 +82,10 @@ const path = require('path');
       'consistency-models': () => { set('lag', 100); set('gap', 10); set('read', 'session'); set('lag', 1000); set('read', 'sync'); set('where', 'regions'); },
       'raft': () => { set('down', 2); set('down', 0); set('n', 4); set('n', 5); set('part', 'split'); set('part', 'none'); set('where', 'regions'); },
       'service-discovery': () => { set('how', 'static'); set('retry', true); set('retry', false); set('how', 'mesh'); },
+      'distributed-transactions': () => { set('crash', 'coord'); set('recover', 300); set('crash', 'none'); set('parts', 5); set('crash', 'participant'); },
+      'saga': () => { set('fail', 'pay'); set('comp', false); set('comp', true); set('fail', 'courier'); set('seq', 'pivot'); set('style', 'choreo'); },
+      'outbox-cdc': () => { set('how', 'cdc'); set('down', 21600); set('how', 'poll'); set('relays', 3); },
+      'delivery-guarantees': () => { set('ack', 'before'); set('ack', 'after'); set('dedupe', true); set('part', 'random'); set('version', true); },
       'connection-pooling': () => { set('rate', 8000); set('mode', 'pool'); set('rate', 2000); set('apps', 20); set('mode', 'bouncer'); set('rate', 4000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
