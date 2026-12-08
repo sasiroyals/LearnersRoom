@@ -26,3 +26,9 @@ id = "inference"
 title = "Inference"
 blurb = "How a trained model writes: scores, sampling, search, the KV cache, and what makes serving fast or slow"
 lessons = ["logits", "softmax", "temperature", "top-k", "top-p", "greedy-decoding", "beam-search", "kv-cache", "context-processing", "prefill-decode", "streaming", "batching", "inference-latency", "token-throughput"]
+
+[[track]]
+id = "rag"
+title = "Retrieval-augmented generation"
+blurb = "Find the right passages, then answer only from them: chunking, embeddings, vector and keyword search, reranking and evaluation"
+lessons = ["rag-why", "knowledge-base", "chunking", "text-embeddings", "vector-search", "vector-index", "keyword-search", "hybrid-search", "metadata-filtering", "reranking", "query-rewriting", "context-assembly", "grounded-answers", "retrieval-evaluation", "index-updates"]

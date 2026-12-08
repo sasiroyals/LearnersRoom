@@ -1,0 +1,676 @@
+# The vector databases track. Every simulation computes its numbers with src/js/40-nosql-4-vector.js: real distances,
+# exact search, a real HNSW graph, a real IVF index on seeded k-means, BM25, reciprocal rank fusion, scalar and binary
+# quantization and chunked retrieval; see src/js/41-nosql-6-vector.js. Vectors are hand-built (named dimensions) or
+# seeded point clouds, never real embeddings, and each scene says which. "see" lines match the simulation's output.
+
+[[lesson]]
+id = "vec-distance"
+title = "Three ways to measure \"close\""
+level = "Beginner"
+sim = "vec-distance"
+tags = ["vector", "cosine", "euclidean", "dot product", "similarity"]
+what = "A vector search ranks stored vectors by how close they are to the query's vector. Euclidean distance, cosine similarity and dot product are three ways to define close, and they can disagree."
+analogy = "Asking which town is nearest: as the crow flies (Euclidean), in the same compass direction (cosine), or the one in that direction that is biggest (dot product)."
+problem = "Two teams build search on the same vectors and get different results. One used cosine, the other dot product, and nobody noticed."
+why = """Embedding models are trained with one measure in mind. Use another and similar items stop ranking first.
+
+Length is the difference: cosine ignores it, dot product rewards it, Euclidean punishes a mismatch."""
+idea = """Euclidean: straight-line distance, smaller is closer.
+
+Cosine: the angle between the vectors, 1 means same direction. Dot product: length times length times cosine, bigger is closer."""
+watch = [
+  "Texts drawn as arrows, longer for longer texts.",
+  "The ranking under the chosen measure.",
+  "The three winners side by side.",
+]
+explore = "Ask about cooking and switch between the three measures: the short tip wins one way, the long blog another."
+use = "Use the measure your embedding model's documentation names. With vectors of length 1 all three rank the same."
+avoid = "Don't mix vectors from two different models in one index; their numbers mean different things."
+costs = [
+  "Cosine needs each vector's length; storing vectors already normalised saves that work.",
+  "Changing the measure later means re-checking every tuned threshold.",
+]
+mistakes = [
+  "Using dot product on vectors that weren't normalised, so long documents win every search.",
+  "Comparing similarity scores across models as if they were on the same scale.",
+]
+
+[[lesson.tries]]
+say = "Ask about cooking, ranked by dot product."
+set = { q = "cooking", metric = "dot" }
+see = "The recipe blog wins: it points the right way and is long. Euclidean would pick the quick pasta tip."
+
+[[lesson.tries]]
+say = "Ask about sport and food, ranked by cosine."
+set = { q = "both", metric = "cosine" }
+see = "The food-at-the-stadium piece wins: it points in the query's direction."
+
+[[lesson.real]]
+title = "Python with NumPy"
+lang = "Python"
+code = '''import numpy as np
+a, b = np.array([1, .1]), np.array([3.6, .5])
+euclid = np.linalg.norm(a - b)
+cosine = a @ b / (np.linalg.norm(a) * np.linalg.norm(b))
+dot = a @ b'''
+
+[[lesson.real]]
+title = "pgvector"
+lang = "SQL"
+code = '''SELECT id FROM docs ORDER BY embedding <-> '[1,0.1]' LIMIT 5;  -- Euclidean
+SELECT id FROM docs ORDER BY embedding <=> '[1,0.1]' LIMIT 5;  -- cosine distance
+SELECT id FROM docs ORDER BY embedding <#> '[1,0.1]' LIMIT 5;  -- negative dot product'''
+
+[[lesson.quiz]]
+q = "Which measure ignores how long a vector is?"
+opts = ["Dot product", "Cosine", "Euclidean"]
+a = 1
+why = "Cosine depends only on the angle between the two vectors."
+
+[[lesson.quiz]]
+q = "All vectors have length 1. What happens to the three rankings?"
+opts = ["They are the same", "Dot product is reversed", "Cosine becomes random"]
+a = 0
+why = "For unit vectors, dot product equals cosine and Euclidean distance is a function of it."
+
+[[lesson]]
+id = "vec-knn"
+title = "Exact search compares with every vector"
+level = "Beginner"
+sim = "vec-knn"
+tags = ["vector", "knn", "exact search", "brute force"]
+what = "Exact (flat) search measures the query's distance to every stored vector and keeps the k smallest. It is always right and always does all the work."
+analogy = "Finding the closest café by measuring the walk to every café in the city."
+problem = "A search over a few thousand items works fine. At a few million, each query takes seconds."
+why = """Exact search has no shortcut: the last vector checked could be the nearest.
+
+So its cost grows with every vector stored, times the number of dimensions."""
+idea = """For each stored vector: compute the distance, keep the k best so far.
+
+Cost per query = vectors × dimensions multiply-adds."""
+watch = [
+  "The scan sweeping through the collection.",
+  "The best-so-far ring changing as better vectors turn up.",
+  "The final count: every vector compared.",
+]
+explore = "Change the collection from 300 to 3,000 and watch 'Distances computed' grow with it."
+use = "Small collections, a filtered subset, and measuring the recall of an approximate index."
+avoid = "Avoid exact search on millions of vectors behind an interactive page."
+costs = [
+  "Work grows in a straight line with the collection.",
+  "Every query reads every vector, so memory bandwidth runs out first.",
+]
+mistakes = [
+  "Building a complex index for a few thousand vectors, where a scan is fast and exact.",
+  "Measuring an approximate index without an exact search to compare against.",
+]
+
+[[lesson.tries]]
+say = "Store 3,000 vectors."
+set = { n = "3000", k = 5 }
+see = "The scan runs through all 3,000; the last step shows 3,000 distances computed."
+
+[[lesson.real]]
+title = "Python with NumPy"
+lang = "Python"
+code = '''import numpy as np
+d = np.linalg.norm(X - q, axis=1)      # one distance per stored vector
+top = np.argsort(d)[:5]'''
+
+[[lesson.real]]
+title = "FAISS"
+lang = "Python"
+code = '''import faiss
+index = faiss.IndexFlatL2(768)   # exact search
+index.add(X)
+D, I = index.search(q, 5)'''
+
+[[lesson.quiz]]
+q = "What is the recall of exact search?"
+opts = ["100%", "About 95%", "It depends on k"]
+a = 0
+why = "It checks every vector, so it always returns the true nearest."
+
+[[lesson.quiz]]
+q = "The collection grows ten times. Exact search work per query..."
+opts = ["stays the same", "grows ten times", "doubles"]
+a = 1
+why = "One distance per stored vector."
+
+[[lesson]]
+id = "vec-hnsw-build"
+title = "HNSW: a graph with express lanes"
+level = "Intermediate"
+sim = "vec-hnsw-build"
+tags = ["vector", "hnsw", "index", "graph"]
+what = "HNSW (Hierarchical Navigable Small World) links each vector to its nearest neighbours, in several layers: a few points on the top layers with long links, every point on the bottom layer with short ones."
+analogy = "Motorways, main roads and streets: you drive the motorway to the right region, then main roads, then streets to the door."
+problem = "Exact search is too slow, and you need an index that finds near neighbours by checking only a small part of the collection."
+why = """In a graph where every point links to its neighbours, you can walk towards the query, always stepping closer.
+
+The upper layers let that walk cross the whole space in a few long hops."""
+idea = """Each new point gets a random top layer (higher layers are rarer). On each of its layers it searches for its nearest points and links to up to M of them.
+
+M sets the links per point; ef_construction sets how hard the insert searches."""
+watch = [
+  "Each new point linking to its nearest points.",
+  "Bigger dots reaching higher layers.",
+  "The finished layers side by side, from sparse to full.",
+]
+explore = "Build with M = 2, then M = 8, and compare the average links per point."
+use = "The most common vector index: pgvector, Qdrant, Weaviate, Milvus, OpenSearch, Redis and others offer it."
+avoid = "Avoid HNSW when memory is tight and the collection is huge; the links cost memory on top of the vectors."
+costs = [
+  "Links use memory: about 2M ids per point on the bottom layer.",
+  "Inserts are slower than appending to a list, since each one searches the graph.",
+]
+mistakes = [
+  "Setting M very low to save memory, then losing recall when the graph splits into islands.",
+  "Deleting many points without rebuilding, leaving holes in the graph.",
+]
+
+[[lesson.tries]]
+say = "Use M = 2."
+set = { M = "2" }
+see = "Very few links per point: the last step reports 3.0 links on average."
+
+[[lesson.real]]
+title = "pgvector"
+lang = "SQL"
+code = '''CREATE INDEX ON items USING hnsw (embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64);'''
+
+[[lesson.real]]
+title = "FAISS"
+lang = "Python"
+code = '''import faiss
+index = faiss.IndexHNSWFlat(768, 16)   # M = 16
+index.hnsw.efConstruction = 64
+index.add(X)'''
+
+[[lesson.quiz]]
+q = "Why does HNSW have several layers?"
+opts = ["To store copies", "So a search can cross the space in a few long hops before refining", "To sort the vectors"]
+a = 1
+why = "Sparse upper layers act as express lanes towards the right region."
+
+[[lesson.quiz]]
+q = "What does a larger M give you?"
+opts = ["Fewer links and less memory", "More links: better recall, more memory", "Faster inserts"]
+a = 1
+why = "M is the number of links per point on each layer."
+
+[[lesson]]
+id = "vec-hnsw-search"
+title = "HNSW search: zoom in layer by layer"
+level = "Intermediate"
+sim = "vec-hnsw-search"
+tags = ["vector", "hnsw", "ef_search", "recall"]
+what = "An HNSW search starts at the top layer's entry point, walks greedily towards the query, drops a layer, and on the bottom layer keeps the ef best candidates it has seen."
+analogy = "Zooming into a map: country, city, street, then you look around the block."
+problem = "You need the 10 nearest out of 500 vectors without measuring all 500, and you want to know how many you got right."
+why = """Greedy steps on the sparse layers get close fast. On the dense bottom layer a list of ef candidates lets the search look around instead of stopping at the first local best.
+
+A bigger ef looks wider: better recall, more work."""
+idea = """Top layers: keep 1 candidate and hop while a neighbour is closer.
+
+Bottom layer: keep ef candidates, expand the closest, stop when nothing closer can be found."""
+watch = [
+  "The dashed path on each upper layer.",
+  "The cloud of points expanded on layer 0.",
+  "True neighbours the search missed, ringed in red.",
+]
+explore = "Put the query between clusters and try ef_search 10, 40 and 120. Compare recall and distances computed."
+use = "Tune ef_search per query: low for fast suggestions, high where missing a result matters."
+avoid = "Don't set ef_search below k; the search can't return more than it keeps."
+costs = [
+  "Higher ef means more distances per query.",
+  "Recall can't be known without an exact search to compare against.",
+]
+mistakes = [
+  "Tuning ef on easy queries inside clusters, then missing results for unusual queries.",
+  "Assuming HNSW results are exact because they look right.",
+]
+
+[[lesson.tries]]
+say = "Search between clusters with a small ef."
+set = { ef = "10", q = "b" }
+see = "71 distances computed and only 6 of the true 10 found (recall 60%); the 4 it missed are ringed. With ef 120 it finds all 10."
+
+[[lesson.real]]
+title = "pgvector"
+lang = "SQL"
+code = '''SET hnsw.ef_search = 100;
+SELECT id FROM items ORDER BY embedding <=> $1 LIMIT 10;'''
+
+[[lesson.real]]
+title = "Qdrant (Python)"
+lang = "Python"
+code = '''from qdrant_client import models
+client.query_points("items", query=vec, limit=10,
+    search_params=models.SearchParams(hnsw_ef=128))'''
+
+[[lesson.quiz]]
+q = "What does raising ef_search do?"
+opts = ["Builds more links", "Keeps more candidates on layer 0: better recall, more work", "Uses fewer layers"]
+a = 1
+why = "ef is the size of the candidate list during the bottom-layer search."
+
+[[lesson.quiz]]
+q = "How do you know an HNSW search's recall?"
+opts = ["It is always 100%", "Compare its results with an exact search", "Read the index size"]
+a = 1
+why = "Recall is the share of the true nearest that the index found."
+
+[[lesson]]
+id = "vec-ivf"
+title = "IVF: search only the nearest clusters"
+level = "Intermediate"
+sim = "vec-ivf"
+tags = ["vector", "ivf", "k-means", "nprobe", "index"]
+what = "An IVF index groups vectors into clusters with k-means. A query is compared with the cluster centres, then only the vectors in the nearest few clusters (nprobe) are scanned."
+analogy = "A library by sections: check which sections fit your topic, then browse only those shelves."
+problem = "You want an index that is cheap to build and small in memory, and still skips most of the collection."
+why = """Comparing with a few dozen centres is cheap, and most vectors live in clusters far from the query.
+
+But a true neighbour can sit just over a border, in a cluster that isn't searched."""
+idea = """Build: k-means into nlist clusters; each vector goes in its nearest centre's list.
+
+Search: rank the centres, scan the nprobe nearest lists. More probes, better recall, more work."""
+watch = [
+  "k-means rounds: points changing colour, centres moving.",
+  "The query choosing its nearest centres.",
+  "Neighbours missed across a cluster border, ringed in red.",
+]
+explore = "Keep nlist at 8 and raise nprobe from 1 to 4; then try 16 clusters with 1 probe."
+use = "Very large collections, especially with compressed vectors (IVF-PQ), where memory matters more than the last bit of recall."
+avoid = "Avoid building IVF on a tiny or unrepresentative sample; the clusters won't fit later data."
+costs = [
+  "Needs a training step (k-means) before inserting.",
+  "Recall drops at cluster borders unless nprobe is raised.",
+]
+mistakes = [
+  "Building the index on an empty or tiny table, so the clusters are meaningless.",
+  "Leaving nprobe at 1 and blaming the embeddings for poor results.",
+]
+
+[[lesson.tries]]
+say = "Probe 4 of the 8 clusters."
+set = { nlist = "8", nprobe = 4 }
+see = "174 of 400 vectors scanned and recall reaches 90%."
+
+[[lesson.tries]]
+say = "Probe only 1 of 8 clusters."
+set = { nlist = "8", nprobe = 1 }
+see = "Only 56 vectors scanned, but recall falls to 30%: most true neighbours sit in lists that weren't searched."
+
+[[lesson.real]]
+title = "pgvector"
+lang = "SQL"
+code = '''CREATE INDEX ON items USING ivfflat (embedding vector_l2_ops) WITH (lists = 100);
+SET ivfflat.probes = 10;'''
+
+[[lesson.real]]
+title = "FAISS"
+lang = "Python"
+code = '''quant = faiss.IndexFlatL2(768)
+index = faiss.IndexIVFFlat(quant, 768, 100)   # nlist = 100
+index.train(X); index.add(X)
+index.nprobe = 10'''
+
+[[lesson.quiz]]
+q = "Why can IVF miss a true nearest neighbour?"
+opts = ["It sits in a cluster that wasn't probed", "k-means deletes it", "IVF uses cosine only"]
+a = 0
+why = "Only the nprobe nearest lists are scanned; a neighbour just over a border is skipped."
+
+[[lesson.quiz]]
+q = "What does raising nprobe cost?"
+opts = ["Nothing", "More vectors scanned per query", "A rebuild"]
+a = 1
+why = "Each extra probe scans one more list."
+
+[[lesson]]
+id = "vec-tradeoff"
+title = "Recall versus work"
+level = "Advanced"
+sim = "vec-tradeoff"
+tags = ["vector", "recall", "benchmark", "hnsw", "ivf"]
+what = "Every approximate index has a knob that trades recall (how many true neighbours it finds) for work. Plotting the two shows which settings are worth it."
+analogy = "Studying for an exam: the first hours raise your score a lot, later hours add less."
+problem = "A team must choose index settings and has no idea whether 90% or 99% recall is cheap or expensive on their data."
+why = """Recall and speed pull against each other, and the curve depends on the data.
+
+Measuring it on sample queries turns a guess into a choice."""
+idea = """For each setting, run test queries, compare with exact search, and plot average recall against work.
+
+Choose the cheapest setting that meets the recall you need."""
+watch = [
+  "The curve growing one setting at a time.",
+  "Recall levelling off as work keeps growing.",
+  "HNSW and IVF on the same chart.",
+]
+explore = "Show HNSW only, then IVF only, and find the setting where each first passes 95%."
+use = "Before launch and whenever the data changes a lot: pick ef_search, nprobe or quantization by measurement."
+avoid = "Don't tune on the same handful of queries you use to judge the result."
+costs = [
+  "Measuring needs exact results for the test queries, which is slow on big collections.",
+  "The best setting can change as the data grows.",
+]
+mistakes = [
+  "Reporting speed without recall, which makes any index look fast.",
+  "Testing on random vectors instead of real queries.",
+]
+
+[[lesson.tries]]
+say = "Show IVF only."
+set = { index = "ivf" }
+see = "Four points: nprobe 1 reaches 85% recall, nprobe 2 reaches 99%, and nprobe 4 and 8 reach 100% for twice and four times the work."
+
+[[lesson.real]]
+title = "Measuring recall"
+lang = "Python"
+code = '''def recall_at_k(exact_ids, approx_ids):
+    return len(set(exact_ids) & set(approx_ids)) / len(exact_ids)
+
+scores = [recall_at_k(flat.search(q, 10)[1][0], hnsw.search(q, 10)[1][0]) for q in sample]'''
+
+[[lesson.real]]
+title = "pgvector"
+lang = "SQL"
+code = '''-- exact results for comparison: run the query without the index
+BEGIN; SET LOCAL enable_indexscan = off;
+SELECT id FROM items ORDER BY embedding <-> $1 LIMIT 10;
+COMMIT;'''
+
+[[lesson.quiz]]
+q = "What does recall@10 = 90% mean?"
+opts = ["9 of the true 10 nearest were found", "The search was 90% faster", "10% of results were duplicates"]
+a = 0
+why = "Recall is the share of the exact top 10 that the index returned."
+
+[[lesson.quiz]]
+q = "Why measure on your own queries?"
+opts = ["The curve depends on the data", "Vendors forbid it otherwise", "Recall is fixed by the index type"]
+a = 0
+why = "The same settings give different recall on different data."
+
+[[lesson]]
+id = "vec-filter"
+title = "Filters: before or after the search?"
+level = "Intermediate"
+sim = "vec-filter"
+tags = ["vector", "filter", "metadata", "pre-filter", "post-filter"]
+what = "Real searches combine meaning with conditions, like 'similar items, but only books'. Applying the filter after the vector search can silently return too few results."
+analogy = "Asking a shop for its 5 closest matches, then throwing away the ones in the wrong size: you may walk out with one."
+problem = "A product search for 'similar, in stock, under 20 euros' sometimes returns one result although hundreds of products match."
+why = """An approximate search returns its top k without knowing about the filter.
+
+If few of those match, filtering afterwards leaves fewer than k."""
+idea = """Post-filter: search, then filter; fetch extra candidates to make up for it.
+
+Pre-filter: filter, then search the matching subset. Many engines filter inside the index search."""
+watch = [
+  "The 5 nearest of any category, ringed red when they don't match.",
+  "How many survive the filter.",
+  "Pre-filtering always returning 5.",
+]
+explore = "Try post-filter for books, then fetch 40, then pre-filter. Compare 'Results' each time."
+use = "Any search with metadata: category, language, tenant, permissions, price, date."
+avoid = "Never apply permission filters only after the search; a too-small result list is the mild outcome, a leaked one the bad one."
+costs = [
+  "Fetching extra candidates means more work per query.",
+  "Pre-filtering a large subset loses the index speed-up.",
+]
+mistakes = [
+  "Assuming k results always come back.",
+  "Filtering by tenant after a shared search instead of keeping tenants in separate indexes or partitions.",
+]
+
+[[lesson.tries]]
+say = "Fetch 40 candidates, then filter."
+set = { mode = "over", cat = "books" }
+see = "Better but still short: 4 of 5 results, so only filtering before the search guarantees 5."
+
+[[lesson.tries]]
+say = "Post-filter for food."
+set = { mode = "post", cat = "food" }
+see = "Only 2 of 5 results, although 49 matching products exist."
+
+[[lesson.real]]
+title = "pgvector"
+lang = "SQL"
+code = '''SET hnsw.iterative_scan = relaxed_order;   -- keep scanning until enough rows pass
+SELECT id FROM items WHERE category = 'books'
+ORDER BY embedding <=> $1 LIMIT 5;'''
+
+[[lesson.real]]
+title = "Qdrant (Python)"
+lang = "Python"
+code = '''from qdrant_client import models
+client.query_points("items", query=vec, limit=5,
+    query_filter=models.Filter(must=[
+        models.FieldCondition(key="category", match=models.MatchValue(value="books"))]))'''
+
+[[lesson.quiz]]
+q = "Search returns the top 5, then a filter keeps books. What can go wrong?"
+opts = ["Fewer than 5 results", "Wrong distances", "Duplicate results"]
+a = 0
+why = "If most of the top 5 aren't books, they are dropped and nothing replaces them."
+
+[[lesson.quiz]]
+q = "When does a pre-filter scan of the subset make sense?"
+opts = ["When the filter matches few items", "When it matches almost everything", "Never"]
+a = 0
+why = "A small subset is cheap to scan exactly."
+
+[[lesson]]
+id = "vec-hybrid"
+title = "Hybrid search: keywords and meaning"
+level = "Advanced"
+sim = "vec-hybrid"
+tags = ["vector", "hybrid search", "bm25", "rrf", "keyword search"]
+what = "Hybrid search runs a keyword search (BM25) and a vector search, then merges the two ranked lists, often with reciprocal rank fusion (RRF)."
+analogy = "Asking two shop assistants, one who knows every label by heart and one who understands what you mean, and favouring items both point to."
+problem = "Vector search can't find product code TX-90, and keyword search can't understand 'something to stay dry on a walk'."
+why = """Keywords are exact: codes, names, rare words. Vectors capture meaning but blur exact strings.
+
+Fusing ranks needs no common score scale, so the two lists can be merged fairly."""
+idea = """BM25 scores documents by query words, rare words counting more.
+
+RRF gives each document 1/(60 + rank) from each list and sums them."""
+watch = [
+  "The keyword column filling, or staying empty.",
+  "The vector column ranking every product.",
+  "Products gliding into the fused list.",
+]
+explore = "Search for TX-90, then for something to stay dry on a walk, and see which side saves each search."
+use = "Product search, documentation search and retrieval for chat assistants, where users type both codes and descriptions."
+avoid = "Don't add scores from the two searches directly; their scales differ. Fuse ranks or normalise first."
+costs = [
+  "Two searches per query, and two indexes to keep up to date.",
+  "Tuning the balance takes test queries.",
+]
+mistakes = [
+  "Dropping keyword search because vectors seem smarter, then failing on part numbers.",
+  "Summing raw BM25 and cosine scores.",
+]
+
+[[lesson.tries]]
+say = "Search for a product code."
+set = { q = "code" }
+see = "BM25 finds TX-90 exactly and the fused list puts the TX-90 shoe first."
+
+[[lesson.tries]]
+say = "Search for waterproof boots."
+set = { q = "both" }
+see = "Both lists agree on boots and the fused winner is the Wellington boots."
+
+[[lesson.real]]
+title = "RRF in Python"
+lang = "Python"
+code = '''def rrf(*ranked_lists, k=60):
+    score = {}
+    for lst in ranked_lists:
+        for rank, doc in enumerate(lst, start=1):
+            score[doc] = score.get(doc, 0) + 1 / (k + rank)
+    return sorted(score, key=score.get, reverse=True)'''
+
+[[lesson.real]]
+title = "OpenSearch / Elasticsearch idea"
+lang = "JSON"
+code = '''{ "retriever": { "rrf": { "retrievers": [
+  { "standard": { "query": { "match": { "title": "waterproof boots" } } } },
+  { "knn": { "field": "embedding", "query_vector": [0.7, 0.85, 0.85], "k": 10 } }
+] } } }'''
+
+[[lesson.quiz]]
+q = "Which query does keyword search handle better than vector search?"
+opts = ["A product code like TX-90", "\"something to stay dry\"", "\"shoes like these\""]
+a = 0
+why = "Exact strings are matched exactly by keywords; vectors blur them."
+
+[[lesson.quiz]]
+q = "Why does RRF use ranks instead of scores?"
+opts = ["Ranks are comparable across very different scoring methods", "Ranks are faster to store", "Scores are secret"]
+a = 0
+why = "BM25 and cosine scores live on different scales; ranks don't."
+
+[[lesson]]
+id = "vec-quant"
+title = "Quantization: smaller vectors"
+level = "Advanced"
+sim = "vec-quant"
+tags = ["vector", "quantization", "memory", "binary quantization", "rescoring"]
+what = "Quantization stores each number of a vector with fewer bits: 8, 4 or even 1 instead of 32. Memory drops a lot; distances get a little blurry."
+analogy = "Writing prices rounded to the euro instead of to the cent: the list is shorter, and close prices may swap places."
+problem = "100 million vectors of 768 floats need about 286 GiB of memory just for the vectors."
+why = """Most of a float's precision doesn't change which vectors are nearest.
+
+Rounding keeps the ranking mostly right, and checking a shortlist with full vectors (rescoring) recovers the rest."""
+idea = """Scalar: map each number to one of 2^bits levels. Binary: keep only whether it is above the middle.
+
+Rescore: search with small vectors, fetch more candidates, re-rank them with full vectors."""
+watch = [
+  "One vector's 8 numbers before and after rounding.",
+  "The memory bar shrinking.",
+  "Recall falling with fewer bits, and coming back with rescoring.",
+]
+explore = "Try 8 bits, then 4 bits with and without rescoring."
+use = "Large collections where memory is the cost driver; keep full vectors on disk for rescoring."
+avoid = "Avoid binary quantization for low-dimensional vectors; with few numbers there is too little left to compare."
+costs = [
+  "Recall drops unless you rescore.",
+  "Rescoring reads full vectors for the shortlist, often from disk.",
+]
+mistakes = [
+  "Turning on quantization without measuring recall before and after.",
+  "Rescoring too short a list to make a difference.",
+]
+
+[[lesson.tries]]
+say = "Use 4 bits."
+set = { bits = "4", rescore = "no" }
+see = "4 bytes per vector instead of 32, and recall@10 falls to 74%."
+
+[[lesson.tries]]
+say = "Use 1 bit and rescore."
+set = { bits = "1", rescore = "yes" }
+see = "Rescoring lifts recall only to 24%: with just 8 numbers, 1 bit each holds too little to pick good candidates."
+
+[[lesson.real]]
+title = "pgvector"
+lang = "SQL"
+code = '''-- binary index, then rescore with full vectors
+CREATE INDEX ON items USING hnsw ((binary_quantize(embedding)::bit(768)) bit_hamming_ops);
+SELECT id FROM (
+  SELECT id, embedding FROM items
+  ORDER BY binary_quantize(embedding)::bit(768) <~> binary_quantize($1) LIMIT 40
+) c ORDER BY embedding <=> $1 LIMIT 10;'''
+
+[[lesson.real]]
+title = "Python: scalar quantization"
+lang = "Python"
+code = '''import numpy as np
+lo, hi = X.min(0), X.max(0)
+q8 = np.round((X - lo) / (hi - lo) * 255).astype(np.uint8)   # 4x smaller'''
+
+[[lesson.quiz]]
+q = "Going from 32-bit floats to 8 bits per number saves..."
+opts = ["about 75% of the memory", "about 25%", "nothing"]
+a = 0
+why = "8 bits is a quarter of 32."
+
+[[lesson.quiz]]
+q = "What does rescoring do?"
+opts = ["Re-ranks a shortlist with full-precision vectors", "Rebuilds the index", "Normalises the query"]
+a = 0
+why = "The cheap search picks candidates; full vectors put them in the right order."
+
+[[lesson]]
+id = "vec-chunk"
+title = "Chunking: what retrieval can find"
+level = "Intermediate"
+sim = "vec-chunk"
+tags = ["vector", "rag", "chunking", "retrieval"]
+what = "Before a document is indexed for retrieval it is split into chunks. Retrieval returns whole chunks, so their size decides what an assistant gets to read."
+analogy = "Cutting a manual into index cards: cards too small split one rule across two cards, cards too big bury the rule in unrelated text."
+problem = "An assistant answers 'Can I return opened headphones?' with 'No', missing the sentence that says faulty ones are exchanged."
+why = """The answer needs two neighbouring sentences. If they land in different chunks, retrieval may bring back only one.
+
+Bigger chunks keep them together but send more noise and cost more tokens."""
+idea = """Split by size (sentences, tokens) or by structure (headings, paragraphs), optionally with overlap.
+
+Retrieve the top chunks, then measure on real questions whether the answer text was in them."""
+watch = [
+  "The page split into chunks.",
+  "Each chunk's score for the question.",
+  "Whether both answer sentences reach the prompt.",
+]
+explore = "Try 1 sentence per chunk, then 2, then 5. Watch 'Answer sentences retrieved' and 'Words sent'."
+use = "Every retrieval-augmented assistant over documents: help centres, manuals, policies, code."
+avoid = "Avoid one fixed chunk size for every kind of document; tables, code and prose split differently."
+costs = [
+  "Overlap stores some text twice.",
+  "Larger chunks cost more tokens on every question.",
+]
+mistakes = [
+  "Splitting in the middle of a sentence or a table row.",
+  "Never checking whether the retrieved chunks actually contain the answer.",
+]
+
+[[lesson.tries]]
+say = "Use 2 sentences per chunk."
+set = { size = "2", overlap = "0" }
+see = "Sentences 5 and 6 share a chunk: both answer sentences are retrieved."
+
+[[lesson.tries]]
+say = "Use 5 sentences per chunk."
+set = { size = "5", overlap = "0" }
+see = "Both answer sentences arrive, along with many unrelated words."
+
+[[lesson.real]]
+title = "Python: sentence chunks with overlap"
+lang = "Python"
+code = '''def chunks(sentences, size=2, overlap=0):
+    step = size - overlap
+    return [" ".join(sentences[i:i + size]) for i in range(0, len(sentences), step)]'''
+
+[[lesson.real]]
+title = "pgvector: store chunks"
+lang = "SQL"
+code = '''CREATE TABLE chunks (
+  id bigserial PRIMARY KEY, doc_id int, position int,
+  body text, embedding vector(768));'''
+
+[[lesson.quiz]]
+q = "Why can one-sentence chunks give a wrong answer?"
+opts = ["Related sentences end up in different chunks", "They are too long", "Vectors can't hold one sentence"]
+a = 0
+why = "Retrieval may bring back only half of a rule that spans two sentences."
+
+[[lesson.quiz]]
+q = "What is the cost of very large chunks?"
+opts = ["More noise and more tokens per question", "Lower recall always", "They can't be indexed"]
+a = 0
+why = "Each retrieved chunk carries unrelated text into the prompt."

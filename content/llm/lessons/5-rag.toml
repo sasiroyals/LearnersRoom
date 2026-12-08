@@ -1,0 +1,950 @@
+# Track 5, "Retrieval-augmented generation". Same fields as 1-text.toml. Every simulation runs the search engine in
+# src/js/60-llm-8-rag.js over the help centre in content/llm/kb.toml (written for Learners Room). "see" lines quote
+# what the simulation shows for that input.
+
+[[lesson]]
+id = "rag-why"
+title = "Why retrieval-augmented generation"
+level = "Beginner"
+sim = "rag"
+tags = ["RAG", "retrieval", "grounding", "knowledge", "prompt"]
+what = "Retrieval-augmented generation (RAG) finds the relevant passages in your own documents and puts them in the prompt, so the model answers from them."
+analogy = "An open-book exam: instead of relying on memory, you look up the right page and answer from it."
+problem = "A customer asks a bike hire shop how much an electric bike costs for a day. No language model was trained on this shop's price list, and prices change."
+why = """A model only knows its training data, frozen when training ended. Private documents, recent changes and company rules are not in it.
+
+Retraining for every change is slow and expensive. Looking the facts up at question time is cheap and always current."""
+idea = """Retrieve: search the documents for the passages most related to the question. Augment: put them in the prompt with an instruction to answer only from them. Generate: answer, citing the passages.
+
+Here a transparent extractive answerer quotes the best sentence, so every word can be traced to its source."""
+watch = [
+  "The question and the words a model was never trained on.",
+  "The three passages search returns.",
+  "The prompt with the passages in it.",
+  "The answer and the passage it came from.",
+]
+explore = "Try the questions about error E42 and about a 14 year old. Which one goes wrong, and at which step?"
+use = "Help centres, internal knowledge bases, document question answering, coding assistants that read your repository."
+avoid = "When the answer needs reasoning across the whole collection (\"which policy changed most this year?\"): retrieving a few passages is not enough."
+costs = [
+  "A retrieval system to build and keep up to date.",
+  "Longer prompts on every request.",
+  "If retrieval misses, the answer is wrong or empty however good the model is.",
+]
+mistakes = [
+  "Blaming the model for answers that failed at retrieval.",
+  "Not telling the model to stay within the sources, so it fills gaps from memory.",
+]
+
+[[lesson.tries]]
+say = "Ask about an app error code."
+set = { q = "q5" }
+see = "Search finds app-errors#1 first and the answer quotes \"Error E42 means your card was declined\"."
+
+[[lesson.tries]]
+say = "Ask whether a 14 year old can hire alone."
+set = { q = "q6" }
+see = "Retrieval misses: the top passage is location#1 about the shop's address, so the quoted answer is wrong. The fix belongs in retrieval, not generation."
+
+[[lesson.real]]
+title = "A RAG pipeline in a few lines"
+lang = "Python"
+code = '''def answer(question, search, llm, k=3):
+    passages = search(question, k=k)                       # retrieve
+    sources = "\n".join(f"[{i+1}] {p.text}" for i, p in enumerate(passages))
+    prompt = ("Answer using only the sources. Cite them like [1]. "
+              "If they do not contain the answer, say so.\n\n"
+              f"{sources}\n\nQuestion: {question}")          # augment
+    return llm(prompt)                                      # generate'''
+
+[[lesson.quiz]]
+q = "What does the R in RAG stand for?"
+opts = ["Reinforcement", "Retrieval", "Recurrent"]
+a = 1
+why = "Retrieval-augmented generation: retrieve, augment the prompt, generate."
+
+[[lesson.quiz]]
+q = "Why is RAG usually better than fine-tuning for facts that change?"
+opts = ["Updating documents is instant; retraining is slow and costly", "Fine-tuning cannot learn facts at all", "RAG needs no prompt"]
+a = 0
+why = "Change a document and the next answer uses it."
+
+[[lesson]]
+id = "knowledge-base"
+title = "Preparing the documents"
+level = "Beginner"
+sim = "knowledge-base"
+tags = ["documents", "metadata", "preprocessing", "terms", "vocabulary"]
+what = "Before search can work, documents are collected, cleaned, kept with their metadata (title, section, date, status), and broken into searchable terms."
+analogy = "A library catalogues each book (title, shelf, edition) before anyone can find it."
+problem = "The help centre is 25 pages of prose. Search needs clean text, and good answers need to know which page is newer or which section it belongs to."
+why = """Search only sees what you index. Junk text, duplicates and missing dates lead to wrong passages and stale answers.
+
+Metadata lets the system filter (current pages only) and cite (title and date)."""
+idea = """Keep each document with its section, last-updated date and whether it was replaced.
+
+For keyword search, turn each sentence into terms: lower case, drop very common words, fold simple plurals."""
+watch = [
+  "The documents grouped by section.",
+  "One document with its metadata.",
+  "A sentence turned into terms.",
+  "The most widespread terms across all passages.",
+]
+explore = "Open the old late-returns page. What in its metadata says it should not be used any more?"
+use = "The first stage of every search or RAG system."
+avoid = "Indexing raw HTML or PDF output without cleaning: menus, footers and broken tables pollute every search."
+costs = [
+  "Cleaning and converting documents is slow, fiddly work.",
+  "Metadata must be kept accurate as documents change.",
+]
+mistakes = [
+  "Dropping dates and status, then being unable to prefer the current page.",
+  "Ignoring access rights, so users can retrieve documents they should not see.",
+]
+
+[[lesson.tries]]
+say = "Open the replaced page."
+set = { doc = "late-2025" }
+see = "\"Late returns (2025 rules)\" was updated 2025-01-15 and is replaced by \"late-2026\": metadata a search can use."
+
+[[lesson.real]]
+title = "Keeping metadata with every chunk"
+lang = "Python"
+code = '''chunks = []
+for doc in documents:
+    for i, para in enumerate(doc.text.split("\n\n")):
+        chunks.append({"id": f"{doc.id}#{i+1}", "text": para.strip(),
+                       "title": doc.title, "section": doc.section,
+                       "updated": doc.updated, "current": doc.replaced_by is None})'''
+
+[[lesson.quiz]]
+q = "Why keep the last-updated date with each passage?"
+opts = ["To prefer current information and show it with the answer", "Search engines require it", "To make the index smaller"]
+a = 0
+why = "Two pages can disagree; the date tells you which is current."
+
+[[lesson.quiz]]
+q = "Why are words like \"the\" and \"is\" dropped for keyword search?"
+opts = ["They appear everywhere, so they do not help tell passages apart", "They are misspelled", "They are too long"]
+a = 0
+why = "A term that is in every passage carries no information about which one is relevant."
+
+[[lesson]]
+id = "chunking"
+title = "Chunking"
+level = "Intermediate"
+sim = "chunking"
+tags = ["chunking", "chunk size", "overlap", "passages", "retrieval quality"]
+what = "Chunking cuts documents into passages small enough to retrieve and fit in a prompt, but large enough to make sense on their own."
+analogy = "Cutting a cake: slices too thin fall apart, slices too big will not fit on the plate."
+problem = "Whole documents are too long for a prompt and blur several topics. Tiny pieces lose their meaning. Where should we cut?"
+why = """Search returns chunks, not documents. A chunk must contain the whole answer and not much else.
+
+Overlap between windows reduces the chance that a sentence is cut in two."""
+idea = """Try chunking by paragraph, then by windows of 20, 40 or 80 words, with or without a 10-word overlap.
+
+For each setting, run all 24 test questions and measure how often the answer's document is in the top 3, and the MRR."""
+watch = [
+  "How many chunks each setting makes.",
+  "One document cut into chunks.",
+  "The top 3 for one question.",
+  "MRR for every chunk size side by side.",
+]
+explore = "Compare paragraphs, 20 words and 80 words. Which gives the best MRR, and why do the 80-word chunks do worst?"
+use = "Every RAG system; chunk size is one of the first settings to tune."
+avoid = "Cutting through tables, code blocks or lists; split on structure first."
+costs = [
+  "Smaller chunks mean more vectors to store and search.",
+  "Overlap duplicates text, so the index grows.",
+]
+mistakes = [
+  "Choosing a chunk size without measuring on real questions.",
+  "Losing the document title when splitting, so chunks lose their context.",
+]
+
+[[lesson.tries]]
+say = "Chunk by paragraph."
+set = { size = "0" }
+see = "Paragraphs give 49 chunks of about 29 words and the best MRR, 0.870."
+
+[[lesson.tries]]
+say = "Big 80-word windows."
+set = { size = "80" }
+see = "25 chunks, roughly one per document: MRR drops to 0.801 because each chunk mixes topics."
+
+[[lesson.tries]]
+say = "20-word windows with overlap."
+set = { size = "20", overlap = "10" }
+see = "Overlap makes 133 chunks and lifts 20-word MRR from 0.838 to 0.851."
+
+[[lesson.real]]
+title = "Splitting with overlap"
+lang = "Python"
+code = '''def chunk_words(text, size=200, overlap=40):
+    words = text.split()
+    step = size - overlap
+    return [" ".join(words[i:i + size]) for i in range(0, max(1, len(words) - overlap), step)]'''
+
+[[lesson.quiz]]
+q = "What is the risk of very small chunks?"
+opts = ["The answer gets split across chunks and loses context", "They use too much memory per chunk", "They cannot be embedded"]
+a = 0
+why = "A sentence cut in half may not match the question, or may be retrieved without the part that answers it."
+
+[[lesson.quiz]]
+q = "Why add overlap between chunks?"
+opts = ["So a sentence near a boundary appears whole in at least one chunk", "To make the index smaller", "To speed up search"]
+a = 0
+why = "Overlapping windows repeat the boundary text."
+
+[[lesson]]
+id = "text-embeddings"
+title = "Text embeddings"
+level = "Intermediate"
+sim = "text-embeddings"
+tags = ["embeddings", "dense vectors", "semantic similarity", "LSA", "cosine"]
+what = "A text embedding turns a piece of text into a fixed-length list of numbers, so texts with similar meaning get similar vectors."
+analogy = "Placing every passage on a map, where passages about the same thing land close together."
+problem = "\"Can I bring my dog?\" and \"pets welcome\" share no words, so keyword search sees no link."
+why = """Word-count vectors only match identical words. Meaning needs a representation where related words point the same way.
+
+Learning which words appear together gives exactly that."""
+idea = """Here the embedding is latent semantic analysis: a word-count (TF-IDF) vector over 424 terms is projected onto 24 directions found by an exact eigen-decomposition of which terms appear together in the help centre.
+
+Compare two texts by cosine, before and after embedding."""
+watch = [
+  "The sparse word-count vector.",
+  "Similarity from shared words only.",
+  "The 24-number embedding.",
+  "Similarity in the embedding.",
+]
+explore = "Try \"storm\" against \"wind warning\", then \"flat tyre\" against \"puncture\". Why does one pair link and the other not?"
+use = "Semantic search, RAG retrieval, clustering, recommendations, de-duplication."
+avoid = "Expecting an embedding to know relations its training text never showed."
+costs = [
+  "Every passage must be embedded, and re-embedded if the model changes.",
+  "Neural embedding models cost compute per text; vectors take storage.",
+]
+mistakes = [
+  "Comparing vectors from two different embedding models.",
+  "Embedding questions and passages with different models or settings.",
+]
+
+[[lesson.tries]]
+say = "A pair the help centre links."
+set = { a = "storm", b = "wind warning" }
+see = "No shared words (0.000), but the embedding gives 0.618: storm and wind warning appear in the same passages."
+
+[[lesson.tries]]
+say = "A pair it never saw together."
+set = { a = "flat tyre", b = "puncture" }
+see = "The embedding gives -0.051: the help centre never uses these words together, so it learned no link. A neural embedding model trained on far more text would."
+
+[[lesson.real]]
+title = "Embeddings with a neural model"
+lang = "Python"
+code = '''from sentence_transformers import SentenceTransformer
+model = SentenceTransformer("all-MiniLM-L6-v2")
+a, b = model.encode(["Can I bring my dog?", "pets welcome"], normalize_embeddings=True)
+print(float(a @ b))      # cosine similarity'''
+
+[[lesson.quiz]]
+q = "Why can embeddings match texts that share no words?"
+opts = ["Related words get similar directions because they appear in similar contexts", "They translate the text", "They ignore the words"]
+a = 0
+why = "The vectors capture co-occurrence, not just identity."
+
+[[lesson.quiz]]
+q = "You switch to a new embedding model. What must you do?"
+opts = ["Nothing", "Re-embed every passage", "Only embed new passages"]
+a = 1
+why = "Vectors from different models live in different spaces and cannot be compared."
+
+[[lesson]]
+id = "vector-search"
+title = "Vector search"
+level = "Intermediate"
+sim = "vector-search"
+tags = ["vector search", "nearest neighbours", "cosine similarity", "flat index"]
+what = "Vector search embeds the question and returns the passages whose vectors are closest to it."
+analogy = "Dropping a pin on the map and finding the nearest places."
+problem = "We have a vector for every passage. Given a question, which passages are most similar?"
+why = """With every passage as a vector, similarity is just geometry.
+
+Comparing the question with every vector is exact and simple, and fast enough for thousands of passages."""
+idea = """Embed the question with the same model. Compute its cosine with all 49 passage vectors (24 multiply-adds each). Sort, keep the top few."""
+watch = [
+  "The question's vector.",
+  "Its similarity to every passage.",
+  "The nearest passages.",
+]
+explore = "Ask something with no shared words, like a toddler seat. Does vector search still find it?"
+use = "Semantic search in vector databases and RAG systems."
+avoid = "Using vector search alone for exact codes, names and numbers; keyword search is better there."
+costs = [
+  "Exact search compares against every vector: fine for thousands, slow for billions.",
+  "Similarity scores have no fixed meaning; a 0.5 is not \"50% relevant\".",
+]
+mistakes = [
+  "Using a fixed similarity cut-off without checking real questions.",
+  "Forgetting to normalise vectors when using dot product as cosine.",
+]
+
+[[lesson.tries]]
+say = "A toddler seat."
+set = { q = "Is there a seat for a toddler?" }
+see = "kids#1 is nearest at 0.924, then kids#2 at 0.877, after 1176 multiply-adds over 49 passages."
+
+[[lesson.real]]
+title = "Exact search with NumPy"
+lang = "Python"
+code = '''import numpy as np
+E = np.stack(passage_vectors)                 # (n, d), each row length 1
+q = embed(question); q /= np.linalg.norm(q)
+scores = E @ q                                 # cosine with every passage
+top = np.argsort(-scores)[:3]'''
+
+[[lesson.quiz]]
+q = "With vectors of length 1, cosine similarity equals what?"
+opts = ["The dot product", "The distance", "The number of shared words"]
+a = 0
+why = "Cosine is the dot product divided by both lengths; with lengths of 1 that division does nothing."
+
+[[lesson.quiz]]
+q = "What does exact (flat) vector search compare the question with?"
+opts = ["Every stored vector", "Only the nearest cluster", "Only passages with shared words"]
+a = 0
+why = "It is exact because it checks everything."
+
+[[lesson]]
+id = "vector-index"
+title = "Vector indexes"
+level = "Advanced"
+sim = "vector-index"
+tags = ["ANN", "IVF", "k-means", "HNSW", "approximate nearest neighbour", "recall"]
+what = "A vector index (approximate nearest neighbour search) groups vectors so a question is compared with only a fraction of them."
+analogy = "Asking in the right neighbourhood first instead of knocking on every door in the city."
+problem = "With millions of passages, comparing the question with every vector is too slow."
+why = """Most vectors are far from any given question. Grouping them lets search skip whole groups.
+
+The price is that the true nearest vector is sometimes in a group you skipped."""
+idea = """Build: k-means groups the passage vectors into clusters, each with a centre. Search: compare the question with the centres, then only with the passages in the nearest few clusters (IVF).
+
+Measure, over all test questions, how many of the exact top 3 are still found."""
+watch = [
+  "The clusters and their sizes.",
+  "The clusters searched for one question.",
+  "The index's top 3 against exact search.",
+  "Recall and work over all questions.",
+]
+explore = "Search 1, 2 and 4 of 8 clusters. How do recall and the number of comparisons move?"
+use = "Vector databases at scale (FAISS, pgvector, managed services), with IVF or HNSW indexes."
+avoid = "Indexes on small collections: exact search is simpler and always right."
+costs = [
+  "Lower recall than exact search.",
+  "Building and rebuilding the index takes time; settings need tuning.",
+]
+mistakes = [
+  "Never measuring recall against exact search.",
+  "Searching every cluster, which costs more than exact search.",
+]
+
+[[lesson.tries]]
+say = "Search two clusters."
+set = { nprobe = "2" }
+see = "Searching 2 of 8 clusters finds 74% of the exact top 3 with 21 comparisons instead of 49."
+
+[[lesson.tries]]
+say = "Search every cluster."
+set = { nlist = "4", nprobe = "4" }
+see = "Searching all 4 clusters finds 100% but needs 53 comparisons: more than the 49 of exact search."
+
+[[lesson.real]]
+title = "An IVF index with FAISS"
+lang = "Python"
+code = '''import faiss, numpy as np
+d = E.shape[1]
+quantizer = faiss.IndexFlatIP(d)
+index = faiss.IndexIVFFlat(quantizer, d, 8, faiss.METRIC_INNER_PRODUCT)   # 8 clusters
+index.train(E); index.add(E)
+index.nprobe = 2                                                          # clusters searched
+scores, ids = index.search(q.reshape(1, -1), 3)'''
+
+[[lesson.quiz]]
+q = "What does searching more clusters do?"
+opts = ["Raises recall and cost", "Lowers recall", "Makes the index smaller"]
+a = 0
+why = "More clusters searched means fewer true neighbours missed, and more comparisons."
+
+[[lesson.quiz]]
+q = "Why is it called approximate nearest neighbour search?"
+opts = ["It can miss the true nearest vectors to save time", "It rounds the vectors", "It uses fewer dimensions"]
+a = 0
+why = "Skipping clusters skips some true neighbours."
+
+[[lesson]]
+id = "keyword-search"
+title = "Keyword search (BM25)"
+level = "Intermediate"
+sim = "keyword-search"
+tags = ["BM25", "keyword search", "TF-IDF", "inverted index", "lexical search"]
+what = "Keyword search scores passages by the question's words they contain, giving rare words more weight. BM25 is the standard formula."
+analogy = "The index at the back of a book: look up the rare word and go straight to its pages."
+problem = "Embeddings blur exact details. \"Error E42\" must match the passage with E42, not one about errors in general."
+why = """Codes, names and numbers must match exactly. A term that appears in few passages is a strong clue.
+
+BM25 rewards rare terms, gives diminishing returns for repeats, and evens out long and short passages."""
+idea = """For each question term, its rarity (idf) times a saturating count in the passage, adjusted for length. Add over terms. Sort."""
+watch = [
+  "Each term's rarity.",
+  "One passage's score built term by term.",
+  "The ranking, and where embedding search put the same answer.",
+]
+explore = "Search for \"pets welcome\", then for a question that uses \"dog\" instead. What does BM25 need to find a passage?"
+use = "Elasticsearch, OpenSearch, Lucene and most site search; half of most hybrid RAG systems."
+avoid = "Relying on it alone when users describe things in their own words."
+costs = [
+  "Misses synonyms and paraphrases.",
+  "Needs careful text processing (stemming, stop words) per language.",
+]
+mistakes = [
+  "Writing it off as old: it is a strong baseline that often beats embeddings on exact facts.",
+  "Forgetting that idf comes from your own collection.",
+]
+
+[[lesson.tries]]
+say = "Use the shop's own words."
+set = { q = "pets welcome" }
+see = "\"welcome\" is in 1 passage and \"pet\" in 2, so pets#1 scores 7.05 and comes first."
+
+[[lesson.real]]
+title = "BM25 with rank-bm25"
+lang = "Python"
+code = '''from rank_bm25 import BM25Okapi
+tokenized = [terms(p.text) for p in passages]
+bm25 = BM25Okapi(tokenized, k1=1.2, b=0.75)
+scores = bm25.get_scores(terms("What does error E42 mean?"))'''
+
+[[lesson.quiz]]
+q = "Why does BM25 give rare terms more weight?"
+opts = ["A rare term points to few passages, so it is a strong clue", "Rare terms are longer", "It is random"]
+a = 0
+why = "That is inverse document frequency."
+
+[[lesson.quiz]]
+q = "Which query suits keyword search best?"
+opts = ["What does error E42 mean?", "Can I bring my furry friend?", "Is it worth it?"]
+a = 0
+why = "An exact code matches exactly; paraphrases need embeddings."
+
+[[lesson]]
+id = "hybrid-search"
+title = "Hybrid search"
+level = "Intermediate"
+sim = "hybrid-search"
+tags = ["hybrid search", "reciprocal rank fusion", "BM25", "embeddings"]
+what = "Hybrid search runs keyword and embedding search and fuses their rankings, so each covers the other's blind spots."
+analogy = "Two judges with different strengths; a contestant both rate highly is a safe winner."
+problem = "Keyword search misses paraphrases; embedding search blurs exact codes. Each fails on different questions."
+why = """Their mistakes are different, so combining them is more reliable than either.
+
+Their scores are on different scales, so combine ranks, not raw scores."""
+idea = """Reciprocal rank fusion: a passage scores 1/(60 + rank) in each list; add the two. Passages both lists rank highly come first.
+
+Compare MRR for BM25, embeddings and hybrid over all 24 questions."""
+watch = [
+  "BM25's ranking.",
+  "Embedding search's ranking.",
+  "The fused ranking with each passage's two ranks.",
+  "MRR for all three.",
+]
+explore = "Try the late-fee and wheelchair questions. When does fusion help, and when do both lists fail?"
+use = "The default retrieval in most production RAG systems."
+avoid = "Adding raw BM25 and cosine scores together; their scales differ."
+costs = [
+  "Two searches per question.",
+  "Two indexes to build and keep in sync.",
+]
+mistakes = [
+  "Assuming fusion fixes a question both methods miss.",
+  "Tuning fusion on the same questions used to report results.",
+]
+
+[[lesson.tries]]
+say = "A question both methods miss."
+set = { q = "q16" }
+see = "\"wheelchair\" never appears in the help centre: BM25 ranks the answer 15, embeddings 23, hybrid 17. Fusion cannot fix a shared blind spot."
+
+[[lesson.tries]]
+say = "An exact error code."
+set = { q = "q5" }
+see = "Both lists put app-errors#1 first, so fusion does too."
+
+[[lesson.real]]
+title = "Reciprocal rank fusion"
+lang = "Python"
+code = '''def rrf(*rankings, k=60):
+    score = {}
+    for ranking in rankings:
+        for rank, doc_id in enumerate(ranking, start=1):
+            score[doc_id] = score.get(doc_id, 0) + 1 / (k + rank)
+    return sorted(score, key=score.get, reverse=True)'''
+
+[[lesson.quiz]]
+q = "Why fuse ranks instead of adding scores?"
+opts = ["BM25 and cosine scores are on different scales", "Ranks are faster to compute", "Scores are secret"]
+a = 0
+why = "A BM25 score of 15 and a cosine of 0.9 cannot be added meaningfully."
+
+[[lesson.quiz]]
+q = "When does hybrid search help most?"
+opts = ["When the two methods fail on different questions", "When both fail on the same question", "Never"]
+a = 0
+why = "Each covers the other's blind spots."
+
+[[lesson]]
+id = "metadata-filtering"
+title = "Metadata filtering"
+level = "Intermediate"
+sim = "metadata-filtering"
+tags = ["metadata", "filters", "freshness", "permissions"]
+what = "Metadata filtering restricts search to passages whose date, status, section or permissions match, before ranking them."
+analogy = "Searching only this year's timetables, not every timetable ever printed."
+problem = "Two pages answer the late-fee question: the 2025 rules and the 2026 rules. Similarity ranks the old one first."
+why = """Similarity says nothing about which page is current, or which a user may see.
+
+Metadata does, and a filter applies it reliably."""
+idea = """Search without a filter, then filter by status (current pages only) or section, then search again."""
+watch = [
+  "The unfiltered results with their dates.",
+  "How many passages the filter keeps.",
+  "The filtered results.",
+]
+explore = "Try no filter, current only, and the Prices section. Which filter fixes the answer, and why does the section filter not?"
+use = "Dates, versions, product lines, languages, and above all user permissions."
+avoid = "Relying on the model to notice that a passage is out of date."
+costs = [
+  "Metadata must be accurate and kept up to date.",
+  "Strict filters can remove the only passage that answers.",
+]
+mistakes = [
+  "Filtering after taking the top k, which can leave nothing.",
+  "Forgetting permission filters, leaking other users' documents.",
+]
+
+[[lesson.tries]]
+say = "No filter."
+set = { filter = "none" }
+see = "late-2025#1 from 2025-01-15 comes first, ahead of the current rules."
+
+[[lesson.tries]]
+say = "Filter by section."
+set = { filter = "prices" }
+see = "Only 11 of 49 passages remain, but both late-fee pages are in Prices, so the old one still comes first."
+
+[[lesson.real]]
+title = "A filtered vector search in SQL"
+lang = "SQL"
+code = '''-- pgvector: filter on metadata, then order by distance
+SELECT id, text
+FROM chunks
+WHERE replaced_by IS NULL AND tenant_id = $1
+ORDER BY embedding <=> $2
+LIMIT 3;'''
+
+[[lesson.quiz]]
+q = "Which filter is a security requirement, not just a quality one?"
+opts = ["User permissions", "Section", "Date"]
+a = 0
+why = "Without it, one user can retrieve another user's documents."
+
+[[lesson.quiz]]
+q = "Why did the section filter not fix the late-fee answer?"
+opts = ["Both the old and the new page are in the same section", "Filters do not work with hybrid search", "The section was empty"]
+a = 0
+why = "The filter must match the property that separates good from bad: here, status."
+
+[[lesson]]
+id = "reranking"
+title = "Reranking"
+level = "Advanced"
+sim = "reranking"
+tags = ["reranking", "cross-encoder", "two-stage retrieval", "precision"]
+what = "Reranking takes the top candidates from a fast search and reorders them with a slower, more careful scorer."
+analogy = "A quick shortlist from the CVs, then a proper interview with the shortlisted."
+problem = "First-stage search scores whole passages roughly. The best answer is often in the top 10 but not at the top."
+why = """A careful scorer that reads the question against each passage in detail is too slow to run on everything.
+
+Running it on 10 candidates costs little and can fix the order."""
+idea = """Take BM25's or embedding search's top 10. Score each by its best single sentence's similarity to the question. Reorder.
+
+Compare MRR with and without the reranker over all questions."""
+watch = [
+  "The first stage's 10 candidates.",
+  "The best sentence the reranker finds.",
+  "The new order.",
+  "MRR before and after.",
+]
+explore = "Switch the first stage between BM25 and embedding search. Does the reranker help both?"
+use = "Most quality-focused RAG systems, with cross-encoder rerankers on the top 20 to 100."
+avoid = "Reranking a list that does not contain the answer; it can only reorder."
+costs = [
+  "Extra latency per question.",
+  "A second model to run and maintain.",
+]
+mistakes = [
+  "Assuming a reranker always helps; measure it on your questions.",
+  "Reranking too few candidates to matter, or too many to afford.",
+]
+
+[[lesson.tries]]
+say = "Rerank embedding search instead."
+set = { first = "vec" }
+see = "On top of embedding search the reranker does not help: MRR goes from 0.865 to 0.858."
+
+[[lesson.tries]]
+say = "The deposit question."
+set = { q = "q2" }
+see = "The reranker picks out \"The hold is released within three working days\" (0.939), and BM25's MRR over all questions goes from 0.827 to 0.864."
+
+[[lesson.real]]
+title = "A cross-encoder reranker"
+lang = "Python"
+code = '''from sentence_transformers import CrossEncoder
+reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+scores = reranker.predict([(question, p.text) for p in candidates])
+reranked = [p for _, p in sorted(zip(scores, candidates), key=lambda t: -t[0])]'''
+
+[[lesson.quiz]]
+q = "Why is reranking done only on the top candidates?"
+opts = ["The careful scorer is too slow to run on every passage", "Other passages are deleted", "It only works on 10 items"]
+a = 0
+why = "Two stages: cheap and broad, then expensive and narrow."
+
+[[lesson.quiz]]
+q = "Can a reranker fix a question whose answer is not in the candidates?"
+opts = ["Yes", "No, it can only reorder what it is given", "Only with more clusters"]
+a = 1
+why = "Recall is set by the first stage."
+
+[[lesson]]
+id = "query-rewriting"
+title = "Query rewriting"
+level = "Intermediate"
+sim = "query-rewriting"
+tags = ["query rewriting", "query expansion", "HyDE", "retrieval"]
+what = "Query rewriting changes the question before searching (adding related words, fixing spelling, resolving references) to match the documents better."
+analogy = "Rephrasing your question to a librarian in the words the catalogue uses."
+problem = "Users write \"move my booking\"; the help centre says \"change a booking\". Keyword search needs the documents' words."
+why = """The gap between how people ask and how documents are written causes many misses.
+
+Bridging it before searching is cheaper than fixing it afterwards."""
+idea = """Add the words whose embedding direction is closest to the question's, then run BM25 again.
+
+Measure the effect on one question and on all 24."""
+watch = [
+  "The question's own terms.",
+  "The words added.",
+  "The answer's rank before and after.",
+  "MRR over all questions.",
+]
+explore = "Add 2, 4 and 8 words. When does expansion help, and when does it pull in off-topic words?"
+use = "Chat assistants (resolving \"it\" from history), search engines (spelling, synonyms), and LLM-written rewrites or hypothetical answers (HyDE)."
+avoid = "Expanding without measuring: added words can drift off topic."
+costs = [
+  "An extra step before every search; an LLM rewrite adds latency and cost.",
+  "Can hurt questions that were already fine.",
+]
+mistakes = [
+  "Losing the original question: keep it and search both.",
+  "Judging rewriting on one example.",
+]
+
+[[lesson.tries]]
+say = "A question that was already fine."
+set = { q = "q8" }
+see = "Adding \"12\", \"next\", \"warning\" and \"time\" pushes the answer from rank 1 to 3."
+
+[[lesson.tries]]
+say = "Add 8 words."
+set = { n = "8" }
+see = "\"change\" is among the 8 added, and the answer moves from rank 2 to 1; over all questions MRR rises from 0.827 to 0.848, less than with 4."
+
+[[lesson.real]]
+title = "Asking an LLM to rewrite the question"
+lang = "Python"
+code = '''REWRITE = ("Rewrite the user's last message as a standalone search query, "
+           "using the words a help centre would use. Return only the query.")
+query = llm(system=REWRITE, messages=chat_history)
+results = hybrid_search(query) + hybrid_search(chat_history[-1]["content"])'''
+
+[[lesson.quiz]]
+q = "What problem does query rewriting address?"
+opts = ["Users and documents use different words for the same thing", "Documents are too long", "The index is too big"]
+a = 0
+why = "It bridges the vocabulary gap before searching."
+
+[[lesson.quiz]]
+q = "In a chat, why rewrite \"how much is it?\" before searching?"
+opts = ["\"it\" must be replaced by what it refers to", "Short queries are not allowed", "To add spelling mistakes"]
+a = 0
+why = "Search does not see the chat history; the rewrite carries it in."
+
+[[lesson]]
+id = "context-assembly"
+title = "Building the prompt"
+level = "Intermediate"
+sim = "context-assembly"
+tags = ["context window", "token budget", "prompt assembly", "citations"]
+what = "Context assembly fits the best retrieved passages into the prompt's token budget, with labels for citation and an instruction to stay within them."
+analogy = "Packing a small suitcase: the essentials first, labelled so you can find them."
+problem = "Five passages are retrieved, but they total 547 tokens and the budget is 300. Which go in, and how?"
+why = """Every token costs money and time, and long prompts can bury the key fact.
+
+A clear layout (instruction, numbered sources, question) lets the answer cite and lets you check it."""
+idea = """Count each passage's tokens. Add them best first until the budget is full. Number them, include title and date, then the question."""
+watch = [
+  "Each passage's token count.",
+  "Which fit the budget.",
+  "The final prompt.",
+]
+explore = "Try budgets of 150, 300 and 600, and retrieve 3, 5 or 8. When does the answer's passage get left out?"
+use = "Every RAG request, and any prompt that mixes instructions, history and retrieved text."
+avoid = "Stuffing in every passage \"just in case\"."
+costs = [
+  "A bigger budget costs more per request and adds latency.",
+  "A smaller one risks leaving out the answer.",
+]
+mistakes = [
+  "Counting words instead of tokens.",
+  "Dropping titles and dates, so the model cannot tell sources apart.",
+]
+
+[[lesson.tries]]
+say = "A tight budget."
+set = { budget = "150" }
+see = "Only cancel#2 (109 tokens) fits in 150; the prompt is 246 tokens in all."
+
+[[lesson.tries]]
+say = "A big budget and more passages."
+set = { budget = "600", k = "8" }
+see = "8 passages total 917 tokens; 5 fit in 600, and the prompt grows to 795 tokens."
+
+[[lesson.real]]
+title = "Packing passages into a budget"
+lang = "Python"
+code = '''def assemble(passages, count_tokens, budget=300):
+    chosen, used = [], 0
+    for p in passages:                          # best first
+        n = count_tokens(p.text)
+        if used + n <= budget:
+            chosen.append(p); used += n
+    sources = "\n\n".join(f"[{i+1}] {p.title} ({p.updated}): {p.text}" for i, p in enumerate(chosen))
+    return sources, used'''
+
+[[lesson.quiz]]
+q = "Why number the sources in the prompt?"
+opts = ["So the answer can cite them and you can check each claim", "Numbers reduce tokens", "Models require it"]
+a = 0
+why = "Citations make answers verifiable."
+
+[[lesson.quiz]]
+q = "What is the main risk of a very large context?"
+opts = ["Cost, latency, and the key fact getting lost among off-topic text", "The model refuses", "Tokens run out of numbers"]
+a = 0
+why = "More is not always better for answers either."
+
+[[lesson]]
+id = "grounded-answers"
+title = "Grounded answers and citations"
+level = "Intermediate"
+sim = "grounded-answers"
+tags = ["grounding", "citations", "faithfulness", "abstaining", "hallucination"]
+what = "A grounded answer says only what the retrieved sources support, cites them, and says \"I don't know\" when they are silent."
+analogy = "A careful witness: \"I saw this, here\", and \"I didn't see that\" instead of guessing."
+problem = "Ask the help centre about scooters, or the capital of France. The sources say nothing. A model left alone will often answer anyway."
+why = """An answer that cannot be traced to a source cannot be trusted or checked.
+
+Declining when the sources are silent prevents confident made-up answers."""
+idea = """Score every sentence in the retrieved passages against the question. If the best clears a bar, quote it with its source; otherwise decline.
+
+This answerer is extractive: it can only quote. It can still quote the wrong sentence when retrieval is wrong."""
+watch = [
+  "The retrieved passages.",
+  "Every sentence scored.",
+  "The decision: quote with a citation, or decline.",
+]
+explore = "Ask about scooters, then about a 14 year old. When does the bar protect you, and when does it not?"
+use = "Any RAG answer shown to users, especially in support, legal, medical or financial settings."
+avoid = "Showing answers without sources where mistakes matter."
+costs = [
+  "Some answerable questions get declined when the bar is strict.",
+  "Checking faithfulness needs its own evaluation.",
+]
+mistakes = [
+  "Trusting a citation without checking that the passage actually says it.",
+  "Setting the bar once and never measuring it.",
+]
+
+[[lesson.tries]]
+say = "Something the shop does not do."
+set = { q = "x1" }
+see = "The best sentence scores 0.000, below the bar of 0.5, so the answer is \"I don't know\"."
+
+[[lesson.tries]]
+say = "A question where retrieval failed."
+set = { q = "q6" }
+see = "The best sentence scores 0.553 and clears the bar, but it is about the shop's address from location#1: grounded in a source, still wrong."
+
+[[lesson.real]]
+title = "An instruction for grounded answers"
+lang = "Python"
+code = '''SYSTEM = """Answer only from the numbered sources.
+After each sentence, cite the source like [2].
+If the sources do not contain the answer, reply exactly: I don't know.
+Do not use any other knowledge."""
+reply = llm(system=SYSTEM, user=f"{sources}\n\nQuestion: {question}")'''
+
+[[lesson.quiz]]
+q = "What should a grounded system do when the sources do not answer?"
+opts = ["Guess from general knowledge", "Say it does not know", "Pick the closest passage anyway"]
+a = 1
+why = "Declining is better than a confident wrong answer."
+
+[[lesson.quiz]]
+q = "Can an answer cite a real source and still be wrong?"
+opts = ["No", "Yes, if the wrong passage was retrieved or misread", "Only with long prompts"]
+a = 1
+why = "Citations make answers checkable, not automatically correct."
+
+[[lesson]]
+id = "retrieval-evaluation"
+title = "Evaluating retrieval"
+level = "Intermediate"
+sim = "retrieval-evaluation"
+tags = ["evaluation", "recall@k", "MRR", "test set", "RAG evaluation"]
+what = "Retrieval evaluation runs a labelled set of questions through search and measures how often, and how high, the right passage comes back."
+analogy = "A practice exam with an answer key, before the real one."
+problem = "Is BM25, embedding search or hybrid better for this help centre? Did the reranker help? Opinions on single examples will not tell us."
+why = """Retrieval sets the ceiling for the whole system: if the passage is not retrieved, no model can answer from it.
+
+A fixed test set turns every change into a number you can compare."""
+idea = """Label 24 questions with the document that answers each. For each method and k: recall@k (answer in the top k) and MRR (1 over the answer's rank, averaged). List the misses."""
+watch = [
+  "The labelled questions.",
+  "Hits and misses for every question.",
+  "The misses, each a lead to investigate.",
+]
+explore = "Compare methods at k = 1 and k = 5. Which questions fail for every method?"
+use = "Before launch, after every change to chunking, embeddings or ranking, and continuously on real questions."
+avoid = "Judging a RAG system only by reading a few answers."
+costs = [
+  "Building and maintaining labelled questions takes people's time.",
+  "A small set gives noisy numbers.",
+]
+mistakes = [
+  "Tuning on the test questions and then reporting on them.",
+  "Measuring only the final answer, so retrieval failures look like model failures.",
+]
+
+[[lesson.tries]]
+say = "Keyword search only."
+set = { m = "bm25" }
+see = "Keyword search finds 21 of 24 (88%) in the top 3, with MRR 0.827."
+
+[[lesson.tries]]
+say = "Hybrid with reranking, top 1."
+set = { m = "rerank", k = "1" }
+see = "Recall@1 is 83%: 20 of 24 answers come first; 4 misses."
+
+[[lesson.tries]]
+say = "Top 5."
+set = { k = "5" }
+see = "Even at k = 5 the same 3 questions miss: the 14 year old, the flat tyre and the wheelchair. Those are vocabulary gaps, not ranking problems."
+
+[[lesson.real]]
+title = "Recall@k and MRR"
+lang = "Python"
+code = '''def evaluate(questions, search, k=3):
+    hits, rr = 0, 0.0
+    for q in questions:
+        docs = search(q.text)                          # ranked document ids
+        pos = next((i for i, d in enumerate(docs) if d in q.gold), None)
+        hits += pos is not None and pos < k
+        rr += 0 if pos is None else 1 / (pos + 1)
+    return hits / len(questions), rr / len(questions)'''
+
+[[lesson.quiz]]
+q = "What does an MRR of 0.5 roughly mean?"
+opts = ["The answer is usually second", "Half the answers are missing", "Half the passages are relevant"]
+a = 0
+why = "The reciprocal of rank 2 is 0.5."
+
+[[lesson.quiz]]
+q = "Why evaluate retrieval separately from answers?"
+opts = ["If the passage is not retrieved, no model can answer from it", "It is cheaper", "Answers cannot be evaluated"]
+a = 0
+why = "Separating the stages shows where failures start."
+
+[[lesson]]
+id = "index-updates"
+title = "Keeping the index current"
+level = "Intermediate"
+sim = "index-updates"
+tags = ["index updates", "freshness", "deletion", "re-embedding", "stale data"]
+what = "When documents change, the index must add new pages and remove or mark replaced ones, or retrieval keeps serving old answers."
+analogy = "Updating the shop window: putting up the new price is not enough if the old sign stays next to it."
+problem = "The late fee changed on 1 April 2026. The help centre published a new page. The bot still quotes the old fee."
+why = """A RAG system is only as current as its index.
+
+Adding new pages is half the job; old pages keep matching the same questions until they are removed or filtered."""
+idea = """Search the same question with three indexes: before the update, after adding the new page, and after also removing the old one."""
+watch = [
+  "The old and new pages.",
+  "What each index contains.",
+  "Which page the answer comes from.",
+]
+explore = "Step through the three states. Which state still gives the old fee even though the new page is indexed?"
+use = "Any RAG system over documents that change: policies, prices, product docs, tickets."
+avoid = "Rebuilding the whole index by hand now and then; automate updates from the source."
+costs = [
+  "Pipelines to detect changes, re-chunk and re-embed.",
+  "Changing the embedding model means re-embedding everything.",
+]
+mistakes = [
+  "Adding new versions without deleting old ones.",
+  "Not storing a source version with each chunk, so stale ones cannot be found.",
+]
+
+[[lesson.tries]]
+say = "Before the update."
+set = { state = "old" }
+see = "Only 24 documents are indexed, and the answer quotes late-2025: 5 pounds per hour."
+
+[[lesson.tries]]
+say = "New page added, old one kept."
+set = { state = "added" }
+see = "With 25 documents indexed, the old page still wins: the answer still comes from late-2025."
+
+[[lesson.real]]
+title = "Upserting and deleting chunks"
+lang = "Python"
+code = '''def sync(doc, index, embed):
+    index.delete(where={"doc_id": doc.id})            # drop every old chunk of this document
+    if doc.deleted or doc.replaced_by:
+        return
+    for i, text in enumerate(chunk(doc.text)):
+        index.upsert(id=f"{doc.id}#{i+1}", vector=embed(text),
+                     metadata={"doc_id": doc.id, "version": doc.updated})'''
+
+[[lesson.quiz]]
+q = "The new page is indexed but answers still use the old one. What is missing?"
+opts = ["Removing or filtering out the replaced page", "A bigger model", "More chunks"]
+a = 0
+why = "The old page still matches the question."
+
+[[lesson.quiz]]
+q = "What forces re-embedding every document?"
+opts = ["Changing the embedding model", "Adding one document", "Changing the prompt"]
+a = 0
+why = "Old and new vectors cannot be compared."

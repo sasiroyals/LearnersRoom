@@ -7,6 +7,7 @@
 3. Every "Try it" input runs without an error, and every number its "see" line quotes is in what the simulation shows.
 The pages themselves are driven in a browser by tests/e2e/check_llm.cjs."""
 import json
+import math
 import re
 import subprocess
 import sys
@@ -181,6 +182,50 @@ def test_embedding_map_matches_numpy_pca():
         assert np.abs(np.array(got["comps"][c]) - v).max() < 1e-6
     for i, w in enumerate(words[:10]):
         assert abs(got["at"][w][0] - X[i] @ vecs[:, -1] * np.sign(vecs[np.argmax(np.abs(vecs[:, -1])), -1])) < 1e-6
+
+
+def test_rag_search_matches_independent_numpy_maths():
+    """BM25 (k1 1.2, b .75), TF-IDF and LSA re-done in Python from the same chunk terms."""
+    r = run({"rag": True})["rag"]
+    docs, N = r["chunks"], len(r["chunks"])
+    avg = sum(len(d) for d in docs) / N
+    df = {}
+    for d in docs:
+        for t in set(d):
+            df[t] = df.get(t, 0) + 1
+    for q, row in zip(r["qterms"], r["bm25"]):
+        for d, got in zip(docs, row):
+            want = 0.0
+            for t in set(q):
+                f = d.count(t)
+                if f and t in df:
+                    idf = math.log((N - df[t] + 0.5) / (df[t] + 0.5) + 1)
+                    want += idf * f * 2.2 / (f + 1.2 * (0.25 + 0.75 * len(d) / avg))
+            assert abs(got - want) < 1e-9
+    vocab = sorted(df)
+    col = {t: j for j, t in enumerate(vocab)}
+
+    def tfidf(terms):
+        v = np.zeros(len(vocab))
+        for t in set(terms):
+            if t in col:
+                v[col[t]] = (1 + math.log(terms.count(t))) * (math.log((1 + N) / (1 + df[t])) + 1)
+        n = np.linalg.norm(v)
+        return v / n if n else v
+
+    X = np.array([tfidf(d) for d in docs])
+    U, S, Vt = np.linalg.svd(X, full_matrices=False)
+    k = len(r["sv"])
+    assert np.abs(np.array(r["sv"]) - S[:k]).max() < 1e-6
+
+    def emb(v):
+        e = Vt[:k] @ v
+        n = np.linalg.norm(e)
+        return e / n if n else e
+
+    E = np.array([emb(x) for x in X])
+    for q, row in zip(r["qterms"], r["cos"]):
+        assert np.abs(E @ emb(tfidf(q)) - np.array(row)).max() < 1e-6
 
 
 def test_every_try_runs_and_its_numbers_are_on_screen():

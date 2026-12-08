@@ -1,0 +1,884 @@
+# The Cassandra track. Every simulation runs on the cluster model (src/js/40-nosql-3-dist.js): Cassandra's real
+# Murmur3 tokens, a token ring with virtual nodes, leaderless replication with consistency levels, hinted handoff,
+# read repair, and an LSM tree. See src/js/41-nosql-5-cass.js. Delays and sizes are stated assumptions. "see" lines
+# describe what the simulation really shows for those inputs.
+
+[[lesson]]
+id = "cass-keys"
+title = "Choosing the primary key"
+level = "Beginner"
+sim = "cass-keys"
+tags = ["cassandra", "partition key", "clustering column", "data modelling"]
+what = "In Cassandra the primary key does two jobs: the partition key picks which node holds a row, and the clustering columns sort rows inside that partition."
+analogy = "A filing cabinet per drawer label. The label (partition key) decides which drawer a letter goes in; inside the drawer, letters are kept in date order (clustering column)."
+problem = "A chat app must show one channel's messages for one day, newest first, for millions of users, and never let one channel's data grow without limit."
+why = """Cassandra can only find rows fast when the query names the partition. Inside one partition, rows sit on disk in clustering order.
+
+So the right primary key makes the main query one lookup on one node, already sorted."""
+idea = """Pick the partition key from what every query gives you exactly, and add a time bucket (day, week) if it would grow forever.
+
+Pick the clustering columns from the order you want rows back in."""
+watch = [
+  "Each partition hashing to a node.",
+  "How many partitions one channel becomes under each key.",
+  "The query landing on one node, or being refused.",
+]
+explore = "Switch between the three keys and watch the biggest partition's row count and how many nodes the query asks."
+use = "Every Cassandra table starts here: write down the queries first, then choose a key for each."
+avoid = "Do not copy a relational schema with an id key and hope to filter later. Cassandra won't filter on non-key columns without scanning."
+costs = [
+  "A key built for one query is often useless for another, so you end up with more tables.",
+  "Time buckets mean a query over a long range reads several partitions.",
+]
+mistakes = [
+  "Using a low-variety value like country or status as the partition key, so a few partitions get all the data.",
+  "Leaving out a time bucket for data that grows forever, like messages or sensor readings.",
+]
+
+[[lesson.tries]]
+say = "Key on the channel alone, with day and sent as clustering columns."
+set = { pk = "channel" }
+see = "Each channel is one partition on one node. The query asks one node, but #general's single partition is on course for 973 rows a year, and it never closes."
+
+[[lesson.tries]]
+say = "Key on the message id."
+set = { pk = "id" }
+see = "24 tiny partitions scattered over the nodes; the query is refused without ALLOW FILTERING, and then reads all 24 rows on 4 nodes."
+
+[[lesson.real]]
+title = "CQL"
+lang = "CQL"
+code = '''CREATE TABLE messages (
+  channel text, day date, sent timestamp, author text, body text,
+  PRIMARY KEY ((channel, day), sent)
+) WITH CLUSTERING ORDER BY (sent DESC);
+
+SELECT * FROM messages WHERE channel = 'general' AND day = '2026-12-02';'''
+
+[[lesson.real]]
+title = "Python driver"
+lang = "Python"
+code = '''from cassandra.cluster import Cluster
+s = Cluster(["127.0.0.1"]).connect("chat")
+rows = s.execute(
+    "SELECT sent, author, body FROM messages WHERE channel = %s AND day = %s",
+    ("general", "2026-12-02"))'''
+
+[[lesson.quiz]]
+q = "In PRIMARY KEY ((channel, day), sent), what decides which node stores a row?"
+opts = ["sent", "channel and day together", "channel only"]
+a = 1
+why = "The inner parentheses are the partition key: both values together are hashed to a token."
+
+[[lesson.quiz]]
+q = "Why add day to the partition key of a messages table?"
+opts = ["To sort messages", "To make each partition stop growing", "To make writes go to every node"]
+a = 1
+why = "A partition per channel per day closes at midnight, so no partition grows forever."
+
+[[lesson]]
+id = "cass-ring"
+title = "The token ring and virtual nodes"
+level = "Beginner"
+sim = "cass-ring"
+tags = ["cassandra", "token ring", "consistent hashing", "vnodes", "murmur3"]
+what = "Cassandra hashes each partition key to a token, a number on a ring. Each node owns parts of the ring, and a key belongs to the node whose token comes next clockwise."
+analogy = "A round table with seats. Guests (keys) arrive at random places and walk clockwise to the next waiter (node) who serves them."
+problem = "Rows must be spread over many machines evenly, and with no central list of where every row lives."
+why = """Anyone can compute the hash of a key, so any node can tell which node owns it, with no lookup table.
+
+But one token per node leaves uneven arcs. Giving each node many small tokens (virtual nodes) evens them out."""
+idea = """Token = Murmur3(partition key). Owner = the first node token at or after it, going clockwise.
+
+num_tokens sets how many tokens each node takes; 16 is the default since Cassandra 4."""
+watch = [
+  "Nodes joining and claiming arcs of the ring.",
+  "Each key's dashed walk to the next node token.",
+  "The share of the ring each node ends up with.",
+]
+explore = "Set 4 nodes and switch tokens per node from 1 to 16: watch the biggest and smallest shares move toward 25%."
+use = "Any system that spreads keys over machines without a directory: Cassandra, ScyllaDB, DynamoDB's partitioning, Riak and many caches."
+avoid = "Don't assume each node holds an equal share with very few tokens per node; measure with nodetool status."
+costs = [
+  "More tokens per node means more ranges to track and repair.",
+  "A range query over keys in order is impossible: hashing scatters neighbouring keys.",
+]
+mistakes = [
+  "Expecting keys that look alike (user:1, user:2) to sit together. Their hashes are unrelated.",
+  "Running with one token per node and a handful of nodes, then wondering why one node is full.",
+]
+
+[[lesson.tries]]
+say = "Use 16 tokens per node."
+set = { nodes = 4, vnodes = "16" }
+see = "The arcs get small and mixed; the biggest share falls to about 30% and the smallest rises to about 21%."
+
+[[lesson.tries]]
+say = "One token each on 6 nodes."
+set = { nodes = 6, vnodes = "1" }
+see = "Very uneven: one node owns far more than a sixth, another owns almost nothing."
+
+[[lesson.real]]
+title = "CQL and nodetool"
+lang = "CQL"
+code = '''SELECT token(user_id), user_id FROM users LIMIT 5;
+
+-- shell: how much of the ring each node owns
+-- nodetool status app'''
+
+[[lesson.real]]
+title = "cassandra.yaml"
+lang = "YAML"
+code = '''num_tokens: 16
+allocate_tokens_for_local_replication_factor: 3'''
+
+[[lesson.quiz]]
+q = "A key's token falls between node B's token and node C's token, going clockwise. Who owns it?"
+opts = ["B", "C", "Whoever is less busy"]
+a = 1
+why = "Walk clockwise from the key's token: the first node token you meet is C's."
+
+[[lesson.quiz]]
+q = "What do virtual nodes improve?"
+opts = ["How evenly data spreads", "How fast one key is read", "How many replicas there are"]
+a = 0
+why = "Many small arcs per node average out, so each node owns close to its fair share."
+
+[[lesson]]
+id = "cass-rf"
+title = "Replication factor and failures"
+level = "Beginner"
+sim = "cass-rf"
+tags = ["cassandra", "replication", "replication factor", "availability"]
+what = "The replication factor (RF) is how many nodes keep a copy of every row: the owner on the ring, plus the next nodes clockwise."
+analogy = "Keeping copies of your house key with neighbours: with three copies, losing one still leaves two."
+problem = "Machines fail every day in a big cluster. Data must stay readable when one or two are down."
+why = """With RF copies, a read needs only some of them to answer.
+
+With RF = 3 and QUORUM (2 of 3), any one node can be down and every query still works."""
+idea = """Replicas = the token's owner and the next RF - 1 distinct nodes clockwise.
+
+RF is set per keyspace. Most production keyspaces use RF = 3 in each data centre."""
+watch = [
+  "Each row's copies landing on RF nodes.",
+  "Nodes going down and their copies greying out.",
+  "Rows that can't reach QUORUM turning red.",
+]
+explore = "Set RF to 1 and take one node down, then set RF to 3 with two nodes down. Compare how many rows survive."
+use = "Choose RF when you create a keyspace. RF = 3 with QUORUM is the usual default for data you care about."
+avoid = "Avoid RF = 1 for anything you can't rebuild: one dead disk loses data."
+costs = [
+  "Every copy costs disk space and network traffic on every write.",
+  "More copies mean more work for repair.",
+]
+mistakes = [
+  "Using SimpleStrategy in production, which ignores racks and data centres. Use NetworkTopologyStrategy.",
+  "Raising RF without running a repair, so the new copies start empty.",
+]
+
+[[lesson.tries]]
+say = "Only one copy, one node down."
+set = { rf = 1, down = "1" }
+see = "Node C goes down and user:ana has no live copy at all: unreadable until C returns."
+
+[[lesson.tries]]
+say = "Three copies, two nodes down."
+set = { rf = 3, down = "2" }
+see = "Every row still has a live copy, but 2 rows can't reach QUORUM (2 of 3)."
+
+[[lesson.real]]
+title = "CQL"
+lang = "CQL"
+code = '''CREATE KEYSPACE shop WITH replication = {
+  'class': 'NetworkTopologyStrategy', 'eu-west': 3, 'us-east': 3
+};'''
+
+[[lesson.real]]
+title = "nodetool"
+lang = "Shell"
+code = '''# which nodes hold this key in this table
+nodetool getendpoints shop carts ana'''
+
+[[lesson.quiz]]
+q = "RF = 3 and reads at QUORUM. How many replicas of a row can be down while reads still work?"
+opts = ["0", "1", "2"]
+a = 1
+why = "QUORUM of 3 is 2, so one replica can be down."
+
+[[lesson.quiz]]
+q = "With RF = 3, where are a row's copies?"
+opts = ["On three random nodes", "On the token's owner and the next two nodes clockwise", "All on one node, three times"]
+a = 1
+why = "Replicas follow the ring clockwise from the owner, skipping nodes already chosen."
+
+[[lesson]]
+id = "cass-scale"
+title = "Adding a node: who moves?"
+level = "Intermediate"
+sim = "cass-scale"
+tags = ["cassandra", "scaling", "consistent hashing", "rebalancing"]
+what = "When a node joins the ring it takes over some token ranges, and only the rows in those ranges move to it."
+analogy = "A new cashier opens a till and only some people from each queue walk over, instead of everyone lining up again."
+problem = "Your cluster is full and you add a machine. If adding one machine moves most of the data, the cluster drowns in copying."
+why = """With hash mod N, changing N changes almost every key's answer.
+
+On a ring, a new node only takes the arcs just before its tokens, so about 1/N of the data moves, and all of it goes to the new node."""
+idea = """Ring: moved ≈ 1 / (new number of nodes).
+
+hash mod N: moved ≈ 1 − 1 / (new number of nodes), with keys shuffling between old nodes too."""
+watch = [
+  "The new node's empty column joining.",
+  "The few chips that glide to the new node.",
+  "How many of 1,000 keys moved under each scheme.",
+]
+explore = "Switch to hash mod N and add a node again: count how many chips jump, including between old nodes."
+use = "Adding capacity to Cassandra, DynamoDB, distributed caches or any sharded store that should grow without a full reshuffle."
+avoid = "Don't place keys with hash mod N if the number of machines will ever change."
+costs = [
+  "The new node still has to stream its ranges from the others, which uses disk and network for a while.",
+  "After adding nodes, old nodes keep the moved data until nodetool cleanup runs.",
+]
+mistakes = [
+  "Adding several nodes at once without waiting for each to finish joining.",
+  "Forgetting nodetool cleanup, so old nodes keep data they no longer own.",
+]
+
+[[lesson.tries]]
+say = "Grow from 3 to 4 nodes with hash mod N."
+set = { from = 3, scheme = "mod" }
+see = "Most chips change node, some between old nodes; 770 of 1,000 keys move."
+
+[[lesson.tries]]
+say = "Grow from 5 to 6 nodes on the ring."
+set = { from = 5, scheme = "ring" }
+see = "Only a few chips move, all to node F; roughly a sixth of the 1,000 keys."
+
+[[lesson.real]]
+title = "nodetool"
+lang = "Shell"
+code = '''# on the new node, after it has joined (UN in nodetool status)
+nodetool status
+# then on every old node, drop data it no longer owns
+nodetool cleanup'''
+
+[[lesson.real]]
+title = "Python: ring vs mod N"
+lang = "Python"
+code = '''import bisect, mmh3
+def owner(ring, key):  # ring: sorted list of (token, node)
+    t = mmh3.hash64(key)[0]
+    i = bisect.bisect_left(ring, (t, ""))
+    return ring[i % len(ring)][1]'''
+
+[[lesson.quiz]]
+q = "On a ring with 4 nodes, a 5th joins. Roughly what share of the data moves?"
+opts = ["About a fifth", "About four fifths", "None"]
+a = 0
+why = "The new node should own about 1/5 of the ring, and only that moves."
+
+[[lesson.quiz]]
+q = "With hash mod N, where does moved data go when a node is added?"
+opts = ["Only to the new node", "Between many nodes, old ones included", "Nowhere"]
+a = 1
+why = "Changing N changes most keys' answers, so keys shuffle everywhere."
+
+[[lesson]]
+id = "cass-query"
+title = "What a query may ask"
+level = "Intermediate"
+sim = "cass-query"
+tags = ["cassandra", "cql", "allow filtering", "secondary index", "queries"]
+what = "A fast Cassandra query names the full partition key, and may add conditions on clustering columns. Anything else is refused or becomes a scan of every node."
+analogy = "A post office: give the street and house number and a carrier goes straight there. Ask for every red door in town and someone has to walk every street."
+problem = "A developer writes WHERE placed > 'dec-10' on an orders table and Cassandra refuses with a warning about ALLOW FILTERING."
+why = """Without the partition key the coordinator can't know which nodes hold the rows, so it would have to ask all of them and read everything.
+
+Cassandra refuses rather than let that happen by surprise."""
+idea = """Allowed and fast: = on every partition key column, then =, <, >, ranges on clustering columns in order.
+
+Possible but costly: ALLOW FILTERING (a scan) or a secondary index (asks every node)."""
+watch = [
+  "The coordinator going to one node when the partition key is given.",
+  "A range read as one sorted slice inside the partition.",
+  "Every node lighting up for a scan or an index query.",
+]
+explore = "Run each of the four queries and compare 'Nodes asked' and 'Rows read'."
+use = "Check every query you plan against this rule before you design a table."
+avoid = "Avoid ALLOW FILTERING in application code unless the query also names a partition."
+costs = [
+  "Each new kind of query may need a new table.",
+  "Secondary indexes add work to every write on every node.",
+]
+mistakes = [
+  "Adding ALLOW FILTERING to silence the error, then seeing timeouts as the table grows.",
+  "Indexing a column with only a few values (like status) and querying it without the partition key.",
+]
+
+[[lesson.tries]]
+say = "Ask by date without naming the customer."
+set = { q = "nopk" }
+see = "Refused; with ALLOW FILTERING all 4 nodes and all 19 rows are read to return 6."
+
+[[lesson.tries]]
+say = "Ask one customer for a date range."
+set = { q = "range" }
+see = "One node, one partition, and only the rows between dec-10 and dec-20 are read."
+
+[[lesson.real]]
+title = "CQL"
+lang = "CQL"
+code = '''-- fast: partition key, then a clustering range
+SELECT * FROM orders_by_customer
+WHERE customer = 'c2' AND placed >= '2026-12-10' AND placed <= '2026-12-20';
+
+-- refused without ALLOW FILTERING
+SELECT * FROM orders_by_customer WHERE placed >= '2026-12-10';'''
+
+[[lesson.real]]
+title = "Python driver"
+lang = "Python"
+code = '''q = s.prepare("SELECT * FROM orders_by_customer WHERE customer = ? AND placed >= ?")
+for row in s.execute(q, ("c2", date(2026, 12, 10))):
+    print(row.placed, row.total)'''
+
+[[lesson.quiz]]
+q = "Which query is fast on PRIMARY KEY ((customer), placed)?"
+opts = ["WHERE placed > X", "WHERE customer = 'c2' AND placed > X", "WHERE total > 50"]
+a = 1
+why = "It names the partition key, then ranges over the clustering column."
+
+[[lesson.quiz]]
+q = "How does a secondary index query without the partition key run?"
+opts = ["On one node", "On every node, each checking its own local index", "It is refused"]
+a = 1
+why = "Each node indexes only its own rows, so the coordinator must ask all of them."
+
+[[lesson]]
+id = "cass-denorm"
+title = "One table per query"
+level = "Intermediate"
+sim = "cass-denorm"
+tags = ["cassandra", "denormalization", "data modelling", "batch"]
+what = "In Cassandra you design a table for each query and write the same data into each of them, instead of joining at read time."
+analogy = "A library that shelves a copy of each book by author and another copy by subject, so any visitor finds it in one place."
+problem = "The chat app also needs a page of everything one user wrote. The messages table is keyed by channel, so that page would scan the whole cluster."
+why = """Cassandra has no joins and no cheap scans, but writes are fast and disk is cheap.
+
+So you pay at write time, writing a row per table, and every read becomes one partition."""
+idea = """List the queries. For each, a table whose partition key is what the query gives.
+
+Write to all of them together, often in a logged batch so they don't drift apart."""
+watch = [
+  "Each post being written into two tables at once.",
+  "The channel page reading one partition.",
+  "The user page reading one partition, or scanning, depending on the design.",
+]
+explore = "Switch to one table and watch the user page turn into a full scan."
+use = "Any read pattern that needs a different partition key from the main table: by user, by day, by status."
+avoid = "Avoid a new table for a rare admin query; a scan run once a night can be fine."
+costs = [
+  "Every write costs one write per table.",
+  "The copies can disagree if one write fails and isn't retried.",
+]
+mistakes = [
+  "Writing the second table in a separate request and ignoring its failures.",
+  "Using a batch for many partitions just to save round trips; batches are for keeping tables in step, not speed.",
+]
+
+[[lesson.tries]]
+say = "Use a single table."
+set = { design = "one" }
+see = "Each post is one write, but ana's page needs ALLOW FILTERING and reads all 6 rows in 3 partitions to find 3."
+
+[[lesson.real]]
+title = "CQL"
+lang = "CQL"
+code = '''BEGIN BATCH
+  INSERT INTO messages_by_channel (channel, sent, author, body) VALUES (?, ?, ?, ?);
+  INSERT INTO messages_by_user (author, sent, channel, body) VALUES (?, ?, ?, ?);
+APPLY BATCH;'''
+
+[[lesson.real]]
+title = "Python driver"
+lang = "Python"
+code = '''from cassandra.query import BatchStatement
+b = BatchStatement()
+b.add(by_channel, (ch, sent, user, body))
+b.add(by_user, (user, sent, ch, body))
+s.execute(b)'''
+
+[[lesson.quiz]]
+q = "Why is writing the same message to two tables normal in Cassandra?"
+opts = ["Writes are cheap and it keeps every read to one partition", "It makes the data smaller", "Cassandra requires two tables"]
+a = 0
+why = "You trade extra writes and disk for reads that never scan."
+
+[[lesson.quiz]]
+q = "What does a logged batch of two inserts give you?"
+opts = ["Both or neither, eventually", "Faster writes", "A join"]
+a = 0
+why = "A logged batch is replayed until every statement in it has been applied."
+
+[[lesson]]
+id = "cass-cl"
+title = "Consistency levels: ONE, QUORUM, ALL"
+level = "Intermediate"
+sim = "cass-cl"
+tags = ["cassandra", "consistency level", "quorum", "tunable consistency"]
+what = "Each Cassandra read and write says how many replicas must answer: ONE, QUORUM (a majority) or ALL. That choice sets how fresh reads are and how many failures you can survive."
+analogy = "Asking friends what time the film starts: ask one and you may get an old answer; ask a majority and at least one of them heard the change."
+problem = "A user updates a balance, refreshes the page and sees the old balance."
+why = """A write at ONE returns as soon as one replica has it. A read at ONE may then ask a replica the write hasn't reached.
+
+If write replicas + read replicas > RF, the two groups always overlap, so the read sees the write."""
+idea = """With RF = 3: QUORUM = 2. Writes at QUORUM plus reads at QUORUM: 2 + 2 > 3, always fresh.
+
+ALL is fresh but fails if any replica is down."""
+watch = [
+  "The write's acknowledgement arriving after 1, 2 or 3 replicas.",
+  "The read asking the fastest replica, which the write reached last.",
+  "The stale-read count over 200 runs with random delays.",
+]
+explore = "Try ONE/ONE, then QUORUM/QUORUM, then ALL with a replica down."
+use = "QUORUM for both is the common default. ONE for data where a slightly old answer is fine, like view counts."
+avoid = "Avoid ALL for writes in production: one slow or dead replica fails the request."
+costs = [
+  "Higher levels wait for slower replicas, so latency rises.",
+  "Higher levels survive fewer failures.",
+]
+mistakes = [
+  "Writing at ONE and reading at ONE, then assuming a read sees the write you just made.",
+  "Using QUORUM across data centres when LOCAL_QUORUM was meant, adding a cross-region round trip.",
+]
+
+[[lesson.tries]]
+say = "Write at QUORUM, read at QUORUM."
+set = { w = "QUORUM", r = "QUORUM" }
+see = "2 + 2 > 3, and 0 stale reads in 200 runs."
+
+[[lesson.tries]]
+say = "Write at ALL with a replica down."
+set = { w = "ALL", r = "ONE", down = "yes" }
+see = "The second write fails because only 2 of 3 replicas can answer; over 200 runs, 200 of 600 operations fail."
+
+[[lesson.real]]
+title = "cqlsh"
+lang = "CQL"
+code = '''CONSISTENCY QUORUM;
+UPDATE accounts SET balance = 80 WHERE id = 'ana';
+SELECT balance FROM accounts WHERE id = 'ana';'''
+
+[[lesson.real]]
+title = "Python driver"
+lang = "Python"
+code = '''from cassandra import ConsistencyLevel
+from cassandra.query import SimpleStatement
+q = SimpleStatement("SELECT balance FROM accounts WHERE id = %s",
+                    consistency_level=ConsistencyLevel.QUORUM)
+s.execute(q, ("ana",))'''
+
+[[lesson.quiz]]
+q = "RF = 3. Which pair always reads its own write?"
+opts = ["Write ONE, read ONE", "Write QUORUM, read QUORUM", "Write ONE, read QUORUM"]
+a = 1
+why = "2 + 2 = 4 > 3, so the groups overlap. 1 + 2 = 3 isn't more than 3."
+
+[[lesson.quiz]]
+q = "RF = 3, one replica is down. Which level fails?"
+opts = ["ONE", "QUORUM", "ALL"]
+a = 2
+why = "ALL needs all 3 replicas; QUORUM needs only 2."
+
+[[lesson]]
+id = "cass-repair"
+title = "Hinted handoff and read repair"
+level = "Advanced"
+sim = "cass-repair"
+tags = ["cassandra", "hinted handoff", "read repair", "anti-entropy"]
+what = "Cassandra heals replicas that missed writes in three ways: hints kept for a node that was down, read repair when a read finds replicas disagreeing, and full repair run by an operator."
+analogy = "A neighbour takes in your parcel while you are away and hands it over when you come home; if they forget, you notice the gap the next time you compare notes."
+problem = "A replica was down for a few minutes. When it comes back it has old data, and reads that land on it return stale answers."
+why = """Writes still succeed at QUORUM while one replica is down, so the cluster stays available.
+
+But that replica now lags, and something must bring it up to date."""
+idea = """Hinted handoff: another node stores the missed write and replays it when the replica returns.
+
+Read repair: a read above ONE that sees an older version writes the newest one back to the stale replica."""
+watch = [
+  "A node going down and a hint being kept for it.",
+  "The hint replayed when the node returns.",
+  "Read repair writing the newest value back to a stale replica.",
+]
+explore = "Turn hints off and read repair on, then both off. Watch node C's value at the end."
+use = "Hints and read repair run on their own. Schedule full repair (nodetool repair, or a tool like Reaper) within gc_grace_seconds."
+avoid = "Don't rely on hints alone for long outages: they are kept only for max_hint_window, 3 hours by default."
+costs = [
+  "Hints take disk space on the node that keeps them.",
+  "Read repair adds writes to some reads.",
+]
+mistakes = [
+  "Never running full repair, so replicas drift and deleted data can come back.",
+  "Reading at ONE and expecting read repair to fix things; it needs a read that compares replicas.",
+]
+
+[[lesson.tries]]
+say = "Turn hinted handoff off."
+set = { hints = "off", rr = "on" }
+see = "C comes back with 1 item; the first read at ONE is stale, the QUORUM read repairs C, and the last read at ONE is fresh."
+
+[[lesson.tries]]
+say = "Turn both off."
+set = { hints = "off", rr = "off" }
+see = "C keeps 1 item to the end, and both reads at ONE return the old cart."
+
+[[lesson.real]]
+title = "nodetool"
+lang = "Shell"
+code = '''nodetool statushandoff        # is hinted handoff running?
+nodetool repair -pr shop      # repair this node's primary ranges'''
+
+[[lesson.real]]
+title = "cassandra.yaml"
+lang = "YAML"
+code = '''hinted_handoff_enabled: true
+max_hint_window: 3h'''
+
+[[lesson.quiz]]
+q = "What does hinted handoff do?"
+opts = ["Stores a missed write and replays it when the replica returns", "Picks a new leader", "Deletes old data"]
+a = 0
+why = "Another node keeps a hint for the down replica and delivers it later."
+
+[[lesson.quiz]]
+q = "A replica was down for two days. What brings it fully up to date?"
+opts = ["Hints", "A full repair", "Nothing is needed"]
+a = 1
+why = "Hints are kept only for max_hint_window (3 hours by default); longer gaps need repair."
+
+[[lesson]]
+id = "cass-write"
+title = "The write path: commit log, memtable, SSTable"
+level = "Intermediate"
+sim = "cass-write"
+tags = ["cassandra", "lsm tree", "memtable", "sstable", "commit log"]
+what = "A Cassandra write appends to a commit log on disk and updates a sorted table in memory (the memtable). When the memtable is full it is written out as an immutable file, an SSTable."
+analogy = "Jotting orders in a notebook (commit log) and on a whiteboard (memtable); when the board is full you copy it neatly onto a new page in the ledger (SSTable) and wipe it."
+problem = "A database that updates rows in place on disk must find each row first, which makes heavy write traffic slow."
+why = """Appending to a log and changing memory are both very fast, and flushing a whole sorted memtable at once writes disk in one sweep.
+
+Nothing on disk is ever updated in place."""
+idea = """Write = commit log append + memtable update. Memtable full = flush to a new SSTable, clear the log.
+
+A newer write to the same key just shadows the older one; timestamps decide which wins."""
+watch = [
+  "Each write appearing in the commit log and the memtable.",
+  "The memtable flushing as a new SSTable in key order.",
+  "The same key ending up in more than one place.",
+]
+explore = "Make the memtable hold 2 rows, then 5. Count the SSTables you end up with."
+use = "Write-heavy work like events, logs, messages and sensor data, where an LSM tree shines."
+avoid = "Avoid workloads that rewrite the same few rows constantly and read them hard; old versions pile up until compaction."
+costs = [
+  "Reads may have to look in several places.",
+  "Old versions take space until compaction removes them.",
+]
+mistakes = [
+  "Turning off the commit log for speed, then losing recent writes in a crash.",
+  "Thinking an UPDATE reads the old row first. It doesn't; it writes a new version.",
+]
+
+[[lesson.tries]]
+say = "Use a tiny memtable."
+set = { mem = 2 }
+see = "Three flushes: sst-1, sst-2 and sst-3, and ana and ben each exist in more than one place."
+
+[[lesson.real]]
+title = "nodetool"
+lang = "Shell"
+code = '''nodetool flush shop carts      # force the memtable to disk
+nodetool tablestats shop.carts # SSTable count, memtable size'''
+
+[[lesson.real]]
+title = "cassandra.yaml"
+lang = "YAML"
+code = '''commitlog_sync: periodic
+commitlog_sync_period: 10000ms
+memtable_heap_space: 2048MiB'''
+
+[[lesson.quiz]]
+q = "What happens on disk when you UPDATE a row in Cassandra?"
+opts = ["The old row is rewritten in place", "A commit log entry is appended", "The SSTable holding the row is changed"]
+a = 1
+why = "The write is appended to the commit log and kept in the memtable; SSTables are immutable."
+
+[[lesson.quiz]]
+q = "When is an SSTable created?"
+opts = ["On every write", "When the memtable is flushed", "When a read misses"]
+a = 1
+why = "A full memtable is written out in key order as a new SSTable."
+
+[[lesson]]
+id = "cass-read"
+title = "The read path and Bloom filters"
+level = "Advanced"
+sim = "cass-read"
+tags = ["cassandra", "bloom filter", "read path", "sstable"]
+what = "A read checks the memtable, then SSTables from newest to oldest. A Bloom filter per SSTable says 'definitely not here' or 'maybe here', so most tables are skipped without touching disk."
+analogy = "Before searching a box in the attic, you check the label on it: if the label says no winter clothes, you don't open it."
+problem = "After many flushes a node has dozens of SSTables. Opening each one for every read would be far too slow."
+why = """A Bloom filter is a small bit array in memory. It never says no when the key is there, so skipping on 'no' is safe.
+
+It sometimes says maybe when the key isn't there (a false positive), costing one wasted disk read."""
+idea = """Each key sets k bits in the filter. To test a key, check its k bits: any 0 means definitely absent.
+
+More bits per key means fewer false positives."""
+watch = [
+  "Each table being skipped by its key range or its filter.",
+  "The key's bit positions lighting up in each filter.",
+  "A false positive costing a disk read for nothing.",
+]
+explore = "Read jay with a 32-bit filter, eve with an 8-bit filter, then ana with no filter."
+use = "Every SSTable read in Cassandra, ScyllaDB, RocksDB and HBase goes through a filter like this."
+avoid = "Don't shrink filters (raise bloom_filter_fp_chance) on tables that get many reads for missing keys."
+costs = [
+  "Filters take memory on every node.",
+  "False positives still happen, and each costs a disk read.",
+]
+mistakes = [
+  "Thinking a 'maybe' means the key exists.",
+  "Ignoring read latency as SSTable count grows; the fix is compaction, not bigger filters.",
+]
+
+[[lesson.tries]]
+say = "Read a missing key with a small filter."
+set = { key = "eve", bits = "8" }
+see = "Three false positives: the filters of sst-3, sst-2 and sst-1 all say maybe, so 3 disk reads find nothing."
+
+[[lesson.tries]]
+say = "Read a missing key with a 32-bit filter."
+set = { key = "jay", bits = "32" }
+see = "Even a bigger filter can be wrong: sst-3's filter says maybe, one wasted disk read."
+
+[[lesson.real]]
+title = "CQL"
+lang = "CQL"
+code = '''ALTER TABLE carts WITH bloom_filter_fp_chance = 0.01;'''
+
+[[lesson.real]]
+title = "Python: a Bloom filter"
+lang = "Python"
+code = '''import mmh3
+class Bloom:
+    def __init__(self, m, k): self.bits, self.m, self.k = [0] * m, m, k
+    def _pos(self, s): return [mmh3.hash(s, i) % self.m for i in range(self.k)]
+    def add(self, s):
+        for i in self._pos(s): self.bits[i] = 1
+    def maybe(self, s): return all(self.bits[i] for i in self._pos(s))'''
+
+[[lesson.quiz]]
+q = "A Bloom filter says 'definitely not here'. Can the key be in that SSTable?"
+opts = ["Yes, sometimes", "No, never", "Only after compaction"]
+a = 1
+why = "Bloom filters have no false negatives: every key added set all of its bits."
+
+[[lesson.quiz]]
+q = "What does a false positive cost?"
+opts = ["A wrong answer", "One wasted disk read", "Lost data"]
+a = 1
+why = "The node looks in the SSTable, finds nothing and moves on; the answer is still correct."
+
+[[lesson]]
+id = "cass-tombstone"
+title = "Deletes are writes: tombstones"
+level = "Advanced"
+sim = "cass-tombstone"
+tags = ["cassandra", "tombstone", "delete", "gc_grace_seconds"]
+what = "Because SSTables can't be changed, a DELETE writes a marker called a tombstone that hides older data. The data and the tombstone are removed only later, during compaction."
+analogy = "Crossing an entry out in a printed ledger with a dated note, instead of tearing the page out; the next reprint leaves both out."
+problem = "A team deletes thousands of rows, yet disk use goes up and some reads get slower. Then a deleted row comes back."
+why = """Tombstones must live long enough for every replica to learn about the delete, through hints or repair.
+
+That period is gc_grace_seconds, 10 days by default."""
+idea = """Delete = a write of a tombstone with a timestamp. Reads let the newest timestamp win.
+
+Compaction drops shadowed data at once, and the tombstone only after gc_grace_seconds."""
+watch = [
+  "The tombstone written next to the old row.",
+  "A read returning nothing because the tombstone is newer.",
+  "Compaction dropping the old row, and the tombstone too or not.",
+]
+explore = "Switch gc_grace_seconds between passed and not passed, and compare what is left after compaction."
+use = "Every delete, every TTL expiry and every write of null creates a tombstone; know where yours come from."
+avoid = "Avoid queue-like tables where you delete what you just read; each read wades through the tombstones."
+costs = [
+  "Tombstones take space and slow reads until they are purged.",
+  "Repair must run within gc_grace_seconds or deleted data can return.",
+]
+mistakes = [
+  "Setting gc_grace_seconds to 0 on a replicated table without frequent repair.",
+  "Inserting null into columns, which writes tombstones you never meant to.",
+]
+
+[[lesson.tries]]
+say = "Let gc_grace_seconds pass before compaction."
+set = { grace = "passed" }
+see = "Compaction drops both the old cart and the tombstone: ben's data is gone from disk."
+
+[[lesson.real]]
+title = "CQL"
+lang = "CQL"
+code = '''DELETE FROM carts WHERE user = 'ben';
+ALTER TABLE carts WITH gc_grace_seconds = 864000;  -- 10 days'''
+
+[[lesson.real]]
+title = "cassandra.yaml"
+lang = "YAML"
+code = '''tombstone_warn_threshold: 1000
+tombstone_failure_threshold: 100000'''
+
+[[lesson.quiz]]
+q = "What does DELETE write to disk?"
+opts = ["Nothing", "A tombstone", "A new SSTable without the row"]
+a = 1
+why = "The delete is a write of a tombstone that shadows older versions."
+
+[[lesson.quiz]]
+q = "Why are tombstones kept for gc_grace_seconds?"
+opts = ["So replicas that missed the delete learn about it", "To make reads faster", "Because compaction is slow"]
+a = 0
+why = "Drop the tombstone too soon and a replica still holding the data can bring it back."
+
+[[lesson]]
+id = "cass-compact"
+title = "Compaction"
+level = "Advanced"
+sim = "cass-compact"
+tags = ["cassandra", "compaction", "lsm tree", "read amplification"]
+what = "Compaction merges several SSTables into one, keeping only the newest version of each row and dropping data that tombstones have hidden."
+analogy = "Merging a pile of dated notes into one clean list, crossing out every superseded line."
+problem = "A busy table has many SSTables full of old versions. Reads check more and more files, and disk fills with data nobody can see."
+why = """Every flush adds a file and every update leaves an old version behind.
+
+Merging in the background, while the files are already sorted, costs one sequential pass and leaves fewer files to search."""
+idea = """Merge sorted files like the merge step of merge sort; for each key keep the newest timestamp.
+
+The strategy decides which files merge when: size-tiered, leveled, time-window, or unified in Cassandra 5."""
+watch = [
+  "SSTables piling up round after round.",
+  "A read checking several tables before it finds the newest version.",
+  "Compaction turning them into one and the same read checking one.",
+]
+explore = "Set 5 update rounds and compare rows on disk before and after compaction."
+use = "Compaction runs on its own; pick the strategy that fits the table: LCS for read-heavy, TWCS for time series."
+avoid = "Avoid triggering major compaction by hand on big tables; it makes one huge file that is costly to compact again."
+costs = [
+  "Compaction uses disk bandwidth and CPU in the background.",
+  "Size-tiered compaction needs free disk space for the merged copy.",
+]
+mistakes = [
+  "Letting disks fill above about half with size-tiered compaction, leaving no room to merge.",
+  "Using time-window compaction for data that gets updated or deleted out of order.",
+]
+
+[[lesson.tries]]
+say = "Run only two rounds."
+set = { rounds = 2 }
+see = "Compaction reads both SSTables and drops nothing, since no cart was written twice yet."
+
+[[lesson.real]]
+title = "CQL"
+lang = "CQL"
+code = '''ALTER TABLE carts WITH compaction = {
+  'class': 'LeveledCompactionStrategy', 'sstable_size_in_mb': 160 };'''
+
+[[lesson.real]]
+title = "nodetool"
+lang = "Shell"
+code = '''nodetool compactionstats    # what is compacting now
+nodetool tablestats shop.carts'''
+
+[[lesson.quiz]]
+q = "What does compaction keep when a key appears in three SSTables?"
+opts = ["All three versions", "The version with the newest timestamp", "The first one written"]
+a = 1
+why = "Newest timestamp wins; the others are dropped."
+
+[[lesson.quiz]]
+q = "Which strategy suits time-series data written once and expired by TTL?"
+opts = ["Time-window (TWCS)", "Size-tiered (STCS)", "No compaction"]
+a = 0
+why = "TWCS groups SSTables by time window, so whole expired windows drop at once."
+
+[[lesson]]
+id = "cass-buckets"
+title = "Keep partitions bounded: time buckets"
+level = "Intermediate"
+sim = "cass-buckets"
+tags = ["cassandra", "wide partition", "time series", "bucketing"]
+what = "A partition key that never changes for a stream of data makes one partition grow forever. Adding a time bucket to the key starts a fresh partition every day or month."
+analogy = "Starting a new notebook each month instead of gluing pages into one notebook until it won't close."
+problem = "A sensor table keyed by sensor works for a month. A year later one partition is hundreds of megabytes and reads, repairs and compaction on it crawl."
+why = """A partition always lives on the same replicas and is handled as one unit.
+
+Common guidance is to keep partitions under about 100 MB and well under 100,000 rows."""
+idea = """Partition key (sensor, day) or (sensor, month). Choose the bucket from the write rate so one bucket stays well under the limit.
+
+Queries over a long period read one partition per bucket."""
+watch = [
+  "The partition's bar growing over a day, week, month and year.",
+  "New partitions starting with each bucket.",
+  "The size crossing the 100 MB guideline, or never reaching it.",
+]
+explore = "Set 60 readings a minute and compare no bucket, month and day."
+use = "Time series, chat messages, event logs, activity feeds: anything keyed by an owner that keeps receiving rows."
+avoid = "Don't pick a bucket so small that normal queries read hundreds of partitions."
+costs = [
+  "A query spanning many buckets makes many reads.",
+  "The app must work out which buckets a time range covers.",
+]
+mistakes = [
+  "Bucketing by a fixed size chosen on day one and never checking the real write rate.",
+  "Forgetting that a few very busy keys (one huge customer) can still outgrow the bucket.",
+]
+
+[[lesson.tries]]
+say = "Bucket by month at 60 readings a minute."
+set = { bucket = "month", rate = 60 }
+see = "Each month's partition reaches about 148 MB, past the 100 MB guideline, so the end step suggests a day bucket."
+
+[[lesson.tries]]
+say = "Bucket by day."
+set = { bucket = "day", rate = 10 }
+see = "365 partitions after a year, each 14,400 rows and about 0.8 MB."
+
+[[lesson.real]]
+title = "CQL"
+lang = "CQL"
+code = '''CREATE TABLE readings (
+  sensor text, day date, ts timestamp, value double,
+  PRIMARY KEY ((sensor, day), ts)
+) WITH CLUSTERING ORDER BY (ts DESC)
+  AND compaction = {'class': 'TimeWindowCompactionStrategy'};'''
+
+[[lesson.real]]
+title = "Python: buckets for a range"
+lang = "Python"
+code = '''from datetime import date, timedelta
+def days(start, end):
+    d = start
+    while d <= end:
+        yield d
+        d += timedelta(days=1)
+rows = [r for d in days(a, b) for r in s.execute(q, ("s1", d))]'''
+
+[[lesson.quiz]]
+q = "Why is PRIMARY KEY ((sensor), ts) risky for a sensor that writes forever?"
+opts = ["ts can't be sorted", "The sensor's partition grows without limit", "Writes are refused"]
+a = 1
+why = "Every reading of that sensor lands in the same partition, forever."
+
+[[lesson.quiz]]
+q = "What is the cost of bucketing by day?"
+opts = ["Queries over a month read about 30 partitions", "Writes become slower", "Data is lost at midnight"]
+a = 0
+why = "Each day is its own partition, so a long range reads one per day."

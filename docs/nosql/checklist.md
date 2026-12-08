@@ -81,6 +81,39 @@ Checks that apply to every row:
 | Eviction policies | When memory is full: eviction policies | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 3 | 2 |
 | Redis Cluster and hash slots | Redis Cluster: 16,384 hash slots | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 1 | 2 |
 
+## Cassandra
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Choosing the primary key | Choosing the primary key | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| The token ring and virtual nodes | The token ring and virtual nodes | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Replication factor and failures | Replication factor and failures | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Adding a node: who moves? | Adding a node: who moves? | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| What a query may ask | What a query may ask | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| One table per query | One table per query | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
+| Keep partitions bounded: time buckets | Keep partitions bounded: time buckets | calc | arithmetic from the assumptions printed under the stage (no external oracle) | 2 | 2 |
+| Consistency levels: ONE, QUORUM, ALL | Consistency levels: ONE, QUORUM, ALL | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Hinted handoff and read repair | Hinted handoff and read repair | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| The write path: commit log, memtable, SSTable | The write path: commit log, memtable, SSTable | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
+| The read path and Bloom filters | The read path and Bloom filters | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
+| Deletes are writes: tombstones | Deletes are writes: tombstones | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
+| Compaction | Compaction | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 1 | 2 |
+
+## Vector databases
+
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Three ways to measure "close" | Three ways to measure "close" | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Exact search compares with every vector | Exact search compares with every vector | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 1 | 2 |
+| HNSW: a graph with express lanes | HNSW: a graph with express lanes | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 1 | 2 |
+| HNSW search: zoom in layer by layer | HNSW search: zoom in layer by layer | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 1 | 2 |
+| IVF: search only the nearest clusters | IVF: search only the nearest clusters | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Recall versus work | Recall versus work | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 1 | 2 |
+| Filters: before or after the search? | Filters: before or after the search? | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Hybrid search: keywords and meaning | Hybrid search: keywords and meaning | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Quantization: smaller vectors | Quantization: smaller vectors | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+| Chunking: what retrieval can find | Chunking: what retrieval can find | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
+
 ## Not built yet
 
-Cassandra and graph, and vector tracks; the playground; practice problems; interview questions. They appear here as they ship.
+Graph track; the playground; practice problems; interview questions. They appear here as they ship.

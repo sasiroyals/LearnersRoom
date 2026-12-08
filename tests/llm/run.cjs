@@ -2,7 +2,8 @@
    {tries:[[sim, set], …]}  -> every step's note, why, deep, metrics and log as one text per try, or its error
    {forward:[[id, …], …]}   -> the teaching model's logits for each prompt
    {bpe:{merges:n, texts:[…]}} -> the learned merges and the encoding of each text
-   {pca:true}                -> the 2-D map's coordinates and component directions */
+   {pca:true}                -> the 2-D map's coordinates and component directions
+   {rag:true}                -> the help centre's chunk terms, question terms, BM25 scores, LSA singular values and embedding cosines */
 const H = require('./harness.cjs');
 const job = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const out = {};
@@ -19,4 +20,9 @@ if (job.tries) out.tries = job.tries.map(([id, set]) => {
 if (job.forward) out.forward = job.forward.map(ids => H.lmForward(ids).logits);
 if (job.bpe) { const B = H.lmBpe(); out.bpe = { merges: B.merges.slice(0, job.bpe.merges).map(([a, b]) => [a, b]), enc: job.bpe.texts.map(t => H.lmBpeEncode(B, t).map(x => x.id)) }; }
 if (job.pca) { const M = H.lmMap(); out.pca = { comps: M.comps, at: M.at }; }
+if (job.rag) {
+  const R = H.rag, I = R.ragIndex({}), qs = H.RAG.question.map(q => q.q);
+  out.rag = { chunks: I.chunks.map(c => c.terms), qterms: qs.map(q => R.ragTerms(q)), sv: I.eig.map(e => Math.sqrt(e.val)),
+    bm25: qs.map(q => I.chunks.map(c => R.ragBm25(I, R.ragTerms(q), c))), cos: qs.map(q => { const e = R.ragQ(I, q); return I.E.map(x => R.ragCos(e, x)); }) };
+}
 process.stdout.write(JSON.stringify(out));
