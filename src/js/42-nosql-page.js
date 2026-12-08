@@ -1,7 +1,7 @@
 /* 42-nosql-page.js: the NoSQL and Distributed Databases module (#/nosql).
 
-   Four parts: Learn (the curriculum and its lessons), Playground (43-nosql-play.js), Practice (44-nosql-practice.js)
-   and Interview prep (45-nosql-interview.js). Content is data: content/nosql/*.toml, built into NOSQL_DATA.
+   Four parts: Learn (the curriculum and its lessons), Playground (42a-nosql-play.js), Practice (42b-nosql-practice.js)
+   and Interview prep (42c-nosql-interview.js). Content is data: content/nosql/*.toml, built into NOSQL_DATA.
 
    A lesson uses the site's three-column desk. Left: the guide, in the order the module teaches (the problem, why the
    idea exists, the idea, what to watch, then experiments, the real syntax, trade-offs and optional questions).

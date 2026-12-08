@@ -44,7 +44,7 @@ def gen(rng):
             ops.append(o)
         elif r < .6:
             key = {"pk": rng.choice(users), "sk": sk()}
-            ue = rng.choice(["SET amt = amt + :n", "SET #s = :s", "ADD amt :n", "SET amt = if_not_exists(amt, :n)", "REMOVE gsi1pk", "SET tags = list_append(if_not_exists(tags, :e), :l)"])
+            ue = rng.choice(["SET amt = amt + :n", "SET #s = :s", "ADD amt :n", "SET amt = if_not_exists(amt, :n)", "REMOVE gsi1pk", "SET tags = list_append(if_not_exists(tags, :e), :l)", "SET status = :s"])
             vals = {}
             if ":n" in ue: vals[":n"] = rng.randint(1, 9)
             if ":s" in ue: vals[":s"] = rng.choice(["PAID", "SHIPPED"])

@@ -105,6 +105,35 @@ def test_problems_and_interview_questions_point_at_real_lessons():
                 assert set(item.get("lessons", [])) <= set(lessons), f"{path.name}: {item.get('id')} names an unknown lesson"
 
 
+PROBLEM_FIELDS = ["id", "level", "engine", "title", "lessons", "prompt", "judge", "solution", "wrong", "hints", "explain"]
+LIMITS = {"stage", "max_docs", "no_sort", "op", "max_scanned"}
+
+
+def load_problems():
+    return [p for path in sorted((NOSQL / "problems").glob("*.toml")) for p in tomllib.loads(path.read_text())["problem"]]
+
+
+def test_sixty_practice_problems_15_easy_25_medium_20_hard():
+    probs = load_problems()
+    levels = [p["level"] for p in probs]
+    assert (levels.count("easy"), levels.count("medium"), levels.count("hard")) == (15, 25, 20)
+    assert len({p["id"] for p in probs}) == len(probs), "duplicate problem id"
+    assert {p["engine"] for p in probs} == {"mongo", "redis", "ddb"}
+
+
+def test_practice_problems_are_complete():
+    for p in load_problems():
+        for f in PROBLEM_FIELDS:
+            assert p.get(f), f"{p.get('id')}: {f} is missing or empty"
+        assert re.fullmatch(r"nq-[emh]\d\d-[a-z0-9-]+", p["id"]) and p["id"][3] == p["level"][0], p["id"]
+        assert p["judge"] in ("result", "state"), p["id"]
+        assert p["solution"].strip() != p["wrong"].strip(), p["id"]
+        assert p["hints"] and all(h.strip() for h in p["hints"]), p["id"]
+        assert set(p.get("limits", {})) <= LIMITS, p["id"]
+        for f in ("prompt", "explain", "title"):
+            assert not BANNED.search(p[f]), p["id"]
+
+
 def test_verification_checklist_is_current():
     import subprocess, sys
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "nosql_checklist.py"), "--check"], capture_output=True, text=True)

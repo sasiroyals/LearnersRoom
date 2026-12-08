@@ -1,0 +1,199 @@
+# Easy NoSQL practice problems (15). Original problems on the Playground's shop data (src/js/42a-nosql-play.js).
+# Each answer runs on the same models as the Playground and is judged against `solution`, on the data and on a changed
+# copy of it. `wrong` is a common mistake that must fail (tests/e2e/check_nosql_problems.cjs). Format: content/nosql/README.md.
+
+[[problem]]
+id = "nq-e01-cheap-herbs"
+level = "easy"
+engine = "mongo"
+title = "Herbs under 5"
+lessons = ["mongo-find"]
+prompt = "A customer wants a cheap herb. Find every product in the products collection whose cat is \"herb\" and whose price is below 5. Return the whole documents."
+judge = "result"
+solution = 'db.products.find({ cat: "herb", price: { $lt: 5 } })'
+wrong = 'db.products.find({ cat: "herb", price: { $lte: 5 } })'
+hints = ["Put both conditions in one filter document: they are joined with AND.", "\"Below 5\" is $lt; $lte would also keep a price of exactly 5."]
+explain = "Two fields in one filter must both match. $lt is a strict less-than, so a herb priced exactly 5 is left out."
+
+[[problem]]
+id = "nq-e02-empty-shelves"
+level = "easy"
+engine = "mongo"
+title = "Empty shelves"
+lessons = ["mongo-find"]
+prompt = "List the names of products with no stock left (stock is 0). Return only the name field, without _id."
+judge = "result"
+solution = 'db.products.find({ stock: 0 }, { name: 1, _id: 0 })'
+wrong = 'db.products.find({ stock: 0 }, { name: 1 })'
+hints = ["The second argument of find is the projection.", "_id is always returned unless you set _id: 0."]
+explain = "The projection { name: 1, _id: 0 } keeps the name and drops the _id, which MongoDB otherwise includes by default."
+
+[[problem]]
+id = "nq-e03-pet-safe"
+level = "easy"
+engine = "mongo"
+title = "Safe for pets"
+lessons = ["mongo-arrays"]
+prompt = "Each product has a tags array. Find the products tagged \"pet-safe\" (they may have other tags too). Return their name, with _id."
+judge = "result"
+solution = 'db.products.find({ tags: "pet-safe" }, { name: 1 })'
+wrong = 'db.products.find({ tags: ["pet-safe"] }, { name: 1 })'
+hints = ["Comparing an array field with a single value matches when any element equals it.", "Writing [\"pet-safe\"] would ask for an array that is exactly that, one element long."]
+explain = "{ tags: \"pet-safe\" } looks inside the array: any element equal to the value is a match. An array literal would demand the whole array be identical."
+
+[[problem]]
+id = "nq-e04-top-three"
+level = "easy"
+engine = "mongo"
+title = "The three priciest"
+lessons = ["mongo-find"]
+prompt = "Show the three most expensive products, most expensive first. Return name and price (and _id)."
+judge = "result"
+solution = 'db.products.find({}, { name: 1, price: 1 }).sort({ price: -1 }).limit(3)'
+wrong = 'db.products.find({}, { name: 1, price: 1 }).sort({ price: 1 }).limit(3)'
+hints = ["Sort by price with -1 for descending.", "Then .limit(3) keeps the first three."]
+explain = "sort({ price: -1 }) puts the highest price first and limit(3) stops after three documents."
+
+[[problem]]
+id = "nq-e05-paid-count"
+level = "easy"
+engine = "mongo"
+title = "How many are paid?"
+lessons = ["mongo-find"]
+prompt = "Count the orders whose status is \"paid\"."
+judge = "result"
+solution = 'db.orders.countDocuments({ status: "paid" })'
+wrong = 'db.orders.countDocuments({ status: "pending" })'
+hints = ["countDocuments takes the same filter as find."]
+explain = "countDocuments returns a number: how many documents match the filter."
+
+[[problem]]
+id = "nq-e06-add-sage"
+level = "easy"
+engine = "mongo"
+title = "A new product"
+lessons = ["mongo-insert"]
+prompt = "Add Sage to the products collection with _id 10, name \"Sage\", cat \"herb\", price 5, stock 20 and tags [\"kitchen\"]."
+judge = "state"
+solution = 'db.products.insertOne({ _id: 10, name: "Sage", cat: "herb", price: 5, stock: 20, tags: ["kitchen"] })'
+wrong = 'db.products.insertOne({ name: "Sage", cat: "herb", price: 5, stock: 20, tags: ["kitchen"] })'
+hints = ["insertOne takes one document.", "Give the _id yourself, or MongoDB makes an ObjectId."]
+explain = "insertOne stores the document as given. Without _id: 10 the driver would generate an ObjectId, and the document would not be the one asked for."
+
+[[problem]]
+id = "nq-e07-restock-fern"
+level = "easy"
+engine = "mongo"
+title = "Restock the Fern"
+lessons = ["mongo-update"]
+prompt = "Ten Ferns arrived. Set the Fern's stock to 10 without touching any of its other fields."
+judge = "state"
+solution = 'db.products.updateOne({ name: "Fern" }, { $set: { stock: 10 } })'
+wrong = 'db.products.replaceOne({ name: "Fern" }, { name: "Fern", stock: 10 })'
+hints = ["$set changes only the fields you name.", "replaceOne would throw away every field you don't repeat."]
+explain = "updateOne with $set edits one field in place. replaceOne swaps the whole document, losing price, tags and ratings."
+
+[[problem]]
+id = "nq-e08-count-view"
+level = "easy"
+engine = "redis"
+title = "Count a page view"
+lessons = ["redis-strings"]
+prompt = "The key page:home:views counts views of the home page. Record one more view, then read the counter back."
+judge = "result"
+solution = "INCR page:home:views\nGET page:home:views"
+wrong = "SET page:home:views 121\nGET page:home:views"
+hints = ["INCR adds 1 inside Redis, so two visitors at once never lose a count.", "Finish with GET so your last command reads the value."]
+explain = "INCR is atomic: Redis reads, adds and writes in one step. Setting a number you calculated yourself breaks as soon as the counter is different."
+
+[[problem]]
+id = "nq-e09-one-field"
+level = "easy"
+engine = "redis"
+title = "Just the plan"
+lessons = ["redis-hashes"]
+prompt = "user:ana is a hash. Read only her plan field."
+judge = "result"
+solution = "HGET user:ana plan"
+wrong = "HGETALL user:ana"
+hints = ["HGET reads one field of a hash."]
+explain = "HGET returns one field without sending the whole hash over the network."
+
+[[problem]]
+id = "nq-e10-cart-size"
+level = "easy"
+engine = "redis"
+title = "How full is the cart?"
+lessons = ["redis-lists"]
+prompt = "cart:ana is a list of product names. Find how many items it holds, without reading them."
+judge = "result"
+solution = "LLEN cart:ana"
+wrong = "LRANGE cart:ana 0 -1"
+hints = ["One command returns a list's length."]
+explain = "LLEN returns the length directly; Redis keeps it, so it costs the same for 2 items or 2 million."
+
+[[problem]]
+id = "nq-e11-leader"
+level = "easy"
+engine = "redis"
+title = "Who is winning?"
+lessons = ["redis-zsets"]
+prompt = "leaderboard is a sorted set of players and their points. Return only the player with the most points."
+judge = "result"
+solution = "ZREVRANGE leaderboard 0 0"
+wrong = "ZRANGE leaderboard 0 0"
+hints = ["Sorted sets keep members ordered by score, lowest first.", "ZREVRANGE reads from the highest score down."]
+explain = "ZREVRANGE leaderboard 0 0 reads one member from the top. ZRANGE would give the lowest score."
+
+[[problem]]
+id = "nq-e12-cy-orders"
+level = "easy"
+engine = "ddb"
+title = "All of cy's orders"
+lessons = ["ddb-query"]
+prompt = "The Orders table has partition key customer and sort key placed. Read every order of customer \"cy\", oldest first, without scanning the table."
+judge = "result"
+limits = { op = "query" }
+solution = 'query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "cy" } })'
+wrong = 'scan({ FilterExpression: "customer = :c", ExpressionAttributeValues: { ":c": "cy" } })'
+hints = ["query reads one partition: name the partition key in KeyConditionExpression.", "Values go in ExpressionAttributeValues with a colon, like :c."]
+explain = "A query goes straight to the partition holding cy's items and returns them in sort-key order. A scan would read and bill every item in the table."
+
+[[problem]]
+id = "nq-e13-one-order"
+level = "easy"
+engine = "ddb"
+title = "Fetch one order"
+lessons = ["ddb-table"]
+prompt = "Read the single order of customer \"ben\" placed \"2025-01-20#o103\"."
+judge = "result"
+solution = 'get({ Key: { customer: "ben", placed: "2025-01-20#o103" } })'
+wrong = 'get({ Key: { customer: "ben", placed: "2025-01-20" } })'
+hints = ["get needs the full primary key: partition key and sort key.", "The sort key value must match exactly, including the #o103 part."]
+explain = "get reads one item by its whole key. A partial sort key value finds nothing: get does not do prefix matching."
+
+[[problem]]
+id = "nq-e14-new-order"
+level = "easy"
+engine = "ddb"
+title = "Store a new order"
+lessons = ["ddb-table"]
+prompt = "Store a new order: customer \"ben\", placed \"2025-04-02#o121\", total 48, status \"paid\"."
+judge = "state"
+solution = 'put({ Item: { customer: "ben", placed: "2025-04-02#o121", total: 48, status: "paid" } })'
+wrong = 'put({ Item: { customer: "ben", placed: "2025-04-02", total: 48, status: "paid" } })'
+hints = ["put takes the whole item, keys included."]
+explain = "put writes the item under its primary key (customer, placed). Every attribute you include is stored."
+
+[[problem]]
+id = "nq-e15-delete-order"
+level = "easy"
+engine = "ddb"
+title = "Cancel an order"
+lessons = ["ddb-table"]
+prompt = "Customer \"sam\" cancelled the order placed \"2025-02-17#o109\". Delete it."
+judge = "state"
+solution = 'delete({ Key: { customer: "sam", placed: "2025-02-17#o109" } })'
+wrong = 'delete({ Key: { customer: "sam", placed: "2025-03-05#o112" } })'
+hints = ["delete takes the full key, like get."]
+explain = "delete removes the item with that exact key. It succeeds even when no item has the key, so check the key carefully."

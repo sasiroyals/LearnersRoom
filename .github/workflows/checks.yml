@@ -79,7 +79,8 @@ jobs:
 
   nosql-oracles:
     # The NoSQL module's engines against real or independent implementations: mingo (MongoDB queries), PyMongo's
-    # bson (BSON bytes), a real redis-server, moto (DynamoDB) and the DataStax Cassandra driver (Murmur3 tokens).
+    # bson (BSON bytes), a real redis-server, moto (DynamoDB), the DataStax Cassandra driver (Murmur3 tokens) and NetworkX
+    # (graph algorithms).
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -90,7 +91,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y redis-server
-      - run: pip install pymongo redis boto3 "moto[dynamodb]>=5" cassandra-driver
+      - run: pip install pymongo redis boto3 "moto[dynamodb]>=5" cassandra-driver networkx scipy
       - run: npm install
       - name: document engine matches mingo
         run: node tests/nosql/doc.test.cjs
@@ -104,3 +105,5 @@ jobs:
         run: python tests/nosql/check_dist.py
       - name: vector, graph and time-series maths
         run: node tests/nosql/vector.test.cjs
+      - name: graph model matches NetworkX (paths, components, PageRank) and brute-force pattern matching
+        run: python tests/nosql/check_graph.py

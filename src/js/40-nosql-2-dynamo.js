@@ -53,6 +53,7 @@ function nqDdbLex(src){
   }
   return t;
 }
+function nqDdbReserved(w, src){ if(NQ_DDB_RESERVED.has(String(w).toUpperCase())) throw new NqDdbError('ValidationException', `Invalid expression "${src}": Attribute name is a reserved keyword; reserved keyword: ${w}`); }
 function nqDdbParser(src, names, values){
   const T = nqDdbLex(src); let p = 0;
   const peek = (k, v)=> T[p] && T[p].k===k && (v===undefined || T[p].v===v);
@@ -60,7 +61,7 @@ function nqDdbParser(src, names, values){
   const usedNames = new Set(), usedVals = new Set();
   const path = ()=>{
     const parts = [];
-    const one = ()=>{ if(peek('name')){ const n = eat('name').v; if(!names || !(n in names)) throw new NqDdbError('ValidationException', `An expression attribute name used in the document path is not defined; attribute name: ${n}`); usedNames.add(n); return names[n]; } return eat('id').v; };
+    const one = ()=>{ if(peek('name')){ const n = eat('name').v; if(!names || !(n in names)) throw new NqDdbError('ValidationException', `An expression attribute name used in the document path is not defined; attribute name: ${n}`); usedNames.add(n); return names[n]; } const w = eat('id').v; nqDdbReserved(w, src); return w; };
     parts.push(one());
     for(;;){ if(peek('op', '.')){ p++; parts.push(one()); } else if(peek('op', '[')){ p++; parts.push(eat('num').v); eat('op', ']'); } else break; }
     return {path:parts};
@@ -295,7 +296,7 @@ function nqDdbClone(v){ if(v instanceof Set) return new Set(v); if(Array.isArray
 function nqDdbProject(it, expr, names){
   if(!expr) return nqDdbClone(it);
   const out = {};
-  for(const raw of expr.split(',')){ const parts = raw.trim().split('.').map(p=> p[0]==='#' ? names[p] : p); const v = nqDdbGetPath(it, parts); if(v===undefined) continue;
+  for(const raw of expr.split(',')){ const parts = raw.trim().split('.').map(p=>{ if(p[0]==='#'){ if(!names || !(p in names)) throw new NqDdbError('ValidationException', `An expression attribute name used in the document path is not defined; attribute name: ${p}`); return names[p]; } nqDdbReserved(p, expr); return p; }); const v = nqDdbGetPath(it, parts); if(v===undefined) continue;
     let cur = out; parts.forEach((p, i)=>{ if(i===parts.length - 1) cur[p] = nqDdbClone(v); else cur = cur[p] = cur[p] || {}; }); }
   return out;
 }
