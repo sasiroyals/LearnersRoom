@@ -21,7 +21,7 @@ function lrTierOf(kind, id){
     return easy.includes(id) ? 'free' : 'premium';
   }
   if(kind==='sd'){
-    if(SD_CONCEPTS[id]) return SD_CONCEPT_CATALOG.slice(0, 4).some(c=> c.id===id) ? 'free' : 'premium';
+    if(SD_CONCEPTS[id]) return SD_CONCEPT_CATALOG.some(c=> c.id===id && c.free) ? 'free' : 'premium';   /* `free = true` in concepts/catalog.toml, by id, so reordering cannot change it */
     return id==='url-shortener' ? 'free' : 'premium';
   }
   if(kind==='build') return id==='url-shortener' ? 'free' : 'premium';         /* the playground challenge of the same problem */

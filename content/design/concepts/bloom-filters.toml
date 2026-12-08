@@ -1,6 +1,6 @@
 id = "bloom-filters"
 title = "Bloom filters"
-stage = "blocks"
+stage = "data"
 focus = "Answering 'seen it before?' in a few bits per item"
 icon = "cache"
 lab = "bloom"

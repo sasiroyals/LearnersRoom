@@ -1,225 +1,296 @@
 # System Design concepts: the basics every interview problem is built from, in teaching order.
-# A concept opens once content/design/concepts/<id>.toml exists; the rest show as "Soon".
-# Each concept belongs to one stage. `focus` is the one-line promise shown in the list.
+# Ten stages, from one server to running in the cloud. A concept is listed here only once content/design/concepts/<id>.toml
+# is written (tests/test_concepts.py checks both ways), so the list never shows a lesson that does not exist.
+# Fields: `focus` is the one-line promise shown in the list. `needs` lists concepts to finish first (always earlier in
+# this file). `deeper` links the matching lessons of the SQL (sql/<id>) and NoSQL (nosql/<id>) tracks instead of
+# repeating them here. `free = true` marks the free preview; it is set by id, so reordering never changes who can
+# open what (src/js/07b-access.js reads it).
 
 [[stage]]
 id = "foundations"
-title = "How the web works"
-blurb = "What really happens between pressing Enter and seeing a page."
+title = "Servers and networks"
+blurb = "What a server is, what is inside one, and how machines find and talk to each other."
+
+[[stage]]
+id = "lifecycle"
+title = "Requests and communication"
+blurb = "Follow one request from the browser to the data and back, and the ways services talk."
+
+[[stage]]
+id = "capacity"
+title = "Capacity and performance"
+blurb = "How fast, how much and how full: the numbers that tell you when a design will strain."
 
 [[stage]]
 id = "scale"
-title = "Handling more users"
-blurb = "The moves you make when one server is no longer enough."
+title = "Scaling and traffic"
+blurb = "The moves you make when one server is no longer enough, and how traffic is shared out."
 
 [[stage]]
 id = "data"
-title = "Storing data"
+title = "Databases and storage"
 blurb = "Where data lives, how to find it fast, and how to keep copies in step."
 
 [[stage]]
+id = "distributed"
+title = "Distributed systems"
+blurb = "Many machines acting as one: agreement, consistency and transactions across the network."
+
+[[stage]]
 id = "async"
-title = "Moving work around"
-blurb = "Doing slow work later, and telling many parts at once."
+title = "Asynchronous and real-time"
+blurb = "Doing slow work later, telling many parts at once, and pushing updates live."
+
+[[stage]]
+id = "apparch"
+title = "Application architecture"
+blurb = "How to split an application into parts, and how those parts find each other."
 
 [[stage]]
 id = "reliable"
-title = "Staying up"
-blurb = "Protecting the system from overload, retries and broken parts."
+title = "Reliability and security"
+blurb = "Surviving overload, retries and broken parts, seeing what is wrong, and keeping intruders out."
 
 [[stage]]
-id = "blocks"
-title = "Building blocks"
-blurb = "Ready-made parts that show up in almost every interview design."
+id = "cloud"
+title = "Cloud infrastructure"
+blurb = "Zones, regions, deployments and the bill: running the design for real."
 
-# ---------- How the web works ----------
+# ---------- Servers and networks ----------
 [[concept]]
 id = "request-lifecycle"
 title = "The life of a request"
 stage = "foundations"
 focus = "DNS, connection, server, database and back, timed"
+free = true
 
 [[concept]]
 id = "dns"
 title = "DNS"
 stage = "foundations"
 focus = "Turning a name into an address, and caching it"
+free = true
+needs = ["request-lifecycle"]
 
+# ---------- Requests and communication ----------
 [[concept]]
 id = "http-apis"
 title = "HTTP and APIs"
-stage = "foundations"
+stage = "lifecycle"
 focus = "Methods, status codes, REST and what a good API looks like"
+free = true
+needs = ["request-lifecycle"]
 
+# ---------- Capacity and performance ----------
 [[concept]]
 id = "latency"
 title = "Latency and estimates"
-stage = "foundations"
+stage = "capacity"
 focus = "Numbers every engineer should know, and quick maths"
+free = true
+needs = ["request-lifecycle"]
+deeper = ["sql/query-performance"]
 
-# ---------- Handling more users ----------
+# ---------- Scaling and traffic ----------
 [[concept]]
 id = "scaling"
 title = "Vertical and horizontal scaling"
 stage = "scale"
 focus = "Bigger machine or more machines, and why stateless wins"
+needs = ["latency"]
 
 [[concept]]
 id = "load-balancing"
 title = "Load balancing"
 stage = "scale"
 focus = "Spreading requests, health checks, sticky sessions"
+needs = ["scaling"]
 
 [[concept]]
 id = "caching"
 title = "Caching"
 stage = "scale"
 focus = "Cache-aside, TTL, eviction and stale data"
+needs = ["scaling"]
+deeper = ["nosql/key-value-db"]
 
 [[concept]]
 id = "cdn"
 title = "CDN"
 stage = "scale"
 focus = "Serving files from a server near the user"
+needs = ["caching", "dns"]
 
-# ---------- Storing data ----------
+[[concept]]
+id = "rate-limiting"
+title = "Rate limiting"
+stage = "scale"
+focus = "Token buckets and protecting the system from floods"
+needs = ["load-balancing", "http-apis"]
+
+# ---------- Databases and storage ----------
 [[concept]]
 id = "databases"
 title = "SQL and NoSQL"
 stage = "data"
 focus = "Tables, documents and key-value: how to choose"
+needs = ["http-apis"]
+deeper = ["nosql/sql-vs-nosql", "nosql/access-patterns", "sql/what-is-a-database"]
 
 [[concept]]
 id = "indexing"
 title = "Database indexes"
 stage = "data"
 focus = "Why one lookup in a billion rows is still fast"
-
-[[concept]]
-id = "geospatial"
-title = "Geospatial indexes"
-stage = "data"
-focus = "Finding what is nearby with geohash cells"
+needs = ["databases"]
+deeper = ["sql/btree-indexes", "sql/composite-indexes", "sql/execution-plans"]
 
 [[concept]]
 id = "replication"
 title = "Replication"
 stage = "data"
 focus = "Leader and followers, read replicas, lag, failover"
+needs = ["databases"]
+deeper = ["sql/replication", "sql/read-replicas", "sql/failover"]
 
 [[concept]]
 id = "sharding"
 title = "Sharding"
 stage = "data"
 focus = "Splitting data across machines, and hot keys"
+needs = ["replication"]
+deeper = ["sql/partitioning", "sql/sharding"]
 
 [[concept]]
 id = "consistent-hashing"
 title = "Consistent hashing"
 stage = "data"
 focus = "Adding a server without moving every key"
-
-[[concept]]
-id = "cap"
-title = "Consistency and CAP"
-stage = "data"
-focus = "What to do when the network splits"
+needs = ["sharding"]
+deeper = ["nosql/wide-column-db"]
 
 [[concept]]
 id = "transactions"
 title = "Transactions and locks"
 stage = "data"
 focus = "ACID, double booking and how to prevent it"
+needs = ["databases"]
+deeper = ["sql/acid", "sql/isolation-levels", "sql/optimistic-locking", "sql/pessimistic-locking", "sql/mvcc"]
 
-# ---------- Moving work around ----------
+[[concept]]
+id = "object-storage"
+title = "Object storage"
+stage = "data"
+focus = "Big files, presigned URLs, upload straight to storage"
+needs = ["databases", "cdn"]
+
+[[concept]]
+id = "search"
+title = "Search and inverted indexes"
+stage = "data"
+focus = "How full-text search finds words fast"
+needs = ["indexing"]
+
+[[concept]]
+id = "geospatial"
+title = "Geospatial indexes"
+stage = "data"
+focus = "Finding what is nearby with geohash cells"
+needs = ["indexing"]
+
+[[concept]]
+id = "bloom-filters"
+title = "Bloom filters"
+stage = "data"
+focus = "Answering 'seen it before?' in a few bits per item"
+needs = ["caching"]
+
+[[concept]]
+id = "unique-ids"
+title = "Unique ID generation"
+stage = "data"
+focus = "Auto-increment, UUIDs and time-ordered IDs"
+needs = ["databases", "sharding"]
+deeper = ["sql/primary-keys"]
+
+# ---------- Distributed systems ----------
+[[concept]]
+id = "cap"
+title = "Consistency and CAP"
+stage = "distributed"
+focus = "What to do when the network splits"
+needs = ["replication"]
+deeper = ["nosql/cap", "nosql/pacelc", "nosql/consistency", "nosql/quorum"]
+
+[[concept]]
+id = "distributed-locks"
+title = "Distributed locks and leader election"
+stage = "distributed"
+focus = "One writer at a time: leases, fencing tokens, leaders"
+needs = ["cap", "transactions"]
+
+# ---------- Asynchronous and real-time ----------
 [[concept]]
 id = "queues"
 title = "Message queues"
 stage = "async"
 focus = "Do slow work later, absorb spikes, retry safely"
+needs = ["http-apis", "scaling"]
 
 [[concept]]
 id = "pubsub"
 title = "Pub/sub and event streams"
 stage = "async"
 focus = "One event, many listeners, replayable logs"
+needs = ["queues"]
 
 [[concept]]
 id = "stream-processing"
 title = "Stream processing"
 stage = "async"
 focus = "Counting events in time windows as they arrive"
+needs = ["pubsub"]
 
 [[concept]]
 id = "realtime"
 title = "Real-time updates"
 stage = "async"
 focus = "Polling, long polling, server-sent events, WebSockets"
+needs = ["load-balancing", "pubsub"]
 
-# ---------- Staying up ----------
+# ---------- Application architecture ----------
 [[concept]]
-id = "rate-limiting"
-title = "Rate limiting"
-stage = "reliable"
-focus = "Token buckets and protecting the system from floods"
+id = "microservices"
+title = "Microservices and API gateways"
+stage = "apparch"
+focus = "Splitting a system into services, and the front door"
+needs = ["load-balancing", "queues"]
 
+# ---------- Reliability and security ----------
 [[concept]]
 id = "idempotency"
 title = "Retries and idempotency"
 stage = "reliable"
 focus = "Making a retried request safe to run twice"
-
-[[concept]]
-id = "distributed-locks"
-title = "Distributed locks and leader election"
-stage = "reliable"
-focus = "One writer at a time: leases, fencing tokens, leaders"
+needs = ["queues", "http-apis"]
 
 [[concept]]
 id = "fault-tolerance"
 title = "Failover and circuit breakers"
 stage = "reliable"
 focus = "Timeouts, fallbacks and failing gracefully"
+needs = ["load-balancing", "latency"]
 
 [[concept]]
 id = "observability"
 title = "Monitoring and alerts"
 stage = "reliable"
 focus = "Metrics, traces, logs and alerts that page for the right reasons"
-
-# ---------- Building blocks ----------
-[[concept]]
-id = "object-storage"
-title = "Object storage"
-stage = "blocks"
-focus = "Big files, presigned URLs, upload straight to storage"
-
-[[concept]]
-id = "search"
-title = "Search and inverted indexes"
-stage = "blocks"
-focus = "How full-text search finds words fast"
-
-[[concept]]
-id = "unique-ids"
-title = "Unique ID generation"
-stage = "blocks"
-focus = "Auto-increment, UUIDs and time-ordered IDs"
-
-[[concept]]
-id = "microservices"
-title = "Microservices and API gateways"
-stage = "blocks"
-focus = "Splitting a system into services, and the front door"
+needs = ["fault-tolerance"]
 
 [[concept]]
 id = "auth-sessions"
 title = "Authentication and sessions"
-stage = "blocks"
+stage = "reliable"
 focus = "Passwords, session cookies, JWTs and signing in with Google"
-
-[[concept]]
-id = "bloom-filters"
-title = "Bloom filters"
-stage = "blocks"
-focus = "Answering 'seen it before?' in a few bits per item"
+needs = ["http-apis", "load-balancing"]

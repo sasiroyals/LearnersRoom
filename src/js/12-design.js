@@ -565,6 +565,22 @@ function sdTrades(list){
     list.map(t=>`<div class="sd-trade"><div class="sd-trade-h">${esc(t.choice)}</div><div class="sd-trade-pick"><span class="sd-grade ok">We pick</span><b>${sdFmt(t.pick)}</b><span class="sd-over">over ${sdFmt(t.over)}</span></div><p>${sdFmt(t.why)}</p></div>`).join('') + `</div>` : '';
 }
 /* ---------- the lesson beside a concept ---------- */
+/* what to finish first (`needs`) and the Databases lessons that go deeper (`deeper`), from concepts/catalog.toml */
+function sdDeeper(ref){
+  const [k, id] = ref.split('/');
+  if(k==='sql' && typeof SQL_CONCEPTS!=='undefined' && SQL_CONCEPTS[id]) return {t:SQL_CONCEPTS[id].title, track:'SQL', go:()=> sqOpen(id)};
+  if(k==='nosql' && typeof NQ_LES!=='undefined' && NQ_LES[id]) return {t:NQ_LES[id].title, track:'NoSQL', go:()=> nqOpen(id)};
+  return null;
+}
+function sdLinks(id){
+  const c = SD_CONCEPT_CATALOG.find(x=> x.id===id); if(!c) return '';
+  let h = '';
+  const nd = (c.needs || []).filter(n=> SD_CONCEPTS[n]);
+  if(nd.length) h += `<h3 class="desc-h">Builds on</h3><p class="sd-mini">This lesson uses ideas from these concepts. Open one first if a word here is new.</p><div class="sd-rel">${nd.map(n=>`<button type="button" class="sd-watch" data-rel="${n}">${esc(SD_CONCEPTS[n].title)}</button>`).join('')}</div>`;
+  const dp = (c.deeper || []).map(r=> [r, sdDeeper(r)]).filter(x=> x[1]);
+  if(dp.length) h += `<h3 class="desc-h">Go deeper in Databases</h3><p class="sd-mini">The database tracks show what happens inside the database itself, on a real engine.</p><div class="sd-rel">${dp.map(([r, d])=>`<button type="button" class="sd-watch" data-deeper="${esc(r)}">${esc(d.t)} <span>${d.track}</span></button>`).join('')}</div>`;
+  return h;
+}
 function sdLesson(P, key){
   const L = P.learn; let h = '';
   if(key==='idea'){
@@ -573,6 +589,7 @@ function sdLesson(P, key){
     if(P.analogy) h += `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>`;
     if(L.key) h += `<h3 class="desc-h">Words to know</h3><dl class="sd-keys">${L.key.map(k=>`<div><dt>${esc(k.term)}</dt><dd>${sdFmt(k.means)}</dd></div>`).join('')}</dl>`;
     if(L.numbers) h += `<h3 class="desc-h">Numbers worth remembering</h3>${sdList(L.numbers,'nums')}`;
+    h += sdLinks(P.id);
   } else if(key==='how'){
     h += `<p class="sd-lead">${sdFmt(L.how_intro || 'The same ideas as the chapters on the left, one at a time. Press Watch it to replay the matching chapter.')}</p>`;
     h += L.how.map((s,i)=>`<div class="sd-hld"><div class="sd-hld-h"><span class="sd-n">${i+1}</span><h3>${esc(s.title)}</h3></div>${(s.text||[]).map(p=>`<p>${sdFmt(p)}</p>`).join('')}${s.code?`<pre class="sd-code">${esc(s.code)}</pre>`:''}${s.sim?sdWatch(s.sim):''}</div>`).join('');
@@ -610,6 +627,7 @@ function sdRenderWalk(){
   body.querySelectorAll('[data-qz]').forEach(b=> b.onclick = ()=>{ const y = body.scrollTop; sd.quiz[sd.id+'|'+b.dataset.qz] = +b.dataset.a; sd.keepScroll = true; sdRenderWalk(); sd.keepScroll = false; body.scrollTop = y; });
   body.querySelectorAll('[data-qz-reset]').forEach(b=> b.onclick = ()=>{ Object.keys(sd.quiz).forEach(k=>{ if(k.startsWith(sd.id+'|')) delete sd.quiz[k]; }); sdRenderWalk(); });
   body.querySelectorAll('[data-rel]').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.rel));
+  body.querySelectorAll('[data-deeper]').forEach(b=> b.onclick = ()=>{ const d = sdDeeper(b.dataset.deeper); if(d) d.go(); });
   body.querySelectorAll('[data-deep]').forEach(b=> b.onclick = ()=>{ const y = body.scrollTop; sd.deepPick[sd.id+'|'+b.dataset.deep] = +b.dataset.o; sd.keepScroll = true; sdRenderWalk(); sd.keepScroll = false; body.scrollTop = y; });
   if(!sdIsC()) sdJourneyBind(body);
   body.querySelectorAll('[data-watch]').forEach(b=> b.onclick = ()=>{ if(sd.mode!=='watch'){ sd.mode = 'watch'; sdStop(); sdRenderProb(); } sdScenario(+b.dataset.watch, true); const c = $('#sd-canvas'); if(c && innerWidth<=980) c.scrollIntoView({behavior:RM?'auto':'smooth', block:'center'}); });

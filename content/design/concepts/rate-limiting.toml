@@ -1,6 +1,6 @@
 id = "rate-limiting"
 title = "Rate limiting"
-stage = "reliable"
+stage = "scale"
 focus = "Token buckets and protecting the system from floods"
 lab = "rate"
 icon = "gateway"

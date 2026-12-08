@@ -1,6 +1,6 @@
 id = "microservices"
 title = "Microservices and API gateways"
-stage = "blocks"
+stage = "apparch"
 focus = "Splitting a system into services, and the front door"
 icon = "gateway"
 summary = "A big app can be split into small services, each owning one job and its own data: catalog, orders, payments. Teams ship them separately and scale each one on its own. An API gateway is the one front door in front of them: it checks who you are, applies limits and routes each request to the right service. The price is that every call between services is now a network call that can be slow or fail."

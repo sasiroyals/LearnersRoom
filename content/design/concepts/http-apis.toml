@@ -1,6 +1,6 @@
 id = "http-apis"
 title = "HTTP and APIs"
-stage = "foundations"
+stage = "lifecycle"
 focus = "Methods, status codes, REST and what a good API looks like"
 lab = "http"
 icon = "gateway"

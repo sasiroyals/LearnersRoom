@@ -1,6 +1,6 @@
 id = "distributed-locks"
 title = "Distributed locks and leader election"
-stage = "reliable"
+stage = "distributed"
 focus = "One writer at a time: leases, fencing tokens, leaders"
 icon = "db"
 lab = "lease"

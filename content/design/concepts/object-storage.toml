@@ -1,6 +1,6 @@
 id = "object-storage"
 title = "Object storage"
-stage = "blocks"
+stage = "data"
 focus = "Big files, presigned URLs, upload straight to storage"
 lab = "upload"
 icon = "store"
@@ -91,7 +91,7 @@ step = [
 id = "multipart"
 title = "Big files: multipart upload"
 intro = "A creator uploads a 5 GB file over flaky Wi-Fi. In one request, any drop means starting again from zero."
-outro = "Split into 100 MB parts, uploaded several at a time, only the part that failed was sent again. Storage stitched the parts into one object at the end. Single requests are limited to 5 GB anyway; multipart allows objects up to 5 TB."
+outro = "Split into 100 MB parts, uploaded several at a time, only the part that failed was sent again. Storage stitched the parts into one object at the end. Single requests are limited to 5 GB anyway; on Amazon S3, multipart allows objects up to 50 TB (the limit was 5 TB until December 2025)."
 data = {s3 = "0 of 50 parts"}
 stats = {"Parts done" = "0 of 50", "Resent" = "0 MB"}
 step = [
@@ -160,7 +160,7 @@ key = [
 numbers = [
   "First byte from object storage: about **20 to 100 ms**.",
   "Standard storage costs about **$0.02 per GB a month**; archive tiers about **$0.001**.",
-  "Single PUT up to **5 GB**; multipart objects up to **5 TB**, up to **10,000** parts.",
+  "On Amazon S3: a single PUT up to **5 GB**; multipart objects up to **50 TB** (raised from 5 TB in December 2025), in up to **10,000** parts.",
 ]
 how_intro = "The three chapters, plus organising keys."
 how = [
