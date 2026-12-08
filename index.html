@@ -182,12 +182,13 @@ body[data-mode="home"] .top .tabs,body[data-mode="auth"] .top .tabs,body[data-mo
   /* nine sections share a phone's width: the two long names use their short form here */
   .modes .tab[data-short]>span{display:none}.modes .tab[data-short]::before{content:attr(data-short);order:2}
   /* with the AI tab there are nine on a phone: a touch smaller and tighter so "Interview" still fits */
-  .modes:has(.tab[data-area="ai"]:not([hidden])) .tab{font-size:10px;letter-spacing:-.2px}
+  .modes:has(.tab[data-area="ai"]:not([hidden])) .tab{font-size:9.5px;letter-spacing:-.3px}
   .modes .tab .ico{display:block;width:20px;height:20px}
   .modes .tab[aria-selected="true"]::after{top:-1px;bottom:auto;left:30%;right:30%;background:var(--sig)}
   .tabs .tab{height:32px;padding:0 10px}
   .top #acct .link-btn{display:none}
 }
+@media (max-width:374px){.modes:has(.tab[data-area="ai"]:not([hidden])) .tab{font-size:9px}}
 /* main grid */
 .main{display:grid;grid-template-columns:var(--outline-w) minmax(0,1fr) minmax(332px,392px);grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));min-height:0}
 .main.no-outline{grid-template-columns:0 minmax(0,1fr) minmax(332px,392px);column-gap:0}
