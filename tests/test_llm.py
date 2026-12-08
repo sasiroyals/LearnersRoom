@@ -347,3 +347,32 @@ def test_interview_bank_is_complete_and_links_real_lessons():
         for ref in q["see"]:
             kind, _, ident = ref.partition("/")
             assert kind == "llm" and ident in lessons, f"{q['id']}: {ref} is no lesson"
+
+
+PROBLEM_FIELDS = {"id", "level", "kind", "title", "lessons", "prompt", "solution", "wrong", "hints", "explain"}
+KIND_FIELDS = {"prompt": {"want", "rank", "min_p", "max_words", "ban", "gen"}, "sample": {"context", "kept", "kept_max", "keep", "drop", "want", "min_q"},
+               "tokens": {"words", "min_tokens", "max_tokens", "min_chars", "max_chars", "must"}, "search": {"mode", "target", "top", "max_words", "ban"},
+               "call": set(), "mcp": set(), "plan": {"no_errors", "max_calls", "before"}, "schema": {"accept", "reject"}, "guard": {"catch", "pass"},
+               "number": {"calc", "tol"}}
+
+
+def test_practice_exercises_are_complete_solvable_and_catch_their_mistake():
+    """The 50 exercises (content/llm/problems/): 15 easy, 20 medium, 15 hard; every field filled in; each runs through
+    the judge (src/js/60-llm-c-judge.js): the reference answer passes and the common mistake fails."""
+    probs = [p for path in sorted((LLM / "problems").glob("*.toml")) for p in tomllib.loads(path.read_text())["problem"]]
+    _, lessons = load()
+    assert Counter(p["level"] for p in probs) == {"easy": 15, "medium": 20, "hard": 15}
+    ids = [p["id"] for p in probs]
+    assert len(set(ids)) == len(ids)
+    for p in probs:
+        assert PROBLEM_FIELDS <= set(p), (p["id"], PROBLEM_FIELDS - set(p))
+        assert set(p) <= PROBLEM_FIELDS | {"start"} | KIND_FIELDS[p["kind"]], (p["id"], set(p) - PROBLEM_FIELDS - KIND_FIELDS[p["kind"]])
+        assert p["lessons"] and all(x in lessons for x in p["lessons"]), p["id"]
+        assert len(p["hints"]) >= 2 and len(p["explain"]) > 60 and len(p["prompt"]) > 40, p["id"]
+        assert p["solution"].strip() != p["wrong"].strip() and not BANNED.search(str(p)), p["id"]
+    out = run({"judge": True})["judge"]
+    assert [x["id"] for x in out] == ids
+    for x in out:
+        assert x["sol"], f"{x['id']}: the reference answer fails: {x['solWhy']}"
+        assert not x["wrong"], f"{x['id']}: the common mistake passes"
+        assert x["rules"] >= 1, x["id"]

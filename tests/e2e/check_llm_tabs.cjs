@@ -1,9 +1,12 @@
-// The LLM page's extra tabs (#/llms/interview, later Practice and Playground). Checks:
+// The LLM page's extra tabs (#/llms/practice, #/llms/interview, later Playground). Checks:
 //   1. the tab bar shows only tabs whose code exists, and each tab has its own address that reloads to it,
 //   2. Interview prep lists every question, filters by level and area, reveals a strong answer, keeps the learner's
 //      answer, ticks and rating, and a lesson link opens that lesson,
 //   3. the same questions are the "LLMs" topic of the Interview section and share the learner's progress,
-//   4. phone width: nothing overflows sideways.
+//   4. Practice lists all 50 exercises by level, filters by kind, opens one at its own address, shows the rules, fails a
+//      common mistake with the rule it missed, passes the reference answer and keeps it solved; in the browser every
+//      exercise's reference answer passes and its common mistake fails,
+//   5. phone width: nothing overflows sideways.
 // Set SHOTS=dir to save screenshots.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -78,13 +81,64 @@ async function site(browser, opts) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'interview-llm.png') });
 
   // 4
+  await page.evaluate(() => { location.hash = '#/llms/practice'; });
+  await page.waitForSelector('#lm-root .nqp-item');
+  const P = await page.evaluate(() => LR_LLM_PRACTICE.problems.map(p => ({ id: p.id, level: p.level, kind: p.kind })));
+  const items = await page.$$eval('#lm-root [data-lmp]', b => b.map(x => x.dataset.lmp));
+  const nlv = l => P.filter(p => p.level === l).length;
+  ok(P.length === 50 && items.length === 50 && nlv('easy') === 15 && nlv('medium') === 20 && nlv('hard') === 15, `Practice lists 50 exercises (${nlv('easy')} easy, ${nlv('medium')} medium, ${nlv('hard')} hard)`);
+  await page.click('#lm-root [data-lmpf="kind"][data-v="search"]');
+  const ks = await page.$$eval('#lm-root [data-lmp]', b => b.map(x => x.dataset.lmp));
+  ok(ks.length > 0 && ks.every(id => P.find(p => p.id === id).kind === 'search'), `the kind filter keeps only search exercises (${ks.length})`);
+  await page.click('#lm-root [data-lmpf="kind"][data-v="all"]');
+  const all = await page.evaluate(() => LR_LLM_PRACTICE.problems.map(p => { const a = LR_LLM_PRACTICE.judge(p, p.solution), b = LR_LLM_PRACTICE.judge(p, p.wrong); return { id: p.id, a: a.ok, b: b.ok, err: a.err }; }));
+  const badP = all.filter(x => !x.a || x.b);
+  ok(!badP.length, 'in the browser every reference answer passes and every common mistake fails' + (badP.length ? ': ' + JSON.stringify(badP) : ''));
+  const one = 'lp-m02-house';
+  await page.click(`#lm-root [data-lmp="${one}"]`);
+  await page.waitForSelector('#lmp-ed');
+  ok(await page.evaluate(id => location.hash === '#/llms/practice/' + id, one), 'an exercise has its own address');
+  ok((await page.$$('#lm-root .lmp-rules li')).length >= 3, 'the rules are listed before the first try');
+  await page.fill('#lmp-ed', 'ben ran in the');
+  await page.click('#lmp-check');
+  ok(await page.isVisible('#lmp-out .nqp-v.bad') && (await page.$$('#lmp-out .lmp-checks li.no')).length >= 1 && (await page.$$('#lmp-out .lm-odd')).length >= 5, 'a common mistake fails, names the rule it missed and shows the odds');
+  await page.fill('#lmp-ed', 'the cat ran in the');
+  await page.click('#lmp-check');
+  ok(await page.isVisible('#lmp-out .nqp-v.ok'), 'the right prompt is solved');
+  ok(await page.evaluate(id => JSON.parse(localStorage.getItem('lr.llm.prob'))[id].solved === true, one), 'solved is saved');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'llm-practice-one.png') });
+  await page.reload();
+  await page.waitForSelector('#lmp-ed');
+  ok(await page.$eval('#lmp-ed', t => t.value === 'the cat ran in the') && await page.isVisible('#lm-root .nqp-ans pre'), 'reloading keeps the answer, and a solved exercise shows the reference answer');
+  for (const id of ['lp-h08-first-free-day', 'lp-h12-cited-answer', 'lp-m10-puncture', 'lp-m09-shouting']) {
+    await page.evaluate(i => LR_LLM_PRACTICE.open(i), id);
+    await page.waitForSelector('#lmp-ed');
+    await page.fill('#lmp-ed', await page.evaluate(i => LR_LLM_PRACTICE.problems.find(p => p.id === i).wrong, id));
+    await page.click('#lmp-check');
+    ok(await page.isVisible('#lmp-out .nqp-v.bad'), `${id}: the common mistake fails in the page`);
+    if (SHOTS && id === 'lp-h08-first-free-day') await page.screenshot({ path: path.join(SHOTS, 'llm-practice-plan.png') });
+  }
+  await page.click('#lm-root [data-lmples]');
+  await page.waitForSelector('#lm-player .nq-canvas');
+  ok(await page.evaluate(() => LR_LLM.state.id && location.hash.startsWith('#/llms/' + LR_LLM.state.id)), 'a lesson link opens the lesson');
+  await page.evaluate(() => { location.hash = '#/llms/practice'; });
+  await page.waitForSelector('#lm-root .nqp-item');
+  ok(await page.$$eval('#lm-root .nqp-item.done', x => x.length) === 1, 'the list marks the solved exercise');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'llm-practice.png') });
+
+  // 5
   const s = await site(browser, { viewport: { width: 375, height: 800 }, isMobile: true });
   await s.page.goto('http://lr.test/#/llms/interview');
   await s.page.waitForSelector('#lm-root .sqi-q');
   await s.page.click(`#lm-root [data-lmiopen="${ids[5]}"]`);
   await s.page.click(`#lm-root [data-lmishow="${ids[5]}"]`);
-  const over = await s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  ok(over <= 1, `phone: nothing overflows sideways (${over}px)`);
+  let over = await s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  ok(over <= 1, `phone: Interview prep does not overflow sideways (${over}px)`);
+  await s.page.goto('http://lr.test/#/llms/practice/lp-h08-first-free-day');
+  await s.page.waitForSelector('#lmp-ed');
+  await s.page.click('#lmp-check');
+  over = await s.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  ok(over <= 1, `phone: an exercise does not overflow sideways (${over}px)`);
   if (SHOTS) await s.page.screenshot({ path: path.join(SHOTS, 'llm-interview-phone.png') });
   ok(!errors.length && !s.errors.length, 'no page errors' + (errors.length || s.errors.length ? ': ' + [...errors, ...s.errors].join(' | ') : ''));
   await browser.close();
