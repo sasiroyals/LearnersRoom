@@ -67,3 +67,13 @@ lessons = [
   "vec-hnsw-build", "vec-hnsw-search", "vec-ivf", "vec-tradeoff",
   "vec-filter", "vec-hybrid", "vec-quant", "vec-chunk",
 ]
+
+[[track]]
+id = "graph"
+title = "Graph databases"
+blurb = "Nodes and relationships, pattern matching, paths that multiply, shortest routes, recommendations, fraud rings, supernodes, PageRank and splitting a graph over machines, all computed on the graph you see"
+lessons = [
+  "gr-model", "gr-match", "gr-trails",
+  "gr-path", "gr-recommend", "gr-fraud",
+  "gr-supernode", "gr-pagerank", "gr-shard",
+]

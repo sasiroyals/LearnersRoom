@@ -1,0 +1,612 @@
+# The graph databases track. Every simulation computes its numbers with NqGraph in src/js/40-nosql-4-vector.js:
+# pattern matching with relationship uniqueness, variable-length trails, breadth-first search, Dijkstra, connected
+# components and PageRank (checked against NetworkX in tests/nosql/check_graph.py); see src/js/41-nosql-7-graph.js.
+# The graphs are small and invented. Queries are shown in Cypher; nothing here runs a real graph database product.
+# "see" lines match the simulation's output.
+
+[[lesson]]
+id = "gr-model"
+title = "Nodes, relationships and properties"
+level = "Beginner"
+sim = "gr-model"
+tags = ["graph", "property graph", "nodes", "relationships", "cypher"]
+what = "A property graph stores things as nodes and the links between them as relationships. Both can carry properties, and every relationship has a type and a direction."
+analogy = "A detective's wall: photos of people and places pinned up, with labelled strings between them saying how each pair is connected."
+problem = "A film site keeps people, films, cast lists and crews in four tables. Every question about who worked with whom needs a pile of joins through the link tables."
+why = """In tables, a connection is a row in a link table, found by matching keys at query time.
+
+In a graph, the connection is stored with the node itself, so following it is a direct step from one node to the next."""
+idea = """Nodes have labels (Person, Movie) and properties (name, year).
+
+Relationships have a type (ACTED_IN, DIRECTED), a direction and their own properties (role)."""
+watch = [
+  "People and films appear as nodes.",
+  "ACTED_IN relationships connect them, each with the role played.",
+  "A question walks out from one person and back to their co-workers.",
+]
+explore = "Ask about Lara, who acted in one film and directed two: both relationship types lead to co-workers."
+use = "Use a graph when the questions are about connections: who knows whom, what depends on what, how things are linked."
+avoid = "Don't pick a graph for data that is mostly totals over big tables, such as monthly sales by region."
+costs = [
+  "Every relationship is stored data, so heavily linked data takes more space than a plain foreign key.",
+  "Graph query languages are newer to most teams than SQL.",
+]
+mistakes = [
+  "Storing a relationship as a property (a list of film ids on a person) instead of as a relationship.",
+  "Making everything a node, including simple values like a year, which only adds hops.",
+]
+
+[[lesson.tries]]
+say = "Ask about Mei."
+set = { who = "mei" }
+see = "Mei has worked with Ines, Lara, Tomas, Kofi and Ravi, found by reading 3 edges and then 10 more."
+
+[[lesson.tries]]
+say = "Ask about Lara."
+set = { who = "lara" }
+see = "Lara has 3 edges: acted in The Long Field, directed Paper Moons and The Long Field. Co-workers: Tomas, Mei and Ines."
+
+[[lesson.real]]
+title = "Cypher"
+lang = "Cypher"
+code = '''CREATE (m:Person {name: 'Mei', born: 1992})
+CREATE (f:Movie {title: 'Paper Moons', year: 2021})
+CREATE (m)-[:ACTED_IN {role: 'Ada'}]->(f);
+
+MATCH (me:Person {name: 'Mei'})-->(film:Movie)<--(other:Person)
+WHERE other <> me
+RETURN DISTINCT other.name;'''
+
+[[lesson.real]]
+title = "The same question in SQL"
+lang = "SQL"
+code = '''SELECT DISTINCT p2.name
+FROM person p1
+JOIN credits c1 ON c1.person_id = p1.id
+JOIN credits c2 ON c2.movie_id = c1.movie_id
+JOIN person p2 ON p2.id = c2.person_id
+WHERE p1.name = 'Mei' AND p2.id <> p1.id;'''
+
+[[lesson.quiz]]
+q = "Where does a property graph keep the role an actor played?"
+opts = ["On the Person node", "On the ACTED_IN relationship", "In a separate roles table"]
+a = 1
+why = "The role belongs to the connection between that person and that film, so it is a property of the relationship."
+
+[[lesson.quiz]]
+q = "What does every relationship in a property graph have?"
+opts = ["A type and a direction", "A weight", "A unique name"]
+a = 0
+why = "Relationships always have a type such as ACTED_IN and point from one node to another. Weights and other properties are optional."
+
+[[lesson]]
+id = "gr-match"
+title = "Draw the pattern, get the matches"
+level = "Beginner"
+sim = "gr-match"
+tags = ["graph", "cypher", "pattern matching", "match"]
+what = "A graph query describes a small shape of nodes and arrows. The database finds every place in the graph where that shape fits and returns one row per fit."
+analogy = "Showing a friend a sketch of a family tree, two siblings and a parent, and asking them to circle every such trio in a huge family photo album."
+problem = "You need every pair of actors who appeared in the same film. In SQL that is a self-join you have to think through; you want to just draw it."
+why = """The pattern is written the way you would draw it: (a)-[:ACTED_IN]->(m)<-[:ACTED_IN]-(b).
+
+The database tries each possible starting node and follows only the relationships the pattern names."""
+idea = """Start from every node with the first label, then follow the arrows of the pattern.
+
+Within one match a relationship is used once, so a person can't be their own co-star."""
+watch = [
+  "The pattern is shown as Cypher.",
+  "Each person is tried as the starting node, and their matches light up.",
+  "All rows are listed at the end, with the edges that were read.",
+]
+explore = "Switch to co-stars and count the rows: every pair shows up twice, once from each side."
+use = "Use patterns for questions about shapes: who worked together, which accounts share a device, which services call each other."
+avoid = "Don't leave the first node of a pattern unlabelled on a big graph: the database then has to try every node as the start."
+costs = [
+  "Symmetric patterns return each pair twice unless you add a rule such as a.name < b.name.",
+  "Patterns that start without a label or an index scan every node to find starting points.",
+]
+mistakes = [
+  "Forgetting that rows are pairs in both orders and doubling every count.",
+  "Using the wrong arrow direction, so the pattern quietly matches nothing.",
+]
+
+[[lesson.tries]]
+say = "Match co-stars."
+set = { pat = "costar" }
+see = "22 rows: each of the 11 pairs appears twice, once from each side."
+
+[[lesson.tries]]
+say = "Find people who acted in a film they directed."
+set = { pat = "actdir" }
+see = "2 rows: Lara in The Long Field and Ravi in Night Harbour, after reading 15 edges."
+
+[[lesson.real]]
+title = "Cypher"
+lang = "Cypher"
+code = '''MATCH (a:Person)-[:ACTED_IN]->(m:Movie)<-[:ACTED_IN]-(b:Person)
+WHERE a.name < b.name
+RETURN a.name, b.name, m.title;
+
+MATCH (p:Person)-[:ACTED_IN]->(m:Movie)<-[:DIRECTED]-(p)
+RETURN p.name, m.title;'''
+
+[[lesson.quiz]]
+q = "Why is nobody listed as their own co-star?"
+opts = ["The database removes duplicates", "One match can't use the same relationship twice", "People can't act in two films"]
+a = 1
+why = "To pair a with itself, the pattern would need a's ACTED_IN relationship twice in one match, which relationship uniqueness forbids."
+
+[[lesson.quiz]]
+q = "The co-star pattern returns 22 rows for 11 pairs. Why?"
+opts = ["Each pair is found once from each side", "Some films are counted twice", "It is a bug"]
+a = 0
+why = "Starting from a finds (a, b) and starting from b finds (b, a). Add WHERE a.name < b.name to keep one."
+
+[[lesson]]
+id = "gr-trails"
+title = "Paths multiply, people run out"
+level = "Intermediate"
+sim = "gr-trails"
+tags = ["graph", "variable length", "traversal", "paths", "performance"]
+what = "A variable-length pattern such as -[:FRIEND*1..5]- returns every path up to that length. The number of paths can grow far faster than the number of people they reach."
+analogy = "Counting the different walking routes to every house within five streets. There are only a few houses, but a huge number of ways to wander there."
+problem = "A query for everyone within five hops takes seconds on a small graph, while the answer is just nine people."
+why = """Each extra hop multiplies the paths by the number of friends at the end of each one.
+
+Cycles make it worse: a path can come back to a person through a different friendship."""
+idea = """The database follows every path, so the work tracks the path count.
+
+Ask for DISTINCT people, or a shortest path, when that is what you need."""
+watch = [
+  "Hop by hop, newly reached people light up.",
+  "One example path of the current length is drawn.",
+  "The path count races ahead while distinct people stop growing.",
+]
+explore = "Set 6 hops from ana, then from jo: the path count explodes while distinct people stay at 9."
+use = "Use variable-length patterns with a small upper bound, and return distinct nodes or shortest paths."
+avoid = "Never write an unbounded pattern such as -[:FRIEND*]- on a real social graph."
+costs = [
+  "The work grows with the number of paths, which can be exponential in the number of hops.",
+  "Returning whole paths sends far more data than returning the people at their ends.",
+]
+mistakes = [
+  "Counting paths and calling it the number of people.",
+  "Leaving out the upper bound and letting a query walk the whole graph.",
+]
+
+[[lesson.tries]]
+say = "Five hops from ana."
+set = { start = "ana", hops = 5 }
+see = "161 paths, but only 9 distinct people."
+
+[[lesson.tries]]
+say = "Two hops from ana."
+set = { start = "ana", hops = 2 }
+see = "6 paths reach 5 distinct people: still small."
+
+[[lesson.real]]
+title = "Cypher"
+lang = "Cypher"
+code = '''// every route: grows with the number of paths
+MATCH p = (me:Person {name: 'ana'})-[:FRIEND*1..5]-(other)
+RETURN count(p);
+
+// the people: what you usually want
+MATCH (me:Person {name: 'ana'})-[:FRIEND*1..5]-(other)
+RETURN count(DISTINCT other);'''
+
+[[lesson.quiz]]
+q = "Why do paths outgrow people?"
+opts = ["Each hop forks at every friend, and cycles lead back to people already reached", "The database stores paths twice", "People are deleted as you go"]
+a = 0
+why = "Paths multiply at every fork, while the people they end at are limited and soon all reached."
+
+[[lesson.quiz]]
+q = "What is the safest change to a slow -[:FRIEND*]- query?"
+opts = ["Add an upper bound and return DISTINCT nodes", "Add more memory", "Remove the relationship type"]
+a = 0
+why = "A small upper bound limits the paths walked, and DISTINCT returns people rather than routes."
+
+[[lesson]]
+id = "gr-path"
+title = "Shortest path: fewest hops or fewest minutes"
+level = "Intermediate"
+sim = "gr-path"
+tags = ["graph", "shortest path", "bfs", "dijkstra", "routing"]
+what = "A shortest-path query finds the best route between two nodes. Fewest hops uses breadth-first search; lowest total cost, such as minutes, needs Dijkstra's algorithm."
+analogy = "The route with the fewest turns is not always the fastest drive. One long slow road can beat three quick ones on turns, but lose on time."
+problem = "The app sends people over the slow bridge road because it has the fewest roads, though a four-road route is twice as fast."
+why = """Breadth-first search grows rings of places one road at a time, so it finds the fewest roads.
+
+Dijkstra always settles the closest unsettled place next, so it finds the fewest minutes."""
+idea = """Breadth-first: ring 1, ring 2, ring 3, stop when the goal appears.
+
+Dijkstra: settle the nearest place by minutes, update its neighbours, repeat until the goal is settled."""
+watch = [
+  "Rings or settled places grow outward from home.",
+  "Each place shows its road count or its minutes.",
+  "The final route is drawn, with both answers compared.",
+]
+explore = "Go to the library: two roads take 24 minutes, but three roads take 15."
+use = "Use hop counts for degrees of separation; use weighted shortest paths for travel time, cost or network latency."
+avoid = "Don't use an unweighted shortest path when the relationships have very different costs."
+costs = [
+  "Dijkstra reads more of the graph than breadth-first search before it can be sure.",
+  "Weighted algorithms usually run as library procedures, not as plain patterns.",
+]
+mistakes = [
+  "Reading 'shortest' as fewest roads when users care about time.",
+  "Using negative weights, which Dijkstra can't handle.",
+]
+
+[[lesson.tries]]
+say = "To the clinic, fewest roads."
+set = { to = "clinic", by = "hops" }
+see = "home → bridge → library → clinic: 3 roads, 29 minutes. The fastest route takes 14 minutes over 4 roads."
+
+[[lesson.tries]]
+say = "To the clinic, fewest minutes."
+set = { to = "clinic", by = "minutes" }
+see = "home → park → market → station → clinic: 4 roads, 14 minutes, found after settling 8 places."
+
+[[lesson.real]]
+title = "Cypher shortestPath"
+lang = "Cypher"
+code = '''MATCH p = shortestPath(
+  (:Place {name: 'home'})-[:ROAD*]-(:Place {name: 'clinic'}))
+RETURN [n IN nodes(p) | n.name] AS route, length(p) AS roads;'''
+
+[[lesson.real]]
+title = "Dijkstra with NetworkX"
+lang = "Python"
+code = '''import networkx as nx
+g = nx.Graph()
+g.add_edge("home", "park", minutes=3)
+g.add_edge("park", "market", minutes=4)
+# … every road …
+nx.dijkstra_path(g, "home", "clinic", weight="minutes")'''
+
+[[lesson.quiz]]
+q = "Breadth-first search finds the clinic in ring 3. What does that guarantee?"
+opts = ["No route has fewer roads", "No route is faster", "The route is unique"]
+a = 0
+why = "Rings grow one road at a time, so the first ring containing the goal gives the fewest roads, not the fewest minutes."
+
+[[lesson.quiz]]
+q = "Why can Dijkstra treat the nearest unsettled place as final?"
+opts = ["Any other way there passes through a place that is already further away", "It checks every route", "Roads are one-way"]
+a = 0
+why = "With no negative weights, a detour through a further place can only add minutes."
+
+[[lesson]]
+id = "gr-recommend"
+title = "\"People who bought this also bought\""
+level = "Intermediate"
+sim = "gr-recommend"
+tags = ["graph", "recommendations", "collaborative filtering", "traversal"]
+what = "A graph recommendation walks from a customer to what they bought, to other buyers of those items, to what those buyers also bought. Each such path is a vote."
+analogy = "Asking friends who share your taste in books what else they enjoyed, and listening less to the ones who only share your liking for the most famous bestseller."
+problem = "Every customer is recommended the same few items, because one bestseller connects everybody to everybody."
+why = """Paths through very popular items say little about taste: almost everyone bought them.
+
+Weighting each path by how rare the shared item is makes real shared taste count."""
+idea = """Hop 1: my items. Hop 2: other buyers. Hop 3: their items I don't have.
+
+Score each candidate by its paths, raw or divided by the buyers of the item in the middle."""
+watch = [
+  "The customer's items light up.",
+  "Other buyers of those items join in.",
+  "Candidates are ranked, with the number of paths behind each.",
+]
+explore = "Recommend for fay and switch the scoring: boots and stove tie on raw paths, but weighting puts stove ahead."
+use = "Use graph walks for recommendations on fresh data, where a new purchase should change suggestions straight away."
+avoid = "Don't count raw paths through items nearly everyone buys."
+costs = [
+  "Three hops from a busy customer can touch a large part of the graph.",
+  "Big catalogues usually precompute similar items in a batch job instead of walking per request.",
+]
+mistakes = [
+  "Recommending things the customer already owns.",
+  "Letting one bestseller dominate every list.",
+]
+
+[[lesson.tries]]
+say = "Recommend for fay, counting every path."
+set = { who = "fay", rank = "count" }
+see = "Top pick: boots, tied with stove at 6 paths."
+
+[[lesson.tries]]
+say = "Recommend for fay, weighting by buyers of the shared item."
+set = { who = "fay", rank = "weight" }
+see = "Top pick: stove (1.43), ahead of boots (1.35)."
+
+[[lesson.real]]
+title = "Cypher"
+lang = "Cypher"
+code = '''MATCH (me:Customer {name: 'fay'})-[:BOUGHT]->(x)<-[:BOUGHT]-(other)-[:BOUGHT]->(rec)
+WHERE NOT (me)-[:BOUGHT]->(rec)
+WITH rec, x, COUNT { (x)<-[:BOUGHT]-() } AS buyers
+RETURN rec.name, sum(1.0 / buyers) AS score
+ORDER BY score DESC LIMIT 5;'''
+
+[[lesson.quiz]]
+q = "Why divide a path's vote by the buyers of the shared item?"
+opts = ["Sharing a rare item says more about taste than sharing a bestseller", "To make scores add up to 1", "To read fewer edges"]
+a = 0
+why = "Nearly everyone buys the bottle, so sharing it tells you little. Sharing a rare item is a stronger signal."
+
+[[lesson.quiz]]
+q = "Which items must be removed from the candidates?"
+opts = ["Items the customer already bought", "Items with one buyer", "Items with no price"]
+a = 0
+why = "The WHERE NOT (me)-[:BOUGHT]->(rec) line removes what the customer owns already."
+
+[[lesson]]
+id = "gr-fraud"
+title = "Fraud rings hide in shared details"
+level = "Intermediate"
+sim = "gr-fraud"
+tags = ["graph", "fraud", "connected components", "entity resolution"]
+what = "Accounts that look normal one by one can form a ring when you link them through the devices, cards, phones and addresses they share. Finding the groups is a connected components walk."
+analogy = "Strangers at a party who all arrived in the same two cars and gave the same three phone numbers. Each looks fine; together they are clearly a group."
+problem = "Ten new accounts each pass every check, yet four of them are run by the same person."
+why = """A ring rarely shares one detail across all its accounts. It shares a device here, a card there.
+
+Only following the chain of shared details reveals the whole group."""
+idea = """Link each account to its details. Start anywhere and follow every link until nothing new appears: that is one group.
+
+Flag groups above a size threshold for review."""
+watch = [
+  "Accounts link to the details they share.",
+  "Each group is walked out from one account and coloured.",
+  "Groups at or above the threshold are flagged as rings.",
+]
+explore = "Link by device only, then by everything: the pair 108 and 109 grows into a ring of four, 106 to 109."
+use = "Use graph components for fraud rings, duplicate customers and anything where identity is spread over several clues."
+avoid = "Don't link through details that innocent people share, such as an office address or public Wi-Fi."
+costs = [
+  "One very common detail can glue thousands of honest accounts into one giant group.",
+  "Groups change with every new account, so the walk has to be rerun or kept up to date.",
+]
+mistakes = [
+  "Checking accounts one at a time and missing the group.",
+  "Flagging every group of two, which catches families and flatmates.",
+]
+
+[[lesson.tries]]
+say = "Link by device only."
+set = { link = "device", min = 3 }
+see = "1 ring flagged (101, 102, 103). 5 accounts share nothing with anyone."
+
+[[lesson.tries]]
+say = "Link by every detail."
+set = { link = "all", min = 3 }
+see = "2 rings of 4 flagged: 101 to 104, and 106 to 109, though 106 and 109 share nothing directly."
+
+[[lesson.real]]
+title = "Cypher with Neo4j Graph Data Science"
+lang = "Cypher"
+code = '''CALL gds.graph.project('accounts', ['Account', 'Device', 'Card', 'Phone', 'Address'],
+  {USES: {orientation: 'UNDIRECTED'}});
+CALL gds.wcc.stream('accounts') YIELD nodeId, componentId
+WITH componentId, collect(gds.util.asNode(nodeId)) AS members
+RETURN componentId, size(members) ORDER BY size(members) DESC;'''
+
+[[lesson.real]]
+title = "NetworkX"
+lang = "Python"
+code = '''import networkx as nx
+g = nx.Graph()
+g.add_edges_from([("101", "device D1"), ("102", "device D1"), ("103", "card C1")])
+rings = [c for c in nx.connected_components(g) if sum(n.isdigit() for n in c) >= 3]'''
+
+[[lesson.quiz]]
+q = "Accounts 106 and 109 share no detail. How can they be in the same ring?"
+opts = ["Through a chain: 106 shares a phone with 107, 107 an address with 108, 108 a device with 109", "They have the same name", "The threshold joins them"]
+a = 0
+why = "Connected components follow chains of links, so accounts join a group without sharing anything directly."
+
+[[lesson.quiz]]
+q = "What risk comes with linking through an office address?"
+opts = ["Many honest accounts join one giant group", "The walk stops early", "Cards are ignored"]
+a = 0
+why = "A detail that many unrelated people share connects them all, which floods reviewers with false alarms."
+
+[[lesson]]
+id = "gr-supernode"
+title = "One celebrity can swamp a query"
+level = "Advanced"
+sim = "gr-supernode"
+tags = ["graph", "supernode", "performance", "modelling"]
+what = "A supernode is a node with a huge number of relationships, such as a celebrity with millions of followers. Any traversal that passes through it suddenly reads all of them."
+analogy = "Asking friends to pass a message to their friends, and one of them is a famous singer who forwards it to every fan."
+problem = "\"People you may know\" is fast for most users, but takes ages for anyone who follows one particular celebrity, and suggests thousands of strangers."
+why = """A traversal expands every node it reaches. Most nodes have a handful of edges; a supernode has thousands.
+
+One of them in the path costs more than everything else combined."""
+idea = """Traverse only the relationship type you mean (FRIEND, not FOLLOWS).
+
+Or skip nodes whose degree is over a limit, and model fans so they are read only when needed."""
+watch = [
+  "Hop 1 reaches your friends and, perhaps, the celebrity.",
+  "Hop 2 expands everything reached: the fans light up if the celebrity is expanded.",
+  "Edges read and people found are compared with the friends-only query.",
+]
+explore = "Switch between every relationship, FRIEND only and the cap: watch edges read go from over 10,000 to under 25."
+use = "Watch out for supernodes in social graphs, product catalogues (a 'category: all' node) and any shared hub."
+avoid = "Don't write traversals with no relationship type when hubs exist."
+costs = [
+  "A degree check before expanding adds a little work to every node.",
+  "Skipping supernodes can hide results someone actually wanted.",
+]
+mistakes = [
+  "Testing on small data with no hubs, then going live with a celebrity in the graph.",
+  "Linking every item to one shared node such as a 'country' or 'all products' node.",
+]
+
+[[lesson.tries]]
+say = "Traverse every relationship."
+set = { rule = "any" }
+see = "10,022 edges read and 10,012 people found, of whom 11 are real friends or friends of friends."
+
+[[lesson.tries]]
+say = "FRIEND only."
+set = { rule = "friend" }
+see = "11 people found with 18 edges read in total."
+
+[[lesson.real]]
+title = "Cypher"
+lang = "Cypher"
+code = '''// only the relationship you mean
+MATCH (me:Person {name: 'you'})-[:FRIEND*1..2]-(p)
+RETURN count(DISTINCT p);
+
+// or refuse to expand hubs
+MATCH (me:Person {name: 'you'})--(a)
+WHERE COUNT { (a)--() } <= 1000
+MATCH (a)--(p)
+RETURN count(DISTINCT p);'''
+
+[[lesson.quiz]]
+q = "Why does following the celebrity cost so much?"
+opts = ["Expanding it reads every one of its relationships", "Celebrities are stored on another disk", "The query runs twice"]
+a = 0
+why = "A traversal reads the edge list of each node it expands; the celebrity's list has 10,002 entries."
+
+[[lesson.quiz]]
+q = "Which fix keeps the answer correct for 'friends of friends'?"
+opts = ["Traverse FRIEND relationships only", "Delete the celebrity", "Raise the hop limit"]
+a = 0
+why = "Friends of friends are reached only through FRIEND relationships, so FOLLOWS edges never need to be read."
+
+[[lesson]]
+id = "gr-pagerank"
+title = "PageRank: important pages get links from important pages"
+level = "Advanced"
+sim = "gr-pagerank"
+tags = ["graph", "pagerank", "graph algorithms", "analytics"]
+what = "PageRank gives each node a share of importance that flows along its links, round after round, until the shares settle. A link from an important page is worth more than one from an obscure page."
+analogy = "Votes at a meeting where people who received many votes get to cast heavier votes in the next round."
+problem = "You want to rank pages, people or accounts by influence, and simply counting incoming links is easy to game."
+why = """Counting links treats every link the same.
+
+PageRank weighs each link by the importance of the page it comes from, and the damping factor keeps some importance spread evenly."""
+idea = """Start with equal shares. Each round, every page passes d of its share equally along its links; 1 − d is spread over all pages.
+
+Repeat until nothing changes."""
+watch = [
+  "Every page starts at the same size.",
+  "Round by round, shares flow and well-linked pages grow.",
+  "The final ranking, and what a link farm does to it.",
+]
+explore = "Turn the link farm on: promo, which no real page links to, ends ahead of the shop."
+use = "Use PageRank and other centrality measures for influence, key accounts in fraud networks and important services in a dependency graph."
+avoid = "Don't run it inside a per-request query; it is a batch job over the whole graph."
+costs = [
+  "Every round reads every relationship, so big graphs take many passes.",
+  "Scores change whenever links change and need recomputing.",
+]
+mistakes = [
+  "Treating PageRank as proof of quality: link farms can game it.",
+  "Comparing scores from graphs of different sizes, where shares are spread differently.",
+]
+
+[[lesson.tries]]
+say = "Damping 0.85, no farm."
+set = { d = "0.85", farm = "off" }
+see = "home leads, then blog and shop. The gap between first and last is 21.5 points."
+
+[[lesson.tries]]
+say = "Damping 0.85, link farm on."
+set = { d = "0.85", farm = "on" }
+see = "promo ends at 21.8%, ahead of the shop, with no link from a real page."
+
+[[lesson.real]]
+title = "NetworkX"
+lang = "Python"
+code = '''import networkx as nx
+g = nx.DiGraph([("home", "about"), ("home", "blog"), ("blog", "home")])
+nx.pagerank(g, alpha=0.85)'''
+
+[[lesson.real]]
+title = "Neo4j Graph Data Science"
+lang = "Cypher"
+code = '''CALL gds.pageRank.stream('web', {dampingFactor: 0.85, maxIterations: 40})
+YIELD nodeId, score
+RETURN gds.util.asNode(nodeId).name AS page, score
+ORDER BY score DESC;'''
+
+[[lesson.quiz]]
+q = "What happens to the ranking with damping 0.5 instead of 0.85?"
+opts = ["It flattens: more importance is spread evenly", "It reverses", "Nothing changes"]
+a = 0
+why = "With 0.5, half of every share goes to all pages equally, so the gap between top and bottom shrinks."
+
+[[lesson.quiz]]
+q = "How does a link farm raise promo's score?"
+opts = ["Junk pages link to promo and back, so importance circles among them", "It deletes other pages", "It changes the damping"]
+a = 0
+why = "Importance that flows into the farm keeps flowing back to promo instead of leaving."
+
+[[lesson]]
+id = "gr-shard"
+title = "Splitting a graph over two machines"
+level = "Advanced"
+sim = "gr-shard"
+tags = ["graph", "partitioning", "sharding", "distributed"]
+what = "When a graph is split over machines, every relationship between nodes on different machines becomes a network trip. How you place the nodes decides how many there are."
+analogy = "Splitting a big family across two houses for the holidays. Split by branch of the family and most chats stay in one house; split by birthday and everyone is phoning the other house."
+problem = "After sharding the social graph by user id, friends-of-friends queries got several times slower."
+why = """Hashing spreads nodes evenly but ignores who is linked to whom, so many relationships cross machines.
+
+Placing connected nodes together keeps most hops local."""
+idea = """Count the cut relationships: those whose two ends live on different machines.
+
+Each one walked by a query costs a network round trip."""
+watch = [
+  "Two cities of friends, with a few friendships between them.",
+  "People are placed on two machines.",
+  "Cut friendships turn red, and a query's cross-machine hops are counted.",
+]
+explore = "Switch from hash to city: cut friendships drop from 15 to 3."
+use = "Partition by a natural community (region, tenant, organisation) when most relationships stay inside it."
+avoid = "Don't hash-partition a graph whose queries hop along relationships, unless the graph fits on each replica instead."
+costs = [
+  "Community splits can be uneven: a big city gives one machine more work.",
+  "Communities change over time, so good splits drift.",
+]
+mistakes = [
+  "Treating a graph like key-value data and hashing nodes on their id.",
+  "Splitting a graph that would fit on one machine with read replicas.",
+]
+
+[[lesson.tries]]
+say = "Split by hash."
+set = { split = "hash", who = "eli" }
+see = "15 of 25 friendships cross machines; 59% of all friends-of-friends edge walks cross the network."
+
+[[lesson.tries]]
+say = "Split by city."
+set = { split = "city", who = "eli" }
+see = "3 of 25 friendships cross machines; 13% of edge walks cross the network."
+
+[[lesson.real]]
+title = "Measuring a split with NetworkX"
+lang = "Python"
+code = '''import networkx as nx
+g = nx.Graph([("ana", "ben"), ("cy", "ivy")])
+machine = {"ana": 0, "ben": 0, "cy": 0, "ivy": 1}
+cut = [(a, b) for a, b in g.edges if machine[a] != machine[b]]'''
+
+[[lesson.quiz]]
+q = "What does hashing nodes onto machines do well?"
+opts = ["Spreads nodes evenly", "Keeps friends together", "Removes network trips"]
+a = 0
+why = "A hash gives each machine about the same number of nodes, but scatters neighbours."
+
+[[lesson.quiz]]
+q = "Why do cut relationships matter?"
+opts = ["Walking one costs a network round trip", "They use more disk", "They can't have properties"]
+a = 0
+why = "When the next node lives on another machine, the query has to ask that machine over the network."

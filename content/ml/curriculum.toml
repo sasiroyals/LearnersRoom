@@ -33,3 +33,21 @@ lessons = [
   "svm", "kernel-trick",
   "k-means", "hierarchical-clustering", "dbscan", "pca", "lasso", "anomaly-detection", "recommender-systems",
 ]
+
+[[track]]
+id = "evaluation"
+title = "Is the model any good?"
+blurb = "Why accuracy lies, the confusion matrix, precision, recall, F1, thresholds, ROC and AUC, regression errors, cross-validation, learning curves, tuning and data leakage."
+lessons = [
+  "accuracy-paradox", "confusion-matrix", "precision-recall", "f1-score", "decision-threshold", "roc-auc",
+  "regression-metrics", "cross-validation", "learning-curves", "hyperparameter-tuning", "data-leakage",
+]
+
+[[track]]
+id = "deep"
+title = "Deep learning"
+blurb = "One neuron, activations, layers, backpropagation, training, optimisers, initialisation, dropout, batch norm, convolutions, CNNs, recurrent networks, LSTMs and attention, all trained live."
+lessons = [
+  "perceptron", "activation-functions", "neural-networks", "backpropagation", "training-a-network", "optimizers", "weight-initialisation",
+  "dropout", "batch-normalisation", "convolution", "convolutional-networks", "recurrent-networks", "lstm", "attention",
+]

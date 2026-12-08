@@ -52,7 +52,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   if (!/^#\/interview\/py$/.test(await page.evaluate(() => location.hash))) bad.push('the Interview tab did not open #/interview/py');
   const data = await page.evaluate(() => window.LR_IQ.data.map(t => ({ key: t.key, ids: t.q.map(q => q.id), levels: t.q.map(q => q.level) })));
   const tabs = await page.locator('[data-iqt]').evaluateAll(b => b.map(x => x.querySelector('.cx-tl').textContent));
-  if (tabs.join('|') !== 'Python|Java|DSA|System Design|SQL') bad.push('topic tabs: ' + tabs.join('|'));
+  if (tabs.join('|') !== 'Python|Java|DSA|System Design|SQL|NoSQL|LLMs') bad.push('topic tabs: ' + tabs.join('|'));
   for (const t of data) {
     await page.click(`[data-iqt="${t.key}"]`);
     const shown = await page.locator('.iq-row').evaluateAll(r => r.map(x => x.dataset.iqq));

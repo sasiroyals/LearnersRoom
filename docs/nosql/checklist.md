@@ -17,7 +17,7 @@ Checks that apply to every row:
 | Document databases | A collection of documents | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 3 | 2 |
 | Key-value stores | Keys, values and hash buckets | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) | 2 | 2 |
 | Wide-column stores | Partitions and clustering columns | dist | Murmur3 tokens against the DataStax Cassandra driver; quorum, repair, handoff, failover behaviour (check_dist.py) | 2 | 2 |
-| Graph databases | Friends of friends | graph | BFS layers and paths (vector.test.cjs) | 2 | 2 |
+| Graph databases | Friends of friends | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
 | Time-series databases | Readings in time chunks | ts | bucketing and delta-of-delta encoding (vector.test.cjs) | 2 | 2 |
 | Vector databases | Find dishes like this one | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
 | Flexible schemas | Shapes change; typos too | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) | 1 | 2 |
@@ -114,6 +114,60 @@ Checks that apply to every row:
 | Quantization: smaller vectors | Quantization: smaller vectors | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
 | Chunking: what retrieval can find | Chunking: what retrieval can find | vector | exact k-NN recall checks for HNSW and IVF (vector.test.cjs) | 2 | 2 |
 
-## Not built yet
+## Graph databases
 
-Graph track; the playground; practice problems; interview questions. They appear here as they ship.
+| Lesson | Simulation | Model | Model verified against | Try it inputs | Quiz |
+|---|---|---|---|---|---|
+| Nodes, relationships and properties | Nodes, relationships and properties | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+| Draw the pattern, get the matches | Draw the pattern, get the matches | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+| Paths multiply, people run out | Paths multiply, people run out | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+| Shortest path: fewest hops or fewest minutes | Shortest path: fewest hops or fewest minutes | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+| "People who bought this also bought" | "People who bought this also bought" | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+| Fraud rings hide in shared details | Fraud rings hide in shared details | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+| One celebrity can swamp a query | One celebrity can swamp a query | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+| PageRank: important pages get links from important pages | PageRank: important pages get links from important pages | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+| Splitting a graph over two machines | Splitting a graph over two machines | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
+
+## Playground
+
+`#/nosql/play`, `src/js/42a-nosql-play.js`: three consoles on the same models the lessons use.
+
+| Console | Input | Model | Verified against |
+|---|---|---|---|
+| MongoDB | mongosh commands (find with sort/limit/skip/count/explain, inserts, updates, deletes, aggregate, indexes) | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) |
+| Redis | redis-cli commands, plus `sleep N` for the model clock | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) |
+| DynamoDB | DocumentClient calls (put, get, query, scan, update, delete, describe) | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) |
+
+Every example and the answers it must give: `tests/e2e/check_nosql_play.cjs`.
+
+## Practice problems
+
+`#/nosql/practice`, `src/js/42b-nosql-practice.js`, content in `content/nosql/problems/`. Answers run on the Playground models and are judged against the problem's solution on the shop data and on a changed copy of it.
+
+| Level | MongoDB | Redis | DynamoDB | Total |
+|---|---|---|---|---|
+| Easy | 7 | 4 | 4 | 15 |
+| Medium | 10 | 7 | 8 | 25 |
+| Hard | 8 | 5 | 7 | 20 |
+
+Every solution passes, every listed wrong answer fails, and at least 85% of answers change on the changed copy: `tests/e2e/check_nosql_problems.cjs`.
+
+## Interview questions
+
+103 questions in `content/nosql/interview/`, shown at `#/nosql/interview` (`src/js/42c-nosql-interview.js`) and as the NoSQL topic of the Interview section (`#/interview/nosql`), with shared progress.
+
+| Area | Junior | Mid-level | Senior | Runnable examples |
+|---|---|---|---|---|
+| Foundations | 5 | 0 | 0 | 0 |
+| Data modelling | 1 | 4 | 0 | 0 |
+| Consistency | 2 | 2 | 1 | 0 |
+| Scaling and replication | 0 | 3 | 2 | 0 |
+| Design scenarios | 1 | 2 | 5 | 0 |
+| MongoDB | 6 | 7 | 3 | 4 |
+| Redis | 6 | 6 | 3 | 5 |
+| DynamoDB | 7 | 7 | 2 | 3 |
+| Cassandra | 1 | 6 | 4 | 0 |
+| Vector search | 2 | 5 | 2 | 0 |
+| Graph databases | 2 | 3 | 3 | 0 |
+
+Every link opens a real lesson or problem and every example runs in the Playground: `tests/e2e/check_nosql_interview.cjs`; content shape: `tests/test_nosql.py`.

@@ -1,0 +1,422 @@
+# NoSQL interview questions, part 3: DynamoDB and Cassandra.
+# Format: content/nosql/README.md ("Interview questions"). Written for Learners Room; original wording.
+
+[[question]]
+id = "nqi-dd-keys"
+level = "Junior"
+area = "DynamoDB"
+q = "What are the partition key and sort key in DynamoDB?"
+answer = """
+The partition key is hashed to choose which partition stores the item; every read by key starts there. The optional sort key orders items that share a partition key, so one partition key can hold many items, kept sorted.
+
+Together they form the primary key and must be unique. Only these key attributes are declared up front; every other attribute is free-form.
+"""
+points = ["Partition key is hashed to a partition", "Sort key orders items within it", "Together unique", "Other attributes need no schema"]
+trap = "Choosing a partition key with a handful of values, like status."
+follow = "How would you key a table of orders so \"a customer's orders by date\" is one query?"
+see = ["nosql/ddb-table", "nosql/ddb-query"]
+
+[[question]]
+id = "nqi-dd-query-scan"
+level = "Junior"
+area = "DynamoDB"
+q = "What is the difference between Query and Scan?"
+answer = """
+Query reads one partition key's items, optionally a range of sort keys, in order. Its cost is proportional to what it reads in that slice.
+
+Scan reads the whole table (in pages), and a filter only trims the results afterwards, so you pay for everything read. Scans are for exports, migrations and small tables, not for request paths.
+"""
+points = ["Query: one partition, sort-key range", "Scan: whole table", "Filters don't reduce read cost", "Scans belong off the hot path"]
+trap = "Using Scan with a filter for a lookup the key could answer."
+follow = "How would you find orders by status without scanning?"
+see = ["nosql/ddb-query", "nosql/ddb-scan", "nqp/nq-m25-small-orders"]
+code = '''query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "cy" } })
+scan({ FilterExpression: "customer = :c", ExpressionAttributeValues: { ":c": "cy" } })'''
+engine = "ddb"
+
+[[question]]
+id = "nqi-dd-filter"
+level = "Mid-level"
+area = "DynamoDB"
+q = "A Query with a FilterExpression returns 2 items but costs as much as reading 200. Why?"
+answer = """
+The key condition decides what is read; the filter runs after the read and only removes items from the response. Capacity is charged for everything read (and Limit counts items read before the filter, so a page can come back nearly empty).
+
+Move the condition into the key: a sort key that encodes it (such as date or status#date), or a GSI keyed on the filtered attribute.
+"""
+points = ["Filter runs after the read", "You pay for what's read", "Limit applies before the filter", "Fix by encoding it in a key or GSI"]
+trap = "Thinking FilterExpression is like a SQL WHERE that uses an index."
+follow = "Design a sort key so \"this customer's March orders over 50\" reads only March."
+see = ["nosql/ddb-filter", "nqp/nq-h20-key-not-filter"]
+code = '''query({
+  KeyConditionExpression: "customer = :c",
+  FilterExpression: "#t > :x",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":c": "cy", ":x": 100 }
+})'''
+engine = "ddb"
+
+[[question]]
+id = "nqi-dd-gsi"
+level = "Mid-level"
+area = "DynamoDB"
+q = "What is a global secondary index, and what are its limits?"
+answer = """
+A GSI is a second copy of (some of) the table's items, keyed by different attributes, kept up to date by DynamoDB in the background. It lets you Query by those attributes, for example status + date.
+
+GSI reads are eventually consistent only, the index has its own capacity (an under-provisioned GSI can throttle writes to the base table), and items without the index key don't appear in it (a sparse index, which is often useful).
+"""
+points = ["Different key, maintained automatically", "Eventually consistent reads only", "Own capacity; can throttle base writes", "Sparse indexes"]
+trap = "Expecting a GSI to reflect a write instantly."
+follow = "When would you use a local secondary index instead?"
+see = ["nosql/ddb-gsi", "nqp/nq-m20-pending-index", "nqp/nq-h17-big-paid"]
+
+[[question]]
+id = "nqi-dd-capacity"
+level = "Mid-level"
+area = "DynamoDB"
+q = "How are DynamoDB reads and writes measured and charged?"
+answer = """
+A read capacity unit covers one strongly consistent read of up to 4 KB per second, or two eventually consistent reads; a write unit covers one write of up to 1 KB. Item size rounds up, so a 5 KB item costs 2 read units (strong) or 1 (eventual), and 5 write units per write.
+
+On-demand mode bills per request with the same units; provisioned mode reserves units per second. Large items and unused attributes therefore cost money on every access.
+"""
+points = ["RCU: 4 KB strong, half for eventual", "WCU: 1 KB", "Sizes round up per item", "On-demand vs provisioned"]
+trap = "Storing big blobs in items instead of a pointer to object storage."
+follow = "How does a projection affect the read cost?"
+see = ["nosql/ddb-capacity"]
+
+[[question]]
+id = "nqi-dd-item-size"
+level = "Junior"
+area = "DynamoDB"
+q = "What is the maximum item size in DynamoDB, and what do you do with bigger data?"
+answer = """
+400 KB per item, attribute names included. Bigger payloads (images, documents, long histories) go in object storage such as S3, with the item holding the key or URL; long lists are split into several items under the same partition key.
+
+Smaller items are also cheaper, because capacity is charged by size.
+"""
+points = ["400 KB limit", "Attribute names count", "Store large blobs elsewhere, keep a pointer", "Split long lists into items"]
+trap = "Appending to a list attribute forever."
+follow = "How would you store a chat conversation with thousands of messages?"
+see = ["nosql/ddb-capacity", "nosql/ddb-single"]
+
+[[question]]
+id = "nqi-dd-conditional"
+level = "Mid-level"
+area = "DynamoDB"
+q = "How do conditional writes prevent lost updates in DynamoDB?"
+answer = """
+Add a ConditionExpression to put, update or delete; the write happens only if the condition is true at that moment, atomically, otherwise you get ConditionalCheckFailedException.
+
+Typical uses: `attribute_not_exists(pk)` to create without overwriting, `stock >= :n` before decrementing, or a version number check for optimistic locking (`version = :seen`, then set version + 1).
+"""
+points = ["Condition checked atomically with the write", "ConditionalCheckFailedException", "attribute_not_exists for create-only", "Version numbers for optimistic locking"]
+trap = "Reading, checking in code, then writing without a condition."
+follow = "What should the client do when the condition fails?"
+see = ["nosql/ddb-cond", "nosql/ddb-update"]
+code = '''put({
+  Item: { customer: "ana", placed: "2025-01-14#o101", total: 1, status: "pending" },
+  ConditionExpression: "attribute_not_exists(customer)"
+})'''
+engine = "ddb"
+
+[[question]]
+id = "nqi-dd-update-expr"
+level = "Junior"
+area = "DynamoDB"
+q = "How do you increment a counter in a DynamoDB item without reading it first?"
+answer = """
+`UpdateExpression: \"SET views = views + :one\"` (or `ADD views :one`). The addition happens on the server in one atomic write, so concurrent increments are not lost. If the attribute may be missing, `SET views = if_not_exists(views, :zero) + :one`.
+
+Use ExpressionAttributeNames for reserved words such as total or status.
+"""
+points = ["SET x = x + :n or ADD", "Atomic on the server", "if_not_exists for missing attributes", "Reserved words need #names"]
+trap = "get, add in code, put back."
+follow = "What does ReturnValues: ALL_NEW give you here?"
+see = ["nosql/ddb-update", "nqp/nq-m23-add-fee", "nqp/nq-h19-add-and-show"]
+
+[[question]]
+id = "nqi-dd-reserved"
+level = "Junior"
+area = "DynamoDB"
+q = "Your update `SET status = :s` fails with a validation error. Why?"
+answer = """
+`status` is one of DynamoDB's several hundred reserved words (so are `total`, `name`, `date`, `count` and many more). Reserved words can't appear bare in expressions.
+
+Write `SET #s = :s` and map `\"#s\": \"status\"` in ExpressionAttributeNames. Many teams always use #names to avoid the surprise.
+"""
+points = ["Reserved word list", "Use #names in the expression", "ExpressionAttributeNames", "Common examples"]
+trap = "Renaming the attribute everywhere instead of using a #name."
+follow = "What are ExpressionAttributeValues for, by contrast?"
+see = ["nosql/ddb-update", "nqp/nq-h14-paid-february"]
+
+[[question]]
+id = "nqi-dd-pagination"
+level = "Mid-level"
+area = "DynamoDB"
+q = "How does pagination work for DynamoDB Query and Scan?"
+answer = """
+Each call returns at most 1 MB of data (or Limit items). If there is more, the response has LastEvaluatedKey; pass it as ExclusiveStartKey to continue just after it. When LastEvaluatedKey is absent, you're done.
+
+There is no offset, so \"jump to page 50\" isn't possible without reading the 49 before; apps page forward with the key, often encoded as an opaque cursor.
+"""
+points = ["1 MB or Limit per page", "LastEvaluatedKey to ExclusiveStartKey", "No offsets", "Opaque cursor for clients"]
+trap = "Assuming one Query returns everything that matches."
+follow = "Why can a filtered query return an empty page that still has a LastEvaluatedKey?"
+see = ["nosql/ddb-scan", "nqp/nq-h16-next-page"]
+
+[[question]]
+id = "nqi-dd-single-table"
+level = "Senior"
+area = "DynamoDB"
+q = "What is single-table design, and when is it a bad idea?"
+answer = """
+Store several entity types (customer, orders, items) in one table with generic keys such as PK = CUSTOMER#42 and SK = ORDER#2025-03-02, so one Query fetches a customer and their recent orders together, already \"joined\". GSIs with overloaded keys serve the other access patterns.
+
+It shines when access patterns are known and stable and latency matters. It hurts when patterns change often, when analysts need ad-hoc queries, or when the team doesn't understand the key scheme: it is harder to read and to migrate.
+"""
+points = ["Several entity types, generic PK/SK", "One Query returns related items", "Overloaded GSIs", "Costs: rigidity, readability, analytics"]
+trap = "Presenting single-table design as always required."
+follow = "Model customers, orders and order lines so \"order with its lines\" is one query."
+see = ["nosql/ddb-single", "nosql/access-patterns"]
+
+[[question]]
+id = "nqi-dd-transactions"
+level = "Mid-level"
+area = "DynamoDB"
+q = "What do DynamoDB transactions give you, and what do they cost?"
+answer = """
+TransactWriteItems applies up to 100 puts, updates, deletes and condition checks across items and tables all-or-nothing; if any condition fails or another transaction conflicts, none apply. TransactGetItems reads several items as one snapshot.
+
+They cost twice the normal capacity per item, and conflicting transactions are cancelled rather than queued, so hot items under transactions see more failures.
+"""
+points = ["All-or-nothing across items and tables", "Up to 100 actions", "Double capacity cost", "Conflicts cancel; retry needed"]
+trap = "Using transactions for single-item updates that are already atomic."
+follow = "How would you enforce unique usernames and emails at sign-up?"
+see = ["nosql/ddb-transact"]
+
+[[question]]
+id = "nqi-dd-ttl"
+level = "Junior"
+area = "DynamoDB"
+q = "How does Time to Live work in DynamoDB, and what is the catch?"
+answer = """
+You pick an attribute holding an epoch time in seconds; after that time DynamoDB deletes the item in the background, with no write cost.
+
+Deletion is not instant: it usually happens within a few days, so expired items can still appear in reads. Filter them out by comparing the attribute with now. TTL deletes also appear in Streams, which is handy for archiving.
+"""
+points = ["Epoch-seconds attribute", "Background delete, no write cost", "Can lag; filter expired items", "Deletes show in Streams"]
+trap = "Relying on TTL for exact expiry, like an access token deadline."
+follow = "How would you archive expired items to cheaper storage?"
+see = ["nosql/ddb-ttl", "nosql/ddb-streams"]
+
+[[question]]
+id = "nqi-dd-streams"
+level = "Mid-level"
+area = "DynamoDB"
+q = "What are DynamoDB Streams used for?"
+answer = """
+A stream is a time-ordered log of item changes (new and/or old images), kept for 24 hours, ordered per item. A consumer (often a Lambda function) reacts to each change.
+
+Uses: keep a search index or cache in sync, update aggregates or denormalised copies, send notifications, replicate or archive data. The consumer must be idempotent, because records can be delivered more than once on retry.
+"""
+points = ["Ordered change log per item", "24-hour retention", "Sync derived data, notify, archive", "Idempotent consumers"]
+trap = "Updating the derived copy inside the user's request instead."
+follow = "How do you avoid an update loop when the consumer writes back to the same table?"
+see = ["nosql/ddb-streams"]
+
+[[question]]
+id = "nqi-dd-hot"
+level = "Senior"
+area = "DynamoDB"
+q = "Each DynamoDB partition has a throughput limit. How do you design for a key that gets most of the writes?"
+answer = """
+A partition serves up to 3,000 read units and 1,000 write units per second, and a single partition key can't exceed that however much the table has. Adaptive capacity moves capacity to busy partitions and can split them, but one item still lives in one place.
+
+So spread a hot logical key: append a suffix (vote#0 … vote#9) and sum the shards on read, buffer and batch writes, or cache hot reads in front.
+"""
+points = ["Per-partition limits", "Adaptive capacity helps, but one key stays in one place", "Write sharding with suffixes", "Read-side merge, batching, caching"]
+trap = "Raising table capacity and expecting the hot key to speed up."
+follow = "How many suffixes would you pick, and how do you read them back?"
+see = ["nosql/ddb-hot"]
+
+[[question]]
+id = "nqi-dd-consistent-read"
+level = "Junior"
+area = "DynamoDB"
+q = "What does ConsistentRead do in DynamoDB?"
+answer = """
+By default reads are eventually consistent: they may miss a write from the last moment, and cost half a read unit per 4 KB. ConsistentRead: true on GetItem or Query returns the latest acknowledged write and costs a full unit.
+
+It is not available on global secondary indexes, and it doesn't help across regions in a global table.
+"""
+points = ["Default is eventually consistent", "Strong read sees latest write", "Twice the cost", "Not on GSIs"]
+trap = "Turning on strong reads everywhere without need."
+follow = "Which screen in a shop truly needs a strong read?"
+see = ["nosql/ddb-capacity", "nosql/consistency"]
+
+[[question]]
+id = "nqi-cs-primary-key"
+level = "Junior"
+area = "Cassandra"
+q = "In Cassandra, what is the difference between the partition key and the clustering columns?"
+answer = """
+In `PRIMARY KEY ((sensor, day), ts)`, the partition key `(sensor, day)` is hashed to place the partition on the ring; all rows with that key live together on the same replicas. The clustering column `ts` sorts rows inside the partition.
+
+Queries must give the full partition key, and can then ask for a range of clustering values in order.
+"""
+points = ["Partition key places data", "Clustering columns sort within a partition", "Composite partition keys", "Queries must name the partition key"]
+trap = "Mixing up the two and putting a timestamp as the partition key."
+follow = "Why add day to the partition key?"
+see = ["nosql/cass-keys", "nosql/cass-query"]
+
+[[question]]
+id = "nqi-cs-query-rules"
+level = "Mid-level"
+area = "Cassandra"
+q = "Why does Cassandra reject some WHERE clauses unless you add ALLOW FILTERING?"
+answer = """
+A query is allowed when it can go straight to a partition and read a contiguous slice: the full partition key, then clustering columns in order (equality, then at most one range). Anything else would require reading many partitions or skipping rows.
+
+ALLOW FILTERING tells Cassandra to do that anyway, scanning and discarding rows, which is slow and unpredictable at scale. The real fix is another table keyed for that query.
+"""
+points = ["Full partition key required", "Clustering columns in order", "ALLOW FILTERING scans", "Design another table instead"]
+trap = "Adding ALLOW FILTERING in production to make the error go away."
+follow = "What about secondary indexes in Cassandra?"
+see = ["nosql/cass-query", "nosql/cass-denorm"]
+
+[[question]]
+id = "nqi-cs-one-table-per-query"
+level = "Mid-level"
+area = "Cassandra"
+q = "Why do Cassandra designs often have one table per query, and how are they kept in sync?"
+answer = """
+There are no joins and queries must start from the partition key, so each access pattern gets a table keyed for it (videos_by_user, videos_by_tag). Writes are cheap, so writing the same data several times is the normal trade.
+
+The app writes all copies, often in a logged batch so they eventually all apply; materialized views exist but are considered experimental, so many teams avoid them.
+"""
+points = ["Table per access pattern", "Writes are cheap; duplication is normal", "Application writes all copies", "Logged batches for atomic apply"]
+trap = "Normalising and doing joins in application code across partitions."
+follow = "What does a logged batch guarantee, and what doesn't it?"
+see = ["nosql/cass-denorm", "nosql/access-patterns"]
+
+[[question]]
+id = "nqi-cs-buckets"
+level = "Mid-level"
+area = "Cassandra"
+q = "What goes wrong with `PRIMARY KEY (sensor, ts)` after a few years, and how do time buckets fix it?"
+answer = """
+Every reading for a sensor lands in one partition that grows forever. Huge partitions are slow to read, compact and repair, and they pin load on the same replicas.
+
+Add a time bucket to the partition key, `((sensor, day), ts)`, so each partition holds a bounded amount. Reads for a time range ask the few buckets that cover it.
+"""
+points = ["Unbounded partition growth", "Costs of huge partitions", "Bucket in the partition key", "Range reads span a few buckets"]
+trap = "Choosing a bucket so small that every query must read hundreds of partitions."
+follow = "How do you pick the bucket size?"
+see = ["nosql/cass-buckets"]
+
+[[question]]
+id = "nqi-cs-cl"
+level = "Mid-level"
+area = "Cassandra"
+q = "Explain Cassandra consistency levels ONE, QUORUM and ALL with replication factor 3."
+answer = """
+ONE waits for one replica: fastest, survives two down replicas, may read stale data. QUORUM waits for 2 of 3: reads and writes at QUORUM overlap, so reads see the latest write, and one replica can be down. ALL waits for all 3: any single failure makes the request fail.
+
+With several data centres, LOCAL_QUORUM keeps the wait inside the local data centre.
+"""
+points = ["Replicas waited for at each level", "QUORUM + QUORUM overlaps", "Failures each level survives", "LOCAL_QUORUM for multi-DC"]
+trap = "Saying ALL is the safe default."
+follow = "Write at ONE and read at ALL: is that consistent?"
+see = ["nosql/cass-cl", "nosql/quorum"]
+
+[[question]]
+id = "nqi-cs-write-path"
+level = "Mid-level"
+area = "Cassandra"
+q = "Describe Cassandra's write path."
+answer = """
+A write is appended to the commit log on disk (for crash recovery) and applied to the memtable in memory, then acknowledged. When the memtable fills, it is flushed to an immutable SSTable file, sorted by key.
+
+Nothing is updated in place, so writes are sequential and fast. The cost moves to reads (several SSTables may hold a row) and to compaction, which merges SSTables later.
+"""
+points = ["Commit log, then memtable", "Flush to immutable SSTables", "No in-place updates", "Reads and compaction pay later"]
+trap = "Saying Cassandra updates rows in place on disk."
+follow = "What happens to the memtable if the node crashes?"
+see = ["nosql/cass-write", "nosql/cass-compact"]
+
+[[question]]
+id = "nqi-cs-read-path"
+level = "Senior"
+area = "Cassandra"
+q = "How does Cassandra avoid reading every SSTable on a read?"
+answer = """
+Each SSTable has a Bloom filter: a small bit array that says \"definitely not here\" or \"maybe here\". Only the maybes are opened, then a partition index finds the row's position. Results from the memtable and those SSTables are merged, newest timestamp winning per cell.
+
+False positives cost an extra read; the filter's size sets the rate. Compaction reduces the number of SSTables to check.
+"""
+points = ["Bloom filter per SSTable", "No false negatives, some false positives", "Merge by timestamp", "Compaction keeps the count low"]
+trap = "Saying a Bloom filter can say a key is definitely present."
+follow = "How would you tune the false-positive rate, and what does it cost?"
+see = ["nosql/cass-read"]
+
+[[question]]
+id = "nqi-cs-tombstones"
+level = "Senior"
+area = "Cassandra"
+q = "What are tombstones, and how can they hurt performance?"
+answer = """
+A delete writes a marker (a tombstone) instead of removing data, because other replicas and older SSTables still hold the value and must learn it's gone. Tombstones are dropped by compaction only after gc_grace_seconds (10 days by default), so repair can spread them first.
+
+Reads must skip over them: a queue-like table that deletes many rows makes reads crawl through thousands of tombstones, and Cassandra aborts queries past a threshold.
+"""
+points = ["Deletes are writes", "Kept for gc_grace_seconds", "Reads scan over tombstones", "Queue-style tables are an anti-pattern"]
+trap = "Using Cassandra as a work queue with frequent deletes."
+follow = "Why must repair run more often than gc_grace_seconds?"
+see = ["nosql/cass-tombstone", "nosql/cass-compact"]
+
+[[question]]
+id = "nqi-cs-repair"
+level = "Senior"
+area = "Cassandra"
+q = "How do Cassandra replicas get back in sync after a node was down?"
+answer = """
+Three mechanisms. Hinted handoff: the coordinator stores writes for a down replica and replays them when it returns (for a limited window, 3 hours by default). Read repair: when a read sees replicas disagree, the newest value is written back to the stale ones. Anti-entropy repair: a scheduled job compares data (Merkle trees) and streams the differences.
+
+Hints and read repair are opportunistic; only regular full or incremental repair guarantees convergence.
+"""
+points = ["Hinted handoff with a time window", "Read repair on disagreement", "Scheduled anti-entropy repair", "Only repair guarantees it"]
+trap = "Assuming hints cover any length of outage."
+follow = "What can resurrect deleted data if repair is skipped?"
+see = ["nosql/cass-repair", "nosql/cass-rf"]
+
+[[question]]
+id = "nqi-cs-vnodes"
+level = "Mid-level"
+area = "Cassandra"
+q = "What happens to data when you add a node to a Cassandra cluster?"
+answer = """
+The new node takes ownership of some token ranges and streams that data from the current owners. With virtual nodes, it takes many small ranges from many nodes, so the move is spread out and the load ends up even.
+
+Only those ranges move; the old owners clean up their copies afterwards (nodetool cleanup).
+"""
+points = ["New node claims token ranges", "Streams data from current owners", "Vnodes spread the transfer", "Cleanup on old owners"]
+trap = "Saying all data is reshuffled."
+follow = "Why is adding one node at a time recommended?"
+see = ["nosql/cass-scale", "nosql/cass-ring"]
+
+[[question]]
+id = "nqi-cs-lwt"
+level = "Senior"
+area = "Cassandra"
+q = "How do you guarantee unique usernames in Cassandra?"
+answer = """
+Use a lightweight transaction: `INSERT INTO users_by_name (...) VALUES (...) IF NOT EXISTS`. It runs a Paxos round among the replicas so only one concurrent insert wins; the response says whether it was applied.
+
+LWTs take several round trips, so they are much slower than normal writes. Use them for the rare check that needs it, not for every write.
+"""
+points = ["IF NOT EXISTS / IF conditions", "Paxos among replicas", "Check the applied flag", "Several round trips: use sparingly"]
+trap = "Reading first to check, then writing."
+follow = "What consistency level is used for the Paxos phase?"
+see = ["nosql/cass-cl"]

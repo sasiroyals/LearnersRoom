@@ -329,7 +329,7 @@ def test_interview_bank_is_complete_and_links_real_lessons():
     qs = load_interview()
     assert len(qs) >= 100, f"only {len(qs)} questions"
     _, lessons = load()
-    other = {q["id"] for t in build.load_interview() for q in t["q"]} | {q["id"] for q in build.load_sql_interview()}
+    other = {q["id"] for t in build.load_interview() for q in t["q"]} | {q["id"] for q in build.load_sql_interview()} | {q["id"] for q in build.load_nosql_interview()}
     ids = [q["id"] for q in qs]
     assert len(set(ids)) == len(ids), "duplicate ids"
     assert not set(ids) & other, "id clashes with another question bank"

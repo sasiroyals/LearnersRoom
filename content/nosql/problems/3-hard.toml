@@ -1,0 +1,386 @@
+# Hard NoSQL practice problems (20). Same format and judge as 1-easy.toml: content/nosql/README.md.
+
+[[problem]]
+id = "nq-h01-revenue-by-name"
+level = "hard"
+engine = "mongo"
+title = "Revenue by product name"
+lessons = ["mongo-agg", "mongo-lookup"]
+prompt = "Each order lists items as { product, qty }, where product is a product _id. Work out how much money each product brought in (qty times the product's current price, added over all orders). Return one document per product name, as { _id: <name>, revenue: <number> }, highest revenue first, ties by name."
+judge = "result"
+solution = '''db.orders.aggregate([
+  { $unwind: "$items" },
+  { $lookup: { from: "products", localField: "items.product", foreignField: "_id", as: "p" } },
+  { $unwind: "$p" },
+  { $group: { _id: "$p.name", revenue: { $sum: { $multiply: ["$items.qty", "$p.price"] } } } },
+  { $sort: { revenue: -1, _id: 1 } }
+])'''
+wrong = '''db.orders.aggregate([
+  { $unwind: "$items" },
+  { $lookup: { from: "products", localField: "items.product", foreignField: "_id", as: "p" } },
+  { $unwind: "$p" },
+  { $group: { _id: "$p.name", revenue: { $sum: "$total" } } },
+  { $sort: { revenue: -1, _id: 1 } }
+])'''
+hints = ["$unwind the items array first, so each line of an order becomes its own document.", "$lookup brings the product in as an array; $unwind it too so you can reach p.price and p.name.", "The order's total covers every line in the order, so adding it up per product counts other products' money too."]
+explain = "Unwind items, join each line to its product, unwind the joined array, then group by the product's name and add qty × price. Summing the order total instead credits every product in an order with the whole order."
+
+[[problem]]
+id = "nq-h02-never-ordered"
+level = "hard"
+engine = "mongo"
+title = "Never ordered"
+lessons = ["mongo-lookup"]
+prompt = "Which products appear in no order at all? Return their name (with _id), in _id order."
+judge = "result"
+ordered = true
+solution = '''db.products.aggregate([
+  { $lookup: { from: "orders", localField: "_id", foreignField: "items.product", as: "o" } },
+  { $match: { o: { $size: 0 } } },
+  { $project: { name: 1 } },
+  { $sort: { _id: 1 } }
+])'''
+wrong = '''db.products.aggregate([
+  { $lookup: { from: "orders", localField: "_id", foreignField: "items.product", as: "o" } },
+  { $match: { o: { $exists: false } } },
+  { $project: { name: 1 } },
+  { $sort: { _id: 1 } }
+])'''
+hints = ["$lookup from orders, matching the product's _id against items.product: a field inside an array matches if any element matches.", "$lookup always adds the field. With no matches it is an empty array, not a missing field."]
+explain = "After the $lookup every product has the field o; the products nobody ordered have o = [], which { $size: 0 } finds. $exists: false never matches because the field is always there."
+
+[[problem]]
+id = "nq-h03-avg-rating"
+level = "hard"
+engine = "mongo"
+title = "Average rating"
+lessons = ["mongo-agg", "mongo-arrays"]
+prompt = "Give the average star rating of every product that has at least one rating, as { _id: <name>, avg: <number>, n: <how many ratings> }. Best average first, ties by name."
+judge = "result"
+solution = '''db.products.aggregate([
+  { $unwind: "$ratings" },
+  { $group: { _id: "$name", avg: { $avg: "$ratings.stars" }, n: { $sum: 1 } } },
+  { $sort: { avg: -1, _id: 1 } }
+])'''
+wrong = '''db.products.aggregate([
+  { $group: { _id: "$name", avg: { $avg: "$ratings.stars" }, n: { $sum: 1 } } },
+  { $sort: { avg: -1, _id: 1 } }
+])'''
+hints = ["Ratings is an array of { user, stars }. $group's $avg does not look inside arrays.", "$unwind ratings first: one document per rating. A product with an empty ratings array then disappears, which is what the task wants."]
+explain = "$unwind turns each rating into its own document, so $avg and $sum: 1 count ratings, not products. Without it, $avg sees an array and gives null, and n counts products."
+
+[[problem]]
+id = "nq-h04-monthly-revenue"
+level = "hard"
+engine = "mongo"
+title = "Revenue per month"
+lessons = ["mongo-agg"]
+prompt = "Finance wants order revenue by calendar month. Return { _id: <month number>, revenue: <sum of total>, orders: <count> }, in month order."
+judge = "result"
+solution = '''db.orders.aggregate([
+  { $group: { _id: { $month: "$placed" }, revenue: { $sum: "$total" }, orders: { $sum: 1 } } },
+  { $sort: { _id: 1 } }
+])'''
+wrong = '''db.orders.aggregate([
+  { $group: { _id: "$placed", revenue: { $sum: "$total" }, orders: { $sum: 1 } } },
+  { $sort: { _id: 1 } }
+])'''
+hints = ["placed is a date. Grouping by it directly makes one group per exact moment.", "{ $month: \"$placed\" } turns a date into 1 to 12; use it as the group key."]
+explain = "The group key can be an expression. $month extracts the month from the date, so every order in March lands in the same group."
+
+[[problem]]
+id = "nq-h05-esr-index"
+level = "hard"
+engine = "mongo"
+title = "An index for the herb shelf"
+lessons = ["mongo-esr", "mongo-index"]
+prompt = "The herb page runs db.products.find({ cat: \"herb\", stock: { $gt: 0 } }).sort({ price: 1 }). Create one index that serves this query, then run the query. It must use the index, fetch at most 4 documents, and need no sort in memory afterwards."
+judge = "result"
+limits = { stage = "IXSCAN", max_docs = 4, no_sort = true }
+solution = '''db.products.createIndex({ cat: 1, price: 1, stock: 1 })
+db.products.find({ cat: "herb", stock: { $gt: 0 } }).sort({ price: 1 })'''
+wrong = '''db.products.createIndex({ cat: 1, stock: 1, price: 1 })
+db.products.find({ cat: "herb", stock: { $gt: 0 } }).sort({ price: 1 })'''
+hints = ["Order the index fields Equality, Sort, Range: the field tested with equals, then the sort field, then the range.", "If the range field comes before the sort field, the matching keys are no longer in price order, so the results must be sorted again."]
+explain = "{ cat, price, stock } jumps to the herbs and walks them already in price order. Putting stock before price breaks that order and forces a sort in memory; an index on price alone walks every product."
+
+[[problem]]
+id = "nq-h06-biggest-order"
+level = "hard"
+engine = "mongo"
+title = "Each customer's biggest order"
+lessons = ["mongo-agg"]
+prompt = "For every customer, find their single largest order. Return { _id: <user>, order: <order _id>, total: <its total> }, by user name."
+judge = "result"
+solution = '''db.orders.aggregate([
+  { $sort: { total: -1 } },
+  { $group: { _id: "$user", order: { $first: "$_id" }, total: { $first: "$total" } } },
+  { $sort: { _id: 1 } }
+])'''
+wrong = '''db.orders.aggregate([
+  { $group: { _id: "$user", order: { $first: "$_id" }, total: { $max: "$total" } } },
+  { $sort: { _id: 1 } }
+])'''
+hints = ["$max gives the biggest total, but not which order it came from.", "Sort by total, largest first, before $group. Then $first picks fields from the same, largest, order."]
+explain = "$first takes values from the first document of each group, so sorting first makes that the biggest order. Mixing $max with $first can pair one order's total with another order's _id."
+
+[[problem]]
+id = "nq-h07-discount"
+level = "hard"
+engine = "mongo"
+title = "Ten percent off big plants"
+lessons = ["mongo-update"]
+prompt = "Take 10% off the price of every product that costs more than 40. The other products keep their price."
+judge = "state"
+solution = 'db.products.updateMany({ price: { $gt: 40 } }, { $mul: { price: 0.9 } })'
+wrong = 'db.products.updateOne({ price: { $gt: 40 } }, { $mul: { price: 0.9 } })'
+hints = ["$mul multiplies a field in place: 10% off is × 0.9.", "updateOne stops after the first matching document."]
+explain = "updateMany with $mul changes every match in one command, computing from each document's own price. updateOne changes only the first match."
+
+[[problem]]
+id = "nq-h08-repeat-customers"
+level = "hard"
+engine = "mongo"
+title = "Repeat customers"
+lessons = ["mongo-agg"]
+prompt = "Find customers with at least two orders. Return { _id: <user>, n: <orders>, avg: <average total> }, by user name."
+judge = "result"
+solution = '''db.orders.aggregate([
+  { $group: { _id: "$user", n: { $sum: 1 }, avg: { $avg: "$total" } } },
+  { $match: { n: { $gte: 2 } } },
+  { $sort: { _id: 1 } }
+])'''
+wrong = '''db.orders.aggregate([
+  { $group: { _id: "$user", n: { $sum: 1 }, avg: { $avg: "$total" } } },
+  { $match: { n: { $gt: 2 } } },
+  { $sort: { _id: 1 } }
+])'''
+hints = ["Group first, then $match on the group's count: a $match after $group works like SQL's HAVING.", "\"At least two\" includes exactly two."]
+explain = "The $match stage after $group filters groups, not orders. $gte: 2 keeps customers with exactly two orders, which $gt would drop."
+
+[[problem]]
+id = "nq-h09-over-300"
+level = "hard"
+engine = "redis"
+title = "300 points or more"
+lessons = ["redis-zsets"]
+prompt = "List every player on leaderboard with a score of 300 or more, lowest score first, with their scores."
+judge = "result"
+setup = "ZADD leaderboard 300 eli"
+solution = "ZRANGEBYSCORE leaderboard 300 +inf WITHSCORES"
+wrong = "ZRANGEBYSCORE leaderboard (300 +inf WITHSCORES"
+hints = ["ZRANGEBYSCORE takes a min and a max score; +inf means no upper limit.", "A ( before a bound makes it exclusive. \"300 or more\" must include 300."]
+explain = "Score ranges are inclusive by default. (300 means \"more than 300\" and would leave out a player with exactly 300."
+
+[[problem]]
+id = "nq-h10-rate-window"
+level = "hard"
+engine = "redis"
+title = "Count a request without resetting the window"
+lessons = ["redis-ratelimit", "redis-expire"]
+prompt = "rate:ana counts ana's requests in the current one-minute window; its expiry ends the window. The window already started a while ago. Record one more request, and keep the window ending when it was going to end."
+judge = "state"
+setup = "INCR rate:ana\nEXPIRE rate:ana 60\nsleep 20"
+solution = "INCR rate:ana"
+wrong = "INCR rate:ana\nEXPIRE rate:ana 60"
+hints = ["INCR keeps the key's time to live.", "Calling EXPIRE again on every request pushes the end of the window back, so a steady caller is never reset."]
+explain = "Set the expiry once, when the window starts (when INCR returns 1). Re-arming it on every request restarts the 60 seconds and breaks the limit."
+
+[[problem]]
+id = "nq-h11-only-basil"
+level = "hard"
+engine = "redis"
+title = "Tags only Basil has"
+lessons = ["redis-sets"]
+prompt = "Return the tags that are on Basil (tags:basil) but not on Mint (tags:mint)."
+judge = "result"
+solution = "SDIFF tags:basil tags:mint"
+wrong = "SDIFF tags:mint tags:basil"
+hints = ["SDIFF returns the members of the first set that are in none of the others.", "The order of the keys matters."]
+explain = "SDIFF a b is a minus b. Swapping the keys asks the opposite question: Mint's tags that Basil lacks."
+
+[[problem]]
+id = "nq-h12-score-band"
+level = "hard"
+engine = "redis"
+title = "How many in the middle band"
+lessons = ["redis-zsets"]
+prompt = "How many players on leaderboard scored from 200 to 400, inclusive? Return just the number."
+judge = "result"
+solution = "ZCOUNT leaderboard 200 400"
+wrong = "ZCARD leaderboard"
+hints = ["ZCOUNT counts members whose score is in a range, without returning them.", "ZCARD counts every member."]
+explain = "ZCOUNT key min max counts by score using the sorted order, so it never has to send the members back."
+
+[[problem]]
+id = "nq-h13-safe-lock"
+level = "hard"
+engine = "redis"
+title = "Don't steal the lock"
+lessons = ["redis-lock"]
+prompt = "worker-1 wants the lock lock:order:42 for 30 seconds (value worker-1). Another worker may already hold it. Try to take it in one command that never takes it from its current holder."
+judge = "state"
+setup = "SET lock:order:42 worker-2 PX 30000"
+solution = "SET lock:order:42 worker-1 NX PX 30000"
+wrong = "SET lock:order:42 worker-1 PX 30000"
+hints = ["NX means: only set the key if it does not exist.", "Put NX and the expiry in the same SET, so there is no moment when the lock has no expiry."]
+explain = "SET … NX PX 30000 takes the lock only if it is free, with an expiry, atomically. Here worker-2 holds it, so the right answer changes nothing. A plain SET overwrites the other worker's lock."
+
+[[problem]]
+id = "nq-h14-paid-february"
+level = "hard"
+engine = "ddb"
+title = "Paid in February"
+lessons = ["ddb-gsi"]
+prompt = "Find every paid order placed in February 2025, from any customer, with a query on the by-status index (partition key status, sort key placed)."
+judge = "result"
+limits = { op = "query" }
+solution = '''query({
+  IndexName: "by-status",
+  KeyConditionExpression: "#s = :s AND begins_with(placed, :m)",
+  ExpressionAttributeNames: { "#s": "status" },
+  ExpressionAttributeValues: { ":s": "paid", ":m": "2025-02" }
+})'''
+wrong = '''query({
+  IndexName: "by-status",
+  KeyConditionExpression: "status = :s AND begins_with(placed, :m)",
+  ExpressionAttributeValues: { ":s": "paid", ":m": "2025-02" }
+})'''
+hints = ["status is a DynamoDB reserved word, so write #s in the expression and map it in ExpressionAttributeNames.", "begins_with on the sort key picks one month."]
+explain = "The index is keyed by status, so the query names the status and a range of placed dates. Reserved words such as status must go through ExpressionAttributeNames."
+
+[[problem]]
+id = "nq-h15-two-fields"
+level = "hard"
+engine = "ddb"
+title = "Just the total and status"
+lessons = ["ddb-query"]
+prompt = "Read only the total and status of cy's order with sort key 2025-02-11#o108. Nothing else should come back."
+judge = "result"
+solution = '''get({
+  Key: { customer: "cy", placed: "2025-02-11#o108" },
+  ProjectionExpression: "#t, #s",
+  ExpressionAttributeNames: { "#t": "total", "#s": "status" }
+})'''
+wrong = '''get({
+  Key: { customer: "cy", placed: "2025-02-11#o108" },
+  ProjectionExpression: "total, status"
+})'''
+hints = ["ProjectionExpression lists the attributes to return.", "total and status are both reserved words: give each a #name."]
+explain = "A projection trims what comes back (not what you pay for). Both names are reserved, so both need #names."
+
+[[problem]]
+id = "nq-h16-next-page"
+level = "hard"
+engine = "ddb"
+title = "The second page"
+lessons = ["ddb-query"]
+prompt = "The app shows ana's orders two at a time, oldest first. Fetch the second page: read page one with Limit 2, then continue from where it stopped."
+judge = "result"
+solution = '''query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "ana" }, Limit: 2 })
+query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "ana" }, Limit: 2,
+  ExclusiveStartKey: { customer: "ana", placed: "2025-02-03#o107" } })'''
+wrong = '''query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "ana" }, Limit: 2 })
+query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "ana" }, Limit: 4 })'''
+hints = ["The first query returns LastEvaluatedKey: the key of the last item it read.", "Pass that key as ExclusiveStartKey in the next query; it starts just after it."]
+explain = "DynamoDB pages with keys, not offsets. LastEvaluatedKey from one page becomes ExclusiveStartKey for the next."
+
+[[problem]]
+id = "nq-h17-big-paid"
+level = "hard"
+engine = "ddb"
+title = "Big paid orders"
+lessons = ["ddb-gsi", "ddb-filter"]
+prompt = "Find paid orders with a total over 200, from any customer, without scanning the table."
+judge = "result"
+limits = { op = "query" }
+solution = '''query({
+  IndexName: "by-status",
+  KeyConditionExpression: "#s = :s",
+  FilterExpression: "#t > :x",
+  ExpressionAttributeNames: { "#s": "status", "#t": "total" },
+  ExpressionAttributeValues: { ":s": "paid", ":x": 200 }
+})'''
+wrong = '''scan({
+  FilterExpression: "#s = :s AND #t > :x",
+  ExpressionAttributeNames: { "#s": "status", "#t": "total" },
+  ExpressionAttributeValues: { ":s": "paid", ":x": 200 }
+})'''
+hints = ["The by-status index groups orders by status: query it for paid.", "total is not a key of the index, so it goes in a FilterExpression."]
+explain = "The query reads only paid orders; the filter then drops the small ones. A scan gets the same rows but reads, and bills, the whole table."
+
+[[problem]]
+id = "nq-h18-oldest-pending"
+level = "hard"
+engine = "ddb"
+title = "Ship the oldest first"
+lessons = ["ddb-gsi", "ddb-query"]
+prompt = "The warehouse ships the oldest pending order first. Return just that one order, from the by-status index."
+judge = "result"
+limits = { op = "query" }
+solution = '''query({
+  IndexName: "by-status",
+  KeyConditionExpression: "#s = :s",
+  ExpressionAttributeNames: { "#s": "status" },
+  ExpressionAttributeValues: { ":s": "pending" },
+  Limit: 1
+})'''
+wrong = '''query({
+  IndexName: "by-status",
+  KeyConditionExpression: "#s = :s",
+  ExpressionAttributeNames: { "#s": "status" },
+  ExpressionAttributeValues: { ":s": "pending" },
+  ScanIndexForward: false,
+  Limit: 1
+})'''
+hints = ["Within one status the index keeps orders sorted by placed.", "Ascending order (the default) puts the oldest first; Limit: 1 stops there."]
+explain = "The index's sort key is placed, so the first pending item is the oldest. ScanIndexForward: false would give the newest."
+
+[[problem]]
+id = "nq-h19-add-and-show"
+level = "hard"
+engine = "ddb"
+title = "Change it and show the result"
+lessons = ["ddb-update"]
+prompt = "Add 5 to the total of cy's order 2025-02-11#o108 and, in the same call, get the whole item back as it is after the change."
+judge = "result"
+solution = '''update({
+  Key: { customer: "cy", placed: "2025-02-11#o108" },
+  UpdateExpression: "SET #t = #t + :d",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":d": 5 },
+  ReturnValues: "ALL_NEW"
+})'''
+wrong = '''update({
+  Key: { customer: "cy", placed: "2025-02-11#o108" },
+  UpdateExpression: "SET #t = #t + :d",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":d": 5 },
+  ReturnValues: "ALL_OLD"
+})'''
+hints = ["SET #t = #t + :d adds in place, in one write.", "ReturnValues chooses what comes back: ALL_OLD is before the change, ALL_NEW after."]
+explain = "The update adds on the server, so no read is needed first, and ReturnValues: ALL_NEW returns the item after the write."
+
+[[problem]]
+id = "nq-h20-key-not-filter"
+level = "hard"
+engine = "ddb"
+title = "Put the date in the key"
+lessons = ["ddb-filter", "ddb-query"]
+prompt = "Find ana's orders placed in March 2025 with a total over 50. Read only her March orders: at most 1 item may be read."
+judge = "result"
+limits = { op = "query", max_scanned = 1 }
+solution = '''query({
+  KeyConditionExpression: "customer = :c AND begins_with(placed, :m)",
+  FilterExpression: "#t > :x",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":c": "ana", ":m": "2025-03", ":x": 50 }
+})'''
+wrong = '''query({
+  KeyConditionExpression: "customer = :c",
+  FilterExpression: "begins_with(placed, :m) AND #t > :x",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":c": "ana", ":m": "2025-03", ":x": 50 }
+})'''
+hints = ["A FilterExpression runs after the items are read: they still count as read.", "The month is part of the sort key, so put it in the KeyConditionExpression."]
+explain = "Conditions on the sort key narrow what DynamoDB reads; the filter only trims what it returns. Moving the month into the key condition reads one item instead of all of ana's."

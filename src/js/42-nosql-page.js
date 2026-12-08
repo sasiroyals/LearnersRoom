@@ -1,7 +1,7 @@
 /* 42-nosql-page.js: the NoSQL and Distributed Databases module (#/nosql).
 
-   Four parts: Learn (the curriculum and its lessons), Playground (43-nosql-play.js), Practice (44-nosql-practice.js)
-   and Interview prep (45-nosql-interview.js). Content is data: content/nosql/*.toml, built into NOSQL_DATA.
+   Four parts: Learn (the curriculum and its lessons), Playground (42a-nosql-play.js), Practice (42b-nosql-practice.js)
+   and Interview prep (42c-nosql-interview.js). Content is data: content/nosql/*.toml, built into NOSQL_DATA.
 
    A lesson uses the site's three-column desk. Left: the guide, in the order the module teaches (the problem, why the
    idea exists, the idea, what to watch, then experiments, the real syntax, trade-offs and optional questions).
@@ -267,7 +267,7 @@ const NQ_CHAPTER = {
       return `<li><p class="ds-qq">${esc(x.q)}</p><div class="ds-qo" role="group" aria-label="Answers">${x.opts.map((o, j)=> `<button type="button" class="ds-qb${a!=null && j===x.a ? ' ok' : ''}${a===j && j!==x.a ? ' no' : ''}" data-q="${i}" data-o="${j}" ${a!=null ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>
         ${a!=null ? `<p class="ds-qr"><span class="${a===x.a ? 'good' : 'bad'}">${a===x.a ? 'Right.' : 'Not quite.'}</span> ${esc(x.why)}</p>` : ''}</li>`; }).join('')}</ol></section>
       ${probs.length ? `<section class="ds-card"><span class="ds-kick">Practise it</span><ul class="ds-probs">${probs.map(p=> `<li><button type="button" class="ds-prob" data-prob="${p.id}"><span class="tnum">${p.n}</span><b>${esc(p.title)}</b><small>${esc(p.level)}</small></button></li>`).join('')}</ul></section>` : ''}
-      ${ivq.length ? `<section class="ds-card"><span class="ds-kick">In interviews</span><ul class="nq-ivl">${ivq.map(q=> `<li><button type="button" class="link-btn inline" data-iq="${q.id}">${esc(q.q)}</button></li>`).join('')}</ul></section>` : ''}</div>`;
+      ${ivq.length ? `<section class="ds-card"><span class="ds-kick">In interviews</span><ul class="nq-ivl">${ivq.map(q=> `<li><button type="button" class="link-btn inline" data-iq="${q.id}">${sqInline(q.q)}</button></li>`).join('')}</ul></section>` : ''}</div>`;
     el.querySelectorAll('[data-q]').forEach(b=> b.onclick = ()=>{ st.ans[+b.dataset.q] = +b.dataset.o; if(Object.keys(st.ans).length===L.quiz.length && !nqP(L.id).quiz) nqSave(L.id, s=>{ s.quiz = {right:L.quiz.filter((x, i)=> st.ans[i]===x.a).length, of:L.quiz.length}; }); NQ_CHAPTER.test(L, el); });
     el.querySelectorAll('[data-prob]').forEach(b=> b.onclick = ()=>{ if(typeof nqOpenProblem==='function') nqOpenProblem(b.dataset.prob); });
     el.querySelectorAll('[data-iq]').forEach(b=> b.onclick = ()=>{ if(typeof nqOpenQuestion==='function') nqOpenQuestion(b.dataset.iq); });

@@ -19,7 +19,7 @@ ENGINE = {
 }
 
 # the tracks still to come, in teaching order (a track leaves this list once curriculum.toml has it)
-PLANNED = ["Is the model any good?", "Deep learning"]
+PLANNED = []
 
 
 def build() -> str:
@@ -43,7 +43,7 @@ def build() -> str:
         lines.append("")
     n = sum(len(t["lessons"]) for t in cur)
     lines += ["## Still to build", "",
-              f"{n} of the planned 73 lessons are written. Next: " + ", ".join(x for x in PLANNED if x not in {t['title'] for t in cur}) + "; then the ML Playground, 50 exercises and 100+ interview questions.", ""]
+              f"{n} of the planned 73 lessons are written. Next: " + "".join(x + ", then " for x in PLANNED if x not in {t['title'] for t in cur}) + "the ML Playground, 50 exercises and 100+ interview questions.", ""]
     return "\n".join(lines)
 
 

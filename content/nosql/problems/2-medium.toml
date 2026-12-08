@@ -1,0 +1,403 @@
+# Medium NoSQL practice problems (25). Format: content/nosql/README.md.
+
+[[problem]]
+id = "nq-m01-ana-newest"
+level = "medium"
+engine = "mongo"
+title = "Ana's orders, newest first"
+lessons = ["mongo-find"]
+prompt = "List every order placed by user \"ana\", newest first. Return only _id, total and placed."
+judge = "result"
+solution = 'db.orders.find({ user: "ana" }, { total: 1, placed: 1 }).sort({ placed: -1 })'
+wrong = 'db.orders.find({ user: "ana" }, { total: 1, placed: 1 }).sort({ placed: 1 })'
+hints = ["placed is a date; dates sort in time order.", "-1 means descending: newest first."]
+explain = "Filter on user, project three fields (_id comes along by default) and sort on placed descending."
+
+[[problem]]
+id = "nq-m02-orders-with-mint"
+level = "medium"
+engine = "mongo"
+title = "Which orders had Mint?"
+lessons = ["mongo-arrays"]
+prompt = "Mint is product 3. Each order has an items array of { product, qty }. Find the orders that include product 3, returning only _id and user."
+judge = "result"
+solution = 'db.orders.find({ "items.product": 3 }, { user: 1 })'
+wrong = 'db.orders.find({ items: { product: 3 } }, { user: 1 })'
+hints = ["A dotted path reaches into the documents inside an array.", "{ items: { product: 3 } } would ask for an element that is exactly { product: 3 }, with no qty."]
+explain = "\"items.product\": 3 matches when any element of items has product 3. Matching a whole embedded document requires every field, in order."
+
+[[problem]]
+id = "nq-m03-herbs-up"
+level = "medium"
+engine = "mongo"
+title = "Herbs cost 1 more"
+lessons = ["mongo-update"]
+prompt = "Prices of herbs go up by 1. Change every product whose cat is \"herb\", without typing any of the new prices yourself."
+judge = "state"
+solution = 'db.products.updateMany({ cat: "herb" }, { $inc: { price: 1 } })'
+wrong = 'db.products.updateOne({ cat: "herb" }, { $inc: { price: 1 } })'
+hints = ["$inc adds to the current value.", "updateOne stops after the first match."]
+explain = "updateMany applies the update to every matching document, and $inc adds 1 to each one's own price."
+
+[[problem]]
+id = "nq-m04-ana-gave-five"
+level = "medium"
+engine = "mongo"
+title = "Ana's five-star picks"
+lessons = ["mongo-arrays"]
+prompt = "Each product has ratings: an array of { user, stars }. Find the products that ana rated 5 stars. Return their names (with _id)."
+judge = "result"
+solution = 'db.products.find({ ratings: { $elemMatch: { user: "ana", stars: 5 } } }, { name: 1 })'
+wrong = 'db.products.find({ "ratings.user": "ana", "ratings.stars": 5 }, { name: 1 })'
+hints = ["Both conditions must hold for the same rating, not just somewhere in the array.", "$elemMatch applies several conditions to one element."]
+explain = "With two dotted conditions, one rating can be by ana and another can have 5 stars. $elemMatch insists one element satisfies both."
+
+[[problem]]
+id = "nq-m05-spend"
+level = "medium"
+engine = "mongo"
+title = "Who spends the most?"
+lessons = ["mongo-agg"]
+prompt = "For each user, add up the total of their orders and count them. Return documents { _id: <user>, orders: <count>, spent: <sum> }, biggest spender first."
+judge = "result"
+solution = '''db.orders.aggregate([
+  { $group: { _id: "$user", orders: { $sum: 1 }, spent: { $sum: "$total" } } },
+  { $sort: { spent: -1 } }
+])'''
+wrong = '''db.orders.aggregate([
+  { $group: { _id: "$user", orders: { $sum: 1 }, spent: { $sum: "$total" } } },
+  { $sort: { orders: -1 } }
+])'''
+hints = ["$group with _id: \"$user\" makes one result per user.", "$sum: 1 counts; $sum: \"$total\" adds the field."]
+explain = "$group collects each user's orders into one document; then $sort orders the groups by the sum."
+
+[[problem]]
+id = "nq-m06-per-category"
+level = "medium"
+engine = "mongo"
+title = "Products per category"
+lessons = ["mongo-agg"]
+prompt = "How many products are in each category? Return { _id: <cat>, count: <n> }, sorted by category name A to Z."
+judge = "result"
+solution = '''db.products.aggregate([
+  { $group: { _id: "$cat", count: { $sum: 1 } } },
+  { $sort: { _id: 1 } }
+])'''
+wrong = '''db.products.aggregate([
+  { $group: { _id: "$cat", count: { $sum: "$stock" } } },
+  { $sort: { _id: 1 } }
+])'''
+hints = ["Group on \"$cat\".", "Sort on _id, which now holds the category."]
+explain = "Each group's _id is a category and $sum: 1 adds one per product in it."
+
+[[problem]]
+id = "nq-m07-clear-empty"
+level = "medium"
+engine = "mongo"
+title = "Remove sold-out products"
+lessons = ["mongo-upsert-delete"]
+prompt = "Delete every product whose stock is 0."
+judge = "state"
+solution = 'db.products.deleteMany({ stock: 0 })'
+wrong = 'db.products.deleteOne({ stock: 0 })'
+hints = ["deleteOne removes only the first match."]
+explain = "deleteMany removes every document that matches the filter."
+
+[[problem]]
+id = "nq-m08-units-sold"
+level = "medium"
+engine = "mongo"
+title = "Units sold per product"
+lessons = ["mongo-agg"]
+prompt = "Add up how many units of each product were ordered (the qty of every order item). Return { _id: <product id>, units: <n> }, most units first, and for equal units the smaller product id first."
+judge = "result"
+solution = '''db.orders.aggregate([
+  { $unwind: "$items" },
+  { $group: { _id: "$items.product", units: { $sum: "$items.qty" } } },
+  { $sort: { units: -1, _id: 1 } }
+])'''
+wrong = '''db.orders.aggregate([
+  { $unwind: "$items" },
+  { $group: { _id: "$items.product", units: { $sum: 1 } } },
+  { $sort: { units: -1, _id: 1 } }
+])'''
+hints = ["$unwind turns one order with three items into three documents.", "Sum \"$items.qty\", not 1."]
+explain = "$unwind gives one document per item, $group adds the quantities per product, and the two-key sort breaks ties."
+
+[[problem]]
+id = "nq-m09-sale-tag"
+level = "medium"
+engine = "mongo"
+title = "Tag the plants for the sale"
+lessons = ["mongo-update", "mongo-arrays"]
+prompt = "Add the tag \"sale\" to every product whose cat is \"plant\". Some may already have it: no product may end up with \"sale\" twice."
+judge = "state"
+setup = 'db.products.updateOne({ _id: 2 }, { $push: { tags: "sale" } })'
+solution = 'db.products.updateMany({ cat: "plant" }, { $addToSet: { tags: "sale" } })'
+wrong = 'db.products.updateMany({ cat: "plant" }, { $push: { tags: "sale" } })'
+hints = ["$push always appends.", "$addToSet appends only when the value is not there yet."]
+explain = "$addToSet treats the array like a set, so the Fern, which already had \"sale\", is left alone."
+
+[[problem]]
+id = "nq-m10-index-cat"
+level = "medium"
+engine = "mongo"
+title = "Make the category query fast"
+lessons = ["mongo-index"]
+prompt = "Find all products with cat \"plant\", but make sure the database uses an index instead of reading every document."
+judge = "result"
+limits = { stage = "IXSCAN" }
+solution = '''db.products.createIndex({ cat: 1 })
+db.products.find({ cat: "plant" })'''
+wrong = 'db.products.find({ cat: "plant" })'
+hints = ["Create the index first, then run the query.", "Add .explain() to see the plan the query used."]
+explain = "With an index on cat, the query walks only the index entries for \"plant\" (IXSCAN) instead of reading every document (COLLSCAN)."
+
+[[problem]]
+id = "nq-m11-otp"
+level = "medium"
+engine = "redis"
+title = "A code that expires"
+lessons = ["redis-expire"]
+prompt = "Store the one-time code 4821 for ben under the key otp:ben, so that it disappears by itself after 120 seconds."
+judge = "state"
+solution = "SET otp:ben 4821 EX 120"
+wrong = "SET otp:ben 4821"
+hints = ["SET takes an EX option in seconds.", "Or SET then EXPIRE, but one command can't be interrupted halfway."]
+explain = "SET … EX 120 writes the value and its expiry together, so there is never a moment when the code exists without a time limit."
+
+[[problem]]
+id = "nq-m12-common-tags"
+level = "medium"
+engine = "redis"
+title = "Tags in common"
+lessons = ["redis-sets"]
+prompt = "tags:basil and tags:mint are sets. Which tags do both have?"
+judge = "result"
+solution = "SINTER tags:basil tags:mint"
+wrong = "SUNION tags:basil tags:mint"
+hints = ["Intersection: members in every set."]
+explain = "SINTER returns the members found in all the sets named; SUNION would return members found in any of them."
+
+[[problem]]
+id = "nq-m13-podium"
+level = "medium"
+engine = "redis"
+title = "The podium"
+lessons = ["redis-zsets"]
+prompt = "Return the top three players of leaderboard with their scores, highest first."
+judge = "result"
+solution = "ZREVRANGE leaderboard 0 2 WITHSCORES"
+wrong = "ZREVRANGE leaderboard 0 2"
+hints = ["Ranks 0 to 2 are the first three.", "WITHSCORES puts each score after its member."]
+explain = "ZREVRANGE reads from the highest score down; WITHSCORES includes the points."
+
+[[problem]]
+id = "nq-m14-recent"
+level = "medium"
+engine = "redis"
+title = "Recently viewed, three at most"
+lessons = ["redis-lists"]
+prompt = "recent:ana lists the products ana viewed, newest first. She just viewed fern. Put fern at the front, and keep only the three newest entries."
+judge = "state"
+setup = "RPUSH recent:ana basil mint thyme"
+solution = "LPUSH recent:ana fern\nLTRIM recent:ana 0 2"
+wrong = "RPUSH recent:ana fern\nLTRIM recent:ana 0 2"
+hints = ["The front of a list is the left: LPUSH.", "LTRIM keeps a range and drops the rest."]
+explain = "LPUSH adds at the head, then LTRIM 0 2 keeps positions 0 to 2. Together they make a list that can never grow past three."
+
+[[problem]]
+id = "nq-m15-ana-rank"
+level = "medium"
+engine = "redis"
+title = "Ana's place"
+lessons = ["redis-zsets"]
+prompt = "What is ana's rank on leaderboard, counting from the top (0 for the leader)?"
+judge = "result"
+solution = "ZREVRANK leaderboard ana"
+wrong = "ZRANK leaderboard ana"
+hints = ["ZRANK counts from the lowest score; ZREVRANK from the highest."]
+explain = "ZREVRANK gives the position from the top, starting at 0, without reading the whole set."
+
+[[problem]]
+id = "nq-m16-bonus"
+level = "medium"
+engine = "redis"
+title = "Bonus points"
+lessons = ["redis-zsets"]
+prompt = "ben earned 50 bonus points. Add them to his score on leaderboard, then return the whole leaderboard, highest first (members only)."
+judge = "result"
+solution = "ZINCRBY leaderboard 50 ben\nZREVRANGE leaderboard 0 -1"
+wrong = "ZADD leaderboard 50 ben\nZREVRANGE leaderboard 0 -1"
+hints = ["ZADD sets a score; ZINCRBY adds to it.", "-1 means the last rank."]
+explain = "ZINCRBY adds to the current score inside Redis and the set reorders itself. ZADD would replace ben's score with 50."
+
+[[problem]]
+id = "nq-m17-profile"
+level = "medium"
+engine = "redis"
+title = "Update a profile"
+lessons = ["redis-hashes"]
+prompt = "In the hash user:ana, change city to York and add 1 to logins. Leave the other fields as they are."
+judge = "state"
+solution = "HSET user:ana city York\nHINCRBY user:ana logins 1"
+wrong = "HSET user:ana city York logins 1"
+hints = ["HSET changes only the fields you name.", "HINCRBY adds to a number field."]
+explain = "HSET replaces one field; HINCRBY adds to logins in place, whatever its current value."
+
+[[problem]]
+id = "nq-m18-ana-march"
+level = "medium"
+engine = "ddb"
+title = "Ana's March orders"
+lessons = ["ddb-query"]
+prompt = "The sort key placed starts with the date, like \"2025-03-22#o115\". Read ana's orders placed in March 2025, using the key, not a filter."
+judge = "result"
+limits = { op = "query" }
+solution = '''query({
+  KeyConditionExpression: "customer = :c AND begins_with(placed, :m)",
+  ExpressionAttributeValues: { ":c": "ana", ":m": "2025-03" }
+})'''
+wrong = 'query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "ana" } })'
+hints = ["A key condition can also test the sort key.", "begins_with(placed, :m) matches a prefix."]
+explain = "The key condition narrows the read to ana's partition and the March slice of her sort keys, so only those items are read and billed."
+
+[[problem]]
+id = "nq-m19-cy-big"
+level = "medium"
+engine = "ddb"
+title = "cy's big orders"
+lessons = ["ddb-filter"]
+prompt = "Read cy's orders whose total is more than 100. total is not part of the key."
+judge = "result"
+solution = '''query({
+  KeyConditionExpression: "customer = :c",
+  FilterExpression: "#t > :x",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":c": "cy", ":x": 100 }
+})'''
+wrong = '''query({
+  KeyConditionExpression: "customer = :c",
+  FilterExpression: "total > :x",
+  ExpressionAttributeValues: { ":c": "cy", ":x": 100 }
+})'''
+hints = ["Non-key conditions go in FilterExpression.", "total is a DynamoDB reserved word: refer to it through a name like #t."]
+explain = "The filter runs after the partition is read. total is reserved, so it must be written as #t with ExpressionAttributeNames."
+
+[[problem]]
+id = "nq-m20-pending-index"
+level = "medium"
+engine = "ddb"
+title = "Pending orders, from the index"
+lessons = ["ddb-gsi"]
+prompt = "Find every pending order, whoever placed it, without scanning the table. The global secondary index by-status has partition key status and sort key placed."
+judge = "result"
+limits = { op = "query" }
+solution = '''query({
+  IndexName: "by-status",
+  KeyConditionExpression: "#s = :p",
+  ExpressionAttributeNames: { "#s": "status" },
+  ExpressionAttributeValues: { ":p": "pending" }
+})'''
+wrong = '''scan({
+  FilterExpression: "#s = :p",
+  ExpressionAttributeNames: { "#s": "status" },
+  ExpressionAttributeValues: { ":p": "pending" }
+})'''
+hints = ["query can read an index: pass IndexName.", "status is a reserved word."]
+explain = "The index stores the items again, grouped by status, so one query reads only the pending ones."
+
+[[problem]]
+id = "nq-m21-ana-latest"
+level = "medium"
+engine = "ddb"
+title = "Ana's latest order"
+lessons = ["ddb-query"]
+prompt = "Read only ana's most recent order (the one with the largest placed)."
+judge = "result"
+solution = 'query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "ana" }, ScanIndexForward: false, Limit: 1 })'
+wrong = 'query({ KeyConditionExpression: "customer = :c", ExpressionAttributeValues: { ":c": "ana" }, Limit: 1 })'
+hints = ["Items come back in sort-key order, oldest first.", "ScanIndexForward: false reverses it."]
+explain = "Reading backwards with Limit: 1 returns the newest order and reads only one item."
+
+[[problem]]
+id = "nq-m22-ship-it"
+level = "medium"
+engine = "ddb"
+title = "Mark an order shipped"
+lessons = ["ddb-update"]
+prompt = "ben's order placed \"2025-03-02#o111\" has shipped. Set its status to \"shipped\" without changing its other attributes."
+judge = "state"
+solution = '''update({
+  Key: { customer: "ben", placed: "2025-03-02#o111" },
+  UpdateExpression: "SET #s = :s",
+  ExpressionAttributeNames: { "#s": "status" },
+  ExpressionAttributeValues: { ":s": "shipped" }
+})'''
+wrong = 'put({ Item: { customer: "ben", placed: "2025-03-02#o111", status: "shipped" } })'
+hints = ["put replaces the whole item.", "update with SET changes only what you name."]
+explain = "update edits attributes in place; a put with only some attributes would wipe the total."
+
+[[problem]]
+id = "nq-m23-add-fee"
+level = "medium"
+engine = "ddb"
+title = "Add a delivery fee"
+lessons = ["ddb-update"]
+prompt = "Add a delivery fee of 5 to the total of cy's order placed \"2025-03-30#o116\", without reading it first."
+judge = "state"
+solution = '''update({
+  Key: { customer: "cy", placed: "2025-03-30#o116" },
+  UpdateExpression: "SET #t = #t + :f",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":f": 5 }
+})'''
+wrong = '''update({
+  Key: { customer: "cy", placed: "2025-03-30#o116" },
+  UpdateExpression: "SET #t = :f",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":f": 5 }
+})'''
+hints = ["SET can do arithmetic: #t = #t + :f.", "ADD #t :f works too."]
+explain = "The addition happens inside DynamoDB, so two fees added at the same time both count."
+
+[[problem]]
+id = "nq-m24-cy-window"
+level = "medium"
+engine = "ddb"
+title = "cy between two dates"
+lessons = ["ddb-query"]
+prompt = "Read cy's orders placed from 10 February to 15 March 2025, inclusive, using the sort key."
+judge = "result"
+limits = { op = "query" }
+solution = '''query({
+  KeyConditionExpression: "customer = :c AND placed BETWEEN :a AND :b",
+  ExpressionAttributeValues: { ":c": "cy", ":a": "2025-02-10", ":b": "2025-03-15~" }
+})'''
+wrong = '''query({
+  KeyConditionExpression: "customer = :c AND placed BETWEEN :a AND :b",
+  ExpressionAttributeValues: { ":c": "cy", ":a": "2025-02-10", ":b": "2025-03-15" }
+})'''
+hints = ["Sort keys compare as text, character by character.", "\"2025-03-15#o…\" is greater than \"2025-03-15\", so an upper bound of just the date leaves out orders on that day. A character after # such as ~ fixes it."]
+explain = "BETWEEN compares strings. The upper bound must sort after every key that starts with 2025-03-15, so it ends with a character larger than #."
+
+[[problem]]
+id = "nq-m25-small-orders"
+level = "medium"
+engine = "ddb"
+title = "Small orders, any customer"
+lessons = ["ddb-scan"]
+prompt = "Marketing wants every order with a total under 60, from any customer. There is no index on total. Return the matching items."
+judge = "result"
+solution = '''scan({
+  FilterExpression: "#t < :x",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":x": 60 }
+})'''
+wrong = '''query({
+  KeyConditionExpression: "#t < :x",
+  ExpressionAttributeNames: { "#t": "total" },
+  ExpressionAttributeValues: { ":x": 60 }
+})'''
+hints = ["query needs a partition key value; this question has none.", "A scan with a filter reads everything and keeps the matches."]
+explain = "Without a key or index for total, only a scan can answer. It reads (and bills) every item; the filter just trims what comes back."
