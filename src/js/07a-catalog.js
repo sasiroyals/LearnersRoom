@@ -12,7 +12,8 @@
    page    the PAGES key that opens the track (setMode(page)); that page should set tab:<area> so the header tab stays lit
    stats   real counts read from the module's own data, never typed in by hand
    progress optional: a short line of the learner's real progress, or ''
-   visual, next, pct  optional: a live picture for the hub card, the next lesson's name, the share done (see lrTrackCard) */
+   visual, next, pct  optional: a live picture for the hub card, the next lesson's name, the share done (see lrTrackCard)
+   open    optional: opens the track instead of setMode(page), for a track that lives on another module's page */
 const LR_AREAS = [
   {id:'programming', title:'Programming', tab:'lesson'},
   {id:'dsa', title:'Data structures and algorithms', tab:'dsa'},
@@ -36,6 +37,7 @@ function lrTracks(area){ return CATALOG.filter(t=> t.area===area); }
 /* which area a page belongs to: a hub itself, or a page whose PAGES entry names an area tab */
 function lrAreaOf(m){
   if(LR_AREA[m] && LR_AREA[m].hub) return m;
+  if(m==='design' && typeof sd!=='undefined' && sd.deck==='ai') return 'ai-sd';   /* AI System Design shares the System Design page */
   const tab = PAGES[m] && PAGES[m].tab || m;
   const a = LR_AREAS.find(x=> x.tab===tab);
   return a ? a.id : '';
@@ -76,7 +78,8 @@ function lrTrackCard(t){
 }
 function lrOpenTrack(id){
   const t = CATALOG.find(x=> x.id===id); if(!t) return;
-  setMode(t.page); window.scrollTo(0, 0);
+  if(t.open) t.open(); else setMode(t.page);
+  window.scrollTo(0, 0);
 }
 function lrRenderHub(area){
   const a = LR_AREA[area], box = $('#hub');

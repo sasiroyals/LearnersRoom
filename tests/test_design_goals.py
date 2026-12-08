@@ -8,16 +8,22 @@ from pathlib import Path
 
 import pytest
 
+from aisd_serve import serve
+
 DESIGN = Path(__file__).resolve().parent.parent / "content" / "design"
 FILES = sorted(p for p in DESIGN.glob("*.toml") if p.name not in ("catalog.toml", "glossary.toml"))
 # concepts share the same live-traffic model; a concept without a [play] section has only a lab
 FILES += sorted(p for p in (DESIGN / "concepts").glob("*.toml")
                 if p.name != "catalog.toml" and "play" in tomllib.loads(p.read_text()))
-CAP = {"client": 1e9, "ext": 1e9, "cdn": 1e6, "lb": 50000, "gateway": 20000, "service": 3000, "worker": 1000, "cache": 80000,
+# AI System Design (content/ai-sd/) uses the same model; its GPU servers work their capacity out with aisd_serve
+AISD = DESIGN.parent / "ai-sd"
+FILES += sorted(p for p in [*AISD.glob("*.toml"), *(AISD / "concepts").glob("*.toml")]
+                if p.name != "catalog.toml" and "play" in tomllib.loads(p.read_text()))
+CAP = {"gpu": 20, "vector": 1500, "client": 1e9, "ext": 1e9, "cdn": 1e6, "lb": 50000, "gateway": 20000, "service": 3000, "worker": 1000, "cache": 80000,
        "db": 4000, "queue": 20000, "stream": 50000, "store": 5000, "search": 3000, "dns": 50000}
-MS = {"client": 0, "ext": 60, "cdn": 1, "lb": 1, "gateway": 1, "service": 2, "worker": 5, "cache": 1, "db": 5, "queue": 3,
+MS = {"gpu": 300, "vector": 8, "client": 0, "ext": 60, "cdn": 1, "lb": 1, "gateway": 1, "service": 2, "worker": 5, "cache": 1, "db": 5, "queue": 3,
       "stream": 3, "store": 30, "search": 20, "dns": 2}
-COST = {"client": 0, "ext": 0, "cdn": 400, "lb": 200, "gateway": 150, "service": 120, "worker": 120, "cache": 300, "db": 900,
+COST = {"gpu": 5000, "vector": 700, "client": 0, "ext": 0, "cdn": 400, "lb": 200, "gateway": 150, "service": 120, "worker": 120, "cache": 300, "db": 900,
         "queue": 150, "stream": 400, "store": 100, "search": 600, "dns": 100}
 SLIDER = sorted({round(10 ** (2 + v / 1000 * 3.3)) for v in range(1001)})
 
@@ -30,6 +36,11 @@ class Model:
         self.set = {}
         for i in self.ids:
             k, o = self.kind[i], over.get(i, {})
+            if "serve" in o:  # a GPU model server: plSet works capacity, first-token time and price out with aiServe
+                S = serve(**o["serve"])
+                self.set[i] = dict(cap=S["rps"], ms=S["ttft"] * 1000, cost=S["usd_hour"] * 730, n0=o.get("n", 1),
+                                   max=o.get("max", 40), fixed=False)
+                continue
             self.set[i] = dict(cap=o.get("cap", CAP[k]), ms=o.get("ms", MS[k]), cost=o.get("cost", COST[k]), n0=o.get("n", 1),
                                max=o.get("max", 40), fixed=k in ("client", "ext"))
 

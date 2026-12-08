@@ -105,6 +105,15 @@ const path = require('path');
       'deployments': () => { set('how', 'canary'); set('bad', true); set('how', 'bluegreen'); set('how', 'all'); set('bad', false); },
       'cost': () => { set('right', true); set('plan', true); set('spot', true); set('cdn', true); set('life', true); },
       'connection-pooling': () => { set('rate', 8000); set('mode', 'pool'); set('rate', 2000); set('apps', 20); set('mode', 'bouncer'); set('rate', 4000); },
+      /* AI System Design (the AI deck) */
+      'tokens-cost': () => { set('prompt', 8000); set('prompt', 250); set('output', 100); set('prompt', 1000); set('output', 250); set('model', '70b'); },
+      'streaming-tokens': () => { set('out', 1000); set('stream', true); set('out', 250); set('tool', true); set('beat', true); },
+      'ai-capacity': () => { set('dau', 2000000); set('size', 'short'); set('model', '70b'); set('size', 'docs'); set('dau', 10000000); },
+      'gpu-memory': () => { set('model', '70b'); set('tp', 4); set('model', '8b'); set('tp', 1); set('prompt', 8000); set('prompt', 1000); set('gpu', 'l4'); set('bits', 8); },
+      'continuous-batching': () => { set('how', 'static'); set('how', 'cont'); set('cap', 256); set('cap', 64); },
+      'kv-paging': () => { set('cache', 'paged'); set('shared', 500); set('gpu', 'h100'); },
+      'quantization': () => { set('bits', 8); set('setup', 'h100'); set('bits', 4); set('setup', 'big'); set('tp', 1); },
+      'gpu-autoscaling': () => { set('policy', 'target'); set('policy', 'sched'); set('model', '70b'); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };
@@ -113,14 +122,23 @@ const path = require('path');
   const bad = [];
   let steps = 0, asked = 0, played = 0, quizzed = 0, operated = 0;
   const all = [];
-  for (const cat of ['concepts', 'problems']) {
-    await page.click(`[data-cat="${cat}"]`);
-    const ids = await page.$$eval('.pset-row[data-sd]:not([disabled])', bs => bs.map(b => b.dataset.sd));
-    if (!ids.length) bad.push(`no ${cat} listed`);
-    ids.forEach(id => all.push([cat, id]));
+  /* both decks of the System Design player: System Design itself, and AI System Design (#/ai-system-design) */
+  const deckAt = { sd: '#/system-design/concepts', ai: '#/ai-system-design' };
+  const toDeck = async deck => { await page.evaluate(h => { location.hash = h; }, deckAt[deck]); await page.waitForSelector(deck === 'ai' ? '#sd-tosd' : '#sd-evo'); };   /* each deck's list has its own links */
+  for (const deck of ['sd', 'ai']) {
+    await toDeck(deck);
+    for (const cat of ['concepts', 'problems']) {
+      await page.click(`[data-cat="${cat}"]`);
+      const ids = await page.$$eval('.pset-row[data-sd]:not([disabled])', bs => bs.map(b => b.dataset.sd));
+      if (!ids.length) bad.push(`${deck}: no ${cat} listed`);
+      ids.forEach(id => all.push([cat, id, deck]));
+    }
   }
+  await toDeck('sd');
   const ids = all.map(x => x[1]);
-  for (const [cat, id] of all) {
+  let lastDeck = 'sd';
+  for (const [cat, id, deck] of all) {
+    if (deck !== lastDeck) { await toDeck(deck); lastDeck = deck; }
     if (await page.$('#sd-back')) await page.click('#sd-back');
     await page.click(`[data-cat="${cat}"]`);
     await page.click(`.pset-row[data-sd="${id}"]`);

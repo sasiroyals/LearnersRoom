@@ -5,6 +5,7 @@
      #/practice/py/editor        the free editor
      #/system-design/concepts    the concepts list          #/system-design/problems  the interview problems
      #/system-design/<id>        one concept or problem    #/system-design/evolution  one server to millions
+     #/ai-system-design          AI concepts list          #/ai-system-design/problems, #/ai-system-design/<id>
    #/login and #/signup stay with 10-auth.js. The router wraps the render functions, so nothing else needs to know about it. */
 let routing = false;
 function routeNow(){
@@ -16,6 +17,7 @@ function routeNow(){
     if(pr.view==='play') return '#/practice/' + lang + '/editor';
     const s = curSel(); return '#/practice/' + lang + (s && s.kind==='problem' ? '/' + s.id : '');
   }
+  if(mode==='design' && sd.deck==='ai') return '#/ai-system-design' + (sd.view==='prob' && sd.id ? '/' + sd.id : sd.cat==='problems' ? '/problems' : '');
   if(mode==='design' && sd.view==='evo') return '#/system-design/evolution';
   if(mode==='design') return sd.view==='prob' && sd.id ? '#/system-design/' + sd.id : '#/system-design/' + (sd.cat==='problems' ? 'problems' : 'concepts');
   return null;
@@ -37,10 +39,12 @@ function routeApply(h){
       if(m[2] && PROB_BY_ID[m[2]]) openProblem(m[2]);
       else if(m[2]==='editor' && !pr.sel[lang]){ prOpenCode(store.get(draftKey('blank')) || '', 'Blank editor', {kind:'blank', id:null}); }
       else { pr.view = m[2]==='editor' ? 'play' : 'list'; setMode('practice'); }
-    } else if((m = h.match(/^#\/system-design(?:\/(.+))?$/))){
-      const x = sdId(m[1] || '');
+    } else if((m = h.match(/^#\/(ai-)?system-design(?:\/(.+))?$/))){
+      const x = sdId(m[2] || ''), deck = m[1] ? 'ai' : 'sd';
+      sdDeckNext = deck;
       if(mode!=='design') setMode('design');
-      if(x==='evolution'){ if(sd.view!=='evo' || !$('#evo')) evOpen(); }
+      sd.deck = deck; sdDeckNext = null;
+      if(x==='evolution' && deck==='sd'){ if(sd.view!=='evo' || !$('#evo')) evOpen(); }
       else if(SD_CONCEPTS[x] || SD_PROBLEMS[x]){ if(!(sd.view==='prob' && sd.id===x)) sdOpen(x); }
       else { sd.cat = x==='problems' ? 'problems' : 'concepts'; sd.view = 'list'; renderDesign(); }
     } else if((m = h.match(/^#\/([a-z]+)(?:\/(.+))?$/)) && PAGES[m[1]]){

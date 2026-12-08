@@ -21,8 +21,9 @@ function lrTierOf(kind, id){
     return easy.includes(id) ? 'free' : 'premium';
   }
   if(kind==='sd'){
-    if(SD_CONCEPTS[id]) return SD_CONCEPT_CATALOG.some(c=> c.id===id && c.free) ? 'free' : 'premium';   /* `free = true` in concepts/catalog.toml, by id, so reordering cannot change it */
-    return id==='url-shortener' ? 'free' : 'premium';
+    if(SD_CONCEPTS[id]) return SD_CONCEPT_CATALOG.concat(AI_CONCEPT_CATALOG).some(c=> c.id===id && c.free) ? 'free' : 'premium';   /* `free = true` in concepts/catalog.toml, by id, so reordering cannot change it */
+    /* AI System Design follows the System Design rule until the owner prices it: `free = true` on its catalogs */
+    return id==='url-shortener' || AI_CATALOG.some(c=> c.id===id && c.free) ? 'free' : 'premium';
   }
   if(kind==='build') return id==='url-shortener' ? 'free' : 'premium';         /* the playground challenge of the same problem */
   if(kind==='iq'){ const t = String(id).split('-')[0]; return t==='pyq' || t==='jq' ? 'free' : 'premium'; }           /* pyq- Python, jq- Java, dq- DSA, sq- System Design */
