@@ -2440,6 +2440,20 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .op-track button.seen::after{background:var(--ink-2)}
 .op-track button[aria-current="step"]{color:var(--ink)}
 .op-track button[aria-current="step"]::after{background:var(--sig);box-shadow:0 0 0 3px color-mix(in srgb,var(--sig) 22%,transparent)}
+.evo-back{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px -12px;color:var(--muted)}
+.evo-back .ico{width:16px;height:16px}
+.evo-steps{margin-top:18px}
+.evo-buys{font:500 12px var(--f-mono);color:var(--ref);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.evo-guide{padding:4px 20px 8px;overflow:auto;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
+.evo-sec{padding:14px 0;border-top:1px solid var(--line)}
+.evo-sec:first-child{border-top:0}
+.evo-sec h2{margin:0 0 4px;font:500 12px var(--f-mono);color:var(--muted)}
+.evo-sec p{margin:0}
+.evo-sec b{font-weight:500;color:var(--ink)}
+.evo-ceil p{color:var(--ink)}
+.evo-links{display:flex;flex-wrap:wrap;gap:6px}
+.evo-link{border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:13px;font-weight:500;color:var(--ref);text-decoration:none}
+.evo-link:hover{border-color:var(--line-2);background:var(--raised)}
 .op-beat{padding:20px;overflow:auto;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
 .op-kicker{margin:0;font:500 12px var(--f-mono);color:var(--ref)}
 .op-h{font:500 22px/1.2 var(--f-display);letter-spacing:-.02em;color:var(--ink);margin:6px 0 12px;text-wrap:balance}

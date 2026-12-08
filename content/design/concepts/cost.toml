@@ -1,0 +1,211 @@
+id = "cost"
+title = "Infrastructure cost optimisation"
+stage = "cloud"
+focus = "Where the cloud bill goes, and the changes that cut it"
+lab = "bill"
+icon = "store"
+summary = "Cloud bills grow quietly: servers sized for a launch that never came, machines running at 10% CPU, data transfer nobody measured, old files in the most expensive storage class. Cost is a design property like latency. The usual order: **measure** (tag resources, see cost per service), **remove waste** (idle and oversized resources), **rightsize**, then **commit** (savings plans, reserved capacity) on what's left, use **spot** for interruptible work, and fix architecture that's expensive by design, such as chatty cross-zone traffic or serving files from servers instead of a CDN."
+analogy = "A household budget. First find out where the money goes. Then cancel the gym membership nobody uses, move to a smaller flat if the big one is half empty, and only then sign the two-year phone contract for the discount: committing before trimming just locks in the waste."
+edge = [["users", "cdn"], ["users", "lb"], ["lb", "app"], ["app", "db"], ["app", "s3"], ["cdn", "s3"], ["batch", "s3"]]
+
+[[node]]
+id = "users"
+label = "Users"
+kind = "client"
+tools = "Browsers, apps"
+x = 90
+y = 270
+note = "Downloading pages and files: data transfer out is billed."
+
+[[node]]
+id = "cdn"
+label = "CDN"
+kind = "cdn"
+tools = "CloudFront, Cloudflare, Fastly"
+x = 300
+y = 100
+optional = true
+note = "Serves static files from the edge; often cheaper per GB than serving from origin, and offloads servers."
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+tools = "AWS ALB"
+x = 300
+y = 370
+note = "Billed per hour and per unit of traffic processed."
+
+[[node]]
+id = "app"
+label = "App servers (avg 15% CPU)"
+kind = "service"
+tools = "EC2, ECS, Kubernetes nodes"
+x = 530
+y = 370
+note = "The biggest line on most bills. Often oversized."
+
+[[node]]
+id = "db"
+label = "Managed database"
+kind = "db"
+tools = "RDS, Aurora, Cloud SQL"
+x = 780
+y = 370
+note = "Priced by instance size, storage and I/O; replicas each cost a full instance."
+
+[[node]]
+id = "s3"
+label = "Object storage"
+kind = "store"
+tools = "Amazon S3, Google Cloud Storage"
+x = 640
+y = 130
+note = "Priced per GB-month by storage class, plus requests and transfer."
+
+[[node]]
+id = "batch"
+label = "Nightly batch jobs"
+kind = "worker"
+tools = "EC2 Spot, Kubernetes jobs, AWS Batch"
+x = 860
+y = 200
+note = "Interruptible work that can retry: a good fit for spot capacity."
+
+[[sim]]
+id = "rightsize"
+title = "Rightsize first, then commit"
+intro = "The app runs on 20 large servers averaging 15% CPU and 30% memory. Finance wants a savings plan for the discount."
+outro = "Committing first would have locked in paying for 85% idle CPU for a year. Rightsizing (half-size instances, the same count, now about 30% busy) halved compute; committing to the smaller steady baseline then took a further discount off what remained. Order matters: remove waste, rightsize, then commit."
+data = {app = "20 large, 15% CPU"}
+stats = {"Compute (units)" = "55"}
+step = [
+  {from = "lb", to = "app", msg = "average CPU 15%", talk = "We're mostly idle.", say = "Monitoring shows the fleet is mostly idle, even at peak about 35%.", ask = {q = "Should the team buy a one-year savings plan for this fleet now?", options = ["Yes, discounts are always good", "Not yet: rightsize first, or the commitment locks in the waste"], answer = 1, why = "A discount on servers you don't need is still waste."}},
+  {from = "app", to = "app", msg = "move to half-size instances", talk = "Same count, smaller machines.", say = "Instances are halved in size; CPU rises to about 30% on average, 70% at peak.", data = {app = "20 medium, 30% CPU"}, stats = {"Compute (units)" = "27.5"}},
+  {from = "app", to = "app", msg = "commit to the baseline", talk = "One-year savings plan.", say = "Now commit to the steady baseline, taken here as 30% off.", stats = {"Compute (units)" = "about 19"}},
+]
+
+[[sim]]
+id = "transfer"
+title = "The hidden lines: data transfer and storage"
+intro = "Data transfer out is 15% of the bill, mostly product images served straight from the app servers. Storage holds five years of order PDFs nobody opens."
+outro = "Serving static files through a CDN cut transfer costs and took load off the app servers. Lifecycle rules moved old, rarely read objects to an infrequent-access storage class automatically. Neither change touched features; both came from looking at the bill line by line. Watch cross-zone and cross-region traffic too: it's billed, and chatty designs can make it large."
+data = {s3 = "all Standard class"}
+stats = {"Transfer + storage (units)" = "25"}
+step = [
+  {from = "users", to = "lb", msg = "GET /img/kettle.jpg", talk = "Show me the picture.", say = "Every image is served by an app server, through the load balancer, and billed as transfer from the origin."},
+  {from = "users", to = "cdn", msg = "GET /img/kettle.jpg", talk = "From the edge now.", say = "Images move behind a CDN: cached at the edge, fewer bytes from origin.", stats = {"Transfer + storage (units)" = "17.5"}, ask = {q = "Besides the bill, what else improves?", options = ["Nothing", "Latency for users and load on the app servers", "Database consistency"], answer = 1, why = "Edge caching is faster and offloads origin."}},
+  {from = "app", to = "s3", msg = "lifecycle: > 90 days → IA", talk = "Old PDFs to a cheaper class.", say = "Lifecycle rules move objects older than 90 days to an infrequent-access class.", data = {s3 = "old files: IA class"}, stats = {"Transfer + storage (units)" = "13.5"}},
+]
+
+[[sim]]
+id = "spot"
+title = "Spot capacity for work that can be interrupted"
+intro = "Nightly batch jobs (reports, re-indexing) run on on-demand servers for six hours."
+outro = "Spot capacity is spare cloud capacity sold at a deep discount that can be reclaimed with short notice (two minutes on AWS). Work that checkpoints and retries, like these batch jobs, CI runners or stateless workers behind a queue, can use it for a fraction of the price. The steady web tier, which can't lose servers at random, stays on on-demand or committed capacity."
+data = {batch = "on-demand"}
+stats = {"Batch cost (units)" = "about 9"}
+step = [
+  {from = "batch", to = "s3", msg = "jobs on spot", talk = "Same jobs, cheaper machines.", say = "Batch jobs move to spot instances, taken as 70% cheaper.", data = {batch = "spot"}, stats = {"Batch cost (units)" = "about 3"}},
+  {from = "batch", to = "batch", msg = "2-minute interruption notice", talk = "Reclaimed! Checkpointing…", say = "One instance gets an interruption notice; the job saves its progress and is retried on another.", ask = {q = "Which workloads suit spot capacity?", options = ["The primary database", "Interruptible work that can checkpoint and retry", "Single servers with local state"], answer = 1, why = "Spot can be taken away; only work that tolerates that belongs there."}},
+  {from = "batch", to = "s3", msg = "job resumes", talk = "Carrying on from the checkpoint.", say = "The job finishes a few minutes late, at a third of the cost.", ask = {q = "Could the web tier also run entirely on spot to save money?", options = ["Yes, always", "Risky: losing many servers at two minutes' notice would cause an outage; a small spot share behind on-demand capacity is safer"], answer = 1, why = "Spot suits work that tolerates interruption."}},
+]
+
+[play]
+intro = "Traffic reaches the app servers and database; static files can come from the CDN. Push the traffic and see what fills."
+rps = 2000
+flow = [
+  {name = "Pages", share = 0.6, path = ["users", "lb", "app", "db"]},
+  {name = "Static files", share = 0.4, path = ["users", "cdn", "s3"]},
+]
+goal = [
+  {text = "Push traffic until the **app servers** go past 100%.", overload = "app", hold = 2, win = "Rightsizing has a floor: the peak, plus headroom."},
+  {text = "Handle **6,000** requests a second with p95 under **200 ms** and under **1%** errors.", rps = 6000, p95 = 200, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "You can't cut what you can't see: **tag** every resource with its service and team, and look at cost per service and per unit of work (per order, per thousand requests). Most bills are dominated by compute, then databases, data transfer and storage.",
+  "The usual order: **delete waste** (idle servers, unattached disks, forgotten environments), **rightsize** oversized instances, **autoscale** so capacity follows demand, then **commit** (savings plans, reserved instances, committed-use discounts) to the steady baseline that remains. Run interruptible work on **spot** capacity.",
+  "Architecture matters as much: a CDN for static content, storage lifecycle rules, fewer cross-zone and cross-region bytes, caching that saves database size, and choosing serverless or always-on to match the traffic shape. Cost is a trade-off against reliability: don't remove the spare capacity that survives a zone failure.",
+]
+flow_title = "Cutting a cloud bill"
+flow = [
+  {t = "Measure", d = "tags, cost per service"},
+  {t = "Remove waste", d = "idle, unattached, forgotten"},
+  {t = "Rightsize", d = "then autoscale"},
+  {t = "Commit", d = "discounts on the baseline; spot for batch"},
+]
+key = [
+  {term = "Rightsizing", means = "Matching instance size to actual use."},
+  {term = "Savings plan / reserved instance", means = "A discount for committing to a level of usage for one or three years."},
+  {term = "Spot instance", means = "Spare capacity at a large discount that can be reclaimed at short notice."},
+  {term = "Data transfer out", means = "Bytes leaving the cloud (or crossing zones and regions), billed per GB."},
+  {term = "Storage class", means = "Price tiers for object storage by how often data is read (Standard, Infrequent Access, Archive)."},
+  {term = "Unit cost", means = "Cost per unit of business work, such as per order or per active user."},
+]
+numbers = [
+  "AWS advertises savings plans at **up to 72%** off and spot at **up to 90%** off on-demand prices.",
+  "Spot instances on AWS get a **2-minute** interruption notice.",
+  "Servers averaging **15%** CPU are usually at least twice the size they need to be.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Rightsize, then commit", text = ["Shrink oversized servers first; commit only to what remains."], sim = "rightsize"},
+  {title = "Transfer and storage", text = ["A CDN and lifecycle rules cut the quieter lines of the bill."], sim = "transfer"},
+  {title = "Spot for interruptible work", text = ["Batch jobs that checkpoint and retry run for a fraction of the price."], sim = "spot"},
+]
+choose = [
+  {q = "The bill doubled in a year. Where do you start?", option = [
+    {name = "Buy three-year reservations for everything", grade = "Weak", text = "Locks in today's waste for three years.", sim = "rightsize"},
+    {name = "Tag and break the bill down by service, remove idle resources, rightsize, then commit", grade = "Strong", text = "Cut waste first, then discount what remains.", sim = "rightsize"},
+  ]},
+  {q = "Where should nightly ML training jobs that checkpoint every 10 minutes run?", option = [
+    {name = "On-demand GPU instances", grade = "Good", text = "Reliable, but full price.", sim = "spot"},
+    {name = "Spot instances with automatic retry from checkpoints", grade = "Strong", text = "Same results at a fraction of the cost; interruptions just delay a little.", sim = "spot"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Commitments", pick = "on the steady baseline after rightsizing", over = "on everything now", why = "Discounts on waste are still waste."},
+  {choice = "Spot", pick = "for interruptible, retryable work", over = "for stateful or latency-critical services", why = "It can be reclaimed at two minutes' notice."},
+]
+related = ["video-streaming", "photo-sharing", "metrics"]
+
+[learn.interview]
+when = [
+  "When the interviewer asks what the design costs, or how to make it cheaper.",
+  "When choosing between serverless, containers and servers.",
+]
+say = [
+  {weak = "We'll use reserved instances to save money.", strong = "First tag by service and look at unit cost per order; rightsize the API fleet that averages 15% CPU, autoscale it, then cover the steady baseline with a one-year savings plan; batch jobs go to spot; images are served via CloudFront and old objects move to Infrequent Access."},
+]
+traps = [
+  "Committing to discounts before rightsizing.",
+  "Ignoring data transfer and cross-zone traffic.",
+  "Cutting the spare capacity that keeps you up during a zone failure.",
+]
+
+[[learn.check]]
+q = "What comes first when cutting a bill?"
+options = ["Buy reservations", "Measure and remove waste, then rightsize", "Move clouds"]
+answer = 1
+why = "Commit only to what you actually need."
+
+[[learn.check]]
+q = "Which work suits spot instances?"
+options = ["The primary database", "Batch jobs that checkpoint and retry", "A single stateful server"]
+answer = 1
+why = "Spot can be reclaimed at short notice."
+
+[[learn.check]]
+q = "How does a CDN reduce cost?"
+options = ["It compresses databases", "Fewer bytes served from origin, and less load on servers", "It's free"]
+answer = 1
+why = "Edge caching offloads origin transfer and compute."
+
+[[learn.check]]
+q = "What does rightsizing mean?"
+options = ["Adding servers", "Matching instance sizes to real use", "Deleting backups"]
+answer = 1
+why = "Most fleets are oversized."

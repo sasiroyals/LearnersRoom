@@ -13,7 +13,8 @@
 //      one push, hints come from the problem's ladder and are counted, "done" needs a full test run (real Pyodide from
 //      PYODIDE_DIR or, in CI, the CDN), edge cases come from the problem's known mistakes, and the scorecard's
 //      six scores carry evidence from what happened; My Plan counts it,
-//   7. a system design interview walks requirements to trade-off, answering questions from the problem's own Q&A,
+//   7. a system design interview walks requirements to trade-off and a concept round (a bank question on a concept the
+//      design leans on, with a follow-up chosen from the missed points), answering questions from the problem's own Q&A,
 //      and a Python interview asks the bank's questions with their follow-ups; both write a scorecard,
 //   8. the header fits on laptop widths, phone and dark layouts do not scroll sideways, nothing throws.
 const { chromium } = require('playwright');
@@ -218,11 +219,32 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'a
   r = await say('A users table and an items table, with POST /items and GET /items/{id}.');
   if (!/high-level/.test(r)) bad.push('the data model did not move on to the design');
   r = await say('Clients go through a load balancer to stateless app servers, which read through a cache in front of a sharded database.');
-  for (let i = 0; i < 4 && !/Finish/.test(r); i++) r = await say('I would use a cache with a short time to live because it cuts reads on the database, but stale data is the cost; replicas help too.');
+  for (let i = 0; i < 4 && !/concept question/.test(r) && !/Finish/.test(r); i++) r = await say('I would use a cache with a short time to live because it cuts reads on the database, but stale data is the cost; replicas help too.');
+  // the concept round: a bank question on a concept this design leans on; a partial answer gets a follow-up chosen
+  // from the missed points (never reading a missed point out), the rest of the points then wrap up
+  if (!/concept question/.test(r)) bad.push('the design interview did not ask a concept question: ' + r.slice(0, 160));
+  else {
+    const CQ = await page.evaluate(() => { const L = JSON.parse(localStorage.getItem('lr.cx.live')); return { id: L.cq, ref: L.ref, leans: window.LR_COACH.conceptsOf(L.ref) }; });
+    const cq = await page.evaluate(id => window.LR_IQ.data.find(t => t.key === 'sd').q.find(q => q.id === id), CQ.id);
+    if (!cq || !r.includes(cq.q)) bad.push('the concept question is not from the bank: ' + CQ.id);
+    else {
+      if (CQ.leans.length && !cq.see.some(s => CQ.leans.includes(s.replace('sd/', '')))) bad.push(`${CQ.id} is not about a concept ${CQ.ref} leans on (${CQ.leans.join(', ')})`);
+      r = await say(cq.points[0] + '.');
+      if (/Finish/.test(r)) bad.push('a partial concept answer got no follow-up');
+      if (cq.points.slice(1).some(pt => r.includes(pt))) bad.push('the follow-up read a missed point out: ' + r);
+      r = await say(cq.points.slice(1).join('. ') + '.');
+    }
+  }
+  // every bank question's probe, for a one-point answer, is about a missed point and never reads it out
+  const probes = await page.evaluate(() => window.LR_IQ.data.find(t => t.key === 'sd').q.map(q => ({ id: q.id, pts: q.points, follow: q.follow, p: window.LR_COACH.probe(q.id, q.points[0] + '.') })));
+  probes.forEach(x => { if (!x.p) bad.push(`${x.id}: no follow-up for a one-point answer`); else if (x.pts.slice(1).some(pt => x.p.includes(pt))) bad.push(`${x.id}: the follow-up reads a point out: ${x.p}`); });
   if (!/Finish/.test(r)) bad.push('the design interview did not reach the wrap-up');
   await page.click('#cx-finish'); await page.waitForSelector('.cx-rep');
   const sdDims = await page.locator('.cx-dim').count();
   const R2 = await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('lr.coach.iv')); return a[a.length - 1]; });
+  const cd = R2.dims.find(d => d.name === 'Concept knowledge');
+  if (!cd || cd.score < 3 || !/after the follow-up/.test(cd.evidence)) bad.push('the concept round is not scored from the answer and its follow-up: ' + JSON.stringify(cd));
+  if (!R2.next.some(n => n.kind === 'iq')) bad.push('the design scorecard does not link the concept question');
   if (R2.kind !== 'system' || sdDims !== R2.dims.length || !R2.dims.find(d => d.name === 'Estimates and constraints' && d.score >= 3)) bad.push('the design scorecard is missing, or four numbers with units did not score: ' + JSON.stringify(R2.dims.map(d => d.name + ':' + d.score)));
 
   await page.goto('https://lr.test/#/interview/py/mock'); await page.waitForSelector('#cx-start');

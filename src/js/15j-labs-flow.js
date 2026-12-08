@@ -99,7 +99,7 @@ reshard: {
   },
   view(S, M){
     const per = 1/S.to;    /* after the move every shard holds an equal share */
-    const tiles = Array.from({length:S.to}, (_, i)=>[`Shard ${i+1}`, i < S.from ? 'existing' : 'new', per*S.from, i < S.from ? 'good' : 'hot', labPct(per*100) + ' of keys']);
+    const tiles = Array.from({length:S.to}, (_, i)=>[`Shard ${i+1}`, i < S.from ? 'existing' : 'new', per*S.from, i < S.from ? 'good' : 'new', labPct(per*100) + ' of keys']);
     return labTiles(tiles, Math.min(S.to, 8))
       + labBars([['Keys that change shard', M.moved, 1, M.moved > .5 ? 'bad' : 'good', labPct(M.moved*100)], ['Data to copy', M.gb, S.size, 'ref', labBytes(M.gb*1e9)], ['Copy time', M.secs, 200000, 'ref', labMs(M.secs*1000)], ['Writes stopped for', M.down, 200000, M.down > 60 ? 'bad' : 'good', labMs(M.down*1000)]], `Growing from ${S.from} to ${S.to} shards`)
       + labNote(this.note);

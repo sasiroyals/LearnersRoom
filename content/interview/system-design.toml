@@ -1163,3 +1163,337 @@ points = ["Event schemas must be versioned forever", "Rebuilds take hours or day
 trap = "Adopting it everywhere for the audit trail, when an audit table would do."
 follow = "How would you handle a request to delete a user's data from an event store?"
 see = ["sd/event-sourcing", "sd/cqrs", "sd/outbox-cdc"]
+
+# ---------- Reliability, security and tenancy (batch 5) ----------
+
+[[q]]
+id = "sq-slo-basics"
+level = "Junior"
+area = "Reliability"
+q = "What are an SLI, an SLO and an SLA? Give an example of each for a checkout service."
+answer = "An SLI (service level indicator) is a measurement of reliability as users experience it, usually good events divided by all events: for checkout, the share of requests that succeed within 500 ms, measured at the load balancer. An SLO (objective) is the target for that SLI over a window: 99.9% over 30 days. An SLA (agreement) is a contract with customers with consequences, such as service credits if monthly availability falls below 99.5%. The SLA is set looser than the SLO so the team notices and fixes problems before customers are owed anything. The gap between the SLO and 100% is the error budget: about 43 minutes a month at 99.9%."
+points = ["SLI: good events divided by all events", "SLO: a target over a window", "SLA: a contract with consequences", "SLA looser than the SLO", "Error budget: the gap to 100%"]
+trap = "Using CPU or server uptime as the SLI."
+follow = "Where would you measure the SLI, and why there?"
+see = ["sd/slos", "sd/observability"]
+
+[[q]]
+id = "sq-error-budget"
+level = "Mid-level"
+area = "Reliability"
+q = "Product wants to ship faster; the on-call team wants to slow down. How does an error budget settle this?"
+answer = "With a 99.9% SLO over 30 days the team may be unreliable for 0.1% of requests, roughly 43 minutes of full outage. That budget is spent by incidents and by risky changes. While budget remains, the team ships: releases, experiments and migrations are the point of having a budget. When it's nearly or fully spent, an agreed policy kicks in: pause risky launches, prioritise reliability work from the incident reviews, and add safety such as canaries, until the budget recovers. The decision becomes arithmetic agreed in advance, not an argument each time. The SLO must also be achievable: with dependencies at 99.95% each, promising more than they allow just freezes releases."
+points = ["The budget is the allowed unreliability", "Spend it on releases and experiments", "A policy agreed in advance", "Budget spent: pause risky launches", "The SLO must be achievable given dependencies"]
+trap = "Treating the error budget as a target to stay far away from."
+follow = "What would you put in the error budget policy document?"
+see = ["sd/slos", "sd/observability"]
+
+[[q]]
+id = "sq-slo-deps"
+level = "Senior"
+area = "Reliability"
+q = "Your API depends synchronously on four internal services, each with a 99.9% SLO. The business asks you to commit to 99.95%. What do you do?"
+answer = "First, show the arithmetic: four dependencies in series at 99.9% give at most about 99.6%, so 99.95% is impossible with this architecture as it stands. Then change the architecture or the request: take dependencies off the critical path (call them asynchronously, or degrade gracefully when they fail: show the page without recommendations), add caches or fallbacks so a dependency's outage doesn't fail the request, run redundant copies of a critical dependency so its failures overlap less, or ask those teams for stronger SLOs on the specific calls you need. Only commit to an SLO you can measure and meet, set the external SLA looser still, and measure the SLI at your edge so you see what users see."
+points = ["Availabilities in series multiply", "Four at 99.9% give about 99.6%", "Take dependencies off the critical path", "Degrade gracefully with fallbacks and caches", "Commit only to what you can measure and meet"]
+trap = "Agreeing to the number and hoping."
+follow = "Which of the four dependencies would you make optional first, and how?"
+see = ["sd/slos", "sd/fault-tolerance", "sd/caching"]
+
+[[q]]
+id = "sq-rpo-rto"
+level = "Junior"
+area = "Reliability"
+q = "What are RPO and RTO? Give values you might choose for a payments system and for an internal wiki."
+answer = "RPO (recovery point objective) is how much recent data you can afford to lose, measured as time before the disaster; RTO (recovery time objective) is how long you can afford to be down. Payments: an RPO of seconds (losing payments means losing money and trust) and an RTO of minutes, which needs continuous cross-region replication and a standby ready to take over. An internal wiki: an RPO of a day and an RTO of a day may be fine, so nightly backups restored when needed are enough. Shrinking either number costs money, so set them per system with the business, not one value for everything."
+points = ["RPO: how much data you can lose", "RTO: how long you can be down", "Payments: seconds of RPO, minutes of RTO", "Wiki: nightly backups may be enough", "Set them per system with the business"]
+trap = "Saying zero for both, for everything."
+follow = "What strategy meets an RPO of seconds?"
+see = ["sd/disaster-recovery", "sd/replication"]
+
+[[q]]
+id = "sq-replica-not-backup"
+level = "Mid-level"
+area = "Reliability"
+q = "A bad deploy ran an UPDATE that corrupted every customer's email address. You have two replicas. How do you recover?"
+answer = "The replicas don't help: they applied the same UPDATE within a second. Recovery needs backups with history: restore the latest snapshot into a new database, then replay the database's log (WAL or binlog) up to just before the bad statement: point-in-time recovery. Then either switch the app to the restored database, or, often better, copy just the affected column from the restored copy back into production, so writes made since the incident aren't lost. Afterwards: keep backups in a separate account with deletion protection, rehearse restores and time them against the RTO, and add safeguards to deploys (reviewed migrations, a dry run that counts affected rows)."
+points = ["Replicas copy the mistake", "Restore a snapshot and replay logs", "Point-in-time recovery to just before", "Copy back only the affected data", "Backups in a separate, protected account"]
+trap = "Failing over to a replica."
+follow = "How would you find the exact moment to recover to?"
+see = ["sd/disaster-recovery", "sd/replication", "sd/transactions"]
+
+[[q]]
+id = "sq-dr-strategy"
+level = "Senior"
+area = "Reliability"
+q = "Design disaster recovery for an e-commerce site that may lose at most 1 minute of orders and be down at most 30 minutes if its AWS region fails."
+answer = "An RPO of one minute rules out backup-only recovery; the order database must replicate continuously to a second region (for example Aurora Global Database or a cross-region replica, typically seconds behind). An RTO of 30 minutes allows a pilot light or a small warm standby rather than full active-active: infrastructure defined as code in both regions, images and configuration replicated, app servers either off or at minimum size, DNS failover with short TTLs. A runbook says who decides, how to promote the replica and fence the old primary, how to scale up and switch DNS, and it is rehearsed in game days. Backups with point-in-time recovery still exist, in a third location, for corruption that replication would copy. Dependencies matter too: payment provider endpoints, secrets and certificates must work from the second region."
+points = ["Continuous cross-region replication for the RPO", "Pilot light or warm standby for the RTO", "Infrastructure as code in both regions", "A rehearsed runbook: promote, fence, scale, switch DNS", "Backups still needed for corruption"]
+trap = "Proposing active-active everywhere without weighing the cost and write conflicts."
+follow = "How do you stop the old primary from accepting writes if region A comes back?"
+see = ["sd/disaster-recovery", "sd/replication", "sd/dns"]
+
+[[q]]
+id = "sq-netsec-basics"
+level = "Junior"
+area = "Security"
+q = "Which parts of a typical web system should be reachable from the internet, and how do you keep the rest private?"
+answer = "Only the edge: the CDN and the load balancer, on HTTPS. App servers and databases go in private subnets, which have no route from the internet; they reach out, for updates or external APIs, through a NAT gateway. Security groups (stateful firewalls on each resource) allow only what each tier needs: the load balancer accepts 443, the app servers accept the app port only from the load balancer's security group, and the database accepts its port only from the app servers' group. Engineers get in through an audited session manager or bastion with SSO and MFA, not SSH open to the world."
+points = ["Only the CDN and load balancer are public", "Private subnets for servers and databases", "NAT gateway for outbound traffic", "Security groups by role", "Audited session manager instead of open SSH"]
+trap = "Giving the database a public IP and relying on its password."
+follow = "How would you let a developer query production safely?"
+see = ["sd/network-security", "sd/proxies"]
+
+[[q]]
+id = "sq-waf"
+level = "Mid-level"
+area = "Security"
+q = "What does a WAF protect against, and what does it not?"
+answer = "A web application firewall sits in front of the app (often at the CDN) and filters HTTP requests by rules: rate limits per IP or key that absorb floods and brute-force attempts, managed rule sets that block common attack patterns such as textbook SQL injection and cross-site scripting strings, bot detection, and geographic or IP blocks. It does not fix vulnerabilities in the application: pattern rules can be evaded with encoding and rephrasing, and it can't see logic bugs such as missing authorization checks. So the WAF is one layer of defence in depth, useful as a quick shield while a code fix ships; parameterised queries, output encoding and proper access checks are the real fixes."
+points = ["Filters requests by rules at the edge", "Rate limits absorb floods and brute force", "Managed rules block common attack patterns", "Rules can be evaded", "Does not fix application bugs such as missing access checks"]
+trap = "Treating the WAF as a fix for SQL injection."
+follow = "Where would you put rate limits: the WAF, the gateway or the app?"
+see = ["sd/network-security", "sd/rate-limiting"]
+
+[[q]]
+id = "sq-blast-radius"
+level = "Senior"
+area = "Security"
+q = "Assume one of your app servers will be compromised one day. How do you design so it's not a disaster?"
+answer = "Limit what it can reach and what it can do. Network: security groups per role so it reaches only its own database and the services it calls; sensitive systems such as payments in separate subnets, VPCs or accounts. Identity: each service has its own identity with least-privilege permissions and short-lived credentials (IAM roles, not long-lived keys on disk), so stolen credentials expire and can't do much. Data: encryption at rest with keys whose use is logged, secrets in a secrets manager. Detection: logs of network flows and API calls, alerts on unusual access such as an app server calling the payments database. Recovery: immutable infrastructure, so a compromised host is replaced from a clean image and its credentials rotated."
+points = ["Security groups per role", "Sensitive systems in separate networks or accounts", "Per-service least-privilege, short-lived credentials", "Log and alert on unusual access", "Replace compromised hosts and rotate credentials"]
+trap = "Focusing only on keeping attackers out, with a flat network inside."
+follow = "How would you notice the compromise in the first place?"
+see = ["sd/network-security", "sd/authorization", "sd/observability"]
+
+[[q]]
+id = "sq-authz-basics"
+level = "Junior"
+area = "Security"
+q = "What's the difference between authentication and authorization? Give an example of a bug that confuses them."
+answer = "Authentication establishes who the caller is: a password, a session cookie, a signed token. Authorization decides what that caller may do, to which resource, and it must be checked on the server on every request. A classic bug: the API checks that the request has a valid token (authenticated) and that the user's role may read orders, but not that this order belongs to them, so changing /orders/1041 to /orders/1042 shows someone else's order. That's an insecure direct object reference. The fix is a record-level check (order.owner equals the caller, or same tenant) enforced centrally, with deny by default."
+points = ["Authentication: who the caller is", "Authorization: what they may do to which resource", "Checked on the server on every request", "IDOR: changing an ID shows another user's data", "Record-level checks, deny by default"]
+trap = "Saying a valid JWT means the request is allowed."
+follow = "Where in the code would you enforce the record-level check so it can't be forgotten?"
+see = ["sd/authorization", "sd/auth-sessions"]
+
+[[q]]
+id = "sq-rbac-abac"
+level = "Mid-level"
+area = "Security"
+q = "Support agents may read customer accounts only in their own region, and only while a support ticket is open. How do you model that?"
+answer = "Roles alone can't express it: \"support may read accounts\" would expose every region at any time. This is attribute-based access control: the rule uses attributes of the user (role support, region EU), of the resource (the account's region) and of the context (an open ticket linking this agent to this account). Write it as a policy, for example in Open Policy Agent or Cedar, or a single tested authorization module: allow read if role is support and agent.region equals account.region and there's an open ticket assigned to this agent for this account. The service loads the attributes and asks the policy on each request, and every decision is logged for audit."
+points = ["Roles alone can't express it", "Attribute-based access control", "Attributes of user, resource and context", "Rules written as a policy in one place", "Every decision logged for audit"]
+trap = "Creating a role per region per ticket."
+follow = "How would you test these policies?"
+see = ["sd/authorization"]
+
+[[q]]
+id = "sq-service-identity"
+level = "Senior"
+area = "Security"
+q = "Services currently call each other using one shared API key from a config file. What's wrong with that and what would you move to?"
+answer = "A shared, long-lived key means every service has every permission, a leak anywhere compromises everything, it never expires, rotating it means redeploying everything at once, and logs can't tell which service did what. Move to per-service identities: each workload gets its own identity from the platform (an IAM role for the task or pod, a Kubernetes service account, or SPIFFE IDs issued by SPIRE), exchanges it for short-lived credentials or tokens with only the scopes it needs (OAuth client credentials with scopes such as invoices:read, or mutual TLS with identity in the certificate), and the receiving service checks identity and scope on each call. Secrets that must exist live in a secrets manager with rotation. Roll out service by service, accepting both for a transition period."
+points = ["A shared key gives every service every permission", "Long-lived and hard to rotate", "Per-service identities from the platform", "Short-lived credentials with narrow scopes", "The receiving service checks identity and scope"]
+trap = "Rotating the shared key more often and calling it done."
+follow = "How would you migrate without breaking calls mid-rollout?"
+see = ["sd/authorization", "sd/microservices", "sd/network-security"]
+
+[[q]]
+id = "sq-tenancy-models"
+level = "Junior"
+area = "Architecture"
+q = "A SaaS product serves many customer companies. What are the options for separating their data?"
+answer = "Pooled: shared tables where every row has a tenant_id; cheapest, one schema change per release, but isolation depends on always filtering by tenant and one tenant can slow others. Schema per tenant: each tenant has its own tables in a shared database; better separation and easy per-tenant backup, but schema changes run once per tenant and very large numbers of schemas strain the database. Database (or whole stack) per tenant: strongest isolation and per-tenant placement, highest cost and operational load. Most products go hybrid: pooled for most tenants, dedicated for large or regulated ones, routed by a tenant catalog."
+points = ["Pooled: shared tables with tenant_id", "Schema per tenant", "Database per tenant: strongest isolation, highest cost", "Hybrid: pooled for most, dedicated for some", "A tenant catalog routes each tenant"]
+trap = "Choosing database per tenant for a product with 100,000 small customers."
+follow = "What does a schema change look like in each model?"
+see = ["sd/multi-tenancy", "sd/sharding"]
+
+[[q]]
+id = "sq-tenant-leak"
+level = "Mid-level"
+area = "Security"
+q = "How do you make sure one tenant can never see another tenant's data in a pooled database?"
+answer = "Make the tenant filter impossible to forget. Take the tenant only from the authenticated token, never from a parameter the user controls. At the start of each request, set it in the database session (for example SET app.tenant_id) and enable row-level security policies on every tenant table so the database itself returns only matching rows, even if a query forgets the WHERE clause. Include tenant_id in every index and unique key. In application code, use a data-access layer that adds tenant scoping automatically. Test it: automated tests that try cross-tenant access on every endpoint. Caches and search indexes need the tenant in their keys too, which is a common place leaks slip through."
+points = ["Tenant only from the authenticated token", "Row-level security enforced by the database", "A data-access layer that scopes queries", "Automated cross-tenant access tests", "Tenant in cache keys and search indexes too"]
+trap = "Relying on developers to remember WHERE tenant_id = ? in every query."
+follow = "How does connection pooling interact with a per-session tenant setting?"
+see = ["sd/multi-tenancy", "sd/authorization", "sd/caching"]
+
+[[q]]
+id = "sq-noisy-neighbour"
+level = "Senior"
+area = "Architecture"
+q = "One large tenant's nightly jobs slow the product for everyone else. Design the fix, short term and long term."
+answer = "Short term: per-tenant limits on shared resources. Rate limits keyed by tenant at the gateway; a cap on concurrent heavy jobs per tenant in the job queue (separate queues or weighted fair scheduling so one tenant can't fill the workers); statement timeouts and connection quotas per tenant on the database; and per-tenant metrics so you can see who is using what. Move heavy reporting to a read replica or analytics store. Long term: a tenant catalog that can place a tenant on dedicated resources (its own database, or its own worker pool), moved with an online migration, and pricing that reflects it. That's the hybrid model most SaaS products reach."
+points = ["Per-tenant rate limits", "Fair scheduling of jobs per tenant", "Statement timeouts and connection quotas", "Per-tenant metrics", "Move big tenants to dedicated resources via the catalog"]
+trap = "Just scaling up the shared database every time."
+follow = "How would you make the job queue fair between tenants?"
+see = ["sd/multi-tenancy", "sd/rate-limiting", "sd/backpressure"]
+
+# ---------- Cloud infrastructure (batch 5b) ----------
+
+[[q]]
+id = "sq-az-basics"
+level = "Junior"
+area = "Cloud"
+q = "What are regions and availability zones, and how do you use them for high availability?"
+answer = "A region is a geographic area such as us-east-1; it contains several availability zones, separate data centres with independent power and networking, about a millisecond apart. Zones fail independently, so you run servers in at least two, usually three zones behind a load balancer that spans them, and use a database with a synchronous standby in another zone (such as RDS Multi-AZ). Each zone must have spare capacity for a lost zone's share: with three zones, run at about two-thirds busy. Regions are far apart, so surviving a whole region failing is a separate, costlier multi-region design."
+points = ["A region contains several availability zones", "Zones fail independently", "Spread servers across two or three zones", "A synchronous standby database in another zone", "Spare capacity to absorb a lost zone"]
+trap = "Spreading across zones without the capacity to lose one."
+follow = "Why is three zones more common than two?"
+see = ["sd/regions-zones", "sd/fault-tolerance"]
+
+[[q]]
+id = "sq-active-active"
+level = "Senior"
+area = "Cloud"
+q = "Design active-active across US and EU regions for a SaaS product. How do you handle writes?"
+answer = "Give each tenant a home region, chosen at sign-up (also satisfying EU data residency). Geo routing sends users to the nearest region; requests for a tenant are served by its home region, which is the only one that writes that tenant's data, so there are no write conflicts. Data is replicated asynchronously to the other region for disaster recovery and, where useful, local reads. If a region fails, its tenants are failed over to the other, accepting seconds of lost writes and a runbook-driven promotion. Global data such as user accounts that span tenants either lives in a small globally consistent store (Spanner, CockroachDB, DynamoDB global tables with care) or has its own home. Avoid write-anywhere with last-writer-wins for anything that must add up."
+points = ["A home region per tenant", "Only the home region writes the tenant's data", "Geo routing to the nearest region", "Asynchronous replication for disaster recovery", "Avoid last-writer-wins for data that must add up"]
+trap = "Letting both regions write the same records and hoping conflicts are rare."
+follow = "What happens to a US user who travels to Europe?"
+see = ["sd/multi-region", "sd/multi-tenancy", "sd/consistency-models"]
+
+[[q]]
+id = "sq-region-down"
+level = "Mid-level"
+area = "Cloud"
+q = "Active-passive or active-active: which would you choose to survive a region outage, and why?"
+answer = "It depends on what the region outage must cost and whether distant users need lower latency. Active-passive (a replicated standby region) is much simpler and cheaper: failover takes minutes with a few seconds of data lost, and it does nothing for latency. Active-active serves users from several regions, recovers in about a minute and cuts latency for distant users, but costs roughly one full stack per region and forces you to solve multi-region writes. For most products whose users are in one area, active-passive (or even backups plus a tested rebuild) meets the RTO; choose active-active when latency for global users or an RTO of about a minute justifies the cost."
+points = ["Active-passive: simpler and cheaper", "Failover in minutes, seconds of data lost", "Active-active: lower latency, fast recovery", "Active-active must solve multi-region writes", "Choose by RTO and where users are"]
+trap = "Picking active-active by default."
+follow = "How would you test the failover?"
+see = ["sd/multi-region", "sd/disaster-recovery"]
+
+[[q]]
+id = "sq-containers-basics"
+level = "Junior"
+area = "Cloud"
+q = "What is a container, and how is it different from a virtual machine?"
+answer = "A container is an isolated process running from an image that bundles the app with its runtime and libraries. It shares the host's operating system kernel, using kernel features (namespaces and cgroups) to isolate what it sees and limit its CPU and memory. A virtual machine runs a whole guest operating system on virtualised hardware. So containers start in about a second rather than a minute, use less memory and pack densely onto machines, while VMs give stronger isolation. The image built in CI runs unchanged in every environment, which ends \"works on my machine\" problems."
+points = ["An image bundles the app and its dependencies", "Containers share the host kernel", "VMs run a whole guest operating system", "Containers start in seconds and pack densely", "VMs isolate more strongly"]
+trap = "Saying containers are lightweight VMs with their own kernel."
+follow = "Where should a containerised app keep its data?"
+see = ["sd/containers", "sd/inside-a-server"]
+
+[[q]]
+id = "sq-image-pipeline"
+level = "Mid-level"
+area = "Cloud"
+q = "Describe a good pipeline from a code change to a container running in production."
+answer = "On each merge, CI builds the image from the Dockerfile (pinned base image and dependencies), runs unit and integration tests inside it, scans it for known vulnerabilities, and pushes it to a registry tagged with the commit. The same image (never rebuilt) is deployed to staging, tested, and then promoted to production through a gradual rollout such as a canary. Configuration and secrets come from the environment or a secrets manager, not baked into the image. Rollback means deploying the previous tag. Images are kept small, rebuilt regularly to pick up base-image patches, and run as a non-root user."
+points = ["Build once per commit and tag it", "Test and scan the image in CI", "Promote the same image through environments", "Config and secrets injected, not baked in", "Roll back by deploying the previous tag"]
+trap = "Rebuilding the image separately for each environment."
+follow = "How do you patch a vulnerability in the base image across 50 services?"
+see = ["sd/containers", "sd/deployments"]
+
+[[q]]
+id = "sq-k8s-basics"
+level = "Junior"
+area = "Cloud"
+q = "What does Kubernetes do for you? Explain pods, Deployments and Services."
+answer = "Kubernetes runs containers across a cluster of machines and keeps them in the state you declare. A pod is the smallest unit it runs: one or more containers sharing a network address. A Deployment declares the desired state for a set of identical pods: which image, how many replicas, how much CPU and memory each requests, and how to roll out new versions; controllers keep that number running, replacing pods that die and scheduling them onto nodes with room. A Service gives those changing pods one stable name and load-balances across the ones that are ready, as reported by their readiness probes."
+points = ["Runs containers across a cluster", "Pod: the smallest unit, one or more containers", "Deployment: desired replicas, image and resources", "Controllers replace pods that die", "Service: a stable name over ready pods"]
+trap = "Describing Kubernetes as a container runtime."
+follow = "What's the difference between readiness and liveness probes?"
+see = ["sd/kubernetes", "sd/containers"]
+
+[[q]]
+id = "sq-k8s-outage"
+level = "Senior"
+area = "Cloud"
+q = "A Kubernetes node failed and a service was down for six minutes even though it had three replicas. Explain and fix."
+answer = "All three replicas were probably scheduled on the same node, because nothing told the scheduler to spread them. When the node stopped responding, it was marked NotReady after about 40 seconds and its pods were only evicted and rescheduled after the default five-minute toleration, so for roughly six minutes no replica was serving. Fixes: topology spread constraints or pod anti-affinity to place replicas on different nodes and zones; a PodDisruptionBudget so maintenance never takes too many at once; enough cluster capacity to absorb a lost node; optionally shorter not-ready tolerations for this service; and readiness probes so the Service routes only to healthy pods."
+points = ["Replicas were on the same node", "NotReady after about 40 seconds", "Rescheduling after a 5-minute toleration", "Topology spread or anti-affinity across nodes and zones", "Capacity to absorb a lost node"]
+trap = "Adding more replicas without spreading them."
+follow = "How would you make sure the cluster has room to reschedule?"
+see = ["sd/kubernetes", "sd/regions-zones", "sd/fault-tolerance"]
+
+[[q]]
+id = "sq-autoscale-basics"
+level = "Junior"
+area = "Cloud"
+q = "How does autoscaling work, and why do you keep CPU targets around 60% rather than 90%?"
+answer = "An autoscaler watches a metric (average CPU, requests per server, or queue depth for workers) and changes the number of servers between a minimum and maximum to keep it near a target. With target tracking, if CPU is 72% against a 60% target, it adds about 20% more servers. Scaling takes time: metrics are a minute or so old and new servers take seconds to minutes to start and pass health checks. A 60% target leaves headroom so existing servers can absorb growth while new ones arrive; at 90%, any rise overloads them before help comes. Scale in slowly with a cooldown to avoid flapping."
+points = ["Keep a metric near a target", "Between a minimum and a maximum", "Metrics and start-up make scaling lag", "Headroom absorbs growth while scaling", "Scale in slowly with a cooldown"]
+trap = "Assuming new capacity arrives instantly."
+follow = "What metric would you use for queue workers?"
+see = ["sd/autoscaling", "sd/capacity"]
+
+[[q]]
+id = "sq-flash-sale"
+level = "Senior"
+area = "Cloud"
+q = "A flash sale will bring 10× traffic at exactly 12:00. Autoscaling usually takes 4 minutes to react. Plan it."
+answer = "Don't rely on reactive scaling for a step change you know about. Before the sale: load test at 10× to find the real bottleneck; schedule a scale-up (raise the minimum) of app servers and workers a few minutes before 12:00; check every downstream limit, especially database connections and CPU, read replicas, caches (pre-warm hot product pages), and third-party rate limits such as the payment provider. During it: a waiting room or queue for checkout, rate limits per user, and load shedding of non-essential features (recommendations) to protect checkout. Use idempotent order creation so retries are safe. Afterwards, let target tracking scale back down gradually."
+points = ["Load test to find the bottleneck", "Scheduled scale-up before 12:00", "Check database and third-party limits", "Pre-warm caches", "Waiting room, rate limits and load shedding"]
+trap = "Raising the autoscaler's maximum and calling it done."
+follow = "How would a virtual waiting room work?"
+see = ["sd/autoscaling", "sd/backpressure", "sd/caching"]
+
+[[q]]
+id = "sq-serverless-fit"
+level = "Junior"
+area = "Cloud"
+q = "When is a serverless function a good fit, and when is it not?"
+answer = "Good fits: event-driven work and uneven traffic, such as reacting to file uploads, webhooks, queue messages, scheduled jobs, or an API with occasional use, because functions scale from zero, scale out quickly and you pay only per request and compute time, with no servers to manage. Poor fits: steady high-volume traffic, where always-on containers cost less per request; latency-critical paths where cold starts hurt; long-running jobs beyond the platform's limit (15 minutes on Lambda); and workloads holding lots of in-memory state or many database connections, unless you add a pooler or a queue."
+points = ["Event-driven and uneven traffic", "Scales from zero, pay per use", "Steady high volume is cheaper on containers", "Cold starts hurt latency-critical paths", "Run-time limits and connection bursts"]
+trap = "Saying serverless is always cheaper."
+follow = "How would you protect a relational database from a burst of function instances?"
+see = ["sd/serverless", "sd/connection-pooling"]
+
+[[q]]
+id = "sq-serverless-cost"
+level = "Mid-level"
+area = "Cloud"
+q = "Estimate the monthly cost of an API handler (100 ms, 512 MB) on AWS Lambda at 1 million and at 1 billion requests a month, and compare with containers."
+answer = "Lambda's us-east-1 list price is $0.20 per million requests plus about $0.0000166667 per GB-second. Each request uses 0.1 s × 0.5 GB = 0.05 GB-seconds. At 1 million requests: $0.20 + 50,000 GB-s × $0.0000166667 ≈ $0.83, about $1.03 before the free tier. At 1 billion: $200 + 50 million GB-s ≈ $833, about $1,033 a month. Two always-on Fargate tasks of 0.5 vCPU and 1 GB cost about $36 a month and, at around 100 requests a second each, four tasks (about $72) handle the 380 a second that a billion a month averages. So functions win massively at low volume and lose at steady high volume; real traffic peaks and engineering time shift the crossover."
+points = ["$0.20 per million requests", "GB-seconds = duration × memory", "About $1 at a million requests", "About $1,033 at a billion", "Always-on containers win at steady high volume"]
+trap = "Comparing only the per-request fee and forgetting compute time."
+follow = "How do peaks, rather than averages, change the container estimate?"
+see = ["sd/serverless", "sd/cost", "sd/capacity"]
+
+[[q]]
+id = "sq-deploy-strategies"
+level = "Junior"
+area = "Cloud"
+q = "Compare rolling, blue-green and canary deployments."
+answer = "Rolling replaces servers in batches: no downtime and little extra capacity, but a bad version spreads batch by batch and rolling back is another rollout. Blue-green starts a complete second environment with the new version and switches traffic in one step: rollback is an instant switch back, at the cost of double capacity during the deploy, and a bug reaches everyone at once. Canary sends a small share of traffic, say 5%, to the new version, compares its errors and latency with the old version, and widens in steps or rolls back automatically: it limits how many users a bad release affects. They combine well, for example a canary step inside a blue-green switch."
+points = ["Rolling: batches, no downtime, slower rollback", "Blue-green: two environments, instant switch back", "Blue-green needs double capacity", "Canary: a small share first, compare metrics", "Canary limits the blast radius"]
+trap = "Treating canary as just a slower rolling deploy without metric checks."
+follow = "What metrics would gate a canary?"
+see = ["sd/deployments", "sd/load-balancing"]
+
+[[q]]
+id = "sq-schema-deploy"
+level = "Mid-level"
+area = "Cloud"
+q = "You need to rename a database column used by a service that deploys with rolling updates. How do you do it without downtime?"
+answer = "During a rolling update old and new versions run at the same time against the same database, so each step must work with both. Expand-contract: first add the new column (expand) and deploy code that writes both columns while still reading the old; backfill existing rows into the new column; deploy code that reads the new column; deploy code that stops writing the old column; finally, once no running version uses it, drop the old column (contract). Each release is backward compatible and can be rolled back. Large backfills run in batches to avoid locking or overloading the database."
+points = ["Old and new versions share the database", "Add the new column first", "Write both, then backfill", "Switch reads, then stop writing the old", "Drop the old column last"]
+trap = "Renaming the column in the same release as the code change."
+follow = "How would you backfill 500 million rows safely?"
+see = ["sd/deployments", "sd/transactions"]
+
+[[q]]
+id = "sq-cost-cut"
+level = "Mid-level"
+area = "Cloud"
+q = "Your cloud bill doubled this year. How do you approach cutting it?"
+answer = "Measure first: tag resources by service and team, break the bill down, and track unit cost (per order or per thousand requests), since growth in usage isn't waste. Then remove waste: idle or forgotten environments, unattached disks, old snapshots, oversized instances (fleets at 15% CPU). Rightsize and autoscale so capacity follows demand. Only then commit, with savings plans or reserved capacity for the steady baseline. Move interruptible work such as batch jobs and CI to spot capacity. Look at architecture costs: data transfer (serve static files via a CDN, avoid chatty cross-zone traffic), storage classes with lifecycle rules, and caching to shrink database size. Keep the spare capacity that reliability needs."
+points = ["Tag and measure cost per service", "Track unit cost", "Remove idle and oversized resources first", "Commit to the baseline after rightsizing", "Spot for interruptible work; CDN and storage classes"]
+trap = "Buying three-year reservations before rightsizing."
+follow = "Which costs grow with traffic, and which don't?"
+see = ["sd/cost", "sd/autoscaling", "sd/cdn"]
+
+[[q]]
+id = "sq-cost-design"
+level = "Senior"
+area = "Cloud"
+q = "In a design interview you're asked what your video platform will cost. How do you answer?"
+answer = "Estimate the big drivers from the usage numbers rather than listing services. For video the dominant cost is usually delivery: bytes served per month (views × minutes × bitrate) times the CDN's per-GB price, so caching hit rates, adaptive bitrates and efficient codecs matter most. Next, storage: hours uploaded × renditions × size per hour, with lifecycle rules moving rarely watched videos to cheaper classes. Then transcoding compute, which suits spot capacity because it's interruptible and retryable. Databases and API servers are usually small by comparison. State assumptions, give an order of magnitude, and name the levers: CDN egress negotiation, storage tiers, codec choice and spot transcoding."
+points = ["Estimate the dominant drivers from usage", "Delivery bytes times CDN price dominates", "Storage times renditions with lifecycle tiers", "Transcoding on spot capacity", "State assumptions and name the levers"]
+trap = "Listing services without numbers, or pricing every server but ignoring egress."
+follow = "How would a better codec change the bill?"
+see = ["sd/cost", "sd/cdn", "sd/object-storage"]

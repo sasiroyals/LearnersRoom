@@ -61,7 +61,9 @@ problem.
 | 2 | Server and networking foundations: 10 new concepts with labs, load-balancing chapters, 36 interview questions | Done |
 | 3 | Five request journeys: one concept with five two-way chapters, optional parts marked on the diagram, a journey lab, 4 interview questions | Done |
 | 4 | Distributed systems, async flows and application architecture: 12 new concepts with labs (consistency models, Raft, service discovery, 2PC, sagas, outbox and CDC, delivery guarantees, backpressure, job scheduling, resharding, CQRS, event sourcing), new chapters on cache stampedes, consumer-group rebalancing and rate-limiting algorithms, modular monolith, 36 interview questions | Done |
-| 5 | Reliability, security and cloud | Next |
+| 5 | Reliability, security and cloud: 13 new concepts with labs (SLOs, disaster recovery, network security, authorization, multi-tenancy, zones and regions, multi-region, containers, Kubernetes, autoscaling, serverless, deployments, cost; serverless prices are AWS us-east-1 list prices checked 2026-12-08), 39 interview questions | Done |
+| 6 | From One Server to Millions of Users: 17 stages at `#/system-design/evolution` on the playground's traffic model, each with a live ceiling and bottleneck found by bisection, a traffic slider, five break-it switches (server, app server, cache, zone, region) and links to the concepts | Done |
+| 7 | Concept round in the System Design mock interview (a bank question on a concept the design leans on, follow-up chosen from the missed points, scored as "Concept knowledge"); Tony indexes the 17 evolution stages; completion report | Done |
 
 ## Coverage matrix
 
@@ -159,7 +161,7 @@ carry an "optional" mark on the diagram (`optional = true` on a node).
 
 | Topic | Status | Where |
 | --- | --- | --- |
-| From One Server to Millions of Users (17 stages) | New | its own track, on the same traffic model as the Architecture Playground |
+| From One Server to Millions of Users (17 stages) | New | `#/system-design/evolution` (`src/js/12d-evolution.js`), on the same traffic model as the Architecture Playground; checked by `tests/e2e/check_evolution.cjs` |
 | Interview questions for every new concept (junior, mid-level, senior, scenario) | New | `content/interview/system-design.toml` |
 | Tony and the mock interview use the new questions | New | Tony's knowledge base indexes every concept and question automatically; the System Design mock interview gains a concept round with follow-ups chosen from the points the answer missed |
 
