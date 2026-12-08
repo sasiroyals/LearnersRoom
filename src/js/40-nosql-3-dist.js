@@ -71,10 +71,10 @@ function nqRand(seed){ let s = (seed >>> 0) || 1; return ()=>{ s ^= s << 13; s ^
 
 /* ---------- leaderless replication with quorums (Dynamo-style, as in Cassandra) ----------
    cfg: {nodes:['n1',…], N, W, R, lat:{n1:ms,…} (one-way delay coordinator to node), seed, readRepair:true, hinted:true}
-   script: [{at, op:'write', key, val} | {at, op:'read', key} | {at, op:'down', node} | {at, op:'up', node}]
+   script: [{at, op:'write', key, val, W?} | {at, op:'read', key, R?} | {at, op:'down', node} | {at, op:'up', node}]
    Every write carries a timestamp; a read returns the newest version among the replies it waited for. */
 function nqQuorumSim(cfg, script){
-  const rnd = nqRand(cfg.seed || 1), N = cfg.N || 3, W = cfg.W || 2, R = cfg.R || 2;
+  const rnd = nqRand(cfg.seed || 1), N = cfg.N || 3, W0 = cfg.W || 2, R0 = cfg.R || 2, W = W0, R = R0;
   /* every node keeps the versions it has received, each with the time it arrived, so "what node X holds at time t"
      is the newest version that had arrived by t: a write is on its way to slow replicas for a while */
   const nodes = {}; cfg.nodes.forEach(n=> nodes[n] = {id:n, up:true, vers:{}, hints:[]});
@@ -104,6 +104,7 @@ function nqQuorumSim(cfg, script){
     }
     const reps = ring.owners(op.key, N);
     if(op.op==='write'){
+      const W = op.W || W0;
       ts += 1; const stamp = op.ts || ts;
       const sends = reps.map(n=> ({n, d:lat(n, op.lat), up:nodes[n].up}));
       snap(t0, `Write ${op.key} = ${op.val} (timestamp ${stamp}). The coordinator sends it to the ${N} replicas: ${reps.join(', ')}.`, {msgs:sends.map(s=> ({id:++mid, from:'client', to:s.n, kind:s.up ? 'write' : 'lost', label:`${op.key}=${op.val}`})), client:{op:'write', key:op.key, val:op.val, state:'sending'}, kind:'send', via:op.via});
@@ -122,6 +123,7 @@ function nqQuorumSim(cfg, script){
         : `Only ${acks.length} replica${acks.length===1 ? '' : 's'} answered but W = ${W}. The write fails with an "unavailable" error (the replicas that did store it keep the value).`,
         {msgs: acks.slice(0, Math.max(W, 1)).map(s=> ({id:++mid, from:s.n, to:'client', kind:'ack', label:'ok'})), client:{op:'write', key:op.key, val:op.val, state: ok ? 'ok' : 'fail', took}, kind: ok ? 'ok' : 'fail', via:op.via});
     } else {
+      const R = op.R || R0;
       const sends = reps.map(n=> ({n, d:lat(n, op.lat), up:nodes[n].up}));
       const asked = sends.filter(s=> s.up).sort((a, b)=> a.d - b.d);
       snap(t0, `Read ${op.key}. The coordinator asks the replicas and waits for the first R = ${R} answers.`, {msgs: sends.map(s=> ({id:++mid, from:'client', to:s.n, kind:s.up ? 'read' : 'lost', label:op.key})), client:{op:'read', key:op.key, state:'sending'}, kind:'send', via:op.via});
