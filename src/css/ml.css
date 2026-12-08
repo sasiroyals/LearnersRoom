@@ -124,3 +124,58 @@
 .ml-thumb .ml-legend,.ml-thumb .ml-big{display:none}
 
 @media (prefers-reduced-motion:reduce){ .ml-pair{animation:none} .ml-cell{transition:none} }
+
+/* ---------- How ML works: classes, regions, loops ---------- */
+/* classes: a = ember, b = violet, c = green, d = gold; t = a hollow "new / test" point */
+.ml-pt.c{fill:var(--good);stroke:var(--surface)}
+.ml-pt.d{fill:var(--ink);stroke:var(--surface)}
+.ml-pt.t{fill:none;stroke:var(--muted);stroke-width:1.6;opacity:.8}
+.ml-pt.t.a{fill:none;stroke:var(--ref)}.ml-pt.t.b{fill:none;stroke:var(--kw)}
+.ml-pt.b.dim{fill:var(--kw)}
+.ml-pt.q{fill:var(--surface);stroke:var(--ink);stroke-width:3}
+.ml-pt.q.a{fill:var(--ref)}.ml-pt.q.b{fill:var(--kw)}
+.ml-pt.miss{stroke:var(--ink);stroke-width:3}
+.ml-reg.a{fill:var(--ref)}.ml-reg.b{fill:var(--kw)}.ml-reg.c{fill:var(--good)}.ml-reg.d{fill:var(--ink)}
+.ml-link{stroke:var(--line-2);stroke-width:1}
+.ml-link.on{stroke:var(--ink);stroke-width:2.4}
+.ml-ring{fill:none;stroke-width:2.2}
+.ml-ring.a{stroke:var(--ref)}.ml-ring.b{stroke:var(--kw)}.ml-ring.c{stroke:var(--good)}
+.ml-cen{stroke:var(--ink);stroke-width:3;fill-opacity:.35}
+.ml-cen.a{fill:var(--ref)}.ml-cen.b{fill:var(--kw)}.ml-cen.c{fill:var(--good)}.ml-cen.d{fill:var(--ink)}
+.ml-cen-t{display:none}
+.ml-hide{opacity:0}
+.ml-curve.b{stroke:var(--kw);stroke-dasharray:7 5}
+.ml-curve.thin{stroke-width:1.4;opacity:.55}
+.ml-curve.thick{stroke-width:4;opacity:1}
+.ml-box{stroke-width:1}
+.ml-box.pos{fill:var(--good);fill-opacity:.14;stroke:var(--good)}
+.ml-box.neg{fill:var(--bad);fill-opacity:.14;stroke:var(--bad)}
+.ml-box.dim{fill-opacity:.05;stroke-opacity:.3}
+.ml-hop{fill:none;stroke-width:1.6;stroke-dasharray:4 4;opacity:.7}
+.ml-hop.a{stroke:var(--ref)}.ml-hop.b{stroke:var(--kw)}.ml-hop.c{stroke:var(--good)}.ml-hop.d{stroke:var(--ink)}
+.ml-loop{fill:none;stroke:var(--line-2);stroke-width:3;stroke-dasharray:2 7;stroke-linecap:round}
+.ml-node{fill:var(--surface);stroke:var(--line-2);stroke-width:2.4}
+.ml-node.on{fill:var(--ref);stroke:var(--ref)}
+.ml-tok{fill:var(--kw);stroke:var(--surface);stroke-width:2}
+.ml-loop-t{fill:var(--ink);font-size:20px;font-weight:650}
+.ml-sw.a{background:var(--ref)}.ml-sw.b{background:var(--kw)}.ml-sw.c{background:var(--good)}.ml-sw.d{background:var(--ink)}
+.ml-sw.t{background:transparent;border:1.6px solid var(--muted);border-radius:50%}
+.ml-sw.q{background:var(--surface);border:3px solid var(--ink);border-radius:50%}
+.ml-sw.miss{background:transparent;border:3px solid var(--ink);border-radius:50%}
+.ml-sw.ring{background:transparent;border-radius:50%}
+.ml-sw.ring.a{border:2px solid var(--ref)}.ml-sw.ring.b{border:2px solid var(--kw)}.ml-sw.ring.c{border:2px solid var(--good)}
+.ml-sw.line{height:3px;border-radius:2px;width:18px;background:var(--ink-2)}
+.ml-sw.line.a{background:var(--ref)}.ml-sw.line.b{background:var(--kw)}
+.ml-sw.true{height:0;width:18px;border-radius:0;background:none;border-top:2px dashed var(--good)}
+.ml-sw.bx-pos{background:var(--good-soft);border:1px solid var(--good)}.ml-sw.bx-neg{background:var(--bad-soft);border:1px solid var(--bad)}
+/* a small data table (features and label) */
+.ml-tab{border-collapse:collapse;margin:0 auto;font:13px var(--f-body);color:var(--ink-2)}
+.ml-tab th,.ml-tab td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right;transition:background .3s,color .3s}
+.ml-tab th{font-weight:650;font-size:12px;color:var(--muted)}
+.ml-tab th.ft{color:var(--ink)}
+.ml-tab .lab{background:color-mix(in srgb,var(--kw) 13%,transparent);color:var(--kw);font-weight:650}
+.ml-tab .on{background:color-mix(in srgb,var(--ref) 14%,transparent);color:var(--ink);font-weight:650}
+.ml-tab tr.on td{background:color-mix(in srgb,var(--ref) 10%,transparent)}
+.ml-pt.k{fill:var(--ink-2);stroke:var(--surface)}
+.ml-sw.k{background:var(--ink-2);border-radius:50%}
+.ml-true{fill:none}

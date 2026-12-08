@@ -20,3 +20,9 @@ id = "training"
 title = "Training"
 blurb = "How a model learns: data, pretraining, fine-tuning, preferences, LoRA, quantization, distillation and evaluation"
 lessons = ["training-data", "pretraining", "supervised-fine-tuning", "instruction-tuning", "rlhf", "dpo", "transfer-learning", "lora", "quantization", "distillation", "model-evaluation", "training-vs-inference"]
+
+[[track]]
+id = "inference"
+title = "Inference"
+blurb = "How a trained model writes: scores, sampling, search, the KV cache, and what makes serving fast or slow"
+lessons = ["logits", "softmax", "temperature", "top-k", "top-p", "greedy-decoding", "beam-search", "kv-cache", "context-processing", "prefill-decode", "streaming", "batching", "inference-latency", "token-throughput"]
