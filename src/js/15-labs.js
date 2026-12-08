@@ -36,7 +36,14 @@ function labRender(){
   const n = G.filter((g,i)=>done[i]).length, last = G.findIndex((g,i)=>!done[i]);
   $('#lab-goals').innerHTML = `<div class="pl-goals-h">Goals <b>${n} of ${G.length}</b></div><ol>${G.map((g,i)=>`<li class="${done[i]?'done':i===last?'going':''}"><span class="pl-tick">${done[i]?'✓':i+1}</span><span>${sdFmt(g.text)}${done[i] && g.win ? ` <em class="lab-win">${sdFmt(g.win)}</em>` : ''}</span></li>`).join('')}</ol>`;
 }
-const labMs = ms => ms >= 1000 ? (Math.round(ms/10)/100).toFixed(2)+' s' : Math.round(ms)+' ms';
+/* 120 ms, 1.40 s, 45.00 s; long spans read as minutes, hours and days (16,000 s is 4.4 hours) */
+const labMs = ms => {
+  const s = ms/1000, one = v => (v >= 10 ? Math.round(v) : Math.round(v*10)/10).toLocaleString('en');
+  if(s >= 172800) return one(s/86400)+' days';
+  if(s >= 5400) return one(s/3600)+' hours';
+  if(s >= 120) return one(s/60)+' min';
+  return ms >= 1000 ? (Math.round(ms/10)/100).toFixed(2)+' s' : Math.round(ms)+' ms';
+};
 
 const LABS = {
 /* ---------- The life of a request: plan a page load ---------- */

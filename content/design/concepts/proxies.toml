@@ -1,0 +1,229 @@
+id = "proxies"
+title = "Forward and reverse proxies"
+stage = "lifecycle"
+focus = "The middlemen: who they act for, and what they take off your servers"
+lab = "proxy"
+icon = "gateway"
+summary = "A **proxy** is a server that sits in the middle of a conversation and passes it on. A **forward proxy** acts for clients: a company's laptops reach the internet through it, so it can filter, log and cache. A **reverse proxy** acts for servers: users reach it, and it decides which server answers, while handling HTTPS, slow clients, compression and caching so the application servers do not have to. Load balancers, API gateways and CDNs are all reverse proxies with a particular focus."
+analogy = "A forward proxy is a company's post room: staff hand their outgoing letters to it, it checks them and sends them on with the company's return address, so the outside world sees the company, not the person. A reverse proxy is a hotel reception: guests ask reception, never knock on staff doors, and reception decides who deals with each request."
+edge = [["staff", "fwd"], ["fwd", "site"], ["user", "rev"], ["rev", "app1"], ["rev", "app2"]]
+
+[[node]]
+id = "staff"
+label = "Office laptops"
+kind = "client"
+tools = "Company devices configured to use the proxy"
+x = 90
+y = 120
+note = "Inside a company network. Their traffic to the internet is sent to the forward proxy, by configuration or by network rules."
+
+[[node]]
+id = "fwd"
+label = "Forward proxy"
+kind = "gateway"
+tools = "Squid, Zscaler, a corporate secure web gateway"
+x = 340
+y = 120
+note = "Acts **for the clients**. Can block sites, scan downloads, log who went where, and cache popular files. Websites see the proxy's address, not the laptop's."
+
+[[node]]
+id = "site"
+label = "Outside website"
+kind = "ext"
+tools = "Any site on the internet"
+x = 620
+y = 120
+note = "Sees requests coming from the company's proxy address."
+
+[[node]]
+id = "user"
+label = "Users on phones"
+kind = "client"
+tools = "Browsers and apps"
+x = 90
+y = 380
+note = "Reach the site's one address. They have no idea how many servers are behind it."
+
+[[node]]
+id = "rev"
+label = "Reverse proxy"
+kind = "lb"
+tools = "NGINX, Envoy, HAProxy, Traefik, Caddy"
+x = 340
+y = 380
+note = "Acts **for the servers**. Terminates HTTPS, buffers slow clients, compresses, caches, routes by path and balances load."
+
+[[node]]
+id = "app1"
+label = "App server A"
+kind = "service"
+tools = "Any application server"
+x = 640
+y = 300
+note = "Has a fixed number of workers. Freed from slow clients and TLS, each worker spends its time on actual work."
+
+[[node]]
+id = "app2"
+label = "App server B"
+kind = "service"
+tools = "Any application server"
+x = 640
+y = 460
+note = "A second copy. The reverse proxy spreads requests and skips a copy that fails health checks."
+
+# ---------- chapters ----------
+[[sim]]
+id = "forward"
+title = "A forward proxy acts for clients"
+intro = "An employee's laptop opens a website. The company routes all outgoing web traffic through a forward proxy."
+outro = "The website saw the company's proxy, not the employee. The proxy enforced company rules on the way out. That is a forward proxy: on the clients' side."
+data = {fwd = "blocklist: 2 sites"}
+stats = {"Requests checked" = "0", "Blocked" = "0"}
+step = [
+  {from = "staff", to = "fwd", msg = "GET docs.example", talk = "I need these docs, please.", say = "The laptop does not connect to the site directly; it sends the request to the **forward proxy**.", stats = {"Requests checked" = "1"}},
+  {from = "fwd", to = "site", msg = "GET docs.example (as proxy)", talk = "Allowed. I'll fetch it under the company's address.", say = "The proxy checks its rules, then makes the request itself. The site sees the proxy's address.", ask = {q = "Who does a forward proxy act for?", options = ["The website", "The clients inside the company", "The database"], answer = 1, why = "It sits on the clients' side and represents them to the outside world."}},
+  {from = "site", to = "fwd", msg = "200 OK", talk = "Here are the docs.", say = "The reply comes back to the proxy, which can scan it for malware and cache it."},
+  {from = "fwd", to = "staff", msg = "the docs", talk = "Here you go.", say = "The employee gets the page. The company has a log of who went where, which it may need for security or compliance."},
+  {from = "staff", to = "fwd", msg = "GET blocked.example", talk = "And this site?", say = "A request to a blocked site.", stats = {"Blocked" = "1"}, ask = {q = "What will the forward proxy do with this request?", options = ["Fetch it and add a warning", "Refuse it without contacting the site", "Hand it to the site's reverse proxy"], answer = 1, why = "Policy is applied before any outside connection is made, so blocked sites never see the request."}},
+  {from = "fwd", to = "staff", msg = "403 blocked by policy", talk = "That one is not allowed here.", say = "The proxy refuses without ever contacting the site."},
+]
+
+[[sim]]
+id = "reverse"
+title = "A reverse proxy acts for servers"
+intro = "A user on a slow phone loads a page. Watch what the reverse proxy takes off the app servers' hands."
+outro = "The app worker was busy for 20 ms, not the 2 seconds the phone needed to download the reply. The proxy held the slow connection, and decrypted HTTPS, so the expensive workers stayed free."
+data = {app1 = "50 workers", rev = "cache: 0 items"}
+stats = {"App worker busy for" = "0 ms"}
+step = [
+  {from = "user", to = "rev", msg = "HTTPS GET /menu", talk = "The menu please. My signal is weak.", say = "The phone connects to the **reverse proxy**, which terminates HTTPS. The app servers never see the encryption."},
+  {from = "rev", to = "app1", msg = "GET /menu (plain)", talk = "Server A, this one's for you.", say = "The proxy picks a healthy app server and forwards the request over the fast internal network."},
+  {from = "app1", to = "rev", msg = "120 KB reply", talk = "Done: here is the whole page.", say = "The app server builds the reply and hands it all to the proxy at data-centre speed. Its worker is free again.", ms = 20, took = "the app's real work", stats = {"App worker busy for" = "20 ms"}, ask = {q = "Without the proxy buffering, how long would that worker be busy?", options = ["20 ms", "Until the slow phone had downloaded all 120 KB: about 2 seconds"], answer = 1, why = "The worker would trickle the reply out at the phone's speed. A proxy with an event loop holds slow connections almost for free."}},
+  {from = "rev", to = "user", msg = "120 KB, slowly", talk = "Sending it as fast as your signal allows.", say = "The proxy feeds the phone over 2 seconds, compressing the reply on the way (gzip or Brotli).", ms = 2000, took = "the phone's slow download, held by the proxy", data = {rev = "cache: /menu (60 s)"}},
+  {from = "user", to = "rev", msg = "GET /menu (another user)", talk = "Menu for me too.", say = "Another user asks for the same page, which may be cached for 60 seconds."},
+  {from = "rev", to = "user", msg = "from cache", talk = "I have that one already.", say = "The proxy answers from its cache. No app server involved at all."},
+]
+
+[[sim]]
+id = "route"
+title = "One address, many services"
+intro = "The reverse proxy also routes by path and stops sending to a server that has died."
+outro = "Users saw one address throughout. Behind it, the proxy routed by path and quietly stopped using the dead server. Load balancers and API gateways are reverse proxies specialised for exactly this."
+stats = {"Healthy app servers" = "2 of 2"}
+step = [
+  {from = "user", to = "rev", msg = "GET /api/orders", talk = "My orders.", say = "Requests to `/api/*` go to the app servers; `/static/*` could go to object storage."},
+  {from = "rev", to = "app2", msg = "→ B", talk = "Server B, please.", say = "The proxy balances across both app servers."},
+  {from = "rev", to = "app1", msg = "health check", talk = "Server A, are you alive?", say = "Server A has crashed.", down = ["app1"], stats = {"Healthy app servers" = "1 of 2"}},
+  {from = "user", to = "rev", msg = "GET /api/cart", talk = "My cart.", say = "The next request arrives.", ask = {q = "Where does it go?", options = ["Server A, it's A's turn", "Server B: A failed its checks and is skipped"], answer = 1, why = "A reverse proxy keeps a list of healthy backends and routes only to them."}},
+  {from = "rev", to = "app2", msg = "→ B", talk = "B again, A is out.", say = "B serves it. The user never sees the failure."},
+]
+
+[play]
+intro = "Users reach the reverse proxy, which caches some replies and balances the rest across two app servers."
+rps = 1500
+flow = [
+  {name = "Pages via server A", share = 0.5, path = ["user", "rev", "app1"]},
+  {name = "Pages via server B", share = 0.5, path = ["user", "rev", "app2"]},
+]
+node = [
+  {id = "rev", cap = 40000},
+  {id = "app1", cap = 1500},
+  {id = "app2", cap = 1500},
+]
+goal = [
+  {text = "Push traffic until **App server A** passes 100%.", overload = "app1", hold = 2, win = "The proxy handles far more than the app servers; add app servers behind it as traffic grows."},
+  {text = "Serve **12,000** requests a second with p95 under **100 ms** and under **1%** errors.", rps = 12000, p95 = 100, err = 1},
+  {text = "At **2,000** a second, **kill a server** and keep errors under **1%**.", rps = 2000, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A **proxy** receives a request and makes it again on someone's behalf. Which side it serves is the difference that matters. A **forward proxy** is on the clients' side: clients are configured to send through it, and it reaches out to the internet for them. Companies use them to control and record outgoing traffic; websites see the proxy's address.",
+  "A **reverse proxy** is on the servers' side: clients think it *is* the website. It terminates TLS, buffers slow clients so expensive app workers are freed in milliseconds, compresses, caches, rewrites headers, routes by path or host, and balances load with health checks. NGINX, Envoy and HAProxy are the usual software; cloud load balancers, API gateways and CDNs are managed reverse proxies.",
+  "Because every request passes through it, a reverse proxy is also where you add rate limits, request size limits, authentication checks and logs, and it must itself be redundant (two or more instances, or a managed service) so it does not become the single point of failure.",
+]
+flow_title = "What a reverse proxy takes off the app"
+flow = [
+  {t = "HTTPS", d = "decrypt once, at the edge"},
+  {t = "Slow clients", d = "buffer replies, free workers"},
+  {t = "Caching and compression", d = "answer repeats, shrink replies"},
+  {t = "Routing and health", d = "pick a healthy backend by path"},
+]
+key = [
+  {term = "Forward proxy", means = "Acts for clients, sending their requests out to other servers. Hides the clients."},
+  {term = "Reverse proxy", means = "Acts for servers, receiving requests for them. Hides the servers."},
+  {term = "TLS termination", means = "Decrypting HTTPS at the proxy so backends receive plain HTTP (or re-encrypted)."},
+  {term = "Response buffering", means = "The proxy reads the whole reply from the backend quickly, then sends it to a slow client itself."},
+  {term = "Upstream / backend", means = "The servers a reverse proxy forwards to."},
+  {term = "X-Forwarded-For", means = "A header where proxies record the original client address, since the backend only sees the proxy's."},
+]
+numbers = [
+  "NGINX or Envoy handles **tens of thousands** of requests a second per core for simple proxying.",
+  "A slow mobile client can take **seconds** to download a 100 KB reply; an app worker takes **tens of milliseconds** to produce it.",
+  "Compression usually shrinks HTML, CSS and JSON by **70 to 90%**.",
+  "A reverse proxy adds about **0.1 to 1 ms** per request.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Forward proxies serve clients", text = ["Clients send everything through the forward proxy, which applies the organisation's rules, logs and caches, and fetches from the internet with its own address.", "Websites see the proxy, not the user, which is also why VPNs and privacy proxies hide a user's address."], sim = "forward"},
+  {title = "Reverse proxies protect servers", text = ["Terminating HTTPS, buffering slow clients and caching all move cheap, slow work off expensive app workers. With 50 workers and 2-second clients, an unbuffered app can serve about 25 requests a second; buffered, about 2,300.", "This is why NGINX in front of a Python or Ruby app server is the classic setup."], sim = "reverse"},
+  {title = "Routing and health checks", text = ["One public address can front many services, chosen by path or host name, and the proxy skips backends that fail health checks.", "Load balancers and API gateways are reverse proxies focused on exactly this; they are covered in their own lessons."], sim = "route"},
+]
+choose = [
+  {q = "A Python app with 32 workers serves mobile users and times out under modest load, while CPU is low. Most fixable cause?", option = [
+    {name = "Workers are held by slow clients; put a buffering reverse proxy in front", grade = "Strong", text = "The workers are waiting on downloads, not working. Buffering frees them in milliseconds.", sim = "reverse"},
+    {name = "Rewrite the app in a faster language", grade = "Weak", text = "CPU is low; the problem is waiting, not computing."},
+    {name = "Add a forward proxy", grade = "Weak", text = "A forward proxy sits on the clients' side and does nothing for your servers."},
+  ]},
+  {q = "A company must make sure staff laptops cannot upload files to unapproved storage sites. What do you use?", option = [
+    {name = "A reverse proxy in front of the company website", grade = "Weak", text = "That protects the company's servers, not the outbound traffic of its staff."},
+    {name = "A forward proxy (secure web gateway) that all outbound web traffic must pass", grade = "Strong", text = "It sees and controls every outbound request, with a log.", sim = "forward"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Where TLS ends", pick = "at the reverse proxy, re-encrypting inside if required", over = "on every app server", why = "One place for certificates and modern TLS settings; app servers stay simple. Zero-trust setups add mTLS between proxy and backends."},
+  {choice = "Caching at the proxy", pick = "short TTLs for shared, public replies", over = "caching personalised pages", why = "Caching per-user pages at a shared proxy can show one user's data to another. Cache only what is the same for everyone, or vary the key correctly."},
+]
+related = ["url-shortener", "rate-limiter"]
+
+[learn.interview]
+intro = "Proxies appear in almost every diagram as the load balancer, gateway or CDN. Knowing why they exist lets you justify them in one sentence."
+when = [
+  "At the entry point of any design: name the reverse proxy or load balancer and what it does (TLS, routing, health checks).",
+  "When the app tier is slow but not CPU-bound: slow clients and buffering.",
+  "When asked about corporate or privacy setups: forward proxies.",
+]
+say = [
+  {weak = "We put NGINX in front.", strong = "NGINX terminates TLS, buffers slow mobile clients so app workers are freed in milliseconds, compresses responses and routes /api to the app tier with health checks; we run two instances behind a cloud load balancer."},
+  {weak = "A proxy hides things.", strong = "A forward proxy acts for clients and hides them from servers; a reverse proxy acts for servers and hides them from clients. Load balancers, API gateways and CDNs are reverse proxies."},
+]
+traps = [
+  "Mixing up forward and reverse proxies.",
+  "Caching personalised responses at a shared proxy.",
+  "Forgetting that the backend sees the proxy's IP, so client IPs must come from X-Forwarded-For (and only be trusted from your own proxy).",
+]
+
+[[learn.check]]
+q = "Which acts on behalf of servers?"
+options = ["A forward proxy", "A reverse proxy", "A DNS resolver"]
+answer = 1
+why = "Clients reach it as if it were the site; it forwards to the servers behind."
+
+[[learn.check]]
+q = "Why does response buffering raise how many requests an app server can take?"
+options = ["It makes the code faster", "Workers hand the reply to the proxy and are free in milliseconds instead of waiting for slow clients", "It skips the database"]
+answer = 1
+why = "The slow part, sending to the client, moves to the proxy."
+
+[[learn.check]]
+q = "A backend logs every request as coming from 10.0.0.5. Why?"
+options = ["All users share one IP", "That is the reverse proxy's address; the real client address is in X-Forwarded-For", "The logs are broken"]
+answer = 1
+why = "The backend's TCP connection is from the proxy."
+
+[[learn.check]]
+q = "Which of these is a reverse proxy?"
+options = ["A CDN edge", "A browser", "A company's outbound web filter"]
+answer = 0
+why = "A CDN receives requests on behalf of the origin servers."

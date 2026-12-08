@@ -67,6 +67,31 @@ const path = require('path');
         act('tamper'); set('how', 'jwt24'); set('how', 'session'); set('how', 'jwt15'); },
       'bloom-filters': () => { set('m', 128); set('n', 120); set('m', 2048); set('k', 6); set('m', 512); set('k', 10);
         set('m', 128); set('n', 40); set('k', 3); for (let i = 0; i < 300 && !S().foundFP; i++) act('next'); },
+      'client-server': () => { set('rps', 20000); set('files', 'web'); set('stat', 90); set('rps', 1000); set('stat', 60); set('layout', 'split'); set('apps', 16);
+        set('rps', 4000); set('rps', 20000); },
+      'inside-a-server': () => { set('T', 10); set('T', 200); set('T', 8000); set('model', 'loop'); set('procs', 4); set('io', 300); set('cpu', 20); },
+      'networking': () => { set('size', 200); set('size', 5e6); set('loss', 0.05); set('conns', 40000); set('reuse', true); },
+      'transport': () => { set('proto', 'quic'); set('proto', 'tcp13'); set('loss', 0.03); set('rtt', 250); set('proto', 'quic0'); },
+      'http-versions': () => { set('rtt', 150); set('files', 150); set('loss', 0.02); },
+      'proxies': () => { set('buffer', true); set('cache', 0.9); set('tls', true); set('mode', 'forward'); },
+      'api-styles': () => { set('way', 'bff'); set('way', 'gql'); set('loader', true); set('way', 'grpc'); },
+      'sync-async': () => { set('emailDown', true); set('m_email', 'async'); set('m_stats', 'async'); set('par', true); set('m_pay', 'async'); },
+      'capacity': () => { set('rate', 400); set('rate', 150); set('rate', 300); set('c', 20); },
+      'request-journeys': () => { set('hit', 0.95); set('j', 'write'); set('pub', 'outbox'); set('relay', 'cdc'); set('j', 'async'); set('mode', 'accept'); set('notify', 'push');
+        set('j', 'realtime'); set('rt', 'ws'); set('j', 'failed'); set('to', 1000); set('retry', 2); set('key', true); set('prov', 'down'); set('breaker', true); },
+      'consistency-models': () => { set('lag', 100); set('gap', 10); set('read', 'session'); set('lag', 1000); set('read', 'sync'); set('where', 'regions'); },
+      'raft': () => { set('down', 2); set('down', 0); set('n', 4); set('n', 5); set('part', 'split'); set('part', 'none'); set('where', 'regions'); },
+      'service-discovery': () => { set('how', 'static'); set('retry', true); set('retry', false); set('how', 'mesh'); },
+      'distributed-transactions': () => { set('crash', 'coord'); set('recover', 300); set('crash', 'none'); set('parts', 5); set('crash', 'participant'); },
+      'saga': () => { set('fail', 'pay'); set('comp', false); set('comp', true); set('fail', 'courier'); set('seq', 'pivot'); set('style', 'choreo'); },
+      'outbox-cdc': () => { set('how', 'cdc'); set('down', 21600); set('how', 'poll'); set('relays', 3); },
+      'delivery-guarantees': () => { set('ack', 'before'); set('ack', 'after'); set('dedupe', true); set('part', 'random'); set('version', true); },
+      'backpressure': () => { set('over', 1.5); set('how', 'bounded'); set('how', 'none'); set('over', 3); set('how', 'prio'); },
+      'job-scheduling': () => { set('how', 'every'); set('how', 'lock'); set('jitter', true); },
+      'resharding': () => { set('to', 5); set('scheme', 'ring'); set('size', 10000); set('online', true); },
+      'cqrs': () => { set('reads', 20000); set('mode', 'views'); set('mode', 'separate'); },
+      'event-sourcing': () => { set('n', 1000000); set('snap', 100); set('snap', 0); },
+      'connection-pooling': () => { set('rate', 8000); set('mode', 'pool'); set('rate', 2000); set('apps', 20); set('mode', 'bouncer'); set('rate', 4000); },
     };
     window.LR_LAB_SCRIPT = async id => { await scripts[id](); const g = LR_LAB.goals(), want = document.querySelectorAll('#lab-goals li').length, got = Object.keys(g).length;
       return got === want || `reached ${got} of ${want} goals (${JSON.stringify(g)})`; };
@@ -135,8 +160,13 @@ const path = require('path');
       if (!(busy.err > calm.err && busy.p95 > calm.p95)) bad.push(`${id} playground: more traffic did not hurt ${JSON.stringify([calm, busy])}`);
       await page.click(`[data-pn="${busy.busy}"]`);
       const before = await model();
-      for (let i = 0; i < 5; i++) await page.click('#pl-plus');
-      if (!((await model()).err < before.err)) bad.push(`${id} playground: adding servers to ${busy.busy} did not help`);
+      /* a node that is single by design (a Raft leader) cannot be scaled out: its button must say so by being disabled */
+      const single = { raft: 's1' }[id] === busy.busy;
+      if (single) { if (!(await page.$eval('#pl-plus', b => b.disabled))) bad.push(`${id} playground: ${busy.busy} should not scale out`); }
+      else {
+        for (let i = 0; i < 5; i++) await page.click('#pl-plus');
+        if (!((await model()).err < before.err)) bad.push(`${id} playground: adding servers to ${busy.busy} did not help`);
+      }
       if (await page.$('#pl-cache')) await page.click('#pl-cache');
       await page.click('#pl-chaos');
       await page.waitForTimeout(600);

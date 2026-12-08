@@ -332,3 +332,834 @@ points = ["Geohash, grid or quadtree", "Search the cell and its neighbours", "Ex
 trap = "Computing the distance to every driver in the city for each request."
 follow = "Why do you need to check neighbouring cells as well?"
 see = ["sd/geospatial", "sd/ride-hailing", "sd/local-reviews"]
+
+# ---------- Foundations: servers, networks, protocols, capacity (2026-12 curriculum) ----------
+
+[[q]]
+id = "sq-tiers"
+level = "Junior"
+area = "Servers"
+q = "What do a web server, an application server and a database server each do?"
+answer = "The web server (for example NGINX) accepts connections, handles HTTPS, sends static files such as images and scripts itself, and forwards everything else. The application server runs our code: it checks who the user is, applies the business rules and builds the reply. The database server stores the data durably and answers queries. Keeping them separate lets each tier be sized and scaled on its own, and keeps the database off the public internet."
+points = ["Web server handles connections, HTTPS and static files", "Application server runs the business logic", "Database stores data durably and answers queries", "Each tier scales on its own", "Only the app tier talks to the database"]
+trap = "Saying the browser talks to the database, or treating web server and application server as the same thing without explaining why they are split."
+follow = "Which tier do you add machines to first when traffic doubles, and how do you know?"
+see = ["sd/client-server", "sd/request-lifecycle"]
+
+[[q]]
+id = "sq-tiers-split"
+level = "Mid-level"
+area = "Servers"
+q = "When is running everything on one machine the right design, and what changes when you split it into tiers?"
+answer = "One machine is right while the load fits comfortably and downtime is acceptable: it is cheap, simple to deploy and has no network hops. Split it when one role needs more resources than the box can give, when one role's spikes hurt the others, or when you need to survive a machine failure. The split lets you scale the app tier horizontally and protect the database, but it adds network latency between tiers, more things to deploy and monitor, and new partial failures such as the app being up while the database is unreachable."
+points = ["One box is cheapest and simplest while load fits", "Split when one role starves the others", "Scale the app tier independently", "Adds network hops and partial failures", "Database becomes the shared bottleneck"]
+trap = "Splitting into many services on day one with no load to justify it."
+follow = "After the split, the database is at 80% CPU while the app tier is at 30%. What do you do?"
+see = ["sd/client-server", "sd/scaling", "sd/caching"]
+
+[[q]]
+id = "sq-tiers-scenario"
+level = "Senior"
+area = "Servers"
+q = "After a launch, pages are slow. App servers are at 95% CPU, and 80% of the requests they handle are for images and scripts. What do you do first?"
+answer = "Stop sending static files through application code. Configure the web server or reverse proxy to serve them directly, then move them to object storage behind a CDN so most never reach our servers at all. A static file through a framework costs far more CPU than through NGINX's file path, so this frees most of the app tier's CPU without buying machines. Then re-measure: if the remaining dynamic requests still saturate the app tier, add app servers, and check the database is not the next bottleneck."
+points = ["Serve static files from the web server, not app code", "Put them in object storage behind a CDN", "Frees app CPU without new machines", "Measure again before scaling", "Check the database is not next"]
+trap = "Adding app servers first: it works, but pays forever for work that should not be there."
+follow = "How do you make sure users get a new version of a script after a deploy when it is cached at the CDN?"
+see = ["sd/client-server", "sd/cdn", "sd/object-storage"]
+
+[[q]]
+id = "sq-threads"
+level = "Junior"
+area = "Servers"
+q = "What is the difference between a process and a thread?"
+answer = "A process is a running program with its own memory, isolated from other processes by the operating system. A thread is a path of execution inside a process; threads in the same process share its memory, which makes communication cheap but means they must coordinate access to shared data. Each thread needs its own stack, so threads cost memory, and switching between many of them costs CPU. Web servers use several processes for isolation and several threads or an event loop inside each to handle many requests at once."
+points = ["A process has its own isolated memory", "Threads share the memory of their process", "Shared memory needs coordination such as locks", "Each thread costs stack memory", "Servers combine processes with threads or event loops"]
+trap = "Saying threads always make a program faster: on CPU-bound work they cannot beat the number of cores."
+follow = "If a thread crashes the process, what happens to the other requests it was serving?"
+see = ["sd/inside-a-server"]
+
+[[q]]
+id = "sq-threads-math"
+level = "Mid-level"
+area = "Capacity"
+q = "A request needs 2 ms of CPU and waits 50 ms for the database. With a pool of 10 threads on a 4-core server, what is the maximum throughput, and how do you raise it?"
+answer = "Each thread is busy for 52 ms per request, so 10 threads finish about 10 ÷ 0.052 ≈ 190 requests a second, while the cores sit mostly idle. The cores alone could do 4 ÷ 0.002 = 2,000 a second. To use them, you need enough concurrent requests to cover the waiting: by Little's law about 2,000 × 0.052 ≈ 104 threads, or an event loop per core that does not hold a thread while waiting. Past 2,000 a second the CPU is the limit and you need cheaper requests or more machines."
+points = ["Threads limit: 10 ÷ 52 ms ≈ 190 per second", "Cores limit: 4 ÷ 2 ms = 2,000 per second", "Little's law gives the threads needed", "An event loop avoids a thread per waiting request", "Beyond the CPU limit add machines or cheaper work"]
+trap = "Adding cores when the threads are the bottleneck."
+follow = "What stops you from simply setting the pool to 10,000 threads?"
+see = ["sd/inside-a-server", "sd/capacity"]
+
+[[q]]
+id = "sq-event-loop"
+level = "Senior"
+area = "Servers"
+q = "After moving a reporting endpoint to Node.js, every request on that server becomes slow whenever someone exports a large report. Why, and what do you change?"
+answer = "Node.js runs JavaScript on one event loop per process. Building the report is CPU-heavy, synchronous work, so while it runs the loop cannot pick up any other callback: every request on that process waits. Fixes: move the heavy work off the loop, to worker threads or, better, to a background job that a separate worker fleet processes while the API returns a job ID; stream or paginate the export; and run several processes so one busy loop does not block the whole machine. Watch event-loop lag as a metric."
+points = ["One event loop per process", "CPU-heavy synchronous work blocks every request", "Move heavy work to worker threads or a job queue", "Return a job ID and report progress", "Monitor event-loop lag"]
+trap = "Raising the timeout, which hides the blocking instead of removing it."
+follow = "How would you report progress of that export back to the user?"
+see = ["sd/inside-a-server", "sd/sync-async", "sd/queues"]
+
+[[q]]
+id = "sq-ip-port"
+level = "Junior"
+area = "Networking"
+q = "What are an IP address and a port, and why do we need both?"
+answer = "An IP address identifies a machine's network interface, so packets can be routed to it across the internet. A port identifies which program on that machine should get the data, because one machine runs many: HTTPS servers listen on 443, PostgreSQL on 5432. A connection is identified by four values: source address, source port, destination address and destination port. Your laptop picks a temporary source port for each connection so replies come back to the right program."
+points = ["The IP address routes packets to a machine", "The port picks the program on that machine", "Well-known ports such as 443 and 5432", "A connection is source and destination address and port", "Clients use temporary source ports"]
+trap = "Thinking a server needs a separate port for each client."
+follow = "Your home network has one public address but ten devices. How do replies reach the right one?"
+see = ["sd/networking"]
+
+[[q]]
+id = "sq-packets"
+level = "Mid-level"
+area = "Networking"
+q = "A 50 KB reply is split into packets and one is lost on the way. What happens, and who notices?"
+answer = "50 KB is about 35 packets of roughly 1,460 bytes of data plus about 40 bytes of IP and TCP headers each. Routers do not keep copies: a dropped packet simply never arrives. The receiver acknowledges the bytes it has in order, so it keeps acknowledging the point before the gap; after three duplicate acknowledgements the sender resends the missing packet (fast retransmit), or after a timeout if traffic is too sparse. The data behind the gap waits in the receiver's buffer, so the reply arrives complete about one round trip late."
+points = ["Data is split into packets of about 1,460 bytes", "Routers drop without telling anyone", "The receiver acknowledges in order", "Duplicate acknowledgements trigger a resend", "Data behind the gap waits about one round trip"]
+trap = "Saying the router resends the packet, or that the page arrives broken."
+follow = "Why do small API requests waste a larger share of the network on headers?"
+see = ["sd/networking", "sd/transport"]
+
+[[q]]
+id = "sq-port-exhaustion"
+level = "Senior"
+area = "Networking"
+q = "An API gateway opens a new connection to one upstream address for every request. During a spike it starts failing with \"cannot assign requested address\". What happened and how do you fix it?"
+answer = "Every connection needs a unique four-tuple. With one source address and one destination address and port, only the source port varies, and Linux's default ephemeral range gives about 28,000 of them. Closed connections also sit in TIME_WAIT for up to a minute, so a high rate of short connections uses them all up. The fix is to reuse connections: keep-alive and a connection pool to the upstream. If you truly need more concurrent connections, add source addresses or upstream addresses, or widen the port range, but reuse is the real fix."
+points = ["A connection is a unique four-tuple", "Only the source port varies, about 28,000 by default", "TIME_WAIT keeps closed ports busy", "Reuse connections with keep-alive and a pool", "More source or destination addresses as a last resort"]
+trap = "Blaming the upstream for being down."
+follow = "Why is it the client side, not the server side, that usually runs out of ports?"
+see = ["sd/networking", "sd/connection-pooling"]
+
+[[q]]
+id = "sq-nat"
+level = "Mid-level"
+area = "Networking"
+q = "What does NAT do, and why does it matter when a server needs to send something to a phone?"
+answer = "Network address translation lets many devices with private addresses share one public address. The router rewrites the source address and port of outgoing packets and remembers the mapping, so replies can be passed back. A device behind NAT can therefore start connections but cannot be reached by a new incoming connection. That is why push notifications, chat and live updates use a long-lived connection opened by the client (WebSocket, server-sent events, or the platform's push service), and why peer-to-peer calls need techniques like STUN and TURN."
+points = ["Many private addresses share one public address", "The router rewrites and remembers the mapping", "Devices behind NAT cannot accept new incoming connections", "The client keeps a connection open for pushes", "Peer-to-peer needs STUN or TURN"]
+trap = "Designing a server that connects to the phone's IP address to push messages."
+follow = "What happens to a long-lived connection when the NAT mapping times out, and how do clients prevent it?"
+see = ["sd/networking", "sd/realtime"]
+
+[[q]]
+id = "sq-tcp-udp"
+level = "Junior"
+area = "Networking"
+q = "What is the difference between TCP and UDP, and when would you use each?"
+answer = "TCP sets up a connection, numbers every byte, resends what is lost and delivers everything in order, and it slows down when the network is congested. That makes it right for web pages, APIs and database connections, where every byte must arrive. UDP just sends independent datagrams with no handshake, ordering or resends. It suits live voice, video and games, where a late packet is useless and the application prefers to skip it, and it is the base that QUIC builds its own reliable streams on."
+points = ["TCP is reliable and ordered", "TCP needs a handshake and slows under congestion", "UDP sends independent datagrams with no resends", "UDP suits live media and games", "QUIC builds on UDP"]
+trap = "Calling UDP simply faster TCP, or saying it is never used for important traffic."
+follow = "Why does a single lost packet delay everything behind it on TCP?"
+see = ["sd/transport", "sd/networking"]
+
+[[q]]
+id = "sq-handshakes"
+level = "Mid-level"
+area = "Networking"
+q = "How many round trips before the first byte of an HTTPS reply arrives, with TCP and TLS 1.3? How does QUIC change it?"
+answer = "TCP needs one round trip for its handshake. TLS 1.3 needs one more to agree keys. Then the request and the first byte of the reply take a third. So the first byte arrives after three round trips; with TLS 1.2 it is four. QUIC combines the transport and TLS 1.3 handshakes into one round trip, so the first byte arrives after two, and when resuming a recent session 0-RTT lets the request ride in the first packet. On a 150 ms round trip each saved trip is 150 ms, which is why CDNs and keep-alive matter so much."
+points = ["TCP handshake: one round trip", "TLS 1.3: one more; TLS 1.2: two", "Request and reply: one more", "QUIC combines transport and TLS in one", "0-RTT resumption sends the request immediately"]
+trap = "Forgetting that the request itself also costs a round trip."
+follow = "Besides newer protocols, how else do you avoid paying the handshake cost?"
+see = ["sd/transport", "sd/http-versions", "sd/cdn"]
+
+[[q]]
+id = "sq-0rtt"
+level = "Senior"
+area = "Security"
+q = "What is TLS 0-RTT resumption, and why should only some requests use it?"
+answer = "When a client has talked to a server recently, it can reuse a pre-shared key and send encrypted application data in its very first packet, saving a round trip. But that early data is not protected against replay: an attacker who captures it can send it again, and the server may process it twice. So 0-RTT should only carry safe, idempotent requests such as GET for public content; anything that changes state, such as a payment, must wait for the full handshake or be protected by the application, for example with idempotency keys."
+points = ["Reuses keys from a recent session", "Sends data in the first packet", "Early data can be replayed", "Only for safe, idempotent requests", "State changes wait for the full handshake"]
+trap = "Turning on 0-RTT for every endpoint because it is faster."
+follow = "How would a server reject replayed 0-RTT data, and why is that hard across many servers?"
+see = ["sd/transport", "sd/auth-sessions"]
+
+[[q]]
+id = "sq-voice-tcp"
+level = "Senior"
+area = "Real-time"
+q = "Your game's voice chat runs over WebSockets. Players far apart complain of choppy, delayed audio even though nothing is lost. What is happening?"
+answer = "WebSockets run over TCP, which delivers bytes in order and resends anything lost. When one packet is lost, every voice packet behind it waits in the receive buffer until the resend arrives, about a round trip later. On a 250 ms round trip that delay is longer than a voice frame stays useful, so audio stutters and lag builds up. Live media should use UDP, typically WebRTC with RTP, where lost packets are skipped and a jitter buffer and the codec smooth over gaps. Keep TCP for chat messages, which must arrive complete."
+points = ["WebSockets run over TCP", "One loss holds up the packets behind it", "Long round trips make the wait longer than a frame", "Use UDP, for example WebRTC", "Jitter buffer and codec hide small losses"]
+trap = "Adding more bandwidth or bigger buffers, which make the delay worse."
+follow = "How would you handle players behind strict firewalls where UDP is blocked?"
+see = ["sd/transport", "sd/realtime"]
+
+[[q]]
+id = "sq-http2"
+level = "Junior"
+area = "Networking"
+q = "What did HTTP/2 change compared with HTTP/1.1?"
+answer = "HTTP/1.1 handles one request at a time per connection, so browsers open about six connections per site and other requests queue. HTTP/2 multiplexes many requests as separate streams over one connection, compresses headers with HPACK, and lets the client prioritise streams. A page with many files therefore needs fewer connections and fewer round trips. Its weakness is that all streams share one TCP connection, so one lost packet stalls all of them."
+points = ["HTTP/1.1 handles one request at a time per connection", "Browsers open about six connections", "HTTP/2 multiplexes streams on one connection", "Header compression with HPACK", "One TCP loss stalls every stream"]
+trap = "Saying HTTP/2 is faster because it is binary; the gain is mostly multiplexing."
+follow = "Which old HTTP/1.1 performance tricks become unnecessary or harmful with HTTP/2?"
+see = ["sd/http-versions", "sd/transport"]
+
+[[q]]
+id = "sq-http3-loss"
+level = "Mid-level"
+area = "Networking"
+q = "Why can HTTP/2 be slower than HTTP/1.1 on a lossy mobile network, and how does HTTP/3 fix it?"
+answer = "HTTP/2 puts every stream on one TCP connection. TCP delivers one ordered byte stream, so when a packet is lost every stream waits for its resend: head-of-line blocking at the transport. HTTP/1.1's six separate connections only stall the one that lost the packet. HTTP/3 runs over QUIC, which tracks loss per stream on top of UDP, so a lost packet only stalls the stream it belonged to. QUIC also sets up faster and keeps the connection across network changes such as Wi-Fi to 4G."
+points = ["HTTP/2 shares one TCP connection", "One loss stalls every stream", "HTTP/1.1's six connections stall separately", "QUIC recovers loss per stream", "QUIC survives a network change"]
+trap = "Saying HTTP/2 removed head-of-line blocking completely; it removed it only at the HTTP layer."
+follow = "Should the link from the CDN to your origin servers also use HTTP/3?"
+see = ["sd/http-versions", "sd/transport", "sd/cdn"]
+
+[[q]]
+id = "sq-slow-page"
+level = "Senior"
+area = "Networking"
+q = "A mobile web page with 150 small files takes six seconds to load on 4G. What would you change?"
+answer = "First measure where the time goes: round trips, bytes or server time. With 150 files on HTTP/1.1, most of the time is files queuing for six connections, so enable HTTP/2 and HTTP/3 at the CDN. Serve the files from a CDN edge near users to shorten each round trip. Reduce the number of requests on the critical path: inline critical CSS, defer scripts that are not needed for first paint, lazy-load images below the fold. Compress and cache aggressively with content-hashed file names so repeat visits load from the browser cache."
+points = ["Measure round trips, bytes and server time", "HTTP/2 and HTTP/3 at the CDN", "Edge close to users shortens round trips", "Fewer requests on the critical path", "Long caching with hashed file names"]
+trap = "Upgrading the origin servers when the time is spent on the network."
+follow = "Why can domain sharding, a classic HTTP/1.1 trick, make an HTTP/2 page slower?"
+see = ["sd/http-versions", "sd/cdn", "sd/latency"]
+
+[[q]]
+id = "sq-proxies"
+level = "Junior"
+area = "Networking"
+q = "What is the difference between a forward proxy and a reverse proxy?"
+answer = "A forward proxy acts for clients: browsers or servers inside an organisation send their outgoing requests through it, and it can filter, log, cache and hide their addresses from the outside world. A reverse proxy acts for servers: clients connect to it thinking it is the site, and it terminates HTTPS, balances load across backends, caches, compresses and shields the servers behind it. The machinery is the same; what differs is whose side it is on."
+points = ["Forward proxy acts for clients", "It filters, logs and hides client addresses", "Reverse proxy acts for servers", "It terminates HTTPS and balances load", "Same machinery, opposite side"]
+trap = "Calling a load balancer and a reverse proxy completely different things; a layer 7 load balancer is a reverse proxy."
+follow = "Name a reason a company would force all employee traffic through a forward proxy."
+see = ["sd/proxies", "sd/load-balancing"]
+
+[[q]]
+id = "sq-proxy-buffer"
+level = "Mid-level"
+area = "Servers"
+q = "Why does putting NGINX in front of an application let the same servers handle far more slow mobile clients?"
+answer = "Without a proxy, an application worker sends its reply directly to the client and stays busy until a slow phone has downloaded all of it, which can be seconds for work that took 20 ms. With a reverse proxy, the app hands the full reply to the proxy over the fast internal network and is free at once; the proxy, using an event loop, holds thousands of slow connections cheaply and trickles the bytes out. The proxy can also terminate TLS, compress, and answer cacheable requests itself, removing even more work from the app."
+points = ["Slow clients hold app workers busy", "The proxy buffers the whole reply", "App workers are freed in milliseconds", "An event loop holds many slow connections cheaply", "TLS, compression and caching move to the proxy"]
+trap = "Saying the proxy makes the app's code run faster."
+follow = "When would you turn response buffering off, for example for server-sent events?"
+see = ["sd/proxies", "sd/inside-a-server"]
+
+[[q]]
+id = "sq-egress"
+level = "Senior"
+area = "Security"
+q = "Security wants internal servers unable to reach the internet, except approved package mirrors and the payment provider's API. How do you build that?"
+answer = "Put servers in private subnets with no direct route to the internet, and send all outbound traffic through an egress forward proxy (or a managed egress firewall) that allows only the approved hostnames. Enforce it at the network layer too, with security groups or firewall rules that only allow outbound traffic to the proxy, so a misconfigured application cannot bypass it. Log every request for audit and alert on denied attempts, which often reveal compromised hosts or unexpected dependencies. Keep the allow-list in code and review changes."
+points = ["Private subnets with no direct internet route", "Egress proxy with an allow-list of hostnames", "Network rules so traffic cannot bypass the proxy", "Log and alert on denied requests", "Allow-list kept in code and reviewed"]
+trap = "Relying only on the application being configured to use the proxy."
+follow = "How does the proxy check the hostname of an HTTPS request without decrypting it?"
+see = ["sd/proxies", "sd/auth-sessions"]
+
+[[q]]
+id = "sq-api-styles"
+level = "Junior"
+area = "APIs"
+q = "What are REST, GraphQL and gRPC, in one or two sentences each?"
+answer = "REST models the system as resources with URLs, used through standard HTTP methods such as GET and POST; it is simple, cacheable and understood by every tool. GraphQL exposes one endpoint and a typed schema, and the client sends a query naming exactly the fields it wants, getting that shape back in one request. gRPC sends compact binary protocol-buffer messages over HTTP/2 from a strict schema with generated client code, and is mostly used between services."
+points = ["REST: resources, URLs and HTTP methods", "REST is simple and cacheable", "GraphQL: the client asks for exactly the fields", "gRPC: binary protocol buffers over HTTP/2", "gRPC is mostly between services"]
+trap = "Saying one of them is best for everything."
+follow = "Which would you choose for a public API that third-party developers will use, and why?"
+see = ["sd/api-styles", "sd/http-apis"]
+
+[[q]]
+id = "sq-n-plus-one"
+level = "Mid-level"
+area = "APIs"
+q = "What is the N+1 problem in a GraphQL API, and how do you fix it?"
+answer = "A GraphQL server runs a resolver per field. If a query asks for a list of orders and each order's product, a naive product resolver runs once per order: one query for the list plus N queries for the products. Under load that multiplies database calls. The fix is batching: a DataLoader collects all product IDs requested in the same tick and fetches them in one call, and caches them for the rest of the request. You should also limit query depth and cost so one query cannot ask for the whole graph."
+points = ["One resolver per field", "A list of N items causes N extra queries", "Batch with a DataLoader", "Cache within the request", "Limit query depth and cost"]
+trap = "Blaming GraphQL itself; REST endpoints that loop over related records have the same problem."
+follow = "Why is HTTP caching harder for GraphQL than for REST, and what do teams do about it?"
+see = ["sd/api-styles", "sd/indexing"]
+
+[[q]]
+id = "sq-grpc-inside"
+level = "Senior"
+area = "APIs"
+q = "Many companies expose REST or GraphQL to apps but use gRPC between internal services. Why?"
+answer = "Inside, both sides are services you control, so a strict schema with generated clients catches breaking changes at build time, and binary protocol buffers are smaller and faster to parse than JSON. gRPC also brings deadlines that propagate across calls, streaming and multiplexing over HTTP/2. At the edge, browsers cannot speak raw gRPC without a proxy, third parties expect HTTP and JSON, and REST responses can be cached by browsers and CDNs. So the API layer translates: public HTTP outside, typed RPC inside."
+points = ["Strict schema and generated clients inside", "Protocol buffers are smaller and faster than JSON", "Deadlines and streaming over HTTP/2", "Browsers need a proxy for gRPC", "Public clients expect cacheable HTTP and JSON"]
+trap = "Saying gRPC is faster so the mobile app should use it directly, without weighing tooling and caching."
+follow = "How do you change a protocol-buffer message without breaking older clients?"
+see = ["sd/api-styles", "sd/microservices", "sd/http-apis"]
+
+[[q]]
+id = "sq-mobile-screen"
+level = "Senior"
+area = "APIs"
+q = "A mobile home screen makes 12 REST calls in three dependent rounds and takes 1.5 seconds on 4G. What do you propose?"
+answer = "The time is round trips, not server work: three dependent rounds of about 100 ms each plus downloads of fields the screen never shows. Give the screen one request: either a backend-for-frontend endpoint shaped for that screen, or a GraphQL query, so the server makes the dependent calls over the fast internal network. Batch the per-item lookups behind it, return only the fields shown, and cache the parts that do not change per user. Measure the result on a real slow network, not office Wi-Fi."
+points = ["Round trips dominate on mobile", "One request shaped for the screen", "Backend-for-frontend or GraphQL", "Batch the lookups behind it", "Return only the fields shown"]
+trap = "Making each of the 12 endpoints faster on the server, which barely changes the total."
+follow = "How do you avoid the backend-for-frontend turning into a second monolith?"
+see = ["sd/api-styles", "sd/latency", "sd/http-apis"]
+
+[[q]]
+id = "sq-sync-async"
+level = "Junior"
+area = "Asynchronous work"
+q = "What is the difference between a synchronous and an asynchronous call between services?"
+answer = "In a synchronous call the caller waits for the answer before it continues, so the callee's latency adds to the caller's and its outages become the caller's outages. In an asynchronous call the caller hands the work to someone else, usually by writing a message to a queue, and continues at once; a worker does the work later and can retry if it fails. Synchronous is right when the caller needs the answer to reply; asynchronous is right for work the user does not need to wait for."
+points = ["Synchronous: the caller waits for the answer", "Its latency and outages add to the caller's", "Asynchronous: hand the work to a queue and continue", "Workers process it later and can retry", "Choose by whether the user needs the result now"]
+trap = "Saying asynchronous is always better."
+follow = "Give one step of placing an order that must be synchronous and one that should not be."
+see = ["sd/sync-async", "sd/queues"]
+
+[[q]]
+id = "sq-pay-sync"
+level = "Mid-level"
+area = "Asynchronous work"
+q = "Checkout waits for payment, stock, the receipt email and analytics. What do you change, and what must stay synchronous?"
+answer = "Payment and the stock reservation stay synchronous, because the user must know whether they paid and got the items before we say \"order placed\". The receipt email and analytics move to a queue: checkout writes one OrderPlaced event in a few milliseconds and replies, and separate consumers send the email and record the sale, retrying on failure. Reply time drops from the sum of all four calls to roughly payment plus stock, and an email outage no longer stops anyone buying."
+points = ["Payment and stock stay synchronous", "Email and analytics move to a queue", "Publish one OrderPlaced event", "Reply time is payment plus stock", "Email outages no longer break checkout"]
+trap = "Queueing the payment too and telling the user the order is paid before it is."
+follow = "What if the order is saved but the event is never published because the server crashed in between?"
+see = ["sd/sync-async", "sd/queues", "sd/pubsub"]
+
+[[q]]
+id = "sq-202"
+level = "Senior"
+area = "Asynchronous work"
+q = "An export takes three minutes. How do you design the API so the client gets the result reliably?"
+answer = "Do not hold the request open: proxies and phones drop long requests, and a server thread would be tied up. Accept the job, store it as pending with an ID, queue it, and return 202 Accepted with a link to a status resource. The client polls that resource, or gets told by a push, WebSocket or webhook when it is done. Make the create call idempotent with a client-supplied key so a retry does not start a second export. Workers update progress and store the result, for example in object storage behind a short-lived download link."
+points = ["Return 202 Accepted with a job ID", "A status resource the client can poll", "Push, WebSocket or webhook when done", "Idempotency key so retries do not duplicate", "Store the result and give a download link"]
+trap = "Raising the load balancer timeout to five minutes."
+follow = "What happens to jobs in progress when you deploy a new version of the workers?"
+see = ["sd/sync-async", "sd/queues", "sd/object-storage"]
+
+[[q]]
+id = "sq-email-outage"
+level = "Senior"
+area = "Reliability"
+q = "During a 20-minute email-provider outage, checkout was down for the same 20 minutes. What do you change, and what new problems does the change bring?"
+answer = "Checkout called the email provider synchronously, so its availability became checkout's. Move the receipt to a queue: checkout publishes an event and replies, and an email worker sends receipts and retries with backoff while the provider is down. New problems come with it: retries can send a receipt twice, so the worker needs idempotency; messages that keep failing need a dead-letter queue; the backlog must be monitored and alerted on; and users see receipts late during outages, which product should accept."
+points = ["Synchronous dependency made checkout share the outage", "Publish an event and send receipts from a worker", "Retry with backoff while the provider is down", "Idempotency and dead-letter queue", "Monitor the backlog"]
+trap = "Only adding a retry loop inside checkout, which makes the outage worse."
+follow = "How would you calculate checkout's availability before and after the change?"
+see = ["sd/sync-async", "sd/queues", "sd/fault-tolerance"]
+
+[[q]]
+id = "sq-littles-law"
+level = "Junior"
+area = "Capacity"
+q = "What is Little's law, and how do you use it in system design?"
+answer = "Little's law says the average number of things in a system equals their arrival rate times the average time each one spends inside: L = λ × W. It holds for any stable system without assumptions about the traffic. In design you use it to size things: 1,000 requests a second that each take 200 ms means about 200 in progress, so you need about 200 threads, connections or workers, plus headroom. Used backwards, a pool of 50 connections at 10 ms each caps you at 5,000 queries a second."
+points = ["In progress = arrival rate × time inside", "Holds for any stable system", "Sizes threads, connections and workers", "1,000 per second × 200 ms = 200 in progress", "Used backwards it gives a maximum rate"]
+trap = "Confusing throughput with concurrency."
+follow = "Your service's latency doubles at the same traffic. What happens to the number of connections it needs?"
+see = ["sd/capacity", "sd/connection-pooling"]
+
+[[q]]
+id = "sq-knee"
+level = "Mid-level"
+area = "Capacity"
+q = "Why does latency climb sharply as a service approaches 100% utilisation?"
+answer = "Requests arrive randomly, not evenly. At low utilisation a burst usually finds a free worker. Near full utilisation a burst often finds every worker busy, so requests queue, and the queue takes long to drain because spare capacity is small. Queueing theory gives waiting time growing roughly like 1 ÷ (1 − utilisation): at 50% the average wait for a single server is about equal to the work, at 90% about nine times. Past 100% the queue grows without limit. So latency-sensitive services are run at about 60 to 75% at peak."
+points = ["Arrivals are random and bunch up", "Near full, bursts find every worker busy", "Waiting grows like 1 ÷ (1 − utilisation)", "Past 100% the queue grows without limit", "Run at 60 to 75% at peak"]
+trap = "Expecting latency to grow in proportion to traffic."
+follow = "How does adding more workers change the shape of the curve?"
+see = ["sd/capacity", "sd/latency"]
+
+[[q]]
+id = "sq-capacity-plan"
+level = "Senior"
+area = "Capacity"
+q = "A sale is expected to bring 300 requests a second at peak, each needing 50 ms of a worker. How do you plan capacity?"
+answer = "Little's law gives the work: 300 × 0.05 = 15 workers fully busy. Running at 100% would make the queue explode, so plan for about 70 to 75% at peak, which is 20 to 22 workers, plus enough spare to lose a machine or zone and still stay under the knee. Then check every resource on the path at that peak: database CPU and connections, pool sizes, downstream rate limits, queues. Load test at the planned peak, pre-warm caches and scale ahead of the event rather than relying on autoscaling to react in time."
+points = ["Work = 300 × 50 ms = 15 workers", "Plan 70 to 75% utilisation at peak", "Spare capacity for a failed machine or zone", "Check every resource on the path", "Load test and scale ahead of the event"]
+trap = "Planning from the daily average instead of the forecast peak."
+follow = "What would you watch during the sale to know you are approaching the knee?"
+see = ["sd/capacity", "sd/scaling", "sd/load-balancing"]
+
+[[q]]
+id = "sq-latency-spike"
+level = "Senior"
+area = "Capacity"
+q = "Traffic grew only 20% this week, but the p99 went from 200 ms to 3 seconds. Explain how that can happen and what you do."
+answer = "The service was probably already near its knee: at 80% utilisation a 20% rise pushes it to about 96%, where queueing time explodes, or above 100%, where the queue never drains. The p99 is made of waiting, not work. Check utilisation of every resource on the path, including thread pools, connection pools and the database, to find the one that saturated. Short term, add capacity or shed low-priority load; then set alerts on utilisation and queue depth well before the knee, and plan headroom for growth."
+points = ["The service was already near the knee", "A small rise pushed utilisation past 90%", "The tail is waiting, not work", "Find the saturated resource on the path", "Add capacity or shed load, then alert earlier"]
+trap = "Looking for a slow code change first when traffic, not code, changed."
+follow = "Which metric would have warned you a week earlier?"
+see = ["sd/capacity", "sd/observability", "sd/rate-limiting"]
+
+[[q]]
+id = "sq-pool"
+level = "Junior"
+area = "Databases"
+q = "What is a database connection pool, and why use one?"
+answer = "Opening a database connection costs a TCP handshake, often TLS, authentication, and on PostgreSQL a new server process: several milliseconds and real memory. A pool opens a set of connections once and lends them to requests: borrow, run the query, return. Requests skip the setup cost, the database sees a steady, limited number of connections, and bursts wait briefly for a free connection instead of overwhelming the database."
+points = ["Opening a connection is slow and costly", "The pool opens connections once and reuses them", "Borrow, query, return", "Limits connections the database sees", "Bursts wait briefly instead of failing"]
+trap = "Thinking a bigger pool always means more throughput."
+follow = "What should happen when every connection is busy and another request arrives?"
+see = ["sd/connection-pooling", "sd/networking"]
+
+[[q]]
+id = "sq-pool-size"
+level = "Mid-level"
+area = "Databases"
+q = "How do you choose the size of a connection pool?"
+answer = "Start from Little's law: connections in use ≈ queries per second × time each query holds a connection. 2,000 queries a second at 5 ms is about 10 busy connections, so a pool somewhat larger absorbs bursts. Then multiply by the number of app instances: the total must stay under the database's max_connections with room for admin and migrations. Bigger is not better: past the database's cores and disks, more concurrent queries only add contention. Watch the time requests wait to borrow a connection and the database's own load."
+points = ["Little's law: rate × hold time", "Some headroom for bursts", "Multiply by the number of app instances", "Stay under max_connections", "Too many connections cause contention"]
+trap = "Setting each pool to 100 without multiplying by the number of servers."
+follow = "Why does a slow query that holds a connection for 2 seconds hurt everyone else?"
+see = ["sd/connection-pooling", "sd/capacity"]
+
+[[q]]
+id = "sq-pgbouncer"
+level = "Senior"
+area = "Databases"
+q = "During a sale, autoscaling added app servers and PostgreSQL started refusing connections. Why, and how do you fix it?"
+answer = "Every new app server opened its own pool, so total connections grew with the fleet: 12 servers × 10 = 120, past the database's limit of 100. PostgreSQL uses a process per connection, so the limit is real. Fixes: shrink per-server pools so the total fits at the maximum fleet size; or put a pooler such as PgBouncer or a managed proxy in between in transaction mode, so hundreds of client connections share a few dozen real ones, each held only for the length of a transaction. Transaction pooling breaks session state such as SET, advisory locks, LISTEN and temporary tables, so the app must avoid relying on it."
+points = ["Total connections = servers × pool size", "Autoscaling multiplies connections", "max_connections is a hard limit", "PgBouncer in transaction mode multiplexes", "Session state such as SET and advisory locks breaks"]
+trap = "Raising max_connections to 2,000, which costs the database memory and contention."
+follow = "How would you set the autoscaling maximum so this cannot happen again?"
+see = ["sd/connection-pooling", "sd/scaling", "sd/replication"]
+
+# ---------- Request journeys ----------
+
+[[q]]
+id = "sq-journey-read"
+level = "Junior"
+area = "How to answer"
+q = "Trace a read request for a product page through a typical backend, in both directions."
+answer = "The phone sends GET /products/42. It crosses the internet to our load balancer, which ends HTTPS and picks a healthy API server. The API checks the cache; on a hit it has the product at once, on a miss it queries the database and writes the answer into the cache for the next reader. The response then retraces the path: API to load balancer to phone. Static files such as scripts and images come separately from a CDN edge near the user. The CDN and the cache are optional: the read still works without them, only slower and with more load on the database."
+points = ["Load balancer picks a healthy API server", "Cache first, database on a miss", "Write the answer back to the cache", "The response retraces the path", "CDN and cache are optional for correctness"]
+trap = "Describing only the request and stopping at the database."
+follow = "Where on this path would you look first if the p99 doubled?"
+see = ["sd/request-journeys", "sd/caching", "sd/request-lifecycle"]
+
+[[q]]
+id = "sq-outbox"
+level = "Mid-level"
+area = "Data in motion"
+q = "An order must be saved and an OrderPlaced event published. Why is \"commit, then publish\" not reliable, and what do you do instead?"
+answer = "The database and the message broker are separate systems, so the two writes cannot be atomic. If the process crashes, is deployed or the broker times out after the commit and before the publish, the order exists but nobody hears about it; reversing the order announces orders that may never commit. The transactional outbox fixes it: write the order and an outbox row in the same transaction, return to the user, and let a relay publish outbox rows and mark them sent, or use change data capture on the database log. Delivery becomes at least once, so consumers must be idempotent."
+points = ["Two systems cannot be written atomically", "A crash between commit and publish loses the event", "Write an outbox row in the same transaction", "A relay or CDC publishes it", "At least once: consumers must dedupe"]
+trap = "Claiming a retry loop around the publish solves it; the process can die before the retry."
+follow = "How would a consumer detect that it has already handled an OrderPlaced event?"
+see = ["sd/request-journeys", "sd/transactions", "sd/idempotency", "sd/queues"]
+
+[[q]]
+id = "sq-journey-realtime"
+level = "Mid-level"
+area = "Real-time"
+q = "Walk through how a chat message from Asha reaches Ben, whose phone is connected to a different server."
+answer = "Both phones keep a WebSocket open to a real-time gateway. Asha's frame reaches her gateway, which passes it to the chat service. The service saves the message first, so an offline Ben can catch up later, then publishes it on the chat's channel in a pub/sub layer such as Redis or Kafka. Every gateway subscribes to the channels of the users it holds, so Ben's gateway receives it and pushes it down his open connection. Ben's phone acknowledges, which drives the delivered tick. The response direction is a push, not a reply to a request."
+points = ["Phones hold WebSockets to gateways", "Save the message before delivering", "Publish on a channel through pub/sub", "The gateway holding Ben's connection pushes it", "An acknowledgement confirms delivery"]
+trap = "Assuming every user is on the same server, or that the load balancer routes messages between gateways."
+follow = "How does Ben get the messages he missed while his phone was off?"
+see = ["sd/request-journeys", "sd/realtime", "sd/pubsub"]
+
+[[q]]
+id = "sq-journey-failed"
+level = "Senior"
+area = "Reliability"
+q = "Your checkout calls a third-party payment API that sometimes hangs. Describe exactly what happens on the request path when it does."
+answer = "Each call has a short timeout, about one second, so a hang costs one second, not the 30 seconds before a phone gives up. On timeout we retry once or twice with backoff and jitter, always sending the same idempotency key, because the hung call may have charged the card; the provider then returns the original result instead of charging again. If failures continue, a circuit breaker opens and later calls fail in milliseconds with a clear message, while the order is saved as unpaid so the user can retry. Every step is measured: timeouts, retries and breaker state are on the dashboard."
+points = ["Short timeout bounds the wait", "Retry with backoff and jitter", "Same idempotency key on every retry", "Circuit breaker fails fast when it is down", "Save the order as unpaid and tell the user"]
+trap = "Retrying without an idempotency key and double charging customers."
+follow = "How do you choose the timeout value for that call?"
+see = ["sd/request-journeys", "sd/fault-tolerance", "sd/idempotency", "sd/payments"]
+
+# ---------- Distributed systems, async flows, application architecture (batch 4) ----------
+
+[[q]]
+id = "sq-read-your-writes"
+level = "Junior"
+area = "Consistency"
+q = "A user edits their profile, refreshes, and sees the old name. The database has a primary and two read replicas. What happened and how do you fix it?"
+answer = "The write went to the primary, but the refresh was served by a replica that had not yet applied it: replication is asynchronous, so replicas lag by milliseconds to seconds. The user expected read-your-writes consistency, which plain replica reads do not give. Fixes: route a user's reads to the primary for a short time after they write (for example ten seconds, tracked in their session); or remember the log position of their write and only read from a replica that has caught up to it; or read their own profile from the primary always, since it is a small, cheap query. Other users can still read from replicas, because they don't know the change happened."
+points = ["Replication to replicas is asynchronous", "The refresh hit a lagging replica", "Read-your-writes consistency", "Read from the primary after a write", "Wait for a replica that has caught up"]
+trap = "Turning on synchronous replication to every replica, which makes every write as slow as the slowest replica."
+follow = "How would you make sure the same user never sees their data go backwards between two refreshes?"
+see = ["sd/consistency-models", "sd/replication"]
+
+[[q]]
+id = "sq-consistency-pick"
+level = "Mid-level"
+area = "Consistency"
+q = "For each of these, which consistency do you need: a like counter, a bank balance, a chat conversation, a user's own settings page?"
+answer = "A like counter can be eventually consistent: a count that is a few seconds behind harms nobody, and it lets us serve it from caches and replicas. A bank balance used to approve a withdrawal needs strong (linearizable) consistency on the write path, so two withdrawals cannot both see the old balance; displaying a balance can tolerate slight lag if labelled. A chat conversation needs causal consistency: a reply must never appear before the message it answers, though different chats can lag independently. A user's settings page needs read-your-writes: they must see their own change, while others may see it later. Picking the weakest model that is still correct keeps the system fast and available."
+points = ["Like counter: eventual consistency", "Bank balance: strong consistency on the write path", "Chat: causal consistency", "Own settings: read-your-writes", "Pick the weakest model that is still correct"]
+trap = "Saying everything must be strongly consistent, which costs latency and availability where it buys nothing."
+follow = "How would you implement causal ordering for replies in a chat?"
+see = ["sd/consistency-models", "sd/cap"]
+
+[[q]]
+id = "sq-stale-follower"
+level = "Senior"
+area = "Consistency"
+q = "Your service reads configuration from the nearest replica of a consensus store. After a change, one region keeps using the old value for minutes. How can that happen, and what reads should you use?"
+answer = "Followers in a consensus group apply committed entries asynchronously, and a follower that is partitioned from the leader can keep serving stale data from its local copy indefinitely: a plain read from it is not linearizable. To guarantee the latest value, the read must go through the leader with a check that it is still leader (a ReadIndex or quorum read, as etcd does by default), or the follower must first ask the leader for the current commit index and wait until it has applied up to it. Those cost a round trip to the leader. For configuration, a reasonable design is to watch for changes and accept bounded staleness, but alert when a replica's applied index falls behind, and use linearizable reads for anything that grants permission or ownership."
+points = ["Followers can serve stale data", "A partitioned follower does not know it is behind", "Linearizable read through the leader", "ReadIndex: wait until applied to the commit index", "Linearizable reads cost a round trip to the leader"]
+trap = "Assuming every read from a consensus store is up to date because writes go through consensus."
+follow = "Which of your reads in this system would you make linearizable, and which can be stale?"
+see = ["sd/raft", "sd/consistency-models"]
+
+[[q]]
+id = "sq-raft-majority"
+level = "Junior"
+area = "Distributed systems"
+q = "Why do consensus clusters such as etcd run 3 or 5 servers rather than 2 or 4?"
+answer = "Consensus needs a majority (more than half) to elect a leader and to commit a write, so that any two majorities overlap and two leaders can never both commit. With 3 servers the majority is 2, so 1 can fail. With 4 the majority is 3, so still only 1 can fail: the fourth server adds cost and one more machine that can break, without surviving more failures. With 5 the majority is 3 and 2 can fail. So odd sizes give the best failures-survived per server. Going beyond 5 or 7 slows every write, because the leader must wait for more acknowledgements."
+points = ["A majority is needed to elect and commit", "Any two majorities overlap", "3 servers survive 1 failure", "4 servers still survive only 1", "Odd cluster sizes"]
+trap = "Saying more servers is always safer."
+follow = "What happens to a 5-node cluster split 2 and 3 by a network partition?"
+see = ["sd/raft", "sd/distributed-locks"]
+
+[[q]]
+id = "sq-raft-split"
+level = "Mid-level"
+area = "Distributed systems"
+q = "A 5-node Raft cluster's leader is cut off with one follower. What happens on each side of the partition, and when it heals?"
+answer = "The old leader's side has 2 of 5 servers, not a majority, so it can no longer commit any write: its clients' writes hang or time out, though it may still believe it is leader for a while. On the other side, the 3 followers stop hearing heartbeats, one times out (after a randomised 150 to 300 ms election timeout), increments the term and wins votes from a majority: it becomes the new leader and commits writes. When the partition heals, the old leader sees the higher term, steps down, and its uncommitted entries are overwritten by the new leader's log. No committed write is lost, and no two leaders ever commit in the same term."
+points = ["The minority side cannot commit", "The majority side elects a new leader", "Randomised election timeout", "A higher term makes the old leader step down", "Uncommitted entries are overwritten"]
+trap = "Saying both sides keep working and merge later."
+follow = "Why might clients of the old leader still need fencing tokens?"
+see = ["sd/raft", "sd/cap"]
+
+[[q]]
+id = "sq-raft-where"
+level = "Senior"
+area = "Distributed systems"
+q = "A colleague proposes storing every order in etcd so that orders are strongly consistent. What do you say?"
+answer = "etcd uses Raft: every write goes through one leader and waits for a majority to write it to disk, so throughput is limited to what one leader can do (on the order of thousands to tens of thousands of small writes a second) and the whole dataset is meant to fit in memory, a few gigabytes. It is built for small, critical metadata: leader election, configuration, locks and service membership. Orders are bulk, growing business data. Strong consistency for orders comes from a transactional database (PostgreSQL, or a distributed SQL database such as CockroachDB or Spanner, which run consensus per data range so they scale out). Use etcd to coordinate the system, not to hold its data."
+points = ["Every write goes through one leader", "Throughput limited by one leader", "Built for small, critical metadata", "Dataset meant to fit in memory", "Use a transactional database for orders"]
+trap = "Agreeing because strong consistency is good, without asking what the store is built for."
+follow = "How do distributed SQL databases use consensus without having one leader for everything?"
+see = ["sd/raft", "sd/databases", "sd/sharding"]
+
+[[q]]
+id = "sq-discovery-basics"
+level = "Junior"
+area = "Distributed systems"
+q = "Instances of the payments service come and go with autoscaling. How do other services find them?"
+answer = "Through service discovery. Each instance registers itself (address and port) in a registry when it starts, such as Consul, etcd, Eureka or the Kubernetes API, and keeps renewing that registration with heartbeats or health checks. If it stops renewing, it is removed. Callers either ask the registry and pick an instance themselves (client-side discovery, often cached and with a client-side load balancer) or call a stable name such as a Kubernetes Service or an internal load balancer that does the lookup for them (server-side discovery). Hard-coded IP addresses break as soon as instances are replaced."
+points = ["Instances register when they start", "Heartbeats or health checks keep the entry alive", "Dead instances are removed", "Client-side discovery", "Server-side discovery behind a stable name"]
+trap = "Hard-coding IP addresses in configuration."
+follow = "What can go wrong if callers cache the list of instances for too long?"
+see = ["sd/service-discovery", "sd/load-balancing"]
+
+[[q]]
+id = "sq-discovery-dns"
+level = "Mid-level"
+area = "Distributed systems"
+q = "Service discovery through DNS sends traffic to instances that were terminated minutes ago. Why, and what do you change?"
+answer = "DNS answers are cached: by the resolver according to the record's TTL, and often for longer by the client runtime or HTTP library, which may resolve once and keep a connection pool open to the old addresses. So terminated instances keep receiving traffic until every cache expires. Fixes: use short TTLs for discovery records (seconds, not hours); make clients respect them and re-resolve, and recycle long-lived connections; drain instances before termination (deregister, wait longer than the TTL, then stop); and retry idempotent requests on connection errors. Or use discovery that pushes changes, such as a registry watch or a service mesh, so callers learn about removals within seconds."
+points = ["DNS answers are cached for the TTL", "Clients may cache longer than the TTL", "Short TTLs for discovery records", "Deregister and drain before terminating", "Push-based discovery or a service mesh"]
+trap = "Blaming the load balancer without checking the client's DNS cache."
+follow = "How long should an instance wait between deregistering and stopping?"
+see = ["sd/service-discovery", "sd/dns", "sd/load-balancing"]
+
+[[q]]
+id = "sq-discovery-split"
+level = "Senior"
+area = "Distributed systems"
+q = "Your service registry is unreachable for ten minutes. What should callers do, and how do you design for it?"
+answer = "Callers should keep using the last known list of healthy instances rather than failing or emptying their list: a registry outage should not become a full outage. So clients cache the instance list locally, keep it when the registry is unavailable, and rely on their own health checks and outlier detection (remove an instance after repeated connection errors) to avoid dead ones. New instances can't register during the outage, so scaling up stalls, which is acceptable for minutes. The registry itself runs as a 3 or 5-node consensus cluster across zones so that losing one node or zone does not take it down. And alert on registry health, because stale lists slowly drift from reality."
+points = ["Keep the last known instance list", "A registry outage must not become a full outage", "Client-side health checks and outlier detection", "New instances cannot register meanwhile", "Run the registry as a replicated cluster across zones"]
+trap = "Making every request look up the registry synchronously."
+follow = "How does outlier detection decide an instance is bad?"
+see = ["sd/service-discovery", "sd/raft", "sd/fault-tolerance"]
+
+[[q]]
+id = "sq-2pc-basics"
+level = "Junior"
+area = "Distributed systems"
+q = "An order must reserve stock in one database and record payment in another. Why can't you just commit one and then the other?"
+answer = "If the first commit succeeds and the process crashes, or the second commit fails, the system is left half done: stock reserved with no payment, or payment with no stock. Each database only guarantees its own transaction. Two-phase commit (2PC) fixes this by asking both to prepare (promise they can commit, holding locks), and only committing everywhere once all have said yes. Its cost is that a coordinator failure after the prepare leaves participants holding locks until it recovers. Many systems instead use a saga: commit each step locally and undo earlier steps with compensating actions if a later step fails."
+points = ["Each database only guarantees its own transaction", "A crash between commits leaves the system half done", "Two-phase commit: prepare, then commit", "Participants hold locks while prepared", "A saga with compensating actions"]
+trap = "Saying a try/catch around the two commits is enough."
+follow = "What exactly does a participant promise when it votes yes to prepare?"
+see = ["sd/distributed-transactions", "sd/saga", "sd/transactions"]
+
+[[q]]
+id = "sq-2pc-blocking"
+level = "Mid-level"
+area = "Distributed systems"
+q = "Explain why two-phase commit is called a blocking protocol."
+answer = "After a participant votes yes in the prepare phase, it has promised to commit if told to, so it must keep the transaction's locks and cannot decide on its own. If the coordinator crashes after collecting votes but before sending the decision, prepared participants cannot commit (another participant might have voted no) or abort (the coordinator might have decided commit and told someone). They wait, holding locks, until the coordinator recovers from its log. Other transactions touching those rows block too. Mitigations: run the coordinator's decision log on a replicated, consensus-backed store so another node can take over; keep transactions short; and avoid 2PC across services you don't control."
+points = ["Prepared participants have promised to obey the decision", "They cannot decide alone", "A coordinator crash leaves them holding locks", "Other transactions block on those locks", "A replicated coordinator log"]
+trap = "Saying participants time out and abort, which can break atomicity if the coordinator decided commit."
+follow = "How do databases such as Spanner make 2PC tolerable?"
+see = ["sd/distributed-transactions", "sd/raft"]
+
+[[q]]
+id = "sq-2pc-or-saga"
+level = "Senior"
+area = "Distributed systems"
+q = "A travel booking reserves a flight through an airline's API, a hotel through another partner, and charges a card. 2PC or saga?"
+answer = "A saga. The partners are external services that won't take part in our two-phase commit or hold locks for us, and the steps take seconds, far too long to hold locks across. So each step commits on its own and has a compensating action: cancel the flight reservation, cancel the hotel, refund the card. Order the steps so the hardest to undo (the card charge) comes last, after the reservations succeed: that is the pivot. An orchestrator records the saga's state durably so it can resume after a crash, every step and compensation is idempotent with retries, and the user sees an intermediate state (pending) rather than pretending it was atomic. 2PC fits only within one organisation's databases that support it."
+points = ["External partners won't join 2PC", "Each step commits with a compensating action", "Hardest-to-undo step last", "Orchestrator with durable state", "Idempotent steps and compensations"]
+trap = "Choosing 2PC because the booking must be all or nothing."
+follow = "What if the refund (a compensation) itself fails?"
+see = ["sd/saga", "sd/distributed-transactions", "sd/idempotency"]
+
+[[q]]
+id = "sq-saga-basics"
+level = "Junior"
+area = "Asynchronous work"
+q = "What is a saga, and what is a compensating action?"
+answer = "A saga is a long business transaction split into local steps, each committed in its own service's database, for example create order, take payment, reserve stock, book courier. Instead of rolling everything back atomically, if a step fails the saga runs compensating actions for the steps already done, in reverse order: release the stock, refund the payment, cancel the order. A compensation is a new business action that semantically undoes a step; it is not a database rollback, so the earlier changes were visible in between. Sagas avoid holding locks across services, at the cost of intermediate states and more design work."
+points = ["A sequence of local transactions", "Each step commits in its own service", "Compensating actions undo earlier steps", "Compensations run in reverse order", "Intermediate states are visible"]
+trap = "Describing a saga as a distributed rollback."
+follow = "Why can't every step be compensated, and what do you do about it?"
+see = ["sd/saga", "sd/microservices"]
+
+[[q]]
+id = "sq-saga-orchestrate"
+level = "Mid-level"
+area = "Asynchronous work"
+q = "Orchestration or choreography for a six-step order saga? What changes your answer?"
+answer = "For six steps I'd use orchestration: one orchestrator (for example a Temporal workflow, AWS Step Functions or a state machine table) tells each service what to do and records where the saga is, so the whole flow, its timeouts and its compensations are in one place and easy to change, monitor and resume after a crash. Choreography, where each service reacts to the previous service's event, has no central coordinator and less coupling, which suits two or three steps; with more, the flow is spread across subscriptions, cycles creep in, and nobody can see why an order is stuck. Either way, steps and compensations must be idempotent, because messages are delivered at least once."
+points = ["Orchestrator holds the saga's state", "The flow is in one place", "Choreography: services react to events", "Choreography gets hard to follow as steps grow", "Steps must be idempotent"]
+trap = "Claiming choreography is always better because it has no single point of failure."
+follow = "How does the orchestrator recover if it crashes halfway through?"
+see = ["sd/saga", "sd/pubsub"]
+
+[[q]]
+id = "sq-saga-isolation"
+level = "Senior"
+area = "Asynchronous work"
+q = "In a saga, another user reads data that a later step will undo. What problems does that cause and how do you manage them?"
+answer = "Sagas have no isolation: each step commits, so other transactions see intermediate states, such as stock reserved for an order that will be cancelled, or a balance briefly reduced by a payment that will be refunded. That can cause dirty reads (showing sold out when it isn't) and lost updates if another process acts on that data. Countermeasures: semantic locks (mark the record as pending so others treat it accordingly), reordering steps so risky or visible effects come after the pivot, commutative updates (adding and subtracting rather than overwriting), version checks before compensating, and making the pending state explicit to users. Choose which anomalies the business can accept."
+points = ["Sagas lack isolation", "Intermediate states are visible", "Semantic lock: a pending flag", "Put visible effects after the pivot", "Commutative updates and version checks"]
+trap = "Assuming a saga gives the same guarantees as an ACID transaction."
+follow = "Which steps of a hotel booking would you mark as pending?"
+see = ["sd/saga", "sd/transactions"]
+
+[[q]]
+id = "sq-dual-write"
+level = "Junior"
+area = "Asynchronous work"
+q = "A service saves an order to the database and then publishes an OrderPlaced event to Kafka. What can go wrong?"
+answer = "This is a dual write: two systems updated without a shared transaction. If the service crashes after the database commit but before publishing, the order exists but nobody hears about it, so no email, no shipping. If it publishes first and the commit then fails, consumers act on an order that doesn't exist. The fix is the transactional outbox: in the same database transaction as the order, insert a row into an outbox table; a separate relay (polling, or change data capture reading the database log, such as Debezium) publishes outbox rows to Kafka and marks them sent. Delivery becomes at-least-once, so consumers deduplicate by event ID."
+points = ["Dual write without a shared transaction", "A crash between commit and publish loses the event", "Outbox row in the same transaction", "A relay publishes outbox rows", "Consumers deduplicate by event ID"]
+trap = "Wrapping the publish in a retry loop, which still loses the event if the process dies."
+follow = "Polling relay or change data capture: what are the trade-offs?"
+see = ["sd/outbox-cdc", "sd/delivery-guarantees", "sd/pubsub"]
+
+[[q]]
+id = "sq-cdc"
+level = "Mid-level"
+area = "Data in motion"
+q = "What is change data capture, and when would you use it instead of polling an outbox table?"
+answer = "Change data capture reads the database's own change log (PostgreSQL's write-ahead log through logical replication, MySQL's binlog) and turns each committed insert, update or delete into an event, with tools such as Debezium. Compared with polling an outbox table it adds no query load, has lower latency (it streams changes as they commit), and preserves commit order. It can also capture changes to ordinary tables, to feed search indexes or caches without changing application code. Costs: another system to run, a replication slot that retains log on the database if the connector falls behind (which can fill the disk), and events that mirror table rows unless you capture an outbox table to publish deliberate events."
+points = ["Reads the database's change log", "No polling query load", "Preserves commit order", "Feeds search indexes and caches", "A lagging connector retains log on the database"]
+trap = "Publishing raw table changes as the public event contract, coupling consumers to the schema."
+follow = "How would you monitor the replication slot so it can't fill the disk?"
+see = ["sd/outbox-cdc", "sd/replication", "sd/search"]
+
+[[q]]
+id = "sq-cdc-outage"
+level = "Senior"
+area = "Data in motion"
+q = "Your CDC pipeline to Elasticsearch was down for six hours. What happens when it comes back, and how do you make that safe?"
+answer = "Because the connector tracks its position in the database log, it resumes from where it stopped, provided the database kept the log (the replication slot retains it, which is why disk on the primary must be monitored). It then replays six hours of changes, so the index catches up gradually: search is stale until it does, and the burst can overload Elasticsearch, so throttle the replay and scale consumers. Applying events must be idempotent and ordered per key, using the source's log position or a version to ignore older updates. If the log was lost, rebuild with a fresh snapshot of the tables and then stream from the snapshot's position. Alert on consumer lag so six hours doesn't happen silently."
+points = ["The connector resumes from its log position", "The replication slot retains the log", "Throttle the catch-up replay", "Idempotent, versioned updates per key", "Re-snapshot if the log is gone"]
+trap = "Assuming the six hours of changes are simply lost, or re-indexing from scratch every time."
+follow = "What would users see during the catch-up, and how would you tell them?"
+see = ["sd/outbox-cdc", "sd/search", "sd/observability"]
+
+[[q]]
+id = "sq-exactly-once"
+level = "Junior"
+area = "Asynchronous work"
+q = "What do at-most-once, at-least-once and exactly-once delivery mean?"
+answer = "At-most-once: a message is delivered zero or one time; it can be lost (for example the consumer acknowledges before processing and then crashes). At-least-once: a message is retried until acknowledged, so it is never lost but can be processed more than once (processed, then the acknowledgement is lost). Exactly-once delivery over a network is not achievable in general; what systems offer is exactly-once processing: at-least-once delivery plus idempotent processing or deduplication by message ID, or a transaction that commits the result and the consumer's offset together, as Kafka transactions do within Kafka. In practice, design for at-least-once and make consumers idempotent."
+points = ["At-most-once can lose messages", "At-least-once can duplicate", "Exactly-once delivery is not achievable over a network", "Exactly-once processing via idempotency or deduplication", "Commit the result and the offset together"]
+trap = "Saying Kafka gives exactly-once so consumers need not care."
+follow = "Where do you store processed message IDs, and for how long?"
+see = ["sd/delivery-guarantees", "sd/idempotency", "sd/queues"]
+
+[[q]]
+id = "sq-ordering"
+level = "Mid-level"
+area = "Asynchronous work"
+q = "An account's events, Opened, Updated and Closed, are processed out of order by consumers. How do you guarantee order?"
+answer = "Ordering only exists within one partition (or one queue with one consumer). So partition by the entity key, here the account ID, so all its events land in the same partition in the order they were produced, and each partition is consumed by one consumer at a time. Retries must not reorder: a consumer that fails on an event retries it before moving on, or parks the whole key, rather than skipping ahead. As a safety net, each event carries a version or sequence number and the consumer ignores anything older than what it has already applied. Global ordering across all accounts is rarely needed and would limit throughput to one partition."
+points = ["Order only exists within a partition", "Partition by the entity key", "One consumer per partition at a time", "Retries must not skip ahead", "Version numbers to ignore stale events"]
+trap = "Asking for global ordering of all events."
+follow = "What happens to ordering when you add partitions to the topic?"
+see = ["sd/delivery-guarantees", "sd/pubsub", "sd/stream-processing"]
+
+[[q]]
+id = "sq-dedupe-design"
+level = "Senior"
+area = "Asynchronous work"
+q = "A payment consumer receives each message at least once. Design it so customers are never charged twice."
+answer = "Make the charge idempotent. Each message carries a stable ID (the payment intent ID from the producer, not a random one generated on retry). The consumer, in one database transaction, inserts that ID into a processed-messages table with a unique constraint and records the charge result; if the insert fails on the unique key, it's a duplicate and the consumer acknowledges without charging. The call to the card provider also passes the same ID as its idempotency key, so a crash between charging and committing doesn't double-charge: the retry gets the original result. Keep processed IDs at least as long as the broker's redelivery window. Acknowledge the message only after the transaction commits."
+points = ["A stable message ID from the producer", "A unique constraint on processed IDs", "Record the result in the same transaction", "Pass the ID as the provider's idempotency key", "Acknowledge only after commit"]
+trap = "Checking whether the ID exists and then inserting it in two separate steps, which races."
+follow = "How long do you keep processed IDs, and how do you clean them up?"
+see = ["sd/delivery-guarantees", "sd/idempotency", "sd/transactions"]
+
+[[q]]
+id = "sq-backpressure-basics"
+level = "Junior"
+area = "Protecting the system"
+q = "Your API can handle 1,000 requests a second and 1,500 arrive. What should it do with the extra 500?"
+answer = "Reject them early rather than queue them all. If it queues everything, the queue grows by 500 every second and each request waits longer, until requests wait longer than clients are willing to: the server stays busy but answers arrive after clients have given up, so almost nobody is served in time. Instead keep the queue short (say half a second of work), and reject the rest at once with 429 Too Many Requests and a Retry-After header. Prioritise important traffic such as checkout over optional traffic such as recommendations, so the requests that are accepted are answered quickly. Meanwhile, autoscaling can add capacity."
+points = ["An unbounded queue makes every request late", "Bound the queue", "Reject early with 429 and Retry-After", "Shed low-priority traffic first", "Scale out meanwhile"]
+trap = "Saying a bigger queue will absorb it."
+follow = "How should clients react to a 429?"
+see = ["sd/backpressure", "sd/rate-limiting", "sd/queues"]
+
+[[q]]
+id = "sq-backpressure-chain"
+level = "Mid-level"
+area = "Protecting the system"
+q = "What is backpressure, and how does it work in a pipeline of producer, queue and workers?"
+answer = "Backpressure is the slowest part of a system signalling upstream to slow down, so overload doesn't pile up somewhere it causes failure. In a queue pipeline, workers pull messages only when they have capacity (with a prefetch limit), so they are never pushed more than they can handle. The queue absorbs bursts. If it keeps growing, its depth is the signal: producers defer or drop optional work, rate-limit their own submissions, or block when a bounded queue is full; and autoscaling adds workers based on depth or age of the oldest message. Without it, the excess ends up as memory exhaustion, timeouts or a database overwhelmed by the workers."
+points = ["The slow part signals upstream", "Workers pull with a prefetch limit", "The queue absorbs bursts", "Queue depth tells producers to slow down", "Scale workers on queue depth or age"]
+trap = "Letting the queue grow forever without alerting or slowing producers."
+follow = "What metric would you autoscale workers on, and why?"
+see = ["sd/backpressure", "sd/queues", "sd/scaling"]
+
+[[q]]
+id = "sq-retry-storm"
+level = "Senior"
+area = "Protecting the system"
+q = "A slow database made the API time out; clients retried and the database never recovered even after the original cause was fixed. Explain and fix it."
+answer = "That's a retry storm, a form of metastable failure. Timeouts caused retries, which multiplied the load (each layer retrying three times compounds: three layers make up to 27 attempts per request), so the database stayed overloaded and kept timing out, which caused more retries, even after the trigger was gone. Fixes: retry only at one layer; exponential backoff with jitter; a retry budget (retries no more than, say, 10% of requests); circuit breakers that stop calling a failing dependency for a while; deadlines propagated so work for a request that has already timed out is dropped; and load shedding at the database's front so it serves some requests well instead of all of them badly. To recover now, shed load hard until the database drains, then ramp up."
+points = ["Retries multiply load", "Retries at every layer compound", "Exponential backoff with jitter", "A retry budget and circuit breakers", "Propagate deadlines and shed load"]
+trap = "Adding more retries to make requests more reliable."
+follow = "How would you detect a retry storm on your dashboards?"
+see = ["sd/backpressure", "sd/fault-tolerance", "sd/rate-limiting"]
+
+[[q]]
+id = "sq-cron-fleet"
+level = "Junior"
+area = "Asynchronous work"
+q = "A nightly billing job runs from cron. The app now runs on five servers. Where does the cron job go?"
+answer = "Not in every server's crontab, or billing runs five times; and not only on one server, or it silently doesn't run whenever that server is down. You need one decision per run. Options: a scheduler that only acts while holding a lease or lock in a shared store (etcd, ZooKeeper, a database row), with a standby that takes over when the lease expires; or each server tries and a unique key on (job, scheduled time) or a row lock lets only one succeed. The run is then put on a queue for workers, with retries, and the job itself must be idempotent because a retry may run it again. Managed options include Kubernetes CronJob and cloud schedulers."
+points = ["Cron on every server runs the job several times", "Cron on one server misses runs when it is down", "One decision per run via a lease or lock", "A unique key on job and scheduled time", "The job must be idempotent"]
+trap = "Picking one server and hoping it stays up."
+follow = "What happens to runs missed while every scheduler was down?"
+see = ["sd/job-scheduling", "sd/distributed-locks", "sd/idempotency"]
+
+[[q]]
+id = "sq-scheduler-design"
+level = "Mid-level"
+area = "Asynchronous work"
+q = "Design the core of a scheduler that runs millions of user-defined jobs at their scheduled times."
+answer = "Store jobs in a database with their next run time, indexed by it. Scheduler instances repeatedly claim due jobs: SELECT jobs WHERE next_run <= now() LIMIT n FOR UPDATE SKIP LOCKED, so several instances share the work without two taking the same job; or partition jobs by hash across scheduler instances, each owning its partitions via leases. For each claimed job, insert a run record keyed by (job ID, scheduled time) so a run can't be created twice, enqueue it for workers, and advance next_run, all in one transaction. Workers execute with retries and timeouts; jobs are idempotent. Add jitter to spread jobs scheduled at popular times, a misfire policy for runs missed during outages, and metrics on how late runs start."
+points = ["Jobs indexed by next run time", "Claim due jobs with SKIP LOCKED or partitioned leases", "A unique run record per (job, scheduled time)", "Enqueue to workers with retries", "Jitter and a misfire policy"]
+trap = "Loading all jobs into one process's memory with timers."
+follow = "How would you measure and alert on scheduling delay?"
+see = ["sd/job-scheduling", "sd/queues", "sd/indexing"]
+
+[[q]]
+id = "sq-scheduler-pause"
+level = "Senior"
+area = "Asynchronous work"
+q = "A scheduler holding a 10-second lease pauses for 20 seconds in garbage collection, and a standby takes over. Both now enqueue jobs. How do you prevent duplicate effects?"
+answer = "A lease alone can't stop a paused process from acting on authority it no longer has: when it resumes, it doesn't know time passed. Defences in depth: before each action, check the lease is still held with a margin (renew well before expiry, stop acting if the remaining time is under a safety margin); use fencing tokens, a number that increases with every new lease, and have the jobs database or queue reject writes carrying an older token; make run creation idempotent with a unique key on (job, scheduled time), so even if both schedulers try, only one run is recorded; and make jobs idempotent so a duplicate execution is harmless. The unique key and idempotent jobs are what actually guarantee correctness; the lease is an efficiency measure."
+points = ["A paused process doesn't know its lease expired", "Check the lease with a safety margin", "Fencing tokens rejected when stale", "Unique key on job and scheduled time", "Idempotent jobs guarantee correctness"]
+trap = "Making the lease longer, which only delays failover."
+follow = "Where exactly would the fencing token be checked in this system?"
+see = ["sd/job-scheduling", "sd/distributed-locks", "sd/raft"]
+
+[[q]]
+id = "sq-mod-n"
+level = "Junior"
+area = "Data"
+q = "Keys are assigned with shard = hash(key) mod 4. You add a fifth shard. What happens?"
+answer = "Almost every key changes shard. A key stays only if hash mod 4 equals hash mod 5, which is true for 4 out of every 20 hash values, so about 80% of keys move, most of them between old shards, to gain one shard of capacity. That means copying most of the data and a long, risky migration. Consistent hashing (a hash ring with many virtual nodes per server) or a fixed number of slots assigned to shards (as Redis Cluster does with 16,384) tie keys to something that doesn't change when shards are added, so only the new shard's share, about 20%, moves."
+points = ["About 80% of keys move", "Most moves are between old shards", "Consistent hashing with virtual nodes", "A fixed number of slots assigned to shards", "Only the new shard's share moves"]
+trap = "Saying only a fifth of the data moves with mod N."
+follow = "How do virtual nodes help when shards have different sizes?"
+see = ["sd/resharding", "sd/consistent-hashing", "sd/sharding"]
+
+[[q]]
+id = "sq-online-migration"
+level = "Mid-level"
+area = "Data"
+q = "You must move 2 TB of user data to new shards with no downtime. Walk through the migration."
+answer = "First, a bulk copy of a snapshot of the data to the new shards, throttled so live traffic doesn't suffer; at 100 MB/s, 2 TB takes about five and a half hours. Second, catch up by replaying every change made since the snapshot from the source's change log (CDC) until the new shards are seconds behind. Third, double-write: new writes go to both old and new, while reads still come from the old, which remains the source of truth. Fourth, verify with counts and checksums per key range, fixing drift. Fifth, switch reads and then writes by updating the shard map, with a brief pause of seconds to drain in-flight writes. Keep the old copy for a while so you can switch back, then delete it."
+points = ["Throttled bulk copy of a snapshot", "Catch up with change data capture", "Double-write while reading from the old", "Verify with counts and checksums", "Switch via the shard map and keep the old copy"]
+trap = "Stopping writes for the hours the copy takes."
+follow = "How do you handle a write that lands on the old shard during the switch?"
+see = ["sd/resharding", "sd/outbox-cdc", "sd/sharding"]
+
+[[q]]
+id = "sq-hot-shard-split"
+level = "Senior"
+area = "Data"
+q = "One shard is at 90% CPU while the others sit at 30%. Adding shards didn't help. What is going on and what do you do?"
+answer = "Adding shards spreads keys, but this is a hot spot: a few keys or a key range get a disproportionate share of traffic (a celebrity's account, a viral product, or range-sharding on a time-based key so all new writes hit the last shard). First find it: per-key or per-range metrics on the hot shard. For a time-ordered or range key, change the key (hash it, or prefix with a bucket) so new writes spread. For a few hot keys: cache their reads, replicate them to several shards for reads, or split a hot key's writes across N sub-keys (counter:42#0..7) and sum on read. For a hot range, split the range so it can move to its own shard. Rebalancing only by key count doesn't fix load skew; balance by load."
+points = ["A hot spot, not a capacity problem", "Find the hot keys or range with metrics", "Time-ordered keys send all writes to one shard", "Cache or replicate hot keys for reads", "Split a hot key's writes across sub-keys"]
+trap = "Adding more shards, which leaves the hot key exactly where it was."
+follow = "How would you sum a counter that is split across eight sub-keys without making reads slow?"
+see = ["sd/sharding", "sd/resharding", "sd/caching"]
+
+[[q]]
+id = "sq-cqrs-basics"
+level = "Junior"
+area = "Architecture"
+q = "What is CQRS, and when is it worth using?"
+answer = "Command query responsibility segregation: use one model for writes (commands), shaped for correctness, usually normalised tables with constraints, and separate read models (queries), shaped for how screens read the data, usually denormalised. It is worth it when reads and writes have very different shapes or volumes, for example a product page that joins five tables and is read 100 times more often than it changes. The simplest form is a summary table updated in the same transaction as the write, which is never stale. A separate read store such as a search index, fed by events, scales further but is eventually consistent. For ordinary CRUD screens one model is simpler and better."
+points = ["Separate models for commands and queries", "Write model normalised for correctness", "Read models shaped for the screen", "A read model in the same transaction is never stale", "Not worth it for simple CRUD"]
+trap = "Assuming CQRS requires event sourcing and separate databases."
+follow = "How would you rebuild a read model if its shape changes?"
+see = ["sd/cqrs", "sd/caching"]
+
+[[q]]
+id = "sq-cqrs-lag"
+level = "Mid-level"
+area = "Architecture"
+q = "Search results are served from Elasticsearch, fed by events from PostgreSQL. A seller changes a price; shoppers still see the old price for a moment. Is that acceptable, and what must never use the search index?"
+answer = "A short lag is the stated cost of a separate read model fed asynchronously, typically tens to hundreds of milliseconds, longer if the pipeline is behind. For browsing and search results that is acceptable. Anything that must be exact must read from the write model: the price shown at checkout and the amount charged come from PostgreSQL, and the order records the price it used. Monitor the pipeline's lag and alert if it grows. For the seller themselves, read-your-writes matters: show their edit screen from the write model, or show the submitted value until the index catches up, so they don't think the change failed."
+points = ["Event-fed read models lag", "Acceptable for browsing and search", "Checkout and charging read the write model", "Monitor pipeline lag", "Read-your-writes for the person who changed it"]
+trap = "Charging the price found in the search index."
+follow = "What should happen if a shopper adds an item at £20 and the price is now £18?"
+see = ["sd/cqrs", "sd/consistency-models", "sd/search"]
+
+[[q]]
+id = "sq-cqrs-design"
+level = "Senior"
+area = "Architecture"
+q = "A dashboard runs aggregates over a 500-million-row orders table on every page load and slows the database. Design a fix."
+answer = "Stop computing the same aggregate per view. Options, cheapest first: a summary table (orders per merchant per day, revenue totals) updated incrementally in the same transaction as each order, or by a periodic job if minutes of staleness are fine; a materialised view refreshed on a schedule; or an event-fed read model in a store built for analytics (ClickHouse, a data warehouse) if dashboards need ad-hoc slicing. Choose by freshness needed: exact-now needs same-transaction updates, which add write cost; minutes-old allows batch refresh; seconds-old with flexibility suggests CDC into an analytics store. Keep dashboard reads off the primary, and show users how fresh the numbers are."
+points = ["Precompute instead of aggregating per view", "Summary table updated with each write", "Materialised view refreshed on a schedule", "Event-fed analytics store for ad-hoc queries", "Choose by freshness needed"]
+trap = "Adding indexes, which doesn't make summing 500 million rows cheap."
+follow = "How would you correct a summary table that drifted from the source?"
+see = ["sd/cqrs", "sd/outbox-cdc", "sd/indexing"]
+
+[[q]]
+id = "sq-es-basics"
+level = "Junior"
+area = "Architecture"
+q = "What is event sourcing, and how is it different from storing current state?"
+answer = "Instead of storing the current state (balance is £70) and overwriting it, event sourcing stores every change as an immutable event in an append-only stream per entity (opened, deposited £100, withdrew £30) and computes current state by replaying the events. Benefits: a complete audit history, the ability to answer what the state was at any past time, and new read models built by replaying history. Costs: loading slows as streams grow, so snapshots are kept; events can never be edited, so their format must be versioned; and queries need projections into read models, which pairs naturally with CQRS. It suits ledgers, orders and audit-heavy domains, not every table."
+points = ["Store events, not current state", "State is computed by replaying events", "A complete audit history", "Snapshots for long streams", "Events are immutable and versioned"]
+trap = "Saying event sourcing means using Kafka as the database."
+follow = "How do you answer 'what was the balance last Tuesday?'"
+see = ["sd/event-sourcing", "sd/cqrs"]
+
+[[q]]
+id = "sq-es-concurrency"
+level = "Mid-level"
+area = "Architecture"
+q = "Two withdrawals from the same event-sourced account arrive at the same moment. How do you stop the account going negative?"
+answer = "Optimistic concurrency on the stream. Each command loads the account's events (from the latest snapshot), computes the balance and the stream's current version, checks the rule (enough funds), and appends its new event with an expected version: the append succeeds only if the stream is still at that version. The first withdrawal's append moves the stream to the next version; the second's append fails because its expected version is now stale, so it reloads, sees the reduced balance and re-checks, and may be rejected. No locks are held while deciding. Event stores such as EventStoreDB support expected-version appends natively; in PostgreSQL, a unique constraint on (stream ID, version) does the same."
+points = ["Optimistic concurrency on the stream", "Append with an expected version", "The second append fails on a stale version", "Reload and re-check the rule", "A unique constraint on stream ID and version"]
+trap = "Taking a global lock on the account table."
+follow = "What if one stream gets so many commands that conflicts become frequent?"
+see = ["sd/event-sourcing", "sd/transactions"]
+
+[[q]]
+id = "sq-es-tradeoffs"
+level = "Senior"
+area = "Architecture"
+q = "The team wants to event-source the whole product. What are the long-term costs you'd raise?"
+answer = "Event schemas are forever: stored events can't be edited, so every change to an event type needs versioning and upcasters that translate old versions, for as long as the data exists. Rebuilding read models replays history and takes hours or days at scale, so rebuilds need planning and parallelism. Long streams need snapshots. Every query needs a projection, adding eventual consistency and pipelines to run. Deleting personal data on request conflicts with immutability, usually handled by encrypting personal fields with a per-person key that can be destroyed. Developers need to learn the model. I'd event-source only where history is the product, such as the ledger or order lifecycle, and use ordinary current-state tables, plus an audit table or outbox events, elsewhere."
+points = ["Event schemas must be versioned forever", "Rebuilds take hours or days", "Every query needs a projection", "Deleting personal data conflicts with immutability", "Event-source only where history is the product"]
+trap = "Adopting it everywhere for the audit trail, when an audit table would do."
+follow = "How would you handle a request to delete a user's data from an event store?"
+see = ["sd/event-sourcing", "sd/cqrs", "sd/outbox-cdc"]

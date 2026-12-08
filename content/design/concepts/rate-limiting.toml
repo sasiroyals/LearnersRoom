@@ -1,6 +1,6 @@
 id = "rate-limiting"
 title = "Rate limiting"
-stage = "reliable"
+stage = "scale"
 focus = "Token buckets and protecting the system from floods"
 lab = "rate"
 icon = "gateway"
@@ -100,6 +100,22 @@ step = [
   {from = "gw", to = "api", msg = "pass", talk = "Within all limits.", say = "The request goes on.", ms = 1, took = "one hop in the data centre", stats = {"Effective limit" = "one global limit per key"}},
 ]
 
+[[sim]]
+id = "algorithms"
+title = "Fixed window, sliding window, leaky bucket"
+intro = "The limit is 100 requests a minute per API key. A bot knows how fixed windows work and times its requests around the minute boundary."
+outro = "A fixed window is one counter per minute: cheap, but it allows up to twice the limit across a boundary. A sliding log stores every timestamp and is exact, at the cost of memory per request. A sliding window counter weights the previous window's count by how much of it still overlaps, which is nearly exact with two counters. A leaky bucket queues requests and lets them out at a steady rate, smoothing bursts for a fragile backend; the token bucket allows bursts up to its size."
+data = {redis = "key A: 0 this minute"}
+stats = {"Let through in 2 s" = "0"}
+step = [
+  {from = "bot", to = "gw", msg = "100 req at 12:00:59", talk = "100 requests, last second of the minute.", say = "With a **fixed window**, the counter for 12:00 allows them: 100 of 100."},
+  {from = "gw", to = "redis", msg = "INCR key:A:12:00 → 100", talk = "100. At the limit, allowed.", say = "One counter per key per minute.", data = {redis = "12:00 window: 100"}, stats = {"Let through in 2 s" = "100"}},
+  {from = "bot", to = "gw", msg = "100 req at 12:01:00", talk = "And 100 more, one second later.", say = "A second later the window resets, so the next 100 are allowed too.", data = {redis = "12:01 window: 100"}, stats = {"Let through in 2 s" = "200"}, ask = {q = "How many requests did the bot get through in two seconds, with a limit of 100 a minute?", options = ["100", "200", "6,000"], answer = 1, why = "Fixed windows reset at the boundary, so a client can use two windows' worth back to back."}},
+  {from = "gw", to = "redis", msg = "sliding: 100 + 100 × 59/60", talk = "Previous window still counts for 59/60.", say = "A **sliding window counter** fixes this: at 12:01:00 the estimate is this minute's count plus last minute's count weighted by how much of it is still inside the last 60 s: 0 + 100 × 59/60 ≈ 98. Only about 2 more are allowed.", stats = {"Let through in 2 s" = "102"}},
+  {from = "gw", to = "bot", msg = "429 Retry-After: 59", talk = "Over the limit for the last 60 s.", say = "The rest of the second burst gets 429. (A **sliding log**, storing every timestamp, gives the exact answer at the cost of memory per request.)"},
+  {from = "gw", to = "api", msg = "leaky bucket: 2 req/s out", talk = "One every half second, no matter what.", say = "Where the backend itself is fragile, a **leaky bucket** queues accepted requests and releases them at a fixed rate, turning any burst into a smooth stream. Requests that don't fit in the queue are rejected.", ask = {q = "Which algorithm lets a client burst up to a size, then settle to an average rate?", options = ["Leaky bucket", "Token bucket", "Fixed window"], answer = 1, why = "A token bucket allows bursts up to its capacity; a leaky bucket smooths output to a steady rate."}},
+]
+
 [play]
 intro = "Normal users and a scraper bot share one API. The gateway checks a counter for each caller. Push the traffic and see how the bot eats capacity."
 rps = 3000
@@ -139,6 +155,8 @@ key = [
   {term = "Burst", means = "Several requests at once, allowed up to the bucket size."},
   {term = "Fixed window", means = "Count requests per clock window, such as per minute; resets at the boundary."},
   {term = "Sliding window", means = "Counts requests in the last N seconds at any moment, with no boundary jump."},
+  {term = "Sliding log", means = "Stores the timestamp of every request and counts those in the last N seconds: exact, but uses memory per request."},
+  {term = "Leaky bucket", means = "A queue drained at a fixed rate: bursts are smoothed into a steady flow, and overflow is rejected."},
   {term = "Retry-After", means = "A header telling the client how long to wait before trying again."},
 ]
 numbers = [
@@ -150,6 +168,7 @@ how_intro = "The three chapters, plus rate limiting your own calls."
 how = [
   {title = "Why limit", text = ["Shared capacity means one heavy client can hurt everyone. A limit turns `everyone is slow` into `that one client gets 429s`."], sim = "flood"},
   {title = "Token bucket", text = ["Bucket size sets the burst; refill rate sets the long-run average. Check and take tokens atomically, for example in one Redis Lua script."], sim = "bucket"},
+  {title = "Choosing an algorithm", text = ["Fixed windows allow double the limit across a boundary. Sliding windows (a log, or two weighted counters) fix that.", "A token bucket allows bursts; a leaky bucket smooths them into a steady rate."], sim = "algorithms"},
   {title = "Where and by what", text = ["Shared counters for a global limit. Keys by API key, user or IP. Tiers per plan. Stricter limits on expensive or sensitive endpoints."], sim = "where"},
   {title = "Being a good client", text = ["When you call other APIs, respect their limits: queue your calls, back off on 429, and honour Retry-After. A client-side limiter avoids being blocked."]},
 ]
@@ -210,3 +229,9 @@ q = "What is the weakness of a fixed one-minute window?"
 options = ["It cannot count", "A client can send a full limit at the end of one minute and again at the start of the next", "It needs a database"]
 answer = 1
 why = "Up to double the limit around the boundary."
+
+[[learn.check]]
+q = "With a fixed window of 100 a minute, how can a client send 200 requests in two seconds?"
+options = ["It can't", "100 at the end of one window and 100 at the start of the next", "By using two IP addresses only"]
+answer = 1
+why = "The counter resets at the boundary; sliding windows prevent this."

@@ -113,6 +113,25 @@ step = [
   {from = "app", to = "client", msg = "sofa page", talk = "Here is the green sofa.", say = "The shopper never knew any of this happened."},
 ]
 
+[[sim]]
+id = "stampede"
+title = "A popular entry expires: the stampede"
+intro = "The home page's featured list is cached for 10 minutes and read 5,000 times a second. Rebuilding it is a 200 ms database query. At 12:00:00 the entry expires."
+outro = "One expiry turned into a thousand copies of the same slow query, because every reader that missed during the 200 ms rebuild started its own. Letting one request rebuild while the others wait or are served the old copy (a short lock, or single-flight), refreshing popular entries a little before they expire, and adding jitter to TTLs so many keys don't expire together all stop the stampede."
+data = {cache = "featured (expires 12:00)", db = "idle"}
+stats = {"Queries for this key" = "0"}
+step = [
+  {from = "cache", to = "cache", msg = "12:00:00 TTL expired", talk = "Featured list: gone.", say = "The entry reaches its TTL and disappears.", data = {cache = "(featured expired)"}},
+  {from = "client", to = "app", msg = "5,000 reads/s", talk = "Home page!", say = "Home page requests keep coming at 5,000 a second."},
+  {from = "app", to = "cache", msg = "GET featured", talk = "Featured list?", say = "Every one checks the cache first…"},
+  {from = "cache", to = "app", msg = "miss", talk = "Not here.", say = "…and misses."},
+  {from = "app", to = "db", msg = "1,000 identical queries", talk = "Build the featured list! (×1,000)", say = "For the 200 ms the first rebuild takes, every request that misses starts its own: 5,000 a second × 0.2 s = **1,000 copies** of the same query.", data = {db = "1,000 queries running"}, stats = {"Queries for this key" = "1,000"}, ask = {q = "Why is this dangerous even though each query is the same?", options = ["It isn't", "Together they can overload the database, slowing every query, so the rebuild takes even longer", "The cache will be filled 1,000 times"], answer = 1, why = "A stampede (thundering herd) can push the database past its limit, which makes the misses last longer and lets even more requests pile in."}},
+  {from = "app", to = "cache", msg = "SET lock:featured NX EX 5", talk = "I'll rebuild it; everyone else wait.", say = "The fix: the first request to miss takes a short lock (SET … NX). Only it queries the database. Others wait a few milliseconds and re-check, or are served the previous copy if one was kept.", stats = {"Queries for this key" = "1"}},
+  {from = "app", to = "db", msg = "1 query", talk = "Build the featured list.", say = "One query, 200 ms.", ms = 200, took = "the rebuild", data = {db = "1 query"}},
+  {from = "app", to = "cache", msg = "SET featured EX 600±60", talk = "Fresh copy, with jitter.", say = "The new copy is stored with a TTL of 10 minutes plus or minus a random minute, so keys written together don't all expire together.", data = {cache = "featured (fresh)"}},
+  {from = "app", to = "client", msg = "home page", talk = "Here's the home page.", say = "Everyone is served from the new copy."},
+]
+
 # ---------- playground ----------
 [play]
 intro = "You run the shop's product pages. Push the traffic up, watch the database, then switch the cache off and on to see how much work it is doing for you."
@@ -154,6 +173,8 @@ key = [
   {term = "Eviction and LRU", means = "Throwing entries out when memory is full. LRU throws out the least recently used first."},
   {term = "Invalidation", means = "Deleting or updating a cached copy because the real data changed."},
   {term = "Stale data", means = "A cached copy that no longer matches the database."},
+  {term = "Cache stampede", means = "Many requests missing the same expired entry at once and all rebuilding it, overloading the database."},
+  {term = "Request coalescing (single-flight)", means = "Letting one request rebuild a missing entry while the others wait for its result."},
   {term = "Write-through", means = "A different pattern: every write goes to the cache and the database together, so the cache is always fresh, at the cost of slower writes."},
 ]
 numbers = [
@@ -168,6 +189,7 @@ how = [
   {title = "Hits are almost free", text = ["Every later read is answered from memory. With a 95% hit rate, the database sees one read in twenty.", "That is why a read-heavy system, such as a URL shortener or a news feed, often scales by adding cache before anything else."], sim = "hit"},
   {title = "Keeping the copy fresh", text = ["When data changes, write the database first, then delete the cached copy. The next read fills it again with the new value.", "If the delete fails, the TTL still fixes the copy eventually. Pick the TTL by asking how stale this data may safely be."], sim = "stale", code = "def update_price(id, price):\n    db.execute(\"UPDATE products SET price = %s WHERE id = %s\", (price, id))\n    cache.delete(f\"product:{id}\")"},
   {title = "Full caches evict", text = ["A cache is far smaller than the database. When it is full, it throws something out, usually the least recently used entry (LRU).", "Popular items stay in memory because they are read all the time; rare items fall out and are fetched again if anyone asks."], sim = "evict"},
+  {title = "Stampedes", text = ["When a popular entry expires, every request that misses during the rebuild runs the same query.", "One rebuilder (a short lock or single-flight), early refresh and TTL jitter keep the database calm."], sim = "stampede"},
 ]
 choose = [
   {q = "The product page shows the price, the stock level and the reviews. How should each be cached?", why = "Ask how stale each one may safely be.", option = [
@@ -233,3 +255,9 @@ q = "Which data is a poor fit for a long cache TTL?"
 options = ["A product's reviews", "The number of items left in stock", "A country list"]
 answer = 1
 why = "Stock changes often and selling what you do not have is costly. Reviews and country lists can be a little old."
+
+[[learn.check]]
+q = "A popular cache entry expires and 1,000 requests all query the database for it. What is this, and one fix?"
+options = ["Eviction; add memory", "A cache stampede; let one request rebuild while others wait or get the old copy", "Replication lag; read the primary"]
+answer = 1
+why = "Coalescing the rebuild (a short lock or single-flight) means one query instead of a thousand."

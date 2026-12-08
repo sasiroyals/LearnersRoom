@@ -1,6 +1,6 @@
 id = "auth-sessions"
 title = "Authentication and sessions"
-stage = "blocks"
+stage = "reliable"
 focus = "Passwords, session cookies, JWTs and signing in with Google"
 icon = "gateway"
 lab = "jwt"

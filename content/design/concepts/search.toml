@@ -1,6 +1,6 @@
 id = "search"
 title = "Search and inverted indexes"
-stage = "blocks"
+stage = "data"
 focus = "How full-text search finds words fast"
 lab = "search"
 icon = "search"

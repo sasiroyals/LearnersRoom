@@ -1,0 +1,223 @@
+id = "inside-a-server"
+title = "Inside a server: CPU, memory, disk, threads"
+stage = "foundations"
+focus = "Cores, RAM, disk, processes and threads, and how one machine serves many requests at once"
+lab = "threads"
+icon = "service"
+summary = "A server is a computer: a few **CPU cores** that do the work, **memory** that is fast but forgets on restart, and **disk** that is slow but keeps data. Your program runs as a **process**; inside it, **threads** (or an **event loop**) let it work on many requests at once. Most requests spend far more time **waiting** for a database or another service than computing, and that decides how a server should be built."
+analogy = "A kitchen with four cooks (cores). Orders arrive faster than any one cook can finish them, but most of an order's time is waiting for the oven. If each cook stands by the oven until their dish is done (one thread per request, blocked), the kitchen jams with four orders. Give each cook a timer and let them start other dishes while the oven works (non-blocking I/O), and four cooks handle dozens of orders."
+edge = [["client", "proc"], ["proc", "cpu"], ["proc", "mem"], ["proc", "disk"], ["proc", "db"]]
+
+[[node]]
+id = "client"
+label = "Requests"
+kind = "client"
+tools = "Browsers, apps, other services"
+x = 90
+y = 260
+note = "Many requests arrive at the same moment. The server must work on them **concurrently**: several in progress at once."
+
+[[node]]
+id = "proc"
+label = "App process"
+kind = "service"
+tools = "A JVM (Spring Boot), a Python process (Gunicorn workers, Uvicorn), a Node.js process"
+x = 360
+y = 260
+note = "Your running program. It has its own memory and one or more **threads**, each a separate line of execution the operating system schedules onto a core."
+
+[[node]]
+id = "cpu"
+label = "CPU: 4 cores"
+kind = "worker"
+tools = "Intel Xeon, AMD EPYC, AWS Graviton (Arm)"
+x = 620
+y = 80
+note = "Each core runs one thread at a time, billions of simple steps a second. Four cores means at most four threads truly running at any instant; the rest wait their turn."
+
+[[node]]
+id = "mem"
+label = "RAM: 8 GB"
+kind = "cache"
+tools = "DRAM; the operating system's page cache lives here too"
+x = 620
+y = 260
+note = "Working memory: about **100 ns** to read. Holds the program, each thread's stack and recently read files. Lost on restart."
+
+[[node]]
+id = "disk"
+label = "SSD"
+kind = "store"
+tools = "NVMe SSD, a network disk such as Amazon EBS"
+x = 620
+y = 440
+note = "Keeps data across restarts. A random read takes about **0.1 ms** on a local SSD, about 1,000 times slower than memory."
+
+[[node]]
+id = "db"
+label = "Database"
+kind = "db"
+tools = "PostgreSQL, MySQL, Redis"
+x = 850
+y = 260
+note = "Another server across the network. A query takes milliseconds, during which the calling thread has nothing to compute."
+
+# ---------- chapters ----------
+[[sim]]
+id = "anatomy"
+title = "One request through the machine"
+intro = "Follow one request inside the server: which part does the work, and how long each takes."
+outro = "Of about 6 ms, the CPU worked for under 2. The rest was waiting: on memory, on disk, on the database. Waiting is normal; what matters is what the server does meanwhile."
+data = {cpu = "4 cores", mem = "8 GB", disk = "500 GB"}
+stats = {"CPU time" = "0 ms", "Waiting" = "0 ms"}
+step = [
+  {from = "client", to = "proc", msg = "GET /orders", talk = "My orders, please.", say = "The request arrives on a network connection and the **process** hands it to one of its threads."},
+  {from = "proc", to = "cpu", msg = "parse, check login", talk = "Core 2, run this.", say = "A **core** runs the thread's code: parse the request, check the session.", ms = 1, took = "about a million CPU steps", stats = {"CPU time" = "1 ms"}},
+  {from = "proc", to = "mem", msg = "read session", talk = "Is this user's session in memory?", say = "Reading **memory** takes about 100 nanoseconds. Even thousands of reads are quick.", ms = 0, took = "memory reads, a few microseconds in total"},
+  {from = "proc", to = "db", msg = "SELECT orders", talk = "Database, this user's orders.", say = "Now the thread must **wait** for the database over the network. The core has nothing to do for this request.", ms = 3, took = "a network trip plus an indexed query", stats = {"Waiting" = "3 ms"}, ask = {q = "While this thread waits 3 ms for the database, what can the core do?", options = ["Nothing: it is reserved for this request", "Run other threads that have work to do", "Speed up the database"], answer = 1, why = "The operating system parks the waiting thread and gives the core to another thread. Waiting threads cost memory, not CPU."}},
+  {from = "proc", to = "disk", msg = "write log line", talk = "Disk, note that this happened.", say = "A log line goes to disk. Usually the operating system buffers it in memory and writes later.", ms = 0, took = "buffered by the operating system"},
+  {from = "proc", to = "cpu", msg = "build JSON", talk = "Core 2, turn these rows into JSON.", say = "Back on a core to build the reply.", ms = 1, took = "turning rows into JSON", stats = {"CPU time" = "2 ms"}},
+  {from = "proc", to = "client", msg = "200 OK", talk = "Here are your orders.", say = "The reply goes out. 2 ms of computing, 3 ms of waiting: the usual shape of a web request."},
+]
+
+[[sim]]
+id = "concurrent"
+title = "Many requests at once: threads"
+intro = "Three requests arrive together. The server runs one **thread** per request from a pool. Watch the cores and the waiting."
+outro = "Three requests finished in about the time of one, because while each thread waited on the database the cores ran the others. More threads than cores is normal when requests mostly wait."
+data = {proc = "pool: 3 of 10 threads busy"}
+stats = {"Threads busy" = "0", "Cores busy" = "0 of 4"}
+step = [
+  {from = "client", to = "proc", msg = "3 requests", talk = "Three of us at once!", say = "Three requests arrive in the same millisecond. Each gets its own thread from the **thread pool**.", stats = {"Threads busy" = "3"}},
+  {from = "proc", to = "cpu", msg = "run threads A, B, C", talk = "Cores 1 to 3, one each.", say = "Each thread runs on its own core, truly at the same time. The fourth core is free.", stats = {"Cores busy" = "3 of 4"}},
+  {from = "proc", to = "db", msg = "3 queries", talk = "Three queries, please.", say = "All three threads now wait on the database. Their cores are released.", stats = {"Cores busy" = "0 of 4"}, ask = {q = "What happens if a fourth and fifth request arrive now?", options = ["They wait until A, B or C finishes", "They get threads from the pool and use the idle cores", "The server crashes"], answer = 1, why = "The pool still has free threads, and the cores are idle because A, B and C are waiting."}},
+  {from = "db", to = "proc", msg = "3 results", talk = "All three answers.", say = "The results arrive; each thread becomes runnable again."},
+  {from = "proc", to = "client", msg = "3 replies", talk = "Done, done and done.", say = "Each thread builds its reply on a core and returns to the pool.", stats = {"Threads busy" = "0"}},
+]
+
+[[sim]]
+id = "loop"
+title = "One thread, many requests: the event loop"
+intro = "Node.js, Python's asyncio and NGINX do it differently: one thread runs an **event loop** that never waits. It starts a request's I/O, moves on, and comes back when the answer is ready."
+outro = "One thread kept thousands of requests in flight because it never sat waiting. The rule that comes with it: never block the loop with slow computing or a blocking call."
+data = {proc = "1 thread, event loop"}
+stats = {"Requests in flight" = "0", "Threads" = "1"}
+step = [
+  {from = "client", to = "proc", msg = "request A", talk = "Order A, please.", say = "The loop takes request A.", stats = {"Requests in flight" = "1"}},
+  {from = "proc", to = "db", msg = "query A (no wait)", talk = "Database, here is A's query. Call me back.", say = "It starts A's query and **does not wait**: it registers a callback and goes back to the loop."},
+  {from = "client", to = "proc", msg = "requests B … Z", talk = "And us!", say = "While A's query is out, the same thread takes B, C, and many more, starting each one's I/O.", stats = {"Requests in flight" = "2,000"}, ask = {q = "Why can one thread keep 2,000 requests in flight?", options = ["It runs 2,000 times faster", "Each request is mostly waiting, and waiting needs no thread", "It skips the database"], answer = 1, why = "A request waiting for I/O is just a small record and an open socket. The loop only needs CPU when an answer arrives."}},
+  {from = "db", to = "proc", msg = "A's rows ready", talk = "A's answer is here.", say = "The operating system tells the loop A's socket has data. The loop runs A's callback."},
+  {from = "proc", to = "cpu", msg = "heavy maths on the loop", talk = "Let me resize this image right here…", say = "Danger: a 200 ms computation on the loop thread blocks **everyone**. No other request moves until it ends.", ms = 200, took = "blocking the only thread", ask = {q = "How should CPU-heavy work be done in an event-loop server?", options = ["On the loop, as fast as possible", "In a worker thread, a separate process or a background job", "Never"], answer = 1, why = "The loop must stay free to handle events. Heavy work goes elsewhere, and its result comes back as an event."}},
+  {from = "proc", to = "client", msg = "replies", talk = "Sorry for the wait.", say = "Replies go out, all 200 ms late. One loop per core, plus no blocking, is the recipe."},
+]
+
+[play]
+intro = "Requests run in the app process, which waits on the database for most of each request. Raise the traffic and add processes."
+rps = 500
+flow = [
+  {name = "Requests with a query", share = 1.0, path = ["client", "proc", "db"]},
+]
+node = [
+  {id = "proc", cap = 1500, ms = 2},
+  {id = "db", cap = 6000, max = 6},
+]
+goal = [
+  {text = "Push traffic until the **App process** passes 100%.", overload = "proc", hold = 2, win = "One process has a fixed number of threads and cores. Past that, requests queue and time out."},
+  {text = "Serve **5,000** requests a second with p95 under **100 ms** and under **1%** errors.", rps = 5000, p95 = 100, err = 1},
+  {text = "At **2,000** a second, **kill a server** and keep errors under **1%**.", rps = 2000, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A server has four resources. **CPU cores** do the computing; four cores run four threads at a time. **Memory (RAM)** is fast (about 100 ns a read) but limited and lost on restart. **Disk** keeps data but is far slower (about 0.1 ms for a random SSD read). The **network** connects it to everything else and is slower again (0.5 ms inside a data centre, tens of ms across a continent).",
+  "Your program runs as a **process**, which owns memory. Inside it, **threads** run code; the operating system moves threads on and off cores. Two common designs serve many requests at once: a **thread pool** (one thread per request in progress, which simply blocks while waiting) and an **event loop** (one thread per core that never waits; I/O completes in the background and the loop is told when).",
+  "Most web requests spend most of their time **waiting** on a database or another service. That is why a server with four cores can have hundreds of requests in progress, and why the usual limit is threads, memory or a downstream service rather than raw CPU. When work is CPU-heavy (image resizing, encryption, big JSON), cores become the limit and only less work or more cores helps.",
+]
+flow_title = "How a request uses the machine"
+flow = [
+  {t = "Arrive", d = "a thread or the loop takes it"},
+  {t = "Compute", d = "on a core, briefly"},
+  {t = "Wait", d = "for database, disk or network"},
+  {t = "Finish", d = "compute the reply, free the thread"},
+]
+key = [
+  {term = "CPU core", means = "Runs one thread at a time. More cores means more truly parallel work."},
+  {term = "RAM", means = "Fast working memory, lost on restart. Holds code, thread stacks, caches."},
+  {term = "Process", means = "A running program with its own memory. Crashing one does not crash others."},
+  {term = "Thread", means = "A line of execution inside a process, scheduled onto cores by the operating system. Threads share the process's memory."},
+  {term = "Thread pool", means = "A fixed set of threads reused for requests, so threads are not created for every request."},
+  {term = "Event loop", means = "One thread that handles many requests by never waiting; it reacts when I/O completes."},
+  {term = "Blocking call", means = "A call that makes the thread wait until it finishes, such as a synchronous database query."},
+  {term = "CPU-bound and I/O-bound", means = "CPU-bound work is limited by computing; I/O-bound work is limited by waiting. Web apps are mostly I/O-bound."},
+]
+numbers = [
+  "Memory read about **100 ns**; local SSD random read about **0.1 ms**; network round trip in a data centre about **0.5 ms**.",
+  "A thread typically reserves about **1 MB** for its stack (the JVM's common default), so 10,000 threads need about **10 GB** of address space.",
+  "An event loop handles **thousands** of idle connections per core; it can only *compute* for one at a time.",
+  "Typical cloud web server: **2 to 8** cores and **4 to 32 GB** of memory.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Computing versus waiting", text = ["A request spends a little time on a core and a lot of time waiting on memory, disk and especially the network. The ratio decides the design.", "Measure both: CPU time per request tells you how many cores you need; waiting time tells you how many requests will be in progress at once."], sim = "anatomy"},
+  {title = "Threads: simple, one per request", text = ["Each request gets a thread from a pool. Code reads top to bottom and simply blocks while waiting, and the operating system runs other threads meanwhile.", "The limit is the pool size and memory: with 200 threads and 100 ms per request, at most 2,000 requests a second, whatever the cores could do."], sim = "concurrent"},
+  {title = "Event loop: many requests, one thread", text = ["The loop starts I/O and moves on, so waiting costs almost nothing. Run one loop per core (for example several Node.js or Uvicorn processes) to use every core.", "Never block the loop: CPU-heavy work and blocking calls freeze every request on it. Java's virtual threads give the same economy with blocking-style code."], sim = "loop"},
+]
+choose = [
+  {q = "An API calls a slow partner service (300 ms) and does 2 ms of work. Traffic is 2,000 requests a second on a 4-core machine. Which setup?", option = [
+    {name = "A thread pool of 10", grade = "Weak", text = "10 threads ÷ 0.3 s = about 33 requests a second. Nearly everything queues."},
+    {name = "An event loop per core, or a large pool of virtual threads", grade = "Strong", text = "Waiting costs almost nothing, so 600 requests in flight are cheap, and the cores (4 ÷ 2 ms = 2,000 a second) become the limit."},
+    {name = "8,000 operating-system threads", grade = "Good", text = "It can work, but each thread costs memory and scheduling; at this size memory becomes the risk."},
+  ]},
+  {q = "Each request resizes an image for 50 ms of CPU. The server has 4 cores and an event loop. What happens at 100 requests a second?", option = [
+    {name = "Fine: event loops are fast", grade = "Weak", text = "The loop can only compute for one request at a time: 1 core × 20 a second. And it blocks everything else while it does."},
+    {name = "Move resizing to a worker pool or a queue of background jobs, sized to the cores", grade = "Strong", text = "4 cores ÷ 50 ms = 80 a second at most, so you also need more machines or less work per image (resize once, cache the result)."},
+    {name = "Add more threads to the loop", grade = "Weak", text = "An event loop is one thread by design; more cores are only used by more processes or workers."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Concurrency model", pick = "threads for simple code; event loop or virtual threads for many slow calls", over = "one fixed answer", why = "Threads are easy to reason about but cost memory each. Event loops are cheap per request but must never block."},
+  {choice = "Sizing a thread pool", pick = "rate × time per request, plus headroom", over = "a round number", why = "Little's law gives the number of requests in progress; a pool smaller than that queues, a much larger one wastes memory."},
+]
+related = ["url-shortener", "chat"]
+
+[learn.interview]
+intro = "This comes up when you are asked why a server is slow, how many requests one machine can handle, or why Node.js or Go handles many connections well."
+when = [
+  "When estimating capacity: CPU time per request gives cores; waiting time gives concurrency.",
+  "When a design holds many long connections (WebSockets, long polling): explain why an event loop or lightweight threads suit it.",
+  "When a request does heavy computing: move it off the request path or to dedicated workers.",
+]
+say = [
+  {weak = "Node.js is faster than Java.", strong = "For I/O-bound requests an event loop keeps thousands of requests in flight on one thread, so it uses little memory per connection; Java with virtual threads gets the same economy. For CPU-bound work both are limited by cores."},
+  {weak = "We'll add threads if it's slow.", strong = "At 500 requests a second and 200 ms each, about 100 are in progress, so a pool of 100 is the floor; I'd size for peak with headroom, and check memory per thread."},
+]
+traps = [
+  "Assuming CPU is always the limit when requests mostly wait.",
+  "Blocking an event loop with heavy computing or a synchronous call.",
+  "Creating a thread per request with no limit, until memory runs out.",
+]
+
+[[learn.check]]
+q = "A request does 2 ms of CPU work and waits 98 ms for a database. What usually limits a thread-pool server?"
+options = ["The CPU", "The number of threads (and their memory)", "The disk"]
+answer = 1
+why = "Each request holds a thread for 100 ms but uses a core for only 2 ms."
+
+[[learn.check]]
+q = "Why must you never run a long computation on an event loop?"
+options = ["It uses too much memory", "Every other request on that loop stops until it finishes", "It corrupts the database"]
+answer = 1
+why = "The loop is one thread; while it computes, it cannot handle any other event."
+
+[[learn.check]]
+q = "How many threads can truly run at the same instant on a 4-core machine?"
+options = ["4", "As many as you create", "1"]
+answer = 0
+why = "One per core. The rest are waiting or queued to run."
+
+[[learn.check]]
+q = "Which is fastest to read?"
+options = ["SSD", "RAM", "Another server in the same data centre"]
+answer = 1
+why = "About 100 ns for memory, about 100 µs for an SSD, about 500 µs for a network round trip."
