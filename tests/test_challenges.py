@@ -12,13 +12,13 @@ ROOT = Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "content" / "design" / "challenges"
 FILES = sorted(FOLDER.glob("*.toml"))
 KINDS = {"client", "dns", "cdn", "lb", "gateway", "web", "app", "worker", "cache", "sql", "nosql", "blob",
-         "queue", "kafka", "firewall", "ratelimit", "monitor"}
-SCENS = {"normal", "peak", "spike", "cold", "appfail", "dbfail", "zone", "backlog", "slowdep", "viral"}
+         "queue", "kafka", "firewall", "ratelimit", "monitor", "search", "ws", "stream", "ext", "auth"}
+SCENS = {"normal", "peak", "spike", "cold", "appfail", "dbfail", "zone", "backlog", "slowdep", "viral", "authfail"}
 METRICS = {"avail", "p95", "p99", "err", "cost", "depth_max", "drain_s", "writes_stored", "writes_queued",
-           "reads_cached", "guarded", "telemetry"}
+           "reads_cached", "guarded", "telemetry", "stream_lag"}
 LEVELS = {"easy", "medium", "hard"}
 # wires a design may not contain; the same rules as bdCanLink in src/js/24a-build-edit.js
-NEVER_SEND = {"sql", "nosql", "blob", "monitor"}
+NEVER_SEND = {"sql", "nosql", "blob", "monitor", "search", "ext"}
 
 
 def lesson_ids():
@@ -42,14 +42,22 @@ def check_design(d, where):
         assert kind[a] not in NEVER_SEND, f"{where}: {kind[a]} cannot send requests ({a}>{b})"
         assert kind[b] != "client", f"{where}: nothing sends to Users ({a}>{b})"
         if kind[a] in ("queue", "kafka"):
-            assert kind[b] in ("worker", "app", "web"), f"{where}: a queue only feeds compute ({a}>{b})"
+            assert kind[b] in ("worker", "app", "web", "stream", "monitor"), f"{where}: a queue only feeds compute ({a}>{b})"
         if kind[a] == "cache":
-            assert kind[b] in ("sql", "nosql", "blob", "monitor"), f"{where}: a cache only falls through to storage ({a}>{b})"
+            assert kind[b] in ("sql", "nosql", "blob", "search", "monitor"), f"{where}: a cache only falls through to storage ({a}>{b})"
+        if kind[a] == "stream":
+            assert kind[b] in ("sql", "nosql", "blob", "search", "cache", "queue", "kafka", "monitor"), f"{where}: a stream processor only writes results ({a}>{b})"
+        if kind[b] == "stream":
+            assert kind[a] in ("queue", "kafka"), f"{where}: a stream processor reads a log or queue ({a}>{b})"
+        if kind[b] == "ext":
+            assert kind[a] in ("web", "app", "worker"), f"{where}: only servers and workers call an outside API ({a}>{b})"
     # every design must be buildable with the editor's controls (src/js/24-build.js: BD_MAX_N and the sliders)
     for n in d["nodes"]:
         assert 1 <= n.get("n", 1) <= 250, f"{where}: {n['id']} has more instances than the editor allows"
         assert 0 <= n.get("hit", 0) <= 0.99, f"{where}: {n['id']} hit rate is above the editor's 99%"
         assert 0 <= n.get("replicas", 0) <= 6 and 1 <= n.get("shards", 1) <= 16, f"{where}: {n['id']} replicas or shards out of the editor's range"
+        assert 1 <= n.get("poll", 5) <= 60 and 1 <= n.get("win", 10) <= 60, f"{where}: {n['id']} poll or window out of the editor's range"
+        assert n.get("mode", "session") in ("session", "token"), f"{where}: {n['id']} unknown auth mode"
     users = next(i for i, k in kind.items() if k == "client")
     assert any(a == users for a, _ in d["edges"]), f"{where}: Users are not connected"
 
@@ -102,6 +110,8 @@ def test_challenge(path):
     # traffic shape (hard challenges): see RigModel.solve in src/js/17-rig.js
     assert 0 <= T.get("hot", 0) < 1 and 0 <= T.get("viral", 0) < 1
     assert T.get("fanout", 1) >= 1 and isinstance(T.get("scatter", False), bool)
+    # facts a challenge fixes for the newer parts (RigModel spec.poll, spec.keys, spec.quota)
+    assert all(T.get(k, 1) > 0 for k in ("poll", "keys", "quota")) and T.get("poll", 1) <= 60
     if any(c["scen"] == "viral" for c in d["check"]):
         assert T.get("viral", 0) > T.get("hot", 0), "a viral test needs a viral share above the normal hot share"
     if T.get("hot") or T.get("fanout", 1) > 1 or T.get("scatter"):

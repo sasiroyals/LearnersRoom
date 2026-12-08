@@ -37,7 +37,7 @@ const path = require('path');
     const srch = (n, shards, rps, reads) => S([u, { id: 'a', kind: 'app', n: 40 }, { id: 's', kind: 'search', n, shards }, { id: 'd', kind: 'sql', replicas: 2 }], [['u', 'a'], ['a', 's'], ['a', 'd']], rps, reads);
     out.s24 = srch(2, 4, 5000, .9); out.s44 = srch(4, 4, 5000, .9); out.s28 = srch(2, 8, 5000, .9);
     out.t2 = srch(4, 2, 1500, .99); out.t16 = srch(4, 16, 1500, .99);
-    out.w1 = srch(4, 2, 6000, .1); out.w4 = srch(4, 8, 6000, .1);
+    out.w1 = srch(4, 2, 30000, .02); out.w4 = srch(4, 8, 30000, .02);
     const ws = (n, poll, viaWs) => S(viaWs ? [u, { id: 'g', kind: 'ws', n, poll }, { id: 'a', kind: 'app', n: 50 }, { id: 'd', kind: 'nosql', n: 6 }] : [u, { id: 'a', kind: 'app', n: 50 }, { id: 'd', kind: 'nosql', n: 6 }],
       viaWs ? [['u', 'g'], ['g', 'a'], ['a', 'd']] : [['u', 'a'], ['a', 'd']], 50000, .95);
     out.ws2 = ws(2, 5, true); out.ws3 = ws(3, 5, true); out.ws3p10 = ws(3, 10, true); out.noWs = ws(0, 5, false);

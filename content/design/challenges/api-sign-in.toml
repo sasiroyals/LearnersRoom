@@ -1,0 +1,158 @@
+id = "api-sign-in"
+title = "Design sign-in checks for a busy API"
+level = "medium"
+order = 49
+minutes = 35
+experience = ["mid", "senior"]
+topics = ["Authentication", "Sessions vs tokens", "Dependency failure"]
+concepts = ["authentication and sessions", "microservices", "fault tolerance"]
+lessons = ["concept:auth-sessions", "concept:authorization", "concept:microservices", "concept:fault-tolerance"]
+brief = """A mobile banking API answers 40,000 requests a second, 60,000 at the morning peak. Every request must come from a signed-in user. Today the API gateway asks a central auth service to look up the session of every single request, so the auth service carries the whole API's traffic, and last month a 20 second auth outage took down everything, including requests from people who were already signed in. Sign-ins and token refreshes are about 1 request in 100. Redesign the checks so the auth service stops being the bottleneck and the single point of failure."""
+functional = [
+  "Every request is checked as coming from a signed-in user before it reaches a service.",
+  "Users sign in and refresh their credentials through the auth service.",
+]
+nonfunctional = [
+  "A 20 second auth service outage costs no more than 1% of requests.",
+  "The auth service stays under 70% busy at the peak.",
+  "Requests answer in 150 ms or less at p95.",
+  "Losing an availability zone costs no more than 1% of requests.",
+]
+limits = "With session lookups the simulator sends every request through the auth service; with signed tokens only sign-ins and refreshes (assumed 1 request in 100) reach it, and everything else passes with the signature checked by the caller. It does not model token expiry, revocation lists or key rotation; the reference explains short-lived access tokens and how a revoked session is cut off within minutes."
+hints = [
+  "Which requests really need the auth service, and which only need proof that the auth service once said yes?",
+  "A signed token carries the user's id and an expiry, signed by the auth service. Who can check the signature without calling anyone?",
+  "With tokens, what share of traffic still reaches the auth service? How many instances does that need?",
+  "If the auth service is down for 20 seconds, which requests fail with each design?",
+]
+
+[traffic]
+rps = 40000
+peak = 60000
+spike = 72000
+reads = 0.8
+storage = "Sessions and refresh tokens for about 30 million users: a few GB. Accounts and transactions live in the services' own databases."
+p95 = 150
+p99 = 400
+availability = "99.95%"
+budget = 9000
+
+[[check]]
+id = "outage"
+label = "99% of requests succeed through a 20 second auth outage"
+scen = "authfail"
+metric = "avail"
+op = ">="
+value = 99
+fix = "With session lookups every request needs the auth service, so its outage is everyone's outage. Use signed tokens that the gateway checks itself."
+
+[[check]]
+id = "auth-load"
+label = "The auth service stays under 70% busy at the peak"
+scen = "peak"
+metric = "util:auth"
+op = "<="
+value = 0.7
+fix = "Session lookups put the whole API's traffic on the auth service. Signed tokens leave it only sign-ins and refreshes."
+
+[[check]]
+id = "peak"
+label = "99.9% of requests succeed at the 60,000 a second peak"
+scen = "peak"
+metric = "avail"
+op = ">="
+value = 99.9
+fix = "Size the gateway, the auth check and the services for the peak."
+
+[[check]]
+id = "fast"
+label = "Requests answer in 150 ms or less at p95"
+scen = "normal"
+metric = "p95"
+op = "<="
+value = 150
+fix = "An extra network hop to the auth service on every request adds up; a busy one adds more."
+
+[[check]]
+id = "zone"
+label = "99% of requests succeed when an availability zone is lost"
+scen = "zone"
+metric = "avail"
+op = ">="
+value = 99
+fix = "A third of every group goes with the zone. Run the auth service on at least three instances and size the rest for two thirds."
+
+[[check]]
+id = "budget"
+label = "Costs no more than $9,000 a month"
+scen = "normal"
+metric = "cost"
+op = "<="
+value = 9000
+fix = "An auth service big enough to look up 60,000 sessions a second costs money every hour; checking a signature costs almost nothing."
+
+[reference]
+summary = "The auth service issues short-lived signed tokens at sign-in. The gateway checks each token's signature itself, so only sign-ins and refreshes, about 1% of traffic, reach the auth service. When it is down, signed-in users carry on."
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280, label = "Banking app"},
+  {id = "gw", kind = "gateway", x = 230, y = 280, n = 4},
+  {id = "auth", kind = "auth", x = 390, y = 280, n = 3, mode = "token", label = "Auth service"},
+  {id = "app", kind = "app", x = 560, y = 280, n = 60, label = "Services"},
+  {id = "cache", kind = "cache", x = 740, y = 160, n = 2, hit = 0.8},
+  {id = "db", kind = "nosql", x = 880, y = 300, n = 6, label = "Accounts"},
+]
+edges = [["users", "gw"], ["gw", "auth"], ["auth", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+decisions = [
+  "Signed tokens: the gateway verifies the signature with the auth service's public key, with no call per request.",
+  "Only sign-ins and refreshes reach the auth service: about 600 a second at the peak, so three instances run nearly idle and survive a zone loss.",
+  "An auth outage now blocks only new sign-ins and refreshes, about 1% of requests, for its 20 seconds.",
+  "Access tokens live 15 minutes; a refresh token, checked by the auth service, renews them.",
+]
+tradeoffs = [
+  "A token cannot be taken back before it expires. Short lifetimes (minutes) plus a small revocation list at the gateway limit the damage of a stolen token.",
+  "Session lookups make sign-out instant and every check current, at the cost of a hop, a big auth service and a shared failure.",
+  "Tokens carry claims (user id, roles); keep them small, since every request carries the token.",
+]
+flow = [
+  {node = "users", say = "The app sends GET /accounts with its access token."},
+  {node = "gw", say = "The gateway checks the token's signature and expiry itself."},
+  {node = "auth", say = "Only sign-ins and refreshes are handled here; this request passes straight through."},
+  {node = "app", say = "The accounts service trusts the user id the gateway checked."},
+  {node = "db", say = "Balances are read from the accounts store, through the cache."},
+]
+
+[[alt]]
+name = "Tokens with a bigger auth tier"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "gw", kind = "gateway", x = 230, y = 280, n = 4},
+  {id = "auth", kind = "auth", x = 390, y = 280, n = 6, mode = "token"},
+  {id = "app", kind = "app", x = 560, y = 280, n = 64},
+  {id = "cache", kind = "cache", x = 740, y = 160, n = 2, hit = 0.8},
+  {id = "db", kind = "nosql", x = 880, y = 300, n = 6},
+]
+edges = [["users", "gw"], ["gw", "auth"], ["auth", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+
+[[bad]]
+name = "Session lookup on every request"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "gw", kind = "gateway", x = 230, y = 280, n = 4},
+  {id = "auth", kind = "auth", x = 390, y = 280, n = 24},
+  {id = "app", kind = "app", x = 560, y = 280, n = 60},
+  {id = "cache", kind = "cache", x = 740, y = 160, n = 2, hit = 0.8},
+  {id = "db", kind = "nosql", x = 880, y = 300, n = 6},
+]
+edges = [["users", "gw"], ["gw", "auth"], ["auth", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
+
+[[bad]]
+name = "Session lookup, sized for today"
+nodes = [
+  {id = "users", kind = "client", x = 80, y = 280},
+  {id = "gw", kind = "gateway", x = 230, y = 280, n = 4},
+  {id = "auth", kind = "auth", x = 390, y = 280, n = 10},
+  {id = "app", kind = "app", x = 560, y = 280, n = 60},
+  {id = "cache", kind = "cache", x = 740, y = 160, n = 2, hit = 0.8},
+  {id = "db", kind = "nosql", x = 880, y = 300, n = 6},
+]
+edges = [["users", "gw"], ["gw", "auth"], ["auth", "app"], ["app", "cache"], ["cache", "db"], ["app", "db"]]
