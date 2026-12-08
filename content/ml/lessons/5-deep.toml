@@ -1,0 +1,1021 @@
+# Track 5: deep learning. Every network here is really trained in the browser (52-ml-0d-deep.js), its gradients are
+# checked against finite differences, and every "see" line was read off the simulation's real output. Every code
+# sample's `out` is what it really prints (tests/ml/check_ml.py runs them). There is no PyTorch in the checks, so the
+# samples use NumPy, SciPy and scikit-learn.
+
+[[lesson]]
+id = "perceptron"
+title = "The perceptron: one neuron"
+level = "Beginner"
+sim = "perceptron"
+tags = ["perceptron", "neuron", "weights", "bias", "linear boundary", "XOR"]
+what = "A neuron multiplies each input by a weight, adds a bias, and squashes the total into a yes-or-no score. One neuron can only split the plane with one straight line."
+analogy = "A judge with a scorecard: points for each criterion, a pass mark, and a single verdict."
+problem = "Can one neuron learn the logic gates AND, OR and XOR from examples?"
+why = """Every neural network, however large, is built from this one unit. Knowing what one neuron can and cannot do explains why networks need layers.
+
+XOR, the case one neuron cannot learn, stalled neural network research for years."""
+idea = """Output = sigmoid(w₁·x₁ + w₂·x₂ + b). Where the weighted sum is zero, the output is 50%: that is a straight line in the plane.
+
+Training nudges the weights to lower the log loss, exactly like logistic regression. If the two groups cannot be split by one line, no amount of training helps."""
+watch = [
+  "The line where the neuron says 50%, swinging into place as it trains.",
+  "The background colour: the neuron's confidence everywhere in the plane.",
+  "XOR: the line wanders and the accuracy stays near a coin flip.",
+]
+explore = "Switch from AND to XOR. Why does the loss stop at about 0.693, the loss of always saying 50%?"
+uses = [
+  "Logistic regression, the classic linear classifier, is exactly one sigmoid neuron.",
+  "The last layer of most classifiers is a row of such neurons.",
+]
+mistakes = [
+  "Thinking more training will fix XOR for a single neuron: the limit is the straight line, not the effort.",
+  "Forgetting the bias: without it the line must pass through the origin.",
+]
+
+[[lesson.tries]]
+say = "AND: yes only when both inputs are 1."
+set = { gate = "and" }
+see = "After 300 training steps the accuracy is 100%: one line separates the groups."
+
+[[lesson.tries]]
+say = "OR: yes when either input is 1."
+set = { gate = "or" }
+see = "83% after 40 steps, 100% after 300."
+
+[[lesson.tries]]
+say = "XOR: yes when exactly one input is 1."
+set = { gate = "xor" }
+see = "Stuck at 52% with loss 0.693: no straight line can do it."
+
+[[lesson.real]]
+title = "A perceptron in NumPy"
+lang = "Python"
+code = '''import numpy as np
+
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+y = np.array([0, 0, 0, 1])  # AND
+w, b = np.zeros(2), 0.0
+for _ in range(10):
+    for xi, yi in zip(X, y):
+        pred = int(xi @ w + b > 0)
+        w += (yi - pred) * xi
+        b += yi - pred
+print("weights", w, "bias", b)
+print("predictions", (X @ w + b > 0).astype(int))'''
+out = """weights [2. 1.] bias -2.0
+predictions [0 0 0 1]"""
+
+[[lesson.quiz]]
+q = "What shape is the boundary of a single neuron with two inputs?"
+opts = ["A straight line", "A circle", "Any curve"]
+a = 0
+why = "Its output is 50% where w₁x₁ + w₂x₂ + b = 0, and that is the equation of a line."
+
+[[lesson.quiz]]
+q = "Why can one neuron not learn XOR?"
+opts = ["No single line separates its yes and no cases", "It needs a higher learning rate", "XOR has too few examples"]
+a = 0
+why = "(0,1) and (1,0) sit on opposite corners from (0,0) and (1,1); any line leaves a mix on one side."
+
+[[lesson]]
+id = "activation-functions"
+title = "Activation functions"
+level = "Beginner"
+sim = "activation-functions"
+tags = ["activation", "ReLU", "sigmoid", "tanh", "non-linearity"]
+what = "An activation function bends each neuron's weighted sum before passing it on. Without it, a stack of layers collapses into one straight-line model."
+analogy = "Straight sticks can only make straight lines, however many you join end to end; hinges let them make any shape."
+problem = "Fit a wavy curve with 12 neurons. Does the choice of activation matter?"
+why = """The activation is what gives a network its power. A linear function of a linear function is still linear, so depth without activations is wasted.
+
+ReLU, max(0, z), is the default in modern networks because it is cheap and its slope does not shrink for large inputs."""
+idea = """Each hidden neuron computes f(w·x + b). With ReLU each neuron is a hinge at a different place; the output layer adds the hinges up into a bendy line.
+
+Sigmoid and tanh give smooth S-shaped bends instead. With no activation, the sum of 12 straight lines is just another straight line."""
+watch = [
+  "The activation's shape drawn on the left.",
+  "The network's curve bending towards the data as it trains.",
+  "With no activation, the curve stays a straight line forever.",
+]
+explore = "Compare ReLU and tanh after 600 steps. Both fit; which one bends in sharp corners?"
+uses = [
+  "ReLU (and variants like GELU) in almost every hidden layer today.",
+  "Sigmoid at the output for yes/no probabilities; softmax for several classes.",
+]
+mistakes = [
+  "Leaving out the activation in hidden layers, which silently turns the network into a linear model.",
+  "Using sigmoid in every hidden layer of a deep network, where its flat ends make gradients vanish.",
+]
+
+[[lesson.tries]]
+say = "No activation at all."
+set = { act = "linear" }
+see = "Error stays at 0.422: 12 neurons are no better than one straight line."
+
+[[lesson.tries]]
+say = "ReLU."
+set = { act = "relu" }
+see = "The hinges add up into the wave: error 0.013 after 600 steps."
+
+[[lesson.tries]]
+say = "Tanh."
+set = { act = "tanh" }
+see = "Smooth bends: error 0.134 after 50 steps and 0.011 after 600."
+
+[[lesson.real]]
+title = "Two linear layers are one linear layer"
+lang = "Python"
+code = '''import numpy as np
+
+rng = np.random.default_rng(0)
+W1, W2 = rng.normal(size=(4, 1)), rng.normal(size=(1, 4))
+x = np.array([[2.0]])
+two_layers = W2 @ (W1 @ x)
+one_layer = (W2 @ W1) @ x
+print(np.allclose(two_layers, one_layer))
+relu = lambda z: np.maximum(0, z)
+print(np.allclose(W2 @ relu(W1 @ x), one_layer))'''
+out = """True
+False"""
+
+[[lesson.quiz]]
+q = "What does ReLU output for an input of −3?"
+opts = ["0", "−3", "3"]
+a = 0
+why = "ReLU is max(0, z): negative inputs become 0."
+
+[[lesson.quiz]]
+q = "A 10-layer network has no activation functions. What can it represent?"
+opts = ["Only a linear function", "Any function", "Only step functions"]
+a = 0
+why = "Each layer is linear, and a chain of linear maps is linear."
+
+[[lesson]]
+id = "neural-networks"
+title = "Layers of neurons"
+level = "Beginner"
+sim = "neural-networks"
+tags = ["hidden layer", "multilayer perceptron", "XOR", "forward pass"]
+what = "A neural network stacks neurons in layers. Each hidden neuron draws its own line; the next layer combines those lines into shapes one neuron could never draw."
+analogy = "One fence cannot pen sheep in a corner of a field, but two fences together can."
+problem = "One neuron failed on XOR. Does adding a hidden layer fix it?"
+why = """Hidden layers are what make networks universal: with enough hidden neurons, a network can approximate any reasonable function.
+
+Seeing the hidden neurons' lines makes the idea concrete instead of magical."""
+idea = """The inputs go to every hidden neuron; each computes its own weighted sum and activation. The output neuron then takes a weighted sum of the hidden values.
+
+For XOR, two hidden lines are enough: one catches (0,1), the other (1,0), and the output says yes when exactly one fires."""
+watch = [
+  "The network diagram: wire thickness is weight size, colour is sign.",
+  "Each hidden neuron's own line on the plane.",
+  "The values flowing through the network for one input.",
+]
+explore = "Try 1 hidden neuron. Why can it still only draw one line's worth of boundary?"
+uses = [
+  "Multilayer perceptrons for tabular data.",
+  "The fully connected layers at the end of image and language models.",
+]
+mistakes = [
+  "Assuming more layers always help: too many parameters for the data leads to overfitting.",
+  "Forgetting that the hidden layer needs an activation, or the lines just add up to one line.",
+]
+
+[[lesson.tries]]
+say = "One hidden neuron."
+set = { h = "1" }
+see = "Accuracy 75%: one line can only get three of the four corners right."
+
+[[lesson.tries]]
+say = "Two hidden neurons."
+set = { h = "2" }
+see = "Accuracy 100%. For (0, 1) the hidden values are 1 and −0.96, and the output is 0.998."
+
+[[lesson.tries]]
+say = "Four hidden neurons."
+set = { h = "4" }
+see = "Also 100%: the extra neurons add lines the task does not need."
+
+[[lesson.real]]
+title = "A hidden layer solves XOR (scikit-learn)"
+lang = "Python"
+code = '''from sklearn.neural_network import MLPClassifier
+
+X = [[0, 0], [0, 1], [1, 0], [1, 1]]
+y = [0, 1, 1, 0]
+net = MLPClassifier(hidden_layer_sizes=(4,), activation="tanh", solver="lbfgs", random_state=1).fit(X, y)
+print(net.predict(X))
+print("weights in layer 1:", net.coefs_[0].shape)'''
+out = """[0 1 1 0]
+weights in layer 1: (2, 4)"""
+
+[[lesson.quiz]]
+q = "What does each hidden neuron with two inputs contribute to the picture?"
+opts = ["One line of its own", "One point", "A circle"]
+a = 0
+why = "Each hidden neuron is a little linear classifier; the output layer combines their lines."
+
+[[lesson.quiz]]
+q = "How many hidden neurons does XOR need at least?"
+opts = ["2", "1", "8"]
+a = 0
+why = "Two lines are enough to cut off the two 'yes' corners; one line is not."
+
+[[lesson]]
+id = "backpropagation"
+title = "Backpropagation"
+level = "Intermediate"
+sim = "backpropagation"
+tags = ["backpropagation", "chain rule", "gradient", "weight update"]
+what = "Backpropagation works out how much each weight is to blame for the error, starting at the output and passing blame backwards layer by layer using the chain rule."
+analogy = "A missed delivery is traced back: the driver blames the late van, the van blames the late loading, each passing on their share."
+problem = "A small network gets one example wrong. Exactly how should each of its weights change?"
+why = """Every neural network is trained with backpropagation. It computes all the gradients in one backward pass, about as cheap as the forward pass.
+
+Without it, training networks with millions of weights would be impossible."""
+idea = """Forward: compute every neuron's value and the loss. Backward: the output's blame is (output − answer). A weight's gradient is the blame at its end times the value at its start.
+
+Blame passes back through each weight and is multiplied by the neuron's slope. Finally every weight moves a small step against its gradient: w ← w − lr × gradient."""
+watch = [
+  "The forward pass lighting up each neuron with its value.",
+  "Blame flowing back along the wires, output first.",
+  "The output moving towards the answer after one update.",
+]
+explore = "Change the learning rate from 0.5 to 2. The loss drops faster on this example; what could go wrong on others?"
+uses = [
+  "Training every deep learning model; frameworks like PyTorch do it automatically (autograd).",
+  "Checking hand-written gradients with finite differences, as Learners Room does for its engine.",
+]
+mistakes = [
+  "Updating weights during the backward pass, before every gradient is computed.",
+  "Forgetting the activation's slope when passing blame back through a neuron.",
+]
+
+[[lesson.tries]]
+say = "The answer is 1."
+set = { y = "1", lr = "0.5" }
+see = "Output blame −0.514. After one update the output goes 0.486 → 0.561 and the loss 0.721 → 0.578."
+
+[[lesson.tries]]
+say = "The answer is 0."
+set = { y = "0", lr = "0.5" }
+see = "Blame +0.486, so the output is pushed down: 0.486 → 0.416."
+
+[[lesson.tries]]
+say = "A bigger step."
+set = { y = "1", lr = "2" }
+see = "Learning rate 2 moves the output to 0.758 and the loss to 0.277 in one step."
+
+[[lesson.real]]
+title = "Backpropagation by hand, checked numerically"
+lang = "Python"
+code = '''import numpy as np
+
+sig = lambda z: 1 / (1 + np.exp(-z))
+x, y = np.array([1.0, 0.5]), 1.0
+W1, w2 = np.array([[0.4, -0.6], [0.3, 0.8]]), np.array([0.7, -0.2])
+
+def loss(W1):
+    p = sig(w2 @ sig(W1 @ x))
+    return -(y * np.log(p) + (1 - y) * np.log(1 - p))
+
+h = sig(W1 @ x)
+p = sig(w2 @ h)
+blame_h = (p - y) * w2 * h * (1 - h)
+grad = np.outer(blame_h, x)
+eps = 1e-6
+E = np.zeros_like(W1); E[0, 1] = eps
+numeric = (loss(W1 + E) - loss(W1 - E)) / (2 * eps)
+print(round(grad[0, 1], 6), round(numeric, 6))'''
+out = """-0.038561 -0.038561"""
+
+[[lesson.quiz]]
+q = "In which direction does backpropagation pass the blame?"
+opts = ["From the output back towards the inputs", "From the inputs to the output", "Randomly"]
+a = 0
+why = "The loss is at the output, and the chain rule is applied from there backwards."
+
+[[lesson.quiz]]
+q = "A weight connects a neuron with value 0 to the next layer. What is its gradient?"
+opts = ["0", "The same as the blame", "1"]
+a = 0
+why = "Gradient = blame at the end × value at the start, and the start is 0."
+
+[[lesson]]
+id = "training-a-network"
+title = "Training a network"
+level = "Intermediate"
+sim = "training-a-network"
+tags = ["training loop", "epoch", "mini-batch", "decision boundary", "capacity"]
+what = "Training repeats forward pass, backpropagation and update over the data many times (epochs), usually on small batches, until the loss stops falling."
+analogy = "A potter shaping clay on a wheel: many small touches, each pass a little closer to the shape."
+problem = "Teach a network to separate two interleaved moons, or a ring around a blob, and check it on new points."
+why = """This is the loop behind every trained model. Watching the boundary bend shows what 'learning' means for a network.
+
+The size of the network decides which shapes it can draw at all."""
+idea = """Shuffle the data, cut it into batches, and for each batch compute the gradient and update the weights. One pass over the data is an epoch.
+
+Too few hidden neurons and the boundary cannot bend enough; enough of them and it wraps around the data. Always judge on points the network never trained on."""
+watch = [
+  "The boundary bending into shape epoch by epoch.",
+  "The loss curve falling, fast at first and then slowly.",
+  "The test points (hollow) and the score on them.",
+]
+explore = "On rings, compare 2 hidden neurons with 8. Why does 2 struggle to draw a closed loop?"
+uses = [
+  "Any supervised deep learning task: the same loop scales to millions of examples.",
+  "Monitoring training with loss curves to decide when to stop.",
+]
+mistakes = [
+  "Judging the network by its training accuracy only.",
+  "Not shuffling the data, so every batch looks the same.",
+]
+
+[[lesson.tries]]
+say = "Two hidden neurons on the moons."
+set = { h = "2", data = "moons" }
+see = "Only 83% on new points after 400 epochs: two lines cannot follow the curves."
+
+[[lesson.tries]]
+say = "Eight hidden neurons."
+set = { h = "8", data = "moons" }
+see = "Loss 0.058 and 94% on 200 new points."
+
+[[lesson.tries]]
+say = "Rings, with 8 hidden neurons."
+set = { h = "8", data = "rings" }
+see = "99% on new points: the boundary closes into a loop."
+
+[[lesson.real]]
+title = "Training on the moons with scikit-learn"
+lang = "Python"
+code = '''from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.neural_network import MLPClassifier
+
+X, y = make_moons(400, noise=0.2, random_state=0)
+Xtr, Xte, ytr, yte = train_test_split(X, y, random_state=0)
+for h in (2, 8, 32):
+    net = MLPClassifier(hidden_layer_sizes=(h,), solver="lbfgs", max_iter=5000, random_state=0).fit(Xtr, ytr)
+    print(h, "hidden:", round(net.score(Xte, yte), 2))'''
+out = """2 hidden: 0.9
+8 hidden: 0.92
+32 hidden: 0.94"""
+
+[[lesson.quiz]]
+q = "What is one epoch?"
+opts = ["One pass over the whole training set", "One weight update", "One hidden layer"]
+a = 0
+why = "With batches of 30 and 300 examples, one epoch is 10 updates."
+
+[[lesson.quiz]]
+q = "Where should you measure how good the trained network is?"
+opts = ["On data it did not train on", "On the training data", "On the loss curve only"]
+a = 0
+why = "Training accuracy rewards memorising; new data shows real performance."
+
+[[lesson]]
+id = "optimizers"
+title = "Optimisers: SGD, momentum and Adam"
+level = "Intermediate"
+sim = "optimizers"
+tags = ["SGD", "momentum", "Adam", "learning rate", "optimisation"]
+what = "An optimiser decides how to turn gradients into weight updates. Plain gradient descent takes a step down the slope; momentum keeps a running velocity; Adam also scales each weight's step by its recent gradient size."
+analogy = "Walking down a narrow valley: plain steps zig-zag across it, a rolling ball builds speed along it, and a careful hiker adjusts stride for each direction."
+problem = "In a long, narrow valley, which optimiser reaches the bottom fastest?"
+why = """Real loss surfaces are full of narrow valleys, where plain gradient descent wastes steps bouncing between the walls.
+
+The optimiser and its learning rate are the first settings to tune when training stalls."""
+idea = """SGD: w ← w − lr·g. Momentum: v ← 0.9·v + g, w ← w − lr·v, so consistent directions add up and zig-zags cancel.
+
+Adam keeps running averages of g and g² and divides by the square root of the second, so steep and flat directions take similar-sized steps."""
+watch = [
+  "Three paths racing down the same valley from the same start.",
+  "SGD zig-zagging across the narrow direction.",
+  "The loss of each optimiser after 20 and 60 steps.",
+]
+explore = "Raise the learning rate to 0.45. Which optimiser now wins, and why does momentum overshoot?"
+uses = [
+  "Adam (or AdamW) is the usual default for deep networks and transformers.",
+  "SGD with momentum is still common for image models, often with a schedule.",
+]
+mistakes = [
+  "Comparing optimisers at one learning rate: each has its own best rate.",
+  "Assuming Adam always wins; on this valley momentum is ahead at the default setting.",
+]
+
+[[lesson.tries]]
+say = "A small learning rate."
+set = { lr = "0.05" }
+see = "After 60 steps: SGD 2.219, Momentum 0.01, Adam 0.681. Momentum wins."
+
+[[lesson.tries]]
+say = "The middle setting."
+set = { lr = "0.2" }
+see = "After 60 steps Momentum 0.002 and Adam 0.003 are both near the bottom; SGD is still at 0.359."
+
+[[lesson.tries]]
+say = "A large learning rate."
+set = { lr = "0.45" }
+see = "Now Adam has the lowest loss, 0.005; momentum is at 0.94 after 20 steps because it overshoots."
+
+[[lesson.real]]
+title = "Momentum versus plain gradient descent in NumPy"
+lang = "Python"
+code = '''import numpy as np
+
+grad = lambda w: np.array([0.2 * w[0], 4.0 * w[1]])  # a narrow valley
+for name, mu in (("SGD", 0.0), ("momentum", 0.9)):
+    w, v = np.array([-4.0, 1.0]), np.zeros(2)
+    for _ in range(60):
+        v = mu * v + grad(w)
+        w = w - 0.1 * v
+    print(name, np.round(w, 4))'''
+out = """SGD [-1.1902  0.    ]
+momentum [-0.0058 -0.022 ]"""
+
+[[lesson.quiz]]
+q = "What does momentum add to gradient descent?"
+opts = ["A running velocity, so steps build up in consistent directions", "A random jitter", "A second network"]
+a = 0
+why = "v ← μ·v + g makes repeated directions add up and alternating ones cancel."
+
+[[lesson.quiz]]
+q = "What does Adam divide each step by?"
+opts = ["The square root of a running average of squared gradients", "The number of epochs", "The loss"]
+a = 0
+why = "This gives every weight a step size suited to how steep its direction has been."
+
+[[lesson]]
+id = "weight-initialisation"
+title = "Weight initialisation"
+level = "Intermediate"
+sim = "weight-initialisation"
+tags = ["initialisation", "Xavier", "He", "vanishing gradient", "exploding gradient"]
+what = "Before training, the weights are set to random numbers. Their size decides whether signals survive the trip through many layers or shrink to nothing or blow up."
+analogy = "A whispered message passed down a long line: too quiet and it fades out; too loud and it becomes a shout of noise."
+problem = "Send data through 8 layers. How big should the starting weights be?"
+why = """A badly initialised deep network can fail to train at all, however good the optimiser.
+
+Xavier and He initialisation are why deep networks train out of the box today."""
+idea = """Each layer multiplies the signal's spread by roughly (weight size × √inputs). Make that factor about 1 and the spread survives.
+
+Xavier: weights with variance 1/fan-in (tanh, sigmoid). He: variance 2/fan-in (ReLU). Too small and values and gradients vanish; too large and tanh saturates and gradients explode."""
+watch = [
+  "The spread of values layer by layer, as bars.",
+  "The size of the gradient reaching each layer on the way back.",
+  "Small weights: everything collapses to zero within a few layers.",
+]
+explore = "With the large setting the values stay spread out. Why is that still bad? Look at the gradient bars."
+uses = [
+  "Default initialisers in every framework (PyTorch uses Kaiming/He-style for linear layers).",
+  "Debugging a deep network whose loss does not move at all.",
+]
+mistakes = [
+  "Starting all weights at zero: every neuron in a layer then learns the same thing.",
+  "Using Xavier with ReLU in very deep networks, where He is the better match.",
+]
+
+[[lesson.tries]]
+say = "Small weights."
+set = { init = "small" }
+see = "The spread falls 0.046, 0.002, ... down to 3.18e−10 by layer 7, and the gradient at layer 1 is 2.05e−11: it has vanished."
+
+[[lesson.tries]]
+say = "Xavier."
+set = { init = "xavier" }
+see = "The spread shrinks slowly, 0.629 to 0.241, and the gradient is similar at both ends: 0.023 and 0.034."
+
+[[lesson.tries]]
+say = "Large weights."
+set = { init = "large" }
+see = "The gradient explodes: 13.463 at layer 1 against 0.385 at layer 8."
+
+[[lesson.real]]
+title = "Signal spread through 8 tanh layers"
+lang = "Python"
+code = '''import numpy as np
+
+rng = np.random.default_rng(0)
+x = rng.normal(size=(200, 20))
+for name, scale in (("small", 0.01), ("xavier", 1 / np.sqrt(20)), ("large", 1.0)):
+    h = x
+    for _ in range(8):
+        h = np.tanh(h @ (scale * rng.normal(size=(20, 20))))
+    print(name, f"{h.std():.2e}")'''
+out = """small 1.71e-11
+xavier 1.95e-01
+large 8.85e-01"""
+
+[[lesson.quiz]]
+q = "What goes wrong when every weight starts at exactly 0?"
+opts = ["All neurons in a layer stay identical", "Training is faster", "Gradients explode"]
+a = 0
+why = "They get the same gradient, so they never become different from each other."
+
+[[lesson.quiz]]
+q = "Which initialisation is designed for ReLU layers?"
+opts = ["He", "Zeros", "All ones"]
+a = 0
+why = "He uses variance 2/fan-in because ReLU zeroes half its inputs."
+
+[[lesson]]
+id = "dropout"
+title = "Dropout"
+level = "Intermediate"
+sim = "dropout"
+tags = ["dropout", "regularisation", "overfitting", "generalisation"]
+what = "Dropout switches off a random share of neurons at every training step, so the network cannot depend on any single neuron. At test time every neuron is used."
+analogy = "A team that trains with random players missing each day learns not to rely on one star."
+problem = "A big network memorises noisy training points. Does dropout help it on new points?"
+why = """Overfitting is the main risk with big networks and little data. Dropout is one of the simplest and most used defences.
+
+It also shows that noise during training can make a model better."""
+idea = """During training, each hidden neuron is kept with probability 1 − p and the survivors are scaled by 1/(1 − p), so the expected total stays the same.
+
+The network learns many overlapping sub-networks, and the final one behaves like their average: a smoother boundary."""
+watch = [
+  "Neurons blinking off at random during training.",
+  "The boundary with and without dropout.",
+  "Training accuracy falling while new-point accuracy rises.",
+]
+explore = "Compare 0.3 and 0.5. Training accuracy falls further; does the score on new points keep rising?"
+uses = [
+  "Fully connected layers in classifiers and transformers (often p = 0.1).",
+  "Regularising when you cannot get more data.",
+]
+mistakes = [
+  "Leaving dropout on at test time, which makes predictions random.",
+  "Expecting a big gain everywhere: here it adds 2 to 4 points, not a miracle.",
+]
+
+[[lesson.tries]]
+say = "No dropout."
+set = { drop = "0" }
+see = "Training 98% but new points 72%: it memorised the noise."
+
+[[lesson.tries]]
+say = "Drop 30%."
+set = { drop = "0.3" }
+see = "Training falls to 95% and new points rise to 74%."
+
+[[lesson.tries]]
+say = "Drop 50%."
+set = { drop = "0.5" }
+see = "Training 85%, new points 76%."
+
+[[lesson.real]]
+title = "Inverted dropout in NumPy"
+lang = "Python"
+code = '''import numpy as np
+
+rng = np.random.default_rng(0)
+h = np.ones(100_000)
+p = 0.3
+mask = rng.random(h.size) >= p
+dropped = h * mask / (1 - p)
+print("share kept", round(mask.mean(), 3))
+print("mean before", h.mean(), "after", round(dropped.mean(), 3))'''
+out = """share kept 0.701
+mean before 1.0 after 1.001"""
+
+[[lesson.quiz]]
+q = "Why are the surviving neurons scaled by 1/(1 − p) during training?"
+opts = ["So the expected total matches test time, when nothing is dropped", "To make training faster", "To make the loss smaller"]
+a = 0
+why = "Without it, every layer would see bigger inputs at test time than during training."
+
+[[lesson.quiz]]
+q = "Is dropout used when making predictions?"
+opts = ["No, it is turned off", "Yes, always", "Only for the output layer"]
+a = 0
+why = "Prediction uses the whole network so the result is deterministic."
+
+[[lesson]]
+id = "batch-normalisation"
+title = "Batch normalisation"
+level = "Advanced"
+sim = "batch-normalisation"
+tags = ["batch normalisation", "normalisation", "training speed", "deep networks"]
+what = "Batch normalisation re-centres and re-scales each neuron's values over the current batch, then applies a learned scale and shift. It keeps every layer's inputs in a steady range."
+analogy = "Recalibrating a long chain of instruments at every stage so no stage reads off the scale."
+problem = "A deep network of sigmoid layers trains slowly. Does batch norm speed it up, and always?"
+why = """Batch norm made very deep networks practical: they train faster and are less sensitive to the learning rate and initialisation.
+
+But it is not magic, and here you can see a case where it does not help."""
+idea = """For each neuron: subtract the batch mean, divide by the batch spread, then multiply by γ and add β (both learned).
+
+At test time it uses running averages of the mean and spread collected during training. Transformers use a cousin, layer norm, that normalises across neurons instead of across the batch."""
+watch = [
+  "One neuron's values before and after normalising.",
+  "Two loss curves: without and with batch norm.",
+  "The two networks' boundaries.",
+]
+explore = "Switch to learning rate 0.03. Does batch norm still win?"
+uses = [
+  "Convolutional networks for images (ResNet and friends).",
+  "Layer norm in every transformer, for the same reason.",
+]
+mistakes = [
+  "Using tiny batches, where the batch mean and spread are too noisy.",
+  "Forgetting to switch to evaluation mode, so test predictions use batch statistics.",
+]
+
+[[lesson.tries]]
+say = "Learning rate 0.003."
+set = { lr = "0.003" }
+see = "Final loss 0.466 without batch norm and 0.048 with it; training accuracy 77% against 98%."
+
+[[lesson.tries]]
+say = "Learning rate 0.03."
+set = { lr = "0.03" }
+see = "Here batch norm does not help: loss 0.019 without and 0.026 with."
+
+[[lesson.real]]
+title = "Batch norm by hand matches scikit-learn's scaler"
+lang = "Python"
+code = '''import numpy as np
+from sklearn.preprocessing import StandardScaler
+
+rng = np.random.default_rng(0)
+z = rng.normal(5, 3, size=(30, 4))
+bn = (z - z.mean(0)) / np.sqrt(z.var(0) + 1e-5)
+sk = StandardScaler().fit_transform(z)
+print(np.round(bn.mean(0), 6) + 0.0, np.round(bn.std(0), 4))
+print(np.abs(bn - sk).max() < 1e-5)'''
+out = """[0. 0. 0. 0.] [1. 1. 1. 1.]
+True"""
+
+[[lesson.quiz]]
+q = "What does batch norm compute its mean and spread over during training?"
+opts = ["The examples in the current batch", "The whole dataset at once", "The weights"]
+a = 0
+why = "That is where the name comes from; at test time running averages are used instead."
+
+[[lesson.quiz]]
+q = "Why are γ and β learned after normalising?"
+opts = ["So the network can undo the normalisation if that helps", "To add randomness", "To count batches"]
+a = 0
+why = "Forcing mean 0 and spread 1 could limit the layer; γ and β give back that freedom."
+
+[[lesson]]
+id = "convolution"
+title = "Convolution"
+level = "Intermediate"
+sim = "convolution"
+tags = ["convolution", "filter", "kernel", "feature map", "pooling", "images"]
+what = "A convolution slides a small grid of weights, the filter, over a picture. At each position it multiplies and adds, producing a feature map that is bright where the picture looks like the filter."
+analogy = "Running a stencil over a page and marking every spot where the stencil's pattern fits."
+problem = "How can a computer find edges in a picture with just nine numbers?"
+why = """Convolutions are the building block of image models. They reuse the same few weights everywhere, so they need far fewer parameters than a fully connected layer and find a pattern wherever it is.
+
+Edge, blur and sharpen filters in photo apps are exactly this operation."""
+idea = """Place the 3 × 3 filter on a patch, multiply the nine pairs and add: one output pixel. Slide by one pixel and repeat. A 12 × 12 picture gives a 10 × 10 map.
+
+Then ReLU keeps positive responses and max pooling keeps the largest value in each 2 × 2 block, halving the size and making the result robust to small shifts."""
+watch = [
+  "The window sliding across the picture.",
+  "The feature map filling in, cell by cell.",
+  "Pooling shrinking the map to 5 × 5.",
+]
+explore = "Compare the vertical and horizontal edge filters on the same house. Which parts of the house light up for each?"
+uses = [
+  "Every convolutional network for images, video and audio spectrograms.",
+  "Classic image processing: edge detection, blur, sharpen.",
+]
+mistakes = [
+  "Confusing the output size: without padding a 3 × 3 filter shrinks each side by 2.",
+  "Thinking the filter is learned here: in this lesson it is hand-made; a CNN learns it.",
+]
+
+[[lesson.tries]]
+say = "Vertical edges."
+set = { kernel = "vertical" }
+see = "The first patch gives −2. The map runs from −3 to 3, and after pooling the feature shows in 15 of 25 blocks."
+
+[[lesson.tries]]
+say = "Horizontal edges."
+set = { kernel = "horizontal" }
+see = "Values again from −3 to 3; the feature shows in 13 of the 25 pooled blocks."
+
+[[lesson.tries]]
+say = "Sharpen."
+set = { kernel = "sharpen" }
+see = "Values from −2 to 4, and 22 of the 25 pooled blocks stay positive."
+
+[[lesson.real]]
+title = "Edge detection with SciPy"
+lang = "Python"
+code = '''import numpy as np
+from scipy.signal import correlate2d
+
+img = np.zeros((5, 5)); img[:, 2:] = 1  # dark left, bright right
+k = np.array([[1, 0, -1]] * 3)          # vertical edge filter
+print(correlate2d(img, k, mode="valid"))'''
+out = """[[-3. -3.  0.]
+ [-3. -3.  0.]
+ [-3. -3.  0.]]"""
+
+[[lesson.quiz]]
+q = "A 3 × 3 filter slides over a 12 × 12 picture with no padding. What size is the feature map?"
+opts = ["10 × 10", "12 × 12", "9 × 9"]
+a = 0
+why = "There are 12 − 3 + 1 = 10 positions in each direction."
+
+[[lesson.quiz]]
+q = "Why does a convolution layer need so few weights?"
+opts = ["The same filter is reused at every position", "It ignores most pixels", "It only works on black-and-white pictures"]
+a = 0
+why = "Weight sharing: 9 numbers cover the whole picture."
+
+[[lesson]]
+id = "convolutional-networks"
+title = "Convolutional networks"
+level = "Advanced"
+sim = "convolutional-networks"
+tags = ["CNN", "learned filters", "pooling", "image classification"]
+what = "A convolutional network learns its own filters by backpropagation. Each filter becomes a detector for a pattern that helps the task."
+analogy = "Instead of handing a detective a list of clues to look for, let them work out which clues matter from solved cases."
+problem = "Tell vertical bars from horizontal bars anywhere in a small picture, without hand-made filters."
+why = """Learned filters are why CNNs beat hand-engineered image features and started the deep learning boom in 2012.
+
+This tiny network shows the whole idea end to end with every weight visible."""
+idea = """Convolution with K filters, ReLU, then the maximum over each whole map (global max pooling), then one output neuron.
+
+The max asks 'did this pattern appear anywhere?', so the position of the bar does not matter. Training shapes random filters into a column or a row of strong weights."""
+watch = [
+  "The training pictures: bars at random places.",
+  "Random filters turning into bar detectors during training.",
+  "A new picture, each filter's map and its strongest response.",
+]
+explore = "Try 1 filter. It still gets 100%; what does a strongest response of 0 tell the output neuron?"
+uses = [
+  "Image classification, detection and segmentation (with many stacked layers).",
+  "Audio and time series, with one-dimensional convolutions.",
+]
+mistakes = [
+  "Assuming more filters always help: on this easy task one is enough.",
+  "Forgetting pooling, which makes the network sensitive to exact positions.",
+]
+
+[[lesson.tries]]
+say = "One filter."
+set = { K = "1" }
+see = "70% after 15 steps and 100% after 150; on 120 new pictures still 100%."
+
+[[lesson.tries]]
+say = "Two filters."
+set = { K = "2" }
+see = "100% already after 15 steps; loss 0.008 after 150. The new vertical bar gives responses 0 and 4.98."
+
+[[lesson.tries]]
+say = "Four filters."
+set = { K = "4" }
+see = "45 weights in total; loss 2.79e−4 after 150 steps and 100% on new pictures."
+
+[[lesson.real]]
+title = "Global max pooling ignores where the bar is"
+lang = "Python"
+code = '''import numpy as np
+from scipy.signal import correlate2d
+
+k = np.array([[-1, 2, -1]] * 3)  # a vertical bar detector
+for col in (1, 4):
+    img = np.zeros((6, 6)); img[1:5, col] = 1
+    fmap = np.maximum(0, correlate2d(img, k, mode="valid"))
+    print("bar in column", col, "-> strongest response", fmap.max())'''
+out = """bar in column 1 -> strongest response 6.0
+bar in column 4 -> strongest response 6.0"""
+
+[[lesson.quiz]]
+q = "How are a CNN's filters chosen?"
+opts = ["They are learned by backpropagation", "They are fixed edge detectors", "They are copied from the training images"]
+a = 0
+why = "They start random and training shapes them."
+
+[[lesson.quiz]]
+q = "What does taking the maximum over a whole feature map buy?"
+opts = ["The answer no longer depends on where the pattern is", "Bigger pictures", "Fewer epochs"]
+a = 0
+why = "The max is the same wherever the pattern appears."
+
+[[lesson]]
+id = "recurrent-networks"
+title = "Recurrent networks"
+level = "Advanced"
+sim = "recurrent-networks"
+tags = ["RNN", "sequence", "hidden state", "backpropagation through time", "vanishing gradient"]
+what = "A recurrent network reads a sequence one item at a time, updating a hidden state from the new input and its own previous state. The same weights are used at every step."
+analogy = "Reading a sentence word by word while keeping a running summary in your head."
+problem = "Remember the first number of a noisy sequence until the end. How long a sequence can a plain recurrent network handle?"
+why = """Text, speech, sensor readings and prices are sequences. Recurrent networks were the first neural answer, and their main weakness, the vanishing gradient, explains why LSTMs and then attention were invented."""
+idea = """h_t = tanh(Wx·x_t + Wh·h_{t−1} + b); after the last step an output neuron reads h. Training unrolls the loop and backpropagates through every step (backpropagation through time).
+
+Each step back multiplies the learning signal by the recurrent weights and tanh slopes, so it usually shrinks: early steps barely get a say in training."""
+watch = [
+  "The input sequence and the hidden state filling in step by step.",
+  "How many of 6 networks, each from a different random start, learn the task.",
+  "The learning signal reaching each step, shrinking towards step 1.",
+]
+explore = "Go from 5 to 20. How many of the 6 networks still learn, and how much weaker is the signal at step 1?"
+uses = [
+  "Simple sequence models on small devices.",
+  "Understanding the history of language models before transformers.",
+]
+mistakes = [
+  "Judging a recurrent network from one training run: here half the starts fail at length 20.",
+  "Expecting a plain recurrent network to carry information over long gaps.",
+]
+
+[[lesson.tries]]
+say = "Short sequences."
+set = { L = "5" }
+see = "All 6 of 6 networks learn it; the signal at step 1 is only 4.6 times weaker."
+
+[[lesson.tries]]
+say = "Length 10."
+set = { L = "10" }
+see = "5 of 6 learn it; the signal at step 1 is 18 times weaker."
+
+[[lesson.tries]]
+say = "Length 20."
+set = { L = "20" }
+see = "Only 3 of 6 learn it: the signal at step 1 is 522 times weaker than at the last step."
+
+[[lesson.real]]
+title = "The vanishing signal in NumPy"
+lang = "Python"
+code = '''import numpy as np
+
+rng = np.random.default_rng(0)
+Wh = rng.normal(scale=1 / np.sqrt(4), size=(4, 4))
+h, hs = np.zeros(4), []
+for x in rng.uniform(-1, 1, 20):
+    h = np.tanh(0.5 * x + Wh @ h)
+    hs.append(h)
+g = np.ones(4)  # signal at the last step
+for t in range(19, 0, -1):
+    g = Wh.T @ (g * (1 - hs[t] ** 2))
+print(f"signal at step 1: {np.linalg.norm(g):.2e}")'''
+out = """signal at step 1: 2.94e-03"""
+
+[[lesson.quiz]]
+q = "What does a recurrent network reuse at every step?"
+opts = ["The same weights", "The same input", "A new set of weights"]
+a = 0
+why = "Weight sharing across time lets it read sequences of any length."
+
+[[lesson.quiz]]
+q = "Why do plain recurrent networks struggle with long gaps?"
+opts = ["The learning signal shrinks at every step back", "They run out of memory", "Sequences cannot be batched"]
+a = 0
+why = "Backpropagation through time multiplies by small factors at each step: the vanishing gradient."
+
+[[lesson]]
+id = "lstm"
+title = "LSTMs: memory with gates"
+level = "Advanced"
+sim = "lstm"
+tags = ["LSTM", "gates", "memory cell", "forget gate", "sequence"]
+what = "An LSTM adds a memory cell to the recurrent network, with gates that decide what to forget, what to write and what to show. The cell is updated by adding, so information and gradients can survive many steps."
+analogy = "A notebook next to your running summary: you choose what to cross out, what to write down, and what to read aloud."
+problem = "The plain recurrent network often failed to remember the first number over 20 steps. Does an LSTM do better?"
+why = """LSTMs were the workhorse for speech recognition, translation and handwriting from the late 1990s until transformers arrived in 2017.
+
+The gate idea, letting the network learn what to keep, shows up again in many later models."""
+idea = """Forget gate f, input gate i and output gate o are sigmoids between 0 and 1; g is a tanh candidate. c_t = f·c_{t−1} + i·g and h_t = o·tanh(c_t).
+
+When f stays near 1, the cell carries its content (and the learning signal) almost unchanged. Starting the forget gate open, with a bias like 1 to 3, is a standard trick."""
+watch = [
+  "The memory cell holding its value across the noise.",
+  "The forget gate values close to 1.",
+  "LSTM and plain network side by side: how many of 6 starts learn, and the learning signal per step.",
+]
+explore = "At length 20, compare the learning signal at step 1 for the two networks. How many times larger is the LSTM's?"
+uses = [
+  "Speech, handwriting and time-series models; still used where transformers are too heavy.",
+  "The GRU, a slimmer two-gate variant.",
+]
+mistakes = [
+  "Initialising the forget gate closed (bias 0 or negative), which makes the LSTM forget by default.",
+  "Assuming LSTMs remember anything forever: over hundreds of steps they fade too, which motivated attention.",
+]
+
+[[lesson.tries]]
+say = "Length 5."
+set = { L = "5" }
+see = "No difference: LSTM 6 of 6, plain network 6 of 6."
+
+[[lesson.tries]]
+say = "Length 10."
+set = { L = "10" }
+see = "LSTM 6 of 6, plain network 5 of 6; the signal at step 1 is 0.126 against 0.024."
+
+[[lesson.tries]]
+say = "Length 20."
+set = { L = "20" }
+see = "LSTM 6 of 6, plain network 3 of 6. Signal at step 1: 0.055 against 8.14e−4."
+
+[[lesson.real]]
+title = "One LSTM step in NumPy"
+lang = "Python"
+code = '''import numpy as np
+
+sig = lambda z: 1 / (1 + np.exp(-z))
+c, h, x = np.array([0.9]), np.array([0.3]), np.array([0.5])
+W = np.array([[0.2, 0.1], [0.0, 0.1], [0.5, -0.3], [0.4, 0.2]])
+b = np.array([0.0, 3.0, 0.0, 0.0])  # forget gate starts open
+z = W @ np.concatenate([x, h]) + b
+i, f, g, o = sig(z[0]), sig(z[1]), np.tanh(z[2]), sig(z[3])
+c = f * c + i * g
+print("forget gate", round(f, 3), "new cell", np.round(c, 3), "new h", np.round(o * np.tanh(c), 3))'''
+out = """forget gate 0.954 new cell [0.943] new h [0.416]"""
+
+[[lesson.quiz]]
+q = "What does the forget gate control?"
+opts = ["How much of the old memory cell to keep", "How fast the network trains", "Which inputs to skip"]
+a = 0
+why = "c_t = f·c_{t−1} + i·g: f near 1 keeps the memory."
+
+[[lesson.quiz]]
+q = "Why do LSTM gradients survive more steps than a plain RNN's?"
+opts = ["The cell is updated by adding, not squashed through tanh at every step", "LSTMs have no weights", "They use a bigger learning rate"]
+a = 0
+why = "Along the cell, the signal is multiplied by the forget gate, which can stay close to 1."
+
+[[lesson]]
+id = "attention"
+title = "Attention"
+level = "Advanced"
+sim = "attention"
+tags = ["attention", "query", "key", "value", "softmax", "transformer"]
+what = "Attention lets each item look at every other item directly. It scores how well each item's key matches its query, turns the scores into weights with softmax, and takes the weighted average of the values."
+analogy = "Asking a room a question: everyone whose expertise matches raises a hand, and you blend their answers by how high the hands go."
+problem = "In 'the cat sat on the mat because it was tired', which word should 'it' look at?"
+why = """Attention removed the recurrent bottleneck: no need to squeeze the whole past into one state. It is the core of transformers and every large language model.
+
+This lesson shows the mechanism; the LLM module builds full transformers."""
+idea = """score = query · key / √d. weights = softmax(scores / temperature). output = Σ weight × value.
+
+A sharp softmax picks one word, like a dictionary lookup; a soft one blends many. In a transformer, learned matrices produce each word's query, key and value."""
+watch = [
+  "The words as points, and the query as an arrow.",
+  "Scores turning into weights that add up to 100%.",
+  "Lines from each word to the output, thicker for more attention.",
+]
+explore = "Try the query of 'the'. Why does the attention spread out instead of picking one word?"
+uses = [
+  "Transformers for language, images and audio.",
+  "Retrieval and recommendation, where queries are matched to keys.",
+]
+mistakes = [
+  "Forgetting the √d scaling, which makes softmax too sharp in high dimensions.",
+  "Reading attention weights as a full explanation of a model's decision.",
+]
+
+[[lesson.tries]]
+say = "What does 'it' refer to?"
+set = { q = "it", temp = "1" }
+see = "\"cat\" scores 2.77 and gets 50% of the attention."
+
+[[lesson.tries]]
+say = "Make it sharp."
+set = { q = "it", temp = "0.3" }
+see = "\"cat\" now gets 99%: almost a hard lookup."
+
+[[lesson.tries]]
+say = "Ask from 'on'."
+set = { q = "on", temp = "1" }
+see = "\"on\" asks for a place: \"mat\" scores 2.74 and gets 53%."
+
+[[lesson.tries]]
+say = "Ask from 'the'."
+set = { q = "the", temp = "1" }
+see = "No good match: the top word gets only 15%."
+
+[[lesson.real]]
+title = "Scaled dot-product attention in NumPy"
+lang = "Python"
+code = '''import numpy as np
+
+K = np.array([[1.6, 0.2], [0.2, 1.6], [0.5, 0.5]])  # cat, mat, it
+V = K
+q = np.array([2.4, 0.4])
+s = K @ q / np.sqrt(2)
+w = np.exp(s - s.max()); w /= w.sum()
+print("weights", np.round(w, 3))
+print("output", np.round(w @ V, 3))'''
+out = """weights [0.765 0.106 0.129]
+output [1.31  0.387]"""
+
+[[lesson.quiz]]
+q = "What does softmax do to the attention scores?"
+opts = ["Turns them into positive weights that add up to 1", "Sorts them", "Removes the largest"]
+a = 0
+why = "That makes the output a weighted average of the values."
+
+[[lesson.quiz]]
+q = "Why divide the scores by √d?"
+opts = ["To keep the softmax from becoming too sharp as vectors get longer", "To make training slower", "To count the words"]
+a = 0
+why = "Dot products grow with the vector size; the scaling keeps their spread steady."

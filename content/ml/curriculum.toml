@@ -42,3 +42,12 @@ lessons = [
   "accuracy-paradox", "confusion-matrix", "precision-recall", "f1-score", "decision-threshold", "roc-auc",
   "regression-metrics", "cross-validation", "learning-curves", "hyperparameter-tuning", "data-leakage",
 ]
+
+[[track]]
+id = "deep"
+title = "Deep learning"
+blurb = "One neuron, activations, layers, backpropagation, training, optimisers, initialisation, dropout, batch norm, convolutions, CNNs, recurrent networks, LSTMs and attention, all trained live."
+lessons = [
+  "perceptron", "activation-functions", "neural-networks", "backpropagation", "training-a-network", "optimizers", "weight-initialisation",
+  "dropout", "batch-normalisation", "convolution", "convolutional-networks", "recurrent-networks", "lstm", "attention",
+]
