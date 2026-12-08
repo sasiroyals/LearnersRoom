@@ -300,6 +300,28 @@ stage = "distributed"
 focus = "One writer at a time: leases, fencing tokens, leaders"
 needs = ["cap", "transactions"]
 
+[[concept]]
+id = "consistency-models"
+title = "Consistency models"
+stage = "distributed"
+focus = "Strong, eventual, read-your-writes and monotonic reads"
+needs = ["replication", "cap"]
+deeper = ["nosql/consistency", "nosql/pacelc", "nosql/quorum"]
+
+[[concept]]
+id = "raft"
+title = "Consensus and leader election (Raft)"
+stage = "distributed"
+focus = "Majorities, terms, elections and why split brain cannot commit"
+needs = ["cap", "replication"]
+
+[[concept]]
+id = "service-discovery"
+title = "Service discovery"
+stage = "distributed"
+focus = "Registries, heartbeats, DNS and finding healthy instances"
+needs = ["load-balancing", "dns", "raft"]
+
 # ---------- Asynchronous and real-time ----------
 [[concept]]
 id = "queues"
