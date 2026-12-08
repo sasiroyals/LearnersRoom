@@ -235,6 +235,39 @@ for _ in range(15):
         m = ~np.isnan(R[:, i]); V[i] = np.linalg.solve(U[m].T @ U[m] + lam * np.eye(2), U[m].T @ R[m, i])
 close("matrix factorisation (ALS) = NumPy replay", [*np.ravel(al["als"]["U"]), *np.ravel(al["als"]["V"])], [*np.ravel(U), *np.ravel(V)], 1e-9)
 
+
+# track 4: judging a model (52-ml-0c-eval.js) against scikit-learn
+from sklearn.metrics import (confusion_matrix, precision_score, recall_score, f1_score, accuracy_score, roc_curve,  # noqa: E402
+                             roc_auc_score, average_precision_score, precision_recall_curve, mean_absolute_error, mean_squared_error, r2_score)
+from sklearn.feature_selection import SelectKBest, f_classif  # noqa: E402
+from sklearn.neighbors import NearestCentroid  # noqa: E402
+EVAL = ROOT / "src" / "js" / "52-ml-0c-eval.js"
+EVAL_JS = r"""
+{
+const ML = require(process.argv[1]);
+const r = ML.rng(3), n = 120, y = Array.from({length:n}, (_, i)=> +(r() < .2)), s = y.map(v=> +(v*.8 + ML.gauss(r)*.7).toFixed(2));
+const pred = ML.threshold(s, .4), c = ML.confusion(y, pred), R = ML.roc(y, s), C = ML.prc(y, s);
+const yr = Array.from({length:30}, (_, i)=> 2 + .5*i + Math.sin(i)), pr = yr.map((v, i)=> v + Math.cos(3*i));
+const folds = ML.kfold(23, 5, 4);
+const N = ML.noiseData(40, 60, 7), top = ML.topFeatures(N.X, N.y, 5), Cn = ML.centroidFit(N.X.map(x=> top.map(j=> x[j])), N.y);
+console.log(JSON.stringify({y, s, pred, c, rates:ML.rates(c), R:{fpr:R.fpr, tpr:R.tpr, thr:R.thr.slice(1)}, auc:ML.rocAuc(y, s), ap:ML.averagePrecision(y, s), C,
+  yr, pr, rmse:ML.rmse(yr, pr), mae:ML.mae(yr, pr), r2:ML.r2(yr, pr), folds, NX:N.X, Ny:N.y, top, nc:N.X.map(x=> ML.centroidPredict(Cn, top.map(j=> x[j])))}));
+}
+
+"""
+ev = json.loads(subprocess.run(["node", "-e", EVAL_JS, str(EVAL)], capture_output=True, text=True, check=True).stdout)
+y,s,p=np.array(ev["y"]),np.array(ev["s"]),np.array(ev["pred"])
+tn,fp,fn,tp=confusion_matrix(y,p).ravel(); c=ev["c"]
+close("confusion",[c["tp"],c["fp"],c["tn"],c["fn"]],[tp,fp,tn,fn])
+r=ev["rates"]; close("acc/prec/rec/f1",[r["acc"],r["prec"],r["rec"],r["f1"]],[accuracy_score(y,p),precision_score(y,p),recall_score(y,p),f1_score(y,p)])
+fpr,tpr,thr=roc_curve(y,s,drop_intermediate=False); close("roc fpr",ev["R"]["fpr"],fpr); close("roc tpr",ev["R"]["tpr"],tpr); close("roc thr",ev["R"]["thr"],thr[1:])
+close("auc",ev["auc"],roc_auc_score(y,s)); close("ap",ev["ap"],average_precision_score(y,s))
+P,R,T=precision_recall_curve(y,s); close("pr curve (precision by threshold)", ev["C"]["prec"][::-1], P[:-1]); close("pr recall", ev["C"]["rec"][::-1], R[:-1])
+yr,pr=ev["yr"],ev["pr"]; close("rmse",ev["rmse"],mean_squared_error(yr,pr)**.5); close("mae",ev["mae"],mean_absolute_error(yr,pr)); close("r2",ev["r2"],r2_score(yr,pr))
+fo=ev["folds"]; close("folds partition", sorted(i for x in fo for i in x["test"]), list(range(23))); close("fold sizes",[len(x["test"]) for x in fo],[5,5,5,4,4])
+X,yy=np.array(ev["NX"]),np.array(ev["Ny"]); sk=SelectKBest(f_classif,k=5).fit(X,yy); close("top features = SelectKBest(f_classif)",ev["top"],np.sort(sk.get_support(indices=True)))
+nc=NearestCentroid().fit(X[:,ev["top"]],yy); close("nearest centroid",ev["nc"],nc.predict(X[:,ev["top"]]))
+
 # every code sample prints exactly what its lesson says
 for path in sorted((ROOT / "content" / "ml" / "lessons").glob("*.toml")):
     for lesson in tomllib.loads(path.read_text())["lesson"]:

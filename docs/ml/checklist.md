@@ -72,6 +72,22 @@ Checks that apply to every row:
 | Anomaly detection | Spot the odd one out | statistics of seeded data | 2 | 1 (1) | 2 |
 | Recommender systems | Fill in the missing ratings | a real model trained on seeded data | 3 | 1 (1) | 2 |
 
+## Is the model any good?
+
+| Lesson | Simulation | Computed by | Try it | Code samples (output checked) | Quiz |
+|---|---|---|---|---|---|
+| Why accuracy can lie | Highly accurate, and useless | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The confusion matrix | Sort every answer into four boxes | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Precision and recall | Two questions about every alarm | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| The F1 score | One score that needs both | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Choosing the decision threshold | Set the threshold by what mistakes cost | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| ROC curves and AUC | Every threshold at once | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| MAE, RMSE and R² | How far off, on average? | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Cross-validation | Every point gets a turn as the test | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Learning curves | Would more data help? | a real model trained on seeded data | 3 | 1 (1) | 2 |
+| Hyperparameter tuning | Search the settings, test once | a real model trained on seeded data | 2 | 1 (1) | 2 |
+| Data leakage | A perfect score on pure noise | a real model trained on seeded data | 2 | 1 (1) | 2 |
+
 ## Still to build
 
-48 of the planned 73 lessons are written. Next: Is the model any good?, Deep learning; then the ML Playground, 50 exercises and 100+ interview questions.
+59 of the planned 73 lessons are written. Next: Deep learning; then the ML Playground, 50 exercises and 100+ interview questions.
