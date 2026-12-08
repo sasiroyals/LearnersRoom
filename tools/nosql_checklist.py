@@ -38,7 +38,13 @@ def build() -> str:
             title, eng = m.group(1), m.group(2)
             lines.append(f"| {L['title']} | {title} | {eng} | {ORACLE[eng]} | {len(L['tries'])} | {len(L['quiz'])} |")
         lines.append("")
-    lines += ["## Not built yet", "", "The playground; practice problems; interview questions. They appear here as they ship.", ""]
+    lines += ["## Playground", "", "`#/nosql/play`, `src/js/42a-nosql-play.js`: three consoles on the same models the lessons use.", "",
+              "| Console | Input | Model | Verified against |", "|---|---|---|---|",
+              f"| MongoDB | mongosh commands (find with sort/limit/skip/count/explain, inserts, updates, deletes, aggregate, indexes) | doc | {ORACLE['doc']} |",
+              f"| Redis | redis-cli commands, plus `sleep N` for the model clock | redis | {ORACLE['redis']} |",
+              f"| DynamoDB | DocumentClient calls (put, get, query, scan, update, delete, describe) | ddb | {ORACLE['ddb']} |", "",
+              "Every example and the answers it must give: `tests/e2e/check_nosql_play.cjs`.", ""]
+    lines += ["## Not built yet", "", "Practice problems; interview questions. They appear here as they ship.", ""]
     return "\n".join(lines)
 
 

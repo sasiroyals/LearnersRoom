@@ -128,6 +128,18 @@ Checks that apply to every row:
 | PageRank: important pages get links from important pages | PageRank: important pages get links from important pages | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
 | Splitting a graph over two machines | Splitting a graph over two machines | graph | BFS, Dijkstra, components, PageRank and pattern matching against NetworkX and brute force (check_graph.py) | 2 | 2 |
 
+## Playground
+
+`#/nosql/play`, `src/js/42a-nosql-play.js`: three consoles on the same models the lessons use.
+
+| Console | Input | Model | Verified against |
+|---|---|---|---|
+| MongoDB | mongosh commands (find with sort/limit/skip/count/explain, inserts, updates, deletes, aggregate, indexes) | doc | mingo 7.2.8 query results (tests/nosql/doc.test.cjs, 632 checks); BSON bytes against PyMongo (check_bson.py) |
+| Redis | redis-cli commands, plus `sleep N` for the model clock | redis | replies from a real redis-server 7.0.15 (check_redis.py, 8,659 replies + 307 key slots) |
+| DynamoDB | DocumentClient calls (put, get, query, scan, update, delete, describe) | ddb | moto DynamoDB emulator (check_dynamo.py, 2,457 results) |
+
+Every example and the answers it must give: `tests/e2e/check_nosql_play.cjs`.
+
 ## Not built yet
 
-The playground; practice problems; interview questions. They appear here as they ship.
+Practice problems; interview questions. They appear here as they ship.
