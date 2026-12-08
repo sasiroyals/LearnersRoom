@@ -1,0 +1,1176 @@
+# Level 4: Advanced Database Architecture. Every table is invented for the lesson.
+# - sim "versions" runs on real PostgreSQL and reads the row versions straight out of the table's pages.
+# - sim "sessions" (engine = "model"): PGlite has one connection, so two sessions are a teaching model of
+#   PostgreSQL's documented rules; every value is still computed by PostgreSQL, and the final table is checked
+#   against a serial replay of the committed transactions on real PostgreSQL.
+# - sims "nodes" and "pool" (engine = "model"): several servers can't run in one browser. Each server is a schema
+#   with its own copy of the tables and every query runs on it for real; the network, log shipping and timing are
+#   modelled and say so.
+
+[[concept]]
+id = "acid"
+title = "ACID: all of it, or none of it"
+sim = "versions"
+keywords = ["acid", "atomicity", "consistency", "isolation", "durability"]
+setup = """
+CREATE TABLE accounts (
+  id       integer PRIMARY KEY,
+  owner    text NOT NULL,
+  balance  integer NOT NULL CHECK (balance >= 0)
+);
+INSERT INTO accounts VALUES (1, 'Ada', 60), (2, 'Bo', 40);
+"""
+sql = """
+BEGIN;
+UPDATE accounts SET balance = balance + 80 WHERE id = 2;
+UPDATE accounts SET balance = balance - 80 WHERE id = 1;
+SELECT * FROM accounts;
+ROLLBACK;
+SELECT * FROM accounts;
+"""
+intro = "Ada has 60 and tries to send Bo 80. A transfer is two changes: add to Bo, take from Ada. Watch what happens when the second one breaks a rule."
+what = "ACID names four promises a database makes about a transaction: **Atomic** (all its changes happen or none do), **Consistent** (it never leaves a rule broken), **Isolated** (others don't see it half done) and **Durable** (once committed, it survives a crash)."
+need = "Real work takes several statements. Without these promises, a crash or a broken rule halfway through leaves money added on one side and never taken from the other."
+analogy = "Paying at a shop counter: either you get the item and the shop gets your money, or neither happens. Nobody walks out with only half of the deal."
+how = ["`BEGIN` starts a transaction.", "Each change writes a new row version, marked as not committed yet.", "If any statement fails, the whole transaction is marked failed.", "`ROLLBACK` (or a crash) means none of its versions ever count; `COMMIT` makes them all count at once."]
+takeaways = ["Atomic: all or nothing.", "Consistent: rules like CHECK hold before and after.", "Isolated: others don't see half-done work.", "Durable: a commit is written to the WAL before PostgreSQL says OK."]
+mistake = "Running the two halves of a transfer as two separate statements with no BEGIN. Each one commits on its own, so a failure in the middle leaves the money half moved."
+play = "BEGIN;\nUPDATE accounts SET balance = balance - 50 WHERE account_id = 101;\nUPDATE accounts SET balance = balance + 50 WHERE account_id = 103;\nSELECT account_id, balance FROM accounts WHERE account_id IN (101, 103);\nROLLBACK;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "The transfer starts. From here until COMMIT, the changes belong to one transaction."
+expect = "ok"
+
+[[concept.steps]]
+say = "Bo gets +80. PostgreSQL doesn't overwrite Bo's row: it writes a **new version** (120) and stamps the old one (40) as ended by this transaction. Another session still sees 40."
+expect = "ok"
+
+[[concept.steps]]
+say = "Taking 80 from Ada would leave -20, which breaks the `balance >= 0` CHECK. PostgreSQL refuses, and the **whole transaction** is now failed."
+why = "That's atomicity: the database won't let half a transfer through. Bo's +80 is stuck inside a transaction that can no longer commit."
+expect = "error"
+
+[[concept.steps]]
+say = "Even reading is refused now. A failed transaction accepts only ROLLBACK."
+expect = "error"
+
+[[concept.steps]]
+say = "Rollback. Nothing is erased: the transaction is just marked as rolled back, so Bo's 120 version never counts for anyone."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ada still has 60, Bo still has 40. The broken transfer left no trace in the answer."
+expect = "ok"
+
+[[concept.quiz]]
+q = "Inside a transaction, the second of three UPDATEs fails. What happens to the first one?"
+opts = ["It stays, because it already ran", "It is undone along with everything else", "It is kept only if you COMMIT anyway"]
+a = 1
+why = "Atomic means all or nothing. After an error the transaction can only be rolled back, and even COMMIT turns into a rollback."
+
+[[concept]]
+id = "transactions"
+title = "Transactions: several changes, one decision"
+sim = "versions"
+keywords = ["transaction", "begin", "commit", "xid", "unit of work"]
+setup = """
+CREATE TABLE accounts (
+  id       integer PRIMARY KEY,
+  owner    text NOT NULL,
+  balance  integer NOT NULL CHECK (balance >= 0)
+);
+INSERT INTO accounts VALUES (1, 'Ada', 100), (2, 'Bo', 50);
+"""
+sql = """
+BEGIN;
+UPDATE accounts SET balance = balance - 30 WHERE id = 1;
+UPDATE accounts SET balance = balance + 30 WHERE id = 2;
+SELECT sum(balance) AS total FROM accounts;
+COMMIT;
+"""
+what = "A transaction groups statements so they succeed or fail together. PostgreSQL gives it a number, the **transaction id**, and stamps that id on every row version it writes."
+need = "Moving money, placing an order with its items, or renaming something used in two tables are all several statements that only make sense as a whole."
+analogy = "Writing a cheque: you can fill in the amount, the name and the date, but nothing happens until you sign it. COMMIT is the signature."
+how = ["`BEGIN` opens the transaction.", "The first change gets it a transaction id.", "Each change writes versions stamped with that id; others can't see them yet.", "`COMMIT` marks the id as committed, and all its versions count at the same moment."]
+takeaways = ["A statement outside BEGIN is its own one-statement transaction.", "Every version records which transaction made it (xmin) and which ended it (xmax).", "Inside the transaction you see your own changes; others don't until COMMIT.", "Keep transactions short: they hold locks and keep old versions alive."]
+mistake = "Leaving a transaction open while waiting for a user to click something. Its locks and old row versions stay around until it ends."
+play = "BEGIN;\nUPDATE accounts SET balance = balance - 25 WHERE account_id = 102;\nUPDATE accounts SET balance = balance + 25 WHERE account_id = 105;\nSELECT txid_current_if_assigned() AS my_transaction;\nCOMMIT;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "The transaction opens. It has no id yet: PostgreSQL hands one out at the first change."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ada's -30 is written as a new version stamped with this transaction's id. The old version (100) is marked as ended by the same id."
+expect = "ok"
+
+[[concept.steps]]
+say = "Bo's +30, same transaction. Two rows now have new, uncommitted versions."
+expect = "ok"
+
+[[concept.steps]]
+say = "Inside the transaction the money adds up: 150 in total. This session sees its own changes; another session would still see the old 100 and 50."
+expect = "ok"
+
+[[concept.steps]]
+say = "Commit. Both new versions become visible to everyone **at the same instant**. There is no moment where Ada has paid and Bo hasn't been paid."
+expect = "ok"
+
+[[concept.quiz]]
+q = "Session A has updated a row but not committed. What does session B see?"
+opts = ["The new value", "The old value", "An error until A commits"]
+a = 1
+why = "B reads the last committed version. A's new version is stamped with a transaction that hasn't committed, so it doesn't count for B yet."
+
+[[concept]]
+id = "commit-rollback"
+title = "COMMIT, ROLLBACK and savepoints"
+sim = "versions"
+keywords = ["commit", "rollback", "savepoint", "rollback to savepoint", "subtransaction"]
+setup = """
+CREATE TABLE accounts (
+  id       integer PRIMARY KEY,
+  owner    text NOT NULL,
+  balance  integer NOT NULL CHECK (balance >= 0)
+);
+INSERT INTO accounts VALUES (1, 'Ada', 100), (2, 'Bo', 50);
+"""
+sql = """
+BEGIN;
+UPDATE accounts SET balance = balance - 20 WHERE id = 1;
+SAVEPOINT before_fee;
+UPDATE accounts SET balance = balance - 500 WHERE id = 1;
+ROLLBACK TO SAVEPOINT before_fee;
+UPDATE accounts SET balance = balance + 20 WHERE id = 2;
+COMMIT;
+SELECT * FROM accounts;
+"""
+what = "`COMMIT` makes a transaction's changes permanent and visible. `ROLLBACK` throws them all away. A `SAVEPOINT` is a bookmark inside a transaction: `ROLLBACK TO SAVEPOINT` undoes only what came after it."
+need = "Sometimes one step can fail and you'd rather skip it than lose everything. Savepoints let a long transaction recover from a small mistake."
+analogy = "A video game checkpoint. Fall off the cliff and you restart from the checkpoint, not from the start of the game."
+how = ["`COMMIT`: the transaction id is recorded as committed.", "`ROLLBACK`: it's recorded as rolled back; its versions are simply ignored.", "`SAVEPOINT name` starts a sub-transaction with its own id.", "`ROLLBACK TO name` marks only that sub-transaction as rolled back."]
+takeaways = ["Rollback is cheap: nothing is copied back, the versions just stop counting.", "An error inside a transaction fails it; a savepoint lets you recover.", "Savepoints have their own ids, visible in xmin.", "VACUUM later frees the space of rolled-back versions."]
+play = "BEGIN;\nDELETE FROM transfers WHERE amount < 100;\nSELECT count(*) FROM transfers;\nROLLBACK;\nSELECT count(*) FROM transfers;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "The transaction starts."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ada pays 20. A new version (80) is written, not committed yet."
+expect = "ok"
+
+[[concept.steps]]
+say = "A savepoint called `before_fee`. Work after it runs in a sub-transaction with its own id."
+expect = "ok"
+
+[[concept.steps]]
+say = "A 500 fee would push Ada below zero. The CHECK refuses it and the transaction is failed."
+expect = "error"
+
+[[concept.steps]]
+say = "Back to the savepoint. Only the failed fee is undone; Ada's -20 from before the savepoint is still there, and the transaction is usable again."
+expect = "ok"
+
+[[concept.steps]]
+say = "Bo receives the 20."
+expect = "ok"
+
+[[concept.steps]]
+say = "Commit. The -20 and +20 become visible together."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ada 80, Bo 70: the fee never happened, the transfer did."
+expect = "ok"
+
+[[concept.quiz]]
+q = "After `ROLLBACK TO SAVEPOINT s`, what is undone?"
+opts = ["The whole transaction", "Only the work done after s", "Only the last statement"]
+a = 1
+why = "A savepoint is a bookmark. Rolling back to it discards what came after and keeps what came before."
+
+[[concept]]
+id = "isolation-levels"
+title = "Isolation levels: how much you see of others"
+sim = "sessions"
+engine = "model"
+keywords = ["isolation level", "read committed", "repeatable read", "serializable", "snapshot"]
+setup = """
+CREATE TABLE stock (
+  id    integer PRIMARY KEY,
+  item  text NOT NULL,
+  qty   integer NOT NULL CHECK (qty >= 0)
+);
+INSERT INTO stock VALUES (1, 'mug', 5), (2, 'cap', 2);
+"""
+sql = """
+A: BEGIN ISOLATION LEVEL REPEATABLE READ;
+A: SELECT * FROM stock;
+B: UPDATE stock SET qty = 0 WHERE id = 1;
+A: SELECT * FROM stock;
+A: COMMIT;
+A: SELECT * FROM stock;
+"""
+intro = "Session A runs a report under REPEATABLE READ. Session B sells all the mugs in the middle of it."
+what = "An isolation level decides which other transactions' changes your transaction can see. PostgreSQL offers **READ COMMITTED** (the default: each statement sees what was committed when it started), **REPEATABLE READ** (the whole transaction sees one snapshot) and **SERIALIZABLE** (like REPEATABLE READ, plus checks that the result matches some one-at-a-time order)."
+need = "A report that reads the same table twice should usually give consistent numbers. Stricter levels give that, at the cost of some transactions being told to retry."
+analogy = "READ COMMITTED is glancing at a live scoreboard each time you look. REPEATABLE READ is taking a photo of it at the start and reading only the photo."
+how = ["Every statement reads through a **snapshot**: a list of which transactions count as committed.", "READ COMMITTED takes a new snapshot for every statement.", "REPEATABLE READ takes one at the first statement and keeps it.", "SERIALIZABLE also watches for read/write patterns that no serial order could produce, and cancels one transaction if it finds one."]
+takeaways = ["Default is READ COMMITTED.", "REPEATABLE READ: same query, same answer, for the whole transaction.", "Stricter levels may fail with a serialization error: retry the transaction.", "PostgreSQL never shows uncommitted data at any level."]
+mistake = "Switching everything to SERIALIZABLE without retry logic. Some transactions will fail with a serialization error and must be run again."
+play = "BEGIN ISOLATION LEVEL REPEATABLE READ;\nSELECT current_setting('transaction_isolation');\nSELECT sum(balance) FROM accounts;\nCOMMIT;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "A starts under **REPEATABLE READ**."
+expect = "ok"
+
+[[concept.steps]]
+say = "A's first read takes its snapshot: 5 mugs, 2 caps. Everything A reads from now on comes from this snapshot."
+expect = "ok"
+
+[[concept.steps]]
+say = "B, outside any transaction, sells every mug and commits at once. The table now has a newer version: 0 mugs."
+expect = "ok"
+
+[[concept.steps]]
+say = "A reads again and still sees **5 mugs**. B's version was made by a transaction that wasn't committed when A's snapshot was taken, so it doesn't count for A."
+expect = "ok"
+
+[[concept.steps]]
+say = "A commits. Its snapshot is gone."
+expect = "ok"
+
+[[concept.steps]]
+say = "A new statement, outside the transaction, takes a fresh snapshot: now it sees 0 mugs."
+expect = "ok"
+
+[[concept.quiz]]
+q = "Under READ COMMITTED, A reads a row, B updates and commits it, then A reads it again in the same transaction. What does A see the second time?"
+opts = ["The old value", "B's new value", "An error"]
+a = 1
+why = "READ COMMITTED takes a new snapshot for each statement, so the second read sees B's committed change."
+
+[[concept]]
+id = "dirty-reads"
+title = "Dirty reads: never in PostgreSQL"
+sim = "sessions"
+engine = "model"
+keywords = ["dirty read", "read uncommitted", "uncommitted data"]
+setup = """
+CREATE TABLE accounts (
+  id       integer PRIMARY KEY,
+  owner    text NOT NULL,
+  balance  integer NOT NULL
+);
+INSERT INTO accounts VALUES (1, 'Ada', 100), (2, 'Bo', 50);
+"""
+sql = """
+A: BEGIN ISOLATION LEVEL READ UNCOMMITTED;
+B: BEGIN;
+B: UPDATE accounts SET balance = 0 WHERE id = 1;
+A: SELECT * FROM accounts;
+B: ROLLBACK;
+A: SELECT * FROM accounts;
+A: COMMIT;
+"""
+intro = "A asks for the loosest level, READ UNCOMMITTED. B empties Ada's account, then changes its mind."
+what = "A **dirty read** is reading another transaction's change before it commits. If that transaction then rolls back, you acted on data that never existed. The SQL standard allows it under READ UNCOMMITTED; **PostgreSQL never does it**: READ UNCOMMITTED behaves exactly like READ COMMITTED."
+need = "Knowing which anomalies your database allows tells you which bugs you can get. In PostgreSQL, this one is off the list."
+analogy = "Overhearing someone drafting an email and acting on it, before they delete the draft without sending it."
+how = ["B's change is a new version stamped with B's transaction id.", "A's snapshot only counts committed transactions.", "B's version is invisible to A, whatever level A asked for.", "When B rolls back, its version is ignored by everyone forever."]
+takeaways = ["Dirty read = seeing uncommitted data.", "PostgreSQL never allows it.", "READ UNCOMMITTED is accepted but acts as READ COMMITTED.", "Other databases do allow it; check before porting code."]
+play = "BEGIN ISOLATION LEVEL READ UNCOMMITTED;\nSELECT current_setting('transaction_isolation');\nCOMMIT;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "A asks for READ UNCOMMITTED. PostgreSQL accepts the words but treats it as READ COMMITTED."
+expect = "ok"
+
+[[concept.steps]]
+say = "B opens a transaction."
+expect = "ok"
+
+[[concept.steps]]
+say = "B sets Ada's balance to 0: a new version, stamped with B's id, not committed."
+expect = "ok"
+
+[[concept.steps]]
+say = "A reads and sees Ada's **100**, not 0. B's version belongs to a transaction that hasn't committed, so A skips it. No dirty read."
+expect = "ok"
+
+[[concept.steps]]
+say = "B rolls back. The 0 version is marked as rolled back and will never be seen by anyone."
+expect = "ok"
+
+[[concept.steps]]
+say = "A reads again: still 100. A never saw the balance that never really existed."
+expect = "ok"
+
+[[concept.steps]]
+say = "A commits."
+expect = "ok"
+
+[[concept.quiz]]
+q = "In PostgreSQL, a session sets READ UNCOMMITTED. Can it see another session's uncommitted change?"
+opts = ["Yes, that's what the level is for", "No, it behaves like READ COMMITTED", "Only for INSERTs"]
+a = 1
+why = "PostgreSQL implements READ UNCOMMITTED as READ COMMITTED. Uncommitted versions are never visible to other sessions."
+
+[[concept]]
+id = "non-repeatable-reads"
+title = "Non-repeatable reads: the same row, a new value"
+sim = "sessions"
+engine = "model"
+keywords = ["non-repeatable read", "read committed", "fuzzy read"]
+setup = """
+CREATE TABLE products (
+  id     integer PRIMARY KEY,
+  name   text NOT NULL,
+  price  integer NOT NULL
+);
+INSERT INTO products VALUES (1, 'kettle', 30), (2, 'toaster', 45);
+"""
+sql = """
+A: BEGIN;
+A: SELECT price FROM products WHERE id = 1;
+B: UPDATE products SET price = 36 WHERE id = 1;
+A: SELECT price FROM products WHERE id = 1;
+A: COMMIT;
+"""
+intro = "A builds an invoice under the default READ COMMITTED. Halfway through, B raises the kettle's price."
+what = "A **non-repeatable read** happens when a transaction reads the same row twice and gets different values, because another transaction changed it and committed in between."
+need = "An invoice that prints the price at the top and charges a different price at the bottom is a real bug. Knowing when it can happen tells you when to use REPEATABLE READ or lock the row."
+analogy = "Checking a shop's price tag, looking away, and finding someone has re-labelled it before you reach the till."
+how = ["READ COMMITTED takes a new snapshot at every statement.", "B's update commits between A's two reads.", "A's second statement has a newer snapshot that counts B as committed.", "So A sees the new price."]
+takeaways = ["Allowed in READ COMMITTED, PostgreSQL's default.", "Prevented by REPEATABLE READ or SERIALIZABLE.", "Or read once and keep the value in your code.", "Or lock the row with SELECT … FOR UPDATE."]
+play = "BEGIN;\nSELECT balance FROM accounts WHERE account_id = 101;\nSELECT balance FROM accounts WHERE account_id = 101;\nCOMMIT;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "A begins under READ COMMITTED."
+expect = "ok"
+
+[[concept.steps]]
+say = "A reads the kettle: **30**."
+expect = "ok"
+
+[[concept.steps]]
+say = "B changes it to 36 and commits straight away."
+expect = "ok"
+
+[[concept.steps]]
+say = "A reads the same row again and gets **36**. Same transaction, same query, different answer: a non-repeatable read."
+why = "Each statement under READ COMMITTED gets a fresh snapshot, and B committed before this one started."
+expect = "ok"
+
+[[concept.steps]]
+say = "A commits. Under REPEATABLE READ, both reads would have said 30."
+expect = "ok"
+
+[[concept.quiz]]
+q = "Which isolation level stops the second read from seeing 36?"
+opts = ["READ UNCOMMITTED", "READ COMMITTED", "REPEATABLE READ"]
+a = 2
+why = "REPEATABLE READ keeps the first snapshot for the whole transaction, so A keeps seeing 30."
+
+[[concept]]
+id = "phantom-reads"
+title = "Phantom reads: new rows appear"
+sim = "sessions"
+engine = "model"
+keywords = ["phantom read", "phantom", "range", "repeatable read"]
+setup = """
+CREATE TABLE bookings (
+  id     integer PRIMARY KEY,
+  room   text NOT NULL,
+  night  integer NOT NULL
+);
+INSERT INTO bookings VALUES (1, 'Oak', 3), (2, 'Elm', 3), (3, 'Oak', 4);
+"""
+sql = """
+A: BEGIN;
+A: SELECT count(*) AS booked FROM bookings WHERE night = 3;
+B: INSERT INTO bookings VALUES (4, 'Ash', 3);
+A: SELECT count(*) AS booked FROM bookings WHERE night = 3;
+A: COMMIT;
+"""
+intro = "A counts the bookings for night 3. B adds one while A is still working."
+what = "A **phantom read** is when a transaction runs the same search twice and the second time finds rows that weren't there before (or loses some), because another transaction inserted or deleted rows that match."
+need = "Counting, summing or checking that something doesn't exist are all searches over a range. Phantoms make those answers change mid-transaction."
+analogy = "Counting the people in a room, turning to write the number down, and finding someone walked in meanwhile."
+how = ["A searches with a condition, not one row by id.", "B inserts a new row that matches the condition and commits.", "Under READ COMMITTED, A's next statement counts B as committed.", "The new row appears in A's answer: a phantom."]
+takeaways = ["Phantoms are about new or removed rows, not changed ones.", "READ COMMITTED allows them.", "In PostgreSQL, REPEATABLE READ prevents them too: one snapshot for the whole transaction.", "The SQL standard would allow phantoms at REPEATABLE READ; PostgreSQL is stricter."]
+play = "BEGIN ISOLATION LEVEL REPEATABLE READ;\nSELECT count(*) FROM transfers WHERE amount > 500;\nSELECT count(*) FROM transfers WHERE amount > 500;\nCOMMIT;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "A begins under READ COMMITTED."
+expect = "ok"
+
+[[concept.steps]]
+say = "Night 3 has **2** bookings."
+expect = "ok"
+
+[[concept.steps]]
+say = "B books room Ash for night 3 and commits."
+expect = "ok"
+
+[[concept.steps]]
+say = "Same count, same transaction: now **3**. A row A had never seen appeared: a phantom."
+expect = "ok"
+
+[[concept.steps]]
+say = "A commits. Under REPEATABLE READ in PostgreSQL, the second count would still have been 2."
+expect = "ok"
+
+[[concept.quiz]]
+q = "What separates a phantom read from a non-repeatable read?"
+opts = ["Phantoms are about new or deleted rows matching a search", "Phantoms only happen with DELETE", "There is no difference"]
+a = 0
+why = "A non-repeatable read is a known row changing value. A phantom is the set of matching rows changing."
+
+[[concept]]
+id = "optimistic-locking"
+title = "Optimistic locking: check the version when you save"
+sim = "versions"
+keywords = ["optimistic locking", "version column", "lost update", "compare and set", "concurrency"]
+setup = """
+CREATE TABLE products (
+  id       integer PRIMARY KEY,
+  name     text NOT NULL,
+  price    integer NOT NULL,
+  version  integer NOT NULL
+);
+INSERT INTO products VALUES (1, 'kettle', 30, 1), (2, 'toaster', 45, 1);
+"""
+sql = """
+SELECT * FROM products WHERE id = 1;
+UPDATE products SET price = 32, version = version + 1 WHERE id = 1 AND version = 1;
+UPDATE products SET price = 28, version = version + 1 WHERE id = 1 AND version = 1;
+SELECT * FROM products WHERE id = 1;
+UPDATE products SET price = 28, version = version + 1 WHERE id = 1 AND version = 2;
+"""
+intro = "Two shop managers, Ines and Ravi, both open the kettle's edit page. Their saves arrive one after the other over the same connection, so every step here is real PostgreSQL."
+what = "Optimistic locking lets everyone read freely and detects a clash at **save** time. Each row carries a `version` number; an update only applies `WHERE version = <the one you read>`, and bumps it. If someone saved first, your update matches 0 rows and you know to reload."
+need = "Web apps read a row, show a form for minutes, then save. Holding a database lock that long is impossible, but silently overwriting the other person's change (a **lost update**) is a bug."
+analogy = "Editing a shared document that says 'version 7'. When you save, the system checks it's still version 7; if someone saved version 8 meanwhile, it asks you to merge instead of overwriting."
+how = ["Read the row, including its version.", "Save with `UPDATE … SET …, version = version + 1 WHERE id = … AND version = <read>`.", "1 row updated: you won.", "0 rows updated: someone else saved first. Reload and try again."]
+takeaways = ["No lock is held while the user thinks.", "The check and the write happen in one atomic UPDATE.", "Your code must look at the row count.", "Best when clashes are rare; under heavy contention, lock instead."]
+mistake = "Ignoring the row count of the UPDATE. With 0 rows updated and no error, the save silently didn't happen."
+play = "UPDATE accounts SET balance = balance - 10, version = version + 1\nWHERE account_id = 101 AND version = 1\nRETURNING account_id, balance, version;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "Both managers loaded the kettle: price 30, **version 1**."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ines saves 32 first. Her `WHERE version = 1` matches, so the row gets a new version with price 32 and **version 2**."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ravi saves 28, still believing it's version 1. **0 rows updated**: the current version is 2. Ravi's save did nothing, and Ines's change survives."
+why = "Without the version check, Ravi's update would have silently replaced Ines's price: a lost update."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ravi's app sees 0 rows, reloads, and shows him the new price, 32, at version 2."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ravi decides 28 is still right and saves against version 2. This time it applies: version 3."
+expect = "ok"
+
+[[concept.quiz]]
+q = "An optimistic-locking UPDATE reports 0 rows updated. What does it mean?"
+opts = ["The row was deleted or someone saved a newer version first", "The database is locked", "The update will apply later"]
+a = 0
+why = "The WHERE included the version you read. 0 rows means that version no longer exists, so the app must reload."
+
+[[concept]]
+id = "pessimistic-locking"
+title = "Pessimistic locking: SELECT … FOR UPDATE"
+sim = "sessions"
+engine = "model"
+keywords = ["pessimistic locking", "select for update", "row lock", "lock wait"]
+setup = """
+CREATE TABLE seats (
+  id      integer PRIMARY KEY,
+  seat    text NOT NULL,
+  holder  text
+);
+INSERT INTO seats VALUES (1, '12A', NULL), (2, '12B', NULL);
+"""
+sql = """
+A: BEGIN;
+A: SELECT * FROM seats WHERE id = 1 FOR UPDATE;
+B: BEGIN;
+B: SELECT * FROM seats WHERE id = 1 FOR UPDATE;
+A: UPDATE seats SET holder = 'Ines' WHERE id = 1;
+A: COMMIT;
+B: ROLLBACK;
+"""
+intro = "Ines (A) and Ravi (B) both try to book seat 12A at the same moment."
+what = "Pessimistic locking takes a lock **before** changing a row, so nobody else can change it meanwhile. `SELECT … FOR UPDATE` reads rows and locks them until the transaction ends; anyone else who wants to lock or change them waits."
+need = "Booking the last seat, taking the last item in stock, moving money: when clashes are likely, it's simpler to make the second person wait than to detect and retry."
+analogy = "Picking up a dress in a shop to try it on. While you hold it, nobody else can buy it; they wait until you put it back or pay."
+how = ["`SELECT … FOR UPDATE` locks each row it returns. PostgreSQL writes the lock into the row's xmax.", "Another FOR UPDATE, UPDATE or DELETE on that row waits.", "When the lock holder commits or rolls back, the waiter wakes up.", "Under READ COMMITTED, the waiter reads the row's newest version."]
+takeaways = ["Lock first, then change.", "Waiters queue; nobody overwrites anyone.", "Locks last until COMMIT or ROLLBACK.", "Lock rows in the same order everywhere, or risk deadlocks."]
+mistake = "Locking rows and then waiting for user input. Everyone else queues behind your lock."
+play = "BEGIN;\nSELECT account_id, balance FROM accounts WHERE account_id = 101 FOR UPDATE;\nUPDATE accounts SET balance = balance - 5 WHERE account_id = 101;\nCOMMIT;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "A begins."
+expect = "ok"
+
+[[concept.steps]]
+say = "A reads seat 12A **and locks it**. The row shows it's locked by A's transaction."
+expect = "ok"
+
+[[concept.steps]]
+say = "B begins."
+expect = "ok"
+
+[[concept.steps]]
+say = "B asks for the same lock and must **wait**. B is stuck on this line until A finishes."
+expect = "wait"
+
+[[concept.steps]]
+say = "A books the seat for Ines."
+expect = "ok"
+
+[[concept.steps]]
+say = "A commits and releases the lock. B wakes up and gets the row's **newest** version: 12A already belongs to Ines."
+expect = "ok"
+
+[[concept.steps]]
+say = "B sees the seat is taken and gives up. No double booking."
+expect = "ok"
+
+[[concept.quiz]]
+q = "B runs SELECT … FOR UPDATE on a row A has locked. What happens?"
+opts = ["B gets an error at once", "B waits until A commits or rolls back", "B reads the row and continues"]
+a = 1
+why = "Row locks make conflicting lockers and writers wait. B continues once A's transaction ends."
+
+[[concept]]
+id = "deadlocks"
+title = "Deadlocks: two sessions waiting for each other"
+sim = "sessions"
+engine = "model"
+keywords = ["deadlock", "lock order", "deadlock detected", "wait for graph"]
+setup = """
+CREATE TABLE accounts (
+  id       integer PRIMARY KEY,
+  owner    text NOT NULL,
+  balance  integer NOT NULL
+);
+INSERT INTO accounts VALUES (1, 'Ada', 100), (2, 'Bo', 100);
+"""
+sql = """
+A: BEGIN;
+B: BEGIN;
+A: UPDATE accounts SET balance = balance - 10 WHERE id = 1;
+B: UPDATE accounts SET balance = balance - 20 WHERE id = 2;
+A: UPDATE accounts SET balance = balance + 10 WHERE id = 2;
+B: UPDATE accounts SET balance = balance + 20 WHERE id = 1;
+B: ROLLBACK;
+A: COMMIT;
+"""
+intro = "A moves 10 from Ada to Bo. At the same time, B moves 20 from Bo to Ada. They touch the same two rows in opposite orders."
+what = "A **deadlock** is two transactions each holding a lock the other needs. Neither can ever continue. PostgreSQL checks for this cycle and cancels one of them with `deadlock detected`."
+need = "Deadlocks show up under load in perfectly correct-looking code. Knowing the cause (opposite lock order) tells you the fix."
+analogy = "Two cars meeting on a one-lane bridge, each waiting for the other to reverse. Someone has to back out."
+how = ["A locks row 1. B locks row 2.", "A wants row 2: waits for B.", "B wants row 1: waits for A. That's a cycle.", "PostgreSQL's deadlock check cancels one transaction; the other continues."]
+takeaways = ["Cause: locking the same rows in different orders.", "Fix: always lock in one order (for example, lowest id first).", "The cancelled transaction must be retried.", "Keep transactions short so locks are held briefly."]
+mistake = "Treating `deadlock detected` as a bug in PostgreSQL. It's the database breaking a cycle your code created; retry, and fix the lock order."
+play = "BEGIN;\nUPDATE accounts SET balance = balance - 1 WHERE account_id = LEAST(101, 103);\nUPDATE accounts SET balance = balance + 1 WHERE account_id = GREATEST(101, 103);\nROLLBACK;"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "A begins."
+expect = "ok"
+
+[[concept.steps]]
+say = "B begins."
+expect = "ok"
+
+[[concept.steps]]
+say = "A takes 10 from Ada: A now holds row 1."
+expect = "ok"
+
+[[concept.steps]]
+say = "B takes 20 from Bo: B now holds row 2."
+expect = "ok"
+
+[[concept.steps]]
+say = "A wants to pay Bo, but row 2 is B's. A **waits** for B."
+expect = "wait"
+
+[[concept.steps]]
+say = "B wants to pay Ada, but row 1 is A's. B would wait for A, who waits for B: a cycle. PostgreSQL cancels B with **deadlock detected**. B's locks are released, so A wakes up and finishes its update."
+expect = "error"
+
+[[concept.steps]]
+say = "B rolls back. Its app should retry the transfer."
+expect = "ok"
+
+[[concept.steps]]
+say = "A commits: Ada 90, Bo 110. Had both sessions locked the lower id first, B would simply have waited."
+expect = "ok"
+
+[[concept.quiz]]
+q = "What's the usual fix for deadlocks between two transfers?"
+opts = ["Raise the lock timeout", "Lock the accounts in a fixed order, such as lowest id first", "Use READ UNCOMMITTED"]
+a = 1
+why = "If every transaction locks rows in the same order, nobody can hold the second lock while waiting for the first, so a cycle can't form."
+
+[[concept]]
+id = "mvcc"
+title = "MVCC: readers never wait for writers"
+sim = "versions"
+keywords = ["mvcc", "multiversion concurrency control", "xmin", "xmax", "dead tuple", "vacuum", "row version"]
+setup = """
+CREATE TABLE accounts (
+  id       integer PRIMARY KEY,
+  owner    text NOT NULL,
+  balance  integer NOT NULL
+);
+INSERT INTO accounts VALUES (1, 'Ada', 100), (2, 'Bo', 50);
+"""
+sql = """
+UPDATE accounts SET balance = 90 WHERE id = 1;
+BEGIN;
+UPDATE accounts SET balance = 80 WHERE id = 1;
+DELETE FROM accounts WHERE id = 2;
+ROLLBACK;
+VACUUM accounts;
+SELECT * FROM accounts;
+"""
+what = "**Multi-Version Concurrency Control**: PostgreSQL never changes a row in place. An UPDATE writes a new version and stamps the old one as ended; a DELETE only stamps it. Each reader picks the versions its snapshot says are current."
+need = "Because old versions stay readable, a long report never blocks a writer and a writer never blocks a reader. The cost is old versions piling up until VACUUM clears them."
+analogy = "A notice board where you pin the new notice next to the old one and cross the old one out. Anyone mid-way through reading still sees the one they started on. A cleaner removes the crossed-out ones later."
+how = ["Every version stores xmin (the transaction that made it) and xmax (the one that ended it).", "UPDATE = new version + xmax on the old one.", "DELETE = xmax only. ROLLBACK = the transaction is marked rolled back; nothing is undone on disk.", "VACUUM frees versions no snapshot can see any more."]
+takeaways = ["Readers don't block writers; writers don't block readers.", "Writers still block writers on the same row.", "Every update leaves an old version behind.", "Autovacuum keeps this tidy; heavy-update tables need it to keep up."]
+mistake = "Updating every row of a huge table in one go. You've just doubled the table's size on disk until VACUUM catches up."
+play = "SELECT ctid, xmin, xmax, account_id, balance FROM accounts WHERE account_id IN (101, 102);\nUPDATE accounts SET balance = balance WHERE account_id = 101;\nSELECT ctid, xmin, xmax, account_id, balance FROM accounts WHERE account_id IN (101, 102);"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "Ada's balance changes to 90. Look at the page: there are now **two** versions of Ada. The 100 one is ended by this update; the 90 one is new. Both are still stored."
+expect = "ok"
+
+[[concept.steps]]
+say = "A transaction starts."
+expect = "ok"
+
+[[concept.steps]]
+say = "Another update: a third Ada version (80), not committed yet. Another session still sees 90."
+expect = "ok"
+
+[[concept.steps]]
+say = "Deleting Bo just stamps Bo's version with this transaction's id. The row is still on the page."
+expect = "ok"
+
+[[concept.steps]]
+say = "Rollback. PostgreSQL doesn't copy anything back: the transaction is marked rolled back, so the 80 version and Bo's deletion simply stop counting."
+expect = "ok"
+
+[[concept.steps]]
+say = "VACUUM frees the slots of versions nobody can see any more: Ada's 100 (replaced) and the rolled-back 80."
+expect = "ok"
+
+[[concept.steps]]
+say = "Ada 90, Bo 50, exactly what the committed history says."
+expect = "ok"
+
+[[concept.quiz]]
+q = "What does an UPDATE do to the old version of a row in PostgreSQL?"
+opts = ["Overwrites it in place", "Stamps it as ended (xmax) and leaves it for VACUUM", "Moves it to a log table"]
+a = 1
+why = "MVCC keeps the old version so existing snapshots can still read it. VACUUM frees it once no one can."
+
+[[concept]]
+id = "write-ahead-logging"
+title = "Write-ahead log: write it down first"
+sim = "versions"
+keywords = ["wal", "write-ahead log", "write ahead logging", "lsn", "durability", "crash recovery"]
+setup = """
+CREATE TABLE readings (
+  id      integer PRIMARY KEY,
+  sensor  text NOT NULL,
+  value   integer NOT NULL
+);
+INSERT INTO readings SELECT g, 'sensor-' || (g % 3), g * 7 % 50 FROM generate_series(1, 6) g;
+"""
+sql = """
+SELECT * FROM readings WHERE value > 20;
+INSERT INTO readings VALUES (7, 'sensor-1', 33);
+UPDATE readings SET value = value + 1;
+DELETE FROM readings WHERE id = 7;
+"""
+what = "Before PostgreSQL changes a table page, it appends a record of the change to the **write-ahead log** (WAL). A commit is durable once its WAL records are on disk; the table pages can be written later. After a crash, PostgreSQL replays the WAL to rebuild any page changes that were lost."
+need = "Writing every touched table page to disk at every commit would be slow and scattered. Appending to one log is fast, and it's all that's needed to recover. The same log feeds replicas and point-in-time backups."
+analogy = "A shop keeping a till roll. Every sale is printed on the roll first; restocking the shelves can wait. If the shop floods, the roll tells you exactly what was sold."
+how = ["Each change makes WAL records: which page, what changed.", "Each record has a position, the **LSN** (log sequence number).", "COMMIT waits until the WAL up to its records is flushed to disk.", "A crash restarts from the last checkpoint and replays the WAL forward."]
+takeaways = ["Log first, pages later: that's the 'write-ahead'.", "Reads write no WAL; every change does.", "Bigger changes write more WAL.", "Replication and backups are built on the same WAL."]
+mistake = "Turning off `fsync` or `synchronous_commit` for speed without understanding it: the last commits can vanish after a crash."
+play = "SELECT pg_current_wal_lsn();\nUPDATE accounts SET balance = balance WHERE account_id < 110;\nSELECT pg_current_wal_lsn();"
+play_ds = "bank"
+
+[[concept.steps]]
+say = "A plain read. Watch the WAL figure at the top: reading writes **nothing** to the log."
+expect = "ok"
+
+[[concept.steps]]
+say = "One new row: PostgreSQL logs the insert (and its index entry) before touching the page. The bytes written are measured from the real WAL position before and after."
+expect = "ok"
+
+[[concept.steps]]
+say = "Updating all 7 rows writes 7 new versions, so far more WAL than the single insert."
+expect = "ok"
+
+[[concept.steps]]
+say = "A delete is logged too, even though it only stamps xmax. Every change is in the log, in order: that's what makes replay after a crash possible."
+expect = "ok"
+
+[[concept.quiz]]
+q = "When is a COMMIT safe from a crash in PostgreSQL?"
+opts = ["When the table pages are on disk", "When its WAL records are flushed to disk", "When VACUUM has run"]
+a = 1
+why = "PostgreSQL can rebuild any page change from the WAL, so a flushed log is enough for durability."
+
+[[concept]]
+id = "connection-pooling"
+title = "Connection pooling: reuse, don't reconnect"
+sim = "pool"
+engine = "model"
+keywords = ["connection pool", "pgbouncer", "max_connections", "too many clients"]
+setup = """
+CREATE TABLE products (id integer PRIMARY KEY, name text NOT NULL, price integer NOT NULL);
+INSERT INTO products VALUES (1, 'kettle', 30), (2, 'toaster', 45), (3, 'lamp', 22);
+"""
+sql = "SELECT name, price FROM products WHERE id = 2"
+pool = {clients = 8, max = 5, size = 3, open = 3, run = 1}
+what = "Opening a PostgreSQL connection means starting a new server process, checking the password and setting up memory. A **pool** opens a few connections once and lends them to requests one after another."
+need = "A web app may serve hundreds of requests a second, each needing the database for a moment. Connecting for each is slow, and PostgreSQL refuses new connections past `max_connections`."
+analogy = "A taxi rank. Instead of buying a car for every trip, travellers queue briefly and share the cars waiting there."
+how = ["Without a pool: each request connects, runs its query, disconnects.", "Past the server's limit, new connections are refused.", "With a pool: a few connections stay open.", "Requests borrow one, run, and hand it back; extra requests queue for a moment."]
+takeaways = ["Connecting costs far more than a small query.", "A pool caps how many connections the server must handle.", "Pools live in the app (a driver pool) or in front of the server (PgBouncer).", "Pool size: enough to keep the server busy, not hundreds."]
+mistake = "Setting the pool to hundreds of connections 'to be safe'. The server then juggles hundreds of processes and gets slower, not faster."
+play = "SELECT count(*) AS my_connections FROM pg_stat_activity;\nSHOW max_connections;"
+play_ds = "shop"
+
+[[concept.quiz]]
+q = "A pool of 3 connections serves 8 requests. What happens to requests 4 to 8?"
+opts = ["They are refused", "They wait briefly for a free connection", "They open their own connections"]
+a = 1
+why = "A pool queues requests until a connection is handed back. Nobody pays the cost of connecting."
+
+[[concept]]
+id = "read-replicas"
+title = "Read replicas: spread the reads"
+sim = "nodes"
+engine = "model"
+nodes = ["primary", "replica1", "replica2"]
+keywords = ["read replica", "replica lag", "stale read", "read scaling"]
+setup = """
+CREATE TABLE posts (id integer PRIMARY KEY, author text NOT NULL, likes integer NOT NULL);
+INSERT INTO posts VALUES (1, 'Ines', 4), (2, 'Ravi', 9);
+"""
+sql = """
+replica1: SELECT * FROM posts;
+replica2: SELECT * FROM posts WHERE id = 2;
+primary: UPDATE posts SET likes = likes + 1 WHERE id = 1;
+replica1: SELECT likes FROM posts WHERE id = 1;
+replica1: APPLY;
+replica1: SELECT likes FROM posts WHERE id = 1;
+replica2: UPDATE posts SET likes = 0;
+"""
+what = "A **read replica** is a copy of the database that follows the primary's changes and answers read-only queries. Apps send writes to the primary and spread reads across replicas."
+need = "Most apps read far more than they write. Replicas add read capacity without touching the primary, but a replica can lag a little behind."
+analogy = "A newspaper printed in several cities from the same master copy. Readers in each city get a nearby copy, but a late correction reaches some presses after others."
+how = ["Writes go to the primary only.", "The primary's changes flow to each replica through the log.", "Reads can go to any replica.", "A read right after a write may hit a replica that hasn't applied it yet: a stale read."]
+takeaways = ["Replicas scale reads, not writes.", "Replicas are read-only.", "Expect a small lag; read from the primary when you must see your own write.", "Lag grows when a replica falls behind on applying changes."]
+mistake = "Writing a comment on the primary and immediately loading the page from a replica. The user doesn't see their own comment and posts it again."
+play = "SELECT pg_is_in_recovery() AS is_replica;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "Reads go to the replicas, which hold full copies of the table."
+expect = "ok"
+
+[[concept.steps]]
+say = "Another read, on the second replica. The primary did no work for either."
+expect = "ok"
+
+[[concept.steps]]
+say = "A like on post 1 is a write, so it goes to the **primary**. It commits there and joins the change log."
+expect = "ok"
+
+[[concept.steps]]
+say = "Reading post 1 from replica1 straight away: still **4**. The replica hasn't applied the change yet: a stale read."
+expect = "ok"
+
+[[concept.steps]]
+say = "replica1 applies the change from the log."
+expect = "ok"
+
+[[concept.steps]]
+say = "Now replica1 says 5, like the primary. replica2 is still one change behind."
+expect = "ok"
+
+[[concept.steps]]
+say = "Writing on a replica is refused: replicas are read-only."
+expect = "error"
+
+[[concept.quiz]]
+q = "A user updates their profile, then the page reloads from a replica and shows the old name. Why?"
+opts = ["The write failed", "The replica hadn't applied the change yet", "Replicas ignore updates"]
+a = 1
+why = "Replication is usually asynchronous, so a replica can be a moment behind the primary."
+
+[[concept]]
+id = "replication"
+title = "Replication: shipping the log"
+sim = "nodes"
+engine = "model"
+nodes = ["primary", "replica"]
+keywords = ["replication", "streaming replication", "wal shipping", "synchronous", "asynchronous", "lag"]
+setup = """
+CREATE TABLE orders (id integer PRIMARY KEY, item text NOT NULL, status text NOT NULL);
+INSERT INTO orders VALUES (1, 'lamp', 'paid'), (2, 'desk', 'paid');
+"""
+sql = """
+primary: UPDATE orders SET status = 'shipped' WHERE id = 1;
+primary: INSERT INTO orders VALUES (3, 'chair', 'paid');
+replica: SELECT * FROM orders;
+replica: APPLY;
+replica: SELECT * FROM orders;
+"""
+what = "Replication keeps another server in step with the primary by sending it the primary's **write-ahead log**. The replica replays the log records in order, so its tables end up identical."
+need = "A second up-to-date copy protects against losing a machine, and serves reads. It's built on the WAL the primary writes anyway."
+analogy = "A secretary copying the minutes of a meeting line by line into a second book in another building, in the same order they were written."
+how = ["The primary writes WAL for every change.", "It streams those records to the replica.", "The replica applies them in order.", "**Asynchronous**: the primary commits without waiting (fast, may lag). **Synchronous**: commit waits for the replica to confirm (no loss, slower)."]
+takeaways = ["Replication ships changes, not whole tables.", "Order matters: records are applied exactly in log order.", "Async can lose the last commits if the primary dies.", "Sync trades commit speed for safety."]
+play = "SELECT pg_current_wal_lsn() AS primary_position;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "The primary ships order 1. The change is committed and added to the log as #1."
+expect = "ok"
+
+[[concept.steps]]
+say = "A new order: change #2 in the log."
+expect = "ok"
+
+[[concept.steps]]
+say = "The replica answers from its copy, which hasn't applied either change: 2 changes behind."
+expect = "ok"
+
+[[concept.steps]]
+say = "The replica applies #1 and #2, in order."
+expect = "ok"
+
+[[concept.steps]]
+say = "Its copy now matches the primary row for row."
+expect = "ok"
+
+[[concept.quiz]]
+q = "With asynchronous replication, the primary crashes right after a commit. What can happen?"
+opts = ["Nothing is ever lost", "That last commit may be missing on the replica", "The replica crashes too"]
+a = 1
+why = "Async means the primary didn't wait for the replica, so the newest changes may not have arrived."
+
+[[concept]]
+id = "partitioning"
+title = "Partitioning: one table, many pieces"
+sim = "plans"
+keywords = ["partitioning", "partition pruning", "range partition", "partition by"]
+setup = """
+CREATE TABLE events (id integer, day date NOT NULL, kind text NOT NULL);
+INSERT INTO events SELECT g, date '2026-01-01' + (g % 360), (ARRAY['view','click','buy'])[1 + g % 3] FROM generate_series(1, 7200) g;
+CREATE TABLE events_p (id integer, day date NOT NULL, kind text NOT NULL) PARTITION BY RANGE (day);
+CREATE TABLE events_q1 PARTITION OF events_p FOR VALUES FROM ('2026-01-01') TO ('2026-04-01');
+CREATE TABLE events_q2 PARTITION OF events_p FOR VALUES FROM ('2026-04-01') TO ('2026-07-01');
+CREATE TABLE events_q3 PARTITION OF events_p FOR VALUES FROM ('2026-07-01') TO ('2026-10-01');
+CREATE TABLE events_q4 PARTITION OF events_p FOR VALUES FROM ('2026-10-01') TO ('2027-01-01');
+INSERT INTO events_p SELECT * FROM events;
+"""
+sql = "SELECT count(*) FROM events WHERE day BETWEEN '2026-05-01' AND '2026-05-07'"
+what = "Partitioning splits one big table into smaller tables (**partitions**), each holding a range of values, such as one quarter of dates. Queries still use the parent table's name; PostgreSQL skips partitions that can't contain matching rows (**partition pruning**)."
+need = "Time-based data grows forever. Partitioning lets a query for last week read one small piece, and lets you drop a whole old quarter instantly instead of deleting millions of rows."
+analogy = "Filing receipts in one folder per quarter. To find a May receipt you open only the April–June folder."
+how = ["`PARTITION BY RANGE (day)` on the parent table.", "One partition per range: `FOR VALUES FROM … TO …`.", "Inserts are routed to the right partition automatically.", "A WHERE on `day` lets the planner prune the others."]
+takeaways = ["Same table name for queries, many tables underneath.", "Pruning only works when the WHERE uses the partition key.", "Dropping a partition is instant archiving.", "Too many tiny partitions makes planning slower."]
+mistake = "Partitioning by a column your queries never filter on. Every query then reads every partition."
+play = "CREATE TABLE IF NOT EXISTS visits (day date NOT NULL, page text NOT NULL) PARTITION BY RANGE (day);\nCREATE TABLE IF NOT EXISTS visits_h1 PARTITION OF visits FOR VALUES FROM ('2026-01-01') TO ('2026-07-01');\nCREATE TABLE IF NOT EXISTS visits_h2 PARTITION OF visits FOR VALUES FROM ('2026-07-01') TO ('2027-01-01');\nINSERT INTO visits VALUES ('2026-02-10', 'home'), ('2026-09-03', 'cart');\nSELECT tableoid::regclass AS partition, * FROM visits;\nEXPLAIN SELECT * FROM visits WHERE day = '2026-09-03';"
+play_ds = "shop"
+
+[[concept.variants]]
+label = "one big table"
+say = "On the plain table, PostgreSQL reads every page of all 7,200 events to find one week."
+
+[[concept.variants]]
+label = "partitioned by quarter"
+sql = "SELECT count(*) FROM events_p WHERE day BETWEEN '2026-05-01' AND '2026-05-07'"
+say = "On the partitioned table, the plan touches only **events_q2**. The other three quarters are pruned before execution."
+
+[concept.say]
+done = "Same count from both. The partitioned table reads about a quarter of the pages, because three partitions are never opened."
+
+[[concept.quiz]]
+q = "A table is partitioned by `day`. Which query benefits from pruning?"
+opts = ["WHERE kind = 'buy'", "WHERE day >= '2026-12-01'", "ORDER BY id"]
+a = 1
+why = "Pruning works on the partition key. Only a condition on `day` tells PostgreSQL which partitions to skip."
+
+[[concept]]
+id = "sharding"
+title = "Sharding: rows spread across servers"
+sim = "nodes"
+engine = "model"
+nodes = ["shard0", "shard1", "shard2"]
+shard = {table = "users", key = "user_id"}
+keywords = ["sharding", "shard key", "horizontal scaling", "scatter gather", "router"]
+setup = """
+CREATE TABLE users (user_id integer PRIMARY KEY, name text NOT NULL, country text NOT NULL);
+INSERT INTO users SELECT g, (ARRAY['Ana','Ben','Cy','Dee','Eli','Fay','Gus','Hal','Ivy'])[g], (ARRAY['IN','US','DE'])[1 + g % 3] FROM generate_series(1, 9) g;
+"""
+sql = """
+router: SELECT * FROM users WHERE user_id = 7;
+router: INSERT INTO users (user_id, name, country) VALUES (10, 'Mina', 'IN');
+router: SELECT name FROM users WHERE country = 'IN';
+router: SELECT count(*) FROM users;
+"""
+what = "Sharding splits a table's rows across several servers. A **shard key** (here `user_id`) decides where each row lives, usually by hashing it. A router sends each query to the right shard, or to all of them when the query has no key."
+need = "When one server can't hold the data or take the writes, more servers can, as long as most queries name the shard key."
+analogy = "A library split across three buildings by the first letter of the author. Looking up one author? One building. 'Every book about cats'? You must visit all three."
+how = ["Pick a shard key that most queries use.", "Each row goes to `hash(key) % number_of_shards`.", "A query with the key goes to one shard.", "A query without it goes to every shard, and the answers must be combined."]
+takeaways = ["Queries by shard key are cheap: one shard.", "Queries without it fan out to all shards.", "Aggregates must be combined by the router, not just stuck together.", "Changing the number of shards means moving rows."]
+mistake = "Sharding by a key your main queries don't use, so nearly every query fans out to every shard."
+play = "SELECT customer_id, abs(hashtext(customer_id::text)) % 3 AS shard\nFROM customers ORDER BY customer_id;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "`user_id = 7` names the shard key. The router hashes 7 and sends the query to one shard only."
+expect = "ok"
+
+[[concept.steps]]
+say = "A new user is written to the shard its id hashes to."
+expect = "ok"
+
+[[concept.steps]]
+say = "No `user_id` in this query, so it must ask **every** shard. Here the rows they return can simply be put together."
+expect = "ok"
+
+[[concept.steps]]
+say = "A count also fans out, but each shard counts only its own rows. The router has to **add** the three counts; listing them side by side would be wrong."
+expect = "ok"
+
+[[concept.quiz]]
+q = "Users are sharded by user_id. Which query touches only one shard?"
+opts = ["SELECT * FROM users WHERE country = 'DE'", "SELECT * FROM users WHERE user_id = 42", "SELECT count(*) FROM users"]
+a = 1
+why = "Only the query that names the shard key can be routed to a single shard."
+
+[[concept]]
+id = "failover"
+title = "Failover: a replica takes over"
+sim = "nodes"
+engine = "model"
+nodes = ["primary", "replica"]
+keywords = ["failover", "promote", "high availability", "data loss", "rpo"]
+setup = """
+CREATE TABLE orders (id integer PRIMARY KEY, item text NOT NULL, status text NOT NULL);
+INSERT INTO orders VALUES (1, 'lamp', 'paid'), (2, 'desk', 'paid');
+"""
+sql = """
+primary: INSERT INTO orders VALUES (3, 'chair', 'paid');
+replica: APPLY;
+primary: INSERT INTO orders VALUES (4, 'rug', 'paid');
+primary: CRASH;
+primary: SELECT * FROM orders;
+replica: PROMOTE;
+replica: INSERT INTO orders VALUES (5, 'shelf', 'paid');
+replica: SELECT * FROM orders;
+"""
+what = "**Failover** is switching to a replica when the primary fails. The replica is **promoted**: it stops following and starts taking writes. With asynchronous replication, changes it hadn't received yet are lost."
+need = "Hardware fails. A database that has to stay up needs a ready copy and a plan for switching to it."
+analogy = "A co-pilot taking the controls. They can fly the plane, but they only know what they'd been told before the pilot passed out."
+how = ["The primary stops answering.", "Something (a person or a tool) decides it's really down.", "The most up-to-date replica is promoted.", "Apps reconnect to the new primary. Anything it hadn't applied is gone."]
+takeaways = ["Failover keeps the service running.", "Async replication: the last few commits can be lost.", "Synchronous replication avoids that loss, at a speed cost.", "Never let two servers both act as primary."]
+mistake = "Letting the old primary come back and accept writes after failover. Now two servers disagree: a 'split brain'."
+play = "SELECT pg_is_in_recovery() AS still_a_replica;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "Order 3 is committed on the primary: log change #1."
+expect = "ok"
+
+[[concept.steps]]
+say = "The replica applies it. It's fully caught up."
+expect = "ok"
+
+[[concept.steps]]
+say = "Order 4 is committed on the primary as change #2. The replica hasn't received it yet."
+expect = "ok"
+
+[[concept.steps]]
+say = "The primary crashes."
+expect = "ok"
+
+[[concept.steps]]
+say = "Apps can't reach it any more."
+expect = "error"
+
+[[concept.steps]]
+say = "The replica is promoted. It never applied change #2, so **order 4 is lost**, even though the customer was told it was saved."
+expect = "ok"
+
+[[concept.steps]]
+say = "The new primary takes writes."
+expect = "ok"
+
+[[concept.steps]]
+say = "Orders 1, 2, 3 and 5. With synchronous replication, the primary would not have confirmed order 4 before the replica had it."
+expect = "ok"
+
+[[concept.quiz]]
+q = "After a failover with async replication, what may be missing?"
+opts = ["The newest commits the replica hadn't applied", "The whole database", "Only indexes"]
+a = 0
+why = "The promoted replica has everything it applied before the crash, and nothing after."
+
+[[concept]]
+id = "backup-recovery"
+title = "Backup and point-in-time recovery"
+sim = "nodes"
+engine = "model"
+nodes = ["primary"]
+keywords = ["backup", "restore", "point in time recovery", "pitr", "base backup", "wal archive"]
+setup = """
+CREATE TABLE orders (id integer PRIMARY KEY, item text NOT NULL, status text NOT NULL);
+INSERT INTO orders VALUES (1, 'lamp', 'paid'), (2, 'desk', 'paid');
+"""
+sql = """
+backup: TAKE;
+primary: INSERT INTO orders VALUES (3, 'chair', 'paid');
+primary: UPDATE orders SET status = 'shipped' WHERE id = 1;
+primary: DELETE FROM orders;
+primary: RESTORE UNTIL 2;
+primary: SELECT * FROM orders;
+"""
+what = "A **base backup** is a full copy of the database at one moment. Keep the WAL written after it, and you can rebuild the database to **any later moment** by replaying the log up to just before a mistake: point-in-time recovery."
+need = "Replicas copy mistakes instantly: a `DELETE` without a WHERE reaches every replica in a second. Only a backup plus the log lets you go back to before it happened."
+analogy = "A photo of a Lego model plus the list of every change made since. To undo a bad change, rebuild from the photo and follow the list until the step before the mistake."
+how = ["Take a base backup regularly.", "Archive the WAL continuously.", "To recover: restore the backup.", "Replay WAL up to a chosen point, then stop."]
+takeaways = ["Replicas are not backups: they copy mistakes too.", "Backup + WAL = recover to any moment.", "Test restores, or you don't really have backups.", "The older the backup, the more log to replay."]
+mistake = "Keeping backups but never testing a restore. The day you need it is the day you find out it doesn't work."
+play = "SELECT pg_current_wal_lsn() AS position_to_note;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "A full backup is taken with orders 1 and 2. The log starts empty after it."
+expect = "ok"
+
+[[concept.steps]]
+say = "Order 3 arrives: log change #1."
+expect = "ok"
+
+[[concept.steps]]
+say = "Order 1 ships: change #2."
+expect = "ok"
+
+[[concept.steps]]
+say = "Someone runs `DELETE FROM orders` with no WHERE. Every order is gone, and that's change #3."
+expect = "ok"
+
+[[concept.steps]]
+say = "Recovery: rebuild from the backup, replay changes #1 and #2, and **stop before #3**."
+expect = "ok"
+
+[[concept.steps]]
+say = "All three orders are back, with order 1 shipped. The database is exactly as it was a moment before the mistake."
+expect = "ok"
+
+[[concept.quiz]]
+q = "Why isn't a replica enough to recover from an accidental DELETE?"
+opts = ["Replicas are too slow", "The replica applies the same DELETE moments later", "Replicas can't be read"]
+a = 1
+why = "Replication copies every change, mistakes included. Point-in-time recovery from a backup and the log can stop before the mistake."
+
+[[concept]]
+id = "migrations"
+title = "Migrations: changing a live schema safely"
+sim = "versions"
+keywords = ["migration", "schema change", "alter table", "transactional ddl", "backfill"]
+setup = """
+CREATE TABLE users (
+  id    integer PRIMARY KEY,
+  name  text NOT NULL
+);
+INSERT INTO users VALUES (1, 'Ines'), (2, 'Ravi');
+"""
+sql = """
+BEGIN;
+ALTER TABLE users ADD COLUMN email text NOT NULL;
+ROLLBACK;
+BEGIN;
+ALTER TABLE users ADD COLUMN email text;
+UPDATE users SET email = lower(name) || '@mail.test';
+ALTER TABLE users ALTER COLUMN email SET NOT NULL;
+COMMIT;
+"""
+what = "A migration is a scripted change to the schema: add a column, split a table, add an index. In PostgreSQL, most schema changes (DDL) are **transactional**: put them in a transaction and a failed migration rolls back completely."
+need = "Apps evolve, and their tables have to follow while real data is in them. A half-applied migration is worse than none."
+analogy = "Renovating a shop while it's open: you put up the new shelf, move the stock onto it, and only then take down the sign pointing to the old one."
+how = ["Wrap the migration in BEGIN … COMMIT.", "Add new columns as nullable first.", "Backfill the values.", "Then add the constraint (NOT NULL, foreign key) once the data obeys it."]
+takeaways = ["DDL in PostgreSQL can be rolled back.", "Expand first (add), migrate data, then contract (constrain, drop).", "Adding a nullable column doesn't rewrite existing rows.", "Keep each migration in version control, run once, in order."]
+mistake = "Adding a NOT NULL column with no default to a table that has rows. It fails, because the existing rows would have no value."
+play = "BEGIN;\nALTER TABLE customers ADD COLUMN nickname text;\nSELECT customer_id, nickname FROM customers LIMIT 3;\nROLLBACK;"
+play_ds = "shop"
+
+[[concept.steps]]
+say = "Migration attempt 1 starts in a transaction."
+expect = "ok"
+
+[[concept.steps]]
+say = "A required `email` column can't be added: Ines and Ravi would have no email. PostgreSQL refuses."
+expect = "error"
+
+[[concept.steps]]
+say = "Rollback. Because DDL is transactional, the table is exactly as before: no half-added column."
+expect = "ok"
+
+[[concept.steps]]
+say = "Attempt 2, the safe pattern."
+expect = "ok"
+
+[[concept.steps]]
+say = "Add `email` as **nullable**. Look at the versions: the stored rows aren't rewritten; PostgreSQL reads the missing column as NULL."
+expect = "ok"
+
+[[concept.steps]]
+say = "Backfill: every user gets an email. These are new row versions, like any update."
+expect = "ok"
+
+[[concept.steps]]
+say = "Now that every row has one, `NOT NULL` can be added. PostgreSQL checks every row before accepting it."
+expect = "ok"
+
+[[concept.steps]]
+say = "Commit. The column, the data and the rule all appear together."
+expect = "ok"
+
+[[concept.quiz]]
+q = "Why add a new required column as nullable first?"
+opts = ["Nullable columns are faster", "Existing rows have no value yet; backfill, then add NOT NULL", "NOT NULL can't be added later"]
+a = 1
+why = "Existing rows would break the rule at once. Add it nullable, fill it, then enforce it."

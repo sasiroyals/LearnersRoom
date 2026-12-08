@@ -1,11 +1,11 @@
 /* 32-interview.js: the Interview page, #/interview. Learners pick a topic with the tabs (Python, Java, DSA, System
-   Design) and get that topic's interview questions, written for this site (content/interview/*.toml):
+   Design, SQL) and get that topic's interview questions, written for this site (content/interview/*.toml):
      - Questions: answer one in your own words, then compare with a strong answer, tick the points you covered,
        and rate yourself. Every question links to the lessons, simulations and problems on this site that show the
        idea running. "Check my key points" matches the answer's terms against the question's key points (rules, no model).
      - Mock interview: the scripted interview room (31-interviewer.js), with the interview kind set by the topic tab:
        Python deep dive, Java deep dive, a DSA coding round, or a system design round.
-   Routes: #/interview/<py|java|dsa|sd>, #/interview/<topic>/mock, #/interview/<topic>/<question id>.
+   SQL has no mock round (its topic sets mock:false). Routes: #/interview/<py|java|dsa|sd|sql>, #/interview/<topic>/mock, #/interview/<topic>/<question id>.
    Storage: lr.iq.rate {id: {r, at}} and lr.iq.ans {id: {t, ticks, fb:{cov, of, at}}}; both sync with the account. */
 
 const IQ_TOPICS = [
@@ -13,7 +13,10 @@ const IQ_TOPICS = [
   {key:'java', kind:'java', label:'Java'},
   {key:'dsa', kind:'coding', label:'DSA'},
   {key:'sd', kind:'system', label:'System Design', short:'Design'},
+  {key:'sql', kind:'sql', label:'SQL', mock:false},
 ];
+/* SQL questions come from the SQL module (content/sql/interview/); its own Interview tab shares this progress */
+IQ_DATA.push({topic:'sql', title:'SQL', q:SQL_INTERVIEW});
 IQ_DATA.forEach((T, i)=>{ T.key = IQ_TOPICS[i].key; });
 const IQ_BY = {}; IQ_DATA.forEach(T=> T.q.forEach(Q=>{ Q.topic = T.key; IQ_BY[Q.id] = Q; }));
 const IQ_LEVELS = ['Junior', 'Mid-level', 'Senior'];
@@ -35,7 +38,7 @@ const IQ_ICON = {
   gear:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
 };
 /* what a `see` reference opens, in the learner's words */
-const IQ_KIND = {lesson:'Lesson', dsa:'Simulation', i150:'Problem', problem:'Problem', build:'Build challenge'};
+const IQ_KIND = {lesson:'Lesson', dsa:'Simulation', i150:'Problem', problem:'Problem', build:'Build challenge', sql:'SQL lesson', sqlp:'SQL problem'};
 /* question text may mark code with backticks */
 const iqT = t=> esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
 const iqKindName = (kind, id)=> kind==='sd' ? (SD_PROBLEMS[id] ? 'Design problem' : 'Concept lab') : IQ_KIND[kind] || '';
@@ -51,14 +54,14 @@ function renderInterview(){
     <div class="cx-view" id="cx-view"></div></div>`;
   box.querySelectorAll('[data-iqt]').forEach(b=> b.onclick = ()=>{ iqGoTopic(b.dataset.iqt, iq.view==='mock' ? 'mock' : 'list'); });
   const v = $('#cx-view');
-  if(iq.view==='mock') return iqRenderMock(v);
+  if(iq.view==='mock' && iqMeta(iq.topic).mock!==false) return iqRenderMock(v);
   if(iq.view==='q' && IQ_BY[iq.id] && IQ_BY[iq.id].topic===iq.topic) return iqRenderQ(v, IQ_BY[iq.id]);
   iq.view = 'list'; iqRenderList(v);
 }
 function iqGoTopic(key, view){
   if(!iqMeta(key)) key = 'py';
   if(iq.topic!==key){ iq.topic = key; iq.lvl = 'all'; iq.round = null; cx.report = null; }
-  iq.view = view || 'list'; iq.id = null;
+  iq.view = view==='mock' && iqMeta(key).mock===false ? 'list' : view || 'list'; iq.id = null;
   if(mode!=='interview') setMode('interview'); else { renderInterview(); routeSync(); }
   window.scrollTo(0, 0);
 }
@@ -67,7 +70,7 @@ function iqHead(){
   const T = iqTopic(), n = T.q.length;
   return `<header class="cx-h iq-h"><p class="al-eye">Interview</p><h1>${esc(T.title)} interview questions</h1>
     <p>${n} questions from junior to senior level. Answer each one in your own words first, then compare. Every answer links to the part of this site that shows the idea running.</p></header>
-    <div class="seg-tabs sm iq-sw" role="tablist" aria-label="How to practise"><button type="button" role="tab" data-iqv="list" aria-selected="${iq.view!=='mock'}">Questions</button><button type="button" role="tab" data-iqv="mock" aria-selected="${iq.view==='mock'}">Mock interview</button></div>`;
+    ${iqMeta(iq.topic).mock===false ? '' : `<div class="seg-tabs sm iq-sw" role="tablist" aria-label="How to practise"><button type="button" role="tab" data-iqv="list" aria-selected="${iq.view!=='mock'}">Questions</button><button type="button" role="tab" data-iqv="mock" aria-selected="${iq.view==='mock'}">Mock interview</button></div>`}`;
 }
 function iqWireHead(v){ v.querySelectorAll('[data-iqv]').forEach(b=> b.onclick = ()=> iqGoTopic(iq.topic, b.dataset.iqv)); }
 
@@ -124,7 +127,7 @@ function iqRenderQ(v, Q){
     <div class="cx-pad"><article class="iq-q">
       <p class="al-eye">${esc(Q.area)} · ${esc(Q.level)}</p>
       <h1 class="iq-ask">${iqT(Q.q)}</h1>
-      ${Q.code ? `<pre class="iq-code"><code>${esc(Q.code.replace(/^\n+|\n+$/g, ''))}</code></pre>${Q.topic==='py' ? '<button type="button" class="btn sm iq-run" id="iq-run">Run it in the editor</button>' : ''}` : ''}
+      ${Q.code ? `<pre class="iq-code"><code>${esc(Q.code.replace(/^\n+|\n+$/g, ''))}</code></pre>${Q.topic==='py' ? '<button type="button" class="btn sm iq-run" id="iq-run">Run it in the editor</button>' : Q.ds ? '<button type="button" class="btn sm iq-run" id="iq-run">Run it in the SQL Playground</button>' : ''}` : ''}
       <section class="iq-mine"><label class="iq-lab" for="iq-text">Your answer</label>
         <textarea id="iq-text" rows="5" placeholder="Answer as you would out loud: what it is, why, and an example. Then compare." spellcheck="true"></textarea>
         <div class="cx-acts iq-acts">${open ? '' : '<button type="button" class="btn-ink" id="iq-show">Compare with a strong answer</button>'}
@@ -132,7 +135,7 @@ function iqRenderQ(v, Q){
           <span class="cx-mini" id="iq-saved"></span></div>
         <div id="iq-fbout">${fb ? iqFbHtml(Q, fb, (A.t || '').trim()!==fb.of) : ''}</div></section>
       ${open ? `<section class="iq-reveal" aria-label="A strong answer">
-        <div class="ds-card"><span class="ds-kick">A strong answer</span><p>${iqT(Q.answer)}</p></div>
+        <div class="ds-card"><span class="ds-kick">A strong answer</span>${String(Q.answer).trim().split(/\n\s*\n/).map(p=> `<p>${iqT(p.trim())}</p>`).join('')}</div>
         <div class="ds-card"><span class="ds-kick">What the interviewer listens for</span><p class="cx-mini">Tick the ones you covered.</p>
           <ul class="iq-pts">${Q.points.map((p, i)=> `<li><button type="button" class="iq-pt" data-pt="${i}" aria-pressed="${ticks.includes(i)}"><span class="iq-box" aria-hidden="true">${IQ_ICON.tick}</span>${iqT(p)}</button></li>`).join('')}</ul></div>
         <div class="cx-two"><div class="ds-card iq-trap"><span class="ds-kick">An answer that loses marks</span><p>${iqT(Q.trap)}</p></div>
@@ -149,7 +152,7 @@ function iqRenderQ(v, Q){
   $('#iq-prev').onclick = ()=>{ if(prev) iqOpen(prev); };
   $('#iq-next').onclick = ()=>{ if(next){ if(iq.round) iq.round.at = at + 1; iqOpen(next); } else if(iq.round) iqEndRound(); };
   const sh = $('#iq-show'); if(sh) sh.onclick = ()=>{ iq.open[Q.id] = true; renderInterview(); const r = $('.iq-reveal'); if(r) r.scrollIntoView({behavior: RM ? 'auto' : 'smooth', block:'start'}); };
-  const run = $('#iq-run'); if(run) run.onclick = ()=>{ if(lang!=='py') setLang('py'); prOpenCode(Q.code.replace(/^\n+/, ''), 'Interview: ' + Q.area); };
+  const run = $('#iq-run'); if(run) run.onclick = Q.ds ? ()=> sqlTryCode(Q.ds, Q.code) : ()=>{ if(lang!=='py') setLang('py'); prOpenCode(Q.code.replace(/^\n+/, ''), 'Interview: ' + Q.area); };
   $('#iq-fb').onclick = ()=> iqCheck(Q);
   v.querySelectorAll('[data-pt]').forEach(b=> b.onclick = ()=>{ const i = +b.dataset.pt; const on = b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed', on);
     iqSet(IQ_ANS, Q.id, a=>{ const t = new Set(a.ticks || []); on ? t.add(i) : t.delete(i); a.ticks = [...t].sort((x, y)=> x - y); return a; }); });
@@ -215,7 +218,7 @@ PAGES.interview = {
   },
   search(add){
     add('Interview', 'Interview questions for Python, Java, DSA and System Design', ()=> iqGoTopic(iq.topic, 'list'));
-    IQ_TOPICS.forEach(t=> add(t.label + ' mock interview', 'Interview · a live interview with a scorecard', ()=> iqGoTopic(t.key, 'mock')));
+    IQ_TOPICS.filter(t=> t.mock!==false).forEach(t=> add(t.label + ' mock interview', 'Interview · a live interview with a scorecard', ()=> iqGoTopic(t.key, 'mock')));
     IQ_DATA.forEach(T=> T.q.forEach(Q=> add(Q.q, 'Interview · ' + T.title + ' · ' + Q.level, ()=>{ iq.round = null; iqOpen(Q.id); })));
   },
 };
