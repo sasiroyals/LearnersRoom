@@ -1,6 +1,6 @@
 id = "unique-ids"
 title = "Unique ID generation"
-stage = "blocks"
+stage = "data"
 focus = "Auto-increment, UUIDs and time-ordered IDs"
 lab = "ids"
 icon = "service"

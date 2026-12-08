@@ -81,7 +81,9 @@ function sdIcon(kind){ return `<svg class="sd-art" viewBox="-34 -30 68 60" aria-
 function sdFace(n){
   return sdShape(n)
     + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g">${sdGlyph(n.kind)}</g></g>`
-    + `<text class="sd-lbl" x="${n.x}" y="${n.y+47}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`;
+    + `<text class="sd-lbl" x="${n.x}" y="${n.y+47}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`
+    /* a part many designs leave out (a CDN, a cache): marked so learners know the path works without it */
+    + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+63}" text-anchor="middle">optional</text>` : '');
 }
 /* Squeeze any line that is still wider than the space beside the object. */
 function sdFit(root){
@@ -427,7 +429,7 @@ function sdDraw(S, st, animate){
     if(!shown.has(n.id) && !ghost) return;
     const isNew = !sd.full && st && !prev.has(n.id);
     const cls = [shown.has(n.id)?'':'faint', hot.has(n.id)?'hot':'', down.has(n.id)?'down':'', sd.sel===n.id?'sel':'', isNew && animate?'new':'', n.kind==='ext'?'ext':''].join(' ');
-    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}${down.has(n.id)?', down':''}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id)?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
+    h += `<g class="sd-node k-${n.kind} ${cls}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}, ${esc(SD_KIND[n.kind]||n.kind)}${n.optional?', optional':''}${down.has(n.id)?', down':''}">${sdBlock(n)}<g class="sd-top">${sdFace(n)}</g>${down.has(n.id)?`<g class="sd-downmark" transform="translate(${n.x-NW/2+SD_ART_S-4},${n.y-NH/2+2})"><circle r="11"/><path d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5"/></g>`:''}</g>`;
   });
   /* what each box is holding right now: a counter value, a row, a cache entry */
   P.node.forEach(n=>{
@@ -461,7 +463,7 @@ function sdDraw(S, st, animate){
     c.scrollTo({left: Math.max(0, mid - c.clientWidth/2), behavior: animate ? 'smooth' : 'auto'}); }
   c.querySelectorAll('[data-node]').forEach(g=>{ const f = ()=>{ sd.sel = sd.sel===g.dataset.node ? null : g.dataset.node; sdDraw(S, st, false); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
-  if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>${n.tools?`<p class="sd-note-tools"><b>Real tools:</b> ${esc(n.tools)}</p>`:''}`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
+  if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}${n.optional?' · optional':''}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>${n.tools?`<p class="sd-note-tools"><b>Real tools:</b> ${esc(n.tools)}</p>`:''}`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
 }
 /* Concepts carry their own live numbers (round trips, hit rate, load...): a step sets them with `stats`, and they stay until changed. */
 function sdStatsHtml(stats, st){
@@ -565,6 +567,22 @@ function sdTrades(list){
     list.map(t=>`<div class="sd-trade"><div class="sd-trade-h">${esc(t.choice)}</div><div class="sd-trade-pick"><span class="sd-grade ok">We pick</span><b>${sdFmt(t.pick)}</b><span class="sd-over">over ${sdFmt(t.over)}</span></div><p>${sdFmt(t.why)}</p></div>`).join('') + `</div>` : '';
 }
 /* ---------- the lesson beside a concept ---------- */
+/* what to finish first (`needs`) and the Databases lessons that go deeper (`deeper`), from concepts/catalog.toml */
+function sdDeeper(ref){
+  const [k, id] = ref.split('/');
+  if(k==='sql' && typeof SQL_CONCEPTS!=='undefined' && SQL_CONCEPTS[id]) return {t:SQL_CONCEPTS[id].title, track:'SQL', go:()=> sqOpen(id)};
+  if(k==='nosql' && typeof NQ_LES!=='undefined' && NQ_LES[id]) return {t:NQ_LES[id].title, track:'NoSQL', go:()=> nqOpen(id)};
+  return null;
+}
+function sdLinks(id){
+  const c = SD_CONCEPT_CATALOG.find(x=> x.id===id); if(!c) return '';
+  let h = '';
+  const nd = (c.needs || []).filter(n=> SD_CONCEPTS[n]);
+  if(nd.length) h += `<h3 class="desc-h">Builds on</h3><p class="sd-mini">This lesson uses ideas from these concepts. Open one first if a word here is new.</p><div class="sd-rel">${nd.map(n=>`<button type="button" class="sd-watch" data-rel="${n}">${esc(SD_CONCEPTS[n].title)}</button>`).join('')}</div>`;
+  const dp = (c.deeper || []).map(r=> [r, sdDeeper(r)]).filter(x=> x[1]);
+  if(dp.length) h += `<h3 class="desc-h">Go deeper in Databases</h3><p class="sd-mini">The database tracks show what happens inside the database itself, on a real engine.</p><div class="sd-rel">${dp.map(([r, d])=>`<button type="button" class="sd-watch" data-deeper="${esc(r)}">${esc(d.t)} <span>${d.track}</span></button>`).join('')}</div>`;
+  return h;
+}
 function sdLesson(P, key){
   const L = P.learn; let h = '';
   if(key==='idea'){
@@ -573,6 +591,7 @@ function sdLesson(P, key){
     if(P.analogy) h += `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>`;
     if(L.key) h += `<h3 class="desc-h">Words to know</h3><dl class="sd-keys">${L.key.map(k=>`<div><dt>${esc(k.term)}</dt><dd>${sdFmt(k.means)}</dd></div>`).join('')}</dl>`;
     if(L.numbers) h += `<h3 class="desc-h">Numbers worth remembering</h3>${sdList(L.numbers,'nums')}`;
+    h += sdLinks(P.id);
   } else if(key==='how'){
     h += `<p class="sd-lead">${sdFmt(L.how_intro || 'The same ideas as the chapters on the left, one at a time. Press Watch it to replay the matching chapter.')}</p>`;
     h += L.how.map((s,i)=>`<div class="sd-hld"><div class="sd-hld-h"><span class="sd-n">${i+1}</span><h3>${esc(s.title)}</h3></div>${(s.text||[]).map(p=>`<p>${sdFmt(p)}</p>`).join('')}${s.code?`<pre class="sd-code">${esc(s.code)}</pre>`:''}${s.sim?sdWatch(s.sim):''}</div>`).join('');
@@ -610,6 +629,7 @@ function sdRenderWalk(){
   body.querySelectorAll('[data-qz]').forEach(b=> b.onclick = ()=>{ const y = body.scrollTop; sd.quiz[sd.id+'|'+b.dataset.qz] = +b.dataset.a; sd.keepScroll = true; sdRenderWalk(); sd.keepScroll = false; body.scrollTop = y; });
   body.querySelectorAll('[data-qz-reset]').forEach(b=> b.onclick = ()=>{ Object.keys(sd.quiz).forEach(k=>{ if(k.startsWith(sd.id+'|')) delete sd.quiz[k]; }); sdRenderWalk(); });
   body.querySelectorAll('[data-rel]').forEach(b=> b.onclick = ()=> sdOpen(b.dataset.rel));
+  body.querySelectorAll('[data-deeper]').forEach(b=> b.onclick = ()=>{ const d = sdDeeper(b.dataset.deeper); if(d) d.go(); });
   body.querySelectorAll('[data-deep]').forEach(b=> b.onclick = ()=>{ const y = body.scrollTop; sd.deepPick[sd.id+'|'+b.dataset.deep] = +b.dataset.o; sd.keepScroll = true; sdRenderWalk(); sd.keepScroll = false; body.scrollTop = y; });
   if(!sdIsC()) sdJourneyBind(body);
   body.querySelectorAll('[data-watch]').forEach(b=> b.onclick = ()=>{ if(sd.mode!=='watch'){ sd.mode = 'watch'; sdStop(); sdRenderProb(); } sdScenario(+b.dataset.watch, true); const c = $('#sd-canvas'); if(c && innerWidth<=980) c.scrollIntoView({behavior:RM?'auto':'smooth', block:'center'}); });

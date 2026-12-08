@@ -1,0 +1,220 @@
+id = "consistency-models"
+title = "Consistency models"
+stage = "distributed"
+focus = "Strong, eventual, read-your-writes and monotonic reads"
+lab = "consist"
+icon = "db"
+summary = "When data has several copies, a read can land on a copy that has not heard about the latest write. A **consistency model** is the promise a system makes about what reads may return. **Strong** (linearizable): every read sees the latest write, as if there were one copy. **Eventual**: copies agree if writes stop, but a read may be stale meanwhile. In between are promises users actually notice: **read your own writes**, and **monotonic reads** (a refresh never goes back in time)."
+analogy = "A shop with one price board at the entrance and copies in each aisle. Staff update the entrance board first and then walk round updating the copies. A shopper who reads an aisle copy just after a change sees the old price (eventual). If the shop promises you always see a price at least as new as one you have already seen, you never watch a price jump back (monotonic reads). If it promises that you always see the change you just asked for, you are sent to the entrance board until the aisle copy has caught up (read your writes)."
+edge = [["client", "lb"], ["lb", "api"], ["api", "leader"], ["api", "f1"], ["api", "f2"], ["leader", "f1"], ["leader", "f2"]]
+
+[[node]]
+id = "client"
+label = "Asha's phone"
+kind = "client"
+tools = "A mobile app or a browser"
+x = 90
+y = 260
+note = "Changes data and then reads it back. What it is allowed to see depends on the promise the backend makes."
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+tools = "AWS Application Load Balancer, NGINX, Envoy"
+x = 250
+y = 260
+note = "Sends each request to any API server. Consecutive requests from Asha can land on different servers, and from there on different copies of the data."
+
+[[node]]
+id = "api"
+label = "Profile service"
+kind = "service"
+tools = "Any stateless service: Node.js, Spring Boot, Django, Go"
+x = 440
+y = 260
+note = "Sends writes to the leader and chooses which copy serves each read. That choice is where the consistency promise is made or broken."
+
+[[node]]
+id = "leader"
+label = "Leader"
+kind = "db"
+tools = "PostgreSQL primary, MySQL source, a MongoDB primary"
+x = 680
+y = 110
+note = "Takes every write and always has the latest data. It copies changes to the followers, usually asynchronously."
+
+[[node]]
+id = "f1"
+label = "Follower 1"
+kind = "db"
+tools = "PostgreSQL streaming replica, MySQL replica, a MongoDB secondary"
+x = 820
+y = 260
+note = "A read-only copy that receives the leader's changes a little later: usually milliseconds, sometimes seconds when it is busy."
+
+[[node]]
+id = "f2"
+label = "Follower 2"
+kind = "db"
+tools = "PostgreSQL streaming replica, MySQL replica, a MongoDB secondary"
+x = 680
+y = 420
+note = "Another read-only copy. Each follower has its own lag, so two followers can be at different points in time."
+
+[[sim]]
+id = "stale"
+title = "Eventual: Asha saves, then sees her old name"
+intro = "Asha renames herself from \"Ash\" to \"Asha\". Reads go to any copy, and copying to followers is asynchronous."
+outro = "The write was safe on the leader, but Asha read a follower that had not received it yet. Nothing was lost: a second later every copy agreed. That is eventual consistency, and to Asha it looked like the save had failed."
+data = {leader = "name: Ash", f1 = "name: Ash", f2 = "name: Ash"}
+stats = {"Copies with the new name" = "0 of 3"}
+step = [
+  {from = "client", to = "lb", msg = "PUT name = Asha", talk = "Call me Asha from now on.", say = "Asha saves her new name."},
+  {from = "lb", to = "api", msg = "→ profile service", talk = "A profile update.", say = "The request reaches the profile service."},
+  {from = "api", to = "leader", msg = "UPDATE name = 'Asha'", talk = "Leader, store this.", say = "Writes always go to the **leader**.", ms = 3, took = "a commit on the leader", data = {leader = "name: Asha"}, stats = {"Copies with the new name" = "1 of 3"}},
+  {from = "lb", to = "client", msg = "200 saved", talk = "Saved.", say = "The leader has it, so Asha is told it is saved. Copying to the followers has started but has not finished."},
+  {from = "client", to = "lb", msg = "GET /profile (reload)", talk = "Show me my profile.", say = "Asha reloads straight away to check.", ask = {q = "Her read is sent to Follower 1, which is 100 ms behind. What does she see?", options = ["Asha", "Ash, her old name", "An error"], answer = 1, why = "The follower has not received the change yet. Any read from it returns the old value until it catches up."}},
+  {from = "api", to = "f1", msg = "SELECT name", talk = "Follower 1, Asha's name?", say = "The read goes to a follower to spread the load."},
+  {from = "f1", to = "api", msg = "Ash", talk = "Ash.", say = "The follower answers with what it has: the old name."},
+  {from = "leader", to = "f1", msg = "copy: name = Asha", talk = "Here is the change.", say = "Moments later the change arrives.", ms = 100, took = "the copying lag", data = {f1 = "name: Asha", f2 = "name: Asha"}, stats = {"Copies with the new name" = "3 of 3"}},
+]
+
+[[sim]]
+id = "ryw"
+title = "Read your writes, without sending everything to the leader"
+intro = "Same rename, but now the service remembers the position in the leader's log of Asha's last write and sends it with her reads."
+outro = "Asha always saw her own change, and her reads went to the leader only in the short window before the follower caught up. Other users, who had not just written, kept reading from followers. This is the promise users actually notice."
+data = {leader = "name: Ash", f1 = "name: Ash", f2 = "name: Ash"}
+stats = {"Reads sent to the leader" = "0"}
+step = [
+  {from = "api", to = "leader", msg = "UPDATE name = 'Asha'", talk = "Store Asha's new name.", say = "The write commits at log position **1,042**. The service returns that position to the phone in a cookie or header.", ms = 3, took = "a commit on the leader", data = {leader = "pos 1,042: Asha"}},
+  {from = "client", to = "lb", msg = "GET /profile, seen 1,042", talk = "My profile. I've seen up to 1,042.", say = "The reload carries the position of Asha's last write."},
+  {from = "lb", to = "api", msg = "→ profile service", talk = "A read with a position.", say = "The service picks a follower as usual."},
+  {from = "api", to = "f1", msg = "at least 1,042?", talk = "Follower 1, have you applied 1,042?", say = "Before reading, it checks how far the follower has got.", ask = {q = "Follower 1 is at position 1,038. What should the service do?", options = ["Read from it anyway", "Send this read to the leader, or wait briefly for the follower", "Return an error"], answer = 1, why = "The follower is behind Asha's own write. The leader (or a short wait) guarantees she sees it."}},
+  {from = "api", to = "leader", msg = "SELECT name", talk = "Leader, Asha's name please.", say = "The read goes to the leader just this once.", data = {f1 = "pos 1,038"}, stats = {"Reads sent to the leader" = "1"}},
+  {from = "leader", to = "api", msg = "Asha", talk = "Asha.", say = "Asha sees her change."},
+  {from = "leader", to = "f1", msg = "copy up to 1,042", talk = "Catch up to 1,042.", say = "The follower catches up.", ms = 100, took = "the copying lag", data = {f1 = "pos 1,042: Asha"}},
+  {from = "client", to = "lb", msg = "GET /profile, seen 1,042", talk = "Profile again.", say = "Her next reload goes to the follower, which is now far enough along.", stats = {"Reads sent to the leader" = "still 1"}},
+]
+
+[[sim]]
+id = "mono"
+title = "Monotonic reads: a refresh must not go back in time"
+intro = "Ben looks at Asha's profile twice in a row. Follower 1 is up to date, Follower 2 is a second behind."
+outro = "Ben's two reads hit copies at different points in time, so the second showed an older name than the first. Pinning each user to one copy, or sending the last position seen as in the previous chapter, stops time running backwards."
+data = {leader = "name: Asha", f1 = "name: Asha", f2 = "name: Ash (1 s behind)"}
+step = [
+  {from = "api", to = "f1", msg = "Ben: SELECT name", talk = "Follower 1, the name?", say = "Ben's first read lands on Follower 1."},
+  {from = "f1", to = "api", msg = "Asha", talk = "Asha.", say = "He sees \"Asha\"."},
+  {from = "api", to = "f2", msg = "Ben: SELECT name", talk = "Follower 2, the name?", say = "He refreshes. This time the read lands on Follower 2.", ask = {q = "What does Ben see now?", options = ["Asha, of course", "Ash: the older name, because Follower 2 is further behind"], answer = 1, why = "Different copies have different lags. Without a rule, consecutive reads can move backwards in time."}},
+  {from = "f2", to = "api", msg = "Ash", talk = "Ash.", say = "The name goes **back** to the old one. Ben is confused; with comments or prices this looks like data loss."},
+  {from = "api", to = "f1", msg = "Ben pinned to Follower 1", talk = "From now on, Ben reads from Follower 1.", say = "Fix: route each user to the same copy (for example by hashing the user ID), or send the last position seen and refuse older copies.", ask = {q = "Pinning Ben to Follower 1 gives monotonic reads. Does it also guarantee Ben sees his **own** writes?", options = ["Yes", "No: his writes go to the leader, and Follower 1 may still be behind them"], answer = 1, why = "Monotonic reads and read-your-writes are different promises. Each needs its own mechanism."}},
+  {from = "f1", to = "api", msg = "Asha", talk = "Asha, again.", say = "Ben's view only ever moves forward."},
+]
+
+[play]
+intro = "Profile reads spread over the followers; writes go to the leader. Push the traffic and see which copy fills first."
+rps = 3000
+flow = [
+  {name = "Read from Follower 1", share = 0.45, path = ["client", "lb", "api", "f1"]},
+  {name = "Read from Follower 2", share = 0.45, path = ["client", "lb", "api", "f2"]},
+  {name = "Update a profile", share = 0.1, path = ["client", "lb", "api", "leader"]},
+]
+node = [
+  {id = "api", n = 2},
+]
+goal = [
+  {text = "Push traffic until **Follower 1** goes past 100%.", overload = "f1", hold = 2, win = "Followers carry the reads. Adding followers adds read capacity, not write capacity."},
+  {text = "Serve **12,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 12000, p95 = 150, err = 1},
+  {text = "At **5,000** a second, **kill a server** and keep errors under **1%**.", rps = 5000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "As soon as data is copied, for replicas, caches or other regions, a read can reach a copy that has not heard about the latest write. A **consistency model** is the contract that says which answers a read may give.",
+  "**Strong consistency** (linearizability) behaves as if there were one copy: once a write is confirmed, every later read sees it. It needs reads and writes to coordinate (the leader, synchronous copying or a quorum), which costs latency and availability during network problems. **Eventual consistency** only promises copies converge when writes stop; reads are fast and always answered, but may be stale.",
+  "Between the two sit **session guarantees**, which match what users notice: **read your writes** (I see my own changes), **monotonic reads** (a refresh never goes back in time), and **consistent prefix** (I never see a reply before the message it answers). Most products need these for the user's own data, and can accept eventual consistency for everything else.",
+]
+flow_title = "From strongest to weakest"
+flow = [
+  {t = "Linearizable", d = "one copy, as far as anyone can tell"},
+  {t = "Causal", d = "effects never appear before their causes"},
+  {t = "Session guarantees", d = "read your writes, monotonic reads"},
+  {t = "Eventual", d = "copies agree once writes stop"},
+]
+key = [
+  {term = "Linearizable (strong)", means = "Every read returns the most recent confirmed write, as if there were a single copy."},
+  {term = "Eventual consistency", means = "If no new writes arrive, all copies eventually return the same value. Until then, reads may be stale."},
+  {term = "Read your writes", means = "A user always sees their own earlier writes, even if other users might not yet."},
+  {term = "Monotonic reads", means = "Once a user has seen a value, later reads never return an older one."},
+  {term = "Replication lag", means = "How far behind the leader a follower is, in time or log position."},
+  {term = "Log position", means = "A point in the leader's write-ahead log (an LSN in PostgreSQL, a GTID in MySQL). Comparing positions tells you whether a copy has a given write."},
+]
+numbers = [
+  "Asynchronous replica lag is usually **milliseconds**, and can reach **seconds or minutes** when a replica is busy or a large transaction is replaying.",
+  "Synchronous copying adds a round trip per write: about **1 to 2 ms** between zones, **50 to 150 ms** between regions.",
+  "A quorum read with N = 3, R = 2 waits for the second-fastest of three copies.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Eventual consistency, seen by a user", text = ["The leader confirms the write, copying to followers happens a little later, and a read that lands on a follower in between returns the old value.", "Nothing is lost and the copies converge. But a user who reloads to check their change concludes it failed."], sim = "stale"},
+  {title = "Read your writes", text = ["Remember the log position of the user's last write and send it with their reads. A copy that has not reached that position passes the read to the leader, or waits a moment.", "Simpler versions: read from the leader for a few seconds after a user writes, or always read a user's own profile from the leader."], sim = "ryw"},
+  {title = "Monotonic reads", text = ["Two reads on copies with different lags can make time run backwards. Pin each user to one copy (hash the user ID), or track the last position each user has seen.", "Each session guarantee is separate: pinning gives monotonic reads, not read-your-writes."], sim = "mono"},
+]
+choose = [
+  {q = "Users edit their profile and often reload to check it. Reads go to replicas. What do you do?", option = [
+    {name = "Send all reads to the leader", grade = "Weak", text = "Correct, but the replicas no longer take reads and the leader becomes the bottleneck."},
+    {name = "Read-your-writes: route a user's reads to the leader only until replicas pass their last write", grade = "Strong", text = "Users see their changes, and almost all reads still go to replicas.", sim = "ryw"},
+    {name = "Accept it: it is eventually consistent", grade = "Weak", text = "Users think saves fail and try again, or contact support.", sim = "stale"},
+  ]},
+  {q = "A bank balance, shown after a transfer, must never be stale. A product's review count can be. How do you handle both?", option = [
+    {name = "Make everything strongly consistent", grade = "Good", text = "Safe, but every review count read pays the coordination cost for no benefit."},
+    {name = "Choose per data: balances strongly consistent, review counts eventual", grade = "Strong", text = "Pay for strong consistency only where being wrong costs money or trust."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Reads after writes", pick = "read-your-writes for the user's own data", over = "strong consistency everywhere", why = "Users get the promise they notice; replicas keep serving almost all reads."},
+  {choice = "Copying across regions", pick = "asynchronous, with session guarantees", over = "synchronous", why = "A cross-region round trip on every write is too slow for most products; reserve it for data that must never be stale."},
+]
+related = ["news-feed", "chat", "payments"]
+
+[learn.interview]
+when = [
+  "When you add read replicas, a cache or a second region: say what reads may now return.",
+  "When asked \"is your design strongly or eventually consistent?\": answer per piece of data.",
+]
+say = [
+  {weak = "It's eventually consistent.", strong = "Feed and like counts are eventually consistent, read from replicas and caches. A user's own posts and settings are read-your-writes: we send the last write's LSN and fall back to the primary if a replica hasn't reached it."},
+  {weak = "We use strong consistency.", strong = "Balances are linearizable: reads and writes go to the leader, and in multi-region we accept the extra latency for that table only."},
+]
+traps = [
+  "Saying \"eventually consistent\" without saying what the user sees meanwhile.",
+  "Assuming one session guarantee gives the others.",
+  "Making everything strongly consistent and paying for it on every read.",
+]
+
+[[learn.check]]
+q = "What does read-your-writes promise?"
+options = ["Everyone sees every write at once", "A user always sees their own earlier writes", "Writes never fail"]
+answer = 1
+why = "It is a promise to the writer only. Other users may still see the old value for a moment."
+
+[[learn.check]]
+q = "Two reloads show a comment count of 12 and then 11. Which guarantee is missing?"
+options = ["Read your writes", "Monotonic reads", "Durability"]
+answer = 1
+why = "The second read came from a copy further behind than the first."
+
+[[learn.check]]
+q = "Why not make everything linearizable?"
+options = ["It loses data", "Every read and write must coordinate, which adds latency and fails during network splits", "It is not possible with databases"]
+answer = 1
+why = "Strong consistency has a real cost. Most systems pay it only for the data that needs it."
+
+[[learn.check]]
+q = "How can a service tell whether a follower already has a user's last write?"
+options = ["Ask the user", "Compare the follower's applied log position with the position of that write", "Wait one second"]
+answer = 1
+why = "Log positions (an LSN, a GTID) order every change, so they answer \"has this copy got it yet?\" exactly."

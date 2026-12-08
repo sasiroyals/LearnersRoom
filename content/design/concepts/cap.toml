@@ -1,6 +1,6 @@
 id = "cap"
 title = "Consistency and CAP"
-stage = "data"
+stage = "distributed"
 focus = "What to do when the network splits"
 lab = "cap"
 icon = "db"

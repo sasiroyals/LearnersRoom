@@ -115,3 +115,41 @@ def test_concept(path):
     assert len(L["check"]) >= 4, "at least four Check yourself questions"
     for q in L["check"]:
         assert q["q"] and len(q["options"]) >= 2 and 0 <= q["answer"] < len(q["options"]) and q["why"], q
+
+
+ROOT = FOLDER.parents[2]
+SQL_IDS = {c["id"] for p in (ROOT / "content" / "sql" / "concepts").glob("*.toml") for c in tomllib.loads(p.read_text()).get("concept", [])}
+NOSQL_IDS = {l["id"] for p in (ROOT / "content" / "nosql" / "lessons").glob("*.toml") for l in tomllib.loads(p.read_text()).get("lesson", [])}
+
+
+def test_every_listed_concept_is_written():
+    """The list never shows a lesson that does not exist (no 'Soon' rows)."""
+    written = {p.stem for p in FILES}
+    assert {c["id"] for c in CAT["concept"]} == written
+
+
+def test_free_preview_is_pinned_by_id():
+    """The free System Design concepts are chosen by id, so reordering the curriculum cannot change access."""
+    assert {c["id"] for c in CAT["concept"] if c.get("free")} == {"request-lifecycle", "dns", "http-apis", "latency"}
+    assert "c.free" in (ROOT / "src" / "js" / "07b-access.js").read_text()
+
+
+def test_prerequisites_come_first():
+    order = [c["id"] for c in CAT["concept"]]
+    for c in CAT["concept"]:
+        for n in c.get("needs", []):
+            assert n in order and order.index(n) < order.index(c["id"]), f"{c['id']} needs {n}, which must come earlier"
+
+
+def test_stages_in_order():
+    """Concepts of one stage sit together, in the order of the stages."""
+    st = [s["id"] for s in CAT["stage"]]
+    seq = [st.index(c["stage"]) for c in CAT["concept"]]
+    assert seq == sorted(seq)
+
+
+def test_deeper_links_exist():
+    for c in CAT["concept"]:
+        for ref in c.get("deeper", []):
+            kind, _, rid = ref.partition("/")
+            assert (kind == "sql" and rid in SQL_IDS) or (kind == "nosql" and rid in NOSQL_IDS), f"{c['id']}: {ref} is not a lesson"

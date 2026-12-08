@@ -1,0 +1,220 @@
+id = "raft"
+title = "Consensus and leader election (Raft)"
+stage = "distributed"
+focus = "Majorities, terms, elections and why split brain cannot commit"
+lab = "raft"
+icon = "db"
+summary = "Some decisions must be made by exactly one server at a time: who is the database leader, who holds a lock, what the next entry in a shared log is. **Consensus** lets a group of servers agree on such decisions even when some crash or the network splits. **Raft** does it with a simple rule: a **majority** must agree. One leader, elected by a majority, appends entries to a log; an entry counts as **committed** once a majority has stored it. Two majorities always overlap, so two leaders can never both commit."
+analogy = "A committee of five that can only act with three signatures. If the room splits into two and three, only the group of three can sign anything. If the chair walks out with one colleague, they can talk all they like but cannot sign, while the other three pick a new chair and carry on. When the old chair returns, the minutes show a newer chair and later decisions, and the old chair simply catches up."
+edge = [["client", "s1"], ["s1", "s2"], ["s1", "s3"], ["s1", "s4"], ["s1", "s5"], ["s2", "s3"], ["s3", "s4"], ["s4", "s5"], ["s2", "s5"], ["s3", "s5"]]
+
+[[node]]
+id = "client"
+label = "Clients"
+kind = "client"
+tools = "Kubernetes API server (to etcd), a Kafka broker (to KRaft), a database client (to CockroachDB)"
+x = 90
+y = 260
+note = "Send writes to the leader. If they reach a follower, it tells them who the leader is."
+
+[[node]]
+id = "s1"
+label = "Server 1"
+kind = "db"
+tools = "etcd, Consul, ZooKeeper (ZAB, a similar protocol), CockroachDB, TiKV, Kafka KRaft controllers"
+x = 330
+y = 260
+note = "Starts as the leader. Each server keeps the log, the current **term** (an election counter) and whom it voted for in that term."
+
+[[node]]
+id = "s2"
+label = "Server 2"
+kind = "db"
+tools = "etcd, Consul, ZooKeeper, CockroachDB"
+x = 560
+y = 90
+note = "A follower: stores what the leader sends and votes in elections."
+
+[[node]]
+id = "s3"
+label = "Server 3"
+kind = "db"
+tools = "etcd, Consul, ZooKeeper, CockroachDB"
+x = 800
+y = 160
+note = "A follower: stores what the leader sends and votes in elections."
+
+[[node]]
+id = "s4"
+label = "Server 4"
+kind = "db"
+tools = "etcd, Consul, ZooKeeper, CockroachDB"
+x = 800
+y = 380
+note = "A follower: stores what the leader sends and votes in elections."
+
+[[node]]
+id = "s5"
+label = "Server 5"
+kind = "db"
+tools = "etcd, Consul, ZooKeeper, CockroachDB"
+x = 560
+y = 440
+note = "A follower: stores what the leader sends and votes in elections."
+
+[[sim]]
+id = "commit"
+title = "A write is committed by a majority"
+intro = "Five servers, Server 1 is the leader in term 3. A client writes \"x = 7\". A majority of five is three."
+outro = "The entry was committed as soon as three of five servers had it on disk, without waiting for the slowest two. Any future leader must have every committed entry, because it needs votes from a majority, and every majority includes at least one server that has the entry."
+data = {s1 = "leader, term 3"}
+stats = {"Servers with the entry" = "0 of 5", "Committed" = "no"}
+step = [
+  {from = "client", to = "s1", msg = "x = 7", talk = "Please record x = 7.", say = "The client sends the write to the leader."},
+  {from = "s1", to = "s1", msg = "append to log, entry 41", talk = "Entry 41 in my log: x = 7.", say = "The leader appends entry 41 to its own log on disk.", ms = 1, took = "a write to the log", stats = {"Servers with the entry" = "1 of 5"}},
+  {from = "s1", to = "s2", msg = "AppendEntries 41", talk = "Server 2, store entry 41.", say = "It sends the entry to every follower in parallel."},
+  {from = "s1", to = "s3", msg = "AppendEntries 41", talk = "Server 3, store entry 41.", say = "Followers check it follows on from their log, then store it."},
+  {from = "s2", to = "s1", msg = "stored 41", talk = "Got it.", say = "Server 2 confirms.", stats = {"Servers with the entry" = "2 of 5"}},
+  {from = "s3", to = "s1", msg = "stored 41", talk = "Got it too.", say = "Server 3 confirms. Servers 4 and 5 are slow today.", stats = {"Servers with the entry" = "3 of 5"}, ask = {q = "Can the leader tell the client the write is done now?", options = ["No, it must wait for all five", "Yes: three of five is a majority, so the entry is committed"], answer = 1, why = "Committed means stored on a majority. Waiting for all would let one slow server stall everything."}},
+  {from = "s1", to = "client", msg = "committed", talk = "x = 7 is committed.", say = "The leader applies the entry and answers.", ms = 2, took = "a round trip to the third server", data = {s1 = "leader, commit 41"}, stats = {"Committed" = "yes"}},
+  {from = "s1", to = "s4", msg = "AppendEntries 41", talk = "Server 4, catch up: entry 41.", say = "The slower followers get the entry when they can; the next message also tells everyone that 41 is committed."},
+]
+
+[[sim]]
+id = "elect"
+title = "The leader dies: an election"
+intro = "Server 1 crashes. Followers expect a heartbeat from the leader every 50 ms. Each waits a **random** time between 150 and 300 ms before deciding the leader is gone."
+outro = "The follower whose timer ran out first asked for votes in a new term and won a majority. Random timeouts make it likely that one server starts before the others, so elections rarely tie, and a tie simply triggers another round. Writes paused for a few hundred milliseconds, then continued with the new leader."
+data = {s1 = "leader, term 3"}
+stats = {"Term" = "3", "Leader" = "Server 1"}
+step = [
+  {from = "s1", to = "s2", msg = "heartbeat", talk = "Still here.", say = "Normally the leader sends empty **heartbeats** to show it is alive."},
+  {from = "s1", to = "s3", msg = "(nothing)", talk = "…", say = "Server 1 crashes. No more heartbeats.", down = ["s1"], stats = {"Leader" = "none"}},
+  {from = "s3", to = "s3", msg = "timer runs out at 170 ms", talk = "No heartbeat for 170 ms. I'll stand.", say = "Server 3's random timeout is the shortest. It becomes a **candidate**, moves to **term 4** and votes for itself.", ms = 170, took = "Server 3's election timeout", data = {s3 = "candidate, term 4"}, stats = {"Term" = "4"}},
+  {from = "s3", to = "s2", msg = "vote for me, term 4", talk = "Term 4: vote for me? My log goes up to 41.", say = "It asks every server for its vote, saying how up to date its log is."},
+  {from = "s2", to = "s3", msg = "yes", talk = "Your log is as up to date as mine. Yes.", say = "A server votes for at most one candidate per term, and only if the candidate's log is at least as up to date as its own.", ask = {q = "Why refuse a candidate whose log is behind?", options = ["To be polite", "It might be missing committed entries, which would be lost if it became leader", "Older servers are slower"], answer = 1, why = "This rule is what guarantees a new leader has every committed entry."}},
+  {from = "s4", to = "s3", msg = "yes", talk = "Yes.", say = "Server 4 votes yes too. With its own vote, Server 3 has **three of five**: a majority.", stats = {"Leader" = "Server 3"}},
+  {from = "s3", to = "s5", msg = "I am leader, term 4", talk = "Leader for term 4. Heartbeats from me now.", say = "Server 3 starts sending heartbeats. Clients that try Server 1 time out and find the new leader.", ms = 2, took = "one round of votes", data = {s3 = "leader, term 4"}},
+]
+
+[[sim]]
+id = "split"
+title = "The network splits: no split brain"
+intro = "The network splits. Server 1, the leader, can reach only Server 2. Servers 3, 4 and 5 can reach each other. Both sides keep running."
+outro = "Two servers believed they were leader for a while, but only one could commit anything, because only one side had a majority. When the network healed, the old leader saw a higher term, stepped down and threw away its uncommitted entry. Majorities are how Raft avoids split brain."
+data = {s1 = "leader, term 4"}
+stats = {"Leaders that can commit" = "1"}
+step = [
+  {from = "s1", to = "s2", msg = "the network splits", talk = "Server 2? Anyone else?", say = "Servers 1 and 2 are cut off from 3, 4 and 5.", cut = [["s1", "s3"], ["s1", "s4"], ["s1", "s5"], ["s2", "s3"], ["s2", "s5"]]},
+  {from = "s4", to = "s4", msg = "no heartbeat: stand in term 5", talk = "I can't hear the leader. Term 5, vote for me?", say = "On the larger side, Server 4 times out and stands for **term 5**.", ms = 200, took = "an election timeout", data = {s4 = "candidate, term 5"}, ask = {q = "Which side of the split can elect a new leader?", options = ["Both sides", "Only the side with 3 of the 5 servers", "Neither until the network heals"], answer = 1, why = "Winning needs votes from a majority. Only the larger side has one."}},
+  {from = "s3", to = "s4", msg = "yes", talk = "Yes.", say = "Servers 3 and 5 vote for it: three of five. **Server 4 is leader for term 5.**", data = {s4 = "leader, term 5"}},
+  {from = "client", to = "s1", msg = "x = 9", talk = "Record x = 9, please.", say = "A client still talking to Server 1 sends it a write.", ask = {q = "Server 1 still thinks it is leader. Can it commit x = 9?", options = ["Yes, it is the leader", "No: with only Server 2, it has two of five, not a majority"], answer = 1, why = "Committing needs a majority to store the entry. The minority side can never reach one."}},
+  {from = "s1", to = "s2", msg = "AppendEntries x = 9", talk = "Server 2, store x = 9.", say = "Only Server 2 stores it. Two of five: the entry is **not** committed and the client gets no confirmation.", stats = {"Leaders that can commit" = "1 (Server 4)"}},
+  {from = "s4", to = "s5", msg = "x = 8, committed", talk = "x = 8, stored by 3 of 5.", say = "Meanwhile the majority side commits writes normally."},
+  {from = "s4", to = "s1", msg = "term 5 heartbeat", talk = "Term 5. I'm leader.", say = "The network heals. Server 1 sees term 5, newer than its own, and steps down. Its uncommitted x = 9 is replaced by the real log.", heal = [["s1", "s3"], ["s1", "s4"], ["s1", "s5"], ["s2", "s3"], ["s2", "s5"]], data = {s1 = "follower, term 5"}},
+]
+
+[play]
+intro = "Writes go to the leader and are copied to the followers. There is exactly one leader, so it cannot be scaled out: push the traffic and see it fill."
+rps = 2000
+flow = [
+  {name = "Write to the log", share = 1.0, path = ["client", "s1", "s2"]},
+]
+node = [
+  {id = "s1", cap = 10000, max = 1},
+  {id = "s2", cap = 20000, max = 1},
+]
+goal = [
+  {text = "Push traffic until the **leader** (Server 1) goes past 100%.", overload = "s1", hold = 2, win = "Every write goes through one leader. Consensus systems are for small, important data, not bulk traffic."},
+  {text = "Serve **8,000** writes a second with p95 under **100 ms** and under **1%** errors.", rps = 8000, p95 = 100, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Many systems need one answer that every server agrees on: which database is the primary, which scheduler instance is active, what the configuration is, which broker leads a partition. If two servers both believe they decide, you get **split brain**: two primaries accepting different writes.",
+  "**Consensus** protocols such as Raft and Paxos solve this with majorities. A group of n servers (usually 3 or 5) elects a leader with votes from a majority, and the leader commits an entry once a majority has stored it. Any two majorities share at least one server, so no two leaders can both commit, and every new leader already has every committed entry.",
+  "Consensus costs a round trip to a majority on every write and stops accepting writes when a majority cannot talk. So systems use it for small, critical metadata (etcd for Kubernetes, ZooKeeper or KRaft for Kafka, the control plane of CockroachDB), not for their bulk data path.",
+]
+flow_title = "Raft in four rules"
+flow = [
+  {t = "Terms", d = "a counter that only goes up; newer always wins"},
+  {t = "Elections", d = "random timeouts, one vote per term, majority wins"},
+  {t = "Log copying", d = "the leader appends; a majority stored = committed"},
+  {t = "Safety", d = "only up-to-date servers can be elected"},
+]
+key = [
+  {term = "Consensus", means = "A group of servers agreeing on a value or a sequence of values, despite crashes and message delays."},
+  {term = "Majority (quorum)", means = "More than half the servers: 2 of 3, 3 of 5. Any two majorities overlap."},
+  {term = "Term", means = "Raft's election counter. Each term has at most one leader; a server that sees a higher term steps down."},
+  {term = "Election timeout", means = "How long a follower waits without hearing from a leader before standing for election, randomised (often 150 to 300 ms) to avoid ties."},
+  {term = "Committed entry", means = "A log entry stored on a majority. It will survive any future leader change."},
+  {term = "Split brain", means = "Two servers acting as leader at once and accepting conflicting writes. Majorities prevent it."},
+]
+numbers = [
+  "3 servers survive **1** failure; 5 survive **2**; 7 survive **3**. 4 survive only **1**, like 3.",
+  "A commit costs one round trip to the slowest member of the fastest majority: about **1 ms** within a region, **tens of ms** across regions.",
+  "Elections usually finish within a few hundred milliseconds (Raft's paper suggests 150 to 300 ms timeouts).",
+  "etcd recommends keeping its database small (a default quota of **2 GB**, configurable up to 8 GB): consensus stores are for metadata.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Committing by majority", text = ["The leader appends an entry, sends it to all followers, and calls it committed once a majority (itself included) has it on disk.", "The slowest servers do not hold anyone up; they catch up later."], sim = "commit"},
+  {title = "Elections", text = ["A follower that stops hearing heartbeats waits a random timeout, increments the term, votes for itself and asks for votes. It wins with a majority.", "Servers refuse candidates whose logs are behind theirs, so the winner has every committed entry."], sim = "elect"},
+  {title = "No split brain", text = ["After a partition, an old leader on the minority side cannot get a majority to store anything, so it commits nothing, while the majority side elects a new leader and continues.", "When the network heals, the old leader sees the higher term and steps down."], sim = "split"},
+]
+choose = [
+  {q = "How many servers should a consensus cluster have?", option = [
+    {name = "2, for redundancy", grade = "Weak", text = "A majority of 2 is 2, so losing either one stops all writes. Worse than one server."},
+    {name = "3 or 5, spread over zones", grade = "Strong", text = "3 survives one failure, 5 survives two, and each zone failure takes at most one or two servers.", sim = "commit"},
+    {name = "As many as possible", grade = "Weak", text = "Every write must reach a majority, so more servers mean slower writes and more traffic, for little extra safety beyond 5 or 7."},
+  ]},
+  {q = "Two app instances must never both run the nightly billing job. How do you pick one?", option = [
+    {name = "Each checks a flag in a cache", grade = "Weak", text = "Two can read the flag before either sets it, and a cache failover can lose it."},
+    {name = "A lease (leader election) in etcd, ZooKeeper or Consul, with a fencing token on writes", grade = "Strong", text = "The consensus store guarantees one holder at a time; the fencing token stops a paused old holder from doing damage."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Where to use consensus", pick = "small, critical metadata (leaders, locks, config)", over = "every write of the application", why = "Each write costs a round trip to a majority and stops without one; keep the bulk data path out of it."},
+  {choice = "Cluster size", pick = "3 or 5 across zones", over = "even numbers or very large clusters", why = "Odd sizes give the most failure tolerance per server; larger clusters slow every write."},
+]
+related = ["job-scheduler", "distributed-cache", "feature-flags"]
+
+[learn.interview]
+when = [
+  "When your design has a single leader of anything (database primary, scheduler, partition owner): say how it is elected and how split brain is prevented.",
+  "When asked how a system survives a network partition.",
+]
+say = [
+  {weak = "We use a leader to avoid conflicts.", strong = "The scheduler's leader holds a lease in etcd, which runs Raft on three nodes across zones; if it dies, another instance takes the lease within seconds, and jobs carry the lease's fencing token so a paused old leader cannot double-run them."},
+  {weak = "If the network splits, both sides keep working.", strong = "On a split, only the side with a majority of the etcd members can elect a leader or commit; the minority side refuses writes. We trade availability on the minority side for never having two leaders."},
+]
+traps = [
+  "Running consensus on two servers, or on four.",
+  "Putting high-volume application data through a consensus log.",
+  "Forgetting that a deposed leader may not know it yet: use terms or fencing tokens.",
+]
+
+[[learn.check]]
+q = "A 5-server Raft cluster loses 2 servers. Can it still commit writes?"
+options = ["No", "Yes: 3 of 5 is still a majority", "Only reads"]
+answer = 1
+why = "Five servers tolerate two failures."
+
+[[learn.check]]
+q = "Why are odd cluster sizes preferred?"
+options = ["Odd numbers are faster", "Adding a server to an odd size does not increase the failures tolerated", "Raft only supports odd sizes"]
+answer = 1
+why = "4 needs 3 for a majority, so it survives 1 failure, the same as 3."
+
+[[learn.check]]
+q = "A leader is cut off with one other server out of five. What happens to writes it receives?"
+options = ["They are committed", "They are not committed, because it cannot reach a majority", "They are sent to the other side"]
+answer = 1
+why = "Without a majority nothing commits; the other side elects a new leader."
+
+[[learn.check]]
+q = "What are election timeouts randomised for?"
+options = ["Security", "So one follower usually stands first and elections rarely tie", "To save power"]
+answer = 1
+why = "If all timed out together, they would split the votes again and again."

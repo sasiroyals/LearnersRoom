@@ -1,7 +1,7 @@
 id = "load-balancing"
 title = "Load balancing"
 stage = "scale"
-focus = "Spreading requests, health checks, sticky sessions"
+focus = "Spreading requests, health checks, layer 4 and 7, draining"
 lab = "lb"
 icon = "lb"
 summary = "One server can only answer so many requests. Put several identical servers behind one address, and let a load balancer hand each request to one of them, skipping any that are broken. It is the first move in almost every design that has to grow."
@@ -133,6 +133,42 @@ step = [
   {from = "c", to = "lb", msg = "Asha's orders", talk = "Here are Asha's orders.", say = "C answers as if it had been talking to Asha all along."},
 ]
 
+[[sim]]
+id = "layers"
+title = "Layer 4 or layer 7"
+intro = "Two kinds of load balancer. A **layer 4** one sees only connections: addresses and ports. A **layer 7** one ends the HTTPS connection and reads each HTTP request, so it can route by path, header or cookie."
+outro = "The layer 4 balancer chose a server once per connection and never looked inside. The layer 7 balancer read every request, so it could send uploads to Server C and spread one connection's requests across servers, at the cost of decrypting and parsing everything."
+data = {lb = "mode: layer 4"}
+stats = {"Requests seen by the balancer" = "0", "Routed by path" = "no"}
+step = [
+  {from = "client", to = "lb", msg = "TCP connect :443", talk = "New connection, port 443.", say = "A **layer 4** balancer sees a new TCP connection: source and destination addresses and ports. The bytes inside are encrypted and it does not try to read them."},
+  {from = "lb", to = "a", msg = "whole connection → A", talk = "This connection is Server A's.", say = "It picks a server per **connection** and passes the packets through. Very fast, and it works for any protocol: HTTP, gRPC, database traffic, games.", stats = {"Requests seen by the balancer" = "0"}},
+  {from = "client", to = "lb", msg = "100 requests, same connection", talk = "My app keeps one connection open and sends everything on it.", say = "A phone keeps one HTTP/2 connection open and sends 100 requests on it.", ask = {q = "With a layer 4 balancer, where do those 100 requests go?", options = ["Spread over A, B and C", "All to Server A, because the connection is pinned to A"], answer = 1, why = "Layer 4 balances connections, not requests. Long-lived connections can leave one server much busier than the others."}},
+  {from = "lb", to = "a", msg = "all 100 → A", talk = "Same connection, so A again.", say = "Server A gets all of them. With many long-lived connections, load can end up very uneven.", data = {a = "100 requests", b = "0", c = "0"}},
+  {from = "client", to = "lb", msg = "POST /upload (HTTPS)", talk = "Here comes a 200 MB video.", say = "Now a **layer 7** balancer. It holds the certificate, decrypts the request and reads `POST /upload`.", data = {lb = "mode: layer 7"}, stats = {"Requests seen by the balancer" = "1"}},
+  {from = "lb", to = "c", msg = "/upload → C", talk = "Uploads go to the upload server.", say = "A rule sends `/upload` to Server C, kept for slow uploads, so they never hold up quick API calls.", stats = {"Routed by path" = "yes"}},
+  {from = "client", to = "lb", msg = "GET /api/orders × 2", talk = "Two quick API calls.", say = "Two API requests on the same connection.", ask = {q = "What can the layer 7 balancer do that layer 4 could not?", options = ["Nothing, it is just slower", "Send each request to a different server and route by path, because it reads every request"], answer = 1, why = "Layer 7 works per request: path rules, header and cookie rules, retries, and even spreading of one connection's requests."}},
+  {from = "lb", to = "b", msg = "request 2 → B", talk = "First to A, second to B.", say = "The requests from one connection are spread over A and B. The price: decrypting and parsing every request costs CPU and about a millisecond.", data = {a = "1 request", b = "1 request"}},
+]
+
+[[sim]]
+id = "drain"
+title = "Deploy without dropping a request"
+intro = "Server B must be restarted for a new version. Three requests are running on it, one of them a long upload. Stopping it now would break all three."
+outro = "B stopped taking new work, finished what it had, then restarted on the new version and rejoined. Do that one server at a time and the whole fleet is updated with no failed requests: a rolling deploy with connection draining."
+data = {lb = "in service: A, B, C", b = "3 in progress"}
+stats = {"Requests failed" = "0", "Servers on the new version" = "0 of 3"}
+step = [
+  {from = "lb", to = "b", msg = "deregister B (draining)", talk = "B, no new work for you. Finish what you have.", say = "The deploy tool tells the load balancer to **deregister** B. B enters **draining**: no new requests, but its open ones may finish, up to a deadline such as 30 seconds.", data = {lb = "in service: A, C · draining: B"}},
+  {from = "client", to = "lb", msg = "GET /orders", talk = "My orders, please.", say = "New requests keep arriving.", ask = {q = "Where does this new request go?", options = ["To B, it was B's turn", "To A or C: B is draining and gets no new requests"], answer = 1, why = "A draining server is out of rotation for new work but keeps its open connections until they finish or the deadline passes."}},
+  {from = "lb", to = "a", msg = "→ A", talk = "Server A, this is yours.", say = "A and C share the new traffic, so they need the spare capacity to absorb B's share for a while."},
+  {from = "b", to = "lb", msg = "2 quick replies", talk = "Done with those two.", say = "B finishes its two quick requests.", data = {b = "1 in progress (upload)"}},
+  {from = "b", to = "lb", msg = "upload finished", talk = "And the upload is done too, after 20 seconds.", say = "The upload completes inside the 30-second deadline. Anything still running at the deadline would be cut off, so set it longer than your slowest normal request.", ms = 20000, took = "the slowest in-flight request", data = {b = "0 in progress"}, stats = {"Requests failed" = "0"}},
+  {from = "lb", to = "b", msg = "stop, update, start", talk = "B is empty: safe to restart.", say = "With nothing in progress, B shuts down, starts the new version and loads its caches.", down = ["b"]},
+  {from = "lb", to = "b", msg = "GET /health", talk = "B, ready for traffic?", say = "B comes back and must pass its health checks before it gets any users. A **readiness** check should only pass once the server is truly ready.", up = ["b"]},
+  {from = "b", to = "lb", msg = "200 OK, v2", talk = "Ready, new version.", say = "B rejoins. Now the same for A, then C.", data = {lb = "in service: A, B, C", b = "v2"}, stats = {"Servers on the new version" = "1 of 3"}},
+]
+
 [play]
 intro = "Users reach one load balancer, which shares requests across three servers that keep logins in a shared session store."
 rps = 3000
@@ -175,6 +211,7 @@ key = [
   {term = "Health check", means = "A tiny request the load balancer sends every few seconds to see if a server is alive."},
   {term = "Stateless server", means = "Keeps nothing about users between requests, so any copy can serve anyone."},
   {term = "Sticky session", means = "Sending one user to the same server every time. A workaround for servers that are not stateless."},
+  {term = "Connection draining", means = "Taking a server out of rotation for new requests while letting its open requests finish, up to a deadline, before it stops."},
   {term = "Layer 4 and layer 7", means = "A layer 4 balancer only sees connections (fast, simple); a layer 7 balancer reads HTTP, so it can route by path, such as `/api` to one group of servers."},
 ]
 numbers = [
@@ -183,11 +220,13 @@ numbers = [
   "Health checks usually run every **5 to 30 seconds**; a server is dropped after **2 or 3** misses in a row.",
   "Plan for **N + 1**: enough servers that losing one still leaves enough capacity.",
 ]
-how_intro = "The four chapters on the left, explained. Press Watch it to replay one."
+how_intro = "The six chapters on the left, explained. Press Watch it to replay one."
 how = [
   {title = "Taking turns", text = ["Round robin deals requests out in order. It needs no information about the servers and works well when every request costs about the same.", "Weighted round robin gives a bigger server a bigger share."], sim = "rr"},
   {title = "Picking the least busy", text = ["Least connections sends each request to the server with the fewest open requests. It handles a mix of quick and slow requests, such as uploads, much better.", "A cheap trick that works almost as well: pick two servers at random and use the less busy one."], sim = "least"},
   {title = "Health checks hide failures", text = ["The load balancer asks each server `are you alive?` every few seconds. After a few misses it stops sending traffic there; after a few passes it adds the server back.", "This is also how you update servers without downtime: take one out, update it, put it back, then the next."], sim = "health"},
+  {title = "Layer 4 or layer 7", text = ["A layer 4 balancer routes connections by address and port without reading them. It is very fast, works for any protocol, and can pass encrypted traffic straight through, but it balances connections, not requests: one long-lived connection always lands on the same server.", "A layer 7 balancer terminates HTTPS and reads each request, so it can route by path or header, retry, add headers and spread the requests of one connection. It costs CPU and holds the certificates. Web apps usually use layer 7; databases and non-HTTP traffic use layer 4."], sim = "layers"},
+  {title = "Draining connections for safe deploys", text = ["To restart a server, deregister it first. The load balancer stops sending new requests but lets the open ones finish, up to a draining deadline (often 30 to 300 seconds).", "Then restart it, wait for its readiness check to pass, and move on to the next server. With spare capacity on the others, users never see the deploy."], sim = "drain"},
   {title = "Stateless servers make it work", text = ["If a login lived only in Server A's memory, Asha would be logged out every time she landed on B or C. Keeping sessions in a shared store fixes this.", "Sticky sessions (always sending Asha to A) also work, but if A dies she loses her session, and load gets uneven."], sim = "state"},
 ]
 choose = [
@@ -254,3 +293,15 @@ q = "What is a sticky session?"
 options = ["A session that never expires", "Sending the same user to the same server every time", "A session stored in a database"]
 answer = 1
 why = "It is a workaround for servers that keep state. A shared session store is usually better."
+
+[[learn.check]]
+q = "A mobile app sends all its requests over one long-lived HTTP/2 connection. Which balancer spreads those requests over several servers?"
+options = ["A layer 4 balancer", "A layer 7 balancer", "Either; they behave the same"]
+answer = 1
+why = "Layer 4 pins the whole connection to one server. Layer 7 reads each request and can send each to a different server."
+
+[[learn.check]]
+q = "During a rolling deploy, what does connection draining protect?"
+options = ["The database from too many writes", "Requests already running on the server being restarted", "The load balancer's certificates"]
+answer = 1
+why = "The server gets no new work but its open requests may finish before it stops, so none are cut off mid-way."

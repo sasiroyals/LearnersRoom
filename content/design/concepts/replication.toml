@@ -150,14 +150,14 @@ key = [
 ]
 numbers = [
   "Replication lag is usually **under 100 ms**, but can grow to **seconds** when a replica is busy.",
-  "Automatic failover typically takes **10 to 60 seconds**.",
+  "Automatic failover typically takes **30 seconds to 2 minutes** on managed databases (detect, promote, repoint clients); writes fail during that gap.",
   "Many setups run **1 leader + 2 replicas** across three availability zones.",
 ]
 how_intro = "The three chapters, plus the other ways to replicate."
 how = [
   {title = "Leader for writes, replicas for reads", text = ["All writes go through one leader, so there is one order of events. Replicas copy that order and serve reads. Read capacity grows with each replica."], sim = "writes"},
   {title = "Lag and stale reads", text = ["Replicas trail the leader. For most reads a second of delay is fine. For a user's own fresh changes it is not, so route their reads to the leader for a short while, or wait until the replica has caught up."], sim = "lag"},
-  {title = "Failover", text = ["When the leader dies, promote the most up-to-date replica and point writes at it. Expect seconds of failed writes, and plan for the last unreplicated writes if replication is asynchronous."], sim = "failover"},
+  {title = "Failover", text = ["When the leader dies, promote the most up-to-date replica and point writes at it. Expect tens of seconds of failed writes, and plan for the last unreplicated writes if replication is asynchronous."], sim = "failover"},
   {title = "Other setups", text = ["**Multi-leader**: a leader in each region takes local writes, and conflicts must be merged. **Leaderless** (Cassandra, DynamoDB): writes and reads go to several copies and the client needs a majority (quorum) to agree."]},
 ]
 choose = [

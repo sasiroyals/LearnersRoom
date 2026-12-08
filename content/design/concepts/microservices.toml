@@ -1,6 +1,6 @@
 id = "microservices"
 title = "Microservices and API gateways"
-stage = "blocks"
+stage = "apparch"
 focus = "Splitting a system into services, and the front door"
 icon = "gateway"
 summary = "A big app can be split into small services, each owning one job and its own data: catalog, orders, payments. Teams ship them separately and scale each one on its own. An API gateway is the one front door in front of them: it checks who you are, applies limits and routes each request to the right service. The price is that every call between services is now a network call that can be slow or fail."
@@ -162,7 +162,7 @@ goal = [
 idea = [
   "A **monolith** is one app with all the features, deployed as one unit. **Microservices** split it into small services, each owning one job and **its own data**, talking over the network. Teams can deploy, scale and pick tools for their service without waiting for each other.",
   "An **API gateway** sits in front as the single entry point. It handles the jobs every request needs (TLS, login checks, rate limits, logging) and routes each path to the right service. Clients see one address; the services behind it can change freely.",
-  "The cost is real: a function call becomes a network call that can be slow or fail, data is spread over many databases with no single transaction, and you need tracing, timeouts and retries everywhere. Start with a well-structured monolith, and split out a service when a team or a scaling need clearly asks for it.",
+  "The cost is real: a function call becomes a network call that can be slow or fail, data is spread over many databases with no single transaction, and you need tracing, timeouts and retries everywhere. Start with a **modular monolith**: one deploy, but modules with clear boundaries that own their own tables and talk only through defined interfaces. Split out a service when a team or a scaling need clearly asks for it; the module boundary becomes the service boundary.",
 ]
 flow_title = "How a request moves through a split system"
 flow = [
@@ -174,6 +174,7 @@ flow = [
 ]
 key = [
   {term = "Monolith", means = "One app and one deploy for every feature. Simple to run; harder for many teams to change at once."},
+  {term = "Modular monolith", means = "One deployable app split inside into modules with clear boundaries and their own tables, which call each other only through defined interfaces. Easy to run, and easy to split later."},
   {term = "Microservice", means = "A small service that owns one business job and its data, deployed on its own."},
   {term = "API gateway", means = "The single front door that authenticates, limits and routes requests to services."},
   {term = "Database per service", means = "Each service owns its tables; others must go through its API."},
@@ -264,3 +265,9 @@ q = "When is a monolith the better choice?"
 options = ["Never", "For a small team and a new product", "Only for websites"]
 answer = 1
 why = "It is faster to build and simpler to run until teams or load demand a split."
+
+[[learn.check]]
+q = "What makes a monolith a modular monolith?"
+options = ["It runs in containers", "Its modules have clear boundaries, own their data and call each other only through defined interfaces", "It has a gateway"]
+answer = 1
+why = "Those boundaries make it easy to change now and to split into services later."

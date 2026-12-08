@@ -1,0 +1,217 @@
+id = "distributed-transactions"
+title = "Distributed transactions and two-phase commit"
+stage = "distributed"
+focus = "All or nothing across databases, and why 2PC blocks"
+lab = "twopc"
+icon = "db"
+summary = "Inside one database, a transaction makes several changes all-or-nothing. When the changes live in **different** databases or services, no single database can promise that. **Two-phase commit (2PC)** adds a coordinator: in phase one every participant **prepares** (makes the change durable but undecided, holding its locks) and votes; in phase two the coordinator tells all to **commit**, or all to abort. It gives atomicity, at the price of extra round trips, locks held across the network, and **blocking** if the coordinator fails at the wrong moment."
+analogy = "A wedding. The officiant asks each partner \"do you?\" (prepare). Each says \"I do\" and from that moment cannot walk away alone. Only when both have said yes does the officiant declare them married (commit). If the officiant faints after both said \"I do\" but before the declaration, the couple stand there, promised but not married, until someone can find out what was decided."
+edge = [["client", "coord"], ["coord", "accA"], ["coord", "accB"], ["coord", "log"], ["other", "accA"]]
+
+[[node]]
+id = "client"
+label = "Transfer request"
+kind = "client"
+tools = "A banking app, an internal transfer job"
+x = 90
+y = 260
+note = "Wants 100 dollars moved from an account in one database to an account in another: both changes or neither."
+
+[[node]]
+id = "coord"
+label = "Coordinator"
+kind = "service"
+tools = "A transaction manager: XA in Java (Narayana, Atomikos), PostgreSQL PREPARE TRANSACTION, MySQL XA"
+x = 320
+y = 260
+note = "Runs the protocol: sends prepare, collects votes, decides, records the decision in its log, and tells everyone."
+
+[[node]]
+id = "log"
+label = "Decision log"
+kind = "store"
+tools = "The coordinator's own durable log on disk"
+x = 320
+y = 450
+note = "Where the coordinator writes \"commit\" or \"abort\" before telling anyone, so it can finish the job after a crash."
+
+[[node]]
+id = "accA"
+label = "Accounts DB (A)"
+kind = "db"
+tools = "PostgreSQL, MySQL, Oracle with XA support"
+x = 600
+y = 110
+note = "Holds Asha's account. When prepared it has written the change durably but not made it visible, and it keeps the row locked."
+
+[[node]]
+id = "accB"
+label = "Accounts DB (B)"
+kind = "db"
+tools = "PostgreSQL, MySQL, Oracle with XA support"
+x = 600
+y = 410
+note = "Holds Ben's account, in another database, possibly run by another team."
+
+[[node]]
+id = "other"
+label = "Other transactions"
+kind = "service"
+tools = "Anything else touching Asha's account: card payments, interest, statements"
+x = 850
+y = 110
+note = "Want to read or change the same rows. While a participant is prepared, they wait for its locks."
+
+[[sim]]
+id = "happy"
+title = "Two phases: prepare, then commit"
+intro = "Move 100 dollars from Asha (database A) to Ben (database B). Either both balances change or neither."
+outro = "Both participants promised in phase one, the coordinator recorded the decision, and both committed in phase two. Four messages and two forced disk writes per participant, instead of one local commit, and locks were held across the network the whole time."
+data = {accA = "Asha: 500", accB = "Ben: 200"}
+stats = {"Phase" = "none"}
+step = [
+  {from = "client", to = "coord", msg = "transfer 100, A → B", talk = "Move 100 dollars from Asha to Ben.", say = "The coordinator starts a global transaction, T-77."},
+  {from = "coord", to = "accA", msg = "PREPARE: Asha −100", talk = "Database A, prepare: take 100 from Asha. Can you commit?", say = "**Phase 1.** Each participant does the work, writes it durably, locks the rows, but does not commit.", ms = 3, took = "a round trip and a forced disk write", stats = {"Phase" = "1: prepare"}},
+  {from = "accA", to = "coord", msg = "YES (prepared)", talk = "Prepared. I promise to commit if you say so.", say = "Database A votes yes. From now on it may **not** decide on its own: it waits for the coordinator.", data = {accA = "Asha: 400? (locked)"}},
+  {from = "coord", to = "accB", msg = "PREPARE: Ben +100", talk = "Database B, prepare: add 100 for Ben.", say = "The same for database B.", ms = 3, took = "a round trip and a forced disk write"},
+  {from = "accB", to = "coord", msg = "YES (prepared)", talk = "Prepared.", say = "Both voted yes.", data = {accB = "Ben: 300? (locked)"}, ask = {q = "What must the coordinator do before telling anyone to commit?", options = ["Nothing, just send commit", "Write the decision \"commit T-77\" to its own durable log", "Ask the client again"], answer = 1, why = "If it crashed after telling one participant but not the other, the log lets it finish the job on restart."}},
+  {from = "coord", to = "log", msg = "COMMIT T-77", talk = "Decision: commit T-77.", say = "The decision is written durably. This is the moment the transaction is committed.", stats = {"Phase" = "2: commit"}},
+  {from = "coord", to = "accA", msg = "COMMIT", talk = "Commit T-77.", say = "**Phase 2.** Participants commit and release their locks.", data = {accA = "Asha: 400"}},
+  {from = "coord", to = "accB", msg = "COMMIT", talk = "Commit T-77.", say = "Both changes become visible.", ms = 3, took = "a round trip and a disk write", data = {accB = "Ben: 300"}},
+  {from = "coord", to = "client", msg = "done", talk = "Transfer complete.", say = "About 6 ms of protocol, against about 2 ms for a local commit."},
+]
+
+[[sim]]
+id = "abort"
+title = "One participant says no: everyone rolls back"
+intro = "Same transfer, but database B cannot prepare: Ben's account is frozen."
+outro = "One no vote, so the coordinator decided abort and everyone rolled back. Before anyone is told to commit, aborting is always safe: atomicity held."
+data = {accA = "Asha: 500", accB = "Ben: 200 (frozen)"}
+step = [
+  {from = "coord", to = "accA", msg = "PREPARE: Asha −100", talk = "Prepare: take 100 from Asha.", say = "Database A prepares and locks Asha's row.", ms = 3, took = "a round trip and a forced disk write"},
+  {from = "accA", to = "coord", msg = "YES", talk = "Prepared.", say = "A votes yes.", data = {accA = "Asha: 400? (locked)"}},
+  {from = "coord", to = "accB", msg = "PREPARE: Ben +100", talk = "Prepare: add 100 for Ben.", say = "B is asked."},
+  {from = "accB", to = "coord", msg = "NO", talk = "Cannot: account frozen.", say = "B votes no.", ask = {q = "A has already prepared. What happens now?", options = ["A commits anyway", "The coordinator decides abort, and A rolls back its prepared change", "Ben's account is unfrozen"], answer = 1, why = "All participants must vote yes to commit. One no means everyone aborts."}},
+  {from = "coord", to = "log", msg = "ABORT T-78", talk = "Decision: abort.", say = "The coordinator records abort."},
+  {from = "coord", to = "accA", msg = "ROLLBACK", talk = "Roll back T-78.", say = "A undoes its prepared change and releases the lock.", data = {accA = "Asha: 500"}, ask = {q = "Database A had already prepared. Is rolling it back safe?", options = ["No, it promised to commit", "Yes: it promised to obey the decision, and the decision is abort"], answer = 1, why = "A prepared participant must follow the coordinator. Abort is a valid decision as long as no commit was recorded."}},
+  {from = "coord", to = "client", msg = "failed: B refused", talk = "Transfer failed; nothing changed.", say = "Nothing changed anywhere."},
+]
+
+[[sim]]
+id = "block"
+title = "The coordinator dies at the worst moment"
+intro = "Both participants have voted yes and are prepared. Then the coordinator crashes, before telling anyone the decision."
+outro = "Prepared participants had promised to obey the decision, so they could neither commit nor abort on their own. Their locks were held until the coordinator came back, and everything else touching those rows waited. This blocking is why 2PC is rarely used across services, and why systems that need it run the coordinator itself on a consensus group."
+data = {accA = "Asha: 400? (locked)", accB = "Ben: 300? (locked)"}
+stats = {"Locks held for" = "0 s", "Transactions waiting" = "0"}
+step = [
+  {from = "coord", to = "coord", msg = "crash", talk = "…", say = "The coordinator crashes after both YES votes arrived, before writing or sending a decision.", down = ["coord"]},
+  {from = "other", to = "accA", msg = "card payment on Asha", talk = "Charge 20 dollars to Asha's account.", say = "Another transaction wants Asha's row.", ask = {q = "Can database A just abort T-79 to free Asha's row?", options = ["Yes, it is its own database", "No: it voted yes and promised to commit if told; the coordinator might have decided commit"], answer = 1, why = "A prepared participant gave up its right to decide. It must wait for the decision, or ask the coordinator."}},
+  {from = "accA", to = "other", msg = "wait: row locked", talk = "Sorry, that row is locked by T-79.", say = "The card payment waits for the lock.", ms = 30000, took = "until the coordinator recovers", stats = {"Locks held for" = "30 s", "Transactions waiting" = "1,500"}},
+  {from = "coord", to = "log", msg = "recover: no decision found", talk = "I'm back. Did I decide T-79? No record.", say = "The coordinator restarts and reads its log. No decision was recorded, so it may safely decide abort.", up = ["coord"]},
+  {from = "coord", to = "accA", msg = "ROLLBACK", talk = "Roll back T-79.", say = "Participants are released.", data = {accA = "Asha: 500"}},
+  {from = "coord", to = "accB", msg = "ROLLBACK", talk = "Roll back T-79.", say = "Both locks are freed and the queue of waiting transactions drains.", data = {accB = "Ben: 200"}, stats = {"Transactions waiting" = "0"}},
+]
+
+[play]
+intro = "Every transfer goes through the coordinator to both databases. Push the traffic and see which part fills."
+rps = 1000
+flow = [
+  {name = "Transfer", share = 1.0, path = ["client", "coord", "accA", "accB"]},
+]
+node = [
+  {id = "accA", cap = 3000, max = 4},
+  {id = "accB", cap = 3000, max = 4},
+]
+goal = [
+  {text = "Push traffic until **Accounts DB (A)** goes past 100%.", overload = "accA", hold = 2, win = "Every transfer holds locks in two databases at once, so each one's capacity limits the whole."},
+  {text = "Serve **6,000** transfers a second with p95 under **150 ms** and under **1%** errors.", rps = 6000, p95 = 150, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A transaction in one database is atomic: all changes or none. Split the data over two databases, or two services, and a crash between the two writes leaves one done and one not. A **distributed transaction** restores all-or-nothing across them.",
+  "**Two-phase commit** does it with a coordinator. **Prepare**: every participant makes its change durable but invisible, locks the rows, and votes yes or no. **Commit**: if all said yes, the coordinator records commit and tells everyone; otherwise it tells everyone to abort. A participant that voted yes has promised to obey, whatever happens.",
+  "That promise is the weakness. If the coordinator dies after the votes and before the decision, prepared participants are **blocked**, holding locks, until it returns. Add the extra round trips and the fact that every participant must be up, and 2PC is used inside one system (databases with XA, the internals of distributed databases such as Spanner or CockroachDB, which make the coordinator highly available with consensus) but rarely across independent services, where **sagas** and the **outbox** are used instead.",
+]
+flow_title = "Two-phase commit"
+flow = [
+  {t = "Prepare", d = "do the work, write it durably, lock, vote"},
+  {t = "Decide", d = "all yes: commit; any no: abort"},
+  {t = "Record", d = "write the decision durably first"},
+  {t = "Finish", d = "tell everyone; they commit or roll back"},
+]
+key = [
+  {term = "Atomic commit", means = "All participants commit or all abort, never a mix."},
+  {term = "Two-phase commit (2PC)", means = "A protocol for atomic commit: a prepare-and-vote phase, then a commit-or-abort phase."},
+  {term = "Prepared", means = "A participant has done the work durably and promised to commit if told; it can no longer abort on its own."},
+  {term = "Coordinator", means = "The process that runs 2PC: collects votes, records and sends the decision."},
+  {term = "Blocking", means = "Prepared participants waiting, with locks held, for a coordinator that has failed."},
+  {term = "XA", means = "A standard interface for 2PC between a transaction manager and databases or message brokers."},
+]
+numbers = [
+  "2PC adds about **two round trips** and **two forced disk writes** per participant to every transaction.",
+  "Every participant must be up: with each at **99.9%**, a transaction across 5 databases and a coordinator works **99.4%** of the time.",
+  "Locks are held for the whole protocol, and for as long as the coordinator is down if it fails mid-way.",
+]
+how_intro = "The three chapters on the left. Press Watch it to replay one."
+how = [
+  {title = "Prepare, then commit", text = ["In phase one each participant does the change, makes it durable, locks the rows and votes. In phase two the coordinator records its decision and tells everyone.", "The decision is durable before anyone hears it, so a coordinator restart can finish the job."], sim = "happy"},
+  {title = "A no vote aborts everyone", text = ["Until the decision is recorded, aborting is safe: participants just roll back their prepared change.", "This is the easy failure."], sim = "abort"},
+  {title = "Blocking", text = ["A participant that voted yes must wait for the decision. If the coordinator dies after the votes, locks stay held until it returns.", "Real systems make the coordinator itself fault tolerant (replicated with consensus), or avoid 2PC across services entirely."], sim = "block"},
+]
+choose = [
+  {q = "An order service and a payment service each have their own database. Placing an order must reserve stock and charge the card. How do you keep them consistent?", option = [
+    {name = "2PC across both services' databases", grade = "Weak", text = "Couples the services tightly, holds locks across the network, and blocks if the coordinator fails. Many managed databases and brokers do not support it.", sim = "block"},
+    {name = "A saga: local transactions with compensations, events via an outbox", grade = "Strong", text = "Each service stays independent; failures are handled by explicit undo steps. The cost is intermediate states other requests can see."},
+  ]},
+  {q = "You need atomic updates across rows that live on different shards of one distributed SQL database. What do you rely on?", option = [
+    {name = "The database's own distributed transactions", grade = "Strong", text = "Systems like Spanner, CockroachDB or YugabyteDB run 2PC internally with a replicated coordinator, so it does not block on one machine.", sim = "happy"},
+    {name = "Application-level retries", grade = "Weak", text = "Retries without atomicity can leave half-applied changes."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Atomicity across services", pick = "sagas with an outbox", over = "2PC", why = "Services stay independent and available; you design compensations and accept visible intermediate states."},
+  {choice = "Atomicity inside one data platform", pick = "its built-in distributed transactions", over = "home-made coordination", why = "The database makes the coordinator fault tolerant and handles recovery for you."},
+]
+related = ["payments", "ticket-booking", "inventory-hold"]
+
+[learn.interview]
+when = [
+  "When one user action must change data in two databases or services.",
+  "When asked \"why not use a distributed transaction?\".",
+]
+say = [
+  {weak = "We wrap both writes in a distributed transaction.", strong = "Across services I'd avoid 2PC: it holds locks across the network and blocks if the coordinator dies after the votes. I'd use a saga with an outbox and compensations, and keep 2PC for inside a database that runs it with a replicated coordinator."},
+  {weak = "2PC is slow.", strong = "2PC costs two extra round trips and forced writes per participant, needs every participant up, and blocks prepared participants on coordinator failure."},
+]
+traps = [
+  "Calling 2PC \"exactly-once across services\" without mentioning blocking.",
+  "Forgetting the coordinator must log its decision before sending it.",
+  "Assuming every database and broker supports XA.",
+]
+
+[[learn.check]]
+q = "What has a participant promised once it votes yes in 2PC?"
+options = ["Nothing yet", "To commit if the coordinator says commit; it can no longer abort on its own", "To commit immediately"]
+answer = 1
+why = "That promise is what makes 2PC atomic, and what makes it block."
+
+[[learn.check]]
+q = "When is the transaction actually committed?"
+options = ["When the first participant commits", "When the coordinator durably records the commit decision", "When the client is told"]
+answer = 1
+why = "After that point the outcome is fixed, even if the coordinator crashes."
+
+[[learn.check]]
+q = "Why is 2PC called a blocking protocol?"
+options = ["It uses locks", "If the coordinator fails after the votes, prepared participants must wait for it", "It blocks the network"]
+answer = 1
+why = "They cannot safely decide on their own."
+
+[[learn.check]]
+q = "What do most service-based systems use instead of 2PC?"
+options = ["Nothing", "Sagas with compensations, and the outbox for reliable events", "A single shared database for all services"]
+answer = 1
+why = "Sagas keep services independent and available."

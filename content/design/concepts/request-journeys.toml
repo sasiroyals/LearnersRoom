@@ -1,0 +1,335 @@
+id = "request-journeys"
+title = "Five request journeys"
+stage = "async"
+focus = "Read, write with an outbox, async, real-time and failed, both ways"
+lab = "journey"
+icon = "client"
+summary = "Most of what a backend does is one of five trips. A **read** that a cache can answer. A **write** that must be saved and announced exactly once. An **asynchronous** job that takes too long to wait for. A **real-time** message the server sends without being asked. And a **failed** request, where a part on the path stops answering. Follow each one in and back out, hop by hop, and the parts you have learned fall into place."
+analogy = "A restaurant on a busy night. A regular orders the soup that is already on the stove (a read from the cache). A table orders a meal and the kitchen writes the ticket and pins a copy for the bar on the same board (a write with an outbox). Someone orders a whole cake to collect tomorrow and gets a receipt (an asynchronous job). A waiter calls out \"your table's ready\" without being asked (real-time). And when the card machine freezes, the waiter tries once more, then apologises instead of leaving the guest standing there (a failed request)."
+edge = [["client", "cdn"], ["client", "lb"], ["lb", "api"], ["api", "cache"], ["api", "db"], ["api", "queue"], ["queue", "worker"], ["db", "worker"], ["worker", "store"], ["client", "rt"], ["rt", "api"], ["rt", "queue"], ["api", "ext"]]
+
+[[node]]
+id = "client"
+label = "Users' phones"
+kind = "client"
+tools = "An iPhone or Android app, a browser"
+x = 90
+y = 270
+note = "Where every journey starts and ends. The phone sends a request and waits for the response, or keeps a connection open so the server can send it messages first."
+
+[[node]]
+id = "cdn"
+label = "CDN edge"
+kind = "cdn"
+tools = "CloudFront, Cloudflare, Fastly, Akamai"
+optional = true
+x = 240
+y = 80
+note = "**Optional.** Serves the app's files (scripts, styles, images) from a city near the user. Without it, the same files come from our servers, one long round trip away. The journeys still work; they are just slower and our servers do more."
+
+[[node]]
+id = "lb"
+label = "Load balancer"
+kind = "lb"
+tools = "AWS Application Load Balancer, NGINX, Envoy, HAProxy"
+x = 250
+y = 270
+note = "Ends the HTTPS connection and hands each request to a healthy API server. Every request and every response passes through it."
+
+[[node]]
+id = "rt"
+label = "Real-time gateway"
+kind = "gateway"
+tools = "A WebSocket server (Socket.IO, ws for Node.js, Phoenix Channels), AWS API Gateway WebSockets"
+x = 250
+y = 450
+note = "Holds an open WebSocket to every phone that is online, so the server can send a message the moment it exists. Only needed for real-time features."
+
+[[node]]
+id = "api"
+label = "API servers"
+kind = "service"
+tools = "Node.js, Spring Boot, Django, Go, run as several identical copies"
+x = 450
+y = 270
+note = "Runs our code: checks who the user is, applies the rules, reads and writes data, and calls other services. Stateless, so any copy can serve any request."
+
+[[node]]
+id = "cache"
+label = "Cache"
+kind = "cache"
+tools = "Redis, Memcached"
+optional = true
+x = 450
+y = 80
+note = "**Optional.** Keeps hot answers in memory, under a millisecond away. If it is missing or down, the API reads the database instead: slower, and the database takes all the load."
+
+[[node]]
+id = "db"
+label = "Database"
+kind = "db"
+tools = "PostgreSQL, MySQL"
+x = 660
+y = 270
+note = "The source of truth. A write is only done when the database has committed it. With an outbox, the event announcing the write is committed in the same transaction."
+
+[[node]]
+id = "queue"
+label = "Queue / log"
+kind = "queue"
+tools = "Kafka, Amazon SQS, RabbitMQ, Redis Streams"
+x = 470
+y = 450
+note = "Holds messages until a consumer takes them: jobs for workers, events for other services, and chat messages on their way to the real-time gateways."
+
+[[node]]
+id = "worker"
+label = "Workers"
+kind = "worker"
+tools = "Celery, Sidekiq, a Kafka consumer, AWS Lambda, Debezium for change data capture"
+x = 680
+y = 450
+note = "Do the work nobody should wait for: exports, emails, and relaying outbox rows to the queue. They take messages at their own pace and retry on failure."
+
+[[node]]
+id = "store"
+label = "Object storage"
+kind = "store"
+tools = "Amazon S3, Google Cloud Storage, Azure Blob Storage"
+x = 880
+y = 450
+note = "Holds large finished files, such as an export, and hands them out through short-lived download links."
+
+[[node]]
+id = "ext"
+label = "Payment provider"
+kind = "ext"
+tools = "Stripe, Adyen, PayPal, Braintree"
+x = 870
+y = 110
+note = "Someone else's system. We cannot fix it when it is slow or down, so every call to it has a timeout, a limited number of retries and an idempotency key."
+
+[[sim]]
+id = "read"
+title = "Read: open a product page"
+intro = "Ben opens product 42. Follow the request in and the response back out. The CDN and the cache are **optional** parts: the page works without them, only slower and at a higher cost to the database."
+outro = "Two trips: the files from a nearby edge and the data from our servers. The data took about 90 ms, nearly all of it the network. On a cache hit the database is never touched, which is how one database serves a very busy shop."
+stats = {"Database reads" = "0"}
+step = [
+  {from = "client", to = "cdn", msg = "→ GET app.js, styles.css", talk = "My scripts and styles, please.", say = "The app's files come from a **CDN edge** in a nearby city. This part is optional: without it they come from our servers, a long round trip away.", ms = 10, took = "half a trip to a nearby edge"},
+  {from = "cdn", to = "client", msg = "← files (edge hit)", talk = "Here, I had them already.", say = "The **response** comes back from the edge. Our servers did no work at all.", ms = 10, took = "half a trip back from the edge"},
+  {from = "client", to = "lb", msg = "→ GET /api/products/42", talk = "Product 42, please.", say = "Now the data. The request crosses the internet to our region.", ms = 40, took = "half of an 80 ms round trip"},
+  {from = "lb", to = "api", msg = "→ to API server 2", talk = "Server 2 is free. Yours.", say = "The load balancer picks a healthy API server.", ms = 1, took = "inside the data centre"},
+  {from = "api", to = "cache", msg = "→ GET product:42", talk = "Cache, do you have product 42?", say = "The API asks the **cache** first.", ask = {q = "The cache is an optional part. If it were down, would the page still load?", options = ["No, the page would fail", "Yes: the API would read the database instead, more slowly and with more load on it"], answer = 1, why = "A cache is a copy. Losing it costs speed and database load, not correctness. That is why it is drawn as optional."}},
+  {from = "cache", to = "api", msg = "← miss", talk = "Not here; it expired a minute ago.", say = "A **miss**: the entry's time to live ran out."},
+  {from = "api", to = "db", msg = "→ SELECT … WHERE id = 42", talk = "Database, product 42.", say = "The API reads the source of truth.", ms = 4, took = "an indexed read", stats = {"Database reads" = "1"}},
+  {from = "db", to = "api", msg = "← 1 row", talk = "Here it is.", say = "The row comes back."},
+  {from = "api", to = "cache", msg = "→ SET product:42, 5 min", talk = "Keep this for five minutes.", say = "The API stores the answer so the next thousands of readers get a **hit**. It does this without making Ben wait for it.", data = {cache = "product:42"}},
+  {from = "api", to = "lb", msg = "← 200 OK, JSON", talk = "Product 42, done.", say = "The **response** starts its trip back.", ms = 1, took = "inside the data centre"},
+  {from = "lb", to = "client", msg = "← the product", talk = "Here's your product.", say = "Ben sees the page. The next reader within five minutes skips the database entirely.", ms = 40, took = "half a round trip back"},
+]
+
+[[sim]]
+id = "write"
+title = "Write: place an order, with an outbox"
+intro = "Asha places an order. It must be saved **and** announced (to email, stock, analytics) exactly when it is saved: never announced if not saved, never saved but forgotten."
+outro = "The order and its announcement were committed together in one transaction. A relay published the event a moment later. If anything crashed in between, the outbox row would still be there and would be sent on the next pass: nothing lost, at worst sent twice, so consumers ignore duplicates."
+stats = {"Order saved" = "no", "Event sent" = "no"}
+step = [
+  {from = "client", to = "lb", msg = "→ POST /orders, key k-91", talk = "Place my order. Here is a unique key for it.", say = "The app sends an **idempotency key** with the order, so if it retries after a dropped connection the order is not placed twice.", ms = 40, took = "half a round trip"},
+  {from = "lb", to = "api", msg = "→ to API server 1", talk = "Server 1, a new order.", say = "The load balancer picks an API server.", ms = 1, took = "inside the data centre"},
+  {from = "api", to = "db", msg = "→ BEGIN; order; outbox; COMMIT", talk = "Save order 9001, and in the same transaction a row saying OrderPlaced 9001.", say = "The **transactional outbox**: the order and an outbox row are written in **one transaction**. Either both exist or neither does.", ms = 4, took = "a small transaction and its commit", data = {db = "order 9001 + outbox row"}, stats = {"Order saved" = "yes"}, ask = {q = "Why not commit the order and then publish OrderPlaced straight to the queue?", options = ["Publishing directly is slower", "If the server dies between the commit and the publish, the order exists but no one is ever told", "Queues cannot receive messages from API servers"], answer = 1, why = "Two separate systems cannot be written atomically. The outbox turns the second write into part of the first."}},
+  {from = "db", to = "api", msg = "← committed", talk = "Both rows are safe on disk.", say = "The commit is durable."},
+  {from = "api", to = "lb", msg = "← 201 Created", talk = "Order 9001 is placed.", say = "The **response** goes back as soon as the commit is done. Asha does not wait for emails or stock updates.", ms = 1, took = "inside the data centre"},
+  {from = "lb", to = "client", msg = "← Order placed", talk = "Done! Order 9001.", say = "Asha sees her confirmation.", ms = 40, took = "half a round trip back"},
+  {from = "db", to = "worker", msg = "→ new outbox rows?", talk = "Anything new in the outbox?", say = "A **relay** (here a worker) polls the outbox table every few hundred milliseconds, or reads the database's change log (**change data capture**).", ms = 100, took = "until the relay's next look"},
+  {from = "worker", to = "queue", msg = "→ OrderPlaced 9001", talk = "Order 9001 was placed. Whoever cares, take it.", say = "The relay publishes the event.", data = {queue = "OrderPlaced 9001"}, stats = {"Event sent" = "yes"}},
+  {from = "worker", to = "db", msg = "→ mark row sent", talk = "Outbox row for 9001: sent.", say = "Only after the publish succeeds is the row marked sent. If the relay crashed just before this, it would publish again next time: **at least once**."},
+]
+
+[[sim]]
+id = "async"
+title = "Async: export my data"
+intro = "Ben asks for a download of all his orders. Building it takes about three minutes, far longer than any request should stay open."
+outro = "The request itself took under a tenth of a second: it only recorded the job. A worker did the three minutes of work in the background, and the phone learned about it through a status check. Long work goes in a queue, and the user gets a job ID, not a spinning wheel."
+stats = {"Job 77" = "not started"}
+step = [
+  {from = "client", to = "lb", msg = "→ POST /exports", talk = "Export all my orders, please.", say = "Ben asks for the export.", ms = 40, took = "half a round trip"},
+  {from = "lb", to = "api", msg = "→ to an API server", talk = "An export request.", say = "An API server takes it.", ms = 1, took = "inside the data centre"},
+  {from = "api", to = "db", msg = "→ INSERT job 77, pending", talk = "Record job 77 for Ben, pending.", say = "The API records the job so its status can be checked later.", ms = 2, took = "one insert", stats = {"Job 77" = "pending"}},
+  {from = "api", to = "queue", msg = "→ export job 77", talk = "Queue: job 77 needs doing.", say = "And puts the job on a queue.", ms = 2, took = "a queue write"},
+  {from = "api", to = "lb", msg = "← 202 Accepted, job 77", talk = "I've taken it on. Check job 77.", say = "**202 Accepted** means \"taken on, not finished\". The request closes in milliseconds.", ms = 1, took = "inside the data centre", ask = {q = "Why not keep the request open for the three minutes?", options = ["It would be fine", "Load balancers and phones cut long requests (often after 30 to 60 s), and an API thread would be stuck the whole time", "HTTP requests cannot last longer than a second"], answer = 1, why = "Long requests fail at timeouts and waste server capacity. Return a job ID and report progress separately."}},
+  {from = "lb", to = "client", msg = "← job 77 started", talk = "We'll let you know.", say = "Ben's app shows \"preparing your export\".", ms = 40, took = "half a round trip back"},
+  {from = "queue", to = "worker", msg = "→ job 77", talk = "Worker, here is job 77.", say = "A **worker** takes the job when it has room. If it crashes halfway, the message returns to the queue and another worker retries it.", stats = {"Job 77" = "running"}},
+  {from = "worker", to = "store", msg = "→ PUT export-77.zip", talk = "Here is the finished file.", say = "Three minutes later the file is written to **object storage**.", ms = 180000, took = "the export itself, in the background"},
+  {from = "worker", to = "db", msg = "→ job 77 done + link", talk = "Job 77 is done; here is the file's address.", say = "The worker marks the job done.", stats = {"Job 77" = "done"}},
+  {from = "client", to = "lb", msg = "→ GET /exports/77", talk = "Is job 77 done yet?", say = "The app checks the status every few seconds. A push notification or a WebSocket message could tell it instead, with no polling.", ms = 40, took = "half a round trip"},
+  {from = "lb", to = "client", msg = "← done, download link", talk = "Done. Download it here.", say = "The **response** carries a short-lived link to the file in object storage.", ms = 40, took = "half a round trip back"},
+]
+
+[[sim]]
+id = "realtime"
+title = "Real-time: a chat message"
+intro = "Asha sends Ben \"on my way\". Ben's phone did not ask for anything: the server has to reach him. Both phones keep a WebSocket open to the real-time gateway, but to **different** gateway servers."
+outro = "The message was saved, published once, and pushed down Ben's open connection by the gateway that holds it, about 50 ms after Asha pressed Send. No phone asked \"anything new?\"; the open connection let the server speak first."
+stats = {"Message delivered" = "no"}
+step = [
+  {from = "client", to = "rt", msg = "→ WS frame: on my way", talk = "To Ben: on my way.", say = "Asha's phone sends a frame on its already-open **WebSocket**. No new connection, no HTTP request.", ms = 40, took = "half a round trip"},
+  {from = "rt", to = "api", msg = "→ save message", talk = "Chat service, store this for chat 12.", say = "The gateway passes the message to the chat API.", ms = 1, took = "inside the data centre"},
+  {from = "api", to = "db", msg = "→ INSERT message", talk = "Save it, message 5,031 in chat 12.", say = "The message is saved first, so it is not lost if Ben is offline.", ms = 3, took = "one insert"},
+  {from = "api", to = "queue", msg = "→ publish chat:12", talk = "New message on chat 12.", say = "The API **publishes** the message on the chat's channel.", ms = 1, took = "a publish", ask = {q = "Ben's WebSocket is held by a different gateway server than Asha's. How does the message reach it?", options = ["The load balancer forwards it there", "Every gateway subscribes to the channels of the people connected to it, so the right one receives the publish", "It is sent to every phone in the world"], answer = 1, why = "A pub/sub layer (Redis, Kafka, NATS) connects the gateways. Each subscribes for the users it holds, so a message reaches exactly the servers that need it."}},
+  {from = "queue", to = "rt", msg = "← chat:12 message", talk = "Gateway 3, a message for someone you hold.", say = "Gateway 3, which holds Ben's connection, receives it.", ms = 1, took = "pub/sub delivery"},
+  {from = "rt", to = "client", msg = "← push to Ben", talk = "Ben, new message: on my way.", say = "The **response** here is a push: the gateway writes the message down Ben's open WebSocket.", ms = 40, took = "half a round trip to Ben", stats = {"Message delivered" = "yes"}},
+  {from = "client", to = "rt", msg = "→ ack 5,031", talk = "Got it.", say = "Ben's phone acknowledges, so Asha can see two ticks. If Ben had been offline, he would fetch missed messages from the database when he reconnects."},
+]
+
+[[sim]]
+id = "failed"
+title = "Failed: the payment provider stops answering"
+intro = "Asha pays for order 9001. Our code is fine, but the payment provider, someone else's system, is struggling. Watch what protects her and our servers."
+outro = "A timeout stopped the wait at one second, a retry with the same idempotency key succeeded without charging twice, and when the provider went down completely the circuit breaker made later payments fail in milliseconds with a clear message instead of hanging. Failure was expected, bounded and explained."
+stats = {"Charges" = "0", "Longest wait" = "0 s"}
+step = [
+  {from = "client", to = "lb", msg = "→ POST /pay, key k-92", talk = "Pay for order 9001. Key k-92.", say = "The payment request carries an **idempotency key**.", ms = 40, took = "half a round trip"},
+  {from = "lb", to = "api", msg = "→ to API server 3", talk = "Server 3, a payment.", say = "An API server takes it.", ms = 1, took = "inside the data centre"},
+  {from = "api", to = "ext", msg = "→ charge $48, key k-92", talk = "Charge 48 dollars, key k-92.", say = "The API calls the provider with a **timeout** of one second."},
+  {from = "api", to = "api", msg = "no reply: timeout", talk = "One second and nothing. I stop waiting.", say = "The provider is slow and does not answer in time. Without a timeout, Asha and an API thread would wait until the phone gave up, perhaps 30 seconds.", ms = 1000, took = "the timeout", stats = {"Longest wait" = "1 s"}},
+  {from = "api", to = "ext", msg = "→ retry, same key k-92", talk = "Again: charge 48 dollars, key k-92.", say = "After a short **backoff** the API retries once, with the **same** key.", ms = 100, took = "the backoff before retrying", ask = {q = "The first call may have charged the card before timing out. Why is this retry safe?", options = ["It isn't: Asha may pay twice", "The provider sees key k-92 again and returns the first result instead of charging again"], answer = 1, why = "An idempotency key makes a repeated request return the original outcome. Retries without one risk double charges."}},
+  {from = "ext", to = "api", msg = "← already charged (k-92)", talk = "Key k-92: that one went through. Here's the receipt.", say = "The first call had in fact gone through. The provider returns that result; Asha is charged once.", ms = 300, took = "the provider's normal answer", stats = {"Charges" = "1"}},
+  {from = "api", to = "lb", msg = "← 200 paid", talk = "Payment confirmed.", say = "The **response** goes back.", ms = 1, took = "inside the data centre"},
+  {from = "lb", to = "client", msg = "← paid", talk = "Paid. Thank you!", say = "Asha sees her confirmation about 1.5 seconds after pressing Pay.", ms = 40, took = "half a round trip back"},
+  {from = "api", to = "ext", msg = "→ later: 5 timeouts in a row", talk = "Charge… nothing. Charge… nothing.", say = "Later the provider goes down entirely. After five failures in a row, the **circuit breaker** opens.", down = ["ext"], data = {api = "breaker: open"}},
+  {from = "client", to = "lb", msg = "→ POST /pay (another user)", talk = "Pay for my order.", say = "Another payment arrives.", ms = 40, took = "half a round trip"},
+  {from = "lb", to = "api", msg = "→ to an API server", talk = "A payment.", say = "With the breaker open, the API does not even try the provider.", ms = 1, took = "inside the data centre"},
+  {from = "api", to = "lb", msg = "← 503, Retry-After: 30", talk = "Payments are unavailable right now. Try again in a minute.", say = "A **fast, clear failure**. The order stays saved as unpaid; nothing hangs, and our threads stay free for everything else.", ms = 1, took = "an immediate answer"},
+  {from = "lb", to = "client", msg = "← try again shortly", talk = "Payments are down for a moment. Your order is saved.", say = "The user gets an honest message within a round trip. The breaker lets one trial call through every so often and closes when the provider recovers.", ms = 40, took = "half a round trip back"},
+]
+
+[play]
+intro = "Mixed traffic for a shop: mostly product reads through the cache, some orders, some chat messages. Push the traffic and see which part fills first."
+rps = 2000
+flow = [
+  {name = "Read a product", share = 0.7, path = ["client", "lb", "api", "cache", "db"], cache = "cache", hit = 0.9},
+  {name = "Place an order", share = 0.1, path = ["client", "lb", "api", "db"]},
+  {name = "Relay events and jobs", share = 0.1, path = ["api", "queue", "worker", "db"]},
+  {name = "Chat messages", share = 0.1, path = ["client", "rt", "api", "queue"]},
+]
+node = [
+  {id = "api", n = 2},
+  {id = "rt", n = 2, cap = 10000},
+  {id = "worker", n = 2, cap = 1000},
+]
+goal = [
+  {text = "Push traffic until the **Database** goes past 100%.", overload = "db", hold = 2, win = "Reads through the cache barely touch it; orders and job updates are what fill it."},
+  {text = "Serve **15,000** requests a second with p95 under **150 ms** and under **1%** errors.", rps = 15000, p95 = 150, err = 1},
+  {text = "At **5,000** a second, **kill a server** and keep errors under **1%**.", rps = 5000, killed = true, err = 1, win = "Spare capacity means one dead server does not hurt anyone."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "Every feature you will design is made of a few kinds of trip. Learn them once, in both directions, and an interview design becomes a matter of choosing which trips each feature needs and where each could fail.",
+  "**Read**: the request goes in, a cache (optional) or the database answers, the response comes back. **Write**: the change is committed, and if others must hear about it, the announcement is committed with it (an **outbox**). **Asynchronous**: the request records a job and returns at once; a worker does the work later. **Real-time**: the server sends a message down a connection the client keeps open. **Failed**: a part stops answering, and timeouts, retries with idempotency keys and circuit breakers decide what the user sees.",
+  "Parts drawn as **optional**, like the CDN and the cache, make journeys faster and cheaper but are not needed for them to be correct. Everything else on a journey's path is required: if it is down, that journey fails unless you planned for it.",
+]
+flow_title = "Five journeys"
+flow = [
+  {t = "Read", d = "cache first, then the database; response back the same way"},
+  {t = "Write", d = "commit the change and its event together"},
+  {t = "Async", d = "record the job, reply 202, let a worker do it"},
+  {t = "Real-time", d = "push down an open connection"},
+  {t = "Failed", d = "timeout, retry safely, fail fast"},
+]
+key = [
+  {term = "Request and response", means = "The two directions of every trip. A response retraces the request's path back to the caller, through every part it passed."},
+  {term = "Optional component", means = "A part that improves speed or cost but is not needed for correctness, such as a cache or a CDN. The journey still works without it."},
+  {term = "Transactional outbox", means = "Writing an event to an outbox table in the same transaction as the change it describes, so a relay can publish it later. Nothing is announced that was not saved, and nothing saved goes unannounced."},
+  {term = "Change data capture (CDC)", means = "Reading the database's own change log to publish what was committed, instead of polling a table. Debezium is a well-known tool."},
+  {term = "202 Accepted", means = "An HTTP status meaning \"I have taken this on but not finished it\". Used with a job ID for asynchronous work."},
+  {term = "Idempotency key", means = "A unique key sent with a request so that repeating it has the same effect as sending it once."},
+  {term = "Circuit breaker", means = "A switch in front of a failing dependency that stops calling it for a while and fails at once, then lets a trial call through."},
+]
+numbers = [
+  "A response retraces the request's path: on an **80 ms** round trip, about **40 ms** each way, before any server work.",
+  "A cache read takes well under **1 ms**; an indexed database read a few milliseconds.",
+  "Load balancers commonly close idle requests after about **60 seconds** (the AWS Application Load Balancer default).",
+  "An outbox relay that polls every **100 ms** to **1 s** delays events by half that on average; log-based CDC usually adds tens to hundreds of milliseconds.",
+]
+how_intro = "The five journeys on the left. Press Watch it to replay one."
+how = [
+  {title = "The read journey", text = ["Request: phone, load balancer, API, cache. On a hit the cache answers; on a miss the API reads the database and writes the answer back to the cache for the next reader.", "Response: the same path in reverse. Most of the user's wait is the network, which is why the CDN (for files) and the cache (for data) matter so much, even though both are optional."], sim = "read"},
+  {title = "The write journey, with an outbox", text = ["The change and an outbox row commit in one transaction, then the response goes back. A relay publishes outbox rows to the queue and marks them sent.", "If anything dies in between, the row is still there and is published on the next pass. Delivery is at least once, so every consumer must handle a duplicate."], sim = "write"},
+  {title = "The asynchronous journey", text = ["The request records a job, queues it and returns **202 Accepted** with a job ID in milliseconds. A worker does the long work and stores the result.", "The client learns the outcome by polling a status URL, or by a push, WebSocket message or webhook."], sim = "async"},
+  {title = "The real-time journey", text = ["Clients keep a WebSocket open to a gateway. A new message is saved, published on a channel, received by the gateway that holds the recipient's connection, and pushed down it.", "The response direction is a push, not a reply. Saving first means an offline user can catch up when they reconnect."], sim = "realtime"},
+  {title = "The failed journey", text = ["A dependency hangs. A timeout bounds the wait; a retry after a backoff, with the same idempotency key, recovers without doing the work twice.", "When the dependency is down, a circuit breaker stops calling it and answers at once with a clear error, keeping the user informed and our servers free."], sim = "failed"},
+]
+choose = [
+  {q = "An order must trigger a confirmation email and a stock update. How do you make sure the event is never lost?", option = [
+    {name = "Commit the order, then publish the event from the API", grade = "Weak", text = "Two separate writes. A crash, deploy or broker hiccup between them leaves an order nobody hears about."},
+    {name = "Publish the event first, then commit the order", grade = "Weak", text = "Now a failed commit announces an order that does not exist."},
+    {name = "Write an outbox row in the same transaction and let a relay publish it", grade = "Strong", text = "The event exists exactly when the order does. Delivery is at least once, so consumers must ignore duplicates.", sim = "write"},
+  ]},
+  {q = "Users ask for a report that takes about two minutes to build. How should the API respond?", option = [
+    {name = "Build it inside the request and return it", grade = "Weak", text = "Load balancers and phones cut long requests, and a server thread is held the whole time.", sim = "async"},
+    {name = "Accept the job, return 202 with a job ID, and notify when ready", grade = "Strong", text = "The request is fast, the work can retry on failure, and the user is told when it is done.", sim = "async"},
+  ]},
+  {q = "The payment provider sometimes hangs. What do you put around the call?", option = [
+    {name = "Nothing: payments are important, so always wait", grade = "Weak", text = "Users and server threads wait until something else gives up, and the outage spreads to us.", sim = "failed"},
+    {name = "Retries, three times, as fast as possible", grade = "Weak", text = "Without a key, a timed-out call that went through gets charged again; fast retries also pile load on a struggling provider."},
+    {name = "A short timeout, one or two retries with backoff and an idempotency key, behind a circuit breaker", grade = "Strong", text = "Waits are bounded, retries are safe, and a full outage fails fast with a clear message.", sim = "failed"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Announcing a write", pick = "transactional outbox (or CDC)", over = "publishing after the commit", why = "Never loses an event. The cost is a relay to run and at-least-once delivery that consumers must handle."},
+  {choice = "Long work", pick = "202 Accepted with a job and a worker", over = "doing it inside the request", why = "Fast responses and retryable work, at the cost of a status API and a way to notify the user."},
+  {choice = "Server-to-client messages", pick = "WebSockets", over = "polling", why = "Instant delivery without empty requests; the cost is holding a connection per online user."},
+]
+related = ["url-shortener", "chat", "notifications", "payments"]
+
+[learn.interview]
+when = [
+  "When asked to walk through a design: trace one read and one write end to end, both directions.",
+  "When a feature changes data that other services must know about: say outbox or CDC.",
+  "When anything takes longer than a second or two: say job, 202 and notification.",
+  "When a third party appears on the path: say timeout, retry with an idempotency key, circuit breaker.",
+]
+say = [
+  {weak = "The user creates an order and we send an event to Kafka.", strong = "The API writes the order and an outbox row in one transaction and returns 201; a relay, or Debezium reading the write-ahead log, publishes OrderPlaced to Kafka at least once, and the email and stock consumers dedupe by order ID."},
+  {weak = "We call the payment API.", strong = "We call the provider with a 1-second timeout and one retry after a 100 ms backoff, always with the order's idempotency key, behind a circuit breaker; if it is open we save the order as unpaid and tell the user to retry."},
+]
+traps = [
+  "Describing only the request and forgetting the response, or where the response could fail.",
+  "Publishing an event after committing and calling it reliable.",
+  "Holding a request open for a long job.",
+  "Retrying payment calls without an idempotency key.",
+]
+
+[[learn.check]]
+q = "Why is a cache drawn as an optional part of the read journey?"
+options = ["It is rarely used", "The journey is still correct without it, only slower and heavier on the database", "It only works for writes"]
+answer = 1
+why = "A cache holds copies. Losing it costs speed and load, not correctness."
+
+[[learn.check]]
+q = "What does a transactional outbox guarantee?"
+options = ["Every event is delivered exactly once", "An event exists if and only if the change it describes was committed", "Events are delivered in under 1 ms"]
+answer = 1
+why = "The event is written in the same transaction as the change. Delivery afterwards is at least once."
+
+[[learn.check]]
+q = "What should an API return for a job that takes three minutes?"
+options = ["200 OK after three minutes", "202 Accepted with a job ID straight away", "500 so the client retries"]
+answer = 1
+why = "202 says the work was taken on; the client follows the job ID or waits to be notified."
+
+[[learn.check]]
+q = "In the real-time journey, how does the server reach a phone that did not ask?"
+options = ["It opens a new connection to the phone", "It pushes down the WebSocket the phone keeps open", "It cannot"]
+answer = 1
+why = "Phones usually cannot accept incoming connections, so they keep one open to the server."
+
+[[learn.check]]
+q = "What makes a payment retry after a timeout safe?"
+options = ["Waiting longer before retrying", "Sending the same idempotency key, so the provider returns the first result", "Retrying from a different server"]
+answer = 1
+why = "The first call may have succeeded. The key lets the provider recognise the repeat."
