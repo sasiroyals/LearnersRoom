@@ -41,7 +41,7 @@ function nqPlayer(host, simId, o={}){
     const steps = P.run.steps; P.i = Math.max(0, Math.min(steps.length - 1, i)); const st = steps[P.i];
     const cv = q('.nq-canvas');
     let html = ''; try{ html = st.view==null ? `<p class="nq-err">${esc(P.err || 'Nothing to show.')}</p>` : S.draw(st.view, P.p); }catch(e){ html = `<p class="nq-err">${esc(e.message)}</p>`; }
-    if(still || dsReduce()){ cv.innerHTML = html; } else dsMorph(cv, html, 560);
+    if(still || dsReduce()){ cv.innerHTML = html; } else dbMorph(cv, html, 560);
     if(!still) nqPackets(cv, st.view && st.view.msgs, 900);
     q('.nq-what').innerHTML = st.note;
     const why = q('.nq-why'); why.hidden = !st.why; why.innerHTML = st.why ? `<b>Why</b>${st.why}` : '';
@@ -60,6 +60,7 @@ function nqPlayer(host, simId, o={}){
     const mp = M.closest('.al-panel'); if(mp) mp.hidden = !P.run.steps.some(x=> (x.metrics && x.metrics.length) || x.deep);
     const mets = st.metrics || [];
     M.innerHTML = mets.length ? mets.map(([k, v, tone])=> `<div class="${tone ? 't-' + tone : ''}"><dt>${esc(k)}</dt><dd class="tnum">${esc(v)}</dd></div>`).join('') : '<p class="nq-none">No numbers for this step.</p>';
+    dbBump(M);
     D.hidden = !st.deep; D.innerHTML = st.deep ? `<div class="al-ph"><span>Under the hood</span></div><p>${st.deep}</p>` : '';
   };
   P.drawControls = ()=>{
@@ -137,21 +138,30 @@ function nqRows(t, cur){
   return t.lessons.map(id=> NQ_LES[id]).filter(L=> !qq || L.title.toLowerCase().includes(qq) || (L.tags || []).some(x=> x.includes(qq))).map(L=>{
     const st = nqDone(L.id) ? 'done' : nqP(L.id).ch ? 'started' : 'new';
     const ico = st==='done' ? `<span class="ds-st done" aria-label="Complete">${DS_ICON.check}</span>` : st==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>';
-    return `<li class="ds-t${cur===L.id ? ' cur' : ''}"><button type="button" data-les="${L.id}" ${cur===L.id ? 'aria-current="page"' : ''}>${ico}<span class="ds-tn">${esc(L.title)}</span><span class="ds-tl">${esc(L.level)}</span></button></li>`;
+    return `<li class="ds-t db-tile${cur===L.id ? ' cur' : ''}"><button type="button" data-les="${L.id}" ${cur===L.id ? 'aria-current="page"' : ''}><span class="db-thumb" data-thumb="${L.id}"></span><span class="db-tile-f">${ico}<span class="ds-tn">${esc(L.title)}</span><span class="ds-tl">${esc(L.level)}</span></span></button></li>`;
   }).join('');
 }
 function nqIndex(){
-  const c = nqCounts(), nx = nqNext();
-  return `<div class="ds-learn">
-    <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${c.done}</b> of ${c.all} lessons watched to the end</div><div class="ds-bar"><i style="width:${Math.round(100*c.done/Math.max(1, c.all))}%"></i></div>
-      ${nx ? `<button type="button" class="btn-ink ds-cont" data-les="${nx.id}">${esc(nx.why)}: ${esc(NQ_LES[nx.id].title)} ${DS_ICON.next}</button>` : ''}</div>
+  return `<div class="ds-learn db-learn">
     <label class="ds-search">${DS_ICON.search}<input type="search" id="nq-q" placeholder="Find a topic, like quorum or sort key" value="${esc(nq.q)}" autocomplete="off"></label>
     <ol class="ds-mods">${NQ.tracks.map((t, i)=>{
       const rows = nqRows(t); if(nq.q && !rows) return '';
       const open = nq.q || nq.open[t.id] || (nq.open[t.id]===undefined && NQ.tracks.length===1), done = t.lessons.filter(nqDone).length;
       return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-mod="${t.id}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(i + 1).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span>
         <span class="ds-mc"><span class="tnum">${done}/${t.lessons.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
+        <ul class="ds-topics db-tiles" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
+}
+/* each lesson tile's picture is that lesson's own simulation, run with its default inputs and frozen two thirds of
+   the way through, drawn a little at a time so the page appears at once */
+const NQ_THUMB = {};
+function nqThumbs(box){
+  const els = [...box.querySelectorAll('[data-thumb]')];
+  const one = ()=>{ const el = els.shift(); if(!el) return; if(!document.contains(el)) return;
+    const id = el.dataset.thumb, L = NQ_LES[id], S = L && NQ_SIMS[L.sim];
+    if(S){ if(!(id in NQ_THUMB)) NQ_THUMB[id] = nqTry(()=>{ const p = {}; S.controls.forEach(c=> p[c.k] = c.def); const r = S.run(p); const st = r.steps[Math.floor((r.steps.length - 1)*2/3)]; return S.draw(st.view, p); }, '');
+      if(NQ_THUMB[id]) dbThumb(el, NQ_THUMB[id]); }
+    setTimeout(one, 0); };
+  setTimeout(one, 30);
 }
 function nqWireIndex(box){
   box.querySelectorAll('[data-les]').forEach(b=> b.onclick = ()=> nqOpen(b.dataset.les));
@@ -270,14 +280,17 @@ function renderNosql(){
   let body = '';
   if(nq.tab==='learn') body = nqIndex();
   else body = '<div id="nq-root"></div>';
-  const c = nqCounts(), tabs = NQ_TABS.filter(t=> nqTabReady(t[0]));
-  box.innerHTML = `<div class="lr-subbar nq-hubbar">${typeof lrAreaBack==='function' ? lrAreaBack('databases') : ''}</div><div class="ds-in"><header class="ds-head"><h1>NoSQL and distributed databases</h1>
-    <p class="ds-lede">Documents, keys, columns, graphs and vectors, and what happens when your data lives on many machines. Every lesson runs a live model you can change and break.</p>
-    <p class="nq-facts">${[[NQ.lessons.length, 'lessons'], [(NQ.problems || []).length, 'problems'], [(NQ.interview || []).length, 'interview questions']].filter(x=> x[0]).map(x=> `<span class="tnum">${x[0]}</span> ${x[1]}`).join(' · ')}</p></header>
+  const c = nqCounts(), tabs = NQ_TABS.filter(t=> nqTabReady(t[0])), nx = nqNext();
+  const lede = 'Documents, keys, columns, graphs and vectors, and what happens when your data lives on many machines. Every lesson runs a live model you can change and break.';
+  const facts = [[NQ.lessons.length, 'lessons'], [NQ.tracks.length, NQ.tracks.length===1 ? 'track' : 'tracks'], [(NQ.problems || []).length, 'problems'], [(NQ.interview || []).length, 'interview questions']].filter(x=> x[0]);
+  const head = nq.tab==='learn' ? dbHero({id:'nq-mach', kick:'Course 2 · Databases', title:'NoSQL and Distributed Databases', lede, facts, done:c.done, all:c.all,
+      next: nx ? {attr:`data-les="${nx.id}"`, text:`${nx.why}: ${NQ_LES[nx.id].title}`} : null})
+    : `<header class="ds-head"><h1>NoSQL and Distributed Databases</h1><p class="ds-lede">${esc(lede)}</p></header>`;
+  box.innerHTML = `<div class="lr-subbar nq-hubbar">${typeof lrAreaBack==='function' ? lrAreaBack('databases') : ''}</div><div class="ds-in db-mod">${head}
     ${tabs.length > 1 ? `<nav class="ds-tabs" role="tablist" aria-label="NoSQL sections">${tabs.map(([k, t, i])=> `<button type="button" role="tab" class="ds-tab" data-tab="${k}" aria-selected="${nq.tab===k}">${i}<span>${t}</span></button>`).join('')}</nav>` : ''}<div class="ds-body">${body}</div></div>`;
   box.querySelectorAll('[data-tab]').forEach(b=> b.onclick = ()=> nqGo(b.dataset.tab));
   dsTabKeys(box);
-  if(nq.tab==='learn') nqWireIndex(box);
+  if(nq.tab==='learn'){ nqWireIndex(box); dbMachine($('#nq-mach'), 'nosql', {live:true, title:'Live: a cluster of nodes'}); nqThumbs(box); }
   else if(nq.tab==='play' && typeof nqPlayRender==='function') nqPlayRender($('#nq-root'));
   else if(nq.tab==='practice' && typeof nqPracticeRender==='function') nqPracticeRender($('#nq-root'));
   else if(nq.tab==='interview' && typeof nqInterviewRender==='function') nqInterviewRender($('#nq-root'));
@@ -304,5 +317,8 @@ PAGES.nosql = {
 if(typeof lrTrack==='function') lrTrack({id:'nosql', area:'databases', page:'nosql', title:'NoSQL and Distributed Databases',
   blurb:'Documents, key-value, wide-column, graph and vector stores, and what happens when data lives on many machines.', order:2,
   stats:()=> [[NQ.lessons.length, 'lessons'], [(NQ.problems || []).length, 'problems'], [(NQ.interview || []).length, 'interview questions']].filter(x=> x[0]),
-  progress:()=>{ const c = nqCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; }});
+  progress:()=>{ const c = nqCounts(); return c.done ? `${c.done} of ${c.all} lessons done` : ''; },
+  pct:()=>{ const c = nqCounts(); return c.done / Math.max(1, c.all); },
+  next:()=>{ const n = nqNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${NQ_LES[n.id].title}` : ''; },
+  visual:el=> dbMachine(el, 'nosql', {title:'Live: writes spreading over the nodes'})});
 window.LR_NOSQL = { data:NQ, sims:NQ_SIMS, state:nq, open:nqOpen, player:()=> nq.player };

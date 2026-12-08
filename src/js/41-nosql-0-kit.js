@@ -96,7 +96,8 @@ function nqPackets(el, msgs, ms){
     const end = lost ? [a[0] + (b[0] - a[0])*.55, a[1] + (b[1] - a[1])*.55] : b;
     const dur = (ms || 900) * (m.slow || 1), delay = i*Math.min(140, 600/msgs.length);
     const anim = p.animate([{transform:'translate(-50%,-50%) scale(.6)', opacity:0}, {opacity:1, offset:.12}, {transform:`translate(calc(-50% + ${end[0] - a[0]}px), calc(-50% + ${end[1] - a[1]}px)) scale(1)`, opacity: lost ? 0 : 1, offset:.92}, {transform:`translate(calc(-50% + ${end[0] - a[0]}px), calc(-50% + ${end[1] - a[1]}px)) scale(${lost ? 1.6 : .4})`, opacity:0}], {duration:dur, delay, easing:'cubic-bezier(.45,0,.25,1)', fill:'both'});
-    anim.onfinish = ()=> p.remove();
+    /* the machine a message reaches gives a small jolt as it arrives; a lost one never arrives */
+    anim.onfinish = ()=>{ p.remove(); if(lost) return; const t = sc.querySelector(`[data-node="${CSS.escape(m.to)}"]`); if(t) t.animate([{boxShadow:'0 0 0 0 var(--ref-soft)'}, {boxShadow:'0 0 0 7px var(--ref-soft)', offset:.4}, {boxShadow:'var(--shadow-sm)'}], {duration:480, easing:'ease-out'}); };
   });
 }
 

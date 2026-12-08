@@ -28,10 +28,11 @@ function renderSql(){
   if(sq.tab==='learn') body = sqIndex();
   else if(sq.tab==='practice' && typeof sqlPracticeList==='function') body = sqlPracticeList();
   else if(sq.tab==='interview' && typeof sqlInterviewList==='function') body = sqlInterviewList();
-  box.innerHTML = `<div class="ds-in"><div class="sq-crumbs">${lrAreaBack('databases')}</div><header class="ds-head"><h1>SQL and Relational Databases</h1>
-    <p class="ds-lede">Write real SQL against a real PostgreSQL database running in your browser, and watch what the database does with it: rows being filtered, joined and grouped, index pages being searched, transactions being kept apart.</p></header>${sqTabs()}<div class="ds-body">${body}</div></div>`;
+  const lede = 'Write real SQL against a real PostgreSQL database running in your browser, then watch what it does: rows filtered, joined and grouped, index pages searched, transactions kept apart.';
+  const head = sq.tab==='learn' ? sqHero(lede) : `<header class="ds-head"><h1>SQL and Relational Databases</h1><p class="ds-lede">${esc(lede)}</p></header>`;
+  box.innerHTML = `<div class="ds-in db-mod"><div class="sq-crumbs">${lrAreaBack('databases')}</div>${head}${sqTabs()}<div class="ds-body">${body}</div></div>`;
   sqWireTabs(box);
-  if(sq.tab==='learn') sqWireIndex(box);
+  if(sq.tab==='learn'){ sqWireIndex(box); dbMachine($('#sq-mach'), 'sql', {live:true, title:'Live: an app on PostgreSQL'}); }
   else if(sq.tab==='practice' && typeof sqlPracticeWire==='function') sqlPracticeWire(box);
   else if(sq.tab==='interview' && typeof sqlInterviewWire==='function') sqlInterviewWire(box);
 }
@@ -53,21 +54,25 @@ function sqRows(l, cur){
   return l.concepts.filter(id=> SQL_CONCEPTS[id]).filter(id=> !qq || SQL_CONCEPTS[id].title.toLowerCase().includes(qq) || (SQL_CONCEPTS[id].keywords || []).some(k=> k.toLowerCase().includes(qq))).map(id=>{
     const C = SQL_CONCEPTS[id], p = sqP(id), st = p.watched ? 'done' : p.at ? 'started' : '';
     const ico = st==='done' ? `<span class="ds-st done" aria-label="Complete">${DS_ICON.check}</span>` : st==='started' ? '<span class="ds-st started" aria-label="Started"></span>' : '<span class="ds-st" aria-label="Not started"></span>';
-    return `<li class="ds-t${cur===id ? ' cur' : ''}"><button type="button" data-sqles="${id}" ${cur===id ? 'aria-current="page"' : ''}>${ico}<span class="ds-tn">${esc(C.title)}</span><span class="ds-tl">${C.engine==='model' ? 'teaching model' : 'real PostgreSQL'}</span></button></li>`;
+    return `<li class="ds-t${cur===id ? ' cur' : ''}"><button type="button" data-sqles="${id}" ${cur===id ? 'aria-current="page"' : ''}>${ico}<span class="ds-tn">${esc(C.title)}</span>${C.engine==='model' ? '<span class="ds-tl db-model-t" title="This lesson runs on a labelled teaching model, not on PostgreSQL">teaching model</span>' : ''}</button></li>`;
   }).join('');
 }
+function sqHero(lede){
+  const nx = sqNext();
+  return dbHero({id:'sq-mach', kick:'Course 1 · Databases', title:'SQL and Relational Databases', lede,
+    facts:[[SQL_ORDER.length, 'lessons'], [SQL_LEVELS.length, 'levels'], [SQL_DATASETS.length, 'practice databases']].concat(SQL_PROBLEMS.length ? [[SQL_PROBLEMS.length, 'problems']] : []),
+    done:SQL_ORDER.filter(sqDone).length, all:SQL_ORDER.length,
+    next: nx ? {attr:`data-sqles="${nx.id}"`, text:`${nx.why}: ${SQL_CONCEPTS[nx.id].title}`} : null});
+}
 function sqIndex(){
-  const done = SQL_ORDER.filter(sqDone).length, nx = sqNext();
-  return `<div class="ds-learn">
-    <div class="ds-prog"><div class="ds-prog-t"><b class="tnum">${done}</b> of ${SQL_ORDER.length} lessons watched to the end</div><div class="ds-bar"><i style="width:${Math.round(100*done/Math.max(1, SQL_ORDER.length))}%"></i></div>
-      ${nx ? `<button type="button" class="btn-ink ds-cont" data-sqles="${nx.id}">${esc(nx.why)}: ${esc(SQL_CONCEPTS[nx.id].title)} ${DS_ICON.next}</button>` : ''}</div>
+  return `<div class="ds-learn db-learn">
     <label class="ds-search">${DS_ICON.search}<input type="search" id="sq-q" placeholder="Find a topic, like LEFT JOIN" value="${esc(sq.q)}" autocomplete="off"></label>
     <ol class="ds-mods">${SQL_LEVELS.map(l=>{
       const ids = l.concepts.filter(id=> SQL_CONCEPTS[id]); if(!ids.length) return '';
       const rows = sqRows(l); if(sq.q && !rows) return '';
       const open = sq.q || sq.open[l.n], d = ids.filter(sqDone).length;
       return `<li class="ds-mod${open ? ' open' : ''}"><button type="button" class="ds-mh" data-sqlv="${l.n}" aria-expanded="${!!open}"><span class="ds-mn tnum">${String(l.n).padStart(2, '0')}</span><span class="ds-mt"><b>${esc(l.title)}</b><span>${esc(l.blurb)}</span></span>
-        <span class="ds-mc"><span class="tnum">${d}/${ids.length}</span> lessons</span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <span class="ds-mc"><span class="tnum">${d}/${ids.length}</span> lessons<span class="db-mbar" aria-hidden="true"><i style="width:${Math.round(100*d/ids.length)}%"></i></span></span><svg class="ico ds-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <ul class="ds-topics" ${open ? '' : 'hidden'}>${rows}</ul></li>`; }).join('')}</ol></div>`;
 }
 function sqWireIndex(box){
@@ -99,6 +104,9 @@ if(SQL_ORDER.length) lrTrack({ id:'sql', area:'databases', page:'sql', order:1, 
   blurb:'Real PostgreSQL in your browser: write queries, then watch rows join, indexes get searched and transactions keep out of each other\'s way.',
   stats:()=> [[SQL_ORDER.length, 'lessons'], [SQL_DATASETS.length, 'practice databases']].concat(SQL_PROBLEMS.length ? [[SQL_PROBLEMS.length, 'problems']] : []),
   progress:()=>{ const d = SQL_ORDER.filter(sqDone).length; return d ? `${d} of ${SQL_ORDER.length} done` : ''; },
+  pct:()=> SQL_ORDER.filter(sqDone).length / Math.max(1, SQL_ORDER.length),
+  next:()=>{ const n = sqNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${SQL_CONCEPTS[n.id].title}` : ''; },
+  visual:el=> dbMachine(el, 'sql', {title:'Live: queries flowing into PostgreSQL'}),
   kb:sqlKb });
 /* Tony's passages for this module (33-tony-kb.js): each lesson's idea, steps and takeaways, and each practice problem
    (its solution marked as a spoiler). The interview questions are indexed through the Interview section's SQL topic. */

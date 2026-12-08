@@ -1,0 +1,85 @@
+/* db-look.css: the Databases redesign. Motion for the SQL and NoSQL simulations (39-db-fx.js) and the live machines
+   on the Databases hub and the SQL and NoSQL module pages (39-db-look.js). Existing tokens only. */
+
+/* ---------- motion inside the simulations ---------- */
+.db-ghost{position:absolute;z-index:4;pointer-events:none}
+.db-ghost>*{margin:0;height:100%;background:var(--bad-soft);border-radius:6px;box-shadow:0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent)}
+.db-ghost>.sq-t-r{display:grid}
+.db-ghost>.nq-m{position:static;transform:none}
+.db-streak{position:absolute;z-index:3;height:3px;margin-top:-1.5px;transform-origin:0 50%;border-radius:3px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--ref) 70%,transparent) 70%,var(--ref));box-shadow:0 0 10px var(--ref)}
+.sq-arw{position:relative}
+.sq-arw svg{transition:color .3s var(--ease)}
+.sq-arw.db-pass{color:var(--good);animation:db-gate .9s var(--ease)}
+.sq-arw.db-stop{color:var(--bad);animation:db-gate .9s var(--ease)}
+.sq-arw.db-pass span{color:var(--good)}.sq-arw.db-stop span{color:var(--bad)}
+@keyframes db-gate{0%{filter:none}30%{filter:drop-shadow(0 0 8px currentColor)}100%{filter:none}}
+.db-stamp{position:absolute;left:20px;top:50%;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;z-index:6;pointer-events:none;
+  background:var(--surface);box-shadow:0 0 0 2px currentColor,0 6px 18px -4px rgba(0,0,0,.4)}
+.db-stamp.ok{color:var(--good)}.db-stamp.no{color:var(--bad)}
+.db-stamp svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){.sq-arw.db-pass,.sq-arw.db-stop{animation:none}.db-ghost,.db-streak,.db-stamp{display:none}}
+
+/* ---------- the live machine card ---------- */
+.db-mach{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.db-mach-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.db-dot{width:8px;height:8px;border-radius:50%;background:var(--ref);box-shadow:0 0 0 4px var(--ref-soft);animation:db-live 2s var(--ease) infinite}
+@keyframes db-live{50%{box-shadow:0 0 0 7px transparent}}
+.db-model{font:500 11px var(--f-mono);color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px;cursor:help}
+.db-rig{background:var(--canvas)}
+.db-rig .rig-svg{cursor:default}
+.db-mach.db-on .db-rig{border-bottom:1px solid var(--line)}
+.db-ctl{grid-template-columns:minmax(0,1fr) auto}
+.db-tog{flex-wrap:wrap}
+.db-mach .h-chal-c{grid-template-columns:repeat(3,minmax(0,1fr))}
+.db-chal.done{background:color-mix(in srgb,var(--good-soft) 60%,transparent)}
+@media (prefers-reduced-motion:reduce){.db-dot{animation:none}}
+
+/* ---------- the Databases hub: one card per course, its machine on top ---------- */
+.lr-hub.cards{max-width:1160px}
+.lr-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:22px}
+.lr-card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.lr-card:hover{border-color:var(--line-2);box-shadow:var(--shadow-sm)}
+.lr-card-v .db-mach{border:0;border-radius:0;border-bottom:1px solid var(--line)}
+.lr-card-b{flex:1;display:grid;gap:10px;align-content:start;padding:18px 20px 20px;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit}
+.lr-card-t{font:500 24px/1.15 var(--f-serif);letter-spacing:-.02em}
+.lr-card-s{font-size:14.5px;line-height:1.5;color:var(--ink-2)}
+.lr-card-n{display:flex;flex-wrap:wrap;gap:6px 18px;font:400 12px var(--f-mono);color:var(--muted)}
+.lr-card-n b,.lr-card-n b.tnum{display:block;font:500 20px var(--f-mono);color:var(--ink);letter-spacing:-.02em}
+.lr-card-bar{height:6px;border-radius:3px;background:var(--raised);overflow:hidden}
+.lr-card-bar i{display:block;height:100%;background:var(--ref);border-radius:3px}
+.lr-card-f{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.lr-card-p{font:400 12px var(--f-mono);color:var(--muted)}
+.lr-card-go{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:8px;background:var(--btn);color:var(--on-btn);font-size:14px;font-weight:500}
+.lr-card-go .ico{width:16px;height:16px}
+.lr-card-b:hover .lr-card-go{transform:translateX(2px)}
+.lr-card-b:focus-visible{outline:2px solid var(--ref);outline-offset:-2px}
+
+/* ---------- a module page: hero with the machine, then the lessons ---------- */
+.db-mod{max-width:1180px}
+.db-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:28px;align-items:start;margin:6px 0 26px}
+.db-hero h1{font:500 clamp(30px,3.6vw,44px)/1.08 var(--f-serif);letter-spacing:-.025em;margin:0 0 10px}
+.db-hero .ds-lede{margin-bottom:18px}
+.db-facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 18px;font:400 12px var(--f-mono);color:var(--muted)}
+.db-facts b,.db-facts b.tnum{display:block;font:500 22px var(--f-mono);color:var(--ink);letter-spacing:-.02em}
+.db-prog{display:grid;gap:8px;margin:0 0 16px;max-width:420px}
+.db-prog-t{font-size:13.5px;color:var(--ink-2)}
+.db-hero .ds-cont{max-width:100%}
+.db-mbar{display:block;width:72px;height:4px;margin-top:6px;border-radius:2px;background:var(--raised);overflow:hidden}
+.db-mbar i{display:block;height:100%;background:var(--ref)}
+.db-learn .ds-mods{margin-top:6px}
+.db-model-t{color:var(--warn)}
+/* NoSQL lesson tiles: each one shows its own simulation */
+.ds-topics.db-tiles{padding-left:58px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.db-tile>button{display:grid;grid-template-rows:auto auto;padding:0;gap:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease)}
+.db-tile>button:hover{background:var(--surface);border-color:var(--line-2);transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.db-thumb{display:block;height:118px;position:relative;overflow:hidden;background:var(--canvas);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:14px 14px;border-bottom:1px solid var(--line)}
+.db-thumb-in{position:absolute;left:0;top:0;width:400%;transform:scale(.25);transform-origin:0 0;pointer-events:none}
+.db-thumb-in .nq-sc{min-width:0}
+.db-tile-f{display:flex;align-items:center;gap:8px;padding:10px 12px;min-width:0}
+.db-tile-f .ds-tn{flex:1;min-width:0;font-size:14px}
+.db-tile-f .ds-tl{font-size:11.5px}
+@media (max-width:900px){.db-hero{grid-template-columns:1fr}.lr-cards{grid-template-columns:1fr}}
+@media (max-width:700px){.ds-topics.db-tiles{padding-left:0;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.db-ctl{grid-template-columns:1fr}.db-mach .h-chal-c{grid-template-columns:1fr}.h-nums.db-nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.db-prog-t b.tnum{font:500 13px var(--f-mono);color:var(--ink)}
+.db-mach .h-chal-c li{min-width:0}.db-mach .h-chal-c li>span:nth-child(2){overflow:hidden;text-overflow:ellipsis}

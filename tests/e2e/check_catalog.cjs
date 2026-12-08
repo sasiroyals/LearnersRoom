@@ -44,7 +44,7 @@ const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fai
   const head = await page.textContent('#h-tracks-h');
   ok(head.startsWith(['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n - 1]), `home heading counts tracks: "${head}"`);
   await page.click('.modes .tab[data-mode="databases"]');
-  await page.waitForSelector('#hub .h-track');
+  await page.waitForSelector('#hub [data-lr-track="test-fixture"]');
   ok(page.url().endsWith('#/databases'), 'the tab opens #/databases');
   ok(await page.isHidden('#home'), 'home is hidden on the hub');
   ok((await page.textContent('#hub h1')).trim() === 'Databases', 'hub title');

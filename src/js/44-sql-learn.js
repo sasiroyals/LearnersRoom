@@ -143,7 +143,7 @@ function sqPlayer(host, C){
     if(!P.alive || !P.run) return;
     const S = P.run.steps; P.i = Math.max(0, Math.min(S.length - 1, i));
     const st = S[P.i], prev = S[P.i - 1], last = P.i===S.length - 1;
-    dsMorph(q('.sq-canvas'), st.view);
+    dbMorph(q('.sq-canvas'), st.view);
     q('.ds-what').innerHTML = st.note;
     const wy = q('.ds-why'); wy.hidden = !st.why; wy.innerHTML = st.why ? `<span><b>Why</b> ${sqInline(st.why)}</span>` : '';
     q('.sq-code').querySelectorAll('.ln').forEach(l=> l.classList.toggle('active', (st.lines || []).includes(+l.dataset.ln)));
