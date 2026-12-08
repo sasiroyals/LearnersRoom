@@ -1,0 +1,188 @@
+id = "model-parallelism"
+title = "Models bigger than one GPU"
+stage = "gpu"
+focus = "Tensor parallelism, pipeline parallelism and more copies"
+icon = "gpu"
+summary = "A 70-billion-parameter model is about 141 GB in 16-bit form, so no single 80 GB GPU can hold it. Tensor parallelism splits every layer across the GPUs of one server; pipeline parallelism gives different layers to different servers; and once one copy works, more copies add capacity. How many GPUs per copy is a cost decision: just fitting the weights leaves no room for the cache."
+analogy = "Moving a piano. Four people lift it together, each taking a corner (tensor parallelism); a long relay passes boxes from room to room (pipeline parallelism); and to move more pianos you hire more teams (more copies)."
+edge = [["router", "tp4"], ["router", "tp2"], ["tp4", "nvlink"]]
+
+[[node]]
+id = "router"
+label = "Model router"
+kind = "service"
+tools = "A Go or Rust service"
+x = 130
+y = 250
+note = "Treats each copy of the model, however many GPUs it spans, as one server."
+
+[[node]]
+id = "tp4"
+label = "70B on 4 GPUs"
+kind = "gpu"
+tools = "4 × H100 in one server, vLLM tensor_parallel_size=4"
+x = 520
+y = 130
+note = "Each GPU holds a quarter of every layer: about 35 GB of weights, leaving plenty for cache."
+
+[[node]]
+id = "tp2"
+label = "70B on 2 GPUs"
+kind = "gpu"
+tools = "2 × H100, tensor_parallel_size=2"
+x = 520
+y = 390
+note = "The weights fit (141 GB of 144 GB usable), but only about 2.8 GB is left for cache."
+
+[[node]]
+id = "nvlink"
+label = "GPU interconnect"
+kind = "stream"
+tools = "NVLink and NVSwitch inside a server (900 GB/s per H100); InfiniBand or Ethernet between servers"
+x = 860
+y = 130
+note = "Carries the partial results the GPUs exchange after every layer."
+
+# ---------- chapters ----------
+[[sim]]
+id = "tensor"
+title = "Split every layer: tensor parallelism"
+intro = "The 70B model's 141 GB of weights cannot fit on one H100. Split each layer's weight matrices four ways across the four GPUs of one server."
+outro = "Each GPU holds and reads a quarter of the weights, so a step reads four GPUs' worth of bandwidth at once. After each layer the GPUs combine their partial results over NVLink. This copy finishes about 10.8 answers a second at about $2.84 per million output tokens."
+data = {tp4 = "4 × 35 GB of weights"}
+step = [
+  {from = "router", to = "tp4", msg = "request: 1,000 in, 250 out", talk = "A request for the 70B model.", say = "The router sees one server; behind it are four GPUs working as one."},
+  {from = "tp4", to = "tp4", msg = "each GPU: ¼ of every layer", talk = "Each GPU multiplies its quarter of the layer.", say = "**Tensor parallelism**: every matrix is cut into slices, one per GPU, so each GPU stores and reads 35 GB."},
+  {from = "tp4", to = "nvlink", msg = "combine partial results", talk = "Share partial results after each layer.", say = "An **all-reduce** after every layer adds up the slices. This needs very fast links, so tensor parallelism stays inside one server.", ask = {q = "Why keep tensor parallelism inside one server?", options = ["Licences forbid more", "The GPUs exchange data after every layer, which needs NVLink speeds (hundreds of GB/s)", "Servers cannot share memory"], answer = 1, why = "Dozens of exchanges per token over a slower network between servers would make every step much slower."}},
+  {from = "tp4", to = "router", msg = "batch 256, 46 tokens/s per user", talk = "About 10.8 answers a second.", say = "With 4 × 80 GB, about 147 GB is free for cache: room for the full batch of 256."},
+]
+
+[[sim]]
+id = "barely"
+title = "Just fitting is not enough"
+intro = "Could we save money with two GPUs per copy instead of four? The 141 GB of weights does fit in 2 × 80 GB."
+outro = "Two GPUs fit the weights but leave only about 2.8 GB for cache: room for 7 requests. The copy finishes under one answer a second, about $16.80 per million tokens, six times the cost of the four-GPU copy. Fewer GPUs per copy cost more per answer."
+data = {tp2 = "141 GB weights, 2.8 GB free"}
+step = [
+  {from = "router", to = "tp2", msg = "request", talk = "Same request, two-GPU copy.", say = "Usable memory is 2 × 72 GB = 144 GB; the weights take 141 GB."},
+  {from = "tp2", to = "tp2", msg = "2.8 GB ÷ 369 MB per request", talk = "Room for only 7 requests.", say = "The 70B shape needs 328 KB of cache per token, about **369 MB** per chat request.", ask = {q = "With a batch of only 7, what happens to the cost per answer?", options = ["It falls, because there are fewer GPUs", "It rises sharply: each step reads 141 GB of weights to make only 7 tokens", "It stays the same"], answer = 1, why = "The weight read is paid every step. Spread over 7 requests instead of 256, each token costs far more."}},
+  {from = "tp2", to = "router", msg = "0.91 answers/s, $16.80 per 1M", talk = "Under one answer a second.", say = "Half the GPUs, about a twelfth of the answers."},
+  {from = "router", to = "tp4", msg = "use 4-GPU copies", talk = "Back to four GPUs per copy.", say = "Pick GPUs per copy so the batch can grow: weights plus a healthy cache."},
+]
+
+[[sim]]
+id = "pipeline"
+title = "Split the layers, then add copies"
+intro = "Some models are too big for even one 8-GPU server. And once a copy works, traffic decides how many copies you need."
+outro = "Pipeline parallelism splits the layers across servers and keeps them busy with several small batches in flight. Data parallelism, more copies of the whole thing, is how capacity grows once one copy fits well."
+step = [
+  {from = "router", to = "tp4", msg = "layers 1–40 on server A", talk = "Server A runs the first half of the layers.", say = "**Pipeline parallelism**: each server holds a range of layers and passes activations on once per token, so slower links between servers are acceptable."},
+  {from = "tp4", to = "nvlink", msg = "activations → server B", talk = "Hand over to server B for layers 41–80.", say = "Only one hand-over per token per boundary, not one per layer.", ask = {q = "While server B works on batch 1, what should server A do?", options = ["Wait", "Start the next micro-batch, so both servers stay busy", "Shut down"], answer = 1, why = "Several micro-batches in flight fill the pipeline. Gaps where a server waits are called bubbles."}},
+  {from = "router", to = "tp4", msg = "add copy 2, copy 3…", talk = "Traffic doubled: add another whole copy.", say = "**Data parallelism**: identical copies behind the router. Capacity grows in whole copies: four GPUs at a time here.", ask = {q = "Traffic doubles. What is the simplest way to double capacity?", options = ["Split the model over twice as many GPUs per copy", "Add more identical copies behind the router", "Use a bigger model"], answer = 1, why = "Copies scale almost perfectly and isolate failures; more GPUs per copy mainly buys memory."}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Your premium tier runs a 70B model. Each server here is one copy on four H100s (tensor parallel), sized from the memory and bandwidth maths: about 10.8 answers a second for about $20,000 a month. Grow the fleet in whole copies."
+rps = 100
+flow = [
+  {name = "Premium request (70B)", share = 1.0, path = ["router", "tp4"]},
+]
+node = [
+  {id = "tp4", n = 6, serve = {gpu = "h100", model = "70b", tp = 4, prompt = 1000, output = 250}},
+]
+goal = [
+  {text = "Push traffic until the **70B copies** go past 100%.", overload = "tp4", hold = 2},
+  {text = "Serve **200** requests a second with under **1%** errors.", rps = 200, err = 1, win = "About 19 copies, 76 H100s: roughly $380,000 a month. The 8B model would need about 11 GPUs."},
+  {text = "At **150** a second, **kill a server** and keep errors under **1%**.", rps = 150, killed = true, err = 1, win = "Losing one GPU takes out the whole four-GPU copy, so spare capacity comes in copies too."},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "When a model's weights are bigger than one GPU's memory, it must be split. **Tensor parallelism** cuts every layer's matrices into slices, one per GPU; each GPU stores and reads only its slice, and after each layer the GPUs combine their results (an all-reduce). Because that exchange happens many times per token, it needs the very fast links inside one server.",
+  "**Pipeline parallelism** gives each server a range of layers and passes activations from one to the next, once per boundary per token, so it works across servers. Several micro-batches keep every stage busy. **Data parallelism** is simply more identical copies behind the router: the way capacity grows once one copy fits well.",
+  "How many GPUs per copy is a cost decision, not just a fit decision. A copy that barely fits the weights has no room for KV cache, runs tiny batches and is very expensive per answer. Giving it more GPUs leaves room for a full batch and adds bandwidth, so each step is faster too; communication overhead eventually limits the gain.",
+]
+flow_title = "Three ways to use more GPUs"
+flow = [
+  {t = "Tensor parallel", d = "split every layer across GPUs in one server"},
+  {t = "Pipeline parallel", d = "split the layers across servers"},
+  {t = "Data parallel", d = "more whole copies behind the router"},
+]
+key = [
+  {term = "Tensor parallelism (TP)", means = "Every layer's weights split across GPUs, which exchange partial results after each layer."},
+  {term = "All-reduce", means = "The step where GPUs add up their partial results so each has the full answer."},
+  {term = "Pipeline parallelism (PP)", means = "Layers split into stages on different GPUs or servers, with activations passed along."},
+  {term = "Pipeline bubble", means = "Time a stage sits idle waiting for work; reduced by keeping several micro-batches in flight."},
+  {term = "Data parallelism", means = "Identical copies of the model, each serving its own requests."},
+  {term = "NVLink", means = "NVIDIA's high-bandwidth link between GPUs in one server: about 900 GB/s per H100."},
+]
+numbers = [
+  "70B model in 16-bit: **141 GB**; its cache is **328 KB per token**, about **369 MB** per chat request.",
+  "On 2 × H100: weights fit with about **2.8 GB** to spare: **7** requests, **0.91** answers a second, about **$16.80** per million output tokens.",
+  "On 4 × H100: full batch of **256**, about **10.8** answers a second, about **$2.84** per million (this model ignores communication time, so real gains from more GPUs are a little smaller).",
+  "NVLink on H100: **900 GB/s**; network links between servers are typically 50 to 400 Gb/s per port, several times slower.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Tensor parallelism", text = ["Each GPU holds a slice of every layer and reads only its slice, so the step uses all their bandwidth.", "The GPUs exchange results after every layer, so keep them in one server on NVLink."], sim = "tensor"},
+  {title = "Fitting is not serving", text = ["Weights that barely fit leave no room for cache, and a tiny batch makes every answer expensive.", "Choose GPUs per copy for a healthy batch, not just for the weights."], sim = "barely"},
+  {title = "Pipelines and copies", text = ["Pipeline parallelism spans servers by splitting layers; micro-batches keep stages busy.", "Data parallelism, more copies, grows capacity in steps of one copy."], sim = "pipeline"},
+]
+choose = [
+  {q = "A 70B model fits on two H100s. Your manager asks why you are using four per copy.", option = [
+    {name = "Two GPUs leave almost no memory for KV cache, so the batch is tiny and each answer costs about six times more", grade = "Strong", text = "Four GPUs per copy make a full batch possible; cost per answer falls even though each copy costs twice as much.", sim = "barely"},
+    {name = "Four is the standard", grade = "Weak", text = "That is not a reason; the memory sum is."},
+  ]},
+  {q = "A model needs 16 GPUs. How would you split it?", option = [
+    {name = "Tensor parallel across all 16 GPUs in two servers", grade = "Weak", text = "Every layer would exchange data over the slower network between servers."},
+    {name = "Tensor parallel 8 within each server, pipeline parallel 2 across the two servers", grade = "Strong", text = "The chatty all-reduces stay on NVLink; only one hand-over per token crosses the network.", sim = "pipeline"},
+  ]},
+]
+tradeoffs = [
+  {choice = "GPUs per copy", pick = "enough for weights plus a full batch of cache", over = "the minimum that fits the weights", why = "A starved cache makes each answer several times more expensive; too many GPUs per copy adds communication overhead."},
+  {choice = "Splitting across servers", pick = "pipeline parallelism between servers", over = "tensor parallelism across them", why = "Pipeline stages exchange data once per boundary per token, tensor slices after every layer."},
+]
+related = ["inference-router"]
+
+[learn.interview]
+intro = "Large-model questions test whether you know why a model is split and how. Lead with the memory sum, then name the split."
+when = [
+  "Any model larger than one GPU's memory.",
+  "Choosing GPUs per copy for cost.",
+  "Explaining capacity steps when the fleet grows.",
+]
+say = [
+  {weak = "We run the 70B model on GPUs.", strong = "141 GB of weights, so we run tensor parallel 4 on one H100 server: 35 GB per GPU and about 147 GB left for cache, so full batches of 256 and about 11 answers a second per copy."},
+  {weak = "We add GPUs when traffic grows.", strong = "We add whole copies, four GPUs at a time, and keep one spare copy, because one failed GPU takes down its whole copy."},
+]
+traps = [
+  "Splitting tensor parallel across servers.",
+  "Choosing the fewest GPUs that fit the weights.",
+  "Forgetting that one failed GPU stops the whole copy.",
+]
+
+[[learn.check]]
+q = "Why can't one 80 GB GPU serve a 70B model in 16-bit form?"
+options = ["The weights alone are about 141 GB", "70B models need special GPUs", "The cache is too large"]
+answer = 0
+why = "70.6 billion × 2 bytes."
+
+[[learn.check]]
+q = "What does tensor parallelism split?"
+options = ["Requests between copies", "Every layer's weights across GPUs", "The layers across servers"]
+answer = 1
+why = "Each GPU holds a slice of every layer."
+
+[[learn.check]]
+q = "Which kind of split is best suited to crossing between servers?"
+options = ["Tensor parallelism", "Pipeline parallelism", "Neither"]
+answer = 1
+why = "It exchanges data once per stage boundary per token."
+
+[[learn.check]]
+q = "Why can two GPUs per copy be more expensive per answer than four?"
+options = ["Two GPUs are slower each", "With the weights filling memory, the batch is tiny", "Licences cost more"]
+answer = 1
+why = "Each step's weight read is shared by very few requests."

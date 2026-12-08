@@ -1,0 +1,33 @@
+/* aisd.css: AI System Design. The module reuses the System Design pages; this only colours its two new kinds of part. */
+.k-gpu{--k:#7B4FD6}.k-vector{--k:#C2417A}
+
+/* labs (15m-labs-ai.js): one copy's GPU memory as a bar */
+.ai-mem{display:flex;height:26px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,var(--line) 45%,transparent);margin-bottom:6px}
+.ai-mem i{display:block;height:100%;transition:width .35s var(--ease)}
+.ai-mem .w,.ai-mem-k .w{background:color-mix(in srgb,#7B4FD6 70%,transparent)}
+.ai-mem .kv,.ai-mem-k .kv{background:color-mix(in srgb,var(--good) 60%,transparent)}
+.ai-mem .res,.ai-mem-k .res{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--bad) 35%,transparent) 0 5px,transparent 5px 9px)}
+.ai-mem .free,.ai-mem-k .free{background:transparent}
+.ai-mem.over{outline:2px solid var(--bad);outline-offset:1px}
+.ai-mem.over .w{background:var(--bad)}
+.ai-mem-k{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-bottom:12px}
+.ai-mem-k span{display:inline-flex;align-items:center;gap:5px}
+.ai-mem-k i{width:10px;height:10px;border-radius:3px;border:1px solid var(--line)}
+.ai-mem-t{margin-left:auto;font-family:var(--f-mono);color:var(--ink-2)}
+/* streaming: tokens land on the reader's screen as they arrive */
+.ai-screen{position:relative;display:flex;flex-wrap:wrap;gap:3px;min-height:64px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);margin-bottom:12px;align-content:flex-start}
+.ai-screen i{width:18px;height:8px;border-radius:3px;background:color-mix(in srgb,var(--ref) 55%,transparent);opacity:0;animation:ai-tok .2s var(--ease) forwards}
+.ai-cut{flex-basis:100%;margin-top:6px;font:500 12px var(--f-mono);color:var(--bad);opacity:0;animation:ai-tok .2s var(--ease) forwards}
+@keyframes ai-tok{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* batching: slots over time */
+.ai-slots{width:100%;max-width:560px;height:auto;display:block;margin-bottom:12px}
+.ai-slots .u{fill:color-mix(in srgb,#7B4FD6 65%,transparent)}.ai-slots .u.alt{fill:color-mix(in srgb,#7B4FD6 40%,transparent)}
+.ai-slots .e{fill:color-mix(in srgb,var(--muted) 22%,transparent)}
+.ai-slots text{font:400 11px var(--f-mono);fill:var(--muted)}
+.ai-slots .sweep{animation:ai-sweep 1.2s var(--ease) both}
+@keyframes ai-sweep{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+/* autoscaling: demand against ready capacity */
+.ai-day .dem{fill:none;stroke:var(--ink-2);stroke-width:2}
+.ai-day .cap{fill:none;stroke:var(--good);stroke-width:2;stroke-dasharray:5 3}
+.ai-day .lost{fill:color-mix(in srgb,var(--bad) 55%,transparent)}
+@media (prefers-reduced-motion:reduce){.ai-screen i,.ai-cut{animation-duration:0s}.ai-slots .sweep{animation:none}}

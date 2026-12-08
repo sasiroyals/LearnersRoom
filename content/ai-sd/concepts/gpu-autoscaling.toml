@@ -1,0 +1,223 @@
+id = "gpu-autoscaling"
+title = "GPU autoscaling and cold starts"
+stage = "gpu"
+focus = "Why a new GPU server takes minutes, and how warm pools and scheduled scaling hide it"
+lab = "gpuscale"
+icon = "gpu"
+summary = "GPU servers cost dollars an hour, so fleets grow and shrink with traffic like any other. But a new GPU server is slow to arrive: the machine boots, the serving image is pulled, gigabytes of weights are loaded into GPU memory and the engine warms up. That takes minutes, so purely reactive scaling drops requests during a sudden rise. Warm pools, scheduled scale-ups and the right scaling signal close the gap without paying for the peak all day."
+analogy = "Opening extra checkouts at a supermarket. If the spare cashiers are at home, they arrive after the queue has gone. If they are in the back room with their tills already counted, they open a lane in a minute. And if a big sale is advertised for noon, the manager puts them on the tills at a quarter to twelve."
+edge = [["users", "router"], ["router", "fleet"], ["fleet", "metrics"], ["metrics", "scaler"], ["scaler", "fleet"], ["scaler", "pool"], ["pool", "fleet"], ["weights", "fleet"], ["weights", "pool"]]
+
+[[node]]
+id = "users"
+label = "Users"
+kind = "client"
+tools = "A chat product with a product launch at noon"
+x = 90
+y = 250
+note = "About 100 requests a second at night, 500 in the evening, and 600 more during the launch."
+
+[[node]]
+id = "router"
+label = "Model router"
+kind = "service"
+tools = "A Go or Rust service"
+x = 290
+y = 250
+note = "Spreads requests over the GPU servers that are ready, and never sends work to one still loading."
+
+[[node]]
+id = "fleet"
+label = "GPU fleet (8B, 1 H100 each)"
+kind = "gpu"
+tools = "H100 servers running an 8B model with vLLM"
+x = 520
+y = 250
+note = "Each server answers about **19** chat requests a second; the autoscaler aims to keep them about 70% busy."
+
+[[node]]
+id = "metrics"
+label = "Metrics"
+kind = "service"
+tools = "Prometheus, or Amazon CloudWatch"
+x = 760
+y = 110
+note = "Requests waiting and running per server, read every few seconds. GPU utilisation alone is a poor signal: a busy GPU can still have room in its batch."
+
+[[node]]
+id = "scaler"
+label = "Autoscaler"
+kind = "service"
+tools = "Kubernetes autoscaler (KEDA), or an EC2 Auto Scaling group"
+x = 900
+y = 250
+note = "Turns the metric into a wanted number of servers, then adds or removes some. Removes slowly, after 10 quiet minutes."
+
+[[node]]
+id = "pool"
+label = "Warm pool"
+kind = "gpu"
+tools = "Stopped GPU instances with image and weights on local disk"
+x = 760
+y = 400
+note = "Pre-initialised machines that are switched off. Waking one takes about 1.5 minutes instead of 5.4."
+
+[[node]]
+id = "weights"
+label = "Model weights"
+kind = "store"
+tools = "Amazon S3, or any object store"
+x = 520
+y = 450
+note = "16 GB for the 8B model, 141 GB for the 70B model. Every new server must load them before its first answer."
+
+# ---------- chapters ----------
+[[sim]]
+id = "cold"
+title = "Why a new GPU server takes minutes"
+intro = "Traffic is rising and the autoscaler asks for one more server. Follow everything that has to happen before it can answer its first request. (Times are stated assumptions, typical of cloud GPU instances: real ones vary by provider and image.)"
+outro = "About 5.4 minutes for the 8B model, about 7.5 for the 70B model, most of it before a single weight is read. A web server in a container starts in seconds; a GPU server does not."
+data = {fleet = "20 servers ready"}
+stats = {"Time so far" = "0 s"}
+step = [
+  {from = "scaler", to = "fleet", msg = "launch 1 GPU instance", talk = "One more server, please.", say = "The cloud must find a free GPU machine and boot it, with its drivers: about **4 minutes**.", ms = 240000, took = "machine boot", stats = {"Time so far" = "4 min"}},
+  {from = "fleet", to = "fleet", msg = "pull serving image (10 GB)", talk = "Fetching the serving software.", say = "The container image with the engine and GPU libraries is about 10 GB: about **40 s**.", ms = 40000, took = "image pull", stats = {"Time so far" = "4 min 40 s"}},
+  {from = "weights", to = "fleet", msg = "16 GB of weights at 1 GB/s", talk = "Loading the model into GPU memory.", say = "At about 1 GB/s from object storage, the 8B weights take **16 s**; the 70B weights take **141 s**.", ms = 16000, took = "weights load", stats = {"Time so far" = "4 min 56 s"}, ask = {q = "Which part of the wait grows with the model's size?", options = ["Booting the machine", "Loading the weights", "Pulling the image"], answer = 1, why = "Weights are parameters × bytes each. A 70B model has almost nine times as many bytes to move as an 8B one."}},
+  {from = "fleet", to = "fleet", msg = "warm-up: profile memory, capture kernels", talk = "Getting ready to serve.", say = "The engine measures free memory for the KV cache and prepares its GPU kernels: about **30 s**.", ms = 30000, took = "engine warm-up", stats = {"Time so far" = "5 min 26 s"}},
+  {from = "fleet", to = "router", msg = "ready: add me to the pool", talk = "Ready for requests.", say = "Only now does the router send it work. The health check must test a real generation, not just that the process is up.", data = {fleet = "21 servers ready"}},
+]
+
+[[sim]]
+id = "launch"
+title = "Launch day: reactive scaling lags"
+intro = "At noon a launch adds 600 requests a second within two minutes, on top of about 200. The autoscaler reacts to a metric that is a minute old, and each new server takes 5.4 minutes to arrive."
+outro = "Over the two-hour launch, about 3% of requests were dropped, almost all in the first six minutes. The autoscaler did its job; the servers simply could not arrive faster."
+stats = {"Servers ready" = "15", "Dropped" = "0%"}
+step = [
+  {from = "users", to = "router", msg = "12:00 → 800 requests/s", talk = "The launch is live.", say = "Four times the traffic in two minutes."},
+  {from = "router", to = "fleet", msg = "15 servers: about 290/s max", talk = "We can only answer about 290 a second.", say = "Each server finishes about 19 a second at full batch; the rest are rejected or time out.", stats = {"Dropped" = "rising"}},
+  {from = "fleet", to = "metrics", msg = "queue and batch full", talk = "Requests are waiting everywhere.", say = "The signal is **requests waiting and running per server**, not CPU or GPU percent.", ask = {q = "Why is GPU utilisation a poor scaling signal for model servers?", options = ["GPUs do not report it", "It reads near 100% whenever anything runs, so it cannot tell a half-full batch from an overloaded one", "It is too expensive to read"], answer = 1, why = "The batch can grow a lot before each step slows down. Queue length and batch occupancy show real pressure."}},
+  {from = "metrics", to = "scaler", msg = "want 60 servers", talk = "We need 60 servers.", say = "800 ÷ (19 × 0.7) ≈ 60."},
+  {from = "scaler", to = "fleet", msg = "launch 45 instances", talk = "Starting 45 more.", say = "They arrive about **5.4 minutes** later. Until then, most of the extra traffic is dropped.", stats = {"Servers ready" = "15 → 60 at 12:07", "Dropped" = "3% of the launch"}},
+]
+
+[[sim]]
+id = "ready"
+title = "Warm pools and scheduled scaling"
+intro = "Two fixes. A warm pool keeps stopped machines that already have the image and weights on their local disk. And because the launch is in the calendar, a scheduled action can grow the fleet before it starts."
+outro = "With a scheduled scale-up at 11:45 nothing was dropped, and the day cost about $4,450 in GPU time instead of $11,060 for a fleet sized for the launch all day. A warm pool alone cuts the launch's dropped requests to about 1%."
+stats = {"Dropped in the launch" = "-", "GPU cost for the day" = "-"}
+step = [
+  {from = "scaler", to = "pool", msg = "wake 45 stopped instances", talk = "Wake the warm pool.", say = "Start the machine **60 s**, weights from local disk at about 5 GB/s **3 s**, warm-up **30 s**: about **1.5 minutes**.", ms = 93000, took = "warm start"},
+  {from = "pool", to = "fleet", msg = "ready in 1.5 min, not 5.4", talk = "We are serving.", say = "Stopped machines pay only for their disks. The gap is shorter, but still there.", stats = {"Dropped in the launch" = "≈ 1%"}},
+  {from = "scaler", to = "fleet", msg = "11:45 scheduled: at least 60", talk = "The launch is at noon; get ready now.", say = "A **scheduled action** raises the minimum before a known event, and lowers it again afterwards.", stats = {"Dropped in the launch" = "0%"}, ask = {q = "What should decide how far ahead to scale before a known event?", options = ["Always one hour", "The time a new server takes to become ready, plus a safety margin", "It does not matter"], answer = 1, why = "Ready capacity must exist when traffic arrives: start them at least one cold start earlier."}},
+  {from = "metrics", to = "scaler", msg = "14:10: quiet for 10 min → scale in", talk = "Traffic is back to normal.", say = "Scale in slowly; adding back costs minutes each time.", stats = {"GPU cost for the day" = "$4,450 vs $11,060 fixed"}, ask = {q = "Traffic falls at 14:00. Why wait 10 minutes before removing servers?", options = ["Clouds bill by the hour anyway", "If traffic comes back, every server removed costs another 5-minute cold start", "Removing servers is slow"], answer = 1, why = "A cooldown avoids flapping: removing and re-adding servers drops requests each time."}},
+]
+
+# ---------- playground ----------
+[play]
+intro = "You are the autoscaler. The fleet runs an 8B model on H100s, about 19 answers a second per server. Find the fleet size for an ordinary evening, then for the launch, and see what one lost server does."
+rps = 300
+flow = [
+  {name = "Chat request", share = 1.0, path = ["users", "router", "fleet"]},
+]
+node = [
+  {id = "fleet", n = 20, max = 80, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
+]
+goal = [
+  {text = "Push traffic until the **GPU fleet** goes past 100%.", overload = "fleet", hold = 2},
+  {text = "Survive the launch: **800** a second with under **1%** errors.", rps = 800, err = 1, win = "About 60 servers at 70% busy. A reactive autoscaler needs more than 5 minutes to get there; a scheduled one starts at 11:45."},
+  {text = "At **500** a second, **kill a server** and keep errors under **1%**.", rps = 500, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "A GPU fleet should follow traffic: at about **$6.88 an hour** per H100, a fleet sized for the daily peak but kept on all night wastes a lot of money. The autoscaler compares a load signal with a target and adds or removes servers.",
+  "The catch is the **cold start**. A new GPU server must boot, pull a large image, load gigabytes of weights into GPU memory and warm up before its first answer: about **5 minutes** for an 8B model in this model, longer for bigger models. Reactive scaling cannot keep up with a sudden rise.",
+  "Three fixes, often together: keep **headroom** (target about 70% busy), keep a **warm pool** of stopped, pre-loaded machines that wake in about a minute and a half, and use **scheduled scaling** before known events. Scale on **requests waiting and running per server**, not GPU utilisation, and scale in slowly.",
+]
+flow_title = "Scaling a GPU fleet"
+flow = [
+  {t = "Signal", d = "requests waiting and running per server"},
+  {t = "Target", d = "about 70% busy, for headroom"},
+  {t = "Ready faster", d = "warm pool, weights on local disk"},
+  {t = "Known events", d = "scheduled scale-up, one cold start ahead"},
+]
+key = [
+  {term = "Cold start", means = "Time from asking for a server to its first answer: boot, image, weights, warm-up."},
+  {term = "Warm pool", means = "Pre-initialised instances kept stopped (or running idle) so they join the fleet quickly."},
+  {term = "Scheduled scaling", means = "Raising the fleet's minimum at a set time, before a known event."},
+  {term = "Target tracking", means = "A policy that adds or removes servers to keep a metric near a target value."},
+  {term = "Scale-in cooldown", means = "Waiting a while after the last scale-up before removing servers, so the fleet does not flap."},
+]
+numbers = [
+  "Cold start for the 8B model: about **5.4 min** (4 min boot, 40 s image, 16 s weights, 30 s warm-up); for the 70B model about **7.5 min**.",
+  "Warm pool start: about **1.5 min** for the 8B model, **2 min** for the 70B model.",
+  "Launch day, 8B model: fixed for the launch peak about **$11,060** of GPU time; target tracking about **$4,330** but **3%** of launch requests dropped; scheduled scale-up about **$4,450** with none dropped.",
+  "One H100 serves about **19** chat answers a second; at 70% busy, 800 a second needs about **60**.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "The cold start", text = ["Boot, image, weights, warm-up: minutes, not seconds.", "Bigger models take longer because more bytes must be loaded."], sim = "cold"},
+  {title = "Reactive scaling lags", text = ["The metric is a little old and the servers arrive minutes later.", "Requests in between are dropped or wait too long."], sim = "launch"},
+  {title = "Being ready", text = ["Warm pools shorten the start; scheduled actions start before known events.", "Scale in slowly after the peak."], sim = "ready"},
+]
+choose = [
+  {q = "Your chat product gets sudden bursts after TV adverts, announced a week in advance. Reactive scaling drops requests for the first few minutes. What do you do?", option = [
+    {name = "Schedule a scale-up 15 minutes before each advert, and keep a warm pool for surprises", grade = "Strong", text = "Known events are scaled ahead of time; the warm pool covers the bursts nobody announced.", sim = "ready"},
+    {name = "Run the whole day sized for the advert peak", grade = "Weak", text = "It works, but costs about two and a half times as much for capacity used a few hours a week."},
+  ]},
+  {q = "Which metric should drive the GPU fleet's autoscaler?", option = [
+    {name = "GPU utilisation percent", grade = "Weak", text = "It sits near 100% whenever anything runs, so it cannot show how full the batch is."},
+    {name = "Requests waiting and running per server, compared with what one server handles well", grade = "Strong", text = "Directly measures pressure on the batch and the queue.", sim = "launch"},
+  ]},
+]
+tradeoffs = [
+  {choice = "Sudden rises", pick = "Warm pool + headroom", over = "Reactive scaling alone", why = "Cold starts take minutes; capacity must already be close by when the burst arrives."},
+  {choice = "Known events", pick = "Scheduled scale-up", over = "Fixed fleet sized for the event", why = "Pays for the extra servers only around the event."},
+  {choice = "Scaling in", pick = "Slowly, after a quiet period", over = "As soon as load drops", why = "Each server removed by mistake costs another cold start to add back."},
+]
+related = ["inference-router"]
+
+[learn.interview]
+intro = "Autoscaling GPU fleets comes up in almost every model-serving design. Show you know the cold start and how to hide it."
+when = [
+  "Traffic changes a lot over the day.",
+  "Bursty or event-driven launches.",
+  "Asked about cost of a GPU fleet.",
+]
+say = [
+  {weak = "We will autoscale the GPU servers.", strong = "We autoscale on requests in flight per server at about 70% of capacity. A new server takes about 5 minutes (boot, image, 16 GB of weights, warm-up), so we keep a warm pool and schedule scale-ups before known launches."},
+  {weak = "Scale on GPU utilisation.", strong = "GPU utilisation reads high even when the batch has room, so we scale on queue depth and batch occupancy instead."},
+]
+traps = [
+  "Assuming GPU servers start as fast as web containers.",
+  "Scaling on GPU or CPU utilisation.",
+  "Scaling in aggressively, then paying another cold start minutes later.",
+  "Health checks that pass before the model can actually generate.",
+]
+
+[[learn.check]]
+q = "What usually takes longest when a new GPU server starts?"
+options = ["Booting the machine and loading the model", "Sending the first token", "DNS"]
+answer = 0
+why = "Minutes of boot, image pull, weight loading and warm-up."
+
+[[learn.check]]
+q = "What does a warm pool hold?"
+options = ["Cached answers", "Pre-initialised machines that already have the image and weights, kept stopped or idle", "Spare GPUs on the same server"]
+answer = 1
+why = "They skip most of the cold start."
+
+[[learn.check]]
+q = "A product launch is scheduled for noon. When should the fleet grow?"
+options = ["At noon", "At least one cold start before noon, with a margin", "After errors appear"]
+answer = 1
+why = "Ready capacity must exist when the traffic arrives."
+
+[[learn.check]]
+q = "Why scale in slowly?"
+options = ["Removing servers is expensive", "Adding a server back costs minutes, so flapping drops requests", "Clouds forbid it"]
+answer = 1
+why = "A scale-in cooldown avoids paying another cold start minutes later."

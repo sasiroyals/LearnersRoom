@@ -1,0 +1,15 @@
+# AI System Design problems, grouped into stages and in the order shown on the list page. A problem is either written
+# in content/ai-sd/<id>.toml (System Design problem format) or is an existing System Design problem listed by id, so
+# one lesson can sit in both modules without being copied. `free = true` marks the free preview, by id.
+
+[[stage]]
+id = "serving"
+title = "Serving models"
+blurb = "GPU fleets, batching, routing and admission control for model APIs."
+
+[[problem]]
+id = "inference-router"
+stage = "serving"
+title = "AI inference router"
+level = "Hard"
+focus = "GPU pools, batching, admission control, streaming"

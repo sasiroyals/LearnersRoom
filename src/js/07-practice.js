@@ -370,6 +370,7 @@ function openBlankEditor(){ if(mode!=='practice') setMode('practice'); prOpenCod
 
 /* Pages added after the original three register here: PAGES[name] = {el:'#id', render(), stop(), search(add)} */
 const PAGES = {};
+let sdDeckNext = null;   /* set just before setMode('design') to open the AI System Design deck */
 function setMode(m){
   const was = mode;
   mode = m;
@@ -383,6 +384,8 @@ function setMode(m){
   if(m==='home'){ stopAnims(); renderHome(); return; }
   if(m==='auth'){ stopAnims(); return; }
   if(m!=='design' && typeof sdStop==='function') sdStop();
+  /* System Design and AI System Design share this page: opening it shows System Design unless a caller asked for the AI deck */
+  if(m==='design' && typeof sd!=='undefined'){ const d = sdDeckNext || 'sd'; if(d!==sd.deck && sd.view!=='list') sd.view = 'list'; sd.deck = d; sdDeckNext = null; }
   if(PAGES[m]){ stopAnims(); PAGES[m].render(); return; }
   if(m==='design'){ stopAnims(); renderDesign(); return; }
   if(m==='practice'){ stopAnims(); renderPractice(); loadSkulpt().catch(()=>{}); }
@@ -392,6 +395,6 @@ document.querySelectorAll('.modes .tab').forEach(t=> t.onclick = ()=>{
   if(PAGES[t.dataset.mode] && mode===t.dataset.mode && PAGES[mode].home){ PAGES[mode].home(); return; }
   if(t.dataset.mode==='lesson' && mode==='lesson'){ co.view = 'map'; return renderCourse(); }
   if(t.dataset.mode==='practice' && mode==='practice'){ pr.view = 'list'; return renderPractice(); }
-  if(t.dataset.mode==='design' && mode==='design'){ sd.view = 'list'; return renderDesign(); }
+  if(t.dataset.mode==='design' && mode==='design'){ sd.deck = 'sd'; sd.view = 'list'; return renderDesign(); }
   setMode(t.dataset.mode);
 });

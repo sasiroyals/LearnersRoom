@@ -55,7 +55,22 @@ const RIG_KINDS = {
   /* dwh: scans columns in parallel on every node; cap is not used (see the scan maths in solve). */
   dwh:     {name:'Data warehouse', short:'Warehouse',   cap:50000,    ms:0,   cost:900, tint:'#5D4A8A', help:'A columnar store for reports. A report scans data in parallel on every node, so its time is data scanned ÷ (4 GB/s × nodes) (assumed). Splitting the data by day (partitioning) lets a report of the last week read only that week. Running the same reports on the production database steals its capacity from users.'},
 };
-const RIG_AUTH_LOGINS = .01;
+/* ---------- AI parts (AI System Design, 70-aisd-0-model.js) ----------
+   A kind with prep(node) works its capacity, service time and price out from the node's own settings instead of the
+   fixed numbers: prep returns {cap, ms, cost, facts}. */
+Object.assign(RIG_KINDS, {
+  /* gpu: one instance is one copy of the model (on `tp` GPUs). cap is requests a second it finishes, from aiServe;
+     ms is the time to its first token, because the answer streams; cost is the GPUs' hourly price × 730 hours. */
+  gpu:     {name:'GPU model server', short:'GPU',       cap:20,       ms:40,  cost:5022, tint:'#7B4FD6', help:'Runs one copy of a language model on one or more GPUs and generates tokens for many requests at once in a shared batch. How many requests a second it finishes is worked out from the model size, GPU memory and memory bandwidth (see AI System Design). Users see the first token after the prompt is read, and the rest streams.',
+    prep(n){ if(typeof aiServe!=='function') return null;
+      const S = aiServe({gpu:n.gpu, model:n.model, bits:n.bits, tp:n.tp, prompt:n.prompt, output:n.output, batching:n.batching, paged:n.paged});
+      if(!S.batch) return {cap:0, ms:0, cost:S.usdHour*730, facts:[['Does not fit', S.fits ? 'no room left for even one request\'s KV cache' : `weights ${aiFmt.gb(S.weights)} > usable memory ${aiFmt.gb(S.mem)}`]]};
+      return {cap:S.rps, ms:S.ttft*1000, cost:S.usdHour*730, facts:[['Model', `${S.M.name}, ${S.bits}-bit, on ${S.tp} × ${S.G.name}`], ['Batch', `${S.batch} requests (KV cache room for ${S.memBatch})`], ['Each request', `${S.P} tokens in, ${S.O} out: first token ${aiFmt.ms(S.ttft)}, then ${Math.round(S.perUser)} tokens/s`], ['Throughput', `${aiFmt.n(S.tokS)} output tokens/s per copy`]]}; }},
+  /* vector: cap is queries a second one machine answers on an HNSW index of about a million 768-number vectors
+     (assumed; AI System Design's vector store lessons work it out from the index). */
+  vector:  {name:'Vector store',   short:'Vectors',     cap:1500,     ms:8,   cost:700, tint:'#C2417A', help:'Stores embeddings (lists of numbers that stand for the meaning of text or images) and finds the nearest ones to a query with an approximate index such as HNSW. Copies add query capacity; shards split vectors that do not fit in one machine\'s memory.'},
+});
+const RIG_AUTH_LOGINS = .01;   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
 const RIG_POOL = 200;           /* requests one web, app or worker instance can have in flight at once (assumed) */
 const RIG_ROW_SCAN = 0.5;       /* GB a second one production SQL or NoSQL instance scans for a report: row storage, no column pruning (assumed) */
 const RIG_DWH_SCAN = 4;         /* GB a second one warehouse node scans (assumed) */
@@ -64,7 +79,7 @@ const RIG_GEO_CELLS = [{p:4, km:39}, {p:5, km:4.9}, {p:6, km:1.2}, {p:7, km:0.15
 function rigGeoCost(cellKm, radiusKm, density){
   const side = Math.ceil(2*radiusKm/cellKm) + 1, cells = side*side, points = cells*cellKm*cellKm*density;
   return {cells, points, units: cells + points/100};
-}   /* share of requests that are sign-ins or token refreshes when signed tokens are used (assumed) */
+}
 const RIG_NET_MS = 35;    /* one trip over the internet, client to our first part */
 const RIG_DC_MS = 0.5;    /* one hop between our own machines */
 const RIG_TIMEOUT = 2000; /* a request slower than this counts as failed */
@@ -136,12 +151,12 @@ const RigModel = {
     const reads = spec.reads==null ? .9 : spec.reads;
     const hot = Math.max(0, Math.min(.99, spec.hot || 0)), fan = Math.max(1, spec.fanout || 1);
     const hotF = units=> hot > 0 && units > 1 ? 1/(units*hot + 1 - hot) : 1;
-    const info = id=>{ const n = N[id], K = RIG_KINDS[n.kind];
+    const info = id=>{ const n = N[id], K = RIG_KINDS[n.kind], pre = K.prep ? K.prep(n) : null;
       const inst = Math.max(0, (n.n||1) - (n.down||0));
-      let per = n.kind==='ext' && spec.quota ? spec.quota : n.cap || K.cap;
+      let per = n.kind==='ext' && spec.quota ? spec.quota : n.cap || (pre ? pre.cap : K.cap);
       if(X.cap[id]!=null) per = Math.min(per, X.cap[id]);
       let cap = n.kind==='cron' ? (inst > 0 ? Infinity : 0) : per * inst;
-      return {n, K, inst, cap, ms: n.ms!=null ? n.ms : K.ms}; };
+      return {n, K, inst, cap, pre, ms: n.ms!=null ? n.ms : pre ? pre.ms : K.ms}; };
     spec.nodes.forEach(n=>{ R[n.id] = {offered:0, served:0, failed:0, reads:0, writes:0, copies:0, util:0, wait:0, inst:[]}; });
     const E = {}; spec.edges.forEach(([a,b])=> E[a+'>'+b] = {rate:0, fail:0});
     /* traffic arrives in topological order; graphs here are small, so relax a few times */
@@ -194,7 +209,7 @@ const RigModel = {
       }
       if(k==='cache') I.cap *= hotF(I.inst);
       let servedR, servedW;
-      r.facts = r.facts && blindLost > 0 ? r.facts : [];
+      r.facts = r.facts && blindLost > 0 ? r.facts : (I.pre && I.pre.facts ? I.pre.facts.slice() : []);
       if(r.heavy) r.facts.push(['Reports', `${r.heavy < 10 ? r.heavy.toFixed(2) : rigFmt.rps(r.heavy)}/s, each scanning ${spec.scan || 200} GB: ${rigFmt.ms(1000*(spec.scan || 200)/RIG_ROW_SCAN)} of one instance`]);
       if(k==='cron'){
         servedR = 0; servedW = I.inst > 0 ? inW : 0; r.util = 0;
@@ -347,7 +362,7 @@ const RigModel = {
     /* latency: sample requests through the graph; each part adds a wait drawn from an exponential distribution */
     const lat = rigSampleLatency(spec, N, kids, R, E, 2000);
     const slow = lat.slowShare * (entry - failed);
-    const cost = spec.nodes.reduce((s,n)=> s + (RIG_KINDS[n.kind].cost||0) * (n.n||1) * (n.kind==='sql' ? 1 + (n.replicas||0) : 1) * (n.shards||1), 0);
+    const cost = spec.nodes.reduce((s,n)=> s + ((RIG_KINDS[n.kind].prep && RIG_KINDS[n.kind].prep(n) || RIG_KINDS[n.kind]).cost||0) * (n.n||1) * (n.kind==='sql' ? 1 + (n.replicas||0) : 1) * (n.shards||1), 0);
     return {node:R, edge:E, rps:entry, ok: Math.max(0, entry - failed - slow), failed: failed + slow, errPct: entry ? 100*(failed+slow)/entry : 0, p50:lat.p50, p95:lat.p95, p99:lat.p99, cost};
   },
 };
@@ -369,7 +384,7 @@ function rigSampleLatency(spec, N, kids, R, E, count){
       const n = N[id], r = R[id], K = RIG_KINDS[n.kind];
       /* with signed tokens, only sign-ins and refreshes stop at the auth service; the rest go straight past */
       const skip = n.kind==='auth' && n.mode==='token' && rnd() >= RIG_AUTH_LOGINS;
-      if(n.kind!=='client' && n.kind!=='cron' && !skip){ const ms = r.ms!=null ? r.ms : n.ms!=null ? n.ms : K.ms;
+      if(n.kind!=='client' && n.kind!=='cron' && !skip){ const pre = K.prep ? K.prep(n) : null, ms = r.ms!=null ? r.ms : n.ms!=null ? n.ms : pre ? pre.ms : K.ms;
         /* a scattered read waits for the slowest shard; a search index always scatters its queries */
         let w = expo(r.wait - ms); if(read && ((spec.scatter && (n.kind==='sql' || n.kind==='nosql')) || n.kind==='search')) for(let s = 1; s < (n.shards || 1); s++) w = Math.max(w, expo(r.wait - ms));
         t += ms + w; t += first ? RIG_NET_MS : RIG_DC_MS; first = false; }
@@ -436,6 +451,8 @@ const RIG_GLYPH = {
   ws:`<rect class="b" x="-27" y="-24" width="54" height="48" rx="6"/><path class="k" d="M-21 -18h42v8h-42z"/><path class="l" d="M-12 -4v20M-17 1l5-5 5 5M12 16v-20M7 11l5 5 5-5"/><circle class="led" cx="0" cy="6" r="2.4"/>`,
   stream:`<rect class="b" x="-28" y="-22" width="56" height="44" rx="5"/><path class="k" d="M-22 -14h12v28h-12z" opacity=".35"/><path class="l" style="stroke:var(--k);stroke-width:2.2" d="M-22 -6c5-5 9 5 14 0s9-5 14 0 9 5 14 0"/><path class="l" d="M-22 6c5-5 9 5 14 0s9-5 14 0 9 5 14 0"/><path class="k" d="M18 -12l6 6-6 6z"/>`,
   auth:`<path class="b" d="M0 -26l22 8v14c0 15-9 25-22 30-13-5-22-15-22-30v-14z"/><path class="k" d="M0 -20l16 6v10c0 11-6 18-16 22-10-4-16-11-16-22v-10z"/><circle class="w" cx="0" cy="-3" r="4.5"/><path class="w" d="M-2 0h4l1.5 10h-7z"/>`,
+  gpu:`<rect class="b" x="-28" y="-22" width="56" height="44" rx="5"/><rect class="k" x="-21" y="-15" width="26" height="30" rx="3"/><rect class="sc" x="-15" y="-9" width="14" height="18" rx="1.5"/><path class="d" d="M-25 -19v-5M-17 -19v-5M-9 -19v-5M-1 -19v-5M-25 19v5M-17 19v5M-9 19v5M-1 19v5"/><path class="l" style="stroke:var(--k);stroke-width:2.2" d="M10 -12h12M10 -4h12M10 4h12M10 12h12"/><circle class="led" cx="22" cy="-17" r="2.2"/>`,
+  vector:`<rect class="b" x="-27" y="-23" width="54" height="46" rx="6"/><path class="l" d="M-19 15L-19 -15M-19 15L19 15"/><circle class="k" cx="-7" cy="-5" r="3.4"/><circle class="k" cx="1" cy="-11" r="3.4"/><circle class="k" cx="9" cy="2" r="3.4"/><circle class="sc" cx="-9" cy="7" r="3"/><circle class="sc" cx="14" cy="-9" r="3"/><path class="l" style="stroke:var(--k);stroke-width:1.8" d="M-7 -5L1 -11M-7 -5L9 2"/>`,
   blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
 };
 function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }

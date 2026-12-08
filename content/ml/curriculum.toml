@@ -1,0 +1,15 @@
+# The Machine Learning module: tracks in teaching order.
+# Every id listed here must have a lesson in lessons/*.toml (build.py stops the build otherwise), and every lesson's
+# `sim` must exist in ML_SIMS (tests/test_ml.py checks it). A track is added here only when all of its lessons are
+# written and verified.
+
+[[track]]
+id = "maths"
+title = "The maths you need"
+blurb = "Vectors, matrices, chance, averages, slopes and the downhill walk that trains every model. No maths background needed."
+lessons = [
+  "linear-algebra", "vectors", "matrices", "matrix-multiplication", "dot-product",
+  "probability", "conditional-probability", "bayes",
+  "mean-median-variance", "standard-deviation", "normal-distribution",
+  "derivatives", "partial-derivatives", "gradients", "loss-functions", "gradient-descent",
+]

@@ -1,0 +1,191 @@
+id = "quantization"
+title = "Quantization: fewer bytes per number"
+stage = "gpu"
+focus = "8-bit and 4-bit weights: when they save GPUs, and what to check first"
+lab = "quant"
+icon = "gpu"
+summary = "Quantization stores a model's weights in 8 or 4 bits instead of 16. The weights shrink two or four times, so a model can fit on fewer GPUs, more memory is left for the KV cache, and each decode step reads fewer bytes. It helps most where memory is the limit; it can cost some answer quality, which must be measured on your own tasks before shipping."
+analogy = "Photos saved as high-quality JPEGs instead of raw files: a quarter of the space, and almost nobody can tell. Squeeze too hard, though, and the blocks start to show; how hard you can squeeze depends on the picture."
+edge = [["router", "q16"], ["router", "q4"], ["evals", "q4"]]
+
+[[node]]
+id = "router"
+label = "Model router"
+kind = "service"
+tools = "A Go or Rust service"
+x = 130
+y = 250
+note = "Sends premium traffic to either version of the 70B model."
+
+[[node]]
+id = "q16"
+label = "70B, 16-bit, 4 GPUs"
+kind = "gpu"
+tools = "4 × H100, tensor parallel"
+x = 520
+y = 120
+note = "141 GB of weights spread over four GPUs: about 10.8 answers a second per copy."
+
+[[node]]
+id = "q4"
+label = "70B, 4-bit, 1 GPU"
+kind = "gpu"
+tools = "1 × H100 with 4-bit weights (AWQ or GPTQ formats)"
+x = 520
+y = 390
+note = "35 GB of weights on one GPU, about 37 GB left for cache: about 2.8 answers a second per GPU."
+
+[[node]]
+id = "evals"
+label = "Evaluation set"
+kind = "db"
+tools = "Your own test prompts with graded answers"
+x = 860
+y = 390
+note = "Real tasks from your product, scored before and after quantizing. The only way to know what quality you lost."
+
+# ---------- chapters ----------
+[[sim]]
+id = "bytes"
+title = "Fewer bytes per number"
+intro = "Each weight is a number. In 16-bit form it takes 2 bytes; in 8-bit, 1 byte; in 4-bit, half a byte, with a shared scale per small group of weights so values can be recovered approximately."
+outro = "The 70B model shrinks from 141 GB to about 71 GB in 8 bits and about 35 GB in 4 bits. Quantized to 4 bits, it fits on a single H100 with room left for the cache."
+data = {q4 = "80 GB, empty"}
+step = [
+  {from = "router", to = "q16", msg = "70.6B × 2 bytes = 141 GB", talk = "In 16 bits it needs four GPUs.", say = "Memory decides the number of GPUs per copy."},
+  {from = "q16", to = "q16", msg = "8-bit: 70.6B × 1 byte = 71 GB", talk = "In 8 bits, half the size.", say = "Each weight is rounded to one of 256 levels, with a scale factor that maps them back to real values."},
+  {from = "router", to = "q4", msg = "4-bit: 70.6B × 0.5 = 35 GB", talk = "In 4 bits, a quarter.", say = "16 levels per weight, with a scale for each small group of weights.", data = {q4 = "35 GB weights, 37 GB free"}, ask = {q = "The 8-bit version is 71 GB. Would it run well on one 80 GB H100?", options = ["Yes, it fits", "It fits, but only about 1.4 GB is left for cache: about 3 requests at once", "No, it does not fit at all"], answer = 1, why = "Usable memory is about 72 GB, so the weights fit with almost nothing left for the KV cache: tiny batches, expensive answers."}},
+  {from = "q4", to = "router", msg = "batch 99, 2.8 answers/s", talk = "One GPU, batch of 99.", say = "About 37 GB of cache: room for 99 chat requests."},
+]
+
+[[sim]]
+id = "where"
+title = "Where it saves money, and where it does not"
+intro = "Compare cost per million output tokens before and after quantizing, in three situations. (This model keeps arithmetic at 16-bit speed and counts only memory savings; 8-bit floating-point maths on H100s can speed up prefill as well.)"
+outro = "Quantizing helps most where memory is the limit: the small L4 (about 40% cheaper per token in 8 bits) and big models on fewer GPUs. For the 8B model on an H100, memory was not the limit, so 4 bits saves under 10%."
+stats = {"8B on L4" = "-", "8B on H100" = "-", "70B" = "-"}
+step = [
+  {from = "router", to = "q16", msg = "8B on an L4: 16-bit → 8-bit", talk = "The small GPU first.", say = "16-bit: about 5.5 GB left for cache, batch 37, about $0.78 per million tokens. 8-bit: 8 GB of weights, batch 92, about **$0.46**.", stats = {"8B on L4" = "$0.78 → $0.46"}},
+  {from = "router", to = "q16", msg = "8B on an H100: 16-bit → 4-bit", talk = "Now the big GPU.", say = "16-bit already allows the full batch of 256. 4-bit only makes each step's weight read smaller: about $0.40 → **$0.37**.", stats = {"8B on H100" = "$0.40 → $0.37"}, ask = {q = "Why does 4-bit help so little here?", options = ["4-bit is broken", "Memory was not the limit: the batch was already full, and the prompt's prefill arithmetic is unchanged", "H100s cannot read 4-bit numbers"], answer = 1, why = "Quantization saves memory and bandwidth. When neither is the bottleneck, it cannot save much."}},
+  {from = "router", to = "q4", msg = "70B: 4 GPUs 16-bit vs 1 GPU 4-bit", talk = "And the big model.", say = "16-bit on 4 GPUs: about $2.84 per million. 4-bit on 1 GPU: about **$2.73**, and four times as many independent copies for the same GPUs.", stats = {"70B" = "$2.84 → $2.73"}},
+]
+
+[[sim]]
+id = "quality"
+title = "Checking what you gave up"
+intro = "Rounding every weight changes the model slightly. Usually 8-bit is almost lossless and 4-bit loses a little, but it depends on the model and the task. The only way to know is to measure."
+outro = "The quantized model scored within your tolerance on your own tasks, except one category that was routed back to the 16-bit model. Quantization is a release decision backed by evaluation, not a free switch."
+step = [
+  {from = "evals", to = "q4", msg = "run 2,000 graded prompts", talk = "Here are 2,000 real tasks with known good answers.", say = "An **evaluation set** built from your product's real tasks, scored the same way for both versions."},
+  {from = "q4", to = "evals", msg = "scores by category", talk = "Here are my answers.", say = "Compare scores per category, not just one average.", ask = {q = "The 4-bit model matches overall, but is clearly worse at long arithmetic problems. What should you do?", options = ["Ship it everywhere", "Ship it, but route that category to the 16-bit model", "Give up on quantizing"], answer = 1, why = "Most traffic gets the cheaper model; the weak category keeps its quality."}},
+  {from = "router", to = "q16", msg = "maths prompts → 16-bit", talk = "Maths questions go to the 16-bit copies.", say = "A routing rule protects the weak spot.", ask = {q = "What does the routing rule cost you?", options = ["Nothing", "Some 16-bit copies must stay, sized for the maths traffic", "Every request becomes slower"], answer = 1, why = "Two model versions mean two pools to size and run, a fair price for keeping quality where it matters."}},
+  {from = "router", to = "q4", msg = "everything else → 4-bit", talk = "The rest go to the cheaper copies.", say = "Keep the evaluation running on every model change."},
+]
+
+# ---------- playground ----------
+[play]
+intro = "Premium traffic is split between the 70B model in 16 bits (four GPUs per copy) and in 4 bits (one GPU per copy). Capacities and prices come from the memory maths. Compare how many GPUs each half needs."
+rps = 100
+flow = [
+  {name = "70B in 16 bits", share = 0.5, path = ["router", "q16"]},
+  {name = "70B in 4 bits", share = 0.5, path = ["router", "q4"]},
+]
+node = [
+  {id = "q16", n = 5, serve = {gpu = "h100", model = "70b", tp = 4, prompt = 1000, output = 250}},
+  {id = "q4", n = 18, max = 60, serve = {gpu = "h100", model = "70b", bits = 4, prompt = 1000, output = 250}},
+]
+goal = [
+  {text = "Push traffic until the **4-bit copies** go past 100%.", overload = "q4", hold = 2},
+  {text = "Serve **150** requests a second with under **1%** errors.", rps = 150, err = 1, win = "About 7 four-GPU copies (28 GPUs) against about 27 one-GPU copies: similar money, but losing one GPU costs a whole 16-bit copy."},
+  {text = "At **150** a second, **kill a server** and keep errors under **1%**.", rps = 150, killed = true, err = 1},
+]
+
+# ---------- the lesson ----------
+[learn]
+idea = [
+  "**Quantization** stores weights with fewer bits: 8-bit integers or floating point, or 4-bit integers with a scale for each small group of weights. The weights take half or a quarter of the memory, so a model fits on fewer GPUs, more memory is left for the KV cache, and each decode step reads fewer bytes.",
+  "It saves the most where memory is the bottleneck: small GPUs, big models, long contexts. Where the batch is already full and prefill arithmetic dominates, savings are small unless the GPU can also do the arithmetic in fewer bits (H100s support 8-bit floating point).",
+  "The cost is approximation. 8-bit is usually close to lossless; 4-bit loses more and varies by model and task. Treat it like any risky release: measure on an evaluation set of your own real tasks, compare per category, and route any weak category to the full-precision model.",
+]
+flow_title = "Should we quantize?"
+flow = [
+  {t = "Is memory the limit?", d = "weights do not fit, or the batch is small"},
+  {t = "Pick bits", d = "8-bit first, 4-bit if memory is still short"},
+  {t = "Measure", d = "your own graded tasks, per category"},
+  {t = "Route", d = "send weak categories to full precision"},
+]
+key = [
+  {term = "Quantization", means = "Storing numbers with fewer bits, accepting small rounding errors."},
+  {term = "Weight-only quantization", means = "Only the weights are stored in low precision; arithmetic still runs at 16 bits."},
+  {term = "FP8", means = "8-bit floating point, supported in hardware on H100s for both storage and arithmetic."},
+  {term = "Group scale", means = "A shared factor for a small group of weights that maps 4-bit levels back to real values."},
+  {term = "Evaluation set", means = "Graded examples of your real tasks used to compare model versions."},
+]
+numbers = [
+  "70B weights: **141 GB** in 16-bit, **71 GB** in 8-bit, **35 GB** in 4-bit.",
+  "8B on an L4: about **$0.78** per million output tokens in 16-bit, **$0.46** in 8-bit.",
+  "8B on an H100: about **$0.40** in 16-bit, **$0.37** in 4-bit (memory was not the limit).",
+  "70B: about **$2.84** on 4 GPUs in 16-bit, **$2.73** on 1 GPU in 4-bit.",
+]
+how_intro = "The chapters on the left, explained. Press Watch it to replay one."
+how = [
+  {title = "Smaller weights", text = ["Bits per weight × parameters = memory. 4-bit puts a 70B model on one H100.", "The freed memory becomes room for the KV cache."], sim = "bytes"},
+  {title = "Where it pays", text = ["Big savings when memory limits the batch or the GPU count; small savings when it does not.", "Work it out for your GPU, model and prompt sizes before deciding."], sim = "where"},
+  {title = "Measure the quality", text = ["Compare scores on your own tasks, per category.", "Route categories that suffer to the full-precision model."], sim = "quality"},
+]
+choose = [
+  {q = "Your 8B chat model on H100s already runs full batches. Someone proposes 4-bit to halve the GPU bill. What do you say?", option = [
+    {name = "Agree: 4 bits is a quarter of 16, so the bill falls a lot", grade = "Weak", text = "Memory was not the limit here; the saving is under 10%, and some quality risk comes with it."},
+    {name = "Work out the saving first: here it is under 10%, so it may not be worth the quality risk", grade = "Strong", text = "Quantize where memory is the bottleneck. Here, a smaller batch target or prefix caching may save more.", sim = "where"},
+  ]},
+  {q = "The 4-bit model scores 1% lower overall. How do you decide whether to ship it?", option = [
+    {name = "Look at scores per task category and at what the product needs", grade = "Strong", text = "A 1% average can hide a 10% drop in one category. Route that category to the full-precision model.", sim = "quality"},
+    {name = "1% is small, ship it", grade = "Weak", text = "Averages hide the cases users notice."},
+  ]},
+]
+tradeoffs = [
+  {choice = "Precision", pick = "8-bit first", over = "4-bit straight away", why = "8-bit usually keeps quality and still halves the weights; go to 4-bit when memory is still the limit."},
+  {choice = "Big model on few GPUs", pick = "4-bit on one GPU per copy", over = "16-bit on four", why = "More independent copies, smaller failure units and similar cost per answer here; the cost is some quality, which you must measure."},
+]
+related = ["inference-router"]
+
+[learn.interview]
+intro = "Quantization comes up whenever cost or GPU count is tight. Show you know where it helps and that you would measure quality."
+when = [
+  "A model does not fit, or barely fits, on the GPUs you have.",
+  "Serving on small GPUs or at the edge.",
+  "Cutting cost when memory limits the batch.",
+]
+say = [
+  {weak = "We will quantize to save money.", strong = "On L4s memory limits the batch to 37, so 8-bit weights raise it to 92 and cut cost per token by about 40%; we check quality on our eval set per category first."},
+  {weak = "4-bit is always better.", strong = "On H100s with full batches it saves under 10%, so we only use it where it lets the 70B model run on one GPU."},
+]
+traps = [
+  "Assuming quantization always cuts cost in proportion to bits.",
+  "Shipping a quantized model without evaluating on your own tasks.",
+  "Ignoring the KV cache, which weight quantization does not shrink.",
+]
+
+[[learn.check]]
+q = "How big are a 70B model's weights in 4-bit form?"
+options = ["About 18 GB", "About 35 GB", "About 141 GB"]
+answer = 1
+why = "70.6 billion × 0.5 bytes."
+
+[[learn.check]]
+q = "When does weight quantization save the most?"
+options = ["When memory limits the batch or the number of GPUs", "When the GPU is idle", "When prompts are very short and the batch is full"]
+answer = 0
+why = "It saves memory and memory bandwidth."
+
+[[learn.check]]
+q = "What must you check before shipping a quantized model?"
+options = ["Its scores on your own tasks, per category", "Its file name", "Nothing"]
+answer = 0
+why = "Quality loss varies by model and task."
+
+[[learn.check]]
+q = "Does 4-bit weight quantization shrink the KV cache?"
+options = ["Yes, by four times", "No, the cache is stored separately (cache quantization is a different option)", "It removes it"]
+answer = 1
+why = "Weights and cache are different memory; here the cache stays 16-bit."

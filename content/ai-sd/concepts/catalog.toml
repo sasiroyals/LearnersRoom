@@ -1,0 +1,92 @@
+# AI System Design concepts, in teaching order: from one model call to a production AI platform.
+# Written in the System Design concept format (content/design/concepts/), shown by the same player in the AI deck.
+# A concept is listed only once content/ai-sd/concepts/<id>.toml exists (tests/test_ai_sd.py checks both ways).
+# `needs` may name System Design concepts too (the parts every AI system is built on). `inside` links the lessons of
+# the LLMs and AI Engineering (llm/<id>) and Machine Learning (ml/<id>) modules that explain the mechanism inside the
+# model. `free = true` marks the free preview, by id.
+
+[[stage]]
+id = "path"
+title = "The AI request path"
+blurb = "What happens between an app's prompt and the streamed answer, and how tokens become load, latency and cost."
+
+[[stage]]
+id = "gpu"
+title = "Serving models on GPUs"
+blurb = "What fits in GPU memory, how batching turns one expensive chip into hundreds of answers, and how fleets grow."
+
+# ---------- The AI request path ----------
+[[concept]]
+id = "ai-request-path"
+stage = "path"
+title = "Anatomy of a model call"
+focus = "From an app's prompt to streamed tokens, hop by hop"
+needs = ["request-lifecycle"]
+free = true
+
+[[concept]]
+id = "tokens-cost"
+stage = "path"
+title = "Tokens: the unit of load and cost"
+focus = "Why prompt length, history and answer length set the bill"
+needs = ["ai-request-path"]
+free = true
+
+[[concept]]
+id = "streaming-tokens"
+stage = "path"
+title = "Streaming answers"
+focus = "Time to first token, time per token, and keeping a stream alive"
+needs = ["tokens-cost"]
+free = true
+
+[[concept]]
+id = "ai-capacity"
+stage = "path"
+title = "Estimating AI capacity"
+focus = "From daily users to tokens a second, GPU servers and a monthly bill"
+needs = ["tokens-cost"]
+free = true
+
+# ---------- Serving models on GPUs ----------
+[[concept]]
+id = "gpu-memory"
+stage = "gpu"
+title = "What fits on a GPU"
+focus = "Weights plus KV cache: the memory sum behind every serving decision"
+needs = ["ai-capacity"]
+
+[[concept]]
+id = "continuous-batching"
+stage = "gpu"
+title = "Batching on GPU servers"
+focus = "Why one GPU serves hundreds of requests at once, and what it costs each one"
+needs = ["gpu-memory"]
+
+[[concept]]
+id = "kv-paging"
+stage = "gpu"
+title = "Paged KV cache and prefix reuse"
+focus = "Stop reserving memory nobody uses, and stop re-reading the same instructions"
+needs = ["continuous-batching"]
+
+[[concept]]
+id = "model-parallelism"
+stage = "gpu"
+title = "Models bigger than one GPU"
+focus = "Tensor parallelism, pipeline parallelism and more copies"
+needs = ["gpu-memory"]
+
+[[concept]]
+id = "quantization"
+stage = "gpu"
+title = "Quantization: fewer bytes per number"
+focus = "8-bit and 4-bit weights: when they save GPUs, and what to check first"
+needs = ["gpu-memory"]
+
+[[concept]]
+id = "gpu-autoscaling"
+stage = "gpu"
+title = "GPU autoscaling and cold starts"
+focus = "Why a new GPU server takes minutes, and how warm pools and scheduled scaling hide it"
+needs = ["ai-capacity", "autoscaling"]
