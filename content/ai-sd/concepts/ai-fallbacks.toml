@@ -105,7 +105,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **main fleet** goes past 100%.", overload = "main", hold = 2},
-  {text = "Answer **80** requests a second with under **1%** errors.", rps = 80, err = 1, win = "About 9 copies of 4 H100s: 36 GPUs."},
+  {text = "Answer **80** requests a second with under **1%** errors.", rps = 80, err = 1, win = "About 7 copies of 4 H100s: 28 GPUs."},
   {text = "At **60** a second, **kill a server** and keep errors under **1%**.", rps = 60, killed = true, err = 1},
 ]
 

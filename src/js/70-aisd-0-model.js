@@ -11,7 +11,9 @@
      GPU memory once per step, so a step takes (weights + cache) ÷ memory bandwidth, unless the arithmetic
      (2 × parameters FLOPs per token) takes longer. Each request gets one token per step.
    - Prefill (reading the prompt) is arithmetic-bound: 2 × parameters × prompt tokens FLOPs, done once per request.
-   - A replica finishes batch ÷ (output tokens × step + batch × prefill) requests a second.
+     Servers read new prompts in chunks inside the same steps (chunked prefill), so a step must also do the arithmetic
+     for the prompts arriving while it runs: B ÷ output tokens new requests a step.
+   - A replica finishes batch ÷ (output tokens × step) requests a second; each user gets one token per step.
    Stated assumptions: 90% of GPU memory is usable, memory runs at 80% of its peak bandwidth and arithmetic at 50% of
    peak (dense, no sparsity), tensor-parallel communication is ignored, one scheduler admits at most 256 requests at once.
    These give the right shape and order of magnitude; real engines differ by tens of percent. No AI model runs here. */
@@ -48,14 +50,21 @@ function aiServe(o){
   const cap = o.batch ? Math.max(1, Math.round(o.batch)) : o.batching===false ? 1 : AI_MAX_BATCH;
   const batch = memBatch < 1 ? 0 : Math.min(cap, AI_MAX_BATCH, memBatch);
   const bw = tp * G.bw * AI_BW_EFF, fl = tp * G.flops * AI_MFU;
-  const read = B=> weights + sh * kvTok + B * kvTok * own;           /* bytes one decode step reads */
-  const stepAt = B=> Math.max(read(B) / bw, B * 2 * M.params / fl);
-  const step = batch ? stepAt(batch) : 0, memBound = batch ? read(batch)/bw >= batch*2*M.params/fl : true;
-  const prefill = 2 * M.params * (P - sh) / fl;
-  const rps = batch ? batch / (O*step + batch*prefill) : 0;
+  /* chunked prefill: in steady state every step writes one token for each of the B running requests and also reads the
+     prompts of the requests that replace finished ones (B ÷ O new requests a step, P − shared tokens each). The step is
+     as slow as the larger of reading memory and doing that arithmetic, so reading prompts is free while a step is
+     memory-bound and slows everyone once it is not. A server running one request at a time has nothing to hide a
+     prompt behind, so it reads each prompt on its own before decoding. */
+  const read = B=> weights + sh * kvTok + B * kvTok * own;           /* bytes one step reads */
+  const work = B=> B * (1 + (B > 1 ? (P - sh)/O : 0)) * 2 * M.params; /* operations one step does */
+  const stepAt = B=> Math.max(read(B) / bw, work(B) / fl);
+  const step = batch ? stepAt(batch) : 0, memBound = batch ? read(batch)/bw >= work(batch)/fl : true;
+  const decode = batch ? Math.max(read(batch) / bw, batch * 2 * M.params / fl) : 0;   /* a step with no prompts in it */
+  const prefill = 2 * M.params * (P - sh) / fl;                       /* one prompt read on its own */
+  const rps = !batch ? 0 : batch === 1 ? 1 / (O*step + prefill) : batch / (O*step);
   const usd = tp * G.usd;
   return {
-    G, M, tp, P, O, bits, sh, weights, mem, fits, kvTok, kvSeq, kvFree: Math.max(0, kvFree), memBatch, batch, step, stepAt, memBound, prefill,
+    G, M, tp, P, O, bits, sh, weights, mem, fits, kvTok, kvSeq, kvFree: Math.max(0, kvFree), memBatch, batch, step, stepAt, decode, memBound, prefill,
     rps, tokS: rps * O, perUser: step ? 1/step : 0, ttft: batch ? prefill + step : 0, gen: batch ? prefill + O*step : 0,
     kvUsed: batch * kvSeq + sh * kvTok, usdHour: usd, usdPerM: rps ? usd / (rps * O * 3600) * 1e6 : Infinity,
   };

@@ -31,9 +31,11 @@ def serve(gpu="h100", model="8b", bits=16, tp=1, prompt=1000, output=250, batchi
     cap = max(1, round(batch)) if batch else 1 if not batching else MAX_BATCH
     b = 0 if mem_batch < 1 else min(cap, MAX_BATCH, mem_batch)
     bw, fl = tp * G["bw"] * BW_EFF, tp * G["flops"] * MFU
-    step = max((weights + sh * kv_tok + b * kv_tok * own) / bw, b * 2 * M["params"] / fl) if b else 0
+    # chunked prefill: each step also reads the prompts of the b / O requests that replace finished ones
+    # (one request at a time has nothing to hide its prompt behind, so it reads the prompt on its own first)
+    step = max((weights + sh * kv_tok + b * kv_tok * own) / bw, b * (1 + ((P - sh) / O if b > 1 else 0)) * 2 * M["params"] / fl) if b else 0
     prefill = 2 * M["params"] * (P - sh) / fl
-    rps = b / (O * step + b * prefill) if b else 0
+    rps = 0 if not b else 1 / (O * step + prefill) if b == 1 else b / (O * step)
     usd = tp * G["usd"]
     return dict(fits=fits, batch=b, mem_batch=mem_batch, step=step, prefill=prefill, rps=rps, tok_s=rps * O,
                 ttft=prefill + step if b else 0, usd_hour=usd, usd_per_m=usd / (rps * O * 3600) * 1e6 if rps else math.inf)

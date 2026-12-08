@@ -42,7 +42,7 @@ kind = "gpu"
 tools = "H100 servers running vLLM with an 8B model"
 x = 700
 y = 110
-note = "Prompts of about 1,000 tokens, answers of about 250: about **19** answers a second per server."
+note = "Prompts of about 1,000 tokens, answers of about 250: about **25** answers a second per server."
 
 [[node]]
 id = "long"
@@ -51,7 +51,7 @@ kind = "gpu"
 tools = "The same H100 servers and model"
 x = 700
 y = 300
-note = "Prompts of about 8,000 tokens: each request needs 8 times the prompt work and cache memory, so only about **2.6** answers a second per server."
+note = "Prompts of about 8,000 tokens: each request needs 8 times the prompt work and cache memory, so only about **3.7** answers a second per server."
 
 [[node]]
 id = "usage"
@@ -106,12 +106,12 @@ step = [
 id = "price"
 title = "What one answer costs"
 intro = "Work out what the GPU time for one chat answer costs, from the server's price and how many answers it finishes."
-outro = "About a hundredth of a cent for a chat answer, and about seven times that for a long-document summary. Tiny per call, but a million users sending 20 messages a day turns it into real money, which is why token counts drive capacity plans."
+outro = "Less than a hundredth of a cent for a chat answer, and about seven times that for a long-document summary. Tiny per call, but a million users sending 20 messages a day turns it into real money, which is why token counts drive capacity plans."
 stats = {"Per chat answer" = "-", "Per summary" = "-"}
 step = [
-  {from = "chat", to = "chat", msg = "$6.88/h, 19.2 answers/s", talk = "One H100 costs about $6.88 an hour and finishes about 19 chat answers a second.", say = "An hour has 3,600 seconds, so one server finishes about 69,000 chat answers an hour."},
-  {from = "chat", to = "router", msg = "≈ $0.0001 per answer", talk = "$6.88 ÷ 69,000 ≈ $0.0001.", say = "About a hundredth of a cent per answer, or about $0.40 per million output tokens.", stats = {"Per chat answer" = "$0.0001"}, ask = {q = "The long-document pool finishes only 2.6 answers a second per server. Roughly what does one summary cost?", options = ["The same, $0.0001", "About $0.0007", "About $0.07"], answer = 1, why = "$6.88 ÷ (2.6 × 3,600) ≈ $0.00074: the long prompt makes each answer about seven times as expensive."}},
-  {from = "long", to = "router", msg = "≈ $0.0007 per summary", talk = "Each summary uses about 7 times the GPU time.", say = "The answers are the same length; the prompt makes the difference.", stats = {"Per summary" = "$0.0007"}},
+  {from = "chat", to = "chat", msg = "$6.88/h, 24.6 answers/s", talk = "One H100 costs about $6.88 an hour and finishes about 25 chat answers a second.", say = "An hour has 3,600 seconds, so one server finishes about 89,000 chat answers an hour."},
+  {from = "chat", to = "router", msg = "≈ $0.00008 per answer", talk = "$6.88 ÷ 89,000 ≈ $0.00008.", say = "Less than a hundredth of a cent per answer, or about $0.31 per million output tokens.", stats = {"Per chat answer" = "$0.00008"}, ask = {q = "The long-document pool finishes only 3.7 answers a second per server. Roughly what does one summary cost?", options = ["The same, $0.00008", "About $0.0005", "About $0.05"], answer = 1, why = "$6.88 ÷ (3.7 × 3,600) ≈ $0.0005: the long prompt makes each answer six to seven times as expensive."}},
+  {from = "long", to = "router", msg = "≈ $0.0005 per summary", talk = "Each summary uses six to seven times the GPU time.", say = "The answers are the same length; the prompt makes the difference.", stats = {"Per summary" = "$0.0005"}},
   {from = "router", to = "usage", msg = "count in and out", talk = "Record both token counts.", say = "That is why providers price input and output tokens separately."},
   {from = "usage", to = "bill", msg = "daily totals", talk = "Add it up per customer per day.", say = "The bill is a sum over tokens."},
 ]
@@ -125,12 +125,12 @@ flow = [
   {name = "Summary (8,000 in, 250 out)", share = 0.1, path = ["app", "gw", "router", "long"]},
 ]
 node = [
-  {id = "chat", n = 5, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
+  {id = "chat", n = 6, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
   {id = "long", n = 4, serve = {gpu = "h100", model = "8b", prompt = 8000, output = 250}},
 ]
 goal = [
   {text = "Push traffic until the **Long-document pool** goes past 100%.", overload = "long", hold = 2, win = "At 10% of requests it saturates first: each summary is about seven chats' worth of GPU time."},
-  {text = "Serve **200** requests a second with under **1%** errors.", rps = 200, err = 1, win = "About 10 chat servers and 8 long-document servers: the 10% of long requests need almost as many GPUs as the 90% of chats."},
+  {text = "Serve **200** requests a second with under **1%** errors.", rps = 200, err = 1, win = "About 8 chat servers and 6 long-document servers: the 10% of long requests need almost as many GPUs as the 90% of chats."},
   {text = "At **150** a second, **kill a server** and keep errors under **1%**.", rps = 150, killed = true, err = 1},
 ]
 
@@ -158,8 +158,8 @@ key = [
 ]
 numbers = [
   "English: about **4 characters** or **0.75 words** per token.",
-  "An 8B model on one H100 (1,000 tokens in, 250 out): about **19** answers a second, roughly **$0.0001** of GPU time each.",
-  "The same server with 8,000-token prompts: about **2.6** answers a second, about **$0.0007** each.",
+  "An 8B model on one H100 (1,000 tokens in, 250 out): about **25** answers a second, roughly **$0.00008** of GPU time each.",
+  "The same server with 8,000-token prompts: about **3.7** answers a second, about **$0.0005** each.",
   "A chat with a 500-token system prompt and 250 tokens a turn sends about **5,250** prompt tokens over 5 turns.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
@@ -193,7 +193,7 @@ when = [
   "When asked about cost or limits: per million tokens, and per minute.",
 ]
 say = [
-  {weak = "We get 100 requests a second.", strong = "100 requests a second at 1,000 tokens in and 250 out is 100,000 prompt tokens and 25,000 output tokens a second; at about 19 answers a second per H100 that is 6 servers before headroom."},
+  {weak = "We get 100 requests a second.", strong = "100 requests a second at 1,000 tokens in and 250 out is 100,000 prompt tokens and 25,000 output tokens a second; at about 25 answers a second per H100 that is 4 servers before headroom."},
   {weak = "Chat history is stored in the database.", strong = "History is stored in the database, but it is also re-sent in every prompt, so we cap it: the last 6 turns word for word and a summary of the rest."},
 ]
 traps = [

@@ -48,10 +48,10 @@ note = "Counts tokens per tenant and tier, and decides: in, \"try later\", or qu
 id = "gpu"
 label = "GPU fleet"
 kind = "gpu"
-tools = "10 copies of an 8B model on H100s"
+tools = "8 copies of an 8B model on H100s"
 x = 720
 y = 180
-note = "About 19 answers a second each: about 192 in all."
+note = "About 25 answers a second each: about 197 in all."
 
 [[node]]
 id = "later"
@@ -66,13 +66,13 @@ note = "Batch requests wait here for quiet hours."
 [[sim]]
 id = "pileup"
 title = "One queue for everyone"
-intro = "Normal demand is 180 answers a second on a fleet that finishes about 192. Then a video goes viral and free users triple."
-outro = "With no control, the queue grows by 108 requests every second. After one minute everyone waits about 34 s, paying users too, and most of them have given up: the GPUs are busy on answers nobody is still waiting for."
+intro = "Normal demand is 180 answers a second on a fleet that finishes about 197. Then a video goes viral and free users triple."
+outro = "With no control, the queue grows by 103 requests every second. After one minute everyone waits about 31 s, paying users too, and most of them have given up: the GPUs are busy on answers nobody is still waiting for."
 stats = {"Demand" = "180/s", "Wait" = "0 s"}
 step = [
-  {from = "free", to = "gw", msg = "60 → 180 a second", talk = "Everyone is trying the new feature!", say = "Demand jumps to **300 a second** against a fleet that finishes about 192.", stats = {"Demand" = "300/s"}},
+  {from = "free", to = "gw", msg = "60 → 180 a second", talk = "Everyone is trying the new feature!", say = "Demand jumps to **300 a second** against a fleet that finishes about 197.", stats = {"Demand" = "300/s"}},
   {from = "gw", to = "gpu", msg = "let everyone in", talk = "Join the queue.", say = "No limits: every request is queued for the GPUs.", ask = {q = "Can autoscaling fix this in the next minute?", options = ["Yes, GPUs start in seconds", "No: new GPU servers take minutes to start and load the model, if any are free at all", "Only for paying users"], answer = 1, why = "GPU capacity is slow and scarce; the door has to decide now."}},
-  {from = "paid", to = "gw", msg = "my question", talk = "Can you summarise this contract?", say = "A paying user joins the same queue, behind everyone else.", stats = {"Wait" = "34 s"}, ask = {q = "After a minute, how long does the paying user wait?", options = ["About 1 s", "About 34 s", "No wait: paid users are special"], answer = 1, why = "60 s × (300 − 192) ÷ 192 ≈ 34 s. One queue treats everyone the same."}},
+  {from = "paid", to = "gw", msg = "my question", talk = "Can you summarise this contract?", say = "A paying user joins the same queue, behind everyone else.", stats = {"Wait" = "31 s"}, ask = {q = "After a minute, how long does the paying user wait?", options = ["About 1 s", "About 31 s", "No wait: paid users are special"], answer = 1, why = "60 s × (300 − 197) ÷ 197 ≈ 31 s. One queue treats everyone the same."}},
   {from = "gpu", to = "gw", msg = "answers to people who left", talk = "Here are answers...", say = "Many requests time out before their turn: the fleet does full work for nobody."},
 ]
 
@@ -80,10 +80,10 @@ step = [
 id = "tiers"
 title = "Budgets and tiers at the door"
 intro = "The same surge, with admission control: token budgets per tier, paying users first, batch work deferred."
-outro = "Paying users are answered at once. Free users above their budget get an immediate \"try again shortly\" instead of a 34-second wait, and batch work waits in a queue for quiet hours instead of being lost."
+outro = "Paying users are answered at once. Free users above their budget get an immediate \"try again shortly\" instead of a 31-second wait, and batch work waits in a queue for quiet hours instead of being lost."
 step = [
   {from = "paid", to = "gw", msg = "my question", talk = "Can you summarise this contract?", say = "The gateway checks the tier: **paying users go first**."},
-  {from = "gw", to = "gpu", msg = "admit", talk = "Straight in.", say = "80 a second of paid work always fits in a 192-a-second fleet."},
+  {from = "gw", to = "gpu", msg = "admit", talk = "Straight in.", say = "80 a second of paid work always fits in a 197-a-second fleet."},
   {from = "free", to = "gw", msg = "180 a second", talk = "We all want in!", say = "The free tier's budget is about 60 answers a second (in tokens: about 75,000 a second)."},
   {from = "gw", to = "free", msg = "429: try again shortly", talk = "Busy right now, try again in a moment.", say = "The extra 120 a second hear **at once**. A fast no is kinder than a slow timeout, and costs the GPUs nothing.", ask = {q = "Why budget in tokens, not requests?", options = ["Tokens are easier to count", "A 10,000-token request costs the GPU ten times a 1,000-token one", "Requests cannot be counted"], answer = 1, why = "GPU work follows tokens."}},
   {from = "batch", to = "gw", msg = "bulk job", talk = "Here are 40 a second of summaries.", say = "Batch work does not need an answer this minute."},
@@ -113,11 +113,11 @@ flow = [
 node = [
   {id = "gw", n = 1},
   {id = "later", n = 1},
-  {id = "gpu", n = 10, max = 60, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
+  {id = "gpu", n = 8, max = 60, serve = {gpu = "h100", model = "8b", prompt = 1000, output = 250}},
 ]
 goal = [
   {text = "Push traffic until the **GPU fleet** goes past 100%.", overload = "gpu", hold = 2},
-  {text = "Handle a **300** a second surge with under **1%** errors.", rps = 300, err = 1, win = "About 20 copies at 80% busy. Without spare GPUs, the gateway has to say no."},
+  {text = "Handle a **300** a second surge with under **1%** errors.", rps = 300, err = 1, win = "About 16 copies at 80% busy. Without spare GPUs, the gateway has to say no."},
   {text = "At **200** a second, **kill a server** and keep errors under **1%**.", rps = 200, killed = true, err = 1},
 ]
 
@@ -143,8 +143,8 @@ key = [
   {term = "Deferral", means = "Queuing work that can wait for quiet hours."},
 ]
 numbers = [
-  "10 copies of 8B on H100s: about **192** answers a second (1,000 + 250 tokens).",
-  "Demand 300 a second with one queue: everyone waits about **34 s** after a minute.",
+  "8 copies of 8B on H100s: about **197** answers a second (1,000 + 250 tokens).",
+  "Demand 300 a second with one queue: everyone waits about **31 s** after a minute.",
   "Free tier budget: about 60 answers a second, about **75,000** tokens a second.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."

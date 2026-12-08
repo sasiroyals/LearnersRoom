@@ -24,16 +24,16 @@ kind = "service"
 tools = "Streaming model API"
 x = 320
 y = 120
-note = "Keeps batches at 64 so every user gets about 80 tokens a second."
+note = "Keeps batches at 16 so every user gets about 130 tokens a second."
 
 [[node]]
 id = "gpu"
 label = "GPU fleet"
 kind = "gpu"
-tools = "60 copies of an 8B model on H100s"
+tools = "55 copies of an 8B model on H100s"
 x = 620
 y = 220
-note = "Sized for the busiest hour: about 575 answers a second at batch 64."
+note = "Sized for the busiest hour: about 575 answers a second at batch 16."
 
 [[node]]
 id = "sched"
@@ -76,23 +76,23 @@ note = "One summary per document, written as they finish."
 id = "live"
 title = "Through the live API"
 intro = "A team pushes 1 million documents through the live API at 10:00. Each has 2,000 tokens and gets a 200-token summary. Numbers come from this module's GPU model."
-outro = "The job competes with users for the busiest hours, runs at the live fleet's small batches, and takes about 29 GPU-hours ($199). Users see slower answers while it runs."
+outro = "The job competes with users for the busiest hours, runs at the live fleet's small batches, and takes about 27 GPU-hours ($182). Users see slower answers while it runs."
 stats = {"GPU-hours" = "0"}
 step = [
   {from = "users", to = "api", msg = "live traffic, 10:00", talk = "Help me write this email.", say = "Mid-morning: the fleet is near its busiest."},
-  {from = "api", to = "gpu", msg = "+ 1 million summaries", talk = "And all of these, please.", say = "Batches of 64 keep users fast: about 9.6 answers a second per GPU.", stats = {"GPU-hours" = "29"}, ask = {q = "What happens to live users while the job runs?", options = ["Nothing", "Their requests wait behind the job's: slower first tokens", "They get priority automatically"], answer = 1, why = "One fleet, one queue, unless someone separates them."}},
-  {from = "gpu", to = "api", msg = "summaries, slowly", talk = "Here are some summaries.", say = "About 29 GPU-hours of work on the busiest fleet of the day."},
+  {from = "api", to = "gpu", msg = "+ 1 million summaries", talk = "And all of these, please.", say = "Batches of 16 keep users fast: about 10.5 answers a second per GPU.", stats = {"GPU-hours" = "27"}, ask = {q = "What happens to live users while the job runs?", options = ["Nothing", "Their requests wait behind the job's: slower first tokens", "They get priority automatically"], answer = 1, why = "One fleet, one queue, unless someone separates them."}},
+  {from = "gpu", to = "api", msg = "summaries, slowly", talk = "Here are some summaries.", say = "About 27 GPU-hours of work on the busiest fleet of the day."},
 ]
 
 [[sim]]
 id = "night"
 title = "Full batches in the quiet hours"
-intro = "The same job goes into a queue. Workers send documents only in the quiet hours, with full batches of 256."
-outro = "Quiet hours (traffic under half the peak) leave room for about 15 million summaries a night on a fleet that is already paid for. 1 million documents cost no extra GPUs and finish by morning."
+intro = "The same job goes into a queue. Workers send documents only in the quiet hours, with batches as full as memory allows (about 200)."
+outro = "Quiet hours (traffic under half the peak) leave room for about 18 million summaries a night on a fleet that is already paid for. 1 million documents cost no extra GPUs and finish by morning."
 step = [
   {from = "sched", to = "queue", msg = "1 million documents", talk = "Tonight's job.", say = "One message per document. The job is accepted at once, with an expected finish time."},
   {from = "queue", to = "workers", msg = "pull documents", talk = "Next documents, please.", say = "Workers start at 22:00, when live traffic falls under half the peak."},
-  {from = "workers", to = "gpu", msg = "low priority, batch 256", talk = "Run these when you have room.", say = "Nobody is watching tokens, so batches can be full: about **10.9** answers a second per GPU, 14% more per GPU-hour.", ask = {q = "Why can the batch job use batches of 256 when live traffic uses 64?", options = ["It is a different model", "Nobody is waiting for each token, so slower tokens per request do not matter", "Batch jobs have shorter prompts"], answer = 1, why = "A bigger batch finishes more answers a second, but each request gets its tokens more slowly."}},
+  {from = "workers", to = "gpu", msg = "low priority, full batches", talk = "Run these when you have room.", say = "Nobody is watching tokens, so batches can be full: about **14** answers a second per GPU, a third more per GPU-hour.", ask = {q = "Why can the batch job use full batches when live traffic uses 16?", options = ["It is a different model", "Nobody is waiting for each token, so slower tokens per request do not matter", "Batch jobs have shorter prompts"], answer = 1, why = "A bigger batch finishes more answers a second, but each request gets its tokens more slowly."}},
   {from = "workers", to = "out", msg = "write summaries", talk = "Done: summary for document 1.", say = "Results land in storage as they finish.", ask = {q = "What if a worker crashes halfway?", options = ["Start the whole job again", "Documents not acknowledged return to the queue and another worker takes them", "The job is lost"], answer = 1, why = "A queue with acknowledgements makes the job restartable piece by piece."}},
 ]
 
@@ -109,7 +109,7 @@ step = [
 
 # ---------- playground ----------
 [play]
-intro = "Live traffic and a nightly job share one fleet at batch 64. Capacities come from this module's GPU model (2,000-token prompts, 200-token answers). The lab shows what full batches and quiet hours change."
+intro = "Live traffic and a nightly job share one fleet at batch 16. Capacities come from this module's GPU model (2,000-token prompts, 200-token answers). The lab shows what full batches and quiet hours change."
 rps = 300
 flow = [
   {name = "Live users", share = 0.8, path = ["users", "api", "gpu"]},
@@ -118,11 +118,11 @@ flow = [
 node = [
   {id = "api", n = 2},
   {id = "workers", n = 2},
-  {id = "gpu", n = 40, max = 120, serve = {gpu = "h100", model = "8b", prompt = 2000, output = 200, batch = 64}},
+  {id = "gpu", n = 40, max = 120, serve = {gpu = "h100", model = "8b", prompt = 2000, output = 200, batch = 16}},
 ]
 goal = [
   {text = "Push traffic until the **GPU fleet** goes past 100%.", overload = "gpu", hold = 2},
-  {text = "Carry **600** a second (users and job) with under **1%** errors.", rps = 600, err = 1, win = "About 80 copies at batch 64. Moving the job to quiet hours takes its share off the peak."},
+  {text = "Carry **600** a second (users and job) with under **1%** errors.", rps = 600, err = 1, win = "About 72 copies at batch 16. Moving the job to quiet hours takes its share off the peak."},
   {text = "At **500** a second, **kill a server** and keep errors under **1%**.", rps = 500, killed = true, err = 1},
 ]
 
@@ -137,7 +137,7 @@ flow_title = "A nightly job"
 flow = [
   {t = "Queue", d = "one message per document"},
   {t = "Quiet hours", d = "traffic under half the peak"},
-  {t = "Full batches", d = "256 instead of 64"},
+  {t = "Full batches", d = "about 200 instead of 16"},
   {t = "Yield", d = "live users always first"},
 ]
 key = [
@@ -147,9 +147,9 @@ key = [
   {term = "Low priority", means = "Work admitted only when live work leaves room."},
 ]
 numbers = [
-  "8B on an H100, 2,000 + 200 tokens: batch 64 about **9.6** answers a second (80 tokens a second per user); batch 256 about **10.9** (37 per user).",
-  "1 million summaries: about **$199** through the live API, **$175** on rented GPUs, **$0** extra in quiet hours.",
-  "Quiet hours fit about **15 million** summaries a night on this fleet.",
+  "8B on an H100, 2,000 + 200 tokens: batch 16 about **10.5** answers a second (about 130 tokens a second per user); a full batch of 203 about **14** (14 per user).",
+  "1 million summaries: about **$182** through the live API, **$137** on rented GPUs, **$0** extra in quiet hours.",
+  "Quiet hours fit about **18 million** summaries a night on this fleet.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
@@ -182,7 +182,7 @@ when = [
   "A fleet with a strong daily pattern.",
 ]
 say = [
-  {weak = "We call the model API in a loop.", strong = "A queue feeds low-priority workers that run full batches of 256 in the live fleet's quiet hours: 1 million summaries for no extra GPUs."},
+  {weak = "We call the model API in a loop.", strong = "A queue feeds low-priority workers that run full batches in the live fleet's quiet hours: 1 million summaries for no extra GPUs."},
   {weak = "Batch jobs need their own cluster.", strong = "The live fleet is sized for its peak and idle at night; the job uses that, and backs off when users return."},
 ]
 traps = [

@@ -57,35 +57,35 @@ step = [
   {from = "static", to = "static", msg = "reserve 537 MB", talk = "537 MB set aside.", say = "This request will hold about 1,125 tokens on average, about **147 MB**.", stats = {"Requests running" = "1", "Memory reserved but unused" = "73%"}, ask = {q = "5.5 GB is free. How many requests can this server run at once?", options = ["About 10", "About 37", "About 256"], answer = 0, why = "5.5 GB ÷ 537 MB ≈ 10. Using only what is needed (147 MB) would fit about 37."}},
   {from = "router", to = "static", msg = "requests 2 to 10", talk = "More requests.", say = "Each takes another 537 MB.", stats = {"Requests running" = "10"}},
   {from = "router", to = "static", msg = "request 11", talk = "And another.", say = "No room left, though most of the reserved memory is empty.", data = {static = "full: 10 requests, 73% empty"}},
-  {from = "static", to = "router", msg = "0.48 answers/s", talk = "About half an answer a second.", say = "Small batches waste the GPU's bandwidth just as running one request at a time does."},
+  {from = "static", to = "router", msg = "0.55 answers/s", talk = "About half an answer a second.", say = "Small batches waste the GPU's bandwidth just as running one request at a time does."},
 ]
 
 [[sim]]
 id = "paged"
 title = "Paged memory: blocks on demand"
 intro = "Now the same L4 runs a server with a paged KV cache (the idea behind vLLM's PagedAttention). Cache is handed out in blocks of 16 tokens, only when tokens are written, like pages of virtual memory."
-outro = "With memory handed out as needed, about 37 requests fit instead of 10, and the server finishes about 1.15 answers a second instead of 0.48. Nothing about the model changed; only how its memory is managed."
+outro = "With memory handed out as needed, about 37 requests fit instead of 10, and the server finishes about 1.65 answers a second instead of 0.55. Nothing about the model changed; only how its memory is managed."
 data = {paged = "5.5 GB free"}
 stats = {"Requests running" = "0"}
 step = [
   {from = "router", to = "paged", msg = "request: 1,000 in", talk = "A chat request.", say = "The prompt needs 1,000 ÷ 16 = 63 blocks. Only those are given out."},
   {from = "paged", to = "paged", msg = "63 blocks, then 1 more per 16 tokens", talk = "A new block every 16 tokens written.", say = "Blocks need not sit next to each other in memory; a small table maps each request's tokens to its blocks.", stats = {"Requests running" = "1"}, ask = {q = "Why hand out memory in small blocks rather than one piece per request?", options = ["Blocks are faster to read", "Memory is only taken as tokens are written, and freed blocks fit anywhere, so nothing is reserved in vain", "GPUs require it"], answer = 1, why = "Like pages in an operating system: no big empty reservations and no fragmentation."}},
   {from = "router", to = "paged", msg = "requests 2 to 37", talk = "More requests.", say = "Each holds only what it has used: about 147 MB on average.", stats = {"Requests running" = "37"}, ask = {q = "A request finishes after 80 tokens instead of 250. What happens to its memory?", options = ["It stays reserved until the batch ends", "Its blocks go straight back to the free list for the next request", "The server restarts"], answer = 1, why = "Blocks are returned the moment a request ends, so short answers free memory early."}},
-  {from = "paged", to = "router", msg = "1.15 answers/s", talk = "More than twice the answers.", say = "A bigger batch uses each step's weight read for more requests.", data = {paged = "37 requests, almost no waste"}},
+  {from = "paged", to = "router", msg = "1.65 answers/s", talk = "Three times the answers.", say = "A bigger batch uses each step's weight read for more requests.", data = {paged = "37 requests, almost no waste"}},
 ]
 
 [[sim]]
 id = "prefix"
 title = "Sharing a prompt prefix"
 intro = "Every request to this support bot starts with the same 500-token instructions. Without sharing, each request computes and stores the cache for those 500 tokens again."
-outro = "The shared 500 tokens are prefilled once and stored once. Each request now prefills and stores only its own 500 tokens plus its answer: about 66 requests fit on the L4 and it finishes about 2.1 answers a second, nearly double again."
+outro = "The shared 500 tokens are prefilled once and stored once. Each request now prefills and stores only its own 500 tokens plus its answer: about 66 requests fit on the L4 and it finishes about 2.9 answers a second, nearly double again."
 data = {prefix = "empty"}
 step = [
   {from = "router", to = "paged", msg = "500 shared + 500 own tokens", talk = "Same instructions, different question.", say = "The server hashes the prompt's blocks and looks for blocks it already has."},
   {from = "paged", to = "prefix", msg = "lookup: first 31 blocks", talk = "Do we already have these 500 tokens?", say = "The first request finds nothing, computes the 500-token prefix and keeps its blocks.", data = {prefix = "500-token instructions"}},
   {from = "router", to = "paged", msg = "next request, same prefix", talk = "Another question with the same instructions.", say = "This time the first 31 blocks are already there."},
   {from = "prefix", to = "paged", msg = "hit: reuse 500 tokens", talk = "Reusing the cached instructions.", say = "**Prefix caching**: skip the prefill for the shared part and point to the same blocks.", ask = {q = "What two things does a prefix hit save?", options = ["Prefill arithmetic and cache memory for the shared tokens", "Network bandwidth and disk", "Nothing, it only changes the answer"], answer = 0, why = "The shared tokens are neither recomputed nor stored again."}},
-  {from = "paged", to = "router", msg = "≈ 2.1 answers/s", talk = "Nearly twice as many answers again.", say = "Half the prefill work and less cache per request. The router helps by sending requests with the same prefix to the same server."},
+  {from = "paged", to = "router", msg = "≈ 2.9 answers/s", talk = "Nearly twice as many answers again.", say = "Half the prefill work and less cache per request. The router helps by sending requests with the same prefix to the same server."},
 ]
 
 # ---------- playground ----------
@@ -102,7 +102,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **Reserved-cache server** pool goes past 100%.", overload = "static", hold = 2},
-  {text = "Serve **300** requests a second with under **1%** errors.", rps = 300, err = 1, win = "About 10 reserved-cache servers but only about 5 paged ones for the same half of the traffic."},
+  {text = "Serve **300** requests a second with under **1%** errors.", rps = 300, err = 1, win = "About 7 reserved-cache servers but only about 4 paged ones with the shared prefix for the same half of the traffic."},
   {text = "At **300** a second, **kill a server** and keep errors under **1%**.", rps = 300, killed = true, err = 1},
 ]
 
@@ -130,8 +130,8 @@ key = [
 numbers = [
   "Reserving a 4,096-token window for the 8B shape: about **537 MB** per request; a typical chat request uses about **147 MB**.",
   "On an L4 (about 5.5 GB free): **10** requests reserved, about **37** paged, about **66** paged with a 500-token shared prefix.",
-  "Answers a second on that L4: about **0.48**, **1.15** and **2.1**.",
-  "On an H100 with the same prefix: about **16.5** answers a second reserved against about **33.6** paged with prefix caching.",
+  "Answers a second on that L4: about **0.55**, **1.65** and **2.9**.",
+  "On an H100 with the same prefix: about **25** answers a second reserved against about **41** paged with prefix caching. Even reserved, 104 requests fit, enough to fill the H100's arithmetic, so there the gain comes from not re-reading the shared 500 tokens.",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [

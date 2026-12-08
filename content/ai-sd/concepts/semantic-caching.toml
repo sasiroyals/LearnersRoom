@@ -51,7 +51,7 @@ kind = "gpu"
 tools = "8B model on H100s"
 x = 600
 y = 420
-note = "About $0.0001 an answer (1,000 + 250 tokens)."
+note = "About $0.00008 an answer (1,000 + 250 tokens)."
 
 # ---------- chapters ----------
 [[sim]]
@@ -107,7 +107,7 @@ node = [
 ]
 goal = [
   {text = "Push traffic until the **model** goes past 100%.", overload = "gpu", hold = 2},
-  {text = "Answer **300** questions a second with under **1%** errors.", rps = 300, err = 1, win = "About 13 GPUs with the cache; about 20 without it."},
+  {text = "Answer **300** questions a second with under **1%** errors.", rps = 300, err = 1, win = "About 10 GPUs with the cache; about 15 without it."},
   {text = "Turn the **cache** off at **300** a second and watch the **model** pass 100%.", rps = 300, cache = false, overload = "gpu", hold = 2},
 ]
 
@@ -134,7 +134,7 @@ key = [
 ]
 numbers = [
   "In the lab's 17 questions: exact text **1** hit; meaning at 0.80 **12** hits with **4** wrong; at 0.95 with named things **6** hits, none wrong.",
-  "A hit costs about **7 ms** and no GPU; a miss about **$0.0001** of GPU time (8B, 1,000 + 250 tokens).",
+  "A hit costs about **7 ms** and no GPU; a miss about **$0.00008** of GPU time (8B, 1,000 + 250 tokens).",
 ]
 how_intro = "The chapters on the left, explained. Press Watch it to replay one."
 how = [
@@ -168,7 +168,7 @@ when = [
 ]
 say = [
   {weak = "We cache LLM responses.", strong = "We cache by meaning with a high similarity threshold and require named things like the country to match, only for answers that are the same for everyone, expired when the policy changes."},
-  {weak = "Semantic caching saves money.", strong = "Each hit skips about $0.0001 of GPU work and answers in about 7 ms, but a hit is never checked, so a false hit is a confidently wrong answer."},
+  {weak = "Semantic caching saves money.", strong = "Each hit skips about $0.00008 of GPU work and answers in about 7 ms, but a hit is never checked, so a false hit is a confidently wrong answer."},
 ]
 traps = [
   "A low threshold chasing hit rate.",

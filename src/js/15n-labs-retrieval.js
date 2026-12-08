@@ -161,7 +161,7 @@ vecsize: {
 /* ---------- The RAG request path ---------- */
 ragpath: {
   intro: 'Build one RAG answer: how many chunks go into the prompt, how big they are, whether a reranker picks them, and which model writes. Watch the time to the first token and the cost of every answer.',
-  note: 'Model: embedding the question and searching (aiEmbed, aiVector for 1.7 million chunks): about 6 ms. Reranking 50 candidates of the chunk size on an L4 (aiRerank). Prompt = 300 tokens of instructions + 30 of question + chunks × size; the generator\'s first token = prefill + one decode step at full load (aiServe, 300-token answers, H100 at $6.88 an hour). Cost per answer = GPU price a second ÷ answers a second for the generator, plus the reranker\'s share of an L4.',
+  note: 'Model: embedding the question and searching (aiEmbed, aiVector for 1.7 million chunks): about 6 ms. Reranking 50 candidates of the chunk size on an L4 (aiRerank). Prompt = 300 tokens of instructions + 30 of question + chunks × size; the generator\'s first token = prefill + one step at full load (aiServe, 300-token answers, H100 at $6.88 an hour). Cost per answer = GPU price a second ÷ answers a second for the generator, plus the reranker\'s share of an L4.',
   init: ()=>({k:5, size:400, rerank:true, model:'8b'}),
   controls: S=> labSeg('k','Chunks in the prompt',[[3,'3'],[5,'5'],[10,'10'],[20,'20']],S.k)
     + labSeg('size','Chunk size',[[200,'200 tokens'],[400,'400 tokens'],[800,'800 tokens']],S.size)
@@ -194,7 +194,7 @@ ragpath: {
   goals: [
     {text:'With the reranker on and **5** chunks, get the first token in under **300 ms**.', test:(S,M)=> S.rerank && S.k===5 && M.first < 300},
     {text:'Build a prompt of more than **8,000** tokens and see the cost per answer.', test:(S,M)=> M.prompt > 8000, win:'Every chunk is prefill work and cache memory on every question.'},
-    {text:'Keep the reranker and at least **3** chunks for under **$0.0002** an answer.', test:(S,M)=> S.rerank && S.k >= 3 && M.each < .0002},
+    {text:'Keep the reranker and at least **3** chunks for under **$0.00013** an answer.', test:(S,M)=> S.rerank && S.k >= 3 && M.each < .00013},
   ],
 },
 
