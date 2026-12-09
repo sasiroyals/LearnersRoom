@@ -39,6 +39,11 @@ const N = +(process.env.SWITCHES || 20), WARM = 4, TABS = +(process.env.TABS || 
     const eng = await page.evaluate(() => window.LR_SQL.engines ? window.LR_SQL.engines().join('+') : '');
     return { eng, heap: +(m.JSHeapUsedSize / 1048576).toFixed(1), wasm: +(wasm / 1048576).toFixed(1), mems, nodes: m.Nodes, docs: m.Documents };
   };
+  // a step that never settles fails the suite with its name instead of holding the runner until the 30-minute stop
+  // (on GitHub's runner on 2026-12-09 the suite printed nothing for 30 minutes)
+  const STEP = +(process.env.STEP_MS || 90000);
+  const limit = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} took over ${STEP / 1000} s`)), STEP))]);
+  const t0 = Date.now();
   const rows = [];
   for (let i = 0; i < seq.length; i++) {
     const [kind, a, b] = seq[i];
@@ -47,16 +52,18 @@ const N = +(process.env.SWITCHES || 20), WARM = 4, TABS = +(process.env.TABS || 
       try {
         if (kind === 'play') {
           await T.page.evaluate(h => { location.hash = h; }, '#/sql/play/' + a);
-          await T.page.evaluate(async ([ds, tb]) => { const db = await window.LR_SQL.play(); await db.exec(`SET search_path TO ${ds}, public`); return (await window.LR_SQL.run(db, `SELECT * FROM ${tb} LIMIT 50`)).length; }, [a, b]);
+          await limit(T.page.evaluate(async ([ds, tb]) => { const db = await window.LR_SQL.play(); await db.exec(`SET search_path TO ${ds}, public`); return (await window.LR_SQL.run(db, `SELECT * FROM ${tb} LIMIT 50`)).length; }, [a, b]), `switch ${i + 1}: Playground on ${a}`);
         } else {
           await T.page.evaluate(h => { location.hash = h; }, '#/sql/practice');
-          const r = await T.page.evaluate(async id => (await window.LR_SQL_PRACTICE.judge(id, window.LR_SQL_PRACTICE.solutionOf(id))).ok, a);
+          const r = await limit(T.page.evaluate(async id => (await window.LR_SQL_PRACTICE.judge(id, window.LR_SQL_PRACTICE.solutionOf(id))).ok, a), `switch ${i + 1}: practice problem ${a}`);
           if (!r) T.errs.push('reference answer not accepted on ' + a);
         }
       } catch (e) { T.errs.push(String(e).slice(0, 160)); }
     }));
-    const ms = await Promise.all(tabs.map(T => T.crashed.v ? null : measure(T).catch(() => null)));
+    const ms = await Promise.all(tabs.map(T => T.crashed.v ? null : limit(measure(T), `measuring after switch ${i + 1}`).catch(e => { T.errs.push(String(e).slice(0, 160)); return null; })));
     rows.push({ i: i - WARM + 1, kind, what: a, tabs: ms });
+    console.log(`switch ${String(i + 1).padStart(2)}/${seq.length} ${kind.padEnd(8)} ${String(a).padEnd(22)} ${((Date.now() - t0) / 1000).toFixed(0)} s` + (ms[0] ? `  heap ${ms[0].heap} MB, wasm ${ms[0].wasm} MB, engines ${ms[0].mems}` : '  (no measurement)'));
+    if (tabs.every(T => T.errs.some(e => / took over /.test(e)))) break;
   }
   const after = rows.filter(r => r.i >= 1);
   const col = (k, t = 0) => after.map(r => r.tabs[t] && r.tabs[t][k]);
