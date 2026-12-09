@@ -1,0 +1,243 @@
+# ML interview questions, part 3: the classic algorithms (linear models, k-NN, trees, ensembles, SVM, clustering,
+# anomalies, recommenders). Fields as in content/sql/README.md ("Interview questions"); `see` names lessons as
+# ml/<lesson id> and exercises as mlx/<exercise id>. Written for Learners Room; original wording.
+
+[[question]]
+id = "mli-linear-assumptions"
+level = "Mid-level"
+area = "Algorithms"
+q = "What does linear regression assume, and what happens when the assumptions break?"
+answer = """
+It assumes the target is a linear function of the features plus noise; for trustworthy coefficients and intervals it also assumes the noise has constant spread, is independent between rows, and features are not strongly collinear.
+
+When the relation is curved, predictions are biased in a pattern you can see in residual plots; add features (squares, logs) or use another model. Unequal noise spread makes standard errors wrong. Correlated rows (time series) make it over-confident. Collinear features make individual coefficients unstable even when predictions are fine; ridge regression helps.
+"""
+points = ["Linear relation plus noise", "Constant noise spread, independent rows", "Collinearity makes coefficients unstable", "Check residual plots", "Fix with features, transforms or ridge"]
+trap = "Reading a coefficient as \"the effect\" of a feature while ignoring that correlated features share it."
+follow = "How would you tell from a residual plot that you need a log transform?"
+see = ["ml/linear-regression", "ml/regularization", "mlx/fit-a-line"]
+
+[[question]]
+id = "mli-logistic-coefficients"
+level = "Mid-level"
+area = "Algorithms"
+q = "How do you interpret a coefficient in logistic regression?"
+answer = """
+The model is linear in the log-odds: log(p / (1 − p)) = w·x + b. A coefficient w_j is the change in log-odds for a one-unit increase in feature j, holding the others fixed; e^w_j is the factor by which the odds multiply. A coefficient of 0.7 means the odds roughly double per unit.
+
+That interpretation is in the feature's units, so scale matters, and it assumes the other features really stay fixed, which correlated features make unrealistic. The decision boundary, where p = 0.5, is the straight line w·x + b = 0.
+"""
+points = ["Linear in log-odds", "e^w is the odds multiplier per unit", "Depends on feature units and scaling", "Holding others fixed is an assumption", "Boundary is w·x + b = 0"]
+trap = "Saying a coefficient of 0.7 raises the probability by 0.7."
+follow = "Why can't logistic regression separate XOR-shaped data, and how could you make it?"
+see = ["ml/logistic-regression", "ml/decision-boundary", "mlx/xor-logistic", "mlx/sigmoid"]
+
+[[question]]
+id = "mli-knn"
+level = "Junior"
+area = "Algorithms"
+q = "How does k-nearest neighbours work, and what are its weaknesses?"
+answer = """
+It stores the training data. To predict a new point it finds the k closest training points and takes a majority vote (classification) or an average (regression). There is no training step beyond storing.
+
+Weaknesses: prediction is slow on big data unless you index it; it needs scaled features because it uses distances; it struggles in high dimensions where distances become similar; irrelevant features add noise to the distance; and k must be chosen: small k overfits, large k blurs the boundary.
+"""
+points = ["Stores data; votes or averages k nearest", "No training, but slow predictions", "Needs feature scaling", "Suffers in high dimensions", "k trades variance for bias"]
+trap = "Choosing an even k for two classes without a tie-breaking rule."
+follow = "How would you make k-NN fast on ten million points?"
+see = ["ml/k-nearest-neighbours", "mlx/knn-vote", "mlx/knn-fix-overfit"]
+
+[[question]]
+id = "mli-decision-tree"
+level = "Junior"
+area = "Algorithms"
+q = "How does a decision tree decide where to split?"
+answer = """
+At each node it tries every feature and every candidate threshold, and picks the split that makes the two resulting groups as pure as possible: lowest weighted Gini impurity or entropy for classification, lowest squared error for regression. Then it repeats inside each group until a stopping rule (maximum depth, minimum samples per leaf, no gain).
+
+The search is greedy: each split is the best right now, not the best tree overall. A fully grown tree fits the training data perfectly and overfits, so depth limits or pruning are essential.
+"""
+points = ["Try every feature and threshold", "Pick the split that leaves the purest groups", "Gini, entropy, or squared error", "Greedy, one split at a time", "Limit depth or prune to avoid overfitting"]
+trap = "Saying trees find the globally optimal tree; finding it is computationally intractable."
+follow = "Why do trees not need feature scaling?"
+see = ["ml/decision-trees", "ml/split-quality", "mlx/best-split", "mlx/gini"]
+
+[[question]]
+id = "mli-gini-entropy"
+level = "Mid-level"
+area = "Algorithms"
+q = "Gini impurity or entropy: what is the difference and does it matter?"
+answer = """
+Gini is 1 − Σ p², the chance that two random picks from the node have different labels. Entropy is −Σ p log p, the average surprise. Both are 0 for a pure node and largest for an even mix; information gain is the drop in entropy after a split.
+
+In practice they choose the same split almost always and give very similar trees. Gini is slightly cheaper (no logarithm), which is why it is a common default. Depth, minimum leaf size and the ensemble around the tree matter far more.
+"""
+points = ["Gini: 1 − Σ p²", "Entropy: −Σ p log p", "Both zero when pure, max when mixed", "Usually pick the same splits", "Gini is cheaper; other settings matter more"]
+trap = "Spending tuning time on the criterion instead of depth or leaf size."
+follow = "What is the Gini impurity of a node with 3 of one class and 1 of another?"
+see = ["ml/split-quality", "mlx/gini"]
+
+[[question]]
+id = "mli-random-forest"
+level = "Mid-level"
+area = "Algorithms"
+q = "Why does a random forest beat a single decision tree?"
+answer = """
+A deep tree has low bias but high variance: a slightly different sample gives a very different tree. A random forest trains many deep trees, each on a bootstrap sample of the rows and choosing each split from a random subset of features, then averages their votes.
+
+Averaging cancels much of the variance as long as the trees' errors are not strongly correlated, and the feature subsampling is what decorrelates them. Bias stays about the same, so the forest is better on new data, hard to overfit by adding trees, and gets a free validation estimate from out-of-bag rows.
+"""
+points = ["Single deep trees have high variance", "Bootstrap rows plus random feature subsets", "Averaging cancels uncorrelated errors", "Adding trees does not overfit", "Out-of-bag rows give a free estimate"]
+trap = "Saying random forests reduce bias; they mainly reduce variance."
+follow = "Why does max_features matter so much in a random forest?"
+see = ["ml/random-forests", "mlx/forest-spiral", "mlx/forest-noisy"]
+
+[[question]]
+id = "mli-boosting"
+level = "Mid-level"
+area = "Algorithms"
+q = "How is gradient boosting different from a random forest?"
+answer = """
+A forest builds independent deep trees in parallel and averages them to cut variance. Gradient boosting builds small, shallow trees one after another, each fitted to the errors (the negative gradient of the loss) left by the ensemble so far, and adds it with a small learning rate. It mainly cuts bias.
+
+Boosting is usually more accurate on tabular data but more sensitive to settings: too many rounds or too large a learning rate overfits, so it is tuned with early stopping on validation data. Forests are more forgiving out of the box.
+"""
+points = ["Forest: parallel, deep trees, averaging", "Boosting: sequential, shallow trees on residuals", "Boosting reduces bias; forest reduces variance", "Learning rate and rounds trade off", "Early stopping guards boosting from overfitting"]
+trap = "Claiming boosting cannot overfit because each tree is small."
+follow = "Why does a smaller learning rate usually need more trees but generalise better?"
+see = ["ml/gradient-boosting", "ml/random-forests"]
+
+[[question]]
+id = "mli-svm"
+level = "Mid-level"
+area = "Algorithms"
+q = "What is a support vector machine trying to maximise, and what does C control?"
+answer = """
+A linear SVM looks for the boundary with the widest margin: the largest gap between the boundary and the nearest points of each class. Only those nearest points, the support vectors, decide where the boundary goes.
+
+Real data overlaps, so a soft margin allows some points inside the margin or on the wrong side, at a cost. C sets that cost: large C punishes violations hard and fits the training data tightly (risking overfitting); small C allows more violations for a wider, smoother margin.
+"""
+points = ["Maximise the margin between classes", "Support vectors alone set the boundary", "Soft margin allows violations", "Large C: tight fit; small C: wider margin", "Needs scaled features"]
+trap = "Mixing up C's direction: a larger C is less regularised, not more."
+follow = "Why are SVMs less popular than gradient boosting for large tabular datasets?"
+see = ["ml/svm", "mlx/svm-overfit", "mlx/svm-tame"]
+
+[[question]]
+id = "mli-kernel-trick"
+level = "Senior"
+area = "Algorithms"
+q = "Explain the kernel trick and the role of gamma in an RBF kernel."
+answer = """
+A linear boundary in a richer feature space can be a curved boundary in the original space. The SVM's training and prediction only need dot products between points, and a kernel function computes the dot product in that richer space directly, without building the features. The RBF kernel corresponds to an infinite-dimensional space.
+
+The RBF kernel is exp(−γ |x − x'|²): γ sets how far one point's influence reaches. Small γ gives smooth, almost linear boundaries; large γ makes each point's influence tiny and local, so the boundary wraps individual points and overfits. γ and C are tuned together.
+"""
+points = ["Curved boundary = linear boundary in a bigger space", "Only dot products are needed, so the kernel replaces them", "RBF ~ infinite-dimensional features", "γ sets the reach of each point", "Large γ overfits; tune with C"]
+trap = "Saying the kernel actually computes and stores the high-dimensional features."
+follow = "Why does an RBF SVM scale badly to a million training rows?"
+see = ["ml/kernel-trick", "ml/svm", "mlx/svm-circles", "mlx/svm-spiral"]
+
+[[question]]
+id = "mli-kmeans"
+level = "Junior"
+area = "Algorithms"
+q = "How does k-means work, and what are its failure modes?"
+answer = """
+Pick k starting centres. Repeat two steps: assign each point to its nearest centre, then move each centre to the mean of its points. Each step lowers the total squared distance, so it always settles.
+
+Failure modes: you must choose k; the result depends on the starting centres (use k-means++ and several restarts); it assumes round clusters of similar size, so it splits long or curved clusters and merges small ones; it is pulled by outliers; and it needs scaled features.
+"""
+points = ["Alternate: assign to nearest, move to mean", "Always converges, but to a local optimum", "Choose k; restart from several seeds", "Assumes round, similar-sized clusters", "Sensitive to outliers and scale"]
+trap = "Claiming k-means finds the best clustering from any start."
+follow = "How would you choose k? What do the elbow method and silhouette score each look at?"
+see = ["ml/k-means", "mlx/k-means-step"]
+
+[[question]]
+id = "mli-dbscan"
+level = "Mid-level"
+area = "Algorithms"
+q = "When would you use DBSCAN instead of k-means?"
+answer = """
+DBSCAN groups points that are densely packed: a point with at least min_samples neighbours within eps is a core point, clusters grow through chains of core points, and points in sparse regions are labelled noise. It does not need k and finds clusters of any shape.
+
+Use it for irregular shapes and when you want outliers flagged rather than forced into a cluster. It struggles when clusters have very different densities (one eps can't fit all), in high dimensions, and its result can change a lot with eps, which needs care to choose (a k-distance plot helps).
+"""
+points = ["Density-based: core points and reachable chains", "No k; any cluster shape", "Labels sparse points as noise", "One eps can't fit varied densities", "Sensitive to eps; use a k-distance plot"]
+trap = "Saying DBSCAN has no parameters to tune because it doesn't need k."
+follow = "How does HDBSCAN address the varying-density problem?"
+see = ["ml/dbscan", "ml/k-means"]
+
+[[question]]
+id = "mli-hierarchical"
+level = "Mid-level"
+area = "Algorithms"
+q = "What does hierarchical clustering give you that k-means does not?"
+answer = """
+Agglomerative clustering starts with every point as its own cluster and repeatedly merges the two closest clusters, recording each merge. The result is a tree (dendrogram) of nested clusters at every level, so you can choose the number of clusters afterwards by cutting the tree at a height.
+
+The linkage defines \"closest\": single linkage (nearest pair) follows chains and odd shapes but suffers from chaining; complete linkage (farthest pair) makes compact clusters; Ward's merges whatever raises the within-cluster variance least. It costs at least n² memory, so it suits thousands of points, not millions.
+"""
+points = ["Builds a tree of nested merges", "Choose the number of clusters by cutting the tree", "Linkage decides what closest means", "Single chains; complete and Ward are compact", "n² cost limits it to modest data"]
+trap = "Forgetting that the choice of linkage can change the clusters completely."
+follow = "Which linkage would you choose for clusters shaped like two long curved bands?"
+see = ["ml/hierarchical-clustering", "ml/dbscan"]
+
+[[question]]
+id = "mli-anomaly"
+level = "Mid-level"
+area = "Algorithms"
+q = "How would you detect fraudulent transactions when only a handful are labelled?"
+answer = """
+With few labels, start unsupervised: model what normal looks like and flag what doesn't fit. Simple options are z-scores per feature and the Mahalanobis distance, which accounts for correlated features; then isolation forests, density methods (local outlier factor, DBSCAN noise points) or reconstruction error from an autoencoder.
+
+Use the few labels to evaluate (precision at the top of the ranking, since investigators only check so many) and to tune the threshold. As labels accumulate, move to or combine with a supervised model, which usually wins once enough fraud is known. Expect fraudsters to change behaviour, so monitor and retrain.
+"""
+points = ["Model normal behaviour; flag what doesn't fit", "Z-scores, Mahalanobis, isolation forest, LOF", "Use labels to evaluate precision at the top", "Move to supervised as labels grow", "Fraud adapts: monitor and retrain"]
+trap = "Judging an anomaly detector by accuracy on 0.1% positives."
+follow = "Why can a point be normal on every single feature and still be an anomaly?"
+see = ["ml/anomaly-detection", "ml/precision-recall"]
+
+[[question]]
+id = "mli-recommenders"
+level = "Mid-level"
+area = "Algorithms"
+q = "Compare content-based filtering and collaborative filtering for recommendations."
+answer = """
+Content-based filtering recommends items similar to what the user liked, using item features (genre, text, tags). It works for new items with features and explains itself, but it keeps recommending more of the same.
+
+Collaborative filtering uses the interaction matrix: users who liked the same things in the past will like the same things later, often via matrix factorisation into user and item vectors whose dot product predicts the rating. It finds surprising links, but suffers from cold start (new users and items have no history) and popularity bias. Real systems combine both, and evaluate on future interactions, not random holdouts.
+"""
+points = ["Content-based: item features, user's own history", "Collaborative: patterns across users", "Matrix factorisation: user · item vectors", "Cold start and popularity bias", "Hybrids; evaluate on future interactions"]
+trap = "Evaluating with a random split, so the model sees a user's future to predict their past."
+follow = "How would you recommend items to a user who signed up five minutes ago?"
+see = ["ml/recommender-systems", "ml/dot-product"]
+
+[[question]]
+id = "mli-choose-model-tabular"
+level = "Senior"
+area = "Algorithms"
+q = "You have a tabular dataset with 50,000 rows and 40 mixed features. Which models do you try and in what order?"
+answer = """
+Start with baselines (majority class or mean) and a regularised linear or logistic model with proper encoding and scaling: fast, interpretable, and a sanity check. Then a gradient-boosted tree model (LightGBM, XGBoost, CatBoost), which is usually the strongest on this kind of data, handles mixed types and missing values, and needs no scaling; tune depth, learning rate and rounds with early stopping and cross-validation.
+
+A random forest is a robust comparison. Neural networks rarely beat boosting on mid-sized tabular data unless there are high-cardinality ids, text or images to embed. Pick the final model on validation results plus latency, interpretability and maintenance needs.
+"""
+points = ["Baseline, then regularised linear model", "Gradient boosting is usually strongest on tabular data", "Tune with early stopping and CV", "Random forest as a robust comparison", "Decide on accuracy plus latency and interpretability"]
+trap = "Starting with a deep network because it is the most powerful model in general."
+follow = "When would you choose the linear model even though boosting scores 1% higher?"
+see = ["ml/gradient-boosting", "ml/random-forests", "ml/logistic-regression"]
+
+[[question]]
+id = "mli-perceptron"
+level = "Junior"
+area = "Algorithms"
+q = "What is a perceptron and what can't it learn?"
+answer = """
+A perceptron computes a weighted sum of its inputs plus a bias and outputs 1 if it is above zero, else 0. Its learning rule nudges the weights toward each misclassified example. If the classes can be separated by a straight line (or plane), it is guaranteed to find one.
+
+It cannot learn anything that is not linearly separable; XOR is the classic example, two points of each class on opposite corners. Adding a hidden layer of units with non-linear activations, a multi-layer network, solves it.
+"""
+points = ["Weighted sum plus bias, then a step", "Update rule moves toward misclassified points", "Converges if the data is linearly separable", "Fails on XOR", "Hidden layers with non-linearity fix it"]
+trap = "Saying a perceptron learns XOR with enough training."
+follow = "How many hidden units does a network need to solve XOR?"
+see = ["ml/perceptron", "mlx/nn-xor", "mlx/xor-logistic"]

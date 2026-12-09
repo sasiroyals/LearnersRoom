@@ -34,7 +34,7 @@ const settle = async page => { for (let i = 0; i < 80; i++) { const s = await st
   // 1
   await page.goto('http://lr.test/#/learnml');
   await page.waitForSelector('#learnml .ds-tabs [data-tab="play"]');
-  ok(await page.$$eval('#learnml .ds-tabs [data-tab]', b => b.map(x => x.dataset.tab).join()) === 'learn,play,practice', 'the page has Learn, Playground and Exercises tabs');
+  ok(await page.$$eval('#learnml .ds-tabs [data-tab]', b => b.map(x => x.dataset.tab).join()) === 'learn,play,practice,interview', 'the page has Learn, Playground, Exercises and Interview prep tabs');
   await page.click('#learnml [data-tab="play"]');
   await page.waitForSelector('#learnml .ml-play .mlpl-canvas .ml-svg');
   ok(page.url().endsWith('#/learnml/play'), 'the Playground tab opens #/learnml/play');

@@ -113,3 +113,36 @@ def test_code_exercises_expect_what_their_solution_returns_and_starters_fail():
             except Exception:
                 missed += 1
         assert missed, f"{c['id']}: the starter already passes"
+
+
+def test_interview_bank_is_complete_and_links_real_lessons_and_exercises():
+    """The ML interview questions (content/ml/interview/): the ML page's Interview prep tab and the "ML" topic of the
+    Interview section. Same rules as the other banks, and every `see` opens an ML lesson (ml/<id>) or exercise (mlx/<id>)."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import build
+    qs = []
+    for path in sorted((ML / "interview").glob("*.toml")):
+        qs += tomllib.loads(path.read_text())["question"]
+    assert len(qs) >= 100, f"only {len(qs)} questions"
+    _, lessons = load()
+    exercises = {c["id"] for c in tomllib.loads((ML / "challenges.toml").read_text())["challenge"]} | {c["id"] for c in tomllib.loads((ML / "code.toml").read_text())["code"]}
+    other = {q["id"] for t in build.load_interview() for q in t["q"]} | {q["id"] for q in build.load_sql_interview()} | {q["id"] for q in build.load_nosql_interview()} | {q["id"] for q in build.load_llm_interview()}
+    ids = [q["id"] for q in qs]
+    assert len(set(ids)) == len(ids), "duplicate ids"
+    assert not set(ids) & other, "id clashes with another question bank"
+    levels = [q["level"] for q in qs]
+    assert set(levels) == {"Junior", "Mid-level", "Senior"} and min(levels.count(x) for x in set(levels)) >= 15
+    required = {"id", "level", "area", "q", "answer", "points", "trap", "follow", "see"}
+    for q in qs:
+        assert re.fullmatch(r"mli-[a-z0-9-]+", q["id"]), q["id"]
+        assert set(q) == required, (q["id"], set(q) ^ required)
+        for f in ("q", "trap", "follow"):
+            assert len(q[f].strip()) >= 12, (q["id"], f)
+        assert len(q["answer"]) >= 120, q["id"]
+        assert 3 <= len(q["points"]) <= 6 and len(set(q["points"])) == len(q["points"]), q["id"]
+        assert not BANNED.search(str(q)), q["id"]
+        assert q["see"], f"{q['id']}: nothing to open"
+        for ref in q["see"]:
+            kind, _, ident = ref.partition("/")
+            assert (kind == "ml" and ident in lessons) or (kind == "mlx" and ident in exercises), f"{q['id']}: {ref} opens nothing"

@@ -1,0 +1,228 @@
+# ML interview questions, part 4: is the model any good? Metrics, thresholds, ROC and PR curves, cross-validation,
+# tuning and learning curves. Fields as in content/sql/README.md ("Interview questions"); `see` names lessons as
+# ml/<lesson id> and exercises as mlx/<exercise id>. Written for Learners Room; original wording.
+
+[[question]]
+id = "mli-accuracy-paradox"
+level = "Junior"
+area = "Evaluation"
+q = "Your fraud model is 99.5% accurate. Why might it still be useless?"
+answer = """
+If 99.5% of transactions are legitimate, a model that never flags fraud is also 99.5% accurate. Accuracy counts every correct answer equally, so on imbalanced data it is dominated by the majority class and says nothing about the cases you care about.
+
+Look at the confusion matrix and at recall (how much fraud is caught) and precision (how many alarms are real), and compare with the majority-class baseline.
+"""
+points = ["Majority-class baseline matches it", "Accuracy is dominated by the common class", "Check the confusion matrix", "Use recall and precision for the rare class"]
+trap = "Reporting accuracy without the class balance."
+follow = "Which metric would the fraud team's manager care about most, and why?"
+see = ["ml/accuracy-paradox", "mlx/accuracy", "ml/confusion-matrix"]
+
+[[question]]
+id = "mli-confusion-matrix"
+level = "Junior"
+area = "Evaluation"
+q = "Draw a confusion matrix and name the four cells. Which cell does a spam filter most want to keep small?"
+answer = """
+For a binary classifier: true positives (positive, predicted positive), false positives (negative, predicted positive), false negatives (positive, predicted negative) and true negatives. Rows are usually the actual class and columns the prediction.
+
+A spam filter's worst mistake is a false positive: a real email sent to spam may never be seen, while a spam that slips through (false negative) is only an annoyance. So it favours precision. A cancer screening test is the opposite: a missed case (false negative) is the costly one, so it favours recall.
+"""
+points = ["TP, FP, FN, TN", "Rows actual, columns predicted (convention)", "Spam: false positives are costly", "Screening: false negatives are costly", "The costs decide which cell to minimise"]
+trap = "Naming the cells but not tying them to the cost of each mistake."
+follow = "Compute precision and recall from TP = 40, FP = 10, FN = 20."
+see = ["ml/confusion-matrix", "mlx/confusion-counts"]
+
+[[question]]
+id = "mli-precision-recall"
+level = "Junior"
+area = "Evaluation"
+q = "Define precision and recall, and explain the trade-off between them."
+answer = """
+Precision = TP / (TP + FP): of the cases the model flagged, how many were really positive. Recall = TP / (TP + FN): of all real positives, how many the model caught.
+
+Lowering the decision threshold flags more cases: recall goes up but more false alarms creep in, so precision usually falls. Raising it does the opposite. The right balance depends on the cost of each mistake; the precision-recall curve shows every balance a model can offer.
+"""
+points = ["Precision: flagged cases that are real", "Recall: real cases that are flagged", "The threshold moves one against the other", "Choose by the cost of each mistake"]
+trap = "Saying a model has a precision without saying at which threshold."
+follow = "When would you report precision at k instead?"
+see = ["ml/precision-recall", "ml/decision-threshold", "mlx/precision-recall-f1"]
+
+[[question]]
+id = "mli-f1"
+level = "Junior"
+area = "Evaluation"
+q = "What is the F1 score and when is it the wrong metric?"
+answer = """
+F1 is the harmonic mean of precision and recall: 2PR / (P + R). The harmonic mean is pulled toward the smaller value, so F1 is high only when both are high; a model with precision 1.0 and recall 0.01 scores about 0.02.
+
+It is the wrong metric when the two mistakes have very different costs (F-beta weights recall more or less), when you need probabilities rather than decisions, and when true negatives matter. It also depends on the threshold, so compare models at their chosen thresholds or with the PR curve.
+"""
+points = ["Harmonic mean of precision and recall", "High only when both are high", "Ignores true negatives", "Unequal costs: use F-beta or expected cost", "Threshold-dependent"]
+trap = "Averaging precision and recall with an ordinary mean."
+follow = "What do macro and micro F1 mean for a multi-class problem?"
+see = ["ml/f1-score", "mlx/precision-recall-f1"]
+
+[[question]]
+id = "mli-threshold"
+level = "Mid-level"
+area = "Evaluation"
+q = "Why is 0.5 not necessarily the right decision threshold, and how would you choose one?"
+answer = """
+A probability of 0.5 is the best cut only if both mistakes cost the same and the probabilities are calibrated. If a missed fraud costs 50 times a false alarm, you should flag far lower probabilities.
+
+Choose the threshold on validation data: compute the expected cost (or profit) at each threshold from the confusion matrix and the costs, and take the best; or meet a constraint, such as the highest recall with precision at least 80%, or a fixed number of alerts a team can review per day. Re-check it when the class balance changes in production.
+"""
+points = ["0.5 assumes equal costs and calibration", "Pick by expected cost on validation data", "Or meet a constraint like precision ≥ X", "Capacity limits can set it", "Re-check when the base rate shifts"]
+trap = "Tuning the threshold on the test set."
+follow = "How would class weighting during training interact with choosing a threshold afterwards?"
+see = ["ml/decision-threshold", "ml/precision-recall"]
+
+[[question]]
+id = "mli-roc-auc"
+level = "Mid-level"
+area = "Evaluation"
+q = "What does ROC AUC measure? What does an AUC of 0.5 or 0.8 mean?"
+answer = """
+The ROC curve plots true positive rate (recall) against false positive rate for every threshold. The area under it equals the probability that a random positive gets a higher score than a random negative. So it measures ranking quality, independent of any threshold.
+
+0.5 is random ranking; 1.0 is perfect; 0.8 means a random positive outranks a random negative 80% of the time. Below 0.5 means the scores are inverted. Because the false positive rate divides by the (huge) number of negatives, AUC can look good on very imbalanced data while precision is poor.
+"""
+points = ["TPR vs FPR over all thresholds", "AUC = P(random positive scores above random negative)", "Threshold-free ranking quality", "0.5 random, 1.0 perfect", "Can flatter imbalanced problems"]
+trap = "Reading AUC 0.8 as 80% accuracy."
+follow = "Why would you prefer average precision (PR AUC) for rare positives?"
+see = ["ml/roc-auc", "mlx/auc"]
+
+[[question]]
+id = "mli-pr-vs-roc"
+level = "Senior"
+area = "Evaluation"
+q = "When is the precision-recall curve more informative than the ROC curve?"
+answer = """
+When positives are rare. The ROC curve's false positive rate is FP divided by all negatives; with a million negatives, 10,000 false alarms is just 1% FPR and the curve looks excellent. Precision is FP compared with TP, so those same 10,000 false alarms against 500 true catches show up as precision below 5%.
+
+The PR curve's baseline is the positive rate (a random model's precision), not 0.5, so improvements are judged against what matters. ROC remains useful for comparing ranking quality across datasets with different balances, since it does not depend on the base rate.
+"""
+points = ["Rare positives make FPR tiny", "Precision exposes false alarms against true catches", "PR baseline is the positive rate", "ROC is base-rate independent", "Use both for different purposes"]
+trap = "Saying ROC AUC is always the standard and enough."
+follow = "If the positive rate changes in production, which of the two curves changes?"
+see = ["ml/roc-auc", "ml/precision-recall", "ml/accuracy-paradox"]
+
+[[question]]
+id = "mli-regression-metrics"
+level = "Junior"
+area = "Evaluation"
+q = "Compare MAE, RMSE and R² for evaluating a regression model."
+answer = """
+MAE is the average absolute error, in the target's units: easy to explain, treats all errors linearly. RMSE is the square root of the mean squared error, also in the target's units, but weighs large errors more, so it is larger than MAE when some errors are big.
+
+R² is the share of the target's variance the model explains compared with predicting the mean: 1 is perfect, 0 is no better than the mean, and it can be negative on test data for a model worse than the mean. Report an absolute error metric alongside R², because a high R² can hide errors too large for the use case.
+"""
+points = ["MAE: average absolute error, robust", "RMSE: punishes big errors more", "R²: variance explained vs predicting the mean", "R² can be negative on test data", "Report errors in the target's units too"]
+trap = "Saying R² is always between 0 and 1."
+follow = "Your RMSE is much larger than your MAE. What does that tell you?"
+see = ["ml/regression-metrics", "mlx/mse"]
+
+[[question]]
+id = "mli-cross-validation"
+level = "Junior"
+area = "Evaluation"
+q = "How does k-fold cross-validation work and why use it?"
+answer = """
+Split the training data into k folds. Train k times, each time holding out a different fold for validation and training on the rest, then average the k scores. Every row is validated exactly once.
+
+It gives a more reliable estimate than one split, because it averages over k different validation sets, and the spread of the k scores shows how stable the estimate is. It costs k trainings. Use stratified folds for classification, group folds when rows from the same entity must stay together, and time-ordered splits for time series.
+"""
+points = ["k train/validate rounds, each fold validated once", "Average and spread of the k scores", "More reliable than one split", "Costs k trainings", "Stratified, grouped or time-ordered variants"]
+trap = "Running cross-validation on data that was already scaled or feature-selected using all rows."
+follow = "What is nested cross-validation and when do you need it?"
+see = ["ml/cross-validation", "mlx/k-fold"]
+
+[[question]]
+id = "mli-time-series-split"
+level = "Mid-level"
+area = "Evaluation"
+q = "Why is a random split wrong for time-series data, and what do you do instead?"
+answer = """
+A random split puts future rows in the training set and past rows in the validation set, so the model learns from information it will never have when it really predicts. Neighbouring time points are also strongly correlated, so validation rows are nearly copies of training rows. The score comes out far too optimistic.
+
+Split by time instead: train on the past, validate on the period right after; for several estimates use a rolling or expanding window (walk-forward validation). Build features only from data available before each prediction time, and leave a gap if labels arrive late.
+"""
+points = ["Random splits leak the future", "Neighbouring points are near-copies", "Train on past, validate on the following period", "Walk-forward / expanding windows", "Features only from data before prediction time"]
+trap = "Using shuffled k-fold on daily sales and reporting that score."
+follow = "How would you validate a model that predicts next week's demand?"
+see = ["ml/cross-validation", "ml/data-leakage", "ml/train-test-split"]
+
+[[question]]
+id = "mli-hyperparameters"
+level = "Mid-level"
+area = "Evaluation"
+q = "What is the difference between a parameter and a hyperparameter, and how do you tune hyperparameters?"
+answer = """
+Parameters are learned from data during training (weights, split thresholds, centres). Hyperparameters are set before training and control how learning happens (learning rate, tree depth, k, regularisation strength, number of layers).
+
+Tune them on validation data or with cross-validation: grid search for a few settings, random search for many (it covers important dimensions better for the same budget), or Bayesian optimisation when each run is expensive. Search on a log scale for rates and strengths, use early stopping, and keep the test set out of the loop entirely.
+"""
+points = ["Parameters are learned; hyperparameters are set", "Tune on validation or with CV", "Grid, random, Bayesian search", "Log scale for rates and strengths", "Never tune on the test set"]
+trap = "Calling the learned weights hyperparameters, or tuning on test data."
+follow = "Why does random search often beat grid search with the same number of runs?"
+see = ["ml/hyperparameter-tuning", "ml/cross-validation"]
+
+[[question]]
+id = "mli-learning-curves"
+level = "Mid-level"
+area = "Evaluation"
+q = "What can a learning curve tell you about whether more data will help?"
+answer = """
+A learning curve plots training and validation scores against the number of training examples. If the two curves have converged at a poor score, the model is underfitting: more data won't help, a better model or features will. If there is a large gap with validation still rising, the model is overfitting and more data is likely to help.
+
+This saves money: collecting or labelling data is expensive, and the curve tells you before you pay. Plotting against training epochs instead shows when to stop training.
+"""
+points = ["Scores vs training-set size", "Converged and poor: underfitting, data won't help", "Gap with rising validation: more data helps", "Decide before paying for labels", "Against epochs: early stopping"]
+trap = "Confusing the learning curve over data size with the loss curve over epochs."
+follow = "What does it mean if the validation curve is above the training curve?"
+see = ["ml/learning-curves", "ml/bias-variance"]
+
+[[question]]
+id = "mli-error-analysis"
+level = "Senior"
+area = "Evaluation"
+q = "Your model's validation score has plateaued. How do you decide what to work on next?"
+answer = """
+Look at the mistakes, not just the number. Take a sample of validation errors and group them by cause: wrong or ambiguous labels, a missing feature, a specific segment (a region, device, rare category), inputs outside the training range. Count how many errors each group explains; the biggest group with a feasible fix is the next task.
+
+Check bias versus variance with training and validation scores and learning curves, measure performance per segment, and compare with a human or simple-rule baseline to know how much is achievable. Often the best next step is cleaner labels or a new data source, not a new model.
+"""
+points = ["Inspect and categorise actual errors", "Fix the largest feasible group first", "Diagnose bias vs variance", "Slice metrics by segment", "Estimate the achievable ceiling"]
+trap = "Trying more complex models at random without knowing what the errors are."
+follow = "How would you find label errors in a dataset of 100,000 rows?"
+see = ["ml/learning-curves", "ml/bias-variance", "ml/confusion-matrix"]
+
+[[question]]
+id = "mli-multiclass-metrics"
+level = "Mid-level"
+area = "Evaluation"
+q = "How do you evaluate a classifier with 10 classes that are very unbalanced?"
+answer = """
+Use the full confusion matrix to see which classes get confused with which. Per-class precision, recall and F1 show the weak classes. To summarise: macro averaging gives every class the same weight, so small classes count as much as big ones; weighted averaging weights by class size; micro averaging pools all decisions and equals accuracy for single-label problems.
+
+Choose macro when every class matters equally, weighted or micro when overall volume matters. Top-k accuracy helps when the model's ranked suggestions are used. Stratify the splits so rare classes appear in every fold.
+"""
+points = ["Full confusion matrix for confusions", "Per-class precision and recall", "Macro: classes equal; weighted: by size", "Micro equals accuracy for single-label", "Stratified splits for rare classes"]
+trap = "Reporting only micro-averaged F1 and calling the rare classes handled."
+follow = "When is top-5 accuracy a sensible metric?"
+see = ["ml/confusion-matrix", "ml/f1-score"]
+
+[[question]]
+id = "mli-ab-test-model"
+level = "Senior"
+area = "Evaluation"
+q = "Your new model beats the old one offline. Why might it lose in production, and how do you find out safely?"
+answer = """
+Offline data is a snapshot of the past, and the old model shaped it (it decided which cases were shown, flagged or labelled). The offline metric may not be the business metric, latency may be higher, features may be computed differently online than in the training pipeline, and the world may have changed.
+
+Check with shadow mode (run the new model on live traffic without acting on it, and compare predictions and latency), then an A/B test with a share of traffic, a pre-agreed success metric, enough sample size and guardrail metrics. Roll out gradually with a quick way back.
+"""
+points = ["Offline data is biased by the old model", "Offline metric ≠ business metric", "Training/serving skew and latency", "Shadow mode, then A/B test", "Gradual rollout with rollback"]
+trap = "Shipping on the offline improvement alone."
+follow = "How large does an A/B test need to be to detect a 1% change in conversion?"
+see = ["ml/cross-validation", "ml/data-leakage"]

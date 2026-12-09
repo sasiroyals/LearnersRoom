@@ -1,0 +1,273 @@
+# ML interview questions, part 6: ML in practice (production, drift, monitoring, fairness, interpretability,
+# scaling and case-style questions). Fields as in content/sql/README.md ("Interview questions"); `see` names lessons
+# as ml/<lesson id> and exercises as mlx/<exercise id>. Written for Learners Room; original wording.
+
+[[question]]
+id = "mli-drift"
+level = "Mid-level"
+area = "In production"
+q = "What is data drift versus concept drift, and how do you detect each?"
+answer = """
+Data drift: the distribution of the inputs changes (new customer segments, a sensor recalibrated, a product launch), while the relation between inputs and the target may be the same. Concept drift: the relation itself changes (fraudsters change tactics, prices react to a new competitor), so the same inputs now mean a different outcome.
+
+Detect data drift without labels by comparing live feature distributions with training ones (population stability index, KS test, summary statistics) and watching the prediction distribution. Concept drift needs outcomes: track live performance as labels arrive. Respond with retraining on recent data, sliding windows, or alerts for a human to investigate.
+"""
+points = ["Data drift: inputs change", "Concept drift: input-to-target relation changes", "Compare live vs training distributions", "Track performance as labels arrive", "Retrain on recent data or alert"]
+trap = "Assuming a model that was accurate at launch stays accurate."
+follow = "Labels for your model arrive 90 days late. How do you monitor it meanwhile?"
+see = ["ml/data-leakage", "ml/anomaly-detection"]
+
+[[question]]
+id = "mli-train-serve-skew"
+level = "Senior"
+area = "In production"
+q = "What is training-serving skew and how do you prevent it?"
+answer = """
+The model sees features computed one way in training (a batch SQL job over historical tables) and another way when serving (application code in real time). Small differences, such as a different time zone, a missing-value default, a rounding rule, or a feature that in training accidentally used later data, make live predictions worse than offline results promised.
+
+Prevent it by computing features with the same code for both paths (a shared library or a feature store), logging the exact features used at prediction time and training on those logs, validating schemas and distributions at both ends, and comparing online and offline predictions on the same inputs before launch.
+"""
+points = ["Features computed differently in training and serving", "Small differences silently hurt accuracy", "One shared feature code path or feature store", "Log served features and train on them", "Compare online vs offline predictions"]
+trap = "Debugging the model when the problem is the feature pipeline."
+follow = "How does point-in-time correctness in a feature store prevent leakage?"
+see = ["ml/data-leakage", "ml/feature-engineering"]
+
+[[question]]
+id = "mli-interpretability"
+level = "Mid-level"
+area = "In production"
+q = "How would you explain a complex model's prediction to a business stakeholder?"
+answer = """
+Globally: which features matter most overall, using permutation importance (how much the score drops when a feature is shuffled) or mean absolute SHAP values, and partial dependence plots showing how the prediction changes with a feature. Locally, for one prediction: SHAP values or similar attributions showing which features pushed this prediction up or down.
+
+Be honest about limits: importance is not causation, correlated features share or swap credit, and explanations describe the model, not the world. When decisions must be fully explained (credit, some regulated settings), a simpler model may be the right choice.
+"""
+points = ["Global: permutation importance, SHAP, partial dependence", "Local: per-prediction attributions", "Importance ≠ causation", "Correlated features share credit", "Regulated settings may need simple models"]
+trap = "Using a tree model's built-in impurity importance, which favours features with many split points."
+follow = "Why might permutation importance mislead when two features are strongly correlated?"
+see = ["ml/decision-trees", "ml/logistic-regression"]
+
+[[question]]
+id = "mli-fairness"
+level = "Senior"
+area = "In production"
+q = "A hiring model scores one group lower. How do you investigate and what can you do?"
+answer = """
+Measure first: compare selection rates, error rates (false negatives and false positives) and calibration across groups on held-out data. Then look for causes: historical labels that encode past biased decisions, under-representation of a group in the training data, features that act as proxies for the protected attribute (postcode, school, gaps in employment), and different measurement quality between groups.
+
+Options: fix the data and labels, remove or constrain proxy features, reweight or collect more data, adjust thresholds per group where lawful, or use fairness constraints in training. Different fairness definitions (equal selection rates, equal error rates, calibration) can't all hold at once, so the choice is a policy decision to make with legal and domain experts, and the model may simply not be appropriate.
+"""
+points = ["Measure rates, errors and calibration per group", "Biased labels and under-representation", "Proxy features for protected attributes", "Mitigate in data, training or thresholds", "Fairness definitions conflict: a policy decision"]
+trap = "Saying that dropping the protected attribute makes the model fair."
+follow = "Why can equal false positive rates and equal calibration not both hold when base rates differ?"
+see = ["ml/confusion-matrix", "ml/decision-threshold", "ml/data-leakage"]
+
+[[question]]
+id = "mli-reproducibility"
+level = "Mid-level"
+area = "In production"
+q = "How do you make an ML experiment reproducible?"
+answer = """
+Fix and record every source of randomness (data shuffling, splits, initialisation, dropout) with seeds, and record versions of the code, the data (a snapshot or hash), the libraries and the hyperparameters for every run. Keep the split and preprocessing inside a pipeline so they are rerun identically.
+
+Even with seeds, GPU operations can be non-deterministic, so report the spread over several seeds rather than one lucky run, and treat differences smaller than that spread as noise.
+"""
+points = ["Seed every random step", "Version code, data, libraries and settings", "Preprocessing inside one pipeline", "GPUs can still be non-deterministic", "Report the spread over several seeds"]
+trap = "Comparing two models from one run each and calling a 0.2% difference an improvement."
+follow = "How would you decide whether a change from 85.1% to 85.6% is real?"
+see = ["ml/cross-validation", "ml/hyperparameter-tuning"]
+
+[[question]]
+id = "mli-retraining"
+level = "Mid-level"
+area = "In production"
+q = "How often should a model be retrained?"
+answer = """
+As often as its performance decays, which you measure rather than guess. Monitor live performance (when labels arrive) and drift in inputs and predictions; retrain on a schedule matched to how fast the domain changes (daily for ad clicks, quarterly for slower credit data) or when monitoring crosses a threshold.
+
+Every retrained model goes through the same validation as the first: compare against the current model on recent held-out data and roll out gradually. Automatic retraining without checks can quietly ship a broken model if the new data had a pipeline fault.
+"""
+points = ["Measure decay; don't guess", "Schedule matches the domain's pace", "Or trigger on drift and performance alerts", "Validate each new model against the current one", "Guard against bad data in automatic retraining"]
+trap = "Retraining blindly every night with no comparison to the live model."
+follow = "What would you do if the retrained model is worse than the live one?"
+see = ["ml/learning-curves", "ml/cross-validation"]
+
+[[question]]
+id = "mli-scale-data"
+level = "Senior"
+area = "In production"
+q = "Your training data no longer fits in memory. What are your options?"
+answer = """
+First check whether you need all of it: a learning curve on samples may show the score has plateaued, and stratified or time-weighted sampling may be enough. Reduce the data size: better types (float32, categories), dropping unused columns, sparse formats for one-hot data.
+
+Then change how you train: stream mini-batches from disk or a data loader (SGD-based models, neural networks, out-of-core learners), use libraries that work on data in chunks or across machines (Spark, Dask, distributed gradient boosting), or precompute aggregate features so the model trains on a smaller table.
+"""
+points = ["Check with learning curves whether you need it all", "Sample smartly; shrink types; sparse formats", "Stream mini-batches from disk", "Distributed or out-of-core libraries", "Pre-aggregate features"]
+trap = "Jumping to a cluster before checking whether a sample would do."
+follow = "Which models can be trained incrementally batch by batch, and which can't easily?"
+see = ["ml/batch-size", "ml/learning-curves"]
+
+[[question]]
+id = "mli-latency"
+level = "Senior"
+area = "In production"
+q = "Your model must answer in under 20 milliseconds. How does that change your design?"
+answer = """
+Budget the time: feature lookup often costs more than the model. Precompute features where possible (store per-user aggregates in a fast key-value store), keep the model small (fewer trees, shallower depth, a distilled or quantised network), and batch requests if throughput matters more than single latency.
+
+Measure the 99th percentile, not the average, under realistic load. A two-stage design helps: a cheap model filters or retrieves candidates and a heavier one ranks only the few that remain. Keep a fallback (a cached or rule-based answer) if the model times out.
+"""
+points = ["Feature lookup often dominates", "Precompute features; fast store", "Smaller, distilled or quantised models", "Measure p99 under load", "Two-stage designs and fallbacks"]
+trap = "Measuring only the model's inference time on a laptop."
+follow = "How does knowledge distillation make a model faster while keeping accuracy?"
+see = ["ml/gradient-boosting", "ml/neural-networks"]
+
+[[question]]
+id = "mli-case-churn"
+level = "Mid-level"
+area = "In production"
+q = "Design a model to predict which subscribers will cancel next month."
+answer = """
+Define the label precisely: cancelled within 30 days after a prediction date. Build training rows as snapshots: for each subscriber and each past month, features computed only from data before that date (usage trends, payment failures, support tickets, plan, tenure) and the label from the following month. Split by time.
+
+Start with logistic regression and gradient boosting; evaluate with precision and recall at the number of customers the retention team can contact, and with lift over random. Most importantly, the business acts on the scores, so measure whether contacting high-risk customers actually reduces churn, with a control group.
+"""
+points = ["Precise label and prediction date", "Point-in-time snapshot features", "Split by time", "Metric at the team's contact capacity", "Measure the intervention's effect with a control group"]
+trap = "Using features like \"cancellation reason\" that only exist after the customer cancels."
+follow = "How would you target customers the retention offer will actually change, not just those likely to leave?"
+see = ["ml/data-leakage", "ml/precision-recall", "ml/decision-threshold"]
+
+[[question]]
+id = "mli-case-spam"
+level = "Junior"
+area = "In production"
+q = "How would you build a first spam filter for a new email product?"
+answer = """
+Collect labelled examples (user \"report spam\" clicks, a hand-labelled sample) and keep a time-based test set. Turn each email into features: word or character counts (bag of words, TF-IDF), sender reputation, link counts, header signals.
+
+Naive Bayes or logistic regression on TF-IDF is a fast, strong first model. Evaluate with precision on legitimate mail (false positives are the costly error) and recall on spam, choose a threshold accordingly, and keep a \"not spam\" button whose clicks feed retraining, because spammers adapt.
+"""
+points = ["Labels from reports plus a hand-labelled sample", "Text features and sender signals", "Naive Bayes or logistic regression baseline", "Precision on real mail matters most", "Feedback loop for retraining"]
+trap = "Optimising accuracy when 90% of mail is legitimate or 90% is spam."
+follow = "Spammers start inserting random words to evade the filter. What do you do?"
+see = ["ml/naive-bayes", "ml/precision-recall", "ml/logistic-regression"]
+
+[[question]]
+id = "mli-case-house-prices"
+level = "Junior"
+area = "In production"
+q = "You must predict house prices from size, location and age. Walk through your approach."
+answer = """
+Look at the data first: price distribution (often skewed, so predict log price), outliers and missing values. Encode location (one-hot regions or target encoding done out-of-fold), add features such as price per area in the neighbourhood from training data only, and split by time if the market moves.
+
+Baseline: predict the median price per area. Then linear regression on log price with regularisation, then gradient boosting. Evaluate with MAE in currency (easy to explain) and check errors by price band and region, since a model can be good on average and bad for expensive homes.
+"""
+points = ["Explore; log-transform skewed prices", "Encode location carefully, out-of-fold", "Median-per-area baseline", "Regularised linear model, then boosting", "MAE in currency; errors by segment"]
+trap = "Reporting R² only, which hides large errors on expensive houses."
+follow = "How would you give a price range rather than a single number?"
+see = ["ml/linear-regression", "ml/regression-metrics", "ml/feature-engineering"]
+
+[[question]]
+id = "mli-label-noise"
+level = "Senior"
+area = "Data and features"
+q = "Some of your labels are wrong. How does that affect training and what can you do?"
+answer = """
+Random label noise mostly costs accuracy and makes flexible models memorise wrong answers, so regularisation, early stopping and ensembles help. Systematic noise (one annotator always mislabels a class, or labels come from a biased process) is worse: the model faithfully learns the bias, and a test set with the same noise hides it.
+
+Find errors with cross-validated predictions: examples where a good model is confidently wrong are candidates for review. Fix with relabelling, several annotators with agreement checks, clear labelling guidelines, and a small carefully verified test set to measure real performance.
+"""
+points = ["Random noise lowers accuracy; flexible models memorise it", "Systematic noise is learned as bias", "Confidently wrong out-of-fold predictions flag errors", "Relabel, multiple annotators, guidelines", "A clean test set measures the truth"]
+trap = "Trusting the test set's labels when they come from the same noisy process."
+follow = "How would you measure how much annotators agree?"
+see = ["ml/overfitting", "ml/cross-validation"]
+
+[[question]]
+id = "mli-ensembles-general"
+level = "Mid-level"
+area = "Algorithms"
+q = "Why do ensembles of models usually beat a single model?"
+answer = """
+Different models make different mistakes. Averaging (bagging, as in random forests) cancels errors that are not correlated, reducing variance. Boosting adds models that correct the ensemble's remaining errors, reducing bias. Stacking trains a model to combine others' predictions, on out-of-fold predictions so it does not learn from leaked fits.
+
+The gain depends on diversity: ten copies of the same model add nothing. The costs are more computation at prediction time, more to maintain and harder explanations, which is why production systems sometimes distil an ensemble into one smaller model.
+"""
+points = ["Averaging cancels uncorrelated errors", "Bagging reduces variance; boosting reduces bias", "Stacking on out-of-fold predictions", "Needs diverse models", "Costs: latency, maintenance, explainability"]
+trap = "Averaging highly correlated models and expecting a big gain."
+follow = "Why must a stacking model be trained on out-of-fold predictions?"
+see = ["ml/random-forests", "ml/gradient-boosting"]
+
+[[question]]
+id = "mli-feature-selection"
+level = "Mid-level"
+area = "Data and features"
+q = "How do you select features, and why bother when models can ignore useless ones?"
+answer = """
+Fewer features mean less overfitting on small data, faster training and serving, cheaper data collection and easier explanations. Methods: filters (correlation or mutual information with the target, univariate tests), wrappers (recursive feature elimination using a model), and embedded methods (L1 regularisation, tree importances).
+
+Do the selection inside cross-validation: selecting on all data and then cross-validating leaks the labels into the choice and inflates the score. Check that removing a feature doesn't hurt the validation score before removing it in production.
+"""
+points = ["Less overfitting, faster, cheaper, clearer", "Filter, wrapper and embedded methods", "L1 and tree importances as embedded selection", "Select inside cross-validation", "Confirm with validation scores"]
+trap = "Picking the top features by correlation with the target on the full dataset, then cross-validating."
+follow = "Two features are 0.98 correlated. Should you drop one?"
+see = ["ml/lasso", "ml/data-leakage", "ml/regularization"]
+
+[[question]]
+id = "mli-explain-to-child"
+level = "Junior"
+area = "Foundations"
+q = "Explain how a model \"learns\" to someone with no technical background."
+answer = """
+Imagine guessing house prices. You start with a rough rule, check your guesses against real sale prices, and see how far off you were. Then you adjust the rule a little in the direction that would have made the guesses closer, and repeat with many houses. After many rounds the rule is good, and you test it on houses you never saw to make sure you learned the pattern rather than memorised those particular houses.
+
+That is training: guess, measure the error, adjust, repeat; then check on new examples.
+"""
+points = ["Start with a rough rule", "Measure error against real answers", "Adjust a little to reduce the error", "Repeat many times", "Check on unseen examples"]
+trap = "Using jargon (gradients, loss surfaces) the listener can't follow."
+follow = "How would you explain overfitting with the same example?"
+see = ["ml/training-loop", "ml/what-is-ml"]
+
+[[question]]
+id = "mli-training-loop"
+level = "Junior"
+area = "Foundations"
+q = "What are the steps of a training loop?"
+answer = """
+For each batch of training data: forward pass (compute predictions with the current weights), compute the loss against the true labels, compute gradients of the loss with respect to the weights, and update the weights with the optimiser. Repeat over many epochs, and after each epoch (or every few steps) measure the validation loss to decide when to stop and which weights to keep.
+
+In frameworks there is also housekeeping: zeroing the previous gradients, switching between training and evaluation mode (for dropout and batch norm), and saving checkpoints.
+"""
+points = ["Forward pass", "Loss against labels", "Gradients by backpropagation", "Optimiser update", "Validate, checkpoint, stop early"]
+trap = "Forgetting to reset gradients between steps in frameworks that accumulate them."
+follow = "Where in the loop would you add gradient clipping?"
+see = ["ml/training-loop", "ml/training-a-network", "mlx/train-logistic"]
+
+[[question]]
+id = "mli-generative-vs-discriminative"
+level = "Senior"
+area = "Foundations"
+q = "What is the difference between generative and discriminative models? Give an example of each."
+answer = """
+A discriminative model learns P(label | inputs) or just the boundary between classes directly: logistic regression, SVMs, most neural classifiers. A generative model learns how the data itself is produced, P(inputs | label) and P(label), or P(inputs) alone, and classifies with Bayes' rule: naive Bayes and Gaussian mixture models are classic examples; modern image and text generators are generative too.
+
+Discriminative models usually classify better with plenty of data because they spend all their capacity on the boundary. Generative models can do well with little data, handle missing inputs, and can generate or score new examples, but their assumptions about the data must be roughly right.
+"""
+points = ["Discriminative: P(label | inputs) or the boundary", "Generative: how inputs arise, then Bayes", "Examples: logistic regression vs naive Bayes", "Discriminative often wins with lots of data", "Generative works with little data and can sample"]
+trap = "Saying generative only means models that create images or text."
+follow = "Why can naive Bayes beat logistic regression on very small datasets?"
+see = ["ml/naive-bayes", "ml/logistic-regression", "ml/bayes"]
+
+[[question]]
+id = "mli-practical-limits"
+level = "Senior"
+area = "In production"
+q = "A stakeholder asks for a model that predicts which customers will buy, with 95% accuracy. How do you respond?"
+answer = """
+Ask what decision the predictions drive and what the base rate is: if 3% of customers buy, 97% accuracy is free and useless. Agree a metric tied to the decision instead, such as revenue from the top 10% of customers contacted, or precision at the number of calls the team can make, and an estimate of the cost of each kind of mistake.
+
+Set expectations with evidence: a quick baseline and a first model on historical data show what is achievable before promising a number. Explain that performance will be measured on future data and may drift.
+"""
+points = ["Ask what decision it drives", "Base rate makes accuracy meaningless", "Agree a decision-tied metric", "Show a baseline before promising numbers", "Measure on future data; expect drift"]
+trap = "Agreeing to an accuracy target before knowing the class balance."
+follow = "How would you translate model precision into expected revenue for them?"
+see = ["ml/accuracy-paradox", "ml/precision-recall", "ml/decision-threshold"]
