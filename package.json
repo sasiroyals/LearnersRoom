@@ -6,6 +6,7 @@
     "test:e2e": "node tests/e2e/run_all.cjs"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "mingo": "7.2.8",
     "playwright": "1.63.0"
   }

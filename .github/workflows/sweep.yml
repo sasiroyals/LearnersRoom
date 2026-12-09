@@ -1,0 +1,28 @@
+name: full visibility sweep
+
+# Every lesson and every step of the stepped modules at 1440x900, 1280x800 and 390x844 (the browser checks on each
+# push walk one lesson in eight). Nightly and on demand; the summary tables are in the job log.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [check_sweep_desktop.cjs, check_sweep_phone.cjs]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - name: every lesson, every step
+        env:
+          SWEEP: full
+        run: node tests/e2e/${{ matrix.suite }}
