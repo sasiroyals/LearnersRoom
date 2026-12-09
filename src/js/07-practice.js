@@ -92,7 +92,7 @@ Object.assign(pr, {view:'list', tab:'desc', hints:{}, solShown:new Set(), filter
 
 function curSel(){ return pr.sel[lang]; }
 function curProblem(){ const s = curSel(); return pr.view!=='play' && s && s.kind==='problem' ? PROB_BY_ID[s.id] : null; }
-function setView(v){ pr.view = v; document.body.dataset.prview = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
+function prSetView(v){ pr.view = v; document.body.dataset.prview = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
 
 /* ----- the problem set ----- */
 function renderList(){
@@ -158,7 +158,7 @@ function renderDesc(){
       <div class="sol-actions"><button type="button" class="btn primary" id="pd-debugsol">Step through the solution</button><button type="button" class="btn" id="pd-copysol">Copy into my editor</button></div>`;
   }
   box.innerHTML = h + `</div>`;
-  box.querySelector('#pd-list').onclick = ()=>{ setView('list'); renderList(); };
+  box.querySelector('#pd-list').onclick = ()=>{ prSetView('list'); renderList(); };
   box.querySelector('#pd-prev').onclick = ()=> openProblem(ALL_PROBLEMS[i-1].id);
   box.querySelector('#pd-next').onclick = ()=> openProblem(ALL_PROBLEMS[i+1].id);
   box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ if(b.dataset.dtab!=='desc' && typeof ivLocked==='function' && ivLocked()) return; pr.tab = b.dataset.dtab; renderDesc(); });
@@ -249,7 +249,7 @@ function setEditing(on){
   if(on){
     pr.watching = false; pr.trace = null; pr.pre = 0; $('#pr-solbar').hidden = true;
     $('#pr-canvas').innerHTML = `<div class="pv-empty">Press <b>Step through</b> to watch your program run one line at a time. Each name appears on the left, each object on the right, and an arrow shows which object a name refers to.</div>`;
-    if(prob){ setView('solve'); renderConsole(); } else renderSideIdle();
+    if(prob){ prSetView('solve'); renderConsole(); } else renderSideIdle();
   }
 }
 function renderSideIdle(){
@@ -272,7 +272,7 @@ async function prStart(runAll, solution){
     const prog = debugProgram(p, solution ? p.solution : $('#pr-code').value);
     const t = await tracePy(prog.src, inputs);
     setEditing(false); pr.trace = t; pr.pre = prog.pre; pr.watching = !!solution;
-    if(p) setView('debug');
+    if(p) prSetView('debug');
     $('#pr-solbar').hidden = !pr.watching;
     $('#pr-status').textContent = '';
     prGo(runAll ? pr.trace.steps.length-1 : 0);
@@ -343,16 +343,17 @@ async function prRunTests(kind){
   renderConsole(); renderDesc();
 }
 function gutter(){ const n = $('#pr-code').value.split('\n').length; $('#pr-gutter').textContent = Array.from({length:n},(_,i)=>i+1).join('\n'); }
-function renderPractice(){
+function renderPractice(){ const r = practiceDraw(); lrEmit('render:practice'); return r; }
+function practiceDraw(){
   const java = lang==='java';
   if(!pr.view) pr.view = 'hub';
-  if(pr.view==='hub'){ setView('list'); pr.view = document.body.dataset.prview = 'hub'; renderPracticeHub(); return; }
+  if(pr.view==='hub'){ prSetView('list'); pr.view = document.body.dataset.prview = 'hub'; renderPracticeHub(); return; }
   if(java && pr.view!=='play') pr.view = 'list';
-  if(pr.view==='list'){ setView('list'); renderList(); return; }
+  if(pr.view==='list'){ prSetView('list'); renderList(); return; }
   if(pr.view==='debug') pr.view = curSel() && curSel().kind==='problem' ? 'solve' : 'play';
-  if(!pr.sel[lang] || (pr.view==='solve' && curSel().kind!=='problem')){ setView('list'); renderList(); return; }
+  if(!pr.sel[lang] || (pr.view==='solve' && curSel().kind!=='problem')){ prSetView('list'); renderList(); return; }
   if(pr.view==='play' && curSel().kind==='problem'){ const e = EXAMPLES[lang][0]; pr.sel[lang] = {kind:'example', id:e.id, title:e.t}; pr.code[lang] = e.c; }
-  setView(pr.view);
+  prSetView(pr.view);
   const sel = pr.sel[lang];
   $('#pr-title').textContent = sel.title || (L[lang].name + ' practice');
   $('#pr-code').value = pr.code[lang] != null ? pr.code[lang] : '';
@@ -384,7 +385,12 @@ const PAGES = {};
 let sdDeckNext = null;   /* set just before setMode('design') to open the AI System Design deck */
 function setMode(m){
   const was = mode;
-  if(typeof tryClose==='function') tryClose();
+  lrEmit('mode:leave', m, was);
+  const r = modeDraw(m, was);
+  lrEmit('mode', m);
+  return r;
+}
+function modeDraw(m, was){
   mode = m;
   const tabOf = PAGES[m] && PAGES[m].tab || m;
   document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tabOf); t.tabIndex = t.dataset.mode===tabOf?0:-1; });

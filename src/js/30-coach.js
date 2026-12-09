@@ -225,18 +225,14 @@ function cxAddToPlan(items, why){
   return added;
 }
 /* ---------- "Ask the Coach" on Important 150 problem pages (not during a timed test) ---------- */
-{
-  const draw = ivRenderProblem;
-  ivRenderProblem = function(){
-    draw.apply(this, arguments);
+lrOn('i150:problem', ()=>{
     const p = I150_BY[iv.id], bar = document.querySelector('#dsa .ix-page .lr-subbar');
     if(!p || !bar || (ivTest() && ivTest().ids.includes(p.id))) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'lr-pn-b cx-askbtn'; b.id = 'cx-ask-p';
     b.innerHTML = '<span class="sig" aria-hidden="true"></span><span>Ask Tony</span>'; b.title = 'Ask Tony about this problem, with your code and its test runs';
     b.onclick = ()=> cxAskAbout(p.id);
     const pn = bar.querySelector('.lr-pn'); if(pn) bar.insertBefore(b, pn); else bar.appendChild(b);
-  };
-}
+});
 
 /* the old address of the Coach opens Tony; #/coach/interview still opens the mock interview */
 PAGES.coach = {

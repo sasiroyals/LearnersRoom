@@ -234,7 +234,7 @@ function sqLinkLayout(root){
     }).join('');
   });
 }
-{ const morph = dsMorph; dsMorph = function(el, html, ms){ const r = morph.apply(this, arguments); if(el.classList.contains('sq-canvas')){ sqLinkLayout(el); setTimeout(()=> sqLinkLayout(el), 660); } return r; }; }
+lrOn('morph', el=>{ if(el.classList.contains('sq-canvas')){ sqLinkLayout(el); setTimeout(()=> sqLinkLayout(el), 660); } });
 const sqLinkRO = typeof ResizeObserver==='function' ? new ResizeObserver(es=> es.forEach(e=> sqLinkLayout(e.target))) : null;
 function sqObserve(el){ if(sqLinkRO && el) sqLinkRO.observe(el); }
 

@@ -124,5 +124,6 @@ function tyPaintRes(){
     ${all && R.kind==='run' ? `<p class="dbg-tip">Now press <b>Submit</b> to check the tests that are not shown too.</p>` : ''}`;
 }
 /* Escape closes it wherever focus is; leaving the page closes it */
+lrOn('mode:leave', ()=> tryClose());
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && ty.open && !e.defaultPrevented){ e.preventDefault(); tryClose(); } });
 window.addEventListener('popstate', ()=> tryClose());

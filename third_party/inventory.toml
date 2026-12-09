@@ -182,6 +182,30 @@ copyright = "Copyright (c) 2013-2025 Francis Asante"
 modified = "No."
 
 [[dep]]
+name = "acorn"
+version = "8.15.0"
+use = "build"
+what = "Build check only: parses src/js so tools/check_modules.cjs can enforce the bundle rules (no cross-file wrapping, no duplicate names). Not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/acornjs/acorn"
+licence = "MIT"
+licence_from = "LICENSE in the npm package acorn@8.15.0"
+copyright = "Copyright (C) 2012-2022 by various contributors (see AUTHORS)"
+modified = "No."
+
+[[dep]]
+name = "acorn-walk"
+version = "8.3.4"
+use = "build"
+what = "Build check only: walks the syntax trees acorn makes, for tools/check_modules.cjs. Not shipped in the site."
+declared_in = "package.json"
+source = "https://github.com/acornjs/acorn"
+licence = "MIT"
+licence_from = "LICENSE in the npm package acorn-walk@8.3.4"
+copyright = "Copyright (C) 2012-2020 by various contributors (see AUTHORS)"
+modified = "No."
+
+[[dep]]
 name = "aws-cdk-lib"
 version = "2.278.0"
 use = "build"

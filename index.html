@@ -7371,6 +7371,16 @@ const store = {
 /* where the student last learned something, so the home page can offer to continue there: {k, id, t} */
 const lrMark = (k, id)=> store.set('lr.last', JSON.stringify({k, id, t: Date.now()}));
 const $ = s => document.querySelector(s);
+/* Page events (Phase 2, B3). A file that needs to act when another file's page draws listens here instead of replacing
+   that file's function (cross-file reassignment broke once the code was split into bundles, and hid the call order).
+     'mode:leave' (to, from)  before setMode switches pages     'mode' (m)       after the new page is drawn
+     'render:course' / 'render:practice' / 'render:design'      after that page redraws
+     'sd:open' (id)          after a System Design lesson opens  'i150:problem'   after an Important 150 problem draws
+     'morph' (el)            after dsMorph swaps a picture
+   Listeners run in the order they were added, which is file order. tools/check_modules.cjs keeps the rule. */
+const LR_ON = {};
+function lrOn(ev, fn){ (LR_ON[ev] = LR_ON[ev] || []).push(fn); }
+function lrEmit(ev, ...a){ (LR_ON[ev] || []).forEach(f=> f(...a)); }
 /* text into HTML, in element content or in an attribute quoted with " or ' (LR-SEC-006: the apostrophe too) */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -8847,7 +8857,7 @@ Object.assign(pr, {view:'list', tab:'desc', hints:{}, solShown:new Set(), filter
 
 function curSel(){ return pr.sel[lang]; }
 function curProblem(){ const s = curSel(); return pr.view!=='play' && s && s.kind==='problem' ? PROB_BY_ID[s.id] : null; }
-function setView(v){ pr.view = v; document.body.dataset.prview = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
+function prSetView(v){ pr.view = v; document.body.dataset.prview = v; const el = $('#practice'); ['list','solve','debug','play'].forEach(k=> el.classList.toggle('view-'+k, k===v)); }
 
 /* ----- the problem set ----- */
 function renderList(){
@@ -8913,7 +8923,7 @@ function renderDesc(){
       <div class="sol-actions"><button type="button" class="btn primary" id="pd-debugsol">Step through the solution</button><button type="button" class="btn" id="pd-copysol">Copy into my editor</button></div>`;
   }
   box.innerHTML = h + `</div>`;
-  box.querySelector('#pd-list').onclick = ()=>{ setView('list'); renderList(); };
+  box.querySelector('#pd-list').onclick = ()=>{ prSetView('list'); renderList(); };
   box.querySelector('#pd-prev').onclick = ()=> openProblem(ALL_PROBLEMS[i-1].id);
   box.querySelector('#pd-next').onclick = ()=> openProblem(ALL_PROBLEMS[i+1].id);
   box.querySelectorAll('[data-dtab]').forEach(b=> b.onclick = ()=>{ if(b.dataset.dtab!=='desc' && typeof ivLocked==='function' && ivLocked()) return; pr.tab = b.dataset.dtab; renderDesc(); });
@@ -9004,7 +9014,7 @@ function setEditing(on){
   if(on){
     pr.watching = false; pr.trace = null; pr.pre = 0; $('#pr-solbar').hidden = true;
     $('#pr-canvas').innerHTML = `<div class="pv-empty">Press <b>Step through</b> to watch your program run one line at a time. Each name appears on the left, each object on the right, and an arrow shows which object a name refers to.</div>`;
-    if(prob){ setView('solve'); renderConsole(); } else renderSideIdle();
+    if(prob){ prSetView('solve'); renderConsole(); } else renderSideIdle();
   }
 }
 function renderSideIdle(){
@@ -9027,7 +9037,7 @@ async function prStart(runAll, solution){
     const prog = debugProgram(p, solution ? p.solution : $('#pr-code').value);
     const t = await tracePy(prog.src, inputs);
     setEditing(false); pr.trace = t; pr.pre = prog.pre; pr.watching = !!solution;
-    if(p) setView('debug');
+    if(p) prSetView('debug');
     $('#pr-solbar').hidden = !pr.watching;
     $('#pr-status').textContent = '';
     prGo(runAll ? pr.trace.steps.length-1 : 0);
@@ -9098,16 +9108,17 @@ async function prRunTests(kind){
   renderConsole(); renderDesc();
 }
 function gutter(){ const n = $('#pr-code').value.split('\n').length; $('#pr-gutter').textContent = Array.from({length:n},(_,i)=>i+1).join('\n'); }
-function renderPractice(){
+function renderPractice(){ const r = practiceDraw(); lrEmit('render:practice'); return r; }
+function practiceDraw(){
   const java = lang==='java';
   if(!pr.view) pr.view = 'hub';
-  if(pr.view==='hub'){ setView('list'); pr.view = document.body.dataset.prview = 'hub'; renderPracticeHub(); return; }
+  if(pr.view==='hub'){ prSetView('list'); pr.view = document.body.dataset.prview = 'hub'; renderPracticeHub(); return; }
   if(java && pr.view!=='play') pr.view = 'list';
-  if(pr.view==='list'){ setView('list'); renderList(); return; }
+  if(pr.view==='list'){ prSetView('list'); renderList(); return; }
   if(pr.view==='debug') pr.view = curSel() && curSel().kind==='problem' ? 'solve' : 'play';
-  if(!pr.sel[lang] || (pr.view==='solve' && curSel().kind!=='problem')){ setView('list'); renderList(); return; }
+  if(!pr.sel[lang] || (pr.view==='solve' && curSel().kind!=='problem')){ prSetView('list'); renderList(); return; }
   if(pr.view==='play' && curSel().kind==='problem'){ const e = EXAMPLES[lang][0]; pr.sel[lang] = {kind:'example', id:e.id, title:e.t}; pr.code[lang] = e.c; }
-  setView(pr.view);
+  prSetView(pr.view);
   const sel = pr.sel[lang];
   $('#pr-title').textContent = sel.title || (L[lang].name + ' practice');
   $('#pr-code').value = pr.code[lang] != null ? pr.code[lang] : '';
@@ -9139,7 +9150,12 @@ const PAGES = {};
 let sdDeckNext = null;   /* set just before setMode('design') to open the AI System Design deck */
 function setMode(m){
   const was = mode;
-  if(typeof tryClose==='function') tryClose();
+  lrEmit('mode:leave', m, was);
+  const r = modeDraw(m, was);
+  lrEmit('mode', m);
+  return r;
+}
+function modeDraw(m, was){
   mode = m;
   const tabOf = PAGES[m] && PAGES[m].tab || m;
   document.querySelectorAll('.modes .tab').forEach(t=>{ t.setAttribute('aria-selected', t.dataset.mode===tabOf); t.tabIndex = t.dataset.mode===tabOf?0:-1; });
@@ -9278,11 +9294,11 @@ LR_AREAS.filter(a=> a.hub).forEach(a=>{
 /* the grouped areas have no hub of their own any more: an old link such as #/llm opens the group's hub (#/ai) */
 LR_AREAS.filter(a=> a.under).forEach(a=>{ PAGES[a.id] = {el:'#hub', tab:a.under, render(){ setTimeout(()=> setMode(a.under)); }}; });
 /* PAGES hides every other page's element; several hubs share #hub, so keep it visible on any hub */
-{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode);
+lrOn('mode', ()=>{ const hub = $('#hub'); if(hub) hub.hidden = !(LR_AREA[mode] && LR_AREA[mode].hub); document.body.dataset.area = lrAreaOf(mode);
   /* a page that names a grouped area ('llm') as its tab lights the group's tab ('ai') */
   const t = PAGES[mode] && PAGES[mode].tab, g = t && LR_AREA[t] && LR_AREA[t].under;
   if(g) document.querySelectorAll('.modes .tab').forEach(b=>{ b.setAttribute('aria-selected', b.dataset.mode===g); b.tabIndex = b.dataset.mode===g ? 0 : -1; });
-  return r; }; }
+});
 /* tracks also appear on the home page's track list, after the built-in four */
 function lrHomeTracks(start){
   const all = LR_AREAS.flatMap(a=> lrTracks(a.id));
@@ -10228,7 +10244,8 @@ function coDone(id){ return store.get('lr.course.done.'+id)==='1'; }
 function coStop(){ if(co.play){ clearInterval(co.play); co.play = null; } }
 
 /* ---------------- the course map ---------------- */
-function renderCourse(){
+function renderCourse(){ const r = courseDraw(); lrEmit('render:course'); return r; }
+function courseDraw(){
   coStop();
   const root = $('#course'); if(!root) return;
   if(co.view==='lesson' && co.id && coFind(co.id) && coFind(co.id).lg===lang) return coRenderLesson();
@@ -11128,6 +11145,7 @@ function tyPaintRes(){
     ${all && R.kind==='run' ? `<p class="dbg-tip">Now press <b>Submit</b> to check the tests that are not shown too.</p>` : ''}`;
 }
 /* Escape closes it wherever focus is; leaving the page closes it */
+lrOn('mode:leave', ()=> tryClose());
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && ty.open && !e.defaultPrevented){ e.preventDefault(); tryClose(); } });
 window.addEventListener('popstate', ()=> tryClose());
 
@@ -11341,7 +11359,8 @@ function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').rep
 function sdProb(){ return sdStore()[sd.id]; }
 function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
 
-function renderDesign(){
+function renderDesign(){ const r = designDraw(); lrEmit('render:design'); return r; }
+function designDraw(){
   sdStop();
   if(sd.deck==='ai' && sd.view==='evo') sd.view = 'list';   /* the evolution track belongs to System Design */
   sdDeckTab();
@@ -11400,7 +11419,8 @@ function sdConceptList(){
     }).join('');
 }
 
-function sdOpen(id, sim=0, cat){
+function sdOpen(id, sim=0, cat){ const r = sdOpenNow(id, sim, cat); lrEmit('sd:open', id); return r; }
+function sdOpenNow(id, sim=0, cat){
   id = sdId(id);
   sd.deck = sdDeckOf(id);
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);
@@ -12491,8 +12511,8 @@ document.addEventListener('keydown', e=>{
   else if(k==='f' && !sdUI.drawer){ e.preventDefault(); sdSetFocus(!sdUI.focus); }
 });
 /* the list page and other pages never keep the focus layout */
-{ const draw = renderDesign; renderDesign = function(){ const r = draw.apply(this, arguments); sdApplyUI(); return r; }; }
-{ const go = setMode; setMode = function(m){ const r = go.apply(this, arguments); sdApplyUI(); return r; }; }
+lrOn('render:design', ()=> sdApplyUI());
+lrOn('mode', ()=> sdApplyUI());
 
 /* 12c-journey.js: the Learners Room way of working through a System Design problem. Ten steps that follow how an
    engineer actually builds a system, with the live simulation at the centre of every step:
@@ -17667,7 +17687,7 @@ mlplat: {
      #/system-design/concepts    the concepts list          #/system-design/problems  the interview problems
      #/system-design/<id>        one concept or problem    #/system-design/evolution  one server to millions
      #/ai-system-design          AI concepts list          #/ai-system-design/problems, #/ai-system-design/<id>
-   #/login and #/signup stay with 10-auth.js. The router wraps the render functions, so nothing else needs to know about it. */
+   #/login and #/signup stay with 10-auth.js. The router listens to the page events (00-core.js), so nothing else needs to know about it. */
 let routing = false;
 function routeNow(){
   if(mode==='home') return '#/';
@@ -17717,10 +17737,7 @@ function routeApply(h){
     } else if(!/^#\/(login|signup)$/.test(h) && mode!=='home') setMode('home');
   } finally { routing = false; }
 }
-[['setMode', setMode], ['renderCourse', renderCourse], ['renderPractice', renderPractice], ['renderDesign', renderDesign]].forEach(([name, fn])=>{
-  const wrapped = function(){ const r = fn.apply(this, arguments); routeSync(); return r; };
-  if(name==='setMode') setMode = wrapped; else if(name==='renderCourse') renderCourse = wrapped; else if(name==='renderPractice') renderPractice = wrapped; else renderDesign = wrapped;
-});
+['mode', 'render:course', 'render:practice', 'render:design'].forEach(ev=> lrOn(ev, ()=> routeSync()));
 window.addEventListener('popstate', ()=> routeApply(location.hash));
 
 /* 17-rig.js: the Rig, a reusable infrastructure simulator drawn in SVG.
@@ -20876,8 +20893,8 @@ function interviewStart(){
   openProblem(p.id);
   toast(`Interview mode: ${IV_MIN} minutes. Hints unlock at the halfway mark.`);
 }
-function ivLeft(){ const I = pr.interview; return I ? I.mins*60 - Math.floor((Date.now() - I.t0)/1000) : 0; }
-function ivLocked(){ const I = pr.interview, p = curProblem(); return !!(I && p && p.id===I.id && ivLeft() > I.mins*30); }
+function drTimeLeft(){ const I = pr.interview; return I ? I.mins*60 - Math.floor((Date.now() - I.t0)/1000) : 0; }
+function ivLocked(){ const I = pr.interview, p = curProblem(); return !!(I && p && p.id===I.id && drTimeLeft() > I.mins*30); }
 function ivEnd(solved){
   const I = pr.interview; if(!I) return;
   const used = Math.min(I.mins*60, Math.floor((Date.now() - I.t0)/1000));
@@ -20895,7 +20912,7 @@ function ivPaint(){
   let el = document.getElementById('iv-bar');
   if(!el){ el = document.createElement('div'); el.id = 'iv-bar'; el.className = 'iv-bar'; nav.after(el); }
   const draw = ()=>{
-    const s = ivLeft();
+    const s = drTimeLeft();
     if(s <= 0){ ivEnd(false); return; }
     el.innerHTML = `<span class="iv-k">Interview</span><span class="iv-t" role="timer" aria-label="Time left">${Math.floor(s/60)}:${String(s % 60).padStart(2, '0')}</span><span class="iv-l">${ivLocked() ? 'Hints unlock at ' + Math.floor(I.mins/2) + ':00' : 'Hints are open'}</span><button type="button" class="link-btn inline" id="iv-end">End</button><i style="--w:${(s/(I.mins*60)*100).toFixed(2)}%"></i>`;
     el.querySelector('#iv-end').onclick = ()=> ivEnd(false);
@@ -23382,8 +23399,8 @@ $('#ws-focus').onclick = ()=> wsSetFocus(!ws.focus);
 $('#ws-keys').onclick = ()=> wsKeys(true);
 
 /* the editor redraws through renderPractice; leaving the page ends focus mode */
-{ const draw = renderPractice; renderPractice = function(){ const r = draw.apply(this, arguments); if((pr.view==='list' || pr.view==='hub') && ws.focus) wsSetFocus(false); else wsSync(); return r; }; }
-{ const go = setMode; setMode = function(m){ if(m!=='practice' && ws.focus) wsSetFocus(false); return go.apply(this, arguments); }; }
+lrOn('render:practice', ()=>{ if((pr.view==='list' || pr.view==='hub') && ws.focus) wsSetFocus(false); else wsSync(); });
+lrOn('mode:leave', m=>{ if(m!=='practice' && ws.focus) wsSetFocus(false); });
 
 const WS_KEYS = [
   ['Everywhere', [['/', 'Search lessons, problems and labs'], ['Ctrl K', 'Search from anywhere, even while typing'], ['?', 'Show this list'], ['Esc', 'Close a dialog, or leave focus mode']]],
@@ -36591,7 +36608,8 @@ const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P 
    With reduced motion the picture simply changes. */
 const dsReduce = ()=> window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DS_EASE = 'cubic-bezier(.22,1,.36,1)';
-function dsMorph(el, html, ms){
+function dsMorph(el, html, ms){ const r = dsMorphNow(el, html, ms); lrEmit('morph', el); return r; }
+function dsMorphNow(el, html, ms){
   /* ms: how long items glide (default 620); a fast caller such as the sorting race passes a shorter time */
   ms = ms || 620;
   if(dsReduce()){ el.innerHTML = html; scWatch(el); return; }
@@ -37534,7 +37552,8 @@ function ivSetMode(m){
   const t = $('#ix-mt-' + m); if(t) t.focus({preventScroll:true});
 }
 
-function ivRenderProblem(){
+function ivRenderProblem(){ const r = ivDrawProblem(); lrEmit('i150:problem'); return r; }
+function ivDrawProblem(){
   const p = I150_BY[iv.id], box = $('#dsa'), list = I150, k = list.indexOf(p), inTest = ivInTest(p);
   if(inTest && iv.mode==='optimal') iv.mode = 'solve';
   if(iw.P){ iw.P.kill(); iw.P = null; }
@@ -38845,18 +38864,14 @@ function cxAddToPlan(items, why){
   return added;
 }
 /* ---------- "Ask the Coach" on Important 150 problem pages (not during a timed test) ---------- */
-{
-  const draw = ivRenderProblem;
-  ivRenderProblem = function(){
-    draw.apply(this, arguments);
+lrOn('i150:problem', ()=>{
     const p = I150_BY[iv.id], bar = document.querySelector('#dsa .ix-page .lr-subbar');
     if(!p || !bar || (ivTest() && ivTest().ids.includes(p.id))) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'lr-pn-b cx-askbtn'; b.id = 'cx-ask-p';
     b.innerHTML = '<span class="sig" aria-hidden="true"></span><span>Ask Tony</span>'; b.title = 'Ask Tony about this problem, with your code and its test runs';
     b.onclick = ()=> cxAskAbout(p.id);
     const pn = bar.querySelector('.lr-pn'); if(pn) bar.insertBefore(b, pn); else bar.appendChild(b);
-  };
-}
+});
 
 /* the old address of the Coach opens Tony; #/coach/interview still opens the mock interview */
 PAGES.coach = {
@@ -47608,7 +47623,7 @@ function sqLinkLayout(root){
     }).join('');
   });
 }
-{ const morph = dsMorph; dsMorph = function(el, html, ms){ const r = morph.apply(this, arguments); if(el.classList.contains('sq-canvas')){ sqLinkLayout(el); setTimeout(()=> sqLinkLayout(el), 660); } return r; }; }
+lrOn('morph', el=>{ if(el.classList.contains('sq-canvas')){ sqLinkLayout(el); setTimeout(()=> sqLinkLayout(el), 660); } });
 const sqLinkRO = typeof ResizeObserver==='function' ? new ResizeObserver(es=> es.forEach(e=> sqLinkLayout(e.target))) : null;
 function sqObserve(el){ if(sqLinkRO && el) sqLinkRO.observe(el); }
 
@@ -57750,9 +57765,8 @@ const AI_SEEN_KEY = 'lr.aisd.opened';
 const aiSeen = ()=>{ try{ return JSON.parse(store.get(AI_SEEN_KEY) || '[]'); }catch(e){ return []; } };
 const aiLessons = ()=> AI_CONCEPT_CATALOG.concat(AI_CATALOG).map(c=> c.id).filter(id=> SD_CONCEPTS[id] || SD_PROBLEMS[id]);
 /* opening an AI lesson counts it as opened (the only progress this module claims) */
-{ const open = sdOpen; sdOpen = function(id){ const r = open.apply(this, arguments);
-    if(sd.deck==='ai' && aiLessons().includes(sd.id)){ const s = aiSeen(); if(!s.includes(sd.id)){ s.push(sd.id); store.set(AI_SEEN_KEY, JSON.stringify(s)); } }
-    return r; }; }
+lrOn('sd:open', ()=>{
+    if(sd.deck==='ai' && aiLessons().includes(sd.id)){ const s = aiSeen(); if(!s.includes(sd.id)){ s.push(sd.id); store.set(AI_SEEN_KEY, JSON.stringify(s)); } } });
 function aiOpenDeck(cat){ sdDeckNext = 'ai'; sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
 if(AI_CONCEPT_CATALOG.length) lrTrack({ id:'ai-sd', area:'ai-sd', page:'design', order:1, title:'AI System Design',
   blurb:'How AI products run at scale: model calls, GPU servers, batching, retrieval, caching and cost, with live traffic you control.',

@@ -220,7 +220,8 @@ function ivSetMode(m){
   const t = $('#ix-mt-' + m); if(t) t.focus({preventScroll:true});
 }
 
-function ivRenderProblem(){
+function ivRenderProblem(){ const r = ivDrawProblem(); lrEmit('i150:problem'); return r; }
+function ivDrawProblem(){
   const p = I150_BY[iv.id], box = $('#dsa'), list = I150, k = list.indexOf(p), inTest = ivInTest(p);
   if(inTest && iv.mode==='optimal') iv.mode = 'solve';
   if(iw.P){ iw.P.kill(); iw.P = null; }

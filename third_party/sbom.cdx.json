@@ -423,6 +423,68 @@
     },
     {
       "type": "library",
+      "bom-ref": "acorn@8.15.0",
+      "name": "acorn",
+      "version": "8.15.0",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2012-2022 by various contributors (see AUTHORS)",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/acornjs/acorn"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "build"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "acorn-walk@8.3.4",
+      "name": "acorn-walk",
+      "version": "8.3.4",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2012-2020 by various contributors (see AUTHORS)",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/acornjs/acorn"
+        }
+      ],
+      "properties": [
+        {
+          "name": "learnersroom:use",
+          "value": "build"
+        },
+        {
+          "name": "learnersroom:modified",
+          "value": "No."
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "aws-cdk-lib@2.278.0",
       "name": "aws-cdk-lib",
       "version": "2.278.0",

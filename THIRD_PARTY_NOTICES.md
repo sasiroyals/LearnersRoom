@@ -146,6 +146,24 @@ The full licence texts are in [assets/licenses/](assets/licenses/) and are serve
 - **Licence text taken from:** LICENSE in the npm package mingo@7.2.8
 - **Modified by us:** No.
 
+### acorn 8.15.0
+
+- **What it does:** Build check only: parses src/js so tools/check_modules.cjs can enforce the bundle rules (no cross-file wrapping, no duplicate names). Not shipped in the site.
+- **Source:** https://github.com/acornjs/acorn
+- **Licence:** MIT
+- **Copyright:** Copyright (C) 2012-2022 by various contributors (see AUTHORS)
+- **Licence text taken from:** LICENSE in the npm package acorn@8.15.0
+- **Modified by us:** No.
+
+### acorn-walk 8.3.4
+
+- **What it does:** Build check only: walks the syntax trees acorn makes, for tools/check_modules.cjs. Not shipped in the site.
+- **Source:** https://github.com/acornjs/acorn
+- **Licence:** MIT
+- **Copyright:** Copyright (C) 2012-2020 by various contributors (see AUTHORS)
+- **Licence text taken from:** LICENSE in the npm package acorn-walk@8.3.4
+- **Modified by us:** No.
+
 ### aws-cdk-lib 2.278.0
 
 - **What it does:** Defines the accounts backend (infra/cdk).

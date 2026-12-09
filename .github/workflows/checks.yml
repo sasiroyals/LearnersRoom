@@ -14,6 +14,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pytest numpy jsonschema pyyaml cfn-lint   # numpy: tests/test_llm.py checks the LLM teaching model against its trainer; jsonschema checks the AI engineering schema checker; pyyaml and cfn-lint: the hosting and staging template tests
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+      - run: npm install   # acorn: tools/check_modules.cjs (and tests/test_modules.py)
+      - name: src/js keeps the bundle rules (no cross-file wrapping, no name declared twice)
+        run: node tools/check_modules.cjs
       - name: index.html matches the sources
         run: python build.py --check
       - name: third-party licences are listed, allowed and credited

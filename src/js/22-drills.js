@@ -533,8 +533,8 @@ function interviewStart(){
   openProblem(p.id);
   toast(`Interview mode: ${IV_MIN} minutes. Hints unlock at the halfway mark.`);
 }
-function ivLeft(){ const I = pr.interview; return I ? I.mins*60 - Math.floor((Date.now() - I.t0)/1000) : 0; }
-function ivLocked(){ const I = pr.interview, p = curProblem(); return !!(I && p && p.id===I.id && ivLeft() > I.mins*30); }
+function drTimeLeft(){ const I = pr.interview; return I ? I.mins*60 - Math.floor((Date.now() - I.t0)/1000) : 0; }
+function ivLocked(){ const I = pr.interview, p = curProblem(); return !!(I && p && p.id===I.id && drTimeLeft() > I.mins*30); }
 function ivEnd(solved){
   const I = pr.interview; if(!I) return;
   const used = Math.min(I.mins*60, Math.floor((Date.now() - I.t0)/1000));
@@ -552,7 +552,7 @@ function ivPaint(){
   let el = document.getElementById('iv-bar');
   if(!el){ el = document.createElement('div'); el.id = 'iv-bar'; el.className = 'iv-bar'; nav.after(el); }
   const draw = ()=>{
-    const s = ivLeft();
+    const s = drTimeLeft();
     if(s <= 0){ ivEnd(false); return; }
     el.innerHTML = `<span class="iv-k">Interview</span><span class="iv-t" role="timer" aria-label="Time left">${Math.floor(s/60)}:${String(s % 60).padStart(2, '0')}</span><span class="iv-l">${ivLocked() ? 'Hints unlock at ' + Math.floor(I.mins/2) + ':00' : 'Hints are open'}</span><button type="button" class="link-btn inline" id="iv-end">End</button><i style="--w:${(s/(I.mins*60)*100).toFixed(2)}%"></i>`;
     el.querySelector('#iv-end').onclick = ()=> ivEnd(false);

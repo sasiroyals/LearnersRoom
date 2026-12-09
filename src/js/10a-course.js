@@ -36,7 +36,8 @@ function coDone(id){ return store.get('lr.course.done.'+id)==='1'; }
 function coStop(){ if(co.play){ clearInterval(co.play); co.play = null; } }
 
 /* ---------------- the course map ---------------- */
-function renderCourse(){
+function renderCourse(){ const r = courseDraw(); lrEmit('render:course'); return r; }
+function courseDraw(){
   coStop();
   const root = $('#course'); if(!root) return;
   if(co.view==='lesson' && co.id && coFind(co.id) && coFind(co.id).lg===lang) return coRenderLesson();

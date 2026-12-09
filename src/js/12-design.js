@@ -164,7 +164,8 @@ function sdFmt(s){ return esc(s||'').replace(/`([^`]+)`/g,'<code>$1</code>').rep
 function sdProb(){ return sdStore()[sd.id]; }
 function sdStop(){ if(typeof evStop==='function') evStop(); if(typeof opStop==='function') opStop(); if(typeof plStop==='function') plStop(); if(typeof labStop==='function') labStop(); if(sd.play){ clearInterval(sd.play); sd.play = null; } if(sd.anim){ cancelAnimationFrame(sd.anim); sd.anim = null; } if(typeof arStop==='function') arStop(); }
 
-function renderDesign(){
+function renderDesign(){ const r = designDraw(); lrEmit('render:design'); return r; }
+function designDraw(){
   sdStop();
   if(sd.deck==='ai' && sd.view==='evo') sd.view = 'list';   /* the evolution track belongs to System Design */
   sdDeckTab();
@@ -223,7 +224,8 @@ function sdConceptList(){
     }).join('');
 }
 
-function sdOpen(id, sim=0, cat){
+function sdOpen(id, sim=0, cat){ const r = sdOpenNow(id, sim, cat); lrEmit('sd:open', id); return r; }
+function sdOpenNow(id, sim=0, cat){
   id = sdId(id);
   sd.deck = sdDeckOf(id);
   sd.cat = cat || (SD_PROBLEMS[id] ? 'problems' : SD_CONCEPTS[id] ? 'concepts' : sd.cat); store.set('lr.sd.cat', sd.cat);

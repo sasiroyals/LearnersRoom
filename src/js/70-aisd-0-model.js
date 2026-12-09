@@ -93,9 +93,8 @@ const AI_SEEN_KEY = 'lr.aisd.opened';
 const aiSeen = ()=>{ try{ return JSON.parse(store.get(AI_SEEN_KEY) || '[]'); }catch(e){ return []; } };
 const aiLessons = ()=> AI_CONCEPT_CATALOG.concat(AI_CATALOG).map(c=> c.id).filter(id=> SD_CONCEPTS[id] || SD_PROBLEMS[id]);
 /* opening an AI lesson counts it as opened (the only progress this module claims) */
-{ const open = sdOpen; sdOpen = function(id){ const r = open.apply(this, arguments);
-    if(sd.deck==='ai' && aiLessons().includes(sd.id)){ const s = aiSeen(); if(!s.includes(sd.id)){ s.push(sd.id); store.set(AI_SEEN_KEY, JSON.stringify(s)); } }
-    return r; }; }
+lrOn('sd:open', ()=>{
+    if(sd.deck==='ai' && aiLessons().includes(sd.id)){ const s = aiSeen(); if(!s.includes(sd.id)){ s.push(sd.id); store.set(AI_SEEN_KEY, JSON.stringify(s)); } } });
 function aiOpenDeck(cat){ sdDeckNext = 'ai'; sd.cat = cat || 'concepts'; sd.view = 'list'; setMode('design'); }
 if(AI_CONCEPT_CATALOG.length) lrTrack({ id:'ai-sd', area:'ai-sd', page:'design', order:1, title:'AI System Design',
   blurb:'How AI products run at scale: model calls, GPU servers, batching, retrieval, caching and cost, with live traffic you control.',

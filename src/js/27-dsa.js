@@ -69,7 +69,8 @@ const dsTagLine = (A, lang, tag)=> (lang==='java' ? A.J : lang==='pseudo' ? A.P 
    With reduced motion the picture simply changes. */
 const dsReduce = ()=> window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DS_EASE = 'cubic-bezier(.22,1,.36,1)';
-function dsMorph(el, html, ms){
+function dsMorph(el, html, ms){ const r = dsMorphNow(el, html, ms); lrEmit('morph', el); return r; }
+function dsMorphNow(el, html, ms){
   /* ms: how long items glide (default 620); a fast caller such as the sorting race passes a shorter time */
   ms = ms || 620;
   if(dsReduce()){ el.innerHTML = html; scWatch(el); return; }

@@ -6,7 +6,7 @@
      #/system-design/concepts    the concepts list          #/system-design/problems  the interview problems
      #/system-design/<id>        one concept or problem    #/system-design/evolution  one server to millions
      #/ai-system-design          AI concepts list          #/ai-system-design/problems, #/ai-system-design/<id>
-   #/login and #/signup stay with 10-auth.js. The router wraps the render functions, so nothing else needs to know about it. */
+   #/login and #/signup stay with 10-auth.js. The router listens to the page events (00-core.js), so nothing else needs to know about it. */
 let routing = false;
 function routeNow(){
   if(mode==='home') return '#/';
@@ -56,8 +56,5 @@ function routeApply(h){
     } else if(!/^#\/(login|signup)$/.test(h) && mode!=='home') setMode('home');
   } finally { routing = false; }
 }
-[['setMode', setMode], ['renderCourse', renderCourse], ['renderPractice', renderPractice], ['renderDesign', renderDesign]].forEach(([name, fn])=>{
-  const wrapped = function(){ const r = fn.apply(this, arguments); routeSync(); return r; };
-  if(name==='setMode') setMode = wrapped; else if(name==='renderCourse') renderCourse = wrapped; else if(name==='renderPractice') renderPractice = wrapped; else renderDesign = wrapped;
-});
+['mode', 'render:course', 'render:practice', 'render:design'].forEach(ev=> lrOn(ev, ()=> routeSync()));
 window.addEventListener('popstate', ()=> routeApply(location.hash));
