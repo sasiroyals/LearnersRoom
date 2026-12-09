@@ -14,7 +14,7 @@
 //   - phones: when the camera leaves the active part's data tag off the board, what it holds is in the words under
 //     the controls (unless the part's own words already say it), and the answer to a guess comes first there.
 // SD_ONLY=id,id limits the boards; SD_VP=390x844,... limits the screen sizes.
-const { chromium } = require('playwright');
+const chromium = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=firefox or webkit: the same checks in that engine
 const { serve, context } = require('./lib/site.cjs');
 
 const ALL = [[390, 844], [1280, 800]], FIRST = [[1920, 1080], [1440, 900], [768, 1024], [320, 568]];

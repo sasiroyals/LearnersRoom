@@ -13,7 +13,7 @@
 //   9. an expired sign-in turns the learner back into a guest and keeps their progress in the browser,
 //  10. an account made on this browser before moves into the Google account with its progress,
 //  11. Full Access shows once the server says so (the payment webhook writes it; nothing in the browser can).
-const { chromium } = require('playwright');
+const chromium = require('playwright')[process.env.BROWSER || 'chromium'];   // BROWSER=firefox or webkit: the same checks in that engine
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -25,8 +25,14 @@ const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'te
 
 // passes a request for Cognito's domain or the API to the stand-in backend (Node's fetch, so no proxy is involved)
 async function relayTo(r) {
-  const q = r.request(), u = new URL(q.url());
-  const res = await fetch(B + u.pathname + u.search, { method: q.method(), headers: q.headers(), body: ['GET', 'HEAD'].includes(q.method()) ? undefined : q.postDataBuffer(), redirect: 'manual' });
+  const q = r.request(), u = new URL(q.url()), sent = q.headers();
+  // WebKit does not show a routed request's Cookie header to the route (check_session_engines.cjs checks WebKit's real
+  // cookie handling without routes), so the cookies the browser holds for this address are passed on here
+  if (!sent.cookie && process.env.BROWSER === 'webkit') {
+    const jar = await q.frame().page().context().cookies(q.url());
+    if (jar.length) sent.cookie = jar.map(c => c.name + '=' + c.value).join('; ');
+  }
+  const res = await fetch(B + u.pathname + u.search, { method: q.method(), headers: sent, body: ['GET', 'HEAD'].includes(q.method()) ? undefined : q.postDataBuffer(), redirect: 'manual' });
   // Chromium does not route the target of a redirect that a route answered, so the redirect is made by the page instead
   if (res.status === 302) return r.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(res.headers.get('location'))})</script>` });
   const headers = {}; res.headers.forEach((v, k) => { if (k !== 'set-cookie') headers[k] = v; });
@@ -75,7 +81,7 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
   await new Promise((ok, no) => { server.stdout.once('data', ok); server.once('exit', c => no(new Error('backend exited ' + c))); });
   const browser = await chromium.launch();
   const bad = [], errors = [];
-  const watch = p => { p.on('pageerror', e => errors.push(process.env.DEBUG ? e.stack : e.message)); if (process.env.DEBUG) p.on('requestfailed', q => console.log('failed', q.url(), q.failure().errorText)); };
+  const watch = p => { p.on('pageerror', e => errors.push(process.env.DEBUG ? e.stack : e.message)); if (process.env.DEBUG) p.on('console', m => console.log('console', m.text().slice(0, 300))); if (process.env.DEBUG) p.on('requestfailed', q => console.log('failed', q.url(), q.failure().errorText)); };
   try {
     // 1. no accounts stack: browser-only, no Google button
     {
@@ -133,8 +139,8 @@ const signedIn = page => page.waitForSelector('#acct-btn', { timeout: 15000 });
     await p1.waitForTimeout(1500);
     await p2.reload(); await signedIn(p2);
     await p2.waitForFunction(() => localStorage.getItem('lr.notes.blank') === 'edited on device one', null, { timeout: 8000 }).catch(() => bad.push('a later change on device one did not reach device two'));
-    await p2.waitForTimeout(600);
-    if (!/another device/.test(await toastText(p2))) bad.push('device two does not say it brought in progress: ' + await toastText(p2));
+    // the toast comes after the reload that brought the progress in (slower in Firefox and WebKit than in Chromium)
+    await p2.waitForFunction(() => /another device/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 }).catch(async () => bad.push('device two does not say it brought in progress: ' + await toastText(p2)));
 
     // 7. log out; Tony's conversations never go to the account and are put away for this account's next sign-in here
     await p2.evaluate(() => localStorage.setItem('lr.tony.chats', '[{"t":"device two chat"}]'));
