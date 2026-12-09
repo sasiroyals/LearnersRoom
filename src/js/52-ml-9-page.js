@@ -345,4 +345,4 @@ lrTrack({id:'ml-course', area:'ml', page:'learnml', title:'Machine Learning',
   pct:()=>{ const c = mlCounts(); return c.done / Math.max(1, c.all); },
   next:()=>{ const n = mlNext(); return n ? `${n.why==='Start here' ? 'Start' : 'Continue'}: ${ML_LES[n.id].title}` : ''; },
   visual:el=> mlLive(el), kb:mlKb});
-window.LR_ML = { data:MLD, sims:ML_SIMS, engine:ML, state:ml, open:mlOpen, tab:mlTab, player:()=> ml.player };
+window.LR_ML = { data:MLD, sims:ML_SIMS, engine:ML, state:ml, open:mlOpen, tab:mlTab, player:()=> ml.player, tween:mlTween };
