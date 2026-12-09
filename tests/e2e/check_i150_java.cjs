@@ -15,13 +15,14 @@ const ROOT = path.join(__dirname, '..', '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const PORT = 8000 + Math.floor(Math.random() * 900), JPORT = PORT + 1000;
 const B = `http://127.0.0.1:${PORT}`, J = `http://127.0.0.1:${JPORT}`;
-const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test', java: 'on' };
+const CFG = { site: 'https://lr.test', authDomain: 'auth.lr.test', clientId: 'test-client', api: 'https://api.lr.test', session: '/api/v1/session', java: 'on' };
 
 async function relay(r, base) {
   const q = r.request(), u = new URL(q.url());
   const res = await fetch(base + u.pathname + u.search, { method: q.method(), headers: q.headers(), body: ['GET', 'HEAD'].includes(q.method()) ? undefined : q.postDataBuffer(), redirect: 'manual' });
   if (res.status === 302) return r.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(res.headers.get('location'))})</script>` });
-  const headers = {}; res.headers.forEach((v, k) => { headers[k] = v; });
+  const headers = {}; res.headers.forEach((v, k) => { if (k !== 'set-cookie') headers[k] = v; });
+  const sc = res.headers.getSetCookie(); if (sc.length) headers['set-cookie'] = sc.join('\n');
   await r.fulfill({ status: res.status, headers, body: Buffer.from(await res.arrayBuffer()) });
 }
 const started = (proc, name) => new Promise((ok, no) => { proc.stdout.once('data', ok); proc.once('exit', c => no(new Error(name + ' exited ' + c))); });
@@ -61,6 +62,7 @@ const WRONG = `class Solution {
     await ctx.route('https://lr.test/**', r => r.fulfill({ body: html, contentType: 'text/html' }));
     await ctx.route('https://lr.test/config/accounts.json', r => r.fulfill({ body: JSON.stringify(CFG), contentType: 'application/json' }));
     await ctx.route('https://auth.lr.test/**', r => relay(r, B));
+    await ctx.route('https://lr.test/api/**', r => relay(r, B));   // CloudFront's /api/* behaviour: the sign-in session (LR-SEC-003)
     // the API: /v1/java/* is the Java runner (the JWT is checked by API Gateway in AWS; here, by the test below), the rest the accounts backend
     const seenAuth = [];
     await ctx.route('https://api.lr.test/**', r => {
