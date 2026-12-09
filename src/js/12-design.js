@@ -63,18 +63,35 @@ function sdScaleOf(P){
     if(Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.35;
   return (P._sdScale = s);
 }
-function sdUseScale(P){
-  const s = SD_SCALE = sdScaleOf(P);
+function sdUseScale(P, tagw){
+  const s = SD_SCALE = sdScaleOf(P); SD_TAGW = tagw || 380;
   SD_LBL = Math.round(30*s + 14); SD_DATA = Math.round(30*s + 26); SD_WORK = Math.round(30*s + 22);
   SD_HALF = Math.round(34*s + 10); SD_TOP = Math.round(30*s + 10); SD_BOT = Math.round(30*s + 24);
   /* the board grows past 1000 by 536 only as far as the bigger parts and their names need */
+  /* the board is as tall as its parts need, and no taller: room above the top row for a working note, below the
+     bottom row for names (what a bottom-row part holds hangs over its picture instead, sdDataY) */
   const ns = P.node || [], ys = ns.map(n=>n.y);
-  SD_Y0 = ns.length ? Math.min(0, Math.min(...ys) - SD_TOP - 8) : 0;
-  SD_VH = Math.max(SD_H, ...ns.map(n=> n.y + SD_LBL + (n.optional ? 22 : 8))) - SD_Y0;
+  if(!ns.length){ SD_Y0 = 0; SD_VH = SD_H; return; }
+  /* a note on a part grows upwards when it wraps: the tallest one decides the room over the top row */
+  const note = {}; (P.sim || []).forEach(S=> S.step.forEach(st=>{ if(st.msg && (!st.to || st.to===st.from)) note[st.from] = Math.max(note[st.from] || 0, sdTagBox(st.msg, 0, 0).h); }));
+  SD_Y0 = Math.min(...ns.map(n=> n.y - Math.max(SD_TOP, note[n.id] ? SD_WORK + note[n.id] - 13 : 0))) - 8;
+  SD_VH = Math.max(...ns.map(n=> n.y + SD_LBL + (n.optional ? 26 : 12))) - SD_Y0;
+  /* never flatter than 480 units: a speech bubble needs room beside the parts; the extra room goes above */
+  if(SD_VH < 480){ SD_Y0 -= 480 - SD_VH; SD_VH = 480; }
 }
 /* a part's data tag hangs under its name, or over its picture when the board ends first */
+/* What a part holds (up to three lines) in a dashed tag under its name. The text is 14 units (mono, 8.5 units a
+   character), so it stays at least 10 px on every screen the board is drawn on. */
+function sdDataTag(n, text, fresh){
+  const lines = String(text).split('\n').slice(0,3), w = Math.min(600, Math.max(...lines.map(l=>l.length))*8.5+16), hgt = lines.length*19+8, y = sdDataY(n, hgt);
+  const x = Math.max(4, Math.min(SD_W - w - 4, n.x - w/2)), cx = x + w/2;
+  return {box:{x, y, w, h:hgt}, svg:`<g class="sd-data${fresh?' fresh':''}" data-of="${n.id}"><rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${cx}" y="${y+18+i*19}">${esc(l)}</text>`).join('')}</g>`};
+}
 function sdDataY(n, hgt){ const y = n.y + SD_DATA; return y + hgt > SD_Y0 + SD_VH - 4 ? n.y - SD_TOP - hgt - 6 : y; }
 function sdViewBox(){ return `0 ${SD_Y0} ${SD_W} ${SD_VH}`; }
+/* the board may never be squeezed below 0.72 px a unit by the screen's height: its smallest words (14 units) stay 10 px */
+function sdMinH(){ return `--sd-minh:${Math.round(SD_MIN*SD_VH)}px`; }
+const SD_MIN = 0.72;
 /* Every part is drawn as a small 3D object of its own kind (a cylinder for a database, a rack for a service,
    a phone for a client...) on a 64 by 64 frame, with its name beside it. Faces are shaded from the kind colour --k:
    .t lit top, .f front, .s shaded side, .w white, so the same drawing works in day and dark mode. */
@@ -124,7 +141,7 @@ function sdFace(n){
     + `<g class="rig-n sd-rg" transform="translate(${n.x},${n.y})" style="--k:${sdRigTint(n.kind)}"><g class="rig-g"><g transform="scale(${SD_SCALE})">${sdGlyph(n.kind)}</g></g></g>`
     + `<text class="sd-lbl" x="${n.x}" y="${n.y+SD_LBL}" text-anchor="middle"><tspan x="${n.x}">${esc(n.label)}</tspan><title>${esc(SD_KIND[n.kind]||n.kind)}</title></text>`
     /* a part many designs leave out (a CDN, a cache): marked so learners know the path works without it */
-    + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+SD_LBL+16}" text-anchor="middle">optional</text>` : '');
+    + (n.optional ? `<text class="sd-opt" x="${n.x}" y="${n.y+SD_LBL+17}" text-anchor="middle">optional</text>` : '');
 }
 /* Squeeze any line that is still wider than the space beside the object. */
 function sdFit(root){
@@ -356,15 +373,19 @@ function sdGo(k, animate){
   if(st){
     const words = sdWords(S, sd.k);
     cap.innerHTML = `<div class="sd-count">Step <b>${sd.k}</b> of ${n}${st.to && st.from!==st.to ? ` · <span class="sd-hop">${esc(sdLabel(st.from))} → ${esc(sdLabel(st.to))}</span>` : ` · <span class="sd-hop">${esc(sdLabel(st.from))}</span>`}</div>`
-      + (st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
-      + (st.talk ? `<p class="sd-talk"><b>${esc(sdLabel(st.who||st.from))}:</b> ${sdFmt(st.talk)}</p>` : '')
+      /* the part's words are already in its speech bubble on the board: said once, kept for screen readers */
+      + (st.talk ? `<p class="sd-talk${sdBubbled() ? ' sr-only' : ''}"><b>${esc(sdLabel(st.who||st.from))}:</b> ${sdFmt(st.talk)}</p>` : '')
       + `<p>${sdFmt(st.say)}</p>${st.code?`<pre class="sd-code">${esc(st.code)}</pre>`:''}`
+      /* how the guess before this step went: after what happened, so the step's own words stay right under the controls */
+      + (st.ask && sdAkey(sd.k) in sd.answers ? sdAskResult(st, sd.answers[sdAkey(sd.k)]) : '')
       + sdFacts(S, st)
-      + (words.length ? `<dl class="sd-words"><span class="sd-words-h">Words to know</span>${words.map(([t,d])=>`<div><dt>${esc(t)}</dt><dd>${sdFmt(d)}</dd></div>`).join('')}</dl>` : '');
+      + (words.length ? `<details class="sd-words"${sd.words ? ' open' : ''}><summary class="sd-words-h">Words to know: ${words.map(([t])=>esc(t)).join(', ')}</summary><dl>${words.map(([t,d])=>`<div><dt>${esc(t)}</dt><dd>${sdFmt(d)}</dd></div>`).join('')}</dl></details>` : '');
   } else {
     cap.innerHTML = `<div class="sd-count">${esc(S.title)} · ${n} steps${sdAsks(S) ? ` · ${sdAsks(S)} guesses along the way` : ''}</div><p>${sdFmt(S.intro || 'Press Start to send the first request.')}</p>`
       + (P.analogy && sd.sim===0 ? `<div class="sd-analogy"><b>In everyday terms</b><p>${sdFmt(P.analogy)}</p></div>` : '');
   }
+  sdStatsPlace();
+  const wd = cap.querySelector('details.sd-words'); if(wd) wd.ontoggle = ()=>{ sd.words = wd.open; };
   if(sd.k===n && n){
     const asks = S.step.map((s,i)=>s.ask ? sd.answers[sdAkey(i+1)] : undefined).filter(v=>v!==undefined);
     const right = S.step.filter((s,i)=>s.ask && sd.answers[sdAkey(i+1)]===s.ask.answer).length;
@@ -404,11 +425,42 @@ function sdBudget(S){
 }
 /* keep the diagram and the words about it on screen together */
 function sdReveal(){
-  const cap = $('#sd-cap'), cv = $('#sd-canvas'), pane = $('.sd-sim'); if(!cap || !cv || !pane || innerWidth<=980 || !sd.k) return;
-  const pr = pane.getBoundingClientRect(), ctl = 0;
-  const top = cv.getBoundingClientRect().top - pr.top, bottom = cap.getBoundingClientRect().bottom - pr.top;
-  if(bottom > pane.clientHeight - ctl) pane.scrollTop += Math.min(top - 8, bottom - (pane.clientHeight - ctl) + 8);
+  const cap = $('#sd-cap'), cv = $('#sd-canvas'), pane = $('.sd-sim'); if(!cap || !cv || !pane || !sd.k) return;
+  /* Scroll so the board's top sits at the top of the visible area (on phones the step view is exactly the screen's
+     height). Always to the same spot, so Previous/Play/Next stay put from step to step. Only when the step changes,
+     never on a resize. */
+  const key = sd.id + '|' + sd.sim + '|' + sd.k; if(sd.shown === key) return; sd.shown = key;
+  const desk = innerWidth > 980, sv = sdStepView(), card = cv.closest('.sd-stagecard') || cv;
+  const port = desk ? (()=>{ const r = pane.getBoundingClientRect(); return {top:r.top, h:pane.clientHeight, el:pane}; })() : sdPort();
+  /* desktops scroll only when the step's own words would be cut off (not for the summary at the end of a scenario);
+     tablets and phones always line the board up with the top, from the first step on */
+  const say = desk && (cap.querySelector(':scope > p:not(.sd-talk)') || cap);
+  const gap = sv ? 0 : 8, top = card.getBoundingClientRect().top - port.top, bottom = (say || cap).getBoundingClientRect().bottom - port.top;
+  if(desk ? top >= gap - 1 && bottom <= port.h + 1 : Math.abs(top - gap) <= 1) return;
+  if(port.el) port.el.scrollTop += top - gap; else scrollBy(0, top - gap);
 }
+/* the live numbers keep the height of their biggest moment in the scenario (every number it ever shows, at its
+   longest), so Previous/Play/Next under the board do not shift as numbers appear or grow */
+function sdStatsMost(S){
+  const most = {}; [S.stats || {}, ...S.step.map(x=> x.stats || {})].forEach(o=> Object.entries(o).forEach(([k,v])=>{ if(!(k in most) || String(v).length > String(most[k]).length) most[k] = v; }));
+  return Object.keys(most).length ? most : null;
+}
+function sdStatsHold(c, S){
+  const sts = c.querySelector('.sd-stats'), most = sdStatsMost(S); if(!sts || !most) return;
+  const key = sd.id + '|' + sd.sim + '|' + c.clientWidth;
+  if(!sd.statsH || sd.statsH.key !== key){
+    const tmp = document.createElement('div'); tmp.innerHTML = sdStatsHtml(most, null); const m = tmp.firstElementChild;
+    m.style.cssText = 'visibility:hidden;position:absolute;left:0;right:0;top:0'; c.appendChild(m); sd.statsH = {key, h:m.offsetHeight}; m.remove();
+  }
+  sts.style.minHeight = sd.statsH.h + 'px';
+}
+/* in the step view the live numbers head the step's words, so the board keeps its full height */
+function sdStatsPlace(){
+  const cap = $('#sd-cap'), sts = document.querySelector('#sd-canvas .sd-stats'); if(!cap || !sdStepView()) return;
+  cap.querySelectorAll(':scope > .sd-stats').forEach(e=> e.remove());
+  if(sts) cap.prepend(sts.cloneNode(true));
+}
+function sdBubbled(){ const b = $('#sd-bubble'); return !!(b && !b.hidden && b.getClientRects().length); }
 /* the bar under the diagram: how far through this chapter you are */
 function sdBar(){
   const S = sdProb().sim[sd.sim]; if(!sd.bar || !S || !sd.bar.el.isConnected) return;
@@ -462,14 +514,14 @@ function sdWire(A, B){
   return {d:`M${P[0]}C${P[1]} ${P[2]} ${P[3]}`, at};
 }
 function sdDraw(S, st, animate){
-  sdUseScale(sdProb());
+  sdSizeStepView(); sdUseScale(sdProb(), sdStepView() ? (innerWidth < 360 ? 180 : 240) : 380);
   const P = sdProb(), {shown, used, data, end, down, cut, stats} = sdState(S, sd.k), ghost = !sd.full && !end,  /* every part is drawn faint from the start, so the canvas is never empty */ prev = sd.k ? sdState(S, sd.k-1).shown : shown;
   const changed = new Set(st ? Object.keys(st.data||{}) : []);
   const N = Object.fromEntries(P.node.map(n=>[n.id,n]));
   const activeEdge = st && st.to && st.from!==st.to ? sdKey(st.from, st.to) : null;
   const hot = new Set(st ? [st.from, st.to].filter(Boolean) : []);
   let fly = null;
-  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
+  let h = `<svg class="sd-svg" viewBox="${sdViewBox()}" style="${sdMinH()}" role="img" aria-label="Architecture of ${esc(P.title)}"><defs><marker id="sd-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="sd-ahd"/></marker><radialGradient id="sd-orb" cx="35%" cy="32%" r="70%"><stop offset="0" class="sd-o0"/><stop offset=".45" class="sd-o1"/><stop offset="1" class="sd-o2"/></radialGradient></defs>`;
   P.edge.forEach(([a,b])=>{
     const both = shown.has(a) && shown.has(b);
     if(!both && !ghost) return;
@@ -478,7 +530,7 @@ function sdDraw(S, st, animate){
     if(idle && !ghost) return;
     const w = sdWire(N[a], N[b]);
     const cls = idle || !both ? 'faint' : isCut ? 'cut' : key===activeEdge ? 'on' : used.has(key) ? 'used' : '';
-    h += `<path class="sd-pipe ${cls}" d="${w.d}"/><path class="sd-edge ${cls}" d="${w.d}"/>`;
+    h += `<path class="sd-pipe ${cls}" data-a="${a}" data-b="${b}" d="${w.d}"/><path class="sd-edge ${cls}" data-a="${a}" data-b="${b}" d="${w.d}"/>`;
     if(isCut){ const m = w.at(.5); h += `<g class="sd-break" transform="translate(${m.x},${m.y})"><circle r="13"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g>`; }
   });
   P.node.forEach(n=>{
@@ -491,11 +543,8 @@ function sdDraw(S, st, animate){
   const dataBoxes = [];
   P.node.forEach(n=>{
     if(!shown.has(n.id) || !data[n.id]) return;
-    const lines = String(data[n.id]).split('\n').slice(0,3), w = Math.min(560, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8;
-    const y = sdDataY(n, hgt);
-    const x = Math.max(4, Math.min(SD_W - w - 4, n.x - w/2)), cx = x + w/2;
-    dataBoxes.push({x, y, w, h:hgt});
-    h += `<g class="sd-data${changed.has(n.id)?' fresh':''}"><rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${cx}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
+    const t = sdDataTag(n, data[n.id], changed.has(n.id));
+    dataBoxes.push(t.box); h += t.svg;
   });
   /* the message of the current step: a packet on the edge, or a note under a box that is working */
   if(st){
@@ -513,21 +562,118 @@ function sdDraw(S, st, animate){
   }
   h += `</svg>`;
   const c = $('#sd-canvas');
-  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ''}${sdStatsHtml(stats, st)}<p class="sd-hint">Faint parts light up as the request reaches them. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
+  const sv = sdStepView();
+  const hint = sv ? `<div class="sd-maprow"><span class="sd-map-t">${sd.full ? 'Every part' : 'Where you are'}</span><button type="button" class="link-btn" id="sd-full">${sd.full ? 'Back to this step' : 'Show all'}</button></div>`
+    : `<p class="sd-hint">Faint parts light up as the request reaches them. Click any part to see what it does. <button type="button" class="link-btn" id="sd-full">${sd.full ? 'Build it step by step' : 'Show the whole design'}</button></p>`;
+  c.innerHTML = `<div class="sd-stage">${h}<div class="sd-bubble" id="sd-bubble" hidden></div></div><div class="sd-note" id="sd-note"${sd.sel?'':' hidden'}></div><div class="sd-clock" aria-live="off">${st ? `<b>${sdMsFmt(sdTotal(S, sd.k))}</b> ${end ? 'in total' : 'so far'}` : 'Press Start'}</div>${end && !sd.full && !sdIsC() ? '<div class="sd-whole">The whole architecture</div>' : ''}${sdStatsHtml(stats, st, sdStatsMost(S))}${hint}`;
   sdFit(c); sdWfMount(S);
+  if(sv){ sdStatsPlace(); sdCamera(c, S, st, fly); }
+  else sdStatsHold(c, S);
   $('#sd-full').onclick = ()=>{ sd.full = !sd.full; sdDraw(S, st, false); };
   if(fly) sdFly(fly);
   sdBubble(st, N, animate);
   /* on narrow screens the diagram scrolls sideways: keep the action in view */
-  if(st && c.scrollWidth > c.clientWidth + 4){ const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x)/2 / SD_W * c.scrollWidth;
+  if(!sv && st && c.scrollWidth > c.clientWidth + 4){ const a = N[st.from], z = st.to ? N[st.to] : a, mid = (a.x + z.x)/2 / SD_W * c.scrollWidth;
     c.scrollTo({left: Math.max(0, mid - c.clientWidth/2), behavior: animate ? 'smooth' : 'auto'}); }
   c.querySelectorAll('[data-node]').forEach(g=>{ const f = ()=>{ sd.sel = sd.sel===g.dataset.node ? null : g.dataset.node; sdDraw(S, st, false); };
     g.onclick = f; g.onkeydown = e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); f(); } }; });
   if(sd.sel){ const n = N[sd.sel]; if(n) $('#sd-note').innerHTML = `<div class="sd-note-h"><b>${esc(n.label)}</b><span>${esc(SD_KIND[n.kind]||n.kind)}${n.optional?' · optional':''}</span><button type="button" class="link-btn" id="sd-note-x" aria-label="Close">Close</button></div><p>${sdFmt(n.note||'')}</p>${n.tools?`<p class="sd-note-tools"><b>Real tools:</b> ${esc(n.tools)}</p>`:''}`; const x = $('#sd-note-x'); if(x) x.onclick = ()=>{ sd.sel = null; sdDraw(S, st, false); }; }
 }
+/* Phones (640 px and narrower) watch in a step view: the board, Previous/Play/Next and the step's words fill the
+   screen together, with no page scrolling. The whole 1000-unit board would shrink names to 5 px there, so the board
+   films the step instead: a camera frames the parts the request moves between, its message and what they hold, at
+   0.72 px a unit or more (no word under 10 px). Parts the camera cannot show whole are left out rather than cut off,
+   and a small map in the corner shows the whole design with the camera's frame on it. */
+function sdStepView(){ return innerWidth <= 640 && sd.mode !== 'play' && sd.mode !== 'op'; }
+/* the part of the screen the page can use: under a sticky header, above a fixed bottom tab bar */
+function sdPort(){
+  const sc = $('#sd'), hd = document.querySelector('header.top'), nav = document.querySelector('.modes');
+  if(sc && sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY)){ const r = sc.getBoundingClientRect(); return {top:r.top, h:sc.clientHeight, el:sc}; }
+  const top = hd && getComputedStyle(hd).position === 'sticky' ? hd.getBoundingClientRect().bottom : 0;
+  const bot = nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight;
+  return {top, h:bot - top, el:null};
+}
+/* sizes the step view to the screen: the board takes a little under half of it (200 to 340 px), the words get what is left */
+function sdSizeStepView(){
+  const body = $('#sd-watchbody'); if(!body) return;
+  const on = sdStepView(); body.classList.toggle('sd-sv', on);
+  if(!on){ body.style.removeProperty('--sd-port'); body.style.removeProperty('--sd-board'); return; }
+  const h = Math.round(sdPort().h);
+  body.style.setProperty('--sd-port', h + 'px');
+  body.style.setProperty('--sd-board', Math.max(200, Math.min(340, Math.round(h * .46 - 50))) + 'px');
+}
+/* a box in board units: an element's own box moved by its translate() */
+function sdBB(el){
+  try{ const b = el.getBBox(), m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/.exec(el.dataset.rest || el.getAttribute('transform') || '');
+    return {x:b.x + (m ? +m[1] : 0), y:b.y + (m ? +m[2] : 0), w:b.width, h:b.height}; }catch(e){ return null; }
+}
+const sdUnion = bs=> { bs = bs.filter(Boolean); if(!bs.length) return null; const x = Math.min(...bs.map(b=>b.x)), y = Math.min(...bs.map(b=>b.y));
+  return {x, y, w:Math.max(...bs.map(b=>b.x+b.w)) - x, h:Math.max(...bs.map(b=>b.y+b.h)) - y}; };
+function sdCamera(c, S, st, fly){
+  const svg = c.querySelector('.sd-svg'); if(!svg) return;
+  const W = svg.clientWidth || c.clientWidth, H = svg.clientHeight; if(!W || !H) return;
+  const full = {x:0, y:SD_Y0, w:SD_W, h:SD_VH};
+  let cam = full;
+  if(!sd.full){
+    /* the step on screen, or before Start the first step's parts */
+    const s0 = st || S.step[0], ids = s0 ? [...new Set([s0.from, s0.to].filter(Boolean))] : [];
+    /* a part as drawn: its picture and its name (not the wider invisible area that takes clicks) */
+    const part = id=> { const g = svg.querySelector(`[data-node="${id}"]`), t = g && g.querySelector('.sd-top'), l = g && g.querySelector('.sd-lbl'); return g && sdUnion([t && sdBB(t), l && sdBB(l)]); };
+    const held = id=> { const d = svg.querySelector(`.sd-data[data-of="${id}"]`); return d && sdBB(d); };
+    const chip = st ? svg.querySelector('#sd-chip') || svg.querySelector('.sd-work') : null;
+    const pad = b=> b && {x:b.x - 8, y:b.y - 8, w:b.w + 16, h:b.h + 16};
+    const fits = b=> b && Math.min(W / b.w, H / b.h) >= SD_MIN;
+    /* both ends with the message; else where the request lands with the message; else that part alone */
+    const dest = ids[ids.length - 1];
+    let T = pad(sdUnion(ids.flatMap(id=>[part(id), held(id)]).concat(chip && sdBB(chip))));
+    if(!fits(T) && chip && fly && chip.id === 'sd-chip'){
+      /* the two ends are too far apart for one readable frame: slide the message along its wire towards the part it
+         is going to, to the first spot where the two fit together without the message covering that part's name */
+      const own = chip.getBBox(), name = svg.querySelector(`[data-node="${dest}"] .sd-lbl`), nb = name && sdBB(name);
+      /* what that part holds comes too when it fits; on the narrowest phones it may not */
+      found: for(const withHeld of [true, false]) for(const t of [.5, .55, .6, .65, .7, .75, .8, .85, .9]){
+        const at = fly.at(t), cb = {x:own.x + at.x, y:own.y + at.y, w:own.width, h:own.height};
+        if(nb && sdOverlap(cb, nb) > 0) continue;
+        const U = pad(sdUnion([part(dest), withHeld && held(dest), cb]));
+        if(fits(U)){ T = U; fly.rest = t; chip.dataset.rest = `translate(${at.x},${at.y})`; if(!svg.querySelector('#sd-pkt')) chip.setAttribute('transform', chip.dataset.rest); break found; }
+      }
+    }
+    if(!fits(T)) T = [pad(sdUnion([part(dest), held(dest), chip && sdBB(chip)])), pad(sdUnion([part(dest), chip && sdBB(chip)])), pad(part(dest))].find(fits) || pad(part(dest));
+    if(T){
+      const k = Math.max(SD_MIN, Math.min(1.15, W / T.w, H / T.h)), w = W / k, h = H / k;
+      /* stay on the board where the board is bigger than the frame */
+      const clampX = x=> w >= SD_W ? (SD_W - w)/2 : Math.max(0, Math.min(SD_W - w, x));
+      const clampY = y=> h >= SD_VH ? SD_Y0 + (SD_VH - h)/2 : Math.max(SD_Y0, Math.min(SD_Y0 + SD_VH - h, y));
+      /* the frame has room to spare round the step: slide it (keeping the step inside) to show as many other parts
+         whole as it can, so the step is seen with its neighbours instead of empty grid */
+      const others = [...svg.querySelectorAll('[data-node]')].map(g=> part(g.dataset.node)).filter(Boolean);
+      const whole = (x, y)=> others.filter(b=> b.x >= x && b.y >= y && b.x + b.w <= x + w && b.y + b.h <= y + h).length;
+      let best = null;
+      for(let i = 0; i <= 8; i++) for(let j = 0; j <= 8; j++){
+        const x = clampX(T.x + T.w - w + (w - T.w) * i/8), y = clampY(T.y + T.h - h + (h - T.h) * j/8);
+        if(x > T.x + .5 || y > T.y + .5 || x + w < T.x + T.w - .5 || y + h < T.y + T.h - .5) continue;
+        const n = whole(x, y), off = Math.abs(x + w/2 - (T.x + T.w/2)) + Math.abs(y + h/2 - (T.y + T.h/2));
+        if(!best || n > best.n || n === best.n && off < best.off) best = {x, y, n, off};
+      }
+      cam = best ? {x:best.x, y:best.y, w, h} : {x:clampX(T.x + T.w/2 - w/2), y:clampY(T.y + T.h/2 - h/2), w, h};
+    }
+  }
+  svg.setAttribute('viewBox', `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.w.toFixed(1)} ${cam.h.toFixed(1)}`);
+  /* a part, or what it holds, that the frame would cut is left out; so are wires to parts that are left out */
+  const inside = b=> b && b.x >= cam.x - 1 && b.y >= cam.y - 1 && b.x + b.w <= cam.x + cam.w + 1 && b.y + b.h <= cam.y + cam.h + 1;
+  const off = new Set();
+  svg.querySelectorAll('[data-node]').forEach(g=>{ const top = g.querySelector('.sd-top'), b = sdUnion([top && sdBB(top), sdBB(g.querySelector('.sd-lbl'))]); const out = !sd.full && !inside(b); g.classList.toggle('sd-off', out); if(out) off.add(g.dataset.node); });
+  svg.querySelectorAll('.sd-data').forEach(d=> d.classList.toggle('sd-off', !sd.full && (off.has(d.dataset.of) || !inside(sdBB(d)))));
+  svg.querySelectorAll('[data-a]').forEach(e=> e.classList.toggle('sd-off', off.has(e.dataset.a) || off.has(e.dataset.b)));
+  /* the map: every part as a dot, the parts in this step lit, the camera's frame drawn on it */
+  const row = c.querySelector('.sd-maprow'); if(!row) return;
+  const P = sdProb(), N = Object.fromEntries(P.node.map(n=>[n.id, n])), hot = new Set(st ? [st.from, st.to] : []);
+  const map = `<svg class="sd-map" viewBox="0 ${SD_Y0} ${SD_W} ${SD_VH}" aria-hidden="true">${P.edge.map(([a,b])=>`<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}"/>`).join('')}${P.node.map(n=>`<circle class="${hot.has(n.id)?'hot':off.has(n.id)?'off':''}" cx="${n.x}" cy="${n.y}" r="30"/>`).join('')}${sd.full ? '' : `<rect class="cam" x="${cam.x}" y="${cam.y}" width="${cam.w}" height="${cam.h}" rx="14"/>`}</svg>`;
+  row.insertAdjacentHTML('afterbegin', map);
+}
 /* Concepts carry their own live numbers (round trips, hit rate, load...): a step sets them with `stats`, and they stay until changed. */
-function sdStatsHtml(stats, st){
-  const keys = Object.keys(stats||{}); if(!keys.length) return '';
+function sdStatsHtml(stats, st, keep){
+  const keys = Object.keys(stats||{}); if(!keys.length) return keep ? '<dl class="sd-stats"></dl>' : '';
   const fresh = new Set(Object.keys((st && st.stats) || {}));
   return `<dl class="sd-stats">${keys.map(k=>`<div class="${fresh.has(k)?'fresh':''}"><dt>${esc(k)}</dt><dd>${esc(stats[k])}</dd></div>`).join('')}</dl>`;
 }
@@ -547,7 +693,8 @@ function sdWfKind(st){
 function sdWfMount(S){
   let el = $('#sd-wf'); const cap = $('#sd-cap');
   if(!sdIsC()){ if(el) el.remove(); return; }
-  if(!el && cap){ el = document.createElement('div'); el.id = 'sd-wf'; el.className = 'sd-wf-card'; cap.parentNode.insertBefore(el, cap); }
+  /* under the step's words, so the words sit right under Previous/Play/Next */
+  if(!el && cap){ el = document.createElement('div'); el.id = 'sd-wf'; el.className = 'sd-wf-card'; cap.after(el); }
   if(el) el.innerHTML = sdWaterfall(S);
 }
 function sdWaterfall(S){
@@ -559,17 +706,31 @@ function sdWaterfall(S){
   const legend = SD_WF.filter(([k])=>rows.some(r=>r.k===k)).map(([k,t,d])=>`<span class="wf-key"><i class="wf-${k}"></i>${esc(t)} <b>${sdMsFmt(sums[k]||0)}</b></span>`).join('');
   return `<div class="sd-wf" aria-label="Where the time goes"><div class="sd-wf-h"><span>Where the time goes</span><span class="sd-wf-t"><b>${sdMsFmt(done)}</b> of about ${sdMsFmt(total)} for this chapter</span></div><div class="sd-wf-bar">${bars}</div><div class="sd-wf-keys">${legend}</div></div>`;
 }
-/* A text label in a rounded box, sized by its length (mono font). */
+/* A message in a rounded box, sized by its length (mono font, 8.4 units a character). A message wider than the
+   board allows (380 units; 240 in the phone step view, 180 on the narrowest phones) wraps onto up to three lines at spaces and punctuation, so its
+   words never run out of the box. */
+let SD_TAGW = 380;
+function sdTagLines(t){
+  const max = Math.max(8, Math.floor((SD_TAGW - 20) / 8.4)); if(t.length <= max) return [t];
+  const out = []; let rest = t;
+  while(rest.length > max && out.length < 2){
+    let cut = -1; for(let i = max; i > max * .45; i--) if(/[\s,;{}()=&?\/]/.test(rest[i])){ cut = rest[i] === ' ' ? i : i + 1; break; }
+    if(cut < 0) cut = max;
+    out.push(rest.slice(0, cut).trimEnd()); rest = rest.slice(cut).trimStart();
+  }
+  if(rest.length > max) rest = rest.slice(0, max - 1) + '…';
+  return out.concat(rest ? [rest] : []);
+}
 function sdTag(msg, dir, side){
   const t = String(msg||'').replace(/[`*]/g,''); if(!t) return '';
-  const {x, y, w} = sdTagBox(t, dir, side);
-  return `<rect x="${x}" y="${y}" width="${w}" height="26" rx="6"/><text x="${x+w/2}" y="${y+18}">${esc(t)}</text>`;
+  const {x, y, w, h, lines} = sdTagBox(t, dir, side);
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>${lines.map((l,i)=>`<text x="${x+w/2}" y="${y+18+i*18}">${esc(l)}</text>`).join('')}<title>${esc(t)}</title>`;
 }
 /* where sdTag draws its box, relative to the point it hangs from: above (dir -1), below (1) or on it (0); beside it
-   on the right (side 1) or left (side -1) */
+   on the right (side 1) or left (side -1). A note on a part (dir 0, side 0) grows upwards from the same bottom edge. */
 function sdTagBox(t, dir, side){
-  const w = Math.min(380, String(t).replace(/[`*]/g,'').length*8.4+20);
-  return {w, h:26, y: dir>0 ? 14 : dir<0 ? -36 : -13, x: side>0 ? 12 : side<0 ? -w-12 : -w/2};
+  const lines = sdTagLines(String(t).replace(/[`*]/g,'')), w = Math.max(...lines.map(l=>l.length))*8.4+20, h = 8 + lines.length*18;
+  return {w, h, lines, y: dir>0 ? 14 : dir<0 ? -10 - h : side ? -h/2 : 13 - h, x: side>0 ? 12 : side<0 ? -w-12 : -w/2};
 }
 /* What a part takes up on the board: its picture and its name (the name can be wider than the picture). */
 function sdNodeBox(n){ const lw = Math.min(176, String(n.label||'').length*8.2); const hw = Math.max(34*SD_SCALE + 8, lw/2 + 4);
@@ -644,6 +805,10 @@ function sdBubble(st, N, animate){
   b.style.setProperty('--tail', Math.max(14, Math.min(bw-14, cx - left)) + 'px');
   b.style.setProperty('--tail-y', Math.max(14, Math.min(bh-14, cy - top)) + 'px');
   b.dataset.side = side;
+  /* no spot leaves a lit part's name, the moving message and fresh data clear: no bubble, the step's words carry what
+     the part says instead (sdGo shows the line in the caption when the bubble is hidden) */
+  const hit = others.some(o=> o.w >= 40 && Math.min(left + bw, o.r.right - sr.left) - Math.max(left, o.r.left - sr.left) >= 4 && Math.min(top + bh, o.r.bottom - sr.top) - Math.max(top, o.r.top - sr.top) >= 4);
+  if(hit){ b.hidden = true; return; }
   if(animate) b.classList.add('pop');
 }
 /* A dot travels the edge from sender to receiver, then fades out at the arrowhead. */
@@ -768,4 +933,4 @@ function sdKeys(e){
   else if(e.key==='r'||e.key==='R'){ sdRestart(); }
 }
 /* test hook: open a concept or a problem, jump to a step, switch the list */
-window.LR_SD = { open: sdOpen, go: k=>{ sdPause(); sdGo(k, false); }, list: cat=>{ sd.cat = cat; sd.view = 'list'; renderDesign(); }, state: ()=>({cat:sd.cat, id:sd.id, sim:sd.sim, k:sd.k, sec:sd.sec}), sec: k=>{ sd.sec = k; sdRenderWalk(); }, problems: ()=> Object.keys(SD_PROBLEMS), prob: ()=> sdProb() };
+window.LR_SD = { open: sdOpen, go: k=>{ sdPause(); sdGo(k, false); }, list: cat=>{ sd.cat = cat; sd.view = 'list'; renderDesign(); }, state: ()=>({cat:sd.cat, id:sd.id, sim:sd.sim, k:sd.k, sec:sd.sec, mode:sd.mode}), sec: k=>{ sd.sec = k; sdRenderWalk(); }, problems: ()=> Object.keys(SD_PROBLEMS), concepts: ()=> Object.keys(SD_CONCEPTS), prob: ()=> sdProb(), port: ()=>{ const p = sdPort(); return {top:p.top, h:p.h}; }, scen: j=> sdScenario(j, false), mode: m=>{ sd.mode = m; renderDesign(); } };

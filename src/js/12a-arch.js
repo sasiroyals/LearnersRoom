@@ -134,10 +134,8 @@ function arDraw(cur, animate){
   const dataBoxes = [];
   if(cur) P.node.forEach(n=>{
     if(!state.data[n.id]) return;
-    const lines = String(state.data[n.id]).split('\n').slice(0,3), w = Math.min(560, Math.max(...lines.map(l=>l.length))*7.6+16), hgt = lines.length*17+8, y = sdDataY(n, hgt);
-    const x = Math.max(4, Math.min(SD_W - w - 4, n.x - w/2)), cx = x + w/2;
-    dataBoxes.push({x, y, w, h:hgt});
-    h += `<g class="sd-data${st && st.data && n.id in st.data ? ' fresh' : ''}"><rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="6"/>${lines.map((l,i)=>`<text x="${cx}" y="${y+17+i*17}">${esc(l)}</text>`).join('')}</g>`;
+    const t = sdDataTag(n, state.data[n.id], !!(st && st.data && n.id in st.data));
+    dataBoxes.push(t.box); h += t.svg;
   });
   if(st){
     const A = N[st.from], B = st.to ? N[st.to] : null;
