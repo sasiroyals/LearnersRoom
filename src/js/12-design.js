@@ -56,11 +56,11 @@ const SD_W = 1000, SD_H = 536, NW = 160, NH = 70, SD_DEPTH = 9;
 let SD_SCALE = 1.25, SD_LBL = 52, SD_DATA = 64, SD_WORK = 60, SD_HALF = 53, SD_TOP = 48, SD_BOT = 62, SD_Y0 = 0, SD_VH = SD_H;
 function sdScaleOf(P){
   if(P._sdScale) return P._sdScale;
-  /* parts are drawn half as big again; a board with two parts stacked 110 units apart or closer gets a little less,
-     so a picture never runs into the name under the part above it */
-  const ns = P.node || []; let s = 1.5;
+  /* parts are drawn 1.62 times their glyph size; a board with two parts stacked 110 units apart or closer gets a little
+     less, so a picture never runs into the name under the part above it */
+  const ns = P.node || []; let s = 1.62;
   for(let i = 0; i < ns.length; i++) for(let j = i + 1; j < ns.length; j++)
-    if(Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.35;
+    if(Math.abs(ns[i].x - ns[j].x) < 120 && Math.abs(ns[i].y - ns[j].y) <= 110) s = 1.4;
   return (P._sdScale = s);
 }
 function sdUseScale(P, tagw){

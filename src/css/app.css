@@ -271,6 +271,27 @@ input[type="range"]{accent-color:var(--ink)}
 .rig-n .u{fill:var(--rig-screen);stroke:var(--rig-edge);stroke-width:.8}
 .rig-n .pin{fill:var(--sig);stroke:#fff;stroke-width:1.2}
 .rig-n .led{fill:var(--good)}
+/* Vivid parts (owner ask, Phase 2): every part wears its own colour. The body is tinted with the part's colour and
+   outlined in a deeper shade of it, inner lines take the colour too, and a soft glow of that colour lifts the part off
+   the board. A hovered part rises and glows brighter; a part with traffic through it breathes (see .rig-live below).
+   The same glyphs are used by the home page's live system, the System Design boards and the architecture playground. */
+.rig-n{--kb:color-mix(in srgb,var(--k) 24%,var(--rig-body));--ke:color-mix(in srgb,var(--k) 82%,#10131A);--kl:color-mix(in srgb,var(--k) 70%,#3D4350);--ks:color-mix(in srgb,var(--k) 14%,var(--rig-screen));--kg:color-mix(in srgb,var(--k) 45%,transparent)}
+:root[data-theme="dark"] .rig-n{--kb:color-mix(in srgb,var(--k) 30%,var(--rig-body));--ke:color-mix(in srgb,var(--k) 78%,#FFFFFF);--kl:color-mix(in srgb,var(--k) 62%,#D5D9E0);--ks:color-mix(in srgb,var(--k) 20%,var(--rig-screen));--kg:color-mix(in srgb,var(--k) 55%,transparent)}
+.rig-n .b{fill:var(--kb);stroke:var(--ke);stroke-width:1.7}
+.rig-n .sc{fill:var(--ks)}
+.rig-n .u{fill:var(--ks);stroke:color-mix(in srgb,var(--ke) 60%,transparent);stroke-width:1}
+.rig-n .l,.rig-n .d{stroke:var(--kl);stroke-width:1.8}
+.rig-n .l.w{stroke:#fff;stroke-opacity:.95}
+:root[data-theme="dark"] .rig-n .k{fill:color-mix(in srgb,var(--k) 88%,#fff)}
+.rig-n .rig-g,.sd-rg .rig-g,.bd-glyph{filter:drop-shadow(0 2px 3px var(--kg))}
+.rig-n:hover .rig-g,.rig-n:focus-visible .rig-g{filter:drop-shadow(0 3px 7px var(--kg)) brightness(1.06)}
+.rig-n .rig-halo{fill:color-mix(in srgb,var(--k) 7%,transparent)}
+.rig-n:hover .rig-halo,.rig-n:focus-visible .rig-halo{fill:color-mix(in srgb,var(--k) 16%,transparent);stroke:color-mix(in srgb,var(--k) 55%,transparent);stroke-width:1.5}
+.rig-back .b{fill:color-mix(in srgb,var(--k) 8%,var(--rig-body))}
+/* a part with traffic through it breathes in its own colour; an overloaded one keeps its red throb (rig-throb) */
+.rig-n[data-state="calm"]:not(.k-client) .rig-halo,.rig-n[data-state="busy"] .rig-halo{animation:rig-live 2.4s ease-in-out infinite}
+@keyframes rig-live{0%,100%{fill:color-mix(in srgb,var(--k) 7%,transparent);stroke:color-mix(in srgb,var(--k) 0%,transparent)}50%{fill:color-mix(in srgb,var(--k) 18%,transparent);stroke:color-mix(in srgb,var(--k) 45%,transparent);stroke-width:1.5}}
+@media (prefers-reduced-motion: reduce){.rig-n .rig-halo{animation:none!important}}
 .rig-back{opacity:.55}
 .rig-back .led{fill:var(--rig-line)}
 .rig-halo{fill:transparent;transition:fill .3s var(--ease)}
@@ -1272,6 +1293,11 @@ body.rig-locked{overflow:hidden}
 .sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{stroke:color-mix(in srgb,var(--k) 45%,transparent)}
 .sd-node.hot .sd-top{transform:translateY(-7px)}
 .sd-node.hot .sd-box{fill:color-mix(in srgb,var(--k) 22%,transparent);stroke:var(--k)}
+.sd-node.hot .sd-box{animation:sd-live 1.6s ease-in-out infinite}
+@keyframes sd-live{0%,100%{stroke-width:2;fill:color-mix(in srgb,var(--k) 18%,transparent)}50%{stroke-width:4;fill:color-mix(in srgb,var(--k) 30%,transparent)}}
+.sd-node.hot .sd-rg .rig-g{filter:drop-shadow(0 4px 10px var(--kg)) brightness(1.08)}
+.sd-node:hover .sd-box,.sd-node:focus-visible .sd-box{fill:color-mix(in srgb,var(--k) 12%,transparent)}
+@media (prefers-reduced-motion: reduce){.sd-node.hot .sd-box{animation:none}}
 .sd-node.hot .sd-shp{opacity:.32;fill:var(--k)}
 :root[data-theme="dark"] .sd-node.hot .sd-shp{opacity:.6}
 .sd-node.sel .sd-box{stroke:var(--k);stroke-width:2.5}
@@ -2067,7 +2093,7 @@ button.co-topic:hover{background:var(--ref-soft);border-color:var(--ref)}
 .sd-quiz-end{margin-top:12px}
 
 /* ---------- System Design concepts: labs, stats, waterfall ---------- */
-.sd-node.faint{opacity:.28}
+.sd-node.faint{opacity:.58;filter:saturate(.7)}
 .sd-node.faint .sd-shp{opacity:0}
 .sd-edge.faint{stroke:var(--depth);stroke-dasharray:3 6;opacity:.7}
 .sd-pipe.faint{stroke:transparent}
@@ -3027,7 +3053,7 @@ button.dr-line:hover:not([disabled]){background:var(--ref-soft)}
 .bd-pal-in{display:flex;flex-direction:column;gap:2px}
 .bd-part{display:flex;align-items:center;gap:8px;border:0;background:transparent;border-radius:8px;padding:4px 6px;font-size:13px;color:var(--ink);text-align:left;cursor:grab}
 .bd-part:hover{background:var(--raised)}
-.bd-glyph{width:34px;height:28px;flex:none;overflow:visible}
+.bd-glyph{width:42px;height:35px;flex:none;overflow:visible}
 .bd-stage{overflow:hidden;position:relative}
 .bd-tool{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .bd-tool .btn.on{border-color:var(--ref);background:var(--ref-soft);color:var(--ref)}

@@ -13,23 +13,23 @@
 /* cap: requests a second one instance can serve. ms: time one request spends inside it when idle.
    cost: assumed monthly price of one instance in US dollars, rounded from typical cloud list prices (2 vCPU class). */
 const RIG_KINDS = {
-  client:  {name:'Clients',        short:'Users',       cap:Infinity, ms:0,   cost:0,   tint:'#5B6B82', help:'Browsers and phones sending requests.'},
+  client:  {name:'Clients',        short:'Users',       cap:Infinity, ms:0,   cost:0,   tint:'#3D6BE0', help:'Browsers and phones sending requests.'},
   dns:     {name:'DNS',            short:'DNS',         cap:500000,   ms:1,   cost:20,  tint:'#4F5BD5', help:'Turns a name into an address. Answers are cached, so it is cheap per request.'},
   cdn:     {name:'CDN edge',       short:'CDN',         cap:400000,   ms:6,   cost:120, tint:'#0E8FB0', help:'Serves files and cacheable pages from a city near the user. Misses go to the origin.'},
   firewall:{name:'Firewall',       short:'Firewall',    cap:150000,   ms:0.3, cost:60,  tint:'#A4441C', help:'Drops traffic that breaks the rules before it reaches anything else.'},
   lb:      {name:'Load balancer',  short:'LB',          cap:60000,    ms:0.5, cost:25,  tint:'#2F6FEB', help:'One address in front of many servers. Picks a healthy server for every request.'},
   gateway: {name:'API gateway',    short:'Gateway',     cap:25000,    ms:2,   cost:90,  tint:'#1F8A9E', help:'Checks the key, applies rate limits, then routes each call to the right service.'},
-  web:     {name:'Web server',     short:'Web',         cap:4000,     ms:3,   cost:60,  tint:'#55606E', help:'Serves pages and passes API calls to the application servers.'},
-  app:     {name:'App server',     short:'App',         cap:1200,     ms:12,  cost:70,  tint:'#55606E', help:'Runs your code. Stateless, so you can add copies when traffic grows.'},
-  worker:  {name:'Worker',         short:'Worker',      cap:300,      ms:40,  cost:70,  tint:'#8A6A1F', help:'Takes jobs from a queue and does the slow work in the background.'},
+  web:     {name:'Web server',     short:'Web',         cap:4000,     ms:3,   cost:60,  tint:'#0B87C9', help:'Serves pages and passes API calls to the application servers.'},
+  app:     {name:'App server',     short:'App',         cap:1200,     ms:12,  cost:70,  tint:'#5B54E8', help:'Runs your code. Stateless, so you can add copies when traffic grows.'},
+  worker:  {name:'Worker',         short:'Worker',      cap:300,      ms:40,  cost:70,  tint:'#C98A0B', help:'Takes jobs from a queue and does the slow work in the background.'},
   cache:   {name:'Redis cache',    short:'Redis',       cap:100000,   ms:0.8, cost:110, tint:'#0F9488', help:'Keeps hot data in memory. A hit costs under a millisecond; a miss falls through to the database.'},
   sql:     {name:'SQL database',   short:'Postgres',    cap:4000,     ms:6,   cost:380, tint:'#2E5BD8', help:'The source of truth. Strong consistency and joins, but one primary takes every write.'},
   nosql:   {name:'NoSQL store',    short:'NoSQL',       cap:15000,    ms:4,   cost:420, tint:'#178A55', help:'Spreads keys across many nodes. Scales writes, gives up joins.'},
   queue:   {name:'Message queue',  short:'Queue',       cap:50000,    ms:1,   cost:40,  tint:'#C97B12', help:'Holds jobs until a worker is free, so a burst waits instead of failing.'},
-  kafka:   {name:'Kafka log',      short:'Kafka',       cap:200000,   ms:2,   cost:300, tint:'#3A4250', help:'An ordered log many consumers can read at their own pace, and replay.'},
+  kafka:   {name:'Kafka log',      short:'Kafka',       cap:200000,   ms:2,   cost:300, tint:'#4B5C9E', help:'An ordered log many consumers can read at their own pace, and replay.'},
   blob:    {name:'Object storage', short:'S3',          cap:80000,    ms:25,  cost:30,  tint:'#A65A1C', help:'Cheap, durable storage for files and images, read by URL.'},
-  ratelimit:{name:'Rate limiter',  short:'Limiter',     cap:10000,    ms:0.3, cost:40,  tint:'#6B7A1F', help:'Lets through up to a set number of requests a second per instance and rejects the rest at once (HTTP 429), so a surge cannot reach what is behind it.'},
-  monitor: {name:'Metrics and logs', short:'Telemetry', cap:50000,    ms:1,   cost:150, tint:'#556B8D', help:'Collects a log line and metrics for every request a part serves. It sits beside the request path: if it falls behind, telemetry is lost but users are not affected.'},
+  ratelimit:{name:'Rate limiter',  short:'Limiter',     cap:10000,    ms:0.3, cost:40,  tint:'#7F9A12', help:'Lets through up to a set number of requests a second per instance and rejects the rest at once (HTTP 429), so a surge cannot reach what is behind it.'},
+  monitor: {name:'Metrics and logs', short:'Telemetry', cap:50000,    ms:1,   cost:150, tint:'#4E78C4', help:'Collects a log line and metrics for every request a part serves. It sits beside the request path: if it falls behind, telemetry is lost but users are not affected.'},
   /* search: cap is queries a second one machine (one copy of one shard) can answer; wcap is documents a second it can
      index (adding a short document to an inverted index is cheaper than answering a query). Instances are copies of every shard. */
   search:  {name:'Search index',   short:'Search',      cap:2000,     ms:10,  cost:250, tint:'#6D4FC2', wcap:10000, help:'An inverted index split into shards. Every query asks one copy of every shard and waits for the slowest, so copies add query capacity and more shards make the slow end slower. Every new document is indexed on each copy of its shard, so copies do not add indexing capacity. One machine answers about 2,000 queries or indexes about 10,000 short documents a second (assumed). New documents become searchable at the next refresh, every 1 s by default.'},
@@ -38,7 +38,7 @@ const RIG_KINDS = {
   /* stream: cap is events a second one instance processes. */
   stream:  {name:'Stream processor', short:'Flink',     cap:20000,    ms:2,   cost:150, tint:'#2C7A7B', help:'Reads events from a log or queue and keeps running totals per key in memory. At the end of each time window it writes one result per key that changed, instead of one write per event, so the store behind it sees far fewer writes. Results are up to one window behind.'},
   /* ext: cap is the whole quota the provider gives you, not per instance; you cannot add servers to it. */
-  ext:     {name:'External API',   short:'Provider',    cap:1000,     ms:120, cost:0,   tint:'#5B6B82', help:'A service someone else runs: a card network, an email, SMS or push provider. It is called once for every write the part sends (a payment, an email, a push); reads do not call it. You cannot add servers to it: calls above your quota are refused, and every call crosses the internet, so a user waiting on it waits about 120 ms more. Its fees are per call and not in the cost here.'},
+  ext:     {name:'External API',   short:'Provider',    cap:1000,     ms:120, cost:0,   tint:'#5D7FAE', help:'A service someone else runs: a card network, an email, SMS or push provider. It is called once for every write the part sends (a payment, an email, a push); reads do not call it. You cannot add servers to it: calls above your quota are refused, and every call crosses the internet, so a user waiting on it waits about 120 ms more. Its fees are per call and not in the cost here.'},
   /* auth: cap is session checks a second per instance. */
   auth:    {name:'Auth service',   short:'Auth',        cap:5000,     ms:3,   cost:70,  tint:'#B5476B', help:'Checks who is calling before a request reaches the services. With session lookups every request is checked here, so it carries all traffic and if it fails everything fails. With signed tokens the caller checks the signature itself, and only sign-ins and token refreshes (assumed 1 request in 100) reach it.'},
   /* --- the second batch: time, failure isolation, discovery, change capture, location and analytics --- */
@@ -468,6 +468,8 @@ const RIG_STATE_WORD = {calm:'Calm', busy:'Busy', hot:'Near its limit', over:'Ov
 
 /* ---------- the pictures ---------- */
 /* Each part is a flat vector object on a 64 x 56 frame, centred on (0,0). Classes: .b body, .k kind colour, .l light line, .d dark detail. */
+/* glyphs are drawn in a 60-unit box; parts on a rig are shown 1.15 times that (owner ask: bigger parts) */
+const RIG_GS = 1.15;
 const RIG_GLYPH = {
   client:`<rect class="b" x="-30" y="-22" width="42" height="28" rx="3"/><rect class="sc" x="-27" y="-19" width="36" height="22" rx="1.5"/><path class="l" d="M-23 -13h14M-23 -8h22M-23 -3h10"/><path class="b" d="M-36 8h54l-4 6h-46z"/><rect class="b" x="16" y="-14" width="16" height="28" rx="3.5"/><rect class="sc" x="18.5" y="-10" width="11" height="19" rx="1"/><circle class="d" cx="24" cy="11.5" r="1"/>`,
   dns:`<rect class="b" x="-24" y="-24" width="48" height="48" rx="8"/><circle class="k" cx="0" cy="-4" r="13"/><path class="l w" d="M-13 -4h26M0 -17c-6 6-6 20 0 26M0 -17c6 6 6 20 0 26"/><path class="d" d="M-14 16h28"/>`,
@@ -495,6 +497,12 @@ const RIG_GLYPH = {
   semcache:`<path class="b" d="M-26 6l26 13 26-13v8L0 27l-26-13z"/><path class="k" d="M-26 6L0 -7l26 13L0 19z"/><path class="b" d="M-26 -6l26 13 26-13v6L0 13l-26-13z" opacity=".9"/><circle class="sc" cx="-6" cy="-14" r="3"/><circle class="sc" cx="6" cy="-18" r="3"/><circle class="k" cx="0" cy="-22" r="2.6"/><path class="l" style="stroke:var(--k);stroke-width:1.6" d="M-6 -14L6 -18L0 -22"/>`,
   guard:`<path class="b" d="M0 -25l22 8v12c0 15-10 24-22 30C-12 19-22 10-22 -5v-12z"/><path class="k" d="M0 -18l15 5.5v8.5c0 10-7 16.5-15 21C-8 12.5-15 6-15 -4v-8.5z"/><path class="l" style="stroke:#fff;stroke-width:2.6;fill:none" d="M-7 0l5 5 9-10"/>`,
   embed:`<rect class="b" x="-27" y="-22" width="54" height="44" rx="6"/><path class="l" d="M-18 -10h14M-18 -3h10M-18 4h14M-18 11h8"/><path class="d" d="M0 0h6"/><path class="d" d="M3 -4l4 4-4 4"/><rect class="k" x="10" y="-15" width="9" height="30" rx="2"/><path class="sc" d="M12 -10h5M12 -4h5M12 2h5M12 8h5"/>`,
+  cron:`<circle class="b" cx="0" cy="0" r="25"/><circle class="sc" cx="0" cy="0" r="19"/><path class="d" d="M0 -16v3M0 13v3M-16 0h3M13 0h3"/><path class="l" style="stroke:var(--k);stroke-width:2.8" d="M0 0v-11M0 0l8 5"/><circle class="k" cx="0" cy="0" r="3"/><path class="k" d="M-21 -21l7 -4 3 5zM21 -21l-7 -4-3 5z"/>`,
+  breaker:`<rect class="b" x="-24" y="-25" width="48" height="50" rx="6"/><rect class="sc" x="-17" y="-18" width="34" height="36" rx="3"/><path class="d" d="M-11 -12h6M-11 12h6"/><circle class="k" cx="-8" cy="-12" r="3"/><circle class="k" cx="-8" cy="12" r="3"/><path class="l" style="stroke:var(--k);stroke-width:3" d="M-8 12L8 -6"/><circle class="led" cx="11" cy="12" r="2.6"/>`,
+  registry:`<rect class="b" x="-24" y="-25" width="48" height="50" rx="6"/><path class="k" d="M-24 -19a6 6 0 0 1 6 -6h36a6 6 0 0 1 6 6v5h-48z"/><circle class="led" cx="-14" cy="-4" r="2.6"/><circle class="led l2" cx="-14" cy="6" r="2.6"/><circle class="led l3" cx="-14" cy="16" r="2.6"/><path class="l" d="M-7 -4h20M-7 6h16M-7 16h18"/>`,
+  cdc:`<path class="b" d="M-24 -14v28c0 5 8 8 18 8s18-3 18-8v-28"/><ellipse class="k" cx="-6" cy="-14" rx="18" ry="7"/><path class="l" d="M-24 -2c0 5 8 8 18 8s18-3 18-8"/><path class="l" style="stroke:var(--k);stroke-width:2.6" d="M14 4h14M23 -2l6 6-6 6"/><path class="k2" d="M8 18h20v6H8z"/>`,
+  geo:`<rect class="b" x="-26" y="-24" width="52" height="48" rx="6"/><path class="d" d="M-26 -8h52M-26 8h52M-9 -24v48M9 -24v48"/><path class="k" d="M0 -18c-8 0-13 6-13 12 0 9 13 21 13 21s13-12 13-21c0-6-5-12-13-12z"/><circle class="w" cx="0" cy="-6" r="4.5"/>`,
+  dwh:`<path class="b" d="M-28 -6L0 -24l28 18v30h-56z"/><path class="k2" d="M-28 -6L0 -24l28 18z"/><rect class="k" x="-19" y="0" width="8" height="18" rx="1.5"/><rect class="k" x="-6" y="-6" width="8" height="24" rx="1.5"/><rect class="k" x="7" y="4" width="8" height="14" rx="1.5"/><path class="d" d="M-24 22h48"/>`,
   blob:`<path class="b" d="M-24 -14h48l-5 38h-38z"/><ellipse class="k" cx="0" cy="-14" rx="24" ry="7"/><path class="l" d="M-20 2h40M-18 12h36"/>`,
 };
 function rigGear(cx, cy, r1, r2, n){ let d = ''; for(let i=0;i<n*4;i++){ const a = (i/(n*4))*Math.PI*2 - Math.PI/2, r = (i%4<2) ? r2 : r1; d += (i?'L':'M') + (cx+r*Math.cos(a)).toFixed(1) + ' ' + (cy+r*Math.sin(a)).toFixed(1); } return d+'Z'; }
@@ -572,10 +580,10 @@ const Rig = {
   nodeSvg(n, o){
     const K = RIG_KINDS[n.kind], label = n.label || K.name;
     const stack = Math.min(3, (n.n||1)) - 1;
-    const backs = Array.from({length:stack}, (_, i)=>`<g class="rig-back" transform="translate(${(stack-i)*6},${-(stack-i)*6})">${RIG_GLYPH[n.kind]}</g>`).join('');
+    const backs = Array.from({length:stack}, (_, i)=>`<g class="rig-back" transform="translate(${(stack-i)*6},${-(stack-i)*6}) scale(${RIG_GS})">${RIG_GLYPH[n.kind]}</g>`).join('');
     return `<g class="rig-n k-${n.kind}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})" tabindex="0" role="button" aria-label="${esc(label)}" style="--k:${K.tint}">
       <ellipse class="rig-halo" cx="0" cy="4" rx="44" ry="36"/>
-      ${o.fx ? `<ellipse class="rig-ground" cx="${stack*3}" cy="${n.kind==='client' ? 18 : 28}" rx="${30+stack*3}" ry="4"/>` : ''}${backs}<g class="rig-g">${RIG_GLYPH[n.kind]}</g>
+      ${o.fx ? `<ellipse class="rig-ground" cx="${stack*3}" cy="${n.kind==='client' ? 18 : 28}" rx="${30+stack*3}" ry="4"/>` : ''}${backs}<g class="rig-g"><g transform="scale(${RIG_GS})">${RIG_GLYPH[n.kind]}</g></g>
       <g class="rig-x" aria-hidden="true"><path d="M-10 -10l20 20M10 -10l-20 20"/></g>
       ${o.fx && n.kind!=='client' ? `<g class="rig-drop" aria-hidden="true" transform="translate(0,${-40-stack*8})"><rect class="rig-drop-b" x="-38" y="-10" width="76" height="18" rx="9"/><text class="rig-drop-t" y="3" text-anchor="middle"></text></g>` : ''}
       <text class="rig-lbl" y="${o.compact ? 44 : 48}" text-anchor="middle">${esc(label)}${(n.n||1)>1 ? ` <tspan class="rig-cnt">×${n.n}</tspan>` : ''}</text>
