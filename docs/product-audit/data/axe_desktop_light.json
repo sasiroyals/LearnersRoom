@@ -1,0 +1,1538 @@
+{
+ "home": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 17,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     },
+     {
+      "t": ".k-app",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".rig-svg",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 34,
+  "incomplete": [
+   [
+    "color-contrast",
+    160
+   ]
+  ]
+ },
+ "course-map": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 26,
+  "incomplete": []
+ },
+ "lesson-py": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 25,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ],
+   [
+    "color-contrast",
+    8
+   ]
+  ]
+ },
+ "lesson-java": {
+  "v": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 11,
+    "ex": [
+     {
+      "t": ".co-ln:nth-child(10) > .n",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 2.91 (foreground color: #95979e, background color: #ffffff, font size: 9.4pt (12.5px), fo"
+     },
+     {
+      "t": ".co-ln:nth-child(11) > .n",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 2.91 (foreground color: #95979e, background color: #ffffff, font size: 9.4pt (12.5px), fo"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "help": "Scrollable region must have keyboard access",
+    "n": 1,
+    "ex": [
+     {
+      "t": "#co-code",
+      "s": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+     }
+    ]
+   }
+  ],
+  "passes": 26,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ],
+   [
+    "color-contrast",
+    12
+   ]
+  ]
+ },
+ "practice-list": {
+  "v": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 119,
+    "ex": [
+     {
+      "t": "button[data-prob=\"banner\"] > .lvl-easy.lvl",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 7.5pt (10px), font"
+     },
+     {
+      "t": "button[data-prob=\"greet_name\"] > .lvl-easy.lvl",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 7.5pt (10px), font"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 25,
+  "incomplete": [
+   [
+    "color-contrast",
+    3
+   ]
+  ]
+ },
+ "practice-problem": {
+  "v": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 2,
+    "ex": [
+     {
+      "t": ".prob-meta > .lvl-easy.lvl",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 7.5pt (10px), font"
+     },
+     {
+      "t": "#pr-gutter",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 2.91 (foreground color: #95979e, background color: #ffffff, font size: 9.8pt (13px), font"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 25,
+  "incomplete": [
+   [
+    "label-content-name-mismatch",
+    3
+   ]
+  ]
+ },
+ "dsa-home": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 27,
+  "incomplete": [
+   [
+    "color-contrast",
+    1
+   ]
+  ]
+ },
+ "dsa-lesson": {
+  "v": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "help": "Elements must only use permitted ARIA attributes",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".ds-ev",
+      "s": "Fix all of the following:\n  aria-label attribute cannot be used on \"p\" elements with no valid role attribute."
+     }
+    ]
+   },
+   {
+    "id": "aria-required-children",
+    "impact": "critical",
+    "help": "Certain ARIA roles must contain particular children",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".ds-ltabs",
+      "s": "Fix any of the following:\n  Element has children which are not allowed: button, button[aria-label]"
+     }
+    ]
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 4,
+    "ex": [
+     {
+      "t": "div[data-ln=\"10\"] > .n",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 2.79 (foreground color: #92959b, background color: #f7f7f5, font size: 9.4pt (12.5px), fo"
+     },
+     {
+      "t": "div[data-ln=\"11\"] > .n",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 2.79 (foreground color: #92959b, background color: #f7f7f5, font size: 9.4pt (12.5px), fo"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "help": "Scrollable region must have keyboard access",
+    "n": 2,
+    "ex": [
+     {
+      "t": ".ds-grow",
+      "s": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+     },
+     {
+      "t": ".al-code",
+      "s": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+     }
+    ]
+   }
+  ],
+  "passes": 32,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ],
+   [
+    "color-contrast",
+    9
+   ]
+  ]
+ },
+ "dsa-bigo": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 8,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     },
+     {
+      "t": "g[aria-label=\"O(1): 1 units\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".bo-svg",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 31,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ],
+   [
+    "color-contrast",
+    25
+   ]
+  ]
+ },
+ "i150-list": {
+  "v": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 150,
+    "ex": [
+     {
+      "t": "button[data-iv=\"best-trade\"][type=\"button\"] > .easy.ix-lv",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 9.0pt (12px), font"
+     },
+     {
+      "t": "button[data-iv=\"majority-vote\"] > .easy.ix-lv",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 9.0pt (12px), font"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 27,
+  "incomplete": []
+ },
+ "i150-problem": {
+  "v": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".ix-lv",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 9.0pt (12px), font"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 27,
+  "incomplete": []
+ },
+ "i150-solve": {
+  "v": [
+   {
+    "id": "aria-required-children",
+    "impact": "critical",
+    "help": "Certain ARIA roles must contain particular children",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".ds-ltabs",
+      "s": "Fix any of the following:\n  Element has children which are not allowed: span[aria-live], button"
+     }
+    ]
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 2,
+    "ex": [
+     {
+      "t": ".ix-lv",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 9.0pt (12px), font"
+     },
+     {
+      "t": "#ix-gutter",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 2.79 (foreground color: #92959b, background color: #f7f7f5, font size: 9.8pt (13px), font"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 26,
+  "incomplete": []
+ },
+ "dsa-play": {
+  "v": [
+   {
+    "id": "aria-prohibited-attr",
+    "impact": "serious",
+    "help": "Elements must only use permitted ARIA attributes",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".ds-ev",
+      "s": "Fix all of the following:\n  aria-label attribute cannot be used on \"p\" elements with no valid role attribute."
+     }
+    ]
+   },
+   {
+    "id": "aria-required-children",
+    "impact": "critical",
+    "help": "Certain ARIA roles must contain particular children",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".ds-ltabs",
+      "s": "Fix any of the following:\n  Element has children which are not allowed: button, button[aria-label]"
+     }
+    ]
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 4,
+    "ex": [
+     {
+      "t": "div[data-ln=\"10\"] > .n",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 2.79 (foreground color: #92959b, background color: #f7f7f5, font size: 9.4pt (12.5px), fo"
+     },
+     {
+      "t": "div[data-ln=\"11\"] > .n",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 2.79 (foreground color: #92959b, background color: #f7f7f5, font size: 9.4pt (12.5px), fo"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "scrollable-region-focusable",
+    "impact": "serious",
+    "help": "Scrollable region must have keyboard access",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".al-code",
+      "s": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+     }
+    ]
+   }
+  ],
+  "passes": 28,
+  "incomplete": [
+   [
+    "color-contrast",
+    277
+   ]
+  ]
+ },
+ "databases-hub": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 2,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     },
+     {
+      "t": "g[data-id=\"a\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 2,
+    "ex": [
+     {
+      "t": "#db-sql-card-rig > .rig-stage > .rig-svg[viewBox=\"0 0 540 260\"][role=\"img\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     },
+     {
+      "t": "#db-nosql-card-rig > .rig-stage > .rig-svg[viewBox=\"0 0 540 260\"][role=\"img\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 25,
+  "incomplete": [
+   [
+    "color-contrast",
+    22
+   ]
+  ]
+ },
+ "sql-home": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 2,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     },
+     {
+      "t": "#db-sql-live-rig > .rig-stage > .rig-svg[viewBox=\"0 0 540 260\"][role=\"img\"] > .rig-nodes >",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": "#db-sql-live-rig > .rig-stage > .rig-svg[viewBox=\"0 0 540 260\"][role=\"img\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 32,
+  "incomplete": [
+   [
+    "color-contrast",
+    20
+   ]
+  ]
+ },
+ "sql-lesson": {
+  "v": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".sq-mis > b",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.46 (foreground color: #b45309, background color: #fdf0dc, font size: 9.8pt (13px), font"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 29,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ],
+   [
+    "color-contrast",
+    4
+   ]
+  ]
+ },
+ "sql-play": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 6,
+    "ex": [
+     {
+      "t": ".sq-tbl:nth-child(1) > summary",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     },
+     {
+      "t": ".sq-tbl:nth-child(2) > summary",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   },
+   {
+    "id": "target-size",
+    "impact": "serious",
+    "help": "All touch targets must be 24px large, or leave sufficient space",
+    "n": 6,
+    "ex": [
+     {
+      "t": "button[data-sptbl=\"categories\"]",
+      "s": "Fix any of the following:\n  Target has insufficient size (78px by 17px, should be at least 24px by 24px)\n  Target has insufficient space to its closest neighbor"
+     },
+     {
+      "t": "button[data-sptbl=\"customers\"]",
+      "s": "Fix any of the following:\n  Target has insufficient size (70.2px by 17px, should be at least 24px by 24px)\n  Target has insufficient space to its closest neighb"
+     }
+    ]
+   }
+  ],
+  "passes": 26,
+  "incomplete": []
+ },
+ "sql-problem": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 25,
+  "incomplete": []
+ },
+ "nosql-home": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": "#db-nosql-live-rig > .rig-stage > .rig-svg[viewBox=\"0 0 540 260\"][role=\"img\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 32,
+  "incomplete": [
+   [
+    "color-contrast",
+    23
+   ]
+  ]
+ },
+ "nosql-lesson": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 31,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ]
+  ]
+ },
+ "nosql-play": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 25,
+  "incomplete": []
+ },
+ "ai-hub": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-short=\"AI\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 24,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ],
+   [
+    "color-contrast",
+    11
+   ]
+  ]
+ },
+ "ml-home": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 29,
+  "incomplete": [
+   [
+    "color-contrast",
+    28
+   ]
+  ]
+ },
+ "ml-lesson": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 32,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    2
+   ],
+   [
+    "color-contrast",
+    30
+   ]
+  ]
+ },
+ "ml-play": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 29,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ],
+   [
+    "color-contrast",
+    32
+   ]
+  ]
+ },
+ "llm-home": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 27,
+  "incomplete": []
+ },
+ "llm-lesson": {
+  "v": [
+   {
+    "id": "definition-list",
+    "impact": "serious",
+    "help": "<dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".nq-side > .al-panel:nth-child(2) > .nq-met.ds-ctr",
+      "s": "Fix all of the following:\n  dl element has direct children that are not allowed: p"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 30,
+  "incomplete": [
+   [
+    "aria-prohibited-attr",
+    1
+   ]
+  ]
+ },
+ "llm-play": {
+  "v": [
+   {
+    "id": "aria-required-children",
+    "impact": "critical",
+    "help": "Certain ARIA roles must contain particular children",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".lm-heat",
+      "s": "Fix any of the following:\n  Element has children which are not allowed: [role=columnheader], [role=rowheader], [role=cell]"
+     }
+    ]
+   },
+   {
+    "id": "aria-required-parent",
+    "impact": "critical",
+    "help": "Certain ARIA roles must be contained by particular parents",
+    "n": 36,
+    "ex": [
+     {
+      "t": ".lm-hc0",
+      "s": "Fix any of the following:\n  Required ARIA parent role not present: row"
+     },
+     {
+      "t": ".lm-hch[role=\"columnheader\"]:nth-child(2)",
+      "s": "Fix any of the following:\n  Required ARIA parent role not present: row"
+     }
+    ]
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 2,
+    "ex": [
+     {
+      "t": ".lm-hx[role=\"cell\"]:nth-child(8)",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 3.64 (foreground color: #0f1115, background color: #c2410c, font size: 8.3pt (11px), font"
+     },
+     {
+      "t": ".lm-hx[role=\"cell\"]:nth-child(22)",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 3.95 (foreground color: #0f1115, background color: #c54b18, font size: 8.3pt (11px), font"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 26,
+  "incomplete": []
+ },
+ "sd-concepts": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 25,
+  "incomplete": [
+   [
+    "color-contrast",
+    18
+   ]
+  ]
+ },
+ "sd-concept": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 2,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     },
+     {
+      "t": "g[transform=\"translate(210,150)\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": "svg[viewBox=\"0 0 600 300\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 33,
+  "incomplete": [
+   [
+    "color-contrast",
+    27
+   ]
+  ]
+ },
+ "sd-problem": {
+  "v": [
+   {
+    "id": "aria-allowed-attr",
+    "impact": "critical",
+    "help": "Elements must only use supported ARIA attributes",
+    "n": 6,
+    "ex": [
+     {
+      "t": "button[data-scen=\"0\"]",
+      "s": "Fix all of the following:\n  ARIA attribute is not allowed: aria-pressed=\"true\""
+     },
+     {
+      "t": "button[data-scen=\"1\"]",
+      "s": "Fix all of the following:\n  ARIA attribute is not allowed: aria-pressed=\"false\""
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": ".sd-svg",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 29,
+  "incomplete": [
+   [
+    "color-contrast",
+    19
+   ]
+  ]
+ },
+ "sd-evolution": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": "svg[viewBox=\"0 0 960 480\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 34,
+  "incomplete": [
+   [
+    "color-contrast",
+    17
+   ]
+  ]
+ },
+ "aisd-home": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 25,
+  "incomplete": [
+   [
+    "color-contrast",
+    9
+   ]
+  ]
+ },
+ "build": {
+  "v": [
+   {
+    "id": "aria-allowed-attr",
+    "impact": "critical",
+    "help": "Elements must only use supported ARIA attributes",
+    "n": 3,
+    "ex": [
+     {
+      "t": "button[data-reads=\"0.5\"]",
+      "s": "Fix all of the following:\n  ARIA attribute is not allowed: aria-selected=\"false\""
+     },
+     {
+      "t": "button[data-reads=\"0.9\"]",
+      "s": "Fix all of the following:\n  ARIA attribute is not allowed: aria-selected=\"true\""
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 5,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     },
+     {
+      "t": ".rig-w[data-e=\"users>lb\"][role=\"button\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": "svg[viewBox=\"0 0 1000 560\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 31,
+  "incomplete": [
+   [
+    "color-contrast",
+    55
+   ]
+  ]
+ },
+ "challenges": {
+  "v": [
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "n": 66,
+    "ex": [
+     {
+      "t": "button[data-ch=\"url-shortener\"] > .easy.ix-lv",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 9.0pt (12px), font"
+     },
+     {
+      "t": "button[data-ch=\"text-sharing\"] > .easy.ix-lv",
+      "s": "Fix any of the following:\n  Element has insufficient color contrast of 4.38 (foreground color: #15803d, background color: #e3f4e8, font size: 9.0pt (12px), font"
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 28,
+  "incomplete": []
+ },
+ "challenge": {
+  "v": [
+   {
+    "id": "aria-allowed-attr",
+    "impact": "critical",
+    "help": "Elements must only use supported ARIA attributes",
+    "n": 3,
+    "ex": [
+     {
+      "t": "button[data-chrps=\"4000\"]",
+      "s": "Fix all of the following:\n  ARIA attribute is not allowed: aria-selected=\"true\""
+     },
+     {
+      "t": "button[data-chrps=\"12000\"]",
+      "s": "Fix all of the following:\n  ARIA attribute is not allowed: aria-selected=\"false\""
+     }
+    ]
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": "svg[viewBox=\"0 0 1000 560\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 32,
+  "incomplete": [
+   [
+    "color-contrast",
+    53
+   ]
+  ]
+ },
+ "interview": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 24,
+  "incomplete": []
+ },
+ "interview-mock": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 22,
+  "incomplete": []
+ },
+ "drills": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 24,
+  "incomplete": [
+   [
+    "color-contrast",
+    1
+   ]
+  ]
+ },
+ "plan": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 24,
+  "incomplete": []
+ },
+ "tony": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 24,
+  "incomplete": []
+ },
+ "tony-settings": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 24,
+  "incomplete": []
+ },
+ "login": {
+  "v": [],
+  "passes": 25,
+  "incomplete": [
+   [
+    "color-contrast",
+    7
+   ]
+  ]
+ },
+ "signup": {
+  "v": [],
+  "passes": 25,
+  "incomplete": [
+   [
+    "color-contrast",
+    7
+   ]
+  ]
+ },
+ "credits": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 1,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   }
+  ],
+  "passes": 28,
+  "incomplete": []
+ },
+ "not-found": {
+  "v": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "help": "Elements must have their visible text as part of their accessible name",
+    "n": 17,
+    "ex": [
+     {
+      "t": "button[data-mode=\"ai\"]",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     },
+     {
+      "t": ".k-app",
+      "s": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+     }
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "help": "Interactive controls must not be nested",
+    "n": 1,
+    "ex": [
+     {
+      "t": "svg[viewBox=\"0 0 560 236\"]",
+      "s": "Fix any of the following:\n  Element has focusable descendants. Move them outside of the element, or remove them."
+     }
+    ]
+   }
+  ],
+  "passes": 35,
+  "incomplete": [
+   [
+    "color-contrast",
+    159
+   ]
+  ]
+ }
+}

@@ -1,0 +1,55 @@
+Suite,Exit code,Seconds,Last line of output
+build_check,0,3,index.html is up to date
+licenses,0,0,"licence check passed: 21 third-party entries, all on the allowed list, notices and SBOM up to date"
+pytest_root,0,60,3890 passed in 58.04s
+cdk_pytest,0,14,15 passed in 12.82s
+e2e_check_accounts,0,33,"ok check_accounts: Google sign-in, progress sync across devices, merge, logout, failures, old accounts, access level"
+e2e_check_algos,0,61,"Algorithms: 137 visualizers, 959 Python runs matched, 33073 steps drawn"
+e2e_check_answers,0,5,"118 lessons stepped to the end, 118 trophies awarded"
+e2e_check_audit,0,119,"Audit regressions: shared-browser accounts (3 learners), log in page addresses, dead parts, 2 complexity labels, Random inputs of every simulation (200 draws each), playground bars, no uppercase labels, 204 laptop, tablet and phone pages without sideways scrolling"
+e2e_check_build,0,7,"Playground: 4 presets solved and reviewed, cache routing, loop guard and the flash sale checked"
+e2e_check_build_edit,0,8,"Playground editing: drag-to-connect, refusals, picker, click-to-connect, wire editing, undo/redo, keyboard and menus checked"
+e2e_check_build_parts,0,5,"Playground parts: search index, WebSocket gateway, stream processor, external API and auth service modelled, wired, configured, saved and scenario-tested"
+e2e_check_build_parts2,0,4,"Playground parts, second batch: scheduler, circuit breaker, service registry, change data capture, geo index and data warehouse modelled, wired, configured, saved and scenario-tested"
+e2e_check_build_tools,1,6,"library groups: Networking,Compute,Caching,Storage,Messaging,Security,Reliability,Observability,Outside services,AI"
+e2e_check_catalog,0,4,all catalog checks passed
+e2e_check_challenges,0,291,"Interview challenges: 66 challenges evaluated (30 hard interview challenges; traffic shapes checked against their formulas) (reference, alternatives, broken and empty designs), library (by difficulty and by company, every filter), brief, hints, tests, live replay, reference, routes, lesson buttons, "
+e2e_check_course,0,168,"course: 236 lessons, 2272 steps and 472 guess questions checked"
+e2e_check_credits,0,5,footer and credits checks passed
+e2e_check_db_look,0,19,all Databases look checks passed
+e2e_check_design,0,578,"System design: 95 concepts and 44 problems, 2699 steps, 572 guess questions, 399 quiz answers, 227 playgrounds and 5 operate labs checked"
+e2e_check_drills,0,5,"Drills: 48 checked (14 predict, 8 bug, 6 arrange, 6 complete, 4 match, 6 arch, 3 capacity, 1 bottleneck), one of each type answered in the page"
+e2e_check_dsa,0,28,"137 simulations, 959 inputs: Python and Java both print what every simulation shows. 131 lessons point at real simulations."
+e2e_check_dsa_lesson,0,431,"DSA lessons: 131 lessons keep the live simulation in the centre with the guide on the left, play to the end without interruption, and 122 predictions open only on request"
+e2e_check_evolution,0,53,"evolution: 17 stages walked with the step player, ceilings rise to 529,443 requests a second, every break switch lowers its ceiling; all checks pass"
+e2e_check_i150,0,34,"Important 150: 150 problems; all 150 reference solutions pass in the browser judge (3.7 s); all 150 recorded and drawn in Watch it run (11726 steps, 2.7 s); errors, the time limit, the ladder, Java, the interview test, the watch panel and the phone layout checked"
+e2e_check_i150_help,0,10,"compare: 150 brute-force answers right on every test they can finish in the browser (112 do more work than ours on the largest test); no comparison by default, the comparison on request with measured counts, the closed brute-force section and the phone layout: ok"
+e2e_check_i150_java,0,14,"Java in Important 150: login needed, a right answer solves it in Java, a wrong one shows expected vs actual, Visualize my code records the learner's own Java, compile errors name the line, endless loops stop: all checks pass"
+e2e_check_interview,0,23,"interview: 743 questions in 9 topics, coding, design and Python interviews scored by rules with real Pyodide runs; no request left the page; all checks pass"
+e2e_check_llm,0,401,all LLM checks pass
+e2e_check_llm_tabs,0,13,ok   no page errors
+e2e_check_ml,0,324,all Machine Learning checks passed
+e2e_check_ml_code,0,11,all ML code exercise checks passed
+e2e_check_ml_interview,0,8,all ML interview checks passed
+e2e_check_ml_play,0,38,all ML Playground checks passed
+e2e_check_nosql,0,417,all NoSQL checks pass
+e2e_check_nosql_interview,0,4,all NoSQL interview checks passed
+e2e_check_nosql_play,0,13,all NoSQL Playground checks pass
+e2e_check_nosql_problems,0,3,all NoSQL practice checks passed
+e2e_check_plan,0,5,"My Plan: 858 tasks planned (136 lesson, 131 dsa, 137 sd, 119 problem, 82 drills, 150 i150, 36 interview, 66 build, 1 daily), moves, catch-up and real progress checked"
+e2e_check_problems,0,5,"119 problems checked, 0 failed"
+e2e_check_sd_focus,0,119,"System design workspace: topic list, walkthrough and focus checked; final step on 42 problems, 1052 replayed steps, 42 inspected parts"
+e2e_check_sql,0,31,all SQL checks passed
+e2e_check_sql_problems,0,28,all SQL practice checks passed
+e2e_check_tony,0,42,"tony: 3824 knowledge passages, search hit@1 0.63 recall@3 0.95 on 40 labelled questions, no model, no request left the page, code judged with real Pyodide; all checks pass"
+e2e_check_workspace,0,33,"Workspace: autosave, per-problem notes, focus mode, shortcut list and the blank editor checked"
+ml_check_ml,0,50,0 failed
+ml_sims,0,28,"10291 checks, 0 failed"
+ml_play,0,13,"4402 checks, 0 failed"
+nosql_doc,0,1,doc engine: 632 checks match mingo
+nosql_bson,0,0,bson: 401 documents encode to the same bytes as PyMongo
+nosql_redis,0,2,redis cluster slots: 307 keys match CLUSTER KEYSLOT
+nosql_dynamo,0,9,dynamodb model: 2266 results match moto
+nosql_dist,0,1,distributed models: 10 behaviour checks pass
+nosql_vector,0,0,"vector, graph, time series: 7 checks pass (HNSW recall 0.972 with 158 of 1500 comparisons; IVF recall 1.000 with 259)"
+nosql_graph,0,1,"graph model: 9 checks match NetworkX and brute force (Dijkstra, BFS, components, PageRank, trails, patterns)"

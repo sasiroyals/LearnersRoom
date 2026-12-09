@@ -1,0 +1,12 @@
+Where,What executes,What the interface says,Comment
+Python and Java course,"Recording of a real run (CPython / JDK debugger at build time), replayed; ""Change the program"" variants are also recorded","""Every lesson runs a real program one line at a time ... on a live stage""","Say ""recorded from a real run"" (LR-CONTENT-002)"
+Python practice,"Live: Skulpt (Python in JavaScript) in the page, 4 s execution limit",Run / Submit / Step through,Accurate; note it is a Python subset
+Important 150 (Python),"Live: real CPython (Pyodide) in a Web Worker, per-test time limit; Visualize My Code is a trace of the learner's own run","""Python answers run for real in your browser""",Accurate
+Important 150 and practice (Java),Not executed in production,"""Java problems arrive with the Java runner""",Accurate
+DSA lessons and playground,"JavaScript mirror of each algorithm that records one step per line; the Python, Java and pseudocode shown share line tags; CI runs the real Java and Python and checks they agree","""Watch each algorithm work on your own input""; counter tooltip ""Counted as the code runs""","Add ""simulation of this code"" to the tooltip"
+SQL,"Live: real PostgreSQL (PGlite, WebAssembly) in the browser","""Runs on real PostgreSQL"", ""Real PostgreSQL""",Accurate
+NoSQL,"Models and small engines (document engine, Redis, DynamoDB, cluster models), checked in CI against mingo, PyMongo, redis-server, moto, the Cassandra driver and NetworkX","""Capacity model"", ""Document engine"", ""live model you can change and break""",Accurate
+Machine Learning,"Live: real training and calculation in JavaScript, checked in CI against NumPy and scikit-learn","""Real training"", ""Every run is real, seeded and repeatable""",Accurate
+LLM,"Live maths on a 7,764-weight teaching model","""Teaching model"", ""tiny model you can open up""",Accurate
+"System Design, playground, challenges","Deterministic capacity model (queueing estimates, sampled latency)","""Teaching model"", ""Capacity model"", ""educational estimates from a simple, stated model""",Accurate
+Tony and mock interviewer,Rules and keyword search over the site's own text; no language model; nothing leaves the browser,"""Your engineering mentor""; ""It does not use an AI model""",Accurate

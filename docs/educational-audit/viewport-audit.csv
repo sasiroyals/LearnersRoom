@@ -1,0 +1,22 @@
+Module,Viewport,Steps measured,Next control fully visible,Explanation fully visible,All essentials visible together,Lessons,Lessons where Next is never fully visible,Note
+Python + Java course,1440x900,2222,2222,1496,1496,236,0,active code line in view: 2222
+DSA,1440x900,4217,2432,2967,2432,130,34,active code line in view: 4217
+SQL,1440x900,479,394,446,390,78,6,
+NoSQL,1440x900,458,14,376,14,85,83,
+Machine Learning,1440x900,342,17,244,17,73,68,
+LLM,1440x900,270,224,240,220,77,7,
+System Design (first scenario),1440x900,1022,1017,309,309,139,0,
+Python + Java course,1280x800,2222,2222,866,866,236,0,active code line in view: 2204
+DSA,1280x800,4217,1659,2528,1659,130,56,active code line in view: 4217
+SQL,1280x800,479,233,350,225,78,17,
+NoSQL,1280x800,458,0,130,0,85,85,
+Machine Learning,1280x800,342,0,131,0,73,73,
+LLM,1280x800,270,29,169,0,77,62,
+System Design (first scenario),1280x800,1022,1017,300,300,139,0,
+Python + Java course,390x844,2222,1539,4,0,236,61,active code line in view: 0
+DSA,390x844,4217,2315,3289,176,130,35,active code line in view: 176
+SQL,390x844,479,132,223,130,78,36,
+NoSQL,390x844,458,61,164,45,85,72,
+Machine Learning,390x844,342,19,117,12,73,66,
+LLM,390x844,270,0,67,0,77,77,
+System Design (first scenario),390x844,1022,0,0,0,139,139,

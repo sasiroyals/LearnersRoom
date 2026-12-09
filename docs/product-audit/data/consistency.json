@@ -1,0 +1,371 @@
+{
+ "Python lesson": {
+  "h1": [
+   "30px",
+   "500",
+   "-0.45px"
+  ],
+  "prim": [
+   "Run line 1",
+   "rgb(15, 17, 21)",
+   "8px",
+   38
+  ],
+  "back": "All chapters",
+  "pn": [
+   "Previous",
+   "Next lesson"
+  ],
+  "tabs": [
+   "0px/co-views",
+   "0px/co-tries"
+  ],
+  "stepbar": true,
+  "nextLabel": "Run line 1",
+  "cap": [
+   "15px",
+   "co-cap"
+  ],
+  "langToggle": true,
+  "bodyFont": "Geist"
+ },
+ "Practice problem": {
+  "h1": [
+   "26px",
+   "500",
+   "-0.39px"
+  ],
+  "prim": [
+   "Submit",
+   "rgb(15, 17, 21)",
+   "8px",
+   39
+  ],
+  "back": null,
+  "pn": [
+   "\u2039",
+   "\u203a"
+  ],
+  "tabs": [
+   "0px/desc-tabs"
+  ],
+  "stepbar": false,
+  "nextLabel": null,
+  "cap": null,
+  "langToggle": true,
+  "bodyFont": "Geist"
+ },
+ "DSA lesson": {
+  "h1": [
+   "30px",
+   "500",
+   "-0.6px"
+  ],
+  "prim": [
+   "Next\nstep",
+   "rgb(15, 17, 21)",
+   "8px",
+   38
+  ],
+  "back": "All algorithms",
+  "pn": [
+   "Previous lesson",
+   "Next lesson"
+  ],
+  "tabs": [
+   "10px/ds-gtabs",
+   "0px/ds-ltabs"
+  ],
+  "stepbar": true,
+  "nextLabel": "Next step",
+  "cap": [
+   "14px",
+   "ds-say"
+  ],
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "Important 150": {
+  "h1": [
+   "40px",
+   "500",
+   "normal"
+  ],
+  "prim": [
+   "Start solving",
+   "rgb(15, 17, 21)",
+   "8px",
+   39
+  ],
+  "back": "Important 150",
+  "pn": [
+   "Ask Tony",
+   "Previous",
+   "Next"
+  ],
+  "tabs": [
+   "12px/ix-modes"
+  ],
+  "stepbar": false,
+  "nextLabel": null,
+  "cap": null,
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "SQL lesson": {
+  "h1": [
+   "30px",
+   "500",
+   "-0.6px"
+  ],
+  "prim": [
+   "Next\nstep",
+   "rgb(15, 17, 21)",
+   "8px",
+   38
+  ],
+  "back": "All SQL lessons",
+  "pn": [
+   "Previous lesson",
+   "Next lesson"
+  ],
+  "tabs": [
+   "10px/ds-gtabs"
+  ],
+  "stepbar": true,
+  "nextLabel": "Next step",
+  "cap": [
+   "14px",
+   "ds-say"
+  ],
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "NoSQL lesson": {
+  "h1": [
+   "30px",
+   "500",
+   "-0.6px"
+  ],
+  "prim": [
+   "Next\nstep",
+   "rgb(15, 17, 21)",
+   "8px",
+   38
+  ],
+  "back": "All NoSQL lessons",
+  "pn": [
+   "Previous lesson",
+   "Next lesson"
+  ],
+  "tabs": [
+   "10px/ds-gtabs"
+  ],
+  "stepbar": true,
+  "nextLabel": "Next step",
+  "cap": [
+   "14px",
+   "ds-say"
+  ],
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "ML lesson": {
+  "h1": [
+   "30px",
+   "500",
+   "-0.6px"
+  ],
+  "prim": [
+   "Next\nstep",
+   "rgb(15, 17, 21)",
+   "8px",
+   38
+  ],
+  "back": "All Machine Learning lessons",
+  "pn": [
+   "Previous lesson",
+   "Next lesson"
+  ],
+  "tabs": [
+   "10px/ds-gtabs"
+  ],
+  "stepbar": true,
+  "nextLabel": "Next step",
+  "cap": [
+   "14px",
+   "ds-say"
+  ],
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "LLM lesson": {
+  "h1": [
+   "30px",
+   "500",
+   "-0.6px"
+  ],
+  "prim": [
+   "Next\nstep",
+   "rgb(15, 17, 21)",
+   "8px",
+   38
+  ],
+  "back": "All LLM lessons",
+  "pn": [
+   "Previous lesson",
+   "Next lesson"
+  ],
+  "tabs": [
+   "10px/ds-gtabs"
+  ],
+  "stepbar": true,
+  "nextLabel": "Next step",
+  "cap": [
+   "14px",
+   "ds-say"
+  ],
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "SD concept": {
+  "h1": [
+   "28px",
+   "500",
+   "-0.42px"
+  ],
+  "prim": [
+   "Start",
+   "rgb(15, 17, 21)",
+   "8px",
+   38
+  ],
+  "back": "All concepts",
+  "pn": [
+   "Back",
+   "Start"
+  ],
+  "tabs": [
+   "11px/sd-mode"
+  ],
+  "stepbar": false,
+  "nextLabel": null,
+  "cap": null,
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "SD problem": {
+  "h1": [
+   "28px",
+   "500",
+   "-0.42px"
+  ],
+  "prim": [
+   "Start",
+   "rgb(15, 17, 21)",
+   "8px",
+   38
+  ],
+  "back": "All problems",
+  "pn": [],
+  "tabs": [
+   "11px/sd-mode",
+   "0px/sd-scen",
+   "0px/desc-tabs"
+  ],
+  "stepbar": true,
+  "nextLabel": "Start",
+  "cap": [
+   "14px",
+   "sd-cap"
+  ],
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "Challenge": {
+  "h1": [
+   "32px",
+   "600",
+   "-0.8px"
+  ],
+  "prim": [
+   "Run the tests",
+   "rgb(15, 17, 21)",
+   "8px",
+   39
+  ],
+  "back": "All challenges",
+  "pn": [
+   "Ask Tony"
+  ],
+  "tabs": [
+   "10px/seg-tabs",
+   "10px/seg-tabs",
+   "10px/seg-tabs"
+  ],
+  "stepbar": false,
+  "nextLabel": null,
+  "cap": null,
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "Interview": {
+  "h1": [
+   "32px",
+   "600",
+   "-0.8px"
+  ],
+  "prim": [
+   "Practise 5 in a ro",
+   "rgb(15, 17, 21)",
+   "8px",
+   34
+  ],
+  "back": null,
+  "pn": [],
+  "tabs": [
+   "10px/seg-tabs",
+   "10px/seg-tabs"
+  ],
+  "stepbar": false,
+  "nextLabel": null,
+  "cap": null,
+  "langToggle": false,
+  "bodyFont": "Geist"
+ },
+ "Tony": {
+  "h1": [
+   "28px",
+   "600",
+   "-0.56px"
+  ],
+  "prim": null,
+  "back": null,
+  "pn": [],
+  "tabs": [],
+  "stepbar": false,
+  "nextLabel": null,
+  "cap": null,
+  "langToggle": true,
+  "bodyFont": "Geist"
+ },
+ "My Plan": {
+  "h1": null,
+  "prim": [
+   "Next",
+   "rgb(15, 17, 21)",
+   "8px",
+   39
+  ],
+  "back": null,
+  "pn": [
+   "Next"
+  ],
+  "tabs": [],
+  "stepbar": false,
+  "nextLabel": null,
+  "cap": null,
+  "langToggle": false,
+  "bodyFont": "Geist"
+ }
+}
