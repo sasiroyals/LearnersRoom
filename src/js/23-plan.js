@@ -173,12 +173,12 @@ function plRenderSetup(box){
   if(s===1) body = `<h2>What do you want to learn?</h2><p class="pl-sub">Pick one or more. ${D.topicsTouched ? '' : 'We started from what usually fits your answer on the last step. '}The plan mixes them, so each day has some variety.</p><div class="pl-opts two" role="group" aria-label="Topics">${PL_TOPICS.map(([k, l, d])=> opt('topic', k, l, d, D.topics.includes(k), 1)).join('')}</div>`;
   if(s===2) body = `<h2>How much do you know already?</h2><p class="pl-sub">This sets how long each task is planned to take. Lessons and problems you have already finished are left out either way.</p><div class="pl-opts" role="radiogroup" aria-label="Level">${PL_LEVELS.map(([k, l, d])=> opt('level', k, l, d, D.level===k)).join('')}</div>`;
   if(s===3) body = `<h2>How much time do you have?</h2>
-    <div class="pl-field"><label for="pl-target">Finish by</label><input type="date" id="pl-target" value="${D.target}" min="${pd.add(pd.today(), 7)}"></div>
+    <div class="pl-field"><label for="pl-target">Finish by</label><input type="date" id="pl-target" value="${esc(D.target)}" min="${pd.add(pd.today(), 7)}"></div>
     <div class="pl-field"><span id="pl-min-l">Time on a study day</span><div class="pl-seg" role="radiogroup" aria-labelledby="pl-min-l">${[20, 30, 45, 60, 90, 120].map(m=> `<button type="button" role="radio" aria-checked="${D.mins===m}" data-mins="${m}">${plMin(m)}</button>`).join('')}</div></div>`;
   if(s===4) body = `<h2>Which days will you study?</h2><p class="pl-sub">Rest days matter. Nothing is planned on a day you leave out.</p>
     <div class="pl-week" role="group" aria-label="Study days">${[1,2,3,4,5,6,0].map(d=> `<button type="button" role="checkbox" aria-checked="${D.days.includes(d)}" data-day="${d}">${PL_DAYS[d]}</button>`).join('')}</div>
     <div class="pl-field"><label for="pl-rest">Days off coming up <span>(holidays, exams)</span></label><div class="pl-rest"><input type="date" id="pl-rest" min="${pd.today()}"><button type="button" class="btn sm" id="pl-rest-add">Add</button></div>
-    <ul class="pl-chips">${D.rest.filter(r=> r >= pd.today()).sort().map(r=> `<li>${esc(pd.fmt(r))}<button type="button" data-unrest="${r}" aria-label="Remove ${esc(pd.fmt(r))}">×</button></li>`).join('')}</ul></div>`;
+    <ul class="pl-chips">${D.rest.filter(r=> r >= pd.today()).sort().map(r=> `<li>${esc(pd.fmt(r))}<button type="button" data-unrest="${esc(r)}" aria-label="Remove ${esc(pd.fmt(r))}">×</button></li>`).join('')}</ul></div>`;
   const okNext = [D.role, D.topics.length, D.level, D.target && D.target > pd.today(), D.days.length][s];
   box.innerHTML = `<div class="pl-in pl-setup"><p class="al-eye">My Plan${PL ? ' · settings' : ''}</p>
     <ol class="pl-steps" aria-label="Steps">${PL_STEPS.map((n, k)=> `<li class="${k < s ? 'done' : k===s ? 'now' : ''}"><span>${k + 1}</span>${esc(n)}</li>`).join('')}</ol>
@@ -209,7 +209,7 @@ function plRenderSetup(box){
 /* ---------- the calendar ---------- */
 function plChip(t, o={}){
   const K = PL_KIND[t.kind] || PL_KIND.lesson, T = pd.today(), missed = !t.done && t.date < T;
-  return `<button type="button" class="pl-chip ${K.c}${t.done ? ' done' : ''}${missed ? ' late' : ''}${plS.sel===t.id ? ' sel' : ''}${plS.flash===t.id ? ' flash' : ''}" draggable="true" data-t="${t.id}" aria-pressed="${plS.sel===t.id}" title="${esc(t.title)} · ${t.mins} min${t.done ? ' · done' : missed ? ' · not done yet' : ''}"><i aria-hidden="true"></i><span>${esc(t.title)}</span>${o.mins===false ? '' : `<em>${t.mins}</em>`}</button>`;
+  return `<button type="button" class="pl-chip ${K.c}${t.done ? ' done' : ''}${missed ? ' late' : ''}${plS.sel===t.id ? ' sel' : ''}${plS.flash===t.id ? ' flash' : ''}" draggable="true" data-t="${esc(t.id)}" aria-pressed="${plS.sel===t.id}" title="${esc(t.title)} · ${t.mins} min${t.done ? ' · done' : missed ? ' · not done yet' : ''}"><i aria-hidden="true"></i><span>${esc(t.title)}</span>${o.mins===false ? '' : `<em>${t.mins}</em>`}</button>`;
 }
 function plRenderMain(box){
   plSyncReal();
@@ -255,12 +255,12 @@ function plFixHint(P, N){
 }
 function plTaskRow(t){
   const K = PL_KIND[t.kind] || PL_KIND.lesson, T = pd.today();
-  return `<li class="pl-task ${K.c}${t.done ? ' done' : ''}" data-row="${t.id}">
-    <button type="button" class="pl-check" role="checkbox" aria-checked="${!!t.done}" data-done="${t.id}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></button>
+  return `<li class="pl-task ${K.c}${t.done ? ' done' : ''}" data-row="${esc(t.id)}">
+    <button type="button" class="pl-check" role="checkbox" aria-checked="${!!t.done}" data-done="${esc(t.id)}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></button>
     <div class="pl-tt"><span class="pl-k">${esc(K.name)}${t.auto ? ' · finished on the site' : ''}${!t.done && t.date < T ? ' · from ' + esc(pd.fmt(t.date)) : ''}</span><b>${esc(t.title)}</b><span>${esc(t.sub || '')}</span>
-      ${t.done ? `<div class="pl-diff" role="radiogroup" aria-label="How hard was it?"><span>How was it?</span>${[['easy','Easy'],['ok','About right'],['hard','Hard']].map(([k, l])=> `<button type="button" role="radio" aria-checked="${t.diff===k}" data-diff="${k}" data-of="${t.id}">${l}</button>`).join('')}</div>` : ''}</div>
+      ${t.done ? `<div class="pl-diff" role="radiogroup" aria-label="How hard was it?"><span>How was it?</span>${[['easy','Easy'],['ok','About right'],['hard','Hard']].map(([k, l])=> `<button type="button" role="radio" aria-checked="${t.diff===k}" data-diff="${k}" data-of="${esc(t.id)}">${l}</button>`).join('')}</div>` : ''}</div>
     <span class="pl-mins">${t.mins} min</span>
-    ${t.kind!=='revisit' || PL.tasks.some(x=> x.id===t.of) ? `<button type="button" class="btn sm" data-open="${t.id}">${t.done ? 'Open' : 'Start'}</button>` : ''}</li>`;
+    ${t.kind!=='revisit' || PL.tasks.some(x=> x.id===t.of) ? `<button type="button" class="btn sm" data-open="${esc(t.id)}">${t.done ? 'Open' : 'Start'}</button>` : ''}</li>`;
 }
 function plBindRows(root){
   root.querySelectorAll('[data-done]').forEach(b=> b.onclick = ()=>{ const t = PL.tasks.find(x=> x.id===b.dataset.done); if(t.done) plUndo(t); else plMarkDone(t); plSave(); renderPlan(); });
@@ -301,12 +301,12 @@ function plMove(id, date){
 }
 function plBindChips(m, refresh){
   m.querySelectorAll('.pl-chip').forEach(c=>{
-    c.onclick = ()=>{ plS.sel = plS.sel===c.dataset.t ? null : c.dataset.t; refresh(); const n = m.querySelector(`.pl-chip[data-t="${plS.sel}"]`); if(n) n.focus(); };
+    c.onclick = ()=>{ plS.sel = plS.sel===c.dataset.t ? null : c.dataset.t; refresh(); const n = m.querySelector(`.pl-chip[data-t="${esc(plS.sel)}"]`); if(n) n.focus(); };
     c.ondragstart = e=>{ e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', c.dataset.t); }catch(x){} c.classList.add('drag'); };
     c.ondragend = ()=> c.classList.remove('drag');
     c.onkeydown = e=>{ const t = PL.tasks.find(x=> x.id===c.dataset.t); if(!t) return;
       const step = {ArrowLeft:-1, ArrowRight:1, ArrowUp: plS.view==='month' ? -7 : 0, ArrowDown: plS.view==='month' ? 7 : 0}[e.key];
-      if(step){ e.preventDefault(); plS.sel = t.id; plMove(t.id, pd.add(t.date, step)); const n = document.querySelector(`.pl-chip[data-t="${t.id}"]`); if(n) n.focus(); }
+      if(step){ e.preventDefault(); plS.sel = t.id; plMove(t.id, pd.add(t.date, step)); const n = document.querySelector(`.pl-chip[data-t="${esc(t.id)}"]`); if(n) n.focus(); }
       else if(e.key==='Enter' && e.shiftKey){ e.preventDefault(); plOpenTask(t); } };
   });
   m.querySelectorAll('[data-drop]').forEach(z=>{

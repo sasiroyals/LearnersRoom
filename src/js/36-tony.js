@@ -83,7 +83,7 @@ function tnHistory(btn){
   const p = $('#tn-histp'), open = p.hidden;
   p.hidden = !open; btn.setAttribute('aria-expanded', open);
   if(!open) return;
-  p.innerHTML = `<ol class="cx-list">${tnChats().map(x=> `<li><button type="button" class="cx-li${tn.chat && x.id===tn.chat.id ? ' on' : ''}" data-chat="${x.id}"><b>${esc(x.title || 'Conversation')}</b><span>${esc(pd.fmt(pd.key(new Date(x.at)), {day:'numeric', month:'short'}))}</span></button><button type="button" class="cx-del" data-del="${x.id}" aria-label="Delete this conversation">${CX_ICON.x}</button></li>`).join('')}</ol>`;
+  p.innerHTML = `<ol class="cx-list">${tnChats().map(x=> `<li><button type="button" class="cx-li${tn.chat && x.id===tn.chat.id ? ' on' : ''}" data-chat="${esc(x.id)}"><b>${esc(x.title || 'Conversation')}</b><span>${esc(pd.fmt(pd.key(new Date(x.at)), {day:'numeric', month:'short'}))}</span></button><button type="button" class="cx-del" data-del="${esc(x.id)}" aria-label="Delete this conversation">${CX_ICON.x}</button></li>`).join('')}</ol>`;
   p.querySelectorAll('[data-chat]').forEach(b=> b.onclick = ()=>{ tn.chat = tnChats().find(x=> x.id===b.dataset.chat) || tnNew(); renderTony(); });
   p.querySelectorAll('[data-del]').forEach(b=> b.onclick = ()=>{ store.set(TN_CHATS, JSON.stringify(tnChats().filter(x=> x.id!==b.dataset.del))); if(tn.chat && tn.chat.id===b.dataset.del) tn.chat = null; renderTony(); });
 }
