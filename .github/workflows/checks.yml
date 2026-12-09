@@ -65,6 +65,14 @@ jobs:
       - run: pip install boto3 "moto[dynamodb]>=5"   # check_accounts.cjs runs the real progress Lambda locally
       - run: npm install
       - run: npx playwright install --with-deps chromium
+      - name: Skulpt and Pyodide from npm (the files jsDelivr serves), for suites that serve changed copies (check_sri)
+        run: |
+          mkdir -p "$RUNNER_TEMP/vendor" && cd "$RUNNER_TEMP/vendor"
+          npm pack skulpt@1.2.0 pyodide@0.29.5 --silent
+          mkdir sk py && tar -xzf skulpt-1.2.0.tgz -C sk && tar -xzf pyodide-0.29.5.tgz -C py
+          test -f sk/package/dist/skulpt.min.js && test -f py/package/pyodide.js
+          echo "SKULPT_DIR=$RUNNER_TEMP/vendor/sk/package/dist" >> $GITHUB_ENV
+          echo "PYODIDE_DIR=$RUNNER_TEMP/vendor/py/package" >> $GITHUB_ENV
       - name: every browser suite in this shard
         run: node tests/e2e/run_all.cjs --shard ${{ matrix.shard }}/4
 
