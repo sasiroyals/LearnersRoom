@@ -38551,6 +38551,46 @@ function ivAlign(q){
   const S = String(q.answer || '').replace(/`[^`]*`/g, ' ').split(/(?<=[.!?:])\s+/).map(x=> ivKey(x)).filter(k=> k.length);
   return IV_ALIGN[q.id] = q.points.map(pt=>{ const pk = ivKey(pt); let best = null, b = 0; S.forEach(k=>{ const o = k.filter(w=> pk.includes(w)).length; if(o > b){ b = o; best = k; } }); return best || []; });
 }
+/* Keyword stuffing (Phase 2 A2): the right terms with nothing said about them ("hash map, O(1), collision, load factor").
+   A list of terms is three or more short fragments (three words at most, split at commas, semicolons, full stops and
+   line breaks) with no linking word anywhere: no "is", "can", "because", "when", "it", "for", "uses" and the like. A terse statement
+   such as "== compares references. equals compares content." is not a list. A list of terms earns no key point. */
+const IV_LINK = new Set(('is are was were be been being am isnt arent wasnt werent means because since so when whenever if unless until ' +
+  'while whereas then than which that who whose where whether it its they them their this these those you your we our he she ' +
+  'can cannot cant could will wont would should must may might does do did doesnt dont didnt has have had hasnt havent ' +
+  'no not never only each every for to by instead use uses show shows give gives return returns call calls compare compares follow follows').split(' '));
+const ivWordList = s => (String(s || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9_]+/g) || []);
+const ivStuffed = raw => {
+  if(ivWordList(raw).some(x=> IV_LINK.has(x))) return false;
+  const fr = String(raw || '').split(/[,;\n]+|\.(?=\s|$)/).map(ivWordList).filter(f=> f.length);
+  return fr.length >= 3 && fr.every(f=> f.length <= 3);
+};
+/* Contradiction (A2): the right term with the opposite stated ("binary search is not O(log n), it is O(n)"). A point is
+   contradicted when every place the answer uses one of its terms comes just after a negation in the same clause, and the
+   point itself does not negate that term. A negation covers the three words after it. One positive use anywhere
+   ("tuples are not mutable, lists are mutable") keeps the point. */
+const IV_NEG = new Set(['not', 'no', 'never', 'isnt', 'arent', 'wasnt', 'werent', 'doesnt', 'dont', 'didnt', 'cant', 'cannot', 'wont', 'wouldnt', 'shouldnt', 'neither', 'nor']);
+function ivUses(raw, match){
+  /* every use of a term: [negated?] per occurrence, clause by clause */
+  const out = [];
+  String(raw || '').toLowerCase().replace(/[’']/g, '').replace(/o\(\s*([^)]{1,12})\s*\)/g, (m, x)=> ' bigo_' + x.replace(/\s+/g, '') + ' ')
+    .split(/[,;.:!?\n—–]+|\bbut\b|\bhowever\b|\binstead\b|\bwhile\b/).forEach(cl=>{
+    /* a negation reaches the next three words: "is not O(log n)", "does not need sorted input" */
+    let neg = -9; const ws = cl.split(/\s+/).filter(Boolean);
+    ws.forEach((w, i)=>{ const b = w.replace(/^[^a-z0-9_=]+|[^a-z0-9_=)]+$/g, '');
+      if(IV_NEG.has(b) && ws[i + 1]!=='only' && ws[i + 1]!=='just') { neg = i; return; }
+      if(match(b)) out.push(i - neg <= 3); });
+  });
+  return out;
+}
+function ivContradicts(raw, point){
+  /* the point's terms: its key words, else its Big-O ("O(log n)" is one term), else its code pieces */
+  const keys = ivKey(point), big = keys.length ? [] : tkTokens(point).filter(x=> x.startsWith('bigo_'));
+  const bits = keys.length || big.length ? [] : String(point).toLowerCase().split(/\s+/).filter(w=> w.length > 1 && /[^a-z]/.test(w));
+  const terms = keys.length ? keys.map(k=> w=> tkTokens(w).includes(k)) : big.length ? big.map(k=> w=> w===k) : bits.map(bt=> w=> w.includes(bt.replace(/[^a-z0-9_=()]/g, '')) && w.length > 0);
+  return terms.some(m=>{ const inPoint = ivUses(point, m); if(inPoint.some(Boolean)) return false;
+    const u = ivUses(raw, m); return u.length > 0 && u.every(Boolean); });
+}
 const IV_TRAP_SKIP = new Set(['say', 'saying', 'claim', 'claiming', 'think', 'thinking', 'answer', 'answering', 'believ', 'believe', 'assum', 'assume', 'assuming']);
 function ivJudgeAns(q, text, asked){
   const raw = String(text || ''), T = ivToks(raw), Q = ivToks(q.q + ' ' + (q.code || '') + ' ' + (asked || ''));
@@ -38573,14 +38613,20 @@ function ivJudgeAns(q, text, asked){
     const sk = (al[i] || []).filter(w=> !Q.has(w)), sh = sk.filter(w=> T.has(w)).length;
     return sk.length >= 3 && sh >= Math.max(3, Math.ceil(sk.length * 0.6));
   });
+  /* a list of terms earns nothing; a point whose terms are only ever negated is not earned */
+  const list = ivStuffed(raw), contra = [];
+  cov.forEach((c, i)=>{ if(!c) return; if(list){ cov[i] = false; return; } if(ivContradicts(raw, q.points[i])){ cov[i] = false; contra.push(i); } });
   const hit = cov.filter(Boolean).length, good = new Set(ivKey(q.points.join(' ') + ' ' + (q.answer || '')));
   const tr = q.trap ? ivKey(q.trap).filter(w=> !IV_TRAP_SKIP.has(w) && !Q.has(w) && !good.has(w)) : [];
   const th = tr.filter(w=> T.has(w)).length;
-  const trap = tr.length >= 2 && th >= Math.max(2, Math.ceil(tr.length * 0.5)) && hit < q.points.length * .75;
-  return {cov, rel:hit > 0, trap, own:own.length, words:ivWords(raw)};
+  /* a known mistake costs the whole question (ivAnsFrac), so it is only called one when the answer is not at least half right */
+  const trap = tr.length >= 2 && th >= Math.max(2, Math.ceil(tr.length * 0.5)) && hit < q.points.length * .5;
+  return {cov, rel:hit > 0, trap, list, contra, own:own.length, words:ivWords(raw)};
 }
-/* the share of a question's key points an answer showed; a misconception halves it */
-const ivAnsFrac = (q, a)=> !a ? 0 : (a.cov2 || a.cov).filter(Boolean).length / Math.max(1, q.points.length) * (a.trap ? .5 : 1);
+/* the share of a question's key points an answer showed. An answer that repeats the question's known mistake earns
+   nothing for that question (Phase 2 A2): the points it got right sit next to a wrong statement an interviewer would
+   stop at, and the old half credit let a confident wrong answer outscore an honest partial one. */
+const ivAnsFrac = (q, a)=> !a || a.trap ? 0 : (a.cov2 || a.cov).filter(Boolean).length / Math.max(1, q.points.length);
 /* Big-O, normalised, from symbols or words */
 function ivBigO(s){
   let t = ' ' + String(s || '').toLowerCase() + ' ';
@@ -38756,7 +38802,7 @@ function ivRespond(L, text){
       const asked = (L.msgs.filter(m=> m.r==='i').slice(-1)[0] || {}).t || '';
       if(!C){
         const J = ivJudgeAns(q, text, asked), T = ivToks(text), cov = J.cov;
-        E.concept = {id:q.id, t:text, cov, words:J.words, trap:J.trap, asked};
+        E.concept = {id:q.id, t:text, cov, words:J.words, trap:J.trap, list:J.list, asked};
         const probe = cov.some(c=> !c) ? ivProbe(q, cov, T) : '';
         if(probe){ E.concept.probe = probe; say.push('Okay. ' + probe); }
         else say.push(next());
@@ -38771,12 +38817,12 @@ function ivRespond(L, text){
     const asked = (L.msgs.filter(m=> m.r==='i').slice(-1)[0] || {}).t || '';
     if(L.step==='q'){
       const J = ivJudgeAns(q, text, asked), cov = J.cov;
-      E.ans[q.id] = {t:text, cov, words:J.words, rel:J.rel, trap:J.trap, asked};
+      E.ans[q.id] = {t:text, cov, words:J.words, rel:J.rel, trap:J.trap, list:J.list, contra:J.contra.map(i=> q.points[i]), asked};
       if(cov.some(c=> !c) && q.follow){ L.step = 'follow'; say.push(`Okay. ${q.follow}`); }
       else ivNextQ(L, say);
     } else if(L.step==='follow'){
       const a = E.ans[q.id], J = ivJudgeAns(q, a.t + ' ' + text, (a.asked || '') + ' ' + asked); a.f = text;
-      a.cov2 = a.cov.map((c, i)=> c || J.cov[i]); a.rel2 = J.rel; a.trap = a.trap || J.trap && !a.cov2.some(Boolean);
+      a.cov2 = a.cov.map((c, i)=> c || J.cov[i]); a.rel2 = J.rel; a.trap = a.trap || J.trap && !a.cov2.some(Boolean); a.list = a.list && J.list;
       a.fw = J.words; ivNextQ(L, say);
     } else say.push('We are done. Press **Finish** for your scorecard.');
   }
@@ -38984,7 +39030,7 @@ function ivScore(L){
     dim('Deep dives and trade-offs', !dd.length && !tr ? 0 : Math.max(1, Math.round(ds)), dd.map(d=> `"${d.q}": ${d.option ? `your answer matched "${d.option}" (${d.grade.toLowerCase()})` : 'your answer did not match a known approach'}.`).join(' ') + (tr ? ` On ${tr.choice.toLowerCase()} you ${tr.chose==='pick' ? 'chose ' + tr.pick + ', the usual pick' : tr.chose==='over' ? 'chose ' + tr.over + '; most designs pick ' + tr.pick : 'did not name a clear choice'}${tr.why ? ', with a reason' : ''}.` : ''));
     const C = E.concept, cq = C && IQ_BY[C.id];
     if(cq){ const n0 = C.cov.filter(Boolean).length, n1 = C.cov2 ? C.cov2.filter(Boolean).length : n0, np = cq.points.length, miss = cq.points.filter((x, i)=> !(C.cov2 || C.cov)[i]);
-      dim('Concept knowledge', ivFrac(n1 / Math.max(1, np) * (C.trap ? .5 : 1)), `On "${cq.q}" you covered ${n0} of ${np} key points${C.cov2 ? `, and ${n1} after the follow-up` : ''}.${C.trap ? ' Your answer sounded like a common mistake, so it counts for half.' : ''}${miss[0] ? ' Missing, for example: ' + miss[0] : ''}`);
+      dim('Concept knowledge', ivFrac(C.trap ? 0 : n1 / Math.max(1, np)), `On "${cq.q}" you covered ${n0} of ${np} key points${C.cov2 ? `, and ${n1} after the follow-up` : ''}.${C.trap ? ' Your answer repeated a common mistake, so this question earns no credit.' : C.list ? ' Your answer listed terms without saying anything about them, so it earns no credit.' : ''}${miss[0] ? ' Missing, for example: ' + miss[0] : ''}`);
       if(n1 / np >= .6) S.push('Your concept answer covered most of its key points.'); else I.push('Review the concept question\'s key points: answer what it is, why it matters and its cost.');
       next.push({kind:'iq', ref:cq.id, why:'The concept question from this interview, with a strong answer.'}); }
     else if(L.step==='concept') dim('Concept knowledge', 0, 'You did not answer the concept question.');
@@ -39009,12 +39055,12 @@ function ivScore(L){
     const rel = done.filter(q=> A[q.id].rel || A[q.id].rel2), traps = done.filter(q=> A[q.id].trap);
     const wpp = rel.length ? rel.reduce((a, q)=> a + (A[q.id].words + (A[q.id].fw || 0)) / Math.max(1, (A[q.id].cov2 || A[q.id].cov).filter(Boolean).length), 0) / rel.length : 0;
     K = all || 0;
-    dim('Language knowledge', all==null ? 0 : ivFrac(all), `You answered ${done.length} of ${qs.length} questions and covered ${pts} of their ${ptn} key points.${traps.length ? ` ${traps.length} answer${traps.length > 1 ? 's' : ''} repeated a common mistake, so ${traps.length > 1 ? 'they count' : 'it counts'} for half.` : ''}`);
+    dim('Language knowledge', all==null ? 0 : ivFrac(all), `You answered ${done.length} of ${qs.length} questions and covered ${pts} of their ${ptn} key points.${traps.length ? ` ${traps.length} answer${traps.length > 1 ? 's' : ''} repeated a common mistake, so ${traps.length > 1 ? 'they earn' : 'it earns'} no credit.` : ''}`);
     if(L.kind==='java') dim('Object-oriented design', oop==null ? 0 : ivFrac(oop), oop==null ? 'No object-oriented question came up in this interview.' : `On the object-oriented questions you covered ${Math.round(oop * 100)}% of the key points.`);
     dim('Depth of understanding', gain==null ? (all==null ? 0 : all >= .75 ? 4 : all >= .5 ? 2 : 1) : gain >= 1.5 ? 4 : gain >= 1 ? 3 : gain > 0 ? 2 : 1, gain==null ? (all==null ? 'No answers to judge.' : all >= .75 ? 'Your answers covered the points without needing follow-ups.' : 'Your answers missed key points and there was no follow-up to add them.') : `${fol.length} follow-up question${fol.length > 1 ? 's' : ''}; your follow-up answers added about ${Math.max(0, Math.round(gain * 10) / 10)} key point${Math.round(gain)===1 ? '' : 's'} each.`);
     if(L.kind==='python') dim('Code reading and writing', code==null ? 0 : ivFrac(code), code==null ? 'No code question came up in this interview.' : `On the questions with code you covered ${Math.round(code * 100)}% of the key points.`);
     comm(rel.length, done.length, {ramble: wpp > 60});
-    const trapLine = q => A[q.id].trap ? ` Your answer sounded like a common mistake: ${q.trap.charAt(0).toLowerCase() + q.trap.slice(1)}` : '';
+    const trapLine = q => A[q.id].trap ? ` Your answer sounded like a common mistake: ${q.trap.charAt(0).toLowerCase() + q.trap.slice(1)}` : A[q.id].list ? ' You listed terms without saying anything about them; say what each one does and why.' : (A[q.id].contra || []).length ? ` You said the opposite of: ${A[q.id].contra[0].toLowerCase()}.` : '';
     done.slice().sort((x, y)=> !!A[y.id].trap - !!A[x.id].trap).forEach(q=>{ const a = A[q.id], miss = q.points.filter((_, i)=> !(a.cov2 || a.cov)[i]); if(!miss.length && !a.trap) S.push(`"${q.q}": every key point covered.`); else I.push(`"${q.q}":${trapLine(q)}${miss.length ? `${a.trap ? ' Say instead' : ' Also say'}: ${miss.slice(0, 2).map(x=> x.toLowerCase()).join('; ')}.` : ''}`); });
     if(!S.length && rel.length) S.push(`${rel.length} of your answers were about what was asked.`);
     done.filter(q=> (A[q.id].cov2 || A[q.id].cov).some(c=> !c)).forEach(q=> (q.see || []).slice(0, 1).forEach(s=>{ const i = s.indexOf('/'); next.push({kind:s.slice(0, i), ref:s.slice(i + 1), why:'For: ' + q.q}); }));

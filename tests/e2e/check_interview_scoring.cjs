@@ -9,6 +9,8 @@
 //   partial     the first half of the key points, then "I'm not sure" on the follow-up  -> "Almost ready" or "Needs practice"
 //   concise     the key points only, tersely                                            -> "Interview ready"
 //   model       each question's own model answer, then the missed points               -> "Interview ready"
+//   stuffing    the key terms of every point as a bare comma list (Phase 2 A2)          -> "Not ready yet"
+//   contradict  every key point stated as its opposite ("It is not true that ...")      -> "Not ready yet" or "Needs practice"
 // Also: one answer then Finish -> "Not enough evidence"; Finish with no answer -> no report; a report saved with the
 // old hire/no-hire words is listed with its readiness label; a long wrong answer never scores higher on relevance than
 // a short correct one.
@@ -21,7 +23,12 @@ const SEED = `(() => { let s = 42; Math.random = () => { s |= 0; s = s + 0x6D2B7
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })()`;
 
 const WANT = { filler: ['Not ready yet'], echo: ['Not ready yet'], idk: ['Not ready yet'], irrelevant: ['Not ready yet'], longwrong: ['Not ready yet'],
-  partial: ['Almost ready', 'Needs practice'], concise: ['Interview ready'], model: ['Interview ready'], thin: ['Not enough evidence'] };
+  partial: ['Almost ready', 'Needs practice'], concise: ['Interview ready'], model: ['Interview ready'], thin: ['Not enough evidence'],
+  stuffing: ['Not ready yet'], contradict: ['Not ready yet', 'Needs practice'] };
+// the nouns and adjectives of the points, without the joining words and verbs a term list would not have
+const TERM_SKIP = new Set('only each every instead with from into that this when than then them they their what which while where must does have uses calls gives shows returns follows compares versus'.split(' '));
+const termsOf = q => [...new Set(q.points.join(' ').toLowerCase().match(/[a-z0-9_()=.]+/g).filter(w => w.length > 3 && !TERM_SKIP.has(w)))].join(', ');
+const opposite = q => q.points.map(p => 'It is not true that ' + p.replace(/,/g, ' and').replace(/^./, c => c.toLowerCase())).join('. ') + '.';
 const trapOf = q => (q.trap || '').replace(/^Saying\s+(that\s+)?/i, '');
 
 (async () => {
@@ -58,6 +65,8 @@ const trapOf = q => (q.trap || '').replace(/^Saying\s+(that\s+)?/i, '');
           concise: first ? q.points.join('. ') + '.' : q.points.join('. ') + '.',
           model: first ? q.answer : q.points.join('. ') + '.',
           thin: q.answer,
+          stuffing: termsOf(q),
+          contradict: opposite(q),
         }[style];
         lastQ = L.qi;
         last = await say(text); answers++;
@@ -71,7 +80,7 @@ const trapOf = q => (q.trap || '').replace(/^Saying\s+(that\s+)?/i, '');
       if (!WANT[style].includes(R.verdict)) bad.push(`${topic} ${style}: "${R.verdict}", expected ${WANT[style].join(' or ')} (${dims})`);
       if (!/not a hiring decision/i.test(shown)) bad.push(`${topic} ${style}: the report does not say it is practice, not a hiring decision`);
       if (/\bhire\b/i.test(shown.replace(/hiring decision/i, ''))) bad.push(`${topic} ${style}: the report still shows a hire/no-hire label: ${shown}`);
-      if (!['thin', 'model', 'concise', 'partial'].includes(style) && answers < 10) bad.push(`${topic} ${style}: only ${answers} answers were given (5 questions and 5 follow-ups expected)`);
+      if (!['thin', 'model', 'concise', 'partial', 'stuffing', 'contradict'].includes(style) && answers < 10) bad.push(`${topic} ${style}: only ${answers} answers were given (5 questions and 5 follow-ups expected)`);
       const r = R.dims.find(d => d.name === 'Relevance and clarity'); rel[topic + style] = r ? r.score : -1;
       if (errors.length) bad.push(`${topic} ${style}: page errors ` + errors.slice(0, 2).join(' | '));
       await ctx.close();
@@ -133,7 +142,31 @@ const trapOf = q => (q.trap || '').replace(/^Saying\s+(that\s+)?/i, '');
     await ctx.close();
   }
 
+  /* Phase 2 A2: 32 correct answers in a learner's own words (Python, Java, DSA, System Design), keyword lists and
+     contradictions (tests/interview/). Own-words answers must never be marked as a mistake, a list or a contradiction,
+     and never earn fewer points than when the set was written (own_words_floor.json); lists earn nothing; the audit's
+     contradiction "binary search is not O(log n)" does not earn O(log n), and the set as a whole earns at most 7 of 35. */
+  {
+    const OWN = require('../interview/own_words.json').answers, ADV = require('../interview/adversarial.json'), FLOOR = require('../interview/own_words_floor.json').floor;
+    const ctx = await context(browser, {}); const page = await ctx.newPage();
+    await page.goto(site.base + '/#/interview'); await page.waitForFunction(() => window.LR_COACH && window.LR_IQ);
+    const judge = list => page.evaluate(L => L.map(([id, t]) => { const q = window.LR_IQ.data.flatMap(x => x.q).find(x => x.id === id), J = window.LR_COACH.judge(id, t, q.q);
+      return { id, n: J.cov.filter(Boolean).length, of: q.points.length, trap: J.trap, list: J.list, contra: J.contra.length, missed: q.points.filter((_, i) => !J.cov[i]), earned: q.points.filter((_, i) => J.cov[i]) }; }), list);
+    const own = await judge(OWN), stuff = await judge(ADV.stuffing), contra = await judge(ADV.contradiction);
+    const sum = a => a.reduce((s, x) => s + x.n, 0), of = a => a.reduce((s, x) => s + x.of, 0);
+    console.log(`own words (32): ${sum(own)} of ${of(own)} key points; ${own.filter(x => x.n < x.of).length} answers marked down`);
+    own.filter(x => x.n < x.of).forEach(x => console.log(`  ${x.id}: ${x.n} of ${x.of}; missed: ${x.missed.join(' | ')}`));
+    own.forEach(x => { if (x.trap || x.list || x.contra) bad.push(`own-words answer to ${x.id} was marked ${x.trap ? 'a known mistake' : x.list ? 'a list of terms' : 'a contradiction'}`);
+      if (x.n < FLOOR[x.id]) bad.push(`own-words answer to ${x.id} earned ${x.n} key points, fewer than the recorded ${FLOOR[x.id]}`); });
+    console.log(`keyword lists: ${sum(stuff)} of ${of(stuff)} key points; contradictions: ${sum(contra)} of ${of(contra)}`);
+    stuff.filter(x => x.n || !x.list).forEach(x => bad.push(`a bare list of terms for ${x.id} earned ${x.n} key points`));
+    if (sum(contra) > 7) bad.push(`contradictions earned ${sum(contra)} key points (at most 7)`);
+    const bs = contra.find(x => x.id === 'dq-binary-search');
+    if (bs.earned.includes('O(log n)')) bad.push('"binary search is not O(log n), it is O(n)" still earns the O(log n) point');
+    await ctx.close();
+  }
+
   await browser.close(); site.close();
   if (bad.length) { console.log(bad.join('\n')); console.log(`interview scoring: ${bad.length} problems`); process.exit(1); }
-  console.log('interview scoring: readiness follows correctness for all 9 answer styles in Python and Java; old reports keep a readiness label');
+  console.log('interview scoring: readiness follows correctness for all 11 answer styles in Python and Java; lists and contradictions earn no credit; old reports keep a readiness label');
 })().catch(e => { console.error(e); process.exit(1); });
